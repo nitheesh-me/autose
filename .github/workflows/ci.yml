@@ -134,6 +134,4 @@ jobs:
         run: pytest -q tests/model
 
       - name: Traceability
-        # --allow-unfiled: four refutations about the approval gate wait on a
-        # disclosure decision; drop the flag once they have issue numbers.
-        run: python scripts/trace.py --check --allow-unfiled
+        run: python scripts/trace.py --check

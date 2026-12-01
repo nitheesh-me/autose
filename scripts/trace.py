@@ -121,6 +121,15 @@ def build(allow_unfiled: bool) -> tuple[dict, list[str]]:
             if name not in names:
                 problems.append(f"{cid}: python name {name} does not exist")
 
+    # A refutation reported privately names its security advisory (GHSA-…) as an extra
+    # string in @[dr_refutes]; it stands in for the issue number of the decl's other tags.
+    advisories: dict[str, str] = {
+        t["decl"]: t["tag"]["claim"] for t in tags
+        if t["tag"]["kind"] == "refutes" and t["tag"]["claim"].startswith("GHSA-")
+    }
+    tags = [t for t in tags
+            if not (t["tag"]["kind"] == "refutes" and t["tag"]["claim"].startswith("GHSA-"))]
+
     proved: dict[str, list[str]] = defaultdict(list)
     refuted: dict[str, list[dict]] = defaultdict(list)
     unproven: dict[str, list[str]] = defaultdict(list)
@@ -144,8 +153,9 @@ def build(allow_unfiled: bool) -> tuple[dict, list[str]]:
         if tag["kind"] == "claim":
             proved[cid].append(t["decl"])
         else:
-            refuted[cid].append({"decl": t["decl"], "issue": tag.get("issue")})
-            if tag.get("issue") is None and not allow_unfiled:
+            report = tag.get("issue") or advisories.get(t["decl"])
+            refuted[cid].append({"decl": t["decl"], "issue": report})
+            if report is None and not allow_unfiled:
                 problems.append(f"{t['decl']}: refutes {cid} but names no issue")
 
     for test_name in tested:
@@ -235,7 +245,8 @@ def markdown(report: dict) -> str:
     for r in report["claims"]:
         if r["status"] == "refuted":
             for w in r["refuted_by"]:
-                issue = f"#{w['issue']}" if w["issue"] else "not filed"
+                issue = (f"#{w['issue']}" if isinstance(w["issue"], int)
+                         else "private advisory" if w["issue"] else "not filed")
                 lines.append(f"| {r['id']} | `{w['decl']}` | {issue} | {r['quote'][:110]} |")
     lines += ["", "## Proved claims", "", "| Claim | Theorem | Claim text |", "|---|---|---|"]
     for r in report["claims"]:

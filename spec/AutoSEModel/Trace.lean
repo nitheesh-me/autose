@@ -6,7 +6,8 @@ Traceability tags that link the Lean model to AutoSE's Decision Records and Pyth
 * `@[dr_claim "DR-003.c1"]` on a theorem: the theorem proves that DR claim of the model.
 * `@[dr_refutes "DR-017.c4"]` on a theorem: the theorem proves the negation of the claim, with
   a concrete witness, about the model of the code as written. The GitHub issue number is added
-  as `@[dr_refutes "DR-017.c4" 12]` once the issue is filed.
+  as `@[dr_refutes "DR-017.c4" 12]` once the issue is filed; a privately reported finding names
+  its security advisory instead, as an extra string: `@[dr_refutes "DR-048.c4" "GHSA-…"]`.
 
 `lake exe trace` dumps every tag together with the axioms each tagged declaration depends on,
 so `scripts/trace.py` can derive coverage and reject a "proved" claim that rests on `sorryAx`.
