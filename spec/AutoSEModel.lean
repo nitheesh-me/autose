@@ -26,3 +26,12 @@ import AutoSEModel.Tools.Git
 import AutoSEModel.Tools.Env
 import AutoSEModel.Tools.Names
 import AutoSEModel.Tools.Diff
+import AutoSEModel.Dashboard.Server
+import AutoSEModel.Dashboard.Queue
+import AutoSEModel.Dashboard.Desk
+import AutoSEModel.Dashboard.Live
+import AutoSEModel.Dashboard.Automation
+import AutoSEModel.Dashboard.Processes
+import AutoSEModel.Dashboard.Headless
+import AutoSEModel.Dashboard.Facts
+import AutoSEModel.Dashboard.Json

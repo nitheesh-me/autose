@@ -138,3 +138,11 @@ kind = "safety"
 scope = "out-of-scope"
 reason = "Windows job-object semantics of the host OS."
 python = ["logic.common.processes.BackgroundProcess.launch"]
+
+[[claim]]
+id = "DR-062.c18"
+quote = 'a model-supplied `processes` argument is dropped like `workspace` is'
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.execution.ToolExecutor.execute"]

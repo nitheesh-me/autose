@@ -58,3 +58,19 @@ kind = "liveness"
 scope = "model"
 reason = ""
 python = ["gui.bridge.SessionBridge.interrupt", "gui.server.DashboardHandler._interrupt", "logic.session.Session.request_stop"]
+
+[[claim]]
+id = "DR-029.c8"
+quote = 'token the browser must present'
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["gui.server.DashboardHandler._authorized"]
+
+[[claim]]
+id = "DR-029.c9"
+quote = 'the `Host` header must name a host we serve (which is what stops DNS rebinding)'
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["gui.server.DashboardHandler._host_allowed", "gui.server.Dashboard.allowed_hosts"]
