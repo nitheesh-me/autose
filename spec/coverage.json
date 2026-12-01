@@ -761,7 +761,7 @@
       "refuted_by": [
         {
           "decl": "AutoSE.Tools.model_overrides_edit_cap",
-          "issue": null
+          "issue": "GHSA-r238-5fvh-pr53"
         }
       ],
       "reason": ""
@@ -2891,7 +2891,7 @@
       "refuted_by": [
         {
           "decl": "AutoSE.Tools.model_overrides_timeout",
-          "issue": null
+          "issue": "GHSA-r238-5fvh-pr53"
         }
       ],
       "reason": ""
@@ -4887,7 +4887,7 @@
       "refuted_by": [
         {
           "decl": "AutoSE.Allowance.bang_prefix_covers_rm",
-          "issue": null
+          "issue": "GHSA-6r79-m84v-487c"
         }
       ],
       "reason": ""
@@ -4905,7 +4905,7 @@
       "refuted_by": [
         {
           "decl": "AutoSE.Allowance.sibling_subcommands_covered",
-          "issue": null
+          "issue": "GHSA-6r79-m84v-487c"
         }
       ],
       "reason": ""

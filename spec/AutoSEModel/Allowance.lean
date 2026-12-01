@@ -157,7 +157,7 @@ theorem destructive_never_offered (p : String) (rest : Words) (h : basename p �
 
 /-- Shell reserved words that run the command after them, missing from `_WRAPPERS`:
 allowing `! true` once covers `! rm -rf .`. The real program, `rm`, is never examined. -/
-@[dr_refutes "DR-048.c4"]
+@[dr_refutes "DR-048.c4" "GHSA-6r79-m84v-487c"]
 theorem bang_prefix_covers_rm :
     patternFrom ["!", "true"] = some ["!"] ∧ covered [["!"]] [["!", "rm", "-rf", "."]] = true ∧
     patternFrom ["rm", "-rf", "."] = none := by decide +kernel
@@ -169,7 +169,7 @@ theorem coproc_covers_anything : covered [["coproc"]] [["coproc", "rm", "-rf", "
 /-- DR-048: a standing yes "covers calls like this one". The pattern stops at the
 subcommand, so allowing `gh repo view` covers `gh repo delete x --yes`, and allowing
 `git submodule status` covers `git submodule foreach rm -rf .` (which runs a command). -/
-@[dr_refutes "DR-048.c5"]
+@[dr_refutes "DR-048.c5" "GHSA-6r79-m84v-487c"]
 theorem sibling_subcommands_covered :
     patternFrom ["gh", "repo", "view"] = some ["gh", "repo"] ∧
     covered [["gh", "repo"]] [["gh", "repo", "delete", "x", "--yes"]] = true ∧
