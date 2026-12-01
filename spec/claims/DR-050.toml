@@ -15,8 +15,8 @@ python = ["logic.common.allowances._without_output_shaping", "logic.common.allow
 id = "DR-050.c2"
 quote = "`sort` and `uniq` are not filters here, since both can write files; nor is `tee`. A pipe into anything else, a redirect into a file, `;`, `&&`, `$(…)` and backticks still mean \"only once\"."
 kind = "safety"
-scope = "model"
-reason = ""
+scope = "out-of-scope"
+reason = "Superseded in part by DR-052 (`;` and `&&` now split a chain judged part by part, DR-052.c1-c2); the rest is DR-050.c7 and DR-050.c8."
 python = ["logic.common.allowances._without_output_shaping", "logic.common.allowances._syntax_reason"]
 
 [[claim]]
@@ -47,6 +47,22 @@ python = ["gui.bridge.SessionBridge.add_allowance"]
 id = "DR-050.c6"
 quote = "Allowances are still per session and are not saved with it."
 kind = "safety"
+scope = "out-of-scope"
+reason = "Superseded by DR-057: a session's rules are saved with it (sealed) and restored on resume; see DR-057.c1, DR-057.c2."
+python = ["logic.session.Session.keep_allowances"]
+
+[[claim]]
+id = "DR-050.c7"
+quote = "`sort` and `uniq` are not filters here, since both can write files; nor is `tee`."
+kind = "safety"
 scope = "model"
 reason = ""
-python = ["logic.session.Session.keep_allowances"]
+python = ["logic.common.allowances._without_output_shaping"]
+
+[[claim]]
+id = "DR-050.c8"
+quote = "A pipe into anything else, a redirect into a file"
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.allowances._command_pattern", "logic.common.allowances._without_output_shaping"]

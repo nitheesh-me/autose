@@ -38,6 +38,25 @@ def getStr (j : Json) (k : String) : Except String String := j.getObjValAs? Stri
 def getStrs (j : Json) (k : String) : Except String (List String) :=
   (j.getObjValAs? (Array String) k).map Array.toList
 
+/-- The differential tests only send `run_command` requests; URLs are never parsed. -/
+def approvalUrl : Approval.Url := { hostOf := fun _ => none, hostOk := fun _ => false }
+
+/-- `args`: a list of `[name, value]`, a value being a string or `null` for anything else. -/
+def approvalArgs (j : Json) : Except String Approval.Gate.Args := do
+  let items ← j.getObjValAs? (Array (Array Json)) "args"
+  items.toList.mapM fun kv => do
+    let k ← (kv[0]!).getStr?
+    match kv[1]! with
+    | Json.str s => pure (k, Approval.Gate.Val.str s)
+    | _ => pure (k, Approval.Gate.Val.other)
+
+def approvalEvent : Approval.Gate.Ev → Json
+  | .approvalRequested _ _ => toJson ["approval_requested"]
+  | .approvalResolved _ ok reason => Json.arr #[toJson "approval_resolved", toJson ok, toJson reason]
+  | .toolCalled _ _ => toJson ["tool_called"]
+  | .handlerRan _ _ => toJson ["handler"]
+  | .toolCompleted _ => toJson ["tool_completed"]
+
 def eval (j : Json) : Except String Json := do
   match ← getStr j "fn" with
   | "ratchet" =>
@@ -172,6 +191,81 @@ def eval (j : Json) : Except String Json := do
   | "providers_turn_gate" => Providers.SessionJson.evalFn "providers_turn_gate" j
   | "providers_status" => Providers.SessionJson.evalFn "providers_status" j
   | "providers_tables" => Providers.SessionJson.evalFn "providers_tables" j
+  | "approval_split_chain" =>
+    return toJson ((Approval.splitChain (← getStr j "command").toList).map String.ofList)
+  | "approval_without_output_shaping" =>
+    return toJson (String.ofList (Approval.withoutOutputShaping (← getStr j "command").toList))
+  | "approval_shlex_split" =>
+    return match Approval.shlexSplit (← getStr j "text").toList with
+      | some ws => toJson ws
+      | none => Json.null
+  | "approval_background_form" =>
+    return match Approval.backgroundForm (← getStr j "command").toList with
+      | some s => toJson (String.ofList s)
+      | none => Json.null
+  | "approval_offer_for" =>
+    let r : Approval.Req := { tool := "run_command", command := some (← getStr j "command") }
+    return match Approval.offerFor approvalUrl r with
+      | .ok every => toJson (every.map (·.pattern))
+      | .error _ => Json.null
+  | "approval_allowance_for_rule" =>
+    return match Approval.allowanceForRule approvalUrl "run_command" (← getStr j "pattern") with
+      | .ok a => toJson a.pattern
+      | .error _ => Json.null
+  | "approval_standing_for" =>
+    let r : Approval.Req := { tool := "run_command", command := some (← getStr j "command") }
+    let held := (← getStrs j "allowed").map (fun p => ({ tool := "run_command", pattern := p } : Approval.Allow))
+    return match Approval.standingFor approvalUrl r held with
+      | some a => toJson a.pattern
+      | none => Json.null
+  | "approval_recheck_rule" =>
+    return match Approval.recheckRule approvalUrl (← getStr j "tool") (← getStr j "pattern") with
+      | .ok a => Json.mkObj [("tool", toJson a.tool), ("pattern", toJson a.pattern)]
+      | .error _ => Json.null
+  | "approval_summary" =>
+    return match Approval.Gate.summary (← approvalArgs j) with
+      | some s => toJson s
+      | none => Json.null
+  | "approval_denial_result" =>
+    let d : Approval.Gate.Decision := ⟨false, ← getStr j "reason"⟩
+    return toJson (String.ofList
+      (Approval.Gate.denialResult (← getStr j "tool") (← getStr j "summary") d))
+  | "approval_execute" =>
+    let call : Approval.Gate.Call :=
+      { name := ← getStr j "name", args := ← approvalArgs j,
+        parseError := (j.getObjValAs? Bool "parse_error").toOption.getD false }
+    let policy := Approval.Gate.Policy.resolve ((j.getObjValAs? Bool "require_edit").toOption.getD false)
+    let g ← j.getObjVal? "gate"
+    let gate : Option Approval.Gate.Gate ← match ← getStr g "kind" with
+      | "none" => pure none
+      | "decides" =>
+        let d : Approval.Gate.Decision := ⟨← g.getObjValAs? Bool "approved", ← getStr g "reason"⟩
+        pure (some fun _ => .decides d)
+      | "raises" => let m ← getStr g "message"; pure (some fun _ => .raises m)
+      | k => throw s!"unknown gate {k}"
+    let (res, evs) := Approval.Gate.execute (← getStrs j "tools") policy gate call
+    return Json.mkObj [("executed", toJson res.executed), ("approved", toJson res.approved),
+      ("denial", match res.denial with
+        | some s => if res.approved then Json.null else toJson (String.ofList s)
+        | none => Json.null),
+      ("events", toJson (evs.map approvalEvent))]
+  | "approval_tui_decide" =>
+    let r : Approval.Req := { tool := "run_command", command := some (← getStr j "command") }
+    let (d, g, said) := Approval.Tui.decide approvalUrl {} r (← getStr j "answer")
+    return Json.mkObj [("approved", toJson d.approved), ("reason", toJson d.reason),
+      ("always", toJson (g.always.map (·.pattern))),
+      ("note", toJson (match said with | .onceNote _ => true | _ => false))]
+  | "approval_facts" =>
+    return Json.mkObj [
+      ("gated_set_sites", toJson (Approval.Facts.gatedSetSites.map (fun (m, ns) => [toJson m, toJson ns]))),
+      ("adapter_gated_literals", toJson Approval.Facts.adapterGatedLiterals),
+      ("offer_readers", toJson (Approval.Facts.offerReaders.map (fun (m, ns) => [toJson m, toJson ns]))),
+      ("adapter_own_pattern_code", toJson Approval.Facts.adapterOwnPatternCode),
+      ("yolo_assignments", toJson (Approval.Facts.yoloAssignments.map (fun (m, v) => [m, v]))),
+      ("yolo_modules", toJson Approval.Facts.yoloModules),
+      ("tui_allowance_file_uses", toJson Approval.Facts.tuiAllowanceFileUses),
+      ("tools_lists_workspace", toJson Approval.Facts.toolsListsWorkspace),
+      ("rule_writers", toJson (Approval.Facts.ruleWriters.map (fun (m, v) => [toJson m, toJson v])))]
   | other => throw s!"unknown fn {other}"
 
 partial def loop (stdin : IO.FS.Stream) (stdout : IO.FS.Stream) : IO Unit := do

@@ -23,8 +23,8 @@ python = []
 id = "DR-044.c3"
 quote = "Answering with `scope: \"session\"` approves the call and records the tool on that session; later calls of that tool in that session are allowed without asking."
 kind = "safety"
-scope = "model"
-reason = ""
+scope = "out-of-scope"
+reason = "Superseded by DR-048: a session yes now covers calls like the one answered (same command words, host), not the whole tool; see DR-048.c2-c8."
 python = ["gui.bridge.SessionBridge.resolve_approval", "gui.bridge._require_scope", "logic.common.allowances.Allowance.covers"]
 
 [[claim]]
@@ -39,8 +39,8 @@ python = ["logic.common.execution.ToolExecutor._resolve_approval"]
 id = "DR-044.c5"
 quote = "Allowances are per session and per tool, never global, are listed in the rail with a way to take each back (`POST /api/allowances`), and end when the session is closed."
 kind = "safety"
-scope = "model"
-reason = ""
+scope = "out-of-scope"
+reason = "Superseded by DR-057: allowances are saved with the session and can be workspace-wide; the per-session dict, revoke and scope are DR-048.c10 and DR-057.c8."
 python = ["gui.bridge.SessionBridge.revoke_allowance", "gui.bridge.SessionBridge.close_session"]
 
 [[claim]]
@@ -55,6 +55,6 @@ python = ["gui.bridge.SessionBridge._ask", "logic.session.Session.stop_requested
 id = "DR-044.c7"
 quote = "Allowances are not stored with the session: a resumed session asks again."
 kind = "safety"
-scope = "model"
-reason = ""
+scope = "out-of-scope"
+reason = "Superseded by DR-057: a session's rules are saved with it (sealed) and restored on resume; see DR-057.c1, DR-057.c2."
 python = ["logic.session.Session.keep_allowances", "logic.session.Session.allowances"]
