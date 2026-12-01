@@ -1,0 +1,31 @@
+name = "AutoSEModel"
+version = "0.1.0"
+defaultTargets = ["AutoSEModel", "autose-model", "trace"]
+
+[leanOptions]
+autoImplicit = false
+relaxedAutoImplicit = false
+
+[[require]]
+name = "batteries"
+git = "https://github.com/leanprover-community/batteries"
+rev = "v4.34.0"
+
+[[require]]
+name = "plausible"
+git = "https://github.com/leanprover-community/plausible"
+rev = "v4.34.0"
+
+[[lean_lib]]
+name = "AutoSEModel"
+
+# JSON-in/JSON-out executable used by the Python differential tests.
+[[lean_exe]]
+name = "autose-model"
+root = "Main"
+
+# Dumps the traceability tags (mirrors/claim/refutes) and each theorem's axioms.
+[[lean_exe]]
+name = "trace"
+root = "TraceMain"
+supportInterpreter = true
