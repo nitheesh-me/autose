@@ -43,3 +43,15 @@ import AutoSEModel.Providers.Session
 import AutoSEModel.Providers.Gui
 import AutoSEModel.Providers.Connections
 import AutoSEModel.Providers.SessionJson
+import AutoSEModel.Approval.Shell
+import AutoSEModel.Approval.Offer
+import AutoSEModel.Approval.Gate
+import AutoSEModel.Approval.GateClaims
+import AutoSEModel.Approval.OfferClaims
+import AutoSEModel.Approval.Rules
+import AutoSEModel.Approval.Bridge
+import AutoSEModel.Approval.BridgeClaims
+import AutoSEModel.Approval.Tui
+import AutoSEModel.Approval.Saved
+import AutoSEModel.Approval.Config
+import AutoSEModel.Approval.Facts
