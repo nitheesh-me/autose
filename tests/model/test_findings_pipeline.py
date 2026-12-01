@@ -1,0 +1,140 @@
+"""Strict-xfail repros of the Pipeline divergences the Lean model found.
+
+Each test asserts what the Decision Record says. They fail today; a fix turns one into an
+unexpected pass, which fails the suite until its marker is removed. The Lean witness is named
+in each docstring (`spec/AutoSEModel/Pipeline/`), and `spec/findings/Pipeline.md` has the detail.
+"""
+
+from __future__ import annotations
+
+import ast
+from pathlib import Path
+
+import pytest
+
+from logic.common.changes import ChangeJournal
+from logic.common.events import RecordingEventSink
+from logic.common.workspace import Workspace
+from logic.inference.types import CompletionResult, ToolCall, Usage
+from logic.tuning import Tuning
+from logic.workflows import WorkflowRequest
+from logic.workflows.craft import CraftWorkflow
+from logic.workflows.named_files import named_files
+from logic.workflows.review import PlanDecision
+from logic.workflows.run_changes import MAX_CHARS, run_changes
+from logic.workflows.spark import SparkWorkflow
+from logic.workflows.staged import _bounds_from_tuning
+from tests.support.fakes import RecordingApprovalGate, ScriptedChatModel
+
+SRC = Path(__file__).resolve().parents[2] / "src"
+
+
+def finding(n: int):
+    return pytest.mark.xfail(strict=True, reason=f"model finding, Pipeline-{n}")
+
+
+def _answer(text: str) -> CompletionResult:
+    return CompletionResult(content=text, finish_reason="stop",
+                            usage=Usage(prompt_tokens=1, completion_tokens=1))
+
+
+def _tool(name: str, call_id: str, **arguments) -> CompletionResult:
+    return CompletionResult(content="", finish_reason="tool_calls", usage=Usage(),
+                            tool_calls=(ToolCall(id=call_id, name=name, arguments=arguments),))
+
+
+@finding(1)
+def test_tier_names_live_only_in_tiers_py():
+    """DR-003.c1 — `AutoSE.Pipeline.Facts.tier_names_rehardcoded`."""
+    sites = set()
+    for path in SRC.rglob("*.py"):
+        rel = path.relative_to(SRC).as_posix()
+        if rel == "logic/tiers.py":
+            continue
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            if ((isinstance(node, ast.Constant) and node.value in {"spark", "craft", "forge"})
+                    or (isinstance(node, ast.Attribute) and node.attr in {"spark", "craft", "forge"})):
+                sites.add(rel)
+    assert sites == set()
+
+
+@finding(2)
+def test_spark_makes_at_most_one_small_edit(tmp_path):
+    """DR-003.c4 — `AutoSE.Pipeline.Facts.spark_edits_unbounded`."""
+    for name, text in (("a.py", "x = 1\n"), ("b.py", "y = 1\n"), ("c.py", "z = 1\n")):
+        (tmp_path / name).write_text(text)
+    ws = Workspace.at(tmp_path)
+    script = [_tool("edit_file", f"e{i}", path=p, edits=[{"old_str": o, "new_str": o.replace("1", "2")}])
+              for i, (p, o) in enumerate([("a.py", "x = 1"), ("b.py", "y = 1"), ("c.py", "z = 1")])]
+    request = WorkflowRequest(prompt="bump", workspace=ws, model=ScriptedChatModel(script + [_answer("Done.")]),
+                              events=RecordingEventSink(),
+                              approval_gate=RecordingApprovalGate(default=True), journal=ChangeJournal(ws))
+    outcome = SparkWorkflow().run(request)
+    assert len(outcome.files_changed) <= 1
+
+
+@finding(3)
+def test_loopbacks_are_bounded_by_default():
+    """DR-003.c7 — `AutoSE.Pipeline.Runner.default_loopbacks_unbounded`."""
+    bounds = _bounds_from_tuning("craft", Tuning())
+    assert bounds.validation_iterations is not None and bounds.time_budget is not None
+
+
+class _Reviewer:
+    def __init__(self, *decisions):
+        self.decisions = list(decisions)
+
+    def review(self, review):
+        return self.decisions.pop(0)
+
+
+@finding(4)
+def test_stop_at_plan_review_ends_with_nothing_changed(tmp_path):
+    """DR-045.c4 — `AutoSE.Pipeline.Runner.stop_after_loopback_has_changes`."""
+    plan = "The plan.\n\n## REQUIREMENTS STATUS\n- R1 [Not Started] — add retry"
+    execute = "Did it.\n\n## REQUIREMENTS STATUS\n- R1 [Implemented] — add retry — Evidence: retry.py"
+    validate = ("Checked.\n\n## REQUIREMENTS STATUS\n- R1 [Failed] — add retry — Evidence: wrong\n\n"
+                "VERDICT: FAIL plan — the approach is wrong")
+    model = ScriptedChatModel([_answer(plan),
+                               _tool("write_file", "w", path="retry.py", content="def retry(): pass\n"),
+                               _answer(execute), _answer(validate), _answer(plan)])
+    request = WorkflowRequest(prompt="add retry", workspace=Workspace.at(tmp_path), model=model,
+                              events=RecordingEventSink(), approval_gate=RecordingApprovalGate(default=True),
+                              plan_review=_Reviewer(PlanDecision.approve(), PlanDecision.stop("not this")))
+    outcome = CraftWorkflow().run(request)
+    assert outcome.stop_reason == "cancelled"
+    assert outcome.files_changed == ()
+
+
+@finding(5)
+def test_every_path_like_token_is_found(tmp_path):
+    """DR-069.c1 — `AutoSE.Pipeline.Inputs.extensionless_path_missed`."""
+    (tmp_path / "scripts").mkdir()
+    (tmp_path / "scripts" / "deploy").write_text("echo hi\n")
+    (tmp_path / "calc.py").write_text("x = 1\n")
+    assert "scripts/deploy" in named_files("Edit scripts/deploy and calc.py", Workspace.at(tmp_path))
+
+
+@finding(6)
+def test_a_file_put_back_is_not_shown(tmp_path):
+    """DR-071.c2 — `AutoSE.Pipeline.Inputs.put_back_large_file_shown`."""
+    (tmp_path / "big.txt").write_bytes(b"A" * 50)
+    ws = Workspace.at(tmp_path)
+    journal = ChangeJournal(ws, max_snapshot_bytes=10)
+    journal.record("big.txt", before=b"A" * 50, after=b"B" * 50, restorable=False)
+    # The file on disk is byte for byte what it was before the run.
+    assert run_changes(journal, ws).section == ""
+
+
+@finding(7)
+def test_at_most_max_chars_of_diff(tmp_path):
+    """DR-071.c3 — `AutoSE.Pipeline.Inputs.joined_diff_over_budget`."""
+    ws = Workspace.at(tmp_path)
+    journal = ChangeJournal(ws)
+    for name in ("a.txt", "b.txt"):
+        content = b"x" * 5959 + b"\n"   # a 6,000-character diff block each
+        (tmp_path / name).write_bytes(content)
+        journal.record(name, before=None, after=content)
+    section = run_changes(journal, ws).section
+    body = section.split("```diff\n", 1)[1].rsplit("\n```", 1)[0]
+    assert len(body) <= MAX_CHARS

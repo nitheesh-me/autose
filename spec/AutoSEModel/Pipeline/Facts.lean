@@ -1,0 +1,391 @@
+/-
+Structural facts about the pipeline, as fact tables mirrored from the source, and the claims
+that rest on them. `tests/model/test_differential_pipeline.py::test_facts_match_source`
+recomputes every table from `src/` (by `ast` or by importing the module) and compares it with
+`pipelineFactsJson` from `autose-model`, so a change to the code that breaks a table fails a
+test before it can make a theorem here say something false.
+
+Also here: the small pure mirrors those claims need (`limits.py`, `resolve_prompt`,
+`TurnRecord.from_dict`'s ledger, the dashboard's plan wait).
+-/
+import AutoSEModel.Trace
+import AutoSEModel.Tier
+import AutoSEModel.Verdict
+import AutoSEModel.Staged
+import AutoSEModel.Pipeline.Ledger
+
+namespace AutoSE.Pipeline.Facts
+
+open AutoSE
+
+/-! ## The tables -/
+
+/-- Files under `src/` other than `logic/tiers.py` that spell a tier name (`spark`, `craft`,
+`forge`) as a string constant, an attribute, a name, or a keyword argument. -/
+def tierNameSites : List String :=
+  ["logic/classifier.py", "logic/tuning.py", "logic/workflows/spark.py"]
+
+/-- `TIER_SPECS[t].stages`. -/
+def tierSpecStages : List (String × List String) :=
+  [("spark", []), ("craft", ["plan", "execute", "validate"]),
+   ("forge", ["design", "plan", "execute", "validate"])]
+
+/-- `CRAFT_STAGES`, `FORGE_STAGES`: what the workflows actually run. -/
+def craftStages : List String := ["plan", "execute", "validate"]
+def forgeStages : List String := ["design", "plan", "execute", "validate"]
+
+/-- `STAGES[s].allowed_statuses`, sorted. -/
+def stageStatuses : List (String × List String) :=
+  [("design", []), ("plan", ["Not Started"]),
+   ("execute", ["Blocked", "Implemented", "In Progress"]),
+   ("validate", ["Failed", "Unverified", "Verified"])]
+
+/-- The `spark` workflow: is it a `StagedWorkflow`, does `spark.py` import the ledger module,
+does its registry offer `write_file` / `edit_file`, and its default `max_tool_rounds`. -/
+structure SparkFacts where
+  staged : Bool
+  importsRequirements : Bool
+  hasWriteFile : Bool
+  hasEditFile : Bool
+  defaultMaxToolRounds : Int
+  deriving DecidableEq, Repr
+
+def spark : SparkFacts := ⟨false, false, false, true, -1⟩
+
+/-- Every `return WorkflowOutcome(...)` in `StagedWorkflow.stream`: its `stop_reason`, and
+whether it passes `requirements=as_payload(memory.requirements)`,
+`artifacts=memory.artifacts` and `files_changed=memory.files_changed`. -/
+def outcomeReturns : List (String × Bool × Bool × Bool) :=
+  [("completed", true, true, true), ("cancelled", true, true, true),
+   ("_bound_reason", true, true, true), ("stage_failed", true, true, true)]
+
+/-- Functions that build a dict with an `"evidence"` key from a `.evidence` attribute. -/
+def ledgerPayloadSites : List String := ["logic.requirements.as_payload"]
+
+/-- Code-level booleans, each named for what the test checks. -/
+structure Flags where
+  stageFinishedUsesAsPayload : Bool
+  turnHasRequirements : Bool
+  recordWritesRequirements : Bool
+  recordReadsRequirementsOptional : Bool
+  payloadSendsRequirements : Bool
+  sessionPlanReviewDefaultNone : Bool
+  setPlanReviewTakesSessionId : Bool
+  buildAgentInAttemptLoop : Bool
+  stagePromptInAttemptLoop : Bool
+  sessionContextFirstStageOnly : Bool
+  validatePromptResolved : Bool
+  trackCommandsWithChanges : Bool
+  diffSectionValidateOnly : Bool
+  diffNoteSaysComputed : Bool
+  diffNoteSaysNotExecuteAccount : Bool
+  diffNoteSaysShellNotShown : Bool
+  commandsSectionValidateOnly : Bool
+  commandsHeadingRight : Bool
+  ledgerRuleAllowsInputEvidence : Bool
+  requirementFrozen : Bool
+  requirementsImportsInference : Bool
+  deriving DecidableEq, Repr
+
+def flags : Flags := {
+  stageFinishedUsesAsPayload := true
+  turnHasRequirements := true
+  recordWritesRequirements := true
+  recordReadsRequirementsOptional := true
+  payloadSendsRequirements := true
+  sessionPlanReviewDefaultNone := true
+  setPlanReviewTakesSessionId := true
+  buildAgentInAttemptLoop := true
+  stagePromptInAttemptLoop := true
+  sessionContextFirstStageOnly := true
+  validatePromptResolved := true
+  trackCommandsWithChanges := true
+  diffSectionValidateOnly := true
+  diffNoteSaysComputed := true
+  diffNoteSaysNotExecuteAccount := true
+  diffNoteSaysShellNotShown := true
+  commandsSectionValidateOnly := true
+  commandsHeadingRight := true
+  ledgerRuleAllowsInputEvidence := true
+  requirementFrozen := true
+  requirementsImportsInference := false
+}
+
+/-- Callers of `Session.request_tier`, and whether the same function classifies first. -/
+def requestTierCallers : List (String × Bool) := [("logic.session.Session.stream", true)]
+
+/-- Callers of `Session.review_plans_with`. -/
+def reviewGateSetters : List String := ["gui.bridge.SessionBridge.set_plan_review"]
+
+/-- Modules whose functions call `request_stop`, per adapter package. -/
+def stopCallers : List String := ["gui.bridge", "tui.app", "tui.headless"]
+def adapters : List String := ["gui", "tui"]
+
+/-- Module-level names in `workflows/prompts.py` that are a Validate system prompt. -/
+def validatePromptConstants : List String := ["VALIDATE_PROMPT"]
+
+/-- Defaults of `WorkflowBounds` and of each tier's `TierBounds`. -/
+def workflowBoundsDefaults : List (String × Int) :=
+  [("max_validation_iterations", -1), ("time_budget_seconds", -1), ("max_format_retries", -1),
+   ("max_tool_rounds", -1)]
+def tierBoundsDefaults : List (String × List (String × Int)) :=
+  [("spark", workflowBoundsDefaults), ("craft", workflowBoundsDefaults),
+   ("forge", workflowBoundsDefaults)]
+
+/-! ## `limits.py` -/
+
+@[py_mirror "logic.limits.is_unlimited"]
+def isUnlimited (v : Option Int) : Bool :=
+  match v with | none => true | some x => decide (x < 0)
+
+@[py_mirror "logic.limits.count_limit"]
+def countLimit (v : Option Int) (minimum : Int := 1) : Option Int :=
+  if isUnlimited v then none else v.map (max minimum)
+
+@[py_mirror "logic.limits.duration_limit"]
+def durationLimit (v : Option Int) : Option Int :=
+  if isUnlimited v || v == some 0 then none else v
+
+/-- `WorkflowBounds.unlimited`, from raw configured values. -/
+@[py_mirror "logic.workflows.staged.WorkflowBounds.unlimited"]
+def boundsUnlimited (iters budget retries rounds : Int) : Bool :=
+  (countLimit (some iters)).isNone && (durationLimit (some budget)).isNone &&
+  (countLimit (some retries) 0).isNone && (countLimit (some rounds)).isNone
+
+def lookupD (l : List (String × Int)) (k : String) : Int := ((l.find? (·.1 == k)).map (·.2)).getD 0
+
+/-- DR-009 (amended by DR-030): every bound defaults to unlimited, for `WorkflowBounds()` and
+for every tier's tuning (`_bounds_from_tuning`); what stops a run by default is the user's stop,
+which ends it at the next stage boundary (`AutoSE.Staged.cancel_at_boundary`). -/
+@[dr_claim "DR-009.c1"]
+theorem defaults_unlimited :
+    boundsUnlimited (lookupD workflowBoundsDefaults "max_validation_iterations")
+      (lookupD workflowBoundsDefaults "time_budget_seconds")
+      (lookupD workflowBoundsDefaults "max_format_retries")
+      (lookupD workflowBoundsDefaults "max_tool_rounds") = true ∧
+    tierBoundsDefaults.all (fun (_, d) =>
+      boundsUnlimited (lookupD d "max_validation_iterations") (lookupD d "time_budget_seconds")
+        (lookupD d "max_format_retries") (lookupD d "max_tool_rounds")) = true ∧
+    (∀ st b o os (s : Staged.St), s.index < st.length → Staged.overBudget b s.elapsed = false →
+      s.cancel = true → (Staged.run st b (o :: os) s).1 = .cancelled) := by
+  exact ⟨by decide, by decide, fun st b o os s hi hb hc => Staged.cancel_at_boundary st b o os s hi hb hc⟩
+
+/-! ## DR-003 -/
+
+/-- DR-003: one tier list "that all routing, CLI options, and session-state code derive from
+rather than re-hardcoding". The config sections (`Tuning.spark/craft/forge`, read by name in
+`Tuning.from_dict`), the classifier's prose hints and the spark workflow's tuning lookup spell the
+tier names themselves; a tier added to `TIERS` would not reach them. -/
+@[dr_refutes "DR-003.c1"]
+theorem tier_names_rehardcoded : tierNameSites ≠ [] ∧ "logic/tuning.py" ∈ tierNameSites := by
+  decide
+
+/-- DR-003 (the structural half of the `spark` sentence, added as c8): no planning stage, no
+ledger, no multi-stage flow. -/
+@[dr_claim "DR-003.c8"]
+theorem spark_has_no_pipeline :
+    tierSpecStages.lookup "spark" = some [] ∧ spark.staged = false ∧
+    spark.importsRequirements = false := by decide
+
+/-- DR-003: `spark` "stays no-write or near-no-write by design", making "at most one small,
+self-contained edit". Its registry has `edit_file` and its round cap defaults to unlimited, so
+nothing in the code bounds how many edits, or how many files, one `spark` turn changes. -/
+@[dr_refutes "DR-003.c4"]
+theorem spark_edits_unbounded :
+    spark.hasEditFile = true ∧ countLimit (some spark.defaultMaxToolRounds) = none := by decide
+
+/-- DR-003: craft is Plan → Execute → Validate; Plan writes the IDed ledger, Execute updates it
+(its own statuses), and Validate's verdict is fail-closed. -/
+@[dr_claim "DR-003.c5"]
+theorem craft_shape :
+    craftStages = ["plan", "execute", "validate"] ∧
+    tierSpecStages.lookup "craft" = some craftStages ∧
+    stageStatuses.lookup "plan" = some ["Not Started"] ∧
+    stageStatuses.lookup "execute" = some ["Blocked", "Implemented", "In Progress"] ∧
+    (∀ line rs av, unverifiedIds rs ≠ [] → (deriveVerdict line rs av).passed = false) ∧
+    (∀ rs av, (deriveVerdict none rs av).passed = false) :=
+  ⟨rfl, rfl, rfl, rfl, fun line rs av h => no_pass_with_unmet line rs av h,
+   fun rs av => no_line_fails rs av⟩
+
+/-- DR-003: forge is craft with Design in front. -/
+@[dr_claim "DR-003.c6"]
+theorem forge_shape :
+    forgeStages = "design" :: craftStages ∧ tierSpecStages.lookup "forge" = some forgeStages ∧
+    stageStatuses.lookup "design" = some [] := by decide
+
+/-! ## DR-005 -/
+
+/-- DR-005: the ledger is parsed by deterministic code with no model call (`requirements.py`
+imports nothing from inference; the parser is the pure function `Ledger.parse`) into frozen
+records. -/
+@[dr_claim "DR-005.c2"]
+theorem parse_is_deterministic (allowed : List Ledger.Str) (text : Ledger.Str) :
+    flags.requirementFrozen = true ∧ flags.requirementsImportsInference = false ∧
+    Ledger.parse allowed text = Ledger.parse allowed text := ⟨rfl, rfl, rfl⟩
+
+/-! ## DR-017 -/
+
+/-- DR-017: an explicit `FAIL` is honoured even with every requirement verified. -/
+@[dr_claim "DR-017.c9"]
+theorem explicit_fail_honoured (words : List Word) (rs : List Req) (av : List Stage)
+    (h : unverifiedIds rs = []) : (deriveVerdict (some (false, words)) rs av).passed = false := by
+  cases hp : (deriveVerdict (some (false, words)) rs av).passed
+  · rfl
+  · exfalso
+    have h2 := ((pass_iff (some (false, words)) rs av).mp hp).2
+    simp only [readVerdictLine] at h2
+    split at h2 <;> simp at h2
+
+/-! ## DR-009 -/
+
+/-- DR-009: cancellation is implemented, cooperative and keeps the partial result: every adapter
+package has a caller of `request_stop`, a stop at a stage boundary ends the run `cancelled`, and
+the cancelled outcome carries the artifacts, the changed files and the ledger. -/
+@[dr_claim "DR-009.c6"]
+theorem cancellation_offered_and_kept :
+    adapters.all (fun a => stopCallers.any (fun m => a.isPrefixOf m)) = true ∧
+    (outcomeReturns.find? (·.1 == "cancelled")).map (·.2) = some (true, true, true) ∧
+    (∀ st b o os (s : Staged.St), s.index < st.length → Staged.overBudget b s.elapsed = false →
+      s.cancel = true → (Staged.run st b (o :: os) s).1 = .cancelled) :=
+  ⟨by decide +kernel, by decide +kernel, fun st b o os s hi hb hc => Staged.cancel_at_boundary st b o os s hi hb hc⟩
+
+/-! ## DR-038 -/
+
+/-- DR-038: every outcome `stream` returns (completed, stopped, bound-exhausted, failed) carries
+the ledger as `as_payload` data. -/
+@[dr_claim "DR-038.c1"]
+theorem every_outcome_carries_ledger :
+    outcomeReturns.all (fun r => r.2.1) = true ∧
+    ["completed", "cancelled", "_bound_reason"].all (fun k => outcomeReturns.any (·.1 == k)) = true := by
+  decide
+
+/-- DR-038: `as_payload` is the one place the ledger becomes plain data, and `stage_finished`
+uses it. -/
+@[dr_claim "DR-038.c2"]
+theorem one_payload_site :
+    ledgerPayloadSites = ["logic.requirements.as_payload"] ∧ flags.stageFinishedUsesAsPayload = true := by
+  decide
+
+/-- DR-038: the turn keeps the ledger, the session file stores it, and the turn payload sends it. -/
+@[dr_claim "DR-038.c3"]
+theorem ledger_travels :
+    flags.turnHasRequirements = true ∧ flags.recordWritesRequirements = true ∧
+    flags.payloadSendsRequirements = true := by decide
+
+/-- `TurnRecord.from_dict`'s ledger: `document.get("requirements", ())`, mappings only, every key
+read with `""` as its default. A stored item is `none` when it is not a mapping. -/
+@[py_mirror "logic.persistence.TurnRecord.from_dict"]
+def fromDictReqs (stored : Option (List (Option (List (String × String))))) : List (List String) :=
+  (stored.getD []).filterMap fun item =>
+    item.map fun kv => ["id", "status", "description", "evidence"].map fun k =>
+      ((kv.find? (·.1 == k)).map (·.2)).getD ""
+
+/-- DR-038: the field is optional on read: a record without it reads as no ledger. -/
+@[dr_claim "DR-038.c4"]
+theorem ledger_optional_on_read : fromDictReqs none = [] ∧ flags.recordReadsRequirementsOptional = true :=
+  ⟨rfl, rfl⟩
+
+/-! ## DR-045 -/
+
+/-- One second of `pending.answered.wait(1.0)` in `_review_plan`'s loop. -/
+structure Tick where
+  answered : Bool := false
+  stopRequested : Bool := false
+  deriving Repr
+
+inductive Waited where
+  | answered | stopped | waiting
+  deriving DecidableEq, Repr
+
+def quiet : Tick := {}
+
+/-- `while not pending.answered.wait(1.0): if live.session.stop_requested: ... break`. -/
+@[py_mirror "gui.bridge.SessionBridge._review_plan" "gui.bridge._BridgePlanGate.review"]
+def waitPlan : List Tick → Waited
+  | [] => .waiting
+  | t :: ts => if t.answered then .answered else if t.stopRequested then .stopped else waitPlan ts
+
+/-- DR-045: a plan waits without a timeout (any number of quiet seconds is still waiting), and a
+stop ends the wait. -/
+@[dr_claim "DR-045.c7"]
+theorem plan_waits_until_answer_or_stop (n : Nat) (ts : List Tick) :
+    waitPlan (List.replicate n quiet) = .waiting ∧
+    waitPlan (List.replicate n quiet ++ ({ stopRequested := true } :: ts)) = .stopped := by
+  induction n with
+  | zero => simp [waitPlan]
+  | succ n ih => simpa [List.replicate_succ, waitPlan, quiet] using ih
+
+/-- DR-045: review is off by default (`Session` starts with no gate) and per session: the one
+place that attaches a gate is the dashboard's per-session switch. -/
+@[dr_claim "DR-045.c8"]
+theorem review_off_by_default :
+    flags.sessionPlanReviewDefaultNone = true ∧
+    reviewGateSetters = ["gui.bridge.SessionBridge.set_plan_review"] ∧
+    flags.setPlanReviewTakesSessionId = true := by decide
+
+/-! ## DR-049 -/
+
+/-- DR-049: `request_tier` keeps the ratchet and its only caller uses it for a classification. -/
+@[dr_claim "DR-049.c1"]
+theorem request_tier_for_classification :
+    requestTierCallers.all (·.2) = true ∧
+    ∀ c p, stepTier c (.classified p) = ratchet (some c) p := ⟨by decide, fun _ _ => rfl⟩
+
+/-- DR-049: classification after a manual choice ratchets from the chosen tier. -/
+@[dr_claim "DR-049.c3"]
+theorem classify_after_choice (c t : Tier) (p : RawTier) :
+    stepTier (stepTier c (.chosen (.known t))) (.classified p) = ratchet (some t) p ∧
+    t ≤ stepTier (stepTier c (.chosen (.known t))) (.classified p) :=
+  ⟨rfl, ratchet_ge_current t p⟩
+
+/-! ## DR-069 -/
+
+/-- DR-069: clean memory per stage is unchanged: a fresh agent is built for every attempt, the
+named files go into the prompt, and session history reaches only the first stage, which is never
+Execute. -/
+@[dr_claim "DR-069.c4"]
+theorem execute_memory_clean :
+    flags.buildAgentInAttemptLoop = true ∧ flags.sessionContextFirstStageOnly = true ∧
+    craftStages.head? ≠ some "execute" ∧ forgeStages.head? ≠ some "execute" := by decide
+
+/-! ## DR-071 -/
+
+/-- DR-071: the diff goes to Validate only, under its heading, with a note that AutoSE computed
+it and that it is not the implementation stage's account. -/
+@[dr_claim "DR-071.c1"]
+theorem diff_section_labelled :
+    flags.diffSectionValidateOnly = true ∧ flags.diffNoteSaysComputed = true ∧
+    flags.diffNoteSaysNotExecuteAccount = true := by decide
+
+/-! ## DR-072 -/
+
+/-- `resolve_prompt`: a non-blank override replaces the default. -/
+@[py_mirror "logic.prompt_overrides.resolve_prompt"]
+def resolvePrompt (default : String) (override : Option String) : String :=
+  match override with
+  | some o => if o.trimAscii.isEmpty then default else o
+  | none => default
+
+/-- DR-072: there is one Validate prompt, used for every change; a configured `validate` prompt
+replaces it. -/
+@[dr_claim "DR-072.c1"]
+theorem one_validate_prompt (d o : String) (ho : o.trimAscii.isEmpty = false) :
+    validatePromptConstants = ["VALIDATE_PROMPT"] ∧ flags.validatePromptResolved = true ∧
+    resolvePrompt d (some o) = o ∧ resolvePrompt d none = d := by
+  refine ⟨rfl, rfl, by simp [resolvePrompt, ho], rfl⟩
+
+/-- DR-072: Validate gets the kept commands under "Commands run after the last edit". -/
+@[dr_claim "DR-072.c5"]
+theorem commands_to_validate :
+    flags.commandsSectionValidateOnly = true ∧ flags.commandsHeadingRight = true ∧
+    flags.trackCommandsWithChanges = true := by decide
+
+/-- DR-072: the ledger rule allows `Verified` from what AutoSE put in the input, and the runner
+accepts such a `Verified` as it accepts any other. -/
+@[dr_claim "DR-072.c6"]
+theorem verified_from_input :
+    flags.ledgerRuleAllowsInputEvidence = true ∧
+    (deriveVerdict (some (true, [])) [⟨"R1", "tests pass", .verified⟩]).passed = true := by
+  decide +kernel
+
+end AutoSE.Pipeline.Facts

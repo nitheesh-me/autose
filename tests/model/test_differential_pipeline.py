@@ -1,0 +1,578 @@
+"""The Pipeline mirrors (`spec/AutoSEModel/Pipeline/`) agree with the Python they model.
+
+Pure functions are compared on generated inputs. Structural facts the theorems rest on are
+recomputed from `src/` and compared with the fact table the model holds (`pipeline_facts`).
+
+Not differentially tested, and why: `Runner.runStage`, `Runner.reviewPlan` and `Runner.runR`
+model `StagedWorkflow._run_stage`, `_review_plan` and `stream`, whose inputs are a model's
+replies and a reviewer's answers. Driving them needs a scripted model per case; the refutation
+they carry is reproduced end to end in `test_findings_pipeline.py`, and the happy paths are the
+existing `tests/test_staged_workflow.py` DR-045 tests.
+"""
+
+from __future__ import annotations
+
+import ast
+import dataclasses
+import inspect
+import re
+from pathlib import Path
+
+import pytest
+
+hypothesis = pytest.importorskip("hypothesis")
+from hypothesis import given, settings  # noqa: E402
+from hypothesis import strategies as st  # noqa: E402
+
+from logic.classifier import TaskClassifier  # noqa: E402
+from logic.common.changes import ChangeJournal  # noqa: E402
+from logic.common.memory import RequestMemory  # noqa: E402
+from logic.common.workspace import Workspace  # noqa: E402
+from logic.limits import count_limit, duration_limit, is_unlimited  # noqa: E402
+from logic.persistence import TurnRecord  # noqa: E402
+from logic.prompt_overrides import resolve_prompt  # noqa: E402
+from logic.requirements import (  # noqa: E402
+    EXECUTE_STATUSES,
+    PLAN_STATUSES,
+    VALIDATE_STATUSES,
+    Requirement,
+    RequirementsFormatError,
+    parse_requirements,
+    require_same_ids,
+)
+from logic.workflows.named_files import _PATH_LIKE, named_files, named_files_section  # noqa: E402
+from logic.workflows.run_changes import _as_on_disk, run_changes  # noqa: E402
+from logic.workflows.staged import _FINISHED  # noqa: E402
+
+from .conftest import mirrors  # noqa: E402
+
+SETTINGS = settings(max_examples=300, deadline=None)
+SRC = Path(__file__).resolve().parents[2] / "src"
+
+# -- the ledger parser ----------------------------------------------------------
+
+HEADINGS = ["## REQUIREMENTS STATUS", "## REQUIREMENTS STATUS", "### requirements status:", "## **Requirements Status**",
+            "# REQUIREMENTS STATUS", "####### REQUIREMENTS STATUS", "## REQUIREMENTS  STATUS"]
+OTHER = ["The plan.", "", "## Notes", "### Approach", "VERDICT: PASS", "Thanks.",
+         "- not an item", "- R1 Implemented — x", "* R2 [Verified]", "  ", "\t"]
+IDS = st.sampled_from(["R1", "R2", "R3", "R1.a", "R-3", "r1", "X1", "R1", "R"])
+RAW_STATUS = st.sampled_from(["Not Started", "not started", "IMPLEMENTED", "Implemented",
+                              "In progress", "Blocked", "Verified", "verified", " Failed ",
+                              "Unverified", "Done", "", "Verified]"])
+SEPS = st.sampled_from(["—", "–", "-", ":", "--"])
+BODIES = st.sampled_from(["a", "add retry", "x — Evidence: src/a.py", "y - evidence: ran it",
+                          "z – EVIDENCE:  t", "w Evidence: no sep", "v — Evidence:", "u -Evidence: q",
+                          "t  —  Evidence: two spaces", "s — Evidence: a — Evidence: b"])
+
+
+@st.composite
+def item_line(draw):
+    lead = draw(st.sampled_from(["", " ", "\t"]))
+    bullet = draw(st.sampled_from(["-", "*", "+"]))
+    gap = draw(st.sampled_from([" ", "  ", "\t", ""]))
+    star = draw(st.sampled_from(["", "**"]))
+    ident = draw(IDS)
+    space = draw(st.sampled_from([" ", "", "  "]))
+    status = draw(RAW_STATUS)
+    sep = draw(SEPS)
+    body = draw(BODIES)
+    trail = draw(st.sampled_from(["", " "]))
+    return f"{lead}{bullet}{gap}{star}{ident}{star}{space}[{status}] {sep} {body}{trail}"
+
+
+@st.composite
+def good_item(draw, vocab):
+    status = draw(st.sampled_from(sorted(vocab)))
+    status = draw(st.sampled_from([status, status.lower(), status.upper(), f" {status} "]))
+    bullet = draw(st.sampled_from(["-", "*"]))
+    star = draw(st.sampled_from(["", "**"]))
+    ident = draw(st.sampled_from(["R1", "R2", "R3", "R1.a", "R-3"]))
+    sep = draw(st.sampled_from(["—", "–", "-"]))
+    body = draw(BODIES)
+    return f"{bullet} {star}{ident}{star} [{status}] {sep} {body}"
+
+
+@st.composite
+def ledger_text(draw, vocab=frozenset({"Implemented"})):
+    lines = draw(st.lists(st.sampled_from(OTHER), max_size=2))
+    for _ in range(draw(st.integers(0, 2))):
+        lines.append(draw(st.sampled_from(HEADINGS)))
+        lines.extend(draw(st.lists(st.one_of(good_item(vocab), good_item(vocab), item_line(),
+                                             st.sampled_from(OTHER)), max_size=5)))
+    return "\n".join(lines) + draw(st.sampled_from(["", "\n"]))
+
+
+VOCABS = {"plan": PLAN_STATUSES, "execute": EXECUTE_STATUSES, "validate": VALIDATE_STATUSES}
+
+
+def _py_parse(text, allowed):
+    try:
+        return {"ok": [{"id": r.id, "description": r.description, "status": r.status,
+                        "evidence": r.evidence} for r in parse_requirements(text, allowed_statuses=allowed)]}
+    except RequirementsFormatError as exc:
+        message = str(exc)
+        for needle, kind in (("Missing the", "missing_heading"), ("Malformed", "malformed"),
+                             ("Duplicate", "duplicate"), ("has status", "bad_status"),
+                             ("empty", "empty")):
+            if needle in message:
+                return kind
+        raise
+
+
+@mirrors("logic.requirements.parse_requirements")
+@SETTINGS
+@given(data=st.data(), stage=st.sampled_from(sorted(VOCABS)))
+def test_parse_requirements(model, data, stage):
+    allowed = sorted(VOCABS[stage])
+    text = data.draw(ledger_text(VOCABS[stage]))
+    lean = model("pipeline_parse", text=text, allowed=allowed)
+    py = _py_parse(text, allowed)
+    if isinstance(py, str):
+        assert lean.get("error") == py
+    else:
+        assert lean == py
+
+
+@mirrors("logic.requirements.require_same_ids")
+@SETTINGS
+@given(expected=st.lists(IDS, max_size=4, unique=True), actual=st.lists(IDS, max_size=4, unique=True))
+def test_require_same_ids(model, expected, actual):
+    lean = model("pipeline_same_ids", expected=expected, actual=actual)
+    try:
+        require_same_ids([Requirement(i, "d", "x") for i in expected],
+                         [Requirement(i, "d", "x") for i in actual])
+        assert lean is None
+    except RequirementsFormatError as exc:
+        assert lean is not None
+        message = str(exc)
+        assert ("dropped" in message) == bool(lean["missing"])
+        assert ("invented" in message) == bool(lean["added"])
+        assert set(lean["missing"]) == set(expected) - set(actual)
+        assert set(lean["added"]) == set(actual) - set(expected)
+
+
+# -- the classifier ----------------------------------------------------------------
+
+VOCAB = st.sampled_from(["forge", "Craft", "SPARK", "architecture", "architects", "redesign",
+                         "refactor", "restructure", "implement", "feature", "bug", "trivial",
+                         "simple", "question", "one", "line", "one-line", "this", "is", "a",
+                         "change", "crafted", "sparkle", "bugfix"])
+
+
+@mirrors("logic.classifier.TaskClassifier._scan")
+@SETTINGS
+@given(words=st.lists(VOCAB, max_size=6))
+def test_scan(model, words):
+    assert model("pipeline_scan", words=words) == TaskClassifier._scan(" ".join(words))
+
+
+@mirrors("logic.classifier.TaskClassifier._read")
+@SETTINGS
+@given(json_tier=st.one_of(st.none(), st.sampled_from(["spark", "craft", "forge", "huge", "Forge "])),
+       content=st.lists(VOCAB, max_size=4), reasoning=st.lists(VOCAB, max_size=4))
+def test_read(model, json_tier, content, reasoning):
+    classifier = TaskClassifier.__new__(TaskClassifier)
+    if json_tier is not None:
+        text = f'{{"tier": "{json_tier}"}}'
+        lean_json = json_tier.strip().lower() if json_tier.strip().lower() in {"spark", "craft", "forge"} else None
+        # The scan of a JSON reply sees only its value: `tier` and the braces are no hint.
+        lean_content = [json_tier.strip()] if json_tier.strip() else []
+    else:
+        text = " ".join(content)
+        lean_json = None
+        lean_content = content
+    py = classifier._read(text, reasoning=" ".join(reasoning))
+    lean = model("pipeline_read", json=lean_json, content=lean_content, reasoning=reasoning)
+    assert (lean["tier"], lean["source"]) == (py.tier, py.source)
+
+
+# -- DR-069: named files ------------------------------------------------------------
+
+PATH_TEXT = st.lists(st.sampled_from(["calc.py", "src/app/main.ts", "scripts/deploy", ".gitignore",
+                                      "a.py.bak", "e.g.", "x", "edit", "and", "(see", "util.py)",
+                                      "../up.py", "v1.2.3", "-f", "/abs/p.py", "R1"]),
+                     max_size=6).map(" ".join)
+
+
+@mirrors("logic.workflows.named_files._PATH_LIKE")
+@SETTINGS
+@given(text=PATH_TEXT)
+def test_path_tokens(model, text):
+    assert model("pipeline_path_tokens", text=text) == _PATH_LIKE.findall(text)
+
+
+FILES = {"calc.py": 10, "src/app/main.ts": 5000, "a.py.bak": 7000, "util.py": 3000, "v1.2.3": 11000,
+         "scripts/deploy": 100}
+
+
+@mirrors("logic.workflows.named_files.named_files_section")
+@settings(max_examples=60, deadline=None)
+@given(text=PATH_TEXT, present=st.sets(st.sampled_from(sorted(FILES))))
+def test_named_files_section(model, tmp_path_factory, text, present):
+    root = tmp_path_factory.mktemp("named")
+    ws = Workspace.at(root)
+    for name in present:
+        path = root / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("x" * FILES[name] + "\n")
+    tokens = _PATH_LIKE.findall(text)
+    files = []
+    for token in tokens:
+        try:
+            target = ws.resolve(token)
+        except Exception:  # the oracle mirrors named_files' own except clause
+            continue
+        if target.is_file():
+            files.append([token, ws.display(target)])
+    from logic.common.tools.filesystem import read_file
+    views = [{"path": shown, "length": len(read_file(shown, workspace=ws))} for _, shown in files]
+    lean = model("pipeline_named_section", text=text, files=files, views=views)
+    assert lean["named"] == named_files(text, ws)
+    section = named_files_section(text, ws)
+    if not lean["included"]:
+        assert section == ""
+    else:
+        for shown in lean["included"]:
+            assert read_file(shown, workspace=ws) in section
+        for shown in set(lean["named"]) - set(lean["included"]):
+            assert read_file(shown, workspace=ws) not in section
+
+
+# -- DR-071: the run's diff ------------------------------------------------------------
+
+SIZES = st.sampled_from([0, 1, 3, 4000, 6000, 9000])
+
+
+@mirrors("logic.workflows.run_changes.run_changes")
+@settings(max_examples=60, deadline=None)
+@given(changes=st.lists(st.tuples(SIZES, SIZES, st.sampled_from(["same", "changed", "deleted",
+                                                                  "restored"])), max_size=4))
+def test_run_changes(model, tmp_path_factory, changes):
+    root = tmp_path_factory.mktemp("diff")
+    ws = Workspace.at(root)
+    journal = ChangeJournal(ws)
+    contents = {}
+    for i, (before, after, then) in enumerate(changes):
+        name = f"f{i}.txt"
+        b = b"b" * before + b"\n" if before else None
+        a = b"a" * after + b"\n"
+        journal.record(name, before=b, after=a)
+        disk = {"same": a, "changed": b"c\n", "deleted": None, "restored": b}[then]
+        if disk is None:
+            (root / name).unlink(missing_ok=True)
+        else:
+            (root / name).write_bytes(disk)
+        contents[name] = (b, a, disk)
+    held = journal.changes
+    ids = {}
+
+    def num(content):
+        return None if content is None else ids.setdefault(content, len(ids))
+
+    payload = []
+    for change in held:
+        b, a, disk = contents[change.path]
+        payload.append({
+            "path": change.path, "before": num(change.before), "after": num(change.after),
+            "restorable": change.restorable,
+            "diff_len": len(_as_on_disk(change, ws).diff()),
+            "disk": {"kind": "missing"} if disk is None else {"kind": "file", "content": num(disk)},
+        })
+    lean = model("pipeline_run_changes", journal=payload)
+    section = run_changes(journal, ws).section
+    if lean is None:
+        assert section == ""
+        return
+    assert section
+    if lean["shown"]:
+        body = section.split("```diff\n", 1)[1].rsplit("\n```", 1)[0]
+        assert len(body) == lean["fenced_len"]
+    for path in lean["left_out"]:
+        assert path in section.rsplit("Also changed", 1)[-1]
+
+
+def test_run_changes_without_journal(model):
+    assert model("pipeline_run_changes", journal=None) is None
+    assert run_changes(None, Workspace.at(SRC)).section == ""
+
+
+# -- DR-072: kept commands ----------------------------------------------------------------
+
+TEXTS = st.lists(st.sampled_from(["Exit code: 0", "Exit code: -9", "Exit code: 12", "Exit code:",
+                                  "exit code: 0", "ok", "\n", "Error: x", "Exit code: 3a", "-",
+                                  " Exit code: 1", "STDERR:"]), max_size=4)
+
+
+@mirrors("logic.workflows.staged._FINISHED")
+@SETTINGS
+@given(parts=TEXTS, sep=st.sampled_from(["\n", "", " "]), tail=st.sampled_from(["", "\n", "\n\n"]))
+def test_finished(model, parts, sep, tail):
+    text = sep.join(parts) + tail
+    assert model("pipeline_finished", text=text) == bool(_FINISHED.search(text))
+
+
+@mirrors("logic.common.tools.shell.run_command")
+@settings(max_examples=25, deadline=None)
+@given(out=st.sampled_from(["", "ok", "  ", "\n\n", "Exit code: 1"]),
+       err=st.sampled_from(["", "boom", "\n"]), code=st.sampled_from([0, 1, 2, 127]))
+def test_run_command_finished_is_kept(tmp_path_factory, out, err, code):
+    """The model's `render (.ran …)` claim: a command that ran always ends in its exit code."""
+    from logic.common.tools.shell import run_command
+    root = tmp_path_factory.mktemp("cmd")
+    script = root / "s.py"
+    script.write_text(f"import sys\nsys.stdout.write({out!r})\nsys.stderr.write({err!r})\nsys.exit({code})\n")
+    result = run_command("python3 s.py", workspace=Workspace.at(root))
+    assert _FINISHED.search(result)
+
+
+OPS = st.lists(st.one_of(
+    st.tuples(st.just("cmd"), st.sampled_from(["pytest", "ls"]),
+              st.sampled_from(["ok", "x" * 2500, "y" * 2000, "z" * 2001])),
+    st.tuples(st.just("write"), st.sampled_from(["a.py", ""]), st.sampled_from(["Wrote a.py", "Error: no"]))),
+    max_size=8)
+
+
+@mirrors("logic.common.memory.RequestMemory.note_command")
+@SETTINGS
+@given(ops=OPS)
+def test_note_commands(model, ops):
+    memory = RequestMemory("p")
+    for kind, a, b in ops:
+        if kind == "cmd":
+            memory.note_command(a, b)
+        elif a and not b.startswith("Error:"):
+            # `track_changes`' notifying wrapper.
+            memory.note_file_changed(a)
+    lean = model("pipeline_note_commands", ops=[list(op) for op in ops])
+    assert [tuple(x) for x in lean] == list(memory.commands_since_change)
+
+
+# -- limits, from_dict, resolve_prompt ---------------------------------------------------
+
+@mirrors("logic.limits.count_limit")
+@SETTINGS
+@given(value=st.one_of(st.none(), st.integers(-3, 5)))
+def test_limits(model, value):
+    lean = model("pipeline_limits", value=value)
+    assert lean["is_unlimited"] == is_unlimited(value)
+    assert lean["count_limit"] == count_limit(value)
+    assert lean["count_limit0"] == count_limit(value, minimum=0)
+    assert lean["duration_limit"] == (None if duration_limit(value) is None else int(duration_limit(value)))
+
+
+REQ = st.one_of(st.dictionaries(st.sampled_from(["id", "status", "description", "evidence", "x"]),
+                                st.sampled_from(["R1", "Verified", "d", ""]), max_size=4),
+                st.sampled_from(["R1", 3]))
+
+
+@mirrors("logic.persistence.TurnRecord.from_dict")
+@SETTINGS
+@given(stored=st.one_of(st.none(), st.lists(REQ, max_size=3)))
+def test_from_dict_requirements(model, stored):
+    document = {"prompt": "p"}
+    if stored is not None:
+        document["requirements"] = stored
+    record = TurnRecord.from_dict(document)
+    lean = model("pipeline_from_dict", **({} if stored is None else {"requirements": stored}))
+    assert lean == [[item[k] for k in ("id", "status", "description", "evidence")]
+                    for item in record.requirements]
+
+
+@mirrors("logic.prompt_overrides.resolve_prompt")
+@SETTINGS
+@given(override=st.one_of(st.none(), st.sampled_from(["", "  ", "custom", " x "])))
+def test_resolve_prompt(model, override):
+    py = resolve_prompt("validate", "DEFAULT", None if override is None else {"validate": override})
+    args = {"default": "DEFAULT"} | ({} if override is None else {"override": override})
+    assert model("pipeline_resolve_prompt", **args) == py
+
+
+# -- the fact table -------------------------------------------------------------------------
+
+TIER_NAMES = {"spark", "craft", "forge"}
+
+
+def _tree(rel: str) -> ast.Module:
+    return ast.parse((SRC / rel).read_text(encoding="utf-8"))
+
+
+def _functions() -> dict[str, ast.AST]:
+    out: dict[str, ast.AST] = {}
+    for path in sorted(SRC.rglob("*.py")):
+        module = path.relative_to(SRC).as_posix()[:-3].replace("/", ".")
+
+        def visit(node, prefix):
+            for child in ast.iter_child_nodes(node):
+                if isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                    out[f"{prefix}.{child.name}"] = child
+                    visit(child, f"{prefix}.{child.name}")
+                elif isinstance(child, ast.ClassDef):
+                    visit(child, f"{prefix}.{child.name}")
+
+        visit(ast.parse(path.read_text(encoding="utf-8")), module)
+    return out
+
+
+def _calls(fn, name) -> bool:
+    return any(isinstance(n, ast.Call) and (
+        (isinstance(n.func, ast.Attribute) and n.func.attr == name)
+        or (isinstance(n.func, ast.Name) and n.func.id == name)) for n in ast.walk(fn))
+
+
+def _tier_name_sites() -> list[str]:
+    sites = set()
+    for path in sorted(SRC.rglob("*.py")):
+        rel = path.relative_to(SRC).as_posix()
+        if rel == "logic/tiers.py":
+            continue
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            if ((isinstance(node, ast.Constant) and node.value in TIER_NAMES)
+                    or (isinstance(node, ast.Attribute) and node.attr in TIER_NAMES)
+                    or (isinstance(node, ast.Name) and node.id in TIER_NAMES)
+                    or (isinstance(node, ast.keyword) and node.arg in TIER_NAMES)):
+                sites.add(rel)
+    return sorted(sites)
+
+
+def _in_loop(fn, name) -> bool:
+    return any(isinstance(loop, ast.For) and any(_calls(stmt, name) for stmt in loop.body)
+               for loop in ast.walk(fn))
+
+
+def _under_validate(fn, name) -> bool:
+    """Every call to *name* in *fn* sits in an `if stage.name == VALIDATE:` body."""
+    guarded = [n for n in ast.walk(fn) if isinstance(n, ast.If)
+               and ast.unparse(n.test) == "stage.name == VALIDATE"]
+    inside = sum(1 for g in guarded for stmt in g.body for n in ast.walk(stmt)
+                 if isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id == name)
+    total = sum(1 for n in ast.walk(fn)
+                if isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id == name)
+    return total > 0 and inside == total
+
+
+def compute_facts() -> dict:
+    from gui.bridge import SessionBridge
+    from logic import requirements as requirements_module
+    from logic.session import Turn
+    from logic.tiers import TIER_SPECS
+    from logic.tuning import Tuning
+    from logic.workflows import run_changes as rc
+    from logic.workflows.craft import CRAFT_STAGES
+    from logic.workflows.forge import FORGE_STAGES
+    from logic.workflows.spark import SPARK_TOOL_NAMES, SparkWorkflow
+    from logic.workflows.staged import StagedWorkflow, WorkflowBounds
+    from logic.workflows.stages import STAGES
+
+    fns = _functions()
+    stream = fns["logic.workflows.staged.StagedWorkflow.stream"]
+    returns = []
+    for node in ast.walk(stream):
+        if isinstance(node, ast.Return) and isinstance(node.value, ast.Call) \
+                and getattr(node.value.func, "id", "") == "WorkflowOutcome":
+            kws = {k.arg: k.value for k in node.value.keywords}
+            reason = kws["stop_reason"]
+            reason = reason.value if isinstance(reason, ast.Constant) else reason.func.id
+            returns.append([reason,
+                            ast.unparse(kws.get("requirements", ast.Constant(None))) == "as_payload(memory.requirements)",
+                            ast.unparse(kws.get("artifacts", ast.Constant(None))) == "memory.artifacts",
+                            ast.unparse(kws.get("files_changed", ast.Constant(None))) == "memory.files_changed"])
+    build_agent = fns["logic.workflows.staged.StagedWorkflow._build_agent"]
+    tracked_together = any(isinstance(n, ast.If) and any(_calls(s, "_track_changes") for s in n.body)
+                           and any(_calls(s, "_track_commands") for s in n.body)
+                           for n in ast.walk(build_agent))
+    stage_prompt = fns["logic.workflows.staged.StagedWorkflow._stage_prompt"]
+    session_init = fns["logic.session.Session.__init__"]
+    norm = " ".join(requirements_module.VALIDATE_LEDGER_INSTRUCTION.split())
+    prompts = _tree("logic/workflows/prompts.py")
+    validate_prompts = sorted(t.id for n in prompts.body if isinstance(n, ast.Assign)
+                              for t in n.targets if isinstance(t, ast.Name)
+                              and "VALIDATE" in t.id and t.id.endswith("PROMPT"))
+    req_imports = [n.module or "" for n in ast.walk(_tree("logic/requirements.py"))
+                   if isinstance(n, ast.ImportFrom)] + [a.name for n in ast.walk(_tree("logic/requirements.py"))
+                                                        if isinstance(n, ast.Import) for a in n.names]
+    spark_imports = [n.module or "" for n in ast.walk(_tree("logic/workflows/spark.py"))
+                     if isinstance(n, ast.ImportFrom)]
+    turn_payload = fns["gui.payloads.turn_payload"]
+    record = TurnRecord(prompt="p", answer="a", tier="craft",
+                        requirements=({"id": "R1", "status": "Verified", "description": "d", "evidence": ""},))
+
+    def bounds(b):
+        return {f.name: int(getattr(b, f.name)) for f in dataclasses.fields(b)
+                if f.name in ("max_validation_iterations", "time_budget_seconds",
+                              "max_format_retries", "max_tool_rounds")}
+
+    return {
+        "tier_name_sites": _tier_name_sites(),
+        "tier_spec_stages": {name: list(spec.stages) for name, spec in TIER_SPECS.items()},
+        "craft_stages": list(CRAFT_STAGES),
+        "forge_stages": list(FORGE_STAGES),
+        "stage_statuses": {name: sorted(spec.allowed_statuses) for name, spec in STAGES.items()},
+        "spark": {
+            "staged": issubclass(SparkWorkflow, StagedWorkflow),
+            "imports_requirements": any("requirements" in m for m in spark_imports),
+            "has_write_file": "write_file" in SPARK_TOOL_NAMES,
+            "has_edit_file": "edit_file" in SPARK_TOOL_NAMES,
+            "default_max_tool_rounds": Tuning().spark.max_tool_rounds,
+        },
+        "outcome_returns": returns,
+        "ledger_payload_sites": sorted(
+            name for name, fn in fns.items()
+            if any(isinstance(d, ast.Dict)
+                   and any(isinstance(k, ast.Constant) and k.value == "evidence" for k in d.keys)
+                   and any(isinstance(v, ast.Attribute) and v.attr == "evidence" for v in d.values)
+                   for d in ast.walk(fn))),
+        "request_tier_callers": sorted(
+            [name, _calls(fn, "classify")] for name, fn in fns.items()
+            if not name.endswith(".request_tier") and any(
+                isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute)
+                and n.func.attr == "request_tier" and "_bridge" not in ast.unparse(n.func.value)
+                for n in ast.walk(fn))),
+        "review_gate_setters": sorted(n for n, fn in fns.items() if _calls(fn, "review_plans_with")),
+        "stop_callers": sorted({".".join(n.split(".")[:2]) for n, fn in fns.items()
+                                if any(isinstance(x, ast.Attribute) and x.attr == "request_stop"
+                                       for x in ast.walk(fn))}),
+        "validate_prompt_constants": validate_prompts,
+        "workflow_bounds_defaults": bounds(WorkflowBounds()),
+        "tier_bounds_defaults": {t: bounds(getattr(Tuning(), t)) for t in ("spark", "craft", "forge")},
+        "flags": {
+            "stage_finished_uses_as_payload": _calls(fns["logic.workflows.staged._Emitter.stage_finished"], "as_payload"),
+            "turn_has_requirements": "requirements" in {f.name for f in dataclasses.fields(Turn)},
+            "record_writes_requirements": record.to_dict()["requirements"] == [dict(record.requirements[0])],
+            "record_reads_requirements_optional": TurnRecord.from_dict({"prompt": "p"}).requirements == (),
+            "payload_sends_requirements": any(isinstance(d, ast.Dict) and any(
+                isinstance(k, ast.Constant) and k.value == "requirements" for k in d.keys)
+                for d in ast.walk(turn_payload)),
+            "session_plan_review_default_none": any(
+                isinstance(n, ast.AnnAssign) and ast.unparse(n.target) == "self._plan_review"
+                and ast.unparse(n.value) == "None" for n in ast.walk(session_init)),
+            "set_plan_review_takes_session_id": "session_id" in inspect.signature(SessionBridge.set_plan_review).parameters,
+            "build_agent_in_attempt_loop": _in_loop(fns["logic.workflows.staged.StagedWorkflow._run_stage"], "_build_agent"),
+            "stage_prompt_in_attempt_loop": _in_loop(fns["logic.workflows.staged.StagedWorkflow._run_stage"], "_stage_prompt"),
+            "session_context_first_stage_only": "stage.name == self._stages[0]" in ast.unparse(
+                fns["logic.workflows.staged.StagedWorkflow._call_stage"]),
+            "validate_prompt_resolved": any(isinstance(n, ast.Call) and getattr(n.func, "id", "") == "resolve_prompt"
+                                            and ast.unparse(n.args[0]) == "stage.name" for n in ast.walk(build_agent)),
+            "track_commands_with_changes": tracked_together,
+            "diff_section_validate_only": _under_validate(stage_prompt, "run_changes"),
+            "diff_note_says_computed": "Computed by AutoSE" in rc._NOTE and rc._HEADING == "# What changed in this run",
+            "diff_note_says_not_execute_account": "not the implementation stage's account" in rc._NOTE,
+            "diff_note_says_shell_not_shown": "Files changed only by a shell command are not shown" in rc._NOTE,
+            "commands_section_validate_only": _under_validate(stage_prompt, "commands_section"),
+            "commands_heading_right": rc._COMMANDS_HEADING == "# Commands run after the last edit",
+            "ledger_rule_allows_input_evidence": "from the diff or command output AutoSE put in your input" in norm,
+            "requirement_frozen": Requirement.__dataclass_params__.frozen,
+            "requirements_imports_inference": any("inference" in m for m in req_imports),
+        },
+    }
+
+
+def test_facts_match_source(model):
+    assert model("pipeline_facts") == compute_facts()
+
+
+def test_validate_prompt_is_the_one_stage_uses():
+    """`StageSpec.system_prompt` for Validate is `VALIDATE_PROMPT` (DR-072.c1's table)."""
+    from logic.workflows.prompts import VALIDATE_PROMPT
+    from logic.workflows.stages import STAGES
+    assert STAGES["validate"].system_prompt is VALIDATE_PROMPT
+    assert re.search("VALIDATE", "VALIDATE_PROMPT")
