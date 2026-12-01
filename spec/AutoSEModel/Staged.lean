@@ -135,7 +135,7 @@ theorem loopbacks_le_cap (st : List Stage) (b : Bounds) (c : Nat) (hb : b.cap = 
 success". The budget is checked only at stage boundaries, so the last stage is unbounded: a
 600 s budget whose Validate stage runs 3600 s and passes is reported `completed`. (An earlier
 stage that overruns is stopped only once it finishes: see `overrun_stopped_late`.) -/
-@[dr_refutes "DR-009.c3" "DR-009.c4" "CODE.time-budget-in-stage"]
+@[dr_refutes "DR-009.c3" "DR-009.c4" "CODE.time-budget-in-stage" 4]
 theorem over_budget_completes :
     let r := run craft { budget := some 600 }
       [{ duration := 10 }, { duration := 10 },
@@ -151,7 +151,7 @@ theorem overrun_stopped_late :
 /-- DR-030: a run the person stopped is `cancelled`, never `completed`. A stop pressed while
 Validate is in its forced answer (or a format repair) is not noticed by the agent; the answer is
 judged, passes, and the run ends `completed` with the stop flag set. -/
-@[dr_refutes "DR-030.c10" "DR-030.c11"]
+@[dr_refutes "DR-030.c10" "DR-030.c11" 5]
 theorem stop_during_forced_answer_completes :
     let r := run craft {}
       [{}, {}, { stopRequested := true, agentNoticedStop := false,
@@ -160,7 +160,7 @@ theorem stop_during_forced_answer_completes :
 
 /-- DR-009: the cap is "how many times the verifying stage may send work back". With
 `max_validation_iterations: 1` it may send work back zero times. -/
-@[dr_refutes "DR-009.c2"]
+@[dr_refutes "DR-009.c2" 8]
 theorem cap_one_allows_no_loopback :
     let r := run craft { cap := some 1 } [{}, {}, {}] {}
     r.1 = .attemptsExhausted ∧ r.2.route = [.plan, .execute, .validate] := by decide +kernel
@@ -168,7 +168,7 @@ theorem cap_one_allows_no_loopback :
 /-- An explicit `FAIL execute` naming a defect, with the remaining items `Unverified`, is
 re-routed to Validate instead of Execute: the defect is never sent to the stage that can fix it,
 and the extra round counts against the cap. -/
-@[dr_refutes "DR-068.c2"]
+@[dr_refutes "DR-068.c2" 7]
 theorem explicit_fail_rerouted_to_validate :
     let r := run craft {}
       [{}, {}, { judged := ⟨false, .execute, true⟩ }, { judged := ⟨true, .execute, false⟩ }] {}
