@@ -62,3 +62,9 @@ import AutoSEModel.Pipeline.Review
 import AutoSEModel.Pipeline.Inputs
 import AutoSEModel.Pipeline.Facts
 import AutoSEModel.Pipeline.Json
+import AutoSEModel.Session.Journal
+import AutoSEModel.Session.Store
+import AutoSEModel.Session.Limits
+import AutoSEModel.Session.Steps
+import AutoSEModel.Session.Queue
+import AutoSEModel.Session.FollowUps

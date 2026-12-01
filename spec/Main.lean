@@ -56,6 +56,39 @@ def approvalEvent : Approval.Gate.Ev → Json
   | .toolCalled _ _ => toJson ["tool_called"]
   | .handlerRan _ _ => toJson ["handler"]
   | .toolCompleted _ => toJson ["tool_completed"]
+def sessAt {α : Type} [FromJson α] (j : Json) (i : Nat) : Except String α := do
+  fromJson? (← j.getArrVal? i)
+
+def sessContent (v : Json) : Except String Session.Journal.Content :=
+  match v with
+  | Json.null => pure none
+  | _ => do pure (some (← fromJson? (α := Array Nat) v).toList)
+
+def sessContentJson : Session.Journal.Content → Json
+  | none => Json.null
+  | some b => toJson b
+
+def sessChangeJson (c : Session.Journal.FileChange) : Json :=
+  Json.arr #[toJson c.path, sessContentJson c.before, sessContentJson c.after,
+    toJson c.restorable, toJson c.reason]
+
+def sessChange (c : Json) : Except String Session.Journal.FileChange := do
+  pure { path := ← (sessAt (α := String) c 0), before := ← sessContent (← c.getArrVal? 1),
+         after := ← sessContent (← c.getArrVal? 2), restorable := ← (sessAt (α := Bool) c 3),
+         reason := ← (sessAt (α := String) c 4) }
+
+def sessFS (v : Json) : Except String Session.Journal.FS := do
+  let o ← v.getObj?
+  let entries ← o.toArray.toList.mapM fun ⟨k, x⟩ => do pure (k, ← sessContent x)
+  pure fun p => (entries.lookup p).getD none
+
+def sessFSJson (fs : Session.Journal.FS) (paths : List String) : Json :=
+  Json.mkObj (paths.map fun p => (p, sessContentJson (fs p)))
+
+def sessOptInt (j : Json) (k : String) : Except String (Option Int) :=
+  match j.getObjVal? k with
+  | .ok Json.null | .error _ => pure none
+  | .ok v => do pure (some (← fromJson? (α := Int) v))
 
 def eval (j : Json) : Except String Json := do
   match ← getStr j "fn" with
@@ -279,6 +312,140 @@ def eval (j : Json) : Except String Json := do
   | "pipeline_from_dict" => Pipeline.JsonIO.evalFn "pipeline_from_dict" j
   | "pipeline_resolve_prompt" => Pipeline.JsonIO.evalFn "pipeline_resolve_prompt" j
   | "pipeline_facts" => Pipeline.JsonIO.evalFn "pipeline_facts" j
+  | "session_record" =>
+    let steps ← j.getObjValAs? (Array Json) "steps"
+    let mut jr : Session.Journal.Journal := { maxFiles := ← j.getObjValAs? Nat "max_files" }
+    for st in steps do
+      jr := Session.Journal.record jr (← (sessAt (α := String) st 0)) (← sessContent (← st.getArrVal? 1))
+        (← sessContent (← st.getArrVal? 2)) (← (sessAt (α := Bool) st 3))
+    return Json.mkObj [("changes", Json.arr (jr.changes.toArray.map sessChangeJson)),
+      ("overflowed", toJson jr.overflowed)]
+  | "session_revert" =>
+    let cs ← (← j.getObjValAs? (Array Json) "changes").toList.mapM sessChange
+    let fs ← sessFS (← j.getObjVal? "fs")
+    let (r, fs', j') := Session.Journal.revert (Session.Journal.fromChanges cs) fs
+    return Json.mkObj [("restored", toJson r.restored),
+      ("skipped", Json.arr (r.skipped.toArray.map fun (p, w) => Json.arr #[toJson p, toJson w])),
+      ("fs", sessFSJson fs' (cs.map (·.path))), ("remaining", toJson (j'.changes.map (·.path)))]
+  | "session_undo_file" =>
+    let turns ← (← j.getObjValAs? (Array Json) "turns").toList.mapM fun t => do
+      let ch ← (← t.getObjValAs? (Array Json) "changes").toList.mapM sessChange
+      let un ← (← t.getObjValAs? (Array Json) "undone").toList.mapM sessChange
+      pure ({ changes := ch, undone := un } : Session.Journal.TurnR)
+    let fs ← sessFS (← j.getObjVal? "fs")
+    let paths ← getStrs j "paths"
+    let p ← getStr j "path"
+    return match Session.Journal.undoFile turns (← j.getObjValAs? Nat "turn") p fs with
+      | .lookupError => Json.mkObj [("kind", "lookup")]
+      | .skipped _ why => Json.mkObj [("kind", "skipped"), ("why", toJson why)]
+      | .restored ts fs' saved ev => Json.mkObj [("kind", "restored"),
+          ("fs", sessFSJson fs' paths), ("saved", toJson saved), ("event", toJson ev.2),
+          ("turns", Json.arr (ts.toArray.map fun t => Json.mkObj [
+            ("changes", toJson (t.changes.map (·.path))),
+            ("undone", toJson (t.undone.map (·.path)))]))]
+  | "session_safe_id" => return toJson (Session.Store.safeId (← getStr j "s"))
+  | "session_bounded" =>
+    let turns ← (← j.getObjValAs? (Array Json) "turns").toList.mapM fun t => do
+      let sc := fun (c : Json) => do
+        pure ({ path := ← (sessAt (α := String) c 0), size := ← (sessAt (α := Nat) c 1),
+                restorable := ← (sessAt (α := Bool) c 2), reason := ← (sessAt (α := String) c 3) } :
+              Session.Store.SChange)
+      let ch ← (← t.getObjValAs? (Array Json) "changes").toList.mapM sc
+      let un ← (← t.getObjValAs? (Array Json) "undone").toList.mapM sc
+      let tr ← match t.getObjVal? "trace" with
+        | .ok Json.null | .error _ => pure none
+        | .ok x => do
+          let size ← x.getObjValAs? Nat "size"
+          let st ← x.getObjValAs? Nat "stage_times"
+          let steps ← x.getObjValAs? Nat "steps"
+          let rounds ← x.getObjValAs? Nat "rounds"
+          let ledger ← x.getObjValAs? Nat "ledger"
+          let ds ← x.getObjValAs? Nat "dropped_steps"
+          let dr ← x.getObjValAs? Nat "dropped_rounds"
+          let tr : Session.Store.STrace := ⟨size, st, steps, rounds, ledger, ds, dr⟩
+          pure (some tr)
+      pure ({ changes := ch, undone := un, trace := tr } : Session.Store.STurn)
+    let out := Session.Store.bounded (← j.getObjValAs? Nat "max_change")
+      (← j.getObjValAs? Nat "max_session") (← j.getObjValAs? Nat "max_trace") turns
+    let cj := fun (c : Session.Store.SChange) =>
+      Json.arr #[toJson c.path, toJson c.size, toJson c.restorable, toJson c.reason]
+    return Json.arr (out.toArray.map fun t => Json.mkObj [
+      ("changes", Json.arr (t.changes.toArray.map cj)), ("undone", Json.arr (t.undone.toArray.map cj)),
+      ("trace", match t.trace with
+        | none => Json.null
+        | some x => Json.mkObj [("steps", toJson x.steps), ("rounds", toJson x.rounds),
+            ("ledger", toJson x.ledger), ("stage_times", toJson x.stageTimes),
+            ("dropped_steps", toJson x.droppedSteps), ("dropped_rounds", toJson x.droppedRounds)])])
+  | "session_count_limit" =>
+    return toJson (Session.Limits.countLimit (← sessOptInt j "v") (← j.getObjValAs? Int "minimum"))
+  | "session_duration_limit" => return toJson (Session.Limits.durationLimit (← sessOptInt j "v"))
+  | "session_describe_limit" =>
+    return match Session.Limits.describeLimit (← sessOptInt j "v") with
+      | .unlimited => "unlimited"
+      | .number d => toJson d
+  | "session_counted" =>
+    let lim ← match j.getObjVal? "limit" with
+      | .ok Json.null => pure none
+      | _ => do pure (some (← j.getObjValAs? Nat "limit"))
+    return toJson (Session.Limits.counted lim (← j.getObjValAs? Nat "k"))
+  | "session_text_cut" =>
+    return toJson (String.ofList (Session.Steps.textCut (← getStr j "s").toList (← j.getObjValAs? Nat "limit")))
+  | "session_preview" =>
+    let (t, cut) := Session.Steps.preview (← getStr j "s").toList
+    return Json.arr #[toJson (String.ofList t), toJson cut]
+  | "session_kept" =>
+    let n ← j.getObjValAs? Nat "n"
+    let k := (List.range n).foldl Session.Steps.Kept.append (Session.Steps.Kept.new (← j.getObjValAs? Nat "cap"))
+    return Json.mkObj [("items", toJson k.items), ("dropped", toJson k.dropped)]
+  | "session_version_refused" =>
+    let v : Session.Store.JVal ← match j.getObjVal? "v" with
+      | .error _ => pure .missing
+      | .ok Json.null => pure .null
+      | .ok (Json.str s) => pure (.str s)
+      | .ok (Json.num n) => pure (if n.exponent = 0 then .int n.mantissa
+          else .float (n.mantissa.tdiv (10 ^ n.exponent : Nat)))
+      | .ok _ => throw "unsupported version value"
+    return toJson (Session.Store.refusal v "x").isSome
+  | "session_mem_restore" =>
+    let ex ← (← j.getObjValAs? (Array (Array String)) "exchanges").toList.mapM fun a =>
+      pure (a[0]!, a[1]!)
+    let r := Session.Store.memRestore
+      (Session.Store.effective (← j.getObjValAs? Int "max_summary") 2000)
+      (Session.Store.effective (← j.getObjValAs? Int "max_verbatim") 4)
+      (← getStr j "summary").toList ex
+    return match r with
+      | none => Json.null
+      | some (s, xs) =>
+        Json.arr #[toJson (String.ofList s), Json.arr (xs.toArray.map fun (a, b) => toJson #[a, b])]
+  | "session_prune" =>
+    let mt ← j.getObjValAs? (Array Nat) "mtimes"
+    let kept := Session.Store.prune (fun i => mt[i]!) (← j.getObjValAs? Nat "cap") (List.range mt.size)
+    return toJson kept
+  | "session_resolve" =>
+    return toJson (Session.Store.resolve (← getStrs j "store") (← getStr j "ref"))
+  | "session_follow_ups" =>
+    let t ← j.getObjVal? "turn"
+    let reqs ← (← t.getObjValAs? (Array Json) "requirements").toList.mapM fun r => do
+      pure ({ id := ← getStr r "id", status := ← getStr r "status",
+              description := ← getStr r "description", evidence := ← getStr r "evidence" } :
+            Session.FollowUps.Req)
+    let route ← (← t.getObjValAs? (Array Json) "route").toList.mapM fun r => do
+      pure ({ kind := ← getStr r "kind", title := ← getStr r "title",
+              stageTitle := ← getStr r "stage_title" } : Session.FollowUps.RouteStep)
+    let changes ← (← t.getObjValAs? (Array Json) "changes").toList.mapM fun c => do
+      pure ({ path := ← getStr c "path", name := ← getStr c "name",
+              isTest := ← c.getObjValAs? Bool "is_test", isCode := ← c.getObjValAs? Bool "is_code" } :
+            Session.FollowUps.Changed)
+    let pairs := fun (k : String) => do
+      let a ← t.getObjValAs? (Array (Array String)) k
+      pure (a.toList.map fun x => (x[0]!, x[1]!))
+    let tf : Session.FollowUps.TurnF := {
+      prompt := ← getStr t "prompt", answer := ← getStr t "answer",
+      stopReason := ← getStr t "stop_reason", requirements := reqs, route := route,
+      changes := changes, undoneAny := ← t.getObjValAs? Bool "undone_any",
+      proposes := ← t.getObjValAs? Bool "proposes", mentioned := ← pairs "mentioned",
+      functions := ← pairs "functions" }
+    return Json.arr ((Session.FollowUps.suggest tf).toArray.map fun (l, p) => toJson #[l, p])
   | other => throw s!"unknown fn {other}"
 
 partial def loop (stdin : IO.FS.Stream) (stdout : IO.FS.Stream) : IO Unit := do
