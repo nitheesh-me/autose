@@ -1,0 +1,140 @@
+"""Regression tests for the divergences the Lean model found.
+
+Each test asserts what the Decision Record says should happen. They fail today, so each is
+marked `xfail(strict=True)` with its issue: a fix turns it into an unexpected pass, which fails
+the suite until the marker is removed. The matching Lean witness is named in each docstring.
+"""
+
+from __future__ import annotations
+
+import io
+import json
+import urllib.error
+
+import pytest
+
+from logic.common.changes import ChangeJournal
+from logic.common.context import ContextBudget
+from logic.common.tools.editing import edit_file
+from logic.common.workspace import Workspace
+from logic.errors import ProviderContextLengthError
+from logic.inference.ollama_chat import OllamaChatModel
+from logic.persistence import FileSessionStore
+from logic.requirements import Requirement, require_same_ids
+from logic.workflows.verdict import derive_verdict
+
+
+def finding(issue: str):
+    return pytest.mark.xfail(strict=True, reason=f"model finding, {issue}")
+
+
+LEDGER = [Requirement("R1", "divide() raises ValueError on zero", "Verified"),
+          Requirement("R2", "a test covers the zero case", "Failed")]
+
+
+@finding("verdict-feedback")
+def test_refused_pass_names_unmet_ids():
+    """DR-005.c3 / DR-017.c8 — `AutoSE.claimed_pass_text_hides_unmet`."""
+    verdict = derive_verdict("VERDICT: PASS — all good", LEDGER, available_targets=("plan", "execute"))
+    assert not verdict.passed
+    assert "R2" in verdict.feedback
+
+
+@finding("verdict-target")
+def test_stage_is_read_from_its_slot_only():
+    """DR-017.c13 — `AutoSE.prose_word_picks_target`."""
+    verdict = derive_verdict("VERDICT: FAIL — the test for the plan parser fails", LEDGER,
+                             available_targets=("plan", "execute"))
+    assert verdict.target == "execute"
+
+
+@finding("design-target")
+def test_missing_stage_goes_to_earliest():
+    """DR-017.c12 — `AutoSE.craft_design_goes_to_execute`."""
+    verdict = derive_verdict("VERDICT: FAIL design — rethink it", LEDGER,
+                             available_targets=("plan", "execute"))
+    assert verdict.target == "plan"
+
+
+@finding("ledger-description")
+def test_downstream_cannot_rewrite_a_requirement():
+    """DR-005.c5 — `AutoSE.description_rewrite_accepted`."""
+    with pytest.raises(Exception):
+        require_same_ids(
+            [Requirement("R1", "divide() raises ValueError on zero", "Not Started")],
+            [Requirement("R1", "documented that divide() may fail", "Implemented")],
+        )
+
+
+@finding("edit-overlap")
+def test_overlapping_old_str_is_ambiguous(tmp_path):
+    """DR-007.c3 — `AutoSE.Tools.overlapping_match_accepted`."""
+    (tmp_path / "a.txt").write_text("}\n}\n}")
+    result = edit_file("a.txt", [{"old_str": "}\n}", "new_str": "X"}], workspace=Workspace(tmp_path))
+    assert result.startswith("Error")
+    assert (tmp_path / "a.txt").read_text() == "}\n}\n}"
+
+
+@finding("undo-coalesce")
+def test_undo_never_overwrites_a_mid_turn_edit(tmp_path):
+    """DR-024.c7 — `AutoSE.Tools.coalescing_hides_user_edit`."""
+    path = tmp_path / "u.txt"
+    path.write_text("X")
+    journal = ChangeJournal(Workspace(tmp_path))
+
+    def write(target: str, content: str, workspace=None) -> str:
+        (tmp_path / target).write_text(content)
+        return "Wrote"
+
+    observed = journal.observe(write, tool="write_file")
+    observed("u.txt", "Y")
+    path.write_text("U")  # the person edits the file while the turn runs
+    observed("u.txt", "Z")
+    journal.revert()
+    assert path.read_text() == "U"
+
+
+@finding("ollama-rate-limit")
+def test_ollama_rate_limit_is_not_an_overflow():
+    """DR-079.c1 — `AutoSE.Retry.ollama_rate_limit_is_overflow`."""
+    exc = urllib.error.HTTPError("http://x", 429, "Too Many Requests", {},  # type: ignore[arg-type]
+                                 io.BytesIO(b'{"error":"rate limit exceeded"}'))
+    try:
+        OllamaChatModel._raise_for_http_error(exc)
+    except ProviderContextLengthError:
+        pytest.fail("a 429 was read as a context overflow")
+
+
+@finding("session-list")
+def test_one_malformed_session_costs_only_itself(tmp_path):
+    """DR-026.c2 — `AutoSE.Outcome.one_bad_file_breaks_listing`."""
+    (tmp_path / "bad.json").write_text(json.dumps({"version": 1, "id": "bad", "turns": [1]}))
+    assert FileSessionStore(tmp_path).list() == []
+
+
+class _Chars:
+    def estimate(self, messages):
+        if isinstance(messages, dict):
+            messages = [messages]
+        return sum(len(str(m.get("content", ""))) for m in messages) // 4 + 1
+
+    __call__ = estimate
+
+
+@finding("context-fit")
+def test_fit_keeps_the_newest_round_that_fits():
+    """CODE.context-fit — `AutoSE.Context.follow_up_loses_current_rounds`."""
+    budget = ContextBudget(context_limit=4000, reserved_output_tokens=0, safety_factor=1.0,
+                           estimator=_Chars())
+    messages = [
+        {"role": "system", "content": "sys"},
+        {"role": "user", "content": "old question"},
+        {"role": "assistant", "content": "old answer"},
+        {"role": "user", "content": "current request"},
+        {"role": "assistant", "content": "", "tool_calls": [{"id": "1"}]},
+        {"role": "tool", "content": "x" * 20000, "tool_call_id": "1"},
+        {"role": "assistant", "content": "", "tool_calls": [{"id": "2"}]},
+        {"role": "tool", "content": "small result", "tool_call_id": "2"},
+    ]
+    kept = [m["content"] for m in budget.prepare(messages).messages]
+    assert "small result" in kept
