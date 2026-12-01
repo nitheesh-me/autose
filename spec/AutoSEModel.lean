@@ -17,3 +17,12 @@ import AutoSEModel.AgentLoop.Stream
 import AutoSEModel.AgentLoop.Memory
 import AutoSEModel.AgentLoop.Prompts
 import AutoSEModel.AgentLoop.Json
+import AutoSEModel.Tools.Edit
+import AutoSEModel.Tools.EditClaims
+import AutoSEModel.Tools.Output
+import AutoSEModel.Tools.FailedWrite
+import AutoSEModel.Tools.Stages
+import AutoSEModel.Tools.Git
+import AutoSEModel.Tools.Env
+import AutoSEModel.Tools.Names
+import AutoSEModel.Tools.Diff
