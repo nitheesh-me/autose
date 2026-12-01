@@ -20,7 +20,7 @@ from logic.common.workspace import Workspace
 from logic.errors import ProviderContextLengthError
 from logic.inference.ollama_chat import OllamaChatModel
 from logic.persistence import FileSessionStore
-from logic.requirements import Requirement, require_same_ids
+from logic.requirements import Requirement, RequirementsFormatError, require_same_ids
 from logic.workflows.verdict import derive_verdict
 
 
@@ -59,7 +59,7 @@ def test_missing_stage_goes_to_earliest():
 @finding("#6")
 def test_downstream_cannot_rewrite_a_requirement():
     """DR-005.c5 — `AutoSE.description_rewrite_accepted`."""
-    with pytest.raises(Exception):
+    with pytest.raises(RequirementsFormatError):
         require_same_ids(
             [Requirement("R1", "divide() raises ValueError on zero", "Not Started")],
             [Requirement("R1", "documented that divide() may fail", "Implemented")],

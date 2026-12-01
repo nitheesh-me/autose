@@ -96,7 +96,8 @@ def load_claims() -> tuple[dict[str, dict], list[str]]:
 
 def lean_tags() -> list[dict]:
     out = subprocess.run(
-        ["lake", "exe", "trace"], cwd=SPEC, check=True, capture_output=True, text=True
+        ["lake", "exe", "trace"],  # noqa: S607 - lake, the Lean build tool, from PATH
+        cwd=SPEC, check=True, capture_output=True, text=True,
     ).stdout
     return json.loads(out)
 
