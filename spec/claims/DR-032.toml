@@ -31,8 +31,8 @@ python = ["logic.workflows.verdict._resolve_target"]
 id = "DR-032.c4"
 quote = "A Pro config's `tuning.forge` section and `prompts.design` override are ignored. The prompt override produces the usual unknown-name warning. Neither is an error, so one config file works in both editions."
 kind = "safety"
-scope = "model"
-reason = ""
+scope = "out-of-scope"
+reason = "Superseded by DR-054: forge ships in the free edition, and tuning.forge and prompts.design are honoured (DR-054.c5, proved)."
 python = ["logic.config._prompt_override_warnings", "logic.prompt_overrides._known", "logic.tuning.Tuning.from_mapping"]
 
 [[claim]]
