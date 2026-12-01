@@ -27,7 +27,7 @@
     ],
     "functions_in_modelled_modules": 246,
     "functions_mirrored": 13,
-    "mirrors_diff_tested": 0,
+    "mirrors_diff_tested": 7,
     "mirrors_total": 29,
     "lean_theorems": 28,
     "sorry_free": true
@@ -8123,7 +8123,7 @@
     },
     {
       "python": "logic.common.changes.ChangeJournal.record",
-      "status": "mirrored",
+      "status": "mirrored+diff-tested",
       "lean": [
         "AutoSE.Tools.record"
       ]
@@ -8856,7 +8856,7 @@
     },
     {
       "python": "logic.tiers.ratchet",
-      "status": "mirrored",
+      "status": "mirrored+diff-tested",
       "lean": [
         "AutoSE.ratchet"
       ]
@@ -8985,7 +8985,7 @@
     },
     {
       "python": "logic.workflows.verdict.derive_verdict",
-      "status": "mirrored",
+      "status": "mirrored+diff-tested",
       "lean": [
         "AutoSE.deriveVerdict"
       ]
@@ -9009,7 +9009,7 @@
       "lean": [
         "AutoSE.Allowance.patternFrom"
       ],
-      "status": "mirrored"
+      "status": "mirrored+diff-tested"
     },
     {
       "python": "logic.common.context.ContextBudget._assistant_groups",
@@ -9037,14 +9037,14 @@
       "lean": [
         "AutoSE.Tools.acceptedAsUnique"
       ],
-      "status": "mirrored"
+      "status": "mirrored+diff-tested"
     },
     {
       "python": "logic.inference.ollama_chat.OllamaChatModel._raise_for_http_error",
       "lean": [
         "AutoSE.Retry.classifyOllama"
       ],
-      "status": "mirrored"
+      "status": "mirrored+diff-tested"
     },
     {
       "python": "logic.inference.ollama_chat._raise_for_error_text",
@@ -9058,7 +9058,7 @@
       "lean": [
         "AutoSE.Retry.classifyOpenAI"
       ],
-      "status": "mirrored"
+      "status": "mirrored+diff-tested"
     },
     {
       "python": "logic.persistence.FileSessionStore._read",
