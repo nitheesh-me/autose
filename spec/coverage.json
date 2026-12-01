@@ -322,7 +322,7 @@
       "refuted_by": [
         {
           "decl": "AutoSE.Context.follow_up_loses_current_rounds",
-          "issue": null
+          "issue": 10
         }
       ],
       "reason": ""
@@ -340,7 +340,7 @@
       "refuted_by": [
         {
           "decl": "AutoSE.Staged.over_budget_completes",
-          "issue": null
+          "issue": 4
         }
       ],
       "reason": ""
@@ -675,7 +675,7 @@
       "refuted_by": [
         {
           "decl": "AutoSE.claimed_pass_text_hides_unmet",
-          "issue": null
+          "issue": 1
         }
       ],
       "reason": ""
@@ -709,7 +709,7 @@
       "refuted_by": [
         {
           "decl": "AutoSE.description_rewrite_accepted",
-          "issue": null
+          "issue": 6
         }
       ],
       "reason": ""
@@ -794,7 +794,7 @@
       "refuted_by": [
         {
           "decl": "AutoSE.Tools.overlapping_match_accepted",
-          "issue": null
+          "issue": 15
         }
       ],
       "reason": ""
@@ -972,7 +972,7 @@
       "refuted_by": [
         {
           "decl": "AutoSE.Staged.cap_one_allows_no_loopback",
-          "issue": null
+          "issue": 8
         }
       ],
       "reason": ""
@@ -993,7 +993,7 @@
       "refuted_by": [
         {
           "decl": "AutoSE.Staged.over_budget_completes",
-          "issue": null
+          "issue": 4
         }
       ],
       "reason": ""
@@ -1013,11 +1013,11 @@
       "refuted_by": [
         {
           "decl": "AutoSE.Staged.over_budget_completes",
-          "issue": null
+          "issue": 4
         },
         {
           "decl": "AutoSE.Outcome.inference_error_loses_journal",
-          "issue": null
+          "issue": 9
         }
       ],
       "reason": ""
@@ -1626,7 +1626,7 @@
       "refuted_by": [
         {
           "decl": "AutoSE.claimed_pass_text_hides_unmet",
-          "issue": null
+          "issue": 1
         }
       ],
       "reason": ""
@@ -1690,7 +1690,7 @@
       "refuted_by": [
         {
           "decl": "AutoSE.craft_design_goes_to_execute",
-          "issue": null
+          "issue": 3
         }
       ],
       "reason": ""
@@ -1708,7 +1708,7 @@
       "refuted_by": [
         {
           "decl": "AutoSE.prose_word_picks_target",
-          "issue": null
+          "issue": 2
         }
       ],
       "reason": ""
@@ -2184,7 +2184,7 @@
       "refuted_by": [
         {
           "decl": "AutoSE.Tools.coalescing_hides_user_edit",
-          "issue": null
+          "issue": 14
         }
       ],
       "reason": ""
@@ -2246,7 +2246,7 @@
       "refuted_by": [
         {
           "decl": "AutoSE.Outcome.inference_error_loses_journal",
-          "issue": null
+          "issue": 9
         }
       ],
       "reason": ""
@@ -2402,7 +2402,7 @@
       "refuted_by": [
         {
           "decl": "AutoSE.Outcome.one_bad_file_breaks_listing",
-          "issue": null
+          "issue": 11
         }
       ],
       "reason": ""
@@ -2942,7 +2942,7 @@
       "refuted_by": [
         {
           "decl": "AutoSE.Staged.stop_during_forced_answer_completes",
-          "issue": null
+          "issue": 5
         }
       ],
       "reason": ""
@@ -2962,7 +2962,7 @@
       "refuted_by": [
         {
           "decl": "AutoSE.Staged.stop_during_forced_answer_completes",
-          "issue": null
+          "issue": 5
         }
       ],
       "reason": ""
@@ -4244,7 +4244,7 @@
       "refuted_by": [
         {
           "decl": "AutoSE.Outcome.failed_turn_advances",
-          "issue": null
+          "issue": 12
         }
       ],
       "reason": ""
@@ -6962,7 +6962,7 @@
       "refuted_by": [
         {
           "decl": "AutoSE.Staged.explicit_fail_rerouted_to_validate",
-          "issue": null
+          "issue": 7
         }
       ],
       "reason": ""
@@ -7585,7 +7585,7 @@
       "refuted_by": [
         {
           "decl": "AutoSE.Retry.ollama_rate_limit_is_overflow",
-          "issue": null
+          "issue": 13
         }
       ],
       "reason": ""

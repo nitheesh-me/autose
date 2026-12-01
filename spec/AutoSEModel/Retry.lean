@@ -48,7 +48,7 @@ theorem openai_tpm_413_is_overflow : classifyOpenAI 413 ["token"] = .contextOver
 
 /-- …but not for Ollama: a 429 or 503 "rate limit exceeded" is read as a context overflow and
 ends the run. -/
-@[dr_refutes "DR-079.c1"]
+@[dr_refutes "DR-079.c1" 13]
 theorem ollama_rate_limit_is_overflow :
     classifyOllama 429 ["exceed"] = .contextOverflow ∧
     classifyOllama 503 ["exceed"] = .contextOverflow ∧

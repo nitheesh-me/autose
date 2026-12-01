@@ -44,7 +44,7 @@ theorem stop_holds (h : Bool) : advances (.turn .cancelled) h = false := by
 
 /-- DR-042: "After a turn the user stopped, or one that failed, the queue is **held**". A turn
 that hit the loopback cap is marked failed on its card and yet the next prompt starts. -/
-@[dr_refutes "DR-042.c5"]
+@[dr_refutes "DR-042.c5" 12]
 theorem failed_turn_advances :
     markedFailed (.turn .attemptsExhausted) = true ∧
     advances (.turn .attemptsExhausted) false = true ∧
@@ -70,7 +70,7 @@ def recordsTurn : RunEnd → Bool
 /-- DR-024: every file a turn writes is journalled and can be undone; DR-009: every
 stage-failure path is a typed outcome. A connection lost during Validate, after Execute wrote
 files, records no turn, so `undo_last_change` cannot see those writes. -/
-@[dr_refutes "DR-024.c11" "DR-009.c4"]
+@[dr_refutes "DR-024.c11" "DR-009.c4" 9]
 theorem inference_error_loses_journal : recordsTurn .inferenceError = false := rfl
 
 /-! ### Listing stored sessions -/
@@ -108,7 +108,7 @@ theorem caught_corruption_costs_one (fs : List Stored) (h : .wrongShape ∉ fs) 
       (obtain ⟨v, hv⟩ := Option.isSome_iff_exists.mp this
        simp_all)
 
-@[dr_refutes "DR-026.c2"]
+@[dr_refutes "DR-026.c2" 11]
 theorem one_bad_file_breaks_listing : listAll [.good, .good, .wrongShape] = none := rfl
 
 end AutoSE.Outcome

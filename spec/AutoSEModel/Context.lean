@@ -68,7 +68,7 @@ def followUp : List Msg :=
 answered". With session history in front, the oldest user message is taken as the request, and
 every message after the latest user message is outside the droppable window, so this turn's tool
 rounds are all discarded, including one that fits, while the old exchange is kept. -/
-@[dr_refutes "CODE.context-fit"]
+@[dr_refutes "CODE.context-fit" 10]
 theorem follow_up_loses_current_rounds :
     (fit followUp 4000 3600).map (·.map (·.label)) =
       some ["sys", "old question", "old answer", "current request"] := by decide +kernel

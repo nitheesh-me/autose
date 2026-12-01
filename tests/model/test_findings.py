@@ -25,14 +25,14 @@ from logic.workflows.verdict import derive_verdict
 
 
 def finding(issue: str):
-    return pytest.mark.xfail(strict=True, reason=f"model finding, {issue}")
+    return pytest.mark.xfail(strict=True, reason=f"model finding, nitheesh-me/autose{issue}")
 
 
 LEDGER = [Requirement("R1", "divide() raises ValueError on zero", "Verified"),
           Requirement("R2", "a test covers the zero case", "Failed")]
 
 
-@finding("verdict-feedback")
+@finding("#1")
 def test_refused_pass_names_unmet_ids():
     """DR-005.c3 / DR-017.c8 — `AutoSE.claimed_pass_text_hides_unmet`."""
     verdict = derive_verdict("VERDICT: PASS — all good", LEDGER, available_targets=("plan", "execute"))
@@ -40,7 +40,7 @@ def test_refused_pass_names_unmet_ids():
     assert "R2" in verdict.feedback
 
 
-@finding("verdict-target")
+@finding("#2")
 def test_stage_is_read_from_its_slot_only():
     """DR-017.c13 — `AutoSE.prose_word_picks_target`."""
     verdict = derive_verdict("VERDICT: FAIL — the test for the plan parser fails", LEDGER,
@@ -48,7 +48,7 @@ def test_stage_is_read_from_its_slot_only():
     assert verdict.target == "execute"
 
 
-@finding("design-target")
+@finding("#3")
 def test_missing_stage_goes_to_earliest():
     """DR-017.c12 — `AutoSE.craft_design_goes_to_execute`."""
     verdict = derive_verdict("VERDICT: FAIL design — rethink it", LEDGER,
@@ -56,7 +56,7 @@ def test_missing_stage_goes_to_earliest():
     assert verdict.target == "plan"
 
 
-@finding("ledger-description")
+@finding("#6")
 def test_downstream_cannot_rewrite_a_requirement():
     """DR-005.c5 — `AutoSE.description_rewrite_accepted`."""
     with pytest.raises(Exception):
@@ -66,7 +66,7 @@ def test_downstream_cannot_rewrite_a_requirement():
         )
 
 
-@finding("edit-overlap")
+@finding("#15")
 def test_overlapping_old_str_is_ambiguous(tmp_path):
     """DR-007.c3 — `AutoSE.Tools.overlapping_match_accepted`."""
     (tmp_path / "a.txt").write_text("}\n}\n}")
@@ -75,7 +75,7 @@ def test_overlapping_old_str_is_ambiguous(tmp_path):
     assert (tmp_path / "a.txt").read_text() == "}\n}\n}"
 
 
-@finding("undo-coalesce")
+@finding("#14")
 def test_undo_never_overwrites_a_mid_turn_edit(tmp_path):
     """DR-024.c7 — `AutoSE.Tools.coalescing_hides_user_edit`."""
     path = tmp_path / "u.txt"
@@ -94,7 +94,7 @@ def test_undo_never_overwrites_a_mid_turn_edit(tmp_path):
     assert path.read_text() == "U"
 
 
-@finding("ollama-rate-limit")
+@finding("#13")
 def test_ollama_rate_limit_is_not_an_overflow():
     """DR-079.c1 — `AutoSE.Retry.ollama_rate_limit_is_overflow`."""
     exc = urllib.error.HTTPError("http://x", 429, "Too Many Requests", {},  # type: ignore[arg-type]
@@ -105,7 +105,7 @@ def test_ollama_rate_limit_is_not_an_overflow():
         pytest.fail("a 429 was read as a context overflow")
 
 
-@finding("session-list")
+@finding("#11")
 def test_one_malformed_session_costs_only_itself(tmp_path):
     """DR-026.c2 — `AutoSE.Outcome.one_bad_file_breaks_listing`."""
     (tmp_path / "bad.json").write_text(json.dumps({"version": 1, "id": "bad", "turns": [1]}))
@@ -121,7 +121,7 @@ class _Chars:
     __call__ = estimate
 
 
-@finding("context-fit")
+@finding("#10")
 def test_fit_keeps_the_newest_round_that_fits():
     """CODE.context-fit — `AutoSE.Context.follow_up_loses_current_rounds`."""
     budget = ContextBudget(context_limit=4000, reserved_output_tokens=0, safety_factor=1.0,

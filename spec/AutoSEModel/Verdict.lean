@@ -149,7 +149,7 @@ def ledgerR2Failed : List Req :=
 /-- DR-005: a refused pass loops back "with the specific unmet requirement IDs surfaced as
 feedback". The validator's own words replace the IDs: the loopback says "all good" and never
 names R2. -/
-@[dr_refutes "DR-005.c3" "DR-017.c8"]
+@[dr_refutes "DR-005.c3" "DR-017.c8" 1]
 theorem claimed_pass_text_hides_unmet :
     let v := deriveVerdict (some (true, ["all", "good"])) ledgerR2Failed
     v.passed = false ∧ v.overridden = true ∧ v.feedback = .stated ["all", "good"] ∧
@@ -158,20 +158,20 @@ theorem claimed_pass_text_hides_unmet :
 /-- DR-017: the loopback goes to the stage the validator names. Any target word anywhere in
 the line is taken as the target, so prose that mentions "the plan" in passing sends the run
 back to Plan. -/
-@[dr_refutes "DR-017.c13"]
+@[dr_refutes "DR-017.c13" 2]
 theorem prose_word_picks_target :
     (deriveVerdict (some (false, ["the", "test", "for", "the", "plan", "parser", "fails"]))
       ledgerR2Failed).target = .plan := by decide +kernel
 
 /-- DR-017: a requested stage the workflow lacks "is routed to the earliest stage that exists".
 In craft (`plan, execute`), `design` is routed to Execute, not Plan. -/
-@[dr_refutes "DR-017.c12"]
+@[dr_refutes "DR-017.c12" 3]
 theorem craft_design_goes_to_execute :
     resolveTarget (some .design) [.plan, .execute] = .execute := by decide +kernel
 
 /-- DR-005: downstream stages update "only the status value". `require_same_ids` compares IDs
 only, so Execute can weaken what R1 promises and the weaker text becomes canonical. -/
-@[dr_refutes "DR-005.c5"]
+@[dr_refutes "DR-005.c5" 6]
 theorem description_rewrite_accepted :
     sameIds [⟨"R1", "divide() raises ValueError on zero", .notStarted⟩]
             [⟨"R1", "documented that divide() may fail", .implemented⟩] = true := by decide +kernel
