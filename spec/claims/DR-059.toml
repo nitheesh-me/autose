@@ -1,0 +1,68 @@
+dr = "DR-059"
+title = "A Window Nobody Chose Matches the Loaded Model, and a Chosen One Can Be Saved for the Workspace"
+file = "docs/DecisionRecords/DR-059-match-the-loaded-window-and-save-a-workspace-default.md"
+status = "accepted"
+
+[[claim]]
+id = "DR-059.c1"
+quote = "the model is loaded, at a different window that is at least AutoSE's minimum usable and at most the model's maximum,"
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.session.Session.match_loaded_window", "logic.session.Session._loaded_window"]
+
+[[claim]]
+id = "DR-059.c2"
+quote = "Otherwise nothing changes: a model that is not loaded, a server that cannot be reached, or a window too small to work in keeps the window decided by DR-035."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.session.Session.match_loaded_window"]
+
+[[claim]]
+id = "DR-059.c3"
+quote = "An explicit choice always wins. A window configured for the session's provider is passed to the session (`configured_window`) so it is never matched away, and it now also survives a model switch inside the session."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.session.Session.match_loaded_window", "logic.session.Session._explicit_window", "logic.session._configured_window", "logic.session.Session.select_model"]
+
+[[claim]]
+id = "DR-059.c4"
+quote = "Choosing the window already in use in the picker marks it as chosen without a reload or an event."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.session.Session.set_context_window"]
+
+[[claim]]
+id = "DR-059.c5"
+quote = "A `.autose` directory or file that is a link is refused rather than written through"
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.config.save_workspace_context_limit"]
+
+[[claim]]
+id = "DR-059.c6"
+quote = "The action is refused, like any window change, while the session is running a turn and for a runtime that serves a fixed window; and, since a configured window belongs to the configured provider, for a session switched to another provider"
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["gui.bridge.SessionBridge.save_context_default", "gui.bridge.SessionBridge._require_idle", "logic.session.Session.set_context_window"]
+
+[[claim]]
+id = "DR-059.c7"
+quote = "It refuses what it cannot vouch for (flow style, anchors and aliases, merge keys, tags, block scalars, several documents, tabs, quoted or duplicate keys), and its result is kept only if parsing it gives exactly what a load, update and dump would have written. Otherwise the file is rewritten with `safe_dump` as before"
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.user_config.update_yaml_scalars", "logic.user_config._with_updates", "logic.yaml_edit.set_scalars"]
+
+[[claim]]
+id = "DR-059.c8"
+quote = "Ollama implements it with `/api/ps` alone: one small request, no model call."
+kind = "architecture"
+scope = "out-of-scope"
+reason = "Behaviour of the external Ollama runtime and its HTTP API."
+python = ["logic.inference.ollama.OllamaCatalog.loaded_window"]

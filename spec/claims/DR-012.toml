@@ -1,0 +1,52 @@
+dr = "DR-012"
+title = "Approval-Gated Execution for Side-Effecting and Network Tools"
+file = "docs/DecisionRecords/DR-012-approval-gated-side-effecting-tools.md"
+status = "accepted"
+
+[[claim]]
+id = "DR-012.c1"
+quote = 'A single, shared set of **approval-required tools** — currently `run_command`, `web_search`, and `fetch_url` — is defined once in the shared agent/tool layer and read by every client, never re-declared or re-decided per adapter.'
+kind = "architecture"
+scope = "model"
+reason = ""
+python = ["logic.common.approval.requires_approval", "logic.common.approval.ApprovalPolicy.requires", "logic.common.approval.ApprovalPolicy.default"]
+
+[[claim]]
+id = "DR-012.c2"
+quote = 'The client must surface the concrete call — the tool name and its actual arguments (the exact shell command; the exact query/URL) — to the user, not a generic "a tool wants to run" notice.'
+kind = "ux"
+scope = "model"
+reason = ""
+python = ["logic.common.approval.ApprovalRequest", "logic.common.approval.ApprovalRequest.summary", "logic.common.execution.ToolExecutor._resolve_approval"]
+
+[[claim]]
+id = "DR-012.c3"
+quote = 'Execution blocks until the user approves or denies that specific call.'
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.execution.ToolExecutor.execute", "logic.common.execution.ToolExecutor._resolve_approval", "logic.common.approval.ApprovalGate.request"]
+
+[[claim]]
+id = "DR-012.c4"
+quote = 'A denied call never reaches the underlying tool implementation; the model instead receives an explicit denial string as the tool result, so it can adapt rather than silently retry.'
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.execution.ToolExecutor.execute", "logic.common.execution.ToolExecutor._invoke", "logic.common.approval.denial_result"]
+
+[[claim]]
+id = "DR-012.c5"
+quote = 'The request and its resolution are both recorded as auditable events (e.g. `approval_requested` / `approval_resolved`)'
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.execution.ToolExecutor._resolve_approval", "logic.common.execution.ToolExecutor._emit"]
+
+[[claim]]
+id = "DR-012.c6"
+quote = 'it must be a deliberate flag set by the invoking user/operator for that run — never a default, and never inferred from context.'
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.approval.AutoApproveGate", "logic.common.approval.ApprovalPolicy.default", "tui.headless.run_headless"]

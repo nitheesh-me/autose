@@ -1,0 +1,76 @@
+dr = "DR-056"
+title = "A Session's Queue Is Saved With It and Comes Back Held"
+file = "docs/DecisionRecords/DR-056-a-session-s-queue-is-saved-with-it.md"
+status = "accepted"
+
+[[claim]]
+id = "DR-056.c1"
+quote = "It is written whenever the queue changes (a request is added, moved, removed, cleared, started, or put back after a refused start), so what is on disk is never behind what is on screen."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["gui.bridge._keep_queue", "logic.session.Session.keep_queue", "gui.bridge.SessionBridge.queue_action", "gui.bridge.SessionBridge._start_queued"]
+
+[[claim]]
+id = "DR-056.c2"
+quote = "A record without the field loads with an empty queue; the format version does not change."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.persistence.SessionRecord.from_dict", "logic.persistence.QueuedRequest.from_dict"]
+
+[[claim]]
+id = "DR-056.c3"
+quote = "the bridge hands the list over with `keep_queue`, which saves at once, and every later save of the session (after a turn, on a rename) keeps it. A terminal session resumed from the same file keeps the queue untouched"
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.session.Session.keep_queue", "logic.session.Session.persist", "logic.session.Session.snapshot"]
+
+[[claim]]
+id = "DR-056.c4"
+quote = "`Session.persist` therefore takes a lock, so the two saves happen one after the other. The bridge saves the queue with its own lock held, so changes reach the file in the order they were made."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.session.Session.persist", "gui.bridge._keep_queue"]
+
+[[claim]]
+id = "DR-056.c5"
+quote = "its queue comes back **held**: nothing starts by itself."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["gui.bridge._restore_queue", "gui.bridge.SessionBridge._open_session"]
+
+[[claim]]
+id = "DR-056.c6"
+quote = "Resume runs the requests in order, as before."
+kind = "liveness"
+scope = "model"
+reason = ""
+python = ["gui.bridge.SessionBridge.queue_action", "gui.bridge.SessionBridge._start_queued"]
+
+[[claim]]
+id = "DR-056.c7"
+quote = "Closing a session on purpose keeps its saved queue; it comes back held when the session is reopened."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["gui.bridge.SessionBridge.close_session", "gui.bridge._restore_queue"]
+
+[[claim]]
+id = "DR-056.c8"
+quote = "Deleting the session deletes its queue with it."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["gui.bridge.SessionBridge.delete_session", "logic.persistence.FileSessionStore.delete"]
+
+[[claim]]
+id = "DR-056.c9"
+quote = "A closed session is still pruned past the store's cap of 50 (DR-026), queue and all."
+kind = "bound"
+scope = "model"
+reason = ""
+python = ["logic.persistence.FileSessionStore._prune"]

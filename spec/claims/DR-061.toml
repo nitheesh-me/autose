@@ -1,0 +1,68 @@
+dr = "DR-061"
+title = "Undo One File of One Run"
+file = "docs/DecisionRecords/DR-061-undo-one-file-of-one-run.md"
+status = "accepted"
+
+[[claim]]
+id = "DR-061.c1"
+quote = "`Session.undo_file(turn, path)` restores the file's content from before that run: an edited file gets its old content, a file the run created is removed, a file it deleted comes back. The run's other files are not touched."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.session.Session.undo_file", "logic.common.changes.ChangeJournal.revert", "logic.common.changes.ChangeJournal._revert_one"]
+
+[[claim]]
+id = "DR-061.c2"
+quote = "The file must still hold exactly what that run wrote. If it does not, nothing is written and the reason is given."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.session.Session.undo_file", "logic.common.changes.ChangeJournal._revert_one"]
+
+[[claim]]
+id = "DR-061.c3"
+quote = "A later run whose record still holds a change to the file comes first, and the reason names it"
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.session.Session.undo_file", "logic.session.Session._later_change"]
+
+[[claim]]
+id = "DR-061.c4"
+quote = "That holds even when the file's bytes match this run's again (a later run wrote them back)"
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.session.Session._later_change"]
+
+[[claim]]
+id = "DR-061.c5"
+quote = "A change whose content was not kept (too large, or trimmed from a stored session by `SessionRecord.bounded`) is refused with the reason it carries."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.session.Session.undo_file", "logic.common.changes.ChangeJournal._too_large_reason", "logic.persistence.SessionRecord.bounded"]
+
+[[claim]]
+id = "DR-061.c6"
+quote = "The change moves from the run's `changes` to its `undone` list, the session is saved, and `changes_reverted` is emitted with the one path and the run's index."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.session.Session.undo_file"]
+
+[[claim]]
+id = "DR-061.c7"
+quote = "The whole-run undo reverts `changes`, so it passes a file already undone this way by; a run whose files have all been undone one by one is no longer the one it undoes."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.session.Session.undo_last_change", "logic.session.Session._last_changing_turn"]
+
+[[claim]]
+id = "DR-061.c8"
+quote = "With neither it undoes the last run that wrote, exactly as before. With both it undoes that file: a file that cannot be put back is a 409 with the reason, a run or file that is not there a 404, and one without the other a 400. It is refused while any session is running"
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["gui.bridge.SessionBridge.undo", "gui.bridge.SessionBridge.undo_file", "gui.bridge.SessionBridge._require_nothing_running"]

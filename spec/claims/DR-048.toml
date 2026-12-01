@@ -1,0 +1,84 @@
+dr = "DR-048"
+title = "\"Allow for This Session\" Covers Calls Like This One, Not the Whole Tool"
+file = "docs/DecisionRecords/DR-048-session-allowances-cover-calls-like-this-one.md"
+status = "accepted"
+
+[[claim]]
+id = "DR-048.c1"
+quote = "One rule, in `logic/`, read by every adapter: `offer_for(request)` returns what a standing yes for this call would cover, or why it can only be answered once."
+kind = "architecture"
+scope = "model"
+reason = ""
+python = ["logic.common.allowances.offer_for", "gui.bridge.SessionBridge.resolve_approval", "tui.approval.TerminalApprovalGate._decide"]
+
+[[claim]]
+id = "DR-048.c2"
+quote = "**Commands** are covered by their leading words: the program, plus its subcommand for tools that have them (`git status`, `npm run test`), plus the script or module for interpreters (`python manage.py`, `python -m pytest`), recursively through runners (`uv run pytest`)."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.allowances._command_pattern", "logic.common.allowances._pattern_from"]
+
+[[claim]]
+id = "DR-048.c3"
+quote = "A later command is covered only when the same derivation gives the same words, so `git status` does not cover `git push`, and every rule that refuses an offer also refuses a match."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.allowances.Allowance.covers", "logic.common.allowances.offer_for"]
+
+[[claim]]
+id = "DR-048.c4"
+quote = "**Only once**, with the reason shown, for: shell syntax (`;`, `&&`, `|`, redirects, `$(…)`, backticks); leading environment assignments; wrappers that run an arbitrary command (`sudo`, `env`, `xargs`, `sh`, `bash`, `ssh`, …); inline code (`python -c`, `node -e`); options before a subcommand (`git -C elsewhere …`); container and remote execution (`docker run`, `kubectl exec`)"
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.allowances.offer_for", "logic.common.allowances._syntax_reason", "logic.common.allowances._pattern_from"]
+
+[[claim]]
+id = "DR-048.c5"
+quote = "and commands that delete, change permissions, stop processes, reach the network or publish (`rm`, `chmod`, `kill`, `curl`, `git push`, `git reset`, `npm publish`, …)."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.allowances._pattern_from"]
+
+[[claim]]
+id = "DR-048.c6"
+quote = "**Page fetches** are covered by host: \"pages on docs.python.org\"."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.allowances.offer_for", "logic.common.allowances.Allowance.covers"]
+
+[[claim]]
+id = "DR-048.c7"
+quote = "**Other gated tools** (`web_search`, and the edit tools when a workspace gates them) are covered as a whole, as before."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.allowances.offer_for"]
+
+[[claim]]
+id = "DR-048.c8"
+quote = "Allowing answers any waiting call the new allowance covers."
+kind = "liveness"
+scope = "model"
+reason = ""
+python = ["gui.bridge.SessionBridge.resolve_approval"]
+
+[[claim]]
+id = "DR-048.c9"
+quote = "In the terminal, `a` on a call with no offer runs it once and says why the next one will still ask."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["tui.approval.TerminalApprovalGate._decide"]
+
+[[claim]]
+id = "DR-048.c10"
+quote = "Every allowed call is still recorded as an approval event, and the chips show what runs unasked, with one-click revoke."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.execution.ToolExecutor._resolve_approval", "gui.bridge.SessionBridge.revoke_allowance"]

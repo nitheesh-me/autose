@@ -1,0 +1,28 @@
+dr = "DR-002"
+title = "`src/` Layout — Logic Owns Computation, GUI/TUI Are Thin Wrappers"
+file = "docs/DecisionRecords/DR-002-src-layout-logic-gui-tui-separation.md"
+status = "accepted"
+
+[[claim]]
+id = "DR-002.c1"
+quote = 'This is the only place decisions get made and work gets done; it must be fully usable with no UI attached.'
+kind = "architecture"
+scope = "out-of-scope"
+reason = "Module-boundary rule checked by static import analysis, not by a behavioural model."
+python = []
+
+[[claim]]
+id = "DR-002.c2"
+quote = "Neither may import from the other, and neither may bypass `logic/`'s public interface to reach internal modules directly."
+kind = "architecture"
+scope = "out-of-scope"
+reason = "Import-graph constraint; checked by static analysis of src/, not by a state-machine model."
+python = []
+
+[[claim]]
+id = "DR-002.c3"
+quote = 'Dependencies point one way only: `tui/` and `gui/` depend on `logic/`; `logic/` never imports from `tui/` or `gui/`.'
+kind = "architecture"
+scope = "out-of-scope"
+reason = "Import-graph constraint; checked by static analysis of src/, not by a state-machine model."
+python = []

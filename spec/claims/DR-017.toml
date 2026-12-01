@@ -1,0 +1,108 @@
+dr = "DR-017"
+title = "The Ledger Tolerates Presentation Variance, and the Verdict Is Derived, Not Asked For"
+file = "docs/DecisionRecords/DR-017-ledger-tolerance-and-derived-verdict.md"
+status = "accepted"
+
+[[claim]]
+id = "DR-017.c1"
+quote = 'an em dash, en dash, or hyphen as the separator;'
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.requirements.parse_requirements"]
+
+[[claim]]
+id = "DR-017.c2"
+quote = 'any capitalisation of a status name, normalised to its canonical spelling;'
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.requirements.parse_requirements"]
+
+[[claim]]
+id = "DR-017.c3"
+quote = 'prose after the ledger — the section ends at the first line that is not a ledger item, once at least one item has been read.'
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.requirements.parse_requirements"]
+
+[[claim]]
+id = "DR-017.c4"
+quote = 'a duplicate requirement ID;'
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.requirements.parse_requirements", "logic.requirements.RequirementsFormatError"]
+
+[[claim]]
+id = "DR-017.c5"
+quote = "a status belonging to a different stage's vocabulary — `Implemented` must never be readable as `Verified`;"
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.requirements.parse_requirements", "logic.workflows.stages.StageSpec"]
+
+[[claim]]
+id = "DR-017.c6"
+quote = 'a malformed line before any valid item, which means the format is wrong rather than merely finished.'
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.requirements.parse_requirements"]
+
+[[claim]]
+id = "DR-017.c7"
+quote = '`require_same_ids` compares the parsed IDs against the canonical ledger, so a requirement lost to a malformed line downstream surfaces as "dropped R2"'
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.requirements.require_same_ids"]
+
+[[claim]]
+id = "DR-017.c8"
+quote = '**Any requirement not `Verified`** → loopback, naming the specific unmet IDs, regardless of what the line says. A claimed pass here is recorded as *overridden*'
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.workflows.verdict.derive_verdict", "logic.workflows.verdict.Verdict", "logic.requirements.unverified_ids"]
+
+[[claim]]
+id = "DR-017.c9"
+quote = '**An explicit `FAIL`** → loopback, honoured even with every requirement verified.'
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.workflows.verdict.derive_verdict", "logic.workflows.verdict._read_verdict_line"]
+
+[[claim]]
+id = "DR-017.c10"
+quote = '**No readable verdict line** → loopback. An unreadable gate is not a passed gate.'
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.workflows.verdict.derive_verdict", "logic.workflows.verdict._read_verdict_line"]
+
+[[claim]]
+id = "DR-017.c11"
+quote = '**`PASS` with every requirement verified** → pass.'
+kind = "liveness"
+scope = "model"
+reason = ""
+python = ["logic.workflows.verdict.derive_verdict"]
+
+[[claim]]
+id = "DR-017.c12"
+quote = 'A loopback target naming a stage the running tier does not have — `design` under `craft` — is routed to the earliest stage that exists rather than failing the runner.'
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.workflows.verdict._resolve_target", "logic.workflows.staged.StagedWorkflow._index_of"]
+
+[[claim]]
+id = "DR-017.c13"
+quote = "The runner reads a single `VERDICT: PASS` / `VERDICT: FAIL <stage> — <reason>` line"
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.workflows.verdict._read_verdict_line"]

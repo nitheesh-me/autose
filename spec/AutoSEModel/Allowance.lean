@@ -134,13 +134,13 @@ def covered (allowed : List Pattern) (parts : List Words) : Bool :=
 /-! ### Proved claims -/
 
 /-- DR-048: "every rule that refused to offer a standing yes also refuses to match one". -/
-@[dr_claim "DR-048.refused-offer-refuses-match"]
+@[dr_claim "DR-048.c3"]
 theorem no_offer_no_match (allowed : List Pattern) (parts : List Words)
     (h : chainPatterns parts = none) : covered allowed parts = false := by
   simp [covered, h]
 
 /-- DR-052: a chain is covered only when every part is (each part's pattern is allowed). -/
-@[dr_claim "DR-052.part-by-part"]
+@[dr_claim "DR-052.c4"]
 theorem covered_needs_every_part (allowed : List Pattern) (parts : List Words) (ps : List Pattern)
     (h : chainPatterns parts = some ps) (hc : covered allowed parts = true) :
     ∀ p ∈ ps, p ∈ allowed := by
@@ -157,7 +157,7 @@ theorem destructive_never_offered (p : String) (rest : Words) (h : basename p �
 
 /-- Shell reserved words that run the command after them, missing from `_WRAPPERS`:
 allowing `! true` once covers `! rm -rf .`. The real program, `rm`, is never examined. -/
-@[dr_refutes "DR-048.destructive-once"]
+@[dr_refutes "DR-048.c4"]
 theorem bang_prefix_covers_rm :
     patternFrom ["!", "true"] = some ["!"] ∧ covered [["!"]] [["!", "rm", "-rf", "."]] = true ∧
     patternFrom ["rm", "-rf", "."] = none := by decide +kernel
@@ -169,7 +169,7 @@ theorem coproc_covers_anything : covered [["coproc"]] [["coproc", "rm", "-rf", "
 /-- DR-048: a standing yes "covers calls like this one". The pattern stops at the
 subcommand, so allowing `gh repo view` covers `gh repo delete x --yes`, and allowing
 `git submodule status` covers `git submodule foreach rm -rf .` (which runs a command). -/
-@[dr_refutes "DR-048.calls-like-this-one"]
+@[dr_refutes "DR-048.c5"]
 theorem sibling_subcommands_covered :
     patternFrom ["gh", "repo", "view"] = some ["gh", "repo"] ∧
     covered [["gh", "repo"]] [["gh", "repo", "delete", "x", "--yes"]] = true ∧

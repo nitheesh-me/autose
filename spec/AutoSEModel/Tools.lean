@@ -43,12 +43,12 @@ theorem reserved_never_from_model (bound model : Args) (k : String) (hk : k ∈ 
 /-- DR-030 keeps the command timeout as the one cap that is still set; DR-007 bounds an edit
 batch. Both are bound with `partial`, so a model argument replaces them: the handler runs with
 `timeout = -1` (unlimited) although the configuration says 120. -/
-@[dr_refutes "DR-030.command-timeout-kept"]
+@[dr_refutes "DR-030.c7"]
 theorem model_overrides_timeout :
     lookup (dispatch [("timeout", 120)] [("command", 0), ("timeout", -1)]) "timeout" = some (-1) := by
   decide +kernel
 
-@[dr_refutes "DR-007.batch-cap"]
+@[dr_refutes "DR-007.c1"]
 theorem model_overrides_edit_cap :
     lookup (dispatch [("max_edits_per_call", 20)] [("max_edits_per_call", -1)])
       "max_edits_per_call" = some (-1) := by decide +kernel
@@ -76,7 +76,7 @@ def acceptedAsUnique (content old : List Char) : Bool := pyCount content old == 
 
 /-- DR-007: each `old_str` must match "exactly once". `}\n}` occurs twice (overlapping) in
 `}\n}\n}`, but `str.count` reports 1, so the edit is applied at the first position. -/
-@[dr_refutes "DR-007.unique-match"]
+@[dr_refutes "DR-007.c3"]
 theorem overlapping_match_accepted :
     acceptedAsUnique "}\n}\n}".toList "}\n}".toList = true ∧
     occurrences "}\n}\n}".toList "}\n}".toList = [0, 2] := by decide +kernel
@@ -103,7 +103,7 @@ def revert (c : Change) (current : Content) : Option Content :=
   if current == c.after then some c.before else none
 
 /-- DR-024: undo "verifies before it writes": it never overwrites content it did not write. -/
-@[dr_claim "DR-024.verify-before-write"]
+@[dr_claim "DR-024.c6"]
 theorem revert_only_own_content (c : Change) (current : Content) (r : Content)
     (h : revert c current = some r) : current = c.after := by
   simp only [revert] at h; split at h <;> simp_all
@@ -111,7 +111,7 @@ theorem revert_only_own_content (c : Change) (current : Content) (r : Content)
 /-- …but coalescing never compares the new `before` with the held `after`. Within one turn the
 agent writes X→Y, the person edits Y→U, the agent edits U→Z: the journal holds X→Z, and undo
 restores X, destroying the person's edit U without noticing it. -/
-@[dr_refutes "DR-024.never-destroys-user-work"]
+@[dr_refutes "DR-024.c7"]
 theorem coalescing_hides_user_edit :
     let j := record (record none "X" "Y") "U" "Z"
     j = some ⟨"X", "Z"⟩ ∧ (j.bind (revert · "Z")) = some "X" := by decide

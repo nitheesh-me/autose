@@ -1,0 +1,44 @@
+dr = "DR-005"
+title = "Canonical Requirements Ledger and Fail-Closed Validation"
+file = "docs/DecisionRecords/DR-005-canonical-requirements-ledger-fail-closed-validation.md"
+status = "accepted"
+
+[[claim]]
+id = "DR-005.c1"
+quote = 'must echo back **exactly the same IDs** — never inventing, dropping, splitting, or renaming them'
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.requirements.require_same_ids"]
+
+[[claim]]
+id = "DR-005.c2"
+quote = '`src/logic/` parses this section with deterministic code (no additional LLM call) into immutable requirement records'
+kind = "architecture"
+scope = "model"
+reason = ""
+python = ["logic.requirements.parse_requirements", "logic.requirements.Requirement"]
+
+[[claim]]
+id = "DR-005.c3"
+quote = "The runner independently parses the verification stage's ledger and overrides a claimed pass into a loopback (with the specific unmet requirement IDs surfaced as feedback) if any requirement is missing, unverified, or marked failed."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.workflows.verdict.derive_verdict", "logic.requirements.unverified_ids"]
+
+[[claim]]
+id = "DR-005.c4"
+quote = "A structurally invalid ledger (bad IDs, wrong format) is itself treated as a stage failure, not silently ignored, and blocks that stage's output from becoming canonical state."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.requirements.parse_requirements", "logic.requirements.RequirementsFormatError", "logic.workflows.staged.StagedWorkflow._run_stage", "logic.workflows.staged.StagedWorkflow._repair_format"]
+
+[[claim]]
+id = "DR-005.c5"
+quote = "updating only the status value and, for the implementation stage, attaching evidence (files/tests touched) per requirement."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.requirements.require_same_ids"]

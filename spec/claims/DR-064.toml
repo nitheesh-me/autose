@@ -1,0 +1,76 @@
+dr = "DR-064"
+title = "The Terminals Panel Starts Things, and Says Who Started Each One"
+file = "docs/DecisionRecords/DR-064-start-something-from-terminals.md"
+status = "accepted"
+
+[[claim]]
+id = "DR-064.c1"
+quote = "the session sets this for the length of each turn with `ProcessManager.started_by`. A person is `{\"by\": \"person\"}`, plus `again_of` when the command was run again."
+kind = "architecture"
+scope = "model"
+reason = ""
+python = ["logic.common.processes.ProcessManager.started_by", "logic.common.processes.ProcessManager.start", "logic.session.Session.stream"]
+
+[[claim]]
+id = "DR-064.c2"
+quote = "The loopback addresses a command prints (`http://localhost…`, `127.0.0.1`, `0.0.0.0`, `[::]`) are kept, up to three, first seen first, with the \"every address\" hosts written as `localhost`."
+kind = "bound"
+scope = "model"
+reason = ""
+python = ["logic.common.processes.BackgroundProcess._append"]
+
+[[claim]]
+id = "DR-064.c3"
+quote = "Background commands run with `PYTHONUNBUFFERED=1`, so a Python server's first line arrives when it is printed."
+kind = "architecture"
+scope = "out-of-scope"
+reason = "Buffering behaviour of an external Python runtime."
+python = ["logic.common.processes._unbuffered_environment"]
+
+[[claim]]
+id = "DR-064.c4"
+quote = "`action: \"ask\"` sends the person's words to the chosen session (the focused one by default) as an ordinary Spark run, queued behind a run that is already working."
+kind = "architecture"
+scope = "model"
+reason = ""
+python = ["gui.bridge.SessionBridge.ask_for_process", "gui.bridge.SessionBridge.submit"]
+
+[[claim]]
+id = "DR-064.c5"
+quote = "A session is now titled by the first paragraph of its first request (`request_title`, used both for the rail and for stored sessions)"
+kind = "ux"
+scope = "model"
+reason = ""
+python = ["logic.persistence.request_title", "gui.payloads.session_title"]
+
+[[claim]]
+id = "DR-064.c6"
+quote = "What that run executes is asked about like any other call (DR-012), so describing a command is never a way past the approval gate."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["gui.bridge.SessionBridge.ask_for_process", "gui.bridge.SessionBridge._ask"]
+
+[[claim]]
+id = "DR-064.c7"
+quote = "`action: \"start\"` runs the command exactly as the person typed it, in the workspace, belonging to the chosen session, without asking: the person wrote it, as they would in their own terminal. A trailing `&` is accepted and dropped."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["gui.bridge.SessionBridge.start_process", "gui.bridge.SessionBridge._start_for_person", "logic.common.processes.background_form"]
+
+[[claim]]
+id = "DR-064.c8"
+quote = "**Run again** starts a finished command anew, as the person, and clears the old row, so each command has one row. A command still running must be stopped first."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["gui.bridge.SessionBridge.process_action", "logic.common.processes.ProcessManager.clear"]
+
+[[claim]]
+id = "DR-064.c9"
+quote = "Processes are still not saved: a restart stops them (DR-062), so their origin lasts only as long as the process does."
+kind = "architecture"
+scope = "model"
+reason = ""
+python = ["logic.session.Session.snapshot", "logic.session.Session.close"]

@@ -76,7 +76,7 @@ theorem ratchet_ge_current (c : Tier) (p : RawTier) : c ≤ ratchet (some c) p :
   cases c <;> rcases p with ⟨_ | _ | _⟩ | _ <;> decide
 
 /-- DR-003: classification never lowers the tier. -/
-@[dr_claim "DR-003.ratchet-up"]
+@[dr_claim "DR-003.c3"]
 theorem classified_never_lowers (c : Tier) (p : RawTier) :
     c ≤ stepTier c (.classified p) :=
   ratchet_ge_current c p
@@ -87,11 +87,11 @@ theorem classified_reaches_proposal (c t : Tier) :
   cases c <;> cases t <;> decide
 
 /-- DR-049: a person's choice is used as chosen, up or down. -/
-@[dr_claim "DR-049.used-as-chosen"]
+@[dr_claim "DR-049.c2"]
 theorem chosen_is_used (c t : Tier) : stepTier c (.chosen (.known t)) = t := rfl
 
 /-- DR-026: restoring never lowers the tier of the session it is restored into. -/
-@[dr_claim "DR-026.restore-ratchets"]
+@[dr_claim "DR-026.c10"]
 theorem restored_never_lowers (c : Tier) (s : RawTier) : c ≤ stepTier c (.restored s) :=
   ratchet_ge_current c s
 

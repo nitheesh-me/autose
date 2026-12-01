@@ -1,0 +1,28 @@
+dr = "DR-041"
+title = "The Inspector's Usage Tab Shows Where the Tokens and the Time Went"
+file = "docs/DecisionRecords/DR-041-the-usage-tab-shows-where-tokens-and-time-went.md"
+status = "accepted"
+
+[[claim]]
+id = "DR-041.c1"
+quote = "A stored turn contributes its totals; the per-round and per-stage detail exists only for runs the page saw."
+kind = "ux"
+scope = "out-of-scope"
+reason = "Inspector rendering in browser JavaScript, not deterministic logic in src/logic."
+python = []
+
+[[claim]]
+id = "DR-041.c2"
+quote = "At the end of a turn the context meter keeps the last round's prompt size (or the budget's estimate where the runtime reports none); the turn's summed `prompt_tokens` is only a fallback when no round was seen."
+kind = "ux"
+scope = "out-of-scope"
+reason = "The meter is computed in app.js; a UI display rule."
+python = []
+
+[[claim]]
+id = "DR-041.c3"
+quote = "Sizes go in SVG attributes, colours in classes, and a test fails if a page script writes an inline style."
+kind = "ux"
+scope = "out-of-scope"
+reason = "Page styling and CSP compatibility of browser scripts."
+python = []

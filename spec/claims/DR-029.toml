@@ -1,0 +1,60 @@
+dr = "DR-029"
+title = "The GUI Adapter Is a Local Web Dashboard, Served by the Standard Library"
+file = "docs/DecisionRecords/DR-029-the-gui-adapter-is-a-local-web-dashboard.md"
+status = "accepted"
+
+[[claim]]
+id = "DR-029.c1"
+quote = 'the hand-off resolves the package *by name at call time* (`find_spec("gui")`, then `import_module`) rather than importing it'
+kind = "architecture"
+scope = "out-of-scope"
+reason = "Packaging/import-structure property, checked by static analysis and the test suite."
+python = []
+
+[[claim]]
+id = "DR-029.c2"
+quote = 'frames are numbered and briefly retained so a browser that reloads mid-turn replays what it missed'
+kind = "liveness"
+scope = "model"
+reason = ""
+python = ["gui.bridge._Bus.publish", "gui.bridge._Bus.subscribe", "gui.bridge._Bus.sequence"]
+
+[[claim]]
+id = "DR-029.c3"
+quote = 'a second prompt during a running turn is refused with a conflict rather than raced, because `Session` is not concurrent.'
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["gui.bridge.SessionBridge.submit", "gui.bridge.SessionBridge._require_idle"]
+
+[[claim]]
+id = "DR-029.c4"
+quote = 'A gated call parks until someone answers it and is *denied* on timeout, so a closed tab cannot leave a shell command pending, and an absent browser cannot let one through.'
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["gui.bridge.SessionBridge._ask", "gui.bridge.SessionBridge.resolve_approval", "gui.bridge._Pending"]
+
+[[claim]]
+id = "DR-029.c5"
+quote = 'Loopback by default; a per-run token the browser must present; the `Host` header must name a host we serve (which is what stops DNS rebinding); a cross-origin `Origin` is refused.'
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["gui.server.DashboardHandler._authorized", "gui.server.DashboardHandler._host_allowed", "gui.server.DashboardHandler._origin_allowed", "gui.server.Dashboard.allowed_hosts"]
+
+[[claim]]
+id = "DR-029.c6"
+quote = 'No CDN script, no Google Fonts, no markdown library: the type stack is the system one'
+kind = "ux"
+scope = "out-of-scope"
+reason = "Static front-end asset content; UI appearance, not decision logic."
+python = []
+
+[[claim]]
+id = "DR-029.c7"
+quote = 'The dashboard now has a real Stop button over that seam (`POST /api/interrupt`)'
+kind = "liveness"
+scope = "model"
+reason = ""
+python = ["gui.bridge.SessionBridge.interrupt", "gui.server.DashboardHandler._interrupt", "logic.session.Session.request_stop"]

@@ -1,0 +1,60 @@
+dr = "DR-073"
+title = "The Commands AutoSE Runs Do Not Inherit AutoSE's Own Settings"
+file = "docs/DecisionRecords/DR-073-children-do-not-inherit-autose-s-own-settings.md"
+status = "accepted"
+
+[[claim]]
+id = "DR-073.c1"
+quote = "**Every child AutoSE starts gets this process's environment with the `AUTOSE_` prefix removed.**"
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.environment.child_environment"]
+
+[[claim]]
+id = "DR-073.c2"
+quote = "It is matched against the *uppercase* form of each name because `os.environ` is case-insensitive on Windows"
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.environment.child_environment"]
+
+[[claim]]
+id = "DR-073.c3"
+quote = "**Every site, no exceptions.** Four places in `src/` start a child that does work:"
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.tools.shell.run_command", "logic.common.processes.BackgroundProcess.launch", "logic.automation.run_watch_command", "logic.common.repository.run_git"]
+
+[[claim]]
+id = "DR-073.c4"
+quote = "`_unbuffered_environment()` keeps its name and becomes `child_environment(unbuffered=True)`"
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.processes._unbuffered_environment", "logic.common.environment.child_environment"]
+
+[[claim]]
+id = "DR-073.c5"
+quote = "`run_git` keeps `GIT_OPTIONAL_LOCKS=0`, `GIT_PAGER=cat` and `GIT_TERMINAL_PROMPT=0`, set on top of the stripped copy."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.repository.run_git"]
+
+[[claim]]
+id = "DR-073.c6"
+quote = "Only AutoSE's own namespace is removed, so a command's behaviour in every other respect is exactly what it was."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.environment.child_environment"]
+
+[[claim]]
+id = "DR-073.c7"
+quote = "One `subprocess` site, the Windows `taskkill` in `processes.py`, passes no `env=` and inherits."
+kind = "safety"
+scope = "out-of-scope"
+reason = "Windows-only housekeeping call into an external OS tool."
+python = ["logic.common.processes.BackgroundProcess._signal_windows"]

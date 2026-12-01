@@ -1,0 +1,52 @@
+dr = "DR-066"
+title = "A No-Op Entry in an Edit Batch Is Skipped, Not Fatal"
+file = "docs/DecisionRecords/DR-066-a-no-op-entry-in-an-edit-batch-is-skipped.md"
+status = "accepted"
+
+[[claim]]
+id = "DR-066.c1"
+quote = "An entry whose `old_str` equals its `new_str` is skipped. The other entries are validated and applied exactly as DR-007 describes, and the result names the skipped entries"
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.tools.editing.edit_file", "logic.common.tools.editing._validate_batch_shape", "logic.common.tools.editing._plan_replacement"]
+
+[[claim]]
+id = "DR-066.c2"
+quote = "A batch made up only of such entries is still an error, because the model believes it changed the file and has to be told it did not."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.tools.editing.edit_file", "logic.common.tools.editing._no_change_message"]
+
+[[claim]]
+id = "DR-066.c3"
+quote = "The error says whether that text is already in the file."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.tools.editing._no_change_message"]
+
+[[claim]]
+id = "DR-066.c4"
+quote = "Every other problem still rejects the whole batch."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.tools.editing.edit_file", "logic.common.tools.editing._validate_batch_shape", "logic.common.tools.editing._plan_replacement"]
+
+[[claim]]
+id = "DR-066.c5"
+quote = "The file content is identical to what applying the no-op would give. Nothing the model meant to change is lost or partly applied."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.tools.editing.edit_file", "logic.common.tools.editing._write_once"]
+
+[[claim]]
+id = "DR-066.c6"
+quote = "A no-op entry is no longer checked for matching once. If its `old_str` does not occur in the file, nothing reports it."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.tools.editing.edit_file"]

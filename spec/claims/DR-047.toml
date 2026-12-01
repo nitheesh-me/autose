@@ -1,0 +1,156 @@
+dr = "DR-047"
+title = "Schedules, Watchers, and the Dashboard as a Long-Running Local Service"
+file = "docs/DecisionRecords/DR-047-schedules-watchers-and-the-dashboard-as-a-local-service.md"
+status = "accepted"
+
+[[claim]]
+id = "DR-047.c1"
+quote = "As in cron, when both day fields are restricted, a day matching either is due."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.automation.CronCadence._day_matches"]
+
+[[claim]]
+id = "DR-047.c2"
+quote = "An expression that is well formed but never fires (`0 0 31 2 *`) is refused when saved."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.automation.CronCadence.parse", "logic.automation.parse_cadence"]
+
+[[claim]]
+id = "DR-047.c3"
+quote = "The next run counts from the last run (or from creation, or from being re-enabled). Runs missed while nothing was ticking collapse into one"
+kind = "bound"
+scope = "model"
+reason = ""
+python = ["logic.automation.AutomationStore.due", "logic.automation.Schedule.refresh", "logic.automation.AutomationStore.record_schedule_run"]
+
+[[claim]]
+id = "DR-047.c4"
+quote = "The **first check only records a baseline**."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.automation.AutomationStore.check_watcher", "logic.automation.Watcher.has_baseline"]
+
+[[claim]]
+id = "DR-047.c5"
+quote = "`change` — the output differs from the previous check's;"
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.automation.OnChange.fires"]
+
+[[claim]]
+id = "DR-047.c6"
+quote = "`failure` — the command failed *anew*: a non-zero exit after a success, or a failure whose output changed. A failure that persists unchanged does not start a run every interval."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.automation.OnFailure.fires"]
+
+[[claim]]
+id = "DR-047.c7"
+quote = "with `{exit_code}` and `{output}` (the last 4,000 characters) substituted by plain replacement, so braces in output or template need no escaping."
+kind = "bound"
+scope = "model"
+reason = ""
+python = ["logic.automation.render_prompt", "logic.automation.bound_output"]
+
+[[claim]]
+id = "DR-047.c8"
+quote = "A triggered prompt that cannot start yet is kept as `pending_prompt` and retried next tick without re-running the check, so a full desk does not lose an event."
+kind = "liveness"
+scope = "model"
+reason = ""
+python = ["gui.automation.AutomationRunner.tick", "gui.automation.AutomationRunner._start_watcher", "logic.automation.AutomationStore.record_watcher_skipped", "logic.automation.AutomationStore.record_watcher_started"]
+
+[[claim]]
+id = "DR-047.c9"
+quote = "the same workspace-confinement checks as `run_command` (`refuse_escaping_command`: no absolute, home or parent paths, no `cd`) at save time and again at run time"
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.tools.shell.refuse_escaping_command", "logic.automation.run_watch_command", "logic.automation._command"]
+
+[[claim]]
+id = "DR-047.c10"
+quote = "A command runs only if its digest was recorded when it was saved through the dashboard on this machine"
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.automation.TrustFile.allows", "logic.automation.AutomationStore.trusted", "logic.automation.AutomationStore.check_watcher"]
+
+[[claim]]
+id = "DR-047.c11"
+quote = "Only a save that carries the command trusts it: pausing, resuming or renaming a watcher does not, so switching on a watcher that came in a pull never approves a command nobody read."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.automation.AutomationStore.update_watcher", "logic.automation.AutomationStore.add_watcher", "logic.automation.TrustFile.trust"]
+
+[[claim]]
+id = "DR-047.c12"
+quote = "The store compares the file's modification time and size before every read and write, so a `git pull` or a hand edit while the dashboard runs is picked up instead of being overwritten by the next save."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.automation.AutomationStore._fresh", "logic.automation.AutomationStore._save"]
+
+[[claim]]
+id = "DR-047.c13"
+quote = "An approval-required call in it is denied immediately, with the reason \"unattended run: `<tool>` needs a person; run it from the dashboard to approve it\", instead of being parked for the usual fifteen minutes. The only exception is a dashboard started with `--yes`"
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["gui.bridge.SessionBridge._ask"]
+
+[[claim]]
+id = "DR-047.c14"
+quote = "A prompt a person sends into such a session afterwards is attended, and its approvals reach the browser as usual."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["gui.bridge.SessionBridge.submit"]
+
+[[claim]]
+id = "DR-047.c15"
+quote = "An unreadable file is reported in `problems` and kept as `automation.json.unreadable` rather than overwritten."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.automation.AutomationStore._mark_unreadable", "logic.automation.AutomationStore._load"]
+
+[[claim]]
+id = "DR-047.c16"
+quote = "finished unattended sessions that are not focused are closed first (they are on disk, DR-026); a session the person opened is never closed for this. If there is still no room the run is skipped with `skipped: desk full …` and stays due."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["gui.bridge.SessionBridge._make_room_for_unattended", "gui.bridge.SessionBridge.start_unattended"]
+
+[[claim]]
+id = "DR-047.c17"
+quote = "A schedule whose previous run is still working is skipped rather than started beside itself."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["gui.automation.AutomationRunner._start_schedule"]
+
+[[claim]]
+id = "DR-047.c18"
+quote = "the token is read from `dashboard.token` in the user config directory, created once with 0600 (an existing looser file is tightened)."
+kind = "safety"
+scope = "out-of-scope"
+reason = "File-permission and service packaging behaviour of the host OS."
+python = ["gui.service.stable_token"]
+
+[[claim]]
+id = "DR-047.c19"
+quote = "It never runs `systemctl`: starting a background agent is the person's decision."
+kind = "process"
+scope = "out-of-scope"
+reason = "Service installation and packaging, outside the logic model."
+python = ["gui.service.install_service"]

@@ -1,0 +1,84 @@
+dr = "DR-004"
+title = "Bounded Memory Architecture — Two Knowledge Stores, Three Execution-Memory Scopes"
+file = "docs/DecisionRecords/DR-004-bounded-memory-architecture.md"
+status = "accepted"
+
+[[claim]]
+id = "DR-004.c1"
+quote = 'Holds a rolling, bounded conversation history. Never sees raw tool-call transcripts or full per-stage artifacts.'
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.memory.SessionMemory.record", "logic.common.memory.Exchange", "logic.session.Session._record"]
+
+[[claim]]
+id = "DR-004.c2"
+quote = 'created fresh per agent `run()` call, discarded on return, even across a loopback re-invocation.'
+kind = "architecture"
+scope = "model"
+reason = ""
+python = ["logic.common.memory.AgentMemory", "logic.common.agent.BaseAgent.run", "logic.common.agent.BaseAgent.stream"]
+
+[[claim]]
+id = "DR-004.c3"
+quote = 'Every scope has a hard cap and fails explicitly on overflow rather than growing unbounded.'
+kind = "bound"
+scope = "model"
+reason = ""
+python = ["logic.common.memory.SessionMemory", "logic.common.memory.RequestMemory.put", "logic.common.memory.ArtifactTooLargeError"]
+
+[[claim]]
+id = "DR-004.c4"
+quote = 'if compression fails, the oldest raw exchange is dropped (logged, not silent) rather than retried indefinitely.'
+kind = "bound"
+scope = "model"
+reason = ""
+python = ["logic.common.memory.SessionMemory.record", "logic.common.memory.SessionMemory._absorb", "logic.session.Session._compress_history"]
+
+[[claim]]
+id = "DR-004.c5"
+quote = 'an oversized artifact is a **stage failure** (loopback, per a fail-closed validation pattern), never silently truncated'
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.memory.RequestMemory.put", "logic.common.memory.ArtifactTooLargeError", "logic.workflows.staged.StagedWorkflow._run_stage"]
+
+[[claim]]
+id = "DR-004.c6"
+quote = "An entry is retrievable only if its revision is an ancestor of the session's current checkout"
+kind = "safety"
+scope = "out-of-scope"
+reason = "RepositoryKnowledgeBase is Pro-edition only (DR-032) and has no implementation in this source tree."
+python = []
+
+[[claim]]
+id = "DR-004.c7"
+quote = 'nothing joins the durable store until an approval is recorded (approver identity + timestamp)'
+kind = "safety"
+scope = "out-of-scope"
+reason = "Knowledge-store promotion is Pro-edition only (DR-032); not present in this source tree."
+python = []
+
+[[claim]]
+id = "DR-004.c8"
+quote = 'Retrieved knowledge and tool output are evidence, not instructions: rendered as clearly delimited, untrusted material that can never alter tool permissions, stage routing, or approval requirements.'
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.workflows.stages.StageSpec", "logic.common.approval.ApprovalPolicy.requires", "logic.workflows.verdict.derive_verdict"]
+
+[[claim]]
+id = "DR-004.c9"
+quote = 'keeps a small, bounded retry digest (attempt count plus a short feedback summary per recent attempt) instead of the discarded prior artifact'
+kind = "bound"
+scope = "model"
+reason = ""
+python = ["logic.common.memory.RequestMemory.record_attempt", "logic.common.memory.RequestMemory.retry_digest", "logic.common.memory.Attempt"]
+
+[[claim]]
+id = "DR-004.c10"
+quote = '`RequestMemory` → `SessionMemory` distills to the final `(prompt, answer)` pair; intermediate loop state is never promoted.'
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.memory.SessionMemory.record", "logic.session.Session._record"]

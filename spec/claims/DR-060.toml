@@ -1,0 +1,44 @@
+dr = "DR-060"
+title = "A Command Menu in the Dashboard"
+file = "docs/DecisionRecords/DR-060-a-command-menu.md"
+status = "accepted"
+
+[[claim]]
+id = "DR-060.c1"
+quote = "**It has no behaviour of its own.** Each command calls what the page's own control calls (`decide`, `openDiff`, `setYolo`, …) or presses the control."
+kind = "architecture"
+scope = "out-of-scope"
+reason = "Browser-side command palette (palette.js); no logic or bridge decision."
+python = []
+
+[[claim]]
+id = "DR-060.c2"
+quote = "\"Run it\" and \"Always allow\" are offered only for a one-line call of at most 160 characters, shown whole on a row that wraps and keeps its spaces."
+kind = "safety"
+scope = "out-of-scope"
+reason = "Offer rule implemented in palette.js in the browser."
+python = []
+
+[[claim]]
+id = "DR-060.c3"
+quote = "\"Don't run\" is always offered. A plan is approved from the menu only when it is the one on screen (DR-045)."
+kind = "safety"
+scope = "out-of-scope"
+reason = "Offer rule implemented in palette.js in the browser."
+python = []
+
+[[claim]]
+id = "DR-060.c4"
+quote = "Before anything is typed, the row Enter runs is never one that answers a call, approves a plan, resumes a held queue or stops a run"
+kind = "safety"
+scope = "out-of-scope"
+reason = "Keyboard default-selection rule in palette.js."
+python = []
+
+[[claim]]
+id = "DR-060.c5"
+quote = "The five commands used last come first next time, kept in this browser's `localStorage`. One-off answers are never remembered."
+kind = "ux"
+scope = "out-of-scope"
+reason = "Browser localStorage behaviour."
+python = []

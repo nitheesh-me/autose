@@ -1,0 +1,52 @@
+dr = "DR-021"
+title = "Tuning Knobs and Prompts Live in One Repo-Local `.autose/config.yaml`"
+file = "docs/DecisionRecords/DR-021-tuning-and-prompts-in-workspace-config.md"
+status = "accepted"
+
+[[claim]]
+id = "DR-021.c1"
+quote = 'Every prompt gains a name and can be replaced via a `prompts:` mapping, resolved through `logic.prompt_overrides.resolve_prompt()`.'
+kind = "architecture"
+scope = "model"
+reason = ""
+python = ["logic.prompt_overrides.resolve_prompt", "logic.config._prompt_overrides"]
+
+[[claim]]
+id = "DR-021.c2"
+quote = "Every field's default is exactly the value that used to be hardcoded, so an absent or partial config changes nothing."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.tuning.Tuning.from_mapping", "logic.tuning._merged"]
+
+[[claim]]
+id = "DR-021.c3"
+quote = "Loading now always additionally layers the current directory's `.autose/config.yaml` on top of whatever the existing search found (if it is a different file), with the repo-local file's values winning on any key both set."
+kind = "architecture"
+scope = "model"
+reason = ""
+python = ["logic.config.load_config", "logic.config._overlay_workspace_config", "logic.config._deep_merge"]
+
+[[claim]]
+id = "DR-021.c4"
+quote = "Network-tool bounds (`web_search`/`fetch_url`'s timeouts, byte caps, and SSRF-relevant address checks) are deliberately **not** exposed here"
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.tuning.Tuning", "logic.common.tools.web.fetch_url", "logic.common.tools.web.web_search"]
+
+[[claim]]
+id = "DR-021.c5"
+quote = '`craft` and `forge` keep their intentionally different bounds (30 vs 40 tool rounds, 3600s vs 7200s, etc.) as separate config sections'
+kind = "bound"
+scope = "model"
+reason = ""
+python = ["logic.tuning.TierBounds", "logic.workflows.staged._bounds_from_tuning"]
+
+[[claim]]
+id = "DR-021.c6"
+quote = 'a badly-typed override fails with a `ConfigurationError` naming the section and key'
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.tuning._merged", "logic.errors.ConfigurationError"]

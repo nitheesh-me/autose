@@ -1,0 +1,60 @@
+dr = "DR-015"
+title = "Local Inference Is the Default Target; Hosted APIs Are Optional"
+file = "docs/DecisionRecords/DR-015-local-first-inference-defaults.md"
+status = "accepted"
+
+[[claim]]
+id = "DR-015.c1"
+quote = 'With no configuration at all, AutoSE targets a local runtime on its conventional port. No API key is required or requested; an empty key is the normal case, not a degraded one.'
+kind = "architecture"
+scope = "model"
+reason = ""
+python = ["logic.config.load_config", "logic.config._conventional_base_url", "logic.inference.settings.InferenceSettings.is_ready"]
+
+[[claim]]
+id = "DR-015.c2"
+quote = 'AutoSE probes the conventional local endpoints (Ollama, LM Studio, vLLM, llama.cpp, and similar) in parallel with a short timeout, and reports which are reachable and what each serves.'
+kind = "ux"
+scope = "out-of-scope"
+reason = "Network probing of real local runtimes; needs live endpoints."
+python = []
+
+[[claim]]
+id = "DR-015.c3"
+quote = 'selecting a model that cannot tool-call is reported before a stage is started, not discovered when a stage silently produces nothing.'
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.inference.catalog.ModelInfo.is_tool_capable", "logic.session._capability_warnings"]
+
+[[claim]]
+id = "DR-015.c4"
+quote = "When not set explicitly, reserved output is derived as a fraction of the model's actual context limit, within fixed floor and ceiling bounds."
+kind = "bound"
+scope = "model"
+reason = ""
+python = ["logic.common.context.reserved_output_for", "logic.common.context.ContextBudget.from_tuning"]
+
+[[claim]]
+id = "DR-015.c5"
+quote = 'A native endpoint may be used to *enumerate* models and read their properties; it is never used to run one.'
+kind = "architecture"
+scope = "out-of-scope"
+reason = "Wire-protocol choice towards external runtimes; contradicted by DR-035's native Ollama chat model."
+python = []
+
+[[claim]]
+id = "DR-015.c6"
+quote = 'Every discovered value remains overridable by explicit configuration, so a misreporting runtime is a configuration fix, not a wall.'
+kind = "architecture"
+scope = "model"
+reason = ""
+python = ["logic.session.setup_from_config", "logic.session._configured_window"]
+
+[[claim]]
+id = "DR-015.c7"
+quote = 'Discovery failures are never fatal: an unreachable probe is reported and skipped, and explicit configuration bypasses probing entirely.'
+kind = "liveness"
+scope = "model"
+reason = ""
+python = ["logic.inference.discovery.discover_local_runtimes", "logic.inference.discovery.probe_runtime", "logic.session.setup_from_config"]

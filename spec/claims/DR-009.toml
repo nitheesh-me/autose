@@ -1,0 +1,52 @@
+dr = "DR-009"
+title = "Bound Agent Loops with Time Budgets and Iteration Caps"
+file = "docs/DecisionRecords/DR-009-bounded-agent-loops-time-and-iteration-caps.md"
+status = "accepted"
+
+[[claim]]
+id = "DR-009.c1"
+quote = 'every one of them now defaults to unlimited, and a user-held stop replaces the default numbers.'
+kind = "bound"
+scope = "model"
+reason = ""
+python = ["logic.workflows.staged.WorkflowBounds.unlimited", "logic.workflows.staged._bounds_from_tuning", "logic.limits.is_unlimited"]
+
+[[claim]]
+id = "DR-009.c2"
+quote = "a configurable cap on how many times the verifying stage may send work back before the runner stops the workflow itself, independent of what the verifying stage's own verdict says."
+kind = "bound"
+scope = "model"
+reason = ""
+python = ["logic.workflows.staged.WorkflowBounds.validation_iterations", "logic.workflows.staged.StagedWorkflow.stream", "logic.errors.IterationBudgetExhausted"]
+
+[[claim]]
+id = "DR-009.c3"
+quote = 'An overall wall-clock time budget** for the request'
+kind = "bound"
+scope = "model"
+reason = ""
+python = ["logic.workflows.staged.WorkflowBounds.time_budget", "logic.workflows.staged._Clock", "logic.workflows.staged.StagedWorkflow._check_time", "logic.errors.TimeBudgetExhausted"]
+
+[[claim]]
+id = "DR-009.c4"
+quote = 'Exhausting either bound is treated as a distinct, typed failure outcome (not an ordinary exception), and the runner does not present a task as completed/successful when either bound is hit'
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.errors.WorkflowBoundExhausted", "logic.workflows.base.WorkflowOutcome.succeeded", "logic.workflows.staged.StagedWorkflow.stream"]
+
+[[claim]]
+id = "DR-009.c5"
+quote = 'A stage that cannot produce a valid output because of context-budget failure (see DR-010) is likewise raised as a typed stage failure rather than allowed to silently produce a degraded artifact.'
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.errors.ContextBudgetError", "logic.errors.StageExecutionError", "logic.common.context.ContextBudget.prepare"]
+
+[[claim]]
+id = "DR-009.c6"
+quote = 'manual cancellation is implemented rather than merely "available" — cooperative, keeping the partial result, offered by every Adapter'
+kind = "liveness"
+scope = "model"
+reason = ""
+python = ["logic.common.cancel.CancelToken", "logic.workflows.staged.StagedWorkflow._check_cancelled", "logic.errors.RunCancelled", "logic.session.Session.request_stop"]

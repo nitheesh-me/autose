@@ -1,0 +1,84 @@
+dr = "DR-034"
+title = "A Served Context Window Gets a Verdict and a Computed Remedy, Not a Fixed Warning"
+file = "docs/DecisionRecords/DR-034-context-advice-not-a-fixed-warning.md"
+status = "accepted"
+
+[[claim]]
+id = "DR-034.c1"
+quote = 'served < `min_usable`'
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.inference.context_advice.advise_context"]
+
+[[claim]]
+id = "DR-034.c2"
+quote = 'served < 32k, and the model supports more'
+kind = "ux"
+scope = "model"
+reason = ""
+python = ["logic.inference.context_advice.advise_context"]
+
+[[claim]]
+id = "DR-034.c3"
+quote = 'served ≥ 32k but < model max, model partly on CPU'
+kind = "ux"
+scope = "model"
+reason = ""
+python = ["logic.inference.context_advice.advise_context"]
+
+[[claim]]
+id = "DR-034.c4"
+quote = 'served ≥ 32k but < model max, model fully on GPU'
+kind = "ux"
+scope = "model"
+reason = ""
+python = ["logic.inference.context_advice.advise_context"]
+
+[[claim]]
+id = "DR-034.c5"
+quote = 'It does no I/O, so the terminal, `--doctor` and the dashboard show the same verdict'
+kind = "architecture"
+scope = "model"
+reason = ""
+python = ["logic.inference.context_advice.advise_context", "logic.inference.context_advice.ContextAdvice"]
+
+[[claim]]
+id = "DR-034.c6"
+quote = 'The remedy is computed, and never the value already in use'
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.inference.context_advice.context_remedy", "logic.inference.context_advice.advise_context"]
+
+[[claim]]
+id = "DR-034.c7"
+quote = 'A runtime with no template gets the target size and no command, rather than an Ollama variable on a server that is not Ollama.'
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.inference.context_advice.context_remedy"]
+
+[[claim]]
+id = "DR-034.c8"
+quote = "`_capability_warnings` and `--doctor`'s advisories now report a window only at `warning` or `blocking`."
+kind = "ux"
+scope = "model"
+reason = ""
+python = ["logic.session._capability_warnings", "logic.diagnostics._context_advisories", "logic.inference.context_advice.ContextAdvice.needs_attention"]
+
+[[claim]]
+id = "DR-034.c9"
+quote = '`size_vram / size` from `/api/ps`, for a loaded Ollama model; `None` for a cold model or a runtime that does not report it.'
+kind = "architecture"
+scope = "model"
+reason = ""
+python = ["logic.inference.ollama.OllamaCatalog._loaded", "logic.inference.ollama.OllamaCatalog._to_model_info"]
+
+[[claim]]
+id = "DR-034.c10"
+quote = 'Clicking the cell opens the reasoning, the three numbers, and a copyable command when there is one.'
+kind = "ux"
+scope = "out-of-scope"
+reason = "Dashboard UI presentation."
+python = []

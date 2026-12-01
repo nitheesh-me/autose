@@ -1,0 +1,44 @@
+dr = "DR-043"
+title = "The Dashboard Raises Desktop Notifications for What Waits on the Person"
+file = "docs/DecisionRecords/DR-043-desktop-notifications-for-what-waits.md"
+status = "accepted"
+
+[[claim]]
+id = "DR-043.c1"
+quote = "nothing is raised before the person turns it on and the browser grants it."
+kind = "ux"
+scope = "out-of-scope"
+reason = "Browser Notification API behaviour in page script."
+python = []
+
+[[claim]]
+id = "DR-043.c2"
+quote = "an approval waiting (marked to stay until dismissed); a task finished, or ended without finishing; a task stopped by an error; a queue held."
+kind = "ux"
+scope = "out-of-scope"
+reason = "Which events raise notifications is decided in notify.js/app.js."
+python = []
+
+[[claim]]
+id = "DR-043.c3"
+quote = "the page is hidden or the event is in a session other than the one on screen. An approval is also raised when the page is visible but the window does not have focus"
+kind = "ux"
+scope = "out-of-scope"
+reason = "Depends on browser visibility and focus state."
+python = []
+
+[[claim]]
+id = "DR-043.c4"
+quote = "**The tab title counts what waits** — pending approvals plus held queues — as \"(2) AutoSE\", with notifications on or off."
+kind = "ux"
+scope = "out-of-scope"
+reason = "Tab title rendering in page script."
+python = []
+
+[[claim]]
+id = "DR-043.c5"
+quote = "The server gains nothing: no endpoint, no push service, nothing leaves the machine (DR-029)."
+kind = "architecture"
+scope = "out-of-scope"
+reason = "Absence of server endpoints and network egress is not a state-machine property of src/logic."
+python = []

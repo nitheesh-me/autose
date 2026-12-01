@@ -1,0 +1,44 @@
+dr = "DR-014"
+title = "Streaming Rounds Carry Their Own Tool Calls (One Generation per Round)"
+file = "docs/DecisionRecords/DR-014-single-generation-streaming-rounds.md"
+status = "accepted"
+
+[[claim]]
+id = "DR-014.c1"
+quote = 'the **final** chunk of every stream carries `StreamChunk.result`, a fully assembled `CompletionResult` equivalent to what `complete()` would have returned for the same request — content, tool calls, usage, and finish reason.'
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.inference.types.StreamChunk.is_final", "logic.inference.openai_compatible._StreamAccumulator.finish", "logic.inference.ollama_chat._NativeAccumulator.finish"]
+
+[[claim]]
+id = "DR-014.c2"
+quote = 'in particular stitching tool-call arguments back together across chunks, which are addressed by `index` rather than by `id` — is the responsibility of the provider implementation, at the DR-006 integration boundary.'
+kind = "architecture"
+scope = "model"
+reason = ""
+python = ["logic.inference.openai_compatible._StreamAccumulator._absorb_tool_call", "logic.inference.openai_compatible._StreamAccumulator.absorb"]
+
+[[claim]]
+id = "DR-014.c3"
+quote = 'A streaming round never issues a second request to recover its tool calls, and the text the user sees is the text of the turn the loop acted on.'
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.agent.BaseAgent._stream_round", "logic.common.agent.BaseAgent._iterate"]
+
+[[claim]]
+id = "DR-014.c4"
+quote = 'A provider that ends a stream without a usable terminal state yields an empty result for that round; the loop treats it as an answered turn with no content rather than retrying.'
+kind = "liveness"
+scope = "model"
+reason = ""
+python = ["logic.common.agent.BaseAgent._stream_round", "logic.common.agent.BaseAgent._final_stop_reason"]
+
+[[claim]]
+id = "DR-014.c5"
+quote = 'The reference `openai-compatible` implementation already does exactly this when a backend rejects `stream: true`, so a non-SSE backend remains fully usable.'
+kind = "liveness"
+scope = "out-of-scope"
+reason = "Depends on an external backend rejecting streaming; needs a real endpoint."
+python = []

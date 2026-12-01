@@ -110,7 +110,6 @@ def deriveVerdict (line : Option (Bool × List Word)) (rs : List Req)
 /-! ### Proved claims -/
 
 /-- DR-005: a claimed pass with anything unverified is not accepted. -/
-@[dr_claim "DR-005.fail-closed"]
 theorem no_pass_with_unmet (line : Option (Bool × List Word)) (rs : List Req)
     (av : List Stage) (h : unverifiedIds rs ≠ []) :
     (deriveVerdict line rs av).passed = false := by
@@ -120,13 +119,14 @@ theorem no_pass_with_unmet (line : Option (Bool × List Word)) (rs : List Req)
   | cons _ _ => simp
 
 /-- DR-017: no readable verdict line is a fail, even with every requirement verified. -/
-@[dr_claim "DR-017.no-line-fails"]
+@[dr_claim "DR-017.c10"]
 theorem no_line_fails (rs : List Req) (av : List Stage) :
     (deriveVerdict none rs av).passed = false := by
   simp only [deriveVerdict, readVerdictLine]
   split <;> simp
 
 /-- A pass requires every requirement verified and an explicit `PASS`. -/
+@[dr_claim "DR-017.c11"]
 theorem pass_iff (line : Option (Bool × List Word)) (rs : List Req) (av : List Stage) :
     (deriveVerdict line rs av).passed = true ↔
       unverifiedIds rs = [] ∧ (readVerdictLine line).1 = some true := by
@@ -148,7 +148,7 @@ def ledgerR2Failed : List Req :=
 /-- DR-005: a refused pass loops back "with the specific unmet requirement IDs surfaced as
 feedback". The validator's own words replace the IDs: the loopback says "all good" and never
 names R2. -/
-@[dr_refutes "DR-005.unmet-ids-as-feedback"]
+@[dr_refutes "DR-005.c3" "DR-017.c8"]
 theorem claimed_pass_text_hides_unmet :
     let v := deriveVerdict (some (true, ["all", "good"])) ledgerR2Failed
     v.passed = false ∧ v.overridden = true ∧ v.feedback = .stated ["all", "good"] ∧
@@ -157,20 +157,20 @@ theorem claimed_pass_text_hides_unmet :
 /-- DR-017: the loopback goes to the stage the validator names. Any target word anywhere in
 the line is taken as the target, so prose that mentions "the plan" in passing sends the run
 back to Plan. -/
-@[dr_refutes "DR-017.stated-target"]
+@[dr_refutes "DR-017.c13"]
 theorem prose_word_picks_target :
     (deriveVerdict (some (false, ["the", "test", "for", "the", "plan", "parser", "fails"]))
       ledgerR2Failed).target = .plan := by decide
 
 /-- DR-017: a requested stage the workflow lacks "is routed to the earliest stage that exists".
 In craft (`plan, execute`), `design` is routed to Execute, not Plan. -/
-@[dr_refutes "DR-017.earliest-stage"]
+@[dr_refutes "DR-017.c12"]
 theorem craft_design_goes_to_execute :
     resolveTarget (some .design) [.plan, .execute] = .execute := by decide
 
 /-- DR-005: downstream stages update "only the status value". `require_same_ids` compares IDs
 only, so Execute can weaken what R1 promises and the weaker text becomes canonical. -/
-@[dr_refutes "DR-005.only-status-changes"]
+@[dr_refutes "DR-005.c5"]
 theorem description_rewrite_accepted :
     sameIds [⟨"R1", "divide() raises ValueError on zero", .notStarted⟩]
             [⟨"R1", "documented that divide() may fail", .implemented⟩] = true := by decide

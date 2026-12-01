@@ -1,0 +1,36 @@
+dr = "DR-069"
+title = "Execute Starts With the Files the Plan Names"
+file = "docs/DecisionRecords/DR-069-execute-starts-with-the-files-the-plan-names.md"
+status = "accepted"
+
+[[claim]]
+id = "DR-069.c1"
+quote = "AutoSE finds every path-like token in the plan and the ledger, keeps those that are files inside the workspace, and adds each one as `read_file` would show it"
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.workflows.named_files.named_files", "logic.workflows.named_files.named_files_section", "logic.workflows.staged.StagedWorkflow._stage_prompt"]
+
+[[claim]]
+id = "DR-069.c2"
+quote = "The files are read from disk each time Execute starts, including after a loopback, so it sees them as they are, not as Plan saw them."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.workflows.staged.StagedWorkflow._stage_prompt", "logic.workflows.named_files.named_files_section"]
+
+[[claim]]
+id = "DR-069.c3"
+quote = "At most four files and 12,000 characters are included. A file that would go over the limit is left out whole, and Execute reads it itself. When the plan names no file that exists, nothing is added."
+kind = "bound"
+scope = "model"
+reason = ""
+python = ["logic.workflows.named_files.named_files", "logic.workflows.named_files.named_files_section"]
+
+[[claim]]
+id = "DR-069.c4"
+quote = "DR-004's clean memory per stage is unchanged."
+kind = "architecture"
+scope = "model"
+reason = ""
+python = ["logic.workflows.staged.StagedWorkflow._build_agent"]

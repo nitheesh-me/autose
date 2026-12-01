@@ -1,0 +1,36 @@
+dr = "DR-071"
+title = "Validate Gets the Run's Diff"
+file = "docs/DecisionRecords/DR-071-validate-gets-the-run-s-diff.md"
+status = "accepted"
+
+[[claim]]
+id = "DR-071.c1"
+quote = "AutoSE diffs that against the file on disk now and adds the result to Validate's input under \"What changed in this run\", saying it was computed by AutoSE and is not the implementation stage's account."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.workflows.run_changes.run_changes", "logic.workflows.staged.StagedWorkflow._stage_prompt"]
+
+[[claim]]
+id = "DR-071.c2"
+quote = "Reading the disk, not the journal's last write, means a file a command changed afterwards is shown as it now is. A file put back as it was is not shown."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.workflows.run_changes.run_changes", "logic.workflows.run_changes._as_on_disk"]
+
+[[claim]]
+id = "DR-071.c3"
+quote = "At most 12,000 characters of diff are included; a file whose diff would go over is named, and Validate reads it itself."
+kind = "bound"
+scope = "model"
+reason = ""
+python = ["logic.workflows.run_changes.run_changes"]
+
+[[claim]]
+id = "DR-071.c4"
+quote = "Files changed only by a shell command are not journalled, so they are not shown, and the section says so. Without a journal, Validate's input is as before."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.workflows.run_changes.run_changes", "logic.workflows.staged.StagedWorkflow._stage_prompt"]

@@ -1,0 +1,44 @@
+dr = "DR-011"
+title = "Preserve Oversized Tool Output as Recoverable Artifacts"
+file = "docs/DecisionRecords/DR-011-recoverable-bounded-tool-output.md"
+status = "accepted"
+
+[[claim]]
+id = "DR-011.c1"
+quote = 'Save the complete result to a content-addressed file under a workspace-local, git-ignored tool-output directory (derived from the tool name, arguments, and result, so identical calls deduplicate).'
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.tool_output.FileToolOutputStore.save", "logic.common.tool_output.FileToolOutputStore._artifact_name", "logic.common.tool_output.FileToolOutputStore._ensure_ignored"]
+
+[[claim]]
+id = "DR-011.c2"
+quote = "Return a bounded preview to the model containing both the beginning and the end of the result, with an explicit notice and the artifact's workspace-relative path"
+kind = "bound"
+scope = "model"
+reason = ""
+python = ["logic.common.tool_output.BoundedToolOutput.apply", "logic.common.tool_output.BoundedToolOutput._preview"]
+
+[[claim]]
+id = "DR-011.c3"
+quote = 'Retain a bounded number of the most recent such artifacts, removing the oldest on a best-effort basis.'
+kind = "bound"
+scope = "model"
+reason = ""
+python = ["logic.common.tool_output.FileToolOutputStore._rotate"]
+
+[[claim]]
+id = "DR-011.c4"
+quote = 'Apply owner-restricted file permissions where the OS supports it.'
+kind = "safety"
+scope = "out-of-scope"
+reason = "OS file-permission behaviour; depends on the host filesystem."
+python = []
+
+[[claim]]
+id = "DR-011.c5"
+quote = 'Never fail the underlying tool call if artifact persistence itself fails — fall back to the bounded head/tail preview with a notice that the full output could not be saved.'
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.tool_output.BoundedToolOutput.apply", "logic.common.tool_output.NullToolOutputStore.save"]
