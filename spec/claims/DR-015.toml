@@ -58,3 +58,11 @@ kind = "liveness"
 scope = "model"
 reason = ""
 python = ["logic.inference.discovery.discover_local_runtimes", "logic.inference.discovery.probe_runtime", "logic.session.setup_from_config"]
+
+[[claim]]
+id = "DR-015.c8"
+quote = "an unreachable probe is reported and skipped"
+kind = "liveness"
+scope = "model"
+reason = ""
+python = ["logic.inference.discovery.probe_runtime", "logic.inference.discovery.discover_local_runtimes"]

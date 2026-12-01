@@ -50,3 +50,11 @@ kind = "architecture"
 scope = "out-of-scope"
 reason = "A statement about which files a change touched, not about behaviour."
 python = []
+
+[[claim]]
+id = "DR-079.c7"
+quote = "A Rate Limit Is Never Read as a Context Overflow"
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.inference.openai_compatible.OpenAICompatibleChatModel._raise_for_http_error"]

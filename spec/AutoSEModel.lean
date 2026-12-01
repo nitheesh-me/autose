@@ -35,3 +35,11 @@ import AutoSEModel.Dashboard.Processes
 import AutoSEModel.Dashboard.Headless
 import AutoSEModel.Dashboard.Facts
 import AutoSEModel.Dashboard.Json
+import AutoSEModel.Providers.Network
+import AutoSEModel.Providers.Config
+import AutoSEModel.Providers.Json
+import AutoSEModel.Providers.Credentials
+import AutoSEModel.Providers.Session
+import AutoSEModel.Providers.Gui
+import AutoSEModel.Providers.Connections
+import AutoSEModel.Providers.SessionJson
