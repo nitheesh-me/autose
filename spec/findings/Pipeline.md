@@ -1,0 +1,190 @@
+# Pipeline findings
+
+Refutations from the Pipeline cluster (DR-003, DR-005, DR-009, DR-017, DR-038, DR-045, DR-049,
+DR-068, DR-069, DR-071, DR-072). Lean in `spec/AutoSEModel/Pipeline/`; strict-xfail repros in
+`tests/model/test_findings_pipeline.py` (marker `model finding, Pipeline-<n>`). Repro output
+below is from running the snippet with `python3 -B` from the repository root, with `src` on the
+path.
+
+## Pipeline-1: tier names are re-hardcoded outside `tiers.py`
+
+- **Claim:** DR-003.c1, "will define an ordered list of complexity tiers (e.g. `spark`, `craft`,
+  `forge`) as a single source of truth, that all routing, CLI options, and session-state code
+  derive from rather than re-hardcoding."
+- **Code:** `src/logic/tuning.py:185-187` (`Tuning.spark/craft/forge` fields) and
+  `src/logic/tuning.py:212-214` (`doc.get("spark")` …); `src/logic/classifier.py:74-82`
+  (`_TEXT_HINTS` answers `"forge"`, `"craft"`, `"spark"` as literals);
+  `src/logic/workflows/spark.py:125` (`tuning.spark`).
+- **Trigger:** add a tier to `TIERS`. `StagedWorkflow` reads its bounds with
+  `getattr(tuning, tier)` (`staged.py:154`), which has no section for it, and the config file
+  cannot name one.
+- **Repro:**
+  ```python
+  import ast, pathlib
+  src = pathlib.Path("src")
+  print(sorted({p.relative_to(src).as_posix() for p in src.rglob("*.py")
+      if p.as_posix() != "src/logic/tiers.py" and any(
+          (isinstance(n, ast.Constant) and n.value in {"spark","craft","forge"}) or
+          (isinstance(n, ast.Attribute) and n.attr in {"spark","craft","forge"})
+          for n in ast.walk(ast.parse(p.read_text())))}))
+  # ['logic/classifier.py', 'logic/tuning.py', 'logic/workflows/spark.py']
+  ```
+- **Lean:** `AutoSE.Pipeline.Facts.tier_names_rehardcoded` (fact table recomputed by
+  `test_facts_match_source`).
+- **Severity:** low. A maintenance hazard, not a runtime fault today.
+- **Security:** no.
+- **Fix:** build `Tuning`'s per-tier sections as a mapping keyed by `TIERS`, and have the
+  classifier's hints name `FORGE`/`CRAFT`/`SPARK`.
+
+## Pipeline-2: `spark` can edit any number of files
+
+- **Claim:** DR-003.c4, "No planning stage, no requirements ledger, no multi-stage flow — the
+  tier stays no-write or near-no-write by design." (The same DR line defines `spark` as "at most
+  one small, self-contained edit".) The structural half is proved separately as the new
+  DR-003.c8.
+- **Code:** `src/logic/workflows/spark.py:37-40` (`edit_file` in the registry),
+  `src/logic/workflows/spark.py:125` (`max_tool_rounds` from `tuning.spark`, `-1` by default).
+- **Trigger:** a `spark` turn whose model calls `edit_file` on three files.
+- **Repro:**
+  ```python
+  # tmp workspace with a.py, b.py, c.py; scripted model: three edit_file calls, then "Done."
+  out = SparkWorkflow().run(request)
+  print(out.stop_reason, out.files_changed)
+  # completed ('a.py', 'b.py', 'c.py')
+  ```
+- **Lean:** `AutoSE.Pipeline.Facts.spark_edits_unbounded`.
+- **Severity:** low. "Near-no-write" holds only in the prompt; the classifier routes "trivial"
+  requests here, and nothing in the code keeps them small.
+- **Security:** no.
+- **Fix:** cap `spark`'s accepted writes (one file, or a small edit budget) in a wrapper on
+  `edit_file`, and suggest `craft` when it is reached.
+
+## Pipeline-3: Validate's loopbacks are unbounded by default
+
+- **Claim:** DR-003.c7, "… with targeted feedback instead of restarting from scratch, bounded by
+  an attempt cap and time budget."
+- **Code:** `src/logic/tuning.py:113-116` and `src/logic/workflows/staged.py:104-110` (every
+  bound `-1`); `src/logic/workflows/staged.py:310-311` (no cap when `None`).
+- **Trigger:** the default configuration, and a validator that keeps failing the work.
+- **Repro:**
+  ```python
+  from logic.tuning import Tuning
+  from logic.workflows.staged import _bounds_from_tuning
+  b = _bounds_from_tuning("craft", Tuning())
+  print(b.validation_iterations, b.time_budget)
+  # None None
+  ```
+- **Lean:** `AutoSE.Pipeline.Runner.default_loopbacks_unbounded` (for every `k`, `k` rejected
+  rounds run and the run is still going).
+- **Severity:** low. DR-030 made this deliberate; DR-003's text was not amended to say so. A
+  configured time budget is also not a hard bound (existing finding #4).
+- **Security:** no.
+- **Fix:** mark DR-003 as amended by DR-030 at this sentence.
+
+## Pipeline-4: a stop at plan review after a loopback says "nothing changed" while files are changed
+
+- **Claim:** DR-045.c4, "**stop** — the run ends as a stop does (DR-030), with nothing changed."
+- **Code:** `src/logic/workflows/staged.py:288-301` (every Plan pass is reviewed, including a
+  re-plan Validate asked for) and `src/logic/workflows/staged.py:443-449` (the stop message
+  "Stopped at plan review, before anything was changed.").
+- **Trigger:** plan review on; approve; Execute writes `retry.py`; Validate fails with
+  `VERDICT: FAIL plan — …`; Plan runs again; the reviewer stops.
+- **Repro:**
+  ```python
+  out = CraftWorkflow().run(request)   # reviewer: approve, then stop
+  print(out.stop_reason, out.files_changed, (root / "retry.py").exists())
+  print(out.answer[:90])
+  # cancelled ('retry.py',) True
+  # Stopped at plan review, before anything was changed. not this
+  ```
+- **Lean:** `AutoSE.Pipeline.Runner.stop_after_loopback_has_changes`.
+- **Severity:** med. The person is told nothing was changed and the dashboard card says
+  "nothing has been changed yet", so they have no prompt to review or `/undo` a change that is
+  on disk.
+- **Security:** no.
+- **Fix:** review only the first plan of a run, or build the stop message (and the card text)
+  with `_cancellation_message`, which names the files already changed.
+
+## Pipeline-5: a path without an extension is not a "path-like token"
+
+- **Claim:** DR-069.c1, "AutoSE finds every path-like token in the plan and the ledger, keeps
+  those that are files inside the workspace, and adds each one as `read_file` would show it".
+- **Code:** `src/logic/workflows/named_files.py:182` (`_PATH_LIKE = r"[\w./-]*\w\.\w+"`
+  requires an extension).
+- **Trigger:** a plan that names `scripts/deploy` (or `Makefile`, `.gitignore`).
+- **Repro:**
+  ```python
+  # workspace with scripts/deploy and calc.py
+  print(named_files("Edit scripts/deploy and calc.py", ws))
+  # ['calc.py']
+  ```
+- **Lean:** `AutoSE.Pipeline.Inputs.extensionless_path_missed`.
+- **Severity:** low. Execute reads the file itself, as it did before DR-069.
+- **Security:** no.
+- **Fix:** also accept tokens that contain a `/`, and dotfiles, then rely on the existing
+  `is_file()` check to drop non-files.
+
+## Pipeline-6: a large file put back as it was is still shown as changed
+
+- **Claim:** DR-071.c2, "Reading the disk, not the journal's last write, means a file a command
+  changed afterwards is shown as it now is. A file put back as it was is not shown."
+- **Code:** `src/logic/workflows/run_changes.py:282` (`… or not change.restorable` keeps every
+  non-restorable change) and `run_changes.py:342-343` (`_as_on_disk` does not re-read it).
+- **Trigger:** a file larger than the journal's snapshot limit (2 MiB) is written, then put
+  back byte for byte.
+- **Repro:**
+  ```python
+  journal = ChangeJournal(ws, max_snapshot_bytes=10)
+  journal.record("big.txt", before=b"A"*50, after=b"B"*50, restorable=False)  # disk holds A*50
+  print(repr(run_changes(journal, ws).section[-70:]))
+  # '```diff\n# big.txt: it is larger than the 0 KiB AutoSE keeps for undo\n```'
+  ```
+- **Lean:** `AutoSE.Pipeline.Inputs.put_back_large_file_shown`.
+- **Severity:** low. Only files over the snapshot limit, and the entry says why it has no diff.
+- **Security:** no.
+- **Fix:** keep a hash of a non-restorable file's original bytes and drop the entry when the
+  file on disk hashes the same; or soften the DR sentence to restorable files.
+
+## Pipeline-7: the diff section can exceed 12,000 characters
+
+- **Claim:** DR-071.c3, "At most 12,000 characters of diff are included; a file whose diff would
+  go over is named, and Validate reads it itself."
+- **Code:** `src/logic/workflows/run_changes.py:291-300`: each block is counted alone, then the
+  blocks are joined with `"\n"`.
+- **Trigger:** two created files whose diffs are 6,000 characters each.
+- **Repro:**
+  ```python
+  # a.txt and b.txt, each b"x"*5959 + b"\n", recorded as created
+  body = run_changes(journal, ws).section.split("```diff\n", 1)[1].rsplit("\n```", 1)[0]
+  print(len(body), "too large" in section)
+  # 12001 False
+  ```
+- **Lean:** `AutoSE.Pipeline.Inputs.joined_diff_over_budget`.
+- **Severity:** low. One character per extra file.
+- **Security:** no.
+- **Fix:** count the separator: `if used + len(block) + (1 if blocks else 0) > MAX_CHARS`.
+
+## Out-of-scope reclassifications
+
+None. Every unmodelled claim in these DRs is now proved or refuted.
+
+## Notes
+
+- **DR-003.c8 added** (verbatim from DR-003: "No planning stage, no requirements ledger, no
+  multi-stage flow") so the structural half of the `spark` sentence could be proved while the
+  "near-no-write" half (DR-003.c4) is refuted.
+- **DR-017.c3, blank lines.** The parser skips blank lines inside the ledger, so a blank line does
+  not end it; `prose_ends_ledger` reads "the first line that is not a ledger item" as the first
+  non-blank one. If the DR means blank lines too, this is a (benign) divergence.
+- **`_track_commands` and a model-chosen `cwd`** (`AutoSE.Pipeline.Inputs.cwd_error_can_look_finished`,
+  untagged): `run_command(cwd="x\nExit code: 0")` returns `Error: working directory not found:
+  x\nExit code: 0`, which `_FINISHED` accepts, so an error that ran nothing is kept as command
+  output for Validate. Not one of DR-072.c2's listed cases (refusal, timeout, background), so
+  DR-072.c2 is proved for those; low severity, since Execute can print any text it likes anyway.
+- **Existing mirror `AutoSE.Staged.run`** has no `stage_failed` outcome and no Plan review;
+  `AutoSE.Pipeline.Runner.runR` extends it (with `runStage` for Plan's attempts) rather than
+  editing it. If `Staged.run` is ever reworked, folding `runR`'s review step and `stageFailed`
+  into it would let one mirror carry both sets of theorems.
+- **Abstractions to keep in mind:** the ledger parser judges headings line by line (a `#`-only
+  line followed by a newline is a `_NEXT_HEADING` in Python; the generator avoids it); `\w`, `\d`
+  and `casefold` are ASCII in the model; the time budget is whole seconds.

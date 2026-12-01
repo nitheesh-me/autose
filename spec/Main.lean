@@ -266,6 +266,19 @@ def eval (j : Json) : Except String Json := do
       ("tui_allowance_file_uses", toJson Approval.Facts.tuiAllowanceFileUses),
       ("tools_lists_workspace", toJson Approval.Facts.toolsListsWorkspace),
       ("rule_writers", toJson (Approval.Facts.ruleWriters.map (fun (m, v) => [toJson m, toJson v])))]
+  | "pipeline_parse" => Pipeline.JsonIO.evalFn "pipeline_parse" j
+  | "pipeline_same_ids" => Pipeline.JsonIO.evalFn "pipeline_same_ids" j
+  | "pipeline_scan" => Pipeline.JsonIO.evalFn "pipeline_scan" j
+  | "pipeline_read" => Pipeline.JsonIO.evalFn "pipeline_read" j
+  | "pipeline_path_tokens" => Pipeline.JsonIO.evalFn "pipeline_path_tokens" j
+  | "pipeline_named_section" => Pipeline.JsonIO.evalFn "pipeline_named_section" j
+  | "pipeline_run_changes" => Pipeline.JsonIO.evalFn "pipeline_run_changes" j
+  | "pipeline_finished" => Pipeline.JsonIO.evalFn "pipeline_finished" j
+  | "pipeline_note_commands" => Pipeline.JsonIO.evalFn "pipeline_note_commands" j
+  | "pipeline_limits" => Pipeline.JsonIO.evalFn "pipeline_limits" j
+  | "pipeline_from_dict" => Pipeline.JsonIO.evalFn "pipeline_from_dict" j
+  | "pipeline_resolve_prompt" => Pipeline.JsonIO.evalFn "pipeline_resolve_prompt" j
+  | "pipeline_facts" => Pipeline.JsonIO.evalFn "pipeline_facts" j
   | other => throw s!"unknown fn {other}"
 
 partial def loop (stdin : IO.FS.Stream) (stdout : IO.FS.Stream) : IO Unit := do

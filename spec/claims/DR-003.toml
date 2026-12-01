@@ -58,3 +58,11 @@ kind = "liveness"
 scope = "model"
 reason = ""
 python = ["logic.workflows.verdict.derive_verdict", "logic.workflows.verdict._resolve_target", "logic.workflows.staged.StagedWorkflow.stream", "logic.workflows.staged.WorkflowBounds"]
+
+[[claim]]
+id = "DR-003.c8"
+quote = 'No planning stage, no requirements ledger, no multi-stage flow'
+kind = "architecture"
+scope = "model"
+reason = ""
+python = ["logic.workflows.spark.SparkWorkflow", "logic.tiers.TIER_SPECS"]
