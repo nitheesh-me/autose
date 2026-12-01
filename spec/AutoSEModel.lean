@@ -12,3 +12,8 @@ import AutoSEModel.Context.Advice
 import AutoSEModel.Context.Window
 import AutoSEModel.Context.Facts
 import AutoSEModel.Context.Json
+import AutoSEModel.AgentLoop.Loop
+import AutoSEModel.AgentLoop.Stream
+import AutoSEModel.AgentLoop.Memory
+import AutoSEModel.AgentLoop.Prompts
+import AutoSEModel.AgentLoop.Json

@@ -1,0 +1,232 @@
+# AgentLoop findings
+
+Divergences the Lean model of the agent loop (`spec/AutoSEModel/AgentLoop/`) found between
+DR-004, DR-014, DR-016, DR-019 and the code. Each has a Lean witness (`@[dr_refutes]`), a Python
+reproduction, and a strict-xfail test in `tests/model/test_findings_agentloop.py` (marker
+`model finding, AgentLoop-<n>`). Outputs below are from running the snippets against this tree.
+
+The Python snippets share this harness (a scripted `ChatModel`; no network):
+
+```python
+from logic.common.agent import BaseAgent
+from logic.common.tools import catalog_subset
+from logic.common.workspace import Workspace
+from logic.inference.types import CompletionResult, ToolCall
+
+class Fake:
+    def __init__(self, replies): self.replies, self.calls = list(replies), 0
+    def complete(self, messages, **_): self.calls += 1; return self.replies.pop(0)
+    def stream(self, messages, **_): self.calls += 1; yield from self.replies.pop(0)
+
+class Sink:
+    def __init__(self): self.events = []
+    def emit(self, e): self.events.append(e)
+
+class A(BaseAgent):
+    def system_prompt(self): return "sys"
+
+def agent(replies, tmp):
+    s, m = Sink(), Fake(replies)
+    return A(model=m, tools=catalog_subset("read_file", "write_file"),
+             workspace=Workspace(tmp), events=s), s, m
+
+DRAFT = CompletionResult(content="Let me look.",
+                         tool_calls=(ToolCall("c1", "read_file", {"path": "missing.txt"}),))
+```
+
+## AgentLoop-1: a whitespace-only turn is reported as a successful answer
+
+- **Claim** DR-016.c4: "A turn with no answer text and no tool call gets the distinct stop reason
+  `empty_answer` rather than being reported as a successful blank response"
+- **Code** `src/logic/common/agent.py:726` (`content=completion.content or memory.last_content`)
+  and `:1186` (`_final_stop_reason` returns `"answered"` whenever anything was drafted earlier).
+- **Trigger** a round that drafts text alongside a tool call, then a turn whose content is `"\n"`.
+  The draft suppresses `empty_answer`, and `"\n" or draft` is `"\n"`.
+- **Repro** `a, _, _ = agent([DRAFT, CompletionResult(content="\n", finish_reason="stop")], tmp); r = a.run("q"); print(repr(r.content), r.stop_reason, r.complete)`
+  → `'\n' answered True`
+- **Lean** `AutoSE.AgentLoop.blank_turn_answered`
+- **Severity** med: a blank answer is reported as success; spark promotes it to session history,
+  and a staged stage adopts a blank artifact.
+- **Security** no
+- **Fix** test `completion.is_empty` (not `content` truthiness) when picking the answer, and decide
+  the stop reason on the content actually returned (`(completion.content or memory.last_content).strip()`).
+
+## AgentLoop-2: a silent turn cut off by the output cap ends `answered`
+
+- **Claim** DR-019.c6: "A turn stopped by the output cap (`finish_reason: "length"`) gets the
+  distinct outcome `output_budget_exhausted` rather than `empty_answer`."
+- **Code** `src/logic/common/agent.py:1186` (the `length` check sits inside
+  `if completion.is_empty and not memory.last_content`), and the nudge condition before it.
+- **Trigger** a draft round, then a turn with no content, no tool call and `finish_reason="length"`.
+  The call ends `answered` with the stale draft as its answer. With nothing drafted, the `length`
+  turn is nudged first ("asking again will fail the same way").
+- **Repro** `a, _, _ = agent([DRAFT, CompletionResult(content="", finish_reason="length")], tmp); r = a.run("q"); print(repr(r.content), r.stop_reason)`
+  → `'Let me look.' answered`
+- **Lean** `AutoSE.AgentLoop.length_after_draft_answered` (and `length_turn_is_nudged`)
+- **Severity** med: a run that ran out of output room reports success with an interim sentence as
+  its answer, and the user gets no "raise the reserved output" advice.
+- **Security** no
+- **Fix** classify `finish_reason == "length"` on an empty turn before the draft fallback, and do
+  not nudge a `length` turn.
+
+## AgentLoop-3: the Execute stage nudges a silent model five times
+
+- **Claim** DR-019.c4: "This is bounded at two nudges per agent call by default. After that the
+  call ends with its existing `empty_answer` outcome"
+- **Code** `src/logic/common/agent.py:705-722` (the `requires_changes` no-change nudge, up to
+  `_MAX_NO_CHANGE_NUDGES = 3`, applies to a silent turn once the two DR-019 nudges are spent).
+- **Trigger** an Execute-stage agent (`requires_changes=True`) whose model returns six empty turns.
+- **Repro** `a, s, m = agent([CompletionResult()] * 6, tmp); a.requires_changes = True; r = a.run("q"); print(r.stop_reason, sum(e.type == "agent_nudged" for e in s.events), m.calls)`
+  → `empty_answer 5 6`
+- **Lean** `AutoSE.AgentLoop.execute_silent_nudged_five_times`
+- **Severity** low: still bounded (6 rounds), but the DR's bound and the user-visible nudge count
+  are wrong for Execute; the no-change nudge has no DR at all.
+- **Security** no
+- **Fix** skip the no-change nudge on an empty turn (it is the DR-019 case), or record the
+  no-change nudge in a DR and amend DR-019's bound.
+
+## AgentLoop-4: a stream with no terminal chunk is nudged and ends `empty_answer`
+
+- **Claim** DR-014.c4: "A provider that ends a stream without a usable terminal state yields an
+  empty result for that round; the loop treats it as an answered turn with no content rather than
+  retrying."
+- **Code** `src/logic/common/agent.py:1241` (`CompletionResult()`), then the DR-019 nudge.
+- **Trigger** three streams that end without a final chunk.
+- **Repro** `a, _, m = agent([iter([])] * 3, tmp); st = a.stream("q"); list(st); print(st.result.stop_reason, m.calls)`
+  → `empty_answer 3`
+- **Lean** `AutoSE.AgentLoop.no_terminal_chunk_retried`
+- **Severity** low: the code's behaviour (DR-016/DR-019) is the better one; DR-014's sentence is
+  stale.
+- **Security** no
+- **Fix** amend DR-014's consequence to refer to DR-016/DR-019.
+
+## AgentLoop-5: a stream that drops part-way shows one generation and acts on another
+
+- **Claim** DR-014.c3: "A streaming round never issues a second request to recover its tool
+  calls, and the text the user sees is the text of the turn the loop acted on."
+- **Code** `src/logic/inference/openai_compatible.py:289-306` (a transient failure part-way
+  re-sends the request with `complete()`; "Anything already shown stays shown").
+- **Trigger** the SSE stream sends `"Hel"`, then the connection resets; the repeated request
+  returns `"Goodbye"`.
+- **Repro** (`urlopen` patched to yield one SSE line then raise `ConnectionResetError`, `_post`
+  patched to return `{"choices":[{"message":{"content":"Goodbye"},"finish_reason":"stop"}]}`)
+  → `shown ['Hel'] acted on Goodbye second request: 1`
+- **Lean** `AutoSE.AgentLoop.dropped_stream_second_generation`
+- **Severity** low: the streamed prose disagrees with the answer the stage adopted; the dashboard
+  shows text no stage used.
+- **Security** no
+- **Fix** emit a "superseded" marker (or the retried content) when a streamed round is repeated,
+  or state the exception in DR-014.
+
+## AgentLoop-6: `stream()` drops a tool call that `complete()` keeps
+
+- **Claim** DR-014.c1: the final chunk carries "a fully assembled `CompletionResult` equivalent to
+  what `complete()` would have returned for the same request — content, tool calls, usage, and
+  finish reason."
+- **Code** `src/logic/inference/openai_compatible.py:553` (`if slot["name"]` in
+  `_StreamAccumulator.finish`; `_normalise` keeps every call object).
+- **Trigger** a turn whose one tool call has an empty name.
+- **Repro** `_normalise({...tool_calls: [{"id":"c1","function":{"name":"","arguments":"{}"}}]})`
+  has 1 tool call; the same call streamed through `_StreamAccumulator` gives 0 → `complete: 1`, `stream: 0`
+- **Lean** `AutoSE.AgentLoop.unnamed_call_dropped_by_stream`
+- **Severity** low: needs a runtime that emits a nameless call; then a streamed round ends the
+  turn where a non-streamed one would run (and fail) the call.
+- **Security** no
+- **Fix** apply the same rule in both paths (drop nameless calls in `_normalise` too, or keep them
+  in `finish`).
+
+## AgentLoop-7: template markers reach the reasoning channel
+
+- **Claim** DR-016.c5: "Template markers are stripped from the reasoning channel by a filter that
+  holds text back from an opening `<|` until its closing `>` arrives, so a marker split across
+  deltas is still caught."
+- **Code** `src/logic/inference/ollama_chat.py:202` (`_NativeAccumulator` reads `thinking` with no
+  filter); `src/logic/inference/openai_compatible.py:77` (a fragment over 64 characters is
+  released whole, including a trailing `<|`).
+- **Trigger** Ollama native: any `thinking` delta containing `<|channel>`. OpenAI-compatible:
+  deltas `"<|" + "a"*70 + "<|"`, then `"end|>"`.
+- **Repro** `_NativeAccumulator` → `'<|channel>hi'`; `f.feed("<|"+"a"*70+"<|") + f.feed("end|>") + f.flush()` contains `"<|end|>"` → `True`
+- **Lean** `AutoSE.AgentLoop.marker_not_caught`
+- **Severity** low: cosmetic leak into rendered thinking; the default Ollama provider never
+  filters.
+- **Security** no
+- **Fix** run `_ControlTokenFilter` in `_NativeAccumulator`; when releasing an over-long fragment,
+  keep holding from its last `<|`.
+
+## AgentLoop-8: session memory keeps a whole stage artifact
+
+- **Claim** DR-004.c1: "Holds a rolling, bounded conversation history. Never sees raw tool-call
+  transcripts or full per-stage artifacts."
+- **Code** `src/logic/workflows/staged.py:788` (`_final_answer` is the `execution_summary`
+  artifact, or the plan), recorded by `src/logic/session.py:1547`.
+- **Trigger** any completed `craft`/`forge` turn.
+- **Repro** `rm = RequestMemory("q"); rm.put("execution_summary", "EXEC ARTIFACT FULL TEXT"); StagedWorkflow._final_answer(None, rm)`
+  → `'EXEC ARTIFACT FULL TEXT'` (and `SessionMemory.record("q", ...)` keeps it verbatim)
+- **Lean** `AutoSE.AgentLoop.session_keeps_stage_artifact`
+- **Severity** low: by design the summary is the answer; the DR sentence and the code disagree on
+  whether that counts as an artifact.
+- **Security** no
+- **Fix** amend DR-004 to name the execution summary as the promoted answer, or distil it.
+
+## AgentLoop-9: no scope has a size cap on what it holds
+
+- **Claim** DR-004.c3: "Every scope has a hard cap and fails explicitly on overflow rather than
+  growing unbounded."
+- **Code** `src/logic/common/memory.py:310` (`SessionMemory.record` appends an exchange of any
+  size; only the count and the summary are capped); `AgentMemory.messages` likewise grows by every
+  round of an unlimited call.
+- **Trigger** `SessionMemory().record("p", "x" * 5_000_000)`.
+- **Repro** → `stored 5000000`, no error.
+- **Lean** `AutoSE.AgentLoop.session_memory_unbounded`
+- **Severity** low: the per-request context budget bounds what is sent; memory held is unbounded.
+- **Security** no
+- **Fix** cap an exchange's answer (truncate with a marker, or refuse), or soften the DR sentence.
+
+## AgentLoop-10: a dropped exchange is not logged
+
+- **Claim** DR-004.c4: "if compression fails, the oldest raw exchange is dropped (logged, not
+  silent) rather than retried indefinitely."
+- **Code** `src/logic/common/memory.py:340-346` (`_absorb` only increments `dropped` and
+  `compression_failures`); nothing in `src/` reads either counter, and no event is emitted.
+- **Trigger** a summariser that raises.
+- **Repro** `sm = SessionMemory(max_verbatim=1, compress=lambda s, e: 1/0); sm.record("p1","a1"); sm.record("p2","a2"); print(sm.dropped, sm.compression_failures, sm.exchanges)`
+  → `1 1 (Exchange(prompt='p2', answer='a2'),)`, with no log line or event.
+- **Lean** `AutoSE.AgentLoop.failed_compression_silent` (with the `droppedReaders` fact table,
+  recomputed by `test_dropped_readers`)
+- **Severity** low: history silently shrinks.
+- **Security** no
+- **Fix** have `Session` emit an event (e.g. `history_dropped`) when the counters change.
+
+## AgentLoop-11: the retry digest's attempt count stops at four
+
+- **Claim** DR-004.c9: "keeps a small, bounded retry digest (attempt count plus a short feedback
+  summary per recent attempt)"
+- **Code** `src/logic/common/memory.py:184` (the number is counted over the attempts still kept,
+  at most three).
+- **Trigger** five `record_attempt("execute", …)`.
+- **Repro** `[a.number for a in rm.attempts_for("execute")]` → `[3, 4, 4]`
+- **Lean** `AutoSE.AgentLoop.attempt_count_saturates`; the bound itself holds
+  (`digest_bounded`, DR-004.c11, added).
+- **Severity** low: a retried stage is told two different attempts were both "Attempt 4".
+- **Security** no
+- **Fix** keep a per-stage counter that survives the trim.
+
+## Reclassifications
+
+None. The five claims already out of scope (DR-004.c6, c7, DR-014.c5, DR-039.c5, DR-067.c5) were
+left as they were.
+
+## Notes on existing files
+
+- `AutoSE.Retry.classifyOllama` (existing) is reused for DR-039.c1; no change needed.
+- DR-039.c4 is proved at the agent-loop level (`BaseAgent._iterate` re-raises every non-malformed
+  `InferenceError` at once). Note that the OpenAI-compatible client's `_post` does retry
+  "connection refused" (an unreachable server) with backoff for about 15 minutes
+  (`_is_connection_failure`, DR-078/DR-082), which is the delay DR-039's rejected alternative
+  warns about; the two DRs should be reconciled.
+- DR-020.c1 is proved assuming `request_extras` does not name `reasoning_effort`; when it does,
+  the operator's value is sent even if the caller sets none.
+- `StagedWorkflow._run_stage` is now mirrored twice (`Staged.run` and `AgentLoop.adoptOutcome`),
+  at different levels; that is intentional.
+- `spec/AutoSEModel/AgentLoop/Loop.lean` abstracts the per-round "progress" verdict as an oracle
+  annotation; the differential test computes it from the calls it sends.

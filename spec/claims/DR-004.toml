@@ -82,3 +82,11 @@ kind = "safety"
 scope = "model"
 reason = ""
 python = ["logic.common.memory.SessionMemory.record", "logic.session.Session._record"]
+
+[[claim]]
+id = "DR-004.c11"
+quote = 'keeps a small, bounded retry digest'
+kind = "bound"
+scope = "model"
+reason = ""
+python = ["logic.common.memory.RequestMemory.record_attempt"]

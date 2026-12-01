@@ -1,0 +1,379 @@
+/-
+The shared agent loop: `BaseAgent._iterate` (`src/logic/common/agent.py`), as a transition system
+over an *oracle* of model replies, in the style of `Staged.lean`.
+
+Each oracle element is what one model request returned: a completion (content, tool calls,
+finish reason, reasoning), a `MalformedToolCallError`, or any other `InferenceError`.
+
+Modelled as written:
+* the round cap (`counted(max_tool_rounds)`, unlimited by default) checked before each round;
+* the malformed-tool-call retry (`_MAX_MALFORMED_TOOL_CALLS = 3`, DR-039);
+* the silent-turn nudge (`max_empty_turn_nudges`, default 2, DR-019), chosen by whether any tool
+  result has been recorded, and the no-change nudge of a `requires_changes` stage (at most 3);
+* the final stop reason (`_final_stop_reason`) and the answer `completion.content or
+  memory.last_content`;
+* the no-progress guard (`_MAX_STALLED_ROUNDS = 6`) and the one forced answer without tools.
+
+Abstracted:
+* a completion is the one `_recover_text_tool_call` returns (a call written as prose is already a
+  call with empty content);
+* whether a round taught the model anything new (`progressed`, computed from result digests) is an
+  oracle annotation on the completion; the DR-070 repeated-write stop and the context-thrashing
+  diagnosis are folded into it (both end as `stalled` here);
+* cancellation (DR-030) is not modelled: it is covered by `Staged.lean`'s oracle;
+* message text is abstracted: a nudge is named by which notice it carries.
+-/
+import AutoSEModel.Trace
+
+namespace AutoSE.AgentLoop
+
+/-- Python `not s.strip()` (on the whitespace the differential tests draw from). -/
+def blank (s : String) : Bool := s.toList.all Char.isWhitespace
+
+/-- One tool call of a round, with what running it did. -/
+structure Call where
+  name : String := "read_file"
+  result : String := ""
+  /-- A `write_file`/`edit_file` that succeeded (counts toward `changes_made`). -/
+  wrote : Bool := false
+  deriving Repr, DecidableEq, Inhabited
+
+/-- `CompletionResult`, plus the world's `progressed` verdict for its tool round. -/
+structure Completion where
+  content : String := ""
+  calls : List Call := []
+  finish : String := ""
+  reasoning : String := ""
+  progress : Bool := true
+  deriving Repr, DecidableEq, Inhabited
+
+/-- `CompletionResult.is_empty`. -/
+def Completion.isEmpty (c : Completion) : Bool := blank c.content && c.calls.isEmpty
+
+inductive Reply where
+  | ok (c : Completion)
+  | malformed
+  | failed
+  deriving Repr, DecidableEq, Inhabited
+
+inductive Notice where
+  | afterTools | beforeTools | noChanges | malformed | forced
+  deriving Repr, DecidableEq
+
+inductive Msg where
+  | system (s : String)
+  | ctx (s : String)
+  | user (s : String)
+  | nudge (n : Notice)
+  | assistant (content : String) (calls : List String)
+  | tool (s : String)
+  deriving Repr, DecidableEq
+
+inductive Event where
+  /-- `agent_nudged` for a silent turn, with `gathered_evidence`. -/
+  | nudged (gathered : Bool)
+  /-- `agent_nudged` "asked to make the changes; none were made". -/
+  | changeNudged
+  /-- `agent_nudged` "asked for the final answer with tools disabled". -/
+  | forcedNudged
+  | toolCallMalformed (round attempt : Nat)
+  | stalled
+  | roundCap
+  | reasoning (s : String)
+  | reasoningDelta (s : String)
+  deriving Repr, DecidableEq
+
+def Event.isNudge : Event → Bool
+  | .nudged _ | .changeNudged | .forcedNudged => true
+  | _ => false
+
+/-- `AgentMemory`. -/
+structure Mem where
+  msgs : List Msg := []
+  rounds : Nat := 0
+  toolCalls : Nat := 0
+  lastContent : String := ""
+  deriving Repr, DecidableEq
+
+/-- `AgentMemory.add_assistant(completion.to_message())`. -/
+def Mem.addAssistant (m : Mem) (c : Completion) : Mem :=
+  { m with msgs := m.msgs ++ [.assistant c.content (c.calls.map (·.name))],
+           lastContent := if blank c.content then m.lastContent else c.content }
+
+def Mem.addToolResults (m : Mem) (cs : List Call) : Mem :=
+  { m with msgs := m.msgs ++ cs.map (fun c => .tool c.result),
+           toolCalls := m.toolCalls + cs.length }
+
+def Mem.addNudge (m : Mem) (n : Notice) : Mem := { m with msgs := m.msgs ++ [.nudge n] }
+
+inductive Stop where
+  | answered | emptyAnswer | outputBudgetExhausted | stalled | roundCap
+  deriving Repr, DecidableEq
+
+structure Result where
+  content : String
+  stop : Stop
+  deriving Repr, DecidableEq
+
+inductive End where
+  | result (r : Result)
+  /-- The exception escapes the call; `true` for `MalformedToolCallError`. -/
+  | raised (malformed : Bool)
+  | outOfOracle
+  deriving Repr, DecidableEq
+
+structure Cfg where
+  /-- `max_empty_turn_nudges`; `none` is unlimited. -/
+  maxNudges : Option Nat := some 2
+  requiresChanges : Bool := false
+  /-- `max_tool_rounds`; `none` is unlimited (DR-030). -/
+  maxRounds : Option Nat := none
+  tools : List String := ["read_file"]
+  stream : Bool := false
+
+structure St where
+  mem : Mem := {}
+  iters : Nat := 0
+  nudges : Nat := 0
+  changes : Nat := 0
+  changeNudges : Nat := 0
+  stalled : Nat := 0
+  malformed : Nat := 0
+  events : List Event := []
+  /-- The tool list sent with each model request, in order (`none`: no tools offered). -/
+  requests : List (Option (List String)) := []
+  deriving Repr
+
+/-- `_MAX_MALFORMED_TOOL_CALLS`, `_MAX_STALLED_ROUNDS`, `_MAX_NO_CHANGE_NUDGES`. -/
+def maxMalformed : Nat := 3
+def maxStalled : Nat := 6
+def maxChangeNudges : Nat := 3
+
+def capHit (cfg : Cfg) (iters : Nat) : Bool :=
+  match cfg.maxRounds with
+  | none => false
+  | some m => decide (iters ≥ m)
+
+/-- `max_empty_turn_nudges is None or nudges < max_empty_turn_nudges`. -/
+def mayNudge (cfg : Cfg) (n : Nat) : Bool :=
+  match cfg.maxNudges with
+  | none => true
+  | some k => decide (n < k)
+
+/-- `BaseAgent._final_stop_reason`. -/
+@[py_mirror "logic.common.agent.BaseAgent._final_stop_reason"]
+def finalStop (c : Completion) (m : Mem) : Stop :=
+  if c.isEmpty && m.lastContent == "" then
+    if c.finish == "length" then .outputBudgetExhausted else .emptyAnswer
+  else .answered
+
+/-- What one round decides. -/
+inductive Step where
+  | next (s : St)
+  | stop (e : End) (s : St)
+  /-- Stalled: one forced answer without tools follows. -/
+  | force (s : St)
+
+/-- The top of a round: `memory.begin_round()` and the request it sends. -/
+def begin (cfg : Cfg) (s : St) : St :=
+  { s with iters := s.iters + 1, mem := { s.mem with rounds := s.mem.rounds + 1 },
+           requests := s.requests ++ [some cfg.tools] }
+
+/-- The body of one round of `_iterate`, after the request returned `r`. -/
+def step (cfg : Cfg) (r : Reply) (s : St) : Step :=
+  match r with
+  | .failed => .stop (.raised false) s
+  | .malformed =>
+    if s.malformed ≥ maxMalformed then .stop (.raised true) s else
+    let k := s.malformed + 1
+    .next { s with malformed := k, mem := s.mem.addNudge .malformed,
+                   events := s.events ++ [.toolCallMalformed s.mem.rounds k] }
+  | .ok c =>
+    let s := if c.reasoning != "" && !cfg.stream
+      then { s with events := s.events ++ [.reasoning c.reasoning] } else s
+    if c.calls.isEmpty then
+      if c.isEmpty && s.mem.lastContent == "" && mayNudge cfg s.nudges then
+        let g := decide (s.mem.toolCalls > 0)
+        .next { s with nudges := s.nudges + 1,
+                       mem := s.mem.addNudge (if g then .afterTools else .beforeTools),
+                       events := s.events ++ [.nudged g] }
+      else if cfg.requiresChanges && s.changes == 0 && decide (s.changeNudges < maxChangeNudges) then
+        let m := if c.content != "" then s.mem.addAssistant c else s.mem
+        .next { s with changeNudges := s.changeNudges + 1, mem := m.addNudge .noChanges,
+                       events := s.events ++ [.changeNudged] }
+      else
+        .stop (.result ⟨if c.content == "" then s.mem.lastContent else c.content,
+                        finalStop c s.mem⟩) s
+    else
+      let s := { s with mem := (s.mem.addAssistant c).addToolResults c.calls,
+                        changes := s.changes + (c.calls.filter (fun (x : Call) => x.wrote)).length }
+      if c.progress then .next { s with stalled := 0 } else
+      let k := s.stalled + 1
+      if k < maxStalled then .next { s with stalled := k } else
+      .force { s with stalled := k, events := s.events ++ [Event.stalled] }
+
+/-- `_answer_without_tools`: the forced answer, then the call ends either way. -/
+@[py_mirror "logic.common.agent.BaseAgent._answer_without_tools"]
+def forced : List Reply → St → End × St
+  | [], s => (.outOfOracle, s)
+  | r :: _, s =>
+    let s := { s with mem := s.mem.addNudge .forced, requests := s.requests ++ [none] }
+    match r with
+    | .ok c =>
+      let s := { s with events := s.events ++ [.forcedNudged] }
+      if !c.calls.isEmpty || blank c.content then (.result ⟨s.mem.lastContent, .stalled⟩, s)
+      else (.result ⟨c.content, .answered⟩, { s with mem := s.mem.addAssistant c })
+    | .malformed => (.raised true, s)
+    | .failed => (.raised false, s)
+
+/-- `BaseAgent._iterate`. -/
+@[py_mirror "logic.common.agent.BaseAgent._iterate" "logic.common.agent.BaseAgent.run"]
+def iterate (cfg : Cfg) : List Reply → St → End × St
+  | [], s =>
+    if capHit cfg s.iters then
+      (.result ⟨s.mem.lastContent, .roundCap⟩, { s with events := s.events ++ [.roundCap] })
+    else (.outOfOracle, s)
+  | r :: rs, s =>
+    if capHit cfg s.iters then
+      (.result ⟨s.mem.lastContent, .roundCap⟩, { s with events := s.events ++ [.roundCap] })
+    else
+      match step cfg r (begin cfg s) with
+      | .next s => iterate cfg rs s
+      | .stop e s => (e, s)
+      | .force s => forced rs s
+
+/-- A call's memory as `memory.seed(...)` and the first `add_user` leave it. -/
+def start (system : String) (ctx : List String) (firstUser : String) : St :=
+  { mem := { msgs := [.system system] ++ ctx.map .ctx ++ [.user firstUser] } }
+
+/-- `BaseAgent.run`: a fresh `AgentMemory` every call. -/
+def run (cfg : Cfg) (system : String) (ctx : List String) (firstUser : String)
+    (oracle : List Reply) : End × St :=
+  iterate cfg oracle (start system ctx firstUser)
+
+def nudgeCount (s : St) : Nat := (s.events.filter Event.isNudge).length
+
+/-! ### DR-019: nudging a silent turn -/
+
+/-- DR-019: a silent turn with nothing drafted is answered, within the same call, by one appended
+user turn; every message already gathered is kept, the loop continues, and the call has produced
+nothing to inherit (`last_content` is empty). The appended turn is the "do not call any more tools,
+write the answer" notice after a tool call, and the "start: read what you need" notice before any.
+The `agent_nudged` event is emitted with it. -/
+@[dr_claim "DR-019.c1" "DR-019.c2" "DR-019.c3" "DR-019.c5" "DR-019.c7"]
+theorem silent_turn_nudged (cfg : Cfg) (c : Completion) (s : St)
+    (hc : c.calls = []) (he : blank c.content = true) (hl : s.mem.lastContent = "")
+    (hn : mayNudge cfg s.nudges = true) :
+    ∃ s', step cfg (.ok c) s = .next s' ∧
+      s'.mem = s.mem.addNudge (if s.mem.toolCalls > 0 then .afterTools else .beforeTools) ∧
+      s'.nudges = s.nudges + 1 ∧ s'.mem.lastContent = "" ∧
+      s'.events.getLast? = some (.nudged (decide (s.mem.toolCalls > 0))) := by
+  unfold step
+  by_cases hr : (c.reasoning != "" && !cfg.stream) = true <;>
+    simp [hr, hc, Completion.isEmpty, he, hl, hn, Mem.addNudge]
+
+/-- DR-019: "bounded at two nudges per agent call by default. After that the call ends with its
+existing `empty_answer` outcome". In the Execute stage (`requires_changes`) a model that stays
+silent is nudged five times, not two: after the two silent-turn nudges come three "make the
+changes" nudges, and only the sixth silent turn ends the call. -/
+@[dr_refutes "DR-019.c4"]
+theorem execute_silent_nudged_five_times :
+    let r := iterate { requiresChanges := true } (List.replicate 6 (.ok {})) {}
+    r.1 = .result ⟨"", .emptyAnswer⟩ ∧ nudgeCount r.2 = 5 ∧ r.2.requests.length = 6 := by
+  decide +kernel
+
+/-- The default bound does hold for a stage that need not change files. -/
+theorem plain_silent_nudged_twice :
+    let r := iterate {} (List.replicate 3 (.ok {})) {}
+    r.1 = .result ⟨"", .emptyAnswer⟩ ∧ nudgeCount r.2 = 2 := by
+  decide +kernel
+
+/-- DR-019: "A turn stopped by the output cap (`finish_reason: "length"`) gets the distinct
+outcome `output_budget_exhausted`". When anything was drafted earlier in the call (text sent
+alongside a tool call), a silent turn cut off by the output cap ends `answered`, and the draft is
+returned as the answer. -/
+@[dr_refutes "DR-019.c6"]
+theorem length_after_draft_answered :
+    (iterate {} [.ok { content := "Let me look.", calls := [{}] }, .ok { finish := "length" }] {}).1
+      = .result ⟨"Let me look.", .answered⟩ := by
+  decide +kernel
+
+/-- With nothing drafted, a silent `length` turn is first nudged (asked again, though "asking again
+will fail the same way"), and only the last one decides the outcome. -/
+theorem length_turn_is_nudged :
+    (iterate {} [.ok { finish := "length" }, .ok {}, .ok {}] {}).1 = .result ⟨"", .emptyAnswer⟩ := by
+  decide +kernel
+
+/-! ### DR-016: an empty turn is reported, not disguised -/
+
+/-- DR-016: "A turn with no answer text and no tool call gets the distinct stop reason
+`empty_answer` rather than being reported as a successful blank response". A whitespace-only
+turn after a draft is reported `answered`, and its content (`"\n"`, not the draft: `"\n" or
+draft` is `"\n"`) is the answer. -/
+@[dr_refutes "DR-016.c4"]
+theorem blank_turn_answered :
+    (iterate {} [.ok { content := "Let me look.", calls := [{}] }, .ok { content := "\n" }] {}).1
+      = .result ⟨"\n", .answered⟩ := by
+  decide +kernel
+
+/-! ### DR-039: a malformed tool call is retried in the call -/
+
+/-- DR-039: a `MalformedToolCallError` adds a user message saying what could not be parsed, emits
+`tool_call_malformed` with the round and the attempt, and runs the next round of the same call,
+keeping everything gathered. -/
+@[dr_claim "DR-039.c2"]
+theorem malformed_retried (cfg : Cfg) (s : St) (h : s.malformed < maxMalformed) :
+    step cfg .malformed s =
+      Step.next { s with malformed := s.malformed + 1, mem := s.mem.addNudge .malformed,
+                         events := s.events ++ [.toolCallMalformed s.mem.rounds (s.malformed + 1)] } := by
+  simp [step, Nat.not_le.mpr h]
+
+/-- DR-039: at most three retries per call; the fourth malformed call re-raises. -/
+@[dr_claim "DR-039.c3"]
+theorem malformed_bounded (cfg : Cfg) (s s' : St) :
+    (step cfg .malformed s = .next s' → s.malformed < maxMalformed ∧ s'.malformed = s.malformed + 1)
+    ∧ (s.malformed = maxMalformed → step cfg .malformed s = .stop (.raised true) s) := by
+  constructor
+  · intro h
+    simp only [step] at h
+    split at h
+    · simp at h
+    · rename_i hm
+      injection h with h; subst h
+      exact ⟨by simp [maxMalformed] at hm ⊢; omega, rfl⟩
+  · intro h; simp [step, h]
+
+theorem fourth_malformed_raises :
+    let r := iterate {} (List.replicate 4 .malformed) {}
+    r.1 = .raised true ∧ r.2.requests.length = 4 ∧
+      r.2.events = [.toolCallMalformed 1 1, .toolCallMalformed 2 2, .toolCallMalformed 3 3] := by
+  decide +kernel
+
+/-- DR-039: any other inference error (an unreachable server, a rejected key) is not retried by
+the loop: it ends the call at once, with no further request. -/
+@[dr_claim "DR-039.c4"]
+theorem other_error_not_retried (cfg : Cfg) (s : St) :
+    step cfg .failed s = .stop (.raised false) s := rfl
+
+/-! ### DR-004: a fresh `AgentMemory` per call -/
+
+/-- Fact table: the functions that construct an `AgentMemory` (`AgentMemory()` calls in `src/`). -/
+def agentMemorySites : List String := ["logic.common.agent.BaseAgent._iterate"]
+
+/-- Fact table: attributes of `self` assigned an `AgentMemory` anywhere in `src/`. -/
+def agentMemoryAttributes : List String := []
+
+/-- DR-004: every call starts from `seed` + its first user message, whatever earlier calls (a
+failed attempt of the same stage) did: `run` takes no state but its arguments. Together with
+`agentMemorySites` (checked against the source by `test_differential_agentloop.py`): the only
+`AgentMemory()` is a local of `_iterate`, never stored on the agent. -/
+@[dr_claim "DR-004.c2"]
+theorem fresh_memory_per_call (cfg : Cfg) (sys : String) (ctx : List String) (u : String)
+    (later : List Reply) :
+    run cfg sys ctx u later = iterate cfg later (start sys ctx u) ∧
+    (start sys ctx u).mem.lastContent = "" ∧ (start sys ctx u).mem.toolCalls = 0 ∧
+    agentMemorySites = ["logic.common.agent.BaseAgent._iterate"] ∧
+    agentMemoryAttributes = [] := by
+  simp [run, start, agentMemorySites, agentMemoryAttributes]
+
+end AutoSE.AgentLoop

@@ -1,0 +1,195 @@
+"""Regression tests for the agent-loop divergences the Lean model found (`spec/findings/AgentLoop.md`).
+
+Each test asserts what the Decision Record says. They fail today, so each is marked
+`xfail(strict=True)`: a fix turns it into an unexpected pass, which fails the suite until the
+marker is removed. The matching Lean witness is named in each docstring.
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+from unittest import mock
+
+import pytest
+
+from logic.common.agent import BaseAgent
+from logic.common.memory import RequestMemory, SessionMemory
+from logic.common.tools import catalog_subset
+from logic.common.workspace import Workspace
+from logic.inference.ollama_chat import _NativeAccumulator
+from logic.inference.openai_compatible import (
+    OpenAICompatibleChatModel,
+    _ControlTokenFilter,
+    _StreamAccumulator,
+)
+from logic.inference.settings import InferenceSettings
+from logic.inference.types import CompletionResult, ToolCall
+from logic.workflows.staged import StagedWorkflow
+
+SRC = Path(__file__).resolve().parents[2] / "src"
+
+
+def finding(n: int):
+    return pytest.mark.xfail(strict=True, reason=f"model finding, AgentLoop-{n}")
+
+
+class _Fake:
+    def __init__(self, replies):
+        self.replies = list(replies)
+        self.calls = 0
+
+    def complete(self, messages, tools=None, max_output_tokens=None, **_):
+        self.calls += 1
+        return self.replies.pop(0)
+
+    def stream(self, messages, tools=None, max_output_tokens=None, **_):
+        self.calls += 1
+        yield from self.replies.pop(0)
+
+
+class _Sink:
+    def __init__(self):
+        self.events = []
+
+    def emit(self, event):
+        self.events.append(event)
+
+
+class _Agent(BaseAgent):
+    def system_prompt(self):
+        return "system"
+
+
+def _agent(tmp_path, replies):
+    sink, fake = _Sink(), _Fake(replies)
+    agent = _Agent(model=fake, tools=catalog_subset("read_file", "write_file"),
+                   workspace=Workspace(tmp_path), events=sink)
+    return agent, sink, fake
+
+
+DRAFT = CompletionResult(content="Let me look.",
+                         tool_calls=(ToolCall("c1", "read_file", {"path": "missing.txt"}),))
+
+
+@finding(1)
+def test_blank_turn_is_not_a_successful_answer(tmp_path):
+    """DR-016.c4 — `AutoSE.AgentLoop.blank_turn_answered`."""
+    agent, _, _ = _agent(tmp_path, [DRAFT, CompletionResult(content="\n", finish_reason="stop")])
+    result = agent.run("q")
+    assert not (result.complete and not result.content.strip())
+
+
+@finding(2)
+def test_length_stopped_silent_turn_is_output_budget_exhausted(tmp_path):
+    """DR-019.c6 — `AutoSE.AgentLoop.length_after_draft_answered`."""
+    agent, _, _ = _agent(tmp_path, [DRAFT, CompletionResult(content="", finish_reason="length")])
+    assert agent.run("q").stop_reason == "output_budget_exhausted"
+
+
+@finding(3)
+def test_two_nudges_then_empty_answer_in_execute(tmp_path):
+    """DR-019.c4 — `AutoSE.AgentLoop.execute_silent_nudged_five_times`."""
+    agent, sink, _ = _agent(tmp_path, [CompletionResult()] * 6)
+    agent.requires_changes = True
+    result = agent.run("q")
+    assert result.stop_reason == "empty_answer"
+    assert sum(e.type == "agent_nudged" for e in sink.events) == 2
+
+
+@finding(4)
+def test_stream_without_terminal_chunk_is_answered_without_retry(tmp_path):
+    """DR-014.c4 — `AutoSE.AgentLoop.no_terminal_chunk_retried`."""
+    agent, _, fake = _agent(tmp_path, [iter([]), iter([]), iter([])])
+    stream = agent.stream("q")
+    list(stream)
+    assert stream.result is not None
+    assert stream.result.stop_reason == "answered"
+    assert fake.calls == 1
+
+
+class _DroppingResponse:
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        return False
+
+    def __iter__(self):
+        yield b'data: {"choices":[{"delta":{"content":"Hel"}}]}\n'
+        raise ConnectionResetError("connection reset")
+
+
+@finding(5)
+def test_streamed_text_is_the_turn_acted_on():
+    """DR-014.c3 — `AutoSE.AgentLoop.dropped_stream_second_generation`."""
+    chat = OpenAICompatibleChatModel(InferenceSettings(base_url="http://x", model="m"))
+    second = {"choices": [{"message": {"content": "Goodbye"}, "finish_reason": "stop"}]}
+    with mock.patch("urllib.request.urlopen", return_value=_DroppingResponse()), \
+            mock.patch.object(OpenAICompatibleChatModel, "_post", return_value=second) as post:
+        chunks = list(chat.stream([{"role": "user", "content": "hi"}]))
+    shown = "".join(c.content for c in chunks)
+    assert post.call_count == 0
+    assert shown == chunks[-1].result.content
+
+
+@finding(6)
+def test_stream_result_equals_complete_result():
+    """DR-014.c1 — `AutoSE.AgentLoop.unnamed_call_dropped_by_stream`."""
+    call = {"id": "c1", "function": {"name": "", "arguments": "{}"}}
+    complete = OpenAICompatibleChatModel._normalise(
+        {"choices": [{"message": {"content": "", "tool_calls": [call]}, "finish_reason": "tool_calls"}]})
+    acc = _StreamAccumulator()
+    acc.absorb({"choices": [{"delta": {"tool_calls": [{**call, "index": 0}]},
+                             "finish_reason": "tool_calls"}]})
+    assert acc.finish().tool_calls == complete.tool_calls
+
+
+@finding(7)
+def test_markers_stripped_from_reasoning():
+    """DR-016.c5 — `AutoSE.AgentLoop.marker_not_caught`."""
+    native = _NativeAccumulator()
+    native.absorb({"message": {"thinking": "<|channel>hi"}})
+    f = _ControlTokenFilter()
+    filtered = f.feed("<|" + "a" * 70 + "<|") + f.feed("end|>") + f.flush()
+    assert "<|channel>" not in native.finish().reasoning
+    assert "<|end|>" not in filtered
+
+
+@finding(8)
+def test_session_memory_never_holds_a_stage_artifact():
+    """DR-004.c1 — `AutoSE.AgentLoop.session_keeps_stage_artifact`."""
+    request = RequestMemory("q")
+    request.put("execution_summary", "EXEC ARTIFACT FULL TEXT")
+    session = SessionMemory()
+    session.record("q", StagedWorkflow._final_answer(None, request))  # type: ignore[arg-type]
+    assert all(e.answer != request.get("execution_summary") for e in session.exchanges)
+
+
+@finding(9)
+def test_session_memory_has_a_hard_cap():
+    """DR-004.c3 — `AutoSE.AgentLoop.session_memory_unbounded`."""
+    session = SessionMemory()
+    try:
+        session.record("p", "x" * 5_000_000)
+    except Exception:  # failing explicitly is what the DR asks for
+        return
+    assert sum(len(e.answer) for e in session.exchanges) <= 4 * 60_000
+
+
+@finding(10)
+def test_failed_compression_is_logged():
+    """DR-004.c4 — `AutoSE.AgentLoop.failed_compression_silent`."""
+    readers = [p for p in SRC.rglob("*.py") if p.name != "memory.py"
+               and "compression_failures" in p.read_text(encoding="utf-8")]
+    assert readers, "nothing reports a dropped exchange"
+
+
+@finding(11)
+def test_retry_digest_counts_attempts():
+    """DR-004.c9 — `AutoSE.AgentLoop.attempt_count_saturates`."""
+    memory = RequestMemory("q")
+    for feedback in "abcde":
+        memory.record_attempt("execute", feedback)
+    assert [a.number for a in memory.attempts_for("execute")] == [3, 4, 5]
+
+
