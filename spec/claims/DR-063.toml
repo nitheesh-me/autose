@@ -82,3 +82,19 @@ kind = "ux"
 scope = "model"
 reason = ""
 python = ["tui.commands._next", "tui.app.App.follow_ups"]
+
+[[claim]]
+id = "DR-063.c11"
+quote = "Never more than three, no repeats, no empty label or request"
+kind = "bound"
+scope = "model"
+reason = ""
+python = ["logic.followups._pick", "logic.followups.suggest_follow_ups"]
+
+[[claim]]
+id = "DR-063.c12"
+quote = "The request is never rewritten"
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.followups._pick"]

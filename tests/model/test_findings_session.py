@@ -1,0 +1,120 @@
+"""Regression tests for the divergences the Session cluster's Lean model found.
+
+Each asserts what the Decision Record says. They fail today, so each is a strict xfail: a fix
+turns it into an unexpected pass, which fails the suite until the marker is removed. The
+matching Lean witness is named in each docstring.
+"""
+
+from __future__ import annotations
+
+import time
+
+import pytest
+
+from logic import persistence
+from logic.common.changes import ChangeJournal, FileChange
+from logic.common.memory import SessionMemory
+from logic.common.workspace import Workspace
+from logic.followups import suggest_follow_ups
+from logic.persistence import SessionRecord, SessionStoreError, TurnRecord
+from logic.session import Turn
+
+
+def finding(n: int):
+    return pytest.mark.xfail(strict=True, reason=f"model finding, Session-{n}")
+
+
+def _writer(root):
+    def write(path: str, content: bytes, workspace=None) -> str:
+        (root / path).write_bytes(content)
+        return "Wrote"
+
+    return write
+
+
+@finding(1)
+def test_round_trip_of_an_oversize_file_leaves_no_change(tmp_path):
+    """DR-024.c5 — `AutoSE.Session.Journal.oversize_round_trip_leaves_change`."""
+    (tmp_path / "big.txt").write_bytes(b"ABCDEFGH")
+    journal = ChangeJournal(Workspace(tmp_path), max_snapshot_bytes=4)
+    write = journal.observe(_writer(tmp_path), tool="write_file")
+    write("big.txt", b"ZZZZZZZZ")
+    write("big.txt", b"ABCDEFGH")
+    assert journal.changes == ()
+
+
+@finding(2)
+def test_file_past_the_tracked_cap_is_reported(tmp_path):
+    """DR-024.c12 — `AutoSE.Session.Journal.overflow_dropped_silently`."""
+    for name in ("a", "b"):
+        (tmp_path / name).write_bytes(b"old")
+    journal = ChangeJournal(Workspace(tmp_path), max_tracked_files=1)
+    write = journal.observe(_writer(tmp_path), tool="write_file")
+    write("a", b"new")
+    write("b", b"new")
+    held = {change.path: change for change in journal.changes}
+    assert "b" in held and not held["b"].restorable
+    assert not journal.revert().complete
+
+
+@finding(3)
+def test_ids_are_chronological_across_daylight_saving(monkeypatch):
+    """DR-026.c4 — `AutoSE.Session.Store.local_time_ids_not_chronological`."""
+    import calendar
+
+    monkeypatch.setenv("TZ", "America/New_York")
+    time.tzset()
+    try:
+        real = time.localtime
+        start = calendar.timegm((2026, 11, 1, 0, 0, 0))
+        earlier, later = start + 5 * 3600 + 30 * 60, start + 6 * 3600 + 10 * 60
+        monkeypatch.setattr(time, "localtime", lambda *a: real(earlier))
+        first = persistence.new_session_id()
+        monkeypatch.setattr(time, "localtime", lambda *a: real(later))
+        second = persistence.new_session_id()
+    finally:
+        monkeypatch.undo()
+        time.tzset()
+    assert first < second
+
+
+@finding(4)
+@pytest.mark.parametrize("version", ["2.0", 0, -3, None])
+def test_version_not_understood_is_refused(version):
+    """DR-026.c7 — `AutoSE.Session.Store.odd_versions_parsed_optimistically`."""
+    with pytest.raises(SessionStoreError):
+        SessionRecord.from_dict({"version": version, "id": "x"})
+
+
+@finding(5)
+def test_undone_content_is_capped():
+    """DR-026.c11 — `AutoSE.Session.Store.undone_content_not_capped`."""
+    big = FileChange(path="bundle.js", before=b"a" * (300 * 1024), after=None)
+    record = SessionRecord(
+        id="x", turns=(TurnRecord(prompt="p", answer="a", tier="spark", undone=(big,)),)
+    )
+    kept = record.bounded().turns[0].undone[0]
+    assert len(kept.before or b"") + len(kept.after or b"") <= (
+        persistence.DEFAULT_MAX_STORED_CHANGE_BYTES
+    )
+
+
+@finding(6)
+def test_minus_one_session_history_means_no_limit():
+    """DR-030.c7 — `AutoSE.Session.Store.minus_one_session_memory_raises`."""
+    memory = SessionMemory(compress=lambda summary, exchange: summary, max_verbatim=-1,
+                           max_summary_chars=-1)
+    memory.record("q", "a")
+    memory.restore("summary", [("q", "a")])
+    assert memory.summary == "summary"
+    assert [(e.prompt, e.answer) for e in memory.exchanges] == [("q", "a")]
+
+
+@finding(7)
+def test_explain_offered_for_a_tests_only_run():
+    """DR-063.c4 — `AutoSE.Session.FollowUps.tests_only_run_gets_no_explain`."""
+    turn = Turn(prompt="add a test for the parser", answer="Added one.", tier="craft",
+                stop_reason="completed",
+                changes=(FileChange(path="tests/test_parser.py", before=None, after=b"x"),))
+    labels = [item.label for item in suggest_follow_ups(turn)]
+    assert any(label.startswith("Explain what you changed in") for label in labels)
