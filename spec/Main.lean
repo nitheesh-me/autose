@@ -75,6 +75,24 @@ def eval (j : Json) : Except String Json := do
     return toJson (reprStr (Retry.classifyOllama (← j.getObjValAs? Nat "code") (← getStrs j "hints")))
   | "classify_openai" =>
     return toJson (reprStr (Retry.classifyOpenAI (← j.getObjValAs? Nat "code") (← getStrs j "hints")))
+  | "context_reserved_output" => Context.Json.evalFn "context_reserved_output" j
+  | "context_message_budget" => Context.Json.evalFn "context_message_budget" j
+  | "context_max_output" => Context.Json.evalFn "context_max_output" j
+  | "context_estimate" => Context.Json.evalFn "context_estimate" j
+  | "context_looks_truncated" => Context.Json.evalFn "context_looks_truncated" j
+  | "context_loaded_entry" => Context.Json.evalFn "context_loaded_entry" j
+  | "context_to_model_info" => Context.Json.evalFn "context_to_model_info" j
+  | "context_advise" => Context.Json.evalFn "context_advise" j
+  | "context_window_choices" => Context.Json.evalFn "context_window_choices" j
+  | "context_capability_warnings" => Context.Json.evalFn "context_capability_warnings" j
+  | "context_doctor" => Context.Json.evalFn "context_doctor" j
+  | "context_serves" => Context.Json.evalFn "context_serves" j
+  | "context_adopt" => Context.Json.evalFn "context_adopt" j
+  | "context_request" => Context.Json.evalFn "context_request" j
+  | "context_set_window" => Context.Json.evalFn "context_set_window" j
+  | "context_match_loaded" => Context.Json.evalFn "context_match_loaded" j
+  | "context_save_workspace" => Context.Json.evalFn "context_save_workspace" j
+  | "context_facts" => Context.Json.evalFn "context_facts" j
   | other => throw s!"unknown fn {other}"
 
 partial def loop (stdin : IO.FS.Stream) (stdout : IO.FS.Stream) : IO Unit := do

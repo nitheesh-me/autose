@@ -1,0 +1,157 @@
+# Context cluster: findings from the Lean model
+
+DRs: DR-010, DR-022, DR-034, DR-035, DR-059. Model: `spec/AutoSEModel/Context/` (`Budget`,
+`Advice`, `Window`, `Facts`, `Json`). Differential tests: `tests/model/test_differential_context.py`;
+repros: `tests/model/test_findings_context.py`.
+
+Result: 33 claims proved, 4 refuted, none newly out of scope (DR-034.c10 and DR-059.c8 were
+already out of scope in the register and are unchanged).
+
+## Context-1: a blocking verdict recommends the window already served
+
+- **Claim:** DR-034.c6, "The remedy is computed, and never the value already in use"
+- **Code:** `src/logic/inference/context_advice.py:144` (`target = min(comfortable, ceiling)` in
+  the `served < min_usable` branch)
+- **Trigger:** a model whose published maximum is the window it is served at, below the minimum:
+  `context_length = max_context_length = 4096`, `min_usable = 8192`. `ceiling` is the maximum,
+  so the target is `min(32768, 4096) = 4096`, the served window.
+- **Repro:**
+
+  ```python
+  from logic.inference.catalog import ModelInfo
+  from logic.inference.context_advice import advise_context
+  from logic.session import _capability_warnings
+  i = ModelInfo("m", context_length=4096, max_context_length=4096, context_length_measured=True)
+  a = advise_context(i, provider="ollama", min_usable=8192); print(a.level, a.recommended, repr(a.remedy))
+  a = advise_context(i, provider="ollama", min_usable=8192, adjustable=True); print(a.level, a.recommended, repr(a.remedy))
+  print(_capability_warnings(i, "vllm"))
+  ```
+
+  ```
+  blocking 4096 'OLLAMA_CONTEXT_LENGTH=4096 ollama serve'
+  blocking 4096 'inference:\n  context_limit: 4096'
+  ('a 4,096-token window is below the 8,192 AutoSE needs to work usefully. ... Raise it: `vllm serve <model> --max-model-len 4096`.',)
+  ```
+
+  The terminal tells the user to "raise" the window to the size it already is; on Ollama
+  (adjustable) the dashboard says "Raise it to 4,096 from the dashboard's CTX panel".
+- **Lean:** `AutoSE.Context.Advice.blocking_recommends_current`
+- **Severity:** low. The run is still refused correctly; the remedy is a no-op that sends the
+  user to change a setting that cannot help, which is the failure DR-034 was written to stop.
+- **Security:** no
+- **Suggested fix:** in the blocking branch, when `min(comfortable, ceiling) <= served` (the model
+  cannot go higher), return `recommended=None` and no remedy, and say "pick a model with a larger
+  window". Related: the same target ignores `min_usable`, so with a tuned
+  `min_usable_context_tokens` above 32k (say 65,536) and a 40,000-token window on a 262k model,
+  `_require_usable_context` refuses the run and recommends 32,768: a decrease, below the floor
+  it just refused on. `max(min_usable, min(comfortable, ceiling))` capped at the ceiling fixes both.
+
+## Context-2: the window picker stops at 262,144
+
+- **Claim:** DR-035.c11, "`window_choices()` offers the powers of two from AutoSE's minimum to the
+  model's maximum"
+- **Code:** `src/logic/inference/context_advice.py:247` (`_PRESETS` ends at 262,144)
+- **Trigger:** a model whose maximum is 524,288 (or 1,048,576, as 1M-context models publish).
+- **Repro:**
+
+  ```python
+  from logic.inference.catalog import ModelInfo
+  from logic.inference.context_advice import window_choices
+  print([c.tokens for c in window_choices(ModelInfo("m", context_length=32768,
+        max_context_length=524288, context_length_measured=True), min_usable=8192)])
+  ```
+
+  ```
+  [8192, 16384, 32768, 65536, 131072, 262144]
+  ```
+
+- **Lean:** `AutoSE.Context.Advice.choices_stop_at_262144`
+- **Severity:** low. The larger window can still be set in `.autose/config.yaml`; the picker
+  just never offers it.
+- **Security:** no
+- **Suggested fix:** generate the powers of two from `min_usable` rounded up to a power of two
+  up to the maximum (keeping `_UNKNOWN_MAXIMUM_CAP` when the maximum is unknown), instead of a
+  fixed tuple. A tuned `min_usable` that is not 8,192 (4,096, say) is also not honoured by the
+  fixed presets.
+
+## Context-3: a capped window no longer gets DR-022's warning
+
+- **Claim:** DR-022.c4, "When `max_context_length` exceeds `context_length`, session setup emits a
+  warning naming both numbers and quoting `OLLAMA_CONTEXT_LENGTH=32768 ollama serve`."
+- **Code:** `src/logic/session.py:1624-1653` (`_capability_warnings` warns only at DR-034's
+  `warning`/`blocking`, and its remedy for Ollama is AutoSE's YAML since DR-035)
+- **Trigger:** `ModelInfo(context_length=32768, max_context_length=262144)` on `ollama`.
+- **Repro:**
+
+  ```python
+  from logic.inference.catalog import ModelInfo
+  from logic.session import _capability_warnings
+  print(_capability_warnings(ModelInfo("m", context_length=32768, max_context_length=262144), "ollama"))
+  print(_capability_warnings(ModelInfo("m", context_length=16384, max_context_length=262144), "ollama"))
+  ```
+
+  ```
+  ()
+  ("'m': 16,384 tokens (assumed: ...) works, but ... Raise it to 32,768 from the dashboard's CTX panel, or with `inference.context_limit: 32768` in .autose/config.yaml.",)
+  ```
+
+- **Lean:** `AutoSE.Context.Advice.capped_window_no_warning`
+- **Severity:** low. This is the behaviour DR-034 and DR-035 chose on purpose; DR-022's sentence
+  was never amended, so the record and the code disagree.
+- **Security:** no
+- **Suggested fix:** documentation, not code: mark the sentence in DR-022 as refined by DR-034
+  and DR-035 (and retire DR-022.c4 in the register, or rescope it to the advice table).
+
+## Context-4: `adopt_context_window` is not the one place the window is decided
+
+- **Claim:** DR-035.c4, "`adopt_context_window()` is the one place a session's window is decided."
+- **Code:** `src/logic/session.py:1137` (`Session.match_loaded_window` sets
+  `self._inference.with_context_limit(tokens)` directly)
+- **Trigger:** any turn on Ollama where nobody chose the window and the model is loaded at a
+  different usable window (DR-059).
+- **Repro:** the AST scan in `tests/model/test_differential_context.py::scan_source` lists the
+  functions in `src/` that call `with_context_limit`:
+
+  ```
+  ['logic.session.Session.match_loaded_window', 'logic.session.adopt_context_window']
+  ```
+
+- **Lean:** `AutoSE.Context.Facts.two_places_decide_the_window` (the fact table is checked
+  against the source by `test_fact_tables_match_source`)
+- **Severity:** low. DR-059 added the second place deliberately and its rules are proved
+  (DR-059.c1-c3); the risk is that a future change to DR-035's rules in `adopt_context_window`
+  (the cap, the GPU-share handling) silently misses the matched path.
+- **Security:** no
+- **Suggested fix:** route the match through `adopt_context_window(…, explicit=tokens)` and then
+  restore the measured GPU share, or amend DR-035 to name both places.
+
+## Abstractions worth knowing
+
+- **Safety factor.** `_message_budget` computes `math.floor(input_budget / safety_factor)` in
+  floating point. The model uses the exact rational (`11/10` for 1.1). Python's value is never
+  above the exact one and at most one below it (33 / 1.1 gives 29, not 30); the differential test
+  asserts that bracket and `test_float_safety_factor_never_exceeds_the_rational` checks it over a
+  range, so DR-010's soundness theorem (proved for the larger exact budget) holds for Python too.
+- **Estimates are additive** in the model (`AutoSE.Context.est`); Python estimates the JSON of
+  the whole list. DR-010.c1 is proved over the model's `prepare` (first fit of a call, no cached
+  window start, the omission notice not modelled), as the existing `_fit` mirror is.
+- **GPU share** is the exact pair `(size_vram, size)`; `< 0.999` is compared exactly.
+- **YAML (DR-059.c7)** is proved over parse/dump oracles, assuming `safe_load(safe_dump(d)) == d`.
+  The line editor's refusal list itself is not mirrored; correctness does not depend on it,
+  since anything it lets through is checked by parsing. Note that `_means` compares with Python
+  `==`, which equates `True`, `1` and `1.0`; no path of the editor was found that renders a value
+  of a different type, so this is not a finding.
+
+## Observations on existing code (not claims in this cluster)
+
+- `advise_context`'s docstring says `min_usable` is "the floor below which the session refuses to
+  run (`tuning.context.min_usable_context_tokens`), passed in so the advice and the refusal can
+  never disagree". Every display caller (`_capability_warnings`, `_context_payload`,
+  `_context_advisories`) passes the constant `MIN_USABLE_CONTEXT_TOKENS`, while
+  `_require_usable_context` passes the tuned floor. With a tuned floor of 16,384 and a measured
+  12,000-token window, the run is refused while the dashboard shows `warning`, not `blocking`.
+  (DR-034.c5, "the terminal, `--doctor` and the dashboard show the same verdict", still holds:
+  the three displays agree with each other; the refusal is the odd one out.)
+- Existing mirror `AutoSE.Context.fit` (`spec/AutoSEModel/Context.lean`): no problem found. Its
+  `target` parameter is free; `fit_le` in `Context/Budget.lean` needs `target ≤ budget`, which
+  `prepare` guarantees (`max(1, floor(0.75 · budget))` with a positive budget).

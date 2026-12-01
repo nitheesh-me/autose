@@ -1,0 +1,93 @@
+/-
+Structural facts about the window code, mirrored from the source as tables. Each table is
+recomputed from `src/` with `ast` by `tests/model/test_differential_context.py` and compared with
+the copy here (exported through `autose-model`'s `context_facts`), so drift fails a test.
+-/
+import AutoSEModel.Context.Advice
+import AutoSEModel.Context.Window
+
+namespace AutoSE.Context.Facts
+open AutoSE.Context.Advice
+
+/-! ### DR-034: one pure verdict -/
+
+/-- Every import of `src/logic/inference/context_advice.py`: (module, names imported). -/
+def adviceImports : List (String × List String) :=
+  [("__future__", ["annotations"]), ("dataclasses", ["dataclass"]), ("typing", ["Any", "Literal"]),
+   ("logic.inference.catalog", ["ModelInfo"])]
+
+/-- Modules (or names) whose use would mean I/O. -/
+def ioNames : List String :=
+  ["os", "io", "pathlib", "socket", "subprocess", "urllib", "urllib.request", "http", "json",
+   "time", "fetch_json", "open", "logic.inference.registry", "logic.inference.ollama"]
+
+/-- Every call of `advise_context` in `src/`: (enclosing function, the `min_usable` argument as
+written). -/
+def adviseCalls : List (String × String) :=
+  [("gui.bridge._context_payload", "MIN_USABLE_CONTEXT_TOKENS"),
+   ("logic.diagnostics._context_advisories", "MIN_USABLE_CONTEXT_TOKENS"),
+   ("logic.diagnostics._context_advisories", "MIN_USABLE_CONTEXT_TOKENS"),
+   ("logic.session.Session._require_usable_context", "floor"),
+   ("logic.session._capability_warnings", "MIN_USABLE_CONTEXT_TOKENS")]
+
+/-- The calls whose verdict is shown: the dashboard, `--doctor`, the terminal's pre-flight
+warnings. (`_require_usable_context` builds a refusal message from the recommended window.) -/
+def displaySites : List String :=
+  ["gui.bridge._context_payload", "logic.diagnostics._context_advisories",
+   "logic.session._capability_warnings"]
+
+/-- DR-034: `advise_context` does no I/O (it imports nothing that could, and only `ModelInfo`
+from the catalog), and every place that shows its verdict passes the same `min_usable`, so for
+the same model and runtime the terminal, `--doctor` and the dashboard compute the same verdict:
+the one value of the pure function `advise`. -/
+@[dr_claim "DR-034.c5"]
+theorem one_pure_verdict :
+    (∀ imp ∈ adviceImports, imp.1 ∉ ioNames ∧ ∀ n ∈ imp.2, n ∉ ioNames) ∧
+    (∀ c ∈ adviseCalls, c.1 ∈ displaySites → c.2 = "MIN_USABLE_CONTEXT_TOKENS") ∧
+    (∀ (i : MInfo) (p : String) (adj : Bool) (_s₁ _s₂ : String),
+      advise i p minUsableTokens comfortableTokens adj =
+        advise i p minUsableTokens comfortableTokens adj) := by
+  refine ⟨by decide, by decide, fun _ _ _ _ _ => rfl⟩
+
+/-! ### DR-035: the registry, never a provider name -/
+
+/-- Every comparison in `src/` between a value and a registered provider's name as a string
+literal (`== "ollama"`, `in ("vllm", …)`): (enclosing function, literal). -/
+def providerNameComparisons : List (String × String) := []
+
+/-- Every reader of the per-runtime window behaviour: functions that call
+`serves_requested_window(…)` or read `.serves_requested_window` (the registry). -/
+def servesReaders : List String :=
+  ["gui.bridge.SessionBridge.save_context_default", "gui.bridge._context_payload",
+   "gui.bridge._setup_with_window", "gui.payloads.connection_payload",
+   "logic.connections._connection", "logic.connections.list_connections",
+   "logic.diagnostics._context_advisories",
+   "logic.session.Session._explicit_window", "logic.session.Session._require_usable_context",
+   "logic.session.Session.match_loaded_window", "logic.session.Session.set_context_window",
+   "logic.session._capability_warnings", "logic.session.adopt_context_window",
+   "logic.session.serves_requested_window"]
+
+/-- DR-035: no code compares a provider name to decide anything; the window code asks the
+registry, and the registry is where the one runtime that serves a requested window says so. -/
+@[dr_claim "DR-035.c3"]
+theorem asks_the_registry :
+    providerNameComparisons = [] ∧
+    "logic.session.adopt_context_window" ∈ servesReaders ∧
+    "logic.session.Session.set_context_window" ∈ servesReaders ∧
+    "logic.session.Session.match_loaded_window" ∈ servesReaders ∧
+    Window.registry.filter (·.2) = [("ollama", true)] := by decide
+
+/-! ### DR-035: where a session's window is decided -/
+
+/-- Every function in `src/` that sets an `InferenceSettings.context_limit` through
+`with_context_limit(…)`. -/
+def windowSites : List String :=
+  ["logic.session.Session.match_loaded_window", "logic.session.adopt_context_window"]
+
+/-- DR-035: "`adopt_context_window()` is the one place a session's window is decided." Since
+DR-059, `match_loaded_window` decides it too, setting the limit directly. -/
+@[dr_refutes "DR-035.c4"]
+theorem two_places_decide_the_window :
+    windowSites.any (· ≠ "logic.session.adopt_context_window") = true := by decide
+
+end AutoSE.Context.Facts
