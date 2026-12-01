@@ -58,3 +58,11 @@ kind = "bound"
 scope = "model"
 reason = ""
 python = ["logic.inference.openai_compatible.OpenAICompatibleChatModel._post"]
+
+[[claim]]
+id = "DR-082.c8"
+quote = "No network error escapes as a crash."
+kind = "liveness"
+scope = "model"
+reason = ""
+python = ["logic.inference.openai_compatible.OpenAICompatibleChatModel._post_once", "logic.inference.openai_compatible.OpenAICompatibleChatModel.stream", "tui.headless.run_headless"]

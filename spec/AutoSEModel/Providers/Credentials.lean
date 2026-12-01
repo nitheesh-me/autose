@@ -1,0 +1,289 @@
+/-
+API keys (DR-036, DR-058): `src/logic/credentials.py`, the provider registry's key-related facts
+(`src/logic/inference/registry.py`), where a start-up key comes from (`src/logic/config.py`),
+Ollama Cloud's budget (`src/logic/inference/ollama_cloud.py`) and the one write AutoSE makes to
+the user's `config.yaml` (`src/logic/user_config.py`).
+
+A key is a list of Unicode code points (`Nat`), because `validate_api_key` decides on `ord(c)`
+and Python's `str.strip()` decides on `str.isspace()`, which both work per code point.
+-/
+import AutoSEModel.Trace
+
+namespace AutoSE.Providers.Credentials
+
+/-! ## `validate_api_key` (DR-036.c2) -/
+
+/-- Python's `str.isspace()` on one code point (the Unicode `White_Space`/bidi set it uses). -/
+def pyIsSpace (c : Nat) : Bool :=
+  (9 ≤ c && c ≤ 13) || (28 ≤ c && c ≤ 32) || c == 0x85 || c == 0xA0 || c == 0x1680 ||
+  (0x2000 ≤ c && c ≤ 0x200A) || c == 0x2028 || c == 0x2029 || c == 0x202F || c == 0x205F ||
+  c == 0x3000
+
+/-- A control character: Unicode general category `Cc` (C0, DEL and C1). -/
+def isControl (c : Nat) : Bool := c < 0x20 || (0x7F ≤ c && c ≤ 0x9F)
+
+/-- `str.strip()` with no argument. -/
+def pyStrip (s : List Nat) : List Nat :=
+  ((s.dropWhile pyIsSpace).reverse.dropWhile pyIsSpace).reverse
+
+def maxKeyLength : Nat := 4096
+
+/-- `some` the stripped key, or `none` where Python raises `ConfigurationError`. -/
+@[py_mirror "logic.credentials.validate_api_key"]
+def validateApiKey (key : List Nat) : Option (List Nat) :=
+  let v := pyStrip key
+  if v.isEmpty then none
+  else if v.length > maxKeyLength then none
+  else if v.any (fun c => c < 0x21 || c == 0x7F) then none
+  else some v
+
+/-- What DR-036 says an accepted key is. -/
+def wellFormedKey (v : List Nat) : Prop :=
+  v ≠ [] ∧ v.length ≤ maxKeyLength ∧ ∀ c ∈ v, pyIsSpace c = false ∧ isControl c = false
+
+/-- A no-break space (U+00A0) or a NEL (U+0085, both whitespace and a C1 control) inside a key
+is accepted: the check only looks at ASCII (`ord < 0x21` or DEL). -/
+@[dr_refutes "DR-036.c2"]
+theorem nonascii_space_key_accepted :
+    validateApiKey [97, 0xA0, 98] = some [97, 0xA0, 98] ∧ pyIsSpace 0xA0 = true ∧
+    validateApiKey [97, 0x85, 98] = some [97, 0x85, 98] ∧ isControl 0x85 = true ∧
+    ¬ wellFormedKey [97, 0xA0, 98] := by
+  refine ⟨by decide +kernel, by decide, by decide +kernel, by decide, ?_⟩
+  intro ⟨_, _, h⟩
+  have := (h 0xA0 (by simp)).1
+  simp [pyIsSpace] at this
+
+/-! ## `mask_key` (DR-036.c3) -/
+
+def bullets : List Char := ['•', '•', '•', '•']
+
+@[py_mirror "logic.credentials.mask_key"]
+def maskKey (key : List Char) : List Char :=
+  if key.isEmpty then [] else bullets ++ (if key.length ≥ 12 then key.drop (key.length - 4) else [])
+
+/-- The last four characters behind `••••`, and nothing at all for a key shorter than 12. -/
+@[dr_claim "DR-036.c3"]
+theorem mask_shows_at_most_the_tail (key : List Char) (h : key ≠ []) :
+    (key.length < 12 → maskKey key = bullets) ∧
+    (12 ≤ key.length → maskKey key = bullets ++ key.drop (key.length - 4) ∧
+      (key.drop (key.length - 4)).length = 4) := by
+  have hne : key.isEmpty = false := by cases key <;> simp_all
+  refine ⟨fun hl => ?_, fun hl => ⟨?_, ?_⟩⟩
+  · simp [maskKey, hne]; omega
+  · simp [maskKey, hne, hl]
+  · simp; omega
+
+/-! ## The registry's key facts (DR-036.c6, c8) -/
+
+structure ProviderRow where
+  name : String
+  isLocal : Bool
+  requiresKey : Bool
+  servesWindow : Bool
+  keyEnv : String
+  defaultUrl : String
+  deriving DecidableEq, Repr, Inhabited
+
+/-- The registered providers, as `registry.py` registers them. A test recomputes this table from
+`available_providers()`. -/
+@[py_mirror "logic.inference.registry.Provider" "logic.inference.registry.available_providers"]
+def providers : List ProviderRow := [
+  ⟨"ollama", true, false, true, "", "http://localhost:11434/v1"⟩,
+  ⟨"ollama-cloud", false, true, false, "OLLAMA_API_KEY", "https://ollama.com"⟩,
+  ⟨"lm-studio", true, false, false, "", "http://localhost:1234/v1"⟩,
+  ⟨"vllm", true, false, false, "", "http://localhost:8000/v1"⟩,
+  ⟨"llama-cpp", true, false, false, "", "http://localhost:8080/v1"⟩,
+  ⟨"openai-compatible", false, false, false, "", ""⟩]
+
+def lookup (name : String) : Option ProviderRow := providers.find? (·.name == name)
+
+/-- `CredentialStore.environment`: the provider's own variable, or nothing. `env` is the
+process environment. -/
+@[py_mirror "logic.credentials.CredentialStore.environment"]
+def environment (env : String → String) (name : String) : String :=
+  match lookup name with
+  | some p => if p.keyEnv == "" then "" else env p.keyEnv
+  | none => ""
+
+/-- `CredentialStore.resolve`: stored first, then the provider's variable. -/
+@[py_mirror "logic.credentials.CredentialStore.resolve"]
+def resolve (stored envKey : String) : String := if stored ≠ "" then stored else envKey
+
+theorem only_cloud_has_variable :
+    ∀ p ∈ providers, p.keyEnv ≠ "" → p.name = "ollama-cloud" ∧ p.keyEnv = "OLLAMA_API_KEY" := by
+  decide
+
+/-- No variable is read for any provider but Ollama Cloud, whatever the environment holds, so no
+`OPENAI_API_KEY` reaches an arbitrary endpoint. -/
+@[dr_claim "DR-036.c6"]
+theorem no_generic_variable (env : String → String) (name : String)
+    (h : environment env name ≠ "") : name = "ollama-cloud" := by
+  unfold environment at h
+  split at h
+  · rename_i p hp
+    have hmem := List.mem_of_find?_eq_some hp
+    have hname : p.name = name := by simpa using List.find?_some hp
+    by_cases hk : p.keyEnv = ""
+    · simp [hk] at h
+    · exact hname ▸ (only_cloud_has_variable p hmem hk).1
+  · exact absurd rfl h
+
+/-- `requires_api_key` is true for `ollama-cloud` only. -/
+theorem requires_key_only_cloud :
+    ∀ p ∈ providers, p.requiresKey = true ↔ p.name = "ollama-cloud" := by decide
+
+/-! ## Where a start-up key comes from (DR-036.c5) -/
+
+/-- `_with_stored_key ∘ _apply_environment`, for the key: `AUTOSE_API_KEY` wins whenever the
+variable is *set* (`in os.environ`), even to the empty string; otherwise the resolved key, else
+the config file's legacy `inference.api_key`. -/
+@[py_mirror "logic.config._with_stored_key" "logic.config._apply_environment"]
+def startupKey (autose : Option String) (fileKey stored envKey : String) : String :=
+  match autose with
+  | some v => v
+  | none => let r := resolve stored envKey; if r ≠ "" then r else fileKey
+
+/-- DR-036's order: the first of these that supplies a key. -/
+def drOrder (autose : Option String) (fileKey stored envKey : String) : String :=
+  match [autose.getD "", stored, envKey, fileKey].find? (· ≠ "") with
+  | some k => k
+  | none => ""
+
+/-- An empty `AUTOSE_API_KEY=` in the shell hides a stored key: the key comes from nowhere. -/
+@[dr_refutes "DR-036.c5"]
+theorem empty_autose_key_hides_stored :
+    startupKey (some "") "" "S" "" = "" ∧ drOrder (some "") "" "S" "" = "S" := by decide
+
+/-- …and with the variable unset, or set to a key, the order is DR-036's. -/
+theorem startup_key_order (autose : Option String) (fileKey stored envKey : String)
+    (h : autose ≠ some "") : startupKey autose fileKey stored envKey = drOrder autose fileKey stored envKey := by
+  cases autose with
+  | none =>
+    by_cases hs : stored = "" <;> by_cases he : envKey = "" <;> by_cases hf : fileKey = "" <;>
+      simp_all [startupKey, drOrder, resolve, List.find?]
+  | some v =>
+    have : v ≠ "" := fun e => h (e ▸ rfl)
+    simp [startupKey, drOrder, List.find?, this]
+
+/-! ## Configuration naming a provider gets its address (DR-036.c15) -/
+
+def defaultProvider : String := "ollama"
+/-- `InferenceSettings`' default `base_url`. -/
+def defaultBaseUrl : String := "http://localhost:11434/v1"
+
+def conventional (name : String) : String := (lookup name).elim "" (·.defaultUrl)
+
+/-- `_from_document` then `_apply_environment`, for provider and address: the address is fixed
+from the *file's* provider before `AUTOSE_PROVIDER` replaces the provider. Empty strings are
+absent (the code uses `or` and `environ.get(...)` truthiness). -/
+@[py_mirror "logic.config._conventional_base_url" "logic.config.load_config"]
+def startupAddress (fileProvider fileUrl envProvider envUrl : String) : String × String :=
+  let provider := if fileProvider ≠ "" then fileProvider else defaultProvider
+  let url := if fileUrl ≠ "" then fileUrl
+    else if conventional provider ≠ "" then conventional provider else defaultBaseUrl
+  let url := if envUrl ≠ "" then envUrl else url
+  let provider := if envProvider ≠ "" then envProvider else provider
+  (provider, url)
+
+/-- In the file it holds: `provider: X` alone gets X's address. -/
+theorem file_provider_gets_address (p : String) (h : conventional p ≠ "") (hp : p ≠ "") :
+    startupAddress p "" "" "" = (p, conventional p) := by
+  simp [startupAddress, h, hp]
+
+/-! ## Ollama Cloud's budget (DR-036.c7) -/
+
+def comfortableContext : Nat := 32768
+
+/-- `_published_context`: the first `*.context_length` entry with a positive value. Each entry is
+(whether its key ends in `.context_length`, its value after `_positive_int`). -/
+@[py_mirror "logic.inference.ollama_cloud._published_context"]
+def publishedContext : List (Bool × Option Nat) → Option Nat
+  | [] => none
+  | (true, some n) :: rest => if n > 0 then some n else publishedContext rest
+  | _ :: rest => publishedContext rest
+
+/-- `_to_model_info`'s window: (context_length, context_length_measured, max_context_length).
+`shown` is `/api/show`'s published maximum, `details` the listing's own `context_length`. -/
+@[py_mirror "logic.inference.ollama_cloud._to_model_info"]
+def cloudWindow (shown : Option (Option Nat)) (details : Option Nat) : Nat × Bool × Option Nat :=
+  let maximum := match shown with
+    | some (some m) => if m > 0 then some m else details
+    | _ => details
+  match maximum with
+  | some m => (m, true, some m)
+  | none => (comfortableContext, false, none)
+
+/-- The published maximum (from `/api/show`, else the listing), marked as known; with none,
+32,768, marked as an assumption. -/
+@[dr_claim "DR-036.c7"]
+theorem cloud_budget (shown : Option (Option Nat)) (details : Option Nat) :
+    (∀ m, m > 0 → shown = some (some m) → cloudWindow shown details = (m, true, some m)) ∧
+    ((shown = none ∨ shown = some none) → details = none →
+      cloudWindow shown details = (32768, false, none)) := by
+  constructor
+  · intro m hm h; subst h; simp [cloudWindow, hm]
+  · intro h hd; subst hd; rcases h with h | h <;> subst h <;> rfl
+
+/-! ## The default for new sessions (DR-036.c13, c14, c17) -/
+
+/-- A YAML document as its leaves: dotted path ↦ scalar (`none`: absent). -/
+abbrev Doc := List String → Option String
+
+def setLeaf (d : Doc) (k : List String) (v : String) : Doc :=
+  fun k' => if k' = k then some v else d k'
+
+/-- The updates `save_default_inference` hands `update_yaml_scalars`. -/
+def defaultUpdates (provider model url : String) : List (List String × String) :=
+  [(["inference", "provider"], provider), (["inference", "base_url"], url),
+   (["inference", "model"], model)]
+
+/-- `save_default_inference` → `_with_updates`: the document a write leaves (either the line
+edit, kept only when it parses to exactly this, or a `safe_dump` of it). -/
+@[py_mirror "logic.user_config.save_default_inference" "logic.user_config._with_updates"]
+def saveDefault (d : Doc) (provider model url : String) : Doc :=
+  (defaultUpdates provider model url).foldl (fun acc (k, v) => setLeaf acc k v) d
+
+/-- It never writes a key, and one the user put there by hand is left as it was: every path
+but the three it sets reads back exactly as before. -/
+@[dr_claim "DR-036.c13"]
+theorem default_never_touches_key (d : Doc) (provider model url : String) (k : List String)
+    (h : k ∉ (defaultUpdates provider model url).map (·.1)) :
+    saveDefault d provider model url k = d k ∧
+    ["inference", "api_key"] ∉ (defaultUpdates provider model url).map (·.1) := by
+  simp [defaultUpdates] at h
+  refine ⟨?_, by simp [defaultUpdates]⟩
+  simp [saveDefault, defaultUpdates, List.foldl, setLeaf, h.1, h.2.1, h.2.2]
+
+/-- `update_yaml_scalars`' return value: whether the comments were kept. The line editor's
+result is used whenever it exists and parses to the expected document. -/
+@[py_mirror "logic.user_config.update_yaml_scalars"]
+def commentsKept (lineEditSucceeded parsesToExpected : Bool) : Bool :=
+  lineEditSucceeded && parsesToExpected
+
+/-- DR-036 says the round trip is `safe_load`/`safe_dump` and comments are lost; since DR-059 a
+file the line editor can change keeps them. -/
+@[dr_refutes "DR-036.c14"]
+theorem comments_are_kept : commentsKept true true = true := by decide
+
+/-- `user_config_dir() / "config.yaml"` as path components: Windows `%APPDATA%/AutoSE` (or
+`~/AppData/Roaming/AutoSE`), else `$XDG_CONFIG_HOME/autose` (or `~/.config/autose`). -/
+@[py_mirror "logic.user_config.user_config_file" "logic.user_config.user_config_dir"]
+def userConfigFile (windows : Bool) (appdata xdg home : List String) : List String :=
+  if windows then
+    (if appdata ≠ [] then appdata else home ++ ["AppData", "Roaming"]) ++ ["AutoSE", "config.yaml"]
+  else
+    (if xdg ≠ [] then xdg else home ++ [".config"]) ++ ["autose", "config.yaml"]
+
+/-- The file written is never a repository's `.autose/config.yaml`: its directory is always
+`autose` or `AutoSE`, never `.autose`. -/
+@[dr_claim "DR-036.c17"]
+theorem default_goes_to_user_file (windows : Bool) (appdata xdg home : List String) :
+    ∃ pre dir, userConfigFile windows appdata xdg home = pre ++ [dir, "config.yaml"] ∧
+      dir ≠ ".autose" := by
+  unfold userConfigFile
+  split
+  · exact ⟨(if appdata ≠ [] then appdata else home ++ ["AppData", "Roaming"]), "AutoSE",
+      by simp, by decide⟩
+  · exact ⟨(if xdg ≠ [] then xdg else home ++ [".config"]), "autose", by simp, by decide⟩
+
+end AutoSE.Providers.Credentials

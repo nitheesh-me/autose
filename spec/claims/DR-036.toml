@@ -130,3 +130,11 @@ kind = "safety"
 scope = "model"
 reason = ""
 python = ["gui.bridge.SessionBridge.delete_key", "gui.bridge.SessionBridge.save_key", "gui.server.DashboardHandler._providers"]
+
+[[claim]]
+id = "DR-036.c17"
+quote = "It writes only the user file, never a repository's committed `.autose/config.yaml`."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.user_config.save_default_inference", "logic.user_config.user_config_file"]

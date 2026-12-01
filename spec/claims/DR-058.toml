@@ -98,3 +98,27 @@ kind = "safety"
 scope = "model"
 reason = ""
 python = ["logic.credentials.mask_key", "logic.session.Session.refresh_api_key"]
+
+[[claim]]
+id = "DR-058.c13"
+quote = "the record's address is followed only when it is http(s), and for a provider that needs a key only when it is that provider's usual address."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.session._recorded_address"]
+
+[[claim]]
+id = "DR-058.c14"
+quote = "when the key was removed, to a key that came from elsewhere (`AUTOSE_API_KEY`, a legacy `inference.api_key`), else to none."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.credentials.ProviderKey.check", "logic.credentials.ProviderKey"]
+
+[[claim]]
+id = "DR-058.c15"
+quote = "A session on a provider that needs a key, whose key was removed, refuses its next turn"
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.session.Session.stream", "logic.session._missing_key_warning"]
