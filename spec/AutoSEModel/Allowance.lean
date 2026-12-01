@@ -57,12 +57,26 @@ def destructiveSub : List (String × String) :=
 
 def infoFlags : List String := ["--version", "-V", "-VV", "--help", "-h"]
 
+/-- `rest` after `pre` when `pre` is a prefix of `cs`, over characters so the kernel reduces it. -/
+def afterPrefix : List Char → List Char → Option (List Char)
+  | [], rest => some rest
+  | _ :: _, [] => none
+  | p :: ps, c :: cs => if p == c then afterPrefix ps cs else none
+
+/-- `python[0-9.]*` / `pypy[0-9.]*`: the prefix, then only digits and dots. -/
+def versionedName (pre : String) (name : String) : Bool :=
+  match afterPrefix pre.toList name.toList with
+  | some rest => rest.all (fun c => c.isDigit || c == '.')
+  | none => false
+
 def interpreter (name : String) : Bool :=
   name ∈ ["node", "nodejs", "deno", "bun", "ruby", "perl", "php", "lua", "Rscript", "npx",
           "bunx", "uvx", "pipx", "java", "dotnet"] ||
-  ((name.startsWith "python" || name.startsWith "pypy") &&
-    ((name.drop (if name.startsWith "python" then 6 else 4)).all
-      (fun c => c.isDigit || c == '.')))
+  versionedName "python" name || versionedName "pypy" name
+
+/-- The kernel can now evaluate `python` witnesses. -/
+example : interpreter "python3.12" = true ∧ interpreter "pythonx" = false ∧
+    interpreter "pypy" = true := by decide +kernel
 
 /-- `program.rsplit("/", 1)[-1]`. -/
 def basename (p : String) : String :=
