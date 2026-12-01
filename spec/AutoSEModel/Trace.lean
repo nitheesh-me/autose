@@ -35,7 +35,7 @@ initialize traceExt : SimplePersistentEnvExtension Entry (Array Entry) ←
 
 syntax (name := py_mirror) "py_mirror " str+ : attr
 syntax (name := dr_claim) "dr_claim " str+ : attr
-syntax (name := dr_refutes) "dr_refutes " str (num)? : attr
+syntax (name := dr_refutes) "dr_refutes " str+ (num)? : attr
 
 private def strings (stx : Syntax) : Array String :=
   stx[1].getArgs.filterMap (·.isStrLit?)
@@ -60,9 +60,8 @@ initialize
     name := `dr_refutes
     descr := "this theorem refutes the named Decision Record claim on the model of the code"
     add := fun decl stx _ => do
-      let id := (stx[1].isStrLit?).getD ""
       let issueNo := if stx[2].getNumArgs > 0 then stx[2][0].isNatLit? else none
-      record decl (.refutes id issueNo)
+      for id in strings stx do record decl (.refutes id issueNo)
   }
 
 def entries (env : Environment) : Array Entry :=

@@ -1,0 +1,52 @@
+dr = "DR-022"
+title = "Budget Against the Window the Runtime Actually Serves"
+file = "docs/DecisionRecords/DR-022-budget-against-the-served-context-window.md"
+status = "accepted"
+
+[[claim]]
+id = "DR-022.c1"
+quote = "The model's architectural maximum moves to a separate `max_context_length` field, which is diagnostic only and must never be used as a budget."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.inference.catalog.ModelInfo", "logic.common.context.ContextBudget.from_tuning", "logic.session.Session.context_limit"]
+
+[[claim]]
+id = "DR-022.c2"
+quote = '`/api/ps`, when the model is loaded — the measured, authoritative value.'
+kind = "bound"
+scope = "model"
+reason = ""
+python = ["logic.inference.ollama.OllamaCatalog.served_context_lengths", "logic.inference.ollama.OllamaCatalog._to_model_info"]
+
+[[claim]]
+id = "DR-022.c3"
+quote = "Otherwise `min(OLLAMA_DEFAULT_SERVED_CONTEXT, max_context_length)`, where the constant is Ollama's own documented default of 4096."
+kind = "bound"
+scope = "model"
+reason = ""
+python = ["logic.inference.ollama.OllamaCatalog._to_model_info"]
+
+[[claim]]
+id = "DR-022.c4"
+quote = 'When `max_context_length` exceeds `context_length`, session setup emits a warning naming both numbers and quoting `OLLAMA_CONTEXT_LENGTH=32768 ollama serve`.'
+kind = "ux"
+scope = "model"
+reason = ""
+python = ["logic.inference.catalog.ModelInfo.is_context_capped", "logic.session._capability_warnings"]
+
+[[claim]]
+id = "DR-022.c5"
+quote = 'Below `TRUNCATION_WARNING_RATIO` (0.5) of the estimate, it emits `context_truncated_by_runtime` once per call.'
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.agent._looks_truncated", "logic.common.agent.BaseAgent._iterate"]
+
+[[claim]]
+id = "DR-022.c6"
+quote = 'the local estimator deliberately runs high (three characters per token against a real ~four)'
+kind = "bound"
+scope = "model"
+reason = ""
+python = ["logic.common.context.HeuristicTokenEstimator.estimate"]

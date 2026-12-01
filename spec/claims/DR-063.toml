@@ -1,0 +1,84 @@
+dr = "DR-063"
+title = "Suggested Follow-ups Are Worked Out From the Run, Not Generated"
+file = "docs/DecisionRecords/DR-063-suggested-follow-ups-are-worked-out-not-generated.md"
+status = "accepted"
+
+[[claim]]
+id = "DR-063.c1"
+quote = "`suggest_follow_ups(turn)` in logic is a pure function of a finished turn. It reads only fields the stored record also has (`prompt`, `answer`, `stop_reason`, `requirements`, `route`, `changes`, `undone`), so a turn reloaded from disk gets the suggestions it had live. No model is called."
+kind = "architecture"
+scope = "model"
+reason = ""
+python = ["logic.followups.suggest_follow_ups"]
+
+[[claim]]
+id = "DR-063.c2"
+quote = "A run stopped by the person or by a limit (`cancelled`, `round_cap`, `attempts_exhausted`, `time_budget_exhausted`): \"Carry on from where it stopped\". Any other failure: \"Try again: <what failed>\", in plain words."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.followups._after_a_stop", "logic.followups._what_failed"]
+
+[[claim]]
+id = "DR-063.c3"
+quote = "Requirements the validator marked Failed, and, in a run that completed, requirements it never verified (DR-038): \"Finish R3: <requirement>\", at most two of them. In a run that stopped, an unverified requirement is left to \"carry on\"."
+kind = "bound"
+scope = "model"
+reason = ""
+python = ["logic.followups._unmet_requirements"]
+
+[[claim]]
+id = "DR-063.c4"
+quote = "Files still changed (DR-024; undone ones do not count): \"Add tests for <file>\" when the run completed, changed a source file and touched no test file; \"Run the tests\" when it completed and changed code or tests; \"Explain what you changed in <file>\" whatever the ending."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.followups._after_changes", "logic.followups._is_test", "logic.followups._is_code"]
+
+[[claim]]
+id = "DR-063.c5"
+quote = "Nothing at all is better than a vague suggestion."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.followups._after_an_answer", "logic.followups._proposes_a_change", "logic.followups._mentioned_paths"]
+
+[[claim]]
+id = "DR-063.c6"
+quote = "Never more than three, no repeats, no empty label or request, and no decision-record number on a label. The request is never rewritten"
+kind = "bound"
+scope = "model"
+reason = ""
+python = ["logic.followups._pick", "logic.followups._without_record_numbers"]
+
+[[claim]]
+id = "DR-063.c7"
+quote = "\"carry on\" must restate what to carry on with, once, however many times the run has been carried on."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.followups._after_a_stop"]
+
+[[claim]]
+id = "DR-063.c8"
+quote = "The turn payload sends them as `follow_ups: [{label, prompt}]`, worked out each time and never stored."
+kind = "architecture"
+scope = "model"
+reason = ""
+python = ["gui.payloads.turn_payload", "logic.followups.suggest_follow_ups"]
+
+[[claim]]
+id = "DR-063.c9"
+quote = "A chip puts its request in the box and never sends."
+kind = "ux"
+scope = "out-of-scope"
+reason = "Browser chip behaviour in app.js."
+python = []
+
+[[claim]]
+id = "DR-063.c10"
+quote = "After a run that ended with no turn, `/next` offers nothing."
+kind = "ux"
+scope = "model"
+reason = ""
+python = ["tui.commands._next", "tui.app.App.follow_ups"]

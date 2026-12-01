@@ -104,14 +104,13 @@ def craft : List Stage := [.plan, .execute, .validate]
 /-! ### Proved claims -/
 
 /-- A stop seen at a stage boundary always ends the run as `cancelled` (DR-030). -/
-@[dr_claim "DR-030.stop-is-not-completed"]
+@[dr_claim "DR-030.c9"]
 theorem cancel_at_boundary (st : List Stage) (b : Bounds) (o : Obs) (os : List Obs) (s : St)
     (hi : s.index < st.length) (ht : overBudget b s.elapsed = false) (hc : s.cancel = true) :
     (run st b (o :: os) s).1 = .cancelled := by
   simp [run, Nat.not_le.mpr hi, ht, hc]
 
 /-- With a cap, the loopback counter never exceeds it (DR-009). -/
-@[dr_claim "DR-009.iteration-cap"]
 theorem loopbacks_le_cap (st : List Stage) (b : Bounds) (c : Nat) (hb : b.cap = some c)
     (os : List Obs) (s : St) (hs : s.loopbacks < c) :
     (run st b os s).2.loopbacks ≤ c := by
@@ -136,7 +135,7 @@ theorem loopbacks_le_cap (st : List Stage) (b : Bounds) (c : Nat) (hb : b.cap = 
 success". The budget is checked only at stage boundaries, so the last stage is unbounded: a
 600 s budget whose Validate stage runs 3600 s and passes is reported `completed`. (An earlier
 stage that overruns is stopped only once it finishes: see `overrun_stopped_late`.) -/
-@[dr_refutes "DR-009.time-budget-absolute"]
+@[dr_refutes "DR-009.c3" "DR-009.c4" "CODE.time-budget-in-stage"]
 theorem over_budget_completes :
     let r := run craft { budget := some 600 }
       [{ duration := 10 }, { duration := 10 },
@@ -152,7 +151,7 @@ theorem overrun_stopped_late :
 /-- DR-030: a run the person stopped is `cancelled`, never `completed`. A stop pressed while
 Validate is in its forced answer (or a format repair) is not noticed by the agent; the answer is
 judged, passes, and the run ends `completed` with the stop flag set. -/
-@[dr_refutes "DR-030.stop-is-not-completed"]
+@[dr_refutes "DR-030.c10" "DR-030.c11"]
 theorem stop_during_forced_answer_completes :
     let r := run craft {}
       [{}, {}, { stopRequested := true, agentNoticedStop := false,
@@ -161,7 +160,7 @@ theorem stop_during_forced_answer_completes :
 
 /-- DR-009: the cap is "how many times the verifying stage may send work back". With
 `max_validation_iterations: 1` it may send work back zero times. -/
-@[dr_refutes "DR-009.cap-counts-loopbacks"]
+@[dr_refutes "DR-009.c2"]
 theorem cap_one_allows_no_loopback :
     let r := run craft { cap := some 1 } [{}, {}, {}] {}
     r.1 = .attemptsExhausted ∧ r.2.route = [.plan, .execute, .validate] := by decide +kernel
@@ -169,7 +168,7 @@ theorem cap_one_allows_no_loopback :
 /-- An explicit `FAIL execute` naming a defect, with the remaining items `Unverified`, is
 re-routed to Validate instead of Execute: the defect is never sent to the stage that can fix it,
 and the extra round counts against the cap. -/
-@[dr_refutes "DR-068.recheck-only-unchecked"]
+@[dr_refutes "DR-068.c2"]
 theorem explicit_fail_rerouted_to_validate :
     let r := run craft {}
       [{}, {}, { judged := ⟨false, .execute, true⟩ }, { judged := ⟨true, .execute, false⟩ }] {}

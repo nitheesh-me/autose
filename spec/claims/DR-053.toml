@@ -1,0 +1,52 @@
+dr = "DR-053"
+title = "YOLO Mode — a Switch That Lets Everything Run Without Asking"
+file = "docs/DecisionRecords/DR-053-yolo-mode.md"
+status = "accepted"
+
+[[claim]]
+id = "DR-053.c1"
+quote = "On, every approval and every plan review in every open session is answered yes at once, and what is already waiting is answered when it turns on."
+kind = "liveness"
+scope = "model"
+reason = ""
+python = ["gui.bridge.SessionBridge.set_yolo", "gui.bridge.SessionBridge._ask", "gui.bridge.SessionBridge._review_plan"]
+
+[[claim]]
+id = "DR-053.c2"
+quote = "Off, everything asks again; standing allowances (DR-048, DR-052) are untouched either way."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["gui.bridge.SessionBridge.set_yolo"]
+
+[[claim]]
+id = "DR-053.c3"
+quote = "Turning it **on** asks for confirmation in plain words. Turning it **off** is one click, from the header or from the banner."
+kind = "ux"
+scope = "out-of-scope"
+reason = "Confirmation dialog and banner are browser UI."
+python = []
+
+[[claim]]
+id = "DR-053.c4"
+quote = "It is **never saved**: every dashboard start begins with it off."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["gui.bridge.SessionBridge.__init__"]
+
+[[claim]]
+id = "DR-053.c5"
+quote = "Scheduled and watched runs (DR-047) are not covered: nobody chose this for them, so their calls are still refused."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["gui.bridge.SessionBridge._ask", "gui.bridge.SessionBridge._review_plan"]
+
+[[claim]]
+id = "DR-053.c6"
+quote = "Every call still goes through the executor and is recorded as an event, with the answer \"YOLO mode: the user lets every call run without asking\"."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["gui.bridge.SessionBridge._ask", "logic.common.execution.ToolExecutor._resolve_approval"]

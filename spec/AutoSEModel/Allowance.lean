@@ -134,13 +134,13 @@ def covered (allowed : List Pattern) (parts : List Words) : Bool :=
 /-! ### Proved claims -/
 
 /-- DR-048: "every rule that refused to offer a standing yes also refuses to match one". -/
-@[dr_claim "DR-048.refused-offer-refuses-match"]
+@[dr_claim "DR-048.c3"]
 theorem no_offer_no_match (allowed : List Pattern) (parts : List Words)
     (h : chainPatterns parts = none) : covered allowed parts = false := by
   simp [covered, h]
 
 /-- DR-052: a chain is covered only when every part is (each part's pattern is allowed). -/
-@[dr_claim "DR-052.part-by-part"]
+@[dr_claim "DR-052.c4"]
 theorem covered_needs_every_part (allowed : List Pattern) (parts : List Words) (ps : List Pattern)
     (h : chainPatterns parts = some ps) (hc : covered allowed parts = true) :
     ∀ p ∈ ps, p ∈ allowed := by

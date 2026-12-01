@@ -1,0 +1,52 @@
+dr = "DR-050"
+title = "Output Shaping Does Not Block a Standing Yes, and Rules Can Be Written by Hand"
+file = "docs/DecisionRecords/DR-050-output-shaping-and-rules-written-by-hand.md"
+status = "accepted"
+
+[[claim]]
+id = "DR-050.c1"
+quote = "A trailing pipe into a filter that only reads (`tail`, `head`, `grep`, `egrep`, `fgrep`, `wc`, `cat`) whose arguments hold no further shell syntax, and output redirected to `/dev/null` or stderr merged into stdout (`2>&1`), are removed; what remains goes through DR-048's rules unchanged."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.allowances._without_output_shaping", "logic.common.allowances.offer_for"]
+
+[[claim]]
+id = "DR-050.c2"
+quote = "`sort` and `uniq` are not filters here, since both can write files; nor is `tee`. A pipe into anything else, a redirect into a file, `;`, `&&`, `$(…)` and backticks still mean \"only once\"."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.allowances._without_output_shaping", "logic.common.allowances._syntax_reason"]
+
+[[claim]]
+id = "DR-050.c3"
+quote = "**The match uses the same derivation**, so an allowance for `pip install` covers `pip install fastapi 2>&1 | tail -3`."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.allowances.Allowance.covers", "logic.common.allowances.standing_for"]
+
+[[claim]]
+id = "DR-050.c4"
+quote = "A command rule must be exactly the words DR-048 would derive from it, so a hand-written rule never covers more than answering a card could (`pip install -r x` is refused with \"write pip install\"; `rm` is refused)."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.allowances.allowance_for_rule", "gui.bridge.SessionBridge.add_allowance"]
+
+[[claim]]
+id = "DR-050.c5"
+quote = "Adding a rule answers any waiting call it covers."
+kind = "liveness"
+scope = "model"
+reason = ""
+python = ["gui.bridge.SessionBridge.add_allowance"]
+
+[[claim]]
+id = "DR-050.c6"
+quote = "Allowances are still per session and are not saved with it."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.session.Session.keep_allowances"]

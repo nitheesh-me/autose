@@ -1,0 +1,28 @@
+dr = "DR-049"
+title = "A Tier a Person Chooses Is Used as Chosen; the Ratchet Is for Classification"
+file = "docs/DecisionRecords/DR-049-a-tier-a-person-chooses-is-used-as-chosen.md"
+status = "accepted"
+
+[[claim]]
+id = "DR-049.c1"
+quote = "`request_tier` keeps the ratchet and is used only for classification."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.session.Session.request_tier", "logic.tiers.ratchet"]
+
+[[claim]]
+id = "DR-049.c2"
+quote = "`choose_tier` sets the tier the person picked, higher or lower. The dashboard's picker, the terminal's `/tier` and a tier named with a request all use it."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.session.Session.choose_tier", "gui.bridge.SessionBridge.request_tier", "tui.commands._tier"]
+
+[[claim]]
+id = "DR-049.c3"
+quote = "Auto classification after a manual choice still ratchets from the chosen tier."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.session.Session.request_tier", "logic.session.Session.choose_tier", "logic.tiers.ratchet"]

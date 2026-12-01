@@ -1,0 +1,44 @@
+dr = "DR-051"
+title = "A Read-Only Files View in the Dashboard"
+file = "docs/DecisionRecords/DR-051-a-read-only-files-view.md"
+status = "accepted"
+
+[[claim]]
+id = "DR-051.c1"
+quote = "It is **read-only**. Nothing in it writes, renames or deletes."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.browse.list_workspace", "logic.common.browse.read_workspace_file", "gui.bridge.SessionBridge.files", "gui.bridge.SessionBridge.file_text"]
+
+[[claim]]
+id = "DR-051.c2"
+quote = "Reads go through `Workspace.resolve`, the boundary every tool uses: a path outside the root, or a symlink whose target is outside it, is refused (403)."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.browse.read_workspace_file", "logic.common.workspace.Workspace.resolve"]
+
+[[claim]]
+id = "DR-051.c3"
+quote = "The folders the tools never walk (`.git`, `.venv`, `node_modules`, caches, `.autose`) are neither listed nor read."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.browse.list_workspace", "logic.common.browse.read_workspace_file"]
+
+[[claim]]
+id = "DR-051.c4"
+quote = "A file is shown up to 1 MB; a binary file is reported, not shown. A listing stops at 5,000 files."
+kind = "bound"
+scope = "model"
+reason = ""
+python = ["logic.common.browse.list_workspace", "logic.common.browse.read_workspace_file"]
+
+[[claim]]
+id = "DR-051.c5"
+quote = "**Watch**, which re-reads the open file every three seconds and marks the lines that changed."
+kind = "ux"
+scope = "out-of-scope"
+reason = "Polling and highlighting happen in files.js in the browser."
+python = []

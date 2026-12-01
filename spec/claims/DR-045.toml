@@ -1,0 +1,76 @@
+dr = "DR-045"
+title = "A Person Can Review the Plan Before Anything Is Changed"
+file = "docs/DecisionRecords/DR-045-a-person-can-review-the-plan-before-execute.md"
+status = "accepted"
+
+[[claim]]
+id = "DR-045.c1"
+quote = "after the Plan stage succeeds, the staged runner asks it, showing the plan with its ledger."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.workflows.staged.StagedWorkflow._review_plan", "logic.workflows.review.PlanReviewGate.review"]
+
+[[claim]]
+id = "DR-045.c2"
+quote = "**revise** with feedback — Plan runs again with the reviewer's words;"
+kind = "liveness"
+scope = "model"
+reason = ""
+python = ["logic.workflows.staged.StagedWorkflow._review_plan", "logic.workflows.review.PlanDecision.revise"]
+
+[[claim]]
+id = "DR-045.c3"
+quote = "**edit** with a replacement plan — adopted through the same checks as the model's own plan; if it fails them (no valid ledger, say) the reviewer is asked again with the reason;"
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.workflows.staged.StagedWorkflow._review_plan", "logic.workflows.staged.StagedWorkflow._adopt", "logic.workflows.review.PlanDecision.edit"]
+
+[[claim]]
+id = "DR-045.c4"
+quote = "**stop** — the run ends as a stop does (DR-030), with nothing changed."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.workflows.staged.StagedWorkflow._review_plan", "logic.workflows.review.PlanDecision.stop"]
+
+[[claim]]
+id = "DR-045.c5"
+quote = "With no gate attached — the default for the terminal, the JSON adapter and evaluation harnesses — nothing waits and behaviour is unchanged."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.workflows.staged.StagedWorkflow._review_plan", "logic.session.Session.review_plans_with"]
+
+[[claim]]
+id = "DR-045.c6"
+quote = "A plan the person edited, or asked to have rewritten, may add or remove requirements: the ledger from before is not a contract they made. A re-plan the validator asks for still keeps the IDs."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.workflows.staged.StagedWorkflow._adopt", "logic.workflows.staged.StagedWorkflow._review_plan"]
+
+[[claim]]
+id = "DR-045.c7"
+quote = "A plan waits without a timeout, unlike an approval: nothing has been changed, so waiting costs nothing, and Stop ends the wait."
+kind = "liveness"
+scope = "model"
+reason = ""
+python = ["gui.bridge._BridgePlanGate.review", "gui.bridge.SessionBridge.resolve_plan"]
+
+[[claim]]
+id = "DR-045.c8"
+quote = "Review is off by default and per session"
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["gui.bridge.SessionBridge.set_plan_review", "logic.session.Session.reviews_plans"]
+
+[[claim]]
+id = "DR-045.c9"
+quote = "A refused edit comes back with the parser's reason, and the plan is unchanged."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.workflows.staged.StagedWorkflow._review_plan"]

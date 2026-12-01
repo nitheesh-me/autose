@@ -1,0 +1,60 @@
+dr = "DR-019"
+title = "Nudge a Silent Turn Rather Than Restarting the Stage"
+file = "docs/DecisionRecords/DR-019-nudge-a-silent-turn-instead-of-restarting-the-stage.md"
+status = "accepted"
+
+[[claim]]
+id = "DR-019.c1"
+quote = 'When a turn returns no content and no tool call, and nothing has been drafted earlier in the call, the shared agent loop appends a short user turn asking for the final answer — **within the same call**, so every tool result already gathered is still in context — and continues the loop.'
+kind = "liveness"
+scope = "model"
+reason = ""
+python = ["logic.common.agent.BaseAgent._iterate", "logic.common.memory.AgentMemory.add_user"]
+
+[[claim]]
+id = "DR-019.c2"
+quote = '**After at least one tool call** — the model has what it needs; it is told not to call further tools and to write the complete response now.'
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.agent.BaseAgent._iterate"]
+
+[[claim]]
+id = "DR-019.c3"
+quote = '**Before any tool call** — nothing has been gathered, so it is told to start: read what it needs from the workspace, then write the response.'
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.agent.BaseAgent._iterate"]
+
+[[claim]]
+id = "DR-019.c4"
+quote = 'This is bounded at two nudges per agent call by default. After that the call ends with its existing `empty_answer` outcome and the stage-level retry takes over as before'
+kind = "bound"
+scope = "model"
+reason = ""
+python = ["logic.common.agent.BaseAgent.__init__", "logic.common.agent.BaseAgent._iterate", "logic.common.agent.BaseAgent._final_stop_reason"]
+
+[[claim]]
+id = "DR-019.c5"
+quote = 'The nudge is emitted as an `agent_nudged` event'
+kind = "ux"
+scope = "model"
+reason = ""
+python = ["logic.common.agent.BaseAgent._emit", "logic.common.agent.BaseAgent._iterate"]
+
+[[claim]]
+id = "DR-019.c6"
+quote = 'A turn stopped by the output cap (`finish_reason: "length"`) gets the distinct outcome `output_budget_exhausted` rather than `empty_answer`.'
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.agent.BaseAgent._final_stop_reason"]
+
+[[claim]]
+id = "DR-019.c7"
+quote = 'A nudge is not a re-invocation: it is a continuation of one call that has produced nothing to inherit.'
+kind = "architecture"
+scope = "model"
+reason = ""
+python = ["logic.common.agent.BaseAgent._iterate", "logic.workflows.staged.StagedWorkflow._call_stage"]

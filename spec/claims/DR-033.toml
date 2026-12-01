@@ -1,0 +1,60 @@
+dr = "DR-033"
+title = "The Dashboard's Live View Survives a Reload, and Shows Usage as It Is Spent"
+file = "docs/DecisionRecords/DR-033-the-live-view-survives-a-reload.md"
+status = "accepted"
+
+[[claim]]
+id = "DR-033.c1"
+quote = 'every event except the two streaming deltas (`agent_reasoning_delta`, `stage_output_delta`), up to 400 entries. When full, the oldest entry after the first is dropped, so `workflow_started` survives.'
+kind = "bound"
+scope = "model"
+reason = ""
+python = ["gui.bridge._Live.record"]
+
+[[claim]]
+id = "DR-033.c2"
+quote = "The deltas are kept as a 6,000-character **tail** of the current stage's output and of the reasoning. All of it resets when the next turn starts."
+kind = "bound"
+scope = "model"
+reason = ""
+python = ["gui.bridge._Live.record", "gui.bridge._Live.reset_turn"]
+
+[[claim]]
+id = "DR-033.c3"
+quote = "The rail's per-session summaries do not, so six open sessions do not put six timelines on the socket."
+kind = "bound"
+scope = "model"
+reason = ""
+python = ["gui.bridge.SessionBridge._live_payload", "gui.bridge.SessionBridge.snapshot"]
+
+[[claim]]
+id = "DR-033.c4"
+quote = 'An event is recorded into the timeline and published to the bus under one lock. The snapshot reads the timeline and the bus sequence under that same lock.'
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["gui.bridge.SessionBridge._on_event", "gui.bridge.SessionBridge.snapshot", "gui.bridge._Bus.sequence"]
+
+[[claim]]
+id = "DR-033.c5"
+quote = 'replaying the timeline and then streaming draws each event exactly once.'
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["gui.bridge.SessionBridge._on_event", "gui.bridge.SessionBridge.snapshot", "gui.bridge._Bus.subscribe"]
+
+[[claim]]
+id = "DR-033.c6"
+quote = 'Toasts are suppressed during the replay'
+kind = "ux"
+scope = "out-of-scope"
+reason = "Browser-side rendering in gui/static/app.js."
+python = []
+
+[[claim]]
+id = "DR-033.c7"
+quote = "`BaseAgent` emits `round_usage` after every completion with the stage, the round, that round's `prompt_tokens` and `completion_tokens`, and the budget's own `estimated_input_tokens` and `context_limit`."
+kind = "architecture"
+scope = "model"
+reason = ""
+python = ["logic.common.agent.BaseAgent._iterate"]
