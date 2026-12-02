@@ -31,8 +31,10 @@ structure Session where
   deriving Repr, DecidableEq
 
 structure SessionCfg where
-  maxVerbatim : Nat := 4
-  maxSummary : Nat := 2000
+  /-- The verbatim bound; `none` is DR-030's "no limit" (a configured negative, since #55). -/
+  maxVerbatim : Option Nat := some 4
+  /-- The summary bound; `none` keeps the whole summary. -/
+  maxSummary : Option Nat := some 2000
   /-- Whether a summariser is attached (`compress is not None`). -/
   compress : Bool := true
 
@@ -43,12 +45,16 @@ def absorb (cfg : SessionCfg) (out : Option String) (s : Session) : Session × L
   if !cfg.compress then ({ s with dropped := s.dropped + 1 }, []) else
   match out with
   | none => ({ s with dropped := s.dropped + 1, failures := s.failures + 1 }, [])
-  | some t => ({ s with summary := String.ofList ((trimList t.toList).take cfg.maxSummary) }, [])
+  | some t =>
+    let kept := match cfg.maxSummary with
+      | none => trimList t.toList
+      | some k => (trimList t.toList).take k
+    ({ s with summary := String.ofList kept }, [])
 
 def rebound (cfg : SessionCfg) : Nat → List (Option String) → Session → Session × List String
   | 0, _, s => (s, [])
   | n + 1, outs, s =>
-    if s.exchanges.length > cfg.maxVerbatim then
+    if (match cfg.maxVerbatim with | none => false | some k => decide (s.exchanges.length > k)) then
       match s.exchanges with
       | [] => (s, [])
       | _ :: es =>
@@ -62,6 +68,12 @@ def rebound (cfg : SessionCfg) : Nat → List (Option String) → Session → Se
 def record (cfg : SessionCfg) (outs : List (Option String)) (prompt answer : String)
     (s : Session) : Session × List String :=
   rebound cfg (s.exchanges.length + 1) outs { s with exchanges := s.exchanges ++ [(prompt, answer)] }
+
+/-- With no verbatim bound, re-bounding never drops or folds anything (`_over_verbatim()` is never
+true). -/
+theorem rebound_unbounded (cfg : SessionCfg) (h : cfg.maxVerbatim = none) (n : Nat)
+    (outs : List (Option String)) (s : Session) : rebound cfg n outs s = (s, []) := by
+  cases n <;> simp [rebound, h]
 
 def Session.size (s : Session) : Nat :=
   s.summary.length + (s.exchanges.map fun (p, a) => p.length + a.length).sum

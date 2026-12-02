@@ -490,8 +490,8 @@ approval:
 #     reasoning_effort: none      # empty disables the field entirely
 #     max_history_messages: 4
 #   session:
-#     max_history_exchanges: 4
-#     max_summary_chars: 2000
+#     max_history_exchanges: 4    # -1 keeps the whole history verbatim
+#     max_summary_chars: 2000     # -1 never trims the rolling summary
 #   spark:
 #     max_tool_rounds: -1
 #   craft:

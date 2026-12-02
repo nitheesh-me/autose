@@ -14,6 +14,7 @@ File-system effects are explicit steps; mtimes are numbers.
 -/
 import AutoSEModel.Trace
 import AutoSEModel.Outcome
+import AutoSEModel.AgentLoop.Memory
 
 namespace AutoSE.Session.Store
 
@@ -445,7 +446,7 @@ theorem prune_keeps_most_recent {α : Type} (mtime : α → Nat) (cap : Nat) (fi
   · simp only [prune, pruned, List.take_append_drop]
     exact (List.mergeSort_perm files _).mem_iff.symm
 
-/-! ### Restoring session memory (DR-026.c15) and its `-1` (DR-030.c7) -/
+/-! ### Restoring session memory (DR-026.c15), and `-1` as no bound (DR-030.c1, #55) -/
 
 /-- Python's `s[:m]`, where `none` (no bound) keeps everything. -/
 def sliceTo {β : Type} (s : List β) : Option Nat → List β
@@ -486,30 +487,32 @@ theorem restore_rebounds (cs cv : Int) (summary : List Char)
   · simp [hk, keepNewest]; omega
   · cases effective cv 4 <;> simp [keepNewest]
 
-/-- `SessionMemory.record`: append, then fold the oldest into the summary past the bound. -/
-@[py_mirror "logic.common.memory.SessionMemory.record"]
-def memRecord (maxVerbatim : Option Nat) (exchanges : List (String × String))
-    (e : String × String) : List (String × String) :=
-  keepNewest (exchanges ++ [e]) maxVerbatim
-
 /-- DR-030.c1: "`-1` … normalises to `None` internally, which is what enforcing code branches
 on. Any negative value reads the same way." Session memory (fixed in #55; before it, `-1` made
-every completed turn raise `IndexError`): with any negative bound, nothing is dropped from the
-history and the summary is kept whole, and `record`/`restore` are total. -/
+every completed turn raise `IndexError`): with any negative bound, `record` (the full mirror in
+`AutoSE.AgentLoop`, summarising included) keeps every exchange and calls no summariser, and
+`restore` keeps the whole history and summary. -/
 @[dr_claim "DR-030.c1"]
 theorem negative_session_memory_unbounded (cv cs : Int) (hv : cv < 0) (hs : cs < 0)
-    (summary : List Char) (exchanges : List (String × String)) (e : String × String) :
-    memRecord (effective cv 4) exchanges e = exchanges ++ [e] ∧
+    (compress : Bool) (outs : List (Option String)) (s : AutoSE.AgentLoop.Session)
+    (prompt answer : String) (summary : List Char) (exchanges : List (String × String)) :
+    (AutoSE.AgentLoop.record { maxVerbatim := effective cv 4, maxSummary := effective cs 2000, compress }
+        outs prompt answer s).1 = { s with exchanges := s.exchanges ++ [(prompt, answer)] } ∧
     memRestore (effective cs 2000) (effective cv 4) summary exchanges = (summary, exchanges) := by
   have h1 : effective cv 4 = none := by
     simp only [effective]; rw [if_neg (by omega), if_pos hv]
   have h2 : effective cs 2000 = none := by
     simp only [effective]; rw [if_neg (by omega), if_pos hs]
-  simp [memRecord, memRestore, h1, h2, keepNewest, sliceTo]
+  refine ⟨?_, by simp [memRestore, h1, h2, keepNewest, sliceTo]⟩
+  simp only [AutoSE.AgentLoop.record]
+  rw [AutoSE.AgentLoop.rebound_unbounded _ (by simp [h1])]
 
-/-- The #55 input, concretely: the `-1` configuration now keeps the turn and the summary. -/
+/-- The #55 input, concretely: with `-1`, six recorded turns are all kept and the summary is
+whole. -/
 theorem minus_one_session_memory_kept :
-    memRecord (effective (-1) 4) [] ("q", "a") = [("q", "a")] ∧
+    let cfg : AutoSE.AgentLoop.SessionCfg := { maxVerbatim := effective (-1) 4, maxSummary := effective (-1) 2000 }
+    let six := [("q1", "a1"), ("q2", "a2"), ("q3", "a3"), ("q4", "a4"), ("q5", "a5"), ("q6", "a6")]
+    (six.foldl (fun s (p, a) => (AutoSE.AgentLoop.record cfg [] p a s).1) {}).exchanges = six ∧
     memRestore (effective (-1) 2000) (effective (-1) 4) "summary".toList [] = ("summary".toList, []) := by
   decide +kernel
 

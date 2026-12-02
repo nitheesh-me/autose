@@ -103,13 +103,24 @@ def test_undone_content_is_capped():
 
 
 def test_minus_one_session_history_means_no_limit():
-    """DR-030.c7, fixed by nitheesh-me/autose#55: `-1` means no bound, as DR-030 says."""
-    memory = SessionMemory(compress=lambda summary, exchange: summary, max_verbatim=-1,
-                           max_summary_chars=-1)
-    memory.record("q", "a")
-    memory.restore("summary", [("q", "a")])
-    assert memory.summary == "summary"
-    assert [(e.prompt, e.answer) for e in memory.exchanges] == [("q", "a")]
+    """DR-030.c1, fixed by nitheesh-me/autose#55: `-1` means no bound, not a crash or the default."""
+    compressed: list[str] = []
+
+    def compress(summary: str, exchange: str) -> str:
+        compressed.append(exchange)
+        return summary
+
+    memory = SessionMemory(compress=compress, max_verbatim=-1, max_summary_chars=-1)
+    six = [(f"q{i}", f"a{i}") for i in range(6)]  # more than the default of 4
+    for prompt, answer in six:
+        memory.record(prompt, answer)
+    assert [(e.prompt, e.answer) for e in memory.exchanges] == six
+    assert compressed == []  # nothing was folded into the summary
+
+    long_summary = "s" * 2_500  # longer than the default cap of 2,000
+    memory.restore(long_summary, six)
+    assert memory.summary == long_summary
+    assert [(e.prompt, e.answer) for e in memory.exchanges] == six
 
 
 @finding(7)

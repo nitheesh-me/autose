@@ -119,10 +119,12 @@ output shown is what it printed.
 
 ## Session-6: `max_history_exchanges: -1` makes every completed turn raise (fixed, #55)
 
+> **Fixed by PR #62.** Both bounds now go through `count_limit`, so a negative bound means no bound. The refutation is replaced by `AutoSE.Session.Store.negative_session_memory_unbounded` (DR-030.c1) and `minus_one_session_memory_kept`. The repro below is now an ordinary test. The record of the finding follows, unchanged; its line numbers refer to the pre-fix code at commit 54c8e04.
+
 - Claim: DR-030.c7, "The context budget (DR-010/DR-022), tool-output bounding (DR-011),
   session memory (DR-004) and `command_timeout_seconds` are unchanged, and each accepts `-1`
   for a repo that knows better."
-- Code: `src/logic/common/memory.py:262-263` keeps `-1` as the bound;
+- Code (at 54c8e04): `src/logic/common/memory.py:262-263` keeps `-1` as the bound;
   `:311` `while len(self._exchanges) > -1: self._absorb(self._exchanges.pop(0))` pops the list
   empty and then raises `IndexError`; `:304` does the same in `restore`. `:298`/`:348` slice the
   summary with `[: -1]`.
@@ -136,7 +138,7 @@ output shown is what it printed.
   Through `Session._record` the `IndexError` escapes after the turn is appended but before
   `persist()`, so the turn's stream fails and the session is not saved; resuming any session
   fails in `restore`.
-- Lean: `AutoSE.Session.Store.minus_one_session_memory_raises`.
+- Lean: was `AutoSE.Session.Store.minus_one_session_memory_raises` (removed in #62 with the fix).
 - Severity: medium. Opt-in configuration the DR documents as supported; the effect is a crash
   on every successful turn.
 - Security: no.

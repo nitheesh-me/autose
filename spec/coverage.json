@@ -10517,8 +10517,7 @@
       "python": "logic.common.memory.SessionMemory.record",
       "status": "mirrored+diff-tested",
       "lean": [
-        "AutoSE.AgentLoop.record",
-        "AutoSE.Session.Store.memRecord"
+        "AutoSE.AgentLoop.record"
       ]
     },
     {

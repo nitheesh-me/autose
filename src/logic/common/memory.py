@@ -236,6 +236,9 @@ class RequestMemory:
 class SessionMemory:
     """Bounded rolling history for one interactive session (DR-004).
 
+    Both bounds accept ``-1`` (any negative) for "no bound", as every cap does
+    under DR-030: a repo that opts in keeps its whole history verbatim.
+
     Keeps the last few ``(prompt, answer)`` exchanges verbatim, plus one
     rolling summary of everything older. It never sees a raw tool-call
     transcript or a full per-stage artifact — only the distilled final pair a
