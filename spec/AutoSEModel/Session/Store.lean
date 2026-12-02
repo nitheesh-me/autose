@@ -446,8 +446,8 @@ theorem prune_keeps_most_recent {α : Type} (mtime : α → Nat) (cap : Nat) (fi
   · simp only [prune, pruned, List.take_append_drop]
     exact (List.mergeSort_perm files _).mem_iff.symm
 
-/-! ### Restoring session memory (DR-026.c15); `-1` as no bound (DR-030.c1, #55) and `0` as
-keep nothing (DR-030.c15, #55) -/
+/-! ### Restoring session memory (DR-026.c15); `-1` as no bound (DR-030.c1, #55) and `0` taken
+literally (DR-030.c15, #55) -/
 
 /-- Python's `s[:m]`, where `none` (no bound) keeps everything. -/
 def sliceTo {β : Type} (s : List β) : Option Nat → List β

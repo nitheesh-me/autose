@@ -3,7 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-08-29
 - **Decision owners:** AutoSE maintainers
-- **Scope:** `src/logic/common/` memory management and knowledge retrieval, all tiers and stages
+- **Scope:** `src/logic/common/` memory management and knowledge retrieval, all tiers and stages. **Amended 2026-12-02: session memory's caps follow DR-030 (`-1` lifts them, `0` is taken literally).**
 
 ## Context
 
@@ -39,6 +39,8 @@ flowchart LR
 - **`AgentMemory`** — created fresh per agent `run()` call, discarded on return, even across a loopback re-invocation. Holds that call's live messages and tool-round bookkeeping only.
 
 **Bounds and overflow.** Every scope has a hard cap and fails explicitly on overflow rather than growing unbounded. `SessionMemory` keeps the last few raw `(prompt, answer)` exchanges verbatim plus one rolling, LLM-compressed summary capped at a fixed size; if compression fails, the oldest raw exchange is dropped (logged, not silent) rather than retried indefinitely. `RequestMemory` artifact slots and its evidence bundle are size-capped per each stage's prompt contract (see DR-003): an oversized artifact is a **stage failure** (loopback, per a fail-closed validation pattern), never silently truncated, and a full evidence bundle rejects further follow-up retrieval rather than evicting already-cited items. `AgentMemory` is bounded by the existing per-call context budget and tool-output caps.
+
+**Amended (2026-12-02):** for `SessionMemory`, the caps above are the defaults, set by `max_history_exchanges` and `max_summary_chars`. Per DR-030 §3 a repo may lift either one with `-1`, and session history then grows without a cap. Per DR-030 §1, `0` is taken literally: history `0` keeps no exchange verbatim (each is folded into the summary at once), summary `0` keeps no summary, and both at `0` keep nothing.
 
 **Artifact ownership.** An artifact has exactly one canonical owner at a time — `RequestMemory`, until explicitly promoted. Rendering an artifact into a prompt for an agent call is an ephemeral projection that lives only in that call's `AgentMemory`; it is never written back as a second canonical copy.
 

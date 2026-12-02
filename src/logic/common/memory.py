@@ -267,8 +267,9 @@ class SessionMemory:
         compress: Callable[[str, str], str] | None = None,
     ) -> None:
         # DR-030: unset (`None`) keeps the default; -1 (any negative) means no
-        # bound and is normalised to `None` here; 0 keeps nothing, since a
-        # session that remembers no exchanges still works.
+        # bound and is normalised to `None` here; 0 is taken literally (no
+        # verbatim exchange, or no summary), since a session that remembers no
+        # exchanges still works.
         self._max_verbatim: int | None = (
             self.MAX_VERBATIM_EXCHANGES
             if max_verbatim is None
