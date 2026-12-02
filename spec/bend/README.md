@@ -3,8 +3,9 @@
 Two pieces of the Lean model, rewritten in Bend 2 (`bend` 2.0.40) to compare the tools:
 
 - `tiers.bend`: `ratchet`, with the law `ratchet_up` (DR-003.c3; Lean: `AutoSE.classified_never_lowers`).
-- `journal.bend`: `ChangeJournal.record`, with the law `coalesce_hides_edit`, the witness behind
-  issue #14 (Lean: `AutoSE.Tools.coalescing_hides_user_edit`).
+- `journal.bend`: `ChangeJournal.record` as it was before issue #14 was fixed, with the law
+  `coalesce_hides_edit`, the witness behind that issue. The fixed code is modelled in Lean
+  (`AutoSE.Session.Journal.mid_turn_edit_not_overwritten`).
 
 `LAWS.bend` states the laws; `PROOF.bend` proves them.
 

@@ -3,7 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-08-30
 - **Decision owners:** AutoSE maintainers
-- **Scope:** `src/logic/common/changes.py`, the mutating tool handlers, `Session`, and every Adapter. **Extends DR-012, uses DR-008's instrumentation seam.**
+- **Scope:** `src/logic/common/changes.py`, the mutating tool handlers, `Session`, and every Adapter. **Extends DR-012, uses DR-008's instrumentation seam.** **Amended 2026-12-02: a file changed by something else between two of a run's writes is shown but not undone (#14).**
 
 ## Context
 
@@ -100,6 +100,8 @@ overwritten. Restoring a stale snapshot over a human's edit would destroy work
 AutoSE never made, which is a strictly worse failure than declining to undo.
 A partial revert keeps what it could not restore, so a second attempt retries
 only those.
+
+**Amended (2026-12-02):** The same check runs while the run is recorded. If a file tool finds a file no longer holding what the journal last recorded for it, something else changed it in between, and undo skips that file and says why, since putting back what it said when the turn started would also discard that change. The change is still shown as a diff.
 
 ### The journal is per turn, and the change record travels on the turn
 

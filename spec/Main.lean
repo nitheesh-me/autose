@@ -70,12 +70,12 @@ def sessContentJson : Session.Journal.Content → Json
 
 def sessChangeJson (c : Session.Journal.FileChange) : Json :=
   Json.arr #[toJson c.path, sessContentJson c.before, sessContentJson c.after,
-    toJson c.restorable, toJson c.reason]
+    toJson c.restorable, toJson c.reason, toJson c.editedOutside]
 
 def sessChange (c : Json) : Except String Session.Journal.FileChange := do
   pure { path := ← (sessAt (α := String) c 0), before := ← sessContent (← c.getArrVal? 1),
          after := ← sessContent (← c.getArrVal? 2), restorable := ← (sessAt (α := Bool) c 3),
-         reason := ← (sessAt (α := String) c 4) }
+         reason := ← (sessAt (α := String) c 4), editedOutside := ← (sessAt (α := Bool) c 5) }
 
 def sessFS (v : Json) : Except String Session.Journal.FS := do
   let o ← v.getObj?
@@ -151,12 +151,6 @@ def eval (j : Json) : Except String Json := do
       | none => Json.null
   | "count" =>
     return toJson (Tools.pyCount (← getStr j "content").toList (← getStr j "old").toList)
-  | "record" =>
-    let steps ← j.getObjValAs? (Array (Array String)) "steps"
-    let r := steps.foldl (fun acc s => Tools.record acc (s[0]!) (s[1]!)) none
-    return match r with
-      | some c => Json.mkObj [("before", toJson c.before), ("after", toJson c.after)]
-      | none => Json.null
   | "classify_ollama" =>
     return toJson (reprStr (Retry.classifyOllama (← j.getObjValAs? Nat "code") (← getStrs j "hints")))
   | "classify_openai" =>

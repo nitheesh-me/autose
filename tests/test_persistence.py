@@ -84,6 +84,23 @@ def test_change_content_survives_including_bytes_that_are_not_text(store):
     assert restored.after == b"\x00\x01"
 
 
+def test_a_change_edited_during_its_run_stays_flagged_after_a_reload(store):
+    """DR-024, #14: undo after a restart still skips a file edited mid-turn."""
+    change = FileChange(path="u.txt", before=b"X", after=b"Z", edited_outside=True)
+    plain = FileChange(path="m.py", before=b"a", after=b"b")
+    store.save(
+        _record(
+            "s1",
+            turns=(TurnRecord(prompt="p", answer="a", tier=SPARK, changes=(change, plain)),),
+        )
+    )
+
+    flagged, unflagged = store.load("s1").turns[0].changes
+
+    assert flagged.edited_outside
+    assert not unflagged.edited_outside
+
+
 def test_saving_twice_replaces_rather_than_appends(store):
     store.save(_record("s1"))
     store.save(_record("s1", turns=(TurnRecord(prompt="second", answer="b", tier=SPARK),)))

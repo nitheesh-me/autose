@@ -29,6 +29,9 @@ structure FileChange where
   after : Content
   restorable : Bool := true
   reason : String := ""
+  /-- `edited_outside`: something other than the file tools changed the file between two of
+  the run's writes to it (#14). -/
+  editedOutside : Bool := false
   deriving DecidableEq, Repr, Inhabited
 
 /-- `_too_large_reason()` with the default 2 MiB cap. -/
@@ -57,13 +60,17 @@ def record (j : Journal) (path : Path) (before after : Content) (restorable : Bo
     else if before == after && restorable then j
     else
       let c : FileChange := ⟨path, before, after, restorable,
-        if restorable then "" else tooLargeReason⟩
+        if restorable then "" else tooLargeReason, false⟩
       { j with changes := j.changes ++ [c] }
   | some e =>
     let comb := e.restorable && restorable
     if e.before == after && comb then { j with changes := delAt j.changes path }
     else
-      let c : FileChange := ⟨path, e.before, after, comb, if comb then "" else tooLargeReason⟩
+      -- The file should still hold what the journal last recorded; if not, it was edited in
+      -- between, and that sticks to the change.
+      let out := e.editedOutside || (comb && e.after != before)
+      let c : FileChange := ⟨path, e.before, after, comb,
+        if comb then "" else tooLargeReason, out⟩
       { j with changes := setAt j.changes c }
 
 /-- A snapshot: the content, and whether it was held (`_read`'s `(content, held)`). -/
@@ -102,11 +109,16 @@ def FS.set (fs : FS) (p : Path) (c : Content) : FS := fun q => if q == p then c 
 
 def changedSince : String := "it has changed since AutoSE wrote it"
 def defaultTooLarge : String := "its contents were too large to keep for undo"
+/-- `CHANGED_DURING_RUN`. -/
+def changedDuringRun : String :=
+  "it was also changed outside AutoSE's file tools during the run, " ++
+  "and putting it back would lose that change"
 
 /-- `_revert_one`: `.error why` is a skip, `.ok fs'` a restore. -/
 @[py_mirror "logic.common.changes.ChangeJournal._revert_one"]
 def revertOne (c : FileChange) (fs : FS) : Except String FS :=
   if !c.restorable then .error (if c.reason == "" then defaultTooLarge else c.reason)
+  else if c.editedOutside then .error changedDuringRun
   else if fs c.path != c.after then .error changedSince
   else .ok (fs.set c.path c.before)
 
@@ -180,8 +192,8 @@ theorem bytes_restored_exactly (j : Journal) (p : Path) (b a : Bytes) (hp : p �
     (hne : b ≠ a) (hfresh : j.find? p = none) (hroom : j.changes.length < j.maxFiles)
     (fs : FS) (hnow : fs p = some a) :
     let j' := observe j p ⟨some b, true⟩ .ok ⟨some a, true⟩
-    j'.find? p = some ⟨p, some b, some a, true, ""⟩ ∧
-    ∃ fs', revertOne ⟨p, some b, some a, true, ""⟩ fs = .ok fs' ∧ fs' p = some b := by
+    j'.find? p = some ⟨p, some b, some a, true, "", false⟩ ∧
+    ∃ fs', revertOne ⟨p, some b, some a, true, "", false⟩ fs = .ok fs' ∧ fs' p = some b := by
   have hp' : (p == "") = false := by simp [hp]
   have hlt : ¬ j.changes.length ≥ j.maxFiles := by omega
   refine ⟨?_, ?_⟩
@@ -230,7 +242,7 @@ def chain (j : Journal) (p : Path) : Content → List Content → Journal
 /-- The invariant of a chain started at `c₀` and currently at `cur`. -/
 def ChainInv (c₀ : Content) (p : Path) (j : Journal) (cur : Content) : Prop :=
   (cur = c₀ ∧ j.find? p = none ∧ j.changes.length < j.maxFiles) ∨
-  (cur ≠ c₀ ∧ j.find? p = some ⟨p, c₀, cur, true, ""⟩ ∧ j.changes.length ≤ j.maxFiles)
+  (cur ≠ c₀ ∧ j.find? p = some ⟨p, c₀, cur, true, "", false⟩ ∧ j.changes.length ≤ j.maxFiles)
 
 theorem chain_step (c₀ : Content) (p : Path) (j : Journal) (cur next : Content)
     (h : ChainInv c₀ p j cur) : ChainInv c₀ p (record j p cur next true) next := by
@@ -244,7 +256,7 @@ theorem chain_step (c₀ : Content) (p : Path) (j : Journal) (cur next : Content
       rw [hrec]; exact Or.inl ⟨rfl, hn, hl⟩
     · have hb : (cur == next) = false := by simp; exact fun h => he h.symm
       have hrec : record j p cur next true =
-          { j with changes := j.changes ++ [⟨p, cur, next, true, ""⟩] } := by
+          { j with changes := j.changes ++ [⟨p, cur, next, true, "", false⟩] } := by
         simp [record, hn, hlt, hb]
       rw [hrec]
       refine Or.inr ⟨he, find_append_none hn rfl, ?_⟩
@@ -258,7 +270,7 @@ theorem chain_step (c₀ : Content) (p : Path) (j : Journal) (cur next : Content
       exact Or.inl ⟨rfl, find_delAt _ _, Nat.lt_of_lt_of_le (length_delAt_lt hs) hl⟩
     · have hb : (c₀ == next) = false := by simp; exact fun h => he h.symm
       have hrec : record j p cur next true =
-          { j with changes := setAt j.changes ⟨p, c₀, next, true, ""⟩ } := by
+          { j with changes := setAt j.changes ⟨p, c₀, next, true, "", false⟩ } := by
         simp [record, Journal.find?, hs, hb]
       rw [hrec]
       exact Or.inr ⟨he, find_setAt hs rfl, by simp only [length_setAt]; exact hl⟩
@@ -278,7 +290,7 @@ content when the turn started and whose `after` is the current content. -/
 theorem edits_coalesce (j : Journal) (p : Path) (c₀ : Content) (rest : List Content)
     (hn : j.find? p = none) (hl : j.changes.length < j.maxFiles)
     (hend : rest.getLast?.getD c₀ ≠ c₀) :
-    (chain j p c₀ rest).find? p = some ⟨p, c₀, rest.getLast?.getD c₀, true, ""⟩ := by
+    (chain j p c₀ rest).find? p = some ⟨p, c₀, rest.getLast?.getD c₀, true, "", false⟩ := by
   rcases chain_inv c₀ p rest j c₀ (Or.inl ⟨rfl, hn, hl⟩) with ⟨h, _⟩ | ⟨_, h, _⟩
   · exact absurd h hend
   · exact h
@@ -292,6 +304,54 @@ theorem back_to_start_leaves_nothing (j : Journal) (p : Path) (c₀ : Content)
   · exact h
   · exact absurd hend h
 
+/-- A write that finds the file no longer holding what the journal last recorded (or that
+coalesces onto a change already marked) leaves a change that is marked, or not restorable. -/
+theorem record_marks_mid_turn_edit (j : Journal) (p : Path) (e : FileChange) (b a : Content)
+    (r : Bool) (he : j.find? p = some e)
+    (hmid : e.editedOutside = true ∨ (e.restorable = true ∧ r = true ∧ e.after ≠ b))
+    (c : FileChange) (hc : (record j p b a r).find? p = some c) :
+    c.editedOutside = true ∨ c.restorable = false := by
+  simp only [Journal.find?] at he hc
+  unfold record at hc
+  simp only [Journal.find?, he] at hc
+  split at hc
+  · rw [find_delAt] at hc; cases hc
+  · rw [find_setAt he rfl] at hc
+    cases hc
+    rcases hmid with h | ⟨h1, h2, h3⟩
+    · simp [h]
+    · have : (e.after != b) = true := by simpa using h3
+      simp [h1, h2, this]
+
+/-- …and undo skips such a change, saying why: it never puts `before` back over the edit. -/
+theorem revertOne_skips_marked (c : FileChange) (fs : FS)
+    (h : c.editedOutside = true ∨ c.restorable = false) :
+    revertOne c fs = .error (if c.restorable then changedDuringRun
+      else if c.reason == "" then defaultTooLarge else c.reason) := by
+  rcases h with h | h <;> cases hr : c.restorable <;> simp_all [revertOne]
+
+/-- DR-024.c7 and c13 (#14): within one turn the agent writes X→Y, the person edits Y→U, and
+the agent edits U→Z. The journal still shows the change X→Z, but undo skips it with its reason
+and leaves Z in place. Before the fix it restored X, erasing U. -/
+@[dr_claim "DR-024.c7" "DR-024.c13"]
+theorem mid_turn_edit_not_overwritten (j : Journal) (p : Path) (e : FileChange)
+    (b a : Content) (r : Bool) (he : j.find? p = some e)
+    (hmid : e.editedOutside = true ∨ (e.restorable = true ∧ r = true ∧ e.after ≠ b))
+    (c : FileChange) (hc : (record j p b a r).find? p = some c) (fs : FS) :
+    ∃ why, revertOne c fs = .error why ∧ (c.restorable = true → why = changedDuringRun) := by
+  have hm := record_marks_mid_turn_edit j p e b a r he hmid c hc
+  refine ⟨_, revertOne_skips_marked c fs hm, fun hr => by simp [hr]⟩
+
+/-- The issue's witness, run through `observe` and `revert`. -/
+example :
+    let j1 := observe {} "u" ⟨some [1], true⟩ .ok ⟨some [2], true⟩
+    let j2 := observe j1 "u" ⟨some [3], true⟩ .ok ⟨some [4], true⟩
+    let fs : FS := fun p => if p == "u" then some [4] else none
+    let (r, fs', _) := revert j2 fs
+    j2.find? "u" = some ⟨"u", some [1], some [4], true, "", true⟩ ∧
+    r.skipped = [("u", changedDuringRun)] ∧ fs' "u" = some [4] := by
+  decide +kernel
+
 /-- DR-024.c5: "A file edited back to exactly where it started leaves no change at all." A
 file over the snapshot cap (here 4 bytes, `ABCDEFGH`) edited away and back to exactly its
 original bytes still leaves a change, recorded as unrestorable and, since neither side is
@@ -302,7 +362,7 @@ theorem oversize_round_trip_leaves_change :
     let other := [90, 90, 90, 90, 90, 90, 90, 90]
     let j1 := observe {} "big.txt" (snapshot 4 (some big)) .ok (snapshot 4 (some other))
     let j2 := observe j1 "big.txt" (snapshot 4 (some other)) .ok (snapshot 4 (some big))
-    j2.find? "big.txt" = some ⟨"big.txt", none, none, false, tooLargeReason⟩ := by
+    j2.find? "big.txt" = some ⟨"big.txt", none, none, false, tooLargeReason, false⟩ := by
   decide +kernel
 
 theorem revertLoop_mono : ∀ (cs : List FileChange) (fs : FS) (r : Report),
@@ -521,10 +581,18 @@ theorem revertOne_ok {c : FileChange} {fs fs' : FS} (h : revertOne c fs = .ok fs
   · rename_i h1
     split at h
     · cases h
-    · rename_i h2
-      injection h with h
-      simp at h1 h2
-      exact ⟨h.symm, h2, h1⟩
+    · split at h
+      · cases h
+      · rename_i h3
+        injection h with h
+        simp at h1 h3
+        exact ⟨h.symm, h3, h1⟩
+
+/-- DR-024.c6: undo writes a file back only when it holds exactly what the journal last
+recorded for it. -/
+@[dr_claim "DR-024.c6"]
+theorem revert_only_own_content {c : FileChange} {fs fs' : FS} (h : revertOne c fs = .ok fs') :
+    fs c.path = c.after := (revertOne_ok h).2.1
 
 theorem path_of_find {cs : List FileChange} {p : Path} {c : FileChange}
     (h : cs.find? (·.path == p) = some c) : c.path = p := by
@@ -568,9 +636,12 @@ theorem undo_one_file_needs_own_bytes (turns : List TurnR) (t : Nat) (p : Path) 
     simp [laterReason] at this
   | none =>
     rw [undoFile_eq turns t p fs r c hr hc hl]
-    have : revertOne c fs = .error changedSince := by
-      simp [revertOne, hres, hp, hcur]
-    exact ⟨changedSince, by decide, by rw [this]⟩
+    cases hE : c.editedOutside
+    · have : revertOne c fs = .error changedSince := by
+        simp [revertOne, hres, hE, hp, hcur]
+      exact ⟨changedSince, by decide, by rw [this]⟩
+    · have : revertOne c fs = .error changedDuringRun := by simp [revertOne, hres, hE]
+      exact ⟨changedDuringRun, by decide +kernel, by rw [this]⟩
 
 /-- DR-061.c3 and c4: a later run whose record still holds a change to the file comes first,
 the reason names it, and this holds whatever bytes the file has now. -/

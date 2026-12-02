@@ -620,6 +620,7 @@ def _change_to_dict(change: FileChange) -> dict[str, Any]:
         "tool": change.tool,
         "restorable": change.restorable,
         "reason": change.reason,
+        "edited_outside": change.edited_outside,
     }
 
 
@@ -633,6 +634,7 @@ def _change_from_dict(document: Any) -> FileChange:
         tool=str(document.get("tool", "")),
         restorable=bool(document.get("restorable", True)),
         reason=str(document.get("reason", "")),
+        edited_outside=bool(document.get("edited_outside", False)),
     )
 
 
