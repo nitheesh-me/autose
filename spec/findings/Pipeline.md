@@ -109,7 +109,7 @@ path.
 
 - **Claim:** DR-069.c1, "AutoSE finds every path-like token in the plan and the ledger, keeps
   those that are files inside the workspace, and adds each one as `read_file` would show it".
-- **Code:** `src/logic/workflows/named_files.py:182` (`_PATH_LIKE = r"[\w./-]*\w\.\w+"`
+- **Code:** `src/logic/workflows/named_files.py:31` (`_PATH_LIKE = r"[\w./-]*\w\.\w+"`
   requires an extension).
 - **Trigger:** a plan that names `scripts/deploy` (or `Makefile`, `.gitignore`).
 - **Repro:**
@@ -128,8 +128,8 @@ path.
 
 - **Claim:** DR-071.c2, "Reading the disk, not the journal's last write, means a file a command
   changed afterwards is shown as it now is. A file put back as it was is not shown."
-- **Code:** `src/logic/workflows/run_changes.py:282` (`… or not change.restorable` keeps every
-  non-restorable change) and `run_changes.py:342-343` (`_as_on_disk` does not re-read it).
+- **Code:** `src/logic/workflows/run_changes.py:61` (`… or not change.restorable` keeps every
+  non-restorable change) and `run_changes.py:121` (`_as_on_disk` does not re-read it).
 - **Trigger:** a file larger than the journal's snapshot limit (2 MiB) is written, then put
   back byte for byte.
 - **Repro:**
@@ -149,7 +149,7 @@ path.
 
 - **Claim:** DR-071.c3, "At most 12,000 characters of diff are included; a file whose diff would
   go over is named, and Validate reads it itself."
-- **Code:** `src/logic/workflows/run_changes.py:291-300`: each block is counted alone, then the
+- **Code:** `src/logic/workflows/run_changes.py:72` and `:79`: each block is counted alone, then the
   blocks are joined with `"\n"`.
 - **Trigger:** two created files whose diffs are 6,000 characters each.
 - **Repro:**
