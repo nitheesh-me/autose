@@ -292,8 +292,8 @@ def test_version_refused(model, version):
 @mirrors("logic.common.memory.SessionMemory.__init__")
 @SETTINGS
 @given(
-    max_summary=st.integers(min_value=-3, max_value=6),
-    max_verbatim=st.integers(min_value=-2, max_value=5),
+    max_summary=st.none() | st.integers(min_value=-3, max_value=6),
+    max_verbatim=st.none() | st.integers(min_value=-2, max_value=5),
     summary=st.text(alphabet="abc", max_size=8),
     exchanges=st.lists(st.tuples(st.sampled_from(["q1", "q2"]), st.sampled_from(["a1", "a2"])),
                        max_size=6),
@@ -303,7 +303,7 @@ def test_memory_restore(model, max_summary, max_verbatim, summary, exchanges):
                            max_summary_chars=max_summary)
     lean = model("session_mem_restore", max_summary=max_summary, max_verbatim=max_verbatim,
                  summary=summary, exchanges=[list(e) for e in exchanges])
-    memory.restore(summary, exchanges)  # total since #55: a negative bound means no bound
+    memory.restore(summary, exchanges)  # total since #55; None is the default, 0 keeps none
     assert lean[0] == memory.summary
     assert lean[1] == [[e.prompt, e.answer] for e in memory.exchanges]
 

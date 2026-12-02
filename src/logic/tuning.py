@@ -151,7 +151,10 @@ class ClassifierTuning:
 
 @dataclass(frozen=True)
 class SessionTuning:
-    """Cross-turn session memory (DR-004). ``-1`` lifts either bound (DR-030)."""
+    """Cross-turn session memory (DR-004).
+
+    ``-1`` lifts either bound, and ``0`` keeps nothing (DR-030).
+    """
 
     max_history_exchanges: int = 4
     max_summary_chars: int = 2_000

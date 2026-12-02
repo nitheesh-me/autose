@@ -1,10 +1,10 @@
 {
   "summary": {
-    "claims": 550,
-    "in_scope": 476,
+    "claims": 551,
+    "in_scope": 477,
     "by_status": {
       "out-of-scope": 74,
-      "proved": 390,
+      "proved": 391,
       "refuted": 68,
       "unmodelled": 18
     },
@@ -76,7 +76,7 @@
     "functions_mirrored": 229,
     "mirrors_diff_tested": 224,
     "mirrors_total": 413,
-    "lean_theorems": 447,
+    "lean_theorems": 448,
     "sorry_free": true
   },
   "by_dr": {
@@ -195,7 +195,7 @@
       "unmodelled": 1
     },
     "DR-030": {
-      "proved": 10,
+      "proved": 11,
       "unmodelled": 1,
       "refuted": 2,
       "out-of-scope": 1
@@ -3522,6 +3522,23 @@
       "proved_by": [],
       "refuted_by": [],
       "reason": "Browser UI state rendering."
+    },
+    {
+      "id": "DR-030.c15",
+      "dr": "DR-030",
+      "kind": "bound",
+      "status": "proved",
+      "quote": "Session memory's two counts, `max_history_exchanges` and `max_summary_chars`, are the exception: their minimum is zero, since a session that remembers no exchange still works, and only leaving them unset picks the default.",
+      "python": [
+        "logic.common.memory.SessionMemory.__init__",
+        "logic.common.memory.SessionMemory.record",
+        "logic.common.memory.SessionMemory.restore"
+      ],
+      "proved_by": [
+        "AutoSE.Session.Store.zero_session_memory_keeps_nothing"
+      ],
+      "refuted_by": [],
+      "reason": ""
     },
     {
       "id": "DR-031.c1",

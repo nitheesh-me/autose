@@ -93,11 +93,12 @@ def recordAttempts (j : Json) : Except String Json := do
     ("number", toJson a.number), ("feedback", toJson a.feedback)])
 
 def sessionRecord (j : Json) : Except String Json := do
-  -- Configured values as Python receives them (ints; 0 or absent means the default), turned
-  -- into bounds exactly as `SessionMemory.__init__` does (`AutoSE.Session.Store.effective`).
-  let intD (k : String) : Int := (j.getObjValAs? Int k).toOption.getD 0
-  let cfg : SessionCfg := { maxVerbatim := AutoSE.Session.Store.effective (intD "max_verbatim") 4,
-                            maxSummary := AutoSE.Session.Store.effective (intD "max_summary") 2000,
+  -- Configured values as Python receives them (an int, or null/absent for "unset", which means
+  -- the default), turned into bounds exactly as `SessionMemory.__init__` does
+  -- (`AutoSE.Session.Store.effective`).
+  let intO (k : String) : Option Int := (j.getObjValAs? Int k).toOption
+  let cfg : SessionCfg := { maxVerbatim := AutoSE.Session.Store.effective (intO "max_verbatim") 4,
+                            maxSummary := AutoSE.Session.Store.effective (intO "max_summary") 2000,
                             compress := boolD j "compress" true }
   let outs ← (← arr j "outs").mapM fun o => return (o.getStr?).toOption
   let recs ← pairs j "records"

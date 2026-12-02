@@ -56,7 +56,10 @@ stops at a count or never stops, so a caller writes one `for` either way.
 
 Zero is treated as unlimited for a *duration* (a budget of no seconds is not a
 budget, it is a run that could never start) and clamped up to the minimum for a
-*count* (a stage allowed no attempts cannot answer).
+*count* (a stage allowed no attempts cannot answer). Session memory's two
+counts, `max_history_exchanges` and `max_summary_chars`, are the exception:
+their minimum is zero, since a session that remembers no exchange still works,
+and only leaving them unset picks the default.
 
 ### 2. The caps that decide *how long AutoSE works* default to unlimited
 

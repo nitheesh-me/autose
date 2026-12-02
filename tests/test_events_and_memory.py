@@ -204,11 +204,11 @@ def test_clearing_resets_every_counter():
 
 @pytest.mark.parametrize(
     ("configured", "kept"),
-    [(None, 4), (0, 4), (2, 2), (1, 1), (-1, 6), (-5, 6)],
+    [(None, 4), (0, 0), (2, 2), (1, 1), (-1, 6), (-5, 6)],
 )
 def test_session_memory_verbatim_bound(configured, kept):
-    """`None`/`0` keep the default of 4, a positive value is used as given, and any negative
-    means no bound (DR-030, #55)."""
+    """Unset (`None`) keeps the default of 4, `0` keeps none, a positive value is used as
+    given, and any negative means no bound (DR-030, #55)."""
     from logic.common.memory import SessionMemory
 
     memory = SessionMemory(max_verbatim=configured, compress=lambda summary, exchange: summary)
@@ -219,12 +219,31 @@ def test_session_memory_verbatim_bound(configured, kept):
 
 @pytest.mark.parametrize(
     ("configured", "length"),
-    [(None, 2_000), (0, 2_000), (1, 1), (10, 10), (-1, 2_500), (-5, 2_500)],
+    [(None, 2_000), (0, 0), (1, 1), (10, 10), (-1, 2_500), (-5, 2_500)],
 )
 def test_session_memory_summary_bound(configured, length):
-    """The summary cap follows the same rule: default, as given, or no bound for a negative."""
+    """The summary cap follows the same rule: default when unset, none at `0`, as given, or no
+    bound for a negative."""
     from logic.common.memory import SessionMemory
 
     memory = SessionMemory(max_summary_chars=configured)
     memory.restore("s" * 2_500, [])
     assert len(memory.summary) == length
+
+
+def test_session_memory_zero_keeps_nothing_and_never_summarises():
+    """`0` for both bounds keeps no exchange and no summary, and never calls the summariser,
+    whose result would be cut to nothing (#55)."""
+    from logic.common.memory import SessionMemory
+
+    calls = []
+    memory = SessionMemory(
+        max_verbatim=0,
+        max_summary_chars=0,
+        compress=lambda summary, exchange: calls.append(exchange) or "summary of earlier turns",
+    )
+    for index in range(6):
+        memory.record(f"q{index}", f"a{index}")
+    assert (memory.exchanges, memory.summary, calls) == ((), "", [])
+    assert memory.dropped == 6
+    assert memory.build_context() == []
