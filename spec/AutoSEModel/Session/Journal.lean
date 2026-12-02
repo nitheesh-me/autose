@@ -643,6 +643,18 @@ theorem undo_one_file_needs_own_bytes (turns : List TurnR) (t : Nat) (p : Path) 
     · have : revertOne c fs = .error changedDuringRun := by simp [revertOne, hres, hE]
       exact ⟨changedDuringRun, by decide +kernel, by rw [this]⟩
 
+/-- DR-061.c9 (#14): a change marked as edited during its run is refused with that reason,
+even when the file still holds exactly what the run wrote. -/
+@[dr_claim "DR-061.c9"]
+theorem undo_one_file_refuses_marked (turns : List TurnR) (t : Nat) (p : Path) (fs : FS)
+    (r : TurnR) (c : FileChange) (hr : turns[t]? = some r)
+    (hc : r.changes.find? (·.path == p) = some c) (hres : c.restorable = true)
+    (hm : c.editedOutside = true) (hl : laterChange turns t p = none) :
+    undoFile turns t p fs = .skipped p changedDuringRun := by
+  rw [undoFile_eq turns t p fs r c hr hc hl]
+  have : revertOne c fs = .error changedDuringRun := by simp [revertOne, hres, hm]
+  rw [this]
+
 /-- DR-061.c3 and c4: a later run whose record still holds a change to the file comes first,
 the reason names it, and this holds whatever bytes the file has now. -/
 @[dr_claim "DR-061.c3" "DR-061.c4"]
