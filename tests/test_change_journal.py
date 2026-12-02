@@ -5,6 +5,7 @@ from __future__ import annotations
 import pytest
 
 from logic.common.changes import (
+    CHANGED_DURING_RUN,
     ChangeJournal,
     FileChange,
     track_changes,
@@ -216,6 +217,76 @@ def test_undo_refuses_a_file_that_changed_since_autose_wrote_it(journal, workspa
     assert report.restored == ()
     assert report.skipped == (("m.py", "it has changed since AutoSE wrote it"),)
     assert target.read_text(encoding="utf-8") == "the user edited it afterwards\n"
+
+
+def test_undo_leaves_alone_a_file_edited_between_two_autose_writes(journal, workspace):
+    """DR-024, #14: an edit made mid-turn is not erased by undoing the turn.
+
+    The journal holds one change per file, from the turn's start to its last
+    write. If someone edits the file between two of AutoSE's writes, putting
+    the turn's start back would erase their edit, so undo skips it and says why.
+    """
+    target = workspace.root / "u.txt"
+    target.write_text("X", encoding="utf-8", newline="")
+    handler = _write(journal, workspace)
+    handler("u.txt", "Y", workspace=workspace)
+    target.write_text("U", encoding="utf-8", newline="")  # the person's edit
+    handler("u.txt", "Z", workspace=workspace)
+
+    (change,) = journal.changes
+    assert (change.before, change.after) == (b"X", b"Z")
+    assert change.edited_outside and change.restorable
+    assert change.stats == (1, 1)  # still shown as a diff
+
+    report = journal.revert()
+
+    assert report.restored == ()
+    assert report.skipped == (("u.txt", CHANGED_DURING_RUN),)
+    assert not report.complete
+    assert target.read_text(encoding="utf-8") == "Z"
+    assert journal.paths == ("u.txt",)
+
+
+def test_a_mid_turn_edit_stays_flagged_through_later_writes(journal, workspace):
+    target = workspace.root / "u.txt"
+    target.write_text("X", encoding="utf-8", newline="")
+    handler = _write(journal, workspace)
+    handler("u.txt", "Y", workspace=workspace)
+    target.write_text("U", encoding="utf-8", newline="")
+    handler("u.txt", "Z", workspace=workspace)
+    handler("u.txt", "W", workspace=workspace)  # a clean write on top
+
+    (change,) = journal.changes
+    assert change.edited_outside
+    assert journal.revert().skipped == (("u.txt", CHANGED_DURING_RUN),)
+
+
+def test_a_mid_turn_edit_survives_rebuilding_the_journal(journal, workspace):
+    """Undo after the run ends rebuilds the journal from the turn's record."""
+    target = workspace.root / "u.txt"
+    target.write_text("X", encoding="utf-8", newline="")
+    handler = _write(journal, workspace)
+    handler("u.txt", "Y", workspace=workspace)
+    target.write_text("U", encoding="utf-8", newline="")
+    handler("u.txt", "Z", workspace=workspace)
+
+    report = ChangeJournal.from_changes(workspace, journal.changes).revert()
+
+    assert report.skipped == (("u.txt", CHANGED_DURING_RUN),)
+    assert target.read_text(encoding="utf-8") == "Z"
+
+
+def test_writes_with_nothing_in_between_are_not_flagged(journal, workspace):
+    target = workspace.root / "m.py"
+    target.write_text("one\n", encoding="utf-8", newline="")
+    handler = _write(journal, workspace)
+    handler("m.py", "two\n", workspace=workspace)
+    handler("m.py", "three\n", workspace=workspace)
+
+    (change,) = journal.changes
+    assert not change.edited_outside
+    assert journal.revert().restored == ("m.py",)
+    assert target.read_text(encoding="utf-8") == "one\n"
 
 
 def test_undo_will_not_restore_a_file_it_could_not_snapshot(workspace):

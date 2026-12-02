@@ -5,7 +5,7 @@ from __future__ import annotations
 import pytest
 
 from logic.common.approval import ApprovalPolicy
-from logic.common.changes import FileChange
+from logic.common.changes import CHANGED_DURING_RUN, FileChange
 from logic.common.events import RecordingEventSink
 from logic.common.workspace import Workspace
 from logic.inference.catalog import ModelInfo
@@ -435,6 +435,21 @@ def test_a_change_whose_content_was_not_stored_is_refused_with_its_reason(
         ("a.py", "its contents were too large to store with the session"),
     )
     assert (tmp_path / "a.py").read_text(encoding="utf-8") == "a = 2\n"
+
+
+def test_a_change_edited_during_its_run_is_refused_by_both_undos(scripted, tmp_path):
+    """DR-061, DR-024 (#14): the file holds what the run wrote, but something else
+    edited it between two of the run's writes, so neither undo puts it back."""
+    (tmp_path / "u.txt").write_bytes(b"Z")
+    change = FileChange(path="u.txt", before=b"X", after=b"Z", edited_outside=True)
+    session = _with_change(scripted, tmp_path, change)
+
+    one = session.undo_file(0, "u.txt")
+    whole = session.undo_last_change()
+
+    assert one.skipped == (("u.txt", CHANGED_DURING_RUN),)
+    assert whole is not None and whole.skipped == (("u.txt", CHANGED_DURING_RUN),)
+    assert (tmp_path / "u.txt").read_bytes() == b"Z"
 
 
 def test_a_whole_run_undo_afterwards_passes_the_undone_file_by(scripted, tmp_path):

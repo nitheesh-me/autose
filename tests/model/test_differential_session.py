@@ -84,11 +84,13 @@ def test_record(model, tmp_path_factory, steps, max_files):
                  steps=[[p, _bytes(b), _bytes(a), r] for p, b, a, r in steps])
     assert lean["overflowed"] == journal.overflowed
     assert lean["changes"] == [
-        [c.path, _bytes(c.before), _bytes(c.after), c.restorable, c.reason] for c in journal.changes
+        [c.path, _bytes(c.before), _bytes(c.after), c.restorable, c.reason, c.edited_outside]
+        for c in journal.changes
     ]
 
 
-CHANGE = st.tuples(CONTENT, CONTENT, st.booleans(), st.sampled_from(["", "too big"]))
+CHANGE = st.tuples(CONTENT, CONTENT, st.booleans(), st.sampled_from(["", "too big"]),
+                   st.booleans())
 
 
 def _write(root: Path, fs: dict[str, bytes | None]) -> None:
@@ -116,13 +118,14 @@ def _read(root: Path, paths) -> dict[str, list[int] | None]:
 def test_revert(model, tmp_path_factory, entries, fs):
     root = tmp_path_factory.mktemp("ws")
     _write(root, fs)
-    changes = tuple(FileChange(path=p, before=b, after=a, restorable=r, reason=why)
-                    for p, (b, a, r, why) in entries.items())
+    changes = tuple(FileChange(path=p, before=b, after=a, restorable=r, reason=why,
+                               edited_outside=out)
+                    for p, (b, a, r, why, out) in entries.items())
     journal = ChangeJournal.from_changes(Workspace(root), changes)
     report = journal.revert()
     lean = model("session_revert",
-                 changes=[[c.path, _bytes(c.before), _bytes(c.after), c.restorable, c.reason]
-                          for c in changes],
+                 changes=[[c.path, _bytes(c.before), _bytes(c.after), c.restorable, c.reason,
+                           c.edited_outside] for c in changes],
                  fs={p: _bytes(c) for p, c in fs.items()})
     assert lean["restored"] == list(report.restored)
     assert lean["skipped"] == [list(item) for item in report.skipped]
@@ -158,8 +161,9 @@ def test_undo_file(model, tmp_path_factory, turns, index, path, fs):
     _write(root, fs)
 
     def change(p, entry):
-        b, a, r, why = entry
-        return FileChange(path=p, before=b, after=a, restorable=r, reason=why)
+        b, a, r, why, out = entry
+        return FileChange(path=p, before=b, after=a, restorable=r, reason=why,
+                          edited_outside=out)
 
     records = [
         Turn(prompt="p", answer="", tier="spark",
@@ -175,7 +179,8 @@ def test_undo_file(model, tmp_path_factory, turns, index, path, fs):
         kind, report = "lookup", None
 
     def enc(c):
-        return [c.path, _bytes(c.before), _bytes(c.after), c.restorable, c.reason]
+        return [c.path, _bytes(c.before), _bytes(c.after), c.restorable, c.reason,
+                c.edited_outside]
 
     lean = model("session_undo_file", turn=index, path=path, paths=["a", "b"],
                  fs={p: _bytes(c) for p, c in fs.items()},

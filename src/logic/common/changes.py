@@ -24,7 +24,10 @@ Three properties are load-bearing:
 * **Revert verifies before it writes.** A file whose current content is no
   longer what the journal last wrote has been touched by someone else — the
   user, a formatter, a build. Restoring over that would destroy work AutoSE
-  never made, so it is skipped and reported instead.
+  never made, so it is skipped and reported instead. The same holds for a
+  file touched *between* two of the run's own writes: the second write finds
+  it no longer saying what the journal last recorded, and the change is
+  marked so undo skips it rather than restoring the original over that edit.
 * **Bounded, and honest when it hits a bound.** A file too large to snapshot
   is recorded as changed but explicitly *not* restorable, rather than being
   silently held in memory or silently forgotten.
@@ -50,6 +53,7 @@ __all__ = [
     "DEFAULT_MAX_TRACKED_FILES",
     "track_changes",
     "CHANGED_SINCE",
+    "CHANGED_DURING_RUN",
 ]
 
 #: Largest file either side of a change that is held in memory for undo. A
@@ -70,6 +74,14 @@ _ERROR_PREFIX = "Error:"
 #: DR-061's one-file undo — can say so instead of this general reason.
 CHANGED_SINCE = "it has changed since AutoSE wrote it"
 
+#: Why a revert left a file alone: something other than the file tools changed
+#: it between two of the run's writes, so its ``before`` predates that edit and
+#: putting it back would throw the edit away (DR-024).
+CHANGED_DURING_RUN = (
+    "it was also changed outside AutoSE's file tools during the run, "
+    "and putting it back would lose that change"
+)
+
 
 @dataclass(frozen=True)
 class FileChange:
@@ -87,6 +99,10 @@ class FileChange:
     restorable: bool = True
     #: Why it is not restorable, when it is not.
     reason: str = ""
+    #: True when something other than the file tools changed the file between
+    #: two of the run's writes to it. Both halves are still held, so it still
+    #: diffs, but undo skips it: ``before`` predates that edit (DR-024).
+    edited_outside: bool = False
 
     @property
     def kind(self) -> str:
@@ -299,6 +315,12 @@ class ChangeJournal:
             # Edited back to exactly where it started: no net change remains.
             del self._changes[display]
             return
+        # The file should still say what this journal last recorded. If it
+        # does not, something else wrote it in between — the user, a command,
+        # a formatter — and undoing to the original would erase that write.
+        edited_outside = existing.edited_outside or (
+            combined_restorable and before != existing.after
+        )
         self._changes[display] = FileChange(
             path=display,
             before=existing.before,
@@ -306,6 +328,7 @@ class ChangeJournal:
             tool=tool or existing.tool,
             restorable=combined_restorable,
             reason="" if combined_restorable else self._too_large_reason(),
+            edited_outside=edited_outside,
         )
 
     # -- undo ---------------------------------------------------------------
@@ -342,6 +365,8 @@ class ChangeJournal:
         """Restore one file. Returns ``None`` on success, else why it was skipped."""
         if not change.restorable:
             return change.reason or "its contents were too large to keep for undo"
+        if change.edited_outside:
+            return CHANGED_DURING_RUN
         try:
             target = self._workspace.resolve(change.path)
         except WorkspaceEscapeError:
