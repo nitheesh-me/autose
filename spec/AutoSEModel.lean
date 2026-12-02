@@ -68,3 +68,6 @@ import AutoSEModel.Session.Limits
 import AutoSEModel.Session.Steps
 import AutoSEModel.Session.Queue
 import AutoSEModel.Session.FollowUps
+import AutoSEModel.Web.Labels
+import AutoSEModel.Web.Fetch
+import AutoSEModel.Web.FetchClaims
