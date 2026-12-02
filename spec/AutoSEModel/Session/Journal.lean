@@ -308,7 +308,7 @@ theorem back_to_start_leaves_nothing (j : Journal) (p : Path) (c₀ : Content)
 coalesces onto a change already marked) leaves a change that is marked, or not restorable. -/
 theorem record_marks_mid_turn_edit (j : Journal) (p : Path) (e : FileChange) (b a : Content)
     (r : Bool) (he : j.find? p = some e)
-    (hmid : e.editedOutside = true ∨ (e.restorable = true ∧ r = true ∧ e.after ≠ b))
+    (hmid : e.editedOutside = true ∨ e.after ≠ b)
     (c : FileChange) (hc : (record j p b a r).find? p = some c) :
     c.editedOutside = true ∨ c.restorable = false := by
   simp only [Journal.find?] at he hc
@@ -318,10 +318,10 @@ theorem record_marks_mid_turn_edit (j : Journal) (p : Path) (e : FileChange) (b 
   · rw [find_delAt] at hc; cases hc
   · rw [find_setAt he rfl] at hc
     cases hc
-    rcases hmid with h | ⟨h1, h2, h3⟩
+    rcases hmid with h | h3
     · simp [h]
     · have : (e.after != b) = true := by simpa using h3
-      simp [h1, h2, this]
+      cases e.restorable <;> cases r <;> simp [this]
 
 /-- …and undo skips such a change, saying why: it never puts `before` back over the edit. -/
 theorem revertOne_skips_marked (c : FileChange) (fs : FS)
@@ -336,7 +336,7 @@ and leaves Z in place. Before the fix it restored X, erasing U. -/
 @[dr_claim "DR-024.c7" "DR-024.c13"]
 theorem mid_turn_edit_not_overwritten (j : Journal) (p : Path) (e : FileChange)
     (b a : Content) (r : Bool) (he : j.find? p = some e)
-    (hmid : e.editedOutside = true ∨ (e.restorable = true ∧ r = true ∧ e.after ≠ b))
+    (hmid : e.editedOutside = true ∨ e.after ≠ b)
     (c : FileChange) (hc : (record j p b a r).find? p = some c) (fs : FS) :
     ∃ why, revertOne c fs = .error why ∧ (c.restorable = true → why = changedDuringRun) := by
   have hm := record_marks_mid_turn_edit j p e b a r he hmid c hc

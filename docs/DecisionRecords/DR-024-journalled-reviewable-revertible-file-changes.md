@@ -89,7 +89,9 @@ Five edits to one file coalesce into one change whose `before` is what the
 file said when the turn started and whose `after` is its current content. Undo
 therefore restores the original rather than the fourth intermediate state, and
 the diff shows the net effect rather than a replay. A file edited back to
-exactly where it started leaves no change at all.
+exactly where it started leaves no change at all. (Amended 2026-12-02: a file
+something else edited between two of the turn's writes is not restored; see
+"Undo verifies before it writes".)
 
 ### Undo verifies before it writes
 

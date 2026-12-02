@@ -13,6 +13,7 @@ import urllib.error
 
 import pytest
 
+from logic.common.changes import ChangeJournal
 from logic.common.context import ContextBudget
 from logic.common.tools.editing import edit_file
 from logic.common.workspace import Workspace
@@ -72,6 +73,24 @@ def test_overlapping_old_str_is_ambiguous(tmp_path):
     result = edit_file("a.txt", [{"old_str": "}\n}", "new_str": "X"}], workspace=Workspace(tmp_path))
     assert result.startswith("Error")
     assert (tmp_path / "a.txt").read_text() == "}\n}\n}"
+
+
+def test_undo_never_overwrites_a_mid_turn_edit(tmp_path):
+    """DR-024.c7, fixed by nitheesh-me/autose#14 — `AutoSE.Session.Journal.mid_turn_edit_not_overwritten`."""
+    path = tmp_path / "u.txt"
+    path.write_text("X")
+    journal = ChangeJournal(Workspace(tmp_path))
+
+    def write(target: str, content: str, workspace=None) -> str:
+        (tmp_path / target).write_text(content)
+        return "Wrote"
+
+    observed = journal.observe(write, tool="write_file")
+    observed("u.txt", "Y")
+    path.write_text("U")  # the person edits the file while the turn runs
+    observed("u.txt", "Z")
+    journal.revert()
+    assert path.read_text() == "U"
 
 
 @finding("#13")

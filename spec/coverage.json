@@ -2672,9 +2672,7 @@
       "quote": "If a file tool finds a file no longer holding what the journal last recorded for it, something else changed it in between, and undo skips that file and says why, since putting back what it said when the turn started would also discard that change.",
       "python": [
         "logic.common.changes.ChangeJournal.record",
-        "logic.common.changes.ChangeJournal._revert_one",
-        "logic.persistence._change_to_dict",
-        "logic.persistence._change_from_dict"
+        "logic.common.changes.ChangeJournal._revert_one"
       ],
       "proved_by": [
         "AutoSE.Session.Journal.mid_turn_edit_not_overwritten"

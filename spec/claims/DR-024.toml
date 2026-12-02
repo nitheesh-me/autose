@@ -105,4 +105,4 @@ quote = 'If a file tool finds a file no longer holding what the journal last rec
 kind = "safety"
 scope = "model"
 reason = ""
-python = ["logic.common.changes.ChangeJournal.record", "logic.common.changes.ChangeJournal._revert_one", "logic.persistence._change_to_dict", "logic.persistence._change_from_dict"]
+python = ["logic.common.changes.ChangeJournal.record", "logic.common.changes.ChangeJournal._revert_one"]

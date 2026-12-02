@@ -3,7 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-10-18
 - **Decision owners:** AutoSE maintainers
-- **Scope:** `Session.undo_file` in `src/logic/session.py`; `CHANGED_SINCE` in `src/logic/common/changes.py`; `SessionBridge.undo_file` and the `undone` list of `SessionBridge.changes` in `src/gui/bridge.py`; `POST /api/undo` in `src/gui/server.py`; "Undo this file" in `src/gui/static/` (diff viewer, Changes tab, a finished run's files table). **Extends DR-024 and DR-040.** The whole-run undo is unchanged. **Amended 2026-12-02: a change edited by something else during its run is refused (#14).**
+- **Scope:** `Session.undo_file` in `src/logic/session.py`; `CHANGED_SINCE` and `CHANGED_DURING_RUN` in `src/logic/common/changes.py`; `SessionBridge.undo_file` and the `undone` list of `SessionBridge.changes` in `src/gui/bridge.py`; `POST /api/undo` in `src/gui/server.py`; "Undo this file" in `src/gui/static/` (diff viewer, Changes tab, a finished run's files table). **Extends DR-024 and DR-040.** The whole-run undo is unchanged. **Amended 2026-12-02: a change edited by something else during its run is refused (#14).**
 
 ## Context
 
