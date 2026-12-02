@@ -42,3 +42,11 @@ kind = "bound"
 scope = "out-of-scope"
 reason = "Behaviour of the external urllib runtime."
 python = []
+
+[[claim]]
+id = "DR-023.c6"
+quote = "A public URL can no longer be used to reach a private address by redirection"
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.tools.web._refuse_non_public_url", "logic.common.tools.web._GuardedRedirectHandler.redirect_request", "logic.common.tools.web.fetch_url"]

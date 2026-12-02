@@ -90,6 +90,40 @@ def sessOptInt (j : Json) (k : String) : Except String (Option Int) :=
   | .ok Json.null | .error _ => pure none
   | .ok v => do pure (some (← fromJson? (α := Int) v))
 
+/-- An address `[name, parses, is_global]`. -/
+def webAddr (a : Json) : Except String Web.Fetch.Addr := do
+  pure ⟨← sessAt a 0, ← sessAt a 1, ← sessAt a 2⟩
+
+/-- A DNS answer: `null` for `gaierror`, else a list of addresses. -/
+def webAnswer (a : Json) : Except String (Option (List Web.Fetch.Addr)) :=
+  match a with
+  | Json.null => pure none
+  | _ => do pure (some (← (← fromJson? (α := Array Json) a).toList.mapM webAddr))
+
+def webEntry (e : Json) : Except String (String × Option (List Web.Fetch.Addr)) := do
+  pure (← sessAt e 0, ← webAnswer (← e.getArrVal? 1))
+
+def webResp (r : Json) : Except String Web.Fetch.Resp := do
+  match ← sessAt (α := String) r 0 with
+  | "page" => pure .page
+  | "redirect" => pure (.redirect (← sessAt (α := String) r 1).toList)
+  | "status" => pure (.status (← sessAt r 1))
+  | _ => pure .down
+
+def webRefusalJson : Option Web.Fetch.Refusal → Json
+  | none => Json.null
+  | some .notHttp => toJson ["not_http"]
+  | some (.unresolved h) => toJson ["unresolved", h]
+  | some (.nonPublic h) => toJson ["non_public", h]
+
+def webOutJson : Web.Fetch.Out → Json
+  | .refused r => Json.arr #[toJson "refused", webRefusalJson (some r)]
+  | .blocked r => Json.arr #[toJson "blocked", webRefusalJson (some r)]
+  | .httpError c => Json.arr #[toJson "http", toJson c]
+  | .unreachable => toJson ["unreachable"]
+  | .page => toJson ["page"]
+  | .emptyQuery => toJson ["empty_query"]
+
 def eval (j : Json) : Except String Json := do
   match ← getStr j "fn" with
   | "ratchet" =>
@@ -446,6 +480,28 @@ def eval (j : Json) : Except String Json := do
       proposes := ← t.getObjValAs? Bool "proposes", mentioned := ← pairs "mentioned",
       functions := ← pairs "functions" }
     return Json.arr ((Session.FollowUps.suggest tf).toArray.map fun (l, p) => toJson #[l, p])
+  | "web_refuse" =>
+    let table ← (← j.getObjValAs? (Array Json) "table").toList.mapM webEntry
+    let resolve := fun h => ((table.find? (·.1 == h)).map (·.2)).getD none
+    return webRefusalJson (Web.Fetch.refuse resolve (← getStr j "url").toList)
+  | "web_fetch" | "web_search" =>
+    let answers ← (← j.getObjValAs? (Array Json) "answers").toList.mapM webAnswer
+    let serve ← (← j.getObjValAs? (Array Json) "serve").toList.mapM fun e => do
+      pure ((← sessAt (α := Nat) e 0), ← webResp (← e.getArrVal? 1))
+    let w : Web.Fetch.World := {
+      dns := fun t _ => (answers[t]?).getD none
+      connHost := fun u => (Web.Fetch.hostOf u).getD ""
+      serve := fun a _ => ((serve.find? (·.1 == a.name)).map (·.2)).getD .down }
+    let r ← if (← getStr j "fn") == "web_fetch" then
+        pure (Web.Fetch.fetchUrl w (← getStr j "url").toList)
+      else pure (Web.Fetch.webSearch w (← getStr j "query").toList (← getStr j "quoted").toList)
+    return Json.mkObj [("out", webOutJson r.1),
+      ("connects", toJson (r.2.filterMap fun | .connect _ a => some a.name | _ => none))]
+  | "web_facts" =>
+    return Json.mkObj [
+      ("tools", Json.arr (Web.Fetch.toolFacts.toArray.map fun (n, o, ex) =>
+        Json.arr #[toJson n, toJson o, toJson ex])),
+      ("handlers", toJson Web.Fetch.openerHandlers)]
   | other => throw s!"unknown fn {other}"
 
 partial def loop (stdin : IO.FS.Stream) (stdout : IO.FS.Stream) : IO Unit := do
