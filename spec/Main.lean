@@ -444,8 +444,8 @@ def eval (j : Json) : Except String Json := do
     let ex ← (← j.getObjValAs? (Array (Array String)) "exchanges").toList.mapM fun a =>
       pure (a[0]!, a[1]!)
     let (s, xs) := Session.Store.memRestore
-      (Session.Store.effective (← j.getObjValAs? Int "max_summary") 2000)
-      (Session.Store.effective (← j.getObjValAs? Int "max_verbatim") 4)
+      (Session.Store.effective (j.getObjValAs? Int "max_summary").toOption 2000)
+      (Session.Store.effective (j.getObjValAs? Int "max_verbatim").toOption 4)
       (← getStr j "summary").toList ex
     return Json.arr #[toJson (String.ofList s), Json.arr (xs.toArray.map fun (a, b) => toJson #[a, b])]
   | "session_prune" =>

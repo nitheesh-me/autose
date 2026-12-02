@@ -323,7 +323,8 @@ def test_record_attempts(model, steps):
 @given(records=st.lists(st.tuples(st.sampled_from(["p", "q"]), st.sampled_from(["a", ""])),
                         max_size=6),
        outs=st.lists(st.one_of(st.none(), st.sampled_from(["s", " s2 ", ""])), max_size=6),
-       max_verbatim=st.integers(-2, 3), max_summary=st.integers(-2, 3), compress=st.booleans())
+       max_verbatim=st.none() | st.integers(-2, 3), max_summary=st.none() | st.integers(-2, 3),
+       compress=st.booleans())
 def test_session_record(model, records, outs, max_verbatim, max_summary, compress):
     pending = list(outs)
 
