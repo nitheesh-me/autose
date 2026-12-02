@@ -238,8 +238,8 @@ class SessionMemory:
 
     Both bounds accept ``-1`` (any negative) for "no bound", as every cap does
     under DR-030: a repo that opts in keeps its whole history verbatim. ``0``
-    keeps nothing (no verbatim exchange, or no summary); leaving a bound unset
-    keeps the default.
+    keeps no verbatim exchange (each is folded into the summary at once), or no
+    summary; both at ``0`` keep nothing. Leaving a bound unset keeps the default.
 
     Keeps the last few ``(prompt, answer)`` exchanges verbatim, plus one
     rolling summary of everything older. It never sees a raw tool-call

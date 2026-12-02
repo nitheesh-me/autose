@@ -3,7 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-08-31
 - **Decision owners:** AutoSE maintainers
-- **Scope:** `src/logic/limits.py`, `src/logic/common/cancel.py`, `src/logic/tuning.py`, the agent loop, the staged runner, and every Adapter. **Amends DR-009 — the mechanism stands, the defaults invert. Does not supersede it.**
+- **Scope:** `src/logic/limits.py`, `src/logic/common/cancel.py`, `src/logic/tuning.py`, the agent loop, the staged runner, and every Adapter. **Amends DR-009 — the mechanism stands, the defaults invert. Does not supersede it.** **Amended 2026-12-02: session memory's two counts take `0` literally (§1).**
 
 ## Context
 
@@ -56,10 +56,10 @@ stops at a count or never stops, so a caller writes one `for` either way.
 
 Zero is treated as unlimited for a *duration* (a budget of no seconds is not a
 budget, it is a run that could never start) and clamped up to the minimum for a
-*count* (a stage allowed no attempts cannot answer). Session memory's two
-counts, `max_history_exchanges` and `max_summary_chars`, are the exception:
-their minimum is zero, since a session that remembers no exchange still works,
-and only leaving them unset picks the default.
+*count* (a stage allowed no attempts cannot answer). **Amended (2026-12-02):**
+Session memory's two counts, `max_history_exchanges` and `max_summary_chars`,
+are the exception: their minimum is zero, since a session that remembers no
+exchange still works, and only leaving them unset picks the default.
 
 ### 2. The caps that decide *how long AutoSE works* default to unlimited
 

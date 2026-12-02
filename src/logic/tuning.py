@@ -153,7 +153,8 @@ class ClassifierTuning:
 class SessionTuning:
     """Cross-turn session memory (DR-004).
 
-    ``-1`` lifts either bound, and ``0`` keeps nothing (DR-030).
+    ``-1`` lifts either bound (DR-030). ``0`` keeps no verbatim exchange (each is
+    folded into the summary at once) or no summary; both at ``0`` keep nothing.
     """
 
     max_history_exchanges: int = 4
