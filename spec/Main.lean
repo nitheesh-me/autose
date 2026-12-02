@@ -443,14 +443,11 @@ def eval (j : Json) : Except String Json := do
   | "session_mem_restore" =>
     let ex ← (← j.getObjValAs? (Array (Array String)) "exchanges").toList.mapM fun a =>
       pure (a[0]!, a[1]!)
-    let r := Session.Store.memRestore
+    let (s, xs) := Session.Store.memRestore
       (Session.Store.effective (← j.getObjValAs? Int "max_summary") 2000)
       (Session.Store.effective (← j.getObjValAs? Int "max_verbatim") 4)
       (← getStr j "summary").toList ex
-    return match r with
-      | none => Json.null
-      | some (s, xs) =>
-        Json.arr #[toJson (String.ofList s), Json.arr (xs.toArray.map fun (a, b) => toJson #[a, b])]
+    return Json.arr #[toJson (String.ofList s), Json.arr (xs.toArray.map fun (a, b) => toJson #[a, b])]
   | "session_prune" =>
     let mt ← j.getObjValAs? (Array Nat) "mtimes"
     let kept := Session.Store.prune (fun i => mt[i]!) (← j.getObjValAs? Nat "cap") (List.range mt.size)

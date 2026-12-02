@@ -20,7 +20,7 @@ from logic.persistence import SessionRecord, SessionStoreError, TurnRecord
 from logic.session import Turn
 
 #: Where each finding is reported (an issue, or a private security advisory).
-REPORTS = {1: 'nitheesh-me/autose#50', 2: 'nitheesh-me/autose#51', 3: 'nitheesh-me/autose#52', 4: 'nitheesh-me/autose#53', 5: 'nitheesh-me/autose#54', 6: 'nitheesh-me/autose#55', 7: 'nitheesh-me/autose#56'}
+REPORTS = {1: 'nitheesh-me/autose#50', 2: 'nitheesh-me/autose#51', 3: 'nitheesh-me/autose#52', 4: 'nitheesh-me/autose#53', 5: 'nitheesh-me/autose#54', 7: 'nitheesh-me/autose#56'}
 
 
 def finding(n: int):
@@ -102,9 +102,8 @@ def test_undone_content_is_capped():
     )
 
 
-@finding(6)
 def test_minus_one_session_history_means_no_limit():
-    """DR-030.c7 — `AutoSE.Session.Store.minus_one_session_memory_raises`."""
+    """DR-030.c7, fixed by nitheesh-me/autose#55: `-1` means no bound, as DR-030 says."""
     memory = SessionMemory(compress=lambda summary, exchange: summary, max_verbatim=-1,
                            max_summary_chars=-1)
     memory.record("q", "a")

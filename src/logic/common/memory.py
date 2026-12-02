@@ -19,6 +19,8 @@ from __future__ import annotations
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 
+from ..limits import count_limit
+
 __all__ = ["AgentMemory", "RequestMemory", "SessionMemory", "Exchange"]
 
 
@@ -259,8 +261,14 @@ class SessionMemory:
         max_summary_chars: int | None = None,
         compress: Callable[[str, str], str] | None = None,
     ) -> None:
-        self._max_verbatim = max_verbatim or self.MAX_VERBATIM_EXCHANGES
-        self._max_summary_chars = max_summary_chars or self.MAX_SUMMARY_CHARS
+        # DR-030: -1 (any negative) means no bound, and is normalised to
+        # `None` here; `None` or 0 keep the defaults, as they always have.
+        self._max_verbatim: int | None = (
+            count_limit(max_verbatim) if max_verbatim else self.MAX_VERBATIM_EXCHANGES
+        )
+        self._max_summary_chars: int | None = (
+            count_limit(max_summary_chars) if max_summary_chars else self.MAX_SUMMARY_CHARS
+        )
         #: Strategy seam: how older history is condensed. ``None`` means no
         #: summariser is attached, and overflow is dropped rather than summarised.
         self._compress = compress
@@ -301,15 +309,19 @@ class SessionMemory:
         # Drop, do not compress: these are already-summarised leftovers, and
         # paying for a compression call at resume time would make opening an
         # old session cost an inference request.
-        while len(self._exchanges) > self._max_verbatim:
+        while self._over_verbatim():
             self._exchanges.pop(0)
             self.dropped += 1
 
     def record(self, prompt: str, answer: str) -> None:
         """Promote one completed request's final pair, then re-bound."""
         self._exchanges.append(Exchange(prompt=prompt, answer=answer))
-        while len(self._exchanges) > self._max_verbatim:
+        while self._over_verbatim():
             self._absorb(self._exchanges.pop(0))
+
+    def _over_verbatim(self) -> bool:
+        """More exchanges are held than the verbatim bound allows (never, when unbounded)."""
+        return self._max_verbatim is not None and len(self._exchanges) > self._max_verbatim
 
     def build_context(self) -> list[dict]:
         """Render history as messages for a stage prompt.

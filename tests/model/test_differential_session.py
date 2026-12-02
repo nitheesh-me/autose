@@ -303,11 +303,7 @@ def test_memory_restore(model, max_summary, max_verbatim, summary, exchanges):
                            max_summary_chars=max_summary)
     lean = model("session_mem_restore", max_summary=max_summary, max_verbatim=max_verbatim,
                  summary=summary, exchanges=[list(e) for e in exchanges])
-    try:
-        memory.restore(summary, exchanges)
-    except IndexError:
-        assert lean is None
-        return
+    memory.restore(summary, exchanges)  # total since #55: a negative bound means no bound
     assert lean[0] == memory.summary
     assert lean[1] == [[e.prompt, e.answer] for e in memory.exchanges]
 

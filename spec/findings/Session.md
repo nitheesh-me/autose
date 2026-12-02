@@ -117,7 +117,7 @@ output shown is what it printed.
 - Fix: run `undone` through the same per-file and per-session budget (or drop its content
   entirely: nothing restores from `undone`).
 
-## Session-6: `max_history_exchanges: -1` makes every completed turn raise
+## Session-6: `max_history_exchanges: -1` makes every completed turn raise (fixed, #55)
 
 - Claim: DR-030.c7, "The context budget (DR-010/DR-022), tool-output bounding (DR-011),
   session memory (DR-004) and `command_timeout_seconds` are unchanged, and each accepts `-1`
