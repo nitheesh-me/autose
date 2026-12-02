@@ -323,8 +323,9 @@ def test_record_attempts(model, steps):
 @given(records=st.lists(st.tuples(st.sampled_from(["p", "q"]), st.sampled_from(["a", ""])),
                         max_size=6),
        outs=st.lists(st.one_of(st.none(), st.sampled_from(["s", " s2 ", ""])), max_size=6),
-       max_verbatim=st.integers(1, 3), compress=st.booleans())
-def test_session_record(model, records, outs, max_verbatim, compress):
+       max_verbatim=st.none() | st.integers(-2, 3), max_summary=st.none() | st.integers(-2, 3),
+       compress=st.booleans())
+def test_session_record(model, records, outs, max_verbatim, max_summary, compress):
     pending = list(outs)
 
     def summarise(_summary, _exchange):
@@ -333,11 +334,12 @@ def test_session_record(model, records, outs, max_verbatim, compress):
             raise RuntimeError("summariser failed")
         return out
 
-    memory = SessionMemory(max_verbatim=max_verbatim, compress=summarise if compress else None)
+    memory = SessionMemory(max_verbatim=max_verbatim, max_summary_chars=max_summary,
+                           compress=summarise if compress else None)
     for prompt, answer in records:
         memory.record(prompt, answer)
     lean = model("agentloop_session_record", records=[list(r) for r in records], outs=outs,
-                 max_verbatim=max_verbatim, compress=compress)
+                 max_verbatim=max_verbatim, max_summary=max_summary, compress=compress)
     assert lean["exchanges"] == [[e.prompt, e.answer] for e in memory.exchanges]
     assert lean["summary"] == memory.summary
     assert (lean["dropped"], lean["failures"]) == (memory.dropped, memory.compression_failures)

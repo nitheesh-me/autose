@@ -14,6 +14,7 @@ File-system effects are explicit steps; mtimes are numbers.
 -/
 import AutoSEModel.Trace
 import AutoSEModel.Outcome
+import AutoSEModel.AgentLoop.Memory
 
 namespace AutoSE.Session.Store
 
@@ -445,65 +446,106 @@ theorem prune_keeps_most_recent {α : Type} (mtime : α → Nat) (cap : Nat) (fi
   · simp only [prune, pruned, List.take_append_drop]
     exact (List.mergeSort_perm files _).mem_iff.symm
 
-/-! ### Restoring session memory (DR-026.c15) and its `-1` (DR-030.c7) -/
+/-! ### Restoring session memory (DR-026.c15); `-1` as no bound (DR-030.c1, #55) and `0` taken
+literally (DR-030.c15, #55) -/
 
-/-- Python's `s[:m]`. -/
-def sliceTo {β : Type} (s : List β) (m : Int) : List β :=
-  if m ≥ 0 then s.take m.toNat else s.take (s.length - (-m).toNat)
+/-- Python's `s[:m]`, where `none` (no bound) keeps everything. -/
+def sliceTo {β : Type} (s : List β) : Option Nat → List β
+  | none => s
+  | some k => s.take k
 
-/-- `SessionMemory.__init__`: `max_verbatim or 4`, `max_summary_chars or 2000`. -/
+/-- `SessionMemory.__init__` (fixed in #55): `DEFAULT if v is None else count_limit(v, minimum=0)`.
+Unset (`none`) keeps the default, any negative is DR-030's "no limit" (`none`), and zero or a
+positive value is used as given. -/
 @[py_mirror "logic.common.memory.SessionMemory.__init__"]
-def effective (configured default : Int) : Int := if configured = 0 then default else configured
+def effective : Option Int → Nat → Option Nat
+  | none, default => some default
+  | some c, _ => if c < 0 then none else some c.toNat
 
-/-- `while len(exchanges) > max_verbatim: pop(0)`: `none` is the `IndexError` a negative bound
-raises once the list is empty (`len(...) > -1` holds for every list). -/
-def keepNewest {β : Type} (xs : List β) (m : Int) : Option (List β) :=
-  if m ≥ 0 then some (xs.drop (xs.length - m.toNat)) else none
+/-- `while self._over_verbatim(): pop(0)`: keep the newest `k`, or everything when unbounded. -/
+def keepNewest {β : Type} (xs : List β) : Option Nat → List β
+  | none => xs
+  | some k => xs.drop (xs.length - k)
 
-/-- `SessionMemory.restore` (the summary already stripped); `none` when it raises. -/
+/-- `SessionMemory.restore` (the summary already stripped). -/
 @[py_mirror "logic.common.memory.SessionMemory.restore"]
-def memRestore (maxSummary maxVerbatim : Int) (summary : List Char)
-    (exchanges : List (String × String)) : Option (List Char × List (String × String)) :=
-  (keepNewest exchanges maxVerbatim).map (fun xs => (sliceTo summary maxSummary, xs))
+def memRestore (maxSummary maxVerbatim : Option Nat) (summary : List Char)
+    (exchanges : List (String × String)) : List Char × List (String × String) :=
+  (sliceTo summary maxSummary, keepNewest exchanges maxVerbatim)
 
 /-- DR-026.c15: whatever a record holds, what `restore` loads is no longer than this session's
-bounds allow (and never longer than what was stored). -/
+bounds allow, and never longer than what was stored. -/
 @[dr_claim "DR-026.c15"]
-theorem restore_rebounds (cs cv : Int) (summary : List Char)
+theorem restore_rebounds (cs cv : Option Int) (summary : List Char)
     (exchanges : List (String × String)) :
-    ∀ s xs, memRestore (effective cs 2000) (effective cv 4) summary exchanges = some (s, xs) →
-    s.length ≤ summary.length ∧ (cs ≥ 0 → s.length ≤ (effective cs 2000).toNat) ∧
-    xs.length ≤ (effective cv 4).toNat ∧ xs.length ≤ exchanges.length := by
-  intro s xs h
-  simp only [memRestore, keepNewest] at h
-  split at h
-  · simp only [Option.map_some, Option.some.injEq, Prod.mk.injEq] at h
-    obtain ⟨rfl, rfl⟩ := h
-    simp only [sliceTo]
-    refine ⟨?_, fun hc => ?_, ?_, ?_⟩
-    · split <;> simp <;> omega
-    · have : effective cs 2000 ≥ 0 := by unfold effective; split <;> omega
-      simp [this]; omega
-    · simp; omega
-    · simp
-  · simp at h
+    let r := memRestore (effective cs 2000) (effective cv 4) summary exchanges
+    r.1.length ≤ summary.length ∧ (∀ k, effective cs 2000 = some k → r.1.length ≤ k) ∧
+    (∀ k, effective cv 4 = some k → r.2.length ≤ k) ∧ r.2.length ≤ exchanges.length := by
+  simp only [memRestore]
+  refine ⟨?_, fun k hk => ?_, fun k hk => ?_, ?_⟩
+  · cases effective cs 2000 <;> simp [sliceTo]; omega
+  · simp [hk, sliceTo]; omega
+  · simp [hk, keepNewest]; omega
+  · cases effective cv 4 <;> simp [keepNewest]
 
-/-- `SessionMemory.record`: append, then fold the oldest into the summary past the bound;
-`none` when it raises. -/
-@[py_mirror "logic.common.memory.SessionMemory.record"]
-def memRecord (maxVerbatim : Int) (exchanges : List (String × String)) (e : String × String) :
-    Option (List (String × String)) :=
-  keepNewest (exchanges ++ [e]) maxVerbatim
+/-- DR-030.c1: "`-1` … normalises to `None` internally, which is what enforcing code branches
+on. Any negative value reads the same way." Session memory (fixed in #55; before it, `-1` made
+every completed turn raise `IndexError`): with any negative bound, `record` (the full mirror in
+`AutoSE.AgentLoop`, summarising included) keeps every exchange and calls no summariser, and
+`restore` keeps the whole history and summary. -/
+@[dr_claim "DR-030.c1"]
+theorem negative_session_memory_unbounded (cv cs : Int) (hv : cv < 0) (hs : cs < 0)
+    (compress : Bool) (outs : List (Option String)) (s : AutoSE.AgentLoop.Session)
+    (prompt answer : String) (summary : List Char) (exchanges : List (String × String)) :
+    (AutoSE.AgentLoop.record
+        { maxVerbatim := effective (some cv) 4, maxSummary := effective (some cs) 2000, compress }
+        outs prompt answer s).1 = { s with exchanges := s.exchanges ++ [(prompt, answer)] } ∧
+    memRestore (effective (some cs) 2000) (effective (some cv) 4) summary exchanges =
+      (summary, exchanges) := by
+  have h1 : effective (some cv) 4 = none := by simp [effective, hv]
+  have h2 : effective (some cs) 2000 = none := by simp [effective, hs]
+  refine ⟨?_, by simp [memRestore, h1, h2, keepNewest, sliceTo]⟩
+  simp only [AutoSE.AgentLoop.record]
+  rw [AutoSE.AgentLoop.rebound_unbounded _ (by simp [h1])]
 
-/-- DR-030.c7: session memory "accepts `-1` for a repo that knows better". `SessionMemory`
-never normalises it: with `max_history_exchanges: -1`, `while len(...) > -1: pop(0)` empties
-the list and then raises `IndexError`, so every completed turn's `_record` raises (before the
-session is saved) and every resume's `restore` raises; and `max_summary_chars: -1` slices the
-summary to all but its last character. -/
-@[dr_refutes "DR-030.c7" 55]
-theorem minus_one_session_memory_raises :
-    memRecord (effective (-1) 4) [] ("q", "a") = none ∧
-    memRestore (effective (-1) 2000) (effective (-1) 4) "summary".toList [] = none ∧
-    sliceTo "summary".toList (effective (-1) 2000) = "summar".toList := by decide +kernel
+/-- The #55 input, concretely: with `-1`, six recorded turns are all kept and the summary is
+whole. -/
+theorem minus_one_session_memory_kept :
+    let cfg : AutoSE.AgentLoop.SessionCfg :=
+      { maxVerbatim := effective (some (-1)) 4, maxSummary := effective (some (-1)) 2000 }
+    let six := [("q1", "a1"), ("q2", "a2"), ("q3", "a3"), ("q4", "a4"), ("q5", "a5"), ("q6", "a6")]
+    (six.foldl (fun s (p, a) => (AutoSE.AgentLoop.record cfg [] p a s).1) {}).exchanges = six ∧
+    memRestore (effective (some (-1)) 2000) (effective (some (-1)) 4) "summary".toList [] =
+      ("summary".toList, []) := by
+  decide +kernel
+
+/-- DR-030.c15: session memory's counts have minimum zero, and only leaving them unset picks the
+default. Unset gives the defaults (4 exchanges, 2,000 characters). With both set to `0`, `record`
+keeps no exchange and calls no summariser (the summary is left as it was), and `restore` loads
+nothing. Before #55's fix, `0` meant the defaults, as unset does. -/
+@[dr_claim "DR-030.c15"]
+theorem zero_session_memory_keeps_nothing (compress : Bool) (outs : List (Option String))
+    (s : AutoSE.AgentLoop.Session) (prompt answer : String) (summary : List Char)
+    (exchanges : List (String × String)) :
+    effective none 4 = some 4 ∧ effective none 2000 = some 2000 ∧
+    (AutoSE.AgentLoop.record
+        { maxVerbatim := effective (some 0) 4, maxSummary := effective (some 0) 2000, compress }
+        outs prompt answer s).1.exchanges = [] ∧
+    (AutoSE.AgentLoop.record
+        { maxVerbatim := effective (some 0) 4, maxSummary := effective (some 0) 2000, compress }
+        outs prompt answer s).2 = [] ∧
+    (AutoSE.AgentLoop.record
+        { maxVerbatim := effective (some 0) 4, maxSummary := effective (some 0) 2000, compress }
+        outs prompt answer s).1.summary = s.summary ∧
+    memRestore (effective (some 0) 2000) (effective (some 0) 4) summary exchanges = ([], []) := by
+  have hz : ∀ d, effective (some 0) d = some 0 := by intro d; simp [effective]
+  simp only [hz]
+  refine ⟨rfl, rfl, ?_, ?_, ?_, by simp [memRestore, sliceTo, keepNewest]⟩ <;>
+    simp only [AutoSE.AgentLoop.record] <;>
+    have := AutoSE.AgentLoop.rebound_zero compress (s.exchanges.length + 1) outs
+      { s with exchanges := s.exchanges ++ [(prompt, answer)] } (by simp)
+  · exact this.1
+  · exact this.2.2
+  · simpa using this.2.1
 
 end AutoSE.Session.Store

@@ -114,3 +114,11 @@ kind = "ux"
 scope = "out-of-scope"
 reason = "Browser UI state rendering."
 python = []
+
+[[claim]]
+id = "DR-030.c15"
+quote = "Session memory's two counts, `max_history_exchanges` and `max_summary_chars`, are the exception: their minimum is zero, since a session that remembers no exchange still works, and only leaving them unset picks the default."
+kind = "bound"
+scope = "model"
+reason = ""
+python = ["logic.common.memory.SessionMemory.__init__", "logic.common.memory.SessionMemory.record", "logic.common.memory.SessionMemory.restore"]

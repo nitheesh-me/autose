@@ -31,8 +31,10 @@ structure Session where
   deriving Repr, DecidableEq
 
 structure SessionCfg where
-  maxVerbatim : Nat := 4
-  maxSummary : Nat := 2000
+  /-- The verbatim bound; `none` is DR-030's "no limit" (a configured negative, since #55). -/
+  maxVerbatim : Option Nat := some 4
+  /-- The summary bound; `none` keeps the whole summary. -/
+  maxSummary : Option Nat := some 2000
   /-- Whether a summariser is attached (`compress is not None`). -/
   compress : Bool := true
 
@@ -40,15 +42,20 @@ structure SessionCfg where
 component is everything it logs or emits: nothing. -/
 @[py_mirror "logic.common.memory.SessionMemory._absorb"]
 def absorb (cfg : SessionCfg) (out : Option String) (s : Session) : Session × List String :=
-  if !cfg.compress then ({ s with dropped := s.dropped + 1 }, []) else
+  -- no summariser, or a summary capped at nothing (#55): drop without a compression call
+  if !cfg.compress || cfg.maxSummary == some 0 then ({ s with dropped := s.dropped + 1 }, []) else
   match out with
   | none => ({ s with dropped := s.dropped + 1, failures := s.failures + 1 }, [])
-  | some t => ({ s with summary := String.ofList ((trimList t.toList).take cfg.maxSummary) }, [])
+  | some t =>
+    let kept := match cfg.maxSummary with
+      | none => trimList t.toList
+      | some k => (trimList t.toList).take k
+    ({ s with summary := String.ofList kept }, [])
 
 def rebound (cfg : SessionCfg) : Nat → List (Option String) → Session → Session × List String
   | 0, _, s => (s, [])
   | n + 1, outs, s =>
-    if s.exchanges.length > cfg.maxVerbatim then
+    if (match cfg.maxVerbatim with | none => false | some k => decide (s.exchanges.length > k)) then
       match s.exchanges with
       | [] => (s, [])
       | _ :: es =>
@@ -62,6 +69,29 @@ def rebound (cfg : SessionCfg) : Nat → List (Option String) → Session → Se
 def record (cfg : SessionCfg) (outs : List (Option String)) (prompt answer : String)
     (s : Session) : Session × List String :=
   rebound cfg (s.exchanges.length + 1) outs { s with exchanges := s.exchanges ++ [(prompt, answer)] }
+
+/-- With no verbatim bound, re-bounding never drops or folds anything (`_over_verbatim()` is never
+true). -/
+theorem rebound_unbounded (cfg : SessionCfg) (h : cfg.maxVerbatim = none) (n : Nat)
+    (outs : List (Option String)) (s : Session) : rebound cfg n outs s = (s, []) := by
+  cases n <;> simp [rebound, h]
+
+/-- With both bounds at zero, re-bounding (given enough fuel) folds away every exchange, calls no
+summariser, and leaves the summary as it was (#55). -/
+theorem rebound_zero (compress : Bool) (n : Nat) (outs : List (Option String)) (s : Session)
+    (h : s.exchanges.length ≤ n) :
+    let r := rebound { maxVerbatim := some 0, maxSummary := some 0, compress } n outs s
+    r.1.exchanges = [] ∧ r.1.summary = s.summary ∧ r.2 = [] := by
+  induction n generalizing outs s with
+  | zero => simp_all [rebound]
+  | succ n ih =>
+    match hs : s.exchanges with
+    | [] => simp [rebound, hs]
+    | e :: es =>
+      have hl : es.length ≤ n := by simp [hs] at h; omega
+      have := ih outs.tail { s with exchanges := es, dropped := s.dropped + 1 } hl
+      simp [rebound, hs, absorb]
+      exact ⟨this.1, this.2.1, this.2.2⟩
 
 def Session.size (s : Session) : Nat :=
   s.summary.length + (s.exchanges.map fun (p, a) => p.length + a.length).sum
@@ -86,10 +116,11 @@ def droppedReaders : List String := []
 dropped, and two counters go up, but nothing is logged or emitted, and nothing in AutoSE reads
 the counters: the loss is silent. -/
 @[dr_refutes "DR-004.c4" 27]
-theorem failed_compression_silent (cfg : SessionCfg) (s : Session) (hc : cfg.compress = true) :
+theorem failed_compression_silent (cfg : SessionCfg) (s : Session) (hc : cfg.compress = true)
+    (hz : cfg.maxSummary ≠ some 0) :
     absorb cfg none s = ({ s with dropped := s.dropped + 1, failures := s.failures + 1 }, []) ∧
     droppedReaders = [] := by
-  simp [absorb, hc, droppedReaders]
+  simp [absorb, hc, hz, droppedReaders]
 
 /-! ### What a turn promotes -/
 

@@ -7,6 +7,7 @@ import AutoSEModel.AgentLoop.Loop
 import AutoSEModel.AgentLoop.Stream
 import AutoSEModel.AgentLoop.Memory
 import AutoSEModel.AgentLoop.Prompts
+import AutoSEModel.Session.Store
 
 namespace AutoSE.AgentLoop.Json
 open Lean
@@ -92,8 +93,12 @@ def recordAttempts (j : Json) : Except String Json := do
     ("number", toJson a.number), ("feedback", toJson a.feedback)])
 
 def sessionRecord (j : Json) : Except String Json := do
-  let cfg : SessionCfg := { maxVerbatim := (optNat j "max_verbatim").getD 4,
-                            maxSummary := (optNat j "max_summary").getD 2000,
+  -- Configured values as Python receives them (an int, or null/absent for "unset", which means
+  -- the default), turned into bounds exactly as `SessionMemory.__init__` does
+  -- (`AutoSE.Session.Store.effective`).
+  let intO (k : String) : Option Int := (j.getObjValAs? Int k).toOption
+  let cfg : SessionCfg := { maxVerbatim := AutoSE.Session.Store.effective (intO "max_verbatim") 4,
+                            maxSummary := AutoSE.Session.Store.effective (intO "max_summary") 2000,
                             compress := boolD j "compress" true }
   let outs ← (← arr j "outs").mapM fun o => return (o.getStr?).toOption
   let recs ← pairs j "records"
@@ -101,7 +106,9 @@ def sessionRecord (j : Json) : Except String Json := do
   let rec go : List (String × String) → List (Option String) → Session → Session
     | [], _, s => s
     | (p, a) :: rest, outs, s =>
-      let need := (s.exchanges.length + 1) - cfg.maxVerbatim
+      let need := match cfg.maxVerbatim with
+        | none => 0
+        | some k => (s.exchanges.length + 1) - k
       go rest (outs.drop need) (record cfg outs p a s).1
   let s := go recs outs {}
   return Json.mkObj [("exchanges", toJson (s.exchanges.map fun (p, a) => [p, a])),
