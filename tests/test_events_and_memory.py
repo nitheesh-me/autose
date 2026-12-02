@@ -217,7 +217,10 @@ def test_session_memory_verbatim_bound(configured, kept):
     assert [e.prompt for e in memory.exchanges] == [f"q{index}" for index in range(6 - kept, 6)]
 
 
-@pytest.mark.parametrize(("configured", "length"), [(None, 2_000), (0, 2_000), (10, 10), (-1, 2_500)])
+@pytest.mark.parametrize(
+    ("configured", "length"),
+    [(None, 2_000), (0, 2_000), (1, 1), (10, 10), (-1, 2_500), (-5, 2_500)],
+)
 def test_session_memory_summary_bound(configured, length):
     """The summary cap follows the same rule: default, as given, or no bound for a negative."""
     from logic.common.memory import SessionMemory

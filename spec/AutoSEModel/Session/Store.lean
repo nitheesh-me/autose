@@ -500,9 +500,13 @@ theorem negative_session_memory_unbounded (cv cs : Int) (hv : cv < 0) (hs : cs <
         outs prompt answer s).1 = { s with exchanges := s.exchanges ++ [(prompt, answer)] } ∧
     memRestore (effective cs 2000) (effective cv 4) summary exchanges = (summary, exchanges) := by
   have h1 : effective cv 4 = none := by
-    simp only [effective]; rw [if_neg (by omega), if_pos hv]
+    unfold effective; split
+    · omega
+    · simp
   have h2 : effective cs 2000 = none := by
-    simp only [effective]; rw [if_neg (by omega), if_pos hs]
+    unfold effective; split
+    · omega
+    · simp
   refine ⟨?_, by simp [memRestore, h1, h2, keepNewest, sliceTo]⟩
   simp only [AutoSE.AgentLoop.record]
   rw [AutoSE.AgentLoop.rebound_unbounded _ (by simp [h1])]
