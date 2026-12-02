@@ -89,8 +89,10 @@ def test_undo_never_overwrites_a_mid_turn_edit(tmp_path):
     observed("u.txt", "Y")
     path.write_text("U")  # the person edits the file while the turn runs
     observed("u.txt", "Z")
-    journal.revert()
-    assert path.read_text() == "U"
+    report = journal.revert()
+    # Undo leaves the file as the turn ended instead of putting X back over the edit.
+    assert report.restored == () and len(report.skipped) == 1
+    assert path.read_text() == "Z"
 
 
 @finding("#13")
