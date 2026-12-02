@@ -33,9 +33,9 @@ description: Use when filing a GitHub issue (or discussion) for a divergence the
 1. **What the claim says**: each claim quoted, with its ID.
 2. **What the code does**: a permalink at the `main` commit that was modelled, and one
    paragraph.
-3. The diagram as a ```` ```mermaid ```` block (GitHub renders it), generated from the same
-   `lanes(...)` spec, followed by `<!-- FIGURE: drop issue-<n>-<name>.png here -->`. Images cannot
-   be uploaded through `gh` or the API: the person drags the PNG onto that marker in the browser.
+3. The figure: `<!-- FIGURE: drop issue-<n>-<name>.png here -->`. Images cannot be uploaded
+   through `gh` or the API, so the person drags the rendered PNG onto that marker in the browser.
+   No Mermaid blocks: the person prefers the Typst figures.
 4. **Reproduce**: a few lines of Python.
 5. **How it was found**: the Lean theorem permalink, plus the regression test link.
 6. **Possible fix**: one or two sentences.
