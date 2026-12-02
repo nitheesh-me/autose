@@ -95,7 +95,7 @@ model arguments overriding caps) are not repeated here.
 - **Claim:** none states the empty answer; DR-012.c3 ("Execution blocks until the user
   approves or denies that specific call") is the closest. Confirmed, not tagged as a
   refutation.
-- **Code:** `src/tui/approval.py:137` (`Prompt.ask(..., default="y")`) and `:152`
+- **Code:** `src/tui/approval.py:137` (`Prompt.ask(..., default="y")`, in `TerminalApprovalGate.request`) and `:152` (in `_decide`)
   (`if not reply or keyword in _ALLOW_ONCE: allow`). The comment calls it "an informed yes".
 - **Trigger:** pressing Enter, or a newline typed ahead while the model was still streaming
   (it sits in the terminal's input buffer and answers the next prompt), approves the call
