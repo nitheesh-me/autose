@@ -403,7 +403,7 @@ def save (s : Store) (written : Nat) : Store :=
 /-- DR-047: "An unreadable file is … kept as `automation.json.unreadable` rather than overwritten."
 The copy is kept under one fixed name, so the next unreadable file (a second bad merge) replaces
 it: the first one's definitions are gone. -/
-@[dr_refutes "DR-047.c15"]
+@[dr_refutes "DR-047.c15" 33]
 theorem second_unreadable_overwrites_first :
     let s1 := save (load { file := some (.unreadable 1) }) 10
     let s2 := save (load { s1 with file := some (.unreadable 2) }) 11

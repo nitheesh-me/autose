@@ -273,7 +273,7 @@ def busyDesk : Desk := { open_ := [{ id := 1, running := true }], focus := some 
 /-- DR-031: "Refused for that session only: … changing its tier, model, or history while it
 works." Model and history are refused (`_require_idle`); the tier is not: `request_tier` has no
 idle check, so `POST /api/tier` changes the tier of a session whose turn is running. -/
-@[dr_refutes "DR-031.c5"]
+@[dr_refutes "DR-031.c5" 31]
 theorem tier_changes_while_running :
     requestTier busyDesk (some 1) = .ok () ∧ selectModelOrClear busyDesk (some 1) = .error 409 :=
   ⟨rfl, rfl⟩

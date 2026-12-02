@@ -238,7 +238,7 @@ def okPlan : ObsR := {}
 /-- DR-045: "stop" ends the run "with nothing changed". A validator loopback to Plan asks the
 reviewer again, after Execute has already written; a stop then ends the run `cancelled` with
 the change still on disk, and the message reads "before anything was changed". -/
-@[dr_refutes "DR-045.c4"]
+@[dr_refutes "DR-045.c4" 37]
 theorem stop_after_loopback_has_changes :
     let r := runR craftR {} true
       [okPlan, { writes := true }, { obs := { judged := ⟨false, .plan, false⟩ } }, okPlan]
@@ -303,7 +303,7 @@ theorem rounds_continue (k : Nat) (os : List Obs) (s : St) (hi : s.index = 1)
 /-- DR-003: Validate's loopbacks are "bounded by an attempt cap and time budget". Under the
 default tuning (DR-030) there is neither: for every `k`, `k` rejected rounds are all run, and the
 run is still going after them. -/
-@[dr_refutes "DR-003.c7"]
+@[dr_refutes "DR-003.c7" 60]
 theorem default_loopbacks_unbounded (k : Nat) :
     let r := run craft {} (({} : Obs) :: (List.replicate k failRound).flatten) {}
     r.1 = .outOfOracle ∧ r.2.loopbacks = k := by

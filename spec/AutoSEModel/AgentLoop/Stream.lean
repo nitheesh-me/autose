@@ -84,7 +84,7 @@ theorem reasoning_deltas_are_events (cs : List Chunk) :
 for that round; the loop treats it as an answered turn with no content rather than retrying."
 The empty result is a silent turn: the loop nudges it, sending the request again twice, and then
 ends the call `empty_answer`, not `answered`. -/
-@[dr_refutes "DR-014.c4"]
+@[dr_refutes "DR-014.c4" 60]
 theorem no_terminal_chunk_retried :
     (streamRound []).2.2 = {} ∧
     let r := iterate { stream := true } (List.replicate 3 (.ok (streamRound []).2.2)) {}
@@ -119,7 +119,7 @@ def openaiStream (w : Wire) : List Chunk × Nat :=
 text the user sees is the text of the turn the loop acted on." A connection that drops after
 `"Hel"` was streamed is answered by a second request; the user has seen `"Hel"` and the loop acts
 on the second generation, `"Goodbye"`. -/
-@[dr_refutes "DR-014.c3"]
+@[dr_refutes "DR-014.c3" 22]
 theorem dropped_stream_second_generation :
     let w : Wire := ⟨["Hel"], true, {}, { content := "Goodbye" }⟩
     (openaiStream w).2 = 2 ∧ (streamRound (openaiStream w).1).1 = ["Hel"] ∧
@@ -223,7 +223,7 @@ for the same request — content, tool calls, usage, and finish reason". A turn 
 whose name is empty is one tool call from `complete()` (the loop runs it and gets an "unknown
 tool" error back) and no tool call from `stream()` (the round has no tool call, so it is the
 turn's answer). -/
-@[dr_refutes "DR-014.c1"]
+@[dr_refutes "DR-014.c1" 23]
 theorem unnamed_call_dropped_by_stream :
     normaliseCalls [{ id := "c1", name := "", args := "{}" }] = [⟨"c1", "", "{}"⟩] ∧
     streamCalls [{ index := some 0, id := "c1", name := "", args := "{}" }] = [] := by
@@ -335,7 +335,7 @@ caught." Two ways it is not:
   reasoning channel as is;
 * in the OpenAI-compatible client, a held fragment longer than 64 characters is released whole,
   including a `<|` at its end that opens a marker the next delta closes: `<|end|>` gets through. -/
-@[dr_refutes "DR-016.c5"]
+@[dr_refutes "DR-016.c5" 24]
 theorem marker_not_caught :
     nativeReasoning ["<|channel>hi"] = "<|channel>hi" ∧
     filterStream ["<|" ++ String.ofList (List.replicate 70 'a') ++ "<|", "end|>"] =

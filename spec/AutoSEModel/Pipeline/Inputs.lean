@@ -136,7 +136,7 @@ theorem section_reads_current_disk (text : Str) (r₁ r₂ : Str → Option Str)
 /-- DR-069: "every path-like token" is found. A path with a directory but no extension
 (`scripts/deploy`) is not matched by `_PATH_LIKE`, so a plan naming it gets nothing, even though
 it is a file inside the workspace. -/
-@[dr_refutes "DR-069.c1"]
+@[dr_refutes "DR-069.c1" 38]
 theorem extensionless_path_missed :
     pathTokens "Edit scripts/deploy and calc.py".toList = ["calc.py".toList] := by
   decide +kernel
@@ -197,14 +197,14 @@ theorem shows_disk_now (c : Change) (x : Nat) (hc : c.restorable = true) :
 /-- DR-071: "a file put back as it was is not shown". A file too large to snapshot is recorded
 as not restorable, and a non-restorable change is always shown, even when the file on disk is
 byte for byte what it was before the run. -/
-@[dr_refutes "DR-071.c2"]
+@[dr_refutes "DR-071.c2" 39]
 theorem put_back_large_file_shown :
     runChanges (some [(⟨"big.txt".toList, none, none, false, 1⟩, .file 7)]) =
       some ⟨[("big.txt".toList, 1)], []⟩ := by decide +kernel
 
 /-- DR-071: "at most 12,000 characters of diff". Each block is budgeted alone, but the blocks
 are joined by newlines inside the fence, so two 6,000-character diffs give 12,001. -/
-@[dr_refutes "DR-071.c3"]
+@[dr_refutes "DR-071.c3" 40]
 theorem joined_diff_over_budget :
     let s := runChanges (some [(⟨"a.txt".toList, none, some 1, true, 6000⟩, .file 1),
                                (⟨"b.txt".toList, none, some 2, true, 6000⟩, .file 2)])

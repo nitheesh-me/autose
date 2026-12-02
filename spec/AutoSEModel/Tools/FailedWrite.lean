@@ -169,7 +169,7 @@ theorem third_send_ends (r : Record) (pre post : List Call) (c : Call) (k : Key)
 The loop clears it for every call that is neither read-only nor a write and is not refused as a
 repeat, whether or not anything ran: here a `run_command` the user denied (not executed) clears
 it, and the same failing edit sent again runs a second time. -/
-@[dr_refutes "DR-070.c5"]
+@[dr_refutes "DR-070.c5" 58]
 theorem denied_command_clears_record :
     let k : Key := ("edit_file", "{\"edits\": [], \"path\": \"t.py\"}")
     let denied : Call := { kind := .other, tool := "run_command", key := some ("run_command", "x"),

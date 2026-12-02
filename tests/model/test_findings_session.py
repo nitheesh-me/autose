@@ -19,9 +19,12 @@ from logic.followups import suggest_follow_ups
 from logic.persistence import SessionRecord, SessionStoreError, TurnRecord
 from logic.session import Turn
 
+#: Where each finding is reported (an issue, or a private security advisory).
+REPORTS = {1: 'nitheesh-me/autose#50', 2: 'nitheesh-me/autose#51', 3: 'nitheesh-me/autose#52', 4: 'nitheesh-me/autose#53', 5: 'nitheesh-me/autose#54', 6: 'nitheesh-me/autose#55', 7: 'nitheesh-me/autose#56'}
+
 
 def finding(n: int):
-    return pytest.mark.xfail(strict=True, reason=f"model finding, Session-{n}")
+    return pytest.mark.xfail(strict=True, reason=f"model finding, Session-{n} ({REPORTS.get(n, 'not filed')})")
 
 
 def _writer(root):

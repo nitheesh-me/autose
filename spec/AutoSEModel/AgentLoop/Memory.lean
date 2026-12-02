@@ -70,7 +70,7 @@ def Session.size (s : Session) : Nat :=
 unbounded." `SessionMemory` caps the number of verbatim exchanges and the summary, but not an
 exchange: no bound holds on what one `record` stores, and none is reported (the same holds for
 `AgentMemory.messages`, which grows by every round of an unlimited call). -/
-@[dr_refutes "DR-004.c3"]
+@[dr_refutes "DR-004.c3" 26]
 theorem session_memory_unbounded :
     ¬ ∃ B, ∀ answer : String, (record {} [] "p" answer {}).1.size ≤ B := by
   intro ⟨B, h⟩
@@ -85,7 +85,7 @@ def droppedReaders : List String := []
 /-- DR-004: "if compression fails, the oldest raw exchange is dropped (logged, not silent)". It is
 dropped, and two counters go up, but nothing is logged or emitted, and nothing in AutoSE reads
 the counters: the loss is silent. -/
-@[dr_refutes "DR-004.c4"]
+@[dr_refutes "DR-004.c4" 27]
 theorem failed_compression_silent (cfg : SessionCfg) (s : Session) (hc : cfg.compress = true) :
     absorb cfg none s = ({ s with dropped := s.dropped + 1, failures := s.failures + 1 }, []) ∧
     droppedReaders = [] := by
@@ -129,7 +129,7 @@ def finalAnswer (artifacts : List (String × String)) (ledger : Option String) :
 /-- DR-004: `SessionMemory` "Never sees raw tool-call transcripts or full per-stage artifacts."
 A completed `craft` turn's answer is the Execute stage's artifact, whole, and it is what session
 memory keeps. -/
-@[dr_refutes "DR-004.c1"]
+@[dr_refutes "DR-004.c1" 25]
 theorem session_keeps_stage_artifact :
     let art := "EXEC ARTIFACT FULL TEXT"
     let t : Turn := ⟨"q", finalAnswer [("execution_summary", art)] none, true,
@@ -236,7 +236,7 @@ theorem digest_bounded (as : List Attempt) (s f : String)
 /-- DR-004: the digest keeps "attempt count plus a short feedback summary per recent attempt".
 The count is taken over the attempts still kept, so it stops at four: five attempts at Execute
 are reported as attempts 3, 4 and 4. -/
-@[dr_refutes "DR-004.c9"]
+@[dr_refutes "DR-004.c9" 28]
 theorem attempt_count_saturates :
     (recordAll [] [("execute", "a"), ("execute", "b"), ("execute", "c"), ("execute", "d"),
       ("execute", "e")]).map (·.number) = [3, 4, 4] := by

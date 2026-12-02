@@ -296,7 +296,7 @@ theorem back_to_start_leaves_nothing (j : Journal) (p : Path) (c₀ : Content)
 file over the snapshot cap (here 4 bytes, `ABCDEFGH`) edited away and back to exactly its
 original bytes still leaves a change, recorded as unrestorable and, since neither side is
 held, with `before = None`: it reads as a file the turn *created*. -/
-@[dr_refutes "DR-024.c5"]
+@[dr_refutes "DR-024.c5" 50]
 theorem oversize_round_trip_leaves_change :
     let big := [65, 66, 67, 68, 69, 70, 71, 72]
     let other := [90, 90, 90, 90, 90, 90, 90, 90]
@@ -380,7 +380,7 @@ theorem rebuilt_journal_reverts_alike (j : Journal) (fs : FS) :
 explicitly marked not restorable, rather than … silently dropped". With the cap at one file,
 the second file the turn writes is not in the journal at all (only `overflowed`, which nothing
 reads, counts it), and undo reports itself complete while that file keeps the turn's bytes. -/
-@[dr_refutes "DR-024.c12"]
+@[dr_refutes "DR-024.c12" 51]
 theorem overflow_dropped_silently :
     let j1 := observe { maxFiles := 1 } "a" ⟨some [1], true⟩ .ok ⟨some [2], true⟩
     let j2 := observe j1 "b" ⟨some [3], true⟩ .ok ⟨some [4], true⟩

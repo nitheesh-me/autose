@@ -276,7 +276,7 @@ theorem silent_turn_nudged (cfg : Cfg) (c : Completion) (s : St)
 existing `empty_answer` outcome". In the Execute stage (`requires_changes`) a model that stays
 silent is nudged five times, not two: after the two silent-turn nudges come three "make the
 changes" nudges, and only the sixth silent turn ends the call. -/
-@[dr_refutes "DR-019.c4"]
+@[dr_refutes "DR-019.c4" 21]
 theorem execute_silent_nudged_five_times :
     let r := iterate { requiresChanges := true } (List.replicate 6 (.ok {})) {}
     r.1 = .result ⟨"", .emptyAnswer⟩ ∧ nudgeCount r.2 = 5 ∧ r.2.requests.length = 6 := by
@@ -292,7 +292,7 @@ theorem plain_silent_nudged_twice :
 outcome `output_budget_exhausted`". When anything was drafted earlier in the call (text sent
 alongside a tool call), a silent turn cut off by the output cap ends `answered`, and the draft is
 returned as the answer. -/
-@[dr_refutes "DR-019.c6"]
+@[dr_refutes "DR-019.c6" 20]
 theorem length_after_draft_answered :
     (iterate {} [.ok { content := "Let me look.", calls := [{}] }, .ok { finish := "length" }] {}).1
       = .result ⟨"Let me look.", .answered⟩ := by
@@ -310,7 +310,7 @@ theorem length_turn_is_nudged :
 `empty_answer` rather than being reported as a successful blank response". A whitespace-only
 turn after a draft is reported `answered`, and its content (`"\n"`, not the draft: `"\n" or
 draft` is `"\n"`) is the answer. -/
-@[dr_refutes "DR-016.c4"]
+@[dr_refutes "DR-016.c4" 19]
 theorem blank_turn_answered :
     (iterate {} [.ok { content := "Let me look.", calls := [{}] }, .ok { content := "\n" }] {}).1
       = .result ⟨"\n", .answered⟩ := by

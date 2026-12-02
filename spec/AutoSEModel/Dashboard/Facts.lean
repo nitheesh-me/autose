@@ -409,7 +409,7 @@ theorem craft_design_to_execute : resolveTarget (some .design) [.plan, .execute]
 /-- DR-062: "the manager is injected by the executor". The executor injects only `workspace`; the
 manager is bound into `run_command`, `process_output` and `stop_process` by the stage's tool
 binding (`functools.partial` in `logic/workflows/stages.py` and `spark.py`). -/
-@[dr_refutes "DR-062.c9"]
+@[dr_refutes "DR-062.c9" 60]
 theorem executor_injects_no_manager : "processes" ∉ invokeInjects := by decide
 
 /-- DR-062: a model-supplied `processes` argument is dropped like `workspace` is. -/

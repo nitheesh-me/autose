@@ -56,7 +56,7 @@ def terminals (ls : List Line) : Nat := (ls.filter Line.terminal).length
 /-- DR-027: "exactly one terminal `result` or `error`". A SIGTERM during the turn raises
 `SystemExit` (installed by `exit_cleanly_on_termination`), which neither `except` catches: the
 `finally` closes the session and the stream ends with no terminal line at all. -/
-@[dr_refutes "DR-027.c1"]
+@[dr_refutes "DR-027.c1" 34]
 theorem sigterm_leaves_no_terminal :
     run { ending := .systemExit, events := 3 } = ([.started, .event, .event, .event], none) ∧
     terminals (run { ending := .systemExit }).1 = 0 := by decide

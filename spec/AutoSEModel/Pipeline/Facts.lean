@@ -176,7 +176,7 @@ theorem defaults_unlimited :
 rather than re-hardcoding". The config sections (`Tuning.spark/craft/forge`, read by name in
 `Tuning.from_dict`), the classifier's prose hints and the spark workflow's tuning lookup spell the
 tier names themselves; a tier added to `TIERS` would not reach them. -/
-@[dr_refutes "DR-003.c1"]
+@[dr_refutes "DR-003.c1" 35]
 theorem tier_names_rehardcoded : tierNameSites ≠ [] ∧ "logic/tuning.py" ∈ tierNameSites := by
   decide
 
@@ -190,7 +190,7 @@ theorem spark_has_no_pipeline :
 /-- DR-003: `spark` "stays no-write or near-no-write by design", making "at most one small,
 self-contained edit". Its registry has `edit_file` and its round cap defaults to unlimited, so
 nothing in the code bounds how many edits, or how many files, one `spark` turn changes. -/
-@[dr_refutes "DR-003.c4"]
+@[dr_refutes "DR-003.c4" 36]
 theorem spark_edits_unbounded :
     spark.hasEditFile = true ∧ countLimit (some spark.defaultMaxToolRounds) = none := by decide
 

@@ -90,7 +90,7 @@ def classifiedTurn (steps : Nat) : List Kind :=
 survives." It survives only if it was first. With the tier classified automatically (the
 dashboard's default), `classification_started` and `classification_finished` are recorded before
 it, so the second entry dropped is `workflow_started` itself. -/
-@[dr_refutes "DR-033.c1"]
+@[dr_refutes "DR-033.c1" 32]
 theorem workflow_started_dropped :
     Kind.workflowStarted ∈ (recordAll {} (classifiedTurn 398)).timeline ∧
     Kind.workflowStarted ∉ (recordAll {} (classifiedTurn 399)).timeline := by decide +kernel

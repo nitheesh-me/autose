@@ -259,7 +259,7 @@ theorem resolve_prompt_replaces (name default o : String) (rest : List (String �
   simp [resolvePrompt, List.lookup, h]
 
 /-- The session summariser's prompt has no name: no `prompts:` entry can replace it. -/
-@[dr_refutes "DR-021.c1"]
+@[dr_refutes "DR-021.c1" 44]
 theorem summary_prompt_has_no_name :
     ("logic.session._SUMMARY_PROMPT", none) ∈ promptSites ∧
     ∀ p ∈ promptSites, ∀ n, p.2 = some n → n ∈ knownPromptNames := by decide
@@ -411,7 +411,7 @@ theorem absent_or_partial_changes_nothing (fields : List (String × FieldTy)) :
 /-- A badly typed override is accepted: `true` (YAML's `yes`) as `craft.max_tool_rounds`,
 `2.7` truncated to `2`, and a list as `classifier.reasoning_effort` (sent as `"['low']"`). The
 error naming section and key comes only when `type(default)(value)` itself raises. -/
-@[dr_refutes "DR-021.c6"]
+@[dr_refutes "DR-021.c6" 45]
 theorem badly_typed_override_accepted :
     (merged [("max_tool_rounds", .int)] (.mapping [("max_tool_rounds", .bool true)])).toOption
       = some [("max_tool_rounds", some (.bool true))] ∧

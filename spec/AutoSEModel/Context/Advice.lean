@@ -305,7 +305,7 @@ theorem info_fully_on_gpu (i : MInfo) (served m v s : Nat) (p : String) (mu : Na
 /-- DR-034: "the remedy is computed, and never the value already in use". A model whose maximum
 is the 4,096 it is served at, below the 8,192 minimum, is `blocking` with the recommended window
 `min(32k, 4096)` = 4,096 — the window already served — and a remedy that sets it again. -/
-@[dr_refutes "DR-034.c6"]
+@[dr_refutes "DR-034.c6" 29]
 theorem blocking_recommends_current :
     advise { served := some 4096, measured := true, maximum := some 4096 } "ollama" 8192 =
       ⟨.blocking, some 4096, .cmd "ollama" 4096, false⟩ ∧
@@ -395,7 +395,7 @@ def windowChoices (i : MInfo) (minUsable : Nat) (comfortable : Nat := comfortabl
 /-- DR-035: `window_choices()` offers "the powers of two from AutoSE's minimum to the model's
 maximum". For a model whose maximum is 2^19 (524,288) the offer stops at 262,144: the presets end
 there, so 524,288 — a power of two between the minimum and the maximum — is never offered. -/
-@[dr_refutes "DR-035.c11"]
+@[dr_refutes "DR-035.c11" 30]
 theorem choices_stop_at_262144 :
     (windowChoices { served := some 32768, measured := true, maximum := some 524288 } 8192).map
         (·.tokens) = [8192, 16384, 32768, 65536, 131072, 262144] ∧
@@ -505,7 +505,7 @@ theorem only_attention_is_reported (info : Option MInfo) (p : String) (serves : 
 naming both numbers and quoting `OLLAMA_CONTEXT_LENGTH=32768 ollama serve`." Since DR-034 a
 32,768-token window on a 262,144-token Ollama model gives no warning at all, and since DR-035 an
 Ollama remedy is never that command. -/
-@[dr_refutes "DR-022.c4"]
+@[dr_refutes "DR-022.c4" 60]
 theorem capped_window_no_warning :
     isContextCapped { served := some 32768, maximum := some 262144 } = true ∧
     capabilityWarnings (some { served := some 32768, maximum := some 262144 }) "ollama" true = [] ∧

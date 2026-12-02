@@ -16,9 +16,12 @@ from logic.session import _capability_warnings
 
 from .test_differential_context import scan_source
 
+#: Where each finding is reported (an issue, or a private security advisory).
+REPORTS = {1: 'nitheesh-me/autose#29', 2: 'nitheesh-me/autose#30', 3: 'nitheesh-me/autose#60', 4: 'nitheesh-me/autose#60'}
+
 
 def finding(n: int):
-    return pytest.mark.xfail(strict=True, reason=f"model finding, Context-{n}")
+    return pytest.mark.xfail(strict=True, reason=f"model finding, Context-{n} ({REPORTS.get(n, 'not filed')})")
 
 
 @finding(1)

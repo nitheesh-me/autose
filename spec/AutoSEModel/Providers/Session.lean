@@ -432,7 +432,7 @@ theorem other_provider_never_displaces (pk : PK) (steps : List (Option Nat × St
 
 /-- When the key given at start-up (`AUTOSE_API_KEY`) equals the stored one, `_elsewhere` is
 empty; removing the stored key then leaves the holder with no key, not the one from elsewhere. -/
-@[dr_refutes "DR-058.c14"]
+@[dr_refutes "DR-058.c14" 49]
 theorem removal_loses_env_key :
     ((PK.init "K" (some 1) "K").check (some 2) "").1.key = "" := by decide
 
@@ -453,7 +453,7 @@ theorem removed_key_refuses_turn (current : Settings) (p : ProviderRow)
   exact ⟨turnNeedsKey p, by simp [streamGate, hp, hr, hk]⟩
 
 /-- …but not with the message a switch gives: the two differ by a comma. -/
-@[dr_refutes "DR-058.c11"]
+@[dr_refutes "DR-058.c11" 48]
 theorem turn_message_differs_from_switch :
     streamGate ⟨"ollama-cloud", "https://ollama.com", "", "m"⟩ = .error (turnNeedsKey cloudRow) ∧
       turnNeedsKey cloudRow ≠ switchNeedsKey cloudRow := by

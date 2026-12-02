@@ -66,7 +66,7 @@ def nyLocalSecs (u : Nat) : Nat := if u < 6 * 3600 then u - 4 * 3600 else u - 5 
 chronological". They are stamped in *local* time, which runs backwards at the end of daylight
 saving: a session started at 01:30 EDT sorts after one started 40 minutes later at 01:10
 EST. -/
-@[dr_refutes "DR-026.c4"]
+@[dr_refutes "DR-026.c4" 52]
 theorem local_time_ids_not_chronological :
     let u1 := 5 * 3600 + 30 * 60      -- 05:30 UTC = 01:30 EDT
     let u2 := 6 * 3600 + 10 * 60      -- 06:10 UTC = 01:10 EST, forty minutes later
@@ -169,7 +169,7 @@ theorem newer_int_version_refused (n : Int) (h : n > 1) : (refusal (.int n) "x")
 an explanation** rather than parsed optimistically". Only versions above 1 are refused: a
 record saying `"version": "2.0"`, `0`, `-3`, `null`, or nothing at all reads as version 0 and is
 parsed as a version-1 record. -/
-@[dr_refutes "DR-026.c7"]
+@[dr_refutes "DR-026.c7" 53]
 theorem odd_versions_parsed_optimistically :
     refusal (.str "2.0") "x" = none ∧ refusal (.int 0) "x" = none ∧
     refusal (.int (-3)) "x" = none ∧ refusal .missing "x" = none := by
@@ -342,7 +342,7 @@ theorem newest_first (maxC maxS maxT : Nat) (older newer : List STurn) :
 /-- DR-026.c11: "256 KiB per file, 8 MiB per session." `bounded` caps a turn's `changes` but
 never looks at its `undone` list: a change an undo put back keeps its full content in the
 session file, past both caps. -/
-@[dr_refutes "DR-026.c11"]
+@[dr_refutes "DR-026.c11" 54]
 theorem undone_content_not_capped :
     let big : SChange := ⟨"bundle.js", 9 * 1024 * 1024, true, ""⟩
     let out := bounded defaultMaxChange defaultMaxSession defaultMaxTrace [{ undone := [big] }]
@@ -500,7 +500,7 @@ never normalises it: with `max_history_exchanges: -1`, `while len(...) > -1: pop
 the list and then raises `IndexError`, so every completed turn's `_record` raises (before the
 session is saved) and every resume's `restore` raises; and `max_summary_chars: -1` slices the
 summary to all but its last character. -/
-@[dr_refutes "DR-030.c7"]
+@[dr_refutes "DR-030.c7" 55]
 theorem minus_one_session_memory_raises :
     memRecord (effective (-1) 4) [] ("q", "a") = none ∧
     memRestore (effective (-1) 2000) (effective (-1) 4) "summary".toList [] = none ∧

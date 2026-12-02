@@ -29,8 +29,12 @@ from tests.support.fakes import RecordingApprovalGate, ScriptedChatModel
 SRC = Path(__file__).resolve().parents[2] / "src"
 
 
+#: Where each finding is reported (an issue, or a private security advisory).
+REPORTS = {1: 'nitheesh-me/autose#35', 2: 'nitheesh-me/autose#36', 3: 'nitheesh-me/autose#60', 4: 'nitheesh-me/autose#37', 5: 'nitheesh-me/autose#38', 6: 'nitheesh-me/autose#39', 7: 'nitheesh-me/autose#40'}
+
+
 def finding(n: int):
-    return pytest.mark.xfail(strict=True, reason=f"model finding, Pipeline-{n}")
+    return pytest.mark.xfail(strict=True, reason=f"model finding, Pipeline-{n} ({REPORTS.get(n, 'not filed')})")
 
 
 def _answer(text: str) -> CompletionResult:

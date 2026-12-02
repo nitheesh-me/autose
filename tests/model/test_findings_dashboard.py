@@ -24,9 +24,12 @@ from gui.bridge import BridgeError, SessionBridge  # noqa: E402
 from gui.server import Dashboard, DashboardHandler  # noqa: E402
 from tests.test_gui import _MODEL, _config, _Gated  # noqa: E402
 
+#: Where each finding is reported (an issue, or a private security advisory).
+REPORTS = {2: 'nitheesh-me/autose#31', 3: 'nitheesh-me/autose#32', 5: 'nitheesh-me/autose#33', 6: 'nitheesh-me/autose#34', 7: 'nitheesh-me/autose#60'}
+
 
 def finding(n: int):
-    return pytest.mark.xfail(strict=True, reason=f"model finding, Dashboard-{n}")
+    return pytest.mark.xfail(strict=True, reason=f"model finding, Dashboard-{n} ({REPORTS.get(n, 'not filed')})")
 
 
 @pytest.fixture

@@ -86,7 +86,7 @@ def windowSites : List String :=
 
 /-- DR-035: "`adopt_context_window()` is the one place a session's window is decided." Since
 DR-059, `match_loaded_window` decides it too, setting the limit directly. -/
-@[dr_refutes "DR-035.c4"]
+@[dr_refutes "DR-035.c4" 60]
 theorem two_places_decide_the_window :
     windowSites.any (· ≠ "logic.session.adopt_context_window") = true := by decide
 

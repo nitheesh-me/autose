@@ -28,9 +28,12 @@ from logic.session import _missing_key_warning
 from logic.tuning import Tuning
 from logic.user_config import save_default_inference
 
+#: Where each finding is reported (an issue, or a private security advisory).
+REPORTS = {1: 'nitheesh-me/autose#41', 101: 'nitheesh-me/autose#46', 102: 'nitheesh-me/autose#47', 103: 'nitheesh-me/autose#60', 106: 'nitheesh-me/autose#48', 107: 'nitheesh-me/autose#49', 2: 'nitheesh-me/autose#42', 3: 'nitheesh-me/autose#43', 5: 'nitheesh-me/autose#44', 6: 'nitheesh-me/autose#45'}
+
 
 def providers_finding(n: int):
-    return pytest.mark.xfail(strict=True, reason=f"model finding, Providers-{n}")
+    return pytest.mark.xfail(strict=True, reason=f"model finding, Providers-{n} ({REPORTS.get(n, 'not filed')})")
 
 
 def _clean_env(monkeypatch, tmp_path):

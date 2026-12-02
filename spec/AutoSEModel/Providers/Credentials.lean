@@ -43,7 +43,7 @@ def wellFormedKey (v : List Nat) : Prop :=
 
 /-- A no-break space (U+00A0) or a NEL (U+0085, both whitespace and a C1 control) inside a key
 is accepted: the check only looks at ASCII (`ord < 0x21` or DEL). -/
-@[dr_refutes "DR-036.c2"]
+@[dr_refutes "DR-036.c2" 46]
 theorem nonascii_space_key_accepted :
     validateApiKey [97, 0xA0, 98] = some [97, 0xA0, 98] ∧ pyIsSpace 0xA0 = true ∧
     validateApiKey [97, 0x85, 98] = some [97, 0x85, 98] ∧ isControl 0x85 = true ∧
@@ -150,7 +150,7 @@ def drOrder (autose : Option String) (fileKey stored envKey : String) : String :
   | none => ""
 
 /-- An empty `AUTOSE_API_KEY=` in the shell hides a stored key: the key comes from nowhere. -/
-@[dr_refutes "DR-036.c5"]
+@[dr_refutes "DR-036.c5" 47]
 theorem empty_autose_key_hides_stored :
     startupKey (some "") "" "S" "" = "" ∧ drOrder (some "") "" "S" "" = "S" := by decide
 
@@ -262,7 +262,7 @@ def commentsKept (lineEditSucceeded parsesToExpected : Bool) : Bool :=
 
 /-- DR-036 says the round trip is `safe_load`/`safe_dump` and comments are lost; since DR-059 a
 file the line editor can change keeps them. -/
-@[dr_refutes "DR-036.c14"]
+@[dr_refutes "DR-036.c14" 60]
 theorem comments_are_kept : commentsKept true true = true := by decide
 
 /-- `user_config_dir() / "config.yaml"` as path components: Windows `%APPDATA%/AutoSE` (or

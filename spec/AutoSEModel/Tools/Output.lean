@@ -164,7 +164,7 @@ theorem preview_length (maxChars : Nat) (result : Text) (loc : Option Text)
 /-- DR-011 says the preview carries both the beginning and the end of the result. With a
 configured cap of 100 (`tuning.tool_output.max_chars`), a 300-character result is previewed
 as the notice alone: no character of the result, and longer than the cap. -/
-@[dr_refutes "DR-011.c2"]
+@[dr_refutes "DR-011.c2" 57]
 theorem small_cap_preview_has_no_head_or_tail :
     let out := (apply (some 100) none (List.replicate 300 '@')).1
     '@' ∉ out ∧ out.length > 100 := by decide +kernel

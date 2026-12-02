@@ -32,8 +32,12 @@ from tests.support.fakes import (
 SRC = Path(__file__).resolve().parents[2] / "src"
 
 
+#: Where each finding is reported (an issue, or a private security advisory).
+REPORTS = {1: 'nitheesh-me/autose#57', 2: 'nitheesh-me/autose#58', 3: 'nitheesh-me/autose#59', 4: 'nitheesh-me/autose#59'}
+
+
 def finding(n: int):
-    return pytest.mark.xfail(strict=True, raises=AssertionError, reason=f"model finding, Tools-{n}")
+    return pytest.mark.xfail(strict=True, raises=AssertionError, reason=f"model finding, Tools-{n} ({REPORTS.get(n, 'not filed')})")
 
 
 @finding(1)

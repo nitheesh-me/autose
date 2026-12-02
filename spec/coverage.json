@@ -482,7 +482,7 @@
       "refuted_by": [
         {
           "decl": "AutoSE.Pipeline.Facts.tier_names_rehardcoded",
-          "issue": null
+          "issue": 35
         }
       ],
       "reason": ""
@@ -535,7 +535,7 @@
       "refuted_by": [
         {
           "decl": "AutoSE.Pipeline.Facts.spark_edits_unbounded",
-          "issue": null
+          "issue": 36
         }
       ],
       "reason": ""
@@ -587,7 +587,7 @@
       "refuted_by": [
         {
           "decl": "AutoSE.Pipeline.Runner.default_loopbacks_unbounded",
-          "issue": null
+          "issue": 60
         }
       ],
       "reason": ""
@@ -623,7 +623,7 @@
       "refuted_by": [
         {
           "decl": "AutoSE.AgentLoop.session_keeps_stage_artifact",
-          "issue": null
+          "issue": 25
         }
       ],
       "reason": ""
@@ -660,7 +660,7 @@
       "refuted_by": [
         {
           "decl": "AutoSE.AgentLoop.session_memory_unbounded",
-          "issue": null
+          "issue": 26
         }
       ],
       "reason": ""
@@ -680,7 +680,7 @@
       "refuted_by": [
         {
           "decl": "AutoSE.AgentLoop.failed_compression_silent",
-          "issue": null
+          "issue": 27
         }
       ],
       "reason": ""
@@ -754,7 +754,7 @@
       "refuted_by": [
         {
           "decl": "AutoSE.AgentLoop.attempt_count_saturates",
-          "issue": null
+          "issue": 28
         }
       ],
       "reason": ""
@@ -1070,7 +1070,7 @@
       "refuted_by": [
         {
           "decl": "AutoSE.Tools.Stages.design_stage_can_write_anywhere",
-          "issue": null
+          "issue": 59
         }
       ],
       "reason": ""
@@ -1089,7 +1089,7 @@
       "refuted_by": [
         {
           "decl": "AutoSE.Tools.Stages.plan_stage_not_read_only",
-          "issue": null
+          "issue": 59
         }
       ],
       "reason": ""
@@ -1312,7 +1312,7 @@
       "refuted_by": [
         {
           "decl": "AutoSE.Tools.Output.small_cap_preview_has_no_head_or_tail",
-          "issue": null
+          "issue": 57
         }
       ],
       "reason": ""
@@ -1495,7 +1495,7 @@
       "refuted_by": [
         {
           "decl": "AutoSE.AgentLoop.unnamed_call_dropped_by_stream",
-          "issue": null
+          "issue": 23
         }
       ],
       "reason": ""
@@ -1530,7 +1530,7 @@
       "refuted_by": [
         {
           "decl": "AutoSE.AgentLoop.dropped_stream_second_generation",
-          "issue": null
+          "issue": 22
         }
       ],
       "reason": ""
@@ -1549,7 +1549,7 @@
       "refuted_by": [
         {
           "decl": "AutoSE.AgentLoop.no_terminal_chunk_retried",
-          "issue": null
+          "issue": 60
         }
       ],
       "reason": ""
@@ -1741,7 +1741,7 @@
       "refuted_by": [
         {
           "decl": "AutoSE.AgentLoop.blank_turn_answered",
-          "issue": null
+          "issue": 19
         }
       ],
       "reason": ""
@@ -1760,7 +1760,7 @@
       "refuted_by": [
         {
           "decl": "AutoSE.AgentLoop.marker_not_caught",
-          "issue": null
+          "issue": 24
         }
       ],
       "reason": ""
@@ -2068,7 +2068,7 @@
       "refuted_by": [
         {
           "decl": "AutoSE.AgentLoop.execute_silent_nudged_five_times",
-          "issue": null
+          "issue": 21
         }
       ],
       "reason": ""
@@ -2102,7 +2102,7 @@
       "refuted_by": [
         {
           "decl": "AutoSE.AgentLoop.length_after_draft_answered",
-          "issue": null
+          "issue": 20
         }
       ],
       "reason": ""
@@ -2184,7 +2184,7 @@
       "refuted_by": [
         {
           "decl": "AutoSE.Providers.Config.summary_prompt_has_no_name",
-          "issue": null
+          "issue": 44
         }
       ],
       "reason": ""
@@ -2269,7 +2269,7 @@
       "refuted_by": [
         {
           "decl": "AutoSE.Providers.Config.badly_typed_override_accepted",
-          "issue": null
+          "issue": 45
         }
       ],
       "reason": ""
@@ -2336,7 +2336,7 @@
       "refuted_by": [
         {
           "decl": "AutoSE.Context.Advice.capped_window_no_warning",
-          "issue": null
+          "issue": 60
         }
       ],
       "reason": ""
@@ -2538,7 +2538,7 @@
       "refuted_by": [
         {
           "decl": "AutoSE.Session.Journal.oversize_round_trip_leaves_change",
-          "issue": null
+          "issue": 50
         }
       ],
       "reason": ""
@@ -2660,7 +2660,7 @@
       "refuted_by": [
         {
           "decl": "AutoSE.Session.Journal.overflow_dropped_silently",
-          "issue": null
+          "issue": 51
         }
       ],
       "reason": ""
@@ -2848,7 +2848,7 @@
       "refuted_by": [
         {
           "decl": "AutoSE.Session.Store.local_time_ids_not_chronological",
-          "issue": null
+          "issue": 52
         }
       ],
       "reason": ""
@@ -2899,7 +2899,7 @@
       "refuted_by": [
         {
           "decl": "AutoSE.Session.Store.odd_versions_parsed_optimistically",
-          "issue": null
+          "issue": 53
         }
       ],
       "reason": ""
@@ -2964,7 +2964,7 @@
       "refuted_by": [
         {
           "decl": "AutoSE.Session.Store.undone_content_not_capped",
-          "issue": null
+          "issue": 54
         }
       ],
       "reason": ""
@@ -3045,7 +3045,7 @@
       "refuted_by": [
         {
           "decl": "AutoSE.Dashboard.Headless.sigterm_leaves_no_terminal",
-          "issue": null
+          "issue": 34
         }
       ],
       "reason": ""
@@ -3406,7 +3406,7 @@
       "refuted_by": [
         {
           "decl": "AutoSE.Session.Store.minus_one_session_memory_raises",
-          "issue": null
+          "issue": 55
         }
       ],
       "reason": ""
@@ -3611,7 +3611,7 @@
       "refuted_by": [
         {
           "decl": "AutoSE.Dashboard.Desk.tier_changes_while_running",
-          "issue": null
+          "issue": 31
         }
       ],
       "reason": ""
@@ -3800,7 +3800,7 @@
       "refuted_by": [
         {
           "decl": "AutoSE.Dashboard.Live.workflow_started_dropped",
-          "issue": null
+          "issue": 32
         }
       ],
       "reason": ""
@@ -3987,7 +3987,7 @@
       "refuted_by": [
         {
           "decl": "AutoSE.Context.Advice.blocking_recommends_current",
-          "issue": null
+          "issue": 29
         }
       ],
       "reason": ""
@@ -4111,7 +4111,7 @@
       "refuted_by": [
         {
           "decl": "AutoSE.Context.Facts.two_places_decide_the_window",
-          "issue": null
+          "issue": 60
         }
       ],
       "reason": ""
@@ -4220,7 +4220,7 @@
       "refuted_by": [
         {
           "decl": "AutoSE.Context.Advice.choices_stop_at_262144",
-          "issue": null
+          "issue": 30
         }
       ],
       "reason": ""
@@ -4281,7 +4281,7 @@
       "refuted_by": [
         {
           "decl": "AutoSE.Providers.Credentials.nonascii_space_key_accepted",
-          "issue": null
+          "issue": 46
         }
       ],
       "reason": ""
@@ -4335,7 +4335,7 @@
       "refuted_by": [
         {
           "decl": "AutoSE.Providers.Credentials.empty_autose_key_hides_stored",
-          "issue": null
+          "issue": 47
         }
       ],
       "reason": ""
@@ -4483,7 +4483,7 @@
       "refuted_by": [
         {
           "decl": "AutoSE.Providers.Credentials.comments_are_kept",
-          "issue": null
+          "issue": 60
         }
       ],
       "reason": ""
@@ -5217,7 +5217,7 @@
       "refuted_by": [
         {
           "decl": "AutoSE.Pipeline.Runner.stop_after_loopback_has_changes",
-          "issue": null
+          "issue": 37
         }
       ],
       "reason": ""
@@ -5538,7 +5538,7 @@
       "refuted_by": [
         {
           "decl": "AutoSE.Dashboard.Automation.second_unreadable_overwrites_first",
-          "issue": null
+          "issue": 33
         }
       ],
       "reason": ""
@@ -6862,7 +6862,7 @@
       "refuted_by": [
         {
           "decl": "AutoSE.Providers.Session.turn_message_differs_from_switch",
-          "issue": null
+          "issue": 48
         }
       ],
       "reason": ""
@@ -6912,7 +6912,7 @@
       "refuted_by": [
         {
           "decl": "AutoSE.Providers.Session.removal_loses_env_key",
-          "issue": null
+          "issue": 49
         }
       ],
       "reason": ""
@@ -7383,7 +7383,7 @@
       "refuted_by": [
         {
           "decl": "AutoSE.Dashboard.Facts.executor_injects_no_manager",
-          "issue": null
+          "issue": 60
         }
       ],
       "reason": ""
@@ -7590,7 +7590,7 @@
       "refuted_by": [
         {
           "decl": "AutoSE.Session.FollowUps.tests_only_run_gets_no_explain",
-          "issue": null
+          "issue": 56
         }
       ],
       "reason": ""
@@ -8142,7 +8142,7 @@
       "refuted_by": [
         {
           "decl": "AutoSE.Pipeline.Inputs.extensionless_path_missed",
-          "issue": null
+          "issue": 38
         }
       ],
       "reason": ""
@@ -8271,7 +8271,7 @@
       "refuted_by": [
         {
           "decl": "AutoSE.Tools.FailedWrite.denied_command_clears_record",
-          "issue": null
+          "issue": 58
         }
       ],
       "reason": ""
@@ -8339,7 +8339,7 @@
       "refuted_by": [
         {
           "decl": "AutoSE.Pipeline.Inputs.put_back_large_file_shown",
-          "issue": null
+          "issue": 39
         }
       ],
       "reason": ""
@@ -8357,7 +8357,7 @@
       "refuted_by": [
         {
           "decl": "AutoSE.Pipeline.Inputs.joined_diff_over_budget",
-          "issue": null
+          "issue": 40
         }
       ],
       "reason": ""
@@ -8732,7 +8732,7 @@
       "refuted_by": [
         {
           "decl": "AutoSE.Providers.Network.raw_ssl_eof_not_a_connection_failure",
-          "issue": null
+          "issue": 41
         }
       ],
       "reason": ""
@@ -8751,7 +8751,7 @@
       "refuted_by": [
         {
           "decl": "AutoSE.Providers.Network.dropped_tls_stream_does_not_fall_back",
-          "issue": null
+          "issue": 41
         }
       ],
       "reason": ""
@@ -8920,7 +8920,7 @@
       "refuted_by": [
         {
           "decl": "AutoSE.Providers.Network.tpm_rate_limit_read_as_overflow",
-          "issue": null
+          "issue": 43
         }
       ],
       "reason": ""
@@ -9050,7 +9050,7 @@
       "refuted_by": [
         {
           "decl": "AutoSE.Providers.Network.protocol_error_escapes",
-          "issue": null
+          "issue": 42
         }
       ],
       "reason": ""

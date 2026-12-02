@@ -110,14 +110,14 @@ theorem permissions_in_handlers :
 /-- DR-008 confines a design stage's writes to the decision-records directory. Its registry
 holds `run_command`, whose handler runs any shell text that names no path outside the
 workspace, so (once approved) it can write any file in the workspace. -/
-@[dr_refutes "DR-008.c3"]
+@[dr_refutes "DR-008.c3" 59]
 theorem design_stage_can_write_anywhere :
     "run_command" ∈ (stage "design").tools ∧ "run_command" ∈ writesWorkspace ∧
       canWrite (stage "design") = false := by decide
 
 /-- DR-008 makes a planning stage read-only. Its registry holds `run_command` (and
 `stop_process`), so it can change the workspace. -/
-@[dr_refutes "DR-008.c4"]
+@[dr_refutes "DR-008.c4" 59]
 theorem plan_stage_not_read_only :
     "run_command" ∈ (stage "plan").tools ∧ "run_command" ∈ writesWorkspace := by decide
 

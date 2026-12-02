@@ -433,7 +433,7 @@ theorem requirement_suggestions (t : TurnF) :
 still changed. A run that completed having changed only a test file is offered "Run the
 tests" and nothing else: `main` is drawn from the non-test files, so a run whose changes are
 all tests gets no explanation. -/
-@[dr_refutes "DR-063.c4"]
+@[dr_refutes "DR-063.c4" 56]
 theorem tests_only_run_gets_no_explain :
     suggest { prompt := "add a test for the parser", answer := "Added one.",
               stopReason := "completed",

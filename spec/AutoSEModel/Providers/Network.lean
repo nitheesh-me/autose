@@ -352,7 +352,7 @@ reason it is; raw, `getattr(exc, "reason", exc)` returns the `.reason` *attribut
 module sets, the string `"UNEXPECTED_EOF_WHILE_READING"`, which is neither an `SSLEOFError` nor
 contains the fallback text. So the raw drop, the one that arrives while the body is read, is not
 a connection failure, connected or not. -/
-@[dr_refutes "DR-078.c2"]
+@[dr_refutes "DR-078.c2" 41]
 theorem raw_ssl_eof_not_a_connection_failure :
     isConnectionFailure realSslEof false = false ∧
     isTransient true realSslEof false = false ∧
@@ -361,7 +361,7 @@ theorem raw_ssl_eof_not_a_connection_failure :
 /-- …so a TLS drop part-way through a stream raises `InferenceTimeoutError` at once instead of
 falling back to the retried non-streaming request, even when that request would succeed. The
 same drop on the non-streaming path is not retried either. -/
-@[dr_refutes "DR-078.c3"]
+@[dr_refutes "DR-078.c3" 41]
 theorem dropped_tls_stream_does_not_fall_back :
     stream false (.failRead (.os realSslEof false)) (fun _ => .ok) = some .unreachable ∧
     post (fun i => if i = 0 then .failRead (.os realSslEof false) else .ok) false
@@ -462,7 +462,7 @@ theorem other_status_is_generic (r : Bool) (code : Nat) (hints : List String)
 /-- DR-079's title: a rate limit is never read as a context overflow. Groq answers a request
 over its tokens-per-minute limit with 413 and "Request too large … on tokens per minute (TPM)":
 a 413 holding "token" is read as a context overflow, streamed or not. -/
-@[dr_refutes "DR-079.c7"]
+@[dr_refutes "DR-079.c7" 43]
 theorem tpm_rate_limit_read_as_overflow :
     classifyOpenAI 413 ["token"] = .contextOverflow ∧
     post (fun _ => .failOpen (.http 413 ["token"])) false = ⟨some .overflow, [], 1, false⟩ ∧
@@ -578,7 +578,7 @@ theorem failed_run_ends_cleanly (x : Option Err) (h : x = some .unreachable ∨ 
 the connection before the body it announced was sent) or a `BadStatusLine` is not an `OSError`:
 `_post_once` does not catch it, `stream` catches it only to fall back to that same `_post_once`,
 and it reaches the adapter as a traceback, with no `error` line. -/
-@[dr_refutes "DR-082.c8"]
+@[dr_refutes "DR-082.c8" 42]
 theorem protocol_error_escapes :
     post (fun _ => .failRead .protocol) true = ⟨some .crash, [], 1, true⟩ ∧
     stream true (.failRead .protocol) (fun _ => .failRead .protocol) = some .crash ∧
