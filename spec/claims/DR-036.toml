@@ -1,0 +1,140 @@
+dr = "DR-036"
+title = "Providers Are Chosen per Session, Keys Live in an Owner-Only Credentials File, and Ollama Cloud Is a Provider"
+file = "docs/DecisionRecords/DR-036-provider-settings-keys-and-per-session-switching.md"
+status = "accepted"
+
+[[claim]]
+id = "DR-036.c1"
+quote = 'The file is written atomically: `tempfile.mkstemp` in the same directory (which opens it 0600 from the first byte), `fsync`, `chmod 0600`, `os.replace`.'
+kind = "safety"
+scope = "out-of-scope"
+reason = "OS file-permission and fsync behaviour of the host filesystem."
+python = []
+
+[[claim]]
+id = "DR-036.c2"
+quote = 'A key must be non-empty, at most 4,096 characters, and contain no whitespace or control character'
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.credentials.validate_api_key", "logic.credentials.CredentialStore.save"]
+
+[[claim]]
+id = "DR-036.c3"
+quote = 'the last four characters behind `••••` (nothing at all for a key shorter than 12)'
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.credentials.mask_key", "logic.credentials.KeyView"]
+
+[[claim]]
+id = "DR-036.c4"
+quote = "The dashboard's payloads are built only from that, so no response, state snapshot or event carries a key."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.credentials.CredentialStore.view", "logic.connections.list_connections", "gui.bridge.SessionBridge.providers", "gui.payloads.runtime_payload"]
+
+[[claim]]
+id = "DR-036.c5"
+quote = "Where a provider's key comes from, in order: `AUTOSE_API_KEY` (for the configured provider, at start-up, as before); the credentials file; the provider's own conventional variable, declared as `Provider.api_key_env` (`OLLAMA_API_KEY` for Ollama Cloud); a legacy `inference.api_key`."
+kind = "architecture"
+scope = "model"
+reason = ""
+python = ["logic.credentials.CredentialStore.resolve", "logic.config._with_stored_key", "logic.config._apply_environment"]
+
+[[claim]]
+id = "DR-036.c6"
+quote = "No generic variable such as `OPENAI_API_KEY` is assumed for an arbitrary endpoint, since that would send one service's key to another."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.credentials.CredentialStore.environment", "logic.credentials.CredentialStore.resolve"]
+
+[[claim]]
+id = "DR-036.c7"
+quote = 'The budget is the published maximum, marked as known; with none published, 32,768 (`COMFORTABLE_CONTEXT_TOKENS`), marked as an assumption so the session never refuses work over it (DR-022).'
+kind = "bound"
+scope = "model"
+reason = ""
+python = ["logic.inference.ollama_cloud._to_model_info", "logic.inference.ollama_cloud._published_context"]
+
+[[claim]]
+id = "DR-036.c8"
+quote = '`Provider.requires_api_key` is `True` for `ollama-cloud` only. A switch to it, a default set to it, or a start-up configured for it, with no key, is refused up front with a `ConfigurationError` that names where to add one, rather than failing a turn with a 401.'
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.session.Session.use_provider", "logic.session.setup_for_provider", "logic.session.setup_from_config", "logic.session._missing_key_warning"]
+
+[[claim]]
+id = "DR-036.c9"
+quote = 'a provider that fails, or raises, is a row with an error, and a provider that needs a key and has none is not contacted at all.'
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.connections.list_connections", "logic.connections._connection"]
+
+[[claim]]
+id = "DR-036.c10"
+quote = 'a window the user picked carries over only to a runtime that honours requested windows, DR-035'
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.session.Session.use_provider", "logic.session.adopt_context_window"]
+
+[[claim]]
+id = "DR-036.c11"
+quote = 'A refusal changes nothing.'
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.session.Session.use_provider", "logic.session.Session.select_model"]
+
+[[claim]]
+id = "DR-036.c12"
+quote = 'Other open sessions are untouched. The dashboard refuses a switch while that session is running, as it refuses a model change today.'
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["gui.bridge.SessionBridge.select_model", "gui.bridge.SessionBridge._require_idle"]
+
+[[claim]]
+id = "DR-036.c13"
+quote = 'It never writes a key; one the user put there by hand is left as it was.'
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.user_config.save_default_inference"]
+
+[[claim]]
+id = "DR-036.c14"
+quote = "The round trip is `yaml.safe_load`/`safe_dump`, so **comments in that file are lost**. It writes only the user file, never a repository's committed `.autose/config.yaml`."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.user_config.save_default_inference", "logic.user_config.update_yaml_scalars"]
+
+[[claim]]
+id = "DR-036.c15"
+quote = "Configuration naming a provider without a base URL now gets that provider's conventional address"
+kind = "architecture"
+scope = "model"
+reason = ""
+python = ["logic.config._conventional_base_url", "logic.config.load_config"]
+
+[[claim]]
+id = "DR-036.c16"
+quote = 'Bad input is a 400, deleting a key that is not stored a 404.'
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["gui.bridge.SessionBridge.delete_key", "gui.bridge.SessionBridge.save_key", "gui.server.DashboardHandler._providers"]
+
+[[claim]]
+id = "DR-036.c17"
+quote = "It writes only the user file, never a repository's committed `.autose/config.yaml`."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.user_config.save_default_inference", "logic.user_config.user_config_file"]

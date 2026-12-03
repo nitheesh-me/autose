@@ -1,0 +1,234 @@
+/-
+The environment AutoSE gives the programs it starts (`src/logic/common/environment.py`,
+DR-073).
+
+`os.environ` is a list of name/value pairs; `str.upper` is an oracle (`upper`), because Python's
+is Unicode-aware. Where children are started is a fact table (`sites`) that
+`tests/model/test_differential_tools.py` recomputes from the source.
+-/
+import AutoSEModel.Trace
+
+namespace AutoSE.Tools.Env
+
+abbrev Env := List (String × String)
+
+def get (e : Env) (k : String) : Option String := (e.find? (·.1 == k)).map (·.2)
+
+/-- `environment[k] = v` on a dict. -/
+def setKey (e : Env) (k v : String) : Env :=
+  if e.any (·.1 == k) then e.map (fun kv => if kv.1 == k then (k, v) else kv) else e ++ [(k, v)]
+
+/-- `AUTOSE_PREFIX`. -/
+def autosePrefix : String := "AUTOSE_"
+
+def isAutose (upper : String → String) (name : String) : Bool := (upper name).startsWith autosePrefix
+
+@[py_mirror "logic.common.environment.child_environment"]
+def childEnv (upper : String → String) (env : Env) (unbuffered : Bool) : Env :=
+  let kept := env.filter (fun kv => !isAutose upper kv.1)
+  if unbuffered then setKey kept "PYTHONUNBUFFERED" "1" else kept
+
+/-- `processes._unbuffered_environment`. -/
+@[py_mirror "logic.common.processes._unbuffered_environment"]
+def unbufferedEnv (upper : String → String) (env : Env) : Env := childEnv upper env true
+
+/-- The environment `run_git` passes. -/
+@[py_mirror "logic.common.repository.run_git"]
+def gitEnv (upper : String → String) (env : Env) : Env :=
+  setKey (setKey (setKey (childEnv upper env false) "GIT_OPTIONAL_LOCKS" "0") "GIT_PAGER" "cat")
+    "GIT_TERMINAL_PROMPT" "0"
+
+/-! ## Where children start -/
+
+inductive EnvArg where
+  /-- `env=child_environment()`. -/
+  | stripped
+  /-- `env=_unbuffered_environment()`. -/
+  | strippedUnbuffered
+  /-- `env=environment`, built from `child_environment()` in `run_git`. -/
+  | strippedGit
+  /-- No `env=`: the child inherits `os.environ` whole. -/
+  | inherited
+  deriving DecidableEq, Repr
+
+structure Site where
+  /-- The enclosing function, as a qualified name under `src/`. -/
+  function : String
+  /-- The call that starts the child. -/
+  call : String
+  env : EnvArg
+  deriving DecidableEq, Repr
+
+/-- Every call in `src/` that starts a child process. -/
+@[py_mirror "logic.common.tools.shell.run_command" "logic.common.processes.BackgroundProcess.launch"
+  "logic.automation.run_watch_command"]
+def sites : List Site :=
+  [ ⟨"logic.automation.run_watch_command", "subprocess.run", .stripped⟩,
+    ⟨"logic.common.processes.BackgroundProcess.launch", "subprocess.Popen", .strippedUnbuffered⟩,
+    ⟨"logic.common.processes.BackgroundProcess.launch", "subprocess.Popen", .strippedUnbuffered⟩,
+    ⟨"logic.common.processes.BackgroundProcess._signal_windows", "subprocess.run", .inherited⟩,
+    ⟨"logic.common.repository.run_git", "subprocess.run", .strippedGit⟩,
+    ⟨"logic.common.tools.shell.run_command", "subprocess.run", .stripped⟩,
+    ⟨"gui.cli.serve", "webbrowser.open", .inherited⟩ ]
+
+/-- DR-073.c7's one stated exception. -/
+def taskkill : String := "logic.common.processes.BackgroundProcess._signal_windows"
+
+/-! ## Claims -/
+
+theorem mem_setKey {e : Env} {k v : String} {kv : String × String} (h : kv ∈ setKey e k v) :
+    kv ∈ e ∨ kv = (k, v) := by
+  unfold setKey at h
+  split at h
+  · obtain ⟨x, hx, rfl⟩ := List.mem_map.mp h
+    split
+    · right; rename_i hk; simp at hk; rfl
+    · left; exact hx
+  · simp at h; exact h
+
+/-- DR-073: a name whose uppercase form starts with `AUTOSE_` is not passed on (so
+`autose_model` is removed as well as `AUTOSE_MODEL`). -/
+@[dr_claim "DR-073.c2"]
+theorem uppercase_prefix_removed (upper : String → String) (env : Env) (b : Bool)
+    (name : String) (h : isAutose upper name = true) (hp : name ≠ "PYTHONUNBUFFERED") :
+    ∀ kv ∈ childEnv upper env b, kv.1 ≠ name := by
+  intro kv hkv heq
+  unfold childEnv at hkv
+  have hin : kv ∈ env.filter (fun kv => !isAutose upper kv.1) := by
+    cases b with
+    | false => exact hkv
+    | true =>
+      rcases mem_setKey hkv with hm | hm
+      · exact hm
+      · subst hm; exact absurd heq.symm hp
+  have := (List.mem_filter.mp hin).2
+  rw [heq, h] at this
+  simp at this
+
+example : isAutose String.toUpper "autose_model" = true := by decide +kernel
+
+/-- DR-073: nothing else is touched: every other name is passed on with its value, and nothing
+is added but `PYTHONUNBUFFERED=1` when asked for. -/
+@[dr_claim "DR-073.c6"]
+theorem only_autose_removed (upper : String → String) (env : Env) (b : Bool) :
+    (∀ kv ∈ env, isAutose upper kv.1 = false → kv.1 ≠ "PYTHONUNBUFFERED" →
+      kv ∈ childEnv upper env b) ∧
+    (∀ kv ∈ childEnv upper env b, kv ∈ env ∨ (b = true ∧ kv = ("PYTHONUNBUFFERED", "1"))) := by
+  refine ⟨?_, ?_⟩
+  · intro kv hkv hn hp
+    have hf : kv ∈ env.filter (fun kv => !isAutose upper kv.1) := List.mem_filter.mpr ⟨hkv, by simp [hn]⟩
+    unfold childEnv
+    cases b with
+    | false => exact hf
+    | true =>
+      simp only [ite_true]
+      unfold setKey
+      split
+      · apply List.mem_map.mpr
+        refine ⟨kv, hf, ?_⟩
+        have : (kv.1 == "PYTHONUNBUFFERED") = false := by simpa using hp
+        simp [this]
+      · exact List.mem_append_left _ hf
+  · intro kv hkv
+    unfold childEnv at hkv
+    cases b with
+    | false => left; exact (List.mem_filter.mp hkv).1
+    | true =>
+      rcases mem_setKey hkv with hm | hm
+      · left; exact (List.mem_filter.mp hm).1
+      · right; exact ⟨rfl, hm⟩
+
+def replace (k v : String) (kv : String × String) : String × String :=
+  if kv.1 == k then (k, v) else kv
+
+theorem get_map_replace (k v : String) (e : Env) (h : e.any (·.1 == k) = true) :
+    get (e.map (replace k v)) k = some v := by
+  induction e with
+  | nil => simp at h
+  | cons x t key =>
+    unfold get
+    rw [List.map_cons, List.find?_cons]
+    by_cases hx : x.1 = k
+    · simp [replace, hx]
+    · have hr : replace k v x = x := by simp [replace, hx]
+      have hxk : (x.1 == k) = false := by simpa using hx
+      rw [hr, hxk]
+      have ht : t.any (·.1 == k) = true := by simpa [hx] using h
+      exact key ht
+
+theorem get_map_replace_ne (k k' v : String) (hne : k' ≠ k) : ∀ e : Env,
+    get (e.map (replace k v)) k' = get e k'
+  | [] => rfl
+  | x :: t => by
+    have ih := get_map_replace_ne k k' v hne t
+    unfold get at ih ⊢
+    rw [List.map_cons, List.find?_cons, List.find?_cons]
+    by_cases hx : x.1 = k
+    · have h1 : ((k, v).1 == k') = false := by simp; exact Ne.symm hne
+      have h2 : (x.1 == k') = false := by simp [hx]; exact Ne.symm hne
+      have hr : replace k v x = (k, v) := by simp [replace, hx]
+      rw [hr, h1, h2]; exact ih
+    · have hr : replace k v x = x := by simp [replace, hx]
+      rw [hr]; split
+      · rfl
+      · exact ih
+
+theorem get_append_none (e : Env) (k v : String) (h : get e k = none) :
+    get (e ++ [(k, v)]) k = some v := by
+  unfold get at h ⊢
+  rw [List.find?_append]
+  have : e.find? (·.1 == k) = none := by simpa using h
+  rw [this]; simp
+
+theorem setKey_eq (e : Env) (k v : String) :
+    setKey e k v = if e.any (·.1 == k) then e.map (replace k v) else e ++ [(k, v)] := rfl
+
+theorem get_setKey (e : Env) (k v : String) : get (setKey e k v) k = some v := by
+  rw [setKey_eq]
+  split
+  · exact get_map_replace k v e (by assumption)
+  · rename_i h
+    apply get_append_none
+    simp only [Bool.not_eq_true, List.any_eq_false] at h
+    simp only [get, Option.map_eq_none_iff, List.find?_eq_none]
+    intro x hx hk; rw [h x hx] at hk; exact Bool.false_ne_true hk
+
+theorem get_setKey_ne (e : Env) (k k' v : String) (h : k' ≠ k) :
+    get (setKey e k v) k' = get e k' := by
+  rw [setKey_eq]
+  split
+  · exact get_map_replace_ne k k' v h e
+  · simp [get, List.find?_append]; cases e.find? (·.1 == k') <;> simp [Ne.symm h]
+
+/-- DR-073: `_unbuffered_environment()` is `child_environment(unbuffered=True)`: stripped, and
+with `PYTHONUNBUFFERED=1`. -/
+@[dr_claim "DR-073.c4"]
+theorem unbuffered_is_child_env (upper : String → String) (env : Env) :
+    unbufferedEnv upper env = childEnv upper env true ∧
+      get (unbufferedEnv upper env) "PYTHONUNBUFFERED" = some "1" :=
+  ⟨rfl, get_setKey _ _ _⟩
+
+/-- DR-073: `run_git` sets the three `GIT_*` values on top of the stripped copy. -/
+@[dr_claim "DR-073.c5"]
+theorem git_env (upper : String → String) (env : Env) :
+    get (gitEnv upper env) "GIT_OPTIONAL_LOCKS" = some "0" ∧
+      get (gitEnv upper env) "GIT_PAGER" = some "cat" ∧
+      get (gitEnv upper env) "GIT_TERMINAL_PROMPT" = some "0" ∧
+      ∀ kv ∈ gitEnv upper env, kv ∈ childEnv upper env false ∨
+        kv.1 ∈ ["GIT_OPTIONAL_LOCKS", "GIT_PAGER", "GIT_TERMINAL_PROMPT"] := by
+  refine ⟨?_, ?_, get_setKey _ _ _, ?_⟩
+  · unfold gitEnv
+    rw [get_setKey_ne _ _ _ _ (by decide), get_setKey_ne _ _ _ _ (by decide), get_setKey]
+  · unfold gitEnv
+    rw [get_setKey_ne _ _ _ _ (by decide), get_setKey]
+  · intro kv hkv
+    unfold gitEnv at hkv
+    rcases mem_setKey hkv with h | h
+    · rcases mem_setKey h with h | h
+      · rcases mem_setKey h with h | h
+        · exact Or.inl h
+        · right; subst h; simp
+      · right; subst h; simp
+    · right; subst h; simp
+
+end AutoSE.Tools.Env

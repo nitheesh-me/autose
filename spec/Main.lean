@@ -1,0 +1,515 @@
+/-
+`autose-model`: evaluate the Lean model on JSON cases, one per line, for the Python differential
+tests (`tests/model/`). Each input line is `{"fn": <name>, ...arguments}`; each output line is
+`{"ok": <result>}` or `{"error": <message>}`.
+-/
+import AutoSEModel
+
+open Lean AutoSE
+
+def rawTier (s : String) : RawTier :=
+  match s with
+  | "spark" => .known .spark | "craft" => .known .craft | "forge" => .known .forge
+  | _ => .junk
+
+def tierName : Tier → String
+  | .spark => "spark" | .craft => "craft" | .forge => "forge"
+
+def status? : String → Option Status
+  | "Not Started" => some .notStarted | "Implemented" => some .implemented
+  | "In Progress" => some .inProgress | "Blocked" => some .blocked
+  | "Verified" => some .verified | "Failed" => some .failed | "Unverified" => some .unverified
+  | _ => none
+
+def stage? : String → Option Stage
+  | "design" => some .design | "plan" => some .plan
+  | "execute" => some .execute | "validate" => some .validate | _ => none
+
+def stageName : Stage → String
+  | .design => "design" | .plan => "plan" | .execute => "execute" | .validate => "validate"
+
+def feedbackJson : Feedback → Json
+  | .stated ws => Json.mkObj [("stated", toJson ws)]
+  | .unmetIds ids => Json.mkObj [("unmet_ids", toJson ids)]
+  | .rejected => "rejected"
+  | .noVerdictLine => "no_verdict_line"
+
+def getStr (j : Json) (k : String) : Except String String := j.getObjValAs? String k
+def getStrs (j : Json) (k : String) : Except String (List String) :=
+  (j.getObjValAs? (Array String) k).map Array.toList
+
+/-- The differential tests only send `run_command` requests; URLs are never parsed. -/
+def approvalUrl : Approval.Url := { hostOf := fun _ => none, hostOk := fun _ => false }
+
+/-- `args`: a list of `[name, value]`, a value being a string or `null` for anything else. -/
+def approvalArgs (j : Json) : Except String Approval.Gate.Args := do
+  let items ← j.getObjValAs? (Array (Array Json)) "args"
+  items.toList.mapM fun kv => do
+    let k ← (kv[0]!).getStr?
+    match kv[1]! with
+    | Json.str s => pure (k, Approval.Gate.Val.str s)
+    | _ => pure (k, Approval.Gate.Val.other)
+
+def approvalEvent : Approval.Gate.Ev → Json
+  | .approvalRequested _ _ => toJson ["approval_requested"]
+  | .approvalResolved _ ok reason => Json.arr #[toJson "approval_resolved", toJson ok, toJson reason]
+  | .toolCalled _ _ => toJson ["tool_called"]
+  | .handlerRan _ _ => toJson ["handler"]
+  | .toolCompleted _ => toJson ["tool_completed"]
+def sessAt {α : Type} [FromJson α] (j : Json) (i : Nat) : Except String α := do
+  fromJson? (← j.getArrVal? i)
+
+def sessContent (v : Json) : Except String Session.Journal.Content :=
+  match v with
+  | Json.null => pure none
+  | _ => do pure (some (← fromJson? (α := Array Nat) v).toList)
+
+def sessContentJson : Session.Journal.Content → Json
+  | none => Json.null
+  | some b => toJson b
+
+def sessChangeJson (c : Session.Journal.FileChange) : Json :=
+  Json.arr #[toJson c.path, sessContentJson c.before, sessContentJson c.after,
+    toJson c.restorable, toJson c.reason]
+
+def sessChange (c : Json) : Except String Session.Journal.FileChange := do
+  pure { path := ← (sessAt (α := String) c 0), before := ← sessContent (← c.getArrVal? 1),
+         after := ← sessContent (← c.getArrVal? 2), restorable := ← (sessAt (α := Bool) c 3),
+         reason := ← (sessAt (α := String) c 4) }
+
+def sessFS (v : Json) : Except String Session.Journal.FS := do
+  let o ← v.getObj?
+  let entries ← o.toArray.toList.mapM fun ⟨k, x⟩ => do pure (k, ← sessContent x)
+  pure fun p => (entries.lookup p).getD none
+
+def sessFSJson (fs : Session.Journal.FS) (paths : List String) : Json :=
+  Json.mkObj (paths.map fun p => (p, sessContentJson (fs p)))
+
+def sessOptInt (j : Json) (k : String) : Except String (Option Int) :=
+  match j.getObjVal? k with
+  | .ok Json.null | .error _ => pure none
+  | .ok v => do pure (some (← fromJson? (α := Int) v))
+
+/-- An address `[name, parses, is_global]`. -/
+def webAddr (a : Json) : Except String Web.Fetch.Addr := do
+  pure ⟨← sessAt a 0, ← sessAt a 1, ← sessAt a 2⟩
+
+/-- A DNS answer: `null` for `gaierror`, else a list of addresses. -/
+def webAnswer (a : Json) : Except String (Option (List Web.Fetch.Addr)) :=
+  match a with
+  | Json.null => pure none
+  | _ => do pure (some (← (← fromJson? (α := Array Json) a).toList.mapM webAddr))
+
+def webEntry (e : Json) : Except String (String × Option (List Web.Fetch.Addr)) := do
+  pure (← sessAt e 0, ← webAnswer (← e.getArrVal? 1))
+
+def webResp (r : Json) : Except String Web.Fetch.Resp := do
+  match ← sessAt (α := String) r 0 with
+  | "page" => pure .page
+  | "redirect" => pure (.redirect (← sessAt (α := String) r 1).toList)
+  | "status" => pure (.status (← sessAt r 1))
+  | _ => pure .down
+
+def webRefusalJson : Option Web.Fetch.Refusal → Json
+  | none => Json.null
+  | some .notHttp => toJson ["not_http"]
+  | some (.unresolved h) => toJson ["unresolved", h]
+  | some (.nonPublic h) => toJson ["non_public", h]
+
+def webOutJson : Web.Fetch.Out → Json
+  | .refused r => Json.arr #[toJson "refused", webRefusalJson (some r)]
+  | .blocked r => Json.arr #[toJson "blocked", webRefusalJson (some r)]
+  | .httpError c => Json.arr #[toJson "http", toJson c]
+  | .unreachable => toJson ["unreachable"]
+  | .page => toJson ["page"]
+  | .emptyQuery => toJson ["empty_query"]
+
+def eval (j : Json) : Except String Json := do
+  match ← getStr j "fn" with
+  | "ratchet" =>
+    let cur ← getStr j "current"
+    let cur := match rawTier cur with | .known t => some t | .junk => none
+    return toJson (tierName (ratchet cur (rawTier (← getStr j "proposed"))))
+  | "derive_verdict" =>
+    let ledger ← j.getObjValAs? (Array Json) "ledger"
+    let rs ← ledger.toList.mapM fun r => do
+      let st ← getStr r "status"
+      let some s := status? st | throw s!"unknown status {st}"
+      return ({ id := ← getStr r "id", description := ← getStr r "description", status := s } : Req)
+    let line ← match j.getObjVal? "line" with
+      | .ok Json.null | .error _ => pure none
+      | .ok l => do pure (some ((← l.getObjValAs? Bool "passed"), (← getStrs l "words")))
+    let av ← (← getStrs j "available").mapM fun s =>
+      match stage? s with | some st => pure st | none => throw s!"unknown stage {s}"
+    let v := deriveVerdict line rs av
+    return Json.mkObj [("passed", toJson v.passed), ("target", toJson (stageName v.target)),
+      ("feedback", feedbackJson v.feedback), ("unmet", toJson v.unmet),
+      ("overridden", toJson v.overridden), ("unchecked_only", toJson v.uncheckedOnly)]
+  | "pattern_from" =>
+    return match Allowance.patternFrom (← getStrs j "words") with
+      | some p => toJson p
+      | none => Json.null
+  | "count" =>
+    return toJson (Tools.pyCount (← getStr j "content").toList (← getStr j "old").toList)
+  | "record" =>
+    let steps ← j.getObjValAs? (Array (Array String)) "steps"
+    let r := steps.foldl (fun acc s => Tools.record acc (s[0]!) (s[1]!)) none
+    return match r with
+      | some c => Json.mkObj [("before", toJson c.before), ("after", toJson c.after)]
+      | none => Json.null
+  | "classify_ollama" =>
+    return toJson (reprStr (Retry.classifyOllama (← j.getObjValAs? Nat "code") (← getStrs j "hints")))
+  | "classify_openai" =>
+    return toJson (reprStr (Retry.classifyOpenAI (← j.getObjValAs? Nat "code") (← getStrs j "hints")))
+  | "context_reserved_output" => Context.Json.evalFn "context_reserved_output" j
+  | "context_message_budget" => Context.Json.evalFn "context_message_budget" j
+  | "context_max_output" => Context.Json.evalFn "context_max_output" j
+  | "context_estimate" => Context.Json.evalFn "context_estimate" j
+  | "context_looks_truncated" => Context.Json.evalFn "context_looks_truncated" j
+  | "context_loaded_entry" => Context.Json.evalFn "context_loaded_entry" j
+  | "context_to_model_info" => Context.Json.evalFn "context_to_model_info" j
+  | "context_advise" => Context.Json.evalFn "context_advise" j
+  | "context_window_choices" => Context.Json.evalFn "context_window_choices" j
+  | "context_capability_warnings" => Context.Json.evalFn "context_capability_warnings" j
+  | "context_doctor" => Context.Json.evalFn "context_doctor" j
+  | "context_serves" => Context.Json.evalFn "context_serves" j
+  | "context_adopt" => Context.Json.evalFn "context_adopt" j
+  | "context_request" => Context.Json.evalFn "context_request" j
+  | "context_set_window" => Context.Json.evalFn "context_set_window" j
+  | "context_match_loaded" => Context.Json.evalFn "context_match_loaded" j
+  | "context_save_workspace" => Context.Json.evalFn "context_save_workspace" j
+  | "context_facts" => Context.Json.evalFn "context_facts" j
+  | "agentloop_iterate" => AgentLoop.Json.iterate j
+  | "agentloop_filter" => AgentLoop.Json.filter j
+  | "agentloop_reasoning_of" => AgentLoop.Json.reasoningOf j
+  | "agentloop_to_message" => AgentLoop.Json.toMessage j
+  | "agentloop_stream_calls" => AgentLoop.Json.streamCalls j
+  | "agentloop_normalise_calls" => AgentLoop.Json.normaliseCalls j
+  | "agentloop_effort_field" => AgentLoop.Json.effortField j
+  | "agentloop_record_attempts" => AgentLoop.Json.recordAttempts j
+  | "agentloop_session_record" => AgentLoop.Json.sessionRecord j
+  | "agentloop_put" => AgentLoop.Json.put j
+  | "agentloop_commands_body" => AgentLoop.Json.commandsBody j
+  | "agentloop_split_prompt" => AgentLoop.Json.splitPrompt j
+  | "agentloop_with_stage_rules" => AgentLoop.Json.withStageRules j
+  | "agentloop_classifier_read" => AgentLoop.Json.classifierRead j
+  | "agentloop_stream_round" => AgentLoop.Json.streamRound j
+  | "agentloop_final_answer" => AgentLoop.Json.finalAnswer j
+  | "agentloop_facts" => AgentLoop.Json.facts j
+  | "tools_edit_file" => Tools.Diff.eval "tools_edit_file" j
+  | "tools_preview" => Tools.Diff.eval "tools_preview" j
+  | "tools_safe_name" => Tools.Diff.eval "tools_safe_name" j
+  | "tools_rotate" => Tools.Diff.eval "tools_rotate" j
+  | "tools_is_error_result" => Tools.Diff.eval "tools_is_error_result" j
+  | "tools_failed_writes" => Tools.Diff.eval "tools_failed_writes" j
+  | "tools_child_env" => Tools.Diff.eval "tools_child_env" j
+  | "tools_git_env" => Tools.Diff.eval "tools_git_env" j
+  | "tools_git_request" => Tools.Diff.eval "tools_git_request" j
+  | "tools_git_translate" => Tools.Diff.eval "tools_git_translate" j
+  | "tools_matches_name" => Tools.Diff.eval "tools_matches_name" j
+  | "tools_facts" => Tools.Diff.eval "tools_facts" j
+  | "dashboard_facts" => Dashboard.Json.evalFn "dashboard_facts" j
+  | "dashboard_hostname" => Dashboard.Json.evalFn "dashboard_hostname" j
+  | "dashboard_authorize" => Dashboard.Json.evalFn "dashboard_authorize" j
+  | "dashboard_cron_field" => Dashboard.Json.evalFn "dashboard_cron_field" j
+  | "dashboard_parse_cron" => Dashboard.Json.evalFn "dashboard_parse_cron" j
+  | "dashboard_day_matches" => Dashboard.Json.evalFn "dashboard_day_matches" j
+  | "dashboard_on_failure" => Dashboard.Json.evalFn "dashboard_on_failure" j
+  | "dashboard_render_prompt" => Dashboard.Json.evalFn "dashboard_render_prompt" j
+  | "dashboard_bg_form" => Dashboard.Json.evalFn "dashboard_bg_form" j
+  | "dashboard_record" => Dashboard.Json.evalFn "dashboard_record" j
+  | "dashboard_replay" => Dashboard.Json.evalFn "dashboard_replay" j
+  | "dashboard_output" => Dashboard.Json.evalFn "dashboard_output" j
+  | "dashboard_preview" => Dashboard.Json.evalFn "dashboard_preview" j
+  | "dashboard_request_title" => Dashboard.Json.evalFn "dashboard_request_title" j
+  | "providers_classify_os" => Providers.Json.evalFn "providers_classify_os" j
+  | "providers_post" => Providers.Json.evalFn "providers_post" j
+  | "providers_stream" => Providers.Json.evalFn "providers_stream" j
+  | "providers_classifier_calls" => Providers.Json.evalFn "providers_classifier_calls" j
+  | "providers_headless" => Providers.Json.evalFn "providers_headless" j
+  | "providers_registry" => Providers.Json.evalFn "providers_registry" j
+  | "providers_load_inference" => Providers.Json.evalFn "providers_load_inference" j
+  | "providers_capability" => Providers.Json.evalFn "providers_capability" j
+  | "providers_setup_sites" => Providers.Json.evalFn "providers_setup_sites" j
+  | "providers_reserved_output" => Providers.Json.evalFn "providers_reserved_output" j
+  | "providers_setup" => Providers.Json.evalFn "providers_setup" j
+  | "providers_discover" => Providers.Json.evalFn "providers_discover" j
+  | "providers_resolve_prompt" => Providers.Json.evalFn "providers_resolve_prompt" j
+  | "providers_prompt_sites" => Providers.Json.evalFn "providers_prompt_sites" j
+  | "providers_merged" => Providers.Json.evalFn "providers_merged" j
+  | "providers_tuning_sections" => Providers.Json.evalFn "providers_tuning_sections" j
+  | "providers_deep_merge" => Providers.Json.evalFn "providers_deep_merge" j
+  | "providers_overlay" => Providers.Json.evalFn "providers_overlay" j
+  | "providers_bounds" => Providers.Json.evalFn "providers_bounds" j
+  | "providers_validate_api_key" => Providers.SessionJson.evalFn "providers_validate_api_key" j
+  | "providers_mask_key" => Providers.SessionJson.evalFn "providers_mask_key" j
+  | "providers_table" => Providers.SessionJson.evalFn "providers_table" j
+  | "providers_startup_key" => Providers.SessionJson.evalFn "providers_startup_key" j
+  | "providers_startup_address" => Providers.SessionJson.evalFn "providers_startup_address" j
+  | "providers_cloud_window" => Providers.SessionJson.evalFn "providers_cloud_window" j
+  | "providers_published_context" => Providers.SessionJson.evalFn "providers_published_context" j
+  | "providers_user_config_file" => Providers.SessionJson.evalFn "providers_user_config_file" j
+  | "providers_settings" => Providers.SessionJson.evalFn "providers_settings" j
+  | "providers_explicit_window" => Providers.SessionJson.evalFn "providers_explicit_window" j
+  | "providers_recorded_address" => Providers.SessionJson.evalFn "providers_recorded_address" j
+  | "providers_return_to_recorded" => Providers.SessionJson.evalFn "providers_return_to_recorded" j
+  | "providers_key_check" => Providers.SessionJson.evalFn "providers_key_check" j
+  | "providers_connection" => Providers.SessionJson.evalFn "providers_connection" j
+  | "providers_turn_gate" => Providers.SessionJson.evalFn "providers_turn_gate" j
+  | "providers_status" => Providers.SessionJson.evalFn "providers_status" j
+  | "providers_tables" => Providers.SessionJson.evalFn "providers_tables" j
+  | "approval_split_chain" =>
+    return toJson ((Approval.splitChain (← getStr j "command").toList).map String.ofList)
+  | "approval_without_output_shaping" =>
+    return toJson (String.ofList (Approval.withoutOutputShaping (← getStr j "command").toList))
+  | "approval_shlex_split" =>
+    return match Approval.shlexSplit (← getStr j "text").toList with
+      | some ws => toJson ws
+      | none => Json.null
+  | "approval_background_form" =>
+    return match Approval.backgroundForm (← getStr j "command").toList with
+      | some s => toJson (String.ofList s)
+      | none => Json.null
+  | "approval_offer_for" =>
+    let r : Approval.Req := { tool := "run_command", command := some (← getStr j "command") }
+    return match Approval.offerFor approvalUrl r with
+      | .ok every => toJson (every.map (·.pattern))
+      | .error _ => Json.null
+  | "approval_allowance_for_rule" =>
+    return match Approval.allowanceForRule approvalUrl "run_command" (← getStr j "pattern") with
+      | .ok a => toJson a.pattern
+      | .error _ => Json.null
+  | "approval_standing_for" =>
+    let r : Approval.Req := { tool := "run_command", command := some (← getStr j "command") }
+    let held := (← getStrs j "allowed").map (fun p => ({ tool := "run_command", pattern := p } : Approval.Allow))
+    return match Approval.standingFor approvalUrl r held with
+      | some a => toJson a.pattern
+      | none => Json.null
+  | "approval_recheck_rule" =>
+    return match Approval.recheckRule approvalUrl (← getStr j "tool") (← getStr j "pattern") with
+      | .ok a => Json.mkObj [("tool", toJson a.tool), ("pattern", toJson a.pattern)]
+      | .error _ => Json.null
+  | "approval_summary" =>
+    return match Approval.Gate.summary (← approvalArgs j) with
+      | some s => toJson s
+      | none => Json.null
+  | "approval_denial_result" =>
+    let d : Approval.Gate.Decision := ⟨false, ← getStr j "reason"⟩
+    return toJson (String.ofList
+      (Approval.Gate.denialResult (← getStr j "tool") (← getStr j "summary") d))
+  | "approval_execute" =>
+    let call : Approval.Gate.Call :=
+      { name := ← getStr j "name", args := ← approvalArgs j,
+        parseError := (j.getObjValAs? Bool "parse_error").toOption.getD false }
+    let policy := Approval.Gate.Policy.resolve ((j.getObjValAs? Bool "require_edit").toOption.getD false)
+    let g ← j.getObjVal? "gate"
+    let gate : Option Approval.Gate.Gate ← match ← getStr g "kind" with
+      | "none" => pure none
+      | "decides" =>
+        let d : Approval.Gate.Decision := ⟨← g.getObjValAs? Bool "approved", ← getStr g "reason"⟩
+        pure (some fun _ => .decides d)
+      | "raises" => let m ← getStr g "message"; pure (some fun _ => .raises m)
+      | k => throw s!"unknown gate {k}"
+    let (res, evs) := Approval.Gate.execute (← getStrs j "tools") policy gate call
+    return Json.mkObj [("executed", toJson res.executed), ("approved", toJson res.approved),
+      ("denial", match res.denial with
+        | some s => if res.approved then Json.null else toJson (String.ofList s)
+        | none => Json.null),
+      ("events", toJson (evs.map approvalEvent))]
+  | "approval_tui_decide" =>
+    let r : Approval.Req := { tool := "run_command", command := some (← getStr j "command") }
+    let (d, g, said) := Approval.Tui.decide approvalUrl {} r (← getStr j "answer")
+    return Json.mkObj [("approved", toJson d.approved), ("reason", toJson d.reason),
+      ("always", toJson (g.always.map (·.pattern))),
+      ("note", toJson (match said with | .onceNote _ => true | _ => false))]
+  | "approval_facts" =>
+    return Json.mkObj [
+      ("gated_set_sites", toJson (Approval.Facts.gatedSetSites.map (fun (m, ns) => [toJson m, toJson ns]))),
+      ("adapter_gated_literals", toJson Approval.Facts.adapterGatedLiterals),
+      ("offer_readers", toJson (Approval.Facts.offerReaders.map (fun (m, ns) => [toJson m, toJson ns]))),
+      ("adapter_own_pattern_code", toJson Approval.Facts.adapterOwnPatternCode),
+      ("yolo_assignments", toJson (Approval.Facts.yoloAssignments.map (fun (m, v) => [m, v]))),
+      ("yolo_modules", toJson Approval.Facts.yoloModules),
+      ("tui_allowance_file_uses", toJson Approval.Facts.tuiAllowanceFileUses),
+      ("tools_lists_workspace", toJson Approval.Facts.toolsListsWorkspace),
+      ("rule_writers", toJson (Approval.Facts.ruleWriters.map (fun (m, v) => [toJson m, toJson v])))]
+  | "pipeline_parse" => Pipeline.JsonIO.evalFn "pipeline_parse" j
+  | "pipeline_same_ids" => Pipeline.JsonIO.evalFn "pipeline_same_ids" j
+  | "pipeline_scan" => Pipeline.JsonIO.evalFn "pipeline_scan" j
+  | "pipeline_read" => Pipeline.JsonIO.evalFn "pipeline_read" j
+  | "pipeline_path_tokens" => Pipeline.JsonIO.evalFn "pipeline_path_tokens" j
+  | "pipeline_named_section" => Pipeline.JsonIO.evalFn "pipeline_named_section" j
+  | "pipeline_run_changes" => Pipeline.JsonIO.evalFn "pipeline_run_changes" j
+  | "pipeline_finished" => Pipeline.JsonIO.evalFn "pipeline_finished" j
+  | "pipeline_note_commands" => Pipeline.JsonIO.evalFn "pipeline_note_commands" j
+  | "pipeline_limits" => Pipeline.JsonIO.evalFn "pipeline_limits" j
+  | "pipeline_from_dict" => Pipeline.JsonIO.evalFn "pipeline_from_dict" j
+  | "pipeline_resolve_prompt" => Pipeline.JsonIO.evalFn "pipeline_resolve_prompt" j
+  | "pipeline_facts" => Pipeline.JsonIO.evalFn "pipeline_facts" j
+  | "session_record" =>
+    let steps ← j.getObjValAs? (Array Json) "steps"
+    let mut jr : Session.Journal.Journal := { maxFiles := ← j.getObjValAs? Nat "max_files" }
+    for st in steps do
+      jr := Session.Journal.record jr (← (sessAt (α := String) st 0)) (← sessContent (← st.getArrVal? 1))
+        (← sessContent (← st.getArrVal? 2)) (← (sessAt (α := Bool) st 3))
+    return Json.mkObj [("changes", Json.arr (jr.changes.toArray.map sessChangeJson)),
+      ("overflowed", toJson jr.overflowed)]
+  | "session_revert" =>
+    let cs ← (← j.getObjValAs? (Array Json) "changes").toList.mapM sessChange
+    let fs ← sessFS (← j.getObjVal? "fs")
+    let (r, fs', j') := Session.Journal.revert (Session.Journal.fromChanges cs) fs
+    return Json.mkObj [("restored", toJson r.restored),
+      ("skipped", Json.arr (r.skipped.toArray.map fun (p, w) => Json.arr #[toJson p, toJson w])),
+      ("fs", sessFSJson fs' (cs.map (·.path))), ("remaining", toJson (j'.changes.map (·.path)))]
+  | "session_undo_file" =>
+    let turns ← (← j.getObjValAs? (Array Json) "turns").toList.mapM fun t => do
+      let ch ← (← t.getObjValAs? (Array Json) "changes").toList.mapM sessChange
+      let un ← (← t.getObjValAs? (Array Json) "undone").toList.mapM sessChange
+      pure ({ changes := ch, undone := un } : Session.Journal.TurnR)
+    let fs ← sessFS (← j.getObjVal? "fs")
+    let paths ← getStrs j "paths"
+    let p ← getStr j "path"
+    return match Session.Journal.undoFile turns (← j.getObjValAs? Nat "turn") p fs with
+      | .lookupError => Json.mkObj [("kind", "lookup")]
+      | .skipped _ why => Json.mkObj [("kind", "skipped"), ("why", toJson why)]
+      | .restored ts fs' saved ev => Json.mkObj [("kind", "restored"),
+          ("fs", sessFSJson fs' paths), ("saved", toJson saved), ("event", toJson ev.2),
+          ("turns", Json.arr (ts.toArray.map fun t => Json.mkObj [
+            ("changes", toJson (t.changes.map (·.path))),
+            ("undone", toJson (t.undone.map (·.path)))]))]
+  | "session_safe_id" => return toJson (Session.Store.safeId (← getStr j "s"))
+  | "session_bounded" =>
+    let turns ← (← j.getObjValAs? (Array Json) "turns").toList.mapM fun t => do
+      let sc := fun (c : Json) => do
+        pure ({ path := ← (sessAt (α := String) c 0), size := ← (sessAt (α := Nat) c 1),
+                restorable := ← (sessAt (α := Bool) c 2), reason := ← (sessAt (α := String) c 3) } :
+              Session.Store.SChange)
+      let ch ← (← t.getObjValAs? (Array Json) "changes").toList.mapM sc
+      let un ← (← t.getObjValAs? (Array Json) "undone").toList.mapM sc
+      let tr ← match t.getObjVal? "trace" with
+        | .ok Json.null | .error _ => pure none
+        | .ok x => do
+          let size ← x.getObjValAs? Nat "size"
+          let st ← x.getObjValAs? Nat "stage_times"
+          let steps ← x.getObjValAs? Nat "steps"
+          let rounds ← x.getObjValAs? Nat "rounds"
+          let ledger ← x.getObjValAs? Nat "ledger"
+          let ds ← x.getObjValAs? Nat "dropped_steps"
+          let dr ← x.getObjValAs? Nat "dropped_rounds"
+          let tr : Session.Store.STrace := ⟨size, st, steps, rounds, ledger, ds, dr⟩
+          pure (some tr)
+      pure ({ changes := ch, undone := un, trace := tr } : Session.Store.STurn)
+    let out := Session.Store.bounded (← j.getObjValAs? Nat "max_change")
+      (← j.getObjValAs? Nat "max_session") (← j.getObjValAs? Nat "max_trace") turns
+    let cj := fun (c : Session.Store.SChange) =>
+      Json.arr #[toJson c.path, toJson c.size, toJson c.restorable, toJson c.reason]
+    return Json.arr (out.toArray.map fun t => Json.mkObj [
+      ("changes", Json.arr (t.changes.toArray.map cj)), ("undone", Json.arr (t.undone.toArray.map cj)),
+      ("trace", match t.trace with
+        | none => Json.null
+        | some x => Json.mkObj [("steps", toJson x.steps), ("rounds", toJson x.rounds),
+            ("ledger", toJson x.ledger), ("stage_times", toJson x.stageTimes),
+            ("dropped_steps", toJson x.droppedSteps), ("dropped_rounds", toJson x.droppedRounds)])])
+  | "session_count_limit" =>
+    return toJson (Session.Limits.countLimit (← sessOptInt j "v") (← j.getObjValAs? Int "minimum"))
+  | "session_duration_limit" => return toJson (Session.Limits.durationLimit (← sessOptInt j "v"))
+  | "session_describe_limit" =>
+    return match Session.Limits.describeLimit (← sessOptInt j "v") with
+      | .unlimited => "unlimited"
+      | .number d => toJson d
+  | "session_counted" =>
+    let lim ← match j.getObjVal? "limit" with
+      | .ok Json.null => pure none
+      | _ => do pure (some (← j.getObjValAs? Nat "limit"))
+    return toJson (Session.Limits.counted lim (← j.getObjValAs? Nat "k"))
+  | "session_text_cut" =>
+    return toJson (String.ofList (Session.Steps.textCut (← getStr j "s").toList (← j.getObjValAs? Nat "limit")))
+  | "session_preview" =>
+    let (t, cut) := Session.Steps.preview (← getStr j "s").toList
+    return Json.arr #[toJson (String.ofList t), toJson cut]
+  | "session_kept" =>
+    let n ← j.getObjValAs? Nat "n"
+    let k := (List.range n).foldl Session.Steps.Kept.append (Session.Steps.Kept.new (← j.getObjValAs? Nat "cap"))
+    return Json.mkObj [("items", toJson k.items), ("dropped", toJson k.dropped)]
+  | "session_version_refused" =>
+    let v : Session.Store.JVal ← match j.getObjVal? "v" with
+      | .error _ => pure .missing
+      | .ok Json.null => pure .null
+      | .ok (Json.str s) => pure (.str s)
+      | .ok (Json.num n) => pure (if n.exponent = 0 then .int n.mantissa
+          else .float (n.mantissa.tdiv (10 ^ n.exponent : Nat)))
+      | .ok _ => throw "unsupported version value"
+    return toJson (Session.Store.refusal v "x").isSome
+  | "session_mem_restore" =>
+    let ex ← (← j.getObjValAs? (Array (Array String)) "exchanges").toList.mapM fun a =>
+      pure (a[0]!, a[1]!)
+    let (s, xs) := Session.Store.memRestore
+      (Session.Store.effective (j.getObjValAs? Int "max_summary").toOption 2000)
+      (Session.Store.effective (j.getObjValAs? Int "max_verbatim").toOption 4)
+      (← getStr j "summary").toList ex
+    return Json.arr #[toJson (String.ofList s), Json.arr (xs.toArray.map fun (a, b) => toJson #[a, b])]
+  | "session_prune" =>
+    let mt ← j.getObjValAs? (Array Nat) "mtimes"
+    let kept := Session.Store.prune (fun i => mt[i]!) (← j.getObjValAs? Nat "cap") (List.range mt.size)
+    return toJson kept
+  | "session_resolve" =>
+    return toJson (Session.Store.resolve (← getStrs j "store") (← getStr j "ref"))
+  | "session_follow_ups" =>
+    let t ← j.getObjVal? "turn"
+    let reqs ← (← t.getObjValAs? (Array Json) "requirements").toList.mapM fun r => do
+      pure ({ id := ← getStr r "id", status := ← getStr r "status",
+              description := ← getStr r "description", evidence := ← getStr r "evidence" } :
+            Session.FollowUps.Req)
+    let route ← (← t.getObjValAs? (Array Json) "route").toList.mapM fun r => do
+      pure ({ kind := ← getStr r "kind", title := ← getStr r "title",
+              stageTitle := ← getStr r "stage_title" } : Session.FollowUps.RouteStep)
+    let changes ← (← t.getObjValAs? (Array Json) "changes").toList.mapM fun c => do
+      pure ({ path := ← getStr c "path", name := ← getStr c "name",
+              isTest := ← c.getObjValAs? Bool "is_test", isCode := ← c.getObjValAs? Bool "is_code" } :
+            Session.FollowUps.Changed)
+    let pairs := fun (k : String) => do
+      let a ← t.getObjValAs? (Array (Array String)) k
+      pure (a.toList.map fun x => (x[0]!, x[1]!))
+    let tf : Session.FollowUps.TurnF := {
+      prompt := ← getStr t "prompt", answer := ← getStr t "answer",
+      stopReason := ← getStr t "stop_reason", requirements := reqs, route := route,
+      changes := changes, undoneAny := ← t.getObjValAs? Bool "undone_any",
+      proposes := ← t.getObjValAs? Bool "proposes", mentioned := ← pairs "mentioned",
+      functions := ← pairs "functions" }
+    return Json.arr ((Session.FollowUps.suggest tf).toArray.map fun (l, p) => toJson #[l, p])
+  | "web_refuse" =>
+    let table ← (← j.getObjValAs? (Array Json) "table").toList.mapM webEntry
+    let resolve := fun h => ((table.find? (·.1 == h)).map (·.2)).getD none
+    return webRefusalJson (Web.Fetch.refuse resolve (← getStr j "url").toList)
+  | "web_fetch" | "web_search" =>
+    let answers ← (← j.getObjValAs? (Array Json) "answers").toList.mapM webAnswer
+    let serve ← (← j.getObjValAs? (Array Json) "serve").toList.mapM fun e => do
+      pure ((← sessAt (α := Nat) e 0), ← webResp (← e.getArrVal? 1))
+    let w : Web.Fetch.World := {
+      dns := fun t _ => (answers[t]?).getD none
+      connHost := fun u => (Web.Fetch.hostOf u).getD ""
+      serve := fun a _ => ((serve.find? (·.1 == a.name)).map (·.2)).getD .down }
+    let r ← if (← getStr j "fn") == "web_fetch" then
+        pure (Web.Fetch.fetchUrl w (← getStr j "url").toList)
+      else pure (Web.Fetch.webSearch w (← getStr j "query").toList (← getStr j "quoted").toList)
+    return Json.mkObj [("out", webOutJson r.1),
+      ("connects", toJson (r.2.filterMap fun | .connect _ a => some a.name | _ => none))]
+  | "web_facts" =>
+    return Json.mkObj [
+      ("tools", Json.arr (Web.Fetch.toolFacts.toArray.map fun (n, o, ex) =>
+        Json.arr #[toJson n, toJson o, toJson ex])),
+      ("handlers", toJson Web.Fetch.openerHandlers)]
+  | other => throw s!"unknown fn {other}"
+
+partial def loop (stdin : IO.FS.Stream) (stdout : IO.FS.Stream) : IO Unit := do
+  let line ← stdin.getLine
+  if line.isEmpty then return
+  let out := match Json.parse line >>= eval with
+    | .ok v => Json.mkObj [("ok", v)]
+    | .error e => Json.mkObj [("error", toJson e)]
+  stdout.putStrLn out.compress
+  stdout.flush
+  loop stdin stdout
+
+def main : IO Unit := do
+  loop (← IO.getStdin) (← IO.getStdout)

@@ -1,0 +1,534 @@
+"""The Lean model of the tool layer (`spec/AutoSEModel/Tools/`) agrees with the Python.
+
+Pure mirrors are compared on Hypothesis-drawn inputs. The fact tables the model holds (stage
+registries, approval sets, child-process sites, call sites) are recomputed here from the running
+Python and from the source text, so a change on either side fails a test.
+
+Not differential-tested, and why: `Output.save` and `Output.ensureIgnored` take the disk as an
+oracle (whether a directory could be made, what is already there), which a test cannot set up
+without reproducing the oracle; `Stages.executes` is checked against the real executor below
+only for unknown names; `Git.gitTarget` is git's behaviour, not AutoSE's.
+"""
+
+from __future__ import annotations
+
+import ast
+import codecs
+import os
+import re
+import subprocess
+from pathlib import Path
+from unittest import mock
+
+import pytest
+
+hypothesis = pytest.importorskip("hypothesis")
+from hypothesis import given, settings  # noqa: E402
+from hypothesis import strategies as st  # noqa: E402
+
+from logic.common import repository  # noqa: E402
+from logic.common.agent import BaseAgent, _is_error_result  # noqa: E402
+from logic.common.approval import APPROVAL_REQUIRED_TOOLS, EDIT_APPROVAL_TOOLS  # noqa: E402
+from logic.common.environment import child_environment  # noqa: E402
+from logic.common.events import RecordingEventSink  # noqa: E402
+from logic.common.execution import ToolExecutor  # noqa: E402
+from logic.common.processes import _unbuffered_environment  # noqa: E402
+from logic.common.tool_output import BoundedToolOutput, FileToolOutputStore  # noqa: E402
+from logic.common.tools import (  # noqa: E402
+    BACKGROUND_TOOL_NAMES,
+    BUILTIN_TOOLS,
+    GIT_TOOL_NAMES,
+    READ_ONLY_TOOL_NAMES,
+    catalog_subset,
+    filesystem,
+)
+from logic.common.tools import git as git_tools  # noqa: E402
+from logic.common.tools.editing import edit_file  # noqa: E402
+from logic.common.workspace import Workspace  # noqa: E402
+from logic.inference.types import ToolCall  # noqa: E402
+from logic.workflows.stages import STAGES  # noqa: E402
+from tests.support.fakes import (  # noqa: E402
+    RecordingApprovalGate,
+    ScriptedChatModel,
+    answer,
+    calls,
+    tool_call,
+)
+
+from .conftest import mirrors  # noqa: E402
+
+SETTINGS = settings(max_examples=300, deadline=None)
+SRC = Path(__file__).resolve().parents[2] / "src"
+
+# -- edit_file ----------------------------------------------------------------
+
+TEXT = st.text(alphabet="ab\r\n", max_size=10)
+PIECE = st.text(alphabet="ab\r\n", max_size=3)
+ENTRY = st.one_of(
+    st.tuples(PIECE, PIECE),
+    st.sampled_from(["not_object", "not_strings"]),
+)
+EDITS = st.one_of(
+    st.lists(ENTRY, min_size=0, max_size=4),
+    st.sampled_from(["missing", "not_array"]),
+)
+
+
+def _py_entry(e):
+    if e == "not_object":
+        return "x"
+    if e == "not_strings":
+        return {"old_str": 1, "new_str": "a"}
+    return {"old_str": e[0], "new_str": e[1]}
+
+
+def _classify(message: str) -> dict:
+    index = re.search(r"edits\[(\d+)\]", message)
+    i = int(index.group(1)) if index else None
+    if message.startswith("Error: 'edits' is required"):
+        return {"kind": "missing_edits"}
+    if "'edits' must be an array" in message:
+        return {"kind": "not_array"}
+    if "must contain at least one" in message:
+        return {"kind": "empty_batch"}
+    m = re.search(r"at most (\d+) replacements; got (\d+)", message)
+    if m:
+        return {"kind": "too_many", "limit": int(m.group(1)), "got": int(m.group(2))}
+    if "must be an object" in message:
+        return {"kind": "not_object", "index": i}
+    if "requires string" in message:
+        return {"kind": "not_strings", "index": i}
+    if "cannot be empty" in message:
+        return {"kind": "empty_old", "index": i}
+    if "was not found" in message:
+        return {"kind": "not_found", "index": i}
+    m = re.search(r"appears (\d+) times", message)
+    if m:
+        return {"kind": "ambiguous", "index": i, "count": int(m.group(1))}
+    m = re.search(r"edits\[(\d+)\] and edits\[(\d+)\] target overlapping", message)
+    if m:
+        return {"kind": "overlap", "index": int(m.group(1)), "other": int(m.group(2))}
+    if "changes nothing" in message or "changes anything" in message:
+        return {"kind": "no_change", "single": i, "present": "already in" in message}
+    raise AssertionError(f"unclassified: {message}")
+
+
+@mirrors("logic.common.tools.editing.edit_file")
+@mirrors("logic.common.tools.editing._plan_replacement")
+@mirrors("logic.common.tools.editing._validate_batch_shape")
+@mirrors("logic.common.tools.editing._is_consistently_crlf")
+@mirrors("logic.common.tools.editing._write_once")
+@mirrors("logic.common.tools.editing._text_of")
+@SETTINGS
+@given(text=TEXT, bom=st.booleans(), edits=EDITS, cap=st.sampled_from([None, 1, 2, 20]))
+def test_edit_file(model, tmp_path_factory, text, bom, edits, cap):
+    root = tmp_path_factory.mktemp("ws")
+    target = root / "f.txt"
+    raw = (codecs.BOM_UTF8 if bom else b"") + text.encode()
+    target.write_bytes(raw)
+    if edits == "missing":
+        py_edits = None
+    elif edits == "not_array":
+        py_edits = "abc"
+    else:
+        py_edits = [_py_entry(e) for e in edits]
+    result = edit_file("f.txt", py_edits, workspace=Workspace(root),
+                       max_edits_per_call=-1 if cap is None else cap)
+    lean_edits = edits if isinstance(edits, str) else [
+        e if isinstance(e, str) else [e[0], e[1]] for e in edits]
+    lean = model("tools_edit_file", bom=bom, text=text, cap=cap, edits=lean_edits)
+    if result.startswith("Edited"):
+        assert "error" not in lean, (result, lean)
+        assert target.read_bytes() == (codecs.BOM_UTF8 if lean["bom"] else b"") + \
+            lean["text"].encode()
+        assert result.startswith(f"Edited {lean['blocks']} block(s)")
+        assert [int(x) for x in re.findall(r"edits\[(\d+)\]", result)] == lean["skipped"]
+    else:
+        assert target.read_bytes() == raw
+        assert "error" in lean, (result, lean)
+        got = _classify(result)
+        want = lean["error"]
+        if got["kind"] == "no_change":
+            assert want["kind"] == "no_change"
+            assert got["present"] == want["present"]
+            if got["single"] is not None:
+                assert want["skipped"] == [got["single"]]
+            else:
+                assert len(want["skipped"]) > 1
+        else:
+            assert got == want
+
+
+# -- bounded output -------------------------------------------------------------
+
+
+class _Store:
+    def __init__(self, location):
+        self.location = location
+
+    def save(self, tool_name, arguments, result):
+        return self.location
+
+
+@mirrors("logic.common.tool_output.BoundedToolOutput.apply")
+@mirrors("logic.common.tool_output.BoundedToolOutput._preview")
+@mirrors("logic.common.tool_output.NullToolOutputStore.save")
+@SETTINGS
+@given(max_chars=st.integers(1, 400), result=st.text(alphabet="ab\né—", max_size=500),
+       location=st.one_of(st.none(), st.sampled_from([".autose/tool-output/t-1.txt", "x"])))
+def test_preview(model, max_chars, result, location):
+    out, loc = BoundedToolOutput(_Store(location), max_chars=max_chars).apply("t", {}, result)
+    lean = model("tools_preview", max_chars=max_chars, result=result, location=location)
+    assert lean["out"] == out
+    assert lean["location"] == loc
+
+
+@mirrors("logic.common.tool_output.FileToolOutputStore._artifact_name")
+@SETTINGS
+@given(tool=st.text(alphabet="aZ09_.-/ é!", max_size=8))
+def test_safe_name(model, tool):
+    name = FileToolOutputStore._artifact_name(tool, {}, "")
+    assert name.rsplit("-", 1)[0] == model("tools_safe_name", tool=tool)
+
+
+@mirrors("logic.common.tool_output.FileToolOutputStore._rotate")
+@SETTINGS
+@given(mtimes=st.lists(st.integers(1, 4), max_size=6), max_artifacts=st.sampled_from([None, 1, 2, 3]))
+def test_rotate(model, tmp_path_factory, mtimes, max_artifacts):
+    root = tmp_path_factory.mktemp("ws")
+    directory = root / "out"
+    directory.mkdir()
+    keep = directory / "keep.txt"
+    keep.write_text("k")
+    for rank, mtime in enumerate(mtimes):
+        path = directory / f"f{rank:02d}.txt"
+        path.write_text("x")
+        os.utime(path, ns=(mtime * 10**9, mtime * 10**9))
+    store = FileToolOutputStore(Workspace(root), max_artifacts=max_artifacts)
+    store._rotate(directory, keep=keep)
+    left = sorted(int(p.name[1:3]) for p in directory.glob("f*.txt"))
+    lean = model("tools_rotate", max=max_artifacts,
+                 others=[[m, r] for r, m in enumerate(mtimes)])
+    assert left == sorted(lean["kept"])
+    assert keep.exists()
+
+
+# -- the failed-write guard ------------------------------------------------------
+
+
+@mirrors("logic.common.agent._is_error_result")
+@SETTINGS
+@given(content=st.text(alphabet=" \tErRoOfFuUsSdDnNtT:x", max_size=12))
+def test_is_error_result(model, content):
+    assert model("tools_is_error_result", content=content) == _is_error_result(content)
+
+
+class _Stage(BaseAgent):
+    name = "test-stage"
+
+    def system_prompt(self) -> str:
+        return "You are a test stage."
+
+
+def _scripted(kind: str, i: int):
+    if kind in ("badA", "badB"):
+        return calls(tool_call("edit_file", path="t.py",
+                               edits=[{"old_str": "zzz" + kind[-1], "new_str": "y"}]))
+    if kind == "write":
+        return calls(tool_call("write_file", path=f"w{i}.py", content=f"x{i}\n"))
+    if kind == "read":
+        return calls(tool_call("read_file", path="t.py"))
+    return calls(tool_call("run_command", command="echo hi"))
+
+
+@mirrors("logic.common.agent.BaseAgent._iterate")
+@mirrors("logic.common.agent.BaseAgent._check_repeated_call")
+@mirrors("logic.common.agent.BaseAgent._answer_without_tools")
+@mirrors("logic.common.agent.BaseAgent._is_new_evidence")
+@settings(max_examples=150, deadline=None)
+@given(script=st.lists(st.sampled_from(["badA", "badB", "write", "read", "cmd"]),
+                       min_size=1, max_size=5))
+def test_failed_write_guard(model, tmp_path_factory, script):
+    root = tmp_path_factory.mktemp("ws")
+    (root / "t.py").write_text("def f():\n    pass\n")
+    events = RecordingEventSink()
+    agent = _Stage(
+        model=ScriptedChatModel([_scripted(k, i + 1) for i, k in enumerate(script)]
+                                + [answer("done")]),
+        tools=catalog_subset("edit_file", "write_file", "read_file", "run_command"),
+        workspace=Workspace.at(root), events=events,
+        approval_gate=RecordingApprovalGate(default=True),
+    )
+    agent.run("go")
+    edits = sum(1 for e in events.of_type("tool_called") if e.data.get("tool") == "edit_file")
+    stopped = any("same failing" in e.message for e in events.of_type("agent_stalled"))
+    lean = model("tools_failed_writes", calls=script)
+    assert lean == {"edits_run": edits, "stopped": stopped}
+
+
+# -- environment -------------------------------------------------------------------
+
+NAMES = st.sampled_from(["PATH", "HOME", "AUTOSE_MODEL", "autose_key", "AutoSE_x", "AUTOSEX",
+                         "PYTHONUNBUFFERED", "GIT_PAGER", "CI", "AUTOSE_"])
+ENVS = st.dictionaries(NAMES, st.sampled_from(["1", "a", ""]), max_size=6)
+
+
+@mirrors("logic.common.environment.child_environment")
+@mirrors("logic.common.processes._unbuffered_environment")
+@SETTINGS
+@given(env=ENVS, unbuffered=st.booleans())
+def test_child_environment(model, env, unbuffered):
+    with mock.patch.dict(os.environ, env, clear=True):
+        py = child_environment(unbuffered=unbuffered)
+        py_unbuffered = _unbuffered_environment()
+    pairs = [[k, v] for k, v in env.items()]
+    assert dict(model("tools_child_env", env=pairs, unbuffered=unbuffered)) == py
+    assert dict(model("tools_child_env", env=pairs, unbuffered=True)) == py_unbuffered
+
+
+def _run_git_capture(argv_out, kwargs_out, completed):
+    def fake(argv, **kwargs):
+        argv_out.append(argv)
+        kwargs_out.append(kwargs)
+        return completed
+    return fake
+
+
+@mirrors("logic.common.repository.run_git")
+@SETTINGS
+@given(env=ENVS)
+def test_git_environment(model, env):
+    argvs, kwargs = [], []
+    done = subprocess.CompletedProcess([], 0, stdout="", stderr="")
+    with mock.patch.dict(os.environ, env, clear=True), \
+            mock.patch.object(repository.subprocess, "run", _run_git_capture(argvs, kwargs, done)):
+        repository.run_git("/tmp", "status")
+    assert kwargs[0].get("shell", False) is False
+    pairs = [[k, v] for k, v in env.items()]
+    assert dict(model("tools_git_env", env=pairs)) == kwargs[0]["env"]
+
+
+# -- git handlers --------------------------------------------------------------------
+
+PATHS = st.text(alphabet="ab./:-", max_size=6)
+
+
+@mirrors("logic.common.tools.git.git_status")
+@mirrors("logic.common.tools.git.git_diff")
+@mirrors("logic.common.tools.git.git_log")
+@mirrors("logic.common.tools.git._pathspec")
+@mirrors("logic.common.tools.git._git")
+@SETTINGS
+@given(kind=st.sampled_from(["status", "diff", "log"]), path=PATHS, staged=st.booleans(),
+       n=st.integers(-5, 300))
+def test_git_request(model, tmp_path_factory, kind, path, staged, n):
+    root = tmp_path_factory.mktemp("ws")
+    ws = Workspace(root)
+    argvs, kwargs = [], []
+    done = subprocess.CompletedProcess([], 0, stdout="out", stderr="")
+    with mock.patch.object(repository.subprocess, "run", _run_git_capture(argvs, kwargs, done)):
+        if kind == "status":
+            result = git_tools.git_status(workspace=ws)
+        elif kind == "diff":
+            result = git_tools.git_diff(path, staged, workspace=ws)
+        else:
+            result = git_tools.git_log(n, path, workspace=ws)
+    if not path:
+        lean_path = ""
+    else:
+        try:
+            lean_path = ws.display(ws.resolve(path))
+        except Exception:
+            lean_path = None
+    lean = model("tools_git_request", kind=kind, staged=staged, n=n, path=lean_path)
+    if "argv" in lean:
+        assert argvs == [lean["argv"]]
+    else:
+        assert argvs == []
+        assert result == lean["error"]
+
+
+@mirrors("logic.common.tools.git._git")
+@SETTINGS
+@given(ok=st.booleans(), output=st.one_of(
+    st.sampled_from(["fatal: Not a git repository (or any parent)", "Error: git timed out",
+                     "", "boom", "NOT A GIT REPOSITORY"]),
+    st.text(alphabet="aErorNt :", max_size=10)))
+def test_git_translate(model, tmp_path_factory, ok, output):
+    ws = Workspace(tmp_path_factory.mktemp("ws"))
+    with mock.patch.object(git_tools, "run_git", lambda root, *a: (ok, output)):
+        py = git_tools._git(ws, "status")
+    lean = model("tools_git_translate", ok=ok, output=output)
+    assert (lean["ok"], lean["output"]) == py
+
+
+# -- name matching -----------------------------------------------------------------
+
+LIT = st.sampled_from(list("aAbB.x"))
+CLASS = st.tuples(st.booleans(), st.lists(st.sampled_from(["a", "B", "x", "a-b", "A-B"]),
+                                          min_size=1, max_size=2)).map(
+    lambda t: "[" + ("!" if t[0] else "") + "".join(t[1]) + "]")
+PATTERN = st.lists(st.one_of(LIT, st.just("*"), st.just("?"), CLASS, st.just("[")),
+                   max_size=4).map("".join)
+
+
+@mirrors("logic.common.tools.filesystem._matches_name")
+@SETTINGS
+@given(name=st.text(alphabet="aAbB.x[", max_size=5), pattern=PATTERN)
+def test_matches_name(model, name, pattern):
+    assert model("tools_matches_name", name=name, pattern=pattern) == \
+        filesystem._matches_name(name, pattern)
+
+
+# -- fact tables ------------------------------------------------------------------
+
+
+def _functions(tree: ast.AST, prefix: str):
+    """Yield (qualified name, node) for every function, methods as Class.method."""
+    for node in ast.iter_child_nodes(tree):
+        if isinstance(node, ast.ClassDef):
+            yield from _functions(node, f"{prefix}.{node.name}")
+        elif isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            yield f"{prefix}.{node.name}", node
+
+
+def _child_sites() -> list[dict]:
+    sites = []
+    for path in sorted(SRC.rglob("*.py")):
+        module = ".".join(path.relative_to(SRC).with_suffix("").parts)
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        for qualname, fn in _functions(tree, module):
+            for node in ast.walk(fn):
+                if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and \
+                        ast.unparse(node.func) in ("subprocess.run", "subprocess.Popen"):
+                    env = next((k.value for k in node.keywords if k.arg == "env"), None)
+                    sites.append({"function": qualname, "call": ast.unparse(node.func),
+                                  "env": "none" if env is None else ast.unparse(env)})
+                elif isinstance(node, ast.Attribute) and ast.unparse(node) == "webbrowser.open":
+                    sites.append({"function": qualname, "call": "webbrowser.open",
+                                  "env": "none"})
+    return sorted(sites, key=lambda s: (s["function"], s["call"]))
+
+
+def _calls_in(fn: ast.AST) -> list[str]:
+    return [ast.unparse(n.func) for n in ast.walk(fn) if isinstance(n, ast.Call)]
+
+
+@mirrors("logic.workflows.stages.StageSpec")
+@mirrors("logic.workflows.stages._read_only")
+@mirrors("logic.workflows.stages.StageSpec.can_write")
+@mirrors("logic.common.tool.clone_tools")
+@mirrors("logic.common.agent.BaseAgent.__init__")
+@mirrors("logic.common.tools.filesystem.find_files")
+@mirrors("logic.common.tools.filesystem._search_candidates")
+@mirrors("logic.common.tools.filesystem.list_files")
+@mirrors("logic.common.agent._normalise_path")
+def test_fact_tables(model, tmp_path):
+    facts = model("tools_facts")
+    assert facts["read_only"] == list(READ_ONLY_TOOL_NAMES)
+    assert facts["git"] == list(GIT_TOOL_NAMES)
+    assert facts["background"] == list(BACKGROUND_TOOL_NAMES)
+    assert sorted(facts["approval_required"]) == sorted(APPROVAL_REQUIRED_TOOLS)
+    assert sorted(facts["edit_approval"]) == sorted(EDIT_APPROVAL_TOOLS)
+    ws = Workspace(tmp_path)
+    assert facts["stages"] == [
+        {"name": name, "tools": list(spec.tool_names),
+         "guarded": sorted(spec.guard(ws)) if spec.guard else []}
+        for name, spec in STAGES.items()
+    ]
+    for s in facts["stages"]:
+        assert {"name": s["name"], "can_write": STAGES[s["name"]].can_write} == {
+            "name": s["name"],
+            "can_write": any(t in ("write_file", "edit_file") for t in s["tools"])}
+
+    agent_tree = ast.parse((SRC / "logic/common/agent.py").read_text(encoding="utf-8"))
+    init = dict(_functions(agent_tree, "agent"))["agent.BaseAgent.__init__"]
+    assigned = [ast.unparse(n.value.func) for n in ast.walk(init)
+                if isinstance(n, (ast.Assign, ast.AnnAssign))
+                and any(ast.unparse(t) == "self._tools"
+                        for t in (n.targets if isinstance(n, ast.Assign) else [n.target]))]
+    assert assigned == facts["registry_assignments"]
+    # The clone really is a different object from the catalog entry.
+    stage = STAGES["validate"]
+    cloned = {n: t.clone() for n, t in catalog_subset(*stage.tool_names).items()}
+    assert all(cloned[n] is not BUILTIN_TOOLS[n] and
+               cloned[n].parameters is not BUILTIN_TOOLS[n].parameters for n in cloned)
+
+    shell_src = (SRC / "logic/common/tools/shell.py").read_text(encoding="utf-8")
+    assert "shell=True" in shell_src  # `writesWorkspace` holds run_command for this reason
+
+    want_sites = sorted(facts["env_sites"], key=lambda s: (s["function"], s["call"]))
+    assert _child_sites() == want_sites
+
+    fs_src = (SRC / "logic/common/tools/filesystem.py").read_text(encoding="utf-8")
+    fs_tree = ast.parse(fs_src)
+    fns = dict(_functions(fs_tree, "fs"))
+    callers = sorted(name.split(".")[-1] for name, fn in fns.items()
+                     if "_matches_name" in _calls_in(fn) and not name.endswith("._matches_name"))
+    assert callers == facts["matches_name_callers"]
+    matcher = [c.split(".")[-1] for c in _calls_in(fns["fs._matches_name"])
+               if c.startswith("fnmatch.")]
+    assert matcher == facts["matcher_calls"]
+    assert sorted(filesystem._SKIP_DIRECTORIES) == facts["skip_directories"]
+    shapes = [line.strip() for line in fs_src.splitlines()
+              if any(m in line for m in ("No files matching", "No matches for", ":{number}:",
+                                         "sorted("))]
+    assert shapes == facts["result_shapes"]
+    from logic.common import agent as agent_module
+    assert sorted(agent_module._PATH_ARGUMENT_NAMES) == facts["path_argument_names"]
+
+
+@mirrors("logic.common.execution.ToolExecutor.execute")
+def test_executor_refuses_names_outside_the_registry(tmp_path):
+    """`Stages.executes`: a tool not in a stage's registry is not run."""
+    ws = Workspace(tmp_path)
+    for spec in STAGES.values():
+        executor = ToolExecutor(catalog_subset(*spec.tool_names), workspace=ws)
+        for name in BUILTIN_TOOLS:
+            if name in spec.tool_names:
+                continue
+            result = executor.execute(ToolCall(id="c", name=name, arguments={"path": "x"}))
+            assert result.executed is False
+
+
+@mirrors("logic.workflows.stages.validate_scratch_guard")
+@pytest.mark.parametrize(("path", "allowed"), [
+    (".autose-scratch/check.py", True), (".autose-scratch", False), ("src/app.py", False),
+    ("../x.py", False), (".autose-scratch/../src/a.py", False)])
+def test_validate_guard(tmp_path, path, allowed):
+    """`Stages.validateWriteAllowed` on the cases its pattern distinguishes."""
+    guard = STAGES["validate"].guard(Workspace(tmp_path))["write_file"]
+    result = guard(path, "x = 1\n", workspace=Workspace(tmp_path))
+    assert (not result.startswith("Error")) == allowed
+
+
+@mirrors("logic.common.agent.BaseAgent._repeat_key")
+def test_repeat_key_keeps_pattern_case():
+    """`Names.repeatKey`: a name pattern is compared as given."""
+    upper = ToolCall(id="a", name="find_files", arguments={"name_pattern": "PROBLEMS.md"})
+    lower = ToolCall(id="b", name="find_files", arguments={"name_pattern": "problems.md"})
+    assert BaseAgent._repeat_key(upper) != BaseAgent._repeat_key(lower)
+    dot = ToolCall(id="c", name="list_files", arguments={"directory": "./"})
+    root = ToolCall(id="d", name="list_files", arguments={"directory": "."})
+    assert BaseAgent._repeat_key(dot) == BaseAgent._repeat_key(root)
+
+
+def test_skip_directories_unchanged_since_before_dr_074():
+    """`Names.skipDirectoriesBefore` and `resultShapesBefore` are the values at `40173c9^`."""
+    try:
+        before = subprocess.run(
+            ["git", "show", "40173c9^:src/logic/common/tools/filesystem.py"],
+            cwd=SRC.parent, capture_output=True, text=True, check=True).stdout
+    except (OSError, subprocess.CalledProcessError):
+        pytest.skip("git history not available")
+    m = re.search(r"_SKIP_DIRECTORIES = frozenset\(\s*\{(.*?)\}", before, re.S)
+    assert m is not None
+    assert sorted(re.findall(r'"([^"]+)"', m.group(1))) == sorted(filesystem._SKIP_DIRECTORIES)
+    shapes = [line.strip() for line in before.splitlines()
+              if any(k in line for k in ("No files matching", "No matches for", ":{number}:",
+                                         "sorted("))]
+    now = [line.strip() for line in
+           (SRC / "logic/common/tools/filesystem.py").read_text(encoding="utf-8").splitlines()
+           if any(k in line for k in ("No files matching", "No matches for", ":{number}:",
+                                      "sorted("))]
+    assert shapes == now

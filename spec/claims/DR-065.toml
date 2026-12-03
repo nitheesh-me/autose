@@ -1,0 +1,36 @@
+dr = "DR-065"
+title = "Installs Are Counted by the Installers, Not by AutoSE"
+file = "docs/DecisionRecords/DR-065-installs-are-counted-by-the-installers.md"
+status = "accepted"
+
+[[claim]]
+id = "DR-065.c1"
+quote = "**The installers count, AutoSE does not.**"
+kind = "process"
+scope = "out-of-scope"
+reason = "Install counting in shell installers on the website; not AutoSE code."
+python = []
+
+[[claim]]
+id = "DR-065.c2"
+quote = "The file name is all that is sent."
+kind = "process"
+scope = "out-of-scope"
+reason = "Install counting via GitHub release downloads; needs real network."
+python = []
+
+[[claim]]
+id = "DR-065.c3"
+quote = "Nothing is counted for a fork (`AUTOSE_REPO` set to anything but AutoSE's repository), after a failed install, or with `AUTOSE_NO_COUNT=1`. The request has a 5-second limit, and its failure changes nothing."
+kind = "process"
+scope = "out-of-scope"
+reason = "Installer script behaviour, outside src/."
+python = []
+
+[[claim]]
+id = "DR-065.c4"
+quote = "The numbers stay with the maintainers."
+kind = "process"
+scope = "out-of-scope"
+reason = "Maintainer tooling and data handling, not product behaviour."
+python = []

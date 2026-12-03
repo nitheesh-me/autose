@@ -1,0 +1,52 @@
+dr = "DR-023"
+title = "Re-Validate the Address Check on Every Redirect Hop"
+file = "docs/DecisionRecords/DR-023-revalidate-every-redirect-hop.md"
+status = "accepted"
+
+[[claim]]
+id = "DR-023.c1"
+quote = '`_refuse_non_public_url()` resolves the hostname and refuses if any resolved address is non-global.'
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.tools.web._refuse_non_public_url"]
+
+[[claim]]
+id = "DR-023.c2"
+quote = 'The address check runs on **every hop**, not only the URL the user approved.'
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.tools.web._GuardedRedirectHandler.redirect_request", "logic.common.tools.web._guarded_opener"]
+
+[[claim]]
+id = "DR-023.c3"
+quote = 're-runs `_refuse_non_public_url()` against each `Location` before following it, raising `BlockedRedirectError` when the destination fails.'
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.tools.web._GuardedRedirectHandler.redirect_request", "logic.common.tools.web.BlockedRedirectError"]
+
+[[claim]]
+id = "DR-023.c4"
+quote = 'Both `fetch_url` and `web_search` go through an opener built with it, and both translate that error into a distinct message naming the refusal'
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.tools.web.fetch_url", "logic.common.tools.web.web_search", "logic.common.tools.web._guarded_opener"]
+
+[[claim]]
+id = "DR-023.c5"
+quote = "urllib's own redirect-loop detection and depth limit keep applying"
+kind = "bound"
+scope = "out-of-scope"
+reason = "Behaviour of the external urllib runtime."
+python = []
+
+[[claim]]
+id = "DR-023.c6"
+quote = "A public URL can no longer be used to reach a private address by redirection"
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.tools.web._refuse_non_public_url", "logic.common.tools.web._GuardedRedirectHandler.redirect_request", "logic.common.tools.web.fetch_url"]

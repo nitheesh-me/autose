@@ -1,0 +1,148 @@
+dr = "DR-062"
+title = "Commands That Keep Running Are Started, Watched and Stopped by AutoSE"
+file = "docs/DecisionRecords/DR-062-commands-that-keep-running-are-managed.md"
+status = "accepted"
+
+[[claim]]
+id = "DR-062.c1"
+quote = "The last 2,000 lines of its output are kept, readable again from a cursor; a line still being written (a prompt, a progress bar) is shown but not counted."
+kind = "bound"
+scope = "model"
+reason = ""
+python = ["logic.common.processes.BackgroundProcess._append", "logic.common.processes.BackgroundProcess.output"]
+
+[[claim]]
+id = "DR-062.c2"
+quote = "Stopping sends SIGTERM to the whole group and SIGKILL after two seconds"
+kind = "liveness"
+scope = "out-of-scope"
+reason = "OS signal and process-group behaviour of the host runtime."
+python = ["logic.common.processes.BackgroundProcess.signal_stop", "logic.common.processes.BackgroundProcess.finish_stop"]
+
+[[claim]]
+id = "DR-062.c3"
+quote = "One session may have eight running at once"
+kind = "bound"
+scope = "model"
+reason = ""
+python = ["logic.common.processes.ProcessManager.start", "logic.common.processes.ProcessManager.running"]
+
+[[claim]]
+id = "DR-062.c4"
+quote = "A command that exits but leaves something running in its group that still holds its output (`./start.sh` that runs `node server.js &`) still counts as running — against the limit of eight too: it can be stopped, and it cannot be cleared from the list until it has been"
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.processes.BackgroundProcess.running", "logic.common.processes.ProcessManager.clear", "logic.common.processes.ProcessManager.start"]
+
+[[claim]]
+id = "DR-062.c5"
+quote = "A command ending in a lone `&` (optionally starting with `nohup`), or any command called with the new `background: true` argument."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.processes.background_form", "logic.common.tools.shell.run_command"]
+
+[[claim]]
+id = "DR-062.c6"
+quote = "Only a trailing `&` counts — `a & b` is still run as before. In `a; b &` the whole line goes to the background, not only `b`."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.processes.background_form"]
+
+[[claim]]
+id = "DR-062.c7"
+quote = "The workspace checks run first, on the command as written. Without a manager (a caller with no session) such a command is refused rather than left to hang. A plain command behaves exactly as before."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.tools.shell.run_command", "logic.common.tools.shell.refuse_escaping_command"]
+
+[[claim]]
+id = "DR-062.c8"
+quote = "Neither needs approval: reading output runs nothing, and stopping can only reach a process this session started under a `run_command` call that was itself approved"
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.tools.background.process_output", "logic.common.tools.background.stop_process", "logic.common.approval.requires_approval"]
+
+[[claim]]
+id = "DR-062.c9"
+quote = "the manager is injected by the executor, and a model-supplied `processes` argument is dropped like `workspace` is."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.execution.ToolExecutor.execute"]
+
+[[claim]]
+id = "DR-062.c10"
+quote = "An allowance judges the command without its trailing `&` and leading `nohup` — exactly what the manager runs — so `npm run dev &` is no longer once-only, but is covered only by `npm run dev`."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.allowances.offer_for", "logic.common.allowances.Allowance.covers", "logic.common.processes.background_form"]
+
+[[claim]]
+id = "DR-062.c11"
+quote = "Everything else DR-048, DR-050 and DR-052 refuse is still refused (`rm … &`, a redirect, a `&` in the middle), and a rule written by hand names the command without the `&`."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.allowances.offer_for", "logic.common.allowances.allowance_for_rule"]
+
+[[claim]]
+id = "DR-062.c12"
+quote = "`Session.close` stops everything the session started, and refuses any background command after it"
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.session.Session.close", "logic.common.processes.ProcessManager.stop_all", "logic.common.processes.ProcessManager.start"]
+
+[[claim]]
+id = "DR-062.c13"
+quote = "The dashboard calls it when a session is closed, when a config reload or an unattended run replaces sessions, and on shutdown; the terminal app and the headless runner call it on the way out."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["gui.bridge.SessionBridge.close_session", "gui.bridge.SessionBridge.reload", "gui.bridge.SessionBridge._make_room_for_unattended", "gui.bridge.SessionBridge.shutdown", "tui.headless.run_headless"]
+
+[[claim]]
+id = "DR-062.c14"
+quote = "While they run, SIGTERM and SIGHUP become an ordinary exit so those paths run even on a `kill` or a closed terminal window, and an `atexit` hook stops whatever is left after any other normal exit."
+kind = "safety"
+scope = "out-of-scope"
+reason = "Signal handling and interpreter exit hooks belong to the host runtime."
+python = ["logic.common.processes.exit_cleanly_on_termination", "logic.common.processes.stop_every_process"]
+
+[[claim]]
+id = "DR-062.c15"
+quote = "The manager emits `process_started`, `process_exited`, `process_ended` (what an exited command left running has gone too, so a list fetched at the exit does not go on counting it) and `process_cleared` through the session's event sink."
+kind = "architecture"
+scope = "model"
+reason = ""
+python = ["logic.common.processes.ProcessManager._emit", "logic.common.processes.ProcessManager._on_exit", "logic.common.processes.ProcessManager._on_end"]
+
+[[claim]]
+id = "DR-062.c16"
+quote = "A system with neither process groups nor job objects refuses a command meant to keep running with an error rather than starting it with no way to stop what it starts"
+kind = "safety"
+scope = "out-of-scope"
+reason = "Depends on host operating-system capabilities."
+python = ["logic.common.processes.BackgroundProcess.launch"]
+
+[[claim]]
+id = "DR-062.c17"
+quote = "It is made with `JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE`, so the processes in it end when AutoSE's handle to it closes, even after a crash or a forced kill."
+kind = "safety"
+scope = "out-of-scope"
+reason = "Windows job-object semantics of the host OS."
+python = ["logic.common.processes.BackgroundProcess.launch"]
+
+[[claim]]
+id = "DR-062.c18"
+quote = 'a model-supplied `processes` argument is dropped like `workspace` is'
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.execution.ToolExecutor.execute"]

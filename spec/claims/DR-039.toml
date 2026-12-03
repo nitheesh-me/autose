@@ -1,0 +1,44 @@
+dr = "DR-039"
+title = "A Tool Call the Runtime Cannot Parse Is Retried, Not Fatal"
+file = "docs/DecisionRecords/DR-039-a-malformed-tool-call-is-retried.md"
+status = "accepted"
+
+[[claim]]
+id = "DR-039.c1"
+quote = "The Ollama client recognises its parser's errors (text naming an XML syntax error or a tool call) and raises `MalformedToolCallError`, a subclass of `InferenceError`, distinct from a connection failure or a context-length rejection."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.inference.ollama_chat._raise_for_error_text", "logic.errors.MalformedToolCallError"]
+
+[[claim]]
+id = "DR-039.c2"
+quote = '`BaseAgent` catches it around the model call. It adds a user message saying what the runtime could not parse and asking for the call again, emits `tool_call_malformed` (stage, round, attempt, the error), and runs the next round in the same call'
+kind = "liveness"
+scope = "model"
+reason = ""
+python = ["logic.common.agent.BaseAgent._iterate"]
+
+[[claim]]
+id = "DR-039.c3"
+quote = 'At most three retries per stage call (`_MAX_MALFORMED_TOOL_CALLS`). A fourth malformed call re-raises'
+kind = "bound"
+scope = "model"
+reason = ""
+python = ["logic.common.agent.BaseAgent._iterate"]
+
+[[claim]]
+id = "DR-039.c4"
+quote = 'An unreachable server or a rejected key fails identically on every retry; retrying it only delays the report'
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.agent.BaseAgent._iterate", "logic.errors.InferenceError"]
+
+[[claim]]
+id = "DR-039.c5"
+quote = 'The dashboard shows each retry as an activity line, so a run that recovered still says it had to.'
+kind = "ux"
+scope = "out-of-scope"
+reason = "Dashboard activity rendering."
+python = []

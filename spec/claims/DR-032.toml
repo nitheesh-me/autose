@@ -1,0 +1,44 @@
+dr = "DR-032"
+title = "The Pro Edition Is the Decision-Record and Knowledge Layer; the Dashboard Ships in Both"
+file = "docs/DecisionRecords/DR-032-pro-edition-is-the-decision-record-and-knowledge-layer.md"
+status = "accepted; forge tier partly superseded by DR-054"
+
+[[claim]]
+id = "DR-032.c1"
+quote = "The knowledge subsystem** (DR-004's durable stores, built in DR-028)"
+kind = "architecture"
+scope = "out-of-scope"
+reason = "Product edition split; the knowledge layer is absent from this source tree."
+python = []
+
+[[claim]]
+id = "DR-032.c2"
+quote = '`forge` is not a tier, so a `forge` name read from elsewhere normalises to the default tier: a Pro session file, a stale `--tier`, or a model that answers `forge` all land on `craft`, never on an error.'
+kind = "safety"
+scope = "out-of-scope"
+reason = "Superseded by DR-054: forge ships in the free edition, so forge is a tier in this tree."
+python = []
+
+[[claim]]
+id = "DR-032.c3"
+quote = 'A validator that asks to loop back to `design` is routed to Execute, the same way `craft` handled it before.'
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.workflows.verdict._resolve_target"]
+
+[[claim]]
+id = "DR-032.c4"
+quote = "A Pro config's `tuning.forge` section and `prompts.design` override are ignored. The prompt override produces the usual unknown-name warning. Neither is an error, so one config file works in both editions."
+kind = "safety"
+scope = "out-of-scope"
+reason = "Superseded by DR-054: forge ships in the free edition, and tuning.forge and prompts.design are honoured (DR-054.c5, proved)."
+python = ["logic.config._prompt_override_warnings", "logic.prompt_overrides._known", "logic.tuning.Tuning.from_mapping"]
+
+[[claim]]
+id = "DR-032.c5"
+quote = '`src/logic/` has no edition flag.'
+kind = "architecture"
+scope = "out-of-scope"
+reason = "Build/edition packaging property, not runtime behaviour."
+python = []

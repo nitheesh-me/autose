@@ -1,0 +1,124 @@
+dr = "DR-030"
+title = "Every Cap Is Unlimited by Default, and the User Holds the Stop"
+file = "docs/DecisionRecords/DR-030-unlimited-by-default-caps-and-a-user-held-stop.md"
+status = "accepted"
+
+[[claim]]
+id = "DR-030.c1"
+quote = 'a config file writes `-1`, which normalises to `None` internally, which is what enforcing code branches on. Any negative value reads the same way'
+kind = "bound"
+scope = "model"
+reason = ""
+python = ["logic.limits.is_unlimited", "logic.limits.count_limit", "logic.limits.duration_limit"]
+
+[[claim]]
+id = "DR-030.c2"
+quote = '`counted(limit)` gives a loop that either stops at a count or never stops'
+kind = "bound"
+scope = "model"
+reason = ""
+python = ["logic.limits.counted"]
+
+[[claim]]
+id = "DR-030.c3"
+quote = '`describe_limit` renders a cap for a person as a number or as the word "unlimited", so no user-facing string ever prints `-1`.'
+kind = "ux"
+scope = "model"
+reason = ""
+python = ["logic.limits.describe_limit"]
+
+[[claim]]
+id = "DR-030.c4"
+quote = 'Zero is treated as unlimited for a *duration* (a budget of no seconds is not a budget, it is a run that could never start) and clamped up to the minimum for a *count*'
+kind = "bound"
+scope = "model"
+reason = ""
+python = ["logic.limits.duration_limit", "logic.limits.count_limit"]
+
+[[claim]]
+id = "DR-030.c5"
+quote = '`max_tool_rounds`, `max_validation_iterations`, `max_format_retries` and `time_budget_seconds` are `-1` for every tier.'
+kind = "bound"
+scope = "model"
+reason = ""
+python = ["logic.tuning.TierBounds", "logic.workflows.staged._bounds_from_tuning"]
+
+[[claim]]
+id = "DR-030.c6"
+quote = "`max_edits_per_call` and the classifier's `max_output_tokens` accept `-1` and keep small defaults, since they refuse work rather than end it."
+kind = "bound"
+scope = "model"
+reason = ""
+python = ["logic.tuning.EditingTuning", "logic.tuning.ClassifierTuning"]
+
+[[claim]]
+id = "DR-030.c7"
+quote = 'The context budget (DR-010/DR-022), tool-output bounding (DR-011), session memory (DR-004) and `command_timeout_seconds` are unchanged, and each accepts `-1` for a repo that knows better.'
+kind = "bound"
+scope = "model"
+reason = ""
+python = ["logic.tuning.ContextTuning", "logic.tuning.ToolOutputTuning", "logic.tuning.SessionTuning", "logic.tuning.ShellTuning"]
+
+[[claim]]
+id = "DR-030.c8"
+quote = 'A session owns one for its lifetime and clears it at the start of every turn.'
+kind = "liveness"
+scope = "model"
+reason = ""
+python = ["logic.session.Session._run", "logic.common.cancel.CancelToken.clear"]
+
+[[claim]]
+id = "DR-030.c9"
+quote = 'The agent loop checks it before each round and between tool calls; the staged runner checks it between stages and between stage attempts.'
+kind = "liveness"
+scope = "model"
+reason = ""
+python = ["logic.common.agent.BaseAgent._cancelled", "logic.common.agent.BaseAgent._iterate", "logic.workflows.staged.StagedWorkflow._check_cancelled"]
+
+[[claim]]
+id = "DR-030.c10"
+quote = 'Stopping unwinds through `logic.errors.RunCancelled` and produces a `stop_reason` of `"cancelled"` carrying the partial answer, the artifacts each finished stage wrote, the changed-file list, and the change journal `/undo` reverts from (DR-024).'
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.errors.RunCancelled", "logic.workflows.staged._cancellation_message", "logic.workflows.staged._recorded_changes"]
+
+[[claim]]
+id = "DR-030.c11"
+quote = 'Per DR-009 it is **not** a success — `succeeded` stays false and the JSON adapter still exits non-zero'
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.workflows.base.WorkflowOutcome.succeeded", "logic.session.Turn.succeeded", "tui.headless.run_headless"]
+
+[[claim]]
+id = "DR-030.c12"
+quote = 'the first `ctrl-c` asks the session to stop and renders the partial outcome; a second aborts as before.'
+kind = "liveness"
+scope = "model"
+reason = ""
+python = ["tui.interrupt.stop_on_interrupt"]
+
+[[claim]]
+id = "DR-030.c13"
+quote = '`SIGINT` asks the turn to stop, so a piped run still emits a well-formed `result` line a script can act on.'
+kind = "liveness"
+scope = "model"
+reason = ""
+python = ["tui.headless.run_headless", "tui.interrupt.stop_on_interrupt"]
+
+[[claim]]
+id = "DR-030.c14"
+quote = 'The pending state survives a reconnect, so a reopened tab does not offer a button that has already been pressed.'
+kind = "ux"
+scope = "out-of-scope"
+reason = "Browser UI state rendering."
+python = []
+
+[[claim]]
+id = "DR-030.c15"
+quote = "Session memory's two counts, `max_history_exchanges` and `max_summary_chars`, are the exception: their minimum is zero, since a session that remembers no exchange still works, and only leaving them unset picks the default."
+kind = "bound"
+scope = "model"
+reason = ""
+python = ["logic.common.memory.SessionMemory.__init__", "logic.common.memory.SessionMemory.record", "logic.common.memory.SessionMemory.restore"]

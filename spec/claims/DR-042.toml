@@ -1,0 +1,68 @@
+dr = "DR-042"
+title = "Open Sessions Are Tabs, and Each Session Queues Prompts Sent While It Works"
+file = "docs/DecisionRecords/DR-042-session-tabs-and-a-queue-per-session.md"
+status = "accepted"
+
+[[claim]]
+id = "DR-042.c1"
+quote = "`POST /api/prompt` with `queue: true` into a session that is working appends the prompt to that session's queue instead of being refused; without the flag the answer is still a 409, now saying a prompt can be queued."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["gui.bridge.SessionBridge.submit", "gui.bridge.SessionBridge._require_idle"]
+
+[[claim]]
+id = "DR-042.c2"
+quote = "When a turn ends, the bridge starts the next queued prompt itself, so the queue advances with no browser open."
+kind = "liveness"
+scope = "model"
+reason = ""
+python = ["gui.bridge.SessionBridge._work", "gui.bridge.SessionBridge._start_queued"]
+
+[[claim]]
+id = "DR-042.c3"
+quote = "`POST /api/queue` removes or moves an item, clears the queue, or resumes it."
+kind = "architecture"
+scope = "model"
+reason = ""
+python = ["gui.bridge.SessionBridge.queue_action"]
+
+[[claim]]
+id = "DR-042.c4"
+quote = "one `Session` still runs one turn at a time, and the queue only decides when the next one starts."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["gui.bridge.SessionBridge.submit", "gui.bridge.SessionBridge._require_idle"]
+
+[[claim]]
+id = "DR-042.c5"
+quote = "After a turn the user stopped, or one that failed, the queue is **held**, not advanced"
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["gui.bridge.SessionBridge._work"]
+
+[[claim]]
+id = "DR-042.c6"
+quote = "If the next prompt is refused when it is due to start, it goes back to the front and the queue is held."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["gui.bridge.SessionBridge._start_queued"]
+
+[[claim]]
+id = "DR-042.c7"
+quote = "A queued prompt is run with the tier it was queued with, chosen before the previous turn's outcome was known."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["gui.bridge.SessionBridge._start_queued"]
+
+[[claim]]
+id = "DR-042.c8"
+quote = "The open sessions appear as tabs above the conversation, each with its status (working, waiting for a decision, idle), its queue count and a close button"
+kind = "ux"
+scope = "out-of-scope"
+reason = "Dashboard tab rendering in browser code."
+python = []

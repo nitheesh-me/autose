@@ -1,0 +1,20 @@
+dr = "DR-010"
+title = "Calibrate Local Context Estimates with a Safety Margin"
+file = "docs/DecisionRecords/DR-010-calibrated-context-token-budget-safety-margin.md"
+status = "accepted"
+
+[[claim]]
+id = "DR-010.c1"
+quote = "Context budgeting will treat the local token estimate as approximate and apply a calibrated safety margin before comparing it against a model's context limit"
+kind = "bound"
+scope = "model"
+reason = ""
+python = ["logic.common.context.ContextBudget.prepare", "logic.common.context.ContextBudget._message_budget", "logic.common.context.HeuristicTokenEstimator.estimate"]
+
+[[claim]]
+id = "DR-010.c2"
+quote = "will reserve capacity for the model's expected output *before* computing how much input budget remains, rather than only checking input size in isolation."
+kind = "bound"
+scope = "model"
+reason = ""
+python = ["logic.common.context.reserved_output_for", "logic.common.context.ContextBudget.max_output_tokens", "logic.common.context.ContextBudget._message_budget"]

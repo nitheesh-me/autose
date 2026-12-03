@@ -1,0 +1,24 @@
+# Contracts stated in the code's own docstrings, where no Decision Record states them.
+# `file` is the source file the quote must appear in (whitespace-normalised).
+dr = "CODE"
+title = "Contracts stated in docstrings"
+file = ""
+status = "accepted"
+
+[[claim]]
+id = "CODE.context-fit"
+file = "src/logic/common/context.py"
+quote = "Three messages are mandatory: the system prompt, the request being answered, and the turn the model must respond to now."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.context.ContextBudget._fit"]
+
+[[claim]]
+id = "CODE.time-budget-in-stage"
+file = "src/logic/workflows/staged.py"
+quote = "an iteration cap alone cannot stop a single stage from running for an hour on slow hardware."
+kind = "bound"
+scope = "model"
+reason = ""
+python = ["logic.workflows.staged.WorkflowBounds"]

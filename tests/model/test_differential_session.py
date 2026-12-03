@@ -1,0 +1,656 @@
+"""Differential tests for the Session cluster's Lean mirrors (`spec/AutoSEModel/Session/`).
+
+Each test draws inputs with Hypothesis, runs them through the Python and through its Lean
+mirror (`autose-model`, the `session_*` cases), and compares.
+
+Mirrors with no differential test here, and why:
+
+* `ChangeJournal.observe` / `_read`: thin wrappers over the file system whose decisions are
+  `record`'s (tested) and a size comparison; `test_findings_session` exercises them on disk.
+* `Session.undo_last_change` / `_last_changing_turn`, `Session.persist` / `_record` /
+  `restore` / `stream` / `_run`, `TraceRecorder.start` / `finish` / `emit`: methods of live
+  objects with effects (events, saves, a workflow); the model states their control flow only.
+* `FileSessionStore.save` / `_write_gitignore`, `new_session_id`: effects (files, the local
+  clock); the claims are about their order and format, checked by the theorems and repros.
+* The fact tables (`trackedTools`, `storedTurnKeys`, `handledEvents`, `queueMutators`, …) are
+  checked against the source by the `test_fact_*` tests below rather than differentially.
+* `gui.*` / `tui.*` mirrors (`apiUndo`, `apiSteps`, `reopen`, `resume`, `presses`, …): the
+  dashboard and terminal objects need a running Adapter; their branches are small and are
+  checked by the `test_fact_*` tests for the parts that are structural.
+"""
+
+from __future__ import annotations
+
+import ast
+import inspect
+import json
+import os
+from pathlib import Path
+
+import pytest
+
+hypothesis = pytest.importorskip("hypothesis")
+from hypothesis import assume, given, settings  # noqa: E402
+from hypothesis import strategies as st  # noqa: E402
+
+from logic import followups, limits, persistence  # noqa: E402
+from logic.common import changes as changes_module  # noqa: E402
+from logic.common import trace as trace_module  # noqa: E402
+from logic.common.changes import ChangeJournal, FileChange  # noqa: E402
+from logic.common.memory import SessionMemory  # noqa: E402
+from logic.common.trace import RunTrace, _Kept, _preview, _text  # noqa: E402
+from logic.common.workspace import Workspace  # noqa: E402
+from logic.persistence import (  # noqa: E402
+    FileSessionStore,
+    SessionRecord,
+    SessionStoreError,
+    TurnRecord,
+    _safe_id,
+    _trace_size,
+)
+from logic.session import Session, Turn  # noqa: E402
+
+from .conftest import mirrors  # noqa: E402
+
+SETTINGS = settings(max_examples=300, deadline=None)
+SRC = Path(__file__).resolve().parents[2] / "src"
+
+CONTENT = st.sampled_from([None, b"X", b"Y", b"Z"])
+
+
+def _bytes(value: bytes | None) -> list[int] | None:
+    return None if value is None else list(value)
+
+
+def _from(value: list[int] | None) -> bytes | None:
+    return None if value is None else bytes(value)
+
+
+# -- the journal ---------------------------------------------------------------------
+
+
+@mirrors("logic.common.changes.ChangeJournal.record")
+@SETTINGS
+@given(
+    steps=st.lists(st.tuples(st.sampled_from(["a", "b", "c"]), CONTENT, CONTENT, st.booleans()),
+                   max_size=7),
+    max_files=st.integers(min_value=0, max_value=3),
+)
+def test_record(model, tmp_path_factory, steps, max_files):
+    journal = ChangeJournal(Workspace(tmp_path_factory.mktemp("ws")), max_tracked_files=max_files)
+    for path, before, after, restorable in steps:
+        journal.record(path, before=before, after=after, restorable=restorable)
+    lean = model("session_record", max_files=max_files,
+                 steps=[[p, _bytes(b), _bytes(a), r] for p, b, a, r in steps])
+    assert lean["overflowed"] == journal.overflowed
+    assert lean["changes"] == [
+        [c.path, _bytes(c.before), _bytes(c.after), c.restorable, c.reason] for c in journal.changes
+    ]
+
+
+CHANGE = st.tuples(CONTENT, CONTENT, st.booleans(), st.sampled_from(["", "too big"]))
+
+
+def _write(root: Path, fs: dict[str, bytes | None]) -> None:
+    for path, content in fs.items():
+        target = root / path
+        if content is None:
+            if target.exists():
+                target.unlink()
+        else:
+            target.write_bytes(content)
+
+
+def _read(root: Path, paths) -> dict[str, list[int] | None]:
+    return {p: (list((root / p).read_bytes()) if (root / p).exists() else None) for p in paths}
+
+
+@mirrors("logic.common.changes.ChangeJournal.revert")
+@mirrors("logic.common.changes.ChangeJournal._revert_one")
+@mirrors("logic.common.changes.ChangeJournal.from_changes")
+@SETTINGS
+@given(
+    entries=st.dictionaries(st.sampled_from(["a", "b", "c"]), CHANGE, max_size=3),
+    fs=st.fixed_dictionaries(dict.fromkeys(["a", "b", "c"], CONTENT)),
+)
+def test_revert(model, tmp_path_factory, entries, fs):
+    root = tmp_path_factory.mktemp("ws")
+    _write(root, fs)
+    changes = tuple(FileChange(path=p, before=b, after=a, restorable=r, reason=why)
+                    for p, (b, a, r, why) in entries.items())
+    journal = ChangeJournal.from_changes(Workspace(root), changes)
+    report = journal.revert()
+    lean = model("session_revert",
+                 changes=[[c.path, _bytes(c.before), _bytes(c.after), c.restorable, c.reason]
+                          for c in changes],
+                 fs={p: _bytes(c) for p, c in fs.items()})
+    assert lean["restored"] == list(report.restored)
+    assert lean["skipped"] == [list(item) for item in report.skipped]
+    assert lean["remaining"] == list(journal.paths)
+    assert lean["fs"] == _read(root, [c.path for c in changes])
+
+
+def _bare_session(root: Path, turns: list[Turn]) -> Session:
+    """A `Session` with only what `undo_file` touches: its turns, workspace, events, save."""
+    session = Session.__new__(Session)
+    session._turns = turns
+    session._workspace = Workspace(root)
+    session._emit = lambda *args, **kwargs: None
+    session.persist = lambda: None
+    return session
+
+
+TURN_CHANGES = st.dictionaries(st.sampled_from(["a", "b"]), CHANGE, max_size=2)
+
+
+@mirrors("logic.session.Session.undo_file")
+@mirrors("logic.session.Session._later_change")
+@SETTINGS
+@given(
+    turns=st.lists(st.tuples(TURN_CHANGES, st.lists(st.sampled_from(["a", "b"]), max_size=1)),
+                   min_size=1, max_size=3),
+    index=st.integers(min_value=0, max_value=3),
+    path=st.sampled_from(["a", "b"]),
+    fs=st.fixed_dictionaries(dict.fromkeys(["a", "b"], CONTENT)),
+)
+def test_undo_file(model, tmp_path_factory, turns, index, path, fs):
+    root = tmp_path_factory.mktemp("ws")
+    _write(root, fs)
+
+    def change(p, entry):
+        b, a, r, why = entry
+        return FileChange(path=p, before=b, after=a, restorable=r, reason=why)
+
+    records = [
+        Turn(prompt="p", answer="", tier="spark",
+             changes=tuple(change(p, e) for p, e in ch.items()),
+             undone=tuple(FileChange(path=p, before=None, after=b"U") for p in un if p not in ch))
+        for ch, un in turns
+    ]
+    session = _bare_session(root, list(records))
+    try:
+        report = session.undo_file(index, path)
+        kind = "restored" if report.restored else "skipped"
+    except LookupError:
+        kind, report = "lookup", None
+
+    def enc(c):
+        return [c.path, _bytes(c.before), _bytes(c.after), c.restorable, c.reason]
+
+    lean = model("session_undo_file", turn=index, path=path, paths=["a", "b"],
+                 fs={p: _bytes(c) for p, c in fs.items()},
+                 turns=[{"changes": [enc(c) for c in t.changes],
+                         "undone": [enc(c) for c in t.undone]} for t in records])
+    assert lean["kind"] == kind
+    if kind == "skipped":
+        assert lean["why"] == report.skipped[0][1]
+    if kind == "restored":
+        assert lean["fs"] == _read(root, ["a", "b"])
+        assert lean["event"] == index
+        assert lean["turns"] == [{"changes": [c.path for c in t.changes],
+                                  "undone": [c.path for c in t.undone]} for t in session._turns]
+
+
+# -- the store ---------------------------------------------------------------------
+
+
+@mirrors("logic.persistence._safe_id")
+@SETTINGS
+@given(s=st.text(alphabet="ab9-_./\\ :.", max_size=8))
+def test_safe_id(model, s):
+    assert model("session_safe_id", s=s) == _safe_id(s)
+
+
+def _trace(steps: int, rounds: int, ledger: int, stages: int) -> RunTrace:
+    return RunTrace(
+        stage_times=tuple({"stage": "plan", "start": 1.0, "end": 2.0} for _ in range(stages)),
+        steps=tuple({"type": "note", "kind": "agent_stalled", "message": "x"} for _ in range(steps)),
+        rounds=tuple({"stage": "plan", "prompt": 1, "completion": 1, "estimated": 1, "limit": 1}
+                     for _ in range(rounds)),
+        ledger=tuple({"title": "t", "statuses": {"R1": "Verified"}} for _ in range(ledger)),
+    )
+
+
+STORED_CHANGE = st.tuples(st.sampled_from(["a", "b", "c"]), st.integers(min_value=0, max_value=12),
+                          st.booleans(), st.sampled_from(["", "kept reason"]))
+TRACE = st.one_of(st.none(), st.tuples(*(st.integers(min_value=0, max_value=3) for _ in range(4))))
+
+
+@mirrors("logic.persistence.SessionRecord.bounded")
+@mirrors("logic.common.trace.RunTrace.without_detail")
+@SETTINGS
+@given(
+    turns=st.lists(st.tuples(st.lists(STORED_CHANGE, max_size=3), st.lists(STORED_CHANGE, max_size=1),
+                             TRACE), max_size=4),
+    max_change=st.integers(min_value=0, max_value=12),
+    max_session=st.integers(min_value=0, max_value=30),
+    max_trace=st.integers(min_value=0, max_value=4000),
+)
+def test_bounded(model, turns, max_change, max_session, max_trace):
+    def fc(entry):
+        path, size, restorable, reason = entry
+        return FileChange(path=path, before=b"a" * size, after=None, restorable=restorable,
+                          reason=reason)
+
+    records = []
+    lean_turns = []
+    for ch, un, tr in turns:
+        trace = None if tr is None else _trace(*tr)
+        records.append(TurnRecord(prompt="p", answer="a", tier="spark",
+                                  changes=tuple(fc(c) for c in ch), undone=tuple(fc(c) for c in un),
+                                  trace=trace))
+        lean_turns.append({
+            "changes": [list(c) for c in ch], "undone": [list(c) for c in un],
+            "trace": None if trace is None else {
+                "size": _trace_size(trace), "stage_times": len(trace.stage_times),
+                "steps": len(trace.steps), "rounds": len(trace.rounds), "ledger": len(trace.ledger),
+                "dropped_steps": trace.dropped_steps, "dropped_rounds": trace.dropped_rounds},
+        })
+    out = SessionRecord(id="x", turns=tuple(records)).bounded(
+        max_change_bytes=max_change, max_session_bytes=max_session, max_trace_bytes=max_trace)
+    lean = model("session_bounded", turns=lean_turns, max_change=max_change,
+                 max_session=max_session, max_trace=max_trace)
+
+    def enc(c):
+        return [c.path, len(c.before or b"") + len(c.after or b""), c.restorable, c.reason]
+
+    for py, ln in zip(out.turns, lean, strict=True):
+        assert ln["changes"] == [enc(c) for c in py.changes]
+        assert ln["undone"] == [enc(c) for c in py.undone]
+        if py.trace is None:
+            assert ln["trace"] is None
+        else:
+            assert ln["trace"] == {
+                "steps": len(py.trace.steps), "rounds": len(py.trace.rounds),
+                "ledger": len(py.trace.ledger), "stage_times": len(py.trace.stage_times),
+                "dropped_steps": py.trace.dropped_steps, "dropped_rounds": py.trace.dropped_rounds}
+
+
+VERSIONS = st.one_of(st.integers(min_value=-3, max_value=4), st.sampled_from(
+    ["1", "2", "-1", "2.0", "v2", "", "+3", None, 1.5, 2.5, -0.5, 3.0, "missing"]))
+
+
+@mirrors("logic.persistence.SessionRecord.from_dict")
+@mirrors("logic.persistence._int")
+@SETTINGS
+@given(version=VERSIONS)
+def test_version_refused(model, version):
+    document = {"id": "x"}
+    arguments = {}
+    if version != "missing":
+        document["version"] = version
+        arguments["v"] = version
+    try:
+        SessionRecord.from_dict(document)
+        refused = False
+    except SessionStoreError:
+        refused = True
+    assert model("session_version_refused", **arguments) is refused
+
+
+@mirrors("logic.common.memory.SessionMemory.restore")
+@mirrors("logic.common.memory.SessionMemory.__init__")
+@SETTINGS
+@given(
+    max_summary=st.none() | st.integers(min_value=-3, max_value=6),
+    max_verbatim=st.none() | st.integers(min_value=-2, max_value=5),
+    summary=st.text(alphabet="abc", max_size=8),
+    exchanges=st.lists(st.tuples(st.sampled_from(["q1", "q2"]), st.sampled_from(["a1", "a2"])),
+                       max_size=6),
+)
+def test_memory_restore(model, max_summary, max_verbatim, summary, exchanges):
+    memory = SessionMemory(compress=lambda s, e: s, max_verbatim=max_verbatim,
+                           max_summary_chars=max_summary)
+    lean = model("session_mem_restore", max_summary=max_summary, max_verbatim=max_verbatim,
+                 summary=summary, exchanges=[list(e) for e in exchanges])
+    memory.restore(summary, exchanges)  # total since #55; None is the default, 0 keeps none
+    assert lean[0] == memory.summary
+    assert lean[1] == [[e.prompt, e.answer] for e in memory.exchanges]
+
+
+@mirrors("logic.persistence.FileSessionStore._prune")
+@SETTINGS
+@given(mtimes=st.lists(st.integers(min_value=1, max_value=10_000), unique=True, max_size=7),
+       cap=st.integers(min_value=0, max_value=5))
+def test_prune(model, tmp_path_factory, mtimes, cap):
+    root = tmp_path_factory.mktemp("sessions")
+    for index, mtime in enumerate(mtimes):
+        path = root / f"s{index}.json"
+        path.write_text("{}")
+        os.utime(path, (mtime, mtime))
+    FileSessionStore(root, max_sessions=cap)._prune()
+    kept = sorted(int(p.stem[1:]) for p in root.glob("*.json"))
+    assert sorted(model("session_prune", mtimes=mtimes, cap=cap)) == kept
+
+
+@mirrors("logic.persistence.FileSessionStore.resolve")
+@SETTINGS
+@given(ids=st.lists(st.sampled_from(["20260101-a", "20260101-ab", "20260102-c", "x.y", "q"]),
+                    unique=True, max_size=4),
+       ref=st.sampled_from(["2026", "20260101", "20260101-a", "20260102", "x", "x.y", "xy", "q", ""]))
+def test_resolve(model, tmp_path_factory, ids, ref):
+    assume(len({_safe_id(i) for i in ids}) == len(ids))
+    store = FileSessionStore(tmp_path_factory.mktemp("sessions"))
+    for identifier in ids:
+        store.save(SessionRecord(id=identifier))
+    found = store.resolve(ref)
+    assert model("session_resolve", store=ids, ref=ref) == (found.id if found else None)
+
+
+# -- limits ------------------------------------------------------------------------
+
+
+CAP = st.one_of(st.none(), st.integers(min_value=-5, max_value=50))
+
+
+@mirrors("logic.limits.count_limit")
+@mirrors("logic.limits.is_unlimited")
+@SETTINGS
+@given(v=CAP, minimum=st.integers(min_value=0, max_value=5))
+def test_count_limit(model, v, minimum):
+    assert model("session_count_limit", v=v, minimum=minimum) == limits.count_limit(v, minimum=minimum)
+
+
+@mirrors("logic.limits.duration_limit")
+@SETTINGS
+@given(v=CAP)
+def test_duration_limit(model, v):
+    assert model("session_duration_limit", v=v) == limits.duration_limit(v)
+
+
+@mirrors("logic.limits.describe_limit")
+@SETTINGS
+@given(v=CAP)
+def test_describe_limit(model, v):
+    assert model("session_describe_limit", v=v) == limits.describe_limit(v)
+
+
+@mirrors("logic.limits.counted")
+@SETTINGS
+@given(limit=st.one_of(st.none(), st.integers(min_value=0, max_value=6)),
+       k=st.integers(min_value=0, max_value=9))
+def test_counted(model, limit, k):
+    iterator = limits.counted(limit)
+    first = [n for _, n in zip(range(k), iterator, strict=False)]
+    assert model("session_counted", limit=limit, k=k) == first
+
+
+# -- traces ------------------------------------------------------------------------
+
+
+TEXT = st.text(alphabet="ab \n", max_size=30)
+
+
+@mirrors("logic.common.trace._text")
+@SETTINGS
+@given(s=TEXT, limit=st.integers(min_value=0, max_value=20))
+def test_text_cut(model, s, limit):
+    assert model("session_text_cut", s=s, limit=limit) == _text(s, limit)
+
+
+@mirrors("logic.common.trace._preview")
+@SETTINGS
+@given(s=st.text(alphabet="ab \n", min_size=590, max_size=640))
+def test_preview(model, s):
+    assert model("session_preview", s=s) == list(_preview(s))
+
+
+@mirrors("logic.common.trace._Kept.append")
+@mirrors("logic.common.trace._Kept.items")
+@SETTINGS
+@given(cap=st.integers(min_value=0, max_value=7), n=st.integers(min_value=0, max_value=20))
+def test_kept(model, cap, n):
+    kept = _Kept(cap)
+    for i in range(n):
+        kept.append(i)  # type: ignore[arg-type]
+    assert model("session_kept", cap=cap, n=n) == {"items": kept.items(), "dropped": kept.dropped}
+
+
+# -- follow-ups --------------------------------------------------------------------
+
+
+LEAD = followups._CARRY_ON.rstrip()
+PROMPTS = st.sampled_from([
+    "fix the parser", "", "   ", followups._CARRY_ON + "fix the parser",
+    LEAD + " " + LEAD + " fix it", "explain ratchet in tiers.py", "Add tests for src/a.py.",
+    "walk me through classifier.py please",
+])
+ANSWERS = st.sampled_from([
+    "", "Done.", "You could change `x` to `y` here.", "See `src/classifier.py` and `ratchet()`.",
+    "Here is the fix:\n```diff\n-a\n+b\n```", "Look at tools/DR-12.py and lib/util.ts.",
+    "The `tiers.ratchet()` and `a.b.c()` helpers in `tiers.py`.",
+])
+STOPS = st.sampled_from(["completed", "cancelled", "round_cap", "attempts_exhausted",
+                         "time_budget_exhausted", "stalled", "stage_failed", "empty_answer",
+                         "weird_reason", "", "no_result"])
+REQUIREMENT = st.fixed_dictionaries({
+    "id": st.sampled_from(["R1", "R2", "", " R3 ", "DR-5"]),
+    "status": st.sampled_from(["Failed", "Verified", "Implemented", "Not Started", "Unverified"]),
+    "description": st.sampled_from(["", "parse dates", "handle DR-12 and `x`", "a  b",
+                                    "a very long requirement description that goes on and on past "
+                                    "the label limit for sure"]),
+    "evidence": st.sampled_from(["", "test fails", " two  words "]),
+})
+ROUTE = st.fixed_dictionaries({"kind": st.sampled_from(["stage", "loopback"]),
+                               "stage": st.sampled_from(["plan", "execute", ""]),
+                               "title": st.sampled_from(["", "Execute"])})
+PATHS = st.sampled_from(["src/a.py", "tests/test_a.py", "README.md", "", "docs/DR-030.md",
+                         "src/DR-7.py", "lib/util.ts", "a_test.go"])
+
+
+@mirrors("logic.followups.suggest_follow_ups")
+@mirrors("logic.followups._pick")
+@mirrors("logic.followups._shorten")
+@mirrors("logic.followups._without_record_numbers")
+@mirrors("logic.followups._after_a_stop")
+@mirrors("logic.followups._unmet_requirements")
+@mirrors("logic.followups._after_changes")
+@mirrors("logic.followups._after_an_answer")
+@mirrors("logic.followups._what_failed")
+@settings(max_examples=800, deadline=None)
+@given(prompt=PROMPTS, answer=ANSWERS, stop=STOPS,
+       requirements=st.lists(REQUIREMENT, max_size=4), route=st.lists(ROUTE, max_size=3),
+       paths=st.lists(PATHS, max_size=3, unique=True), undone=st.booleans())
+def test_follow_ups(model, prompt, answer, stop, requirements, route, paths, undone):
+    turn = Turn(prompt=prompt, answer=answer, tier="craft", stop_reason=stop,
+                changes=tuple(FileChange(path=p, before=b"a", after=b"b") for p in paths),
+                requirements=tuple(requirements), route=tuple(route),
+                undone=(FileChange(path="old.py", before=b"a", after=b"b"),) if undone else ())
+    expected = [[f.label, f.prompt] for f in followups.suggest_follow_ups(turn)]
+    lean = model("session_follow_ups", turn={
+        "prompt": prompt, "answer": answer, "stop_reason": stop,
+        "requirements": requirements,
+        "route": [{"kind": r["kind"], "title": r["title"], "stage_title": r["stage"].title()}
+                  for r in route],
+        "changes": [{"path": p, "name": followups._name(p), "is_test": followups._is_test(p),
+                     "is_code": followups._is_code(p)} for p in paths],
+        "undone_any": undone,
+        "proposes": followups._proposes_a_change(answer),
+        "mentioned": [[p, followups._name(p)] for p in followups._mentioned_paths(answer)],
+        "functions": [[f, f.rsplit(".", 1)[-1]]
+                      for f in followups._MENTIONED_FUNCTION.findall(answer)],
+    })
+    assert lean == expected
+
+
+# -- fact tables, recomputed from the source ----------------------------------------
+
+
+def _calls(node: ast.AST) -> set[str]:
+    names = set()
+    for sub in ast.walk(node):
+        if isinstance(sub, ast.Call):
+            func = sub.func
+            if isinstance(func, ast.Name):
+                names.add(func.id)
+            elif isinstance(func, ast.Attribute):
+                names.add(func.attr)
+    return names
+
+
+def _functions(path: Path) -> dict[str, ast.FunctionDef]:
+    tree = ast.parse(path.read_text(encoding="utf-8"))
+    return {node.name: node for node in ast.walk(tree) if isinstance(node, ast.FunctionDef)}
+
+
+def test_fact_tracked_tools():
+    """`AutoSE.Session.Journal.trackedTools`, `trackChangesCallerOverrides`,
+    `fileChangeConstructors` (DR-024.c3)."""
+    default = inspect.signature(changes_module.track_changes).parameters["tools"].default
+    assert list(default) == ["write_file", "edit_file"]
+    overrides, constructors = [], []
+    for path in (SRC / "logic").rglob("*.py"):
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Call):
+                name = getattr(node.func, "id", getattr(node.func, "attr", ""))
+                if name == "track_changes":
+                    overrides += [k.arg for k in node.keywords if k.arg == "tools"]
+        for fn in [n for n in ast.walk(tree) if isinstance(n, ast.FunctionDef)]:
+            if "FileChange" in {getattr(c.func, "id", "") for c in ast.walk(fn)
+                                if isinstance(c, ast.Call)}:
+                constructors.append(f"{path.stem}.{fn.name}")
+    assert overrides == []
+    assert sorted(set(constructors)) == ["changes.record", "persistence._change_from_dict"]
+
+
+def test_fact_stored_keys():
+    """`AutoSE.Session.Store.storedTurnKeys`, `routeKeys` (DR-026.c8), `Steps.turnKeys`
+    (DR-055.c7), and `follow_ups` never stored (DR-063.c8)."""
+    with_trace = TurnRecord(prompt="", answer="", tier="", trace=RunTrace()).to_dict()
+    without = TurnRecord(prompt="", answer="", tier="").to_dict()
+    assert list(with_trace) == ["prompt", "answer", "tier", "stop_reason", "prompt_tokens",
+                                "completion_tokens", "files_changed", "changes", "undone",
+                                "requirements", "route", "trace"]
+    assert "trace" not in without
+    assert list(persistence._ROUTE_KEYS) == ["kind", "stage", "title", "unmet"]
+    assert "follow_ups" not in SessionRecord(id="x").to_dict()
+    payloads = (SRC / "gui" / "payloads.py").read_text(encoding="utf-8")
+    assert "suggest_follow_ups(turn)" in payloads
+
+
+def test_fact_trace_events():
+    """`AutoSE.Session.Steps.handledEvents`, `keptFields` (DR-055.c3), checked by feeding the
+    recorder the events that carry artifacts, feedback, streamed output and reasoning."""
+    from logic.common.events import Event
+    from logic.common.trace import TraceRecorder
+
+    recorder = TraceRecorder()
+    handled = set(recorder._handlers) | set(trace_module._NOTE_FIELDS)
+    lean = {"workflow_started", "stage_started", "stage_finished", "tool_called", "tool_completed",
+            "approval_requested", "approval_resolved", "round_usage", "validation_verdict",
+            "loopback", "agent_cancelled", "classification_finished", "stage_retry",
+            "agent_nudged", "tool_call_repeated", "tool_call_malformed", "agent_stalled",
+            "agent_context_thrashing", "agent_round_cap_reached", "stop_requested",
+            "context_truncated_by_runtime"}
+    assert handled == lean
+    secret = "SECRET-ARTIFACT-TEXT"
+    recorder.start()
+    for type_, message, data in [
+        ("stage_finished", "Plan", {"stage": "plan", "content": secret, "artifact": "plan",
+                                     "requirements": [{"id": "R1", "status": "Verified"}]}),
+        ("validation_verdict", "sent back to plan", {"passed": False, "feedback": secret,
+                                                     "target": "plan", "unmet": ["R1"]}),
+        ("loopback", "back to plan (1/unlimited)", {"target": "plan", "iteration": 1,
+                                                    "feedback": secret}),
+        ("stage_output_delta", secret, {"stage": "plan"}),
+        ("agent_reasoning", secret, {}),
+        ("agent_reasoning_delta", secret, {"stage": "plan"}),
+    ]:
+        recorder.emit(Event(type=type_, message=message, data=data))
+    stored = json.dumps(recorder.finish().to_dict())
+    assert secret not in stored
+
+
+def test_fact_queue_sites():
+    """`AutoSE.Session.Queue.queueMutators`, `keepQueueCallSites`, `closeSessionCalls`,
+    `persistTakesLock` (DR-056.c1, c4, c7)."""
+    functions = _functions(SRC / "gui" / "bridge.py")
+    mutators = {}
+    for name, fn in functions.items():
+        mutates = False
+        for sub in ast.walk(fn):
+            target = None
+            if isinstance(sub, ast.Assign):
+                target = sub.targets[0]
+            elif isinstance(sub, ast.Call) and isinstance(sub.func, ast.Attribute) and \
+                    sub.func.attr in {"append", "pop", "insert", "clear", "remove"}:
+                target = sub.func.value
+            if isinstance(target, ast.Attribute) and target.attr == "queue":
+                mutates = True
+        if mutates:
+            mutators[name] = "_keep_queue" in _calls(fn)
+    assert mutators == {"submit": True, "_work": True, "_start_queued": True,
+                        "queue_action": True, "_restore_queue": False}
+
+    def inside_lock(fn: ast.FunctionDef) -> bool:
+        ok = True
+        for node in ast.walk(fn):
+            if isinstance(node, ast.Call) and getattr(node.func, "id", "") == "_keep_queue":
+                ok &= any(isinstance(w, ast.With) and any(
+                    ast.unparse(item.context_expr) == "self._lock" for item in w.items)
+                    and node in list(ast.walk(w)) for w in ast.walk(fn))
+        return ok
+
+    sites = {name: inside_lock(fn) for name, fn in functions.items()
+             if "_keep_queue" in _calls(fn) and name != "_keep_queue"}
+    assert sites == {"submit": True, "_work": True, "_start_queued": True, "queue_action": True}
+    close = _calls(functions["close_session"])
+    assert "_keep_queue" not in close and "keep_queue" not in close and "delete" not in close
+    assert "_start_queued" not in _calls(functions["_open_session"])
+    persist = inspect.getsource(Session.persist)
+    assert "with self._save_lock:" in persist
+
+
+def test_fact_followups_reads():
+    """`AutoSE.Session.FollowUps.turnAttributesRead`, `followupsImports` (DR-063.c1)."""
+    tree = ast.parse((SRC / "logic" / "followups.py").read_text(encoding="utf-8"))
+    read = {node.attr for node in ast.walk(tree) if isinstance(node, ast.Attribute)
+            and isinstance(node.value, ast.Name) and node.value.id == "turn"}
+    assert read == {"answer", "changes", "prompt", "requirements", "route", "stop_reason",
+                    "succeeded", "undone"}
+    imports = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            imports |= {alias.name for alias in node.names}
+        elif isinstance(node, ast.ImportFrom):
+            imports.add(node.module or "")
+    assert imports == {"__future__", "re", "collections.abc", "dataclasses", "pathlib", "typing",
+                       "session"}
+
+
+def test_fact_defaults():
+    """`AutoSE.Session.Limits.tierBoundDefaults`, `refusingCapDefaults`, `cancelAssignments`
+    (DR-030.c5, c6, c8)."""
+    from logic.tuning import Tuning
+
+    tuning = Tuning()
+    for tier in ("spark", "craft", "forge"):
+        bounds = getattr(tuning, tier)
+        assert (bounds.max_tool_rounds, bounds.max_validation_iterations,
+                bounds.max_format_retries, bounds.time_budget_seconds) == (-1, -1, -1, -1)
+    assert tuning.editing.max_edits_per_call == 20
+    assert tuning.classifier.max_output_tokens == 200
+    assert "count_limit(max_edits_per_call)" in (
+        SRC / "logic" / "common" / "tools" / "editing.py").read_text(encoding="utf-8")
+    assert "count_limit(tuning.max_output_tokens)" in (
+        SRC / "logic" / "classifier.py").read_text(encoding="utf-8")
+    session_src = (SRC / "logic" / "session.py").read_text(encoding="utf-8")
+    assert session_src.count("self._cancel = ") == 1
+    stream = inspect.getsource(Session.stream)
+    body = [line.strip() for line in stream.split('"""')[2].splitlines()
+            if line.strip() and not line.strip().startswith("#")]
+    assert body[0] == "self._cancel.clear()"
+
+
+def test_fact_edit_approval():
+    """`AutoSE.Session.Journal.resolvePolicy`, `gatesEdits`, `policyAssignments`
+    (DR-024.c10)."""
+    from logic.common.approval import ApprovalPolicy
+
+    strict, default = ApprovalPolicy.resolve(require_edit_approval=True), ApprovalPolicy.resolve()
+    assert strict.tools == {"run_command", "web_search", "fetch_url", "write_file", "edit_file"}
+    assert default.tools == {"run_command", "web_search", "fetch_url"}
+    assert strict.gates_edits and not default.gates_edits
+    session_src = (SRC / "logic" / "session.py").read_text(encoding="utf-8")
+    assert session_src.count("self._approval_policy = ") == 1

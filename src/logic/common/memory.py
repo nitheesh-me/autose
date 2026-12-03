@@ -19,6 +19,8 @@ from __future__ import annotations
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 
+from ..limits import count_limit
+
 __all__ = ["AgentMemory", "RequestMemory", "SessionMemory", "Exchange"]
 
 
@@ -234,6 +236,11 @@ class RequestMemory:
 class SessionMemory:
     """Bounded rolling history for one interactive session (DR-004).
 
+    Both bounds accept ``-1`` (any negative) for "no bound", as every cap does
+    under DR-030: a repo that opts in keeps its whole history verbatim. ``0``
+    keeps no verbatim exchange (each is folded into the summary at once), or no
+    summary; both at ``0`` keep nothing. Leaving a bound unset keeps the default.
+
     Keeps the last few ``(prompt, answer)`` exchanges verbatim, plus one
     rolling summary of everything older. It never sees a raw tool-call
     transcript or a full per-stage artifact — only the distilled final pair a
@@ -259,8 +266,20 @@ class SessionMemory:
         max_summary_chars: int | None = None,
         compress: Callable[[str, str], str] | None = None,
     ) -> None:
-        self._max_verbatim = max_verbatim or self.MAX_VERBATIM_EXCHANGES
-        self._max_summary_chars = max_summary_chars or self.MAX_SUMMARY_CHARS
+        # DR-030: unset (`None`) keeps the default; -1 (any negative) means no
+        # bound and is normalised to `None` here; 0 is taken literally (no
+        # verbatim exchange, or no summary), since a session that remembers no
+        # exchanges still works.
+        self._max_verbatim: int | None = (
+            self.MAX_VERBATIM_EXCHANGES
+            if max_verbatim is None
+            else count_limit(max_verbatim, minimum=0)
+        )
+        self._max_summary_chars: int | None = (
+            self.MAX_SUMMARY_CHARS
+            if max_summary_chars is None
+            else count_limit(max_summary_chars, minimum=0)
+        )
         #: Strategy seam: how older history is condensed. ``None`` means no
         #: summariser is attached, and overflow is dropped rather than summarised.
         self._compress = compress
@@ -301,15 +320,19 @@ class SessionMemory:
         # Drop, do not compress: these are already-summarised leftovers, and
         # paying for a compression call at resume time would make opening an
         # old session cost an inference request.
-        while len(self._exchanges) > self._max_verbatim:
+        while self._over_verbatim():
             self._exchanges.pop(0)
             self.dropped += 1
 
     def record(self, prompt: str, answer: str) -> None:
         """Promote one completed request's final pair, then re-bound."""
         self._exchanges.append(Exchange(prompt=prompt, answer=answer))
-        while len(self._exchanges) > self._max_verbatim:
+        while self._over_verbatim():
             self._absorb(self._exchanges.pop(0))
+
+    def _over_verbatim(self) -> bool:
+        """More exchanges are held than the verbatim bound allows (never, when unbounded)."""
+        return self._max_verbatim is not None and len(self._exchanges) > self._max_verbatim
 
     def build_context(self) -> list[dict]:
         """Render history as messages for a stage prompt.
@@ -336,7 +359,9 @@ class SessionMemory:
 
     def _absorb(self, exchange: Exchange) -> None:
         """Fold the oldest exchange into the rolling summary, or drop it."""
-        if self._compress is None:
+        # No summariser, or a summary capped at nothing: a compression call
+        # would cost an inference request only to be cut to "".
+        if self._compress is None or self._max_summary_chars == 0:
             self.dropped += 1
             return
         try:

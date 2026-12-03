@@ -1,0 +1,68 @@
+dr = "DR-055"
+title = "A Run's Steps and Usage Are Kept With It"
+file = "docs/DecisionRecords/DR-055-a-run-s-steps-are-kept-with-it.md"
+status = "accepted"
+
+[[claim]]
+id = "DR-055.c1"
+quote = "It is armed when a turn starts and gives up a `RunTrace` when the workflow returns, raises or is stopped."
+kind = "liveness"
+scope = "model"
+reason = ""
+python = ["logic.common.trace.TraceRecorder.start", "logic.common.trace.TraceRecorder.finish", "logic.session.Session._run"]
+
+[[claim]]
+id = "DR-055.c2"
+quote = "A refused call, which never reaches the executor, is kept as a step with the refusal's reason."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.trace.TraceRecorder._approval_resolved", "logic.common.trace.TraceRecorder._tool_completed"]
+
+[[claim]]
+id = "DR-055.c3"
+quote = "Stage artifacts and the validator's feedback, which DR-026 already keeps off disk (the route stores the shape, not the words); reasoning text; streamed output."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.trace.TraceRecorder.emit"]
+
+[[claim]]
+id = "DR-055.c4"
+quote = "An argument value is cut at 200 characters, nested values at three levels and twenty items; a result preview keeps its first 400 and last 200 characters"
+kind = "bound"
+scope = "model"
+reason = ""
+python = ["logic.common.trace._compact", "logic.common.trace._preview"]
+
+[[claim]]
+id = "DR-055.c5"
+quote = "A turn keeps at most 200 steps and 400 rounds: past that, the first half and the most recent, with a count of what was dropped and where."
+kind = "bound"
+scope = "model"
+reason = ""
+python = ["logic.common.trace._Kept.append", "logic.common.trace._Kept.items"]
+
+[[claim]]
+id = "DR-055.c6"
+quote = "A session file spends at most 2 MiB on traces, newest turn first; an older turn past that keeps its stage times and the counts. A stored trace is read back through the same caps and keeps only known fields."
+kind = "bound"
+scope = "model"
+reason = ""
+python = ["logic.persistence.SessionRecord.bounded", "logic.persistence._trace_size", "logic.common.trace.RunTrace.without_detail", "logic.common.trace.RunTrace.from_dict"]
+
+[[claim]]
+id = "DR-055.c7"
+quote = "a session written before this loads with `None`, and a turn without a trace writes no `trace` key. `restore()` carries it; nothing reads it into `SessionMemory` or a prompt."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.persistence.TurnRecord.from_dict", "logic.persistence.TurnRecord.to_dict", "logic.session.Session.restore"]
+
+[[claim]]
+id = "DR-055.c8"
+quote = "`GET /api/steps?session=…&turn=N` returns one turn's steps, rounds, stage times and ledger, the latest turn without `turn`; 404 for a turn that does not exist, 400 for one that is not a number."
+kind = "architecture"
+scope = "model"
+reason = ""
+python = ["gui.bridge.SessionBridge.steps", "gui.server._turn_of"]

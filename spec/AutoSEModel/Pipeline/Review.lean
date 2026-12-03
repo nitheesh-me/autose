@@ -1,0 +1,316 @@
+/-
+The plan review (`StagedWorkflow._review_plan`, DR-045) and the main loop with it
+(`StagedWorkflow.stream`), on top of `Runner`'s attempt model; plus DR-068 and DR-003's
+loopback bound on `AutoSE.Staged.run`.
+-/
+import AutoSEModel.Pipeline.Runner
+
+namespace AutoSE.Pipeline.Runner
+
+open AutoSE AutoSE.Staged
+
+/-! ## `_review_plan` -/
+
+inductive Decision where
+  | approve
+  | revise (feedback : String)
+  | edit (o : Output)
+  | stop (reason : String)
+  deriving Repr
+
+inductive ReviewOut where
+  | approved (m : Mem)
+  | revised (feedback : String)
+  | stopped
+  | outOfOracle
+  deriving DecidableEq, Repr
+
+/-- What one `PlanReview` shows: the canonical plan and ledger, and why the last edit was
+refused, if it was. -/
+abbrev Shown := Mem × Option Problem
+
+/-- `decision.feedback.strip() or "revise the plan"`. -/
+def reviseText (fb : String) : String :=
+  if fb.trimAscii.isEmpty then "revise the plan" else fb.trimAscii.toString
+
+@[py_mirror "logic.workflows.staged.StagedWorkflow._review_plan"]
+def reviewPlan (m : Mem) (problem : Option Problem) : List Decision → ReviewOut × List Shown
+  | [] => (.outOfOracle, [])
+  | d :: ds =>
+    let shown : Shown := (m, problem)
+    match d with
+    | .approve => (.approved m, [shown])
+    | .revise fb => (.revised (reviseText fb), [shown])
+    | .stop _ => (.stopped, [shown])
+    | .edit o =>
+      match adopt true o m with
+      | .ok m' => (.approved m', [shown])
+      | .error p =>
+        let r := reviewPlan m (some p) ds
+        (r.1, shown :: r.2)
+
+/-- DR-045: an edited plan goes through `_adopt`, the same checks as the model's own plan; one
+that fails them is not adopted, and the reviewer is asked again. -/
+@[dr_claim "DR-045.c3"]
+theorem edit_checked (m : Mem) (pb : Option Problem) (o : Output) (ds : List Decision) :
+    (∀ m', adopt true o m = .ok m' → (reviewPlan m pb (.edit o :: ds)).1 = .approved m') ∧
+    (∀ p, adopt true o m = .error p →
+      reviewPlan m pb (.edit o :: ds) =
+        ((reviewPlan m (some p) ds).1, (m, pb) :: (reviewPlan m (some p) ds).2)) := by
+  constructor
+  · intro m' h; simp [reviewPlan, h]
+  · intro p h; simp [reviewPlan, h]
+
+/-- DR-045: a refused edit comes back with the reason, and the plan shown next is the one from
+before the edit. -/
+@[dr_claim "DR-045.c9"]
+theorem refused_edit_unchanged (m : Mem) (pb : Option Problem) (o : Output) (d : Decision)
+    (ds : List Decision) (p : Problem) (h : adopt true o m = .error p) :
+    (reviewPlan m pb (.edit o :: d :: ds)).2.take 2 = [(m, pb), (m, some p)] := by
+  cases d with
+  | edit o' => simp only [reviewPlan, h]; split <;> simp
+  | _ => simp [reviewPlan, h]
+
+/-- A reviewer's edit is adopted with `rescope`: it may change the requirement IDs. -/
+theorem edit_may_rescope (m : Mem) (o : Output) : adopt true o m ≠ .error .idsChanged := by
+  unfold adopt
+  split
+  · simp
+  · simp only [Bool.not_true, Bool.and_false, Bool.false_and, Bool.false_eq_true, ↓reduceIte]
+    split <;> simp
+
+/-- The model's own re-plan, with a ledger already canonical, must keep its IDs. -/
+theorem model_replan_keeps_ids (m : Mem) (o : Output) (ids : List String)
+    (hm : m.reqs ≠ []) (ho : o.ledger = some ids) (hd : sameIdSet m.reqs ids = false) :
+    adopt false o m = .error .idsChanged := by
+  have : m.reqs.isEmpty = false := by cases h : m.reqs <;> simp_all
+  simp [adopt, ho, this, hd]
+
+/-! ## The main loop with the review step -/
+
+inductive Ev where
+  | stage (s : Stage) (feedback : String)
+  | review
+  | loopback (target : Stage)
+  deriving DecidableEq, Repr
+
+inductive ROutcome where
+  | completed | cancelled | attemptsExhausted | timeBudgetExhausted | stageFailed | outOfOracle
+  deriving DecidableEq, Repr
+
+structure RS where
+  index : Nat := 0
+  loopbacks : Nat := 0
+  rechecked : Bool := false
+  elapsed : Nat := 0
+  cancel : Bool := false
+  mem : Mem := {}
+  feedback : String := ""
+  filesChanged : Bool := false
+  /-- The run ended by `stop` at plan review, whose message says "before anything was
+  changed". -/
+  stoppedAtReview : Bool := false
+  log : List Ev := []
+  deriving Repr
+
+/-- One stage pass as the world produced it. For Plan, the attempts its `_run_stage` saw; for
+Execute, whether an accepted write happened. -/
+structure ObsR where
+  obs : Obs := {}
+  planAttempts : List AttemptObs := [⟨false, .output ⟨0, some ["R1"], true⟩ none⟩]
+  writes : Bool := false
+  deriving Repr
+
+/-- `StagedWorkflow.stream` with `_review_plan` and the Plan stage's adoption. -/
+@[py_mirror "logic.workflows.staged.StagedWorkflow.stream"]
+def runR (stages : List Stage) (b : Bounds) (gate : Bool) :
+    List ObsR → List ReviewOut → RS → ROutcome × RS
+  | [], _, s => (.outOfOracle, s)
+  | o :: os, revs, s =>
+    if s.index ≥ stages.length then (.completed, s) else
+    if overBudget b s.elapsed then (.timeBudgetExhausted, s) else
+    if s.cancel then (.cancelled, s) else
+    let stage := stages[s.index]!
+    let s := { s with elapsed := s.elapsed + o.obs.duration,
+                      cancel := s.cancel || o.obs.stopRequested,
+                      log := s.log ++ [.stage stage s.feedback],
+                      feedback := "",
+                      filesChanged := s.filesChanged || (stage == .execute && o.writes) }
+    if o.obs.stopRequested && o.obs.agentNoticedStop then (.cancelled, s) else
+    if stage == .plan then
+      match runStage none false s.mem 1 o.planAttempts with
+      | .failed => (.stageFailed, s)
+      | .cancelled => (.cancelled, s)
+      | .outOfOracle => (.outOfOracle, s)
+      | .adopted m _ =>
+        let s := { s with mem := m }
+        if gate then
+          match revs with
+          | [] => (.outOfOracle, s)
+          | r :: rs =>
+            let s := { s with log := s.log ++ [.review] }
+            match r with
+            | .approved m' => runR stages b gate os rs { s with mem := m', index := s.index + 1 }
+            | .revised fb =>
+              -- `memory.requirements = ()`, then Plan again with the reviewer's words.
+              runR stages b gate os rs { s with mem := { s.mem with reqs := [] }, feedback := fb }
+            | .stopped => (.cancelled, { s with stoppedAtReview := true })
+            | .outOfOracle => (.outOfOracle, s)
+        else runR stages b gate os revs { s with index := s.index + 1 }
+    else if stage == .validate then
+      if o.obs.judged.passed then (.completed, s) else
+      let lb := s.loopbacks + 1
+      let s := { s with loopbacks := lb }
+      if capReached b lb then (.attemptsExhausted, s) else
+      let tr : Stage × Bool :=
+        if o.obs.judged.uncheckedOnly && !s.rechecked then (Stage.validate, true)
+        else (o.obs.judged.target, false)
+      let s2 : RS := { s with index := indexOf stages tr.fst, rechecked := tr.snd }
+      let s3 : RS := { s2 with feedback := "validator", log := s2.log ++ [Ev.loopback tr.fst] }
+      runR stages b gate os revs s3
+    else
+      runR stages b gate os revs { s with index := s.index + 1 }
+
+/-- DR-045: once the Plan stage has succeeded, the runner asks the gate: the two events logged
+by that step are the Plan pass and then the review. -/
+@[dr_claim "DR-045.c1"]
+theorem review_after_plan (st : List Stage) (b : Bounds) (o : ObsR) (os : List ObsR)
+    (r : ReviewOut) (rs : List ReviewOut) (s : RS) (m : Mem) (via : Bool)
+    (hi : s.index < st.length) (hp : st[s.index]! = .plan) (hb : overBudget b s.elapsed = false)
+    (hc : s.cancel = false) (hs : o.obs.stopRequested = false)
+    (ha : runStage none false s.mem 1 o.planAttempts = .adopted m via) :
+    ∃ s', (runR st b true (o :: os) (r :: rs) s = runR st b true os rs s' ∨
+           (runR st b true (o :: os) (r :: rs) s).2 = s') ∧
+      s'.log = s.log ++ [.stage .plan s.feedback, .review] := by
+  have hi' : ¬ st.length ≤ s.index := Nat.not_le.mpr hi
+  cases r with
+  | approved m' => exact ⟨_, Or.inl (by simp [runR, hi', hb, hc, hs, hp, ha]; rfl), by simp⟩
+  | revised fb => exact ⟨_, Or.inl (by simp [runR, hi', hb, hc, hs, hp, ha]; rfl), by simp⟩
+  | stopped => exact ⟨_, Or.inr (by simp [runR, hi', hb, hc, hs, hp, ha]; rfl), by simp⟩
+  | outOfOracle => exact ⟨_, Or.inr (by simp [runR, hi', hb, hc, hs, hp, ha]; rfl), by simp⟩
+
+/-- DR-045: "revise" runs Plan again (the index stays on Plan) with the reviewer's words as the
+next stage's feedback, and the old ledger dropped. -/
+@[dr_claim "DR-045.c2"]
+theorem revise_replans (st : List Stage) (b : Bounds) (o : ObsR) (os : List ObsR)
+    (fb : String) (rs : List ReviewOut) (s : RS) (m : Mem) (via : Bool)
+    (hi : s.index < st.length) (hp : st[s.index]! = .plan) (hb : overBudget b s.elapsed = false)
+    (hc : s.cancel = false) (hs : o.obs.stopRequested = false)
+    (ha : runStage none false s.mem 1 o.planAttempts = .adopted m via) :
+    ∃ s', runR st b true (o :: os) (.revised fb :: rs) s = runR st b true os rs s' ∧
+      s'.index = s.index ∧ s'.feedback = fb ∧ s'.mem.reqs = [] := by
+  have hi' : ¬ st.length ≤ s.index := Nat.not_le.mpr hi
+  refine ⟨⟨s.index, s.loopbacks, s.rechecked, s.elapsed + o.obs.duration, false,
+    { m with reqs := [] }, fb, s.filesChanged || (Stage.plan == Stage.execute && o.writes), s.stoppedAtReview,
+    s.log ++ [.stage .plan s.feedback, .review]⟩, ?_, rfl, rfl, rfl⟩
+  simp [runR, hi', hb, hc, hs, hp, ha]
+
+/-- DR-045: with no gate, the review oracle is never consulted: nothing waits, and the run is
+the same whatever a reviewer would have said. -/
+@[dr_claim "DR-045.c5"]
+theorem no_gate_no_wait (st : List Stage) (b : Bounds) (os : List ObsR)
+    (revs revs' : List ReviewOut) (s : RS) :
+    runR st b false os revs s = runR st b false os revs' s := by
+  induction os generalizing s with
+  | nil => simp [runR]
+  | cons o os ih =>
+    simp only [runR, Bool.false_eq_true, ↓reduceIte, ih]
+
+/-- DR-045: a model's re-plan that the validator asked for still has to keep the IDs; one the
+person asked for (the ledger was dropped) or edited (`rescope`) may change them. -/
+@[dr_claim "DR-045.c6"]
+theorem scope_rules :
+    (∀ m o, adopt true o m ≠ .error .idsChanged) ∧
+    (∀ (m : Mem) (o : Output), m.reqs = [] → adopt false o m ≠ .error .idsChanged) ∧
+    (∀ m o ids, m.reqs ≠ [] → o.ledger = some ids → sameIdSet m.reqs ids = false →
+      adopt false o m = .error .idsChanged) := by
+  refine ⟨edit_may_rescope, ?_, model_replan_keeps_ids⟩
+  intro m o h
+  unfold adopt
+  split
+  · simp
+  · simp only [h, List.isEmpty_nil, Bool.not_true, Bool.false_and, Bool.false_eq_true, ↓reduceIte]
+    split <;> simp
+
+def craftR : List Stage := [.plan, .execute, .validate]
+def okPlan : ObsR := {}
+
+/-- DR-045: "stop" ends the run "with nothing changed". A validator loopback to Plan asks the
+reviewer again, after Execute has already written; a stop then ends the run `cancelled` with
+the change still on disk, and the message reads "before anything was changed". -/
+@[dr_refutes "DR-045.c4" 37]
+theorem stop_after_loopback_has_changes :
+    let r := runR craftR {} true
+      [okPlan, { writes := true }, { obs := { judged := ⟨false, .plan, false⟩ } }, okPlan]
+      [.approved { plan := some 0, reqs := ["R1"] }, .stopped] {}
+    r.1 = .cancelled ∧ r.2.stoppedAtReview = true ∧ r.2.filesChanged = true := by
+  decide +kernel
+
+/-! ## DR-068: one approving pass ends the run -/
+
+/-- DR-068: a Validate pass that approves ends the run as `completed`; nothing runs after it. -/
+@[dr_claim "DR-068.c1"]
+theorem approving_pass_ends_run (st : List Stage) (b : Bounds) (o : Obs) (os : List Obs) (s : St)
+    (hi : s.index < st.length) (hv : st[s.index]! = .validate)
+    (hb : overBudget b s.elapsed = false) (hc : s.cancel = false)
+    (hs : o.agentNoticedStop = false) (hp : o.judged.passed = true) :
+    (run st b (o :: os) s).1 = .completed := by
+  have hi' : ¬ st.length ≤ s.index := Nat.not_le.mpr hi
+  simp [run, hi', hb, hc, hv, hp, hs]
+
+/-- DR-068: Validate may mark work `Verified` without any check having run: the verdict does
+not look at evidence, so a bare `Verified` and `PASS` passes. -/
+@[dr_claim "DR-068.c3"]
+theorem verified_without_running :
+    (deriveVerdict (some (true, [])) [⟨"R1", "anything", .verified⟩]).passed = true := by
+  decide +kernel
+
+/-! ## DR-003: loopbacks under the default bounds -/
+
+def failRound : List Obs := [{}, { judged := ⟨false, .execute, false⟩ }]
+
+/-- The state after `k` more rejected Execute/Validate rounds. -/
+def after (s : St) (k : Nat) : St :=
+  ⟨1, s.loopbacks + k, false, s.elapsed + 2 * k, false,
+   s.route ++ (List.replicate k [Stage.execute, Stage.validate]).flatten⟩
+
+theorem rounds_continue (k : Nat) (os : List Obs) (s : St) (hi : s.index = 1)
+    (hc : s.cancel = false) (hr : s.rechecked = false) :
+    run craft {} ((List.replicate k failRound).flatten ++ os) s = run craft {} os (after s k) := by
+  induction k generalizing s with
+  | zero =>
+    obtain ⟨index, loopbacks, rechecked, elapsed, cancel, route⟩ := s
+    simp only at hi hc hr
+    subst hi hc hr
+    simp [after]
+  | succ k ih =>
+    obtain ⟨index, loopbacks, rechecked, elapsed, cancel, route⟩ := s
+    simp only at hi hc
+    subst hi hc
+    have step : ∀ os', run craft {} (failRound ++ os')
+        ⟨1, loopbacks, rechecked, elapsed, false, route⟩ =
+        run craft {} os' ⟨1, loopbacks + 1, false, elapsed + 2, false,
+          route ++ [Stage.execute, Stage.validate]⟩ := by
+      intro os'
+      have hx : (List.findIdx? (fun x => x == Stage.execute)
+          [Stage.plan, Stage.execute, Stage.validate]).getD 0 = 1 := by decide
+      simp [run, failRound, craft, overBudget, capReached, indexOf, hx]
+    rw [List.replicate_succ, List.flatten_cons, List.append_assoc, step, ih _ rfl rfl rfl]
+    simp only [after, List.append_assoc, List.replicate_succ, List.flatten_cons, List.cons_append,
+      List.nil_append]
+    congr 2 <;> omega
+
+/-- DR-003: Validate's loopbacks are "bounded by an attempt cap and time budget". Under the
+default tuning (DR-030) there is neither: for every `k`, `k` rejected rounds are all run, and the
+run is still going after them. -/
+@[dr_refutes "DR-003.c7" 60]
+theorem default_loopbacks_unbounded (k : Nat) :
+    let r := run craft {} (({} : Obs) :: (List.replicate k failRound).flatten) {}
+    r.1 = .outOfOracle ∧ r.2.loopbacks = k := by
+  have first : run craft {} (({} : Obs) :: (List.replicate k failRound).flatten) {} =
+      run craft {} ((List.replicate k failRound).flatten ++ []) ⟨1, 0, false, 1, false, [Stage.plan]⟩ := by
+    simp [run, craft, overBudget]
+  rw [first, rounds_continue k [] ⟨1, 0, false, 1, false, [Stage.plan]⟩ rfl rfl rfl]
+  simp [run, after]
+
+end AutoSE.Pipeline.Runner

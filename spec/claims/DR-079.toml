@@ -1,0 +1,60 @@
+dr = "DR-079"
+title = "A Rate Limit Is Never Read as a Context Overflow"
+file = "docs/DecisionRecords/DR-079-a-rate-limit-is-never-read-as-a-context-overflow.md"
+status = "accepted"
+
+[[claim]]
+id = "DR-079.c1"
+quote = "A rate limit (429), an authentication failure (401, 403) or a server error (5xx) is never one, whatever its message says."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.inference.openai_compatible.OpenAICompatibleChatModel._raise_for_http_error"]
+
+[[claim]]
+id = "DR-079.c2"
+quote = "`_raise_for_http_error` returns at once unless the status is 400, 413 or 422 (`_CONTEXT_ERROR_CODES`). Only then are the hint words looked for."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.inference.openai_compatible.OpenAICompatibleChatModel._raise_for_http_error"]
+
+[[claim]]
+id = "DR-079.c3"
+quote = "The `HTTPError` branch of `stream` skips the translation for a transient status (429, 502, 503, 504) and goes straight to the non-streaming fallback, which retries it with the existing backoff, as `complete` already did."
+kind = "liveness"
+scope = "model"
+reason = ""
+python = ["logic.inference.openai_compatible.OpenAICompatibleChatModel.stream", "logic.inference.openai_compatible.OpenAICompatibleChatModel._post"]
+
+[[claim]]
+id = "DR-079.c4"
+quote = "A real overflow under 400, 413 or 422 is still a `ProviderContextLengthError`, on the streaming path too."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.inference.openai_compatible.OpenAICompatibleChatModel._raise_for_http_error", "logic.errors.ProviderContextLengthError"]
+
+[[claim]]
+id = "DR-079.c5"
+quote = "A server that reports a context overflow under some other status (a 500, say) now gets a generic `InferenceError` instead of the typed one."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.inference.openai_compatible.OpenAICompatibleChatModel._raise_for_http_error", "logic.errors.InferenceError"]
+
+[[claim]]
+id = "DR-079.c6"
+quote = "`ollama_chat.py` is not changed."
+kind = "architecture"
+scope = "out-of-scope"
+reason = "A statement about which files a change touched, not about behaviour."
+python = []
+
+[[claim]]
+id = "DR-079.c7"
+quote = "A Rate Limit Is Never Read as a Context Overflow"
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.inference.openai_compatible.OpenAICompatibleChatModel._raise_for_http_error"]

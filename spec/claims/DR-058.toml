@@ -1,0 +1,124 @@
+dr = "DR-058"
+title = "A Reopened Session Goes Back to Its Provider, and Open Sessions Follow a Rotated Key"
+file = "docs/DecisionRecords/DR-058-a-session-keeps-its-provider-and-follows-its-key.md"
+status = "accepted"
+
+[[claim]]
+id = "DR-058.c1"
+quote = "**Nothing to do** when the record names no provider or model (older records), or names what the session is already on."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.session.Session.return_to_recorded_model"]
+
+[[claim]]
+id = "DR-058.c2"
+quote = "**Same provider as the default:** the default's address is kept, not the record's."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.session.Session.return_to_recorded_model", "logic.session._recorded_address"]
+
+[[claim]]
+id = "DR-058.c3"
+quote = "the record's address is followed only when it is http(s), and for a provider that needs a key only when it is that provider's usual address. Otherwise the usual address is used, so a stored key never goes to an address that only a session file named."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.session._recorded_address", "logic.session.Session.return_to_recorded_model"]
+
+[[claim]]
+id = "DR-058.c4"
+quote = "A provider that needs a key and has none is never contacted."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.session.Session.return_to_recorded_model"]
+
+[[claim]]
+id = "DR-058.c5"
+quote = "Otherwise the session stays on the default and emits `provider_not_restored`, once"
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.session.Session.return_to_recorded_model", "logic.session.Session._stay"]
+
+[[claim]]
+id = "DR-058.c6"
+quote = "Going back changes only that session. The default for new sessions is not touched"
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["gui.bridge.SessionBridge._return_to_record"]
+
+[[claim]]
+id = "DR-058.c7"
+quote = "The terminal's `--resume` is unchanged: there the model comes from the command line and configuration the user just gave (DR-015), and that explicit choice wins."
+kind = "architecture"
+scope = "model"
+reason = ""
+python = ["tui.app._resolve_resume"]
+
+[[claim]]
+id = "DR-058.c8"
+quote = "When it changes, the key resolved for this provider (stored, then the provider's variable) is compared with the one seen last. Only if that changed does the holder move"
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.credentials.ProviderKey.check", "logic.credentials.CredentialStore.stamp"]
+
+[[claim]]
+id = "DR-058.c9"
+quote = "A change to another provider's key never displaces a key given on the command line."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.credentials.ProviderKey.check"]
+
+[[claim]]
+id = "DR-058.c10"
+quote = "A running session keeps its key until the turn ends: no request is sent with a key that changed half way through a run."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.session.Session.refresh_api_key", "logic.session.Session.stream", "gui.bridge.SessionBridge._pick_up_keys"]
+
+[[claim]]
+id = "DR-058.c11"
+quote = "A session on a provider that needs a key, whose key was removed, refuses its next turn with the same \"needs an API key\" message a switch gives, rather than sending a request that fails with a 401."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.session.Session.stream", "logic.session._missing_key_warning"]
+
+[[claim]]
+id = "DR-058.c12"
+quote = "No key value appears in any event, payload or log line; only `mask_key`'s tail, as DR-036 requires."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.credentials.mask_key", "logic.session.Session.refresh_api_key"]
+
+[[claim]]
+id = "DR-058.c13"
+quote = "the record's address is followed only when it is http(s), and for a provider that needs a key only when it is that provider's usual address."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.session._recorded_address"]
+
+[[claim]]
+id = "DR-058.c14"
+quote = "when the key was removed, to a key that came from elsewhere (`AUTOSE_API_KEY`, a legacy `inference.api_key`), else to none."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.credentials.ProviderKey.check", "logic.credentials.ProviderKey"]
+
+[[claim]]
+id = "DR-058.c15"
+quote = "A session on a provider that needs a key, whose key was removed, refuses its next turn"
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.session.Session.stream", "logic.session._missing_key_warning"]

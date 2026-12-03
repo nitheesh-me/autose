@@ -1,0 +1,515 @@
+/-
+The served window and the advice about it (DR-022, DR-034, DR-035):
+`OllamaCatalog._loaded` / `_to_model_info` (`src/logic/inference/ollama.py`),
+`advise_context`, `context_remedy`, `window_choices` (`src/logic/inference/context_advice.py`),
+`_capability_warnings` (`src/logic/session.py`) and `_context_advisories`
+(`src/logic/diagnostics.py`).
+
+A `ModelInfo` is the fields these functions read. Counts are `Nat` (the catalog only produces
+positive ints, through `_positive_int`). The GPU share `size_vram / size` is the exact pair
+`(vram, size)`; "on the CPU" (`gpu < 0.999`) is `vram * 1000 < 999 * size`, which differs from
+the float comparison only for a fraction within ~1e-18 of 0.999 (the tests draw sizes ≤ 10^6).
+Text is abstracted to what decides it: a remedy is `yaml w`, `cmd provider w` or none, and a
+choice's note is one of the six notes the code picks between.
+-/
+import AutoSEModel.Trace
+
+namespace AutoSE.Context.Advice
+
+/-- `ModelInfo`, the fields the window logic reads. -/
+structure MInfo where
+  served : Option Nat := none            -- `context_length`
+  measured : Bool := false               -- `context_length_measured`
+  maximum : Option Nat := none           -- `max_context_length`
+  gpu : Option (Nat × Nat) := none       -- `gpu_fraction` as (in VRAM, size)
+  tools : Option Bool := none            -- `supports_tools`
+  deriving DecidableEq, Repr, Inhabited
+
+/-- Python's `a or b` for an optional count: `a` when it is a positive number. -/
+def orNat : Option Nat → Nat → Nat
+  | some (n + 1), _ => n + 1
+  | _, d => d
+
+/-- Python truthiness of an optional count. -/
+def truthy : Option Nat → Bool
+  | some (_ + 1) => true
+  | _ => false
+
+/-! ### The served window (DR-022) and the GPU share (DR-034) -/
+
+/-- `_positive_int` on an integer value. -/
+@[py_mirror "logic.inference.ollama._positive_int"]
+def positiveInt (v : Option Int) : Option Nat :=
+  match v with
+  | some i => if 0 < i then some i.toNat else none
+  | none => none
+
+def defaultServed : Nat := 4096   -- `OLLAMA_DEFAULT_SERVED_CONTEXT`
+
+/-- One `/api/ps` entry, as `_loaded` keeps it: its served window and GPU share. `vram` is
+`none` when `size_vram` is absent or not a number. -/
+@[py_mirror "logic.inference.ollama.OllamaCatalog._loaded"]
+def loadedEntry (length size : Option Int) (vram : Option Int) : Option (Nat × Option (Nat × Nat)) :=
+  match positiveInt length with
+  | none => none
+  | some len =>
+    some (len, match positiveInt size, vram with
+      | some s, some v => some (min s v.toNat, s)    -- `min(1.0, max(0.0, vram / size))`
+      | _, _ => none)
+
+/-- `_to_model_info`: `maximum` is `details.context_length`, `observed` the model's entry in
+`/api/ps` (or `none` when it is not loaded). -/
+@[py_mirror "logic.inference.ollama.OllamaCatalog._to_model_info"]
+def toModelInfo (rawMaximum : Option Int) (observed : Option (Nat × Option (Nat × Nat)))
+    (tools : Option Bool := none) : MInfo :=
+  let maximum := positiveInt rawMaximum
+  let measured := observed.map (·.1)
+  let assumed := match maximum with
+    | some m => if m = 0 then defaultServed else min defaultServed m
+    | none => defaultServed
+  { served := some (orNat measured assumed), measured := measured.isSome, maximum,
+    gpu := observed.bind (·.2), tools }
+
+theorem positiveInt_pos {v : Option Int} {n : Nat} (h : positiveInt v = some n) : 0 < n := by
+  unfold positiveInt at h
+  cases v with
+  | none => simp at h
+  | some i =>
+    by_cases hi : 0 < i
+    · simp [hi] at h; omega
+    · simp [hi] at h
+
+/-- DR-022: a loaded model's served window is `/api/ps`'s, and is marked measured. -/
+@[dr_claim "DR-022.c2"]
+theorem served_from_ps (raw length size vram : Option Int) (o : Nat × Option (Nat × Nat))
+    (h : loadedEntry length size vram = some o) :
+    (toModelInfo raw (some o)).served = some o.1 ∧ (toModelInfo raw (some o)).measured = true := by
+  unfold loadedEntry at h
+  cases hl : positiveInt length with
+  | none => rw [hl] at h; contradiction
+  | some len =>
+    rw [hl] at h
+    simp only [Option.some.injEq] at h
+    subst h
+    have := positiveInt_pos hl
+    cases len with
+    | zero => omega
+    | succ k => simp [toModelInfo, orNat]
+
+/-- DR-022: otherwise the served window is `min(4096, max_context_length)` (4096 when the
+maximum is unknown), marked as assumed. -/
+@[dr_claim "DR-022.c3"]
+theorem served_default (raw : Option Int) :
+    (toModelInfo raw none).served =
+      some (match positiveInt raw with | some m => min defaultServed m | none => defaultServed) ∧
+    (toModelInfo raw none).measured = false := by
+  cases hr : positiveInt raw with
+  | none => simp [toModelInfo, hr, orNat]
+  | some m =>
+    have := positiveInt_pos hr
+    have hm : m ≠ 0 := by omega
+    have : min defaultServed m ≠ 0 := by unfold defaultServed; omega
+    cases hmin : min defaultServed m with
+    | zero => contradiction
+    | succ k => simp [toModelInfo, hr, orNat, hm, hmin]
+
+/-- DR-034: the GPU share is `size_vram / size` for a loaded model; unknown when `/api/ps` gives
+no size or no numeric `size_vram`; and unknown for a cold model. -/
+@[dr_claim "DR-034.c9"]
+theorem gpu_fraction_source (len : Nat) (size vram : Nat) (raw : Option Int) (rest : Option Int)
+    (hs : 0 < size) (hv : vram ≤ size) :
+    loadedEntry (some (len + 1)) (some size) (some vram) = some (len + 1, some (vram, size)) ∧
+    (∀ s, loadedEntry (some (len + 1)) s none = some (len + 1, none)) ∧
+    loadedEntry (some (len + 1)) none rest = some (len + 1, none) ∧
+    (toModelInfo raw none).gpu = none := by
+  refine ⟨?_, ?_, ?_, rfl⟩
+  · simp [loadedEntry, positiveInt, hs]; omega
+  · intro s; cases s <;> simp [loadedEntry, positiveInt] <;> split <;> rfl
+  · simp [loadedEntry, positiveInt]
+
+/-- `ModelInfo.is_context_capped`. -/
+@[py_mirror "logic.inference.catalog.ModelInfo.is_context_capped"]
+def isContextCapped (i : MInfo) : Bool :=
+  match i.served, i.maximum with
+  | some s, some m => decide (m > s)
+  | _, _ => false
+
+/-! ### Remedies and the verdict (DR-034, DR-035) -/
+
+inductive Remedy where
+  | none
+  | yaml (w : Nat)                 -- `inference:\n  context_limit: {w}`
+  | cmd (provider : String) (w : Nat)
+  deriving DecidableEq, Repr, Inhabited
+
+/-- The providers `_REMEDIES` has a template for. -/
+def templated : List String := ["ollama", "vllm", "llama-cpp", "lm-studio"]
+
+@[py_mirror "logic.inference.context_advice.context_remedy"]
+def contextRemedy (provider : String) (w : Nat) (adjustable : Bool) : Remedy :=
+  if adjustable then .yaml w
+  else if provider ∈ templated then .cmd provider w
+  else .none
+
+def Remedy.render : Remedy → String
+  | .none => ""
+  | .yaml w => s!"inference:\n  context_limit: {w}"
+  | .cmd "ollama" w => s!"OLLAMA_CONTEXT_LENGTH={w} ollama serve"
+  | .cmd "vllm" w => s!"vllm serve <model> --max-model-len {w}"
+  | .cmd "llama-cpp" w => s!"llama-server -m <model.gguf> -c {w}"
+  | .cmd "lm-studio" w => s!"set Context Length to {w} in the model's load settings"
+  | .cmd _ _ => ""
+
+inductive Level where
+  | ok | info | warning | blocking
+  deriving DecidableEq, Repr, Inhabited
+
+structure Advice where
+  level : Level
+  recommended : Option Nat
+  remedy : Remedy
+  adjustable : Bool
+  deriving DecidableEq, Repr, Inhabited
+
+/-- `ContextAdvice.needs_attention`. -/
+@[py_mirror "logic.inference.context_advice.ContextAdvice.needs_attention"]
+def Advice.needsAttention (a : Advice) : Bool := a.level == .warning || a.level == .blocking
+
+def comfortableTokens : Nat := 32768   -- `COMFORTABLE_CONTEXT_TOKENS`
+
+/-- `gpu < _FULLY_ON_GPU` (0.999). -/
+def onCpu : Option (Nat × Nat) → Bool
+  | some (v, s) => decide (v * 1000 < 999 * s)
+  | none => false
+
+@[py_mirror "logic.inference.context_advice.advise_context"]
+def advise (i : MInfo) (provider : String) (minUsable : Nat)
+    (comfortable : Nat := comfortableTokens) (adjustable : Bool := false) : Advice :=
+  match i.served with
+  | none => ⟨.ok, none, .none, false⟩
+  | some served =>
+    let ceiling := orNat i.maximum (max served comfortable)
+    if served < minUsable then
+      ⟨.blocking, some (min comfortable ceiling),
+        contextRemedy provider (min comfortable ceiling) adjustable, adjustable⟩
+    else if served < comfortable ∧ served < ceiling then
+      ⟨.warning, some (min comfortable ceiling),
+        contextRemedy provider (min comfortable ceiling) adjustable, adjustable⟩
+    else
+      let keep := if adjustable then contextRemedy provider served true else .none
+      match i.maximum with
+      | some m =>
+        if served < m then
+          if onCpu i.gpu then ⟨.info, none, keep, adjustable⟩
+          else if i.gpu.isNone then ⟨.info, none, keep, adjustable⟩
+          else
+            let larger := min (served * 2) m
+            ⟨.info, some larger,
+              (if keep = .none then contextRemedy provider larger false else keep), adjustable⟩
+        else ⟨.ok, none, keep, adjustable⟩
+      | none => ⟨.ok, none, keep, adjustable⟩
+
+/-- DR-034, `blocking`: exactly when served < `min_usable`, recommending `min(32k, model max)`
+(32k when the maximum is unknown), with the computed remedy. -/
+@[dr_claim "DR-034.c1"]
+theorem blocking_row (i : MInfo) (served : Nat) (p : String) (mu : Nat) (adj : Bool)
+    (hs : i.served = some served) :
+    ((advise i p mu comfortableTokens adj).level = .blocking ↔ served < mu) ∧
+    (served < mu →
+      (advise i p mu comfortableTokens adj).recommended =
+        some (min comfortableTokens (orNat i.maximum comfortableTokens)) ∧
+      (advise i p mu comfortableTokens adj).remedy =
+        contextRemedy p (min comfortableTokens (orNat i.maximum comfortableTokens)) adj) := by
+  have hc : min comfortableTokens (orNat i.maximum (max served comfortableTokens)) =
+      min comfortableTokens (orNat i.maximum comfortableTokens) := by
+    cases hm : i.maximum with
+    | none => simp [orNat]; omega
+    | some m => cases m <;> simp [orNat] <;> omega
+  unfold advise
+  rw [hs]
+  simp only
+  refine ⟨?_, ?_⟩
+  · by_cases h : served < mu
+    · simp [h]
+    · simp only [h, ite_false]
+      constructor
+      · intro hl
+        split at hl
+        · simp at hl
+        · split at hl <;> (try split at hl) <;> (try split at hl) <;> (try split at hl) <;>
+            simp at hl
+      · intro; contradiction
+  · intro h
+    simp [h, hc]
+
+/-- DR-034, `warning`: served at least `min_usable` but under 32k, and the model supports more:
+recommend `min(32k, model max)`, a real increase. -/
+@[dr_claim "DR-034.c2"]
+theorem warning_row (i : MInfo) (served m : Nat) (p : String) (mu : Nat) (adj : Bool)
+    (hs : i.served = some served) (hm : i.maximum = some m)
+    (h1 : mu ≤ served) (h2 : served < comfortableTokens) (h3 : served < m) :
+    (advise i p mu comfortableTokens adj).level = .warning ∧
+    (advise i p mu comfortableTokens adj).recommended = some (min comfortableTokens m) ∧
+    served < min comfortableTokens m := by
+  have hm0 : orNat (some m) (max served comfortableTokens) = m := by
+    cases m with
+    | zero => omega
+    | succ k => rfl
+  unfold advise
+  rw [hs, hm]
+  simp only [hm0, Nat.not_lt.mpr h1, ite_false, h2, h3, and_self, ite_true]
+  refine ⟨?_, ?_, ?_⟩ <;> first | trivial | rfl | (unfold comfortableTokens at *; omega)
+
+/-- DR-034, `info` with the model partly on the CPU: keep the window. No raise is recommended
+and the remedy is none, or (where AutoSE chooses the window, DR-035) the YAML that keeps
+the current size. -/
+@[dr_claim "DR-034.c3"]
+theorem info_partly_on_cpu (i : MInfo) (served m : Nat) (p : String) (mu : Nat) (adj : Bool)
+    (hs : i.served = some served) (hm : i.maximum = some m)
+    (h1 : mu ≤ served) (h2 : comfortableTokens ≤ served) (h3 : served < m)
+    (hcpu : onCpu i.gpu = true) :
+    (advise i p mu comfortableTokens adj).level = .info ∧
+    (advise i p mu comfortableTokens adj).recommended = none ∧
+    (advise i p mu comfortableTokens adj).remedy = (if adj then .yaml served else .none) := by
+  have hm0 : orNat (some m) (max served comfortableTokens) = m := by
+    cases m with
+    | zero => omega
+    | succ k => rfl
+  unfold advise
+  rw [hs, hm]
+  simp only [hm0, Nat.not_lt.mpr h1, ite_false, Nat.not_lt.mpr h2, false_and, h3, ite_true,
+    hcpu]
+  cases adj <;> simp [contextRemedy]
+
+/-- DR-034, `info` with the model fully on the GPU: recommend double, capped at the maximum —
+always more than the window in use. -/
+@[dr_claim "DR-034.c4"]
+theorem info_fully_on_gpu (i : MInfo) (served m v s : Nat) (p : String) (mu : Nat) (adj : Bool)
+    (hs : i.served = some served) (hm : i.maximum = some m) (hg : i.gpu = some (v, s))
+    (h1 : mu ≤ served) (h2 : comfortableTokens ≤ served) (h3 : served < m)
+    (hgpu : 999 * s ≤ v * 1000) :
+    (advise i p mu comfortableTokens adj).level = .info ∧
+    (advise i p mu comfortableTokens adj).recommended = some (min (served * 2) m) ∧
+    served < min (served * 2) m := by
+  have hm0 : orNat (some m) (max served comfortableTokens) = m := by
+    cases m with
+    | zero => omega
+    | succ k => rfl
+  have hc : onCpu (some (v, s)) = false := by simp [onCpu]; omega
+  unfold advise
+  rw [hs, hm, hg]
+  simp only [hm0, Nat.not_lt.mpr h1, ite_false, Nat.not_lt.mpr h2, false_and, h3, ite_true, hc,
+    Option.isNone_some, Bool.false_eq_true]
+  refine ⟨?_, ?_, ?_⟩ <;> first | trivial | rfl | (unfold comfortableTokens at *; omega)
+
+/-- DR-034: "the remedy is computed, and never the value already in use". A model whose maximum
+is the 4,096 it is served at, below the 8,192 minimum, is `blocking` with the recommended window
+`min(32k, 4096)` = 4,096 — the window already served — and a remedy that sets it again. -/
+@[dr_refutes "DR-034.c6" 29]
+theorem blocking_recommends_current :
+    advise { served := some 4096, measured := true, maximum := some 4096 } "ollama" 8192 =
+      ⟨.blocking, some 4096, .cmd "ollama" 4096, false⟩ ∧
+    advise { served := some 4096, measured := true, maximum := some 4096 } "ollama" 8192
+      comfortableTokens true =
+      ⟨.blocking, some 4096, .yaml 4096, true⟩ := by decide
+
+/-- DR-034: a runtime with no template gets the target size and no command. -/
+@[dr_claim "DR-034.c7"]
+theorem no_template_no_command (i : MInfo) (served : Nat) (p : String) (mu : Nat)
+    (hp : p ∉ templated) (hs : i.served = some served) :
+    (advise i p mu).remedy = .none ∧
+    (served < mu → (advise i p mu).recommended =
+      some (min comfortableTokens (orNat i.maximum (max served comfortableTokens)))) := by
+  have hr : ∀ w, contextRemedy p w false = .none := by
+    intro w; simp [contextRemedy, hp]
+  unfold advise
+  rw [hs]
+  simp only [hr]
+  refine ⟨?_, ?_⟩
+  · split
+    · rfl
+    · split
+      · rfl
+      · split
+        · split
+          · split
+            · rfl
+            · split
+              · rfl
+              · simp
+          · rfl
+        · rfl
+  · intro h; simp [h]
+
+/-- DR-035: where AutoSE chooses the window, the remedy is AutoSE's own setting (YAML), never a
+server command. -/
+@[dr_claim "DR-035.c13"]
+theorem adjustable_remedy_is_yaml (i : MInfo) (p : String) (mu : Nat) :
+    (advise i p mu comfortableTokens true).remedy = .none ∨
+    ∃ w, (advise i p mu comfortableTokens true).remedy = .yaml w := by
+  unfold advise
+  split
+  · left; rfl
+  · simp only [contextRemedy, ite_true]
+    repeat' split
+    all_goals first | (left; rfl) | (right; exact ⟨_, rfl⟩) | contradiction | (right; simp)
+
+/-! ### Window choices (DR-035) -/
+
+def presets : List Nat := [8192, 16384, 32768, 65536, 131072, 262144]
+def unknownMaximumCap : Nat := 131072
+
+def insertSorted (x : Nat) : List Nat → List Nat
+  | [] => [x]
+  | y :: ys => if x < y then x :: y :: ys else if x = y then y :: ys else y :: insertSorted x ys
+
+inductive Note where
+  | minimum | tight | room | largerSpill | largerMayPush | largerMemory
+  deriving DecidableEq, Repr, Inhabited
+
+structure Choice where
+  tokens : Nat
+  note : Note
+  current : Bool
+  recommended : Bool
+  deriving DecidableEq, Repr, Inhabited
+
+@[py_mirror "logic.inference.context_advice.window_choices"]
+def windowChoices (i : MInfo) (minUsable : Nat) (comfortable : Nat := comfortableTokens) :
+    List Choice :=
+  let ceiling := orNat i.maximum unknownMaximumCap
+  let larger := match i.gpu with
+    | some g => if onCpu (some g) then Note.largerSpill else .largerMayPush
+    | none => .largerMemory
+  let base := presets.filter (fun t => minUsable ≤ t ∧ t ≤ ceiling)
+  let offered := match i.served with
+    | some (n + 1) => insertSorted (n + 1) base
+    | _ => base
+  offered.map fun t =>
+    { tokens := t
+      note := if t < comfortable / 2 then .minimum else if t < comfortable then .tight
+        else if t = comfortable then .room else larger
+      current := i.served == some t
+      recommended := t == min comfortable ceiling }
+
+/-- DR-035: `window_choices()` offers "the powers of two from AutoSE's minimum to the model's
+maximum". For a model whose maximum is 2^19 (524,288) the offer stops at 262,144: the presets end
+there, so 524,288 — a power of two between the minimum and the maximum — is never offered. -/
+@[dr_refutes "DR-035.c11" 30]
+theorem choices_stop_at_262144 :
+    (windowChoices { served := some 32768, measured := true, maximum := some 524288 } 8192).map
+        (·.tokens) = [8192, 16384, 32768, 65536, 131072, 262144] ∧
+    8192 ≤ 2 ^ 19 ∧ 2 ^ 19 ≤ 524288 := by decide
+
+/-! ### Which verdicts become standing warnings (DR-034) -/
+
+inductive Warn where
+  | noTools
+  | window (a : Advice)        -- the `warning`-level advice line
+  | tooSmall (a : Advice)      -- the below-minimum line, carrying the advice whose remedy it quotes
+  deriving DecidableEq, Repr
+
+def minUsableTokens : Nat := 8192   -- `MIN_USABLE_CONTEXT_TOKENS`
+
+@[py_mirror "logic.session._capability_warnings"]
+def capabilityWarnings (info : Option MInfo) (provider : String) (serves : Bool) : List Warn :=
+  match info with
+  | none => []
+  | some i =>
+    let a := advise i provider minUsableTokens comfortableTokens serves
+    (if i.tools == some false then [Warn.noTools] else []) ++
+    (if a.level == .warning then [Warn.window a] else []) ++
+    (match i.served with
+      | some (n + 1) => if n + 1 < minUsableTokens then [Warn.tooSmall a] else []
+      | _ => [])
+
+/-- `--doctor`'s window advisories, per runtime `(provider, serves_requested_window, models)`:
+each advisory with the advice of every model it reports. -/
+@[py_mirror "logic.diagnostics._context_advisories"]
+def doctorAdvisories (runtimes : List (String × Bool × List MInfo)) : List (List Advice) :=
+  runtimes.flatMap fun (p, serves, models) =>
+    if serves then [] else
+    let small := models.filter fun m => match m.served with
+      | some (n + 1) => n + 1 < minUsableTokens
+      | _ => false
+    let hurting := (models.filter fun m => match m.served with
+      | some (n + 1) => minUsableTokens ≤ n + 1
+      | _ => false).filter fun m => (advise m p minUsableTokens).level == .warning
+    (if small.isEmpty then [] else [small.map fun m => advise m p minUsableTokens]) ++
+    (if hurting.isEmpty then [] else [hurting.map fun m => advise m p minUsableTokens])
+
+theorem tooSmall_blocks (i : MInfo) (n : Nat) (p : String) (adj : Bool)
+    (hs : i.served = some (n + 1)) (h : n + 1 < minUsableTokens) :
+    (advise i p minUsableTokens comfortableTokens adj).level = .blocking := by
+  unfold advise; rw [hs]; simp [h]
+
+/-- DR-034: the terminal's pre-flight warnings and `--doctor`'s advisories report a window only
+at `warning` or `blocking`. -/
+@[dr_claim "DR-034.c8"]
+theorem only_attention_is_reported (info : Option MInfo) (p : String) (serves : Bool)
+    (runtimes : List (String × Bool × List MInfo)) :
+    (∀ w ∈ capabilityWarnings info p serves, ∀ a, (w = .window a ∨ w = .tooSmall a) →
+      a.needsAttention = true) ∧
+    (∀ adv ∈ doctorAdvisories runtimes, ∀ a ∈ adv, a.needsAttention = true) := by
+  constructor
+  · intro w hw a ha
+    cases info with
+    | none => simp [capabilityWarnings] at hw
+    | some i =>
+      simp only [capabilityWarnings, List.mem_append] at hw
+      rcases hw with (hw | hw) | hw
+      · split at hw <;> simp_all
+      · split at hw
+        · rename_i hl
+          simp at hw; subst hw
+          rcases ha with ha | ha
+          · cases ha; simp [Advice.needsAttention]; exact Or.inl (by simpa using hl)
+          · cases ha
+        · simp at hw
+      · split at hw
+        · rename_i n hs
+          split at hw
+          · rename_i hlt
+            simp at hw; subst hw
+            rcases ha with ha | ha
+            · cases ha
+            · cases ha
+              simp [Advice.needsAttention, tooSmall_blocks i n p serves hs hlt]
+          · simp at hw
+        · simp at hw
+  · intro adv hadv a ha
+    simp only [doctorAdvisories, List.mem_flatMap] at hadv
+    obtain ⟨⟨p', serves', models⟩, _, hadv⟩ := hadv
+    simp only at hadv
+    split at hadv
+    · simp at hadv
+    · simp only [List.mem_append] at hadv
+      rcases hadv with hadv | hadv
+      · split at hadv
+        · simp at hadv
+        · simp only [List.mem_singleton] at hadv; subst hadv
+          simp only [List.mem_map, List.mem_filter] at ha
+          obtain ⟨m, ⟨_, hm⟩, rfl⟩ := ha
+          split at hm
+          · rename_i n hs
+            simp [Advice.needsAttention, tooSmall_blocks m n p' false hs (by simpa using hm)]
+          · simp at hm
+      · split at hadv
+        · simp at hadv
+        · simp only [List.mem_singleton] at hadv; subst hadv
+          simp only [List.mem_map, List.mem_filter] at ha
+          obtain ⟨m, ⟨_, hm⟩, rfl⟩ := ha
+          simp [Advice.needsAttention]; exact Or.inl (by simpa using hm)
+
+/-- DR-022: "When `max_context_length` exceeds `context_length`, session setup emits a warning
+naming both numbers and quoting `OLLAMA_CONTEXT_LENGTH=32768 ollama serve`." Since DR-034 a
+32,768-token window on a 262,144-token Ollama model gives no warning at all, and since DR-035 an
+Ollama remedy is never that command. -/
+@[dr_refutes "DR-022.c4" 60]
+theorem capped_window_no_warning :
+    isContextCapped { served := some 32768, maximum := some 262144 } = true ∧
+    capabilityWarnings (some { served := some 32768, maximum := some 262144 }) "ollama" true = [] ∧
+    capabilityWarnings (some { served := some 16384, maximum := some 262144 }) "ollama" true =
+      [.window ⟨.warning, some 32768, .yaml 32768, true⟩] := by decide
+
+end AutoSE.Context.Advice
