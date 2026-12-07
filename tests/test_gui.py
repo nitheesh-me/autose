@@ -1904,7 +1904,8 @@ def test_a_turn_that_fails_holds_the_queue_until_resumed(scripted, tmp_path):
     assert model.entered.wait(5.0)
     bridge.submit("second request", queue=True)
     hold.set()
-    _drain(subscriber, "failed", session=session)
+    failed = _drain(subscriber, "turn", session=session)["turn"]
+    assert failed["stop_reason"] == "inference_failed"
     _drain(subscriber, "busy", session=session)
 
     state = bridge.snapshot()
@@ -1914,6 +1915,46 @@ def test_a_turn_that_fails_holds_the_queue_until_resumed(scripted, tmp_path):
 
     bridge.queue_action("resume", session_id=session)
     assert _drain(subscriber, "turn", session=session)["turn"]["answer"] == "the second"
+
+
+def test_a_run_that_fails_after_writing_arrives_as_its_turn(scripted, tmp_path):
+    """#9: the failed run is recorded, so the browser gets it as a turn (with what it
+    changed, for Undo), not as a separate "failed" card the history does not have."""
+    from logic.errors import InferenceError
+
+    target = tmp_path / "config.py"
+    target.write_text("VALUE = 1\n")
+    bridge = _bridge(
+        scripted,
+        tmp_path,
+        [
+            calls(
+                tool_call(
+                    "edit_file",
+                    path="config.py",
+                    edits=[{"old_str": "VALUE = 1", "new_str": "VALUE = 2"}],
+                )
+            ),
+            InferenceError("the runtime went away"),
+        ],
+    )
+    subscriber = bridge.subscribe()
+    bridge.submit("set VALUE to 2")
+
+    frames = []
+    while not frames or not (frames[-1]["kind"] == "busy" and not frames[-1]["running"]):
+        frames.append(subscriber.frames.get(timeout=5.0)[1])
+    kinds = [frame["kind"] for frame in frames]
+    assert "failed" not in kinds
+    (turn,) = [frame["turn"] for frame in frames if frame["kind"] == "turn"]
+    assert turn["stop_reason"] == "inference_failed"
+    assert turn["files_changed"] == ["config.py"]
+    state = bridge.snapshot()
+    assert [t["stop_reason"] for t in state["history"]] == ["inference_failed"]
+    assert state["open"][0]["strip"]["lane"][-1][1] == "failed"
+
+    assert bridge.undo()["restored"] == ["config.py"]
+    assert target.read_text() == "VALUE = 1\n"
 
 
 def test_queued_prompts_can_be_reordered_and_removed(scripted, tmp_path):
@@ -2081,7 +2122,7 @@ def test_closing_a_session_keeps_its_queue_and_reopening_holds_it(scripted, tmp_
     bridge.submit("one", queue=True)
     bridge.submit("two", queue=True)
     hold.set()
-    _drain(subscriber, "failed", session=session)
+    _drain(subscriber, "turn", session=session)  # #9: recorded, so a turn
     _drain(subscriber, "busy", session=session)
     held = bridge.snapshot()
     assert held["queue_held"] is True

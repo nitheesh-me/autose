@@ -201,6 +201,7 @@ class App:
         self.console.print()
         self.activity.start("thinking")
         collected: list[str] = []
+        stream = None
         try:
             # DR-030: nothing else bounds the run by default, so ctrl-c is the
             # stop. The first press unwinds the turn at its next safe point and
@@ -242,7 +243,14 @@ class App:
             self.console.print(error_panel(str(exc), title="Not implemented yet"))
         except AutoSEError as exc:
             self._end_activity()
-            self.console.print(error_panel(str(exc), title=type(exc).__name__))
+            failed = stream.turn if stream is not None else None
+            if failed is not None:
+                # #9: the run was recorded before the error came back up, so it
+                # is reported like any other run that did not complete: what it
+                # changed, how to undo it, and why it stopped.
+                self._render_outcome(failed)
+            else:
+                self.console.print(error_panel(str(exc), title=type(exc).__name__))
         finally:
             self.activity.stop()
         self.console.print()

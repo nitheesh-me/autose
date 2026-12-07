@@ -62,6 +62,8 @@ _WHAT_FAILED = {
     "stalled": "it went in circles",
     "context_thrashing": "the context window was too small",
     "no_result": "nothing was produced",
+    "inference_failed": "a call to the model failed",
+    "error": "the run hit an error",
 }
 
 #: A decision-record number is for contributors, never for a person using the

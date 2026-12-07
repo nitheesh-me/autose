@@ -1282,3 +1282,53 @@ def test_terminals_lists_shows_and_stops_background_commands(app):
         assert dispatch(app, "/terminals stop p-none") is True
     finally:
         app.session.close()
+
+
+# -- a run that fails part-way (#9) ------------------------------------------------
+
+
+def test_a_run_that_fails_after_writing_shows_what_it_changed_and_how_to_undo(tmp_path):
+    """#9: the failed run is recorded, so the TUI reports it as a run that did not
+    complete (what it wrote, /undo, why it stopped), not as a bare error panel."""
+    from logic.errors import InferenceError
+    from tests.support.fakes import calls, tool_call
+
+    (tmp_path / "m.py").write_text("value = 1\n", encoding="utf-8")
+    script = [
+        calls(
+            tool_call(
+                "edit_file",
+                path="m.py",
+                edits=[{"old_str": "value = 1", "new_str": "value = 2"}],
+            )
+        ),
+        InferenceError("inference backend returned HTTP 400"),
+    ]
+    register_provider(
+        Provider(
+            name="test-tui-9",
+            chat_model=lambda settings: ScriptedChatModel(script),
+            catalog=lambda settings: SimpleNamespace(list_models=lambda: (_MODEL,)),
+            is_local=True,
+        ),
+        replace=True,
+    )
+    session = Session(
+        inference=InferenceSettings(
+            base_url="http://test/v1", model=_MODEL.name, provider="test-tui-9"
+        ),
+        workspace=Workspace.at(tmp_path),
+        model_info=_MODEL,
+        auto_classify=False,
+        default_tier=SPARK,
+    )
+    app = _app(session, [])
+
+    app._turn("bump the value")
+
+    shown = app.console.file.getvalue()
+    assert "Model call failed" in shown
+    assert "inference backend returned HTTP 400" in shown
+    assert "m.py" in shown and "/undo" in shown
+    assert "InferenceError" not in shown
+    assert session.history[-1].stop_reason == "inference_failed"

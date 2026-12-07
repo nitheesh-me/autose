@@ -8,6 +8,7 @@ from logic.common.approval import ApprovalPolicy
 from logic.common.changes import CHANGED_DURING_RUN, FileChange
 from logic.common.events import RecordingEventSink
 from logic.common.workspace import Workspace
+from logic.errors import InferenceError
 from logic.inference.catalog import ModelInfo
 from logic.inference.registry import Provider, register_provider
 from logic.inference.settings import InferenceSettings
@@ -551,3 +552,111 @@ def test_a_later_run_that_still_holds_the_file_blocks_the_undo(scripted, tmp_pat
     for turn in (2, 1, 0):
         assert session.undo_file(turn, "m.py").restored == ("m.py",)
     assert target.read_text(encoding="utf-8") == "value = 1\n"
+
+
+# -- a run that fails part-way is still recorded (#9) ------------------------
+
+
+def _write_then_fail(scripted, tmp_path, failure, **kwargs) -> Session:
+    target = tmp_path / "m.py"
+    target.write_text("value = 1\n", encoding="utf-8", newline="")
+    return _session(
+        scripted, tmp_path, [_edit("m.py", "value = 1", "value = 2"), failure], **kwargs
+    )
+
+
+def test_a_model_failure_after_a_write_still_records_the_turn(scripted, tmp_path):
+    """DR-024.c11/DR-009.c4: the run wrote m.py, then the model call failed."""
+    session = _write_then_fail(scripted, tmp_path, InferenceError("connection lost"))
+
+    with pytest.raises(InferenceError, match="connection lost"):
+        session.run("bump the value")
+
+    (turn,) = session.history
+    assert turn.stop_reason == "inference_failed"
+    assert not turn.succeeded
+    assert turn.files_changed == ("m.py",)
+    assert turn.answer == "connection lost"
+
+
+def test_undo_reverts_what_a_failed_run_wrote(scripted, tmp_path):
+    session = _write_then_fail(scripted, tmp_path, InferenceError("connection lost"))
+    with pytest.raises(InferenceError):
+        session.run("bump the value")
+    assert (tmp_path / "m.py").read_text(encoding="utf-8") == "value = 2\n"
+
+    report = session.undo_last_change()
+
+    assert report is not None and report.restored == ("m.py",)
+    assert (tmp_path / "m.py").read_text(encoding="utf-8") == "value = 1\n"
+
+
+def test_undo_after_a_failed_run_does_not_reach_back_to_an_earlier_one(scripted, tmp_path):
+    """Before #9 the failed run left no turn, so /undo reverted the run before it."""
+    (tmp_path / "a.py").write_text("a = 1\n", encoding="utf-8", newline="")
+    (tmp_path / "m.py").write_text("value = 1\n", encoding="utf-8", newline="")
+    session = _session(
+        scripted,
+        tmp_path,
+        [
+            _edit("a.py", "a = 1", "a = 2"),
+            answer("Done."),
+            _edit("m.py", "value = 1", "value = 2"),
+            InferenceError("connection lost"),
+        ],
+    )
+    session.run("bump a")
+    with pytest.raises(InferenceError):
+        session.run("bump the value")
+
+    report = session.undo_last_change()
+
+    assert report is not None and report.restored == ("m.py",)
+    assert (tmp_path / "a.py").read_text(encoding="utf-8") == "a = 2\n"
+
+
+def test_a_failed_run_is_saved_with_the_session(scripted, tmp_path):
+    store = FileSessionStore(tmp_path / ".autose" / "sessions")
+    session = _write_then_fail(
+        scripted, tmp_path, InferenceError("connection lost"), store=store
+    )
+    with pytest.raises(InferenceError):
+        session.run("bump the value")
+
+    (turn,) = store.load(session.session_id).turns
+    assert turn.stop_reason == "inference_failed"
+    assert [change.path for change in turn.changes] == ["m.py"]
+
+
+def test_a_failed_run_is_not_fed_into_session_memory(scripted, tmp_path):
+    session = _write_then_fail(scripted, tmp_path, InferenceError("connection lost"))
+    with pytest.raises(InferenceError):
+        session.run("bump the value")
+
+    assert session._memory.build_context() == []
+
+
+def test_any_other_failure_is_recorded_as_an_error(scripted, tmp_path):
+    session = _write_then_fail(scripted, tmp_path, RuntimeError("a bug"))
+
+    with pytest.raises(RuntimeError, match="a bug"):
+        session.run("bump the value")
+
+    (turn,) = session.history
+    assert turn.stop_reason == "error"
+    assert turn.answer == "RuntimeError: a bug"
+    assert turn.files_changed == ("m.py",)
+
+
+def test_a_failed_run_is_announced_as_finished_without_success(scripted, tmp_path):
+    events = RecordingEventSink()
+    session = _write_then_fail(
+        scripted, tmp_path, InferenceError("connection lost"), events=events
+    )
+    with pytest.raises(InferenceError):
+        session.run("bump the value")
+
+    (finished,) = events.of_type("turn_finished")
+    assert finished.data["stop_reason"] == "inference_failed"
+    assert finished.data["succeeded"] is False
+    assert finished.data["files_changed"] == ["m.py"]

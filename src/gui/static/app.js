@@ -1546,6 +1546,8 @@ const OUTCOME_HEADLINES = {
   context_thrashing: "Stopped: the context window is too small",
   round_cap: "Stopped: round limit reached",
   no_result: "Stopped: nothing was produced",
+  inference_failed: "Stopped: a call to the model failed",
+  error: "Stopped: the run hit an error",
 };
 
 const OUTCOME_REASONS = {
@@ -1561,6 +1563,10 @@ const OUTCOME_REASONS = {
   empty_answer: "Its reply was empty. A full context window is the usual cause: raise it under CTX and run again.",
   no_result: "The run ended without producing a result.",
   cancelled: "Stopped before there was anything to show.",
+  inference_failed:
+    "A call to the model failed and the run could not continue. Anything it wrote before " +
+    "that is listed, and Undo reverts it.",
+  error: "The run hit an error and could not continue. Anything it wrote before that is listed, and Undo reverts it.",
 };
 
 /* Finished cards are kept and reused: the conversation is redrawn on many
@@ -2190,7 +2196,8 @@ function failRun(id, title, message) {
         <div class="receipt-summary prose">${renderMarkdown(message)}</div>
         ${retryMarkup(run.prompt)}
       </div>`;
-    // Nothing landed in history, so the card has to be kept deliberately or
+    // Nothing landed in history (a run that fails once it has started is
+    // recorded and arrives as a turn instead, #9), so the card has to be kept or
     // the next repaint would erase the only account of what happened.
     seat.extras = seat.extras.concat([run.slip, run.node]);
     run.finishedAt = Date.now();
@@ -2989,7 +2996,7 @@ function followUpsTurn() {
   if (!state || state.running) return null;
   const seat = desk(focusId());
   if (seat.run) return null;
-  // A run that failed outright leaves a card but no turn, and the suggestions
+  // A run that failed before it started leaves a card but no turn, and the suggestions
   // of the run before it would answer the wrong run.
   if (seat.lastRun && seat.extras.includes(seat.lastRun.node)) return null;
   const history = state.history || [];

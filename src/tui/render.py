@@ -757,6 +757,8 @@ _OUTCOME_TITLES: dict[str, str] = {
     "cancelled": "Stopped by you",
     "empty_answer": "No answer produced",
     "no_result": "Nothing produced",
+    "inference_failed": "Model call failed",
+    "error": "Run failed",
 }
 
 _OUTCOME_FALLBACKS: dict[str, str] = {
@@ -775,6 +777,14 @@ _OUTCOME_FALLBACKS: dict[str, str] = {
     ),
     "empty_answer": "The model returned nothing at all.",
     "no_result": "The run ended without producing a result.",
+    "inference_failed": (
+        "A call to the model failed and the run could not continue. Anything "
+        "it wrote before that is listed, and /undo reverts it."
+    ),
+    "error": (
+        "The run hit an error and could not continue. Anything it wrote "
+        "before that is listed, and /undo reverts it."
+    ),
 }
 
 #: What to say instead of the text when the partial answer has *already* been

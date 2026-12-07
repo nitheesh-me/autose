@@ -14,6 +14,7 @@ namespace AutoSE.Outcome
 inductive StopReason where
   | completed | cancelled | attemptsExhausted | timeBudgetExhausted | stageFailed
   | stalled | contextThrashing | roundCap | emptyAnswer | noResult
+  | inferenceFailed | error
   deriving DecidableEq, Repr
 
 def succeeded (r : StopReason) : Bool := r == .completed
@@ -56,22 +57,83 @@ theorem failed_turn_advances :
 inductive RunEnd where
   | outcome (r : StopReason)
   /-- `InferenceError` and subclasses (`MalformedToolCallError` after its retries,
-  `ProviderContextLengthError`) are not caught by the staged runner. -/
+  `ProviderContextLengthError`, every network failure per DR-082): not caught by the
+  workflows, so they reach `Session._run`. -/
   | inferenceError
+  /-- Any other `Exception`. -/
+  | otherError
+  /-- A `BaseException` that is not an `Exception`: `KeyboardInterrupt` (a second ctrl-c in
+  the TUI, a second SIGINT headless) or the generator being closed. -/
+  | aborted
   deriving DecidableEq, Repr
 
-/-- `Session._run`: a `Turn` (holding the journal's changes) is recorded only after the
-generator returns an outcome. -/
+/-- `Session._run`: since #9 a `Turn` (holding the journal's changes) is recorded for an
+outcome and for any `Exception`, which is then raised again. An abort is not recorded. -/
 @[py_mirror "logic.session.Session._run"]
 def recordsTurn : RunEnd → Bool
-  | .outcome _ => true
-  | .inferenceError => false
+  | .outcome _ | .inferenceError | .otherError => true
+  | .aborted => false
 
-/-- DR-024: every file a turn writes is journalled and can be undone; DR-009: every
-stage-failure path is a typed outcome. A connection lost during Validate, after Execute wrote
-files, records no turn, so `undo_last_change` cannot see those writes. -/
-@[dr_refutes "DR-024.c11" "DR-009.c4" 9]
-theorem inference_error_loses_journal : recordsTurn .inferenceError = false := rfl
+/-- The stop reason the recorded turn carries (`failure_stop_reason` for an exception);
+`none` when no turn is recorded. -/
+@[py_mirror "logic.session.failure_stop_reason"]
+def recordedStop : RunEnd → Option StopReason
+  | .outcome r => some r
+  | .inferenceError => some .inferenceFailed
+  | .otherError => some .error
+  | .aborted => none
+
+/-- DR-024.c14: a run that raised is recorded (with its journal), as `inference_failed` for a
+model call and `error` for anything else, and neither is a success. -/
+@[dr_claim "DR-024.c14"]
+theorem raised_run_recorded_as_failure :
+    recordsTurn .inferenceError = true ∧ recordsTurn .otherError = true ∧
+    recordedStop .inferenceError = some .inferenceFailed ∧
+    recordedStop .otherError = some .error ∧
+    succeeded .inferenceFailed = false ∧ succeeded .error = false := by decide
+
+/-- One run: whether it wrote anything, and how it ended. -/
+structure Run where
+  wrote : Bool
+  ending : RunEnd
+  deriving DecidableEq, Repr
+
+/-- The turns a sequence of runs leaves in `Session._turns`. -/
+def recorded (runs : List Run) : List Run :=
+  runs.filter (fun r => recordsTurn r.ending)
+
+/-- `_last_changing_turn`: the most recent recorded turn that wrote, the one `/undo` reverts. -/
+@[py_mirror "logic.session.Session._last_changing_turn"]
+def lastChanging (turns : List Run) : Option Run :=
+  turns.reverse.find? (·.wrote)
+
+/-- DR-024.c11: undo reverts the most recent turn that wrote. Since #9 every run that was not
+aborted is a turn, however else it ended, so in a session with no abort `/undo` reverts the
+most recent *run* that wrote. -/
+@[dr_claim "DR-024.c11"]
+theorem undo_targets_most_recent_writer (runs : List Run)
+    (h : ∀ r ∈ runs, r.ending ≠ .aborted) :
+    lastChanging (recorded runs) = runs.reverse.find? (·.wrote) := by
+  have hr : recorded runs = runs := by
+    unfold recorded
+    refine List.filter_eq_self.mpr (fun r hm => ?_)
+    have := h r hm
+    cases hc : r.ending with
+    | aborted => exact absurd hc this
+    | _ => rfl
+  rw [hr]; rfl
+
+/-- The #9 scenario: run 1 wrote and completed, run 2 wrote and then a model call failed.
+`/undo` reverts run 2, not run 1. -/
+theorem failed_run_is_the_undo_target :
+    lastChanging (recorded [⟨true, .outcome .completed⟩, ⟨true, .inferenceError⟩]) =
+      some ⟨true, .inferenceError⟩ := by decide
+
+/-- What #9 leaves open: an aborted run (a second ctrl-c) is still not recorded, so `/undo`
+after it reverts the run before. The TUI says so when it happens. -/
+theorem aborted_run_is_skipped :
+    lastChanging (recorded [⟨true, .outcome .completed⟩, ⟨true, .aborted⟩]) =
+      some ⟨true, .outcome .completed⟩ := by decide
 
 /-! ### Listing stored sessions -/
 
