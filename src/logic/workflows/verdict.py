@@ -35,10 +35,18 @@ _VERDICT_LINE = re.compile(
 )
 #: The stage slot: the first word after PASS/FAIL, as in ``VERDICT: FAIL plan — …``.
 #: Only that word names a stage (#2): a stage mentioned later, in the reason,
-#: is prose ("the test for the plan parser fails"). Markdown or punctuation a
-#: model puts around the slot (``FAIL: plan``, ``FAIL (plan)``, ``FAIL **plan**``)
-#: is skipped; a dash is not, because a dash starts the reason.
-_TARGET = re.compile(r"^[\s:*_(\[]*(design|plan|execute)\b[*_)\]]*", re.IGNORECASE)
+#: is prose ("the test for the plan parser fails"). What a model puts around
+#: the slot is skipped: markdown, quotes, brackets (``FAIL `plan```,
+#: ``FAIL **plan**``, ``FAIL <plan>``, ``FAIL (plan)``), an arrow
+#: (``FAIL → plan``, ``FAIL -> plan``), a ``stage:`` label, a colon, comma or
+#: full stop. A lone dash is not skipped, because a dash starts the reason.
+_TARGET = re.compile(
+    r"^(?:->|=>|[\s:*_`\"'(\[<,.→])*(?:stage\s*[:=]?\s*)?"
+    r"(design|plan|execute)(?![a-z0-9])[*_`\"')\]>]*",
+    re.IGNORECASE,
+)
+#: Whether the validator's leftover text says anything (not just punctuation).
+_SAYS_SOMETHING = re.compile(r"\w")
 
 
 @dataclass(frozen=True)
@@ -91,7 +99,7 @@ def derive_verdict(
         # loopback names the unmet IDs whatever the line says (#1). The
         # validator's own words follow, as what it said, not as the reason.
         feedback = "These requirements are not verified: " + ", ".join(unmet) + "."
-        if stated_feedback:
+        if _SAYS_SOMETHING.search(stated_feedback):
             feedback += " The validator said: " + stated_feedback
         return Verdict(
             passed=False,

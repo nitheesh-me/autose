@@ -155,9 +155,29 @@ def test_a_stage_named_in_the_reason_is_not_the_target(line):
         "VERDICT: FAIL [plan] — the approach is wrong",
         "VERDICT: FAIL **plan** — the approach is wrong",
         "VERDICT: FAIL Plan — the approach is wrong",
+        "VERDICT: FAIL `plan` — the approach is wrong",
+        'VERDICT: FAIL "plan" — the approach is wrong',
+        "VERDICT: FAIL <plan> — the approach is wrong",
+        "VERDICT: FAIL _plan_ — the approach is wrong",
+        "VERDICT: FAIL → plan — the approach is wrong",
+        "VERDICT: FAIL -> plan — the approach is wrong",
+        "VERDICT: FAIL, plan: the approach is wrong",
+        "VERDICT: FAIL stage: plan — the approach is wrong",
     ],
 )
 def test_the_stage_slot_tolerates_punctuation_around_it(line):
     verdict = derive_verdict(line, _reqs("Verified"))
     assert verdict.target == "plan"
     assert verdict.feedback == "the approach is wrong"
+
+
+def test_a_stage_word_inside_a_longer_word_is_not_the_slot():
+    verdict = derive_verdict("VERDICT: FAIL planning is off", _reqs("Verified"))
+    assert verdict.target == "execute"
+    assert verdict.feedback == "planning is off"
+
+
+@pytest.mark.parametrize("line", ["VERDICT: FAIL execute.", "VERDICT: FAIL **", "VERDICT: FAIL → execute"])
+def test_punctuation_left_after_the_slot_is_not_quoted_as_what_the_validator_said(line):
+    verdict = derive_verdict(line, _reqs("Verified", "Failed"))
+    assert verdict.feedback == "These requirements are not verified: R2."
