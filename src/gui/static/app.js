@@ -3066,8 +3066,8 @@ async function submitPrompt() {
     dom.prompt.focus();
     return;
   }
-  // DR-042: while the session works, a request is queued for when it ends
-  // rather than refused.
+  // DR-042: while the session works, a request is queued rather than refused;
+  // it starts once that run succeeds, or waits for Resume (see queuedNote).
   const queueing = Boolean(state && state.running);
   dom.send.disabled = true;
   try {

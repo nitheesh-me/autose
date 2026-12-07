@@ -1203,7 +1203,9 @@ class SessionBridge:
         """Start a turn on a worker thread. Returns as soon as it is running.
 
         With *queue*, a prompt for a session that is already working waits in
-        that session's queue and starts when the running turn ends (DR-042).
+        that session's queue. It starts when the running turn succeeds; after a
+        turn that failed or was stopped, or behind a queue already paused, it
+        waits for Resume (DR-042). The answer's "held" says which.
 
         *unattended* is for the automation runner only (DR-047). A prompt a
         person sends — even into a session a schedule opened — is attended,
