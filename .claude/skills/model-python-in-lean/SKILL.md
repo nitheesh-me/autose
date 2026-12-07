@@ -37,7 +37,8 @@ derives coverage from both.
    clusters' repros; add none there). Then file it, and add the issue number to the file's
    `REPORTS` table as the `file-verified-issue` skill's "After filing" step says. A security
    finding is the exception: its repro and witness go only on the advisory fork's
-   `security-overlay` branch, never on `verified-se` (see `file-verified-issue`).
+   `security-overlay` branch, never on `verified-se` (see `file-verified-issue`). That is why
+   `test_findings_approval.py` (the approval area) has no `REPORTS` table and no repros.
 8. Regenerate and check:
 
 ```sh
