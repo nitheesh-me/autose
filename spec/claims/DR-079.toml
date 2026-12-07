@@ -9,7 +9,7 @@ quote = "A rate limit (429), an authentication failure (401, 403) or a server er
 kind = "safety"
 scope = "model"
 reason = ""
-python = ["logic.inference.openai_compatible.OpenAICompatibleChatModel._raise_for_http_error"]
+python = ["logic.inference.openai_compatible.OpenAICompatibleChatModel._raise_for_http_error", "logic.inference.ollama_chat.OllamaChatModel._raise_for_http_error"]
 
 [[claim]]
 id = "DR-079.c2"
@@ -58,3 +58,19 @@ kind = "safety"
 scope = "model"
 reason = ""
 python = ["logic.inference.openai_compatible.OpenAICompatibleChatModel._raise_for_http_error"]
+
+[[claim]]
+id = "DR-079.c8"
+quote = "It reads its context hints only on a refused request (400, 413, 422)."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.inference.ollama_chat.OllamaChatModel._raise_for_http_error", "logic.inference.ollama_chat._raise_for_error_text"]
+
+[[claim]]
+id = "DR-079.c9"
+quote = "Its `stream` handles a failure as the OpenAI-compatible `stream` does: a transient status or a dropped connection falls back to the retried non-streaming request, and any other network error ends the run with `InferenceTimeoutError`."
+kind = "liveness"
+scope = "out-of-scope"
+reason = "Ollama's NDJSON stream is not in the model; tests/test_ollama_chat_errors.py checks each case against the shared handling the model proves for the OpenAI-compatible stream (DR-078, DR-082)."
+python = []

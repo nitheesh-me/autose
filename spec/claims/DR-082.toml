@@ -66,3 +66,11 @@ kind = "liveness"
 scope = "model"
 reason = ""
 python = ["logic.inference.openai_compatible.OpenAICompatibleChatModel._post_once", "logic.inference.openai_compatible.OpenAICompatibleChatModel.stream", "tui.headless.run_headless"]
+
+[[claim]]
+id = "DR-082.c9"
+quote = "A body cut short (`IncompleteRead`: the server closed the connection before sending all it announced) is a dropped connection and is retried like a reset. Any other, such as a `BadStatusLine`, becomes `InferenceTimeoutError`."
+kind = "liveness"
+scope = "model"
+reason = ""
+python = ["logic.inference.openai_compatible._is_connection_failure", "logic.inference.openai_compatible.OpenAICompatibleChatModel._post_once", "logic.inference.openai_compatible.OpenAICompatibleChatModel.stream"]

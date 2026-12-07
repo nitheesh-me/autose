@@ -157,32 +157,28 @@ def _client() -> oc.OpenAICompatibleChatModel:
     return oc.OpenAICompatibleChatModel(InferenceSettings(model="m"))
 
 
-@providers_finding(1)
 def test_raw_tls_drop_is_a_connection_failure():
-    """DR-078.c2 — `AutoSE.Providers.Network.raw_ssl_eof_not_a_connection_failure`."""
+    """DR-078.c2, fixed by nitheesh-me/autose#41 — `AutoSE.Providers.Network.ssl_eof_is_a_connection_failure`."""
     assert oc._is_connection_failure(_real_ssl_eof())
 
 
-@providers_finding(1)
 def test_tls_drop_while_reading_is_retried(monkeypatch):
-    """DR-078.c3 — `AutoSE.Providers.Network.dropped_tls_stream_does_not_fall_back`."""
+    """DR-078.c3, fixed by nitheesh-me/autose#41 — `AutoSE.Providers.Network.dropped_tls_stream_falls_back`."""
     _answers(monkeypatch, _Body(fail=_real_ssl_eof()), _Body())
     assert _client().complete([{"role": "user", "content": "q"}]).content == "ok"
 
 
-@providers_finding(1)
 def test_tls_drop_mid_stream_falls_back(monkeypatch):
-    """DR-078.c3 — `AutoSE.Providers.Network.dropped_tls_stream_does_not_fall_back`."""
+    """DR-078.c3, fixed by nitheesh-me/autose#41 — `AutoSE.Providers.Network.dropped_tls_stream_falls_back`."""
     _answers(monkeypatch, _Body(fail=_real_ssl_eof()), _Body())
     chunks = list(_client().stream([{"role": "user", "content": "q"}]))
     assert chunks[-1].result.content == "ok"
 
 
-@providers_finding(2)
 @pytest.mark.parametrize("error", [http.client.IncompleteRead(b"ab", 10),
                                    http.client.BadStatusLine("garbage")])
 def test_no_network_error_escapes(monkeypatch, error):
-    """DR-082.c8 — `AutoSE.Providers.Network.protocol_error_escapes`."""
+    """DR-082.c8, fixed by nitheesh-me/autose#42 — `AutoSE.Providers.Network.no_network_error_escapes`."""
     _answers(monkeypatch, *[_Body(fail=error)] * 20)
     with pytest.raises(InferenceError):
         _client().complete([{"role": "user", "content": "q"}])

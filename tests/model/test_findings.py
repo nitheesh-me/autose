@@ -95,9 +95,8 @@ def test_undo_never_overwrites_a_mid_turn_edit(tmp_path):
     assert path.read_text() == "Z"
 
 
-@finding("#13")
 def test_ollama_rate_limit_is_not_an_overflow():
-    """DR-079.c1 — `AutoSE.Retry.ollama_rate_limit_is_overflow`."""
+    """DR-079.c1, fixed by nitheesh-me/autose#13 — `AutoSE.Retry.rate_limit_auth_server_never_overflow`."""
     exc = urllib.error.HTTPError("http://x", 429, "Too Many Requests", {},  # type: ignore[arg-type]
                                  io.BytesIO(b'{"error":"rate limit exceeded"}'))
     try:

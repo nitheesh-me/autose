@@ -40,7 +40,7 @@ def failure (j : Json) : Except String Failure := do
   match ← str j "kind" with
   | "http" => return .http (← j.getObjValAs? Nat "code") (← strs j "hints")
   | "os" => return .os (← osErr (← j.getObjVal? "e")) (← bool j "wrapped")
-  | "protocol" => return .protocol
+  | "protocol" => return .protocol (← bool j "dropped") (← str j "msg")
   | "bad_json" => return .badJson
   | k => throw s!"unknown failure {k}"
 

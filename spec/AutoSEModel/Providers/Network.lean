@@ -7,8 +7,9 @@ Retrying a failed request to the OpenAI-compatible endpoint (DR-078, DR-079, DR-
 An exception is abstracted to what the code decides on: its class (`ExcType`), its errno, its
 message, whether it arrives raw or as a `URLError`'s `.reason`, and, for an `ssl.SSLError` the
 `ssl` module raised itself, the `.reason` *attribute* that module sets on it (an OpenSSL reason
-code such as `"UNEXPECTED_EOF_WHILE_READING"`). The code reads `getattr(exc, "reason", exc)`, so
-that attribute, not the exception, is what a raw `SSLError` is classified by.
+code such as `"UNEXPECTED_EOF_WHILE_READING"`). The code classifies `_unwrap(exc)`: a `URLError`'s
+reason, else the exception itself, so that attribute is never what a raw `SSLError` is classified
+by (before #41 it was: the code read `getattr(exc, "reason", exc)`).
 
 The network is an oracle: attempt `i` of a request answers (`ok`), fails while connecting
 (`failOpen`), or fails after `urlopen` returned, while the body is read (`failRead`; by then
@@ -49,18 +50,16 @@ def ExcType.isSSL : ExcType → Bool
   | .sslEOF | .sslCert | .sslOther => true
   | _ => false
 
-/-- What `getattr(exc, "reason", exc)` yields: an exception, or a plain string. -/
+/-- What `_unwrap` yields: an exception, or a plain string (a `URLError` built from a string;
+never produced here, as the network only raises exceptions). -/
 inductive Reason
   | exc (e : OsErr)
   | text (s : String)
 
-def reasonOf (e : OsErr) (wrapped : Bool) : Reason :=
-  if wrapped then .exc e
-  else if e.ty.isSSL then
-    match e.sslReason with
-    | some s => .text s
-    | none => .exc e
-  else .exc e
+/-- `_unwrap`: the `URLError`'s reason when wrapped, else the exception itself. Either way it
+is `e`; its own `.reason` attribute (`sslReason`) is not read (#41). -/
+@[py_mirror "logic.inference.openai_compatible._unwrap"]
+def reasonOf (e : OsErr) (_wrapped : Bool) : Reason := .exc e
 
 /-! ## Text matching (`needle in str(reason).lower()`) -/
 
@@ -111,7 +110,9 @@ def isTransient (reached : Bool) (e : OsErr) (wrapped : Bool) : Bool :=
 inductive Failure
   | http (code : Nat) (hints : List String)  -- `urllib.error.HTTPError`, body as its hint words
   | os (e : OsErr) (wrapped : Bool)           -- an `OSError`, raw or as a `URLError`'s reason
-  | protocol    -- an `http.client.HTTPException` that is not an `OSError`: `IncompleteRead`, `BadStatusLine`
+  /-- An `http.client.HTTPException` that is not an `OSError`: `IncompleteRead` (`dropped`: the
+  server closed before the body it announced was sent) or another, such as `BadStatusLine`. -/
+  | protocol (dropped : Bool) (msg : String)
   | badJson     -- a body that is not a JSON object
   deriving DecidableEq, Repr, Inhabited
 
@@ -138,13 +139,18 @@ inductive Once
 /-- `_TRANSIENT_HTTP_CODES`. -/
 def transientCodes : List Nat := [429, 502, 503, 504]
 
+/-- `_is_transient` of an `HTTPException`: `_unwrap` returns it, it is a connection failure by
+type if it is an `IncompleteRead`, else by its text; it is never a name lookup or a network change,
+which need an `OSError` (#42). -/
+def protocolTransient (dropped : Bool) (msg : String) : Bool := dropped || textHits msg
+
 def classifyOnce (reached : Bool) : Failure → Once
   | .http code hints =>
     if code ∈ transientCodes then .transient .inference
     else if classifyOpenAI code hints = .contextOverflow then .fail .overflow
     else .fail .inference
   | .os e w => if isTransient reached e w then .transient .unreachable else .fail .unreachable
-  | .protocol => .fail .crash
+  | .protocol d m => if protocolTransient d m then .transient .unreachable else .fail .unreachable
   | .badJson => .fail .inference
 
 /-- `_post_once`, with the `_reached` flag it leaves behind. -/
@@ -199,7 +205,7 @@ def streamFail (reached : Bool) (f : Failure) (o : Nat → Attempt) : Option Err
     if code ∉ transientCodes ∧ classifyOpenAI code hints = .contextOverflow then some .overflow
     else (post o reached).result
   | .os e w => if isTransient reached e w then (post o reached).result else some .unreachable
-  | .protocol => (post o reached).result
+  | .protocol d m => if protocolTransient d m then (post o reached).result else some .unreachable
   | .badJson => none
 
 @[py_mirror "logic.inference.openai_compatible.OpenAICompatibleChatModel.stream"]
@@ -332,11 +338,11 @@ theorem backoff_unchanged_and_timeout_not_retried :
   · intro o r e w hty her ht h0
     apply fails_at_once o r _ _ h0
     simp [classifyOnce, isTransient, isConnectionFailure, isNameLookup, isNetworkChange,
-      reasonOf, ExcType.isSSL, isConnTy, netChanged, hty, her, ht]
+      reasonOf, isConnTy, netChanged, hty, her, ht]
   · intro o r e w hty her ht h0
     apply fails_at_once_read o r _ _ h0
     simp [classifyOnce, isTransient, isConnectionFailure, isNameLookup, isNetworkChange,
-      reasonOf, ExcType.isSSL, isConnTy, netChanged, hty, her, ht]
+      reasonOf, isConnTy, netChanged, hty, her, ht]
 
 /-! ## DR-078: a dropped TLS connection -/
 
@@ -347,25 +353,33 @@ def realSslEof : OsErr :=
     msg := "[SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1032)",
     sslReason := some "UNEXPECTED_EOF_WHILE_READING" }
 
-/-- DR-078 says an `SSLEOFError` is matched by type "raw or as a URLError's .reason". As a
-reason it is; raw, `getattr(exc, "reason", exc)` returns the `.reason` *attribute* the `ssl`
-module sets, the string `"UNEXPECTED_EOF_WHILE_READING"`, which is neither an `SSLEOFError` nor
-contains the fallback text. So the raw drop, the one that arrives while the body is read, is not
-a connection failure, connected or not. -/
-@[dr_refutes "DR-078.c2" 41]
-theorem raw_ssl_eof_not_a_connection_failure :
-    isConnectionFailure realSslEof false = false ∧
-    isTransient true realSslEof false = false ∧
-    isConnectionFailure realSslEof true = true := by decide +kernel
+/-- DR-078: an `SSLEOFError` is matched by type, raw or as a `URLError`'s `.reason`, whatever
+`.reason` attribute the `ssl` module set on it and whether the endpoint has answered; and any
+message holding the fallback text is matched too. Before #41 the raw drop (`realSslEof`, the one
+that arrives while the body is read) was classified by its OpenSSL reason code and missed. -/
+@[dr_claim "DR-078.c2"]
+theorem ssl_eof_is_a_connection_failure :
+    (∀ (e : OsErr) (r w : Bool), e.ty = .sslEOF →
+      isConnectionFailure e w = true ∧ isTransient r e w = true) ∧
+    (∀ (e : OsErr) (w : Bool),
+      isInfix "eof occurred in violation of protocol".toList (lower e.msg) = true →
+      isConnectionFailure e w = true) ∧
+    isConnectionFailure realSslEof false = true := by
+  refine ⟨fun e r w h => ?_, fun e w h => ?_, by decide +kernel⟩
+  · have hc : isConnectionFailure e w = true := by simp [isConnectionFailure, reasonOf, isConnTy, h]
+    exact ⟨hc, by simp [isTransient, hc]⟩
+  · simp only [isConnectionFailure, reasonOf]
+    have : textHits e.msg = true := by
+      exact List.any_eq_true.mpr ⟨"eof occurred in violation of protocol", by simp [needles], h⟩
+    simp [this]
 
-/-- …so a TLS drop part-way through a stream raises `InferenceTimeoutError` at once instead of
-falling back to the retried non-streaming request, even when that request would succeed. The
-same drop on the non-streaming path is not retried either. -/
-@[dr_refutes "DR-078.c3" 41]
-theorem dropped_tls_stream_does_not_fall_back :
-    stream false (.failRead (.os realSslEof false)) (fun _ => .ok) = some .unreachable ∧
+/-- …so a TLS drop part-way through a stream falls back to the retried non-streaming request,
+and on the non-streaming path the same drop is retried after the first wait. -/
+@[dr_claim "DR-078.c3"]
+theorem dropped_tls_stream_falls_back :
+    stream false (.failRead (.os realSslEof false)) (fun _ => .ok) = none ∧
     post (fun i => if i = 0 then .failRead (.os realSslEof false) else .ok) false
-      = ⟨some .unreachable, [], 1, true⟩ := by decide +kernel
+      = ⟨none, [5], 2, true⟩ := by decide +kernel
 
 /-- A certificate that fails verification is not retried, raw or wrapped, whatever the flag:
 its message and its OpenSSL reason hold no needle. -/
@@ -378,7 +392,7 @@ theorem cert_failure_fails_at_once (o : Nat → Attempt) (r w : Bool) (msg : Str
   apply fails_at_once o r _ _ h0
   cases w <;> cases attr <;>
     simp_all [classifyOnce, isTransient, isConnectionFailure, isNameLookup, isNetworkChange,
-      reasonOf, ExcType.isSSL, isConnTy]
+      reasonOf, isConnTy]
 
 /-- A lost name lookup fails at once until the endpoint has answered, and is retried after. -/
 @[dr_claim "DR-078.c5"]
@@ -388,9 +402,9 @@ theorem name_lookup_retried_only_once_reached (e : OsErr) (w : Bool)
     (∀ o, o 0 = .failOpen (.os e w) → post o false = ⟨some .unreachable, [], 1, false⟩) ∧
     (∀ o, o 0 = .failOpen (.os e w) → (post o true).sleeps.head? = some 5) := by
   have h1 : isTransient false e w = false := by
-    cases w <;> simp [isTransient, isConnectionFailure, reasonOf, ExcType.isSSL, isConnTy, hty, hmsg]
+    cases w <;> simp [isTransient, isConnectionFailure, reasonOf, isConnTy, hty, hmsg]
   have h2 : isTransient true e w = true := by
-    cases w <;> simp [isTransient, isNameLookup, reasonOf, ExcType.isSSL, hty]
+    cases w <;> simp [isTransient, isNameLookup, reasonOf, hty]
   refine ⟨h1, h2, fun o h0 => ?_, fun o h0 => ?_⟩
   · exact fails_at_once o false _ _ h0 (by simp [classifyOnce, h1])
   · exact (transient_is_retried o true _ .unreachable h0 (by simp [classifyOnce, h2])).1
@@ -487,16 +501,16 @@ theorem any_connection_error_is_transient :
   · intro e r w h
     simp at h
     rcases h with h | h | h | h <;>
-      cases w <;> simp [isTransient, isConnectionFailure, reasonOf, ExcType.isSSL, isConnTy, h]
+      cases w <;> simp [isTransient, isConnectionFailure, reasonOf, isConnTy, h]
   · intro r w; cases r <;> cases w <;> decide +kernel
 
 /-- `_is_network_change` recognises the four errnos, raw or wrapped, and no other. -/
 @[dr_claim "DR-082.c2"]
-theorem network_change_errnos (e : OsErr) (w : Bool) (h : e.ty = .plain) :
+theorem network_change_errnos (e : OsErr) (w : Bool) (_h : e.ty = .plain) :
     isNetworkChange e w = netChanged.contains e.errno ∧
     netChanged = [.eaddrnotavail, .enetdown, .enetreset, .ehostdown] := by
   refine ⟨?_, rfl⟩
-  cases w <;> simp [isNetworkChange, reasonOf, ExcType.isSSL, h]
+  cases w <;> simp [isNetworkChange, reasonOf]
 
 /-- The four, with their Linux messages (`os.strerror`). -/
 def netChangeErrors : List OsErr :=
@@ -574,14 +588,85 @@ theorem failed_run_ends_cleanly (x : Option Err) (h : x = some .unreachable ∨ 
     headless (runEndOf x) = ⟨some "error", true, 1⟩ := by
   rcases h with h | h | h <;> simp [h, runEndOf, headless]
 
-/-- "No network error escapes as a crash." An `http.client.IncompleteRead` (the server closed
-the connection before the body it announced was sent) or a `BadStatusLine` is not an `OSError`:
-`_post_once` does not catch it, `stream` catches it only to fall back to that same `_post_once`,
-and it reaches the adapter as a traceback, with no `error` line. -/
-@[dr_refutes "DR-082.c8" 42]
-theorem protocol_error_escapes :
-    post (fun _ => .failRead .protocol) true = ⟨some .crash, [], 1, true⟩ ∧
-    stream true (.failRead .protocol) (fun _ => .failRead .protocol) = some .crash ∧
-    headless (runEndOf (some .crash)) = ⟨none, true, 1⟩ := by decide +kernel
+/-- No attempt is classified as a crash: every failure is retried or ends in AutoSE's own error. -/
+theorem classifyOnce_no_crash (r : Bool) (f : Failure) :
+    classifyOnce r f ≠ .fail .crash ∧ classifyOnce r f ≠ .transient .crash := by
+  cases f with
+  | http code hints =>
+    simp only [classifyOnce]
+    by_cases h1 : code ∈ transientCodes <;> simp only [h1, ite_true, ite_false]
+    · simp
+    · by_cases h2 : classifyOpenAI code hints = .contextOverflow <;> simp [h2]
+  | os e w => simp only [classifyOnce]; cases isTransient r e w <;> simp
+  | protocol d m => simp only [classifyOnce]; cases protocolTransient d m <;> simp
+  | badJson => simp [classifyOnce]
+
+theorem postGo_no_crash (o : Nat → Attempt) (ds : List (Option Nat)) :
+    ∀ (i : Nat) (r : Bool), none ∈ ds → (postGo o ds i r).result ≠ some .crash := by
+  induction ds with
+  | nil => intro i r h; simp at h
+  | cons d ds ih =>
+    intro i r hn
+    rw [postGo_cons]
+    have hc : ∀ a, (postOnce r a).1 ≠ .fail .crash ∧ (postOnce r a).1 ≠ .transient .crash := by
+      intro a; cases a with
+      | ok => simp [postOnce]
+      | failOpen f => exact classifyOnce_no_crash r f
+      | failRead f => exact classifyOnce_no_crash true f
+    have h := hc (o i)
+    generalize postOnce r (o i) = p at h
+    rcases p with ⟨once, r'⟩
+    cases once with
+    | ok => simp
+    | fail e => simp only at h ⊢; intro he; cases he; exact h.1 rfl
+    | transient fin =>
+      cases d with
+      | none => simp only at h ⊢; intro he; cases he; exact h.2 rfl
+      | some s =>
+        have : none ∈ ds := by simpa using hn
+        simpa using ih (i + 1) r' this
+
+/-- "No network error escapes as a crash." Whatever each attempt does (an HTTP error, an
+`OSError` raw or wrapped, a protocol error such as `IncompleteRead` or `BadStatusLine`, a body
+that is not JSON), `complete` and `stream` end in a response or in AutoSE's own error, which a
+headless run reports with an `error` line. Before #42 a protocol error reached the adapter as a
+traceback; a body cut short (`IncompleteRead`) is now retried as the dropped connection it is. -/
+@[dr_claim "DR-082.c8"]
+theorem no_network_error_escapes (o : Nat → Attempt) (r : Bool) (first : Attempt) :
+    (post o r).result ≠ some .crash ∧ stream r first o ≠ some .crash ∧
+    (∀ x : Option Err, x ≠ some .crash → (headless (runEndOf x)).lastLine.isSome) := by
+  have hp : ∀ r, (post o r).result ≠ some .crash := fun r =>
+    postGo_no_crash o schedule 0 r (by simp [schedule])
+  refine ⟨hp r, ?_, ?_⟩
+  · cases first with
+    | ok => simp [stream]
+    | failOpen f | failRead f =>
+      cases f with
+      | http code hints => simp only [stream, streamFail]; split <;> simp [hp]
+      | os e w => simp only [stream, streamFail]; split <;> simp [hp]
+      | protocol d m => simp only [stream, streamFail]; split <;> simp [hp]
+      | badJson => simp [stream, streamFail]
+  · intro x hx
+    rcases x with _ | e
+    · simp [runEndOf, headless]
+    · cases e <;> simp_all [runEndOf, headless]
+
+/-- A body cut short is retried like a reset; a protocol error with nothing to say it was a drop
+fails at once with AutoSE's own error (#42). -/
+@[dr_claim "DR-082.c9"]
+theorem protocol_errors_classified (o : Nat → Attempt) (r : Bool) (m : String) :
+    (o 0 = .failOpen (.protocol true m) →
+      (post o r).sleeps.head? = some 5 ∧ 2 ≤ (post o r).attempts) ∧
+    (textHits m = false → o 0 = .failOpen (.protocol false m) →
+      post o r = ⟨some .unreachable, [], 1, r⟩) := by
+  refine ⟨fun h0 => ?_, fun ht h0 => ?_⟩
+  · exact transient_is_retried o r _ .unreachable h0 (by simp [classifyOnce, protocolTransient])
+  · exact fails_at_once o r _ _ h0 (by simp [classifyOnce, protocolTransient, ht])
+
+theorem incomplete_read_retried :
+    post (fun i => if i = 0 then .failRead (.protocol true "IncompleteRead(2 bytes read, 8 more expected)") else .ok) true
+      = ⟨none, [5], 2, true⟩ ∧
+    post (fun _ => .failOpen (.protocol false "garbage")) false = ⟨some .unreachable, [], 1, false⟩ := by
+  decide +kernel
 
 end AutoSE.Providers.Network
