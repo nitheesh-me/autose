@@ -41,13 +41,36 @@ description: Use when filing or updating a GitHub issue (or discussion) on nithe
 1. **What the claim says**: each claim quoted, with its ID.
 2. **What the code does**: a permalink at the `main` commit that was modelled, and one
    paragraph.
-3. **The DR-vs-code figure**: the lanes figure (what the DR says, the input, what the code
-   does). No Mermaid blocks: the person prefers the Typst figures.
+3. **The DR-vs-code image** (see below). No Mermaid blocks: the person prefers the Typst figures.
 4. **What a user sees**: the annotated screenshot, or "No visible effect: <why>".
 5. **Reproduce**: a few lines of Python, with the output they really print.
 6. **How it was found**: the Lean theorem permalink, plus the regression test link.
 7. **Possible fix**: one or two sentences, or numbered options with a recommendation when the
    choice is the person's.
+
+### The DR-vs-code image
+
+The image of the *difference* between what a Decision Record (or a docstring contract) says
+and what the code does. A reader should see from it alone what the claim promises, the input
+that breaks it, and what happens instead.
+
+**What it must contain** (the `lanes(...)` function in `spec/figures/issues/_style.typ` lays it
+out):
+
+- `title`: the behaviour, in a few words (`Fitting drops this turn's tool results`);
+- `claim`: the claim, quoted from `spec/claims/*.toml` or shortened faithfully, with its ID in
+  the issue text next to it;
+- `input`: the concrete input that triggers it (the same one as the reproduction);
+- `expected`: what the claim requires, step by step;
+- `actual`: what the code does, step by step, ending in the visible failure.
+
+Keep the steps short and parallel, so that `expected` and `actual` can be read side by side and
+the step where they part is obvious. Every `actual` step must be what the reproduction really
+shows.
+
+**How to make it:** copy any `spec/figures/issues/<name>.typ` and change its fields, then
+render and look at it (step 3 above). When the fix lands, its PR draws the matching
+before/after image (see the `open-verified-pr` skill); the issue keeps its own.
 
 ### A finding the model did not make
 

@@ -54,24 +54,52 @@ model for this order. The last item, "Independent review agent says check OK", s
 No Mermaid. Tables for comparisons; diagrams only where they show what a table cannot.
 Every number and every statement must be true against the code; the review checks them.
 
-## The DR-vs-code figure
+## The DR-vs-code image
 
-Every PR that changes code or a Decision Record has one, placed right after the Summary. It shows what the Decision Records require
-and what the code did with a concrete input, before and after the PR.
+Every PR that changes code or a Decision Record has one, placed right after the Summary, under
+the heading "What the DR says, and what the code did and now does". It is the image of the
+*difference*: what the Decision Records require, set against what the code did with the same
+inputs before the PR and what it does after. A reviewer should see from it alone what was
+wrong and what changed, without reading the diff.
+
+**What it must contain, top to bottom:**
+
+1. A title naming the behaviour and the issue (`… (\#14)`), and one line naming the code
+   (functions or files).
+2. **What the Decision Records say**, in a blue box: each claim's ID and its quote, copied
+   **verbatim** from `spec/claims/*.toml`. Use the claim the issue refuted and any claim the PR
+   adds or amends. If a pronoun in a quote is unclear on its own, gloss it in the label
+   (`DR-079.c1 ("one" = a context overflow)`), never inside the quote.
+3. **One row per concrete input**, with three columns:
+   - *Input*: a real value or situation (`max_history_exchanges: -1`, "Stop during spark's
+     answer"), not a category;
+   - *Before: what the code did*, in **red** when it broke the claim;
+   - *After: this PR*, in **green** when it now meets it.
+   Cases that did not change are **grey**, both sides, and at least one is shown, so the reader
+   sees what the PR leaves alone. Every "before" cell must be true of `verified-se` and every
+   "after" cell of the branch: take them from the behaviour table and the tests, and run them
+   when in doubt.
+4. Optionally, one muted note line (a related PR, a follow-up issue, what is not covered).
+
+**How to make it:**
 
 - Template: `~/autose-research/tools/drflow.typ`; example `drflow-example.typ` next to it.
   Typst only imports from the figure's own folder, so **copy `drflow.typ` next to the figure**
-  and start it with `#import "drflow.typ": drflow`.
+  and start it with `#import "drflow.typ": drflow`. Call
   `drflow(title:, sub:, claims: ((id, quote), …), cases: ((input, (kind, before), (kind, after)), …), note:)`,
   with `kind` one of `bad` (red), `good` (green), `same` (grey).
-- Copy each quote **verbatim** from `spec/claims/*.toml` (the template renders its Markdown).
-- Each case is a concrete input. Include at least one unchanged case.
+- For a change about *which* things are kept, sent or ordered, draw a row of boxes per version
+  instead: the input, then Before, then After, each box pinned (blue), kept (green) or dropped
+  (red, struck through), with the same claim box on top (see `~/autose-upload/pr-10/fit-flow.typ`).
 - Write `\#N` for an issue number inside a content block, or Typst reads it as code.
-- For a change that is about *which* things are kept, sent or ordered, a row of boxes per
-  version can say more (see `~/autose-upload/pr-10/fit-flow.typ`).
 - Keep the source and the PNG in `~/autose-upload/pr-<issue>/`, named by the issue the PR fixes
-  (as `pr-10/` for #10). Render with `typst compile X.typ X.png --ppi 170` there (the snap `typst`
-  cannot use `/tmp`), then **open the PNG and look at it** before uploading.
+  (as `pr-10/` for #10). Render with `typst compile X.typ X.png --ppi 170` there (the snap
+  `typst` cannot use `/tmp`).
+
+**Before uploading, open the PNG and check:** the quotes are whole and rendered (no raw
+backticks or `**`); every `#N` shows its `#`; no box is squashed to a narrow column; the colours
+mean what the legend and the rules say; nothing in it contradicts the description. Then upload it
+as described in "Uploading images", with alt text that states the difference in one sentence.
 
 ## Screenshots: the real app, annotated
 
