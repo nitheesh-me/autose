@@ -20,7 +20,7 @@ from logic.inference.openai_compatible import OpenAICompatibleChatModel
 from logic.inference.settings import InferenceSettings
 
 #: Where each finding is reported (an issue, or a private security advisory).
-REPORTS: dict[int, str] = {}
+REPORTS: dict[int, str] = {1: 'nitheesh-me/autose#68', 2: 'nitheesh-me/autose#69', 3: 'nitheesh-me/autose#70'}
 
 
 def finding(n: int):

@@ -69,7 +69,7 @@ inside the workspace, that is the path used." The code decides "lies inside" lex
 the workspace `/home/me/proj`, but its lexical parents do not include the root, so the path is
 read as relative: a nested `home/me/proj/a.py` under the workspace, the copy the rule exists to
 avoid. -/
-@[dr_refutes "DR-084.c1" 0]
+@[dr_refutes "DR-084.c1" 68]
 theorem rooted_path_with_dots_nested :
     let p := "home/me/x/../proj/a.py".toList
     proj.isPrefixOf (normAbs (pathParts p)) = true ∧
@@ -133,7 +133,7 @@ def checksRepetition (provider : String) : Bool :=
 OpenAI-compatible reader checks. `OllamaChatModel` overrides `stream` with Ollama's native
 `/api/chat` reader, which has no such check, so on `ollama`, the default provider, and on
 `ollama-cloud` a runaway reply runs to the output cap. -/
-@[dr_refutes "DR-084.c2" 0]
+@[dr_refutes "DR-084.c2" 69]
 theorem ollama_stream_not_checked :
     Providers.Config.defaultProvider = "ollama" ∧ checksRepetition "ollama" = false ∧
       checksRepetition "ollama-cloud" = false ∧ checksRepetition "vllm" = true := by
@@ -178,7 +178,7 @@ def onMachine (first : List Char) : Bool := machineNames.contains first
 only what lands outside the workspace." A word starting with `~` is refused without being
 resolved, so a path into a workspace under the home directory is refused although it lands
 inside: in the workspace `/home/me/proj`, `cat ~/proj/notes.txt`. -/
-@[dr_refutes "DR-084.c6" 0]
+@[dr_refutes "DR-084.c6" 70]
 theorem home_path_inside_refused :
     landsInside (some proj) (comps "home/me" ++ splitSlash "proj/notes.txt".toList) = true ∧
     refuse false onMachine (some proj) proj ["cat", "~/proj/notes.txt"] = some .home := by

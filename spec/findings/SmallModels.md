@@ -5,7 +5,7 @@ DR-083. Repros: `tests/model/test_findings_small_models.py` (strict xfail, reaso
 `model finding, SmallModels-<n>`). Differential tests:
 `tests/model/test_differential_small_models.py`.
 
-## SmallModels-1: a slash-less workspace path with `..` still becomes a nested copy
+## SmallModels-1: a slash-less workspace path with `..` still becomes a nested copy, #68
 
 - Claim: DR-084.c1, "When no file or folder of that name exists and the path with `/` in front
   lies inside the workspace, that is the path used."
@@ -22,7 +22,7 @@ DR-083. Repros: `tests/model/test_findings_small_models.py` (strict xfail, reaso
 - Security: no. Every result is still confined (`resolve_confined`).
 - Fix: compare the normalised path (`os.path.normpath`) with the root.
 
-## SmallModels-2: Ollama's reader never stops a reply that repeats itself
+## SmallModels-2: Ollama's reader never stops a reply that repeats itself, #69
 
 - Claim: DR-084.c2, "A streamed reply that keeps repeating itself is stopped."
 - Code: the check is in `OpenAICompatibleChatModel.stream`
@@ -39,7 +39,7 @@ DR-083. Repros: `tests/model/test_findings_small_models.py` (strict xfail, reaso
 - Fix: move `repeating()` into a helper both accumulators share, and call it from
   `OllamaChatModel.stream`; or narrow DR-084's sentence to the OpenAI-compatible reader.
 
-## SmallModels-3: a `~` path into the workspace is refused
+## SmallModels-3: a `~` path into the workspace is refused, #70
 
 - Claim: DR-084.c6, "… resolves those that start with `/`, `~` or `..`, or follow `cd`, and
   refuses only what lands outside the workspace."

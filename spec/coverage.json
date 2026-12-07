@@ -9262,7 +9262,7 @@
       "refuted_by": [
         {
           "decl": "AutoSE.SmallModels.rooted_path_with_dots_nested",
-          "issue": null
+          "issue": 68
         }
       ],
       "reason": ""
@@ -9282,7 +9282,7 @@
       "refuted_by": [
         {
           "decl": "AutoSE.SmallModels.ollama_stream_not_checked",
-          "issue": null
+          "issue": 69
         }
       ],
       "reason": ""
@@ -9349,7 +9349,7 @@
       "refuted_by": [
         {
           "decl": "AutoSE.SmallModels.home_path_inside_refused",
-          "issue": null
+          "issue": 70
         }
       ],
       "reason": ""
