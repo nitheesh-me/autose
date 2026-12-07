@@ -9011,7 +9011,7 @@
       "dr": "DR-079",
       "kind": "liveness",
       "status": "out-of-scope",
-      "quote": "Its `stream` handles a failure as the OpenAI-compatible `stream` does: a transient status or a dropped connection falls back to the retried non-streaming request, and any other network error ends the run with `InferenceTimeoutError`.",
+      "quote": "Its `stream` handles a failure as the OpenAI-compatible `stream` does: a transient status, a dropped connection or an HTTP protocol error falls back to the retried non-streaming request, and any other network error ends the run with `InferenceTimeoutError`.",
       "python": [],
       "proved_by": [],
       "refuted_by": [],

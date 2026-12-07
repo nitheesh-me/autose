@@ -130,9 +130,10 @@ class OllamaChatModel(OpenAICompatibleChatModel):
                         streamed = True
                         yield StreamChunk(content=content, reasoning=reasoning)
         # The same handling as the OpenAI-compatible stream (DR-078, DR-079,
-        # DR-082): a rate limit, a gateway error or a dropped connection falls
-        # back to the retried non-streaming request, and any other network
-        # error ends the run with AutoSE's own error, not a traceback (#13).
+        # DR-082): a rate limit, a gateway error, a dropped connection or an
+        # HTTP protocol error falls back to the retried non-streaming request,
+        # and any other network error ends the run with AutoSE's own error,
+        # not a traceback (#13).
         except urllib.error.HTTPError as exc:
             if exc.code not in _TRANSIENT_HTTP_CODES:
                 self._raise_for_http_error(exc)

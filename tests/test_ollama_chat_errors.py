@@ -2,9 +2,9 @@
 
 `OllamaChatModel` inherits `complete` (and so the retried `_post`) from the
 OpenAI-compatible client but has its own `stream`. These check that its stream
-handles failures the same way: a rate limit, a gateway error or a dropped
-connection falls back to the retried non-streaming request; anything else ends
-with AutoSE's own error; and only a refused request can be a context overflow.
+handles failures the same way: a rate limit, a gateway error, a dropped
+connection or an HTTP protocol error falls back to the retried non-streaming
+request; anything else ends with AutoSE's own error; and only a refused request can be a context overflow.
 """
 
 from __future__ import annotations

@@ -69,7 +69,7 @@ python = ["logic.inference.ollama_chat.OllamaChatModel._raise_for_http_error", "
 
 [[claim]]
 id = "DR-079.c9"
-quote = "Its `stream` handles a failure as the OpenAI-compatible `stream` does: a transient status or a dropped connection falls back to the retried non-streaming request, and any other network error ends the run with `InferenceTimeoutError`."
+quote = "Its `stream` handles a failure as the OpenAI-compatible `stream` does: a transient status, a dropped connection or an HTTP protocol error falls back to the retried non-streaming request, and any other network error ends the run with `InferenceTimeoutError`."
 kind = "liveness"
 scope = "out-of-scope"
 reason = "Ollama's NDJSON stream is not in the model; tests/test_ollama_chat_errors.py checks each case against the shared handling the model proves for the OpenAI-compatible stream (DR-078, DR-082)."
