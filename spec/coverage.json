@@ -4,8 +4,8 @@
     "in_scope": 532,
     "by_status": {
       "out-of-scope": 82,
-      "proved": 441,
-      "refuted": 70,
+      "proved": 444,
+      "refuted": 67,
       "unmodelled": 21
     },
     "settled_pct": 96.1,
@@ -106,8 +106,8 @@
       "unmodelled": 1
     },
     "DR-005": {
-      "proved": 3,
-      "refuted": 2
+      "proved": 4,
+      "refuted": 1
     },
     "DR-006": {
       "out-of-scope": 3
@@ -155,8 +155,8 @@
       "refuted": 2
     },
     "DR-017": {
-      "proved": 10,
-      "refuted": 3
+      "proved": 12,
+      "refuted": 1
     },
     "DR-019": {
       "proved": 5,
@@ -857,19 +857,16 @@
       "id": "DR-005.c3",
       "dr": "DR-005",
       "kind": "safety",
-      "status": "refuted",
+      "status": "proved",
       "quote": "The runner independently parses the verification stage's ledger and overrides a claimed pass into a loopback (with the specific unmet requirement IDs surfaced as feedback) if any requirement is missing, unverified, or marked failed.",
       "python": [
         "logic.workflows.verdict.derive_verdict",
         "logic.requirements.unverified_ids"
       ],
-      "proved_by": [],
-      "refuted_by": [
-        {
-          "decl": "AutoSE.claimed_pass_text_hides_unmet",
-          "issue": 1
-        }
+      "proved_by": [
+        "AutoSE.unmet_feedback_names_ids"
       ],
+      "refuted_by": [],
       "reason": ""
     },
     {
@@ -1935,20 +1932,17 @@
       "id": "DR-017.c8",
       "dr": "DR-017",
       "kind": "safety",
-      "status": "refuted",
+      "status": "proved",
       "quote": "**Any requirement not `Verified`** → loopback, naming the specific unmet IDs, regardless of what the line says. A claimed pass here is recorded as *overridden*",
       "python": [
         "logic.workflows.verdict.derive_verdict",
         "logic.workflows.verdict.Verdict",
         "logic.requirements.unverified_ids"
       ],
-      "proved_by": [],
-      "refuted_by": [
-        {
-          "decl": "AutoSE.claimed_pass_text_hides_unmet",
-          "issue": 1
-        }
+      "proved_by": [
+        "AutoSE.unmet_feedback_names_ids"
       ],
+      "refuted_by": [],
       "reason": ""
     },
     {
@@ -2021,18 +2015,15 @@
       "id": "DR-017.c13",
       "dr": "DR-017",
       "kind": "safety",
-      "status": "refuted",
+      "status": "proved",
       "quote": "The runner reads a single `VERDICT: PASS` / `VERDICT: FAIL <stage> — <reason>` line",
       "python": [
         "logic.workflows.verdict._read_verdict_line"
       ],
-      "proved_by": [],
-      "refuted_by": [
-        {
-          "decl": "AutoSE.prose_word_picks_target",
-          "issue": 2
-        }
+      "proved_by": [
+        "AutoSE.target_from_slot_only"
       ],
+      "refuted_by": [],
       "reason": ""
     },
     {

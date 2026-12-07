@@ -30,7 +30,7 @@ def stageName : Stage → String
 
 def feedbackJson : Feedback → Json
   | .stated ws => Json.mkObj [("stated", toJson ws)]
-  | .unmetIds ids => Json.mkObj [("unmet_ids", toJson ids)]
+  | .unmetIds ids said => Json.mkObj [("unmet_ids", toJson ids), ("said", toJson said)]
   | .rejected => "rejected"
   | .noVerdictLine => "no_verdict_line"
 
