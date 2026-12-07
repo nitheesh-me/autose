@@ -92,11 +92,13 @@ wrong and what changed, without reading the diff.
   (red, struck through), with the same claim box on top (see `~/autose-upload/pr-10/fit-flow.typ`).
 - Write `\#N` for an issue number inside a content block, or Typst reads it as code.
 - The template reads each quote as **Typst markup** (so Markdown backticks and `**` render).
-  Escape the characters markup gives a meaning to, or they vanish or break the build: write
-  `\\<`, `\\$`, `\\#`, `\\@`, `\\~` (a bare `~` becomes a space), `\\/` for each `/` of a
-  `//` (which starts a comment and drops the rest), and `\\_` or `\\*` when not paired, inside the
-  quote string. A placeholder such as `<requirement>` otherwise disappears without an error.
-  Because the quote is a Typst string, a `"` in it is written `\"` and a `\` is written `\\\\`.
+  Outside backtick spans, escape the characters markup gives a meaning to, or they vanish or
+  break the build: write `\\<`, `\\$`, `\\#`, `\\@`, `\\~` (a bare `~` becomes a space),
+  `\\/` for each `/` of a `//` or `/*` (both start a comment and drop the rest), and `\\_` or
+  `\\*` when not paired. A placeholder such as `<requirement>` otherwise disappears without an
+  error. **Inside a backtick span** the text is raw, so write it as it is: an escape there would
+  show its backslash. In both places the quote is a Typst string, so a `"` is written `\"` and a
+  `\` is written `\\\\` outside a span, `\\` inside one.
   The words stay verbatim; only the escapes are added. Still compare the rendered quote with
   the TOML when you look at the PNG.
 - Keep the source and the PNG in `~/autose-upload/pr-<issue>/`, named by the issue the PR fixes
