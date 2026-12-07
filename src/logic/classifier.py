@@ -119,7 +119,10 @@ class TaskClassifier:
             reserved_output_tokens=self._max_output_tokens,
         )
         self._reasoning_effort = tuning.reasoning_effort or None
-        self._max_history_messages = max(0, tuning.max_history_messages)
+        # DR-030: -1 sends the whole history; 0 is taken literally and sends none.
+        self._max_history_messages = count_limit(
+            tuning.max_history_messages, minimum=0
+        )
         self._prompt_overrides = prompt_overrides
 
     def classify(
@@ -131,7 +134,9 @@ class TaskClassifier:
 
         try:
             messages = [{"role": "system", "content": self._system_prompt()}]
-            if history:
+            if history and self._max_history_messages is None:
+                messages.extend(history)
+            elif history and self._max_history_messages:
                 messages.extend(history[-self._max_history_messages :])
             messages.append(
                 {

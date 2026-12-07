@@ -365,7 +365,7 @@ class ContextBudget:
         if self.context_limit is None:
             # No declared limit: fall back to a fixed round cap, which bounds
             # growth without pretending to know where the real ceiling is.
-            prepared = self._prune_rounds(messages)
+            prepared = self._prune_rounds(messages, request_index)
             return PreparedRequest(
                 messages=prepared,
                 metrics=self._metrics(
@@ -459,47 +459,19 @@ class ContextBudget:
                 "user turn that could be preserved."
             )
 
-        if request_index not in user_indices:
-            request_index = user_indices[0]
-        latest_index = user_indices[-1]
-        request = messages[request_index]
-        # The turn being responded to, when it is not the request itself.
-        latest = [messages[latest_index]] if latest_index != request_index else []
+        request, latest, groups = self._anchored_groups(
+            messages, system, user_indices, request_index
+        )
         if self.estimate(system + [request] + latest) > message_budget:
             raise ContextBudgetError(
                 "The system prompt and current stage input alone exceed the "
                 f"available message budget ({message_budget} estimated tokens). "
                 "Reduce the stage input or configure a larger context_limit."
             )
-
-        # Optional groups in transcript order, each tagged with where it goes
-        # back: before the request (projected history), between the request
-        # and the latest turn, or after the latest turn.
-        between_end = latest_index if latest else len(messages)
-        groups: list[tuple[int, list[dict]]] = [
-            (0, group)
-            for group in self._history_groups(messages[len(system) : request_index])
-        ]
-        groups += [
-            (1, group)
-            for group in self._assistant_groups(
-                messages[request_index + 1 : between_end]
-            )
-        ]
-        if latest:
-            groups += [
-                (2, group)
-                for group in self._assistant_groups(messages[latest_index + 1 :])
-            ]
         noticed = _prepend_notice(request, _OMISSION_NOTICE)
 
-        def assemble(
-            kept: list[tuple[int, list[dict]]], anchor: dict
-        ) -> list[dict]:
-            def part(where: int) -> list[dict]:
-                return [m for place, group in kept if place == where for m in group]
-
-            return system + part(0) + [anchor] + part(1) + latest + part(2)
+        def assemble(kept: list[tuple[int, list[dict]]], anchor: dict) -> list[dict]:
+            return self._assemble(system, kept, anchor, latest)
 
         # Keep the previous cut while it still fits, so this request starts
         # exactly like the last one did.
@@ -528,6 +500,54 @@ class ContextBudget:
             if self.estimate(with_notice) <= message_budget:
                 return with_notice
         return assemble(kept, request)
+
+    def _anchored_groups(
+        self,
+        messages: list[dict],
+        system: list[dict],
+        user_indices: list[int],
+        request_index: int | None,
+    ) -> tuple[dict, list[dict], list[tuple[int, list[dict]]]]:
+        """The request, the latest user turn (when it is another message), and
+        the optional groups in transcript order, each tagged with where it goes
+        back: 0 before the request (projected history), 1 between the request
+        and the latest turn, 2 after the latest turn."""
+        if request_index not in user_indices:
+            request_index = user_indices[0]
+        latest_index = user_indices[-1]
+        request = messages[request_index]
+        latest = [messages[latest_index]] if latest_index != request_index else []
+        between_end = latest_index if latest else len(messages)
+        groups: list[tuple[int, list[dict]]] = [
+            (0, group)
+            for group in self._history_groups(messages[len(system) : request_index])
+        ]
+        groups += [
+            (1, group)
+            for group in self._assistant_groups(
+                messages[request_index + 1 : between_end]
+            )
+        ]
+        if latest:
+            groups += [
+                (2, group)
+                for group in self._assistant_groups(messages[latest_index + 1 :])
+            ]
+        return request, latest, groups
+
+    @staticmethod
+    def _assemble(
+        system: list[dict],
+        kept: list[tuple[int, list[dict]]],
+        anchor: dict,
+        latest: list[dict],
+    ) -> list[dict]:
+        """Put the kept groups back where they came from, around the anchors."""
+
+        def part(where: int) -> list[dict]:
+            return [m for place, group in kept if place == where for m in group]
+
+        return system + part(0) + [anchor] + part(1) + latest + part(2)
 
     @staticmethod
     def _history_groups(messages: list[dict]) -> list[list[dict]]:
@@ -570,40 +590,50 @@ class ContextBudget:
             groups.append(current)
         return groups
 
-    def _prune_rounds(self, messages: list[dict]) -> list[dict]:
-        """Cap history at ``max_history_rounds`` when no token limit is known."""
+    def _prune_rounds(
+        self, messages: list[dict], request_index: int | None = None
+    ) -> list[dict]:
+        """Cap history at ``max_history_rounds`` when no token limit is known.
+
+        The same anchors as :meth:`_fit`: the system prompt, the request and
+        the latest user turn are always kept, and the newest optional groups
+        are kept, oldest (projected session history) dropped first (#10).
+        """
         if self.max_history_rounds is None or len(messages) <= 1:
             return list(messages)
 
-        head, tail = messages[:1], messages[1:]
-        rounds: list[list[dict]] = []
-        current: list[dict] = []
-        for message in tail:
-            if message.get("role") in ("assistant", "user"):
-                if current:
-                    rounds.append(current)
-                current = [message]
-            else:
-                current.append(message)
-        if current:
-            rounds.append(current)
+        system = (
+            messages[:1] if messages and messages[0].get("role") == "system" else []
+        )
+        user_indices = [
+            index
+            for index, message in enumerate(messages)
+            if message.get("role") == "user"
+        ]
+        if not user_indices:
+            # Nothing to anchor on: keep the newest rounds after the system prompt.
+            rounds = self._assistant_groups(messages[len(system) :])
+            if len(rounds) <= self.max_history_rounds:
+                return list(messages)
+            newest = rounds[-self.max_history_rounds :]
+            return system + [m for group in newest for m in group]
 
-        if len(rounds) <= self.max_history_rounds:
+        request, latest, groups = self._anchored_groups(
+            messages, system, user_indices, request_index
+        )
+        if len(groups) <= self.max_history_rounds:
             return list(messages)
 
-        dropped = len(rounds) - self.max_history_rounds
-        kept = rounds[-self.max_history_rounds :]
+        dropped = len(groups) - self.max_history_rounds
+        kept = groups[dropped:]
         notice = (
             f"[{dropped} earlier conversation round(s) were dropped to stay within "
             "the context window. Rely on information gathered in the remaining "
             "rounds.]"
         )
-        kept_messages = [message for group in kept for message in group]
-        if kept_messages and kept_messages[0].get("role") == "user":
-            kept_messages = [_prepend_notice(kept_messages[0], notice), *kept_messages[1:]]
-        else:
-            kept_messages = [{"role": "user", "content": notice}, *kept_messages]
-        return head + kept_messages
+        return self._assemble(
+            system, kept, _prepend_notice(request, notice), latest
+        )
 
     # -- diagnostics ---------------------------------------------------
 

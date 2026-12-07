@@ -458,3 +458,33 @@ def test_without_a_request_index_the_first_user_turn_is_still_the_request():
     assert "old question" in kept[1]
     assert "current request" in kept
     assert kept[-1] == "small result"
+
+
+def test_without_a_window_the_round_cap_never_drops_the_request():
+    """No declared window: `_prune_rounds` keeps the newest rounds, but the
+    request and the latest user turn are pinned as `_fit` pins them (#10)."""
+    history = [
+        {"role": "user", "content": "old question"},
+        {"role": "assistant", "content": "old answer"},
+    ]
+    rounds = []
+    for i in range(30):
+        rounds += [
+            {"role": "assistant", "content": "", "tool_calls": [{"id": str(i)}]},
+            {"role": "tool", "content": f"result {i}", "tool_call_id": str(i)},
+        ]
+    messages = [{"role": "system", "content": "sys"}, *history,
+                {"role": "user", "content": "current request"}, *rounds]
+    budget = ContextBudget(context_limit=None, max_history_rounds=5)
+    kept = _contents(budget.prepare(messages, request_index=3).messages)
+    assert kept[0] == "sys"
+    assert kept[1].endswith("current request")
+    assert "were dropped to stay within" in kept[1]
+    assert [k for k in kept if k.startswith("result")] == [f"result {i}" for i in range(25, 30)]
+    assert not any(k.startswith("old ") for k in kept)
+
+
+def test_without_a_window_a_short_transcript_is_untouched():
+    messages = _follow_up()
+    budget = ContextBudget(context_limit=None, max_history_rounds=20)
+    assert budget.prepare(messages, request_index=3).messages == messages
