@@ -211,3 +211,30 @@ def test_a_long_label_line_is_read_in_linear_time():
 def test_punctuation_left_after_the_slot_is_not_quoted_as_what_the_validator_said(line):
     verdict = derive_verdict(line, _reqs("Verified", "Failed"))
     assert verdict.feedback == "These requirements are not verified: R2."
+
+
+@pytest.mark.parametrize(
+    "line",
+    ["VERDICT: PASS — plan looks good", "VERDICT: PASS — design matches all requirements"],
+)
+def test_a_pass_line_has_no_stage_slot(line):
+    verdict = derive_verdict(line, _reqs("Verified", "Failed"), available_targets=("design", "plan", "execute"))
+    assert verdict.target == "execute"
+    assert verdict.feedback.endswith("The validator said: " + line.removeprefix("VERDICT: PASS — "))
+
+
+@pytest.mark.parametrize(
+    ("line", "reason"),
+    [
+        ("VERDICT: FAIL .NET build breaks", ".NET build breaks"),
+        ("VERDICT: FAIL execute .gitignore is missing", ".gitignore is missing"),
+        ("VERDICT: FAIL execute; .env committed", ".env committed"),
+        ("VERDICT: FAIL |x| > 1 for negative inputs", "|x| > 1 for negative inputs"),
+        ("VERDICT: FAIL plan.md is incomplete", "plan.md is incomplete"),
+        ("VERDICT: FAIL execute.py crashes", "execute.py crashes"),
+    ],
+)
+def test_the_reason_keeps_its_first_character(line, reason):
+    verdict = derive_verdict(line, _reqs("Verified"))
+    assert verdict.target == "execute"
+    assert verdict.feedback == reason

@@ -39,14 +39,19 @@ _VERDICT_LINE = re.compile(
 #: before the word is skipped, as long as it is not a word itself: markdown,
 #: quotes, brackets, arrows, dashes, colons (``FAIL **plan**``, ``FAIL “plan”``,
 #: ``FAIL → plan``, ``FAIL: plan``). So is a ``stage`` or ``target`` label
-#: (``FAIL **Stage:** plan``). The stage must be the whole word: ``plan_parser``
-#: and ``planning`` are not a stage. Closing marks right after it are part of
-#: the slot (``“plan”``, ``**plan**``); ``plan's`` keeps its ``'s``.
+#: (``FAIL **Stage:** plan``). The stage must be the whole word: ``plan_parser``,
+#: ``planning``, ``plan.md`` and ``execute.py`` are not a stage. Closing marks
+#: right after it are part of the slot (``“plan”``, ``**plan**``); ``plan's``
+#: keeps its ``'s``. A PASS line has no slot.
 _TARGET = re.compile(
-    r"^\W*(?:(?:stage|target)\b\W*)?(design|plan|execute)(?!\w)"
+    r"^\W*(?:(?:stage|target)\b\W*)?(design|plan|execute)(?!\w|[./]\w)"
     r"(?:[*`\"')\]}>~“”‘’»›]+(?!\w))?",
     re.IGNORECASE,
 )
+#: Separators between the slot and the reason: spaces, dashes and colons, and a
+#: full stop, comma, semicolon or bar only when a space follows it, so the
+#: validator's ``.gitignore`` or ``|x|`` keeps its first character.
+_LEAD = re.compile(r"^(?:[\s—–\-:]|[.,;|](?=\s|$))+")
 #: Whether the validator's leftover text says anything (not just punctuation).
 _SAYS_SOMETHING = re.compile(r"\w")
 
@@ -152,10 +157,12 @@ def _read_verdict_line(report: str) -> tuple[bool | None, str, str]:
     match = matches[-1]
     passed = match.group("outcome").upper() == "PASS"
     rest = match.group("rest").strip()
-    target_match = _TARGET.match(rest)
+    # Only a FAIL line has a stage slot (DR-017: ``VERDICT: PASS`` /
+    # ``VERDICT: FAIL <stage> — <reason>``); after PASS every word is prose.
+    target_match = None if passed else _TARGET.match(rest)
     target = target_match.group(1).lower() if target_match else ""
     feedback = rest[target_match.end() :] if target_match else rest
-    return passed, target, feedback.lstrip(" —–-:.,;|").strip()
+    return passed, target, _LEAD.sub("", feedback).strip()
 
 
 def _resolve_target(stated: str, available: Sequence[str]) -> str:

@@ -54,15 +54,17 @@ def targetWord (w : Word) : Option Stage :=
   | _ => none
 
 /-- `_read_verdict_line` on the last `VERDICT:` line: `(claimed_pass, target, feedback)`.
-`none` means there was no verdict line. -/
+`none` means there was no verdict line. Only a `FAIL` line has a stage slot: after `PASS`
+every word is what the validator said. -/
 @[py_mirror "logic.workflows.verdict._read_verdict_line"]
 def readVerdictLine : Option (Bool × List Word) → Option Bool × Option Stage × List Word
   | none => (none, none, [])
-  | some (passed, []) => (some passed, none, [])
-  | some (passed, w :: ws) =>
+  | some (true, ws) => (some true, none, ws)
+  | some (false, []) => (some false, none, [])
+  | some (false, w :: ws) =>
     match targetWord w with
-    | some s => (some passed, some s, ws)
-    | none => (some passed, none, w :: ws)
+    | some s => (some false, some s, ws)
+    | none => (some false, none, w :: ws)
 
 /-- `_resolve_target`: the stated stage if the workflow has it, else `execute` if present,
 else the first available stage. -/
@@ -154,13 +156,18 @@ theorem unmet_feedback_names_ids (line : Option (Bool × List Word)) (rs : List 
   | cons _ _ => simp
 
 /-- DR-017.c13: the stage comes from the `<stage>` slot of `VERDICT: FAIL <stage> — <reason>`
-and nowhere else (#2): a stage word in the reason never becomes the target. -/
+and nowhere else (#2): a stage word in the reason, or anywhere on a `PASS` line, never
+becomes the target. -/
 @[dr_claim "DR-017.c13"]
 theorem target_from_slot_only (passed : Bool) (ws : List Word) :
-    (readVerdictLine (some (passed, ws))).2.1 = ws.head?.bind targetWord := by
-  cases ws with
-  | nil => rfl
-  | cons w ws => cases h : targetWord w <;> simp [readVerdictLine, h]
+    (readVerdictLine (some (passed, ws))).2.1 =
+      if passed then none else ws.head?.bind targetWord := by
+  cases passed with
+  | true => rfl
+  | false =>
+    cases ws with
+    | nil => rfl
+    | cons w ws => cases h : targetWord w <;> simp [readVerdictLine, h]
 
 /-- The plan's R2 failed, but the validator wrote `VERDICT: PASS — all good`. -/
 def ledgerR2Failed : List Req :=
