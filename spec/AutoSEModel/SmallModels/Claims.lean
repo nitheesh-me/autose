@@ -1,0 +1,324 @@
+/-
+DR-084 (five fixes for small local models) and the rest of DR-083 (craft and forge without a
+Validate stage).
+
+* `Workspace.resolve`'s rule for a workspace path written without its leading `/`
+  (`src/logic/common/workspace.py`).
+* The repetition stop in the OpenAI-compatible streaming reader
+  (`_StreamAccumulator.repeating`), with the compressor as an oracle, and which providers'
+  streams run it.
+* Numbers in error results and the no-progress digest (`Tools.FailedWrite.evidenceText`).
+* The shell check (`SmallModels.Shell.refuse`).
+* `run_command`'s child-process settings, and the DR-083 prompt and constructor facts, as
+  tables a test recomputes from the source.
+-/
+import AutoSEModel.Trace
+import AutoSEModel.Staged
+import AutoSEModel.Pipeline.Facts
+import AutoSEModel.Providers.Config
+import AutoSEModel.Tools.FailedWrite
+import AutoSEModel.SmallModels.Shell
+
+namespace AutoSE.SmallModels
+open AutoSE.SmallModels.Shell
+
+/-! ## DR-084.1: a workspace path without its leading slash -/
+
+/-- `PurePath` parts: empty and `.` parts dropped, `..` kept. -/
+def pathParts (p : List Char) : List (List Char) :=
+  (splitSlash p).filter fun c => decide (c ≠ [] ∧ c ≠ ['.'])
+
+/-- `resolved.relative_to(self.root)`, or `WorkspaceEscapeError` (`none`). -/
+def confine (root resolved : List (List Char)) : Option (List (List Char)) :=
+  if root.isPrefixOf resolved then some resolved else none
+
+/-- `Workspace.resolve` for a path `p`. `root` is the (resolved) root's components and `exists_`
+is `(root / p).exists()`. No symbolic links. `none` is `WorkspaceEscapeError`. -/
+@[py_mirror "logic.common.workspace.Workspace.resolve"]
+def wsResolve (root : List (List Char)) (exists_ : Bool) (p : List Char) :
+    Option (List (List Char)) :=
+  let absolute := p.head? = some '/'
+  let rooted := pathParts p
+  -- `rooted == self.root or self.root in rooted.parents`: lexical, `..` not collapsed.
+  let useRooted := !absolute && !exists_ &&
+    (rooted == root || (root.isPrefixOf rooted && decide (rooted.length > root.length)))
+  confine root
+    (if absolute || useRooted then normAbs (pathParts p) else normAbs (root ++ pathParts p))
+
+def comps (s : String) : List (List Char) := pathParts s.toList
+
+/-- `/home/me/proj` -/
+def proj : List (List Char) := comps "home/me/proj"
+
+theorem confine_prefix {root x r : List (List Char)} (h : confine root x = some r) :
+    root.isPrefixOf r = true := by
+  unfold confine at h
+  split at h
+  · cases h; assumption
+  · cases h
+
+/-- Whatever the path, the result is inside the workspace or refused. -/
+theorem resolve_confined (root : List (List Char)) (e : Bool) (p : List Char)
+    (r : List (List Char)) (h : wsResolve root e p = some r) : root.isPrefixOf r = true := by
+  dsimp only [wsResolve] at h
+  exact confine_prefix h
+
+/-- DR-084.1: "When no file or folder of that name exists and the path with `/` in front lies
+inside the workspace, that is the path used." The code decides "lies inside" lexically, before
+`..` is collapsed. `home/me/x/../proj/a.py` with `/` in front is `/home/me/proj/a.py`, inside
+the workspace `/home/me/proj`, but its lexical parents do not include the root, so the path is
+read as relative: a nested `home/me/proj/a.py` under the workspace, the copy the rule exists to
+avoid. -/
+@[dr_refutes "DR-084.c1" 68]
+theorem rooted_path_with_dots_nested :
+    let p := "home/me/x/../proj/a.py".toList
+    proj.isPrefixOf (normAbs (pathParts p)) = true ∧
+    wsResolve proj false p = some (proj ++ comps "home/me/proj/a.py") := by
+  decide +kernel
+
+example : wsResolve proj false "home/me/proj/a.py".toList = some (comps "home/me/proj/a.py") := by
+  decide +kernel
+
+/-! ## DR-084.2: a reply that keeps repeating itself -/
+
+def repeatWindow : Nat := 1500
+def repeatEvery : Nat := 300
+
+/-- `_StreamAccumulator.repeating`: given how many characters of text and tool arguments have
+been written, where the last check was, and whether the latest 1,500 characters compress below
+12% (the oracle), whether the stream stops and where the last check now is. -/
+@[py_mirror "logic.inference.openai_compatible._StreamAccumulator.repeating"]
+def repeating (written checkedAt : Nat) (compressesBelow : Bool) : Bool × Nat :=
+  if written < repeatWindow || written - checkedAt < repeatEvery then (false, checkedAt)
+  else (compressesBelow, written)
+
+/-- The `stream` loop's check after each chunk: the chunk sizes and each window's verdict; the
+index of the chunk after which the reply is stopped, if any. -/
+@[py_mirror "logic.inference.openai_compatible.OpenAICompatibleChatModel.stream"]
+def stopsAt : List (Nat × Bool) → Nat → Nat → Nat → Option Nat
+  | [], _, _, _ => none
+  | (n, below) :: rest, written, checkedAt, i =>
+    let w := written + n
+    let (stop, c) := repeating w checkedAt below
+    if stop then some i else stopsAt rest w c (i + 1)
+
+/-- DR-084.2: once at least 1,500 characters are written, a window that compresses below 12% at
+a check stops the reply there. Checks fall every 300 characters, so "once" is at the next check
+point. -/
+@[dr_claim "DR-084.c3"]
+theorem repeating_window_stops (written checkedAt : Nat) (hw : written ≥ repeatWindow)
+    (hc : written - checkedAt ≥ repeatEvery) :
+    repeating written checkedAt true = (true, written) ∧
+      ∀ (w : Nat) (b : Bool), w < repeatWindow → (repeating w checkedAt b).1 = false := by
+  refine ⟨?_, fun w b h => ?_⟩
+  · simp [repeating, Nat.not_lt.mpr hw, Nat.not_lt.mpr hc]
+  · simp [repeating, h]
+
+/-- The chat model class each registered provider streams through (`registry.py`), and whether
+that class's `stream` runs the repetition check (recomputed from the source by a test). -/
+def providerModels : List (String × String) :=
+  [("ollama", "OllamaChatModel"), ("ollama-cloud", "OllamaChatModel"),
+   ("lm-studio", "OpenAICompatibleChatModel"), ("vllm", "OpenAICompatibleChatModel"),
+   ("llama-cpp", "OpenAICompatibleChatModel"), ("openai-compatible", "OpenAICompatibleChatModel"),
+   ("campus", "OpenAICompatibleChatModel")]
+
+def streamChecksRepetition : List (String × Bool) :=
+  [("OpenAICompatibleChatModel", true), ("OllamaChatModel", false)]
+
+def checksRepetition (provider : String) : Bool :=
+  ((List.lookup provider providerModels).bind fun m => List.lookup m streamChecksRepetition).getD
+    false
+
+/-- DR-084.2: "A streamed reply that keeps repeating itself is stopped." Only the
+OpenAI-compatible reader checks. `OllamaChatModel` overrides `stream` with Ollama's native
+`/api/chat` reader, which has no such check, so on `ollama`, the default provider, and on
+`ollama-cloud` a runaway reply runs to the output cap. -/
+@[dr_refutes "DR-084.c2" 69]
+theorem ollama_stream_not_checked :
+    Providers.Config.defaultProvider = "ollama" ∧ checksRepetition "ollama" = false ∧
+      checksRepetition "ollama-cloud" = false ∧ checksRepetition "vllm" = true := by
+  decide +kernel
+
+/-! ## DR-084.3: numbers in errors -/
+
+open AutoSE.Tools.FailedWrite in
+/-- DR-084.3: digits in an error result are replaced before the digest; any other result is
+digested as it is. -/
+@[dr_claim "DR-084.c4"]
+theorem error_digits_replaced (content : String) :
+    (isErrorResult content = true →
+      evidenceText content = String.ofList (subDigits content.toList)) ∧
+    (isErrorResult content = false → evidenceText content = content) := by
+  constructor <;> intro h <;> simp [evidenceText, h]
+
+open AutoSE.Tools.FailedWrite in
+/-- DR-084.3: an error that differs from one already seen only in its numbers is not new
+evidence, so it is not progress. -/
+@[dr_claim "DR-084.c5"]
+theorem number_only_error_not_progress (seen : List (String × String)) (a : String) (c : Call)
+    (ha : isErrorResult a = true) (hb : isErrorResult c.result = true)
+    (hsame : subDigits a.toList = subDigits c.result.toList)
+    (hseen : (c.tool, evidenceText a) ∈ seen) :
+    newEvidence seen c = false := by
+  simp only [newEvidence, evidenceText, ha, hb, ↓reduceIte] at hseen ⊢
+  rw [hsame] at hseen
+  simp [hseen]
+
+open AutoSE.Tools.FailedWrite in
+example : newEvidence [("process_output", evidenceText "Error: there is no background process 'p473' here")]
+    ⟨.other, "process_output", none, "Error: there is no background process 'p474' here", true, false⟩
+    = false := by decide +kernel
+
+/-! ## DR-084.4: the shell check -/
+
+def machineNames : List (List Char) := ["etc".toList, "home".toList, "tmp".toList, "usr".toList]
+def onMachine (first : List Char) : Bool := machineNames.contains first
+
+/-- DR-084.4: "… resolves those that start with `/`, `~` or `..`, or follow `cd`, and refuses
+only what lands outside the workspace." A word starting with `~` is refused without being
+resolved, so a path into a workspace under the home directory is refused although it lands
+inside: in the workspace `/home/me/proj`, `cat ~/proj/notes.txt`. -/
+@[dr_refutes "DR-084.c6" 70]
+theorem home_path_inside_refused :
+    landsInside (some proj) (comps "home/me" ++ splitSlash "proj/notes.txt".toList) = true ∧
+    refuse false onMachine (some proj) proj ["cat", "~/proj/notes.txt"] = some .home := by
+  decide +kernel
+
+/-- `cd` into any directory that lands inside the workspace is not refused: neither by the word
+check (the `cd` word itself is no path and the target right after it is skipped) nor by the `cd`
+check. -/
+theorem cd_inside_allowed (m : List Char → Bool) (root : List (List Char))
+    (base : List (List Char)) (t : String) (hop : t ∉ operators)
+    (hne : t ≠ "" ∧ t ≠ "-" ∧ t ≠ "~") (hcd' : t ≠ "cd")
+    (hin : landsInside (some root) (resolve t.toList base) = true) :
+    refuse false m (some root) base ["cd", t] = none := by
+  have hcd : candidates "cd" = ["cd".toList] := by decide
+  have hw : refuseWord m (some root) base "cd".toList = none := by
+    simp (config := { decide := true }) [refuseWord, splitSlash]
+  simp only [refuse, Bool.false_eq_true, ↓reduceIte, wordsLoop, hcd, firstRefusal, hw]
+  simp [cdLoop, hop, hne.1, hne.2.1, hne.2.2, hin, hcd']
+
+/-- DR-084 (consequence): "Execute can check its work with ordinary commands (`cd`, inline
+Python, here-documents) without being refused." A `cd` that stays inside, inline Python with a
+`/` in it, and Python fed through a here-document whose body has absolute-looking text. -/
+@[dr_claim "DR-084.c8"]
+theorem ordinary_checks_allowed :
+    (∀ (m : List Char → Bool) (root base : List (List Char)) (t : String), t ∉ operators →
+      (t ≠ "" ∧ t ≠ "-" ∧ t ≠ "~") → t ≠ "cd" →
+      landsInside (some root) (resolve t.toList base) = true →
+      refuse false m (some root) base ["cd", t] = none) ∧
+    refuse false onMachine (some proj) proj ["python3", "-c", "print(10 / 2)"] = none ∧
+    refuse false onMachine (some proj) proj ["grep", "/api", "app.py"] = none ∧
+    stripHeredocs ["python3 - <<'EOF'".toList, "print(open('/etc/x').read())".toList,
+      "EOF".toList] 3 = ["python3 - <<'EOF'".toList] ∧
+    refuse false onMachine (some proj) proj ["python3", "-", "<<", "EOF"] = none := by
+  refine ⟨fun m root base t h1 h2 h4 h3 => cd_inside_allowed m root base t h1 h2 h4 h3,
+    ?_, ?_, ?_, ?_⟩ <;>
+    decide +kernel
+
+/-- What the check still refuses: an absolute path, a parent path and a `cd` out of the
+workspace, and the home directory. -/
+example :
+    refuse false onMachine (some proj) proj ["cat", "/etc/passwd"] = some .absolute ∧
+    refuse false onMachine (some proj) proj ["cat", "a/../../x"] = some .parent ∧
+    refuse false onMachine (some proj) proj ["cd", ".."] = some .cd ∧
+    refuse false onMachine (some proj) proj ["cd", "/tmp"] = some .cd ∧
+    refuse false onMachine (some proj) proj ["cd", "-"] = some .cd ∧
+    refuse true onMachine (some proj) proj ["ls"] = some .home := by
+  decide +kernel
+
+/-! ## DR-084.5: run_command's child process -/
+
+/-- `run_command`'s `subprocess.run` and `BackgroundProcess.launch`'s `Popen` (recomputed from
+the source by a test). -/
+structure ChildFacts where
+  runStdinDevnull : Bool
+  runErrorsReplace : Bool
+  backgroundStdinDevnull : Bool
+  backgroundErrorsReplace : Bool
+  deriving DecidableEq, Repr
+
+def childFacts : ChildFacts := ⟨true, true, true, true⟩
+
+/-- DR-084.5: a foreground command gets no terminal input and its output is decoded with
+replacement, as a background process's already was. -/
+@[dr_claim "DR-084.c10"]
+theorem command_reads_no_terminal :
+    childFacts.runStdinDevnull = true ∧ childFacts.runErrorsReplace = true ∧
+    childFacts.backgroundStdinDevnull = true ∧ childFacts.backgroundErrorsReplace = true := by
+  decide
+
+/-! ## DR-083: the rest -/
+
+/-- The prompts, the constructor and the Validate code (recomputed from the source by a test).
+Text checks are on whitespace-normalised prompts. -/
+structure Dr083Facts where
+  /-- `EXECUTE_PROMPT` contains "Nothing checks your work after you". -/
+  executeNothingChecks : Bool
+  /-- … "check it against the original request, not only the plan". -/
+  executeAgainstRequest : Bool
+  /-- … "run what you changed and fix what fails". -/
+  executeRunAndFix : Bool
+  /-- … "Leave no test data or scratch files behind in the user's files". -/
+  executeNoScratch : Bool
+  /-- … "a later stage will verify". -/
+  executeSaysLaterVerify : Bool
+  /-- … "finding sent back to you". -/
+  executeFindingsParagraph : Bool
+  /-- `PLAN_PROMPT` contains "does not exist yet is part of the plan, not a reason to stop". -/
+  planMissingFile : Bool
+  /-- `staged.py` still raises "has no validation stage to gate on". -/
+  initRequiresValidate : Bool
+  /-- `STAGES` still has `validate`; `verdict.py` still exists. -/
+  validateRegistered : Bool
+  verdictModule : Bool
+  deriving DecidableEq, Repr
+
+def dr083 : Dr083Facts := ⟨true, true, true, true, false, false, true, false, true, true⟩
+
+/-- DR-083: the run ends when Execute reports. With craft's stages, two stages that nobody
+stops are followed by `completed`, having run Plan then Execute. -/
+@[dr_claim "DR-083.c3"]
+theorem ends_after_execute (o₁ o₂ o₃ : Staged.Obs) (os : List Staged.Obs)
+    (h₁ : o₁.stopRequested = false) (h₂ : o₂.stopRequested = false) :
+    let r := Staged.run [.plan, .execute] {} (o₁ :: o₂ :: o₃ :: os) {}
+    r.1 = .completed ∧ r.2.route = [.plan, .execute] := by
+  simp [Staged.run, Staged.overBudget, h₁, h₂]
+
+/-- DR-083: the constructor no longer requires Validate; with none in the list the runner
+completes after its last stage (forge's three stages here). -/
+@[dr_claim "DR-083.c4"]
+theorem no_validate_required (o₁ o₂ o₃ o₄ : Staged.Obs) (os : List Staged.Obs)
+    (h₁ : o₁.stopRequested = false) (h₂ : o₂.stopRequested = false)
+    (h₃ : o₃.stopRequested = false) :
+    dr083.initRequiresValidate = false ∧
+    (Staged.run [.design, .plan, .execute] {} (o₁ :: o₂ :: o₃ :: o₄ :: os) {}).1 =
+      .completed := by
+  refine ⟨rfl, ?_⟩
+  simp [Staged.run, Staged.overBudget, h₁, h₂, h₃]
+
+/-- DR-083: Execute's prompt says nothing checks the work after it, to check against the
+original request by running what changed and fixing what fails, and to leave no test data. -/
+@[dr_claim "DR-083.c5"]
+theorem execute_checks_own_work :
+    dr083.executeNothingChecks = true ∧ dr083.executeAgainstRequest = true ∧
+    dr083.executeRunAndFix = true ∧ dr083.executeNoScratch = true := by decide
+
+/-- DR-083: no later stage is promised, and the paragraph about Validate's findings is gone. -/
+@[dr_claim "DR-083.c6" "DR-083.c9"]
+theorem no_later_check_promised :
+    dr083.executeSaysLaterVerify = false ∧ dr083.executeFindingsParagraph = false := by decide
+
+/-- DR-083: Plan's sentence on a file that does not exist yet. -/
+@[dr_claim "DR-083.c7"]
+theorem plan_missing_file_sentence : dr083.planMissingFile = true := by decide
+
+/-- DR-083: the Validate stage is left in place, unused: still registered, its verdict module
+still there, and in no tier's stage list. -/
+@[dr_claim "DR-083.c8"]
+theorem validate_left_unused :
+    dr083.validateRegistered = true ∧ dr083.verdictModule = true ∧
+    (Pipeline.Facts.tierSpecStages.all fun t => !t.2.contains "validate") = true := by
+  decide
+
+end AutoSE.SmallModels

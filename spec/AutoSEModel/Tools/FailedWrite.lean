@@ -93,9 +93,26 @@ def onRound (r : Record) : List Call → Record × Bool
 
 /-! ## The six-round guard -/
 
-/-- `_is_new_evidence`: the (tool, result) pair was not seen before. -/
+/-- `_ANY_NUMBER.sub("<n>", …)`: every run of (ASCII) digits becomes `<n>`. -/
+def subDigitsIn : Bool → List Char → List Char
+  | _, [] => []
+  | inRun, c :: cs =>
+    if c.isDigit then
+      if inRun then subDigitsIn true cs else '<' :: 'n' :: '>' :: subDigitsIn true cs
+    else c :: subDigitsIn false cs
+
+def subDigits (cs : List Char) : List Char := subDigitsIn false cs
+
+/-- What `_is_new_evidence` digests for a result (DR-084): an error result with its numbers
+replaced, anything else as it is. Elapsed times and copy names, replaced before this, are
+outside the model (the contents here have none). -/
+def evidenceText (content : String) : String :=
+  if isErrorResult content then String.ofList (subDigits content.toList) else content
+
+/-- `_is_new_evidence`: the (tool, digested result) pair was not seen before. -/
 @[py_mirror "logic.common.agent.BaseAgent._is_new_evidence"]
-def newEvidence (seen : List (String × String)) (c : Call) : Bool := !seen.contains (c.tool, c.result)
+def newEvidence (seen : List (String × String)) (c : Call) : Bool :=
+  !seen.contains (c.tool, evidenceText c.result)
 
 /-- `_MAX_STALLED_ROUNDS`. -/
 def maxStalled : Nat := 6
@@ -198,7 +215,7 @@ when it fails the same way, teaches nothing new; six such rounds end the stage. 
 @[dr_claim "DR-070.c7"]
 theorem varied_write_caught_by_stall_guard (r : Record) (c : Call) (k : Key)
     (seen : List (String × String)) (hw : c.kind = .write) (hk : c.key = some k)
-    (hfresh : lookup r k = 0) (hseen : (c.tool, c.result) ∈ seen) :
+    (hfresh : lookup r k = 0) (hseen : (c.tool, evidenceText c.result) ∈ seen) :
     (onCall r c).ran = true ∧ newEvidence seen c = false ∧
       (endRound 5 false false = .answerWithoutTools ∧
         ∀ s < 5, endRound s false false = .goOn (s + 1)) := by

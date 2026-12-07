@@ -1,12 +1,12 @@
 {
   "summary": {
-    "claims": 556,
-    "in_scope": 480,
+    "claims": 575,
+    "in_scope": 496,
     "by_status": {
-      "out-of-scope": 76,
-      "proved": 396,
-      "refuted": 66,
-      "unmodelled": 18
+      "out-of-scope": 79,
+      "proved": 408,
+      "refuted": 69,
+      "unmodelled": 19
     },
     "settled_pct": 96.2,
     "modelled_modules": [
@@ -37,6 +37,7 @@
       "logic.common.tools.shell",
       "logic.common.tools.web",
       "logic.common.trace",
+      "logic.common.workspace",
       "logic.config",
       "logic.connections",
       "logic.credentials",
@@ -73,11 +74,11 @@
       "tui.headless",
       "tui.interrupt"
     ],
-    "functions_in_modelled_modules": 603,
-    "functions_mirrored": 229,
-    "mirrors_diff_tested": 225,
-    "mirrors_total": 414,
-    "lean_theorems": 450,
+    "functions_in_modelled_modules": 607,
+    "functions_mirrored": 232,
+    "mirrors_diff_tested": 233,
+    "mirrors_total": 422,
+    "lean_theorems": 464,
     "sorry_free": true
   },
   "by_dr": {
@@ -388,7 +389,13 @@
       "refuted": 1
     },
     "DR-083": {
-      "proved": 2
+      "proved": 9
+    },
+    "DR-084": {
+      "refuted": 3,
+      "proved": 5,
+      "unmodelled": 1,
+      "out-of-scope": 3
     }
   },
   "claims": [
@@ -9146,6 +9153,297 @@
       ],
       "refuted_by": [],
       "reason": ""
+    },
+    {
+      "id": "DR-083.c3",
+      "dr": "DR-083",
+      "kind": "liveness",
+      "status": "proved",
+      "quote": "The run ends when Execute reports.",
+      "python": [
+        "logic.workflows.staged.StagedWorkflow.stream"
+      ],
+      "proved_by": [
+        "AutoSE.SmallModels.ends_after_execute"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-083.c4",
+      "dr": "DR-083",
+      "kind": "architecture",
+      "status": "proved",
+      "quote": "The constructor's \"has no validation stage to gate on\" error is removed; with no Validate in the list, the runner already completes after its last stage.",
+      "python": [
+        "logic.workflows.staged.StagedWorkflow",
+        "logic.workflows.staged.StagedWorkflow.stream"
+      ],
+      "proved_by": [
+        "AutoSE.SmallModels.no_validate_required"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-083.c5",
+      "dr": "DR-083",
+      "kind": "ux",
+      "status": "proved",
+      "quote": "It says nothing checks the work after it, so before finishing it checks the work against the original request, not only the plan, by running what it changed and fixing what fails, and leaves no test data or scratch files in the user's files.",
+      "python": [
+        "logic.workflows.prompts.EXECUTE_PROMPT"
+      ],
+      "proved_by": [
+        "AutoSE.SmallModels.execute_checks_own_work"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-083.c6",
+      "dr": "DR-083",
+      "kind": "ux",
+      "status": "proved",
+      "quote": "Its prompt no longer says a later stage will verify its claims.",
+      "python": [
+        "logic.workflows.prompts.EXECUTE_PROMPT"
+      ],
+      "proved_by": [
+        "AutoSE.SmallModels.no_later_check_promised"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-083.c7",
+      "dr": "DR-083",
+      "kind": "ux",
+      "status": "proved",
+      "quote": "a file the request asks to add to or create that does not exist yet is part of the plan, not a reason to stop.",
+      "python": [
+        "logic.workflows.prompts.PLAN_PROMPT"
+      ],
+      "proved_by": [
+        "AutoSE.SmallModels.plan_missing_file_sentence"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-083.c8",
+      "dr": "DR-083",
+      "kind": "architecture",
+      "status": "proved",
+      "quote": "The Validate stage itself (`VALIDATE` in `stages.py`, `verdict.py`, the loopback code in `staged.py`) is left in place, unused, until this is confirmed",
+      "python": [
+        "logic.workflows.stages.VALIDATE",
+        "logic.workflows.verdict.derive_verdict"
+      ],
+      "proved_by": [
+        "AutoSE.SmallModels.validate_left_unused"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-083.c9",
+      "dr": "DR-083",
+      "kind": "ux",
+      "status": "proved",
+      "quote": "The paragraph about findings sent back by Validate is removed.",
+      "python": [
+        "logic.workflows.prompts.EXECUTE_PROMPT"
+      ],
+      "proved_by": [
+        "AutoSE.SmallModels.no_later_check_promised"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-084.c1",
+      "dr": "DR-084",
+      "kind": "safety",
+      "status": "refuted",
+      "quote": "When no file or folder of that name exists and the path with `/` in front lies inside the workspace, that is the path used.",
+      "python": [
+        "logic.common.workspace.Workspace.resolve"
+      ],
+      "proved_by": [],
+      "refuted_by": [
+        {
+          "decl": "AutoSE.SmallModels.rooted_path_with_dots_nested",
+          "issue": 68
+        }
+      ],
+      "reason": ""
+    },
+    {
+      "id": "DR-084.c2",
+      "dr": "DR-084",
+      "kind": "bound",
+      "status": "refuted",
+      "quote": "A streamed reply that keeps repeating itself is stopped.",
+      "python": [
+        "logic.inference.openai_compatible.OpenAICompatibleChatModel.stream",
+        "logic.inference.openai_compatible._StreamAccumulator.repeating",
+        "logic.inference.ollama_chat.OllamaChatModel.stream"
+      ],
+      "proved_by": [],
+      "refuted_by": [
+        {
+          "decl": "AutoSE.SmallModels.ollama_stream_not_checked",
+          "issue": 69
+        }
+      ],
+      "reason": ""
+    },
+    {
+      "id": "DR-084.c3",
+      "dr": "DR-084",
+      "kind": "bound",
+      "status": "proved",
+      "quote": "Once the latest 1,500 characters of text and tool arguments compress below 12% of their size, the stream raises a malformed-call error",
+      "python": [
+        "logic.inference.openai_compatible._StreamAccumulator.repeating",
+        "logic.inference.openai_compatible.OpenAICompatibleChatModel.stream"
+      ],
+      "proved_by": [
+        "AutoSE.SmallModels.repeating_window_stops"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-084.c4",
+      "dr": "DR-084",
+      "kind": "liveness",
+      "status": "proved",
+      "quote": "Digits in error results are replaced before the no-progress digest, as elapsed times already were.",
+      "python": [
+        "logic.common.agent.BaseAgent._is_new_evidence",
+        "logic.common.agent._is_error_result"
+      ],
+      "proved_by": [
+        "AutoSE.SmallModels.error_digits_replaced"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-084.c5",
+      "dr": "DR-084",
+      "kind": "liveness",
+      "status": "proved",
+      "quote": "An error that differs only in a number is not progress.",
+      "python": [
+        "logic.common.agent.BaseAgent._is_new_evidence"
+      ],
+      "proved_by": [
+        "AutoSE.SmallModels.number_only_error_not_progress"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-084.c6",
+      "dr": "DR-084",
+      "kind": "ux",
+      "status": "refuted",
+      "quote": "It now reads shell words (here-document bodies excluded), resolves those that start with `/`, `~` or `..`, or follow `cd`, and refuses only what lands outside the workspace.",
+      "python": [
+        "logic.common.tools.shell.refuse_escaping_command",
+        "logic.common.tools.shell._refuse_word",
+        "logic.common.tools.shell._strip_heredocs"
+      ],
+      "proved_by": [],
+      "refuted_by": [
+        {
+          "decl": "AutoSE.SmallModels.home_path_inside_refused",
+          "issue": 70
+        }
+      ],
+      "reason": ""
+    },
+    {
+      "id": "DR-084.c7",
+      "dr": "DR-084",
+      "kind": "safety",
+      "status": "unmodelled",
+      "quote": "it still refuses paths outside the workspace, but like before, a subshell or an expanded variable reaches the shell unexamined.",
+      "python": [
+        "logic.common.tools.shell.refuse_escaping_command",
+        "logic.common.tools.shell._words",
+        "logic.common.tools.shell._strip_heredocs"
+      ],
+      "proved_by": [],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-084.c8",
+      "dr": "DR-084",
+      "kind": "ux",
+      "status": "proved",
+      "quote": "Execute can check its work with ordinary commands (`cd`, inline Python, here-documents) without being refused.",
+      "python": [
+        "logic.common.tools.shell.refuse_escaping_command"
+      ],
+      "proved_by": [
+        "AutoSE.SmallModels.ordinary_checks_allowed"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-084.c9",
+      "dr": "DR-084",
+      "kind": "safety",
+      "status": "out-of-scope",
+      "quote": "It is still not a sandbox.",
+      "python": [],
+      "proved_by": [],
+      "refuted_by": [],
+      "reason": "A disclaimer about what the check is, not a property of the code."
+    },
+    {
+      "id": "DR-084.c10",
+      "dr": "DR-084",
+      "kind": "safety",
+      "status": "proved",
+      "quote": "It now uses `stdin=DEVNULL` and `errors=\"replace\"`, as background processes already did.",
+      "python": [
+        "logic.common.tools.shell.run_command",
+        "logic.common.processes.BackgroundProcess.launch"
+      ],
+      "proved_by": [
+        "AutoSE.SmallModels.command_reads_no_terminal"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-084.c11",
+      "dr": "DR-084",
+      "kind": "ux",
+      "status": "out-of-scope",
+      "quote": "In the ablation this cut calls from 747 to 440 at the same correctness.",
+      "python": [],
+      "proved_by": [],
+      "refuted_by": [],
+      "reason": "A measurement on the Pro edition's runs, not a property of the code."
+    },
+    {
+      "id": "DR-084.c12",
+      "dr": "DR-084",
+      "kind": "ux",
+      "status": "out-of-scope",
+      "quote": "Real runaways compressed to 0.02–0.09; ordinary code and commands to 0.3–0.5.",
+      "python": [],
+      "proved_by": [],
+      "refuted_by": [],
+      "reason": "A measurement on the Pro edition's runs, not a property of the code."
     }
   ],
   "python": [
@@ -10954,8 +11252,10 @@
     },
     {
       "python": "logic.common.tools.shell.refuse_escaping_command",
-      "status": "untouched",
-      "lean": []
+      "status": "mirrored+diff-tested",
+      "lean": [
+        "AutoSE.SmallModels.Shell.refuse"
+      ]
     },
     {
       "python": "logic.common.tools.shell.run_command",
@@ -11068,6 +11368,28 @@
       "python": "logic.common.trace._Kept.last",
       "status": "untouched",
       "lean": []
+    },
+    {
+      "python": "logic.common.workspace.Workspace.at",
+      "status": "untouched",
+      "lean": []
+    },
+    {
+      "python": "logic.common.workspace.Workspace.contains",
+      "status": "untouched",
+      "lean": []
+    },
+    {
+      "python": "logic.common.workspace.Workspace.display",
+      "status": "untouched",
+      "lean": []
+    },
+    {
+      "python": "logic.common.workspace.Workspace.resolve",
+      "status": "mirrored+diff-tested",
+      "lean": [
+        "AutoSE.SmallModels.wsResolve"
+      ]
     },
     {
       "python": "logic.config.AutoSEConfig.describe_source",
@@ -11433,7 +11755,8 @@
       "status": "mirrored+diff-tested",
       "lean": [
         "AutoSE.AgentLoop.openaiStream",
-        "AutoSE.Providers.Network.stream"
+        "AutoSE.Providers.Network.stream",
+        "AutoSE.SmallModels.stopsAt"
       ]
     },
     {
@@ -11466,8 +11789,10 @@
     },
     {
       "python": "logic.inference.openai_compatible._StreamAccumulator.repeating",
-      "status": "untouched",
-      "lean": []
+      "status": "mirrored+diff-tested",
+      "lean": [
+        "AutoSE.SmallModels.repeating"
+      ]
     },
     {
       "python": "logic.inference.registry.available_providers",
@@ -13317,6 +13642,41 @@
       "python": "logic.common.tools.git._pathspec",
       "lean": [
         "AutoSE.Tools.Git.pathspec"
+      ],
+      "status": "mirrored+diff-tested"
+    },
+    {
+      "python": "logic.common.tools.shell._candidates",
+      "lean": [
+        "AutoSE.SmallModels.Shell.refuse"
+      ],
+      "status": "mirrored+diff-tested"
+    },
+    {
+      "python": "logic.common.tools.shell._lands_inside",
+      "lean": [
+        "AutoSE.SmallModels.Shell.refuse"
+      ],
+      "status": "mirrored+diff-tested"
+    },
+    {
+      "python": "logic.common.tools.shell._refuse_word",
+      "lean": [
+        "AutoSE.SmallModels.Shell.refuse"
+      ],
+      "status": "mirrored+diff-tested"
+    },
+    {
+      "python": "logic.common.tools.shell._resolve",
+      "lean": [
+        "AutoSE.SmallModels.Shell.refuse"
+      ],
+      "status": "mirrored+diff-tested"
+    },
+    {
+      "python": "logic.common.tools.shell._strip_heredocs",
+      "lean": [
+        "AutoSE.SmallModels.Shell.stripHeredocs"
       ],
       "status": "mirrored+diff-tested"
     },
