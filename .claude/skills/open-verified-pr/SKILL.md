@@ -95,8 +95,10 @@ wrong and what changed, without reading the diff.
   Outside backtick spans, escape the characters markup gives a meaning to, or they vanish or
   break the build: write `\\<`, `\\$`, `\\#`, `\\@`, `\\~` (a bare `~` becomes a space),
   `\\/\\/` for `//`, `\\/\\*` for `/*` and `\\*\\/` for `*/` (comment markers, which drop
-  the rest or break the build), and `\\_` or `\\*` when not paired. A placeholder such as
-  `<requirement>` otherwise disappears without an error. **Inside a backtick span** the text is raw, so write it as it is: an escape there would
+  the rest or break the build), `\\_` or `\\*` when not paired, and `\\]` for a `]` with no
+  `[` before it. A placeholder such as `<requirement>` otherwise disappears without an error.
+  **Inside a backtick span** the text is raw, so write it as it is (one exception: `drflow.typ`
+  turns `**` into `*` everywhere, so a span holding `**kwargs` loses a star): an escape there would
   show its backslash. In both places the quote is a Typst string, so a `"` is written `\"` and a
   `\` is written `\\\\` outside a span, `\\` inside one. Outside a span, Typst turns straight
   quotes and apostrophes into curly ones; that is expected, not a change of words.
