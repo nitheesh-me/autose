@@ -261,32 +261,28 @@ def _plan_replacement(
     if old == new:
         return _NO_OP
 
-    starts = _match_starts(content, old)
-    if not starts:
+    start = content.find(old)
+    if start == -1:
         return (
             f"Error: edits[{index}].old_str was not found in {path}. "
             "Re-read the file — it may have changed since you last read it."
         )
-    if len(starts) > 1:
-        # str.count skips overlapping matches: "}\n}" is in "}\n}\n}" twice,
-        # but count says once (DR-007, #15).
-        overlap = " (the matches overlap)" if content.count(old) < len(starts) else ""
-        return (
-            f"Error: edits[{index}].old_str appears {len(starts)} times in {path}"
-            f"{overlap}; include more surrounding context to make it unique."
+    # A second start, even one inside the first match, makes it ambiguous:
+    # str.count alone skips overlaps ("}\n}" is in "}\n}\n}" twice, but count
+    # says once; DR-007, #15). One more find, not every start: a long run of
+    # one character would make listing them all slow.
+    if content.find(old, start + 1) != -1:
+        count = content.count(old)
+        where = (
+            f"{count} times in {path}"
+            if count > 1
+            else f"more than once in {path} (the matches overlap)"
         )
-    start = starts[0]
+        return (
+            f"Error: edits[{index}].old_str appears {where}; "
+            "include more surrounding context to make it unique."
+        )
     return _Replacement(start=start, end=start + len(old), new=new, index=index)
-
-
-def _match_starts(content: str, old: str) -> list[int]:
-    """Every position *old* starts at in *content*, overlapping matches included."""
-    starts = []
-    at = content.find(old)
-    while at != -1:
-        starts.append(at)
-        at = content.find(old, at + 1)
-    return starts
 
 
 def _is_consistently_crlf(text: str) -> bool:

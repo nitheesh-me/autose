@@ -78,8 +78,8 @@
     ],
     "functions_in_modelled_modules": 611,
     "functions_mirrored": 240,
-    "mirrors_diff_tested": 254,
-    "mirrors_total": 441,
+    "mirrors_diff_tested": 253,
+    "mirrors_total": 440,
     "lean_theorems": 499,
     "sorry_free": true
   },
@@ -14218,13 +14218,6 @@
       "python": "logic.common.tools.editing._is_consistently_crlf",
       "lean": [
         "AutoSE.Tools.Edit.isConsistentlyCrlf"
-      ],
-      "status": "mirrored+diff-tested"
-    },
-    {
-      "python": "logic.common.tools.editing._match_starts",
-      "lean": [
-        "AutoSE.Tools.matchCount"
       ],
       "status": "mirrored+diff-tested"
     },

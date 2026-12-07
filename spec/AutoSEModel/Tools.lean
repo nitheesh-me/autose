@@ -57,17 +57,19 @@ def pyCount (s pat : List Char) (fuel : Nat := s.length + 1) : Nat :=
       if !pat.isEmpty && pat.isPrefixOf s then 1 + pyCount (s.drop pat.length) pat fuel
       else pyCount cs pat fuel
 
-/-- `len(_match_starts(content, old))`: every match, overlapping ones included (since #15). -/
-@[py_mirror "logic.common.tools.editing._match_starts"]
+/-- Every match, overlapping ones included. `_plan_replacement` asks only whether there is a
+second start (`content.find(old, start + 1)`), which is `matchCount > 1` (since #15). -/
 def matchCount (s pat : List Char) : Nat := (occurrences s pat).length
 
-/-- The edit is accepted as unique when `len(_match_starts(content, old)) == 1`. -/
+/-- The edit is accepted as unique when `old` starts at one position and no other. -/
 @[py_mirror "logic.common.tools.editing._plan_replacement"]
 def acceptedAsUnique (content old : List Char) : Bool := matchCount content old == 1
 
 /-- DR-007: each `old_str` must match "exactly once". Fixed by nitheesh-me/autose#15: an edit
 is accepted only when `old_str` starts at exactly one position in the file, overlapping matches
-counted, so the place it is applied is the only place it could mean. -/
+counted, so the place it is applied is the only place it could mean. This is the decision on its
+own; that the tool acts on it (an entry with `matchCount ≠ 1` fails the whole call) is the second
+part of `Edit.rejects_whole_batch` (DR-007.c4). -/
 @[dr_claim "DR-007.c3"]
 theorem accepted_only_when_exactly_once (content old : List Char)
     (h : acceptedAsUnique content old = true) : ∃ i, occurrences content old = [i] := by
