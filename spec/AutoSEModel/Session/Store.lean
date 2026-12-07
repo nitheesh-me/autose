@@ -219,11 +219,10 @@ theorem persist_catches_everything (m : String) :
 /-- `Session._run` then `_record`: `(turn recorded, session saved)`. -/
 @[py_mirror "logic.session.Session._record"]
 def finishTurn : AutoSE.Outcome.RunEnd → Bool × Bool
-  | .outcome _ => (true, true)
-  | .inferenceError => (false, false)
+  | .outcome _ | .inferenceError | .otherError => (true, true)
 
 /-- DR-026.c1: every turn that is recorded is written to disk straight after (`_record` ends
-with `persist()`). A run that raises records no turn at all, which is issue #9. -/
+with `persist()`). Since #9 a run that raises is recorded too, so it is saved as well. -/
 @[dr_claim "DR-026.c1"]
 theorem every_turn_saved (e : AutoSE.Outcome.RunEnd) :
     (finishTurn e).1 = true → (finishTurn e).2 = true := by

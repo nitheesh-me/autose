@@ -3,7 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-08-30
 - **Decision owners:** AutoSE maintainers
-- **Scope:** `src/logic/common/changes.py`, the mutating tool handlers, `Session`, and every Adapter. **Extends DR-012, uses DR-008's instrumentation seam.** **Amended 2026-12-02: a file changed by something else between two of a run's writes is shown but not undone (#14).**
+- **Scope:** `src/logic/common/changes.py`, the mutating tool handlers, `Session`, and every Adapter. **Extends DR-012, uses DR-008's instrumentation seam.** **Amended 2026-12-02: a file changed by something else between two of a run's writes is shown but not undone (#14). Amended 2026-12-07: a run that fails part-way is recorded too (#9).**
 
 ## Context
 
@@ -113,6 +113,8 @@ halves, the object that can revert it is *reconstructible from the record*
 (`ChangeJournal.from_changes`) rather than having to be kept alive — which is
 what lets `/undo` work after the run that produced it has ended, and what will
 let a persisted session (DR-026) restore the ability to undo.
+
+**Amended (2026-12-07, #9):** A run that ends in an exception, such as a model call that keeps failing after it has written files, is recorded as a turn too, with the changes its journal holds and a stop reason that is never a success: `inference_failed` for a model call, `error` for anything else. Only then is the exception raised again, so `/undo` reverts that run's writes, not the run before it.
 
 ### Gating edits is a workspace opt-in
 

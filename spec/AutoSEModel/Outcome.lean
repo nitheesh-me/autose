@@ -14,6 +14,7 @@ namespace AutoSE.Outcome
 inductive StopReason where
   | completed | cancelled | attemptsExhausted | timeBudgetExhausted | stageFailed
   | stalled | contextThrashing | roundCap | emptyAnswer | noResult
+  | inferenceFailed | error
   deriving DecidableEq, Repr
 
 def succeeded (r : StopReason) : Bool := r == .completed
@@ -56,22 +57,68 @@ theorem failed_turn_advances :
 inductive RunEnd where
   | outcome (r : StopReason)
   /-- `InferenceError` and subclasses (`MalformedToolCallError` after its retries,
-  `ProviderContextLengthError`) are not caught by the staged runner. -/
+  `ProviderContextLengthError`, every network failure per DR-082): not caught by the
+  workflows, so they reach `Session._run`. -/
   | inferenceError
+  /-- Any other exception. -/
+  | otherError
   deriving DecidableEq, Repr
 
-/-- `Session._run`: a `Turn` (holding the journal's changes) is recorded only after the
-generator returns an outcome. -/
+/-- `Session._run`: since #9 a `Turn` (holding the journal's changes) is recorded however the
+generator ended; an exception is recorded first and then raised again. -/
 @[py_mirror "logic.session.Session._run"]
 def recordsTurn : RunEnd → Bool
-  | .outcome _ => true
-  | .inferenceError => false
+  | .outcome _ | .inferenceError | .otherError => true
 
-/-- DR-024: every file a turn writes is journalled and can be undone; DR-009: every
-stage-failure path is a typed outcome. A connection lost during Validate, after Execute wrote
-files, records no turn, so `undo_last_change` cannot see those writes. -/
-@[dr_refutes "DR-024.c11" "DR-009.c4" 9]
-theorem inference_error_loses_journal : recordsTurn .inferenceError = false := rfl
+/-- The stop reason the recorded turn carries (`failure_stop_reason` for an exception). -/
+@[py_mirror "logic.session.failure_stop_reason"]
+def recordedStop : RunEnd → StopReason
+  | .outcome r => r
+  | .inferenceError => .inferenceFailed
+  | .otherError => .error
+
+theorem recordsTurn_always (e : RunEnd) : recordsTurn e = true := by
+  cases e <;> rfl
+
+/-- DR-024.c14: a run that raised is recorded (with its journal), as `inference_failed` for a
+model call and `error` for anything else, and neither is a success. -/
+@[dr_claim "DR-024.c14"]
+theorem raised_run_recorded_as_failure :
+    recordsTurn .inferenceError = true ∧ recordsTurn .otherError = true ∧
+    recordedStop .inferenceError = .inferenceFailed ∧ recordedStop .otherError = .error ∧
+    succeeded (recordedStop .inferenceError) = false ∧
+    succeeded (recordedStop .otherError) = false := by decide
+
+/-- One run: whether it wrote anything, and how it ended. -/
+structure Run where
+  wrote : Bool
+  ending : RunEnd
+  deriving DecidableEq, Repr
+
+/-- The turns a sequence of runs leaves in `Session._turns`. -/
+def recorded (runs : List Run) : List Run :=
+  runs.filter (fun r => recordsTurn r.ending)
+
+/-- `_last_changing_turn`: the most recent recorded turn that wrote, the one `/undo` reverts. -/
+@[py_mirror "logic.session.Session._last_changing_turn"]
+def lastChanging (turns : List Run) : Option Run :=
+  turns.reverse.find? (·.wrote)
+
+/-- DR-024.c11: undo reverts the most recent turn that wrote — the most recent *run* that wrote,
+however it ended, since every run is recorded (#9). -/
+@[dr_claim "DR-024.c11"]
+theorem undo_targets_most_recent_writer (runs : List Run) :
+    lastChanging (recorded runs) = runs.reverse.find? (·.wrote) := by
+  have h : recorded runs = runs := by
+    unfold recorded
+    exact List.filter_eq_self.mpr (fun r _ => recordsTurn_always r.ending)
+  rw [h]; rfl
+
+/-- The #9 scenario: run 1 wrote and completed, run 2 wrote and then a model call failed.
+`/undo` reverts run 2, not run 1. -/
+theorem failed_run_is_the_undo_target :
+    lastChanging (recorded [⟨true, .outcome .completed⟩, ⟨true, .inferenceError⟩]) =
+      some ⟨true, .inferenceError⟩ := by decide
 
 /-! ### Listing stored sessions -/
 

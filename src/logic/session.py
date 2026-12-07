@@ -40,7 +40,7 @@ from .common.workspace import Workspace
 from .config import AutoSEConfig
 from .connections import provider_settings
 from .credentials import CredentialStore, ProviderKey, mask_key
-from .errors import ConfigurationError
+from .errors import ConfigurationError, InferenceError
 from .inference.base import ChatModel
 from .inference.catalog import LoadedWindow, LoadedWindowReader, ModelInfo
 from .inference.context_advice import (
@@ -405,6 +405,16 @@ def setup_for_provider(
         model_info=info,
         warnings=_capability_warnings(info, inference.provider),
     )
+
+
+def failure_stop_reason(exc: BaseException) -> str:
+    """The stop reason a turn that raised is recorded with (#9).
+
+    ``inference_failed`` for a model call that kept failing (DR-082: every
+    network failure is an :class:`InferenceError` by the time it gets here),
+    ``error`` for anything else. Neither is a success (DR-009).
+    """
+    return "inference_failed" if isinstance(exc, InferenceError) else "error"
 
 
 class Session:
@@ -1435,13 +1445,47 @@ class Session:
         self._processes.started_by(
             {"by": BY_RUN, "run": len(self._turns) + 1, "request": prompt}
         )
+        failure: Exception | None = None
         try:
             outcome: WorkflowOutcome = yield from workflow.stream(request)
+        except Exception as exc:  # noqa: BLE001 - recorded below, then raised again
+            failure = exc
         finally:
             self._processes.started_by(None)
             # Ended here even when the workflow raises, so nothing after the
             # turn is recorded into it (DR-055).
             trace = self._trace.finish()
+        if failure is not None:
+            # DR-024/DR-009 (#9): a run that fails part-way, typically a model
+            # call that keeps failing, may already have written files. Its turn
+            # is recorded anyway, with what the journal holds and a stop reason
+            # that is never a success, so `/undo` reaches those writes and a
+            # resumed session shows the run. The error then reaches the
+            # adapter as before, which reports it the way it always has.
+            changes = journal.changes
+            failed = Turn(
+                prompt=prompt,
+                answer=str(failure),
+                tier=tier,
+                stop_reason=failure_stop_reason(failure),
+                usage=Usage(),
+                classification=classification,
+                files_changed=tuple(change.path for change in changes),
+                changes=changes,
+                trace=trace,
+            )
+            self._record(failed)
+            holder["turn"] = failed
+            self._emit(
+                "turn_finished",
+                failed.stop_reason,
+                tier=tier,
+                stop_reason=failed.stop_reason,
+                succeeded=False,
+                total_tokens=0,
+                files_changed=list(failed.files_changed),
+            )
+            raise failure
         turn = Turn(
             prompt=prompt,
             answer=outcome.answer,

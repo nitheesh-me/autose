@@ -106,3 +106,11 @@ kind = "safety"
 scope = "model"
 reason = ""
 python = ["logic.common.changes.ChangeJournal.record", "logic.common.changes.ChangeJournal._revert_one"]
+
+[[claim]]
+id = "DR-024.c14"
+quote = "A run that ends in an exception, such as a model call that keeps failing after it has written files, is recorded as a turn too, with the changes its journal holds and a stop reason that is never a success: `inference_failed` for a model call, `error` for anything else."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.session.Session._run", "logic.session.failure_stop_reason"]

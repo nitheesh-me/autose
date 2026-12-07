@@ -1,14 +1,14 @@
 {
   "summary": {
-    "claims": 613,
-    "in_scope": 531,
+    "claims": 614,
+    "in_scope": 532,
     "by_status": {
       "out-of-scope": 82,
-      "proved": 439,
-      "refuted": 71,
+      "proved": 441,
+      "refuted": 70,
       "unmodelled": 21
     },
-    "settled_pct": 96.0,
+    "settled_pct": 96.1,
     "modelled_modules": [
       "gui.automation",
       "gui.bridge",
@@ -76,11 +76,11 @@
       "tui.headless",
       "tui.interrupt"
     ],
-    "functions_in_modelled_modules": 609,
-    "functions_mirrored": 239,
+    "functions_in_modelled_modules": 610,
+    "functions_mirrored": 240,
     "mirrors_diff_tested": 253,
-    "mirrors_total": 439,
-    "lean_theorems": 498,
+    "mirrors_total": 440,
+    "lean_theorems": 499,
     "sorry_free": true
   },
   "by_dr": {
@@ -179,8 +179,8 @@
       "unmodelled": 1
     },
     "DR-024": {
-      "proved": 10,
-      "refuted": 3
+      "proved": 12,
+      "refuted": 2
     },
     "DR-025": {
       "proved": 5,
@@ -1236,10 +1236,6 @@
         {
           "decl": "AutoSE.Staged.over_budget_completes",
           "issue": 4
-        },
-        {
-          "decl": "AutoSE.Outcome.inference_error_loses_journal",
-          "issue": 9
         }
       ],
       "reason": ""
@@ -2661,19 +2657,16 @@
       "id": "DR-024.c11",
       "dr": "DR-024",
       "kind": "architecture",
-      "status": "refuted",
+      "status": "proved",
       "quote": "Undo is not a general history: it reverts the most recent turn that wrote, not an arbitrary point.",
       "python": [
         "logic.session.Session.undo_last_change",
         "logic.session.Session._last_changing_turn"
       ],
-      "proved_by": [],
-      "refuted_by": [
-        {
-          "decl": "AutoSE.Outcome.inference_error_loses_journal",
-          "issue": 9
-        }
+      "proved_by": [
+        "AutoSE.Outcome.undo_targets_most_recent_writer"
       ],
+      "refuted_by": [],
       "reason": ""
     },
     {
@@ -2707,6 +2700,22 @@
       ],
       "proved_by": [
         "AutoSE.Session.Journal.mid_turn_edit_not_overwritten"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-024.c14",
+      "dr": "DR-024",
+      "kind": "safety",
+      "status": "proved",
+      "quote": "A run that ends in an exception, such as a model call that keeps failing after it has written files, is recorded as a turn too, with the changes its journal holds and a stop reason that is never a success: `inference_failed` for a model call, `error` for anything else.",
+      "python": [
+        "logic.session.Session._run",
+        "logic.session.failure_stop_reason"
+      ],
+      "proved_by": [
+        "AutoSE.Outcome.raised_run_recorded_as_failure"
       ],
       "refuted_by": [],
       "reason": ""
@@ -13165,6 +13174,13 @@
       ]
     },
     {
+      "python": "logic.session.failure_stop_reason",
+      "status": "mirrored",
+      "lean": [
+        "AutoSE.Outcome.recordedStop"
+      ]
+    },
+    {
       "python": "logic.session.serves_requested_window",
       "status": "mirrored+diff-tested",
       "lean": [
@@ -14749,6 +14765,7 @@
     {
       "python": "logic.session.Session._last_changing_turn",
       "lean": [
+        "AutoSE.Outcome.lastChanging",
         "AutoSE.Session.Journal.lastChanging"
       ],
       "status": "mirrored"

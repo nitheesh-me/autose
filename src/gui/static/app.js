@@ -1546,6 +1546,8 @@ const OUTCOME_HEADLINES = {
   context_thrashing: "Stopped: the context window is too small",
   round_cap: "Stopped: round limit reached",
   no_result: "Stopped: nothing was produced",
+  inference_failed: "Stopped: a call to the model failed",
+  error: "Stopped: the run hit an error",
 };
 
 const OUTCOME_REASONS = {
@@ -1561,6 +1563,10 @@ const OUTCOME_REASONS = {
   empty_answer: "Its reply was empty. A full context window is the usual cause: raise it under CTX and run again.",
   no_result: "The run ended without producing a result.",
   cancelled: "Stopped before there was anything to show.",
+  inference_failed:
+    "A call to the model failed and the run could not continue. Anything it wrote before " +
+    "that is listed, and Undo reverts it.",
+  error: "The run hit an error and could not continue. Anything it wrote before that is listed, and Undo reverts it.",
 };
 
 /* Finished cards are kept and reused: the conversation is redrawn on many
