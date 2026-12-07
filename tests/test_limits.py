@@ -545,6 +545,41 @@ def test_a_stop_before_a_repair_skips_it_and_keeps_the_work(tmp_path):
     assert {"plan", "execution_summary"} <= set(outcome.artifacts)
 
 
+def test_a_stop_before_a_repair_on_the_last_attempt_is_still_a_stop(tmp_path):
+    """DR-030: with a repo cap on format retries, a stop that skips the repair
+    on the last allowed attempt ends the run `cancelled`, not `stage_failed`,
+    and no retry that will not happen is announced."""
+    from logic.workflows.staged import StagedWorkflow, WorkflowBounds
+    from logic.workflows.stages import EXECUTE, PLAN
+
+    token = CancelToken()
+
+    class _StopAfterPlan(ScriptedChatModel):
+        """Stop pressed as Plan's ledger-less reply finishes streaming."""
+
+        def stream(self, *args, **kwargs):
+            yield from super().stream(*args, **kwargs)
+            token.request("you pressed Stop")
+
+    model = _StopAfterPlan([_answer("a plan with no ledger")])
+    events = RecordingEventSink()
+    request = WorkflowRequest(
+        prompt="add a helper",
+        workspace=Workspace.at(tmp_path),
+        model=model,
+        events=events,
+        approval_gate=RecordingApprovalGate(default=True),
+        cancel=token,
+    )
+    outcome = StagedWorkflow(
+        CRAFT, (PLAN, EXECUTE), bounds=WorkflowBounds(max_format_retries=0)
+    ).run(request)
+
+    assert outcome.stop_reason == "cancelled"
+    assert not events.of_type("stage_retry")
+    assert len(model.requests) == 1
+
+
 # -- the shaping caps still work when turned off -------------------------------
 
 

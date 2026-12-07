@@ -544,6 +544,9 @@ class StagedWorkflow:
                 if repaired is not None:
                     emit.stage_finished(stage, repaired, memory)
                     return repaired
+                # A stop that skipped the repair ends the run as stopped, not
+                # as a retry that will not happen or a failed stage (DR-030).
+                self._check_cancelled(request.cancel, stage.name, memory)
                 emit.stage_retry(stage, attempt, complaint)
                 continue
 
