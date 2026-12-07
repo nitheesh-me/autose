@@ -277,11 +277,13 @@ class StagedWorkflow:
         emit = _Emitter(request.events, self._tier)
 
         emit.workflow_started(self._stages, bounds)
+        last_stage = ""
         try:
             while index < len(self._stages):
                 self._check_time(clock, bounds, self._stages[index], loopbacks)
                 self._check_cancelled(request.cancel, self._stages[index], memory)
                 stage = STAGES[self._stages[index]]
+                last_stage = stage.name
 
                 emit.stage_started(stage, iteration=loopbacks + 1)
                 if stage.name == VALIDATE and _restore_checks(
@@ -357,6 +359,12 @@ class StagedWorkflow:
 
                 index += 1
 
+            # The last stage (or a passing Validate) is not followed by the
+            # check at the top of the loop. A stop asked for while it ran, in
+            # a call that does not look at the cancel token (the forced
+            # answer, a format repair, the end of a streamed reply), still
+            # makes this a stopped run (DR-030).
+            self._check_cancelled(request.cancel, last_stage, memory)
             answer = self._final_answer(memory)
             emit.workflow_finished("completed", clock.elapsed)
             yield answer
@@ -517,6 +525,10 @@ class StagedWorkflow:
                     "Your previous attempt stopped before finishing "
                     f"({result.stop_reason}). Produce the complete output this time."
                 )
+                # A stop asked for during a call that did not see it (the
+                # forced answer) ends the run as stopped, not as a retry that
+                # will not happen or a failed stage (DR-030).
+                self._check_cancelled(request.cancel, stage.name, memory)
                 emit.stage_retry(stage, attempt, complaint)
                 continue
 
@@ -525,7 +537,9 @@ class StagedWorkflow:
             except (RequirementsFormatError, ArtifactTooLargeError) as exc:
                 complaint = str(exc)
                 repaired = (
-                    self._repair_format(agent, stage, prompt, result, complaint, memory, emit)
+                    self._repair_format(
+                        agent, stage, prompt, result, complaint, memory, emit, request.cancel
+                    )
                     if isinstance(exc, RequirementsFormatError)
                     else None
                 )
@@ -534,6 +548,9 @@ class StagedWorkflow:
                 if repaired is not None:
                     emit.stage_finished(stage, repaired, memory)
                     return repaired
+                # A stop that skipped the repair ends the run as stopped, not
+                # as a retry that will not happen or a failed stage (DR-030).
+                self._check_cancelled(request.cancel, stage.name, memory)
                 emit.stage_retry(stage, attempt, complaint)
                 continue
 
@@ -557,12 +574,19 @@ class StagedWorkflow:
         complaint: str,
         memory: RequestMemory,
         emit: _Emitter,
+        cancel: CancelToken,
     ) -> AgentResult | None:
         """Fix a malformed but otherwise finished output in place, if possible.
 
         A missing ledger section used to re-run the whole stage, discarding
         the investigation behind the output; one rewrite usually suffices.
         """
+        if cancel.requested:
+            # The rewrite is a model call, and the person has asked to stop:
+            # it is not asked for (DR-030). Returning rather than raising
+            # still lets `_keep_ledger` keep work already in the user's files;
+            # the stop is then seen by the next check.
+            return None
         try:
             completion = agent.repair_output(prompt, result.content, complaint)
         except Exception:  # noqa: BLE001 - fall back to the ordinary retry
@@ -833,9 +857,10 @@ class StagedWorkflow:
     ) -> None:
         """Unwind if the user has asked the run to stop (DR-030).
 
-        Checked between stages and between stage attempts — the two points
-        where no inference is in flight, so stopping costs nothing and every
-        artifact already adopted is safe in `memory`.
+        Checked between stages, between stage attempts, and once more before
+        a run is reported completed: points where no inference is in flight,
+        so stopping costs nothing and every artifact already adopted is safe
+        in `memory`.
         """
         if cancel.requested:
             raise RunCancelled(

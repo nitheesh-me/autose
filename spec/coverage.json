@@ -1,11 +1,11 @@
 {
   "summary": {
-    "claims": 606,
-    "in_scope": 525,
+    "claims": 607,
+    "in_scope": 526,
     "by_status": {
       "out-of-scope": 81,
-      "proved": 426,
-      "refuted": 78,
+      "proved": 429,
+      "refuted": 76,
       "unmodelled": 21
     },
     "settled_pct": 96.0,
@@ -66,6 +66,7 @@
       "logic.user_config",
       "logic.workflows.named_files",
       "logic.workflows.run_changes",
+      "logic.workflows.spark",
       "logic.workflows.staged",
       "logic.workflows.stages",
       "logic.workflows.verdict",
@@ -75,11 +76,11 @@
       "tui.headless",
       "tui.interrupt"
     ],
-    "functions_in_modelled_modules": 605,
+    "functions_in_modelled_modules": 609,
     "functions_mirrored": 239,
-    "mirrors_diff_tested": 248,
-    "mirrors_total": 436,
-    "lean_theorems": 491,
+    "mirrors_diff_tested": 249,
+    "mirrors_total": 437,
+    "lean_theorems": 493,
     "sorry_free": true
   },
   "by_dr": {
@@ -199,9 +200,8 @@
       "unmodelled": 1
     },
     "DR-030": {
-      "proved": 11,
+      "proved": 14,
       "unmodelled": 1,
-      "refuted": 2,
       "out-of-scope": 1
     },
     "DR-031": {
@@ -3476,40 +3476,35 @@
       "id": "DR-030.c10",
       "dr": "DR-030",
       "kind": "safety",
-      "status": "refuted",
+      "status": "proved",
       "quote": "Stopping unwinds through `logic.errors.RunCancelled` and produces a `stop_reason` of `\"cancelled\"` carrying the partial answer, the artifacts each finished stage wrote, the changed-file list, and the change journal `/undo` reverts from (DR-024).",
       "python": [
         "logic.errors.RunCancelled",
         "logic.workflows.staged._cancellation_message",
         "logic.workflows.staged._recorded_changes"
       ],
-      "proved_by": [],
-      "refuted_by": [
-        {
-          "decl": "AutoSE.Staged.stop_during_forced_answer_completes",
-          "issue": 5
-        }
+      "proved_by": [
+        "AutoSE.Staged.spark_stopped_is_cancelled",
+        "AutoSE.Staged.stopped_run_never_completes"
       ],
+      "refuted_by": [],
       "reason": ""
     },
     {
       "id": "DR-030.c11",
       "dr": "DR-030",
       "kind": "safety",
-      "status": "refuted",
+      "status": "proved",
       "quote": "Per DR-009 it is **not** a success — `succeeded` stays false and the JSON adapter still exits non-zero",
       "python": [
         "logic.workflows.base.WorkflowOutcome.succeeded",
         "logic.session.Turn.succeeded",
         "tui.headless.run_headless"
       ],
-      "proved_by": [],
-      "refuted_by": [
-        {
-          "decl": "AutoSE.Staged.stop_during_forced_answer_completes",
-          "issue": 5
-        }
+      "proved_by": [
+        "AutoSE.Staged.stopped_run_never_completes"
       ],
+      "refuted_by": [],
       "reason": ""
     },
     {
@@ -3567,6 +3562,24 @@
       ],
       "proved_by": [
         "AutoSE.Session.Store.zero_session_memory_keeps_nothing"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-030.c16",
+      "dr": "DR-030",
+      "kind": "safety",
+      "status": "proved",
+      "quote": "once more before it reports a run as completed; `spark` checks it before it reports how its run ended. A run the person stopped is never reported as completed",
+      "python": [
+        "logic.workflows.staged.StagedWorkflow.stream",
+        "logic.workflows.staged.StagedWorkflow._repair_format",
+        "logic.workflows.spark.SparkWorkflow._outcome"
+      ],
+      "proved_by": [
+        "AutoSE.Staged.spark_stopped_never_completes",
+        "AutoSE.Staged.stopped_run_never_completes"
       ],
       "refuted_by": [],
       "reason": ""
@@ -13212,6 +13225,26 @@
       ]
     },
     {
+      "python": "logic.workflows.spark.SparkAgent.system_prompt",
+      "status": "untouched",
+      "lean": []
+    },
+    {
+      "python": "logic.workflows.spark.SparkWorkflow.run",
+      "status": "untouched",
+      "lean": []
+    },
+    {
+      "python": "logic.workflows.spark.SparkWorkflow.stream",
+      "status": "untouched",
+      "lean": []
+    },
+    {
+      "python": "logic.workflows.spark.SparkWorkflow.tier",
+      "status": "untouched",
+      "lean": []
+    },
+    {
       "python": "logic.workflows.staged.StagedWorkflow.run",
       "status": "untouched",
       "lean": []
@@ -14756,6 +14789,13 @@
         "AutoSE.Pipeline.Inputs.asOnDisk"
       ],
       "status": "mirrored"
+    },
+    {
+      "python": "logic.workflows.spark.SparkWorkflow._outcome",
+      "lean": [
+        "AutoSE.Staged.sparkStopReason"
+      ],
+      "status": "mirrored+diff-tested"
     },
     {
       "python": "logic.workflows.staged.StagedWorkflow._adopt",

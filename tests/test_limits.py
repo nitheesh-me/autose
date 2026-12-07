@@ -13,6 +13,7 @@ import pytest
 
 from logic.common.agent import (
     _MAX_IDENTICAL_READ_ONLY_CALLS,
+    _MAX_STALLED_ROUNDS,
     DEFAULT_MAX_TOOL_ROUNDS,
     BaseAgent,
 )
@@ -374,6 +375,267 @@ def test_the_error_carries_the_stage_it_stopped_in():
     error = RunCancelled("stopped", stage="execute", reason="ctrl-c")
     assert error.stage == "execute"
     assert error.reason == "ctrl-c"
+
+
+class _StopDuringToolFreeCall(ScriptedChatModel):
+    """Asks for a stop while the model writes a reply it was offered no tools for.
+
+    The forced answer after a stall and the format repair are such calls. They
+    block, and nothing in them looks at the cancel token, so a stop pressed
+    during them is only seen afterwards (#5).
+    """
+
+    def __init__(self, script, token: CancelToken, *, tool_free_reply: str | None = None):
+        super().__init__(script)
+        self._token = token
+        self._tool_free_reply = tool_free_reply
+
+    def complete(self, messages, *, tools=None, **kwargs):
+        if tools is None:
+            self._token.request("you pressed Stop")
+            if self._tool_free_reply is not None:
+                self.requests.append({"messages": messages, "tools": None})
+                return answer(self._tool_free_reply)
+        return super().complete(messages, tools=tools, **kwargs)
+
+
+def test_a_stop_during_execute_s_forced_answer_is_not_a_success(tmp_path):
+    """#5 (DR-030.c10/c11): Execute stalls, the person presses Stop while it
+    writes the answer it is asked for with tools removed, and that answer is a
+    complete report. The run is `cancelled` and keeps the report."""
+    (tmp_path / "m.txt").write_text("x", encoding="utf-8")
+    token = CancelToken()
+    stalled = [
+        calls(tool_call("read_file", path="m.txt"), content="still looking")
+        for _ in range(_MAX_STALLED_ROUNDS + _MAX_IDENTICAL_READ_ONLY_CALLS + 2)
+    ]
+    model = _StopDuringToolFreeCall(
+        [_answer(plan("R1")), *stalled], token, tool_free_reply=execute("R1")
+    )
+    request = WorkflowRequest(
+        prompt="add a helper",
+        workspace=Workspace.at(tmp_path),
+        model=model,
+        events=RecordingEventSink(),
+        approval_gate=RecordingApprovalGate(default=True),
+        cancel=token,
+    )
+    outcome = CraftWorkflow().run(request)
+
+    assert outcome.stop_reason == "cancelled"
+    assert not outcome.succeeded
+    assert any(sent["tools"] is None for sent in model.requests)
+    assert {"plan", "execution_summary"} <= set(outcome.artifacts)
+
+
+@pytest.mark.parametrize("cap", [0, None])
+def test_a_stop_during_an_unusable_forced_answer_is_still_a_stop(tmp_path, cap):
+    """DR-030: the forced answer the stop was pressed during is empty, so the
+    stage ends `stalled`. The run is `cancelled`, with or without a repo cap on
+    retries, and no retry that will not happen is announced."""
+    from logic.workflows.staged import StagedWorkflow, WorkflowBounds
+    from logic.workflows.stages import EXECUTE, PLAN
+
+    (tmp_path / "m.txt").write_text("x", encoding="utf-8")
+    token = CancelToken()
+    stalled = [
+        calls(tool_call("read_file", path="m.txt"), content="still looking")
+        for _ in range(_MAX_STALLED_ROUNDS + _MAX_IDENTICAL_READ_ONLY_CALLS + 2)
+    ]
+    model = _StopDuringToolFreeCall([_answer(plan("R1")), *stalled], token, tool_free_reply="")
+    events = RecordingEventSink()
+    request = WorkflowRequest(
+        prompt="add a helper",
+        workspace=Workspace.at(tmp_path),
+        model=model,
+        events=events,
+        approval_gate=RecordingApprovalGate(default=True),
+        cancel=token,
+    )
+    bounds = WorkflowBounds(max_format_retries=cap) if cap is not None else None
+    outcome = StagedWorkflow(CRAFT, (PLAN, EXECUTE), bounds=bounds).run(request)
+
+    assert outcome.stop_reason == "cancelled"
+    assert any(sent["tools"] is None for sent in model.requests)
+    assert not events.of_type("stage_retry")
+
+
+def test_a_stop_during_the_stalled_rounds_skips_the_forced_answer(workspace):
+    """No model call is made for a call the person has already stopped."""
+    (workspace.root / "m.txt").write_text("x", encoding="utf-8")
+    token = CancelToken()
+
+    class _StopWhenStalled(RecordingEventSink):
+        def emit(self, event):
+            super().emit(event)
+            if event.type == "agent_stalled":
+                token.request("you pressed Stop")
+
+    script = [
+        calls(tool_call("read_file", path="m.txt"), content="still looking")
+        for _ in range(_MAX_STALLED_ROUNDS + _MAX_IDENTICAL_READ_ONLY_CALLS + 2)
+    ]
+    model = ScriptedChatModel(script + [answer("never asked for")])
+    agent = _Stage(model=model, tools=catalog_subset("read_file"), workspace=workspace,
+                   events=_StopWhenStalled(), cancel=token)
+
+    result = agent.run("explain this project")
+
+    assert result.stop_reason == "cancelled"
+    assert all(request["tools"] is not None for request in model.requests)
+
+
+def test_a_stop_during_a_spark_answer_is_not_a_success(workspace):
+    """Spark reports the agent's own ending: a stop during its last call is a stop."""
+    from logic.workflows.spark import SparkWorkflow
+
+    token = CancelToken()
+
+    class _StopDuringAnswer(ScriptedChatModel):
+        """The whole answer has been generated when the stop lands."""
+
+        def complete(self, *args, **kwargs):
+            result = super().complete(*args, **kwargs)
+            token.request("you pressed Stop")
+            return result
+
+        def stream(self, *args, **kwargs):
+            yield from super().stream(*args, **kwargs)
+            token.request("you pressed Stop")
+
+    request = WorkflowRequest(
+        prompt="what does this do?",
+        workspace=workspace,
+        model=_StopDuringAnswer([answer("It parses dates.")]),
+        events=RecordingEventSink(),
+        approval_gate=RecordingApprovalGate(default=True),
+        cancel=token,
+    )
+    outcome = SparkWorkflow().run(request)
+
+    assert outcome.stop_reason == "cancelled"
+    assert not outcome.succeeded
+
+
+def test_a_stop_during_spark_s_unusable_forced_answer_is_a_stop(tmp_path):
+    """DR-030.c10: spark stalls, the stop lands during the forced answer, and
+    that answer comes back empty. The run is `cancelled`, not `stalled`."""
+    from logic.workflows.spark import SparkWorkflow
+
+    (tmp_path / "m.txt").write_text("x", encoding="utf-8")
+    token = CancelToken()
+    stalled = [
+        calls(tool_call("read_file", path="m.txt"), content="still looking")
+        for _ in range(_MAX_STALLED_ROUNDS + _MAX_IDENTICAL_READ_ONLY_CALLS + 2)
+    ]
+    model = _StopDuringToolFreeCall(stalled, token, tool_free_reply="")
+    request = WorkflowRequest(
+        prompt="what does this do?",
+        workspace=Workspace.at(tmp_path),
+        model=model,
+        events=RecordingEventSink(),
+        approval_gate=RecordingApprovalGate(default=True),
+        cancel=token,
+    )
+    outcome = SparkWorkflow().run(request)
+
+    assert any(sent["tools"] is None for sent in model.requests)
+    assert outcome.stop_reason == "cancelled"
+
+
+def test_a_stop_during_execute_s_format_repair_is_not_a_success(tmp_path):
+    """DR-030.c10/c11 (#5): Execute is the last stage since DR-083, so nothing
+    after it checked for a stop asked for during its repair."""
+    token = CancelToken()
+    model = _StopDuringToolFreeCall(
+        [_answer(plan("R1")), _answer("Done, no ledger."), _answer(execute("R1"))], token
+    )
+    request = WorkflowRequest(
+        prompt="add a helper",
+        workspace=Workspace.at(tmp_path),
+        model=model,
+        events=RecordingEventSink(),
+        approval_gate=RecordingApprovalGate(default=True),
+        cancel=token,
+    )
+    outcome = CraftWorkflow().run(request)
+
+    assert outcome.stop_reason == "cancelled"
+    assert not outcome.succeeded
+    # The repaired report is the stage's finished output, so it is kept.
+    assert {"plan", "execution_summary"} <= set(outcome.artifacts)
+
+
+def test_a_stop_before_a_repair_skips_it_and_keeps_the_work(tmp_path):
+    """DR-030 and DR-085: with a stop already asked for, a report without its
+    ledger is not sent for a rewrite (a model call), but the work Execute
+    already wrote is kept, as `_keep_ledger` keeps it without a call."""
+    from logic.inference.types import ToolCall
+
+    (tmp_path / "f.txt").write_text("old\n", encoding="utf-8")
+    token = CancelToken()
+    edit = CompletionResult(tool_calls=(ToolCall(
+        id="c1", name="edit_file",
+        arguments={"path": "f.txt", "edits": [{"old_str": "old", "new_str": "new"}]},
+        raw_arguments="{}"),))
+
+    class _StopAfterReport(ScriptedChatModel):
+        """Stop pressed just after Execute's report has streamed in full."""
+
+        def stream(self, *args, **kwargs):
+            yield from super().stream(*args, **kwargs)
+            if self.call_count == 3:
+                token.request("you pressed Stop")
+
+    model = _StopAfterReport([_answer(plan("R1")), edit, _answer("Done: changed f.txt.")])
+    request = WorkflowRequest(
+        prompt="add a helper",
+        workspace=Workspace.at(tmp_path),
+        model=model,
+        events=RecordingEventSink(),
+        approval_gate=RecordingApprovalGate(default=True),
+        cancel=token,
+    )
+    outcome = CraftWorkflow().run(request)
+
+    assert outcome.stop_reason == "cancelled"
+    assert all(sent["tools"] is not None for sent in model.requests)
+    assert {"plan", "execution_summary"} <= set(outcome.artifacts)
+
+
+def test_a_stop_before_a_repair_on_the_last_attempt_is_still_a_stop(tmp_path):
+    """DR-030: with a repo cap on format retries, a stop that skips the repair
+    on the last allowed attempt ends the run `cancelled`, not `stage_failed`,
+    and no retry that will not happen is announced."""
+    from logic.workflows.staged import StagedWorkflow, WorkflowBounds
+    from logic.workflows.stages import EXECUTE, PLAN
+
+    token = CancelToken()
+
+    class _StopAfterPlan(ScriptedChatModel):
+        """Stop pressed as Plan's ledger-less reply finishes streaming."""
+
+        def stream(self, *args, **kwargs):
+            yield from super().stream(*args, **kwargs)
+            token.request("you pressed Stop")
+
+    model = _StopAfterPlan([_answer("a plan with no ledger")])
+    events = RecordingEventSink()
+    request = WorkflowRequest(
+        prompt="add a helper",
+        workspace=Workspace.at(tmp_path),
+        model=model,
+        events=events,
+        approval_gate=RecordingApprovalGate(default=True),
+        cancel=token,
+    )
+    outcome = StagedWorkflow(
+        CRAFT, (PLAN, EXECUTE), bounds=WorkflowBounds(max_format_retries=0)
+    ).run(request)
+
+    assert outcome.stop_reason == "cancelled"
+    assert not events.of_type("stage_retry")
+    assert len(model.requests) == 1
 
 
 # -- the shaping caps still work when turned off -------------------------------

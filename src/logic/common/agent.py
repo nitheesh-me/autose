@@ -976,6 +976,11 @@ class BaseAgent:
             # scratch, which discarded everything it had read and walked into
             # the same loop again; with no tool to call, the only possible
             # reply is the answer, written from what it already gathered.
+            if self._cancel.requested:
+                # A stop asked for during the stalled rounds: no further
+                # inference, and not a finished answer (DR-030).
+                holder["result"] = self._cancelled(memory, usage, metrics)
+                return
             forced, usage = self._answer_without_tools(memory, usage)
             if forced is not None:
                 holder["result"] = AgentResult(

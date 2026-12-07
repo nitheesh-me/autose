@@ -3,7 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-08-31
 - **Decision owners:** AutoSE maintainers
-- **Scope:** `src/logic/limits.py`, `src/logic/common/cancel.py`, `src/logic/tuning.py`, the agent loop, the staged runner, and every Adapter. **Amends DR-009 — the mechanism stands, the defaults invert. Does not supersede it.** **Amended 2026-12-02: session memory's two counts take `0` literally (§1).**
+- **Scope:** `src/logic/limits.py`, `src/logic/common/cancel.py`, `src/logic/tuning.py`, the agent loop, the staged runner, and every Adapter. **Amends DR-009 — the mechanism stands, the defaults invert. Does not supersede it.** **Amended 2026-12-02: session memory's two counts take `0` literally (§1).** **Amended 2026-12-07: a stop asked for during a call that does not look at the token is seen when it returns, and a stopped run is never reported as completed (§4, #5).**
 
 ## Context
 
@@ -102,6 +102,17 @@ of every turn. The agent loop checks it before each round and between tool
 calls; the staged runner checks it between stages and between stage attempts.
 Every check is at a point where no inference is in flight, so stopping costs
 nothing and everything already produced is intact.
+
+**Amended (2026-12-07, #5):** Some model calls block without looking at the
+token: a reply that is not streamed, the one reply the agent loop asks for with
+tools removed after a stall, and a format repair. A stop asked for during one of
+them is seen when it returns. The agent loop does not ask for the reply without
+tools once a stop is asked for, and the staged runner does not start a format
+repair. A reply that did arrive is the stage's output and is kept like any
+finished stage's. The staged runner checks the token before it retries a stage
+whose reply was unusable, and once more before it reports a run as completed;
+`spark` checks it before it reports how its run ended. A run the person stopped
+is never reported as completed, and a stopped stage is not retried.
 
 Stopping unwinds through `logic.errors.RunCancelled` and produces a
 `stop_reason` of `"cancelled"` carrying the partial answer, the artifacts each
