@@ -637,6 +637,10 @@ class FileSessionStore:
     def _note(self, problem: str) -> None:
         # Once each: listing again reads the same bad file again, and the
         # dashboard lists on every refresh, so repeats would fill the list.
+        # A file name that is not UTF-8 comes back from the OS holding lone
+        # surrogates, in the name and in an OSError's message; no terminal or
+        # page can write those, so escape them (#11).
+        problem = problem.encode("utf-8", "backslashreplace").decode("utf-8")
         if problem in self.problems:
             return
         self.problems.append(problem)

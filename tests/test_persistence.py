@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import json
+import os
 import time
 
 import pytest
+from rich.console import Console
 
 from gui.payloads import record_payload
 from logic.common.changes import FileChange
@@ -26,6 +28,7 @@ from logic.persistence import (
 from logic.session import Session
 from logic.tiers import CRAFT, SPARK
 from tests.support.fakes import ScriptedChatModel, answer, calls, tool_call
+from tui.render import session_table
 
 _MODEL = ModelInfo(name="gemma4:12b", context_length=262144, supports_tools=True)
 
@@ -244,6 +247,28 @@ def test_counts_too_large_to_be_real_read_as_unknown(store):
 
     assert (record.prompt_tokens, record.completion_tokens) == (0, 0)
     json.dumps(record_payload(record), allow_nan=False)
+
+
+def test_a_file_name_that_is_not_utf8_is_named_safely(store):
+    store.save(_record("good"))
+    (store.root / os.fsdecode(b"\xff.json")).write_text("{not json", encoding="utf-8")
+
+    assert [record.id for record in store.list()] == ["good"]
+    [problem] = store.problems
+    problem.encode("utf-8")
+    assert problem.startswith("\\udcff.json")
+
+
+@pytest.mark.parametrize("field", ["id", "model"])
+def test_markup_in_a_stored_field_is_shown_as_text(store, field):
+    store.save(_record("good"))
+    document = {"version": 1, "id": "odd", "model": "m"} | {field: "[/x]"}
+    (store.root / "odd.json").write_text(json.dumps(document), encoding="utf-8")
+
+    console = Console(width=120, record=True)
+    console.print(session_table(store.list()))
+
+    assert "[/x]" in console.export_text()
 
 
 def test_listing_again_does_not_repeat_the_note(store):
