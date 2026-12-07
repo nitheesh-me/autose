@@ -10,7 +10,7 @@ result, so an `error` result is a call that left the file byte-for-byte unchange
 import AutoSEModel.Tools
 
 namespace AutoSE.Tools.Edit
-open AutoSE.Tools (pyCount)
+open AutoSE.Tools (matchCount pyCount)
 
 abbrev Text := List Char
 
@@ -93,8 +93,9 @@ def step (content : Text) (crlf : Bool) : Entry → Step
   | .pair old new =>
     if (norm crlf old).isEmpty then .fail .emptyOld
     else if norm crlf old == norm crlf new then .noop (norm crlf old)
-    else if pyCount content (norm crlf old) == 0 then .fail .oldNotFound
-    else if pyCount content (norm crlf old) > 1 then
+    else if matchCount content (norm crlf old) == 0 then .fail .oldNotFound
+    else if matchCount content (norm crlf old) > 1 then
+      -- the number the message gives is `str.count`'s; 1 means "more than once (overlapping)"
       .fail (fun i => .ambiguous i (pyCount content (norm crlf old)))
     else
       .edit (findIdx content (norm crlf old))

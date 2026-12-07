@@ -107,7 +107,13 @@ def test_pattern_from(model, words):
 @given(content=st.text(alphabet="}\n{a", max_size=12), old=st.text(alphabet="}\n{a", min_size=1,
                                                                     max_size=4))
 def test_count(model, content, old):
+    # `count` is str.count, kept to show what the old check saw (#15).
     assert model("count", content=content, old=old) == content.count(old)
+    # `match_count` counts overlapping starts; the Python asks only whether a
+    # second start exists, which is the same as match_count > 1.
+    first = content.find(old)
+    ambiguous = first != -1 and content.find(old, first + 1) != -1
+    assert (model("match_count", content=content, old=old) > 1) == ambiguous
 
 
 HINTS = st.lists(st.sampled_from(["exceed", "context", "token", "length", "maximum", "num_ctx",

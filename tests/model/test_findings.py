@@ -64,9 +64,8 @@ def test_downstream_cannot_rewrite_a_requirement():
         )
 
 
-@finding("#15")
 def test_overlapping_old_str_is_ambiguous(tmp_path):
-    """DR-007.c3 — `AutoSE.Tools.overlapping_match_accepted`."""
+    """DR-007.c3, fixed by nitheesh-me/autose#15 — `AutoSE.Tools.accepted_only_when_exactly_once`."""
     (tmp_path / "a.txt").write_text("}\n}\n}")
     result = edit_file("a.txt", [{"old_str": "}\n}", "new_str": "X"}], workspace=Workspace(tmp_path))
     assert result.startswith("Error")

@@ -102,6 +102,8 @@ def _classify(message: str) -> dict:
         return {"kind": "empty_old", "index": i}
     if "was not found" in message:
         return {"kind": "not_found", "index": i}
+    if "appears more than once" in message:  # str.count said 1: the matches overlap
+        return {"kind": "ambiguous", "index": i, "count": 1}
     m = re.search(r"appears (\d+) times", message)
     if m:
         return {"kind": "ambiguous", "index": i, "count": int(m.group(1))}
