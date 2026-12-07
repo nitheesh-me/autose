@@ -33,7 +33,7 @@ _VERDICT_LINE = re.compile(
     r"^\s*VERDICT:\s*(?P<outcome>PASS|FAIL)\b\s*(?P<rest>.*)$",
     re.MULTILINE | re.IGNORECASE,
 )
-#: The stage slot: the first word after PASS/FAIL, as in ``VERDICT: FAIL plan — …``.
+#: The stage slot: the first word after FAIL, as in ``VERDICT: FAIL plan — …``.
 #: Only that word names a stage (#2): a stage mentioned later, in the reason,
 #: is prose ("the test for the plan parser fails"). Whatever a model puts
 #: before the word is skipped, as long as it is not a word itself: markdown,
