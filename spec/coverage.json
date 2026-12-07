@@ -76,7 +76,7 @@
       "tui.headless",
       "tui.interrupt"
     ],
-    "functions_in_modelled_modules": 610,
+    "functions_in_modelled_modules": 611,
     "functions_mirrored": 240,
     "mirrors_diff_tested": 253,
     "mirrors_total": 440,
@@ -13172,6 +13172,11 @@
       "lean": [
         "AutoSE.Context.Window.adopt"
       ]
+    },
+    {
+      "python": "logic.session.failure_message",
+      "status": "untouched",
+      "lean": []
     },
     {
       "python": "logic.session.failure_stop_reason",

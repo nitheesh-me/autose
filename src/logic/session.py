@@ -40,7 +40,7 @@ from .common.workspace import Workspace
 from .config import AutoSEConfig
 from .connections import provider_settings
 from .credentials import CredentialStore, ProviderKey, mask_key
-from .errors import ConfigurationError, InferenceError
+from .errors import AutoSEError, ConfigurationError, InferenceError
 from .inference.base import ChatModel
 from .inference.catalog import LoadedWindow, LoadedWindowReader, ModelInfo
 from .inference.context_advice import (
@@ -405,6 +405,15 @@ def setup_for_provider(
         model_info=info,
         warnings=_capability_warnings(info, inference.provider),
     )
+
+
+def failure_message(exc: BaseException) -> str:
+    """What a turn that raised shows as its answer (#9).
+
+    AutoSE's own errors are written for the user; anything else is a bug, where
+    the type name (``KeyError: 'stage'``) is often the only useful clue.
+    """
+    return str(exc) if isinstance(exc, AutoSEError) else f"{type(exc).__name__}: {exc}"
 
 
 def failure_stop_reason(exc: BaseException) -> str:
@@ -1465,7 +1474,7 @@ class Session:
             changes = journal.changes
             failed = Turn(
                 prompt=prompt,
-                answer=str(failure),
+                answer=failure_message(failure),
                 tier=tier,
                 stop_reason=failure_stop_reason(failure),
                 usage=Usage(),

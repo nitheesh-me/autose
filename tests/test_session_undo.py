@@ -644,6 +644,7 @@ def test_any_other_failure_is_recorded_as_an_error(scripted, tmp_path):
 
     (turn,) = session.history
     assert turn.stop_reason == "error"
+    assert turn.answer == "RuntimeError: a bug"
     assert turn.files_changed == ("m.py",)
 
 
