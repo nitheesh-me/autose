@@ -28,8 +28,11 @@ A PR with no issue says what it is instead (`Docs only · base verified-se · �
 1. **Summary**: what a user hit and what now happens instead, in plain words.
 2. **What the DR says, and what the code did and now does**: the DR-vs-code figure (below).
    If no code or Decision Record changes, write "Not applicable" and one line saying why.
-3. **UI differences**: annotated before/after screenshots of the real app (below). If nothing
-   is visible in any UI, write "Not applicable" and one line saying why.
+3. **UI differences**: annotated before/after screenshots of the real app (below). UI means
+   every screen a person reads: the terminal (TUI, headless output) as much as the dashboard.
+   A change is not "Not applicable" because the shipped tiers happen not to reach it; make it
+   reachable (below). Write "Not applicable" and one line saying why only when no screen
+   output can change at all.
 4. **Why it happened**: the root cause, with the code before (a short excerpt with its path).
 5. **The fix**: the code after, then a behaviour table `| Situation | Before | After |` with
    unchanged cases marked **same**. Fixes found by the review go at the end of this section.
@@ -123,6 +126,11 @@ Screenshots show the running app, never a mock-up.
   the branch. Same server, same prompts. Examples: `~/autose-research/tools/fake_model_server.py`
   and `run_tui_capture.sh`. Capture with `tmux capture-pane -e -J -p -S -200`.
 - **Web dashboard**: a browser screenshot of `autose --web`, driven the same way.
+- **Code no shipped path reaches** (for example the verdict panel, since DR-083 removed Validate
+  from `craft` and `forge`): run the real app from scratch copies of base and branch
+  (`git archive … | tar -x`) with the smallest change that reaches it, the same change on both
+  sides (there: `Validate` put back into `CRAFT_STAGES`, as before DR-083). Never commit that
+  change, and say in the PR exactly what was changed in the scratch copies and why.
 - Replace the user's name and long paths before rendering (`…/`).
 - Annotate with `~/autose-research/tools/render_annotated.py SPEC.json OUT.png`. Number each box
   and explain it in the legend. **Blue** marks what is the same on both sides, so the reader
