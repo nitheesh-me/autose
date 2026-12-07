@@ -592,6 +592,19 @@ select {
   opacity: 0.75;
 }
 
+/* One model: a badge that opens Settings, not a dropdown with nothing in it. */
+.machine.single {
+  cursor: pointer;
+}
+
+.machine.single select {
+  appearance: none;
+  -webkit-appearance: none;
+  opacity: 1;
+  pointer-events: none;
+  cursor: pointer;
+}
+
 .machine select option {
   color: var(--text);
   background: var(--sheet);
@@ -2624,6 +2637,7 @@ select {
 }
 
 .provider-key input,
+.server-row input,
 .provider-models select {
   flex: 1 1 220px;
   min-width: 0;
@@ -7302,3 +7316,53 @@ body.night::after {
 .setup-connect { display: flex; flex-direction: column; gap: 8px; margin: 12px 0; }
 .setup-connect p { margin: 0; }
 .setup-connect input { padding: 8px 10px; font: inherit; }
+
+/* The OpenAI-compatible card's address row: address, optional key, Connect. */
+.server-row {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) auto;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.server-row input {
+  min-width: 0;
+  padding: 6px 9px;
+  font: inherit;
+  font-size: 13px;
+}
+
+@media (max-width: 720px) {
+  .server-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Between the phone layout and a wide screen the header's fixed-width items
+   ran past the right edge and the whole page scrolled sideways. Drop the
+   labels that repeat what the icon says, and let the "Sends to <host>"
+   badge (a remote server's address can be long) shorten instead. */
+@media (max-width: 1240px) {
+  #status-ctx > .lbl,
+  #palette-keycap {
+    display: none;
+  }
+
+  .presence {
+    flex: none;
+  }
+
+  .local-pill {
+    flex: none;
+    max-width: 180px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+
+/* Narrower still, the context gauge keeps its words ("3% of 64k") only. */
+@media (max-width: 1120px) {
+  #status-ctx .ctx-ruler {
+    display: none;
+  }
+}
