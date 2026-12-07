@@ -261,19 +261,32 @@ def _plan_replacement(
     if old == new:
         return _NO_OP
 
-    count = content.count(old)
-    if count == 0:
+    starts = _match_starts(content, old)
+    if not starts:
         return (
             f"Error: edits[{index}].old_str was not found in {path}. "
             "Re-read the file — it may have changed since you last read it."
         )
-    if count > 1:
+    if len(starts) > 1:
+        # str.count skips overlapping matches: "}\n}" is in "}\n}\n}" twice,
+        # but count says once (DR-007, #15).
+        overlap = " (the matches overlap)" if content.count(old) < len(starts) else ""
         return (
-            f"Error: edits[{index}].old_str appears {count} times in {path}; "
-            "include more surrounding context to make it unique."
+            f"Error: edits[{index}].old_str appears {len(starts)} times in {path}"
+            f"{overlap}; include more surrounding context to make it unique."
         )
-    start = content.index(old)
+    start = starts[0]
     return _Replacement(start=start, end=start + len(old), new=new, index=index)
+
+
+def _match_starts(content: str, old: str) -> list[int]:
+    """Every position *old* starts at in *content*, overlapping matches included."""
+    starts = []
+    at = content.find(old)
+    while at != -1:
+        starts.append(at)
+        at = content.find(old, at + 1)
+    return starts
 
 
 def _is_consistently_crlf(text: str) -> bool:

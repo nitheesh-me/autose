@@ -4,7 +4,7 @@ DR-007 and DR-066 stated about the `edit_file` model in `AutoSEModel.Tools.Edit`
 import AutoSEModel.Tools.Edit
 
 namespace AutoSE.Tools.Edit
-open AutoSE.Tools (pyCount)
+open AutoSE.Tools (matchCount)
 
 theorem shape_array {cap : Option Nat} {es es' : List Entry}
     (h : shape cap (.array es) = .ok es') : es' = es := by
@@ -127,7 +127,7 @@ theorem rejects_whole_batch (bom : Bool) (o : Text) (cap : Option Nat) (es : Lis
         ∃ x, editFile (.file bom (some o)) cap (.array es) = .error x) ∧
     ((∃ old new, Entry.pair old new ∈ es ∧ norm (isConsistentlyCrlf o) old ≠ [] ∧
         norm (isConsistentlyCrlf o) old ≠ norm (isConsistentlyCrlf o) new ∧
-        pyCount (norm (isConsistentlyCrlf o) o) (norm (isConsistentlyCrlf o) old) ≠ 1) →
+        matchCount (norm (isConsistentlyCrlf o) o) (norm (isConsistentlyCrlf o) old) ≠ 1) →
         ∃ x, editFile (.file bom (some o)) cap (.array es) = .error x) ∧
     ((∀ e ∈ es, isNoop (norm (isConsistentlyCrlf o) o) (isConsistentlyCrlf o) e = true) →
         ∃ x, editFile (.file bom (some o)) cap (.array es) = .error x) ∧
@@ -148,9 +148,9 @@ theorem rejects_whole_batch (bom : Bool) (o : Text) (cap : Option Nat) (es : Lis
           | nil => exact absurd hx hne
           | cons _ _ => rfl
         unfold fails step
-        by_cases h0 : pyCount (norm (isConsistentlyCrlf o) o) (norm (isConsistentlyCrlf o) old) = 0
+        by_cases h0 : matchCount (norm (isConsistentlyCrlf o) o) (norm (isConsistentlyCrlf o) old) = 0
         · simp [hne', hnn, h0]
-        · have : pyCount (norm (isConsistentlyCrlf o) o) (norm (isConsistentlyCrlf o) old) > 1 := by
+        · have : matchCount (norm (isConsistentlyCrlf o) o) (norm (isConsistentlyCrlf o) old) > 1 := by
             omega
           simp [hne', hnn, h0, this]⟩
     exact editFile_error hx

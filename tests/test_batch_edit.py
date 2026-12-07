@@ -70,6 +70,29 @@ def test_ambiguous_match_rejects_the_whole_batch(workspace):
     assert path.read_text() == "dup\ndup\nkeep\n"
 
 
+def test_overlapping_matches_count_as_ambiguous(workspace):
+    """DR-007, #15: "}\n}" starts twice in "}\n}\n}" though str.count says once,
+    so which closing braces the model meant is not known and nothing is written."""
+    path = _write(workspace, "b.txt", "}\n}\n}")
+    result = edit_file(
+        "b.txt",
+        [
+            {"old_str": "}\n}", "new_str": "X"},
+        ],
+        workspace=workspace,
+    )
+    assert result.startswith("Error")
+    assert "appears 2 times in b.txt (the matches overlap)" in result
+    assert path.read_text() == "}\n}\n}"
+
+
+def test_a_match_that_overlaps_nothing_else_is_still_unique(workspace):
+    path = _write(workspace, "c.txt", "aXa bYb")
+    result = edit_file("c.txt", [{"old_str": "aXa", "new_str": "A"}], workspace=workspace)
+    assert result.startswith("Edited 1 block(s)")
+    assert path.read_text() == "A bYb"
+
+
 def test_missing_match_rejects_the_whole_batch(workspace):
     path = _write(workspace, "m.txt", "hello\n")
     result = edit_file(

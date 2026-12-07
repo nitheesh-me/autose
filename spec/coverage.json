@@ -4,8 +4,8 @@
     "in_scope": 532,
     "by_status": {
       "out-of-scope": 82,
-      "proved": 446,
-      "refuted": 65,
+      "proved": 447,
+      "refuted": 64,
       "unmodelled": 21
     },
     "settled_pct": 96.1,
@@ -78,8 +78,8 @@
     ],
     "functions_in_modelled_modules": 611,
     "functions_mirrored": 240,
-    "mirrors_diff_tested": 253,
-    "mirrors_total": 440,
+    "mirrors_diff_tested": 254,
+    "mirrors_total": 441,
     "lean_theorems": 499,
     "sorry_free": true
   },
@@ -114,8 +114,7 @@
     },
     "DR-007": {
       "unmodelled": 1,
-      "proved": 5,
-      "refuted": 1
+      "proved": 6
     },
     "DR-008": {
       "proved": 3,
@@ -971,19 +970,16 @@
       "id": "DR-007.c3",
       "dr": "DR-007",
       "kind": "safety",
-      "status": "refuted",
+      "status": "proved",
       "quote": "Requires every `old_str` in the batch to match exactly once against the *original* file content (not against intermediate results of earlier replacements in the same batch).",
       "python": [
         "logic.common.tools.editing._plan_replacement",
         "logic.common.tools.editing.edit_file"
       ],
-      "proved_by": [],
-      "refuted_by": [
-        {
-          "decl": "AutoSE.Tools.overlapping_match_accepted",
-          "issue": 15
-        }
+      "proved_by": [
+        "AutoSE.Tools.accepted_only_when_exactly_once"
       ],
+      "refuted_by": [],
       "reason": ""
     },
     {
@@ -14222,6 +14218,13 @@
       "python": "logic.common.tools.editing._is_consistently_crlf",
       "lean": [
         "AutoSE.Tools.Edit.isConsistentlyCrlf"
+      ],
+      "status": "mirrored+diff-tested"
+    },
+    {
+      "python": "logic.common.tools.editing._match_starts",
+      "lean": [
+        "AutoSE.Tools.matchCount"
       ],
       "status": "mirrored+diff-tested"
     },

@@ -17,6 +17,7 @@ from hypothesis import given, settings  # noqa: E402
 from hypothesis import strategies as st  # noqa: E402
 
 from logic.common.allowances import _pattern_from  # noqa: E402
+from logic.common.tools.editing import _match_starts  # noqa: E402
 from logic.errors import MalformedToolCallError, ProviderContextLengthError  # noqa: E402
 from logic.inference.ollama_chat import OllamaChatModel  # noqa: E402
 from logic.inference.openai_compatible import OpenAICompatibleChatModel  # noqa: E402
@@ -102,12 +103,15 @@ def test_pattern_from(model, words):
     assert model("pattern_from", words=words) == py
 
 
+@mirrors("logic.common.tools.editing._match_starts")
 @mirrors("logic.common.tools.editing._plan_replacement")
 @SETTINGS
 @given(content=st.text(alphabet="}\n{a", max_size=12), old=st.text(alphabet="}\n{a", min_size=1,
                                                                     max_size=4))
 def test_count(model, content, old):
+    # `count` is str.count, kept to show what the old check saw (#15).
     assert model("count", content=content, old=old) == content.count(old)
+    assert model("match_count", content=content, old=old) == len(_match_starts(content, old))
 
 
 HINTS = st.lists(st.sampled_from(["exceed", "context", "token", "length", "maximum", "num_ctx",

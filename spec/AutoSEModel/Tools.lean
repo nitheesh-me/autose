@@ -57,15 +57,28 @@ def pyCount (s pat : List Char) (fuel : Nat := s.length + 1) : Nat :=
       if !pat.isEmpty && pat.isPrefixOf s then 1 + pyCount (s.drop pat.length) pat fuel
       else pyCount cs pat fuel
 
-/-- The edit is accepted as unique when `content.count(old) == 1`. -/
-@[py_mirror "logic.common.tools.editing._plan_replacement"]
-def acceptedAsUnique (content old : List Char) : Bool := pyCount content old == 1
+/-- `len(_match_starts(content, old))`: every match, overlapping ones included (since #15). -/
+@[py_mirror "logic.common.tools.editing._match_starts"]
+def matchCount (s pat : List Char) : Nat := (occurrences s pat).length
 
-/-- DR-007: each `old_str` must match "exactly once". `}\n}` occurs twice (overlapping) in
-`}\n}\n}`, but `str.count` reports 1, so the edit is applied at the first position. -/
-@[dr_refutes "DR-007.c3" 15]
-theorem overlapping_match_accepted :
-    acceptedAsUnique "}\n}\n}".toList "}\n}".toList = true ∧
+/-- The edit is accepted as unique when `len(_match_starts(content, old)) == 1`. -/
+@[py_mirror "logic.common.tools.editing._plan_replacement"]
+def acceptedAsUnique (content old : List Char) : Bool := matchCount content old == 1
+
+/-- DR-007: each `old_str` must match "exactly once". Fixed by nitheesh-me/autose#15: an edit
+is accepted only when `old_str` starts at exactly one position in the file, overlapping matches
+counted, so the place it is applied is the only place it could mean. -/
+@[dr_claim "DR-007.c3"]
+theorem accepted_only_when_exactly_once (content old : List Char)
+    (h : acceptedAsUnique content old = true) : ∃ i, occurrences content old = [i] := by
+  simp only [acceptedAsUnique, matchCount, beq_iff_eq] at h
+  exact List.length_eq_one_iff.mp h
+
+/-- The #15 witness, now refused: `}\n}` starts at 0 and 2 in `}\n}\n}`. `str.count` says 1
+(it skips the overlap), which is what let it through before. -/
+theorem overlapping_match_refused :
+    acceptedAsUnique "}\n}\n}".toList "}\n}".toList = false ∧
+    pyCount "}\n}\n}".toList "}\n}".toList = 1 ∧
     occurrences "}\n}\n}".toList "}\n}".toList = [0, 2] := by decide +kernel
 
 end AutoSE.Tools

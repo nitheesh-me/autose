@@ -151,6 +151,8 @@ def eval (j : Json) : Except String Json := do
       | none => Json.null
   | "count" =>
     return toJson (Tools.pyCount (← getStr j "content").toList (← getStr j "old").toList)
+  | "match_count" =>
+    return toJson (Tools.matchCount (← getStr j "content").toList (← getStr j "old").toList)
   | "classify_ollama" =>
     return toJson (reprStr (Retry.classifyOllama (← j.getObjValAs? Nat "code") (← getStrs j "hints")))
   | "classify_openai" =>
