@@ -7,6 +7,7 @@ import time
 
 import pytest
 
+from gui.payloads import record_payload
 from logic.common.changes import FileChange
 from logic.common.events import RecordingEventSink
 from logic.common.workspace import Workspace
@@ -187,6 +188,7 @@ _UNREADABLE_FILES = {
     "a number too long to read (5000 digits)": b'{"version": 1, "id": "bad", "x": '
     + b"9" * 5000
     + b"}",
+    "a lone surrogate in a string": b'{"version": 1, "id": "bad", "name": "\\udfff"}',
     "JSON nested past the recursion limit": b'{"version": 1, "id": "bad", "x": '
     + b"[" * 100_000
     + b"]" * 100_000
@@ -218,6 +220,30 @@ def test_a_time_too_large_for_a_float_reads_as_unknown(store, field):
 
     assert set(listing) == {"good", "big"}
     assert getattr(listing["big"], field) == 0.0
+
+
+def test_an_emoji_written_as_an_escaped_pair_still_reads(store):
+    (store.root).mkdir(parents=True, exist_ok=True)
+    (store.root / "emoji.json").write_text(
+        '{"version": 1, "id": "emoji", "name": "ship it \\ud83d\\ude80"}', encoding="utf-8"
+    )
+
+    [record] = store.list()
+
+    assert record.name == "ship it \U0001f680"
+    assert not store.problems
+
+
+def test_counts_too_large_to_be_real_read_as_unknown(store):
+    nines = int("9" * 4300)
+    document = {"version": 1, "id": "tok", "prompt_tokens": nines, "completion_tokens": nines}
+    (store.root).mkdir(parents=True, exist_ok=True)
+    (store.root / "tok.json").write_text(json.dumps(document), encoding="utf-8")
+
+    [record] = store.list()
+
+    assert (record.prompt_tokens, record.completion_tokens) == (0, 0)
+    json.dumps(record_payload(record), allow_nan=False)
 
 
 def test_listing_again_does_not_repeat_the_note(store):

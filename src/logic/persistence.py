@@ -567,12 +567,18 @@ class FileSessionStore:
         else. So nothing a file holds may raise out of here (#11): not text that
         is not UTF-8 (``UnicodeDecodeError`` is a ``ValueError``), not JSON
         nested past the recursion limit, not a number too long for Python to
-        read (over 4300 digits), and not a record of the wrong shape
+        read (over 4300 digits), not a lone surrogate escape that nothing can
+        print, and not a record of the wrong shape
         (``"turns": [1]``), which ``from_dict`` meets as an ``AttributeError``
         or ``TypeError`` deep inside.
         """
         try:
-            document = json.loads(path.read_text(encoding="utf-8"))
+            text = path.read_text(encoding="utf-8")
+            document = json.loads(text)
+            if "\\ud" in text.lower():
+                # A lone surrogate (`"\\udfff"`) decodes, but no page or terminal
+                # can write it out: check the escapes pair up (#11 review).
+                json.dumps(document, ensure_ascii=False).encode("utf-8")
         except (OSError, ValueError, RecursionError) as exc:
             self._note(f"{path.name} could not be read ({exc}); skipping it")
             return None
@@ -711,12 +717,18 @@ def _list(value: Any) -> list[Any]:
     return value if isinstance(value, list) else []
 
 
+#: Past any real count. A bigger number is a hand edit, and two of them summed
+#: can pass the 4300 digits Python will write out, which stops a page loading.
+_INT_LIMIT = 2**63 - 1
+
+
 def _int(value: Any) -> int:
     try:
-        return int(value)
+        number = int(value)
     except (TypeError, ValueError, OverflowError):
         # OverflowError: JSON reads 1e999 as infinity, which has no int.
         return 0
+    return number if -_INT_LIMIT <= number <= _INT_LIMIT else 0
 
 
 def _float(value: Any) -> float:

@@ -621,11 +621,16 @@ def _mapping(value: Any) -> Mapping[str, Any]:
     return value if isinstance(value, Mapping) else {}
 
 
+#: Past any real count; see the same bound in persistence.py.
+_INT_LIMIT = 2**63 - 1
+
+
 def _int(value: Any) -> int:
     try:
-        return int(value)
+        number = int(value)
     except (TypeError, ValueError, OverflowError):
         return 0
+    return number if -_INT_LIMIT <= number <= _INT_LIMIT else 0
 
 
 def _float(value: Any) -> float:
