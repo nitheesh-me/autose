@@ -232,6 +232,11 @@ def test_a_pass_line_has_no_stage_slot(line):
         ("VERDICT: FAIL |x| > 1 for negative inputs", "|x| > 1 for negative inputs"),
         ("VERDICT: FAIL plan.md is incomplete", "plan.md is incomplete"),
         ("VERDICT: FAIL execute.py crashes", "execute.py crashes"),
+        ("VERDICT: FAIL execute -1 returned for zero", "-1 returned for zero"),
+        ("VERDICT: FAIL execute: --force flag missing", "--force flag missing"),
+        ("VERDICT: FAIL execute :param x: undocumented", ":param x: undocumented"),
+        # A stage joined to the next word by a dot is one token, like plan.md.
+        ("VERDICT: FAIL plan.the approach is wrong", "plan.the approach is wrong"),
     ],
 )
 def test_the_reason_keeps_its_first_character(line, reason):

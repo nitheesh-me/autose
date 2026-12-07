@@ -48,10 +48,10 @@ _TARGET = re.compile(
     r"(?:[*`\"')\]}>~“”‘’»›]+(?!\w))?",
     re.IGNORECASE,
 )
-#: Separators between the slot and the reason: spaces, dashes and colons, and a
-#: full stop, comma, semicolon or bar only when a space follows it, so the
-#: validator's ``.gitignore`` or ``|x|`` keeps its first character.
-_LEAD = re.compile(r"^(?:[\s—–\-:]|[.,;|](?=\s|$))+")
+#: Separators between the slot and the reason: spaces and long dashes, and a run
+#: of ``-:.,;|`` only when a space follows it, so the validator's ``-1``,
+#: ``--force``, ``.gitignore`` or ``|x|`` keeps its first character.
+_LEAD = re.compile(r"^(?:\s|[—–]|[-:.,;|]+(?=\s|$))+")
 #: Whether the validator's leftover text says anything (not just punctuation).
 _SAYS_SOMETHING = re.compile(r"\w")
 

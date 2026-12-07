@@ -144,11 +144,14 @@ theorem pass_iff (line : Option (Bool × List Word)) (rs : List Req) (av : List 
     rcases (readVerdictLine line) with ⟨c, s, w⟩
     rcases c with _ | _ | _ <;> simp
 
-/-- DR-005.c3 / DR-017.c8: with anything unmet, the loopback's feedback names exactly the unmet
-IDs, whatever the verdict line says (#1). -/
+/-- DR-005.c3 / DR-017.c8: with anything unmet, the run loops back, a claimed pass is recorded
+as overridden, and the feedback names exactly the unmet IDs, whatever the verdict line says
+(#1). -/
 @[dr_claim "DR-005.c3" "DR-017.c8"]
 theorem unmet_feedback_names_ids (line : Option (Bool × List Word)) (rs : List Req)
     (av : List Stage) (h : unverifiedIds rs ≠ []) :
+    (deriveVerdict line rs av).passed = false ∧
+    (deriveVerdict line rs av).overridden = ((readVerdictLine line).1 == some true) ∧
     ∃ said, (deriveVerdict line rs av).feedback = .unmetIds (unverifiedIds rs) said := by
   simp only [deriveVerdict]
   cases hu : unverifiedIds rs with
