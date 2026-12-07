@@ -1917,6 +1917,42 @@ def test_a_turn_that_fails_holds_the_queue_until_resumed(scripted, tmp_path):
     assert _drain(subscriber, "turn", session=session)["turn"]["answer"] == "the second"
 
 
+def test_a_turn_that_ends_failed_without_raising_holds_the_queue(scripted, tmp_path):
+    """DR-042, #12: a turn marked failed on its card (here: the round cap) holds the
+    queue just as one that raised does; only a turn that succeeded lets it run on."""
+    import dataclasses
+
+    from logic.tuning import TierBounds, Tuning
+
+    (tmp_path / "m.txt").write_text("body", encoding="utf-8")
+    hold = threading.Event()
+    model = _Gated(
+        [calls(tool_call("read_file", path="m.txt"), content="still looking")] * 3
+        + [answer("the second")],
+        gate=hold,
+    )
+    scripted["model"] = model
+    config = dataclasses.replace(
+        _config(tmp_path), tuning=Tuning(spark=TierBounds(max_tool_rounds=1))
+    )
+    bridge = SessionBridge(config, default_tier="spark")
+    subscriber = bridge.subscribe()
+
+    session = bridge.submit("first request")["session"]
+    assert model.entered.wait(5.0)
+    bridge.submit("second request", queue=True)
+    hold.set()
+    failed = _drain(subscriber, "turn", session=session)["turn"]
+    assert failed["stop_reason"] == "round_cap"
+    _drain(subscriber, "busy", session=session)
+
+    state = bridge.snapshot()
+    assert state["queue_held"] is True
+    assert [item["prompt"] for item in state["queue"]] == ["second request"]
+    assert not state["running"]
+    assert state["open"][0]["strip"]["lane"][-1][1] == "failed"
+
+
 def test_a_run_that_fails_after_writing_arrives_as_its_turn(scripted, tmp_path):
     """#9: the failed run is recorded, so the browser gets it as a turn (with what it
     changed, for Undo), not as a separate "failed" card the history does not have."""

@@ -2305,7 +2305,8 @@ class SessionBridge:
         """Run one turn to completion on this thread, narrating as it goes."""
         session = live.session
         # Whether the queue may carry on afterwards: only after a turn that
-        # ran to its end (DR-042).
+        # succeeded. A stopped turn means "wait", and running the next request
+        # after a failed one would compound it (DR-042, #12).
         ended_cleanly = False
         stream = None
         try:
@@ -2315,7 +2316,7 @@ class SessionBridge:
                     live.answer.append(chunk)
                     self._publish_for(live, {"kind": "answer", "text": chunk})
             turn = stream.turn
-            ended_cleanly = turn is not None and turn.stop_reason != "cancelled"
+            ended_cleanly = turn is not None and turn.succeeded
             if turn is not None:
                 self._publish_for(
                     live,

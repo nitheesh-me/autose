@@ -25,9 +25,9 @@ inductive TurnEnd where
   | raised
   deriving DecidableEq, Repr
 
-/-- `ended_cleanly = turn is not None and turn.stop_reason != "cancelled"`. -/
+/-- `ended_cleanly = turn is not None and turn.succeeded` (since #12). -/
 def endedCleanly : TurnEnd → Bool
-  | .turn r => r != .cancelled
+  | .turn r => succeeded r
   | .raised => false
 
 /-- The card's mark: `"failed"` when the last turn did not succeed and was not cancelled. -/
@@ -43,13 +43,32 @@ def advances (e : TurnEnd) (held : Bool) : Bool := endedCleanly e && !held
 theorem stop_holds (h : Bool) : advances (.turn .cancelled) h = false := by
   cases h <;> rfl
 
-/-- DR-042: "After a turn the user stopped, or one that failed, the queue is **held**". A turn
-that hit the loopback cap is marked failed on its card and yet the next prompt starts. -/
-@[dr_refutes "DR-042.c5" 12]
-theorem failed_turn_advances :
+/-- DR-042: "After a turn the user stopped, or one that failed, the queue is **held**". Fixed by
+nitheesh-me/autose#12: the queue advances only after a turn that succeeded, so a turn the user
+stopped, one marked failed on its card, and one that raised all hold it. -/
+@[dr_claim "DR-042.c5"]
+theorem stopped_or_failed_turn_holds (e : TurnEnd) (h : Bool)
+    (hs : e = .turn .cancelled ∨ markedFailed e = true ∨ e = .raised) :
+    advances e h = false := by
+  rcases hs with rfl | hf | rfl
+  · rfl
+  · cases e with
+    | turn r => cases r <;> simp_all [advances, endedCleanly, markedFailed, succeeded]
+    | raised => rfl
+  · rfl
+
+/-- And only a succeeded turn advances it. -/
+theorem advances_only_after_success (e : TurnEnd) (h : Bool) (ha : advances e h = true) :
+    e = .turn .completed := by
+  cases e with
+  | turn r => cases r <;> simp_all [advances, endedCleanly, succeeded]
+  | raised => simp [advances, endedCleanly] at ha
+
+/-- The #12 witness, now held: a turn that hit the loopback cap, or stalled. -/
+theorem failed_turn_holds :
     markedFailed (.turn .attemptsExhausted) = true ∧
-    advances (.turn .attemptsExhausted) false = true ∧
-    advances (.turn .stalled) false = true := by decide
+    advances (.turn .attemptsExhausted) false = false ∧
+    advances (.turn .stalled) false = false := by decide
 
 /-! ### Recording the turn (and its undo journal) -/
 

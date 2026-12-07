@@ -4,8 +4,8 @@
     "in_scope": 532,
     "by_status": {
       "out-of-scope": 82,
-      "proved": 445,
-      "refuted": 66,
+      "proved": 446,
+      "refuted": 65,
       "unmodelled": 21
     },
     "settled_pct": 96.1,
@@ -253,8 +253,7 @@
       "out-of-scope": 3
     },
     "DR-042": {
-      "proved": 6,
-      "refuted": 1,
+      "proved": 7,
       "out-of-scope": 1
     },
     "DR-043": {
@@ -5029,18 +5028,15 @@
       "id": "DR-042.c5",
       "dr": "DR-042",
       "kind": "safety",
-      "status": "refuted",
+      "status": "proved",
       "quote": "After a turn the user stopped, or one that failed, the queue is **held**, not advanced",
       "python": [
         "gui.bridge.SessionBridge._work"
       ],
-      "proved_by": [],
-      "refuted_by": [
-        {
-          "decl": "AutoSE.Outcome.failed_turn_advances",
-          "issue": 12
-        }
+      "proved_by": [
+        "AutoSE.Outcome.stopped_or_failed_turn_holds"
       ],
+      "refuted_by": [],
       "reason": ""
     },
     {
