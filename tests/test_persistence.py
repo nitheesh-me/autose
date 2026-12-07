@@ -205,6 +205,16 @@ def test_a_malformed_file_costs_only_itself(store, contents):
     )
 
 
+def test_listing_again_does_not_repeat_the_note(store):
+    store.save(_record("good"))
+    (store.root / "bad.json").write_bytes(_UNREADABLE_FILES["a turn that is not an object"])
+
+    store.list()
+    store.list()
+
+    assert len([p for p in store.problems if p.startswith("bad.json")]) == 1
+
+
 @pytest.mark.parametrize("contents", _UNREADABLE_FILES.values(), ids=_UNREADABLE_FILES.keys())
 def test_resuming_a_malformed_session_finds_nothing_rather_than_crashing(store, contents):
     store.root.mkdir(parents=True, exist_ok=True)

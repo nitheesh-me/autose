@@ -627,6 +627,10 @@ class FileSessionStore:
             return
 
     def _note(self, problem: str) -> None:
+        # Once each: listing again reads the same bad file again, and the
+        # dashboard lists on every refresh, so repeats would fill the list.
+        if problem in self.problems:
+            return
         self.problems.append(problem)
         del self.problems[:-10]
 
