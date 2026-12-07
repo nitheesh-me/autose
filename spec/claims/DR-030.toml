@@ -122,3 +122,11 @@ kind = "bound"
 scope = "model"
 reason = ""
 python = ["logic.common.memory.SessionMemory.__init__", "logic.common.memory.SessionMemory.record", "logic.common.memory.SessionMemory.restore"]
+
+[[claim]]
+id = "DR-030.c16"
+quote = "The staged runner checks the token once more before it reports a run as completed, and `spark` checks it before it reports its answer as completed. A run the person stopped is never reported as completed."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.workflows.staged.StagedWorkflow.stream", "logic.workflows.staged.StagedWorkflow._repair_format", "logic.workflows.spark.SparkWorkflow._outcome"]

@@ -8,10 +8,11 @@ agent noticed that stop, and, for Validate, the verdict the runner derived).
 
 What the code checks, and where, is modelled exactly:
 * the time budget and the cancel flag are checked at the top of each stage (`_check_time`,
-  `_check_cancelled`) and nowhere inside a stage;
-* inside a stage, a stop is honoured only if the agent loop notices it (`stop_reason ==
-  "cancelled"`); the forced answer and the format repair make model calls without looking at the
-  cancel token, so the oracle may say "requested but not noticed";
+  `_check_cancelled`), and the cancel flag once more before the run is reported `completed`
+  (after the last stage, or a passing Validate; #5);
+* inside a stage, a stop is honoured at once only if the agent loop notices it (`stop_reason ==
+  "cancelled"`); the format repair is a model call that does not look at the cancel token, so
+  the oracle may say "requested but not noticed", and the runner sees it at the next check;
 * a failed verdict increments `loopbacks`, raises `attempts_exhausted` when `loopbacks ≥ cap`,
   re-routes an all-`Unverified` failure to Validate once (`rechecked`), else jumps to the target.
 
@@ -78,7 +79,8 @@ def indexOf (stages : List Stage) (s : Stage) : Nat :=
 def run (stages : List Stage) (b : Bounds) : List Obs → St → Outcome × St
   | [], s => (.outOfOracle, s)
   | o :: os, s =>
-    if s.index ≥ stages.length then (.completed, s) else
+    -- After the last stage: `_check_cancelled` before the run is reported completed.
+    if s.index ≥ stages.length then (if s.cancel then .cancelled else .completed, s) else
     -- `_check_time`, `_check_cancelled`: between stages only.
     if overBudget b s.elapsed then (.timeBudgetExhausted, s) else
     if s.cancel then (.cancelled, s) else
@@ -88,7 +90,8 @@ def run (stages : List Stage) (b : Bounds) : List Obs → St → Outcome × St
                       route := s.route ++ [stage] }
     if o.stopRequested && o.agentNoticedStop then (.cancelled, s) else
     if stage == .validate then
-      if o.judged.passed then (.completed, s) else   -- DR-068: one pass ends the run
+      -- DR-068: one pass ends the run, through the same check as after the last stage.
+      if o.judged.passed then (if s.cancel then .cancelled else .completed, s) else
       let lb := s.loopbacks + 1
       let s := { s with loopbacks := lb }
       if capReached b lb then (.attemptsExhausted, s) else
@@ -148,15 +151,56 @@ theorem overrun_stopped_late :
     let r := run craft { budget := some 600 } [{ duration := 10 }, { duration := 3600 }, {}] {}
     r.1 = .timeBudgetExhausted ∧ r.2.elapsed = 3610 := by decide +kernel
 
-/-- DR-030: a run the person stopped is `cancelled`, never `completed`. A stop pressed while
-Validate is in its forced answer (or a format repair) is not noticed by the agent; the answer is
-judged, passes, and the run ends `completed` with the stop flag set. -/
-@[dr_refutes "DR-030.c10" "DR-030.c11" 5]
-theorem stop_during_forced_answer_completes :
-    let r := run craft {}
+/-- DR-030: a run the person stopped is `cancelled`, never `completed`. Whatever the stages did
+and whenever the stop was asked for, including during a call that does not look at the cancel
+token, a run that ends `completed` had no stop requested. (Before #5 a stop during Validate's
+forced answer or a format repair could end `completed`: the runner reported it without looking.) -/
+@[dr_claim "DR-030.c10" "DR-030.c11" "DR-030.c16"]
+theorem stopped_run_never_completes (st : List Stage) (b : Bounds) (os : List Obs) (s : St) :
+    (run st b os s).1 = .completed → (run st b os s).2.cancel = false := by
+  induction os generalizing s with
+  | nil => simp [run]
+  | cons o os ih =>
+    simp only [run]
+    split
+    · split <;> simp_all
+    split; · simp
+    split; · simp
+    split; · simp
+    split
+    · split
+      · split <;> simp_all
+      split; · simp
+      exact ih _
+    · exact ih _
+
+/-- The #5 scenario: a stop the agent did not notice during the last stage ends the run
+`cancelled`. -/
+example :
+    (run craft {}
       [{}, {}, { stopRequested := true, agentNoticedStop := false,
-                 judged := ⟨true, .execute, false⟩ }] {}
-    r.1 = .completed ∧ r.2.cancel = true := by decide +kernel
+                 judged := ⟨true, .execute, false⟩ }] {}).1 = .cancelled := by decide +kernel
+
+/-- The same, with craft's stages since DR-083 (Execute last). -/
+example :
+    (run [.plan, .execute] {}
+      [{}, { stopRequested := true, agentNoticedStop := false }, {}] {}).1 = .cancelled := by
+  decide +kernel
+
+/-- `SparkWorkflow._outcome`'s stop reason: `completed` for an agent result that is complete
+(`answered`), else the agent's own reason; then `cancelled` instead of `completed` when a stop
+was asked for (#5). -/
+@[py_mirror "logic.workflows.spark.SparkWorkflow._outcome"]
+def sparkStopReason (agentReason : String) (cancel : Bool) : String :=
+  let r := if agentReason == "answered" then "completed" else agentReason
+  if r == "completed" && cancel then "cancelled" else r
+
+/-- DR-030 for `spark`: a run the person stopped is never reported as completed. -/
+@[dr_claim "DR-030.c16"]
+theorem spark_stopped_never_completes (agentReason : String) :
+    sparkStopReason agentReason true ≠ "completed" := by
+  unfold sparkStopReason
+  by_cases h : agentReason = "answered" <;> by_cases h' : agentReason = "completed" <;> simp [h, h']
 
 /-- DR-009: the cap is "how many times the verifying stage may send work back". With
 `max_validation_iterations: 1` it may send work back zero times. -/

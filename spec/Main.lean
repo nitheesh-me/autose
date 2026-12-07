@@ -330,6 +330,7 @@ def eval (j : Json) : Except String Json := do
   | "pipeline_parse" => Pipeline.JsonIO.evalFn "pipeline_parse" j
   | "pipeline_same_ids" => Pipeline.JsonIO.evalFn "pipeline_same_ids" j
   | "pipeline_scan" => Pipeline.JsonIO.evalFn "pipeline_scan" j
+  | "pipeline_spark_stop_reason" => Pipeline.JsonIO.evalFn "pipeline_spark_stop_reason" j
   | "pipeline_read" => Pipeline.JsonIO.evalFn "pipeline_read" j
   | "pipeline_path_tokens" => Pipeline.JsonIO.evalFn "pipeline_path_tokens" j
   | "pipeline_named_section" => Pipeline.JsonIO.evalFn "pipeline_named_section" j

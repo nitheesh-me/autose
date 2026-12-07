@@ -248,12 +248,13 @@ theorem stop_after_loopback_has_changes :
 
 /-! ## DR-068: one approving pass ends the run -/
 
-/-- DR-068: a Validate pass that approves ends the run as `completed`; nothing runs after it. -/
+/-- DR-068: a Validate pass that approves ends the run as `completed`; nothing runs after it.
+(A stop asked for during that pass makes it `cancelled` instead, DR-030, #5.) -/
 @[dr_claim "DR-068.c1"]
 theorem approving_pass_ends_run (st : List Stage) (b : Bounds) (o : Obs) (os : List Obs) (s : St)
     (hi : s.index < st.length) (hv : st[s.index]! = .validate)
     (hb : overBudget b s.elapsed = false) (hc : s.cancel = false)
-    (hs : o.agentNoticedStop = false) (hp : o.judged.passed = true) :
+    (hs : o.stopRequested = false) (hp : o.judged.passed = true) :
     (run st b (o :: os) s).1 = .completed := by
   have hi' : ¬ st.length ≤ s.index := Nat.not_le.mpr hi
   simp [run, hi', hb, hc, hv, hp, hs]

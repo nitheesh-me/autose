@@ -159,6 +159,25 @@ VOCAB = st.sampled_from(["forge", "Craft", "SPARK", "architecture", "architects"
                          "change", "crafted", "sparkle", "bugfix"])
 
 
+@mirrors("logic.workflows.spark.SparkWorkflow._outcome")
+@SETTINGS
+@given(reason=st.sampled_from(["answered", "cancelled", "stalled", "round_cap",
+                               "context_thrashing"]),
+       cancel=st.booleans())
+def test_spark_stop_reason(model, reason, cancel):
+    """`Staged.sparkStopReason`: a stopped spark run is never `completed` (DR-030.c16, #5)."""
+    from logic.common.agent import AgentResult
+    from logic.workflows.base import WorkflowRequest
+    from logic.workflows.spark import SparkWorkflow
+
+    request = WorkflowRequest(prompt="p", workspace=Workspace.at(Path.cwd()), model=None,
+                              events=None, approval_gate=None)
+    if cancel:
+        request.cancel.request("stop")
+    outcome = SparkWorkflow._outcome(AgentResult(content="a", stop_reason=reason), request)
+    assert model("pipeline_spark_stop_reason", reason=reason, cancel=cancel) == outcome.stop_reason
+
+
 @mirrors("logic.classifier.TaskClassifier._scan")
 @SETTINGS
 @given(words=st.lists(VOCAB, max_size=6))

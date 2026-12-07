@@ -7,6 +7,7 @@ import AutoSEModel.Pipeline.Ledger
 import AutoSEModel.Pipeline.Classifier
 import AutoSEModel.Pipeline.Inputs
 import AutoSEModel.Pipeline.Facts
+import AutoSEModel.Staged
 
 namespace AutoSE.Pipeline.JsonIO
 
@@ -107,6 +108,9 @@ def evalFn (fn : String) (j : Json) : Except String Json := do
     return match Ledger.requireSameIds e a with
       | none => Json.null
       | some (m, ad) => Json.mkObj [("missing", strs m), ("added", strs ad)]
+  | "pipeline_spark_stop_reason" =>
+    return toJson (Staged.sparkStopReason (← getStr j "reason")
+      (← j.getObjValAs? Bool "cancel"))
   | "pipeline_scan" =>
     return match Classifier.scan (← getStrs j "words") with
       | some t => toJson (tierName t) | none => Json.null

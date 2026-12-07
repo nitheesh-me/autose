@@ -277,11 +277,13 @@ class StagedWorkflow:
         emit = _Emitter(request.events, self._tier)
 
         emit.workflow_started(self._stages, bounds)
+        last_stage = ""
         try:
             while index < len(self._stages):
                 self._check_time(clock, bounds, self._stages[index], loopbacks)
                 self._check_cancelled(request.cancel, self._stages[index], memory)
                 stage = STAGES[self._stages[index]]
+                last_stage = stage.name
 
                 emit.stage_started(stage, iteration=loopbacks + 1)
                 if stage.name == VALIDATE and _restore_checks(
@@ -357,6 +359,11 @@ class StagedWorkflow:
 
                 index += 1
 
+            # The last stage (or a passing Validate) is not followed by the
+            # check at the top of the loop. A stop asked for while it ran, in
+            # a call that does not look at the cancel token (a format repair,
+            # a judged verdict), still makes this a stopped run (DR-030).
+            self._check_cancelled(request.cancel, last_stage, memory)
             answer = self._final_answer(memory)
             emit.workflow_finished("completed", clock.elapsed)
             yield answer
@@ -525,7 +532,9 @@ class StagedWorkflow:
             except (RequirementsFormatError, ArtifactTooLargeError) as exc:
                 complaint = str(exc)
                 repaired = (
-                    self._repair_format(agent, stage, prompt, result, complaint, memory, emit)
+                    self._repair_format(
+                        agent, stage, prompt, result, complaint, memory, emit, request.cancel
+                    )
                     if isinstance(exc, RequirementsFormatError)
                     else None
                 )
@@ -557,12 +566,16 @@ class StagedWorkflow:
         complaint: str,
         memory: RequestMemory,
         emit: _Emitter,
+        cancel: CancelToken,
     ) -> AgentResult | None:
         """Fix a malformed but otherwise finished output in place, if possible.
 
         A missing ledger section used to re-run the whole stage, discarding
         the investigation behind the output; one rewrite usually suffices.
         """
+        # The rewrite is a model call; one the person has asked to stop is
+        # not asked for (DR-030).
+        self._check_cancelled(cancel, stage.name, memory)
         try:
             completion = agent.repair_output(prompt, result.content, complaint)
         except Exception:  # noqa: BLE001 - fall back to the ordinary retry
