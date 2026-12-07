@@ -578,3 +578,61 @@ def test_float_safety_factor_never_exceeds_the_rational():
         q = Fraction(str(sf))
         for budget in range(1, 200_000, 7):
             assert math.floor(budget / sf) <= budget * q.denominator // q.numerator
+
+
+# -- fitting a request: `_fit` against `AutoSE.Context.fit` (#10) ---------------------------
+
+
+class _SizeEstimator:
+    """Additive, like the model's `est`: each message weighs its `size`."""
+
+    def estimate(self, messages):
+        if isinstance(messages, dict):
+            messages = [messages]
+        return sum(m["size"] for m in messages)
+
+    __call__ = estimate
+
+
+_FIT_ROLES = st.sampled_from(["user", "assistant", "tool"])
+
+
+@st.composite
+def _fit_case(draw):
+    roles = draw(st.lists(_FIT_ROLES, min_size=0, max_size=9))
+    if draw(st.booleans()):
+        roles = ["system", *roles]
+    sizes = draw(st.lists(st.integers(0, 40), min_size=len(roles), max_size=len(roles)))
+    messages = [
+        {"role": r, "size": s, "label": f"m{i}", "content": f"m{i}"}
+        for i, (r, s) in enumerate(zip(roles, sizes, strict=True))
+    ]
+    request_index = draw(st.one_of(st.none(), st.integers(0, max(0, len(roles)))))
+    budget = draw(st.integers(1, 200))
+    return messages, request_index, budget
+
+
+@mirrors("logic.common.context.ContextBudget._fit")
+@mirrors("logic.common.context.ContextBudget._history_groups")
+@mirrors("logic.common.context.ContextBudget._assistant_groups")
+@SETTINGS
+@given(case=_fit_case())
+def test_fit(model, case):
+    from logic.common.context import EVICTION_REFILL_FRACTION
+
+    messages, request_index, budget = case
+    target = max(1, math.floor(budget * EVICTION_REFILL_FRACTION))
+    fitter = ContextBudget(
+        context_limit=10_000, reserved_output_tokens=0, safety_factor=1.0,
+        estimator=_SizeEstimator(),
+    )
+    try:
+        py = [m["label"] for m in fitter._fit(messages, budget, request_index)]
+    except ContextBudgetError:
+        py = None
+    lean = model(
+        "context_fit",
+        messages=[{k: m[k] for k in ("role", "size", "label")} for m in messages],
+        request_index=request_index, budget=budget, target=target,
+    )
+    assert lean == py

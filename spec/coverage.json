@@ -1,11 +1,11 @@
 {
   "summary": {
-    "claims": 611,
-    "in_scope": 529,
+    "claims": 612,
+    "in_scope": 530,
     "by_status": {
       "out-of-scope": 82,
-      "proved": 436,
-      "refuted": 72,
+      "proved": 438,
+      "refuted": 71,
       "unmodelled": 21
     },
     "settled_pct": 96.0,
@@ -78,14 +78,15 @@
     ],
     "functions_in_modelled_modules": 609,
     "functions_mirrored": 239,
-    "mirrors_diff_tested": 250,
-    "mirrors_total": 438,
-    "lean_theorems": 496,
+    "mirrors_diff_tested": 253,
+    "mirrors_total": 439,
+    "lean_theorems": 497,
     "sorry_free": true
   },
   "by_dr": {
     "CODE": {
-      "refuted": 2
+      "proved": 1,
+      "refuted": 1
     },
     "DR-001": {
       "out-of-scope": 1
@@ -100,7 +101,7 @@
     },
     "DR-004": {
       "refuted": 4,
-      "proved": 4,
+      "proved": 5,
       "out-of-scope": 2,
       "unmodelled": 1
     },
@@ -409,18 +410,16 @@
       "id": "CODE.context-fit",
       "dr": "CODE",
       "kind": "safety",
-      "status": "refuted",
+      "status": "proved",
       "quote": "Three messages are mandatory: the system prompt, the request being answered, and the turn the model must respond to now.",
       "python": [
-        "logic.common.context.ContextBudget._fit"
+        "logic.common.context.ContextBudget._fit",
+        "logic.common.context.ContextBudget.prepare"
       ],
-      "proved_by": [],
-      "refuted_by": [
-        {
-          "decl": "AutoSE.Context.follow_up_loses_current_rounds",
-          "issue": 10
-        }
+      "proved_by": [
+        "AutoSE.Context.fit_keeps_mandatory"
       ],
+      "refuted_by": [],
       "reason": ""
     },
     {
@@ -802,6 +801,23 @@
       ],
       "proved_by": [
         "AutoSE.AgentLoop.digest_bounded"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-004.c12",
+      "dr": "DR-004",
+      "kind": "safety",
+      "status": "proved",
+      "quote": "The session history projected in front of the request is older than anything the call itself has done, so it goes first, one whole exchange at a time; then the call's own oldest rounds.",
+      "python": [
+        "logic.common.context.ContextBudget._fit",
+        "logic.common.context.ContextBudget._history_groups",
+        "logic.common.memory.AgentMemory.add_user"
+      ],
+      "proved_by": [
+        "AutoSE.Context.fit_drops_oldest_first"
       ],
       "refuted_by": [],
       "reason": ""
@@ -14001,14 +14017,21 @@
       "lean": [
         "AutoSE.Context.groups"
       ],
-      "status": "mirrored"
+      "status": "mirrored+diff-tested"
     },
     {
       "python": "logic.common.context.ContextBudget._fit",
       "lean": [
         "AutoSE.Context.fit"
       ],
-      "status": "mirrored"
+      "status": "mirrored+diff-tested"
+    },
+    {
+      "python": "logic.common.context.ContextBudget._history_groups",
+      "lean": [
+        "AutoSE.Context.histGroups"
+      ],
+      "status": "mirrored+diff-tested"
     },
     {
       "python": "logic.common.context.ContextBudget._message_budget",

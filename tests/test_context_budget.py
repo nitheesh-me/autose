@@ -366,3 +366,95 @@ def test_a_clamped_bound_keeps_the_store_and_the_tighter_cap():
     # Nothing to narrow: the same object, rather than a needless rebuild.
     assert bound.clamped(9000) is bound
     assert bound.clamped(None) is bound
+
+
+# -- a follow-up in a session: history in front, this call's rounds after (#10) --
+
+
+class _Chars:
+    """Characters over four, so sizes in a test read as plain numbers."""
+
+    def estimate(self, messages):
+        if isinstance(messages, dict):
+            messages = [messages]
+        return sum(len(str(m.get("content", ""))) for m in messages) // 4 + 1
+
+    __call__ = estimate
+
+
+def _follow_up() -> list[dict]:
+    return [
+        {"role": "system", "content": "sys"},
+        {"role": "user", "content": "old question " + "q" * 2000},
+        {"role": "assistant", "content": "old answer " + "a" * 6000},
+        {"role": "user", "content": "current request"},
+        {"role": "assistant", "content": "", "tool_calls": [{"id": "1"}]},
+        {"role": "tool", "content": "x" * 20000, "tool_call_id": "1"},
+        {"role": "assistant", "content": "", "tool_calls": [{"id": "2"}]},
+        {"role": "tool", "content": "small result", "tool_call_id": "2"},
+    ]
+
+
+def _contents(messages: list[dict]) -> list[str]:
+    return [str(m.get("content", "")) for m in messages]
+
+
+def _budget(limit: int) -> ContextBudget:
+    return ContextBudget(
+        context_limit=limit, reserved_output_tokens=0, safety_factor=1.0, estimator=_Chars()
+    )
+
+
+def test_a_follow_up_keeps_its_newest_round_and_drops_session_history_first():
+    """#10: the request is the current one; history in front of it goes first."""
+    kept = _contents(_budget(4000).prepare(_follow_up(), request_index=3).messages)
+    assert kept[0] == "sys"
+    assert kept[1].startswith("[Earlier session context")  # the omission notice
+    assert kept[1].endswith("current request")
+    assert kept[2:] == ["", "small result"]
+    assert not any(k.startswith("old ") for k in kept)
+
+
+def test_newer_history_fills_what_is_left_one_whole_exchange_at_a_time():
+    """Newest first: this call's rounds, then the newest history exchange that
+    fits. A question is never kept without its answer, or the other way round."""
+    messages = [
+        {"role": "system", "content": "sys"},
+        {"role": "user", "content": "old question 1"},
+        {"role": "assistant", "content": "old answer 1 " + "a" * 6000},
+        {"role": "user", "content": "old question 2"},
+        {"role": "assistant", "content": "old answer 2"},
+        {"role": "user", "content": "current request"},
+        {"role": "assistant", "content": "", "tool_calls": [{"id": "1"}]},
+        {"role": "tool", "content": "small result", "tool_call_id": "1"},
+    ]
+    kept = _contents(_budget(1000).prepare(messages, request_index=5).messages)
+    assert kept[1:3] == ["old question 2", "old answer 2"]
+    assert kept[3].endswith("current request")
+    assert kept[4:] == ["", "small result"]
+    assert not any(k.startswith("old question 1") or k.startswith("old answer 1") for k in kept)
+
+
+def test_rounds_after_a_nudge_are_kept_too():
+    """The latest user turn is pinned, and rounds after it are droppable, not dropped."""
+    messages = [
+        {"role": "system", "content": "sys"},
+        {"role": "user", "content": "request"},
+        {"role": "assistant", "content": "", "tool_calls": [{"id": "1"}]},
+        {"role": "tool", "content": "y" * 20000, "tool_call_id": "1"},
+        {"role": "user", "content": "nudge"},
+        {"role": "assistant", "content": "", "tool_calls": [{"id": "2"}]},
+        {"role": "tool", "content": "after the nudge", "tool_call_id": "2"},
+    ]
+    kept = _contents(_budget(4000).prepare(messages, request_index=1).messages)
+    assert kept[0] == "sys" and kept[1].endswith("request")
+    assert kept[2:] == ["nudge", "", "after the nudge"]
+
+
+def test_without_a_request_index_the_first_user_turn_is_still_the_request():
+    """A caller that does not say where the request is keeps the old anchor;
+    this call's rounds after the latest user turn are still kept."""
+    kept = _contents(_budget(4000).prepare(_follow_up()).messages)
+    assert "old question" in kept[1]
+    assert "current request" in kept
+    assert kept[-1] == "small result"

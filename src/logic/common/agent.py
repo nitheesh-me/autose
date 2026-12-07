@@ -581,7 +581,9 @@ class BaseAgent:
                 return
 
             round_number = memory.begin_round()
-            prepared = self._budget.prepare(memory.messages, self._tools_schema)
+            prepared = self._budget.prepare(
+                memory.messages, self._tools_schema, request_index=memory.request_index
+            )
             if prepared.metrics is not None:
                 metrics.append(prepared.metrics)
                 last_metrics = prepared.metrics
@@ -1316,7 +1318,9 @@ class BaseAgent:
 
         memory.add_user(self.forced_answer_notice)
         try:
-            prepared = self._budget.prepare(memory.messages, None)
+            prepared = self._budget.prepare(
+                memory.messages, None, request_index=memory.request_index
+            )
             completion = self._model.complete(
                 prepared.messages,
                 tools=None,

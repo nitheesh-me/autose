@@ -122,6 +122,16 @@ def evalFn (fn : String) (j : Json) : Except String Json := do
     return toJson (cs.map fun c => Json.mkObj [("tokens", toJson c.tokens),
       ("note", toJson (noteName c.note)), ("current", toJson c.current),
       ("recommended", toJson c.recommended)])
+  | "context_fit" =>
+    let ms ← (← j.getObjValAs? (Array Json) "messages").toList.mapM fun m => do
+      let role ← match (← str m "role") with
+        | "system" => pure Role.system | "user" => pure Role.user
+        | "assistant" => pure Role.assistant | "tool" => pure Role.tool
+        | r => throw s!"unknown role {r}"
+      pure ({ role, size := ← nat m "size", label := ← str m "label" } : Msg)
+    return match fit ms (← optNat j "request_index") (← nat j "budget") (← nat j "target") with
+      | some out => toJson (out.map (·.label))
+      | none => Json.null
   | "context_capability_warnings" =>
     let ws := capabilityWarnings (← optInfo j "info") (← str j "provider") (← bool j "serves")
     return toJson (ws.map warnName)

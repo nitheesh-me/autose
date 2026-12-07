@@ -54,32 +54,32 @@ inductive Prepared where
   deriving DecidableEq, Repr
 
 /-- The fitting step once a message budget exists. -/
-def prepareWith (ms : List Msg) (mb : Nat) : Prepared :=
+def prepareWith (ms : List Msg) (req : Option Nat) (mb : Nat) : Prepared :=
   if ms = [] then .sent []
   else if est ms ≤ mb then .sent ms
-  else match fit ms mb (max 1 (mb * 3 / 4)) with
+  else match fit ms req mb (max 1 (mb * 3 / 4)) with
     | some f => .sent f
     | none => .refused
 
-/-- `ContextBudget.prepare`, on the first fit of a call (no cached window start). -/
+/-- `ContextBudget.prepare`, on the first fit of a call (no cached window start). `req` is its
+`request_index`. -/
 @[py_mirror "logic.common.context.ContextBudget.prepare"]
-def prepare (ms : List Msg) (limit : Option Nat) (reserved sfNum sfDen tools : Nat) : Prepared :=
+def prepare (ms : List Msg) (req : Option Nat) (limit : Option Nat)
+    (reserved sfNum sfDen tools : Nat) : Prepared :=
   match pos limit with
   | none => .rounds
   | some l =>
     match messageBudget l reserved sfNum sfDen tools with
     | none => .refused
-    | some mb => prepareWith ms mb
+    | some mb => prepareWith ms req mb
 
 /-! ### `_fit` never returns more than its budget -/
 
-theorem keepNewest_fold (head tail : List Msg) (t : Nat) :
-    ∀ (xs : List (List Msg)) (acc : List (List Msg) × Bool),
-      est (head ++ acc.1.flatten ++ tail) ≤ t →
-      est (head ++ (xs.foldl (fun (acc : List (List Msg) × Bool) g =>
-        if acc.2 then acc
-        else if est (head ++ (g :: acc.1).flatten ++ tail) > t then (acc.1, true)
-        else (g :: acc.1, false)) acc).1.flatten ++ tail) ≤ t := by
+theorem keepNewest_fold (system : List Msg) (request : Msg) (latest : List Msg) (t : Nat) :
+    ∀ (xs : List Tagged) (acc : List Tagged × Bool),
+      est (assemble system request latest acc.1) ≤ t →
+      est (assemble system request latest
+        (xs.foldl (keepStep system request latest t) acc).1) ≤ t := by
   intro xs
   induction xs with
   | nil => intro acc h; simpa using h
@@ -88,41 +88,40 @@ theorem keepNewest_fold (head tail : List Msg) (t : Nat) :
     simp only [List.foldl_cons]
     apply ih
     by_cases h2 : acc.2 = true
-    · rw [if_pos h2]; exact h
-    · rw [if_neg h2]
-      by_cases h3 : est (head ++ (g :: acc.1).flatten ++ tail) > t
-      · rw [if_pos h3]; exact h
-      · rw [if_neg h3]; exact Nat.le_of_not_gt h3
+    · simp only [keepStep, h2, ite_true]; exact h
+    · by_cases h3 : est (assemble system request latest (g :: acc.1)) > t
+      · simp only [keepStep, h2, h3, ite_true]; exact h
+      · simp only [keepStep, h2, h3]; exact Nat.le_of_not_gt h3
 
-theorem keepNewest_le (head tail : List Msg) (t : Nat) (gs : List (List Msg))
-    (h : est (head ++ tail) ≤ t) :
-    est (head ++ (keepNewest head tail t gs).flatten ++ tail) ≤ t := by
+theorem keepNewest_le (system : List Msg) (request : Msg) (latest : List Msg) (t : Nat)
+    (gs : List Tagged) (h : est (system ++ [request] ++ latest) ≤ t) :
+    est (assemble system request latest (keepNewest system request latest t gs)) ≤ t := by
   unfold keepNewest
-  exact keepNewest_fold head tail t gs.reverse ([], false) (by simpa using h)
-
-theorem fit_core (head tail : List Msg) (gs : List (List Msg)) (budget target : Nat)
-    (ht : target ≤ budget) (out : List Msg)
-    (hf : (if est (head ++ tail) > budget then none else
-      some (head ++ (keepNewest head tail
-        (if est (head ++ tail) > target then budget else target) gs).flatten ++ tail)) = some out) :
-    est out ≤ budget := by
-  split at hf
-  · contradiction
-  · simp only [Option.some.injEq] at hf
-    subst hf
-    apply Nat.le_trans (keepNewest_le _ _ _ _ _)
-    · split <;> omega
-    · split <;> omega
+  exact keepNewest_fold system request latest t gs.reverse ([], false)
+    (by simpa [assemble] using h)
 
 /-- Whatever `_fit` sends fits the message budget, provided its refill target does. -/
-theorem fit_le (ms : List Msg) (budget target : Nat) (ht : target ≤ budget) (out : List Msg)
-    (hf : fit ms budget target = some out) : est out ≤ budget := by
+theorem fit_le (ms : List Msg) (req : Option Nat) (budget target : Nat) (ht : target ≤ budget)
+    (out : List Msg) (hf : fit ms req budget target = some out) : est out ≤ budget := by
   unfold fit at hf
-  simp only at hf
-  repeat (first | exact fit_core _ _ _ _ _ ht _ hf | contradiction | split at hf)
+  cases hr : resolveReq ms req with
+  | none => simp [hr] at hf
+  | some r =>
+    cases hl : (userIdx ms).getLast? with
+    | none => simp [hr, hl] at hf
+    | some l =>
+      simp only [hr, hl] at hf
+      generalize (if l != r then [ms[l]!] else []) = latest at hf
+      split at hf
+      · contradiction
+      · rename_i hb
+        simp only [Option.some.injEq] at hf
+        subst hf
+        apply Nat.le_trans (keepNewest_le _ _ _ _ _ (by split <;> omega))
+        split <;> omega
 
-theorem prepareWith_le (ms out : List Msg) (mb : Nat) (hmb : 0 < mb)
-    (h : prepareWith ms mb = .sent out) : est out ≤ mb := by
+theorem prepareWith_le (ms out : List Msg) (req : Option Nat) (mb : Nat) (hmb : 0 < mb)
+    (h : prepareWith ms req mb = .sent out) : est out ≤ mb := by
   unfold prepareWith at h
   split at h
   · simp only [Prepared.sent.injEq] at h; subst h; simp [est]
@@ -131,7 +130,7 @@ theorem prepareWith_le (ms out : List Msg) (mb : Nat) (hmb : 0 < mb)
     · split at h
       · rename_i f hf
         simp only [Prepared.sent.injEq] at h; subst h
-        exact fit_le _ _ _ (by omega) _ hf
+        exact fit_le _ _ _ _ (by omega) _ hf
       · contradiction
 
 /-! ### DR-010 -/
@@ -140,8 +139,8 @@ theorem prepareWith_le (ms out : List Msg) (mb : Nat) (hmb : 0 < mb)
 `prepare` sends, its estimate plus the tool schemas, multiplied by the safety factor, fits in
 the window left after reserving output. -/
 @[dr_claim "DR-010.c1"]
-theorem prepare_sound (ms out : List Msg) (l reserved sfNum sfDen tools : Nat)
-    (h : prepare ms (some l) reserved sfNum sfDen tools = .sent out) :
+theorem prepare_sound (ms out : List Msg) (req : Option Nat) (l reserved sfNum sfDen tools : Nat)
+    (h : prepare ms req (some l) reserved sfNum sfDen tools = .sent out) :
     (est out + tools) * sfNum ≤ (l - reserved) * sfDen ∧ reserved < l := by
   cases l with
   | zero => simp [prepare, pos] at h
@@ -158,7 +157,7 @@ theorem prepare_sound (ms out : List Msg) (l reserved sfNum sfDen tools : Nat)
       · split at hb
         · contradiction
         · simp only [Option.some.injEq] at hb
-          have hfits := prepareWith_le ms out mb (by omega) h
+          have hfits := prepareWith_le ms out req mb (by omega) h
           refine ⟨?_, by omega⟩
           have hq : (n + 1 - reserved) * sfDen / sfNum * sfNum ≤ (n + 1 - reserved) * sfDen :=
             Nat.div_mul_le_self _ _
@@ -169,12 +168,12 @@ theorem prepare_sound (ms out : List Msg) (l reserved sfNum sfDen tools : Nat)
 request sends (margin-adjusted) and the output it allows (`max_tokens`) together fit the
 window: `(estimate + tools) · sf + max_tokens ≤ limit`, the margin applied to input only. -/
 @[dr_claim "DR-010.c2"]
-theorem output_reserved_first (ms out : List Msg) (l reserved sfNum sfDen tools : Nat)
-    (hres : 0 < reserved)
-    (h : prepare ms (some l) reserved sfNum sfDen tools = .sent out) :
+theorem output_reserved_first (ms out : List Msg) (req : Option Nat)
+    (l reserved sfNum sfDen tools : Nat) (hres : 0 < reserved)
+    (h : prepare ms req (some l) reserved sfNum sfDen tools = .sent out) :
     maxOutputTokens (some l) reserved = some reserved ∧
     (est out + tools) * sfNum + reserved * sfDen ≤ l * sfDen := by
-  have ⟨h1, h2⟩ := prepare_sound ms out l reserved sfNum sfDen tools h
+  have ⟨h1, h2⟩ := prepare_sound ms out req l reserved sfNum sfDen tools h
   refine ⟨?_, ?_⟩
   · cases l with
     | zero => omega

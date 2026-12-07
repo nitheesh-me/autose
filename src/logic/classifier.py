@@ -139,7 +139,9 @@ class TaskClassifier:
                     "content": format_prompt(self._user_prompt(), prompt=prompt),
                 }
             )
-            prepared = self._budget.prepare(messages)
+            prepared = self._budget.prepare(
+                messages, request_index=len(messages) - 1
+            )
             result = self._model.complete(
                 prepared.messages,
                 max_output_tokens=self._max_output_tokens,

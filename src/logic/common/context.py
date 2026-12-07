@@ -344,9 +344,17 @@ class ContextBudget:
         return int(getattr(self.estimator, "CHARS_PER_TOKEN", 3)) or 3
 
     def prepare(
-        self, messages: list[dict], tools: list[dict] | None = None
+        self,
+        messages: list[dict],
+        tools: list[dict] | None = None,
+        *,
+        request_index: int | None = None,
     ) -> PreparedRequest:
         """Return the largest suffix of *messages* that fits the budget.
+
+        *request_index* is where the request being answered sits. Session
+        history projected in front of it is older context, so it is the first
+        to go (#10). Without it, the first user message is the request.
 
         Raises :class:`ContextBudgetError` when no viable request exists —
         never a silently degraded one.
@@ -382,7 +390,7 @@ class ContextBudget:
                 ),
             )
 
-        fitted = self._fit(messages, message_budget)
+        fitted = self._fit(messages, message_budget, request_index)
         return PreparedRequest(
             messages=fitted,
             metrics=self._metrics(
@@ -414,7 +422,12 @@ class ContextBudget:
 
     # -- fitting -------------------------------------------------------
 
-    def _fit(self, messages: list[dict], message_budget: int) -> list[dict]:
+    def _fit(
+        self,
+        messages: list[dict],
+        message_budget: int,
+        request_index: int | None = None,
+    ) -> list[dict]:
         """Drop the oldest optional context until the request fits.
 
         Three messages are mandatory: the system prompt, the request being
@@ -426,8 +439,11 @@ class ContextBudget:
         lands *after* every round it is asking about, so anchoring on the
         latest user turn alone would discard both the original request and the
         evidence that nudge says has already been gathered, leaving the model
-        told to answer from nothing. Both ends are pinned instead, and only the
-        rounds between them are eligible to be dropped.
+        told to answer from nothing. Both ends are pinned instead.
+
+        Everything else is optional, oldest first: session history projected
+        in front of the request, then this call's rounds in order, including
+        any after the latest user turn. The newest that fit are kept (#10).
         """
         system = (
             messages[:1] if messages and messages[0].get("role") == "system" else []
@@ -443,55 +459,90 @@ class ContextBudget:
                 "user turn that could be preserved."
             )
 
-        request_index, latest_index = user_indices[0], user_indices[-1]
-        # Kept in transcript order: the request, then whatever rounds survive,
-        # then the turn being responded to. `tail` is empty in the ordinary
-        # case where those last two are the same message.
-        head = system + [messages[request_index]]
-        tail = [messages[latest_index]] if latest_index != request_index else []
-        if self.estimate(head + tail) > message_budget:
+        if request_index not in user_indices:
+            request_index = user_indices[0]
+        latest_index = user_indices[-1]
+        request = messages[request_index]
+        # The turn being responded to, when it is not the request itself.
+        latest = [messages[latest_index]] if latest_index != request_index else []
+        if self.estimate(system + [request] + latest) > message_budget:
             raise ContextBudgetError(
                 "The system prompt and current stage input alone exceed the "
                 f"available message budget ({message_budget} estimated tokens). "
                 "Reduce the stage input or configure a larger context_limit."
             )
 
-        end = latest_index if tail else len(messages)
-        groups = self._assistant_groups(messages[request_index + 1 : end])
-        noticed = _prepend_notice(messages[request_index], _OMISSION_NOTICE)
+        # Optional groups in transcript order, each tagged with where it goes
+        # back: before the request (projected history), between the request
+        # and the latest turn, or after the latest turn.
+        between_end = latest_index if latest else len(messages)
+        groups: list[tuple[int, list[dict]]] = [
+            (0, group)
+            for group in self._history_groups(messages[len(system) : request_index])
+        ]
+        groups += [
+            (1, group)
+            for group in self._assistant_groups(
+                messages[request_index + 1 : between_end]
+            )
+        ]
+        if latest:
+            groups += [
+                (2, group)
+                for group in self._assistant_groups(messages[latest_index + 1 :])
+            ]
+        noticed = _prepend_notice(request, _OMISSION_NOTICE)
+
+        def assemble(
+            kept: list[tuple[int, list[dict]]], anchor: dict
+        ) -> list[dict]:
+            def part(where: int) -> list[dict]:
+                return [m for place, group in kept if place == where for m in group]
+
+            return system + part(0) + [anchor] + part(1) + latest + part(2)
 
         # Keep the previous cut while it still fits, so this request starts
         # exactly like the last one did.
-        for index, group in enumerate(groups):
+        for index, (_, group) in enumerate(groups):
             if index and group[0] is self._window_start:
-                recent = [message for chunk in groups[index:] for message in chunk]
                 # Qwen rejects any system message that is not the first message.
-                with_notice = system + [noticed] + recent + tail
+                with_notice = assemble(groups[index:], noticed)
                 if self.estimate(with_notice) <= message_budget:
                     return with_notice
                 break
 
         target = max(1, math.floor(message_budget * EVICTION_REFILL_FRACTION))
-        if self.estimate(head + tail) > target:
+        if self.estimate(system + [request] + latest) > target:
             target = message_budget
-        kept: list[list[dict]] = []
-        for group in reversed(groups):
-            candidate = (
-                head
-                + [message for chunk in [group, *kept] for message in chunk]
-                + tail
-            )
-            if self.estimate(candidate) > target:
+        kept: list[tuple[int, list[dict]]] = []
+        for entry in reversed(groups):
+            if self.estimate(assemble([entry, *kept], request)) > target:
                 break
-            kept.insert(0, group)
+            kept.insert(0, entry)
 
-        self._window_start = kept[0][0] if kept and len(kept) < len(groups) else None
-        recent = [message for group in kept for message in group]
+        self._window_start = (
+            kept[0][1][0] if kept and len(kept) < len(groups) else None
+        )
         if len(kept) < len(groups):
-            with_notice = system + [noticed] + recent + tail
+            with_notice = assemble(kept, noticed)
             if self.estimate(with_notice) <= message_budget:
                 return with_notice
-        return head + recent + tail
+        return assemble(kept, request)
+
+    @staticmethod
+    def _history_groups(messages: list[dict]) -> list[list[dict]]:
+        """Group projected session history into exchanges.
+
+        Each user message starts a group and the answer after it joins, so an
+        old question is never kept without its answer or the other way round.
+        """
+        groups: list[list[dict]] = []
+        for message in messages:
+            if message.get("role") == "user" or not groups:
+                groups.append([message])
+            else:
+                groups[-1].append(message)
+        return groups
 
     @staticmethod
     def _assistant_groups(messages: list[dict]) -> list[list[dict]]:
