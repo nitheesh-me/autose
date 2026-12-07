@@ -60,6 +60,9 @@ import AutoSEModel.Approval.Facts
 import AutoSEModel.Pipeline.Ledger
 import AutoSEModel.Pipeline.Classifier
 import AutoSEModel.Pipeline.Runner
+import AutoSEModel.SmallModels.Shell
+import AutoSEModel.SmallModels.Claims
+import AutoSEModel.SmallModels.Json
 import AutoSEModel.Pipeline.Review
 import AutoSEModel.Pipeline.Inputs
 import AutoSEModel.Pipeline.Facts
