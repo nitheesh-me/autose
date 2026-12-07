@@ -9591,7 +9591,7 @@
       "refuted_by": [
         {
           "decl": "AutoSE.Tools.Slips.unchanged_write_keeps_ledger",
-          "issue": null
+          "issue": 77
         }
       ],
       "reason": ""
@@ -9640,7 +9640,7 @@
       "refuted_by": [
         {
           "decl": "AutoSE.Tools.Slips.first_append_checked",
-          "issue": null
+          "issue": 72
         }
       ],
       "reason": ""
@@ -9673,7 +9673,7 @@
       "refuted_by": [
         {
           "decl": "AutoSE.Tools.Slips.trailing_text_unlocated",
-          "issue": null
+          "issue": 73
         }
       ],
       "reason": ""
@@ -9721,7 +9721,7 @@
       "refuted_by": [
         {
           "decl": "AutoSE.Tools.Slips.narrow_request_loses_nudge",
-          "issue": null
+          "issue": 75
         }
       ],
       "reason": ""
@@ -9739,7 +9739,7 @@
       "refuted_by": [
         {
           "decl": "AutoSE.Tools.Slips.make_no_changes_nudged",
-          "issue": null
+          "issue": 76
         }
       ],
       "reason": ""
@@ -9758,7 +9758,7 @@
       "refuted_by": [
         {
           "decl": "AutoSE.Tools.Slips.thin_space_unnoted",
-          "issue": null
+          "issue": 71
         }
       ],
       "reason": ""
@@ -9792,7 +9792,7 @@
       "refuted_by": [
         {
           "decl": "AutoSE.Tools.Slips.background_move_unsaid",
-          "issue": null
+          "issue": 74
         }
       ],
       "reason": ""

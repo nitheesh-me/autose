@@ -33,7 +33,7 @@ SRC = Path(__file__).resolve().parents[2] / "src"
 
 
 #: Where each finding is reported (an issue, or a private security advisory).
-REPORTS = {1: 'nitheesh-me/autose#57', 2: 'nitheesh-me/autose#58', 3: 'nitheesh-me/autose#59', 4: 'nitheesh-me/autose#59'}
+REPORTS = {1: 'nitheesh-me/autose#57', 2: 'nitheesh-me/autose#58', 3: 'nitheesh-me/autose#59', 4: 'nitheesh-me/autose#59', 7: 'nitheesh-me/autose#71', 8: 'nitheesh-me/autose#72', 9: 'nitheesh-me/autose#73', 10: 'nitheesh-me/autose#74'}
 # Tools-5 and Tools-6 are reported privately.
 
 

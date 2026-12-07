@@ -94,7 +94,7 @@ Already-known findings modelled here without a new report: DR-007.c3 (overlappin
 - Security: yes.
 - Fix: as Tools-3.
 
-## Tools-7: a thin space (and other look-alike spaces) gets no note (DR-085)
+## Tools-7: a thin space (and other look-alike spaces) gets no note (DR-085), #71
 
 - Claim: DR-085.c20, "When `read_file` or `run_command` output holds a left-to-right mark, a
   zero-width character or a look-alike space, one note says which, how many, where the first
@@ -112,7 +112,7 @@ Already-known findings modelled here without a new report: DR-007.c3 (overlappin
 - Fix: test `unicodedata.category(ch) == "Zs" and ch != " "` (all non-ASCII spaces), and say
   "and N more kinds" when there are more than three.
 
-## Tools-8: the first part of a file written in parts is parse-checked (DR-085)
+## Tools-8: the first part of a file written in parts is parse-checked (DR-085), #72
 
 - Claim: DR-085.c13, "Appends are not checked, since a file written in parts is incomplete
   until the last one."
@@ -127,7 +127,7 @@ Already-known findings modelled here without a new report: DR-007.c3 (overlappin
 - Security: no.
 - Fix: skip `python_problem` whenever `append` is set.
 
-## Tools-9: `edits` text with words after the array gets no position (DR-085)
+## Tools-9: `edits` text with words after the array gets no position (DR-085), #73
 
 - Claim: DR-085.c15, "JSON text in `edits` that does not parse says where it breaks".
 - Code: `src/logic/common/tools/editing.py:189` rejects text whose tail after the array is not
@@ -141,7 +141,7 @@ Already-known findings modelled here without a new report: DR-007.c3 (overlappin
 - Fix: in `_undecodable`, when `raw_decode` succeeds, report the position where the extra text
   starts.
 
-## Tools-10: a misremembered `cwd` in the background runs at the root without saying so (DR-085)
+## Tools-10: a misremembered `cwd` in the background runs at the root without saying so (DR-085), #74
 
 - Claim: DR-085.c22, "… runs at the workspace root, and the result says so."
 - Code: `src/logic/common/tools/shell.py:125` builds the `moved` note, but the background branch

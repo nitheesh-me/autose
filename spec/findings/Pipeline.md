@@ -164,7 +164,7 @@ path.
 - **Security:** no.
 - **Fix:** count the separator: `if used + len(block) + (1 if blocks else 0) > MAX_CHARS`.
 
-## Pipeline-8: a narrower request turns the no-change nudge off (DR-085)
+## Pipeline-8: a narrower request turns the no-change nudge off (DR-085), #75
 
 - Claim: DR-085.c18, "A narrower request (\"don't edit anything in harness/\") keeps the nudge."
 - Code: `src/logic/workflows/staged.py:196` (`_NO_CHANGES`): after "don't change the code" only
@@ -179,7 +179,7 @@ path.
 - Fix: require the phrase to end the clause (punctuation or end of text after the object), and
   match `no changes` only as a whole request ("make no changes", "no changes please").
 
-## Pipeline-9: "Do not make any changes" still nudges Execute to change files (DR-085)
+## Pipeline-9: "Do not make any changes" still nudges Execute to change files (DR-085), #76
 
 - Claim: DR-085.c19, "A request that says not to change files is not pushed to change them."
 - Code: `src/logic/workflows/staged.py:196`: the verbs are `chang|modif|edit|touch|alter|writ`;
@@ -191,7 +191,7 @@ path.
 - Security: no.
 - Fix: accept `(make|do)\s+(no|any)\s+changes` with a preceding negation.
 
-## Pipeline-10: an Execute that changed nothing keeps its lost ledger (DR-085)
+## Pipeline-10: an Execute that changed nothing keeps its lost ledger (DR-085), #77
 
 - Claim: DR-085.c10, "This applies only when the run has changed a file through the write
   tools; an Execute that changed nothing and lost its ledger is run again, as before."

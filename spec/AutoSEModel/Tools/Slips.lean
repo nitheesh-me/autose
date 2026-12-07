@@ -483,7 +483,7 @@ def changedPaths (ws : List Write) : List String := (ws.filter (recorded ·.resu
 /-- DR-085.5 says the rule applies only when the run changed a file through the write tools. A
 `write_file` that writes back what the file already held returns "Wrote …", which is recorded,
 so an Execute that changed nothing keeps its ledger instead of running again. -/
-@[dr_refutes "DR-085.c10" 0]
+@[dr_refutes "DR-085.c10" 77]
 theorem unchanged_write_keeps_ledger :
     let w : Write := ⟨"x.py", "a = 1\n", "a = 1\n", "Wrote 1 line(s) to x.py"⟩
     w.before = w.after ∧
@@ -506,7 +506,7 @@ theorem unparseable_warns :
 
 /-- DR-085.6 says appends are not checked. An append to a file that does not exist yet takes
 the whole-file branch, so the first part of a file written in parts is checked. -/
-@[dr_refutes "DR-085.c13" 0]
+@[dr_refutes "DR-085.c13" 72]
 theorem first_append_checked : writeChecked true false = true := rfl
 
 /-- DR-085.7: a JSON array (or one object) followed only by stray `]`, `}` or whitespace is
@@ -519,7 +519,7 @@ theorem stray_brackets_ignored :
 /-- DR-085.16 says JSON text in `edits` that does not parse says where it breaks. Text whose
 leading array is complete but is followed by anything else is not decoded, and the error gives
 no position, since `raw_decode` succeeds on it. -/
-@[dr_refutes "DR-085.c15" 0]
+@[dr_refutes "DR-085.c15" 73]
 theorem trailing_text_unlocated : decodes .arr [' ', 'x'] = false ∧ located .arr = false := by
   decide
 
@@ -541,7 +541,7 @@ theorem no_change_phrases :
 /-- DR-085.9 says a narrower request keeps the nudge. "Don't change the code style" is one (it
 asks for a change that keeps the style) and switches it off, and so does a bug report that
 mentions "no changes". -/
-@[dr_refutes "DR-085.c18" 0]
+@[dr_refutes "DR-085.c18" 75]
 theorem narrow_request_loses_nudge :
     asksNoChanges ["fix", "the", "off-by-one", "in", "pager.py", "don't", "change", "the", "code",
       "style"] = true ∧
@@ -550,7 +550,7 @@ theorem narrow_request_loses_nudge :
 
 /-- DR-085.9 says a request that says not to change files is not pushed to change them. "Do not
 make any changes" says so and leaves the nudge on. -/
-@[dr_refutes "DR-085.c19" 0]
+@[dr_refutes "DR-085.c19" 76]
 theorem make_no_changes_nudged :
     asksNoChanges ["explain", "how", "the", "parser", "works", "do", "not", "make", "any",
       "changes"] = false := by decide +kernel
@@ -558,7 +558,7 @@ theorem make_no_changes_nudged :
 /-- DR-085.10 says a look-alike space in a tool's output gets a note. U+2009 (thin space) and
 the other spaces of category Zs outside the table get none; and of four kinds of invisible
 character, the note names three. -/
-@[dr_refutes "DR-085.c20" 0]
+@[dr_refutes "DR-085.c20" 71]
 theorem thin_space_unnoted :
     named [(0x61, false), (0x2009, false), (0x62, false)] = 0 ∧
     named [(0x200E, true), (0x200B, true), (0x2060, true), (0xFEFF, true)] = 3 := by decide
@@ -573,7 +573,7 @@ theorem tool_typed_named :
 
 /-- DR-085.12 says the command runs at the workspace root and the result says so. Started in
 the background, it runs there and the result does not say so. -/
-@[dr_refutes "DR-085.c22" 0]
+@[dr_refutes "DR-085.c22" 74]
 theorem background_move_unsaid :
     runsIn false true ["home", "x", "other", "ws"] ["home", "x", "ws"] = .root false := by
   decide
