@@ -23,9 +23,11 @@ show what changed both against the Decision Records and in the app itself.
 ## Description: sections in this order
 
 First line: `Fixes #N · base verified-se · <how big the Python change is, across which files>`.
+A PR with no issue says what it is instead (`Docs only · base verified-se · …`).
 
 1. **Summary**: what a user hit and what now happens instead, in plain words.
 2. **What the DR says, and what the code did and now does**: the DR-vs-code figure (below).
+   If no code or Decision Record changes, write "Not applicable" and one line saying why.
 3. **UI differences**: annotated before/after screenshots of the real app (below). If nothing
    is visible in any UI, write "Not applicable" and one line saying why.
 4. **Why it happened**: the root cause, with the code before (a short excerpt with its path).
@@ -41,7 +43,12 @@ First line: `Fixes #N · base verified-se · <how big the Python change is, acro
    `verified-se` (run them there to count), the full suite, ruff, mypy, `lake build`,
    `trace.py --check`, the real-app runs.
 10. **Files to review**, in reading order, naming the functions.
-11. **Checklist**. The last item, "Independent review agent says check OK", stays unticked
+11. **Checklist**.
+
+Optional, where they help: a "What a user saw" figure after Summary (a timeline, or a table of
+failures), and "Risk and rollback" before the checklist. Older PRs (#62 to #78) used "Review
+guide" and "Risk and rollback" in place of "Files to review" and "Conflicts found"; #80 is the
+model for this order. The last item, "Independent review agent says check OK", stays unticked
     until it does.
 
 No Mermaid. Tables for comparisons; diagrams only where they show what a table cannot.
@@ -49,10 +56,12 @@ Every number and every statement must be true against the code; the review check
 
 ## The DR-vs-code figure
 
-Every PR has one, placed right after the Summary. It shows what the Decision Records require
+Every PR that changes code or a Decision Record has one, placed right after the Summary. It shows what the Decision Records require
 and what the code did with a concrete input, before and after the PR.
 
 - Template: `~/autose-research/tools/drflow.typ`; example `drflow-example.typ` next to it.
+  Typst only imports from the figure's own folder, so **copy `drflow.typ` next to the figure**
+  and start it with `#import "drflow.typ": drflow`.
   `drflow(title:, sub:, claims: ((id, quote), …), cases: ((input, (kind, before), (kind, after)), …), note:)`,
   with `kind` one of `bad` (red), `good` (green), `same` (grey).
 - Copy each quote **verbatim** from `spec/claims/*.toml` (the template renders its Markdown).
@@ -60,7 +69,8 @@ and what the code did with a concrete input, before and after the PR.
 - Write `\#N` for an issue number inside a content block, or Typst reads it as code.
 - For a change that is about *which* things are kept, sent or ordered, a row of boxes per
   version can say more (see `~/autose-upload/pr-10/fit-flow.typ`).
-- Render with `typst compile X.typ ~/autose-upload/pr-<n>/X.png --ppi 170` (the snap `typst`
+- Keep the source and the PNG in `~/autose-upload/pr-<issue>/`, named by the issue the PR fixes
+  (as `pr-10/` for #10). Render with `typst compile X.typ X.png --ppi 170` there (the snap `typst`
   cannot use `/tmp`), then **open the PNG and look at it** before uploading.
 
 ## Screenshots: the real app, annotated
@@ -94,8 +104,9 @@ broken images until it is refreshed.
 - Put any DR amendment in the same PR: `**Amended (YYYY-MM-DD, #N):** …`, and add a line to its
   Scope.
 - Every new or changed DR sentence that can be checked gets a claim in `spec/claims/DR-NNN.toml`
-  (verbatim quote) and a Lean theorem tagged `@[dr_claim]`, or a refutation and an issue. A
-  fixed finding: remove `@finding`, docstring "CLAIM, fixed by nitheesh-me/autose#N — `<theorem>`".
+  (verbatim quote) and a Lean theorem tagged `@[dr_claim "DR-NNN.cK"]`, or a refutation and an issue. A
+  fixed finding: remove the `@finding("#N")` pytest decorator from its test in
+  `tests/model/test_findings*.py`, and set its docstring to "CLAIM, fixed by nitheesh-me/autose#N — `<theorem>`".
   See the `model-python-in-lean` skill.
 - Run `python3 scripts/trace.py` and `--check`, and commit the regenerated coverage.
 

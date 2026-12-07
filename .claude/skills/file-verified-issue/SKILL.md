@@ -20,7 +20,7 @@ description: Use when filing or updating a GitHub issue (or discussion) on nithe
 ## Before filing
 
 1. A Lean witness exists and is tagged `@[dr_refutes "<claim>"]`. (A finding from a review or a
-   run with no claim behind it still needs the reproduction and, where a DR applies, the figure.)
+   run with no claim behind it: see "A finding the model did not make" below.)
 2. The same input reproduces in Python. Write it as a strict-xfail test in the cluster's
    `tests/model/test_findings_<cluster>.py`.
 3. A figure exists. Copy any `spec/figures/issues/<name>.typ`: it uses `lanes(...)` from
@@ -48,6 +48,20 @@ description: Use when filing or updating a GitHub issue (or discussion) on nithe
 6. **How it was found**: the Lean theorem permalink, plus the regression test link.
 7. **Possible fix**: one or two sentences, or numbered options with a recommendation when the
    choice is the person's.
+
+### A finding the model did not make
+
+A bug found by a review, a run or a screenshot, with no claim the Lean model refutes:
+
+- **What the claim says** becomes **What happens**: the observed behaviour, and the DR or
+  docstring it goes against, quoted, if there is one.
+- No Lean steps: skip step 1 and the "After filing" Lean and `REPORTS` steps. The strict-xfail
+  test is still written when the bug can be reproduced in Python; otherwise the reproduction
+  in the issue is the test.
+- The DR-vs-code figure is needed only when a DR or docstring applies. Without one, say so in
+  one line where the figure would go.
+- **How it was found** names the review, the PR or the run.
+- A decision rather than a bug (a trade-off) gets **Options**, with a recommendation.
 
 ### Uploading images
 
