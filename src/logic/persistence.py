@@ -561,9 +561,18 @@ class FileSessionStore:
         return self._root / f"{_safe_id(session_id)}.json"
 
     def _read(self, path: Path) -> SessionRecord | None:
+        """One stored session, or ``None`` with a note saying why it was skipped.
+
+        DR-026: a corrupt or unreadable session costs that session and nothing
+        else. So nothing a file holds may raise out of here (#11): not text that
+        is not UTF-8 (``UnicodeDecodeError`` is a ``ValueError``), not JSON
+        nested past the recursion limit, and not a record of the wrong shape
+        (``"turns": [1]``), which ``from_dict`` meets as an ``AttributeError``
+        or ``TypeError`` deep inside.
+        """
         try:
             document = json.loads(path.read_text(encoding="utf-8"))
-        except (OSError, json.JSONDecodeError) as exc:
+        except (OSError, ValueError, RecursionError) as exc:
             self._note(f"{path.name} could not be read ({exc}); skipping it")
             return None
         if not isinstance(document, dict):
@@ -573,6 +582,19 @@ class FileSessionStore:
             return SessionRecord.from_dict(document)
         except SessionStoreError as exc:
             self._note(f"{path.name}: {exc}")
+            return None
+        except (
+            AttributeError,
+            TypeError,
+            ValueError,
+            KeyError,
+            IndexError,
+            RecursionError,
+        ) as exc:
+            self._note(
+                f"{path.name} is not a stored session this build can read "
+                f"({type(exc).__name__}: {exc}); skipping it"
+            )
             return None
 
     def _prune(self) -> None:

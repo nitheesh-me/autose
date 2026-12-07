@@ -175,6 +175,47 @@ def test_a_corrupt_file_is_skipped_rather_than_crashing_the_listing(store):
     assert any("could not be read" in problem for problem in store.problems)
 
 
+# #11: DR-026, "a corrupt or unreadable session costs that session and nothing
+# else". Each of these used to raise out of list() and fail the whole listing.
+_UNREADABLE_FILES = {
+    "a turn that is not an object": json.dumps({"version": 1, "id": "bad", "turns": [1]}).encode(),
+    "a list field that is a number": json.dumps(
+        {"version": 1, "id": "bad", "turns": [{"files_changed": 3}]}
+    ).encode(),
+    "verbatim that is a number": json.dumps({"version": 1, "id": "bad", "verbatim": 5}).encode(),
+    "bytes that are not UTF-8": b'{"version": 1, "id": "\xff"}',
+    "JSON nested past the recursion limit": b'{"version": 1, "id": "bad", "x": '
+    + b"[" * 100_000
+    + b"]" * 100_000
+    + b"}",
+}
+
+
+@pytest.mark.parametrize("contents", _UNREADABLE_FILES.values(), ids=_UNREADABLE_FILES.keys())
+def test_a_malformed_file_costs_only_itself(store, contents):
+    store.save(_record("good"))
+    (store.root / "bad.json").write_bytes(contents)
+
+    listing = store.list()
+
+    assert [record.id for record in listing] == ["good"]
+    assert any(
+        problem.startswith("bad.json") and problem.endswith("skipping it")
+        for problem in store.problems
+    )
+
+
+@pytest.mark.parametrize("contents", _UNREADABLE_FILES.values(), ids=_UNREADABLE_FILES.keys())
+def test_resuming_a_malformed_session_finds_nothing_rather_than_crashing(store, contents):
+    store.root.mkdir(parents=True, exist_ok=True)
+    (store.root / "bad.json").write_bytes(contents)
+
+    assert store.load("bad") is None
+    assert store.resolve("bad") is None
+    assert store.latest() is None
+    assert store.problems
+
+
 def test_a_session_from_a_newer_autose_is_refused_with_an_explanation(store):
     store.root.mkdir(parents=True, exist_ok=True)
     (store.root / "future.json").write_text(
