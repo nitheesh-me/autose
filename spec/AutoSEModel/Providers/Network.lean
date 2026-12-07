@@ -205,7 +205,7 @@ def streamFail (reached : Bool) (f : Failure) (o : Nat → Attempt) : Option Err
     if code ∉ transientCodes ∧ classifyOpenAI code hints = .contextOverflow then some .overflow
     else (post o reached).result
   | .os e w => if isTransient reached e w then (post o reached).result else some .unreachable
-  | .protocol d m => if protocolTransient d m then (post o reached).result else some .unreachable
+  | .protocol _ _ => (post o reached).result   -- any protocol error falls back (#42)
   | .badJson => none
 
 @[py_mirror "logic.inference.openai_compatible.OpenAICompatibleChatModel.stream"]
@@ -644,7 +644,7 @@ theorem no_network_error_escapes (o : Nat → Attempt) (r : Bool) (first : Attem
       cases f with
       | http code hints => simp only [stream, streamFail]; split <;> simp [hp]
       | os e w => simp only [stream, streamFail]; split <;> simp [hp]
-      | protocol d m => simp only [stream, streamFail]; split <;> simp [hp]
+      | protocol d m => simp [stream, streamFail, hp]
       | badJson => simp [stream, streamFail]
   · intro x hx
     rcases x with _ | e
@@ -662,6 +662,15 @@ theorem protocol_errors_classified (o : Nat → Attempt) (r : Bool) (m : String)
   refine ⟨fun h0 => ?_, fun ht h0 => ?_⟩
   · exact transient_is_retried o r _ .unreachable h0 (by simp [classifyOnce, protocolTransient])
   · exact fails_at_once o r _ _ h0 (by simp [classifyOnce, protocolTransient, ht])
+
+/-- A stream that meets a protocol error, at the start or part-way through, falls back to the
+retried request; a one-off one is recovered from. -/
+@[dr_claim "DR-082.c10"]
+theorem stream_protocol_error_falls_back (r d : Bool) (m : String) (o : Nat → Attempt) :
+    stream r (.failOpen (.protocol d m)) o = (post o r).result ∧
+    stream r (.failRead (.protocol d m)) o = (post o true).result ∧
+    stream false (.failOpen (.protocol false "garbage")) (fun _ => .ok) = none := by
+  refine ⟨by simp [stream, streamFail], by simp [stream, streamFail], by decide +kernel⟩
 
 theorem incomplete_read_retried :
     post (fun i => if i = 0 then .failRead (.protocol true "IncompleteRead(2 bytes read, 8 more expected)") else .ok) true

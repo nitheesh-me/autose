@@ -31,7 +31,7 @@ Neither depends on the model. Both are the network under AutoSE: a hosted endpoi
 
 **No network error escapes as a crash.** `stream` and `_post_once` now catch any `OSError` (of which `URLError`, `TimeoutError`, `ConnectionError` and `ssl.SSLError` are all kinds) and send it through the same classification. What is transient is retried; anything else becomes `InferenceTimeoutError` with the usual "could not reach the inference backend" message. The run then ends the way any failed run ends: an `error` line, the turn's `finally` stopping what it started, a non-zero exit.
 
-**Amended (2026-12-07, #42):** An HTTP protocol error (`http.client.HTTPException`, which is not an `OSError`) goes through the same classification. A body cut short (`IncompleteRead`: the server closed the connection before sending all it announced) is a dropped connection and is retried like a reset. Any other, such as a `BadStatusLine`, becomes `InferenceTimeoutError`.
+**Amended (2026-12-07, #42):** An HTTP protocol error (`http.client.HTTPException`, which is not an `OSError`) goes through the same classification. A body cut short (`IncompleteRead`: the server closed the connection before sending all it announced) is a dropped connection and is retried like a reset. Any other, such as a `BadStatusLine`, becomes `InferenceTimeoutError`. A stream that meets a protocol error of either kind still falls back to the retried non-streaming request, as it did before, so a one-off protocol error does not end the run.
 
 ## Consequences
 

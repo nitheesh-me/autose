@@ -74,3 +74,11 @@ kind = "liveness"
 scope = "model"
 reason = ""
 python = ["logic.inference.openai_compatible._is_connection_failure", "logic.inference.openai_compatible.OpenAICompatibleChatModel._post_once", "logic.inference.openai_compatible.OpenAICompatibleChatModel.stream"]
+
+[[claim]]
+id = "DR-082.c10"
+quote = "A stream that meets a protocol error of either kind still falls back to the retried non-streaming request, as it did before, so a one-off protocol error does not end the run."
+kind = "liveness"
+scope = "model"
+reason = ""
+python = ["logic.inference.openai_compatible.OpenAICompatibleChatModel.stream"]

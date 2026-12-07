@@ -23,6 +23,7 @@ from logic.errors import (
     ProviderContextLengthError,
 )
 from logic.inference.ollama_chat import OllamaChatModel
+from logic.inference.openai_compatible import OpenAICompatibleChatModel
 from logic.inference.settings import InferenceSettings
 
 _ANSWER = json.dumps({"message": {"role": "assistant", "content": "ok"}, "done": True}).encode()
@@ -61,7 +62,7 @@ def _model() -> OllamaChatModel:
     )
 
 
-def _network(monkeypatch, *first):
+def _network(monkeypatch, *first, answer: bytes = _ANSWER):
     """`urlopen` raising or returning each of *first* in turn, then answering."""
     calls: list[int] = []
 
@@ -72,7 +73,7 @@ def _network(monkeypatch, *first):
             if isinstance(item, BaseException):
                 raise item
             return item
-        return _Response(_ANSWER)
+        return _Response(answer)
 
     monkeypatch.setattr("urllib.request.urlopen", urlopen)
     return calls
@@ -143,3 +144,17 @@ def test_an_error_inside_the_stream_naming_the_context_is_an_overflow(monkeypatc
     _network(monkeypatch, _Response(b'{"error": "context window exceeded"}\n'))
     with pytest.raises(ProviderContextLengthError):
         _stream(_model())
+
+
+@pytest.mark.parametrize("client", ["ollama", "openai-compatible"])
+def test_a_one_off_protocol_error_on_a_stream_is_recovered_from(monkeypatch, client):
+    """DR-082: a garbled status line once falls back to the retried request,
+    which answers; only a repeat ends the run (with AutoSE's own error)."""
+    if client == "ollama":
+        model, answer = _model(), _ANSWER
+    else:
+        model = OpenAICompatibleChatModel(InferenceSettings(model="m"))
+        answer = json.dumps({"choices": [{"message": {"content": "ok"}}]}).encode()
+    calls = _network(monkeypatch, http.client.BadStatusLine("garbage"), answer=answer)
+    assert _stream(model)[-1].result.content == "ok"
+    assert len(calls) == 2

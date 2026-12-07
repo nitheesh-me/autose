@@ -142,7 +142,9 @@ class OllamaChatModel(OpenAICompatibleChatModel):
             )
             return
         except (OSError, http.client.HTTPException) as exc:
-            if not self._is_transient(exc):
+            if not self._is_transient(exc) and not isinstance(
+                exc, http.client.HTTPException
+            ):
                 raise InferenceTimeoutError(self._unreachable_message(exc)) from exc
             yield from self._fall_back_to_complete(
                 messages, streamed, tools, max_output_tokens, reasoning_effort

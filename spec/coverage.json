@@ -1,10 +1,10 @@
 {
   "summary": {
-    "claims": 610,
-    "in_scope": 528,
+    "claims": 611,
+    "in_scope": 529,
     "by_status": {
       "out-of-scope": 82,
-      "proved": 435,
+      "proved": 436,
       "refuted": 72,
       "unmodelled": 21
     },
@@ -80,7 +80,7 @@
     "functions_mirrored": 239,
     "mirrors_diff_tested": 250,
     "mirrors_total": 438,
-    "lean_theorems": 495,
+    "lean_theorems": 496,
     "sorry_free": true
   },
   "by_dr": {
@@ -386,7 +386,7 @@
       "refuted": 1
     },
     "DR-082": {
-      "proved": 9
+      "proved": 10
     },
     "DR-083": {
       "proved": 9
@@ -9157,6 +9157,21 @@
       ],
       "proved_by": [
         "AutoSE.Providers.Network.protocol_errors_classified"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-082.c10",
+      "dr": "DR-082",
+      "kind": "liveness",
+      "status": "proved",
+      "quote": "A stream that meets a protocol error of either kind still falls back to the retried non-streaming request, as it did before, so a one-off protocol error does not end the run.",
+      "python": [
+        "logic.inference.openai_compatible.OpenAICompatibleChatModel.stream"
+      ],
+      "proved_by": [
+        "AutoSE.Providers.Network.stream_protocol_error_falls_back"
       ],
       "refuted_by": [],
       "reason": ""

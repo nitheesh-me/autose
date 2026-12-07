@@ -310,11 +310,15 @@ class OpenAICompatibleChatModel:
         # connection and a TLS error are all OSErrors) or an HTTP protocol
         # error (http.client.HTTPException, such as a body cut short). A
         # failure part-way through the body arrives unwrapped: a TLS drop
-        # (DR-078) or the machine's address vanishing on wake (DR-082). One not
-        # worth retrying still ends the run with AutoSE's own error, not a
+        # (DR-078) or the machine's address vanishing on wake (DR-082). An
+        # OSError not worth retrying ends the run with AutoSE's own error. A
+        # protocol error falls back like a dropped connection: the retried
+        # request either recovers or ends with AutoSE's own error, never a
         # traceback (#42).
         except (OSError, http.client.HTTPException) as exc:
-            if not self._is_transient(exc):
+            if not self._is_transient(exc) and not isinstance(
+                exc, http.client.HTTPException
+            ):
                 raise InferenceTimeoutError(self._unreachable_message(exc)) from exc
             yield from self._fall_back_to_complete(
                 messages, streamed, tools, max_output_tokens, reasoning_effort
