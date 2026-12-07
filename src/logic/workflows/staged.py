@@ -525,6 +525,10 @@ class StagedWorkflow:
                     "Your previous attempt stopped before finishing "
                     f"({result.stop_reason}). Produce the complete output this time."
                 )
+                # A stop asked for during a call that did not see it (the
+                # forced answer) ends the run as stopped, not as a retry that
+                # will not happen or a failed stage (DR-030).
+                self._check_cancelled(request.cancel, stage.name, memory)
                 emit.stage_retry(stage, attempt, complaint)
                 continue
 

@@ -3570,7 +3570,7 @@
       "dr": "DR-030",
       "kind": "safety",
       "status": "proved",
-      "quote": "The staged runner checks the token once more before it reports a run as completed, and `spark` checks it before it reports its answer as completed. A run the person stopped is never reported as completed.",
+      "quote": "once more before it reports a run as completed; `spark` checks it before it reports its answer as completed. A run the person stopped is never reported as completed",
       "python": [
         "logic.workflows.staged.StagedWorkflow.stream",
         "logic.workflows.staged.StagedWorkflow._repair_format",

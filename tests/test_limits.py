@@ -428,6 +428,38 @@ def test_a_stop_during_execute_s_forced_answer_is_not_a_success(tmp_path):
     assert {"plan", "execution_summary"} <= set(outcome.artifacts)
 
 
+@pytest.mark.parametrize("cap", [0, None])
+def test_a_stop_during_an_unusable_forced_answer_is_still_a_stop(tmp_path, cap):
+    """DR-030: the forced answer the stop was pressed during is empty, so the
+    stage ends `stalled`. The run is `cancelled`, with or without a repo cap on
+    retries, and no retry that will not happen is announced."""
+    from logic.workflows.staged import StagedWorkflow, WorkflowBounds
+    from logic.workflows.stages import EXECUTE, PLAN
+
+    (tmp_path / "m.txt").write_text("x", encoding="utf-8")
+    token = CancelToken()
+    stalled = [
+        calls(tool_call("read_file", path="m.txt"), content="still looking")
+        for _ in range(_MAX_STALLED_ROUNDS + _MAX_IDENTICAL_READ_ONLY_CALLS + 2)
+    ]
+    model = _StopDuringToolFreeCall([_answer(plan("R1")), *stalled], token, tool_free_reply="")
+    events = RecordingEventSink()
+    request = WorkflowRequest(
+        prompt="add a helper",
+        workspace=Workspace.at(tmp_path),
+        model=model,
+        events=events,
+        approval_gate=RecordingApprovalGate(default=True),
+        cancel=token,
+    )
+    bounds = WorkflowBounds(max_format_retries=cap) if cap is not None else None
+    outcome = StagedWorkflow(CRAFT, (PLAN, EXECUTE), bounds=bounds).run(request)
+
+    assert outcome.stop_reason == "cancelled"
+    assert any(sent["tools"] is None for sent in model.requests)
+    assert not events.of_type("stage_retry")
+
+
 def test_a_stop_during_the_stalled_rounds_skips_the_forced_answer(workspace):
     """No model call is made for a call the person has already stopped."""
     (workspace.root / "m.txt").write_text("x", encoding="utf-8")

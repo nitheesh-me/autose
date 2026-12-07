@@ -109,9 +109,10 @@ tools removed after a stall, and a format repair. A stop asked for during one of
 them is seen when it returns. The agent loop does not ask for the reply without
 tools once a stop is asked for, and the staged runner does not start a format
 repair. A reply that did arrive is the stage's output and is kept like any
-finished stage's. The staged runner checks the token once more before it
-reports a run as completed, and `spark` checks it before it reports its answer
-as completed. A run the person stopped is never reported as completed.
+finished stage's. The staged runner checks the token before it retries a stage
+whose reply was unusable, and once more before it reports a run as completed;
+`spark` checks it before it reports its answer as completed. A run the person
+stopped is never reported as completed, and a stopped stage is not retried.
 
 Stopping unwinds through `logic.errors.RunCancelled` and produces a
 `stop_reason` of `"cancelled"` carrying the partial answer, the artifacts each
