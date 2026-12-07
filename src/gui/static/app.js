@@ -1499,7 +1499,7 @@ function queueNode() {
         <span class="queue-note">${escapeHtml(queueHeldNote(state.queue_reopened))}</span>
         <button type="button" class="primary-button small" data-queue="resume">Resume</button></div>`
     : `<div class="queue-head"><span class="queue-title">Up next</span>
-        <span class="queue-note">They start one after another when this run ends.</span></div>`;
+        <span class="queue-note">They start one after another as each run finishes; one that fails or is stopped pauses them.</span></div>`;
   const items = queue
     .map(
       (item, index) =>

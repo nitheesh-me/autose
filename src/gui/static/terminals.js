@@ -324,7 +324,7 @@ function renderTermStart() {
   setHtml(
     el("term-start-help"),
     asked
-      ? `${escapeHtml(asked.queued ? `Queued in ${sheetNo(asked.session)}: it starts when the run there ends.` : `Asked ${sheetNo(asked.session)} to start it.`)} ` +
+      ? `${escapeHtml(asked.queued ? `Queued in ${sheetNo(asked.session)}: it starts when the run there finishes, unless that run fails or is stopped.` : `Asked ${sheetNo(asked.session)} to start it.`)} ` +
           `<button type="button" class="term-goto" data-term-goto="${escapeHtml(asked.session)}">Follow it in the session →</button>`
       : escapeHtml(mode.help)
   );

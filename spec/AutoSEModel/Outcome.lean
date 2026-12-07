@@ -13,7 +13,7 @@ namespace AutoSE.Outcome
 
 inductive StopReason where
   | completed | cancelled | attemptsExhausted | timeBudgetExhausted | stageFailed
-  | stalled | contextThrashing | roundCap | emptyAnswer | noResult
+  | stalled | contextThrashing | roundCap | emptyAnswer | outputBudgetExhausted | noResult
   | inferenceFailed | error
   deriving DecidableEq, Repr
 
