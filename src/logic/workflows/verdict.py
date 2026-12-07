@@ -42,10 +42,11 @@ _VERDICT_LINE = re.compile(
 #: (``FAIL **Stage:** plan``). The stage must be the whole word: ``plan_parser``,
 #: ``planning``, ``plan.md`` and ``execute.py`` are not a stage. Closing marks
 #: right after it are part of the slot (``“plan”``, ``**plan**``); ``plan's``
-#: keeps its ``'s``. A PASS line has no slot.
+#: keeps its ``'s``. So does a colon (``plan:missing tests``). A PASS line has no
+#: slot.
 _TARGET = re.compile(
     r"^\W*(?:(?:stage|target)\b\W*)?(design|plan|execute)(?!\w|[./]\w)"
-    r"(?:[*`\"')\]}>~“”‘’»›]+(?!\w))?",
+    r"(?:[*`\"')\]}>~“”‘’»›]+(?!\w))?:?",
     re.IGNORECASE,
 )
 #: Separators between the slot and the reason: spaces and long dashes, and a run

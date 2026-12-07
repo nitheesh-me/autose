@@ -164,6 +164,7 @@ def test_a_stage_named_in_the_reason_is_not_the_target(line):
         "VERDICT: FAIL target: plan — the approach is wrong",
         "VERDICT: FAIL ⟶ plan — the approach is wrong",
         "VERDICT: FAIL - plan: the approach is wrong",
+        "VERDICT: FAIL plan:the approach is wrong",
         "VERDICT: FAIL → plan — the approach is wrong",
         "VERDICT: FAIL -> plan — the approach is wrong",
         "VERDICT: FAIL, plan: the approach is wrong",
