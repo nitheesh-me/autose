@@ -34,6 +34,7 @@ SRC = Path(__file__).resolve().parents[2] / "src"
 
 #: Where each finding is reported (an issue, or a private security advisory).
 REPORTS = {1: 'nitheesh-me/autose#57', 2: 'nitheesh-me/autose#58', 3: 'nitheesh-me/autose#59', 4: 'nitheesh-me/autose#59'}
+# Tools-5 and Tools-6 are reported privately.
 
 
 def finding(n: int):
@@ -115,3 +116,50 @@ def _unstripped_sites() -> list[str]:
     return found
 
 
+
+
+@finding(7)
+def test_a_lookalike_space_gets_a_note():
+    """DR-085.c20 — `AutoSE.Tools.Slips.thin_space_unnoted`."""
+    from logic.common.tools.invisible import invisible_note
+
+    assert invisible_note("price: 100") != ""  # U+2009 THIN SPACE looks like a space
+    assert "U+2009" in invisible_note("a b‎​⁠﻿")
+
+
+@finding(8)
+def test_an_append_is_not_checked(tmp_path):
+    """DR-085.c13 — `AutoSE.Tools.Slips.first_append_checked`."""
+    from logic.common.tools.filesystem import write_file
+
+    first = write_file("agent.py", "def answer(\n", append=True, workspace=Workspace(tmp_path))
+    assert "no longer parses" not in first
+
+
+@finding(9)
+def test_unparseable_edits_text_says_where_it_breaks(tmp_path):
+    """DR-085.c15 — `AutoSE.Tools.Slips.trailing_text_unlocated`."""
+    from logic.common.tools.editing import edit_file
+
+    (tmp_path / "x.py").write_text("a = 1\n")
+    out = edit_file("x.py", '[{"old_str": "a = 1", "new_str": "a = 2"}] then',
+                    workspace=Workspace(tmp_path))
+    assert out.startswith("Error") and "at character" in out
+
+
+@finding(10)
+def test_a_moved_background_command_says_so(tmp_path):
+    """DR-085.c22 — `AutoSE.Tools.Slips.background_move_unsaid`."""
+    from logic.common.processes import ProcessManager
+    from logic.common.tools.shell import run_command
+
+    root = tmp_path / "runs" / "ws"
+    root.mkdir(parents=True)
+    manager = ProcessManager()
+    try:
+        out = run_command("sleep 3", cwd=str(tmp_path / "other" / "ws"), background=True,
+                          workspace=Workspace(root), processes=manager)
+    finally:
+        manager.stop_all()
+    assert "Started in the background" in out
+    assert "Ran in the workspace root" in out

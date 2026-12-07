@@ -116,7 +116,9 @@ theorem design_stage_can_write_anywhere :
       canWrite (stage "design") = false := by decide
 
 /-- DR-008 makes a planning stage read-only. Its registry holds `run_command` (and
-`stop_process`), so it can change the workspace. -/
+`stop_process`), so it can change the workspace. Since DR-085 Plan's and Design's `run_command`
+refuses commands that plainly write (`AutoSE.Tools.Slips.changesFiles`), but, as DR-085 says, a
+script that writes from inside Python is not caught (`AutoSE.Tools.Slips.script_gap_as_documented`). -/
 @[dr_refutes "DR-008.c4" 59]
 theorem plan_stage_not_read_only :
     "run_command" ∈ (stage "plan").tools ∧ "run_command" ∈ writesWorkspace := by decide

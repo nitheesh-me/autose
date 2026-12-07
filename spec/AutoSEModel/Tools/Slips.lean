@@ -1,0 +1,639 @@
+/-
+DR-085: long commands, and the small-model slips found on the hackathon tasks
+(`src/logic/common/tools/background.py`, `shell.py`, `editing.py`, `filesystem.py`,
+`syntax.py`, `invisible.py`, `src/logic/common/agent.py`, `src/logic/requirements.py`,
+`src/logic/workflows/staged.py`, `stages.py`, `prompts.py`).
+
+Each decision is mirrored at the level its code decides on: seconds and line counts as `Nat`,
+shell words as the list `_words()` returns, prompts as lower-case words, characters as code
+points with their Unicode category given by a table, a workspace as the paths in it. The
+differential tests in `tests/model/test_differential_slips.py` run the Python on the same
+inputs.
+-/
+import AutoSEModel.Trace
+import AutoSEModel.Pipeline.Facts
+
+namespace AutoSE.Tools.Slips
+
+/-! ## Text helpers (kernel-evaluable) -/
+
+def isPrefixL : List Char → List Char → Bool
+  | [], _ => true
+  | _, [] => false
+  | a :: as, b :: bs => a == b && isPrefixL as bs
+
+/-- `needle in hay` for strings. -/
+def hasL (needle : List Char) : List Char → Bool
+  | [] => needle.isEmpty
+  | h@(_ :: rest) => isPrefixL needle h || hasL needle rest
+
+def has (hay needle : String) : Bool := hasL needle.toList hay.toList
+
+def startsWith (s p : String) : Bool := isPrefixL p.toList s.toList
+
+/-! ## DR-085.1: looking at a background process waits for news -/
+
+def waitDefault : Nat := 120
+def waitMax : Nat := 600
+
+/-- `_wait_seconds`: the model's `wait` in whole seconds (`none` when it sends none), clamped
+to `[0, 600]`. The tool's schema has no `wait`, so a model that follows it always gets 120. -/
+@[py_mirror "logic.common.tools.background._wait_seconds"]
+def waitSeconds : Option Int → Nat
+  | none => waitDefault
+  | some w => if w ≤ 0 then 0 else min w.toNat waitMax
+
+/-- What `process_output` reads of a process: is it running, how many lines it has printed
+(`line_count`), and how many the model had been handed (`shown_lines`). -/
+structure Proc where
+  running : Bool
+  lines : Nat
+  shown : Nat
+  deriving DecidableEq, Repr
+
+/-- `_wait_for_news`: a look waits only while the process runs with nothing unseen. -/
+@[py_mirror "logic.common.tools.background._wait_for_news"]
+def waits (p : Proc) : Bool := p.running && !(decide (p.lines > p.shown))
+
+/-- `process_output` after its wait (`p` as it is then): the counter it leaves, and whether the
+header reports the process as still working. -/
+@[py_mirror "logic.common.tools.background.process_output"]
+def look (p : Proc) : Proc × Bool :=
+  ({ p with shown := p.lines }, p.running && !(decide (p.lines > p.shown)))
+
+/-- `STILL_WORKING` and the rest of the quiet-process header. -/
+def stillWorking : String := "it is still working."
+def quietNote : String :=
+  stillWorking ++ " Some commands print only when they finish: " ++
+    "call process_output again to keep waiting. Stopping it throws its work away."
+
+/-! ## DR-085.2: waiting is not a repeat, and not a stall -/
+
+/-- `_check_repeated_call` applies to every shell-side call but `process_output`. -/
+@[py_mirror "logic.common.agent.BaseAgent._iterate"]
+def repeatChecked (tool : String) : Bool := tool != "process_output"
+
+def maxPatient : Nat := 15
+def maxStalled : Nat := 6
+
+/-- The guard's state across rounds of one agent call: digests seen, patient waits used,
+stalled rounds. -/
+structure Guard where
+  seen : List Nat := []
+  patient : Nat := 0
+  stalled : Nat := 0
+  deriving DecidableEq, Repr
+
+/-- One round holding one `process_output` look: its result's digest (after times are
+normalised) and whether it reports the process as still working. -/
+def round (g : Guard) (digest : Nat) (still : Bool) : Guard :=
+  if !g.seen.contains digest then { g with seen := digest :: g.seen, stalled := 0 }
+  else if still && decide (g.patient < maxPatient) then
+    { g with patient := g.patient + 1, stalled := 0 }
+  else { g with stalled := g.stalled + 1 }
+
+/-- The look at which the guard ends the call (1-based), if it does. -/
+def endsAt : List (Nat × Bool) → Guard → Nat → Option Nat
+  | [], _, _ => none
+  | (d, s) :: rest, g, i =>
+    let g' := round g d s
+    if decide (g'.stalled ≥ maxStalled) then some (i + 1) else endsAt rest g' (i + 1)
+
+/-! ## DR-085.3–4: a timeout says what to do; a command's own `timeout N` -/
+
+/-- `run_command`'s timeout message, given the limit as words. -/
+def timedOut (limit : String) : String :=
+  "Error: command timed out after " ++ limit ++ " and was stopped. A command that takes " ++
+    "longer (a full test suite, an evaluation script) must run in the background: run it " ++
+    "again with background=true, then wait for its result with process_output."
+
+/-- The end of `run_command`'s description. -/
+def runCommandDescriptionEnd : String :=
+  "process_output and end it with stop_process. Run anything slow this way."
+
+def maxTimeout : Nat := 600
+
+/-- `run_command`'s limit: the configured one (`none` = unlimited), raised to a little past the
+command's own `timeout N` (`own_timeout`), but never past 600 s. -/
+@[py_mirror "logic.common.tools.shell.run_command" "logic.common.tools.shell.own_timeout"]
+def effectiveLimit (limit asked : Option Nat) : Option Nat :=
+  match limit, asked with
+  | some l, some a => if a > l then some (min (a + 5) maxTimeout) else some l
+  | l, _ => l
+
+/-! ## DR-085.5: Execute's work is kept when its report has no ledger -/
+
+/-- `track_changes`' `notifying`: a write tool's result that is not an error records its path
+in `memory.files_changed`, whatever the file holds afterwards. -/
+@[py_mirror "logic.common.changes.track_changes"]
+def recorded (result : String) : Bool := !startsWith result "Error:"
+
+/-- `_keep_ledger`: the statuses kept (all `In Progress`), or `none` to run the stage again.
+`allowed` is the stage's statuses, `reqs` the run's requirement ids, `changed` the paths
+recorded so far. -/
+@[py_mirror "logic.workflows.staged.StagedWorkflow._keep_ledger"]
+def keepLedger (allowed : List String) (reqs changed : List String) : Option (List String) :=
+  if !allowed.contains "In Progress" || reqs.isEmpty || changed.isEmpty then none
+  else some (reqs.map fun _ => "In Progress")
+
+/-! ## DR-085.6: a write that leaves Python unparseable says so -/
+
+/-- `python_problem`: warn when the file is `.py` and the text does not parse (an oracle). -/
+@[py_mirror "logic.common.tools.syntax.python_problem"]
+def warns (suffix : String) (parses : Bool) : Bool := suffix == ".py" && !parses
+
+/-- `write_file`: is the written text checked? Only the append branch, taken when the file
+already exists, skips the check; an append to a new file is written as a whole file. -/
+@[py_mirror "logic.common.tools.filesystem.write_file"]
+def writeChecked (append present : Bool) : Bool := !(append && present)
+
+/-! ## DR-085.7 and 16: `edits` sent as JSON text -/
+
+/-- What `raw_decode` makes of the text's longest JSON prefix. -/
+inductive Json1 where
+  | arr | obj | other | invalid
+  deriving DecidableEq, Repr
+
+def strayChars : List Char := [' ', '\n', '\t', ']', '}']
+
+/-- `_decoded`: does text that starts with `[` or `{` become a list of edits? `prefix` is what
+the leading JSON value is, `tail` what follows it. -/
+@[py_mirror "logic.common.tools.editing._decoded"]
+def decodes (prefix_ : Json1) (tail : List Char) : Bool :=
+  (prefix_ == .arr || prefix_ == .obj) && tail.all (strayChars.contains ·)
+
+/-- `_undecodable`: does the error say where the text stops parsing? It does only when
+`raw_decode` fails on it; text whose leading value is complete gets no position. -/
+@[py_mirror "logic.common.tools.editing._undecodable"]
+def located (prefix_ : Json1) : Bool := prefix_ == .invalid
+
+/-! ## DR-085.8: a plan line without its status bracket -/
+
+/-- `parse_requirements`: the status given to a line without a bracket, when the stage allows
+exactly one. -/
+@[py_mirror "logic.requirements.parse_requirements"]
+def bareStatus (allowed : List String) : Option String :=
+  match allowed with
+  | [s] => some s
+  | _ => none
+
+/-! ## DR-085.9: a request that says not to change files -/
+
+def negations : List String := ["don't", "dont", "never", "without"]
+def verbStems : List String := ["chang", "modif", "edit", "touch", "alter", "writ"]
+def determiners : List String := ["any", "the", "my", "a"]
+def objects : List String := ["file", "files", "code", "anything"]
+def narrowers : List String :=
+  ["in", "under", "inside", "within", "except", "other", "but", "outside"]
+
+def isWordChar (c : Char) : Bool := c.isAlphanum || c == '_'
+
+def isVerb (w : String) : Bool :=
+  verbStems.any fun s => startsWith w s && (w.toList.drop s.length).all isWordChar
+
+/-- Where a negation ends: after `do not`, or after one of `negations`. -/
+def afterNegation : List String → Option (List String)
+  | "do" :: "not" :: rest => some rest
+  | w :: rest => if negations.contains w then some rest else none
+  | [] => none
+
+def objectThenFree : List String → Bool
+  | o :: rest => objects.contains o && !(rest.head?.any (narrowers.contains ·))
+  | [] => false
+
+def matchesAt (ws : List String) : Bool :=
+  (match afterNegation ws with
+   | some (v :: rest) =>
+     isVerb v &&
+       ((match rest with
+         | d :: more => determiners.contains d && objectThenFree more
+         | [] => false) || objectThenFree rest)
+   | _ => false) ||
+  (match ws with
+   | "no" :: "changes" :: _ => true
+   | "no" :: "file" :: "changes" :: _ => true
+   | _ => false)
+
+/-- `asks_for_no_changes` over a prompt of lower-case words: `_NO_CHANGES` matches at some
+word. -/
+@[py_mirror "logic.workflows.staged.asks_for_no_changes"]
+def asksNoChanges : List String → Bool
+  | [] => false
+  | ws@(_ :: rest) => matchesAt ws || asksNoChanges rest
+
+/-! ## DR-085.10: characters that do not show -/
+
+/-- `_LOOKALIKE_SPACES`. -/
+def lookalikeSpaces : List Nat := [0xA0, 0x2007, 0x202F, 0x3000]
+
+/-- `_is_invisible`, with the Unicode category Cf as an input. -/
+@[py_mirror "logic.common.tools.invisible._is_invisible"]
+def isInvisible (cp : Nat) (cf : Bool) : Bool := lookalikeSpaces.contains cp || (cp > 127 && cf)
+
+def maxNamed : Nat := 3
+
+/-- `invisible_note`: how many kinds it names (none means no note). `text` is code points
+with their category flag. -/
+@[py_mirror "logic.common.tools.invisible.invisible_note"]
+def named (text : List (Nat × Bool)) : Nat :=
+  min ((text.filter fun (c, f) => isInvisible c f).map (·.1)).eraseDups.length maxNamed
+
+/-! ## DR-085.11: a tool typed as a shell command -/
+
+/-- `TOOL_NAMES_NOT_COMMANDS`. -/
+def toolNames : List String :=
+  ["read_file", "list_files", "search_files", "find_files", "write_file", "edit_file",
+   "git_status", "git_diff", "git_log", "process_output", "stop_process", "web_search",
+   "fetch_url"]
+
+/-- `_tool_typed_as_command`, applied when the command exits 127: the first word, when it is
+a tool's name. -/
+@[py_mirror "logic.common.tools.shell._tool_typed_as_command"]
+def toolTyped (words : List String) (code : Nat) : Option String :=
+  if code != 127 then none
+  else match words with
+    | w :: _ => if toolNames.contains w then some w else none
+    | [] => none
+
+def toolNote (t : String) : String :=
+  t ++ " is one of your tools, not a shell command: call the " ++ t ++ " tool itself."
+
+/-! ## DR-085.12: a misremembered workspace path -/
+
+/-- Where `run_command` runs, for an absolute `cwd` (components from `/`) given a workspace
+root: `some (inRoot, says)` when it runs, `none` when refused. `inside` is whether the cwd
+resolves inside the workspace. -/
+inductive Where where
+  | given | root (said : Bool) | refused
+  deriving DecidableEq, Repr
+
+@[py_mirror "logic.common.tools.shell._misremembered_root"]
+def misremembered (cwd root : List String) : Bool := cwd.getLast? == root.getLast? && cwd != root
+
+@[py_mirror "logic.common.tools.shell.run_command"]
+def runsIn (inside background : Bool) (cwd root : List String) : Where :=
+  if inside then .given
+  else if misremembered cwd root then .root (!background)
+  else .refused
+
+/-! ## DR-085.13: Plan and Design cannot write through the shell -/
+
+def writingPrograms : List String :=
+  ["cp", "mv", "rm", "rmdir", "mkdir", "touch", "tee", "patch", "truncate", "ln", "dd"]
+def writingGit : List String :=
+  ["add", "am", "apply", "checkout", "cherry-pick", "clean", "commit", "merge", "mv", "pull",
+   "rebase", "reset", "restore", "revert", "rm", "stash", "switch"]
+def commandBreaks : List String := [";", "&", "&&", "|", "||", "(", ")"]
+def redirects : List String := [">", ">>", ">|", "&>", "&>>"]
+
+/-- `Path(word).name`: the last non-empty `/`-separated part. -/
+def baseName (w : String) : String :=
+  ((w.toList.splitOn '/').filter (· ≠ [])).getLast?.map String.ofList |>.getD ""
+
+def isNameStart (c : Char) : Bool := c.isAlpha || c == '_'
+def isNameChar (c : Char) : Bool := isWordChar c || c == '.' || c == '-'
+
+/-- `_ASSIGNMENT.match`: up to two dashes, a name, `=`. -/
+def isAssignment (w : String) : Bool :=
+  let l := w.toList
+  let body := if l.take 2 == ['-', '-'] then l.drop 2 else if l.take 1 == ['-'] then l.drop 1 else l
+  match body with
+  | c :: rest => isNameStart c && (match rest.span isNameChar with
+      | (_, '=' :: _) => true
+      | _ => false)
+  | [] => false
+
+def redirectFound : List String → Option String
+  | w :: rest =>
+    if redirects.contains w then
+      let target := rest.head?.getD ""
+      if target != "/dev/null" && target != "" && !startsWith target "&" then
+        some (w ++ " " ++ target)
+      else redirectFound rest
+    else redirectFound rest
+  | [] => none
+
+def gitSub (rest : List String) : String := (rest.find? (!startsWith · "-")).getD ""
+
+def programFound : Bool → List String → Option String
+  | _, [] => none
+  | start, w :: rest =>
+    if commandBreaks.contains w then programFound true rest
+    else if !start || isAssignment w then programFound start rest
+    else
+      let name := baseName w
+      let next := rest.take 3
+      if writingPrograms.contains name then some name
+      else if (name == "sed" || name == "perl") && next.any (startsWith · "-i") then
+        some (name ++ " -i")
+      else if name == "git" && writingGit.contains (gitSub next) then
+        some ("git " ++ gitSub next)
+      else programFound false rest
+
+/-- `changes_files` over the command's shell words (`_words`): the part that writes, or none. -/
+@[py_mirror "logic.common.tools.shell.changes_files"]
+def changesFiles (words : List String) : Option String :=
+  (redirectFound words).orElse fun _ => programFound true words
+
+/-- `_reading_shell`'s refusal. -/
+def readingRefusal (stage found : String) : String :=
+  "Refused: " ++ stage ++ " does not change files (" ++ found ++ "). " ++
+    (if stage == "Design" then
+      "Your design note is your reply: write it there and the next stage gets it."
+    else "Read and decide here; put the change in the plan and the next stage will make it.")
+
+/-! ## DR-085.17: `/dev/null` is not outside the workspace -/
+
+/-- `_HARMLESS_DEVICES`. -/
+def harmlessDevices : List String :=
+  ["/dev/null", "/dev/stdin", "/dev/stdout", "/dev/stderr", "/dev/zero", "/dev/random",
+   "/dev/urandom"]
+
+/-! ## DR-085.18: a path that is not there names what probably was meant -/
+
+/-- `Path(name).with_suffix(".py")`: an existing suffix (a dot after the first character, not
+at the end) is replaced, otherwise `.py` is added. -/
+def withPy (name : String) : String :=
+  let l := name.toList
+  let dots := (List.range l.length).filter fun i => l[i]? == some '.'
+  match dots.getLast? with
+  | some i => if i > 0 && i + 1 < l.length then String.ofList (l.take i) ++ ".py" else name ++ ".py"
+  | none => name ++ ".py"
+
+/-- `not_found`'s suggestions for a relative `given` path (its parts), in a workspace whose
+files and folders are `files` and `dirs` (paths as parts): first each leading part that is a
+module (`with_suffix(".py")` of the leading parts), then, walking folders in `os.walk` order (sorted
+pre-order, which is the lexicographic order of their parts), each place a file or folder named
+like the last part is found, until three are found. The 2,000-folder cap is not modelled. -/
+@[py_mirror "logic.common.tools.filesystem.not_found"]
+def suggestions (files dirs walk : List (List String)) (given : List String) : List (List String) :=
+  let mods := ((List.range given.length).drop 1).filterMap fun i =>
+    let pre := given.take i
+    let m := pre.dropLast ++ [withPy (pre.getLast?.getD "")]
+    if files.contains m then some m else none
+  let last := given.getLast?.getD ""
+  let step := fun (near : List (List String)) (d : List String) =>
+    if near.length ≥ 3 then near
+    else if (files.contains (d ++ [last]) || dirs.contains (d ++ [last])) &&
+        d ++ [last] != given && !near.contains (d ++ [last]) then near ++ [d ++ [last]]
+    else near
+  (walk.foldl step mods).take 3
+
+/-! ## DR-085.14 (withdrawn) and 15: facts read from the source -/
+
+/-- Does any write tool warn that a function is no longer defined? (Read by a test.) -/
+def removedFunctionWarning : Bool := false
+
+/-- Does the Design prompt say the reply is the note and not a file? (Read by a test.) -/
+def designPromptNotAFile : Bool := true
+
+/-- The stages whose `run_command` refuses writes (`StageSpec.reads_only`). -/
+def readsOnlyStages : List String := ["design", "plan"]
+
+/-! ## Claims -/
+
+/-- DR-085.1: a look waits only while the process runs and has printed nothing the model has
+not been handed, and with no `wait` argument (the schema offers none) for 120 s. -/
+@[dr_claim "DR-085.c1"]
+theorem waits_for_news (p : Proc) :
+    waits p = (p.running && decide (p.lines ≤ p.shown)) ∧ waitSeconds none = 120 ∧
+      ∀ w, waitSeconds w ≤ waitMax := by
+  refine ⟨?_, rfl, fun w => ?_⟩
+  · unfold waits; cases p.running <;> simp
+    by_cases h : p.shown < p.lines <;> simp [h] <;> omega
+  · cases w with
+    | none => decide
+    | some w =>
+      simp only [waitSeconds, waitMax]
+      split
+      · omega
+      · exact Nat.min_le_right _ _
+
+/-- DR-085.1: after a look the process remembers the count it was shown up to. -/
+@[dr_claim "DR-085.c2"]
+theorem remembers_shown (p : Proc) : (look p).1.shown = p.lines := rfl
+
+/-- DR-085.1: a quiet running process is reported as still working, with the advice to call
+again and the warning that stopping it throws its work away. -/
+@[dr_claim "DR-085.c3"]
+theorem quiet_reported (p : Proc) (h : p.running = true) (hq : p.lines ≤ p.shown) :
+    (look p).2 = true ∧ has quietNote "call process_output again to keep waiting" ∧
+      has quietNote "Stopping it throws its work away" := by
+  refine ⟨?_, by decide +kernel, by decide +kernel⟩
+  simp [look, h]; omega
+
+/-- DR-085.2: `process_output` is never refused as an identical repeat. -/
+@[dr_claim "DR-085.c4"]
+theorem waiting_not_a_repeat : repeatChecked "process_output" = false := rfl
+
+/-- DR-085.2: identical looks at a quiet running process: the first is new, the next 15 count
+as patient waits, and six stalled looks later the guard ends the call — at look 22. -/
+@[dr_claim "DR-085.c5"]
+theorem patient_then_stalled :
+    endsAt (List.replicate 30 (7, true)) {} 0 = some 22 ∧
+      endsAt (List.replicate 30 (7, false)) {} 0 = some 7 := by decide
+
+/-- DR-085.3: the timeout message says to rerun with `background=true` and wait with
+`process_output`. -/
+@[dr_claim "DR-085.c6"]
+theorem timeout_says_what_to_do :
+    has (timedOut "120 seconds") "background=true" ∧
+      has (timedOut "120 seconds") "process_output" := by decide +kernel
+
+/-- DR-085.3: the tool description tells the model to run anything slow in the background. -/
+@[dr_claim "DR-085.c7"]
+theorem description_says_background : has runCommandDescriptionEnd "Run anything slow this way." := by
+  decide +kernel
+
+/-- DR-085.4: `timeout 300 python run.py` under the 120 s limit runs for 305 s (so `timeout` ends
+it itself), a limit never exceeds 600 s through this rule, and an unlimited one stays so. -/
+@[dr_claim "DR-085.c8"]
+theorem own_timeout_honoured :
+    effectiveLimit (some 120) (some 300) = some 305 ∧
+    (∀ l a r, l ≤ maxTimeout → effectiveLimit (some l) a = some r → r ≤ maxTimeout) ∧
+    (∀ a, effectiveLimit none a = none) := by
+  refine ⟨rfl, fun l a r hl h => ?_, fun a => rfl⟩
+  cases a with
+  | none => simp [effectiveLimit] at h; omega
+  | some a =>
+    simp only [effectiveLimit] at h
+    split at h <;> simp at h <;> omega
+
+def executeStatuses : List String := (Pipeline.Facts.stageStatuses.lookup "execute").getD []
+def planStatuses : List String := (Pipeline.Facts.stageStatuses.lookup "plan").getD []
+
+/-- DR-085.5: an Execute whose ledger is lost after it changed a file keeps its requirements, all
+`In Progress`, and the stage ends. -/
+@[dr_claim "DR-085.c9"]
+theorem lost_ledger_kept (reqs changed : List String) (hr : reqs ≠ []) (hc : changed ≠ []) :
+    keepLedger executeStatuses reqs changed = some (reqs.map fun _ => "In Progress") := by
+  have h1 : "In Progress" ∈ executeStatuses := by decide
+  simp [keepLedger, h1, List.isEmpty_iff, hr, hc]
+
+/-- A write as the run saw it: the file before and after, and the tool's result. -/
+structure Write where
+  path : String
+  before : String
+  after : String
+  result : String
+  deriving DecidableEq, Repr
+
+def changedPaths (ws : List Write) : List String := (ws.filter (recorded ·.result)).map (·.path)
+
+/-- DR-085.5 says the rule applies only when the run changed a file through the write tools. A
+`write_file` that writes back what the file already held returns "Wrote …", which is recorded,
+so an Execute that changed nothing keeps its ledger instead of running again. -/
+@[dr_refutes "DR-085.c10" 0]
+theorem unchanged_write_keeps_ledger :
+    let w : Write := ⟨"x.py", "a = 1\n", "a = 1\n", "Wrote 1 line(s) to x.py"⟩
+    w.before = w.after ∧
+      keepLedger executeStatuses ["R1"] (changedPaths [w]) = some ["In Progress"] := by
+  decide +kernel
+
+/-- DR-085.5: Plan is still retried: its one status is not `In Progress`. -/
+@[dr_claim "DR-085.c11"]
+theorem plan_retried (reqs changed : List String) : keepLedger planStatuses reqs changed = none := by
+  have h : "In Progress" ∉ planStatuses := by decide
+  simp [keepLedger, h]
+
+/-- DR-085.6: a whole-file write of Python that does not parse says so; other files and
+parseable text get no warning. -/
+@[dr_claim "DR-085.c12"]
+theorem unparseable_warns :
+    warns ".py" false = true ∧ (∀ s, warns s true = false) ∧ warns ".txt" false = false ∧
+      writeChecked false true = true ∧ writeChecked false false = true := by
+  refine ⟨rfl, fun s => by simp [warns], rfl, rfl, rfl⟩
+
+/-- DR-085.6 says appends are not checked. An append to a file that does not exist yet takes
+the whole-file branch, so the first part of a file written in parts is checked. -/
+@[dr_refutes "DR-085.c13" 0]
+theorem first_append_checked : writeChecked true false = true := rfl
+
+/-- DR-085.7: a JSON array (or one object) followed only by stray `]`, `}` or whitespace is
+decoded. -/
+@[dr_claim "DR-085.c14"]
+theorem stray_brackets_ignored :
+    decodes .arr [']', '}', ' '] = true ∧ decodes .arr [] = true ∧ decodes .obj ['\n'] = true ∧
+      decodes .invalid [] = false := by decide
+
+/-- DR-085.16 says JSON text in `edits` that does not parse says where it breaks. Text whose
+leading array is complete but is followed by anything else is not decoded, and the error gives
+no position, since `raw_decode` succeeds on it. -/
+@[dr_refutes "DR-085.c15" 0]
+theorem trailing_text_unlocated : decodes .arr [' ', 'x'] = false ∧ located .arr = false := by
+  decide
+
+/-- DR-085.8: a Plan line without a bracket gets Plan's one status; Execute, with three, gets
+none. -/
+@[dr_claim "DR-085.c16"]
+theorem bare_plan_line : bareStatus planStatuses = some "Not Started" ∧
+    bareStatus executeStatuses = none := by decide
+
+/-- DR-085.9: the three phrasings the DR names switch the nudge off; its narrow example does
+not. -/
+@[dr_claim "DR-085.c17"]
+theorem no_change_phrases :
+    asksNoChanges ["do", "not", "change", "any", "files"] = true ∧
+    asksNoChanges ["don't", "modify", "the", "code"] = true ∧
+    asksNoChanges ["no", "changes"] = true ∧
+    asksNoChanges ["don't", "edit", "anything", "in", "harness/"] = false := by decide +kernel
+
+/-- DR-085.9 says a narrower request keeps the nudge. "Don't change the code style" is one (it
+asks for a change that keeps the style) and switches it off, and so does a bug report that
+mentions "no changes". -/
+@[dr_refutes "DR-085.c18" 0]
+theorem narrow_request_loses_nudge :
+    asksNoChanges ["fix", "the", "off-by-one", "in", "pager.py", "don't", "change", "the", "code",
+      "style"] = true ∧
+    asksNoChanges ["fix", "the", "crash", "when", "saving", "a", "document", "with", "no",
+      "changes"] = true := by decide +kernel
+
+/-- DR-085.9 says a request that says not to change files is not pushed to change them. "Do not
+make any changes" says so and leaves the nudge on. -/
+@[dr_refutes "DR-085.c19" 0]
+theorem make_no_changes_nudged :
+    asksNoChanges ["explain", "how", "the", "parser", "works", "do", "not", "make", "any",
+      "changes"] = false := by decide +kernel
+
+/-- DR-085.10 says a look-alike space in a tool's output gets a note. U+2009 (thin space) and
+the other spaces of category Zs outside the table get none; and of four kinds of invisible
+character, the note names three. -/
+@[dr_refutes "DR-085.c20" 0]
+theorem thin_space_unnoted :
+    named [(0x61, false), (0x2009, false), (0x62, false)] = 0 ∧
+    named [(0x200E, true), (0x200B, true), (0x2060, true), (0xFEFF, true)] = 3 := by decide
+
+/-- DR-085.11: a tool typed as a command, exiting 127, gets the note naming the tool. -/
+@[dr_claim "DR-085.c21"]
+theorem tool_typed_named :
+    toolTyped ["stop_process", "p1"] 127 = some "stop_process" ∧
+    toolNote "stop_process" =
+      "stop_process is one of your tools, not a shell command: call the stop_process tool itself."
+      ∧ toolTyped ["stop_process", "p1"] 0 = none := by decide
+
+/-- DR-085.12 says the command runs at the workspace root and the result says so. Started in
+the background, it runs there and the result does not say so. -/
+@[dr_refutes "DR-085.c22" 0]
+theorem background_move_unsaid :
+    runsIn false true ["home", "x", "other", "ws"] ["home", "x", "ws"] = .root false := by
+  decide
+
+/-- DR-085.12: any other path outside is refused, and a misremembered one never runs where it
+points. -/
+@[dr_claim "DR-085.c23"]
+theorem other_outside_refused (bg : Bool) (cwd root : List String) :
+    (misremembered cwd root = false → runsIn false bg cwd root = .refused) ∧
+    runsIn false bg cwd root ≠ .given := by
+  constructor
+  · intro h; simp [runsIn, h]
+  · unfold runsIn; cases misremembered cwd root <;> simp
+
+/-- DR-085.13: the forms the DR lists are refused in Plan and Design. Not tagged: see
+`spec/findings/Tools.md`. -/
+theorem listed_writes_refused :
+    changesFiles ["cat", ">", "agent.py", "<<", "EOF"] = some "> agent.py" ∧
+    changesFiles ["sed", "-i", "s/a/b/", "agent.py"] = some "sed -i" ∧
+    changesFiles ["perl", "-i", "-pe", "s/a/b/", "x"] = some "perl -i" ∧
+    changesFiles ["cp", "a", "b"] = some "cp" ∧ changesFiles ["mv", "a", "b"] = some "mv" ∧
+    changesFiles ["rm", "a"] = some "rm" ∧ changesFiles ["mkdir", "d"] = some "mkdir" ∧
+    changesFiles ["touch", "f"] = some "touch" ∧ changesFiles ["tee", "f"] = some "tee" ∧
+    changesFiles ["patch", "-p1"] = some "patch" ∧
+    changesFiles ["git", "commit", "-m", "x"] = some "git commit" ∧
+    changesFiles ["ls", ">", "/dev/null"] = none := by decide +kernel
+
+/-- DR-085.13: Python that writes from inside a script is not caught; writing the script is. -/
+@[dr_claim "DR-085.c24"]
+theorem script_gap_as_documented :
+    changesFiles ["python3", "tool.py"] = none ∧
+    changesFiles ["cat", ">", "tool.py", "<<", "EOF"] = some "> tool.py" := by decide +kernel
+
+/-- DR-085.14 (withdrawn): no write tool warns that a function is no longer defined. -/
+@[dr_claim "DR-085.c25"]
+theorem removed_function_warning_absent : removedFunctionWarning = false := rfl
+
+/-- DR-085.15: the Design prompt says the reply is the note and not a file, and Design's
+refusal says the same. -/
+@[dr_claim "DR-085.c26"]
+theorem design_note_is_reply :
+    designPromptNotAFile = true ∧ "design" ∈ readsOnlyStages ∧ "plan" ∈ readsOnlyStages ∧
+      has (readingRefusal "Design" "> DESIGN.md") "Your design note is your reply" ∧
+      has (readingRefusal "Plan" "rm") "put the change in the plan" := by decide +kernel
+
+/-- DR-085.17: exactly the seven devices are allowed; `/dev/tcp/…` is not among them. -/
+@[dr_claim "DR-085.c27"]
+theorem harmless_devices :
+    harmlessDevices.length = 7 ∧ "/dev/null" ∈ harmlessDevices ∧ "/dev/urandom" ∈ harmlessDevices
+      ∧ "/dev/tcp/example.org/80" ∉ harmlessDevices ∧ "/dev/sda" ∉ harmlessDevices := by
+  decide
+
+/-- DR-085.18: at most three suggestions, each a module (`<leading parts>.py`) or a file or
+folder named like the last part; the DR's two examples. -/
+@[dr_claim "DR-085.c28"]
+theorem near_names (files dirs walk : List (List String)) (given : List String) :
+    (suggestions files dirs walk given).length ≤ 3 ∧
+    suggestions [["harness", "llm.py"]] [["harness"]] [[], ["harness"]]
+      ["harness", "llm", "chat.py"] = [["harness", "llm.py"]] ∧
+    suggestions [["agent.py"]] [["fab"]] [[], ["fab"]] ["fab", "agent.py"] = [["agent.py"]] := by
+  refine ⟨List.length_take_le _ _, by decide +kernel, by decide +kernel⟩
+
+end AutoSE.Tools.Slips
