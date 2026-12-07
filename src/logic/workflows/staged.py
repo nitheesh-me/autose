@@ -361,8 +361,9 @@ class StagedWorkflow:
 
             # The last stage (or a passing Validate) is not followed by the
             # check at the top of the loop. A stop asked for while it ran, in
-            # a call that does not look at the cancel token (a format repair,
-            # a judged verdict), still makes this a stopped run (DR-030).
+            # a call that does not look at the cancel token (the forced
+            # answer, a format repair, the end of a streamed reply), still
+            # makes this a stopped run (DR-030).
             self._check_cancelled(request.cancel, last_stage, memory)
             answer = self._final_answer(memory)
             emit.workflow_finished("completed", clock.elapsed)
@@ -573,9 +574,12 @@ class StagedWorkflow:
         A missing ledger section used to re-run the whole stage, discarding
         the investigation behind the output; one rewrite usually suffices.
         """
-        # The rewrite is a model call; one the person has asked to stop is
-        # not asked for (DR-030).
-        self._check_cancelled(cancel, stage.name, memory)
+        if cancel.requested:
+            # The rewrite is a model call, and the person has asked to stop:
+            # it is not asked for (DR-030). Returning rather than raising
+            # still lets `_keep_ledger` keep work already in the user's files;
+            # the stop is then seen by the next check.
+            return None
         try:
             completion = agent.repair_output(prompt, result.content, complaint)
         except Exception:  # noqa: BLE001 - fall back to the ordinary retry
@@ -846,9 +850,10 @@ class StagedWorkflow:
     ) -> None:
         """Unwind if the user has asked the run to stop (DR-030).
 
-        Checked between stages and between stage attempts — the two points
-        where no inference is in flight, so stopping costs nothing and every
-        artifact already adopted is safe in `memory`.
+        Checked between stages, between stage attempts, and once more before
+        a run is reported completed: points where no inference is in flight,
+        so stopping costs nothing and every artifact already adopted is safe
+        in `memory`.
         """
         if cancel.requested:
             raise RunCancelled(

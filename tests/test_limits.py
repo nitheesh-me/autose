@@ -508,6 +508,43 @@ def test_a_stop_during_execute_s_format_repair_is_not_a_success(tmp_path):
     assert {"plan", "execution_summary"} <= set(outcome.artifacts)
 
 
+def test_a_stop_before_a_repair_skips_it_and_keeps_the_work(tmp_path):
+    """DR-030 and DR-085: with a stop already asked for, a report without its
+    ledger is not sent for a rewrite (a model call), but the work Execute
+    already wrote is kept, as `_keep_ledger` keeps it without a call."""
+    from logic.inference.types import ToolCall
+
+    (tmp_path / "f.txt").write_text("old\n", encoding="utf-8")
+    token = CancelToken()
+    edit = CompletionResult(tool_calls=(ToolCall(
+        id="c1", name="edit_file",
+        arguments={"path": "f.txt", "edits": [{"old_str": "old", "new_str": "new"}]},
+        raw_arguments="{}"),))
+
+    class _StopAfterReport(ScriptedChatModel):
+        """Stop pressed just after Execute's report has streamed in full."""
+
+        def stream(self, *args, **kwargs):
+            yield from super().stream(*args, **kwargs)
+            if self.call_count == 3:
+                token.request("you pressed Stop")
+
+    model = _StopAfterReport([_answer(plan("R1")), edit, _answer("Done: changed f.txt.")])
+    request = WorkflowRequest(
+        prompt="add a helper",
+        workspace=Workspace.at(tmp_path),
+        model=model,
+        events=RecordingEventSink(),
+        approval_gate=RecordingApprovalGate(default=True),
+        cancel=token,
+    )
+    outcome = CraftWorkflow().run(request)
+
+    assert outcome.stop_reason == "cancelled"
+    assert all(sent["tools"] is not None for sent in model.requests)
+    assert {"plan", "execution_summary"} <= set(outcome.artifacts)
+
+
 # -- the shaping caps still work when turned off -------------------------------
 
 

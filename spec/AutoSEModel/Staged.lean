@@ -11,8 +11,9 @@ What the code checks, and where, is modelled exactly:
   `_check_cancelled`), and the cancel flag once more before the run is reported `completed`
   (after the last stage, or a passing Validate; #5);
 * inside a stage, a stop is honoured at once only if the agent loop notices it (`stop_reason ==
-  "cancelled"`); the format repair is a model call that does not look at the cancel token, so
-  the oracle may say "requested but not noticed", and the runner sees it at the next check;
+  "cancelled"`); the forced answer and the format repair are model calls that do not look at the
+  cancel token (only a stop asked for before them is seen, and the call skipped), so the oracle
+  may say "requested but not noticed", and the runner sees it at the next check;
 * a failed verdict increments `loopbacks`, raises `attempts_exhausted` when `loopbacks ≥ cap`,
   re-routes an all-`Unverified` failure to Validate once (`rechecked`), else jumps to the target.
 
