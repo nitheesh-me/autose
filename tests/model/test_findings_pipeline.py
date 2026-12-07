@@ -30,7 +30,7 @@ SRC = Path(__file__).resolve().parents[2] / "src"
 
 
 #: Where each finding is reported (an issue, or a private security advisory).
-REPORTS = {1: 'nitheesh-me/autose#35', 2: 'nitheesh-me/autose#36', 3: 'nitheesh-me/autose#60', 4: 'nitheesh-me/autose#37', 5: 'nitheesh-me/autose#38', 6: 'nitheesh-me/autose#39', 7: 'nitheesh-me/autose#40'}
+REPORTS = {1: 'nitheesh-me/autose#35', 2: 'nitheesh-me/autose#36', 3: 'nitheesh-me/autose#60', 4: 'nitheesh-me/autose#37', 5: 'nitheesh-me/autose#38', 6: 'nitheesh-me/autose#39', 7: 'nitheesh-me/autose#40', 8: 'nitheesh-me/autose#75', 9: 'nitheesh-me/autose#76', 10: 'nitheesh-me/autose#77'}
 
 
 def finding(n: int):
@@ -142,3 +142,44 @@ def test_at_most_max_chars_of_diff(tmp_path):
     section = run_changes(journal, ws).section
     body = section.split("```diff\n", 1)[1].rsplit("\n```", 1)[0]
     assert len(body) <= MAX_CHARS
+
+
+@finding(8)
+def test_a_narrower_request_keeps_the_nudge():
+    """DR-085.c18 — `AutoSE.Tools.Slips.narrow_request_loses_nudge`."""
+    from logic.workflows.staged import asks_for_no_changes
+
+    assert not asks_for_no_changes("Fix the off-by-one in pager.py. Don't change the code style.")
+    assert not asks_for_no_changes("Fix the crash when saving a document with no changes.")
+
+
+@finding(9)
+def test_a_request_for_no_changes_is_not_nudged():
+    """DR-085.c19 — `AutoSE.Tools.Slips.make_no_changes_nudged`."""
+    from logic.workflows.staged import asks_for_no_changes
+
+    assert asks_for_no_changes("Explain how the parser works. Do not make any changes.")
+
+
+@finding(10)
+def test_an_execute_that_changed_nothing_runs_again(tmp_path):
+    """DR-085.c10 — `AutoSE.Tools.Slips.unchanged_write_keeps_ledger`."""
+    (tmp_path / "agent.py").write_text("old\n", encoding="utf-8")
+    same = CompletionResult(tool_calls=(ToolCall(
+        id="c1", name="write_file", arguments={"path": "agent.py", "content": "old\n"},
+        raw_arguments="{}"),))
+
+    def reply(text: str) -> CompletionResult:
+        return CompletionResult(content=text, usage=Usage(prompt_tokens=5, completion_tokens=5))
+
+    ledger = "## REQUIREMENTS STATUS\n- R1 [{}] — add a retry helper\n"
+    events = RecordingEventSink()
+    request = WorkflowRequest(
+        prompt="add a retry helper", workspace=Workspace.at(tmp_path),
+        model=ScriptedChatModel([reply("Plan.\n\n" + ledger.format("Not Started")), same,
+                                 reply("I changed agent.py."), reply("Still no ledger."),
+                                 reply("Done.\n\n" + ledger.format("Implemented"))]),
+        events=events, approval_gate=RecordingApprovalGate(default=True))
+    CraftWorkflow().run(request)
+    assert (tmp_path / "agent.py").read_text(encoding="utf-8") == "old\n"
+    assert events.of_type("stage_retry")

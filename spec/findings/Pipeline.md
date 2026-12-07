@@ -164,6 +164,49 @@ path.
 - **Security:** no.
 - **Fix:** count the separator: `if used + len(block) + (1 if blocks else 0) > MAX_CHARS`.
 
+## Pipeline-8: a narrower request turns the no-change nudge off (DR-085), #75
+
+- Claim: DR-085.c18, "A narrower request (\"don't edit anything in harness/\") keeps the nudge."
+- Code: `src/logic/workflows/staged.py:196` (`_NO_CHANGES`): after "don't change the code" only
+  `in`, `under`, `inside`, `within`, `except`, `other`, `but`, `outside` mark a narrower
+  request, and `no changes` matches anywhere.
+- Repro: `asks_for_no_changes("Fix the off-by-one in pager.py. Don't change the code style.")`
+  and `asks_for_no_changes("Fix the crash when saving a document with no changes.")` are both
+  `True`, so Execute is not nudged when it has changed nothing.
+- Lean: `AutoSE.Tools.Slips.narrow_request_loses_nudge`.
+- Severity: low. Execute can finish a fix request having changed nothing, unprompted.
+- Security: no.
+- Fix: require the phrase to end the clause (punctuation or end of text after the object), and
+  match `no changes` only as a whole request ("make no changes", "no changes please").
+
+## Pipeline-9: "Do not make any changes" still nudges Execute to change files (DR-085), #76
+
+- Claim: DR-085.c19, "A request that says not to change files is not pushed to change them."
+- Code: `src/logic/workflows/staged.py:196`: the verbs are `chang|modif|edit|touch|alter|writ`;
+  "make" is not one, and "no changes" needs the word "no".
+- Repro: `asks_for_no_changes("Explain how the parser works. Do not make any changes.")` is
+  `False`.
+- Lean: `AutoSE.Tools.Slips.make_no_changes_nudged`.
+- Severity: low. The case DR-085 was written for, in a common wording.
+- Security: no.
+- Fix: accept `(make|do)\s+(no|any)\s+changes` with a preceding negation.
+
+## Pipeline-10: an Execute that changed nothing keeps its lost ledger (DR-085), #77
+
+- Claim: DR-085.c10, "This applies only when the run has changed a file through the write
+  tools; an Execute that changed nothing and lost its ledger is run again, as before."
+- Code: `src/logic/workflows/staged.py:601` tests `memory.files_changed`, which `track_changes`
+  fills for any write result that does not start with `Error:` (`src/logic/common/changes.py:455`),
+  including a `write_file` that wrote back what the file held.
+- Repro: a craft run whose Execute writes `agent.py` with its own content and then reports
+  twice without a ledger: the file is unchanged, no `stage_retry` is emitted, and the run ends
+  with "Kept the work; every requirement is In Progress".
+- Lean: `AutoSE.Tools.Slips.unchanged_write_keeps_ledger`.
+- Severity: low.
+- Security: no.
+- Fix: decide on the change journal (a change with `before != after`) rather than on
+  `files_changed`.
+
 ## Out-of-scope reclassifications
 
 None. Every unmodelled claim in these DRs is now proved or refuted.

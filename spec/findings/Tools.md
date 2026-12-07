@@ -94,11 +94,84 @@ Already-known findings modelled here without a new report: DR-007.c3 (overlappin
 - Security: yes.
 - Fix: as Tools-3.
 
+## Tools-7: a thin space (and other look-alike spaces) gets no note (DR-085), #71
+
+- Claim: DR-085.c20, "When `read_file` or `run_command` output holds a left-to-right mark, a
+  zero-width character or a look-alike space, one note says which, how many, where the first
+  one is".
+- Code: `src/logic/common/tools/invisible.py:18`: `_LOOKALIKE_SPACES` lists four spaces
+  (U+00A0, U+2007, U+202F, U+3000); everything else must be category Cf. U+2002–U+200A (en,
+  em, thin, hair spaces …) and U+205F are category Zs, so they get no note. Two smaller gaps in
+  the same claim: the note names at most three kinds (`_MAX_NAMED`), so a fourth kind is not
+  said; and `run_command` notes only its stdout (`shell.py`, `invisible_note(completed.stdout)`).
+- Repro: `invisible_note("price:\u2009100") == ""`;
+  `invisible_note("a\u2009b\u200e\u200b\u2060\ufeff")` names three of four kinds.
+- Lean: `AutoSE.Tools.Slips.thin_space_unnoted`.
+- Severity: low. The model writes a pattern that misses those lines, as the DR describes.
+- Security: no.
+- Fix: test `unicodedata.category(ch) == "Zs" and ch != " "` (all non-ASCII spaces), and say
+  "and N more kinds" when there are more than three.
+
+## Tools-8: the first part of a file written in parts is parse-checked (DR-085), #72
+
+- Claim: DR-085.c13, "Appends are not checked, since a file written in parts is incomplete
+  until the last one."
+- Code: `src/logic/common/tools/filesystem.py:321`: the append branch is taken only `if append
+  and target.exists()`; an append to a file that does not exist yet falls through to the
+  whole-file write, which runs `python_problem`.
+- Repro: `write_file("agent.py", "def answer(\n", append=True)` on a new file returns
+  "… Warning: agent.py no longer parses as Python (SyntaxError at line 1: '(' was never closed);
+  fix it before going on".
+- Lean: `AutoSE.Tools.Slips.first_append_checked`.
+- Severity: low. The warning tells the model to fix a file it has not finished writing.
+- Security: no.
+- Fix: skip `python_problem` whenever `append` is set.
+
+## Tools-9: `edits` text with words after the array gets no position (DR-085), #73
+
+- Claim: DR-085.c15, "JSON text in `edits` that does not parse says where it breaks".
+- Code: `src/logic/common/tools/editing.py:189` rejects text whose tail after the array is not
+  only `]`, `}` or whitespace; `_undecodable` (`editing.py:196`) then calls `raw_decode`, which
+  succeeds on the leading array, so the message has no "at character …" part.
+- Repro: `edit_file("x.py", '[{"old_str": "a = 1", "new_str": "a = 2"}] then')` returns the
+  generic "is not a JSON array" error with no position.
+- Lean: `AutoSE.Tools.Slips.trailing_text_unlocated`.
+- Severity: low.
+- Security: no.
+- Fix: in `_undecodable`, when `raw_decode` succeeds, report the position where the extra text
+  starts.
+
+## Tools-10: a misremembered `cwd` in the background runs at the root without saying so (DR-085), #74
+
+- Claim: DR-085.c22, "… runs at the workspace root, and the result says so."
+- Code: `src/logic/common/tools/shell.py:125` builds the `moved` note, but the background branch
+  (`shell.py:139`) returns `start_in_background(…, shown_cwd=".")` without it; only the
+  foreground result gets the note.
+- Repro: `run_command("sleep 3", cwd="/…/other/ws", background=True)` for a workspace
+  `/…/runs/ws`: "Started in the background as process p1: sleep 3 …", no "Ran in the workspace
+  root".
+- Lean: `AutoSE.Tools.Slips.background_move_unsaid`.
+- Severity: low. The model is not told to stop sending the wrong path.
+- Security: no (it runs at the root, never at the path given).
+- Fix: prepend `moved` to the background result as well.
+
 ## Out-of-scope reclassifications
 
 None. Every unmodelled claim in these DRs is now proved or refuted.
 
 ## Notes on proved claims, and other observations
+
+- DR-085 (claims c1–c28 in `spec/claims/DR-085.toml`, model `AutoSE.Tools.Slips`):
+  - c5 is proved for a quiet process: identical looks end the call at look 22 (1 new, 15
+    patient, 6 stalled). A process that prints a new line before every look is new evidence
+    each time, so the guard never ends watching it; with unlimited rounds (DR-030) nothing
+    else does. Before DR-085 the identical-call refusal capped such looks.
+  - c8: the raised limit is the largest `timeout N` anywhere in the command, including inside
+    quotes (`echo '; timeout 900 x'`) and on a different part of a compound command
+    (`sleep 1000; timeout 300 true` runs for 305 s). At `timeout 600` and above both timers
+    end at 600 s and AutoSE's own "timed out" wins the race.
+  - c24 (Plan/Design): DR-008.c3/c4 stay refuted (#59). DR-085 refuses commands that plainly
+    write, and a script that writes from inside Python is not caught, as DR-085 says.
 
 - DR-007.c4 is proved as amended by DR-066 (DR-007's own header says so): a no-op entry is
   skipped, a batch of only no-ops is rejected; empty, missing, ambiguous and overlapping entries

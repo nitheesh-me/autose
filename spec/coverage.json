@@ -1,14 +1,14 @@
 {
   "summary": {
-    "claims": 575,
-    "in_scope": 496,
+    "claims": 607,
+    "in_scope": 526,
     "by_status": {
-      "out-of-scope": 79,
-      "proved": 408,
-      "refuted": 69,
-      "unmodelled": 19
+      "out-of-scope": 81,
+      "proved": 429,
+      "refuted": 76,
+      "unmodelled": 21
     },
-    "settled_pct": 96.2,
+    "settled_pct": 96.0,
     "modelled_modules": [
       "gui.automation",
       "gui.bridge",
@@ -34,7 +34,9 @@
       "logic.common.tools.editing",
       "logic.common.tools.filesystem",
       "logic.common.tools.git",
+      "logic.common.tools.invisible",
       "logic.common.tools.shell",
+      "logic.common.tools.syntax",
       "logic.common.tools.web",
       "logic.common.trace",
       "logic.common.workspace",
@@ -74,11 +76,11 @@
       "tui.headless",
       "tui.interrupt"
     ],
-    "functions_in_modelled_modules": 607,
-    "functions_mirrored": 232,
-    "mirrors_diff_tested": 233,
-    "mirrors_total": 422,
-    "lean_theorems": 464,
+    "functions_in_modelled_modules": 609,
+    "functions_mirrored": 239,
+    "mirrors_diff_tested": 249,
+    "mirrors_total": 437,
+    "lean_theorems": 492,
     "sorry_free": true
   },
   "by_dr": {
@@ -396,6 +398,12 @@
       "proved": 5,
       "unmodelled": 1,
       "out-of-scope": 3
+    },
+    "DR-085": {
+      "proved": 21,
+      "refuted": 7,
+      "unmodelled": 2,
+      "out-of-scope": 2
     }
   },
   "claims": [
@@ -9444,6 +9452,499 @@
       "proved_by": [],
       "refuted_by": [],
       "reason": "A measurement on the Pro edition's runs, not a property of the code."
+    },
+    {
+      "id": "DR-085.c1",
+      "dr": "DR-085",
+      "kind": "bound",
+      "status": "proved",
+      "quote": "When it is still running and has printed nothing since the model last looked, `process_output` waits up to 120 seconds for a new line or for the end.",
+      "python": [
+        "logic.common.tools.background.process_output",
+        "logic.common.tools.background._wait_for_news",
+        "logic.common.tools.background._wait_seconds"
+      ],
+      "proved_by": [
+        "AutoSE.Tools.Slips.waits_for_news"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-085.c2",
+      "dr": "DR-085",
+      "kind": "ux",
+      "status": "proved",
+      "quote": "A process remembers how many lines the model has been shown.",
+      "python": [
+        "logic.common.tools.background.process_output"
+      ],
+      "proved_by": [
+        "AutoSE.Tools.Slips.remembers_shown"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-085.c3",
+      "dr": "DR-085",
+      "kind": "ux",
+      "status": "proved",
+      "quote": "A quiet process is reported as still working, with \"call process_output again to keep waiting; stopping it throws its work away\".",
+      "python": [
+        "logic.common.tools.background.process_output"
+      ],
+      "proved_by": [
+        "AutoSE.Tools.Slips.quiet_reported"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-085.c4",
+      "dr": "DR-085",
+      "kind": "liveness",
+      "status": "proved",
+      "quote": "`process_output` with the same id is exempt from the identical-call refusal.",
+      "python": [
+        "logic.common.agent.BaseAgent._iterate"
+      ],
+      "proved_by": [
+        "AutoSE.Tools.Slips.waiting_not_a_repeat"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-085.c5",
+      "dr": "DR-085",
+      "kind": "bound",
+      "status": "proved",
+      "quote": "A look at a process that is still running counts as progress for the no-progress guard, up to 15 looks in one stage (about half an hour); after that the guard judges it like any other call and ends it six looks later.",
+      "python": [
+        "logic.common.agent.BaseAgent._iterate"
+      ],
+      "proved_by": [
+        "AutoSE.Tools.Slips.patient_then_stalled"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-085.c6",
+      "dr": "DR-085",
+      "kind": "ux",
+      "status": "proved",
+      "quote": "\"Timed out after 120 seconds\" now adds: run it again with `background=true` and wait with `process_output`.",
+      "python": [
+        "logic.common.tools.shell.run_command"
+      ],
+      "proved_by": [
+        "AutoSE.Tools.Slips.timeout_says_what_to_do"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-085.c7",
+      "dr": "DR-085",
+      "kind": "ux",
+      "status": "proved",
+      "quote": "The tool descriptions say to run anything slow that way.",
+      "python": [],
+      "proved_by": [
+        "AutoSE.Tools.Slips.description_says_background"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-085.c8",
+      "dr": "DR-085",
+      "kind": "bound",
+      "status": "proved",
+      "quote": "up to 10 minutes: `timeout 300 python run.py` runs for 300 seconds, not 120.",
+      "python": [
+        "logic.common.tools.shell.run_command",
+        "logic.common.tools.shell.own_timeout"
+      ],
+      "proved_by": [
+        "AutoSE.Tools.Slips.own_timeout_honoured"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-085.c9",
+      "dr": "DR-085",
+      "kind": "safety",
+      "status": "proved",
+      "quote": "If the one rewrite fails, the requirements are recorded as `In Progress` (which claims nothing) and the stage ends, instead of running Execute again on files it already changed.",
+      "python": [
+        "logic.workflows.staged.StagedWorkflow._keep_ledger"
+      ],
+      "proved_by": [
+        "AutoSE.Tools.Slips.lost_ledger_kept"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-085.c10",
+      "dr": "DR-085",
+      "kind": "safety",
+      "status": "refuted",
+      "quote": "This applies only when the run has changed a file through the write tools; an Execute that changed nothing and lost its ledger is run again, as before.",
+      "python": [
+        "logic.workflows.staged.StagedWorkflow._keep_ledger",
+        "logic.common.changes.track_changes"
+      ],
+      "proved_by": [],
+      "refuted_by": [
+        {
+          "decl": "AutoSE.Tools.Slips.unchanged_write_keeps_ledger",
+          "issue": 77
+        }
+      ],
+      "reason": ""
+    },
+    {
+      "id": "DR-085.c11",
+      "dr": "DR-085",
+      "kind": "liveness",
+      "status": "proved",
+      "quote": "Plan is still retried; a plan is cheap to redo.",
+      "python": [
+        "logic.workflows.staged.StagedWorkflow._keep_ledger"
+      ],
+      "proved_by": [
+        "AutoSE.Tools.Slips.plan_retried"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-085.c12",
+      "dr": "DR-085",
+      "kind": "ux",
+      "status": "proved",
+      "quote": "in its own result (`Warning: agent.py no longer parses as Python (SyntaxError at line N: ...)`). The write still happens.",
+      "python": [
+        "logic.common.tools.syntax.python_problem",
+        "logic.common.tools.filesystem.write_file"
+      ],
+      "proved_by": [
+        "AutoSE.Tools.Slips.unparseable_warns"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-085.c13",
+      "dr": "DR-085",
+      "kind": "ux",
+      "status": "refuted",
+      "quote": "Appends are not checked, since a file written in parts is incomplete until the last one.",
+      "python": [
+        "logic.common.tools.filesystem.write_file"
+      ],
+      "proved_by": [],
+      "refuted_by": [
+        {
+          "decl": "AutoSE.Tools.Slips.first_append_checked",
+          "issue": 72
+        }
+      ],
+      "reason": ""
+    },
+    {
+      "id": "DR-085.c14",
+      "dr": "DR-085",
+      "kind": "ux",
+      "status": "proved",
+      "quote": "before it is checked, ignoring a stray closing `]` or `}` after a complete array.",
+      "python": [
+        "logic.common.tools.editing._decoded"
+      ],
+      "proved_by": [
+        "AutoSE.Tools.Slips.stray_brackets_ignored"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-085.c15",
+      "dr": "DR-085",
+      "kind": "ux",
+      "status": "refuted",
+      "quote": "**JSON text in `edits` that does not parse says where it breaks:**",
+      "python": [
+        "logic.common.tools.editing._undecodable"
+      ],
+      "proved_by": [],
+      "refuted_by": [
+        {
+          "decl": "AutoSE.Tools.Slips.trailing_text_unlocated",
+          "issue": 73
+        }
+      ],
+      "reason": ""
+    },
+    {
+      "id": "DR-085.c16",
+      "dr": "DR-085",
+      "kind": "ux",
+      "status": "proved",
+      "quote": "the only status Plan may use. Execute lines still need theirs.",
+      "python": [
+        "logic.requirements.parse_requirements"
+      ],
+      "proved_by": [
+        "AutoSE.Tools.Slips.bare_plan_line"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-085.c17",
+      "dr": "DR-085",
+      "kind": "ux",
+      "status": "proved",
+      "quote": "When the prompt says \"do not change any files\" (or \"don't modify the code\", \"no changes\"), Execute's no-change nudge is off for that run.",
+      "python": [
+        "logic.workflows.staged.asks_for_no_changes"
+      ],
+      "proved_by": [
+        "AutoSE.Tools.Slips.no_change_phrases"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-085.c18",
+      "dr": "DR-085",
+      "kind": "ux",
+      "status": "refuted",
+      "quote": "A narrower request (\"don't edit anything in harness/\") keeps the nudge.",
+      "python": [
+        "logic.workflows.staged.asks_for_no_changes"
+      ],
+      "proved_by": [],
+      "refuted_by": [
+        {
+          "decl": "AutoSE.Tools.Slips.narrow_request_loses_nudge",
+          "issue": 75
+        }
+      ],
+      "reason": ""
+    },
+    {
+      "id": "DR-085.c19",
+      "dr": "DR-085",
+      "kind": "ux",
+      "status": "refuted",
+      "quote": "**A request that says not to change files is not pushed to change them.**",
+      "python": [
+        "logic.workflows.staged.asks_for_no_changes"
+      ],
+      "proved_by": [],
+      "refuted_by": [
+        {
+          "decl": "AutoSE.Tools.Slips.make_no_changes_nudged",
+          "issue": 76
+        }
+      ],
+      "reason": ""
+    },
+    {
+      "id": "DR-085.c20",
+      "dr": "DR-085",
+      "kind": "ux",
+      "status": "refuted",
+      "quote": "When `read_file` or `run_command` output holds a left-to-right mark, a zero-width character or a look-alike space, one note says which, how many, where the first one is",
+      "python": [
+        "logic.common.tools.invisible.invisible_note",
+        "logic.common.tools.invisible._is_invisible"
+      ],
+      "proved_by": [],
+      "refuted_by": [
+        {
+          "decl": "AutoSE.Tools.Slips.thin_space_unnoted",
+          "issue": 71
+        }
+      ],
+      "reason": ""
+    },
+    {
+      "id": "DR-085.c21",
+      "dr": "DR-085",
+      "kind": "ux",
+      "status": "proved",
+      "quote": "`run_command(\"stop_process p1\")` fails with exit 127 as before, and adds: \"stop_process is one of your tools, not a shell command: call the stop_process tool itself.\"",
+      "python": [
+        "logic.common.tools.shell._tool_typed_as_command"
+      ],
+      "proved_by": [
+        "AutoSE.Tools.Slips.tool_typed_named"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-085.c22",
+      "dr": "DR-085",
+      "kind": "ux",
+      "status": "refuted",
+      "quote": "runs at the workspace root, and the result says so.",
+      "python": [
+        "logic.common.tools.shell.run_command",
+        "logic.common.tools.shell._misremembered_root"
+      ],
+      "proved_by": [],
+      "refuted_by": [
+        {
+          "decl": "AutoSE.Tools.Slips.background_move_unsaid",
+          "issue": 74
+        }
+      ],
+      "reason": ""
+    },
+    {
+      "id": "DR-085.c23",
+      "dr": "DR-085",
+      "kind": "safety",
+      "status": "proved",
+      "quote": "Any other path outside is still refused.",
+      "python": [
+        "logic.common.tools.shell._misremembered_root"
+      ],
+      "proved_by": [
+        "AutoSE.Tools.Slips.other_outside_refused"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-085.c24",
+      "dr": "DR-085",
+      "kind": "architecture",
+      "status": "proved",
+      "quote": "Python that writes from inside a script is not caught; writing that script to a file first is.",
+      "python": [
+        "logic.common.tools.shell.changes_files"
+      ],
+      "proved_by": [
+        "AutoSE.Tools.Slips.script_gap_as_documented"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-085.c25",
+      "dr": "DR-085",
+      "kind": "ux",
+      "status": "proved",
+      "quote": "It was removed: a hint the model takes as an order must be right every time, and this one cannot tell a deliberate rename from a slip.",
+      "python": [],
+      "proved_by": [
+        "AutoSE.Tools.Slips.removed_function_warning_absent"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-085.c26",
+      "dr": "DR-085",
+      "kind": "ux",
+      "status": "proved",
+      "quote": "The prompt now says the reply is the note and it is not a file, and the refusal in Design says the same.",
+      "python": [
+        "logic.workflows.stages._reading_shell"
+      ],
+      "proved_by": [
+        "AutoSE.Tools.Slips.design_note_is_reply"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-085.c27",
+      "dr": "DR-085",
+      "kind": "safety",
+      "status": "proved",
+      "quote": "`/dev/null`, `/dev/stdin`, `/dev/stdout`, `/dev/stderr`, `/dev/zero`, `/dev/random` and `/dev/urandom` are now allowed",
+      "python": [
+        "logic.common.tools.shell._refuse_word"
+      ],
+      "proved_by": [
+        "AutoSE.Tools.Slips.harmless_devices"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-085.c28",
+      "dr": "DR-085",
+      "kind": "ux",
+      "status": "proved",
+      "quote": "`read_file`, `edit_file`, `list_files`, `search_files` and `find_files` add \"Did you mean harness/llm.py?\" when a leading part of the path is a module (`harness/llm/chat.py`), or when a file or folder of the same name exists elsewhere in the workspace (`fab/agent.py` → `agent.py`), up to three.",
+      "python": [
+        "logic.common.tools.filesystem.not_found"
+      ],
+      "proved_by": [
+        "AutoSE.Tools.Slips.near_names"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-085.c29",
+      "dr": "DR-085",
+      "kind": "safety",
+      "status": "unmodelled",
+      "quote": "`run_command` in those stages now refuses output redirected to a file, `sed -i`/`perl -i`, `cp`, `mv`, `rm`, `mkdir`, `touch`, `tee`, `patch` and git subcommands that change files, saying to put the change in the plan.",
+      "python": [
+        "logic.common.tools.shell.changes_files",
+        "logic.workflows.stages._reading_shell"
+      ],
+      "proved_by": [],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-085.c30",
+      "dr": "DR-085",
+      "kind": "safety",
+      "status": "unmodelled",
+      "quote": "every other path outside is refused as before.",
+      "python": [
+        "logic.common.tools.shell.refuse_escaping_command"
+      ],
+      "proved_by": [],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-085.c31",
+      "dr": "DR-085",
+      "kind": "ux",
+      "status": "out-of-scope",
+      "quote": "On the general suite (11 tasks, 3 runs each, qwen3.5-4b on one A4000) the old code passed 28 of 33",
+      "python": [],
+      "proved_by": [],
+      "refuted_by": [],
+      "reason": "Measured results of an evaluation run; not a property of the code."
+    },
+    {
+      "id": "DR-085.c32",
+      "dr": "DR-085",
+      "kind": "ux",
+      "status": "out-of-scope",
+      "quote": "(60 seconds was tried first: the 4B gave up after two quiet looks on a `run.py` question that needed three minutes.)",
+      "python": [],
+      "proved_by": [],
+      "refuted_by": [],
+      "reason": "History of a measurement; not a property of the code."
     }
   ],
   "python": [
@@ -10678,10 +11179,11 @@
     },
     {
       "python": "logic.common.changes.track_changes",
-      "status": "mirrored",
+      "status": "mirrored+diff-tested",
       "lean": [
         "AutoSE.Pipeline.Inputs.afterWrite",
-        "AutoSE.Session.Journal.trackedTools"
+        "AutoSE.Session.Journal.trackedTools",
+        "AutoSE.Tools.Slips.recorded"
       ]
     },
     {
@@ -11159,8 +11661,10 @@
     },
     {
       "python": "logic.common.tools.background.process_output",
-      "status": "untouched",
-      "lean": []
+      "status": "mirrored+diff-tested",
+      "lean": [
+        "AutoSE.Tools.Slips.look"
+      ]
     },
     {
       "python": "logic.common.tools.background.start_in_background",
@@ -11197,8 +11701,10 @@
     },
     {
       "python": "logic.common.tools.filesystem.not_found",
-      "status": "untouched",
-      "lean": []
+      "status": "mirrored+diff-tested",
+      "lean": [
+        "AutoSE.Tools.Slips.suggestions"
+      ]
     },
     {
       "python": "logic.common.tools.filesystem.read_file",
@@ -11214,8 +11720,9 @@
     },
     {
       "python": "logic.common.tools.filesystem.write_file",
-      "status": "mirrored",
+      "status": "mirrored+diff-tested",
       "lean": [
+        "AutoSE.Tools.Slips.writeChecked",
         "AutoSE.Tools.Stages.writeFileWrites"
       ]
     },
@@ -11241,14 +11748,25 @@
       ]
     },
     {
+      "python": "logic.common.tools.invisible.invisible_note",
+      "status": "mirrored+diff-tested",
+      "lean": [
+        "AutoSE.Tools.Slips.named"
+      ]
+    },
+    {
       "python": "logic.common.tools.shell.changes_files",
-      "status": "untouched",
-      "lean": []
+      "status": "mirrored+diff-tested",
+      "lean": [
+        "AutoSE.Tools.Slips.changesFiles"
+      ]
     },
     {
       "python": "logic.common.tools.shell.own_timeout",
-      "status": "untouched",
-      "lean": []
+      "status": "mirrored+diff-tested",
+      "lean": [
+        "AutoSE.Tools.Slips.effectiveLimit"
+      ]
     },
     {
       "python": "logic.common.tools.shell.refuse_escaping_command",
@@ -11263,7 +11781,16 @@
       "lean": [
         "AutoSE.Dashboard.Processes.runCommand",
         "AutoSE.Pipeline.Inputs.render",
-        "AutoSE.Tools.Env.sites"
+        "AutoSE.Tools.Env.sites",
+        "AutoSE.Tools.Slips.effectiveLimit",
+        "AutoSE.Tools.Slips.runsIn"
+      ]
+    },
+    {
+      "python": "logic.common.tools.syntax.python_problem",
+      "status": "mirrored+diff-tested",
+      "lean": [
+        "AutoSE.Tools.Slips.warns"
       ]
     },
     {
@@ -12150,7 +12677,8 @@
       "python": "logic.requirements.parse_requirements",
       "status": "mirrored+diff-tested",
       "lean": [
-        "AutoSE.Pipeline.Ledger.parse"
+        "AutoSE.Pipeline.Ledger.parse",
+        "AutoSE.Tools.Slips.bareStatus"
       ]
     },
     {
@@ -12837,8 +13365,10 @@
     },
     {
       "python": "logic.workflows.staged.asks_for_no_changes",
-      "status": "untouched",
-      "lean": []
+      "status": "mirrored+diff-tested",
+      "lean": [
+        "AutoSE.Tools.Slips.asksNoChanges"
+      ]
     },
     {
       "python": "logic.workflows.stages.StageAgent.stage_rules",
@@ -13300,7 +13830,8 @@
       "lean": [
         "AutoSE.AgentLoop.iterate",
         "AutoSE.Context.Budget.truncationEvents",
-        "AutoSE.Tools.FailedWrite.onCall"
+        "AutoSE.Tools.FailedWrite.onCall",
+        "AutoSE.Tools.Slips.repeatChecked"
       ],
       "status": "mirrored+diff-tested"
     },
@@ -13568,11 +14099,32 @@
       "status": "mirrored+diff-tested"
     },
     {
+      "python": "logic.common.tools.background._wait_for_news",
+      "lean": [
+        "AutoSE.Tools.Slips.waits"
+      ],
+      "status": "mirrored+diff-tested"
+    },
+    {
+      "python": "logic.common.tools.background._wait_seconds",
+      "lean": [
+        "AutoSE.Tools.Slips.waitSeconds"
+      ],
+      "status": "mirrored+diff-tested"
+    },
+    {
       "python": "logic.common.tools.catalog_subset",
       "lean": [
         "AutoSE.Tools.Stages.stageRegistry"
       ],
       "status": "mirrored"
+    },
+    {
+      "python": "logic.common.tools.editing._decoded",
+      "lean": [
+        "AutoSE.Tools.Slips.decodes"
+      ],
+      "status": "mirrored+diff-tested"
     },
     {
       "python": "logic.common.tools.editing._is_consistently_crlf",
@@ -13593,6 +14145,13 @@
       "python": "logic.common.tools.editing._text_of",
       "lean": [
         "AutoSE.Tools.Edit.editFile"
+      ],
+      "status": "mirrored+diff-tested"
+    },
+    {
+      "python": "logic.common.tools.editing._undecodable",
+      "lean": [
+        "AutoSE.Tools.Slips.located"
       ],
       "status": "mirrored+diff-tested"
     },
@@ -13646,6 +14205,13 @@
       "status": "mirrored+diff-tested"
     },
     {
+      "python": "logic.common.tools.invisible._is_invisible",
+      "lean": [
+        "AutoSE.Tools.Slips.isInvisible"
+      ],
+      "status": "mirrored+diff-tested"
+    },
+    {
       "python": "logic.common.tools.shell._candidates",
       "lean": [
         "AutoSE.SmallModels.Shell.refuse"
@@ -13656,6 +14222,13 @@
       "python": "logic.common.tools.shell._lands_inside",
       "lean": [
         "AutoSE.SmallModels.Shell.refuse"
+      ],
+      "status": "mirrored+diff-tested"
+    },
+    {
+      "python": "logic.common.tools.shell._misremembered_root",
+      "lean": [
+        "AutoSE.Tools.Slips.misremembered"
       ],
       "status": "mirrored+diff-tested"
     },
@@ -13677,6 +14250,13 @@
       "python": "logic.common.tools.shell._strip_heredocs",
       "lean": [
         "AutoSE.SmallModels.Shell.stripHeredocs"
+      ],
+      "status": "mirrored+diff-tested"
+    },
+    {
+      "python": "logic.common.tools.shell._tool_typed_as_command",
+      "lean": [
+        "AutoSE.Tools.Slips.toolTyped"
       ],
       "status": "mirrored+diff-tested"
     },
@@ -14229,6 +14809,13 @@
         "AutoSE.AgentLoop.finalAnswer"
       ],
       "status": "mirrored+diff-tested"
+    },
+    {
+      "python": "logic.workflows.staged.StagedWorkflow._keep_ledger",
+      "lean": [
+        "AutoSE.Tools.Slips.keepLedger"
+      ],
+      "status": "mirrored"
     },
     {
       "python": "logic.workflows.staged.StagedWorkflow._repair_format",
