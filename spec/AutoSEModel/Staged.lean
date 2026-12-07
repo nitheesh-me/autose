@@ -188,9 +188,9 @@ example :
       [{}, { stopRequested := true, agentNoticedStop := false }, {}] {}).1 = .cancelled := by
   decide +kernel
 
-/-- `SparkWorkflow._outcome`'s stop reason: `completed` for an agent result that is complete
-(`answered`), else the agent's own reason; then `cancelled` instead of `completed` when a stop
-was asked for (#5). -/
+/-- `SparkWorkflow._outcome`'s stop reason: `cancelled` whenever a stop was asked for (#5),
+whatever the agent's own reason; otherwise `completed` for an agent result that is complete
+(`answered`), else the agent's own reason. -/
 @[py_mirror "logic.workflows.spark.SparkWorkflow._outcome"]
 def sparkStopReason (agentReason : String) (cancel : Bool) : String :=
   if cancel then "cancelled" else if agentReason == "answered" then "completed" else agentReason
