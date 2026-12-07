@@ -104,6 +104,8 @@ Private security advisories have no `--attach`: there, leave a drag-drop marker 
 `~/autose-upload/advisories/`.
 
 Labels: `verified-se`, plus `model-divergence` or `spec-conflict`, plus `severity:{high,med,low}`.
+A finding the model did not make gets `verified-se` and a severity, plus `spec-conflict` when
+the code and a DR or docstring disagree; `model-divergence` is only for model findings.
 
 ## After filing
 

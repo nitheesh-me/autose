@@ -32,7 +32,8 @@ derives coverage from both.
    been wrong, about case sensitivity.
 6. **Add a differential test** in `tests/model/test_differential.py`. Add an `autose-model`
    case in `spec/Main.lean`, then a Hypothesis test decorated `@mirrors("logic....")`.
-7. **Add a strict-xfail repro** in `tests/model/test_findings.py` for each refutation, then
+7. **Add a strict-xfail repro** for each refutation, in the area's
+   `tests/model/test_findings_<area>.py` (or `tests/model/test_findings.py` for the first clusters), then
    file it (see the `file-verified-issue` skill).
 8. Regenerate and check:
 

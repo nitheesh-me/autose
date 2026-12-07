@@ -43,13 +43,12 @@ A PR with no issue says what it is instead (`Docs only · base verified-se · �
    `verified-se` (run them there to count), the full suite, ruff, mypy, `lake build`,
    `trace.py --check`, the real-app runs.
 10. **Files to review**, in reading order, naming the functions.
-11. **Checklist**.
+11. **Checklist**. The last item, "Independent review agent says check OK", stays unticked
+    until it does.
 
 Optional, where they help: a "What a user saw" figure after Summary (a timeline, or a table of
-failures), and "Risk and rollback" before the checklist. Older PRs (#62 to #78) used "Review
-guide" and "Risk and rollback" in place of "Files to review" and "Conflicts found"; #80 is the
-model for this order. The last item, "Independent review agent says check OK", stays unticked
-    until it does.
+failures), and "Risk and rollback" before the checklist. #80 is the model for this order; #62
+and #65 used "Review guide" in place of "Files to review" and added "Risk and rollback".
 
 No Mermaid. Tables for comparisons; diagrams only where they show what a table cannot.
 Every number and every statement must be true against the code; the review checks them.
@@ -92,6 +91,11 @@ wrong and what changed, without reading the diff.
   instead: the input, then Before, then After, each box pinned (blue), kept (green) or dropped
   (red, struck through), with the same claim box on top (see `~/autose-upload/pr-10/fit-flow.typ`).
 - Write `\#N` for an issue number inside a content block, or Typst reads it as code.
+- The template reads each quote as **Typst markup** (so Markdown backticks and `**` render).
+  Escape the characters markup gives a meaning to, or they vanish or break the build: write
+  `\\<`, `\\$`, `\\#`, `\\@`, and `\\_` or `\\*` when not paired, inside the quote string (a
+  placeholder such as `<requirement>` otherwise disappears without an error). The words stay
+  verbatim; only the escapes are added.
 - Keep the source and the PNG in `~/autose-upload/pr-<issue>/`, named by the issue the PR fixes
   (as `pr-10/` for #10). Render with `typst compile X.typ X.png --ppi 170` there (the snap
   `typst` cannot use `/tmp`).
@@ -132,10 +136,17 @@ broken images until it is refreshed.
 - Put any DR amendment in the same PR: `**Amended (YYYY-MM-DD, #N):** …`, and add a line to its
   Scope.
 - Every new or changed DR sentence that can be checked gets a claim in `spec/claims/DR-NNN.toml`
-  (verbatim quote) and a Lean theorem tagged `@[dr_claim "DR-NNN.cK"]`, or a refutation and an issue. A
-  fixed finding: remove the `@finding("#N")` pytest decorator from its test in
-  `tests/model/test_findings*.py`, and set its docstring to "CLAIM, fixed by nitheesh-me/autose#N — `<theorem>`".
-  See the `model-python-in-lean` skill.
+  (verbatim quote) and a Lean theorem tagged `@[dr_claim "DR-NNN.cK"]`, or a refutation and an
+  issue. See the `model-python-in-lean` skill.
+- A fixed finding, in Lean: delete the `@[dr_refutes "DR-NNN.cK" N]` witness (or turn it into an
+  untagged example showing the input now behaves) and prove the claim with
+  `@[dr_claim "DR-NNN.cK"]`. While a refutation stays tagged, `trace.py` still counts the claim
+  as refuted.
+- A fixed finding, in the tests: remove the strict-xfail decorator so the repro becomes an
+  ordinary regression test. In `tests/model/test_findings.py` that is `@finding("#N")`; in the
+  per-area files `tests/model/test_findings_<area>.py` it is `@finding(<n>)`, numbered within the
+  file, and the `REPORTS` entry for `<n>` stays as the record of where it was filed. Set the
+  test's docstring to "CLAIM, fixed by nitheesh-me/autose#N — `<theorem>`".
 - Run `python3 scripts/trace.py` and `--check`, and commit the regenerated coverage.
 
 ## The independent review loop
