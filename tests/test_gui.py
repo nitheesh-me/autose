@@ -1882,6 +1882,7 @@ def test_a_queued_prompt_starts_when_the_running_turn_ends(scripted, tmp_path):
     assert model.entered.wait(5.0)
     queued = bridge.submit("second request", queue=True)
     assert queued["queued"] is True
+    assert queued["held"] is False
     assert [item["prompt"] for item in bridge.snapshot()["queue"]] == ["second request"]
 
     hold.set()
@@ -1951,6 +1952,17 @@ def test_a_turn_that_ends_failed_without_raising_holds_the_queue(scripted, tmp_p
     assert [item["prompt"] for item in state["queue"]] == ["second request"]
     assert not state["running"]
     assert state["open"][0]["strip"]["lane"][-1][1] == "failed"
+
+    # A request started directly runs, and one queued behind it while the queue
+    # is paused says so: it waits for Resume, not for that run (the page words
+    # its note from "held").
+    hold.clear()
+    model.entered.clear()
+    bridge.submit("a direct request", session_id=session)
+    assert model.entered.wait(5.0)
+    behind = bridge.submit("third request", queue=True, session_id=session)
+    assert behind["queued"] is True and behind["held"] is True
+    hold.set()
 
 
 def test_a_run_that_fails_after_writing_arrives_as_its_turn(scripted, tmp_path):

@@ -3047,6 +3047,14 @@ if (followUpsBox) {
 
 /* ---------- actions ---------- */
 
+// What a request queued behind a working run waits for (DR-042): the run, unless
+// it fails or is stopped; or, when the queue is already paused, Resume.
+function queuedNote(held) {
+  return held
+    ? "Queued behind the paused requests: it starts when you resume them."
+    : "Queued. Starts after the current run, unless that run fails or is stopped.";
+}
+
 async function submitPrompt() {
   const text = dom.prompt.value.trim();
   if (!text) {
@@ -3060,10 +3068,10 @@ async function submitPrompt() {
   const queueing = Boolean(state && state.running);
   dom.send.disabled = true;
   try {
-    await api("/api/prompt", { prompt: text, session: focusId(), queue: queueing });
+    const answer = await api("/api/prompt", { prompt: text, session: focusId(), queue: queueing });
     dom.prompt.value = "";
     autosize();
-    if (queueing) toast("Queued. Starts after the current run.", "good");
+    if (queueing) toast(queuedNote(answer && answer.held), "good");
   } catch (error) {
     toast(String(error.message || error), "bad");
   }

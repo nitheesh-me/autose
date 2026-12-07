@@ -1230,7 +1230,14 @@ class SessionBridge:
                 live.queue.append(item)
                 _keep_queue(live)
                 self._publish_for(live, {"kind": "queue", **live.queue_payload()})
-                return {"queued": True, "id": item["id"], "session": live.id}
+                # "held": the queue was already paused, so this waits for Resume
+                # rather than for the run now working (DR-042).
+                return {
+                    "queued": True,
+                    "id": item["id"],
+                    "session": live.id,
+                    "held": live.queue_held,
+                }
             if live.running:
                 raise BridgeError(
                     "a run is already working in this session; queue this one to "
