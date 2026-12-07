@@ -6,6 +6,7 @@ started it, so the file stays fast and leaves nothing behind.
 
 from __future__ import annotations
 
+import shutil
 import sys
 import time
 from pathlib import Path
@@ -49,6 +50,9 @@ PY = f'"{sys.executable}" -u -c'
 
 #: For what has no Windows counterpart; the reason says which.
 posix_only = pytest.mark.skipif(WINDOWS, reason="needs POSIX sessions or signals")
+needs_timeout = pytest.mark.skipif(
+    WINDOWS or shutil.which("timeout") is None, reason="needs the coreutils timeout program"
+)
 
 
 @pytest.fixture
@@ -620,3 +624,170 @@ def test_python_output_arrives_while_it_runs_not_when_it_ends(manager, tmp_path)
     finally:
         manager.stop(process.id)
 
+
+
+# -- waiting for a long command (DR-085) -------------------------------------------
+
+
+def test_a_look_with_nothing_new_waits_for_the_next_line(manager, workspace):
+    command = f'{PY} "import time; print(\'start\'); time.sleep(1.0); print(\'F1 0.68\'); time.sleep(30)"'
+    background_tools.start_in_background(command, processes=manager, cwd=workspace.root)
+    (process,) = manager.running()
+    assert _until(lambda: process.line_count >= 1)
+    process_output(process.id, wait=0, workspace=workspace, processes=manager)
+
+    started = time.monotonic()
+    shown = process_output(process.id, wait=20, workspace=workspace, processes=manager)
+    assert "F1 0.68" in shown
+    assert time.monotonic() - started < 10
+    stop_process(process.id, workspace=workspace, processes=manager)
+
+
+def test_a_look_waits_for_the_end_of_a_quiet_command(manager, workspace):
+    background_tools.start_in_background(
+        f'{PY} "import time; time.sleep(1.0)"', processes=manager, cwd=workspace.root, settle=0
+    )
+    (process,) = manager.running()
+    started = time.monotonic()
+    shown = process_output(process.id, wait=20, workspace=workspace, processes=manager)
+    assert "exited with code 0" in shown
+    assert time.monotonic() - started < 10
+
+
+def test_a_look_with_unseen_output_returns_at_once(manager, workspace):
+    background_tools.start_in_background(SLEEP, processes=manager, cwd=workspace.root)
+    (process,) = manager.running()
+    process.shown_lines = -1  # as if it had printed since the last look
+    started = time.monotonic()
+    process_output(process.id, wait=20, workspace=workspace, processes=manager)
+    assert time.monotonic() - started < 2
+    stop_process(process.id, workspace=workspace, processes=manager)
+
+
+def test_a_quiet_running_command_is_reported_as_still_working(manager, workspace):
+    background_tools.start_in_background(SLEEP, processes=manager, cwd=workspace.root)
+    (process,) = manager.running()
+    shown = process_output(process.id, wait=0.5, workspace=workspace, processes=manager)
+    assert "still working" in shown and "Stopping it throws its work away" in shown
+    assert "call process_output again" in shown
+    stop_process(process.id, workspace=workspace, processes=manager)
+
+
+def test_wait_zero_returns_at_once_and_a_bad_wait_is_bounded(manager, workspace):
+    background_tools.start_in_background(SLEEP, processes=manager, cwd=workspace.root)
+    (process,) = manager.running()
+    started = time.monotonic()
+    shown = process_output(process.id, wait=0, workspace=workspace, processes=manager)
+    assert time.monotonic() - started < 1
+    assert "since you last looked" in shown
+    assert background_tools._wait_seconds("lots") == background_tools.WAIT_DEFAULT_SECONDS
+    assert background_tools._wait_seconds(10_000) == background_tools.WAIT_MAX_SECONDS
+    assert background_tools._wait_seconds(-5) == 0
+    stop_process(process.id, workspace=workspace, processes=manager)
+
+
+def test_a_timed_out_command_says_to_run_it_in_the_background(workspace):
+    result = run_command(f'{PYTHON} -c "import time; time.sleep(5)"', timeout=0.5, workspace=workspace)
+    assert result.startswith("Error: command timed out")
+    assert "background=true" in result and "process_output" in result
+
+
+@needs_timeout
+def test_a_command_that_sets_its_own_longer_timeout_gets_it(workspace):
+    from logic.common.tools.shell import own_timeout
+
+    assert own_timeout("timeout 300 python run.py") == 300
+    assert own_timeout("cd ws && timeout -k 5 2m python a.py") == 120
+    assert own_timeout("echo timeout 5") is None
+    result = run_command(
+        f'timeout 5 {PYTHON} -c "import time; time.sleep(1.5); print(42)"',
+        timeout=0.5,
+        workspace=workspace,
+    )
+    assert "42" in result and "timed out" not in result
+
+
+@needs_timeout
+def test_a_command_s_own_timeout_never_lengthens_past_the_cap(workspace, monkeypatch):
+    from logic.common.tools import shell
+
+    monkeypatch.setattr(shell, "COMMAND_MAX_TIMEOUT_SECONDS", 1.0)
+    result = shell.run_command(
+        f'timeout 60 {PYTHON} -c "import time; time.sleep(5)"', timeout=0.5, workspace=workspace
+    )
+    assert result.startswith("Error: command timed out after 1")
+
+
+@posix_only
+def test_a_tool_typed_as_a_shell_command_is_named(workspace):
+    from logic.common.tools.shell import run_command
+
+    result = run_command("stop_process p1", workspace=workspace)
+    assert "stop_process is one of your tools, not a shell command" in result
+
+
+def test_the_tool_name_list_matches_the_catalogue():
+    from logic.common.tools import BUILTIN_TOOLS
+    from logic.common.tools.shell import TOOL_NAMES_NOT_COMMANDS
+
+    assert {name for name in BUILTIN_TOOLS if name != "run_command"} == TOOL_NAMES_NOT_COMMANDS
+
+
+@posix_only
+def test_a_misremembered_workspace_path_runs_in_the_workspace(workspace):
+    from logic.common.tools.shell import run_command
+
+    (workspace.root / "marker.txt").write_text("here\n")
+    wrong = f"/home/someone/elsewhere/{workspace.root.name}"
+    result = run_command("cat marker.txt", cwd=wrong, workspace=workspace)
+    assert "here" in result and "Ran in the workspace root" in result
+
+
+def test_another_absolute_path_is_still_refused(workspace):
+    from logic.common.tools.shell import run_command
+
+    assert run_command("ls", cwd="/etc", workspace=workspace).startswith("Error:")
+
+
+@pytest.mark.parametrize(
+    ("command", "found"),
+    [
+        ("cat > agent.py << 'EOF'\nprint(1 > 0)\nEOF", "> agent.py"),
+        ("sed -i 's/a/b/' agent.py", "sed -i"),
+        ("mkdir -p tests", "mkdir"),
+        ("cp handout/chat_ios.txt data/", "cp"),
+        ("python run.py --only dev-1 > out.txt 2>&1", "> out.txt"),
+        ("git stash", "git stash"),
+        ("cd sub && rm -f x", "rm"),
+        ("python run.py --only dev-1 2>&1", None),
+        ("python run.py > /dev/null 2>&1", None),
+        ("python -c \"print(1 > 0)\"", None),
+        ("grep -n 'def ' agent.py | head", None),
+        ("git diff agent.py", None),
+        ("git -C sub log --oneline", None),
+        ("sed -n 1,20p agent.py", None),
+    ],
+)
+def test_changes_files(command, found):
+    from logic.common.tools.shell import changes_files
+
+    assert changes_files(command) == found
+
+
+@pytest.mark.parametrize(
+    "command",
+    ["find . -name x 2>/dev/null", "ls > /dev/null", "python run.py < /dev/null", "echo hi >/dev/stderr"],
+)
+def test_device_files_like_dev_null_are_not_outside_the_workspace(tmp_path, command):
+    """`find . -name x 2>/dev/null` was refused as an escape (DR-085)."""
+    from logic.common.tools.shell import refuse_escaping_command
+
+    assert refuse_escaping_command(command, root=tmp_path) is None
+
+
+@posix_only
+def test_other_device_paths_are_still_refused(tmp_path):
+    from logic.common.tools.shell import refuse_escaping_command
+
+    assert refuse_escaping_command("cat /dev/sda", root=tmp_path) is not None
+    assert refuse_escaping_command("cat /dev/null/../etc/passwd", root=tmp_path) is not None

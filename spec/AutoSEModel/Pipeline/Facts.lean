@@ -27,12 +27,11 @@ def tierNameSites : List String :=
 
 /-- `TIER_SPECS[t].stages`. -/
 def tierSpecStages : List (String × List String) :=
-  [("spark", []), ("craft", ["plan", "execute", "validate"]),
-   ("forge", ["design", "plan", "execute", "validate"])]
+  [("spark", []), ("craft", ["plan", "execute"]), ("forge", ["design", "plan", "execute"])]
 
 /-- `CRAFT_STAGES`, `FORGE_STAGES`: what the workflows actually run. -/
-def craftStages : List String := ["plan", "execute", "validate"]
-def forgeStages : List String := ["design", "plan", "execute", "validate"]
+def craftStages : List String := ["plan", "execute"]
+def forgeStages : List String := ["design", "plan", "execute"]
 
 /-- `STAGES[s].allowed_statuses`, sorted. -/
 def stageStatuses : List (String × List String) :=
@@ -194,17 +193,17 @@ nothing in the code bounds how many edits, or how many files, one `spark` turn c
 theorem spark_edits_unbounded :
     spark.hasEditFile = true ∧ countLimit (some spark.defaultMaxToolRounds) = none := by decide
 
-/-- DR-003: craft is Plan → Execute → Validate; Plan writes the IDed ledger, Execute updates it
-(its own statuses), and Validate's verdict is fail-closed. -/
-@[dr_claim "DR-003.c5"]
+/-- DR-003 described craft as Plan → Execute → Validate (DR-003.c5, superseded by DR-083).
+What still holds: craft's stages come from the one tier table, Plan writes the IDed ledger,
+Execute updates it with its own statuses, and the verdict code stays fail-closed for any tier
+that still runs Validate. -/
 theorem craft_shape :
-    craftStages = ["plan", "execute", "validate"] ∧
     tierSpecStages.lookup "craft" = some craftStages ∧
     stageStatuses.lookup "plan" = some ["Not Started"] ∧
     stageStatuses.lookup "execute" = some ["Blocked", "Implemented", "In Progress"] ∧
     (∀ line rs av, unverifiedIds rs ≠ [] → (deriveVerdict line rs av).passed = false) ∧
     (∀ rs av, (deriveVerdict none rs av).passed = false) :=
-  ⟨rfl, rfl, rfl, rfl, fun line rs av h => no_pass_with_unmet line rs av h,
+  ⟨rfl, rfl, rfl, fun line rs av h => no_pass_with_unmet line rs av h,
    fun rs av => no_line_fails rs av⟩
 
 /-- DR-003: forge is craft with Design in front. -/
@@ -212,6 +211,23 @@ theorem craft_shape :
 theorem forge_shape :
     forgeStages = "design" :: craftStages ∧ tierSpecStages.lookup "forge" = some forgeStages ∧
     stageStatuses.lookup "design" = some [] := by decide
+
+/-! ## DR-083 -/
+
+/-- DR-083: craft is Plan → Execute and forge is Design → Plan → Execute, in what the workflows
+run and in the tier table. -/
+@[dr_claim "DR-083.c1"]
+theorem no_validate_stage :
+    craftStages = ["plan", "execute"] ∧ forgeStages = ["design", "plan", "execute"] ∧
+    tierSpecStages.lookup "craft" = some craftStages ∧
+    tierSpecStages.lookup "forge" = some forgeStages := by decide
+
+/-- DR-083: the ledger ends as Execute left it; no stage that craft or forge runs may set
+`Verified`. -/
+@[dr_claim "DR-083.c2"]
+theorem nothing_marked_verified :
+    ∀ st ∈ craftStages ++ forgeStages, ∀ allowed, stageStatuses.lookup st = some allowed →
+      "Verified" ∉ allowed := by decide
 
 /-! ## DR-005 -/
 

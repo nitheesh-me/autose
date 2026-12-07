@@ -24,7 +24,8 @@ def registry : List (String × String × Bool × Bool) :=
    ("lm-studio", "http://localhost:1234/v1", false, true),
    ("vllm", "http://localhost:8000/v1", false, true),
    ("llama-cpp", "http://localhost:8080/v1", false, true),
-   ("openai-compatible", "", false, false)]
+   ("openai-compatible", "", false, false),
+   ("campus", "", false, false)]
 
 /-- `DEFAULT_PROVIDER`, `DEFAULT_BASE_URL`. -/
 def defaultProvider : String := "ollama"

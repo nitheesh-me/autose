@@ -162,6 +162,23 @@ output shown is what it printed.
 - Security: no.
 - Fix: fall back to the first test file for the explanation when there is no source file.
 
+## Session-8: a completed run no longer suggests a requirement nothing verified (DR-083 vs DR-063), #66
+
+- Claim: DR-063.c3, "in a run that completed, requirements it never verified (DR-038):
+  'Finish R3: <requirement>', at most two of them."
+- Code: `src/logic/followups.py:180-181` (upstream 85f3ed3): when no requirement carries a
+  check's status (`VALIDATE_STATUSES`), `Implemented` counts as finished. Since DR-083 craft
+  and forge never run a check, so a completed run never suggests finishing an `Implemented`
+  requirement, although nothing verified it.
+- Trigger: any completed craft or forge run that leaves a requirement `Implemented`.
+- Repro: `_unmet_requirements` of a completed turn with `R1` `Implemented` is `[]`; with `R1`
+  `In Progress` it is `Finish R1: parse dates`.
+- Lean: `AutoSE.Session.FollowUps.implemented_never_verified_not_suggested`.
+- Kind: spec conflict. The code comment cites DR-083, but neither DR-083 nor DR-063 says it.
+- Severity: low. A missing suggestion; nothing is wrong on disk.
+- Security: no.
+- Fix: amend DR-063 (or DR-083) to say what the follow-up does when no check ran.
+
 ## Observations without a refuted claim
 
 - DR-026's "with a random suffix so two sessions started in the same second cannot overwrite

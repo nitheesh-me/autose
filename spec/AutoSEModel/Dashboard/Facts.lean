@@ -79,7 +79,7 @@ def skipDirectories : List String :=
    ".venv", "__pycache__", "node_modules", "site-packages", "venv"]
 /-- `FORGE_STAGES`, the Design stage's tools and artifact, the overridable prompts, the `tuning:`
 sections. -/
-def forgeStages : List String := ["design", "plan", "execute", "validate"]
+def forgeStages : List String := ["design", "plan", "execute"]
 def designTools : List String :=
   ["find_files", "git_diff", "git_log", "git_status", "list_files", "process_output", "read_file",
    "run_command", "search_files", "stop_process"]
@@ -361,10 +361,11 @@ theorem files_caps (size : Nat) (data : List Nat) (files : List (List String)) :
 
 /-! ### DR-054 and DR-032: the forge tier -/
 
-/-- DR-054: forge is Design → Plan → Execute → Validate, and a validator can loop back to Design. -/
-@[dr_claim "DR-054.c1"]
+/-- DR-054 described forge as Design → Plan → Execute → Validate, with a validator able to loop
+back to Design (DR-054.c1, superseded by DR-083). What still holds: forge starts with Design, and
+the loopback code would still resolve a Design target to Design. -/
 theorem forge_has_design :
-    forgeStages = ["design", "plan", "execute", "validate"] ∧
+    forgeStages = ["design", "plan", "execute"] ∧
     resolveTarget (some .design) [.design, .plan, .execute] = .design := by decide
 
 /-- DR-054: the free Design stage is read-only: it has neither file-writing tool. -/
@@ -385,12 +386,12 @@ def handed (stages : List String) (artifactOf : String → String) (stage : Stri
 def forgeArtifact : String → String
   | "design" => "design_doc" | "plan" => "plan" | "execute" => "execution_summary" | _ => ""
 
-/-- DR-054: the note is the `design_doc` artifact, handed to Plan, Execute and Validate; Design
-writes no file. -/
+/-- DR-054: the note is the `design_doc` artifact, handed to every stage after Design (Plan and
+Execute; Validate no longer runs, DR-083); Design writes no file. -/
 @[dr_claim "DR-054.c3"]
 theorem design_note_handed_on :
     designArtifact = ["design_doc"] ∧
-    (["plan", "execute", "validate"].all fun s =>
+    (forgeStages.tail.all fun s =>
       (handed forgeStages forgeArtifact s (fun _ => true)).contains "design_doc") = true ∧
     "write_file" ∉ designTools := by decide
 

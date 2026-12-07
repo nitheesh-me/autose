@@ -20,7 +20,7 @@ from logic.persistence import SessionRecord, SessionStoreError, TurnRecord
 from logic.session import Turn
 
 #: Where each finding is reported (an issue, or a private security advisory).
-REPORTS = {1: 'nitheesh-me/autose#50', 2: 'nitheesh-me/autose#51', 3: 'nitheesh-me/autose#52', 4: 'nitheesh-me/autose#53', 5: 'nitheesh-me/autose#54', 7: 'nitheesh-me/autose#56'}
+REPORTS = {1: 'nitheesh-me/autose#50', 2: 'nitheesh-me/autose#51', 3: 'nitheesh-me/autose#52', 4: 'nitheesh-me/autose#53', 5: 'nitheesh-me/autose#54', 7: 'nitheesh-me/autose#56', 8: 'nitheesh-me/autose#66'}
 
 
 def finding(n: int):
@@ -131,3 +131,14 @@ def test_explain_offered_for_a_tests_only_run():
                 changes=(FileChange(path="tests/test_parser.py", before=None, after=b"x"),))
     labels = [item.label for item in suggest_follow_ups(turn)]
     assert any(label.startswith("Explain what you changed in") for label in labels)
+
+
+@finding(8)
+def test_completed_run_suggests_an_unverified_requirement():
+    """DR-063.c3 — `AutoSE.Session.FollowUps.implemented_never_verified_not_suggested`."""
+    turn = Turn(prompt="add a date parser", answer="Done.", tier="craft",
+                stop_reason="completed",
+                requirements=({"id": "R1", "status": "Implemented",
+                               "description": "parse dates", "evidence": ""},))
+    labels = [item.label for item in suggest_follow_ups(turn)]
+    assert "Finish R1: parse dates" in labels

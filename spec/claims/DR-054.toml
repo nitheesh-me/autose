@@ -1,14 +1,14 @@
 dr = "DR-054"
 title = "`forge` Ships in the Free Edition, Without the Decision Record"
 file = "docs/DecisionRecords/DR-054-forge-ships-in-the-free-edition.md"
-status = "accepted"
+status = "accepted; stage lists superseded by DR-083"
 
 [[claim]]
 id = "DR-054.c1"
 quote = "The free edition has the `forge` tier: Design → Plan → Execute → Validate, with a validator able to loop back to Design."
 kind = "architecture"
-scope = "model"
-reason = ""
+scope = "out-of-scope"
+reason = "Stage list superseded by DR-083: craft and forge no longer run Validate."
 python = ["logic.workflows.forge.ForgeWorkflow", "logic.workflows.staged.StagedWorkflow.stages"]
 
 [[claim]]

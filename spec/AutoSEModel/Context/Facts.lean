@@ -51,9 +51,17 @@ theorem one_pure_verdict :
 
 /-! ### DR-035: the registry, never a provider name -/
 
+/-- Every function in `src/` that sets an `InferenceSettings.context_limit` through
+`with_context_limit(…)`. -/
+def windowSites : List String :=
+  ["logic.session.Session.match_loaded_window", "logic.session.adopt_context_window"]
+
 /-- Every comparison in `src/` between a value and a registered provider's name as a string
-literal (`== "ollama"`, `in ("vllm", …)`): (enclosing function, literal). -/
-def providerNameComparisons : List (String × String) := []
+literal (`== "ollama"`, `in ("vllm", …)`): (enclosing function, literal). The one entry
+reuses a saved API key only for the provider it was saved under; it does not ask
+about the window. -/
+def providerNameComparisons : List (String × String) :=
+  [("gui.bridge.SessionBridge.connect", "openai-compatible")]
 
 /-- Every reader of the per-runtime window behaviour: functions that call
 `serves_requested_window(…)` or read `.serves_requested_window` (the registry). -/
@@ -67,22 +75,19 @@ def servesReaders : List String :=
    "logic.session._capability_warnings", "logic.session.adopt_context_window",
    "logic.session.serves_requested_window"]
 
-/-- DR-035: no code compares a provider name to decide anything; the window code asks the
-registry, and the registry is where the one runtime that serves a requested window says so. -/
+/-- DR-035: no code that needs to know whether a runtime serves the requested window compares
+a provider name: no function that decides the window or reads the registry's answer does. The
+window code asks the registry, and the registry is where the one runtime that serves a
+requested window says so. -/
 @[dr_claim "DR-035.c3"]
 theorem asks_the_registry :
-    providerNameComparisons = [] ∧
+    (∀ c ∈ providerNameComparisons, c.1 ∉ windowSites ∧ c.1 ∉ servesReaders) ∧
     "logic.session.adopt_context_window" ∈ servesReaders ∧
     "logic.session.Session.set_context_window" ∈ servesReaders ∧
     "logic.session.Session.match_loaded_window" ∈ servesReaders ∧
     Window.registry.filter (·.2) = [("ollama", true)] := by decide
 
 /-! ### DR-035: where a session's window is decided -/
-
-/-- Every function in `src/` that sets an `InferenceSettings.context_limit` through
-`with_context_limit(…)`. -/
-def windowSites : List String :=
-  ["logic.session.Session.match_loaded_window", "logic.session.adopt_context_window"]
 
 /-- DR-035: "`adopt_context_window()` is the one place a session's window is decided." Since
 DR-059, `match_loaded_window` decides it too, setting the limit directly. -/

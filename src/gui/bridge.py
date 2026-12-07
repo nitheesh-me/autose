@@ -94,6 +94,7 @@ from logic.session import (
     serves_requested_window,
     setup_for_provider,
     setup_from_config,
+    shared_offer,
 )
 from logic.tiers import SPARK, is_tier
 from logic.user_config import save_default_inference, user_config_dir
@@ -416,6 +417,9 @@ class _Live:
                 "total": len(statuses),
                 "verified": statuses.count("Verified"),
                 "failed": statuses.count("Failed"),
+                # What a run that ends at Execute reports (DR-083).
+                "implemented": statuses.count("Implemented"),
+                "blocked": statuses.count("Blocked"),
             }
         elif kind == "round_usage":
             limit = data.get("context_limit")
@@ -531,6 +535,10 @@ class SessionBridge:
             self._problem = setup.warnings[0] if setup.warnings else (
                 "no local runtime is serving a model"
             )
+            if shared_offer(setup.runtimes) is not None:
+                # The setup screen shows the offer itself; the CLI's wording
+                # ("choose it in the dashboard") would point at this screen.
+                self._problem = "no model is running on this machine"
             return
         record: SessionRecord | None = None
         if resume:
@@ -667,13 +675,20 @@ class SessionBridge:
             self._resolve()
         return self._broadcast_state()
 
-    def connect(self, base_url: str, model: str = "") -> dict[str, Any]:
+    def connect(self, base_url: str, model: str = "", api_key: str = "") -> dict[str, Any]:
         """Point AutoSE at an endpoint the user named, and remember it.
 
-        First-run escape hatch for a runtime discovery cannot find (Jan, a
-        remote server, any OpenAI-compatible URL). The endpoint is probed
-        before anything is written, so a typo is reported rather than saved.
-        With no model given, the endpoint's first model is used.
+        The way to a runtime discovery cannot find: Jan, or a model server on
+        another machine (a lab GPU box running vLLM, say). The endpoint is
+        probed before anything is written, so a typo or a wrong key is
+        reported rather than saved. With no model given, the endpoint's first
+        model is used.
+
+        *api_key* is for a server started with one (``vllm serve --api-key``).
+        It is stored like any provider's key: in the owner-only credentials
+        file, never in ``config.yaml``. With none typed, a stored key is
+        reused only to reach the address it was saved with, so one server's
+        key is never sent to another.
         """
         from logic.config import config_search_paths, find_config_file
         from logic.inference.discovery import probe_runtime
@@ -684,9 +699,25 @@ class SessionBridge:
             raise BridgeError("an endpoint address is required, e.g. http://localhost:1337/v1")
         if "://" not in url:
             url = "http://" + url
-        runtime = probe_runtime(get_provider("openai-compatible"), base_url=url)
+        with self._lock:
+            self._require_nothing_running("connect to another server")
+            current = self._config.inference
+        typed = (api_key or "").strip()
+        key = typed
+        if not key and current.provider == "openai-compatible" and _same_address(
+            current.base_url, url
+        ):
+            key = self._credentials.resolve("openai-compatible") or current.api_key
+        runtime = probe_runtime(get_provider("openai-compatible"), base_url=url, api_key=key)
         if not runtime.reachable:
-            raise BridgeError(f"could not reach {url}: {runtime.error}")
+            error = runtime.error or ""
+            if "401" in error or "403" in error:
+                raise BridgeError(
+                    f"{url} needs an API key"
+                    + (" and refused this one" if key else "")
+                    + ". Paste the key the server was started with (vllm serve --api-key)."
+                )
+            raise BridgeError(f"could not reach {url}: {error}")
         chosen = (model or "").strip()
         names = [m.name for m in runtime.models]
         if chosen and names and chosen not in names:
@@ -712,7 +743,16 @@ class SessionBridge:
             document = yaml.safe_load(target.read_text(encoding="utf-8")) or {}
         inference = dict(document.get("inference") or {})
         inference.update(provider="openai-compatible", base_url=runtime.base_url, model=chosen)
+        # A key written into the file by hand was for the old server.
+        inference.pop("api_key", None)
         document["inference"] = inference
+        try:
+            if key:
+                self._credentials.save("openai-compatible", key)
+            else:
+                self._credentials.delete("openai-compatible")
+        except ConfigurationError as exc:
+            raise BridgeError(str(exc)) from exc
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(yaml.safe_dump(document, sort_keys=False), encoding="utf-8")
         self._config_path = target
@@ -874,6 +914,7 @@ class SessionBridge:
             "version": __version__,
             "ready": session is not None,
             "problem": self._problem,
+            "offer": self._offer_payload() if session is None else None,
             "workspace": str(self._config.resolve_workspace_root()),
             "config_source": str(self._config.source) if self._config.source else "",
             "sequence": sequence,
@@ -898,6 +939,9 @@ class SessionBridge:
             ],
             "provider": inference.provider if inference else "",
             "base_url": inference.base_url if inference else "",
+            # Where requests leave this machine for, so the header never says
+            # "no cloud" while code goes to a shared or hosted server.
+            "remote_host": _remote_host(inference.base_url if inference else ""),
             "model": inference.model if inference else "",
             # What a new session starts on (DR-036); the focused one may differ.
             "default": self._default_payload(),
@@ -1742,6 +1786,20 @@ class SessionBridge:
         self._broadcast_state()
         return {**self.providers(), "saved_to": str(saved)}
 
+    def _offer_payload(self) -> dict[str, Any] | None:
+        """The shared server to offer on the setup screen, when one is serving."""
+        from logic.inference.registry import get_provider
+        setup = self._setup
+        offer = shared_offer(setup.runtimes) if setup is not None else None
+        if offer is None or not offer.models:
+            return None
+        return {
+            "provider": offer.provider,
+            "base_url": offer.base_url,
+            "model": offer.models[0].name,
+            "description": get_provider(offer.provider).description,
+        }
+
     def _registered(self, provider: str) -> str:
         name = (provider or "").strip().lower()
         if not name:
@@ -2533,13 +2591,37 @@ class SessionBridge:
             )
 
 
+def _remote_host(base_url: str) -> str:
+    """The host requests go to when it is not this machine, else ``""``."""
+    from urllib.parse import urlsplit
+
+    try:
+        host = (urlsplit(base_url).hostname or "").lower()
+    except ValueError:
+        return ""
+    if not host or host == "localhost" or host.startswith("127.") or host == "::1":
+        return ""
+    return host
+
+
+def _same_address(left: str, right: str) -> bool:
+    """Whether two endpoint addresses name the same server."""
+    return bool(left) and left.rstrip("/").lower() == right.rstrip("/").lower()
+
+
 def _apply_overrides(fresh: AutoSEConfig, previous: AutoSEConfig) -> AutoSEConfig:
     """Carry command-line choices across a config reload.
 
     ``--yes`` was a decision about *this run*, made by a person who is still
     running it; re-reading the config file must not quietly turn it off (nor,
     since it is attributed, turn it on).
+
+    So was ``--workspace``: a config file that names no workspace must not
+    move a dashboard started on one folder to whatever folder it was started
+    from (connecting to a server reloads the config).
     """
+    if fresh.workspace_root is None and previous.workspace_root is not None:
+        fresh = replace(fresh, workspace_root=previous.workspace_root)
     if not previous.auto_approve:
         return fresh
     return replace(

@@ -1,7 +1,7 @@
 dr = "DR-003"
 title = "Classify Prompts into Complexity Tiers and Ratchet Upward Within a Session"
 file = "docs/DecisionRecords/DR-003-tiered-complexity-classification-and-ratcheting.md"
-status = "accepted"
+status = "accepted; stage lists superseded by DR-083"
 
 [[claim]]
 id = "DR-003.c1"
@@ -39,8 +39,8 @@ python = ["logic.workflows.spark.SparkWorkflow", "logic.workflows.spark.SparkAge
 id = "DR-003.c5"
 quote = '**Plan** (concrete implementation plan with an IDed requirements ledger) → **Execute** (implement against the codebase, update the ledger) → **Validate** (independently check the result against the ledger and issue a fail-closed verdict).'
 kind = "architecture"
-scope = "model"
-reason = ""
+scope = "out-of-scope"
+reason = "Stage list superseded by DR-083: craft and forge no longer run Validate."
 python = ["logic.workflows.craft.CraftWorkflow", "logic.workflows.staged.StagedWorkflow.stages"]
 
 [[claim]]

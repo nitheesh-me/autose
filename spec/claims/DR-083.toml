@@ -1,0 +1,20 @@
+dr = "DR-083"
+title = "Craft and Forge Have No Validate Stage; Execute Checks Its Own Work"
+file = "docs/DecisionRecords/DR-083-craft-and-forge-have-no-validate-stage.md"
+status = "proposed"
+
+[[claim]]
+id = "DR-083.c1"
+quote = "**`craft` is Plan → Execute; `forge` is Design → Plan → Execute.**"
+kind = "architecture"
+scope = "model"
+reason = ""
+python = ["logic.workflows.craft.CraftWorkflow", "logic.workflows.forge.ForgeWorkflow", "logic.workflows.staged.StagedWorkflow.stages"]
+
+[[claim]]
+id = "DR-083.c2"
+quote = "The final answer is Execute's summary and the ledger as Execute left it (`Implemented`, `In Progress` or `Blocked`); nothing is marked `Verified`."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.workflows.craft.CraftWorkflow", "logic.workflows.forge.ForgeWorkflow"]

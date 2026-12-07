@@ -169,11 +169,22 @@ def afterAStop (t : TurnF) : List FollowUp :=
       carryOn ++ String.ofList (stripLead (t.prompt.length + 1) t.prompt.toList))]
   else [("Try again: " ++ whatFailed t, t.prompt)]
 
+/-- `VALIDATE_STATUSES` (`requirements.py`): the statuses only a check's verdict sets. -/
+def validateStatuses : List String := ["Verified", "Failed", "Unverified"]
+
+/-- Did any requirement get a check's verdict? Since DR-083 craft and forge end at Execute, so
+usually none did. -/
+def checked (t : TurnF) : Bool := t.requirements.any (validateStatuses.contains ·.status)
+
+/-- The statuses `_unmet_requirements` treats as finished: with no check, `Implemented` too. -/
+def finished (t : TurnF) : List String :=
+  if checked t then ["Verified", "Failed"] else ["Verified", "Failed", "Implemented"]
+
 /-- The requirements `_unmet_requirements` looks at, before the cut to two. -/
 def chosen (t : TurnF) : List Req :=
   t.requirements.filter (·.status == "Failed") ++
     (if t.succeeded then
-      t.requirements.filter (fun r => r.status != "Verified" && r.status != "Failed") else [])
+      t.requirements.filter (fun r => !(finished t).contains r.status) else [])
 
 def flatStr (s : String) : String := String.ofList (joinWords s.toList)
 
@@ -188,7 +199,8 @@ def unmetRequirements (t : TurnF) : List FollowUp :=
       let p := if r.status == "Failed" then
           "Finish this requirement, which did not pass its check last time: " ++ d ++
             (if e == "" then "" else "\n\nWhat was wrong: " ++ e)
-        else "Finish this requirement, which was never checked last time: " ++ d
+        else if checked t then "Finish this requirement, which was never checked last time: " ++ d
+        else "Finish this requirement, which was left unfinished last time: " ++ d
       let ident := if (String.ofList (strip r.id.toList)) == "" then "this"
         else String.ofList (strip r.id.toList)
       some ("Finish " ++ ident ++ ": " ++ String.ofList (d.toList.filter (· != '`')), p)
@@ -267,7 +279,8 @@ def turnAttributesRead : List String :=
   ["answer", "changes", "prompt", "requirements", "route", "stop_reason", "succeeded", "undone"]
 
 def followupsImports : List String :=
-  ["__future__", "re", "collections.abc", "dataclasses", "pathlib", "typing", "session"]
+  ["__future__", "re", "collections.abc", "dataclasses", "pathlib", "typing", "requirements",
+   "session"]
 
 /-- DR-063.c1: the rules read only fields a stored turn also has (`succeeded` is derived from
 `stop_reason` on both), and the module imports nothing that could reach a model. The mirror
@@ -401,14 +414,14 @@ theorem stop_or_try_again_first (t : TurnF) (hs : t.succeeded = false) :
       intro x _ hx
       split at hx <;> simp_all
 
-/-- DR-063.c3: at most two requirement suggestions, each from a requirement marked Failed, or
-— only in a run that completed — one never verified; a stopped run suggests no unverified
-one. -/
-@[dr_claim "DR-063.c3"]
+/-- The part of DR-063.c3 that still holds: at most two requirement suggestions, each from a
+requirement marked Failed, or — only in a run that completed — one not finished; a stopped run
+suggests no unfinished one. Since DR-083 "not finished" leaves out `Implemented` when no check
+ran (see `implemented_never_verified_not_suggested`). -/
 theorem requirement_suggestions (t : TurnF) :
     (unmetRequirements t).length ≤ 2 ∧
     (∀ r ∈ (chosen t).take 2, r.status = "Failed" ∨
-      (t.succeeded = true ∧ r.status ≠ "Verified" ∧ r.status ≠ "Failed")) ∧
+      (t.succeeded = true ∧ (finished t).contains r.status = false)) ∧
     (t.succeeded = false → ∀ r ∈ chosen t, r.status = "Failed") := by
   refine ⟨?_, fun r hr => ?_, fun hs r hr => ?_⟩
   · unfold unmetRequirements
@@ -421,13 +434,23 @@ theorem requirement_suggestions (t : TurnF) :
     · exact Or.inl h
     · split at h
       · rename_i hs
-        simp only [List.mem_filter, Bool.and_eq_true, bne_iff_ne, ne_eq] at h
-        exact Or.inr ⟨hs, h.2.1, h.2.2⟩
+        simp only [List.mem_filter, Bool.not_eq_eq_eq_not, Bool.not_true] at h
+        exact Or.inr ⟨hs, h.2⟩
       · simp at h
   · unfold chosen at hr
     simp only [hs, Bool.false_eq_true, ↓reduceIte, List.append_nil, List.mem_filter,
       beq_iff_eq] at hr
     exact hr.2
+
+/-- DR-063.c3: "in a run that completed, requirements it never verified" are suggested. Since the
+follow-up change for DR-083, a completed run where no check ran suggests nothing for a
+requirement left `Implemented`, although nothing verified it. -/
+@[dr_refutes "DR-063.c3" 66]
+theorem implemented_never_verified_not_suggested :
+    unmetRequirements { prompt := "add a date parser", answer := "Done.",
+                        stopReason := "completed",
+                        requirements := [⟨"R1", "Implemented", "parse dates", ""⟩] } = [] := by
+  decide +kernel
 
 /-- DR-063.c4: "Explain what you changed in <file>" is offered "whatever the ending" for files
 still changed. A run that completed having changed only a test file is offered "Run the
