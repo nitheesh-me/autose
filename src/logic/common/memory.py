@@ -32,7 +32,13 @@ class AgentMemory:
     caller does that one field at a time.
     """
 
-    __slots__ = ("messages", "round_count", "tool_call_count", "last_content")
+    __slots__ = (
+        "messages",
+        "round_count",
+        "tool_call_count",
+        "last_content",
+        "request_index",
+    )
 
     def __init__(self) -> None:
         self.messages: list[dict] = []
@@ -41,6 +47,10 @@ class AgentMemory:
         #: The most recent non-empty assistant content, kept so an exhausted
         #: round budget can surface a partial draft instead of nothing.
         self.last_content: str = ""
+        #: Where the request this call answers sits in ``messages``: the first
+        #: user turn after the session context. Fitting keeps it and treats
+        #: the context in front of it as older (#10).
+        self.request_index: int | None = None
 
     def seed(
         self, system_prompt: str, session_context: Iterable[dict] | None = None
@@ -54,8 +64,11 @@ class AgentMemory:
         self.messages = [{"role": "system", "content": system_prompt}]
         if session_context:
             self.messages.extend(session_context)
+        self.request_index = None
 
     def add_user(self, content: str) -> None:
+        if self.request_index is None:
+            self.request_index = len(self.messages)
         self.messages.append({"role": "user", "content": content})
 
     def add_assistant(self, message: dict) -> None:

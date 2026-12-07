@@ -558,3 +558,32 @@ def test_endless_waiting_is_still_stopped(workspace):
     )
     agent.run("wait for it")
     assert events.of_type("agent_stalled")
+
+
+def test_a_follow_up_with_history_keeps_this_calls_newest_round(workspace):
+    """#10: with session history in front, fitting drops the history first and
+    keeps the current request and the round the model just asked for."""
+    (workspace.root / "big.txt").write_text("B" * 9000, encoding="utf-8")
+    (workspace.root / "small.txt").write_text("small file body", encoding="utf-8")
+    model = ScriptedChatModel(
+        [
+            calls(tool_call("read_file", call_id="c1", path="big.txt")),
+            calls(tool_call("read_file", call_id="c2", path="small.txt")),
+            answer("done"),
+        ]
+    )
+    history = [
+        {"role": "user", "content": "old question"},
+        {"role": "assistant", "content": "old answer " + "A" * 6000},
+    ]
+    _Stage(
+        model=model,
+        tools=catalog_subset("read_file"),
+        workspace=workspace,
+        budget=ContextBudget(context_limit=3000, reserved_output_tokens=0, safety_factor=1.0),
+    ).run("current request", session_context=history)
+
+    last = " ".join(str(m.get("content")) for m in model.requests[-1]["messages"])
+    assert "current request" in last
+    assert "small file body" in last
+    assert "old answer" not in last

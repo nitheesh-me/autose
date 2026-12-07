@@ -164,6 +164,7 @@ def eval (j : Json) : Except String Json := do
   | "context_to_model_info" => Context.Json.evalFn "context_to_model_info" j
   | "context_advise" => Context.Json.evalFn "context_advise" j
   | "context_window_choices" => Context.Json.evalFn "context_window_choices" j
+  | "context_fit" => Context.Json.evalFn "context_fit" j
   | "context_capability_warnings" => Context.Json.evalFn "context_capability_warnings" j
   | "context_doctor" => Context.Json.evalFn "context_doctor" j
   | "context_serves" => Context.Json.evalFn "context_serves" j

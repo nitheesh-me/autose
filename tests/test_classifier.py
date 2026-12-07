@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import pytest
+
 from logic.classifier import TaskClassifier
 from logic.errors import InferenceTimeoutError
 from logic.tiers import CRAFT, DEFAULT_TIER, FORGE, SPARK
@@ -138,6 +140,20 @@ def test_recent_history_is_offered_as_read_only_context():
     contents = [m["content"] for m in model.requests[0]["messages"]]
     assert "turn 9" in contents
     assert "turn 0" not in contents
+
+
+@pytest.mark.parametrize(
+    ("setting", "expected"),
+    [(0, []), (-1, [f"turn {i}" for i in range(10)]), (2, ["turn 8", "turn 9"])],
+)
+def test_the_history_setting_follows_dr030(setting, expected):
+    """0 sends no history, -1 sends all of it, n sends the last n."""
+    model = ScriptedChatModel([answer('{"tier": "craft"}')])
+    history = [{"role": "user", "content": f"turn {i}"} for i in range(10)]
+    tuning = ClassifierTuning(max_history_messages=setting)
+    TaskClassifier(model, tuning=tuning).classify("yes, do that", history=history)
+    contents = [m["content"] for m in model.requests[0]["messages"]]
+    assert [c for c in contents if c.startswith("turn ")] == expected
 
 
 def test_the_prompt_lists_every_tier():

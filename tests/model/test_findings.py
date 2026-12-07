@@ -121,9 +121,8 @@ class _Chars:
     __call__ = estimate
 
 
-@finding("#10")
 def test_fit_keeps_the_newest_round_that_fits():
-    """CODE.context-fit — `AutoSE.Context.follow_up_loses_current_rounds`."""
+    """CODE.context-fit, fixed by nitheesh-me/autose#10 — `AutoSE.Context.follow_up_keeps_newest_round`."""
     budget = ContextBudget(context_limit=4000, reserved_output_tokens=0, safety_factor=1.0,
                            estimator=_Chars())
     messages = [

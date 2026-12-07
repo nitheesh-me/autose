@@ -3,7 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-08-29
 - **Decision owners:** AutoSE maintainers
-- **Scope:** `src/logic/common/` memory management and knowledge retrieval, all tiers and stages. **Amended 2026-12-02: session memory's caps follow DR-030 (`-1` lifts them, `0` is taken literally).**
+- **Scope:** `src/logic/common/` memory management and knowledge retrieval, all tiers and stages. **Amended 2026-12-02: session memory's caps follow DR-030 (`-1` lifts them, `0` is taken literally). Amended 2026-12-07: what an agent call drops when it must fit the context window (#10).**
 
 ## Context
 
@@ -41,6 +41,8 @@ flowchart LR
 **Bounds and overflow.** Every scope has a hard cap and fails explicitly on overflow rather than growing unbounded. `SessionMemory` keeps the last few raw `(prompt, answer)` exchanges verbatim plus one rolling, LLM-compressed summary capped at a fixed size; if compression fails, the oldest raw exchange is dropped (logged, not silent) rather than retried indefinitely. `RequestMemory` artifact slots and its evidence bundle are size-capped per each stage's prompt contract (see DR-003): an oversized artifact is a **stage failure** (loopback, per a fail-closed validation pattern), never silently truncated, and a full evidence bundle rejects further follow-up retrieval rather than evicting already-cited items. `AgentMemory` is bounded by the existing per-call context budget and tool-output caps.
 
 **Amended (2026-12-02):** for `SessionMemory`, the caps above are the defaults, set by `max_history_exchanges` and `max_summary_chars`. Per DR-030 §3 a repo may lift either one with `-1`, and session history then grows without a cap. Per DR-030 §1, `0` is taken literally: history `0` keeps no exchange verbatim (each is folded into the summary at once), summary `0` keeps no summary, and both at `0` keep nothing.
+
+**Amended (2026-12-07, #10):** When an agent call's messages do not fit the context window, the oldest optional context is dropped first. The session history projected in front of the request is older than anything the call itself has done, so it goes first, one whole exchange at a time; then the call's own oldest rounds. The system prompt, the request being answered and the latest user turn are always kept, and so are the newest rounds that fit, including rounds after a follow-up turn such as a nudge. `AgentMemory` records where the request sits, since the first user message is the oldest projected exchange, not the request.
 
 **Artifact ownership.** An artifact has exactly one canonical owner at a time — `RequestMemory`, until explicitly promoted. Rendering an artifact into a prompt for an agent call is an ephemeral projection that lives only in that call's `AgentMemory`; it is never written back as a second canonical copy.
 

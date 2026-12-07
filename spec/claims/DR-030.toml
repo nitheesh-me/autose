@@ -130,3 +130,11 @@ kind = "safety"
 scope = "model"
 reason = ""
 python = ["logic.workflows.staged.StagedWorkflow.stream", "logic.workflows.staged.StagedWorkflow._repair_format", "logic.workflows.spark.SparkWorkflow._outcome"]
+
+[[claim]]
+id = "DR-030.c17"
+quote = "The classifier's `max_history_messages` is a third such count: `0` sends no history at all, since a classification needs only the request, and `-1` sends the whole history."
+kind = "bound"
+scope = "model"
+reason = ""
+python = ["logic.classifier.TaskClassifier.__init__", "logic.classifier.TaskClassifier.classify"]

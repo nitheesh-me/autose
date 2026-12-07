@@ -12,7 +12,7 @@ quote = "Three messages are mandatory: the system prompt, the request being answ
 kind = "safety"
 scope = "model"
 reason = ""
-python = ["logic.common.context.ContextBudget._fit"]
+python = ["logic.common.context.ContextBudget._fit", "logic.common.context.ContextBudget.prepare"]
 
 [[claim]]
 id = "CODE.time-budget-in-stage"
