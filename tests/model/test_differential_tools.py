@@ -470,10 +470,7 @@ def test_fact_tables(model, tmp_path):
                if c.startswith("fnmatch.")]
     assert matcher == facts["matcher_calls"]
     assert sorted(filesystem._SKIP_DIRECTORIES) == facts["skip_directories"]
-    shapes = [line.strip() for line in fs_src.splitlines()
-              if any(m in line for m in ("No files matching", "No matches for", ":{number}:",
-                                         "sorted("))]
-    assert shapes == facts["result_shapes"]
+    assert _result_shapes(fs_src) == facts["result_shapes"]
     from logic.common import agent as agent_module
     assert sorted(agent_module._PATH_ARGUMENT_NAMES) == facts["path_argument_names"]
 
@@ -513,6 +510,22 @@ def test_repeat_key_keeps_pattern_case():
     assert BaseAgent._repeat_key(dot) == BaseAgent._repeat_key(root)
 
 
+
+def _result_shapes(source: str) -> list[str]:
+    """The result texts and `sorted(` lines of `filesystem.py`, stripped, in order.
+
+    `not_found` (DR-085) is left out: it words a not-found error and walks the tree to suggest a
+    near name, and is not one of the listing results DR-074 keeps unchanged.
+    """
+    skip: set[int] = set()
+    for node in ast.walk(ast.parse(source)):
+        if isinstance(node, ast.FunctionDef) and node.name == "not_found":
+            skip.update(range(node.lineno, (node.end_lineno or node.lineno) + 1))
+    return [line.strip() for number, line in enumerate(source.splitlines(), 1)
+            if number not in skip
+            and any(k in line for k in ("No files matching", "No matches for", ":{number}:",
+                                        "sorted("))]
+
 def test_skip_directories_unchanged_since_before_dr_074():
     """`Names.skipDirectoriesBefore` and `resultShapesBefore` are the values at `40173c9^`."""
     try:
@@ -524,11 +537,5 @@ def test_skip_directories_unchanged_since_before_dr_074():
     m = re.search(r"_SKIP_DIRECTORIES = frozenset\(\s*\{(.*?)\}", before, re.S)
     assert m is not None
     assert sorted(re.findall(r'"([^"]+)"', m.group(1))) == sorted(filesystem._SKIP_DIRECTORIES)
-    shapes = [line.strip() for line in before.splitlines()
-              if any(k in line for k in ("No files matching", "No matches for", ":{number}:",
-                                         "sorted("))]
-    now = [line.strip() for line in
-           (SRC / "logic/common/tools/filesystem.py").read_text(encoding="utf-8").splitlines()
-           if any(k in line for k in ("No files matching", "No matches for", ":{number}:",
-                                      "sorted("))]
-    assert shapes == now
+    now = (SRC / "logic/common/tools/filesystem.py").read_text(encoding="utf-8")
+    assert _result_shapes(before) == _result_shapes(now)

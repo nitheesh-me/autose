@@ -76,7 +76,7 @@ PSETTINGS = settings(max_examples=200, deadline=None,
                      suppress_health_check=[HealthCheck.function_scoped_fixture])
 SRC = Path(__file__).resolve().parents[2] / "src"
 PROVIDER_NAMES = ["ollama", "ollama-cloud", "lm-studio", "vllm", "llama-cpp",
-                  "openai-compatible"]
+                  "openai-compatible", "campus"]
 
 KEY_CODES = st.lists(st.sampled_from(
     [97, 98, 0x5A, 32, 9, 10, 0xA0, 0x85, 0x2028, 0x3000, 0x7F, 0x1F, 0x200B, 0xE9, 0x9F]),
@@ -1101,7 +1101,7 @@ OUTCOME = st.one_of(st.builds(lambda n: {"kind": "models", "n": n}, st.integers(
 def test_providers_discover(model, probes, include):
     by_name = {p["provider"]: p for p in probes}
     providers = [types.SimpleNamespace(name=p["provider"], default_base_url=p["base_url"],
-                                       description="") for p in probes]
+                                       description="", shared=False) for p in probes]
 
     class Catalog:
         def __init__(self, settings_):
@@ -1114,7 +1114,7 @@ def test_providers_discover(model, probes, include):
                 raise RuntimeError("boom")
             return tuple(ModelInfo(name=f"m{i}") for i in range(self.outcome["n"]))
 
-    with mock.patch.object(discovery_module, "local_providers", lambda: providers), \
+    with mock.patch.object(discovery_module, "discoverable_providers", lambda: providers), \
             mock.patch.object(discovery_module, "create_model_catalog", Catalog):
         got = discovery_module.discover_local_runtimes(include_unreachable=include)
     py = sorted((r.provider, r.reachable, len(r.models), bool(r.error)) for r in got)

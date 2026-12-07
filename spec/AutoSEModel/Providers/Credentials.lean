@@ -84,7 +84,8 @@ structure ProviderRow where
   defaultUrl : String
   deriving DecidableEq, Repr, Inhabited
 
-/-- The registered providers, as `registry.py` registers them. A test recomputes this table from
+/-- The registered providers, as `registry.py` registers them (`campus` with `AUTOSE_CAMPUS_URL`
+unset, so it has no address). A test recomputes this table from
 `available_providers()`. -/
 @[py_mirror "logic.inference.registry.Provider" "logic.inference.registry.available_providers"]
 def providers : List ProviderRow := [
@@ -93,7 +94,8 @@ def providers : List ProviderRow := [
   ⟨"lm-studio", true, false, false, "", "http://localhost:1234/v1"⟩,
   ⟨"vllm", true, false, false, "", "http://localhost:8000/v1"⟩,
   ⟨"llama-cpp", true, false, false, "", "http://localhost:8080/v1"⟩,
-  ⟨"openai-compatible", false, false, false, "", ""⟩]
+  ⟨"openai-compatible", false, false, false, "", ""⟩,
+  ⟨"campus", false, false, false, "", ""⟩]
 
 def lookup (name : String) : Option ProviderRow := providers.find? (·.name == name)
 

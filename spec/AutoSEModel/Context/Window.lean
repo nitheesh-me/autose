@@ -20,7 +20,7 @@ open AutoSE.Context.Advice
 /-- The registry's `serves_requested_window` flag per provider (`registry.py`). -/
 def registry : List (String × Bool) :=
   [("ollama", true), ("ollama-cloud", false), ("lm-studio", false), ("vllm", false),
-   ("llama-cpp", false), ("openai-compatible", false)]
+   ("llama-cpp", false), ("openai-compatible", false), ("campus", false)]
 
 @[py_mirror "logic.session.serves_requested_window"]
 def serves (provider : String) : Bool := (registry.lookup provider).getD false

@@ -616,7 +616,7 @@ def test_fact_followups_reads():
         elif isinstance(node, ast.ImportFrom):
             imports.add(node.module or "")
     assert imports == {"__future__", "re", "collections.abc", "dataclasses", "pathlib", "typing",
-                       "session"}
+                       "requirements", "session"}
 
 
 def test_fact_defaults():

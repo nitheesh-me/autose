@@ -1,11 +1,11 @@
 {
   "summary": {
-    "claims": 551,
+    "claims": 553,
     "in_scope": 477,
     "by_status": {
-      "out-of-scope": 74,
-      "proved": 391,
-      "refuted": 68,
+      "out-of-scope": 76,
+      "proved": 390,
+      "refuted": 69,
       "unmodelled": 18
     },
     "settled_pct": 96.2,
@@ -72,7 +72,7 @@
       "tui.headless",
       "tui.interrupt"
     ],
-    "functions_in_modelled_modules": 592,
+    "functions_in_modelled_modules": 599,
     "functions_mirrored": 229,
     "mirrors_diff_tested": 224,
     "mirrors_total": 413,
@@ -91,7 +91,8 @@
     },
     "DR-003": {
       "refuted": 3,
-      "proved": 5
+      "proved": 4,
+      "out-of-scope": 1
     },
     "DR-004": {
       "refuted": 4,
@@ -293,8 +294,8 @@
       "out-of-scope": 1
     },
     "DR-054": {
-      "proved": 4,
-      "out-of-scope": 1
+      "out-of-scope": 2,
+      "proved": 3
     },
     "DR-055": {
       "proved": 8
@@ -327,8 +328,8 @@
       "refuted": 1
     },
     "DR-063": {
-      "proved": 10,
-      "refuted": 1,
+      "proved": 9,
+      "refuted": 2,
       "out-of-scope": 1
     },
     "DR-064": {
@@ -385,6 +386,9 @@
     "DR-082": {
       "proved": 7,
       "refuted": 1
+    },
+    "DR-083": {
+      "proved": 2
     }
   },
   "claims": [
@@ -545,17 +549,15 @@
       "id": "DR-003.c5",
       "dr": "DR-003",
       "kind": "architecture",
-      "status": "proved",
+      "status": "out-of-scope",
       "quote": "**Plan** (concrete implementation plan with an IDed requirements ledger) → **Execute** (implement against the codebase, update the ledger) → **Validate** (independently check the result against the ledger and issue a fail-closed verdict).",
       "python": [
         "logic.workflows.craft.CraftWorkflow",
         "logic.workflows.staged.StagedWorkflow.stages"
       ],
-      "proved_by": [
-        "AutoSE.Pipeline.Facts.craft_shape"
-      ],
+      "proved_by": [],
       "refuted_by": [],
-      "reason": ""
+      "reason": "Stage list superseded by DR-083: craft and forge no longer run Validate."
     },
     {
       "id": "DR-003.c6",
@@ -6205,17 +6207,15 @@
       "id": "DR-054.c1",
       "dr": "DR-054",
       "kind": "architecture",
-      "status": "proved",
+      "status": "out-of-scope",
       "quote": "The free edition has the `forge` tier: Design → Plan → Execute → Validate, with a validator able to loop back to Design.",
       "python": [
         "logic.workflows.forge.ForgeWorkflow",
         "logic.workflows.staged.StagedWorkflow.stages"
       ],
-      "proved_by": [
-        "AutoSE.Dashboard.Facts.forge_has_design"
-      ],
+      "proved_by": [],
       "refuted_by": [],
-      "reason": ""
+      "reason": "Stage list superseded by DR-083: craft and forge no longer run Validate."
     },
     {
       "id": "DR-054.c2",
@@ -7578,15 +7578,18 @@
       "id": "DR-063.c3",
       "dr": "DR-063",
       "kind": "bound",
-      "status": "proved",
+      "status": "refuted",
       "quote": "Requirements the validator marked Failed, and, in a run that completed, requirements it never verified (DR-038): \"Finish R3: <requirement>\", at most two of them. In a run that stopped, an unverified requirement is left to \"carry on\".",
       "python": [
         "logic.followups._unmet_requirements"
       ],
-      "proved_by": [
-        "AutoSE.Session.FollowUps.requirement_suggestions"
+      "proved_by": [],
+      "refuted_by": [
+        {
+          "decl": "AutoSE.Session.FollowUps.implemented_never_verified_not_suggested",
+          "issue": null
+        }
       ],
-      "refuted_by": [],
       "reason": ""
     },
     {
@@ -9067,6 +9070,39 @@
           "issue": 42
         }
       ],
+      "reason": ""
+    },
+    {
+      "id": "DR-083.c1",
+      "dr": "DR-083",
+      "kind": "architecture",
+      "status": "proved",
+      "quote": "**`craft` is Plan → Execute; `forge` is Design → Plan → Execute.**",
+      "python": [
+        "logic.workflows.craft.CraftWorkflow",
+        "logic.workflows.forge.ForgeWorkflow",
+        "logic.workflows.staged.StagedWorkflow.stages"
+      ],
+      "proved_by": [
+        "AutoSE.Pipeline.Facts.no_validate_stage"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-083.c2",
+      "dr": "DR-083",
+      "kind": "safety",
+      "status": "proved",
+      "quote": "The final answer is Execute's summary and the ledger as Execute left it (`Implemented`, `In Progress` or `Blocked`); nothing is marked `Verified`.",
+      "python": [
+        "logic.workflows.craft.CraftWorkflow",
+        "logic.workflows.forge.ForgeWorkflow"
+      ],
+      "proved_by": [
+        "AutoSE.Pipeline.Facts.nothing_marked_verified"
+      ],
+      "refuted_by": [],
       "reason": ""
     }
   ],
@@ -10821,6 +10857,11 @@
       ]
     },
     {
+      "python": "logic.common.tools.filesystem.not_found",
+      "status": "untouched",
+      "lean": []
+    },
+    {
       "python": "logic.common.tools.filesystem.read_file",
       "status": "untouched",
       "lean": []
@@ -10859,6 +10900,16 @@
       "lean": [
         "AutoSE.Tools.Git.request"
       ]
+    },
+    {
+      "python": "logic.common.tools.shell.changes_files",
+      "status": "untouched",
+      "lean": []
+    },
+    {
+      "python": "logic.common.tools.shell.own_timeout",
+      "status": "untouched",
+      "lean": []
     },
     {
       "python": "logic.common.tools.shell.refuse_escaping_command",
@@ -11373,6 +11424,11 @@
       ]
     },
     {
+      "python": "logic.inference.openai_compatible._StreamAccumulator.repeating",
+      "status": "untouched",
+      "lean": []
+    },
+    {
       "python": "logic.inference.registry.available_providers",
       "status": "mirrored+diff-tested",
       "lean": [
@@ -11386,6 +11442,11 @@
     },
     {
       "python": "logic.inference.registry.create_model_catalog",
+      "status": "untouched",
+      "lean": []
+    },
+    {
+      "python": "logic.inference.registry.discoverable_providers",
       "status": "untouched",
       "lean": []
     },
@@ -12150,6 +12211,11 @@
       ]
     },
     {
+      "python": "logic.session.shared_offer",
+      "status": "untouched",
+      "lean": []
+    },
+    {
       "python": "logic.tiers.TierSpec.is_multi_stage",
       "status": "untouched",
       "lean": []
@@ -12380,6 +12446,11 @@
     },
     {
       "python": "logic.workflows.staged._Emitter.workflow_started",
+      "status": "untouched",
+      "lean": []
+    },
+    {
+      "python": "logic.workflows.staged.asks_for_no_changes",
       "status": "untouched",
       "lean": []
     },

@@ -508,7 +508,8 @@ def test_update_yaml_means_expected(tmp_path, text):
 
 # -- structural facts (DR-034.c5, DR-035.c3, DR-035.c4) -----------------------------
 
-_PROVIDER_NAMES = {"ollama", "ollama-cloud", "lm-studio", "vllm", "llama-cpp", "openai-compatible"}
+_PROVIDER_NAMES = {"ollama", "ollama-cloud", "lm-studio", "vllm", "llama-cpp", "openai-compatible",
+                   "campus"}
 
 
 def _functions(tree: ast.Module, module: str):
