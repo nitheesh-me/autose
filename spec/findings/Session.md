@@ -162,7 +162,7 @@ output shown is what it printed.
 - Security: no.
 - Fix: fall back to the first test file for the explanation when there is no source file.
 
-## Session-8: a completed run no longer suggests a requirement nothing verified (DR-083 vs DR-063)
+## Session-8: a completed run no longer suggests a requirement nothing verified (DR-083 vs DR-063), #66
 
 - Claim: DR-063.c3, "in a run that completed, requirements it never verified (DR-038):
   'Finish R3: <requirement>', at most two of them."

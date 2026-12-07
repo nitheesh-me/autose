@@ -445,7 +445,7 @@ theorem requirement_suggestions (t : TurnF) :
 /-- DR-063.c3: "in a run that completed, requirements it never verified" are suggested. Since the
 follow-up change for DR-083, a completed run where no check ran suggests nothing for a
 requirement left `Implemented`, although nothing verified it. -/
-@[dr_refutes "DR-063.c3" 0]
+@[dr_refutes "DR-063.c3" 66]
 theorem implemented_never_verified_not_suggested :
     unmetRequirements { prompt := "add a date parser", answer := "Done.",
                         stopReason := "completed",

@@ -20,7 +20,7 @@ from logic.persistence import SessionRecord, SessionStoreError, TurnRecord
 from logic.session import Turn
 
 #: Where each finding is reported (an issue, or a private security advisory).
-REPORTS = {1: 'nitheesh-me/autose#50', 2: 'nitheesh-me/autose#51', 3: 'nitheesh-me/autose#52', 4: 'nitheesh-me/autose#53', 5: 'nitheesh-me/autose#54', 7: 'nitheesh-me/autose#56'}
+REPORTS = {1: 'nitheesh-me/autose#50', 2: 'nitheesh-me/autose#51', 3: 'nitheesh-me/autose#52', 4: 'nitheesh-me/autose#53', 5: 'nitheesh-me/autose#54', 7: 'nitheesh-me/autose#56', 8: 'nitheesh-me/autose#66'}
 
 
 def finding(n: int):

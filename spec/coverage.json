@@ -7587,7 +7587,7 @@
       "refuted_by": [
         {
           "decl": "AutoSE.Session.FollowUps.implemented_never_verified_not_suggested",
-          "issue": null
+          "issue": 66
         }
       ],
       "reason": ""
