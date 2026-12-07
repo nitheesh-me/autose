@@ -140,37 +140,45 @@ theorem aborted_run_is_skipped :
 /-- A stored file, as far as `_read` can tell. -/
 inductive Stored where
   | good
-  | unreadableJson        -- caught: `json.JSONDecodeError`
-  | notAnObject           -- caught: `isinstance(document, dict)` fails
-  | badField              -- caught: `SessionStoreError` from `from_dict`
-  | wrongShape            -- not caught: e.g. `"turns": [1]` → `AttributeError`
+  | unreadableJson        -- `json.JSONDecodeError`
+  | notText               -- not UTF-8: `UnicodeDecodeError`, a `ValueError` (found with #11)
+  | tooDeep               -- JSON nested past the recursion limit: `RecursionError` (found with #11)
+  | tooLong               -- a number over 4300 digits: `ValueError` from `json` (found with #11)
+  | loneSurrogate         -- `"\udfff"`: decodes, but cannot be written out (found with #11)
+  | notAnObject           -- `isinstance(document, dict)` fails
+  | badField              -- `SessionStoreError` from `from_dict`
+  | wrongShape            -- e.g. `"turns": [1]`: `AttributeError`/`TypeError` inside `from_dict`
   deriving DecidableEq, Repr
 
-/-- `_read`: `some true` = a record, `some false` = skipped with a note, `none` = raised. -/
+/-- `_read`: `some true` = a record, `some false` = skipped with a note, `none` = raised.
+Since #11 every kind of bad file is skipped with a note; nothing raises. -/
 def readOne : Stored → Option Bool
   | .good => some true
-  | .unreadableJson | .notAnObject | .badField => some false
-  | .wrongShape => none
+  | _ => some false
 
-/-- `list()`: every file is read; one exception escapes and the whole listing fails. -/
+/-- `list()`: every file is read; one exception would escape and fail the whole listing. -/
 @[py_mirror "logic.persistence.FileSessionStore.list" "logic.persistence.FileSessionStore._read"]
 def listAll (files : List Stored) : Option Nat :=
   (files.mapM readOne).map (fun rs => (rs.filter id).length)
 
-/-- DR-026: "a corrupt or unreadable session costs that session and nothing else". -/
-theorem caught_corruption_costs_one (fs : List Stored) (h : .wrongShape ∉ fs) :
-    (listAll fs).isSome := by
+/-- DR-026.c2: "a corrupt or unreadable session costs that session and nothing else — the
+listing skips it … rather than failing wholesale". Whatever the files hold, the listing
+succeeds and holds exactly the good ones (#11). -/
+@[dr_claim "DR-026.c2"]
+theorem corruption_costs_one (fs : List Stored) :
+    listAll fs = some (fs.filter (· == .good)).length := by
   induction fs with
   | nil => rfl
   | cons f fs ih =>
-    simp only [List.mem_cons, not_or] at h
-    have := ih h.2
-    simp only [listAll, List.mapM_cons] at this ⊢
-    cases f <;> simp_all [readOne] <;>
-      (obtain ⟨v, hv⟩ := Option.isSome_iff_exists.mp this
-       simp_all)
+    simp only [listAll, List.mapM_cons] at ih ⊢
+    cases h : List.mapM readOne fs with
+    | none => simp [h] at ih
+    | some rs =>
+      simp only [h, Option.map_some] at ih
+      cases f <;> simp_all [readOne]
 
-@[dr_refutes "DR-026.c2" 11]
-theorem one_bad_file_breaks_listing : listAll [.good, .good, .wrongShape] = none := rfl
+/-- The #11 witness, now read: two good files and one of the wrong shape list as two. -/
+theorem one_bad_file_costs_only_itself :
+    listAll [.good, .good, .wrongShape] = some 2 := rfl
 
 end AutoSE.Outcome

@@ -103,11 +103,10 @@ def test_ollama_rate_limit_is_not_an_overflow():
         pytest.fail("a 429 was read as a context overflow")
 
 
-@finding("#11")
 def test_one_malformed_session_costs_only_itself(tmp_path):
-    """DR-026.c2 — `AutoSE.Outcome.one_bad_file_breaks_listing`."""
+    """DR-026.c2, fixed by nitheesh-me/autose#11 — `AutoSE.Outcome.corruption_costs_one`."""
     (tmp_path / "bad.json").write_text(json.dumps({"version": 1, "id": "bad", "turns": [1]}))
-    assert FileSessionStore(tmp_path).list() == []
+    assert FileSessionStore(tmp_path).list() == ()
 
 
 class _Chars:

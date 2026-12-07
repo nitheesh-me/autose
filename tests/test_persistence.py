@@ -3,10 +3,13 @@
 from __future__ import annotations
 
 import json
+import os
 import time
 
 import pytest
+from rich.console import Console
 
+from gui.payloads import record_payload
 from logic.common.changes import FileChange
 from logic.common.events import RecordingEventSink
 from logic.common.workspace import Workspace
@@ -25,6 +28,7 @@ from logic.persistence import (
 from logic.session import Session
 from logic.tiers import CRAFT, SPARK
 from tests.support.fakes import ScriptedChatModel, answer, calls, tool_call
+from tui.render import session_table
 
 _MODEL = ModelInfo(name="gemma4:12b", context_length=262144, supports_tools=True)
 
@@ -173,6 +177,119 @@ def test_a_corrupt_file_is_skipped_rather_than_crashing_the_listing(store):
 
     assert [record.id for record in listing] == ["good"]
     assert any("could not be read" in problem for problem in store.problems)
+
+
+# #11: DR-026, "a corrupt or unreadable session costs that session and nothing
+# else". Each of these used to raise out of list() and fail the whole listing.
+_UNREADABLE_FILES = {
+    "a turn that is not an object": json.dumps({"version": 1, "id": "bad", "turns": [1]}).encode(),
+    "a list field that is a number": json.dumps(
+        {"version": 1, "id": "bad", "turns": [{"files_changed": 3}]}
+    ).encode(),
+    "verbatim that is a number": json.dumps({"version": 1, "id": "bad", "verbatim": 5}).encode(),
+    "bytes that are not UTF-8": b'{"version": 1, "id": "\xff"}',
+    "a number too long to read (5000 digits)": b'{"version": 1, "id": "bad", "x": '
+    + b"9" * 5000
+    + b"}",
+    "a lone surrogate in a string": b'{"version": 1, "id": "bad", "name": "\\udfff"}',
+    "JSON nested past the recursion limit": b'{"version": 1, "id": "bad", "x": '
+    + b"[" * 100_000
+    + b"]" * 100_000
+    + b"}",
+}
+
+
+@pytest.mark.parametrize("contents", _UNREADABLE_FILES.values(), ids=_UNREADABLE_FILES.keys())
+def test_a_malformed_file_costs_only_itself(store, contents):
+    store.save(_record("good"))
+    (store.root / "bad.json").write_bytes(contents)
+
+    listing = store.list()
+
+    assert [record.id for record in listing] == ["good"]
+    assert any(
+        problem.startswith("bad.json") and problem.endswith("skipping it")
+        for problem in store.problems
+    )
+
+
+@pytest.mark.parametrize("field", ["created_at", "updated_at"])
+def test_a_time_too_large_for_a_float_reads_as_unknown(store, field):
+    store.save(_record("good"))
+    document = {"version": 1, "id": "big", field: int("1" + "0" * 400)}
+    (store.root / "big.json").write_text(json.dumps(document), encoding="utf-8")
+
+    listing = {record.id: record for record in store.list()}
+
+    assert set(listing) == {"good", "big"}
+    assert getattr(listing["big"], field) == 0.0
+
+
+def test_an_emoji_written_as_an_escaped_pair_still_reads(store):
+    (store.root).mkdir(parents=True, exist_ok=True)
+    (store.root / "emoji.json").write_text(
+        '{"version": 1, "id": "emoji", "name": "ship it \\ud83d\\ude80"}', encoding="utf-8"
+    )
+
+    [record] = store.list()
+
+    assert record.name == "ship it \U0001f680"
+    assert not store.problems
+
+
+def test_counts_too_large_to_be_real_read_as_unknown(store):
+    nines = int("9" * 4300)
+    document = {"version": 1, "id": "tok", "prompt_tokens": nines, "completion_tokens": nines}
+    (store.root).mkdir(parents=True, exist_ok=True)
+    (store.root / "tok.json").write_text(json.dumps(document), encoding="utf-8")
+
+    [record] = store.list()
+
+    assert (record.prompt_tokens, record.completion_tokens) == (0, 0)
+    json.dumps(record_payload(record), allow_nan=False)
+
+
+def test_a_file_name_that_is_not_utf8_is_named_safely(store):
+    store.save(_record("good"))
+    (store.root / os.fsdecode(b"\xff.json")).write_text("{not json", encoding="utf-8")
+
+    assert [record.id for record in store.list()] == ["good"]
+    [problem] = store.problems
+    problem.encode("utf-8")
+    assert problem.startswith("\\udcff.json")
+
+
+@pytest.mark.parametrize("field", ["id", "model"])
+def test_markup_in_a_stored_field_is_shown_as_text(store, field):
+    store.save(_record("good"))
+    document = {"version": 1, "id": "odd", "model": "m"} | {field: "[/x]"}
+    (store.root / "odd.json").write_text(json.dumps(document), encoding="utf-8")
+
+    console = Console(width=120, record=True)
+    console.print(session_table(store.list()))
+
+    assert "[/x]" in console.export_text()
+
+
+def test_listing_again_does_not_repeat_the_note(store):
+    store.save(_record("good"))
+    (store.root / "bad.json").write_bytes(_UNREADABLE_FILES["a turn that is not an object"])
+
+    store.list()
+    store.list()
+
+    assert len([p for p in store.problems if p.startswith("bad.json")]) == 1
+
+
+@pytest.mark.parametrize("contents", _UNREADABLE_FILES.values(), ids=_UNREADABLE_FILES.keys())
+def test_resuming_a_malformed_session_finds_nothing_rather_than_crashing(store, contents):
+    store.root.mkdir(parents=True, exist_ok=True)
+    (store.root / "bad.json").write_bytes(contents)
+
+    assert store.load("bad") is None
+    assert store.resolve("bad") is None
+    assert store.latest() is None
+    assert store.problems
 
 
 def test_a_session_from_a_newer_autose_is_refused_with_an_explanation(store):

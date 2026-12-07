@@ -4,8 +4,8 @@
     "in_scope": 532,
     "by_status": {
       "out-of-scope": 82,
-      "proved": 444,
-      "refuted": 67,
+      "proved": 445,
+      "refuted": 66,
       "unmodelled": 21
     },
     "settled_pct": 96.1,
@@ -188,8 +188,8 @@
       "out-of-scope": 2
     },
     "DR-026": {
-      "proved": 11,
-      "refuted": 4
+      "proved": 12,
+      "refuted": 3
     },
     "DR-027": {
       "refuted": 1,
@@ -2850,19 +2850,16 @@
       "id": "DR-026.c2",
       "dr": "DR-026",
       "kind": "safety",
-      "status": "refuted",
+      "status": "proved",
       "quote": "One file per session rather than one index, so a corrupt or unreadable session costs that session and nothing else — the listing skips it and reports why, rather than failing wholesale.",
       "python": [
         "logic.persistence.FileSessionStore.list",
         "logic.persistence.FileSessionStore._read"
       ],
-      "proved_by": [],
-      "refuted_by": [
-        {
-          "decl": "AutoSE.Outcome.one_bad_file_breaks_listing",
-          "issue": 11
-        }
+      "proved_by": [
+        "AutoSE.Outcome.corruption_costs_one"
       ],
+      "refuted_by": [],
       "reason": ""
     },
     {

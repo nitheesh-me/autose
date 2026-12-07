@@ -720,10 +720,12 @@ def session_table(records: tuple[SessionRecord, ...], *, current: str = "") -> R
             )
         table.add_row(
             Text(marker, style=THEME.success),
-            record.id,
+            # Text, not str: a str cell is Rich markup, and a hand-edited
+            # "[/x]" in an id or model would raise and hide every row (#11).
+            Text(record.id),
             _ago(record.updated_at),
             str(len(record.turns)),
-            record.model or "—",
+            Text(record.model or "—"),
             title,
         )
     return Group(

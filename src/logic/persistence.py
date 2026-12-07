@@ -561,9 +561,25 @@ class FileSessionStore:
         return self._root / f"{_safe_id(session_id)}.json"
 
     def _read(self, path: Path) -> SessionRecord | None:
+        """One stored session, or ``None`` with a note saying why it was skipped.
+
+        DR-026: a corrupt or unreadable session costs that session and nothing
+        else. So nothing a file holds may raise out of here (#11): not text that
+        is not UTF-8 (``UnicodeDecodeError`` is a ``ValueError``), not JSON
+        nested past the recursion limit, not a number too long for Python to
+        read (over 4300 digits), not a lone surrogate escape that nothing can
+        print, and not a record of the wrong shape
+        (``"turns": [1]``), which ``from_dict`` meets as an ``AttributeError``
+        or ``TypeError`` deep inside.
+        """
         try:
-            document = json.loads(path.read_text(encoding="utf-8"))
-        except (OSError, json.JSONDecodeError) as exc:
+            text = path.read_text(encoding="utf-8")
+            document = json.loads(text)
+            if "\\ud" in text.lower():
+                # A lone surrogate (`"\\udfff"`) decodes, but no page or terminal
+                # can write it out: check the escapes pair up (#11 review).
+                json.dumps(document, ensure_ascii=False).encode("utf-8")
+        except (OSError, ValueError, RecursionError) as exc:
             self._note(f"{path.name} could not be read ({exc}); skipping it")
             return None
         if not isinstance(document, dict):
@@ -573,6 +589,20 @@ class FileSessionStore:
             return SessionRecord.from_dict(document)
         except SessionStoreError as exc:
             self._note(f"{path.name}: {exc}")
+            return None
+        except (
+            AttributeError,
+            TypeError,
+            ValueError,
+            KeyError,
+            IndexError,
+            ArithmeticError,
+            RecursionError,
+        ) as exc:
+            self._note(
+                f"{path.name} is not a stored session this build can read "
+                f"({type(exc).__name__}: {exc}); skipping it"
+            )
             return None
 
     def _prune(self) -> None:
@@ -605,6 +635,14 @@ class FileSessionStore:
             return
 
     def _note(self, problem: str) -> None:
+        # Once each: listing again reads the same bad file again, and the
+        # dashboard lists on every refresh, so repeats would fill the list.
+        # A file name that is not UTF-8 comes back from the OS holding lone
+        # surrogates, in the name and in an OSError's message; no terminal or
+        # page can write those, so escape them (#11).
+        problem = problem.encode("utf-8", "backslashreplace").decode("utf-8")
+        if problem in self.problems:
+            return
         self.problems.append(problem)
         del self.problems[:-10]
 
@@ -683,12 +721,18 @@ def _list(value: Any) -> list[Any]:
     return value if isinstance(value, list) else []
 
 
+#: Past any real count. A bigger number is a hand edit, and two of them summed
+#: can pass the 4300 digits Python will write out, which stops a page loading.
+_INT_LIMIT = 2**63 - 1
+
+
 def _int(value: Any) -> int:
     try:
-        return int(value)
+        number = int(value)
     except (TypeError, ValueError, OverflowError):
         # OverflowError: JSON reads 1e999 as infinity, which has no int.
         return 0
+    return number if -_INT_LIMIT <= number <= _INT_LIMIT else 0
 
 
 def _float(value: Any) -> float:
@@ -696,6 +740,8 @@ def _float(value: Any) -> float:
     # but the page cannot: one such time in a payload stops it loading.
     try:
         number = float(value)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
+        # OverflowError: a whole number past float's range (309+ digits), as
+        # _int above and trace.py's _float already allow for (#11 review).
         return 0.0
     return number if math.isfinite(number) else 0.0
