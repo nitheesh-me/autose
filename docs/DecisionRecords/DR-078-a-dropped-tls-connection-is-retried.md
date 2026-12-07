@@ -3,7 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-11-20
 - **Decision owners:** AutoSE maintainers
-- **Scope:** which failures `OpenAICompatibleChatModel` (`src/logic/inference/openai_compatible.py`) treats as transient: `_is_connection_failure`, the new `_is_name_lookup_failure` and `_is_transient`, and the exceptions `stream` and `_post_once` catch. The backoff itself (`_TRANSIENT_RETRY_DELAYS`, about 15 minutes in all) and the rule that a read timeout is not retried are unchanged. `ollama_chat.py` and `catalog.py` are not changed. Fixes `docs/PROBLEMS.md` P16.
+- **Scope:** which failures `OpenAICompatibleChatModel` (`src/logic/inference/openai_compatible.py`) treats as transient: `_is_connection_failure`, the new `_is_name_lookup_failure` and `_is_transient`, and the exceptions `stream` and `_post_once` catch. The backoff itself (`_TRANSIENT_RETRY_DELAYS`, about 15 minutes in all) and the rule that a read timeout is not retried are unchanged. `ollama_chat.py` and `catalog.py` are not changed. Fixes `docs/PROBLEMS.md` P16. Amended for Ollama's client (#13).
 
 ## Context
 
@@ -32,6 +32,8 @@ Neither depends on the model. Any hosted endpoint over HTTPS can drop a TLS conn
 **A failed name lookup is retried only once the host has answered in this process.** The chat model remembers whether the endpoint has answered at least once (`_reached`, set when `urlopen` returns). After that, a host name that stops resolving is a network blip and is retried with the same backoff. Before that, it is most likely a typo in the configured address, and it fails at once. One flag decides it; no list of hosts or error strings is kept.
 
 `_is_transient` is the one place both paths ask "is this worth retrying?".
+
+**Amended (2026-12-07, #13):** Ollama's client (`OllamaChatModel`) now follows this record too. Its `stream` falls back to the retried non-streaming request on a dropped connection, a dropped TLS connection included, and records that the server has answered, as the OpenAI-compatible `stream` does. DR-079's amendment gives the details.
 
 ## Consequences
 
