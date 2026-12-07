@@ -80,7 +80,7 @@
     "functions_mirrored": 239,
     "mirrors_diff_tested": 249,
     "mirrors_total": 437,
-    "lean_theorems": 492,
+    "lean_theorems": 493,
     "sorry_free": true
   },
   "by_dr": {
@@ -3484,6 +3484,7 @@
         "logic.workflows.staged._recorded_changes"
       ],
       "proved_by": [
+        "AutoSE.Staged.spark_stopped_is_cancelled",
         "AutoSE.Staged.stopped_run_never_completes"
       ],
       "refuted_by": [],
@@ -3570,7 +3571,7 @@
       "dr": "DR-030",
       "kind": "safety",
       "status": "proved",
-      "quote": "once more before it reports a run as completed; `spark` checks it before it reports its answer as completed. A run the person stopped is never reported as completed",
+      "quote": "once more before it reports a run as completed; `spark` checks it before it reports how its run ended. A run the person stopped is never reported as completed",
       "python": [
         "logic.workflows.staged.StagedWorkflow.stream",
         "logic.workflows.staged.StagedWorkflow._repair_format",

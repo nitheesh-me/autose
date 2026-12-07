@@ -193,15 +193,20 @@ example :
 was asked for (#5). -/
 @[py_mirror "logic.workflows.spark.SparkWorkflow._outcome"]
 def sparkStopReason (agentReason : String) (cancel : Bool) : String :=
-  let r := if agentReason == "answered" then "completed" else agentReason
-  if r == "completed" && cancel then "cancelled" else r
+  if cancel then "cancelled" else if agentReason == "answered" then "completed" else agentReason
 
 /-- DR-030 for `spark`: a run the person stopped is never reported as completed. -/
 @[dr_claim "DR-030.c16"]
 theorem spark_stopped_never_completes (agentReason : String) :
     sparkStopReason agentReason true ≠ "completed" := by
-  unfold sparkStopReason
-  by_cases h : agentReason = "answered" <;> by_cases h' : agentReason = "completed" <;> simp [h, h']
+  simp [sparkStopReason]
+
+/-- DR-030.c10 for `spark`: a stop asked for during the run makes it `cancelled`, whatever the
+agent's own reason (a stall, an empty answer, a round cap). -/
+@[dr_claim "DR-030.c10"]
+theorem spark_stopped_is_cancelled (agentReason : String) :
+    sparkStopReason agentReason true = "cancelled" := by
+  simp [sparkStopReason]
 
 /-- DR-009: the cap is "how many times the verifying stage may send work back". With
 `max_validation_iterations: 1` it may send work back zero times. -/

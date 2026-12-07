@@ -167,10 +167,11 @@ class SparkWorkflow:
                 changes=changes,
             )
         stop_reason = "completed" if result.complete else result.stop_reason
-        if stop_reason == "completed" and request.cancel.requested:
-            # The stop came while the model wrote its answer, in a call that
-            # does not look at the token. The answer is kept, but a run the
-            # person stopped is never reported as completed (DR-030, #5).
+        if request.cancel.requested:
+            # The stop came during a call that does not look at the token (the
+            # answer, or the forced answer after a stall). What the model wrote
+            # is kept, but the run is reported as the stop it is, never as
+            # completed or as the agent's own reason (DR-030, #5).
             stop_reason = "cancelled"
         return WorkflowOutcome(
             tier=SPARK,

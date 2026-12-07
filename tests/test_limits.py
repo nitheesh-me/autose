@@ -517,6 +517,32 @@ def test_a_stop_during_a_spark_answer_is_not_a_success(workspace):
     assert not outcome.succeeded
 
 
+def test_a_stop_during_spark_s_unusable_forced_answer_is_a_stop(tmp_path):
+    """DR-030.c10: spark stalls, the stop lands during the forced answer, and
+    that answer comes back empty. The run is `cancelled`, not `stalled`."""
+    from logic.workflows.spark import SparkWorkflow
+
+    (tmp_path / "m.txt").write_text("x", encoding="utf-8")
+    token = CancelToken()
+    stalled = [
+        calls(tool_call("read_file", path="m.txt"), content="still looking")
+        for _ in range(_MAX_STALLED_ROUNDS + _MAX_IDENTICAL_READ_ONLY_CALLS + 2)
+    ]
+    model = _StopDuringToolFreeCall(stalled, token, tool_free_reply="")
+    request = WorkflowRequest(
+        prompt="what does this do?",
+        workspace=Workspace.at(tmp_path),
+        model=model,
+        events=RecordingEventSink(),
+        approval_gate=RecordingApprovalGate(default=True),
+        cancel=token,
+    )
+    outcome = SparkWorkflow().run(request)
+
+    assert any(sent["tools"] is None for sent in model.requests)
+    assert outcome.stop_reason == "cancelled"
+
+
 def test_a_stop_during_execute_s_format_repair_is_not_a_success(tmp_path):
     """DR-030.c10/c11 (#5): Execute is the last stage since DR-083, so nothing
     after it checked for a stop asked for during its repair."""

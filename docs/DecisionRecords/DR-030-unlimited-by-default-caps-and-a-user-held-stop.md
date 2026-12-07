@@ -111,8 +111,8 @@ tools once a stop is asked for, and the staged runner does not start a format
 repair. A reply that did arrive is the stage's output and is kept like any
 finished stage's. The staged runner checks the token before it retries a stage
 whose reply was unusable, and once more before it reports a run as completed;
-`spark` checks it before it reports its answer as completed. A run the person
-stopped is never reported as completed, and a stopped stage is not retried.
+`spark` checks it before it reports how its run ended. A run the person stopped
+is never reported as completed, and a stopped stage is not retried.
 
 Stopping unwinds through `logic.errors.RunCancelled` and produces a
 `stop_reason` of `"cancelled"` carrying the partial answer, the artifacts each
