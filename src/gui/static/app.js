@@ -425,6 +425,7 @@ function handleFrame(frame) {
         state.queue_held = Boolean(frame.held);
         state.queue_reopened = Boolean(frame.reopened);
         renderConversation();
+        renderStatus(); // the composer's hint says what a queued request waits for
       }
       renderRail();
       break;
@@ -1083,7 +1084,9 @@ function renderStatus() {
   dom.hint.textContent = state.running
     ? (stopping
       ? "Stopping after this step; what it produced is kept"
-      : "Enter queues it for after this run")
+      : state.queue_held
+        ? "Enter queues it behind the paused requests"
+        : "Enter queues it to start once this run succeeds")
     : "Enter starts · Shift+Enter for a new line";
   renderCardStop();
 }
@@ -3071,7 +3074,8 @@ async function submitPrompt() {
     const answer = await api("/api/prompt", { prompt: text, session: focusId(), queue: queueing });
     dom.prompt.value = "";
     autosize();
-    if (queueing) toast(queuedNote(answer && answer.held), "good");
+    // The answer, not the snapshot: a run that ended meanwhile starts this one.
+    if (answer && answer.queued) toast(queuedNote(answer.held), "good");
   } catch (error) {
     toast(String(error.message || error), "bad");
   }

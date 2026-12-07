@@ -1240,8 +1240,8 @@ class SessionBridge:
                 }
             if live.running:
                 raise BridgeError(
-                    "a run is already working in this session; queue this one to "
-                    "start when it ends",
+                    "a run is already working in this session; queue this one "
+                    "to wait in the session's queue",
                     status=409,
                 )
             live.running = True
