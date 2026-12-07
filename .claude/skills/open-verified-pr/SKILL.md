@@ -92,10 +92,18 @@ wrong and what changed, without reading the diff.
   (red, struck through), with the same claim box on top (see `~/autose-upload/pr-10/fit-flow.typ`).
 - Write `\#N` for an issue number inside a content block, or Typst reads it as code.
 - The template reads each quote as **Typst markup** (so Markdown backticks and `**` render).
-  Escape the characters markup gives a meaning to, or they vanish or break the build: write
-  `\\<`, `\\$`, `\\#`, `\\@`, and `\\_` or `\\*` when not paired, inside the quote string (a
-  placeholder such as `<requirement>` otherwise disappears without an error). The words stay
-  verbatim; only the escapes are added.
+  Outside backtick spans, escape the characters markup gives a meaning to, or they vanish or
+  break the build: write `\\<`, `\\$`, `\\#`, `\\@`, `\\~` (a bare `~` becomes a space),
+  `\\/\\/` for `//`, `\\/\\*` for `/*` and `\\*\\/` for `*/` (comment markers, which drop
+  the rest or break the build), `\\_` or `\\*` when not paired, and `\\]` for a `]` with no
+  `[` before it. A placeholder such as `<requirement>` otherwise disappears without an error.
+  **Inside a backtick span** the text is raw, so write it as it is (one exception: `drflow.typ`
+  turns `**` into `*` everywhere, so a span holding `**kwargs` loses a star): an escape there would
+  show its backslash. In both places the quote is a Typst string, so a `"` is written `\"` and a
+  `\` is written `\\\\` outside a span, `\\` inside one. Outside a span, Typst turns straight
+  quotes and apostrophes into curly ones; that is expected, not a change of words.
+  The words stay verbatim; only the escapes are added. Still compare the rendered quote with
+  the TOML when you look at the PNG.
 - Keep the source and the PNG in `~/autose-upload/pr-<issue>/`, named by the issue the PR fixes
   (as `pr-10/` for #10). Render with `typst compile X.typ X.png --ppi 170` there (the snap
   `typst` cannot use `/tmp`).
@@ -144,8 +152,9 @@ broken images until it is refreshed.
   as refuted.
 - A fixed finding, in the tests: remove the strict-xfail decorator so the repro becomes an
   ordinary regression test. In `tests/model/test_findings.py` that is `@finding("#N")`; in the
-  per-area files `tests/model/test_findings_<area>.py` it is `@finding(<n>)`, numbered within the
-  file, and the `REPORTS` entry for `<n>` stays as the record of where it was filed. Set the
+  per-area files `tests/model/test_findings_<area>.py` it is the file's own decorator, numbered
+  within the file: `@finding(<n>)` in most, `@providers_finding(<n>)` in the providers file. The
+  `REPORTS` entry for `<n>` stays as the record of where it was filed. Set the
   test's docstring to "CLAIM, fixed by nitheesh-me/autose#N — `<theorem>`".
 - Run `python3 scripts/trace.py` and `--check`, and commit the regenerated coverage.
 
