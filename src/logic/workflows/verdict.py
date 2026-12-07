@@ -35,14 +35,16 @@ _VERDICT_LINE = re.compile(
 )
 #: The stage slot: the first word after PASS/FAIL, as in ``VERDICT: FAIL plan — …``.
 #: Only that word names a stage (#2): a stage mentioned later, in the reason,
-#: is prose ("the test for the plan parser fails"). What a model puts around
-#: the slot is skipped: markdown, quotes, brackets (``FAIL `plan```,
-#: ``FAIL **plan**``, ``FAIL <plan>``, ``FAIL (plan)``), an arrow
-#: (``FAIL → plan``, ``FAIL -> plan``), a ``stage:`` label, a colon, comma or
-#: full stop. A lone dash is not skipped, because a dash starts the reason.
+#: is prose ("the test for the plan parser fails"). Whatever a model puts
+#: before the word is skipped, as long as it is not a word itself: markdown,
+#: quotes, brackets, arrows, dashes, colons (``FAIL **plan**``, ``FAIL “plan”``,
+#: ``FAIL → plan``, ``FAIL: plan``). So is a ``stage`` or ``target`` label
+#: (``FAIL **Stage:** plan``). The stage must be the whole word: ``plan_parser``
+#: and ``planning`` are not a stage. Closing marks right after it are part of
+#: the slot (``“plan”``, ``**plan**``); ``plan's`` keeps its ``'s``.
 _TARGET = re.compile(
-    r"^(?:->|=>|[\s:*_`\"'(\[<,.→])*(?:stage\s*[:=]?\s*)?"
-    r"(design|plan|execute)(?![a-z0-9])[*_`\"')\]>]*",
+    r"^\W*(?:(?:stage|target)\b\W*)?(design|plan|execute)(?!\w)"
+    r"(?:[*`\"')\]}>~“”‘’»›]+(?!\w))?",
     re.IGNORECASE,
 )
 #: Whether the validator's leftover text says anything (not just punctuation).
@@ -93,13 +95,16 @@ def derive_verdict(
     unmet = tuple(unverified_ids(requirements))
     claimed_pass, stated_target, stated_feedback = _read_verdict_line(report)
     target = _resolve_target(stated_target, available_targets)
+    if not _SAYS_SOMETHING.search(stated_feedback):
+        # Only punctuation left after the slot ("FAIL plan."): nothing said.
+        stated_feedback = ""
 
     if unmet:
         # DR-005: a claimed pass is not accepted at face value, and the
         # loopback names the unmet IDs whatever the line says (#1). The
         # validator's own words follow, as what it said, not as the reason.
         feedback = "These requirements are not verified: " + ", ".join(unmet) + "."
-        if _SAYS_SOMETHING.search(stated_feedback):
+        if stated_feedback:
             feedback += " The validator said: " + stated_feedback
         return Verdict(
             passed=False,
@@ -150,7 +155,7 @@ def _read_verdict_line(report: str) -> tuple[bool | None, str, str]:
     target_match = _TARGET.match(rest)
     target = target_match.group(1).lower() if target_match else ""
     feedback = rest[target_match.end() :] if target_match else rest
-    return passed, target, feedback.lstrip(" —–-:").strip()
+    return passed, target, feedback.lstrip(" —–-:.,;|").strip()
 
 
 def _resolve_target(stated: str, available: Sequence[str]) -> str:

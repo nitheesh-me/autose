@@ -136,14 +136,14 @@ def test_unmet_ids_with_no_words_are_the_whole_feedback():
     [
         "VERDICT: FAIL — the test for the plan parser fails",
         "VERDICT: FAIL — the design is fine, the code is not",
-        "VERDICT: FAIL - plan: says one thing, the code does another",
+        "VERDICT: FAIL plan_parser crashes on empty input",
         "VERDICT: FAIL the design step misses R2",
     ],
 )
 def test_a_stage_named_in_the_reason_is_not_the_target(line):
     verdict = derive_verdict(line, _reqs("Verified"))
     assert verdict.target == "execute"
-    assert verdict.feedback.split()[0] in {"the", "plan:"}
+    assert verdict.feedback.split()[0] in {"the", "plan_parser"}
 
 
 @pytest.mark.parametrize(
@@ -158,7 +158,12 @@ def test_a_stage_named_in_the_reason_is_not_the_target(line):
         "VERDICT: FAIL `plan` — the approach is wrong",
         'VERDICT: FAIL "plan" — the approach is wrong',
         "VERDICT: FAIL <plan> — the approach is wrong",
-        "VERDICT: FAIL _plan_ — the approach is wrong",
+        "VERDICT: FAIL “plan” — the approach is wrong",
+        "VERDICT: FAIL ~~plan~~ the approach is wrong",
+        "VERDICT: FAIL **Stage:** plan — the approach is wrong",
+        "VERDICT: FAIL target: plan — the approach is wrong",
+        "VERDICT: FAIL ⟶ plan — the approach is wrong",
+        "VERDICT: FAIL - plan: the approach is wrong",
         "VERDICT: FAIL → plan — the approach is wrong",
         "VERDICT: FAIL -> plan — the approach is wrong",
         "VERDICT: FAIL, plan: the approach is wrong",
@@ -171,10 +176,35 @@ def test_the_stage_slot_tolerates_punctuation_around_it(line):
     assert verdict.feedback == "the approach is wrong"
 
 
-def test_a_stage_word_inside_a_longer_word_is_not_the_slot():
-    verdict = derive_verdict("VERDICT: FAIL planning is off", _reqs("Verified"))
+@pytest.mark.parametrize(
+    "line", ["VERDICT: FAIL planning is off", "VERDICT: FAIL design_doc is missing"]
+)
+def test_a_stage_word_inside_a_longer_word_is_not_the_slot(line):
+    verdict = derive_verdict(line, _reqs("Verified"))
     assert verdict.target == "execute"
-    assert verdict.feedback == "planning is off"
+    assert verdict.feedback == line.removeprefix("VERDICT: FAIL ")
+
+
+def test_a_possessive_after_the_stage_keeps_its_s():
+    verdict = derive_verdict("VERDICT: FAIL plan's step 3 is wrong", _reqs("Verified"))
+    assert verdict.target == "plan"
+    assert verdict.feedback == "'s step 3 is wrong"
+
+
+def test_only_punctuation_after_the_stage_is_no_reason():
+    verdict = derive_verdict("VERDICT: FAIL plan.", _reqs("Verified"))
+    assert verdict.target == "plan"
+    assert verdict.feedback == "The validator rejected this attempt."
+    assert verdict.issues == ()
+
+
+def test_a_long_label_line_is_read_in_linear_time():
+    """A degenerate line must not stall the runner (review of #85)."""
+    import time
+
+    started = time.monotonic()
+    derive_verdict("VERDICT: FAIL stage" + " " * 50_000 + "x", _reqs("Verified"))
+    assert time.monotonic() - started < 1.0
 
 
 @pytest.mark.parametrize("line", ["VERDICT: FAIL execute.", "VERDICT: FAIL **", "VERDICT: FAIL → execute"])
