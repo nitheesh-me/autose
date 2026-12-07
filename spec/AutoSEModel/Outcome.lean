@@ -60,34 +60,37 @@ inductive RunEnd where
   `ProviderContextLengthError`, every network failure per DR-082): not caught by the
   workflows, so they reach `Session._run`. -/
   | inferenceError
-  /-- Any other exception. -/
+  /-- Any other `Exception`. -/
   | otherError
+  /-- A `BaseException` that is not an `Exception`: `KeyboardInterrupt` (a second ctrl-c in
+  the TUI, a second SIGINT headless) or the generator being closed. -/
+  | aborted
   deriving DecidableEq, Repr
 
-/-- `Session._run`: since #9 a `Turn` (holding the journal's changes) is recorded however the
-generator ended; an exception is recorded first and then raised again. -/
+/-- `Session._run`: since #9 a `Turn` (holding the journal's changes) is recorded for an
+outcome and for any `Exception`, which is then raised again. An abort is not recorded. -/
 @[py_mirror "logic.session.Session._run"]
 def recordsTurn : RunEnd → Bool
   | .outcome _ | .inferenceError | .otherError => true
+  | .aborted => false
 
-/-- The stop reason the recorded turn carries (`failure_stop_reason` for an exception). -/
+/-- The stop reason the recorded turn carries (`failure_stop_reason` for an exception);
+`none` when no turn is recorded. -/
 @[py_mirror "logic.session.failure_stop_reason"]
-def recordedStop : RunEnd → StopReason
-  | .outcome r => r
-  | .inferenceError => .inferenceFailed
-  | .otherError => .error
-
-theorem recordsTurn_always (e : RunEnd) : recordsTurn e = true := by
-  cases e <;> rfl
+def recordedStop : RunEnd → Option StopReason
+  | .outcome r => some r
+  | .inferenceError => some .inferenceFailed
+  | .otherError => some .error
+  | .aborted => none
 
 /-- DR-024.c14: a run that raised is recorded (with its journal), as `inference_failed` for a
 model call and `error` for anything else, and neither is a success. -/
 @[dr_claim "DR-024.c14"]
 theorem raised_run_recorded_as_failure :
     recordsTurn .inferenceError = true ∧ recordsTurn .otherError = true ∧
-    recordedStop .inferenceError = .inferenceFailed ∧ recordedStop .otherError = .error ∧
-    succeeded (recordedStop .inferenceError) = false ∧
-    succeeded (recordedStop .otherError) = false := by decide
+    recordedStop .inferenceError = some .inferenceFailed ∧
+    recordedStop .otherError = some .error ∧
+    succeeded .inferenceFailed = false ∧ succeeded .error = false := by decide
 
 /-- One run: whether it wrote anything, and how it ended. -/
 structure Run where
@@ -104,21 +107,33 @@ def recorded (runs : List Run) : List Run :=
 def lastChanging (turns : List Run) : Option Run :=
   turns.reverse.find? (·.wrote)
 
-/-- DR-024.c11: undo reverts the most recent turn that wrote — the most recent *run* that wrote,
-however it ended, since every run is recorded (#9). -/
+/-- DR-024.c11: undo reverts the most recent turn that wrote. Since #9 every run that was not
+aborted is a turn, however else it ended, so in a session with no abort `/undo` reverts the
+most recent *run* that wrote. -/
 @[dr_claim "DR-024.c11"]
-theorem undo_targets_most_recent_writer (runs : List Run) :
+theorem undo_targets_most_recent_writer (runs : List Run)
+    (h : ∀ r ∈ runs, r.ending ≠ .aborted) :
     lastChanging (recorded runs) = runs.reverse.find? (·.wrote) := by
-  have h : recorded runs = runs := by
+  have hr : recorded runs = runs := by
     unfold recorded
-    exact List.filter_eq_self.mpr (fun r _ => recordsTurn_always r.ending)
-  rw [h]; rfl
+    refine List.filter_eq_self.mpr (fun r hm => ?_)
+    have := h r hm
+    cases hc : r.ending with
+    | aborted => exact absurd hc this
+    | _ => rfl
+  rw [hr]; rfl
 
 /-- The #9 scenario: run 1 wrote and completed, run 2 wrote and then a model call failed.
 `/undo` reverts run 2, not run 1. -/
 theorem failed_run_is_the_undo_target :
     lastChanging (recorded [⟨true, .outcome .completed⟩, ⟨true, .inferenceError⟩]) =
       some ⟨true, .inferenceError⟩ := by decide
+
+/-- What #9 leaves open: an aborted run (a second ctrl-c) is still not recorded, so `/undo`
+after it reverts the run before. The TUI says so when it happens. -/
+theorem aborted_run_is_skipped :
+    lastChanging (recorded [⟨true, .outcome .completed⟩, ⟨true, .aborted⟩]) =
+      some ⟨true, .outcome .completed⟩ := by decide
 
 /-! ### Listing stored sessions -/
 

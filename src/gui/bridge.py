@@ -2307,6 +2307,7 @@ class SessionBridge:
         # Whether the queue may carry on afterwards: only after a turn that
         # ran to its end (DR-042).
         ended_cleanly = False
+        stream = None
         try:
             stream = session.stream(prompt, tier=tier)
             for chunk in stream:
@@ -2328,23 +2329,36 @@ class SessionBridge:
                 live,
                 {"kind": "failed", "title": "Not implemented yet", "message": str(exc)},
             )
-        except AutoSEError as exc:
-            self._publish_for(
-                live,
-                {"kind": "failed", "title": type(exc).__name__, "message": str(exc)},
-            )
         except Exception as exc:  # noqa: BLE001 - see below
-            # A turn that fails in an unforeseen way must reach the browser as
-            # a failed card, not vanish with the worker thread and leave the
-            # dashboard spinning forever.
-            self._publish_for(
-                live,
-                {
-                    "kind": "failed",
-                    "title": "Unexpected failure",
-                    "message": f"{type(exc).__name__}: {exc}",
-                },
-            )
+            failed = stream.turn if stream is not None else None
+            if failed is not None:
+                # #9: the run was recorded before the error came back up, so it
+                # is in the history: show it as that turn (what it changed, Undo),
+                # not as a second card the history does not know about.
+                self._publish_for(
+                    live,
+                    {
+                        "kind": "turn",
+                        "turn": turn_payload(failed, index=len(session.history) - 1),
+                    },
+                )
+            elif isinstance(exc, AutoSEError):
+                self._publish_for(
+                    live,
+                    {"kind": "failed", "title": type(exc).__name__, "message": str(exc)},
+                )
+            else:
+                # A turn that fails in an unforeseen way must reach the browser
+                # as a failed card, not vanish with the worker thread and leave
+                # the dashboard spinning forever.
+                self._publish_for(
+                    live,
+                    {
+                        "kind": "failed",
+                        "title": "Unexpected failure",
+                        "message": f"{type(exc).__name__}: {exc}",
+                    },
+                )
         finally:
             self._deny_pending(live, "the run ended before this call was answered")
             # DR-034/DR-035: how much of the model landed on the GPU at the

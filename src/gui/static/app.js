@@ -2196,7 +2196,8 @@ function failRun(id, title, message) {
         <div class="receipt-summary prose">${renderMarkdown(message)}</div>
         ${retryMarkup(run.prompt)}
       </div>`;
-    // Nothing landed in history, so the card has to be kept deliberately or
+    // Nothing landed in history (a run that fails once it has started is
+    // recorded and arrives as a turn instead, #9), so the card has to be kept or
     // the next repaint would erase the only account of what happened.
     seat.extras = seat.extras.concat([run.slip, run.node]);
     run.finishedAt = Date.now();
@@ -2995,7 +2996,7 @@ function followUpsTurn() {
   if (!state || state.running) return null;
   const seat = desk(focusId());
   if (seat.run) return null;
-  // A run that failed outright leaves a card but no turn, and the suggestions
+  // A run that failed before it started leaves a card but no turn, and the suggestions
   // of the run before it would answer the wrong run.
   if (seat.lastRun && seat.extras.includes(seat.lastRun.node)) return null;
   const history = state.history || [];

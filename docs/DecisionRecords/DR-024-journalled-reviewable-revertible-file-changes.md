@@ -114,7 +114,7 @@ halves, the object that can revert it is *reconstructible from the record*
 what lets `/undo` work after the run that produced it has ended, and what will
 let a persisted session (DR-026) restore the ability to undo.
 
-**Amended (2026-12-07, #9):** A run that ends in an exception, such as a model call that keeps failing after it has written files, is recorded as a turn too, with the changes its journal holds and a stop reason that is never a success: `inference_failed` for a model call, `error` for anything else. Only then is the exception raised again, so `/undo` reverts that run's writes, not the run before it.
+**Amended (2026-12-07, #9):** A run that ends in an exception, such as a model call that keeps failing after it has written files, is recorded as a turn too, with the changes its journal holds and a stop reason that is never a success: `inference_failed` for a model call, `error` for anything else. Only then is the exception raised again, so `/undo` reverts that run's writes, not the run before it. A run aborted outright (a second ctrl-c) is still not recorded, and the TUI says so when it happens.
 
 ### Gating edits is a workspace opt-in
 

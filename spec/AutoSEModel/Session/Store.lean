@@ -220,9 +220,11 @@ theorem persist_catches_everything (m : String) :
 @[py_mirror "logic.session.Session._record"]
 def finishTurn : AutoSE.Outcome.RunEnd → Bool × Bool
   | .outcome _ | .inferenceError | .otherError => (true, true)
+  | .aborted => (false, false)
 
 /-- DR-026.c1: every turn that is recorded is written to disk straight after (`_record` ends
-with `persist()`). Since #9 a run that raises is recorded too, so it is saved as well. -/
+with `persist()`). Since #9 a run that raises an `Exception` is recorded too, so it is saved
+as well; an aborted run records nothing. -/
 @[dr_claim "DR-026.c1"]
 theorem every_turn_saved (e : AutoSE.Outcome.RunEnd) :
     (finishTurn e).1 = true → (finishTurn e).2 = true := by
