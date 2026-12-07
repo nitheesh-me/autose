@@ -425,6 +425,7 @@ function handleFrame(frame) {
         state.queue_held = Boolean(frame.held);
         state.queue_reopened = Boolean(frame.reopened);
         renderConversation();
+        renderStatus(); // the composer's hint says what a queued request waits for
       }
       renderRail();
       break;
@@ -1083,7 +1084,9 @@ function renderStatus() {
   dom.hint.textContent = state.running
     ? (stopping
       ? "Stopping after this step; what it produced is kept"
-      : "Enter queues it for after this run")
+      : state.queue_held
+        ? "Enter queues it behind the paused requests"
+        : "Enter queues it to start once this run succeeds")
     : "Enter starts · Shift+Enter for a new line";
   renderCardStop();
 }
@@ -1499,7 +1502,7 @@ function queueNode() {
         <span class="queue-note">${escapeHtml(queueHeldNote(state.queue_reopened))}</span>
         <button type="button" class="primary-button small" data-queue="resume">Resume</button></div>`
     : `<div class="queue-head"><span class="queue-title">Up next</span>
-        <span class="queue-note">They start one after another when this run ends.</span></div>`;
+        <span class="queue-note">They start one after another as each run finishes; one that fails or is stopped pauses them.</span></div>`;
   const items = queue
     .map(
       (item, index) =>
@@ -3047,6 +3050,14 @@ if (followUpsBox) {
 
 /* ---------- actions ---------- */
 
+// What a request queued behind a working run waits for (DR-042): the run, unless
+// it fails or is stopped; or, when the queue is already paused, Resume.
+function queuedNote(held) {
+  return held
+    ? "Queued behind the paused requests: it starts when you resume them."
+    : "Queued. Starts after the current run, unless that run fails or is stopped.";
+}
+
 async function submitPrompt() {
   const text = dom.prompt.value.trim();
   if (!text) {
@@ -3055,15 +3066,16 @@ async function submitPrompt() {
     dom.prompt.focus();
     return;
   }
-  // DR-042: while the session works, a request is queued for when it ends
-  // rather than refused.
+  // DR-042: while the session works, a request is queued rather than refused;
+  // it starts once that run succeeds, or waits for Resume (see queuedNote).
   const queueing = Boolean(state && state.running);
   dom.send.disabled = true;
   try {
-    await api("/api/prompt", { prompt: text, session: focusId(), queue: queueing });
+    const answer = await api("/api/prompt", { prompt: text, session: focusId(), queue: queueing });
     dom.prompt.value = "";
     autosize();
-    if (queueing) toast("Queued. Starts after the current run.", "good");
+    // The answer, not the snapshot: a run that ended meanwhile starts this one.
+    if (answer && answer.queued) toast(queuedNote(answer.held), "good");
   } catch (error) {
     toast(String(error.message || error), "bad");
   }

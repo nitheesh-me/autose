@@ -1203,7 +1203,9 @@ class SessionBridge:
         """Start a turn on a worker thread. Returns as soon as it is running.
 
         With *queue*, a prompt for a session that is already working waits in
-        that session's queue and starts when the running turn ends (DR-042).
+        that session's queue. It starts when the running turn succeeds; after a
+        turn that failed or was stopped, or behind a queue already paused, it
+        waits for Resume (DR-042). The answer's "held" says which.
 
         *unattended* is for the automation runner only (DR-047). A prompt a
         person sends — even into a session a schedule opened — is attended,
@@ -1230,11 +1232,18 @@ class SessionBridge:
                 live.queue.append(item)
                 _keep_queue(live)
                 self._publish_for(live, {"kind": "queue", **live.queue_payload()})
-                return {"queued": True, "id": item["id"], "session": live.id}
+                # "held": the queue was already paused, so this waits for Resume
+                # rather than for the run now working (DR-042).
+                return {
+                    "queued": True,
+                    "id": item["id"],
+                    "session": live.id,
+                    "held": live.queue_held,
+                }
             if live.running:
                 raise BridgeError(
-                    "a run is already working in this session; queue this one to "
-                    "start when it ends",
+                    "a run is already working in this session; queue this one "
+                    "to wait in the session's queue",
                     status=409,
                 )
             live.running = True
@@ -2305,7 +2314,8 @@ class SessionBridge:
         """Run one turn to completion on this thread, narrating as it goes."""
         session = live.session
         # Whether the queue may carry on afterwards: only after a turn that
-        # ran to its end (DR-042).
+        # succeeded. A stopped turn means "wait", and running the next request
+        # after a failed one would compound it (DR-042, #12).
         ended_cleanly = False
         stream = None
         try:
@@ -2315,7 +2325,7 @@ class SessionBridge:
                     live.answer.append(chunk)
                     self._publish_for(live, {"kind": "answer", "text": chunk})
             turn = stream.turn
-            ended_cleanly = turn is not None and turn.stop_reason != "cancelled"
+            ended_cleanly = turn is not None and turn.succeeded
             if turn is not None:
                 self._publish_for(
                     live,
