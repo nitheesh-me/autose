@@ -200,7 +200,7 @@ None.
 
 ## Notes on existing mirrors
 
-- `AutoSE.Tools.record` (`spec/AutoSEModel/Tools.lean`) mirrors `ChangeJournal.record` for
-  held snapshots only and without the tracked-files cap; `AutoSE.Session.Journal.record` is the
-  full mirror (restorable flag, reason, cap, dict order). The two agree where they overlap.
+- `AutoSE.Session.Journal.record` is the only mirror of `ChangeJournal.record` (restorable
+  flag, reason, cap, dict order, and since #14 the `edited_outside` mark). A second, partial
+  mirror in `Tools.lean` was removed with the #14 fix, together with its differential test.
 - `AutoSE.Outcome.listAll` is unchanged; the Session model does not depend on it.

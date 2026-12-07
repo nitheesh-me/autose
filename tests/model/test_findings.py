@@ -75,9 +75,8 @@ def test_overlapping_old_str_is_ambiguous(tmp_path):
     assert (tmp_path / "a.txt").read_text() == "}\n}\n}"
 
 
-@finding("#14")
 def test_undo_never_overwrites_a_mid_turn_edit(tmp_path):
-    """DR-024.c7 — `AutoSE.Tools.coalescing_hides_user_edit`."""
+    """DR-024.c7, fixed by nitheesh-me/autose#14 — `AutoSE.Session.Journal.mid_turn_edit_not_overwritten`."""
     path = tmp_path / "u.txt"
     path.write_text("X")
     journal = ChangeJournal(Workspace(tmp_path))
@@ -90,8 +89,10 @@ def test_undo_never_overwrites_a_mid_turn_edit(tmp_path):
     observed("u.txt", "Y")
     path.write_text("U")  # the person edits the file while the turn runs
     observed("u.txt", "Z")
-    journal.revert()
-    assert path.read_text() == "U"
+    report = journal.revert()
+    # Undo leaves the file as the turn ended instead of putting X back over the edit.
+    assert report.restored == () and len(report.skipped) == 1
+    assert path.read_text() == "Z"
 
 
 @finding("#13")

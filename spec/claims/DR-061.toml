@@ -66,3 +66,11 @@ kind = "safety"
 scope = "model"
 reason = ""
 python = ["gui.bridge.SessionBridge.undo", "gui.bridge.SessionBridge.undo_file", "gui.bridge.SessionBridge._require_nothing_running"]
+
+[[claim]]
+id = "DR-061.c9"
+quote = "A change that something else edited between two of its run's writes (DR-024) is refused too, with a reason that says so, even when the file still holds what the run wrote."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.session.Session.undo_file", "logic.common.changes.ChangeJournal._revert_one"]

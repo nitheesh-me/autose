@@ -17,8 +17,6 @@ from hypothesis import given, settings  # noqa: E402
 from hypothesis import strategies as st  # noqa: E402
 
 from logic.common.allowances import _pattern_from  # noqa: E402
-from logic.common.changes import ChangeJournal  # noqa: E402
-from logic.common.workspace import Workspace  # noqa: E402
 from logic.errors import MalformedToolCallError, ProviderContextLengthError  # noqa: E402
 from logic.inference.ollama_chat import OllamaChatModel  # noqa: E402
 from logic.inference.openai_compatible import OpenAICompatibleChatModel  # noqa: E402
@@ -107,26 +105,6 @@ def test_pattern_from(model, words):
                                                                     max_size=4))
 def test_count(model, content, old):
     assert model("count", content=content, old=old) == content.count(old)
-
-
-CONTENTS = st.sampled_from(["X", "Y", "U", "Z"])
-
-
-@mirrors("logic.common.changes.ChangeJournal.record")
-@SETTINGS
-@given(steps=st.lists(st.tuples(CONTENTS, CONTENTS), min_size=1, max_size=5))
-def test_journal_record(model, tmp_path_factory, steps):
-    root = tmp_path_factory.mktemp("ws")
-    journal = ChangeJournal(Workspace(root))
-    for before, after in steps:
-        journal.record("f.txt", before=before.encode(), after=after.encode())
-    held = journal.changes
-    lean = model("record", steps=[list(s) for s in steps])
-    if lean is None:
-        assert held == ()
-    else:
-        assert [(c.before, c.after) for c in held] == [
-            (lean["before"].encode(), lean["after"].encode())]
 
 
 HINTS = st.lists(st.sampled_from(["exceed", "context", "token", "length", "maximum", "num_ctx",

@@ -68,39 +68,4 @@ theorem overlapping_match_accepted :
     acceptedAsUnique "}\n}\n}".toList "}\n}".toList = true ∧
     occurrences "}\n}\n}".toList "}\n}".toList = [0, 2] := by decide +kernel
 
-/-! ## Undo journal coalescing -/
-
-abbrev Content := String
-
-structure Change where
-  before : Content
-  after : Content
-  deriving DecidableEq, Repr
-
-/-- `ChangeJournal.record` for one path (restorable snapshots): keep the original `before`,
-take the newest `after`; drop the entry when it returns to where it started. -/
-@[py_mirror "logic.common.changes.ChangeJournal.record"]
-def record (existing : Option Change) (before after : Content) : Option Change :=
-  match existing with
-  | none => if before == after then none else some ⟨before, after⟩
-  | some e => if e.before == after then none else some ⟨e.before, after⟩
-
-/-- `_revert_one`: restore `before` only if the file still holds `after`. -/
-def revert (c : Change) (current : Content) : Option Content :=
-  if current == c.after then some c.before else none
-
-/-- DR-024: undo "verifies before it writes": it never overwrites content it did not write. -/
-@[dr_claim "DR-024.c6"]
-theorem revert_only_own_content (c : Change) (current : Content) (r : Content)
-    (h : revert c current = some r) : current = c.after := by
-  simp only [revert] at h; split at h <;> simp_all
-
-/-- …but coalescing never compares the new `before` with the held `after`. Within one turn the
-agent writes X→Y, the person edits Y→U, the agent edits U→Z: the journal holds X→Z, and undo
-restores X, destroying the person's edit U without noticing it. -/
-@[dr_refutes "DR-024.c7" 14]
-theorem coalescing_hides_user_edit :
-    let j := record (record none "X" "Y") "U" "Z"
-    j = some ⟨"X", "Z"⟩ ∧ (j.bind (revert · "Z")) = some "X" := by decide
-
 end AutoSE.Tools

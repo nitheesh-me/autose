@@ -1,11 +1,11 @@
 {
   "summary": {
-    "claims": 553,
-    "in_scope": 477,
+    "claims": 555,
+    "in_scope": 479,
     "by_status": {
       "out-of-scope": 76,
-      "proved": 390,
-      "refuted": 69,
+      "proved": 393,
+      "refuted": 68,
       "unmodelled": 18
     },
     "settled_pct": 96.2,
@@ -76,7 +76,7 @@
     "functions_mirrored": 229,
     "mirrors_diff_tested": 224,
     "mirrors_total": 413,
-    "lean_theorems": 448,
+    "lean_theorems": 449,
     "sorry_free": true
   },
   "by_dr": {
@@ -174,8 +174,8 @@
       "unmodelled": 1
     },
     "DR-024": {
-      "proved": 8,
-      "refuted": 4
+      "proved": 10,
+      "refuted": 3
     },
     "DR-025": {
       "proved": 5,
@@ -320,7 +320,7 @@
       "out-of-scope": 5
     },
     "DR-061": {
-      "proved": 8
+      "proved": 9
     },
     "DR-062": {
       "proved": 13,
@@ -2557,7 +2557,7 @@
         "logic.common.changes.ChangeJournal._revert_one"
       ],
       "proved_by": [
-        "AutoSE.Tools.revert_only_own_content"
+        "AutoSE.Session.Journal.revert_only_own_content"
       ],
       "refuted_by": [],
       "reason": ""
@@ -2566,19 +2566,17 @@
       "id": "DR-024.c7",
       "dr": "DR-024",
       "kind": "safety",
-      "status": "refuted",
+      "status": "proved",
       "quote": "If they differ, the file has been touched by someone else — the user, a formatter, a later turn — and it is **skipped and reported**, never overwritten.",
       "python": [
         "logic.common.changes.ChangeJournal._revert_one",
-        "logic.common.changes.RevertReport"
+        "logic.common.changes.RevertReport",
+        "logic.common.changes.ChangeJournal.record"
       ],
-      "proved_by": [],
-      "refuted_by": [
-        {
-          "decl": "AutoSE.Tools.coalescing_hides_user_edit",
-          "issue": 14
-        }
+      "proved_by": [
+        "AutoSE.Session.Journal.mid_turn_edit_not_overwritten"
       ],
+      "refuted_by": [],
       "reason": ""
     },
     {
@@ -2666,6 +2664,22 @@
           "issue": 51
         }
       ],
+      "reason": ""
+    },
+    {
+      "id": "DR-024.c13",
+      "dr": "DR-024",
+      "kind": "safety",
+      "status": "proved",
+      "quote": "If a file tool finds a file no longer holding what the journal last recorded for it, something else changed it in between, and undo skips that file and says why, since putting back what it said when the turn started would also discard that change.",
+      "python": [
+        "logic.common.changes.ChangeJournal.record",
+        "logic.common.changes.ChangeJournal._revert_one"
+      ],
+      "proved_by": [
+        "AutoSE.Session.Journal.mid_turn_edit_not_overwritten"
+      ],
+      "refuted_by": [],
       "reason": ""
     },
     {
@@ -7258,6 +7272,22 @@
       "reason": ""
     },
     {
+      "id": "DR-061.c9",
+      "dr": "DR-061",
+      "kind": "safety",
+      "status": "proved",
+      "quote": "A change that something else edited between two of its run's writes (DR-024) is refused too, with a reason that says so, even when the file still holds what the run wrote.",
+      "python": [
+        "logic.session.Session.undo_file",
+        "logic.common.changes.ChangeJournal._revert_one"
+      ],
+      "proved_by": [
+        "AutoSE.Session.Journal.undo_one_file_refuses_marked"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
       "id": "DR-062.c1",
       "dr": "DR-062",
       "kind": "bound",
@@ -10286,8 +10316,7 @@
       "python": "logic.common.changes.ChangeJournal.record",
       "status": "mirrored+diff-tested",
       "lean": [
-        "AutoSE.Session.Journal.record",
-        "AutoSE.Tools.record"
+        "AutoSE.Session.Journal.record"
       ]
     },
     {
