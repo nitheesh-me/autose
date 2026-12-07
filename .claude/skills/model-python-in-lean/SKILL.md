@@ -33,7 +33,8 @@ derives coverage from both.
 6. **Add a differential test** in `tests/model/test_differential.py`. Add an `autose-model`
    case in `spec/Main.lean`, then a Hypothesis test decorated `@mirrors("logic....")`.
 7. **Add a strict-xfail repro** for each refutation, in the area's
-   `tests/model/test_findings_<area>.py` (or `tests/model/test_findings.py` for the first clusters), then
+   `tests/model/test_findings_<area>.py`, with an entry in its `REPORTS` table
+   (`tests/model/test_findings.py` only holds the first clusters' repros; add none there), then
    file it (see the `file-verified-issue` skill).
 8. Regenerate and check:
 
