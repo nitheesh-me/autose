@@ -566,7 +566,8 @@ class FileSessionStore:
         DR-026: a corrupt or unreadable session costs that session and nothing
         else. So nothing a file holds may raise out of here (#11): not text that
         is not UTF-8 (``UnicodeDecodeError`` is a ``ValueError``), not JSON
-        nested past the recursion limit, and not a record of the wrong shape
+        nested past the recursion limit, not a number too long for Python to
+        read (over 4300 digits), and not a record of the wrong shape
         (``"turns": [1]``), which ``from_dict`` meets as an ``AttributeError``
         or ``TypeError`` deep inside.
         """
@@ -589,6 +590,7 @@ class FileSessionStore:
             ValueError,
             KeyError,
             IndexError,
+            ArithmeticError,
             RecursionError,
         ) as exc:
             self._note(
@@ -722,6 +724,8 @@ def _float(value: Any) -> float:
     # but the page cannot: one such time in a payload stops it loading.
     try:
         number = float(value)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
+        # OverflowError: a whole number past float's range (309+ digits), as
+        # _int above and trace.py's _float already allow for (#11 review).
         return 0.0
     return number if math.isfinite(number) else 0.0

@@ -143,6 +143,7 @@ inductive Stored where
   | unreadableJson        -- `json.JSONDecodeError`
   | notText               -- not UTF-8: `UnicodeDecodeError`, a `ValueError` (found with #11)
   | tooDeep               -- JSON nested past the recursion limit: `RecursionError` (found with #11)
+  | tooLong               -- a number over 4300 digits: `ValueError` from `json` (found with #11)
   | notAnObject           -- `isinstance(document, dict)` fails
   | badField              -- `SessionStoreError` from `from_dict`
   | wrongShape            -- e.g. `"turns": [1]`: `AttributeError`/`TypeError` inside `from_dict`
@@ -173,7 +174,7 @@ theorem corruption_costs_one (fs : List Stored) :
     | none => simp [h] at ih
     | some rs =>
       simp only [h, Option.map_some] at ih
-      cases f <;> simp_all [readOne, List.filter_cons]
+      cases f <;> simp_all [readOne]
 
 /-- The #11 witness, now read: two good files and one of the wrong shape list as two. -/
 theorem one_bad_file_costs_only_itself :

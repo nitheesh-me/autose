@@ -184,6 +184,9 @@ _UNREADABLE_FILES = {
     ).encode(),
     "verbatim that is a number": json.dumps({"version": 1, "id": "bad", "verbatim": 5}).encode(),
     "bytes that are not UTF-8": b'{"version": 1, "id": "\xff"}',
+    "a number too long to read (5000 digits)": b'{"version": 1, "id": "bad", "x": '
+    + b"9" * 5000
+    + b"}",
     "JSON nested past the recursion limit": b'{"version": 1, "id": "bad", "x": '
     + b"[" * 100_000
     + b"]" * 100_000
@@ -203,6 +206,18 @@ def test_a_malformed_file_costs_only_itself(store, contents):
         problem.startswith("bad.json") and problem.endswith("skipping it")
         for problem in store.problems
     )
+
+
+@pytest.mark.parametrize("field", ["created_at", "updated_at"])
+def test_a_time_too_large_for_a_float_reads_as_unknown(store, field):
+    store.save(_record("good"))
+    document = {"version": 1, "id": "big", field: int("1" + "0" * 400)}
+    (store.root / "big.json").write_text(json.dumps(document), encoding="utf-8")
+
+    listing = {record.id: record for record in store.list()}
+
+    assert set(listing) == {"good", "big"}
+    assert getattr(listing["big"], field) == 0.0
 
 
 def test_listing_again_does_not_repeat_the_note(store):
