@@ -30,8 +30,9 @@ description: Use when filing or updating a GitHub issue (or discussion) on nithe
    The snap `typst` cannot read or write `/tmp`. **Open the PNG and look at it** before uploading:
    text in a content block that starts with `#` (an issue number) must be written `\#`.
 4. If the bug shows in any UI (TUI, web dashboard, headless output), an **annotated screenshot
-   of the real app** showing it. See "Screenshots" in the `open-verified-pr` skill. If it has no
-   visible effect, say so in one line.
+   of the real app** showing it. See "Screenshots" in the `open-verified-pr` skill. Code that no
+   shipped path reaches still counts as visible: show it the way that section says. If it has
+   no visible effect on any screen, say so in one line.
 5. **Run the reproduction exactly as it will appear in the issue** and paste its real output.
    Never post a snippet or an output comment you have not run.
 6. Commit and push `verified-se`, so permalinks resolve.
