@@ -3,7 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-11-20
 - **Decision owners:** AutoSE maintainers
-- **Scope:** which failures `OpenAICompatibleChatModel` (`src/logic/inference/openai_compatible.py`) treats as transient, and which exceptions `stream` and `_post_once` catch: `_is_connection_failure`, the new `_is_network_change` and `_NETWORK_CHANGED_ERRNOS`, and `_is_transient`. Extends DR-078; the backoff (`_TRANSIENT_RETRY_DELAYS`) and the rule that a read timeout is not retried are unchanged. `ollama_chat.py` and `catalog.py` are not changed. Fixes the two open items of `docs/PROBLEMS.md` P16.
+- **Scope:** which failures `OpenAICompatibleChatModel` (`src/logic/inference/openai_compatible.py`) treats as transient, and which exceptions `stream` and `_post_once` catch: `_is_connection_failure`, the new `_is_network_change` and `_NETWORK_CHANGED_ERRNOS`, and `_is_transient`. Extends DR-078; the backoff (`_TRANSIENT_RETRY_DELAYS`) and the rule that a read timeout is not retried are unchanged. `ollama_chat.py` and `catalog.py` are not changed. Fixes the two open items of `docs/PROBLEMS.md` P16. Amended for HTTP protocol errors (#42).
 
 ## Context
 
@@ -30,6 +30,8 @@ Neither depends on the model. Both are the network under AutoSE: a hosted endpoi
 **The machine's network changing is retried once the host has answered in this process.** `_NETWORK_CHANGED_ERRNOS` holds `EADDRNOTAVAIL`, `ENETDOWN`, `ENETRESET` and `EHOSTDOWN`, the errors that say this machine's own network changed rather than that the endpoint refused. `_is_network_change` recognises them raw or as a `URLError`'s reason. `_is_transient` treats them exactly as DR-078 treats a lost name lookup: retried after the endpoint has answered at least once (`_reached`), raised at once before that, when a wrong address is the likelier cause.
 
 **No network error escapes as a crash.** `stream` and `_post_once` now catch any `OSError` (of which `URLError`, `TimeoutError`, `ConnectionError` and `ssl.SSLError` are all kinds) and send it through the same classification. What is transient is retried; anything else becomes `InferenceTimeoutError` with the usual "could not reach the inference backend" message. The run then ends the way any failed run ends: an `error` line, the turn's `finally` stopping what it started, a non-zero exit.
+
+**Amended (2026-12-07, #42):** An HTTP protocol error (`http.client.HTTPException`, which is not an `OSError`) goes through the same classification. A body cut short (`IncompleteRead`: the server closed the connection before sending all it announced) is a dropped connection and is retried like a reset. Any other, such as a `BadStatusLine`, becomes `InferenceTimeoutError`. A stream that meets a protocol error of either kind still falls back to the retried non-streaming request, as it did before, so a one-off protocol error does not end the run.
 
 ## Consequences
 

@@ -735,6 +735,7 @@ def build_os(e: dict, wrapped: bool) -> BaseException:
     return urllib.error.URLError(exc) if wrapped else exc
 
 
+@mirrors("logic.inference.openai_compatible._unwrap")
 @mirrors("logic.inference.openai_compatible._is_connection_failure")
 @mirrors("logic.inference.openai_compatible._is_name_lookup_failure")
 @mirrors("logic.inference.openai_compatible._is_network_change")
@@ -755,15 +756,19 @@ def test_providers_classify_os(model, e, wrapped, reached):
 
 HINTS = st.lists(st.sampled_from(["context", "token", "exceed", "rate limit", "nope"]),
                  max_size=2)
+#: An `http.client.HTTPException` that is not an `OSError`: a body cut short (`IncompleteRead`,
+#: `dropped`) or another, such as `BadStatusLine`, with its text.
+PROTOCOL = st.builds(lambda d, m: {"kind": "protocol", "dropped": d, "msg": m},
+                     st.booleans(), st.sampled_from(MESSAGES))
 FAILURE_OPEN = st.one_of(
     st.builds(lambda c, h: {"kind": "http", "code": c, "hints": h},
               st.sampled_from([400, 401, 413, 422, 429, 500, 502, 503, 504]), HINTS),
     st.builds(lambda e, w: {"kind": "os", "e": e, "wrapped": w}, os_errors(), st.booleans()),
-    st.just({"kind": "protocol"}),
+    PROTOCOL,
 )
 FAILURE_READ = st.one_of(
     st.builds(lambda e: {"kind": "os", "e": e, "wrapped": False}, os_errors()),
-    st.just({"kind": "protocol"}),
+    PROTOCOL,
     st.just({"kind": "bad_json"}),
 )
 ATTEMPT = st.one_of(
@@ -802,7 +807,9 @@ def _failure_exc(f: dict) -> BaseException:
         return urllib.error.HTTPError("http://x", f["code"], "", {}, io.BytesIO(body))  # type: ignore[arg-type]
     if f["kind"] == "os":
         return build_os(f["e"], f["wrapped"])
-    return http.client.IncompleteRead(b"ab", 10)
+    if f["dropped"]:
+        return http.client.IncompleteRead(b"ab", 10)
+    return http.client.BadStatusLine(f["msg"])
 
 
 def _network(attempts: list[dict]):
@@ -816,8 +823,6 @@ def _network(attempts: list[dict]):
             return _Response()
         f = a["failure"]
         if a["phase"] == "open":
-            if f["kind"] == "protocol":
-                raise http.client.BadStatusLine("garbage")
             raise _failure_exc(f)
         if f["kind"] == "bad_json":
             return _Response(body=b"not json", lines=[b"data: not json\n"])

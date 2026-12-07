@@ -1,11 +1,11 @@
 {
   "summary": {
-    "claims": 607,
-    "in_scope": 526,
+    "claims": 611,
+    "in_scope": 529,
     "by_status": {
-      "out-of-scope": 81,
-      "proved": 429,
-      "refuted": 76,
+      "out-of-scope": 82,
+      "proved": 436,
+      "refuted": 72,
       "unmodelled": 21
     },
     "settled_pct": 96.0,
@@ -78,9 +78,9 @@
     ],
     "functions_in_modelled_modules": 609,
     "functions_mirrored": 239,
-    "mirrors_diff_tested": 249,
-    "mirrors_total": 437,
-    "lean_theorems": 493,
+    "mirrors_diff_tested": 250,
+    "mirrors_total": 438,
+    "lean_theorems": 496,
     "sorry_free": true
   },
   "by_dr": {
@@ -377,18 +377,16 @@
       "proved": 7
     },
     "DR-078": {
-      "proved": 4,
-      "refuted": 2,
+      "proved": 6,
       "out-of-scope": 1
     },
     "DR-079": {
-      "refuted": 2,
-      "proved": 4,
-      "out-of-scope": 1
+      "proved": 6,
+      "out-of-scope": 2,
+      "refuted": 1
     },
     "DR-082": {
-      "proved": 7,
-      "refuted": 1
+      "proved": 10
     },
     "DR-083": {
       "proved": 9
@@ -8798,37 +8796,31 @@
       "id": "DR-078.c2",
       "dr": "DR-078",
       "kind": "safety",
-      "status": "refuted",
+      "status": "proved",
       "quote": "`ssl.SSLEOFError`, raw or as a `URLError`'s `.reason`, is matched by type in `_is_connection_failure`, with the message (\"EOF occurred in violation of protocol\") as a text fallback the way the existing checks have one.",
       "python": [
         "logic.inference.openai_compatible._is_connection_failure"
       ],
-      "proved_by": [],
-      "refuted_by": [
-        {
-          "decl": "AutoSE.Providers.Network.raw_ssl_eof_not_a_connection_failure",
-          "issue": 41
-        }
+      "proved_by": [
+        "AutoSE.Providers.Network.ssl_eof_is_a_connection_failure"
       ],
+      "refuted_by": [],
       "reason": ""
     },
     {
       "id": "DR-078.c3",
       "dr": "DR-078",
       "kind": "liveness",
-      "status": "refuted",
+      "status": "proved",
       "quote": "`stream` and `_post_once` now also catch `ssl.SSLError` and `ConnectionError`, so a drop while reading the body reaches the same classification instead of escaping unwrapped. A dropped stream then falls back to the retried non-streaming request, as a reset one already did.",
       "python": [
         "logic.inference.openai_compatible.OpenAICompatibleChatModel.stream",
         "logic.inference.openai_compatible.OpenAICompatibleChatModel._post_once"
       ],
-      "proved_by": [],
-      "refuted_by": [
-        {
-          "decl": "AutoSE.Providers.Network.dropped_tls_stream_does_not_fall_back",
-          "issue": 41
-        }
+      "proved_by": [
+        "AutoSE.Providers.Network.dropped_tls_stream_falls_back"
       ],
+      "refuted_by": [],
       "reason": ""
     },
     {
@@ -8894,18 +8886,16 @@
       "id": "DR-079.c1",
       "dr": "DR-079",
       "kind": "safety",
-      "status": "refuted",
+      "status": "proved",
       "quote": "A rate limit (429), an authentication failure (401, 403) or a server error (5xx) is never one, whatever its message says.",
       "python": [
-        "logic.inference.openai_compatible.OpenAICompatibleChatModel._raise_for_http_error"
+        "logic.inference.openai_compatible.OpenAICompatibleChatModel._raise_for_http_error",
+        "logic.inference.ollama_chat.OllamaChatModel._raise_for_http_error"
       ],
-      "proved_by": [],
-      "refuted_by": [
-        {
-          "decl": "AutoSE.Retry.ollama_rate_limit_is_overflow",
-          "issue": 13
-        }
+      "proved_by": [
+        "AutoSE.Retry.rate_limit_auth_server_never_overflow"
       ],
+      "refuted_by": [],
       "reason": ""
     },
     {
@@ -8999,6 +8989,33 @@
         }
       ],
       "reason": ""
+    },
+    {
+      "id": "DR-079.c8",
+      "dr": "DR-079",
+      "kind": "safety",
+      "status": "proved",
+      "quote": "It reads its context hints only on a refused request (400, 413, 422).",
+      "python": [
+        "logic.inference.ollama_chat.OllamaChatModel._raise_for_http_error",
+        "logic.inference.ollama_chat._raise_for_error_text"
+      ],
+      "proved_by": [
+        "AutoSE.Retry.ollama_overflow_only_on_refusal"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-079.c9",
+      "dr": "DR-079",
+      "kind": "liveness",
+      "status": "out-of-scope",
+      "quote": "Its `stream` handles a failure as the OpenAI-compatible `stream` does: a transient status, a dropped connection or an HTTP protocol error falls back to the retried non-streaming request, and any other network error ends the run with `InferenceTimeoutError`.",
+      "python": [],
+      "proved_by": [],
+      "refuted_by": [],
+      "reason": "Ollama's NDJSON stream is not in the model; tests/test_ollama_chat_errors.py checks each case against the shared handling the model proves for the OpenAI-compatible stream (DR-078, DR-082)."
     },
     {
       "id": "DR-082.c1",
@@ -9114,20 +9131,49 @@
       "id": "DR-082.c8",
       "dr": "DR-082",
       "kind": "liveness",
-      "status": "refuted",
+      "status": "proved",
       "quote": "No network error escapes as a crash.",
       "python": [
         "logic.inference.openai_compatible.OpenAICompatibleChatModel._post_once",
         "logic.inference.openai_compatible.OpenAICompatibleChatModel.stream",
         "tui.headless.run_headless"
       ],
-      "proved_by": [],
-      "refuted_by": [
-        {
-          "decl": "AutoSE.Providers.Network.protocol_error_escapes",
-          "issue": 42
-        }
+      "proved_by": [
+        "AutoSE.Providers.Network.no_network_error_escapes"
       ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-082.c9",
+      "dr": "DR-082",
+      "kind": "liveness",
+      "status": "proved",
+      "quote": "A body cut short (`IncompleteRead`: the server closed the connection before sending all it announced) is a dropped connection and is retried like a reset. Any other, such as a `BadStatusLine`, becomes `InferenceTimeoutError`.",
+      "python": [
+        "logic.inference.openai_compatible._is_connection_failure",
+        "logic.inference.openai_compatible.OpenAICompatibleChatModel._post_once",
+        "logic.inference.openai_compatible.OpenAICompatibleChatModel.stream"
+      ],
+      "proved_by": [
+        "AutoSE.Providers.Network.protocol_errors_classified"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-082.c10",
+      "dr": "DR-082",
+      "kind": "liveness",
+      "status": "proved",
+      "quote": "A stream that meets a protocol error of either kind still falls back to the retried non-streaming request, as it did before, so a one-off protocol error does not end the run.",
+      "python": [
+        "logic.inference.openai_compatible.OpenAICompatibleChatModel.stream"
+      ],
+      "proved_by": [
+        "AutoSE.Providers.Network.stream_protocol_error_falls_back"
+      ],
+      "refuted_by": [],
       "reason": ""
     },
     {
@@ -14579,6 +14625,13 @@
       "python": "logic.inference.openai_compatible._reasoning_of",
       "lean": [
         "AutoSE.AgentLoop.reasoningOf"
+      ],
+      "status": "mirrored+diff-tested"
+    },
+    {
+      "python": "logic.inference.openai_compatible._unwrap",
+      "lean": [
+        "AutoSE.Providers.Network.reasonOf"
       ],
       "status": "mirrored+diff-tested"
     },

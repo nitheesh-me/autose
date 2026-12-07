@@ -29,14 +29,16 @@ def classifyOpenAI (code : Nat) (body : List String) : Classified :=
     .contextOverflow
   else .other
 
-/-- Ollama's override: every status, tool-call hints first, then context hints
-(`"context", "num_ctx", "too long", "exceed"`). -/
+/-- Ollama's override: tool-call hints first, at any status (DR-039); then, only for a refused
+request (`_CONTEXT_ERROR_CODES`), the context hints (`"context", "num_ctx", "too long",
+"exceed"`) (#13). -/
 @[py_mirror "logic.inference.ollama_chat.OllamaChatModel._raise_for_http_error"
   "logic.inference.ollama_chat._raise_for_error_text"]
-def classifyOllama (_code : Nat) (body : List String) : Classified :=
+def classifyOllama (code : Nat) (body : List String) : Classified :=
   if contains body ["xml syntax error", "tool call", "parsing tool", "parse tool"] then
     .malformedToolCall
-  else if contains body ["context", "num_ctx", "too long", "exceed"] then .contextOverflow
+  else if code ∈ contextCodes ∧ contains body ["context", "num_ctx", "too long", "exceed"] then
+    .contextOverflow
   else .other
 
 /-- DR-079 holds for the OpenAI-compatible client: a 429 is never a context overflow. -/
@@ -46,12 +48,32 @@ theorem openai_429_not_overflow (body : List String) : classifyOpenAI 429 body �
 /-- A 413 "tokens per minute" rate limit (Groq's wording) still reads as an overflow. -/
 theorem openai_tpm_413_is_overflow : classifyOpenAI 413 ["token"] = .contextOverflow := by decide
 
-/-- …but not for Ollama: a 429 or 503 "rate limit exceeded" is read as a context overflow and
-ends the run. -/
-@[dr_refutes "DR-079.c1" 13]
-theorem ollama_rate_limit_is_overflow :
-    classifyOllama 429 ["exceed"] = .contextOverflow ∧
-    classifyOllama 503 ["exceed"] = .contextOverflow ∧
-    classifyOpenAI 429 ["exceed"] = .other := by decide
+/-- DR-079 for both clients, the OpenAI-compatible one and Ollama's (which `ollama` and
+`ollama-cloud` use): a rate limit, an authentication failure or a server error is never a context
+overflow, whatever its body says. (Before #13, Ollama read a 429 "rate limit exceeded" as one.) -/
+@[dr_claim "DR-079.c1"]
+theorem rate_limit_auth_server_never_overflow (code : Nat) (body : List String)
+    (h : code = 429 ∨ code = 401 ∨ code = 403 ∨ (500 ≤ code ∧ code < 600)) :
+    classifyOpenAI code body ≠ .contextOverflow ∧ classifyOllama code body ≠ .contextOverflow := by
+  have hc : code ∉ contextCodes := by simp [contextCodes]; omega
+  constructor
+  · simp [classifyOpenAI, hc]
+  · unfold classifyOllama; split <;> simp_all
+
+/-- Ollama reads its context hints only on a refused request (#13). -/
+@[dr_claim "DR-079.c8"]
+theorem ollama_overflow_only_on_refusal (code : Nat) (body : List String)
+    (h : classifyOllama code body = .contextOverflow) : code ∈ contextCodes := by
+  unfold classifyOllama at h; split at h
+  · cases h
+  · split at h
+    · rename_i hc; exact hc.1
+    · cases h
+
+/-- A refused request whose body names the context is still an overflow on Ollama. -/
+theorem ollama_refusal_still_overflow :
+    classifyOllama 400 ["exceed"] = .contextOverflow ∧
+    classifyOllama 429 ["exceed"] = .other ∧
+    classifyOllama 500 ["tool call"] = .malformedToolCall := by decide
 
 end AutoSE.Retry

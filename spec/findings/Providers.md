@@ -6,7 +6,9 @@ switching), DR-078, DR-079 and DR-082 (retrying a failed request). Lean is in
 `tests/model/test_differential_providers.py`, and the strict-xfail repros are in
 `tests/model/test_findings_providers.py`. Every repro uses fakes: no socket is opened.
 
-## Providers-1: a TLS connection dropped mid-response is neither retried nor falls back
+## Providers-1: a TLS connection dropped mid-response is neither retried nor falls back, #41 (fixed)
+
+- Fixed by #41's PR: the three classifiers read `_unwrap(exc)`, a `URLError`'s reason or else the exception itself. The refutations below are now the proofs `ssl_eof_is_a_connection_failure` and `dropped_tls_stream_falls_back`; the tests are kept as regression tests.
 
 - Claims: DR-078.c2: "`ssl.SSLEOFError`, raw or as a `URLError`'s `.reason`, is matched by type in `_is_connection_failure`, with the message (\"EOF occurred in violation of protocol\") as a text fallback the way the existing checks have one." DR-078.c3: "… A dropped stream then falls back to the retried non-streaming request, as a reset one already did."
 - Code: `src/logic/inference/openai_compatible.py:146`. `reason = getattr(exc, "reason", exc)` is meant to unwrap a `URLError`, but every `ssl.SSLError` the `ssl` module raises has a `.reason` attribute of its own: the OpenSSL reason code, a string such as `"UNEXPECTED_EOF_WHILE_READING"`. For a raw `SSLEOFError` (one raised while the body is read, which `urlopen` does not wrap), `reason` is that string. It is not an `SSLEOFError`, and its text does not hold "eof occurred in violation of protocol", so the drop is classified as not transient. The same applies at `:163` and `:169`. The unit tests construct `ssl.SSLEOFError(...)` by hand; a hand-built one has no `.reason`, which is why they pass.
@@ -31,7 +33,9 @@ switching), DR-078, DR-079 and DR-082 (retrying a failed request). Lean is in
 - security: no
 - Fix: unwrap only a `URLError`: `reason = exc.reason if isinstance(exc, urllib.error.URLError) else exc` in all three classifiers. Add a test that uses a real `SSLEOFError` (the `MemoryBIO` trick above) or sets `.reason` on a hand-built one.
 
-## Providers-2: `IncompleteRead` and `BadStatusLine` escape as a traceback
+## Providers-2: `IncompleteRead` and `BadStatusLine` escape as a traceback, #42 (fixed)
+
+- Fixed by #42's PR: `_post_once` and `stream` catch `http.client.HTTPException` with `OSError`, and `IncompleteRead` is a dropped connection. The refutation below is now the proof `no_network_error_escapes` (DR-082.c8), with `protocol_errors_classified` (DR-082.c9); the test is kept as a regression test.
 
 - Claim (added): DR-082.c8: "No network error escapes as a crash."
 - Code: `src/logic/inference/openai_compatible.py:399`. `_post_once` catches `HTTPError`, `OSError` and `JSONDecodeError`. `http.client.IncompleteRead` (the server closed the connection before sending the body its `Content-Length` announced) and `http.client.BadStatusLine` (a garbled status line, which `urlopen` does not wrap) are `HTTPException`s, not `OSError`s. `stream` (`:289`) catches them, but only to fall back to `complete`, which goes through the same `_post_once`. They reach `run_headless`, which catches only `AutoSEError` and `KeyboardInterrupt`, so the run ends with a traceback and no `error` line.
@@ -145,7 +149,7 @@ switching), DR-078, DR-079 and DR-082 (retrying a failed request). Lean is in
 
 ## Observations (not tied to a claim)
 
-- **The Ollama path has neither retry nor a catch-all** (related to #13, not refiled). `OllamaChatModel.stream` (`src/logic/inference/ollama_chat.py:124-128`) catches only `HTTPError`, `URLError` and `TimeoutError`; a raw `ConnectionResetError` or `ssl.SSLEOFError` while reading the body escapes as a traceback (repro: `('builtins.ConnectionResetError', 1)`, `('ssl.SSLEOFError', 1)`), and it never sets `_reached`. DR-078.c7 and DR-079.c6 ("`ollama_chat.py` is not changed") are out of scope, so this is recorded here, next to #13.
+- **The Ollama path had neither retry nor a catch-all** (related to #13, not refiled; fixed with #13). Before that fix, `OllamaChatModel.stream` caught only `HTTPError`, `URLError` and `TimeoutError`; a raw `ConnectionResetError` or `ssl.SSLEOFError` while reading the body escaped as a traceback (repro: `('builtins.ConnectionResetError', 1)`, `('ssl.SSLEOFError', 1)`), and it never set `_reached`. It now handles failures as the OpenAI-compatible `stream` does and sets `_reached` (DR-078, DR-079 and DR-082 amendments; `tests/test_ollama_chat_errors.py`).
 - `_reached` is set only when `urlopen` returns, so an endpoint that has answered with an HTTP error (a 502 from a proxy, a 401) still counts as never reached, and a later lost name lookup fails at once.
 - DR-021.c5's figures ("30 vs 40 tool rounds, 3600s vs 7200s") are no longer the defaults: DR-030 made every tier bound unlimited. The claim is proved for what it is about, separate `craft:` and `forge:` sections.
 - `reserved_output_for` with `reserved_output_max: -1` (DR-030's "no limit") returns `reserved_output_min`, and with an unknown window returns `-1`. DR-015.c4 holds for the documented floor ≤ ceiling; the `-1` reading is DR-030's to decide.

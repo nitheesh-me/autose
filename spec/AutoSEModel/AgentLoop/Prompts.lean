@@ -178,10 +178,11 @@ theorem parse_error_recognised (code : Nat) (body : List String) :
     (Retry.contains body ["xml syntax error", "tool call", "parsing tool", "parse tool"] = true →
       Retry.classifyOllama code body = .malformedToolCall) ∧
     (Retry.contains body ["xml syntax error", "tool call", "parsing tool", "parse tool"] = false →
+      code ∈ Retry.contextCodes →
       Retry.contains body ["context", "num_ctx", "too long", "exceed"] = true →
       Retry.classifyOllama code body = .contextOverflow) ∧
     Retry.classifyOllama 200 ["xml syntax error"] = .malformedToolCall := by
-  refine ⟨fun h => by simp [Retry.classifyOllama, h], fun h h' => by
-    simp [Retry.classifyOllama, h, h'], by decide⟩
+  refine ⟨fun h => by simp [Retry.classifyOllama, h], fun h hc h' => by
+    simp [Retry.classifyOllama, h, hc, h'], by decide⟩
 
 end AutoSE.AgentLoop
