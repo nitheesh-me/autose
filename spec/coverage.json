@@ -1,10 +1,10 @@
 {
   "summary": {
-    "claims": 612,
-    "in_scope": 530,
+    "claims": 613,
+    "in_scope": 531,
     "by_status": {
       "out-of-scope": 82,
-      "proved": 438,
+      "proved": 439,
       "refuted": 71,
       "unmodelled": 21
     },
@@ -80,7 +80,7 @@
     "functions_mirrored": 239,
     "mirrors_diff_tested": 253,
     "mirrors_total": 439,
-    "lean_theorems": 497,
+    "lean_theorems": 498,
     "sorry_free": true
   },
   "by_dr": {
@@ -201,7 +201,7 @@
       "unmodelled": 1
     },
     "DR-030": {
-      "proved": 14,
+      "proved": 15,
       "unmodelled": 1,
       "out-of-scope": 1
     },
@@ -3594,6 +3594,22 @@
       "proved_by": [
         "AutoSE.Staged.spark_stopped_never_completes",
         "AutoSE.Staged.stopped_run_never_completes"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-030.c17",
+      "dr": "DR-030",
+      "kind": "bound",
+      "status": "proved",
+      "quote": "The classifier's `max_history_messages` is a third such count: `0` sends no history at all, since a classification needs only the request, and `-1` sends the whole history.",
+      "python": [
+        "logic.classifier.TaskClassifier.__init__",
+        "logic.classifier.TaskClassifier.classify"
+      ],
+      "proved_by": [
+        "AutoSE.Session.Limits.classifier_history_follows_setting"
       ],
       "refuted_by": [],
       "reason": ""
@@ -10854,7 +10870,8 @@
       "python": "logic.classifier.TaskClassifier.classify",
       "status": "mirrored",
       "lean": [
-        "AutoSE.Pipeline.Classifier.classify"
+        "AutoSE.Pipeline.Classifier.classify",
+        "AutoSE.Session.Limits.classifierHistory"
       ]
     },
     {

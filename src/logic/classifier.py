@@ -119,7 +119,7 @@ class TaskClassifier:
             reserved_output_tokens=self._max_output_tokens,
         )
         self._reasoning_effort = tuning.reasoning_effort or None
-        # DR-030: -1 sends the whole history; 0 is taken literally and sends none.
+        # DR-030 (amended for #10): -1 sends the whole history; 0 sends none.
         self._max_history_messages = count_limit(
             tuning.max_history_messages, minimum=0
         )

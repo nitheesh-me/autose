@@ -227,4 +227,27 @@ theorem sigint_still_emits_result :
     presses false 1 = [.askedToStop] ∧
     headlessEnd (.turn "cancelled" false) = ("result", 1) := by decide
 
+/-- The history the classifier sends: `TaskClassifier.__init__` normalises the setting with
+`count_limit(value, minimum=0)`, and `classify` sends all of it when unlimited, none for `0`,
+else the last `n`. -/
+@[py_mirror "logic.classifier.TaskClassifier.classify"]
+def classifierHistory {α : Type} (setting : Int) (history : List α) : List α :=
+  match countLimit (some setting) 0 with
+  | none => history
+  | some n => if n = 0 then [] else history.drop (history.length - n.toNat)
+
+/-- DR-030.c17: `0` sends no history, `-1` (any negative) sends all of it, and a positive `n`
+sends the last `min n (length)` messages. -/
+@[dr_claim "DR-030.c17"]
+theorem classifier_history_follows_setting {α : Type} (history : List α) (n : Int) :
+    classifierHistory 0 history = [] ∧
+    (n < 0 → classifierHistory n history = history) ∧
+    (n > 0 → classifierHistory n history = history.drop (history.length - n.toNat)) := by
+  refine ⟨by simp [classifierHistory, countLimit], fun h => ?_, fun h => ?_⟩
+  · simp [classifierHistory, countLimit, h]
+  · have h1 : ¬ n < 0 := by omega
+    have h2 : n ≠ 0 := by omega
+    have h3 : max 0 n = n := by omega
+    simp [classifierHistory, countLimit, h1, h2, h3]
+
 end AutoSE.Session.Limits

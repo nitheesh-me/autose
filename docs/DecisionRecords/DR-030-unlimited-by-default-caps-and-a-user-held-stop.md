@@ -60,6 +60,9 @@ budget, it is a run that could never start) and clamped up to the minimum for a
 Session memory's two counts, `max_history_exchanges` and `max_summary_chars`,
 are the exception: their minimum is zero, since a session that remembers no
 exchange still works, and only leaving them unset picks the default.
+**Amended (2026-12-07, #10):** The classifier's `max_history_messages` is a third
+such count: `0` sends no history at all, since a classification needs only the
+request, and `-1` sends the whole history.
 
 ### 2. The caps that decide *how long AutoSE works* default to unlimited
 
