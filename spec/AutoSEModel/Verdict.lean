@@ -5,9 +5,11 @@ The requirements ledger and the derived verdict: `src/logic/requirements.py`
 
 Text is abstracted to the level the code's regexes actually decide on:
 * a ledger item is `(id, description, status)`;
-* the rest of a `VERDICT:` line is a list of words. `_TARGET` is `\b(design|plan|execute)\b`, so
-  the first word that *is* one of those names (case-insensitively) is the target, and the
-  feedback is everything after it. A word such as `execution` is not a target word.
+* the rest of a `VERDICT:` line is a list of words. `_TARGET` is anchored to the stage slot
+  (#2): only the *first* word can name a stage (case-insensitively; the punctuation and markdown
+  `_TARGET` skips around it is below this abstraction). The feedback is everything after it, or
+  the whole rest when the first word is not a stage. A word such as `execution` is not a target
+  word.
 -/
 import AutoSEModel.Trace
 
@@ -56,10 +58,11 @@ def targetWord (w : Word) : Option Stage :=
 @[py_mirror "logic.workflows.verdict._read_verdict_line"]
 def readVerdictLine : Option (Bool × List Word) → Option Bool × Option Stage × List Word
   | none => (none, none, [])
-  | some (passed, rest) =>
-    match rest.findIdx? (fun w => (targetWord w).isSome) with
-    | none => (some passed, none, rest)
-    | some i => (some passed, targetWord rest[i]!, rest.drop (i + 1))
+  | some (passed, []) => (some passed, none, [])
+  | some (passed, w :: ws) =>
+    match targetWord w with
+    | some s => (some passed, some s, ws)
+    | none => (some passed, none, w :: ws)
 
 /-- `_resolve_target`: the stated stage if the workflow has it, else `execute` if present,
 else the first available stage. -/
@@ -70,11 +73,11 @@ def resolveTarget (stated : Option Stage) (available : List Stage) : Stage :=
               else if Stage.execute ∈ available then .execute else available.headD .execute
   | none => if Stage.execute ∈ available then .execute else available.headD .execute
 
-/-- The parts of `Verdict` the runner acts on. Feedback is either the validator's own words
-or the runner's generated message naming the unmet IDs. -/
+/-- The parts of `Verdict` the runner acts on. Feedback is the validator's own words, or (with
+anything unmet) the runner's message naming the unmet IDs, followed by what the validator said. -/
 inductive Feedback where
   | stated (words : List Word)
-  | unmetIds (ids : List String)
+  | unmetIds (ids : List String) (said : List Word)
   | rejected
   | noVerdictLine
   deriving DecidableEq, Repr
@@ -99,8 +102,8 @@ def deriveVerdict (line : Option (Bool × List Word)) (rs : List Req)
     { passed, target, feedback := fb, unmet := if passed then [] else unmet,
       overridden := over, uncheckedOnly := unchecked }
   if !unmet.isEmpty then
-    -- `feedback = stated_feedback or "These requirements are not verified: ..."`
-    mk false (if said.isEmpty then .unmetIds unmet else .stated said)
+    -- `"These requirements are not verified: <ids>." + " The validator said: <words>"`
+    mk false (.unmetIds unmet said)
       (claimed == some true)
       ((rs.filter (·.status != .verified)).all (·.status == .unverified))
   else match claimed with
@@ -139,29 +142,39 @@ theorem pass_iff (line : Option (Bool × List Word)) (rs : List Req) (av : List 
     rcases (readVerdictLine line) with ⟨c, s, w⟩
     rcases c with _ | _ | _ <;> simp
 
-/-! ### Refuted claims (witnesses on the model of the code as written) -/
+/-- DR-005.c3 / DR-017.c8: with anything unmet, the loopback's feedback names exactly the unmet
+IDs, whatever the verdict line says (#1). -/
+@[dr_claim "DR-005.c3" "DR-017.c8"]
+theorem unmet_feedback_names_ids (line : Option (Bool × List Word)) (rs : List Req)
+    (av : List Stage) (h : unverifiedIds rs ≠ []) :
+    ∃ said, (deriveVerdict line rs av).feedback = .unmetIds (unverifiedIds rs) said := by
+  simp only [deriveVerdict]
+  cases hu : unverifiedIds rs with
+  | nil => exact absurd hu h
+  | cons _ _ => simp
+
+/-- DR-017.c13: the stage comes from the `<stage>` slot of `VERDICT: FAIL <stage> — <reason>`
+and nowhere else (#2): a stage word in the reason never becomes the target. -/
+@[dr_claim "DR-017.c13"]
+theorem target_from_slot_only (passed : Bool) (ws : List Word) :
+    (readVerdictLine (some (passed, ws))).2.1 = ws.head?.bind targetWord := by
+  cases ws with
+  | nil => rfl
+  | cons w ws => cases h : targetWord w <;> simp [readVerdictLine, h]
 
 /-- The plan's R2 failed, but the validator wrote `VERDICT: PASS — all good`. -/
 def ledgerR2Failed : List Req :=
   [⟨"R1", "divide() raises ValueError on zero", .verified⟩,
    ⟨"R2", "a test covers the zero case", .failed⟩]
 
-/-- DR-005: a refused pass loops back "with the specific unmet requirement IDs surfaced as
-feedback". The validator's own words replace the IDs: the loopback says "all good" and never
-names R2. -/
-@[dr_refutes "DR-005.c3" "DR-017.c8" 1]
-theorem claimed_pass_text_hides_unmet :
-    let v := deriveVerdict (some (true, ["all", "good"])) ledgerR2Failed
-    v.passed = false ∧ v.overridden = true ∧ v.feedback = .stated ["all", "good"] ∧
-    v.unmet = ["R2"] := by decide +kernel
-
-/-- DR-017: the loopback goes to the stage the validator names. Any target word anywhere in
-the line is taken as the target, so prose that mentions "the plan" in passing sends the run
-back to Plan. -/
-@[dr_refutes "DR-017.c13" 2]
-theorem prose_word_picks_target :
+/-- The two issue scenarios, after the fix. -/
+theorem issue_examples :
+    (deriveVerdict (some (true, ["all", "good"])) ledgerR2Failed).feedback =
+      .unmetIds ["R2"] ["all", "good"] ∧
     (deriveVerdict (some (false, ["the", "test", "for", "the", "plan", "parser", "fails"]))
-      ledgerR2Failed).target = .plan := by decide +kernel
+      ledgerR2Failed).target = .execute := by decide +kernel
+
+/-! ### Refuted claims (witnesses on the model of the code as written) -/
 
 /-- DR-017: a requested stage the workflow lacks "is routed to the earliest stage that exists".
 In craft (`plan, execute`), `design` is routed to Execute, not Plan. -/

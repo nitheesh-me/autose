@@ -75,8 +75,11 @@ def test_derive_verdict(model, ledger, line, available):
         if isinstance(feedback, dict) and "stated" in feedback:
             assert " ".join(feedback["stated"]) == py.feedback
         elif isinstance(feedback, dict):
-            assert py.feedback == "These requirements are not verified: " + ", ".join(
-                feedback["unmet_ids"])
+            expected = "These requirements are not verified: " + ", ".join(
+                feedback["unmet_ids"]) + "."
+            if feedback["said"]:
+                expected += " The validator said: " + " ".join(feedback["said"])
+            assert py.feedback == expected
         elif feedback == "rejected":
             assert py.feedback == "The validator rejected this attempt."
         else:

@@ -103,3 +103,61 @@ def test_any_observed_failure_is_not_unchecked_only():
         "VERDICT: FAIL execute", _reqs("Failed", "Unverified", "Verified")
     )
     assert not verdict.unchecked_only
+
+
+# -- #1: the unmet IDs lead the feedback whatever the line says ---------------
+
+
+def test_a_claimed_pass_with_words_still_names_the_unmet_ids():
+    """#1: "VERDICT: PASS — all good" used to become the whole feedback."""
+    verdict = derive_verdict("VERDICT: PASS — all good", _reqs("Verified", "Failed"))
+    assert verdict.feedback == (
+        "These requirements are not verified: R2. The validator said: all good"
+    )
+
+
+def test_an_explicit_failure_with_unmet_ids_keeps_both():
+    verdict = derive_verdict("VERDICT: FAIL execute — R2 crashes", _reqs("Verified", "Failed"))
+    assert verdict.feedback == (
+        "These requirements are not verified: R2. The validator said: R2 crashes"
+    )
+
+
+def test_unmet_ids_with_no_words_are_the_whole_feedback():
+    verdict = derive_verdict("VERDICT: FAIL execute", _reqs("Failed", "Unverified"))
+    assert verdict.feedback == "These requirements are not verified: R1, R2."
+
+
+# -- #2: the stage is read from its slot only ---------------------------------
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "VERDICT: FAIL — the test for the plan parser fails",
+        "VERDICT: FAIL — the design is fine, the code is not",
+        "VERDICT: FAIL - plan: says one thing, the code does another",
+        "VERDICT: FAIL the design step misses R2",
+    ],
+)
+def test_a_stage_named_in_the_reason_is_not_the_target(line):
+    verdict = derive_verdict(line, _reqs("Verified"))
+    assert verdict.target == "execute"
+    assert verdict.feedback.split()[0] in {"the", "plan:"}
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "VERDICT: FAIL plan — the approach is wrong",
+        "VERDICT: FAIL: plan — the approach is wrong",
+        "VERDICT: FAIL (plan) the approach is wrong",
+        "VERDICT: FAIL [plan] — the approach is wrong",
+        "VERDICT: FAIL **plan** — the approach is wrong",
+        "VERDICT: FAIL Plan — the approach is wrong",
+    ],
+)
+def test_the_stage_slot_tolerates_punctuation_around_it(line):
+    verdict = derive_verdict(line, _reqs("Verified"))
+    assert verdict.target == "plan"
+    assert verdict.feedback == "the approach is wrong"

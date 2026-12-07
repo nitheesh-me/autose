@@ -249,8 +249,9 @@ theorem explicit_fail_honoured (words : List Word) (rs : List Req) (av : List St
   · rfl
   · exfalso
     have h2 := ((pass_iff (some (false, words)) rs av).mp hp).2
-    simp only [readVerdictLine] at h2
-    split at h2 <;> simp at h2
+    cases words with
+    | nil => simp [readVerdictLine] at h2
+    | cons w ws => cases hw : targetWord w <;> simp [readVerdictLine, hw] at h2
 
 /-! ## DR-009 -/
 

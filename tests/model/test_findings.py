@@ -32,17 +32,15 @@ LEDGER = [Requirement("R1", "divide() raises ValueError on zero", "Verified"),
           Requirement("R2", "a test covers the zero case", "Failed")]
 
 
-@finding("#1")
 def test_refused_pass_names_unmet_ids():
-    """DR-005.c3 / DR-017.c8 — `AutoSE.claimed_pass_text_hides_unmet`."""
+    """DR-005.c3 / DR-017.c8, fixed by nitheesh-me/autose#1 — `AutoSE.unmet_feedback_names_ids`."""
     verdict = derive_verdict("VERDICT: PASS — all good", LEDGER, available_targets=("plan", "execute"))
     assert not verdict.passed
     assert "R2" in verdict.feedback
 
 
-@finding("#2")
 def test_stage_is_read_from_its_slot_only():
-    """DR-017.c13 — `AutoSE.prose_word_picks_target`."""
+    """DR-017.c13, fixed by nitheesh-me/autose#2 — `AutoSE.target_from_slot_only`."""
     verdict = derive_verdict("VERDICT: FAIL — the test for the plan parser fails", LEDGER,
                              available_targets=("plan", "execute"))
     assert verdict.target == "execute"

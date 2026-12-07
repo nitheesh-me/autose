@@ -33,7 +33,12 @@ _VERDICT_LINE = re.compile(
     r"^\s*VERDICT:\s*(?P<outcome>PASS|FAIL)\b\s*(?P<rest>.*)$",
     re.MULTILINE | re.IGNORECASE,
 )
-_TARGET = re.compile(r"\b(design|plan|execute)\b", re.IGNORECASE)
+#: The stage slot: the first word after PASS/FAIL, as in ``VERDICT: FAIL plan — …``.
+#: Only that word names a stage (#2): a stage mentioned later, in the reason,
+#: is prose ("the test for the plan parser fails"). Markdown or punctuation a
+#: model puts around the slot (``FAIL: plan``, ``FAIL (plan)``, ``FAIL **plan**``)
+#: is skipped; a dash is not, because a dash starts the reason.
+_TARGET = re.compile(r"^[\s:*_(\[]*(design|plan|execute)\b[*_)\]]*", re.IGNORECASE)
 
 
 @dataclass(frozen=True)
@@ -82,10 +87,12 @@ def derive_verdict(
     target = _resolve_target(stated_target, available_targets)
 
     if unmet:
-        # DR-005: a claimed pass is not accepted at face value.
-        feedback = stated_feedback or (
-            "These requirements are not verified: " + ", ".join(unmet)
-        )
+        # DR-005: a claimed pass is not accepted at face value, and the
+        # loopback names the unmet IDs whatever the line says (#1). The
+        # validator's own words follow, as what it said, not as the reason.
+        feedback = "These requirements are not verified: " + ", ".join(unmet) + "."
+        if stated_feedback:
+            feedback += " The validator said: " + stated_feedback
         return Verdict(
             passed=False,
             target=target,
@@ -132,7 +139,7 @@ def _read_verdict_line(report: str) -> tuple[bool | None, str, str]:
     match = matches[-1]
     passed = match.group("outcome").upper() == "PASS"
     rest = match.group("rest").strip()
-    target_match = _TARGET.search(rest)
+    target_match = _TARGET.match(rest)
     target = target_match.group(1).lower() if target_match else ""
     feedback = rest[target_match.end() :] if target_match else rest
     return passed, target, feedback.lstrip(" —–-:").strip()
