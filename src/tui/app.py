@@ -45,7 +45,7 @@ from logic.workflows import UnavailableTierError
 from .activity import ActivityIndicator
 from .approval import TerminalApprovalGate
 from .commands import dispatch, is_command
-from .interrupt import stop_on_interrupt
+from .interrupt import release_input_on_termination, stop_on_interrupt
 from .render import (
     answer_markdown,
     banner,
@@ -450,8 +450,9 @@ def run(
             )
         )
     try:
-        # DR-062: a closed terminal window (SIGHUP) still runs the `finally`.
-        with exit_cleanly_on_termination():
+        # DR-062: a closed terminal window (SIGHUP) still runs the `finally`,
+        # even while the app waits at its prompt (#95).
+        with exit_cleanly_on_termination(), release_input_on_termination():
             return App(
                 session, console=console, approval_gate=approval_gate, activity=activity
             ).run(initial_prompt)
