@@ -122,3 +122,11 @@ kind = "liveness"
 scope = "model"
 reason = ""
 python = ["logic.session.Session.undo_last_change", "logic.session.Session._turn_to_undo", "logic.session.Session._passed_over", "logic.session.Session._blocker", "logic.common.changes.never_restorable"]
+
+[[claim]]
+id = "DR-024.c16"
+quote = "When no turn holds a change undo could put back, `/undo` reverts the most recent turn that still holds any change, as before, and says why each file stays. It still never passes over a turn it could undo, so it is not a general history."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.session.Session.undo_last_change", "logic.session.Session._turn_to_undo", "logic.common.changes.never_restorable"]

@@ -24,7 +24,13 @@ from tests.support.fakes import ScriptedChatModel, answer, calls, tool_call
 from tui.activity import ActivityIndicator
 from tui.approval import TerminalApprovalGate
 from tui.commands import command_help, dispatch
-from tui.render import approval_panel, changes_summary, diff_panel, revert_report
+from tui.render import (
+    approval_panel,
+    changes_summary,
+    diff_panel,
+    revert_report,
+    undo_note,
+)
 
 _MODEL = ModelInfo(name="gemma4:12b", context_length=262144, supports_tools=True)
 
@@ -320,6 +326,23 @@ def test_undo_says_which_newer_runs_it_passed_over_and_which_run_it_undid(app, m
     assert "todo.txt restored" in output
     # Passing a run over is not a file this undo left alone.
     assert "not every file was put back" not in output
+
+
+def test_a_run_whose_changes_cannot_be_undone_does_not_point_at_undo():
+    """#102: /undo passes over a run whose changes can never be put back, so the
+    hint under that run must not invite an undo; it names the run /undo would revert."""
+    why = "it is larger than the 2048 KiB AutoSE keeps for undo"
+    stuck = (FileChange(path="build.log", restorable=False, reason=why),)
+    note = undo_note(stuck, index=1, undo_turn=0)
+    assert note == f"  /diff to review — these cannot be undone ({why}); /undo would go back to run 1"
+
+    output = _render(changes_summary(stuck, undo_note=note))
+    assert "/undo would go back to run 1" in output
+    assert "/undo to put these back" not in output
+
+    undoable = (FileChange(path="todo.txt", before=b"1", after=b"2"),)
+    assert undo_note(undoable, index=1, undo_turn=1) is None
+    assert "/undo to put these back" in _render(changes_summary(undoable, undo_note=None))
 
 
 # -- the approval panel for a gated edit ----------------------------------------

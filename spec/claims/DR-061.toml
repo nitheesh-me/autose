@@ -90,3 +90,11 @@ kind = "ux"
 scope = "model"
 reason = ""
 python = ["logic.session.Session.undo_file", "logic.session.Session._later_reason", "logic.session.Session._blocker", "logic.common.changes.never_restorable"]
+
+[[claim]]
+id = "DR-061.c12"
+quote = "Such a change is named even when a newer run also changed the file."
+kind = "ux"
+scope = "model"
+reason = ""
+python = ["logic.session.Session.undo_file", "logic.session.Session._later_reason", "logic.session.Session._blocker"]

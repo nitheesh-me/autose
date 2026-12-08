@@ -38,7 +38,7 @@ from logic.errors import AutoSEError, ConfigurationError
 from logic.followups import FollowUp, suggest_follow_ups
 from logic.persistence import SESSIONS_DIRECTORY, FileSessionStore, SessionRecord
 from logic.saved_allowances import AllowanceFile
-from logic.session import Session, SessionSetup, setup_from_config
+from logic.session import Session, SessionSetup, Turn, setup_from_config
 from logic.tiers import SPARK
 from logic.workflows import UnavailableTierError
 
@@ -57,6 +57,7 @@ from .render import (
     runtime_table,
     session_table,
     status_line,
+    undo_note,
     warning_text,
 )
 from .theme import THEME
@@ -287,6 +288,16 @@ class App:
         else:
             self.console.print()
 
+
+    def _undo_note(self, turn: Turn) -> str | None:
+        """The hint under *turn*'s changes when /undo would not revert them (#102)."""
+        if self.session is None:  # a bare App, as some tests build one
+            return None
+        history = self.session.history
+        if not history or history[-1] is not turn:
+            return None
+        return undo_note(turn.changes, index=len(history) - 1, undo_turn=self.session.undo_turn)
+
     def _render_outcome(self, turn, *, streamed: bool = False) -> None:
         """Report how the turn ended — never dressing a stop as a success.
 
@@ -301,7 +312,9 @@ class App:
             # because a run that stopped halfway is exactly when a user needs
             # to know what already landed.
             self.console.print()
-            self.console.print(changes_summary(turn.changes))
+            self.console.print(
+                changes_summary(turn.changes, undo_note=self._undo_note(turn))
+            )
         if not turn.succeeded:
             self.console.print()
             self.console.print(

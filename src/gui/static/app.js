@@ -1572,8 +1572,10 @@ const OUTCOME_REASONS = {
   cancelled: "Stopped before there was anything to show.",
   inference_failed:
     "A call to the model failed and the run could not continue. Anything it wrote before " +
-    "that is listed, and Undo reverts it.",
-  error: "The run hit an error and could not continue. Anything it wrote before that is listed, and Undo reverts it.",
+    "that is listed, with whether Undo can put it back.",
+  error:
+    "The run hit an error and could not continue. Anything it wrote before that is listed, " +
+    "with whether Undo can put it back.",
 };
 
 /* Finished cards are kept and reused: the conversation is redrawn on many
@@ -2254,7 +2256,7 @@ function planNode() {
   const them = changed.length === 1 ? "it" : "them";
   const lede = changed.length
     ? `${changed.length} file${changed.length === 1 ? " was" : "s were"} already changed: ` +
-      `${changed.join(", ")}. Stopping keeps ${them}; once the run ends, Undo reverts ${them}. ` +
+      `${changed.join(", ")}. Stopping keeps ${them}; once the run ends, Undo puts back what it can. ` +
       "Files a command changed are not listed. Approve the plan to go on, ask for changes, or edit it yourself."
     : after
     ? "Execute has already run, so files may have changed; ones a command changed are not listed. " +

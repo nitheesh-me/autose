@@ -158,7 +158,7 @@ by passing `note_file_changed` as an observer alongside the journal.
   long session touching many large files costs real memory. Bounded, but a
   real cost that did not exist before.
 - Undo is not a general history: it reverts the most recent turn that wrote,
-  not an arbitrary point. (Amended 2026-12-08: a turn whose changes undo can
+  not an arbitrary point. (Amended 2026-12-08, #102: a turn whose changes undo can
   never put back is passed over; see "Undo verifies before it writes".)
 - An approved shell command can change files that `/undo` will not put back.
   The interface says so; it does not record those files.

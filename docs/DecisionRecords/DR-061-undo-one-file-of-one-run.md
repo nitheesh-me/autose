@@ -3,7 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-10-18
 - **Decision owners:** AutoSE maintainers
-- **Scope:** `Session.undo_file` in `src/logic/session.py`; `CHANGED_SINCE` and `CHANGED_DURING_RUN` in `src/logic/common/changes.py`; `SessionBridge.undo_file` and the `undone` list of `SessionBridge.changes` in `src/gui/bridge.py`; `POST /api/undo` in `src/gui/server.py`; "Undo this file" in `src/gui/static/` (diff viewer, Changes tab, a finished run's files table). **Extends DR-024 and DR-040.** The whole-run undo is unchanged. **Amended 2026-12-02: a change edited by something else during its run is refused (#14). Amended 2026-12-08: a later change that can never be undone is named as such, not as a step to take first (#102).**
+- **Scope:** `Session.undo_file` in `src/logic/session.py`; `CHANGED_SINCE` and `CHANGED_DURING_RUN` in `src/logic/common/changes.py`; `SessionBridge.undo_file` and the `undone` list of `SessionBridge.changes` in `src/gui/bridge.py`; `POST /api/undo` in `src/gui/server.py`; "Undo this file" in `src/gui/static/` (diff viewer, Changes tab, a finished run's files table). **Extends DR-024 and DR-040.** The whole-run undo is unchanged here (DR-024 as amended for #102 changes which run it picks). **Amended 2026-12-02: a change edited by something else during its run is refused (#14). Amended 2026-12-08: a later change that can never be undone is named as such, not as a step to take first (#102).**
 
 ## Context
 
@@ -85,5 +85,5 @@ earlier one.
 - A file that a later run also changed can only be undone in order, newest
   first, one file at a time.
 - The terminal UI still offers only `/undo` of the last run that wrote.
-  (Amended 2026-12-08: past a run whose changes can never be undone; see
+  (Amended 2026-12-08, #102: past a run whose changes can never be undone; see
   DR-024.)

@@ -1123,7 +1123,7 @@ theorem any_ne_nil {cs : List FileChange} {f : FileChange → Bool}
 undo could put back, and every newer run it passes over holds only changes undo can never put
 back. When no run holds such a change, it reverts the newest run that still holds any. Either
 way it is never an arbitrary point (DR-024.c11). -/
-@[dr_claim "DR-024.c11" "DR-024.c15"]
+@[dr_claim "DR-024.c11" "DR-024.c15" "DR-024.c16"]
 theorem undo_passes_over_only_what_never_can_be_undone (turns : List TurnR) (i : Nat)
     (h : turnToUndo turns = some i) :
     i < turns.length ∧ (turns.getD i {}).changes ≠ [] ∧
@@ -1218,6 +1218,42 @@ theorem passed_over_names_later_files (turns : List TurnR) (i : Nat)
     · rw [hempty j hij hjl] at hc; cases hc
   exact ⟨j, hij, hjl, c, hc, hstuck, stuckWhy_ne_empty hstuck, rfl⟩
 
+/-- DR-024.c15, "naming their files", the other direction: every file of every run newer than
+the one undone is named as passed over, with that run's number and why. -/
+@[dr_claim "DR-024.c15"]
+theorem passed_over_names_every_later_file (turns : List TurnR) (i j : Nat) (hij : i < j)
+    (hjl : j < turns.length) (c : FileChange) (hc : c ∈ (turns.getD j {}).changes) :
+    (c.path, "run " ++ toString (j + 1) ++ "'s change to it cannot be undone: " ++
+      stuckWhy turns j c) ∈ passedOver turns i := by
+  simp only [passedOver, List.mem_flatMap, List.mem_filter, List.mem_reverse, List.mem_range,
+    decide_eq_true_eq, List.mem_map]
+  exact ⟨j, ⟨hjl, hij⟩, c, hc, rfl⟩
+
+theorem revertLoop_skipped_mono : ∀ (cs : List FileChange) (fs : FS) (r : Report),
+    ∀ q ∈ r.skipped, q ∈ (revertLoop cs fs r).1.skipped
+  | [], _, _, _, h => h
+  | y :: ys, fs, r, q, h => by
+    rcases hy : revertOne y fs with why | fs'
+    · simp only [revertLoop, hy]
+      exact revertLoop_skipped_mono ys fs _ q (by simp [h])
+    · simp only [revertLoop, hy]
+      exact revertLoop_skipped_mono ys fs' _ q h
+
+theorem revertLoop_all_never : ∀ (cs : List FileChange) (fs : FS) (r : Report),
+    (∀ c ∈ cs, (neverRestorable c).isSome = true) →
+    (revertLoop cs fs r).1.restored = r.restored ∧
+    ∀ c ∈ cs, ∃ w, neverRestorable c = some w ∧ (c.path, w) ∈ (revertLoop cs fs r).1.skipped
+  | [], _, _, _ => ⟨rfl, fun _ h => by simp at h⟩
+  | x :: xs, fs, r, h => by
+    obtain ⟨w, hw⟩ := Option.isSome_iff_exists.mp (h x List.mem_cons_self)
+    simp only [revertLoop, revertOne_never hw]
+    obtain ⟨h1, h2⟩ := revertLoop_all_never xs fs { r with skipped := r.skipped ++ [(x.path, w)] }
+      (fun c hc => h c (List.mem_cons_of_mem _ hc))
+    refine ⟨h1, fun c hc => ?_⟩
+    rcases List.mem_cons.mp hc with rfl | hc
+    · exact ⟨w, hw, revertLoop_skipped_mono xs fs _ _ (by simp)⟩
+    · exact h2 c hc
+
 theorem revertLoop_keeps : ∀ (cs : List FileChange) (fs : FS) (r : Report) (p : Path),
     (∀ c ∈ cs, c.path ≠ p) → (revertLoop cs fs r).2 p = fs p
   | [], _, _, _, _ => rfl
@@ -1256,7 +1292,8 @@ theorem undo_leaves_a_later_runs_file_alone (turns : List TurnR) (fs : FS) (u : 
     (hjl : j < turns.length) (hh : holds turns p j = true) :
     u.fs p = fs p ∧
     ∀ c ∈ (turns.getD u.turn {}).changes, c.path = p →
-      ∃ l : Later, later turns u.turn p = some l ∧ (p, l.text) ∈ u.report.skipped := by
+      ∃ l : Later, later turns u.turn p = some l ∧ u.turn < l.run ∧
+        holds turns p l.run = true ∧ (p, l.text) ∈ u.report.skipped := by
   unfold undoLast at h
   cases ht : turnToUndo turns with
   | none => rw [ht] at h; cases h
@@ -1279,9 +1316,50 @@ theorem undo_leaves_a_later_runs_file_alone (turns : List TurnR) (fs : FS) (u : 
     · cases hL : later turns i p with
       | none => exact absurd (later_none_iff.mp hL) hlater
       | some l =>
-        refine ⟨l, rfl, ?_⟩
+        refine ⟨l, rfl, (later_run hL).1, (later_run hL).2, ?_⟩
         simp only [List.mem_append, List.mem_filterMap, List.mem_reverse]
         exact Or.inr ⟨c, hc, by rw [hcp, hL]; rfl⟩
+
+/-- DR-024.c16 (#102): when no run holds a change undo could put back, the whole-run undo
+(on the newest run that still holds any change, by `undo_passes_over_only_what_never_can_be_
+undone`) puts nothing back and says, for each of that run's files, why it stays. -/
+@[dr_claim "DR-024.c16"]
+theorem undo_fallback_says_why_each_file_stays (turns : List TurnR) (fs : FS) (u : UndoLast)
+    (h : undoLast turns fs = some u)
+    (hnone : ∀ j, j < turns.length → ∀ c ∈ (turns.getD j {}).changes, canUndo turns j c = false) :
+    u.report.restored = [] ∧
+    ∀ c ∈ (turns.getD u.turn {}).changes, ∃ w, w ≠ "" ∧ (c.path, w) ∈ u.report.skipped := by
+  unfold undoLast at h
+  cases ht : turnToUndo turns with
+  | none => rw [ht] at h; cases h
+  | some i =>
+    rw [ht] at h
+    simp only [Option.some.injEq] at h
+    subst h
+    have hil := (undo_passes_over_only_what_never_can_be_undone turns i ht).1
+    have hfree : ∀ c ∈ ((turns.getD i {}).changes.filter
+        fun c => (later turns i c.path).isNone).reverse, (neverRestorable c).isSome = true := by
+      intro c hc
+      simp only [List.mem_reverse, List.mem_filter, Option.isNone_iff_eq_none] at hc
+      have hb : blocker turns i c.path = none :=
+        laterChange_none_blocker (later_none_iff.mp hc.2)
+      have := hnone i hil c hc.1
+      unfold canUndo at this
+      rw [hb] at this
+      cases hn : neverRestorable c with
+      | none => rw [hn] at this; simp at this
+      | some w => rfl
+    obtain ⟨hr, hs⟩ := revertLoop_all_never _ fs {} hfree
+    simp only [revert, fromChanges]
+    refine ⟨hr, fun c hc => ?_⟩
+    cases hL : later turns i c.path with
+    | some l =>
+      refine ⟨l.text, l.text_ne_empty, ?_⟩
+      simp only [List.mem_append, List.mem_filterMap, List.mem_reverse]
+      exact Or.inr ⟨c, hc, by rw [hL]; rfl⟩
+    | none =>
+      obtain ⟨w, hw, hmem⟩ := hs c (List.mem_reverse.mpr (List.mem_filter.mpr ⟨hc, by simp [hL]⟩))
+      exact ⟨w, neverRestorable_ne_empty hw, List.mem_append_left _ hmem⟩
 
 /-- DR-061.c7: the whole-run undo picks a run that still has `changes`, so a run whose files
 were all undone one by one (its `changes` now empty) is passed over, and what it restores
@@ -1461,9 +1539,8 @@ theorem undo_possible_once_nothing_later (turns : List TurnR) (t : Nat) (p : Pat
   rw [hok]
   exact ⟨_, rfl, by simp [FS.set, hp]⟩
 
-/-- DR-061.c11 (#102): when a later run's change to the file can never be undone, the refusal
-says so and names that run, instead of asking for a step that cannot succeed. -/
-@[dr_claim "DR-061.c11"]
+/-- When `later` names a change that can never be undone, the refusal says so and names that
+run. `later_unrestorable_change_named` starts from the change itself. -/
 theorem unrestorable_later_change_named (turns : List TurnR) (t : Nat) (p : Path) (fs : FS)
     (r : TurnR) (c : FileChange) (n : Nat) (why : String) (hr : turns[t]? = some r)
     (hc : r.changes.find? (·.path == p) = some c)
@@ -1495,6 +1572,27 @@ theorem unrestorable_later_change_named (turns : List TurnR) (t : Nat) (p : Path
         simp only [Option.map_some, Option.some.injEq] at hf
         subst hf
         exact ⟨c', hci, hw⟩
+
+/-- DR-061.c11 and c12 (#102): when any later run's change to the file can never be undone,
+the refusal says so, names a later run whose change never can be, and says why; it never asks
+for a step first. That holds whatever other later runs changed the file, newer ones included. -/
+@[dr_claim "DR-061.c11" "DR-061.c12"]
+theorem later_unrestorable_change_named (turns : List TurnR) (t : Nat) (p : Path) (fs : FS)
+    (r : TurnR) (c : FileChange) (hr : turns[t]? = some r)
+    (hc : r.changes.find? (·.path == p) = some c) (i : Nat) (c' : FileChange) (w : String)
+    (hi : t < i) (hci : changeAt turns i p = some c') (hw : neverRestorable c' = some w) :
+    ∃ n why, undoFile turns t p fs = .skipped p (blockedReason n why) ∧ why ≠ "" ∧ t < n ∧
+      ∃ c'', changeAt turns n p = some c'' ∧ neverRestorable c'' = some why := by
+  cases hb : blocker turns t p with
+  | none =>
+    have := scanDown_none hb i (by omega) (changeAt_lt hci)
+    rw [hci] at this
+    simp [hw] at this
+  | some x =>
+    obtain ⟨n, why⟩ := x
+    have hl : later turns t p = some (.cannot n why) := by unfold later; rw [hb]
+    obtain ⟨h1, h2, c'', h3, h4⟩ := unrestorable_later_change_named turns t p fs r c n why hr hc hl
+    exact ⟨n, why, h1, neverRestorable_ne_empty h4, h2, c'', h3, h4⟩
 
 /-- The witness of #102, now. With the snapshot cap at 2 bytes standing in for 2 MiB: run 1
 edits `todo.txt` and `notes.txt` (`[1]` to `[2]`), run 2 grows `notes.txt` past the cap, so

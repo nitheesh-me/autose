@@ -328,6 +328,9 @@ def test_undo_reports_the_runs_it_passed_over(scripted, tmp_path):
     assert "Passed over ${item.path}: ${item.reason}" in script
     assert "Went back to run ${payload.turn + 1}: ${plural(back, \"file\")} put back." in script
     assert "Put run ${target + 1}'s files back as they were before it changed them?" in script
+    palette = (STATIC_ROOT / "palette.js").read_text(encoding="utf-8")
+    assert "Undo run ${target + 1}'s changes" in palette
+    assert "and Undo reverts it" not in script
 
 
 def test_the_state_says_which_run_undo_reverts_and_the_page_offers_undo_only_there(
@@ -1740,6 +1743,7 @@ const setRailView = record("setRailView");
 const toast = record("toast");
 const closeOverlays = record("closeOverlays");
 const refreshFileIndex = () => Promise.resolve();
+const undoTurn = () => -1;
 const requestStop = record("requestStop"), undoChanges = record("undoChanges"), startBarRename = record("startBarRename");
 const openDiff = record("openDiff"), openFilesView = record("openFilesView"), setInspectorOpen = record("setInspectorOpen");
 const openAllowed = record("openAllowed"), openAutomation = record("openAutomation"), openDoctor = record("openDoctor");
@@ -2612,7 +2616,7 @@ def test_the_plan_card_says_nothing_changed_only_when_nothing_has():
     assert ">after Execute<" in ran and "Approve and go on" in ran
 
     one = _plan_card({"id": "p3", "plan": "The plan.", "pass_number": 2, "files_changed": ["retry.py"]})
-    assert "1 file was already changed: retry.py. Stopping keeps it; once the run ends, Undo reverts it." in one
+    assert "1 file was already changed: retry.py. Stopping keeps it; once the run ends, Undo puts back what it can." in one
     assert "Files a command changed are not listed." in one
     assert ">1 file changed<" in one
 

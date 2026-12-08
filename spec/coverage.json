@@ -1,10 +1,10 @@
 {
   "summary": {
-    "claims": 627,
-    "in_scope": 541,
+    "claims": 630,
+    "in_scope": 543,
     "by_status": {
-      "out-of-scope": 86,
-      "proved": 461,
+      "out-of-scope": 87,
+      "proved": 463,
       "refuted": 59,
       "unmodelled": 21
     },
@@ -80,7 +80,7 @@
     "functions_mirrored": 243,
     "mirrors_diff_tested": 262,
     "mirrors_total": 447,
-    "lean_theorems": 511,
+    "lean_theorems": 513,
     "sorry_free": true
   },
   "by_dr": {
@@ -178,7 +178,7 @@
       "unmodelled": 1
     },
     "DR-024": {
-      "proved": 14,
+      "proved": 15,
       "refuted": 1
     },
     "DR-025": {
@@ -245,7 +245,7 @@
     },
     "DR-040": {
       "proved": 3,
-      "out-of-scope": 2
+      "out-of-scope": 3
     },
     "DR-041": {
       "out-of-scope": 3
@@ -321,7 +321,7 @@
       "out-of-scope": 6
     },
     "DR-061": {
-      "proved": 11
+      "proved": 12
     },
     "DR-062": {
       "proved": 13,
@@ -2731,8 +2731,27 @@
         "logic.common.changes.never_restorable"
       ],
       "proved_by": [
+        "AutoSE.Session.Journal.passed_over_names_every_later_file",
         "AutoSE.Session.Journal.passed_over_names_later_files",
         "AutoSE.Session.Journal.undo_leaves_a_later_runs_file_alone",
+        "AutoSE.Session.Journal.undo_passes_over_only_what_never_can_be_undone"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-024.c16",
+      "dr": "DR-024",
+      "kind": "safety",
+      "status": "proved",
+      "quote": "When no turn holds a change undo could put back, `/undo` reverts the most recent turn that still holds any change, as before, and says why each file stays. It still never passes over a turn it could undo, so it is not a general history.",
+      "python": [
+        "logic.session.Session.undo_last_change",
+        "logic.session.Session._turn_to_undo",
+        "logic.common.changes.never_restorable"
+      ],
+      "proved_by": [
+        "AutoSE.Session.Journal.undo_fallback_says_why_each_file_stays",
         "AutoSE.Session.Journal.undo_passes_over_only_what_never_can_be_undone"
       ],
       "refuted_by": [],
@@ -4985,6 +5004,17 @@
       "proved_by": [],
       "refuted_by": [],
       "reason": "Superseded by DR-061: POST /api/undo can put back one file of an older run (Session.undo_file)."
+    },
+    {
+      "id": "DR-040.c6",
+      "dr": "DR-040",
+      "kind": "ux",
+      "status": "out-of-scope",
+      "quote": "a turn whose changes undo can never put back no longer counts as one that wrote, so the button follows the turn `undo` now picks",
+      "python": [],
+      "proved_by": [],
+      "refuted_by": [],
+      "reason": "Dashboard Changes-tab rendering; the state's `undo_turn` is the run `_turn_to_undo` picks (DR-024.c15), and tests/test_gui.py checks the page offers Undo only there."
     },
     {
       "id": "DR-041.c1",
@@ -7528,7 +7558,24 @@
         "logic.common.changes.never_restorable"
       ],
       "proved_by": [
-        "AutoSE.Session.Journal.unrestorable_later_change_named"
+        "AutoSE.Session.Journal.later_unrestorable_change_named"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-061.c12",
+      "dr": "DR-061",
+      "kind": "ux",
+      "status": "proved",
+      "quote": "Such a change is named even when a newer run also changed the file.",
+      "python": [
+        "logic.session.Session.undo_file",
+        "logic.session.Session._later_reason",
+        "logic.session.Session._blocker"
+      ],
+      "proved_by": [
+        "AutoSE.Session.Journal.later_unrestorable_change_named"
       ],
       "refuted_by": [],
       "reason": ""
