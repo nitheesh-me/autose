@@ -1,9 +1,9 @@
 {
   "summary": {
-    "claims": 626,
+    "claims": 627,
     "in_scope": 541,
     "by_status": {
-      "out-of-scope": 85,
+      "out-of-scope": 86,
       "proved": 461,
       "refuted": 59,
       "unmodelled": 21
@@ -318,7 +318,7 @@
       "out-of-scope": 1
     },
     "DR-060": {
-      "out-of-scope": 5
+      "out-of-scope": 6
     },
     "DR-061": {
       "proved": 11
@@ -7337,6 +7337,17 @@
       "proved_by": [],
       "refuted_by": [],
       "reason": "Browser localStorage behaviour."
+    },
+    {
+      "id": "DR-060.c6",
+      "dr": "DR-060",
+      "kind": "ux",
+      "status": "out-of-scope",
+      "quote": "what it refuses during a run is shown as unavailable with the reason.",
+      "python": [],
+      "proved_by": [],
+      "refuted_by": [],
+      "reason": "Browser-side rendering in gui/static/palette.js (`paletteThisRun`); tested in node by tests/model/test_findings_dashboard.py."
     },
     {
       "id": "DR-061.c1",
