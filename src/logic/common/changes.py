@@ -62,8 +62,9 @@ __all__ = [
 #: generated bundle or a checked-in binary blows past this; source does not.
 DEFAULT_MAX_SNAPSHOT_BYTES = 2 * 1024 * 1024
 
-#: How many distinct files one journal will track. A run touching more than
-#: this has gone wrong in a way undo cannot help with.
+#: How many files one journal holds content for. A run touching more than
+#: this has gone wrong in a way undo cannot help with; each file past it is
+#: still recorded, with no content, as not restorable (DR-024).
 DEFAULT_MAX_TRACKED_FILES = 500
 
 #: Prefix every tool handler uses to report a refusal or failure. A result
