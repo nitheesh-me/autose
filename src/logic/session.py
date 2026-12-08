@@ -861,6 +861,11 @@ class Session:
         return self._turns[index].changes if index is not None else ()
 
     @property
+    def undo_turn(self) -> int | None:
+        """The run ``/undo`` would revert, as an index into the history (#102)."""
+        return self._turn_to_undo()
+
+    @property
     def implemented_tiers(self) -> tuple[str, ...]:
         return available_tiers()
 

@@ -1058,6 +1058,9 @@ class SessionBridge:
                 "changes": [
                     change_payload(change) for change in session.last_changes
                 ],
+                # The run "Undo these changes" reverts: the newest with a change
+                # undo could put back, not always the newest that wrote (#102).
+                "undo_turn": session.undo_turn,
             }
         )
         return state

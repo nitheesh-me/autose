@@ -1061,7 +1061,7 @@ def canUndo (turns : List TurnR) (i : Nat) (c : FileChange) : Bool :=
 over newer runs whose changes never can be; when there is none, the newest run that still
 holds any change (#102). The Python keeps a running set of the paths newer runs hold a change
 to that never can be undone, which is `blocker` computed once per run. -/
-@[py_mirror "logic.session.Session._turn_to_undo"]
+@[py_mirror "logic.session.Session._turn_to_undo" "logic.session.Session.undo_turn"]
 def turnToUndo (turns : List TurnR) : Option Nat :=
   match scanDown (fun i => if (turns.getD i {}).changes.any (canUndo turns i) then some i
       else none) 0 turns.length with

@@ -2027,12 +2027,10 @@ const openChanges = new Set();
 function changesView() {
   const session = focusId();
   const history = (state && state.history) || [];
-  // `undo` reverts the most recent turn that wrote (DR-024); only that turn
-  // offers it, so the button never promises more than undo does.
-  let lastWriting = -1;
-  history.forEach((turn, index) => {
-    if ((turn.changes || []).length) lastWriting = index;
-  });
+  // `undo` reverts the most recent turn that wrote (DR-024), passing over a
+  // turn whose changes can never be put back (#102); only that turn offers
+  // it, so the button never promises more than undo does.
+  const lastWriting = undoTurn();
   const turns = history
     .map((turn, index) => {
       const files = [
@@ -3292,6 +3290,13 @@ el("needs-you").addEventListener("click", (event) => {
   const row = event.target.closest("[data-focus]");
   if (row && row.dataset.focus !== focusId()) post("/api/session", { action: "focus", id: row.dataset.focus });
 });
+
+/* The run the whole-run undo reverts, as the server says (#102); -1 when
+ * there is none. */
+function undoTurn() {
+  const turn = state && state.undo_turn;
+  return typeof turn === "number" ? turn : -1;
+}
 
 /* One undo for the diff popup and the Changes tab: both revert the most
  * recent turn that wrote, and only that one (DR-024), passing over newer

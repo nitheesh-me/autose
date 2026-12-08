@@ -329,6 +329,41 @@ def test_undo_reports_the_runs_it_passed_over(scripted, tmp_path):
     assert "Undid run ${payload.turn + 1}, the newest run that can be undone." in script
 
 
+def test_the_state_says_which_run_undo_reverts_and_the_page_offers_undo_only_there(
+    scripted, tmp_path
+):
+    """#102: the run the whole-run undo reverts is not always the newest that wrote, so
+    the page reads it from the state instead of working it out from the history."""
+    (tmp_path / "config.py").write_text("VALUE = 1\n")
+    bridge = _bridge(
+        scripted,
+        tmp_path,
+        [
+            calls(
+                tool_call(
+                    "edit_file",
+                    path="config.py",
+                    edits=[{"old_str": "VALUE = 1", "new_str": "VALUE = 2"}],
+                )
+            ),
+            answer("changed the value"),
+        ],
+    )
+    assert bridge.snapshot()["undo_turn"] is None
+    subscriber = bridge.subscribe()
+    bridge.submit("set VALUE to 2")
+    _drain(subscriber, "turn")
+    assert bridge.snapshot()["undo_turn"] == 0
+    bridge.undo()
+    assert bridge.snapshot()["undo_turn"] is None
+
+    app = (STATIC_ROOT / "app.js").read_text(encoding="utf-8")
+    diff = (STATIC_ROOT / "diff.js").read_text(encoding="utf-8")
+    assert "const turn = state && state.undo_turn;" in app
+    assert "const lastWriting = undoTurn();" in app
+    assert "const latest = turn === undoTurn() || turn < 0;" in diff
+
+
 def test_nothing_to_undo_is_a_conflict_not_a_crash(scripted, tmp_path):
     bridge = _bridge(scripted, tmp_path, [answer("nothing written")])
     with pytest.raises(BridgeError) as raised:

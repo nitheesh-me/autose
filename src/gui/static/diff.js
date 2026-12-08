@@ -104,8 +104,9 @@ async function loadDiffRun(turn, path) {
   el("diff-stat").textContent = diffView.changes.length
     ? `${plural(written, "file")} · +${payload.added} −${payload.removed}${undone ? ` · ${undone} undone` : ""}`
     : "";
-  const history = (state && state.history) || [];
-  const latest = turn === history.length - 1 || turn < 0;
+  // Offered only on the run the whole-run undo reverts (#102: not always the
+  // newest that wrote, when that one's changes can never be put back).
+  const latest = turn === undoTurn() || turn < 0;
   el("diff-undo").hidden = !latest;
   el("diff-undo").disabled = !written;
   renderDiffView();

@@ -199,6 +199,7 @@ def test_undo_file(model, tmp_path_factory, turns, index, path, fs):
 
 @mirrors("logic.session.Session.undo_last_change")
 @mirrors("logic.session.Session._turn_to_undo")
+@mirrors("logic.session.Session.undo_turn")
 @mirrors("logic.session.Session._blocker")
 @mirrors("logic.session.Session._later_reason")
 @mirrors("logic.session.Session._passed_over")
@@ -226,6 +227,7 @@ def test_undo_last_change(model, tmp_path_factory, turns, fs):
         for ch, un in turns
     ]
     session = _bare_session(root, list(records))
+    chosen = session.undo_turn
     report = session.undo_last_change()
 
     def enc(c):
@@ -237,10 +239,10 @@ def test_undo_last_change(model, tmp_path_factory, turns, fs):
                  turns=[{"changes": [enc(c) for c in t.changes],
                          "undone": [enc(c) for c in t.undone]} for t in records])
     if report is None:
-        assert lean is None
+        assert lean is None and chosen is None
         return
     assert report.turn is not None
-    assert lean["turn"] == report.turn
+    assert lean["turn"] == report.turn == chosen
     assert lean["restored"] == list(report.restored)
     assert lean["skipped"] == [list(item) for item in report.skipped]
     assert lean["passed_over"] == [list(item) for item in report.passed_over]

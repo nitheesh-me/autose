@@ -76,10 +76,10 @@
       "tui.headless",
       "tui.interrupt"
     ],
-    "functions_in_modelled_modules": 613,
-    "functions_mirrored": 242,
-    "mirrors_diff_tested": 261,
-    "mirrors_total": 446,
+    "functions_in_modelled_modules": 614,
+    "functions_mirrored": 243,
+    "mirrors_diff_tested": 262,
+    "mirrors_total": 447,
     "lean_theorems": 510,
     "sorry_free": true
   },
@@ -13283,6 +13283,13 @@
       "status": "mirrored+diff-tested",
       "lean": [
         "AutoSE.Session.Journal.undoLast"
+      ]
+    },
+    {
+      "python": "logic.session.Session.undo_turn",
+      "status": "mirrored+diff-tested",
+      "lean": [
+        "AutoSE.Session.Journal.turnToUndo"
       ]
     },
     {

@@ -793,6 +793,7 @@ def test_last_changes_are_the_ones_undo_would_revert(scripted, tmp_path):
     session = _with_runs(scripted, tmp_path, (todo,), (_too_large("build.log"),))
 
     assert [change.path for change in session.last_changes] == ["todo.txt"]
+    assert session.undo_turn == 0
 
 
 def test_the_one_file_refusal_never_asks_for_an_undo_that_cannot_succeed(
