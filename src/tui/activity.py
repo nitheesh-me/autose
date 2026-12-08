@@ -59,9 +59,6 @@ _COLLAPSED_LINES = 3
 #: Lines shown once the user has asked for more (ctrl-o, or ``/thinking``).
 _EXPANDED_LINES = 16
 
-#: Characters of a discarded reply's reason shown on its line.
-_WHY_TAIL = 120
-
 #: Retries the loop allows a reply it cannot use (`_MAX_MALFORMED_TOOL_CALLS`,
 #: DR-039); the event carries the attempt, not the bound.
 _MALFORMED_RETRIES = 3
@@ -371,21 +368,20 @@ class ActivityIndicator:
         self._flush_thought()
         if self._line_open:
             self._print_above(Text(""))
-        why = " ".join(event.message.split())
-        if len(why) > _WHY_TAIL:
-            why = why[: _WHY_TAIL - 1].rstrip() + "…"
         attempt = f"({event.data.get('attempt', 1)}/{_MALFORMED_RETRIES})"
         said = (
             f"the text above was discarded, asking the model again {attempt}"
             if self._round_text
             else f"the model's reply was discarded, asking it again {attempt}"
         )
-        self._print_above(
-            Text(
-                f"  {THEME.warn_glyph} {said}" + (f": {why}" if why else ""),
-                style=THEME.warning,
-            )
-        )
+        self._print_above(Text(f"  {THEME.warn_glyph} {said}", style=THEME.warning))
+        why = " ".join(event.message.split())
+        if why:
+            # Why, on one row of its own: the runtime's error or the
+            # repetition's sample can be long, and is detail, not news.
+            line = Text(f"    {why}", style=THEME.muted)
+            line.truncate(max(8, self._console.width - 1), overflow="ellipsis")
+            self._print_above(line)
         self._round_text = False
         self._line_open = False
         # The retry is a new wait: bring the indicator back until it answers.

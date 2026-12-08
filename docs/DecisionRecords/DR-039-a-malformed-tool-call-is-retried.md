@@ -41,7 +41,7 @@ same treatment and had none.
 - The dashboard shows each retry as an activity line, so a run that recovered
   still says it had to.
 
-**Amended (2026-12-08, #110):** The terminal shows each retry too. A reply may be retried after some of its text was streamed, as when DR-084 stops a reply that keeps repeating itself; that text stays on screen. The terminal prints a warning line under it saying the text above was discarded, why, and that the model is being asked again, with the attempt (`1/3`). When the reply had streamed no text, the line says the model's reply was discarded instead.
+**Amended (2026-12-08, #110):** The terminal shows each retry too. A reply may be retried after some of its text was streamed, as when DR-084 stops a reply that keeps repeating itself; that text stays on screen. The terminal prints a warning line under it saying the text above was discarded and that the model is being asked again, with the attempt (`1/3`), and the reason on the line below it. When the reply had streamed no text, the line says the model's reply was discarded instead.
 
 ## Consequences
 
