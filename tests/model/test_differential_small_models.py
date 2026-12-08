@@ -223,6 +223,8 @@ def compute_facts() -> dict:
         "shared_check": {
             "sse_accumulator": issubclass(_StreamAccumulator, _RepetitionCheck),
             "native_accumulator": issubclass(_NativeAccumulator, _RepetitionCheck),
+            "sse_keeps_shared_repeating": "repeating" not in vars(_StreamAccumulator),
+            "native_keeps_shared_repeating": "repeating" not in vars(_NativeAccumulator),
         },
         "native_args": {
             "written_parts_reads_raw_arguments":

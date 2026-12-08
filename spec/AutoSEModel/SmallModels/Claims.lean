@@ -141,7 +141,7 @@ theorem ollama_stream_now_checked :
   decide +kernel
 
 /-- A reply whose every window compresses below 12% (one that keeps repeating itself) is stopped
-by the time 1,500 characters are written. Before then the check has not run, so nothing has
+at some chunk, once at least 1,500 characters are written in all. Before then the check has not run, so nothing has
 moved the last check point from 0. -/
 theorem stops_once_long_enough :
     ∀ (chunks : List (Nat × Bool)) (written i : Nat), written < repeatWindow →
@@ -175,9 +175,10 @@ theorem every_stream_checks_repetition :
   ⟨by decide +kernel, fun chunks hb hs =>
     stops_once_long_enough chunks 0 0 (by decide) hb (by simpa using hs)⟩
 
-/-- DR-084's amendment for #69: "Ollama's own reader now runs the same check." Both reader
-classes run the one shared check (`stopsAt` mirrors both `stream`s), and every provider that
-streams through Ollama's reader runs it. -/
+/-- DR-084's amendment for #69: "Ollama's own reader now runs the same check." Ollama's reader
+class runs the check, as the OpenAI-compatible one does, and so does every provider that streams
+through it. That it is the *same* check is `stopsAt`'s mirroring of both `stream`s (checked by
+`test_repeating` on both accumulators) and `readers_share_one_check`. -/
 @[dr_claim "DR-084.c13"]
 theorem ollama_runs_the_same_check :
     List.lookup "OllamaChatModel" streamChecksRepetition =
@@ -191,17 +192,22 @@ test). With `streamChecksRepetition`, which records that each `stream` calls
 structure SharedCheckFacts where
   sseAccumulatorIsRepetitionCheck : Bool
   nativeAccumulatorIsRepetitionCheck : Bool
+  /-- Neither accumulator defines its own `repeating`: both run `_RepetitionCheck.repeating`. -/
+  sseKeepsSharedRepeating : Bool
+  nativeKeepsSharedRepeating : Bool
   deriving DecidableEq, Repr
 
-def sharedCheckFacts : SharedCheckFacts := ⟨true, true⟩
+def sharedCheckFacts : SharedCheckFacts := ⟨true, true, true, true⟩
 
 /-- DR-084's amendment for #69: "Both readers now share one check (`_RepetitionCheck` and
-`_stop_if_repeating` in `openai_compatible.py`)." Both accumulators are `_RepetitionCheck`s, and
-both readers' `stream` call `_stop_if_repeating`. -/
+`_stop_if_repeating` in `openai_compatible.py`)." Both accumulators are `_RepetitionCheck`s that
+do not override `repeating`, and both readers' `stream` call `_stop_if_repeating`. -/
 @[dr_claim "DR-084.c15"]
 theorem readers_share_one_check :
     sharedCheckFacts.sseAccumulatorIsRepetitionCheck = true ∧
       sharedCheckFacts.nativeAccumulatorIsRepetitionCheck = true ∧
+      sharedCheckFacts.sseKeepsSharedRepeating = true ∧
+      sharedCheckFacts.nativeKeepsSharedRepeating = true ∧
       streamChecksRepetition.all (·.2) = true := by
   decide +kernel
 
