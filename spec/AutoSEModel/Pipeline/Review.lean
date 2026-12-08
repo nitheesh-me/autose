@@ -162,7 +162,8 @@ def runR (stages : List Stage) (b : Bounds) (gate : Bool) :
               -- `memory.requirements = ()`, then Plan again with the reviewer's words.
               runR stages b gate os rs { s with mem := { s.mem with reqs := [] }, feedback := fb }
             | .stopped =>
-              -- `_cancellation_message` once a file has been changed, the fixed text before.
+              -- `_cancellation_message` once Execute has run or a file has been changed, the fixed
+              -- text before.
               (.cancelled, { s with stoppedAtReview := true, saysNothingChanged := !(s.filesChanged || s.executed) })
             | .outOfOracle => (.outOfOracle, s)
         else runR stages b gate os revs { s with index := s.index + 1 }

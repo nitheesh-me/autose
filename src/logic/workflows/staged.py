@@ -480,7 +480,7 @@ class StagedWorkflow:
                     # kept and changed, as any other stop does (DR-030, #37).
                     _cancellation_message(PLAN, memory, reason)
                     + (
-                        ""
+                        " Files a shell command changed are not listed; check the workspace."
                         if memory.files_changed
                         else " Execute has already run, so files may have changed; ones a "
                         "command changed are not listed. Check the workspace."
@@ -1023,6 +1023,7 @@ def _revision_feedback(revision: str, memory: RequestMemory, executed: bool) -> 
         )
     done = (
         f"These files were already changed by this run: {', '.join(memory.files_changed)}."
+        " Files a shell command changed are not listed; check the workspace."
         if memory.files_changed
         else "Execute has already run in this run; check the workspace for what it changed."
     )

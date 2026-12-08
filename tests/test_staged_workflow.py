@@ -986,6 +986,7 @@ def test_a_stop_at_a_re_plan_review_names_the_files_already_changed(tmp_path):
     assert (tmp_path / "retry.py").exists()
     assert "before anything was changed" not in outcome.answer
     assert "retry.py" in outcome.answer
+    assert "Files a shell command changed are not listed" in outcome.answer
     assert "/undo" in outcome.answer
     assert "not this" in outcome.answer
 
@@ -1040,6 +1041,7 @@ def test_a_re_plan_sent_back_after_execute_tells_the_model_what_is_on_disk(tmp_p
     assert "keep it small" in third_plan_prompt
     assert "before anything is done" not in third_plan_prompt
     assert "already changed by this run: retry.py" in third_plan_prompt
+    assert "Files a shell command changed are not listed" in third_plan_prompt
 
 
 def test_a_stop_after_execute_ran_a_command_never_says_nothing_changed(tmp_path):
@@ -1079,6 +1081,7 @@ def test_a_stop_after_execute_ran_a_command_never_says_nothing_changed(tmp_path)
     assert outcome.stop_reason == "cancelled"
     assert "before anything was changed" not in outcome.answer
     assert "Execute has already run, so files may have changed" in outcome.answer
+    assert "Files a shell command changed are not listed" not in outcome.answer
     assert [seen.after_execute for seen in reviewer.seen] == [False, True]
 
 

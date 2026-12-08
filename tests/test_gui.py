@@ -2559,6 +2559,7 @@ def test_the_plan_card_says_nothing_changed_only_when_nothing_has():
 
     one = _plan_card({"id": "p3", "plan": "The plan.", "pass_number": 2, "files_changed": ["retry.py"]})
     assert "1 file was already changed: retry.py. Stopping keeps it; once the run ends, Undo reverts it." in one
+    assert "Files a command changed are not listed." in one
     assert ">1 file changed<" in one
 
 
@@ -2567,9 +2568,9 @@ def test_the_plan_notification_and_inbox_say_nothing_changed_only_when_nothing_h
     _plan_card({"id": "p1", "plan": "", "pass_number": 1, "files_changed": []})
     none, one, two = _plan_card.notes
     assert none.startswith("Nothing has been changed yet.")
-    assert one.startswith("1 file was already changed by this run.")
+    assert one.startswith("1 file was already changed by this run, not counting any a command changed.")
     assert _plan_card.after_note.startswith("Execute has already run, so files may have changed.")
-    assert two.startswith("2 files were already changed by this run.")
+    assert two.startswith("2 files were already changed by this run, not counting any a command changed.")
     script = (STATIC_ROOT / "app.js").read_text(encoding="utf-8")
     assert "Nothing has been changed yet" not in script.replace(
         'Nothing has been changed yet. Approve it, ask for changes, or edit it."', ""

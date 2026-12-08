@@ -2237,8 +2237,8 @@ function planBodyMarkup(plan) {
  * Execute (DR-045, #37). */
 function planWaitNote(count, afterExecute = false) {
   if (count)
-    return `${count} file${count === 1 ? " was" : "s were"} already changed by this run. ` +
-      "Approve the plan to go on, ask for changes, or edit it.";
+    return `${count} file${count === 1 ? " was" : "s were"} already changed by this run, ` +
+      "not counting any a command changed. Approve the plan to go on, ask for changes, or edit it.";
   if (afterExecute)
     return "Execute has already run, so files may have changed. " +
       "Approve the plan to go on, ask for changes, or edit it.";
@@ -2257,7 +2257,7 @@ function planNode() {
   const lede = changed.length
     ? `${changed.length} file${changed.length === 1 ? " was" : "s were"} already changed: ` +
       `${changed.join(", ")}. Stopping keeps ${them}; once the run ends, Undo reverts ${them}. ` +
-      "Approve the plan to go on, ask for changes, or edit it yourself."
+      "Files a command changed are not listed. Approve the plan to go on, ask for changes, or edit it yourself."
     : after
     ? "Execute has already run, so files may have changed; ones a command changed are not listed. " +
       "Approve the plan to go on, ask for changes, or edit it yourself."
