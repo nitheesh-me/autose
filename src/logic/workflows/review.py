@@ -1,4 +1,4 @@
-"""A person reviews the plan before anything is changed (DR-045).
+"""A person reviews the plan (DR-045): before Execute, or after it for a re-plan (#37).
 
 The Strategy seam for it, in the same shape as ``ApprovalGate`` (DR-012): the
 staged runner asks a ``PlanReviewGate`` once the Plan stage has produced a
