@@ -225,7 +225,7 @@ proves it in any state (`AutoSE.AgentLoop.out_of_room_ends_the_call`). The recor
 stop, but the terminal now prints a line under it saying it was discarded and the model is being
 asked again (`ActivityIndicator._on_tool_call_malformed`). DR-014 and DR-039 are amended to say
 so. Lean proves the amended DR-014.c6 and c7 for any rounds
-(`AutoSE.AgentLoop.StoppedReply.retried_round_marked`, `after_last_mark_acted_on`); the witness is
+(`AutoSE.AgentLoop.StoppedReply.retried_round_marked`, `after_last_mark_from_later_rounds`); the witness is
 kept untagged, with `repetition_stop_now_marked` beside it. DR-014.c3 stays refuted by
 AgentLoop-5 (#22). Both repros are ordinary tests now; the first checks the order of text and
 event instead of "shown equals the result". The record below is as found.

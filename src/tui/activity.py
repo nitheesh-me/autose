@@ -365,9 +365,10 @@ class ActivityIndicator:
         # asked again. Text it had already streamed cannot be taken back, so
         # say under it that it was discarded; otherwise the retried answer
         # reads as the rest of the same reply.
-        self._flush_thought()
         if self._line_open:
+            # End the cut-off line first, so nothing is printed onto it.
             self._print_above(Text(""))
+        self._flush_thought()
         attempt = f"({event.data.get('attempt', 1)}/{_MALFORMED_RETRIES})"
         said = (
             f"the text above was discarded, asking the model again {attempt}"
@@ -606,6 +607,8 @@ class ActivityIndicator:
             self._live.console.print(renderable)
         else:
             self._console.print(renderable)
+        # Whatever the streamed text left open, this line has ended it.
+        self._line_open = False
 
     def _resume(self, label: str) -> None:
         """Restart the indicator after an approval prompt took the terminal."""

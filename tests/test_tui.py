@@ -1442,3 +1442,32 @@ def test_a_reply_discarded_before_any_text_does_not_point_above(tmp_path):
     assert "the model's reply was discarded, asking it again (1/3)" in shown
     assert "XML syntax error" in shown
     assert shown.index("discarded") < shown.index("Use a loop.")
+
+
+def test_the_notice_ends_a_cut_off_line_before_anything_else_is_printed():
+    """#110 review: the cut-off line is ended before the thought summary or the notice, and
+    a line printed since (a tool line) has already ended it, so no blank line is added."""
+    console = _console()
+    indicator = ActivityIndicator(console)
+    indicator.start()
+    indicator.streamed("x1 = check(1)")
+    console.print("x1 = check(1)", end="")
+    indicator.emit(Event("agent_reasoning_delta", "hmm, let me think"))
+    indicator.emit(Event("tool_call_malformed", "kept repeating itself", {"attempt": 1}))
+    lines = console.file.getvalue().splitlines()
+    assert lines[0] == "x1 = check(1)"
+    assert "thought" in lines[1]
+    assert "the text above was discarded" in lines[2]
+
+    console = _console()
+    indicator = ActivityIndicator(console)
+    indicator.start()
+    indicator.streamed("Let me look.")
+    console.print("Let me look.", end="")
+    indicator.emit(Event("round_usage", data={}))
+    indicator.emit(Event("tool_completed", data={"tool": "read_file", "result_chars": 10}))
+    indicator.emit(Event("tool_call_malformed", "XML syntax error", {"attempt": 1}))
+    lines = console.file.getvalue().splitlines()
+    notice = next(i for i, line in enumerate(lines) if "discarded" in line)
+    assert lines[notice - 1].strip(), "no blank line before the notice"
+    assert "the model's reply was discarded" in lines[notice]

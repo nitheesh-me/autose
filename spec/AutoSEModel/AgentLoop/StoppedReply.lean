@@ -176,11 +176,13 @@ theorem unretried_unmarked (cfg : Cfg) (rs : List Round) (s : St)
         simp only [hmk, List.append_nil] at hx
         exact htext x hx
 
-/-- DR-014 (amended, #110): "no text after the last such line comes from a discarded reply". A
-retried round followed by rounds none of which is retried: what follows its line is text those
-later rounds streamed, with no other line among it. -/
+/-- DR-014 (amended, #110): "When no later reply is malformed, the text after the last such line
+comes only from the replies that followed it." A retried round followed by rounds none of which is
+malformed: what follows its line is text those later rounds streamed, with no other line among it.
+Whether the loop then acts on them is not claimed here: a `.failed` round raises (#22's path). A
+fourth malformed reply is excluded by the hypothesis; it is not retried and gets no line. -/
 @[dr_claim "DR-014.c7"]
-theorem after_last_mark_acted_on (cfg : Cfg) (cs : List Chunk) (rs : List Round) (s : St)
+theorem after_last_mark_from_later_rounds (cfg : Cfg) (cs : List Chunk) (rs : List Round) (s : St)
     (hc : capHit cfg s.iters = false) (hm : s.malformed < maxMalformed)
     (h : ∀ r ∈ rs, r.reply ≠ .malformed) :
     ∃ after, (screen cfg (⟨cs, .malformed⟩ :: rs) s).1 =

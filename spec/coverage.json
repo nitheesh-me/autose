@@ -1626,13 +1626,13 @@
       "dr": "DR-014",
       "kind": "safety",
       "status": "proved",
-      "quote": "no text after the last such line comes from a discarded reply.",
+      "quote": "When no later reply is malformed, the text after the last such line comes only from the replies that followed it.",
       "python": [
         "logic.common.agent.BaseAgent._stream_round",
         "logic.common.agent.BaseAgent._iterate"
       ],
       "proved_by": [
-        "AutoSE.AgentLoop.StoppedReply.after_last_mark_acted_on"
+        "AutoSE.AgentLoop.StoppedReply.after_last_mark_from_later_rounds"
       ],
       "refuted_by": [],
       "reason": ""
