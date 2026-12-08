@@ -16,7 +16,12 @@ from typing import TYPE_CHECKING
 from rich.text import Text
 
 from logic.common.approval import APPROVAL_REQUIRED_TOOLS
-from logic.common.changes import CHANGED_DURING_RUN, CHANGED_SINCE
+from logic.common.changes import (
+    CHANGED_DURING_RUN,
+    CHANGED_SINCE,
+    NO_LONGER_INSIDE,
+    NO_LONGER_READABLE,
+)
 from logic.errors import AutoSEError
 from logic.tiers import TIERS, is_tier
 
@@ -392,8 +397,8 @@ def _undo(app: App, argument: str) -> bool:
     return True
 
 
-#: Skip reasons that mean someone else changed the file after AutoSE wrote it.
-_EDITED_SINCE = (CHANGED_SINCE, CHANGED_DURING_RUN)
+#: Skip reasons that mean something changed the file after AutoSE wrote it.
+_EDITED_SINCE = (CHANGED_SINCE, CHANGED_DURING_RUN, NO_LONGER_INSIDE, NO_LONGER_READABLE)
 
 
 def _mention_resumable_changes(app: App) -> None:

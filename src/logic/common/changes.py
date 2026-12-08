@@ -56,6 +56,8 @@ __all__ = [
     "track_changes",
     "CHANGED_SINCE",
     "CHANGED_DURING_RUN",
+    "NO_LONGER_INSIDE",
+    "NO_LONGER_READABLE",
 ]
 
 #: Largest file either side of a change that is held in memory for undo. A
@@ -85,6 +87,13 @@ CHANGED_DURING_RUN = (
     "it was also changed outside AutoSE's file tools during the run, "
     "and putting it back would lose that change"
 )
+
+#: Why a revert left a file alone: since AutoSE wrote it, it was moved out of
+#: the workspace (a changed link, say), or turned into something AutoSE cannot
+#: read back, such as a directory or a file past the snapshot cap. Either way
+#: something changed it after the run.
+NO_LONGER_INSIDE = "it is no longer inside the workspace"
+NO_LONGER_READABLE = "it can no longer be read"
 
 
 @dataclass(frozen=True)
@@ -406,11 +415,11 @@ class ChangeJournal:
         try:
             target = self._workspace.resolve(change.path)
         except WorkspaceEscapeError:
-            return "it is no longer inside the workspace"
+            return NO_LONGER_INSIDE
 
         current, current_ok = self._read(target)
         if not current_ok:
-            return "it can no longer be read"
+            return NO_LONGER_READABLE
         if current != change.after:
             return CHANGED_SINCE
 

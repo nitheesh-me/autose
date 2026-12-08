@@ -284,8 +284,19 @@ def test_undo_gives_both_warnings_when_it_skipped_both_kinds_of_file(app, monkey
     assert "not every file was put back" in output
 
 
-def test_undo_of_an_edited_file_alone_gives_only_the_changed_since_warning(app, monkeypatch):
-    skipped = (("c.py", "it has changed since AutoSE wrote it"),)
+@pytest.mark.parametrize(
+    "reason",
+    [
+        "it has changed since AutoSE wrote it",
+        "it can no longer be read",
+        "it is no longer inside the workspace",
+    ],
+)
+def test_undo_of_an_edited_file_alone_gives_only_the_changed_since_warning(
+    app, monkeypatch, reason
+):
+    """A file grown past the snapshot cap or moved out since AutoSE wrote it was changed too."""
+    skipped = (("c.py", reason),)
     monkeypatch.setattr(app.session, "undo_last_change", lambda: RevertReport(skipped=skipped))
 
     dispatch(app, "/undo")
