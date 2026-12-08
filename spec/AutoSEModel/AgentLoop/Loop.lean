@@ -163,9 +163,12 @@ def mayNudge (cfg : Cfg) (n : Nat) : Bool :=
 /-- `BaseAgent._final_stop_reason`. -/
 @[py_mirror "logic.common.agent.BaseAgent._final_stop_reason"]
 def finalStop (c : Completion) (m : Mem) : Stop :=
-  if c.isEmpty && m.lastContent == "" then
-    if c.finish == "length" then .outputBudgetExhausted else .emptyAnswer
+  if c.isEmpty && c.finish == "length" then .outputBudgetExhausted
+  else if c.isEmpty && m.lastContent == "" then .emptyAnswer
   else .answered
+
+/-- `out_of_room`: a silent turn cut off by the output cap. It is not nudged (since #20). -/
+def Completion.outOfRoom (c : Completion) : Bool := c.isEmpty && c.finish == "length"
 
 /-- What one round decides. -/
 inductive Step where
@@ -192,12 +195,13 @@ def step (cfg : Cfg) (r : Reply) (s : St) : Step :=
     let s := if c.reasoning != "" && !cfg.stream
       then { s with events := s.events ++ [.reasoning c.reasoning] } else s
     if c.calls.isEmpty then
-      if c.isEmpty && s.mem.lastContent == "" && mayNudge cfg s.nudges then
+      if c.isEmpty && !c.outOfRoom && s.mem.lastContent == "" && mayNudge cfg s.nudges then
         let g := decide (s.mem.toolCalls > 0)
         .next { s with nudges := s.nudges + 1,
                        mem := s.mem.addNudge (if g then .afterTools else .beforeTools),
                        events := s.events ++ [.nudged g] }
-      else if cfg.requiresChanges && s.changes == 0 && decide (s.changeNudges < maxChangeNudges) then
+      else if cfg.requiresChanges && !c.outOfRoom && s.changes == 0 &&
+          decide (s.changeNudges < maxChangeNudges) then
         let m := if c.content != "" then s.mem.addAssistant c else s.mem
         .next { s with changeNudges := s.changeNudges + 1, mem := m.addNudge .noChanges,
                        events := s.events ++ [.changeNudged] }
@@ -259,18 +263,19 @@ def nudgeCount (s : St) : Nat := (s.events.filter Event.isNudge).length
 user turn; every message already gathered is kept, the loop continues, and the call has produced
 nothing to inherit (`last_content` is empty). The appended turn is the "do not call any more tools,
 write the answer" notice after a tool call, and the "start: read what you need" notice before any.
-The `agent_nudged` event is emitted with it. -/
+The `agent_nudged` event is emitted with it. A turn stopped by the output cap is the exception
+(DR-019's amendment, #20; `out_of_room_ends_the_call`). -/
 @[dr_claim "DR-019.c1" "DR-019.c2" "DR-019.c3" "DR-019.c5" "DR-019.c7"]
 theorem silent_turn_nudged (cfg : Cfg) (c : Completion) (s : St)
-    (hc : c.calls = []) (he : blank c.content = true) (hl : s.mem.lastContent = "")
-    (hn : mayNudge cfg s.nudges = true) :
+    (hc : c.calls = []) (he : blank c.content = true) (hf : c.finish ≠ "length")
+    (hl : s.mem.lastContent = "") (hn : mayNudge cfg s.nudges = true) :
     ∃ s', step cfg (.ok c) s = .next s' ∧
       s'.mem = s.mem.addNudge (if s.mem.toolCalls > 0 then .afterTools else .beforeTools) ∧
       s'.nudges = s.nudges + 1 ∧ s'.mem.lastContent = "" ∧
       s'.events.getLast? = some (.nudged (decide (s.mem.toolCalls > 0))) := by
   unfold step
   by_cases hr : (c.reasoning != "" && !cfg.stream) = true <;>
-    simp [hr, hc, Completion.isEmpty, he, hl, hn, Mem.addNudge]
+    simp [hr, hc, Completion.isEmpty, Completion.outOfRoom, he, hf, hl, hn, Mem.addNudge]
 
 /-- DR-019: "bounded at two nudges per agent call by default. After that the call ends with its
 existing `empty_answer` outcome". In the Execute stage (`requires_changes`) a model that stays
@@ -289,19 +294,29 @@ theorem plain_silent_nudged_twice :
   decide +kernel
 
 /-- DR-019: "A turn stopped by the output cap (`finish_reason: "length"`) gets the distinct
-outcome `output_budget_exhausted`". When anything was drafted earlier in the call (text sent
-alongside a tool call), a silent turn cut off by the output cap ends `answered`, and the draft is
-returned as the answer. -/
-@[dr_refutes "DR-019.c6" 20]
-theorem length_after_draft_answered :
+outcome `output_budget_exhausted` rather than `empty_answer`". Fixed by nitheesh-me/autose#20: in
+any state, draft or not, nudges left or not, a turn with no text and no tool call stopped by the
+output cap ends the call `output_budget_exhausted` in that round, carrying the draft (if any) as
+its text. It is not nudged: "asking again will fail the same way" (DR-019's amendment). -/
+@[dr_claim "DR-019.c6" "DR-019.c8"]
+theorem out_of_room_ends_the_call (cfg : Cfg) (c : Completion) (s : St) (hc : c.calls = [])
+    (hb : blank c.content = true) (hl : c.finish = "length") :
+    ∃ s', step cfg (.ok c) s = .stop (.result ⟨s.mem.lastContent, .outputBudgetExhausted⟩) s' := by
+  unfold step
+  by_cases hr : (c.reasoning != "" && !cfg.stream) = true <;>
+    simp [hr, hc, hb, hl, Completion.isEmpty, Completion.outOfRoom, finalStop]
+
+/-- The #20 witness, now: after a draft, a silent turn cut off by the cap is reported, with the
+draft as its text. -/
+theorem length_after_draft_is_reported :
     (iterate {} [.ok { content := "Let me look.", calls := [{}] }, .ok { finish := "length" }] {}).1
-      = .result ⟨"Let me look.", .answered⟩ := by
+      = .result ⟨"Let me look.", .outputBudgetExhausted⟩ := by
   decide +kernel
 
-/-- With nothing drafted, a silent `length` turn is first nudged (asked again, though "asking again
-will fail the same way"), and only the last one decides the outcome. -/
-theorem length_turn_is_nudged :
-    (iterate {} [.ok { finish := "length" }, .ok {}, .ok {}] {}).1 = .result ⟨"", .emptyAnswer⟩ := by
+/-- With nothing drafted, a silent `length` turn ends the call at once rather than being nudged. -/
+theorem length_turn_is_not_nudged :
+    let r := iterate {} [.ok { finish := "length" }, .ok {}, .ok {}] {}
+    r.1 = .result ⟨"", .outputBudgetExhausted⟩ ∧ nudgeCount r.2 = 0 := by
   decide +kernel
 
 /-! ### DR-016: an empty turn is reported, not disguised -/

@@ -1,11 +1,11 @@
 {
   "summary": {
-    "claims": 614,
-    "in_scope": 532,
+    "claims": 615,
+    "in_scope": 533,
     "by_status": {
       "out-of-scope": 82,
-      "proved": 448,
-      "refuted": 63,
+      "proved": 450,
+      "refuted": 62,
       "unmodelled": 21
     },
     "settled_pct": 96.1,
@@ -158,8 +158,8 @@
       "refuted": 1
     },
     "DR-019": {
-      "proved": 5,
-      "refuted": 2
+      "proved": 7,
+      "refuted": 1
     },
     "DR-020": {
       "proved": 3
@@ -2104,18 +2104,15 @@
       "id": "DR-019.c6",
       "dr": "DR-019",
       "kind": "safety",
-      "status": "refuted",
+      "status": "proved",
       "quote": "A turn stopped by the output cap (`finish_reason: \"length\"`) gets the distinct outcome `output_budget_exhausted` rather than `empty_answer`.",
       "python": [
         "logic.common.agent.BaseAgent._final_stop_reason"
       ],
-      "proved_by": [],
-      "refuted_by": [
-        {
-          "decl": "AutoSE.AgentLoop.length_after_draft_answered",
-          "issue": 20
-        }
+      "proved_by": [
+        "AutoSE.AgentLoop.out_of_room_ends_the_call"
       ],
+      "refuted_by": [],
       "reason": ""
     },
     {
@@ -2130,6 +2127,22 @@
       ],
       "proved_by": [
         "AutoSE.AgentLoop.silent_turn_nudged"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-019.c8",
+      "dr": "DR-019",
+      "kind": "safety",
+      "status": "proved",
+      "quote": "A silent turn stopped by the output cap is not nudged, by either nudge (the silent-turn nudge above or an Execute stage's \"make the changes\" nudge), and a draft earlier in the call does not turn it into an answer: the call ends `output_budget_exhausted` in that round, with the draft, if any, as its text.",
+      "python": [
+        "logic.common.agent.BaseAgent._iterate",
+        "logic.common.agent.BaseAgent._final_stop_reason"
+      ],
+      "proved_by": [
+        "AutoSE.AgentLoop.out_of_room_ends_the_call"
       ],
       "refuted_by": [],
       "reason": ""

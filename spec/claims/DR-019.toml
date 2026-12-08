@@ -58,3 +58,11 @@ kind = "architecture"
 scope = "model"
 reason = ""
 python = ["logic.common.agent.BaseAgent._iterate", "logic.workflows.staged.StagedWorkflow._call_stage"]
+
+[[claim]]
+id = "DR-019.c8"
+quote = '''A silent turn stopped by the output cap is not nudged, by either nudge (the silent-turn nudge above or an Execute stage's "make the changes" nudge), and a draft earlier in the call does not turn it into an answer: the call ends `output_budget_exhausted` in that round, with the draft, if any, as its text.'''
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.agent.BaseAgent._iterate", "logic.common.agent.BaseAgent._final_stop_reason"]

@@ -684,8 +684,13 @@ class BaseAgent:
 
             completion = self._recover_text_tool_call(completion)
             if not completion.has_tool_calls:
+                # A silent turn cut off by the output cap had no room to answer;
+                # asking again would fail the same way, so it is not nudged and
+                # ends output_budget_exhausted, draft or not (DR-019, #20).
+                out_of_room = completion.is_empty and completion.finish_reason == "length"
                 if (
                     completion.is_empty
+                    and not out_of_room
                     and not memory.last_content
                     and (
                         # `None` is DR-030's "no limit"; comparing against it
@@ -715,6 +720,7 @@ class BaseAgent:
 
                 if (
                     self.requires_changes
+                    and not out_of_room
                     and changes_made == 0
                     and change_nudges < _MAX_NO_CHANGE_NUDGES
                 ):
@@ -1230,14 +1236,15 @@ class BaseAgent:
         forbids presenting it as one — so it gets its own stop reason rather
         than being reported as a successful blank response.
         """
-        if completion.is_empty and not memory.last_content:
+        if completion.is_empty:
             # Distinguish "ran out of room to answer" from "chose to say
-            # nothing": they call for different advice to the user.
-            return (
-                "output_budget_exhausted"
-                if completion.finish_reason == "length"
-                else "empty_answer"
-            )
+            # nothing": they call for different advice to the user. Running out
+            # of room is reported even after a draft: the draft was not the
+            # answer the model was trying to write (DR-019, #20).
+            if completion.finish_reason == "length":
+                return "output_budget_exhausted"
+            if not memory.last_content:
+                return "empty_answer"
         return "answered"
 
     def _stream_round(
