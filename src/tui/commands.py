@@ -16,6 +16,12 @@ from typing import TYPE_CHECKING
 from rich.text import Text
 
 from logic.common.approval import APPROVAL_REQUIRED_TOOLS
+from logic.common.changes import (
+    CHANGED_DURING_RUN,
+    CHANGED_SINCE,
+    NO_LONGER_INSIDE,
+    NO_LONGER_READABLE,
+)
 from logic.errors import AutoSEError
 from logic.tiers import TIERS, is_tier
 
@@ -369,14 +375,30 @@ def _undo(app: App, argument: str) -> bool:
         _mention_resumable_changes(app)
         return True
     app.console.print(revert_report(report))
-    if report.skipped:
+    edited = [path for path, reason in report.skipped if reason in _EDITED_SINCE]
+    if edited:
         app.console.print(
             warning_text(
                 "a file AutoSE wrote has changed since — it was left alone rather "
                 "than overwritten. Review it with /diff, or edit it yourself."
             )
         )
+    if len(edited) < len(report.skipped):
+        # Left alone for another reason, such as a file AutoSE did not keep
+        # for undo (too large, or past the file cap, #51). As far as AutoSE
+        # knows it was not edited since, so saying so could send the person
+        # looking for an edit that never happened.
+        app.console.print(
+            warning_text(
+                "not every file was put back — each line above says why. "
+                "Check those files yourself, with git or by hand."
+            )
+        )
     return True
+
+
+#: Skip reasons that mean something changed the file after AutoSE wrote it.
+_EDITED_SINCE = (CHANGED_SINCE, CHANGED_DURING_RUN, NO_LONGER_INSIDE, NO_LONGER_READABLE)
 
 
 def _mention_resumable_changes(app: App) -> None:
