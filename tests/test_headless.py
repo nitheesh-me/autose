@@ -481,11 +481,12 @@ def test_a_nested_write_is_never_lost_wherever_the_signal_lands():
             positions.add(frame.f_lineno)
         return probe
 
+    previous = sys.gettrace()
     sys.settrace(probe)
     try:
         _writer(io.StringIO())({"type": "event", "event": "first"})
     finally:
-        sys.settrace(None)
+        sys.settrace(previous)
     assert code is not None
 
     for last in (False, True):
@@ -510,7 +511,7 @@ def test_a_nested_write_is_never_lost_wherever_the_signal_lands():
             try:
                 write({"type": "result" if last else "event", "event": "main"}, last=last)
             finally:
-                sys.settrace(None)
+                sys.settrace(previous)
             assert fired, position
             lines = [json.loads(line) for line in out.getvalue().splitlines()]
             events = [line.get("event") for line in lines]
@@ -520,6 +521,20 @@ def test_a_nested_write_is_never_lost_wherever_the_signal_lands():
                 assert events.count("stop_requested") <= 1, position
             else:
                 assert sorted(events) == ["main", "stop_requested"], position
+
+
+def test_a_result_line_the_stream_cannot_encode_still_ends_with_an_error(endpoint, tmp_path):
+    """#34: on a pipe whose encoding cannot carry the answer (cp1252 on Windows,
+    an emoji), the result line fails before any of it is written; the error
+    line still follows, and the error is raised again."""
+    endpoint["model"] = ScriptedChatModel([answer("done \U0001F600")])
+    raw = io.BytesIO()
+    stream = io.TextIOWrapper(raw, encoding="cp1252", errors="strict", write_through=True)
+    with pytest.raises(UnicodeEncodeError):
+        run_headless("do the thing", workspace=tmp_path, stream=stream, tier="spark")
+    lines = [json.loads(line) for line in raw.getvalue().decode("cp1252").splitlines()]
+    assert _terminal_count(lines) == 1
+    assert _final(lines)["kind"] == "UnicodeEncodeError"
 
 
 def test_resuming_a_session_that_does_not_exist_is_an_error(endpoint, tmp_path):

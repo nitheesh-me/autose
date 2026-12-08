@@ -101,9 +101,10 @@ theorem getLast?_cons_concat (a b : Line) (l : List Line) : (a :: (l ++ [b])).ge
 ending the model has (before the turn, anything raised while setting up, the turn's result or any
 exception from it, anything `close()` raises afterwards, and the result line failing), the stream
 has exactly one terminal line, and it is the last line. Not modelled: a signal before the `started`
-line (nothing has been written yet), a ctrl-c in the instant between setting up and installing the
-turn's handler, a SIGTERM or SIGHUP while the last line itself is being written, which can leave
-that line cut short, and the writer itself: a ctrl-c in the middle of a line defers the
+line (nothing has been written yet), a ctrl-c, SIGTERM or SIGHUP in the instant between setting up
+and installing the turn's ctrl-c handler (the exit is still ordinary, so `atexit` stops what is
+left), a SIGTERM or SIGHUP while the last line itself is being written, which can leave that line
+cut short, and the writer itself: a ctrl-c in the middle of a line defers the
 `stop_requested` event it causes until that line is whole, and drops it after the last. -/
 @[dr_claim "DR-027.c1"]
 theorem one_terminal_line (w : World) :
