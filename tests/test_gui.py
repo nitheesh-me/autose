@@ -1802,6 +1802,24 @@ out.onlyShort = paletteView.shown[paletteView.active].id;
     assert not out["onlyShort"].startswith(("ask:", "plan:")), out["onlyShort"]
 
 
+def test_the_menu_says_what_a_waiting_re_plan_comes_after():
+    """#37: the palette row for a waiting plan, before and after Execute wrote."""
+    out = _run_palette(
+        r"""
+const row = () => paletteView.shown.find((item) => item.id === "plan:p1");
+state.pending_plan = { id: "p1", files_changed: [] };
+openPalette();
+out.first = [row().label, row().hint];
+closePalette();
+state.pending_plan = { id: "p1", files_changed: ["retry.py"] };
+openPalette();
+out.again = [row().label, row().hint];
+"""
+    )
+    assert out["first"] == ["Approve the plan and start", "nothing has changed yet"]
+    assert out["again"] == ["Approve the plan and go on", "1 file already changed"]
+
+
 @pytest.mark.parametrize(
     ("platform", "ctrl", "meta", "opens"),
     [
