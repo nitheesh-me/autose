@@ -16,11 +16,16 @@ from logic.common.changes import ChangeJournal, FileChange
 from logic.common.memory import SessionMemory
 from logic.common.workspace import Workspace
 from logic.followups import suggest_follow_ups
+from logic.inference.catalog import ModelInfo
+from logic.inference.registry import Provider, register_provider
+from logic.inference.settings import InferenceSettings
 from logic.persistence import SessionRecord, SessionStoreError, TurnRecord
-from logic.session import Turn
+from logic.session import Session, Turn
+from logic.tiers import SPARK
+from tests.support import fakes
 
 #: Where each finding is reported (an issue, or a private security advisory).
-REPORTS = {1: 'nitheesh-me/autose#50', 2: 'nitheesh-me/autose#51', 3: 'nitheesh-me/autose#52', 4: 'nitheesh-me/autose#53', 5: 'nitheesh-me/autose#54', 7: 'nitheesh-me/autose#56', 8: 'nitheesh-me/autose#66', 9: 'nitheesh-me/autose#101'}
+REPORTS = {1: 'nitheesh-me/autose#50', 2: 'nitheesh-me/autose#51', 3: 'nitheesh-me/autose#52', 4: 'nitheesh-me/autose#53', 5: 'nitheesh-me/autose#54', 7: 'nitheesh-me/autose#56', 8: 'nitheesh-me/autose#66', 9: 'nitheesh-me/autose#101', 10: 'nitheesh-me/autose#102'}
 
 
 def finding(n: int):
@@ -153,3 +158,50 @@ def test_completed_run_suggests_an_unverified_requirement():
                                "description": "parse dates", "evidence": ""},))
     labels = [item.label for item in suggest_follow_ups(turn)]
     assert "Finish R1: parse dates" in labels
+
+
+def _edit(path: str, old: str, new: str, call_id: str = "c1"):
+    return fakes.tool_call("edit_file", call_id, path=path, edits=[{"old_str": old, "new_str": new}])
+
+
+@finding(10)
+def test_undoing_the_later_run_first_makes_the_earlier_undo_possible(tmp_path):
+    """DR-061.c10 — `AutoSE.Session.Journal.unrestorable_later_change_blocks_forever`.
+
+    Run 2 grows `notes.txt` past the 2 MiB snapshot cap, so its change cannot be undone; the
+    refusal for run 1's change still says to undo run 2's change first.
+    """
+    (tmp_path / "todo.txt").write_text("todo: v1\n")
+    (tmp_path / "notes.txt").write_text("notes: v1\n")
+    big = "notes: v2\n" + "x" * (3 * 1024 * 1024)
+    model = fakes.ScriptedChatModel([
+        fakes.calls(_edit("todo.txt", "v1", "v2"), _edit("notes.txt", "v1", "v2", "c2")),
+        fakes.answer("Run 1 done."),
+        fakes.calls(_edit("notes.txt", "notes: v2\n", big)),
+        fakes.answer("Run 2 done."),
+    ])
+    register_provider(
+        Provider(
+            name="test-findings-undo",
+            chat_model=lambda settings: model,
+            catalog=type("_C", (), {"__init__": lambda s, x: None, "list_models": lambda s: ()}),
+            is_local=True,
+        ),
+        replace=True,
+    )
+    session = Session(
+        inference=InferenceSettings(
+            base_url="http://test/v1", model="m", provider="test-findings-undo"
+        ),
+        workspace=Workspace.at(tmp_path),
+        model_info=ModelInfo(name="m", context_length=262144, supports_tools=True),
+        auto_classify=False,
+        default_tier=SPARK,
+    )
+    session.run("bump todo.txt and notes.txt")
+    session.run("append the log to notes.txt")
+    ((_, why),) = session.undo_file(0, "notes.txt").skipped
+    assert "undo run 2's change to it first" in why
+    # Doing what the refusal says must make the earlier undo possible.
+    assert session.undo_file(1, "notes.txt").restored == ("notes.txt",)
+    assert session.undo_file(0, "notes.txt").restored == ("notes.txt",)

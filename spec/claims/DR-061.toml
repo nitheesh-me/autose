@@ -74,3 +74,11 @@ kind = "safety"
 scope = "model"
 reason = ""
 python = ["logic.session.Session.undo_file", "logic.common.changes.ChangeJournal._revert_one"]
+
+[[claim]]
+id = "DR-061.c10"
+quote = "(\"run 3 changed it afterwards; undo run 3's change to it first\"), since undoing that change first is what makes this one possible"
+kind = "liveness"
+scope = "model"
+reason = ""
+python = ["logic.session.Session.undo_file", "logic.session.Session._later_change", "logic.session.Session.undo_last_change", "logic.session.Session._last_changing_turn"]
