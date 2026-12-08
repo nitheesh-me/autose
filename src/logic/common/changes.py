@@ -62,9 +62,10 @@ __all__ = [
 #: generated bundle or a checked-in binary blows past this; source does not.
 DEFAULT_MAX_SNAPSHOT_BYTES = 2 * 1024 * 1024
 
-#: How many files one journal holds content for. A run touching more than
-#: this has gone wrong in a way undo cannot help with; each file past it is
-#: still recorded, with no content, as not restorable (DR-024).
+#: How many files one journal tracks for undo (a file too large to snapshot
+#: still takes a place). A run touching more than this has gone wrong in a
+#: way undo cannot help with; each file past it is still recorded, with no
+#: content, as not restorable (DR-024).
 DEFAULT_MAX_TRACKED_FILES = 500
 
 #: Prefix every tool handler uses to report a refusal or failure. A result
@@ -193,8 +194,8 @@ class ChangeJournal:
         self.overflowed: int = 0
         #: For a file past the cap whose first snapshot was held, a digest of
         #: what it said before the turn, so a write that puts it back leaves
-        #: no change, as within the cap. A digest, not the bytes: the cap is
-        #: on what is held.
+        #: no change, as within the cap. A digest, not the bytes, so past the
+        #: cap no file content is held.
         self._past_cap_origin: dict[str, bytes] = {}
 
     @classmethod
@@ -304,8 +305,8 @@ class ChangeJournal:
                 # A call that changed nothing is not a change. Recorded only
                 # when the snapshot failed, where equality proves nothing.
                 return
-            # The cap is on the files whose content is held: those past it
-            # hold none, so they do not take a place.
+            # The cap counts the changes within it: those past it hold no
+            # content, so they do not take a place.
             if len(self._changes) - self.overflowed >= self._max_tracked_files:
                 # Past the file cap: still reported as changed, but with no
                 # content held and marked not restorable, so undo says it

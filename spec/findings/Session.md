@@ -40,8 +40,8 @@ and is not complete. A later write leaves it so, unless it puts the file back to
 before the turn (the journal keeps a SHA-256 digest of that, not the bytes), which leaves no
 change, as within the cap. `overflowed` counts the files held past the cap. Lean proves DR-024.c12 for any
 journal with no stale origin for the path, which holds of every journal `record` builds by
-inspection (`AutoSE.Session.Journal.past_file_cap_reported_not_restorable`). Only files whose
-content is held count against the cap. The record below is
+inspection (`AutoSE.Session.Journal.past_file_cap_reported_not_restorable`). Only changes within the cap
+count against it; those past it do not take a place. The record below is
 as found.
 
 - Claim: DR-024.c12, "Snapshots are capped (2 MiB per file, 500 files per turn). A file past
