@@ -114,3 +114,11 @@ kind = "bound"
 scope = "model"
 reason = ""
 python = ["logic.inference.ollama_chat._NativeAccumulator._written_parts", "logic.inference.types.ToolCall.from_payload"]
+
+[[claim]]
+id = "DR-084.c15"
+quote = "Both readers now share one check (`_RepetitionCheck` and `_stop_if_repeating` in `openai_compatible.py`)."
+kind = "bound"
+scope = "model"
+reason = ""
+python = ["logic.inference.openai_compatible._RepetitionCheck", "logic.inference.openai_compatible._stop_if_repeating", "logic.inference.openai_compatible.OpenAICompatibleChatModel.stream", "logic.inference.ollama_chat.OllamaChatModel.stream"]

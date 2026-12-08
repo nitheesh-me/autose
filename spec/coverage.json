@@ -1,10 +1,10 @@
 {
   "summary": {
-    "claims": 627,
-    "in_scope": 541,
+    "claims": 628,
+    "in_scope": 542,
     "by_status": {
       "out-of-scope": 86,
-      "proved": 461,
+      "proved": 462,
       "refuted": 59,
       "unmodelled": 21
     },
@@ -80,7 +80,7 @@
     "functions_mirrored": 242,
     "mirrors_diff_tested": 258,
     "mirrors_total": 445,
-    "lean_theorems": 508,
+    "lean_theorems": 509,
     "sorry_free": true
   },
   "by_dr": {
@@ -392,7 +392,7 @@
     },
     "DR-084": {
       "refuted": 2,
-      "proved": 8,
+      "proved": 9,
       "unmodelled": 1,
       "out-of-scope": 3
     },
@@ -9713,6 +9713,24 @@
       ],
       "proved_by": [
         "AutoSE.SmallModels.ollama_tool_arguments_counted_as_json"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-084.c15",
+      "dr": "DR-084",
+      "kind": "bound",
+      "status": "proved",
+      "quote": "Both readers now share one check (`_RepetitionCheck` and `_stop_if_repeating` in `openai_compatible.py`).",
+      "python": [
+        "logic.inference.openai_compatible._RepetitionCheck",
+        "logic.inference.openai_compatible._stop_if_repeating",
+        "logic.inference.openai_compatible.OpenAICompatibleChatModel.stream",
+        "logic.inference.ollama_chat.OllamaChatModel.stream"
+      ],
+      "proved_by": [
+        "AutoSE.SmallModels.readers_share_one_check"
       ],
       "refuted_by": [],
       "reason": ""

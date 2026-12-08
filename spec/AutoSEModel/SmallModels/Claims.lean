@@ -185,6 +185,26 @@ theorem ollama_runs_the_same_check :
       ∀ p ∈ providerModels, p.2 = "OllamaChatModel" → checksRepetition p.1 = true := by
   decide +kernel
 
+/-- Whether each reader's accumulator is a `_RepetitionCheck` (recomputed from the source by a
+test). With `streamChecksRepetition`, which records that each `stream` calls
+`_stop_if_repeating`, this is what "share one check" means. -/
+structure SharedCheckFacts where
+  sseAccumulatorIsRepetitionCheck : Bool
+  nativeAccumulatorIsRepetitionCheck : Bool
+  deriving DecidableEq, Repr
+
+def sharedCheckFacts : SharedCheckFacts := ⟨true, true⟩
+
+/-- DR-084's amendment for #69: "Both readers now share one check (`_RepetitionCheck` and
+`_stop_if_repeating` in `openai_compatible.py`)." Both accumulators are `_RepetitionCheck`s, and
+both readers' `stream` call `_stop_if_repeating`. -/
+@[dr_claim "DR-084.c15"]
+theorem readers_share_one_check :
+    sharedCheckFacts.sseAccumulatorIsRepetitionCheck = true ∧
+      sharedCheckFacts.nativeAccumulatorIsRepetitionCheck = true ∧
+      streamChecksRepetition.all (·.2) = true := by
+  decide +kernel
+
 /-- What Ollama's accumulator counts for a tool call (recomputed from the source by a test):
 `_NativeAccumulator._written_parts` reads each call's `raw_arguments`, and `ToolCall.from_payload`
 sets `raw_arguments` of an object to its `json.dumps`. -/

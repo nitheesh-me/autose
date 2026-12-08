@@ -28,6 +28,7 @@ from logic.errors import MalformedToolCallError, WorkspaceEscapeError  # noqa: E
 from logic.inference.ollama_chat import OllamaChatModel, _NativeAccumulator  # noqa: E402
 from logic.inference.openai_compatible import (  # noqa: E402
     OpenAICompatibleChatModel,
+    _RepetitionCheck,
     _stop_if_repeating,
     _StreamAccumulator,
 )
@@ -219,6 +220,10 @@ def compute_facts() -> dict:
                             for p in available_providers().values()],
         "stream_checks": [[cls.__name__, "_stop_if_repeating(" in inspect.getsource(cls.stream)]
                           for cls in (OpenAICompatibleChatModel, OllamaChatModel)],
+        "shared_check": {
+            "sse_accumulator": issubclass(_StreamAccumulator, _RepetitionCheck),
+            "native_accumulator": issubclass(_NativeAccumulator, _RepetitionCheck),
+        },
         "native_args": {
             "written_parts_reads_raw_arguments":
                 "call.raw_arguments" in inspect.getsource(_NativeAccumulator._written_parts),

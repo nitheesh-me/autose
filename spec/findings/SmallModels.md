@@ -28,8 +28,9 @@ DR-083. Repros: `tests/model/test_findings_small_models.py` (strict xfail, reaso
   (`src/logic/inference/openai_compatible.py`), which `_StreamAccumulator` and Ollama's
   `_NativeAccumulator` share, and `OllamaChatModel.stream` calls it after each chunk. DR-084 is
   amended to say so (DR-084.c13). The refutation below is now the proof
-  `AutoSE.SmallModels.every_stream_checks_repetition` (DR-084.c2), with
-  `ollama_runs_the_same_check` (DR-084.c13); the old witness is kept untagged as
+  `AutoSE.SmallModels.every_stream_checks_repetition` (DR-084.c2), with the amendment's
+  claims `ollama_runs_the_same_check` (DR-084.c13), `ollama_tool_arguments_counted_as_json`
+  (DR-084.c14) and `readers_share_one_check` (DR-084.c15); the old witness is kept untagged as
   `ollama_stream_now_checked`. The repro is kept as a regression test, and
   `test_repeating` now runs against both accumulators. The record of the finding follows,
   unchanged; its line numbers refer to the pre-fix code at commit a07b165.
