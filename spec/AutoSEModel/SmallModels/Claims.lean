@@ -4,9 +4,8 @@ Validate stage).
 
 * `Workspace.resolve`'s rule for a workspace path written without its leading `/`
   (`src/logic/common/workspace.py`).
-* The repetition stop in the OpenAI-compatible streaming reader
-  (`_StreamAccumulator.repeating`), with the compressor as an oracle, and which providers'
-  streams run it.
+* The repetition stop both streaming readers share (`_RepetitionCheck.repeating`), with the
+  compressor as an oracle, and which providers' streams run it.
 * Numbers in error results and the no-progress digest (`Tools.FailedWrite.evidenceText`).
 * The shell check (`SmallModels.Shell.refuse`).
 * `run_command`'s child-process settings, and the DR-083 prompt and constructor facts, as
@@ -84,17 +83,20 @@ example : wsResolve proj false "home/me/proj/a.py".toList = some (comps "home/me
 def repeatWindow : Nat := 1500
 def repeatEvery : Nat := 300
 
-/-- `_StreamAccumulator.repeating`: given how many characters of text and tool arguments have
+/-- `_RepetitionCheck.repeating`, which the SSE and the Ollama readers share: given how many characters of text and tool arguments have
 been written, where the last check was, and whether the latest 1,500 characters compress below
 12% (the oracle), whether the stream stops and where the last check now is. -/
-@[py_mirror "logic.inference.openai_compatible._StreamAccumulator.repeating"]
+@[py_mirror "logic.inference.openai_compatible._RepetitionCheck.repeating"]
 def repeating (written checkedAt : Nat) (compressesBelow : Bool) : Bool × Nat :=
   if written < repeatWindow || written - checkedAt < repeatEvery then (false, checkedAt)
   else (compressesBelow, written)
 
-/-- The `stream` loop's check after each chunk: the chunk sizes and each window's verdict; the
-index of the chunk after which the reply is stopped, if any. -/
-@[py_mirror "logic.inference.openai_compatible.OpenAICompatibleChatModel.stream"]
+/-- The `stream` loop's check after each chunk (`_stop_if_repeating`, called by both readers):
+the chunk sizes and each window's verdict; the index of the chunk after which the reply is
+stopped, if any. -/
+@[py_mirror "logic.inference.openai_compatible.OpenAICompatibleChatModel.stream"
+  "logic.inference.ollama_chat.OllamaChatModel.stream"
+  "logic.inference.openai_compatible._stop_if_repeating"]
 def stopsAt : List (Nat × Bool) → Nat → Nat → Nat → Option Nat
   | [], _, _, _ => none
   | (n, below) :: rest, written, checkedAt, i =>
@@ -123,20 +125,64 @@ def providerModels : List (String × String) :=
    ("campus", "OpenAICompatibleChatModel")]
 
 def streamChecksRepetition : List (String × Bool) :=
-  [("OpenAICompatibleChatModel", true), ("OllamaChatModel", false)]
+  [("OpenAICompatibleChatModel", true), ("OllamaChatModel", true)]
 
 def checksRepetition (provider : String) : Bool :=
   ((List.lookup provider providerModels).bind fun m => List.lookup m streamChecksRepetition).getD
     false
 
-/-- DR-084.2: "A streamed reply that keeps repeating itself is stopped." Only the
-OpenAI-compatible reader checks. `OllamaChatModel` overrides `stream` with Ollama's native
-`/api/chat` reader, which has no such check, so on `ollama`, the default provider, and on
-`ollama-cloud` a runaway reply runs to the output cap. -/
-@[dr_refutes "DR-084.c2" 69]
-theorem ollama_stream_not_checked :
-    Providers.Config.defaultProvider = "ollama" ∧ checksRepetition "ollama" = false ∧
-      checksRepetition "ollama-cloud" = false ∧ checksRepetition "vllm" = true := by
+/-- Before #69 only the OpenAI-compatible reader checked: `OllamaChatModel` overrides `stream`
+with Ollama's native `/api/chat` reader, which had no such check, so on `ollama`, the default
+provider, and on `ollama-cloud` a runaway reply ran to the output cap. The old witness of #69,
+now: both readers call the shared check, so every provider's stream runs it. -/
+theorem ollama_stream_now_checked :
+    Providers.Config.defaultProvider = "ollama" ∧ checksRepetition "ollama" = true ∧
+      checksRepetition "ollama-cloud" = true ∧ checksRepetition "vllm" = true := by
+  decide +kernel
+
+/-- A reply whose every window compresses below 12% (one that keeps repeating itself) is stopped
+by the time 1,500 characters are written. Before then the check has not run, so nothing has
+moved the last check point from 0. -/
+theorem stops_once_long_enough :
+    ∀ (chunks : List (Nat × Bool)) (written i : Nat), written < repeatWindow →
+      (∀ c ∈ chunks, c.2 = true) → written + (chunks.map Prod.fst).sum ≥ repeatWindow →
+      (stopsAt chunks written 0 i).isSome = true
+  | [], written, _, hw, _, hs => by simp at hs; omega
+  | (n, b) :: rest, written, i, hw, hb, hs => by
+    have hb' : b = true := hb (n, b) (List.mem_cons_self ..)
+    subst hb'
+    by_cases h : written + n < repeatWindow
+    · have hr : repeating (written + n) 0 true = (false, 0) := by simp [repeating, h]
+      simp only [stopsAt, hr]
+      exact stops_once_long_enough rest (written + n) (i + 1) h
+        (fun c hc => hb c (List.mem_cons_of_mem _ hc))
+        (by simp only [List.map_cons, List.sum_cons] at hs; omega)
+    · have h' : repeatWindow ≤ written + n := Nat.not_lt.mp h
+      have he : repeatEvery ≤ written + n := by
+        unfold repeatWindow at h'; unfold repeatEvery; omega
+      have hr : repeating (written + n) 0 true = (true, written + n) := by
+        simp [repeating, h, he]
+      simp [stopsAt, hr]
+
+/-- DR-084.2: "A streamed reply that keeps repeating itself is stopped." Every registered
+provider streams through a reader that runs the check (#69), and a reply that keeps repeating
+itself is stopped once 1,500 characters are written. -/
+@[dr_claim "DR-084.c2"]
+theorem every_stream_checks_repetition :
+    (∀ p ∈ providerModels, checksRepetition p.1 = true) ∧
+      ∀ (chunks : List (Nat × Bool)), (∀ c ∈ chunks, c.2 = true) →
+        (chunks.map Prod.fst).sum ≥ repeatWindow → (stopsAt chunks 0 0 0).isSome = true :=
+  ⟨by decide +kernel, fun chunks hb hs =>
+    stops_once_long_enough chunks 0 0 (by decide) hb (by simpa using hs)⟩
+
+/-- DR-084's amendment for #69: "Ollama's own reader now runs the same check." Both reader
+classes run the one shared check (`stopsAt` mirrors both `stream`s), and every provider that
+streams through Ollama's reader runs it. -/
+@[dr_claim "DR-084.c13"]
+theorem ollama_runs_the_same_check :
+    List.lookup "OllamaChatModel" streamChecksRepetition =
+        List.lookup "OpenAICompatibleChatModel" streamChecksRepetition ∧
+      ∀ p ∈ providerModels, p.2 = "OllamaChatModel" → checksRepetition p.1 = true := by
   decide +kernel
 
 /-! ## DR-084.3: numbers in errors -/

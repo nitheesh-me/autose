@@ -22,7 +22,17 @@ DR-083. Repros: `tests/model/test_findings_small_models.py` (strict xfail, reaso
 - Security: no. Every result is still confined (`resolve_confined`).
 - Fix: compare the normalised path (`os.path.normpath`) with the root.
 
-## SmallModels-2: Ollama's reader never stops a reply that repeats itself, #69
+## SmallModels-2: Ollama's reader never stops a reply that repeats itself, #69 (fixed)
+
+- Fixed by #69's PR: the check moved into `_RepetitionCheck` and `_stop_if_repeating`
+  (`src/logic/inference/openai_compatible.py`), which `_StreamAccumulator` and Ollama's
+  `_NativeAccumulator` share, and `OllamaChatModel.stream` calls it after each chunk. DR-084 is
+  amended to say so (DR-084.c13). The refutation below is now the proof
+  `AutoSE.SmallModels.every_stream_checks_repetition` (DR-084.c2), with
+  `ollama_runs_the_same_check` (DR-084.c13); the old witness is kept untagged as
+  `ollama_stream_now_checked`. The repro is kept as a regression test, and
+  `test_repeating` now runs against both accumulators. The record of the finding follows,
+  unchanged; its line numbers refer to the pre-fix code at commit a07b165.
 
 - Claim: DR-084.c2, "A streamed reply that keeps repeating itself is stopped."
 - Code: the check is in `OpenAICompatibleChatModel.stream`
