@@ -130,3 +130,19 @@ kind = "safety"
 scope = "out-of-scope"
 reason = "Message text and Adapter wiring: `_cancellation_message` appends `WorkflowRequest.review_changes`, which the bridge sets to the dashboard's controls; tested in tests/test_session.py, tests/test_staged_workflow.py, tests/test_gui.py and tests/model/test_findings_dashboard.py."
 python = ["logic.workflows.staged._cancellation_message", "logic.workflows.staged.StagedWorkflow._check_cancelled", "logic.workflows.base.WorkflowRequest", "logic.session.Session.review_changes_with", "logic.session.Session._run", "gui.bridge.SessionBridge._open_session"]
+
+[[claim]]
+id = "DR-045.c17"
+quote = "The terminal names `/diff` and `/undo` (DR-024)."
+kind = "safety"
+scope = "out-of-scope"
+reason = "Message text: the default `TERMINAL_REVIEW_CHANGES`, which the terminal and the JSON adapter keep; tested in tests/test_session.py and tests/test_staged_workflow.py."
+python = ["logic.workflows.base.WorkflowRequest", "logic.session.Session._run", "logic.workflows.staged._cancellation_message"]
+
+[[claim]]
+id = "DR-045.c18"
+quote = "The dashboard has no slash commands, so it names its own controls: \"See the diff\" on the run card or the Changes button, and \"Undo these changes\" in the diff they open."
+kind = "safety"
+scope = "out-of-scope"
+reason = "Browser labels and message text: the bridge's `DASHBOARD_REVIEW_CHANGES` against gui/static (index.html, app.js, diff.js); tested in tests/test_gui.py and tests/model/test_findings_dashboard.py."
+python = ["gui.bridge.SessionBridge._open_session", "logic.session.Session.review_changes_with"]
