@@ -231,7 +231,7 @@ class _NativeAccumulator(_RepetitionCheck):
 
     def _written_parts(self) -> list[str]:
         # Native tool calls arrive whole, their arguments an object; the
-        # check reads them as the JSON text they were sent as.
+        # check reads them as JSON text (`ToolCall.raw_arguments`).
         return self._content + [call.raw_arguments for call in self._calls]
 
     def absorb(self, payload: dict) -> tuple[str, str]:
