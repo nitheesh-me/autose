@@ -370,14 +370,15 @@ def _undo(app: App, argument: str) -> bool:
         _mention_resumable_changes(app)
         return True
     app.console.print(revert_report(report))
-    if any(reason in _EDITED_SINCE for _, reason in report.skipped):
+    edited = [path for path, reason in report.skipped if reason in _EDITED_SINCE]
+    if edited:
         app.console.print(
             warning_text(
                 "a file AutoSE wrote has changed since — it was left alone rather "
                 "than overwritten. Review it with /diff, or edit it yourself."
             )
         )
-    elif report.skipped:
+    if len(edited) < len(report.skipped):
         # Left alone for another reason, such as a file AutoSE did not keep
         # for undo (too large, or past the file cap, #51). Nothing changed it
         # since, so saying so would send the person looking for an edit that

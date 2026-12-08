@@ -270,6 +270,31 @@ def test_undo_does_not_say_a_file_kept_out_of_undo_was_edited_since(app, monkeyp
     assert "not every file was put back" in output
 
 
+def test_undo_gives_both_warnings_when_it_skipped_both_kinds_of_file(app, monkeypatch):
+    skipped = (
+        ("b.py", "it came after the 500 files AutoSE keeps for undo in one turn"),
+        ("c.py", "it has changed since AutoSE wrote it"),
+    )
+    monkeypatch.setattr(app.session, "undo_last_change", lambda: RevertReport(skipped=skipped))
+
+    dispatch(app, "/undo")
+
+    output = " ".join(app.console.file.getvalue().split())
+    assert "has changed since — it was left alone" in output
+    assert "not every file was put back" in output
+
+
+def test_undo_of_an_edited_file_alone_gives_only_the_changed_since_warning(app, monkeypatch):
+    skipped = (("c.py", "it has changed since AutoSE wrote it"),)
+    monkeypatch.setattr(app.session, "undo_last_change", lambda: RevertReport(skipped=skipped))
+
+    dispatch(app, "/undo")
+
+    output = " ".join(app.console.file.getvalue().split())
+    assert "has changed since — it was left alone" in output
+    assert "not every file was put back" not in output
+
+
 # -- the approval panel for a gated edit ----------------------------------------
 
 

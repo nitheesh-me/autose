@@ -37,6 +37,7 @@ Three properties are load-bearing:
 from __future__ import annotations
 
 import difflib
+import hashlib
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from pathlib import Path
@@ -189,6 +190,11 @@ class ChangeJournal:
         #: Files past the cap: each is held as an unrestorable change with no
         #: content, and counted here.
         self.overflowed: int = 0
+        #: For a file past the cap whose first snapshot was held, a digest of
+        #: what it said before the turn, so a write that puts it back leaves
+        #: no change, as within the cap. A digest, not the bytes: the cap is
+        #: on what is held.
+        self._past_cap_origin: dict[str, bytes] = {}
 
     @classmethod
     def from_changes(
@@ -245,6 +251,7 @@ class ChangeJournal:
     def clear(self) -> None:
         self._changes.clear()
         self.overflowed = 0
+        self._past_cap_origin.clear()
 
     # -- recording -------------------------------------------------------
 
@@ -302,6 +309,8 @@ class ChangeJournal:
                 # left the file alone instead of calling itself complete
                 # (DR-024).
                 self.overflowed += 1
+                if restorable:
+                    self._past_cap_origin[display] = _digest(before)
                 self._changes[display] = FileChange(
                     path=display,
                     tool=tool,
@@ -321,7 +330,13 @@ class ChangeJournal:
 
         if not existing.restorable and existing.reason == self._past_file_cap_reason():
             # A file past the cap holds no content, whatever it is written to
-            # next; it stays reported and unrestorable.
+            # next; it stays reported and unrestorable, unless this write put
+            # it back to what it said before the turn.
+            origin = self._past_cap_origin.get(display)
+            if restorable and origin is not None and origin == _digest(after):
+                del self._changes[display]
+                del self._past_cap_origin[display]
+                self.overflowed -= 1
             return
 
         # Coalesce: keep the *original* before, take the newest after, and let
@@ -485,6 +500,13 @@ def track_changes(
 
 
 # -- helpers ------------------------------------------------------------------
+
+
+def _digest(content: bytes | None) -> bytes:
+    """A fingerprint of a file's content that tells a missing file apart."""
+    if content is None:
+        return b"absent"
+    return b"sha256:" + hashlib.sha256(content).digest()
 
 
 def _decode(content: bytes | None) -> str:

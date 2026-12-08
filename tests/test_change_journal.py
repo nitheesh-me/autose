@@ -138,18 +138,51 @@ def test_undo_past_the_file_cap_is_not_complete(workspace):
 
 
 def test_a_file_past_the_cap_holds_no_content_through_later_writes(workspace):
+    (workspace.root / "b.py").write_text("0\n", encoding="utf-8")
     journal = ChangeJournal(workspace, max_tracked_files=1)
     handler = journal.observe(write_file, tool="write_file")
     handler("a.py", "1\n", workspace=workspace)
     handler("b.py", "1\n", workspace=workspace)
     handler("b.py", "2\n", workspace=workspace)
     (workspace.root / "b.py").unlink()
-    journal.record("b.py", before=None, after=None)
+    journal.record("b.py", before=b"2\n", after=None)
 
     (_, past) = journal.changes
     assert past.path == "b.py" and not past.restorable
     assert past.before is None and past.after is None
     assert past.reason.startswith("it came after the 1 files")
+    assert journal.overflowed == 1
+
+
+@pytest.mark.parametrize("original", [b"old\n", None])
+def test_a_file_past_the_cap_put_back_as_it_was_leaves_no_change(workspace, original):
+    """As within the cap (DR-024): the net effect is nothing, so undo has nothing to skip."""
+    if original is not None:
+        (workspace.root / "b.py").write_bytes(original)
+    journal = ChangeJournal(workspace, max_tracked_files=1)
+    handler = journal.observe(write_file, tool="write_file")
+    handler("a.py", "1\n", workspace=workspace)
+    handler("b.py", "new\n", workspace=workspace)
+    handler("b.py", "newer\n", workspace=workspace)
+    if original is None:
+        (workspace.root / "b.py").unlink()
+        journal.record("b.py", before=b"newer\n", after=None)
+    else:
+        handler("b.py", original.decode(), workspace=workspace)
+
+    assert journal.paths == ("a.py",)
+    assert journal.overflowed == 0
+    assert journal.revert().complete
+
+
+def test_a_file_past_the_cap_first_seen_unheld_is_never_taken_as_put_back(workspace):
+    """With no snapshot of the original there is nothing to compare, as within the cap."""
+    journal = ChangeJournal(workspace, max_tracked_files=1)
+    journal.record("a.py", before=None, after=b"1")
+    journal.record("b.py", before=None, after=None, restorable=False)
+    journal.record("b.py", before=b"x", after=None)
+
+    assert journal.paths == ("a.py", "b.py")
     assert journal.overflowed == 1
 
 

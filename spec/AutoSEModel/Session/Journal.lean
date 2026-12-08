@@ -41,6 +41,10 @@ structure Journal where
   changes : List FileChange := []
   overflowed : Nat := 0
   maxFiles : Nat := 500
+  /-- `_past_cap_origin`: for a file past the cap whose first snapshot was held, what it said
+  before the turn. The Python keeps a SHA-256 digest; the model keeps the content, so digest
+  collisions are not modelled. -/
+  pastCapOrigin : List (Path × Content) := []
   deriving DecidableEq, Repr
 
 def Journal.find? (j : Journal) (p : Path) : Option FileChange := j.changes.find? (·.path == p)
@@ -67,14 +71,22 @@ def record (j : Journal) (path : Path) (before after : Content) (restorable : Bo
     if before == after && restorable then j
     else if j.changes.length ≥ j.maxFiles then
       { j with changes := j.changes ++ [pastCapChange path j.maxFiles],
-               overflowed := j.overflowed + 1 }
+               overflowed := j.overflowed + 1,
+               pastCapOrigin := if restorable then j.pastCapOrigin ++ [(path, before)]
+                 else j.pastCapOrigin }
     else
       let c : FileChange := ⟨path, before, after, restorable,
         if restorable then "" else tooLargeReason, false⟩
       { j with changes := j.changes ++ [c] }
   | some e =>
-    -- A file past the cap holds no content whatever it is written to next.
-    if !e.restorable && e.reason == pastCapReason j.maxFiles then j else
+    -- A file past the cap holds no content whatever it is written to next, and leaves the
+    -- journal only when a held write puts it back to what it said before the turn.
+    if !e.restorable && e.reason == pastCapReason j.maxFiles then
+      if restorable && j.pastCapOrigin.lookup path == some after then
+        { j with changes := delAt j.changes path, overflowed := j.overflowed - 1,
+                 pastCapOrigin := j.pastCapOrigin.filter (·.1 != path) }
+      else j
+    else
     let comb := e.restorable && restorable
     if e.before == after && comb then { j with changes := delAt j.changes path }
     else
@@ -327,8 +339,11 @@ theorem record_marks_mid_turn_edit (j : Journal) (p : Path) (e : FileChange) (b 
   unfold record at hc
   simp only [Journal.find?, he] at hc
   split at hc
-  · -- A file past the cap: the journal is unchanged, so `c` is `e`, which is unrestorable.
+  · -- A file past the cap: dropped when put back, else the journal is unchanged, so `c` is
+    -- `e`, which is unrestorable.
     rename_i hcap
+    split at hc
+    · rw [find_delAt] at hc; cases hc
     rw [he] at hc; cases hc
     right; revert hcap; cases e.restorable <;> simp
   split at hc
@@ -471,24 +486,59 @@ theorem revertLoop_skips_unrestorable : ∀ (cs : List FileChange) (fs : FS) (r 
       · simp only [revertLoop, hx]
         exact revertLoop_skips_unrestorable xs fs' _ ⟨c, hc, hr⟩
 
+theorem lookup_append_new {l : List (Path × Content)} {p : Path} {b : Content}
+    (h : l.lookup p = none) : (l ++ [(p, b)]).lookup p = some b := by
+  induction l with
+  | nil => simp
+  | cons x xs ih =>
+    obtain ⟨k, v⟩ := x
+    by_cases hk : p = k
+    · subst hk; simp [List.lookup] at h
+    · have hk' : (p == k) = false := by simp [hk]
+      simp only [List.lookup, hk', List.cons_append] at h ⊢
+      exact ih h
+
 /-- The 500-files half of DR-024.c12 (#51): a real change to a new file when the journal is
-already at its cap is recorded with no content held and marked not restorable, later writes to
-it leave it so, and any undo of the journal skips it, so undo never calls itself complete. -/
+already at its cap is recorded with no content held and marked not restorable; a later write
+leaves it so, unless it is a held write that puts the file back to what it held before the
+turn, which leaves no change at all (DR-024.c5, as within the cap); and any undo of the journal
+skips it, so undo never calls itself complete. `horig` holds of every journal `record` builds
+(an origin is kept only while its change is). -/
 theorem past_file_cap_change (j : Journal) (p : Path) (b a : Content)
-    (ok : Bool) (hnew : j.find? p = none) (hcap : j.changes.length ≥ j.maxFiles)
-    (hchange : (b == a && ok) = false) :
+    (ok : Bool) (hnew : j.find? p = none) (horig : j.pastCapOrigin.lookup p = none)
+    (hcap : j.changes.length ≥ j.maxFiles) (hchange : (b == a && ok) = false) :
     let j' := record j p b a ok
     j'.find? p = some (pastCapChange p j.maxFiles) ∧
-    (∀ b' a' ok', record j' p b' a' ok' = j') ∧
+    (∀ b' a' ok', (ok && ok' && a' == b) = false → record j' p b' a' ok' = j') ∧
+    (∀ b', ok = true → (record j' p b' b true).find? p = none) ∧
     (∀ fs, (revert j' fs).1.complete = false) := by
   have hrec : record j p b a ok =
-      ⟨j.changes ++ [pastCapChange p j.maxFiles], j.overflowed + 1, j.maxFiles⟩ := by
+      ⟨j.changes ++ [pastCapChange p j.maxFiles], j.overflowed + 1, j.maxFiles,
+        if ok then j.pastCapOrigin ++ [(p, b)] else j.pastCapOrigin⟩ := by
     unfold record; rw [hnew]; simp only [hchange, Bool.false_eq_true, ↓reduceIte, hcap]
   have hfind : (record j p b a ok).find? p = some (pastCapChange p j.maxFiles) := by
     rw [hrec]; exact find_append_none hnew rfl
-  refine ⟨hfind, fun b' a' ok' => ?_, fun fs => ?_⟩
+  refine ⟨hfind, fun b' a' ok' hno => ?_, fun b' hok => ?_, fun fs => ?_⟩
   · rw [hrec] at hfind ⊢
-    unfold record; rw [hfind]; simp [pastCapChange]
+    unfold record; rw [hfind]
+    clear hrec hfind
+    cases ok with
+    | false =>
+      simp only [Bool.false_eq_true, ↓reduceIte, pastCapChange, Bool.not_false,
+        beq_self_eq_true, Bool.and_self, horig]
+      cases ok' <;> simp
+    | true =>
+      simp only [↓reduceIte, pastCapChange, Bool.not_false, beq_self_eq_true, Bool.and_self,
+        lookup_append_new horig]
+      have hne : (ok' && (some b == some a')) = false := by
+        cases ok' <;> simp at hno ⊢; exact fun h => hno h.symm
+      rw [hne]; rfl
+  · subst hok
+    rw [hrec] at hfind ⊢
+    unfold record; rw [hfind]
+    simp only [pastCapChange, Bool.not_false, beq_self_eq_true, Bool.and_self, ↓reduceIte,
+      lookup_append_new horig]
+    simp [Journal.find?, find_delAt]
   · have hmem : pastCapChange p j.maxFiles ∈ (record j p b a ok).changes :=
       List.mem_of_find?_eq_some hfind
     have := revertLoop_skips_unrestorable (record j p b a ok).changes.reverse fs {}
@@ -498,24 +548,29 @@ theorem past_file_cap_change (j : Journal) (p : Path) (b a : Content)
 
 /-- DR-024.c12: "Snapshots are capped (2 MiB per file, 500 files per turn). A file past the cap
 is still *reported* as changed and explicitly marked not restorable, rather than being silently
-held or silently dropped". Past the file cap, `past_file_cap_change`. Past the size cap, a
-snapshot is not held (`oversize_marked_unrestorable`), so `observe` records with `restorable :=
-false`, and a new file within the file cap is then recorded with no-undo and its reason. -/
+held or silently dropped". First conjunct: past the file cap (`past_file_cap_change`). Second:
+past the size cap, an accepted write whose snapshots are both too large is recorded, with
+neither side held, not restorable and with its reason. -/
 @[dr_claim "DR-024.c12"]
 theorem past_file_cap_reported_not_restorable :
     (∀ (j : Journal) (p : Path) (b a : Content) (ok : Bool), j.find? p = none →
+      j.pastCapOrigin.lookup p = none →
       j.changes.length ≥ j.maxFiles → (b == a && ok) = false →
       let j' := record j p b a ok
       j'.find? p = some (pastCapChange p j.maxFiles) ∧
-      (∀ b' a' ok', record j' p b' a' ok' = j') ∧
+      (∀ b' a' ok', (ok && ok' && a' == b) = false → record j' p b' a' ok' = j') ∧
       (∀ fs, (revert j' fs).1.complete = false)) ∧
-    (∀ (j : Journal) (p : Path) (b a : Content), j.find? p = none →
-      j.changes.length < j.maxFiles →
-      (record j p b a false).find? p = some ⟨p, b, a, false, tooLargeReason, false⟩) := by
-  refine ⟨fun j p b a ok hn hc hch => past_file_cap_change j p b a ok hn hc hch,
-    fun j p b a hn hroom => ?_⟩
-  rw [record_fresh j p b a false hn hroom (by simp)]
-  exact find_append_none hn rfl
+    (∀ (j : Journal) (p : Path) (cap : Nat) (b a : Bytes), p ≠ "" → j.find? p = none →
+      j.changes.length < j.maxFiles → b.length > cap → a.length > cap →
+      (observe j p (snapshot cap (some b)) .ok (snapshot cap (some a))).find? p =
+        some ⟨p, none, none, false, tooLargeReason, false⟩) := by
+  refine ⟨fun j p b a ok hn ho hc hch => ?_, fun j p cap b a hp hn hroom hb ha => ?_⟩
+  · have h := past_file_cap_change j p b a ok hn ho hc hch
+    exact ⟨h.1, h.2.1, h.2.2.2⟩
+  · have hp' : (p == "") = false := by simp [hp]
+    simp only [observe, hp', Bool.false_eq_true, ↓reduceIte, snapshot, hb, ha, Bool.and_self]
+    rw [record_fresh j p none none false hn hroom (by simp)]
+    exact find_append_none hn rfl
 
 /-- The old witness of #51, now: with the cap at one file, the second file the turn writes is
 in the journal, unrestorable, and undo is not complete while that file keeps the turn's bytes. -/
