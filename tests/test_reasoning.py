@@ -278,6 +278,62 @@ def test_running_out_of_output_budget_is_reported_distinctly(workspace):
     assert result.stop_reason == "output_budget_exhausted"
 
 
+def test_running_out_of_room_after_a_draft_is_still_reported(workspace):
+    """DR-019, #20: a draft does not hide a silent turn cut off by the output cap;
+    the draft is kept as the text, but the call did not answer."""
+    model = ScriptedChatModel(
+        [
+            calls(tool_call("read_file", path="m.txt"), content="let me look"),
+            CompletionResult(content="", reasoning="…", finish_reason="length"),
+        ]
+    )
+    result = _Stage(model=model, tools=catalog_subset("read_file"), workspace=workspace).run("go")
+    assert (result.stop_reason, result.content, result.complete) == (
+        "output_budget_exhausted", "let me look", False
+    )
+
+
+def test_a_silent_turn_out_of_room_is_not_nudged(workspace):
+    """DR-019, #20: asking again would hit the same cap, so the first silent
+    `length` turn ends the call, with no nudge and no further request."""
+    events = RecordingEventSink()
+    truncated = CompletionResult(content="", reasoning="…", finish_reason="length")
+    model = ScriptedChatModel([truncated, answer("too late")])
+    result = _Stage(model=model, tools={}, workspace=workspace, events=events).run("go")
+    assert result.stop_reason == "output_budget_exhausted"
+    assert not events.of_type("agent_nudged")
+    assert model.call_count == 1
+
+
+def test_an_execute_stage_out_of_room_is_not_asked_for_changes(workspace):
+    """DR-019, #20: the no-changes nudge does not apply to a turn out of room either."""
+    events = RecordingEventSink()
+    truncated = CompletionResult(content="", reasoning="…", finish_reason="length")
+    model = ScriptedChatModel([truncated, answer("too late")])
+    stage = _Stage(model=model, tools={}, workspace=workspace, events=events)
+    stage.requires_changes = True
+    assert stage.run("go").stop_reason == "output_budget_exhausted"
+    assert not events.of_type("agent_nudged")
+
+
+def test_a_forced_answer_out_of_room_is_reported_not_stalled(workspace):
+    """DR-019, #20: after a stall the answer is asked for without tools; if that
+    reply is cut off by the output cap with no text, the call ran out of room,
+    and is reported so rather than as going in circles."""
+    (workspace.root / "m.txt").write_text("x", encoding="utf-8")
+
+    class _ReadsThenOutOfRoom(ScriptedChatModel):
+        def complete(self, messages, *, tools=None, **kwargs):
+            if tools is None:
+                return CompletionResult(content="", reasoning="…", finish_reason="length")
+            return calls(tool_call("read_file", path="m.txt"), content="still looking")
+
+    stage = _Stage(model=_ReadsThenOutOfRoom([]), tools=catalog_subset("read_file"),
+                   workspace=workspace)
+    result = stage.run("go")
+    assert (result.stop_reason, result.content) == ("output_budget_exhausted", "still looking")
+
+
 def test_a_turn_with_a_prior_draft_is_still_an_answer(workspace):
     (workspace.root / "m.txt").write_text("x", encoding="utf-8")
     model = ScriptedChatModel(

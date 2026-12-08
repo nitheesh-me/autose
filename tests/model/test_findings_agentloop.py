@@ -82,9 +82,8 @@ def test_blank_turn_is_not_a_successful_answer(tmp_path):
     assert not (result.complete and not result.content.strip())
 
 
-@finding(2)
 def test_length_stopped_silent_turn_is_output_budget_exhausted(tmp_path):
-    """DR-019.c6 — `AutoSE.AgentLoop.length_after_draft_answered`."""
+    """DR-019.c6, fixed by nitheesh-me/autose#20 — `AutoSE.AgentLoop.out_of_room_ends_the_call`."""
     agent, _, _ = _agent(tmp_path, [DRAFT, CompletionResult(content="", finish_reason="length")])
     assert agent.run("q").stop_reason == "output_budget_exhausted"
 

@@ -57,6 +57,10 @@ did, and with no draft it is `empty_answer`; Lean proves DR-016.c4 for any repli
 
 ## AgentLoop-2: a silent turn cut off by the output cap ends `answered`
 
+**Fixed by nitheesh-me/autose#20.** A silent turn stopped by the output cap now ends the call
+`output_budget_exhausted` in that round, draft or not, and is not nudged (DR-019 amended); Lean
+proves it in any state (`AutoSE.AgentLoop.out_of_room_ends_the_call`). The record below is as found.
+
 - **Claim** DR-019.c6: "A turn stopped by the output cap (`finish_reason: "length"`) gets the
   distinct outcome `output_budget_exhausted` rather than `empty_answer`."
 - **Code** `src/logic/common/agent.py:1186` (the `length` check sits inside
@@ -66,7 +70,7 @@ did, and with no draft it is `empty_answer`; Lean proves DR-016.c4 for any repli
   turn is nudged first ("asking again will fail the same way").
 - **Repro** `a, _, _ = agent([DRAFT, CompletionResult(content="", finish_reason="length")], tmp); r = a.run("q"); print(repr(r.content), r.stop_reason)`
   → `'Let me look.' answered`
-- **Lean** `AutoSE.AgentLoop.length_after_draft_answered` (and `length_turn_is_nudged`)
+- **Lean** `AutoSE.AgentLoop.length_after_draft_answered` and `length_turn_is_nudged` (now `length_after_draft_is_reported` and `length_turn_is_not_nudged`)
 - **Severity** med: a run that ran out of output room reports success with an interim sentence as
   its answer, and the user gets no "raise the reserved output" advice.
 - **Security** no

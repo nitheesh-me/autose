@@ -684,8 +684,13 @@ class BaseAgent:
 
             completion = self._recover_text_tool_call(completion)
             if not completion.has_tool_calls:
+                # A silent turn cut off by the output cap had no room to answer;
+                # asking again would fail the same way, so it is not nudged and
+                # ends output_budget_exhausted, draft or not (DR-019, #20).
+                out_of_room = completion.is_empty and completion.finish_reason == "length"
                 if (
                     completion.is_empty
+                    and not out_of_room
                     and not memory.last_content
                     and (
                         # `None` is DR-030's "no limit"; comparing against it
@@ -715,6 +720,7 @@ class BaseAgent:
 
                 if (
                     self.requires_changes
+                    and not out_of_room
                     and changes_made == 0
                     and change_nudges < _MAX_NO_CHANGE_NUDGES
                 ):
@@ -990,7 +996,7 @@ class BaseAgent:
                 # inference, and not a finished answer (DR-030).
                 holder["result"] = self._cancelled(memory, usage, metrics)
                 return
-            forced, usage = self._answer_without_tools(memory, usage)
+            forced, usage, out_of_room = self._answer_without_tools(memory, usage)
             if forced is not None:
                 holder["result"] = AgentResult(
                     content=forced.content,
@@ -1003,7 +1009,13 @@ class BaseAgent:
                 return
             holder["result"] = AgentResult(
                 content=memory.last_content,
-                stop_reason="context_thrashing" if thrashing else "stalled",
+                # The forced answer was cut off by the output cap: that is
+                # what ended the call, not the stall (DR-019, #20).
+                stop_reason=(
+                    "output_budget_exhausted"
+                    if out_of_room
+                    else "context_thrashing" if thrashing else "stalled"
+                ),
                 rounds=round_number,
                 tool_calls=memory.tool_call_count,
                 usage=usage,
@@ -1230,14 +1242,15 @@ class BaseAgent:
         forbids presenting it as one — so it gets its own stop reason rather
         than being reported as a successful blank response.
         """
-        if completion.is_empty and not memory.last_content:
+        if completion.is_empty:
             # Distinguish "ran out of room to answer" from "chose to say
-            # nothing": they call for different advice to the user.
-            return (
-                "output_budget_exhausted"
-                if completion.finish_reason == "length"
-                else "empty_answer"
-            )
+            # nothing": they call for different advice to the user. Running out
+            # of room is reported even after a draft: the draft was not the
+            # answer the model was trying to write (DR-019, #20).
+            if completion.finish_reason == "length":
+                return "output_budget_exhausted"
+            if not memory.last_content:
+                return "empty_answer"
         return "answered"
 
     def _stream_round(
@@ -1316,10 +1329,11 @@ class BaseAgent:
 
     def _answer_without_tools(
         self, memory: AgentMemory, usage: Usage
-    ) -> tuple[CompletionResult | None, Usage]:
+    ) -> tuple[CompletionResult | None, Usage, bool]:
         """One round with no tools offered, for a model that keeps calling them.
 
-        Returns the completion when it carries an answer, else ``None``.
+        Returns the completion when it carries an answer, else ``None``; and
+        whether the reply was silent because it hit the output cap.
         """
         from ..errors import ContextBudgetError
 
@@ -1334,7 +1348,7 @@ class BaseAgent:
                 max_output_tokens=self._budget.max_output_tokens,
             )
         except ContextBudgetError:
-            return None, usage
+            return None, usage, False
         usage = _add_usage(usage, completion.usage)
         self._emit(
             "agent_nudged",
@@ -1343,9 +1357,10 @@ class BaseAgent:
             finish_reason=completion.finish_reason,
         )
         if completion.has_tool_calls or not completion.content.strip():
-            return None, usage
+            out_of_room = completion.is_empty and completion.finish_reason == "length"
+            return None, usage, out_of_room
         memory.add_assistant(completion.to_message())
-        return completion, usage
+        return completion, usage, False
 
     def _recover_text_tool_call(self, completion: CompletionResult) -> CompletionResult:
         """Rescue a tool call the model wrote as prose instead of structured output."""
