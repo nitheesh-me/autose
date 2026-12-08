@@ -75,9 +75,8 @@ DRAFT = CompletionResult(content="Let me look.",
                          tool_calls=(ToolCall("c1", "read_file", {"path": "missing.txt"}),))
 
 
-@finding(1)
 def test_blank_turn_is_not_a_successful_answer(tmp_path):
-    """DR-016.c4 — `AutoSE.AgentLoop.blank_turn_answered`."""
+    """DR-016.c4, fixed by nitheesh-me/autose#19 — `AutoSE.AgentLoop.answered_is_not_blank`."""
     agent, _, _ = _agent(tmp_path, [DRAFT, CompletionResult(content="\n", finish_reason="stop")])
     result = agent.run("q")
     assert not (result.complete and not result.content.strip())

@@ -4,8 +4,8 @@
     "in_scope": 532,
     "by_status": {
       "out-of-scope": 82,
-      "proved": 447,
-      "refuted": 64,
+      "proved": 448,
+      "refuted": 63,
       "unmodelled": 21
     },
     "settled_pct": 96.1,
@@ -150,8 +150,8 @@
       "unmodelled": 2
     },
     "DR-016": {
-      "proved": 5,
-      "refuted": 2
+      "proved": 6,
+      "refuted": 1
     },
     "DR-017": {
       "proved": 12,
@@ -1751,19 +1751,16 @@
       "id": "DR-016.c4",
       "dr": "DR-016",
       "kind": "safety",
-      "status": "refuted",
+      "status": "proved",
       "quote": "A turn with no answer text and no tool call gets the distinct stop reason `empty_answer` rather than being reported as a successful blank response",
       "python": [
         "logic.common.agent.BaseAgent._final_stop_reason",
         "logic.common.agent.AgentResult.complete"
       ],
-      "proved_by": [],
-      "refuted_by": [
-        {
-          "decl": "AutoSE.AgentLoop.blank_turn_answered",
-          "issue": 19
-        }
+      "proved_by": [
+        "AutoSE.AgentLoop.answered_is_not_blank"
       ],
+      "refuted_by": [],
       "reason": ""
     },
     {

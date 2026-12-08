@@ -202,7 +202,7 @@ def step (cfg : Cfg) (r : Reply) (s : St) : Step :=
         .next { s with changeNudges := s.changeNudges + 1, mem := m.addNudge .noChanges,
                        events := s.events ++ [.changeNudged] }
       else
-        .stop (.result ⟨if c.content == "" then s.mem.lastContent else c.content,
+        .stop (.result ⟨if blank c.content then s.mem.lastContent else c.content,
                         finalStop c s.mem⟩) s
     else
       let s := { s with mem := (s.mem.addAssistant c).addToolResults c.calls,
@@ -306,14 +306,84 @@ theorem length_turn_is_nudged :
 
 /-! ### DR-016: an empty turn is reported, not disguised -/
 
+/-- What `add_assistant` keeps: `last_content` is empty or holds some non-blank text. -/
+def Mem.Clean (m : Mem) : Prop := blank m.lastContent = true → m.lastContent = ""
+
+/-- What one round may leave: memory still `Clean`, or a call that, if it ends `answered`, ends
+with non-blank content. -/
+def Good : Step → Prop
+  | .next s | .force s => s.mem.Clean
+  | .stop (.result r) _ => r.stop = .answered → blank r.content = false
+  | .stop _ _ => True
+
+theorem step_good (cfg : Cfg) (r : Reply) (s : St) (h : s.mem.Clean) : Good (step cfg r s) := by
+  unfold step
+  cases r with
+  | failed => simp [Good]
+  | malformed =>
+    by_cases hm : maxMalformed ≤ s.malformed
+    · simp [hm, Good]
+    · simp only [hm, if_false, Good, Mem.addNudge]; exact h
+  | ok c =>
+    by_cases hb : blank c.content = true <;>
+    · simp only [finalStop]
+      repeat' split
+      all_goals (simp_all [Good, Mem.addNudge, Mem.addToolResults, Mem.Clean, Mem.addAssistant,
+        Completion.isEmpty] <;> exact h)
+
 /-- DR-016: "A turn with no answer text and no tool call gets the distinct stop reason
-`empty_answer` rather than being reported as a successful blank response". A whitespace-only
-turn after a draft is reported `answered`, and its content (`"\n"`, not the draft: `"\n" or
-draft` is `"\n"`) is the answer. -/
-@[dr_refutes "DR-016.c4" 19]
-theorem blank_turn_answered :
+`empty_answer` rather than being reported as a successful blank response". Fixed by
+nitheesh-me/autose#19: whatever the replies, a call that ends `answered` has non-blank content;
+a blank last turn answers with an earlier round's draft, and with none it is `empty_answer` (or
+`output_budget_exhausted`). -/
+@[dr_claim "DR-016.c4"]
+theorem answered_is_not_blank (cfg : Cfg) :
+    ∀ (rs : List Reply) (s : St) (t : String), s.mem.Clean →
+      (iterate cfg rs s).1 = .result ⟨t, .answered⟩ → blank t = false := by
+  intro rs
+  induction rs with
+  | nil => intro s t _ h; simp only [iterate] at h; split at h <;> simp at h
+  | cons r rs ih =>
+    intro s t hc h
+    simp only [iterate] at h
+    split at h
+    · simp at h
+    · have g := step_good cfg r (begin cfg s) hc
+      split at h <;> rename_i e <;> rw [e] at g
+      · exact ih _ t g h
+      · simp only at h; subst h; exact g rfl
+      · rename_i s'
+        cases rs with
+        | nil => simp [forced] at h
+        | cons r' _ =>
+          cases r' <;> simp only [forced] at h
+          · split at h
+            · simp at h
+            · simp only [End.result.injEq, Result.mk.injEq] at h
+              obtain ⟨ht, _⟩ := h; subst ht; simp_all
+          all_goals simp at h
+
+/-- A fresh call starts `Clean`. -/
+theorem start_clean (system : String) (ctx : List String) (u : String) :
+    (start system ctx u).mem.Clean := by
+  simp [start, Mem.Clean]
+
+/-- `answered_is_not_blank` for a whole call from a fresh memory (`BaseAgent.run`). -/
+theorem run_answered_is_not_blank (cfg : Cfg) (system : String) (ctx : List String) (u : String)
+    (oracle : List Reply) (t : String) (h : (run cfg system ctx u oracle).1 = .result ⟨t, .answered⟩) :
+    blank t = false :=
+  answered_is_not_blank cfg oracle _ t (start_clean system ctx u) h
+
+/-- The #19 witness, now: a turn of just `"\n"` after a draft answers with the draft. -/
+theorem blank_turn_answers_with_draft :
     (iterate {} [.ok { content := "Let me look.", calls := [{}] }, .ok { content := "\n" }] {}).1
-      = .result ⟨"\n", .answered⟩ := by
+      = .result ⟨"Let me look.", .answered⟩ := by
+  decide +kernel
+
+/-- With nothing drafted, a blank turn is `empty_answer`, its content empty, not `"\n"`. -/
+theorem blank_turn_without_draft_is_empty_answer :
+    (iterate {} [.ok { content := "\n" }, .ok { content := "\n" }, .ok { content := "\n" }] {}).1
+      = .result ⟨"", .emptyAnswer⟩ := by
   decide +kernel
 
 /-! ### DR-039: a malformed tool call is retried in the call -/

@@ -36,6 +36,10 @@ DRAFT = CompletionResult(content="Let me look.",
 
 ## AgentLoop-1: a whitespace-only turn is reported as a successful answer
 
+**Fixed by nitheesh-me/autose#19.** A blank last turn now answers with the draft, as an empty one
+did, and with no draft it is `empty_answer`; Lean proves DR-016.c4 for any replies
+(`AutoSE.AgentLoop.answered_is_not_blank`). The record below is as found.
+
 - **Claim** DR-016.c4: "A turn with no answer text and no tool call gets the distinct stop reason
   `empty_answer` rather than being reported as a successful blank response"
 - **Code** `src/logic/common/agent.py:726` (`content=completion.content or memory.last_content`)
@@ -44,7 +48,7 @@ DRAFT = CompletionResult(content="Let me look.",
   The draft suppresses `empty_answer`, and `"\n" or draft` is `"\n"`.
 - **Repro** `a, _, _ = agent([DRAFT, CompletionResult(content="\n", finish_reason="stop")], tmp); r = a.run("q"); print(repr(r.content), r.stop_reason, r.complete)`
   → `'\n' answered True`
-- **Lean** `AutoSE.AgentLoop.blank_turn_answered`
+- **Lean** `AutoSE.AgentLoop.blank_turn_answered` (now `blank_turn_answers_with_draft`)
 - **Severity** med: a blank answer is reported as success; spark promotes it to session history,
   and a staged stage adopts a blank artifact.
 - **Security** no
