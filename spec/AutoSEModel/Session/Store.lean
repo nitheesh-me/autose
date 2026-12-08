@@ -580,19 +580,32 @@ theorem boundUndone_take (maxC : Nat) : ∀ (xs ys : List STurn) (b : Nat),
       boundUndone_take maxC xs ys]
 
 /-- DR-026.c16: what an undo put back is charged after every turn's changes, newest turn first,
-so it never costs a change that can still be undone its content. `bounded` is the second pass,
+so it never costs a change that can still be undone its content. Every stored `undone` entry is an
+undone change of the input with its content kept or dropped (`trimChange`), none is larger than
+the per-file cap, and all stored content together is within the session cap. `bounded` is the
+second pass,
 over the first pass's turns newest first, from the budget the changes left; that pass gives the
 newest turns what they would get alone; and two histories with the same changes and traces,
 whatever their `undone` lists hold, store the same changes and traces. -/
 @[dr_claim "DR-026.c16"]
 theorem undone_charged_last (maxC maxS maxT : Nat) (turns turns' : List STurn)
     (h : turns.map STurn.kept = turns'.map STurn.kept) :
+    (∀ o ∈ bounded maxC maxS maxT turns, ∀ d ∈ o.undone, d.size ≤ maxC ∧
+      ∃ t ∈ turns, ∃ c ∈ t.undone, SChange.from d c) ∧
+    ((bounded maxC maxS maxT turns).map STurn.stored).sum ≤ maxS ∧
     bounded maxC maxS maxT turns = (boundUndone maxC (boundRev maxC turns.reverse maxS maxT)
       (spent maxC turns.reverse maxS maxT).1).reverse ∧
     (∀ xs ys b, (boundUndone maxC (xs ++ ys) b).take xs.length = boundUndone maxC xs b) ∧
     (bounded maxC maxS maxT turns).map STurn.kept =
       (bounded maxC maxS maxT turns').map STurn.kept := by
-  refine ⟨rfl, boundUndone_take maxC, ?_⟩
+  refine ⟨?_, (stored_content_capped maxC maxS maxT turns).2.2, rfl, boundUndone_take maxC, ?_⟩
+  · intro o ho d hd
+    simp only [bounded, List.mem_reverse] at ho
+    obtain ⟨p, hp, _, hu, hus⟩ := boundUndone_mem maxC _ _ o ho
+    obtain ⟨t, ht, htu, _, _⟩ := boundRev_mem maxC _ _ _ p hp
+    obtain ⟨c, hcm, hf⟩ := hu d hd
+    rw [htu] at hcm
+    exact ⟨hus d hd, t, List.mem_reverse.mp ht, c, hcm, hf⟩
   rw [bounded_kept, bounded_kept, List.map_reverse, List.map_reverse]
   congr 1
   exact (boundRev_congr maxC _ _ (by simp [List.map_reverse, h]) maxS maxT).1
