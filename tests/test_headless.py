@@ -463,6 +463,65 @@ def test_a_signal_while_setting_up_still_ends_the_stream(
     assert signal.getsignal(signal.SIGTERM) is signal.SIG_DFL
 
 
+def test_a_nested_write_is_never_lost_wherever_the_signal_lands():
+    """#34: a signal handler can run between any two lines of the writer. Run it,
+    with a nested write, at each line of `emit` in turn: every time, both lines
+    are written whole, once each, and nothing follows the last line."""
+    import sys
+
+    from tui.headless import _writer
+
+    code = None
+    positions = set()
+
+    def probe(frame, event, arg):
+        nonlocal code
+        if frame.f_code.co_name == "emit" and event == "line":
+            code = frame.f_code
+            positions.add(frame.f_lineno)
+        return probe
+
+    sys.settrace(probe)
+    try:
+        _writer(io.StringIO())({"type": "event", "event": "first"})
+    finally:
+        sys.settrace(None)
+    assert code is not None
+
+    for last in (False, True):
+        for position in sorted(positions):
+            out = io.StringIO()
+            write = _writer(out)
+            fired = False
+
+            def inject(frame, event, arg, position=position, write=write):
+                nonlocal fired
+                if (
+                    not fired
+                    and event == "line"
+                    and frame.f_code is code
+                    and frame.f_lineno == position
+                ):
+                    fired = True
+                    write({"type": "event", "event": "stop_requested"})
+                return inject
+
+            sys.settrace(inject)
+            try:
+                write({"type": "result" if last else "event", "event": "main"}, last=last)
+            finally:
+                sys.settrace(None)
+            assert fired, position
+            lines = [json.loads(line) for line in out.getvalue().splitlines()]
+            events = [line.get("event") for line in lines]
+            if last:
+                # Before the last line, or dropped after it: never after it.
+                assert lines[-1]["type"] == "result", position
+                assert events.count("stop_requested") <= 1, position
+            else:
+                assert sorted(events) == ["main", "stop_requested"], position
+
+
 def test_resuming_a_session_that_does_not_exist_is_an_error(endpoint, tmp_path):
     code, lines = _run(endpoint, tmp_path, [answer("done")], resume="nope")
 

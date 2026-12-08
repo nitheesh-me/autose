@@ -137,8 +137,9 @@ def run_headless(
 
     # DR-027: a stream that has started ends with its one terminal line, even
     # when setting up takes seconds (discovery, a resumed session) and is
-    # stopped or fails on the way (#34). DR-062: a `kill` is an ordinary exit
-    # here too; a ctrl-c is the default KeyboardInterrupt, as nothing runs yet.
+    # stopped or fails on the way (#34). DR-062: from here until the last line,
+    # a `kill` is an ordinary exit; while setting up, a ctrl-c is the default
+    # KeyboardInterrupt, as nothing runs yet.
     with exit_cleanly_on_termination():
         try:
             opened = open_session()
@@ -148,44 +149,44 @@ def run_headless(
             if propagate is not None:
                 raise
             return EXIT_CONFIGURATION if isinstance(exc, AutoSEError) else EXIT_INCOMPLETE
-    if isinstance(opened, int):
-        return opened
-    session = opened
+        if isinstance(opened, int):
+            return opened
+        session = opened
 
-    turn = None
-    failure: dict[str, str] | None = None
-    # Raised again once the stream has its error line: the shell still sees a
-    # signal's exit status, and an unexpected error its traceback.
-    reraise: BaseException | None = None
-    # DR-030: with no caps to stop it, a piped run needs an ordered shutdown
-    # too — SIGINT asks the turn to stop and still emits a proper `result` line
-    # (with `stop_reason: cancelled` and whatever was changed), so a script can
-    # act on a stopped run instead of parsing a broken stream. A second SIGINT
-    # aborts. DR-062: a `kill` (SIGTERM, SIGHUP) is an ordinary exit that still
-    # stops what the run started. Both stay in force until the last line is
-    # written: a second ctrl-c or kill while background commands are being
-    # stopped must not cut the stream short either (DR-027, #34).
-    with stop_on_interrupt(session.request_stop), exit_cleanly_on_termination():
-        try:
-            turn = session.run(prompt, tier=tier)
-        except BaseException as exc:  # noqa: BLE001 - every ending gets its line
-            failure, reraise = _failure(exc)
-        try:
-            # DR-062: one prompt, one process: nothing it started is left
-            # behind. Before the last line, which is the result or the error:
-            # stopping emits `process_exited` events of its own.
-            session.close()
-        except BaseException as late:  # noqa: BLE001 - as above
-            late_failure, late_reraise = _failure(late)
-            failure = failure or late_failure
-            reraise = reraise or late_reraise
-        if failure is None:
+        turn = None
+        failure: dict[str, str] | None = None
+        # Raised again once the stream has its error line: the shell still sees a
+        # signal's exit status, and an unexpected error its traceback.
+        reraise: BaseException | None = None
+        # DR-030: with no caps to stop it, a piped run needs an ordered shutdown
+        # too — SIGINT asks the turn to stop and still emits a proper `result` line
+        # (with `stop_reason: cancelled` and whatever was changed), so a script can
+        # act on a stopped run instead of parsing a broken stream. A second SIGINT
+        # aborts. It stays in force until the last line is written, as does the
+        # ordinary exit on a `kill` (DR-062): a second ctrl-c or kill while
+        # background commands are being stopped must not cut the stream short
+        # either (DR-027, #34).
+        with stop_on_interrupt(session.request_stop):
             try:
-                write(_result(turn, session), last=True)
-            except BaseException as exc:  # noqa: BLE001 - as above
+                turn = session.run(prompt, tier=tier)
+            except BaseException as exc:  # noqa: BLE001 - every ending gets its line
                 failure, reraise = _failure(exc)
-        if failure is not None:
-            write(failure, last=True)
+            try:
+                # DR-062: one prompt, one process: nothing it started is left
+                # behind. Before the last line, which is the result or the error:
+                # stopping emits `process_exited` events of its own.
+                session.close()
+            except BaseException as late:  # noqa: BLE001 - as above
+                late_failure, late_reraise = _failure(late)
+                failure = failure or late_failure
+                reraise = reraise or late_reraise
+            if failure is None:
+                try:
+                    write(_result(turn, session), last=True)
+                except BaseException as exc:  # noqa: BLE001 - as above
+                    failure, reraise = _failure(exc)
+            if failure is not None:
+                write(failure, last=True)
 
     if reraise is not None:
         raise reraise
@@ -253,8 +254,37 @@ def _writer(out: TextIO):
     writing = False
     deferred: list[tuple[str, bool]] = []
 
-    def write(payload: dict[str, Any], *, last: bool = False) -> None:
+    def emit(line: str, last: bool) -> None:
         nonlocal finished, writing
+        with lock:
+            if writing:
+                # Re-entered from a signal handler on this same thread: no
+                # other thread can be inside the lock now.
+                deferred.append((line, last))
+                return
+            writing = True
+            try:
+                while not finished:
+                    finished = last
+                    out.write(line + "\n")
+                    try:
+                        out.flush()
+                    except (OSError, ValueError):  # pragma: no cover - closed stream
+                        pass
+                    if not deferred:
+                        break
+                    # `pop` takes a deferred line in one step: a handler that
+                    # runs around it either lands before (and is taken next)
+                    # or after (and is still in the list).
+                    line, last = deferred.pop(0)
+            finally:
+                writing = False
+            # Deferred after the loop's last look, before `writing` was
+            # cleared: write it now (or drop it, after the last line).
+            while deferred:
+                emit(*deferred.pop(0))
+
+    def write(payload: dict[str, Any], *, last: bool = False) -> None:
         try:
             line = json.dumps(payload, ensure_ascii=False, default=str)
         except Exception:  # noqa: BLE001 - see below
@@ -266,27 +296,7 @@ def _writer(out: TextIO):
             line = json.dumps(
                 {"type": "warning", "message": "an event could not be serialised"}
             )
-        with lock:
-            if writing:
-                # Re-entered from a signal handler on this same thread: no
-                # other thread can be inside the lock now.
-                deferred.append((line, last))
-                return
-            writing = True
-            try:
-                pending = [(line, last)]
-                while pending and not finished:
-                    text, finished = pending.pop(0)
-                    out.write(text + "\n")
-                    try:
-                        out.flush()
-                    except (OSError, ValueError):  # pragma: no cover - closed stream
-                        pass
-                    pending.extend(deferred)
-                    deferred.clear()
-            finally:
-                writing = False
-                deferred.clear()
+        emit(line, last)
 
     return write
 
