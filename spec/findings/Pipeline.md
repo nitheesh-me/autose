@@ -83,15 +83,21 @@ path.
 
 ## Pipeline-4: a stop at plan review after a loopback says "nothing changed" while files are changed
 
-**Fixed by nitheesh-me/autose#37.** A stop at plan review after Execute has changed files now
-ends with `_cancellation_message`, which names them and says how to review or revert them, and
-the plan card lists them in place of "nothing has been changed yet" (DR-045 amended: c10 for the message, c11 for the card, notification, inbox and menu, c12
-(the message) and c13 (the card, notification, inbox and menu) for a run whose Execute changed files
-only through a shell command, which is not tracked).
-Lean proves the message is right in every run
-(`AutoSE.Pipeline.Runner.stop_message_names_changes`) and DR-045.c4 as amended
-(`stop_at_review_tells_what_changed`), and that once Execute has run the stop never says
-nothing changed (`after_execute_never_nothing_changed`). The record below is as found.
+**Fixed by nitheesh-me/autose#37.** Once Execute has run, a stop at plan review ends with
+`_cancellation_message`, which names the files changed and says how to review or revert them,
+and the plan card, notification, inbox and menu no longer say nothing has changed. DR-045 is
+amended:
+
+- c14: a re-plan is reviewed too (`replan_reviewed`);
+- c10: a stop there gives DR-030's message (`stop_message_names_changes`);
+- c12: even when Execute changed files only through a shell command, which is not tracked
+  (`after_execute_never_nothing_changed`);
+- c4: before Execute has run, nothing has changed and the stop says so
+  (`stop_at_review_tells_what_changed`, with `files_changed_only_after_execute`);
+- out of scope, tested in Python: c15 (what the message says), c11 and c13 (the card,
+  notification, inbox and menu).
+
+Lean proves which message a stop gives, not its text. The record below is as found.
 
 - **Claim:** DR-045.c4, "**stop** — the run ends as a stop does (DR-030), with nothing changed."
 - **Code:** `src/logic/workflows/staged.py:288-301` (every Plan pass is reviewed, including a

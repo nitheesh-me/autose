@@ -1,10 +1,10 @@
 {
   "summary": {
-    "claims": 621,
-    "in_scope": 537,
+    "claims": 623,
+    "in_scope": 538,
     "by_status": {
-      "out-of-scope": 84,
-      "proved": 457,
+      "out-of-scope": 85,
+      "proved": 458,
       "refuted": 59,
       "unmodelled": 21
     },
@@ -80,7 +80,7 @@
     "functions_mirrored": 241,
     "mirrors_diff_tested": 255,
     "mirrors_total": 442,
-    "lean_theorems": 504,
+    "lean_theorems": 505,
     "sorry_free": true
   },
   "by_dr": {
@@ -263,8 +263,8 @@
       "unmodelled": 1
     },
     "DR-045": {
-      "proved": 11,
-      "out-of-scope": 2
+      "proved": 12,
+      "out-of-scope": 3
     },
     "DR-047": {
       "proved": 15,
@@ -5421,10 +5421,9 @@
       "dr": "DR-045",
       "kind": "safety",
       "status": "proved",
-      "quote": "A re-plan Validate asks for (DR-003) is reviewed too, and comes after Execute, when files may already have been changed. A stop at that review ends the run with the message any other stop gives (DR-030), naming the files already changed and how to review or revert them.",
+      "quote": "A stop at that review ends the run with the message any other stop gives (DR-030).",
       "python": [
-        "logic.workflows.staged.StagedWorkflow._review_plan",
-        "logic.workflows.staged._cancellation_message"
+        "logic.workflows.staged.StagedWorkflow._review_plan"
       ],
       "proved_by": [
         "AutoSE.Pipeline.Runner.stop_message_names_changes"
@@ -5477,6 +5476,35 @@
       "proved_by": [],
       "refuted_by": [],
       "reason": "Browser-side rendering in gui/static/app.js (`planNode`, `planWaitNote`) and palette.js; tested in tests/test_gui.py."
+    },
+    {
+      "id": "DR-045.c14",
+      "dr": "DR-045",
+      "kind": "liveness",
+      "status": "proved",
+      "quote": "A re-plan Validate asks for (DR-003) is reviewed too",
+      "python": [
+        "logic.workflows.staged.StagedWorkflow.stream",
+        "logic.workflows.staged.StagedWorkflow._review_plan"
+      ],
+      "proved_by": [
+        "AutoSE.Pipeline.Runner.replan_reviewed"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-045.c15",
+      "dr": "DR-045",
+      "kind": "safety",
+      "status": "out-of-scope",
+      "quote": "That message names the files already changed and how to review or revert them.",
+      "python": [
+        "logic.workflows.staged._cancellation_message"
+      ],
+      "proved_by": [],
+      "refuted_by": [],
+      "reason": "Message text: DR-030's `_cancellation_message`, which the model does not render; tested in tests/test_staged_workflow.py."
     },
     {
       "id": "DR-047.c1",

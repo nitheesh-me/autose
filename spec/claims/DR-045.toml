@@ -77,11 +77,11 @@ python = ["logic.workflows.staged.StagedWorkflow._review_plan"]
 
 [[claim]]
 id = "DR-045.c10"
-quote = "A re-plan Validate asks for (DR-003) is reviewed too, and comes after Execute, when files may already have been changed. A stop at that review ends the run with the message any other stop gives (DR-030), naming the files already changed and how to review or revert them."
+quote = "A stop at that review ends the run with the message any other stop gives (DR-030)."
 kind = "safety"
 scope = "model"
 reason = ""
-python = ["logic.workflows.staged.StagedWorkflow._review_plan", "logic.workflows.staged._cancellation_message"]
+python = ["logic.workflows.staged.StagedWorkflow._review_plan"]
 
 [[claim]]
 id = "DR-045.c11"
@@ -106,3 +106,19 @@ kind = "safety"
 scope = "out-of-scope"
 reason = "Browser-side rendering in gui/static/app.js (`planNode`, `planWaitNote`) and palette.js; tested in tests/test_gui.py."
 python = ["logic.workflows.review.PlanReview", "gui.bridge._PlanPending.payload", "gui.bridge.SessionBridge._live_payload"]
+
+[[claim]]
+id = "DR-045.c14"
+quote = "A re-plan Validate asks for (DR-003) is reviewed too"
+kind = "liveness"
+scope = "model"
+reason = ""
+python = ["logic.workflows.staged.StagedWorkflow.stream", "logic.workflows.staged.StagedWorkflow._review_plan"]
+
+[[claim]]
+id = "DR-045.c15"
+quote = "That message names the files already changed and how to review or revert them."
+kind = "safety"
+scope = "out-of-scope"
+reason = "Message text: DR-030's `_cancellation_message`, which the model does not render; tested in tests/test_staged_workflow.py."
+python = ["logic.workflows.staged._cancellation_message"]
