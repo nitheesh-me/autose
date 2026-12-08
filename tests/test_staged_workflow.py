@@ -1016,6 +1016,64 @@ def test_a_stop_with_no_words_for_review_still_names_the_files(tmp_path):
     assert "/diff" not in outcome.answer and "/undo" not in outcome.answer
 
 
+def test_a_stop_between_stages_says_the_adapter_s_words(tmp_path, monkeypatch):
+    """DR-045.c16 (#105) for `_check_cancelled`: the stop is asked for once Execute
+    has finished, so the runner, not the agent, ends the run."""
+    from logic.common.cancel import CancelToken
+
+    cancel = CancelToken()
+
+    class StopsWhenExecuteFinishes(RecordingEventSink):
+        def emit(self, event):
+            super().emit(event)
+            if event.type == "stage_finished" and event.data.get("stage") == EXECUTE:
+                cancel.request("stopped from the test")
+
+    checked: list[str] = []
+    original = StagedWorkflow._check_cancelled
+
+    def spy(request, stage, memory):
+        try:
+            original(request, stage, memory)
+        except Exception:
+            checked.append(stage)
+            raise
+
+    monkeypatch.setattr(StagedWorkflow, "_check_cancelled", staticmethod(spy))
+    model = ScriptedChatModel(
+        [
+            _answer(plan("R1")),
+            CompletionResult(
+                content="",
+                finish_reason="tool_calls",
+                usage=Usage(),
+                tool_calls=(
+                    ToolCall(
+                        id="w",
+                        name="write_file",
+                        arguments={"path": "retry.py", "content": "def retry(): pass\n"},
+                    ),
+                ),
+            ),
+            _answer(execute("R1")),
+        ]
+    )
+    request = WorkflowRequest(
+        prompt="add retry",
+        workspace=Workspace.at(tmp_path),
+        model=model,
+        events=StopsWhenExecuteFinishes(),
+        approval_gate=RecordingApprovalGate(default=True),
+        cancel=cancel,
+        review_changes="Use the Changes panel.",
+    )
+    outcome = CraftWorkflow().run(request)
+    assert checked, "the stop did not come from _check_cancelled"
+    assert outcome.stop_reason == "cancelled"
+    assert "1 file(s) were already changed: retry.py. Use the Changes panel." in outcome.answer
+    assert "/diff" not in outcome.answer and "/undo" not in outcome.answer
+
+
 def test_the_re_plan_review_shows_the_files_already_changed(tmp_path):
     """The card reads `files_changed`: none for the first plan, retry.py after a loopback."""
     from logic.workflows.review import PlanDecision

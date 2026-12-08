@@ -2950,7 +2950,7 @@ def test_the_terminals_panel_can_start_something_and_go_to_its_session():
 
 
 def test_a_stop_names_controls_the_page_has():
-    """DR-045.c16 (#105): every control a stop's message names is on the page, by that label."""
+    """DR-045.c18 (#105): every control a stop's message names is on the page, by that label."""
     from gui.bridge import DASHBOARD_REVIEW_CHANGES
 
     assert "/diff" not in DASHBOARD_REVIEW_CHANGES and "/undo" not in DASHBOARD_REVIEW_CHANGES

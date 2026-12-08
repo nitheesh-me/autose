@@ -271,7 +271,7 @@ def test_a_dashboard_stop_does_not_name_terminal_commands(scripted, tmp_path):
     Execute wrote retry.py and waits on approval for a command; the person presses Stop. The
     answer the dashboard shows used to say to use `/diff` and `/undo`, which the dashboard does
     not have: typed into its request box, `/diff` is sent to the model as a new request. It now
-    names the page's own controls (DR-045.c16).
+    names the page's own controls (DR-045.c18).
     """
     plan = "The plan.\n\n## REQUIREMENTS STATUS\n- R1 [Not Started] — add retry"
     scripted["model"] = ScriptedChatModel(
