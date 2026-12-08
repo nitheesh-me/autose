@@ -253,6 +253,23 @@ def test_undo_warns_when_it_left_a_file_alone(app_that_edited, tmp_path):
     assert (tmp_path / "m.py").read_text(encoding="utf-8") == "mine now\n"
 
 
+def test_undo_does_not_say_a_file_kept_out_of_undo_was_edited_since(app, monkeypatch):
+    """#51: a file past the file cap was left alone because it was never kept, not edited."""
+    reason = "it came after the 500 files AutoSE keeps for undo in one turn"
+    monkeypatch.setattr(
+        app.session,
+        "undo_last_change",
+        lambda: RevertReport(restored=("a.py",), skipped=(("b.py", reason),)),
+    )
+
+    dispatch(app, "/undo")
+
+    output = " ".join(app.console.file.getvalue().split())
+    assert reason in output
+    assert "has changed since" not in output
+    assert "not every file was put back" in output
+
+
 # -- the approval panel for a gated edit ----------------------------------------
 
 
