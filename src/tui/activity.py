@@ -314,6 +314,8 @@ class ActivityIndicator:
         # keep whatever it was thinking rather than letting the prompt eat it.
         self._flush_thought()
         self.stop()
+        # The gate prints its own lines, which end any line left open.
+        self._line_open = False
 
     def _on_approval_resolved(self, event: Event) -> None:
         if not event.data.get("approved"):

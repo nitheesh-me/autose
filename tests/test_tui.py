@@ -1487,3 +1487,19 @@ def test_the_notice_ends_a_cut_off_line_before_anything_else_is_printed():
     notice = next(i for i, line in enumerate(lines) if "discarded" in line)
     assert lines[notice - 1].strip(), "no blank line before the notice"
     assert "the model's reply was discarded" in lines[notice]
+
+    # An approval asked and denied in between (the gate prints its own lines).
+    console = _console()
+    indicator = ActivityIndicator(console)
+    indicator.start()
+    indicator.streamed("I'll write it.")
+    console.print("I'll write it.", end="")
+    indicator.emit(Event("round_usage", data={}))
+    indicator.emit(Event("approval_requested"))
+    console.print()
+    console.print("approve write_file?  n")
+    indicator.emit(Event("approval_resolved", data={"approved": False, "reason": "no"}))
+    indicator.emit(Event("tool_call_malformed", "XML syntax error", {"attempt": 1}))
+    lines = console.file.getvalue().splitlines()
+    notice = next(i for i, line in enumerate(lines) if "discarded" in line)
+    assert lines[notice - 1].strip(), "no blank line before the notice"
