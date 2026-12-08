@@ -253,6 +253,59 @@ def test_undo_warns_when_it_left_a_file_alone(app_that_edited, tmp_path):
     assert (tmp_path / "m.py").read_text(encoding="utf-8") == "mine now\n"
 
 
+def test_undo_does_not_say_a_file_kept_out_of_undo_was_edited_since(app, monkeypatch):
+    """#51: a file past the file cap was left alone because it was never kept, not edited."""
+    reason = "it came after the 500 files AutoSE keeps for undo in one turn"
+    monkeypatch.setattr(
+        app.session,
+        "undo_last_change",
+        lambda: RevertReport(restored=("a.py",), skipped=(("b.py", reason),)),
+    )
+
+    dispatch(app, "/undo")
+
+    output = " ".join(app.console.file.getvalue().split())
+    assert reason in output
+    assert "has changed since" not in output
+    assert "not every file was put back" in output
+
+
+def test_undo_gives_both_warnings_when_it_skipped_both_kinds_of_file(app, monkeypatch):
+    skipped = (
+        ("b.py", "it came after the 500 files AutoSE keeps for undo in one turn"),
+        ("c.py", "it has changed since AutoSE wrote it"),
+    )
+    monkeypatch.setattr(app.session, "undo_last_change", lambda: RevertReport(skipped=skipped))
+
+    dispatch(app, "/undo")
+
+    output = " ".join(app.console.file.getvalue().split())
+    assert "has changed since — it was left alone" in output
+    assert "not every file was put back" in output
+
+
+@pytest.mark.parametrize(
+    "reason",
+    [
+        "it has changed since AutoSE wrote it",
+        "it can no longer be read",
+        "it is no longer inside the workspace",
+    ],
+)
+def test_undo_of_an_edited_file_alone_gives_only_the_changed_since_warning(
+    app, monkeypatch, reason
+):
+    """A file grown past the snapshot cap or moved out since AutoSE wrote it was changed too."""
+    skipped = (("c.py", reason),)
+    monkeypatch.setattr(app.session, "undo_last_change", lambda: RevertReport(skipped=skipped))
+
+    dispatch(app, "/undo")
+
+    output = " ".join(app.console.file.getvalue().split())
+    assert "has changed since — it was left alone" in output
+    assert "not every file was put back" not in output
+
+
 # -- the approval panel for a gated edit ----------------------------------------
 
 
