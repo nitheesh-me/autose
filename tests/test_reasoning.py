@@ -291,6 +291,29 @@ def test_a_turn_with_a_prior_draft_is_still_an_answer(workspace):
     assert result.content == "let me look"
 
 
+@pytest.mark.parametrize("blank", ["\n", "  ", "\n\t \n"])
+def test_a_blank_turn_after_a_draft_answers_with_the_draft(workspace, blank):
+    """DR-016, #19: a last turn of only whitespace is as empty as "", so the draft
+    is the answer rather than the whitespace reported as a successful one."""
+    model = ScriptedChatModel(
+        [
+            calls(tool_call("read_file", path="m.txt"), content="let me look"),
+            CompletionResult(content=blank, finish_reason="stop"),
+        ]
+    )
+    result = _Stage(model=model, tools=catalog_subset("read_file"), workspace=workspace).run("go")
+    assert (result.content, result.stop_reason) == ("let me look", "answered")
+
+
+def test_a_blank_turn_with_nothing_drafted_is_an_empty_answer(workspace):
+    """DR-016, #19: with no draft, a whitespace-only turn is `empty_answer`, and
+    the result carries no text rather than the whitespace."""
+    blank = CompletionResult(content="\n", finish_reason="stop")
+    model = ScriptedChatModel([blank, blank, blank])
+    result = _Stage(model=model, tools={}, workspace=workspace).run("go")
+    assert (result.content, result.stop_reason, result.complete) == ("", "empty_answer", False)
+
+
 def test_is_empty_distinguishes_a_tool_call_from_nothing():
     assert CompletionResult(content="").is_empty
     assert CompletionResult(content="   ").is_empty

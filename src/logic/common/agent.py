@@ -735,7 +735,14 @@ class BaseAgent:
                     continue
 
                 holder["result"] = AgentResult(
-                    content=completion.content or memory.last_content,
+                    # Blank means empty here, as in is_empty and last_content:
+                    # a turn of just "\n" after a draft answers with the draft,
+                    # not with "\n" reported as a successful answer (DR-016, #19).
+                    content=(
+                        completion.content
+                        if completion.content.strip()
+                        else memory.last_content
+                    ),
                     stop_reason=self._final_stop_reason(completion, memory),
                     rounds=round_number,
                     tool_calls=memory.tool_call_count,
