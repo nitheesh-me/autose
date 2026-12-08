@@ -177,7 +177,9 @@ class ActivityIndicator:
         """
         self.begin_answer()
         if text:
-            self._round_text = True
+            # Blank lines before a tool call are not text anyone could read
+            # as an answer, so they do not make it "the text above".
+            self._round_text = self._round_text or bool(text.strip())
             self._line_open = not text.endswith("\n")
 
     def finish_turn(self) -> None:

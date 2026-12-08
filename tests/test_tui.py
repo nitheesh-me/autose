@@ -1428,11 +1428,13 @@ def test_a_reply_stopped_part_way_is_marked_as_discarded_before_the_retry(tmp_pa
     assert app.session.history[-1].answer == "Use a loop."
 
 
-def test_a_reply_discarded_before_any_text_does_not_point_above(tmp_path):
-    """An unparsable tool call with nothing streamed: there is no text above to discard,
-    so the line says the model's reply was discarded, not "the text above"."""
+@pytest.mark.parametrize("first", [[], ["\n\n"]], ids=["nothing", "blank lines"])
+def test_a_reply_discarded_before_any_text_does_not_point_above(tmp_path, first):
+    """An unparsable tool call with nothing streamed, or only blank lines (round 6): there
+    is no text above to discard, so the line says the model's reply was discarded, not
+    "the text above"."""
     app, _ = _stopped_reply_app(
-        tmp_path, [], error="ollama: XML syntax error on line 3: element <function> closed"
+        tmp_path, first, error="ollama: XML syntax error on line 3: element <function> closed"
     )
 
     app._turn("read the parser")
