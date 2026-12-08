@@ -9,7 +9,9 @@ deaf to SIGTERM, with the `finally` that stops what it started never run.
 from __future__ import annotations
 
 import os
+import select
 import signal
+import subprocess
 import sys
 import threading
 from pathlib import Path
@@ -50,10 +52,16 @@ def _start_app(tmp_path: Path) -> tuple[int, int]:
     return pid, master
 
 
-def _read_until_prompt(master: int) -> None:
+def _read_until_prompt(master: int, seconds: float = 30.0) -> None:
+    """Read the app's output until its prompt, failing (not hanging) otherwise."""
     seen = b""
     while PROMPT not in seen:
-        chunk = os.read(master, 4096)
+        ready, _, _ = select.select([master], [], [], seconds)
+        assert ready, f"no prompt within {seconds} s: {seen[-500:]!r}"
+        try:
+            chunk = os.read(master, 4096)
+        except OSError:  # EIO: the app ended and the terminal is gone
+            chunk = b""
         assert chunk, f"the app ended before its prompt: {seen[-500:]!r}"
         seen += chunk
 
@@ -117,3 +125,53 @@ def test_ctrl_d_at_the_prompt_still_exits_cleanly(app):
     status = _status_within(pid, WITHIN_SECONDS)
     assert status is not None, "the app was still running after ctrl-d"
     assert os.waitstatus_to_exitcode(status) == 0
+
+
+SLOW_C_CALL = """
+import ctypes, sys
+from logic.common.processes import exit_cleanly_on_termination
+from tui.interrupt import release_input_on_termination
+from tui.keys import KeyReader
+
+reader = KeyReader(sys.stdin)
+reader.start()                      # cbreak, as during a turn
+with exit_cleanly_on_termination(), release_input_on_termination():
+    try:
+        print("ready", flush=True)
+        # A C call that retries its own wait on EINTR and holds the main thread
+        # past the watcher's half second, as a DNS lookup can.
+        ctypes.CDLL(None).system(b"sleep 2")
+    finally:
+        reader.stop()
+"""
+
+
+def test_a_slow_call_on_a_live_terminal_still_restores_it():
+    """#95: the watcher only replaces a terminal that has hung up. On a live one
+    a slow SIGTERM is left to the handler, so the terminal can still be put back
+    out of cbreak mode; swapped, the user's shell would be left without echo."""
+    termios = pytest.importorskip("termios")
+    master, slave = pty.openpty()
+    try:
+        child = subprocess.Popen(
+            [sys.executable, "-c", SLOW_C_CALL],
+            stdin=slave,
+            stdout=subprocess.PIPE,
+            env={**os.environ, "PYTHONPATH": str(SRC)},
+        )
+        try:
+            assert child.stdout is not None
+            assert child.stdout.readline().strip() == b"ready"
+            threading.Event().wait(0.3)  # let it get inside the slow call
+            child.send_signal(signal.SIGTERM)
+            assert child.wait(WITHIN_SECONDS) == 128 + signal.SIGTERM
+        finally:
+            if child.poll() is None:
+                child.kill()
+                child.wait()
+        lflag = termios.tcgetattr(slave)[3]
+        assert lflag & termios.ECHO, "the terminal was left without echo"
+        assert lflag & termios.ICANON, "the terminal was left in cbreak mode"
+    finally:
+        os.close(master)
+        os.close(slave)

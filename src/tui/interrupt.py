@@ -20,6 +20,7 @@ is the only reason it is a module rather than eight lines inside `app.py`.
 from __future__ import annotations
 
 import os
+import select
 import signal
 import sys
 import threading
@@ -97,20 +98,25 @@ def release_input_on_termination(stream: TextIO | None = None) -> Iterator[None]
 
     So a small thread hears each signal through :func:`signal.set_wakeup_fd`,
     which the C-level handler writes to whatever the main thread is doing. If
-    the Python handler has not run shortly after, the main thread is stuck:
-the thread hands the line editor a pipe holding one newline in place of
-    *stream*. The line editor finishes the line and returns, and the pending
-    handler runs at once. Its ``SystemExit`` then unwinds through the
-    ``finally`` that stops what the run started.
+    the Python handler has not run shortly after, and *stream* has hung up,
+    the main thread is stuck in the line editor: the thread hands it a pipe
+    holding one newline in place of *stream*. The line editor finishes the
+    line and returns, and the pending handler runs at once. Its ``SystemExit``
+    then unwinds through the ``finally`` that stops what the run started.
+
+    A live terminal is never swapped, however long the handler takes (a DNS
+    lookup that retries its own wait, say): the app may still need it, to put
+    the terminal back out of cbreak mode on the way out.
 
     A no-op off the main thread, where the platform has no
-    ``pthread_sigmask`` (Windows, which has no SIGHUP either), or where a
-    wakeup fd is already in use by someone else.
+    ``pthread_sigmask`` or ``poll`` (Windows, which has no SIGHUP either), or
+    where a wakeup fd is already in use by someone else.
     """
     signals = [s for s in (signal.SIGTERM, getattr(signal, "SIGHUP", None)) if s is not None]
     if (
         threading.current_thread() is not threading.main_thread()
         or not hasattr(signal, "pthread_sigmask")
+        or not hasattr(select, "poll")
     ):
         yield
         return
@@ -145,6 +151,7 @@ the thread hands the line editor a pipe holding one newline in place of
         if callable(current):
             wrapped[signum] = current
             signal.signal(signum, marking)
+
     def watch() -> None:
         # Never take these signals here: the kernel must deliver them to the
         # main thread, whose wait they interrupt.
@@ -157,7 +164,11 @@ the thread hands the line editor a pipe holding one newline in place of
             if not data:
                 return
             for signum in data:
-                if signum in wrapped and not handled.wait(STUCK_AFTER_SECONDS):
+                if (
+                    signum in wrapped
+                    and not handled.wait(STUCK_AFTER_SECONDS)
+                    and _hung_up(target)
+                ):
                     _unstick(target)
                     return
 
@@ -173,6 +184,17 @@ the thread hands the line editor a pipe holding one newline in place of
         os.close(write_end)  # the watcher reads end-of-file and returns
         watcher.join(timeout=STUCK_AFTER_SECONDS * 2)
         os.close(read_end)
+
+
+def _hung_up(stream: TextIO) -> bool:
+    """Whether *stream*'s terminal has hung up (the window was closed)."""
+    try:
+        poller = select.poll()
+        poller.register(stream.fileno(), select.POLLIN)
+        events = poller.poll(0)
+    except (OSError, ValueError, AttributeError):  # pragma: no cover - no fd
+        return False
+    return any(mask & (select.POLLHUP | select.POLLERR) for _, mask in events)
 
 
 def _unstick(stream: TextIO) -> None:
