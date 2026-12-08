@@ -4,7 +4,9 @@ DRs: DR-027, DR-029, DR-031, DR-032, DR-033, DR-037, DR-040, DR-042, DR-047, DR-
 DR-062, DR-064. Lean: `spec/AutoSEModel/Dashboard/`. Tests: `tests/model/test_differential_dashboard.py`
 (mirrors and fact tables), `tests/model/test_findings_dashboard.py` (strict-xfail repros, marker
 `model finding, Dashboard-<n>`). Every repro below was run against the current tree; the quoted
-output is what it printed.
+output is what it printed. Dashboard-8 to Dashboard-11 were found by running the dashboard, not by
+the model (marker `dashboard finding, Dashboard-<n>`): their claims are out of scope or missing,
+so they have no Lean witness.
 
 ## Dashboard-2: a running session's tier can be changed
 
@@ -105,6 +107,73 @@ writer. Lean proves exactly one terminal line, last, for each of those endings
   background commands, which fails closed.
 - **security:** no
 - **Fix:** correct the DR text, or move the injection into the executor next to `workspace`.
+
+## Dashboard-8: a run stopped at the re-plan review is marked as stopped at Validate, #103
+
+Found in the dashboard while fixing #37 (#100), with Validate put back in craft as before DR-083.
+No Lean witness: the route is drawn in the browser.
+
+- **Claim:** none. No DR sentence covers the route's "stopped here". The run's own stop message
+  ("during the plan stage") and `followups._last_stage` (the last stage the route started) both
+  name Plan.
+- **Code:** `src/gui/static/route.js:19-44` (`routeFromRecord`) keeps each stage once, in
+  first-seen order, and marks the last of those halted. After a loopback to Plan that is Validate.
+- **Repro** (`test_a_run_stopped_after_a_loopback_is_marked_where_it_stopped`, node): the stored
+  route `plan, execute, validate, loopback→plan, plan` with `succeeded=false` gives
+  `validate halted`.
+- **Severity:** low. Only a run with a loopback reaches it, and no tier runs Validate since
+  DR-083; a session saved before DR-083 is drawn the same way.
+- **security:** no
+- **Fix:** mark the stage of the route's last `stage` step, as `_last_stage` does.
+
+## Dashboard-9: while a run works, the menu says nothing changed and nothing to undo, #104
+
+Found in the dashboard while fixing #37 (#100). No Lean witness: DR-060.c6 is out of scope
+(browser rendering).
+
+- **Claim:** DR-060.c6, "what it refuses during a run is shown as unavailable with the reason."
+- **Code:** `src/gui/static/palette.js:242-280` (`paletteThisRun`) and
+  `src/gui/static/app.js:1148-1155` (`renderSessionBar`) count only `state.history`, the
+  finished runs. The Changes tab counts the running turn's edits (`app.js:2061-2063`).
+- **Repro** (`test_the_menu_gives_the_run_as_the_reason_while_a_run_has_written`, node): with
+  `state.running` and no finished run, Undo is unavailable with "nothing to undo", not
+  "after this run"; Open the diff says "nothing changed yet".
+- **Severity:** low. It says nothing changed while files are being changed; nothing is lost.
+- **security:** no
+- **Fix:** while a run is going, give the run as the reason ("after this run"), and count the
+  running turn's edits in the Changes button and the diff row.
+
+## Dashboard-10: a stop on the dashboard says to use the terminal's `/diff` and `/undo`, #105
+
+Found in the dashboard while fixing #37 (#100). No Lean witness: DR-045.c15 is out of scope
+(message text).
+
+- **Claim:** DR-045.c15, "That message names the files already changed and how to review or
+  revert them."
+- **Code:** `src/logic/workflows/staged.py:1033-1053` (`_cancellation_message`) always says
+  "Review them with /diff, or revert them with /undo." The dashboard shows it as the answer of
+  every stopped run that changed a file. It has no such commands: typed into its request box,
+  `/diff` is sent to the model as a new request (`SessionBridge.submit`).
+- **Repro** (`test_a_dashboard_stop_does_not_name_terminal_commands`): a craft run over the
+  bridge writes `retry.py`, waits on approval, and is stopped; its answer names `/diff` and
+  `/undo`.
+- **Severity:** low. Following the advice starts a run; the right controls are on the page.
+- **security:** no
+- **Fix:** let the Adapter word how to review and revert (the dashboard: the Changes button and
+  Undo), or keep the message neutral and let each Adapter add its own line.
+
+## Dashboard-11: the menu's count for a waiting re-plan does not say a command's files are left out, #106
+
+Found in the dashboard while fixing #37 (#100), with Validate put back in craft. No Lean witness.
+
+- **Claim:** none. DR-045.c11 asks the menu only for the count, which it gives. The plan card
+  and the inbox add that files a command changed are not counted; the menu row does not.
+- **Code:** `src/gui/static/palette.js:186-190`: the hint is `` `${changed} file… already changed` ``.
+- **Repro** (`test_the_menu_says_a_command_s_files_are_not_counted`, node): with
+  `files_changed: ["retry.py"]`, the hint is "1 file already changed".
+- **Severity:** low. The card on screen says it; the row undercounts by itself.
+- **security:** no
+- **Fix:** add "not counting commands" to the hint, or point at the card.
 
 ## Out-of-scope reclassifications
 
