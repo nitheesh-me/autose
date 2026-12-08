@@ -2954,10 +2954,14 @@ def test_a_stop_names_controls_the_page_has():
     from gui.bridge import DASHBOARD_REVIEW_CHANGES
 
     assert "/diff" not in DASHBOARD_REVIEW_CHANGES and "/undo" not in DASHBOARD_REVIEW_CHANGES
-    page = {name: (STATIC_ROOT / name).read_text(encoding="utf-8") for name in ("index.html", "app.js", "inspector.js")}
-    assert '<span class="sb-label">Changes</span>' in page["index.html"]
+    page = {name: (STATIC_ROOT / name).read_text(encoding="utf-8") for name in ("index.html", "app.js", "diff.js")}
+    # The header's Changes button and the run card's "See the diff" both open the diff viewer...
+    assert 'id="open-diff"' in page["index.html"] and '<span class="sb-label">Changes</span>' in page["index.html"]
+    assert 'el("open-diff").addEventListener("click", () => openDiff());' in page["app.js"]
     assert 'data-open-diff="1" data-turn="${turn.index}">See the diff</button>' in page["app.js"]
-    assert "Undo this run's changes</button>" in page["inspector.js"]
-    for label in ("Changes", '"See the diff"', "\"Undo this run's changes\""):
+    # ...whose "Undo these changes" is shown for the latest run, the one just stopped.
+    assert 'id="diff-undo" type="button">Undo these changes</button>' in page["index.html"]
+    assert 'el("diff-undo").hidden = !latest;' in page["diff.js"]
+    for label in ('"See the diff"', "Changes button", '"Undo these changes"'):
         assert label in DASHBOARD_REVIEW_CHANGES
 

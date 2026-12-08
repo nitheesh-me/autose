@@ -140,9 +140,12 @@ MAX_OPEN_SESSIONS = 6
 #: How a stopped run tells the person to review or revert the files it changed
 #: (DR-045, #105): with this page's controls. The terminal's `/diff` and
 #: `/undo` mean nothing here; typed into the request box they start a run.
+#: "See the diff" on the run card and the header's Changes button both open the
+#: diff viewer on the latest run with changes, which right after a stop is the
+#: stopped one, so its "Undo these changes" is shown and reverts them.
 DASHBOARD_REVIEW_CHANGES = (
-    'Review them with "See the diff" below or in Changes, and revert them in '
-    "Changes with \"Undo this run's changes\"."
+    'Review them with "See the diff" below or the Changes button, and revert '
+    'them there with "Undo these changes".'
 )
 
 #: Where the commands a person saved as watchers are vouched for (DR-047):

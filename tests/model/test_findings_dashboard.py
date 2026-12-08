@@ -291,7 +291,7 @@ def test_a_dashboard_stop_does_not_name_terminal_commands(scripted, tmp_path):
     assert turn["stop_reason"] == "cancelled"
     assert "retry.py" in turn["answer"]
     assert "/diff" not in turn["answer"] and "/undo" not in turn["answer"], turn["answer"]
-    assert "See the diff" in turn["answer"] and "Undo this run's changes" in turn["answer"]
+    assert "See the diff" in turn["answer"] and "Undo these changes" in turn["answer"]
 
 
 @seen_in_the_dashboard(11)
