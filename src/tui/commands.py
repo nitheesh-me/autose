@@ -37,6 +37,7 @@ from .render import (
     session_table,
     tier_table,
     tool_table,
+    undo_note,
     warning_text,
 )
 from .theme import THEME
@@ -438,13 +439,17 @@ def _changes(app: App, argument: str) -> bool:
             Text("  nothing has been changed in this session", style=THEME.muted)
         )
         return True
-    # #102: the list spans every run, and /undo reverts only one of them.
+    # #102: the list spans every run, and /undo reverts only one of them; when
+    # every change of that run can never be undone, /undo puts nothing back.
     target = app.session.undo_turn
-    note = (
-        f"  /diff to review; /undo puts back what it can of run {target + 1}'s changes"
-        if target is not None
-        else None
-    )
+    note = None
+    if target is not None:
+        history = app.session.history
+        own = history[target].changes if target < len(history) else ()
+        note = undo_note(own, index=target, undo_turn=target) or (
+            f"  /diff to review, /undo puts back what it can of run {target + 1}'s changes"
+            " — file tools only, not a shell command"
+        )
     app.console.print(changes_summary(changes, undo_note=note))
     return True
 

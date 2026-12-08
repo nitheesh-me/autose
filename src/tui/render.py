@@ -828,11 +828,11 @@ _OUTCOME_FALLBACKS: dict[str, str] = {
     "no_result": "The run ended without producing a result.",
     "inference_failed": (
         "A call to the model failed and the run could not continue. Anything "
-        "it wrote before that is listed, with how to undo it."
+        "it wrote before that is listed, with whether /undo can put it back."
     ),
     "error": (
         "The run hit an error and could not continue. Anything it wrote "
-        "before that is listed, with how to undo it."
+        "before that is listed, with whether /undo can put it back."
     ),
 }
 

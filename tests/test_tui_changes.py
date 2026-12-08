@@ -350,15 +350,60 @@ def test_a_run_whose_changes_cannot_be_undone_does_not_point_at_undo():
 
 
 def test_changes_lists_every_run_but_says_which_run_undo_reverts(app, monkeypatch):
-    """#102: /changes spans every run, and /undo reverts one of them; the hint says which."""
-    monkeypatch.setattr(type(app.session), "undo_turn", property(lambda self: 0))
-    monkeypatch.setattr("tui.commands._session_changes", lambda app: (FileChange(path="a.txt"),))
+    """#102: /changes spans every run, and /undo reverts one of them; the hint says which,
+    and offers no undo when every change of that run can never be undone."""
+    from logic.session import Turn
+
+    why = "it is larger than the 2048 KiB AutoSE keeps for undo"
+    todo = FileChange(path="todo.txt", before=b"1", after=b"2")
+    stuck = FileChange(path="build.log", restorable=False, reason=why)
+    runs = (Turn(prompt="1", answer="", tier="spark", changes=(todo,)),
+            Turn(prompt="2", answer="", tier="spark", changes=(stuck,)))
+    session = type(app.session)
+    monkeypatch.setattr(session, "history", property(lambda self: runs))
+    monkeypatch.setattr(session, "undo_turn", property(lambda self: 0))
 
     dispatch(app, "/changes")
-
     output = " ".join(app.console.file.getvalue().split())
     assert "/undo puts back what it can of run 1's changes" in output
+    assert "not a shell command" in output
     assert "/undo to put these back" not in output
+
+    # After run 1 is undone, only run 2's build.log is left, and /undo would restore nothing.
+    runs = (Turn(prompt="1", answer="", tier="spark"), runs[1])
+    monkeypatch.setattr(session, "undo_turn", property(lambda self: 1))
+    app.console.file.truncate(0)
+    app.console.file.seek(0)
+    dispatch(app, "/changes")
+    output = " ".join(app.console.file.getvalue().split())
+    assert f"these cannot be undone ({why})" in output
+    assert "/undo puts back" not in output
+
+
+def test_the_hint_after_a_run_follows_the_session(monkeypatch):
+    """#102: App passes the finished run and the session's undo_turn to the hint."""
+    import io
+
+    from rich.console import Console
+
+    from logic.session import Turn
+    from tui.activity import ActivityIndicator
+    from tui.app import App
+
+    why = "it is larger than the 2048 KiB AutoSE keeps for undo"
+    earlier = Turn(prompt="1", answer="", tier="spark",
+                   changes=(FileChange(path="todo.txt", before=b"1", after=b"2"),))
+    stuck = Turn(prompt="2", answer="", tier="spark",
+                 changes=(FileChange(path="build.log", restorable=False, reason=why),))
+
+    class _Session:
+        history = (earlier, stuck)
+        undo_turn = 0
+
+    console = Console(file=io.StringIO(), width=200, force_terminal=False, highlight=False)
+    app = App(_Session(), console=console, approval_gate=None, activity=ActivityIndicator(console))
+    app._render_outcome(stuck)
+    assert f"these cannot be undone ({why}); /undo would go back to run 1" in console.file.getvalue()
 
 
 # -- the approval panel for a gated edit ----------------------------------------
