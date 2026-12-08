@@ -1,9 +1,9 @@
 {
   "summary": {
-    "claims": 620,
+    "claims": 621,
     "in_scope": 537,
     "by_status": {
-      "out-of-scope": 83,
+      "out-of-scope": 84,
       "proved": 457,
       "refuted": 59,
       "unmodelled": 21
@@ -264,7 +264,7 @@
     },
     "DR-045": {
       "proved": 11,
-      "out-of-scope": 1
+      "out-of-scope": 2
     },
     "DR-047": {
       "proved": 15,
@@ -5452,7 +5452,7 @@
       "dr": "DR-045",
       "kind": "safety",
       "status": "proved",
-      "quote": "Files a shell command changed are not tracked, so once Execute has run none of these says nothing has changed, even when no file is listed.",
+      "quote": "Files a shell command changed are not tracked, so once Execute has run a stop at that review never says nothing has changed, even when no file is listed.",
       "python": [
         "logic.workflows.staged.StagedWorkflow.stream",
         "logic.workflows.staged.StagedWorkflow._review_plan"
@@ -5462,6 +5462,21 @@
       ],
       "refuted_by": [],
       "reason": ""
+    },
+    {
+      "id": "DR-045.c13",
+      "dr": "DR-045",
+      "kind": "safety",
+      "status": "out-of-scope",
+      "quote": "Nor do the card, its notification, the inbox or the command menu.",
+      "python": [
+        "logic.workflows.review.PlanReview",
+        "gui.bridge._PlanPending.payload",
+        "gui.bridge.SessionBridge._live_payload"
+      ],
+      "proved_by": [],
+      "refuted_by": [],
+      "reason": "Browser-side rendering in gui/static/app.js (`planNode`, `planWaitNote`) and palette.js; tested in tests/test_gui.py."
     },
     {
       "id": "DR-047.c1",

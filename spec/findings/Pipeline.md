@@ -86,7 +86,8 @@ path.
 **Fixed by nitheesh-me/autose#37.** A stop at plan review after Execute has changed files now
 ends with `_cancellation_message`, which names them and says how to review or revert them, and
 the plan card lists them in place of "nothing has been changed yet" (DR-045 amended: c10 for the message, c11 for the card, notification, inbox and menu, c12
-for a run whose Execute changed files only through a shell command, which is not tracked).
+(the message) and c13 (the card, notification, inbox and menu) for a run whose Execute changed files
+only through a shell command, which is not tracked).
 Lean proves the message is right in every run
 (`AutoSE.Pipeline.Runner.stop_message_names_changes`) and DR-045.c4 as amended
 (`stop_at_review_tells_what_changed`), and that once Execute has run the stop never says

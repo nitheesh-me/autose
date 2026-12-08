@@ -325,7 +325,8 @@ theorem stop_message_names_changes (st : List Stage) (b : Bounds) (gate : Bool)
       exact ih _ _ (by simp [hs])
 
 /-- DR-045.c12 (#37): once Execute has run, a stop at plan review never says nothing changed,
-even when no file it wrote is tracked (a shell command's changes are not). -/
+even when no file it wrote is tracked (a shell command's changes are not). The card, notification,
+inbox and menu (c13) are rendered in the browser and not modelled. -/
 @[dr_claim "DR-045.c12"]
 theorem after_execute_never_nothing_changed (st : List Stage) (b : Bounds) (gate : Bool)
     (os : List ObsR) (revs : List ReviewOut) (s : RS) (hs : s.stoppedAtReview = false) :
