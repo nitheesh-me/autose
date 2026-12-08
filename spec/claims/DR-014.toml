@@ -42,3 +42,19 @@ kind = "liveness"
 scope = "out-of-scope"
 reason = "Depends on an external backend rejecting streaming; needs a real endpoint."
 python = []
+
+[[claim]]
+id = "DR-014.c6"
+quote = 'The `tool_call_malformed` event follows it before any text of the next round'
+kind = "ux"
+scope = "model"
+reason = ""
+python = ["logic.common.agent.BaseAgent._stream_round", "logic.common.agent.BaseAgent._iterate"]
+
+[[claim]]
+id = "DR-014.c7"
+quote = 'no text after the last such line comes from a discarded reply.'
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.agent.BaseAgent._stream_round", "logic.common.agent.BaseAgent._iterate"]

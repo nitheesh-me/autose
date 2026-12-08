@@ -3,7 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-08-29
 - **Decision owners:** AutoSE maintainers
-- **Scope:** `src/logic/inference/` `ChatModel` interface and the shared agent loop in `src/logic/common/agent.py`
+- **Scope:** `src/logic/inference/` `ChatModel` interface and the shared agent loop in `src/logic/common/agent.py`. Amended for the text of a reply DR-039 retries (#110).
 
 ## Context
 
@@ -22,6 +22,8 @@ Reassembling that result from SSE deltas — in particular stitching tool-call a
 Consequently the shared agent loop has exactly one shape for both modes. A round issues either `complete()` or `stream()`, obtains one `CompletionResult` either way, and proceeds identically. A streaming round never issues a second request to recover its tool calls, and the text the user sees is the text of the turn the loop acted on.
 
 Content deltas from a round that turns out to contain tool calls are forwarded to the Adapter as they arrive, before that is known. In the staged workflows this loop serves, such rounds normally carry no content at all; when they do, it is the model reasoning aloud on the way to a tool call, which is legitimate interim output for an Adapter to render.
+
+**Amended (2026-12-08, #110):** A reply DR-039 retries, such as one stopped for repeating itself (DR-084), may already have streamed text when it is stopped. That text has reached the Adapter and cannot be taken back, so it stays on screen. The `tool_call_malformed` event follows it before any text of the next round, and the terminal prints a line there saying the text above was discarded (DR-039). For a streamed reply, then, "the text the user sees" above means the text not marked as discarded: no text after the last such line comes from a discarded reply.
 
 ## Consequences
 
