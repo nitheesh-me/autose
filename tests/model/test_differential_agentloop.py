@@ -138,8 +138,15 @@ def _build(replies):
 @SETTINGS
 @given(replies=st.lists(REPLY, min_size=1, max_size=9), requires_changes=st.booleans(),
        max_nudges=st.sampled_from([None, 0, 1, 2]), max_rounds=st.sampled_from([None, 1, 3, 6]))
-# Random draws practically never stall, so the forced answer after a stall is
-# pinned here: a silent reply out of room, and a silent one that is not (#20).
+# Random draws rarely give all-`ok` runs, so the #20 cases are pinned here: a
+# silent turn out of room after a draft, with nothing drafted, and in an Execute
+# stage with no changes; then the forced answer after a stall, out of room or not.
+@example(replies=[("ok", "Let me look.", ["read"], "stop"), ("ok", "", [], "length")],
+         requires_changes=False, max_nudges=None, max_rounds=None)
+@example(replies=[("ok", "", [], "length"), ("ok", "Answer.", [], "stop")],
+         requires_changes=False, max_nudges=None, max_rounds=None)
+@example(replies=[("ok", "", [], "length"), ("ok", "Answer.", [], "stop")],
+         requires_changes=True, max_nudges=None, max_rounds=None)
 @example(replies=[("ok", "", ["same"], "stop")] * 7 + [("ok", "", [], "length")],
          requires_changes=False, max_nudges=None, max_rounds=None)
 @example(replies=[("ok", "", ["same"], "stop")] * 7 + [("ok", "", [], "stop")],
