@@ -481,7 +481,7 @@ COMMANDS: dict[str, Command] = {
         Command("tools", "show this tier's tools and which need approval", _tools),
         Command("changes", "list the files this session has written", _changes),
         Command("diff", "review what AutoSE wrote, as a unified diff", _diff),
-        Command("undo", "put back the last turn undo can put back", _undo),
+        Command("undo", "put back the newest run undo can, passing over ones it never can", _undo),
         Command(
             "thinking",
             "read the last turn's reasoning (ctrl-o resizes it live)",

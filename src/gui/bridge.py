@@ -1121,7 +1121,7 @@ class SessionBridge:
     def changes(
         self, session_id: str | None = None, *, turn: int | None = None
     ) -> dict[str, Any]:
-        """One turn's writes, with diffs — the last turn's by default (DR-024).
+        """One turn's writes, with diffs — by default the turn undo would revert (DR-024, #102).
 
         *turn* is an index into the session's history, so the Changes tab can
         read any turn's diffs on demand rather than receiving every diff of
