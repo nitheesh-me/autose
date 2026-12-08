@@ -881,6 +881,38 @@ theorem whole_undo_passes_undone (turns : List TurnR) (r : TurnR)
     simp only [undoLast, h, Option.some.injEq, Prod.mk.injEq] at hu
     exact hu.1.symm
 
+/-- The reason a one-file undo gave for refusing, if it refused (`UndoFile` holds a workspace
+function, so it has no decidable equality of its own). -/
+def UndoFile.skipReason : UndoFile → Option String
+  | .skipped _ why => some why
+  | _ => none
+
+/-- DR-061.c10: "(\"run 3 changed it afterwards; undo run 3's change to it first\"), since
+undoing that change first is what makes this one possible". Not when that change cannot be
+undone. With the snapshot cap at 2 bytes standing in for 2 MiB: run 1 edits `todo.txt` and
+`notes.txt` (`[1]` to `[2]`), run 2 grows `notes.txt` past the cap, so its change is held
+unrestorable. A one-file undo of run 1's `notes.txt` is refused and told to undo run 2's
+change first; a one-file undo of run 2's change is refused as too large; and the whole-run
+undo picks run 2, skips `notes.txt`, restores nothing and leaves both run 2 and the workspace
+exactly as they were, so every later `/undo` does the same and never reaches run 1's
+`todo.txt`. Found while fixing #51. -/
+@[dr_refutes "DR-061.c10" 102]
+theorem unrestorable_later_change_blocks_forever :
+    let run1 := observe (observe {} "todo.txt" (snapshot 2 (some [1])) .ok (snapshot 2 (some [2])))
+      "notes.txt" (snapshot 2 (some [1])) .ok (snapshot 2 (some [2]))
+    let run2 := observe {} "notes.txt" (snapshot 2 (some [2])) .ok (snapshot 2 (some [2, 9, 9]))
+    let turns : List TurnR := [{ changes := run1.changes }, { changes := run2.changes }]
+    let fs : FS := fun p =>
+      if p == "todo.txt" then some [2] else if p == "notes.txt" then some [2, 9, 9] else none
+    (undoFile turns 0 "notes.txt" fs).skipReason = some (laterReason 1) ∧
+    (undoFile turns 1 "notes.txt" fs).skipReason = some tooLargeReason ∧
+    lastChanging turns = some { changes := run2.changes } ∧
+    (undoLast turns fs).map (fun (rep, _, r) => (rep, r)) =
+      some ({ skipped := [("notes.txt", tooLargeReason)] }, { changes := run2.changes }) ∧
+    (undoLast turns fs).map (fun (_, fs', _) => (fs' "todo.txt", fs' "notes.txt")) =
+      some (fs "todo.txt", fs "notes.txt") := by
+  decide +kernel
+
 /-! ### `/api/undo` (DR-061.c8) -/
 
 /-- The JSON `turn` field: absent, an integer (not a bool), or anything else. -/

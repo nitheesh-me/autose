@@ -1,11 +1,11 @@
 {
   "summary": {
-    "claims": 623,
-    "in_scope": 538,
+    "claims": 624,
+    "in_scope": 539,
     "by_status": {
       "out-of-scope": 85,
       "proved": 458,
-      "refuted": 59,
+      "refuted": 60,
       "unmodelled": 21
     },
     "settled_pct": 96.1,
@@ -80,7 +80,7 @@
     "functions_mirrored": 241,
     "mirrors_diff_tested": 255,
     "mirrors_total": 442,
-    "lean_theorems": 505,
+    "lean_theorems": 506,
     "sorry_free": true
   },
   "by_dr": {
@@ -321,7 +321,8 @@
       "out-of-scope": 5
     },
     "DR-061": {
-      "proved": 9
+      "proved": 9,
+      "refuted": 1
     },
     "DR-062": {
       "proved": 13,
@@ -7460,6 +7461,27 @@
         "AutoSE.Session.Journal.undo_one_file_refuses_marked"
       ],
       "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-061.c10",
+      "dr": "DR-061",
+      "kind": "liveness",
+      "status": "refuted",
+      "quote": "(\"run 3 changed it afterwards; undo run 3's change to it first\"), since undoing that change first is what makes this one possible",
+      "python": [
+        "logic.session.Session.undo_file",
+        "logic.session.Session._later_change",
+        "logic.session.Session.undo_last_change",
+        "logic.session.Session._last_changing_turn"
+      ],
+      "proved_by": [],
+      "refuted_by": [
+        {
+          "decl": "AutoSE.Session.Journal.unrestorable_later_change_blocks_forever",
+          "issue": 102
+        }
+      ],
       "reason": ""
     },
     {
