@@ -473,8 +473,10 @@ class StagedWorkflow:
                     # as any other stop does (DR-030, #37).
                     _cancellation_message(PLAN, memory, reason)
                     if memory.files_changed
-                    else "Stopped at plan review, before anything was changed. "
-                    + (decision.feedback.strip() or "The plan was not accepted."),
+                    else (
+                        "Stopped at plan review, before anything was changed. "
+                        + (decision.feedback.strip() or "The plan was not accepted.")
+                    ),
                     stage=PLAN,
                     reason=reason,
                 )
