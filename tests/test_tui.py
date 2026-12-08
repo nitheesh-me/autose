@@ -1332,3 +1332,113 @@ def test_a_run_that_fails_after_writing_shows_what_it_changed_and_how_to_undo(tm
     assert "m.py" in shown and "/undo" in shown
     assert "InferenceError" not in shown
     assert session.history[-1].stop_reason == "inference_failed"
+
+
+# -- a reply thrown away and asked again (#110) ----------------------------------
+
+
+class _StoppedThenAnswered:
+    """A model whose first streamed reply is cut off part-way, as the repetition stop
+    (DR-084) or an unparsable tool call (DR-039) cuts it, and whose retry answers."""
+
+    def __init__(self, first: list[str], answer_text: str, error: str):
+        from tests.support.fakes import answer as _answer
+
+        self._first = first
+        self._answer = _answer(answer_text)
+        self._error = error
+        self.calls = 0
+
+    @property
+    def model(self) -> str:
+        return _MODEL.name
+
+    def complete(self, messages, **kwargs):  # pragma: no cover - streaming only
+        raise AssertionError("the terminal streams")
+
+    def stream(self, messages, **kwargs):
+        from logic.errors import MalformedToolCallError
+        from logic.inference.types import StreamChunk
+
+        self.calls += 1
+        if self.calls == 1:
+            for part in self._first:
+                yield StreamChunk(content=part)
+            raise MalformedToolCallError(self._error)
+        yield StreamChunk(content=self._answer.content)
+        yield StreamChunk(result=self._answer)
+
+
+def _stopped_reply_app(tmp_path, first, error="the reply was stopped because it kept "
+                       "repeating itself (x1 = check(1)). Keep commands short"):
+    model = _StoppedThenAnswered(first, "Use a loop.", error)
+    register_provider(
+        Provider(
+            name="test-tui-110",
+            chat_model=lambda settings: model,
+            catalog=lambda settings: SimpleNamespace(list_models=lambda: (_MODEL,)),
+            is_local=True,
+        ),
+        replace=True,
+    )
+    from tui.app import App
+
+    console = _console()
+    activity = ActivityIndicator(console)
+    session = Session(
+        inference=InferenceSettings(
+            base_url="http://test/v1", model=_MODEL.name, provider="test-tui-110"
+        ),
+        workspace=Workspace.at(tmp_path),
+        model_info=_MODEL,
+        auto_classify=False,
+        default_tier=SPARK,
+        events=activity,
+    )
+    app = App(
+        session,
+        console=console,
+        approval_gate=TerminalApprovalGate(console),
+        activity=activity,
+    )
+    return app, model
+
+
+def test_a_reply_stopped_part_way_is_marked_as_discarded_before_the_retry(tmp_path):
+    """#110: the cut-off text stays on screen (it was already streamed), but a line of
+    its own under it says it was discarded and the model is being asked again, before
+    the retried answer starts (DR-039, DR-014 as amended)."""
+    app, model = _stopped_reply_app(tmp_path, ["Here are the cases:\n", "x1 = check(1)"])
+
+    app._turn("Write test cases for check()")
+
+    shown = app.console.file.getvalue()
+    assert model.calls == 2
+    lines = shown.splitlines()
+    cut = next(i for i, line in enumerate(lines) if line.startswith("x1 = check(1)"))
+    # The cut-off line is ended, not continued by the notice or the answer.
+    assert lines[cut] == "x1 = check(1)"
+    notice = next(i for i, line in enumerate(lines) if "discarded" in line)
+    retried = next(i for i, line in enumerate(lines) if line.startswith("Use a loop."))
+    assert cut < notice < retried
+    assert "the text above was discarded" in lines[notice]
+    assert "asking the model again (1/3)" in lines[notice]
+    # The reason may wrap, but it is said before the retried answer starts.
+    assert "kept repeating itself" in " ".join(lines[notice:retried])
+    assert app.session.history[-1].answer == "Use a loop."
+
+
+def test_a_reply_discarded_before_any_text_does_not_point_above(tmp_path):
+    """An unparsable tool call with nothing streamed: there is no text above to discard,
+    so the line says the model's reply was discarded, not "the text above"."""
+    app, _ = _stopped_reply_app(
+        tmp_path, [], error="ollama: XML syntax error on line 3: element <function> closed"
+    )
+
+    app._turn("read the parser")
+
+    shown = app.console.file.getvalue()
+    assert "the text above" not in shown
+    assert "the model's reply was discarded, asking it again (1/3)" in shown
+    assert "XML syntax error" in shown
+    assert shown.index("discarded") < shown.index("Use a loop.")

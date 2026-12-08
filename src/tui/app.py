@@ -218,8 +218,9 @@ class App:
                         # live stream.
                         collected.append(chunk)
                         continue
-                    if not collected:
-                        self.activity.begin_answer()
+                    # Every piece, not only the first: a reply thrown away
+                    # part-way brings the indicator back for the retry (#110).
+                    self.activity.streamed(chunk)
                     self.console.print(chunk, end="", markup=False, highlight=False)
                     collected.append(chunk)
             self._end_activity()

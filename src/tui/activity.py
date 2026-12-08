@@ -59,6 +59,13 @@ _COLLAPSED_LINES = 3
 #: Lines shown once the user has asked for more (ctrl-o, or ``/thinking``).
 _EXPANDED_LINES = 16
 
+#: Characters of a discarded reply's reason shown on its line.
+_WHY_TAIL = 120
+
+#: Retries the loop allows a reply it cannot use (`_MAX_MALFORMED_TOOL_CALLS`,
+#: DR-039); the event carries the attempt, not the bound.
+_MALFORMED_RETRIES = 3
+
 #: How much type-ahead is carried into the next prompt. A bound, not a limit
 #: anyone will meet: past this the user is not typing a request into the dark.
 _MAX_TYPED = 4096
@@ -115,6 +122,12 @@ class ActivityIndicator:
         self._thought_started = 0.0
         self._segments: list[tuple[str, str]] = []
         self._answering = False
+        #: Whether this round has streamed answer text yet, and whether the
+        #: last of it left a line unfinished. A reply thrown away part-way
+        #: (DR-039) needs both: to say "the text above", and to say it on a
+        #: line of its own.
+        self._round_text = False
+        self._line_open = False
         # A live-updating spinner is meaningful in a terminal and pure noise in
         # a pipe or a CI log, where every redraw becomes another line. The test
         # is the actual tty, not `console.is_terminal`: FORCE_COLOR makes Rich
@@ -135,6 +148,8 @@ class ActivityIndicator:
         """Begin a turn: reset the clock and show the indicator."""
         self._turn_started = time.monotonic()
         self._answering = False
+        self._round_text = False
+        self._line_open = False
         self._thought = ""
         self._detail = ""
         self._segments = []
@@ -156,6 +171,17 @@ class ActivityIndicator:
             self._answering = True
             self._flush_thought()
             self.stop()
+
+    def streamed(self, text: str) -> None:
+        """Called before each piece of answer text is printed.
+
+        Ends the wait the first time, as `begin_answer` does, and again after
+        a discarded reply brought the indicator back for the retry.
+        """
+        self.begin_answer()
+        if text:
+            self._round_text = True
+            self._line_open = not text.endswith("\n")
 
     def finish_turn(self) -> None:
         """End of turn: keep any thought that never got flushed."""
@@ -331,6 +357,43 @@ class ActivityIndicator:
             style=THEME.muted,
         )
         self._print_above(line)
+
+    def _on_round_usage(self, event: Event) -> None:
+        # A round came back whole: the text it streamed is the loop's to act
+        # on, so a later discarded round must not call it "the text above".
+        self._round_text = False
+
+    def _on_tool_call_malformed(self, event: Event) -> None:
+        # DR-039 (amended, #110): the reply was thrown away and the model is
+        # asked again. Text it had already streamed cannot be taken back, so
+        # say under it that it was discarded; otherwise the retried answer
+        # reads as the rest of the same reply.
+        self._flush_thought()
+        if self._line_open:
+            self._print_above(Text(""))
+        why = " ".join(event.message.split())
+        if len(why) > _WHY_TAIL:
+            why = why[: _WHY_TAIL - 1].rstrip() + "…"
+        attempt = f"({event.data.get('attempt', 1)}/{_MALFORMED_RETRIES})"
+        said = (
+            f"the text above was discarded, asking the model again {attempt}"
+            if self._round_text
+            else f"the model's reply was discarded, asking it again {attempt}"
+        )
+        self._print_above(
+            Text(
+                f"  {THEME.warn_glyph} {said}" + (f": {why}" if why else ""),
+                style=THEME.warning,
+            )
+        )
+        self._round_text = False
+        self._line_open = False
+        # The retry is a new wait: bring the indicator back until it answers.
+        self._answering = False
+        self._show("asking again")
+        self._state = "asking again"
+        self._detail = ""
+        self._refresh()
 
     def _on_agent_cancelled(self, event: Event) -> None:
         # DR-030: the stop the user asked for actually landed. Worth a line of
