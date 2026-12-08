@@ -83,6 +83,13 @@ path.
 
 ## Pipeline-4: a stop at plan review after a loopback says "nothing changed" while files are changed
 
+**Fixed by nitheesh-me/autose#37.** A stop at plan review after Execute has changed files now
+ends with `_cancellation_message`, which names them and says how to review or revert them, and
+the plan card lists them in place of "nothing has been changed yet" (DR-045 amended, c10).
+Lean proves the message is right in every run
+(`AutoSE.Pipeline.Runner.stop_message_names_changes`) and DR-045.c4 as amended
+(`stop_at_review_tells_what_changed`). The record below is as found.
+
 - **Claim:** DR-045.c4, "**stop** — the run ends as a stop does (DR-030), with nothing changed."
 - **Code:** `src/logic/workflows/staged.py:288-301` (every Plan pass is reviewed, including a
   re-plan Validate asked for) and `src/logic/workflows/staged.py:443-449` (the stop message

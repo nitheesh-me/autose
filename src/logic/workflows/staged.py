@@ -442,6 +442,8 @@ class StagedWorkflow:
         An edited plan is adopted through the same checks as the model's own,
         and a reviewer whose edit fails them is asked again with the reason.
         "Stop" ends the run as a stop does (DR-030): the work so far is kept.
+        A re-plan Validate asked for comes after Execute, so the review shows
+        the files already changed, and a stop there names them (#37).
         """
         gate = request.plan_review
         assert gate is not None
@@ -455,6 +457,7 @@ class StagedWorkflow:
                 requirements=as_payload(memory.requirements),
                 pass_number=pass_number,
                 problem=problem,
+                files_changed=memory.files_changed,
             )
             emit.plan_review_requested(review)
             decision = gate.review(review)
@@ -464,11 +467,16 @@ class StagedWorkflow:
             if decision.action == "revise":
                 return decision.feedback.strip() or "revise the plan"
             if decision.action == "stop":
+                reason = decision.feedback.strip() or "plan not accepted"
                 raise RunCancelled(
-                    "Stopped at plan review, before anything was changed. "
+                    # After a loopback Execute has already written: say so,
+                    # as any other stop does (DR-030, #37).
+                    _cancellation_message(PLAN, memory, reason)
+                    if memory.files_changed
+                    else "Stopped at plan review, before anything was changed. "
                     + (decision.feedback.strip() or "The plan was not accepted."),
                     stage=PLAN,
-                    reason=decision.feedback.strip() or "plan not accepted",
+                    reason=reason,
                 )
             try:
                 self._adopt(stage, decision.plan, memory, rescope=True)

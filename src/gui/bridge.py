@@ -286,6 +286,7 @@ class _PlanPending:
             "requirements": [dict(item) for item in self.review.requirements],
             "pass_number": self.review.pass_number,
             "problem": self.review.problem,
+            "files_changed": list(self.review.files_changed),
         }
 
 

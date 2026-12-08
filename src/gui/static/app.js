@@ -2232,6 +2232,17 @@ function planNode() {
   const review = state && state.pending_plan;
   if (!review) return null;
   if (planCards.has(review.id)) return planCards.get(review.id);
+  // A re-plan Validate asked for comes after Execute: the card says what is
+  // already on disk instead of "nothing has changed" (DR-045, #37).
+  const changed = review.files_changed || [];
+  const lede = changed.length
+    ? `${changed.length} file${changed.length === 1 ? " was" : "s were"} already changed: ` +
+      `${changed.join(", ")}. Stopping keeps them; Undo in the Changes tab reverts them. ` +
+      "Approve the plan to go on, ask for changes, or edit it yourself."
+    : "Nothing has changed yet. Approve it to start, ask for changes, or edit it yourself.";
+  const plate = changed.length
+    ? `${changed.length} file${changed.length === 1 ? "" : "s"} changed`
+    : "no files changed";
   const node = document.createElement("section");
   node.className = "plan-card";
   node.innerHTML =
@@ -2239,13 +2250,13 @@ function planNode() {
     `<svg class="outline" aria-hidden="true"><rect x="1" y="1" rx="13" ry="13"></rect></svg>` +
     `<div class="approval-head"><svg class="approval-nib" aria-hidden="true"><use href="#nib" /></svg>` +
     `<div><strong>Here is my plan${review.pass_number > 1 ? `, draft ${review.pass_number}` : ""}</strong>` +
-    `<p class="approval-lede">Nothing has changed yet. Approve it to start, ask for changes, or edit it yourself.</p></div>` +
-    `<span class="plate">no files changed</span></div>` +
+    `<p class="approval-lede">${escapeHtml(lede)}</p></div>` +
+    `<span class="plate">${plate}</span></div>` +
     (review.problem ? `<p class="plan-problem">Your edit could not be used: ${escapeHtml(review.problem)}</p>` : "") +
     `<div class="plan-body prose">${planBodyMarkup(review.plan || "")}</div>` +
     `<textarea class="plan-input plan-editor" data-plan-editor rows="14" hidden></textarea>` +
     `<div class="approval-actions">` +
-    `<button type="button" class="primary-button" data-plan-action="approve">Approve and start</button>` +
+    `<button type="button" class="primary-button" data-plan-action="approve">${changed.length ? "Approve and go on" : "Approve and start"}</button>` +
     `<button type="button" class="ghost-button" data-plan-action="edit-open">Edit the plan</button>` +
     `<button type="button" class="ghost-button" data-plan-action="stop">Stop</button>` +
     `</div>` +

@@ -2443,6 +2443,84 @@ def test_a_revise_without_saying_what_is_refused(scripted, tmp_path):
         bridge.resolve_plan("any", action="approve-ish")
 
 
+def test_a_parked_plan_carries_the_files_already_changed():
+    """#37: a re-plan Validate asked for comes after Execute; the card needs the files."""
+    from gui.bridge import _PlanPending
+    from logic.workflows.review import PlanReview
+
+    first = _PlanPending(PlanReview(plan="p", requirements=()))
+    again = _PlanPending(
+        PlanReview(plan="p", requirements=(), pass_number=2, files_changed=("retry.py",))
+    )
+    assert first.payload()["files_changed"] == []
+    assert again.payload()["files_changed"] == ["retry.py"]
+
+
+# `planNode` from app.js, run in node with stand-ins for what it calls.
+_PLAN_CARD_STAGE = r"""
+const vm = require("node:vm");
+const fs = require("node:fs");
+const [source, review] = JSON.parse(fs.readFileSync(0, "utf8"));
+const start = source.indexOf("function planNode()");
+const body = source.slice(start, source.indexOf("\n}\n", start) + 3);
+const context = {
+  out: {},
+  document: { createElement: () => ({ innerHTML: "", querySelector: () => ({}) }) },
+};
+vm.createContext(context);
+vm.runInContext(`
+let state = { pending_plan: ${JSON.stringify(review)} };
+const planCards = new Map();
+const escapeHtml = (value) => String(value);
+const planBodyMarkup = (plan) => plan;
+` + body + `
+out.html = planNode().innerHTML;
+`, context);
+process.stdout.write(JSON.stringify(context.out));
+"""
+
+
+def _plan_card(review: dict) -> str:
+    import shutil
+    import subprocess
+
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("node is not installed")
+    source = (STATIC_ROOT / "app.js").read_text(encoding="utf-8")
+    result = subprocess.run(
+        [node, "-e", _PLAN_CARD_STAGE],
+        input=json.dumps([source, review]),
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        timeout=30,
+        check=False,
+    )
+    assert result.returncode == 0, result.stderr
+    return json.loads(result.stdout)["html"]
+
+
+def test_the_plan_card_says_nothing_changed_only_when_nothing_has():
+    """DR-045 as amended for #37: a re-plan after Execute names what is on disk."""
+    first = _plan_card({"id": "p1", "plan": "The plan.", "pass_number": 1, "files_changed": []})
+    assert "Nothing has changed yet" in first
+    assert "no files changed" in first
+    assert "Approve and start" in first
+
+    again = _plan_card(
+        {"id": "p2", "plan": "The plan.", "pass_number": 2, "files_changed": ["retry.py", "util.py"]}
+    )
+    assert "Nothing has changed" not in again and "no files changed" not in again
+    assert "2 files were already changed: retry.py, util.py" in again
+    assert ">2 files changed<" in again
+    assert "Approve and go on" in again
+
+    one = _plan_card({"id": "p3", "plan": "The plan.", "pass_number": 2, "files_changed": ["retry.py"]})
+    assert "1 file was already changed: retry.py" in one
+    assert ">1 file changed<" in one
+
+
 # -- the rail's strips: stage, counts, context and a state timeline ---------------
 
 

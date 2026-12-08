@@ -30,6 +30,9 @@ class PlanReview:
     #: Why a previous edit was not accepted, when the reviewer is being asked
     #: again after one; empty otherwise.
     problem: str = ""
+    #: Files the run has already changed: none for the first plan, but a
+    #: re-plan Validate asked for comes after Execute (#37).
+    files_changed: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)

@@ -16,6 +16,7 @@ from logic.common.changes import ChangeJournal
 from logic.common.events import RecordingEventSink
 from logic.common.workspace import Workspace
 from logic.inference.types import CompletionResult, ToolCall, Usage
+from logic.tiers import CRAFT
 from logic.tuning import Tuning
 from logic.workflows import WorkflowRequest
 from logic.workflows.craft import CraftWorkflow
@@ -23,7 +24,8 @@ from logic.workflows.named_files import named_files
 from logic.workflows.review import PlanDecision
 from logic.workflows.run_changes import MAX_CHARS, run_changes
 from logic.workflows.spark import SparkWorkflow
-from logic.workflows.staged import _bounds_from_tuning
+from logic.workflows.staged import StagedWorkflow, _bounds_from_tuning
+from logic.workflows.stages import EXECUTE, PLAN, VALIDATE
 from tests.support.fakes import RecordingApprovalGate, ScriptedChatModel
 
 SRC = Path(__file__).resolve().parents[2] / "src"
@@ -92,9 +94,13 @@ class _Reviewer:
         return self.decisions.pop(0)
 
 
-@finding(4)
 def test_stop_at_plan_review_ends_with_nothing_changed(tmp_path):
-    """DR-045.c4 — `AutoSE.Pipeline.Runner.stop_after_loopback_has_changes`."""
+    """DR-045.c4, fixed by nitheesh-me/autose#37 — `AutoSE.Pipeline.Runner.stop_at_review_tells_what_changed`.
+
+    A re-plan Validate asked for is reviewed after Execute wrote, so "nothing changed" cannot
+    hold there; as amended, the stop ends as a stop does (DR-030) and names the files. Validate
+    is put back in front of the runner, since no tier runs it after DR-083.
+    """
     plan = "The plan.\n\n## REQUIREMENTS STATUS\n- R1 [Not Started] — add retry"
     execute = "Did it.\n\n## REQUIREMENTS STATUS\n- R1 [Implemented] — add retry — Evidence: retry.py"
     validate = ("Checked.\n\n## REQUIREMENTS STATUS\n- R1 [Failed] — add retry — Evidence: wrong\n\n"
@@ -105,9 +111,11 @@ def test_stop_at_plan_review_ends_with_nothing_changed(tmp_path):
     request = WorkflowRequest(prompt="add retry", workspace=Workspace.at(tmp_path), model=model,
                               events=RecordingEventSink(), approval_gate=RecordingApprovalGate(default=True),
                               plan_review=_Reviewer(PlanDecision.approve(), PlanDecision.stop("not this")))
-    outcome = CraftWorkflow().run(request)
+    outcome = StagedWorkflow(CRAFT, (PLAN, EXECUTE, VALIDATE)).run(request)
     assert outcome.stop_reason == "cancelled"
-    assert outcome.files_changed == ()
+    assert outcome.files_changed == ("retry.py",)
+    assert "before anything was changed" not in outcome.answer
+    assert "retry.py" in outcome.answer
 
 
 @finding(5)
