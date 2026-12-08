@@ -30,10 +30,6 @@ inductive Shown where
   | discarded (round attempt : Nat)
   deriving Repr, DecidableEq
 
-def Shown.isMark : Shown → Bool
-  | .discarded _ _ => true
-  | .text _ => false
-
 /-- One streamed round: the chunks the reader yielded before it ended, and how it ended. A round
 stopped part-way (`.malformed`) yielded text and no terminal chunk. -/
 structure Round where
