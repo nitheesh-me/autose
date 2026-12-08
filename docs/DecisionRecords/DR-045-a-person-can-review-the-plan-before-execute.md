@@ -29,7 +29,7 @@ The answers:
   asked again with the reason;
 - **stop** — the run ends as a stop does (DR-030), with nothing changed.
 
-**Amended (2026-12-08, #37):** "With nothing changed" holds for a plan reviewed before Execute has run. A re-plan Validate asks for (DR-003) is reviewed too, and comes after Execute, when files may already have been changed. A stop at that review ends the run with the message any other stop gives (DR-030), naming the files already changed and how to review or revert them. The plan card names them too, and the plan card, its notification and the inbox say how many files were already changed in place of "nothing has been changed yet".
+**Amended (2026-12-08, #37):** "With nothing changed" holds for a plan reviewed before Execute has run. A re-plan Validate asks for (DR-003) is reviewed too, and comes after Execute, when files may already have been changed. A stop at that review ends the run with the message any other stop gives (DR-030), naming the files already changed and how to review or revert them. The plan card names them too; the card, its notification and the inbox say how many files were already changed, in place of "nothing has been changed yet".
 
 With no gate attached — the default for the terminal, the JSON adapter and
 evaluation harnesses — nothing waits and behaviour is unchanged.

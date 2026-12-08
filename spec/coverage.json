@@ -5405,7 +5405,7 @@
       "dr": "DR-045",
       "kind": "safety",
       "status": "out-of-scope",
-      "quote": "The plan card names them too, and the plan card, its notification and the inbox say how many files were already changed in place of \"nothing has been changed yet\".",
+      "quote": "The plan card names them too; the card, its notification and the inbox say how many files were already changed, in place of \"nothing has been changed yet\".",
       "python": [
         "logic.workflows.review.PlanReview",
         "gui.bridge._PlanPending.payload",
