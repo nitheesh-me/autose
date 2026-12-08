@@ -5539,8 +5539,10 @@
       "quote": "How to review or revert them is said in the words of the Adapter that shows the message.",
       "python": [
         "logic.workflows.staged._cancellation_message",
+        "logic.workflows.staged.StagedWorkflow._check_cancelled",
         "logic.workflows.base.WorkflowRequest",
         "logic.session.Session.review_changes_with",
+        "logic.session.Session._run",
         "gui.bridge.SessionBridge._open_session"
       ],
       "proved_by": [],
