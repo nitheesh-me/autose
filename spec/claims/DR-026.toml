@@ -89,7 +89,7 @@ quote = '256 KiB per file, 8 MiB per session. A change past a cap keeps its path
 kind = "bound"
 scope = "model"
 reason = ""
-python = ["logic.persistence.SessionRecord.bounded"]
+python = ["logic.persistence.SessionRecord.bounded", "logic.persistence._bound_changes"]
 
 [[claim]]
 id = "DR-026.c12"
@@ -122,3 +122,11 @@ kind = "bound"
 scope = "model"
 reason = ""
 python = ["logic.session.Session.restore", "logic.common.memory.SessionMemory.restore"]
+
+[[claim]]
+id = "DR-026.c16"
+quote = "Changes an undo put back (a turn's `undone`) are held to the same two caps. They are charged after every turn's changes, newest turn first, so content kept only for the record never costs a change that can still be undone its content."
+kind = "bound"
+scope = "model"
+reason = ""
+python = ["logic.persistence.SessionRecord.bounded", "logic.persistence._bound_changes"]

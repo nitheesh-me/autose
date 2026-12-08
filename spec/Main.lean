@@ -401,6 +401,17 @@ def eval (j : Json) : Except String Json := do
             ("changes", toJson (t.changes.map (·.path))),
             ("undone", toJson (t.undone.map (·.path)))]))]
   | "session_safe_id" => return toJson (Session.Store.safeId (← getStr j "s"))
+  | "session_bound_changes" =>
+    let cs ← (← j.getObjValAs? (Array Json) "changes").toList.mapM fun (c : Json) => do
+      pure ({ path := ← (sessAt (α := String) c 0), size := ← (sessAt (α := Nat) c 1),
+              restorable := ← (sessAt (α := Bool) c 2), reason := ← (sessAt (α := String) c 3) } :
+            Session.Store.SChange)
+    let (out, left) := Session.Store.boundChanges (← j.getObjValAs? Nat "max_change") cs
+      (← j.getObjValAs? Nat "budget")
+    return Json.mkObj [
+      ("changes", Json.arr (out.toArray.map fun c =>
+        Json.arr #[toJson c.path, toJson c.size, toJson c.restorable, toJson c.reason])),
+      ("budget", toJson left)]
   | "session_bounded" =>
     let turns ← (← j.getObjValAs? (Array Json) "turns").toList.mapM fun t => do
       let sc := fun (c : Json) => do

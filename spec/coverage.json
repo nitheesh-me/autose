@@ -1,11 +1,11 @@
 {
   "summary": {
-    "claims": 617,
-    "in_scope": 534,
+    "claims": 618,
+    "in_scope": 535,
     "by_status": {
       "out-of-scope": 83,
-      "proved": 453,
-      "refuted": 60,
+      "proved": 455,
+      "refuted": 59,
       "unmodelled": 21
     },
     "settled_pct": 96.1,
@@ -78,9 +78,9 @@
     ],
     "functions_in_modelled_modules": 611,
     "functions_mirrored": 240,
-    "mirrors_diff_tested": 253,
-    "mirrors_total": 440,
-    "lean_theorems": 501,
+    "mirrors_diff_tested": 254,
+    "mirrors_total": 441,
+    "lean_theorems": 502,
     "sorry_free": true
   },
   "by_dr": {
@@ -187,8 +187,8 @@
       "out-of-scope": 2
     },
     "DR-026": {
-      "proved": 12,
-      "refuted": 3
+      "proved": 14,
+      "refuted": 2
     },
     "DR-027": {
       "proved": 8
@@ -3005,18 +3005,16 @@
       "id": "DR-026.c11",
       "dr": "DR-026",
       "kind": "bound",
-      "status": "refuted",
+      "status": "proved",
       "quote": "256 KiB per file, 8 MiB per session. A change past a cap keeps its path and its place in the history and loses its content, marked unrestorable with the reason",
       "python": [
-        "logic.persistence.SessionRecord.bounded"
+        "logic.persistence.SessionRecord.bounded",
+        "logic.persistence._bound_changes"
       ],
-      "proved_by": [],
-      "refuted_by": [
-        {
-          "decl": "AutoSE.Session.Store.undone_content_not_capped",
-          "issue": 54
-        }
+      "proved_by": [
+        "AutoSE.Session.Store.stored_content_capped"
       ],
+      "refuted_by": [],
       "reason": ""
     },
     {
@@ -3077,6 +3075,22 @@
       ],
       "proved_by": [
         "AutoSE.Session.Store.restore_rebounds"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-026.c16",
+      "dr": "DR-026",
+      "kind": "bound",
+      "status": "proved",
+      "quote": "Changes an undo put back (a turn's `undone`) are held to the same two caps. They are charged after every turn's changes, newest turn first, so content kept only for the record never costs a change that can still be undone its content.",
+      "python": [
+        "logic.persistence.SessionRecord.bounded",
+        "logic.persistence._bound_changes"
+      ],
+      "proved_by": [
+        "AutoSE.Session.Store.undone_charged_last"
       ],
       "refuted_by": [],
       "reason": ""
@@ -5405,7 +5419,7 @@
       "dr": "DR-045",
       "kind": "safety",
       "status": "out-of-scope",
-      "quote": "The plan card names them too; the card, its notification and the inbox say how many files were already changed, in place of \"nothing has been changed yet\".",
+      "quote": "The plan card names them too; the card, its notification, the inbox and the command menu say how many files were already changed, in place of \"nothing has been changed yet\".",
       "python": [
         "logic.workflows.review.PlanReview",
         "gui.bridge._PlanPending.payload",
@@ -5413,7 +5427,7 @@
       ],
       "proved_by": [],
       "refuted_by": [],
-      "reason": "Browser-side rendering in gui/static/app.js (`planNode`, `planWaitNote`); tested in tests/test_gui.py."
+      "reason": "Browser-side rendering in gui/static/app.js (`planNode`, `planWaitNote`) and palette.js; tested in tests/test_gui.py."
     },
     {
       "id": "DR-047.c1",
@@ -14740,6 +14754,13 @@
         "AutoSE.Session.Store.writeGitignore"
       ],
       "status": "mirrored"
+    },
+    {
+      "python": "logic.persistence._bound_changes",
+      "lean": [
+        "AutoSE.Session.Store.boundChanges"
+      ],
+      "status": "mirrored+diff-tested"
     },
     {
       "python": "logic.persistence._int",
