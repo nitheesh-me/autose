@@ -76,7 +76,7 @@
       "tui.headless",
       "tui.interrupt"
     ],
-    "functions_in_modelled_modules": 611,
+    "functions_in_modelled_modules": 612,
     "functions_mirrored": 240,
     "mirrors_diff_tested": 253,
     "mirrors_total": 440,
@@ -13602,6 +13602,11 @@
         "AutoSE.Providers.Network.headless",
         "AutoSE.Session.Limits.headlessEnd"
       ]
+    },
+    {
+      "python": "tui.interrupt.release_input_on_termination",
+      "status": "untouched",
+      "lean": []
     },
     {
       "python": "tui.interrupt.stop_on_interrupt",
