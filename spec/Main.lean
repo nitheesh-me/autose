@@ -247,6 +247,7 @@ def eval (j : Json) : Except String Json := do
   | "providers_classify_os" => Providers.Json.evalFn "providers_classify_os" j
   | "providers_post" => Providers.Json.evalFn "providers_post" j
   | "providers_stream" => Providers.Json.evalFn "providers_stream" j
+  | "providers_stream_request" => Providers.Json.evalFn "providers_stream_request" j
   | "providers_classifier_calls" => Providers.Json.evalFn "providers_classifier_calls" j
   | "providers_headless" => Providers.Json.evalFn "providers_headless" j
   | "providers_registry" => Providers.Json.evalFn "providers_registry" j

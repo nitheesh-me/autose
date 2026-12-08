@@ -7,12 +7,16 @@ marker is removed. The matching Lean witness is named in each docstring.
 
 from __future__ import annotations
 
+import io
+import json
 from pathlib import Path
 from unittest import mock
 
 import pytest
+from rich.console import Console
 
 from logic.common.agent import BaseAgent
+from logic.common.events import Event
 from logic.common.memory import RequestMemory, SessionMemory
 from logic.common.tools import catalog_subset
 from logic.common.workspace import Workspace
@@ -25,12 +29,14 @@ from logic.inference.openai_compatible import (
 from logic.inference.settings import InferenceSettings
 from logic.inference.types import CompletionResult, ToolCall
 from logic.workflows.staged import StagedWorkflow
+from tui.activity import ActivityIndicator
+from tui.keys import KeyReader
 
 SRC = Path(__file__).resolve().parents[2] / "src"
 
 
 #: Where each finding is reported (an issue, or a private security advisory).
-REPORTS = {1: 'nitheesh-me/autose#19', 10: 'nitheesh-me/autose#27', 11: 'nitheesh-me/autose#28', 2: 'nitheesh-me/autose#20', 3: 'nitheesh-me/autose#21', 4: 'nitheesh-me/autose#60', 5: 'nitheesh-me/autose#22', 6: 'nitheesh-me/autose#23', 7: 'nitheesh-me/autose#24', 8: 'nitheesh-me/autose#25', 9: 'nitheesh-me/autose#26'}
+REPORTS = {1: 'nitheesh-me/autose#19', 10: 'nitheesh-me/autose#27', 11: 'nitheesh-me/autose#28', 12: 'nitheesh-me/autose#110', 2: 'nitheesh-me/autose#20', 3: 'nitheesh-me/autose#21', 4: 'nitheesh-me/autose#60', 5: 'nitheesh-me/autose#22', 6: 'nitheesh-me/autose#23', 7: 'nitheesh-me/autose#24', 8: 'nitheesh-me/autose#25', 9: 'nitheesh-me/autose#26'}
 
 
 def finding(n: int):
@@ -193,5 +199,54 @@ def test_retry_digest_counts_attempts():
     for feedback in "abcde":
         memory.record_attempt("execute", feedback)
     assert [a.number for a in memory.attempts_for("execute")] == [3, 4, 5]
+
+
+class _SSE(io.BytesIO):
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        return False
+
+
+def _sse(parts: list[str]) -> _SSE:
+    events = [{"choices": [{"delta": {"content": p}}]} for p in parts]
+    events.append({"choices": [{"delta": {}, "finish_reason": "stop"}]})
+    return _SSE("".join(f"data: {json.dumps(e)}\n\n" for e in events).encode() + b"data: [DONE]\n\n")
+
+
+def _stopped_then_answered(tmp_path):
+    """A spark-style agent on the OpenAI-compatible reader: the first reply repeats one line
+    until the repetition stop (DR-084) raises; DR-039's retry gets a short answer."""
+    replies = [_sse(["x1 = check(1)\n"] * 220), _sse(["Use a loop."])]
+    chat = OpenAICompatibleChatModel(InferenceSettings(base_url="http://x/v1", model="m",
+                                                       provider="vllm"))
+    sink = _Sink()
+    agent = _Agent(model=chat, tools=catalog_subset("read_file"), workspace=Workspace(tmp_path),
+                   events=sink)
+    with mock.patch("urllib.request.urlopen", lambda request, timeout=None: replies.pop(0)):
+        stream = agent.stream("Write test cases for check()")
+        shown = "".join(stream)
+    return shown, stream.result, sink
+
+
+@finding(12)
+def test_text_of_a_stopped_reply_is_not_left_as_the_answer(tmp_path):
+    """DR-014.c3 — `AutoSE.AgentLoop.StoppedReply.repetition_stop_leaves_discarded_text`."""
+    shown, result, sink = _stopped_then_answered(tmp_path)
+    assert [e.type for e in sink.events].count("tool_call_malformed") == 1
+    assert result.content == "Use a loop."
+    assert shown == result.content
+
+
+@finding(12)
+def test_terminal_says_a_reply_was_stopped():
+    """No claim covers the terminal (DR-039.c5 names the dashboard): the TUI prints nothing for
+    `tool_call_malformed`, so the retried answer follows the cut-off text with no notice."""
+    console = Console(file=io.StringIO(), width=100)
+    activity = ActivityIndicator(console, keys=KeyReader(stream=io.StringIO()))
+    activity.emit(Event("tool_call_malformed", "the reply was stopped because it kept "
+                        "repeating itself", {"stage": "spark", "round": 1, "attempt": 1}))
+    assert console.file.getvalue().strip()
 
 

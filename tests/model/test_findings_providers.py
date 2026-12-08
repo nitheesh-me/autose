@@ -22,6 +22,7 @@ from logic.connections import provider_settings
 from logic.credentials import CredentialStore, ProviderKey, validate_api_key
 from logic.errors import ConfigurationError, InferenceError, ProviderContextLengthError
 from logic.inference import openai_compatible as oc
+from logic.inference.registry import create_chat_model
 from logic.inference.settings import InferenceSettings
 from logic.prompt_overrides import KNOWN_PROMPT_NAMES
 from logic.session import _missing_key_warning
@@ -29,7 +30,7 @@ from logic.tuning import Tuning
 from logic.user_config import save_default_inference
 
 #: Where each finding is reported (an issue, or a private security advisory).
-REPORTS = {1: 'nitheesh-me/autose#41', 101: 'nitheesh-me/autose#46', 102: 'nitheesh-me/autose#47', 103: 'nitheesh-me/autose#60', 106: 'nitheesh-me/autose#48', 107: 'nitheesh-me/autose#49', 2: 'nitheesh-me/autose#42', 3: 'nitheesh-me/autose#43', 5: 'nitheesh-me/autose#44', 6: 'nitheesh-me/autose#45'}
+REPORTS = {1: 'nitheesh-me/autose#41', 101: 'nitheesh-me/autose#46', 102: 'nitheesh-me/autose#47', 103: 'nitheesh-me/autose#60', 106: 'nitheesh-me/autose#48', 107: 'nitheesh-me/autose#49', 108: 'nitheesh-me/autose#109', 2: 'nitheesh-me/autose#42', 3: 'nitheesh-me/autose#43', 5: 'nitheesh-me/autose#44', 6: 'nitheesh-me/autose#45'}
 
 
 def providers_finding(n: int):
@@ -215,3 +216,40 @@ def test_badly_typed_override_is_refused(section):
     """DR-021.c6 — `AutoSE.Providers.Config.badly_typed_override_accepted`."""
     with pytest.raises(ConfigurationError):
         Tuning.from_mapping(section)
+
+
+class _Reply(io.BytesIO):
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        return False
+
+
+def _stream_flags(monkeypatch, provider: str) -> list:
+    """The `stream` field of each request one `stream()` call sends, with `stream=False`."""
+    sent: list = []
+
+    def urlopen(request, timeout=None):
+        sent.append(json.loads(request.data).get("stream"))
+        if request.full_url.endswith("/api/chat"):
+            return _Reply(b'{"message": {"content": "hi"}, "done": true, "done_reason": "stop"}\n')
+        return _Reply(b'{"choices": [{"message": {"content": "hi"}, "finish_reason": "stop"}]}')
+
+    monkeypatch.setattr(urllib.request, "urlopen", urlopen)
+    settings = InferenceSettings(base_url="http://127.0.0.1:1/v1", model="m", api_key="k",
+                                 provider=provider, stream=False)
+    list(create_chat_model(settings).stream([{"role": "user", "content": "hi"}]))
+    return sent
+
+
+def test_stream_false_on_vllm_sends_one_plain_request(monkeypatch):
+    """The control for Providers-108: the OpenAI-compatible client honours `stream=False`."""
+    assert _stream_flags(monkeypatch, "vllm") == [None]
+
+
+@providers_finding(108)
+@pytest.mark.parametrize("provider", ["ollama", "ollama-cloud"])
+def test_stream_false_sends_one_non_streaming_request(monkeypatch, provider):
+    """CODE.stream-false — `AutoSE.Providers.StreamSetting.ollama_ignores_stream_false`."""
+    assert _stream_flags(monkeypatch, provider) in ([None], [False])

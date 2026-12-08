@@ -147,6 +147,18 @@ switching), DR-078, DR-079 and DR-082 (retrying a failed request). Lean is in
 - security: no
 - Fix: amend DR-036 to point at DR-059 (comments kept, with a full rewrite only for files the line editor will not vouch for).
 
+## Providers-108: `inference.stream: false` does nothing on Ollama
+
+- Claim (added): CODE.stream-false, the `InferenceSettings.stream` docstring: "``False`` sends each round as one non-streaming request." No Decision Record covers `inference.stream`; it came with `03c318b` (a port from AutoSE Pro).
+- Code: `src/logic/inference/ollama_chat.py:101`. `OllamaChatModel.stream` overrides the OpenAI-compatible `stream`, which checks `self._settings.stream`, and always builds its body with `stream=True`. Nothing else sets the field: only `inference.stream` in a config file (`config.py:261`); no tier or CLI flag.
+- Trigger: `inference: {stream: false}` with provider `ollama` (the default) or `ollama-cloud`.
+- Repro output: the `stream` field each client sends with `stream=False`: vllm `None` (one plain request), ollama `True`.
+- Lean: `AutoSE.Providers.StreamSetting.ollama_ignores_stream_false`
+- Test: `test_stream_false_sends_one_non_streaming_request`
+- Severity: low. A user who set it to get past a buffering proxy still gets a streamed reply.
+- security: no
+- Fix: in `OllamaChatModel.stream`, when the setting is off, call `complete()` and yield its chunks, as the parent class does.
+
 ## Observations (not tied to a claim)
 
 - **The Ollama path had neither retry nor a catch-all** (related to #13, not refiled; fixed with #13). Before that fix, `OllamaChatModel.stream` caught only `HTTPError`, `URLError` and `TimeoutError`; a raw `ConnectionResetError` or `ssl.SSLEOFError` while reading the body escaped as a traceback (repro: `('builtins.ConnectionResetError', 1)`, `('ssl.SSLEOFError', 1)`), and it never set `_reached`. It now handles failures as the OpenAI-compatible `stream` does and sets `_reached` (DR-078, DR-079 and DR-082 amendments; `tests/test_ollama_chat_errors.py`).
