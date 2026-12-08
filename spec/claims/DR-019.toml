@@ -65,4 +65,4 @@ quote = '''A silent turn stopped by the output cap is not nudged, by either nudg
 kind = "safety"
 scope = "model"
 reason = ""
-python = ["logic.common.agent.BaseAgent._iterate", "logic.common.agent.BaseAgent._final_stop_reason"]
+python = ["logic.common.agent.BaseAgent._iterate", "logic.common.agent.BaseAgent._final_stop_reason", "logic.common.agent.BaseAgent._answer_without_tools"]

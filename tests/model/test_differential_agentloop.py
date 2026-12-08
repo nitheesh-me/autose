@@ -17,7 +17,7 @@ from pathlib import Path
 import pytest
 
 hypothesis = pytest.importorskip("hypothesis")
-from hypothesis import given, settings  # noqa: E402
+from hypothesis import example, given, settings  # noqa: E402
 from hypothesis import strategies as st  # noqa: E402
 
 from logic.classifier import TaskClassifier  # noqa: E402
@@ -138,6 +138,14 @@ def _build(replies):
 @SETTINGS
 @given(replies=st.lists(REPLY, min_size=1, max_size=9), requires_changes=st.booleans(),
        max_nudges=st.sampled_from([None, 0, 1, 2]), max_rounds=st.sampled_from([None, 1, 3, 6]))
+# Random draws practically never stall, so the forced answer after a stall is
+# pinned here: a silent reply out of room, and a silent one that is not (#20).
+@example(replies=[("ok", "", ["same"], "stop")] * 7 + [("ok", "", [], "length")],
+         requires_changes=False, max_nudges=None, max_rounds=None)
+@example(replies=[("ok", "", ["same"], "stop")] * 7 + [("ok", "", [], "stop")],
+         requires_changes=False, max_nudges=None, max_rounds=None)
+@example(replies=[("ok", "Let me look.", ["same"], "stop")] * 7 + [("ok", "", [], "length")],
+         requires_changes=True, max_nudges=None, max_rounds=None)
 def test_iterate(model, tmp_path_factory, replies, requires_changes, max_nudges, max_rounds):
     py_replies, lean_replies = _build(replies)
     fake, sink = _Fake(py_replies), _Sink()
