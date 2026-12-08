@@ -307,13 +307,18 @@ class StagedWorkflow:
                     revision = self._review_plan(stage, request, memory, emit, plan_passes)
                     if revision:
                         # Sent back by the reviewer: Plan again, with what they
-                        # asked for, before anything is changed (DR-045). The
-                        # person asked for a different plan, so its ledger may
-                        # differ too; the old one is not a contract to keep.
+                        # asked for (DR-045). The person asked for a different
+                        # plan, so its ledger may differ too; the old one is
+                        # not a contract to keep. After a loopback Execute has
+                        # already written, and the new plan has to know (#37).
                         memory.requirements = ()
                         feedback = (
                             "The person reviewing the plan asked for changes "
                             f"before anything is done: {revision}"
+                            if not memory.files_changed
+                            else "The person reviewing the plan asked for changes: "
+                            f"{revision}\nThese files were already changed by "
+                            f"this run: {', '.join(memory.files_changed)}."
                         )
                         continue
 

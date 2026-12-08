@@ -85,8 +85,8 @@ python = ["logic.workflows.staged.StagedWorkflow._review_plan", "logic.workflows
 
 [[claim]]
 id = "DR-045.c11"
-quote = "The plan card names them too, in place of \"nothing has been changed yet\"."
+quote = "The plan card names them too, and the plan card, its notification and the inbox say how many files were already changed in place of \"nothing has been changed yet\"."
 kind = "safety"
 scope = "out-of-scope"
-reason = "Browser-side rendering in gui/static/app.js (`planNode`); tested in tests/test_gui.py."
-python = ["logic.workflows.review.PlanReview", "gui.bridge._PlanPending.payload"]
+reason = "Browser-side rendering in gui/static/app.js (`planNode`, `planWaitNote`); tested in tests/test_gui.py."
+python = ["logic.workflows.review.PlanReview", "gui.bridge._PlanPending.payload", "gui.bridge.SessionBridge._live_payload"]

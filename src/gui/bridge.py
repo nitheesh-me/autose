@@ -1084,6 +1084,10 @@ class SessionBridge:
             "waiting": len(live.pending),
             "queued": len(live.queue),
             "plan_waiting": live.plan_pending is not None,
+            # #37: how many files a waiting re-plan comes after, for the inbox.
+            "plan_files_changed": (
+                len(live.plan_pending.review.files_changed) if live.plan_pending else 0
+            ),
             "queue_held": live.queue_held,
             "queue_reopened": live.queue_held and live.queue_reopened,
             "turns": len(session.history),
@@ -1456,8 +1460,9 @@ class SessionBridge:
     def _review_plan(self, live: _Live, review: PlanReview) -> PlanDecision:
         """Park the plan and wait for the person, or for a stop (DR-045).
 
-        No timeout, unlike an approval: nothing has been changed yet, so a plan
-        left unanswered costs nothing but waiting, and a stop ends the wait.
+        No timeout, unlike an approval: before Execute nothing has been changed,
+        so a plan left unanswered costs nothing but waiting, and a stop ends the
+        wait. A re-plan after Execute shows the files already changed (#37).
         """
         if self._yolo and not live.unattended:
             # DR-053: YOLO mode reviews nothing; the plan goes ahead as written.

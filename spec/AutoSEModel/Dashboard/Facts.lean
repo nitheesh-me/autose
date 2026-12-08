@@ -37,7 +37,7 @@ def publishedFrameKeys : List String :=
 /-- `SessionBridge._live_payload`'s keys: a rail row. -/
 def railPayloadKeys : List String :=
   ["auto_classify", "automation", "current", "focused", "named", "notice", "opened_at",
-   "plan_waiting", "queue_held", "queue_reopened", "queued", "running", "session_id", "stopping",
+   "plan_files_changed", "plan_waiting", "queue_held", "queue_reopened", "queued", "running", "session_id", "stopping",
    "strip", "tier", "title", "total_tokens", "turns", "unattended", "waiting"]
 /-- `live.current` as `submit` sets it (what a rail row's `current` copies). -/
 def currentKeys : List String := ["prompt", "requested_tier", "started_at", "tier"]

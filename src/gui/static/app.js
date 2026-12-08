@@ -437,11 +437,14 @@ function handleFrame(frame) {
       }
       {
         const entry = openEntry(id);
-        if (entry) entry.plan_waiting = true;
+        if (entry) {
+          entry.plan_waiting = true;
+          entry.plan_files_changed = (frame.review.files_changed || []).length;
+        }
       }
       notifyAbout(id, {
         title: "Plan ready for review",
-        body: "Nothing has been changed yet. Approve it, ask for changes, or edit it.",
+        body: planWaitNote((frame.review.files_changed || []).length),
         tag: `plan-${frame.review.id}`,
         urgent: true,
         always: true,
@@ -1272,7 +1275,7 @@ function renderInbox() {
     .forEach((entry) =>
       items.push(
         `<article class="inbox-item plan"><div class="inbox-kind">A plan to look over</div>${from(entry.session_id)}` +
-        `<p class="inbox-note">Nothing has been changed yet. Approve it, ask for changes, or edit it.</p>` +
+        `<p class="inbox-note">${escapeHtml(planWaitNote(entry.plan_files_changed || 0))}</p>` +
         `<div class="inbox-actions"><button type="button" class="primary-button small" data-focus="${escapeHtml(entry.session_id)}">Review the plan</button></div></article>`
       )
     );
@@ -2226,6 +2229,16 @@ function planBodyMarkup(plan) {
     /(<li>|<p>)\s*(?:<strong>)?R(\d+)(?:<\/strong>)?\s*(?:\[[^\]]*\]\s*)?[:.)\u2014-]?\s*/g,
     (match, tag, number) => `${tag}<span class="balloon open plan-ball">${number}</span> `
   );
+}
+
+/* What a waiting plan has come after, where only a count is at hand: the
+ * notification and the inbox. A re-plan Validate asked for comes after
+ * Execute (DR-045, #37). */
+function planWaitNote(count) {
+  return count
+    ? `${count} file${count === 1 ? " was" : "s were"} already changed by this run. ` +
+      "Approve the plan to go on, ask for changes, or edit it."
+    : "Nothing has been changed yet. Approve it, ask for changes, or edit it.";
 }
 
 function planNode() {

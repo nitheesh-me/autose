@@ -2461,8 +2461,11 @@ _PLAN_CARD_STAGE = r"""
 const vm = require("node:vm");
 const fs = require("node:fs");
 const [source, review] = JSON.parse(fs.readFileSync(0, "utf8"));
-const start = source.indexOf("function planNode()");
-const body = source.slice(start, source.indexOf("\n}\n", start) + 3);
+const cut = (name) => {
+  const start = source.indexOf(`function ${name}(`);
+  return source.slice(start, source.indexOf("\n}\n", start) + 3);
+};
+const body = cut("planWaitNote") + cut("planNode");
 const context = {
   out: {},
   document: { createElement: () => ({ innerHTML: "", querySelector: () => ({}) }) },
@@ -2475,6 +2478,7 @@ const escapeHtml = (value) => String(value);
 const planBodyMarkup = (plan) => plan;
 ` + body + `
 out.html = planNode().innerHTML;
+out.notes = [0, 1, 2].map(planWaitNote);
 `, context);
 process.stdout.write(JSON.stringify(context.out));
 """
@@ -2498,7 +2502,9 @@ def _plan_card(review: dict) -> str:
         check=False,
     )
     assert result.returncode == 0, result.stderr
-    return json.loads(result.stdout)["html"]
+    out = json.loads(result.stdout)
+    _plan_card.notes = out["notes"]
+    return out["html"]
 
 
 def test_the_plan_card_says_nothing_changed_only_when_nothing_has():
@@ -2519,6 +2525,35 @@ def test_the_plan_card_says_nothing_changed_only_when_nothing_has():
     one = _plan_card({"id": "p3", "plan": "The plan.", "pass_number": 2, "files_changed": ["retry.py"]})
     assert "1 file was already changed: retry.py. Stopping keeps it; Undo in the Changes tab reverts it." in one
     assert ">1 file changed<" in one
+
+
+def test_the_plan_notification_and_inbox_say_nothing_changed_only_when_nothing_has():
+    """#37: the notification and the inbox item for a waiting re-plan count the files."""
+    _plan_card({"id": "p1", "plan": "", "pass_number": 1, "files_changed": []})
+    none, one, two = _plan_card.notes
+    assert none.startswith("Nothing has been changed yet.")
+    assert one.startswith("1 file was already changed by this run.")
+    assert two.startswith("2 files were already changed by this run.")
+    script = (STATIC_ROOT / "app.js").read_text(encoding="utf-8")
+    assert "Nothing has been changed yet" not in script.replace(
+        'Nothing has been changed yet. Approve it, ask for changes, or edit it."', ""
+    ), "only planWaitNote says it"
+    assert "body: planWaitNote((frame.review.files_changed || []).length)" in script
+    assert "planWaitNote(entry.plan_files_changed || 0)" in script
+
+
+def test_the_rail_counts_the_files_a_waiting_plan_comes_after(scripted, tmp_path):
+    from gui.bridge import _PlanPending
+    from logic.workflows.review import PlanReview
+
+    bridge = _bridge(scripted, tmp_path, [answer("x")])
+    live = next(iter(bridge._open.values()))
+    assert bridge._live_payload(live)["plan_files_changed"] == 0
+    live.plan_pending = _PlanPending(
+        PlanReview(plan="p", requirements=(), pass_number=2, files_changed=("a.py", "b.py"))
+    )
+    entry = bridge._live_payload(live)
+    assert entry["plan_waiting"] is True and entry["plan_files_changed"] == 2
 
 
 # -- the rail's strips: stage, counts, context and a state timeline ---------------

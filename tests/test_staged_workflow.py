@@ -1001,6 +1001,47 @@ def test_the_re_plan_review_shows_the_files_already_changed(tmp_path):
     assert [seen.pass_number for seen in reviewer.seen] == [1, 2]
 
 
+def test_a_re_plan_sent_back_after_execute_tells_the_model_what_is_on_disk(tmp_path):
+    """#37: the reviewer's words go to Plan with the files already changed, not
+    "before anything is done"."""
+    from logic.workflows.review import PlanDecision
+
+    reviewer = _ScriptedReviewer(
+        PlanDecision.approve(), PlanDecision.revise("keep it small"), PlanDecision.stop()
+    )
+    model = ScriptedChatModel(
+        [
+            _answer(plan("R1")),
+            CompletionResult(
+                content="",
+                finish_reason="tool_calls",
+                usage=Usage(),
+                tool_calls=(
+                    ToolCall(id="w", name="write_file",
+                             arguments={"path": "retry.py", "content": "x = 1\n"}),
+                ),
+            ),
+            _answer(execute("R1")),
+            _answer(validate("R1", status="Failed", verdict="VERDICT: FAIL plan — wrong approach")),
+            _answer(plan("R1")),
+            _answer(plan("R1")),
+        ]
+    )
+    request = WorkflowRequest(
+        prompt="add retry",
+        workspace=Workspace.at(tmp_path),
+        model=model,
+        events=RecordingEventSink(),
+        approval_gate=RecordingApprovalGate(default=True),
+        plan_review=reviewer,
+    )
+    _validating().run(request)
+    third_plan_prompt = model.requests[-1]["messages"][-1]["content"]
+    assert "keep it small" in third_plan_prompt
+    assert "before anything is done" not in third_plan_prompt
+    assert "already changed by this run: retry.py" in third_plan_prompt
+
+
 def test_a_stop_at_the_first_plan_review_still_says_nothing_changed(tmp_path):
     from logic.workflows.review import PlanDecision
 
