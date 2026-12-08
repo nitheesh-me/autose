@@ -23,8 +23,9 @@ def headlessChangeKeys : List String := ["path", "kind", "tool", "added", "remov
 /-- The keywords `run_headless` passes `Session.from_setup`. -/
 def headlessFromSetupKeywords : List String :=
   ["approval_gate", "auto_classify", "default_tier", "events", "resume", "store"]
-/-- The exception types `_writer` catches, in order. -/
-def headlessWriterCatches : List String := ["Exception", "(OSError, ValueError)"]
+/-- The exception types `_writer` catches, in order: `emit` (a line that could not be encoded, a
+closed stream), then `write` (a payload that will not serialise). -/
+def headlessWriterCatches : List String := ["Exception", "(OSError, ValueError)", "Exception"]
 /-- The `SessionBridge` methods that call `self._bus.publish`. -/
 def busPublishCallers : List String := ["_publish", "_publish_for"]
 /-- Every key of a frame handed to `_publish` / `_publish_for` (literal frames, and the payloads

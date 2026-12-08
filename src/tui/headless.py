@@ -21,6 +21,7 @@ than as prose a script would have to parse.
 from __future__ import annotations
 
 import json
+import signal
 import sys
 import threading
 from dataclasses import replace
@@ -98,29 +99,30 @@ def run_headless(
     for message in config.warnings:
         write({"type": "warning", "message": message})
 
-    setup = setup_from_config(config)
-    if not setup.is_ready:
+    def open_session() -> Session | int:
+        """The session, or the exit code once the stream has its error line."""
+        setup = setup_from_config(config)
+        if not setup.is_ready:
+            for message in setup.warnings:
+                write({"type": "error", "error": message, "kind": "no_runtime"})
+            return EXIT_INCOMPLETE
         for message in setup.warnings:
-            write({"type": "error", "error": message, "kind": "no_runtime"})
-        return EXIT_INCOMPLETE
-    for message in setup.warnings:
-        write({"type": "warning", "message": message})
+            write({"type": "warning", "message": message})
 
-    store = FileSessionStore(config.resolve_workspace_root() / SESSIONS_DIRECTORY)
-    record = _resume_record(store, resume)
-    if resume and record is None:
-        write(
-            {
-                "type": "error",
-                "error": f"no stored session matches '{resume}'",
-                "kind": "no_session",
-            }
-        )
-        return EXIT_CONFIGURATION
+        store = FileSessionStore(config.resolve_workspace_root() / SESSIONS_DIRECTORY)
+        record = _resume_record(store, resume)
+        if resume and record is None:
+            write(
+                {
+                    "type": "error",
+                    "error": f"no stored session matches '{resume}'",
+                    "kind": "no_session",
+                }
+            )
+            return EXIT_CONFIGURATION
 
-    events: EventSink = CallbackEventSink(lambda event: write(_event(event)))
-    try:
-        session = Session.from_setup(
+        events: EventSink = CallbackEventSink(lambda event: write(_event(event)))
+        return Session.from_setup(
             setup,
             events=events,
             # DR-012: with no approval interface attached, the default gate
@@ -132,37 +134,101 @@ def run_headless(
             store=store,
             resume=record,
         )
-    except AutoSEError as exc:
-        write({"type": "error", "error": str(exc), "kind": type(exc).__name__})
-        return EXIT_CONFIGURATION
 
-    failure: dict[str, str] | None
-    try:
-        # DR-030: with no caps to stop it, a piped run needs an ordered
-        # shutdown too — SIGINT asks the turn to stop and still emits a proper
-        # `result` line (with `stop_reason: cancelled` and whatever was
-        # changed), so a script can act on a stopped run instead of parsing a
-        # broken stream. A second SIGINT falls through to the abort below.
-        # DR-062: a `kill` still reaches the `finally` that stops what it started.
-        with stop_on_interrupt(session.request_stop), exit_cleanly_on_termination():
-            turn = session.run(prompt, tier=tier)
-    except AutoSEError as exc:
-        failure = {"type": "error", "error": str(exc), "kind": type(exc).__name__}
-    except KeyboardInterrupt:
-        failure = {"type": "error", "error": "interrupted", "kind": "interrupted"}
-    else:
-        failure = None
-    finally:
-        # DR-062: one prompt, one process: nothing it started is left behind.
-        # Before the last line, which is the result or the error: stopping
-        # emits `process_exited` events of its own.
-        session.close()
+    # DR-027: a stream that has started ends with its one terminal line, even
+    # when setting up takes seconds (discovery, a resumed session) and is
+    # stopped or fails on the way (#34). DR-062: from here until the last line,
+    # a `kill` is an ordinary exit; while setting up, a ctrl-c is the default
+    # KeyboardInterrupt, as nothing runs yet.
+    with exit_cleanly_on_termination():
+        try:
+            opened = open_session()
+        except BaseException as exc:  # every ending gets its line
+            setup_failure, propagate = _failure(exc)
+            write(setup_failure, last=True)
+            if propagate is not None:
+                raise
+            return EXIT_CONFIGURATION if isinstance(exc, AutoSEError) else EXIT_INCOMPLETE
+        if isinstance(opened, int):
+            return opened
+        session = opened
 
-    if failure is not None:
-        write(failure, last=True)
+        turn = None
+        failure: dict[str, str] | None = None
+        # Raised again once the stream has its error line: the shell still sees a
+        # signal's exit status, and an unexpected error its traceback.
+        reraise: BaseException | None = None
+        # DR-030: with no caps to stop it, a piped run needs an ordered shutdown
+        # too — SIGINT asks the turn to stop and still emits a proper `result` line
+        # (with `stop_reason: cancelled` and whatever was changed), so a script can
+        # act on a stopped run instead of parsing a broken stream. A second SIGINT
+        # aborts. It stays in force until the last line is written, as does the
+        # ordinary exit on a `kill` (DR-062): a second ctrl-c or kill while
+        # background commands are being stopped must not cut the stream short
+        # either (DR-027, #34).
+        with stop_on_interrupt(session.request_stop):
+            try:
+                turn = session.run(prompt, tier=tier)
+            except BaseException as exc:  # noqa: BLE001 - every ending gets its line
+                failure, reraise = _failure(exc)
+            try:
+                # DR-062: one prompt, one process: nothing it started is left
+                # behind. Before the last line, which is the result or the error:
+                # stopping emits `process_exited` events of its own.
+                session.close()
+            except BaseException as late:  # noqa: BLE001 - as above
+                late_failure, late_reraise = _failure(late)
+                failure = failure or late_failure
+                reraise = reraise or late_reraise
+            if failure is None:
+                try:
+                    write(_result(turn, session), last=True)
+                except BaseException as exc:  # noqa: BLE001 - as above
+                    failure, reraise = _failure(exc)
+            if failure is not None:
+                write(failure, last=True)
+
+    if reraise is not None:
+        raise reraise
+    if failure is not None or turn is None:
         return EXIT_INCOMPLETE
-    write(_result(turn, session), last=True)
     return EXIT_OK if turn.succeeded else EXIT_INCOMPLETE
+
+
+def _failure(exc: BaseException) -> tuple[dict[str, str], BaseException | None]:
+    """The terminal `error` line for how the run ended, and what to raise again.
+
+    AutoSE's own errors and a second ctrl-c end the run with exit 1, as before.
+    A signal (SIGTERM, SIGHUP: ``SystemExit``) and anything unexpected are
+    raised again once the line is written, so the exit status and the
+    traceback are what they would have been (DR-027, #34).
+    """
+    if isinstance(exc, AutoSEError):
+        return {"type": "error", "error": _text(exc), "kind": type(exc).__name__}, None
+    if isinstance(exc, KeyboardInterrupt):
+        return {"type": "error", "error": "interrupted", "kind": "interrupted"}, None
+    if isinstance(exc, SystemExit):
+        return {"type": "error", "error": _ended_by(exc), "kind": "terminated"}, exc
+    return {"type": "error", "error": _text(exc), "kind": type(exc).__name__}, exc
+
+
+def _text(exc: BaseException) -> str:
+    """``str(exc)``, which is the exception's own code and may itself raise."""
+    try:
+        return str(exc) or type(exc).__name__
+    except Exception:  # noqa: BLE001 - a hostile __str__ must not end the stream
+        return type(exc).__name__
+
+
+def _ended_by(exc: SystemExit) -> str:
+    """Why the run ended, for an exit raised during the turn."""
+    code = exc.code if isinstance(exc.code, int) else None
+    if code is not None and code > 128:
+        try:
+            return f"terminated by {signal.Signals(code - 128).name}"
+        except ValueError:
+            pass
+    return f"exited with status {exc.code}"
 
 
 # -- serialisation ------------------------------------------------------------
@@ -175,12 +241,61 @@ def _writer(out: TextIO):
     told by the thread that waits for it (DR-062) — so a line is written
     whole under a lock, and nothing is written after the one marked *last*:
     the result or the error stays the last line however late an event is.
+
+    A ctrl-c runs its handler on the main thread, between bytecodes, possibly
+    in the middle of a write; the handler asks the turn to stop, which emits a
+    `stop_requested` event, which comes back here. That nested write must
+    neither block on the lock its own thread holds (the run would hang) nor
+    cut into the line being written: it waits its turn, and is written right
+    after that line, unless that line was the last (#34).
     """
-    lock = threading.Lock()
+    lock = threading.RLock()
     finished = False
+    writing = False
+    deferred: list[tuple[str, bool]] = []
+
+    def emit(line: str, last: bool) -> None:
+        nonlocal finished, writing
+        with lock:
+            if writing:
+                # Re-entered from a signal handler on this same thread: no
+                # other thread can be inside the lock now.
+                deferred.append((line, last))
+                return
+            writing = True
+            try:
+                while not finished:
+                    finished = last
+                    try:
+                        out.write(line + "\n")
+                    except Exception:
+                        # An encoder fails before anything goes out (a cp1252
+                        # pipe given an emoji), so this was not the last line:
+                        # the caller's error line still can be. (A non-blocking
+                        # stdout can fail partway; the error line then follows
+                        # a cut line, where before there was only the cut
+                        # line.) A signal (`SystemExit`, `KeyboardInterrupt`)
+                        # may have cut the line short, and nothing follows that.
+                        finished = False
+                        raise
+                    try:
+                        out.flush()
+                    except (OSError, ValueError):  # pragma: no cover - closed stream
+                        pass
+                    if not deferred:
+                        break
+                    # `pop` takes a deferred line in one step: a handler that
+                    # runs around it either lands before (and is taken next)
+                    # or after (and is still in the list).
+                    line, last = deferred.pop(0)
+            finally:
+                writing = False
+            # Deferred after the loop's last look, before `writing` was
+            # cleared: write it now (or drop it, after the last line).
+            while deferred:
+                emit(*deferred.pop(0))
 
     def write(payload: dict[str, Any], *, last: bool = False) -> None:
-        nonlocal finished
         try:
             line = json.dumps(payload, ensure_ascii=False, default=str)
         except Exception:  # noqa: BLE001 - see below
@@ -192,15 +307,7 @@ def _writer(out: TextIO):
             line = json.dumps(
                 {"type": "warning", "message": "an event could not be serialised"}
             )
-        with lock:
-            if finished:
-                return
-            finished = last
-            out.write(line + "\n")
-            try:
-                out.flush()
-            except (OSError, ValueError):  # pragma: no cover - closed stream
-                pass
+        emit(line, last)
 
     return write
 

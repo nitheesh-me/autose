@@ -4,8 +4,8 @@
     "in_scope": 533,
     "by_status": {
       "out-of-scope": 82,
-      "proved": 450,
-      "refuted": 62,
+      "proved": 451,
+      "refuted": 61,
       "unmodelled": 21
     },
     "settled_pct": 96.1,
@@ -191,8 +191,7 @@
       "refuted": 3
     },
     "DR-027": {
-      "refuted": 1,
-      "proved": 7
+      "proved": 8
     },
     "DR-029": {
       "out-of-scope": 2,
@@ -3086,19 +3085,16 @@
       "id": "DR-027.c1",
       "dr": "DR-027",
       "kind": "safety",
-      "status": "refuted",
+      "status": "proved",
       "quote": "exactly one terminal `result` or `error`.",
       "python": [
         "tui.headless.run_headless",
         "tui.headless._result"
       ],
-      "proved_by": [],
-      "refuted_by": [
-        {
-          "decl": "AutoSE.Dashboard.Headless.sigterm_leaves_no_terminal",
-          "issue": 34
-        }
+      "proved_by": [
+        "AutoSE.Dashboard.Headless.one_terminal_line"
       ],
+      "refuted_by": [],
       "reason": ""
     },
     {
