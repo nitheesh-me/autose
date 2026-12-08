@@ -3,7 +3,8 @@ The non-interactive JSON adapter (`src/tui/headless.py`, DR-027), at the level o
 flow: which lines it writes and the exit code it returns, for each way a run can end. How the turn
 ended is the oracle; `systemExit` is the `SystemExit` that `exit_cleanly_on_termination` raises on
 SIGTERM/SIGHUP (DR-062), and `otherException` any exception that is neither an `AutoSEError` nor a
-`KeyboardInterrupt`. `none` as the exit code means the exception propagates out of `run_headless`.
+`KeyboardInterrupt`. `none` as the exit code means the exception propagates out of
+`run_headless`; since #34 it is raised again after the `error` line is written.
 -/
 import AutoSEModel.Trace
 
@@ -49,17 +50,29 @@ def run (w : World) : List Line × Option Nat :=
     match w.ending with
     | .turn s => (body ++ [.result], some (if s then 0 else 1))
     | .autoseError | .keyboardInterrupt => (body ++ [.error], some 1)
-    | .systemExit | .otherException => (body, none)
+    | .systemExit | .otherException => (body ++ [.error], none)
 
 def terminals (ls : List Line) : Nat := (ls.filter Line.terminal).length
 
-/-- DR-027: "exactly one terminal `result` or `error`". A SIGTERM during the turn raises
-`SystemExit` (installed by `exit_cleanly_on_termination`), which neither `except` catches: the
-`finally` closes the session and the stream ends with no terminal line at all. -/
-@[dr_refutes "DR-027.c1" 34]
-theorem sigterm_leaves_no_terminal :
-    run { ending := .systemExit, events := 3 } = ([.started, .event, .event, .event], none) ∧
-    terminals (run { ending := .systemExit }).1 = 0 := by decide
+theorem getLast?_cons_concat (a b : Line) (l : List Line) : (a :: (l ++ [b])).getLast? = some b := by
+  rw [← List.cons_append, List.getLast?_concat]
+
+/-- DR-027: "exactly one terminal `result` or `error`". Fixed by nitheesh-me/autose#34: however
+the run ends (a result, an `AutoSEError`, ctrl-c, a SIGTERM or SIGHUP, any other exception, or
+before the turn starts), the stream has exactly one terminal line, and it is the last line. -/
+@[dr_claim "DR-027.c1"]
+theorem one_terminal_line (w : World) :
+    terminals (run w).1 = 1 ∧ ((run w).1.getLast?.map Line.terminal) = some true := by
+  unfold run terminals
+  repeat' split
+  all_goals simp [List.filter_append, List.filter_cons, Line.terminal, List.filter_replicate,
+    getLast?_cons_concat]
+
+/-- The #34 witness, now: a SIGTERM during the turn ends the stream with its `error` line, and the
+exit propagates (`none`), so the shell still sees the signal's status. -/
+theorem sigterm_ends_with_error :
+    run { ending := .systemExit, events := 3 } = ([.started, .event, .event, .event, .error], none) := by
+  decide
 
 /-- DR-027: `0` when the turn completed, `1` when it did not (a bound, a stage, no runtime), `2`
 when AutoSE could not be configured or started. -/

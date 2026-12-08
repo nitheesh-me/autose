@@ -181,6 +181,69 @@ def test_sigint_stops_the_run_and_still_writes_a_result_line(endpoint, tmp_path)
     assert any(line.get("event") == "stop_requested" for line in lines)
 
 
+def test_sigterm_ends_the_stream_with_one_error_line(endpoint, tmp_path):
+    """DR-027, #34: a `kill` during the turn still leaves a complete stream:
+    exactly one terminal line, an `error` naming the signal, and the exit is
+    raised again so the shell sees the signal's status."""
+    import signal
+
+    from logic.inference.types import CompletionResult, ToolCall
+
+    (tmp_path / "m.txt").write_text("x", encoding="utf-8")
+
+    class _Killed(ScriptedChatModel):
+        """Receives SIGTERM after the first round, like a supervisor's kill."""
+
+        def __init__(self, script):
+            super().__init__(script)
+            self._rounds = 0
+
+        def stream(self, messages, **kwargs):
+            self._rounds += 1
+            if self._rounds == 2:
+                signal.raise_signal(signal.SIGTERM)
+            return super().stream(messages, **kwargs)
+
+    reading = CompletionResult(
+        content="looking",
+        tool_calls=(ToolCall(id="c1", name="read_file", arguments={"path": "m.txt"}),),
+    )
+    endpoint["model"] = _Killed([reading] * 10)
+    stream = io.StringIO()
+    with pytest.raises(SystemExit) as exited:
+        run_headless("read everything", workspace=tmp_path, stream=stream, tier="spark")
+    lines = [json.loads(line) for line in stream.getvalue().splitlines() if line.strip()]
+
+    assert exited.value.code == 128 + signal.SIGTERM
+    assert [line["type"] for line in lines].count("result") == 0
+    assert [line["type"] for line in lines].count("error") == 1
+    assert _final(lines) == {
+        "type": "error", "error": "terminated by SIGTERM", "kind": "terminated"
+    }
+    # The handler is gone again: a later SIGTERM is not this run's business.
+    assert signal.getsignal(signal.SIGTERM) is signal.SIG_DFL
+
+
+def test_an_unexpected_error_in_the_turn_still_ends_the_stream(endpoint, tmp_path, monkeypatch):
+    """DR-027, #34: an exception that is not an AutoSEError is reported as the
+    terminal `error` line, then raised again so its traceback is not lost."""
+    from logic.session import Session
+
+    def broken(self, prompt, *, tier=None):
+        raise RuntimeError("the disk went away")
+
+    monkeypatch.setattr(Session, "run", broken)
+    stream = io.StringIO()
+    with pytest.raises(RuntimeError):
+        run_headless("do the thing", workspace=tmp_path, stream=stream, tier="spark")
+    lines = [json.loads(line) for line in stream.getvalue().splitlines() if line.strip()]
+
+    assert [line["type"] for line in lines] == ["started", "error"]
+    assert _final(lines) == {
+        "type": "error", "error": "the disk went away", "kind": "RuntimeError"
+    }
+
+
 def test_resuming_a_session_that_does_not_exist_is_an_error(endpoint, tmp_path):
     code, lines = _run(endpoint, tmp_path, [answer("done")], resume="nope")
 

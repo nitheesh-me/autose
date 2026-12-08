@@ -63,6 +63,11 @@ output is what it printed.
 
 ## Dashboard-6: a SIGTERM during a headless run leaves no terminal line
 
+**Fixed by nitheesh-me/autose#34.** `run_headless` now writes the `error` line for a SIGTERM or
+SIGHUP (`kind: "terminated"`) and for any other exception from the turn, then raises it again;
+Lean proves exactly one terminal line, last, for every ending
+(`AutoSE.Dashboard.Headless.one_terminal_line`). The record below is as found.
+
 - **Claim:** DR-027.c1, "exactly one terminal `result` or `error`."
 - **Code:** `src/tui/headless.py:147-151`. Inside `exit_cleanly_on_termination()` (DR-062),
   SIGTERM and SIGHUP raise `SystemExit(128+signum)`. `run_headless` catches only `AutoSEError` and
@@ -73,7 +78,7 @@ output is what it printed.
 - **Repro** (`test_a_sigterm_still_ends_the_stream_with_one_terminal_line`): `Session.run` is
   patched to raise `SystemExit(143)`, which is what `_exit_on_signal` raises. The stream is
   `['started']`, and the count of `result` plus `error` lines is `0`.
-- **Lean:** `AutoSE.Dashboard.Headless.sigterm_leaves_no_terminal`
+- **Lean:** `AutoSE.Dashboard.Headless.sigterm_leaves_no_terminal` (now `sigterm_ends_with_error`)
 - **Severity:** med. A CI script reading the stream sees no terminal object for a run that was
   terminated, which is exactly the case DR-030 and DR-062 wanted to make orderly.
 - **security:** no

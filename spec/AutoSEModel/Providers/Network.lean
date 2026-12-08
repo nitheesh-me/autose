@@ -221,7 +221,7 @@ inductive RunEnd
   | finished (succeeded : Bool)
   | autoseError    -- an `AutoSEError` left `session.run`
   | interrupted    -- `KeyboardInterrupt`
-  | foreign        -- any other exception: uncaught, a traceback
+  | foreign        -- any other exception: reported, then raised again (a traceback)
   deriving DecidableEq, Repr, Inhabited
 
 structure Ending where
@@ -234,7 +234,9 @@ structure Ending where
 def headless : RunEnd → Ending
   | .finished s => ⟨some "result", true, if s then 0 else 1⟩
   | .autoseError | .interrupted => ⟨some "error", true, 1⟩
-  | .foreign => ⟨none, true, 1⟩   -- the `finally` runs; Python exits 1 with a traceback
+  -- the `finally` runs, then the `error` line (since #34); the exception is raised again, so
+  -- Python exits 1 with a traceback
+  | .foreign => ⟨some "error", true, 1⟩
 
 /-- How a failed request reaches the adapter: AutoSE's errors are `AutoSEError`s. -/
 def runEndOf : Option Err → RunEnd

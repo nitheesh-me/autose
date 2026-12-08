@@ -128,12 +128,11 @@ def test_an_unreadable_automation_file_is_never_lost(tmp_path):
     assert "{ first broken copy" in kept
 
 
-@finding(6)
 def test_a_sigterm_still_ends_the_stream_with_one_terminal_line(tmp_path, monkeypatch):
-    """DR-027.c1 — `AutoSE.Dashboard.Headless.sigterm_leaves_no_terminal`.
+    """DR-027.c1, fixed by nitheesh-me/autose#34 — `AutoSE.Dashboard.Headless.one_terminal_line`.
 
     `exit_cleanly_on_termination` turns SIGTERM into `SystemExit(143)` inside the turn;
-    `run_headless` catches neither it nor any non-`AutoSEError` exception.
+    `run_headless` now writes the `error` line, then raises it again.
     """
     from logic.session import Session
     from tests.test_headless import _MODEL as HEADLESS_MODEL

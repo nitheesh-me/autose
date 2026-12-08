@@ -21,6 +21,7 @@ than as prose a script would have to parse.
 from __future__ import annotations
 
 import json
+import signal
 import sys
 import threading
 from dataclasses import replace
@@ -137,6 +138,9 @@ def run_headless(
         return EXIT_CONFIGURATION
 
     failure: dict[str, str] | None
+    # Raised again once the stream is closed with its error line: the shell
+    # still sees a signal's exit status, and an unexpected error its traceback.
+    reraise: BaseException | None = None
     try:
         # DR-030: with no caps to stop it, a piped run needs an ordered
         # shutdown too — SIGINT asks the turn to stop and still emits a proper
@@ -150,6 +154,18 @@ def run_headless(
         failure = {"type": "error", "error": str(exc), "kind": type(exc).__name__}
     except KeyboardInterrupt:
         failure = {"type": "error", "error": "interrupted", "kind": "interrupted"}
+    except SystemExit as exc:
+        # DR-027: exactly one terminal line, however the run ends. A SIGTERM or
+        # SIGHUP arrives here as SystemExit(128 + signum) (#34).
+        failure = {"type": "error", "error": _ended_by(exc), "kind": "terminated"}
+        reraise = exc
+    except Exception as exc:  # noqa: BLE001 - reported, then raised again
+        failure = {
+            "type": "error",
+            "error": str(exc) or type(exc).__name__,
+            "kind": type(exc).__name__,
+        }
+        reraise = exc
     else:
         failure = None
     finally:
@@ -160,9 +176,22 @@ def run_headless(
 
     if failure is not None:
         write(failure, last=True)
+        if reraise is not None:
+            raise reraise
         return EXIT_INCOMPLETE
     write(_result(turn, session), last=True)
     return EXIT_OK if turn.succeeded else EXIT_INCOMPLETE
+
+
+def _ended_by(exc: SystemExit) -> str:
+    """Why the run ended, for an exit raised during the turn."""
+    code = exc.code if isinstance(exc.code, int) else None
+    if code is not None and code > 128:
+        try:
+            return f"terminated by {signal.Signals(code - 128).name}"
+        except ValueError:
+            pass
+    return f"exited with status {exc.code}"
 
 
 # -- serialisation ------------------------------------------------------------
