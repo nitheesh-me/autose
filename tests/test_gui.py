@@ -2948,3 +2948,16 @@ def test_the_terminals_panel_can_start_something_and_go_to_its_session():
     for needed in ('action: "ask"', 'action: "start"', 'data-term-action="again"', "data-term-goto", 'rel="noopener noreferrer"'):
         assert needed in script
 
+
+def test_a_stop_names_controls_the_page_has():
+    """DR-045.c16 (#105): every control a stop's message names is on the page, by that label."""
+    from gui.bridge import DASHBOARD_REVIEW_CHANGES
+
+    assert "/diff" not in DASHBOARD_REVIEW_CHANGES and "/undo" not in DASHBOARD_REVIEW_CHANGES
+    page = {name: (STATIC_ROOT / name).read_text(encoding="utf-8") for name in ("index.html", "app.js", "inspector.js")}
+    assert '<span class="sb-label">Changes</span>' in page["index.html"]
+    assert 'data-open-diff="1" data-turn="${turn.index}">See the diff</button>' in page["app.js"]
+    assert "Undo this run's changes</button>" in page["inspector.js"]
+    for label in ("Changes", '"See the diff"', "\"Undo this run's changes\""):
+        assert label in DASHBOARD_REVIEW_CHANGES
+

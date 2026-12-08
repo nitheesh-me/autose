@@ -9,6 +9,7 @@ planned.
 from __future__ import annotations
 
 from .base import (
+    TERMINAL_REVIEW_CHANGES,
     UnavailableTierError,
     Workflow,
     WorkflowFactory,
@@ -33,6 +34,7 @@ __all__ = [
     "CraftWorkflow",
     "DEFAULT_BOUNDS",
     "STAGES",
+    "TERMINAL_REVIEW_CHANGES",
     "SparkAgent",
     "StageAgent",
     "StageSpec",

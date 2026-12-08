@@ -122,3 +122,11 @@ kind = "safety"
 scope = "out-of-scope"
 reason = "Message text: DR-030's `_cancellation_message`, which the model does not render; tested in tests/test_staged_workflow.py."
 python = ["logic.workflows.staged._cancellation_message"]
+
+[[claim]]
+id = "DR-045.c16"
+quote = "How to review or revert them is said in the words of the Adapter that shows the message."
+kind = "safety"
+scope = "out-of-scope"
+reason = "Message text and Adapter wiring: `_cancellation_message` appends `WorkflowRequest.review_changes`, which the bridge sets to the dashboard's controls; tested in tests/test_session.py, tests/test_staged_workflow.py, tests/test_gui.py and tests/model/test_findings_dashboard.py."
+python = ["logic.workflows.staged._cancellation_message", "logic.workflows.base.WorkflowRequest", "logic.session.Session.review_changes_with", "gui.bridge.SessionBridge._open_session"]

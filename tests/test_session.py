@@ -651,3 +651,49 @@ def test_the_header_names_a_server_off_this_machine():
     assert _remote_host("http://127.0.0.1:8140/v1") == ""
     assert _remote_host("http://[::1]:8000/v1") == ""
     assert _remote_host("http://gpu.campus.example.edu:8000/v1") == "gpu.campus.example.edu"
+
+
+# -- how a stop says to review or revert (DR-045, #105) ---------------------
+
+
+def _stopped_after_a_write(scripted, tmp_path, words=None):
+    """A craft turn writes retry.py, then the person stops it at the next approval."""
+    from logic.common.approval import ApprovalDecision, CallbackApprovalGate
+
+    holder: list[Session] = []
+
+    def stop(request):
+        holder[0].request_stop()
+        return ApprovalDecision.deny("stopped")
+
+    session = _session(
+        scripted,
+        tmp_path,
+        [
+            answer("The plan.\n\n## REQUIREMENTS STATUS\n- R1 [Not Started] — add retry"),
+            calls(tool_call("write_file", path="retry.py", content="x = 1\n")),
+            calls(tool_call("run_command", call_id="call_1", command="echo hi")),
+            answer("unused"),
+        ],
+        approval_gate=CallbackApprovalGate(stop),
+        default_tier=CRAFT,
+    )
+    holder.append(session)
+    if words is not None:
+        session.review_changes_with(words)
+    return session.run("add retry", tier=CRAFT)
+
+
+def test_a_stop_says_the_terminal_s_diff_and_undo_by_default(scripted, tmp_path):
+    """DR-045.c15: the terminal (the default) keeps /diff and /undo."""
+    turn = _stopped_after_a_write(scripted, tmp_path)
+    assert turn.stop_reason == "cancelled"
+    assert "retry.py. Review them with /diff, or revert them with /undo." in turn.answer
+
+
+def test_a_stop_says_the_words_the_adapter_gave(scripted, tmp_path):
+    """DR-045.c16 (#105): an Adapter without slash commands names its own controls."""
+    turn = _stopped_after_a_write(scripted, tmp_path, "Use the Changes panel.")
+    assert turn.stop_reason == "cancelled"
+    assert "retry.py. Use the Changes panel." in turn.answer
+    assert "/diff" not in turn.answer and "/undo" not in turn.answer

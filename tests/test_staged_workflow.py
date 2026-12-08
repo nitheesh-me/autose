@@ -936,7 +936,7 @@ def test_stopping_at_plan_review_changes_nothing_and_is_not_a_success(tmp_path):
     assert outcome.files_changed == ()
 
 
-def _replanned_after_execute_wrote(tmp_path, *decisions):
+def _replanned_after_execute_wrote(tmp_path, *decisions, **request_fields):
     """Plan review on; Execute writes retry.py; Validate sends the work back to
     Plan, so the plan is reviewed a second time with the file on disk (#37)."""
     reviewer = _ScriptedReviewer(*decisions)
@@ -969,6 +969,7 @@ def _replanned_after_execute_wrote(tmp_path, *decisions):
         events=RecordingEventSink(),
         approval_gate=RecordingApprovalGate(default=True),
         plan_review=reviewer,
+        **request_fields,
     )
     return _validating().run(request), reviewer
 
@@ -987,8 +988,32 @@ def test_a_stop_at_a_re_plan_review_names_the_files_already_changed(tmp_path):
     assert "before anything was changed" not in outcome.answer
     assert "retry.py" in outcome.answer
     assert "Files a shell command changed are not listed" in outcome.answer
-    assert "/undo" in outcome.answer
+    assert "Review them with /diff, or revert them with /undo." in outcome.answer
     assert "not this" in outcome.answer
+
+
+def test_a_stop_says_how_to_review_in_the_adapter_s_own_words(tmp_path):
+    """DR-045.c15/c16 (#105): the files, then the driving Adapter's words, not /diff."""
+    from logic.workflows.review import PlanDecision
+
+    words = 'Review them with "See the diff" below.'
+    outcome, _ = _replanned_after_execute_wrote(
+        tmp_path, PlanDecision.approve(), PlanDecision.stop("not this"), review_changes=words
+    )
+    assert outcome.stop_reason == "cancelled"
+    assert f"1 file(s) were already changed: retry.py. {words}" in outcome.answer
+    assert "/diff" not in outcome.answer and "/undo" not in outcome.answer
+
+
+def test_a_stop_with_no_words_for_review_still_names_the_files(tmp_path):
+    """#105: an Adapter that gives no words (empty) still gets the file list."""
+    from logic.workflows.review import PlanDecision
+
+    outcome, _ = _replanned_after_execute_wrote(
+        tmp_path, PlanDecision.approve(), PlanDecision.stop("not this"), review_changes=""
+    )
+    assert "1 file(s) were already changed: retry.py. Files a shell command" in outcome.answer
+    assert "/diff" not in outcome.answer and "/undo" not in outcome.answer
 
 
 def test_the_re_plan_review_shows_the_files_already_changed(tmp_path):

@@ -145,6 +145,14 @@ Found in the dashboard while fixing #37 (#100). No Lean witness: DR-060.c6 is ou
 
 ## Dashboard-10: a stop on the dashboard says to use the terminal's `/diff` and `/undo`, #105
 
+**Fixed by nitheesh-me/autose#105.** `_cancellation_message` names the files, then says
+`WorkflowRequest.review_changes`: the words of the Adapter showing it. `Session` passes them
+from `review_changes_with`. The default is the terminal's "Review them with /diff, or revert them
+with /undo."; the bridge sets `DASHBOARD_REVIEW_CHANGES` for every session it opens, which names
+"See the diff" and "Undo this run's changes" in Changes. DR-045 is amended to say so (DR-045.c16,
+out of scope like c15). The repro is now an ordinary regression test. The record below is as
+found.
+
 Found in the dashboard while fixing #37 (#100). No Lean witness: DR-045.c15 is out of scope
 (message text).
 

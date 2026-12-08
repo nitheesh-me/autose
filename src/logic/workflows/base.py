@@ -29,6 +29,7 @@ from ..tuning import Tuning
 from .review import PlanReviewGate
 
 __all__ = [
+    "TERMINAL_REVIEW_CHANGES",
     "WorkflowRequest",
     "WorkflowOutcome",
     "Workflow",
@@ -39,6 +40,11 @@ __all__ = [
     "available_tiers",
     "supports_tier",
 ]
+
+
+#: How a stop tells the terminal's user to review or revert what it changed
+#: (DR-024's `/diff` and `/undo`). See `WorkflowRequest.review_changes`.
+TERMINAL_REVIEW_CHANGES = "Review them with /diff, or revert them with /undo."
 
 
 class UnavailableTierError(AutoSEError):
@@ -87,6 +93,11 @@ class WorkflowRequest:
     #: session. ``None`` refuses background commands rather than letting one
     #: hang ``run_command`` until its timeout.
     processes: ProcessManager | None = None
+    #: How the person driving can review or revert the files a stopped run
+    #: changed, in the words of the Adapter that shows it (DR-045, #105). A
+    #: stop names the files, then says this. The default is the terminal's
+    #: commands; the dashboard has none and gives its own controls.
+    review_changes: str = TERMINAL_REVIEW_CHANGES
 
 
 @dataclass(frozen=True)

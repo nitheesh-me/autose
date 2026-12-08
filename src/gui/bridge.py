@@ -137,6 +137,14 @@ APPROVAL_TIMEOUT_SECONDS = 900.0
 #: does not lose it — it is on disk and reopens from the rail.
 MAX_OPEN_SESSIONS = 6
 
+#: How a stopped run tells the person to review or revert the files it changed
+#: (DR-045, #105): with this page's controls. The terminal's `/diff` and
+#: `/undo` mean nothing here; typed into the request box they start a run.
+DASHBOARD_REVIEW_CHANGES = (
+    'Review them with "See the diff" below or in Changes, and revert them in '
+    "Changes with \"Undo this run's changes\"."
+)
+
 #: Where the commands a person saved as watchers are vouched for (DR-047):
 #: outside every workspace, so a repository cannot vouch for its own.
 TRUSTED_COMMANDS_FILENAME = "trusted-watchers.json"
@@ -603,6 +611,9 @@ class SessionBridge:
         except AutoSEError as exc:
             self._problem = str(exc)
             return None
+        # DR-045 (#105): a stop says how to review or revert what it changed
+        # with this page's controls, not the terminal's /diff and /undo.
+        session.review_changes_with(DASHBOARD_REVIEW_CHANGES)
         live = _Live(session, events=events)
         holder.append(live)
         _restore_queue(live)
