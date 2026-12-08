@@ -69,7 +69,7 @@ def record (j : Journal) (path : Path) (before after : Content) (restorable : Bo
   match j.find? path with
   | none =>
     if before == after && restorable then j
-    else if j.changes.length ≥ j.maxFiles then
+    else if j.changes.length - j.overflowed ≥ j.maxFiles then
       { j with changes := j.changes ++ [pastCapChange path j.maxFiles],
                overflowed := j.overflowed + 1,
                pastCapOrigin := if restorable then j.pastCapOrigin ++ [(path, before)]
@@ -219,7 +219,7 @@ theorem bytes_restored_exactly (j : Journal) (p : Path) (b a : Bytes) (hp : p �
     j'.find? p = some ⟨p, some b, some a, true, "", false⟩ ∧
     ∃ fs', revertOne ⟨p, some b, some a, true, "", false⟩ fs = .ok fs' ∧ fs' p = some b := by
   have hp' : (p == "") = false := by simp [hp]
-  have hlt : ¬ j.changes.length ≥ j.maxFiles := by omega
+  have hlt : ¬ j.changes.length - j.overflowed ≥ j.maxFiles := by omega
   refine ⟨?_, ?_⟩
   · simp only [observe, hp', record, hfresh, Bool.false_eq_true, ↓reduceIte, hlt, Bool.and_true]
     have : (some b == some a) = false := by simp [hne]
@@ -234,7 +234,7 @@ theorem record_fresh (j : Journal) (p : Path) (b a : Content) (r : Bool)
     record j p b a r = { j with changes := j.changes ++
       [{ path := p, before := b, after := a, restorable := r,
          reason := if r then "" else tooLargeReason }] } := by
-  have hlt : ¬ j.changes.length ≥ j.maxFiles := by omega
+  have hlt : ¬ j.changes.length - j.overflowed ≥ j.maxFiles := by omega
   unfold record; rw [hfresh]; simp only [hlt, hch]; rfl
 
 theorem accepted_recorded (j : Journal) (p : Path) (b a : Snap) (hp : p ≠ "")
@@ -273,7 +273,7 @@ theorem chain_step (c₀ : Content) (p : Path) (j : Journal) (cur next : Content
   unfold ChainInv
   rcases h with ⟨hc, hn, hl⟩ | ⟨hc, hs, hl⟩
   · subst hc
-    have hlt : ¬ j.changes.length ≥ j.maxFiles := by omega
+    have hlt : ¬ j.changes.length - j.overflowed ≥ j.maxFiles := by omega
     by_cases he : next = cur
     · subst he
       have hrec : record j p next next true = j := by simp [record, hn]
@@ -508,7 +508,7 @@ added and removed together with its change, `revert` never removes an unrestorab
 `fromChanges` starts with none. -/
 theorem past_file_cap_change (j : Journal) (p : Path) (b a : Content)
     (ok : Bool) (hnew : j.find? p = none) (horig : j.pastCapOrigin.lookup p = none)
-    (hcap : j.changes.length ≥ j.maxFiles) (hchange : (b == a && ok) = false) :
+    (hcap : j.changes.length - j.overflowed ≥ j.maxFiles) (hchange : (b == a && ok) = false) :
     let j' := record j p b a ok
     j'.find? p = some (pastCapChange p j.maxFiles) ∧
     (∀ b' a' ok', (ok && ok' && a' == b) = false → record j' p b' a' ok' = j') ∧
@@ -557,7 +557,7 @@ neither side held, not restorable and with its reason. -/
 theorem past_file_cap_reported_not_restorable :
     (∀ (j : Journal) (p : Path) (b a : Content) (ok : Bool), j.find? p = none →
       j.pastCapOrigin.lookup p = none →
-      j.changes.length ≥ j.maxFiles → (b == a && ok) = false →
+      j.changes.length - j.overflowed ≥ j.maxFiles → (b == a && ok) = false →
       let j' := record j p b a ok
       j'.find? p = some (pastCapChange p j.maxFiles) ∧
       (∀ b' a' ok', (ok && ok' && a' == b) = false → record j' p b' a' ok' = j') ∧

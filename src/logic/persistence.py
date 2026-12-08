@@ -385,6 +385,11 @@ class SessionRecord:
         either lying about it or holding a 40 MB blob in a JSON file. A trace
         past the session's trace budget keeps its stage times and says how
         many steps and rounds it no longer holds (DR-055).
+
+        Changes an undo put back (``undone``) are held to the same two caps
+        (#54). They are charged only after every turn's ``changes``, so
+        content kept for the record never costs a change that can still be
+        undone its content.
         """
         budget = max_session_bytes
         trace_budget = max_trace_bytes
@@ -393,23 +398,7 @@ class SessionRecord:
         # the ones a user might actually undo — are the ones that keep their
         # content.
         for turn in reversed(self.turns):
-            trimmed: list[FileChange] = []
-            for change in turn.changes:
-                size = len(change.before or b"") + len(change.after or b"")
-                if not change.restorable or size > max_change_bytes or size > budget:
-                    trimmed.append(
-                        replace(
-                            change,
-                            before=None,
-                            after=None,
-                            restorable=False,
-                            reason=change.reason
-                            or "its contents were too large to store with the session",
-                        )
-                    )
-                    continue
-                budget -= size
-                trimmed.append(change)
+            changes, budget = _bound_changes(turn.changes, max_change_bytes, budget)
             trace = turn.trace
             if trace is not None and trace.has_steps:
                 # The same newest-first rule: the runs a person is most likely
@@ -419,7 +408,11 @@ class SessionRecord:
                     trace = trace.without_detail()
                 else:
                     trace_budget -= size
-            turns.append(replace(turn, changes=tuple(trimmed), trace=trace))
+            turns.append(replace(turn, changes=changes, trace=trace))
+        # Then what was undone, newest first, from what the changes left.
+        for index, turn in enumerate(turns):
+            undone, budget = _bound_changes(turn.undone, max_change_bytes, budget)
+            turns[index] = replace(turn, undone=undone)
         return replace(self, turns=tuple(reversed(turns)))
 
 
@@ -645,6 +638,36 @@ class FileSessionStore:
             return
         self.problems.append(problem)
         del self.problems[:-10]
+
+
+def _bound_changes(
+    changes: tuple[FileChange, ...], max_change_bytes: int, budget: int
+) -> tuple[tuple[FileChange, ...], int]:
+    """*changes* with the content past either cap dropped, and the budget left.
+
+    A change keeps its content when it is restorable, no larger than
+    *max_change_bytes*, and no larger than what is left of *budget*, which it
+    then spends; otherwise it keeps its path and is marked unrestorable with
+    the reason (DR-026).
+    """
+    kept: list[FileChange] = []
+    for change in changes:
+        size = len(change.before or b"") + len(change.after or b"")
+        if not change.restorable or size > max_change_bytes or size > budget:
+            kept.append(
+                replace(
+                    change,
+                    before=None,
+                    after=None,
+                    restorable=False,
+                    reason=change.reason
+                    or "its contents were too large to store with the session",
+                )
+            )
+            continue
+        budget -= size
+        kept.append(change)
+    return tuple(kept), budget
 
 
 # -- serialisation helpers -----------------------------------------------------

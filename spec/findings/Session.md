@@ -39,7 +39,9 @@ so it shows in the summary as `unrecorded`, in `/diff` and on the dashboard, and
 and is not complete. A later write leaves it so, unless it puts the file back to what it said
 before the turn (the journal keeps a SHA-256 digest of that, not the bytes), which leaves no
 change, as within the cap. `overflowed` counts the files held past the cap. Lean proves DR-024.c12 for any
-journal (`AutoSE.Session.Journal.past_file_cap_reported_not_restorable`). The record below is
+journal with no stale origin for the path, which holds of every journal `record` builds by
+inspection (`AutoSE.Session.Journal.past_file_cap_reported_not_restorable`). Only files whose
+content is held count against the cap. The record below is
 as found.
 
 - Claim: DR-024.c12, "Snapshots are capped (2 MiB per file, 500 files per turn). A file past
@@ -107,6 +109,13 @@ as found.
   everything else with the explanation (decide explicitly whether a missing key means 1).
 
 ## Session-5: `undone` changes are stored with their full content, past both caps
+
+**Fixed by nitheesh-me/autose#54.** `bounded` now runs every turn's `undone` through the same
+per-file cap and session budget, charged after every turn's `changes` so it never costs a change
+that can still be undone its content (DR-026 amended, DR-026.c16). Lean proves DR-026.c11 for any
+history (`AutoSE.Session.Store.stored_content_capped`) and DR-026.c16
+(`AutoSE.Session.Store.undone_charged_last`); the old witness is now
+`undone_content_now_capped`. The record below is as found.
 
 - Claim: DR-026.c11, "256 KiB per file, 8 MiB per session. A change past a cap keeps its path
   and its place in the history and loses its content".

@@ -88,9 +88,8 @@ def test_version_not_understood_is_refused(version):
         SessionRecord.from_dict({"version": version, "id": "x"})
 
 
-@finding(5)
 def test_undone_content_is_capped():
-    """DR-026.c11 — `AutoSE.Session.Store.undone_content_not_capped`."""
+    """DR-026.c11, fixed by nitheesh-me/autose#54 — `AutoSE.Session.Store.stored_content_capped`."""
     big = FileChange(path="bundle.js", before=b"a" * (300 * 1024), after=None)
     record = SessionRecord(
         id="x", turns=(TurnRecord(prompt="p", answer="a", tier="spark", undone=(big,)),)

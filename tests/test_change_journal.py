@@ -186,6 +186,22 @@ def test_a_file_past_the_cap_first_seen_unheld_is_never_taken_as_put_back(worksp
     assert journal.overflowed == 1
 
 
+def test_a_place_freed_within_the_cap_goes_to_the_next_file(workspace):
+    """Files past the cap hold no content, so they do not take a place under it."""
+    (workspace.root / "a.py").write_text("orig\n", encoding="utf-8")
+    journal = ChangeJournal(workspace, max_tracked_files=2)
+    handler = journal.observe(write_file, tool="write_file")
+    handler("a.py", "x\n", workspace=workspace)
+    handler("b.py", "b\n", workspace=workspace)
+    handler("c.py", "c\n", workspace=workspace)
+    handler("a.py", "orig\n", workspace=workspace)
+    handler("d.py", "d\n", workspace=workspace)
+
+    held = {change.path: change.restorable for change in journal.changes}
+    assert held == {"b.py": True, "c.py": False, "d.py": True}
+    assert journal.overflowed == 1
+
+
 def test_a_write_past_the_cap_that_changes_nothing_is_not_a_change(workspace):
     (workspace.root / "same.py").write_text("x\n", encoding="utf-8")
     journal = ChangeJournal(workspace, max_tracked_files=1)

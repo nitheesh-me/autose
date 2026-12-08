@@ -303,7 +303,9 @@ class ChangeJournal:
                 # A call that changed nothing is not a change. Recorded only
                 # when the snapshot failed, where equality proves nothing.
                 return
-            if len(self._changes) >= self._max_tracked_files:
+            # The cap is on the files whose content is held: those past it
+            # hold none, so they do not take a place.
+            if len(self._changes) - self.overflowed >= self._max_tracked_files:
                 # Past the file cap: still reported as changed, but with no
                 # content held and marked not restorable, so undo says it
                 # left the file alone instead of calling itself complete
