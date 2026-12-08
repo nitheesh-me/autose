@@ -583,10 +583,9 @@ theorem boundUndone_take (maxC : Nat) : ∀ (xs ys : List STurn) (b : Nat),
 so it never costs a change that can still be undone its content. Every stored `undone` entry is an
 undone change of the input with its content kept or dropped (`trimChange`), none is larger than
 the per-file cap, and all stored content together is within the session cap. `bounded` is the
-second pass,
-over the first pass's turns newest first, from the budget the changes left; that pass gives the
-newest turns what they would get alone; and two histories with the same changes and traces,
-whatever their `undone` lists hold, store the same changes and traces. -/
+second pass, over the first pass's turns newest first, from the budget the changes left; that
+pass gives the newest turns what they would get alone; and two histories with the same changes
+and traces, whatever their `undone` lists hold, store the same changes and traces. -/
 @[dr_claim "DR-026.c16"]
 theorem undone_charged_last (maxC maxS maxT : Nat) (turns turns' : List STurn)
     (h : turns.map STurn.kept = turns'.map STurn.kept) :
