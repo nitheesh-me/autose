@@ -479,6 +479,12 @@ class StagedWorkflow:
                     # After a loopback Execute has already run: say what was
                     # kept and changed, as any other stop does (DR-030, #37).
                     _cancellation_message(PLAN, memory, reason)
+                    + (
+                        ""
+                        if memory.files_changed
+                        else " Execute has already run, so files may have changed; ones a "
+                        "command changed are not listed. Check the workspace."
+                    )
                     if executed or memory.files_changed
                     else (
                         "Stopped at plan review, before anything was changed. "

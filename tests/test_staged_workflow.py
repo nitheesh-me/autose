@@ -1078,6 +1078,7 @@ def test_a_stop_after_execute_ran_a_command_never_says_nothing_changed(tmp_path)
     assert outcome.files_changed == ()
     assert outcome.stop_reason == "cancelled"
     assert "before anything was changed" not in outcome.answer
+    assert "Execute has already run, so files may have changed" in outcome.answer
     assert [seen.after_execute for seen in reviewer.seen] == [False, True]
 
 
