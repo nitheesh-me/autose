@@ -3302,7 +3302,11 @@ function undoTurn() {
  * recent turn that wrote, and only that one (DR-024), passing over newer
  * turns whose changes can never be put back (#102). */
 async function undoChanges() {
-  if (!window.confirm("Put these files back as they were before the last turn that changed them?")) return;
+  const target = undoTurn();
+  const question = target >= 0
+    ? `Put run ${target + 1}'s files back as they were before it changed them?`
+    : "Put these files back as they were before the last turn that changed them?";
+  if (!window.confirm(question)) return;
   const payload = await post("/api/undo", { session: focusId() });
   if (!payload) return;
   closeOverlays();
@@ -3312,11 +3316,12 @@ async function undoChanges() {
     payload.skipped.forEach((item) => toast(`Left ${item.path} alone: ${item.reason}`, "bad"));
   }
   /* #102: newer runs whose changes can never be put back are passed over,
-   * and the undo goes back to the newest run it can undo. */
+   * and the undo goes back to the newest run with a change it could undo. */
   const passed = payload.passed_over || [];
   passed.forEach((item) => toast(`Passed over ${item.path}: ${item.reason}`, "bad"));
   if (passed.length && payload.turn != null) {
-    toast(`Undid run ${payload.turn + 1}, the newest run that can be undone.`);
+    const back = (payload.restored || []).length;
+    toast(`Went back to run ${payload.turn + 1}: ${plural(back, "file")} put back.`);
   }
   renderInspector();
 }

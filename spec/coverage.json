@@ -80,7 +80,7 @@
     "functions_mirrored": 243,
     "mirrors_diff_tested": 262,
     "mirrors_total": 447,
-    "lean_theorems": 510,
+    "lean_theorems": 511,
     "sorry_free": true
   },
   "by_dr": {
@@ -2662,7 +2662,7 @@
         "logic.session.Session._turn_to_undo"
       ],
       "proved_by": [
-        "AutoSE.Outcome.undo_targets_most_recent_writer"
+        "AutoSE.Session.Journal.undo_passes_over_only_what_never_can_be_undone"
       ],
       "refuted_by": [],
       "reason": ""
@@ -7508,7 +7508,9 @@
         "logic.common.changes.never_restorable"
       ],
       "proved_by": [
-        "AutoSE.Session.Journal.later_advice_can_be_followed"
+        "AutoSE.Session.Journal.later_advice_can_be_followed",
+        "AutoSE.Session.Journal.later_advice_moves_closer",
+        "AutoSE.Session.Journal.undo_possible_once_nothing_later"
       ],
       "refuted_by": [],
       "reason": ""
@@ -15034,7 +15036,6 @@
     {
       "python": "logic.session.Session._turn_to_undo",
       "lean": [
-        "AutoSE.Outcome.lastChanging",
         "AutoSE.Session.Journal.turnToUndo"
       ],
       "status": "mirrored+diff-tested"

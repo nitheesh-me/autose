@@ -688,7 +688,7 @@ def revert_report(report: RevertReport) -> RenderableType:
     if report.passed_over and report.turn is not None:
         lines.append(
             Text(
-                f"  so /undo went back to run {report.turn + 1}, the newest run it can undo:",
+                f"  so /undo went back to run {report.turn + 1}:",
                 style=THEME.muted,
             )
         )

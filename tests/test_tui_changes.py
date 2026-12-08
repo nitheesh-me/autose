@@ -316,7 +316,7 @@ def test_undo_says_which_newer_runs_it_passed_over_and_which_run_it_undid(app, m
 
     output = " ".join(app.console.file.getvalue().split())
     assert f"build.log passed over — {why}" in output
-    assert "so /undo went back to run 1, the newest run it can undo:" in output
+    assert "so /undo went back to run 1:" in output
     assert "todo.txt restored" in output
     # Passing a run over is not a file this undo left alone.
     assert "not every file was put back" not in output

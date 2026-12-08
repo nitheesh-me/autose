@@ -326,7 +326,8 @@ def test_undo_reports_the_runs_it_passed_over(scripted, tmp_path):
     assert payload["turn"] == 0 and payload["complete"] is True
     script = (STATIC_ROOT / "app.js").read_text(encoding="utf-8")
     assert "Passed over ${item.path}: ${item.reason}" in script
-    assert "Undid run ${payload.turn + 1}, the newest run that can be undone." in script
+    assert "Went back to run ${payload.turn + 1}: ${plural(back, \"file\")} put back." in script
+    assert "Put run ${target + 1}'s files back as they were before it changed them?" in script
 
 
 def test_the_state_says_which_run_undo_reverts_and_the_page_offers_undo_only_there(

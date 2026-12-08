@@ -1123,7 +1123,7 @@ theorem any_ne_nil {cs : List FileChange} {f : FileChange → Bool}
 undo could put back, and every newer run it passes over holds only changes undo can never put
 back. When no run holds such a change, it reverts the newest run that still holds any. Either
 way it is never an arbitrary point (DR-024.c11). -/
-@[dr_claim "DR-024.c15"]
+@[dr_claim "DR-024.c11" "DR-024.c15"]
 theorem undo_passes_over_only_what_never_can_be_undone (turns : List TurnR) (i : Nat)
     (h : turnToUndo turns = some i) :
     i < turns.length ∧ (turns.getD i {}).changes ≠ [] ∧
@@ -1169,19 +1169,54 @@ theorem undo_passes_over_only_what_never_can_be_undone (turns : List TurnR) (i :
       · exact List.isEmpty_iff.mp he'
       · simp only [he'] at this; cases this
 
+theorem neverRestorable_ne_empty {c : FileChange} {w : String}
+    (h : neverRestorable c = some w) : w ≠ "" := by
+  unfold neverRestorable at h
+  split at h
+  · cases h
+    split
+    · decide
+    · rename_i hr; simpa using hr
+  · split at h
+    · cases h; decide +kernel
+    · cases h
+
+/-- A change undo can never put back has a non-empty reason saying why. -/
+theorem stuckWhy_ne_empty {turns : List TurnR} {j : Nat} {c : FileChange}
+    (h : canUndo turns j c = false) : stuckWhy turns j c ≠ "" := by
+  unfold stuckWhy
+  cases hn : neverRestorable c with
+  | some w => exact neverRestorable_ne_empty hn
+  | none =>
+    simp only
+    have hb : (blocker turns j c.path).isSome = true := by
+      unfold canUndo at h; simpa [hn] using h
+    cases hL : later turns j c.path with
+    | some l => exact l.text_ne_empty
+    | none =>
+      have := laterChange_none_blocker (later_none_iff.mp hL)
+      rw [this] at hb; cases hb
+
 /-- DR-024.c15, "naming their files and why": every entry the whole-run undo reports as
 passed over is a file of a later run that still holds a change to it, with that run's number
-and why its change can never be undone. -/
+and a non-empty reason, and that change is one undo can never put back. -/
 @[dr_claim "DR-024.c15"]
-theorem passed_over_names_later_files (turns : List TurnR) (i : Nat) :
+theorem passed_over_names_later_files (turns : List TurnR) (i : Nat)
+    (hi : turnToUndo turns = some i) :
     ∀ x ∈ passedOver turns i, ∃ j, i < j ∧ j < turns.length ∧
-      ∃ c ∈ (turns.getD j {}).changes, x = (c.path, "run " ++ toString (j + 1) ++
+      ∃ c ∈ (turns.getD j {}).changes, canUndo turns j c = false ∧
+        stuckWhy turns j c ≠ "" ∧ x = (c.path, "run " ++ toString (j + 1) ++
         "'s change to it cannot be undone: " ++ stuckWhy turns j c) := by
   intro x hx
   simp only [passedOver, List.mem_flatMap, List.mem_filter, List.mem_reverse, List.mem_range,
     decide_eq_true_eq, List.mem_map] at hx
   obtain ⟨j, ⟨hjl, hij⟩, c, hc, rfl⟩ := hx
-  exact ⟨j, hij, hjl, c, hc, rfl⟩
+  have hstuck : canUndo turns j c = false := by
+    rcases (undo_passes_over_only_what_never_can_be_undone turns i hi).2.2 with
+      ⟨_, hlater⟩ | ⟨_, hempty⟩
+    · exact hlater j hij hjl c hc
+    · rw [hempty j hij hjl] at hc; cases hc
+  exact ⟨j, hij, hjl, c, hc, hstuck, stuckWhy_ne_empty hstuck, rfl⟩
 
 theorem revertLoop_keeps : ∀ (cs : List FileChange) (fs : FS) (r : Report) (p : Path),
     (∀ c ∈ cs, c.path ≠ p) → (revertLoop cs fs r).2 p = fs p
@@ -1288,8 +1323,9 @@ theorem later_advice_can_be_followed (turns : List TurnR) (t : Nat) (p : Path) (
     (hl : later turns t p = some (.first n)) :
     undoFile turns t p fs = .skipped p (laterReason n) ∧ t < n ∧
     (∀ i c', t < i → changeAt turns i p = some c' → neverRestorable c' = none) ∧
-    ∀ c', changeAt turns n p = some c' → fs p = c'.after →
-      ∃ ts fs', undoFile turns n p fs = .restored ts fs' true (p, n) ∧ fs' p = c'.before := by
+    ∀ rn c', turns[n]? = some rn → rn.changes.find? (·.path == p) = some c' →
+      fs p = c'.after → ∃ fs', undoFile turns n p fs =
+        .restored (turns.set n (moved rn p c')) fs' true (p, n) ∧ fs' p = c'.before := by
   have hskip : undoFile turns t p fs = .skipped p (laterReason n) := by
     simp [undoFile, hr, hc, hl, Later.text]
   unfold later at hl
@@ -1316,24 +1352,114 @@ theorem later_advice_can_be_followed (turns : List TurnR) (t : Nat) (p : Path) (
         · simpa [hh] using hkf
         · simp [hh] at hkf
       subst hkn
-      refine ⟨hskip, by omega, hclean, fun c' hc' hcur => ?_⟩
+      refine ⟨hskip, by omega, hclean, fun rk c' hrk hc' hcur => ?_⟩
       have hnone : laterChange turns k p = none :=
         scanDown_none_of (fun j h1 h2 => hkrest j (by omega) h2)
       have hLn : later turns k p = none := later_none_iff.mpr hnone
-      have hclean' := hclean k c' (by omega) hc'
-      unfold changeAt at hc'
-      cases hrk : turns[k]? with
-      | none => rw [hrk] at hc'; cases hc'
-      | some rk =>
-        rw [hrk] at hc'
-        dsimp only at hc'
-        have hp := path_of_find hc'
-        obtain ⟨hres, hout⟩ := neverRestorable_none hclean'
-        rw [undoFile_eq turns k p fs rk c' hrk hc' hLn]
-        have hok : revertOne c' fs = .ok (fs.set c'.path c'.before) := by
-          simp [revertOne, hres, hout, hp, hcur]
-        rw [hok]
-        exact ⟨_, _, rfl, by simp [FS.set, hp]⟩
+      have hclean' := hclean k c' (by omega) (by unfold changeAt; rw [hrk]; exact hc')
+      have hp := path_of_find hc'
+      obtain ⟨hres, hout⟩ := neverRestorable_none hclean'
+      rw [undoFile_eq turns k p fs rk c' hrk hc' hLn]
+      have hok : revertOne c' fs = .ok (fs.set c'.path c'.before) := by
+        simp [revertOne, hres, hout, hp, hcur]
+      rw [hok]
+      exact ⟨_, rfl, by simp [FS.set, hp]⟩
+
+theorem find_moved_none (rn : TurnR) (p : Path) (c : FileChange) :
+    (moved rn p c).changes.find? (·.path == p) = none := by
+  rw [List.find?_eq_none]
+  intro x hx
+  simp only [moved, List.mem_filter, bne_iff_ne, ne_eq] at hx
+  simpa using hx.2
+
+theorem changeAt_set_moved {turns : List TurnR} {n : Nat} {rn : TurnR} {p : Path}
+    {c : FileChange} (hn : n < turns.length) (i : Nat) :
+    changeAt (turns.set n (moved rn p c)) i p = if i = n then none else changeAt turns i p := by
+  unfold changeAt
+  rw [List.getElem?_set]
+  by_cases h : n = i
+  · subst h; simp [hn, find_moved_none]
+  · simp [h, Ne.symm h]
+
+/-- DR-061.c10, the step: once run `n`'s change is undone as the advice says, the advice for
+run `t` names a run strictly between `t` and `n`, or there is no later change left; and it is
+still never a change that cannot be undone. So following the advice reaches run `t` after at
+most `n - t - 1` more steps. -/
+@[dr_claim "DR-061.c10"]
+theorem later_advice_moves_closer (turns : List TurnR) (t : Nat) (p : Path) (n : Nat)
+    (rn : TurnR) (c' : FileChange) (hl : later turns t p = some (.first n))
+    (hrn : turns[n]? = some rn) :
+    later (turns.set n (moved rn p c')) t p = none ∨
+      ∃ m, later (turns.set n (moved rn p c')) t p = some (.first m) ∧ t < m ∧ m < n := by
+  have hn : n < turns.length := (List.getElem?_eq_some_iff.mp hrn).1
+  unfold later at hl
+  cases hb : blocker turns t p with
+  | some x => rw [hb] at hl; cases hl
+  | none =>
+    rw [hb] at hl
+    cases hlc : laterChange turns t p with
+    | none => rw [hlc] at hl; cases hl
+    | some m0 =>
+      rw [hlc] at hl
+      simp only [Option.map_some, Option.some.injEq, Later.first.injEq] at hl
+      subst m0
+      have hbn := scanDown_none hb
+      have hbts : blocker (turns.set n (moved rn p c')) t p = none := by
+        unfold blocker
+        rw [List.length_set]
+        refine scanDown_none_of (fun j h1 h2 => ?_)
+        rw [changeAt_set_moved hn]
+        by_cases hj : j = n
+        · simp [hj]
+        · simpa [hj] using hbn j h1 h2
+      obtain ⟨k, hk1, hkl, hkf, hkrest⟩ := scanDown_some hlc
+      have hkn : k = n := by
+        by_cases hh : holds turns p k = true
+        · simpa [hh] using hkf
+        · simp [hh] at hkf
+      subst k
+      unfold later
+      rw [hbts]
+      cases hts : laterChange (turns.set n (moved rn p c')) t p with
+      | none => left; rfl
+      | some m =>
+        right
+        refine ⟨m, rfl, ?_⟩
+        obtain ⟨m', hm1, hml, hmf, _⟩ := scanDown_some hts
+        rw [List.length_set] at hml
+        by_cases hh : holds (turns.set n (moved rn p c')) p m' = true
+        · simp only [hh, ↓reduceIte, Option.some.injEq] at hmf
+          subst hmf
+          obtain ⟨cm, hcm⟩ := changeAt_of_holds hh
+          rw [changeAt_set_moved hn] at hcm
+          by_cases hmn : m' = n
+          · simp [hmn] at hcm
+          · simp only [hmn, ↓reduceIte] at hcm
+            have hhold := holds_of_changeAt hcm
+            refine ⟨by omega, ?_⟩
+            by_cases hgt : n < m'
+            · have := hkrest m' hgt hml
+              simp [hhold] at this
+            · omega
+        · simp only [hh] at hmf; cases hmf
+
+/-- DR-061.c10, the last step: when no later run holds a change to the file any more, run
+`t`'s own one-file undo puts the file back whenever the file holds what run `t` wrote and the
+change is one undo can put back. -/
+@[dr_claim "DR-061.c10"]
+theorem undo_possible_once_nothing_later (turns : List TurnR) (t : Nat) (p : Path) (fs : FS)
+    (r : TurnR) (c : FileChange) (hr : turns[t]? = some r)
+    (hc : r.changes.find? (·.path == p) = some c) (hl : later turns t p = none)
+    (hclean : neverRestorable c = none) (hcur : fs p = c.after) :
+    ∃ fs', undoFile turns t p fs = .restored (turns.set t (moved r p c)) fs' true (p, t) ∧
+      fs' p = c.before := by
+  have hp := path_of_find hc
+  obtain ⟨hres, hout⟩ := neverRestorable_none hclean
+  rw [undoFile_eq turns t p fs r c hr hc hl]
+  have hok : revertOne c fs = .ok (fs.set c.path c.before) := by
+    simp [revertOne, hres, hout, hp, hcur]
+  rw [hok]
+  exact ⟨_, rfl, by simp [FS.set, hp]⟩
 
 /-- DR-061.c11 (#102): when a later run's change to the file can never be undone, the refusal
 says so and names that run, instead of asking for a step that cannot succeed. -/
