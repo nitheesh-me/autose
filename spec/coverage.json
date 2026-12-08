@@ -1,11 +1,11 @@
 {
   "summary": {
-    "claims": 630,
-    "in_scope": 543,
+    "claims": 631,
+    "in_scope": 544,
     "by_status": {
       "out-of-scope": 87,
       "proved": 463,
-      "refuted": 59,
+      "refuted": 60,
       "unmodelled": 21
     },
     "settled_pct": 96.1,
@@ -77,16 +77,16 @@
       "tui.interrupt"
     ],
     "functions_in_modelled_modules": 614,
-    "functions_mirrored": 243,
-    "mirrors_diff_tested": 262,
-    "mirrors_total": 447,
-    "lean_theorems": 515,
+    "functions_mirrored": 244,
+    "mirrors_diff_tested": 263,
+    "mirrors_total": 448,
+    "lean_theorems": 517,
     "sorry_free": true
   },
   "by_dr": {
     "CODE": {
       "proved": 1,
-      "refuted": 1
+      "refuted": 2
     },
     "DR-001": {
       "out-of-scope": 1
@@ -433,6 +433,26 @@
         {
           "decl": "AutoSE.Staged.over_budget_completes",
           "issue": 4
+        }
+      ],
+      "reason": ""
+    },
+    {
+      "id": "CODE.stream-false",
+      "dr": "CODE",
+      "kind": "safety",
+      "status": "refuted",
+      "quote": "``False`` sends each round as one non-streaming request.",
+      "python": [
+        "logic.inference.settings.InferenceSettings",
+        "logic.inference.openai_compatible.OpenAICompatibleChatModel.stream",
+        "logic.inference.ollama_chat.OllamaChatModel.stream"
+      ],
+      "proved_by": [],
+      "refuted_by": [
+        {
+          "decl": "AutoSE.Providers.StreamSetting.ollama_ignores_stream_false",
+          "issue": 109
         }
       ],
       "reason": ""
@@ -1550,6 +1570,10 @@
         {
           "decl": "AutoSE.AgentLoop.dropped_stream_second_generation",
           "issue": 22
+        },
+        {
+          "decl": "AutoSE.AgentLoop.StoppedReply.repetition_stop_leaves_discarded_text",
+          "issue": 110
         }
       ],
       "reason": ""
@@ -12557,8 +12581,10 @@
     },
     {
       "python": "logic.inference.ollama_chat.OllamaChatModel.stream",
-      "status": "untouched",
-      "lean": []
+      "status": "mirrored+diff-tested",
+      "lean": [
+        "AutoSE.Providers.StreamSetting.ollamaRequest"
+      ]
     },
     {
       "python": "logic.inference.ollama_chat._NativeAccumulator.absorb",
@@ -12612,6 +12638,7 @@
       "lean": [
         "AutoSE.AgentLoop.openaiStream",
         "AutoSE.Providers.Network.stream",
+        "AutoSE.Providers.StreamSetting.openaiRequest",
         "AutoSE.SmallModels.stopsAt"
       ]
     },

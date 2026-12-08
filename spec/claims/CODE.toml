@@ -22,3 +22,12 @@ kind = "bound"
 scope = "model"
 reason = ""
 python = ["logic.workflows.staged.WorkflowBounds"]
+
+[[claim]]
+id = "CODE.stream-false"
+file = "src/logic/inference/settings.py"
+quote = "``False`` sends each round as one non-streaming request."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.inference.settings.InferenceSettings", "logic.inference.openai_compatible.OpenAICompatibleChatModel.stream", "logic.inference.ollama_chat.OllamaChatModel.stream"]

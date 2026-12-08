@@ -6,6 +6,7 @@ arguments, runs a mirror from `Providers.Network` or `Providers.Config`, and enc
 import Lean
 import AutoSEModel.Providers.Network
 import AutoSEModel.Providers.Config
+import AutoSEModel.Providers.StreamSetting
 
 namespace AutoSE.Providers.Json
 open Lean
@@ -143,6 +144,10 @@ def evalFn (fn : String) (j : Json) : Except String Json := do
   | "providers_stream" =>
     let first ← attempt (← j.getObjVal? "first")
     return errJson (stream (← bool j "reached") first (← oracle j "attempts"))
+  | "providers_stream_request" =>
+    return match StreamSetting.request (← str j "provider") (← bool j "setting") with
+      | .streaming => "streaming"
+      | .plain => "plain"
   | "providers_classifier_calls" => return toJson classifierCalls
   | "providers_headless" =>
     let e : RunEnd ← match ← str j "end" with

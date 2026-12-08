@@ -219,6 +219,24 @@ proves it in any state (`AutoSE.AgentLoop.out_of_room_ends_the_call`). The recor
 - **Security** no
 - **Fix** keep a per-stage counter that survives the trim.
 
+## AgentLoop-12: a reply stopped for repeating itself stays on screen, with no notice
+
+- **Claim** DR-014.c3 (as AgentLoop-5): "the text the user sees is the text of the turn the loop
+  acted on." No claim covers a notice in the terminal: DR-039.c5 names only the dashboard.
+- **Code** `src/logic/inference/openai_compatible.py` `stream` yields each chunk before
+  DR-084's repetition stop raises `MalformedToolCallError`; `BaseAgent._iterate` retries
+  (DR-039) and emits `tool_call_malformed`; `src/tui/activity.py` has no
+  `_on_tool_call_malformed`, so the terminal prints nothing for it.
+- **Trigger** a reply that repeats one line (vllm, spark tier); the retried reply is short.
+- **Repro** `shown` is the runaway lines followed by `Use a loop.`; the result is `Use a loop.`;
+  the activity indicator's output for the event is empty.
+- **Lean** `AutoSE.AgentLoop.StoppedReply.repetition_stop_leaves_discarded_text`
+- **Severity** med: on small local models, the case DR-084 is for, the screen shows a cut-off
+  runaway and an answer under it with nothing saying the first was thrown away.
+- **Security** no
+- **Fix** print a line for `tool_call_malformed` in the TUI, as the dashboard does, saying the
+  text above was discarded.
+
 ## Reclassifications
 
 None. The five claims already out of scope (DR-004.c6, c7, DR-014.c5, DR-039.c5, DR-067.c5) were
