@@ -1814,10 +1814,15 @@ closePalette();
 state.pending_plan = { id: "p1", files_changed: ["retry.py"] };
 openPalette();
 out.again = [row().label, row().hint];
+closePalette();
+state.pending_plan = { id: "p1", files_changed: [], after_execute: true };
+openPalette();
+out.ran = [row().label, row().hint];
 """
     )
     assert out["first"] == ["Approve the plan and start", "nothing has changed yet"]
     assert out["again"] == ["Approve the plan and go on", "1 file already changed"]
+    assert out["ran"] == ["Approve the plan and go on", "Execute already ran"]
 
 
 @pytest.mark.parametrize(
@@ -2472,6 +2477,9 @@ def test_a_parked_plan_carries_the_files_already_changed():
     )
     assert first.payload()["files_changed"] == []
     assert again.payload()["files_changed"] == ["retry.py"]
+    assert first.payload()["after_execute"] is False
+    ran = _PlanPending(PlanReview(plan="p", requirements=(), after_execute=True))
+    assert ran.payload()["after_execute"] is True
 
 
 # `planNode` from app.js, run in node with stand-ins for what it calls.
@@ -2496,7 +2504,8 @@ const escapeHtml = (value) => String(value);
 const planBodyMarkup = (plan) => plan;
 ` + body + `
 out.html = planNode().innerHTML;
-out.notes = [0, 1, 2].map(planWaitNote);
+out.notes = [0, 1, 2].map((n) => planWaitNote(n));
+out.afterNote = planWaitNote(0, true);
 `, context);
 process.stdout.write(JSON.stringify(context.out));
 """
@@ -2522,6 +2531,7 @@ def _plan_card(review: dict) -> str:
     assert result.returncode == 0, result.stderr
     out = json.loads(result.stdout)
     _plan_card.notes = out["notes"]
+    _plan_card.after_note = out["afterNote"]
     return out["html"]
 
 
@@ -2540,6 +2550,13 @@ def test_the_plan_card_says_nothing_changed_only_when_nothing_has():
     assert ">2 files changed<" in again
     assert "Approve and go on" in again
 
+    ran = _plan_card(
+        {"id": "p4", "plan": "The plan.", "pass_number": 2, "files_changed": [], "after_execute": True}
+    )
+    assert "Nothing has changed" not in ran and "no files changed" not in ran
+    assert "Execute has already run, so files may have changed" in ran
+    assert ">after Execute<" in ran and "Approve and go on" in ran
+
     one = _plan_card({"id": "p3", "plan": "The plan.", "pass_number": 2, "files_changed": ["retry.py"]})
     assert "1 file was already changed: retry.py. Stopping keeps it; once the run ends, Undo reverts it." in one
     assert ">1 file changed<" in one
@@ -2551,13 +2568,14 @@ def test_the_plan_notification_and_inbox_say_nothing_changed_only_when_nothing_h
     none, one, two = _plan_card.notes
     assert none.startswith("Nothing has been changed yet.")
     assert one.startswith("1 file was already changed by this run.")
+    assert _plan_card.after_note.startswith("Execute has already run, so files may have changed.")
     assert two.startswith("2 files were already changed by this run.")
     script = (STATIC_ROOT / "app.js").read_text(encoding="utf-8")
     assert "Nothing has been changed yet" not in script.replace(
         'Nothing has been changed yet. Approve it, ask for changes, or edit it."', ""
     ), "only planWaitNote says it"
-    assert "body: planWaitNote((frame.review.files_changed || []).length)" in script
-    assert "planWaitNote(entry.plan_files_changed || 0)" in script
+    assert "body: planWaitNote((frame.review.files_changed || []).length, frame.review.after_execute)" in script
+    assert "planWaitNote(entry.plan_files_changed || 0, entry.plan_after_execute)" in script
 
 
 def test_the_rail_counts_the_files_a_waiting_plan_comes_after(scripted, tmp_path):
@@ -2572,6 +2590,9 @@ def test_the_rail_counts_the_files_a_waiting_plan_comes_after(scripted, tmp_path
     )
     entry = bridge._live_payload(live)
     assert entry["plan_waiting"] is True and entry["plan_files_changed"] == 2
+    assert entry["plan_after_execute"] is False
+    live.plan_pending = _PlanPending(PlanReview(plan="p", requirements=(), after_execute=True))
+    assert bridge._live_payload(live)["plan_after_execute"] is True
 
 
 # -- the rail's strips: stage, counts, context and a state timeline ---------------

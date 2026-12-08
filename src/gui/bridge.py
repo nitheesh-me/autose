@@ -287,6 +287,7 @@ class _PlanPending:
             "pass_number": self.review.pass_number,
             "problem": self.review.problem,
             "files_changed": list(self.review.files_changed),
+            "after_execute": self.review.after_execute,
         }
 
 
@@ -1087,6 +1088,9 @@ class SessionBridge:
             # #37: how many files a waiting re-plan comes after, for the inbox.
             "plan_files_changed": (
                 len(live.plan_pending.review.files_changed) if live.plan_pending else 0
+            ),
+            "plan_after_execute": bool(
+                live.plan_pending and live.plan_pending.review.after_execute
             ),
             "queue_held": live.queue_held,
             "queue_reopened": live.queue_held and live.queue_reopened,

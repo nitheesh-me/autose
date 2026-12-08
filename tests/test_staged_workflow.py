@@ -1042,6 +1042,56 @@ def test_a_re_plan_sent_back_after_execute_tells_the_model_what_is_on_disk(tmp_p
     assert "already changed by this run: retry.py" in third_plan_prompt
 
 
+def test_a_stop_after_execute_ran_a_command_never_says_nothing_changed(tmp_path):
+    """#37, round 6: a shell command's changes are not tracked, so "Execute has run"
+    decides, not the list of files written."""
+    from logic.workflows.review import PlanDecision
+
+    reviewer = _ScriptedReviewer(PlanDecision.approve(), PlanDecision.stop("not this"))
+    model = ScriptedChatModel(
+        [
+            _answer(plan("R1")),
+            CompletionResult(
+                content="",
+                finish_reason="tool_calls",
+                usage=Usage(),
+                tool_calls=(
+                    ToolCall(id="c", name="run_command",
+                             arguments={"command": "echo hi > made.txt"}),
+                ),
+            ),
+            _answer(execute("R1")),
+            _answer(validate("R1", status="Failed", verdict="VERDICT: FAIL plan — wrong approach")),
+            _answer(plan("R1")),
+        ]
+    )
+    request = WorkflowRequest(
+        prompt="run the build, without changing any files",
+        workspace=Workspace.at(tmp_path),
+        model=model,
+        events=RecordingEventSink(),
+        approval_gate=RecordingApprovalGate(default=True),
+        plan_review=reviewer,
+    )
+    outcome = _validating().run(request)
+    assert (tmp_path / "made.txt").exists()
+    assert outcome.files_changed == ()
+    assert outcome.stop_reason == "cancelled"
+    assert "before anything was changed" not in outcome.answer
+    assert [seen.after_execute for seen in reviewer.seen] == [False, True]
+
+
+def test_the_revise_feedback_says_execute_ran_when_no_file_is_listed():
+    from logic.common.memory import RequestMemory
+    from logic.workflows.staged import _revision_feedback
+
+    memory = RequestMemory("p")
+    assert "before anything is done" in _revision_feedback("smaller", memory, executed=False)
+    after = _revision_feedback("smaller", memory, executed=True)
+    assert "before anything is done" not in after
+    assert "Execute has already run" in after and "smaller" in after
+
+
 def test_a_stop_at_the_first_plan_review_still_says_nothing_changed(tmp_path):
     from logic.workflows.review import PlanDecision
 

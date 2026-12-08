@@ -20,7 +20,7 @@ from logic.persistence import SessionRecord, SessionStoreError, TurnRecord
 from logic.session import Turn
 
 #: Where each finding is reported (an issue, or a private security advisory).
-REPORTS = {1: 'nitheesh-me/autose#50', 2: 'nitheesh-me/autose#51', 3: 'nitheesh-me/autose#52', 4: 'nitheesh-me/autose#53', 5: 'nitheesh-me/autose#54', 7: 'nitheesh-me/autose#56', 8: 'nitheesh-me/autose#66'}
+REPORTS = {1: 'nitheesh-me/autose#50', 2: 'nitheesh-me/autose#51', 3: 'nitheesh-me/autose#52', 4: 'nitheesh-me/autose#53', 5: 'nitheesh-me/autose#54', 7: 'nitheesh-me/autose#56', 8: 'nitheesh-me/autose#66', 9: 'nitheesh-me/autose#101'}
 
 
 def finding(n: int):
@@ -120,6 +120,19 @@ def test_minus_one_session_history_means_no_limit():
     memory.restore(long_summary, six)
     assert memory.summary == long_summary
     assert [(e.prompt, e.answer) for e in memory.exchanges] == six
+
+
+@finding(9)
+def test_change_past_the_cap_keeps_its_kind(tmp_path):
+    """DR-026.c17 — `AutoSE.Session.Store.dropped_content_reads_as_created`."""
+    edited = FileChange(path="bundle.js", before=b"a" * 150_000, after=b"b" * 150_000)
+    removed = FileChange(path="old.js", before=b"c" * 300_000, after=None)
+    turn = TurnRecord(prompt="p", answer="a", tier="craft", changes=(edited, removed))
+    store = persistence.FileSessionStore(tmp_path)
+    store.save(SessionRecord(id="s1", turns=(turn,)))
+    loaded = store.load("s1")
+    assert loaded is not None
+    assert [change.kind for change in loaded.turns[0].changes] == ["modified", "deleted"]
 
 
 @finding(7)

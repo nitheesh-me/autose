@@ -1,11 +1,11 @@
 {
   "summary": {
-    "claims": 618,
-    "in_scope": 535,
+    "claims": 620,
+    "in_scope": 537,
     "by_status": {
       "out-of-scope": 83,
-      "proved": 455,
-      "refuted": 59,
+      "proved": 456,
+      "refuted": 60,
       "unmodelled": 21
     },
     "settled_pct": 96.1,
@@ -77,10 +77,10 @@
       "tui.interrupt"
     ],
     "functions_in_modelled_modules": 612,
-    "functions_mirrored": 240,
-    "mirrors_diff_tested": 254,
-    "mirrors_total": 441,
-    "lean_theorems": 502,
+    "functions_mirrored": 241,
+    "mirrors_diff_tested": 255,
+    "mirrors_total": 442,
+    "lean_theorems": 504,
     "sorry_free": true
   },
   "by_dr": {
@@ -188,7 +188,7 @@
     },
     "DR-026": {
       "proved": 14,
-      "refuted": 2
+      "refuted": 3
     },
     "DR-027": {
       "proved": 8
@@ -263,7 +263,7 @@
       "unmodelled": 1
     },
     "DR-045": {
-      "proved": 10,
+      "proved": 11,
       "out-of-scope": 1
     },
     "DR-047": {
@@ -3096,6 +3096,25 @@
       "reason": ""
     },
     {
+      "id": "DR-026.c17",
+      "dr": "DR-026",
+      "kind": "ux",
+      "status": "refuted",
+      "quote": "A change past a cap keeps its path and its place in the history and loses its content, marked unrestorable with the reason — so a resumed session says \"this file changed, and I can no longer put it back\" rather than either lying about it",
+      "python": [
+        "logic.persistence._bound_changes",
+        "logic.common.changes.FileChange.kind"
+      ],
+      "proved_by": [],
+      "refuted_by": [
+        {
+          "decl": "AutoSE.Session.Store.dropped_content_reads_as_created",
+          "issue": 101
+        }
+      ],
+      "reason": ""
+    },
+    {
       "id": "DR-027.c1",
       "dr": "DR-027",
       "kind": "safety",
@@ -5428,6 +5447,22 @@
       "proved_by": [],
       "refuted_by": [],
       "reason": "Browser-side rendering in gui/static/app.js (`planNode`, `planWaitNote`) and palette.js; tested in tests/test_gui.py."
+    },
+    {
+      "id": "DR-045.c12",
+      "dr": "DR-045",
+      "kind": "safety",
+      "status": "proved",
+      "quote": "Files a shell command changed are not tracked, so once Execute has run none of these says nothing has changed, even when no file is listed.",
+      "python": [
+        "logic.workflows.staged.StagedWorkflow.stream",
+        "logic.workflows.staged.StagedWorkflow._review_plan"
+      ],
+      "proved_by": [
+        "AutoSE.Pipeline.Runner.after_execute_never_nothing_changed"
+      ],
+      "refuted_by": [],
+      "reason": ""
     },
     {
       "id": "DR-047.c1",
@@ -11280,8 +11315,10 @@
     },
     {
       "python": "logic.common.changes.FileChange.kind",
-      "status": "untouched",
-      "lean": []
+      "status": "mirrored+diff-tested",
+      "lean": [
+        "AutoSE.Session.Store.SChange.kind"
+      ]
     },
     {
       "python": "logic.common.changes.FileChange.stats",

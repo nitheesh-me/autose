@@ -90,3 +90,11 @@ kind = "safety"
 scope = "out-of-scope"
 reason = "Browser-side rendering in gui/static/app.js (`planNode`, `planWaitNote`) and palette.js; tested in tests/test_gui.py."
 python = ["logic.workflows.review.PlanReview", "gui.bridge._PlanPending.payload", "gui.bridge.SessionBridge._live_payload"]
+
+[[claim]]
+id = "DR-045.c12"
+quote = "Files a shell command changed are not tracked, so once Execute has run none of these says nothing has changed, even when no file is listed."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.workflows.staged.StagedWorkflow.stream", "logic.workflows.staged.StagedWorkflow._review_plan"]

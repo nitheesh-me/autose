@@ -33,6 +33,9 @@ class PlanReview:
     #: Files the run has already changed: none for the first plan, but a
     #: re-plan Validate asked for comes after Execute (#37).
     files_changed: tuple[str, ...] = ()
+    #: Execute has already run in this run, so files may have changed even
+    #: when none is listed: a shell command's changes are not tracked (#37).
+    after_execute: bool = False
 
 
 @dataclass(frozen=True)
