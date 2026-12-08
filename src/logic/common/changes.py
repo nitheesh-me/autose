@@ -28,9 +28,10 @@ Three properties are load-bearing:
   file touched *between* two of the run's own writes: the second write finds
   it no longer saying what the journal last recorded, and the change is
   marked so undo skips it rather than restoring the original over that edit.
-* **Bounded, and honest when it hits a bound.** A file too large to snapshot
-  is recorded as changed but explicitly *not* restorable, rather than being
-  silently held in memory or silently forgotten.
+* **Bounded, and honest when it hits a bound.** A file too large to snapshot,
+  or one past the number of files a turn keeps, is recorded as changed but
+  explicitly *not* restorable, rather than being silently held in memory or
+  silently forgotten.
 """
 
 from __future__ import annotations
@@ -185,7 +186,8 @@ class ChangeJournal:
         self._max_tracked_files = max_tracked_files
         #: Keyed by display path, in the order each file was first touched.
         self._changes: dict[str, FileChange] = {}
-        #: Files that could not be tracked because the cap was reached.
+        #: Files past the cap: each is held as an unrestorable change with no
+        #: content, and counted here.
         self.overflowed: int = 0
 
     @classmethod
@@ -290,12 +292,22 @@ class ChangeJournal:
             return
         existing = self._changes.get(display)
         if existing is None:
-            if len(self._changes) >= self._max_tracked_files:
-                self.overflowed += 1
-                return
             if before == after and restorable:
                 # A call that changed nothing is not a change. Recorded only
                 # when the snapshot failed, where equality proves nothing.
+                return
+            if len(self._changes) >= self._max_tracked_files:
+                # Past the file cap: still reported as changed, but with no
+                # content held and marked not restorable, so undo says it
+                # left the file alone instead of calling itself complete
+                # (DR-024).
+                self.overflowed += 1
+                self._changes[display] = FileChange(
+                    path=display,
+                    tool=tool,
+                    restorable=False,
+                    reason=self._past_file_cap_reason(),
+                )
                 return
             self._changes[display] = FileChange(
                 path=display,
@@ -305,6 +317,11 @@ class ChangeJournal:
                 restorable=restorable,
                 reason="" if restorable else self._too_large_reason(),
             )
+            return
+
+        if not existing.restorable and existing.reason == self._past_file_cap_reason():
+            # A file past the cap holds no content, whatever it is written to
+            # next; it stays reported and unrestorable.
             return
 
         # Coalesce: keep the *original* before, take the newest after, and let
@@ -416,6 +433,10 @@ class ChangeJournal:
             return (target.read_bytes(), True)
         except OSError:
             return (None, False)
+
+    def _past_file_cap_reason(self) -> str:
+        limit = self._max_tracked_files
+        return f"it came after the {limit} files AutoSE keeps for undo in one turn"
 
     def _too_large_reason(self) -> str:
         limit = self._max_snapshot_bytes // 1024

@@ -32,6 +32,14 @@ output shown is what it printed.
 
 ## Session-2: a file past the 500-file cap is silently dropped, and undo calls itself complete
 
+**Fixed by nitheesh-me/autose#51.** A file a turn changes after the journal already holds
+`max_tracked_files` files is now recorded as a change with no content held, marked not
+restorable with its reason ("it came after the 500 files AutoSE keeps for undo in one turn"),
+so it shows in the summary as `unrecorded`, in `/diff` and on the dashboard, and undo skips it
+and is not complete. `overflowed` still counts such files. Lean proves DR-024.c12 for any
+journal (`AutoSE.Session.Journal.past_file_cap_reported_not_restorable`). The record below is
+as found.
+
 - Claim: DR-024.c12, "Snapshots are capped (2 MiB per file, 500 files per turn). A file past
   the cap is still *reported* as changed and explicitly marked not restorable, rather than
   being silently held or silently dropped". (Brief item U2.)

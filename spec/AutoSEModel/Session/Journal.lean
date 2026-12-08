@@ -51,18 +51,30 @@ def setAt (cs : List FileChange) (c : FileChange) : List FileChange :=
 
 def delAt (cs : List FileChange) (p : Path) : List FileChange := cs.filter (·.path != p)
 
+/-- `_past_file_cap_reason()`: why a file past the journal's file cap is not restorable. -/
+def pastCapReason (n : Nat) : String :=
+  s!"it came after the {n} files AutoSE keeps for undo in one turn"
+
+/-- The change recorded for a file past the cap: no content held, not restorable (#51). -/
+def pastCapChange (path : Path) (n : Nat) : FileChange :=
+  ⟨path, none, none, false, pastCapReason n, false⟩
+
 /-- `ChangeJournal.record`. -/
 @[py_mirror "logic.common.changes.ChangeJournal.record"]
 def record (j : Journal) (path : Path) (before after : Content) (restorable : Bool) : Journal :=
   match j.find? path with
   | none =>
-    if j.changes.length ≥ j.maxFiles then { j with overflowed := j.overflowed + 1 }
-    else if before == after && restorable then j
+    if before == after && restorable then j
+    else if j.changes.length ≥ j.maxFiles then
+      { j with changes := j.changes ++ [pastCapChange path j.maxFiles],
+               overflowed := j.overflowed + 1 }
     else
       let c : FileChange := ⟨path, before, after, restorable,
         if restorable then "" else tooLargeReason, false⟩
       { j with changes := j.changes ++ [c] }
   | some e =>
+    -- A file past the cap holds no content whatever it is written to next.
+    if !e.restorable && e.reason == pastCapReason j.maxFiles then j else
     let comb := e.restorable && restorable
     if e.before == after && comb then { j with changes := delAt j.changes path }
     else
@@ -252,7 +264,7 @@ theorem chain_step (c₀ : Content) (p : Path) (j : Journal) (cur next : Content
     have hlt : ¬ j.changes.length ≥ j.maxFiles := by omega
     by_cases he : next = cur
     · subst he
-      have hrec : record j p next next true = j := by simp [record, hn, hlt]
+      have hrec : record j p next next true = j := by simp [record, hn]
       rw [hrec]; exact Or.inl ⟨rfl, hn, hl⟩
     · have hb : (cur == next) = false := by simp; exact fun h => he h.symm
       have hrec : record j p cur next true =
@@ -314,6 +326,11 @@ theorem record_marks_mid_turn_edit (j : Journal) (p : Path) (e : FileChange) (b 
   simp only [Journal.find?] at he hc
   unfold record at hc
   simp only [Journal.find?, he] at hc
+  split at hc
+  · -- A file past the cap: the journal is unchanged, so `c` is `e`, which is unrestorable.
+    rename_i hcap
+    rw [he] at hc; cases hc
+    right; revert hcap; cases e.restorable <;> simp
   split at hc
   · rw [find_delAt] at hc; cases hc
   · rw [find_setAt he rfl] at hc
@@ -436,17 +453,79 @@ theorem rebuilt_journal_reverts_alike (j : Journal) (fs : FS) :
   refine ⟨rfl, rfl, ?_⟩
   by_cases h : (revertLoop j.changes.reverse fs {}).1.restored.isEmpty = true <;> simp [h]
 
-/-- DR-024.c12: "500 files per turn. A file past the cap is still *reported* as changed and
-explicitly marked not restorable, rather than … silently dropped". With the cap at one file,
-the second file the turn writes is not in the journal at all (only `overflowed`, which nothing
-reads, counts it), and undo reports itself complete while that file keeps the turn's bytes. -/
-@[dr_refutes "DR-024.c12" 51]
-theorem overflow_dropped_silently :
+/-- Every change a journal holds is reported by the next revert, restored or skipped; an
+unrestorable one is always skipped, so the report cannot be complete. -/
+theorem revertLoop_skips_unrestorable : ∀ (cs : List FileChange) (fs : FS) (r : Report),
+    (∃ c ∈ cs, c.restorable = false) → (revertLoop cs fs r).1.skipped ≠ []
+  | [], _, _, ⟨_, hc, _⟩ => by simp at hc
+  | x :: xs, fs, r, ⟨c, hc, hr⟩ => by
+    rcases hx : revertOne x fs with why | fs'
+    · simp only [revertLoop, hx]
+      intro h
+      have := (revertLoop_mono xs fs { r with skipped := r.skipped ++ [(x.path, why)] }).2
+        x.path (by simp)
+      rw [h] at this; simp at this
+    · simp only [List.mem_cons] at hc
+      rcases hc with rfl | hc
+      · simp [revertOne, hr] at hx
+      · simp only [revertLoop, hx]
+        exact revertLoop_skips_unrestorable xs fs' _ ⟨c, hc, hr⟩
+
+/-- The 500-files half of DR-024.c12 (#51): a real change to a new file when the journal is
+already at its cap is recorded with no content held and marked not restorable, later writes to
+it leave it so, and any undo of the journal skips it, so undo never calls itself complete. -/
+theorem past_file_cap_change (j : Journal) (p : Path) (b a : Content)
+    (ok : Bool) (hnew : j.find? p = none) (hcap : j.changes.length ≥ j.maxFiles)
+    (hchange : (b == a && ok) = false) :
+    let j' := record j p b a ok
+    j'.find? p = some (pastCapChange p j.maxFiles) ∧
+    (∀ b' a' ok', record j' p b' a' ok' = j') ∧
+    (∀ fs, (revert j' fs).1.complete = false) := by
+  have hrec : record j p b a ok =
+      ⟨j.changes ++ [pastCapChange p j.maxFiles], j.overflowed + 1, j.maxFiles⟩ := by
+    unfold record; rw [hnew]; simp only [hchange, Bool.false_eq_true, ↓reduceIte, hcap]
+  have hfind : (record j p b a ok).find? p = some (pastCapChange p j.maxFiles) := by
+    rw [hrec]; exact find_append_none hnew rfl
+  refine ⟨hfind, fun b' a' ok' => ?_, fun fs => ?_⟩
+  · rw [hrec] at hfind ⊢
+    unfold record; rw [hfind]; simp [pastCapChange]
+  · have hmem : pastCapChange p j.maxFiles ∈ (record j p b a ok).changes :=
+      List.mem_of_find?_eq_some hfind
+    have := revertLoop_skips_unrestorable (record j p b a ok).changes.reverse fs {}
+      ⟨_, List.mem_reverse.mpr hmem, rfl⟩
+    simp only [revert, Report.complete]
+    simp [this]
+
+/-- DR-024.c12: "Snapshots are capped (2 MiB per file, 500 files per turn). A file past the cap
+is still *reported* as changed and explicitly marked not restorable, rather than being silently
+held or silently dropped". Past the file cap, `past_file_cap_change`. Past the size cap, a
+snapshot is not held (`oversize_marked_unrestorable`), so `observe` records with `restorable :=
+false`, and a new file within the file cap is then recorded with no-undo and its reason. -/
+@[dr_claim "DR-024.c12"]
+theorem past_file_cap_reported_not_restorable :
+    (∀ (j : Journal) (p : Path) (b a : Content) (ok : Bool), j.find? p = none →
+      j.changes.length ≥ j.maxFiles → (b == a && ok) = false →
+      let j' := record j p b a ok
+      j'.find? p = some (pastCapChange p j.maxFiles) ∧
+      (∀ b' a' ok', record j' p b' a' ok' = j') ∧
+      (∀ fs, (revert j' fs).1.complete = false)) ∧
+    (∀ (j : Journal) (p : Path) (b a : Content), j.find? p = none →
+      j.changes.length < j.maxFiles →
+      (record j p b a false).find? p = some ⟨p, b, a, false, tooLargeReason, false⟩) := by
+  refine ⟨fun j p b a ok hn hc hch => past_file_cap_change j p b a ok hn hc hch,
+    fun j p b a hn hroom => ?_⟩
+  rw [record_fresh j p b a false hn hroom (by simp)]
+  exact find_append_none hn rfl
+
+/-- The old witness of #51, now: with the cap at one file, the second file the turn writes is
+in the journal, unrestorable, and undo is not complete while that file keeps the turn's bytes. -/
+theorem overflow_now_reported :
     let j1 := observe { maxFiles := 1 } "a" ⟨some [1], true⟩ .ok ⟨some [2], true⟩
     let j2 := observe j1 "b" ⟨some [3], true⟩ .ok ⟨some [4], true⟩
     let fs : FS := fun p => if p == "a" then some [2] else if p == "b" then some [4] else none
     let (r, fs', _) := revert j2 fs
-    j2.find? "b" = none ∧ j2.overflowed = 1 ∧ r.complete = true ∧ fs' "b" = some [4] := by
+    j2.find? "b" = some (pastCapChange "b" 1) ∧ j2.overflowed = 1 ∧ r.complete = false ∧
+      fs' "b" = some [4] := by
   decide +kernel
 
 /-- A snapshot past the per-file cap is not held, so the change is recorded unrestorable with

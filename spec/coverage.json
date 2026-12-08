@@ -4,8 +4,8 @@
     "in_scope": 533,
     "by_status": {
       "out-of-scope": 82,
-      "proved": 451,
-      "refuted": 61,
+      "proved": 452,
+      "refuted": 60,
       "unmodelled": 21
     },
     "settled_pct": 96.1,
@@ -178,8 +178,8 @@
       "unmodelled": 1
     },
     "DR-024": {
-      "proved": 12,
-      "refuted": 2
+      "proved": 13,
+      "refuted": 1
     },
     "DR-025": {
       "proved": 5,
@@ -2671,19 +2671,18 @@
       "id": "DR-024.c12",
       "dr": "DR-024",
       "kind": "bound",
-      "status": "refuted",
+      "status": "proved",
       "quote": "Snapshots are capped (2 MiB per file, 500 files per turn). A file past the cap is still *reported* as changed and explicitly marked not restorable, rather than being silently held or silently dropped",
       "python": [
         "logic.common.changes.ChangeJournal._too_large_reason",
-        "logic.common.changes.ChangeJournal._snapshot"
+        "logic.common.changes.ChangeJournal._snapshot",
+        "logic.common.changes.ChangeJournal.record",
+        "logic.common.changes.ChangeJournal._past_file_cap_reason"
       ],
-      "proved_by": [],
-      "refuted_by": [
-        {
-          "decl": "AutoSE.Session.Journal.overflow_dropped_silently",
-          "issue": 51
-        }
+      "proved_by": [
+        "AutoSE.Session.Journal.past_file_cap_reported_not_restorable"
       ],
+      "refuted_by": [],
       "reason": ""
     },
     {

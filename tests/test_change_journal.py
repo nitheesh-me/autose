@@ -100,14 +100,68 @@ def test_a_path_escaping_the_workspace_is_never_journalled(journal, workspace):
 
 
 def test_the_tracked_file_count_is_bounded(workspace):
+    """Past the cap no content is held, but every file is still reported (DR-024, #51)."""
     journal = ChangeJournal(workspace, max_tracked_files=2)
     handler = journal.observe(write_file, tool="write_file")
 
     for index in range(5):
         handler(f"f{index}.py", "x\n", workspace=workspace)
 
-    assert len(journal) == 2
+    assert journal.paths == ("f0.py", "f1.py", "f2.py", "f3.py", "f4.py")
+    assert [change.restorable for change in journal.changes] == [True, True, False, False, False]
     assert journal.overflowed == 3
+    for change in journal.changes[2:]:
+        assert change.before is None and change.after is None
+        assert change.reason == "it came after the 2 files AutoSE keeps for undo in one turn"
+        assert change.tool == "write_file"
+
+
+def test_undo_past_the_file_cap_is_not_complete(workspace):
+    """#51: the file past the cap keeps the run's bytes, and undo says so."""
+    for name in ("a.py", "b.py"):
+        (workspace.root / name).write_text("old\n", encoding="utf-8")
+    journal = ChangeJournal(workspace, max_tracked_files=1)
+    handler = journal.observe(write_file, tool="write_file")
+    handler("a.py", "new\n", workspace=workspace)
+    handler("b.py", "new\n", workspace=workspace)
+
+    report = journal.revert()
+
+    assert not report.complete
+    assert report.restored == ("a.py",)
+    assert report.skipped == (
+        ("b.py", "it came after the 1 files AutoSE keeps for undo in one turn"),
+    )
+    assert (workspace.root / "a.py").read_text(encoding="utf-8") == "old\n"
+    assert (workspace.root / "b.py").read_text(encoding="utf-8") == "new\n"
+    assert journal.paths == ("b.py",)
+
+
+def test_a_file_past_the_cap_holds_no_content_through_later_writes(workspace):
+    journal = ChangeJournal(workspace, max_tracked_files=1)
+    handler = journal.observe(write_file, tool="write_file")
+    handler("a.py", "1\n", workspace=workspace)
+    handler("b.py", "1\n", workspace=workspace)
+    handler("b.py", "2\n", workspace=workspace)
+    (workspace.root / "b.py").unlink()
+    journal.record("b.py", before=None, after=None)
+
+    (_, past) = journal.changes
+    assert past.path == "b.py" and not past.restorable
+    assert past.before is None and past.after is None
+    assert past.reason.startswith("it came after the 1 files")
+    assert journal.overflowed == 1
+
+
+def test_a_write_past_the_cap_that_changes_nothing_is_not_a_change(workspace):
+    (workspace.root / "same.py").write_text("x\n", encoding="utf-8")
+    journal = ChangeJournal(workspace, max_tracked_files=1)
+    handler = journal.observe(write_file, tool="write_file")
+    handler("a.py", "1\n", workspace=workspace)
+    handler("same.py", "x\n", workspace=workspace)
+
+    assert journal.paths == ("a.py",)
+    assert journal.overflowed == 0
 
 
 def test_a_file_too_large_to_snapshot_is_reported_but_not_restorable(workspace):

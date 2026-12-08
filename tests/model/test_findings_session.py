@@ -46,9 +46,8 @@ def test_round_trip_of_an_oversize_file_leaves_no_change(tmp_path):
     assert journal.changes == ()
 
 
-@finding(2)
 def test_file_past_the_tracked_cap_is_reported(tmp_path):
-    """DR-024.c12 — `AutoSE.Session.Journal.overflow_dropped_silently`."""
+    """DR-024.c12, fixed by nitheesh-me/autose#51 — `AutoSE.Session.Journal.past_file_cap_reported_not_restorable`."""
     for name in ("a", "b"):
         (tmp_path / name).write_bytes(b"old")
     journal = ChangeJournal(Workspace(tmp_path), max_tracked_files=1)

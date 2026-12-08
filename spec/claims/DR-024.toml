@@ -97,7 +97,7 @@ quote = 'Snapshots are capped (2 MiB per file, 500 files per turn). A file past 
 kind = "bound"
 scope = "model"
 reason = ""
-python = ["logic.common.changes.ChangeJournal._too_large_reason", "logic.common.changes.ChangeJournal._snapshot"]
+python = ["logic.common.changes.ChangeJournal._too_large_reason", "logic.common.changes.ChangeJournal._snapshot", "logic.common.changes.ChangeJournal.record", "logic.common.changes.ChangeJournal._past_file_cap_reason"]
 
 [[claim]]
 id = "DR-024.c13"
