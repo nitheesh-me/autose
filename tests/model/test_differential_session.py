@@ -30,7 +30,7 @@ from pathlib import Path
 import pytest
 
 hypothesis = pytest.importorskip("hypothesis")
-from hypothesis import assume, given, settings  # noqa: E402
+from hypothesis import assume, example, given, settings  # noqa: E402
 from hypothesis import strategies as st  # noqa: E402
 
 from logic import followups, limits, persistence  # noqa: E402
@@ -45,6 +45,7 @@ from logic.persistence import (  # noqa: E402
     SessionRecord,
     SessionStoreError,
     TurnRecord,
+    _bound_changes,
     _safe_id,
     _trace_size,
 )
@@ -221,11 +222,40 @@ STORED_CHANGE = st.tuples(st.sampled_from(["a", "b", "c"]), st.integers(min_valu
 TRACE = st.one_of(st.none(), st.tuples(*(st.integers(min_value=0, max_value=3) for _ in range(4))))
 
 
+def _stored(entry) -> FileChange:
+    path, size, restorable, reason = entry
+    return FileChange(path=path, before=b"a" * size, after=None, restorable=restorable,
+                      reason=reason)
+
+
+def _encoded(change: FileChange) -> list:
+    return [change.path, len(change.before or b"") + len(change.after or b""),
+            change.restorable, change.reason]
+
+
+@mirrors("logic.persistence._bound_changes")
+@SETTINGS
+@given(changes=st.lists(STORED_CHANGE, max_size=5), max_change=st.integers(min_value=0, max_value=12),
+       budget=st.integers(min_value=0, max_value=30))
+def test_bound_changes(model, changes, max_change, budget):
+    kept, left = _bound_changes(tuple(_stored(c) for c in changes), max_change, budget)
+    lean = model("session_bound_changes", changes=[list(c) for c in changes],
+                 max_change=max_change, budget=budget)
+    assert lean == {"changes": [_encoded(c) for c in kept], "budget": left}
+
+
 @mirrors("logic.persistence.SessionRecord.bounded")
 @mirrors("logic.common.trace.RunTrace.without_detail")
 @SETTINGS
+# #54: an undone change past the per-file cap; undone content from what the changes left, newest
+# turn first; a newer turn's undone content never costing an older turn's change its content.
+@example(turns=[([], [("a", 9, True, "")], None)], max_change=4, max_session=30, max_trace=0)
+@example(turns=[([], [("a", 6, True, "")], None), ([("b", 5, True, "")], [("c", 6, True, "")], None)],
+         max_change=12, max_session=12, max_trace=0)
+@example(turns=[([("a", 8, True, "")], [], None), ([], [("b", 8, True, "")], None)],
+         max_change=12, max_session=10, max_trace=0)
 @given(
-    turns=st.lists(st.tuples(st.lists(STORED_CHANGE, max_size=3), st.lists(STORED_CHANGE, max_size=1),
+    turns=st.lists(st.tuples(st.lists(STORED_CHANGE, max_size=3), st.lists(STORED_CHANGE, max_size=2),
                              TRACE), max_size=4),
     max_change=st.integers(min_value=0, max_value=12),
     max_session=st.integers(min_value=0, max_value=30),
