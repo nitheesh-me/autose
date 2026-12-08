@@ -2235,9 +2235,10 @@ function planNode() {
   // A re-plan Validate asked for comes after Execute: the card says what is
   // already on disk instead of "nothing has changed" (DR-045, #37).
   const changed = review.files_changed || [];
+  const them = changed.length === 1 ? "it" : "them";
   const lede = changed.length
     ? `${changed.length} file${changed.length === 1 ? " was" : "s were"} already changed: ` +
-      `${changed.join(", ")}. Stopping keeps them; Undo in the Changes tab reverts them. ` +
+      `${changed.join(", ")}. Stopping keeps ${them}; Undo in the Changes tab reverts ${them}. ` +
       "Approve the plan to go on, ask for changes, or edit it yourself."
     : "Nothing has changed yet. Approve it to start, ask for changes, or edit it yourself.";
   const plate = changed.length

@@ -2512,12 +2512,12 @@ def test_the_plan_card_says_nothing_changed_only_when_nothing_has():
         {"id": "p2", "plan": "The plan.", "pass_number": 2, "files_changed": ["retry.py", "util.py"]}
     )
     assert "Nothing has changed" not in again and "no files changed" not in again
-    assert "2 files were already changed: retry.py, util.py" in again
+    assert "2 files were already changed: retry.py, util.py. Stopping keeps them;" in again
     assert ">2 files changed<" in again
     assert "Approve and go on" in again
 
     one = _plan_card({"id": "p3", "plan": "The plan.", "pass_number": 2, "files_changed": ["retry.py"]})
-    assert "1 file was already changed: retry.py" in one
+    assert "1 file was already changed: retry.py. Stopping keeps it; Undo in the Changes tab reverts it." in one
     assert ">1 file changed<" in one
 
 
