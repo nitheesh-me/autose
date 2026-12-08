@@ -246,6 +246,7 @@ def test_bound_changes(model, changes, max_change, budget):
 
 @mirrors("logic.persistence.SessionRecord.bounded")
 @mirrors("logic.common.trace.RunTrace.without_detail")
+@mirrors("logic.common.changes.FileChange.kind")
 @SETTINGS
 # #54: an undone change past the per-file cap; undone content from what the changes left, newest
 # turn first; a newer turn's undone content never costing an older turn's change its content.
@@ -262,10 +263,20 @@ def test_bound_changes(model, changes, max_change, budget):
     max_trace=st.integers(min_value=0, max_value=4000),
 )
 def test_bounded(model, turns, max_change, max_session, max_trace):
+    # Which halves a change holds, by path, so all three kinds occur: "a" was edited, "b" was
+    # created, "c" was deleted.
+    sides = {"a": (True, True), "b": (False, True), "c": (True, False)}
+
     def fc(entry):
         path, size, restorable, reason = entry
-        return FileChange(path=path, before=b"a" * size, after=None, restorable=restorable,
-                          reason=reason)
+        has_before, has_after = sides[path]
+        before_size = 0 if not has_before else size // 2 if has_after else size
+        return FileChange(path=path, before=b"a" * before_size if has_before else None,
+                          after=b"b" * (size - before_size) if has_after else None,
+                          restorable=restorable, reason=reason)
+
+    def lc(entry):
+        return [*entry, *sides[entry[0]]]
 
     records = []
     lean_turns = []
@@ -275,7 +286,7 @@ def test_bounded(model, turns, max_change, max_session, max_trace):
                                   changes=tuple(fc(c) for c in ch), undone=tuple(fc(c) for c in un),
                                   trace=trace))
         lean_turns.append({
-            "changes": [list(c) for c in ch], "undone": [list(c) for c in un],
+            "changes": [lc(c) for c in ch], "undone": [lc(c) for c in un],
             "trace": None if trace is None else {
                 "size": _trace_size(trace), "stage_times": len(trace.stage_times),
                 "steps": len(trace.steps), "rounds": len(trace.rounds), "ledger": len(trace.ledger),
@@ -287,7 +298,7 @@ def test_bounded(model, turns, max_change, max_session, max_trace):
                  max_session=max_session, max_trace=max_trace)
 
     def enc(c):
-        return [c.path, len(c.before or b"") + len(c.after or b""), c.restorable, c.reason]
+        return [c.path, len(c.before or b"") + len(c.after or b""), c.restorable, c.reason, c.kind]
 
     for py, ln in zip(out.turns, lean, strict=True):
         assert ln["changes"] == [enc(c) for c in py.changes]

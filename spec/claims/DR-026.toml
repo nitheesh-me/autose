@@ -130,3 +130,11 @@ kind = "bound"
 scope = "model"
 reason = ""
 python = ["logic.persistence.SessionRecord.bounded", "logic.persistence._bound_changes"]
+
+[[claim]]
+id = "DR-026.c17"
+quote = 'A change past a cap keeps its path and its place in the history and loses its content, marked unrestorable with the reason — so a resumed session says "this file changed, and I can no longer put it back" rather than either lying about it'
+kind = "ux"
+scope = "model"
+reason = ""
+python = ["logic.persistence._bound_changes", "logic.common.changes.FileChange.kind"]

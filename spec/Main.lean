@@ -416,7 +416,8 @@ def eval (j : Json) : Except String Json := do
     let turns ← (← j.getObjValAs? (Array Json) "turns").toList.mapM fun t => do
       let sc := fun (c : Json) => do
         pure ({ path := ← (sessAt (α := String) c 0), size := ← (sessAt (α := Nat) c 1),
-                restorable := ← (sessAt (α := Bool) c 2), reason := ← (sessAt (α := String) c 3) } :
+                restorable := ← (sessAt (α := Bool) c 2), reason := ← (sessAt (α := String) c 3),
+                hasBefore := ← (sessAt (α := Bool) c 4), hasAfter := ← (sessAt (α := Bool) c 5) } :
               Session.Store.SChange)
       let ch ← (← t.getObjValAs? (Array Json) "changes").toList.mapM sc
       let un ← (← t.getObjValAs? (Array Json) "undone").toList.mapM sc
@@ -436,7 +437,7 @@ def eval (j : Json) : Except String Json := do
     let out := Session.Store.bounded (← j.getObjValAs? Nat "max_change")
       (← j.getObjValAs? Nat "max_session") (← j.getObjValAs? Nat "max_trace") turns
     let cj := fun (c : Session.Store.SChange) =>
-      Json.arr #[toJson c.path, toJson c.size, toJson c.restorable, toJson c.reason]
+      Json.arr #[toJson c.path, toJson c.size, toJson c.restorable, toJson c.reason, toJson c.kind]
     return Json.arr (out.toArray.map fun t => Json.mkObj [
       ("changes", Json.arr (t.changes.toArray.map cj)), ("undone", Json.arr (t.undone.toArray.map cj)),
       ("trace", match t.trace with
