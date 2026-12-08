@@ -271,9 +271,11 @@ def _writer(out: TextIO):
                     except Exception:
                         # An encoder fails before anything goes out (a cp1252
                         # pipe given an emoji), so this was not the last line:
-                        # the caller's error line still can be. A signal
-                        # (`SystemExit`, `KeyboardInterrupt`) may have cut the
-                        # line short instead, and nothing may follow that.
+                        # the caller's error line still can be. (A non-blocking
+                        # stdout can fail partway; the error line then follows
+                        # a cut line, where before there was only the cut
+                        # line.) A signal (`SystemExit`, `KeyboardInterrupt`)
+                        # may have cut the line short, and nothing follows that.
                         finished = False
                         raise
                     try:
