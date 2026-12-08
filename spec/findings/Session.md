@@ -208,10 +208,14 @@ too large to keep, past the file cap, or edited outside the file tools during it
 run also changed is left alone, with a reason naming it. The one-file refusal names a later
 change that can never be undone as such ("run 2 changed it afterwards, and that change cannot
 be undone: …"); it asks for the later change to be undone first only when no later change to
-the file is like that. DR-024 and DR-061 are amended (2026-12-08). Lean proves DR-061.c10
-(`AutoSE.Session.Journal.later_advice_can_be_followed`), the new DR-061.c11
-(`unrestorable_later_change_named`) and DR-024.c15 (`undo_passes_over_only_what_never_can_be_undone`,
-`undo_leaves_a_later_runs_file_alone`, `passed_over_names_later_files`); the old witness is
+the file is like that. DR-024, DR-061 and DR-040 are amended (2026-12-08). In
+`AutoSE.Session.Journal`, Lean proves DR-061.c10 (`later_advice_can_be_followed`,
+`later_advice_moves_closer`, `undo_possible_once_nothing_later`), the new DR-061.c11 and c12
+(`later_unrestorable_change_named`), DR-024.c15 (`undo_passes_over_only_what_never_can_be_undone`,
+`undo_leaves_a_later_runs_file_alone`, `passed_over_names_later_files`,
+`passed_over_names_every_later_file`, `cannot_undo_is_never_restored`,
+`undo_puts_back_what_it_could`) and DR-024.c16 (`undo_fallback_says_why_each_file_stays`, with
+the first and the last two of those). The old witness is
 `unrestorable_later_change_now_passed_over`, untagged. The record below is as found.
 
 - Claim: DR-061.c10, "("run 3 changed it afterwards; undo run 3's change to it first"), since

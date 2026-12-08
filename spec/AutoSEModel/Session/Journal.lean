@@ -1361,6 +1361,128 @@ theorem undo_fallback_says_why_each_file_stays (turns : List TurnR) (fs : FS) (u
       obtain ⟨w, hw, hmem⟩ := hs c (List.mem_reverse.mpr (List.mem_filter.mpr ⟨hc, by simp [hL]⟩))
       exact ⟨w, neverRestorable_ne_empty hw, List.mem_append_left _ hmem⟩
 
+/-- What `canUndo` means for undo itself, one way: a change it says no to is never put back by
+the one-file undo, whatever the file holds now. -/
+@[dr_claim "DR-024.c15" "DR-024.c16"]
+theorem cannot_undo_is_never_restored (turns : List TurnR) (j : Nat) (r : TurnR)
+    (c : FileChange) (hr : turns[j]? = some r) (hc : r.changes.find? (·.path == c.path) = some c)
+    (h : canUndo turns j c = false) (fs : FS) :
+    ∃ why, why ≠ "" ∧ undoFile turns j c.path fs = .skipped c.path why := by
+  cases hL : later turns j c.path with
+  | some l => exact ⟨l.text, l.text_ne_empty, by simp [undoFile, hr, hc, hL]⟩
+  | none =>
+    have hb := laterChange_none_blocker (later_none_iff.mp hL)
+    cases hn : neverRestorable c with
+    | none => unfold canUndo at h; rw [hn, hb] at h; cases h
+    | some w =>
+      refine ⟨w, neverRestorable_ne_empty hn, ?_⟩
+      rw [undoFile_eq turns j c.path fs r c hr hc hL, revertOne_never hn]
+
+theorem blocker_none_later {turns : List TurnR} {i m : Nat} {p : Path}
+    (hb : blocker turns i p = none) (him : i < m) :
+    blocker turns m p = none ∧ ∀ c', changeAt turns m p = some c' → neverRestorable c' = none := by
+  have hn := scanDown_none hb
+  refine ⟨scanDown_none_of (fun k h1 h2 => hn k (by omega) h2), fun c' hc' => ?_⟩
+  have := hn m (by omega) (changeAt_lt hc')
+  rw [hc'] at this
+  cases hw : neverRestorable c' with
+  | none => rfl
+  | some w => simp [hw] at this
+
+theorem revertLoop_restores : ∀ (cs : List FileChange) (fs : FS) (r : Report) (c : FileChange),
+    c ∈ cs → (cs.map (·.path)).Nodup → neverRestorable c = none → fs c.path = c.after →
+    c.path ∈ (revertLoop cs fs r).1.restored ∧ (revertLoop cs fs r).2 c.path = c.before
+  | [], _, _, _, hc, _, _, _ => by simp at hc
+  | x :: xs, fs, r, c, hc, hnd, hn, hcur => by
+    simp only [List.map_cons, List.nodup_cons, List.mem_map, not_exists, not_and] at hnd
+    obtain ⟨hx, hxs⟩ := hnd
+    rcases List.mem_cons.mp hc with rfl | hc
+    · obtain ⟨hres, hout⟩ := neverRestorable_none hn
+      have hok : revertOne c fs = .ok (fs.set c.path c.before) := by
+        simp [revertOne, hres, hout, hcur]
+      simp only [revertLoop, hok]
+      refine ⟨(revertLoop_mono xs _ _).1 _ (by simp), ?_⟩
+      rw [revertLoop_keeps xs _ _ c.path (fun y hy hyp => hx y hy hyp)]
+      simp [FS.set]
+    · have hne : x.path ≠ c.path := fun he => hx c hc he.symm
+      rcases hrv : revertOne x fs with why | fs'
+      · simp only [revertLoop, hrv]
+        exact revertLoop_restores xs fs _ c hc hxs hn hcur
+      · simp only [revertLoop, hrv]
+        obtain ⟨rfl, _, _⟩ := revertOne_ok hrv
+        exact revertLoop_restores xs _ _ c hc hxs hn
+          (by simp [FS.set, Ne.symm hne, hcur])
+
+/-- What `canUndo` means for undo itself, the other way (DR-024.c15, "a change it could put
+back"; c16, "never passes over a turn it could undo"): in the run the whole-run undo picks,
+every change `canUndo` says yes to is put back whenever the file still holds what the run
+wrote. A run records each file once. -/
+@[dr_claim "DR-024.c15" "DR-024.c16"]
+theorem undo_puts_back_what_it_could (turns : List TurnR) (fs : FS) (u : UndoLast)
+    (h : undoLast turns fs = some u)
+    (hnd : ((turns.getD u.turn {}).changes.map (·.path)).Nodup)
+    (c : FileChange) (hc : c ∈ (turns.getD u.turn {}).changes)
+    (hcu : canUndo turns u.turn c = true) (hcur : fs c.path = c.after) :
+    c.path ∈ u.report.restored ∧ u.fs c.path = c.before := by
+  unfold undoLast at h
+  cases ht : turnToUndo turns with
+  | none => rw [ht] at h; cases h
+  | some i =>
+    rw [ht] at h
+    simp only [Option.some.injEq] at h
+    subst h
+    simp only at hnd hc hcu ⊢
+    have hb : blocker turns i c.path = none := by
+      unfold canUndo at hcu; simp only [Bool.and_eq_true, Option.isNone_iff_eq_none] at hcu
+      exact hcu.2
+    have hn : neverRestorable c = none := by
+      unfold canUndo at hcu; simp only [Bool.and_eq_true, Option.isNone_iff_eq_none] at hcu
+      exact hcu.1
+    have hL : later turns i c.path = none := by
+      rw [later_none_iff]
+      cases hlc : laterChange turns i c.path with
+      | none => rfl
+      | some m =>
+        exfalso
+        obtain ⟨m', hm1, hml, hmf, _⟩ := scanDown_some hlc
+        have hh : holds turns c.path m' = true := by
+          by_cases hh : holds turns c.path m' = true
+          · exact hh
+          · simp [hh] at hmf
+        obtain ⟨c', hc'⟩ := changeAt_of_holds hh
+        obtain ⟨hbm, hnm⟩ := blocker_none_later (m := m') hb (by omega)
+        have hstuck : canUndo turns m' c' = false := by
+          rcases (undo_passes_over_only_what_never_can_be_undone turns i ht).2.2 with
+            ⟨_, hlater⟩ | ⟨hall, _⟩
+          · apply hlater m' (by omega) hml
+            unfold changeAt at hc'
+            cases hrm : turns[m']? with
+            | none => rw [hrm] at hc'; cases hc'
+            | some rm =>
+              rw [hrm] at hc'
+              have : turns.getD m' {} = rm := by simp [List.getD, hrm]
+              rw [this]; exact List.mem_of_find?_eq_some hc'
+          · have := hall i (undo_passes_over_only_what_never_can_be_undone turns i ht).1 c hc
+            rw [hcu] at this; cases this
+        have hp : c'.path = c.path := by
+          unfold changeAt at hc'
+          cases hrm : turns[m']? with
+          | none => rw [hrm] at hc'; cases hc'
+          | some rm => rw [hrm] at hc'; exact path_of_find hc'
+        unfold canUndo at hstuck
+        rw [hnm c' hc', hp, hbm] at hstuck
+        cases hstuck
+    have hmem : c ∈ ((turns.getD i {}).changes.filter
+        fun c => (later turns i c.path).isNone).reverse :=
+      List.mem_reverse.mpr (List.mem_filter.mpr ⟨hc, by simp [hL]⟩)
+    have hnd' : (((turns.getD i {}).changes.filter
+        fun c => (later turns i c.path).isNone).reverse.map (·.path)).Nodup := by
+      rw [List.map_reverse]
+      exact ((List.reverse_perm _).nodup_iff).mpr (hnd.sublist (List.filter_sublist.map _))
+    obtain ⟨h1, h2⟩ := revertLoop_restores _ fs {} c hmem hnd' hn hcur
+    simp only [revert, fromChanges]
+    exact ⟨h1, h2⟩
+
 /-- DR-061.c7: the whole-run undo picks a run that still has `changes`, so a run whose files
 were all undone one by one (its `changes` now empty) is passed over, and what it restores
 comes from that run's `changes` alone. -/

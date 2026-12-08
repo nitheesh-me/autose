@@ -80,7 +80,7 @@
     "functions_mirrored": 243,
     "mirrors_diff_tested": 262,
     "mirrors_total": 447,
-    "lean_theorems": 513,
+    "lean_theorems": 515,
     "sorry_free": true
   },
   "by_dr": {
@@ -2731,10 +2731,12 @@
         "logic.common.changes.never_restorable"
       ],
       "proved_by": [
+        "AutoSE.Session.Journal.cannot_undo_is_never_restored",
         "AutoSE.Session.Journal.passed_over_names_every_later_file",
         "AutoSE.Session.Journal.passed_over_names_later_files",
         "AutoSE.Session.Journal.undo_leaves_a_later_runs_file_alone",
-        "AutoSE.Session.Journal.undo_passes_over_only_what_never_can_be_undone"
+        "AutoSE.Session.Journal.undo_passes_over_only_what_never_can_be_undone",
+        "AutoSE.Session.Journal.undo_puts_back_what_it_could"
       ],
       "refuted_by": [],
       "reason": ""
@@ -2751,8 +2753,10 @@
         "logic.common.changes.never_restorable"
       ],
       "proved_by": [
+        "AutoSE.Session.Journal.cannot_undo_is_never_restored",
         "AutoSE.Session.Journal.undo_fallback_says_why_each_file_stays",
-        "AutoSE.Session.Journal.undo_passes_over_only_what_never_can_be_undone"
+        "AutoSE.Session.Journal.undo_passes_over_only_what_never_can_be_undone",
+        "AutoSE.Session.Journal.undo_puts_back_what_it_could"
       ],
       "refuted_by": [],
       "reason": ""

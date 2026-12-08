@@ -44,7 +44,7 @@ const TIPS = [
   },
   {
     title: "Review what changed before you trust it",
-    text: "The Changes tab shows a diff of every file this session changed. Undo puts the last run's files back, and the record keeps them, struck through.",
+    text: "The Changes tab shows a diff of every file this session changed. Undo puts back the last run it can, and the record keeps its files, struck through.",
   },
   {
     title: "Stop keeps what it produced. Reloading loses it",
@@ -1572,10 +1572,8 @@ const OUTCOME_REASONS = {
   cancelled: "Stopped before there was anything to show.",
   inference_failed:
     "A call to the model failed and the run could not continue. Anything it wrote before " +
-    "that is listed, with whether Undo can put it back.",
-  error:
-    "The run hit an error and could not continue. Anything it wrote before that is listed, " +
-    "with whether Undo can put it back.",
+    "that is listed.",
+  error: "The run hit an error and could not continue. Anything it wrote before that is listed.",
 };
 
 /* Finished cards are kept and reused: the conversation is redrawn on many

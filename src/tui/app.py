@@ -288,7 +288,6 @@ class App:
         else:
             self.console.print()
 
-
     def _undo_note(self, turn: Turn) -> str | None:
         """The hint under *turn*'s changes when /undo would not revert them (#102)."""
         if self.session is None:  # a bare App, as some tests build one

@@ -633,18 +633,22 @@ def undo_note(
 ) -> str | None:
     """The hint under run *index*'s changes when ``/undo`` would not revert them (#102).
 
-    None when it would. Otherwise every change of that run is one undo can
-    never put back, and ``/undo`` passes the run over, so the hint says so
-    and names the run ``/undo`` would go back to instead of inviting an undo
-    of a different run.
+    None when it would. When ``/undo`` passes the run over, every change of
+    it is one undo can never put back, so the hint says so and names the run
+    ``/undo`` would go back to instead of inviting an undo of a different run.
+    When ``/undo`` would revert the run but every change of it is one undo
+    can never put back (no run has anything undo could put back), the hint
+    says so too, rather than offer an undo that restores nothing.
     """
-    if undo_turn == index:
+    reasons = [never_restorable(change) for change in changes]
+    never = bool(changes) and all(reasons)
+    if undo_turn == index and not never:
         return None
-    why = next((reason for change in changes if (reason := never_restorable(change))), None)
+    why = next((reason for reason in reasons if reason), None)
     note = "  /diff to review — these cannot be undone"
     if why:
         note += f" ({why})"
-    if undo_turn is not None:
+    if undo_turn is not None and undo_turn != index:
         note += f"; /undo would go back to run {undo_turn + 1}"
     return note
 

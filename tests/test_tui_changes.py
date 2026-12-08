@@ -345,6 +345,21 @@ def test_a_run_whose_changes_cannot_be_undone_does_not_point_at_undo():
     assert undo_note(undoable, index=1, undo_turn=1) is None
     assert "/undo to put these back" in _render(changes_summary(undoable, undo_note=None))
 
+    # The run /undo would revert, when nothing anywhere can be put back: no undo offered.
+    assert undo_note(stuck, index=0, undo_turn=0) == f"  /diff to review — these cannot be undone ({why})"
+
+
+def test_changes_lists_every_run_but_says_which_run_undo_reverts(app, monkeypatch):
+    """#102: /changes spans every run, and /undo reverts one of them; the hint says which."""
+    monkeypatch.setattr(type(app.session), "undo_turn", property(lambda self: 0))
+    monkeypatch.setattr("tui.commands._session_changes", lambda app: (FileChange(path="a.txt"),))
+
+    dispatch(app, "/changes")
+
+    output = " ".join(app.console.file.getvalue().split())
+    assert "/undo puts back what it can of run 1's changes" in output
+    assert "/undo to put these back" not in output
+
 
 # -- the approval panel for a gated edit ----------------------------------------
 

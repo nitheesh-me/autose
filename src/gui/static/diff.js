@@ -6,8 +6,8 @@
  * - Every file's diff on the right under a sticky head, with old and new line
  *   numbers, the hunks' gaps shown as "N lines unchanged", unified or side by
  *   side. Long files start folded.
- * - Any run with changes can be picked; Undo is offered for the latest one,
- *   which is what the undo endpoint puts back. Each file's head also offers
+ * - Any run with changes can be picked; Undo is offered for the one the undo
+ *   endpoint puts back (`undo_turn`, #102). Each file's head also offers
  *   "Undo this file" (DR-061); a file undone that way stays listed, struck
  *   through, after the run's other files.
  * - Keys while it is open: j / k (or ↓ / ↑) next and previous file, s for
