@@ -29,7 +29,6 @@ from tui.render import (
     changes_summary,
     diff_panel,
     revert_report,
-    undo_note,
 )
 
 _MODEL = ModelInfo(name="gemma4:12b", context_length=262144, supports_tools=True)
@@ -331,6 +330,8 @@ def test_undo_says_which_newer_runs_it_passed_over_and_which_run_it_undid(app, m
 def test_a_run_whose_changes_cannot_be_undone_does_not_point_at_undo():
     """#102: /undo passes over a run whose changes can never be put back, so the
     hint under that run must not invite an undo; it names the run /undo would revert."""
+    from tui.render import undo_note
+
     why = "it is larger than the 2048 KiB AutoSE keeps for undo"
     stuck = (FileChange(path="build.log", restorable=False, reason=why),)
     note = undo_note(stuck, index=1, undo_turn=0)
