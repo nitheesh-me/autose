@@ -180,6 +180,8 @@ class ActivityIndicator:
             # Blank lines before a tool call are not text anyone could read
             # as an answer, so they do not make it "the text above".
             self._round_text = self._round_text or bool(text.strip())
+            # Open even when the row holds only indentation: the notice
+            # must start at column 0, and a row of spaces reads as blank.
             self._line_open = not text.endswith("\n")
 
     def finish_turn(self) -> None:
