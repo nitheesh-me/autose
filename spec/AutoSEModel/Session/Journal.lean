@@ -502,8 +502,10 @@ theorem lookup_append_new {l : List (Path × Content)} {p : Path} {b : Content}
 already at its cap is recorded with no content held and marked not restorable; a later write
 leaves it so, unless it is a held write that puts the file back to what it held before the
 turn, which leaves no change at all (DR-024.c5, as within the cap); and any undo of the journal
-skips it, so undo never calls itself complete. `horig` holds of every journal `record` builds
-(an origin is kept only while its change is). -/
+skips it, so undo never calls itself complete. `horig` (no stale origin for the path) holds of
+every journal `record` builds, by inspection rather than by a proved invariant: an origin is
+added and removed together with its change, `revert` never removes an unrestorable change, and
+`fromChanges` starts with none. -/
 theorem past_file_cap_change (j : Journal) (p : Path) (b a : Content)
     (ok : Bool) (hnew : j.find? p = none) (horig : j.pastCapOrigin.lookup p = none)
     (hcap : j.changes.length ≥ j.maxFiles) (hchange : (b == a && ok) = false) :
