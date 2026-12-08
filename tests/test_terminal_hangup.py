@@ -21,7 +21,7 @@ import pytest
 pty = pytest.importorskip("pty")
 
 SRC = Path(__file__).resolve().parents[1] / "src"
-PROMPT = b"ctrl-d exits"
+PROMPT = "›".encode()  # the app's prompt glyph, printed just before input()
 WITHIN_SECONDS = 10.0
 
 
@@ -66,6 +66,29 @@ def _read_until_prompt(master: int, seconds: float = 30.0) -> None:
         seen += chunk
 
 
+def _wait_for_line_editor(master: int, seconds: float = 10.0) -> None:
+    """Wait until readline has the terminal (canonical mode off).
+
+    The prompt glyph is printed just before `input()`; readline sets the
+    terminal up after it. A ctrl-d or a signal sent in between races that set-up,
+    so the tests wait for it. There is no event to wait on, only the mode: check
+    it each time the app writes, or every 50 ms, until the deadline.
+    """
+    import termios
+    import time
+
+    deadline = time.monotonic() + seconds
+    while termios.tcgetattr(master)[3] & termios.ICANON:
+        left = deadline - time.monotonic()
+        assert left > 0, f"readline did not take the terminal within {seconds} s"
+        ready, _, _ = select.select([master], [], [], min(left, 0.05))
+        if ready:
+            try:
+                os.read(master, 4096)
+            except OSError:
+                return
+
+
 def _status_within(pid: int, seconds: float) -> int | None:
     """The child's wait status, or None if it is still running after *seconds*."""
     result: list[int] = []
@@ -88,6 +111,7 @@ def app(tmp_path):
     pid, master = _start_app(tmp_path)
     try:
         _read_until_prompt(master)
+        _wait_for_line_editor(master)
         yield pid, master
     finally:
         try:
@@ -169,6 +193,8 @@ def test_a_slow_call_on_a_live_terminal_still_restores_it():
             if child.poll() is None:
                 child.kill()
                 child.wait()
+            if child.stdout is not None:
+                child.stdout.close()
         lflag = termios.tcgetattr(slave)[3]
         assert lflag & termios.ECHO, "the terminal was left without echo"
         assert lflag & termios.ICANON, "the terminal was left in cbreak mode"
