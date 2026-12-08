@@ -1444,6 +1444,22 @@ def test_a_reply_discarded_before_any_text_does_not_point_above(tmp_path):
     assert shown.index("discarded") < shown.index("Use a loop.")
 
 
+def test_a_retry_inside_a_stage_keeps_the_stage_s_name():
+    """#110 review: in a staged run the indicator still names the stage after a retry, and
+    the retried stage's draft keeps the stage's label."""
+    console = _console()
+    indicator = ActivityIndicator(console)
+    indicator.start()
+    indicator.emit(Event("workflow_started", data={"tier": "craft", "stages": ["plan"]}))
+    indicator.emit(Event("stage_started", "planning", {"stage": "plan", "title": "Plan"}))
+    indicator.emit(Event("stage_output_delta", "a draft"))
+    indicator.emit(Event("tool_call_malformed", "XML syntax error", {"attempt": 1}))
+    indicator.emit(Event("stage_output_delta", "another draft"))
+    assert indicator._state == "planning"
+    assert indicator.thoughts[-1][0] == "planning — draft"
+    assert "the model's reply was discarded" in console.file.getvalue()
+
+
 def test_the_notice_ends_a_cut_off_line_before_anything_else_is_printed():
     """#110 review: the cut-off line is ended before the thought summary or the notice, and
     a line printed since (a tool line) has already ended it, so no blank line is added."""

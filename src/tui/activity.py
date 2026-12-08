@@ -385,12 +385,13 @@ class ActivityIndicator:
             self._print_above(line)
         self._round_text = False
         self._line_open = False
-        # The retry is a new wait: bring the indicator back until it answers.
-        self._answering = False
-        self._show("asking again")
-        self._state = "asking again"
-        self._detail = ""
-        self._refresh()
+        if self._answering:
+            # The answer had begun, so the indicator was gone; the retry is a
+            # new wait, so bring it back until the retry's first text. Left
+            # alone otherwise: in a staged run it still names the stage.
+            self._answering = False
+            self._detail = ""
+            self._show("asking again")
 
     def _on_agent_cancelled(self, event: Event) -> None:
         # DR-030: the stop the user asked for actually landed. Worth a line of
