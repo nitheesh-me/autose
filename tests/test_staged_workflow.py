@@ -975,7 +975,7 @@ def _replanned_after_execute_wrote(tmp_path, *decisions, **request_fields):
 
 
 def test_a_stop_at_a_re_plan_review_names_the_files_already_changed(tmp_path):
-    """DR-045.c10 (#37): after a loopback, Execute has written; the stop says so."""
+    """DR-045.c10 (#37), c17: after a loopback, Execute has written; the stop says so."""
     from logic.workflows.review import PlanDecision
 
     outcome, _ = _replanned_after_execute_wrote(
