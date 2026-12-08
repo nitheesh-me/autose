@@ -244,6 +244,138 @@ def test_an_unexpected_error_in_the_turn_still_ends_the_stream(endpoint, tmp_pat
     }
 
 
+def _ending(tmp_path, monkeypatch, *, run=None, close=None, result=None, raises=None):
+    """Run headless with `Session.run`, `Session.close` or `_result` replaced;
+    return the exit code (or the exception raised again) and the line types."""
+    from logic.session import Session
+    from tui import headless as headless_module
+
+    if run is not None:
+        monkeypatch.setattr(Session, "run", run)
+    if close is not None:
+        original = Session.close
+
+        def closing(self):
+            original(self)
+            close()
+
+        monkeypatch.setattr(Session, "close", closing)
+    if result is not None:
+        monkeypatch.setattr(headless_module, "_result", result)
+    stream = io.StringIO()
+    if raises is None:
+        outcome = run_headless("do the thing", workspace=tmp_path, stream=stream, tier="spark")
+    else:
+        with pytest.raises(raises) as caught:
+            run_headless("do the thing", workspace=tmp_path, stream=stream, tier="spark")
+        outcome = caught.value
+    lines = [json.loads(line) for line in stream.getvalue().splitlines() if line.strip()]
+    return outcome, lines
+
+
+def _terminal_count(lines):
+    return sum(line["type"] in ("result", "error") for line in lines)
+
+
+def test_a_kill_while_the_session_closes_still_ends_the_stream(endpoint, tmp_path, monkeypatch):
+    """DR-027, #34: a second SIGTERM while background commands are being stopped
+    is still an ordinary exit, and the stream still gets its one error line."""
+    import signal
+
+    endpoint["model"] = ScriptedChatModel([answer("done")])
+    outcome, lines = _ending(tmp_path, monkeypatch, raises=SystemExit,
+                             close=lambda: signal.raise_signal(signal.SIGTERM))
+    assert outcome.code == 128 + signal.SIGTERM
+    assert _terminal_count(lines) == 1
+    assert _final(lines)["kind"] == "terminated"
+    assert signal.getsignal(signal.SIGTERM) is signal.SIG_DFL
+
+
+def test_ctrl_c_while_the_session_closes_still_ends_the_stream(endpoint, tmp_path, monkeypatch):
+    """DR-027, #34: an abort (a second ctrl-c) during close ends with the
+    `interrupted` error line and exit 1, as one during the turn does."""
+    endpoint["model"] = ScriptedChatModel([answer("done")])
+
+    def abort():
+        raise KeyboardInterrupt
+
+    code, lines = _ending(tmp_path, monkeypatch, close=abort)
+    assert code == EXIT_INCOMPLETE
+    assert _terminal_count(lines) == 1
+    assert _final(lines)["kind"] == "interrupted"
+
+
+def test_close_failing_after_a_failed_turn_keeps_the_turn_s_error(endpoint, tmp_path, monkeypatch):
+    """DR-027, #34: one terminal line, and it is about the first thing that went
+    wrong; the later one is still raised so its traceback is not lost."""
+    from logic.errors import InferenceTimeoutError
+
+    def unreachable(self, prompt, *, tier=None):
+        raise InferenceTimeoutError("could not reach the inference backend")
+
+    def broken():
+        raise OSError("close failed")
+
+    _, lines = _ending(tmp_path, monkeypatch, run=unreachable, close=broken, raises=OSError)
+    assert _terminal_count(lines) == 1
+    assert _final(lines)["kind"] == "InferenceTimeoutError"
+
+
+def test_an_exception_with_a_hostile_str_still_ends_the_stream(endpoint, tmp_path, monkeypatch):
+    """DR-027, #34: `str(exc)` is the exception's own code and may raise."""
+
+    class Hostile(Exception):
+        def __str__(self):
+            raise ValueError("no")
+
+    def broken(self, prompt, *, tier=None):
+        raise Hostile
+
+    _, lines = _ending(tmp_path, monkeypatch, run=broken, raises=Hostile)
+    assert _final(lines) == {"type": "error", "error": "Hostile", "kind": "Hostile"}
+
+
+def test_a_base_exception_in_the_turn_still_ends_the_stream(endpoint, tmp_path, monkeypatch):
+    """DR-027, #34: not only `Exception`s: a GeneratorExit gets its line too."""
+
+    def broken(self, prompt, *, tier=None):
+        raise GeneratorExit
+
+    _, lines = _ending(tmp_path, monkeypatch, run=broken, raises=GeneratorExit)
+    assert _terminal_count(lines) == 1
+    assert _final(lines)["kind"] == "GeneratorExit"
+
+
+def test_building_the_result_line_failing_still_ends_the_stream(endpoint, tmp_path, monkeypatch):
+    """DR-027, #34: if the result line cannot be built, the error line takes its place."""
+
+    def broken(turn, session):
+        raise RuntimeError("no result")
+
+    endpoint["model"] = ScriptedChatModel([answer("done")])
+    _, lines = _ending(tmp_path, monkeypatch, result=broken, raises=RuntimeError)
+    assert _terminal_count(lines) == 1
+    assert _final(lines) == {"type": "error", "error": "no result", "kind": "RuntimeError"}
+
+
+def test_an_unexpected_error_starting_the_session_still_ends_the_stream(
+    endpoint, tmp_path, monkeypatch
+):
+    """DR-027, #34: a stream that has started ends with its error line even
+    when the session could not be built for a reason that is not AutoSE's."""
+    from logic.session import Session
+
+    def broken(*args, **kwargs):
+        raise RuntimeError("setup broke")
+
+    monkeypatch.setattr(Session, "from_setup", staticmethod(broken))
+    stream = io.StringIO()
+    with pytest.raises(RuntimeError):
+        run_headless("do the thing", workspace=tmp_path, stream=stream, tier="spark")
+    lines = [json.loads(line) for line in stream.getvalue().splitlines() if line.strip()]
+    assert [line["type"] for line in lines] == ["started", "error"]
+
+
 def test_resuming_a_session_that_does_not_exist_is_an_error(endpoint, tmp_path):
     code, lines = _run(endpoint, tmp_path, [answer("done")], resume="nope")
 

@@ -134,53 +134,78 @@ def run_headless(
             resume=record,
         )
     except AutoSEError as exc:
-        write({"type": "error", "error": str(exc), "kind": type(exc).__name__})
+        write({"type": "error", "error": _text(exc), "kind": type(exc).__name__}, last=True)
         return EXIT_CONFIGURATION
+    except Exception as exc:  # reported, then raised again
+        # DR-027: a stream that started ends with its one terminal line (#34).
+        write({"type": "error", "error": _text(exc), "kind": type(exc).__name__}, last=True)
+        raise
 
-    failure: dict[str, str] | None
-    # Raised again once the stream is closed with its error line: the shell
-    # still sees a signal's exit status, and an unexpected error its traceback.
+    turn = None
+    failure: dict[str, str] | None = None
+    # Raised again once the stream has its error line: the shell still sees a
+    # signal's exit status, and an unexpected error its traceback.
     reraise: BaseException | None = None
-    try:
-        # DR-030: with no caps to stop it, a piped run needs an ordered
-        # shutdown too — SIGINT asks the turn to stop and still emits a proper
-        # `result` line (with `stop_reason: cancelled` and whatever was
-        # changed), so a script can act on a stopped run instead of parsing a
-        # broken stream. A second SIGINT falls through to the abort below.
-        # DR-062: a `kill` still reaches the `finally` that stops what it started.
-        with stop_on_interrupt(session.request_stop), exit_cleanly_on_termination():
+    # DR-030: with no caps to stop it, a piped run needs an ordered shutdown
+    # too — SIGINT asks the turn to stop and still emits a proper `result` line
+    # (with `stop_reason: cancelled` and whatever was changed), so a script can
+    # act on a stopped run instead of parsing a broken stream. A second SIGINT
+    # aborts. DR-062: a `kill` (SIGTERM, SIGHUP) is an ordinary exit that still
+    # stops what the run started. Both stay in force until the last line is
+    # written: a second ctrl-c or kill while background commands are being
+    # stopped must not cut the stream short either (DR-027, #34).
+    with stop_on_interrupt(session.request_stop), exit_cleanly_on_termination():
+        try:
             turn = session.run(prompt, tier=tier)
-    except AutoSEError as exc:
-        failure = {"type": "error", "error": str(exc), "kind": type(exc).__name__}
-    except KeyboardInterrupt:
-        failure = {"type": "error", "error": "interrupted", "kind": "interrupted"}
-    except SystemExit as exc:
-        # DR-027: exactly one terminal line, however the run ends. A SIGTERM or
-        # SIGHUP arrives here as SystemExit(128 + signum) (#34).
-        failure = {"type": "error", "error": _ended_by(exc), "kind": "terminated"}
-        reraise = exc
-    except Exception as exc:  # noqa: BLE001 - reported, then raised again
-        failure = {
-            "type": "error",
-            "error": str(exc) or type(exc).__name__,
-            "kind": type(exc).__name__,
-        }
-        reraise = exc
-    else:
-        failure = None
-    finally:
-        # DR-062: one prompt, one process: nothing it started is left behind.
-        # Before the last line, which is the result or the error: stopping
-        # emits `process_exited` events of its own.
-        session.close()
+        except BaseException as exc:  # noqa: BLE001 - every ending gets its line
+            failure, reraise = _failure(exc)
+        try:
+            # DR-062: one prompt, one process: nothing it started is left
+            # behind. Before the last line, which is the result or the error:
+            # stopping emits `process_exited` events of its own.
+            session.close()
+        except BaseException as late:  # noqa: BLE001 - as above
+            late_failure, late_reraise = _failure(late)
+            failure = failure or late_failure
+            reraise = reraise or late_reraise
+        if failure is None:
+            try:
+                write(_result(turn, session), last=True)
+            except BaseException as exc:  # noqa: BLE001 - as above
+                failure, reraise = _failure(exc)
+        if failure is not None:
+            write(failure, last=True)
 
-    if failure is not None:
-        write(failure, last=True)
-        if reraise is not None:
-            raise reraise
+    if reraise is not None:
+        raise reraise
+    if failure is not None or turn is None:
         return EXIT_INCOMPLETE
-    write(_result(turn, session), last=True)
     return EXIT_OK if turn.succeeded else EXIT_INCOMPLETE
+
+
+def _failure(exc: BaseException) -> tuple[dict[str, str], BaseException | None]:
+    """The terminal `error` line for how the run ended, and what to raise again.
+
+    AutoSE's own errors and a second ctrl-c end the run with exit 1, as before.
+    A signal (SIGTERM, SIGHUP: ``SystemExit``) and anything unexpected are
+    raised again once the line is written, so the exit status and the
+    traceback are what they would have been (DR-027, #34).
+    """
+    if isinstance(exc, AutoSEError):
+        return {"type": "error", "error": _text(exc), "kind": type(exc).__name__}, None
+    if isinstance(exc, KeyboardInterrupt):
+        return {"type": "error", "error": "interrupted", "kind": "interrupted"}, None
+    if isinstance(exc, SystemExit):
+        return {"type": "error", "error": _ended_by(exc), "kind": "terminated"}, exc
+    return {"type": "error", "error": _text(exc), "kind": type(exc).__name__}, exc
+
+
+def _text(exc: BaseException) -> str:
+    """``str(exc)``, which is the exception's own code and may itself raise."""
+    try:
+        return str(exc) or type(exc).__name__
+    except Exception:  # noqa: BLE001 - a hostile __str__ must not end the stream
+        return type(exc).__name__
 
 
 def _ended_by(exc: SystemExit) -> str:

@@ -945,7 +945,7 @@ def test_providers_headless(model, monkeypatch, tmp_path, end):
     try:
         code = headless_module.run_headless("q", workspace=tmp_path, stream=out)
     except http.client.IncompleteRead:
-        code = 1  # an uncaught exception: the interpreter exits 1 with a traceback
+        code = 1  # reported, then raised again: the interpreter exits 1 with a traceback
     lines = [json.loads(line) for line in out.getvalue().splitlines()]
     last = lines[-1]["type"] if lines and lines[-1]["type"] in ("result", "error") else None
     assert model("providers_headless", end=end) == {

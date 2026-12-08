@@ -2,8 +2,8 @@
 The non-interactive JSON adapter (`src/tui/headless.py`, DR-027), at the level of its control
 flow: which lines it writes and the exit code it returns, for each way a run can end. How the turn
 ended is the oracle; `systemExit` is the `SystemExit` that `exit_cleanly_on_termination` raises on
-SIGTERM/SIGHUP (DR-062), and `otherException` any exception that is neither an `AutoSEError` nor a
-`KeyboardInterrupt`. `none` as the exit code means the exception propagates out of
+SIGTERM/SIGHUP (DR-062), and `otherException` any other exception (since #34 the turn's `except`
+catches `BaseException`). `none` as the exit code means the exception propagates out of
 `run_headless`; since #34 it is raised again after the `error` line is written.
 -/
 import AutoSEModel.Trace
@@ -32,10 +32,40 @@ structure World where
   ready : Bool := true
   resumeMissing : Bool := false
   sessionFails : Bool := false
+  /-- `Session.from_setup` raised something that is not an `AutoSEError` (since #34: reported,
+  then raised again). -/
+  setupForeign : Bool := false
   /-- Events the turn emitted (each one `event` line). -/
   events : Nat := 0
   ending : RunEnd := .turn true
+  /-- What `session.close()` raised, if anything: a second ctrl-c, a SIGTERM or SIGHUP while
+  background commands are stopped, or an error (`.turn _` is read as nothing raised). -/
+  closeEnding : Option RunEnd := none
+  /-- Building or writing the `result` line raised (since #34: reported, then raised again). -/
+  resultFails : Bool := false
   deriving Repr
+
+/-- The exit status a failure gives; `none` when the exception is raised again (`_failure`). -/
+def endCode : RunEnd → Option Nat
+  | .turn s => some (if s then 0 else 1)
+  | .autoseError | .keyboardInterrupt => some 1
+  | .systemExit | .otherException => none
+
+/-- An exception, not a finished turn. -/
+def RunEnd.raised : RunEnd → Bool
+  | .turn _ => false
+  | _ => true
+
+/-- The last line and the exit, from how the turn ended and what `close()` raised. The first
+failure names the error line; any exception that is raised again (`none`) still is. -/
+def finish (e : RunEnd) (late : Option RunEnd) (resultFails : Bool) : Line × Option Nat :=
+  let late := late.filter RunEnd.raised
+  match e, late with
+  | .turn _, some l => (.error, endCode l)
+  | .turn s, none => if resultFails then (.error, none) else (.result, some (if s then 0 else 1))
+  | e, late =>
+    (.error, if (endCode e).isNone || (late.bind endCode).isNone && late.isSome then none
+             else endCode e)
 
 /-- `run_headless`: the lines written, and the exit code. -/
 @[py_mirror "tui.headless.run_headless"]
@@ -45,28 +75,49 @@ def run (w : World) : List Line × Option Nat :=
   else if !w.ready then ([.started, .error], some 1)
   else if w.resumeMissing then ([.started, .error], some 2)
   else if w.sessionFails then ([.started, .error], some 2)
+  else if w.setupForeign then ([.started, .error], none)
   else
-    let body := .started :: List.replicate w.events .event
-    match w.ending with
-    | .turn s => (body ++ [.result], some (if s then 0 else 1))
-    | .autoseError | .keyboardInterrupt => (body ++ [.error], some 1)
-    | .systemExit | .otherException => (body ++ [.error], none)
+    let r := finish w.ending w.closeEnding w.resultFails
+    (.started :: List.replicate w.events .event ++ [r.1], r.2)
 
 def terminals (ls : List Line) : Nat := (ls.filter Line.terminal).length
+
+theorem finish_terminal (e : RunEnd) (late : Option RunEnd) (rf : Bool) :
+    (finish e late rf).1.terminal = true := by
+  unfold finish
+  dsimp only
+  split
+  · rfl
+  · split <;> rfl
+  · rfl
 
 theorem getLast?_cons_concat (a b : Line) (l : List Line) : (a :: (l ++ [b])).getLast? = some b := by
   rw [← List.cons_append, List.getLast?_concat]
 
-/-- DR-027: "exactly one terminal `result` or `error`". Fixed by nitheesh-me/autose#34: however
-the run ends (a result, an `AutoSEError`, ctrl-c, a SIGTERM or SIGHUP, any other exception, or
-before the turn starts), the stream has exactly one terminal line, and it is the last line. -/
+/-- DR-027: "exactly one terminal `result` or `error`". Fixed by nitheesh-me/autose#34: for every
+ending the model has (before the turn, as the session is built, the turn's result or any
+exception from it, anything `close()` raises afterwards, and the result line failing), the stream
+has exactly one terminal line, and it is the last line. Not modelled: a signal before the turn's
+handlers are installed, or while the last line itself is being written, which ends the process as
+it always did. -/
 @[dr_claim "DR-027.c1"]
 theorem one_terminal_line (w : World) :
     terminals (run w).1 = 1 ∧ ((run w).1.getLast?.map Line.terminal) = some true := by
   unfold run terminals
   repeat' split
-  all_goals simp [List.filter_append, List.filter_cons, Line.terminal, List.filter_replicate,
-    getLast?_cons_concat]
+  all_goals first
+    | (simp [List.filter_append, List.filter_cons, Line.terminal, getLast?_cons_concat]; done)
+    | skip
+  have ht := finish_terminal w.ending w.closeEnding w.resultFails
+  generalize finish w.ending w.closeEnding w.resultFails = r at *
+  obtain ⟨l, c⟩ := r
+  cases l <;> simp_all [List.filter_append, List.filter_cons, Line.terminal, getLast?_cons_concat]
+
+/-- A second SIGTERM while `close()` stops background commands, after a turn that finished: the
+stream still ends with an `error` line, and the exit propagates. -/
+theorem kill_during_close_ends_with_error :
+    run { events := 2, closeEnding := some .systemExit } = ([.started, .event, .event, .error], none) := by
+  decide
 
 /-- The #34 witness, now: a SIGTERM during the turn ends the stream with its `error` line, and the
 exit propagates (`none`), so the shell still sees the signal's status. -/
@@ -79,14 +130,16 @@ when AutoSE could not be configured or started. -/
 @[dr_claim "DR-027.c3"]
 theorem exit_codes (w : World) :
     (w.promptEmpty = false → w.configError = false → w.ready = true → w.resumeMissing = false →
-      w.sessionFails = false → ∀ s, w.ending = .turn s → (run w).2 = some (if s then 0 else 1)) ∧
+      w.sessionFails = false → w.setupForeign = false → w.closeEnding = none →
+      w.resultFails = false → ∀ s, w.ending = .turn s → (run w).2 = some (if s then 0 else 1)) ∧
     (w.promptEmpty = false → w.configError = false → w.ready = false → (run w).2 = some 1) ∧
     (w.promptEmpty = false → w.configError = false → w.ready = true → w.resumeMissing = false →
-      w.sessionFails = false → w.ending = .autoseError → (run w).2 = some 1) ∧
+      w.sessionFails = false → w.setupForeign = false → w.closeEnding = none →
+      w.ending = .autoseError → (run w).2 = some 1) ∧
     (w.configError = true → (run w).2 = some 2) ∧
     (w.promptEmpty = false → w.configError = false → w.ready = true → w.resumeMissing = false →
       w.sessionFails = true → (run w).2 = some 2) := by
-  refine ⟨?_, ?_, ?_, ?_, ?_⟩ <;> intros <;> simp_all [run]
+  refine ⟨?_, ?_, ?_, ?_, ?_⟩ <;> intros <;> simp_all [run, finish, endCode]
 
 /-! ### The approval gate an unattended run gets -/
 
