@@ -1,11 +1,11 @@
 {
   "summary": {
-    "claims": 624,
-    "in_scope": 539,
+    "claims": 626,
+    "in_scope": 541,
     "by_status": {
       "out-of-scope": 85,
-      "proved": 458,
-      "refuted": 60,
+      "proved": 461,
+      "refuted": 59,
       "unmodelled": 21
     },
     "settled_pct": 96.1,
@@ -76,11 +76,11 @@
       "tui.headless",
       "tui.interrupt"
     ],
-    "functions_in_modelled_modules": 612,
-    "functions_mirrored": 241,
-    "mirrors_diff_tested": 255,
-    "mirrors_total": 442,
-    "lean_theorems": 506,
+    "functions_in_modelled_modules": 613,
+    "functions_mirrored": 242,
+    "mirrors_diff_tested": 261,
+    "mirrors_total": 446,
+    "lean_theorems": 510,
     "sorry_free": true
   },
   "by_dr": {
@@ -178,7 +178,7 @@
       "unmodelled": 1
     },
     "DR-024": {
-      "proved": 13,
+      "proved": 14,
       "refuted": 1
     },
     "DR-025": {
@@ -321,8 +321,7 @@
       "out-of-scope": 5
     },
     "DR-061": {
-      "proved": 9,
-      "refuted": 1
+      "proved": 11
     },
     "DR-062": {
       "proved": 13,
@@ -2660,7 +2659,7 @@
       "quote": "Undo is not a general history: it reverts the most recent turn that wrote, not an arbitrary point.",
       "python": [
         "logic.session.Session.undo_last_change",
-        "logic.session.Session._last_changing_turn"
+        "logic.session.Session._turn_to_undo"
       ],
       "proved_by": [
         "AutoSE.Outcome.undo_targets_most_recent_writer"
@@ -2714,6 +2713,27 @@
       ],
       "proved_by": [
         "AutoSE.Outcome.raised_run_recorded_as_failure"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-024.c15",
+      "dr": "DR-024",
+      "kind": "liveness",
+      "status": "proved",
+      "quote": "`/undo` reverts the most recent turn that still holds a change it could put back, and passes over the newer turns that hold only changes it never can, naming their files and why. A change also never can be put back when a newer turn holds such a change to the same file. A file a passed-over turn also changed is left alone, with a reason naming that turn, since putting it back would throw that turn's change away.",
+      "python": [
+        "logic.session.Session.undo_last_change",
+        "logic.session.Session._turn_to_undo",
+        "logic.session.Session._passed_over",
+        "logic.session.Session._blocker",
+        "logic.common.changes.never_restorable"
+      ],
+      "proved_by": [
+        "AutoSE.Session.Journal.passed_over_names_later_files",
+        "AutoSE.Session.Journal.undo_leaves_a_later_runs_file_alone",
+        "AutoSE.Session.Journal.undo_passes_over_only_what_never_can_be_undone"
       ],
       "refuted_by": [],
       "reason": ""
@@ -7422,7 +7442,7 @@
       "quote": "The whole-run undo reverts `changes`, so it passes a file already undone this way by; a run whose files have all been undone one by one is no longer the one it undoes.",
       "python": [
         "logic.session.Session.undo_last_change",
-        "logic.session.Session._last_changing_turn"
+        "logic.session.Session._turn_to_undo"
       ],
       "proved_by": [
         "AutoSE.Session.Journal.whole_undo_passes_undone"
@@ -7467,21 +7487,37 @@
       "id": "DR-061.c10",
       "dr": "DR-061",
       "kind": "liveness",
-      "status": "refuted",
+      "status": "proved",
       "quote": "(\"run 3 changed it afterwards; undo run 3's change to it first\"), since undoing that change first is what makes this one possible",
       "python": [
         "logic.session.Session.undo_file",
         "logic.session.Session._later_change",
-        "logic.session.Session.undo_last_change",
-        "logic.session.Session._last_changing_turn"
+        "logic.session.Session._later_reason",
+        "logic.session.Session._blocker",
+        "logic.common.changes.never_restorable"
       ],
-      "proved_by": [],
-      "refuted_by": [
-        {
-          "decl": "AutoSE.Session.Journal.unrestorable_later_change_blocks_forever",
-          "issue": 102
-        }
+      "proved_by": [
+        "AutoSE.Session.Journal.later_advice_can_be_followed"
       ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-061.c11",
+      "dr": "DR-061",
+      "kind": "ux",
+      "status": "proved",
+      "quote": "When a later run's change to the file can never be undone (it is too large to keep, past the file cap, or changed outside the file tools during its run), the reason says so and names that run",
+      "python": [
+        "logic.session.Session.undo_file",
+        "logic.session.Session._later_reason",
+        "logic.session.Session._blocker",
+        "logic.common.changes.never_restorable"
+      ],
+      "proved_by": [
+        "AutoSE.Session.Journal.unrestorable_later_change_named"
+      ],
+      "refuted_by": [],
       "reason": ""
     },
     {
@@ -11400,6 +11436,13 @@
       "lean": []
     },
     {
+      "python": "logic.common.changes.never_restorable",
+      "status": "mirrored+diff-tested",
+      "lean": [
+        "AutoSE.Session.Journal.neverRestorable"
+      ]
+    },
+    {
       "python": "logic.common.changes.track_changes",
       "status": "mirrored+diff-tested",
       "lean": [
@@ -13237,7 +13280,7 @@
     },
     {
       "python": "logic.session.Session.undo_last_change",
-      "status": "mirrored",
+      "status": "mirrored+diff-tested",
       "lean": [
         "AutoSE.Session.Journal.undoLast"
       ]
@@ -14905,20 +14948,19 @@
       "status": "mirrored+diff-tested"
     },
     {
+      "python": "logic.session.Session._blocker",
+      "lean": [
+        "AutoSE.Session.Journal.blocker"
+      ],
+      "status": "mirrored+diff-tested"
+    },
+    {
       "python": "logic.session.Session._explicit_window",
       "lean": [
         "AutoSE.Context.Window.explicitWindow",
         "AutoSE.Providers.Session.explicitWindow"
       ],
       "status": "mirrored+diff-tested"
-    },
-    {
-      "python": "logic.session.Session._last_changing_turn",
-      "lean": [
-        "AutoSE.Outcome.lastChanging",
-        "AutoSE.Session.Journal.lastChanging"
-      ],
-      "status": "mirrored"
     },
     {
       "python": "logic.session.Session._later_change",
@@ -14928,9 +14970,23 @@
       "status": "mirrored+diff-tested"
     },
     {
+      "python": "logic.session.Session._later_reason",
+      "lean": [
+        "AutoSE.Session.Journal.later"
+      ],
+      "status": "mirrored+diff-tested"
+    },
+    {
       "python": "logic.session.Session._loaded_window",
       "lean": [
         "AutoSE.Context.Window.matchLoaded"
+      ],
+      "status": "mirrored+diff-tested"
+    },
+    {
+      "python": "logic.session.Session._passed_over",
+      "lean": [
+        "AutoSE.Session.Journal.passedOver"
       ],
       "status": "mirrored+diff-tested"
     },
@@ -14954,6 +15010,14 @@
       "python": "logic.session.Session._stay",
       "lean": [
         "AutoSE.Providers.Session.returnToRecorded"
+      ],
+      "status": "mirrored+diff-tested"
+    },
+    {
+      "python": "logic.session.Session._turn_to_undo",
+      "lean": [
+        "AutoSE.Outcome.lastChanging",
+        "AutoSE.Session.Journal.turnToUndo"
       ],
       "status": "mirrored+diff-tested"
     },

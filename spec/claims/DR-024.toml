@@ -89,7 +89,7 @@ quote = 'Undo is not a general history: it reverts the most recent turn that wro
 kind = "architecture"
 scope = "model"
 reason = ""
-python = ["logic.session.Session.undo_last_change", "logic.session.Session._last_changing_turn"]
+python = ["logic.session.Session.undo_last_change", "logic.session.Session._turn_to_undo"]
 
 [[claim]]
 id = "DR-024.c12"
@@ -114,3 +114,11 @@ kind = "safety"
 scope = "model"
 reason = ""
 python = ["logic.session.Session._run", "logic.session.failure_stop_reason"]
+
+[[claim]]
+id = "DR-024.c15"
+quote = "`/undo` reverts the most recent turn that still holds a change it could put back, and passes over the newer turns that hold only changes it never can, naming their files and why. A change also never can be put back when a newer turn holds such a change to the same file. A file a passed-over turn also changed is left alone, with a reason naming that turn, since putting it back would throw that turn's change away."
+kind = "liveness"
+scope = "model"
+reason = ""
+python = ["logic.session.Session.undo_last_change", "logic.session.Session._turn_to_undo", "logic.session.Session._passed_over", "logic.session.Session._blocker", "logic.common.changes.never_restorable"]

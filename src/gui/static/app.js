@@ -3294,7 +3294,8 @@ el("needs-you").addEventListener("click", (event) => {
 });
 
 /* One undo for the diff popup and the Changes tab: both revert the most
- * recent turn that wrote, and only that one (DR-024). */
+ * recent turn that wrote, and only that one (DR-024), passing over newer
+ * turns whose changes can never be put back (#102). */
 async function undoChanges() {
   if (!window.confirm("Put these files back as they were before the last turn that changed them?")) return;
   const payload = await post("/api/undo", { session: focusId() });
@@ -3304,6 +3305,13 @@ async function undoChanges() {
   openChanges.clear();
   if ((payload.skipped || []).length) {
     payload.skipped.forEach((item) => toast(`Left ${item.path} alone: ${item.reason}`, "bad"));
+  }
+  /* #102: newer runs whose changes can never be put back are passed over,
+   * and the undo goes back to the newest run it can undo. */
+  const passed = payload.passed_over || [];
+  passed.forEach((item) => toast(`Passed over ${item.path}: ${item.reason}`, "bad"));
+  if (passed.length && payload.turn != null) {
+    toast(`Undid run ${payload.turn + 1}, the newest run that can be undone.`);
   }
   renderInspector();
 }

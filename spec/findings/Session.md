@@ -198,6 +198,35 @@ history (`AutoSE.Session.Store.stored_content_capped`) and DR-026.c16
 - Security: no.
 - Fix: amend DR-063 (or DR-083) to say what the follow-up does when no check ran.
 
+## Session-10: a change undo cannot restore blocks `/undo` of every earlier run (fixed, #102)
+
+**Fixed by nitheesh-me/autose#102.** `/undo` now reverts the newest run that still holds a
+change undo could put back (`Session._turn_to_undo`). It passes over newer runs whose changes
+never can be put back and names their files in the report's `passed_over`. Such a change is
+too large to keep, past the file cap, or edited outside the file tools during its run
+(`never_restorable`), or a change to a file a newer run holds such a change to. A file such a
+run also changed is left alone, with a reason naming it. The one-file refusal names a later
+change that can never be undone as such ("run 2 changed it afterwards, and that change cannot
+be undone: …"); it asks for the later change to be undone first only when no later change to
+the file is like that. DR-024 and DR-061 are amended (2026-12-08). Lean proves DR-061.c10
+(`AutoSE.Session.Journal.later_advice_can_be_followed`), the new DR-061.c11
+(`unrestorable_later_change_named`) and DR-024.c15 (`undo_passes_over_only_what_never_can_be_undone`,
+`undo_leaves_a_later_runs_file_alone`, `passed_over_names_later_files`); the old witness is
+`unrestorable_later_change_now_passed_over`, untagged. The record below is as found.
+
+- Claim: DR-061.c10, "("run 3 changed it afterwards; undo run 3's change to it first"), since
+  undoing that change first is what makes this one possible".
+- Code: `Session._last_changing_turn` picked the newest run with any change left, and
+  `_revert_one` skips an unrestorable change every time, so that run never left the record.
+- Trigger: a run that edits a file over 2 MiB (or past the 500-file cap) after an earlier run
+  wrote.
+- Lean: `AutoSE.Session.Journal.unrestorable_later_change_blocks_forever` (now
+  `unrestorable_later_change_now_passed_over`).
+- Severity: medium. Every `/undo` restored nothing, and the terminal, which has only `/undo`,
+  could never reach the runs before.
+- Security: no.
+- Fix: as above.
+
 ## Observations without a refuted claim
 
 - DR-026's "with a random suffix so two sessions started in the same second cannot overwrite

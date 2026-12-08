@@ -311,6 +311,24 @@ def test_undo_reports_what_it_restored(scripted, tmp_path):
     assert target.read_text() == "VALUE = 1\n"
 
 
+def test_undo_reports_the_runs_it_passed_over(scripted, tmp_path):
+    """#102: the payload names a newer run's files undo can never put back, and the
+    run it undid, and the page shows both."""
+    from gui.payloads import revert_payload
+    from logic.common.changes import RevertReport
+
+    why = "run 2's change to it cannot be undone: it is larger than the 2048 KiB AutoSE keeps for undo"
+    payload = revert_payload(
+        RevertReport(restored=("todo.txt",), passed_over=(("build.log", why),), turn=0)
+    )
+
+    assert payload["passed_over"] == [{"path": "build.log", "reason": why}]
+    assert payload["turn"] == 0 and payload["complete"] is True
+    script = (STATIC_ROOT / "app.js").read_text(encoding="utf-8")
+    assert "Passed over ${item.path}: ${item.reason}" in script
+    assert "Undid run ${payload.turn + 1}, the newest run that can be undone." in script
+
+
 def test_nothing_to_undo_is_a_conflict_not_a_crash(scripted, tmp_path):
     bridge = _bridge(scripted, tmp_path, [answer("nothing written")])
     with pytest.raises(BridgeError) as raised:

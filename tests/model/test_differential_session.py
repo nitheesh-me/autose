@@ -7,7 +7,7 @@ Mirrors with no differential test here, and why:
 
 * `ChangeJournal.observe` / `_read`: thin wrappers over the file system whose decisions are
   `record`'s (tested) and a size comparison; `test_findings_session` exercises them on disk.
-* `Session.undo_last_change` / `_last_changing_turn`, `Session.persist` / `_record` /
+* `Session.persist` / `_record` /
   `restore` / `stream` / `_run`, `TraceRecorder.start` / `finish` / `emit`: methods of live
   objects with effects (events, saves, a workflow); the model states their control flow only.
 * `FileSessionStore.save` / `_write_gitignore`, `new_session_id`: effects (files, the local
@@ -195,6 +195,59 @@ def test_undo_file(model, tmp_path_factory, turns, index, path, fs):
         assert lean["event"] == index
         assert lean["turns"] == [{"changes": [c.path for c in t.changes],
                                   "undone": [c.path for c in t.undone]} for t in session._turns]
+
+
+@mirrors("logic.session.Session.undo_last_change")
+@mirrors("logic.session.Session._turn_to_undo")
+@mirrors("logic.session.Session._blocker")
+@mirrors("logic.session.Session._later_reason")
+@mirrors("logic.session.Session._passed_over")
+@mirrors("logic.common.changes.never_restorable")
+@SETTINGS
+@given(
+    turns=st.lists(st.tuples(TURN_CHANGES, st.lists(st.sampled_from(["a", "b"]), max_size=1)),
+                   min_size=0, max_size=4),
+    fs=st.fixed_dictionaries(dict.fromkeys(["a", "b"], CONTENT)),
+)
+def test_undo_last_change(model, tmp_path_factory, turns, fs):
+    """#102: which run `/undo` reverts, the runs it passes over, and what it leaves alone."""
+    root = tmp_path_factory.mktemp("ws")
+    _write(root, fs)
+
+    def change(p, entry):
+        b, a, r, why, out = entry
+        return FileChange(path=p, before=b, after=a, restorable=r, reason=why,
+                          edited_outside=out)
+
+    records = [
+        Turn(prompt="p", answer="", tier="spark",
+             changes=tuple(change(p, e) for p, e in ch.items()),
+             undone=tuple(FileChange(path=p, before=None, after=b"U") for p in un if p not in ch))
+        for ch, un in turns
+    ]
+    session = _bare_session(root, list(records))
+    report = session.undo_last_change()
+
+    def enc(c):
+        return [c.path, _bytes(c.before), _bytes(c.after), c.restorable, c.reason,
+                c.edited_outside]
+
+    lean = model("session_undo_last", paths=["a", "b"],
+                 fs={p: _bytes(c) for p, c in fs.items()},
+                 turns=[{"changes": [enc(c) for c in t.changes],
+                         "undone": [enc(c) for c in t.undone]} for t in records])
+    if report is None:
+        assert lean is None
+        return
+    assert report.turn is not None
+    assert lean["turn"] == report.turn
+    assert lean["restored"] == list(report.restored)
+    assert lean["skipped"] == [list(item) for item in report.skipped]
+    assert lean["passed_over"] == [list(item) for item in report.passed_over]
+    assert lean["fs"] == _read(root, ["a", "b"])
+    after = session._turns[report.turn]
+    assert lean["changes"] == [c.path for c in after.changes]
+    assert lean["undone"] == [c.path for c in after.undone]
 
 
 # -- the store ---------------------------------------------------------------------

@@ -121,8 +121,11 @@ structure Run where
 def recorded (runs : List Run) : List Run :=
   runs.filter (fun r => recordsTurn r.ending)
 
-/-- `_last_changing_turn`: the most recent recorded turn that wrote, the one `/undo` reverts. -/
-@[py_mirror "logic.session.Session._last_changing_turn"]
+/-- `_turn_to_undo`: the most recent recorded turn that wrote, the one `/undo` reverts. Since
+#102 `wrote` stands for "still holds a change undo could put back": a turn holding only
+changes that never can be is passed over. The fallback when no turn holds such a change, and
+which changes never can be put back, are modelled in `Session.Journal.turnToUndo`. -/
+@[py_mirror "logic.session.Session._turn_to_undo"]
 def lastChanging (turns : List Run) : Option Run :=
   turns.reverse.find? (·.wrote)
 

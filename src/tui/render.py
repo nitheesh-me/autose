@@ -677,6 +677,21 @@ def _diff_style(line: str) -> str:
 def revert_report(report: RevertReport) -> RenderableType:
     """What an undo restored, and what it deliberately would not touch."""
     lines: list[RenderableType] = []
+    # Newer runs a whole-run undo went past, since none of their changes can
+    # ever be put back (DR-024, #102); listed first, as they are the newest.
+    for path, reason in report.passed_over:
+        line = Text()
+        line.append(f"  {THEME.fail_glyph} ", style=THEME.warning)
+        line.append(path, style=THEME.accent_dim)
+        line.append(f"  passed over — {reason}", style=THEME.warning)
+        lines.append(line)
+    if report.passed_over and report.turn is not None:
+        lines.append(
+            Text(
+                f"  so /undo went back to run {report.turn + 1}, the newest run it can undo:",
+                style=THEME.muted,
+            )
+        )
     for path in report.restored:
         line = Text()
         line.append(f"  {THEME.ok_glyph} ", style=THEME.success)

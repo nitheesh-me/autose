@@ -306,6 +306,22 @@ def test_undo_of_an_edited_file_alone_gives_only_the_changed_since_warning(
     assert "not every file was put back" not in output
 
 
+def test_undo_says_which_newer_runs_it_passed_over_and_which_run_it_undid(app, monkeypatch):
+    """#102: a newer run whose changes can never be undone is passed over, and said so."""
+    why = "run 2's change to it cannot be undone: it is larger than the 2048 KiB AutoSE keeps for undo"
+    report = RevertReport(restored=("todo.txt",), passed_over=(("build.log", why),), turn=0)
+    monkeypatch.setattr(app.session, "undo_last_change", lambda: report)
+
+    dispatch(app, "/undo")
+
+    output = " ".join(app.console.file.getvalue().split())
+    assert f"build.log passed over — {why}" in output
+    assert "so /undo went back to run 1, the newest run it can undo:" in output
+    assert "todo.txt restored" in output
+    # Passing a run over is not a file this undo left alone.
+    assert "not every file was put back" not in output
+
+
 # -- the approval panel for a gated edit ----------------------------------------
 
 
