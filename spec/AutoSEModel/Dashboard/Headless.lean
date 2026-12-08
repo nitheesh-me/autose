@@ -32,16 +32,18 @@ structure World where
   ready : Bool := true
   resumeMissing : Bool := false
   sessionFails : Bool := false
-  /-- `Session.from_setup` raised something that is not an `AutoSEError` (since #34: reported,
-  then raised again). -/
-  setupForeign : Bool := false
+  /-- What setting up raised after the `started` line, if anything: a ctrl-c, a SIGTERM or SIGHUP
+  (an ordinary exit there too since #34), or an exception from discovery or `Session.from_setup`
+  (`.turn _` is read as nothing raised). -/
+  setupRaised : Option RunEnd := none
   /-- Events the turn emitted (each one `event` line). -/
   events : Nat := 0
   ending : RunEnd := .turn true
   /-- What `session.close()` raised, if anything: a second ctrl-c, a SIGTERM or SIGHUP while
   background commands are stopped, or an error (`.turn _` is read as nothing raised). -/
   closeEnding : Option RunEnd := none
-  /-- Building or writing the `result` line raised (since #34: reported, then raised again). -/
+  /-- Building or writing the `result` line raised an exception that is not AutoSE's (since #34:
+  reported, then raised again). `_result` raises nothing else in practice. -/
   resultFails : Bool := false
   deriving Repr
 
@@ -75,8 +77,9 @@ def run (w : World) : List Line × Option Nat :=
   else if !w.ready then ([.started, .error], some 1)
   else if w.resumeMissing then ([.started, .error], some 2)
   else if w.sessionFails then ([.started, .error], some 2)
-  else if w.setupForeign then ([.started, .error], none)
-  else
+  else match w.setupRaised.filter RunEnd.raised with
+  | some e => ([.started, .error], if e = .autoseError then some 2 else endCode e)
+  | none =>
     let r := finish w.ending w.closeEnding w.resultFails
     (.started :: List.replicate w.events .event ++ [r.1], r.2)
 
@@ -95,11 +98,13 @@ theorem getLast?_cons_concat (a b : Line) (l : List Line) : (a :: (l ++ [b])).ge
   rw [← List.cons_append, List.getLast?_concat]
 
 /-- DR-027: "exactly one terminal `result` or `error`". Fixed by nitheesh-me/autose#34: for every
-ending the model has (before the turn, as the session is built, the turn's result or any
+ending the model has (before the turn, anything raised while setting up, the turn's result or any
 exception from it, anything `close()` raises afterwards, and the result line failing), the stream
-has exactly one terminal line, and it is the last line. Not modelled: a signal before the turn's
-handlers are installed, or while the last line itself is being written, which ends the process as
-it always did. -/
+has exactly one terminal line, and it is the last line. Not modelled: a signal before the `started`
+line (nothing has been written yet), a SIGTERM or SIGHUP while the last line itself is being
+written, which can leave that line cut short, and the writer itself: a ctrl-c in the middle of a
+line defers the `stop_requested` event it causes until that line is whole, and drops it after the
+last. -/
 @[dr_claim "DR-027.c1"]
 theorem one_terminal_line (w : World) :
     terminals (run w).1 = 1 ∧ ((run w).1.getLast?.map Line.terminal) = some true := by
@@ -119,6 +124,12 @@ theorem kill_during_close_ends_with_error :
     run { events := 2, closeEnding := some .systemExit } = ([.started, .event, .event, .error], none) := by
   decide
 
+/-- A SIGTERM while setting up (discovery, a resumed session), after the `started` line: the stream
+still ends with an `error` line, and the exit propagates. -/
+theorem kill_while_setting_up_ends_with_error :
+    run { setupRaised := some .systemExit } = ([.started, .error], none) := by
+  decide
+
 /-- The #34 witness, now: a SIGTERM during the turn ends the stream with its `error` line, and the
 exit propagates (`none`), so the shell still sees the signal's status. -/
 theorem sigterm_ends_with_error :
@@ -130,11 +141,11 @@ when AutoSE could not be configured or started. -/
 @[dr_claim "DR-027.c3"]
 theorem exit_codes (w : World) :
     (w.promptEmpty = false → w.configError = false → w.ready = true → w.resumeMissing = false →
-      w.sessionFails = false → w.setupForeign = false → w.closeEnding = none →
+      w.sessionFails = false → w.setupRaised = none → w.closeEnding = none →
       w.resultFails = false → ∀ s, w.ending = .turn s → (run w).2 = some (if s then 0 else 1)) ∧
     (w.promptEmpty = false → w.configError = false → w.ready = false → (run w).2 = some 1) ∧
     (w.promptEmpty = false → w.configError = false → w.ready = true → w.resumeMissing = false →
-      w.sessionFails = false → w.setupForeign = false → w.closeEnding = none →
+      w.sessionFails = false → w.setupRaised = none → w.closeEnding = none →
       w.ending = .autoseError → (run w).2 = some 1) ∧
     (w.configError = true → (run w).2 = some 2) ∧
     (w.promptEmpty = false → w.configError = false → w.ready = true → w.resumeMissing = false →

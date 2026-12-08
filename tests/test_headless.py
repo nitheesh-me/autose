@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import io
 import json
+from pathlib import Path
 
 import pytest
 
@@ -374,6 +375,92 @@ def test_an_unexpected_error_starting_the_session_still_ends_the_stream(
         run_headless("do the thing", workspace=tmp_path, stream=stream, tier="spark")
     lines = [json.loads(line) for line in stream.getvalue().splitlines() if line.strip()]
     assert [line["type"] for line in lines] == ["started", "error"]
+
+
+class _InterruptingStream(io.StringIO):
+    """A stdout where a ctrl-c lands in the middle of writing the first line
+    whose type is *when*: the handler runs on the main thread, inside write."""
+
+    def __init__(self, when):
+        super().__init__()
+        self.when = when
+        self.fired = False
+
+    def write(self, text):
+        if not self.fired and f'"type": "{self.when}"' in text:
+            self.fired = True
+            half = len(text) // 2
+            super().write(text[:half])
+            import signal
+
+            signal.raise_signal(signal.SIGINT)
+            return super().write(text[half:]) + half
+        return super().write(text)
+
+
+def _run_with_watchdog(stream):
+    """run_headless, failing the test (instead of hanging it) on a deadlock."""
+    import faulthandler
+
+    faulthandler.dump_traceback_later(20, exit=True)
+    try:
+        return run_headless("do the thing", workspace=Path(stream.workspace), stream=stream,
+                            tier="spark")
+    finally:
+        faulthandler.cancel_dump_traceback_later()
+
+
+@pytest.mark.parametrize("when", ["event", "result"])
+def test_ctrl_c_while_a_line_is_written_neither_hangs_nor_splits_it(endpoint, tmp_path, when):
+    """#34: the ctrl-c handler asks the turn to stop, which emits an event, which
+    re-enters the writer on the same thread. It must not block on the writer's
+    own lock, nor land inside the line being written; nothing follows the last."""
+    endpoint["model"] = ScriptedChatModel([answer("done")])
+    stream = _InterruptingStream(when)
+    stream.workspace = str(tmp_path)
+    _run_with_watchdog(stream)
+    assert stream.fired
+    lines = [json.loads(line) for line in stream.getvalue().splitlines() if line.strip()]
+    assert _terminal_count(lines) == 1
+    assert lines[-1]["type"] == "result"
+    stops = [i for i, line in enumerate(lines) if line.get("event") == "stop_requested"]
+    if when == "event":
+        assert len(stops) == 1
+    else:
+        assert stops == []
+
+
+@pytest.mark.parametrize(
+    ("raised", "kind", "code"),
+    [
+        ("sigterm", "terminated", 143),
+        ("ctrl-c", "interrupted", 1),
+    ],
+)
+def test_a_signal_while_setting_up_still_ends_the_stream(
+    endpoint, tmp_path, monkeypatch, raised, kind, code
+):
+    """DR-027, #34: setting up can take seconds (discovery, resuming); a kill or a
+    ctrl-c then still ends a stream that has started with its error line."""
+    import signal
+
+    from tui import headless as headless_module
+
+    def slow_setup(config):
+        signal.raise_signal(signal.SIGTERM if raised == "sigterm" else signal.SIGINT)
+
+    monkeypatch.setattr(headless_module, "setup_from_config", slow_setup)
+    stream = io.StringIO()
+    if raised == "sigterm":
+        with pytest.raises(SystemExit) as caught:
+            run_headless("do the thing", workspace=tmp_path, stream=stream, tier="spark")
+        assert caught.value.code == code
+    else:
+        assert run_headless("do the thing", workspace=tmp_path, stream=stream, tier="spark") == code
+    lines = [json.loads(line) for line in stream.getvalue().splitlines() if line.strip()]
+    assert [line["type"] for line in lines] == ["started", "error"]
+    assert lines[-1]["kind"] == kind
+    assert signal.getsignal(signal.SIGTERM) is signal.SIG_DFL
 
 
 def test_resuming_a_session_that_does_not_exist_is_an_error(endpoint, tmp_path):

@@ -65,8 +65,9 @@ output is what it printed.
 
 **Fixed by nitheesh-me/autose#34.** `run_headless` now writes the `error` line for a SIGTERM or
 SIGHUP (`kind: "terminated"`) and for any other exception from the turn, from `close()` after it,
-from building the session or the result line, then raises it again where it should; Lean proves
-exactly one terminal line, last, for each of those endings
+from setting up after the `started` line (including a kill or ctrl-c there) or the result line,
+then raises it again where it should; a ctrl-c in the middle of a line no longer deadlocks the
+writer. Lean proves exactly one terminal line, last, for each of those endings
 (`AutoSE.Dashboard.Headless.one_terminal_line`). The record below is as found.
 
 - **Claim:** DR-027.c1, "exactly one terminal `result` or `error`."

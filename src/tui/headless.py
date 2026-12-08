@@ -99,29 +99,30 @@ def run_headless(
     for message in config.warnings:
         write({"type": "warning", "message": message})
 
-    setup = setup_from_config(config)
-    if not setup.is_ready:
+    def open_session() -> Session | int:
+        """The session, or the exit code once the stream has its error line."""
+        setup = setup_from_config(config)
+        if not setup.is_ready:
+            for message in setup.warnings:
+                write({"type": "error", "error": message, "kind": "no_runtime"})
+            return EXIT_INCOMPLETE
         for message in setup.warnings:
-            write({"type": "error", "error": message, "kind": "no_runtime"})
-        return EXIT_INCOMPLETE
-    for message in setup.warnings:
-        write({"type": "warning", "message": message})
+            write({"type": "warning", "message": message})
 
-    store = FileSessionStore(config.resolve_workspace_root() / SESSIONS_DIRECTORY)
-    record = _resume_record(store, resume)
-    if resume and record is None:
-        write(
-            {
-                "type": "error",
-                "error": f"no stored session matches '{resume}'",
-                "kind": "no_session",
-            }
-        )
-        return EXIT_CONFIGURATION
+        store = FileSessionStore(config.resolve_workspace_root() / SESSIONS_DIRECTORY)
+        record = _resume_record(store, resume)
+        if resume and record is None:
+            write(
+                {
+                    "type": "error",
+                    "error": f"no stored session matches '{resume}'",
+                    "kind": "no_session",
+                }
+            )
+            return EXIT_CONFIGURATION
 
-    events: EventSink = CallbackEventSink(lambda event: write(_event(event)))
-    try:
-        session = Session.from_setup(
+        events: EventSink = CallbackEventSink(lambda event: write(_event(event)))
+        return Session.from_setup(
             setup,
             events=events,
             # DR-012: with no approval interface attached, the default gate
@@ -133,13 +134,23 @@ def run_headless(
             store=store,
             resume=record,
         )
-    except AutoSEError as exc:
-        write({"type": "error", "error": _text(exc), "kind": type(exc).__name__}, last=True)
-        return EXIT_CONFIGURATION
-    except Exception as exc:  # reported, then raised again
-        # DR-027: a stream that started ends with its one terminal line (#34).
-        write({"type": "error", "error": _text(exc), "kind": type(exc).__name__}, last=True)
-        raise
+
+    # DR-027: a stream that has started ends with its one terminal line, even
+    # when setting up takes seconds (discovery, a resumed session) and is
+    # stopped or fails on the way (#34). DR-062: a `kill` is an ordinary exit
+    # here too; a ctrl-c is the default KeyboardInterrupt, as nothing runs yet.
+    with exit_cleanly_on_termination():
+        try:
+            opened = open_session()
+        except BaseException as exc:  # every ending gets its line
+            setup_failure, propagate = _failure(exc)
+            write(setup_failure, last=True)
+            if propagate is not None:
+                raise
+            return EXIT_CONFIGURATION if isinstance(exc, AutoSEError) else EXIT_INCOMPLETE
+    if isinstance(opened, int):
+        return opened
+    session = opened
 
     turn = None
     failure: dict[str, str] | None = None
@@ -229,12 +240,21 @@ def _writer(out: TextIO):
     told by the thread that waits for it (DR-062) — so a line is written
     whole under a lock, and nothing is written after the one marked *last*:
     the result or the error stays the last line however late an event is.
+
+    A ctrl-c runs its handler on the main thread, between bytecodes, possibly
+    in the middle of a write; the handler asks the turn to stop, which emits a
+    `stop_requested` event, which comes back here. That nested write must
+    neither block on the lock its own thread holds (the run would hang) nor
+    cut into the line being written: it waits its turn, and is written right
+    after that line, unless that line was the last (#34).
     """
-    lock = threading.Lock()
+    lock = threading.RLock()
     finished = False
+    writing = False
+    deferred: list[tuple[str, bool]] = []
 
     def write(payload: dict[str, Any], *, last: bool = False) -> None:
-        nonlocal finished
+        nonlocal finished, writing
         try:
             line = json.dumps(payload, ensure_ascii=False, default=str)
         except Exception:  # noqa: BLE001 - see below
@@ -247,14 +267,26 @@ def _writer(out: TextIO):
                 {"type": "warning", "message": "an event could not be serialised"}
             )
         with lock:
-            if finished:
+            if writing:
+                # Re-entered from a signal handler on this same thread: no
+                # other thread can be inside the lock now.
+                deferred.append((line, last))
                 return
-            finished = last
-            out.write(line + "\n")
+            writing = True
             try:
-                out.flush()
-            except (OSError, ValueError):  # pragma: no cover - closed stream
-                pass
+                pending = [(line, last)]
+                while pending and not finished:
+                    text, finished = pending.pop(0)
+                    out.write(text + "\n")
+                    try:
+                        out.flush()
+                    except (OSError, ValueError):  # pragma: no cover - closed stream
+                        pass
+                    pending.extend(deferred)
+                    deferred.clear()
+            finally:
+                writing = False
+                deferred.clear()
 
     return write
 
