@@ -76,7 +76,7 @@
       "tui.headless",
       "tui.interrupt"
     ],
-    "functions_in_modelled_modules": 611,
+    "functions_in_modelled_modules": 612,
     "functions_mirrored": 240,
     "mirrors_diff_tested": 254,
     "mirrors_total": 441,
@@ -7607,7 +7607,8 @@
       "quote": "While they run, SIGTERM and SIGHUP become an ordinary exit so those paths run even on a `kill` or a closed terminal window, and an `atexit` hook stops whatever is left after any other normal exit.",
       "python": [
         "logic.common.processes.exit_cleanly_on_termination",
-        "logic.common.processes.stop_every_process"
+        "logic.common.processes.stop_every_process",
+        "tui.interrupt.release_input_on_termination"
       ],
       "proved_by": [],
       "refuted_by": [],
@@ -13644,6 +13645,11 @@
         "AutoSE.Providers.Network.headless",
         "AutoSE.Session.Limits.headlessEnd"
       ]
+    },
+    {
+      "python": "tui.interrupt.release_input_on_termination",
+      "status": "untouched",
+      "lean": []
     },
     {
       "python": "tui.interrupt.stop_on_interrupt",
