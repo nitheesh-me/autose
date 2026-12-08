@@ -107,9 +107,15 @@ structure RS where
   mem : Mem := {}
   feedback : String := ""
   filesChanged : Bool := false
-  /-- The run ended by `stop` at plan review, whose message says "before anything was
-  changed". -/
+  /-- Execute has run in this run (`executed` in `stream`): files may have changed through a
+  shell command, which `filesChanged` does not see (#37). -/
+  executed : Bool := false
+  /-- The run ended by `stop` at plan review. -/
   stoppedAtReview : Bool := false
+  /-- What that stop's message says about the files. `true`: "Stopped at plan review, before
+  anything was changed."; `false`: `_cancellation_message`, which says what was kept and names
+  the files already changed (#37). -/
+  saysNothingChanged : Bool := false
   log : List Ev := []
   deriving Repr
 
@@ -135,7 +141,8 @@ def runR (stages : List Stage) (b : Bounds) (gate : Bool) :
                       cancel := s.cancel || o.obs.stopRequested,
                       log := s.log ++ [.stage stage s.feedback],
                       feedback := "",
-                      filesChanged := s.filesChanged || (stage == .execute && o.writes) }
+                      filesChanged := s.filesChanged || (stage == .execute && o.writes),
+                      executed := s.executed || stage == .execute }
     if o.obs.stopRequested && o.obs.agentNoticedStop then (.cancelled, s) else
     if stage == .plan then
       match runStage none false s.mem 1 o.planAttempts with
@@ -154,7 +161,10 @@ def runR (stages : List Stage) (b : Bounds) (gate : Bool) :
             | .revised fb =>
               -- `memory.requirements = ()`, then Plan again with the reviewer's words.
               runR stages b gate os rs { s with mem := { s.mem with reqs := [] }, feedback := fb }
-            | .stopped => (.cancelled, { s with stoppedAtReview := true })
+            | .stopped =>
+              -- `_cancellation_message` once Execute has run or a file has been changed, the fixed
+              -- text before.
+              (.cancelled, { s with stoppedAtReview := true, saysNothingChanged := !(s.filesChanged || s.executed) })
             | .outOfOracle => (.outOfOracle, s)
         else runR stages b gate os revs { s with index := s.index + 1 }
     else if stage == .validate then
@@ -201,8 +211,8 @@ theorem revise_replans (st : List Stage) (b : Bounds) (o : ObsR) (os : List ObsR
       s'.index = s.index ∧ s'.feedback = fb ∧ s'.mem.reqs = [] := by
   have hi' : ¬ st.length ≤ s.index := Nat.not_le.mpr hi
   refine ⟨⟨s.index, s.loopbacks, s.rechecked, s.elapsed + o.obs.duration, false,
-    { m with reqs := [] }, fb, s.filesChanged || (Stage.plan == Stage.execute && o.writes), s.stoppedAtReview,
-    s.log ++ [.stage .plan s.feedback, .review]⟩, ?_, rfl, rfl, rfl⟩
+    { m with reqs := [] }, fb, s.filesChanged || (Stage.plan == Stage.execute && o.writes),
+    s.executed || Stage.plan == Stage.execute, s.stoppedAtReview, s.saysNothingChanged, s.log ++ [.stage .plan s.feedback, .review]⟩, ?_, rfl, rfl, rfl⟩
   simp [runR, hi', hb, hc, hs, hp, ha]
 
 /-- DR-045: with no gate, the review oracle is never consulted: nothing waits, and the run is
@@ -232,18 +242,214 @@ theorem scope_rules :
   · simp only [h, List.isEmpty_nil, Bool.not_true, Bool.false_and, Bool.false_eq_true, ↓reduceIte]
     split <;> simp
 
+/-- DR-045.c14 (#37): a re-plan Validate asked for is reviewed too. A re-plan is a Plan pass
+after a loopback (`loopbacks > 0`, and Execute has run); `review_after_plan` holds for every
+state, so that pass is followed by the review like the first. -/
+@[dr_claim "DR-045.c14"]
+theorem replan_reviewed (st : List Stage) (b : Bounds) (o : ObsR) (os : List ObsR)
+    (r : ReviewOut) (rs : List ReviewOut) (s : RS) (m : Mem) (via : Bool)
+    (_hre : s.loopbacks > 0)
+    (hi : s.index < st.length) (hp : st[s.index]! = .plan) (hb : overBudget b s.elapsed = false)
+    (hc : s.cancel = false) (hs : o.obs.stopRequested = false)
+    (ha : runStage none false s.mem 1 o.planAttempts = .adopted m via) :
+    ∃ s', (runR st b true (o :: os) (r :: rs) s = runR st b true os rs s' ∨
+           (runR st b true (o :: os) (r :: rs) s).2 = s') ∧
+      s'.log = s.log ++ [.stage .plan s.feedback, .review] :=
+  review_after_plan st b o os r rs s m via hi hp hb hc hs ha
+
 def craftR : List Stage := [.plan, .execute, .validate]
 def okPlan : ObsR := {}
 
-/-- DR-045: "stop" ends the run "with nothing changed". A validator loopback to Plan asks the
-reviewer again, after Execute has already written; a stop then ends the run `cancelled` with
-the change still on disk, and the message reads "before anything was changed". -/
-@[dr_refutes "DR-045.c4" 37]
-theorem stop_after_loopback_has_changes :
+/-- DR-045, as amended for #37: "stop" ends the run as a stop does, `cancelled`, and changes
+nothing: the files changed afterwards are the files changed before the review. Before Execute
+has run that is "nothing" (in any state where only Execute has changed files, which
+`files_changed_only_after_execute` shows holds in every run from `{}`), and the message says
+so; once it has run (a re-plan Validate asked for), the message is DR-030's (DR-045.c10, c12). -/
+@[dr_claim "DR-045.c4"]
+theorem stop_at_review_tells_what_changed (st : List Stage) (b : Bounds) (o : ObsR)
+    (os : List ObsR) (rs : List ReviewOut) (s : RS) (m : Mem) (via : Bool)
+    (hi : s.index < st.length) (hp : st[s.index]! = .plan) (hb : overBudget b s.elapsed = false)
+    (hc : s.cancel = false) (hs : o.obs.stopRequested = false)
+    (ha : runStage none false s.mem 1 o.planAttempts = .adopted m via) :
+    let r := runR st b true (o :: os) (.stopped :: rs) s
+    r.1 = .cancelled ∧ r.2.stoppedAtReview = true ∧ r.2.filesChanged = s.filesChanged ∧
+      r.2.saysNothingChanged = (!s.filesChanged && !s.executed) ∧
+      ((s.filesChanged = true → s.executed = true) → s.executed = false →
+        r.2.filesChanged = false ∧ r.2.saysNothingChanged = true) := by
+  have hi' : ¬ st.length ≤ s.index := Nat.not_le.mpr hi
+  have hpe : (Stage.plan == Stage.execute) = false := by decide
+  refine ⟨?_, ?_, ?_, ?_, ?_⟩ <;> simp [runR, hi', hb, hc, hs, hp, ha, hpe]
+  intro hinv hex
+  cases hf : s.filesChanged
+  · exact ⟨rfl, hex⟩
+  · simp [hinv hf] at hex
+
+/-- DR-045.c10 (#37): a stop at plan review says "before anything was changed" exactly when
+Execute has not run and no file has been changed; otherwise its message is the one any other
+stop gives (`_cancellation_message`). Stated over every run, whatever came before the review.
+What that message says (the files, how to review or revert them) is DR-030's text and is not
+modelled (DR-045.c15). -/
+@[dr_claim "DR-045.c10"]
+theorem stop_message_names_changes (st : List Stage) (b : Bounds) (gate : Bool)
+    (os : List ObsR) (revs : List ReviewOut) (s : RS) (hs : s.stoppedAtReview = false) :
+    let r := runR st b gate os revs s
+    r.2.stoppedAtReview = true →
+      r.2.saysNothingChanged = (!r.2.filesChanged && !r.2.executed) := by
+  induction os generalizing revs s with
+  | nil => simp [runR, hs]
+  | cons o os ih =>
+    intro r
+    simp only [r]
+    by_cases h1 : s.index ≥ st.length
+    · simp [runR, h1, hs]
+    by_cases h2 : overBudget b s.elapsed = true
+    · simp [runR, h1, h2, hs]
+    by_cases h3 : s.cancel = true
+    · simp [runR, h1, h2, h3, hs]
+    by_cases h4 : (o.obs.stopRequested && o.obs.agentNoticedStop) = true
+    · simp [runR, h1, h2, h3, h4, hs]
+    simp only [Bool.not_eq_true] at h2 h3 h4
+    cases hst : st[s.index]! with
+    | plan =>
+      cases hrun : runStage none false s.mem 1 o.planAttempts with
+      | failed => simp [runR, h1, h2, h3, h4, hst, hrun, hs]
+      | cancelled => simp [runR, h1, h2, h3, h4, hst, hrun, hs]
+      | outOfOracle => simp [runR, h1, h2, h3, h4, hst, hrun, hs]
+      | adopted m via =>
+        cases gate with
+        | false =>
+          simp [runR, h1, h2, h3, h4, hst, hrun]
+          exact ih _ _ (by simp [hs])
+        | true =>
+          cases revs with
+          | nil => simp [runR, h1, h2, h3, h4, hst, hrun, hs]
+          | cons rv rs =>
+            cases rv with
+            | approved m' =>
+              simp [runR, h1, h2, h3, h4, hst, hrun]
+              exact ih _ _ (by simp [hs])
+            | revised fb =>
+              simp [runR, h1, h2, h3, h4, hst, hrun]
+              exact ih _ _ (by simp [hs])
+            | stopped => simp [runR, h1, h2, h3, h4, hst, hrun]
+            | outOfOracle => simp [runR, h1, h2, h3, h4, hst, hrun, hs]
+    | validate =>
+      by_cases hj : o.obs.judged.passed = true
+      · simp [runR, h1, h2, h3, h4, hst, hj, hs]
+      by_cases hcap : capReached b (s.loopbacks + 1) = true
+      · simp [runR, h1, h2, h3, h4, hst, hj, hcap, hs]
+      simp at hj hcap
+      simp [runR, h1, h2, h3, h4, hst, hj, hcap]
+      exact ih _ _ (by simp [hs])
+    | execute =>
+      simp [runR, h1, h2, h3, h4, hst]
+      exact ih _ _ (by simp [hs])
+    | design =>
+      simp [runR, h1, h2, h3, h4, hst]
+      exact ih _ _ (by simp [hs])
+
+/-- Only Execute changes files (`write_file` and `edit_file` are Execute's tools): in any run
+from a state where that holds, a changed file means Execute has run. The fresh state `{}` holds
+it, so before Execute has run nothing has been changed (DR-045.c4 as amended). -/
+theorem files_changed_only_after_execute (st : List Stage) (b : Bounds) (gate : Bool)
+    (os : List ObsR) (revs : List ReviewOut) (s : RS)
+    (hinv : s.filesChanged = true → s.executed = true) :
+    let r := runR st b gate os revs s
+    r.2.filesChanged = true → r.2.executed = true := by
+  induction os generalizing revs s with
+  | nil => simpa [runR] using hinv
+  | cons o os ih =>
+    intro r
+    simp only [r]
+    by_cases h1 : s.index ≥ st.length
+    · simpa [runR, h1] using hinv
+    by_cases h2 : overBudget b s.elapsed = true
+    · simpa [runR, h1, h2] using hinv
+    by_cases h3 : s.cancel = true
+    · simpa [runR, h1, h2, h3] using hinv
+    by_cases h4 : (o.obs.stopRequested && o.obs.agentNoticedStop) = true
+    · simp [runR, h1, h2, h3, h4]
+      rintro (h | ⟨h, -⟩)
+      · exact Or.inl (hinv h)
+      · exact Or.inr h
+    simp only [Bool.not_eq_true] at h2 h3 h4
+    have hpe : (Stage.plan == Stage.execute) = false := by decide
+    cases hst : st[s.index]! with
+    | plan =>
+      cases hrun : runStage none false s.mem 1 o.planAttempts with
+      | failed => simpa [runR, h1, h2, h3, h4, hst, hrun, hpe] using hinv
+      | cancelled => simpa [runR, h1, h2, h3, h4, hst, hrun, hpe] using hinv
+      | outOfOracle => simpa [runR, h1, h2, h3, h4, hst, hrun, hpe] using hinv
+      | adopted m via =>
+        cases gate with
+        | false =>
+          simp [runR, h1, h2, h3, h4, hst, hrun, hpe]
+          exact ih _ _ (by simpa using hinv)
+        | true =>
+          cases revs with
+          | nil => simpa [runR, h1, h2, h3, h4, hst, hrun, hpe] using hinv
+          | cons rv rs =>
+            cases rv with
+            | approved m' =>
+              simp [runR, h1, h2, h3, h4, hst, hrun, hpe]
+              exact ih _ _ (by simpa using hinv)
+            | revised fb =>
+              simp [runR, h1, h2, h3, h4, hst, hrun, hpe]
+              exact ih _ _ (by simpa using hinv)
+            | stopped => simpa [runR, h1, h2, h3, h4, hst, hrun, hpe] using hinv
+            | outOfOracle => simpa [runR, h1, h2, h3, h4, hst, hrun, hpe] using hinv
+    | validate =>
+      by_cases hj : o.obs.judged.passed = true
+      · simpa [runR, h1, h2, h3, h4, hst, hj] using hinv
+      by_cases hcap : capReached b (s.loopbacks + 1) = true
+      · simpa [runR, h1, h2, h3, h4, hst, hj, hcap] using hinv
+      simp at hj hcap
+      simp [runR, h1, h2, h3, h4, hst, hj, hcap]
+      exact ih _ _ (by simpa using hinv)
+    | execute =>
+      simp [runR, h1, h2, h3, h4, hst]
+      exact ih _ _ (by simp)
+    | design =>
+      simp [runR, h1, h2, h3, h4, hst]
+      exact ih _ _ (by simpa using hinv)
+
+/-- DR-045.c12 (#37): once Execute has run, a stop at plan review never says nothing changed,
+even when no file it wrote is tracked (a shell command's changes are not). The card, notification,
+inbox and menu (c13) are rendered in the browser and not modelled. -/
+@[dr_claim "DR-045.c12"]
+theorem after_execute_never_nothing_changed (st : List Stage) (b : Bounds) (gate : Bool)
+    (os : List ObsR) (revs : List ReviewOut) (s : RS) (hs : s.stoppedAtReview = false) :
+    let r := runR st b gate os revs s
+    r.2.stoppedAtReview = true → r.2.executed = true → r.2.saysNothingChanged = false := by
+  intro r h he
+  have := stop_message_names_changes st b gate os revs s hs h
+  simp [r, this, he]
+
+/-- Execute ran a command that changed a file, but wrote nothing through `write_file`: a stop
+at the re-plan review still does not say nothing changed. -/
+theorem now_stop_after_untracked_change :
+    let r := runR craftR {} true
+      [okPlan, {}, { obs := { judged := ⟨false, .plan, false⟩ } }, okPlan]
+      [.approved { plan := some 0, reqs := ["R1"] }, .stopped] {}
+    r.1 = .cancelled ∧ r.2.filesChanged = false ∧ r.2.executed = true ∧
+      r.2.saysNothingChanged = false := by
+  decide +kernel
+
+/-- Before #37 this run, a stop at the re-plan review after Execute wrote, was told "before
+anything was changed". Now: it still ends `cancelled` with the change on disk, and the message
+names it. -/
+theorem now_stop_after_loopback_names_changes :
     let r := runR craftR {} true
       [okPlan, { writes := true }, { obs := { judged := ⟨false, .plan, false⟩ } }, okPlan]
       [.approved { plan := some 0, reqs := ["R1"] }, .stopped] {}
-    r.1 = .cancelled ∧ r.2.stoppedAtReview = true ∧ r.2.filesChanged = true := by
+    r.1 = .cancelled ∧ r.2.stoppedAtReview = true ∧ r.2.filesChanged = true ∧
+      r.2.saysNothingChanged = false := by
+  decide +kernel
+
+/-- The first review, before Execute: a stop there says nothing changed, and nothing has. -/
+theorem first_stop_says_nothing_changed :
+    let r := runR craftR {} true [okPlan] [.stopped] {}
+    r.1 = .cancelled ∧ r.2.filesChanged = false ∧ r.2.saysNothingChanged = true := by
   decide +kernel
 
 /-! ## DR-068: one approving pass ends the run -/

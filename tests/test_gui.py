@@ -1802,6 +1802,29 @@ out.onlyShort = paletteView.shown[paletteView.active].id;
     assert not out["onlyShort"].startswith(("ask:", "plan:")), out["onlyShort"]
 
 
+def test_the_menu_says_what_a_waiting_re_plan_comes_after():
+    """#37: the palette row for a waiting plan, before and after Execute wrote."""
+    out = _run_palette(
+        r"""
+const row = () => paletteView.shown.find((item) => item.id === "plan:p1");
+state.pending_plan = { id: "p1", files_changed: [] };
+openPalette();
+out.first = [row().label, row().hint];
+closePalette();
+state.pending_plan = { id: "p1", files_changed: ["retry.py"] };
+openPalette();
+out.again = [row().label, row().hint];
+closePalette();
+state.pending_plan = { id: "p1", files_changed: [], after_execute: true };
+openPalette();
+out.ran = [row().label, row().hint];
+"""
+    )
+    assert out["first"] == ["Approve the plan and start", "nothing has changed yet"]
+    assert out["again"] == ["Approve the plan and go on", "1 file already changed"]
+    assert out["ran"] == ["Approve the plan and go on", "Execute already ran"]
+
+
 @pytest.mark.parametrize(
     ("platform", "ctrl", "meta", "opens"),
     [
@@ -2441,6 +2464,136 @@ def test_a_revise_without_saying_what_is_refused(scripted, tmp_path):
         bridge.resolve_plan("any", action="revise", feedback="  ")
     with pytest.raises(BridgeError):
         bridge.resolve_plan("any", action="approve-ish")
+
+
+def test_a_parked_plan_carries_the_files_already_changed():
+    """#37: a re-plan Validate asked for comes after Execute; the card needs the files."""
+    from gui.bridge import _PlanPending
+    from logic.workflows.review import PlanReview
+
+    first = _PlanPending(PlanReview(plan="p", requirements=()))
+    again = _PlanPending(
+        PlanReview(plan="p", requirements=(), pass_number=2, files_changed=("retry.py",))
+    )
+    assert first.payload()["files_changed"] == []
+    assert again.payload()["files_changed"] == ["retry.py"]
+    assert first.payload()["after_execute"] is False
+    ran = _PlanPending(PlanReview(plan="p", requirements=(), after_execute=True))
+    assert ran.payload()["after_execute"] is True
+
+
+# `planNode` from app.js, run in node with stand-ins for what it calls.
+_PLAN_CARD_STAGE = r"""
+const vm = require("node:vm");
+const fs = require("node:fs");
+const [source, review] = JSON.parse(fs.readFileSync(0, "utf8"));
+const cut = (name) => {
+  const start = source.indexOf(`function ${name}(`);
+  return source.slice(start, source.indexOf("\n}\n", start) + 3);
+};
+const body = cut("planWaitNote") + cut("planNode");
+const context = {
+  out: {},
+  document: { createElement: () => ({ innerHTML: "", querySelector: () => ({}) }) },
+};
+vm.createContext(context);
+vm.runInContext(`
+let state = { pending_plan: ${JSON.stringify(review)} };
+const planCards = new Map();
+const escapeHtml = (value) => String(value);
+const planBodyMarkup = (plan) => plan;
+` + body + `
+out.html = planNode().innerHTML;
+out.notes = [0, 1, 2].map((n) => planWaitNote(n));
+out.afterNote = planWaitNote(0, true);
+`, context);
+process.stdout.write(JSON.stringify(context.out));
+"""
+
+
+def _plan_card(review: dict) -> str:
+    import shutil
+    import subprocess
+
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("node is not installed")
+    source = (STATIC_ROOT / "app.js").read_text(encoding="utf-8")
+    result = subprocess.run(
+        [node, "-e", _PLAN_CARD_STAGE],
+        input=json.dumps([source, review]),
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        timeout=30,
+        check=False,
+    )
+    assert result.returncode == 0, result.stderr
+    out = json.loads(result.stdout)
+    _plan_card.notes = out["notes"]
+    _plan_card.after_note = out["afterNote"]
+    return out["html"]
+
+
+def test_the_plan_card_says_nothing_changed_only_when_nothing_has():
+    """DR-045 as amended for #37: a re-plan after Execute names what is on disk."""
+    first = _plan_card({"id": "p1", "plan": "The plan.", "pass_number": 1, "files_changed": []})
+    assert "Nothing has changed yet" in first
+    assert "no files changed" in first
+    assert "Approve and start" in first
+
+    again = _plan_card(
+        {"id": "p2", "plan": "The plan.", "pass_number": 2, "files_changed": ["retry.py", "util.py"]}
+    )
+    assert "Nothing has changed" not in again and "no files changed" not in again
+    assert "2 files were already changed: retry.py, util.py. Stopping keeps them;" in again
+    assert ">2 files changed<" in again
+    assert "Approve and go on" in again
+
+    ran = _plan_card(
+        {"id": "p4", "plan": "The plan.", "pass_number": 2, "files_changed": [], "after_execute": True}
+    )
+    assert "Nothing has changed" not in ran and "no files changed" not in ran
+    assert "Execute has already run, so files may have changed" in ran
+    assert ">after Execute<" in ran and "Approve and go on" in ran
+
+    one = _plan_card({"id": "p3", "plan": "The plan.", "pass_number": 2, "files_changed": ["retry.py"]})
+    assert "1 file was already changed: retry.py. Stopping keeps it; once the run ends, Undo reverts it." in one
+    assert "Files a command changed are not listed." in one
+    assert ">1 file changed<" in one
+
+
+def test_the_plan_notification_and_inbox_say_nothing_changed_only_when_nothing_has():
+    """#37: the notification and the inbox item for a waiting re-plan count the files."""
+    _plan_card({"id": "p1", "plan": "", "pass_number": 1, "files_changed": []})
+    none, one, two = _plan_card.notes
+    assert none.startswith("Nothing has been changed yet.")
+    assert one.startswith("1 file was already changed by this run, not counting any a command changed.")
+    assert _plan_card.after_note.startswith("Execute has already run, so files may have changed.")
+    assert two.startswith("2 files were already changed by this run, not counting any a command changed.")
+    script = (STATIC_ROOT / "app.js").read_text(encoding="utf-8")
+    assert "Nothing has been changed yet" not in script.replace(
+        'Nothing has been changed yet. Approve it, ask for changes, or edit it."', ""
+    ), "only planWaitNote says it"
+    assert "body: planWaitNote((frame.review.files_changed || []).length, frame.review.after_execute)" in script
+    assert "planWaitNote(entry.plan_files_changed || 0, entry.plan_after_execute)" in script
+
+
+def test_the_rail_counts_the_files_a_waiting_plan_comes_after(scripted, tmp_path):
+    from gui.bridge import _PlanPending
+    from logic.workflows.review import PlanReview
+
+    bridge = _bridge(scripted, tmp_path, [answer("x")])
+    live = next(iter(bridge._open.values()))
+    assert bridge._live_payload(live)["plan_files_changed"] == 0
+    live.plan_pending = _PlanPending(
+        PlanReview(plan="p", requirements=(), pass_number=2, files_changed=("a.py", "b.py"))
+    )
+    entry = bridge._live_payload(live)
+    assert entry["plan_waiting"] is True and entry["plan_files_changed"] == 2
+    assert entry["plan_after_execute"] is False
+    live.plan_pending = _PlanPending(PlanReview(plan="p", requirements=(), after_execute=True))
+    assert bridge._live_payload(live)["plan_after_execute"] is True
 
 
 # -- the rail's strips: stage, counts, context and a state timeline ---------------

@@ -7,7 +7,7 @@ import itertools
 from logic.common.events import RecordingEventSink
 from logic.common.workspace import Workspace
 from logic.errors import IterationBudgetExhausted, TimeBudgetExhausted
-from logic.inference.types import CompletionResult, Usage
+from logic.inference.types import CompletionResult, ToolCall, Usage
 from logic.limits import UNLIMITED
 from logic.tiers import CRAFT
 from logic.workflows import WorkflowRequest
@@ -934,6 +934,177 @@ def test_stopping_at_plan_review_changes_nothing_and_is_not_a_success(tmp_path):
     assert outcome.stop_reason == "cancelled"
     assert not outcome.succeeded
     assert outcome.files_changed == ()
+
+
+def _replanned_after_execute_wrote(tmp_path, *decisions):
+    """Plan review on; Execute writes retry.py; Validate sends the work back to
+    Plan, so the plan is reviewed a second time with the file on disk (#37)."""
+    reviewer = _ScriptedReviewer(*decisions)
+    model = ScriptedChatModel(
+        [
+            _answer(plan("R1")),
+            CompletionResult(
+                content="",
+                finish_reason="tool_calls",
+                usage=Usage(),
+                tool_calls=(
+                    ToolCall(
+                        id="w",
+                        name="write_file",
+                        arguments={"path": "retry.py", "content": "def retry(): pass\n"},
+                    ),
+                ),
+            ),
+            _answer(execute("R1")),
+            _answer(
+                validate("R1", status="Failed", verdict="VERDICT: FAIL plan — the approach is wrong")
+            ),
+            _answer(plan("R1")),
+        ]
+    )
+    request = WorkflowRequest(
+        prompt="add retry",
+        workspace=Workspace.at(tmp_path),
+        model=model,
+        events=RecordingEventSink(),
+        approval_gate=RecordingApprovalGate(default=True),
+        plan_review=reviewer,
+    )
+    return _validating().run(request), reviewer
+
+
+def test_a_stop_at_a_re_plan_review_names_the_files_already_changed(tmp_path):
+    """DR-045.c10 (#37): after a loopback, Execute has written; the stop says so."""
+    from logic.workflows.review import PlanDecision
+
+    outcome, _ = _replanned_after_execute_wrote(
+        tmp_path, PlanDecision.approve(), PlanDecision.stop("not this")
+    )
+    assert outcome.stop_reason == "cancelled"
+    assert not outcome.succeeded
+    assert outcome.files_changed == ("retry.py",)
+    assert (tmp_path / "retry.py").exists()
+    assert "before anything was changed" not in outcome.answer
+    assert "retry.py" in outcome.answer
+    assert "Files a shell command changed are not listed" in outcome.answer
+    assert "/undo" in outcome.answer
+    assert "not this" in outcome.answer
+
+
+def test_the_re_plan_review_shows_the_files_already_changed(tmp_path):
+    """The card reads `files_changed`: none for the first plan, retry.py after a loopback."""
+    from logic.workflows.review import PlanDecision
+
+    _, reviewer = _replanned_after_execute_wrote(
+        tmp_path, PlanDecision.approve(), PlanDecision.stop()
+    )
+    assert [seen.files_changed for seen in reviewer.seen] == [(), ("retry.py",)]
+    assert [seen.pass_number for seen in reviewer.seen] == [1, 2]
+
+
+def test_a_re_plan_sent_back_after_execute_tells_the_model_what_is_on_disk(tmp_path):
+    """#37: the reviewer's words go to Plan with the files already changed, not
+    "before anything is done"."""
+    from logic.workflows.review import PlanDecision
+
+    reviewer = _ScriptedReviewer(
+        PlanDecision.approve(), PlanDecision.revise("keep it small"), PlanDecision.stop()
+    )
+    model = ScriptedChatModel(
+        [
+            _answer(plan("R1")),
+            CompletionResult(
+                content="",
+                finish_reason="tool_calls",
+                usage=Usage(),
+                tool_calls=(
+                    ToolCall(id="w", name="write_file",
+                             arguments={"path": "retry.py", "content": "x = 1\n"}),
+                ),
+            ),
+            _answer(execute("R1")),
+            _answer(validate("R1", status="Failed", verdict="VERDICT: FAIL plan — wrong approach")),
+            _answer(plan("R1")),
+            _answer(plan("R1")),
+        ]
+    )
+    request = WorkflowRequest(
+        prompt="add retry",
+        workspace=Workspace.at(tmp_path),
+        model=model,
+        events=RecordingEventSink(),
+        approval_gate=RecordingApprovalGate(default=True),
+        plan_review=reviewer,
+    )
+    _validating().run(request)
+    third_plan_prompt = model.requests[-1]["messages"][-1]["content"]
+    assert "keep it small" in third_plan_prompt
+    assert "before anything is done" not in third_plan_prompt
+    assert "already changed by this run: retry.py" in third_plan_prompt
+    assert "Files a shell command changed are not listed" in third_plan_prompt
+
+
+def test_a_stop_after_execute_ran_a_command_never_says_nothing_changed(tmp_path):
+    """#37, round 6: a shell command's changes are not tracked, so "Execute has run"
+    decides, not the list of files written."""
+    from logic.workflows.review import PlanDecision
+
+    reviewer = _ScriptedReviewer(PlanDecision.approve(), PlanDecision.stop("not this"))
+    model = ScriptedChatModel(
+        [
+            _answer(plan("R1")),
+            CompletionResult(
+                content="",
+                finish_reason="tool_calls",
+                usage=Usage(),
+                tool_calls=(
+                    ToolCall(id="c", name="run_command",
+                             arguments={"command": "echo hi > made.txt"}),
+                ),
+            ),
+            _answer(execute("R1")),
+            _answer(validate("R1", status="Failed", verdict="VERDICT: FAIL plan — wrong approach")),
+            _answer(plan("R1")),
+        ]
+    )
+    request = WorkflowRequest(
+        prompt="run the build, without changing any files",
+        workspace=Workspace.at(tmp_path),
+        model=model,
+        events=RecordingEventSink(),
+        approval_gate=RecordingApprovalGate(default=True),
+        plan_review=reviewer,
+    )
+    outcome = _validating().run(request)
+    assert (tmp_path / "made.txt").exists()
+    assert outcome.files_changed == ()
+    assert outcome.stop_reason == "cancelled"
+    assert "before anything was changed" not in outcome.answer
+    assert "Execute has already run, so files may have changed" in outcome.answer
+    assert "Files a shell command changed are not listed" not in outcome.answer
+    assert [seen.after_execute for seen in reviewer.seen] == [False, True]
+
+
+def test_the_revise_feedback_says_execute_ran_when_no_file_is_listed():
+    from logic.common.memory import RequestMemory
+    from logic.workflows.staged import _revision_feedback
+
+    memory = RequestMemory("p")
+    assert "before anything is done" in _revision_feedback("smaller", memory, executed=False)
+    after = _revision_feedback("smaller", memory, executed=True)
+    assert "before anything is done" not in after
+    assert "Execute has already run" in after and "smaller" in after
+
+
+def test_a_stop_at_the_first_plan_review_still_says_nothing_changed(tmp_path):
+    from logic.workflows.review import PlanDecision
+
+    reviewer = _ScriptedReviewer(PlanDecision.stop("not this approach"))
+    outcome = _validating().run(_reviewed(tmp_path, [plan("R1")], reviewer))
+    assert outcome.answer == (
+        "Stopped at plan review, before anything was changed. not this approach"
+    )
+    assert reviewer.seen[0].files_changed == ()
 
 
 def test_without_a_reviewer_nothing_waits(tmp_path):

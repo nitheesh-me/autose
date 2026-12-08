@@ -274,6 +274,9 @@ class StagedWorkflow:
         # parsing) with no pass noticing.
         earlier_checks: dict[str, str] = {}
         plan_passes = 0
+        # Execute has run in this run: a re-plan comes after it, and files may
+        # have changed, through a shell command too, which is not tracked (#37).
+        executed = False
         emit = _Emitter(request.events, self._tier)
 
         emit.workflow_started(self._stages, bounds)
@@ -301,20 +304,21 @@ class StagedWorkflow:
                         _keep_checks(request.workspace, earlier_checks)
                         _remove_scratch(request.workspace)
                 feedback = ""
+                executed = executed or stage.name == EXECUTE
 
                 if stage.name == PLAN and request.plan_review is not None:
                     plan_passes += 1
-                    revision = self._review_plan(stage, request, memory, emit, plan_passes)
+                    revision = self._review_plan(
+                        stage, request, memory, emit, plan_passes, executed
+                    )
                     if revision:
                         # Sent back by the reviewer: Plan again, with what they
-                        # asked for, before anything is changed (DR-045). The
-                        # person asked for a different plan, so its ledger may
-                        # differ too; the old one is not a contract to keep.
+                        # asked for (DR-045). The person asked for a different
+                        # plan, so its ledger may differ too; the old one is
+                        # not a contract to keep. After a loopback Execute has
+                        # already written, and the new plan has to know (#37).
                         memory.requirements = ()
-                        feedback = (
-                            "The person reviewing the plan asked for changes "
-                            f"before anything is done: {revision}"
-                        )
+                        feedback = _revision_feedback(revision, memory, executed)
                         continue
 
                 if stage.name == VALIDATE:
@@ -436,12 +440,16 @@ class StagedWorkflow:
         memory: RequestMemory,
         emit: _Emitter,
         pass_number: int,
+        executed: bool = False,
     ) -> str:
         """Put the plan to the reviewer (DR-045); return feedback to revise with.
 
         An edited plan is adopted through the same checks as the model's own,
         and a reviewer whose edit fails them is asked again with the reason.
         "Stop" ends the run as a stop does (DR-030): the work so far is kept.
+        A re-plan Validate asked for comes after Execute (`executed`), so the
+        review shows the files already changed, and a stop there ends as any
+        other stop does, naming them; it never says nothing changed (#37).
         """
         gate = request.plan_review
         assert gate is not None
@@ -455,6 +463,8 @@ class StagedWorkflow:
                 requirements=as_payload(memory.requirements),
                 pass_number=pass_number,
                 problem=problem,
+                files_changed=memory.files_changed,
+                after_execute=executed,
             )
             emit.plan_review_requested(review)
             decision = gate.review(review)
@@ -464,11 +474,24 @@ class StagedWorkflow:
             if decision.action == "revise":
                 return decision.feedback.strip() or "revise the plan"
             if decision.action == "stop":
+                reason = decision.feedback.strip() or "plan not accepted"
                 raise RunCancelled(
-                    "Stopped at plan review, before anything was changed. "
-                    + (decision.feedback.strip() or "The plan was not accepted."),
+                    # After a loopback Execute has already run: say what was
+                    # kept and changed, as any other stop does (DR-030, #37).
+                    _cancellation_message(PLAN, memory, reason)
+                    + (
+                        " Files a shell command changed are not listed; check the workspace."
+                        if memory.files_changed
+                        else " Execute has already run, so files may have changed; ones a "
+                        "command changed are not listed. Check the workspace."
+                    )
+                    if executed or memory.files_changed
+                    else (
+                        "Stopped at plan review, before anything was changed. "
+                        + (decision.feedback.strip() or "The plan was not accepted.")
+                    ),
                     stage=PLAN,
-                    reason=decision.feedback.strip() or "plan not accepted",
+                    reason=reason,
                 )
             try:
                 self._adopt(stage, decision.plan, memory, rescope=True)
@@ -985,6 +1008,26 @@ def _track_commands(agent: StageAgent, memory: RequestMemory) -> None:
 
 #: The last line of a command `run_command` ran to the end.
 _FINISHED = re.compile(r"(?:^|\n)Exit code: -?\d+$")
+
+
+def _revision_feedback(revision: str, memory: RequestMemory, executed: bool) -> str:
+    """What Plan is told when the reviewer sends the plan back (DR-045).
+
+    Before Execute nothing has been done. After it (a re-plan Validate asked
+    for) the new plan has to start from what is on disk (#37).
+    """
+    if not executed and not memory.files_changed:
+        return (
+            "The person reviewing the plan asked for changes "
+            f"before anything is done: {revision}"
+        )
+    done = (
+        f"These files were already changed by this run: {', '.join(memory.files_changed)}."
+        " Files a shell command changed are not listed; check the workspace."
+        if memory.files_changed
+        else "Execute has already run in this run; check the workspace for what it changed."
+    )
+    return f"The person reviewing the plan asked for changes: {revision}\n{done}"
 
 
 def _cancellation_message(stage: str, memory: RequestMemory, reason: str) -> str:

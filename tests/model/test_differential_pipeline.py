@@ -5,9 +5,9 @@ recomputed from `src/` and compared with the fact table the model holds (`pipeli
 
 Not differentially tested, and why: `Runner.runStage`, `Runner.reviewPlan` and `Runner.runR`
 model `StagedWorkflow._run_stage`, `_review_plan` and `stream`, whose inputs are a model's
-replies and a reviewer's answers. Driving them needs a scripted model per case; the refutation
-they carry is reproduced end to end in `test_findings_pipeline.py`, and the happy paths are the
-existing `tests/test_staged_workflow.py` DR-045 tests.
+replies and a reviewer's answers. Driving them needs a scripted model per case; the #37 case
+they carry is run end to end in `test_findings_pipeline.py`, and the other paths are the
+`tests/test_staged_workflow.py` DR-045 tests.
 """
 
 from __future__ import annotations

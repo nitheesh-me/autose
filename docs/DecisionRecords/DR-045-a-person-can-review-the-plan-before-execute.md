@@ -3,7 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-10-18
 - **Decision owners:** AutoSE maintainers
-- **Scope:** new `src/logic/workflows/review.py` (`PlanReviewGate`, `PlanReview`, `PlanDecision`); `WorkflowRequest.plan_review`; the review step and `rescope` adoption in `src/logic/workflows/staged.py`; `Session.review_plans_with`; the bridge's gate, `POST /api/plan` and `POST /api/plan-review`; the plan card and the "Review plan first" switch in the dashboard. Builds on DR-005 (the requirements ledger), DR-012 (the gate pattern), DR-030 (the user holds the stop).
+- **Scope:** new `src/logic/workflows/review.py` (`PlanReviewGate`, `PlanReview`, `PlanDecision`); `WorkflowRequest.plan_review`; the review step and `rescope` adoption in `src/logic/workflows/staged.py`; `Session.review_plans_with`; the bridge's gate, `POST /api/plan` and `POST /api/plan-review`; the plan card and the "Review plan first" switch in the dashboard. Builds on DR-005 (the requirements ledger), DR-012 (the gate pattern), DR-030 (the user holds the stop). Amended for a stop at a re-plan review after Execute (#37).
 
 ## Context
 
@@ -28,6 +28,8 @@ The answers:
   model's own plan; if it fails them (no valid ledger, say) the reviewer is
   asked again with the reason;
 - **stop** — the run ends as a stop does (DR-030), with nothing changed.
+
+**Amended (2026-12-08, #37):** "With nothing changed" holds for a plan reviewed before Execute has run. A re-plan Validate asks for (DR-003) is reviewed too, and comes after Execute, when files may already have been changed. A stop at that review ends the run with the message any other stop gives (DR-030). That message names the files already changed and how to review or revert them. The plan card names them too; the card, its notification, the inbox and the command menu say how many files were already changed, in place of "nothing has been changed yet". Files a shell command changed are not tracked, so once Execute has run a stop at that review never says nothing has changed, even when no file is listed. Nor do the card, its notification, the inbox or the command menu.
 
 With no gate attached — the default for the terminal, the JSON adapter and
 evaluation harnesses — nothing waits and behaviour is unchanged.

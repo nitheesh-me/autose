@@ -176,11 +176,18 @@ function paletteWaiting(add) {
   // session is opened first, since it should be read before it is approved.
   const review = state.pending_plan;
   if (review) {
+    // A re-plan Validate asked for comes after Execute (DR-045, #37).
+    const changed = (review.files_changed || []).length;
+    const after = changed > 0 || Boolean(review.after_execute);
     add(group, {
       id: `plan:${review.id}`,
       icon: PALETTE_ICONS.plan,
-      label: "Approve the plan and start",
-      hint: "nothing has changed yet",
+      label: after ? "Approve the plan and go on" : "Approve the plan and start",
+      hint: changed
+        ? `${changed} file${changed === 1 ? "" : "s"} already changed`
+        : after
+        ? "Execute already ran"
+        : "nothing has changed yet",
       keywords: "plan review approve yes start",
       keep: true,
       remember: false,

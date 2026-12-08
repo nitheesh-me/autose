@@ -437,11 +437,15 @@ function handleFrame(frame) {
       }
       {
         const entry = openEntry(id);
-        if (entry) entry.plan_waiting = true;
+        if (entry) {
+          entry.plan_waiting = true;
+          entry.plan_files_changed = (frame.review.files_changed || []).length;
+          entry.plan_after_execute = Boolean(frame.review.after_execute);
+        }
       }
       notifyAbout(id, {
         title: "Plan ready for review",
-        body: "Nothing has been changed yet. Approve it, ask for changes, or edit it.",
+        body: planWaitNote((frame.review.files_changed || []).length, frame.review.after_execute),
         tag: `plan-${frame.review.id}`,
         urgent: true,
         always: true,
@@ -1272,7 +1276,7 @@ function renderInbox() {
     .forEach((entry) =>
       items.push(
         `<article class="inbox-item plan"><div class="inbox-kind">A plan to look over</div>${from(entry.session_id)}` +
-        `<p class="inbox-note">Nothing has been changed yet. Approve it, ask for changes, or edit it.</p>` +
+        `<p class="inbox-note">${escapeHtml(planWaitNote(entry.plan_files_changed || 0, entry.plan_after_execute))}</p>` +
         `<div class="inbox-actions"><button type="button" class="primary-button small" data-focus="${escapeHtml(entry.session_id)}">Review the plan</button></div></article>`
       )
     );
@@ -2228,10 +2232,41 @@ function planBodyMarkup(plan) {
   );
 }
 
+/* What a waiting plan has come after, where only a count is at hand: the
+ * notification and the inbox. A re-plan Validate asked for comes after
+ * Execute (DR-045, #37). */
+function planWaitNote(count, afterExecute = false) {
+  if (count)
+    return `${count} file${count === 1 ? " was" : "s were"} already changed by this run, ` +
+      "not counting any a command changed. Approve the plan to go on, ask for changes, or edit it.";
+  if (afterExecute)
+    return "Execute has already run, so files may have changed. " +
+      "Approve the plan to go on, ask for changes, or edit it.";
+  return "Nothing has been changed yet. Approve it, ask for changes, or edit it.";
+}
+
 function planNode() {
   const review = state && state.pending_plan;
   if (!review) return null;
   if (planCards.has(review.id)) return planCards.get(review.id);
+  // A re-plan Validate asked for comes after Execute: the card says what is
+  // already on disk instead of "nothing has changed" (DR-045, #37).
+  const changed = review.files_changed || [];
+  const after = changed.length > 0 || Boolean(review.after_execute);
+  const them = changed.length === 1 ? "it" : "them";
+  const lede = changed.length
+    ? `${changed.length} file${changed.length === 1 ? " was" : "s were"} already changed: ` +
+      `${changed.join(", ")}. Stopping keeps ${them}; once the run ends, Undo reverts ${them}. ` +
+      "Files a command changed are not listed. Approve the plan to go on, ask for changes, or edit it yourself."
+    : after
+    ? "Execute has already run, so files may have changed; ones a command changed are not listed. " +
+      "Approve the plan to go on, ask for changes, or edit it yourself."
+    : "Nothing has changed yet. Approve it to start, ask for changes, or edit it yourself.";
+  const plate = changed.length
+    ? `${changed.length} file${changed.length === 1 ? "" : "s"} changed`
+    : after
+    ? "after Execute"
+    : "no files changed";
   const node = document.createElement("section");
   node.className = "plan-card";
   node.innerHTML =
@@ -2239,13 +2274,13 @@ function planNode() {
     `<svg class="outline" aria-hidden="true"><rect x="1" y="1" rx="13" ry="13"></rect></svg>` +
     `<div class="approval-head"><svg class="approval-nib" aria-hidden="true"><use href="#nib" /></svg>` +
     `<div><strong>Here is my plan${review.pass_number > 1 ? `, draft ${review.pass_number}` : ""}</strong>` +
-    `<p class="approval-lede">Nothing has changed yet. Approve it to start, ask for changes, or edit it yourself.</p></div>` +
-    `<span class="plate">no files changed</span></div>` +
+    `<p class="approval-lede">${escapeHtml(lede)}</p></div>` +
+    `<span class="plate">${plate}</span></div>` +
     (review.problem ? `<p class="plan-problem">Your edit could not be used: ${escapeHtml(review.problem)}</p>` : "") +
     `<div class="plan-body prose">${planBodyMarkup(review.plan || "")}</div>` +
     `<textarea class="plan-input plan-editor" data-plan-editor rows="14" hidden></textarea>` +
     `<div class="approval-actions">` +
-    `<button type="button" class="primary-button" data-plan-action="approve">Approve and start</button>` +
+    `<button type="button" class="primary-button" data-plan-action="approve">${after ? "Approve and go on" : "Approve and start"}</button>` +
     `<button type="button" class="ghost-button" data-plan-action="edit-open">Edit the plan</button>` +
     `<button type="button" class="ghost-button" data-plan-action="stop">Stop</button>` +
     `</div>` +
