@@ -106,3 +106,11 @@ kind = "bound"
 scope = "model"
 reason = ""
 python = ["logic.inference.ollama_chat.OllamaChatModel.stream", "logic.inference.ollama_chat._NativeAccumulator._written_parts", "logic.inference.openai_compatible._RepetitionCheck.repeating", "logic.inference.openai_compatible._stop_if_repeating"]
+
+[[claim]]
+id = "DR-084.c14"
+quote = "A tool call Ollama sends whole is counted by its arguments' JSON text."
+kind = "bound"
+scope = "model"
+reason = ""
+python = ["logic.inference.ollama_chat._NativeAccumulator._written_parts", "logic.inference.types.ToolCall.from_payload"]

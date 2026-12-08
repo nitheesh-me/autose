@@ -1,10 +1,10 @@
 {
   "summary": {
-    "claims": 625,
-    "in_scope": 540,
+    "claims": 627,
+    "in_scope": 541,
     "by_status": {
-      "out-of-scope": 85,
-      "proved": 460,
+      "out-of-scope": 86,
+      "proved": 461,
       "refuted": 59,
       "unmodelled": 21
     },
@@ -78,9 +78,9 @@
     ],
     "functions_in_modelled_modules": 612,
     "functions_mirrored": 242,
-    "mirrors_diff_tested": 257,
-    "mirrors_total": 444,
-    "lean_theorems": 507,
+    "mirrors_diff_tested": 258,
+    "mirrors_total": 445,
+    "lean_theorems": 508,
     "sorry_free": true
   },
   "by_dr": {
@@ -318,7 +318,7 @@
       "out-of-scope": 1
     },
     "DR-060": {
-      "out-of-scope": 5
+      "out-of-scope": 6
     },
     "DR-061": {
       "proved": 9,
@@ -392,7 +392,7 @@
     },
     "DR-084": {
       "refuted": 2,
-      "proved": 7,
+      "proved": 8,
       "unmodelled": 1,
       "out-of-scope": 3
     },
@@ -7319,6 +7319,17 @@
       "reason": "Browser localStorage behaviour."
     },
     {
+      "id": "DR-060.c6",
+      "dr": "DR-060",
+      "kind": "ux",
+      "status": "out-of-scope",
+      "quote": "what it refuses during a run is shown as unavailable with the reason.",
+      "python": [],
+      "proved_by": [],
+      "refuted_by": [],
+      "reason": "Browser-side rendering in gui/static/palette.js (`paletteThisRun`); tested in node by tests/model/test_findings_dashboard.py."
+    },
+    {
       "id": "DR-061.c1",
       "dr": "DR-061",
       "kind": "safety",
@@ -9686,6 +9697,22 @@
       ],
       "proved_by": [
         "AutoSE.SmallModels.ollama_runs_the_same_check"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-084.c14",
+      "dr": "DR-084",
+      "kind": "bound",
+      "status": "proved",
+      "quote": "A tool call Ollama sends whole is counted by its arguments' JSON text.",
+      "python": [
+        "logic.inference.ollama_chat._NativeAccumulator._written_parts",
+        "logic.inference.types.ToolCall.from_payload"
+      ],
+      "proved_by": [
+        "AutoSE.SmallModels.ollama_tool_arguments_counted_as_json"
       ],
       "refuted_by": [],
       "reason": ""
@@ -14739,6 +14766,13 @@
       "python": "logic.inference.ollama_chat.OllamaChatModel._request_body",
       "lean": [
         "AutoSE.Context.Window.requestNumCtx"
+      ],
+      "status": "mirrored+diff-tested"
+    },
+    {
+      "python": "logic.inference.ollama_chat._NativeAccumulator._written_parts",
+      "lean": [
+        "AutoSE.SmallModels.nativeArgFacts"
       ],
       "status": "mirrored+diff-tested"
     },

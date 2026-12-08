@@ -16,20 +16,25 @@ import pytest
 
 from logic.common.events import Event
 from logic.inference.registry import Provider, register_provider
-from tests.support.fakes import ScriptedChatModel, answer
+from tests.support.fakes import ScriptedChatModel, answer, calls, tool_call
 
 gui = pytest.importorskip("gui", reason="the GUI adapter is a Pro-edition build")
 
 from gui.bridge import BridgeError, SessionBridge  # noqa: E402
-from gui.server import Dashboard, DashboardHandler  # noqa: E402
-from tests.test_gui import _MODEL, _config, _Gated  # noqa: E402
+from gui.server import STATIC_ROOT, Dashboard, DashboardHandler  # noqa: E402
+from tests.test_gui import _MODEL, _config, _drain, _Gated, _run_palette  # noqa: E402
 
 #: Where each finding is reported (an issue, or a private security advisory).
-REPORTS = {2: 'nitheesh-me/autose#31', 3: 'nitheesh-me/autose#32', 5: 'nitheesh-me/autose#33', 6: 'nitheesh-me/autose#34', 7: 'nitheesh-me/autose#60'}
+REPORTS = {2: 'nitheesh-me/autose#31', 3: 'nitheesh-me/autose#32', 5: 'nitheesh-me/autose#33', 6: 'nitheesh-me/autose#34', 7: 'nitheesh-me/autose#60', 8: 'nitheesh-me/autose#103', 9: 'nitheesh-me/autose#104', 10: 'nitheesh-me/autose#105', 11: 'nitheesh-me/autose#106'}
 
 
 def finding(n: int):
     return pytest.mark.xfail(strict=True, reason=f"model finding, Dashboard-{n} ({REPORTS.get(n, 'not filed')})")
+
+
+def seen_in_the_dashboard(n: int):
+    """A finding from running the dashboard, with no Lean witness (browser code, or message text)."""
+    return pytest.mark.xfail(strict=True, reason=f"dashboard finding, Dashboard-{n} ({REPORTS.get(n, 'not filed')})")
 
 
 @pytest.fixture
@@ -184,3 +189,119 @@ def test_the_executor_injects_the_process_manager(tmp_path):
     executor = ToolExecutor({"needs_manager": tool}, workspace=Workspace.at(tmp_path))
     executor.execute(ToolCall(id="c1", name="needs_manager", arguments={}))
     assert seen and isinstance(seen[0], ProcessManager)
+
+
+# `routeFromRecord` from route.js, run in node: the route a finished run's card draws.
+_ROUTE_STAGE = r"""
+const vm = require("node:vm");
+const fs = require("node:fs");
+const [source, route, succeeded] = JSON.parse(fs.readFileSync(0, "utf8"));
+const context = { out: {}, humanize: (value) => String(value || "") };
+vm.createContext(context);
+vm.runInContext(source, context);
+context.out.ops = vm.runInContext("routeFromRecord", context)(route, succeeded).ops;
+process.stdout.write(JSON.stringify(context.out));
+"""
+
+
+def _finished_route(route: list[dict], succeeded: bool) -> list[dict]:
+    import shutil
+    import subprocess
+
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("node is not installed")
+    source = (STATIC_ROOT / "route.js").read_text(encoding="utf-8")
+    result = subprocess.run(
+        [node, "-e", _ROUTE_STAGE],
+        input=json.dumps([source, route, succeeded]),
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        timeout=30,
+        check=False,
+    )
+    assert result.returncode == 0, result.stderr
+    return json.loads(result.stdout)["ops"]
+
+
+@seen_in_the_dashboard(8)
+def test_a_run_stopped_after_a_loopback_is_marked_where_it_stopped():
+    """No DR sentence covers the route; the stop message and `followups._last_stage` name Plan.
+
+    The route a run stopped at the re-plan review stores (#37's path, with Validate put back,
+    since no tier runs it after DR-083).
+    """
+    route = [
+        {"kind": "stage", "stage": "plan", "title": "Plan"},
+        {"kind": "stage", "stage": "execute", "title": "Execute"},
+        {"kind": "stage", "stage": "validate", "title": "Validate"},
+        {"kind": "loopback", "stage": "plan", "unmet": "R1", "detail": ""},
+        {"kind": "stage", "stage": "plan", "title": "Plan"},
+    ]
+    ops = _finished_route(route, succeeded=False)
+    assert [op["name"] for op in ops if op["status"] == "halted"] == ["plan"]
+
+
+@seen_in_the_dashboard(9)
+def test_the_menu_gives_the_run_as_the_reason_while_a_run_has_written():
+    """DR-060.c6 (out of scope: browser rendering), run in node.
+
+    The session's first run has written a file and is still going (it waits on an approval).
+    The menu must not say that nothing changed or that there is nothing to undo.
+    """
+    out = _run_palette(
+        r"""
+state.running = true;
+state.history = [];
+globalThis.focusedRun = () => ({ steps: [{ type: "tool", tool: "write_file", status: "done" }] });
+openPalette();
+const row = (id) => paletteView.shown.find((item) => item.id === id);
+out.diff = [row("run:diff").unavailable, row("run:diff").hint];
+out.undo = [row("run:undo").unavailable, row("run:undo").hint];
+"""
+    )
+    assert out["undo"][0] == "after this run", out["undo"]
+    assert not out["diff"][0].startswith("nothing"), out["diff"]
+
+
+@seen_in_the_dashboard(10)
+def test_a_dashboard_stop_does_not_name_terminal_commands(scripted, tmp_path):
+    """DR-045.c15 (out of scope: message text), through the dashboard's bridge.
+
+    Execute wrote retry.py and waits on approval for a command; the person presses Stop. The
+    answer the dashboard shows says to use `/diff` and `/undo`, which the dashboard does not
+    have: typed into its request box, `/diff` is sent to the model as a new request.
+    """
+    plan = "The plan.\n\n## REQUIREMENTS STATUS\n- R1 [Not Started] — add retry"
+    scripted["model"] = ScriptedChatModel(
+        [
+            answer(plan),
+            calls(tool_call("write_file", path="retry.py", content="x = 1\n")),
+            calls(tool_call("run_command", call_id="call_1", command="echo hi > made.txt")),
+            answer("unused"),
+        ]
+    )
+    bridge = SessionBridge(_config(tmp_path), default_tier="craft")
+    subscriber = bridge.subscribe()
+    bridge.submit("add retry", tier="craft")
+    _drain(subscriber, "approval")
+    bridge.interrupt()
+    turn = _drain(subscriber, "turn")["turn"]
+    assert turn["stop_reason"] == "cancelled"
+    assert "retry.py" in turn["answer"]
+    assert "/diff" not in turn["answer"] and "/undo" not in turn["answer"], turn["answer"]
+
+
+@seen_in_the_dashboard(11)
+def test_the_menu_says_a_command_s_files_are_not_counted():
+    """No DR sentence asks for it; the plan card and the inbox both say it (#37). Run in node."""
+    out = _run_palette(
+        r"""
+state.running = true;
+state.pending_plan = { id: "p1", files_changed: ["retry.py"], after_execute: true };
+openPalette();
+out.hint = paletteView.shown.find((item) => item.id === "plan:p1").hint;
+"""
+    )
+    assert "command" in out["hint"], out["hint"]

@@ -185,6 +185,26 @@ theorem ollama_runs_the_same_check :
       ∀ p ∈ providerModels, p.2 = "OllamaChatModel" → checksRepetition p.1 = true := by
   decide +kernel
 
+/-- What Ollama's accumulator counts for a tool call (recomputed from the source by a test):
+`_NativeAccumulator._written_parts` reads each call's `raw_arguments`, and `ToolCall.from_payload`
+sets `raw_arguments` of an object to its `json.dumps`. -/
+structure NativeArgFacts where
+  writtenPartsReadsRawArguments : Bool
+  objectArgumentsDumpedAsJson : Bool
+  deriving DecidableEq, Repr
+
+@[py_mirror "logic.inference.ollama_chat._NativeAccumulator._written_parts"]
+def nativeArgFacts : NativeArgFacts := ⟨true, true⟩
+
+/-- DR-084's amendment for #69: "A tool call Ollama sends whole is counted by its arguments'
+JSON text." The count is of characters, which the model abstracts to chunk sizes, so this is
+stated over the source facts. -/
+@[dr_claim "DR-084.c14"]
+theorem ollama_tool_arguments_counted_as_json :
+    nativeArgFacts.writtenPartsReadsRawArguments = true ∧
+      nativeArgFacts.objectArgumentsDumpedAsJson = true := by
+  decide
+
 /-! ## DR-084.3: numbers in errors -/
 
 open AutoSE.Tools.FailedWrite in
