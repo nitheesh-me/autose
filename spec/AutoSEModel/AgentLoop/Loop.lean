@@ -225,7 +225,8 @@ def forced : List Reply → St → End × St
     match r with
     | .ok c =>
       let s := { s with events := s.events ++ [.forcedNudged] }
-      if !c.calls.isEmpty || blank c.content then (.result ⟨s.mem.lastContent, .stalled⟩, s)
+      if c.outOfRoom then (.result ⟨s.mem.lastContent, .outputBudgetExhausted⟩, s)
+      else if !c.calls.isEmpty || blank c.content then (.result ⟨s.mem.lastContent, .stalled⟩, s)
       else (.result ⟨c.content, .answered⟩, { s with mem := s.mem.addAssistant c })
     | .malformed => (.raised true, s)
     | .failed => (.raised false, s)
@@ -306,6 +307,15 @@ theorem out_of_room_ends_the_call (cfg : Cfg) (c : Completion) (s : St) (hc : c.
   by_cases hr : (c.reasoning != "" && !cfg.stream) = true <;>
     simp [hr, hc, hb, hl, Completion.isEmpty, Completion.outOfRoom, finalStop]
 
+/-- DR-019.c6 and c8 for the other place a turn can end the call: the answer asked for without
+tools after a stall. Cut off by the output cap with no text, it ends `output_budget_exhausted`,
+not `stalled` (round 1 of the #20 review). -/
+@[dr_claim "DR-019.c6" "DR-019.c8"]
+theorem forced_out_of_room_reported (c : Completion) (rs : List Reply) (s : St)
+    (hb : blank c.content = true) (hc : c.calls = []) (hl : c.finish = "length") :
+    (forced (.ok c :: rs) s).1 = .result ⟨s.mem.lastContent, .outputBudgetExhausted⟩ := by
+  simp [forced, Completion.outOfRoom, Completion.isEmpty, hb, hc, hl, Mem.addNudge]
+
 /-- The #20 witness, now: after a draft, a silent turn cut off by the cap is reported, with the
 draft as its text. -/
 theorem length_after_draft_is_reported :
@@ -372,10 +382,11 @@ theorem answered_is_not_blank (cfg : Cfg) :
         | nil => simp [forced] at h
         | cons r' _ =>
           cases r' <;> simp only [forced] at h
-          · split at h
-            · simp at h
-            · simp only [End.result.injEq, Result.mk.injEq] at h
-              obtain ⟨ht, _⟩ := h; subst ht; simp_all
+          · repeat' split at h
+            all_goals first
+              | (simp at h; done)
+              | (simp only [End.result.injEq, Result.mk.injEq] at h
+                 obtain ⟨ht, _⟩ := h; subst ht; simp_all)
           all_goals simp at h
 
 /-- A fresh call starts `Clean`. -/

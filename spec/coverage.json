@@ -80,7 +80,7 @@
     "functions_mirrored": 240,
     "mirrors_diff_tested": 253,
     "mirrors_total": 440,
-    "lean_theorems": 499,
+    "lean_theorems": 500,
     "sorry_free": true
   },
   "by_dr": {
@@ -2110,6 +2110,7 @@
         "logic.common.agent.BaseAgent._final_stop_reason"
       ],
       "proved_by": [
+        "AutoSE.AgentLoop.forced_out_of_room_reported",
         "AutoSE.AgentLoop.out_of_room_ends_the_call"
       ],
       "refuted_by": [],
@@ -2136,12 +2137,13 @@
       "dr": "DR-019",
       "kind": "safety",
       "status": "proved",
-      "quote": "A silent turn stopped by the output cap is not nudged, by either nudge (the silent-turn nudge above or an Execute stage's \"make the changes\" nudge), and a draft earlier in the call does not turn it into an answer: the call ends `output_budget_exhausted` in that round, with the draft, if any, as its text.",
+      "quote": "A silent turn stopped by the output cap is not nudged, by either nudge (the silent-turn nudge above or an Execute stage's \"make the changes\" nudge), and a draft earlier in the call does not turn it into an answer: the call ends `output_budget_exhausted` in that round, with the draft, if any, as its text. The same holds for the answer asked for without tools after a stall (DR-030): cut off by the output cap, it ends the call `output_budget_exhausted`, not `stalled`.",
       "python": [
         "logic.common.agent.BaseAgent._iterate",
         "logic.common.agent.BaseAgent._final_stop_reason"
       ],
       "proved_by": [
+        "AutoSE.AgentLoop.forced_out_of_room_reported",
         "AutoSE.AgentLoop.out_of_room_ends_the_call"
       ],
       "refuted_by": [],

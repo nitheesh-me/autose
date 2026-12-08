@@ -70,7 +70,7 @@ proves it in any state (`AutoSE.AgentLoop.out_of_room_ends_the_call`). The recor
   turn is nudged first ("asking again will fail the same way").
 - **Repro** `a, _, _ = agent([DRAFT, CompletionResult(content="", finish_reason="length")], tmp); r = a.run("q"); print(repr(r.content), r.stop_reason)`
   → `'Let me look.' answered`
-- **Lean** `AutoSE.AgentLoop.length_after_draft_answered` (now `length_after_draft_is_reported`) (and `length_turn_is_nudged`)
+- **Lean** `AutoSE.AgentLoop.length_after_draft_answered` and `length_turn_is_nudged` (now `length_after_draft_is_reported` and `length_turn_is_not_nudged`)
 - **Severity** med: a run that ran out of output room reports success with an interim sentence as
   its answer, and the user gets no "raise the reserved output" advice.
 - **Security** no

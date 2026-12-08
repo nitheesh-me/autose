@@ -316,6 +316,24 @@ def test_an_execute_stage_out_of_room_is_not_asked_for_changes(workspace):
     assert not events.of_type("agent_nudged")
 
 
+def test_a_forced_answer_out_of_room_is_reported_not_stalled(workspace):
+    """DR-019, #20: after a stall the answer is asked for without tools; if that
+    reply is cut off by the output cap with no text, the call ran out of room,
+    and is reported so rather than as going in circles."""
+    (workspace.root / "m.txt").write_text("x", encoding="utf-8")
+
+    class _ReadsThenOutOfRoom(ScriptedChatModel):
+        def complete(self, messages, *, tools=None, **kwargs):
+            if tools is None:
+                return CompletionResult(content="", reasoning="…", finish_reason="length")
+            return calls(tool_call("read_file", path="m.txt"), content="still looking")
+
+    stage = _Stage(model=_ReadsThenOutOfRoom([]), tools=catalog_subset("read_file"),
+                   workspace=workspace)
+    result = stage.run("go")
+    assert (result.stop_reason, result.content) == ("output_budget_exhausted", "still looking")
+
+
 def test_a_turn_with_a_prior_draft_is_still_an_answer(workspace):
     (workspace.root / "m.txt").write_text("x", encoding="utf-8")
     model = ScriptedChatModel(

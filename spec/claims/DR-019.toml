@@ -61,7 +61,7 @@ python = ["logic.common.agent.BaseAgent._iterate", "logic.workflows.staged.Stage
 
 [[claim]]
 id = "DR-019.c8"
-quote = '''A silent turn stopped by the output cap is not nudged, by either nudge (the silent-turn nudge above or an Execute stage's "make the changes" nudge), and a draft earlier in the call does not turn it into an answer: the call ends `output_budget_exhausted` in that round, with the draft, if any, as its text.'''
+quote = '''A silent turn stopped by the output cap is not nudged, by either nudge (the silent-turn nudge above or an Execute stage's "make the changes" nudge), and a draft earlier in the call does not turn it into an answer: the call ends `output_budget_exhausted` in that round, with the draft, if any, as its text. The same holds for the answer asked for without tools after a stall (DR-030): cut off by the output cap, it ends the call `output_budget_exhausted`, not `stalled`.'''
 kind = "safety"
 scope = "model"
 reason = ""
