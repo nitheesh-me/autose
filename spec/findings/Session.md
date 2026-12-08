@@ -98,6 +98,13 @@ output shown is what it printed.
 
 ## Session-5: `undone` changes are stored with their full content, past both caps
 
+**Fixed by nitheesh-me/autose#54.** `bounded` now runs every turn's `undone` through the same
+per-file cap and session budget, charged after every turn's `changes` so it never costs a change
+that can still be undone its content (DR-026 amended, DR-026.c16). Lean proves DR-026.c11 for any
+history (`AutoSE.Session.Store.stored_content_capped`) and DR-026.c16
+(`AutoSE.Session.Store.undone_charged_last`); the old witness is now
+`undone_content_now_capped`. The record below is as found.
+
 - Claim: DR-026.c11, "256 KiB per file, 8 MiB per session. A change past a cap keeps its path
   and its place in the history and loses its content".
 - Code: `src/logic/persistence.py:395-422`: `bounded` trims `turn.changes` only; `turn.undone`

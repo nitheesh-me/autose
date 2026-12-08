@@ -367,6 +367,86 @@ def test_the_session_budget_keeps_the_most_recent_turns_intact(store):
     assert record.turns[0].changes[0].restorable is False
 
 
+def _undone_turn(name: str, size: int, *, changes: tuple[FileChange, ...] = ()) -> TurnRecord:
+    return TurnRecord(
+        prompt=name,
+        answer="",
+        tier=SPARK,
+        changes=changes,
+        undone=(FileChange(path=f"{name}.py", before=b"a" * size, after=b"b" * size),),
+    )
+
+
+def test_an_undone_change_past_the_file_cap_loses_its_content():
+    """#54: what an undo put back is held to the per-file cap too (DR-026)."""
+    record = _record("s1", turns=(_undone_turn("big", 5000),)).bounded(max_change_bytes=100)
+
+    (change,) = record.turns[0].undone
+    assert change.path == "big.py"
+    assert change.restorable is False
+    assert change.before is None and change.after is None
+    assert "too large" in change.reason
+
+
+def test_undone_content_is_charged_to_the_session_budget():
+    """#54: newest first, like the changes, from the same 8 MiB-style budget."""
+    record = _record("s1", turns=(_undone_turn("first", 400), _undone_turn("second", 400))).bounded(
+        max_change_bytes=10_000, max_session_bytes=900
+    )
+
+    assert record.turns[1].undone[0].restorable is True, "newest undone lost its content"
+    assert record.turns[0].undone[0].restorable is False
+    assert record.turns[0].undone[0].before is None
+
+
+def test_undone_content_never_costs_a_change_that_can_still_be_undone():
+    """#54: the changes are charged first, whichever turn the undone content is in."""
+    older = TurnRecord(
+        prompt="older",
+        answer="",
+        tier=SPARK,
+        changes=(FileChange(path="keep.py", before=b"a" * 400, after=b"b" * 400),),
+    )
+    record = _record("s1", turns=(older, _undone_turn("newer", 400))).bounded(
+        max_change_bytes=10_000, max_session_bytes=900
+    )
+
+    assert record.turns[0].changes[0].restorable is True, "an undoable change lost its content"
+    assert record.turns[0].changes[0].before == b"a" * 400
+    assert record.turns[1].undone[0].restorable is False
+
+
+def test_a_saved_session_holds_no_undone_content_past_the_cap(make_session, tmp_path):
+    """#54, end to end: write a file, undo it, and read the session file itself."""
+    store = FileSessionStore(tmp_path / ".autose" / "sessions", max_change_bytes=1000)
+    target = tmp_path / "bundle.js"
+    target.write_text("value = 1\n" + "// padding\n" * 300, encoding="utf-8")
+    session = make_session(
+        [
+            calls(
+                tool_call(
+                    "edit_file",
+                    path="bundle.js",
+                    edits=[{"old_str": "value = 1", "new_str": "value = 2"}],
+                )
+            ),
+            answer("Done."),
+        ],
+        store=store,
+    )
+    session.run("rewrite the bundle")
+    report = session.undo_last_change()
+    assert report is not None and report.restored == ("bundle.js",)
+
+    document = json.loads(
+        (tmp_path / ".autose" / "sessions" / f"{session.session_id}.json").read_text("utf-8")
+    )
+    (undone,) = document["turns"][0]["undone"]
+    assert undone["path"] == "bundle.js"
+    assert undone["before"] is None and undone["after"] is None
+    assert undone["restorable"] is False
+
+
 # -- session integration --------------------------------------------------------
 
 

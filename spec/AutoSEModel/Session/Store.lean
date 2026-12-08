@@ -271,15 +271,18 @@ def trimChange (c : SChange) : SChange :=
   { c with size := 0, restorable := false,
            reason := if c.reason == "" then storedTooLarge else c.reason }
 
+/-- `_bound_changes`: one list of changes under the per-file cap and what is left of the
+session budget. -/
+@[py_mirror "logic.persistence._bound_changes"]
 def boundChanges (maxC : Nat) : List SChange → Nat → List SChange × Nat
   | [], b => ([], b)
   | c :: cs, b =>
     if !c.restorable || c.size > maxC || c.size > b then
-      let (rest, b') := boundChanges maxC cs b
-      (trimChange c :: rest, b')
+      let r := boundChanges maxC cs b
+      (trimChange c :: r.1, r.2)
     else
-      let (rest, b') := boundChanges maxC cs (b - c.size)
-      (c :: rest, b')
+      let r := boundChanges maxC cs (b - c.size)
+      (c :: r.1, r.2)
 
 def boundTrace (t : Option STrace) (tb : Nat) : Option STrace × Nat :=
   match t with
@@ -288,32 +291,42 @@ def boundTrace (t : Option STrace) (tb : Nat) : Option STrace × Nat :=
     else (some tr, tb)
   | none => (none, tb)
 
-/-- One turn under the remaining budgets. -/
+/-- One turn's `changes` and trace under the remaining budgets (`undone` waits for the second
+pass). -/
 def boundTurn (maxC : Nat) (t : STurn) (b tb : Nat) : STurn × Nat × Nat :=
-  let (cs, b') := boundChanges maxC t.changes b
-  let (tr, tb') := boundTrace t.trace tb
-  ({ t with changes := cs, trace := tr }, b', tb')
+  let cs := boundChanges maxC t.changes b
+  let tr := boundTrace t.trace tb
+  ({ t with changes := cs.1, trace := tr.1 }, cs.2, tr.2)
 
 /-- The turns, newest first, each spending what the newer ones left. -/
 def boundRev (maxC : Nat) : List STurn → Nat → Nat → List STurn
   | [], _, _ => []
   | t :: ts, b, tb =>
-    let (t', b', tb') := boundTurn maxC t b tb
-    t' :: boundRev maxC ts b' tb'
-
-/-- `SessionRecord.bounded`. -/
-@[py_mirror "logic.persistence.SessionRecord.bounded"]
-def bounded (maxC maxS maxT : Nat) (turns : List STurn) : List STurn :=
-  (boundRev maxC turns.reverse maxS maxT).reverse
-
-def defaultMaxChange : Nat := 256 * 1024
-def defaultMaxSession : Nat := 8 * 1024 * 1024
-def defaultMaxTrace : Nat := 2 * 1024 * 1024
+    let r := boundTurn maxC t b tb
+    r.1 :: boundRev maxC ts r.2.1 r.2.2
 
 /-- Budget left after the newest-first pass over `ts`. -/
 def spent (maxC : Nat) : List STurn → Nat → Nat → Nat × Nat
   | [], b, tb => (b, tb)
-  | t :: ts, b, tb => let (_, b', tb') := boundTurn maxC t b tb; spent maxC ts b' tb'
+  | t :: ts, b, tb => let r := boundTurn maxC t b tb; spent maxC ts r.2.1 r.2.2
+
+/-- The second pass (#54): each turn's `undone`, newest first, from what the changes left. -/
+def boundUndone (maxC : Nat) : List STurn → Nat → List STurn
+  | [], _ => []
+  | t :: ts, b =>
+    let r := boundChanges maxC t.undone b
+    { t with undone := r.1 } :: boundUndone maxC ts r.2
+
+/-- `SessionRecord.bounded`: every turn's `changes` and trace newest first, then every turn's
+`undone` newest first, from the session budget the changes left. -/
+@[py_mirror "logic.persistence.SessionRecord.bounded"]
+def bounded (maxC maxS maxT : Nat) (turns : List STurn) : List STurn :=
+  (boundUndone maxC (boundRev maxC turns.reverse maxS maxT)
+    (spent maxC turns.reverse maxS maxT).1).reverse
+
+def defaultMaxChange : Nat := 256 * 1024
+def defaultMaxSession : Nat := 8 * 1024 * 1024
+def defaultMaxTrace : Nat := 2 * 1024 * 1024
 
 theorem boundRev_append (maxC : Nat) : ∀ (xs ys : List STurn) (b tb : Nat),
     boundRev maxC (xs ++ ys) b tb =
@@ -328,27 +341,268 @@ theorem length_boundRev (maxC : Nat) : ∀ (xs : List STurn) (b tb : Nat),
   | [], _, _ => rfl
   | _ :: xs, _, _ => by simp [boundRev, length_boundRev maxC xs]
 
+/-- What the first pass decides: a turn's `changes` and its trace. -/
+def STurn.kept (t : STurn) : List SChange × Option STrace := (t.changes, t.trace)
+
+/-- The second pass leaves the first pass's decisions alone. -/
+theorem boundUndone_kept (maxC : Nat) : ∀ (ts : List STurn) (b : Nat),
+    (boundUndone maxC ts b).map STurn.kept = ts.map STurn.kept
+  | [], _ => rfl
+  | t :: ts, b => by
+    simp only [boundUndone, List.map_cons, boundUndone_kept maxC ts]
+    rfl
+
+theorem bounded_kept (maxC maxS maxT : Nat) (turns : List STurn) :
+    (bounded maxC maxS maxT turns).map STurn.kept =
+      (boundRev maxC turns.reverse maxS maxT).reverse.map STurn.kept := by
+  simp only [bounded, List.map_reverse, boundUndone_kept]
+
 /-- DR-026.c12 (and DR-055.c6's "newest turn first"): both budgets are spent newest-turn-first.
-However long the older history, the newest turns keep exactly what they would keep alone. -/
+However long the older history, the newest turns keep exactly the changes and traces they would
+keep alone. (What was undone is charged after every turn's changes: DR-026.c16.) -/
 @[dr_claim "DR-026.c12"]
 theorem newest_first (maxC maxS maxT : Nat) (older newer : List STurn) :
-    (bounded maxC maxS maxT (older ++ newer)).drop older.length =
-      bounded maxC maxS maxT newer := by
-  simp only [bounded, List.reverse_append]
+    ((bounded maxC maxS maxT (older ++ newer)).drop older.length).map STurn.kept =
+      (bounded maxC maxS maxT newer).map STurn.kept := by
+  rw [List.map_drop, bounded_kept, bounded_kept, ← List.map_drop]
+  congr 1
+  simp only [List.reverse_append]
   rw [boundRev_append, List.reverse_append]
   have : (boundRev maxC older.reverse (spent maxC newer.reverse maxS maxT).1
       (spent maxC newer.reverse maxS maxT).2).reverse.length = older.length := by
     simp [length_boundRev]
   rw [List.drop_left' this]
 
-/-- DR-026.c11: "256 KiB per file, 8 MiB per session." `bounded` caps a turn's `changes` but
-never looks at its `undone` list: a change an undo put back keeps its full content in the
-session file, past both caps. -/
-@[dr_refutes "DR-026.c11" 54]
-theorem undone_content_not_capped :
+/-! #### DR-026.c11: both caps hold for everything stored, `undone` included (#54) -/
+
+/-- A stored change is the change as it was, or the same change without its content. -/
+def SChange.from (d c : SChange) : Prop := d = c ∨ d = trimChange c
+
+theorem boundChanges_paths (maxC : Nat) : ∀ (cs : List SChange) (b : Nat),
+    (boundChanges maxC cs b).1.map SChange.path = cs.map SChange.path
+  | [], _ => rfl
+  | c :: cs, b => by
+    simp only [boundChanges]
+    split <;> simp [boundChanges_paths maxC cs, trimChange]
+
+theorem boundChanges_from (maxC : Nat) : ∀ (cs : List SChange) (b : Nat),
+    ∀ d ∈ (boundChanges maxC cs b).1, ∃ c ∈ cs, SChange.from d c
+  | [], _ => by simp [boundChanges]
+  | c :: cs, b => by
+    simp only [boundChanges]
+    split
+    · intro d hd
+      simp only [List.mem_cons] at hd
+      rcases hd with rfl | hd
+      · exact ⟨c, by simp, Or.inr rfl⟩
+      · obtain ⟨c', hc', h⟩ := boundChanges_from maxC cs b d hd
+        exact ⟨c', by simp [hc'], h⟩
+    · intro d hd
+      simp only [List.mem_cons] at hd
+      rcases hd with rfl | hd
+      · exact ⟨d, by simp, Or.inl rfl⟩
+      · obtain ⟨c', hc', h⟩ := boundChanges_from maxC cs _ d hd
+        exact ⟨c', by simp [hc'], h⟩
+
+theorem boundChanges_size (maxC : Nat) : ∀ (cs : List SChange) (b : Nat),
+    ∀ d ∈ (boundChanges maxC cs b).1, d.size ≤ maxC
+  | [], _ => by simp [boundChanges]
+  | c :: cs, b => by
+    simp only [boundChanges]
+    split
+    · intro d hd
+      simp only [List.mem_cons] at hd
+      rcases hd with rfl | hd
+      · simp [trimChange]
+      · exact boundChanges_size maxC cs b d hd
+    · rename_i h
+      intro d hd
+      simp only [List.mem_cons] at hd
+      rcases hd with rfl | hd
+      · simp at h
+        omega
+      · exact boundChanges_size maxC cs _ d hd
+
+def sizes (cs : List SChange) : Nat := (cs.map SChange.size).sum
+
+theorem boundChanges_spend (maxC : Nat) : ∀ (cs : List SChange) (b : Nat),
+    sizes (boundChanges maxC cs b).1 + (boundChanges maxC cs b).2 = b
+  | [], _ => by simp [boundChanges, sizes]
+  | c :: cs, b => by
+    simp only [boundChanges]
+    split
+    · have := boundChanges_spend maxC cs b
+      simp only [sizes, List.map_cons, List.sum_cons] at this ⊢
+      simp only [trimChange]
+      omega
+    · rename_i h
+      simp at h
+      have := boundChanges_spend maxC cs (b - c.size)
+      simp only [sizes, List.map_cons, List.sum_cons] at this ⊢
+      omega
+
+/-- Paths and places: `changes` and `undone` keep every path, in order. -/
+def STurn.paths (t : STurn) : List String × List String :=
+  (t.changes.map SChange.path, t.undone.map SChange.path)
+
+theorem boundRev_paths (maxC : Nat) : ∀ (ts : List STurn) (b tb : Nat),
+    (boundRev maxC ts b tb).map STurn.paths = ts.map STurn.paths
+  | [], _, _ => rfl
+  | t :: ts, b, tb => by
+    simp only [boundRev, List.map_cons, boundRev_paths maxC ts]
+    simp [boundTurn, STurn.paths, boundChanges_paths]
+
+theorem boundUndone_paths (maxC : Nat) : ∀ (ts : List STurn) (b : Nat),
+    (boundUndone maxC ts b).map STurn.paths = ts.map STurn.paths
+  | [], _ => rfl
+  | t :: ts, b => by
+    simp only [boundUndone, List.map_cons, boundUndone_paths maxC ts]
+    simp [STurn.paths, boundChanges_paths]
+
+/-- Every turn the first pass stores: `undone` untouched, `changes` from the input. -/
+theorem boundRev_mem (maxC : Nat) : ∀ (ts : List STurn) (b tb : Nat),
+    ∀ o ∈ boundRev maxC ts b tb, ∃ t ∈ ts, o.undone = t.undone ∧
+      (∀ d ∈ o.changes, ∃ c ∈ t.changes, SChange.from d c) ∧ ∀ d ∈ o.changes, d.size ≤ maxC
+  | [], _, _ => by simp [boundRev]
+  | t :: ts, b, tb => by
+    intro o ho
+    simp only [boundRev, List.mem_cons] at ho
+    rcases ho with rfl | ho
+    · exact ⟨t, by simp, rfl, boundChanges_from maxC _ _, boundChanges_size maxC _ _⟩
+    · obtain ⟨t', ht', h⟩ := boundRev_mem maxC ts _ _ o ho
+      exact ⟨t', by simp [ht'], h⟩
+
+theorem boundUndone_mem (maxC : Nat) : ∀ (ts : List STurn) (b : Nat),
+    ∀ o ∈ boundUndone maxC ts b, ∃ t ∈ ts, o.changes = t.changes ∧
+      (∀ d ∈ o.undone, ∃ c ∈ t.undone, SChange.from d c) ∧ ∀ d ∈ o.undone, d.size ≤ maxC
+  | [], _ => by simp [boundUndone]
+  | t :: ts, b => by
+    intro o ho
+    simp only [boundUndone, List.mem_cons] at ho
+    rcases ho with rfl | ho
+    · exact ⟨t, by simp, rfl, boundChanges_from maxC _ _, boundChanges_size maxC _ _⟩
+    · obtain ⟨t', ht', h⟩ := boundUndone_mem maxC ts _ o ho
+      exact ⟨t', by simp [ht'], h⟩
+
+theorem boundRev_spend (maxC : Nat) : ∀ (ts : List STurn) (b tb : Nat),
+    ((boundRev maxC ts b tb).map fun o => sizes o.changes).sum + (spent maxC ts b tb).1 = b
+  | [], _, _ => by simp [boundRev, spent]
+  | t :: ts, b, tb => by
+    have := boundRev_spend maxC ts (boundTurn maxC t b tb).2.1 (boundTurn maxC t b tb).2.2
+    have h2 := boundChanges_spend maxC t.changes b
+    simp only [boundRev, spent, List.map_cons, List.sum_cons]
+    simp only [boundTurn] at this ⊢
+    omega
+
+theorem boundUndone_spend (maxC : Nat) : ∀ (ts : List STurn) (b : Nat),
+    ((boundUndone maxC ts b).map fun o => sizes o.undone).sum ≤ b
+  | [], _ => by simp [boundUndone]
+  | t :: ts, b => by
+    have := boundUndone_spend maxC ts (boundChanges maxC t.undone b).2
+    have h2 := boundChanges_spend maxC t.undone b
+    simp only [boundUndone, List.map_cons, List.sum_cons]
+    omega
+
+theorem boundUndone_changes (maxC : Nat) : ∀ (ts : List STurn) (b : Nat),
+    (boundUndone maxC ts b).map (fun o => sizes o.changes) = ts.map (fun t => sizes t.changes)
+  | [], _ => rfl
+  | t :: ts, b => by simp [boundUndone, boundUndone_changes maxC ts]
+
+/-- What a stored turn holds in change content, `changes` and `undone` together. -/
+def STurn.stored (t : STurn) : Nat := sizes t.changes + sizes t.undone
+
+theorem sum_add_map {α : Type} (f g : α → Nat) : ∀ (l : List α),
+    (l.map fun x => f x + g x).sum = (l.map f).sum + (l.map g).sum
+  | [] => rfl
+  | x :: xs => by simp [sum_add_map f g xs]; omega
+
+/-- DR-026.c11: "256 KiB per file, 8 MiB per session." For any history, every stored change,
+in `changes` and in `undone` alike, is a change of the input with its content kept or dropped
+(`trimChange`: unrestorable, with a reason); every path keeps its place; no stored change holds
+more than the per-file cap; and all of them together hold no more than the session cap. -/
+@[dr_claim "DR-026.c11"]
+theorem stored_content_capped (maxC maxS maxT : Nat) (turns : List STurn) :
+    let out := bounded maxC maxS maxT turns
+    out.map STurn.paths = turns.map STurn.paths ∧
+    (∀ o ∈ out, ∀ d ∈ o.changes ++ o.undone, d.size ≤ maxC ∧
+      ∃ t ∈ turns, ∃ c ∈ t.changes ++ t.undone, SChange.from d c) ∧
+    (out.map STurn.stored).sum ≤ maxS := by
+  intro out
+  refine ⟨?_, ?_, ?_⟩
+  · simp only [out, bounded, List.map_reverse, boundUndone_paths, boundRev_paths,
+      List.reverse_reverse]
+  · intro o ho d hd
+    simp only [out, bounded, List.mem_reverse] at ho
+    obtain ⟨p, hp, hpc, hu, hus⟩ := boundUndone_mem maxC _ _ o ho
+    obtain ⟨t, ht, htu, hc, hcs⟩ := boundRev_mem maxC _ _ _ p hp
+    have ht' : t ∈ turns := List.mem_reverse.mp ht
+    simp only [List.mem_append] at hd
+    rcases hd with hd | hd
+    · rw [hpc] at hd
+      obtain ⟨c, hcm, hf⟩ := hc d hd
+      exact ⟨hcs d hd, t, ht', c, by simp [hcm], hf⟩
+    · obtain ⟨c, hcm, hf⟩ := hu d hd
+      rw [htu] at hcm
+      exact ⟨hus d hd, t, ht', c, by simp [hcm], hf⟩
+  · have h1 := boundRev_spend maxC turns.reverse maxS maxT
+    have h2 := boundUndone_spend maxC (boundRev maxC turns.reverse maxS maxT)
+      (spent maxC turns.reverse maxS maxT).1
+    have h3 := boundUndone_changes maxC (boundRev maxC turns.reverse maxS maxT)
+      (spent maxC turns.reverse maxS maxT).1
+    have hs : STurn.stored = fun o => sizes o.changes + sizes o.undone := rfl
+    simp only [out, bounded, List.map_reverse, List.sum_reverse, hs, sum_add_map, h3]
+    omega
+
+theorem boundTurn_congr (maxC : Nat) (t t' : STurn) (h : t.kept = t'.kept) (b tb : Nat) :
+    (boundTurn maxC t b tb).1.kept = (boundTurn maxC t' b tb).1.kept ∧
+    (boundTurn maxC t b tb).2 = (boundTurn maxC t' b tb).2 := by
+  simp only [STurn.kept, Prod.mk.injEq] at h
+  simp [boundTurn, STurn.kept, h.1, h.2]
+
+theorem boundRev_congr (maxC : Nat) : ∀ (ts ts' : List STurn), ts.map STurn.kept = ts'.map STurn.kept →
+    ∀ b tb, (boundRev maxC ts b tb).map STurn.kept = (boundRev maxC ts' b tb).map STurn.kept ∧
+      spent maxC ts b tb = spent maxC ts' b tb
+  | [], [], _, _, _ => ⟨rfl, rfl⟩
+  | [], _ :: _, h, _, _ => by simp at h
+  | _ :: _, [], h, _, _ => by simp at h
+  | t :: ts, t' :: ts', h, b, tb => by
+    simp only [List.map_cons, List.cons.injEq] at h
+    have ht := boundTurn_congr maxC t t' h.1 b tb
+    have ih := boundRev_congr maxC ts ts' h.2 (boundTurn maxC t b tb).2.1 (boundTurn maxC t b tb).2.2
+    simp only [boundRev, spent, List.map_cons, ht.1, ht.2] at ih ⊢
+    exact ⟨by rw [ih.1], ih.2⟩
+
+theorem boundUndone_take (maxC : Nat) : ∀ (xs ys : List STurn) (b : Nat),
+    (boundUndone maxC (xs ++ ys) b).take xs.length = boundUndone maxC xs b
+  | [], _, _ => by simp [boundUndone]
+  | x :: xs, ys, b => by
+    simp only [List.cons_append, boundUndone, List.length_cons, List.take_succ_cons,
+      boundUndone_take maxC xs ys]
+
+/-- DR-026.c16: what an undo put back is charged after every turn's changes, newest turn first,
+so it never costs a change that can still be undone its content. `bounded` is the second pass,
+over the first pass's turns newest first, from the budget the changes left; that pass gives the
+newest turns what they would get alone; and two histories with the same changes and traces,
+whatever their `undone` lists hold, store the same changes and traces. -/
+@[dr_claim "DR-026.c16"]
+theorem undone_charged_last (maxC maxS maxT : Nat) (turns turns' : List STurn)
+    (h : turns.map STurn.kept = turns'.map STurn.kept) :
+    bounded maxC maxS maxT turns = (boundUndone maxC (boundRev maxC turns.reverse maxS maxT)
+      (spent maxC turns.reverse maxS maxT).1).reverse ∧
+    (∀ xs ys b, (boundUndone maxC (xs ++ ys) b).take xs.length = boundUndone maxC xs b) ∧
+    (bounded maxC maxS maxT turns).map STurn.kept =
+      (bounded maxC maxS maxT turns').map STurn.kept := by
+  refine ⟨rfl, boundUndone_take maxC, ?_⟩
+  rw [bounded_kept, bounded_kept, List.map_reverse, List.map_reverse]
+  congr 1
+  exact (boundRev_congr maxC _ _ (by simp [List.map_reverse, h]) maxS maxT).1
+
+/-- The #54 witness, now capped: a 9 MiB change an undo put back keeps its path and loses its
+content, marked unrestorable with the reason. -/
+theorem undone_content_now_capped :
     let big : SChange := ⟨"bundle.js", 9 * 1024 * 1024, true, ""⟩
     let out := bounded defaultMaxChange defaultMaxSession defaultMaxTrace [{ undone := [big] }]
-    out = [{ undone := [big] }] ∧ big.size > defaultMaxChange ∧ big.size > defaultMaxSession := by
+    out = [{ undone := [⟨"bundle.js", 0, false, storedTooLarge⟩] }] := by
   decide +kernel
 
 /-- DR-055.c6: an older turn past the trace budget keeps its stage times and counts what it no
