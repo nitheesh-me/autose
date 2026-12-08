@@ -2959,6 +2959,7 @@ def test_a_stop_names_controls_the_page_has():
     assert 'id="open-diff"' in page["index.html"] and '<span class="sb-label">Changes</span>' in page["index.html"]
     assert 'el("open-diff").addEventListener("click", () => openDiff());' in page["app.js"]
     assert 'data-open-diff="1" data-turn="${turn.index}">See the diff</button>' in page["app.js"]
+    assert "} else if (target.dataset.openDiff) {\n    openDiff(" in page["app.js"]
     # ...whose "Undo these changes" is shown for the latest run, the one just stopped.
     assert 'id="diff-undo" type="button">Undo these changes</button>' in page["index.html"]
     assert 'el("diff-undo").hidden = !latest;' in page["diff.js"]
