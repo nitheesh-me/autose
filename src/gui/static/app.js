@@ -2251,7 +2251,7 @@ function planNode() {
   const them = changed.length === 1 ? "it" : "them";
   const lede = changed.length
     ? `${changed.length} file${changed.length === 1 ? " was" : "s were"} already changed: ` +
-      `${changed.join(", ")}. Stopping keeps ${them}; Undo in the Changes tab reverts ${them}. ` +
+      `${changed.join(", ")}. Stopping keeps ${them}; once the run ends, Undo reverts ${them}. ` +
       "Approve the plan to go on, ask for changes, or edit it yourself."
     : "Nothing has changed yet. Approve it to start, ask for changes, or edit it yourself.";
   const plate = changed.length

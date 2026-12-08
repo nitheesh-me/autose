@@ -94,7 +94,7 @@ class _Reviewer:
         return self.decisions.pop(0)
 
 
-def test_stop_at_plan_review_ends_with_nothing_changed(tmp_path):
+def test_stop_at_re_plan_review_names_the_files_changed(tmp_path):
     """DR-045.c4, fixed by nitheesh-me/autose#37 — `AutoSE.Pipeline.Runner.stop_at_review_tells_what_changed`.
 
     A re-plan Validate asked for is reviewed after Execute wrote, so "nothing changed" cannot
