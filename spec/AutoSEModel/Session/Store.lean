@@ -238,7 +238,15 @@ structure SChange where
   size : Nat
   restorable : Bool := true
   reason : String := ""
+  /-- `before is not None` and `after is not None`: all that `FileChange.kind` reads. -/
+  hasBefore : Bool := true
+  hasAfter : Bool := true
   deriving DecidableEq, Repr
+
+/-- `FileChange.kind`: worked out from which halves of the content are there. -/
+@[py_mirror "logic.common.changes.FileChange.kind"]
+def SChange.kind (c : SChange) : String :=
+  if !c.hasBefore then "created" else if !c.hasAfter then "deleted" else "modified"
 
 structure STrace where
   /-- `_trace_size(trace)`. -/
@@ -268,7 +276,7 @@ structure STurn where
 def storedTooLarge : String := "its contents were too large to store with the session"
 
 def trimChange (c : SChange) : SChange :=
-  { c with size := 0, restorable := false,
+  { c with size := 0, restorable := false, hasBefore := false, hasAfter := false,
            reason := if c.reason == "" then storedTooLarge else c.reason }
 
 /-- `_bound_changes`: one list of changes under the per-file cap and what is left of the
@@ -612,9 +620,19 @@ theorem undone_charged_last (maxC maxS maxT : Nat) (turns turns' : List STurn)
 /-- The #54 witness, now capped: a 9 MiB change an undo put back keeps its path and loses its
 content, marked unrestorable with the reason. -/
 theorem undone_content_now_capped :
-    let big : SChange := ⟨"bundle.js", 9 * 1024 * 1024, true, ""⟩
+    let big : SChange := ⟨"bundle.js", 9 * 1024 * 1024, true, "", true, false⟩
     let out := bounded defaultMaxChange defaultMaxSession defaultMaxTrace [{ undone := [big] }]
-    out = [{ undone := [⟨"bundle.js", 0, false, storedTooLarge⟩] }] := by
+    out = [{ undone := [⟨"bundle.js", 0, false, storedTooLarge, false, false⟩] }] := by
+  decide +kernel
+
+/-- DR-026.c17: a change past a cap loses its content "rather than ... lying about it". Dropping
+the content drops both halves, and `FileChange.kind` reads the kind from which halves are there,
+so an edited file whose content was dropped comes back as created (the dashboard's "new"). -/
+@[dr_refutes "DR-026.c17" 101]
+theorem dropped_content_reads_as_created :
+    let edited : SChange := { path := "bundle.js", size := 300000 }
+    let out := bounded defaultMaxChange defaultMaxSession defaultMaxTrace [{ changes := [edited] }]
+    edited.kind = "modified" ∧ out.map (·.changes.map SChange.kind) = [["created"]] := by
   decide +kernel
 
 /-- DR-055.c6: an older turn past the trace budget keeps its stage times and counts what it no
