@@ -53,7 +53,15 @@ python = []
 
 [[claim]]
 id = "DR-039.c7"
-quote = "When the reply had streamed no text, the line says the model's reply was discarded instead."
+quote = "When the reply had streamed no answer text, the line says the model's reply was discarded instead."
+kind = "ux"
+scope = "out-of-scope"
+reason = "Terminal rendering (src/tui/activity.py); tested in tests/test_tui.py."
+python = []
+
+[[claim]]
+id = "DR-039.c8"
+quote = "In a staged run (craft, forge) a stage's draft is shown only in the passing thought block, not as answer text, so it is kept as its summary row and the line says the model's reply was discarded."
 kind = "ux"
 scope = "out-of-scope"
 reason = "Terminal rendering (src/tui/activity.py); tested in tests/test_tui.py."

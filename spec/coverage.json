@@ -1,9 +1,9 @@
 {
   "summary": {
-    "claims": 630,
+    "claims": 631,
     "in_scope": 542,
     "by_status": {
-      "out-of-scope": 88,
+      "out-of-scope": 89,
       "proved": 460,
       "refuted": 61,
       "unmodelled": 21
@@ -241,7 +241,7 @@
     },
     "DR-039": {
       "proved": 4,
-      "out-of-scope": 3
+      "out-of-scope": 4
     },
     "DR-040": {
       "proved": 3,
@@ -4961,7 +4961,18 @@
       "dr": "DR-039",
       "kind": "ux",
       "status": "out-of-scope",
-      "quote": "When the reply had streamed no text, the line says the model's reply was discarded instead.",
+      "quote": "When the reply had streamed no answer text, the line says the model's reply was discarded instead.",
+      "python": [],
+      "proved_by": [],
+      "refuted_by": [],
+      "reason": "Terminal rendering (src/tui/activity.py); tested in tests/test_tui.py."
+    },
+    {
+      "id": "DR-039.c8",
+      "dr": "DR-039",
+      "kind": "ux",
+      "status": "out-of-scope",
+      "quote": "In a staged run (craft, forge) a stage's draft is shown only in the passing thought block, not as answer text, so it is kept as its summary row and the line says the model's reply was discarded.",
       "python": [],
       "proved_by": [],
       "refuted_by": [],
