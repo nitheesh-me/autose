@@ -380,9 +380,9 @@ def _undo(app: App, argument: str) -> bool:
         )
     if len(edited) < len(report.skipped):
         # Left alone for another reason, such as a file AutoSE did not keep
-        # for undo (too large, or past the file cap, #51). Nothing changed it
-        # since, so saying so would send the person looking for an edit that
-        # never happened.
+        # for undo (too large, or past the file cap, #51). As far as AutoSE
+        # knows it was not edited since, so saying so could send the person
+        # looking for an edit that never happened.
         app.console.print(
             warning_text(
                 "not every file was put back — each line above says why. "

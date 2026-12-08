@@ -192,10 +192,10 @@ class ChangeJournal:
         #: Files past the cap: each is held as an unrestorable change with no
         #: content, and counted here.
         self.overflowed: int = 0
-        #: For a file past the cap whose first snapshot was held, a digest of
-        #: what it said before the turn, so a write that puts it back leaves
-        #: no change, as within the cap. A digest, not the bytes, so past the
-        #: cap no file content is held.
+        #: For a file past the cap whose first write was snapshotted on both
+        #: sides, a digest of what it said before the turn, so a write that
+        #: puts it back leaves no change, as within the cap. A digest, not the
+        #: bytes, so past the cap no file content is held.
         self._past_cap_origin: dict[str, bytes] = {}
 
     @classmethod
