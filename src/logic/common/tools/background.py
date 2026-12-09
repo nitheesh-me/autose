@@ -30,6 +30,7 @@ __all__ = [
     "WAIT_DEFAULT_SECONDS",
     "WAIT_MAX_SECONDS",
     "STILL_WORKING",
+    "NO_BACKGROUND_PROCESSES",
 ]
 
 #: How long ``run_command`` watches a command it started in the background
