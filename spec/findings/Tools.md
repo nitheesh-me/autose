@@ -35,13 +35,14 @@ Already-known findings modelled here without a new report: DR-007.c3 (overlappin
 
 ## Tools-2: a denied command (or an unknown tool) clears the failed-write record
 
-**Fixed by nitheesh-me/autose#58.** The loop now clears `failed_writes` only when the call ran
-(`result.executed`) and is `run_command` or one of the background tools (`process_output`,
-`stop_process`), whose command keeps running and may change files (DR-062). A denied command,
-an unknown tool name, `fetch_url` and `web_search` leave the record as it was. Lean proves
-DR-070.c5 (`AutoSE.Tools.FailedWrite.record_cleared_only_by_what_can_change_files`); the old
-witness is kept untagged against the old loop (`onCallBefore`), and the differential test now
-samples denied, unknown, fetch and background-read calls. The record below is as found.
+**Fixed by nitheesh-me/autose#58.** The loop now clears `failed_writes` only for a call that may
+have changed files (`_may_have_changed_files`): a `run_command` that ran, or `process_output` /
+`stop_process` that ran and found a background command (DR-062), and a write that ran and did not
+fail. A denied command or write, an unknown tool name, `fetch_url`, `web_search`, and a background
+call that found no process leave the record as it was. Lean proves DR-070.c5
+(`AutoSE.Tools.FailedWrite.record_cleared_only_by_what_can_change_files`); the old witness is
+kept untagged against the old loop (`onCallBefore`), and the differential test now samples
+denied commands and writes, unknown tools, fetches and background reads. The record below is as found.
 
 - Claim: DR-070.c5, "The record is cleared when any write succeeds and whenever a shell command
   runs, because either may change what the same write would now do. Reads and git queries do

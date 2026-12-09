@@ -78,8 +78,8 @@
     ],
     "functions_in_modelled_modules": 612,
     "functions_mirrored": 242,
-    "mirrors_diff_tested": 256,
-    "mirrors_total": 443,
+    "mirrors_diff_tested": 257,
+    "mirrors_total": 444,
     "lean_theorems": 508,
     "sorry_free": true
   },
@@ -14141,6 +14141,13 @@
       "python": "logic.common.agent._looks_truncated",
       "lean": [
         "AutoSE.Context.Budget.looksTruncated"
+      ],
+      "status": "mirrored+diff-tested"
+    },
+    {
+      "python": "logic.common.agent._may_have_changed_files",
+      "lean": [
+        "AutoSE.Tools.FailedWrite.mayHaveChangedFiles"
       ],
       "status": "mirrored+diff-tested"
     },

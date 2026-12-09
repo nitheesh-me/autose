@@ -55,6 +55,11 @@ WAIT_MAX_SECONDS = 600.0
 #: How often that wait looks for new output.
 _WAIT_STEP_SECONDS = 0.5
 
+#: What `process_output` says when this session has started no background
+#: command. The agent loop reads it: there is nothing that could have changed
+#: a file (DR-070).
+NO_BACKGROUND_PROCESSES = "No command has been started in the background in this session."
+
 _NO_MANAGER = (
     "Error: nothing in this run can keep a command running in the background, "
     "so there is no background process to read or stop."
@@ -193,7 +198,7 @@ def stop_process(
 def _listing(processes: ProcessManager) -> str:
     listed = processes.processes()
     if not listed:
-        return "No command has been started in the background in this session."
+        return NO_BACKGROUND_PROCESSES
     rows = [
         f"- {process.id} · {_said(process)} · {process.command}" for process in listed
     ]

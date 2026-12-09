@@ -94,7 +94,10 @@ def gitRequest (j : Json) : Except String Json := do
 
 /-- A scripted run of one call per round, for the DR-070 guard: `badA`/`badB` (an `edit_file`
 that fails), `write` (a `write_file` of fresh content), `read` (`read_file` of one file),
-`cmd` (an approved `run_command`). Returns how many `edit_file` calls ran and whether a
+`cmd` (an approved `run_command`), `deny` (a `run_command` the person denies), `denyw` (a
+`write_file` the person denies), `unknown` (a tool name that does not exist), `fetch` (a
+`fetch_url` that runs and is refused) and `wait` (`process_output` with no process manager).
+Returns how many `edit_file` calls ran and whether a
 failed write ended the stage. The read-only repeat tally (`_MAX_IDENTICAL_READ_ONLY_CALLS` = 2)
 is simulated too, cleared by a successful write. -/
 def failedWrites (j : Json) : Except String Json := do
@@ -127,7 +130,10 @@ def failedWrites (j : Json) : Except String Json := do
       | "fetch" => pure { kind := .other, tool := "fetch_url", key := some ("fetch_url", "f"),
                           result := "Error: refused" }
       | "wait" => pure { kind := .other, tool := "process_output", key := none,
-                         result := "No background processes" }
+                         result := "Error: nothing in this run can keep a command running" }
+      | "denyw" => pure { kind := .write, tool := "write_file", key := some ("write_file", "no"),
+                          result := "Denied: the user did not approve this 'write_file' call",
+                          executed := false }
       | x => throw s!"bad call {x}"
     let refused := call.kind != .write &&
       (match call.key with | some k => FailedWrite.lookup counts k + 1 > 2 | none => false)

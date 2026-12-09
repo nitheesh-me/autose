@@ -32,6 +32,7 @@ from logic.common.approval import (  # noqa: E402
     APPROVAL_REQUIRED_TOOLS,
     EDIT_APPROVAL_TOOLS,
     ApprovalDecision,
+    ApprovalPolicy,
 )
 from logic.common.environment import child_environment  # noqa: E402
 from logic.common.events import RecordingEventSink  # noqa: E402
@@ -245,6 +246,8 @@ def _scripted(kind: str, i: int):
         return calls(tool_call("read_file", path="t.py"))
     if kind == "deny":
         return calls(tool_call("run_command", command="echo no"))
+    if kind == "denyw":
+        return calls(tool_call("write_file", path="no.py", content="x\n"))
     if kind == "unknown":
         return calls(tool_call("delete_file", path="t.py"))
     if kind == "fetch":
@@ -254,21 +257,23 @@ def _scripted(kind: str, i: int):
     return calls(tool_call("run_command", command="echo hi"))
 
 
-class _DenyEchoNo:
-    """Approves every call but the command `echo no`."""
+class _DenyTheNoes:
+    """Approves every call but the command `echo no` and a write to `no.py`."""
 
     def request(self, request):
-        command = request.arguments.get("command")
-        return ApprovalDecision(approved=command != "echo no", reason="scripted test decision")
+        denied = (request.arguments.get("command") == "echo no"
+                  or request.arguments.get("path") == "no.py")
+        return ApprovalDecision(approved=not denied, reason="scripted test decision")
 
 
 @mirrors("logic.common.agent.BaseAgent._iterate")
 @mirrors("logic.common.agent.BaseAgent._check_repeated_call")
 @mirrors("logic.common.agent.BaseAgent._answer_without_tools")
 @mirrors("logic.common.agent.BaseAgent._is_new_evidence")
+@mirrors("logic.common.agent._may_have_changed_files")
 @settings(max_examples=150, deadline=None)
 @given(script=st.lists(st.sampled_from(["badA", "badB", "write", "read", "cmd", "deny",
-                                        "unknown", "fetch", "wait"]),
+                                        "denyw", "unknown", "fetch", "wait"]),
                        min_size=1, max_size=5))
 def test_failed_write_guard(model, tmp_path_factory, script):
     root = tmp_path_factory.mktemp("ws")
@@ -280,7 +285,7 @@ def test_failed_write_guard(model, tmp_path_factory, script):
         tools=catalog_subset("edit_file", "write_file", "read_file", "run_command",
                              "process_output", "stop_process", "fetch_url"),
         workspace=Workspace.at(root), events=events,
-        approval_gate=_DenyEchoNo(),
+        approval_gate=_DenyTheNoes(), approval_policy=ApprovalPolicy.including_edits(),
     )
     agent.run("go")
     edits = sum(1 for e in events.of_type("tool_called") if e.data.get("tool") == "edit_file")

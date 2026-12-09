@@ -8,6 +8,7 @@ on its own" and "asking it to stop works, and keeps what was done".
 from __future__ import annotations
 
 import itertools
+from functools import partial
 
 import pytest
 
@@ -17,12 +18,17 @@ from logic.common.agent import (
     DEFAULT_MAX_TOOL_ROUNDS,
     BaseAgent,
 )
+from logic.common.approval import ApprovalPolicy
 from logic.common.cancel import CancelToken
 from logic.common.context import ContextBudget
 from logic.common.events import RecordingEventSink
+from logic.common.processes import ProcessManager
 from logic.common.tool_output import BoundedToolOutput
+from logic.common.tools import background as background_tools
 from logic.common.tools import catalog_subset
+from logic.common.tools.background import process_output, stop_process
 from logic.common.tools.editing import edit_file
+from logic.common.tools.shell import run_command
 from logic.common.workspace import Workspace
 from logic.errors import RunCancelled
 from logic.inference.types import CompletionResult
@@ -1330,14 +1336,17 @@ def test_a_failed_edit_runs_again_once_a_command_has_run(workspace):
     assert (workspace.root / "t.py").read_text(encoding="utf-8") == "new\n"
 
 
-def _between_two_failed_edits(workspace, middle, *, approve: bool, tools=("run_command",)):
-    """Send a failing edit, then `middle`, then the same failing edit again."""
+def _between_two_failed_edits(
+    workspace, *middle, approve: bool, tools=("run_command",), gate=None, **kwargs
+):
+    """Send a failing edit, then the `middle` calls, then the same failing edit again."""
     agent, events = _editing_agent(
         workspace,
-        [_bad_edit("old", "new"), calls(middle, content="trying"), _bad_edit("old", "new"),
-         answer("done")],
-        tools=catalog_subset("edit_file", "read_file", *tools),
-        approval_gate=RecordingApprovalGate(default=approve),
+        [_bad_edit("old", "new"), *(calls(m, content="trying") for m in middle),
+         _bad_edit("old", "new"), answer("done")],
+        tools=catalog_subset("edit_file", "write_file", "read_file", *tools),
+        approval_gate=gate or RecordingApprovalGate(default=approve),
+        **kwargs,
     )
     agent.run("fix it")
     return events
@@ -1376,14 +1385,71 @@ def test_a_web_call_that_ran_leaves_the_failed_edit_refused(workspace):
     assert [e.data["count"] for e in events.of_type("tool_call_repeated")] == [2]
 
 
-def test_reading_a_background_command_lets_the_failed_edit_run_again(workspace):
-    """A background command keeps running while it is read, and may have changed
-    the files since the edit failed, so the read clears the record (DR-062, DR-070)."""
+def test_a_denied_write_leaves_the_failed_edit_refused(workspace):
+    """A write the person denied at the approval prompt changed no file (#58)."""
     events = _between_two_failed_edits(
-        workspace, tool_call("process_output"), approve=True,
-        tools=("run_command", "process_output", "stop_process"),
+        workspace, tool_call("write_file", path="other.py", content="x\n"), approve=False,
+        gate=RecordingApprovalGate(True, False, default=False),
+        approval_policy=ApprovalPolicy.including_edits(),
     )
 
+    assert not (workspace.root / "other.py").exists()
+    assert _edits_run(events) == 1
+    assert [e.data["count"] for e in events.of_type("tool_call_repeated")] == [2]
+
+
+BACKGROUND = ("run_command", "process_output", "stop_process")
+
+
+@pytest.mark.parametrize(
+    "middle",
+    [
+        tool_call("process_output"),
+        tool_call("process_output", process_id="p9"),
+        tool_call("stop_process", process_id="p9"),
+    ],
+    ids=["nothing-started", "unknown-output", "unknown-stop"],
+)
+def test_a_background_call_that_found_no_process_leaves_the_failed_edit_refused(
+    workspace, middle
+):
+    """No background command exists, so nothing could have changed the file (#58)."""
+    events = _between_two_failed_edits(workspace, middle, approve=True, tools=BACKGROUND)
+
+    assert _edits_run(events) == 1
+    assert [e.data["count"] for e in events.of_type("tool_call_repeated")] == [2]
+
+
+def test_reading_a_background_command_lets_the_failed_edit_run_again(workspace, monkeypatch):
+    """A background command may have changed the files since the edit failed, so
+    reading it clears the record (DR-062, DR-070)."""
+    monkeypatch.setattr(background_tools, "FIRST_LOOK_SECONDS", 0.3)
+    manager = ProcessManager(stop_grace=0.5)
+    try:
+        # Started before the failing edit, so its own run does not clear the record.
+        agent, events = _editing_agent(
+            workspace,
+            [
+                calls(tool_call("run_command", command="echo started", background=True)),
+                _bad_edit("old", "new"),
+                calls(tool_call("process_output")),  # lists the one it started
+                _bad_edit("old", "new"),
+                answer("done"),
+            ],
+            tools=catalog_subset("edit_file", "read_file", *BACKGROUND),
+            approval_gate=RecordingApprovalGate(default=True),
+            tool_overrides={
+                "run_command": partial(run_command, processes=manager),
+                "process_output": partial(process_output, processes=manager),
+                "stop_process": partial(stop_process, processes=manager),
+            },
+        )
+        agent.run("fix it")
+    finally:
+        manager.stop_all()
+
+    (read,) = [e for e in events.of_type("tool_completed") if e.data["tool"] == "process_output"]
+    assert not read.data["failed"]
     assert _edits_run(events) == 2
     assert not events.of_type("tool_call_repeated")
 
