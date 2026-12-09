@@ -19,6 +19,7 @@ construction: there is no path to a tool result that goes around it.
 
 from __future__ import annotations
 
+import inspect
 import time
 from collections.abc import Mapping
 from typing import Any
@@ -67,7 +68,8 @@ class ToolResult:
         #: Whether the executor called the handler.
         self.executed = executed
         #: Whether the handler got as far as doing anything: false when it was
-        #: not called, or refused before starting (`NothingStarted`, #121).
+        #: not called, its arguments did not fit it, or it refused before
+        #: starting (`NothingStarted`, #121).
         self.started = executed if started is None else started
         self.artifact = artifact
 
@@ -213,7 +215,11 @@ class ToolExecutor:
             return tool(workspace=self._workspace, **arguments)
         except TypeError as exc:
             # Wrong or missing arguments: tell the model, do not fail the stage.
-            return f"Error: invalid arguments for tool '{tool.name}': {exc}"
+            message = f"Error: invalid arguments for tool '{tool.name}': {exc}"
+            if not _binds(tool, self._workspace, arguments):
+                # Refused at the call itself: the handler started nothing (#121).
+                return NothingStarted(message)
+            return message
         except Exception as exc:  # noqa: BLE001 - a tool fault is model-visible data
             return f"Error: tool '{tool.name}' failed: {exc}"
 
@@ -232,6 +238,23 @@ class ToolExecutor:
 #: to see what came back; the full result went to the model, and an oversized
 #: one is on disk as its artifact (DR-011).
 TOOL_PREVIEW_CHARS = 1_200
+
+
+def _binds(tool: Tool, workspace: Workspace, arguments: dict[str, Any]) -> bool:
+    """Whether *arguments* fit *tool*'s handler, so a `TypeError` came from inside it.
+
+    A handler whose signature cannot be read counts as fitting: it may have
+    started something.
+    """
+    try:
+        signature = inspect.signature(tool.fn)
+    except (TypeError, ValueError):
+        return True
+    try:
+        signature.bind(workspace=workspace, **arguments)
+    except TypeError:
+        return False
+    return True
 
 
 def _preview(content: str) -> str:
