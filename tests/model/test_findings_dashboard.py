@@ -25,7 +25,7 @@ from gui.server import STATIC_ROOT, Dashboard, DashboardHandler  # noqa: E402
 from tests.test_gui import _MODEL, _config, _drain, _Gated, _run_palette  # noqa: E402
 
 #: Where each finding is reported (an issue, or a private security advisory).
-REPORTS = {2: 'nitheesh-me/autose#31', 3: 'nitheesh-me/autose#32', 5: 'nitheesh-me/autose#33', 6: 'nitheesh-me/autose#34', 7: 'nitheesh-me/autose#60', 8: 'nitheesh-me/autose#103', 9: 'nitheesh-me/autose#104', 10: 'nitheesh-me/autose#105', 11: 'nitheesh-me/autose#106'}
+REPORTS = {2: 'nitheesh-me/autose#31', 3: 'nitheesh-me/autose#32', 5: 'nitheesh-me/autose#33', 6: 'nitheesh-me/autose#34', 7: 'nitheesh-me/autose#60', 8: 'nitheesh-me/autose#103', 9: 'nitheesh-me/autose#104', 10: 'nitheesh-me/autose#105', 11: 'nitheesh-me/autose#106', 12: 'nitheesh-me/autose#115'}
 
 
 def finding(n: int):
@@ -305,3 +305,64 @@ out.hint = paletteView.shown.find((item) => item.id === "plan:p1").hint;
 """
     )
     assert "command" in out["hint"], out["hint"]
+
+
+_MALFORMED_LINES = r"""
+const fs = require("node:fs");
+const [app, steps, message] = JSON.parse(fs.readFileSync(0, "utf8"));
+const escapeHtml = (value) => String(value);
+const humanize = (value) => String(value || "");
+// The live line: handleEvent's case for the event (app.js), run on its own.
+const start = app.indexOf('case "tool_call_malformed":');
+const live = app.slice(start, app.indexOf("case ", start + 10));
+let pushed = null;
+new Function("pushActivity", "run", "frame", "data", `switch (frame.type) { ${live} }`)(
+  (run, line) => { pushed = line; }, {}, { type: "tool_call_malformed", message }, { attempt: 1 });
+// The same note after a reload (steps.js), worded as the live event.
+const from = steps.indexOf("function savedNoteLine(note)");
+const saved = steps.slice(from, steps.indexOf("\n}\n", from) + 2);
+const savedNoteLine = new Function("escapeHtml", "humanize", `${saved}; return savedNoteLine;`)(escapeHtml, humanize);
+const stored = savedNoteLine({ kind: "tool_call_malformed", message, attempt: 1, stage: "spark" });
+process.stdout.write(JSON.stringify({ live: pushed.html, saved: stored.html }));
+"""
+
+
+def _malformed_lines(message: str) -> dict:
+    import shutil
+    import subprocess
+
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("node is not installed")
+    app = (STATIC_ROOT / "app.js").read_text(encoding="utf-8")
+    steps = (STATIC_ROOT / "steps.js").read_text(encoding="utf-8")
+    result = subprocess.run(
+        [node, "-e", _MALFORMED_LINES],
+        input=json.dumps([app, steps, message]),
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        timeout=30,
+        check=False,
+    )
+    assert result.returncode == 0, result.stderr
+    return json.loads(result.stdout)
+
+
+@seen_in_the_dashboard(12)
+def test_a_reply_stopped_for_repeating_itself_is_not_called_a_parse_failure():
+    """DR-039.c5 (out of scope: browser rendering), run in node.
+
+    DR-084 stops a reply that keeps repeating itself and retries it through DR-039 with the
+    reason as the event's message. The dashboard's line, live and after a reload, says the model
+    wrote a tool call the runtime could not parse, whatever the reason.
+    """
+    reason = (
+        "the reply was stopped because it kept repeating itself (the latest 1500 characters "
+        "compress to 2% of their size). Keep commands short: generate many cases with a loop "
+        "instead of writing each one out"
+    )
+    lines = _malformed_lines(reason)
+    for where, line in lines.items():
+        assert "could not parse" not in line, (where, line)
+        assert "repeating" in line, (where, line)
