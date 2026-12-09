@@ -529,7 +529,7 @@ def windowChoices (i : MInfo) (minUsable : Nat) (comfortable : Nat := comfortabl
       note := if t < comfortable / 2 then .minimum else if t < comfortable then .tight
         else if t = comfortable then .room else larger
       current := i.served == some t
-      recommended := t == min comfortable ceiling }
+      recommended := t == max minUsable (min comfortable ceiling) }
 
 /-- DR-035: `window_choices()` offers "the powers of two from AutoSE's minimum to the model's
 maximum". For a model whose maximum is 2^19 (524,288) the offer stops at 262,144: the presets end

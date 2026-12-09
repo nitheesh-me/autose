@@ -322,7 +322,8 @@ def window_choices(
                 tokens=tokens,
                 note=note,
                 current=tokens == info.context_length,
-                recommended=tokens == min(comfortable, ceiling),
+                # The blocking verdict's target (#29): never below the floor.
+                recommended=tokens == max(min_usable, min(comfortable, ceiling)),
             )
         )
     return tuple(choices)

@@ -196,3 +196,14 @@ def test_a_capped_model_too_small_to_raise_does_not_blame_the_runtime():
     text = " ".join(_capability_warnings(_model(2_048, maximum=4_096), "vllm"))
     assert "the runtime is what caps it" not in text
     assert "pick a model with a larger window" in text
+
+
+def test_the_suggested_window_choice_is_the_blocking_target():
+    """Review of #29: `window_choices` marked `min(32k, model max)` as suggested,
+    the window in use for a 4k model and below a tuned floor for a large one."""
+    from logic.inference.context_advice import window_choices
+
+    small = window_choices(_model(4_096, maximum=4_096), min_usable=MIN_USABLE_CONTEXT_TOKENS)
+    assert not any(choice.recommended for choice in small)
+    tuned = window_choices(_model(32_768, maximum=131_072), min_usable=65_536)
+    assert [c.tokens for c in tuned if c.recommended] == [65_536]
