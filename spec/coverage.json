@@ -1,9 +1,9 @@
 {
   "summary": {
-    "claims": 626,
+    "claims": 628,
     "in_scope": 540,
     "by_status": {
-      "out-of-scope": 86,
+      "out-of-scope": 88,
       "proved": 458,
       "refuted": 61,
       "unmodelled": 21
@@ -86,7 +86,8 @@
   "by_dr": {
     "CODE": {
       "proved": 1,
-      "refuted": 2
+      "refuted": 2,
+      "out-of-scope": 1
     },
     "DR-001": {
       "out-of-scope": 1
@@ -151,7 +152,8 @@
     },
     "DR-016": {
       "proved": 6,
-      "refuted": 1
+      "refuted": 1,
+      "out-of-scope": 1
     },
     "DR-017": {
       "proved": 12,
@@ -457,6 +459,21 @@
         }
       ],
       "reason": ""
+    },
+    {
+      "id": "CODE.tui-line-above",
+      "dr": "CODE",
+      "kind": "ux",
+      "status": "out-of-scope",
+      "quote": "Emit a permanent line without disturbing the live status.",
+      "python": [
+        "tui.activity.ActivityIndicator._print_above",
+        "tui.activity.ActivityIndicator.note",
+        "tui.activity.ActivityIndicator._on_tool_completed"
+      ],
+      "proved_by": [],
+      "refuted_by": [],
+      "reason": "Terminal rendering: where the activity indicator's lines land on screen. Tested in Python (tests/model/test_findings_agentloop.py)."
     },
     {
       "id": "DR-001.c1",
@@ -1836,6 +1853,20 @@
       ],
       "refuted_by": [],
       "reason": ""
+    },
+    {
+      "id": "DR-016.c8",
+      "dr": "DR-016",
+      "kind": "ux",
+      "status": "out-of-scope",
+      "quote": "An Adapter iterating an agent or session stream therefore receives the answer and only the answer, while still being able to render thinking distinctly — dimmed, collapsed, or not at all.",
+      "python": [
+        "tui.activity.ActivityIndicator._on_stage_output_delta",
+        "tui.activity.ActivityIndicator._on_tool_completed"
+      ],
+      "proved_by": [],
+      "refuted_by": [],
+      "reason": "Terminal rendering: how the activity indicator labels a stage's draft text. Tested in Python (tests/model/test_findings_agentloop.py)."
     },
     {
       "id": "DR-017.c1",
