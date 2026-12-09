@@ -56,9 +56,8 @@ class _Stage(BaseAgent):
         return "You are a test stage."
 
 
-@finding(2)
 def test_a_denied_command_does_not_clear_the_failed_write_record(tmp_path):
-    """DR-070.c5 — `AutoSE.Tools.FailedWrite.denied_command_clears_record`."""
+    """DR-070.c5, fixed by nitheesh-me/autose#58 — `AutoSE.Tools.FailedWrite.record_cleared_only_by_what_can_change_files`."""
     (tmp_path / "t.py").write_text("a\n")
     bad = calls(tool_call("edit_file", path="t.py", edits=[{"old_str": "zzz", "new_str": "y"}]))
     events = RecordingEventSink()

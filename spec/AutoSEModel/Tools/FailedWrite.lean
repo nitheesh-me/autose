@@ -5,8 +5,8 @@ The failed-write guard and the no-progress guard of `BaseAgent._iterate`
 A call is abstracted to its kind (read-only, `write_file`/`edit_file`, or anything else), its
 repeat key (`_repeat_key`, an oracle: `none` when the arguments cannot be serialised) and its
 result text, which is the executor's answer and so an oracle input. `executed` records whether
-the executor actually ran the handler (`ToolResult.executed`); the loop never reads it, which
-is the point of DR-070.c5's refutation below.
+the executor actually ran the handler (`ToolResult.executed`). Before #58 the loop never read
+it, which is what DR-070.c5's old witness (`onCallBefore` below) shows.
 -/
 import AutoSEModel.Trace
 
@@ -48,6 +48,10 @@ def maxSends : Nat := 3
 
 abbrev Record := List (Key × Nat)
 
+/-- `_SHELL_TOOL_NAMES`: `run_command` and the background tools (`BACKGROUND_TOOL_NAMES`), the
+calls that clear the record when they run (#58). -/
+def shellToolNames : List String := ["run_command", "process_output", "stop_process"]
+
 def lookup (r : Record) (k : Key) : Nat := ((r.find? (·.1 == k)).map (·.2)).getD 0
 
 def set (r : Record) (k : Key) (n : Nat) : Record := (k, n) :: r.filter (·.1 != k)
@@ -60,12 +64,16 @@ structure After where
   stop : Bool
   deriving DecidableEq, Repr
 
-/-- The failed-write part of the `for call in completion.tool_calls` body. -/
+/-- The failed-write part of the `for call in completion.tool_calls` body. A call that is
+neither read-only nor a write clears the record only when it ran and is a shell tool (#58). -/
 @[py_mirror "logic.common.agent.BaseAgent._iterate"]
 def onCall (r : Record) (c : Call) : After :=
   match c.kind with
   | .readOnly => ⟨r, !c.refusedRepeat, false⟩
-  | .other => if c.refusedRepeat then ⟨r, false, false⟩ else ⟨[], true, false⟩
+  | .other =>
+    if c.refusedRepeat then ⟨r, false, false⟩
+    else if c.executed && shellToolNames.contains c.tool then ⟨[], true, false⟩
+    else ⟨r, true, false⟩
   | .write =>
     let sends := match c.key with | some k => lookup r k | none => 0
     match c.key with
@@ -182,19 +190,65 @@ theorem third_send_ends (r : Record) (pre post : List Call) (c : Call) (k : Key)
   refine ⟨by simp only [onCall, hw, hk, h2]; rfl, ?_⟩
   rw [onRound_stop r _ pre c post rfl hstop]; rfl
 
-/-- DR-070 lists what clears the record: a write that succeeds, and a shell command that runs.
-The loop clears it for every call that is neither read-only nor a write and is not refused as a
-repeat, whether or not anything ran: here a `run_command` the user denied (not executed) clears
-it, and the same failing edit sent again runs a second time. -/
-@[dr_refutes "DR-070.c5" 58]
+/-- DR-070: the record is cleared by a write that succeeds and by a shell command (or a
+background one read or stopped) that ran; a read, a git query, and any other call (one the user
+denied, an unknown tool name, a web call) leave it as it was. -/
+@[dr_claim "DR-070.c5"]
+theorem record_cleared_only_by_what_can_change_files (r : Record) (c : Call) :
+    (c.kind = .write → isErrorResult c.result = false →
+      (∀ k, c.key = some k → lookup r k = 0) → (onCall r c).record = []) ∧
+    (c.kind = .other → c.refusedRepeat = false → c.executed = true →
+      c.tool ∈ shellToolNames → (onCall r c).record = []) ∧
+    (c.kind = .readOnly → (onCall r c).record = r) ∧
+    (c.kind = .other → (c.executed = false ∨ c.tool ∉ shellToolNames) →
+      (onCall r c).record = r) := by
+  refine ⟨fun hw he hk => ?_, fun ho hr hx ht => ?_, fun hr => ?_, fun ho h => ?_⟩
+  · cases hc : c.key with
+    | none => simp [onCall, hw, hc, he]
+    | some k => simp [onCall, hw, hc, he, hk k hc]
+  · simp [onCall, ho, hr, hx, ht]
+  · simp [onCall, hr]
+  · simp only [onCall, ho]
+    rcases h with hx | ht
+    · split <;> simp [hx]
+    · split <;> simp [ht]
+
+/-- The loop as it was before #58: every call that is neither read-only nor a write and is not
+refused as a repeat cleared the record, whether or not it ran. -/
+def onCallBefore (r : Record) (c : Call) : After :=
+  match c.kind with
+  | .other => if c.refusedRepeat then ⟨r, false, false⟩ else ⟨[], true, false⟩
+  | _ => onCall r c
+
+/-- The witness #58 was filed with. Before the fix, a `run_command` the user denied (not
+executed) cleared the record, and the same failing edit sent again ran a second time.
+DR-070.c5 named only a write that succeeds and a shell command that runs. -/
 theorem denied_command_clears_record :
     let k : Key := ("edit_file", "{\"edits\": [], \"path\": \"t.py\"}")
     let denied : Call := { kind := .other, tool := "run_command", key := some ("run_command", "x"),
                            result := "Denied: the user did not approve this 'run_command' call",
                            executed := false }
+    let r1 := (onCallBefore [] (failing k)).record
+    let r2 := (onCallBefore r1 denied).record
+    lookup r1 k = 1 ∧ denied.executed = false ∧ (onCallBefore r2 (failing k)).ran = true := by
+  decide +kernel
+
+/-- The same input now: the denied command leaves the record, and the second send of the
+failing edit is refused without running. So is it after an unknown tool name, and after a
+`fetch_url` that ran. -/
+example :
+    let k : Key := ("edit_file", "{\"edits\": [], \"path\": \"t.py\"}")
+    let denied : Call := { kind := .other, tool := "run_command", key := some ("run_command", "x"),
+                           result := "Denied: the user did not approve this 'run_command' call",
+                           executed := false }
+    let unknown : Call := { kind := .other, tool := "delete_file", key := some ("delete_file", "y"),
+                            result := "Error: unknown tool 'delete_file'", executed := false }
+    let fetched : Call := { kind := .other, tool := "fetch_url", key := some ("fetch_url", "z"),
+                            result := "Error: refusing to fetch a loopback address" }
     let r1 := (onCall [] (failing k)).record
-    let r2 := (onCall r1 denied).record
-    lookup r1 k = 1 ∧ denied.executed = false ∧ (onCall r2 (failing k)).ran = true := by
+    (onCall (onCall r1 denied).record (failing k)).ran = false ∧
+      (onCall (onCall r1 unknown).record (failing k)).ran = false ∧
+      (onCall (onCall r1 fetched).record (failing k)).ran = false := by
   decide +kernel
 
 /-- DR-070: a write the user denies is never recorded: `denial_result` starts with `Denied:`,

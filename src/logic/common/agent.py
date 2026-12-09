@@ -37,7 +37,7 @@ from .memory import AgentMemory
 from .tool import Tool, ToolHandler, clone_tools, tools_schema
 from .tool_output import BoundedToolOutput, FileToolOutputStore
 from .toolcalls import parse_text_tool_call
-from .tools import READ_ONLY_TOOL_NAMES
+from .tools import BACKGROUND_TOOL_NAMES, READ_ONLY_TOOL_NAMES
 from .tools.background import STILL_WORKING
 from .workspace import Workspace
 
@@ -234,6 +234,12 @@ _REPEATED_CALL_NOTICE = (
 #: in between, and only the six-round stall guard ended it, about 1.5–2
 #: minutes later.
 _MAX_SENDS_OF_A_FAILED_WRITE = 3
+
+#: The calls that clear the failed-write record when they run: a shell command,
+#: and the tools that read or stop one running in the background. Nothing else
+#: but a write that succeeds can change the files a failed write targets
+#: (DR-070, #58).
+_SHELL_TOOL_NAMES: tuple[str, ...] = ("run_command", *BACKGROUND_TOOL_NAMES)
 
 _REPEATED_FAILED_WRITE_NOTICE = (
     "Refused: you already sent this exact {tool} call for {path} and it "
@@ -813,9 +819,14 @@ class BaseAgent:
                         continue
                     result = self._executor.execute(call)
                     memory.add_tool_result(call.id, result.content)
-                    # A command may have changed the files a failed write
-                    # targets, so the same write could now succeed.
-                    failed_writes.clear()
+                    # A command that ran may have changed the files a failed
+                    # write targets, so the same write could now succeed; so
+                    # may a background command, which keeps running while it
+                    # is read or stopped (DR-062). A denied command, an
+                    # unknown tool or a web call changed nothing, so the
+                    # record stands (DR-070, #58).
+                    if result.executed and call.name in _SHELL_TOOL_NAMES:
+                        failed_writes.clear()
                     if self._is_new_evidence(
                         call, result.content, seen_results, copy_names
                     ):

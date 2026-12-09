@@ -4,8 +4,8 @@
     "in_scope": 540,
     "by_status": {
       "out-of-scope": 86,
-      "proved": 458,
-      "refuted": 61,
+      "proved": 459,
+      "refuted": 60,
       "unmodelled": 21
     },
     "settled_pct": 96.1,
@@ -357,8 +357,7 @@
       "proved": 3
     },
     "DR-070": {
-      "proved": 6,
-      "refuted": 1
+      "proved": 7
     },
     "DR-071": {
       "proved": 2,
@@ -8542,18 +8541,15 @@
       "id": "DR-070.c5",
       "dr": "DR-070",
       "kind": "safety",
-      "status": "refuted",
+      "status": "proved",
       "quote": "The record is cleared when any write succeeds and whenever a shell command runs, because either may change what the same write would now do. Reads and git queries do not clear it.",
       "python": [
         "logic.common.agent.BaseAgent._iterate"
       ],
-      "proved_by": [],
-      "refuted_by": [
-        {
-          "decl": "AutoSE.Tools.FailedWrite.denied_command_clears_record",
-          "issue": 58
-        }
+      "proved_by": [
+        "AutoSE.Tools.FailedWrite.record_cleared_only_by_what_can_change_files"
       ],
+      "refuted_by": [],
       "reason": ""
     },
     {

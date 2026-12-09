@@ -118,6 +118,16 @@ def failedWrites (j : Json) : Except String Json := do
                          result := "x" }
       | "cmd" => pure { kind := .other, tool := "run_command", key := some ("run_command", "e"),
                         result := "hi" }
+      | "deny" => pure { kind := .other, tool := "run_command", key := some ("run_command", "d"),
+                         result := "Denied: the user did not approve this 'run_command' call",
+                         executed := false }
+      | "unknown" => pure { kind := .other, tool := "delete_file",
+                            key := some ("delete_file", "u"),
+                            result := "Error: unknown tool 'delete_file'", executed := false }
+      | "fetch" => pure { kind := .other, tool := "fetch_url", key := some ("fetch_url", "f"),
+                          result := "Error: refused" }
+      | "wait" => pure { kind := .other, tool := "process_output", key := none,
+                         result := "No background processes" }
       | x => throw s!"bad call {x}"
     let refused := call.kind != .write &&
       (match call.key with | some k => FailedWrite.lookup counts k + 1 > 2 | none => false)

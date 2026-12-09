@@ -28,7 +28,11 @@ from hypothesis import strategies as st  # noqa: E402
 
 from logic.common import repository  # noqa: E402
 from logic.common.agent import BaseAgent, _is_error_result  # noqa: E402
-from logic.common.approval import APPROVAL_REQUIRED_TOOLS, EDIT_APPROVAL_TOOLS  # noqa: E402
+from logic.common.approval import (  # noqa: E402
+    APPROVAL_REQUIRED_TOOLS,
+    EDIT_APPROVAL_TOOLS,
+    ApprovalDecision,
+)
 from logic.common.environment import child_environment  # noqa: E402
 from logic.common.events import RecordingEventSink  # noqa: E402
 from logic.common.execution import ToolExecutor  # noqa: E402
@@ -48,7 +52,6 @@ from logic.common.workspace import Workspace  # noqa: E402
 from logic.inference.types import ToolCall  # noqa: E402
 from logic.workflows.stages import STAGES  # noqa: E402
 from tests.support.fakes import (  # noqa: E402
-    RecordingApprovalGate,
     ScriptedChatModel,
     answer,
     calls,
@@ -240,7 +243,23 @@ def _scripted(kind: str, i: int):
         return calls(tool_call("write_file", path=f"w{i}.py", content=f"x{i}\n"))
     if kind == "read":
         return calls(tool_call("read_file", path="t.py"))
+    if kind == "deny":
+        return calls(tool_call("run_command", command="echo no"))
+    if kind == "unknown":
+        return calls(tool_call("delete_file", path="t.py"))
+    if kind == "fetch":
+        return calls(tool_call("fetch_url", url="http://127.0.0.1:9/"))
+    if kind == "wait":
+        return calls(tool_call("process_output"))
     return calls(tool_call("run_command", command="echo hi"))
+
+
+class _DenyEchoNo:
+    """Approves every call but the command `echo no`."""
+
+    def request(self, request):
+        command = request.arguments.get("command")
+        return ApprovalDecision(approved=command != "echo no", reason="scripted test decision")
 
 
 @mirrors("logic.common.agent.BaseAgent._iterate")
@@ -248,7 +267,8 @@ def _scripted(kind: str, i: int):
 @mirrors("logic.common.agent.BaseAgent._answer_without_tools")
 @mirrors("logic.common.agent.BaseAgent._is_new_evidence")
 @settings(max_examples=150, deadline=None)
-@given(script=st.lists(st.sampled_from(["badA", "badB", "write", "read", "cmd"]),
+@given(script=st.lists(st.sampled_from(["badA", "badB", "write", "read", "cmd", "deny",
+                                        "unknown", "fetch", "wait"]),
                        min_size=1, max_size=5))
 def test_failed_write_guard(model, tmp_path_factory, script):
     root = tmp_path_factory.mktemp("ws")
@@ -257,9 +277,10 @@ def test_failed_write_guard(model, tmp_path_factory, script):
     agent = _Stage(
         model=ScriptedChatModel([_scripted(k, i + 1) for i, k in enumerate(script)]
                                 + [answer("done")]),
-        tools=catalog_subset("edit_file", "write_file", "read_file", "run_command"),
+        tools=catalog_subset("edit_file", "write_file", "read_file", "run_command",
+                             "process_output", "stop_process", "fetch_url"),
         workspace=Workspace.at(root), events=events,
-        approval_gate=RecordingApprovalGate(default=True),
+        approval_gate=_DenyEchoNo(),
     )
     agent.run("go")
     edits = sum(1 for e in events.of_type("tool_called") if e.data.get("tool") == "edit_file")

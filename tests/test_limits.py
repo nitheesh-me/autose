@@ -1330,6 +1330,64 @@ def test_a_failed_edit_runs_again_once_a_command_has_run(workspace):
     assert (workspace.root / "t.py").read_text(encoding="utf-8") == "new\n"
 
 
+def _between_two_failed_edits(workspace, middle, *, approve: bool, tools=("run_command",)):
+    """Send a failing edit, then `middle`, then the same failing edit again."""
+    agent, events = _editing_agent(
+        workspace,
+        [_bad_edit("old", "new"), calls(middle, content="trying"), _bad_edit("old", "new"),
+         answer("done")],
+        tools=catalog_subset("edit_file", "read_file", *tools),
+        approval_gate=RecordingApprovalGate(default=approve),
+    )
+    agent.run("fix it")
+    return events
+
+
+def test_a_denied_command_leaves_the_failed_edit_refused(workspace):
+    """A command the person denied did not run, so no file changed (#58)."""
+    events = _between_two_failed_edits(
+        workspace, tool_call("run_command", command="echo old > t.py"), approve=False
+    )
+
+    assert _edits_run(events) == 1
+    assert [e.data["count"] for e in events.of_type("tool_call_repeated")] == [2]
+    assert (workspace.root / "t.py").read_text(encoding="utf-8") == "def test_add():\n    pass\n"
+
+
+def test_an_unknown_tool_leaves_the_failed_edit_refused(workspace):
+    """A made-up tool name runs nothing, so it does not clear the record (#58)."""
+    events = _between_two_failed_edits(
+        workspace, tool_call("fix_everything", path="t.py"), approve=True
+    )
+
+    assert _edits_run(events) == 1
+    assert [e.data["count"] for e in events.of_type("tool_call_repeated")] == [2]
+
+
+def test_a_web_call_that_ran_leaves_the_failed_edit_refused(workspace):
+    """A fetch runs but changes no file in the workspace (DR-070, #58)."""
+    events = _between_two_failed_edits(
+        workspace, tool_call("fetch_url", url="http://127.0.0.1:9/"), approve=True,
+        tools=("fetch_url",),
+    )
+
+    assert [e.data["tool"] for e in events.of_type("tool_called")] == ["edit_file", "fetch_url"]
+    assert _edits_run(events) == 1
+    assert [e.data["count"] for e in events.of_type("tool_call_repeated")] == [2]
+
+
+def test_reading_a_background_command_lets_the_failed_edit_run_again(workspace):
+    """A background command keeps running while it is read, and may have changed
+    the files since the edit failed, so the read clears the record (DR-062, DR-070)."""
+    events = _between_two_failed_edits(
+        workspace, tool_call("process_output"), approve=True,
+        tools=("run_command", "process_output", "stop_process"),
+    )
+
+    assert _edits_run(events) == 2
+    assert not events.of_type("tool_call_repeated")
+
+
 def test_a_repeated_shell_command_with_the_same_output_is_stopped_as_a_stall(workspace):
     """A command re-run without any edit in between teaches nothing new."""
     same = calls(tool_call("run_command", command="echo hi"), content="checking")
