@@ -36,15 +36,16 @@ _KNOWN_NAMES = (
 )
 
 #: A path-like token, with no spaces, ending in a letter, digit or `_`, and one of:
-#: a path with a directory (`scripts/deploy`, `src/app/main.ts`), a name with
-#: an extension (`calc.py`), a dotfile (`.gitignore`), or one of the names
-#: above (`Makefile`). The last two only as a whole token, so `x-.cfg` and
-#: `MyMakefile` are not caught. Anything it catches that is not a file is
-#: ignored.
+#: a path with a directory whose last part does not start with a dot
+#: (`scripts/deploy`, `src/app/main.ts`), a name with an extension (`calc.py`),
+#: or one of the names above (`Makefile`), only as a whole token, so
+#: `MyMakefile` is not caught. Dotfiles are left out (`.env`, `config/.env`);
+#: one with an extension (`.env.local`) is caught as before. The directory
+#: part takes the token up to its last `/`, and never stops at an earlier one.
+#: Anything it catches that is not a file is ignored.
 _PATH_LIKE = re.compile(
-    r"[\w.-]*/[\w./-]*\w"
+    r"(?:[\w.-]*/)+(?![\w.-]*/)(?=[\w-])[\w.-]*\w"
     r"|[\w./-]*\w\.\w+"
-    r"|(?<![\w./-])\.[\w-]*\w"
     r"|(?<![\w./-])(?:" + "|".join(_KNOWN_NAMES) + r")(?![\w/-])"
 )
 

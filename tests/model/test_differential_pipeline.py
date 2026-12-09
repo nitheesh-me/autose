@@ -211,7 +211,8 @@ PATH_WORDS = ["calc.py", "src/app/main.ts", "scripts/deploy", ".gitignore", "a.p
               "edit", "and", "(see", "util.py)", "../up.py", "v1.2.3", "-f", "/abs/p.py", "R1",
               "Makefile", "Makefile.", "MyMakefile", "Makefile-old", "Makefile/", "Makefile.am",
               "GNUmakefile", ".env.local", "x-.cfg", ".a-b-", "...", "./bin/run", "scripts/",
-              "and/or", "src/calc.py-old", "config.d/run", "//h.com/a", "a/b.", "-.x", "."]
+              "and/or", "src/calc.py-old", "config.d/run", "//h.com/a", "a/b.", "-.x", ".",
+              ".env", "config/.env", "./.env", "a/b/.env.local", ".github/workflows/ci", "a/-x"]
 #: Words, or two of them run together with no space, so matches meet mid-run.
 PATH_TEXT = st.lists(st.one_of(st.sampled_from(PATH_WORDS),
                                st.tuples(st.sampled_from(PATH_WORDS), st.sampled_from(PATH_WORDS))
@@ -227,7 +228,8 @@ def test_path_tokens(model, text):
 
 
 FILES = {"calc.py": 10, "src/app/main.ts": 5000, "a.py.bak": 7000, "util.py": 3000, "v1.2.3": 11000,
-         "scripts/deploy": 100, "Makefile": 50, ".gitignore": 20, "bin/run": 30, "and": 5}
+         "scripts/deploy": 100, "Makefile": 50, ".gitignore": 20, "bin/run": 30, "and": 5,
+         ".env": 5, "config/.env": 5}
 
 
 @mirrors("logic.workflows.named_files.named_files_section")

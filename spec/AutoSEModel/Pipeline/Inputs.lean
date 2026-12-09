@@ -67,26 +67,34 @@ def lastExt : Str → Option Nat
     | some i => some (i + 1)
     | none => if isW c && cs.getD 0 ' ' == '.' && isW (cs.getD 1 ' ') then some 0 else none
 
-def isWOrDash (c : Char) : Bool := isW c || c == '-'
+/-- `(?:[\w.\-]*/)+(?![\w.\-]*/)(?=[\w\-])[\w.\-]*\w` at the start of `r`, the rest of a run of
+path characters: the token up to its last `/`, then the part after it, which must not start with
+`.` (`(?=[\w\-])`), up to its last `\w`. The negative lookahead stops the match from ending at an
+earlier `/`. -/
+def dirLen (r : Str) : Option Nat :=
+  match lastIdx (· == '/') r with
+  | none => none
+  | some q =>
+    let u := r.drop (q + 1)
+    if u.head? == some '.' then none else (lastIdx isW u).map (q + 2 + ·)
 
 /-- The length of `_PATH_LIKE`'s match at the start of `r`, the rest of a run of path
 characters, trying its alternatives in order. `atStart`: the lookbehind `(?<![\w./\-])` holds,
 which within a run is only at its first character.
-* `[\w.\-]*/[\w./\-]*\w`: up to the last `\w`, if a `/` comes before it;
+* a directory: `dirLen`;
 * `[\w./\-]*\w\.\w+`: up to the end of the word after the last `\w.\w`;
-* `\.[\w-]*\w`: a `.`, then up to the last `\w` of the `[\w-]` characters after it;
 * the known names followed by none of `[\w/\-]`: since every name is `\w` characters, the word
   `r` starts with is a known name and is not followed by `/` or `-`. -/
 def matchLen (atStart : Bool) (r : Str) : Option Nat :=
   match lastIdx isW r with
-  | some e =>
-    if '/' ∈ r.take e then some (e + 1) else
+  | some _ =>
+    match dirLen r with
+    | some n => some n
+    | none =>
     match lastExt r with
     | some j => some (j + 2 + ((r.drop (j + 2)).takeWhile isW).length)
     | none =>
       if !atStart then none
-      else if r.head? == some '.' then
-        (lastIdx isW ((r.drop 1).takeWhile isWOrDash)).map (· + 2)
       else
         let v := r.takeWhile isW
         if v ∈ knownNames && !(r.getD v.length ' ' == '/' || r.getD v.length ' ' == '-')
@@ -218,10 +226,13 @@ theorem extensionless_path_now_found :
       ["scripts/deploy".toList, "calc.py".toList] := by
   decide +kernel
 
-/-- What the pattern leaves alone: a bare word, a dotfile or known name inside a longer word,
-a known name with more after it, and a path that ends in `/`. -/
+/-- What the pattern leaves alone: a bare word, a known name inside a longer word, a dotfile
+with no extension (alone or after a directory), a known name with more after it, and a path
+that ends in `/`. -/
 theorem bare_words_not_paths :
-    pathTokens "run the build MyMakefile Makefile-old x-.cfg scripts/".toList = [] := by
+    pathTokens
+      "run the build MyMakefile Makefile-old x-.cfg scripts/ .env config/.env ./.env".toList =
+      [] := by
   decide +kernel
 
 /-! ### DR-069.c1: every path-like token is found (#38) -/
@@ -230,15 +241,16 @@ theorem bare_words_not_paths :
 def HasExt (t : Str) : Prop :=
   ∃ s a e, t = s ++ a :: '.' :: e ∧ isW a = true ∧ e ≠ [] ∧ ∀ c ∈ e, isW c = true
 
-/-- A dotfile: a `.`, then letters, digits, `_` and `-` (`.gitignore`, `.git-blame-ignore-revs`). -/
-def IsDotfile (t : Str) : Prop := ∃ u, t = '.' :: u ∧ ∀ c ∈ u, isWOrDash c = true
+/-- A path with a directory whose last part does not start with a dot (`scripts/deploy`,
+`.github/workflows/ci`, but not `config/.env`). -/
+def HasDir (t : Str) : Prop := ∃ d s, t = d ++ '/' :: s ∧ '/' ∉ s ∧ s.head? ≠ some '.'
 
 /-- DR-069's "path-like token", read as the fix reads it: a token that ends in a letter, digit
-or `_`, and has a directory (`scripts/deploy`), an extension (`calc.py`), is a dotfile
-(`.gitignore`) or is a name such as `Makefile`. A bare word is not one. -/
+or `_`, and has a directory whose last part does not start with a dot (`scripts/deploy`), an
+extension (`calc.py`, `.env.local`), or is a name such as `Makefile`. A bare word is not one,
+and neither is a dotfile with no extension (`.env`, `config/.env`). -/
 def PathLike (t : Str) : Prop :=
-  (∃ i x, t = i ++ [x] ∧ isW x = true) ∧
-    ('/' ∈ t ∨ HasExt t ∨ IsDotfile t ∨ t ∈ knownNames)
+  (∃ i x, t = i ++ [x] ∧ isW x = true) ∧ (HasDir t ∨ HasExt t ∨ t ∈ knownNames)
 
 theorem knownNames_words : ∀ n ∈ knownNames, ∀ c ∈ n, isW c = true := by decide +kernel
 
@@ -315,6 +327,86 @@ theorem takeWhile_dots (p : Char → Bool) (hp : p '.' = false) (dots : Str)
   | nil => rfl
   | cons d ds => rw [hd d (by simp)]; simp [List.takeWhile, hp]
 
+theorem lastIdx_lt (p : Char → Bool) : ∀ (l : Str) (i : Nat), lastIdx p l = some i → i < l.length
+  | [], _, h => by simp [lastIdx] at h
+  | c :: l, i, h => by
+    simp only [lastIdx] at h
+    cases hl : lastIdx p l with
+    | some j =>
+      rw [hl] at h; simp at h
+      have := lastIdx_lt p l j hl; simp; omega
+    | none =>
+      rw [hl] at h; simp only at h
+      split at h
+      · cases h; simp
+      · cases h
+
+theorem lastIdx_append_some (p : Char → Bool) (b : Str) (i : Nat) (hb : lastIdx p b = some i) :
+    ∀ (a : Str), lastIdx p (a ++ b) = some (a.length + i)
+  | [] => by simp [hb]
+  | c :: a => by
+    simp only [List.cons_append, lastIdx, lastIdx_append_some p b i hb a, List.length_cons]
+    congr 1; omega
+
+/-- A directory match runs to the last `\w` of what follows. -/
+theorem dirLen_some (w : Str) (n : Nat) (h : dirLen w = some n) :
+    ∃ m, n = m + 1 ∧ lastIdx isW w = some m := by
+  unfold dirLen at h
+  dsimp only at h
+  split at h
+  · cases h
+  · rename_i q hq
+    split at h
+    · cases h
+    · cases hu : lastIdx isW (w.drop (q + 1)) with
+      | none => rw [hu] at h; cases h
+      | some i =>
+        rw [hu] at h; simp only [Option.map_some, Option.some.injEq] at h
+        have hlt := lastIdx_lt _ w q hq
+        have hw := lastIdx_append_some isW (w.drop (q + 1)) i hu (w.take (q + 1))
+        rw [List.take_append_drop] at hw
+        refine ⟨q + 1 + i, by omega, ?_⟩
+        rw [hw, List.length_take]; congr 1; omega
+
+theorem dirLen_dir (t dots : Str) (hd : ∀ d ∈ dots, d = '.') (i : Str) (x : Char)
+    (ht : t = i ++ [x]) (hx : isW x = true) (hdir : HasDir t) : dirLen (t ++ dots) ≠ none := by
+  obtain ⟨d, s, rfl, hs, hhead⟩ := hdir
+  have hns : lastIdx (· == '/') (s ++ dots) = none := by
+    apply lastIdx_none
+    intro c hc
+    rcases List.mem_append.mp hc with hc | hc
+    · have : c ≠ '/' := fun h => hs (h ▸ hc)
+      simpa using this
+    · rw [hd c hc]; decide
+  have hq : lastIdx (· == '/') (d ++ '/' :: s ++ dots) = some d.length := by
+    have : d ++ '/' :: s ++ dots = (d ++ ['/']) ++ (s ++ dots) := by simp
+    rw [this, lastIdx_append _ _ hns, lastIdx_last _ '/' (by decide)]
+  obtain ⟨s', y, rfl⟩ : ∃ s' y, s = s' ++ [y] := by
+    rcases List.eq_nil_or_concat s with h | ⟨s', y, h⟩
+    · subst h
+      have h2 : d ++ ['/'] = i ++ [x] := by rw [← ht]
+      obtain ⟨_, h3⟩ := List.append_inj' h2 rfl
+      simp only [List.cons.injEq, and_true] at h3
+      rw [← h3] at hx; simp [isW] at hx
+    · exact ⟨s', y, by simpa using h⟩
+  have hxy : y = x := by
+    have h2 : (d ++ '/' :: s') ++ [y] = i ++ [x] := by rw [← ht]; simp
+    obtain ⟨_, h3⟩ := List.append_inj' h2 rfl
+    simpa using h3
+  subst hxy
+  have hu : (d ++ '/' :: (s' ++ [y]) ++ dots).drop (d.length + 1) = s' ++ [y] ++ dots := by
+    simp [List.drop_append]
+  have hdn : lastIdx isW dots = none := lastIdx_none isW dots (dots_not_w dots hd)
+  unfold dirLen
+  rw [hq]
+  simp only [hu]
+  have hh : ((s' ++ [y] ++ dots).head? == some '.') = false := by
+    cases s' with
+    | nil => simpa using not_dot_of_w hx
+    | cons c s'' => simpa using hhead
+  rw [hh, lastIdx_append isW dots hdn, lastIdx_last isW y hx]
+  simp
+
 /-- The match at the start of a run is the whole path-like token, less the full stops that
 end it. -/
 theorem matchLen_pathLike (t dots : Str) (hd : ∀ d ∈ dots, d = '.') (ht : PathLike t) :
@@ -323,17 +415,18 @@ theorem matchLen_pathLike (t dots : Str) (hd : ∀ d ∈ dots, d = '.') (ht : Pa
   have hdn : lastIdx isW dots = none := lastIdx_none isW dots (dots_not_w dots hd)
   have hlast : lastIdx isW (i ++ [x] ++ dots) = some i.length := by
     rw [lastIdx_append isW dots hdn, lastIdx_last isW x hx]
-  have htake : (i ++ [x] ++ dots).take i.length = i := by simp
-  have hx' : x ≠ '/' := by rintro rfl; simp [isW] at hx
   unfold matchLen
   rw [hlast]
-  simp only [htake]
-  by_cases hs : '/' ∈ i
-  · simp [hs]
-  · have hs' : '/' ∉ i ++ [x] := by simp [hs, Ne.symm hx']
-    simp only [hs, ↓reduceIte]
-    rcases hkind with h | ⟨s, a, e, he, ha, hne, hw⟩ | ⟨u, hu, hw⟩ | hn
-    · exact absurd h hs'
+  simp only []
+  cases hdl : dirLen (i ++ [x] ++ dots) with
+  | some n =>
+    obtain ⟨m, rfl, hm⟩ := dirLen_some _ n hdl
+    rw [hlast] at hm; cases hm
+    simp
+  | none =>
+    simp only []
+    rcases hkind with hdir | ⟨s, a, e, he, ha, hne, hw⟩ | hn
+    · exact absurd hdl (dirLen_dir _ dots hd i x rfl hx hdir)
     · rw [he, lastExt_ext dots hd a e ha hne hw s]
       simp only []
       have hdrop : (s ++ a :: '.' :: e ++ dots).drop (s.length + 2) = e ++ dots := by
@@ -341,42 +434,18 @@ theorem matchLen_pathLike (t dots : Str) (hd : ∀ d ∈ dots, d = '.') (ht : Pa
       rw [hdrop, List.takeWhile_append_of_pos hw,
         takeWhile_dots isW (by decide) dots hd]
       simp; omega
-    · rw [hu]
-      have hnd : '.' ∉ u := fun h => by have := hw _ h; simp [isWOrDash, isW] at this
-      have hext : lastExt ('.' :: u ++ dots) = none := by
-        simp only [List.cons_append, lastExt, lastExt_noDot dots hd u hnd]; simp [isW]
-      rw [hext]
-      have htw : (u ++ dots).takeWhile isWOrDash = u := by
-        rw [List.takeWhile_append_of_pos hw, takeWhile_dots isWOrDash (by decide) dots hd]
-        simp
-      cases i with
-      | nil =>
-        simp only [List.nil_append, List.cons.injEq] at hu
-        rw [hu.1] at hx; simp [isW] at hx
-      | cons c i' =>
-        simp only [List.cons_append, List.cons.injEq] at hu
-        obtain ⟨rfl, rfl⟩ := hu
-        simp only [List.cons_append, List.head?_cons, List.drop_succ_cons, List.drop_zero,
-          htw, lastIdx_last isW x hx]
-        simp
     · have hw := knownNames_words _ hn
       have hnd : '.' ∉ i ++ [x] := fun h => not_dot_of_w (hw _ h) rfl
       rw [lastExt_noDot dots hd _ hnd]
       have htw : (i ++ [x] ++ dots).takeWhile isW = i ++ [x] := by
         rw [List.takeWhile_append_of_pos hw, takeWhile_dots isW (by decide) dots hd]; simp
-      have hhead : (i ++ [x] ++ dots).head? ≠ some '.' := by
-        cases i with
-        | nil => simp; exact not_dot_of_w hx
-        | cons c i' => simp; exact not_dot_of_w (hw c (by simp))
       have hnext : (i ++ [x] ++ dots).getD (i ++ [x]).length ' ' = dots.getD 0 ' ' := by
         simp [List.getD_eq_getElem?_getD, List.getElem?_append_right]
       have hn' : (dots.getD 0 ' ' == '/' || dots.getD 0 ' ' == '-') = false := by
         cases dots with
         | nil => decide
         | cons d ds => rw [hd d (by simp)]; simp
-      have hh : ((i ++ [x] ++ dots).head? == some '.') = false := by
-        simpa using hhead
-      simp only [hh, Bool.false_eq_true, ↓reduceIte, Bool.not_true, htw, hnext, hn', hn,
+      simp only [Bool.not_true, htw, hnext, hn', hn, Bool.false_eq_true, ↓reduceIte,
         decide_true, Bool.not_false, Bool.and_self]
 
 theorem pathLike_scanned (t dots : Str) (hd : ∀ d ∈ dots, d = '.') (ht : PathLike t) :

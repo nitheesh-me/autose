@@ -33,17 +33,26 @@ def test_only_files_that_exist_are_named_in_the_order_given(tmp_path):
 
 
 def test_paths_without_an_extension_are_named(tmp_path):
-    """#38: a path with a directory, a dotfile and a Makefile have no
-    extension, and were left for Execute to read itself."""
+    """#38: a path with a directory and a Makefile have no extension, and
+    were left for Execute to read itself."""
     workspace = _toy(tmp_path)
     (tmp_path / "scripts").mkdir()
     (tmp_path / "scripts" / "deploy").write_text("echo deploy\n")
-    (tmp_path / ".gitignore").write_text("*.pyc\n")
     (tmp_path / "Makefile").write_text("test:\n\tpytest\n")
-    text = "Edit scripts/deploy and `.gitignore`, then the Makefile. Keep calc.py."
-    assert named_files(text, workspace) == ["scripts/deploy", ".gitignore", "Makefile", "calc.py"]
+    text = "Edit scripts/deploy, then the Makefile. Keep calc.py."
+    assert named_files(text, workspace) == ["scripts/deploy", "Makefile", "calc.py"]
     section = named_files_section(text, workspace)
-    assert "echo deploy" in section and "*.pyc" in section and "pytest" in section
+    assert "echo deploy" in section and "pytest" in section
+
+
+def test_a_dotfile_with_no_extension_is_not_handed_over(tmp_path):
+    """Dotfiles are left out of scope; Execute can still read one with read_file."""
+    workspace = _toy(tmp_path)
+    (tmp_path / "config").mkdir()
+    for name in (".env", ".gitignore", "config/.env"):
+        (tmp_path / name).write_text("X=1\n")
+    text = "Check .env, `.gitignore`, config/.env and ./.env, then calc.py."
+    assert named_files(text, workspace) == ["calc.py"]
 
 
 def test_a_bare_word_is_not_a_path_even_when_a_file_has_that_name(tmp_path):
