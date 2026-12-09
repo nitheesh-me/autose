@@ -284,7 +284,7 @@ class _DenyTheNoes:
                                         "stopu"]),
                        min_size=1, max_size=5),
        background=st.sampled_from(["none", "empty", "started"]))
-# Every kind of call between two sends of the same failing edit, each run every time.
+# Each kind of call this PR adds, and `cmd`, between two sends of the same failing edit.
 @example(script=["badA", "wait", "badA"], background="none")
 @example(script=["badA", "wait", "badA"], background="empty")
 @example(script=["badA", "wait", "badA"], background="started")
