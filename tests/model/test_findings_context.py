@@ -59,3 +59,17 @@ def test_capped_window_warns_with_both_numbers_and_the_command():
 def test_adopt_context_window_is_the_one_place_the_window_is_decided():
     """DR-035.c4 — `AutoSE.Context.Facts.two_places_decide_the_window`."""
     assert scan_source()["window_sites"] == ["logic.session.adopt_context_window"]
+
+
+@finding(5)
+def test_a_window_below_the_minimum_is_not_labelled_the_minimum():
+    """DR-035.c14 — `AutoSE.Context.Advice.below_minimum_labelled_minimum`.
+
+    Served at 4,096 with an 8,192 floor, the dashboard's CTX panel says the window is below what
+    AutoSE needs, and lists 4,096 (in use) as "AutoSE's minimum".
+    """
+    info = ModelInfo("m", context_length=4096, context_length_measured=True,
+                     max_context_length=4096)
+    assert advise_context(info, provider="ollama", min_usable=8192).level == "blocking"
+    note = {c.tokens: c.note for c in window_choices(info, min_usable=8192)}[4096]
+    assert "minimum" not in note or "below" in note, note

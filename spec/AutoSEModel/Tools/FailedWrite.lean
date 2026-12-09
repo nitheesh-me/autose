@@ -224,4 +224,55 @@ theorem varied_write_caught_by_stall_guard (r : Record) (c : Call) (k : Key)
   have h6 : s + 1 < 6 := by omega
   simp [endRound, maxStalled, h6]
 
+/-! ## Review findings (#111–#114) -/
+
+/-- Whether the loop counts a write call that it handed to the executor as a change
+(`changes_made += 1`, on the revert path and the success path): any result `_is_error_result`
+does not call an error. The loop never reads `executed`. -/
+@[py_mirror "logic.common.agent.BaseAgent._iterate"]
+def countsAsChange (c : Call) : Bool := c.kind == .write && !isErrorResult c.result
+
+/-- `requires_changes` says finishing "without one successful write_file/edit_file" is a failure
+to do the job. With edits gated, a write the user denies is handed to the executor, which runs
+nothing (`executed = false`) and answers `Denied: …`. That is not an error result, so the loop
+counts it as a change and the stage is never told it changed no file. -/
+@[dr_refutes "CODE.requires-changes"]
+theorem denied_write_counts_as_change :
+    let denied : Call := { kind := .write, tool := "write_file",
+                           key := some ("write_file", "{\"content\": \"x = 1\\n\", \"path\": \"a.py\"}"),
+                           result := "Denied: the user did not approve this 'write_file' call",
+                           executed := false }
+    denied.executed = false ∧ (onCall [] denied).ran = true ∧ countsAsChange denied = true := by
+  decide +kernel
+
+/-- DR-070: the refusal says "No file has changed since". The loop's only evidence is the calls
+it sees; a background command (DR-062) started earlier keeps running between calls and can
+rewrite the file with no call reaching the loop. Here the edit fails while the file is at
+version 0; the background command takes it to version 1; the same edit, which would now
+succeed, is refused as if nothing changed, and its third send ends the stage. -/
+@[dr_refutes "DR-070.c8"]
+theorem background_change_unseen :
+    let k : Key := ("edit_file", "{\"edits\": [{\"new_str\": \"a = 2\", \"old_str\": \"a = 1\"}], \"path\": \"t.py\"}")
+    let failedAt : Nat := 0
+    let now : Nat := failedAt + 1  -- the background command rewrote t.py; no call says so
+    let r1 := (onCall [] (failing k)).record
+    let second := onCall r1 (failing k)
+    second.ran = false ∧ failedAt ≠ now ∧ (onCall second.record (failing k)).stop = true := by
+  decide +kernel
+
+/-- DR-070 clears the record "whenever a shell command runs". A `run_command` that its own
+checks refuse (a missing `cwd`, a path outside the workspace) runs no shell command: the handler
+returns `Error: …` before starting one. The record is cleared anyway, and the same failing edit
+runs a second time. (`executed` is true: the executor did call the handler.) -/
+@[dr_refutes "DR-070.c5"]
+theorem refused_command_clears_record :
+    let k : Key := ("edit_file", "{\"edits\": [], \"path\": \"t.py\"}")
+    let refused : Call := { kind := .other, tool := "run_command",
+                            key := some ("run_command", "{\"command\": \"echo hi\", \"cwd\": \"nope\"}"),
+                            result := "Error: working directory not found: nope" }
+    let r1 := (onCall [] (failing k)).record
+    let r2 := (onCall r1 refused).record
+    lookup r1 k = 1 ∧ isErrorResult refused.result = true ∧ (onCall r2 (failing k)).ran = true := by
+  decide +kernel
+
 end AutoSE.Tools.FailedWrite

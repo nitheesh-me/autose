@@ -58,3 +58,11 @@ kind = "bound"
 scope = "model"
 reason = ""
 python = ["logic.common.agent.BaseAgent._iterate", "logic.common.agent.BaseAgent._is_new_evidence"]
+
+[[claim]]
+id = "DR-070.c8"
+quote = "The refusal states only facts the loop has checked: the same call failed before, and no file has changed since."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.agent.BaseAgent._iterate"]
