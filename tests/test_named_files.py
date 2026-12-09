@@ -46,7 +46,8 @@ def test_paths_without_an_extension_are_named(tmp_path):
 
 def test_a_bare_word_is_not_a_path_even_when_a_file_has_that_name(tmp_path):
     workspace = _toy(tmp_path)
-    for name in ("run", "build", "MyMakefile", "Makefile-old", "cfg"):
+    # Makefile and .cfg exist too, so a match inside a longer word would show.
+    for name in ("run", "build", "MyMakefile", "Makefile-old", "Makefile", ".cfg"):
         (tmp_path / name).write_text("x\n")
     text = "run the build, then MyMakefile and Makefile-old; x-.cfg is not a dotfile"
     assert named_files(text, workspace) == []

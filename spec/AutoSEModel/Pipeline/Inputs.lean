@@ -72,7 +72,7 @@ def isWOrDash (c : Char) : Bool := isW c || c == '-'
 /-- The length of `_PATH_LIKE`'s match at the start of `r`, the rest of a run of path
 characters, trying its alternatives in order. `atStart`: the lookbehind `(?<![\w./\-])` holds,
 which within a run is only at its first character.
-* `[\w./\-]*/[\w./\-]*\w`: up to the last `\w`, if a `/` comes before it;
+* `[\w.\-]*/[\w./\-]*\w`: up to the last `\w`, if a `/` comes before it;
 * `[\w./\-]*\w\.\w+`: up to the end of the word after the last `\w.\w`;
 * `\.[\w-]*\w`: a `.`, then up to the last `\w` of the `[\w-]` characters after it;
 * the known names followed by none of `[\w/\-]`: since every name is `\w` characters, the word

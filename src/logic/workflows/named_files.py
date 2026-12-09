@@ -42,7 +42,7 @@ _KNOWN_NAMES = (
 #: `MyMakefile` are not caught. Anything it catches that is not a file is
 #: ignored.
 _PATH_LIKE = re.compile(
-    r"[\w./-]*/[\w./-]*\w"
+    r"[\w.-]*/[\w./-]*\w"
     r"|[\w./-]*\w\.\w+"
     r"|(?<![\w./-])\.[\w-]*\w"
     r"|(?<![\w./-])(?:" + "|".join(_KNOWN_NAMES) + r")(?![\w/-])"
