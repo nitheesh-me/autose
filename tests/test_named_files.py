@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import time
+
 from logic.common.events import RecordingEventSink
 from logic.common.workspace import Workspace
 from logic.inference.types import CompletionResult, Usage
@@ -51,6 +53,14 @@ def test_a_bare_word_is_not_a_path_even_when_a_file_has_that_name(tmp_path):
         (tmp_path / name).write_text("x\n")
     text = "run the build, then MyMakefile and Makefile-old; x-.cfg is not a dotfile"
     assert named_files(text, workspace) == []
+
+
+def test_a_long_run_of_slashes_is_scanned_quickly(tmp_path):
+    workspace = _toy(tmp_path)
+    started = time.monotonic()
+    for text in ("/" * 3000, "../" * 1000, "-/" * 1500):
+        assert named_files(text, workspace) == []
+    assert time.monotonic() - started < 5
 
 
 def test_a_directory_is_not_a_file(tmp_path):
