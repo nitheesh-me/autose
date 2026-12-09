@@ -7,6 +7,7 @@ from logic.common.execution import ToolExecutor
 from logic.common.tool import Tool, clone_tools
 from logic.common.tool_output import BoundedToolOutput, NullToolOutputStore
 from logic.common.tools import catalog_subset
+from logic.common.tools.shell import run_command
 from logic.inference.types import ToolCall
 from tests.support.fakes import RecordingApprovalGate, tool_call
 
@@ -158,4 +159,24 @@ def test_arguments_that_do_not_fit_the_handler_started_nothing(workspace):
     assert (unfit.executed, unfit.started) == (True, False)
     assert inside.content == "Error: invalid arguments for tool 'breaks': inside"
     assert (inside.executed, inside.started) == (True, True)
+
+
+def test_arguments_outside_the_schema_started_nothing_behind_a_wrapper(workspace):
+    """A stage's wrapper takes any keyword, so the signature alone cannot tell; the
+    tool's schema can (#121)."""
+
+    def wrapper(command: str = "", *args, **kwargs) -> str:
+        return run_command(command, *args, **kwargs)
+
+    (shell,) = clone_tools(catalog_subset("run_command")).values()
+    shell.fn = wrapper
+    executor = ToolExecutor({"run_command": shell}, workspace=workspace,
+                            approval_gate=RecordingApprovalGate(default=True))
+
+    unfit = executor.execute(tool_call("run_command", cmd="echo hi"))
+    fits = executor.execute(tool_call("run_command", command="echo hi"))
+
+    assert unfit.content.startswith("Error: invalid arguments for tool 'run_command'")
+    assert (unfit.executed, unfit.started) == (True, False)
+    assert (fits.executed, fits.started) == (True, True)
 

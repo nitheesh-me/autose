@@ -22,6 +22,7 @@ from logic.common.approval import ApprovalPolicy
 from logic.common.cancel import CancelToken
 from logic.common.context import ContextBudget
 from logic.common.events import RecordingEventSink
+from logic.common.memory import RequestMemory
 from logic.common.processes import ProcessManager
 from logic.common.tool_output import BoundedToolOutput
 from logic.common.tools import background as background_tools
@@ -48,7 +49,7 @@ from logic.tiers import CRAFT
 from logic.tuning import TierBounds, Tuning
 from logic.workflows.base import WorkflowRequest
 from logic.workflows.craft import CraftWorkflow
-from logic.workflows.staged import DEFAULT_BOUNDS
+from logic.workflows.staged import DEFAULT_BOUNDS, _track_commands
 from logic.workflows.stages import _reading_shell
 from tests.support.fakes import (
     RecordingApprovalGate,
@@ -1594,13 +1595,28 @@ def test_a_stage_that_must_change_files_is_told_when_it_has_not(workspace):
     assert (workspace.root / "a.txt").read_text(encoding="utf-8") == "x"
 
 
+@pytest.mark.parametrize("stage", ["plain", "read-only", "execute"])
 def test_a_run_command_with_arguments_that_do_not_fit_leaves_the_failed_edit_refused(
-    workspace,
+    workspace, stage
 ):
-    """`cmd` for `command`: the handler was never entered, so nothing started (#121)."""
-    events = _between_two_failed_edits(
-        workspace, tool_call("run_command", cmd="echo old > t.py"), approve=True
+    """`cmd` for `command`: the handler was never entered, so nothing started (#121).
+    Also when a stage wraps `run_command` in a handler that takes any keyword: the
+    read-only stages' shell, and Execute's command record (`_track_commands`)."""
+    overrides = (
+        {"run_command": _reading_shell(run_command, "Plan")} if stage == "read-only" else {}
     )
+    agent, events = _editing_agent(
+        workspace,
+        [_bad_edit("old", "new"),
+         calls(tool_call("run_command", cmd="echo old > t.py"), content="trying"),
+         _bad_edit("old", "new"), answer("done")],
+        tools=catalog_subset("edit_file", "write_file", "read_file", "run_command"),
+        approval_gate=RecordingApprovalGate(default=True),
+        tool_overrides=overrides,
+    )
+    if stage == "execute":
+        _track_commands(agent, RequestMemory("fix it"))
+    agent.run("fix it")
 
     (done,) = [e for e in events.of_type("tool_completed") if e.data["tool"] == "run_command"]
     assert done.data["preview"].startswith("Error: invalid arguments for tool 'run_command'")

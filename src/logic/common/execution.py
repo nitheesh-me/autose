@@ -241,11 +241,17 @@ TOOL_PREVIEW_CHARS = 1_200
 
 
 def _binds(tool: Tool, workspace: Workspace, arguments: dict[str, Any]) -> bool:
-    """Whether *arguments* fit *tool*'s handler, so a `TypeError` came from inside it.
+    """Whether *arguments* fit *tool*, so a `TypeError` came from inside its handler.
 
-    A handler whose signature cannot be read counts as fitting: it may have
-    started something.
+    Checked against the tool's schema as well as the handler's signature: a
+    wrapper the stage put around the handler (`_track_commands`, the read-only
+    stages' shell) takes ``**kwargs`` and so binds anything. A handler whose
+    signature cannot be read is judged by the schema alone.
     """
+    if any(name not in tool.parameters for name in arguments) or any(
+        name not in arguments for name in tool.required
+    ):
+        return False
     try:
         signature = inspect.signature(tool.fn)
     except (TypeError, ValueError):
