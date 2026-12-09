@@ -1,9 +1,9 @@
 {
   "summary": {
-    "claims": 629,
+    "claims": 628,
     "in_scope": 540,
     "by_status": {
-      "out-of-scope": 89,
+      "out-of-scope": 88,
       "proved": 458,
       "refuted": 61,
       "unmodelled": 21
@@ -76,7 +76,7 @@
       "tui.headless",
       "tui.interrupt"
     ],
-    "functions_in_modelled_modules": 613,
+    "functions_in_modelled_modules": 612,
     "functions_mirrored": 242,
     "mirrors_diff_tested": 256,
     "mirrors_total": 443,
@@ -86,7 +86,8 @@
   "by_dr": {
     "CODE": {
       "proved": 1,
-      "refuted": 2
+      "refuted": 2,
+      "out-of-scope": 1
     },
     "DR-001": {
       "out-of-scope": 1
@@ -151,7 +152,8 @@
     },
     "DR-016": {
       "proved": 6,
-      "refuted": 1
+      "refuted": 1,
+      "out-of-scope": 1
     },
     "DR-017": {
       "proved": 12,
@@ -264,7 +266,7 @@
     },
     "DR-045": {
       "proved": 12,
-      "out-of-scope": 6
+      "out-of-scope": 3
     },
     "DR-047": {
       "proved": 15,
@@ -457,6 +459,21 @@
         }
       ],
       "reason": ""
+    },
+    {
+      "id": "CODE.tui-line-above",
+      "dr": "CODE",
+      "kind": "ux",
+      "status": "out-of-scope",
+      "quote": "Emit a permanent line without disturbing the live status.",
+      "python": [
+        "tui.activity.ActivityIndicator._print_above",
+        "tui.activity.ActivityIndicator.note",
+        "tui.activity.ActivityIndicator._on_tool_completed"
+      ],
+      "proved_by": [],
+      "refuted_by": [],
+      "reason": "Terminal rendering: where the activity indicator's lines land on screen. Tested in Python (tests/model/test_findings_agentloop.py)."
     },
     {
       "id": "DR-001.c1",
@@ -1836,6 +1853,20 @@
       ],
       "refuted_by": [],
       "reason": ""
+    },
+    {
+      "id": "DR-016.c8",
+      "dr": "DR-016",
+      "kind": "ux",
+      "status": "out-of-scope",
+      "quote": "An Adapter iterating an agent or session stream therefore receives the answer and only the answer, while still being able to render thinking distinctly — dimmed, collapsed, or not at all.",
+      "python": [
+        "tui.activity.ActivityIndicator._on_stage_output_delta",
+        "tui.activity.ActivityIndicator._on_tool_completed"
+      ],
+      "proved_by": [],
+      "refuted_by": [],
+      "reason": "Terminal rendering: how the activity indicator labels a stage's draft text. Tested in Python (tests/model/test_findings_agentloop.py)."
     },
     {
       "id": "DR-017.c1",
@@ -5530,53 +5561,6 @@
       "proved_by": [],
       "refuted_by": [],
       "reason": "Message text: DR-030's `_cancellation_message`, which the model does not render; tested in tests/test_staged_workflow.py."
-    },
-    {
-      "id": "DR-045.c16",
-      "dr": "DR-045",
-      "kind": "safety",
-      "status": "out-of-scope",
-      "quote": "How to review or revert them is said in the words of the Adapter that shows the message.",
-      "python": [
-        "logic.workflows.staged._cancellation_message",
-        "logic.workflows.staged.StagedWorkflow._check_cancelled",
-        "logic.workflows.base.WorkflowRequest",
-        "logic.session.Session.review_changes_with",
-        "logic.session.Session._run",
-        "gui.bridge.SessionBridge._open_session"
-      ],
-      "proved_by": [],
-      "refuted_by": [],
-      "reason": "Message text and Adapter wiring: `_cancellation_message` appends `WorkflowRequest.review_changes`, which the bridge sets to the dashboard's controls; tested in tests/test_session.py, tests/test_staged_workflow.py, tests/test_gui.py and tests/model/test_findings_dashboard.py."
-    },
-    {
-      "id": "DR-045.c17",
-      "dr": "DR-045",
-      "kind": "safety",
-      "status": "out-of-scope",
-      "quote": "The terminal names `/diff` and `/undo` (DR-024).",
-      "python": [
-        "logic.workflows.base.WorkflowRequest",
-        "logic.session.Session._run",
-        "logic.workflows.staged._cancellation_message"
-      ],
-      "proved_by": [],
-      "refuted_by": [],
-      "reason": "Message text: the default `TERMINAL_REVIEW_CHANGES`, which the terminal and the JSON adapter keep; tested in tests/test_session.py and tests/test_staged_workflow.py."
-    },
-    {
-      "id": "DR-045.c18",
-      "dr": "DR-045",
-      "kind": "safety",
-      "status": "out-of-scope",
-      "quote": "The dashboard has no slash commands, so it names its own controls: \"See the diff\" on the run card or the Changes button, and \"Undo these changes\" in the diff they open.",
-      "python": [
-        "gui.bridge.SessionBridge._open_session",
-        "logic.session.Session.review_changes_with"
-      ],
-      "proved_by": [],
-      "refuted_by": [],
-      "reason": "Browser labels and message text: the bridge's `DASHBOARD_REVIEW_CHANGES` against gui/static (index.html, app.js, diff.js); tested in tests/test_gui.py and tests/model/test_findings_dashboard.py."
     },
     {
       "id": "DR-047.c1",
@@ -13248,11 +13232,6 @@
       "lean": [
         "AutoSE.Providers.Session.returnToRecorded"
       ]
-    },
-    {
-      "python": "logic.session.Session.review_changes_with",
-      "status": "untouched",
-      "lean": []
     },
     {
       "python": "logic.session.Session.review_plans_with",

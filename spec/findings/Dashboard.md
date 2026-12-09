@@ -4,7 +4,7 @@ DRs: DR-027, DR-029, DR-031, DR-032, DR-033, DR-037, DR-040, DR-042, DR-047, DR-
 DR-062, DR-064. Lean: `spec/AutoSEModel/Dashboard/`. Tests: `tests/model/test_differential_dashboard.py`
 (mirrors and fact tables), `tests/model/test_findings_dashboard.py` (strict-xfail repros, marker
 `model finding, Dashboard-<n>`). Every repro below was run against the current tree; the quoted
-output is what it printed. Dashboard-8 to Dashboard-11 were found by running the dashboard, not by
+output is what it printed. Dashboard-8 to Dashboard-12 were found by running the dashboard, not by
 the model (marker `dashboard finding, Dashboard-<n>`): their claims are out of scope or missing,
 so they have no Lean witness.
 
@@ -182,6 +182,24 @@ Found in the dashboard while fixing #37 (#100), with Validate put back in craft.
 - **Severity:** low. The card on screen says it; the row undercounts by itself.
 - **security:** no
 - **Fix:** add "not counting commands" to the hint, or point at the card.
+
+## Dashboard-12: a reply stopped for repeating itself is called a tool call that could not be parsed, #115
+
+Seen in #110 and in the review of #112, then run on `verified-se`. No Lean witness: DR-039.c5
+is out of scope (browser rendering).
+
+- **Claim** DR-039.c5, "The dashboard shows each retry as an activity line, so a run that
+  recovered still says it had to." With DR-084.c2, "A streamed reply that keeps repeating
+  itself is stopped.", the retry is not always a parse failure.
+- **Code** `src/gui/static/app.js:732-737` and `src/gui/static/steps.js:232-237` word every
+  `tool_call_malformed` as "The model wrote a tool call the runtime could not parse; asked it
+  to write it again (n/3)", and ignore the event's message, which names the cause.
+- **Repro** (`test_a_reply_stopped_for_repeating_itself_is_not_called_a_parse_failure`, node):
+  with the repetition stop's message, both lines say "could not parse".
+- **Severity** low: the run recovered and says so; the reason given is wrong.
+- **security:** no
+- **Fix** word the line from the event's message (or a cause field), keeping "could not parse"
+  for Ollama's parser errors.
 
 ## Out-of-scope reclassifications
 

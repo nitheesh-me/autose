@@ -3,7 +3,9 @@
 Divergences the Lean model of the agent loop (`spec/AutoSEModel/AgentLoop/`) found between
 DR-004, DR-014, DR-016, DR-019 and the code. Each has a Lean witness (`@[dr_refutes]`), a Python
 reproduction, and a strict-xfail test in `tests/model/test_findings_agentloop.py` (marker
-`model finding, AgentLoop-<n>`). Outputs below are from running the snippets against this tree.
+`model finding, AgentLoop-<n>`). AgentLoop-13 and AgentLoop-14 were found by running the terminal,
+not by the model (marker `terminal finding, AgentLoop-<n>`): their claims are out of scope, so
+they have no Lean witness. Outputs below are from running the snippets against this tree.
 
 The Python snippets share this harness (a scripted `ChatModel`; no network):
 
@@ -236,6 +238,47 @@ proves it in any state (`AutoSE.AgentLoop.out_of_room_ends_the_call`). The recor
 - **Security** no
 - **Fix** print a line for `tool_call_malformed` in the TUI, as the dashboard does, saying the
   text above was discarded.
+
+## AgentLoop-13: a tool line or the ctrl-c note is printed onto the streamed text's row
+
+Found while reviewing #112 (the fix for #110), then run on `verified-se`. No Lean witness:
+terminal rendering.
+
+- **Claim** CODE.tui-line-above, the docstring of `ActivityIndicator._print_above`: "Emit a
+  permanent line without disturbing the live status."
+- **Code** `src/tui/app.py:223` prints each streamed chunk with `end=""`;
+  `src/tui/activity.py:544` (`_print_above`) prints the next line wherever the cursor is.
+  `_on_tool_completed` (`:305`) and `note` (`:535`, which `App._announce_stop` uses for ctrl-c)
+  both go through it.
+- **Trigger** a spark round that streams text with no newline at the end and then calls a tool;
+  or ctrl-c while a sentence is streaming.
+- **Repro** `test_a_line_printed_after_streamed_text_starts_on_a_row_of_its_own`: the row reads
+  `Let me look at VERSION first.  ⚒ read_file  39 chars`, or the same text followed by
+  `stopping after the current step …`.
+- **Severity** low: the text and the line read as one sentence; nothing is lost.
+- **Security** no
+- **Fix** remember whether the streamed text left a row open, and end it before printing any
+  line above.
+
+## AgentLoop-14: a stage's draft after a tool is labelled "thinking — draft"
+
+Found while reviewing #112, then run on `verified-se`. No Lean witness: terminal rendering.
+
+- **Claim** DR-016.c8 (added): "An Adapter iterating an agent or session stream therefore
+  receives the answer and only the answer, while still being able to render thinking distinctly
+  — dimmed, collapsed, or not at all."
+- **Code** `src/tui/activity.py:252` labels a stage's text `f"{self._state} — draft"`;
+  `_on_tool_completed` (`:318`) sets `self._state = "thinking"`, so the stage's next draft is
+  labelled "thinking — draft", on its summary row and as its `/thinking` heading. The status
+  line also says "thinking" for the rest of the stage.
+- **Trigger** craft: Execute's first round is a bare `write_file` call, its second streams text.
+- **Repro** `test_a_stage_s_draft_after_a_tool_is_labelled_with_the_stage`: the labels are
+  `["thinking — draft"]`, not `["Implementing — draft"]`.
+- **Severity** low: the stage's own text is shown as the model's thinking, and the stage is not
+  named.
+- **Security** no
+- **Fix** keep the stage's label apart from the status word, and use it for `stage_output_delta`
+  and as the status after a tool.
 
 ## Reclassifications
 
