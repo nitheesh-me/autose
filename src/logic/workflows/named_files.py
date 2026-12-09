@@ -35,7 +35,7 @@ _KNOWN_NAMES = (
     "Vagrantfile", "Pipfile",
 )
 
-#: A path-like token, with no spaces, ending in a letter or digit, and one of:
+#: A path-like token, with no spaces, ending in a letter, digit or `_`, and one of:
 #: a path with a directory (`scripts/deploy`, `src/app/main.ts`), a name with
 #: an extension (`calc.py`), a dotfile (`.gitignore`), or one of the names
 #: above (`Makefile`). The last two only as a whole token, so `x-.cfg` and
