@@ -1562,8 +1562,9 @@ class _ToolThenStoppedThenStopped:
     streams text and is stopped for repeating itself; then the user stops the run while
     the model is asked again, before it writes anything (DR-030)."""
 
-    def __init__(self, stop, retry_writes="", retry_empty=False):
+    def __init__(self, stop, retry_writes="", retry_empty=False, discards=1):
         self._stop = stop
+        self._discards = discards
         self._retry_writes = retry_writes
         self._retry_empty = retry_empty
         self.calls = 0
@@ -1590,8 +1591,8 @@ class _ToolThenStoppedThenStopped:
                 )
             )
             return
-        if self.calls == 2:
-            yield StreamChunk(content="x1 = check(1)\nx1 = check(1)")
+        if self.calls <= 1 + self._discards:
+            yield StreamChunk(content=f"x{self.calls} = check(1)\nx{self.calls} = check(1)")
             raise MalformedToolCallError(_REPEATING, reason="it kept repeating itself")
         if self._retry_empty:
             from tests.support.fakes import answer
@@ -1624,8 +1625,8 @@ def test_a_stop_after_a_discarded_reply_does_not_call_it_the_answer(tmp_path):
     assert "Stopped by you" in shown
     assert "what is above is as far as it got" not in shown
     assert (
-        "the reply marked as discarded above is not part of the answer; the text before "
-        "it is as far as it got" in shown
+        "the replies marked as discarded above are not part of the answer. As far as it "
+        "got: Let me look at VERSION first." in shown
     )
     assert "never shown" not in shown
 
@@ -1648,7 +1649,7 @@ def test_a_stop_after_the_retry_wrote_text_still_points_at_the_text_above(tmp_pa
     assert "the text above was discarded" in shown
     assert "Use a" in shown
     assert "Stopped at your request — what is above is as far as it got." in shown
-    assert "marked as discarded above is not part" not in shown
+    assert "marked as discarded above are not part" not in shown
 
 
 def test_only_a_word_longer_than_half_the_row_is_cut_inside():
@@ -1696,7 +1697,7 @@ def test_a_turn_that_ends_on_a_discarded_reply_shows_the_answer_again(tmp_path):
     assert app.session.history[-1].answer == "Let me look at VERSION first."
     notice = out.index("the text above was discarded")
     after = out[notice:]
-    assert "the reply marked as discarded above is not part of the answer; the answer is:" in after
+    assert "the replies marked as discarded above are not part of the answer; the answer is:" in after
     assert "Let me look at VERSION first." in after
 
 
@@ -1716,3 +1717,24 @@ def test_a_message_the_loop_capped_is_cut_at_a_word_on_a_wide_terminal():
     assert row.endswith("…")
     kept = row[:-1]
     assert error.startswith(kept) and error[len(kept)] == " "
+
+
+def test_a_stop_after_two_discarded_replies_shows_the_answer_it_kept(tmp_path):
+    """#112 review: two replies in a row are discarded, then the run is stopped. The text
+    just before the last discarded reply is the first discarded one, so the panel cannot
+    point at "the text before it": it shows the text the run kept (DR-039.c11)."""
+    (tmp_path / "VERSION").write_text("1.0\n")
+    holder: list = []
+    model = _ToolThenStoppedThenStopped(lambda: holder[0].session.request_stop(), discards=2)
+    app, _ = _stopped_reply_app(tmp_path, [], model=model)
+    holder.append(app)
+
+    app._turn("what version is this?")
+
+    shown = " ".join(app.console.file.getvalue().replace("│", " ").split())
+    assert model.calls == 4
+    assert "asking the model again (2/3)" in shown
+    panel = shown[shown.index("Stopped by you"):]
+    assert "the replies marked as discarded above are not part of the answer" in panel
+    assert "As far as it got: Let me look at VERSION first." in panel
+    assert "x2 = check(1)" not in panel and "x3 = check(1)" not in panel

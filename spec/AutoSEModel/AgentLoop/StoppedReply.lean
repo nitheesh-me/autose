@@ -172,7 +172,7 @@ theorem unretried_unmarked (cfg : Cfg) (rs : List Round) (s : St)
         simp only [hmk, List.append_nil] at hx
         exact htext x hx
 
-/-- DR-014 (amended, #110): "When no later reply is malformed, the text after the last such line
+/-- DR-014 (amended, #110): "When no later reply is malformed, the text streamed after the last such line
 comes only from the replies that followed it." A retried round followed by rounds none of which is
 malformed: what follows its line is text those later rounds streamed, with no other line among it.
 Whether the loop then acts on them is not claimed here: a `.failed` round raises (#22's path). A

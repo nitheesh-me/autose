@@ -1643,7 +1643,7 @@
       "dr": "DR-014",
       "kind": "safety",
       "status": "proved",
-      "quote": "When no later reply is malformed, the text after the last such line comes only from the replies that followed it.",
+      "quote": "When no later reply is malformed, the text streamed after the last such line comes only from the replies that followed it.",
       "python": [
         "logic.common.agent.BaseAgent._stream_round",
         "logic.common.agent.BaseAgent._iterate"
@@ -5036,7 +5036,7 @@
       "dr": "DR-039",
       "kind": "ux",
       "status": "out-of-scope",
-      "quote": "If the run then stops before the model writes any more answer text, and an earlier reply's text is kept as the answer, the stop panel says the reply marked as discarded above is not part of the answer, and that the text before it is as far as it got.",
+      "quote": "If the run then stops before the model writes any more answer text, and an earlier reply's text is kept as the answer, the stop panel says the replies marked as discarded above are not part of the answer, and shows the text it had so far.",
       "python": [],
       "proved_by": [],
       "refuted_by": [],

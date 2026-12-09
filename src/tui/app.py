@@ -293,8 +293,8 @@ class App:
                 # above is the discarded text, so show the answer again (#110).
                 self.console.print(
                     Text(
-                        "  the reply marked as discarded above is not part of "
-                        "the answer; the answer is:",
+                        "  the replies marked as discarded above are not part "
+                        "of the answer; the answer is:",
                         style=THEME.muted,
                     )
                 )

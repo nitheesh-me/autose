@@ -53,7 +53,7 @@ python = ["logic.common.agent.BaseAgent._stream_round", "logic.common.agent.Base
 
 [[claim]]
 id = "DR-014.c7"
-quote = 'When no later reply is malformed, the text after the last such line comes only from the replies that followed it.'
+quote = 'When no later reply is malformed, the text streamed after the last such line comes only from the replies that followed it.'
 kind = "safety"
 scope = "model"
 reason = ""
