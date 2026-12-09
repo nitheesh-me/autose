@@ -164,6 +164,44 @@ denied commands and writes, unknown tools, fetches and background reads. The rec
 - Security: no (it runs at the root, never at the path given).
 - Fix: prepend `moved` to the background result as well.
 
+## Tools-11: a denied write counts as a change, #119
+
+Found while reviewing #113. Lean: `AutoSE.Tools.FailedWrite.denied_write_counts_as_change`.
+
+- **Claim** CODE.requires-changes (added): "Whether finishing without one successful
+  write_file/edit_file".
+- **Code** the write branch of `_iterate` asks only `_is_error_result`; a `Denied: …` result is
+  not an error, so it adds to `changes_made`, clears the read tallies, and on the revert path
+  appends "this wrote content to … that this stage already wrote" to the denial.
+- **Trigger** `require_edit_approval: true`, Execute's write denied.
+- **Repro** `test_a_denied_write_is_not_counted_as_a_change`: no "make the changes" nudge.
+- **Severity** low. **Security** no: the denial still holds; only bookkeeping is wrong.
+- **Fix** skip the rest of the write branch when `result.executed` is false.
+
+## Tools-12: a failed write resent after a background command changed its file is refused, #120
+
+Found while reviewing #113. Lean: `AutoSE.Tools.FailedWrite.background_change_unseen`.
+
+- **Claim** DR-070.c8 (added): "The refusal states only facts the loop has checked: the same
+  call failed before, and no file has changed since."
+- **Code** the record is cleared only by a call; a background command (DR-062) can rewrite the
+  file between two sends with no call in between.
+- **Repro** `test_a_failed_write_is_not_refused_after_a_background_command_changed_its_file`.
+- **Severity** low. **Security** no.
+- **Fix** record the target file's digest with the failure and refuse only while it holds.
+
+## Tools-13: a `run_command` refused by its own checks clears the failed-write record, #121
+
+Found while reviewing #113 (its `_may_have_changed_files` keeps this case). Lean:
+`AutoSE.Tools.FailedWrite.refused_command_clears_record`.
+
+- **Claim** DR-070.c5.
+- **Code** a missing `cwd` or a path outside the workspace returns `Error: …` before any shell
+  starts; `_iterate` clears `failed_writes` anyway.
+- **Repro** `test_a_command_refused_by_its_own_checks_does_not_clear_the_failed_write_record`.
+- **Severity** low. **Security** no: the confinement check works; only the record is cleared.
+- **Fix** let `run_command` say whether it started a process, and clear only then.
+
 ## Out-of-scope reclassifications
 
 None. Every unmodelled claim in these DRs is now proved or refuted.

@@ -125,6 +125,19 @@ already out of scope in the register and are unchanged).
 - **Suggested fix:** route the match through `adopt_context_window(…, explicit=tokens)` and then
   restore the measured GPU share, or amend DR-035 to name both places.
 
+## Context-5: a window below the floor is noted "AutoSE's minimum", #122
+
+Found while reviewing #114. Lean: `AutoSE.Context.Advice.below_minimum_labelled_minimum`.
+
+- **Claim** DR-035.c14 (added): "each with a note about what it means here: the minimum, tight,
+  room for every stage, …".
+- **Code** `window_choices` picks the note against `comfortable // 2`, never `min_usable`; the
+  window in use is always offered, so 4,096 under an 8,192 floor is "AutoSE's minimum" while
+  the verdict above says it is below what AutoSE needs.
+- **Repro** `test_a_window_below_the_minimum_is_not_labelled_the_minimum`.
+- **Severity** low. **Security** no.
+- **Fix** a note of its own for a window below `min_usable`.
+
 ## Abstractions worth knowing
 
 - **Safety factor.** `_message_budget` computes `math.floor(input_budget / safety_factor)` in
