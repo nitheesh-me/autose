@@ -25,6 +25,7 @@ from __future__ import annotations
 
 import time
 
+from rich.cells import cell_len
 from rich.console import Console
 from rich.live import Live
 from rich.spinner import Spinner
@@ -64,14 +65,23 @@ _EXPANDED_LINES = 16
 _MALFORMED_RETRIES = 3
 
 def _clip_at_word(text: str, width: int) -> str:
-    """*text* cut to *width* characters at a word boundary, with "…" if cut."""
-    if len(text) <= width:
+    """*text* cut to *width* terminal cells at a word boundary, with "…" if cut.
+
+    Counted in cells, not characters, so wide characters (two cells each) are
+    cut here at a word too, not again by the row. A word longer than half the
+    row (a runtime's raw JSON) is cut where it is instead of leaving an almost
+    empty row.
+    """
+    if cell_len(text) <= width:
         return text
-    cut = text[: max(1, width - 1)]
+    room = max(1, width - 1)
+    cut = ""
+    for char in text:
+        if cell_len(cut + char) > room:
+            break
+        cut += char
     space = cut.rfind(" ")
-    if space > width // 2:
-        # A word boundary not too far back; a long unbroken token (a runtime's
-        # raw JSON) is cut where it is instead of leaving an almost empty row.
+    if space > 0 and cell_len(cut[:space]) > width // 2:
         cut = cut[:space]
     return cut.rstrip(" ,;:") + "…"
 
@@ -421,8 +431,6 @@ class ActivityIndicator:
         if why:
             width = max(8, self._console.width - 1)
             line = Text(f"    {_clip_at_word(why, width - 4)}", style=THEME.muted)
-            # Wide characters take two cells each: never let the row wrap.
-            line.truncate(width, overflow="ellipsis")
             self._print_above(line)
         self._round_text = False
         self._line_open = False

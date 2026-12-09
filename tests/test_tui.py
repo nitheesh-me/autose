@@ -1635,3 +1635,22 @@ def test_a_stop_after_the_retry_wrote_text_still_points_at_the_text_above(tmp_pa
     assert indicator.ends_on_discarded
     indicator.streamed("Use a loop.")
     assert not indicator.ends_on_discarded
+
+
+def test_the_runtime_s_error_is_cut_at_a_word_in_wide_characters_too():
+    """#112 review: the cut counts terminal cells, so an error in wide characters (two
+    cells each) is also cut at a word, with nothing cut again after it."""
+    from rich.cells import cell_len
+
+    console = Console(file=io.StringIO(), width=30, force_terminal=False, color_system=None)
+    indicator = ActivityIndicator(console)
+    indicator.start()
+    error = "错误错误 错误错误 错误错误 错误错误 错误错误"
+    indicator.emit(Event("tool_call_malformed", error, {"attempt": 1}))
+    rows = [line for line in console.file.getvalue().splitlines() if "错" in line]
+    assert len(rows) == 1, "one row, not wrapped"
+    row = rows[0].rstrip()
+    assert cell_len(row) <= 29
+    kept = row.strip()[:-1]
+    assert row.endswith("…") and error.startswith(kept)
+    assert error[len(kept)] == " ", f"cut mid-word: {row!r}"

@@ -77,7 +77,7 @@ python = []
 
 [[claim]]
 id = "DR-039.c10"
-quote = "Otherwise it is the runtime's own error, cut at a word to fit the line."
+quote = "Otherwise it is the runtime's own error, cut at a word to fit the line, or inside a word longer than half the line."
 kind = "ux"
 scope = "out-of-scope"
 reason = "Terminal rendering (src/tui/activity.py); tested in tests/test_tui.py."
@@ -85,8 +85,16 @@ python = []
 
 [[claim]]
 id = "DR-039.c11"
-quote = "If the run then stops before the model writes any more answer text, the stop panel says the reply marked as discarded above is not part of the answer, and that the text before it is as far as it got."
+quote = "If the run then stops before the model writes any more answer text, and an earlier reply's text is kept as the answer, the stop panel says the reply marked as discarded above is not part of the answer, and that the text before it is as far as it got."
 kind = "ux"
 scope = "out-of-scope"
 reason = "Terminal rendering (src/tui/render.py outcome_panel, src/tui/app.py); tested in tests/test_tui.py."
 python = []
+
+[[claim]]
+id = "DR-039.c12"
+quote = "For that, `tool_call_malformed` also carries `reason`: the error's words for the person, empty when it has none."
+kind = "ux"
+scope = "out-of-scope"
+reason = "Event payload set from MalformedToolCallError.reason; tested in tests/test_base_agent.py and tests/test_inference.py."
+python = ["logic.common.agent.BaseAgent._iterate", "logic.errors.MalformedToolCallError"]
