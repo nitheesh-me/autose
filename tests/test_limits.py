@@ -1465,6 +1465,22 @@ def test_a_command_that_timed_out_lets_the_failed_edit_run_again(workspace):
     assert not events.of_type("tool_call_repeated")
 
 
+def test_a_command_that_failed_after_its_process_started_lets_the_failed_edit_run_again(
+    workspace,
+):
+    """A timeout `communicate` cannot use (NaN, off the schema) fails only after the
+    shell was started, so the call counts as started and clears the record (#121)."""
+    events = _between_two_failed_edits(
+        workspace, tool_call("run_command", command="true", timeout=float("nan")),
+        approve=True,
+    )
+
+    (done,) = [e for e in events.of_type("tool_completed") if e.data["tool"] == "run_command"]
+    assert done.data["preview"].startswith("Error: tool 'run_command' failed")
+    assert _edits_run(events) == 2
+    assert not events.of_type("tool_call_repeated")
+
+
 def test_a_denied_write_leaves_the_failed_edit_refused(workspace):
     """A write the person denied at the approval prompt changed no file (#58)."""
     events = _between_two_failed_edits(

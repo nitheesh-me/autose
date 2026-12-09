@@ -29,11 +29,14 @@ class NothingStarted(str):
     It reads as the plain text it holds, so the model and every caller see no
     difference. The executor reads its type, and the agent loop then knows no
     command ran (DR-070, #121). `run_command` returns one when its own checks
-    refuse a command (a `cwd` or a path outside the workspace, a missing `cwd`,
-    a background command with no process manager, a command the OS could not
-    start); so do `start_in_background` when the manager cannot start it, the
-    read-only stages' refusal of a command that writes, and the executor for
-    arguments that do not fit the handler.
+    refuse a command (a `command` or `cwd` that is not text, a NUL byte in
+    `command`, a `cwd` or a path outside the workspace, a missing `cwd`, a
+    background command with no process manager), when an `OSError` or
+    `ValueError` is raised by those checks before a process starts (a `cwd`
+    too long or holding a NUL byte), and when the OS would not start the
+    shell. So do `start_in_background` when the manager cannot start the
+    command, the read-only stages' refusal of a command that writes, and the
+    executor for arguments that do not fit the handler.
     """
 
     __slots__ = ()

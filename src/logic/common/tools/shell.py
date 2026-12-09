@@ -118,6 +118,10 @@ def run_command(
             "Error: invalid arguments for tool 'run_command': command and cwd "
             "must be text (leave cwd out to run in the workspace root)."
         )
+    if "\x00" in command:
+        # `subprocess` would refuse it before starting the shell; say so here,
+        # where nothing has started (#121).
+        return NothingStarted("Error: could not run command: embedded null byte")
     # Anything raised before a process starts (a path too long or holding a
     # NUL byte) is a refusal too: nothing ran (#121).
     try:
@@ -184,9 +188,10 @@ def run_command(
             "an evaluation script) must run in the background: run it again "
             "with background=true, then wait for its result with process_output."
         )
-    except (OSError, ValueError) as exc:
-        # Raised before the shell started: an OS refusal, or arguments
-        # `subprocess` rejects (a NUL byte).
+    except OSError as exc:
+        # The OS would not start the shell (Popen's fork and exec). Anything
+        # else raised here may come after the process started (a timeout
+        # `communicate` cannot use), so it is left to count as started.
         return NothingStarted(f"Error: could not run command: {exc}")
 
     parts: list[str] = []
