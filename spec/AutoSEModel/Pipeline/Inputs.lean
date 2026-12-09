@@ -122,9 +122,10 @@ def runsAux : Nat → Str → List Str
 
 def runs (text : Str) : List Str := runsAux text.length text
 
-/-- `_PATH_LIKE.findall(text)`. No alternative matches a character outside `[\w./\-]`, so every
-match lies within one run of path characters, and the runs are scanned one by one. -/
-@[py_mirror "logic.workflows.named_files._PATH_LIKE"]
+/-- `path_tokens(text)`, which is `_PATH_LIKE.findall(text)`. No alternative matches a character
+outside `[\w./\-]`, so every match lies within one run of path characters, and the runs are
+scanned one by one. -/
+@[py_mirror "logic.workflows.named_files.path_tokens"]
 def pathTokens (text : Str) : List Str := (runs text).flatMap scan
 
 /-- `named_files`: tokens that resolve to a workspace file, by display path, first mention

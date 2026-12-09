@@ -76,8 +76,8 @@
       "tui.headless",
       "tui.interrupt"
     ],
-    "functions_in_modelled_modules": 612,
-    "functions_mirrored": 242,
+    "functions_in_modelled_modules": 613,
+    "functions_mirrored": 243,
     "mirrors_diff_tested": 256,
     "mirrors_total": 443,
     "lean_theorems": 508,
@@ -13509,6 +13509,13 @@
       ]
     },
     {
+      "python": "logic.workflows.named_files.path_tokens",
+      "status": "mirrored+diff-tested",
+      "lean": [
+        "AutoSE.Pipeline.Inputs.pathTokens"
+      ]
+    },
+    {
       "python": "logic.workflows.run_changes.commands_section",
       "status": "mirrored+diff-tested",
       "lean": [
@@ -15098,13 +15105,6 @@
       "python": "logic.user_config._with_updates",
       "lean": [
         "AutoSE.Providers.Credentials.saveDefault"
-      ],
-      "status": "mirrored+diff-tested"
-    },
-    {
-      "python": "logic.workflows.named_files._PATH_LIKE",
-      "lean": [
-        "AutoSE.Pipeline.Inputs.pathTokens"
       ],
       "status": "mirrored+diff-tested"
     },

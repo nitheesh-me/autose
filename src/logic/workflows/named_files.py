@@ -49,6 +49,9 @@ _PATH_LIKE = re.compile(
     r"|(?<![\w./-])(?:" + "|".join(_KNOWN_NAMES) + r")(?![\w/-])"
 )
 
+#: A run of path characters. Every match of `_PATH_LIKE` lies within one.
+_RUN = re.compile(r"[\w./-]+")
+
 _HEADING = "# Current contents of the files the plan names"
 _NOTE = (
     "Read from disk as this stage started. These are the real paths and the "
@@ -56,10 +59,27 @@ _NOTE = (
 )
 
 
+def path_tokens(text: str) -> list[str]:
+    """`_PATH_LIKE.findall(text)`, scanning each run of path characters once.
+
+    Within a run there is at most one match, and it starts at the run's first
+    character: the directory and extension parts depend only on the run's last
+    `/` and its last `\\w.\\w`, so if neither matches there neither matches later,
+    and a match ends past both; a known name needs the start of a run. So each
+    run is matched once from its start, not again from every position in it.
+    """
+    found: list[str] = []
+    for run in _RUN.finditer(text):
+        match = _PATH_LIKE.match(run.group())
+        if match:
+            found.append(match.group())
+    return found
+
+
 def named_files(text: str, workspace: Workspace) -> list[str]:
     """Workspace files that *text* names, in the order it first names them."""
     found: list[str] = []
-    for token in _PATH_LIKE.findall(text):
+    for token in path_tokens(text):
         try:
             target = workspace.resolve(token)
         except (WorkspaceEscapeError, OSError, ValueError):

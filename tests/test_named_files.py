@@ -67,9 +67,9 @@ def test_a_bare_word_is_not_a_path_even_when_a_file_has_that_name(tmp_path):
 def test_a_long_run_of_slashes_is_scanned_quickly(tmp_path):
     workspace = _toy(tmp_path)
     started = time.monotonic()
-    for text in ("/" * 3000, "../" * 1000, "-/" * 1500):
+    for text in ("/" * 50_000, "../" * 17_000, "-/" * 25_000, "a/" * 25_000 + ".x"):
         assert named_files(text, workspace) == []
-    assert time.monotonic() - started < 5
+    assert time.monotonic() - started < 2
 
 
 def test_a_directory_is_not_a_file(tmp_path):
