@@ -1562,9 +1562,10 @@ class _ToolThenStoppedThenStopped:
     streams text and is stopped for repeating itself; then the user stops the run while
     the model is asked again, before it writes anything (DR-030)."""
 
-    def __init__(self, stop, retry_writes=""):
+    def __init__(self, stop, retry_writes="", retry_empty=False):
         self._stop = stop
         self._retry_writes = retry_writes
+        self._retry_empty = retry_empty
         self.calls = 0
 
     @property
@@ -1592,6 +1593,11 @@ class _ToolThenStoppedThenStopped:
         if self.calls == 2:
             yield StreamChunk(content="x1 = check(1)\nx1 = check(1)")
             raise MalformedToolCallError(_REPEATING, reason="it kept repeating itself")
+        if self._retry_empty:
+            from tests.support.fakes import answer
+
+            yield StreamChunk(result=answer(""))
+            return
         if self._retry_writes:
             yield StreamChunk(content=self._retry_writes)
         self._stop()
@@ -1673,3 +1679,22 @@ def test_the_runtime_s_error_is_cut_at_a_word_in_wide_characters_too():
     kept = row.strip()[:-1]
     assert row.endswith("…") and error.startswith(kept)
     assert error[len(kept)] == " ", f"cut mid-word: {row!r}"
+
+
+def test_a_turn_that_ends_on_a_discarded_reply_shows_the_answer_again(tmp_path):
+    """#112 review: the retry comes back empty, so the turn answers with round 1's text, and
+    the last text on screen is the discarded reply. The answer is shown again under it, so
+    the screen does not end on text marked as discarded (DR-039.c13)."""
+    (tmp_path / "VERSION").write_text("1.0\n")
+    model = _ToolThenStoppedThenStopped(lambda: None, retry_empty=True)
+    app, _ = _stopped_reply_app(tmp_path, [], model=model)
+
+    app._turn("what version is this?")
+
+    out = app.console.file.getvalue()
+    assert model.calls == 3
+    assert app.session.history[-1].answer == "Let me look at VERSION first."
+    notice = out.index("the text above was discarded")
+    after = out[notice:]
+    assert "the reply marked as discarded above is not part of the answer; the answer is:" in after
+    assert "Let me look at VERSION first." in after

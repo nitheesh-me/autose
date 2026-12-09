@@ -287,6 +287,18 @@ class App:
                 self.console.print(answer_markdown(turn.answer))
         else:
             self.console.print()
+            if turn.succeeded and turn.answer and self.activity.ends_on_discarded:
+                # A reply was discarded and the run then ended on an earlier
+                # reply's text, with nothing streamed since: what is directly
+                # above is the discarded text, so show the answer again (#110).
+                self.console.print(
+                    Text(
+                        "  the reply marked as discarded above is not part of "
+                        "the answer; the answer is:",
+                        style=THEME.muted,
+                    )
+                )
+                self.console.print(answer_markdown(turn.answer))
 
     def _render_outcome(self, turn, *, streamed: bool = False) -> None:
         """Report how the turn ended — never dressing a stop as a success.

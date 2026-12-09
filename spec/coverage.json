@@ -1,9 +1,9 @@
 {
   "summary": {
-    "claims": 637,
+    "claims": 638,
     "in_scope": 542,
     "by_status": {
-      "out-of-scope": 95,
+      "out-of-scope": 96,
       "proved": 460,
       "refuted": 61,
       "unmodelled": 21
@@ -243,7 +243,7 @@
     },
     "DR-039": {
       "proved": 4,
-      "out-of-scope": 8
+      "out-of-scope": 9
     },
     "DR-040": {
       "proved": 3,
@@ -5055,6 +5055,17 @@
       "proved_by": [],
       "refuted_by": [],
       "reason": "Event payload set from MalformedToolCallError.reason; tested in tests/test_base_agent.py and tests/test_inference.py."
+    },
+    {
+      "id": "DR-039.c13",
+      "dr": "DR-039",
+      "kind": "ux",
+      "status": "out-of-scope",
+      "quote": "If the run instead finishes with such an earlier reply's text as its answer, the terminal shows that answer again under the line.",
+      "python": [],
+      "proved_by": [],
+      "refuted_by": [],
+      "reason": "Terminal rendering (src/tui/app.py _render_answer); tested in tests/test_tui.py."
     },
     {
       "id": "DR-040.c1",

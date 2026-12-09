@@ -98,3 +98,11 @@ kind = "ux"
 scope = "out-of-scope"
 reason = "Event payload set from MalformedToolCallError.reason; tested in tests/test_base_agent.py and tests/test_inference.py."
 python = ["logic.common.agent.BaseAgent._iterate", "logic.errors.MalformedToolCallError"]
+
+[[claim]]
+id = "DR-039.c13"
+quote = "If the run instead finishes with such an earlier reply's text as its answer, the terminal shows that answer again under the line."
+kind = "ux"
+scope = "out-of-scope"
+reason = "Terminal rendering (src/tui/app.py _render_answer); tested in tests/test_tui.py."
+python = []
