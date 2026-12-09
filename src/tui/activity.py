@@ -68,8 +68,8 @@ def _clip_at_word(text: str, width: int) -> str:
     """*text* cut to *width* terminal cells at a word boundary, with "…" if cut.
 
     Counted in cells, not characters, so wide characters (two cells each) are
-    cut here at a word too, not again by the row. A word longer than half the
-    row (a runtime's raw JSON) is cut where it is instead of leaving an almost
+    cut here at a word too, not again by the row. Only a word longer than half
+    the row (a runtime's raw JSON) is cut inside, instead of leaving an almost
     empty row.
     """
     if cell_len(text) <= width:
@@ -80,9 +80,14 @@ def _clip_at_word(text: str, width: int) -> str:
         if cell_len(cut + char) > room:
             break
         cut += char
-    space = cut.rfind(" ")
-    if space > 0 and cell_len(cut[:space]) > width // 2:
-        cut = cut[:space]
+    if text[len(cut)] != " ":
+        # The cut is inside a word: back off to its start unless the word
+        # itself is longer than half the row.
+        start = cut.rfind(" ") + 1
+        stop = text.find(" ", start)
+        word = text[start:] if stop < 0 else text[start:stop]
+        if start > 0 and cell_len(word) <= width // 2:
+            cut = cut[: start - 1]
     return cut.rstrip(" ,;:") + "…"
 
 

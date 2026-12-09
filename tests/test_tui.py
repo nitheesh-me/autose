@@ -1562,8 +1562,9 @@ class _ToolThenStoppedThenStopped:
     streams text and is stopped for repeating itself; then the user stops the run while
     the model is asked again, before it writes anything (DR-030)."""
 
-    def __init__(self, stop):
+    def __init__(self, stop, retry_writes=""):
         self._stop = stop
+        self._retry_writes = retry_writes
         self.calls = 0
 
     @property
@@ -1591,6 +1592,8 @@ class _ToolThenStoppedThenStopped:
         if self.calls == 2:
             yield StreamChunk(content="x1 = check(1)\nx1 = check(1)")
             raise MalformedToolCallError(_REPEATING, reason="it kept repeating itself")
+        if self._retry_writes:
+            yield StreamChunk(content=self._retry_writes)
         self._stop()
         yield StreamChunk(content="never shown")
 
@@ -1622,19 +1625,35 @@ def test_a_stop_after_a_discarded_reply_does_not_call_it_the_answer(tmp_path):
 
 
 def test_a_stop_after_the_retry_wrote_text_still_points_at_the_text_above(tmp_path):
-    """Unchanged: once the retry has streamed text, what is directly above is that text."""
-    from tui.render import outcome_panel
+    """Unchanged: once the retry has streamed text, what is directly above is that text, so
+    the panel says "what is above is as far as it got", as for any stop mid-reply (DR-030)."""
+    (tmp_path / "VERSION").write_text("1.0\n")
+    holder: list = []
+    model = _ToolThenStoppedThenStopped(
+        lambda: holder[0].session.request_stop(), retry_writes="Use a"
+    )
+    app, _ = _stopped_reply_app(tmp_path, [], model=model)
+    holder.append(app)
 
-    rendered = _render(outcome_panel("cancelled", "half an answer", already_shown=True))
-    assert "what is above is as far as it got" in rendered
-    console = _console()
-    indicator = ActivityIndicator(console)
-    indicator.start()
-    indicator.streamed("x1 = check(1)")
-    indicator.emit(Event("tool_call_malformed", "loop", {"attempt": 1}))
-    assert indicator.ends_on_discarded
-    indicator.streamed("Use a loop.")
-    assert not indicator.ends_on_discarded
+    app._turn("what version is this?")
+
+    shown = " ".join(app.console.file.getvalue().replace("│", " ").split())
+    assert model.calls == 3
+    assert "the text above was discarded" in shown
+    assert "Use a" in shown
+    assert "Stopped at your request — what is above is as far as it got." in shown
+    assert "marked as discarded above is not part" not in shown
+
+
+def test_only_a_word_longer_than_half_the_row_is_cut_inside():
+    """DR-039.c10: the cut backs off to the start of the word it falls in, unless that word
+    is longer than half the row."""
+    from tui.activity import _clip_at_word
+
+    assert _clip_at_word("aaaaaaaaaa bbbbbbbbb cc", 20) == "aaaaaaaaaa…"
+    assert _clip_at_word("ab " + "c" * 30, 20) == "ab " + "c" * 16 + "…"
+    assert _clip_at_word("x" * 40, 10) == "x" * 9 + "…"
+    assert _clip_at_word("short", 10) == "short"
 
 
 def test_the_runtime_s_error_is_cut_at_a_word_in_wide_characters_too():
