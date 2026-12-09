@@ -911,7 +911,9 @@ class BaseAgent:
                         continue
                     changes_made += 1
                     # A write the person denied changed no file, so the
-                    # failed writes it follows would fail the same way (#58).
+                    # failed writes it follows would fail the same way and
+                    # their record stands (#58). (The rest of this branch
+                    # still treats a denial as a write; that is outside #58.)
                     if result.executed:
                         failed_writes.clear()
                     # State may just have changed under whatever a read-only

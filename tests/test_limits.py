@@ -1389,6 +1389,47 @@ def test_a_web_call_that_ran_leaves_the_failed_edit_refused(workspace):
     assert [e.data["count"] for e in events.of_type("tool_call_repeated")] == [2]
 
 
+@pytest.mark.parametrize("tool", ["fetch_url", "web_search"])
+def test_a_web_call_that_returned_a_page_leaves_the_failed_edit_refused(workspace, tool):
+    """A web call that succeeded still changed no file in the workspace (#58)."""
+    def page(**_):
+        return "Example Domain. This domain is for use in examples."
+
+    args = {"url": "https://example.test/"} if tool == "fetch_url" else {"query": "x"}
+    events = _between_two_failed_edits(
+        workspace, tool_call(tool, **args), approve=True, tools=(tool,),
+        tool_overrides={tool: page},
+    )
+
+    (done,) = [e for e in events.of_type("tool_completed") if e.data["tool"] == tool]
+    assert not done.data["failed"]
+    assert _edits_run(events) == 1
+    assert [e.data["count"] for e in events.of_type("tool_call_repeated")] == [2]
+
+
+def test_a_denied_write_back_to_an_earlier_version_leaves_the_failed_edit_refused(workspace):
+    """A denied write whose file is at a version the stage already wrote takes the
+    revert path; it still changed no file (#58)."""
+    agent, events = _editing_agent(
+        workspace,
+        [
+            calls(tool_call("write_file", path="a.py", content="one\n")),
+            _bad_edit("old", "new"),
+            calls(tool_call("write_file", path="a.py", content="two\n")),
+            _bad_edit("old", "new"),
+            answer("done"),
+        ],
+        # The first write and the edit are approved, the second write is not.
+        approval_gate=RecordingApprovalGate(True, True, False, default=False),
+        approval_policy=ApprovalPolicy.including_edits(),
+    )
+    agent.run("fix it")
+
+    assert (workspace.root / "a.py").read_text(encoding="utf-8") == "one\n"
+    assert _edits_run(events) == 1
+    assert [e.data["count"] for e in events.of_type("tool_call_repeated")] == [2]
+
+
 def test_a_denied_write_leaves_the_failed_edit_refused(workspace):
     """A write the person denied at the approval prompt changed no file (#58)."""
     events = _between_two_failed_edits(

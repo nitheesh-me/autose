@@ -255,6 +255,8 @@ def _scripted(kind: str, i: int):
         return calls(tool_call("delete_file", path="t.py"))
     if kind == "fetch":
         return calls(tool_call("fetch_url", url="http://127.0.0.1:9/"))
+    if kind == "fetchok":
+        return calls(tool_call("fetch_url", url="https://example.test/"))
     if kind == "wait":
         return calls(tool_call("process_output"))
     if kind == "stopu":
@@ -278,7 +280,8 @@ class _DenyTheNoes:
 @mirrors("logic.common.agent._may_have_changed_files")
 @settings(max_examples=150, deadline=None)
 @given(script=st.lists(st.sampled_from(["badA", "badB", "write", "read", "cmd", "deny",
-                                        "denyw", "unknown", "fetch", "wait", "stopu"]),
+                                        "denyw", "unknown", "fetch", "fetchok", "wait",
+                                        "stopu"]),
                        min_size=1, max_size=5),
        background=st.sampled_from(["none", "empty", "started"]))
 # Every kind of call between two sends of the same failing edit, each run every time.
@@ -290,6 +293,7 @@ class _DenyTheNoes:
 @example(script=["badA", "denyw", "badA"], background="none")
 @example(script=["badA", "unknown", "badA"], background="none")
 @example(script=["badA", "fetch", "badA"], background="none")
+@example(script=["badA", "fetchok", "badA"], background="none")
 @example(script=["badA", "cmd", "badA"], background="none")
 def test_failed_write_guard(model, tmp_path_factory, script, background):
     root = tmp_path_factory.mktemp("ws")
@@ -301,6 +305,10 @@ def test_failed_write_guard(model, tmp_path_factory, script, background):
         for name, fn in (("run_command", run_command), ("process_output", process_output),
                          ("stop_process", stop_process))
     }
+    # A page that loads, without the network; the loopback URL is refused for real.
+    real_fetch = BUILTIN_TOOLS["fetch_url"].fn
+    overrides["fetch_url"] = lambda url, **kw: (
+        "Example Domain." if url == "https://example.test/" else real_fetch(url=url, **kw))
     if manager is not None and background == "started":
         manager.start("echo started", cwd=root)
     agent = _Stage(
