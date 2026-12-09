@@ -1596,8 +1596,12 @@ def test_a_stage_that_must_change_files_is_told_when_it_has_not(workspace):
 
 
 @pytest.mark.parametrize("stage", ["plain", "read-only", "execute"])
+@pytest.mark.parametrize(
+    "arguments", [{"cmd": "echo old > t.py"}, {}, {"cwd": "."}],
+    ids=["misnamed", "no-arguments", "no-command"],
+)
 def test_a_run_command_with_arguments_that_do_not_fit_leaves_the_failed_edit_refused(
-    workspace, stage
+    workspace, stage, arguments
 ):
     """`cmd` for `command`: the handler was never entered, so nothing started (#121).
     Also when a stage wraps `run_command` in a handler that takes any keyword: the
@@ -1608,7 +1612,7 @@ def test_a_run_command_with_arguments_that_do_not_fit_leaves_the_failed_edit_ref
     agent, events = _editing_agent(
         workspace,
         [_bad_edit("old", "new"),
-         calls(tool_call("run_command", cmd="echo old > t.py"), content="trying"),
+         calls(tool_call("run_command", **arguments), content="trying"),
          _bad_edit("old", "new"), answer("done")],
         tools=catalog_subset("edit_file", "write_file", "read_file", "run_command"),
         approval_gate=RecordingApprovalGate(default=True),
@@ -1644,6 +1648,26 @@ def test_a_run_command_with_arguments_of_the_wrong_type_leaves_the_failed_edit_r
 
     (done,) = [e for e in events.of_type("tool_completed") if e.data["tool"] == "run_command"]
     assert done.data["preview"].startswith("Error: invalid arguments for tool 'run_command'")
+    assert _edits_run(events) == 1
+    assert [e.data["count"] for e in events.of_type("tool_call_repeated")] == [2]
+
+
+@pytest.mark.parametrize(
+    "arguments",
+    [{"command": "echo hi\x00x"}, {"command": "echo hi", "cwd": "a\x00b"},
+     {"command": "echo hi", "cwd": "a" * 5000}],
+    ids=["nul-in-command", "nul-in-cwd", "cwd-too-long"],
+)
+def test_a_run_command_that_failed_before_starting_leaves_the_failed_edit_refused(
+    workspace, arguments
+):
+    """Raised before a shell starts (a NUL byte, a name too long): nothing ran (#121)."""
+    events = _between_two_failed_edits(
+        workspace, tool_call("run_command", **arguments), approve=True
+    )
+
+    (done,) = [e for e in events.of_type("tool_completed") if e.data["tool"] == "run_command"]
+    assert done.data["failed"]
     assert _edits_run(events) == 1
     assert [e.data["count"] for e in events.of_type("tool_call_repeated")] == [2]
 

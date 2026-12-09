@@ -200,7 +200,9 @@ def _reading_shell(run: ToolHandler, stage: str) -> ToolHandler:
         else "Read and decide here; put the change in the plan and the next stage will make it."
     )
 
-    def guarded(command: str = "", *args, **kwargs) -> str:
+    # No default for `command`: a call without one then fails to bind, and the
+    # executor knows nothing started (#121).
+    def guarded(command: str, *args, **kwargs) -> str:
         # Text only: anything else is for `run_command` to refuse (#121).
         found = changes_files(command) if isinstance(command, str) else None
         if found:

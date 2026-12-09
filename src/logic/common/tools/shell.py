@@ -118,26 +118,31 @@ def run_command(
             "Error: invalid arguments for tool 'run_command': command and cwd "
             "must be text (leave cwd out to run in the workspace root)."
         )
-    limit = duration_limit(timeout)
-    asked = own_timeout(command)
-    if limit is not None and asked is not None and asked > limit:
-        # A little past its own limit, so `timeout` ends it and reports.
-        limit = min(asked + 5, COMMAND_MAX_TIMEOUT_SECONDS)
-    moved = ""
+    # Anything raised before a process starts (a path too long or holding a
+    # NUL byte) is a refusal too: nothing ran (#121).
     try:
-        resolved_cwd = workspace.resolve(cwd)
-    except WorkspaceEscapeError as exc:
-        if not _misremembered_root(cwd, workspace.root):
-            return NothingStarted(f"Error: {exc}")
-        resolved_cwd = workspace.root
-        moved = f"(Ran in the workspace root: {cwd} is not a path here; leave cwd out.)\n"
-    refusal = refuse_escaping_command(command, root=workspace.root, cwd=resolved_cwd)
-    # Refusals before anything starts say so by their type, so the agent loop
-    # knows no command ran (DR-070, #121).
-    if refusal:
-        return NothingStarted(refusal)
-    if not resolved_cwd.is_dir():
-        return NothingStarted(f"Error: working directory not found: {cwd}")
+        limit = duration_limit(timeout)
+        asked = own_timeout(command)
+        if limit is not None and asked is not None and asked > limit:
+            # A little past its own limit, so `timeout` ends it and reports.
+            limit = min(asked + 5, COMMAND_MAX_TIMEOUT_SECONDS)
+        moved = ""
+        try:
+            resolved_cwd = workspace.resolve(cwd)
+        except WorkspaceEscapeError as exc:
+            if not _misremembered_root(cwd, workspace.root):
+                return NothingStarted(f"Error: {exc}")
+            resolved_cwd = workspace.root
+            moved = f"(Ran in the workspace root: {cwd} is not a path here; leave cwd out.)\n"
+        refusal = refuse_escaping_command(command, root=workspace.root, cwd=resolved_cwd)
+        # Refusals before anything starts say so by their type, so the agent loop
+        # knows no command ran (DR-070, #121).
+        if refusal:
+            return NothingStarted(refusal)
+        if not resolved_cwd.is_dir():
+            return NothingStarted(f"Error: working directory not found: {cwd}")
+    except (OSError, ValueError) as exc:
+        return NothingStarted(f"Error: tool 'run_command' failed: {exc}")
 
     kept_running = background_form(command)
     if kept_running is not None or _wanted(background):
@@ -179,7 +184,9 @@ def run_command(
             "an evaluation script) must run in the background: run it again "
             "with background=true, then wait for its result with process_output."
         )
-    except OSError as exc:
+    except (OSError, ValueError) as exc:
+        # Raised before the shell started: an OS refusal, or arguments
+        # `subprocess` rejects (a NUL byte).
         return NothingStarted(f"Error: could not run command: {exc}")
 
     parts: list[str] = []
