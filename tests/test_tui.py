@@ -1738,3 +1738,46 @@ def test_a_stop_after_two_discarded_replies_shows_the_answer_it_kept(tmp_path):
     assert "the replies marked as discarded above are not part of the answer" in panel
     assert "As far as it got: Let me look at VERSION first." in panel
     assert "x2 = check(1)" not in panel and "x3 = check(1)" not in panel
+
+
+@pytest.mark.parametrize("ending", ["stopped", "empty retry"])
+def test_a_reply_discarded_before_any_text_does_not_repeat_the_kept_answer(tmp_path, ending):
+    """#112 review: round 2 is rejected before it streams any text (a runtime parse error),
+    so nothing on screen was discarded and the kept text is still the last text above. The
+    stop panel points at it as usual, and a turn that answers with it does not print it
+    again."""
+    from logic.errors import MalformedToolCallError
+    from logic.inference.types import StreamChunk
+    from tests.support.fakes import answer, calls, tool_call
+
+    holder: list = []
+
+    class _Model(_ToolThenStoppedThenStopped):
+        def stream(self, messages, **kwargs):
+            self.calls += 1
+            if self.calls == 1:
+                yield StreamChunk(content="Let me look at VERSION first.")
+                yield StreamChunk(result=calls(tool_call("read_file", path="VERSION"),
+                                               content="Let me look at VERSION first."))
+                return
+            if self.calls == 2:
+                raise MalformedToolCallError("ollama: XML syntax error on line 3")
+            if ending == "stopped":
+                holder[0].session.request_stop()
+                yield StreamChunk(content="never shown")
+                return
+            yield StreamChunk(result=answer(""))
+
+    (tmp_path / "VERSION").write_text("1.0\n")
+    model = _Model(lambda: None)
+    app, _ = _stopped_reply_app(tmp_path, [], model=model)
+    holder.append(app)
+
+    app._turn("what version is this?")
+
+    shown = " ".join(app.console.file.getvalue().replace("│", " ").split())
+    assert "the model's reply was discarded" in shown
+    assert "replies marked as discarded" not in shown
+    assert shown.count("Let me look at VERSION first.") == 1
+    if ending == "stopped":
+        assert "Stopped at your request — what is above is as far as it got." in shown

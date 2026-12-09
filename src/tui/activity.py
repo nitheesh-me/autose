@@ -225,10 +225,12 @@ class ActivityIndicator:
 
     @property
     def ends_on_discarded(self) -> bool:
-        """Whether a reply was discarded (DR-039) and no answer text followed it.
+        """Whether streamed answer text was discarded (DR-039) and no answer
+        text followed it.
 
-        Then the text directly above the end of the turn is the text the line
-        marked as discarded, not the answer the turn kept.
+        Then the last text above the end of the turn is text a line marked as
+        discarded, not the answer the turn kept. A discarded reply that had
+        streamed no answer text does not count: it left nothing on screen.
         """
         return self._discarded_last
 
@@ -445,11 +447,13 @@ class ActivityIndicator:
             width = max(8, min(self._console.width - 1, _REASON_ROW_MAX))
             line = Text(f"    {_clip_at_word(why, width - 4)}", style=THEME.muted)
             self._print_above(line)
+        # Until answer text follows, what is directly above is text the line
+        # marked as discarded (the stop panel must not call it the answer).
+        # A reply that streamed no answer text left nothing to mark, so the
+        # kept text is still the last text above.
+        self._discarded_last = self._discarded_last or self._round_text
         self._round_text = False
         self._line_open = False
-        # Until answer text follows, what is directly above is the line that
-        # says it was discarded (the stop panel must not call it the answer).
-        self._discarded_last = True
         if self._answering:
             # The answer had begun, so the indicator was gone; the retry is a
             # new wait, so bring it back until the retry's first text. Left

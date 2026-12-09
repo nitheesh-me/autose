@@ -263,8 +263,9 @@ def test_text_of_a_stopped_reply_is_not_left_as_the_answer(tmp_path):
 
 
 def test_terminal_says_a_reply_was_stopped():
-    """DR-039.c6, fixed by nitheesh-me/autose#110 — the TUI prints a line for
-    `tool_call_malformed` saying the reply was discarded and the model is asked again."""
+    """DR-039.c7, fixed by nitheesh-me/autose#110 — the TUI prints a line for
+    `tool_call_malformed` saying the model's reply was discarded and it is asked again
+    (nothing was streamed here, so not "the text above")."""
     console = Console(file=io.StringIO(), width=200)
     activity = ActivityIndicator(console, keys=KeyReader(stream=io.StringIO()))
     activity.emit(Event("tool_call_malformed", "the reply was stopped because it kept "
