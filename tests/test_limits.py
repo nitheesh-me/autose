@@ -1467,8 +1467,11 @@ def test_reading_or_stopping_a_background_command_lets_the_failed_edit_run_again
     """A background command may have changed the files since the edit failed, so
     reading or stopping it clears the record (DR-062, DR-070)."""
     # Started before the failing edit, so its own run does not clear the record.
-    first = manager.start("echo started", cwd=workspace.root)
-    if middle.name == "stop_process":
+    # One still running when it is stopped, so the stop really stops it; one that
+    # has ended when it is read, so the read does not wait for news.
+    stopping = middle.name == "stop_process"
+    first = manager.start("sleep 30" if stopping else "echo started", cwd=workspace.root)
+    if stopping:
         middle = tool_call("stop_process", process_id=first.id)
     events = _between_two_failed_edits(
         workspace, middle, approve=True, tools=BACKGROUND,
@@ -1477,6 +1480,8 @@ def test_reading_or_stopping_a_background_command_lets_the_failed_edit_run_again
 
     (done,) = [e for e in events.of_type("tool_completed") if e.data["tool"] == middle.name]
     assert not done.data["failed"]
+    if stopping:
+        assert done.data["preview"].startswith(f"Stopped process {first.id}")
     assert _edits_run(events) == 2
     assert not events.of_type("tool_call_repeated")
 
