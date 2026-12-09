@@ -149,7 +149,7 @@ python = ["gui.bridge.SessionBridge._open_session", "logic.session.Session.revie
 
 [[claim]]
 id = "DR-045.c19"
-quote = "It does not name the sidebar's Changes button, whose label is hidden on a narrow screen."
+quote = "It does not name the session bar's Changes button, whose label is hidden on a narrow screen."
 kind = "ux"
 scope = "out-of-scope"
 reason = "Browser layout: `.sb-label` is hidden at max-width 760px in gui/static/app.css, and the bridge's `DASHBOARD_REVIEW_CHANGES` does not name the button; tested in tests/test_gui.py."

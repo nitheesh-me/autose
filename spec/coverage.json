@@ -5614,7 +5614,7 @@
       "dr": "DR-045",
       "kind": "ux",
       "status": "out-of-scope",
-      "quote": "It does not name the sidebar's Changes button, whose label is hidden on a narrow screen.",
+      "quote": "It does not name the session bar's Changes button, whose label is hidden on a narrow screen.",
       "python": [
         "gui.bridge.SessionBridge._open_session"
       ],

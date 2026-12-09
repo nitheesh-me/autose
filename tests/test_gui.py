@@ -2966,7 +2966,7 @@ def test_a_stop_names_controls_the_page_has():
 
 
 def test_a_stop_names_no_control_that_shows_only_an_icon_on_a_narrow_screen():
-    """DR-045.c19 (#111 review): at 760px or narrower the sidebar hides `.sb-label`, so its
+    """DR-045.c19 (#111 review): at 760px or narrower the session bar hides `.sb-label`, so its
     Changes button shows only an icon. The stop's message must not send the person to "the
     Changes button" there, and the controls it does name keep their words at that width."""
     import re
@@ -2977,9 +2977,12 @@ def test_a_stop_names_no_control_that_shows_only_an_icon_on_a_narrow_screen():
     narrow = re.search(r"@media \(max-width: 760px\) \{\s*\.sb-label,\s*\.sb-no \{\s*display: none;", css)
     assert narrow, "the Changes button's label is hidden on a narrow screen"
     assert "Changes button" not in DASHBOARD_REVIEW_CHANGES
-    # Neither the run card's button nor the diff's undo button is hidden at any width.
-    hidden = re.findall(r"([^{}]+)\{[^{}]*display:\s*none", css)
+    # No rule that hides things names the run card's button, the diff's undo button or what
+    # holds them, in any selector, at any width.
+    css = re.sub(r"/\*.*?\*/", "", css, flags=re.S)
+    hidden = re.findall(r"([^{}]+)\{[^{}]*(?:display:\s*none|visibility:\s*hidden)", css)
     for selector in hidden:
-        for named in (".inline-button", "#diff-undo", ".primary-button", ".receipt-actions"):
-            assert named not in [part.strip() for part in selector.split(",")], (named, selector)
+        for named in ("inline-button", "diff-undo", "primary-button", "receipt-actions",
+                      "receipt", "overlay-actions"):
+            assert not re.search(rf"[.#]{named}(?![\w-])", selector), (named, selector)
 

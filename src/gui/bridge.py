@@ -142,7 +142,7 @@ MAX_OPEN_SESSIONS = 6
 #: `/undo` mean nothing here; typed into the request box they start a run.
 #: "See the diff" opens the diff viewer on its own card's run, which right after
 #: a stop is the latest run, so "Undo these changes" is shown there. The
-#: sidebar's Changes button is not named: at 760px or narrower its label is
+#: session bar's Changes button is not named: at 760px or narrower its label is
 #: hidden and only its icon shows, so "the Changes button" would name nothing.
 DASHBOARD_REVIEW_CHANGES = (
     'Review them with "See the diff" below, and revert them there with '
