@@ -85,7 +85,7 @@ python = []
 
 [[claim]]
 id = "DR-039.c11"
-quote = "If the run then stops before the model writes any more answer text, and an earlier reply's text is kept as the answer, the stop panel says the replies marked as discarded above are not part of the answer, and shows the text it had so far."
+quote = "If a reply whose answer text was streamed is discarded and the run then stops before the model writes any more answer text, with an earlier reply's text kept as the answer, the stop panel says the replies marked as discarded above are not part of the answer, and shows the text it had so far."
 kind = "ux"
 scope = "out-of-scope"
 reason = "Terminal rendering (src/tui/render.py outcome_panel, src/tui/app.py); tested in tests/test_tui.py."
@@ -101,7 +101,7 @@ python = ["logic.common.agent.BaseAgent._iterate", "logic.errors.MalformedToolCa
 
 [[claim]]
 id = "DR-039.c13"
-quote = "If the run instead finishes with such an earlier reply's text as its answer, the terminal shows that answer again under the line."
+quote = "If the run instead finishes at that point with such an earlier reply's text as its answer, the terminal shows that answer again under the line."
 kind = "ux"
 scope = "out-of-scope"
 reason = "Terminal rendering (src/tui/app.py _render_answer); tested in tests/test_tui.py."

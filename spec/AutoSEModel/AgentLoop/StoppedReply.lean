@@ -10,7 +10,7 @@ yielded.
 
 `screen` puts the two channels an Adapter receives on one list, in the order `_iterate` produces
 them: a round's streamed text, then the `tool_call_malformed` event when the round is retried. The
-terminal prints its "the text above was discarded" line for that event (`ActivityIndicator.
+terminal prints a line for that event saying the reply was discarded (`ActivityIndicator.
 _on_tool_call_malformed`, #110); the terminal itself is not modelled. Reasoning deltas and the
 other events are left out.
 -/
@@ -86,7 +86,7 @@ theorem step_malformed (cfg : Cfg) (s : St) (hm : s.malformed < maxMalformed) :
 
 /-- DR-014 (amended, #110): "The `tool_call_malformed` event follows it before any text of the
 next round". A round the loop retries shows its streamed text, then the event (whose line in the
-terminal says the text above was discarded), and only then anything of the rounds after it. -/
+terminal says the reply was discarded), and only then anything of the rounds after it. -/
 @[dr_claim "DR-014.c6"]
 theorem retried_round_marked (cfg : Cfg) (cs : List Chunk) (rs : List Round) (s : St)
     (hc : capHit cfg s.iters = false) (hm : s.malformed < maxMalformed) :
