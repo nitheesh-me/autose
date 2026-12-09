@@ -30,6 +30,35 @@ def test_only_files_that_exist_are_named_in_the_order_given(tmp_path):
     assert named_files(text, workspace) == ["test_calc.py", "calc.py"]
 
 
+def test_paths_without_an_extension_are_named(tmp_path):
+    """#38: a path with a directory, a dotfile and a Makefile have no
+    extension, and were left for Execute to read itself."""
+    workspace = _toy(tmp_path)
+    (tmp_path / "scripts").mkdir()
+    (tmp_path / "scripts" / "deploy").write_text("echo deploy\n")
+    (tmp_path / ".gitignore").write_text("*.pyc\n")
+    (tmp_path / "Makefile").write_text("test:\n\tpytest\n")
+    text = "Edit scripts/deploy and `.gitignore`, then the Makefile. Keep calc.py."
+    assert named_files(text, workspace) == ["scripts/deploy", ".gitignore", "Makefile", "calc.py"]
+    section = named_files_section(text, workspace)
+    assert "echo deploy" in section and "*.pyc" in section and "pytest" in section
+
+
+def test_a_bare_word_is_not_a_path_even_when_a_file_has_that_name(tmp_path):
+    workspace = _toy(tmp_path)
+    for name in ("run", "build", "MyMakefile", "Makefile-old", "cfg"):
+        (tmp_path / name).write_text("x\n")
+    text = "run the build, then MyMakefile and Makefile-old; x-.cfg is not a dotfile"
+    assert named_files(text, workspace) == []
+
+
+def test_a_directory_is_not_a_file(tmp_path):
+    workspace = _toy(tmp_path)
+    (tmp_path / "scripts").mkdir()
+    (tmp_path / "scripts" / "lib").mkdir()
+    assert named_files("look in scripts/lib and scripts/", workspace) == []
+
+
 def test_a_path_outside_the_workspace_is_never_named(tmp_path):
     inside = tmp_path / "repo"
     inside.mkdir()

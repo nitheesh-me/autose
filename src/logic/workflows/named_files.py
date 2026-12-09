@@ -26,9 +26,27 @@ MAX_FILES = 4
 #: over it is left out whole, not cut, and Execute reads it itself.
 MAX_CHARS = 12_000
 
-#: A path-like token: no spaces, ends in an extension (`calc.py`,
-#: `src/app/main.ts`). Anything it catches that is not a file is ignored.
-_PATH_LIKE = re.compile(r"[\w./-]*\w\.\w+")
+#: Files known by a name with no extension. A bare word is not taken as a
+#: path, or every plan that says "run" or "build" would hand over a script of
+#: that name; these names are never ordinary words.
+_KNOWN_NAMES = (
+    "Makefile", "makefile", "GNUmakefile", "Dockerfile", "Containerfile",
+    "Justfile", "justfile", "Procfile", "Gemfile", "Rakefile", "Jenkinsfile",
+    "Vagrantfile", "Pipfile",
+)
+
+#: A path-like token, with no spaces, ending in a letter or digit, and one of:
+#: a path with a directory (`scripts/deploy`, `src/app/main.ts`), a name with
+#: an extension (`calc.py`), a dotfile (`.gitignore`), or one of the names
+#: above (`Makefile`). The last two only as a whole token, so `x-.cfg` and
+#: `MyMakefile` are not caught. Anything it catches that is not a file is
+#: ignored.
+_PATH_LIKE = re.compile(
+    r"[\w./-]*/[\w./-]*\w"
+    r"|[\w./-]*\w\.\w+"
+    r"|(?<![\w./-])\.[\w-]*\w"
+    r"|(?<![\w./-])(?:" + "|".join(_KNOWN_NAMES) + r")(?![\w/-])"
+)
 
 _HEADING = "# Current contents of the files the plan names"
 _NOTE = (

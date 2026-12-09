@@ -123,6 +123,18 @@ Lean proves which message a stop gives, not its text. The record below is as fou
 
 ## Pipeline-5: a path without an extension is not a "path-like token"
 
+**Fixed by nitheesh-me/autose#38.** `_PATH_LIKE` now also matches a token with a directory
+(`scripts/deploy`, `./bin/run`), a dotfile (`.gitignore`) and a few names that are files by
+convention (`Makefile`, `Dockerfile`, `Procfile` and the like, `_KNOWN_NAMES`), each ending in a
+letter, digit or `_`; the existing `is_file()` check still drops what is not a file. A bare word
+is not taken as a path, even when a file has that name (`run`, `build`, `LICENSE`), so a plan
+that says "run the build" hands over nothing it did not name. Lean proves DR-069.c1 for this
+reading of "path-like": every run of path characters in the text, less the full stops that end
+it, that has a directory, an extension, is a dotfile or a known name, is matched whole, and is
+named when it resolves to a workspace file; nothing else is
+(`AutoSE.Pipeline.Inputs.every_path_like_token_found`). The old witness stays, untagged, on the
+old pattern (`extensionless_path_missed`, over `pathTokensBefore`). The record below is as found.
+
 - **Claim:** DR-069.c1, "AutoSE finds every path-like token in the plan and the ledger, keeps
   those that are files inside the workspace, and adds each one as `read_file` would show it".
 - **Code:** `src/logic/workflows/named_files.py:31` (`_PATH_LIKE = r"[\w./-]*\w\.\w+"`
