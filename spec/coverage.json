@@ -1,11 +1,11 @@
 {
   "summary": {
-    "claims": 626,
-    "in_scope": 540,
+    "claims": 628,
+    "in_scope": 542,
     "by_status": {
       "out-of-scope": 86,
-      "proved": 458,
-      "refuted": 61,
+      "proved": 461,
+      "refuted": 60,
       "unmodelled": 21
     },
     "settled_pct": 96.1,
@@ -80,7 +80,7 @@
     "functions_mirrored": 242,
     "mirrors_diff_tested": 256,
     "mirrors_total": 443,
-    "lean_theorems": 508,
+    "lean_theorems": 510,
     "sorry_free": true
   },
   "by_dr": {
@@ -217,8 +217,7 @@
       "out-of-scope": 1
     },
     "DR-034": {
-      "proved": 8,
-      "refuted": 1,
+      "proved": 11,
       "out-of-scope": 1
     },
     "DR-035": {
@@ -4123,19 +4122,16 @@
       "id": "DR-034.c6",
       "dr": "DR-034",
       "kind": "safety",
-      "status": "refuted",
+      "status": "proved",
       "quote": "The remedy is computed, and never the value already in use",
       "python": [
         "logic.inference.context_advice.context_remedy",
         "logic.inference.context_advice.advise_context"
       ],
-      "proved_by": [],
-      "refuted_by": [
-        {
-          "decl": "AutoSE.Context.Advice.blocking_recommends_current",
-          "issue": 29
-        }
+      "proved_by": [
+        "AutoSE.Context.Advice.remedy_never_current"
       ],
+      "refuted_by": [],
       "reason": ""
     },
     {
@@ -4196,6 +4192,36 @@
       "proved_by": [],
       "refuted_by": [],
       "reason": "Dashboard UI presentation."
+    },
+    {
+      "id": "DR-034.c11",
+      "dr": "DR-034",
+      "kind": "safety",
+      "status": "proved",
+      "quote": "A `blocking` verdict recommends `max(min_usable, min(32k, model max))`, not `min(32k, model max)` as the table above says: never less than the floor the run is refused at, so never the window already in use.",
+      "python": [
+        "logic.inference.context_advice.advise_context"
+      ],
+      "proved_by": [
+        "AutoSE.Context.Advice.blocking_target_clears_floor"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-034.c12",
+      "dr": "DR-034",
+      "kind": "ux",
+      "status": "proved",
+      "quote": "When the model's maximum is below `min_usable`, no window it supports is enough, so there is no recommendation and no remedy, and the advice says to pick a model with a larger window.",
+      "python": [
+        "logic.inference.context_advice.advise_context"
+      ],
+      "proved_by": [
+        "AutoSE.Context.Advice.blocking_unreachable_no_remedy"
+      ],
+      "refuted_by": [],
+      "reason": ""
     },
     {
       "id": "DR-035.c1",

@@ -3,7 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-10-17
 - **Decision owners:** AutoSE maintainers
-- **Scope:** new `src/logic/inference/context_advice.py`; `ModelInfo.gpu_fraction` and its source in `src/logic/inference/ollama.py`; the warnings in `src/logic/session.py` and `src/logic/diagnostics.py`; the dashboard's CTX cell. **Refines DR-022**, which it does not supersede: the gap is still detected the same way.
+- **Scope:** new `src/logic/inference/context_advice.py`; `ModelInfo.gpu_fraction` and its source in `src/logic/inference/ollama.py`; the warnings in `src/logic/session.py` and `src/logic/diagnostics.py`; the dashboard's CTX cell. **Refines DR-022**, which it does not supersede: the gap is still detected the same way. Amended for a `blocking` verdict's target (#29).
 
 ## Context
 
@@ -56,6 +56,8 @@ The remedy is built from the recommended window and a per-runtime template
 (Ollama's environment variable, vLLM's `--max-model-len`, llama.cpp's `-c`, LM
 Studio's load setting). A runtime with no template gets the target size and no
 command, rather than an Ollama variable on a server that is not Ollama.
+
+**Amended (2026-12-09, #29):** A `blocking` verdict recommends `max(min_usable, min(32k, model max))`, not `min(32k, model max)` as the table above says: never less than the floor the run is refused at, so never the window already in use. When the model's maximum is below `min_usable`, no window it supports is enough, so there is no recommendation and no remedy, and the advice says to pick a model with a larger window.
 
 ### Only what hurts is a standing warning
 

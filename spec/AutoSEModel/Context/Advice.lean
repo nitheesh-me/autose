@@ -182,6 +182,12 @@ def onCpu : Option (Nat × Nat) → Bool
   | some (v, s) => decide (v * 1000 < 999 * s)
   | none => false
 
+/-- `not (maximum and maximum < min_usable)`: some window the model supports clears the floor. -/
+def reachable (maximum : Option Nat) (minUsable : Nat) : Bool :=
+  match maximum with
+  | some (m + 1) => decide (minUsable ≤ m + 1)
+  | _ => true
+
 @[py_mirror "logic.inference.context_advice.advise_context"]
 def advise (i : MInfo) (provider : String) (minUsable : Nat)
     (comfortable : Nat := comfortableTokens) (adjustable : Bool := false) : Advice :=
@@ -190,8 +196,11 @@ def advise (i : MInfo) (provider : String) (minUsable : Nat)
   | some served =>
     let ceiling := orNat i.maximum (max served comfortable)
     if served < minUsable then
-      ⟨.blocking, some (min comfortable ceiling),
-        contextRemedy provider (min comfortable ceiling) adjustable, adjustable⟩
+      -- #29: at least `min_usable`, and nothing when the model's maximum is below it.
+      let target := max minUsable (min comfortable ceiling)
+      if reachable i.maximum minUsable then
+        ⟨.blocking, some target, contextRemedy provider target adjustable, adjustable⟩
+      else ⟨.blocking, none, .none, adjustable⟩
     else if served < comfortable ∧ served < ceiling then
       ⟨.warning, some (min comfortable ceiling),
         contextRemedy provider (min comfortable ceiling) adjustable, adjustable⟩
@@ -209,17 +218,23 @@ def advise (i : MInfo) (provider : String) (minUsable : Nat)
         else ⟨.ok, none, keep, adjustable⟩
       | none => ⟨.ok, none, keep, adjustable⟩
 
-/-- DR-034, `blocking`: exactly when served < `min_usable`, recommending `min(32k, model max)`
-(32k when the maximum is unknown), with the computed remedy. -/
+/-- The `blocking` target (#29): at least `min_usable`, else `min(32k, model max)` (32k when the
+maximum is unknown). -/
+def blockingTarget (maximum : Option Nat) (mu : Nat) : Nat :=
+  max mu (min comfortableTokens (orNat maximum comfortableTokens))
+
+/-- DR-034, `blocking`: exactly when served < `min_usable`, recommending the blocking target with
+its computed remedy, or (when the model's maximum is below `min_usable`) nothing. -/
 @[dr_claim "DR-034.c1"]
 theorem blocking_row (i : MInfo) (served : Nat) (p : String) (mu : Nat) (adj : Bool)
     (hs : i.served = some served) :
     ((advise i p mu comfortableTokens adj).level = .blocking ↔ served < mu) ∧
     (served < mu →
       (advise i p mu comfortableTokens adj).recommended =
-        some (min comfortableTokens (orNat i.maximum comfortableTokens)) ∧
+        (if reachable i.maximum mu then some (blockingTarget i.maximum mu) else none) ∧
       (advise i p mu comfortableTokens adj).remedy =
-        contextRemedy p (min comfortableTokens (orNat i.maximum comfortableTokens)) adj) := by
+        (if reachable i.maximum mu then contextRemedy p (blockingTarget i.maximum mu) adj
+         else .none)) := by
   have hc : min comfortableTokens (orNat i.maximum (max served comfortableTokens)) =
       min comfortableTokens (orNat i.maximum comfortableTokens) := by
     cases hm : i.maximum with
@@ -230,7 +245,7 @@ theorem blocking_row (i : MInfo) (served : Nat) (p : String) (mu : Nat) (adj : B
   simp only
   refine ⟨?_, ?_⟩
   · by_cases h : served < mu
-    · simp [h]
+    · simp only [h, ite_true]; split <;> simp
     · simp only [h, ite_false]
       constructor
       · intro hl
@@ -240,7 +255,8 @@ theorem blocking_row (i : MInfo) (served : Nat) (p : String) (mu : Nat) (adj : B
             simp at hl
       · intro; contradiction
   · intro h
-    simp [h, hc]
+    simp only [h, ite_true, hc, blockingTarget]
+    split <;> simp_all
 
 /-- DR-034, `warning`: served at least `min_usable` but under 32k, and the model supports more:
 recommend `min(32k, model max)`, a real increase. -/
@@ -302,16 +318,140 @@ theorem info_fully_on_gpu (i : MInfo) (served m v s : Nat) (p : String) (mu : Na
     Option.isNone_some, Bool.false_eq_true]
   refine ⟨?_, ?_, ?_⟩ <;> first | trivial | rfl | (unfold comfortableTokens at *; omega)
 
-/-- DR-034: "the remedy is computed, and never the value already in use". A model whose maximum
-is the 4,096 it is served at, below the 8,192 minimum, is `blocking` with the recommended window
-`min(32k, 4096)` = 4,096 — the window already served — and a remedy that sets it again. -/
-@[dr_refutes "DR-034.c6" 29]
-theorem blocking_recommends_current :
+/-- The window a remedy sets, if it sets one. -/
+def Remedy.window : Remedy → Option Nat
+  | .none => Option.none
+  | .yaml w => some w
+  | .cmd _ w => some w
+
+/-- DR-034: "the remedy is computed, and never the value already in use". Whatever the model and
+the floor, the recommended window is never the one served, and a `warning` or `blocking` remedy
+never sets it. (At `ok` and `info`, where AutoSE chooses the window, DR-035's remedy is the YAML
+that *keeps* the current size, deliberately; it is not a raise.) -/
+@[dr_claim "DR-034.c6"]
+theorem remedy_never_current (i : MInfo) (served : Nat) (p : String) (mu : Nat) (adj : Bool)
+    (hs : i.served = some served) :
+    (advise i p mu comfortableTokens adj).recommended ≠ some served ∧
+    ((advise i p mu comfortableTokens adj).needsAttention = true →
+      (advise i p mu comfortableTokens adj).remedy.window ≠ some served) := by
+  have hr : ∀ w, (contextRemedy p w adj).window = some served → w = served := by
+    intro w; unfold contextRemedy; split
+    · simp [Remedy.window]
+    · split <;> simp [Remedy.window]
+  have hcm : ∀ m, served < m → orNat (some m) (max served comfortableTokens) = m := by
+    intro m hm; cases m with
+    | zero => omega
+    | succ k => rfl
+  have hcn : 0 < orNat i.maximum (max served comfortableTokens) := by
+    cases i.maximum with
+    | none => simp [orNat]; unfold comfortableTokens; omega
+    | some m => cases m <;> simp [orNat] <;> unfold comfortableTokens <;> omega
+  by_cases hb : served < mu
+  · have hT : served < max mu (min comfortableTokens (orNat i.maximum (max served comfortableTokens))) := by
+      omega
+    by_cases hreach : reachable i.maximum mu = true
+    · have ha : advise i p mu comfortableTokens adj =
+          ⟨.blocking, some (max mu (min comfortableTokens (orNat i.maximum (max served comfortableTokens)))),
+            contextRemedy p (max mu (min comfortableTokens (orNat i.maximum (max served comfortableTokens)))) adj,
+            adj⟩ := by
+        unfold advise; rw [hs]; simp only [hb, ite_true, hreach]
+      rw [ha]
+      refine ⟨?_, fun _ h => ?_⟩
+      · simp only [ne_eq, Option.some.injEq]; omega
+      · have := hr _ h; omega
+    · have ha : advise i p mu comfortableTokens adj = ⟨.blocking, none, .none, adj⟩ := by
+        unfold advise; rw [hs]; simp only [hb, ite_true, hreach]; rfl
+      rw [ha]
+      simp [Remedy.window]
+  · by_cases hw : served < comfortableTokens ∧ served < orNat i.maximum (max served comfortableTokens)
+    · have ha : advise i p mu comfortableTokens adj =
+          ⟨.warning, some (min comfortableTokens (orNat i.maximum (max served comfortableTokens))),
+            contextRemedy p (min comfortableTokens (orNat i.maximum (max served comfortableTokens))) adj,
+            adj⟩ := by
+        unfold advise; rw [hs]; simp only [hb, ite_false, hw, and_self, ite_true]
+      rw [ha]
+      refine ⟨?_, fun _ h => ?_⟩
+      · simp only [ne_eq, Option.some.injEq]; omega
+      · have := hr _ h; omega
+    · have hlvl : (advise i p mu comfortableTokens adj).needsAttention = false := by
+        unfold advise; rw [hs]; simp only [hb, ite_false, hw]
+        split
+        · split
+          · split
+            · rfl
+            · split <;> rfl
+          · rfl
+        · rfl
+      refine ⟨?_, fun h => by rw [hlvl] at h; contradiction⟩
+      unfold advise; rw [hs]; simp only [hb, ite_false, hw]
+      split
+      · rename_i m hm
+        split
+        · rename_i hsm
+          have := hcm m hsm
+          rw [hm, this] at hw
+          split
+          · simp
+          · split
+            · simp
+            · simp only [ne_eq, Option.some.injEq]
+              unfold comfortableTokens at hw; omega
+        · simp
+      · simp
+
+/-- DR-034, amended for #29: a `blocking` target is never below `min_usable`, the floor the run
+is refused at, and so never the window in use. -/
+@[dr_claim "DR-034.c11"]
+theorem blocking_target_clears_floor (i : MInfo) (served w : Nat) (p : String) (mu : Nat)
+    (adj : Bool) (hs : i.served = some served) (hb : served < mu)
+    (hw : (advise i p mu comfortableTokens adj).recommended = some w) :
+    w = blockingTarget i.maximum mu ∧ mu ≤ w ∧ served < w := by
+  have ⟨_, h⟩ := blocking_row i served p mu adj hs
+  have ⟨hrec, _⟩ := h hb
+  rw [hrec] at hw
+  split at hw
+  · simp only [Option.some.injEq] at hw
+    subst hw
+    unfold blockingTarget
+    omega
+  · simp at hw
+
+/-- DR-034, amended for #29: when the model's maximum is below `min_usable` there is no
+recommendation and no remedy; otherwise there is a recommendation. -/
+@[dr_claim "DR-034.c12"]
+theorem blocking_unreachable_no_remedy (i : MInfo) (served : Nat) (p : String) (mu : Nat)
+    (adj : Bool) (hs : i.served = some served) (hb : served < mu) :
+    ((advise i p mu comfortableTokens adj).recommended = none ↔
+      ∃ m, i.maximum = some m ∧ 0 < m ∧ m < mu) ∧
+    ((advise i p mu comfortableTokens adj).recommended = none →
+      (advise i p mu comfortableTokens adj).remedy = .none) := by
+  have ⟨_, h⟩ := blocking_row i served p mu adj hs
+  have ⟨hrec, hrem⟩ := h hb
+  rw [hrec, hrem]
+  unfold reachable
+  cases hm : i.maximum with
+  | none => simp
+  | some m =>
+    cases m with
+    | zero => simp
+    | succ k =>
+      by_cases hk : mu ≤ k + 1
+      · simp [hk]
+      · simp [hk]; omega
+
+/-- Before the fix (#29), untagged: the `blocking` target was `min(32k, model max)`. For a model
+whose maximum is the 4,096 it is served at, below the 8,192 minimum, that is 4,096, the window
+already served, and the remedy set it again. -/
+theorem blocking_recommended_current_before_fix :
+    min comfortableTokens (orNat (some 4096) (max 4096 comfortableTokens)) = 4096 := by decide
+
+/-- The same input now: still `blocking`, with no recommendation and no remedy. -/
+theorem blocking_witness_after_fix :
     advise { served := some 4096, measured := true, maximum := some 4096 } "ollama" 8192 =
-      ⟨.blocking, some 4096, .cmd "ollama" 4096, false⟩ ∧
+      ⟨.blocking, none, .none, false⟩ ∧
     advise { served := some 4096, measured := true, maximum := some 4096 } "ollama" 8192
       comfortableTokens true =
-      ⟨.blocking, some 4096, .yaml 4096, true⟩ := by decide
+      ⟨.blocking, none, .none, true⟩ := by decide
 
 /-- DR-034: a runtime with no template gets the target size and no command. -/
 @[dr_claim "DR-034.c7"]
@@ -319,27 +459,26 @@ theorem no_template_no_command (i : MInfo) (served : Nat) (p : String) (mu : Nat
     (hp : p ∉ templated) (hs : i.served = some served) :
     (advise i p mu).remedy = .none ∧
     (served < mu → (advise i p mu).recommended =
-      some (min comfortableTokens (orNat i.maximum (max served comfortableTokens)))) := by
+      (if reachable i.maximum mu then some (blockingTarget i.maximum mu) else none)) := by
   have hr : ∀ w, contextRemedy p w false = .none := by
     intro w; simp [contextRemedy, hp]
+  refine ⟨?_, fun h => ((blocking_row i served p mu false hs).2 h).1⟩
   unfold advise
   rw [hs]
   simp only [hr]
-  refine ⟨?_, ?_⟩
+  split
+  · split <;> rfl
   · split
     · rfl
     · split
-      · rfl
       · split
         · split
+          · rfl
           · split
             · rfl
-            · split
-              · rfl
-              · simp
-          · rfl
+            · simp
         · rfl
-  · intro h; simp [h]
+      · rfl
 
 /-- DR-035: where AutoSE chooses the window, the remedy is AutoSE's own setting (YAML), never a
 server command. -/
@@ -441,7 +580,7 @@ def doctorAdvisories (runtimes : List (String × Bool × List MInfo)) : List (Li
 theorem tooSmall_blocks (i : MInfo) (n : Nat) (p : String) (adj : Bool)
     (hs : i.served = some (n + 1)) (h : n + 1 < minUsableTokens) :
     (advise i p minUsableTokens comfortableTokens adj).level = .blocking := by
-  unfold advise; rw [hs]; simp [h]
+  unfold advise; rw [hs]; simp only [h, ite_true]; split <;> rfl
 
 /-- DR-034: the terminal's pre-flight warnings and `--doctor`'s advisories report a window only
 at `warning` or `blocking`. -/

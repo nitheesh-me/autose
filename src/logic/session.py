@@ -218,6 +218,12 @@ class SessionSetup:
 
 def _raise_it(advice: ContextAdvice) -> str:
     """The remedy as a sentence: AutoSE's own setting, or the runtime's (DR-035)."""
+    if advice.level == "blocking" and advice.recommended is None and advice.maximum:
+        # No window this model supports is enough (#29).
+        return (
+            f" The model supports at most {advice.maximum:,} tokens: pick a model "
+            "with a larger window."
+        )
     if not advice.remedy or advice.recommended is None:
         return ""
     if advice.adjustable:
@@ -1568,7 +1574,7 @@ class Session:
             f"runtime is what is serving {limit:,}."
             + (
                 _raise_it(advice)
-                if advice and advice.remedy
+                if advice and (advice.remedy or advice.recommended is None)
                 else f" Serve it with at least {advice.recommended:,} tokens."
                 if advice and advice.recommended
                 else ""

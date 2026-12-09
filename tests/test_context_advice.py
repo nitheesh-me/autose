@@ -142,3 +142,47 @@ def test_where_autose_chooses_the_window_the_remedy_keeps_the_current_one():
     )
     assert advice.remedy == "inference:\n  context_limit: 65536"
 
+
+
+def test_a_model_whose_maximum_is_below_the_floor_gets_no_setting_to_raise():
+    """#29: a 4,096-token model served at 4,096 cannot be raised to anything.
+
+    The advice used to recommend `min(32k, model max)` = 4,096, the window
+    already in use, with a remedy that set it again.
+    """
+    for provider, adjustable in (("ollama", False), ("ollama", True), ("vllm", False)):
+        advice = advise_context(
+            _model(4_096, maximum=4_096),
+            provider=provider,
+            min_usable=MIN_USABLE_CONTEXT_TOKENS,
+            adjustable=adjustable,
+        )
+        assert advice.level == "blocking"
+        assert advice.recommended is None
+        assert advice.remedy == ""
+        assert "pick a model with a larger window" in advice.detail
+
+
+def test_a_blocking_target_is_never_below_a_tuned_floor():
+    """#29: with `min_usable` tuned above 32k the target was 32k, a window the
+    run would still be refused at (and, served at 32k, the window in use)."""
+    advice = advise_context(_model(32_768), provider="ollama", min_usable=65_536)
+    assert advice.level == "blocking"
+    assert advice.recommended == 65_536
+    assert advice.remedy == "OLLAMA_CONTEXT_LENGTH=65536 ollama serve"
+
+
+def test_a_blocking_target_with_an_unknown_maximum_still_clears_the_floor():
+    advice = advise_context(
+        _model(4_096, maximum=None), provider="vllm", min_usable=65_536
+    )
+    assert advice.recommended == 65_536
+
+
+def test_the_warning_for_a_model_too_small_to_raise_says_to_pick_another():
+    from logic.session import _capability_warnings
+
+    warnings = _capability_warnings(_model(4_096, maximum=4_096), "vllm")
+    text = " ".join(warnings)
+    assert "--max-model-len 4096" not in text
+    assert "pick a model with a larger window" in text

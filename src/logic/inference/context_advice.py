@@ -141,12 +141,16 @@ def advise_context(
     )
 
     if served < min_usable:
-        target = min(comfortable, ceiling)
+        # The way out is a window of at least `min_usable` (#29): never the
+        # window in use, never one the run would still be refused at. A model
+        # that cannot be served that large has no setting to recommend.
+        target = max(min_usable, min(comfortable, ceiling))
+        reachable = not (maximum and maximum < min_usable)
         return ContextAdvice(
             level="blocking",
             served=served,
             maximum=maximum,
-            recommended=target,
+            recommended=target if reachable else None,
             summary=(
                 f"{served:,} tokens{assumed} is below the {min_usable:,} AutoSE "
                 "needs to work."
@@ -155,8 +159,18 @@ def advise_context(
                 "Tool schemas and the stage prompt fill most of the window before "
                 "the request is counted, so each round would evict the files the "
                 f"previous one read.{spill}"
+                + (
+                    ""
+                    if reachable
+                    else f" The model supports at most {maximum:,} tokens, so no "
+                    "setting makes it usable: pick a model with a larger window."
+                )
             ),
-            remedy=context_remedy(provider, target, adjustable=adjustable),
+            remedy=(
+                context_remedy(provider, target, adjustable=adjustable)
+                if reachable
+                else ""
+            ),
             adjustable=adjustable,
         )
 

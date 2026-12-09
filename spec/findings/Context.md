@@ -4,10 +4,18 @@ DRs: DR-010, DR-022, DR-034, DR-035, DR-059. Model: `spec/AutoSEModel/Context/` 
 `Advice`, `Window`, `Facts`, `Json`). Differential tests: `tests/model/test_differential_context.py`;
 repros: `tests/model/test_findings_context.py`.
 
-Result: 33 claims proved, 4 refuted, none newly out of scope (DR-034.c10 and DR-059.c8 were
+Result: 33 claims proved, 4 refuted (Context-1 since fixed), none newly out of scope (DR-034.c10 and DR-059.c8 were
 already out of scope in the register and are unchanged).
 
-## Context-1: a blocking verdict recommends the window already served
+## Context-1: a blocking verdict recommends the window already served, #29 (fixed)
+
+- Fixed by #29's PR: the `blocking` target is `max(min_usable, min(comfortable, ceiling))`, and
+  when the model's maximum is below `min_usable` there is no recommendation and no remedy; the
+  detail, the terminal warning and the refusal say to pick a model with a larger window. DR-034 is
+  amended (DR-034.c11, DR-034.c12). The refutation below is now the proof `remedy_never_current`
+  (DR-034.c6), with `blocking_target_clears_floor` and `blocking_unreachable_no_remedy`; the old
+  witness is kept untagged as `blocking_recommended_current_before_fix`, and the same input is
+  `blocking_witness_after_fix`. The test is kept as a regression test.
 
 - **Claim:** DR-034.c6, "The remedy is computed, and never the value already in use"
 - **Code:** `src/logic/inference/context_advice.py:144` (`target = min(comfortable, ceiling)` in
@@ -35,7 +43,7 @@ already out of scope in the register and are unchanged).
 
   The terminal tells the user to "raise" the window to the size it already is; on Ollama
   (adjustable) the dashboard says "Raise it to 4,096 from the dashboard's CTX panel".
-- **Lean:** `AutoSE.Context.Advice.blocking_recommends_current`
+- **Lean:** was `AutoSE.Context.Advice.blocking_recommends_current` (`@[dr_refutes "DR-034.c6" 29]`); now the untagged `blocking_recommended_current_before_fix`
 - **Severity:** low. The run is still refused correctly; the remedy is a no-op that sends the
   user to change a setting that cannot help, which is the failure DR-034 was written to stop.
 - **Security:** no
