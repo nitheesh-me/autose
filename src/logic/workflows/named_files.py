@@ -63,10 +63,13 @@ def path_tokens(text: str) -> list[str]:
     """`_PATH_LIKE.findall(text)`, scanning each run of path characters once.
 
     Within a run there is at most one match, and it starts at the run's first
-    character: the directory and extension parts depend only on the run's last
-    `/` and its last `\\w.\\w`, so if neither matches there neither matches later,
-    and a match ends past both; a known name needs the start of a run. So each
-    run is matched once from its start, not again from every position in it.
+    character. Whether the directory part matches depends only on what follows
+    the run's last `/`, so if it fails at the start it fails at every later
+    start, and when it matches it runs to the run's last `\\w`. The extension
+    part runs to the run's last `\\w.\\w`, so once it has matched or failed at
+    the start, no other match of it starts later. A known name needs the start
+    of a run. So each run is matched once from its start, not again from every
+    position in it.
     """
     found: list[str] = []
     for run in _RUN.finditer(text):
