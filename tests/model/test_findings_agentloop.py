@@ -36,7 +36,7 @@ SRC = Path(__file__).resolve().parents[2] / "src"
 
 
 #: Where each finding is reported (an issue, or a private security advisory).
-REPORTS = {1: 'nitheesh-me/autose#19', 10: 'nitheesh-me/autose#27', 11: 'nitheesh-me/autose#28', 12: 'nitheesh-me/autose#110', 2: 'nitheesh-me/autose#20', 3: 'nitheesh-me/autose#21', 4: 'nitheesh-me/autose#60', 5: 'nitheesh-me/autose#22', 6: 'nitheesh-me/autose#23', 7: 'nitheesh-me/autose#24', 8: 'nitheesh-me/autose#25', 9: 'nitheesh-me/autose#26'}
+REPORTS = {1: 'nitheesh-me/autose#19', 10: 'nitheesh-me/autose#27', 11: 'nitheesh-me/autose#28', 12: 'nitheesh-me/autose#110', 13: 'nitheesh-me/autose#116', 14: 'nitheesh-me/autose#117', 2: 'nitheesh-me/autose#20', 3: 'nitheesh-me/autose#21', 4: 'nitheesh-me/autose#60', 5: 'nitheesh-me/autose#22', 6: 'nitheesh-me/autose#23', 7: 'nitheesh-me/autose#24', 8: 'nitheesh-me/autose#25', 9: 'nitheesh-me/autose#26'}
 
 
 def finding(n: int):

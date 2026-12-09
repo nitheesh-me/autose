@@ -175,7 +175,7 @@ Found in the dashboard while fixing #37 (#100), with Validate put back in craft.
 - **security:** no
 - **Fix:** add "not counting commands" to the hint, or point at the card.
 
-## Dashboard-12: a reply stopped for repeating itself is called a tool call that could not be parsed
+## Dashboard-12: a reply stopped for repeating itself is called a tool call that could not be parsed, #115
 
 Seen in #110 and in the review of #112, then run on `verified-se`. No Lean witness: DR-039.c5
 is out of scope (browser rendering).
