@@ -1574,12 +1574,17 @@ class Session:
             f"runtime is what is serving {limit:,}."
             + (
                 _raise_it(advice)
-                if advice and (advice.remedy or advice.recommended is None)
+                if advice and advice.remedy
                 else f" Serve it with at least {advice.recommended:,} tokens."
                 if advice and advice.recommended
                 else ""
             )
-            if capped and info is not None and info.max_context_length
+            if capped
+            and info is not None
+            and info.max_context_length
+            # No window the model supports clears the floor (#29): the
+            # runtime is not what to change.
+            and not (advice and advice.recommended is None and advice.level == "blocking")
             else "Pick a model served in a larger window."
         )
         raise ConfigurationError(
@@ -1710,7 +1715,9 @@ def _capability_warnings(
             + (
                 f" The model supports {info.max_context_length:,}; the runtime "
                 "is what caps it."
-                if info.is_context_capped and info.max_context_length
+                if info.is_context_capped
+                and info.max_context_length
+                and advice.recommended is not None
                 else ""
             )
             + _raise_it(advice)

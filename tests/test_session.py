@@ -650,8 +650,9 @@ def test_a_model_too_small_to_raise_is_told_to_pick_another(scripted, tmp_path):
     with pytest.raises(ConfigurationError) as caught:
         session.run("tell me about this project")
     message = str(caught.value)
-    assert "pick a model with a larger window" in message
+    assert "Pick a model served in a larger window." in message
     assert "at least 4,096" not in message
+    assert "the runtime is what is serving" not in message
 
 
 def test_the_session_stays_usable_so_the_model_can_be_changed(scripted, tmp_path):

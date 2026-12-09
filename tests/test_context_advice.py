@@ -186,3 +186,13 @@ def test_the_warning_for_a_model_too_small_to_raise_says_to_pick_another():
     text = " ".join(warnings)
     assert "--max-model-len 4096" not in text
     assert "pick a model with a larger window" in text
+
+
+def test_a_capped_model_too_small_to_raise_does_not_blame_the_runtime():
+    """Review of #29: served 2,048 of a 4,096 maximum is capped, but raising it
+    to 4,096 would still be refused, so the runtime is not what to change."""
+    from logic.session import _capability_warnings
+
+    text = " ".join(_capability_warnings(_model(2_048, maximum=4_096), "vllm"))
+    assert "the runtime is what caps it" not in text
+    assert "pick a model with a larger window" in text
