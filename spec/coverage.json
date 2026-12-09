@@ -5634,7 +5634,7 @@
       ],
       "proved_by": [],
       "refuted_by": [],
-      "reason": "Message text stored with the turn (DR-026) and the default `TERMINAL_REVIEW_CHANGES`; tested in tests/test_session.py and tests/test_staged_workflow.py."
+      "reason": "Message text. The JSON half is the default `TERMINAL_REVIEW_CHANGES`, tested in tests/test_session.py and tests/test_staged_workflow.py. The stored-run half rests on the answer being stored as text with the turn (DR-026); no test reopens a terminal run on the dashboard."
     },
     {
       "id": "DR-047.c1",

@@ -150,7 +150,7 @@ Found in the dashboard while fixing #37 (#100). No Lean witness: DR-060.c6 is ou
 from `review_changes_with`. The default is the terminal's "Review them with /diff, or revert them
 with /undo."; the bridge sets `DASHBOARD_REVIEW_CHANGES` for every session it opens, which names
 "See the diff" and the diff viewer's "Undo these changes", not the session bar's Changes button,
-whose label is hidden on a narrow screen. DR-045 is amended to say so (DR-045.c16 to c19, out of
+whose label is hidden on a narrow screen. DR-045 is amended to say so (DR-045.c16 to c20, out of
 scope like c15). The repro is now an ordinary regression test. The record below is as
 found.
 
