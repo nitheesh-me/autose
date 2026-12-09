@@ -1671,13 +1671,16 @@ def test_a_run_command_with_arguments_of_the_wrong_type_leaves_the_failed_edit_r
 @pytest.mark.parametrize(
     "arguments",
     [{"command": "echo hi\x00x"}, {"command": "echo hi", "cwd": "a\x00b"},
-     {"command": "echo hi", "cwd": "a" * 5000}, {"command": "echo hi \ud800"}],
-    ids=["nul-in-command", "nul-in-cwd", "cwd-too-long", "lone-surrogate"],
+     {"command": "echo hi", "cwd": "a" * 5000}, {"command": "echo hi \ud800"},
+     {"command": "echo hi", "cwd": "loop-a/x"}],
+    ids=["nul-in-command", "nul-in-cwd", "cwd-too-long", "lone-surrogate", "cwd-in-symlink-loop"],
 )
 def test_a_run_command_that_failed_before_starting_leaves_the_failed_edit_refused(
     workspace, arguments
 ):
     """Raised before a shell starts (a NUL byte, a name too long): nothing ran (#121)."""
+    (workspace.root / "loop-a").symlink_to("loop-b")
+    (workspace.root / "loop-b").symlink_to("loop-a")
     events = _between_two_failed_edits(
         workspace, tool_call("run_command", **arguments), approve=True
     )

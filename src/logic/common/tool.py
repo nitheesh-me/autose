@@ -31,10 +31,11 @@ class NothingStarted(str):
     command ran (DR-070, #121). `run_command` returns one when its own checks
     refuse a command (a `command` or `cwd` that is not text, a NUL byte in
     `command`, a `cwd` or a path outside the workspace, a missing `cwd`, a
-    background command with no process manager), when an `OSError` or
-    `ValueError` is raised by those checks before a process starts (a `cwd`
-    too long or holding a NUL byte), and when the OS would not start the
-    shell. So do `start_in_background` when the manager cannot start the
+    background command with no process manager), when an `OSError`,
+    `ValueError` or `RuntimeError` is raised by those checks before a process
+    starts (a `cwd` too long, holding a NUL byte, or in a symlink loop), and
+    when the shell never started (an `OSError` from the fork or exec, or a
+    `UnicodeEncodeError` for a command that does not encode). So do `start_in_background` when the manager cannot start the
     command, the read-only stages' refusal of a command that writes, and the
     executor for arguments that do not fit the handler.
     """

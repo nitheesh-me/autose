@@ -122,8 +122,8 @@ def run_command(
         # `subprocess` would refuse it before starting the shell; say so here,
         # where nothing has started (#121).
         return NothingStarted("Error: could not run command: embedded null byte")
-    # Anything raised before a process starts (a path too long or holding a
-    # NUL byte) is a refusal too: nothing ran (#121).
+    # Anything raised before a process starts (a path too long, holding a NUL
+    # byte, or in a symlink loop) is a refusal too: nothing ran (#121).
     try:
         limit = duration_limit(timeout)
         asked = own_timeout(command)
@@ -145,7 +145,8 @@ def run_command(
             return NothingStarted(refusal)
         if not resolved_cwd.is_dir():
             return NothingStarted(f"Error: working directory not found: {cwd}")
-    except (OSError, ValueError) as exc:
+    except (OSError, ValueError, RuntimeError) as exc:
+        # RuntimeError: a symlink loop in `cwd`, as Python 3.11 and 3.12 report it.
         return NothingStarted(f"Error: tool 'run_command' failed: {exc}")
 
     kept_running = background_form(command)
