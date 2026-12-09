@@ -289,7 +289,8 @@ class OpenAICompatibleChatModel:
                         raise MalformedToolCallError(
                             "the reply was stopped because it kept repeating "
                             f"itself ({loop}). Keep commands short: generate "
-                            "many cases with a loop instead of writing each one out"
+                            "many cases with a loop instead of writing each one out",
+                            reason="it kept repeating itself",
                         )
                     if content or reasoning:
                         streamed = True

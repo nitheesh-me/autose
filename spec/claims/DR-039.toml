@@ -66,3 +66,27 @@ kind = "ux"
 scope = "out-of-scope"
 reason = "Terminal rendering (src/tui/activity.py); tested in tests/test_tui.py."
 python = []
+
+[[claim]]
+id = "DR-039.c9"
+quote = "The reason is said in words for the person when the error has them, not as the advice the model is given: for a reply stopped for repeating itself, that it kept repeating itself."
+kind = "ux"
+scope = "out-of-scope"
+reason = "Terminal rendering (src/tui/activity.py) of the event's reason field; tested in tests/test_tui.py, tests/test_base_agent.py and tests/test_inference.py."
+python = []
+
+[[claim]]
+id = "DR-039.c10"
+quote = "Otherwise it is the runtime's own error, cut at a word to fit the line."
+kind = "ux"
+scope = "out-of-scope"
+reason = "Terminal rendering (src/tui/activity.py); tested in tests/test_tui.py."
+python = []
+
+[[claim]]
+id = "DR-039.c11"
+quote = "If the run then stops before the model writes any more answer text, the stop panel says the reply marked as discarded above is not part of the answer, and that the text before it is as far as it got."
+kind = "ux"
+scope = "out-of-scope"
+reason = "Terminal rendering (src/tui/render.py outcome_panel, src/tui/app.py); tested in tests/test_tui.py."
+python = []

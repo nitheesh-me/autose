@@ -63,6 +63,19 @@ _EXPANDED_LINES = 16
 #: DR-039); the event carries the attempt, not the bound.
 _MALFORMED_RETRIES = 3
 
+def _clip_at_word(text: str, width: int) -> str:
+    """*text* cut to *width* characters at a word boundary, with "…" if cut."""
+    if len(text) <= width:
+        return text
+    cut = text[: max(1, width - 1)]
+    space = cut.rfind(" ")
+    if space > width // 2:
+        # A word boundary not too far back; a long unbroken token (a runtime's
+        # raw JSON) is cut where it is instead of leaving an almost empty row.
+        cut = cut[:space]
+    return cut.rstrip(" ,;:") + "…"
+
+
 #: How much type-ahead is carried into the next prompt. A bound, not a limit
 #: anyone will meet: past this the user is not typing a request into the dark.
 _MAX_TYPED = 4096
@@ -125,6 +138,9 @@ class ActivityIndicator:
         #: line of its own.
         self._round_text = False
         self._line_open = False
+        #: Whether the last answer text on screen was marked as discarded,
+        #: with nothing streamed since (see `ends_on_discarded`).
+        self._discarded_last = False
         # A live-updating spinner is meaningful in a terminal and pure noise in
         # a pipe or a CI log, where every redraw becomes another line. The test
         # is the actual tty, not `console.is_terminal`: FORCE_COLOR makes Rich
@@ -147,6 +163,7 @@ class ActivityIndicator:
         self._answering = False
         self._round_text = False
         self._line_open = False
+        self._discarded_last = False
         self._thought = ""
         self._detail = ""
         self._segments = []
@@ -180,9 +197,20 @@ class ActivityIndicator:
             # Blank lines before a tool call are not text anyone could read
             # as an answer, so they do not make it "the text above".
             self._round_text = self._round_text or bool(text.strip())
+            if text.strip():
+                self._discarded_last = False
             # Open even when the row holds only indentation: the notice
             # must start at column 0, and a row of spaces reads as blank.
             self._line_open = not text.endswith("\n")
+
+    @property
+    def ends_on_discarded(self) -> bool:
+        """Whether a reply was discarded (DR-039) and no answer text followed it.
+
+        Then the text directly above the end of the turn is the text the line
+        marked as discarded, not the answer the turn kept.
+        """
+        return self._discarded_last
 
     def finish_turn(self) -> None:
         """End of turn: keep any thought that never got flushed."""
@@ -382,15 +410,25 @@ class ActivityIndicator:
             else f"the model's reply was discarded, asking it again {attempt}"
         )
         self._print_above(Text(f"  {THEME.warn_glyph} {said}", style=THEME.warning))
-        why = " ".join(event.message.split())
+        # Why, on one row of its own. The words meant for the person when the
+        # loop has them; the message is what the model is told, and for a
+        # reply stopped for repeating itself that is advice for the model.
+        # Otherwise it is the runtime's own error, which can be long and is
+        # detail, not news: cut at a word to fit the row.
+        why = " ".join(str(event.data.get("reason") or "").split())
+        if not why:
+            why = " ".join(event.message.split())
         if why:
-            # Why, on one row of its own: the runtime's error or the
-            # repetition's sample can be long, and is detail, not news.
-            line = Text(f"    {why}", style=THEME.muted)
-            line.truncate(max(8, self._console.width - 1), overflow="ellipsis")
+            width = max(8, self._console.width - 1)
+            line = Text(f"    {_clip_at_word(why, width - 4)}", style=THEME.muted)
+            # Wide characters take two cells each: never let the row wrap.
+            line.truncate(width, overflow="ellipsis")
             self._print_above(line)
         self._round_text = False
         self._line_open = False
+        # Until answer text follows, what is directly above is the line that
+        # says it was discarded (the stop panel must not call it the answer).
+        self._discarded_last = True
         if self._answering:
             # The answer had begun, so the indicator was gone; the retry is a
             # new wait, so bring it back until the retry's first text. Left

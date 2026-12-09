@@ -307,7 +307,10 @@ class App:
             self.console.print()
             self.console.print(
                 outcome_panel(
-                    turn.stop_reason, turn.answer or "", already_shown=streamed
+                    turn.stop_reason,
+                    turn.answer or "",
+                    already_shown=streamed,
+                    after_discarded=streamed and self.activity.ends_on_discarded,
                 )
             )
             if turn.stop_reason == "empty_answer":

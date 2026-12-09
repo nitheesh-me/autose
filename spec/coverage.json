@@ -1,9 +1,9 @@
 {
   "summary": {
-    "claims": 633,
+    "claims": 636,
     "in_scope": 542,
     "by_status": {
-      "out-of-scope": 91,
+      "out-of-scope": 94,
       "proved": 460,
       "refuted": 61,
       "unmodelled": 21
@@ -243,7 +243,7 @@
     },
     "DR-039": {
       "proved": 4,
-      "out-of-scope": 4
+      "out-of-scope": 7
     },
     "DR-040": {
       "proved": 3,
@@ -5008,6 +5008,39 @@
       "proved_by": [],
       "refuted_by": [],
       "reason": "Terminal rendering (src/tui/activity.py); tested in tests/test_tui.py."
+    },
+    {
+      "id": "DR-039.c9",
+      "dr": "DR-039",
+      "kind": "ux",
+      "status": "out-of-scope",
+      "quote": "The reason is said in words for the person when the error has them, not as the advice the model is given: for a reply stopped for repeating itself, that it kept repeating itself.",
+      "python": [],
+      "proved_by": [],
+      "refuted_by": [],
+      "reason": "Terminal rendering (src/tui/activity.py) of the event's reason field; tested in tests/test_tui.py, tests/test_base_agent.py and tests/test_inference.py."
+    },
+    {
+      "id": "DR-039.c10",
+      "dr": "DR-039",
+      "kind": "ux",
+      "status": "out-of-scope",
+      "quote": "Otherwise it is the runtime's own error, cut at a word to fit the line.",
+      "python": [],
+      "proved_by": [],
+      "refuted_by": [],
+      "reason": "Terminal rendering (src/tui/activity.py); tested in tests/test_tui.py."
+    },
+    {
+      "id": "DR-039.c11",
+      "dr": "DR-039",
+      "kind": "ux",
+      "status": "out-of-scope",
+      "quote": "If the run then stops before the model writes any more answer text, the stop panel says the reply marked as discarded above is not part of the answer, and that the text before it is as far as it got.",
+      "python": [],
+      "proved_by": [],
+      "refuted_by": [],
+      "reason": "Terminal rendering (src/tui/render.py outcome_panel, src/tui/app.py); tested in tests/test_tui.py."
     },
     {
       "id": "DR-040.c1",

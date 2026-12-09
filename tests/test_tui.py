@@ -1341,12 +1341,13 @@ class _StoppedThenAnswered:
     """A model whose first streamed reply is cut off part-way, as the repetition stop
     (DR-084) or an unparsable tool call (DR-039) cuts it, and whose retry answers."""
 
-    def __init__(self, first: list[str], answer_text: str, error: str):
+    def __init__(self, first: list[str], answer_text: str, error: str, reason: str = ""):
         from tests.support.fakes import answer as _answer
 
         self._first = first
         self._answer = _answer(answer_text)
         self._error = error
+        self._reason = reason
         self.calls = 0
 
     @property
@@ -1364,14 +1365,17 @@ class _StoppedThenAnswered:
         if self.calls == 1:
             for part in self._first:
                 yield StreamChunk(content=part)
+            if self._reason:
+                raise MalformedToolCallError(self._error, reason=self._reason)
             raise MalformedToolCallError(self._error)
         yield StreamChunk(content=self._answer.content)
         yield StreamChunk(result=self._answer)
 
 
 def _stopped_reply_app(tmp_path, first, error="the reply was stopped because it kept "
-                       "repeating itself (x1 = check(1)). Keep commands short"):
-    model = _StoppedThenAnswered(first, "Use a loop.", error)
+                       "repeating itself (x1 = check(1)). Keep commands short",
+                       reason="", model=None):
+    model = model or _StoppedThenAnswered(first, "Use a loop.", error, reason)
     register_provider(
         Provider(
             name="test-tui-110",
@@ -1505,3 +1509,129 @@ def test_the_notice_ends_a_cut_off_line_before_anything_else_is_printed():
     lines = console.file.getvalue().splitlines()
     notice = next(i for i, line in enumerate(lines) if "discarded" in line)
     assert lines[notice - 1].strip(), "no blank line before the notice"
+
+
+_REPEATING = (
+    "the reply was stopped because it kept repeating itself (x1 = check(1) x1 = check(1)). "
+    "Keep commands short: generate many cases with a loop instead of writing each one out"
+)
+
+
+def test_a_reply_stopped_for_repeating_itself_says_so_in_words_for_the_user(tmp_path):
+    """#112 review: the row under the notice is the reason in words for the person, not
+    the advice the model is given ("Keep commands short: …"), and it is not cut mid-word
+    (DR-039.c6 as amended)."""
+    app, _ = _stopped_reply_app(
+        tmp_path, ["Here are the cases:\n", "x1 = check(1)"],
+        error=_REPEATING, reason="it kept repeating itself",
+    )
+
+    app._turn("Write test cases for check()")
+
+    lines = app.console.file.getvalue().splitlines()
+    notice = next(i for i, line in enumerate(lines) if "discarded" in line)
+    assert lines[notice + 1].strip() == "it kept repeating itself"
+    shown = app.console.file.getvalue()
+    assert "Keep commands short" not in shown
+    assert "generate many cases" not in shown
+
+
+def test_the_runtime_s_error_is_cut_at_a_word_to_fit_its_row():
+    """#112 review: with no words for the person, the runtime's own error is shown, on one
+    row, cut at a word boundary with "…", not in the middle of a word."""
+    console = Console(file=io.StringIO(), width=60, force_terminal=False, color_system=None)
+    indicator = ActivityIndicator(console)
+    indicator.start()
+    error = (
+        "XML syntax error on line 3: element function was closed by parameter, while "
+        "parsing the arguments of the tool call the model wrote"
+    )
+    indicator.emit(Event("tool_call_malformed", error, {"attempt": 1, "reason": ""}))
+    lines = console.file.getvalue().splitlines()
+    notice = next(i for i, line in enumerate(lines) if "discarded" in line)
+    row = lines[notice + 1].strip()
+    assert len(lines) == notice + 2, "one row, not wrapped"
+    assert row.endswith("…")
+    kept = row[:-1]
+    assert error.startswith(kept)
+    assert error[len(kept)] == " ", f"cut mid-word: {row!r}"
+
+
+class _ToolThenStoppedThenStopped:
+    """Round 1 streams a sentence and calls a tool (kept: the loop acts on it); round 2
+    streams text and is stopped for repeating itself; then the user stops the run while
+    the model is asked again, before it writes anything (DR-030)."""
+
+    def __init__(self, stop):
+        self._stop = stop
+        self.calls = 0
+
+    @property
+    def model(self) -> str:
+        return _MODEL.name
+
+    def complete(self, messages, **kwargs):  # pragma: no cover - streaming only
+        raise AssertionError("the terminal streams")
+
+    def stream(self, messages, **kwargs):
+        from logic.errors import MalformedToolCallError
+        from logic.inference.types import StreamChunk
+        from tests.support.fakes import calls, tool_call
+
+        self.calls += 1
+        if self.calls == 1:
+            yield StreamChunk(content="Let me look at VERSION first.")
+            yield StreamChunk(
+                result=calls(
+                    tool_call("read_file", path="VERSION"),
+                    content="Let me look at VERSION first.",
+                )
+            )
+            return
+        if self.calls == 2:
+            yield StreamChunk(content="x1 = check(1)\nx1 = check(1)")
+            raise MalformedToolCallError(_REPEATING, reason="it kept repeating itself")
+        self._stop()
+        yield StreamChunk(content="never shown")
+
+
+def test_a_stop_after_a_discarded_reply_does_not_call_it_the_answer(tmp_path):
+    """#112 review: the run is stopped right after the notice. The text directly above the
+    stop panel is the reply the notice marked as discarded, so the panel must not say
+    "what is above is as far as it got": it points at the text before that reply."""
+    (tmp_path / "VERSION").write_text("1.0\n")
+    holder: list = []
+    model = _ToolThenStoppedThenStopped(lambda: holder[0].session.request_stop())
+    app, _ = _stopped_reply_app(tmp_path, [], model=model)
+    holder.append(app)
+
+    app._turn("what version is this?")
+
+    # The panel wraps its text inside a border: read it without the border.
+    shown = " ".join(app.console.file.getvalue().replace("│", " ").split())
+    assert model.calls == 3
+    assert app.session.history[-1].answer == "Let me look at VERSION first."
+    assert "the text above was discarded" in shown
+    assert "Stopped by you" in shown
+    assert "what is above is as far as it got" not in shown
+    assert (
+        "the reply marked as discarded above is not part of the answer; the text before "
+        "it is as far as it got" in shown
+    )
+    assert "never shown" not in shown
+
+
+def test_a_stop_after_the_retry_wrote_text_still_points_at_the_text_above(tmp_path):
+    """Unchanged: once the retry has streamed text, what is directly above is that text."""
+    from tui.render import outcome_panel
+
+    rendered = _render(outcome_panel("cancelled", "half an answer", already_shown=True))
+    assert "what is above is as far as it got" in rendered
+    console = _console()
+    indicator = ActivityIndicator(console)
+    indicator.start()
+    indicator.streamed("x1 = check(1)")
+    indicator.emit(Event("tool_call_malformed", "loop", {"attempt": 1}))
+    assert indicator.ends_on_discarded
+    indicator.streamed("Use a loop.")
+    assert not indicator.ends_on_discarded
