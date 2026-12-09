@@ -17,13 +17,14 @@ import codecs
 import os
 import re
 import subprocess
+from functools import partial
 from pathlib import Path
 from unittest import mock
 
 import pytest
 
 hypothesis = pytest.importorskip("hypothesis")
-from hypothesis import given, settings  # noqa: E402
+from hypothesis import example, given, settings  # noqa: E402
 from hypothesis import strategies as st  # noqa: E402
 
 from logic.common import repository  # noqa: E402
@@ -37,7 +38,7 @@ from logic.common.approval import (  # noqa: E402
 from logic.common.environment import child_environment  # noqa: E402
 from logic.common.events import RecordingEventSink  # noqa: E402
 from logic.common.execution import ToolExecutor  # noqa: E402
-from logic.common.processes import _unbuffered_environment  # noqa: E402
+from logic.common.processes import ProcessManager, _unbuffered_environment  # noqa: E402
 from logic.common.tool_output import BoundedToolOutput, FileToolOutputStore  # noqa: E402
 from logic.common.tools import (  # noqa: E402
     BACKGROUND_TOOL_NAMES,
@@ -48,7 +49,9 @@ from logic.common.tools import (  # noqa: E402
     filesystem,
 )
 from logic.common.tools import git as git_tools  # noqa: E402
+from logic.common.tools.background import process_output, stop_process  # noqa: E402
 from logic.common.tools.editing import edit_file  # noqa: E402
+from logic.common.tools.shell import run_command  # noqa: E402
 from logic.common.workspace import Workspace  # noqa: E402
 from logic.inference.types import ToolCall  # noqa: E402
 from logic.workflows.stages import STAGES  # noqa: E402
@@ -254,6 +257,8 @@ def _scripted(kind: str, i: int):
         return calls(tool_call("fetch_url", url="http://127.0.0.1:9/"))
     if kind == "wait":
         return calls(tool_call("process_output"))
+    if kind == "stopu":
+        return calls(tool_call("stop_process", process_id="p999999"))
     return calls(tool_call("run_command", command="echo hi"))
 
 
@@ -273,12 +278,31 @@ class _DenyTheNoes:
 @mirrors("logic.common.agent._may_have_changed_files")
 @settings(max_examples=150, deadline=None)
 @given(script=st.lists(st.sampled_from(["badA", "badB", "write", "read", "cmd", "deny",
-                                        "denyw", "unknown", "fetch", "wait"]),
-                       min_size=1, max_size=5))
-def test_failed_write_guard(model, tmp_path_factory, script):
+                                        "denyw", "unknown", "fetch", "wait", "stopu"]),
+                       min_size=1, max_size=5),
+       background=st.sampled_from(["none", "empty", "started"]))
+# Every kind of call between two sends of the same failing edit, each run every time.
+@example(script=["badA", "wait", "badA"], background="none")
+@example(script=["badA", "wait", "badA"], background="empty")
+@example(script=["badA", "wait", "badA"], background="started")
+@example(script=["badA", "stopu", "badA"], background="started")
+@example(script=["badA", "deny", "badA"], background="none")
+@example(script=["badA", "denyw", "badA"], background="none")
+@example(script=["badA", "unknown", "badA"], background="none")
+@example(script=["badA", "fetch", "badA"], background="none")
+@example(script=["badA", "cmd", "badA"], background="none")
+def test_failed_write_guard(model, tmp_path_factory, script, background):
     root = tmp_path_factory.mktemp("ws")
     (root / "t.py").write_text("def f():\n    pass\n")
     events = RecordingEventSink()
+    manager = None if background == "none" else ProcessManager(stop_grace=0.5)
+    overrides = {} if manager is None else {
+        name: partial(fn, processes=manager)
+        for name, fn in (("run_command", run_command), ("process_output", process_output),
+                         ("stop_process", stop_process))
+    }
+    if manager is not None and background == "started":
+        manager.start("echo started", cwd=root)
     agent = _Stage(
         model=ScriptedChatModel([_scripted(k, i + 1) for i, k in enumerate(script)]
                                 + [answer("done")]),
@@ -286,11 +310,16 @@ def test_failed_write_guard(model, tmp_path_factory, script):
                              "process_output", "stop_process", "fetch_url"),
         workspace=Workspace.at(root), events=events,
         approval_gate=_DenyTheNoes(), approval_policy=ApprovalPolicy.including_edits(),
+        tool_overrides=overrides,
     )
-    agent.run("go")
+    try:
+        agent.run("go")
+    finally:
+        if manager is not None:
+            manager.stop_all()
     edits = sum(1 for e in events.of_type("tool_called") if e.data.get("tool") == "edit_file")
     stopped = any("same failing" in e.message for e in events.of_type("agent_stalled"))
-    lean = model("tools_failed_writes", calls=script)
+    lean = model("tools_failed_writes", calls=script, background=background)
     assert lean == {"edits_run": edits, "stopped": stopped}
 
 

@@ -41,7 +41,7 @@ quote = "The record is cleared when any write succeeds and whenever a shell comm
 kind = "safety"
 scope = "model"
 reason = ""
-python = ["logic.common.agent.BaseAgent._iterate"]
+python = ["logic.common.agent.BaseAgent._iterate", "logic.common.agent._may_have_changed_files"]
 
 [[claim]]
 id = "DR-070.c6"

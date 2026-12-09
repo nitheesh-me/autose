@@ -96,12 +96,14 @@ def gitRequest (j : Json) : Except String Json := do
 that fails), `write` (a `write_file` of fresh content), `read` (`read_file` of one file),
 `cmd` (an approved `run_command`), `deny` (a `run_command` the person denies), `denyw` (a
 `write_file` the person denies), `unknown` (a tool name that does not exist), `fetch` (a
-`fetch_url` that runs and is refused) and `wait` (`process_output` with no process manager).
-Returns how many `edit_file` calls ran and whether a
+`fetch_url` that runs and is refused), `wait` (`process_output` with no process id) and `stopu`
+(`stop_process` of an unknown id). `background` says what the run's process manager holds:
+`none` (no manager), `empty` (nothing started) or `started` (one command started). Returns how many `edit_file` calls ran and whether a
 failed write ended the stage. The read-only repeat tally (`_MAX_IDENTICAL_READ_ONLY_CALLS` = 2)
 is simulated too, cleared by a successful write. -/
 def failedWrites (j : Json) : Except String Json := do
   let calls ← j.getObjValAs? (Array String) "calls"
+  let background ← str j "background"
   let mut record : FailedWrite.Record := []
   let mut counts : FailedWrite.Record := []
   let mut edits := 0
@@ -130,7 +132,12 @@ def failedWrites (j : Json) : Except String Json := do
       | "fetch" => pure { kind := .other, tool := "fetch_url", key := some ("fetch_url", "f"),
                           result := "Error: refused" }
       | "wait" => pure { kind := .other, tool := "process_output", key := none,
-                         result := "Error: nothing in this run can keep a command running" }
+                         result := match background with
+                           | "none" => "Error: nothing in this run can keep a command running"
+                           | "empty" => FailedWrite.noBackgroundProcesses
+                           | _ => "Background processes in this session:" }
+      | "stopu" => pure { kind := .other, tool := "stop_process",
+                          key := some ("stop_process", "u"), result := "Error: no process p999999" }
       | "denyw" => pure { kind := .write, tool := "write_file", key := some ("write_file", "no"),
                           result := "Denied: the user did not approve this 'write_file' call",
                           executed := false }
