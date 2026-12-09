@@ -481,7 +481,7 @@
       "dr": "CODE",
       "kind": "safety",
       "status": "refuted",
-      "quote": "Whether finishing without one successful write_file/edit_file is a failure to do the job",
+      "quote": "Whether finishing without one successful write_file/edit_file",
       "python": [
         "logic.common.agent.BaseAgent._iterate",
         "logic.common.agent._is_error_result"
@@ -490,7 +490,7 @@
       "refuted_by": [
         {
           "decl": "AutoSE.Tools.FailedWrite.denied_write_counts_as_change",
-          "issue": null
+          "issue": 119
         }
       ],
       "reason": ""
@@ -4479,7 +4479,7 @@
       "refuted_by": [
         {
           "decl": "AutoSE.Context.Advice.below_minimum_labelled_minimum",
-          "issue": null
+          "issue": 122
         }
       ],
       "reason": ""
@@ -5012,7 +5012,7 @@
       "refuted_by": [
         {
           "decl": "AutoSE.AgentLoop.malformed_in_last_round_not_asked_again",
-          "issue": null
+          "issue": 124
         }
       ],
       "reason": ""
@@ -8655,7 +8655,7 @@
         },
         {
           "decl": "AutoSE.Tools.FailedWrite.refused_command_clears_record",
-          "issue": null
+          "issue": 121
         }
       ],
       "reason": ""
@@ -8706,7 +8706,7 @@
       "refuted_by": [
         {
           "decl": "AutoSE.Tools.FailedWrite.background_change_unseen",
-          "issue": null
+          "issue": 120
         }
       ],
       "reason": ""

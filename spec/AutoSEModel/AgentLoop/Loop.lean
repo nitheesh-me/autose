@@ -476,7 +476,7 @@ theorem fresh_memory_per_call (cfg : Cfg) (sys : String) (ctx : List String) (u 
 round limit (`max_tool_rounds: 1`) whose last round's reply is malformed, `tool_call_malformed`
 is emitted (attempt 1) and the round cap then ends the call: one request in all, and the reply
 the oracle holds next is never asked for. -/
-@[dr_refutes "DR-039.c14"]
+@[dr_refutes "DR-039.c14" 124]
 theorem malformed_in_last_round_not_asked_again :
     let r := iterate { maxRounds := some 1 } [.malformed, .ok { content := "Fixed." }] {}
     r.1 = .result ⟨"", .roundCap⟩ ∧ r.2.requests.length = 1 ∧

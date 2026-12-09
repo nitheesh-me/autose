@@ -516,7 +516,7 @@ theorem capped_window_no_warning :
 A model served at 4,096 with an 8,192 floor is offered its own window (it is in use), noted as
 the minimum: the note is chosen against `comfortable / 2`, never against `min_usable`, so a
 window below the floor reads as the floor. -/
-@[dr_refutes "DR-035.c14"]
+@[dr_refutes "DR-035.c14" 122]
 theorem below_minimum_labelled_minimum :
     (windowChoices { served := some 4096, measured := true, maximum := some 4096 } 8192).map
         (fun c => (c.tokens, c.note, c.current)) = [(4096, .minimum, true)] ∧

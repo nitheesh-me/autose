@@ -236,7 +236,7 @@ def countsAsChange (c : Call) : Bool := c.kind == .write && !isErrorResult c.res
 to do the job. With edits gated, a write the user denies is handed to the executor, which runs
 nothing (`executed = false`) and answers `Denied: …`. That is not an error result, so the loop
 counts it as a change and the stage is never told it changed no file. -/
-@[dr_refutes "CODE.requires-changes"]
+@[dr_refutes "CODE.requires-changes" 119]
 theorem denied_write_counts_as_change :
     let denied : Call := { kind := .write, tool := "write_file",
                            key := some ("write_file", "{\"content\": \"x = 1\\n\", \"path\": \"a.py\"}"),
@@ -250,7 +250,7 @@ it sees; a background command (DR-062) started earlier keeps running between cal
 rewrite the file with no call reaching the loop. Here the edit fails while the file is at
 version 0; the background command takes it to version 1; the same edit, which would now
 succeed, is refused as if nothing changed, and its third send ends the stage. -/
-@[dr_refutes "DR-070.c8"]
+@[dr_refutes "DR-070.c8" 120]
 theorem background_change_unseen :
     let k : Key := ("edit_file", "{\"edits\": [{\"new_str\": \"a = 2\", \"old_str\": \"a = 1\"}], \"path\": \"t.py\"}")
     let failedAt : Nat := 0
@@ -264,7 +264,7 @@ theorem background_change_unseen :
 checks refuse (a missing `cwd`, a path outside the workspace) runs no shell command: the handler
 returns `Error: …` before starting one. The record is cleared anyway, and the same failing edit
 runs a second time. (`executed` is true: the executor did call the handler.) -/
-@[dr_refutes "DR-070.c5"]
+@[dr_refutes "DR-070.c5" 121]
 theorem refused_command_clears_record :
     let k : Key := ("edit_file", "{\"edits\": [], \"path\": \"t.py\"}")
     let refused : Call := { kind := .other, tool := "run_command",
