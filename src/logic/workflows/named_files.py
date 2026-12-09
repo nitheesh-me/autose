@@ -85,9 +85,10 @@ def named_files(text: str, workspace: Workspace) -> list[str]:
     for token in path_tokens(text):
         try:
             target = workspace.resolve(token)
+            # A name too long for the file system raises here, not in resolve.
+            if not target.is_file():
+                continue
         except (WorkspaceEscapeError, OSError, ValueError):
-            continue
-        if not target.is_file():
             continue
         shown = workspace.display(target)
         if shown not in found:

@@ -72,6 +72,12 @@ def test_a_long_run_of_slashes_is_scanned_quickly(tmp_path):
     assert time.monotonic() - started < 2
 
 
+def test_a_name_too_long_for_the_file_system_is_skipped(tmp_path):
+    workspace = _toy(tmp_path)
+    text = f"{workspace.root}/{'b' * 300} and {workspace.root}/{'a/' * 3000}x, then calc.py"
+    assert named_files(text, workspace) == ["calc.py"]
+
+
 def test_a_directory_is_not_a_file(tmp_path):
     workspace = _toy(tmp_path)
     (tmp_path / "scripts").mkdir()
