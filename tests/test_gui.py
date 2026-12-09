@@ -2976,7 +2976,8 @@ def test_a_stop_names_no_control_that_shows_only_an_icon_on_a_narrow_screen():
     css = (STATIC_ROOT / "app.css").read_text(encoding="utf-8")
     narrow = re.search(r"@media \(max-width: 760px\) \{\s*\.sb-label,\s*\.sb-no \{\s*display: none;", css)
     assert narrow, "the Changes button's label is hidden on a narrow screen"
-    assert "Changes button" not in DASHBOARD_REVIEW_CHANGES
+    # Case-sensitive: "Undo these changes" is fine; "Changes", in any wording, is the button.
+    assert "Changes" not in DASHBOARD_REVIEW_CHANGES
     # No rule that hides things names the run card's button, the diff's undo button or what
     # holds them, in any selector, at any width.
     css = re.sub(r"/\*.*?\*/", "", css, flags=re.S)
