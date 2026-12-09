@@ -192,7 +192,15 @@ Found while reviewing #113. Lean: `AutoSE.Tools.FailedWrite.background_change_un
 
 ## Tools-13: a `run_command` refused by its own checks clears the failed-write record, #121
 
-Found while reviewing #113 (its `_may_have_changed_files` keeps this case). Lean:
+**Fixed by nitheesh-me/autose#121.** `run_command` now returns its refusals as `NothingStarted`
+(a `str` subclass from `logic.common.tool`), the executor records that as
+`ToolResult.started = False`, and `_may_have_changed_files` clears the record only for a call
+that started. A command that timed out did start, so it still clears. Lean proves DR-070.c5
+(`record_cleared_only_by_what_can_change_files`, now with the `started` flag); the witness below
+is kept untagged against the loop before this fix (`onCallBefore121`). The record below is as
+found.
+
+Found while reviewing #113 (its `_may_have_changed_files` kept this case). Lean:
 `AutoSE.Tools.FailedWrite.refused_command_clears_record`.
 
 - **Claim** DR-070.c5.

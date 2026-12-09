@@ -40,6 +40,7 @@ from ...errors import WorkspaceEscapeError
 from ...limits import describe_limit, duration_limit
 from ..environment import child_environment
 from ..processes import ProcessManager, background_form
+from ..tool import NothingStarted
 from ..workspace import Workspace
 from .background import start_in_background
 from .invisible import invisible_note
@@ -120,19 +121,21 @@ def run_command(
         resolved_cwd = workspace.resolve(cwd)
     except WorkspaceEscapeError as exc:
         if not _misremembered_root(cwd, workspace.root):
-            return f"Error: {exc}"
+            return NothingStarted(f"Error: {exc}")
         resolved_cwd = workspace.root
         moved = f"(Ran in the workspace root: {cwd} is not a path here; leave cwd out.)\n"
     refusal = refuse_escaping_command(command, root=workspace.root, cwd=resolved_cwd)
+    # Refusals before anything starts say so by their type, so the agent loop
+    # knows no command ran (DR-070, #121).
     if refusal:
-        return refusal
+        return NothingStarted(refusal)
     if not resolved_cwd.is_dir():
-        return f"Error: working directory not found: {cwd}"
+        return NothingStarted(f"Error: working directory not found: {cwd}")
 
     kept_running = background_form(command)
     if kept_running is not None or _wanted(background):
         if processes is None:
-            return (
+            return NothingStarted(
                 "Error: this run cannot keep a command running in the background. "
                 "Run it without the trailing '&' so it finishes on its own."
             )
@@ -170,7 +173,7 @@ def run_command(
             "with background=true, then wait for its result with process_output."
         )
     except OSError as exc:
-        return f"Error: could not run command: {exc}"
+        return NothingStarted(f"Error: could not run command: {exc}")
 
     parts: list[str] = []
     if completed.stdout:

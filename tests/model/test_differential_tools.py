@@ -249,6 +249,8 @@ def _scripted(kind: str, i: int):
         return calls(tool_call("read_file", path="t.py"))
     if kind == "deny":
         return calls(tool_call("run_command", command="echo no"))
+    if kind == "refusedcmd":
+        return calls(tool_call("run_command", command="echo hi", cwd="nope"))
     if kind == "denyw":
         return calls(tool_call("write_file", path="no.py", content="x\n"))
     if kind == "unknown":
@@ -281,7 +283,7 @@ class _DenyTheNoes:
 @settings(max_examples=150, deadline=None)
 @given(script=st.lists(st.sampled_from(["badA", "badB", "write", "read", "cmd", "deny",
                                         "denyw", "unknown", "fetch", "fetchok", "wait",
-                                        "stopu"]),
+                                        "stopu", "refusedcmd"]),
                        min_size=1, max_size=5),
        background=st.sampled_from(["none", "empty", "started"]))
 # Each kind of call this PR adds, and `cmd`, between two sends of the same failing edit.
@@ -295,6 +297,7 @@ class _DenyTheNoes:
 @example(script=["badA", "fetch", "badA"], background="none")
 @example(script=["badA", "fetchok", "badA"], background="none")
 @example(script=["badA", "cmd", "badA"], background="none")
+@example(script=["badA", "refusedcmd", "badA"], background="none")
 def test_failed_write_guard(model, tmp_path_factory, script, background):
     root = tmp_path_factory.mktemp("ws")
     (root / "t.py").write_text("def f():\n    pass\n")

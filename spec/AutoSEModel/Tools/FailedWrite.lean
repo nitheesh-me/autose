@@ -31,6 +31,9 @@ structure Call where
   result : String
   /-- Whether the executor ran the handler (false for a denial or an unknown tool). -/
   executed : Bool := true
+  /-- Whether the handler started anything (`ToolResult.started`): false when it returned
+  `NothingStarted`, as `run_command` does for its own refusals (#121). -/
+  started : Bool := true
   /-- A non-write call refused by the read-only repeat guard (`_check_repeated_call`). -/
   refusedRepeat : Bool := false
   deriving DecidableEq, Repr
@@ -56,12 +59,12 @@ started. -/
 def noBackgroundProcesses : String :=
   "No command has been started in the background in this session."
 
-/-- `_may_have_changed_files` (#58): a call that is neither a read nor a write may have changed
-files when it ran and is `run_command`, or is a background tool whose result is neither an
+/-- `_may_have_changed_files` (#58, #121): a call that is neither a read nor a write may have
+changed files when it ran, started something, and is `run_command`, or is a background tool whose result is neither an
 error nor the empty listing. -/
 @[py_mirror "logic.common.agent._may_have_changed_files"]
 def mayHaveChangedFiles (c : Call) : Bool :=
-  c.executed && (c.tool == "run_command" ||
+  c.executed && c.started && (c.tool == "run_command" ||
     (backgroundToolNames.contains c.tool && !isErrorResult c.result &&
       c.result != noBackgroundProcesses))
 
@@ -206,7 +209,7 @@ theorem third_send_ends (r : Record) (pre post : List Call) (c : Call) (k : Key)
   rw [onRound_stop r _ pre c post rfl hstop]; rfl
 
 /-- DR-070: the record is cleared by a write that ran and succeeded, and by a call that may
-have changed files (a shell command that ran, or a background command read or stopped); a read,
+have changed files (a shell command that started, or a background command read or stopped); a read,
 a git query, a write the person denied, and any other call (one the person denied, an unknown
 tool name, a web call, a background call that found no process) leave it as it was. -/
 @[dr_claim "DR-070.c5"]
@@ -219,11 +222,12 @@ theorem record_cleared_only_by_what_can_change_files (r : Record) (c : Call) :
       (onCall r c).record = []) ∧
     (c.kind = .other → mayHaveChangedFiles c = false → (onCall r c).record = r) ∧
     (c.kind = .readOnly → (onCall r c).record = r) ∧
-    (c.executed = false → mayHaveChangedFiles c = false) ∧
-    (c.tool = "run_command" → c.executed = true → mayHaveChangedFiles c = true) ∧
+    (c.executed = false ∨ c.started = false → mayHaveChangedFiles c = false) ∧
+    (c.tool = "run_command" → c.executed = true → c.started = true →
+      mayHaveChangedFiles c = true) ∧
     (c.tool ∉ "run_command" :: backgroundToolNames → mayHaveChangedFiles c = false) := by
   refine ⟨fun hw hx he hk => ?_, fun hw hx he hk => ?_, fun ho hr hm => ?_, fun ho hm => ?_,
-    fun hr => ?_, fun hx => ?_, fun ht hx => ?_, fun ht => ?_⟩
+    fun hr => ?_, fun hx => ?_, fun ht hx hs => ?_, fun ht => ?_⟩
   · cases hc : c.key with
     | none => simp [onCall, hw, hc, he, hx]
     | some k => simp [onCall, hw, hc, he, hk k hc, hx]
@@ -234,8 +238,8 @@ theorem record_cleared_only_by_what_can_change_files (r : Record) (c : Call) :
   · simp only [onCall, ho]
     split <;> simp [hm]
   · simp [onCall, hr]
-  · simp [mayHaveChangedFiles, hx]
-  · simp [mayHaveChangedFiles, hx, ht]
+  · rcases hx with hx | hx <;> simp [mayHaveChangedFiles, hx]
+  · simp [mayHaveChangedFiles, hx, hs, ht]
   · simp only [List.mem_cons, not_or] at ht
     simp [mayHaveChangedFiles, backgroundToolNames, ht.1]
     intro h; simp_all [backgroundToolNames]
@@ -359,19 +363,40 @@ theorem background_change_unseen :
     second.ran = false ∧ failedAt ≠ now ∧ (onCall second.record (failing k)).stop = true := by
   decide +kernel
 
-/-- DR-070 clears the record "whenever a shell command runs". A `run_command` that its own
-checks refuse (a missing `cwd`, a path outside the workspace) runs no shell command: the handler
-returns `Error: …` before starting one. The record is cleared anyway, and the same failing edit
-runs a second time. (`executed` is true: the executor did call the handler.) -/
-@[dr_refutes "DR-070.c5" 121]
+/-- The loop as it was before #121: it could not tell a `run_command` its own checks refused
+from one that started, and treated every one the handler returned from as started. -/
+def onCallBefore121 (r : Record) (c : Call) : After := onCall r { c with started := true }
+
+/-- The witness #121 was filed with. Before the fix, a `run_command` its own checks refused (a
+missing `cwd`, a path outside the workspace) ran no shell command, yet cleared the record, and
+the same failing edit ran a second time. (`executed` is true: the executor did call the
+handler.) DR-070.c5 is now proved by `record_cleared_only_by_what_can_change_files`. -/
 theorem refused_command_clears_record :
     let k : Key := ("edit_file", "{\"edits\": [], \"path\": \"t.py\"}")
     let refused : Call := { kind := .other, tool := "run_command",
                             key := some ("run_command", "{\"command\": \"echo hi\", \"cwd\": \"nope\"}"),
-                            result := "Error: working directory not found: nope" }
+                            result := "Error: working directory not found: nope",
+                            started := false }
+    let r1 := (onCallBefore121 [] (failing k)).record
+    let r2 := (onCallBefore121 r1 refused).record
+    lookup r1 k = 1 ∧ isErrorResult refused.result = true ∧
+      (onCallBefore121 r2 (failing k)).ran = true := by
+  decide +kernel
+
+/-- The same input now: the refused command leaves the record and the repeat is refused. A
+command that started and timed out still clears it. -/
+example :
+    let k : Key := ("edit_file", "{\"edits\": [], \"path\": \"t.py\"}")
+    let refused : Call := { kind := .other, tool := "run_command",
+                            key := some ("run_command", "{\"command\": \"echo hi\", \"cwd\": \"nope\"}"),
+                            result := "Error: working directory not found: nope",
+                            started := false }
+    let timedOut : Call := { kind := .other, tool := "run_command",
+                             key := some ("run_command", "{\"command\": \"sleep 9\"}"),
+                             result := "Error: command timed out after 1 seconds and was stopped." }
     let r1 := (onCall [] (failing k)).record
-    let r2 := (onCall r1 refused).record
-    lookup r1 k = 1 ∧ isErrorResult refused.result = true ∧ (onCall r2 (failing k)).ran = true := by
+    (onCall (onCall r1 refused).record (failing k)).ran = false ∧
+      (onCall (onCall r1 timedOut).record (failing k)).ran = true := by
   decide +kernel
 
 end AutoSE.Tools.FailedWrite

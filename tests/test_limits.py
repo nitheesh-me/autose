@@ -1430,6 +1430,39 @@ def test_a_denied_write_back_to_an_earlier_version_leaves_the_failed_edit_refuse
     assert [e.data["count"] for e in events.of_type("tool_call_repeated")] == [2]
 
 
+@pytest.mark.parametrize(
+    "command",
+    [{"command": "echo old > t.py", "cwd": "nope"}, {"command": "cat /etc/hostname"}],
+    ids=["missing-cwd", "outside-path"],
+)
+def test_a_command_refused_by_its_own_checks_leaves_the_failed_edit_refused(
+    workspace, command
+):
+    """`run_command` refused it before starting a shell, so no file changed (#121)."""
+    events = _between_two_failed_edits(
+        workspace, tool_call("run_command", **command), approve=True
+    )
+
+    (done,) = [e for e in events.of_type("tool_completed") if e.data["tool"] == "run_command"]
+    assert done.data["failed"]
+    assert _edits_run(events) == 1
+    assert [e.data["count"] for e in events.of_type("tool_call_repeated")] == [2]
+
+
+def test_a_command_that_timed_out_lets_the_failed_edit_run_again(workspace):
+    """A command that timed out started and ran until it was stopped, so it may have
+    changed files; its error result still clears the record (DR-070)."""
+    events = _between_two_failed_edits(
+        workspace, tool_call("run_command", command="sleep 5"), approve=True,
+        tool_overrides={"run_command": partial(run_command, timeout=0.3)},
+    )
+
+    (done,) = [e for e in events.of_type("tool_completed") if e.data["tool"] == "run_command"]
+    assert done.data["preview"].startswith("Error: command timed out")
+    assert _edits_run(events) == 2
+    assert not events.of_type("tool_call_repeated")
+
+
 def test_a_denied_write_leaves_the_failed_edit_refused(workspace):
     """A write the person denied at the approval prompt changed no file (#58)."""
     events = _between_two_failed_edits(

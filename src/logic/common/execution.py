@@ -33,7 +33,7 @@ from .approval import (
     denial_result,
 )
 from .events import Event, EventSink, NullEventSink
-from .tool import Tool
+from .tool import NothingStarted, Tool
 from .tool_output import DEFAULT_MAX_TOOL_OUTPUT_CHARS, BoundedToolOutput
 from .workspace import Workspace
 
@@ -49,7 +49,7 @@ _RESERVED_ARGUMENT_NAMES = frozenset({"workspace", "processes"})
 class ToolResult:
     """What one tool call produced, plus how it was handled."""
 
-    __slots__ = ("tool_name", "content", "approved", "executed", "artifact")
+    __slots__ = ("tool_name", "content", "approved", "executed", "started", "artifact")
 
     def __init__(
         self,
@@ -58,12 +58,17 @@ class ToolResult:
         *,
         approved: bool = True,
         executed: bool = True,
+        started: bool | None = None,
         artifact: str | None = None,
     ) -> None:
         self.tool_name = tool_name
         self.content = content
         self.approved = approved
+        #: Whether the executor called the handler.
         self.executed = executed
+        #: Whether the handler got as far as doing anything: false when it was
+        #: not called, or refused before starting (`NothingStarted`, #121).
+        self.started = executed if started is None else started
         self.artifact = artifact
 
 
@@ -153,6 +158,10 @@ class ToolExecutor:
         )
         started = time.monotonic()
         raw = self._invoke(tool, arguments)
+        # A handler that refused before doing anything says so by the type of
+        # its result (#121); from here on it is plain text.
+        did_start = not isinstance(raw, NothingStarted)
+        raw = str(raw)
         elapsed_ms = round((time.monotonic() - started) * 1000)
         content, artifact = self._output.apply(call.name, arguments, raw)
         self._emit(
@@ -169,7 +178,12 @@ class ToolExecutor:
             failed=content.lstrip().startswith("Error"),
             elapsed_ms=elapsed_ms,
         )
-        return ToolResult(call.name, content, artifact=artifact)
+        return ToolResult(
+            call.name,
+            content,
+            started=did_start,
+            artifact=artifact,
+        )
 
     # -- internals --------------------------------------------------------
 

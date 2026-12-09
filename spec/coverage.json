@@ -4,8 +4,8 @@
     "in_scope": 544,
     "by_status": {
       "out-of-scope": 89,
-      "proved": 458,
-      "refuted": 65,
+      "proved": 459,
+      "refuted": 64,
       "unmodelled": 21
     },
     "settled_pct": 96.1,
@@ -80,7 +80,7 @@
     "functions_mirrored": 242,
     "mirrors_diff_tested": 257,
     "mirrors_total": 444,
-    "lean_theorems": 513,
+    "lean_theorems": 512,
     "sorry_free": true
   },
   "by_dr": {
@@ -360,8 +360,8 @@
       "proved": 3
     },
     "DR-070": {
-      "proved": 6,
-      "refuted": 2
+      "proved": 7,
+      "refuted": 1
     },
     "DR-071": {
       "proved": 2,
@@ -8642,21 +8642,18 @@
       "id": "DR-070.c5",
       "dr": "DR-070",
       "kind": "safety",
-      "status": "refuted",
+      "status": "proved",
       "quote": "The record is cleared when any write succeeds and whenever a shell command runs, because either may change what the same write would now do. Reads and git queries do not clear it.",
       "python": [
         "logic.common.agent.BaseAgent._iterate",
-        "logic.common.agent._may_have_changed_files"
+        "logic.common.agent._may_have_changed_files",
+        "logic.common.execution.ToolExecutor.execute",
+        "logic.common.tools.shell.run_command"
       ],
       "proved_by": [
         "AutoSE.Tools.FailedWrite.record_cleared_only_by_what_can_change_files"
       ],
-      "refuted_by": [
-        {
-          "decl": "AutoSE.Tools.FailedWrite.refused_command_clears_record",
-          "issue": 121
-        }
-      ],
+      "refuted_by": [],
       "reason": ""
     },
     {

@@ -236,14 +236,13 @@ def test_a_failed_write_is_not_refused_after_a_background_command_changed_its_fi
     assert (tmp_path / "t.py").read_text() == "a = 2\n"
 
 
-@finding(13)
 @pytest.mark.parametrize("command", [{"command": "echo hi", "cwd": "nope"},
                                      {"command": "cat /etc/hostname"}])
 def test_a_command_refused_by_its_own_checks_does_not_clear_the_failed_write_record(tmp_path, command):
-    """DR-070.c5 — `AutoSE.Tools.FailedWrite.refused_command_clears_record`.
+    """DR-070.c5, fixed by nitheesh-me/autose#121 — `AutoSE.Tools.FailedWrite.record_cleared_only_by_what_can_change_files`.
 
     `run_command` refuses a missing `cwd` and a path outside the workspace before running
-    anything. The record is still cleared, and the same failing edit runs a second time.
+    anything. The record stands, and the same failing edit is refused, not run again.
     """
     (tmp_path / "t.py").write_text("a\n")
     bad = calls(tool_call("edit_file", path="t.py", edits=[{"old_str": "zzz", "new_str": "y"}]))

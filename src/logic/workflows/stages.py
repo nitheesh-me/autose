@@ -19,7 +19,7 @@ from functools import partial
 
 from ..common.agent import BaseAgent
 from ..common.processes import ProcessManager
-from ..common.tool import ToolHandler
+from ..common.tool import NothingStarted, ToolHandler
 from ..common.tools import BACKGROUND_TOOL_NAMES, READ_ONLY_TOOL_NAMES, catalog_subset
 from ..common.tools.background import process_output as _process_output
 from ..common.tools.background import stop_process as _stop_process
@@ -203,7 +203,7 @@ def _reading_shell(run: ToolHandler, stage: str) -> ToolHandler:
     def guarded(command: str = "", *args, **kwargs) -> str:
         found = changes_files(command)
         if found:
-            return f"Refused: {stage} does not change files ({found}). {where}"
+            return NothingStarted(f"Refused: {stage} does not change files ({found}). {where}")
         return run(command, *args, **kwargs)
 
     return guarded

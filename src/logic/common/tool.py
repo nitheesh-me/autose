@@ -15,12 +15,24 @@ from copy import deepcopy
 from dataclasses import dataclass, field, replace
 from typing import Any
 
-__all__ = ["Tool", "ToolHandler", "clone_tools", "tools_schema"]
+__all__ = ["NothingStarted", "Tool", "ToolHandler", "clone_tools", "tools_schema"]
 
 #: A tool handler receives the model-supplied arguments as keyword arguments,
 #: plus a ``workspace`` keyword injected by the executor, and returns the text
 #: the model will see as the tool result.
 ToolHandler = Callable[..., str]
+
+
+class NothingStarted(str):
+    """A tool result from a handler that refused before starting anything.
+
+    It reads as the plain text it holds, so the model and every caller see no
+    difference. The executor reads its type: `run_command` returns one when its
+    own checks refuse a command (a missing `cwd`, a path outside the
+    workspace), and the agent loop then knows no command ran (DR-070, #121).
+    """
+
+    __slots__ = ()
 
 
 @dataclass

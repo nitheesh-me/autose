@@ -240,13 +240,14 @@ def _may_have_changed_files(call: ToolCall, result: ToolResult) -> bool:
     """Whether a call that is neither a read nor a write may have changed files.
 
     Only then is the failed-write record cleared (DR-070, #58). A shell command
-    that ran may have; so may a background one, which keeps running while it
-    is read or stopped (DR-062). A call that did not run (denied, an unknown
-    tool, unparseable arguments), a web call, and a background call that found
-    no process changed nothing. A `run_command` that ran counts even when its
+    that started may have; so may a background one, which keeps running while
+    it is read or stopped (DR-062). A call that did not run (denied, an unknown
+    tool, unparseable arguments), a `run_command` its own checks refused before
+    starting anything (#121), a web call, and a background call that found no
+    process changed nothing. A `run_command` that started counts even when its
     result is an error: a command that timed out ran until it was stopped.
     """
-    if not result.executed:
+    if not (result.executed and result.started):
         return False
     if call.name == "run_command":
         return True

@@ -18,6 +18,7 @@ import time
 from pathlib import Path
 
 from ..processes import BackgroundProcess, ProcessError, ProcessManager
+from ..tool import NothingStarted
 from ..workspace import Workspace
 
 __all__ = [
@@ -83,9 +84,9 @@ def start_in_background(
     try:
         process = processes.start(command, cwd=cwd, shown_cwd=shown_cwd)
     except ProcessError as exc:
-        return f"Error: {exc}"
+        return NothingStarted(f"Error: {exc}")
     except OSError as exc:
-        return f"Error: could not start the command: {exc}"
+        return NothingStarted(f"Error: could not start the command: {exc}")
     exited = process.wait(settle)
     seen = process.tail(_FIRST_LOOK_LINES)
     process.shown_lines = process.line_count

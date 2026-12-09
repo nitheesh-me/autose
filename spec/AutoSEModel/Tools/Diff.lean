@@ -94,7 +94,7 @@ def gitRequest (j : Json) : Except String Json := do
 
 /-- A scripted run of one call per round, for the DR-070 guard: `badA`/`badB` (an `edit_file`
 that fails), `write` (a `write_file` of fresh content), `read` (`read_file` of one file),
-`cmd` (an approved `run_command`), `deny` (a `run_command` the person denies), `denyw` (a
+`cmd` (an approved `run_command`), `refusedcmd` (a `run_command` its own checks refuse), `deny` (a `run_command` the person denies), `denyw` (a
 `write_file` the person denies), `unknown` (a tool name that does not exist), `fetch` (a
 `fetch_url` that runs and is refused), `fetchok` (a `fetch_url` that returns a page), `wait` (`process_output` with no process id) and `stopu`
 (`stop_process` of an unknown id). `background` says what the run's process manager holds:
@@ -129,6 +129,9 @@ def failedWrites (j : Json) : Except String Json := do
       | "unknown" => pure { kind := .other, tool := "delete_file",
                             key := some ("delete_file", "u"),
                             result := "Error: unknown tool 'delete_file'", executed := false }
+      | "refusedcmd" => pure { kind := .other, tool := "run_command",
+                               key := some ("run_command", "r"), started := false,
+                               result := "Error: working directory not found: nope" }
       | "fetch" => pure { kind := .other, tool := "fetch_url", key := some ("fetch_url", "f"),
                           result := "Error: refused" }
       | "fetchok" => pure { kind := .other, tool := "fetch_url",

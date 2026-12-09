@@ -112,3 +112,27 @@ def test_approval_is_requested_before_the_tool_is_dispatched(workspace):
     ).execute(tool_call("run_command", command="echo x"))
     types = [event.type for event in events.events]
     assert types.index("approval_requested") < types.index("tool_called")
+
+
+def test_a_handler_that_started_nothing_is_marked_so(workspace):
+    """`run_command` refusing a missing `cwd` started nothing (#121); a command that
+    ran and failed did start. Both read as plain text to the model."""
+    executor = _executor(workspace, names=("run_command",),
+                         approval_gate=RecordingApprovalGate(default=True))
+
+    refused = executor.execute(tool_call("run_command", command="echo hi", cwd="nope"))
+    failed = executor.execute(tool_call("run_command", command="exit 3"))
+
+    assert refused.content == "Error: working directory not found: nope"
+    assert type(refused.content) is str
+    assert (refused.executed, refused.started) == (True, False)
+    assert (failed.executed, failed.started) == (True, True)
+
+
+def test_a_call_that_was_not_executed_did_not_start(workspace):
+    executor = _executor(workspace, names=("run_command",),
+                         approval_gate=RecordingApprovalGate(default=False))
+
+    denied = executor.execute(tool_call("run_command", command="echo hi"))
+
+    assert (denied.executed, denied.started) == (False, False)
