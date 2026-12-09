@@ -1,9 +1,9 @@
 {
   "summary": {
-    "claims": 628,
+    "claims": 632,
     "in_scope": 540,
     "by_status": {
-      "out-of-scope": 88,
+      "out-of-scope": 92,
       "proved": 458,
       "refuted": 61,
       "unmodelled": 21
@@ -76,7 +76,7 @@
       "tui.headless",
       "tui.interrupt"
     ],
-    "functions_in_modelled_modules": 612,
+    "functions_in_modelled_modules": 613,
     "functions_mirrored": 242,
     "mirrors_diff_tested": 256,
     "mirrors_total": 443,
@@ -266,7 +266,7 @@
     },
     "DR-045": {
       "proved": 12,
-      "out-of-scope": 3
+      "out-of-scope": 7
     },
     "DR-047": {
       "proved": 15,
@@ -5561,6 +5561,66 @@
       "proved_by": [],
       "refuted_by": [],
       "reason": "Message text: DR-030's `_cancellation_message`, which the model does not render; tested in tests/test_staged_workflow.py."
+    },
+    {
+      "id": "DR-045.c16",
+      "dr": "DR-045",
+      "kind": "safety",
+      "status": "out-of-scope",
+      "quote": "How to review or revert them is said in the words of the Adapter that shows the message.",
+      "python": [
+        "logic.workflows.staged._cancellation_message",
+        "logic.workflows.staged.StagedWorkflow._check_cancelled",
+        "logic.workflows.base.WorkflowRequest",
+        "logic.session.Session.review_changes_with",
+        "logic.session.Session._run",
+        "gui.bridge.SessionBridge._open_session"
+      ],
+      "proved_by": [],
+      "refuted_by": [],
+      "reason": "Message text and Adapter wiring: `_cancellation_message` appends `WorkflowRequest.review_changes`, which the bridge sets to the dashboard's controls; tested in tests/test_session.py, tests/test_staged_workflow.py, tests/test_gui.py and tests/model/test_findings_dashboard.py."
+    },
+    {
+      "id": "DR-045.c17",
+      "dr": "DR-045",
+      "kind": "safety",
+      "status": "out-of-scope",
+      "quote": "The terminal names `/diff` and `/undo` (DR-024).",
+      "python": [
+        "logic.workflows.base.WorkflowRequest",
+        "logic.session.Session._run",
+        "logic.workflows.staged._cancellation_message"
+      ],
+      "proved_by": [],
+      "refuted_by": [],
+      "reason": "Message text: the default `TERMINAL_REVIEW_CHANGES`, which the terminal and the JSON adapter keep; tested in tests/test_session.py and tests/test_staged_workflow.py."
+    },
+    {
+      "id": "DR-045.c18",
+      "dr": "DR-045",
+      "kind": "safety",
+      "status": "out-of-scope",
+      "quote": "The dashboard has no slash commands, so it names its own controls: \"See the diff\" on the run card, and \"Undo these changes\" in the diff it opens.",
+      "python": [
+        "gui.bridge.SessionBridge._open_session",
+        "logic.session.Session.review_changes_with"
+      ],
+      "proved_by": [],
+      "refuted_by": [],
+      "reason": "Browser labels and message text: the bridge's `DASHBOARD_REVIEW_CHANGES` against gui/static (index.html, app.js, diff.js); tested in tests/test_gui.py and tests/model/test_findings_dashboard.py."
+    },
+    {
+      "id": "DR-045.c19",
+      "dr": "DR-045",
+      "kind": "ux",
+      "status": "out-of-scope",
+      "quote": "It does not name the sidebar's Changes button, whose label is hidden on a narrow screen.",
+      "python": [
+        "gui.bridge.SessionBridge._open_session"
+      ],
+      "proved_by": [],
+      "refuted_by": [],
+      "reason": "Browser layout: `.sb-label` is hidden at max-width 760px in gui/static/app.css, and the bridge's `DASHBOARD_REVIEW_CHANGES` does not name the button; tested in tests/test_gui.py."
     },
     {
       "id": "DR-047.c1",
@@ -13232,6 +13292,11 @@
       "lean": [
         "AutoSE.Providers.Session.returnToRecorded"
       ]
+    },
+    {
+      "python": "logic.session.Session.review_changes_with",
+      "status": "untouched",
+      "lean": []
     },
     {
       "python": "logic.session.Session.review_plans_with",

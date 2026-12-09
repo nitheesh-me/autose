@@ -141,8 +141,16 @@ python = ["logic.workflows.base.WorkflowRequest", "logic.session.Session._run", 
 
 [[claim]]
 id = "DR-045.c18"
-quote = "The dashboard has no slash commands, so it names its own controls: \"See the diff\" on the run card or the Changes button, and \"Undo these changes\" in the diff they open."
+quote = "The dashboard has no slash commands, so it names its own controls: \"See the diff\" on the run card, and \"Undo these changes\" in the diff it opens."
 kind = "safety"
 scope = "out-of-scope"
 reason = "Browser labels and message text: the bridge's `DASHBOARD_REVIEW_CHANGES` against gui/static (index.html, app.js, diff.js); tested in tests/test_gui.py and tests/model/test_findings_dashboard.py."
 python = ["gui.bridge.SessionBridge._open_session", "logic.session.Session.review_changes_with"]
+
+[[claim]]
+id = "DR-045.c19"
+quote = "It does not name the sidebar's Changes button, whose label is hidden on a narrow screen."
+kind = "ux"
+scope = "out-of-scope"
+reason = "Browser layout: `.sb-label` is hidden at max-width 760px in gui/static/app.css, and the bridge's `DASHBOARD_REVIEW_CHANGES` does not name the button; tested in tests/test_gui.py."
+python = ["gui.bridge.SessionBridge._open_session"]
