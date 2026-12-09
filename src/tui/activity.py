@@ -91,6 +91,11 @@ def _clip_at_word(text: str, width: int) -> str:
     return cut.rstrip(" ,;:") + "…"
 
 
+#: The widest the reason row gets, below the loop's 240-character cap on
+#: the message, so a message it cut is always cut again here, at a word.
+_REASON_ROW_MAX = 200
+
+
 #: How much type-ahead is carried into the next prompt. A bound, not a limit
 #: anyone will meet: past this the user is not typing a request into the dark.
 _MAX_TYPED = 4096
@@ -434,7 +439,10 @@ class ActivityIndicator:
         if not why:
             why = " ".join(event.message.split())
         if why:
-            width = max(8, self._console.width - 1)
+            # At most 200 cells: the loop caps the message at 240 characters
+            # (`BaseAgent._iterate`), and a cap that fell inside a word must
+            # not reach the screen as it is on a very wide terminal.
+            width = max(8, min(self._console.width - 1, _REASON_ROW_MAX))
             line = Text(f"    {_clip_at_word(why, width - 4)}", style=THEME.muted)
             self._print_above(line)
         self._round_text = False

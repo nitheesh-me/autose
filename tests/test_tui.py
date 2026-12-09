@@ -1698,3 +1698,21 @@ def test_a_turn_that_ends_on_a_discarded_reply_shows_the_answer_again(tmp_path):
     after = out[notice:]
     assert "the reply marked as discarded above is not part of the answer; the answer is:" in after
     assert "Let me look at VERSION first." in after
+
+
+def test_a_message_the_loop_capped_is_cut_at_a_word_on_a_wide_terminal():
+    """#112 review: the loop caps the message at 240 characters, which can fall inside a
+    word. On a terminal wider than that the row is still at most 200 cells, so the text is
+    cut again here, at a word, with "…"."""
+    console = Console(file=io.StringIO(), width=260, force_terminal=False, color_system=None)
+    indicator = ActivityIndicator(console)
+    indicator.start()
+    error = ("the runtime could not understand at all what the model wrote " * 5)[:240]
+    assert not error.endswith(" ")
+    indicator.emit(Event("tool_call_malformed", error, {"attempt": 1}))
+    lines = console.file.getvalue().splitlines()
+    notice = next(i for i, line in enumerate(lines) if "discarded" in line)
+    row = lines[notice + 1].strip()
+    assert row.endswith("…")
+    kept = row[:-1]
+    assert error.startswith(kept) and error[len(kept)] == " "
