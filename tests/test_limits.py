@@ -1671,8 +1671,8 @@ def test_a_run_command_with_arguments_of_the_wrong_type_leaves_the_failed_edit_r
 @pytest.mark.parametrize(
     "arguments",
     [{"command": "echo hi\x00x"}, {"command": "echo hi", "cwd": "a\x00b"},
-     {"command": "echo hi", "cwd": "a" * 5000}],
-    ids=["nul-in-command", "nul-in-cwd", "cwd-too-long"],
+     {"command": "echo hi", "cwd": "a" * 5000}, {"command": "echo hi \ud800"}],
+    ids=["nul-in-command", "nul-in-cwd", "cwd-too-long", "lone-surrogate"],
 )
 def test_a_run_command_that_failed_before_starting_leaves_the_failed_edit_refused(
     workspace, arguments

@@ -188,10 +188,12 @@ def run_command(
             "an evaluation script) must run in the background: run it again "
             "with background=true, then wait for its result with process_output."
         )
-    except OSError as exc:
-        # The OS would not start the shell (Popen's fork and exec). Anything
-        # else raised here may come after the process started (a timeout
-        # `communicate` cannot use), so it is left to count as started.
+    except (OSError, UnicodeEncodeError) as exc:
+        # Raised before the shell starts: the OS would not fork or exec it, or
+        # the command does not encode (a lone surrogate). `communicate` reads
+        # with errors="replace" and stdin is closed, so neither comes after.
+        # Any other error here, such as a timeout `communicate` cannot use,
+        # may come after the shell started, so it counts as started.
         return NothingStarted(f"Error: could not run command: {exc}")
 
     parts: list[str] = []
