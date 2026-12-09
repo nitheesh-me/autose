@@ -154,3 +154,11 @@ kind = "ux"
 scope = "out-of-scope"
 reason = "Browser layout: `.sb-label` is hidden at max-width 760px in gui/static/app.css, and the bridge's `DASHBOARD_REVIEW_CHANGES` does not name the button; tested in tests/test_gui.py."
 python = ["gui.bridge.SessionBridge._open_session"]
+
+[[claim]]
+id = "DR-045.c20"
+quote = "A stop's message keeps the words of the Adapter it ran under, even when another Adapter shows the stored run later, and the JSON adapter keeps the terminal's words."
+kind = "ux"
+scope = "out-of-scope"
+reason = "Message text stored with the turn (DR-026) and the default `TERMINAL_REVIEW_CHANGES`; tested in tests/test_session.py and tests/test_staged_workflow.py."
+python = ["logic.workflows.base.WorkflowRequest", "logic.session.Session._run"]
