@@ -36,7 +36,7 @@ Already-known findings modelled here without a new report: DR-007.c3 (overlappin
 ## Tools-2: a denied command (or an unknown tool) clears the failed-write record
 
 **Fixed by nitheesh-me/autose#58.** The loop now clears `failed_writes` only for a call that may
-have changed files (`_may_have_changed_files`): a `run_command` that ran, or `process_output` /
+have changed files (`_may_have_changed_files`): a `run_command` that started (#121), or `process_output` /
 `stop_process` that ran and found a background command (DR-062), and a write that ran and did not
 fail. A denied command or write, an unknown tool name, `fetch_url`, `web_search`, and a background
 call that found no process leave the record as it was. Lean proves DR-070.c5

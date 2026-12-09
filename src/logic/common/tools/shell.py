@@ -111,6 +111,13 @@ def run_command(
     refused: run to completion, it would hang until the timeout and then be
     left running with nobody able to see or stop it.
     """
+    if not isinstance(command, str) or not isinstance(cwd, str):
+        # Checked before anything starts, so the agent loop knows none did
+        # (DR-070, #121); a `null` cwd is a common slip.
+        return NothingStarted(
+            "Error: invalid arguments for tool 'run_command': command and cwd "
+            "must be text (leave cwd out to run in the workspace root)."
+        )
     limit = duration_limit(timeout)
     asked = own_timeout(command)
     if limit is not None and asked is not None and asked > limit:

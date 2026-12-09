@@ -1624,6 +1624,30 @@ def test_a_run_command_with_arguments_that_do_not_fit_leaves_the_failed_edit_ref
     assert [e.data["count"] for e in events.of_type("tool_call_repeated")] == [2]
 
 
+@pytest.mark.parametrize("stage", ["plain", "read-only"])
+@pytest.mark.parametrize(
+    "arguments",
+    [{"command": "echo hi", "cwd": None}, {"command": None}, {"command": 123}],
+    ids=["null-cwd", "null-command", "number-command"],
+)
+def test_a_run_command_with_arguments_of_the_wrong_type_leaves_the_failed_edit_refused(
+    workspace, stage, arguments
+):
+    """Names that fit but values that are not text: refused before anything starts (#121)."""
+    overrides = (
+        {"run_command": _reading_shell(run_command, "Plan")} if stage == "read-only" else {}
+    )
+    events = _between_two_failed_edits(
+        workspace, tool_call("run_command", **arguments), approve=True,
+        tool_overrides=overrides,
+    )
+
+    (done,) = [e for e in events.of_type("tool_completed") if e.data["tool"] == "run_command"]
+    assert done.data["preview"].startswith("Error: invalid arguments for tool 'run_command'")
+    assert _edits_run(events) == 1
+    assert [e.data["count"] for e in events.of_type("tool_call_repeated")] == [2]
+
+
 def test_a_writing_command_a_read_only_stage_refused_leaves_the_failed_edit_refused(
     workspace,
 ):

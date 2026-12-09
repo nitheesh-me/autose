@@ -201,7 +201,8 @@ def _reading_shell(run: ToolHandler, stage: str) -> ToolHandler:
     )
 
     def guarded(command: str = "", *args, **kwargs) -> str:
-        found = changes_files(command)
+        # Text only: anything else is for `run_command` to refuse (#121).
+        found = changes_files(command) if isinstance(command, str) else None
         if found:
             return NothingStarted(f"Refused: {stage} does not change files ({found}). {where}")
         return run(command, *args, **kwargs)
