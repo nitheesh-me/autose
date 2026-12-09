@@ -363,8 +363,10 @@ theorem background_change_unseen :
     second.ran = false ∧ failedAt ≠ now ∧ (onCall second.record (failing k)).stop = true := by
   decide +kernel
 
-/-- The loop as it was before #121: it could not tell a `run_command` its own checks refused
-from one that started, and treated every one the handler returned from as started. -/
+/-- The loop of this PR without the `started` flag, that is, with #58 fixed and #121 not: it
+could not tell a `run_command` its own checks refused from one that started, and treated every
+one the handler returned from as started. (On the witness below it agrees with `onCallBefore`,
+the loop on `verified-se` before both fixes.) -/
 def onCallBefore121 (r : Record) (c : Call) : After := onCall r { c with started := true }
 
 /-- The witness #121 was filed with. Before the fix, a `run_command` its own checks refused (a

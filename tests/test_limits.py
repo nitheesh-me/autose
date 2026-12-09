@@ -49,6 +49,7 @@ from logic.tuning import TierBounds, Tuning
 from logic.workflows.base import WorkflowRequest
 from logic.workflows.craft import CraftWorkflow
 from logic.workflows.staged import DEFAULT_BOUNDS
+from logic.workflows.stages import _reading_shell
 from tests.support.fakes import (
     RecordingApprovalGate,
     ScriptedChatModel,
@@ -1591,3 +1592,58 @@ def test_a_stage_that_must_change_files_is_told_when_it_has_not(workspace):
     result = agent.run("implement it")
     assert result.content == "implemented"
     assert (workspace.root / "a.txt").read_text(encoding="utf-8") == "x"
+
+
+def test_a_run_command_with_arguments_that_do_not_fit_leaves_the_failed_edit_refused(
+    workspace,
+):
+    """`cmd` for `command`: the handler was never entered, so nothing started (#121)."""
+    events = _between_two_failed_edits(
+        workspace, tool_call("run_command", cmd="echo old > t.py"), approve=True
+    )
+
+    (done,) = [e for e in events.of_type("tool_completed") if e.data["tool"] == "run_command"]
+    assert done.data["preview"].startswith("Error: invalid arguments for tool 'run_command'")
+    assert _edits_run(events) == 1
+    assert [e.data["count"] for e in events.of_type("tool_call_repeated")] == [2]
+
+
+def test_a_writing_command_a_read_only_stage_refused_leaves_the_failed_edit_refused(
+    workspace,
+):
+    """The read-only stages' shell refuses a command that writes before running it."""
+    events = _between_two_failed_edits(
+        workspace, tool_call("run_command", command="echo old > t.py"), approve=True,
+        tool_overrides={"run_command": _reading_shell(run_command, "Plan")},
+    )
+
+    (done,) = [e for e in events.of_type("tool_completed") if e.data["tool"] == "run_command"]
+    assert done.data["preview"].startswith("Refused: Plan does not change files")
+    assert _edits_run(events) == 1
+
+
+def test_a_background_command_with_no_process_manager_leaves_the_failed_edit_refused(
+    workspace,
+):
+    events = _between_two_failed_edits(
+        workspace, tool_call("run_command", command="sleep 1 &"), approve=True
+    )
+
+    (done,) = [e for e in events.of_type("tool_completed") if e.data["tool"] == "run_command"]
+    assert done.data["preview"].startswith("Error: this run cannot keep a command running")
+    assert _edits_run(events) == 1
+
+
+def test_a_background_command_the_manager_could_not_start_leaves_the_failed_edit_refused(
+    workspace, manager
+):
+    manager.stop_all()
+    events = _between_two_failed_edits(
+        workspace, tool_call("run_command", command="sleep 1", background=True),
+        approve=True, tool_overrides=_background_overrides(manager),
+    )
+
+    (done,) = [e for e in events.of_type("tool_completed") if e.data["tool"] == "run_command"]
+    assert done.data["preview"].startswith("Error:")
+    assert not manager.running()
+    assert _edits_run(events) == 1

@@ -136,3 +136,26 @@ def test_a_call_that_was_not_executed_did_not_start(workspace):
     denied = executor.execute(tool_call("run_command", command="echo hi"))
 
     assert (denied.executed, denied.started) == (False, False)
+
+
+def test_arguments_that_do_not_fit_the_handler_started_nothing(workspace):
+    """A misnamed argument never reaches the handler (#121); a `TypeError` raised
+    inside the handler comes from a call that did start."""
+
+    def breaks_inside(*, workspace) -> str:
+        raise TypeError("inside")
+
+    executor = ToolExecutor(
+        {"breaks": Tool("breaks", "d", {}, [], breaks_inside)}, workspace=workspace
+    )
+    misnamed = _executor(workspace, names=("run_command",),
+                         approval_gate=RecordingApprovalGate(default=True))
+
+    unfit = misnamed.execute(tool_call("run_command", cmd="echo hi"))
+    inside = executor.execute(tool_call("breaks"))
+
+    assert unfit.content.startswith("Error: invalid arguments for tool 'run_command'")
+    assert (unfit.executed, unfit.started) == (True, False)
+    assert inside.content == "Error: invalid arguments for tool 'breaks': inside"
+    assert (inside.executed, inside.started) == (True, True)
+

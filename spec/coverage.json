@@ -8648,6 +8648,7 @@
         "logic.common.agent.BaseAgent._iterate",
         "logic.common.agent._may_have_changed_files",
         "logic.common.execution.ToolExecutor.execute",
+        "logic.common.execution.ToolExecutor._invoke",
         "logic.common.tools.shell.run_command"
       ],
       "proved_by": [
