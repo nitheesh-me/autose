@@ -228,9 +228,10 @@ Lean proves which message a stop gives, not its text. The record below is as fou
 Found with the first cluster (`AutoSE.Staged`), before these Pipeline-<n> entries; recorded here
 when it was fixed.
 
-**Fixed by nitheesh-me/autose#7.** The route stays: DR-068 now says that a pass that left every
-unmet requirement `Unverified` checked nothing, whatever its verdict line says (DR-068.c5), since
-the line cannot tell a defect it found from a note that it did not check. `derive_verdict` keeps
+**Fixed by nitheesh-me/autose#7.** The route stays: DR-068 now says that a pass that left
+something unmet, and every unmet requirement `Unverified`, checked nothing, whatever its verdict
+line says (DR-068.c5), since the line cannot tell a defect it found from a note that it did not
+check. `derive_verdict` keeps
 what an explicit `FAIL` said in `Verdict.reason`, and `staged._recheck` passes it to the pass run
 again (DR-068.c6). Lean proves DR-068.c2 (`AutoSE.Staged.failing_pass_sent_back`), c5
 (`checked_nothing_from_ledger`) and c6 (`recheck_told_reason`); the old witness

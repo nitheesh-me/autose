@@ -8611,7 +8611,7 @@
       "dr": "DR-068",
       "kind": "safety",
       "status": "proved",
-      "quote": "A pass that checked nothing is one that left every unmet requirement `Unverified`, whatever its verdict line says.",
+      "quote": "A pass that checked nothing is one that left at least one requirement unmet, and every unmet requirement `Unverified`, whatever its verdict line says.",
       "python": [
         "logic.workflows.verdict.derive_verdict"
       ],

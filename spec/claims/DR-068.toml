@@ -37,7 +37,7 @@ python = ["logic.workflows.staged.StagedWorkflow.stream", "logic.workflows.stage
 
 [[claim]]
 id = "DR-068.c5"
-quote = "A pass that checked nothing is one that left every unmet requirement `Unverified`, whatever its verdict line says."
+quote = "A pass that checked nothing is one that left at least one requirement unmet, and every unmet requirement `Unverified`, whatever its verdict line says."
 kind = "safety"
 scope = "model"
 reason = ""

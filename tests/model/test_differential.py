@@ -112,8 +112,9 @@ def test_recheck(model, ledger, line, available):
     expected = ("The previous validation pass stopped before it confirmed these requirements: "
                 + ", ".join(feedback["recheck_ids"]) + ". Run a check for each of them first.")
     if feedback["reason"]:
-        expected += (' That pass also failed the work, saying: "' + " ".join(feedback["reason"])
-                     + '". Check that as well, and fail the round again if it holds.')
+        expected += (" That pass also failed the work, saying: " + " ".join(feedback["reason"])
+                     + " — if that describes a defect in the work, check whether it is still"
+                     " there, and fail the round again only if it is.")
     assert py.feedback == expected
 
 

@@ -258,8 +258,9 @@ def test_a_re_check_is_told_the_defect_an_explicit_fail_named(tmp_path):
     loopbacks = events.of_type("loopback")
     assert [event.data["target"] for event in loopbacks] == [VALIDATE, EXECUTE]
     assert loopbacks[0].data["feedback"] == (
-        RECHECK + ' That pass also failed the work, saying: "returns None on empty input". '
-        "Check that as well, and fail the round again if it holds."
+        RECHECK + " That pass also failed the work, saying: returns None on empty input — "
+        "if that describes a defect in the work, check whether it is still there, and "
+        "fail the round again only if it is."
     )
     # The second Validate pass (the fourth call) is the one told it.
     assert "returns None on empty input" in str(model.requests[3]["messages"])

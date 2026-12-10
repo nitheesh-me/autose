@@ -246,8 +246,8 @@ theorem failing_pass_sent_back (st : List Stage) (b : Bounds) (o : Obs) (os : Li
     Bool.false_eq_true, beq_self_eq_true]
   cases o.judged.uncheckedOnly <;> cases s.rechecked <;> simp
 
-/-- DR-068.c5: whether a pass checked nothing depends on the ledger alone: something is unmet
-and every unmet requirement is `Unverified`. The verdict line, `FAIL` with a reason included,
+/-- DR-068.c5: whether a pass checked nothing depends on the ledger alone: at least one
+requirement is unmet, and every unmet requirement is `Unverified`. The verdict line, `FAIL` with a reason included,
 does not change it. -/
 @[dr_claim "DR-068.c5"]
 theorem checked_nothing_from_ledger (line : Option (Bool × List Word)) (rs : List Req)
