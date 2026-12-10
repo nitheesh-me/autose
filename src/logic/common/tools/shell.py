@@ -40,6 +40,7 @@ from ...errors import WorkspaceEscapeError
 from ...limits import describe_limit, duration_limit
 from ..environment import child_environment
 from ..processes import ProcessManager, background_form
+from ..tool import NothingStarted
 from ..workspace import Workspace
 from .background import start_in_background
 from .invisible import invisible_note
@@ -110,29 +111,48 @@ def run_command(
     refused: run to completion, it would hang until the timeout and then be
     left running with nobody able to see or stop it.
     """
-    limit = duration_limit(timeout)
-    asked = own_timeout(command)
-    if limit is not None and asked is not None and asked > limit:
-        # A little past its own limit, so `timeout` ends it and reports.
-        limit = min(asked + 5, COMMAND_MAX_TIMEOUT_SECONDS)
-    moved = ""
+    if not isinstance(command, str) or not isinstance(cwd, str):
+        # Checked before anything starts, so the agent loop knows none did
+        # (DR-070, #121); a `null` cwd is a common slip.
+        return NothingStarted(
+            "Error: invalid arguments for tool 'run_command': command and cwd "
+            "must be text (leave cwd out to run in the workspace root)."
+        )
+    if "\x00" in command:
+        # `subprocess` would refuse it before starting the shell; say so here,
+        # where nothing has started (#121).
+        return NothingStarted("Error: could not run command: embedded null byte")
+    # Anything raised before a process starts (a path too long, holding a NUL
+    # byte, or in a symlink loop) is a refusal too: nothing ran (#121).
     try:
-        resolved_cwd = workspace.resolve(cwd)
-    except WorkspaceEscapeError as exc:
-        if not _misremembered_root(cwd, workspace.root):
-            return f"Error: {exc}"
-        resolved_cwd = workspace.root
-        moved = f"(Ran in the workspace root: {cwd} is not a path here; leave cwd out.)\n"
-    refusal = refuse_escaping_command(command, root=workspace.root, cwd=resolved_cwd)
-    if refusal:
-        return refusal
-    if not resolved_cwd.is_dir():
-        return f"Error: working directory not found: {cwd}"
+        limit = duration_limit(timeout)
+        asked = own_timeout(command)
+        if limit is not None and asked is not None and asked > limit:
+            # A little past its own limit, so `timeout` ends it and reports.
+            limit = min(asked + 5, COMMAND_MAX_TIMEOUT_SECONDS)
+        moved = ""
+        try:
+            resolved_cwd = workspace.resolve(cwd)
+        except WorkspaceEscapeError as exc:
+            if not _misremembered_root(cwd, workspace.root):
+                return NothingStarted(f"Error: {exc}")
+            resolved_cwd = workspace.root
+            moved = f"(Ran in the workspace root: {cwd} is not a path here; leave cwd out.)\n"
+        refusal = refuse_escaping_command(command, root=workspace.root, cwd=resolved_cwd)
+        # Refusals before anything starts say so by their type, so the agent loop
+        # knows no command ran (DR-070, #121).
+        if refusal:
+            return NothingStarted(refusal)
+        if not resolved_cwd.is_dir():
+            return NothingStarted(f"Error: working directory not found: {cwd}")
+    except (OSError, ValueError, RuntimeError) as exc:
+        # RuntimeError: a symlink loop in `cwd`, as Python 3.11 and 3.12 report it.
+        return NothingStarted(f"Error: tool 'run_command' failed: {exc}")
 
     kept_running = background_form(command)
     if kept_running is not None or _wanted(background):
         if processes is None:
-            return (
+            return NothingStarted(
                 "Error: this run cannot keep a command running in the background. "
                 "Run it without the trailing '&' so it finishes on its own."
             )
@@ -169,8 +189,13 @@ def run_command(
             "an evaluation script) must run in the background: run it again "
             "with background=true, then wait for its result with process_output."
         )
-    except OSError as exc:
-        return f"Error: could not run command: {exc}"
+    except (OSError, UnicodeEncodeError) as exc:
+        # Raised before the shell starts: the OS would not fork or exec it, or
+        # the command does not encode (a lone surrogate). `communicate` reads
+        # with errors="replace" and stdin is closed, so neither comes after.
+        # Any other error here, such as a timeout `communicate` cannot use,
+        # may come after the shell started, so it counts as started.
+        return NothingStarted(f"Error: could not run command: {exc}")
 
     parts: list[str] = []
     if completed.stdout:

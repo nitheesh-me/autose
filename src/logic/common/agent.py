@@ -32,13 +32,13 @@ from .approval import ApprovalGate, ApprovalPolicy
 from .cancel import CancelToken
 from .context import ContextBudget, ContextMetrics
 from .events import Event, EventSink, NullEventSink
-from .execution import ToolExecutor
+from .execution import ToolExecutor, ToolResult
 from .memory import AgentMemory
 from .tool import Tool, ToolHandler, clone_tools, tools_schema
 from .tool_output import BoundedToolOutput, FileToolOutputStore
 from .toolcalls import parse_text_tool_call
-from .tools import READ_ONLY_TOOL_NAMES
-from .tools.background import STILL_WORKING
+from .tools import BACKGROUND_TOOL_NAMES, READ_ONLY_TOOL_NAMES
+from .tools.background import NO_BACKGROUND_PROCESSES, STILL_WORKING
 from .workspace import Workspace
 
 __all__ = ["AgentResult", "AgentStream", "BaseAgent", "DEFAULT_MAX_TOOL_ROUNDS"]
@@ -234,6 +234,29 @@ _REPEATED_CALL_NOTICE = (
 #: in between, and only the six-round stall guard ended it, about 1.5–2
 #: minutes later.
 _MAX_SENDS_OF_A_FAILED_WRITE = 3
+
+
+def _may_have_changed_files(call: ToolCall, result: ToolResult) -> bool:
+    """Whether a call that is neither a read nor a write may have changed files.
+
+    Only then is the failed-write record cleared (DR-070, #58). A shell command
+    that started may have; so may a background one, which keeps running while
+    it is read or stopped (DR-062). A call that did not run (denied, an unknown
+    tool, unparseable arguments), a `run_command` its own checks refused before
+    starting anything (#121), a web call, and a background call that found no
+    process changed nothing. A `run_command` that started counts even when its
+    result is an error: a command that timed out ran until it was stopped.
+    """
+    if not (result.executed and result.started):
+        return False
+    if call.name == "run_command":
+        return True
+    return (
+        call.name in BACKGROUND_TOOL_NAMES
+        and not _is_error_result(result.content)
+        and result.content != NO_BACKGROUND_PROCESSES
+    )
+
 
 _REPEATED_FAILED_WRITE_NOTICE = (
     "Refused: you already sent this exact {tool} call for {path} and it "
@@ -623,6 +646,9 @@ class BaseAgent:
                     stage=self.name,
                     round=round_number,
                     attempt=malformed_calls,
+                    # In words for the person; empty when the runtime's own
+                    # error is all there is (#110).
+                    reason=exc.reason,
                 )
                 continue
             usage = _add_usage(usage, completion.usage)
@@ -815,7 +841,8 @@ class BaseAgent:
                     memory.add_tool_result(call.id, result.content)
                     # A command may have changed the files a failed write
                     # targets, so the same write could now succeed.
-                    failed_writes.clear()
+                    if _may_have_changed_files(call, result):
+                        failed_writes.clear()
                     if self._is_new_evidence(
                         call, result.content, seen_results, copy_names
                     ):
@@ -872,7 +899,8 @@ class BaseAgent:
                             ),
                         )
                         changes_made += 1
-                        failed_writes.clear()
+                        if result.executed:
+                            failed_writes.clear()
                         continue
                     memory.add_tool_result(call.id, result.content)
                     if _is_error_result(result.content):
@@ -886,7 +914,12 @@ class BaseAgent:
                             progressed = True
                         continue
                     changes_made += 1
-                    failed_writes.clear()
+                    # A write the person denied changed no file, so the
+                    # failed writes it follows would fail the same way and
+                    # their record stands (#58). (The rest of this branch
+                    # still treats a denial as a write; that is outside #58.)
+                    if result.executed:
+                        failed_writes.clear()
                     # State may just have changed under whatever a read-only
                     # call returned earlier, so neither its repeat count nor
                     # its result is evidence of stalling any more.

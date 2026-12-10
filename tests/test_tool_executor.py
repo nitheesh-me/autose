@@ -7,6 +7,7 @@ from logic.common.execution import ToolExecutor
 from logic.common.tool import Tool, clone_tools
 from logic.common.tool_output import BoundedToolOutput, NullToolOutputStore
 from logic.common.tools import catalog_subset
+from logic.common.tools.shell import run_command
 from logic.inference.types import ToolCall
 from tests.support.fakes import RecordingApprovalGate, tool_call
 
@@ -112,3 +113,70 @@ def test_approval_is_requested_before_the_tool_is_dispatched(workspace):
     ).execute(tool_call("run_command", command="echo x"))
     types = [event.type for event in events.events]
     assert types.index("approval_requested") < types.index("tool_called")
+
+
+def test_a_handler_that_started_nothing_is_marked_so(workspace):
+    """`run_command` refusing a missing `cwd` started nothing (#121); a command that
+    ran and failed did start. Both read as plain text to the model."""
+    executor = _executor(workspace, names=("run_command",),
+                         approval_gate=RecordingApprovalGate(default=True))
+
+    refused = executor.execute(tool_call("run_command", command="echo hi", cwd="nope"))
+    failed = executor.execute(tool_call("run_command", command="exit 3"))
+
+    assert refused.content == "Error: working directory not found: nope"
+    assert type(refused.content) is str
+    assert (refused.executed, refused.started) == (True, False)
+    assert (failed.executed, failed.started) == (True, True)
+
+
+def test_a_call_that_was_not_executed_did_not_start(workspace):
+    executor = _executor(workspace, names=("run_command",),
+                         approval_gate=RecordingApprovalGate(default=False))
+
+    denied = executor.execute(tool_call("run_command", command="echo hi"))
+
+    assert (denied.executed, denied.started) == (False, False)
+
+
+def test_arguments_that_do_not_fit_the_handler_started_nothing(workspace):
+    """A misnamed argument never reaches the handler (#121); a `TypeError` raised
+    inside the handler comes from a call that did start."""
+
+    def breaks_inside(*, workspace) -> str:
+        raise TypeError("inside")
+
+    executor = ToolExecutor(
+        {"breaks": Tool("breaks", "d", {}, [], breaks_inside)}, workspace=workspace
+    )
+    misnamed = _executor(workspace, names=("run_command",),
+                         approval_gate=RecordingApprovalGate(default=True))
+
+    unfit = misnamed.execute(tool_call("run_command", cmd="echo hi"))
+    inside = executor.execute(tool_call("breaks"))
+
+    assert unfit.content.startswith("Error: invalid arguments for tool 'run_command'")
+    assert (unfit.executed, unfit.started) == (True, False)
+    assert inside.content == "Error: invalid arguments for tool 'breaks': inside"
+    assert (inside.executed, inside.started) == (True, True)
+
+
+def test_arguments_outside_the_schema_started_nothing_behind_a_wrapper(workspace):
+    """A stage's wrapper takes any keyword, so the signature alone cannot tell; the
+    tool's schema can (#121)."""
+
+    def wrapper(command: str = "", *args, **kwargs) -> str:
+        return run_command(command, *args, **kwargs)
+
+    (shell,) = clone_tools(catalog_subset("run_command")).values()
+    shell.fn = wrapper
+    executor = ToolExecutor({"run_command": shell}, workspace=workspace,
+                            approval_gate=RecordingApprovalGate(default=True))
+
+    unfit = executor.execute(tool_call("run_command", cmd="echo hi"))
+    fits = executor.execute(tool_call("run_command", command="echo hi"))
+
+    assert unfit.content.startswith("Error: invalid arguments for tool 'run_command'")
+    assert (unfit.executed, unfit.started) == (True, False)
+    assert (fits.executed, fits.started) == (True, True)
+

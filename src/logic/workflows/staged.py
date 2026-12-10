@@ -284,7 +284,7 @@ class StagedWorkflow:
         try:
             while index < len(self._stages):
                 self._check_time(clock, bounds, self._stages[index], loopbacks)
-                self._check_cancelled(request.cancel, self._stages[index], memory)
+                self._check_cancelled(request, self._stages[index], memory)
                 stage = STAGES[self._stages[index]]
                 last_stage = stage.name
 
@@ -368,7 +368,7 @@ class StagedWorkflow:
             # a call that does not look at the cancel token (the forced
             # answer, a format repair, the end of a streamed reply), still
             # makes this a stopped run (DR-030).
-            self._check_cancelled(request.cancel, last_stage, memory)
+            self._check_cancelled(request, last_stage, memory)
             answer = self._final_answer(memory)
             emit.workflow_finished("completed", clock.elapsed)
             yield answer
@@ -478,7 +478,7 @@ class StagedWorkflow:
                 raise RunCancelled(
                     # After a loopback Execute has already run: say what was
                     # kept and changed, as any other stop does (DR-030, #37).
-                    _cancellation_message(PLAN, memory, reason)
+                    _cancellation_message(PLAN, memory, reason, request.review_words())
                     + (
                         " Files a shell command changed are not listed; check the workspace."
                         if memory.files_changed
@@ -521,7 +521,7 @@ class StagedWorkflow:
         attempt = 0
         for attempt in counted(bounds.stage_attempts):
             self._check_time(clock, bounds, stage.name, attempt)
-            self._check_cancelled(request.cancel, stage.name, memory)
+            self._check_cancelled(request, stage.name, memory)
             agent = self._build_agent(stage, request, memory, bounds)
             prompt = self._stage_prompt(stage, request, memory, feedback, complaint)
 
@@ -539,7 +539,9 @@ class StagedWorkflow:
                 # The agent stopped mid-round because the user asked it to.
                 # Retrying would be answering a stop request with more work.
                 raise RunCancelled(
-                    _cancellation_message(stage.name, memory, request.cancel.reason),
+                    _cancellation_message(
+                        stage.name, memory, request.cancel.reason, request.review_words()
+                    ),
                     stage=stage.name,
                     reason=request.cancel.reason,
                 )
@@ -551,7 +553,7 @@ class StagedWorkflow:
                 # A stop asked for during a call that did not see it (the
                 # forced answer) ends the run as stopped, not as a retry that
                 # will not happen or a failed stage (DR-030).
-                self._check_cancelled(request.cancel, stage.name, memory)
+                self._check_cancelled(request, stage.name, memory)
                 emit.stage_retry(stage, attempt, complaint)
                 continue
 
@@ -573,7 +575,7 @@ class StagedWorkflow:
                     return repaired
                 # A stop that skipped the repair ends the run as stopped, not
                 # as a retry that will not happen or a failed stage (DR-030).
-                self._check_cancelled(request.cancel, stage.name, memory)
+                self._check_cancelled(request, stage.name, memory)
                 emit.stage_retry(stage, attempt, complaint)
                 continue
 
@@ -876,7 +878,7 @@ class StagedWorkflow:
 
     @staticmethod
     def _check_cancelled(
-        cancel: CancelToken, stage: str, memory: RequestMemory
+        request: WorkflowRequest, stage: str, memory: RequestMemory
     ) -> None:
         """Unwind if the user has asked the run to stop (DR-030).
 
@@ -885,9 +887,10 @@ class StagedWorkflow:
         so stopping costs nothing and every artifact already adopted is safe
         in `memory`.
         """
+        cancel = request.cancel
         if cancel.requested:
             raise RunCancelled(
-                _cancellation_message(stage, memory, cancel.reason),
+                _cancellation_message(stage, memory, cancel.reason, request.review_words()),
                 stage=stage,
                 reason=cancel.reason,
             )
@@ -995,7 +998,9 @@ def _track_commands(agent: StageAgent, memory: RequestMemory) -> None:
         return
 
     def wrap(handler: Callable[..., str]) -> Callable[..., str]:
-        def recording(command: str = "", *args: object, **kwargs: object) -> str:
+        # No default for `command`, as for `_reading_shell`: a call without one
+        # fails to bind and counts as started nothing (#121).
+        def recording(command: str, *args: object, **kwargs: object) -> str:
             result = handler(command, *args, **kwargs)
             if isinstance(result, str) and _FINISHED.search(result):
                 memory.note_command(command, result)
@@ -1030,12 +1035,16 @@ def _revision_feedback(revision: str, memory: RequestMemory, executed: bool) -> 
     return f"The person reviewing the plan asked for changes: {revision}\n{done}"
 
 
-def _cancellation_message(stage: str, memory: RequestMemory, reason: str) -> str:
+def _cancellation_message(
+    stage: str, memory: RequestMemory, reason: str, review: str
+) -> str:
     """What the user reads when they stop a run themselves (DR-030).
 
     It names what survived, because that is the question a partial result
     raises: a `craft` run stopped during Execute still has its plan, and may
-    have changed files that `/undo` can revert.
+    have changed files. *review* says how to review or revert those, in the
+    words of the Adapter that shows the message (`WorkflowRequest.review_words`):
+    the terminal's `/diff` and `/undo` mean nothing on the dashboard (#105).
     """
     kept = ", ".join(sorted(memory.artifacts)) or "nothing yet"
     files = memory.files_changed
@@ -1046,10 +1055,9 @@ def _cancellation_message(stage: str, memory: RequestMemory, reason: str) -> str
         f"Kept so far: {kept}.",
     ]
     if files:
-        parts.append(
-            f"{len(files)} file(s) were already changed: {', '.join(files)}. "
-            "Review them with /diff; /undo puts back what it can."
-        )
+        parts.append(f"{len(files)} file(s) were already changed: {', '.join(files)}.")
+        if review:
+            parts.append(review)
     return " ".join(parts)
 
 

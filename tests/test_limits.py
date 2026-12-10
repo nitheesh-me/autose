@@ -8,6 +8,7 @@ on its own" and "asking it to stop works, and keeps what was done".
 from __future__ import annotations
 
 import itertools
+from functools import partial
 
 import pytest
 
@@ -17,12 +18,22 @@ from logic.common.agent import (
     DEFAULT_MAX_TOOL_ROUNDS,
     BaseAgent,
 )
+from logic.common.approval import ApprovalPolicy
 from logic.common.cancel import CancelToken
 from logic.common.context import ContextBudget
 from logic.common.events import RecordingEventSink
+from logic.common.memory import RequestMemory
+from logic.common.processes import ProcessManager
 from logic.common.tool_output import BoundedToolOutput
+from logic.common.tools import background as background_tools
 from logic.common.tools import catalog_subset
+from logic.common.tools.background import (
+    NO_BACKGROUND_PROCESSES,
+    process_output,
+    stop_process,
+)
 from logic.common.tools.editing import edit_file
+from logic.common.tools.shell import run_command
 from logic.common.workspace import Workspace
 from logic.errors import RunCancelled
 from logic.inference.types import CompletionResult
@@ -38,7 +49,8 @@ from logic.tiers import CRAFT
 from logic.tuning import TierBounds, Tuning
 from logic.workflows.base import WorkflowRequest
 from logic.workflows.craft import CraftWorkflow
-from logic.workflows.staged import DEFAULT_BOUNDS
+from logic.workflows.staged import DEFAULT_BOUNDS, _track_commands
+from logic.workflows.stages import _reading_shell
 from tests.support.fakes import (
     RecordingApprovalGate,
     ScriptedChatModel,
@@ -1330,6 +1342,242 @@ def test_a_failed_edit_runs_again_once_a_command_has_run(workspace):
     assert (workspace.root / "t.py").read_text(encoding="utf-8") == "new\n"
 
 
+def _between_two_failed_edits(
+    workspace, *middle, approve: bool, tools=("run_command",), gate=None, **kwargs
+):
+    """Send a failing edit, then the `middle` calls, then the same failing edit again."""
+    agent, events = _editing_agent(
+        workspace,
+        [_bad_edit("old", "new"), *(calls(m, content="trying") for m in middle),
+         _bad_edit("old", "new"), answer("done")],
+        tools=catalog_subset("edit_file", "write_file", "read_file", *tools),
+        approval_gate=gate or RecordingApprovalGate(default=approve),
+        **kwargs,
+    )
+    agent.run("fix it")
+    return events
+
+
+def test_a_denied_command_leaves_the_failed_edit_refused(workspace):
+    """A command the person denied did not run, so no file changed (#58)."""
+    events = _between_two_failed_edits(
+        workspace, tool_call("run_command", command="echo old > t.py"), approve=False
+    )
+
+    assert _edits_run(events) == 1
+    assert [e.data["count"] for e in events.of_type("tool_call_repeated")] == [2]
+    assert (workspace.root / "t.py").read_text(encoding="utf-8") == "def test_add():\n    pass\n"
+
+
+def test_an_unknown_tool_leaves_the_failed_edit_refused(workspace):
+    """A made-up tool name runs nothing, so it does not clear the record (#58)."""
+    events = _between_two_failed_edits(
+        workspace, tool_call("fix_everything", path="t.py"), approve=True
+    )
+
+    assert _edits_run(events) == 1
+    assert [e.data["count"] for e in events.of_type("tool_call_repeated")] == [2]
+
+
+def test_a_web_call_that_ran_leaves_the_failed_edit_refused(workspace):
+    """A fetch runs but changes no file in the workspace (DR-070, #58)."""
+    events = _between_two_failed_edits(
+        workspace, tool_call("fetch_url", url="http://127.0.0.1:9/"), approve=True,
+        tools=("fetch_url",),
+    )
+
+    assert [e.data["tool"] for e in events.of_type("tool_called")] == ["edit_file", "fetch_url"]
+    assert _edits_run(events) == 1
+    assert [e.data["count"] for e in events.of_type("tool_call_repeated")] == [2]
+
+
+@pytest.mark.parametrize("tool", ["fetch_url", "web_search"])
+def test_a_web_call_that_returned_a_page_leaves_the_failed_edit_refused(workspace, tool):
+    """A web call that succeeded still changed no file in the workspace (#58)."""
+    def page(**_):
+        return "Example Domain. This domain is for use in examples."
+
+    args = {"url": "https://example.test/"} if tool == "fetch_url" else {"query": "x"}
+    events = _between_two_failed_edits(
+        workspace, tool_call(tool, **args), approve=True, tools=(tool,),
+        tool_overrides={tool: page},
+    )
+
+    (done,) = [e for e in events.of_type("tool_completed") if e.data["tool"] == tool]
+    assert not done.data["failed"]
+    assert _edits_run(events) == 1
+    assert [e.data["count"] for e in events.of_type("tool_call_repeated")] == [2]
+
+
+def test_a_denied_write_back_to_an_earlier_version_leaves_the_failed_edit_refused(workspace):
+    """A denied write whose file is at a version the stage already wrote takes the
+    revert path; it still changed no file (#58)."""
+    agent, events = _editing_agent(
+        workspace,
+        [
+            calls(tool_call("write_file", path="a.py", content="one\n")),
+            _bad_edit("old", "new"),
+            calls(tool_call("write_file", path="a.py", content="two\n")),
+            _bad_edit("old", "new"),
+            answer("done"),
+        ],
+        # The first write and the edit are approved, the second write is not.
+        approval_gate=RecordingApprovalGate(True, True, False, default=False),
+        approval_policy=ApprovalPolicy.including_edits(),
+    )
+    agent.run("fix it")
+
+    assert (workspace.root / "a.py").read_text(encoding="utf-8") == "one\n"
+    assert _edits_run(events) == 1
+    assert [e.data["count"] for e in events.of_type("tool_call_repeated")] == [2]
+
+
+@pytest.mark.parametrize(
+    "command",
+    [{"command": "echo old > t.py", "cwd": "nope"}, {"command": "cat /etc/hostname"}],
+    ids=["missing-cwd", "outside-path"],
+)
+def test_a_command_refused_by_its_own_checks_leaves_the_failed_edit_refused(
+    workspace, command
+):
+    """`run_command` refused it before starting a shell, so no file changed (#121)."""
+    events = _between_two_failed_edits(
+        workspace, tool_call("run_command", **command), approve=True
+    )
+
+    (done,) = [e for e in events.of_type("tool_completed") if e.data["tool"] == "run_command"]
+    assert done.data["failed"]
+    assert _edits_run(events) == 1
+    assert [e.data["count"] for e in events.of_type("tool_call_repeated")] == [2]
+
+
+def test_a_command_that_timed_out_lets_the_failed_edit_run_again(workspace):
+    """A command that timed out started and ran until it was stopped, so it may have
+    changed files; its error result still clears the record (DR-070)."""
+    events = _between_two_failed_edits(
+        workspace, tool_call("run_command", command="sleep 5"), approve=True,
+        tool_overrides={"run_command": partial(run_command, timeout=0.3)},
+    )
+
+    (done,) = [e for e in events.of_type("tool_completed") if e.data["tool"] == "run_command"]
+    assert done.data["preview"].startswith("Error: command timed out")
+    assert _edits_run(events) == 2
+    assert not events.of_type("tool_call_repeated")
+
+
+def test_a_command_that_failed_after_its_process_started_lets_the_failed_edit_run_again(
+    workspace,
+):
+    """A timeout `communicate` cannot use (NaN, off the schema) fails only after the
+    shell was started, so the call counts as started and clears the record (#121)."""
+    events = _between_two_failed_edits(
+        workspace, tool_call("run_command", command="true", timeout=float("nan")),
+        approve=True,
+    )
+
+    (done,) = [e for e in events.of_type("tool_completed") if e.data["tool"] == "run_command"]
+    assert done.data["preview"].startswith("Error: tool 'run_command' failed")
+    assert _edits_run(events) == 2
+    assert not events.of_type("tool_call_repeated")
+
+
+def test_a_denied_write_leaves_the_failed_edit_refused(workspace):
+    """A write the person denied at the approval prompt changed no file (#58)."""
+    events = _between_two_failed_edits(
+        workspace, tool_call("write_file", path="other.py", content="x\n"), approve=False,
+        gate=RecordingApprovalGate(True, False, default=False),
+        approval_policy=ApprovalPolicy.including_edits(),
+    )
+
+    assert not (workspace.root / "other.py").exists()
+    assert _edits_run(events) == 1
+    assert [e.data["count"] for e in events.of_type("tool_call_repeated")] == [2]
+
+
+BACKGROUND = ("run_command", "process_output", "stop_process")
+
+
+@pytest.fixture
+def manager(monkeypatch):
+    """The session's background commands, wired in as spark and the stages do (DR-062)."""
+    monkeypatch.setattr(background_tools, "FIRST_LOOK_SECONDS", 0.3)
+    made = ProcessManager(stop_grace=0.5)
+    yield made
+    made.stop_all()
+
+
+def _background_overrides(manager: ProcessManager) -> dict:
+    return {
+        "run_command": partial(run_command, processes=manager),
+        "process_output": partial(process_output, processes=manager),
+        "stop_process": partial(stop_process, processes=manager),
+    }
+
+
+@pytest.mark.parametrize(
+    ("middle", "said"),
+    [
+        (tool_call("process_output"), NO_BACKGROUND_PROCESSES),
+        (tool_call("process_output", process_id="p999999"), "Error: "),
+        (tool_call("stop_process", process_id="p999999"), "Error: "),
+    ],
+    ids=["nothing-started", "unknown-output", "unknown-stop"],
+)
+def test_a_background_call_that_found_no_process_leaves_the_failed_edit_refused(
+    workspace, manager, middle, said
+):
+    """No background command exists, so nothing could have changed the file (#58)."""
+    events = _between_two_failed_edits(
+        workspace, middle, approve=True, tools=BACKGROUND,
+        tool_overrides=_background_overrides(manager),
+    )
+
+    (done,) = [e for e in events.of_type("tool_completed") if e.data["tool"] == middle.name]
+    assert done.data["preview"].startswith(said)
+    assert _edits_run(events) == 1
+    assert [e.data["count"] for e in events.of_type("tool_call_repeated")] == [2]
+
+
+def test_a_background_call_with_no_process_manager_leaves_the_failed_edit_refused(workspace):
+    """A run that cannot keep a command in the background has none to read (#58)."""
+    events = _between_two_failed_edits(
+        workspace, tool_call("process_output"), approve=True, tools=BACKGROUND
+    )
+
+    assert _edits_run(events) == 1
+    assert [e.data["count"] for e in events.of_type("tool_call_repeated")] == [2]
+
+
+@pytest.mark.parametrize(
+    "middle",
+    [tool_call("process_output"), tool_call("stop_process", process_id="FIRST")],
+    ids=["read", "stop"],
+)
+def test_reading_or_stopping_a_background_command_lets_the_failed_edit_run_again(
+    workspace, manager, middle
+):
+    """A background command may have changed the files since the edit failed, so
+    reading or stopping it clears the record (DR-062, DR-070)."""
+    # Started before the failing edit, so its own run does not clear the record.
+    # One still running when it is stopped, so the stop really stops it; one that
+    # has ended when it is read, so the read does not wait for news.
+    stopping = middle.name == "stop_process"
+    first = manager.start("sleep 30" if stopping else "echo started", cwd=workspace.root)
+    if stopping:
+        middle = tool_call("stop_process", process_id=first.id)
+    events = _between_two_failed_edits(
+        workspace, middle, approve=True, tools=BACKGROUND,
+        tool_overrides=_background_overrides(manager),
+    )
+
+    (done,) = [e for e in events.of_type("tool_completed") if e.data["tool"] == middle.name]
+    assert not done.data["failed"]
+    if stopping:
+        assert done.data["preview"].startswith(f"Stopped process {first.id}")
+    assert _edits_run(events) == 2
+    assert not events.of_type("tool_call_repeated")
+
+
 def test_a_repeated_shell_command_with_the_same_output_is_stopped_as_a_stall(workspace):
     """A command re-run without any edit in between teaches nothing new."""
     same = calls(tool_call("run_command", command="echo hi"), content="checking")
@@ -1361,3 +1609,124 @@ def test_a_stage_that_must_change_files_is_told_when_it_has_not(workspace):
     result = agent.run("implement it")
     assert result.content == "implemented"
     assert (workspace.root / "a.txt").read_text(encoding="utf-8") == "x"
+
+
+@pytest.mark.parametrize("stage", ["plain", "read-only", "execute"])
+@pytest.mark.parametrize(
+    "arguments", [{"cmd": "echo old > t.py"}, {}, {"cwd": "."}],
+    ids=["misnamed", "no-arguments", "no-command"],
+)
+def test_a_run_command_with_arguments_that_do_not_fit_leaves_the_failed_edit_refused(
+    workspace, stage, arguments
+):
+    """`cmd` for `command`: the handler was never entered, so nothing started (#121).
+    Also when a stage wraps `run_command` in a handler that takes any keyword: the
+    read-only stages' shell, and Execute's command record (`_track_commands`)."""
+    overrides = (
+        {"run_command": _reading_shell(run_command, "Plan")} if stage == "read-only" else {}
+    )
+    agent, events = _editing_agent(
+        workspace,
+        [_bad_edit("old", "new"),
+         calls(tool_call("run_command", **arguments), content="trying"),
+         _bad_edit("old", "new"), answer("done")],
+        tools=catalog_subset("edit_file", "write_file", "read_file", "run_command"),
+        approval_gate=RecordingApprovalGate(default=True),
+        tool_overrides=overrides,
+    )
+    if stage == "execute":
+        _track_commands(agent, RequestMemory("fix it"))
+    agent.run("fix it")
+
+    (done,) = [e for e in events.of_type("tool_completed") if e.data["tool"] == "run_command"]
+    assert done.data["preview"].startswith("Error: invalid arguments for tool 'run_command'")
+    assert _edits_run(events) == 1
+    assert [e.data["count"] for e in events.of_type("tool_call_repeated")] == [2]
+
+
+@pytest.mark.parametrize("stage", ["plain", "read-only"])
+@pytest.mark.parametrize(
+    "arguments",
+    [{"command": "echo hi", "cwd": None}, {"command": None}, {"command": 123}],
+    ids=["null-cwd", "null-command", "number-command"],
+)
+def test_a_run_command_with_arguments_of_the_wrong_type_leaves_the_failed_edit_refused(
+    workspace, stage, arguments
+):
+    """Names that fit but values that are not text: refused before anything starts (#121)."""
+    overrides = (
+        {"run_command": _reading_shell(run_command, "Plan")} if stage == "read-only" else {}
+    )
+    events = _between_two_failed_edits(
+        workspace, tool_call("run_command", **arguments), approve=True,
+        tool_overrides=overrides,
+    )
+
+    (done,) = [e for e in events.of_type("tool_completed") if e.data["tool"] == "run_command"]
+    assert done.data["preview"].startswith("Error: invalid arguments for tool 'run_command'")
+    assert _edits_run(events) == 1
+    assert [e.data["count"] for e in events.of_type("tool_call_repeated")] == [2]
+
+
+@pytest.mark.parametrize(
+    "arguments",
+    [{"command": "echo hi\x00x"}, {"command": "echo hi", "cwd": "a\x00b"},
+     {"command": "echo hi", "cwd": "a" * 5000}, {"command": "echo hi \ud800"},
+     {"command": "echo hi", "cwd": "loop-a/x"}],
+    ids=["nul-in-command", "nul-in-cwd", "cwd-too-long", "lone-surrogate", "cwd-in-symlink-loop"],
+)
+def test_a_run_command_that_failed_before_starting_leaves_the_failed_edit_refused(
+    workspace, arguments
+):
+    """Raised before a shell starts (a NUL byte, a name too long): nothing ran (#121)."""
+    (workspace.root / "loop-a").symlink_to("loop-b")
+    (workspace.root / "loop-b").symlink_to("loop-a")
+    events = _between_two_failed_edits(
+        workspace, tool_call("run_command", **arguments), approve=True
+    )
+
+    (done,) = [e for e in events.of_type("tool_completed") if e.data["tool"] == "run_command"]
+    assert done.data["failed"]
+    assert _edits_run(events) == 1
+    assert [e.data["count"] for e in events.of_type("tool_call_repeated")] == [2]
+
+
+def test_a_writing_command_a_read_only_stage_refused_leaves_the_failed_edit_refused(
+    workspace,
+):
+    """The read-only stages' shell refuses a command that writes before running it."""
+    events = _between_two_failed_edits(
+        workspace, tool_call("run_command", command="echo old > t.py"), approve=True,
+        tool_overrides={"run_command": _reading_shell(run_command, "Plan")},
+    )
+
+    (done,) = [e for e in events.of_type("tool_completed") if e.data["tool"] == "run_command"]
+    assert done.data["preview"].startswith("Refused: Plan does not change files")
+    assert _edits_run(events) == 1
+
+
+def test_a_background_command_with_no_process_manager_leaves_the_failed_edit_refused(
+    workspace,
+):
+    events = _between_two_failed_edits(
+        workspace, tool_call("run_command", command="sleep 1 &"), approve=True
+    )
+
+    (done,) = [e for e in events.of_type("tool_completed") if e.data["tool"] == "run_command"]
+    assert done.data["preview"].startswith("Error: this run cannot keep a command running")
+    assert _edits_run(events) == 1
+
+
+def test_a_background_command_the_manager_could_not_start_leaves_the_failed_edit_refused(
+    workspace, manager
+):
+    manager.stop_all()
+    events = _between_two_failed_edits(
+        workspace, tool_call("run_command", command="sleep 1", background=True),
+        approve=True, tool_overrides=_background_overrides(manager),
+    )
+
+    (done,) = [e for e in events.of_type("tool_completed") if e.data["tool"] == "run_command"]
+    assert done.data["preview"].startswith("Error:")
+    assert not manager.running()
+    assert _edits_run(events) == 1

@@ -78,6 +78,8 @@ from .saved_allowances import AllowanceFile
 from .tiers import SPARK, TIER_SPECS, normalise_tier, ratchet
 from .tuning import Tuning
 from .workflows import (
+    TERMINAL_REVIEW_CHANGES,
+    ReviewChanges,
     UnavailableTierError,
     WorkflowOutcome,
     WorkflowRequest,
@@ -224,6 +226,12 @@ class SessionSetup:
 
 def _raise_it(advice: ContextAdvice) -> str:
     """The remedy as a sentence: AutoSE's own setting, or the runtime's (DR-035)."""
+    if advice.level == "blocking" and advice.recommended is None and advice.maximum:
+        # No window this model supports is enough (#29).
+        return (
+            f" The model supports at most {advice.maximum:,} tokens: pick a model "
+            "with a larger window."
+        )
     if not advice.remedy or advice.recommended is None:
         return ""
     if advice.adjustable:
@@ -475,6 +483,9 @@ class Session:
         self._model_info = model_info
         #: Asked to approve the plan before Execute (DR-045); ``None`` skips it.
         self._plan_review: PlanReviewGate | None = None
+        #: How a stop says to review or revert the files it changed, in the
+        #: driving Adapter's words (DR-045, #105).
+        self._review_changes: ReviewChanges = TERMINAL_REVIEW_CHANGES
         #: A window the user picked this session (DR-035), kept across a
         #: model switch; ``None`` lets each model get the chosen default.
         self._chosen_window: int | None = None
@@ -1210,6 +1221,18 @@ class Session:
         """
         self._plan_review = gate
 
+    def review_changes_with(self, words: ReviewChanges) -> None:
+        """Have a later stop say *words* about the files it changed (DR-045).
+
+        A stopped run names the files it already changed and how to review or
+        revert them. The default is the terminal's `/diff` and `/undo`; an
+        Adapter without them (the dashboard) names its own controls, and an
+        empty string says nothing past the file list (#105). *words* may be a
+        function of the stopped run's recorded changes, so the dashboard names
+        only the controls it shows for that run (#102).
+        """
+        self._review_changes = words
+
     @property
     def reviews_plans(self) -> bool:
         return self._plan_review is not None
@@ -1536,6 +1559,7 @@ class Session:
             prompt_overrides=self._prompt_overrides or {},
             plan_review=self._plan_review,
             processes=self._processes,
+            review_changes=self._review_changes,
         )
         self._emit("turn_started", prompt, tier=tier, prompt_text=prompt)
         # What this run sends to the background is listed as started by it,
@@ -1662,7 +1686,12 @@ class Session:
                 if advice and advice.recommended
                 else ""
             )
-            if capped and info is not None and info.max_context_length
+            if capped
+            and info is not None
+            and info.max_context_length
+            # No window the model supports clears the floor (#29): the
+            # runtime is not what to change.
+            and not (advice and advice.recommended is None and advice.level == "blocking")
             else "Pick a model served in a larger window."
         )
         raise ConfigurationError(
@@ -1793,7 +1822,9 @@ def _capability_warnings(
             + (
                 f" The model supports {info.max_context_length:,}; the runtime "
                 "is what caps it."
-                if info.is_context_capped and info.max_context_length
+                if info.is_context_capped
+                and info.max_context_length
+                and advice.recommended is not None
                 else ""
             )
             + _raise_it(advice)

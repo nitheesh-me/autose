@@ -853,19 +853,34 @@ _OUTCOME_ALREADY_SHOWN: dict[str, str] = {
 
 
 def outcome_panel(
-    stop_reason: str, message: str, *, already_shown: bool = False
+    stop_reason: str,
+    message: str,
+    *,
+    already_shown: bool = False,
+    after_discarded: bool = False,
 ) -> RenderableType:
     """A workflow that stopped without completing, never dressed as success.
 
     *already_shown* says the text in *message* has been rendered above this
     panel — which is the ordinary case for a single-pass tier, where the answer
     streams as it is produced.
+
+    *after_discarded* says the last text on screen was then marked as
+    discarded (DR-039) and nothing followed it, so the text directly above is
+    not the answer. The kept answer is printed in the panel instead, since
+    "the text before it" could be another discarded reply (#110).
     """
     text = message.strip()
     if text and already_shown:
         body = _OUTCOME_ALREADY_SHOWN.get(
             stop_reason, "It did not complete — what is above is as far as it got."
         )
+        if after_discarded:
+            lead = body.split(" — ", 1)[0]
+            body = (
+                f"{lead} — the replies marked as discarded above are not part "
+                f"of the answer. As far as it got:\n\n{text}"
+            )
     else:
         body = text or _OUTCOME_FALLBACKS.get(stop_reason, "The run did not complete.")
     return Panel(

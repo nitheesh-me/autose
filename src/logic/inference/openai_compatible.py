@@ -280,17 +280,7 @@ class OpenAICompatibleChatModel:
                     if chunk is None:
                         continue
                     content, reasoning = accumulator.absorb(chunk)
-                    loop = accumulator.repeating()
-                    if loop:
-                        # Stopped here, not at the output cap: the agent
-                        # loop asks again through DR-039's malformed-call
-                        # retry instead of waiting minutes for 8K tokens of
-                        # the same line (DR-084).
-                        raise MalformedToolCallError(
-                            "the reply was stopped because it kept repeating "
-                            f"itself ({loop}). Keep commands short: generate "
-                            "many cases with a loop instead of writing each one out"
-                        )
+                    _stop_if_repeating(accumulator)
                     if content or reasoning:
                         streamed = True
                         yield StreamChunk(content=content, reasoning=reasoning)
@@ -533,7 +523,56 @@ _REPEAT_CHECK_EVERY = 300
 _REPEAT_RATIO = 0.12
 
 
-class _StreamAccumulator:
+class _RepetitionCheck:
+    """DR-084's runaway check, shared by both streaming readers.
+
+    `_StreamAccumulator` (SSE) and Ollama's `_NativeAccumulator` (NDJSON)
+    each say what the reply has written so far; the check itself, and the
+    error that stops the reply, are the same for both (#69).
+    """
+
+    def __init__(self) -> None:
+        self._checked_at = 0
+
+    def _written_parts(self) -> list[str]:
+        """The reply's text, then its tool arguments, as received so far."""
+        raise NotImplementedError
+
+    def repeating(self) -> str:
+        """A short sample of the reply when it has started repeating itself.
+
+        Returns "" when it has not, or when it is too soon to tell. Reasoning
+        is left out: it is not run, and the cap still bounds it.
+        """
+        parts = self._written_parts()
+        written = sum(len(part) for part in parts)
+        if written < _REPEAT_WINDOW or written - self._checked_at < _REPEAT_CHECK_EVERY:
+            return ""
+        self._checked_at = written
+        recent = "".join(parts)[-_REPEAT_WINDOW:].encode("utf-8", "replace")
+        if len(zlib.compress(recent, 6)) >= _REPEAT_RATIO * len(recent):
+            return ""
+        return " ".join(recent[-120:].decode("utf-8", "replace").split())
+
+
+def _stop_if_repeating(accumulator: _RepetitionCheck) -> None:
+    """Stop a streamed reply that has started repeating itself (DR-084).
+
+    Stopped here, not at the output cap: the agent loop asks again through
+    DR-039's malformed-call retry instead of waiting minutes for 8K tokens of
+    the same line.
+    """
+    loop = accumulator.repeating()
+    if loop:
+        raise MalformedToolCallError(
+            "the reply was stopped because it kept repeating "
+            f"itself ({loop}). Keep commands short: generate "
+            "many cases with a loop instead of writing each one out",
+            reason="it kept repeating itself",
+        )
+
+
+class _StreamAccumulator(_RepetitionCheck):
     """Reassembles a streamed turn — content and tool calls — from SSE deltas.
 
     Tool-call arguments arrive split across arbitrarily many chunks and are
@@ -543,33 +582,16 @@ class _StreamAccumulator:
     """
 
     def __init__(self) -> None:
+        super().__init__()
         self._content: list[str] = []
         self._reasoning: list[str] = []
         self._reasoning_filter = _ControlTokenFilter()
         self._calls: dict[int, dict[str, str]] = {}
         self._finish_reason = ""
         self._usage = Usage()
-        self._checked_at = 0
 
-    def repeating(self) -> str:
-        """A short sample of the reply when it has started repeating itself.
-
-        Returns "" when it has not, or when it is too soon to tell. Reasoning
-        is left out: it is not run, and the cap still bounds it.
-        """
-        written = sum(len(part) for part in self._content) + sum(
-            len(slot["arguments"]) for slot in self._calls.values()
-        )
-        if written < _REPEAT_WINDOW or written - self._checked_at < _REPEAT_CHECK_EVERY:
-            return ""
-        self._checked_at = written
-        recent = (
-            "".join(self._content)
-            + "".join(slot["arguments"] for slot in self._calls.values())
-        )[-_REPEAT_WINDOW:].encode("utf-8", "replace")
-        if len(zlib.compress(recent, 6)) >= _REPEAT_RATIO * len(recent):
-            return ""
-        return " ".join(recent[-120:].decode("utf-8", "replace").split())
+    def _written_parts(self) -> list[str]:
+        return self._content + [slot["arguments"] for slot in self._calls.values()]
 
     def absorb(self, payload: dict) -> tuple[str, str]:
         """Fold one chunk in, returning its ``(content, reasoning)`` deltas."""

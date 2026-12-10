@@ -52,7 +52,15 @@ class MalformedToolCallError(InferenceError):
     A property of one generation, not of the connection: the same request can
     succeed when the model writes the call again, so the agent loop retries
     the round rather than failing the stage.
+
+    The message is what the model is told. *reason*, when given, is the same
+    thing in a few words for the person watching (#110): a message that tells
+    the model what to write instead is advice for the model, not news for them.
     """
+
+    def __init__(self, message: str = "", *, reason: str = "") -> None:
+        super().__init__(message)
+        self.reason = reason
 
 
 class ProviderContextLengthError(InferenceError):
