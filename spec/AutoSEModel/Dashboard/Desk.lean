@@ -310,7 +310,7 @@ theorem busy_session_refuses_changes (d : Desk) (id : Nat) (l : Live) (h : find 
       simp [selectModelOrClear, target, h, hr, Except.toBool, bind, Except.bind, throw, throwThe,
         MonadExceptOf.throw, pure, Except.pure]
   · intro hr
-    simp [requestTier, selectModelOrClear, submitDesk, target, h, hr, Except.toBool, bind,
+    simp [requestTier, selectModelOrClear, submitDesk, target, h, hr, bind,
       Except.bind, throw, throwThe, MonadExceptOf.throw]
 
 /-- DR-031: refused while *any* session is running: undo and a config reload. -/
