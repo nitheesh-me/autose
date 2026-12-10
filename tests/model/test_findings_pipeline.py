@@ -118,9 +118,8 @@ def test_stop_at_re_plan_review_names_the_files_changed(tmp_path):
     assert "retry.py" in outcome.answer
 
 
-@finding(5)
 def test_every_path_like_token_is_found(tmp_path):
-    """DR-069.c1 — `AutoSE.Pipeline.Inputs.extensionless_path_missed`."""
+    """DR-069.c1, fixed by nitheesh-me/autose#38 — `AutoSE.Pipeline.Inputs.every_path_like_token_found`."""
     (tmp_path / "scripts").mkdir()
     (tmp_path / "scripts" / "deploy").write_text("echo hi\n")
     (tmp_path / "calc.py").write_text("x = 1\n")
