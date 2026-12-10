@@ -24,11 +24,10 @@ def finding(n: int):
     return pytest.mark.xfail(strict=True, reason=f"model finding, Context-{n} ({REPORTS.get(n, 'not filed')})")
 
 
-@finding(1)
 @pytest.mark.parametrize("provider,adjustable", [("ollama", False), ("ollama", True),
                                                  ("vllm", False)])
 def test_blocking_remedy_is_not_the_window_in_use(provider, adjustable):
-    """DR-034.c6 — `AutoSE.Context.Advice.blocking_recommends_current`."""
+    """DR-034.c6, fixed by nitheesh-me/autose#29 — `AutoSE.Context.Advice.remedy_never_current`."""
     info = ModelInfo("m", context_length=4096, context_length_measured=True,
                      max_context_length=4096)
     advice = advise_context(info, provider=provider, min_usable=8192, adjustable=adjustable)
