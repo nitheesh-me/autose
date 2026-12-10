@@ -1702,9 +1702,9 @@ class Session:
                 error = self._memory.last_compression_error[:200]
                 self._emit(
                     "history_dropped",
-                    f"Could not summarise older history ({error}); dropped the "
-                    f"oldest {lost} exchange{'s' if lost != 1 else ''} from "
-                    "this session's memory.",
+                    f"Could not summarise older history ({error}); dropped "
+                    f"{lost} exchange{'s' if lost != 1 else ''} from this "
+                    "session's memory.",
                     exchanges=lost,
                     error=error,
                 )

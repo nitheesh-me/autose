@@ -181,7 +181,7 @@ def test_a_failed_summary_says_the_exchange_was_dropped(scripted, tmp_path):
         (1, "summary model unavailable")
     ]
     assert "summary model unavailable" in dropped[0].message
-    assert "dropped the oldest 1 exchange from" in dropped[0].message
+    assert "dropped 1 exchange from" in dropped[0].message
     # Before the turn's own end, so an Adapter still showing the turn shows it.
     types = [e.type for e in events.events]
     assert types.index("history_dropped") < len(types) - 1 - types[::-1].index("turn_finished")

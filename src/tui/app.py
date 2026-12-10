@@ -225,6 +225,7 @@ class App:
                     collected.append(chunk)
             self._end_activity()
             self._render_answer(stream.turn, collected)
+            self.activity.flush_notes()
             self._render_outcome(
                 stream.turn,
                 streamed=bool(collected) and not self.activity.staged,

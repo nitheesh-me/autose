@@ -115,6 +115,8 @@ class ActivityIndicator:
         self._thought_started = 0.0
         self._segments: list[tuple[str, str]] = []
         self._answering = False
+        #: Lines held until a streamed answer's line is ended (`flush_notes`).
+        self._held: list[Text] = []
         # A live-updating spinner is meaningful in a terminal and pure noise in
         # a pipe or a CI log, where every redraw becomes another line. The test
         # is the actual tty, not `console.is_terminal`: FORCE_COLOR makes Rich
@@ -135,6 +137,7 @@ class ActivityIndicator:
         """Begin a turn: reset the clock and show the indicator."""
         self._turn_started = time.monotonic()
         self._answering = False
+        self._held = []
         self._thought = ""
         self._detail = ""
         self._segments = []
@@ -374,11 +377,20 @@ class ActivityIndicator:
     def _on_history_dropped(self, event: Event) -> None:
         # DR-004 (#27): the session forgot an exchange because its summary
         # failed; the next answer may not remember it, so say so. It comes as
-        # the turn is recorded, after a streamed answer's last token and
-        # before the app ends that line, so end it here first.
+        # the turn is recorded: after a streamed answer's last token, while
+        # its line is still open, so it waits for `flush_notes` once the app
+        # has ended the answer.
+        line = Text(f"  {THEME.warn_glyph} {event.message}", style=THEME.warning)
         if self._answering:
-            self._console.print()
-        self._print_above(Text(f"  {THEME.warn_glyph} {event.message}", style=THEME.warning))
+            self._held.append(line)
+        else:
+            self._print_above(line)
+
+    def flush_notes(self) -> None:
+        """Print what waited for a streamed answer to end (see `_on_history_dropped`)."""
+        held, self._held = self._held, []
+        for line in held:
+            self._print_above(line)
 
     def _on_context_window_changed(self, event: Event) -> None:
         # DR-059: a window matched to the loaded model changes without anyone

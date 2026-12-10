@@ -564,24 +564,52 @@ def test_a_dropped_history_exchange_is_said_in_the_terminal():
     console = _console()
     indicator = ActivityIndicator(console)
     message = (
-        "Could not summarise older history (HTTP 500); dropped the oldest 1 "
-        "exchange from this session's memory."
+        "Could not summarise older history (HTTP 500); dropped 1 exchange "
+        "from this session's memory."
     )
     indicator.emit(Event("history_dropped", message, {"exchanges": 1, "error": "HTTP 500"}))
     assert message in " ".join(console.file.getvalue().split())
 
 
-def test_a_dropped_exchange_after_a_streamed_answer_starts_its_own_line():
-    """The event comes after the answer's last token, before the app ends that line."""
+def test_a_dropped_exchange_shows_under_a_streamed_answer(tmp_path):
+    """The event comes after the answer's last token; the warning waits for the answer's line to
+    end, and sits right under it, with the run's totals after it as usual."""
+    from logic.errors import InferenceError
+    from logic.tuning import SessionTuning, Tuning
+    from tui.app import App
+
+    script = [answer("First."), answer("Second."), InferenceError("inference backend returned HTTP 500")]
+    register_provider(
+        Provider(
+            name="test-tui-27",
+            chat_model=lambda settings: ScriptedChatModel(script),
+            catalog=lambda settings: SimpleNamespace(list_models=lambda: (_MODEL,)),
+            is_local=True,
+        ),
+        replace=True,
+    )
     console = _console()
-    indicator = ActivityIndicator(console)
-    indicator.start("thinking")
-    indicator.begin_answer()
-    console.print("Noted.", end="")
-    indicator.emit(Event("history_dropped", "dropped the oldest 1 exchange", {"exchanges": 1}))
-    lines = console.file.getvalue().splitlines()
-    assert lines[0].rstrip() == "Noted."
-    assert "dropped the oldest 1 exchange" in lines[1]
+    activity = ActivityIndicator(console)
+    session = Session(
+        inference=InferenceSettings(
+            base_url="http://test/v1", model=_MODEL.name, provider="test-tui-27"
+        ),
+        workspace=Workspace.at(tmp_path),
+        model_info=_MODEL,
+        auto_classify=False,
+        default_tier=SPARK,
+        events=activity,
+        tuning=Tuning(session=SessionTuning(max_history_exchanges=1)),
+    )
+    app = App(session, console=console, approval_gate=TerminalApprovalGate(console),
+              activity=activity)
+    app._turn("one")
+    app._turn("two")
+    lines = [line.rstrip() for line in console.file.getvalue().splitlines()]
+    answer_at = lines.index("Second.")
+    # Right under the answer: no line left open, no blank line between.
+    assert lines[answer_at + 1].lstrip().startswith("! Could not summarise older history")
+    assert "dropped 1 exchange from" in " ".join(lines[answer_at + 1 : answer_at + 3])
 
 
 def test_a_preserved_oversized_result_shows_its_recovery_path():
