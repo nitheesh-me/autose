@@ -145,9 +145,11 @@ def dashboard_review_changes(changes: tuple[FileChange, ...]) -> str:
 
     "See the diff" opens the diff viewer on its own card's run. That viewer
     shows "Undo these changes" only on the run the whole-run undo reverts
-    (`Session._turn_to_undo`, #102). The stopped run is the newest, so it is
-    that run exactly when undo could put back one of its changes; otherwise
-    the button is not named. When AutoSE kept no copy of any change, there is
+    (`Session._turn_to_undo`, #102). The stopped run is the newest, so when
+    undo could put back one of its changes it is that run, and only then is
+    the button named. (In #102's fallback, when no run holds a change undo
+    could put back, the button is shown on the stopped run too, but it would
+    put nothing back, so it is not named.) When AutoSE kept no copy of any change, there is
     nothing to review or undo, so no control is named and the message says
     why. The session bar's Changes button is never named: at 760px or narrower
     its label is hidden and only its icon shows, so "the Changes button" would
