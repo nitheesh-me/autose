@@ -37,6 +37,7 @@ from .render import (
     session_table,
     tier_table,
     tool_table,
+    undo_note,
     warning_text,
 )
 from .theme import THEME
@@ -368,7 +369,7 @@ def _diff(app: App, argument: str) -> bool:
 
 
 def _undo(app: App, argument: str) -> bool:
-    """Put the workspace back as it was before the last turn that wrote."""
+    """Put the workspace back as it was before the last turn undo can put back (#102)."""
     report = app.session.undo_last_change()
     if report is None:
         app.console.print(Text("  there is nothing to undo", style=THEME.muted))
@@ -438,7 +439,18 @@ def _changes(app: App, argument: str) -> bool:
             Text("  nothing has been changed in this session", style=THEME.muted)
         )
         return True
-    app.console.print(changes_summary(changes))
+    # #102: the list spans every run, and /undo reverts only one of them; when
+    # every change of that run can never be undone, /undo puts nothing back.
+    target = app.session.undo_turn
+    note = None
+    if target is not None:
+        history = app.session.history
+        own = history[target].changes if target < len(history) else ()
+        note = undo_note(own, index=target, undo_turn=target) or (
+            f"  /diff to review, /undo puts back what it can of run {target + 1}'s changes"
+            " — file tools only, not a shell command"
+        )
+    app.console.print(changes_summary(changes, undo_note=note))
     return True
 
 
@@ -469,7 +481,7 @@ COMMANDS: dict[str, Command] = {
         Command("tools", "show this tier's tools and which need approval", _tools),
         Command("changes", "list the files this session has written", _changes),
         Command("diff", "review what AutoSE wrote, as a unified diff", _diff),
-        Command("undo", "put back what the last turn that wrote changed", _undo),
+        Command("undo", "put back the newest run undo can, passing over ones it never can", _undo),
         Command(
             "thinking",
             "read the last turn's reasoning (ctrl-o resizes it live)",

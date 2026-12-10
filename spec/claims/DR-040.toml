@@ -42,3 +42,11 @@ kind = "architecture"
 scope = "out-of-scope"
 reason = "Superseded by DR-061: POST /api/undo can put back one file of an older run (Session.undo_file)."
 python = ["logic.session.Session.undo_last_change", "gui.bridge.SessionBridge.undo"]
+
+[[claim]]
+id = "DR-040.c6"
+quote = "a turn whose changes undo can never put back no longer counts as one that wrote, so the button follows the turn `undo` now picks"
+kind = "ux"
+scope = "out-of-scope"
+reason = "Dashboard Changes-tab rendering; the state's `undo_turn` is the run `_turn_to_undo` picks (DR-024.c15), and tests/test_gui.py checks the page offers Undo only there."
+python = []
