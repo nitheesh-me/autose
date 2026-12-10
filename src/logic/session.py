@@ -78,6 +78,8 @@ from .saved_allowances import AllowanceFile
 from .tiers import SPARK, TIER_SPECS, normalise_tier, ratchet
 from .tuning import Tuning
 from .workflows import (
+    TERMINAL_REVIEW_CHANGES,
+    ReviewChanges,
     UnavailableTierError,
     WorkflowOutcome,
     WorkflowRequest,
@@ -475,6 +477,9 @@ class Session:
         self._model_info = model_info
         #: Asked to approve the plan before Execute (DR-045); ``None`` skips it.
         self._plan_review: PlanReviewGate | None = None
+        #: How a stop says to review or revert the files it changed, in the
+        #: driving Adapter's words (DR-045, #105).
+        self._review_changes: ReviewChanges = TERMINAL_REVIEW_CHANGES
         #: A window the user picked this session (DR-035), kept across a
         #: model switch; ``None`` lets each model get the chosen default.
         self._chosen_window: int | None = None
@@ -1210,6 +1215,18 @@ class Session:
         """
         self._plan_review = gate
 
+    def review_changes_with(self, words: ReviewChanges) -> None:
+        """Have a later stop say *words* about the files it changed (DR-045).
+
+        A stopped run names the files it already changed and how to review or
+        revert them. The default is the terminal's `/diff` and `/undo`; an
+        Adapter without them (the dashboard) names its own controls, and an
+        empty string says nothing past the file list (#105). *words* may be a
+        function of the stopped run's recorded changes, so the dashboard names
+        only the controls it shows for that run (#102).
+        """
+        self._review_changes = words
+
     @property
     def reviews_plans(self) -> bool:
         return self._plan_review is not None
@@ -1536,6 +1553,7 @@ class Session:
             prompt_overrides=self._prompt_overrides or {},
             plan_review=self._plan_review,
             processes=self._processes,
+            review_changes=self._review_changes,
         )
         self._emit("turn_started", prompt, tier=tier, prompt_text=prompt)
         # What this run sends to the background is listed as started by it,
