@@ -5695,13 +5695,14 @@
         "logic.workflows.staged._cancellation_message",
         "logic.workflows.staged.StagedWorkflow._check_cancelled",
         "logic.workflows.base.WorkflowRequest",
+        "logic.workflows.base.WorkflowRequest.review_words",
         "logic.session.Session.review_changes_with",
         "logic.session.Session._run",
         "gui.bridge.SessionBridge._open_session"
       ],
       "proved_by": [],
       "refuted_by": [],
-      "reason": "Message text and Adapter wiring: `_cancellation_message` appends `WorkflowRequest.review_changes`, which the bridge sets to the dashboard's controls; tested in tests/test_session.py, tests/test_staged_workflow.py, tests/test_gui.py and tests/model/test_findings_dashboard.py."
+      "reason": "Message text and Adapter wiring: `_cancellation_message` appends `WorkflowRequest.review_words()`, the request's `review_changes` (fixed words, or a function of the run's recorded changes), which the bridge sets to the dashboard's controls; tested in tests/test_session.py, tests/test_staged_workflow.py, tests/test_gui.py and tests/model/test_findings_dashboard.py."
     },
     {
       "id": "DR-045.c17",
@@ -5741,6 +5742,7 @@
       "status": "out-of-scope",
       "quote": "It does not name the session bar's Changes button, whose label is hidden on a narrow screen.",
       "python": [
+        "gui.bridge.dashboard_review_changes",
         "gui.bridge.SessionBridge._open_session"
       ],
       "proved_by": [],

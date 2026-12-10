@@ -3125,6 +3125,40 @@ def test_a_stopped_run_undo_passes_over_does_not_name_the_undo_button(scripted, 
     assert bridge.snapshot()["undo_turn"] == 0
 
 
+def test_a_stopped_run_whose_change_undo_never_can_put_back_names_only_the_diff(scripted, tmp_path):
+    """DR-045.c21 (#111 after #102), end to end: a craft run writes notes.txt; while it waits on
+    approval for a command, notes.txt is changed on disk; the run writes it again and is
+    stopped. AutoSE kept both halves, so "See the diff" shows it, but undo never can put it back.
+    No run holds a change undo could, so #102's fallback makes this run `undo_turn`, and the
+    viewer shows "Undo these changes" on it; it would put nothing back, so it is not named."""
+    plan = "The plan.\n\n## REQUIREMENTS STATUS\n- R1 [Not Started] — write notes"
+    bridge = _bridge(
+        scripted,
+        tmp_path,
+        [
+            answer(plan),
+            calls(tool_call("write_file", path="notes.txt", content="one\n")),
+            calls(tool_call("run_command", call_id="call_1", command="echo hi")),
+            calls(tool_call("write_file", call_id="call_2", path="notes.txt", content="two\n")),
+            calls(tool_call("run_command", call_id="call_3", command="echo again")),
+            answer("unused"),
+        ],
+        default_tier="craft",
+    )
+    subscriber = bridge.subscribe()
+    bridge.submit("write notes", tier="craft")
+    first = _drain(subscriber, "approval")["request"]
+    (tmp_path / "notes.txt").write_text("changed outside\n")
+    bridge.resolve_approval(first["id"], approved=True)
+    _drain(subscriber, "approval")
+    bridge.interrupt()
+    turn = _drain(subscriber, "turn")["turn"]
+    assert turn["stop_reason"] == "cancelled"
+    assert [change["path"] for change in turn["changes"]] == ["notes.txt"]
+    assert turn["answer"].endswith('notes.txt. Review them with "See the diff" below.'), turn["answer"]
+    assert bridge.snapshot()["undo_turn"] == 0
+
+
 def test_a_stop_names_no_control_that_shows_only_an_icon_on_a_narrow_screen():
     """DR-045.c19 (#111 review): at 760px or narrower the session bar hides `.sb-label`, so its
     Changes button shows only an icon. The stop's message must not send the person to "the

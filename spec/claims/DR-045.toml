@@ -128,8 +128,8 @@ id = "DR-045.c16"
 quote = "How to review or revert them is said in the words of the Adapter that shows the message."
 kind = "safety"
 scope = "out-of-scope"
-reason = "Message text and Adapter wiring: `_cancellation_message` appends `WorkflowRequest.review_changes`, which the bridge sets to the dashboard's controls; tested in tests/test_session.py, tests/test_staged_workflow.py, tests/test_gui.py and tests/model/test_findings_dashboard.py."
-python = ["logic.workflows.staged._cancellation_message", "logic.workflows.staged.StagedWorkflow._check_cancelled", "logic.workflows.base.WorkflowRequest", "logic.session.Session.review_changes_with", "logic.session.Session._run", "gui.bridge.SessionBridge._open_session"]
+reason = "Message text and Adapter wiring: `_cancellation_message` appends `WorkflowRequest.review_words()`, the request's `review_changes` (fixed words, or a function of the run's recorded changes), which the bridge sets to the dashboard's controls; tested in tests/test_session.py, tests/test_staged_workflow.py, tests/test_gui.py and tests/model/test_findings_dashboard.py."
+python = ["logic.workflows.staged._cancellation_message", "logic.workflows.staged.StagedWorkflow._check_cancelled", "logic.workflows.base.WorkflowRequest", "logic.workflows.base.WorkflowRequest.review_words", "logic.session.Session.review_changes_with", "logic.session.Session._run", "gui.bridge.SessionBridge._open_session"]
 
 [[claim]]
 id = "DR-045.c17"
@@ -153,7 +153,7 @@ quote = "It does not name the session bar's Changes button, whose label is hidde
 kind = "ux"
 scope = "out-of-scope"
 reason = "Browser layout: `.sb-label` is hidden at max-width 760px in gui/static/app.css, and no wording of the bridge's `dashboard_review_changes` names the button; tested in tests/test_gui.py."
-python = ["gui.bridge.SessionBridge._open_session"]
+python = ["gui.bridge.dashboard_review_changes", "gui.bridge.SessionBridge._open_session"]
 
 [[claim]]
 id = "DR-045.c20"
