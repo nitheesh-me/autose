@@ -1,14 +1,14 @@
 {
   "summary": {
-    "claims": 631,
-    "in_scope": 544,
+    "claims": 638,
+    "in_scope": 548,
     "by_status": {
-      "out-of-scope": 87,
+      "out-of-scope": 90,
       "proved": 463,
-      "refuted": 60,
+      "refuted": 64,
       "unmodelled": 21
     },
-    "settled_pct": 96.1,
+    "settled_pct": 96.2,
     "modelled_modules": [
       "gui.automation",
       "gui.bridge",
@@ -80,13 +80,14 @@
     "functions_mirrored": 244,
     "mirrors_diff_tested": 263,
     "mirrors_total": 448,
-    "lean_theorems": 517,
+    "lean_theorems": 522,
     "sorry_free": true
   },
   "by_dr": {
     "CODE": {
       "proved": 1,
-      "refuted": 2
+      "refuted": 3,
+      "out-of-scope": 2
     },
     "DR-001": {
       "out-of-scope": 1
@@ -151,7 +152,8 @@
     },
     "DR-016": {
       "proved": 6,
-      "refuted": 1
+      "refuted": 1,
+      "out-of-scope": 1
     },
     "DR-017": {
       "proved": 12,
@@ -223,7 +225,7 @@
     },
     "DR-035": {
       "proved": 11,
-      "refuted": 2
+      "refuted": 3
     },
     "DR-036": {
       "out-of-scope": 1,
@@ -241,7 +243,8 @@
     },
     "DR-039": {
       "proved": 4,
-      "out-of-scope": 1
+      "out-of-scope": 1,
+      "refuted": 1
     },
     "DR-040": {
       "proved": 3,
@@ -357,7 +360,7 @@
     },
     "DR-070": {
       "proved": 6,
-      "refuted": 1
+      "refuted": 2
     },
     "DR-071": {
       "proved": 2,
@@ -456,6 +459,53 @@
         }
       ],
       "reason": ""
+    },
+    {
+      "id": "CODE.tui-line-above",
+      "dr": "CODE",
+      "kind": "ux",
+      "status": "out-of-scope",
+      "quote": "Emit a permanent line without disturbing the live status.",
+      "python": [
+        "tui.activity.ActivityIndicator._print_above",
+        "tui.activity.ActivityIndicator.note",
+        "tui.activity.ActivityIndicator._on_tool_completed"
+      ],
+      "proved_by": [],
+      "refuted_by": [],
+      "reason": "Terminal rendering: where the activity indicator's lines land on screen. Tested in Python (tests/model/test_findings_agentloop.py)."
+    },
+    {
+      "id": "CODE.requires-changes",
+      "dr": "CODE",
+      "kind": "safety",
+      "status": "refuted",
+      "quote": "Whether finishing without one successful write_file/edit_file",
+      "python": [
+        "logic.common.agent.BaseAgent._iterate",
+        "logic.common.agent._is_error_result"
+      ],
+      "proved_by": [],
+      "refuted_by": [
+        {
+          "decl": "AutoSE.Tools.FailedWrite.denied_write_counts_as_change",
+          "issue": 119
+        }
+      ],
+      "reason": ""
+    },
+    {
+      "id": "CODE.failure-message-for-user",
+      "dr": "CODE",
+      "kind": "ux",
+      "status": "out-of-scope",
+      "quote": "AutoSE's own errors are written for the user",
+      "python": [
+        "logic.session.failure_message"
+      ],
+      "proved_by": [],
+      "refuted_by": [],
+      "reason": "Terminal rendering of a failed turn's answer (src/tui/render.py outcome_panel); tested in tests/model/test_findings_agentloop.py."
     },
     {
       "id": "DR-001.c1",
@@ -1835,6 +1885,20 @@
       ],
       "refuted_by": [],
       "reason": ""
+    },
+    {
+      "id": "DR-016.c8",
+      "dr": "DR-016",
+      "kind": "ux",
+      "status": "out-of-scope",
+      "quote": "An Adapter iterating an agent or session stream therefore receives the answer and only the answer, while still being able to render thinking distinctly — dimmed, collapsed, or not at all.",
+      "python": [
+        "tui.activity.ActivityIndicator._on_stage_output_delta",
+        "tui.activity.ActivityIndicator._on_tool_completed"
+      ],
+      "proved_by": [],
+      "refuted_by": [],
+      "reason": "Terminal rendering: how the activity indicator labels a stage's draft text. Tested in Python (tests/model/test_findings_agentloop.py)."
     },
     {
       "id": "DR-017.c1",
@@ -4446,6 +4510,24 @@
       "reason": ""
     },
     {
+      "id": "DR-035.c14",
+      "dr": "DR-035",
+      "kind": "ux",
+      "status": "refuted",
+      "quote": "each with a note about what it means here: the minimum, tight, room for every stage, or more room at a cost that depends on whether the model already spills to the CPU.",
+      "python": [
+        "logic.inference.context_advice.window_choices"
+      ],
+      "proved_by": [],
+      "refuted_by": [
+        {
+          "decl": "AutoSE.Context.Advice.below_minimum_labelled_minimum",
+          "issue": 122
+        }
+      ],
+      "reason": ""
+    },
+    {
       "id": "DR-036.c1",
       "dr": "DR-036",
       "kind": "safety",
@@ -4908,7 +4990,7 @@
       "dr": "DR-039",
       "kind": "liveness",
       "status": "proved",
-      "quote": "`BaseAgent` catches it around the model call. It adds a user message saying what the runtime could not parse and asking for the call again, emits `tool_call_malformed` (stage, round, attempt, the error), and runs the next round in the same call",
+      "quote": "`BaseAgent` catches it around the model call. It adds a user message saying what the runtime could not parse and asking for the call again, emits `tool_call_malformed` (stage, round, attempt, the error)",
       "python": [
         "logic.common.agent.BaseAgent._iterate"
       ],
@@ -4959,6 +5041,24 @@
       "proved_by": [],
       "refuted_by": [],
       "reason": "Dashboard activity rendering."
+    },
+    {
+      "id": "DR-039.c14",
+      "dr": "DR-039",
+      "kind": "liveness",
+      "status": "refuted",
+      "quote": "and runs the next round in the same call — keeping everything the stage has gathered",
+      "python": [
+        "logic.common.agent.BaseAgent._iterate"
+      ],
+      "proved_by": [],
+      "refuted_by": [
+        {
+          "decl": "AutoSE.AgentLoop.malformed_in_last_round_not_asked_again",
+          "issue": 124
+        }
+      ],
+      "reason": ""
     },
     {
       "id": "DR-040.c1",
@@ -8641,6 +8741,10 @@
         {
           "decl": "AutoSE.Tools.FailedWrite.denied_command_clears_record",
           "issue": 58
+        },
+        {
+          "decl": "AutoSE.Tools.FailedWrite.refused_command_clears_record",
+          "issue": 121
         }
       ],
       "reason": ""
@@ -8676,6 +8780,24 @@
         "AutoSE.Tools.FailedWrite.varied_write_caught_by_stall_guard"
       ],
       "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-070.c8",
+      "dr": "DR-070",
+      "kind": "safety",
+      "status": "refuted",
+      "quote": "The refusal states only facts the loop has checked: the same call failed before, and no file has changed since.",
+      "python": [
+        "logic.common.agent.BaseAgent._iterate"
+      ],
+      "proved_by": [],
+      "refuted_by": [
+        {
+          "decl": "AutoSE.Tools.FailedWrite.background_change_unseen",
+          "issue": 120
+        }
+      ],
       "reason": ""
     },
     {
@@ -14210,6 +14332,7 @@
       "lean": [
         "AutoSE.AgentLoop.iterate",
         "AutoSE.Context.Budget.truncationEvents",
+        "AutoSE.Tools.FailedWrite.countsAsChange",
         "AutoSE.Tools.FailedWrite.onCall",
         "AutoSE.Tools.Slips.repeatChecked"
       ],

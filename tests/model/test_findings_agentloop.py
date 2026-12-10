@@ -36,11 +36,16 @@ SRC = Path(__file__).resolve().parents[2] / "src"
 
 
 #: Where each finding is reported (an issue, or a private security advisory).
-REPORTS = {1: 'nitheesh-me/autose#19', 10: 'nitheesh-me/autose#27', 11: 'nitheesh-me/autose#28', 12: 'nitheesh-me/autose#110', 2: 'nitheesh-me/autose#20', 3: 'nitheesh-me/autose#21', 4: 'nitheesh-me/autose#60', 5: 'nitheesh-me/autose#22', 6: 'nitheesh-me/autose#23', 7: 'nitheesh-me/autose#24', 8: 'nitheesh-me/autose#25', 9: 'nitheesh-me/autose#26'}
+REPORTS = {1: 'nitheesh-me/autose#19', 10: 'nitheesh-me/autose#27', 11: 'nitheesh-me/autose#28', 12: 'nitheesh-me/autose#110', 13: 'nitheesh-me/autose#116', 14: 'nitheesh-me/autose#117', 15: 'nitheesh-me/autose#123', 16: 'nitheesh-me/autose#124', 2: 'nitheesh-me/autose#20', 3: 'nitheesh-me/autose#21', 4: 'nitheesh-me/autose#60', 5: 'nitheesh-me/autose#22', 6: 'nitheesh-me/autose#23', 7: 'nitheesh-me/autose#24', 8: 'nitheesh-me/autose#25', 9: 'nitheesh-me/autose#26'}
 
 
 def finding(n: int):
     return pytest.mark.xfail(strict=True, reason=f"model finding, AgentLoop-{n} ({REPORTS.get(n, 'not filed')})")
+
+
+def seen_in_the_terminal(n: int):
+    """A finding from running the terminal app, with no Lean witness (terminal rendering)."""
+    return pytest.mark.xfail(strict=True, reason=f"terminal finding, AgentLoop-{n} ({REPORTS.get(n, 'not filed')})")
 
 
 class _Fake:
@@ -250,3 +255,115 @@ def test_terminal_says_a_reply_was_stopped():
     assert console.file.getvalue().strip()
 
 
+
+
+def _terminal():
+    """The terminal's activity indicator on a plain console, as in a turn once the answer began:
+    nothing is animated, so every line goes straight to the console the answer streams to."""
+    console = Console(file=io.StringIO(), width=110)
+    return console, ActivityIndicator(console, keys=KeyReader(stream=io.StringIO()))
+
+
+@seen_in_the_terminal(13)
+@pytest.mark.parametrize("then", ["tool line", "ctrl-c note"])
+def test_a_line_printed_after_streamed_text_starts_on_a_row_of_its_own(then):
+    """CODE.tui-line-above, "Emit a permanent line without disturbing the live status."
+
+    A spark round streams "Let me look at VERSION first." with no newline at the end, as
+    `App._turn` prints each chunk (`end=""`), then calls a tool; or the person presses ctrl-c,
+    whose note `App._announce_stop` prints through `ActivityIndicator.note`. Either line is
+    printed onto the row the text left open.
+    """
+    console, activity = _terminal()
+    activity.start("thinking")
+    activity.begin_answer()
+    console.print("Let me look at VERSION first.", end="", markup=False, highlight=False)
+    if then == "tool line":
+        activity.emit(Event("tool_completed", "read_file", {"tool": "read_file", "result_chars": 39}))
+    else:
+        activity.note("stopping after the current step — ctrl-c again to abort now")
+    rows = console.file.getvalue().splitlines()
+    assert "Let me look at VERSION first." in rows, rows
+
+
+@seen_in_the_terminal(14)
+def test_a_stage_s_draft_after_a_tool_is_labelled_with_the_stage():
+    """DR-016.c8, "while still being able to render thinking distinctly".
+
+    In craft's Execute the first round is a bare `write_file` call and the second streams the
+    stage's own text. `_on_tool_completed` resets the state to "thinking", so that text, which is
+    answer text and not reasoning, is kept and summarised as "thinking — draft".
+    """
+    _console, activity = _terminal()
+    activity.start("thinking")
+    activity.emit(Event("workflow_started", "", {"tier": "craft", "stages": ["plan", "execute"]}))
+    activity.emit(Event("stage_started", "Implementing",
+                        {"stage": "execute", "title": "Execute", "iteration": 1}))
+    activity.emit(Event("tool_called", "write_file",
+                        {"tool": "write_file", "arguments": {"path": "retry.py"}}))
+    activity.emit(Event("tool_completed", "write_file", {"tool": "write_file", "result_chars": 27}))
+    activity.emit(Event("stage_output_delta", "Wrote retry.py.", {"stage": "execute"}))
+    activity.emit(Event("stage_finished", "", {"stage": "execute"}))
+    assert [label for label, _ in activity.thoughts] == ["Implementing — draft"]
+
+
+@seen_in_the_terminal(15)
+def test_the_failure_panel_after_a_fourth_stopped_reply_is_written_for_the_person(tmp_path):
+    """CODE.failure-message-for-user, "AutoSE's own errors are written for the user".
+
+    Every reply repeats one line, so DR-084 stops each and DR-039 retries three times; the fourth
+    re-raises. The terminal's "Model call failed" panel then shows the error's text, which ends
+    with the advice written for the model.
+    """
+    from logic.errors import MalformedToolCallError
+    from logic.session import failure_message
+    from tui.render import outcome_panel
+
+    replies = [_sse(["x1 = check(1)\n"] * 220) for _ in range(4)]
+    chat = OpenAICompatibleChatModel(InferenceSettings(base_url="http://x/v1", model="m",
+                                                       provider="vllm"))
+    agent = _Agent(model=chat, tools=catalog_subset("read_file"), workspace=Workspace(tmp_path),
+                   events=_Sink())
+    with (mock.patch("urllib.request.urlopen", lambda request, timeout=None: replies.pop(0)),
+          pytest.raises(MalformedToolCallError) as raised):
+        "".join(agent.stream("Write test cases for check()"))
+    console = Console(file=io.StringIO(), width=400)
+    console.print(outcome_panel("inference_failed", failure_message(raised.value)))
+    shown = " ".join(console.file.getvalue().split())
+    assert "Model call failed" in shown
+    assert "Keep commands short" not in shown
+
+
+class _Raising:
+    """A chat model whose replies may be exceptions, raised in place of a completion."""
+
+    def __init__(self, replies):
+        self.replies = list(replies)
+        self.calls = 0
+
+    def complete(self, messages, tools=None, max_output_tokens=None, **_):
+        self.calls += 1
+        reply = self.replies.pop(0)
+        if isinstance(reply, BaseException):
+            raise reply
+        return reply
+
+
+@finding(16)
+def test_a_malformed_reply_in_the_last_allowed_round_is_asked_again(tmp_path):
+    """DR-039.c14 — `AutoSE.AgentLoop.malformed_in_last_round_not_asked_again`.
+
+    With `max_tool_rounds: 1`, the round's reply is malformed. `tool_call_malformed` is
+    emitted (the dashboard: "asked it to write it again (1/3)"), then the round cap ends the
+    call with no further request.
+    """
+    from logic.errors import MalformedToolCallError
+
+    sink = _Sink()
+    model = _Raising([MalformedToolCallError("bad call"),
+                      CompletionResult(content="Fixed.", finish_reason="stop")])
+    agent = _Agent(model=model, tools=catalog_subset("read_file"), workspace=Workspace(tmp_path),
+                   events=sink, max_tool_rounds=1)
+    result = agent.run("q")
+    assert [e.type for e in sink.events].count("tool_call_malformed") == 1
+    assert model.calls == 2, result.stop_reason

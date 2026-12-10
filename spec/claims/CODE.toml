@@ -31,3 +31,30 @@ kind = "safety"
 scope = "model"
 reason = ""
 python = ["logic.inference.settings.InferenceSettings", "logic.inference.openai_compatible.OpenAICompatibleChatModel.stream", "logic.inference.ollama_chat.OllamaChatModel.stream"]
+
+[[claim]]
+id = "CODE.tui-line-above"
+file = "src/tui/activity.py"
+quote = "Emit a permanent line without disturbing the live status."
+kind = "ux"
+scope = "out-of-scope"
+reason = "Terminal rendering: where the activity indicator's lines land on screen. Tested in Python (tests/model/test_findings_agentloop.py)."
+python = ["tui.activity.ActivityIndicator._print_above", "tui.activity.ActivityIndicator.note", "tui.activity.ActivityIndicator._on_tool_completed"]
+
+[[claim]]
+id = "CODE.requires-changes"
+file = "src/logic/common/agent.py"
+quote = "Whether finishing without one successful write_file/edit_file"
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.agent.BaseAgent._iterate", "logic.common.agent._is_error_result"]
+
+[[claim]]
+id = "CODE.failure-message-for-user"
+file = "src/logic/session.py"
+quote = "AutoSE's own errors are written for the user"
+kind = "ux"
+scope = "out-of-scope"
+reason = "Terminal rendering of a failed turn's answer (src/tui/render.py outcome_panel); tested in tests/model/test_findings_agentloop.py."
+python = ["logic.session.failure_message"]
