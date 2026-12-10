@@ -302,7 +302,7 @@ the code holds. `scripts/trace.py` did not check kinds at all, so the change is 
 - `spec/COVERAGE.md` gains one line giving in-scope claims by kind and status.
 
 **Every cost claim comes with a timing test.** For each `cost` claim there is a test in
-`tests/test_nfr_timing.py` that times the real code on the inputs that break the old version.
+`tests/test_nfr_timing.py` that times the real code, including on the inputs that break the old version.
 Its budget is the larger of 0.5 s and 200 times a baseline measured in the same run (one linear
 `re` pass over the same text). On the machines tried so far, 200 baselines come to 14 to 54 ms,
 so in practice the budget is the 0.5 s floor; the scaling only starts to matter on a machine
@@ -371,8 +371,8 @@ pattern on one laptop. With `path_tokens` they took 1 to 4 ms there (up to about
   generated ASCII text, including pumped pieces, dotfiles, known names and glued words.
 - `test_engine_on_the_old_pattern_finds_what_re_finds` checks the matcher against `re.findall`
   for the old pattern. That is evidence that the matcher's backtracking order gives `re`'s
-  results in general, not only for the new pattern.
-- `test_path_tokens_time_grows_with_the_length_of_the_text` times the real `path_tokens` on
+  results beyond the new pattern.
+- `test_path_tokens_is_fast_on_pumped_text` times the real `path_tokens` on
   eight pumped shapes of 50,000 characters each.
 
 **What is not modelled.**

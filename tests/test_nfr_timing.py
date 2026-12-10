@@ -38,7 +38,7 @@ def _baseline(text: str) -> float:
     return min(_seconds(run.findall, text) for _ in range(3))
 
 
-def test_path_tokens_time_grows_with_the_length_of_the_text():
+def test_path_tokens_is_fast_on_pumped_text():
     """CODE.path-tokens-linear, measured: `path_tokens` on 50,000 characters of each pumped
     shape takes at most the time of 200 single passes over the same text (at least 0.5 s, at
     most 30 s); in practice the 0.5 s floor. The new scan takes about 10 ms or less here; before #118
