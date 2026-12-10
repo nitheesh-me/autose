@@ -385,10 +385,18 @@ class SessionMemory:
             summary = self._compress(self._summary, exchange.render())
         except Exception as exc:  # noqa: BLE001 - a failing summariser must not retry forever
             self.compression_failures += 1
-            self.last_compression_error = str(exc) or type(exc).__name__
             self.dropped += 1
+            self.last_compression_error = _describe(exc)
             return
         self._summary = (summary or "").strip()[: self._max_summary_chars]
+
+
+def _describe(exc: BaseException) -> str:
+    """Why a summary failed, in words; never raises, since its `__str__` is arbitrary code."""
+    try:
+        return str(exc) or type(exc).__name__
+    except Exception:  # noqa: BLE001 - see the docstring
+        return type(exc).__name__
 
 
 @dataclass(frozen=True)
