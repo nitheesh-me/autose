@@ -114,6 +114,29 @@ def sessionRecord (j : Json) : Except String Json := do
   return Json.mkObj [("exchanges", toJson (s.exchanges.map fun (p, a) => [p, a])),
     ("summary", toJson s.summary), ("dropped", toJson s.dropped), ("failures", toJson s.failures)]
 
+/-- `Session._record` over a run of turns: per turn, what it emits and how many summaries failed
+(the `history_dropped` event's `exchanges`), then the memory it leaves (#27). -/
+def promoteTurns (j : Json) : Except String Json := do
+  let intO (k : String) : Option Int := (j.getObjValAs? Int k).toOption
+  let cfg : SessionCfg := { maxVerbatim := AutoSE.Session.Store.effective (intO "max_verbatim") 4,
+                            maxSummary := AutoSE.Session.Store.effective (intO "max_summary") 2000 }
+  let outs ← (← arr j "outs").mapM fun o => return (o.getStr?).toOption
+  let turns ← (← arr j "turns").mapM fun t => do
+    return (⟨← str t "prompt", ← str t "answer", boolD t "succeeded" true, [], []⟩ : Turn)
+  let rec go : List Turn → List (Option String) → Session → List Json → Session × List Json
+    | [], _, s, acc => (s, acc.reverse)
+    | t :: rest, outs, s, acc =>
+      let need := if !t.succeeded then 0 else match cfg.maxVerbatim with
+        | none => 0
+        | some k => (s.exchanges.length + 1) - k
+      let r := promote cfg outs t s
+      go rest (outs.drop need) r.1
+        (Json.mkObj [("events", toJson r.2), ("lost", toJson (r.1.failures - s.failures))] :: acc)
+  let (s, per) := go turns outs {} []
+  return Json.mkObj [("turns", toJson per),
+    ("exchanges", toJson (s.exchanges.map fun (p, a) => [p, a])),
+    ("dropped", toJson s.dropped), ("failures", toJson s.failures)]
+
 def put (j : Json) : Except String Json := do
   let max := (optNat j "max").getD 0
   return toJson ((AgentLoop.put max [] "a" (← str j "content")).isSome)

@@ -189,9 +189,8 @@ def test_session_memory_has_a_hard_cap():
     assert sum(len(e.answer) for e in session.exchanges) <= 4 * 60_000
 
 
-@finding(10)
 def test_failed_compression_is_logged():
-    """DR-004.c4 — `AutoSE.AgentLoop.failed_compression_silent`."""
+    """DR-004.c4, fixed by nitheesh-me/autose#27 — `AutoSE.AgentLoop.failed_compression_logged`."""
     readers = [p for p in SRC.rglob("*.py") if p.name != "memory.py"
                and "compression_failures" in p.read_text(encoding="utf-8")]
     assert readers, "nothing reports a dropped exchange"

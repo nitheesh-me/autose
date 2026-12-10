@@ -371,6 +371,11 @@ class ActivityIndicator:
     def _on_agent_context_thrashing(self, event: Event) -> None:
         self._print_above(Text(f"  {THEME.warn_glyph} {event.message}", style=THEME.warning))
 
+    def _on_history_dropped(self, event: Event) -> None:
+        # DR-004 (#27): the session forgot an exchange because its summary
+        # failed; the next answer may not remember it, so say so.
+        self._print_above(Text(f"  {THEME.warn_glyph} {event.message}", style=THEME.warning))
+
     def _on_context_window_changed(self, event: Event) -> None:
         # DR-059: a window matched to the loaded model changes without anyone
         # asking, so say so once; a window the user picked needs no echo.

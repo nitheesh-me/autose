@@ -559,6 +559,18 @@ def test_a_completed_tool_is_reported_with_its_size():
     assert "1,234" in console.file.getvalue()
 
 
+def test_a_dropped_history_exchange_is_said_in_the_terminal():
+    """DR-004.c4 (#27): the warning line a failed history summary leaves."""
+    console = _console()
+    indicator = ActivityIndicator(console)
+    message = (
+        "Could not summarise older history (HTTP 500); dropped the oldest 1 "
+        "exchange from this session's memory."
+    )
+    indicator.emit(Event("history_dropped", message, {"exchanges": 1, "error": "HTTP 500"}))
+    assert message in " ".join(console.file.getvalue().split())
+
+
 def test_a_preserved_oversized_result_shows_its_recovery_path():
     console = _console()
     indicator = ActivityIndicator(console)

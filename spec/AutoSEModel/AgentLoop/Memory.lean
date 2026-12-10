@@ -109,18 +109,39 @@ theorem session_memory_unbounded :
   omega
 
 /-- Fact table: code outside `memory.py` that reads `SessionMemory.dropped` or
-`SessionMemory.compression_failures` (recomputed from `src/` by the differential tests). -/
-def droppedReaders : List String := []
+`SessionMemory.compression_failures` (recomputed from `src/` by the differential tests). Since
+#27, `Session._record` reads `compression_failures` to report a drop. -/
+def droppedReaders : List String := ["logic/session.py"]
 
-/-- DR-004: "if compression fails, the oldest raw exchange is dropped (logged, not silent)". It is
-dropped, and two counters go up, but nothing is logged or emitted, and nothing in AutoSE reads
-the counters: the loss is silent. -/
-@[dr_refutes "DR-004.c4" 27]
-theorem failed_compression_silent (cfg : SessionCfg) (s : Session) (hc : cfg.compress = true)
-    (hz : cfg.maxSummary ≠ some 0) :
-    absorb cfg none s = ({ s with dropped := s.dropped + 1, failures := s.failures + 1 }, []) ∧
-    droppedReaders = [] := by
-  simp [absorb, hc, hz, droppedReaders]
+/-- `_absorb` emits nothing itself, and only ever raises the two counters, by at least as many
+drops as failures. -/
+theorem absorb_counts (cfg : SessionCfg) (o : Option String) (s : Session) :
+    let a := absorb cfg o s
+    a.2 = [] ∧ s.failures ≤ a.1.failures ∧ s.dropped + (a.1.failures - s.failures) ≤ a.1.dropped := by
+  unfold absorb
+  split
+  · simp
+  · cases o <;> simp <;> omega
+
+/-- Re-bounding emits nothing, and keeps the same accounting: every failed summary is a drop. -/
+theorem rebound_counts (cfg : SessionCfg) : ∀ (n : Nat) (outs : List (Option String)) (s : Session),
+    let r := rebound cfg n outs s
+    r.2 = [] ∧ s.failures ≤ r.1.failures ∧ s.dropped + (r.1.failures - s.failures) ≤ r.1.dropped
+  | 0, _, s => by simp [rebound]
+  | n + 1, outs, s => by
+    match hs : s.exchanges with
+    | [] => simp [rebound, hs]
+    | _ :: es =>
+      have ha := absorb_counts cfg outs.head?.join { s with exchanges := es }
+      have hb := rebound_counts cfg n outs.tail (absorb cfg outs.head?.join { s with exchanges := es }).1
+      simp only at ha hb
+      cases hm : cfg.maxVerbatim with
+      | none => simp [rebound, hm]
+      | some k =>
+        by_cases hk : k < es.length + 1
+        · simp only [rebound, hm, hs, List.length_cons, gt_iff_lt, hk, decide_true, if_true]
+          refine ⟨by rw [ha.1, hb.1]; rfl, by omega, by omega⟩
+        · simp [rebound, hm, hs, hk]
 
 /-! ### What a turn promotes -/
 
@@ -133,11 +154,60 @@ structure Turn where
   transcript : List String := []
   deriving Repr
 
-/-- `Session._record`, the memory part: only a succeeded turn's `(prompt, answer)`. -/
+/-- `Session._record`, the memory part: only a succeeded turn's `(prompt, answer)`. When a summary
+failed while it re-bounded (`compression_failures` went up), it emits `history_dropped` (#27). -/
 @[py_mirror "logic.session.Session._record"]
 def promote (cfg : SessionCfg) (outs : List (Option String)) (t : Turn) (s : Session) :
     Session × List String :=
+  if t.succeeded then
+    let r := record cfg outs t.prompt t.answer s
+    (r.1, r.2 ++ if s.failures < r.1.failures then ["history_dropped"] else [])
+  else (s, [])
+
+/-- `Session._record` before #27: the same memory, and nothing emitted. -/
+def promoteBefore (cfg : SessionCfg) (outs : List (Option String)) (t : Turn) (s : Session) :
+    Session × List String :=
   if t.succeeded then record cfg outs t.prompt t.answer s else (s, [])
+
+/-- DR-004: "if compression fails, the oldest raw exchange is dropped (logged, not silent) rather
+than retried indefinitely." For any bounds, summariser outputs, turn and history: every summary
+that fails while a turn is promoted drops an exchange, and the turn emits `history_dropped`
+exactly when one failed. Each absorbed exchange takes one summariser output (`outs.head?`), so
+none is retried. -/
+@[dr_claim "DR-004.c4"]
+theorem failed_compression_logged (cfg : SessionCfg) (outs : List (Option String)) (t : Turn)
+    (s : Session) :
+    let r := promote cfg outs t s
+    s.dropped + (r.1.failures - s.failures) ≤ r.1.dropped ∧
+    ("history_dropped" ∈ r.2 ↔ s.failures < r.1.failures) := by
+  unfold promote
+  by_cases ht : t.succeeded
+  · have h := rebound_counts cfg (s.exchanges.length + 1) outs
+      { s with exchanges := s.exchanges ++ [(t.prompt, t.answer)] }
+    simp only [ht, if_true, record] at h ⊢
+    refine ⟨h.2.2, ?_⟩
+    rw [h.1]
+    by_cases hf : s.failures < (rebound cfg (s.exchanges.length + 1) outs
+      { s with exchanges := s.exchanges ++ [(t.prompt, t.answer)] }).1.failures <;> simp [hf]
+  · simp [ht]
+
+/-- Before the fix (#27), untagged: the witness of the refutation. With one exchange kept
+verbatim, a second turn whose summary fails drops the first exchange, and `_record` emitted
+nothing; `_absorb` itself still emits nothing for any failed summary. -/
+theorem failed_compression_silent (cfg : SessionCfg) (s : Session) (hc : cfg.compress = true)
+    (hz : cfg.maxSummary ≠ some 0) :
+    absorb cfg none s = ({ s with dropped := s.dropped + 1, failures := s.failures + 1 }, []) ∧
+    promoteBefore { maxVerbatim := some 1 } [none] ⟨"p2", "a2", true, [], []⟩
+      { exchanges := [("p1", "a1")] } =
+      ({ exchanges := [("p2", "a2")], dropped := 1, failures := 1 }, []) := by
+  refine ⟨by simp [absorb, hc, hz], by decide +kernel⟩
+
+/-- The same input now: the drop is reported. -/
+theorem failed_compression_now_logged :
+    promote { maxVerbatim := some 1 } [none] ⟨"p2", "a2", true, [], []⟩
+      { exchanges := [("p1", "a1")] } =
+      ({ exchanges := [("p2", "a2")], dropped := 1, failures := 1 }, ["history_dropped"]) := by
+  decide +kernel
 
 /-- DR-004: `RequestMemory` → `SessionMemory` distills to the final `(prompt, answer)` pair: two
 turns that agree on those are promoted identically, whatever artifacts or tool transcript each

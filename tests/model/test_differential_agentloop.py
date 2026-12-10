@@ -22,6 +22,7 @@ from hypothesis import strategies as st  # noqa: E402
 
 from logic.classifier import TaskClassifier  # noqa: E402
 from logic.common.agent import BaseAgent  # noqa: E402
+from logic.common.events import Event, RecordingEventSink  # noqa: E402
 from logic.common.memory import ArtifactTooLargeError, RequestMemory, SessionMemory  # noqa: E402
 from logic.common.tools import catalog_subset  # noqa: E402
 from logic.common.workspace import Workspace  # noqa: E402
@@ -33,7 +34,8 @@ from logic.inference.openai_compatible import (  # noqa: E402
     _StreamAccumulator,
 )
 from logic.inference.settings import InferenceSettings  # noqa: E402
-from logic.inference.types import CompletionResult, StreamChunk, ToolCall  # noqa: E402
+from logic.inference.types import CompletionResult, StreamChunk, ToolCall, Usage  # noqa: E402
+from logic.session import Session, Turn  # noqa: E402
 from logic.tuning import ClassifierTuning  # noqa: E402
 from logic.workflows.prompts import SHARED_PROMPT  # noqa: E402
 from logic.workflows.run_changes import commands_section  # noqa: E402
@@ -357,6 +359,46 @@ def test_session_record(model, records, outs, max_verbatim, max_summary, compres
                  max_verbatim=max_verbatim, max_summary=max_summary, compress=compress)
     assert lean["exchanges"] == [[e.prompt, e.answer] for e in memory.exchanges]
     assert lean["summary"] == memory.summary
+    assert (lean["dropped"], lean["failures"]) == (memory.dropped, memory.compression_failures)
+
+
+@mirrors("logic.session.Session._record")
+@SETTINGS
+@given(turns=st.lists(st.tuples(st.sampled_from(["p", "q"]), st.sampled_from(["a", ""]),
+                                st.booleans()), max_size=6),
+       outs=st.lists(st.one_of(st.none(), st.sampled_from(["s", " s2 ", ""])), max_size=6),
+       max_verbatim=st.none() | st.integers(-2, 3), max_summary=st.none() | st.integers(-2, 3))
+def test_record_reports_a_dropped_exchange(model, turns, outs, max_verbatim, max_summary):
+    """#27: what `Session._record` emits per turn, against `AutoSE.AgentLoop.promote`."""
+    pending = list(outs)
+
+    def summarise(_summary, _exchange):
+        out = pending.pop(0) if pending else None
+        if out is None:
+            raise RuntimeError("summariser failed")
+        return out
+
+    sink = RecordingEventSink()
+    stub = types.SimpleNamespace(
+        _turns=[], _usage=Usage(), persist=lambda: None,
+        _memory=SessionMemory(max_verbatim=max_verbatim, max_summary_chars=max_summary,
+                              compress=summarise),
+        _emit=lambda kind, message="", **data: sink.emit(Event(kind, message, data)),
+    )
+    py_turns = []
+    for prompt, answer, succeeded in turns:
+        before = len(sink.events)
+        Session._record(stub, Turn(prompt=prompt, answer=answer, tier="spark",  # type: ignore[arg-type]
+                                   stop_reason="completed" if succeeded else "cancelled"))
+        emitted = sink.events[before:]
+        py_turns.append({"events": [e.type for e in emitted],
+                         "lost": sum(e.data["exchanges"] for e in emitted)})
+    lean = model("agentloop_promote", turns=[{"prompt": p, "answer": a, "succeeded": ok}
+                                              for p, a, ok in turns],
+                 outs=outs, max_verbatim=max_verbatim, max_summary=max_summary)
+    assert lean["turns"] == py_turns
+    memory = stub._memory
+    assert lean["exchanges"] == [[e.prompt, e.answer] for e in memory.exchanges]
     assert (lean["dropped"], lean["failures"]) == (memory.dropped, memory.compression_failures)
 
 

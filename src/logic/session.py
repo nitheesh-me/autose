@@ -1604,7 +1604,21 @@ class Session:
         """
         self._turns.append(turn)
         if turn.succeeded:
+            failures = self._memory.compression_failures
             self._memory.record(turn.prompt, turn.answer)
+            lost = self._memory.compression_failures - failures
+            if lost:
+                # DR-004 (#27): a summary that fails drops the oldest exchange
+                # rather than retrying, and the drop is reported, not silent.
+                error = self._memory.last_compression_error[:200]
+                self._emit(
+                    "history_dropped",
+                    f"Could not summarise older history ({error}); dropped the "
+                    f"oldest {lost} exchange{'s' if lost != 1 else ''} from "
+                    "this session's memory.",
+                    exchanges=lost,
+                    error=error,
+                )
         self._usage = Usage(
             prompt_tokens=self._usage.prompt_tokens + turn.usage.prompt_tokens,
             completion_tokens=self._usage.completion_tokens
@@ -1619,7 +1633,7 @@ class Session:
 
         A failure here is not retried: :class:`SessionMemory` drops the oldest
         exchange and records that it did, rather than looping on a summariser
-        that is not working.
+        that is not working, and :meth:`_record` emits ``history_dropped``.
         """
         history = "\n\n".join(part for part in (existing_summary, exchange) if part)
         result = self._model.complete(

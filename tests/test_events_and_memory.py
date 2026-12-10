@@ -166,6 +166,9 @@ def test_a_failing_compressor_drops_the_oldest_and_records_it():
     assert memory.compression_failures == 1
     assert memory.dropped == 1
     assert memory.summary == ""
+    assert memory.last_compression_error == "summariser unavailable"
+    memory.clear()
+    assert memory.last_compression_error == ""
 
 
 def test_with_no_compressor_overflow_is_dropped_and_counted():

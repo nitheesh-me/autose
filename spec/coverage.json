@@ -4,8 +4,8 @@
     "in_scope": 544,
     "by_status": {
       "out-of-scope": 89,
-      "proved": 458,
-      "refuted": 65,
+      "proved": 459,
+      "refuted": 64,
       "unmodelled": 21
     },
     "settled_pct": 96.1,
@@ -78,7 +78,7 @@
     ],
     "functions_in_modelled_modules": 612,
     "functions_mirrored": 242,
-    "mirrors_diff_tested": 256,
+    "mirrors_diff_tested": 257,
     "mirrors_total": 443,
     "lean_theorems": 513,
     "sorry_free": true
@@ -101,8 +101,8 @@
       "out-of-scope": 1
     },
     "DR-004": {
-      "refuted": 4,
-      "proved": 5,
+      "refuted": 3,
+      "proved": 6,
       "out-of-scope": 2,
       "unmodelled": 1
     },
@@ -752,20 +752,18 @@
       "id": "DR-004.c4",
       "dr": "DR-004",
       "kind": "bound",
-      "status": "refuted",
+      "status": "proved",
       "quote": "if compression fails, the oldest raw exchange is dropped (logged, not silent) rather than retried indefinitely.",
       "python": [
         "logic.common.memory.SessionMemory.record",
         "logic.common.memory.SessionMemory._absorb",
-        "logic.session.Session._compress_history"
+        "logic.session.Session._compress_history",
+        "logic.session.Session._record"
       ],
-      "proved_by": [],
-      "refuted_by": [
-        {
-          "decl": "AutoSE.AgentLoop.failed_compression_silent",
-          "issue": 27
-        }
+      "proved_by": [
+        "AutoSE.AgentLoop.failed_compression_logged"
       ],
+      "refuted_by": [],
       "reason": ""
     },
     {
@@ -15101,7 +15099,7 @@
         "AutoSE.AgentLoop.promote",
         "AutoSE.Session.Store.finishTurn"
       ],
-      "status": "mirrored"
+      "status": "mirrored+diff-tested"
     },
     {
       "python": "logic.session.Session._run",

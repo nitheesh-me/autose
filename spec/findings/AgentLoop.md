@@ -194,6 +194,16 @@ proves it in any state (`AutoSE.AgentLoop.out_of_room_ends_the_call`). The recor
 
 ## AgentLoop-10: a dropped exchange is not logged
 
+**Fixed by nitheesh-me/autose#27.** When a summary fails while a turn is recorded,
+`Session._record` emits `history_dropped`, with the number of exchanges dropped and the
+summariser's error; the terminal prints it as a warning line, the dashboard as a toast, and
+headless output carries it as an event line. A drop the configuration asks for (a summary capped
+at 0) is not reported. Lean proves DR-004.c4 for any bounds, summariser outputs and history
+(`AutoSE.AgentLoop.failed_compression_logged`, differential test
+`test_record_reports_a_dropped_exchange`); the old witness is kept untagged as
+`failed_compression_silent`, with `failed_compression_now_logged` for the same input. The record
+below is as found.
+
 - **Claim** DR-004.c4: "if compression fails, the oldest raw exchange is dropped (logged, not
   silent) rather than retried indefinitely."
 - **Code** `src/logic/common/memory.py:340-346` (`_absorb` only increments `dropped` and
