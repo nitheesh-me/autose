@@ -91,6 +91,9 @@ def test_both_readers_stop_the_same_reply_after_the_same_text(monkeypatch):
     )
     assert ollama_error is not None and openai_error is not None
     assert str(ollama_error) == str(openai_error)
+    # The words for the person (DR-039.c9, #110) are the same on both readers too.
+    assert getattr(ollama_error, "reason", None) == "it kept repeating itself"
+    assert getattr(openai_error, "reason", None) == "it kept repeating itself"
     assert ollama_seen == openai_seen
 
 

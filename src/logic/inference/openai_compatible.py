@@ -567,7 +567,8 @@ def _stop_if_repeating(accumulator: _RepetitionCheck) -> None:
         raise MalformedToolCallError(
             "the reply was stopped because it kept repeating "
             f"itself ({loop}). Keep commands short: generate "
-            "many cases with a loop instead of writing each one out"
+            "many cases with a loop instead of writing each one out",
+            reason="it kept repeating itself",
         )
 
 
