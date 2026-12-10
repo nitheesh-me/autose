@@ -9,7 +9,7 @@ prototype: a step bound for `path_tokens`, the scan that finds file names in a p
 The prototype was prompted by #118. That PR changed the pattern `named_files` runs over a plan,
 which a model writes. One version of the new pattern took time cubic in the length of a run of
 path characters, a later one quadratic. Review caught both. The Lean proofs did not, because
-nothing in the model counted steps. The version of #118 under review now scans each run of path
+nothing in the model counted steps. The version of #118 that was merged scans each run of path
 characters once. The question here is whether a model could have caught it, and at what cost.
 
 Contents:
