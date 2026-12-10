@@ -1,12 +1,41 @@
 {
   "summary": {
-    "claims": 660,
-    "in_scope": 555,
+    "claims": 661,
+    "in_scope": 556,
     "by_status": {
       "out-of-scope": 105,
-      "proved": 474,
+      "proved": 475,
       "refuted": 60,
       "unmodelled": 21
+    },
+    "by_kind": {
+      "architecture": {
+        "proved": 59,
+        "refuted": 6,
+        "unmodelled": 2
+      },
+      "bound": {
+        "proved": 63,
+        "refuted": 12,
+        "unmodelled": 2
+      },
+      "cost": {
+        "proved": 1
+      },
+      "liveness": {
+        "proved": 43,
+        "refuted": 3,
+        "unmodelled": 1
+      },
+      "safety": {
+        "proved": 276,
+        "refuted": 29,
+        "unmodelled": 16
+      },
+      "ux": {
+        "proved": 33,
+        "refuted": 10
+      }
     },
     "settled_pct": 96.2,
     "modelled_modules": [
@@ -80,12 +109,12 @@
     "functions_mirrored": 245,
     "mirrors_diff_tested": 266,
     "mirrors_total": 451,
-    "lean_theorems": 527,
+    "lean_theorems": 528,
     "sorry_free": true
   },
   "by_dr": {
     "CODE": {
-      "proved": 1,
+      "proved": 2,
       "refuted": 3,
       "out-of-scope": 2
     },
@@ -504,6 +533,21 @@
       "proved_by": [],
       "refuted_by": [],
       "reason": "Terminal rendering of a failed turn's answer (src/tui/render.py outcome_panel); tested in tests/model/test_findings_agentloop.py."
+    },
+    {
+      "id": "CODE.path-tokens-linear",
+      "dr": "CODE",
+      "kind": "cost",
+      "status": "proved",
+      "quote": "So each run is matched once from its start, not again from every position in it.",
+      "python": [
+        "logic.workflows.named_files.path_tokens"
+      ],
+      "proved_by": [
+        "AutoSE.NFR.PathTokens.path_tokens_linear"
+      ],
+      "refuted_by": [],
+      "reason": ""
     },
     {
       "id": "DR-001.c1",
@@ -14020,6 +14064,7 @@
       "python": "logic.workflows.named_files.path_tokens",
       "status": "mirrored+diff-tested",
       "lean": [
+        "AutoSE.NFR.PathTokens.pathTokensC",
         "AutoSE.Pipeline.Inputs.pathTokens"
       ]
     },
