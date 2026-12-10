@@ -19,7 +19,7 @@ from functools import partial
 
 from ..common.agent import BaseAgent
 from ..common.processes import ProcessManager
-from ..common.tool import ToolHandler
+from ..common.tool import NothingStarted, ToolHandler
 from ..common.tools import BACKGROUND_TOOL_NAMES, READ_ONLY_TOOL_NAMES, catalog_subset
 from ..common.tools.background import process_output as _process_output
 from ..common.tools.background import stop_process as _stop_process
@@ -200,10 +200,13 @@ def _reading_shell(run: ToolHandler, stage: str) -> ToolHandler:
         else "Read and decide here; put the change in the plan and the next stage will make it."
     )
 
-    def guarded(command: str = "", *args, **kwargs) -> str:
-        found = changes_files(command)
+    # No default for `command`: a call without one then fails to bind, and the
+    # executor knows nothing started (#121).
+    def guarded(command: str, *args, **kwargs) -> str:
+        # Text only: anything else is for `run_command` to refuse (#121).
+        found = changes_files(command) if isinstance(command, str) else None
         if found:
-            return f"Refused: {stage} does not change files ({found}). {where}"
+            return NothingStarted(f"Refused: {stage} does not change files ({found}). {where}")
         return run(command, *args, **kwargs)
 
     return guarded
