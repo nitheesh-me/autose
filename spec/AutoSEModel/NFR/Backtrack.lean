@@ -8,13 +8,15 @@ fails it gives one character back and tries again. That giving back is where the
 an unlucky pattern: Weideman et al. (CIAA 2016) relate it to ambiguity in the pattern's NFA, and
 polynomial ambiguity gives polynomial time, which is what a quadratic scan is.
 
-`run r s k` follows that order exactly: it is written in continuation-passing style, as
+`run r s k` tries things in that order: it is written in continuation-passing style, as
 backtracking matchers are, with `k` the rest of the pattern. One step is one character tested
 against a class or a literal, counting the test that finds the end of the text. Every other
-piece of bookkeeping (choosing an alternative, entering a lookahead) is free, so the counts are
-a lower bound on `sre`'s work for the same pattern, up to a constant factor, and an upper bound
-up to a constant factor for the fragment here. `sre`'s own optimisations (literal prefixes,
-`REPEAT_ONE` peeking at the next literal) change constants, not the shape of the bound.
+piece of bookkeeping (choosing an alternative, entering a lookahead) is free. The intent is that
+the counts track `sre`'s work on the same pattern up to a constant factor, and that `sre`'s own
+optimisations (literal prefixes, `REPEAT_ONE` peeking at the next literal) change constants,
+not the shape of the bound. That is an argument about `sre`, not something proved here: the
+differential tests check that this matcher returns what `re` returns, and the timing tests
+check the real engine's growth.
 
 The fragment: a character class, a greedy star over a class, a literal, sequence, ordered
 alternation, and positive and negative lookahead. That is all `named_files`' patterns use, once

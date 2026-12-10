@@ -91,8 +91,8 @@ def load_claims() -> tuple[dict[str, dict], list[str]]:
             text = (ROOT / source).read_text(encoding="utf-8") if source else ""
             if normalise(claim["quote"]) not in normalise(text):
                 problems.append(f"{claim['id']}: quote not found in {source}")
-            if claim["kind"] not in KINDS:
-                problems.append(f"{claim['id']}: unknown kind {claim['kind']}")
+            if claim.get("kind") not in KINDS:
+                problems.append(f"{claim['id']}: unknown kind {claim.get('kind')}")
             if claim["scope"] == "out-of-scope" and not claim.get("reason"):
                 problems.append(f"{claim['id']}: out-of-scope without a reason")
             claims[claim["id"]] = {**claim, "dr": doc["dr"], "title": doc.get("title", ""),

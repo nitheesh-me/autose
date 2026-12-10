@@ -93,8 +93,7 @@ They are mentioned only where a source we did read refers to them.
   those reachable from untrusted input with no length check.
 - [15] James C. Davis, Christy A. Coghlan, Francisco Servant, Dongyoon Lee. "The Impact of Regular Expression Denial of Service (ReDoS) in Practice". ESEC/FSE 2018. DOI 10.1145/3236024.3236027. <https://par.nsf.gov/servlets/purl/10105720>.
   Of the super-linear regexes they found in pypi modules, about three quarters are quadratic and
-  only 6% exponential. So the requirement worth stating is "linear in the
-  input" is the right one. They confirm candidates by timing the real engine on inputs of growing
+  only 6% exponential. So the requirement worth stating is "linear in the input". They confirm candidates by timing the real engine on inputs of growing
   size, which is what our timing test does.
 - [16] James C. Davis, Francisco Servant, Dongyoon Lee. "Using Selective Memoization to Defeat Regular Expression Denial of Service (ReDoS)". IEEE S&P 2021. <https://www3.cs.stonybrook.edu/~dongyoon/papers/SP-21-Memoization.pdf>.
   Memoising (state, position) in a backtracking engine makes it linear. This is the engine-level
@@ -272,7 +271,7 @@ overshoot, not the bound.
 
 **A cost model is an interpreter that charges.** `spec/AutoSEModel/NFR/Cost.lean` defines
 `Costed α`, a value paired with a step count: the writer monad over `(Nat, +, 0)`, the same
-shape as Danielsson's tick monad [4] and CSLib's `TimeM` [11]. It is about thirty lines and uses
+shape as Danielsson's tick monad [4] and CSLib's `TimeM` [11]. It is under fifty lines and uses
 no Mathlib. `TimeM` could not be used here, since it needs Mathlib, and the part we need is too
 small to justify adding it.
 
@@ -304,9 +303,12 @@ the code holds. `scripts/trace.py` did not check kinds at all, so the change is 
 
 **Every cost claim comes with a timing test.** For each `cost` claim there is a test in
 `tests/test_nfr_timing.py` that times the real code on the inputs that break the old version.
-Its budget is scaled by a baseline measured in the same run (one linear `re` pass over the same
-text), so a slow machine gets a larger budget. The test fails when the shape of the growth
-changes, not when the machine is slow.
+Its budget is the larger of 0.5 s and 200 times a baseline measured in the same run (one linear
+`re` pass over the same text). On the machines tried so far, 200 baselines come to 14 to 54 ms,
+so in practice the budget is the 0.5 s floor; the scaling only starts to matter on a machine
+about ten times slower. The new scan takes under 10 ms on those inputs and the old one 8 to 10 s,
+so the test fails when the growth goes from linear to quadratic, and has a wide margin
+otherwise.
 
 ## 4. The prototype
 
@@ -392,7 +394,7 @@ It can say:
 
 - **Step bounds** over a cost model, for every input: linear, or any polynomial written with
   explicit constants. It can also give lower bounds and refuting witnesses ("no linear bound
-  holds"). These are exactly the properties a review catches by eye and tests catch only on the
+  holds"). These are the properties a review may catch by eye and tests catch only on the
   inputs someone thought of.
 - **Resource caps** as functional properties. The register already has many: files, bytes,
   history, retries.
@@ -465,7 +467,7 @@ Tooling that would help along the way:
 2. **Is `cost` the right kind name**, or would you rather have `performance`? The checker now
    rejects unknown kinds, so whichever is chosen will be enforced.
 3. **How strict should the timing tests be?** The budget is 200 linear passes over the same
-   text, at least 0.5 s and at most 30 s. That should not fail on a slow machine, but it would not
+   text, at least 0.5 s and at most 30 s; in practice it is the 0.5 s floor. That should not fail on a slow machine, but it would not
    catch a constant-factor slowdown of, say, 10×. Is a growth-exponent check wanted on CI, or
    is the budget enough?
 4. **Should the matcher be checked against `sre`'s own step counts?** CPython does not expose

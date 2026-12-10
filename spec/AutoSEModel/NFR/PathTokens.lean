@@ -16,7 +16,7 @@ The text is a plan a model wrote, so its length and shape are not ours to choose
 
 The patterns are transcribed from the Python by hand. `tests/model/test_nfr_path_tokens.py`
 checks that this engine, run on these transcriptions, returns what Python's `re` returns, and
-times the real `path_tokens` on the inputs that were slow before.
+`tests/test_nfr_timing.py` times the real `path_tokens` on the inputs that were slow before.
 -/
 import AutoSEModel.NFR.Backtrack
 import AutoSEModel.Pipeline.Inputs
