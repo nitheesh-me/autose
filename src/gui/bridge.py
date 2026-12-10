@@ -990,6 +990,7 @@ class SessionBridge:
                     "usage": {"prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0},
                     "history": [],
                     "changes": [],
+                    "undo_turn": None,
                 }
             )
             return state
@@ -1058,6 +1059,9 @@ class SessionBridge:
                 "changes": [
                     change_payload(change) for change in session.last_changes
                 ],
+                # The run "Undo these changes" reverts: the newest with a change
+                # undo could put back, not always the newest that wrote (#102).
+                "undo_turn": session.undo_turn,
             }
         )
         return state
@@ -1117,7 +1121,7 @@ class SessionBridge:
     def changes(
         self, session_id: str | None = None, *, turn: int | None = None
     ) -> dict[str, Any]:
-        """One turn's writes, with diffs — the last turn's by default (DR-024).
+        """One turn's writes, with diffs — by default the turn undo would revert (DR-024, #102).
 
         *turn* is an index into the session's history, so the Changes tab can
         read any turn's diffs on demand rather than receiving every diff of

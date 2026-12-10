@@ -44,7 +44,7 @@ const TIPS = [
   },
   {
     title: "Review what changed before you trust it",
-    text: "The Changes tab shows a diff of every file this session changed. Undo puts the last run's files back, and the record keeps them, struck through.",
+    text: "The Changes tab shows a diff of every file this session changed. Undo puts back the last run it can, and the record keeps its files, struck through.",
   },
   {
     title: "Stop keeps what it produced. Reloading loses it",
@@ -1583,8 +1583,8 @@ const OUTCOME_REASONS = {
   cancelled: "Stopped before there was anything to show.",
   inference_failed:
     "A call to the model failed and the run could not continue. Anything it wrote before " +
-    "that is listed, and Undo reverts it.",
-  error: "The run hit an error and could not continue. Anything it wrote before that is listed, and Undo reverts it.",
+    "that is listed.",
+  error: "The run hit an error and could not continue. Anything it wrote before that is listed.",
 };
 
 /* Finished cards are kept and reused: the conversation is redrawn on many
@@ -2038,12 +2038,10 @@ const openChanges = new Set();
 function changesView() {
   const session = focusId();
   const history = (state && state.history) || [];
-  // `undo` reverts the most recent turn that wrote (DR-024); only that turn
-  // offers it, so the button never promises more than undo does.
-  let lastWriting = -1;
-  history.forEach((turn, index) => {
-    if ((turn.changes || []).length) lastWriting = index;
-  });
+  // `undo` reverts the most recent turn that wrote (DR-024), passing over a
+  // turn whose changes can never be put back (#102); only that turn offers
+  // it, so the button never promises more than undo does.
+  const lastWriting = undoTurn();
   const turns = history
     .map((turn, index) => {
       const files = [
@@ -2267,7 +2265,7 @@ function planNode() {
   const them = changed.length === 1 ? "it" : "them";
   const lede = changed.length
     ? `${changed.length} file${changed.length === 1 ? " was" : "s were"} already changed: ` +
-      `${changed.join(", ")}. Stopping keeps ${them}; once the run ends, Undo reverts ${them}. ` +
+      `${changed.join(", ")}. Stopping keeps ${them}; once the run ends, Undo puts back what it can. ` +
       "Files a command changed are not listed. Approve the plan to go on, ask for changes, or edit it yourself."
     : after
     ? "Execute has already run, so files may have changed; ones a command changed are not listed. " +
@@ -3304,10 +3302,22 @@ el("needs-you").addEventListener("click", (event) => {
   if (row && row.dataset.focus !== focusId()) post("/api/session", { action: "focus", id: row.dataset.focus });
 });
 
+/* The run the whole-run undo reverts, as the server says (#102); -1 when
+ * there is none. */
+function undoTurn() {
+  const turn = state && state.undo_turn;
+  return typeof turn === "number" ? turn : -1;
+}
+
 /* One undo for the diff popup and the Changes tab: both revert the most
- * recent turn that wrote, and only that one (DR-024). */
+ * recent turn that wrote, and only that one (DR-024), passing over newer
+ * turns whose changes can never be put back (#102). */
 async function undoChanges() {
-  if (!window.confirm("Put these files back as they were before the last turn that changed them?")) return;
+  const target = undoTurn();
+  const question = target >= 0
+    ? `Put run ${target + 1}'s files back as they were before it changed them?`
+    : "Put these files back as they were before the last turn that changed them?";
+  if (!window.confirm(question)) return;
   const payload = await post("/api/undo", { session: focusId() });
   if (!payload) return;
   closeOverlays();
@@ -3315,6 +3325,14 @@ async function undoChanges() {
   openChanges.clear();
   if ((payload.skipped || []).length) {
     payload.skipped.forEach((item) => toast(`Left ${item.path} alone: ${item.reason}`, "bad"));
+  }
+  /* #102: newer runs whose changes can never be put back are passed over,
+   * and the undo goes back to the newest run with a change it could undo. */
+  const passed = payload.passed_over || [];
+  passed.forEach((item) => toast(`Passed over ${item.path}: ${item.reason}`, "bad"));
+  if (passed.length && payload.turn != null) {
+    const back = (payload.restored || []).length;
+    toast(`Went back to run ${payload.turn + 1}: ${plural(back, "file")} put back.`);
   }
   renderInspector();
 }
