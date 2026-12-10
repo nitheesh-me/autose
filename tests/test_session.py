@@ -601,6 +601,60 @@ def test_a_turn_is_refused_outright_when_the_window_is_too_small(scripted, tmp_p
     assert "min_usable_context_tokens: -1" in message
 
 
+def _floor(value: int) -> Tuning:
+    tuning = Tuning()
+    return replace(tuning, context=replace(tuning.context, min_usable_context_tokens=value))
+
+
+def test_a_tuned_floor_is_what_the_refusal_asks_for(scripted, tmp_path):
+    """#29: with the floor tuned to 65,536, a model served at 32,768 was told to
+    serve "at least 32,768 tokens", the window it already had."""
+    served = replace(_CAPPED, context_length=32768)
+    scripted["model"] = ScriptedChatModel([answer("unreached")])
+    scripted["models"] = (served,)
+    session = Session(
+        inference=InferenceSettings(
+            base_url="http://test/v1",
+            model=served.name,
+            provider="test-session",
+            context_limit=32768,
+        ),
+        workspace=Workspace.at(tmp_path),
+        model_info=served,
+        auto_classify=False,
+        tuning=_floor(65536),
+    )
+    with pytest.raises(ConfigurationError) as caught:
+        session.run("tell me about this project")
+    message = str(caught.value)
+    assert "at least 65,536 tokens" in message
+    assert "at least 32,768" not in message
+
+
+def test_a_model_too_small_to_raise_is_told_to_pick_another(scripted, tmp_path):
+    """#29: a 4,096-token model served at 2,048 cannot reach 8,192 at all."""
+    small = replace(_CAPPED, context_length=2048, max_context_length=4096)
+    scripted["model"] = ScriptedChatModel([answer("unreached")])
+    scripted["models"] = (small,)
+    session = Session(
+        inference=InferenceSettings(
+            base_url="http://test/v1",
+            model=small.name,
+            provider="test-session",
+            context_limit=2048,
+        ),
+        workspace=Workspace.at(tmp_path),
+        model_info=small,
+        auto_classify=False,
+    )
+    with pytest.raises(ConfigurationError) as caught:
+        session.run("tell me about this project")
+    message = str(caught.value)
+    assert "Pick a model served in a larger window." in message
+    assert "at least 4,096" not in message
+    assert "the runtime is what is serving" not in message
+
+
 def test_the_session_stays_usable_so_the_model_can_be_changed(scripted, tmp_path):
     """Refusing at construction would take the model picker away along with
     the problem, leaving no way to fix it from inside the app."""
@@ -651,3 +705,49 @@ def test_the_header_names_a_server_off_this_machine():
     assert _remote_host("http://127.0.0.1:8140/v1") == ""
     assert _remote_host("http://[::1]:8000/v1") == ""
     assert _remote_host("http://gpu.campus.example.edu:8000/v1") == "gpu.campus.example.edu"
+
+
+# -- how a stop says to review or revert (DR-045, #105) ---------------------
+
+
+def _stopped_after_a_write(scripted, tmp_path, words=None):
+    """A craft turn writes retry.py, then the person stops it at the next approval."""
+    from logic.common.approval import ApprovalDecision, CallbackApprovalGate
+
+    holder: list[Session] = []
+
+    def stop(request):
+        holder[0].request_stop()
+        return ApprovalDecision.deny("stopped")
+
+    session = _session(
+        scripted,
+        tmp_path,
+        [
+            answer("The plan.\n\n## REQUIREMENTS STATUS\n- R1 [Not Started] — add retry"),
+            calls(tool_call("write_file", path="retry.py", content="x = 1\n")),
+            calls(tool_call("run_command", call_id="call_1", command="echo hi")),
+            answer("unused"),
+        ],
+        approval_gate=CallbackApprovalGate(stop),
+        default_tier=CRAFT,
+    )
+    holder.append(session)
+    if words is not None:
+        session.review_changes_with(words)
+    return session.run("add retry", tier=CRAFT)
+
+
+def test_a_stop_says_the_terminal_s_diff_and_undo_by_default(scripted, tmp_path):
+    """DR-045.c15, c17: the terminal (the default) keeps /diff and /undo."""
+    turn = _stopped_after_a_write(scripted, tmp_path)
+    assert turn.stop_reason == "cancelled"
+    assert "retry.py. Review them with /diff; /undo puts back what it can." in turn.answer
+
+
+def test_a_stop_says_the_words_the_adapter_gave(scripted, tmp_path):
+    """DR-045.c16 (#105): an Adapter without slash commands names its own controls."""
+    turn = _stopped_after_a_write(scripted, tmp_path, "Use the Changes panel.")
+    assert turn.stop_reason == "cancelled"
+    assert "retry.py. Use the Changes panel." in turn.answer
+    assert "/diff" not in turn.answer and "/undo" not in turn.answer

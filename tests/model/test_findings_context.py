@@ -17,18 +17,17 @@ from logic.session import _capability_warnings
 from .test_differential_context import scan_source
 
 #: Where each finding is reported (an issue, or a private security advisory).
-REPORTS = {1: 'nitheesh-me/autose#29', 2: 'nitheesh-me/autose#30', 3: 'nitheesh-me/autose#60', 4: 'nitheesh-me/autose#60'}
+REPORTS = {1: 'nitheesh-me/autose#29', 2: 'nitheesh-me/autose#30', 3: 'nitheesh-me/autose#60', 4: 'nitheesh-me/autose#60', 5: 'nitheesh-me/autose#122'}
 
 
 def finding(n: int):
     return pytest.mark.xfail(strict=True, reason=f"model finding, Context-{n} ({REPORTS.get(n, 'not filed')})")
 
 
-@finding(1)
 @pytest.mark.parametrize("provider,adjustable", [("ollama", False), ("ollama", True),
                                                  ("vllm", False)])
 def test_blocking_remedy_is_not_the_window_in_use(provider, adjustable):
-    """DR-034.c6 — `AutoSE.Context.Advice.blocking_recommends_current`."""
+    """DR-034.c6, fixed by nitheesh-me/autose#29 — `AutoSE.Context.Advice.remedy_never_current`."""
     info = ModelInfo("m", context_length=4096, context_length_measured=True,
                      max_context_length=4096)
     advice = advise_context(info, provider=provider, min_usable=8192, adjustable=adjustable)
@@ -59,3 +58,17 @@ def test_capped_window_warns_with_both_numbers_and_the_command():
 def test_adopt_context_window_is_the_one_place_the_window_is_decided():
     """DR-035.c4 — `AutoSE.Context.Facts.two_places_decide_the_window`."""
     assert scan_source()["window_sites"] == ["logic.session.adopt_context_window"]
+
+
+@finding(5)
+def test_a_window_below_the_minimum_is_not_labelled_the_minimum():
+    """DR-035.c14 — `AutoSE.Context.Advice.below_minimum_labelled_minimum`.
+
+    Served at 4,096 with an 8,192 floor, the dashboard's CTX panel says the window is below what
+    AutoSE needs, and lists 4,096 (in use) as "AutoSE's minimum".
+    """
+    info = ModelInfo("m", context_length=4096, context_length_measured=True,
+                     max_context_length=4096)
+    assert advise_context(info, provider="ollama", min_usable=8192).level == "blocking"
+    note = {c.tokens: c.note for c in window_choices(info, min_usable=8192)}[4096]
+    assert "minimum" not in note or "below" in note, note

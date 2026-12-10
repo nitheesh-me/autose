@@ -82,3 +82,19 @@ kind = "ux"
 scope = "out-of-scope"
 reason = "Dashboard UI presentation."
 python = []
+
+[[claim]]
+id = "DR-034.c11"
+quote = 'A `blocking` verdict recommends `max(min_usable, min(32k, model max))`, not `min(32k, model max)` as the table above says: never less than the floor the run is refused at, so never the window already in use.'
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.inference.context_advice.advise_context"]
+
+[[claim]]
+id = "DR-034.c12"
+quote = "When the model's maximum is below `min_usable`, no window it supports is enough, so there is no recommendation and no remedy, and the advice says to pick a model with a larger window."
+kind = "ux"
+scope = "model"
+reason = ""
+python = ["logic.inference.context_advice.advise_context"]

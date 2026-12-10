@@ -50,9 +50,8 @@ def test_rooted_path_with_dots_is_the_workspace_file(tmp_path):
     assert Workspace(root).resolve(written) == root / "a.py"
 
 
-@finding(2)
 def test_ollama_stops_a_runaway_reply(monkeypatch):
-    """DR-084.c2 — `AutoSE.SmallModels.ollama_stream_not_checked`."""
+    """DR-084.c2, fixed by nitheesh-me/autose#69 — `AutoSE.SmallModels.every_stream_checks_repetition`."""
     lines = [{"message": {"content": part}, "done": False} for part in _RUNAWAY]
     lines.append({"message": {}, "done": True})
     body = "\n".join(json.dumps(line) for line in lines).encode("utf-8")

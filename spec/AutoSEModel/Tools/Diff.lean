@@ -94,11 +94,16 @@ def gitRequest (j : Json) : Except String Json := do
 
 /-- A scripted run of one call per round, for the DR-070 guard: `badA`/`badB` (an `edit_file`
 that fails), `write` (a `write_file` of fresh content), `read` (`read_file` of one file),
-`cmd` (an approved `run_command`). Returns how many `edit_file` calls ran and whether a
+`cmd` (an approved `run_command`), `refusedcmd` (a `run_command` its own checks refuse), `deny` (a `run_command` the person denies), `denyw` (a
+`write_file` the person denies), `unknown` (a tool name that does not exist), `fetch` (a
+`fetch_url` that runs and is refused), `fetchok` (a `fetch_url` that returns a page), `wait` (`process_output` with no process id) and `stopu`
+(`stop_process` of an unknown id). `background` says what the run's process manager holds:
+`none` (no manager), `empty` (nothing started) or `started` (one command started). Returns how many `edit_file` calls ran and whether a
 failed write ended the stage. The read-only repeat tally (`_MAX_IDENTICAL_READ_ONLY_CALLS` = 2)
 is simulated too, cleared by a successful write. -/
 def failedWrites (j : Json) : Except String Json := do
   let calls ← j.getObjValAs? (Array String) "calls"
+  let background ← str j "background"
   let mut record : FailedWrite.Record := []
   let mut counts : FailedWrite.Record := []
   let mut edits := 0
@@ -118,6 +123,29 @@ def failedWrites (j : Json) : Except String Json := do
                          result := "x" }
       | "cmd" => pure { kind := .other, tool := "run_command", key := some ("run_command", "e"),
                         result := "hi" }
+      | "deny" => pure { kind := .other, tool := "run_command", key := some ("run_command", "d"),
+                         result := "Denied: the user did not approve this 'run_command' call",
+                         executed := false }
+      | "unknown" => pure { kind := .other, tool := "delete_file",
+                            key := some ("delete_file", "u"),
+                            result := "Error: unknown tool 'delete_file'", executed := false }
+      | "refusedcmd" => pure { kind := .other, tool := "run_command",
+                               key := some ("run_command", "r"), started := false,
+                               result := "Error: working directory not found: nope" }
+      | "fetch" => pure { kind := .other, tool := "fetch_url", key := some ("fetch_url", "f"),
+                          result := "Error: refused" }
+      | "fetchok" => pure { kind := .other, tool := "fetch_url",
+                            key := some ("fetch_url", "ok"), result := "Example Domain." }
+      | "wait" => pure { kind := .other, tool := "process_output", key := none,
+                         result := match background with
+                           | "none" => "Error: nothing in this run can keep a command running"
+                           | "empty" => FailedWrite.noBackgroundProcesses
+                           | _ => "Background processes in this session:" }
+      | "stopu" => pure { kind := .other, tool := "stop_process",
+                          key := some ("stop_process", "u"), result := "Error: no process p999999" }
+      | "denyw" => pure { kind := .write, tool := "write_file", key := some ("write_file", "no"),
+                          result := "Denied: the user did not approve this 'write_file' call",
+                          executed := false }
       | x => throw s!"bad call {x}"
     let refused := call.kind != .write &&
       (match call.key with | some k => FailedWrite.lookup counts k + 1 > 2 | none => false)

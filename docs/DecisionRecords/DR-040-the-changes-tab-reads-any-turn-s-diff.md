@@ -3,7 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-10-17
 - **Decision owners:** AutoSE maintainers
-- **Scope:** `SessionBridge.changes(turn=…)` and `GET /api/changes?turn=N` (`src/gui/bridge.py`, `src/gui/server.py`); the inspector's Changes tab (`src/gui/static/inspector.js`, `app.js`, `app.css`). Builds on DR-024 (journalled, revertible changes), DR-026 (durable sessions), DR-037 (the inspector).
+- **Scope:** `SessionBridge.changes(turn=…)` and `GET /api/changes?turn=N` (`src/gui/bridge.py`, `src/gui/server.py`); the inspector's Changes tab (`src/gui/static/inspector.js`, `app.js`, `app.css`). Builds on DR-024 (journalled, revertible changes), DR-026 (durable sessions), DR-037 (the inspector). **Amended 2026-12-08: the Undo button follows the turn `undo` picks, past a turn whose changes can never be put back (#102).**
 
 ## Context
 
@@ -33,6 +33,9 @@ to fetch an older turn's diffs.
   diff inline.
 - **Undo** appears only on the most recent turn that wrote, because that is what
   `undo` reverts (DR-024); it shares one action with the diff popup.
+  (Amended 2026-12-08, #102: a turn whose changes undo can never put back no
+  longer counts as one that wrote, so the button follows the turn `undo` now
+  picks; see DR-024.)
 
 ## Consequences
 
