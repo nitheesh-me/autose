@@ -52,7 +52,8 @@ def test_engine_on_the_old_pattern_finds_what_re_finds(model, text):
 
 @pytest.mark.parametrize("piece", ["a", "/", "a/", "-/", "../", "a.", "a "])
 def test_steps_on_pumped_text(model, piece):
-    """The step counts the theorems bound, on the pumped inputs of `spec/NFR.md`'s table."""
+    """A wiring check of `nfr_path_tokens`' step count against `path_tokens_linear`'s bound, on
+    pumped inputs. It re-checks what is proved; it is here so the JSON case cannot drift."""
     for n in (50, 100, 200):
         text = piece * n
         new = model("nfr_path_tokens", text=text)["steps"]

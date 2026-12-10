@@ -12,7 +12,7 @@ The text is a plan a model wrote, so its length and shape are not ours to choose
 * `pathTokensC`, the scan #118 put in its place: find each maximal run of path characters with
   `[\w./\-]+`, then match `_PATH_LIKE` once at the start of that run. `path_tokens_linear` proves
   at most `154 * |text| + 1` steps for every text. The constant is loose (each run pays up to 132
-  steps for trying the thirteen known names); the point is that it is a constant.
+  steps for trying the thirteen known names); what matters is that it does not grow with the text.
 
 The patterns are transcribed from the Python by hand. `tests/model/test_nfr_path_tokens.py`
 checks that this engine, run on these transcriptions, returns what Python's `re` returns, and
@@ -83,6 +83,7 @@ def pathTokensCAux : Nat → Str → Costed (List Str)
         ⟨(matchC newPattern (taken s rest)).val.toList ++ (pathTokensCAux n rest).val,
           (run runPattern s accept).cost + (matchC newPattern (taken s rest)).cost
             + (pathTokensCAux n rest).cost⟩
+      -- Never reached: `[\w./\-]+` takes at least one character.
       else ⟨[], (run runPattern s accept).cost⟩
     | none =>
       match s with

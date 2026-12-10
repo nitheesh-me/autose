@@ -9,7 +9,7 @@ prototype: a step bound for `path_tokens`, the scan that finds file names in a p
 The prototype was prompted by #118. That PR changed the pattern `named_files` runs over a plan,
 which a model writes. One version of the new pattern took time cubic in the length of a run of
 path characters, a later one quadratic. Review caught both. The Lean proofs did not, because
-nothing in the model counted steps. The version that was merged scans each run of path
+nothing in the model counted steps. The version of #118 under review now scans each run of path
 characters once. The question here is whether a model could have caught it, and at what cost.
 
 Contents:
@@ -75,7 +75,7 @@ They are mentioned only where a source we did read refers to them.
 - [11] Clark Barrett et al. "CSLib: The Lean Computer Science Library". arXiv 2602.04846, 2026. <https://arxiv.org/abs/2602.04846>. Also the source file <https://raw.githubusercontent.com/leanprover/cslib/main/Cslib/Algorithms/Lean/TimeM.lean>.
   `TimeM` is the same writer-monad idea in Lean 4. It depends on Mathlib, and its docstring says
   the time field "is NOT verified against actual cost".
-- [12] cslib-frontier issue #6301, "Retire TimeM: restate every annotated cost bound in a machine model" (2026). <https://github.com/cslib-community/cslib-frontier/issues/6301>.
+- [12] cslib-frontier issue #6301, "Retire TimeM: restate every annotated cost bound in a machine model" (opened and closed November 2026). <https://github.com/cslib-community/cslib-frontier/issues/6301>.
   Not a paper. It is an audit of hand-placed ticks in practice, and it found charges for work never
   done, counts far from the real ones, and bounds that held vacuously. Its proposal is to state
   costs in a model whose semantics does the charging. We follow that here (section 3).
@@ -87,13 +87,13 @@ They are mentioned only where a source we did read refers to them.
   ambiguity in the pattern's NFA gives polynomial matching time, of degree one more than the
   length of the longest chain of loop pairs. `S*U*` with a string both can read is quadratic.
   Two such pairs in a row are cubic. Bad inputs have the shape prefix · pumped string · failing
-  suffix. That is the history of #118 exactly.
+  suffix. #118's cubic and quadratic versions fit this description.
 - [14] Valentin Wüstholz, Oswaldo Olivo, Marijn J. H. Heule, Isil Dillig. "Static Detection of DoS Vulnerabilities in Programs that use Regular Expressions". TACAS 2017. <https://arxiv.org/abs/1701.04045>.
   Rexploiter finds super-linear and exponential regexes, and with taint analysis reports only
   those reachable from untrusted input with no length check.
 - [15] James C. Davis, Christy A. Coghlan, Francisco Servant, Dongyoon Lee. "The Impact of Regular Expression Denial of Service (ReDoS) in Practice". ESEC/FSE 2018. DOI 10.1145/3236024.3236027. <https://par.nsf.gov/servlets/purl/10105720>.
   Of the super-linear regexes they found in pypi modules, about three quarters are quadratic and
-  only 6% exponential. So "no catastrophic backtracking" is the wrong requirement; "linear in the
+  only 6% exponential. So the requirement worth stating is "linear in the
   input" is the right one. They confirm candidates by timing the real engine on inputs of growing
   size, which is what our timing test does.
 - [16] James C. Davis, Francisco Servant, Dongyoon Lee. "Using Selective Memoization to Defeat Regular Expression Denial of Service (ReDoS)". IEEE S&P 2021. <https://www3.cs.stonybrook.edu/~dongyoon/papers/SP-21-Memoization.pdf>.
@@ -172,13 +172,13 @@ the total time a run takes.
 
 | Source | Sentence | Claim | S/I | Check |
 |---|---|---|---|---|
-| DR-009 | "An overall wall-clock time budget** for the request" | DR-009.c3, refuted (#4) | S | (a) bound the overshoot past the budget, not only that a budget exists |
+| DR-009 | "An overall wall-clock time budget for the request" (DR markup removed) | DR-009.c3, refuted (#4) | S | (a) bound the overshoot past the budget, not only that a budget exists |
 | CODE | "an iteration cap alone cannot stop a single stage from running for an hour on slow hardware." | CODE.time-budget-in-stage, refuted (#4) | S | (a) |
 | DR-078 | "The backoff itself (`_TRANSIENT_RETRY_DELAYS`, about 15 minutes in all)" | DR-078.c1, proved | S | (a). The delays add up to 915 s. Each attempt can also wait up to the request timeout, which this sentence does not count. |
 | CODE | `DEFAULT_REQUEST_TIMEOUT = 900.0` | none | I | (a) as an oracle parameter. It limits each socket operation, not the whole request. |
 | DR-079 | "While a rate limit lasts, the run waits up to about 15 minutes before giving up" | nearest: DR-079.c3, proved | S | (a) |
 | DR-085 | "up to 15 looks in one stage (about half an hour)" | nearest: DR-085.c5, proved | S | (a) |
-| DR-030 | "`shell.command_timeout_seconds` is the one place a stop cannot reach" | nearest: DR-030.c7 | S | (a) stop latency ≤ the longest step that cannot be interrupted |
+| DR-030 | "`shell.command_timeout_seconds` is the one place a stop cannot reach" | nearest: DR-030.c7, unmodelled | S | (a) stop latency ≤ the longest step that cannot be interrupted |
 | DR-025 | git commands get "A 30-second timeout, so a hung git does not hang the stage." | DR-025.c8, out of scope | S | (b) |
 | DR-062 | "Stopping sends SIGTERM to the whole group and SIGKILL after two seconds" | DR-062.c2, out of scope | S | (b) |
 | DR-047 | "a slow probe (up to its 60 s timeout) delays the rest of that tick" | none | S | (a) a tick takes ≤ watchers × 60 s, with the clock as an oracle |
@@ -232,7 +232,7 @@ failures.
 
 **Security.** Named as a category only. About 80 claims in the register come from the
 security-focused DRs (DR-008, 012, 023, 025, 044, 048, 050, 052, 053, 057, 073). They are
-`safety` claims and are modelled like any other functional claim.
+mostly `safety` claims and are modelled like any other functional claim.
 
 **Usability.**
 
@@ -262,7 +262,7 @@ security-focused DRs (DR-008, 012, 023, 025, 044, 048, 050, 052, 053, 057, 073).
 | DR-078 | "`_is_transient` is the one place both paths ask \"is this worth retrying?\"." | DR-078.c6, proved | S | (a) |
 | DR-063 | "`suggest_follow_ups(turn)` in logic is a pure function of a finished turn." | DR-063.c1, proved | S | (a) |
 
-The pattern is clear. Resource caps, capacity, retry counts and architecture rules are already
+Resource caps, capacity, retry counts and architecture rules are already
 modelled as functional claims (`bound`, `liveness`, `architecture`) and need nothing new. What is
 missing is the cost of the code itself: how many steps a function takes as its input grows. Time
 budgets are a third kind. They are proved over clock oracles, and the open question there is the
@@ -354,13 +354,13 @@ Steps on pumped inputs, from the model (`#eval`):
 | `a` × 800 | 962,802 | 4,820 |
 | `/` × 800 | 642,402 | 5,621 |
 | `a/` × 400 | 802,402 | 5,620 |
-| `a␠` × 400 (many short runs) | 5,602 | 20,801 |
+| `a␠` × 400 (many short runs) | 2,802 | 10,401 |
 
 The last row is the price of the new scan. Each run tries all three alternatives, so text made
 of many short runs costs more steps than before. It is still linear.
 
 On the real code, 50,000 characters of `a`, `/` or `a/` took 8 to 10 s each with the old
-pattern on one laptop. With `path_tokens` they take 1 to 4 ms.
+pattern on one laptop. With `path_tokens` they took 1 to 4 ms there (up to about 9 ms on another machine).
 
 **How it ties to the Python.**
 
@@ -377,7 +377,8 @@ pattern on one laptop. With `path_tokens` they take 1 to 4 ms.
 
 - `\w` is ASCII in the model and Unicode in Python, as in the rest of the model.
 - `(?:[\w.-]*/)+` is written as `[\w./-]*/`. It matches the same strings and tries the same end
-  points in the same order (each `/`, last first), but the step counts differ by a constant.
+  points in the same order (each `/`, last first). Its step count should differ only by a constant
+  (after each `/` the work is one segment), but that is argued, not proved; the timing test backs it.
 - The lookbehind `(?<![\w./-])` is left out. `path_tokens` matches at the start of a string that
   is one whole run, where it always holds.
 - `sre`'s optimisations (literal prefixes, peeking at the next literal) change constants. The
@@ -404,7 +405,7 @@ It can say:
 It cannot say:
 
 - **Seconds.** A step count tells you about the growth, not the time. The link from steps to
-  seconds is the timing test, which is evidence, not proof.
+  seconds is the timing test, and a test only covers the inputs it runs.
 - **That the cost model matches `sre`.** The matcher is a model of backtracking. CPython's engine
   is C code with its own optimisations. The differential test checks results, not step counts.
   If `sre` did something worse than our matcher, for example backtracking where ours does not,
@@ -438,7 +439,8 @@ Ordered by value: how likely the gap is to bite, and how cheap it is to close.
    traces, 50 sessions) into one bound, and see where it fails: the prompt queue and the history
    have no cap of their own.
 5. **Stage input against the smallest window.** Prove that the worst-case Execute or Validate
-   opening fits the 8,192-token minimum, or find the combination that does not (12,000 + 12,000
+   opening fits the smallest supported window (4,096 tokens, DR-085), or find the combination
+   that does not (12,000 + 12,000
    characters of files and diff, a 6,000-character tail, kept checks).
 6. **Cost of `ContextBudget._fit`.** Put a cost semantics on the existing `Context` model: work
    per round ≤ (groups + 1) × budget. DR-030 made round counts unlimited, which makes this
@@ -448,7 +450,7 @@ Ordered by value: how likely the gap is to bite, and how cheap it is to close.
 Tooling that would help along the way:
 
 - a `#costed` command that derives a costed version of a mirror and proves its `.val` equals the
-  mirror, the way Isabelle's `time_fun` [8] and veriquick's `#instrument` do;
+  mirror, the way Isabelle's `time_fun` [8] derives a time function;
 - a growth check in the timing tests that fits the exponent over three sizes, as trend-prof [25]
   does, instead of one budget.
 
@@ -463,7 +465,7 @@ Tooling that would help along the way:
 2. **Is `cost` the right kind name**, or would you rather have `performance`? The checker now
    rejects unknown kinds, so whichever is chosen will be enforced.
 3. **How strict should the timing tests be?** The budget is 200 linear passes over the same
-   text, at least 0.5 s and at most 30 s. That never fails on a slow machine, but it would not
+   text, at least 0.5 s and at most 30 s. That should not fail on a slow machine, but it would not
    catch a constant-factor slowdown of, say, 10×. Is a growth-exponent check wanted on CI, or
    is the budget enough?
 4. **Should the matcher be checked against `sre`'s own step counts?** CPython does not expose

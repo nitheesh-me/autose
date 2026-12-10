@@ -16,7 +16,8 @@ from collections.abc import Callable
 from logic.workflows.named_files import path_tokens
 
 #: Text this long, of a shape that made the scan before #118 slow: 8 to 10 s each for `a`, `/`
-#: and `a/` on one laptop, against a few thousandths of a second now.
+#: and `a/` on one laptop, against a few thousandths of a second now. (`a.` was never slow; it
+#: is here as a shape where the extension alternative matches.)
 SIZE = 50_000
 
 #: Pumped inputs: one piece repeated (Weideman et al., CIAA 2016: a backtracking matcher's
@@ -39,7 +40,8 @@ def _baseline(text: str) -> float:
 def test_path_tokens_time_grows_with_the_length_of_the_text():
     """CODE.path-tokens-linear, measured: `path_tokens` on 50,000 characters of each pumped
     shape takes at most the time of 200 single passes over the same text (at least 0.5 s, at
-    most 30 s). Before #118 those shapes took 30,000 to 150,000 passes; now under 50."""
+    most 30 s). Before #118 the slow shapes took tens of thousands of passes or more; now
+    well under 200."""
     for piece in PIECES:
         text = (piece * SIZE)[:SIZE]
         budget = min(30.0, max(0.5, 200 * _baseline(text)))
