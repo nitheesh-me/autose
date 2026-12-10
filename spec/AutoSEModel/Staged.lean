@@ -225,9 +225,9 @@ that pass gave (#7). -/
 def recheck (v : Verdict) : Verdict :=
   { v with target := .validate, feedback := .recheck v.unmet v.reason }
 
-/-- DR-068.c2: a failing pass sends work back (it never ends the run), and a pass that checked
-nothing is run again once: it goes to Validate unless the pass before it was already such a
-re-run, and then to the stage its verdict names. -/
+/-- DR-068.c2: under the cap, a failing pass sends work back (the run goes on), and a pass that
+checked nothing is run again once: it goes to Validate unless the pass before it was already such
+a re-run, and then to the stage its verdict names. -/
 @[dr_claim "DR-068.c2"]
 theorem failing_pass_sent_back (st : List Stage) (b : Bounds) (o : Obs) (os : List Obs) (s : St)
     (hi : s.index < st.length) (hv : st[s.index]! = .validate)
