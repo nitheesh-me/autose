@@ -41,8 +41,8 @@ def _baseline(text: str) -> float:
 def test_path_tokens_is_fast_on_pumped_text():
     """CODE.path-tokens-linear, measured: `path_tokens` on 50,000 characters of each pumped
     shape takes at most the time of 200 single passes over the same text (at least 0.5 s, at
-    most 30 s); in practice the 0.5 s floor. The new scan takes about 10 ms or less here; before #118
-    the slow shapes took 8 to 10 s each on one laptop."""
+    most 30 s); in practice the 0.5 s floor. The new scan takes about 10 ms or less here;
+    before #118 the slow shapes took 8 to 10 s or more each on one laptop."""
     for piece in PIECES:
         text = (piece * SIZE)[:SIZE]
         budget = min(30.0, max(0.5, 200 * _baseline(text)))

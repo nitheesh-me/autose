@@ -262,11 +262,11 @@ mostly `safety` claims and are modelled like any other functional claim.
 | DR-078 | "`_is_transient` is the one place both paths ask \"is this worth retrying?\"." | DR-078.c6, proved | S | (a) |
 | DR-063 | "`suggest_follow_ups(turn)` in logic is a pure function of a finished turn." | DR-063.c1, proved | S | (a) |
 
-Resource caps, capacity, retry counts and architecture rules are already
-modelled as functional claims (`bound`, `liveness`, `architecture`) and need nothing new. What is
-missing is the cost of the code itself: how many steps a function takes as its input grows. Time
-budgets are a third kind. They are proved over clock oracles, and the open question there is the
-overshoot, not the bound.
+Resource caps, capacity, retry counts and architecture rules are already modelled as functional
+claims (`bound`, `liveness`, `architecture`) and need nothing new. What is missing is the cost of
+the code itself: how many steps a function takes as its input grows. Time budgets are a third
+kind. They are proved over clock oracles, and the open question there is the overshoot, not the
+bound.
 
 ## 3. The approach chosen, and why
 
@@ -362,8 +362,9 @@ Steps on pumped inputs, from the model (`#eval`):
 The last row is the price of the new scan. Each run tries all three alternatives, so text made
 of many short runs costs more steps than before. It is still linear.
 
-On the real code, 50,000 characters of `a`, `/` or `a/` took 8 to 10 s each with the old pattern on
-one laptop. With `path_tokens` they took 1 to 4 ms there (up to about 10 ms on other machines).
+On the real code, 50,000 characters of `a`, `/` or `a/` took 8 to 10 s or more each with the old
+pattern on one laptop. With `path_tokens` they took 1 to 4 ms there (up to about 10 ms on other
+machines).
 
 **How it ties to the Python.**
 
@@ -444,8 +445,8 @@ Ordered by value: how likely the gap is to bite, and how cheap it is to close.
    have no cap of their own.
 5. **Stage input against the smallest window.** Prove that the worst-case Execute or Validate
    opening fits the smallest supported window (4,096 tokens, DR-085), or find the combination
-   that does not (12,000 + 12,000
-   characters of files and diff, a 6,000-character tail, kept checks).
+   that does not (12,000 + 12,000 characters of files and diff, a 6,000-character tail, kept
+   checks).
 6. **Cost of `ContextBudget._fit`.** Put a cost semantics on the existing `Context` model: work
    per round ≤ (groups + 1) × budget. DR-030 made round counts unlimited, which makes this
    matter more.
