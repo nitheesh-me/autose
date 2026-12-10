@@ -5772,7 +5772,9 @@
       "python": [
         "gui.bridge.dashboard_review_changes",
         "logic.workflows.base.WorkflowRequest.review_words",
-        "logic.session.Session._turn_to_undo"
+        "logic.common.changes.never_restorable",
+        "logic.session.Session._turn_to_undo",
+        "logic.session.Session.undo_turn"
       ],
       "proved_by": [],
       "refuted_by": [],
@@ -5785,7 +5787,8 @@
       "status": "out-of-scope",
       "quote": "When AutoSE kept no copy of any of the run's changes, the message names no control and says why they cannot be reviewed or undone there.",
       "python": [
-        "gui.bridge.dashboard_review_changes"
+        "gui.bridge.dashboard_review_changes",
+        "logic.common.changes.never_restorable"
       ],
       "proved_by": [],
       "refuted_by": [],

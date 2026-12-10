@@ -169,7 +169,7 @@ quote = "\"Undo these changes\" is named only when undo could put back one of th
 kind = "safety"
 scope = "out-of-scope"
 reason = "Message text against browser code: `dashboard_review_changes` names the button exactly when one of the stopped run's changes has `never_restorable` None; the stopped run is the newest, so `Session._turn_to_undo` then picks it, and diff.js shows the button only on `undo_turn`; tested one case each in tests/test_gui.py, end to end there and in tests/model/test_findings_dashboard.py against the bridge's `undo_turn`."
-python = ["gui.bridge.dashboard_review_changes", "logic.workflows.base.WorkflowRequest.review_words", "logic.session.Session._turn_to_undo"]
+python = ["gui.bridge.dashboard_review_changes", "logic.workflows.base.WorkflowRequest.review_words", "logic.common.changes.never_restorable", "logic.session.Session._turn_to_undo", "logic.session.Session.undo_turn"]
 
 [[claim]]
 id = "DR-045.c22"
@@ -177,4 +177,4 @@ quote = "When AutoSE kept no copy of any of the run's changes, the message names
 kind = "ux"
 scope = "out-of-scope"
 reason = "Message text: `dashboard_review_changes` gives each change's `never_restorable` reason; tested in tests/test_gui.py."
-python = ["gui.bridge.dashboard_review_changes"]
+python = ["gui.bridge.dashboard_review_changes", "logic.common.changes.never_restorable"]
