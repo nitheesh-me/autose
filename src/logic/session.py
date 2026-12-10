@@ -226,6 +226,12 @@ class SessionSetup:
 
 def _raise_it(advice: ContextAdvice) -> str:
     """The remedy as a sentence: AutoSE's own setting, or the runtime's (DR-035)."""
+    if advice.level == "blocking" and advice.recommended is None and advice.maximum:
+        # No window this model supports is enough (#29).
+        return (
+            f" The model supports at most {advice.maximum:,} tokens: pick a model "
+            "with a larger window."
+        )
     if not advice.remedy or advice.recommended is None:
         return ""
     if advice.adjustable:
@@ -1680,7 +1686,12 @@ class Session:
                 if advice and advice.recommended
                 else ""
             )
-            if capped and info is not None and info.max_context_length
+            if capped
+            and info is not None
+            and info.max_context_length
+            # No window the model supports clears the floor (#29): the
+            # runtime is not what to change.
+            and not (advice and advice.recommended is None and advice.level == "blocking")
             else "Pick a model served in a larger window."
         )
         raise ConfigurationError(
@@ -1811,7 +1822,9 @@ def _capability_warnings(
             + (
                 f" The model supports {info.max_context_length:,}; the runtime "
                 "is what caps it."
-                if info.is_context_capped and info.max_context_length
+                if info.is_context_capped
+                and info.max_context_length
+                and advice.recommended is not None
                 else ""
             )
             + _raise_it(advice)
