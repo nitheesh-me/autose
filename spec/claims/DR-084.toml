@@ -17,7 +17,7 @@ quote = "A streamed reply that keeps repeating itself is stopped."
 kind = "bound"
 scope = "model"
 reason = ""
-python = ["logic.inference.openai_compatible.OpenAICompatibleChatModel.stream", "logic.inference.openai_compatible._StreamAccumulator.repeating", "logic.inference.ollama_chat.OllamaChatModel.stream"]
+python = ["logic.inference.openai_compatible.OpenAICompatibleChatModel.stream", "logic.inference.ollama_chat.OllamaChatModel.stream", "logic.inference.openai_compatible._RepetitionCheck.repeating", "logic.inference.openai_compatible._stop_if_repeating"]
 
 [[claim]]
 id = "DR-084.c3"
@@ -25,7 +25,7 @@ quote = "Once the latest 1,500 characters of text and tool arguments compress be
 kind = "bound"
 scope = "model"
 reason = ""
-python = ["logic.inference.openai_compatible._StreamAccumulator.repeating", "logic.inference.openai_compatible.OpenAICompatibleChatModel.stream"]
+python = ["logic.inference.openai_compatible._RepetitionCheck.repeating", "logic.inference.openai_compatible._stop_if_repeating", "logic.inference.openai_compatible.OpenAICompatibleChatModel.stream", "logic.inference.ollama_chat.OllamaChatModel.stream"]
 
 [[claim]]
 id = "DR-084.c4"
@@ -98,3 +98,27 @@ kind = "ux"
 scope = "out-of-scope"
 reason = "A measurement on the Pro edition's runs, not a property of the code."
 python = []
+
+[[claim]]
+id = "DR-084.c13"
+quote = "Ollama's own reader now runs the same check."
+kind = "bound"
+scope = "model"
+reason = ""
+python = ["logic.inference.ollama_chat.OllamaChatModel.stream", "logic.inference.ollama_chat._NativeAccumulator._written_parts", "logic.inference.openai_compatible._RepetitionCheck.repeating", "logic.inference.openai_compatible._stop_if_repeating"]
+
+[[claim]]
+id = "DR-084.c14"
+quote = "A tool call Ollama sends whole is counted by its arguments' JSON text."
+kind = "bound"
+scope = "model"
+reason = ""
+python = ["logic.inference.ollama_chat._NativeAccumulator._written_parts", "logic.inference.types.ToolCall.from_payload"]
+
+[[claim]]
+id = "DR-084.c15"
+quote = "Both readers now share one check (`_RepetitionCheck` and `_stop_if_repeating` in `openai_compatible.py`)."
+kind = "bound"
+scope = "model"
+reason = ""
+python = ["logic.inference.openai_compatible._RepetitionCheck", "logic.inference.openai_compatible._stop_if_repeating", "logic.inference.openai_compatible.OpenAICompatibleChatModel.stream", "logic.inference.ollama_chat.OllamaChatModel.stream"]

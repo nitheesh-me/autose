@@ -23,6 +23,14 @@ def facts : Json :=
   Json.mkObj [
     ("provider_models", toJson (providerModels.map fun (p, m) => #[p, m])),
     ("stream_checks", toJson (streamChecksRepetition.map fun (m, b) => (m, b))),
+    ("shared_check", Json.mkObj [
+      ("sse_accumulator", toJson sharedCheckFacts.sseAccumulatorIsRepetitionCheck),
+      ("native_accumulator", toJson sharedCheckFacts.nativeAccumulatorIsRepetitionCheck),
+      ("sse_keeps_shared_repeating", toJson sharedCheckFacts.sseKeepsSharedRepeating),
+      ("native_keeps_shared_repeating", toJson sharedCheckFacts.nativeKeepsSharedRepeating)]),
+    ("native_args", Json.mkObj [
+      ("written_parts_reads_raw_arguments", toJson nativeArgFacts.writtenPartsReadsRawArguments),
+      ("object_arguments_dumped_as_json", toJson nativeArgFacts.objectArgumentsDumpedAsJson)]),
     ("child", Json.mkObj [("run_stdin_devnull", toJson childFacts.runStdinDevnull),
       ("run_errors_replace", toJson childFacts.runErrorsReplace),
       ("background_stdin_devnull", toJson childFacts.backgroundStdinDevnull),

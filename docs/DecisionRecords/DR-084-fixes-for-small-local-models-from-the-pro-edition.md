@@ -3,7 +3,7 @@
 - **Status:** Proposed — measured on the Pro edition with qwen3.5-9b; to be confirmed on this edition with DR-083
 - **Date:** 2026-12-03
 - **Decision owners:** AutoSE maintainers
-- **Scope:** `Workspace.resolve` (`src/logic/common/workspace.py`), `BaseAgent._is_new_evidence` (`src/logic/common/agent.py`), the streaming reader (`src/logic/inference/openai_compatible.py`), and `run_command` and `refuse_escaping_command` (`src/logic/common/tools/shell.py`).
+- **Scope:** `Workspace.resolve` (`src/logic/common/workspace.py`), `BaseAgent._is_new_evidence` (`src/logic/common/agent.py`), the streaming readers (`src/logic/inference/openai_compatible.py`, and Ollama's in `src/logic/inference/ollama_chat.py`), and `run_command` and `refuse_escaping_command` (`src/logic/common/tools/shell.py`). Amended for Ollama's reader (#69).
 
 ## Context
 
@@ -16,6 +16,8 @@ With Validate gone (DR-083), Execute checks its own work by running it, so the s
 3. **An error that differs only in a number is not progress.** Digits in error results are replaced before the no-progress digest, as elapsed times already were. A model asking for process `p473`, then `p474`, ... otherwise looked new every round; one Pro run went 1,089 rounds.
 4. **A shell path is judged by where it lands.** The command check read any `/` after a space, quote or `=` as an absolute path, so `print(10 / 2)`, a `sed` address and `grep "/api"` were refused, and so was every `cd`. It now reads shell words (here-document bodies excluded), resolves those that start with `/`, `~` or `..`, or follow `cd`, and refuses only what lands outside the workspace. It is still not a sandbox.
 5. **A command gets no terminal input, and output that is not UTF-8 is shown.** `run_command` inherited AutoSE's stdin, so an interactive program waited on the keyboard until the timeout, and strict decoding turned a binary file into a crash (21 calls in the qwen runs). It now uses `stdin=DEVNULL` and `errors="replace"`, as background processes already did.
+
+**Amended (2026-12-08, #69):** Ollama's own reader now runs the same check. `ollama`, the default provider, and `ollama-cloud` stream through `OllamaChatModel.stream` (`src/logic/inference/ollama_chat.py`), Ollama's native `/api/chat` reader, which had no such check, so on them a runaway reply ran to the output cap. Both readers now share one check (`_RepetitionCheck` and `_stop_if_repeating` in `openai_compatible.py`). A tool call Ollama sends whole is counted by its arguments' JSON text.
 
 ## Not carried over
 
