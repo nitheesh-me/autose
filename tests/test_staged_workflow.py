@@ -258,8 +258,8 @@ def test_a_re_check_is_told_the_defect_an_explicit_fail_named(tmp_path):
     loopbacks = events.of_type("loopback")
     assert [event.data["target"] for event in loopbacks] == [VALIDATE, EXECUTE]
     assert loopbacks[0].data["feedback"] == (
-        RECHECK + " That pass also failed the work, saying: returns None on empty input — "
-        "if that describes a defect in the work, check whether it is still there, and "
+        RECHECK + " That pass also failed the work, saying: returns None on empty input. "
+        "If that describes a defect in the work, check whether it is still there, and "
         "fail the round on that ground only if it is."
     )
     # The second Validate pass (the fourth call) is the one told it, as the
@@ -288,6 +288,20 @@ def test_a_re_check_with_no_reason_to_fail_is_told_only_the_ids(tmp_path, verdic
     loopbacks = events.of_type("loopback")
     assert [event.data["target"] for event in loopbacks] == [VALIDATE]
     assert loopbacks[0].data["feedback"] == RECHECK
+
+
+def test_a_reason_ending_in_a_full_stop_reads_as_one_sentence(tmp_path):
+    events = RecordingEventSink()
+    request = _request(
+        tmp_path,
+        [plan("R1", "R2"), execute("R1", "R2"),
+         _unchecked_r2("VERDICT: FAIL execute — returns None on empty input."),
+         validate("R1", "R2")],
+        events=events,
+    )
+    assert _validating().run(request).succeeded
+    feedback = events.of_type("loopback")[0].data["feedback"]
+    assert "saying: returns None on empty input. If that describes" in feedback
 
 
 def test_the_cap_reached_on_an_unchecked_round_reports_the_reason(tmp_path):

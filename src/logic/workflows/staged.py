@@ -946,8 +946,9 @@ def _recheck(verdict: Verdict) -> Verdict:
         # Only a defect counts: the reason may just say what was not checked
         # ("R2 was not checked"), which stays true whatever the new pass finds.
         feedback += (
-            " That pass also failed the work, saying: " + verdict.reason
-            + " — if that describes a defect in the work, check whether it is"
+            " That pass also failed the work, saying: "
+            + verdict.reason.rstrip(".;:, ")
+            + ". If that describes a defect in the work, check whether it is"
             " still there, and fail the round on that ground only if it is."
         )
     return replace(verdict, target=VALIDATE, feedback=feedback)
