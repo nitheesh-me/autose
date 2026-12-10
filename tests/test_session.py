@@ -190,6 +190,25 @@ def test_a_failed_summary_says_the_exchange_was_dropped(scripted, tmp_path):
     assert session.memory.summary == "summary of p2"
 
 
+def test_an_empty_summary_is_a_failed_one(scripted, tmp_path):
+    """DR-004.c4: an empty reply is not taken as the summary; it erases nothing and is reported."""
+    events = RecordingEventSink()
+    session = _session(
+        scripted,
+        tmp_path,
+        [answer("a1"), answer("a2"), answer("summary of p1"), answer("a3"), answer("   ")],
+        events=events,
+        tuning=_history_tuning(1),
+    )
+    session.run("p1")
+    session.run("p2")  # p1 is summarised
+    session.run("p3")  # p2's summary comes back empty
+    assert session.memory.summary == "summary of p1"
+    assert [e.data["error"] for e in events.of_type("history_dropped")] == [
+        "the model returned an empty summary"
+    ]
+
+
 def test_a_drop_the_configuration_asked_for_is_not_reported(scripted, tmp_path):
     """A summary capped at 0 drops by design (#55): no summary call, no event."""
     events = RecordingEventSink()

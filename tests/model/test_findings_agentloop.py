@@ -190,7 +190,11 @@ def test_session_memory_has_a_hard_cap():
 
 
 def test_failed_compression_is_logged():
-    """DR-004.c4, fixed by nitheesh-me/autose#27 — `AutoSE.AgentLoop.failed_compression_logged`."""
+    """DR-004.c4, fixed by nitheesh-me/autose#27 — `AutoSE.AgentLoop.failed_compression_logged`.
+
+    The repro as filed: something outside `memory.py` reads the counter. What it does with it is
+    tested in `tests/test_session.py::test_a_failed_summary_says_the_exchange_was_dropped`.
+    """
     readers = [p for p in SRC.rglob("*.py") if p.name != "memory.py"
                and "compression_failures" in p.read_text(encoding="utf-8")]
     assert readers, "nothing reports a dropped exchange"

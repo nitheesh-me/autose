@@ -1723,12 +1723,18 @@ class Session:
         A failure here is not retried: :class:`SessionMemory` drops the oldest
         exchange and records that it did, rather than looping on a summariser
         that is not working, and :meth:`_record` emits ``history_dropped``.
+
+        A reply with no text (a reasoning model that spent the whole budget
+        thinking) is a failure too: taken as the summary, it would erase the
+        summary already held along with the exchange, and say nothing.
         """
         history = "\n\n".join(part for part in (existing_summary, exchange) if part)
         result = self._model.complete(
             [{"role": "user", "content": _SUMMARY_PROMPT.format(history=history)}],
             max_output_tokens=_SUMMARY_MAX_TOKENS,
         )
+        if not (result.content or "").strip():
+            raise InferenceError("the model returned an empty summary")
         return result.content
 
     def _emit(self, event_type: str, message: str = "", **data) -> None:

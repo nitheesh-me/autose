@@ -139,7 +139,7 @@ theorem rebound_counts (cfg : SessionCfg) : ∀ (n : Nat) (outs : List (Option S
       | none => simp [rebound, hm]
       | some k =>
         by_cases hk : k < es.length + 1
-        · simp only [rebound, hm, hs, List.length_cons, gt_iff_lt, hk, decide_true, if_true]
+        · simp only [rebound, hm, hs, List.length_cons, gt_iff_lt, hk, decide_true, ite_true]
           refine ⟨by rw [ha.1, hb.1]; rfl, by omega, by omega⟩
         · simp [rebound, hm, hs, hk]
 
@@ -169,13 +169,9 @@ def promoteBefore (cfg : SessionCfg) (outs : List (Option String)) (t : Turn) (s
     Session × List String :=
   if t.succeeded then record cfg outs t.prompt t.answer s else (s, [])
 
-/-- DR-004: "if compression fails, the oldest raw exchange is dropped (logged, not silent) rather
-than retried indefinitely." For any bounds, summariser outputs, turn and history: every summary
-that fails while a turn is promoted drops an exchange, and the turn emits `history_dropped`
-exactly when one failed. Each absorbed exchange takes one summariser output (`outs.head?`), so
-none is retried. -/
-@[dr_claim "DR-004.c4"]
-theorem failed_compression_logged (cfg : SessionCfg) (outs : List (Option String)) (t : Turn)
+/-- For any bounds, summariser outputs, turn and history: every summary that fails while a turn
+is promoted is a drop, and the turn emits `history_dropped` exactly when one failed. -/
+theorem promote_reports_failures (cfg : SessionCfg) (outs : List (Option String)) (t : Turn)
     (s : Session) :
     let r := promote cfg outs t s
     s.dropped + (r.1.failures - s.failures) ≤ r.1.dropped ∧
@@ -184,12 +180,46 @@ theorem failed_compression_logged (cfg : SessionCfg) (outs : List (Option String
   by_cases ht : t.succeeded
   · have h := rebound_counts cfg (s.exchanges.length + 1) outs
       { s with exchanges := s.exchanges ++ [(t.prompt, t.answer)] }
-    simp only [ht, if_true, record] at h ⊢
+    simp only [ht, ite_true, record] at h ⊢
     refine ⟨h.2.2, ?_⟩
     rw [h.1]
     by_cases hf : s.failures < (rebound cfg (s.exchanges.length + 1) outs
       { s with exchanges := s.exchanges ++ [(t.prompt, t.answer)] }).1.failures <;> simp [hf]
   · simp [ht]
+
+/-- Re-bounding a history already within its verbatim bound changes nothing. -/
+theorem rebound_within (cfg : SessionCfg) (k : Nat) (hk : cfg.maxVerbatim = some k) (n : Nat)
+    (outs : List (Option String)) (s : Session) (h : s.exchanges.length ≤ k) :
+    rebound cfg n outs s = (s, []) := by
+  cases n with
+  | zero => simp [rebound]
+  | succ n => simp [rebound, hk]; omega
+
+/-- DR-004: "if compression fails, the oldest raw exchange is dropped (logged, not silent) rather
+than retried indefinitely." A session holding as many exchanges as it keeps verbatim (`k`, with a
+summariser attached and a summary allowed) promotes a completed turn whose summary fails: the
+oldest exchange is dropped and the newest kept, the summary is left as it was, the failure and
+the drop are counted once each, the summariser is called once (nothing else of `outs` is
+consumed, so it is not retried), and the turn emits `history_dropped`. -/
+@[dr_claim "DR-004.c4"]
+theorem failed_compression_logged (cfg : SessionCfg) (k : Nat) (rest : List (Option String))
+    (t : Turn) (s : Session) (hc : cfg.compress = true) (hz : cfg.maxSummary ≠ some 0)
+    (hk : cfg.maxVerbatim = some k) (hl : s.exchanges.length = k) (ht : t.succeeded = true) :
+    let r := promote cfg (none :: rest) t s
+    r.1.exchanges = (s.exchanges ++ [(t.prompt, t.answer)]).tail ∧ r.1.summary = s.summary ∧
+    r.1.dropped = s.dropped + 1 ∧ r.1.failures = s.failures + 1 ∧ r.2 = ["history_dropped"] := by
+  obtain ⟨es, sm, d, f⟩ := s
+  simp only at hl
+  subst hl
+  match hx : es ++ [(t.prompt, t.answer)] with
+  | [] => simp at hx
+  | e :: tl =>
+    have htl : tl.length = es.length := by
+      have := congrArg List.length hx; simp at this; omega
+    have hw := rebound_within cfg es.length hk es.length rest
+      { exchanges := tl, summary := sm, dropped := d + 1, failures := f + 1 } (by simp [htl])
+    have hlt : es.length < tl.length + 1 := by omega
+    simp [promote, ht, record, rebound, hk, hx, absorb, hc, hz, hw, hlt]
 
 /-- Before the fix (#27), untagged: the witness of the refutation. With one exchange kept
 verbatim, a second turn whose summary fails drops the first exchange, and `_record` emitted
