@@ -306,7 +306,7 @@ the code holds. `scripts/trace.py` did not check kinds at all, so the change is 
 Its budget is the larger of 0.5 s and 200 times a baseline measured in the same run (one linear
 `re` pass over the same text). On the machines tried so far, 200 baselines come to 14 to 54 ms,
 so in practice the budget is the 0.5 s floor; the scaling only starts to matter on a machine
-about ten times slower. The new scan takes under 10 ms on those inputs and the old one 8 to 10 s,
+about ten times slower. The new scan takes about 10 ms or less on those inputs and the old one 8 to 10 s,
 so the test fails when the growth goes from linear to quadratic, and has a wide margin
 otherwise.
 
@@ -362,7 +362,7 @@ The last row is the price of the new scan. Each run tries all three alternatives
 of many short runs costs more steps than before. It is still linear.
 
 On the real code, 50,000 characters of `a`, `/` or `a/` took 8 to 10 s each with the old
-pattern on one laptop. With `path_tokens` they took 1 to 4 ms there (up to about 9 ms on another machine).
+pattern on one laptop. With `path_tokens` they took 1 to 4 ms there (up to about 10 ms on other machines).
 
 **How it ties to the Python.**
 
@@ -370,8 +370,8 @@ pattern on one laptop. With `path_tokens` they took 1 to 4 ms there (up to about
   `test_costed_scan_finds_what_path_tokens_finds` checks it returns what `path_tokens` returns on
   generated ASCII text, including pumped pieces, dotfiles, known names and glued words.
 - `test_engine_on_the_old_pattern_finds_what_re_finds` checks the matcher against `re.findall`
-  for the old pattern. That shows the matcher's backtracking order produces `re`'s results, not
-  just the new pattern's.
+  for the old pattern. That is evidence that the matcher's backtracking order gives `re`'s
+  results in general, not only for the new pattern.
 - `test_path_tokens_time_grows_with_the_length_of_the_text` times the real `path_tokens` on
   eight pumped shapes of 50,000 characters each.
 

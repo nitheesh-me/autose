@@ -34,6 +34,9 @@ TEXT = st.one_of(
     st.lists(st.sampled_from(WORDS), max_size=6).map(" ".join),
     st.lists(st.sampled_from(WORDS), max_size=4).map("".join),
     st.text(alphabet="ab_9./- (M", max_size=40),
+    st.builds(lambda piece, n, tail: piece * n + tail,
+              st.sampled_from(["a", "/", "a/", "-/", "../", "a.", "a ", "a-"]),
+              st.integers(0, 60), st.sampled_from(["", ".py", "/x", "Makefile", "."])),
 )
 
 
@@ -64,4 +67,4 @@ def test_old_steps_grow_with_the_square(model):
     """`old_scan_quadratic`: doubling a run of letters about quadruples the old scan's steps."""
     old_short = model("nfr_findall_old", text="a" * 100)["steps"]
     old_long = model("nfr_findall_old", text="a" * 200)["steps"]
-    assert old_long >= 3 * old_short  # old_scan_quadratic: doubling the text quadruples it
+    assert old_long >= 3 * old_short  # old_scan_quadratic: about 3.95 times the steps
