@@ -223,6 +223,15 @@ proves it in any state (`AutoSE.AgentLoop.out_of_room_ends_the_call`). The recor
 
 ## AgentLoop-12: a reply stopped for repeating itself stays on screen, with no notice
 
+**Fixed by nitheesh-me/autose#110.** The text stays on screen, since it was streamed before the
+stop, but the terminal now prints a line under it saying it was discarded and the model is being
+asked again (`ActivityIndicator._on_tool_call_malformed`). DR-014 and DR-039 are amended to say
+so. Lean proves the amended DR-014.c6 and c7 for any rounds
+(`AutoSE.AgentLoop.StoppedReply.retried_round_marked`, `after_last_mark_from_later_rounds`); the witness is
+kept untagged, with `repetition_stop_now_marked` beside it. DR-014.c3 stays refuted by
+AgentLoop-5 (#22). Both repros are ordinary tests now; the first checks the order of text and
+event instead of "shown equals the result". The record below is as found.
+
 - **Claim** DR-014.c3 (as AgentLoop-5): "the text the user sees is the text of the turn the loop
   acted on." No claim covers a notice in the terminal: DR-039.c5 names only the dashboard.
 - **Code** `src/logic/inference/openai_compatible.py` `stream` yields each chunk before
