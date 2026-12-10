@@ -1,14 +1,14 @@
 {
   "summary": {
-    "claims": 638,
-    "in_scope": 542,
+    "claims": 658,
+    "in_scope": 553,
     "by_status": {
-      "out-of-scope": 96,
-      "proved": 460,
-      "refuted": 61,
+      "out-of-scope": 105,
+      "proved": 469,
+      "refuted": 63,
       "unmodelled": 21
     },
-    "settled_pct": 96.1,
+    "settled_pct": 96.2,
     "modelled_modules": [
       "gui.automation",
       "gui.bridge",
@@ -76,18 +76,18 @@
       "tui.headless",
       "tui.interrupt"
     ],
-    "functions_in_modelled_modules": 612,
-    "functions_mirrored": 242,
-    "mirrors_diff_tested": 256,
-    "mirrors_total": 443,
-    "lean_theorems": 509,
+    "functions_in_modelled_modules": 616,
+    "functions_mirrored": 244,
+    "mirrors_diff_tested": 265,
+    "mirrors_total": 450,
+    "lean_theorems": 526,
     "sorry_free": true
   },
   "by_dr": {
     "CODE": {
       "proved": 1,
-      "refuted": 2,
-      "out-of-scope": 1
+      "refuted": 3,
+      "out-of-scope": 2
     },
     "DR-001": {
       "out-of-scope": 1
@@ -180,7 +180,7 @@
       "unmodelled": 1
     },
     "DR-024": {
-      "proved": 13,
+      "proved": 15,
       "refuted": 1
     },
     "DR-025": {
@@ -225,7 +225,7 @@
     },
     "DR-035": {
       "proved": 11,
-      "refuted": 2
+      "refuted": 3
     },
     "DR-036": {
       "out-of-scope": 1,
@@ -243,11 +243,12 @@
     },
     "DR-039": {
       "proved": 4,
-      "out-of-scope": 9
+      "out-of-scope": 9,
+      "refuted": 1
     },
     "DR-040": {
       "proved": 3,
-      "out-of-scope": 2
+      "out-of-scope": 3
     },
     "DR-041": {
       "out-of-scope": 3
@@ -266,7 +267,7 @@
     },
     "DR-045": {
       "proved": 12,
-      "out-of-scope": 3
+      "out-of-scope": 10
     },
     "DR-047": {
       "proved": 15,
@@ -323,8 +324,7 @@
       "out-of-scope": 6
     },
     "DR-061": {
-      "proved": 9,
-      "refuted": 1
+      "proved": 12
     },
     "DR-062": {
       "proved": 13,
@@ -360,7 +360,7 @@
     },
     "DR-070": {
       "proved": 6,
-      "refuted": 1
+      "refuted": 2
     },
     "DR-071": {
       "proved": 2,
@@ -393,8 +393,8 @@
       "proved": 9
     },
     "DR-084": {
-      "refuted": 3,
-      "proved": 5,
+      "refuted": 2,
+      "proved": 9,
       "unmodelled": 1,
       "out-of-scope": 3
     },
@@ -474,6 +474,38 @@
       "proved_by": [],
       "refuted_by": [],
       "reason": "Terminal rendering: where the activity indicator's lines land on screen. Tested in Python (tests/model/test_findings_agentloop.py)."
+    },
+    {
+      "id": "CODE.requires-changes",
+      "dr": "CODE",
+      "kind": "safety",
+      "status": "refuted",
+      "quote": "Whether finishing without one successful write_file/edit_file",
+      "python": [
+        "logic.common.agent.BaseAgent._iterate",
+        "logic.common.agent._is_error_result"
+      ],
+      "proved_by": [],
+      "refuted_by": [
+        {
+          "decl": "AutoSE.Tools.FailedWrite.denied_write_counts_as_change",
+          "issue": 119
+        }
+      ],
+      "reason": ""
+    },
+    {
+      "id": "CODE.failure-message-for-user",
+      "dr": "CODE",
+      "kind": "ux",
+      "status": "out-of-scope",
+      "quote": "AutoSE's own errors are written for the user",
+      "python": [
+        "logic.session.failure_message"
+      ],
+      "proved_by": [],
+      "refuted_by": [],
+      "reason": "Terminal rendering of a failed turn's answer (src/tui/render.py outcome_panel); tested in tests/model/test_findings_agentloop.py."
     },
     {
       "id": "DR-001.c1",
@@ -2743,10 +2775,10 @@
       "quote": "Undo is not a general history: it reverts the most recent turn that wrote, not an arbitrary point.",
       "python": [
         "logic.session.Session.undo_last_change",
-        "logic.session.Session._last_changing_turn"
+        "logic.session.Session._turn_to_undo"
       ],
       "proved_by": [
-        "AutoSE.Outcome.undo_targets_most_recent_writer"
+        "AutoSE.Session.Journal.undo_passes_over_only_what_never_can_be_undone"
       ],
       "refuted_by": [],
       "reason": ""
@@ -2797,6 +2829,50 @@
       ],
       "proved_by": [
         "AutoSE.Outcome.raised_run_recorded_as_failure"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-024.c15",
+      "dr": "DR-024",
+      "kind": "liveness",
+      "status": "proved",
+      "quote": "`/undo` reverts the most recent turn that still holds a change it could put back, and passes over the newer turns that hold only changes it never can, naming their files and why. A change also never can be put back when a newer turn holds such a change to the same file. A file a passed-over turn also changed is left alone, with a reason naming that turn, since putting it back would throw that turn's change away.",
+      "python": [
+        "logic.session.Session.undo_last_change",
+        "logic.session.Session._turn_to_undo",
+        "logic.session.Session._passed_over",
+        "logic.session.Session._blocker",
+        "logic.common.changes.never_restorable"
+      ],
+      "proved_by": [
+        "AutoSE.Session.Journal.cannot_undo_is_never_restored",
+        "AutoSE.Session.Journal.passed_over_names_every_later_file",
+        "AutoSE.Session.Journal.passed_over_names_later_files",
+        "AutoSE.Session.Journal.undo_leaves_a_later_runs_file_alone",
+        "AutoSE.Session.Journal.undo_passes_over_only_what_never_can_be_undone",
+        "AutoSE.Session.Journal.undo_puts_back_what_it_could"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-024.c16",
+      "dr": "DR-024",
+      "kind": "safety",
+      "status": "proved",
+      "quote": "When no turn holds a change undo could put back, `/undo` reverts the most recent turn that still holds any change, as before, and says why each file stays. It still never passes over a turn it could undo, so it is not a general history.",
+      "python": [
+        "logic.session.Session.undo_last_change",
+        "logic.session.Session._turn_to_undo",
+        "logic.common.changes.never_restorable"
+      ],
+      "proved_by": [
+        "AutoSE.Session.Journal.cannot_undo_is_never_restored",
+        "AutoSE.Session.Journal.undo_fallback_says_why_each_file_stays",
+        "AutoSE.Session.Journal.undo_passes_over_only_what_never_can_be_undone",
+        "AutoSE.Session.Journal.undo_puts_back_what_it_could"
       ],
       "refuted_by": [],
       "reason": ""
@@ -4462,6 +4538,24 @@
       "reason": ""
     },
     {
+      "id": "DR-035.c14",
+      "dr": "DR-035",
+      "kind": "ux",
+      "status": "refuted",
+      "quote": "each with a note about what it means here: the minimum, tight, room for every stage, or more room at a cost that depends on whether the model already spills to the CPU.",
+      "python": [
+        "logic.inference.context_advice.window_choices"
+      ],
+      "proved_by": [],
+      "refuted_by": [
+        {
+          "decl": "AutoSE.Context.Advice.below_minimum_labelled_minimum",
+          "issue": 122
+        }
+      ],
+      "reason": ""
+    },
+    {
       "id": "DR-036.c1",
       "dr": "DR-036",
       "kind": "safety",
@@ -4924,7 +5018,7 @@
       "dr": "DR-039",
       "kind": "liveness",
       "status": "proved",
-      "quote": "`BaseAgent` catches it around the model call. It adds a user message saying what the runtime could not parse and asking for the call again, emits `tool_call_malformed` (stage, round, attempt, the error), and runs the next round in the same call",
+      "quote": "`BaseAgent` catches it around the model call. It adds a user message saying what the runtime could not parse and asking for the call again, emits `tool_call_malformed` (stage, round, attempt, the error)",
       "python": [
         "logic.common.agent.BaseAgent._iterate"
       ],
@@ -5068,6 +5162,24 @@
       "reason": "Terminal rendering (src/tui/app.py _render_answer); tested in tests/test_tui.py."
     },
     {
+      "id": "DR-039.c14",
+      "dr": "DR-039",
+      "kind": "liveness",
+      "status": "refuted",
+      "quote": "and runs the next round in the same call — keeping everything the stage has gathered",
+      "python": [
+        "logic.common.agent.BaseAgent._iterate"
+      ],
+      "proved_by": [],
+      "refuted_by": [
+        {
+          "decl": "AutoSE.AgentLoop.malformed_in_last_round_not_asked_again",
+          "issue": 124
+        }
+      ],
+      "reason": ""
+    },
+    {
       "id": "DR-040.c1",
       "dr": "DR-040",
       "kind": "architecture",
@@ -5139,6 +5251,17 @@
       "proved_by": [],
       "refuted_by": [],
       "reason": "Superseded by DR-061: POST /api/undo can put back one file of an older run (Session.undo_file)."
+    },
+    {
+      "id": "DR-040.c6",
+      "dr": "DR-040",
+      "kind": "ux",
+      "status": "out-of-scope",
+      "quote": "a turn whose changes undo can never put back no longer counts as one that wrote, so the button follows the turn `undo` now picks",
+      "python": [],
+      "proved_by": [],
+      "refuted_by": [],
+      "reason": "Dashboard Changes-tab rendering; the state's `undo_turn` is the run `_turn_to_undo` picks (DR-024.c15), and tests/test_gui.py checks the page offers Undo only there."
     },
     {
       "id": "DR-041.c1",
@@ -5680,6 +5803,115 @@
       "proved_by": [],
       "refuted_by": [],
       "reason": "Message text: DR-030's `_cancellation_message`, which the model does not render; tested in tests/test_staged_workflow.py."
+    },
+    {
+      "id": "DR-045.c16",
+      "dr": "DR-045",
+      "kind": "safety",
+      "status": "out-of-scope",
+      "quote": "How to review or revert them is said in the words of the Adapter that shows the message.",
+      "python": [
+        "logic.workflows.staged._cancellation_message",
+        "logic.workflows.staged.StagedWorkflow._check_cancelled",
+        "logic.workflows.base.WorkflowRequest",
+        "logic.workflows.base.WorkflowRequest.review_words",
+        "logic.session.Session.review_changes_with",
+        "logic.session.Session._run",
+        "gui.bridge.SessionBridge._open_session"
+      ],
+      "proved_by": [],
+      "refuted_by": [],
+      "reason": "Message text and Adapter wiring: `_cancellation_message` appends `WorkflowRequest.review_words()`, the request's `review_changes` (fixed words, or a function of the run's recorded changes), which the bridge sets to the dashboard's controls; tested in tests/test_session.py, tests/test_staged_workflow.py, tests/test_gui.py and tests/model/test_findings_dashboard.py."
+    },
+    {
+      "id": "DR-045.c17",
+      "dr": "DR-045",
+      "kind": "safety",
+      "status": "out-of-scope",
+      "quote": "The terminal names `/diff` and `/undo` (DR-024).",
+      "python": [
+        "logic.workflows.base.WorkflowRequest",
+        "logic.session.Session._run",
+        "logic.workflows.staged._cancellation_message"
+      ],
+      "proved_by": [],
+      "refuted_by": [],
+      "reason": "Message text: the default `TERMINAL_REVIEW_CHANGES`, which the terminal and the JSON adapter keep; tested in tests/test_session.py and tests/test_staged_workflow.py."
+    },
+    {
+      "id": "DR-045.c18",
+      "dr": "DR-045",
+      "kind": "safety",
+      "status": "out-of-scope",
+      "quote": "The dashboard has no slash commands, so it names its own controls, and only those it shows for the stopped run: \"See the diff\" on the run card, and \"Undo these changes\" in the diff it opens.",
+      "python": [
+        "gui.bridge.dashboard_review_changes",
+        "gui.bridge.SessionBridge._open_session",
+        "logic.session.Session.review_changes_with",
+        "logic.workflows.base.WorkflowRequest.review_words"
+      ],
+      "proved_by": [],
+      "refuted_by": [],
+      "reason": "Browser labels and message text: the bridge's `dashboard_review_changes` against gui/static (index.html, app.js, diff.js); tested in tests/test_gui.py and tests/model/test_findings_dashboard.py."
+    },
+    {
+      "id": "DR-045.c19",
+      "dr": "DR-045",
+      "kind": "ux",
+      "status": "out-of-scope",
+      "quote": "It does not name the session bar's Changes button, whose label is hidden on a narrow screen.",
+      "python": [
+        "gui.bridge.dashboard_review_changes",
+        "gui.bridge.SessionBridge._open_session"
+      ],
+      "proved_by": [],
+      "refuted_by": [],
+      "reason": "Browser layout: `.sb-label` is hidden at max-width 760px in gui/static/app.css, and no wording of the bridge's `dashboard_review_changes` names the button; tested in tests/test_gui.py."
+    },
+    {
+      "id": "DR-045.c20",
+      "dr": "DR-045",
+      "kind": "ux",
+      "status": "out-of-scope",
+      "quote": "A stop's message keeps the words of the Adapter it ran under, even when another Adapter shows the stored run later, and the JSON adapter keeps the terminal's words.",
+      "python": [
+        "logic.workflows.base.WorkflowRequest",
+        "logic.session.Session._run"
+      ],
+      "proved_by": [],
+      "refuted_by": [],
+      "reason": "Message text. The JSON half is the default `TERMINAL_REVIEW_CHANGES`, tested in tests/test_session.py and tests/test_staged_workflow.py. The stored-run half rests on the answer being stored as text with the turn (DR-026); no test reopens a terminal run on the dashboard."
+    },
+    {
+      "id": "DR-045.c21",
+      "dr": "DR-045",
+      "kind": "safety",
+      "status": "out-of-scope",
+      "quote": "\"Undo these changes\" is named only when undo could put back one of the stopped run's changes, which makes that run the one the button reverts (DR-024, #102).",
+      "python": [
+        "gui.bridge.dashboard_review_changes",
+        "logic.workflows.base.WorkflowRequest.review_words",
+        "logic.common.changes.never_restorable",
+        "logic.session.Session._turn_to_undo",
+        "logic.session.Session.undo_turn"
+      ],
+      "proved_by": [],
+      "refuted_by": [],
+      "reason": "Message text against browser code: `dashboard_review_changes` names the button exactly when one of the stopped run's changes has `never_restorable` None; the stopped run is the newest, so `Session._turn_to_undo` then picks it, and diff.js shows the button only on `undo_turn`; tested one case each in tests/test_gui.py, end to end there and in tests/model/test_findings_dashboard.py against the bridge's `undo_turn`."
+    },
+    {
+      "id": "DR-045.c22",
+      "dr": "DR-045",
+      "kind": "ux",
+      "status": "out-of-scope",
+      "quote": "When AutoSE kept no copy of any of the run's changes, the message names no control and says why they cannot be reviewed or undone there.",
+      "python": [
+        "gui.bridge.dashboard_review_changes",
+        "logic.common.changes.never_restorable"
+      ],
+      "proved_by": [],
+      "refuted_by": [],
+      "reason": "Message text: `dashboard_review_changes` gives each change's `never_restorable` reason; tested in tests/test_gui.py."
     },
     {
       "id": "DR-047.c1",
@@ -7607,7 +7839,7 @@
       "quote": "The whole-run undo reverts `changes`, so it passes a file already undone this way by; a run whose files have all been undone one by one is no longer the one it undoes.",
       "python": [
         "logic.session.Session.undo_last_change",
-        "logic.session.Session._last_changing_turn"
+        "logic.session.Session._turn_to_undo"
       ],
       "proved_by": [
         "AutoSE.Session.Journal.whole_undo_passes_undone"
@@ -7652,21 +7884,56 @@
       "id": "DR-061.c10",
       "dr": "DR-061",
       "kind": "liveness",
-      "status": "refuted",
+      "status": "proved",
       "quote": "(\"run 3 changed it afterwards; undo run 3's change to it first\"), since undoing that change first is what makes this one possible",
       "python": [
         "logic.session.Session.undo_file",
         "logic.session.Session._later_change",
-        "logic.session.Session.undo_last_change",
-        "logic.session.Session._last_changing_turn"
+        "logic.session.Session._later_reason",
+        "logic.session.Session._blocker",
+        "logic.common.changes.never_restorable"
       ],
-      "proved_by": [],
-      "refuted_by": [
-        {
-          "decl": "AutoSE.Session.Journal.unrestorable_later_change_blocks_forever",
-          "issue": 102
-        }
+      "proved_by": [
+        "AutoSE.Session.Journal.later_advice_can_be_followed",
+        "AutoSE.Session.Journal.later_advice_moves_closer",
+        "AutoSE.Session.Journal.undo_possible_once_nothing_later"
       ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-061.c11",
+      "dr": "DR-061",
+      "kind": "ux",
+      "status": "proved",
+      "quote": "When a later run's change to the file can never be undone (it is too large to keep, past the file cap, or changed outside the file tools during its run), the reason says so and names that run",
+      "python": [
+        "logic.session.Session.undo_file",
+        "logic.session.Session._later_reason",
+        "logic.session.Session._blocker",
+        "logic.common.changes.never_restorable"
+      ],
+      "proved_by": [
+        "AutoSE.Session.Journal.later_unrestorable_change_named"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-061.c12",
+      "dr": "DR-061",
+      "kind": "ux",
+      "status": "proved",
+      "quote": "Such a change is named even when a newer run also changed the file.",
+      "python": [
+        "logic.session.Session.undo_file",
+        "logic.session.Session._later_reason",
+        "logic.session.Session._blocker"
+      ],
+      "proved_by": [
+        "AutoSE.Session.Journal.later_unrestorable_change_named"
+      ],
+      "refuted_by": [],
       "reason": ""
     },
     {
@@ -8702,6 +8969,10 @@
         {
           "decl": "AutoSE.Tools.FailedWrite.denied_command_clears_record",
           "issue": 58
+        },
+        {
+          "decl": "AutoSE.Tools.FailedWrite.refused_command_clears_record",
+          "issue": 121
         }
       ],
       "reason": ""
@@ -8737,6 +9008,24 @@
         "AutoSE.Tools.FailedWrite.varied_write_caught_by_stall_guard"
       ],
       "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-070.c8",
+      "dr": "DR-070",
+      "kind": "safety",
+      "status": "refuted",
+      "quote": "The refusal states only facts the loop has checked: the same call failed before, and no file has changed since.",
+      "python": [
+        "logic.common.agent.BaseAgent._iterate"
+      ],
+      "proved_by": [],
+      "refuted_by": [
+        {
+          "decl": "AutoSE.Tools.FailedWrite.background_change_unseen",
+          "issue": 120
+        }
+      ],
       "reason": ""
     },
     {
@@ -9695,20 +9984,18 @@
       "id": "DR-084.c2",
       "dr": "DR-084",
       "kind": "bound",
-      "status": "refuted",
+      "status": "proved",
       "quote": "A streamed reply that keeps repeating itself is stopped.",
       "python": [
         "logic.inference.openai_compatible.OpenAICompatibleChatModel.stream",
-        "logic.inference.openai_compatible._StreamAccumulator.repeating",
-        "logic.inference.ollama_chat.OllamaChatModel.stream"
+        "logic.inference.ollama_chat.OllamaChatModel.stream",
+        "logic.inference.openai_compatible._RepetitionCheck.repeating",
+        "logic.inference.openai_compatible._stop_if_repeating"
       ],
-      "proved_by": [],
-      "refuted_by": [
-        {
-          "decl": "AutoSE.SmallModels.ollama_stream_not_checked",
-          "issue": 69
-        }
+      "proved_by": [
+        "AutoSE.SmallModels.every_stream_checks_repetition"
       ],
+      "refuted_by": [],
       "reason": ""
     },
     {
@@ -9718,8 +10005,10 @@
       "status": "proved",
       "quote": "Once the latest 1,500 characters of text and tool arguments compress below 12% of their size, the stream raises a malformed-call error",
       "python": [
-        "logic.inference.openai_compatible._StreamAccumulator.repeating",
-        "logic.inference.openai_compatible.OpenAICompatibleChatModel.stream"
+        "logic.inference.openai_compatible._RepetitionCheck.repeating",
+        "logic.inference.openai_compatible._stop_if_repeating",
+        "logic.inference.openai_compatible.OpenAICompatibleChatModel.stream",
+        "logic.inference.ollama_chat.OllamaChatModel.stream"
       ],
       "proved_by": [
         "AutoSE.SmallModels.repeating_window_stops"
@@ -9856,6 +10145,58 @@
       "proved_by": [],
       "refuted_by": [],
       "reason": "A measurement on the Pro edition's runs, not a property of the code."
+    },
+    {
+      "id": "DR-084.c13",
+      "dr": "DR-084",
+      "kind": "bound",
+      "status": "proved",
+      "quote": "Ollama's own reader now runs the same check.",
+      "python": [
+        "logic.inference.ollama_chat.OllamaChatModel.stream",
+        "logic.inference.ollama_chat._NativeAccumulator._written_parts",
+        "logic.inference.openai_compatible._RepetitionCheck.repeating",
+        "logic.inference.openai_compatible._stop_if_repeating"
+      ],
+      "proved_by": [
+        "AutoSE.SmallModels.ollama_runs_the_same_check"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-084.c14",
+      "dr": "DR-084",
+      "kind": "bound",
+      "status": "proved",
+      "quote": "A tool call Ollama sends whole is counted by its arguments' JSON text.",
+      "python": [
+        "logic.inference.ollama_chat._NativeAccumulator._written_parts",
+        "logic.inference.types.ToolCall.from_payload"
+      ],
+      "proved_by": [
+        "AutoSE.SmallModels.ollama_tool_arguments_counted_as_json"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-084.c15",
+      "dr": "DR-084",
+      "kind": "bound",
+      "status": "proved",
+      "quote": "Both readers now share one check (`_RepetitionCheck` and `_stop_if_repeating` in `openai_compatible.py`).",
+      "python": [
+        "logic.inference.openai_compatible._RepetitionCheck",
+        "logic.inference.openai_compatible._stop_if_repeating",
+        "logic.inference.openai_compatible.OpenAICompatibleChatModel.stream",
+        "logic.inference.ollama_chat.OllamaChatModel.stream"
+      ],
+      "proved_by": [
+        "AutoSE.SmallModels.readers_share_one_check"
+      ],
+      "refuted_by": [],
+      "reason": ""
     },
     {
       "id": "DR-085.c1",
@@ -10796,6 +11137,11 @@
       "lean": []
     },
     {
+      "python": "gui.bridge.dashboard_review_changes",
+      "status": "untouched",
+      "lean": []
+    },
+    {
       "python": "gui.payloads.change_payload",
       "status": "untouched",
       "lean": []
@@ -11583,6 +11929,13 @@
       "python": "logic.common.changes.RevertReport.empty",
       "status": "untouched",
       "lean": []
+    },
+    {
+      "python": "logic.common.changes.never_restorable",
+      "status": "mirrored+diff-tested",
+      "lean": [
+        "AutoSE.Session.Journal.neverRestorable"
+      ]
     },
     {
       "python": "logic.common.changes.track_changes",
@@ -12637,7 +12990,8 @@
       "python": "logic.inference.ollama_chat.OllamaChatModel.stream",
       "status": "mirrored+diff-tested",
       "lean": [
-        "AutoSE.Providers.StreamSetting.ollamaRequest"
+        "AutoSE.Providers.StreamSetting.ollamaRequest",
+        "AutoSE.SmallModels.stopsAt"
       ]
     },
     {
@@ -12711,6 +13065,13 @@
       ]
     },
     {
+      "python": "logic.inference.openai_compatible._RepetitionCheck.repeating",
+      "status": "mirrored+diff-tested",
+      "lean": [
+        "AutoSE.SmallModels.repeating"
+      ]
+    },
+    {
       "python": "logic.inference.openai_compatible._StreamAccumulator.absorb",
       "status": "mirrored+diff-tested",
       "lean": [
@@ -12722,13 +13083,6 @@
       "status": "mirrored+diff-tested",
       "lean": [
         "AutoSE.AgentLoop.finishCalls"
-      ]
-    },
-    {
-      "python": "logic.inference.openai_compatible._StreamAccumulator.repeating",
-      "status": "mirrored+diff-tested",
-      "lean": [
-        "AutoSE.SmallModels.repeating"
       ]
     },
     {
@@ -13353,6 +13707,11 @@
       ]
     },
     {
+      "python": "logic.session.Session.review_changes_with",
+      "status": "untouched",
+      "lean": []
+    },
+    {
       "python": "logic.session.Session.review_plans_with",
       "status": "untouched",
       "lean": []
@@ -13425,9 +13784,16 @@
     },
     {
       "python": "logic.session.Session.undo_last_change",
-      "status": "mirrored",
+      "status": "mirrored+diff-tested",
       "lean": [
         "AutoSE.Session.Journal.undoLast"
+      ]
+    },
+    {
+      "python": "logic.session.Session.undo_turn",
+      "status": "mirrored+diff-tested",
+      "lean": [
+        "AutoSE.Session.Journal.turnToUndo"
       ]
     },
     {
@@ -14257,6 +14623,7 @@
       "lean": [
         "AutoSE.AgentLoop.iterate",
         "AutoSE.Context.Budget.truncationEvents",
+        "AutoSE.Tools.FailedWrite.countsAsChange",
         "AutoSE.Tools.FailedWrite.onCall",
         "AutoSE.Tools.Slips.repeatChecked"
       ],
@@ -14911,6 +15278,13 @@
       "status": "mirrored+diff-tested"
     },
     {
+      "python": "logic.inference.ollama_chat._NativeAccumulator._written_parts",
+      "lean": [
+        "AutoSE.SmallModels.nativeArgFacts"
+      ],
+      "status": "mirrored+diff-tested"
+    },
+    {
       "python": "logic.inference.ollama_chat._raise_for_error_text",
       "lean": [
         "AutoSE.Retry.classifyOllama"
@@ -15016,6 +15390,13 @@
       "status": "mirrored+diff-tested"
     },
     {
+      "python": "logic.inference.openai_compatible._stop_if_repeating",
+      "lean": [
+        "AutoSE.SmallModels.stopsAt"
+      ],
+      "status": "mirrored+diff-tested"
+    },
+    {
       "python": "logic.inference.openai_compatible._unwrap",
       "lean": [
         "AutoSE.Providers.Network.reasonOf"
@@ -15093,20 +15474,19 @@
       "status": "mirrored+diff-tested"
     },
     {
+      "python": "logic.session.Session._blocker",
+      "lean": [
+        "AutoSE.Session.Journal.blocker"
+      ],
+      "status": "mirrored+diff-tested"
+    },
+    {
       "python": "logic.session.Session._explicit_window",
       "lean": [
         "AutoSE.Context.Window.explicitWindow",
         "AutoSE.Providers.Session.explicitWindow"
       ],
       "status": "mirrored+diff-tested"
-    },
-    {
-      "python": "logic.session.Session._last_changing_turn",
-      "lean": [
-        "AutoSE.Outcome.lastChanging",
-        "AutoSE.Session.Journal.lastChanging"
-      ],
-      "status": "mirrored"
     },
     {
       "python": "logic.session.Session._later_change",
@@ -15116,9 +15496,23 @@
       "status": "mirrored+diff-tested"
     },
     {
+      "python": "logic.session.Session._later_reason",
+      "lean": [
+        "AutoSE.Session.Journal.later"
+      ],
+      "status": "mirrored+diff-tested"
+    },
+    {
       "python": "logic.session.Session._loaded_window",
       "lean": [
         "AutoSE.Context.Window.matchLoaded"
+      ],
+      "status": "mirrored+diff-tested"
+    },
+    {
+      "python": "logic.session.Session._passed_over",
+      "lean": [
+        "AutoSE.Session.Journal.passedOver"
       ],
       "status": "mirrored+diff-tested"
     },
@@ -15142,6 +15536,13 @@
       "python": "logic.session.Session._stay",
       "lean": [
         "AutoSE.Providers.Session.returnToRecorded"
+      ],
+      "status": "mirrored+diff-tested"
+    },
+    {
+      "python": "logic.session.Session._turn_to_undo",
+      "lean": [
+        "AutoSE.Session.Journal.turnToUndo"
       ],
       "status": "mirrored+diff-tested"
     },

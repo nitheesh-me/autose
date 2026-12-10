@@ -121,15 +121,16 @@ structure Run where
 def recorded (runs : List Run) : List Run :=
   runs.filter (fun r => recordsTurn r.ending)
 
-/-- `_last_changing_turn`: the most recent recorded turn that wrote, the one `/undo` reverts. -/
-@[py_mirror "logic.session.Session._last_changing_turn"]
+/-- The most recent recorded turn that wrote, which `/undo` reverted before #102. Not a mirror
+any more: since #102 `_turn_to_undo` passes over a turn whose changes can never be put back,
+and that choice, with DR-024.c11, is modelled and proved in `Session.Journal.turnToUndo`. This
+abstraction keeps what #9 is about: which runs become turns at all. -/
 def lastChanging (turns : List Run) : Option Run :=
   turns.reverse.find? (·.wrote)
 
-/-- DR-024.c11: undo reverts the most recent turn that wrote. Since #9 every run that was not
-aborted is a turn, however else it ended, so in a session with no abort `/undo` reverts the
-most recent *run* that wrote. -/
-@[dr_claim "DR-024.c11"]
+/-- #9: every run that was not aborted is a turn, however else it ended, so in a session with
+no abort the most recent turn that wrote is the most recent *run* that wrote. (Until #102 this
+was the proof of DR-024.c11; that claim is now proved in `Session.Journal`.) -/
 theorem undo_targets_most_recent_writer (runs : List Run)
     (h : ∀ r ∈ runs, r.ending ≠ .aborted) :
     lastChanging (recorded runs) = runs.reverse.find? (·.wrote) := by

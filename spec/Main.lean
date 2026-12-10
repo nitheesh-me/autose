@@ -401,6 +401,22 @@ def eval (j : Json) : Except String Json := do
           ("turns", Json.arr (ts.toArray.map fun t => Json.mkObj [
             ("changes", toJson (t.changes.map (·.path))),
             ("undone", toJson (t.undone.map (·.path)))]))]
+  | "session_undo_last" =>
+    let turns ← (← j.getObjValAs? (Array Json) "turns").toList.mapM fun t => do
+      let ch ← (← t.getObjValAs? (Array Json) "changes").toList.mapM sessChange
+      let un ← (← t.getObjValAs? (Array Json) "undone").toList.mapM sessChange
+      pure ({ changes := ch, undone := un } : Session.Journal.TurnR)
+    let fs ← sessFS (← j.getObjVal? "fs")
+    let paths ← getStrs j "paths"
+    let pairs (xs : List (String × String)) : Json :=
+      Json.arr (xs.toArray.map fun (p, w) => Json.arr #[toJson p, toJson w])
+    return match Session.Journal.undoLast turns fs with
+      | none => Json.null
+      | some u => Json.mkObj [("restored", toJson u.report.restored),
+          ("skipped", pairs u.report.skipped), ("passed_over", pairs u.passed),
+          ("turn", toJson u.turn), ("fs", sessFSJson u.fs paths),
+          ("changes", toJson (u.record.changes.map (·.path))),
+          ("undone", toJson (u.record.undone.map (·.path)))]
   | "session_safe_id" => return toJson (Session.Store.safeId (← getStr j "s"))
   | "session_bound_changes" =>
     let cs ← (← j.getObjValAs? (Array Json) "changes").toList.mapM fun (c : Json) => do
