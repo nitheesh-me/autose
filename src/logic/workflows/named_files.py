@@ -26,9 +26,31 @@ MAX_FILES = 4
 #: over it is left out whole, not cut, and Execute reads it itself.
 MAX_CHARS = 12_000
 
-#: A path-like token: no spaces, ends in an extension (`calc.py`,
-#: `src/app/main.ts`). Anything it catches that is not a file is ignored.
-_PATH_LIKE = re.compile(r"[\w./-]*\w\.\w+")
+#: Files known by a name with no extension. A bare word is not taken as a
+#: path, or every plan that says "run" or "build" would hand over a script of
+#: that name; these names are never ordinary words.
+_KNOWN_NAMES = (
+    "Makefile", "makefile", "GNUmakefile", "Dockerfile", "Containerfile",
+    "Justfile", "justfile", "Procfile", "Gemfile", "Rakefile", "Jenkinsfile",
+    "Vagrantfile", "Pipfile",
+)
+
+#: A path-like token, with no spaces, ending in a letter, digit or `_`, and one of:
+#: a path with a directory whose last part does not start with a dot
+#: (`scripts/deploy`, `src/app/main.ts`), a name with an extension (`calc.py`),
+#: or one of the names above (`Makefile`), only as a whole token, so
+#: `MyMakefile` is not caught. Dotfiles are left out (`.env`, `config/.env`);
+#: one with an extension (`.env.local`) is caught as before. The directory
+#: part takes the token up to its last `/`, and never stops at an earlier one.
+#: Anything it catches that is not a file is ignored.
+_PATH_LIKE = re.compile(
+    r"(?:[\w.-]*/)+(?![\w.-]*/)(?=[\w-])[\w.-]*\w"
+    r"|[\w./-]*\w\.\w+"
+    r"|(?<![\w./-])(?:" + "|".join(_KNOWN_NAMES) + r")(?![\w/-])"
+)
+
+#: A run of path characters. Every match of `_PATH_LIKE` lies within one.
+_RUN = re.compile(r"[\w./-]+")
 
 _HEADING = "# Current contents of the files the plan names"
 _NOTE = (
@@ -37,15 +59,36 @@ _NOTE = (
 )
 
 
+def path_tokens(text: str) -> list[str]:
+    """`_PATH_LIKE.findall(text)`, scanning each run of path characters once.
+
+    Within a run there is at most one match, and it starts at the run's first
+    character. Whether the directory part matches depends only on what follows
+    the run's last `/`, so if it fails at the start it fails at every later
+    start, and when it matches it runs to the run's last `\\w`. The extension
+    part runs to the run's last `\\w.\\w`, so once it has matched or failed at
+    the start, no other match of it starts later. A known name needs the start
+    of a run. So each run is matched once from its start, not again from every
+    position in it.
+    """
+    found: list[str] = []
+    for run in _RUN.finditer(text):
+        match = _PATH_LIKE.match(run.group())
+        if match:
+            found.append(match.group())
+    return found
+
+
 def named_files(text: str, workspace: Workspace) -> list[str]:
     """Workspace files that *text* names, in the order it first names them."""
     found: list[str] = []
-    for token in _PATH_LIKE.findall(text):
+    for token in path_tokens(text):
         try:
             target = workspace.resolve(token)
+            # A name too long for the file system raises here, not in resolve.
+            if not target.is_file():
+                continue
         except (WorkspaceEscapeError, OSError, ValueError):
-            continue
-        if not target.is_file():
             continue
         shown = workspace.display(target)
         if shown not in found:
