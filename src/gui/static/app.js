@@ -922,9 +922,9 @@ function renderHeader() {
   ];
   // A queue that is not held starts its next request as this run ends
   // (DR-042), so the switch stays locked until the queue has run too. A run
-  // being stopped holds the queue instead, so then only the run counts.
-  const stopping = Boolean(state.stopping || stopRequested);
-  const queued = ((state.queue || []).length > 0) && !state.queue_held && !stopping;
+  // being stopped holds the queue instead, so then only the run counts. The
+  // snapshot's `stopping` is per session; the page's own Stop flag is not.
+  const queued = ((state.queue || []).length > 0) && !state.queue_held && !state.stopping;
   const why = queued
     ? "The tier cannot change while this session works. Wait for its run and the requests queued behind it to finish, or open another session."
     : "The tier cannot change while this session's run works. Wait for it to finish, or open another session.";
@@ -3147,14 +3147,12 @@ async function requestStop() {
   if (stopRequested || !(state && state.running)) return;
   stopRequested = true;
   renderStatus();
-  renderHeader();
   const payload = await post("/api/interrupt", { session: focusId() });
   if (!payload) {
     // The turn had already ended, or the request failed: let the next state
     // frame decide what the button should say.
     stopRequested = false;
     renderStatus();
-    renderHeader();
   }
 }
 
