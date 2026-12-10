@@ -4,11 +4,11 @@
     "in_scope": 558,
     "by_status": {
       "out-of-scope": 105,
-      "proved": 476,
+      "proved": 475,
       "refuted": 60,
-      "unmodelled": 22
+      "unmodelled": 23
     },
-    "settled_pct": 96.1,
+    "settled_pct": 95.9,
     "modelled_modules": [
       "gui.automation",
       "gui.bridge",
@@ -80,7 +80,7 @@
     "functions_mirrored": 244,
     "mirrors_diff_tested": 267,
     "mirrors_total": 452,
-    "lean_theorems": 529,
+    "lean_theorems": 528,
     "sorry_free": true
   },
   "by_dr": {
@@ -350,8 +350,8 @@
       "out-of-scope": 1
     },
     "DR-068": {
-      "proved": 5,
-      "unmodelled": 1
+      "proved": 4,
+      "unmodelled": 2
     },
     "DR-069": {
       "refuted": 1,
@@ -8879,18 +8879,17 @@
       "id": "DR-068.c6",
       "dr": "DR-068",
       "kind": "safety",
-      "status": "proved",
+      "status": "unmodelled",
       "quote": "When such a pass wrote `VERDICT: FAIL` with a reason, the pass run again is told that reason along with the requirements it has to check.",
       "python": [
         "logic.workflows.staged.StagedWorkflow.stream",
         "logic.workflows.staged._recheck",
+        "logic.workflows.staged._as_sentence",
         "logic.workflows.verdict.derive_verdict"
       ],
-      "proved_by": [
-        "AutoSE.Staged.recheck_told_reason"
-      ],
+      "proved_by": [],
       "refuted_by": [],
-      "reason": ""
+      "reason": "Staged.run carries no feedback, so the model cannot follow the reason into the next Validate prompt. Staged.recheck_told_reason proves what _recheck builds; tests/test_staged_workflow.py checks the prompt."
     },
     {
       "id": "DR-069.c1",

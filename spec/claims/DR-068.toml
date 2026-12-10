@@ -48,5 +48,5 @@ id = "DR-068.c6"
 quote = "When such a pass wrote `VERDICT: FAIL` with a reason, the pass run again is told that reason along with the requirements it has to check."
 kind = "safety"
 scope = "model"
-reason = ""
-python = ["logic.workflows.staged.StagedWorkflow.stream", "logic.workflows.staged._recheck", "logic.workflows.verdict.derive_verdict"]
+reason = "Staged.run carries no feedback, so the model cannot follow the reason into the next Validate prompt. Staged.recheck_told_reason proves what _recheck builds; tests/test_staged_workflow.py checks the prompt."
+python = ["logic.workflows.staged.StagedWorkflow.stream", "logic.workflows.staged._recheck", "logic.workflows.staged._as_sentence", "logic.workflows.verdict.derive_verdict"]

@@ -263,12 +263,12 @@ theorem checked_nothing_from_ledger (line : Option (Bool × List Word)) (rs : Li
     rcases (readVerdictLine line) with ⟨c, t, w⟩
     rcases c with _ | _ | _ <;> simp
 
-/-- DR-068.c6, the part the model covers: for a `VERDICT: FAIL` line and a ledger with something
-unmet, `_recheck` sends the verdict to Validate with feedback naming the unmet IDs and the reason
-(the words after the stage slot). That such a pass is run again is c2 (`failing_pass_sent_back`);
-that `stream` hands this feedback to the next Validate prompt is not modelled (`run` carries no
-feedback) and is covered by `test_a_re_check_is_told_the_defect_an_explicit_fail_named`. -/
-@[dr_claim "DR-068.c6"]
+/-- Part of DR-068.c6, so untagged (c6 is unmodelled): for a `VERDICT: FAIL` line and a ledger
+with something unmet, `_recheck` sends the verdict to Validate with feedback naming the unmet IDs
+and the reason (the words after the stage slot). That such a pass is run again is c2
+(`failing_pass_sent_back`); that `stream` hands this feedback to the next Validate prompt is not
+modelled (`run` carries no feedback) and is covered by
+`test_a_re_check_is_told_the_defect_an_explicit_fail_named`. -/
 theorem recheck_told_reason (ws : List Word) (rs : List Req) (av : List Stage)
     (h : unverifiedIds rs ≠ []) :
     (recheck (deriveVerdict (some (false, ws)) rs av)).target = .validate ∧

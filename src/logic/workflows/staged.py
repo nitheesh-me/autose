@@ -947,11 +947,21 @@ def _recheck(verdict: Verdict) -> Verdict:
         # ("R2 was not checked"), which stays true whatever the new pass finds.
         feedback += (
             " That pass also failed the work, saying: "
-            + verdict.reason.rstrip(".;:, ")
-            + ". If that describes a defect in the work, check whether it is"
+            + _as_sentence(verdict.reason)
+            + " If that describes a defect in the work, check whether it is"
             " still there, and fail the round on that ground only if it is."
         )
     return replace(verdict, target=VALIDATE, feedback=feedback)
+
+
+def _as_sentence(text: str) -> str:
+    """``text`` ending as a sentence: trailing commas, colons and semicolons
+    dropped, and a full stop added unless it already ends in ``.``, ``?`` or
+    ``!`` (inside a closing quote or bracket too)."""
+    text = text.rstrip(",;: ")
+    if text.rstrip(")]}\"'”’»").endswith((".", "?", "!")):
+        return text
+    return text + "."
 
 
 def _keep_checks(workspace, kept: dict[str, str]) -> None:

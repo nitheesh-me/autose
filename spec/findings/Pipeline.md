@@ -234,7 +234,9 @@ line says (DR-068.c5), since the line cannot tell a defect it found from a note 
 check. `derive_verdict` keeps
 what an explicit `FAIL` said in `Verdict.reason`, and `staged._recheck` passes it to the pass run
 again (DR-068.c6). Lean proves DR-068.c2 (`AutoSE.Staged.failing_pass_sent_back`), c5
-(`checked_nothing_from_ledger`) and c6 (`recheck_told_reason`); the old witness
+(`checked_nothing_from_ledger`); for c6 it proves only what `_recheck` builds
+(`recheck_told_reason`, untagged, since `run` carries no feedback), and the prompt the pass run
+again gets is checked in Python, so c6 counts as unmodelled. The old witness
 `explicit_fail_rerouted_to_validate` is kept untagged. DR-068.c2's last clause, about check scripts,
 is now its own claim, DR-068.c4, not modelled. The record below is as found.
 
@@ -254,7 +256,10 @@ is now its own claim, DR-068.c4, not modelled. The record below is as found.
 
 ## Out-of-scope reclassifications
 
-None. Every unmodelled claim in these DRs is now proved or refuted.
+None. Every unmodelled claim in these DRs is proved or refuted, except two that #7 split out of
+DR-068: c4 (check scripts are run again after a loopback; never modelled, it was part of c2) and
+c6 (the pass run again is told the reason; `run` carries no feedback, so only what `_recheck`
+builds is proved, by the untagged `recheck_told_reason`, and the prompt is checked in Python).
 
 ## Notes
 

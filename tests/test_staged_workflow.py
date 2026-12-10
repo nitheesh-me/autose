@@ -290,18 +290,30 @@ def test_a_re_check_with_no_reason_to_fail_is_told_only_the_ids(tmp_path, verdic
     assert loopbacks[0].data["feedback"] == RECHECK
 
 
-def test_a_reason_ending_in_a_full_stop_reads_as_one_sentence(tmp_path):
+@pytest.mark.parametrize(
+    ("reason", "said"),
+    [
+        ("returns None on empty input.", "returns None on empty input."),
+        ("returns None on empty input;", "returns None on empty input."),
+        ("returns None (empty input)", "returns None (empty input)."),
+        ("does divide(0) raise?", "does divide(0) raise?"),
+        ("R2 never ran!", "R2 never ran!"),
+        ('"returns None."', '"returns None."'),
+        ("returns None (see test.)", "returns None (see test.)"),
+    ],
+)
+def test_a_reason_reads_as_one_sentence(tmp_path, reason, said):
     events = RecordingEventSink()
     request = _request(
         tmp_path,
         [plan("R1", "R2"), execute("R1", "R2"),
-         _unchecked_r2("VERDICT: FAIL execute — returns None on empty input."),
+         _unchecked_r2("VERDICT: FAIL execute — " + reason),
          validate("R1", "R2")],
         events=events,
     )
     assert _validating().run(request).succeeded
     feedback = events.of_type("loopback")[0].data["feedback"]
-    assert "saying: returns None on empty input. If that describes" in feedback
+    assert "saying: " + said + " If that describes" in feedback
 
 
 def test_the_cap_reached_on_an_unchecked_round_reports_the_reason(tmp_path):
