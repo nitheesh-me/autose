@@ -1048,7 +1048,7 @@ def _cancellation_message(stage: str, memory: RequestMemory, reason: str) -> str
     if files:
         parts.append(
             f"{len(files)} file(s) were already changed: {', '.join(files)}. "
-            "Review them with /diff, or revert them with /undo."
+            "Review them with /diff; /undo puts back what it can."
         )
     return " ".join(parts)
 

@@ -17,7 +17,7 @@ from rich.table import Table
 from rich.text import Text
 
 from logic.common.approval import EDIT_APPROVAL_TOOLS, ApprovalRequest
-from logic.common.changes import FileChange, RevertReport
+from logic.common.changes import FileChange, RevertReport, never_restorable
 from logic.followups import FollowUp
 from logic.inference.catalog import ModelInfo
 from logic.inference.discovery import DetectedRuntime
@@ -581,12 +581,18 @@ _KIND_STYLES: dict[str, tuple[str, str]] = {
 }
 
 
-def changes_summary(changes: tuple[FileChange, ...]) -> RenderableType:
+def changes_summary(
+    changes: tuple[FileChange, ...], *, undo_note: str | None = None
+) -> RenderableType:
     """What a turn wrote, with the size of each change (DR-024).
 
     The line counts are the point: "changed 3 files" and "changed 3 files,
     +412 −180" call for different amounts of attention, and the second is the
     one worth reading before moving on.
+
+    *undo_note* replaces the closing hint when ``/undo`` would not revert
+    these changes (#102): a run whose changes can never be put back is
+    passed over, so pointing at ``/undo`` there would undo an earlier run.
     """
     table = Table(border_style=THEME.rule, box=None, show_header=False, padding=(0, 1))
     table.add_column("", width=2)
@@ -615,10 +621,36 @@ def changes_summary(changes: tuple[FileChange, ...]) -> RenderableType:
         )
 
     hint = Text(
-        "  /diff to review, /undo to put these back — file tools only, not a shell command",
+        undo_note
+        or "  /diff to review, /undo to put these back — file tools only, not a shell command",
         style=THEME.muted,
     )
     return Group(table, hint)
+
+
+def undo_note(
+    changes: tuple[FileChange, ...], *, index: int, undo_turn: int | None
+) -> str | None:
+    """The hint under run *index*'s changes when ``/undo`` would not revert them (#102).
+
+    None when it would. When ``/undo`` passes the run over, every change of
+    it is one undo can never put back, so the hint says so and names the run
+    ``/undo`` would go back to instead of inviting an undo of a different run.
+    When ``/undo`` would revert the run but every change of it is one undo
+    can never put back (no run has anything undo could put back), the hint
+    says so too, rather than offer an undo that restores nothing.
+    """
+    reasons = [never_restorable(change) for change in changes]
+    never = bool(changes) and all(reasons)
+    if undo_turn == index and not never:
+        return None
+    why = next((reason for reason in reasons if reason), None)
+    note = "  /diff to review — these cannot be undone"
+    if why:
+        note += f" ({why})"
+    if undo_turn is not None and undo_turn != index:
+        note += f"; /undo would go back to run {undo_turn + 1}"
+    return note
 
 
 def diff_panel(changes: tuple[FileChange, ...], *, context: int = 3) -> RenderableType:
@@ -677,6 +709,21 @@ def _diff_style(line: str) -> str:
 def revert_report(report: RevertReport) -> RenderableType:
     """What an undo restored, and what it deliberately would not touch."""
     lines: list[RenderableType] = []
+    # Newer runs a whole-run undo went past, since none of their changes can
+    # ever be put back (DR-024, #102); listed first, as they are the newest.
+    for path, reason in report.passed_over:
+        line = Text()
+        line.append(f"  {THEME.fail_glyph} ", style=THEME.warning)
+        line.append(path, style=THEME.accent_dim)
+        line.append(f"  passed over — {reason}", style=THEME.warning)
+        lines.append(line)
+    if report.passed_over and report.turn is not None:
+        lines.append(
+            Text(
+                f"  so /undo went back to run {report.turn + 1}:",
+                style=THEME.muted,
+            )
+        )
     for path in report.restored:
         line = Text()
         line.append(f"  {THEME.ok_glyph} ", style=THEME.success)
@@ -781,11 +828,11 @@ _OUTCOME_FALLBACKS: dict[str, str] = {
     "no_result": "The run ended without producing a result.",
     "inference_failed": (
         "A call to the model failed and the run could not continue. Anything "
-        "it wrote before that is listed, and /undo reverts it."
+        "it wrote before that is listed, with whether /undo can put it back."
     ),
     "error": (
         "The run hit an error and could not continue. Anything it wrote "
-        "before that is listed, and /undo reverts it."
+        "before that is listed, with whether /undo can put it back."
     ),
 }
 

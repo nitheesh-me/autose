@@ -268,10 +268,12 @@ function paletteThisRun(add) {
     run: () => openDiff(),
   });
   // DR-024: undo puts back the most recent run that wrote, and asks first.
+  // #102: that is the run undoTurn() names, not always the newest one.
+  const target = undoTurn();
   add(group, {
     id: "run:undo",
     icon: PALETTE_ICONS.undo,
-    label: "Undo the last run's changes",
+    label: target >= 0 ? `Undo run ${target + 1}'s changes` : "Undo the last run's changes",
     hint: "asks first",
     keywords: "revert restore put back",
     unavailable: !changed.size ? "nothing to undo" : running ? "after this run" : "",

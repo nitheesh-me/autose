@@ -57,7 +57,7 @@ quote = "The whole-run undo reverts `changes`, so it passes a file already undon
 kind = "safety"
 scope = "model"
 reason = ""
-python = ["logic.session.Session.undo_last_change", "logic.session.Session._last_changing_turn"]
+python = ["logic.session.Session.undo_last_change", "logic.session.Session._turn_to_undo"]
 
 [[claim]]
 id = "DR-061.c8"
@@ -81,4 +81,20 @@ quote = "(\"run 3 changed it afterwards; undo run 3's change to it first\"), sin
 kind = "liveness"
 scope = "model"
 reason = ""
-python = ["logic.session.Session.undo_file", "logic.session.Session._later_change", "logic.session.Session.undo_last_change", "logic.session.Session._last_changing_turn"]
+python = ["logic.session.Session.undo_file", "logic.session.Session._later_change", "logic.session.Session._later_reason", "logic.session.Session._blocker", "logic.common.changes.never_restorable"]
+
+[[claim]]
+id = "DR-061.c11"
+quote = "When a later run's change to the file can never be undone (it is too large to keep, past the file cap, or changed outside the file tools during its run), the reason says so and names that run"
+kind = "ux"
+scope = "model"
+reason = ""
+python = ["logic.session.Session.undo_file", "logic.session.Session._later_reason", "logic.session.Session._blocker", "logic.common.changes.never_restorable"]
+
+[[claim]]
+id = "DR-061.c12"
+quote = "Such a change is named even when a newer run also changed the file."
+kind = "ux"
+scope = "model"
+reason = ""
+python = ["logic.session.Session.undo_file", "logic.session.Session._later_reason", "logic.session.Session._blocker"]
