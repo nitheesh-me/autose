@@ -453,10 +453,13 @@ def test_a_reply_repeating_itself_is_stopped_long_before_the_cap(monkeypatch):
     lines = _streamed_arguments(looping)
     monkeypatch.setattr("urllib.request.urlopen", lambda request, timeout=None: _sse_response(lines))
     seen: list[object] = []
-    with pytest.raises(MalformedToolCallError, match="kept repeating itself"):
+    with pytest.raises(MalformedToolCallError, match="kept repeating itself") as raised:
         for chunk in OpenAICompatibleChatModel(_settings()).stream([]):
             seen.append(chunk)
     assert len(looping) > 60000  # the cap would have let all of it through
+    # #110: the person is told why in a few words; the advice is for the model.
+    assert raised.value.reason == "it kept repeating itself"
+    assert "Keep commands short" not in raised.value.reason
 
 
 def test_a_long_ordinary_reply_is_not_mistaken_for_a_loop(monkeypatch):

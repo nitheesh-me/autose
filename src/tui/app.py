@@ -219,8 +219,9 @@ class App:
                         # live stream.
                         collected.append(chunk)
                         continue
-                    if not collected:
-                        self.activity.begin_answer()
+                    # Every piece, not only the first: a reply thrown away
+                    # part-way brings the indicator back for the retry (#110).
+                    self.activity.streamed(chunk)
                     self.console.print(chunk, end="", markup=False, highlight=False)
                     collected.append(chunk)
             self._end_activity()
@@ -287,6 +288,18 @@ class App:
                 self.console.print(answer_markdown(turn.answer))
         else:
             self.console.print()
+            if turn.succeeded and turn.answer and self.activity.ends_on_discarded:
+                # A reply was discarded and the run then ended on an earlier
+                # reply's text, with nothing streamed since: what is directly
+                # above is the discarded text, so show the answer again (#110).
+                self.console.print(
+                    Text(
+                        "  the replies marked as discarded above are not part "
+                        "of the answer; the answer is:",
+                        style=THEME.muted,
+                    )
+                )
+                self.console.print(answer_markdown(turn.answer))
 
     def _undo_note(self, turn: Turn) -> str | None:
         """The hint under *turn*'s changes when /undo would not revert them (#102)."""
@@ -318,7 +331,10 @@ class App:
             self.console.print()
             self.console.print(
                 outcome_panel(
-                    turn.stop_reason, turn.answer or "", already_shown=streamed
+                    turn.stop_reason,
+                    turn.answer or "",
+                    already_shown=streamed,
+                    after_discarded=streamed and self.activity.ends_on_discarded,
                 )
             )
             if turn.stop_reason == "empty_answer":

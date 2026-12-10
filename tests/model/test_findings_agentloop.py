@@ -220,39 +220,59 @@ def _sse(parts: list[str]) -> _SSE:
     return _SSE("".join(f"data: {json.dumps(e)}\n\n" for e in events).encode() + b"data: [DONE]\n\n")
 
 
+class _Transcript:
+    """What reaches the Adapter, in order: streamed text and events on one list."""
+
+    def __init__(self):
+        self.items: list[tuple[str, str]] = []
+
+    def emit(self, event):
+        self.items.append(("event", event.type))
+
+
 def _stopped_then_answered(tmp_path):
     """A spark-style agent on the OpenAI-compatible reader: the first reply repeats one line
     until the repetition stop (DR-084) raises; DR-039's retry gets a short answer."""
     replies = [_sse(["x1 = check(1)\n"] * 220), _sse(["Use a loop."])]
     chat = OpenAICompatibleChatModel(InferenceSettings(base_url="http://x/v1", model="m",
                                                        provider="vllm"))
-    sink = _Sink()
+    seen = _Transcript()
     agent = _Agent(model=chat, tools=catalog_subset("read_file"), workspace=Workspace(tmp_path),
-                   events=sink)
+                   events=seen)
     with mock.patch("urllib.request.urlopen", lambda request, timeout=None: replies.pop(0)):
         stream = agent.stream("Write test cases for check()")
-        shown = "".join(stream)
-    return shown, stream.result, sink
+        for text in stream:
+            seen.items.append(("text", text))
+    return seen.items, stream.result
 
 
-@finding(12)
 def test_text_of_a_stopped_reply_is_not_left_as_the_answer(tmp_path):
-    """DR-014.c3 — `AutoSE.AgentLoop.StoppedReply.repetition_stop_leaves_discarded_text`."""
-    shown, result, sink = _stopped_then_answered(tmp_path)
-    assert [e.type for e in sink.events].count("tool_call_malformed") == 1
+    """DR-014.c6, fixed by nitheesh-me/autose#110 —
+    `AutoSE.AgentLoop.StoppedReply.retried_round_marked` (the old witness, now:
+    `repetition_stop_now_marked`). The cut-off text was streamed and stays shown, but the
+    `tool_call_malformed` event comes right after it, and the text after that event is the
+    turn the loop acted on (DR-014 as amended)."""
+    items, result = _stopped_then_answered(tmp_path)
+    kinds = [kind for kind, _ in items]
+    events = [i for i, item in enumerate(items) if item == ("event", "tool_call_malformed")]
+    assert len(events) == 1
+    marked = events[0]
+    assert set(kinds[:marked]) <= {"text"} and marked > 0
     assert result.content == "Use a loop."
-    assert shown == result.content
+    assert "".join(text for kind, text in items[marked:] if kind == "text") == result.content
 
 
-@finding(12)
 def test_terminal_says_a_reply_was_stopped():
-    """No claim covers the terminal (DR-039.c5 names the dashboard): the TUI prints nothing for
-    `tool_call_malformed`, so the retried answer follows the cut-off text with no notice."""
-    console = Console(file=io.StringIO(), width=100)
+    """DR-039.c7, fixed by nitheesh-me/autose#110 — the TUI prints a line for
+    `tool_call_malformed` saying the model's reply was discarded and it is asked again
+    (nothing was streamed here, so not "the text above")."""
+    console = Console(file=io.StringIO(), width=200)
     activity = ActivityIndicator(console, keys=KeyReader(stream=io.StringIO()))
     activity.emit(Event("tool_call_malformed", "the reply was stopped because it kept "
                         "repeating itself", {"stage": "spark", "round": 1, "attempt": 1}))
-    assert console.file.getvalue().strip()
+    shown = console.file.getvalue()
+    assert "discarded" in shown and "asking it again (1/3)" in shown
+    assert "kept repeating itself" in shown
 
 
 
