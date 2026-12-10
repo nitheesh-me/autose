@@ -930,9 +930,10 @@ function renderHeader() {
   );
   dom.tier.classList.toggle("busy", busy);
   const lockNote = el("tier-lock");
-  const kept = (items.find((item) => item.name === chosen) || {}).label || "";
+  // No tier is named: a request can carry its own (DR-049), and the run's
+  // tier is on its card, so the note says only that the switch waits.
   lockNote.hidden = !busy;
-  lockNote.textContent = busy ? `Tier stays ${kept} until this run ends` : "";
+  lockNote.textContent = busy ? "The tier can change once this run ends" : "";
   lockNote.title = busy ? why : "";
 
   // DR-036: every usable provider's models, grouped, once /api/providers has
