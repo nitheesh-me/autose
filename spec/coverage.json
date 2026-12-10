@@ -4,8 +4,8 @@
     "in_scope": 558,
     "by_status": {
       "out-of-scope": 105,
-      "proved": 475,
-      "refuted": 60,
+      "proved": 476,
+      "refuted": 59,
       "unmodelled": 23
     },
     "settled_pct": 95.9,
@@ -76,8 +76,8 @@
       "tui.headless",
       "tui.interrupt"
     ],
-    "functions_in_modelled_modules": 616,
-    "functions_mirrored": 244,
+    "functions_in_modelled_modules": 617,
+    "functions_mirrored": 245,
     "mirrors_diff_tested": 267,
     "mirrors_total": 452,
     "lean_theorems": 528,
@@ -354,8 +354,7 @@
       "unmodelled": 2
     },
     "DR-069": {
-      "refuted": 1,
-      "proved": 3
+      "proved": 4
     },
     "DR-070": {
       "proved": 7,
@@ -8895,20 +8894,17 @@
       "id": "DR-069.c1",
       "dr": "DR-069",
       "kind": "safety",
-      "status": "refuted",
+      "status": "proved",
       "quote": "AutoSE finds every path-like token in the plan and the ledger, keeps those that are files inside the workspace, and adds each one as `read_file` would show it",
       "python": [
         "logic.workflows.named_files.named_files",
         "logic.workflows.named_files.named_files_section",
         "logic.workflows.staged.StagedWorkflow._stage_prompt"
       ],
-      "proved_by": [],
-      "refuted_by": [
-        {
-          "decl": "AutoSE.Pipeline.Inputs.extensionless_path_missed",
-          "issue": 38
-        }
+      "proved_by": [
+        "AutoSE.Pipeline.Inputs.every_path_like_token_found"
       ],
+      "refuted_by": [],
       "reason": ""
     },
     {
@@ -14062,6 +14058,13 @@
       ]
     },
     {
+      "python": "logic.workflows.named_files.path_tokens",
+      "status": "mirrored+diff-tested",
+      "lean": [
+        "AutoSE.Pipeline.Inputs.pathTokens"
+      ]
+    },
+    {
       "python": "logic.workflows.run_changes.commands_section",
       "status": "mirrored+diff-tested",
       "lean": [
@@ -15693,13 +15696,6 @@
       "python": "logic.user_config._with_updates",
       "lean": [
         "AutoSE.Providers.Credentials.saveDefault"
-      ],
-      "status": "mirrored+diff-tested"
-    },
-    {
-      "python": "logic.workflows.named_files._PATH_LIKE",
-      "lean": [
-        "AutoSE.Pipeline.Inputs.pathTokens"
       ],
       "status": "mirrored+diff-tested"
     },

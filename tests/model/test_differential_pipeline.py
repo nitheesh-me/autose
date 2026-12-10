@@ -40,7 +40,12 @@ from logic.requirements import (  # noqa: E402
     parse_requirements,
     require_same_ids,
 )
-from logic.workflows.named_files import _PATH_LIKE, named_files, named_files_section  # noqa: E402
+from logic.workflows.named_files import (  # noqa: E402
+    _PATH_LIKE,
+    named_files,
+    named_files_section,
+    path_tokens,
+)
 from logic.workflows.run_changes import _as_on_disk, run_changes  # noqa: E402
 from logic.workflows.staged import _FINISHED  # noqa: E402
 
@@ -207,21 +212,31 @@ def test_read(model, json_tier, content, reasoning):
 
 # -- DR-069: named files ------------------------------------------------------------
 
-PATH_TEXT = st.lists(st.sampled_from(["calc.py", "src/app/main.ts", "scripts/deploy", ".gitignore",
-                                      "a.py.bak", "e.g.", "x", "edit", "and", "(see", "util.py)",
-                                      "../up.py", "v1.2.3", "-f", "/abs/p.py", "R1"]),
+PATH_WORDS = ["calc.py", "src/app/main.ts", "scripts/deploy", ".gitignore", "a.py.bak", "e.g.", "x",
+              "edit", "and", "(see", "util.py)", "../up.py", "v1.2.3", "-f", "/abs/p.py", "R1",
+              "Makefile", "Makefile.", "MyMakefile", "Makefile-old", "Makefile/", "Makefile.am",
+              "GNUmakefile", ".env.local", "x-.cfg", ".a-b-", "...", "./bin/run", "scripts/",
+              "and/or", "src/calc.py-old", "config.d/run", "//h.com/a", "a/b.", "-.x", ".",
+              ".env", "config/.env", "./.env", "a/b/.env.local", ".github/workflows/ci", "a/-x"]
+#: Words, or two of them run together with no space, so matches meet mid-run.
+PATH_TEXT = st.lists(st.one_of(st.sampled_from(PATH_WORDS),
+                               st.tuples(st.sampled_from(PATH_WORDS), st.sampled_from(PATH_WORDS))
+                               .map("".join)),
                      max_size=6).map(" ".join)
 
 
-@mirrors("logic.workflows.named_files._PATH_LIKE")
+@mirrors("logic.workflows.named_files.path_tokens")
 @SETTINGS
 @given(text=PATH_TEXT)
 def test_path_tokens(model, text):
-    assert model("pipeline_path_tokens", text=text) == _PATH_LIKE.findall(text)
+    # path_tokens scans each run once; it gives what findall over the whole text gives.
+    assert path_tokens(text) == _PATH_LIKE.findall(text)
+    assert model("pipeline_path_tokens", text=text) == path_tokens(text)
 
 
 FILES = {"calc.py": 10, "src/app/main.ts": 5000, "a.py.bak": 7000, "util.py": 3000, "v1.2.3": 11000,
-         "scripts/deploy": 100}
+         "scripts/deploy": 100, "Makefile": 50, ".gitignore": 20, "bin/run": 30, "and": 5,
+         ".env": 5, "config/.env": 5}
 
 
 @mirrors("logic.workflows.named_files.named_files_section")
@@ -234,7 +249,7 @@ def test_named_files_section(model, tmp_path_factory, text, present):
         path = root / name
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text("x" * FILES[name] + "\n")
-    tokens = _PATH_LIKE.findall(text)
+    tokens = path_tokens(text)
     files = []
     for token in tokens:
         try:
