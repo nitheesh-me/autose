@@ -3,7 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-11-13
 - **Decision owners:** AutoSE maintainers
-- **Scope:** `StagedWorkflow` in `src/logic/workflows/staged.py`, `src/logic/workflows/stages.py`. Applies to `craft` and `forge`.
+- **Scope:** `StagedWorkflow` in `src/logic/workflows/staged.py`, `src/logic/workflows/stages.py`. Applies to `craft` and `forge`. Amended for what a pass that checked nothing is, and what the pass run again is told (#7).
 
 ## Context
 
@@ -18,6 +18,8 @@ On qwen3:8b on an Apple M4, for a small `craft` request (make `divide()` raise `
 A Validate pass that approves ends the run. There is no second, confirming pass.
 
 Everything else about Validate stays: a failing pass sends work back (DR-005), a pass that checked nothing is run again once, and check scripts from an earlier pass are run again by the next pass after a loopback.
+
+**Amended (2026-12-10, #7):** A pass that checked nothing is one that left every unmet requirement `Unverified`, whatever its verdict line says. A `VERDICT: FAIL` with a reason does not tell a defect the pass found from a note that it did not check. When such a pass wrote `VERDICT: FAIL` with a reason, the pass run again is told that reason along with the requirements it has to check.
 
 ## Consequences
 

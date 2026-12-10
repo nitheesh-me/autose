@@ -61,9 +61,8 @@ def test_missing_stage_goes_to_earliest():
     assert verdict.target == "plan"
 
 
-@finding("#7")
 def test_explicit_fail_keeps_its_reason_in_the_recheck(tmp_path):
-    """DR-068.c2 — `AutoSE.Staged.explicit_fail_rerouted_to_validate`."""
+    """DR-068.c6, fixed by nitheesh-me/autose#7 — `AutoSE.Staged.recheck_told_reason`."""
     def answer(text: str) -> CompletionResult:
         return CompletionResult(content=text, finish_reason="stop",
                                 usage=Usage(prompt_tokens=1, completion_tokens=1))

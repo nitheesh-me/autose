@@ -338,20 +338,12 @@ class StagedWorkflow:
                             iterations=loopbacks,
                         )
                     if verdict.unchecked_only and not rechecked:
-                        # The validator found no defect, it ran out before
-                        # checking. Sending that to execute asks it to fix
-                        # nothing (and EXECUTE_REQUIRES_CHANGES makes it change
-                        # something anyway); a fresh validation pass is the fix.
-                        verdict = replace(
-                            verdict,
-                            target=VALIDATE,
-                            feedback=(
-                                "The previous validation pass stopped before it "
-                                "confirmed these requirements: "
-                                + ", ".join(verdict.unmet)
-                                + ". Run a check for each of them first."
-                            ),
-                        )
+                        # The validator ran out before checking what is unmet.
+                        # Sending that to execute asks it to fix nothing (and
+                        # EXECUTE_REQUIRES_CHANGES makes it change something
+                        # anyway); a fresh validation pass is the fix, told
+                        # what this one said (#7).
+                        verdict = _recheck(verdict)
                         rechecked = True
                     else:
                         rechecked = False
@@ -926,6 +918,29 @@ EARLIER_CHECKS_NOTICE = (
     "fail the round and name it. A check can itself be wrong; judge any "
     "failure against the request, not against the check."
 )
+
+
+def _recheck(verdict: Verdict) -> Verdict:
+    """Send a pass that left its unmet requirements unchecked to Validate again.
+
+    The new pass is told which requirements to check. When the earlier pass
+    failed the work with a reason, the new pass is told that reason as well
+    (#7): the line alone cannot tell a defect it found ("returns None on empty
+    input") from a note that it did not check ("R2 was not checked"), so the
+    re-check is asked to confirm it, and a confirmed defect reaches Execute
+    through that pass's own verdict.
+    """
+    feedback = (
+        "The previous validation pass stopped before it confirmed these "
+        "requirements: " + ", ".join(verdict.unmet) + ". Run a check for each "
+        "of them first."
+    )
+    if verdict.reason:
+        feedback += (
+            ' That pass also failed the work, saying: "' + verdict.reason
+            + '". Check that as well, and fail the round again if it holds.'
+        )
+    return replace(verdict, target=VALIDATE, feedback=feedback)
 
 
 def _keep_checks(workspace, kept: dict[str, str]) -> None:

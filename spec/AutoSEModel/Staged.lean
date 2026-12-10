@@ -16,6 +16,7 @@ What the code checks, and where, is modelled exactly:
   may say "requested but not noticed", and the runner sees it at the next check;
 * a failed verdict increments `loopbacks`, raises `attempts_exhausted` when `loopbacks ≥ cap`,
   re-routes an all-`Unverified` failure to Validate once (`rechecked`), else jumps to the target.
+  What the re-routed pass is told (`_recheck`, #7) is modelled on `Verdict`, not on `run`.
 
 Stage retries for malformed output are folded into one oracle step (they only add time).
 -/
@@ -215,13 +216,104 @@ theorem cap_one_allows_no_loopback :
     let r := run craft { cap := some 1 } [{}, {}, {}] {}
     r.1 = .attemptsExhausted ∧ r.2.route = [.plan, .execute, .validate] := by decide +kernel
 
-/-- An explicit `FAIL execute` naming a defect, with the remaining items `Unverified`, is
-re-routed to Validate instead of Execute: the defect is never sent to the stage that can fix it,
-and the extra round counts against the cap. -/
-@[dr_refutes "DR-068.c2" 7]
+/-! ### DR-068: a pass that checked nothing is run again once, and told what it said (#7) -/
+
+/-- `_recheck`: the verdict of a pass that left its unmet requirements unchecked, sent to
+Validate again. The new pass is told the IDs to check and, after an explicit `FAIL`, the reason
+that pass gave (#7). -/
+@[py_mirror "logic.workflows.staged._recheck"]
+def recheck (v : Verdict) : Verdict :=
+  { v with target := .validate, feedback := .recheck v.unmet v.reason }
+
+/-- DR-068.c2: a failing pass sends work back (it never ends the run), and a pass that checked
+nothing is run again once: it goes to Validate unless the pass before it was already such a
+re-run, and then to the stage its verdict names. -/
+@[dr_claim "DR-068.c2"]
+theorem failing_pass_sent_back (st : List Stage) (b : Bounds) (o : Obs) (os : List Obs) (s : St)
+    (hi : s.index < st.length) (hv : st[s.index]! = .validate)
+    (hb : overBudget b s.elapsed = false) (hc : s.cancel = false)
+    (hs : o.stopRequested = false) (hp : o.judged.passed = false)
+    (hcap : capReached b (s.loopbacks + 1) = false) :
+    run st b (o :: os) s =
+      run st b os
+        { s with elapsed := s.elapsed + o.duration, route := s.route ++ [.validate],
+                 loopbacks := s.loopbacks + 1,
+                 index := indexOf st
+                   (if o.judged.uncheckedOnly && !s.rechecked then .validate else o.judged.target),
+                 rechecked := o.judged.uncheckedOnly && !s.rechecked } := by
+  have hi' : ¬ st.length ≤ s.index := Nat.not_le.mpr hi
+  simp only [run, hi', hb, hc, hs, hv, hp, hcap, ↓reduceIte, Bool.false_or, Bool.false_and,
+    Bool.false_eq_true, beq_self_eq_true]
+  cases o.judged.uncheckedOnly <;> cases s.rechecked <;> simp
+
+/-- DR-068.c5: whether a pass checked nothing depends on the ledger alone: something is unmet
+and every unmet requirement is `Unverified`. The verdict line, `FAIL` with a reason included,
+does not change it. -/
+@[dr_claim "DR-068.c5"]
+theorem checked_nothing_from_ledger (line : Option (Bool × List Word)) (rs : List Req)
+    (av : List Stage) :
+    (deriveVerdict line rs av).uncheckedOnly =
+      (!(unverifiedIds rs).isEmpty &&
+        (rs.filter (·.status != .verified)).all (·.status == .unverified)) := by
+  simp only [deriveVerdict]
+  cases hu : unverifiedIds rs with
+  | cons _ _ => simp
+  | nil =>
+    simp only [List.isEmpty_nil, Bool.not_true, Bool.false_eq_true, ↓reduceIte, Bool.false_and]
+    rcases (readVerdictLine line) with ⟨c, t, w⟩
+    rcases c with _ | _ | _ <;> simp
+
+/-- DR-068.c6: a pass that checked nothing and wrote `VERDICT: FAIL` with a reason is run again,
+and the new pass is told the requirements to check and that reason: the words after the stage
+slot. -/
+@[dr_claim "DR-068.c6"]
+theorem recheck_told_reason (ws : List Word) (rs : List Req) (av : List Stage)
+    (h : unverifiedIds rs ≠ []) :
+    (recheck (deriveVerdict (some (false, ws)) rs av)).target = .validate ∧
+    (recheck (deriveVerdict (some (false, ws)) rs av)).feedback =
+      .recheck (unverifiedIds rs) (readVerdictLine (some (false, ws))).2.2 := by
+  simp only [recheck, deriveVerdict]
+  cases hu : unverifiedIds rs with
+  | nil => exact absurd hu h
+  | cons _ _ =>
+    rcases hr : readVerdictLine (some (false, ws)) with ⟨c, t, w⟩
+    have hc : c = some false := by
+      cases ws with
+      | nil => simp [readVerdictLine] at hr; exact hr.1.symm
+      | cons w' ws' =>
+        simp only [readVerdictLine] at hr
+        split at hr <;> (simp at hr; exact hr.1.symm)
+    subst hc
+    simp
+
+/-- The issue's scenario: `R1 [Verified]`, `R2 [Unverified]`, and
+`VERDICT: FAIL execute — returns None on empty input`. The re-run pass is told to check R2 and
+what the first pass said. -/
+theorem issue_7_reason_kept :
+    let v := deriveVerdict (some (false, ["execute", "returns", "None", "on", "empty", "input"]))
+      [⟨"R1", "parses", .verified⟩, ⟨"R2", "handles empty input", .unverified⟩]
+      [.plan, .execute]
+    v.uncheckedOnly = true ∧
+    recheck v = { v with target := .validate,
+                         feedback := .recheck ["R2"] ["returns", "None", "on", "empty", "input"] } := by
+  decide +kernel
+
+/-- Before the fix, this witness refuted DR-068.c2 (#7): an explicit `FAIL execute` naming a
+defect, with the remaining items `Unverified`, is run through Validate again instead of going to
+Execute, and the extra round counts against the cap. The route is unchanged: DR-068 now says
+that such a pass checked nothing (c5), since the line cannot tell a defect it found from a note
+that it did not check. What changed is what the new pass is told: before, only the IDs, so the
+defect was lost; now the reason as well (`recheck_told_reason`). -/
 theorem explicit_fail_rerouted_to_validate :
     let r := run craft {}
       [{}, {}, { judged := ⟨false, .execute, true⟩ }, { judged := ⟨true, .execute, false⟩ }] {}
     r.1 = .completed ∧ r.2.route = [.plan, .execute, .validate, .validate] := by decide +kernel
+
+/-- "Once": a second pass in a row that checked nothing goes to the stage its verdict names. -/
+theorem recheck_only_once :
+    (run craft {}
+      [{}, {}, { judged := ⟨false, .execute, true⟩ }, { judged := ⟨false, .execute, true⟩ },
+       {}, { judged := ⟨true, .execute, false⟩ }] {}).2.route =
+      [.plan, .execute, .validate, .validate, .execute, .validate] := by decide +kernel
 
 end AutoSE.Staged

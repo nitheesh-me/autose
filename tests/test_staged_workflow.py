@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import itertools
 
+import pytest
+
 from logic.common.events import RecordingEventSink
 from logic.common.workspace import Workspace
 from logic.errors import IterationBudgetExhausted, TimeBudgetExhausted
@@ -214,6 +216,89 @@ def test_a_second_unchecked_round_in_a_row_goes_to_execute(tmp_path):
         VALIDATE,
         EXECUTE,
     ]
+
+
+RECHECK = (
+    "The previous validation pass stopped before it confirmed these requirements: R2. "
+    "Run a check for each of them first."
+)
+
+
+def _unchecked_r2(verdict: str) -> str:
+    return (
+        "Checked.\n\n## REQUIREMENTS STATUS\n"
+        "- R1 [Verified] — Requirement R1 — Evidence: ran it\n"
+        "- R2 [Unverified] — Requirement R2 — Evidence: no check ran\n\n" + verdict
+    )
+
+
+def test_a_re_check_is_told_the_defect_an_explicit_fail_named(tmp_path):
+    """#7: the pass that checked nothing is run again (DR-068), and is told what
+    it said; once the re-check confirms the defect, Execute gets it."""
+    events = RecordingEventSink()
+    request = _request(
+        tmp_path,
+        [
+            plan("R1", "R2"),
+            execute("R1", "R2"),
+            _unchecked_r2("VERDICT: FAIL execute — returns None on empty input"),
+            "Ran it.\n\n## REQUIREMENTS STATUS\n"
+            "- R1 [Verified] — Requirement R1 — Evidence: ran it\n"
+            "- R2 [Failed] — Requirement R2 — Evidence: f('') is None\n\n"
+            "VERDICT: FAIL execute — returns None on empty input",
+            execute("R1", "R2"),
+            validate("R1", "R2"),
+        ],
+        events=events,
+    )
+    model = request.model
+    outcome = _validating().run(request)
+
+    assert outcome.succeeded
+    loopbacks = events.of_type("loopback")
+    assert [event.data["target"] for event in loopbacks] == [VALIDATE, EXECUTE]
+    assert loopbacks[0].data["feedback"] == (
+        RECHECK + ' That pass also failed the work, saying: "returns None on empty input". '
+        "Check that as well, and fail the round again if it holds."
+    )
+    # The second Validate pass (the fourth call) is the one told it.
+    assert "returns None on empty input" in str(model.requests[3]["messages"])
+    assert "returns None on empty input" in loopbacks[1].data["feedback"]
+
+
+@pytest.mark.parametrize(
+    "verdict",
+    ["VERDICT: FAIL execute", "VERDICT: PASS — all good", "VERDICT: FAIL execute."],
+)
+def test_a_re_check_with_no_reason_to_fail_is_told_only_the_ids(tmp_path, verdict):
+    """A bare FAIL and a claimed pass give no reason: the re-check feedback is
+    what it was before #7."""
+    events = RecordingEventSink()
+    request = _request(
+        tmp_path,
+        [plan("R1", "R2"), execute("R1", "R2"), _unchecked_r2(verdict), validate("R1", "R2")],
+        events=events,
+    )
+    assert _validating().run(request).succeeded
+    loopbacks = events.of_type("loopback")
+    assert [event.data["target"] for event in loopbacks] == [VALIDATE]
+    assert loopbacks[0].data["feedback"] == RECHECK
+
+
+def test_the_cap_reached_on_an_unchecked_round_reports_the_reason(tmp_path):
+    """With a cap of one, the round that would be re-checked ends the run; its
+    message still carries what the validator said."""
+    request = _request(
+        tmp_path,
+        [plan("R1", "R2"), execute("R1", "R2"),
+         _unchecked_r2("VERDICT: FAIL execute — returns None on empty input")],
+    )
+    workflow = StagedWorkflow(
+        CRAFT, (PLAN, EXECUTE, VALIDATE), bounds=WorkflowBounds(max_validation_iterations=1)
+    )
+    outcome = workflow.run(request)
+    assert outcome.stop_reason == "attempts_exhausted"
+    assert "returns None on empty input" in outcome.answer
 
 
 def test_an_observed_failure_still_goes_to_execute(tmp_path):

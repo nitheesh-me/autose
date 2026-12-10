@@ -1,14 +1,14 @@
 {
   "summary": {
-    "claims": 633,
-    "in_scope": 544,
+    "claims": 636,
+    "in_scope": 547,
     "by_status": {
       "out-of-scope": 89,
-      "proved": 458,
-      "refuted": 65,
-      "unmodelled": 21
+      "proved": 461,
+      "refuted": 64,
+      "unmodelled": 22
     },
-    "settled_pct": 96.1,
+    "settled_pct": 96.0,
     "modelled_modules": [
       "gui.automation",
       "gui.bridge",
@@ -78,9 +78,9 @@
     ],
     "functions_in_modelled_modules": 612,
     "functions_mirrored": 242,
-    "mirrors_diff_tested": 256,
-    "mirrors_total": 443,
-    "lean_theorems": 513,
+    "mirrors_diff_tested": 257,
+    "mirrors_total": 444,
+    "lean_theorems": 515,
     "sorry_free": true
   },
   "by_dr": {
@@ -352,8 +352,8 @@
       "out-of-scope": 1
     },
     "DR-068": {
-      "proved": 2,
-      "refuted": 1
+      "proved": 5,
+      "unmodelled": 1
     },
     "DR-069": {
       "refuted": 1,
@@ -8475,21 +8475,16 @@
       "id": "DR-068.c2",
       "dr": "DR-068",
       "kind": "safety",
-      "status": "refuted",
-      "quote": "a failing pass sends work back (DR-005), a pass that checked nothing is run again once, and check scripts from an earlier pass are run again by the next pass after a loopback.",
+      "status": "proved",
+      "quote": "a failing pass sends work back (DR-005), a pass that checked nothing is run again once",
       "python": [
         "logic.workflows.staged.StagedWorkflow.stream",
-        "logic.workflows.staged.StagedWorkflow._judge",
-        "logic.workflows.staged._keep_checks",
-        "logic.workflows.staged._restore_checks"
+        "logic.workflows.staged.StagedWorkflow._judge"
       ],
-      "proved_by": [],
-      "refuted_by": [
-        {
-          "decl": "AutoSE.Staged.explicit_fail_rerouted_to_validate",
-          "issue": 7
-        }
+      "proved_by": [
+        "AutoSE.Staged.failing_pass_sent_back"
       ],
+      "refuted_by": [],
       "reason": ""
     },
     {
@@ -8503,6 +8498,53 @@
       ],
       "proved_by": [
         "AutoSE.Pipeline.Runner.verified_without_running"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-068.c4",
+      "dr": "DR-068",
+      "kind": "safety",
+      "status": "unmodelled",
+      "quote": "check scripts from an earlier pass are run again by the next pass after a loopback.",
+      "python": [
+        "logic.workflows.staged.StagedWorkflow.stream",
+        "logic.workflows.staged._keep_checks",
+        "logic.workflows.staged._restore_checks"
+      ],
+      "proved_by": [],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-068.c5",
+      "dr": "DR-068",
+      "kind": "safety",
+      "status": "proved",
+      "quote": "A pass that checked nothing is one that left every unmet requirement `Unverified`, whatever its verdict line says.",
+      "python": [
+        "logic.workflows.verdict.derive_verdict"
+      ],
+      "proved_by": [
+        "AutoSE.Staged.checked_nothing_from_ledger"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-068.c6",
+      "dr": "DR-068",
+      "kind": "safety",
+      "status": "proved",
+      "quote": "When such a pass wrote `VERDICT: FAIL` with a reason, the pass run again is told that reason along with the requirements it has to check.",
+      "python": [
+        "logic.workflows.staged.StagedWorkflow.stream",
+        "logic.workflows.staged._recheck",
+        "logic.workflows.verdict.derive_verdict"
+      ],
+      "proved_by": [
+        "AutoSE.Staged.recheck_told_reason"
       ],
       "refuted_by": [],
       "reason": ""
@@ -15281,6 +15323,13 @@
       "lean": [
         "AutoSE.Providers.Config.boundsFromTuning",
         "AutoSE.Session.Limits.boundsFromTuning"
+      ],
+      "status": "mirrored+diff-tested"
+    },
+    {
+      "python": "logic.workflows.staged._recheck",
+      "lean": [
+        "AutoSE.Staged.recheck"
       ],
       "status": "mirrored+diff-tested"
     },
