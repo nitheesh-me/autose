@@ -30,6 +30,7 @@ from pathlib import Path
 import pytest
 
 from logic.common.approval import ApprovalRequest
+from logic.common.changes import FileChange
 
 gui = pytest.importorskip("gui", reason="the GUI adapter is a Pro-edition build")
 
@@ -3007,20 +3008,121 @@ def test_the_terminals_panel_can_start_something_and_go_to_its_session():
         assert needed in script
 
 
+#: A stopped run's recorded changes, one per kind the dashboard's stop message tells apart.
+_HELD = FileChange("retry.py", before=None, after=b"x = 1\n", tool="write_file")
+_EDITED_OUTSIDE = FileChange(
+    "notes.txt", before=b"a\n", after=b"b\n", tool="write_file", edited_outside=True
+)
+_TOO_LARGE = FileChange(
+    "data.json",
+    tool="write_file",
+    restorable=False,
+    reason="it is larger than the 2048 KiB AutoSE keeps for undo",
+)
+_PAST_CAP = FileChange(
+    "late.txt",
+    tool="write_file",
+    restorable=False,
+    reason="it came after the 200 files AutoSE keeps for undo in one turn",
+)
+_STOP_CASES = {
+    "undo can put one back": (_HELD, _TOO_LARGE),
+    "held, but undo never can": (_EDITED_OUTSIDE, _TOO_LARGE),
+    "no copy kept": (_TOO_LARGE, _PAST_CAP),
+    "nothing recorded": (),
+}
+
+
 def test_a_stop_names_controls_the_page_has():
     """DR-045.c18 (#105): every control a stop's message names is on the page, by that label."""
-    from gui.bridge import DASHBOARD_REVIEW_CHANGES
+    from gui.bridge import dashboard_review_changes
 
-    assert "/diff" not in DASHBOARD_REVIEW_CHANGES and "/undo" not in DASHBOARD_REVIEW_CHANGES
     page = {name: (STATIC_ROOT / name).read_text(encoding="utf-8") for name in ("index.html", "app.js", "diff.js")}
-    # The run card's "See the diff" opens the diff viewer on that run...
-    assert 'data-open-diff="1" data-turn="${turn.index}">See the diff</button>' in page["app.js"]
+    # The run card's "See the diff" opens the diff viewer on that run, and is there whenever
+    # the run recorded a change...
+    assert '${changes.length ? `<div class="receipt-actions"><button class="inline-button" type="button" data-open-diff="1" data-turn="${turn.index}">See the diff</button>' in page["app.js"]
     assert "} else if (target.dataset.openDiff) {\n    openDiff(" in page["app.js"]
-    # ...whose "Undo these changes" is shown for the latest run, the one just stopped.
+    # ...whose "Undo these changes" is shown only on the run the whole-run undo reverts (#102).
     assert 'id="diff-undo" type="button">Undo these changes</button>' in page["index.html"]
+    assert "const latest = turn === undoTurn() || turn < 0;" in page["diff.js"]
     assert 'el("diff-undo").hidden = !latest;' in page["diff.js"]
-    for label in ('"See the diff"', '"Undo these changes"'):
-        assert label in DASHBOARD_REVIEW_CHANGES
+    for changes in _STOP_CASES.values():
+        words = dashboard_review_changes(changes)
+        assert "/diff" not in words and "/undo" not in words
+        for label in re.findall(r'"([^"]+)"', words):
+            assert label in ("See the diff", "Undo these changes"), words
+
+
+def test_a_stop_names_undo_only_when_the_stopped_run_is_the_one_it_reverts():
+    """DR-045.c21 (#111 after #102), one case each: "Undo these changes" is named exactly when
+    one of the stopped run's changes is one undo could put back, which makes
+    `Session._turn_to_undo` pick the stopped run, the newest; "See the diff" when AutoSE kept
+    a copy of a change to show; neither when it kept none, and the message says why (c22)."""
+    from gui.bridge import dashboard_review_changes
+
+    undo = dashboard_review_changes(_STOP_CASES["undo can put one back"])
+    assert undo == 'Review them with "See the diff" below; "Undo these changes" there puts back what it can.'
+
+    held = dashboard_review_changes(_STOP_CASES["held, but undo never can"])
+    assert held == 'Review them with "See the diff" below.'
+
+    none = dashboard_review_changes(_STOP_CASES["no copy kept"])
+    assert "See the diff" not in none and "Undo these changes" not in none
+    assert none == (
+        "AutoSE kept no copy of their contents, so they cannot be reviewed or undone here "
+        "(data.json: it is larger than the 2048 KiB AutoSE keeps for undo; "
+        "late.txt: it came after the 200 files AutoSE keeps for undo in one turn)."
+    )
+
+    assert dashboard_review_changes(_STOP_CASES["nothing recorded"]) == ""
+
+
+def test_a_stopped_run_undo_passes_over_does_not_name_the_undo_button(scripted, tmp_path, monkeypatch):
+    """DR-045.c21/c22 (#111 after #102), end to end: run 1 edits a small file; run 2 writes one
+    too large to keep and is stopped. Undo would go back to run 1, so the diff viewer does not
+    show "Undo these changes" on run 2, and run 2's message names neither control."""
+    import logic.session as session_module
+    from logic.common.changes import ChangeJournal
+
+    class SmallJournal(ChangeJournal):
+        def __init__(self, workspace, **kwargs):
+            kwargs.setdefault("max_snapshot_bytes", 1024)
+            super().__init__(workspace, **kwargs)
+
+    monkeypatch.setattr(session_module, "ChangeJournal", SmallJournal)
+    (tmp_path / "config.py").write_text("VALUE = 1\n")
+    plan = "The plan.\n\n## REQUIREMENTS STATUS\n- R1 [Not Started] — add data"
+    bridge = _bridge(
+        scripted,
+        tmp_path,
+        [
+            calls(
+                tool_call(
+                    "edit_file",
+                    path="config.py",
+                    edits=[{"old_str": "VALUE = 1", "new_str": "VALUE = 2"}],
+                )
+            ),
+            answer("changed the value"),
+            answer(plan),
+            calls(tool_call("write_file", path="data.json", content="0" * 2000)),
+            calls(tool_call("run_command", call_id="call_1", command="echo hi")),
+            answer("unused"),
+        ],
+    )
+    subscriber = bridge.subscribe()
+    bridge.submit("set VALUE to 2")
+    _drain(subscriber, "turn")
+    bridge.submit("add data", tier="craft")
+    _drain(subscriber, "approval")
+    bridge.interrupt()
+    turn = _drain(subscriber, "turn")["turn"]
+    assert turn["stop_reason"] == "cancelled"
+    assert "data.json" in turn["answer"]
+    assert "See the diff" not in turn["answer"] and "Undo these changes" not in turn["answer"]
+    assert "AutoSE kept no copy of their contents" in turn["answer"], turn["answer"]
+    assert "larger than the 1 KiB AutoSE keeps for undo" in turn["answer"], turn["answer"]
+    assert bridge.snapshot()["undo_turn"] == 0
 
 
 def test_a_stop_names_no_control_that_shows_only_an_icon_on_a_narrow_screen():
@@ -3029,13 +3131,14 @@ def test_a_stop_names_no_control_that_shows_only_an_icon_on_a_narrow_screen():
     Changes button" there, and the controls it does name keep their words at that width."""
     import re
 
-    from gui.bridge import DASHBOARD_REVIEW_CHANGES
+    from gui.bridge import dashboard_review_changes
 
     css = (STATIC_ROOT / "app.css").read_text(encoding="utf-8")
     narrow = re.search(r"@media \(max-width: 760px\) \{\s*\.sb-label,\s*\.sb-no \{\s*display: none;", css)
     assert narrow, "the Changes button's label is hidden on a narrow screen"
     # Case-sensitive: "Undo these changes" is fine; "Changes", in any wording, is the button.
-    assert "Changes" not in DASHBOARD_REVIEW_CHANGES
+    for changes in _STOP_CASES.values():
+        assert "Changes" not in dashboard_review_changes(changes)
     # No rule that hides things names the run card's button, the diff's undo button or what
     # holds them, in any selector, at any width.
     css = re.sub(r"/\*.*?\*/", "", css, flags=re.S)

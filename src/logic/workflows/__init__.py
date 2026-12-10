@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from .base import (
     TERMINAL_REVIEW_CHANGES,
+    ReviewChanges,
     UnavailableTierError,
     Workflow,
     WorkflowFactory,
@@ -35,6 +36,7 @@ __all__ = [
     "DEFAULT_BOUNDS",
     "STAGES",
     "TERMINAL_REVIEW_CHANGES",
+    "ReviewChanges",
     "SparkAgent",
     "StageAgent",
     "StageSpec",

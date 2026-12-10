@@ -478,7 +478,7 @@ class StagedWorkflow:
                 raise RunCancelled(
                     # After a loopback Execute has already run: say what was
                     # kept and changed, as any other stop does (DR-030, #37).
-                    _cancellation_message(PLAN, memory, reason, request.review_changes)
+                    _cancellation_message(PLAN, memory, reason, request.review_words())
                     + (
                         " Files a shell command changed are not listed; check the workspace."
                         if memory.files_changed
@@ -540,7 +540,7 @@ class StagedWorkflow:
                 # Retrying would be answering a stop request with more work.
                 raise RunCancelled(
                     _cancellation_message(
-                        stage.name, memory, request.cancel.reason, request.review_changes
+                        stage.name, memory, request.cancel.reason, request.review_words()
                     ),
                     stage=stage.name,
                     reason=request.cancel.reason,
@@ -890,7 +890,7 @@ class StagedWorkflow:
         cancel = request.cancel
         if cancel.requested:
             raise RunCancelled(
-                _cancellation_message(stage, memory, cancel.reason, request.review_changes),
+                _cancellation_message(stage, memory, cancel.reason, request.review_words()),
                 stage=stage,
                 reason=cancel.reason,
             )
@@ -1041,7 +1041,7 @@ def _cancellation_message(
     It names what survived, because that is the question a partial result
     raises: a `craft` run stopped during Execute still has its plan, and may
     have changed files. *review* says how to review or revert those, in the
-    words of the Adapter that shows the message (`WorkflowRequest.review_changes`):
+    words of the Adapter that shows the message (`WorkflowRequest.review_words`):
     the terminal's `/diff` and `/undo` mean nothing on the dashboard (#105).
     """
     kept = ", ".join(sorted(memory.artifacts)) or "nothing yet"
