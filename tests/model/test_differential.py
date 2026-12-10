@@ -114,7 +114,7 @@ def test_recheck(model, ledger, line, available):
     if feedback["reason"]:
         expected += (" That pass also failed the work, saying: " + " ".join(feedback["reason"])
                      + " — if that describes a defect in the work, check whether it is still"
-                     " there, and fail the round again only if it is.")
+                     " there, and fail the round on that ground only if it is.")
     assert py.feedback == expected
 
 

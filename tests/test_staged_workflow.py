@@ -260,10 +260,14 @@ def test_a_re_check_is_told_the_defect_an_explicit_fail_named(tmp_path):
     assert loopbacks[0].data["feedback"] == (
         RECHECK + " That pass also failed the work, saying: returns None on empty input — "
         "if that describes a defect in the work, check whether it is still there, and "
-        "fail the round again only if it is."
+        "fail the round on that ground only if it is."
     )
-    # The second Validate pass (the fourth call) is the one told it.
-    assert "returns None on empty input" in str(model.requests[3]["messages"])
+    # The second Validate pass (the fourth call) is the one told it, as the
+    # reason it was sent back, not under "do not repeat these approaches".
+    prompt = str(model.requests[3]["messages"])
+    assert "returns None on empty input" in prompt.split("# Why this was sent back")[1]
+    earlier = prompt.split("# Earlier attempts")[1].split("# Why this was sent back")[0]
+    assert "returns None on empty input" not in earlier
     assert "returns None on empty input" in loopbacks[1].data["feedback"]
 
 

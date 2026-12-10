@@ -342,12 +342,16 @@ class StagedWorkflow:
                         # Sending that to execute asks it to fix nothing (and
                         # EXECUTE_REQUIRES_CHANGES makes it change something
                         # anyway); a fresh validation pass is the fix, told
-                        # what this one said (#7).
+                        # what this one said (#7). The reason is not recorded as
+                        # an attempt: under "do not repeat these approaches" it
+                        # would read as an instruction not to fail on it again.
+                        attempt = _recheck(replace(verdict, reason="")).feedback
                         verdict = _recheck(verdict)
                         rechecked = True
                     else:
+                        attempt = verdict.feedback
                         rechecked = False
-                    memory.record_attempt(verdict.target, verdict.feedback)
+                    memory.record_attempt(verdict.target, attempt)
                     feedback = verdict.feedback
                     index = self._index_of(verdict.target)
                     emit.loopback(verdict, loopbacks, cap)
@@ -941,7 +945,7 @@ def _recheck(verdict: Verdict) -> Verdict:
         feedback += (
             " That pass also failed the work, saying: " + verdict.reason
             + " — if that describes a defect in the work, check whether it is"
-            " still there, and fail the round again only if it is."
+            " still there, and fail the round on that ground only if it is."
         )
     return replace(verdict, target=VALIDATE, feedback=feedback)
 
