@@ -373,7 +373,11 @@ class ActivityIndicator:
 
     def _on_history_dropped(self, event: Event) -> None:
         # DR-004 (#27): the session forgot an exchange because its summary
-        # failed; the next answer may not remember it, so say so.
+        # failed; the next answer may not remember it, so say so. It comes as
+        # the turn is recorded, after a streamed answer's last token and
+        # before the app ends that line, so end it here first.
+        if self._answering:
+            self._console.print()
         self._print_above(Text(f"  {THEME.warn_glyph} {event.message}", style=THEME.warning))
 
     def _on_context_window_changed(self, event: Event) -> None:

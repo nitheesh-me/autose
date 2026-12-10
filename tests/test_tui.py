@@ -571,6 +571,19 @@ def test_a_dropped_history_exchange_is_said_in_the_terminal():
     assert message in " ".join(console.file.getvalue().split())
 
 
+def test_a_dropped_exchange_after_a_streamed_answer_starts_its_own_line():
+    """The event comes after the answer's last token, before the app ends that line."""
+    console = _console()
+    indicator = ActivityIndicator(console)
+    indicator.start("thinking")
+    indicator.begin_answer()
+    console.print("Noted.", end="")
+    indicator.emit(Event("history_dropped", "dropped the oldest 1 exchange", {"exchanges": 1}))
+    lines = console.file.getvalue().splitlines()
+    assert lines[0].rstrip() == "Noted."
+    assert "dropped the oldest 1 exchange" in lines[1]
+
+
 def test_a_preserved_oversized_result_shows_its_recovery_path():
     console = _console()
     indicator = ActivityIndicator(console)
