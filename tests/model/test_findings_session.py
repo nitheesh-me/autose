@@ -164,12 +164,13 @@ def _edit(path: str, old: str, new: str, call_id: str = "c1"):
     return fakes.tool_call("edit_file", call_id, path=path, edits=[{"old_str": old, "new_str": new}])
 
 
-@finding(10)
 def test_undoing_the_later_run_first_makes_the_earlier_undo_possible(tmp_path):
-    """DR-061.c10 — `AutoSE.Session.Journal.unrestorable_later_change_blocks_forever`.
+    """DR-061.c10, fixed by nitheesh-me/autose#102 — `AutoSE.Session.Journal.later_advice_can_be_followed`.
 
-    Run 2 grows `notes.txt` past the 2 MiB snapshot cap, so its change cannot be undone; the
-    refusal for run 1's change still says to undo run 2's change first.
+    Run 2 grows `notes.txt` past the 2 MiB snapshot cap, so its change can never be undone. The
+    refusal for run 1's change used to say to undo run 2's change first, which could never
+    succeed, and every `/undo` picked run 2 again. Now the refusal says run 2's change cannot be
+    undone, and `/undo` passes run 2 over and reaches run 1 (DR-024 as amended).
     """
     (tmp_path / "todo.txt").write_text("todo: v1\n")
     (tmp_path / "notes.txt").write_text("notes: v1\n")
@@ -200,8 +201,14 @@ def test_undoing_the_later_run_first_makes_the_earlier_undo_possible(tmp_path):
     )
     session.run("bump todo.txt and notes.txt")
     session.run("append the log to notes.txt")
+    too_large = "it is larger than the 2048 KiB AutoSE keeps for undo"
     ((_, why),) = session.undo_file(0, "notes.txt").skipped
-    assert "undo run 2's change to it first" in why
-    # Doing what the refusal says must make the earlier undo possible.
-    assert session.undo_file(1, "notes.txt").restored == ("notes.txt",)
-    assert session.undo_file(0, "notes.txt").restored == ("notes.txt",)
+    # No advice that can never be followed: run 2's own undo is refused for good.
+    assert "first" not in why
+    assert why == f"run 2 changed it afterwards, and that change cannot be undone: {too_large}"
+    assert session.undo_file(1, "notes.txt").skipped == (("notes.txt", too_large),)
+    # The whole-run undo is no longer stuck on run 2: it reaches run 1.
+    report = session.undo_last_change()
+    assert report is not None and report.turn == 0
+    assert report.restored == ("todo.txt",)
+    assert (tmp_path / "todo.txt").read_text() == "todo: v1\n"

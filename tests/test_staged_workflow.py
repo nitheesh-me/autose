@@ -988,7 +988,7 @@ def test_a_stop_at_a_re_plan_review_names_the_files_already_changed(tmp_path):
     assert "before anything was changed" not in outcome.answer
     assert "retry.py" in outcome.answer
     assert "Files a shell command changed are not listed" in outcome.answer
-    assert "Review them with /diff, or revert them with /undo." in outcome.answer
+    assert "Review them with /diff; /undo puts back what it can." in outcome.answer
     assert "not this" in outcome.answer
 
 

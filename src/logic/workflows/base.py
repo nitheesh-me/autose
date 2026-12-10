@@ -44,7 +44,7 @@ __all__ = [
 
 #: How a stop tells the terminal's user to review or revert what it changed
 #: (DR-024's `/diff` and `/undo`). See `WorkflowRequest.review_changes`.
-TERMINAL_REVIEW_CHANGES = "Review them with /diff, or revert them with /undo."
+TERMINAL_REVIEW_CHANGES = "Review them with /diff; /undo puts back what it can."
 
 
 class UnavailableTierError(AutoSEError):

@@ -311,6 +311,63 @@ def test_undo_reports_what_it_restored(scripted, tmp_path):
     assert target.read_text() == "VALUE = 1\n"
 
 
+def test_undo_reports_the_runs_it_passed_over(scripted, tmp_path):
+    """#102: the payload names a newer run's files undo can never put back, and the
+    run it undid, and the page shows both."""
+    from gui.payloads import revert_payload
+    from logic.common.changes import RevertReport
+
+    why = "run 2's change to it cannot be undone: it is larger than the 2048 KiB AutoSE keeps for undo"
+    payload = revert_payload(
+        RevertReport(restored=("todo.txt",), passed_over=(("build.log", why),), turn=0)
+    )
+
+    assert payload["passed_over"] == [{"path": "build.log", "reason": why}]
+    assert payload["turn"] == 0 and payload["complete"] is True
+    script = (STATIC_ROOT / "app.js").read_text(encoding="utf-8")
+    assert "Passed over ${item.path}: ${item.reason}" in script
+    assert "Went back to run ${payload.turn + 1}: ${plural(back, \"file\")} put back." in script
+    assert "Put run ${target + 1}'s files back as they were before it changed them?" in script
+    palette = (STATIC_ROOT / "palette.js").read_text(encoding="utf-8")
+    assert "Undo run ${target + 1}'s changes" in palette
+    assert "and Undo reverts it" not in script
+
+
+def test_the_state_says_which_run_undo_reverts_and_the_page_offers_undo_only_there(
+    scripted, tmp_path
+):
+    """#102: the run the whole-run undo reverts is not always the newest that wrote, so
+    the page reads it from the state instead of working it out from the history."""
+    (tmp_path / "config.py").write_text("VALUE = 1\n")
+    bridge = _bridge(
+        scripted,
+        tmp_path,
+        [
+            calls(
+                tool_call(
+                    "edit_file",
+                    path="config.py",
+                    edits=[{"old_str": "VALUE = 1", "new_str": "VALUE = 2"}],
+                )
+            ),
+            answer("changed the value"),
+        ],
+    )
+    assert bridge.snapshot()["undo_turn"] is None
+    subscriber = bridge.subscribe()
+    bridge.submit("set VALUE to 2")
+    _drain(subscriber, "turn")
+    assert bridge.snapshot()["undo_turn"] == 0
+    bridge.undo()
+    assert bridge.snapshot()["undo_turn"] is None
+
+    app = (STATIC_ROOT / "app.js").read_text(encoding="utf-8")
+    diff = (STATIC_ROOT / "diff.js").read_text(encoding="utf-8")
+    assert "const turn = state && state.undo_turn;" in app
+    assert "const lastWriting = undoTurn();" in app
+    assert "const latest = turn === undoTurn() || turn < 0;" in diff
+
+
 def test_nothing_to_undo_is_a_conflict_not_a_crash(scripted, tmp_path):
     bridge = _bridge(scripted, tmp_path, [answer("nothing written")])
     with pytest.raises(BridgeError) as raised:
@@ -1686,6 +1743,7 @@ const setRailView = record("setRailView");
 const toast = record("toast");
 const closeOverlays = record("closeOverlays");
 const refreshFileIndex = () => Promise.resolve();
+const undoTurn = () => -1;
 const requestStop = record("requestStop"), undoChanges = record("undoChanges"), startBarRename = record("startBarRename");
 const openDiff = record("openDiff"), openFilesView = record("openFilesView"), setInspectorOpen = record("setInspectorOpen");
 const openAllowed = record("openAllowed"), openAutomation = record("openAutomation"), openDoctor = record("openDoctor");
@@ -2558,7 +2616,7 @@ def test_the_plan_card_says_nothing_changed_only_when_nothing_has():
     assert ">after Execute<" in ran and "Approve and go on" in ran
 
     one = _plan_card({"id": "p3", "plan": "The plan.", "pass_number": 2, "files_changed": ["retry.py"]})
-    assert "1 file was already changed: retry.py. Stopping keeps it; once the run ends, Undo reverts it." in one
+    assert "1 file was already changed: retry.py. Stopping keeps it; once the run ends, Undo puts back what it can." in one
     assert "Files a command changed are not listed." in one
     assert ">1 file changed<" in one
 

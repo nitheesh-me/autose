@@ -660,3 +660,165 @@ def test_a_failed_run_is_announced_as_finished_without_success(scripted, tmp_pat
     assert finished.data["stop_reason"] == "inference_failed"
     assert finished.data["succeeded"] is False
     assert finished.data["files_changed"] == ["m.py"]
+
+
+# -- a run whose changes can never be undone is passed over (#102) -----------
+
+_TOO_LARGE = "it is larger than the 2048 KiB AutoSE keeps for undo"
+
+
+def _with_runs(scripted, tmp_path, *runs) -> Session:
+    """A session resumed with one run per tuple of changes, in order."""
+    session = _session(scripted, tmp_path, [answer("ok")])
+    session.restore(
+        SessionRecord(
+            id="s1",
+            turns=tuple(
+                TurnRecord(
+                    prompt=f"run {number}",
+                    answer="done",
+                    tier=SPARK,
+                    files_changed=tuple(change.path for change in changes),
+                    changes=changes,
+                )
+                for number, changes in enumerate(runs, start=1)
+            ),
+        )
+    )
+    return session
+
+
+def _too_large(path: str) -> FileChange:
+    return FileChange(path=path, restorable=False, reason=_TOO_LARGE)
+
+
+def test_undo_passes_over_a_run_whose_only_change_is_too_large(scripted, tmp_path):
+    """#102: run 2 edited a file over 2 MiB. `/undo` used to pick run 2 every time,
+    skip the file and restore nothing, so run 1 could never be undone."""
+    (tmp_path / "todo.txt").write_bytes(b"todo: v2\n")
+    (tmp_path / "build.log").write_bytes(b"level=debug\n")
+    todo = FileChange(path="todo.txt", before=b"todo: v1\n", after=b"todo: v2\n")
+    session = _with_runs(scripted, tmp_path, (todo,), (_too_large("build.log"),))
+
+    report = session.undo_last_change()
+
+    assert report is not None
+    assert report.turn == 0
+    assert report.restored == ("todo.txt",) and report.skipped == ()
+    assert report.passed_over == (
+        ("build.log", f"run 2's change to it cannot be undone: {_TOO_LARGE}"),
+    )
+    assert (tmp_path / "todo.txt").read_bytes() == b"todo: v1\n"
+    assert (tmp_path / "build.log").read_bytes() == b"level=debug\n"
+    # Run 2 keeps its change on the record; nothing is left that undo could put back.
+    assert [change.path for change in session.history[1].changes] == ["build.log"]
+    again = session.undo_last_change()
+    assert again is not None and again.turn == 1 and again.restored == ()
+
+
+def test_undo_passes_over_a_run_edited_outside_the_file_tools(scripted, tmp_path):
+    """A change marked edited during its run (#14) is skipped by every undo too."""
+    (tmp_path / "a.py").write_bytes(b"a = 2\n")
+    (tmp_path / "u.txt").write_bytes(b"Z")
+    first = FileChange(path="a.py", before=b"a = 1\n", after=b"a = 2\n")
+    marked = FileChange(path="u.txt", before=b"X", after=b"Z", edited_outside=True)
+    session = _with_runs(scripted, tmp_path, (first,), (marked,))
+
+    report = session.undo_last_change()
+
+    assert report is not None and report.turn == 0 and report.restored == ("a.py",)
+    assert report.passed_over == (
+        ("u.txt", f"run 2's change to it cannot be undone: {CHANGED_DURING_RUN}"),
+    )
+
+
+def test_undo_leaves_alone_a_file_the_passed_over_run_also_changed(scripted, tmp_path):
+    """Putting run 1's notes.txt back would throw run 2's change to it away."""
+    (tmp_path / "todo.txt").write_bytes(b"todo: v2\n")
+    (tmp_path / "notes.txt").write_bytes(b"notes: v2 and a big log\n")
+    todo = FileChange(path="todo.txt", before=b"todo: v1\n", after=b"todo: v2\n")
+    notes = FileChange(path="notes.txt", before=b"notes: v1\n", after=b"notes: v2\n")
+    session = _with_runs(scripted, tmp_path, (todo, notes), (_too_large("notes.txt"),))
+
+    report = session.undo_last_change()
+
+    assert report is not None and report.turn == 0
+    assert report.restored == ("todo.txt",)
+    assert report.skipped == (
+        (
+            "notes.txt",
+            f"run 2 changed it afterwards, and that change cannot be undone: {_TOO_LARGE}",
+        ),
+    )
+    assert (tmp_path / "notes.txt").read_bytes() == b"notes: v2 and a big log\n"
+    assert [change.path for change in session.history[0].changes] == ["notes.txt"]
+
+
+def test_a_run_held_only_by_a_passed_over_run_is_passed_over_too(scripted, tmp_path):
+    """Run 2's one change waits on run 3's, which never can be undone, so `/undo`
+    goes on to run 1 rather than stop at run 2 for good."""
+    (tmp_path / "a.py").write_bytes(b"a = 2\n")
+    (tmp_path / "n.txt").write_bytes(b"big\n")
+    first = FileChange(path="a.py", before=b"a = 1\n", after=b"a = 2\n")
+    second = FileChange(path="n.txt", before=b"n1\n", after=b"n2\n")
+    session = _with_runs(scripted, tmp_path, (first,), (second,), (_too_large("n.txt"),))
+
+    report = session.undo_last_change()
+
+    assert report is not None and report.turn == 0 and report.restored == ("a.py",)
+    assert report.passed_over == (
+        ("n.txt", f"run 3's change to it cannot be undone: {_TOO_LARGE}"),
+        (
+            "n.txt",
+            "run 2's change to it cannot be undone: run 3 changed it afterwards, "
+            f"and that change cannot be undone: {_TOO_LARGE}",
+        ),
+    )
+
+
+def test_with_nothing_undo_could_put_back_undo_still_says_why(scripted, tmp_path):
+    """No run holds a change undo could restore: the newest that wrote is still
+    the one reported, as before, rather than "nothing to undo"."""
+    session = _with_runs(scripted, tmp_path, (_too_large("a.log"),), (_too_large("b.log"),))
+
+    report = session.undo_last_change()
+
+    assert report is not None
+    assert report.turn == 1 and report.passed_over == ()
+    assert report.skipped == (("b.log", _TOO_LARGE),)
+
+
+def test_last_changes_are_the_ones_undo_would_revert(scripted, tmp_path):
+    todo = FileChange(path="todo.txt", before=b"todo: v1\n", after=b"todo: v2\n")
+    session = _with_runs(scripted, tmp_path, (todo,), (_too_large("build.log"),))
+
+    assert [change.path for change in session.last_changes] == ["todo.txt"]
+    assert session.undo_turn == 0
+
+
+def test_the_one_file_refusal_never_asks_for_an_undo_that_cannot_succeed(
+    scripted, tmp_path
+):
+    """#102, DR-061: run 2's change to the file can never be undone, so "undo run
+    2's change to it first" could never be followed. The refusal says why instead,
+    even when a newer run 3 also holds a change to the file."""
+    (tmp_path / "n.txt").write_bytes(b"n3\n")
+    session = _with_runs(
+        scripted,
+        tmp_path,
+        (FileChange(path="n.txt", before=b"n0\n", after=b"n1\n"),),
+        (_too_large("n.txt"),),
+        (FileChange(path="n.txt", before=b"n2\n", after=b"n3\n"),),
+    )
+
+    report = session.undo_file(0, "n.txt")
+
+    assert report.skipped == (
+        (
+            "n.txt",
+            f"run 2 changed it afterwards, and that change cannot be undone: {_TOO_LARGE}",
+        ),
+    )
+    assert (tmp_path / "n.txt").read_bytes() == b"n3\n"
+    # Run 3's own change has nothing after it and can still be put back.
+    assert session.undo_file(2, "n.txt").restored == ("n.txt",)

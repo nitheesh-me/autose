@@ -688,7 +688,7 @@ def test_a_stop_says_the_terminal_s_diff_and_undo_by_default(scripted, tmp_path)
     """DR-045.c15, c17: the terminal (the default) keeps /diff and /undo."""
     turn = _stopped_after_a_write(scripted, tmp_path)
     assert turn.stop_reason == "cancelled"
-    assert "retry.py. Review them with /diff, or revert them with /undo." in turn.answer
+    assert "retry.py. Review them with /diff; /undo puts back what it can." in turn.answer
 
 
 def test_a_stop_says_the_words_the_adapter_gave(scripted, tmp_path):

@@ -24,13 +24,16 @@ from logic.common import agent as agent_module  # noqa: E402
 from logic.common import processes as processes_module  # noqa: E402
 from logic.common.tools import shell  # noqa: E402
 from logic.common.workspace import Workspace  # noqa: E402
-from logic.errors import WorkspaceEscapeError  # noqa: E402
-from logic.inference.ollama_chat import OllamaChatModel  # noqa: E402
+from logic.errors import MalformedToolCallError, WorkspaceEscapeError  # noqa: E402
+from logic.inference.ollama_chat import OllamaChatModel, _NativeAccumulator  # noqa: E402
 from logic.inference.openai_compatible import (  # noqa: E402
     OpenAICompatibleChatModel,
+    _RepetitionCheck,
+    _stop_if_repeating,
     _StreamAccumulator,
 )
 from logic.inference.registry import available_providers  # noqa: E402
+from logic.inference.types import ToolCall  # noqa: E402
 from logic.workflows import prompts  # noqa: E402
 from logic.workflows.stages import STAGES  # noqa: E402
 
@@ -143,23 +146,37 @@ CHUNKS = st.lists(st.one_of(
     max_size=30)
 
 
-@mirrors("logic.inference.openai_compatible._StreamAccumulator.repeating")
+#: Both readers' accumulators, and how each wraps one chunk of reply text (#69).
+READERS = {
+    "sse": (_StreamAccumulator, lambda text: {"choices": [{"delta": {"content": text}}]}),
+    "ollama": (_NativeAccumulator, lambda text: {"message": {"content": text}, "done": False}),
+}
+
+
+@mirrors("logic.inference.openai_compatible._RepetitionCheck.repeating")
+@mirrors("logic.inference.openai_compatible._stop_if_repeating")
 @mirrors("logic.inference.openai_compatible.OpenAICompatibleChatModel.stream")
+@mirrors("logic.inference.ollama_chat.OllamaChatModel.stream")
+@pytest.mark.parametrize("reader", sorted(READERS))
 @SETTINGS
 @given(chunks=CHUNKS)
-def test_repeating(model, chunks):
-    acc = _StreamAccumulator()
+def test_repeating(model, reader, chunks):
+    make, wrap = READERS[reader]
+    acc = make()
     want = None
     steps = []
     written = ""
     for index, chunk in enumerate(chunks):
-        acc.absorb({"choices": [{"delta": {"content": chunk}}]})
+        acc.absorb(wrap(chunk))
         written += chunk
         recent = written[-1500:].encode("utf-8", "replace")
         below = len(zlib.compress(recent, 6)) < 0.12 * len(recent)
         steps.append([len(chunk), below])
-        if want is None and acc.repeating():
-            want = index
+        if want is None:
+            try:
+                _stop_if_repeating(acc)
+            except MalformedToolCallError:
+                want = index
     got = model("small_stops_at", steps=steps)
     # Python stops at the first index; the model reports the same first index.
     assert got == want
@@ -201,8 +218,20 @@ def compute_facts() -> dict:
     return {
         "provider_models": [[p.name, p.chat_model.__name__]
                             for p in available_providers().values()],
-        "stream_checks": [[cls.__name__, "repeating(" in inspect.getsource(cls.stream)]
+        "stream_checks": [[cls.__name__, "_stop_if_repeating(" in inspect.getsource(cls.stream)]
                           for cls in (OpenAICompatibleChatModel, OllamaChatModel)],
+        "shared_check": {
+            "sse_accumulator": issubclass(_StreamAccumulator, _RepetitionCheck),
+            "native_accumulator": issubclass(_NativeAccumulator, _RepetitionCheck),
+            "sse_keeps_shared_repeating": "repeating" not in vars(_StreamAccumulator),
+            "native_keeps_shared_repeating": "repeating" not in vars(_NativeAccumulator),
+        },
+        "native_args": {
+            "written_parts_reads_raw_arguments":
+                "call.raw_arguments" in inspect.getsource(_NativeAccumulator._written_parts),
+            "object_arguments_dumped_as_json":
+                "raw_arguments=json.dumps(raw" in _flat(inspect.getsource(ToolCall.from_payload)),
+        },
         "child": {
             "run_stdin_devnull": "stdin=subprocess.DEVNULL" in run_src,
             "run_errors_replace": 'errors="replace"' in run_src,
@@ -228,6 +257,7 @@ def compute_facts() -> dict:
 
 
 @mirrors("logic.inference.ollama_chat.OllamaChatModel.stream")
+@mirrors("logic.inference.ollama_chat._NativeAccumulator._written_parts")
 @mirrors("logic.common.tools.shell.run_command")
 def test_facts_match_source(model):
     facts = model("small_facts")

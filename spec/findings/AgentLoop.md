@@ -280,6 +280,33 @@ Found while reviewing #112, then run on `verified-se`. No Lean witness: terminal
 - **Fix** keep the stage's label apart from the status word, and use it for `stage_output_delta`
   and as the status after a tool.
 
+## AgentLoop-15: the failure panel after a fourth stopped reply shows the model's advice, #123
+
+Found while reviewing #112, then run on `verified-se`. No Lean witness: terminal rendering.
+
+- **Claim** CODE.failure-message-for-user (added): "AutoSE's own errors are written for the
+  user".
+- **Code** the repetition stop's `MalformedToolCallError` text ends with "Keep commands short:
+  generate many cases with a loop …", written for the retry; on the fourth it re-raises and
+  `failure_message` shows it in "Model call failed".
+- **Repro** `test_the_failure_panel_after_a_fourth_stopped_reply_is_written_for_the_person`.
+- **Severity** low. **Security** no.
+- **Fix** use the person's words (#112's `reason`) in `failure_message`.
+
+## AgentLoop-16: a malformed reply in the last allowed round is not asked again, #124
+
+Found while reviewing #112. Lean: `AutoSE.AgentLoop.malformed_in_last_round_not_asked_again`.
+
+- **Claim** DR-039.c14 (split from c2): "and runs the next round in the same call — keeping
+  everything the stage has gathered".
+- **Code** the malformed round was counted by `counted(max_tool_rounds)`; `continue` then ends
+  the loop at the cap, after `tool_call_malformed` ("asked it to write it again") was emitted.
+- **Trigger** a configured `max_tool_rounds` (unlimited by default).
+- **Repro** `test_a_malformed_reply_in_the_last_allowed_round_is_asked_again`: one request,
+  `round_cap`.
+- **Severity** low. **Security** no.
+- **Fix** do not count a malformed round against the limit, or check the cap before the event.
+
 ## Reclassifications
 
 None. The five claims already out of scope (DR-004.c6, c7, DR-014.c5, DR-039.c5, DR-067.c5) were

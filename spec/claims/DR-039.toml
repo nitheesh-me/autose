@@ -13,7 +13,7 @@ python = ["logic.inference.ollama_chat._raise_for_error_text", "logic.errors.Mal
 
 [[claim]]
 id = "DR-039.c2"
-quote = '`BaseAgent` catches it around the model call. It adds a user message saying what the runtime could not parse and asking for the call again, emits `tool_call_malformed` (stage, round, attempt, the error), and runs the next round in the same call'
+quote = '`BaseAgent` catches it around the model call. It adds a user message saying what the runtime could not parse and asking for the call again, emits `tool_call_malformed` (stage, round, attempt, the error)'
 kind = "liveness"
 scope = "model"
 reason = ""
@@ -42,3 +42,11 @@ kind = "ux"
 scope = "out-of-scope"
 reason = "Dashboard activity rendering."
 python = []
+
+[[claim]]
+id = "DR-039.c14"
+quote = "and runs the next round in the same call — keeping everything the stage has gathered"
+kind = "liveness"
+scope = "model"
+reason = ""
+python = ["logic.common.agent.BaseAgent._iterate"]

@@ -31,6 +31,8 @@ from .openai_compatible import (
     _CONTEXT_ERROR_CODES,
     _TRANSIENT_HTTP_CODES,
     OpenAICompatibleChatModel,
+    _RepetitionCheck,
+    _stop_if_repeating,
 )
 from .types import CompletionResult, StreamChunk, ToolCall, Usage
 
@@ -126,6 +128,10 @@ class OllamaChatModel(OpenAICompatibleChatModel):
                     if chunk is None:
                         continue
                     content, reasoning = accumulator.absorb(chunk)
+                    # The same runaway check as the OpenAI-compatible
+                    # stream, so a reply that keeps repeating itself is
+                    # stopped on Ollama too (DR-084, #69).
+                    _stop_if_repeating(accumulator)
                     if content or reasoning:
                         streamed = True
                         yield StreamChunk(content=content, reasoning=reasoning)
@@ -212,15 +218,21 @@ def to_native_messages(messages: list[dict]) -> list[dict]:
     return native
 
 
-class _NativeAccumulator:
+class _NativeAccumulator(_RepetitionCheck):
     """Reassembles one ``/api/chat`` turn from NDJSON chunks (or one response)."""
 
     def __init__(self) -> None:
+        super().__init__()
         self._content: list[str] = []
         self._reasoning: list[str] = []
         self._calls: list[ToolCall] = []
         self._usage = Usage()
         self._done_reason = ""
+
+    def _written_parts(self) -> list[str]:
+        # Native tool calls arrive whole, their arguments an object; the
+        # check reads them as JSON text (`ToolCall.raw_arguments`).
+        return self._content + [call.raw_arguments for call in self._calls]
 
     def absorb(self, payload: dict) -> tuple[str, str]:
         if payload.get("error"):
