@@ -4,8 +4,8 @@
     "in_scope": 556,
     "by_status": {
       "out-of-scope": 105,
-      "proved": 472,
-      "refuted": 62,
+      "proved": 473,
+      "refuted": 61,
       "unmodelled": 22
     },
     "settled_pct": 96.0,
@@ -78,9 +78,9 @@
     ],
     "functions_in_modelled_modules": 616,
     "functions_mirrored": 244,
-    "mirrors_diff_tested": 266,
-    "mirrors_total": 451,
-    "lean_theorems": 528,
+    "mirrors_diff_tested": 267,
+    "mirrors_total": 452,
+    "lean_theorems": 527,
     "sorry_free": true
   },
   "by_dr": {
@@ -359,8 +359,8 @@
       "proved": 3
     },
     "DR-070": {
-      "proved": 6,
-      "refuted": 2
+      "proved": 7,
+      "refuted": 1
     },
     "DR-071": {
       "proved": 2,
@@ -9001,22 +9001,19 @@
       "id": "DR-070.c5",
       "dr": "DR-070",
       "kind": "safety",
-      "status": "refuted",
+      "status": "proved",
       "quote": "The record is cleared when any write succeeds and whenever a shell command runs, because either may change what the same write would now do. Reads and git queries do not clear it.",
       "python": [
-        "logic.common.agent.BaseAgent._iterate"
+        "logic.common.agent.BaseAgent._iterate",
+        "logic.common.agent._may_have_changed_files",
+        "logic.common.execution.ToolExecutor.execute",
+        "logic.common.execution.ToolExecutor._invoke",
+        "logic.common.tools.shell.run_command"
       ],
-      "proved_by": [],
-      "refuted_by": [
-        {
-          "decl": "AutoSE.Tools.FailedWrite.denied_command_clears_record",
-          "issue": 58
-        },
-        {
-          "decl": "AutoSE.Tools.FailedWrite.refused_command_clears_record",
-          "issue": 121
-        }
+      "proved_by": [
+        "AutoSE.Tools.FailedWrite.record_cleared_only_by_what_can_change_files"
       ],
+      "refuted_by": [],
       "reason": ""
     },
     {
@@ -14704,6 +14701,13 @@
       "python": "logic.common.agent._looks_truncated",
       "lean": [
         "AutoSE.Context.Budget.looksTruncated"
+      ],
+      "status": "mirrored+diff-tested"
+    },
+    {
+      "python": "logic.common.agent._may_have_changed_files",
+      "lean": [
+        "AutoSE.Tools.FailedWrite.mayHaveChangedFiles"
       ],
       "status": "mirrored+diff-tested"
     },
