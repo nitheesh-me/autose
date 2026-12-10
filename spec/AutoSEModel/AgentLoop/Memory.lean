@@ -198,9 +198,10 @@ theorem rebound_within (cfg : SessionCfg) (k : Nat) (hk : cfg.maxVerbatim = some
 /-- DR-004: "if compression fails, the oldest raw exchange is dropped (logged, not silent) rather
 than retried indefinitely." A session holding as many exchanges as it keeps verbatim (`k`, with a
 summariser attached and a summary allowed) promotes a completed turn whose summary fails: the
-oldest exchange is dropped and the newest kept, the summary is left as it was, the failure and
-the drop are counted once each, the summariser is called once (nothing else of `outs` is
-consumed, so it is not retried), and the turn emits `history_dropped`. -/
+oldest exchange is dropped (the turn's own when `k` is 0 and nothing is kept verbatim), the
+summary is left as it was, the failure and the drop are counted once each, the summariser is
+called once (nothing else of `outs` is consumed, so it is not retried), and the turn emits
+`history_dropped`. -/
 @[dr_claim "DR-004.c4"]
 theorem failed_compression_logged (cfg : SessionCfg) (k : Nat) (rest : List (Option String))
     (t : Turn) (s : Session) (hc : cfg.compress = true) (hz : cfg.maxSummary ≠ some 0)
