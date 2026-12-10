@@ -35,6 +35,15 @@ Already-known findings modelled here without a new report: DR-007.c3 (overlappin
 
 ## Tools-2: a denied command (or an unknown tool) clears the failed-write record
 
+**Fixed by nitheesh-me/autose#58.** The loop now clears `failed_writes` only for a call that may
+have changed files (`_may_have_changed_files`): a `run_command` that started (#121), or `process_output` /
+`stop_process` that ran and found a background command (DR-062), and a write that ran and did not
+fail. A denied command or write, an unknown tool name, `fetch_url`, `web_search`, and a background
+call that found no process leave the record as it was. Lean proves DR-070.c5
+(`AutoSE.Tools.FailedWrite.record_cleared_only_by_what_can_change_files`); the old witness is
+kept untagged against the old loop (`onCallBefore`), and the differential test now samples
+denied commands and writes, unknown tools, fetches and background reads. The record below is as found.
+
 - Claim: DR-070.c5, "The record is cleared when any write succeeds and whenever a shell command
   runs, because either may change what the same write would now do. Reads and git queries do
   not clear it."
@@ -183,7 +192,15 @@ Found while reviewing #113. Lean: `AutoSE.Tools.FailedWrite.background_change_un
 
 ## Tools-13: a `run_command` refused by its own checks clears the failed-write record, #121
 
-Found while reviewing #113 (its `_may_have_changed_files` keeps this case). Lean:
+**Fixed by nitheesh-me/autose#121.** `run_command` now returns its refusals as `NothingStarted`
+(a `str` subclass from `logic.common.tool`), the executor records that as
+`ToolResult.started = False`, and `_may_have_changed_files` clears the record only for a call
+that started. A command that timed out did start, so it still clears. Lean proves DR-070.c5
+(`record_cleared_only_by_what_can_change_files`, now with the `started` flag); the witness below
+is kept untagged against the loop before this fix (`onCallBefore121`). The record below is as
+found.
+
+Found while reviewing #113 (its `_may_have_changed_files` kept this case). Lean:
 `AutoSE.Tools.FailedWrite.refused_command_clears_record`.
 
 - **Claim** DR-070.c5.

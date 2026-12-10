@@ -258,7 +258,7 @@ theorem number_only_error_not_progress (seen : List (String × String)) (a : Str
 
 open AutoSE.Tools.FailedWrite in
 example : newEvidence [("process_output", evidenceText "Error: there is no background process 'p473' here")]
-    ⟨.other, "process_output", none, "Error: there is no background process 'p474' here", true, false⟩
+    ⟨.other, "process_output", none, "Error: there is no background process 'p474' here", true, true, false⟩
     = false := by decide +kernel
 
 /-! ## DR-084.4: the shell check -/

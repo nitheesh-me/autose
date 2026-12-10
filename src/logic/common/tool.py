@@ -15,12 +15,32 @@ from copy import deepcopy
 from dataclasses import dataclass, field, replace
 from typing import Any
 
-__all__ = ["Tool", "ToolHandler", "clone_tools", "tools_schema"]
+__all__ = ["NothingStarted", "Tool", "ToolHandler", "clone_tools", "tools_schema"]
 
 #: A tool handler receives the model-supplied arguments as keyword arguments,
 #: plus a ``workspace`` keyword injected by the executor, and returns the text
 #: the model will see as the tool result.
 ToolHandler = Callable[..., str]
+
+
+class NothingStarted(str):
+    """A tool result from a handler that refused before starting anything.
+
+    It reads as the plain text it holds, so the model and every caller see no
+    difference. The executor reads its type, and the agent loop then knows no
+    command ran (DR-070, #121). `run_command` returns one when its own checks
+    refuse a command (a `command` or `cwd` that is not text, a NUL byte in
+    `command`, a `cwd` or a path outside the workspace, a missing `cwd`, a
+    background command with no process manager), when an `OSError`,
+    `ValueError` or `RuntimeError` is raised by those checks before a process
+    starts (a `cwd` too long, holding a NUL byte, or in a symlink loop), and
+    when the shell never started (an `OSError` from the fork or exec, or a
+    `UnicodeEncodeError` for a command that does not encode). So do `start_in_background` when the manager cannot start the
+    command, the read-only stages' refusal of a command that writes, and the
+    executor for arguments that do not fit the handler.
+    """
+
+    __slots__ = ()
 
 
 @dataclass

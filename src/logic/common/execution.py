@@ -19,6 +19,7 @@ construction: there is no path to a tool result that goes around it.
 
 from __future__ import annotations
 
+import inspect
 import time
 from collections.abc import Mapping
 from typing import Any
@@ -33,7 +34,7 @@ from .approval import (
     denial_result,
 )
 from .events import Event, EventSink, NullEventSink
-from .tool import Tool
+from .tool import NothingStarted, Tool
 from .tool_output import DEFAULT_MAX_TOOL_OUTPUT_CHARS, BoundedToolOutput
 from .workspace import Workspace
 
@@ -49,7 +50,7 @@ _RESERVED_ARGUMENT_NAMES = frozenset({"workspace", "processes"})
 class ToolResult:
     """What one tool call produced, plus how it was handled."""
 
-    __slots__ = ("tool_name", "content", "approved", "executed", "artifact")
+    __slots__ = ("tool_name", "content", "approved", "executed", "started", "artifact")
 
     def __init__(
         self,
@@ -58,12 +59,18 @@ class ToolResult:
         *,
         approved: bool = True,
         executed: bool = True,
+        started: bool | None = None,
         artifact: str | None = None,
     ) -> None:
         self.tool_name = tool_name
         self.content = content
         self.approved = approved
+        #: Whether the executor called the handler.
         self.executed = executed
+        #: Whether the handler got as far as doing anything: false when it was
+        #: not called, its arguments did not fit it, or it refused before
+        #: starting (`NothingStarted`, #121).
+        self.started = executed if started is None else started
         self.artifact = artifact
 
 
@@ -153,6 +160,10 @@ class ToolExecutor:
         )
         started = time.monotonic()
         raw = self._invoke(tool, arguments)
+        # A handler that refused before doing anything says so by the type of
+        # its result (#121); from here on it is plain text.
+        did_start = not isinstance(raw, NothingStarted)
+        raw = str(raw)
         elapsed_ms = round((time.monotonic() - started) * 1000)
         content, artifact = self._output.apply(call.name, arguments, raw)
         self._emit(
@@ -169,7 +180,12 @@ class ToolExecutor:
             failed=content.lstrip().startswith("Error"),
             elapsed_ms=elapsed_ms,
         )
-        return ToolResult(call.name, content, artifact=artifact)
+        return ToolResult(
+            call.name,
+            content,
+            started=did_start,
+            artifact=artifact,
+        )
 
     # -- internals --------------------------------------------------------
 
@@ -199,7 +215,11 @@ class ToolExecutor:
             return tool(workspace=self._workspace, **arguments)
         except TypeError as exc:
             # Wrong or missing arguments: tell the model, do not fail the stage.
-            return f"Error: invalid arguments for tool '{tool.name}': {exc}"
+            message = f"Error: invalid arguments for tool '{tool.name}': {exc}"
+            if not _binds(tool, self._workspace, arguments):
+                # Refused at the call itself: the handler started nothing (#121).
+                return NothingStarted(message)
+            return message
         except Exception as exc:  # noqa: BLE001 - a tool fault is model-visible data
             return f"Error: tool '{tool.name}' failed: {exc}"
 
@@ -218,6 +238,29 @@ class ToolExecutor:
 #: to see what came back; the full result went to the model, and an oversized
 #: one is on disk as its artifact (DR-011).
 TOOL_PREVIEW_CHARS = 1_200
+
+
+def _binds(tool: Tool, workspace: Workspace, arguments: dict[str, Any]) -> bool:
+    """Whether *arguments* fit *tool*, so a `TypeError` came from inside its handler.
+
+    Checked against the tool's schema as well as the handler's signature: a
+    wrapper the stage put around the handler (`_track_commands`, the read-only
+    stages' shell) takes ``**kwargs`` and so binds anything. A handler whose
+    signature cannot be read is judged by the schema alone.
+    """
+    if any(name not in tool.parameters for name in arguments) or any(
+        name not in arguments for name in tool.required
+    ):
+        return False
+    try:
+        signature = inspect.signature(tool.fn)
+    except (TypeError, ValueError):
+        return True
+    try:
+        signature.bind(workspace=workspace, **arguments)
+    except TypeError:
+        return False
+    return True
 
 
 def _preview(content: str) -> str:
