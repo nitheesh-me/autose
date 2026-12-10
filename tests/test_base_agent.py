@@ -473,6 +473,27 @@ def test_a_malformed_tool_call_is_retried_with_what_was_wrong(workspace):
     assert "could not parse" in retried["content"]
 
 
+def test_the_retry_event_carries_the_reason_in_words_for_the_person(workspace):
+    """#110: the event carries the error's words for the person, apart from the message
+    the model is told; empty when the runtime's error is all there is."""
+    from logic.errors import MalformedToolCallError
+
+    events = RecordingEventSink()
+    stopped = MalformedToolCallError(
+        "the reply was stopped because it kept repeating itself (x). Keep commands short",
+        reason="it kept repeating itself",
+    )
+    model = ScriptedChatModel([stopped, _malformed(), answer("done")])
+    agent = _Stage(model=model, tools=catalog_subset("read_file"), workspace=workspace, events=events)
+
+    agent.run("read something")
+
+    first, second = events.of_type("tool_call_malformed")
+    assert first.data["reason"] == "it kept repeating itself"
+    assert "Keep commands short" in first.message
+    assert second.data["reason"] == ""
+
+
 def test_a_model_that_keeps_writing_malformed_calls_fails_the_stage(workspace):
     from logic.errors import MalformedToolCallError
 

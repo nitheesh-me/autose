@@ -58,6 +58,7 @@ __all__ = [
     "CHANGED_DURING_RUN",
     "NO_LONGER_INSIDE",
     "NO_LONGER_READABLE",
+    "never_restorable",
 ]
 
 #: Largest file either side of a change that is held in memory for undo. A
@@ -166,6 +167,21 @@ class FileChange:
         return [line.rstrip("\n") for line in lines]
 
 
+def never_restorable(change: FileChange) -> str | None:
+    """Why undo can never put *change* back, whatever the file holds now.
+
+    ``None`` when it could, as long as the file still says what the run
+    wrote. A change not held (too large, past the file cap) or edited outside
+    the file tools during its run is skipped by every undo, so it stays on
+    its run's record for good (DR-024, #102).
+    """
+    if not change.restorable:
+        return change.reason or "its contents were too large to keep for undo"
+    if change.edited_outside:
+        return CHANGED_DURING_RUN
+    return None
+
+
 @dataclass(frozen=True)
 class RevertReport:
     """What an undo actually managed to do."""
@@ -173,6 +189,13 @@ class RevertReport:
     restored: tuple[str, ...] = ()
     #: ``(path, why)`` for each file deliberately left alone.
     skipped: tuple[tuple[str, str], ...] = ()
+    #: ``(path, why)`` for each file of a newer run that a whole-run undo
+    #: passed over, because undo can never put that run's changes back; *why*
+    #: names the run (DR-024, #102). Not part of what this undo left alone.
+    passed_over: tuple[tuple[str, str], ...] = ()
+    #: The run a whole-run undo reverted, as an index into the session's
+    #: history; ``None`` for any other revert.
+    turn: int | None = None
 
     @property
     def complete(self) -> bool:
@@ -408,10 +431,9 @@ class ChangeJournal:
 
     def _revert_one(self, change: FileChange) -> str | None:
         """Restore one file. Returns ``None`` on success, else why it was skipped."""
-        if not change.restorable:
-            return change.reason or "its contents were too large to keep for undo"
-        if change.edited_outside:
-            return CHANGED_DURING_RUN
+        why = never_restorable(change)
+        if why is not None:
+            return why
         try:
             target = self._workspace.resolve(change.path)
         except WorkspaceEscapeError:

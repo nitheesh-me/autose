@@ -38,7 +38,7 @@ from logic.errors import AutoSEError, ConfigurationError
 from logic.followups import FollowUp, suggest_follow_ups
 from logic.persistence import SESSIONS_DIRECTORY, FileSessionStore, SessionRecord
 from logic.saved_allowances import AllowanceFile
-from logic.session import Session, SessionSetup, setup_from_config
+from logic.session import Session, SessionSetup, Turn, setup_from_config
 from logic.tiers import SPARK
 from logic.workflows import UnavailableTierError
 
@@ -57,6 +57,7 @@ from .render import (
     runtime_table,
     session_table,
     status_line,
+    undo_note,
     warning_text,
 )
 from .theme import THEME
@@ -218,8 +219,9 @@ class App:
                         # live stream.
                         collected.append(chunk)
                         continue
-                    if not collected:
-                        self.activity.begin_answer()
+                    # Every piece, not only the first: a reply thrown away
+                    # part-way brings the indicator back for the retry (#110).
+                    self.activity.streamed(chunk)
                     self.console.print(chunk, end="", markup=False, highlight=False)
                     collected.append(chunk)
             self._end_activity()
@@ -286,6 +288,27 @@ class App:
                 self.console.print(answer_markdown(turn.answer))
         else:
             self.console.print()
+            if turn.succeeded and turn.answer and self.activity.ends_on_discarded:
+                # A reply was discarded and the run then ended on an earlier
+                # reply's text, with nothing streamed since: what is directly
+                # above is the discarded text, so show the answer again (#110).
+                self.console.print(
+                    Text(
+                        "  the replies marked as discarded above are not part "
+                        "of the answer; the answer is:",
+                        style=THEME.muted,
+                    )
+                )
+                self.console.print(answer_markdown(turn.answer))
+
+    def _undo_note(self, turn: Turn) -> str | None:
+        """The hint under *turn*'s changes when /undo would not revert them (#102)."""
+        if self.session is None:  # a bare App, as some tests build one
+            return None
+        history = self.session.history
+        if not history or history[-1] is not turn:
+            return None
+        return undo_note(turn.changes, index=len(history) - 1, undo_turn=self.session.undo_turn)
 
     def _render_outcome(self, turn, *, streamed: bool = False) -> None:
         """Report how the turn ended — never dressing a stop as a success.
@@ -301,12 +324,17 @@ class App:
             # because a run that stopped halfway is exactly when a user needs
             # to know what already landed.
             self.console.print()
-            self.console.print(changes_summary(turn.changes))
+            self.console.print(
+                changes_summary(turn.changes, undo_note=self._undo_note(turn))
+            )
         if not turn.succeeded:
             self.console.print()
             self.console.print(
                 outcome_panel(
-                    turn.stop_reason, turn.answer or "", already_shown=streamed
+                    turn.stop_reason,
+                    turn.answer or "",
+                    already_shown=streamed,
+                    after_discarded=streamed and self.activity.ends_on_discarded,
                 )
             )
             if turn.stop_reason == "empty_answer":

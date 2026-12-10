@@ -36,7 +36,7 @@ SRC = Path(__file__).resolve().parents[2] / "src"
 
 
 #: Where each finding is reported (an issue, or a private security advisory).
-REPORTS = {1: 'nitheesh-me/autose#19', 10: 'nitheesh-me/autose#27', 11: 'nitheesh-me/autose#28', 12: 'nitheesh-me/autose#110', 13: 'nitheesh-me/autose#116', 14: 'nitheesh-me/autose#117', 2: 'nitheesh-me/autose#20', 3: 'nitheesh-me/autose#21', 4: 'nitheesh-me/autose#60', 5: 'nitheesh-me/autose#22', 6: 'nitheesh-me/autose#23', 7: 'nitheesh-me/autose#24', 8: 'nitheesh-me/autose#25', 9: 'nitheesh-me/autose#26'}
+REPORTS = {1: 'nitheesh-me/autose#19', 10: 'nitheesh-me/autose#27', 11: 'nitheesh-me/autose#28', 12: 'nitheesh-me/autose#110', 13: 'nitheesh-me/autose#116', 14: 'nitheesh-me/autose#117', 15: 'nitheesh-me/autose#123', 16: 'nitheesh-me/autose#124', 2: 'nitheesh-me/autose#20', 3: 'nitheesh-me/autose#21', 4: 'nitheesh-me/autose#60', 5: 'nitheesh-me/autose#22', 6: 'nitheesh-me/autose#23', 7: 'nitheesh-me/autose#24', 8: 'nitheesh-me/autose#25', 9: 'nitheesh-me/autose#26'}
 
 
 def finding(n: int):
@@ -220,39 +220,59 @@ def _sse(parts: list[str]) -> _SSE:
     return _SSE("".join(f"data: {json.dumps(e)}\n\n" for e in events).encode() + b"data: [DONE]\n\n")
 
 
+class _Transcript:
+    """What reaches the Adapter, in order: streamed text and events on one list."""
+
+    def __init__(self):
+        self.items: list[tuple[str, str]] = []
+
+    def emit(self, event):
+        self.items.append(("event", event.type))
+
+
 def _stopped_then_answered(tmp_path):
     """A spark-style agent on the OpenAI-compatible reader: the first reply repeats one line
     until the repetition stop (DR-084) raises; DR-039's retry gets a short answer."""
     replies = [_sse(["x1 = check(1)\n"] * 220), _sse(["Use a loop."])]
     chat = OpenAICompatibleChatModel(InferenceSettings(base_url="http://x/v1", model="m",
                                                        provider="vllm"))
-    sink = _Sink()
+    seen = _Transcript()
     agent = _Agent(model=chat, tools=catalog_subset("read_file"), workspace=Workspace(tmp_path),
-                   events=sink)
+                   events=seen)
     with mock.patch("urllib.request.urlopen", lambda request, timeout=None: replies.pop(0)):
         stream = agent.stream("Write test cases for check()")
-        shown = "".join(stream)
-    return shown, stream.result, sink
+        for text in stream:
+            seen.items.append(("text", text))
+    return seen.items, stream.result
 
 
-@finding(12)
 def test_text_of_a_stopped_reply_is_not_left_as_the_answer(tmp_path):
-    """DR-014.c3 — `AutoSE.AgentLoop.StoppedReply.repetition_stop_leaves_discarded_text`."""
-    shown, result, sink = _stopped_then_answered(tmp_path)
-    assert [e.type for e in sink.events].count("tool_call_malformed") == 1
+    """DR-014.c6, fixed by nitheesh-me/autose#110 —
+    `AutoSE.AgentLoop.StoppedReply.retried_round_marked` (the old witness, now:
+    `repetition_stop_now_marked`). The cut-off text was streamed and stays shown, but the
+    `tool_call_malformed` event comes right after it, and the text after that event is the
+    turn the loop acted on (DR-014 as amended)."""
+    items, result = _stopped_then_answered(tmp_path)
+    kinds = [kind for kind, _ in items]
+    events = [i for i, item in enumerate(items) if item == ("event", "tool_call_malformed")]
+    assert len(events) == 1
+    marked = events[0]
+    assert set(kinds[:marked]) <= {"text"} and marked > 0
     assert result.content == "Use a loop."
-    assert shown == result.content
+    assert "".join(text for kind, text in items[marked:] if kind == "text") == result.content
 
 
-@finding(12)
 def test_terminal_says_a_reply_was_stopped():
-    """No claim covers the terminal (DR-039.c5 names the dashboard): the TUI prints nothing for
-    `tool_call_malformed`, so the retried answer follows the cut-off text with no notice."""
-    console = Console(file=io.StringIO(), width=100)
+    """DR-039.c7, fixed by nitheesh-me/autose#110 — the TUI prints a line for
+    `tool_call_malformed` saying the model's reply was discarded and it is asked again
+    (nothing was streamed here, so not "the text above")."""
+    console = Console(file=io.StringIO(), width=200)
     activity = ActivityIndicator(console, keys=KeyReader(stream=io.StringIO()))
     activity.emit(Event("tool_call_malformed", "the reply was stopped because it kept "
                         "repeating itself", {"stage": "spark", "round": 1, "attempt": 1}))
-    assert console.file.getvalue().strip()
+    shown = console.file.getvalue()
+    assert "discarded" in shown and "asking it again (1/3)" in shown
+    assert "kept repeating itself" in shown
 
 
 
@@ -305,3 +325,65 @@ def test_a_stage_s_draft_after_a_tool_is_labelled_with_the_stage():
     activity.emit(Event("stage_output_delta", "Wrote retry.py.", {"stage": "execute"}))
     activity.emit(Event("stage_finished", "", {"stage": "execute"}))
     assert [label for label, _ in activity.thoughts] == ["Implementing — draft"]
+
+
+@seen_in_the_terminal(15)
+def test_the_failure_panel_after_a_fourth_stopped_reply_is_written_for_the_person(tmp_path):
+    """CODE.failure-message-for-user, "AutoSE's own errors are written for the user".
+
+    Every reply repeats one line, so DR-084 stops each and DR-039 retries three times; the fourth
+    re-raises. The terminal's "Model call failed" panel then shows the error's text, which ends
+    with the advice written for the model.
+    """
+    from logic.errors import MalformedToolCallError
+    from logic.session import failure_message
+    from tui.render import outcome_panel
+
+    replies = [_sse(["x1 = check(1)\n"] * 220) for _ in range(4)]
+    chat = OpenAICompatibleChatModel(InferenceSettings(base_url="http://x/v1", model="m",
+                                                       provider="vllm"))
+    agent = _Agent(model=chat, tools=catalog_subset("read_file"), workspace=Workspace(tmp_path),
+                   events=_Sink())
+    with (mock.patch("urllib.request.urlopen", lambda request, timeout=None: replies.pop(0)),
+          pytest.raises(MalformedToolCallError) as raised):
+        "".join(agent.stream("Write test cases for check()"))
+    console = Console(file=io.StringIO(), width=400)
+    console.print(outcome_panel("inference_failed", failure_message(raised.value)))
+    shown = " ".join(console.file.getvalue().split())
+    assert "Model call failed" in shown
+    assert "Keep commands short" not in shown
+
+
+class _Raising:
+    """A chat model whose replies may be exceptions, raised in place of a completion."""
+
+    def __init__(self, replies):
+        self.replies = list(replies)
+        self.calls = 0
+
+    def complete(self, messages, tools=None, max_output_tokens=None, **_):
+        self.calls += 1
+        reply = self.replies.pop(0)
+        if isinstance(reply, BaseException):
+            raise reply
+        return reply
+
+
+@finding(16)
+def test_a_malformed_reply_in_the_last_allowed_round_is_asked_again(tmp_path):
+    """DR-039.c14 — `AutoSE.AgentLoop.malformed_in_last_round_not_asked_again`.
+
+    With `max_tool_rounds: 1`, the round's reply is malformed. `tool_call_malformed` is
+    emitted (the dashboard: "asked it to write it again (1/3)"), then the round cap ends the
+    call with no further request.
+    """
+    from logic.errors import MalformedToolCallError
+
+    sink = _Sink()
+    model = _Raising([MalformedToolCallError("bad call"),
+                      CompletionResult(content="Fixed.", finish_reason="stop")])
+    agent = _Agent(model=model, tools=catalog_subset("read_file"), workspace=Workspace(tmp_path),
+                   events=sink, max_tool_rounds=1)
+    result = agent.run("q")
+    assert [e.type for e in sink.events].count("tool_call_malformed") == 1
+    assert model.calls == 2, result.stop_reason

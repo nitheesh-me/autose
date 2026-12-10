@@ -61,7 +61,7 @@ from logic.common.approval import (
     CallbackApprovalGate,
 )
 from logic.common.browse import list_workspace, read_workspace_file
-from logic.common.changes import FileChange
+from logic.common.changes import FileChange, never_restorable
 from logic.common.context import MIN_USABLE_CONTEXT_TOKENS
 from logic.common.events import CallbackEventSink, Event, EventSink
 from logic.common.processes import (
@@ -136,6 +136,41 @@ APPROVAL_TIMEOUT_SECONDS = 900.0
 #: model connection; past a handful they only slow each other down. Closing one
 #: does not lose it — it is on disk and reopens from the rail.
 MAX_OPEN_SESSIONS = 6
+
+def dashboard_review_changes(changes: tuple[FileChange, ...]) -> str:
+    """How a stopped run tells the person to review or revert the files it
+    changed (DR-045, #105): with this page's controls, and only those it shows
+    for that run. The terminal's `/diff` and `/undo` mean nothing here; typed
+    into the request box they start a run.
+
+    "See the diff" opens the diff viewer on its own card's run. That viewer
+    shows "Undo these changes" only on the run the whole-run undo reverts
+    (`Session._turn_to_undo`, #102). The stopped run is the newest, so when
+    undo could put back one of its changes it is that run, and only then is
+    the button named. (In #102's fallback, when no run holds a change undo
+    could put back, the button is shown on the stopped run too, but it would
+    put nothing back, so it is not named.) When AutoSE kept no copy of any change, there is
+    nothing to review or undo, so no control is named and the message says
+    why. The session bar's Changes button is never named: at 760px or narrower
+    its label is hidden and only its icon shows, so "the Changes button" would
+    name nothing.
+    """
+    if any(never_restorable(change) is None for change in changes):
+        return (
+            'Review them with "See the diff" below; "Undo these changes" there '
+            "puts back what it can."
+        )
+    if any(change.restorable for change in changes):
+        return 'Review them with "See the diff" below.'
+    if changes:
+        why = "; ".join(
+            f"{change.path}: {never_restorable(change)}" for change in changes
+        )
+        return (
+            "AutoSE kept no copy of their contents, so they cannot be reviewed "
+            f"or undone here ({why})."
+        )
+    return ""
 
 #: Where the commands a person saved as watchers are vouched for (DR-047):
 #: outside every workspace, so a repository cannot vouch for its own.
@@ -603,6 +638,10 @@ class SessionBridge:
         except AutoSEError as exc:
             self._problem = str(exc)
             return None
+        # DR-045 (#105): a stop says how to review or revert what it changed
+        # with this page's controls, not the terminal's /diff and /undo, and
+        # names only the ones shown for the stopped run (#102).
+        session.review_changes_with(dashboard_review_changes)
         live = _Live(session, events=events)
         holder.append(live)
         _restore_queue(live)
@@ -990,6 +1029,7 @@ class SessionBridge:
                     "usage": {"prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0},
                     "history": [],
                     "changes": [],
+                    "undo_turn": None,
                 }
             )
             return state
@@ -1058,6 +1098,9 @@ class SessionBridge:
                 "changes": [
                     change_payload(change) for change in session.last_changes
                 ],
+                # The run "Undo these changes" reverts: the newest with a change
+                # undo could put back, not always the newest that wrote (#102).
+                "undo_turn": session.undo_turn,
             }
         )
         return state
@@ -1117,7 +1160,7 @@ class SessionBridge:
     def changes(
         self, session_id: str | None = None, *, turn: int | None = None
     ) -> dict[str, Any]:
-        """One turn's writes, with diffs — the last turn's by default (DR-024).
+        """One turn's writes, with diffs — by default the turn undo would revert (DR-024, #102).
 
         *turn* is an index into the session's history, so the Changes tab can
         read any turn's diffs on demand rather than receiving every diff of
