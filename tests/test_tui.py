@@ -568,6 +568,9 @@ def test_a_dropped_history_exchange_is_said_in_the_terminal():
         "from this session's memory."
     )
     indicator.emit(Event("history_dropped", message, {"exchanges": 1, "error": "HTTP 500"}))
+    # Held until the app has shown the answer.
+    assert message not in " ".join(console.file.getvalue().split())
+    indicator.flush_notes()
     assert message in " ".join(console.file.getvalue().split())
 
 

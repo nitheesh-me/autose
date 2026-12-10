@@ -256,6 +256,8 @@ class App:
                 self.console.print(error_panel(str(exc), title=type(exc).__name__))
         finally:
             self.activity.stop()
+            # Anything still held (a path that never reached the answer).
+            self.activity.flush_notes()
         self.console.print()
 
     def _end_activity(self) -> None:

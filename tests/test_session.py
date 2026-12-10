@@ -190,6 +190,22 @@ def test_a_failed_summary_says_the_exchange_was_dropped(scripted, tmp_path):
     assert session.memory.summary == "summary of p2"
 
 
+def test_a_long_summary_error_is_reported_on_one_line(scripted, tmp_path):
+    """A provider's error can be a whole response body; the warning is one line, cut at a word."""
+    events = RecordingEventSink()
+    body = '{\n  "error": {\n    "message": "' + "context length exceeded " * 20 + '"\n  }\n}'
+    session = _session(
+        scripted, tmp_path, [answer("a1"), answer("a2"), RuntimeError(body)],
+        events=events, tuning=_history_tuning(1),
+    )
+    session.run("p1")
+    session.run("p2")
+    (event,) = events.of_type("history_dropped")
+    assert "\n" not in event.message
+    assert len(event.data["error"]) <= 200
+    assert event.data["error"].endswith("exceeded…")
+
+
 def test_an_empty_summary_is_a_failed_one(scripted, tmp_path):
     """DR-004.c4: an empty reply is not taken as the summary; it erases nothing and is reported."""
     events = RecordingEventSink()

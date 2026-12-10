@@ -1717,7 +1717,7 @@ class Session:
             if lost:
                 # DR-004 (#27): a summary that fails drops the oldest exchange
                 # rather than retrying, and the drop is reported, not silent.
-                error = self._memory.last_compression_error[:200]
+                error = _one_line(self._memory.last_compression_error, 200)
                 self._emit(
                     "history_dropped",
                     f"Could not summarise older history ({error}); dropped "
@@ -1775,6 +1775,20 @@ class TurnStream:
 
 
 # -- helpers ------------------------------------------------------------------
+
+
+def _one_line(text: str, limit: int) -> str:
+    """*text* on one line, cut at a word to at most *limit* characters.
+
+    A provider's error can be a whole response body over several lines; the
+    message it goes into is one warning line (#27).
+    """
+    text = " ".join(text.split())
+    if len(text) <= limit:
+        return text
+    cut = text[: limit - 1]
+    space = cut.rfind(" ")
+    return (cut[:space] if space > limit // 2 else cut).rstrip() + "…"
 
 
 def _enumerate(settings: InferenceSettings) -> DetectedRuntime | None:

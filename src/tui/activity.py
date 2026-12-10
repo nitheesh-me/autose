@@ -507,17 +507,14 @@ class ActivityIndicator:
     def _on_history_dropped(self, event: Event) -> None:
         # DR-004 (#27): the session forgot an exchange because its summary
         # failed; the next answer may not remember it, so say so. It comes as
-        # the turn is recorded: after a streamed answer's last token, while
-        # its line is still open, so it waits for `flush_notes` once the app
-        # has ended the answer.
-        line = Text(f"  {THEME.warn_glyph} {event.message}", style=THEME.warning)
-        if self._answering:
-            self._held.append(line)
-        else:
-            self._print_above(line)
+        # the turn is recorded, before the app has finished showing the answer
+        # (a streamed answer's line is still open; a staged run's answer, or
+        # one shown again after a discarded reply, is not printed yet), so it
+        # waits for `flush_notes` and lands under the answer in every tier.
+        self._held.append(Text(f"  {THEME.warn_glyph} {event.message}", style=THEME.warning))
 
     def flush_notes(self) -> None:
-        """Print what waited for a streamed answer to end (see `_on_history_dropped`)."""
+        """Print what waited for the answer to be shown (see `_on_history_dropped`)."""
         held, self._held = self._held, []
         for line in held:
             self._print_above(line)
