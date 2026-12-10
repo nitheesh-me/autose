@@ -1,9 +1,9 @@
 {
   "summary": {
-    "claims": 641,
+    "claims": 648,
     "in_scope": 551,
     "by_status": {
-      "out-of-scope": 90,
+      "out-of-scope": 97,
       "proved": 468,
       "refuted": 62,
       "unmodelled": 21
@@ -76,7 +76,7 @@
       "tui.headless",
       "tui.interrupt"
     ],
-    "functions_in_modelled_modules": 614,
+    "functions_in_modelled_modules": 616,
     "functions_mirrored": 244,
     "mirrors_diff_tested": 266,
     "mirrors_total": 450,
@@ -267,7 +267,7 @@
     },
     "DR-045": {
       "proved": 12,
-      "out-of-scope": 3
+      "out-of-scope": 10
     },
     "DR-047": {
       "proved": 15,
@@ -5684,6 +5684,115 @@
       "reason": "Message text: DR-030's `_cancellation_message`, which the model does not render; tested in tests/test_staged_workflow.py."
     },
     {
+      "id": "DR-045.c16",
+      "dr": "DR-045",
+      "kind": "safety",
+      "status": "out-of-scope",
+      "quote": "How to review or revert them is said in the words of the Adapter that shows the message.",
+      "python": [
+        "logic.workflows.staged._cancellation_message",
+        "logic.workflows.staged.StagedWorkflow._check_cancelled",
+        "logic.workflows.base.WorkflowRequest",
+        "logic.workflows.base.WorkflowRequest.review_words",
+        "logic.session.Session.review_changes_with",
+        "logic.session.Session._run",
+        "gui.bridge.SessionBridge._open_session"
+      ],
+      "proved_by": [],
+      "refuted_by": [],
+      "reason": "Message text and Adapter wiring: `_cancellation_message` appends `WorkflowRequest.review_words()`, the request's `review_changes` (fixed words, or a function of the run's recorded changes), which the bridge sets to the dashboard's controls; tested in tests/test_session.py, tests/test_staged_workflow.py, tests/test_gui.py and tests/model/test_findings_dashboard.py."
+    },
+    {
+      "id": "DR-045.c17",
+      "dr": "DR-045",
+      "kind": "safety",
+      "status": "out-of-scope",
+      "quote": "The terminal names `/diff` and `/undo` (DR-024).",
+      "python": [
+        "logic.workflows.base.WorkflowRequest",
+        "logic.session.Session._run",
+        "logic.workflows.staged._cancellation_message"
+      ],
+      "proved_by": [],
+      "refuted_by": [],
+      "reason": "Message text: the default `TERMINAL_REVIEW_CHANGES`, which the terminal and the JSON adapter keep; tested in tests/test_session.py and tests/test_staged_workflow.py."
+    },
+    {
+      "id": "DR-045.c18",
+      "dr": "DR-045",
+      "kind": "safety",
+      "status": "out-of-scope",
+      "quote": "The dashboard has no slash commands, so it names its own controls, and only those it shows for the stopped run: \"See the diff\" on the run card, and \"Undo these changes\" in the diff it opens.",
+      "python": [
+        "gui.bridge.dashboard_review_changes",
+        "gui.bridge.SessionBridge._open_session",
+        "logic.session.Session.review_changes_with",
+        "logic.workflows.base.WorkflowRequest.review_words"
+      ],
+      "proved_by": [],
+      "refuted_by": [],
+      "reason": "Browser labels and message text: the bridge's `dashboard_review_changes` against gui/static (index.html, app.js, diff.js); tested in tests/test_gui.py and tests/model/test_findings_dashboard.py."
+    },
+    {
+      "id": "DR-045.c19",
+      "dr": "DR-045",
+      "kind": "ux",
+      "status": "out-of-scope",
+      "quote": "It does not name the session bar's Changes button, whose label is hidden on a narrow screen.",
+      "python": [
+        "gui.bridge.dashboard_review_changes",
+        "gui.bridge.SessionBridge._open_session"
+      ],
+      "proved_by": [],
+      "refuted_by": [],
+      "reason": "Browser layout: `.sb-label` is hidden at max-width 760px in gui/static/app.css, and no wording of the bridge's `dashboard_review_changes` names the button; tested in tests/test_gui.py."
+    },
+    {
+      "id": "DR-045.c20",
+      "dr": "DR-045",
+      "kind": "ux",
+      "status": "out-of-scope",
+      "quote": "A stop's message keeps the words of the Adapter it ran under, even when another Adapter shows the stored run later, and the JSON adapter keeps the terminal's words.",
+      "python": [
+        "logic.workflows.base.WorkflowRequest",
+        "logic.session.Session._run"
+      ],
+      "proved_by": [],
+      "refuted_by": [],
+      "reason": "Message text. The JSON half is the default `TERMINAL_REVIEW_CHANGES`, tested in tests/test_session.py and tests/test_staged_workflow.py. The stored-run half rests on the answer being stored as text with the turn (DR-026); no test reopens a terminal run on the dashboard."
+    },
+    {
+      "id": "DR-045.c21",
+      "dr": "DR-045",
+      "kind": "safety",
+      "status": "out-of-scope",
+      "quote": "\"Undo these changes\" is named only when undo could put back one of the stopped run's changes, which makes that run the one the button reverts (DR-024, #102).",
+      "python": [
+        "gui.bridge.dashboard_review_changes",
+        "logic.workflows.base.WorkflowRequest.review_words",
+        "logic.common.changes.never_restorable",
+        "logic.session.Session._turn_to_undo",
+        "logic.session.Session.undo_turn"
+      ],
+      "proved_by": [],
+      "refuted_by": [],
+      "reason": "Message text against browser code: `dashboard_review_changes` names the button exactly when one of the stopped run's changes has `never_restorable` None; the stopped run is the newest, so `Session._turn_to_undo` then picks it, and diff.js shows the button only on `undo_turn`; tested one case each in tests/test_gui.py, end to end there and in tests/model/test_findings_dashboard.py against the bridge's `undo_turn`."
+    },
+    {
+      "id": "DR-045.c22",
+      "dr": "DR-045",
+      "kind": "ux",
+      "status": "out-of-scope",
+      "quote": "When AutoSE kept no copy of any of the run's changes, the message names no control and says why they cannot be reviewed or undone there.",
+      "python": [
+        "gui.bridge.dashboard_review_changes",
+        "logic.common.changes.never_restorable"
+      ],
+      "proved_by": [],
+      "refuted_by": [],
+      "reason": "Message text: `dashboard_review_changes` gives each change's `never_restorable` reason; tested in tests/test_gui.py."
+    },
+    {
       "id": "DR-047.c1",
       "dr": "DR-047",
       "kind": "safety",
@@ -10907,6 +11016,11 @@
       "lean": []
     },
     {
+      "python": "gui.bridge.dashboard_review_changes",
+      "status": "untouched",
+      "lean": []
+    },
+    {
       "python": "gui.payloads.change_payload",
       "status": "untouched",
       "lean": []
@@ -13470,6 +13584,11 @@
       "lean": [
         "AutoSE.Providers.Session.returnToRecorded"
       ]
+    },
+    {
+      "python": "logic.session.Session.review_changes_with",
+      "status": "untouched",
+      "lean": []
     },
     {
       "python": "logic.session.Session.review_plans_with",

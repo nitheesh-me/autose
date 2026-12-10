@@ -265,13 +265,14 @@ out.undo = [row("run:undo").unavailable, row("run:undo").hint];
     assert not out["diff"][0].startswith("nothing"), out["diff"]
 
 
-@seen_in_the_dashboard(10)
 def test_a_dashboard_stop_does_not_name_terminal_commands(scripted, tmp_path):
-    """DR-045.c15 (out of scope: message text), through the dashboard's bridge.
+    """DR-045.c15, fixed by nitheesh-me/autose#105 — no theorem (out of scope: message text).
 
     Execute wrote retry.py and waits on approval for a command; the person presses Stop. The
-    answer the dashboard shows says to use `/diff` and `/undo`, which the dashboard does not
-    have: typed into its request box, `/diff` is sent to the model as a new request.
+    answer the dashboard shows used to say to use `/diff` and `/undo`, which the dashboard does
+    not have: typed into its request box, `/diff` is sent to the model as a new request. It now
+    names the page's own controls (DR-045.c18), and the undo button only on the run it reverts
+    (c21).
     """
     plan = "The plan.\n\n## REQUIREMENTS STATUS\n- R1 [Not Started] — add retry"
     scripted["model"] = ScriptedChatModel(
@@ -291,6 +292,9 @@ def test_a_dashboard_stop_does_not_name_terminal_commands(scripted, tmp_path):
     assert turn["stop_reason"] == "cancelled"
     assert "retry.py" in turn["answer"]
     assert "/diff" not in turn["answer"] and "/undo" not in turn["answer"], turn["answer"]
+    assert "See the diff" in turn["answer"] and "Undo these changes" in turn["answer"]
+    # The undo button it names is shown on this run: it is the one undo reverts (c21, #102).
+    assert bridge.snapshot()["undo_turn"] == 0
 
 
 @seen_in_the_dashboard(11)
