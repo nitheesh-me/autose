@@ -93,8 +93,9 @@ They are mentioned only where a source we did read refers to them.
   those reachable from untrusted input with no length check.
 - [15] James C. Davis, Christy A. Coghlan, Francisco Servant, Dongyoon Lee. "The Impact of Regular Expression Denial of Service (ReDoS) in Practice". ESEC/FSE 2018. DOI 10.1145/3236024.3236027. <https://par.nsf.gov/servlets/purl/10105720>.
   Of the super-linear regexes they found in pypi modules, about three quarters are quadratic and
-  only 6% exponential. So the requirement worth stating is "linear in the input". They confirm candidates by timing the real engine on inputs of growing
-  size, which is what our timing test does.
+  only 6% exponential. So the requirement worth stating is "linear in the input". They confirm
+  candidates by timing the real engine on inputs of growing size, which is what our timing test
+  does.
 - [16] James C. Davis, Francisco Servant, Dongyoon Lee. "Using Selective Memoization to Defeat Regular Expression Denial of Service (ReDoS)". IEEE S&P 2021. <https://www3.cs.stonybrook.edu/~dongyoon/papers/SP-21-Memoization.pdf>.
   Memoising (state, position) in a backtracking engine makes it linear. This is the engine-level
   version of "read each run once".
@@ -184,7 +185,7 @@ the total time a run takes.
 | DR-020 | classification "in ~10 seconds instead of ~10–100 seconds of reasoning" | none | S (measured) | (c) depends on the model and the hardware; a benchmark, not a test |
 | DR-072 | "Each extra check is also another model turn, at least 4 seconds on a local model" | none | S | (a) count model turns; (c) for the seconds |
 
-**Resource utilisation.** Most of the 76 `bound` claims are here, and most are proved.
+**Resource utilisation.** Most of the 79 `bound` claims are here, and most are proved.
 
 | Source | Sentence | Claim | S/I | Check |
 |---|---|---|---|---|
@@ -302,12 +303,12 @@ the code holds. `scripts/trace.py` did not check kinds at all, so the change is 
 - `spec/COVERAGE.md` gains one line giving in-scope claims by kind and status.
 
 **Every cost claim comes with a timing test.** For each `cost` claim there is a test in
-`tests/test_nfr_timing.py` that times the real code, including on the inputs that break the old version.
-Its budget is the larger of 0.5 s and 200 times a baseline measured in the same run (one linear
-`re` pass over the same text). On the machines tried so far, 200 baselines come to 14 to 54 ms,
-so in practice the budget is the 0.5 s floor; the scaling only starts to matter on a machine
-about ten times slower. The new scan takes about 10 ms or less on those inputs and the old one 8 to 10 s,
-so the test fails when the growth goes from linear to quadratic, and has a wide margin
+`tests/test_nfr_timing.py` that times the real code, including on the inputs that break the old
+version. Its budget is the larger of 0.5 s and 200 times a baseline measured in the same run (one
+linear `re` pass over the same text). On the machines tried so far, 200 baselines come to 14 to
+54 ms, so in practice the budget is the 0.5 s floor; the scaling only starts to matter on a machine
+about ten times slower. The new scan takes about 10 ms or less on those inputs and the old one 8 to
+10 s, so the test fails when the growth goes from linear to quadratic, and has a wide margin
 otherwise.
 
 ## 4. The prototype
@@ -361,8 +362,8 @@ Steps on pumped inputs, from the model (`#eval`):
 The last row is the price of the new scan. Each run tries all three alternatives, so text made
 of many short runs costs more steps than before. It is still linear.
 
-On the real code, 50,000 characters of `a`, `/` or `a/` took 8 to 10 s each with the old
-pattern on one laptop. With `path_tokens` they took 1 to 4 ms there (up to about 10 ms on other machines).
+On the real code, 50,000 characters of `a`, `/` or `a/` took 8 to 10 s each with the old pattern on
+one laptop. With `path_tokens` they took 1 to 4 ms there (up to about 10 ms on other machines).
 
 **How it ties to the Python.**
 
@@ -380,7 +381,8 @@ pattern on one laptop. With `path_tokens` they took 1 to 4 ms there (up to about
 - `\w` is ASCII in the model and Unicode in Python, as in the rest of the model.
 - `(?:[\w.-]*/)+` is written as `[\w./-]*/`. It matches the same strings and tries the same end
   points in the same order (each `/`, last first). Its step count should differ only by a constant
-  (after each `/` the work is one segment), but that is argued, not proved; the timing test backs it.
+  (after each `/` the work is one segment), but that is argued, not proved; the timing test backs
+  it.
 - The lookbehind `(?<![\w./-])` is left out. `path_tokens` matches at the start of a string that
   is one whole run, where it always holds.
 - `sre`'s optimisations (literal prefixes, peeking at the next literal) change constants. The
@@ -466,10 +468,10 @@ Tooling that would help along the way:
    instead.
 2. **Is `cost` the right kind name**, or would you rather have `performance`? The checker now
    rejects unknown kinds, so whichever is chosen will be enforced.
-3. **How strict should the timing tests be?** The budget is 200 linear passes over the same
-   text, at least 0.5 s and at most 30 s; in practice it is the 0.5 s floor. That should not fail on a slow machine, but it would not
-   catch a constant-factor slowdown of, say, 10×. Is a growth-exponent check wanted on CI, or
-   is the budget enough?
+3. **How strict should the timing tests be?** The budget is 200 linear passes over the same text, at
+   least 0.5 s and at most 30 s; in practice it is the 0.5 s floor. That should not fail on a slow
+   machine, but it would not catch a constant-factor slowdown of, say, 10×. Is a growth-exponent
+   check wanted on CI, or is the budget enough?
 4. **Should the matcher be checked against `sre`'s own step counts?** CPython does not expose
    them. One could count `sre` opcodes in a debug build, which would close the gap between the
    matcher and the real engine but costs a custom build.
