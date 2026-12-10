@@ -58,3 +58,15 @@ kind = "ux"
 scope = "out-of-scope"
 reason = "Terminal rendering of a failed turn's answer (src/tui/render.py outcome_panel); tested in tests/model/test_findings_agentloop.py."
 python = ["logic.session.failure_message"]
+
+# Cost claims (kind = "cost"): a bound on the steps of a cost model of the code, proved in
+# spec/AutoSEModel/NFR/ and timed in tests/test_nfr_timing.py. See spec/NFR.md.
+
+[[claim]]
+id = "CODE.path-tokens-linear"
+file = "src/logic/workflows/named_files.py"
+quote = "So each run is matched once from its start, not again from every position in it."
+kind = "cost"
+scope = "model"
+reason = ""
+python = ["logic.workflows.named_files.path_tokens"]

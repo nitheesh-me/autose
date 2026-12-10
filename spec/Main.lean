@@ -362,6 +362,12 @@ def eval (j : Json) : Except String Json := do
   | "pipeline_spark_stop_reason" => Pipeline.JsonIO.evalFn "pipeline_spark_stop_reason" j
   | "pipeline_read" => Pipeline.JsonIO.evalFn "pipeline_read" j
   | "pipeline_path_tokens" => Pipeline.JsonIO.evalFn "pipeline_path_tokens" j
+  | "nfr_path_tokens" =>
+    let r := NFR.PathTokens.pathTokensC (← getStr j "text").toList
+    return Json.mkObj [("tokens", toJson (r.val.map String.ofList)), ("steps", toJson r.cost)]
+  | "nfr_findall_old" =>
+    let r := NFR.Backtrack.findall NFR.PathTokens.oldPattern (← getStr j "text").toList
+    return Json.mkObj [("tokens", toJson (r.val.map String.ofList)), ("steps", toJson r.cost)]
   | "pipeline_named_section" => Pipeline.JsonIO.evalFn "pipeline_named_section" j
   | "pipeline_run_changes" => Pipeline.JsonIO.evalFn "pipeline_run_changes" j
   | "pipeline_finished" => Pipeline.JsonIO.evalFn "pipeline_finished" j

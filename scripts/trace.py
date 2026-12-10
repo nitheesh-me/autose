@@ -15,6 +15,7 @@ Writes spec/coverage.json and spec/COVERAGE.md. Each status is derived, never wr
 Checks (any failure exits 1 under --check):
   * a claim's quote is not in its DR (or source file) any more;
   * a claim's or tag's Python name no longer exists in src/;
+  * a claim's kind is not one of KINDS;
   * a Lean tag names a claim that is not registered;
   * a @[dr_claim] theorem depends on sorryAx;
   * a refuted claim has no issue number (pass --allow-unfiled while issues are being filed);
@@ -38,6 +39,9 @@ SPEC = ROOT / "spec"
 SRC = ROOT / "src"
 TESTS = ROOT / "tests" / "model"
 MIRRORS = re.compile(r"""@mirrors\(\s*["']([\w.]+)["']\s*\)""")
+#: A claim's kind. `cost` bounds the steps of a cost model of the code (spec/NFR.md); `bound`
+#: bounds the code's own quantities (files, bytes, attempts).
+KINDS = {"safety", "bound", "liveness", "ux", "architecture", "process", "cost"}
 
 
 def normalise(text: str) -> str:
@@ -87,6 +91,8 @@ def load_claims() -> tuple[dict[str, dict], list[str]]:
             text = (ROOT / source).read_text(encoding="utf-8") if source else ""
             if normalise(claim["quote"]) not in normalise(text):
                 problems.append(f"{claim['id']}: quote not found in {source}")
+            if claim["kind"] not in KINDS:
+                problems.append(f"{claim['id']}: unknown kind {claim['kind']}")
             if claim["scope"] == "out-of-scope" and not claim.get("reason"):
                 problems.append(f"{claim['id']}: out-of-scope without a reason")
             claims[claim["id"]] = {**claim, "dr": doc["dr"], "title": doc.get("title", ""),
@@ -203,6 +209,8 @@ def build(allow_unfiled: bool) -> tuple[dict, list[str]]:
         "claims": len(rows),
         "in_scope": len(in_scope),
         "by_status": dict(sorted(Counter(r["status"] for r in rows).items())),
+        "by_kind": {k: dict(sorted(Counter(r["status"] for r in in_scope if r["kind"] == k).items()))
+                    for k in sorted({r["kind"] for r in in_scope})},
         "settled_pct": round(100 * len(settled) / max(1, len(in_scope)), 1),
         "modelled_modules": sorted(modules),
         "functions_in_modelled_modules": len([r for r in fn_rows if r["python"] in functions]),
@@ -231,6 +239,9 @@ def markdown(report: dict) -> str:
         f"- **Claims:** {s['claims']} registered, {s['in_scope']} in scope for the model; "
         f"**{s['settled_pct']}%** of those settled (proved or refuted).",
         "- **By status:** " + ", ".join(f"{k} {v}" for k, v in s["by_status"].items()) + ".",
+        "- **In scope, by kind:** " + "; ".join(
+            f"{k} " + ", ".join(f"{st} {n}" for st, n in c.items())
+            for k, c in s["by_kind"].items()) + ".",
         f"- **Python:** {s['functions_mirrored']} of {s['functions_in_modelled_modules']} functions "
         f"in the modelled modules are mirrored in Lean; {s['mirrors_diff_tested']} of "
         f"{s['mirrors_total']} mirrors are checked by differential tests.",
