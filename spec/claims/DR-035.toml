@@ -106,3 +106,11 @@ kind = "ux"
 scope = "model"
 reason = ""
 python = ["logic.inference.context_advice.context_remedy"]
+
+[[claim]]
+id = "DR-035.c14"
+quote = "each with a note about what it means here: the minimum, tight, room for every stage, or more room at a cost that depends on whether the model already spills to the CPU."
+kind = "ux"
+scope = "model"
+reason = ""
+python = ["logic.inference.context_advice.window_choices"]

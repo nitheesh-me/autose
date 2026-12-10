@@ -14,6 +14,7 @@ import AutoSEModel.Context.Facts
 import AutoSEModel.Context.Json
 import AutoSEModel.AgentLoop.Loop
 import AutoSEModel.AgentLoop.Stream
+import AutoSEModel.AgentLoop.StoppedReply
 import AutoSEModel.AgentLoop.Memory
 import AutoSEModel.AgentLoop.Prompts
 import AutoSEModel.AgentLoop.Json
@@ -39,6 +40,7 @@ import AutoSEModel.Dashboard.Facts
 import AutoSEModel.Dashboard.Json
 import AutoSEModel.Providers.Network
 import AutoSEModel.Providers.Config
+import AutoSEModel.Providers.StreamSetting
 import AutoSEModel.Providers.Json
 import AutoSEModel.Providers.Credentials
 import AutoSEModel.Providers.Session

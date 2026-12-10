@@ -124,6 +124,41 @@ def test_providers_registry_table(model):
         expected, key=lambda r: r["name"])
 
 
+class _StreamReply(io.BytesIO):
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        return False
+
+
+@mirrors("logic.inference.openai_compatible.OpenAICompatibleChatModel.stream")
+@mirrors("logic.inference.ollama_chat.OllamaChatModel.stream")
+@pytest.mark.parametrize("setting", [True, False])
+@pytest.mark.parametrize("provider", sorted(available_providers()))
+def test_providers_stream_request(model, provider, setting):
+    """`AutoSE.Providers.StreamSetting.request`: whether the first request a provider's
+    `stream()` sends asks to be streamed, for each value of `inference.stream`."""
+    sent: list = []
+
+    def urlopen(request, timeout=None):
+        sent.append(json.loads(request.data).get("stream") is True)
+        if request.full_url.endswith("/api/chat"):
+            return _StreamReply(b'{"message": {"content": "hi"}, "done": true}\n')
+        if sent[-1]:
+            return _StreamReply(b'data: {"choices": [{"delta": {"content": "hi"}, '
+                                b'"finish_reason": "stop"}]}\n\ndata: [DONE]\n\n')
+        return _StreamReply(b'{"choices": [{"message": {"content": "hi"}, "finish_reason": "stop"}]}')
+
+    settings = InferenceSettings(base_url="http://127.0.0.1:1/v1", model="m", api_key="k",
+                                 provider=provider, stream=setting)
+    with mock.patch("urllib.request.urlopen", urlopen):
+        list(available_providers()[provider].chat_model(settings).stream(
+            [{"role": "user", "content": "hi"}]))
+    lean = model("providers_stream_request", provider=provider, setting=setting)
+    assert lean == ("streaming" if sent[0] else "plain")
+
+
 @mirrors("logic.credentials.CredentialStore.environment")
 @mirrors("logic.credentials.CredentialStore.resolve")
 @PSETTINGS

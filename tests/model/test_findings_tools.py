@@ -33,7 +33,7 @@ SRC = Path(__file__).resolve().parents[2] / "src"
 
 
 #: Where each finding is reported (an issue, or a private security advisory).
-REPORTS = {1: 'nitheesh-me/autose#57', 2: 'nitheesh-me/autose#58', 3: 'nitheesh-me/autose#59', 4: 'nitheesh-me/autose#59', 7: 'nitheesh-me/autose#71', 8: 'nitheesh-me/autose#72', 9: 'nitheesh-me/autose#73', 10: 'nitheesh-me/autose#74'}
+REPORTS = {1: 'nitheesh-me/autose#57', 2: 'nitheesh-me/autose#58', 3: 'nitheesh-me/autose#59', 4: 'nitheesh-me/autose#59', 7: 'nitheesh-me/autose#71', 8: 'nitheesh-me/autose#72', 9: 'nitheesh-me/autose#73', 10: 'nitheesh-me/autose#74', 11: 'nitheesh-me/autose#119', 12: 'nitheesh-me/autose#120', 13: 'nitheesh-me/autose#121'}
 # Tools-5 and Tools-6 are reported privately.
 
 
@@ -163,3 +163,99 @@ def test_a_moved_background_command_says_so(tmp_path):
         manager.stop_all()
     assert "Started in the background" in out
     assert "Ran in the workspace root" in out
+
+
+class _Execute(_Stage):
+    name = "execute"
+    requires_changes = True
+
+
+@finding(11)
+def test_a_denied_write_is_not_counted_as_a_change(tmp_path):
+    """CODE.requires-changes — `AutoSE.Tools.FailedWrite.denied_write_counts_as_change`.
+
+    With edits gated (`ApprovalPolicy.including_edits()`), Execute's only write is denied. The
+    stage changed no file, so before it answers it is told to make the changes.
+    """
+    from logic.common.approval import ApprovalPolicy
+
+    events = RecordingEventSink()
+    agent = _Execute(
+        model=ScriptedChatModel([calls(tool_call("write_file", path="a.py", content="x = 1\n")),
+                                 answer("done"), answer("done")]),
+        tools=catalog_subset("write_file"), workspace=Workspace.at(tmp_path), events=events,
+        approval_gate=RecordingApprovalGate(default=False),
+        approval_policy=ApprovalPolicy.including_edits(),
+    )
+    agent.run("go")
+    assert not (tmp_path / "a.py").exists()
+    assert [e.message for e in events.of_type("agent_nudged")] == [
+        "asked to make the changes; none were made"]
+
+
+@finding(12)
+def test_a_failed_write_is_not_refused_after_a_background_command_changed_its_file(tmp_path):
+    """DR-070.c8 — `AutoSE.Tools.FailedWrite.background_change_unseen`.
+
+    A background command (DR-062) is started, then an edit fails. While the model writes its
+    next reply the command rewrites the file, so the same edit would now succeed. The resend is
+    refused with "No file has changed since".
+    """
+    import os
+    from functools import partial
+
+    from logic.common.processes import ProcessManager
+    from logic.common.tools.shell import run_command
+
+    if not hasattr(os, "mkfifo"):
+        pytest.skip("needs a named pipe")
+    (tmp_path / "t.py").write_text("a = 0\n")
+    os.mkfifo(tmp_path / "go")
+    manager = ProcessManager()
+
+    class Model(ScriptedChatModel):
+        def _next(self, *args, **kwargs):
+            if len(self.requests) == 2:  # the background command finishes meanwhile
+                (tmp_path / "go").write_text("x\n")
+                manager.processes()[0].wait(timeout=10)
+            return super()._next(*args, **kwargs)
+
+    edit = calls(tool_call("edit_file", path="t.py", edits=[{"old_str": "a = 1", "new_str": "a = 2"}]))
+    background = calls(tool_call("run_command", command="read x < go; printf 'a = 1\\n' > t.py",
+                                 background=True))
+    model = Model([background, edit, edit, answer("done")])
+    agent = _Stage(model=model, tools=catalog_subset("edit_file", "run_command"),
+                   workspace=Workspace.at(tmp_path), events=RecordingEventSink(),
+                   approval_gate=AutoApproveGate(authorized_by="test"),
+                   tool_overrides={"run_command": partial(run_command, processes=manager)})
+    try:
+        agent.run("go")
+    finally:
+        manager.stop_all()
+    resent = [m["content"] for m in model.requests[3]["messages"] if m.get("role") == "tool"][-1]
+    assert "No file has changed since" not in resent
+    assert (tmp_path / "t.py").read_text() == "a = 2\n"
+
+
+@finding(13)
+@pytest.mark.parametrize("command", [{"command": "echo hi", "cwd": "nope"},
+                                     {"command": "cat /etc/hostname"}])
+def test_a_command_refused_by_its_own_checks_does_not_clear_the_failed_write_record(tmp_path, command):
+    """DR-070.c5 — `AutoSE.Tools.FailedWrite.refused_command_clears_record`.
+
+    `run_command` refuses a missing `cwd` and a path outside the workspace before running
+    anything. The record is still cleared, and the same failing edit runs a second time.
+    """
+    (tmp_path / "t.py").write_text("a\n")
+    bad = calls(tool_call("edit_file", path="t.py", edits=[{"old_str": "zzz", "new_str": "y"}]))
+    events = RecordingEventSink()
+    agent = _Stage(
+        model=ScriptedChatModel([bad, calls(tool_call("run_command", **command)), bad,
+                                 answer("done")]),
+        tools=catalog_subset("edit_file", "run_command"),
+        workspace=Workspace.at(tmp_path), events=events,
+        approval_gate=AutoApproveGate(authorized_by="test"),
+    )
+    agent.run("go")
+    runs = sum(1 for e in events.of_type("tool_called") if e.data.get("tool") == "edit_file")
+    assert runs == 1
