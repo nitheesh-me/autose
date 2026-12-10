@@ -919,7 +919,12 @@ function renderHeader() {
     { name: "auto", label: "Auto", title: "Pick a tier for each request" },
     ...tiers.map((tier) => ({ name: tier.name, label: humanize(tier.name), title: `${tier.name}: ${TIER_SHORT[tier.name] || tier.summary}` })),
   ];
-  const why = "The tier cannot change while this session works. Wait for its run, and any requests queued behind it, to finish, or open another session.";
+  // A queue that is not held starts its next request as this run ends
+  // (DR-042), so the switch stays locked until the queue has run too.
+  const queued = ((state.queue || []).length > 0) && !state.queue_held;
+  const why = queued
+    ? "The tier cannot change while this session works. Wait for its run and the requests queued behind it to finish, or open another session."
+    : "The tier cannot change while this session's run works. Wait for it to finish, or open another session.";
   setHtml(
     dom.tier,
     items
@@ -934,9 +939,6 @@ function renderHeader() {
   // No tier is named: a request can carry its own (DR-049), and the run's
   // tier is on its card, so the note says only that the switch waits.
   lockNote.hidden = !busy;
-  // A queue that is not held starts its next request as this run ends
-  // (DR-042), so the switch stays locked until the queue has run too.
-  const queued = ((state.queue || []).length > 0) && !state.queue_held;
   lockNote.textContent = busy
     ? (queued ? "The tier can change once this run and the queued requests end" : "The tier can change once this run ends")
     : "";
