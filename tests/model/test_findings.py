@@ -15,13 +15,20 @@ import pytest
 
 from logic.common.changes import ChangeJournal
 from logic.common.context import ContextBudget
+from logic.common.events import RecordingEventSink
 from logic.common.tools.editing import edit_file
 from logic.common.workspace import Workspace
 from logic.errors import ProviderContextLengthError
 from logic.inference.ollama_chat import OllamaChatModel
+from logic.inference.types import CompletionResult, Usage
 from logic.persistence import FileSessionStore
 from logic.requirements import Requirement, RequirementsFormatError, require_same_ids
+from logic.tiers import CRAFT
+from logic.workflows import WorkflowRequest
+from logic.workflows.staged import StagedWorkflow
+from logic.workflows.stages import EXECUTE, PLAN, VALIDATE
 from logic.workflows.verdict import derive_verdict
+from tests.support.fakes import RecordingApprovalGate, ScriptedChatModel
 
 
 def finding(issue: str):
@@ -52,6 +59,35 @@ def test_missing_stage_goes_to_earliest():
     verdict = derive_verdict("VERDICT: FAIL design — rethink it", LEDGER,
                              available_targets=("plan", "execute"))
     assert verdict.target == "plan"
+
+
+@finding("#7")
+def test_explicit_fail_keeps_its_reason_in_the_recheck(tmp_path):
+    """DR-068.c2 — `AutoSE.Staged.explicit_fail_rerouted_to_validate`."""
+    def answer(text: str) -> CompletionResult:
+        return CompletionResult(content=text, finish_reason="stop",
+                                usage=Usage(prompt_tokens=1, completion_tokens=1))
+
+    script = [
+        "The plan.\n\n## REQUIREMENTS STATUS\n- R1 [Not Started] — parse\n- R2 [Not Started] — empty",
+        "Did it.\n\n## REQUIREMENTS STATUS\n- R1 [Implemented] — parse — Evidence: a.py\n"
+        "- R2 [Implemented] — empty — Evidence: a.py",
+        "Checked.\n\n## REQUIREMENTS STATUS\n- R1 [Verified] — parse — Evidence: ran it\n"
+        "- R2 [Unverified] — empty — Evidence: no check ran\n\n"
+        "VERDICT: FAIL execute — returns None on empty input",
+        "Checked.\n\n## REQUIREMENTS STATUS\n- R1 [Verified] — parse — Evidence: ran it\n"
+        "- R2 [Verified] — empty — Evidence: ran it\n\nVERDICT: PASS",
+    ]
+    model = ScriptedChatModel([answer(text) for text in script])
+    events = RecordingEventSink()
+    request = WorkflowRequest(prompt="parse it", workspace=Workspace.at(tmp_path), model=model,
+                              events=events, approval_gate=RecordingApprovalGate(default=True))
+    StagedWorkflow(CRAFT, (PLAN, EXECUTE, VALIDATE)).run(request)
+    # The pass that checked nothing is run again, and that pass is told the defect it named.
+    recheck = events.of_type("loopback")[0].data
+    assert recheck["target"] == VALIDATE
+    assert "returns None on empty input" in recheck["feedback"]
+    assert "returns None on empty input" in str(model.requests[-1]["messages"])
 
 
 @finding("#6")
