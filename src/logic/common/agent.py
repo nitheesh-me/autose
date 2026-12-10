@@ -623,6 +623,9 @@ class BaseAgent:
                     stage=self.name,
                     round=round_number,
                     attempt=malformed_calls,
+                    # In words for the person; empty when the runtime's own
+                    # error is all there is (#110).
+                    reason=exc.reason,
                 )
                 continue
             usage = _add_usage(usage, completion.usage)
