@@ -10,6 +10,13 @@ so they have no Lean witness.
 
 ## Dashboard-2: a running session's tier can be changed
 
+**Fixed by nitheesh-me/autose#31.** `request_tier` now calls `_require_idle` before anything
+else, so a working session's tier, Auto included, is refused with 409 like its model and history;
+another session's tier still changes. The dashboard's tier switch, already disabled while the
+session runs, now looks disabled and says why. Lean proves DR-031.c5
+(`AutoSE.Dashboard.Desk.busy_session_refuses_changes`); the old witness is now
+`tier_changed_while_running_before_fix`, over `requestTierBeforeFix`. The record below is as found.
+
 - **Claim:** DR-031.c5, "Refused for that session only: a second prompt into it (409 …), and
   changing its tier, model, or history while it works."
 - **Code:** `src/gui/bridge.py:1890` (`request_tier`) never calls `_require_idle`.

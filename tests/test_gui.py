@@ -496,6 +496,42 @@ def test_a_second_prompt_into_the_same_session_is_still_refused(scripted, tmp_pa
         hold.set()
 
 
+def test_a_working_session_s_tier_is_left_alone_until_its_run_ends(
+    scripted, tmp_path
+):
+    """DR-031 (#31): the tier, Auto included, is refused like the model and history.
+
+    The worker reads and ratchets the tier as its turn starts, so a change
+    from the HTTP thread would land at a moment nobody chose. Another
+    session's tier is still free to change, and this one's is once it is idle.
+    """
+    hold = threading.Event()
+    slow = _Gated([answer("done")], gate=hold)
+    scripted["factory"] = _handing_out(slow, _Gated([]))
+    bridge = SessionBridge(_config(tmp_path), default_tier="spark")
+    subscriber = bridge.subscribe()
+    working = bridge.submit("hold on")["session"]
+    assert slow.entered.wait(5.0)
+    try:
+        for choice in ("craft", "auto", "spark"):
+            with pytest.raises(BridgeError) as raised:
+                bridge.request_tier(choice, session_id=working)
+            assert raised.value.status == 409
+            assert "wait for this session's run to finish" in str(raised.value)
+        entry = next(e for e in bridge.snapshot()["open"] if e["session_id"] == working)
+        assert (entry["tier"], entry["auto_classify"]) == ("spark", False)
+
+        other = bridge.new_session()["focus"]
+        changed = bridge.request_tier("craft", session_id=other)
+        assert (changed["tier"], changed["focus"]) == ("craft", other)
+    finally:
+        hold.set()
+    _drain(subscriber, "turn", session=working)
+    after = bridge.request_tier("craft", session_id=working)
+    entry = next(e for e in after["open"] if e["session_id"] == working)
+    assert entry["tier"] == "craft"
+
+
 def test_switching_and_reading_sessions_is_never_refused_mid_run(scripted, tmp_path):
     hold = threading.Event()
     slow = _Gated([answer("done")], gate=hold)
@@ -778,6 +814,30 @@ def test_the_page_and_its_state_are_served(served):
         page = response.read().decode()
     assert "<title>AutoSE</title>" in page
     assert response.headers["Content-Security-Policy"]
+
+
+def test_the_tier_endpoint_answers_409_while_the_session_works(scripted, tmp_path):
+    """#31 over HTTP: ``POST /api/tier`` mid-run is refused with the reason."""
+    hold = threading.Event()
+    slow = _Gated([answer("done")], gate=hold)
+    scripted["model"] = slow
+    bridge = SessionBridge(_config(tmp_path), default_tier="spark")
+    dashboard = create_dashboard(bridge, host="127.0.0.1", port=0, token="test-token-1234")
+    thread = threading.Thread(target=dashboard.serve_forever, daemon=True)
+    thread.start()
+    try:
+        working = bridge.submit("hold on")["session"]
+        assert slow.entered.wait(5.0)
+        status, payload = _request(
+            dashboard, "/api/tier", body={"tier": "craft", "session": working}
+        )
+        assert status == 409
+        assert "wait for this session's run to finish" in payload["error"]
+        assert _request(dashboard, "/api/state")[1]["tier"] == "spark"
+    finally:
+        hold.set()
+        dashboard.stop()
+        dashboard.server_close()
 
 
 def test_without_the_token_nothing_is_reachable(served):

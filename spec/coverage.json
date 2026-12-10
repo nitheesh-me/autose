@@ -4,8 +4,8 @@
     "in_scope": 544,
     "by_status": {
       "out-of-scope": 89,
-      "proved": 458,
-      "refuted": 65,
+      "proved": 459,
+      "refuted": 64,
       "unmodelled": 21
     },
     "settled_pct": 96.1,
@@ -206,8 +206,7 @@
       "out-of-scope": 1
     },
     "DR-031": {
-      "proved": 11,
-      "refuted": 1
+      "proved": 12
     },
     "DR-032": {
       "out-of-scope": 4,
@@ -3808,7 +3807,7 @@
       "id": "DR-031.c5",
       "dr": "DR-031",
       "kind": "safety",
-      "status": "refuted",
+      "status": "proved",
       "quote": "**Refused for that session only:** a second prompt into it (409 — the `Session` race the old flag was really protecting against), and changing its tier, model, or history while it works.",
       "python": [
         "gui.bridge.SessionBridge._require_idle",
@@ -3817,13 +3816,10 @@
         "gui.bridge.SessionBridge.select_model",
         "gui.bridge.SessionBridge.clear_history"
       ],
-      "proved_by": [],
-      "refuted_by": [
-        {
-          "decl": "AutoSE.Dashboard.Desk.tier_changes_while_running",
-          "issue": 31
-        }
+      "proved_by": [
+        "AutoSE.Dashboard.Desk.busy_session_refuses_changes"
       ],
+      "refuted_by": [],
       "reason": ""
     },
     {

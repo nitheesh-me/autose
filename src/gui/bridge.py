@@ -1967,9 +1967,16 @@ class SessionBridge:
     def request_tier(
         self, tier: str, *, session_id: str | None = None
     ) -> dict[str, Any]:
-        """Use the tier the person picked, up or down (DR-049)."""
+        """Use the tier the person picked, up or down (DR-049).
+
+        Refused while this session's run works (DR-031, #31): the worker
+        reads and ratchets the tier as the turn starts, so a change from
+        here would land at a moment nobody chose. Switching to Auto is a
+        tier change too.
+        """
         with self._lock:
             live = self._target(session_id)
+            self._require_idle(live)
             if tier == "auto":
                 live.session.auto_classify = True
                 return self._broadcast_state()

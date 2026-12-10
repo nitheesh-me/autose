@@ -910,19 +910,30 @@ function renderHeader() {
   const tiers = state.tiers || [];
   const chosen = state.auto_classify ? "auto" : state.tier;
   // The tier as a switch: Auto, then each tier, with what it does on hover.
-  const locked = !state.ready || state.running;
+  // DR-031 (#31): a working session's tier is refused, so while it runs the
+  // switch is locked, looks it, and says why instead of what each tier does.
+  const busy = Boolean(state.ready && state.running);
+  const locked = !state.ready || busy;
+  const items = [
+    { name: "auto", label: "Auto", title: "Pick a tier for each request" },
+    ...tiers.map((tier) => ({ name: tier.name, label: humanize(tier.name), title: `${tier.name}: ${TIER_SHORT[tier.name] || tier.summary}` })),
+  ];
+  const why = "The tier cannot change while this session's run works. Wait for it to finish, or open another session.";
   setHtml(
     dom.tier,
-    [
-      { name: "auto", label: "Auto", title: "Pick a tier for each request" },
-      ...tiers.map((tier) => ({ name: tier.name, label: humanize(tier.name), title: `${tier.name}: ${TIER_SHORT[tier.name] || tier.summary}` })),
-    ]
+    items
       .map(
         (item) =>
-          `<button type="button" data-tier="${escapeHtml(item.name)}" aria-pressed="${item.name === chosen}" title="${escapeHtml(item.title)}"${locked ? " disabled" : ""}>${tierIconMarkup(item.name, 15)}${escapeHtml(item.label)}</button>`
+          `<button type="button" data-tier="${escapeHtml(item.name)}" aria-pressed="${item.name === chosen}" title="${escapeHtml(busy ? why : item.title)}"${locked ? " disabled" : ""}>${tierIconMarkup(item.name, 15)}${escapeHtml(item.label)}</button>`
       )
       .join("")
   );
+  dom.tier.classList.toggle("busy", busy);
+  const lockNote = el("tier-lock");
+  const kept = (items.find((item) => item.name === chosen) || {}).label || "";
+  lockNote.hidden = !busy;
+  lockNote.textContent = busy ? `Tier stays ${kept} until this run ends` : "";
+  lockNote.title = busy ? why : "";
 
   // DR-036: every usable provider's models, grouped, once /api/providers has
   // answered; until then the focused session's own provider's list.
