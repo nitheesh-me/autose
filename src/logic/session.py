@@ -30,7 +30,13 @@ from .common.approval import (
     DenyingApprovalGate,
 )
 from .common.cancel import CancelToken
-from .common.changes import CHANGED_SINCE, ChangeJournal, FileChange, RevertReport
+from .common.changes import (
+    CHANGED_SINCE,
+    ChangeJournal,
+    FileChange,
+    RevertReport,
+    never_restorable,
+)
 from .common.context import MIN_USABLE_CONTEXT_TOKENS
 from .common.events import CompositeEventSink, Event, EventSink, NullEventSink
 from .common.memory import SessionMemory
@@ -72,6 +78,8 @@ from .saved_allowances import AllowanceFile
 from .tiers import SPARK, TIER_SPECS, normalise_tier, ratchet
 from .tuning import Tuning
 from .workflows import (
+    TERMINAL_REVIEW_CHANGES,
+    ReviewChanges,
     UnavailableTierError,
     WorkflowOutcome,
     WorkflowRequest,
@@ -469,6 +477,9 @@ class Session:
         self._model_info = model_info
         #: Asked to approve the plan before Execute (DR-045); ``None`` skips it.
         self._plan_review: PlanReviewGate | None = None
+        #: How a stop says to review or revert the files it changed, in the
+        #: driving Adapter's words (DR-045, #105).
+        self._review_changes: ReviewChanges = TERMINAL_REVIEW_CHANGES
         #: A window the user picked this session (DR-035), kept across a
         #: model switch; ``None`` lets each model get the chosen default.
         self._chosen_window: int | None = None
@@ -849,9 +860,15 @@ class Session:
 
     @property
     def last_changes(self) -> tuple[FileChange, ...]:
-        """What the most recent turn that changed anything actually wrote."""
-        turn = self._last_changing_turn()
-        return turn.changes if turn is not None else ()
+        """What the turn ``/undo`` would revert still holds: the most recent
+        turn with a change undo could put back, else the most recent that wrote."""
+        index = self._turn_to_undo()
+        return self._turns[index].changes if index is not None else ()
+
+    @property
+    def undo_turn(self) -> int | None:
+        """The run ``/undo`` would revert, as an index into the history (#102)."""
+        return self._turn_to_undo()
 
     @property
     def implemented_tiers(self) -> tuple[str, ...]:
@@ -1198,6 +1215,18 @@ class Session:
         """
         self._plan_review = gate
 
+    def review_changes_with(self, words: ReviewChanges) -> None:
+        """Have a later stop say *words* about the files it changed (DR-045).
+
+        A stopped run names the files it already changed and how to review or
+        revert them. The default is the terminal's `/diff` and `/undo`; an
+        Adapter without them (the dashboard) names its own controls, and an
+        empty string says nothing past the file list (#105). *words* may be a
+        function of the stopped run's recorded changes, so the dashboard names
+        only the controls it shows for that run (#102).
+        """
+        self._review_changes = words
+
     @property
     def reviews_plans(self) -> bool:
         return self._plan_review is not None
@@ -1258,21 +1287,41 @@ class Session:
         ``None`` means there is nothing to undo. Otherwise the report names
         what was restored and — importantly — what was deliberately left
         alone because it had changed since AutoSE wrote it.
+
+        A newer turn whose every change undo can never put back is passed
+        over, and named in the report's ``passed_over`` (#102): otherwise it
+        would stay "the last turn that wrote" for good, and no earlier turn
+        could be undone. A file such a turn also changed is left alone, with
+        a reason naming it, since putting it back would throw that change away.
         """
-        turn = self._last_changing_turn()
-        if turn is None:
+        index = self._turn_to_undo()
+        if index is None:
             return None
-        journal = ChangeJournal.from_changes(self._workspace, turn.changes)
-        report = journal.revert()
+        turn = self._turns[index]
+        blocked = tuple(
+            (change.path, reason)
+            for change in reversed(turn.changes)
+            if (reason := self._later_reason(index, change.path)) is not None
+        )
+        held = {path for path, _ in blocked}
+        journal = ChangeJournal.from_changes(
+            self._workspace,
+            tuple(change for change in turn.changes if change.path not in held),
+        )
+        reverted_report = journal.revert()
+        report = RevertReport(
+            restored=reverted_report.restored,
+            skipped=reverted_report.skipped + blocked,
+            passed_over=self._passed_over(index),
+            turn=index,
+        )
         # The turn's record is replaced by what survives, so a second undo
         # retries only what the first one could not restore rather than
         # re-reverting files already put back.
         restored = set(report.restored)
         remaining = tuple(change for change in turn.changes if change.path not in restored)
         reverted = tuple(change for change in turn.changes if change.path in restored)
-        self._turns[self._turns.index(turn)] = replace(
-            turn, changes=remaining, undone=turn.undone + reverted
-        )
+        self._turns[index] = replace(turn, changes=remaining, undone=turn.undone + reverted)
         self._emit(
             "changes_reverted",
             f"restored {len(report.restored)} file(s)",
@@ -1290,7 +1339,9 @@ class Session:
         wrote, so a later run's edit or the person's own is never overwritten.
         A later run whose record still holds a change to the file comes
         first, even if the bytes match again: the refusal names that run,
-        since undoing its change first is what makes this one possible.
+        since undoing its change first is what makes this one possible. When
+        a later run's change to it can never be undone, the refusal says so
+        instead, rather than ask for a step that cannot succeed (#102).
 
         Raises ``LookupError`` when there is no such run or it never wrote
         *path*. A file that cannot be put back — already undone, changed
@@ -1309,11 +1360,9 @@ class Session:
         # when the bytes happen to match this run's again (it wrote them back
         # after an earlier run undid them): putting the file back then would
         # throw that run's change away while its record still claimed it.
-        later = self._later_change(turn, path)
+        later = self._later_reason(turn, path)
         if later is not None:
-            number = later + 1
-            reason = f"run {number} changed it afterwards; undo run {number}'s change to it first"
-            return RevertReport(skipped=((path, reason),))
+            return RevertReport(skipped=((path, later),))
         report = ChangeJournal.from_changes(self._workspace, (change,)).revert()
         if not report.restored:
             reason = report.skipped[0][1] if report.skipped else CHANGED_SINCE
@@ -1346,9 +1395,66 @@ class Session:
             None,
         )
 
-    def _last_changing_turn(self) -> Turn | None:
+    def _blocker(self, turn: int, path: str) -> tuple[int, str] | None:
+        """The newest run after *turn* whose change to *path* undo can never
+        put back, and why; ``None`` when there is none (#102)."""
+        for index in range(len(self._turns) - 1, turn, -1):
+            change = next(
+                (item for item in self._turns[index].changes if item.path == path), None
+            )
+            if change is not None and (why := never_restorable(change)) is not None:
+                return index, why
+        return None
+
+    def _later_reason(self, turn: int, path: str) -> str | None:
+        """Why a later run's change to *path* keeps run *turn*'s from being
+        put back, or ``None`` when no later run holds one (DR-061).
+
+        The advice to undo the later change first is given only when every
+        later change to the file could be undone; otherwise the reason names
+        the one that never can be (#102).
+        """
+        blocker = self._blocker(turn, path)
+        if blocker is not None:
+            number, why = blocker[0] + 1, blocker[1]
+            return f"run {number} changed it afterwards, and that change cannot be undone: {why}"
+        later = self._later_change(turn, path)
+        if later is None:
+            return None
+        number = later + 1
+        return f"run {number} changed it afterwards; undo run {number}'s change to it first"
+
+    def _turn_to_undo(self) -> int | None:
+        """The run ``/undo`` reverts: the newest that still holds a change undo
+        could put back, passing over newer runs whose changes never can be
+        (DR-024, #102). A change can be put back when its content is held and
+        clean and no later run holds a change to the file that never can be.
+        When no run holds such a change, the newest run that still holds any,
+        so ``/undo`` says why each file stays."""
+        # Files a newer run holds a change to that undo can never put back.
+        stuck: set[str] = set()
+        for index in range(len(self._turns) - 1, -1, -1):
+            changes = self._turns[index].changes
+            if any(never_restorable(c) is None and c.path not in stuck for c in changes):
+                return index
+            stuck.update(c.path for c in changes if never_restorable(c) is not None)
         return next(
-            (turn for turn in reversed(self._turns) if turn.changes), None
+            (index for index in range(len(self._turns) - 1, -1, -1) if self._turns[index].changes),
+            None,
+        )
+
+    def _passed_over(self, turn: int) -> tuple[tuple[str, str], ...]:
+        """Each file of a run after *turn* that still holds a change, with why
+        undo can never put it back; the whole-run undo of *turn* passed these
+        runs over (#102)."""
+        return tuple(
+            (
+                change.path,
+                f"run {index + 1}'s change to it cannot be undone: "
+                + (never_restorable(change) or self._later_reason(index, change.path) or ""),
+            )
+            for index in range(len(self._turns) - 1, turn, -1)
+            for change in self._turns[index].changes
         )
 
     def classify(self, prompt: str) -> Classification:
@@ -1447,6 +1553,7 @@ class Session:
             prompt_overrides=self._prompt_overrides or {},
             plan_review=self._plan_review,
             processes=self._processes,
+            review_changes=self._review_changes,
         )
         self._emit("turn_started", prompt, tier=tier, prompt_text=prompt)
         # What this run sends to the background is listed as started by it,

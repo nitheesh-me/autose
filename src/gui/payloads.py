@@ -134,6 +134,10 @@ def revert_payload(report: RevertReport) -> dict[str, Any]:
     return {
         "restored": list(report.restored),
         "skipped": [{"path": path, "reason": reason} for path, reason in report.skipped],
+        "passed_over": [
+            {"path": path, "reason": reason} for path, reason in report.passed_over
+        ],
+        "turn": report.turn,
         "complete": report.complete,
         "empty": report.empty,
     }

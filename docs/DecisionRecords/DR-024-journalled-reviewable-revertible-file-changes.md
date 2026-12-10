@@ -3,7 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-08-30
 - **Decision owners:** AutoSE maintainers
-- **Scope:** `src/logic/common/changes.py`, the mutating tool handlers, `Session`, and every Adapter. **Extends DR-012, uses DR-008's instrumentation seam.** **Amended 2026-12-02: a file changed by something else between two of a run's writes is shown but not undone (#14). Amended 2026-12-07: a run that fails part-way is recorded too (#9).**
+- **Scope:** `src/logic/common/changes.py`, the mutating tool handlers, `Session`, and every Adapter. **Extends DR-012, uses DR-008's instrumentation seam.** **Amended 2026-12-02: a file changed by something else between two of a run's writes is shown but not undone (#14). Amended 2026-12-07: a run that fails part-way is recorded too (#9). Amended 2026-12-08: `/undo` passes over a turn whose changes it can never put back (#102).**
 
 ## Context
 
@@ -105,6 +105,8 @@ only those.
 
 **Amended (2026-12-02):** The same check runs while the run is recorded. If a file tool finds a file no longer holding what the journal last recorded for it, something else changed it in between, and undo skips that file and says why, since putting back what it said when the turn started would also discard that change. The change is still shown as a diff.
 
+**Amended (2026-12-08, #102):** A change undo can never put back stays on its run's record: one too large to keep, one past the file cap, or one changed outside the file tools during its run. A turn holding only such changes no longer counts as the last turn that wrote, or it would stay the one `/undo` picks for good and no earlier turn could be undone. `/undo` reverts the most recent turn that still holds a change it could put back, and passes over the newer turns that hold only changes it never can, naming their files and why. A change also never can be put back when a newer turn holds such a change to the same file. A file a passed-over turn also changed is left alone, with a reason naming that turn, since putting it back would throw that turn's change away. When no turn holds a change undo could put back, `/undo` reverts the most recent turn that still holds any change, as before, and says why each file stays. It still never passes over a turn it could undo, so it is not a general history.
+
 ### The journal is per turn, and the change record travels on the turn
 
 `Session` creates one journal per prompt and carries the resulting
@@ -156,7 +158,8 @@ by passing `note_file_changed` as an observer alongside the journal.
   long session touching many large files costs real memory. Bounded, but a
   real cost that did not exist before.
 - Undo is not a general history: it reverts the most recent turn that wrote,
-  not an arbitrary point.
+  not an arbitrary point. (Amended 2026-12-08, #102: a turn whose changes undo can
+  never put back is passed over; see "Undo verifies before it writes".)
 - An approved shell command can change files that `/undo` will not put back.
   The interface says so; it does not record those files.
 - Adding `path` to the approval summary keys means an approval-required call
