@@ -1,11 +1,11 @@
 {
   "summary": {
-    "claims": 638,
-    "in_scope": 548,
+    "claims": 641,
+    "in_scope": 551,
     "by_status": {
       "out-of-scope": 90,
-      "proved": 463,
-      "refuted": 64,
+      "proved": 467,
+      "refuted": 63,
       "unmodelled": 21
     },
     "settled_pct": 96.2,
@@ -78,9 +78,9 @@
     ],
     "functions_in_modelled_modules": 614,
     "functions_mirrored": 244,
-    "mirrors_diff_tested": 263,
-    "mirrors_total": 448,
-    "lean_theorems": 522,
+    "mirrors_diff_tested": 265,
+    "mirrors_total": 450,
+    "lean_theorems": 525,
     "sorry_free": true
   },
   "by_dr": {
@@ -393,8 +393,8 @@
       "proved": 9
     },
     "DR-084": {
-      "refuted": 3,
-      "proved": 5,
+      "refuted": 2,
+      "proved": 9,
       "unmodelled": 1,
       "out-of-scope": 3
     },
@@ -9756,20 +9756,18 @@
       "id": "DR-084.c2",
       "dr": "DR-084",
       "kind": "bound",
-      "status": "refuted",
+      "status": "proved",
       "quote": "A streamed reply that keeps repeating itself is stopped.",
       "python": [
         "logic.inference.openai_compatible.OpenAICompatibleChatModel.stream",
-        "logic.inference.openai_compatible._StreamAccumulator.repeating",
-        "logic.inference.ollama_chat.OllamaChatModel.stream"
+        "logic.inference.ollama_chat.OllamaChatModel.stream",
+        "logic.inference.openai_compatible._RepetitionCheck.repeating",
+        "logic.inference.openai_compatible._stop_if_repeating"
       ],
-      "proved_by": [],
-      "refuted_by": [
-        {
-          "decl": "AutoSE.SmallModels.ollama_stream_not_checked",
-          "issue": 69
-        }
+      "proved_by": [
+        "AutoSE.SmallModels.every_stream_checks_repetition"
       ],
+      "refuted_by": [],
       "reason": ""
     },
     {
@@ -9779,8 +9777,10 @@
       "status": "proved",
       "quote": "Once the latest 1,500 characters of text and tool arguments compress below 12% of their size, the stream raises a malformed-call error",
       "python": [
-        "logic.inference.openai_compatible._StreamAccumulator.repeating",
-        "logic.inference.openai_compatible.OpenAICompatibleChatModel.stream"
+        "logic.inference.openai_compatible._RepetitionCheck.repeating",
+        "logic.inference.openai_compatible._stop_if_repeating",
+        "logic.inference.openai_compatible.OpenAICompatibleChatModel.stream",
+        "logic.inference.ollama_chat.OllamaChatModel.stream"
       ],
       "proved_by": [
         "AutoSE.SmallModels.repeating_window_stops"
@@ -9917,6 +9917,58 @@
       "proved_by": [],
       "refuted_by": [],
       "reason": "A measurement on the Pro edition's runs, not a property of the code."
+    },
+    {
+      "id": "DR-084.c13",
+      "dr": "DR-084",
+      "kind": "bound",
+      "status": "proved",
+      "quote": "Ollama's own reader now runs the same check.",
+      "python": [
+        "logic.inference.ollama_chat.OllamaChatModel.stream",
+        "logic.inference.ollama_chat._NativeAccumulator._written_parts",
+        "logic.inference.openai_compatible._RepetitionCheck.repeating",
+        "logic.inference.openai_compatible._stop_if_repeating"
+      ],
+      "proved_by": [
+        "AutoSE.SmallModels.ollama_runs_the_same_check"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-084.c14",
+      "dr": "DR-084",
+      "kind": "bound",
+      "status": "proved",
+      "quote": "A tool call Ollama sends whole is counted by its arguments' JSON text.",
+      "python": [
+        "logic.inference.ollama_chat._NativeAccumulator._written_parts",
+        "logic.inference.types.ToolCall.from_payload"
+      ],
+      "proved_by": [
+        "AutoSE.SmallModels.ollama_tool_arguments_counted_as_json"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-084.c15",
+      "dr": "DR-084",
+      "kind": "bound",
+      "status": "proved",
+      "quote": "Both readers now share one check (`_RepetitionCheck` and `_stop_if_repeating` in `openai_compatible.py`).",
+      "python": [
+        "logic.inference.openai_compatible._RepetitionCheck",
+        "logic.inference.openai_compatible._stop_if_repeating",
+        "logic.inference.openai_compatible.OpenAICompatibleChatModel.stream",
+        "logic.inference.ollama_chat.OllamaChatModel.stream"
+      ],
+      "proved_by": [
+        "AutoSE.SmallModels.readers_share_one_check"
+      ],
+      "refuted_by": [],
+      "reason": ""
     },
     {
       "id": "DR-085.c1",
@@ -12705,7 +12757,8 @@
       "python": "logic.inference.ollama_chat.OllamaChatModel.stream",
       "status": "mirrored+diff-tested",
       "lean": [
-        "AutoSE.Providers.StreamSetting.ollamaRequest"
+        "AutoSE.Providers.StreamSetting.ollamaRequest",
+        "AutoSE.SmallModels.stopsAt"
       ]
     },
     {
@@ -12779,6 +12832,13 @@
       ]
     },
     {
+      "python": "logic.inference.openai_compatible._RepetitionCheck.repeating",
+      "status": "mirrored+diff-tested",
+      "lean": [
+        "AutoSE.SmallModels.repeating"
+      ]
+    },
+    {
       "python": "logic.inference.openai_compatible._StreamAccumulator.absorb",
       "status": "mirrored+diff-tested",
       "lean": [
@@ -12790,13 +12850,6 @@
       "status": "mirrored+diff-tested",
       "lean": [
         "AutoSE.AgentLoop.finishCalls"
-      ]
-    },
-    {
-      "python": "logic.inference.openai_compatible._StreamAccumulator.repeating",
-      "status": "mirrored+diff-tested",
-      "lean": [
-        "AutoSE.SmallModels.repeating"
       ]
     },
     {
@@ -14987,6 +15040,13 @@
       "status": "mirrored+diff-tested"
     },
     {
+      "python": "logic.inference.ollama_chat._NativeAccumulator._written_parts",
+      "lean": [
+        "AutoSE.SmallModels.nativeArgFacts"
+      ],
+      "status": "mirrored+diff-tested"
+    },
+    {
       "python": "logic.inference.ollama_chat._raise_for_error_text",
       "lean": [
         "AutoSE.Retry.classifyOllama"
@@ -15088,6 +15148,13 @@
       "python": "logic.inference.openai_compatible._reasoning_of",
       "lean": [
         "AutoSE.AgentLoop.reasoningOf"
+      ],
+      "status": "mirrored+diff-tested"
+    },
+    {
+      "python": "logic.inference.openai_compatible._stop_if_repeating",
+      "lean": [
+        "AutoSE.SmallModels.stopsAt"
       ],
       "status": "mirrored+diff-tested"
     },
