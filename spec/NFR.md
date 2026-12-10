@@ -107,9 +107,9 @@ They are mentioned only where a source we did read refers to them.
   algorithms are on paper, not a mechanised cost proof.
 - [19] Yulu Pan, lean-regex, and the ITP 2025 talk "Verifying a real-world regex implementation". <https://pandaman64.github.io/lean-regex/Regex.html>, <https://icetcs.github.io/frocos-itp-tableaux25/slides/itp/lean2-pan.pdf>.
   A Lean 4 regex engine proved correct (it uses Batteries). The slides say its linear-time bound
-  "is not formally verified". Zhuchko, Veanes and Ebner (CPP 2024, <https://www.microsoft.com/en-us/research/?p=1115526>)
-  likewise prove a derivative-based matcher correct, with no cost bound. We found no mechanised
-  regex cost bound in Lean.
+  "is not formally verified". Zhuchko, Veanes and Ebner (CPP 2024,
+  <https://www.microsoft.com/en-us/research/?p=1115526>) likewise prove a derivative-based
+  matcher correct, with no cost bound. We found no mechanised regex cost bound in Lean.
 - [20] Python 3.11, What's New: atomic groups `(?>…)` and possessive quantifiers. <https://docs.python.org/3/whatsnew/3.11.html>.
   These are another way to stop the engine giving characters back.
 
@@ -167,8 +167,8 @@ can be checked:
 
 Claim statuses are as of this branch. Security is named as a category only.
 
-**Time behaviour.** Every time claim is proved over clock values that are inputs. None bounds
-the total time a run takes.
+**Time behaviour.** Every time claim that is modelled is stated over clock values that are
+inputs. None bounds the total time a run takes.
 
 | Source | Sentence | Claim | S/I | Check |
 |---|---|---|---|---|
@@ -305,11 +305,11 @@ the code holds. `scripts/trace.py` did not check kinds at all, so the change is 
 **Every cost claim comes with a timing test.** For each `cost` claim there is a test in
 `tests/test_nfr_timing.py` that times the real code, including on the inputs that break the old
 version. Its budget is the larger of 0.5 s and 200 times a baseline measured in the same run (one
-linear `re` pass over the same text). On the machines tried so far, 200 baselines come to 14 to
-54 ms, so in practice the budget is the 0.5 s floor; the scaling only starts to matter on a machine
-about ten times slower. The new scan takes about 10 ms or less on those inputs and the old one 8 to
-10 s, so the test fails when the growth goes from linear to quadratic, and has a wide margin
-otherwise.
+linear `re` pass over the same text), capped at 30 s. On the machines tried so far, 200 baselines
+come to 14 to 54 ms, so in practice the budget is the 0.5 s floor; the scaling only starts to
+matter on a machine about ten times slower. The new scan takes about 10 ms or less on those inputs
+and the old one 8 to 10 s or more, so the test fails when the growth goes from linear to
+quadratic, and has a wide margin otherwise.
 
 ## 4. The prototype
 
