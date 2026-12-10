@@ -998,7 +998,9 @@ def _track_commands(agent: StageAgent, memory: RequestMemory) -> None:
         return
 
     def wrap(handler: Callable[..., str]) -> Callable[..., str]:
-        def recording(command: str = "", *args: object, **kwargs: object) -> str:
+        # No default for `command`, as for `_reading_shell`: a call without one
+        # fails to bind and counts as started nothing (#121).
+        def recording(command: str, *args: object, **kwargs: object) -> str:
             result = handler(command, *args, **kwargs)
             if isinstance(result, str) and _FINISHED.search(result):
                 memory.note_command(command, result)
