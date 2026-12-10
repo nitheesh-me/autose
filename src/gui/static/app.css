@@ -2034,7 +2034,7 @@ select {
 }
 
 /* While the session runs the other tiers are not on offer (DR-031, #31):
- * faded, so the switch does not look pressable, with the reason beside Stop. */
+ * faded, so the switch does not look pressable, with the reason beside Queue. */
 .tier-switch.busy button:disabled:not([aria-pressed="true"]) {
   opacity: 0.45;
 }

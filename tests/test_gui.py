@@ -583,7 +583,12 @@ def test_a_working_session_s_tier_is_left_alone_until_its_run_ends(
         assert (changed["tier"], changed["focus"]) == ("craft", other)
     finally:
         hold.set()
-    _drain(subscriber, "turn", session=working)
+    # The run is over once its session publishes busy: false, not at its
+    # `turn` frame, which comes before the worker marks it idle.
+    ended = _drain(subscriber, "busy", session=working)
+    if ended["running"]:
+        ended = _drain(subscriber, "busy", session=working)
+    assert ended["running"] is False
     after = bridge.request_tier("craft", session_id=working)
     entry = next(e for e in after["open"] if e["session_id"] == working)
     assert entry["tier"] == "craft"
