@@ -66,3 +66,11 @@ kind = "bound"
 scope = "model"
 reason = ""
 python = ["gui.bridge._Live.record"]
+
+[[claim]]
+id = "DR-033.c9"
+quote = "A reload, a second tab, or switching to a session mid-run shows the stages"
+kind = "ux"
+scope = "model"
+reason = ""
+python = ["gui.bridge._Live.record"]

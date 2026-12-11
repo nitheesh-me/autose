@@ -163,6 +163,25 @@ Found while reviewing #114. Lean: `AutoSE.Context.Advice.below_minimum_labelled_
 - **Severity** low. **Security** no.
 - **Fix** a note of its own for a window below `min_usable`.
 
+## Context-6: the CTX panel judges against a different floor from the one the session refuses at, #180
+
+Found while reviewing #174 (#122). Lean: `AutoSE.Context.Facts.shown_verdict_ignores_configured_floor`.
+
+- **Claim** CODE.advice-floor (added), `advise_context`'s docstring: "``min_usable`` is the floor
+  below which the session refuses to run (``tuning.context.min_usable_context_tokens``), passed in
+  so the advice and the refusal can never disagree about where it is."
+- **Code** `_context_payload` (`src/gui/bridge.py`), `--doctor` (`_context_advisories`) and the
+  terminal's warnings (`_capability_warnings`) pass the constant `MIN_USABLE_CONTEXT_TOKENS`.
+  `Session._require_usable_context` and `Session.set_context_window` use the configured floor.
+- **Trigger** `tuning.context.min_usable_context_tokens` set to anything but 8,192. Above it, a
+  window the panel calls fine is refused, and the panel offers windows `set_context_window`
+  refuses. At `-1`, the panel says a window is too small that runs go ahead in.
+- **Repro** `test_the_ctx_panel_judges_against_the_floor_the_session_refuses_at`: floor 65,536,
+  served 32,768 of 131,072; the session refuses, the panel's level is `info`.
+- **Severity** low: the default config does not reach it. **Security** no.
+- **Fix** pass the session's effective floor to every display site, or drop the claim from the
+  docstring.
+
 ## Abstractions worth knowing
 
 - **Safety factor.** `_message_budget` computes `math.floor(input_budget / safety_factor)` in

@@ -17,7 +17,7 @@ from logic.session import _capability_warnings
 from .test_differential_context import scan_source
 
 #: Where each finding is reported (an issue, or a private security advisory).
-REPORTS = {1: 'nitheesh-me/autose#29', 2: 'nitheesh-me/autose#30', 3: 'nitheesh-me/autose#60', 4: 'nitheesh-me/autose#60', 5: 'nitheesh-me/autose#122'}
+REPORTS = {1: 'nitheesh-me/autose#29', 2: 'nitheesh-me/autose#30', 3: 'nitheesh-me/autose#60', 4: 'nitheesh-me/autose#60', 5: 'nitheesh-me/autose#122', 6: 'nitheesh-me/autose#180'}
 
 
 def finding(n: int):
@@ -70,3 +70,45 @@ def test_a_window_below_the_minimum_is_not_labelled_the_minimum():
     assert advise_context(info, provider="ollama", min_usable=8192).level == "blocking"
     note = {c.tokens: c.note for c in window_choices(info, min_usable=8192)}[4096]
     assert "minimum" not in note or "below" in note, note
+
+
+@finding(6)
+def test_the_ctx_panel_judges_against_the_floor_the_session_refuses_at(tmp_path):
+    """CODE.advice-floor — `AutoSE.Context.Facts.shown_verdict_ignores_configured_floor`.
+
+    With `tuning.context.min_usable_context_tokens: 65536`, a model served at 32,768 is refused
+    by the session, while the dashboard's CTX panel judges it against the constant 8,192 and
+    says the window is fine.
+    """
+    pytest.importorskip("gui", reason="the GUI adapter is a Pro-edition build")
+    from gui.bridge import SessionBridge
+    from logic.config import AutoSEConfig
+    from logic.errors import ConfigurationError
+    from logic.inference.registry import Provider, register_provider
+    from logic.inference.settings import InferenceSettings
+    from logic.tuning import ContextTuning, Tuning
+    from tests.support.fakes import ScriptedChatModel, answer
+
+    info = ModelInfo("m", context_length=32768, context_length_measured=True,
+                     max_context_length=131072, supports_tools=True, gpu_fraction=1.0)
+
+    class _Catalog:
+        def __init__(self, settings):
+            pass
+
+        def list_models(self):
+            return (info,)
+
+    register_provider(Provider(name="test-floor", catalog=_Catalog, is_local=True,
+                               chat_model=lambda settings: ScriptedChatModel([answer("ok")]),
+                               serves_requested_window=True), replace=True)
+    config = AutoSEConfig(
+        inference=InferenceSettings(base_url="http://test/v1", model="m", provider="test-floor"),
+        workspace_root=tmp_path,
+        tuning=Tuning(context=ContextTuning(min_usable_context_tokens=65536)),
+    )
+    bridge = SessionBridge(config, default_tier="spark")
+    session = next(iter(bridge._open.values())).session
+    with pytest.raises(ConfigurationError, match="below the 65,536 AutoSE needs"):
+        session._require_usable_context()
+    assert bridge.snapshot()["context_advice"]["level"] == "blocking"
