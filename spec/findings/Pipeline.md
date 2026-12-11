@@ -186,6 +186,13 @@ reachable through Validate, which no shipped tier runs since DR-083. Lean proves
 
 ## Pipeline-7: the diff section can exceed 12,000 characters
 
+**Fixed by nitheesh-me/autose#40.** `run_changes` counts the newline that joins a block to the
+one before it, so the fenced diff, newlines included, is at most `MAX_CHARS`; a block that would
+go over is named instead. Lean proves DR-071.c3 (`diff_within_budget`, with the invariant
+`diffBudget_inv`); the witness below is kept untagged as `joined_diff_over_budget_before` over
+`runChangesBefore40`. Only reachable through Validate, which no shipped tier runs since DR-083.
+The record below is as found.
+
 - **Claim:** DR-071.c3, "At most 12,000 characters of diff are included; a file whose diff would
   go over is named, and Validate reads it itself."
 - **Code:** `src/logic/workflows/run_changes.py:72` and `:79`: each block is counted alone, then the
