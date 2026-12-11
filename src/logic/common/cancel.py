@@ -95,6 +95,16 @@ class CancelToken:
         """Why the stop was asked for, or ``""`` when no reason was given."""
         return self._event.reason
 
+    @property
+    def cause(self) -> str:
+        """What stopped the run when it was not the person: ``""`` here.
+
+        A stage's token in a run with a time budget says ``"time_budget"``
+        once the budget has run out (DR-009, #4), so the stop can be worded
+        as the budget's, not as one the person asked for.
+        """
+        return ""
+
     def wait(self, timeout: float | None = None) -> bool:
         """Block until a stop is requested, or *timeout* elapses.
 

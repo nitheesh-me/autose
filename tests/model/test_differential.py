@@ -293,3 +293,24 @@ def test_staged_run_time_budget(model, tmp_path_factory, budget, obs):
     assert lean["outcome"] == py["outcome"]
     if py["outcome"] != "out":
         assert lean["stages"] == py["stages"]
+
+
+@mirrors("logic.workflows.staged._StageStop.requested")
+@mirrors("logic.workflows.staged._StageStop.cause")
+@SETTINGS
+@given(person=st.booleans(), expired=st.booleans(), reason=st.sampled_from(["", "ctrl-c"]))
+def test_stage_stop(model, person, expired, reason):
+    """#4: a stage's stop reads as requested when the person asked or the budget ran out; a
+    person's stop wins, with its own reason."""
+    from logic.common.cancel import CancelToken
+    from logic.workflows.staged import TIME_BUDGET_REASON, _StageStop
+
+    parent = CancelToken()
+    if person:
+        parent.request(reason)
+    stop = _StageStop(parent, lambda: expired)
+    lean = model("stage_stop", person=person, expired=expired)
+    # Read from the Python side: a stop with no budget cause is the person's.
+    py = "" if not stop.requested else (stop.cause or "person")
+    assert py == lean
+    assert stop.reason == (reason if person else TIME_BUDGET_REASON if expired else "")
