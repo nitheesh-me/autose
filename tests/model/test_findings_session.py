@@ -140,9 +140,8 @@ def test_change_past_the_cap_keeps_its_kind(tmp_path):
     assert [change.kind for change in loaded.turns[0].changes] == ["modified", "deleted"]
 
 
-@finding(7)
 def test_explain_offered_for_a_tests_only_run():
-    """DR-063.c4 — `AutoSE.Session.FollowUps.tests_only_run_gets_no_explain`."""
+    """DR-063.c4, fixed by nitheesh-me/autose#56 — `AutoSE.Session.FollowUps.explain_whatever_the_ending`."""
     turn = Turn(prompt="add a test for the parser", answer="Added one.", tier="craft",
                 stop_reason="completed",
                 changes=(FileChange(path="tests/test_parser.py", before=None, after=b"x"),))

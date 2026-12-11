@@ -196,6 +196,12 @@ history (`AutoSE.Session.Store.stored_content_capped`) and DR-026.c16
 
 ## Session-7: a run that changed only test files is never offered "Explain what you changed"
 
+**Fixed by nitheesh-me/autose#56.** `_after_changes` explains the main source file, or, when no
+source file is still changed, the first test file. "Add tests" and "Run the tests" are
+unchanged. A run that changed only decision records still gets no explanation, as before. Lean
+proves DR-063.c4 (`explain_whatever_the_ending`); the witness below is kept untagged as
+`tests_only_run_gets_no_explain_before` over `afterChangesBefore`. The record below is as found.
+
 - Claim: DR-063.c4, "Files still changed …: … 'Explain what you changed in <file>' whatever
   the ending."
 - Code: `src/logic/followups.py:208-209`: `main` is picked from the non-test files only, and

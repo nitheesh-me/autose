@@ -318,7 +318,9 @@ def write_file(
     target.parent.mkdir(parents=True, exist_ok=True)
     # newline="" keeps the content byte-exact; otherwise Windows turns each
     # LF into CRLF, unlike edit_file, which preserves line endings.
-    if append and target.exists():
+    if append:
+        # Not parse-checked, even as the first part of a new file: a file
+        # written in parts is incomplete until the last one (DR-085, #72).
         with target.open("a", encoding="utf-8", newline="") as handle:
             handle.write(content)
         total = len(target.read_text(encoding="utf-8").splitlines())
