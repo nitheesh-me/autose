@@ -316,7 +316,7 @@ Found while reviewing #112. Lean: `AutoSE.AgentLoop.malformed_in_last_round_not_
 - **Severity** low. **Security** no.
 - **Fix** do not count a malformed round against the limit, or check the cap before the event.
 
-## AgentLoop-17: ctrl-c during the history summary loses the oldest exchange silently, #NNN
+## AgentLoop-17: ctrl-c during the history summary loses the oldest exchange silently, #129
 
 Found while reviewing #127 (its follow-up). Lean: `AutoSE.AgentLoop.interrupted_compression_uncounted`
 (model: `recordInterrupted`, differential `test_session_record_interrupted`).

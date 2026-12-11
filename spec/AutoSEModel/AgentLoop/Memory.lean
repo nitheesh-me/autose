@@ -148,7 +148,7 @@ A summary request ended by ctrl-c is a compression that failed, but the oldest e
 dropped with nothing logged or emitted and neither `dropped` nor `compression_failures` moved:
 the loss leaves no trace at all (#27 is the `Exception` path, where at least the counters
 move). -/
-@[dr_refutes "DR-004.c4"]
+@[dr_refutes "DR-004.c4" 129]
 theorem interrupted_compression_uncounted :
     let r := recordInterrupted { maxVerbatim := some 1 } "second" "2" { exchanges := [("first", "1")] }
     r.2 = true ∧ r.1.exchanges = [("second", "2")] ∧ r.1.summary = "" ∧

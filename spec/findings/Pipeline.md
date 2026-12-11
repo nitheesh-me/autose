@@ -238,7 +238,7 @@ that bare words and dotfiles with no extension are left out rests on the witness
 - Fix: decide on the change journal (a change with `before != after`) rather than on
   `files_changed`.
 
-## Pipeline-11: a Plan whose ledger never parses is retried with no pause, #NNN
+## Pipeline-11: a Plan whose ledger never parses is retried with no pause, #130
 
 Found in a dashboard run ("Retrying Plan ... ×3226"), not by the model. Lean proves the DR-030
 cost it rests on: `AutoSE.Pipeline.Runner.malformed_ledger_loops_until_stopped` (DR-030.c18).
