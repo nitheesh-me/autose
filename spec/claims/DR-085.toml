@@ -269,7 +269,7 @@ python = ["logic.common.tools.shell.read_only_refusal", "logic.common.tools.shel
 
 [[claim]]
 id = "DR-085.c34"
-quote = "An option that makes one of these programs write or run another program is refused, written out or abbreviated: `find -exec`, `-delete` and `-fprint`, `tree -o` and `-R`, `file -C`, `-z` and `-Z`, and `git --output`, `--ext-diff`, `-O`, `--show-signature` and a `%G` format placeholder."
+quote = "An option that makes one of these programs write or run another program is refused, written out or abbreviated: `find -exec`, `-delete` and `-fprint`, `tree -o` and `-R`, `file -C`, `-z` and `-Z`, and `git --output`, `--ext-diff`, `-O` and `--show-signature`; and git's format options (`--format`, `--pretty`, `--oneline`) and any `%` in a git argument, because git's format options can run another program."
 kind = "safety"
 scope = "model"
 reason = ""

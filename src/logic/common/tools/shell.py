@@ -297,7 +297,8 @@ _FIND_WRITES = frozenset(
 )
 #: Options, by their start, that make an allowed program write or run another one.
 _OPTIONS_THAT_WRITE = {
-    "git": ("--output", "--ext-diff", "--open-files-in-pager", "--exec", "--show-signature"),
+    "git": ("--output", "--ext-diff", "--open-files-in-pager", "--exec", "--show-signature",
+            "--format", "--pretty", "--oneline"),
     "tree": ("--output",),
     "file": ("--compile", "--uncompress"),
 }
@@ -389,11 +390,12 @@ def _segment_refusal(words: list[str]) -> str | None:
         # `git` and getopt_long programs accept an unambiguous prefix of a long
         # option (`--outp=f` is `--output=f`), so a prefix counts too.
         option = arg.split("=", 1)[0]
-        # A `%G…` placeholder in a git format asks gpg to check signatures.
+        # Git's format options can run another program, so git takes no
+        # format option and no `%` at all.
         if any(
             arg.startswith(bad) or (len(option) > 2 and bad.startswith(option))
             for bad in _OPTIONS_THAT_WRITE.get(name, ())
-        ) or (name == "git" and "%G" in arg):
+        ) or (name == "git" and "%" in arg):
             return f"{name} {arg}"
         letters = _SHORT_OPTIONS_THAT_WRITE.get(name, "")
         if (letters and arg.startswith("-") and not arg.startswith("--")

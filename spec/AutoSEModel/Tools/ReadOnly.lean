@@ -35,7 +35,8 @@ def findWrites : List String :=
 
 /-- `_OPTIONS_THAT_WRITE`. -/
 def optionsThatWrite : String → List String
-  | "git" => ["--output", "--ext-diff", "--open-files-in-pager", "--exec", "--show-signature"]
+  | "git" => ["--output", "--ext-diff", "--open-files-in-pager", "--exec", "--show-signature",
+              "--format", "--pretty", "--oneline"]
   | "tree" => ["--output"]
   | "file" => ["--compile", "--uncompress"]
   | _ => []
@@ -140,7 +141,7 @@ def argWrites (name arg : String) : Bool :=
   let option := optionName arg
   (optionsThatWrite name).any (fun bad =>
     startsWith arg bad || (option.length > 2 && startsWith bad option)) ||
-  (name == "git" && has arg "%G") ||
+  (name == "git" && has arg "%") ||
   (let letters := shortThatWrite name
    !letters.isEmpty && startsWith arg "-" && !startsWith arg "--" &&
      (arg.toList.drop 1).any (· ∈ letters))
@@ -527,11 +528,13 @@ theorem writing_options_refused :
     argWrites "file" "-z" = true ∧ argWrites "file" "--uncompress" = true ∧
     argWrites "git" "--output=x" = true ∧ argWrites "git" "--outp=x" = true ∧
     argWrites "git" "--ext-diff" = true ∧ argWrites "git" "-Ovim" = true ∧
-    argWrites "git" "--show-signature" = true ∧ argWrites "git" "--format=%G?" = true := by
+    argWrites "git" "--show-signature" = true ∧ argWrites "git" "--format=%G?" = true ∧
+    argWrites "git" "--format=%h" = true ∧ argWrites "git" "--pret=short" = true ∧
+    argWrites "git" "--oneline" = true ∧ argWrites "git" "x%y" = true := by
   refine ⟨fun args a ha hw h => ?_, fun name args a ha h1 h2 hw h => ?_, by decide +kernel,
     by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel,
     by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel,
-    by decide +kernel, by decide +kernel, by decide +kernel⟩
+    by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel⟩
   · exact (accepted_segment "find" args h).2.2.2.1 rfl a ha hw
   · have := (accepted_segment name args h).2.2.2.2 h1 h2 a ha
     rw [hw] at this; cases this
@@ -564,7 +567,7 @@ theorem git_index_and_python :
 example :
     refusal "ls -la".toList = none ∧
     refusal "cat a.py | grep def | head -n 1".toList = none ∧
-    refusal "git log --oneline -1 && git show --stat HEAD".toList = none ∧
+    refusal "git log -1 && git show --stat HEAD".toList = none ∧
     refusal "grep -rn 'def f(' .".toList = none ∧
     refusal "python3 --version".toList = none ∧
     refusal "make".toList = some "make is not on the read-only list" ∧
@@ -574,6 +577,7 @@ example :
     refusal "ls *.py".toList = some "a wildcard" ∧
     refusal "git status".toList = some "git status is not on the read-only list" ∧
     refusal "git log --outp=x".toList = some "git --outp=x" ∧
+    refusal "git log --oneline".toList = some "git --oneline" ∧
     refusal "find . -delete".toList = some "find -delete" ∧
     refusal "tree -aR".toList = some "tree -aR" ∧
     refusal "ls &".toList = some "running in the background (&)" ∧
