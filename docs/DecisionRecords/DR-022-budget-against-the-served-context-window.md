@@ -64,9 +64,12 @@ degrades to working-but-cautious and self-corrects the moment the model loads
 and `/api/ps` can be read. The alternative failure — assuming the maximum — is
 the one that silently breaks every request.
 
-**A capped window is surfaced, with the command that raises it.** When
-`max_context_length` exceeds `context_length`, session setup emits a warning
-naming both numbers and quoting `OLLAMA_CONTEXT_LENGTH=32768 ollama serve`. A
+**A window too small for AutoSE is surfaced, with how to raise it.** When the
+window in use is too small for AutoSE (a `warning` or `blocking` verdict from
+DR-034), session setup warns and says how to raise it: the CTX panel or
+`inference.context_limit` (DR-035), or the runtime's own setting for a runtime
+that does not serve the window it is asked for. A window capped on purpose below
+the model's maximum gets no warning when it clears that bar. A
 user cannot otherwise discover this: nothing in the runtime's behaviour
 distinguishes a small window from a model that is answering badly.
 
@@ -79,6 +82,8 @@ llama.cpp, and any hosted endpoint with the same trap. The threshold sits far
 outside normal tokenizer drift: the local estimator deliberately runs high
 (three characters per token against a real ~four), so losing half the request
 is evidence, not noise.
+
+**Amended (2026-12-12, #60):** Since DR-034 and DR-035, a capped window is not by itself worth a warning, and the remedy for Ollama is the CTX panel or `inference.context_limit`, not `OLLAMA_CONTEXT_LENGTH`. The sentence above now says when setup warns; before, it said every capped window was warned about with the `ollama serve` command (Discussion #140).
 
 ## Consequences
 

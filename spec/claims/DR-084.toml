@@ -45,7 +45,7 @@ python = ["logic.common.agent.BaseAgent._is_new_evidence"]
 
 [[claim]]
 id = "DR-084.c6"
-quote = "It now reads shell words (here-document bodies excluded), resolves those that start with `/`, `~` or `..`, or follow `cd`, and refuses only what lands outside the workspace."
+quote = 'It now reads shell words (here-document bodies excluded), resolves those that start with `/` or `..`, or follow `cd`, and refuses what lands outside the workspace; a word that starts with `~` is refused without being resolved, wherever it would land.'
 kind = "ux"
 scope = "model"
 reason = ""

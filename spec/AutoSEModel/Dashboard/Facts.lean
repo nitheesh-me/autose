@@ -409,11 +409,11 @@ theorem craft_design_to_execute : resolveTarget (some .design) [.plan, .execute]
 
 /-! ### DR-062, DR-064: background commands and sessions -/
 
-/-- DR-062: "the manager is injected by the executor". The executor injects only `workspace`; the
-manager is bound into `run_command`, `process_output` and `stop_process` by the stage's tool
-binding (`functools.partial` in `logic/workflows/stages.py` and `spark.py`). -/
-@[dr_refutes "DR-062.c9" 60]
-theorem executor_injects_no_manager : "processes" ∉ invokeInjects := by decide
+/-- Before #60: DR-062 said "the manager is injected by the executor". The executor injects only
+`workspace`; the manager is bound into `run_command`, `process_output` and `stop_process` by the
+stage's tool binding (`functools.partial` in `logic/workflows/stages.py` and `spark.py`). Kept as
+the record of the finding. -/
+theorem executor_injects_no_manager_before : "processes" ∉ invokeInjects := by decide
 
 /-- DR-062: a model-supplied `processes` argument is dropped like `workspace` is. -/
 @[dr_claim "DR-062.c18"]
@@ -423,6 +423,14 @@ theorem model_processes_dropped (args : List String) :
   refine ⟨by decide, by decide, ?_⟩
   intro hm
   exact (List.mem_filter.mp hm).2 |> fun h => by simp at h; exact absurd (by decide) h
+
+/-- DR-062 (amended, #60): the executor does not inject the manager (the stage's tool binding
+supplies it), and a model-supplied `processes` argument is dropped like `workspace` is. -/
+@[dr_claim "DR-062.c9"]
+theorem binding_supplies_manager (args : List String) :
+    "processes" ∉ invokeInjects ∧ "processes" ∈ reservedArguments ∧
+      "processes" ∉ args.filter (· ∉ reservedArguments) :=
+  ⟨by decide, (model_processes_dropped args).1, (model_processes_dropped args).2.2⟩
 
 /-- DR-062: the dashboard stops a session's commands when it is closed, on a reload, when an
 unattended run makes room, and on shutdown; the terminal app and the headless runner on the way

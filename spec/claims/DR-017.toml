@@ -93,7 +93,7 @@ python = ["logic.workflows.verdict.derive_verdict"]
 
 [[claim]]
 id = "DR-017.c12"
-quote = 'A loopback target naming a stage the running tier does not have — `design` under `craft` — is routed to the earliest stage that exists rather than failing the runner.'
+quote = "A loopback target naming a stage the running tier does not have — `design` under `craft` — is routed to Execute (or to the tier's first stage, when it has no Execute) rather than failing the runner."
 kind = "safety"
 scope = "model"
 reason = ""

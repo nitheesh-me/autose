@@ -29,7 +29,9 @@ Each tier maps to a distinct workflow shape, not just a model/budget swap:
 
 - **`spark`** — a single direct pass: answer a question, or make at most one small, self-contained edit (a single line, one value/config change, a comment). No planning stage, no requirements ledger, no multi-stage flow — the tier stays no-write or near-no-write by design.
 - **`craft`** — the baseline multi-stage pipeline, shared with `forge`: **Plan** (concrete implementation plan with an IDed requirements ledger) → **Execute** (implement against the codebase, update the ledger) → **Validate** (independently check the result against the ledger and issue a fail-closed verdict). Default for ordinary feature/bug work touching a handful of files.
-- **`forge`** — `craft`'s pipeline with one stage added in front: **Design** (produce an ADR-equivalent, optionally grounded in cited knowledge) → **Plan** → **Execute** → **Validate**, for architecture-level or many-file changes, or work requiring genuinely independent design decisions. A pass/fail verdict from Validate may loop back to Design (`forge` only), Plan, or Execute with targeted feedback instead of restarting from scratch, bounded by an attempt cap and time budget.
+- **`forge`** — `craft`'s pipeline with one stage added in front: **Design** (produce an ADR-equivalent, optionally grounded in cited knowledge) → **Plan** → **Execute** → **Validate**, for architecture-level or many-file changes, or work requiring genuinely independent design decisions. A pass/fail verdict from Validate may loop back to Design (`forge` only), Plan, or Execute with targeted feedback instead of restarting from scratch, bounded by an attempt cap and a time budget when they are set; both are off by default (DR-030). (Since DR-083, no shipped tier runs Validate.)
+
+**Amended (2026-12-12, #60):** DR-030 made every bound opt-in, so Validate's loopbacks are bounded only when `max_validation_iterations` or `time_budget_seconds` is set, and DR-083 took Validate out of craft and forge. The `forge` line above now says so; before, it said the loopbacks were bounded by an attempt cap and a time budget (Discussion #140).
 
 ## Consequences
 

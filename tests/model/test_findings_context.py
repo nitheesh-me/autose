@@ -43,20 +43,22 @@ def test_choices_reach_the_model_maximum():
     assert 524288 in offered
 
 
-@finding(3)
-def test_capped_window_warns_with_both_numbers_and_the_command():
-    """DR-022.c4 — `AutoSE.Context.Advice.capped_window_no_warning`."""
-    info = ModelInfo("m", context_length=32768, max_context_length=262144)
-    assert info.is_context_capped
-    warnings = _capability_warnings(info, "ollama")
-    assert any("32,768" in w and "262,144" in w
-               and "OLLAMA_CONTEXT_LENGTH=32768 ollama serve" in w for w in warnings)
+def test_a_too_small_window_warns_and_a_deliberate_cap_does_not():
+    """DR-022.c4, fixed by nitheesh-me/autose#60 (DR amended) —
+    `AutoSE.Context.Advice.too_small_window_warns`."""
+    capped = ModelInfo("m", context_length=32768, max_context_length=262144)
+    assert capped.is_context_capped
+    assert _capability_warnings(capped, "ollama") == ()
+    small = _capability_warnings(ModelInfo("m", context_length=16384, max_context_length=262144),
+                                 "ollama")
+    assert len(small) == 1 and "CTX panel" in small[0] and "inference.context_limit" in small[0]
 
 
-@finding(4)
-def test_adopt_context_window_is_the_one_place_the_window_is_decided():
-    """DR-035.c4 — `AutoSE.Context.Facts.two_places_decide_the_window`."""
-    assert scan_source()["window_sites"] == ["logic.session.adopt_context_window"]
+def test_the_window_is_decided_in_two_named_places():
+    """DR-035.c4, fixed by nitheesh-me/autose#60 (DR amended) —
+    `AutoSE.Context.Facts.window_decided_in_two_named_places`."""
+    assert sorted(scan_source()["window_sites"]) == [
+        "logic.session.Session.match_loaded_window", "logic.session.adopt_context_window"]
 
 
 def test_a_window_below_the_minimum_is_not_labelled_the_minimum():

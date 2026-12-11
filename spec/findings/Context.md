@@ -91,7 +91,9 @@ already out of scope in the register and are unchanged).
   fixed tuple. A tuned `min_usable` that is not 8,192 (4,096, say) is also not honoured by the
   fixed presets.
 
-## Context-3: a capped window no longer gets DR-022's warning
+## Context-3: a capped window no longer gets DR-022's warning, #60 (fixed)
+
+- **Fixed** (2026-12-12, #60): DR-022 amended per Discussion #140, so the record now says what the code does. DR-022.c4 is restated and proved by `AutoSE.Context.Advice.too_small_window_warns`; the old witness is kept untagged as `capped_window_no_warning_before`, and the repro is an ordinary test.
 
 - **Claim:** DR-022.c4, "When `max_context_length` exceeds `context_length`, session setup emits a
   warning naming both numbers and quoting `OLLAMA_CONTEXT_LENGTH=32768 ollama serve`."
@@ -119,7 +121,9 @@ already out of scope in the register and are unchanged).
 - **Suggested fix:** documentation, not code: mark the sentence in DR-022 as refined by DR-034
   and DR-035 (and retire DR-022.c4 in the register, or rescope it to the advice table).
 
-## Context-4: `adopt_context_window` is not the one place the window is decided
+## Context-4: `adopt_context_window` is not the one place the window is decided, #60 (fixed)
+
+- **Fixed** (2026-12-12, #60): DR-035 amended per Discussion #140, so the record now says what the code does. DR-035.c4 is restated and proved by `AutoSE.Context.Facts.window_decided_in_two_named_places`; the old witness is kept untagged as `two_places_decide_the_window_before`, and the repro is an ordinary test.
 
 - **Claim:** DR-035.c4, "`adopt_context_window()` is the one place a session's window is decided."
 - **Code:** `src/logic/session.py:1137` (`Session.match_loaded_window` sets

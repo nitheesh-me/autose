@@ -54,8 +54,10 @@ opts in by registering, with no edit to callers (DR-002).
 
 ### AutoSE chooses the window
 
-`adopt_context_window()` is the one place a session's window is decided. For a
-runtime that serves what it is asked:
+`adopt_context_window()` decides a session's window when it starts. Later,
+`Session.match_loaded_window` may adopt the window the runtime already has the
+model loaded at, when nobody chose one (DR-059). For a
+runtime that serves what it is asked, `adopt_context_window()` decides it this way:
 
 1. a configured `inference.context_limit` wins;
 2. else the window the runtime reports, when that is at least 32k
@@ -93,6 +95,8 @@ Where AutoSE chooses the window, DR-034's remedy is AutoSE's own setting, as a
 YAML snippet for `.autose/config.yaml`, never a server restart that would change
 nothing AutoSE sends. `--doctor` no longer advises raising an Ollama server's
 start-up window, for the same reason.
+
+**Amended (2026-12-12, #60):** DR-059 added a second place that sets the window, `Session.match_loaded_window`. The sentence above now names both; before, it said `adopt_context_window()` was the one place (Discussion #140).
 
 ## Consequences
 

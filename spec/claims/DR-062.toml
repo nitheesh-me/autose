@@ -69,7 +69,7 @@ python = ["logic.common.tools.background.process_output", "logic.common.tools.ba
 
 [[claim]]
 id = "DR-062.c9"
-quote = "the manager is injected by the executor, and a model-supplied `processes` argument is dropped like `workspace` is."
+quote = "the stage's tool binding supplies the manager (not the executor), and a model-supplied `processes` argument is dropped like `workspace` is."
 kind = "safety"
 scope = "model"
 reason = ""

@@ -149,15 +149,18 @@ def test_explain_offered_for_a_tests_only_run():
     assert any(label.startswith("Explain what you changed in") for label in labels)
 
 
-@finding(8)
-def test_completed_run_suggests_an_unverified_requirement():
-    """DR-063.c3 — `AutoSE.Session.FollowUps.implemented_never_verified_not_suggested`."""
-    turn = Turn(prompt="add a date parser", answer="Done.", tier="craft",
-                stop_reason="completed",
-                requirements=({"id": "R1", "status": "Implemented",
-                               "description": "parse dates", "evidence": ""},))
-    labels = [item.label for item in suggest_follow_ups(turn)]
-    assert "Finish R1: parse dates" in labels
+def test_unchecked_completed_run_suggests_only_unfinished_requirements():
+    """DR-063.c3, fixed by nitheesh-me/autose#66 (DR amended) —
+    `AutoSE.Session.FollowUps.unchecked_run_suggests_unfinished`."""
+    def labels(status: str) -> list[str]:
+        turn = Turn(prompt="add a date parser", answer="Done.", tier="craft",
+                    stop_reason="completed",
+                    requirements=({"id": "R1", "status": status,
+                                   "description": "parse dates", "evidence": ""},))
+        return [item.label for item in suggest_follow_ups(turn)]
+
+    assert "Finish R1: parse dates" not in labels("Implemented")
+    assert "Finish R1: parse dates" in labels("In Progress")
 
 
 def _edit(path: str, old: str, new: str, call_id: str = "c1"):
