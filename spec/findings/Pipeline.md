@@ -238,6 +238,23 @@ that bare words and dotfiles with no extension are left out rests on the witness
 - Fix: decide on the change journal (a change with `before != after`) rather than on
   `files_changed`.
 
+## Pipeline-11: a Plan whose ledger never parses is retried with no pause, #NNN
+
+Found in a dashboard run ("Retrying Plan ... ×3226"), not by the model. Lean proves the DR-030
+cost it rests on: `AutoSE.Pipeline.Runner.malformed_ledger_loops_until_stopped` (DR-030.c18).
+
+- **DR** DR-030's Negative consequences: "A genuinely stuck model — one that returns an empty
+  turn or a malformed ledger forever — now loops until someone stops it". The code does what the
+  DR accepts; what the DR does not discuss is the pace: `_run_stage` retries at once, each
+  attempt a stage call and a format repair.
+- **Trigger** a craft request against a model that never writes `## REQUIREMENTS STATUS` and
+  answers quickly.
+- **Repro** `test_a_stuck_plan_is_not_retried_at_full_speed`: 4,074 requests in 1 s locally.
+- **Severity** med (requests to the model endpoint). **Security** no: the user starts the run,
+  the dashboard is token-gated, and the requests go to the endpoint the user configured.
+- **Fix** a decision (Options in the issue): stop a stage whose reply is refused for the same
+  reason several times running, or back off between format retries, or a finite default.
+
 ## #7: an explicit `FAIL` with a reason is re-checked without the reason
 
 Found with the first cluster (`AutoSE.Staged`), before these Pipeline-<n> entries; recorded here
@@ -248,7 +265,7 @@ something unmet, and every unmet requirement `Unverified`, checked nothing, what
 line says (DR-068.c5), since the line cannot tell a defect it found from a note that it did not
 check. `derive_verdict` keeps
 what an explicit `FAIL` said in `Verdict.reason`, and `staged._recheck` passes it to the pass run
-again (DR-068.c6). Lean proves DR-068.c2 (`AutoSE.Staged.failing_pass_sent_back`), c5
+again (DR-068.c6). Lean proves DR-068.c2 (`AutoSE.Staged.failing_pass_sent_back`) and c5
 (`checked_nothing_from_ledger`); for c6 it proves only what `_recheck` builds
 (`recheck_told_reason`, untagged, since `run` carries no feedback), and the prompt the pass run
 again gets is checked in Python, so c6 counts as unmodelled. The old witness

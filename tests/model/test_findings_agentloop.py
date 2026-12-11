@@ -197,6 +197,26 @@ def test_failed_compression_is_logged():
     assert readers, "nothing reports a dropped exchange"
 
 
+@finding(17)
+def test_interrupted_compression_is_not_silent():
+    """DR-004.c4 — `AutoSE.AgentLoop.interrupted_compression_uncounted`.
+
+    The second ctrl-c raises `KeyboardInterrupt` inside the summary request. The oldest
+    exchange must either still be held or be counted (and logged) as dropped.
+    """
+    def interrupted(_summary, _exchange):
+        raise KeyboardInterrupt
+
+    memory = SessionMemory(max_verbatim=1, compress=interrupted)
+    memory.record("first", "1")
+    try:
+        memory.record("second", "2")
+    except KeyboardInterrupt:
+        pass
+    kept = [e.prompt for e in memory.exchanges]
+    assert "first" in kept or memory.dropped == 1
+
+
 @finding(11)
 def test_retry_digest_counts_attempts():
     """DR-004.c9 — `AutoSE.AgentLoop.attempt_count_saturates`."""

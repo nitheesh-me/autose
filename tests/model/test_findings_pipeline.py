@@ -39,6 +39,11 @@ def finding(n: int):
     return pytest.mark.xfail(strict=True, reason=f"model finding, Pipeline-{n} ({REPORTS.get(n, 'not filed')})")
 
 
+def seen_in_a_run(n: int):
+    """A finding from running the app, with no claim the Lean model refutes."""
+    return pytest.mark.xfail(strict=True, reason=f"run finding, Pipeline-{n} ({REPORTS.get(n, 'not filed')})")
+
+
 def _answer(text: str) -> CompletionResult:
     return CompletionResult(content=text, finish_reason="stop",
                             usage=Usage(prompt_tokens=1, completion_tokens=1))
@@ -190,3 +195,30 @@ def test_an_execute_that_changed_nothing_runs_again(tmp_path):
     CraftWorkflow().run(request)
     assert (tmp_path / "agent.py").read_text(encoding="utf-8") == "old\n"
     assert events.of_type("stage_retry")
+
+
+@seen_in_a_run(11)
+def test_a_stuck_plan_is_not_retried_at_full_speed(tmp_path):
+    """DR-030.c18 holds (`AutoSE.Pipeline.Runner.malformed_ledger_loops_until_stopped`): a Plan
+    whose ledger never parses is retried until someone stops it. Nothing spaces the attempts
+    out, so a model that answers at once is asked again hundreds of times a second."""
+    import threading
+
+    class Instant(ScriptedChatModel):
+        def _next(self, messages, tools, max_output_tokens, reasoning_effort=None):
+            self.requests.append({})
+            return _answer("1. Add a docstring to client.py.")
+
+    (tmp_path / "client.py").write_text("def call():\n    return 1\n", encoding="utf-8")
+    model = Instant([])
+    request = WorkflowRequest(prompt="Add a docstring to call() in client.py",
+                              workspace=Workspace.at(tmp_path), model=model,
+                              events=RecordingEventSink(),
+                              approval_gate=RecordingApprovalGate(default=True))
+    stop = threading.Timer(1.0, request.cancel.request, args=("user",))
+    stop.start()
+    try:
+        CraftWorkflow().run(request)
+    finally:
+        stop.cancel()
+    assert len(model.requests) < 50

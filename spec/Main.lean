@@ -191,6 +191,7 @@ def eval (j : Json) : Except String Json := do
   | "agentloop_effort_field" => AgentLoop.Json.effortField j
   | "agentloop_record_attempts" => AgentLoop.Json.recordAttempts j
   | "agentloop_session_record" => AgentLoop.Json.sessionRecord j
+  | "agentloop_session_record_interrupted" => AgentLoop.Json.sessionRecordInterrupted j
   | "agentloop_put" => AgentLoop.Json.put j
   | "agentloop_commands_body" => AgentLoop.Json.commandsBody j
   | "agentloop_split_prompt" => AgentLoop.Json.splitPrompt j

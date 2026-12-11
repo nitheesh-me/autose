@@ -114,6 +114,19 @@ def sessionRecord (j : Json) : Except String Json := do
   return Json.mkObj [("exchanges", toJson (s.exchanges.map fun (p, a) => [p, a])),
     ("summary", toJson s.summary), ("dropped", toJson s.dropped), ("failures", toJson s.failures)]
 
+/-- `recordInterrupted`: a session holding `exchanges` (and `dropped`), then one `record` whose
+summary request is interrupted. -/
+def sessionRecordInterrupted (j : Json) : Except String Json := do
+  let intO (k : String) : Option Int := (j.getObjValAs? Int k).toOption
+  let cfg : SessionCfg := { maxVerbatim := AutoSE.Session.Store.effective (intO "max_verbatim") 4,
+                            maxSummary := AutoSE.Session.Store.effective (intO "max_summary") 2000,
+                            compress := boolD j "compress" true }
+  let s : Session := { exchanges := ← pairs j "exchanges", dropped := (optNat j "dropped").getD 0 }
+  let (r, interrupted) := recordInterrupted cfg (strD j "prompt") (strD j "answer") s
+  return Json.mkObj [("exchanges", toJson (r.exchanges.map fun (p, a) => [p, a])),
+    ("summary", toJson r.summary), ("dropped", toJson r.dropped), ("failures", toJson r.failures),
+    ("interrupted", toJson interrupted)]
+
 def put (j : Json) : Except String Json := do
   let max := (optNat j "max").getD 0
   return toJson ((AgentLoop.put max [] "a" (← str j "content")).isSome)

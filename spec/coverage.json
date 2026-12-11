@@ -1,10 +1,10 @@
 {
   "summary": {
-    "claims": 663,
-    "in_scope": 558,
+    "claims": 664,
+    "in_scope": 559,
     "by_status": {
       "out-of-scope": 105,
-      "proved": 476,
+      "proved": 477,
       "refuted": 59,
       "unmodelled": 23
     },
@@ -80,7 +80,7 @@
     "functions_mirrored": 245,
     "mirrors_diff_tested": 267,
     "mirrors_total": 452,
-    "lean_theorems": 528,
+    "lean_theorems": 530,
     "sorry_free": true
   },
   "by_dr": {
@@ -201,7 +201,7 @@
       "unmodelled": 1
     },
     "DR-030": {
-      "proved": 15,
+      "proved": 16,
       "unmodelled": 1,
       "out-of-scope": 1
     },
@@ -761,6 +761,10 @@
         {
           "decl": "AutoSE.AgentLoop.failed_compression_silent",
           "issue": 27
+        },
+        {
+          "decl": "AutoSE.AgentLoop.interrupted_compression_uncounted",
+          "issue": null
         }
       ],
       "reason": ""
@@ -3801,6 +3805,22 @@
       ],
       "proved_by": [
         "AutoSE.Session.Limits.classifier_history_follows_setting"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-030.c18",
+      "dr": "DR-030",
+      "kind": "liveness",
+      "status": "proved",
+      "quote": "A genuinely stuck model — one that returns an empty turn or a malformed ledger forever — now loops until someone stops it, where before it failed on its own.",
+      "python": [
+        "logic.workflows.staged.StagedWorkflow._run_stage",
+        "logic.limits.counted"
+      ],
+      "proved_by": [
+        "AutoSE.Pipeline.Runner.malformed_ledger_loops_until_stopped"
       ],
       "refuted_by": [],
       "reason": ""
@@ -12231,7 +12251,8 @@
       "python": "logic.common.memory.SessionMemory.record",
       "status": "mirrored+diff-tested",
       "lean": [
-        "AutoSE.AgentLoop.record"
+        "AutoSE.AgentLoop.record",
+        "AutoSE.AgentLoop.recordInterrupted"
       ]
     },
     {
@@ -14891,7 +14912,8 @@
     {
       "python": "logic.common.memory.SessionMemory._absorb",
       "lean": [
-        "AutoSE.AgentLoop.absorb"
+        "AutoSE.AgentLoop.absorb",
+        "AutoSE.AgentLoop.recordInterrupted"
       ],
       "status": "mirrored+diff-tested"
     },
