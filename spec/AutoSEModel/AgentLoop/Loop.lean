@@ -216,15 +216,17 @@ def step (cfg : Cfg) (r : Reply) (s : St) : Step :=
       if k < maxStalled then .next { s with stalled := k } else
       .force { s with stalled := k, events := s.events ++ [Event.stalled] }
 
-/-- `_answer_without_tools`: the forced answer, then the call ends either way. -/
+/-- `_answer_without_tools`: the forced answer, then the call ends either way. Its
+`agent_nudged` is emitted before the request (#79), so a reply that raises, or a request the
+oracle has no reply for, still follows it. -/
 @[py_mirror "logic.common.agent.BaseAgent._answer_without_tools"]
 def forced : List Reply → St → End × St
-  | [], s => (.outOfOracle, s)
+  | [], s => (.outOfOracle, { s with events := s.events ++ [.forcedNudged] })
   | r :: _, s =>
-    let s := { s with mem := s.mem.addNudge .forced, requests := s.requests ++ [none] }
+    let s := { s with mem := s.mem.addNudge .forced, requests := s.requests ++ [none],
+                      events := s.events ++ [.forcedNudged] }
     match r with
     | .ok c =>
-      let s := { s with events := s.events ++ [.forcedNudged] }
       if c.outOfRoom then (.result ⟨s.mem.lastContent, .outputBudgetExhausted⟩, s)
       else if !c.calls.isEmpty || blank c.content then (.result ⟨s.mem.lastContent, .stalled⟩, s)
       else (.result ⟨c.content, .answered⟩, { s with mem := s.mem.addAssistant c })

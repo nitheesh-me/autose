@@ -374,60 +374,110 @@ def test_a_reply_stopped_for_repeating_itself_is_not_called_a_parse_failure():
 _STOP_STAGE = r"""
 const vm = require("node:vm");
 const fs = require("node:fs");
-const app = fs.readFileSync(0, "utf8");
-// The page's own code, each piece cut from app.js whole: the Stop flag and its handler, the
-// card's Stop, and what the page does with a state snapshot (adoptState).
+const [app, scenario] = JSON.parse(fs.readFileSync(0, "utf8"));
+// The page's own code, each piece cut from app.js whole: what Stop records and its handler,
+// both Stop controls (the composer's, in renderStatus, and the card's), what the page does with
+// a state snapshot (adoptState), and its handling of `busy` and `stopping` frames.
 const cut = (head) => {
   const start = app.indexOf(head);
   if (start < 0) throw new Error("not in app.js: " + head);
   return app.slice(start, app.indexOf("\n}\n", start) + 3);
 };
-const pieces = [cut("let stopRequested = false;"), cut("function renderCardStop()"), cut("function adoptState()")];
-const button = () => ({ hidden: true, disabled: false, textContent: "" });
+const cutCase = (head) => {
+  const start = app.indexOf(head);
+  if (start < 0) throw new Error("not in app.js: " + head);
+  return app.slice(start, app.indexOf("\n    }\n", start) + 7);
+};
+// What requestStop keeps, from the doc comment above it to the handler itself.
+const handler = app.indexOf("async function requestStop()");
+const record = app.slice(app.lastIndexOf("\n//:", handler), handler);
+const pieces = [
+  record,
+  cut("async function requestStop()"),
+  cut("function renderStatus()"),
+  cut("function renderCardStop()"),
+  cut("function adoptState()"),
+  `function onFrame(id, frame) {\n  switch (frame.kind) {\n${cutCase('case "busy": {')}${cutCase('case "stopping": {')}  }\n}\n`,
+];
 const stubs = `
-const runs = { A: { running: true, dom: { stop: button() } }, B: { running: true, dom: { stop: button() } } };
+const node = () => ({ hidden: true, disabled: false, textContent: "", title: "", className: "",
+  style: {}, classList: { add() {}, remove() {} }, setAttribute() {} });
+const runs = { A: { running: true, dom: { stop: node() } }, B: { running: true, dom: { stop: node() } } };
+// What the server holds for each session; each snapshot is built from it.
+const server = { A: { running: true, stopping: false }, B: { running: true, stopping: false } };
 const posted = [];
+let failing = false;
 let state = null;
 let approvals = [];
 let replaying = false;
+let connected = true;
+let lastPromptTokens = 0;
 const desks = new Map();
 const overlays = { setup: { hidden: true } };
-const el = () => ({});
-const focusId = () => state.focus;
-const desk = (id) => ({ run: runs[id] });
-const focusedRun = () => runs[state.focus];
-const setText = (node, text) => { node.textContent = text; };
-const renderStatus = () => renderCardStop();
-const post = async (path, body) => { posted.push([path, body]); return { ok: true }; };
-const mergeApprovals = () => [];
+const nodes = new Map();
+const el = (name) => { if (!nodes.has(name)) nodes.set(name, node()); return nodes.get(name); };
+const dom = new Proxy({}, { get: (target, name) => el("dom:" + String(name)) });
+const document = { body: { classList: { toggle() {}, contains: () => false } } };
+const focusId = () => (state && state.focus) || "";
+const isFocused = (id) => Boolean(id) && id === focusId();
+const openEntry = (id) => ((state && state.open) || []).find((entry) => entry.session_id === id);
+const runningElsewhere = () => [];
+const desk = (id) => ({ run: runs[id] || null });
+const focusedRun = () => runs[focusId()];
+const setText = (target, text) => { target.textContent = text; };
+const post = async (path, body) => {
+  posted.push([path, body]);
+  // A failed request: post() has toasted the error and answers null.
+  if (failing) return null;
+  server[body.session].stopping = true;
+  return { stopping: true, session: body.session };
+};
+const startRun = (id) => { runs[id].running = true; };
 const noop = () => {};
-const toast = noop, startRun = noop, handleEvent = noop, scheduleRun = noop, stopTimer = noop;
+const toast = noop, handleEvent = noop, scheduleRun = noop, stopTimer = noop, setWarmth = noop;
 const renderHeader = noop, renderConversation = noop, renderRail = noop, renderApproval = noop;
-const renderSetupOffer = noop, renderSetupWarnings = noop;
-`;
-const scenario = `
-(async () => {
-  const open = [{ session_id: "A" }, { session_id: "B" }];
-  // A and B both run; A is focused and the person presses its Stop.
-  state = { ready: true, open, focus: "A", running: true, stopping: false };
-  await requestStop();
-  // The snapshot the page gets on focusing B while A winds down: B runs, nobody stopped it.
-  state = { ready: true, open, focus: "B", running: true, stopping: false };
+const renderRate = noop, renderSetupOffer = noop, renderSetupWarnings = noop;
+const mergeApprovals = () => [];
+const shortId = String, shortenPath = String, formatCount = String, formatWindow = String;
+// The snapshot the server sends when the page focuses a session (or any state frame).
+const focus = (id) => {
+  const open = Object.entries(server).map(([sid, s]) => ({ session_id: sid, running: s.running, stopping: s.running && s.stopping }));
+  state = { ready: true, open, focus: id, running: server[id].running, stopping: server[id].running && server[id].stopping };
   adoptState();
-  const stop = runs.B.dom.stop;
-  out.card = { hidden: stop.hidden, disabled: stop.disabled, text: stop.textContent };
-  // Pressing B's Stop (a disabled button cannot be clicked; call its handler anyway).
-  await requestStop();
-  out.posted = posted;
-})().then(() => process.stdout.write(JSON.stringify(out)));
+};
+// A turn ending on the server: its busy frame, then the state frame it broadcasts.
+const finish = (id) => {
+  server[id] = { running: false, stopping: false };
+  onFrame(id, { kind: "busy", running: false });
+  focus(focusId());
+};
+const press = () => requestStop();
+const confirm = (id) => onFrame(id, { kind: "stopping" });
+// Both Stop controls of the focused session, as drawn.
+const view = () => {
+  renderStatus();
+  const card = runs[focusId()].dom.stop;
+  const composer = dom.stop;
+  return {
+    card: { hidden: card.hidden, disabled: card.disabled, text: card.textContent },
+    composer: { hidden: composer.hidden, disabled: composer.disabled, text: composer.textContent },
+  };
+};
 `;
-const context = { button, out: {}, process, Error };
+const run = `
+(async () => {
+${scenario}
+  out.posted = posted;
+})().then(() => process.stdout.write(JSON.stringify(out)), (error) => { process.stderr.write(String(error.stack)); process.exit(1); });
+`;
+const context = { out: {}, process, Error, Proxy, Map, Set, Object, JSON, String, Boolean, Array, Math };
 vm.createContext(context);
-vm.runInContext(stubs + pieces.join("\n") + scenario, context);
+vm.runInContext(stubs + pieces.join("\n") + run, context);
 """
 
 
-def _stop_on_another_session() -> dict:
+def _run_stop(scenario: str) -> dict:
+    """Run `scenario` (JavaScript) against the page's own Stop code, sessions A and B running."""
     import shutil
     import subprocess
 
@@ -436,7 +486,7 @@ def _stop_on_another_session() -> dict:
         pytest.skip("node is not installed")
     result = subprocess.run(
         [node, "-e", _STOP_STAGE],
-        input=(STATIC_ROOT / "app.js").read_text(encoding="utf-8"),
+        input=json.dumps([(STATIC_ROOT / "app.js").read_text(encoding="utf-8"), scenario]),
         capture_output=True,
         text=True,
         encoding="utf-8",
@@ -447,14 +497,207 @@ def _stop_on_another_session() -> dict:
     return json.loads(result.stdout)
 
 
-@seen_in_the_dashboard(13)
+def _stop_on_another_session() -> dict:
+    """The repro filed in #131: Stop on A, then B focused while A winds down."""
+    return _run_stop(
+        """
+  focus("A");
+  await press();
+  confirm("A");
+  // The snapshot the page gets on focusing B while A winds down: B runs, nobody stopped it.
+  focus("B");
+  out.card = view().card;
+  // Pressing B's Stop (before #131 it was disabled; call its handler anyway).
+  await press();
+"""
+    )
+
+
+STOP = {"hidden": False, "disabled": False, "text": "Stop"}
+STOPPING = {"hidden": False, "disabled": True, "text": "Stopping…"}
+GONE = {"hidden": True, "disabled": False, "text": "Stop"}
+
+
 def test_a_stop_on_one_session_leaves_another_s_stop_usable():
-    """DR-030.c19 (out of scope: browser state), run in node.
+    """DR-030.c19, fixed by nitheesh-me/autose#131 — no theorem (out of scope: browser state).
 
     Sessions A and B both run. Stop is pressed on A, then B is focused while A winds down.
-    The page's `stopRequested` flag is one for the whole page, so B's Stop reads "Stopping…",
-    is disabled, and its handler sends nothing, until B's own run ends.
+    The page's `stopRequested` flag was one for the whole page, so B's Stop read "Stopping…",
+    was disabled, and its handler sent nothing, until B's own run ended. The pending stop is
+    now kept per session id.
     """
     out = _stop_on_another_session()
-    assert out["card"] == {"hidden": False, "disabled": False, "text": "Stop"}, out["card"]
+    assert out["card"] == STOP, out["card"]
     assert ["/api/interrupt", {"session": "B"}] in out["posted"], out["posted"]
+    # A's turn ending while B is focused does not leave B's controls on "Stopping…" either.
+    out = _run_stop(
+        """
+  focus("A");
+  await press();
+  confirm("A");
+  focus("B");
+  finish("A");
+  out.b = view();
+"""
+    )
+    assert out["b"] == {"card": STOP, "composer": STOP}, out["b"]
+
+
+def test_stopping_a_then_b_stops_each_and_marks_each():
+    """DR-030.c19 (#131): Stop on A, then on B; each posts its own id and each reads "Stopping…"."""
+    out = _run_stop(
+        """
+  focus("A");
+  await press();
+  out.a = view();
+  focus("B");
+  out.b_before = view();
+  await press();
+  out.b = view();
+  focus("A");
+  out.a_again = view();
+"""
+    )
+    assert out["posted"] == [
+        ["/api/interrupt", {"session": "A"}],
+        ["/api/interrupt", {"session": "B"}],
+    ]
+    assert out["a"] == {"card": STOPPING, "composer": STOPPING}
+    assert out["b_before"] == {"card": STOP, "composer": STOP}
+    assert out["b"] == {"card": STOPPING, "composer": STOPPING}
+    assert out["a_again"] == {"card": STOPPING, "composer": STOPPING}
+
+
+def test_b_finishing_while_a_is_still_stopping_leaves_a_stopping():
+    """DR-030.c19 (#131): B's turn ending answers nothing about A's Stop, and B's next turn
+    offers its own Stop while A still winds down."""
+    out = _run_stop(
+        """
+  focus("A");
+  await press();
+  finish("B");
+  out.a_focused = view();
+  // B's next request starts while A is still winding down, and B is focused.
+  server.B = { running: true, stopping: false };
+  onFrame("B", { kind: "busy", running: true });
+  focus("B");
+  out.b_next = view();
+  await press();
+  focus("A");
+  out.a = view();
+  finish("A");
+  out.a_done = view();
+  focus("B");
+  finish("B");
+  out.b_done = view();
+"""
+    )
+    assert out["a_focused"] == {"card": STOPPING, "composer": STOPPING}
+    assert out["b_next"] == {"card": STOP, "composer": STOP}
+    assert out["a"] == {"card": STOPPING, "composer": STOPPING}
+    assert out["a_done"] == {"card": GONE, "composer": GONE}
+    assert out["b_done"] == {"card": GONE, "composer": GONE}
+    assert out["posted"] == [
+        ["/api/interrupt", {"session": "A"}],
+        ["/api/interrupt", {"session": "B"}],
+    ]
+
+
+def test_switching_focus_back_and_forth_keeps_each_session_s_own_stop():
+    """DR-030.c19 and c14 (#131): each focus shows that session's stop, from the click or the snapshot.
+
+    A's Stop is pressed before the server has confirmed it, so only the page knows; B's stop
+    comes from another tab, so only the snapshot knows. A's turn ends while B is focused, and
+    the next turn in A offers Stop again.
+    """
+    out = _run_stop(
+        """
+  focus("A");
+  await press();
+  server.A.stopping = false; // not confirmed yet
+  focus("B");
+  out.b1 = view();
+  focus("A");
+  out.a1 = view();
+  server.B.stopping = true; // stopped from another tab
+  focus("B");
+  out.b2 = view();
+  await press();
+  finish("A");
+  out.b3 = view();
+  server.A = { running: true, stopping: false }; // A's next turn starts
+  onFrame("A", { kind: "busy", running: true });
+  focus("A");
+  out.a2 = view();
+"""
+    )
+    assert out["b1"] == {"card": STOP, "composer": STOP}
+    assert out["a1"] == {"card": STOPPING, "composer": STOPPING}
+    assert out["b2"] == {"card": STOPPING, "composer": STOPPING}
+    assert out["b3"] == {"card": STOPPING, "composer": STOPPING}
+    assert out["a2"] == {"card": STOP, "composer": STOP}
+    # B was already stopping by the snapshot; pressing it in this tab still posts, as before
+    # #131 (the server answers it again).
+    assert out["posted"] == [
+        ["/api/interrupt", {"session": "A"}],
+        ["/api/interrupt", {"session": "B"}],
+    ]
+
+
+def test_a_failed_interrupt_request_gives_back_only_that_session_s_stop():
+    """DR-030.c19 (#131): a failed request for A frees A's Stop, and leaves B's pending stop alone."""
+    out = _run_stop(
+        """
+  focus("B");
+  await press();
+  server.B.stopping = false; // not confirmed yet: only this tab knows B's Stop
+  focus("A");
+  failing = true;
+  await press();
+  out.a_failed = view();
+  failing = false;
+  await press();
+  out.a_retried = view();
+  focus("B");
+  out.b = view();
+"""
+    )
+    assert out["posted"] == [
+        ["/api/interrupt", {"session": "B"}],
+        ["/api/interrupt", {"session": "A"}],
+        ["/api/interrupt", {"session": "A"}],
+    ]
+    assert out["a_failed"] == {"card": STOP, "composer": STOP}
+    assert out["a_retried"] == {"card": STOPPING, "composer": STOPPING}
+    assert out["b"] == {"card": STOPPING, "composer": STOPPING}
+
+
+def test_each_session_s_own_frame_or_snapshot_ends_its_pending_stop():
+    """DR-030.c19 (#131): each way a pending Stop ends works on its own, for its own session only.
+
+    A `busy` frame for A ends A's pending Stop while B is focused, with no snapshot after it;
+    a snapshot that shows A no longer running ends it with no `busy` frame. B's pending Stop,
+    not yet confirmed by the server, is kept by both.
+    """
+    out = _run_stop(
+        """
+  focus("A");
+  await press();
+  focus("B");
+  await press();
+  server.A.stopping = false; server.B.stopping = false; // neither confirmed yet
+  onFrame("A", { kind: "busy", running: false });
+  out.busy_only = [stopsRequested.has("A"), stopsRequested.has("B")];
+  server.A = { running: true, stopping: false };
+  focus("A");
+  await press();
+  focus("B");
+  server.A = { running: false, stopping: false };
+  focus("B");
+  out.snapshot_only = [stopsRequested.has("A"), stopsRequested.has("B")];
+  out.b = view();
+"""
+    )
+    assert out["busy_only"] == [False, True]
+    assert out["snapshot_only"] == [False, True]
+    assert out["b"] == {"card": STOPPING, "composer": STOPPING}

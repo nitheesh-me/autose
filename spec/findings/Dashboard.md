@@ -213,6 +213,18 @@ is out of scope (browser rendering).
 
 ## Dashboard-13: a Stop on one session leaves another session's Stop stuck on "Stopping…", #131
 
+**Fixed by nitheesh-me/autose#131.** The page keeps the Stops it has sent as a `Set` of session
+ids (`stopsRequested`) instead of one flag. `requestStop` adds the focused id it posts for and
+returns early only for that id; a failed request takes back only that id. Both Stop controls,
+and the command menu's, ask `stopPending(focusId())`: pressed here for this session, or stopping
+by the server's account (the rail entry's `stopping`, or the snapshot's when focused). A `busy`
+frame clears its own session's id whether or not it is focused, and `adoptState` drops the ids
+of sessions no longer running. The repro is now an ordinary regression test, with five more in
+node: A then B, B finishing while A still stops, focus switched back and forth, a failed
+interrupt request, and each way a pending Stop ends (a `busy` frame alone, a snapshot alone);
+`tests/test_gui.py` checks the command menu's Stop. Still no Lean theorem: DR-030.c19 is browser
+state, out of scope for the model. The record below is as found.
+
 Reported in the review of #125; it predates that PR. Run on `verified-se` in the dashboard
 against a fake model server. No Lean witness: DR-030.c19 is out of scope (browser state).
 
