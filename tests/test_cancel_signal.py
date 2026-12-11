@@ -100,3 +100,89 @@ def test_a_ctrl_c_while_the_reason_is_read_is_recorded():
     any line of that read returns, and the stop stands with its reason."""
     for result in _land_a_ctrl_c_on_every_line("reason", stray=False):
         assert (result["requested"], result["reason"]) == (True, "ctrl-c"), result
+
+
+_RECORDER_SCRIPT = r"""
+import faulthandler, json, signal, sys
+sys.path.insert(0, sys.argv[1])
+from logic.common.cancel import CancelToken
+from logic.common.events import Event
+from logic.common.trace import TraceRecorder
+from tui.interrupt import stop_on_interrupt
+
+method = sys.argv[2]
+code = getattr(TraceRecorder, method).__code__
+faulthandler.dump_traceback_later(8, exit=True)
+
+results, n = [], 0
+while True:
+    n += 1
+    token, recorder = CancelToken(), TraceRecorder()
+    if method != "start":
+        recorder.start()
+
+    def request_stop():
+        # What `Session.request_stop` does: ask, then emit `stop_requested` to its sinks.
+        first = token.request("ctrl-c")
+        if first:
+            recorder.emit(Event("stop_requested", "ctrl-c", {"reason": "ctrl-c"}))
+        return first
+
+    state = {"count": 0, "depth": 0, "fired": False}
+
+    def local(frame, event, arg):
+        if event == "line" and not state["fired"]:
+            state["count"] += 1
+            if state["count"] == n:
+                state["fired"] = True
+                signal.raise_signal(signal.SIGINT)
+        elif event == "return":
+            state["depth"] -= 1
+        return local
+
+    def tracer(frame, event, arg):
+        if event == "call" and (frame.f_code is code or state["depth"] > 0):
+            state["depth"] += 1
+            return local
+        return None
+
+    with stop_on_interrupt(request_stop):
+        sys.settrace(tracer)
+        try:
+            if method == "emit":
+                recorder.emit(Event("tool_called", "read_file",
+                                    {"tool": "read_file", "call_id": "c1", "arguments": {"path": "a.py"}}))
+            else:
+                getattr(recorder, method)()
+        finally:
+            sys.settrace(None)
+    if not state["fired"]:
+        break
+    trace = recorder.finish() if method != "finish" else None
+    kinds = [step.get("kind") or step.get("type") for step in trace.to_dict()["steps"]] if trace else []
+    results.append({"n": n, "requested": token.requested, "kinds": kinds})
+print(json.dumps(results))
+"""
+
+
+@pytest.mark.parametrize("method", ["emit", "start", "finish"])
+def test_a_ctrl_c_inside_the_trace_recorder_never_hangs(method):
+    """#96, the same fault one sink further: the handler's `Session.request_stop` emits
+    `stop_requested`, and every sink of the session gets it, the turn's `TraceRecorder` among
+    them, whose lock the main thread holds while it records each event of the turn. A ctrl-c on
+    any line of `emit`, `start` or `finish` returns, and one that lands while an event is being
+    recorded is in the trace too. (One landing in `start` before the new trace is begun is not
+    recorded, as a stop before the turn is not.)"""
+    done = subprocess.run(
+        [sys.executable, "-I", "-c", _RECORDER_SCRIPT, str(SRC), method],
+        capture_output=True, text=True, timeout=60,
+    )
+    assert done.returncode == 0, (
+        f"a ctrl-c inside TraceRecorder.{method} hung the run:\n{done.stderr[-2000:]}"
+    )
+    results = json.loads(done.stdout)
+    assert results, "the ctrl-c was never injected"
+    for result in results:
+        assert result["requested"], result
+        if method == "emit":
+            assert {"stop_requested", "tool"} <= set(result["kinds"]), result

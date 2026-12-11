@@ -292,7 +292,14 @@ class TraceRecorder:
         self._max_steps = max_steps
         self._max_rounds = max_rounds
         self._clock = clock
-        self._lock = threading.Lock()
+        # Re-entrant, and with what arrives while busy held back: a ctrl-c
+        # handler runs on the main thread between bytecodes, possibly while
+        # this thread is inside the recorder, and asks the turn to stop, which
+        # emits `stop_requested` back here. Waiting on the lock its own thread
+        # holds would hang the run (#96, as #34 was in the JSON writer).
+        self._lock = threading.RLock()
+        self._busy = False
+        self._deferred: list[Event] = []
         self._active = False
         self._reset(0.0)
         self._handlers: dict[str, Callable[[Event], None]] = {
@@ -314,55 +321,97 @@ class TraceRecorder:
     def start(self) -> None:
         """Begin a new turn's trace, discarding anything left from the last."""
         with self._lock:
-            self._reset(self._clock())
-            self._active = True
+            self._busy = True
+            try:
+                self._reset(self._clock())
+                self._active = True
+            finally:
+                self._drain()
 
     def finish(self) -> RunTrace | None:
         """End the turn and return its trace; ``None`` if none was started."""
         with self._lock:
-            if not self._active:
-                return None
-            self._active = False
-            now = self._clock()
-            for item in self._stage_times:
-                if not item["end"]:
-                    # Ended with the turn: stopped, stalled, or out of budget.
-                    item["end"] = now
-            steps = self._steps.items()
-            for step in steps:
-                if step.get("status") == "running":
-                    # Nothing came back before the turn ended.
-                    step["status"] = "failed"
-            return RunTrace(
-                started_at=self._started_at,
-                finished_at=now,
-                stages=tuple(dict(item) for item in self._stages),
-                stage_times=tuple(dict(item) for item in self._stage_times),
-                steps=tuple(dict(step) for step in steps),
-                rounds=tuple(dict(item) for item in self._rounds.items()),
-                ledger=tuple(
-                    {"title": item["title"], "statuses": dict(item["statuses"])}
-                    for item in self._ledger
-                ),
-                dropped_steps=self._steps.dropped,
-                dropped_after=len(self._steps.head) if self._steps.dropped else 0,
-                dropped_rounds=self._rounds.dropped,
-            )
+            self._busy = True
+            try:
+                return self._finish()
+            finally:
+                # Anything held back arrived as the turn ended: after it.
+                self._deferred.clear()
+                self._busy = False
+
+    def _finish(self) -> RunTrace | None:
+        if not self._active:
+            return None
+        self._active = False
+        now = self._clock()
+        for item in self._stage_times:
+            if not item["end"]:
+                # Ended with the turn: stopped, stalled, or out of budget.
+                item["end"] = now
+        steps = self._steps.items()
+        for step in steps:
+            if step.get("status") == "running":
+                # Nothing came back before the turn ended.
+                step["status"] = "failed"
+        return RunTrace(
+            started_at=self._started_at,
+            finished_at=now,
+            stages=tuple(dict(item) for item in self._stages),
+            stage_times=tuple(dict(item) for item in self._stage_times),
+            steps=tuple(dict(step) for step in steps),
+            rounds=tuple(dict(item) for item in self._rounds.items()),
+            ledger=tuple(
+                {"title": item["title"], "statuses": dict(item["statuses"])}
+                for item in self._ledger
+            ),
+            dropped_steps=self._steps.dropped,
+            dropped_after=len(self._steps.head) if self._steps.dropped else 0,
+            dropped_rounds=self._rounds.dropped,
+        )
 
     # -- EventSink ----------------------------------------------------------
 
     def emit(self, event: Event) -> None:  # Protocol implementation.
         with self._lock:
-            if not self._active:
+            if self._busy:
+                # Re-entered from a signal handler on this same thread (no
+                # other thread can be inside the lock now): recorded once
+                # the event it interrupted is.
+                self._deferred.append(event)
                 return
+            self._busy = True
             try:
-                handler = self._handlers.get(event.type)
-                if handler is not None:
-                    handler(event)
-                elif event.type in _NOTE_FIELDS:
-                    self._note(event)
-            except Exception:  # noqa: BLE001 - a record must never break a run
+                self._record(event)
+            finally:
+                self._drain()
+
+    def _drain(self) -> None:
+        """Record what was held back while busy, then stop being busy.
+
+        Checked again once not busy: a handler can land after the last check
+        and before `_busy` is cleared, and hold its event back too.
+        """
+        while True:
+            try:
+                while self._deferred:
+                    self._record(self._deferred.pop(0))
+            finally:
+                self._busy = False
+            if not self._deferred:
                 return
+            self._busy = True
+
+    def _record(self, event: Event) -> None:
+        if not self._active:
+            return
+        try:
+            handler = self._handlers.get(event.type)
+            if handler is not None:
+                handler(event)
+            elif event.type in _NOTE_FIELDS:
+                self._note(event)
+        except Exception:  # noqa: BLE001 - a record must never break a run
+            return
 
     # -- internals ----------------------------------------------------------
 
