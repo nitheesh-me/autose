@@ -264,7 +264,9 @@ PHRASES = ["do not change any files", "don't modify the code", "never touch anyt
 @given(words=st.lists(st.sampled_from(VOCAB + PHRASES), max_size=8).map(
     lambda parts: [w for p in parts for w in p.split(" ")]))
 def test_asks_no_changes(model, words):
-    assert model("slips_asks_no_changes", words=words) == asks_for_no_changes(" ".join(words))
+    text = " ".join(words)
+    from logic.workflows.staged import _words
+    assert model("slips_asks_no_changes", words=_words(text)) == asks_for_no_changes(text)
 
 
 # -- DR-085.10: invisible characters ---------------------------------------------

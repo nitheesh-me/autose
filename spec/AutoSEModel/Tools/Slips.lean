@@ -185,7 +185,8 @@ def negations : List String := ["don't", "dont", "never", "without"]
 def verbStems : List String := ["chang", "modif", "edit", "touch", "alter", "writ"]
 def makeVerbs : List String := ["make", "makes", "making", "do", "doing"]
 def determiners : List String := ["any", "the", "my", "a"]
-def objects : List String := ["file", "files", "code", "anything"]
+def objects : List String :=
+  ["file", "files", "code", "anything", "repo", "repository", "codebase", "project"]
 def changeNouns : List String :=
   ["change", "changes", "edit", "edits", "modification", "modifications"]
 def goesOn : List String :=
@@ -282,7 +283,7 @@ goes on "to the code" and ends. -/
 def changesEnd (ws : List String) : Bool :=
   let ws := (afterMade (dropBreaks ws)).getD ws
   match dropBreaks ws with
-  | "to" :: rest => objectEnds rest
+  | "to" :: rest => objectEnds rest || ends ws
   | _ => ends ws
 
 def nounOnlyThenEnd : List String → Bool
@@ -709,7 +710,7 @@ theorem narrow_object_not_matched (n : List String) (v : String) (d : List Strin
   have hm' : v ∉ makeVerbs := by simpa using hm
   simp only [negPrefixes, detSlots, objects, List.mem_cons, List.mem_nil_iff, or_false] at hn hd ho
   rcases hn with rfl | rfl | rfl | rfl | rfl <;> rcases hd with rfl | rfl | rfl | rfl | rfl <;>
-    rcases ho with rfl | rfl | rfl | rfl <;>
+    rcases ho with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
     simp [negatedAt, afterNegation, negations, dropBreaks, objectEnds, objectThenEnd,
       changesThenEnd, nounThenEnd, nounOnlyThenEnd, kinds, determiners, objects, changeNouns, hv,
       hm', hw]
@@ -836,7 +837,7 @@ theorem negated_change_matched (n : List String) (v : String) (d : List String) 
   have hb : v ≠ "\n" := by rintro rfl; exact absurd hv (by decide +kernel)
   simp only [negPrefixes, detSlots, objects, List.mem_cons, List.mem_nil_iff, or_false] at hn hd ho
   rcases hn with rfl | rfl | rfl | rfl | rfl <;> rcases hd with rfl | rfl | rfl | rfl | rfl <;>
-    rcases ho with rfl | rfl | rfl | rfl <;>
+    rcases ho with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
     simp [negatedAt, afterNegation, negations, dropBreaks, objectEnds, objectThenEnd,
       determiners, objects, hb, hv, ht]
 

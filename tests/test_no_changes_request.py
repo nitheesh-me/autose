@@ -66,7 +66,8 @@ def test_do_not_make_any_changes_is_a_request(first, neg, verb, det, noun, to, e
                         "Make sure no changes", "Strictly no changes"]),
        st.sampled_from(["", ".", " please", " to the code.", ", just tell me", " needed.",
                         " are required; just tell me what is wrong", " necessary",
-                        " should be made.", " must be made to the code.", " to be made", " are made."]))
+                        " should be made.", " must be made to the code.", " to be made", " are made.",
+                        " to the codebase.", " to the repo, just explain"]))
 def test_no_changes_as_a_request(first, phrase, end):
     assert asks_for_no_changes(f"{first}{phrase}{end}")
 

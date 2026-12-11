@@ -271,7 +271,7 @@ _NEGATIONS = ("don't", "dont", "never", "without")  # and "do not"
 _CHANGE_VERBS = ("chang", "modif", "edit", "touch", "alter", "writ")  # stems
 _MAKE_VERBS = ("make", "makes", "making", "do", "doing")
 _DETERMINERS = ("any", "the", "my", "a")
-_OBJECTS = ("file", "files", "code", "anything")
+_OBJECTS = ("file", "files", "code", "anything", "repo", "repository", "codebase", "project")
 _CHANGE_NOUNS = ("change", "changes", "edit", "edits", "modification", "modifications")
 #: "file changes", "code changes".
 _KINDS = ("file", "code")
@@ -350,8 +350,8 @@ def _changes_end(words: list[str], i: int) -> bool:
     k = _after_made(words, j)
     if k != j:
         i, j = k, _skip(words, k)
-    if j < len(words) and words[j] == "to":
-        return _object_ends(words, j + 1)
+    if j < len(words) and words[j] == "to" and _object_ends(words, j + 1):
+        return True
     return _ends(words, i)
 
 
