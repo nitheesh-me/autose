@@ -529,6 +529,18 @@ def test_a_stop_on_one_session_leaves_another_s_stop_usable():
     out = _stop_on_another_session()
     assert out["card"] == STOP, out["card"]
     assert ["/api/interrupt", {"session": "B"}] in out["posted"], out["posted"]
+    # A's turn ending while B is focused does not leave B's controls on "Stopping…" either.
+    out = _run_stop(
+        """
+  focus("A");
+  await press();
+  confirm("A");
+  focus("B");
+  finish("A");
+  out.b = view();
+"""
+    )
+    assert out["b"] == {"card": STOP, "composer": STOP}, out["b"]
 
 
 def test_stopping_a_then_b_stops_each_and_marks_each():
