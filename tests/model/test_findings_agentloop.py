@@ -220,9 +220,8 @@ def test_interrupted_compression_is_not_silent():
     assert "first" in kept or memory.dropped == 1
 
 
-@finding(11)
 def test_retry_digest_counts_attempts():
-    """DR-004.c9 — `AutoSE.AgentLoop.attempt_count_saturates`."""
+    """DR-004.c9, fixed by nitheesh-me/autose#28 — `AutoSE.AgentLoop.attempt_numbered_by_count`."""
     memory = RequestMemory("q")
     for feedback in "abcde":
         memory.record_attempt("execute", feedback)

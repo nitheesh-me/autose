@@ -141,9 +141,8 @@ def test_a_file_put_back_is_not_shown(tmp_path):
     assert run_changes(journal, ws).section == ""
 
 
-@finding(7)
 def test_at_most_max_chars_of_diff(tmp_path):
-    """DR-071.c3 — `AutoSE.Pipeline.Inputs.joined_diff_over_budget`."""
+    """DR-071.c3, fixed by nitheesh-me/autose#40 — `AutoSE.Pipeline.Inputs.diff_within_budget`."""
     ws = Workspace.at(tmp_path)
     journal = ChangeJournal(ws)
     for name in ("a.txt", "b.txt"):
