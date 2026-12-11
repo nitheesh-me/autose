@@ -298,6 +298,7 @@ def eval (j : Json) : Except String Json := do
   | "dashboard_render_prompt" => Dashboard.Json.evalFn "dashboard_render_prompt" j
   | "dashboard_bg_form" => Dashboard.Json.evalFn "dashboard_bg_form" j
   | "dashboard_record" => Dashboard.Json.evalFn "dashboard_record" j
+  | "dashboard_unreadable_saves" => Dashboard.Json.evalFn "dashboard_unreadable_saves" j
   | "dashboard_replay" => Dashboard.Json.evalFn "dashboard_replay" j
   | "dashboard_output" => Dashboard.Json.evalFn "dashboard_output" j
   | "dashboard_preview" => Dashboard.Json.evalFn "dashboard_preview" j

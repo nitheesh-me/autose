@@ -3,7 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-10-18
 - **Decision owners:** AutoSE maintainers
-- **Scope:** new `src/logic/automation.py` (cadences, cron parser, watcher triggers, command trust, the store); new `src/gui/automation.py` (the ticking runner); new `src/gui/service.py` (stable token, systemd unit writer); unattended sessions, `automation()` / `automation_action()` and the `automation` snapshot summary in `src/gui/bridge.py`; `GET`/`POST /api/automation` in `src/gui/server.py`; `--service` and `--install-service` in `src/gui/cli.py` and `src/tui/cli.py`; `refuse_escaping_command` made public in `src/logic/common/tools/shell.py`. Builds on DR-012 (approvals), DR-026 (durable sessions), DR-029 (local dashboard and its trust model), DR-030 (the user holds the stop), DR-031 (concurrent sessions), DR-036 (the user config directory), DR-042 (the bridge owns per-session scheduling of turns) and DR-043 (notifications).
+- **Scope:** new `src/logic/automation.py` (cadences, cron parser, watcher triggers, command trust, the store); new `src/gui/automation.py` (the ticking runner); new `src/gui/service.py` (stable token, systemd unit writer); unattended sessions, `automation()` / `automation_action()` and the `automation` snapshot summary in `src/gui/bridge.py`; `GET`/`POST /api/automation` in `src/gui/server.py`; `--service` and `--install-service` in `src/gui/cli.py` and `src/tui/cli.py`; `refuse_escaping_command` made public in `src/logic/common/tools/shell.py`. Builds on DR-012 (approvals), DR-026 (durable sessions), DR-029 (local dashboard and its trust model), DR-030 (the user holds the stop), DR-031 (concurrent sessions), DR-036 (the user config directory), DR-042 (the bridge owns per-session scheduling of turns) and DR-043 (notifications). Amended for a second unreadable file (#33): `AutomationStore._save`.
 
 ## Context
 
@@ -123,6 +123,9 @@ definition.
   store with atomic writes. No threads, no clock — unit-testable with a fake
   clock and a fake command runner. An unreadable file is reported in
   `problems` and kept as `automation.json.unreadable` rather than overwritten.
+  **Amended (2026-12-11, #33):** A kept copy is never replaced either. While
+  an earlier copy is still there, a later one is kept as
+  `automation.json.unreadable.2`, `.3`, and so on: the first such name not taken.
 - `gui/automation.py` is the runner: a daemon thread that ticks every 30 s
   (injectable), runs due schedules, retries pending watchers and checks due
   ones, and publishes an `automation` frame when something ran, was skipped,
