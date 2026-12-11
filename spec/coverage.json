@@ -4,8 +4,8 @@
     "in_scope": 567,
     "by_status": {
       "out-of-scope": 110,
-      "proved": 506,
-      "refuted": 38,
+      "proved": 509,
+      "refuted": 35,
       "unmodelled": 23
     },
     "settled_pct": 95.9,
@@ -101,8 +101,8 @@
       "out-of-scope": 1
     },
     "DR-004": {
-      "refuted": 3,
-      "proved": 6,
+      "refuted": 2,
+      "proved": 7,
       "out-of-scope": 2,
       "unmodelled": 1
     },
@@ -327,8 +327,8 @@
       "refuted": 1
     },
     "DR-063": {
-      "proved": 9,
-      "refuted": 2,
+      "proved": 10,
+      "refuted": 1,
       "out-of-scope": 1
     },
     "DR-064": {
@@ -356,8 +356,7 @@
       "proved": 9
     },
     "DR-071": {
-      "proved": 3,
-      "refuted": 1
+      "proved": 4
     },
     "DR-072": {
       "proved": 7
@@ -833,20 +832,17 @@
       "id": "DR-004.c9",
       "dr": "DR-004",
       "kind": "bound",
-      "status": "refuted",
+      "status": "proved",
       "quote": "keeps a small, bounded retry digest (attempt count plus a short feedback summary per recent attempt) instead of the discarded prior artifact",
       "python": [
         "logic.common.memory.RequestMemory.record_attempt",
         "logic.common.memory.RequestMemory.retry_digest",
         "logic.common.memory.Attempt"
       ],
-      "proved_by": [],
-      "refuted_by": [
-        {
-          "decl": "AutoSE.AgentLoop.attempt_count_saturates",
-          "issue": 28
-        }
+      "proved_by": [
+        "AutoSE.AgentLoop.attempt_numbered_by_count"
       ],
+      "refuted_by": [],
       "reason": ""
     },
     {
@@ -8472,20 +8468,17 @@
       "id": "DR-063.c4",
       "dr": "DR-063",
       "kind": "safety",
-      "status": "refuted",
+      "status": "proved",
       "quote": "Files still changed (DR-024; undone ones do not count): \"Add tests for <file>\" when the run completed, changed a source file and touched no test file; \"Run the tests\" when it completed and changed code or tests; \"Explain what you changed in <file>\" whatever the ending.",
       "python": [
         "logic.followups._after_changes",
         "logic.followups._is_test",
         "logic.followups._is_code"
       ],
-      "proved_by": [],
-      "refuted_by": [
-        {
-          "decl": "AutoSE.Session.FollowUps.tests_only_run_gets_no_explain",
-          "issue": 56
-        }
+      "proved_by": [
+        "AutoSE.Session.FollowUps.explain_whatever_the_ending"
       ],
+      "refuted_by": [],
       "reason": ""
     },
     {
@@ -9310,18 +9303,15 @@
       "id": "DR-071.c3",
       "dr": "DR-071",
       "kind": "bound",
-      "status": "refuted",
+      "status": "proved",
       "quote": "At most 12,000 characters of diff are included; a file whose diff would go over is named, and Validate reads it itself.",
       "python": [
         "logic.workflows.run_changes.run_changes"
       ],
-      "proved_by": [],
-      "refuted_by": [
-        {
-          "decl": "AutoSE.Pipeline.Inputs.joined_diff_over_budget",
-          "issue": 40
-        }
+      "proved_by": [
+        "AutoSE.Pipeline.Inputs.diff_within_budget"
       ],
+      "refuted_by": [],
       "reason": ""
     },
     {

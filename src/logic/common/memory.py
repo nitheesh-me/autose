@@ -158,6 +158,9 @@ class RequestMemory:
         self._max_artifact_chars = max_artifact_chars
         self._artifacts: dict[str, str] = {}
         self._attempts: list[Attempt] = []
+        # How many times each stage was sent back, all told. The digest keeps
+        # only the last few attempts, so it cannot count them itself (#28).
+        self._attempt_counts: dict[str, int] = {}
         #: The canonical ledger. Replaced wholesale by each stage that owns it.
         self.requirements: tuple = ()
         #: Files this request changed, in the order they were first touched.
@@ -196,7 +199,8 @@ class RequestMemory:
 
     def record_attempt(self, stage: str, feedback: str) -> None:
         """Note that *stage* was sent back, keeping a short reason why."""
-        number = sum(1 for item in self._attempts if item.stage == stage) + 1
+        number = self._attempt_counts.get(stage, 0) + 1
+        self._attempt_counts[stage] = number
         self._attempts.append(
             Attempt(
                 stage=stage,

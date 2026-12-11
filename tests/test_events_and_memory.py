@@ -109,6 +109,26 @@ def test_a_retried_stage_gets_a_bounded_digest_not_the_discarded_draft():
     assert len(memory.attempts_for("execute")) <= 3
 
 
+@pytest.mark.parametrize("seed", range(40))
+def test_each_attempt_is_numbered_by_how_many_came_before_it(seed):
+    """#28: the number counts every send-back of the stage, not the few still kept."""
+    import random
+
+    from logic.common.memory import RequestMemory
+
+    rng = random.Random(seed)
+    memory = RequestMemory("x")
+    seen: dict[str, int] = {}
+    for index in range(rng.randint(1, 12)):
+        stage = rng.choice(["plan", "execute", "validate"])
+        memory.record_attempt(stage, f"reason {index}")
+        seen[stage] = seen.get(stage, 0) + 1
+        assert memory.attempts_for(stage)[-1].number == seen[stage]
+        assert f"Attempt {seen[stage]}" in memory.retry_digest(stage)
+    numbers = [a.number for a in memory._attempts]
+    assert len(numbers) <= 3
+
+
 def test_retry_digests_are_kept_per_stage():
     from logic.common.memory import RequestMemory
 

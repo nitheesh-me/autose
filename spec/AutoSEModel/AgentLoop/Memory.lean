@@ -447,25 +447,42 @@ def normSpaces (cs : List Char) : List Char := List.intercalate [' '] (wordsAux 
 def maxDigest : Nat := 3
 def maxFeedback : Nat := 400
 
+/-- The digest and the per-stage counts `_attempt_counts` keeps (as the list of every stage
+recorded, which counts the same). -/
+structure Digest where
+  kept : List Attempt
+  seen : List String
+  deriving Repr, DecidableEq
+
 /-- `RequestMemory.record_attempt`. -/
 @[py_mirror "logic.common.memory.RequestMemory.record_attempt"
   "logic.common.memory.RequestMemory.retry_digest"]
-def recordAttempt (as : List Attempt) (stage feedback : String) : List Attempt :=
+def recordAttempt (d : Digest) (stage feedback : String) : Digest :=
+  let n := (d.seen.filter (· == stage)).length + 1
+  let l := d.kept ++ [⟨stage, n, String.ofList ((normSpaces feedback.toList).take maxFeedback)⟩]
+  ⟨l.drop (l.length - maxDigest), d.seen ++ [stage]⟩
+
+def recordAll (d : Digest) : List (String × String) → Digest
+  | [] => d
+  | (s, f) :: rest => recordAll (recordAttempt d s f) rest
+
+/-- `record_attempt` before #28, untagged: the number counted the attempts still kept. -/
+def recordAttemptBefore (as : List Attempt) (stage feedback : String) : List Attempt :=
   let n := (as.filter (·.stage == stage)).length + 1
   let l := as ++ [⟨stage, n, String.ofList ((normSpaces feedback.toList).take maxFeedback)⟩]
   l.drop (l.length - maxDigest)
 
-def recordAll (as : List Attempt) : List (String × String) → List Attempt
+def recordAllBefore (as : List Attempt) : List (String × String) → List Attempt
   | [] => as
-  | (s, f) :: rest => recordAll (recordAttempt as s f) rest
+  | (s, f) :: rest => recordAllBefore (recordAttemptBefore as s f) rest
 
 /-- DR-004: the retry digest is small and bounded: at most three attempts, each with at most 400
 characters of feedback. -/
 @[dr_claim "DR-004.c11"]
-theorem digest_bounded (as : List Attempt) (s f : String)
-    (h : ∀ a ∈ as, a.feedback.length ≤ maxFeedback) :
-    (recordAttempt as s f).length ≤ maxDigest ∧
-    ∀ a ∈ recordAttempt as s f, a.feedback.length ≤ maxFeedback := by
+theorem digest_bounded (as : Digest) (s f : String)
+    (h : ∀ a ∈ as.kept, a.feedback.length ≤ maxFeedback) :
+    (recordAttempt as s f).kept.length ≤ maxDigest ∧
+    ∀ a ∈ (recordAttempt as s f).kept, a.feedback.length ≤ maxFeedback := by
   constructor
   · simp [recordAttempt, maxDigest]; omega
   · intro a ha
@@ -476,13 +493,42 @@ theorem digest_bounded (as : List Attempt) (s f : String)
     · exact h a h1
     · subst h1; simp [String.length_ofList]; omega
 
-/-- DR-004: the digest keeps "attempt count plus a short feedback summary per recent attempt".
-The count is taken over the attempts still kept, so it stops at four: five attempts at Execute
-are reported as attempts 3, 4 and 4. -/
-@[dr_refutes "DR-004.c9" 28]
-theorem attempt_count_saturates :
-    (recordAll [] [("execute", "a"), ("execute", "b"), ("execute", "c"), ("execute", "d"),
+/-- The #28 witness before the fix, untagged: the count was taken over the attempts still kept,
+so it stopped at four, and five attempts at Execute were reported as attempts 3, 4 and 4. -/
+theorem attempt_count_saturates_before :
+    (recordAllBefore [] [("execute", "a"), ("execute", "b"), ("execute", "c"), ("execute", "d"),
       ("execute", "e")]).map (·.number) = [3, 4, 4] := by
+  decide +kernel
+
+theorem recordAll_seen (d : Digest) (steps : List (String × String)) :
+    (recordAll d steps).seen = d.seen ++ steps.map (·.1) := by
+  induction steps generalizing d with
+  | nil => simp [recordAll]
+  | cons p rest ih => obtain ⟨s, f⟩ := p; simp [recordAll, ih, recordAttempt]
+
+theorem recordAll_append (d : Digest) (xs ys : List (String × String)) :
+    recordAll d (xs ++ ys) = recordAll (recordAll d xs) ys := by
+  induction xs generalizing d with
+  | nil => rfl
+  | cons p rest ih => obtain ⟨s, f⟩ := p; simp [recordAll, ih]
+
+/-- DR-004: the digest keeps "attempt count plus a short feedback summary per recent attempt".
+Whatever was recorded before, the attempt just recorded at a stage is numbered with how many
+times that stage has been sent back, all told, though the digest keeps only the last three. -/
+@[dr_claim "DR-004.c9"]
+theorem attempt_numbered_by_count (steps : List (String × String)) (s f : String) :
+    ((recordAll ⟨[], []⟩ (steps ++ [(s, f)])).kept.getLast?.map (·.number)) =
+      some (((steps ++ [(s, f)]).map (·.1)).count s) := by
+  rw [recordAll_append]
+  have hs := recordAll_seen ⟨[], []⟩ steps
+  simp only [recordAll, recordAttempt, List.getLast?_drop]
+  simp [hs, List.count_eq_length_filter]
+  exact ⟨_, ⟨by simp only [maxDigest]; omega, rfl⟩, rfl⟩
+
+/-- The same witness now: 3, 4 and 5. -/
+theorem attempt_count_now :
+    (recordAll ⟨[], []⟩ [("execute", "a"), ("execute", "b"), ("execute", "c"),
+      ("execute", "d"), ("execute", "e")]).kept.map (·.number) = [3, 4, 5] := by
   decide +kernel
 
 /-! ### Tool output in Validate's input -/

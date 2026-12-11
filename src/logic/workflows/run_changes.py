@@ -74,11 +74,13 @@ def run_changes(journal: ChangeJournal | None, workspace: Workspace) -> RunChang
     used = 0
     for change in current:
         block = change.diff()
-        if used + len(block) > MAX_CHARS:
+        # The blocks are joined by a newline, which counts too (#40).
+        cost = len(block) + (1 if blocks else 0)
+        if used + cost > MAX_CHARS:
             left_out.append(change.path)
             continue
         blocks.append(block)
-        used += len(block)
+        used += cost
     parts = [_HEADING, _NOTE]
     if blocks:
         parts.append("```diff\n" + "\n".join(blocks) + "\n```")
