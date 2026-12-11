@@ -159,6 +159,9 @@ class SessionTuning:
 
     max_history_exchanges: int = 4
     max_summary_chars: int = 2_000
+    #: Each of an exchange's prompt and answer, as stored in session memory,
+    #: is cut to this many characters with a marker (#26); ``-1`` keeps it whole.
+    max_exchange_chars: int = 100_000
 
 
 @dataclass(frozen=True)

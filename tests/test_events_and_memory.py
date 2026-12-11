@@ -11,7 +11,7 @@ from logic.common.events import (
     NullEventSink,
     RecordingEventSink,
 )
-from logic.common.memory import AgentMemory
+from logic.common.memory import AgentMemory, SessionMemory
 
 
 def test_a_recording_sink_keeps_and_filters_events():
@@ -306,3 +306,48 @@ def test_session_memory_zero_keeps_nothing_and_never_summarises():
     assert (memory.exchanges, memory.summary, calls) == ((), "", [])
     assert memory.dropped == 6
     assert memory.build_context() == []
+
+
+# -- #26: one exchange is capped too (DR-004, decided in #147) -----------------------
+
+
+def test_a_long_answer_is_stored_cut_with_a_marker():
+    """#26: an answer over `max_exchange_chars` is stored as its first characters and a
+    marker; a prompt likewise."""
+    memory = SessionMemory(max_exchange_chars=10)
+    memory.record("p" * 25, "a" * 25)
+    (exchange,) = memory.exchanges
+    assert exchange.answer == "a" * 10 + "\n[… cut from the stored copy at 10 characters]"
+    assert exchange.prompt == "p" * 10 + "\n[… cut from the stored copy at 10 characters]"
+
+
+def test_an_answer_within_the_cap_is_stored_whole():
+    """#26 changes nothing for an exchange within the cap, including one exactly at it."""
+    memory = SessionMemory(max_exchange_chars=10)
+    memory.record("p", "a" * 10)
+    assert memory.exchanges[0].answer == "a" * 10
+
+
+def test_the_default_cap_is_100000_characters():
+    """#26: unset, the cap is 100,000 characters; the marker groups the digits."""
+    memory = SessionMemory()
+    memory.record("p", "x" * 100_001)
+    answer = memory.exchanges[0].answer
+    assert answer.startswith("x" * 100_000)
+    assert answer.endswith("\n[… cut from the stored copy at 100,000 characters]")
+    assert len(answer) == 100_000 + len("\n[… cut from the stored copy at 100,000 characters]")
+
+
+def test_minus_one_keeps_an_exchange_whole():
+    """DR-030: `-1` lifts the cap, as for every other bound."""
+    memory = SessionMemory(max_exchange_chars=-1)
+    memory.record("p", "x" * 200_000)
+    assert memory.exchanges[0].answer == "x" * 200_000
+
+
+def test_a_restored_record_is_cut_too():
+    """#26: a record saved before the cap existed is cut when it is loaded."""
+    memory = SessionMemory(max_exchange_chars=5)
+    memory.restore("", [("prompt", "a long answer")])
+    assert memory.exchanges[0].answer == "a lon\n[… cut from the stored copy at 5 characters]"
+

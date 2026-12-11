@@ -1,11 +1,11 @@
 {
   "summary": {
-    "claims": 685,
-    "in_scope": 575,
+    "claims": 687,
+    "in_scope": 577,
     "by_status": {
       "out-of-scope": 110,
-      "proved": 537,
-      "refuted": 15,
+      "proved": 540,
+      "refuted": 14,
       "unmodelled": 23
     },
     "settled_pct": 96.0,
@@ -76,11 +76,11 @@
       "tui.headless",
       "tui.interrupt"
     ],
-    "functions_in_modelled_modules": 630,
-    "functions_mirrored": 256,
+    "functions_in_modelled_modules": 631,
+    "functions_mirrored": 257,
     "mirrors_diff_tested": 302,
-    "mirrors_total": 486,
-    "lean_theorems": 549,
+    "mirrors_total": 488,
+    "lean_theorems": 551,
     "sorry_free": true
   },
   "by_dr": {
@@ -101,8 +101,7 @@
       "out-of-scope": 1
     },
     "DR-004": {
-      "proved": 8,
-      "refuted": 1,
+      "proved": 10,
       "out-of-scope": 2,
       "unmodelled": 1
     },
@@ -165,7 +164,7 @@
       "proved": 3
     },
     "DR-021": {
-      "proved": 6
+      "proved": 7
     },
     "DR-022": {
       "proved": 6
@@ -739,20 +738,17 @@
       "id": "DR-004.c3",
       "dr": "DR-004",
       "kind": "bound",
-      "status": "refuted",
+      "status": "proved",
       "quote": "Every scope has a hard cap and fails explicitly on overflow rather than growing unbounded.",
       "python": [
         "logic.common.memory.SessionMemory",
         "logic.common.memory.RequestMemory.put",
         "logic.common.memory.ArtifactTooLargeError"
       ],
-      "proved_by": [],
-      "refuted_by": [
-        {
-          "decl": "AutoSE.AgentLoop.session_memory_unbounded",
-          "issue": 26
-        }
+      "proved_by": [
+        "AutoSE.AgentLoop.session_memory_bounded"
       ],
+      "refuted_by": [],
       "reason": ""
     },
     {
@@ -889,6 +885,25 @@
       ],
       "proved_by": [
         "AutoSE.Context.fit_drops_oldest_first"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-004.c13",
+      "dr": "DR-004",
+      "kind": "bound",
+      "status": "proved",
+      "quote": "Each of its prompt and answer is stored cut to `max_exchange_chars` characters (100,000 by default), followed by a marker saying it was cut from the stored copy; the answer the person was shown is not cut.",
+      "python": [
+        "logic.common.memory.SessionMemory.record",
+        "logic.common.memory.SessionMemory.restore",
+        "logic.common.memory._cut",
+        "logic.common.memory.cut_marker",
+        "logic.session.Session._record"
+      ],
+      "proved_by": [
+        "AutoSE.AgentLoop.exchange_cut_with_marker"
       ],
       "refuted_by": [],
       "reason": ""
@@ -2445,6 +2460,22 @@
       ],
       "proved_by": [
         "AutoSE.Providers.Config.badly_typed_override_refused"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-021.c7",
+      "dr": "DR-021",
+      "kind": "architecture",
+      "status": "proved",
+      "quote": "The `session` section gains `max_exchange_chars` (default 100,000), the size each stored prompt and answer in session memory is cut to (DR-004).",
+      "python": [
+        "logic.tuning.SessionTuning",
+        "logic.session.Session.__init__"
+      ],
+      "proved_by": [
+        "AutoSE.Providers.Config.session_section_has_exchange_cap"
       ],
       "refuted_by": [],
       "reason": ""
@@ -12507,6 +12538,13 @@
       "lean": []
     },
     {
+      "python": "logic.common.memory.cut_marker",
+      "status": "mirrored",
+      "lean": [
+        "AutoSE.AgentLoop.cutMarker"
+      ]
+    },
+    {
       "python": "logic.common.processes.BackgroundProcess.alive",
       "status": "untouched",
       "lean": []
@@ -15237,6 +15275,13 @@
         "AutoSE.AgentLoop.recordInterrupted"
       ],
       "status": "mirrored+diff-tested"
+    },
+    {
+      "python": "logic.common.memory._cut",
+      "lean": [
+        "AutoSE.AgentLoop.cutText"
+      ],
+      "status": "mirrored"
     },
     {
       "python": "logic.common.processes.BackgroundProcess._append",

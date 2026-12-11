@@ -98,3 +98,11 @@ kind = "safety"
 scope = "model"
 reason = ""
 python = ["logic.common.context.ContextBudget._fit", "logic.common.context.ContextBudget._history_groups", "logic.common.memory.AgentMemory.add_user"]
+
+[[claim]]
+id = "DR-004.c13"
+quote = "Each of its prompt and answer is stored cut to `max_exchange_chars` characters (100,000 by default), followed by a marker saying it was cut from the stored copy; the answer the person was shown is not cut."
+kind = "bound"
+scope = "model"
+reason = ""
+python = ["logic.common.memory.SessionMemory.record", "logic.common.memory.SessionMemory.restore", "logic.common.memory._cut", "logic.common.memory.cut_marker", "logic.session.Session._record"]
