@@ -253,16 +253,16 @@ at once. A configured `max_format_retries` allows the same attempts and gives th
 as before (its retries are paced too), and turns the same-reason stop off. In Lean, DR-030.c18
 is retired (out of scope, superseded) and its two halves stay untagged over the old runner
 (`malformed_ledger_loops_until_stopped_before`, `empty_turns_loop_until_stopped_before`, over
-`runStageBefore`). The new claims proved: c20 and c27 `same_failure_stops_stage`, c21
-`same_reason_when` (with a differential test of `failureReason`), c22
-`changing_refusals_loop_until_stopped`, c25 `configured_cap_unchanged` (with a cap, `runStage`
-equals `runStageBefore`), c28 `round_capped_not_counted`. Out of scope for the model and
-covered by tests: c23 (the pause; the model has no clock, and `pause_after_first_retry` stays
-untagged), c24 (a stop cuts the wait short) and c26 (the message names the reason). Not
-covered: a model whose complaint keeps changing still loops until stopped, about one attempt a
-second; that includes an artifact over the size cap, whose complaint gives its length. The
-record below is as found; the theorem it names is now
-`malformed_ledger_loops_until_stopped_before`.
+`runStageBefore`). The new claims proved: c20 and c27 `same_failure_stops_stage` and
+`same_failure_stops_from_any_state`, c21 `same_reason_when` and `same_reason_only_when` (with a
+differential test of `failureReason`), c22 `changing_refusals_loop_until_stopped`, c25
+`configured_cap_unchanged` (with a cap, `runStage` equals `runStageBefore`), c28
+`round_capped_not_counted`. Out of scope for the model and covered by tests: c23 (the pause;
+the model has no clock, and `pause_after_first_retry` stays untagged), c24 (a stop cuts the
+wait short) and c26 (the message names the reason). Not covered: a model whose failures keep
+changing reason still loops until stopped, about one attempt a second; that includes an
+artifact over the size cap, whose complaint gives its length. The record below is as found; the
+theorem it names is now `malformed_ledger_loops_until_stopped_before`.
 
 Found in a dashboard run ("Retrying Plan ... ×3226"), not by the model. Lean proves the DR-030
 cost it rests on: `AutoSE.Pipeline.Runner.malformed_ledger_loops_until_stopped` (DR-030.c18).

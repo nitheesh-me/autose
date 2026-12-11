@@ -80,7 +80,7 @@
     "functions_mirrored": 245,
     "mirrors_diff_tested": 268,
     "mirrors_total": 453,
-    "lean_theorems": 534,
+    "lean_theorems": 535,
     "sorry_free": true
   },
   "by_dr": {
@@ -3854,13 +3854,14 @@
     {
       "id": "DR-030.c21",
       "dr": "DR-030",
-      "kind": "liveness",
+      "kind": "safety",
       "status": "proved",
       "quote": "Two failures have the same reason when the complaint is the same once case is ignored and runs of whitespace count as one space, or when both name the same missing section.",
       "python": [
         "logic.workflows.staged._failure_reason"
       ],
       "proved_by": [
+        "AutoSE.Pipeline.Runner.same_reason_only_when",
         "AutoSE.Pipeline.Runner.same_reason_when"
       ],
       "refuted_by": [],
@@ -3871,7 +3872,7 @@
       "dr": "DR-030",
       "kind": "liveness",
       "status": "proved",
-      "quote": "A model whose complaint changes from one attempt to the next is not stopped: it still loops until someone stops it.",
+      "quote": "A model whose failures change reason from one attempt to the next is not stopped: it still loops until someone stops it.",
       "python": [
         "logic.workflows.staged.StagedWorkflow._run_stage",
         "logic.limits.counted"

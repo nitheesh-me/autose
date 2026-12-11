@@ -94,7 +94,10 @@ def exceeded (cap : Option Nat) (n : Nat) : Bool :=
   match cap with | some c => decide (n > c) | none => false
 
 /-- What `_run_stage` compares between failed attempts: the problem `_adopt` raised (`none` for
-an incomplete attempt) and the folded complaint (`Output.why`, `Attempt.incomplete`'s `why`). -/
+an incomplete attempt) and the folded complaint (`Output.why`, `Attempt.incomplete`'s `why`).
+Python compares only `_failure_reason(complaint)`; the pair stands for it because the complaints
+of different problems, and an incomplete attempt's, never fold to the same reason (each kind's
+message starts differently). -/
 abbrev Reason := Option Problem × Nat
 
 /-- `SAME_FAILURE_LIMIT`. -/
@@ -468,8 +471,8 @@ theorem changing_failures_from (rescope : Bool) (m : Mem) :
       simp only [Option.some.injEq] at h
       exact hch.1 h
 
-/-- DR-030 as amended (#130): "A model whose complaint changes from one attempt to the next is
-not stopped: it still loops until someone stops it." With no cap, attempts that all fail (each
+/-- DR-030 as amended (#130): "A model whose failures change reason from one attempt to the
+next is not stopped: it still loops until someone stops it." With no cap, attempts that all fail (each
 ends incomplete, or `_adopt` refuses its reply and no repair helps), each for a different reason
 than the one before, never end the stage on their own: however many there are, it has neither
 adopted nor failed when they run out. This is what remains of the old DR-030.c18. -/
@@ -559,8 +562,9 @@ theorem same_reason_when (s t : Str)
   · simp [failureReason, h]
   · simp [failureReason, hs, ht]
 
-/-- The converse of `same_reason_when`. Untagged: together with it, this is DR-030.c21 both
-ways. -/
+/-- DR-030.c21, the other way: two complaints with the same reason are the same once folded,
+or name the same missing section. -/
+@[dr_claim "DR-030.c21"]
 theorem same_reason_only_when (s t : Str) (h : failureReason s = failureReason t) :
     fold s = fold t ∨ ∃ sec, missingSection (fold s) = some sec ∧
       missingSection (fold t) = some sec := by
