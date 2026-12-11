@@ -31,6 +31,7 @@ from .openai_compatible import (
     _CONTEXT_ERROR_CODES,
     _TRANSIENT_HTTP_CODES,
     OpenAICompatibleChatModel,
+    _ControlTokenFilter,
     _RepetitionCheck,
     _stop_if_repeating,
 )
@@ -108,6 +109,16 @@ class OllamaChatModel(OpenAICompatibleChatModel):
         max_output_tokens: int | None = None,
         reasoning_effort: str | None = None,
     ) -> Iterator[StreamChunk]:
+        if not self._settings.stream:
+            # `inference.stream: false`: one non-streaming `/api/chat`
+            # request, through `complete()`, as the parent class does (#109).
+            yield from super().stream(
+                messages,
+                tools=tools,
+                max_output_tokens=max_output_tokens,
+                reasoning_effort=reasoning_effort,
+            )
+            return
         payload = self._request_body(
             messages,
             tools,
@@ -225,6 +236,9 @@ class _NativeAccumulator(_RepetitionCheck):
         super().__init__()
         self._content: list[str] = []
         self._reasoning: list[str] = []
+        # Template markers are stripped from `thinking` as from the
+        # OpenAI-compatible reasoning fields (DR-016, #24).
+        self._reasoning_filter = _ControlTokenFilter()
         self._calls: list[ToolCall] = []
         self._usage = Usage()
         self._done_reason = ""
@@ -244,7 +258,9 @@ class _NativeAccumulator(_RepetitionCheck):
         content = message.get("content")
         content = content if isinstance(content, str) else ""
         reasoning = message.get("thinking")
-        reasoning = reasoning if isinstance(reasoning, str) else ""
+        reasoning = self._reasoning_filter.feed(
+            reasoning if isinstance(reasoning, str) else ""
+        )
         if content:
             self._content.append(content)
         if reasoning:
@@ -267,6 +283,9 @@ class _NativeAccumulator(_RepetitionCheck):
         return content, reasoning
 
     def finish(self) -> CompletionResult:
+        trailing = self._reasoning_filter.flush()
+        if trailing:
+            self._reasoning.append(trailing)
         return CompletionResult(
             content="".join(self._content),
             tool_calls=tuple(self._calls),
