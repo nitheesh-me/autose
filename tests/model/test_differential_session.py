@@ -13,7 +13,7 @@ Mirrors with no differential test here, and why:
 * `Session.persist` / `_record` /
   `restore` / `stream` / `_run`, `TraceRecorder.start` / `finish` / `emit`: methods of live
   objects with effects (events, saves, a workflow); the model states their control flow only.
-* `FileSessionStore.save` / `_write_gitignore`, `new_session_id`: effects (files, the local
+* `FileSessionStore.save` / `_write_gitignore`, `new_session_id`: effects (files, the UTC
   clock); the claims are about their order and format, checked by the theorems and repros.
 * The fact tables (`trackedTools`, `storedTurnKeys`, `handledEvents`, `queueMutators`, …) are
   checked against the source by the `test_fact_*` tests below rather than differentially.
@@ -423,25 +423,70 @@ def test_bounded(model, turns, max_change, max_session, max_trace, prints):
 
 
 VERSIONS = st.one_of(st.integers(min_value=-3, max_value=4), st.sampled_from(
-    ["1", "2", "-1", "2.0", "v2", "", "+3", None, 1.5, 2.5, -0.5, 3.0, "missing"]))
+    ["1", "2", "-1", "2.0", "v2", "", "+3", None, 1.5, 2.5, -0.5, 3.0, 1.0, True, False,
+     "missing"]))
+
+
+def _version_arguments(version) -> dict:
+    """The `autose-model` arguments for a `version` value (`float` keeps `1.0` a fraction)."""
+    if version == "missing":
+        return {}
+    return {"v": version, "float": isinstance(version, float)}
 
 
 @mirrors("logic.persistence.SessionRecord.from_dict")
-@mirrors("logic.persistence._int")
+@mirrors("logic.persistence._is_format")
+@mirrors("logic.persistence._version_refusal")
 @SETTINGS
 @given(version=VERSIONS)
+@example(version=True)
+@example(version=1.0)
+@example(version="missing")
 def test_version_refused(model, version):
     document = {"id": "x"}
-    arguments = {}
     if version != "missing":
         document["version"] = version
-        arguments["v"] = version
     try:
         SessionRecord.from_dict(document)
         refused = False
-    except SessionStoreError:
+    except SessionStoreError as exc:
         refused = True
-    assert model("session_version_refused", **arguments) is refused
+        newer = "newer AutoSE" in str(exc)
+    lean = model("session_version_refused", **_version_arguments(version))
+    assert lean is refused
+    if refused:
+        expected = isinstance(version, int) and not isinstance(version, bool) and version > 1
+        assert newer is expected
+
+
+@mirrors("logic.persistence._int")
+@SETTINGS
+@given(version=VERSIONS)
+def test_int(model, version):
+    value = None if version == "missing" else version
+    assert model("session_int", **_version_arguments(version)) == persistence._int(value)
+
+
+@mirrors("logic.persistence.FileSessionStore.list")
+@mirrors("logic.persistence.FileSessionStore._read")
+@mirrors("logic.persistence.FileSessionStore.load")
+@SETTINGS
+@given(files=st.lists(st.tuples(st.sampled_from(["a", "b", "ab", "a-1", "copy", "x_y"]),
+                                st.sampled_from(["a", "b", "ab", "a.b", "a-1", "x_y", "x/y", ""])),
+                      unique_by=lambda f: f[0], max_size=5),
+       refs=st.lists(st.sampled_from(["a", "b", "ab", "a.b", "copy", "x_y", "x/y"]), max_size=4))
+@example(files=[("a", "a"), ("copy", "a")], refs=["a", "copy"])
+@example(files=[("unnamed", "")], refs=["", "unnamed"])
+def test_list(model, tmp_path_factory, files, refs):
+    root = tmp_path_factory.mktemp("sessions")
+    for order, (name, identifier) in enumerate(files):
+        (root / f"{name}.json").write_text(
+            json.dumps({"version": 1, "id": identifier, "updated_at": order}), encoding="utf-8")
+    store = FileSessionStore(root)
+    lean = model("session_list", files=[list(f) for f in files], refs=refs)
+    assert sorted(lean["listed"]) == sorted(record.id for record in store.list())
+    loaded = [store.load(ref) for ref in refs]
+    assert lean["loaded"] == [record.id if record else None for record in loaded]
 
 
 @mirrors("logic.common.memory.SessionMemory.restore")
