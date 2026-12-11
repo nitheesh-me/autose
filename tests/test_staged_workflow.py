@@ -1737,3 +1737,70 @@ def test_a_stage_within_the_budget_runs_as_before(tmp_path):
     assert outcome.stop_reason == "completed"
     assert len(model.requests) == 4
     assert not events.of_type("agent_cancelled")
+
+
+def test_a_stage_the_budget_stopped_gives_its_last_finished_reply(tmp_path):
+    """#4, Discussion #179 (3B): the stage's last finished reply is kept and shown; the reply cut
+    off mid-stream is not."""
+    from logic.inference.types import ToolCall
+
+    first = CompletionResult(content="Looking at a.py first.", finish_reason="tool_calls",
+                             usage=Usage(), tool_calls=(ToolCall(id="e1", name="write_file",
+                                                                 arguments={"path": "a.py", "content": "x = 1\n"}),))
+    outcome, _, events = _budget_run(
+        tmp_path,
+        [(_answer(plan("R1")), 1), (first, 6), (_answer("Cut off " * 300), 100)],
+        10.0,
+    )
+    assert outcome.stop_reason == "time_budget_exhausted"
+    assert outcome.answer.endswith("The execute stage's last finished reply:\n\nLooking at a.py first.")
+    assert "Cut off" not in outcome.answer
+    (stopped,) = events.of_type("agent_cancelled")
+    assert stopped.data["kept"] is True
+
+
+def test_a_call_that_ends_incomplete_past_the_budget_is_not_retried(tmp_path):
+    """#4 (review): the budget runs out during a tool call, and the call then ends incomplete
+    (here at `max_tool_rounds: 1`). The run ends `time_budget_exhausted` at once: no
+    `stage_retry`, no pause."""
+    from logic.common.changes import ChangeJournal
+
+    now = [0.0]
+
+    class Slow(RecordingEventSink):
+        def emit(self, event):
+            super().emit(event)
+            if event.type == "tool_called":
+                now[0] += 20
+
+    model = _Clocked([(_answer(plan("R1")), 1), (_write("e1", "a.py"), 1)], now)
+    events = Slow()
+    workspace = Workspace.at(tmp_path)
+    request = WorkflowRequest(prompt="add a retry helper", workspace=workspace, model=model,
+                              events=events, approval_gate=RecordingApprovalGate(default=True),
+                              journal=ChangeJournal(workspace))
+    outcome = StagedWorkflow(
+        CRAFT, (PLAN, EXECUTE),
+        bounds=WorkflowBounds(time_budget_seconds=10.0, max_tool_rounds=1),
+        clock=lambda: now[0], pause=lambda cancel, seconds: None,
+    ).run(request)
+    assert outcome.stop_reason == "time_budget_exhausted"
+    assert not events.of_type("stage_retry")
+
+
+def test_whose_stop_it_is_is_decided_once():
+    """#4 (review): the stage's stop says whose it is the first time it reads as requested, so a
+    person's stop arriving after the budget stopped the stage does not change the cause."""
+    from logic.common.cancel import CancelToken
+    from logic.workflows.staged import TIME_BUDGET_REASON, _StageStop
+
+    parent, expired = CancelToken(), [False]
+    stop = _StageStop(parent, lambda: expired[0])
+    assert not stop.requested and stop.cause == "" and stop.reason == ""
+    expired[0] = True
+    assert stop.requested and stop.cause == "time_budget" and stop.reason == TIME_BUDGET_REASON
+    parent.request("ctrl-c")
+    assert stop.cause == "time_budget" and stop.reason == TIME_BUDGET_REASON
+
+    both = _StageStop(parent, lambda: True)
+    assert both.requested and both.cause == "" and both.reason == "ctrl-c"

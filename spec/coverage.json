@@ -77,10 +77,10 @@
       "tui.interrupt"
     ],
     "functions_in_modelled_modules": 637,
-    "functions_mirrored": 259,
-    "mirrors_diff_tested": 305,
-    "mirrors_total": 489,
-    "lean_theorems": 550,
+    "functions_mirrored": 258,
+    "mirrors_diff_tested": 304,
+    "mirrors_total": 488,
+    "lean_theorems": 551,
     "sorry_free": true
   },
   "by_dr": {
@@ -1285,7 +1285,7 @@
         "logic.errors.TimeBudgetExhausted"
       ],
       "proved_by": [
-        "AutoSE.Staged.stage_end_bounded"
+        "AutoSE.Staged.request_bounded"
       ],
       "refuted_by": [],
       "reason": ""
@@ -1347,7 +1347,7 @@
       "dr": "DR-009",
       "kind": "bound",
       "status": "proved",
-      "quote": "so a stage overruns the budget by at most one such step.",
+      "quote": "so a stage overruns the budget by at most one such wait.",
       "python": [
         "logic.workflows.staged._StageStop",
         "logic.common.agent.BaseAgent._iterate",
@@ -1364,7 +1364,7 @@
       "dr": "DR-009",
       "kind": "ux",
       "status": "out-of-scope",
-      "quote": "The stop is reported through `agent_cancelled` with the reason \"the time budget ran out\", and the run ends `time_budget_exhausted`, naming what was kept and the files already changed, as a stopped run does (DR-030).",
+      "quote": "The stop is reported through `agent_cancelled` with the reason \"the time budget ran out\", and the run ends `time_budget_exhausted`, naming what was kept and the files already changed, as a stopped run does (DR-030), and giving the stopped stage's last finished reply, never one cut off mid-stream.",
       "python": [
         "logic.common.agent.BaseAgent._cancelled",
         "logic.workflows.staged.StagedWorkflow._out_of_time"
@@ -1378,7 +1378,7 @@
       "dr": "DR-009",
       "kind": "safety",
       "status": "proved",
-      "quote": "A person's stop in the same stage wins.",
+      "quote": "If both have happened when the stage first sees its stop, the person's stop wins.",
       "python": [
         "logic.workflows.staged._StageStop"
       ],
@@ -14615,10 +14615,8 @@
     },
     {
       "python": "logic.workflows.staged._StageStop.reason",
-      "status": "mirrored+diff-tested",
-      "lean": [
-        "AutoSE.Staged.stageStop"
-      ]
+      "status": "untouched",
+      "lean": []
     },
     {
       "python": "logic.workflows.staged._StageStop.request",

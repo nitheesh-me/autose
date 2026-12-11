@@ -1138,18 +1138,23 @@ class BaseAgent:
         time budget stopped in the middle of a stage (DR-009, #4): then
         *cause* is ``"time_budget"`` and the reason says so, and an Adapter
         words the line from the reason."""
+        # Read once: the event's message, reason and cause must agree (#4).
+        reason, cause = self._cancel.reason, self._cancel.cause
         self._emit(
             "agent_cancelled",
-            self._cancel.reason or f"{self.name} stopped at your request",
+            reason or f"{self.name} stopped at your request",
             stage=self.name,
-            reason=self._cancel.reason,
-            cause=self._cancel.cause,
+            reason=reason,
+            cause=cause,
             rounds=memory.round_count,
             tool_calls=memory.tool_call_count,
             # Whether there is a reply to keep: a round the stop cut short is
             # not, so a one-round reply stopped mid-stream keeps none (#150);
             # nor does a stage, whose runner drops a stopped stage's text.
-            kept=self.keeps_a_stopped_reply and bool(memory.last_content.strip()),
+            # A stage the time budget stopped keeps its last finished reply
+            # (Discussion #179, 3B).
+            kept=(self.keeps_a_stopped_reply or cause == "time_budget")
+            and bool(memory.last_content.strip()),
         )
         return AgentResult(
             content=memory.last_content,

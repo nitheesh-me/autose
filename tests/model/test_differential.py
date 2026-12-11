@@ -250,7 +250,6 @@ def test_staged_run_time_budget(model, tmp_path_factory, budget, obs):
 
 @mirrors("logic.workflows.staged._StageStop.requested")
 @mirrors("logic.workflows.staged._StageStop.cause")
-@mirrors("logic.workflows.staged._StageStop.reason")
 @SETTINGS
 @given(person=st.booleans(), expired=st.booleans(), reason=st.sampled_from(["", "ctrl-c"]))
 def test_stage_stop(model, person, expired, reason):
@@ -264,7 +263,7 @@ def test_stage_stop(model, person, expired, reason):
         parent.request(reason)
     stop = _StageStop(parent, lambda: expired)
     lean = model("stage_stop", person=person, expired=expired)
-    py = "person" if person else stop.cause
-    assert stop.requested == (lean != "")
-    assert (py if stop.requested else "") == lean
+    # Read from the Python side: a stop with no budget cause is the person's.
+    py = "" if not stop.requested else (stop.cause or "person")
+    assert py == lean
     assert stop.reason == (reason if person else TIME_BUDGET_REASON if expired else "")
