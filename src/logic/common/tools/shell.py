@@ -164,9 +164,11 @@ def run_command(
         )
         # Said here too, or a model that keeps sending the wrong cwd with
         # background=true is never told (DR-085, #74).
-        if moved and not isinstance(started, NothingStarted):
-            return moved + started
-        return started
+        if isinstance(started, NothingStarted):
+            return started
+        # Its first output is output too: noted as the foreground's is (#71).
+        result = moved + started
+        return result + invisible_note(result)
 
     try:
         completed = subprocess.run(  # noqa: S602 - shell is the point of this tool
@@ -213,8 +215,10 @@ def run_command(
     if completed.returncode == 127 and (tool := _tool_typed_as_command(command)):
         parts.append(f"{tool} is one of your tools, not a shell command: call the {tool} tool itself.")
     # The note reads the whole result, error output included, so its line
-    # number is a line of what the model is shown (DR-085, #71).
-    shown = "\n".join(parts).strip()
+    # number is a line of what the model is shown (DR-085, #71). Only ASCII
+    # whitespace is trimmed: a no-break or thin space the output starts with
+    # is kept, and noted.
+    shown = "\n".join(parts).strip(" \t\r\n\f\v")
     return shown + invisible_note(shown)
 
 

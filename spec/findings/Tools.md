@@ -109,7 +109,8 @@ denied commands and writes, unknown tools, fetches and background reads. The rec
 (so the en, em, thin and hair spaces, U+205F and U+1680 too) as well as category Cf past ASCII,
 and `invisible_note` names every kind it finds, not three. `run_command` builds the note from the
 whole result it returns, so a character in the error output is noted, and the line number is a
-line of that result. Lean proves DR-085.c20 (`lookalike_spaces_noted`); the witness below is kept
+line of that result; it trims only ASCII whitespace from the ends, so a no-break space the output
+starts with is kept and noted. A background start's result, with its first output, is noted too. Lean proves DR-085.c20 (`lookalike_spaces_noted`); the witness below is kept
 untagged as `thin_space_unnoted` over `namedBefore`. The model does not cover which of
 `run_command`'s outputs the note reads. The record below is as found.
 

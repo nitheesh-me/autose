@@ -134,7 +134,7 @@ def test_an_append_is_not_checked(tmp_path):
 
 
 def test_unparseable_edits_text_says_where_it_breaks(tmp_path):
-    """DR-085.c15, fixed by nitheesh-me/autose#73 — `AutoSE.Tools.Slips.trailing_text_located`."""
+    """DR-085.c15, fixed by nitheesh-me/autose#73 — `AutoSE.Tools.Slips.undecoded_text_located`."""
     from logic.common.tools.editing import edit_file
 
     (tmp_path / "x.py").write_text("a = 1\n")
@@ -182,6 +182,28 @@ def test_error_output_gets_the_note_too(tmp_path):
     line = next(n for n, text in enumerate(shown.splitlines(), 1) if "\u2009" in text)
     assert f"on line {line}," in out
 
+
+
+def test_a_background_command_s_first_output_gets_the_note(tmp_path):
+    """DR-085.c20 (#71): the first output a background start shows is noted too."""
+    from logic.common.processes import ProcessManager
+    from logic.common.tools.shell import run_command
+
+    manager = ProcessManager()
+    try:
+        out = run_command("printf 'price:\\342\\200\\211100\\n'", background=True,
+                          workspace=Workspace(tmp_path), processes=manager)
+    finally:
+        manager.stop_all()
+    assert "Started in the background" in out and "U+2009" in out
+
+
+def test_a_space_the_output_starts_with_is_kept_and_noted(tmp_path):
+    """DR-085.c20 (#71): a no-break space at the very start is not trimmed away unnoted."""
+    from logic.common.tools.shell import run_command
+
+    out = run_command("printf '\\302\\240x\\n'", workspace=Workspace(tmp_path))
+    assert out.startswith("\u00a0x") and "U+00A0" in out and "on line 1," in out
 
 def test_every_part_of_a_file_written_in_parts_is_unchecked(tmp_path):
     """DR-085.c13 (#72): the first and later parts are appended unchecked; a whole write is checked."""

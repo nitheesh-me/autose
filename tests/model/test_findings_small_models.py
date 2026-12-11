@@ -61,6 +61,18 @@ def test_a_rooted_path_out_of_the_workspace_is_as_before(tmp_path):
     assert Workspace(root).resolve("/".join(parts + ["a.py"])) == root / "a.py"
 
 
+@pytest.mark.parametrize("target", ["inside", "outside"])
+def test_a_rooted_path_through_a_link_is_read_collapsed(tmp_path, target):
+    """DR-084.c1 (#68): the path used is the one collapsed, whatever `x` links to."""
+    base = (tmp_path / "ws").resolve()
+    root = base / "proj"
+    (root / "sub").mkdir(parents=True)
+    (tmp_path / "away").mkdir()
+    (base / "x").symlink_to(root / "sub" if target == "inside" else tmp_path / "away")
+    parts = str(base).lstrip("/").split("/")
+    assert Workspace(root).resolve("/".join(parts + ["x", "..", "proj", "a.py"])) == root / "a.py"
+
+
 def test_ollama_stops_a_runaway_reply(monkeypatch):
     """DR-084.c2, fixed by nitheesh-me/autose#69 — `AutoSE.SmallModels.every_stream_checks_repetition`."""
     lines = [{"message": {"content": part}, "done": False} for part in _RUNAWAY]
