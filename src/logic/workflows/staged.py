@@ -948,8 +948,8 @@ def _recheck(verdict: Verdict) -> Verdict:
         feedback += (
             " That pass also failed the work, saying: "
             + _as_sentence(verdict.reason)
-            + " If that describes a defect in the work, check whether it is"
-            " still there, and fail the round on that ground only if it is."
+            + " If that describes a defect in the work, check whether the work"
+            " really has it, and fail the round on that ground only if it does."
         )
     return replace(verdict, target=VALIDATE, feedback=feedback)
 

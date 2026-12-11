@@ -259,8 +259,8 @@ def test_a_re_check_is_told_the_defect_an_explicit_fail_named(tmp_path):
     assert [event.data["target"] for event in loopbacks] == [VALIDATE, EXECUTE]
     assert loopbacks[0].data["feedback"] == (
         RECHECK + " That pass also failed the work, saying: returns None on empty input. "
-        "If that describes a defect in the work, check whether it is still there, and "
-        "fail the round on that ground only if it is."
+        "If that describes a defect in the work, check whether the work really has it, "
+        "and fail the round on that ground only if it does."
     )
     # The second Validate pass (the fourth call) is the one told it, as the
     # reason it was sent back, not under "do not repeat these approaches".

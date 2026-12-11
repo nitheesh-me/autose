@@ -70,8 +70,9 @@ class Verdict:
     #: so a user can see the gate did something, not just that it failed.
     overridden: bool = False
     issues: tuple[str, ...] = field(default_factory=tuple)
-    #: True when every unmet requirement is `Unverified`: the validator did
-    #: not get to check them, whatever its verdict line says (DR-068, #7).
+    #: True when something is unmet and every unmet requirement is
+    #: `Unverified`: the validator did not get to check them, whatever its
+    #: verdict line says (DR-068, #7).
     #: Re-checking is the remedy, not another implementation pass.
     unchecked_only: bool = False
     #: What the validator wrote after an explicit ``VERDICT: FAIL`` while
