@@ -637,7 +637,7 @@ def compute_facts() -> dict:
             "imports_requirements": any("requirements" in m for m in spark_imports),
             "has_write_file": "write_file" in SPARK_TOOL_NAMES,
             "has_edit_file": "edit_file" in SPARK_TOOL_NAMES,
-            "default_max_tool_rounds": Tuning().spark.max_tool_rounds,
+            "default_max_tool_rounds": Tuning().bounds("spark").max_tool_rounds,
             "edit_files_cap": _spark_edit_cap(),
         },
         "outcome_returns": returns,
@@ -659,7 +659,7 @@ def compute_facts() -> dict:
                                        for x in ast.walk(fn))}),
         "validate_prompt_constants": validate_prompts,
         "workflow_bounds_defaults": bounds(WorkflowBounds()),
-        "tier_bounds_defaults": {t: bounds(getattr(Tuning(), t)) for t in ("spark", "craft", "forge")},
+        "tier_bounds_defaults": {t: bounds(Tuning().bounds(t)) for t in ("spark", "craft", "forge")},
         "flags": {
             "stage_finished_uses_as_payload": _calls(fns["logic.workflows.staged._Emitter.stage_finished"], "as_payload"),
             "turn_has_requirements": "requirements" in {f.name for f in dataclasses.fields(Turn)},

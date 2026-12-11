@@ -71,14 +71,14 @@ Reply with {{"tier": "..."}} and nothing else.
 
 #: Words that, when a model writes prose instead of JSON, point at a tier.
 #: Ordered most-specific first so "not a simple change" does not read as spark.
-_TEXT_HINTS: tuple[tuple[str, str], ...] = (
-    (r"\bforge\b", "forge"),
-    (r"\bcraft\b", "craft"),
-    (r"\bspark\b", "spark"),
-    (r"\barchitect\w*\b", "forge"),
-    (r"\bredesign\b|\brefactor\b|\brestructure\b", "forge"),
-    (r"\bimplement\b|\bfeature\b|\bbug\b", "craft"),
-    (r"\btrivial\b|\bsimple question\b|\bone[- ]line\b", "spark"),
+#: The tier names come first, then each tier's own `TierSpec.text_hints`; both
+#: run from the last tier in `TIERS` to the first (DR-003).
+_TEXT_HINTS: tuple[tuple[str, str], ...] = tuple(
+    (rf"\b{re.escape(tier)}\b", tier) for tier in reversed(TIERS)
+) + tuple(
+    (pattern, tier)
+    for tier in reversed(TIERS)
+    for pattern in TIER_SPECS[tier].text_hints
 )
 
 

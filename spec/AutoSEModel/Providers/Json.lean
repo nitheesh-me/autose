@@ -230,9 +230,11 @@ def evalFn (fn : String) (j : Json) : Except String Json := do
       (← bool j "same_file") (← yMap (← j.getObjVal? "overlay"))))
   | "providers_bounds" =>
     let t ← j.getObjVal? "tuning"
-    let tt : TierTuning := ⟨← bounds (← t.getObjVal? "spark"), ← bounds (← t.getObjVal? "craft"),
-      ← bounds (← t.getObjVal? "forge")⟩
-    return match boundsFromTuning (← str j "tier") tt with
+    let given ← tierNames.filterMapM fun name =>
+      match t.getObjVal? name with
+      | .ok v => do return some (name, ← bounds v)
+      | .error _ => return none
+    return match boundsFromTuning (← str j "tier") (tierTuning tierNames (fun x => List.lookup x given)) with
       | some b => boundsJson b
       | none => Json.null
   | other => throw s!"unknown fn {other}"

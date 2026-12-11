@@ -746,31 +746,67 @@ structure Bounds where
   retries : Int
   deriving DecidableEq, Repr, Inhabited
 
-structure TierTuning where
-  spark : Bounds
-  craft : Bounds
-  forge : Bounds
-  deriving DecidableEq, Repr, Inhabited
+/-- `TIERS`, by name. -/
+def tierNames : List String := ["spark", "craft", "forge"]
 
-/-- `_bounds_from_tuning`: `getattr(tuning, tier)`. -/
-@[py_mirror "logic.workflows.staged._bounds_from_tuning" "logic.tuning.TierBounds"]
-def boundsFromTuning (tier : String) (t : TierTuning) : Option Bounds :=
-  if tier = "spark" then some t.spark
-  else if tier = "craft" then some t.craft
-  else if tier = "forge" then some t.forge
-  else none
+/-- `TierBounds()`: every bound unlimited (DR-030). -/
+def defaultBounds : Bounds := ⟨-1, -1, -1, -1⟩
+
+/-- `Tuning.tiers`: one section per name in `tiers`, in that order: the one `given` for it, or
+the default. `from_mapping` builds `given` by merging `tuning.<tier>` over the default, and the
+constructor fills in the rest (#35). -/
+@[py_mirror "logic.tuning.Tuning.__post_init__"]
+def tierTuning (tiers : List String) (given : String → Option Bounds) : List (String × Bounds) :=
+  tiers.map fun t => (t, (given t).getD defaultBounds)
+
+/-- `_bounds_from_tuning`: `tuning.bounds(tier)`, which is `tuning.tiers[tier]` (#35). Before
+#35 it was `getattr(tuning, tier)` over three named fields. -/
+@[py_mirror "logic.workflows.staged._bounds_from_tuning" "logic.tuning.TierBounds"
+  "logic.tuning.Tuning.bounds"]
+def boundsFromTuning (tier : String) (t : List (String × Bounds)) : Option Bounds :=
+  t.lookup tier
+
+theorem lookup_tierTuning (tiers : List String) (given : String → Option Bounds) (u : String) :
+    (tierTuning tiers given).lookup u =
+      if u ∈ tiers then some ((given u).getD defaultBounds) else none := by
+  induction tiers with
+  | nil => rfl
+  | cons t rest ih =>
+    simp only [tierTuning, List.map_cons, List.lookup, List.mem_cons] at ih ⊢
+    by_cases h : u = t
+    · subst h; simp
+    · have hb : (u == t) = false := by simpa using h
+      simp [hb, h, ih]
+
+/-- Every name in `tiers` has a section, whatever the list: the one configured for it, or the
+default. A tier added to `TIERS` is bounded with no other edit (#35, DR-003.c1). -/
+theorem every_tier_has_bounds (tiers : List String) (given : String → Option Bounds) (t : String)
+    (h : t ∈ tiers) :
+    boundsFromTuning t (tierTuning tiers given) = some ((given t).getD defaultBounds) := by
+  simp [boundsFromTuning, lookup_tierTuning, h]
+
+/-- Setting one tier's section changes no other tier's. -/
+theorem other_tier_unchanged (tiers : List String) (given : String → Option Bounds) (t u : String)
+    (b : Bounds) (h : u ≠ t) :
+    boundsFromTuning u (tierTuning tiers (fun x => if x = t then some b else given x)) =
+      boundsFromTuning u (tierTuning tiers given) := by
+  simp [boundsFromTuning, lookup_tierTuning, h]
 
 /-- `craft` reads the `craft:` section and `forge` the `forge:` one, so bounding one leaves the
 other as it was. (Since DR-030 both default to unlimited; the 30/40, 3600/7200 figures the DR
 quotes are no longer the defaults, but each is still its own section.) -/
 @[dr_claim "DR-021.c5"]
-theorem craft_and_forge_separate (t : TierTuning) (b : Bounds) :
-    boundsFromTuning "craft" t = some t.craft ∧ boundsFromTuning "forge" t = some t.forge ∧
-    boundsFromTuning "forge" { t with craft := b } = boundsFromTuning "forge" t ∧
-    boundsFromTuning "craft" { t with forge := b } = boundsFromTuning "craft" t ∧
+theorem craft_and_forge_separate (given : String → Option Bounds) (b : Bounds) :
+    boundsFromTuning "craft" (tierTuning tierNames given) = some ((given "craft").getD defaultBounds) ∧
+    boundsFromTuning "forge" (tierTuning tierNames given) = some ((given "forge").getD defaultBounds) ∧
+    boundsFromTuning "forge" (tierTuning tierNames (fun x => if x = "craft" then some b else given x)) =
+      boundsFromTuning "forge" (tierTuning tierNames given) ∧
+    boundsFromTuning "craft" (tierTuning tierNames (fun x => if x = "forge" then some b else given x)) =
+      boundsFromTuning "craft" (tierTuning tierNames given) ∧
     ("craft", (tuningSections.lookup "forge").getD []) ∈ tuningSections.map
-      (fun s => (s.1, s.2)) := by
-  refine ⟨by simp [boundsFromTuning], by simp [boundsFromTuning], by simp [boundsFromTuning],
-    by simp [boundsFromTuning], by decide +kernel⟩
+      (fun s => (s.1, s.2)) :=
+  ⟨every_tier_has_bounds _ _ _ (by decide), every_tier_has_bounds _ _ _ (by decide),
+    other_tier_unchanged _ _ _ _ _ (by decide), other_tier_unchanged _ _ _ _ _ (by decide),
+    by decide +kernel⟩
 
 end AutoSE.Providers.Config

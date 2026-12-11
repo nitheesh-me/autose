@@ -23,6 +23,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from dataclasses import dataclass, field, fields, replace
+from types import MappingProxyType
 from typing import TYPE_CHECKING, Any, TypeVar
 
 if TYPE_CHECKING:  # pragma: no cover - typing only
@@ -31,6 +32,7 @@ if TYPE_CHECKING:  # pragma: no cover - typing only
 from .common.context import MIN_USABLE_CONTEXT_TOKENS
 from .errors import ConfigurationError
 from .limits import UNLIMITED, count_limit
+from .tiers import TIERS
 
 __all__ = [
     "ContextTuning",
@@ -195,13 +197,33 @@ class Tuning:
     editing: EditingTuning = field(default_factory=EditingTuning)
     classifier: ClassifierTuning = field(default_factory=ClassifierTuning)
     session: SessionTuning = field(default_factory=SessionTuning)
-    #: Still per tier, though every default is now unlimited (DR-030): the
-    #: sections are the seam a repo bounds one tier through without bounding
-    #: the other — "spark answers a question, cap it at 10 rounds; craft may
-    #: take all night" is a config file, not a code change.
-    spark: TierBounds = field(default_factory=TierBounds)
-    craft: TierBounds = field(default_factory=TierBounds)
-    forge: TierBounds = field(default_factory=TierBounds)
+    #: One :class:`TierBounds` per tier in ``TIERS``, keyed by its name, so a
+    #: tier added there has its own ``tuning.<tier>`` section with no edit here
+    #: (DR-003). Still per tier, though every default is now unlimited
+    #: (DR-030): the sections are the seam a repo bounds one tier through
+    #: without bounding the other — "spark answers a question, cap it at 10
+    #: rounds; craft may take all night" is a config file, not a code change.
+    #: A tier left out keeps the default bounds; a name not in ``TIERS`` is
+    #: refused.
+    tiers: Mapping[str, TierBounds] = field(default_factory=dict, hash=False)
+
+    def __post_init__(self) -> None:
+        unknown = set(self.tiers) - set(TIERS)
+        if unknown:
+            raise ValueError(
+                f"unknown tier(s) in Tuning.tiers: {', '.join(sorted(unknown))}"
+            )
+        object.__setattr__(
+            self,
+            "tiers",
+            MappingProxyType(
+                {tier: self.tiers.get(tier, TierBounds()) for tier in TIERS}
+            ),
+        )
+
+    def bounds(self, tier: str) -> TierBounds:
+        """The bounds for *tier*; ``KeyError`` for a name not in ``TIERS``."""
+        return self.tiers[tier]
 
     @classmethod
     def from_mapping(cls, document: Mapping[str, Any] | None) -> Tuning:
@@ -209,7 +231,8 @@ class Tuning:
 
         Every key is optional; an absent section or an absent key inside one
         keeps that field's default, so a config file only ever needs to name
-        what it wants to change.
+        what it wants to change. The per-tier sections are the names in
+        ``TIERS``, read in that order after the others.
         """
         doc = document or {}
         if not isinstance(doc, Mapping):
@@ -226,9 +249,12 @@ class Tuning:
                 defaults.classifier, doc.get("classifier"), "tuning.classifier"
             ),
             session=_merged(defaults.session, doc.get("session"), "tuning.session"),
-            spark=_merged(defaults.spark, doc.get("spark"), "tuning.spark"),
-            craft=_merged(defaults.craft, doc.get("craft"), "tuning.craft"),
-            forge=_merged(defaults.forge, doc.get("forge"), "tuning.forge"),
+            tiers={
+                tier: _merged(
+                    defaults.bounds(tier), doc.get(tier), f"tuning.{tier}"
+                )
+                for tier in TIERS
+            },
         )
 
 

@@ -167,7 +167,7 @@ class SparkWorkflow:
             approval_gate=request.approval_gate,
             approval_policy=request.approval_policy,
             events=request.events,
-            max_tool_rounds=tuning.spark.max_tool_rounds,
+            max_tool_rounds=tuning.bounds(SPARK).max_tool_rounds,
             cancel=request.cancel,
             bounded_output=BoundedToolOutput(
                 FileToolOutputStore(

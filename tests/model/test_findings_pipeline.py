@@ -54,9 +54,8 @@ def _tool(name: str, call_id: str, **arguments) -> CompletionResult:
                             tool_calls=(ToolCall(id=call_id, name=name, arguments=arguments),))
 
 
-@finding(1)
 def test_tier_names_live_only_in_tiers_py():
-    """DR-003.c1 — `AutoSE.Pipeline.Facts.tier_names_rehardcoded`."""
+    """DR-003.c1, fixed by nitheesh-me/autose#35 — `AutoSE.Pipeline.Facts.tiers_single_source`."""
     sites = set()
     for path in SRC.rglob("*.py"):
         rel = path.relative_to(SRC).as_posix()

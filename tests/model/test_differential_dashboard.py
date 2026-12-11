@@ -81,6 +81,7 @@ def facts():
     from logic.common.execution import _RESERVED_ARGUMENT_NAMES
     from logic.persistence import SessionRecord
     from logic.prompt_overrides import KNOWN_PROMPT_NAMES
+    from logic.tiers import TIERS
     from logic.tuning import Tuning
     from logic.workflows.forge import FORGE_STAGES
     from logic.workflows.stages import STAGES
@@ -183,7 +184,8 @@ def facts():
         "design_tools": sorted(STAGES["design"].tool_names),
         "design_artifact": [STAGES["design"].artifact],
         "known_prompt_names": sorted(KNOWN_PROMPT_NAMES),
-        "tuning_sections": sorted(f.name for f in dataclasses.fields(Tuning)),
+        "tuning_sections": sorted([f.name for f in dataclasses.fields(Tuning) if f.name != "tiers"]
+                                  + list(TIERS)),
         "process_closers": closers + (["tui.headless.run_headless"] if headless_closes else [])
         + (["tui.app"] if app_closes else []),
         "process_events": emitted,

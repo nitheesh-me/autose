@@ -35,6 +35,12 @@ path.
 - **Security:** no.
 - **Fix:** build `Tuning`'s per-tier sections as a mapping keyed by `TIERS`, and have the
   classifier's hints name `FORGE`/`CRAFT`/`SPARK`.
+- **Fixed** (2026-12-12, #35): `Tuning.tiers` holds one `TierBounds` per name in `TIERS`, read
+  with `Tuning.bounds(tier)`; `from_mapping` reads a `tuning.<tier>` section for each; the
+  classifier builds `_TEXT_HINTS` from `TIERS` and each `TierSpec.text_hints`; spark reads
+  `tuning.bounds(SPARK)`. DR-003.c1 is proved by `AutoSE.Pipeline.Facts.tiers_single_source`; the
+  old witness is kept untagged as `tier_names_rehardcoded_before`, and the repro is an ordinary
+  test. `tests/test_tier_sections.py` compares the old and new results for every shipped tier.
 
 ## Pipeline-2: `spark` can edit any number of files
 

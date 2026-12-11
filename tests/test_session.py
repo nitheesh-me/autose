@@ -110,7 +110,7 @@ def test_a_turn_that_did_not_complete_is_not_fed_back_as_history(scripted, tmp_p
         tmp_path,
         [calls(tool_call("read_file", path="m.txt"), content="still looking")] * 5
         + [answer("hi there")],
-        tuning=Tuning(spark=TierBounds(max_tool_rounds=1)),
+        tuning=Tuning(tiers={"spark": TierBounds(max_tool_rounds=1)}),
     )
     (tmp_path / "m.txt").write_text("body", encoding="utf-8")
 

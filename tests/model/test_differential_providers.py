@@ -66,6 +66,7 @@ from logic.inference.settings import InferenceSettings
 from logic.persistence import SessionRecord
 from logic.prompt_overrides import resolve_prompt
 from logic.session import Session, _missing_key_warning, _recorded_address
+from logic.tiers import TIERS
 from logic.tuning import TierBounds, Tuning, _merged
 from logic.user_config import save_default_inference, user_config_file
 from logic.workflows.staged import _bounds_from_tuning
@@ -1356,9 +1357,11 @@ def test_providers_merged(model, fields, override):
 
 def test_providers_tuning_sections(model):
     """DR-021.c4's fact table, and that the web tools read no tuning."""
-    py = [[f.name, [[g.name, type(g.default).__name__]
-                    for g in dataclasses.fields(getattr(Tuning(), f.name))]]
-          for f in dataclasses.fields(Tuning)]
+    tuning = Tuning()
+    sections = [(f.name, getattr(tuning, f.name)) for f in dataclasses.fields(Tuning)
+                if f.name != "tiers"] + [(tier, tuning.bounds(tier)) for tier in TIERS]
+    py = [[name, [[g.name, type(g.default).__name__] for g in dataclasses.fields(section)]]
+          for name, section in sections]
     assert py == model("providers_tuning_sections")
     web = (SRC / "logic/common/tools/web.py").read_text()
     assert "tuning" not in web.lower()
@@ -1403,7 +1406,8 @@ BOUNDS = st.fixed_dictionaries({k: st.integers(-1, 50) for k in (
 @PSETTINGS
 @given(tier=st.sampled_from(["spark", "craft", "forge"]), spark=BOUNDS, craft=BOUNDS, forge=BOUNDS)
 def test_providers_bounds(model, tier, spark, craft, forge):
-    tuning = Tuning(spark=TierBounds(**spark), craft=TierBounds(**craft), forge=TierBounds(**forge))
+    tuning = Tuning(tiers={"spark": TierBounds(**spark), "craft": TierBounds(**craft),
+                           "forge": TierBounds(**forge)})
     got = _bounds_from_tuning(tier, tuning)
     lean = model("providers_bounds", tier=tier,
                  tuning={"spark": spark, "craft": craft, "forge": forge})
