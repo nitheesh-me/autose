@@ -163,7 +163,7 @@ def test_a_sigterm_still_ends_the_stream_with_one_terminal_line(tmp_path, monkey
     monkeypatch.setenv("AUTOSE_MODEL", HEADLESS_MODEL.name)
     monkeypatch.setenv("AUTOSE_BASE_URL", "http://test/v1")
 
-    def terminated(self, prompt, *, tier=None):
+    def terminated(self, prompt, *, tier=None, **_):
         raise SystemExit(143)  # what `_exit_on_signal` raises for SIGTERM
 
     monkeypatch.setattr(Session, "run", terminated)

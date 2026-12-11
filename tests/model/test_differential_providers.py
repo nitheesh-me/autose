@@ -1001,7 +1001,7 @@ def test_providers_headless(model, monkeypatch, tmp_path, end):
     class FakeSession:
         closed = False
 
-        def run(self, prompt, tier=None):
+        def run(self, prompt, tier=None, stop_armed=False):
             if end == "autose_error":
                 raise InferenceTimeoutError("could not reach the inference backend")
             if end == "interrupted":
@@ -1012,6 +1012,9 @@ def test_providers_headless(model, monkeypatch, tmp_path, end):
 
         def close(self):
             FakeSession.closed = True
+
+        def clear_stop(self):
+            pass
 
         def request_stop(self):
             pass

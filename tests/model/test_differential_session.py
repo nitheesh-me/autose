@@ -841,7 +841,9 @@ def test_fact_defaults():
     stream = inspect.getsource(Session.stream)
     body = [line.strip() for line in stream.split('"""')[2].splitlines()
             if line.strip() and not line.strip().startswith("#")]
-    assert body[0] == "self._cancel.clear()"
+    # The turn clears the token first, unless the Adapter already did (`clear_stop`,
+    # `stop_armed`; `SessionOp.clearStop` and `startTurn true`, #96).
+    assert body[:2] == ["if not stop_armed:", "self._cancel.clear()"]
 
 
 def test_fact_edit_approval():

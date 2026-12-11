@@ -412,11 +412,12 @@ def test_next_offers_nothing_after_a_run_that_left_no_turn():
     app = _terminal(_turn(tier="spark", changes=(_change("ops.py"),)))
     assert app.follow_ups()  # the good run's, until another run is asked for
 
-    def fails(prompt):
+    def fails(prompt, **_):
         raise AutoSEError("the model went away")
 
     app.session.stream = fails
     app.session.request_stop = lambda: None
+    app.session.clear_stop = lambda: None
     app._turn("and now this")
     dispatch(app, "/next")
 

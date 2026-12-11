@@ -230,7 +230,7 @@ def test_an_unexpected_error_in_the_turn_still_ends_the_stream(endpoint, tmp_pat
     terminal `error` line, then raised again so its traceback is not lost."""
     from logic.session import Session
 
-    def broken(self, prompt, *, tier=None):
+    def broken(self, prompt, *, tier=None, **_):
         raise RuntimeError("the disk went away")
 
     monkeypatch.setattr(Session, "run", broken)
@@ -311,7 +311,7 @@ def test_close_failing_after_a_failed_turn_keeps_the_turn_s_error(endpoint, tmp_
     wrong; the later one is still raised so its traceback is not lost."""
     from logic.errors import InferenceTimeoutError
 
-    def unreachable(self, prompt, *, tier=None):
+    def unreachable(self, prompt, *, tier=None, **_):
         raise InferenceTimeoutError("could not reach the inference backend")
 
     def broken():
@@ -329,7 +329,7 @@ def test_an_exception_with_a_hostile_str_still_ends_the_stream(endpoint, tmp_pat
         def __str__(self):
             raise ValueError("no")
 
-    def broken(self, prompt, *, tier=None):
+    def broken(self, prompt, *, tier=None, **_):
         raise Hostile
 
     _, lines = _ending(tmp_path, monkeypatch, run=broken, raises=Hostile)
@@ -339,7 +339,7 @@ def test_an_exception_with_a_hostile_str_still_ends_the_stream(endpoint, tmp_pat
 def test_a_base_exception_in_the_turn_still_ends_the_stream(endpoint, tmp_path, monkeypatch):
     """DR-027, #34: not only `Exception`s: a GeneratorExit gets its line too."""
 
-    def broken(self, prompt, *, tier=None):
+    def broken(self, prompt, *, tier=None, **_):
         raise GeneratorExit
 
     _, lines = _ending(tmp_path, monkeypatch, run=broken, raises=GeneratorExit)
