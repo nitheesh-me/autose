@@ -1,9 +1,9 @@
 {
   "summary": {
-    "claims": 662,
+    "claims": 663,
     "in_scope": 557,
     "by_status": {
-      "out-of-scope": 105,
+      "out-of-scope": 106,
       "proved": 477,
       "refuted": 59,
       "unmodelled": 21
@@ -203,7 +203,7 @@
     "DR-030": {
       "proved": 16,
       "unmodelled": 1,
-      "out-of-scope": 1
+      "out-of-scope": 2
     },
     "DR-031": {
       "proved": 11,
@@ -3836,6 +3836,17 @@
       ],
       "refuted_by": [],
       "reason": ""
+    },
+    {
+      "id": "DR-030.c19",
+      "dr": "DR-030",
+      "kind": "liveness",
+      "status": "out-of-scope",
+      "quote": "**Dashboard:** two Stop controls, both posting to `/api/interrupt` — one on the live card's head strip, beside the elapsed clock, because that is what the user is looking at when they decide they have seen enough; and one in the composer, standing *in the send button's place* while a turn runs",
+      "python": [],
+      "proved_by": [],
+      "refuted_by": [],
+      "reason": "Browser-side state in gui/static/app.js (`stopRequested`, `requestStop`, `renderCardStop`); tested in node by tests/model/test_findings_dashboard.py (Dashboard-13)."
     },
     {
       "id": "DR-031.c1",
