@@ -699,7 +699,8 @@ def _craft_request(tmp_path, script, *, events=None, cancel=None) -> WorkflowReq
         model=ScriptedChatModel(script),
         events=events or RecordingEventSink(),
         approval_gate=RecordingApprovalGate(default=True),
-        cancel=cancel or CancelToken(),
+        # Not `cancel or …`: a token nobody has pressed yet is falsy.
+        cancel=cancel if cancel is not None else CancelToken(),
     )
 
 
@@ -1730,3 +1731,163 @@ def test_a_background_command_the_manager_could_not_start_leaves_the_failed_edit
     assert done.data["preview"].startswith("Error:")
     assert not manager.running()
     assert _edits_run(events) == 1
+
+
+# -- a stage stuck on the same refusal (DR-030 as amended for #130) -------------
+
+
+class _Pauses:
+    """Records the format-retry pauses instead of waiting them out."""
+
+    def __init__(self, on_pause=None) -> None:
+        self.seconds: list[float] = []
+        self._on_pause = on_pause
+
+    def __call__(self, cancel: CancelToken, seconds: float) -> None:
+        self.seconds.append(seconds)
+        if self._on_pause is not None:
+            self._on_pause(cancel)
+
+
+def _malformed(i: int) -> CompletionResult:
+    """A ledger whose one line is malformed differently each time."""
+    return _answer(f"The plan.\n\n## REQUIREMENTS STATUS\n- R1 step {i} has no status")
+
+
+def test_a_stage_refused_the_same_way_five_times_in_a_row_fails(tmp_path):
+    """#130: with no cap configured, a model that never writes the ledger is not
+    asked forever. Five attempts (each a call and a repair), three pauses (none
+    before the first retry), then a failed stage whose message names the reason."""
+    from logic.workflows.staged import (
+        FORMAT_RETRY_PAUSE_SECONDS,
+        SAME_FAILURE_LIMIT,
+    )
+
+    assert SAME_FAILURE_LIMIT == 5
+    events = RecordingEventSink()
+    request = _craft_request(tmp_path, [_answer("1. Add a docstring.")] * 40, events=events)
+    pauses = _Pauses()
+    outcome = CraftWorkflow(pause=pauses).run(request)
+
+    assert outcome.stop_reason == "stage_failed"
+    assert not outcome.succeeded
+    assert "plan stage failed" in outcome.answer
+    assert "5 attempts in a row were refused for the same reason" in outcome.answer
+    assert "Missing the '## REQUIREMENTS STATUS' section" in outcome.answer
+    assert "tuning.craft.max_format_retries" in outcome.answer
+    assert len(request.model.requests) == 2 * SAME_FAILURE_LIMIT
+    assert len(events.of_type("stage_retry")) == SAME_FAILURE_LIMIT - 1
+    assert pauses.seconds == [FORMAT_RETRY_PAUSE_SECONDS] * (SAME_FAILURE_LIMIT - 2)
+
+
+def test_a_model_whose_complaint_changes_is_still_retried(tmp_path):
+    """DR-030's "a fourth attempt at a ledger" still gets through, and so does a ninth:
+    a different malformed line each time is a different reason, so nothing is stopped."""
+    script = [r for i in range(8) for r in (_malformed(i), _malformed(100 + i))]
+    script += [_answer(plan("R1")), _answer(execute("R1"))]
+    pauses = _Pauses()
+    outcome = CraftWorkflow(pause=pauses).run(_craft_request(tmp_path, script))
+
+    assert outcome.succeeded, outcome.answer
+    assert len(pauses.seconds) == 7
+
+
+def test_the_count_starts_again_when_the_reason_changes(tmp_path):
+    """Four refusals for a missing ledger, one for a malformed line, then four more
+    for a missing ledger: never five in a row, so the ninth reply is adopted."""
+    missing = [_answer("no ledger here")] * 8
+    script = missing + [_malformed(1), _malformed(2)] + missing + [
+        _answer(plan("R1")),
+        _answer(execute("R1")),
+    ]
+    outcome = CraftWorkflow(pause=_Pauses()).run(_craft_request(tmp_path, script))
+    assert outcome.succeeded, outcome.answer
+
+
+def test_the_first_format_retry_is_not_delayed(tmp_path):
+    """The common case — one refusal, then a valid ledger — waits for nothing."""
+    script = [_answer("no ledger"), _answer("still none"), _answer(plan("R1")),
+              _answer(execute("R1"))]
+    pauses = _Pauses()
+    outcome = CraftWorkflow(pause=pauses).run(_craft_request(tmp_path, script))
+    assert outcome.succeeded, outcome.answer
+    assert pauses.seconds == []
+
+
+@pytest.mark.parametrize("retries", [0, 2, 9])
+def test_a_configured_retry_cap_applies_exactly_and_alone(tmp_path, retries):
+    """An explicit `max_format_retries` is not cut short by the same-reason stop:
+    N retries means N + 1 attempts, with the old message."""
+    from logic.workflows.staged import StagedWorkflow, WorkflowBounds
+    from logic.workflows.stages import EXECUTE, PLAN
+
+    request = _craft_request(tmp_path, [_answer("1. Add a docstring.")] * 40)
+    pauses = _Pauses()
+    outcome = StagedWorkflow(
+        CRAFT, (PLAN, EXECUTE), bounds=WorkflowBounds(max_format_retries=retries), pause=pauses
+    ).run(request)
+
+    assert outcome.stop_reason == "stage_failed"
+    assert f"after {retries + 1} attempt(s)" in outcome.answer
+    assert "in a row" not in outcome.answer
+    assert len(request.model.requests) == 2 * (retries + 1)
+    assert len(pauses.seconds) == max(0, retries - 1)
+
+
+def test_a_stop_during_the_pause_ends_the_run_with_no_further_request(tmp_path):
+    """The pause is where a stuck run spends its time now, so a stop there is a stop."""
+    request = _craft_request(tmp_path, [_answer("1. Add a docstring.")] * 40)
+    pauses = _Pauses(on_pause=lambda cancel: cancel.request("you pressed Stop"))
+    outcome = CraftWorkflow(pause=pauses).run(request)
+
+    assert outcome.stop_reason == "cancelled"
+    assert len(pauses.seconds) == 1
+    assert len(request.model.requests) == 4
+
+
+def test_the_real_pause_is_cut_short_by_a_stop(tmp_path, monkeypatch):
+    """With the default wait, a stop asked for as a retry is announced ends the run
+    at once, not after the pause (set to a minute here so waiting it out would show)."""
+    import time
+
+    import logic.workflows.staged as staged
+
+    monkeypatch.setattr(staged, "FORMAT_RETRY_PAUSE_SECONDS", 60.0)
+    token = CancelToken()
+
+    class _StopOnSecondRetry(RecordingEventSink):
+        def emit(self, event):
+            super().emit(event)
+            if event.type == "stage_retry" and event.data["attempt"] == 2:
+                token.request("you pressed Stop")
+
+    request = _craft_request(tmp_path, [_answer("1. Add a docstring.")] * 40,
+                             events=_StopOnSecondRetry(), cancel=token)
+    started = time.monotonic()
+    outcome = CraftWorkflow().run(request)
+
+    assert outcome.stop_reason == "cancelled"
+    assert time.monotonic() - started < 10
+    assert len(request.model.requests) == 4
+
+
+def test_what_counts_as_the_same_reason():
+    """Case and spacing are not progress; for a missing section, only the section
+    counts; anything else that differs is a different reason."""
+    from logic.workflows.staged import _failure_reason
+
+    missing = ("Missing the '## REQUIREMENTS STATUS' section. End the response with "
+               "exactly one such section, one line per requirement.")
+    assert _failure_reason(missing) == _failure_reason("  " + missing.upper() + "\n")
+    assert _failure_reason(missing) == _failure_reason(
+        "Missing the '## REQUIREMENTS STATUS' section. Something else entirely."
+    )
+    assert _failure_reason(missing) != _failure_reason(
+        "Missing the '## VERDICT' section. End the response with exactly one such section."
+    )
+    assert _failure_reason("Malformed ledger line: '- R1 a'.") != _failure_reason(
+        "Malformed ledger line: '- R1 b'."
+    )
+    assert _failure_reason("Duplicate requirement ID:  R1") == _failure_reason(
+        "duplicate requirement id: r1"
+    )
