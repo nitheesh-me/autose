@@ -104,7 +104,7 @@ _TOOL_KEYS = frozenset(
     {
         "type", "id", "tool", "stage", "args", "status", "elapsed_ms",
         "preview", "preview_trimmed", "truncated", "artifact", "reason",
-        "background",
+        "background", "background_at",
     }
 )
 _NOTE_KEYS = frozenset(
@@ -463,8 +463,14 @@ class TraceRecorder:
         A watched run's step says so and links to the command's terminal
         (DR-062, `markBackgroundStep`); the stored step keeps the process id
         so a reload draws it the same way (DR-055, #172). The match is the
-        dashboard's: the newest `run_command` still running.
+        dashboard's: the newest `run_command` still running. A process the
+        person started from Terminals is no step's. Ids start again at `p1`
+        with each AutoSE, so the start time is kept too: the dashboard links
+        a stored step only to the process with both.
         """
+        origin = event.data.get("origin")
+        if isinstance(origin, Mapping) and origin.get("by") == "person":
+            return
         step = self._steps.last(
             lambda item: item.get("type") == "tool"
             and item.get("tool") == "run_command"
@@ -472,6 +478,7 @@ class TraceRecorder:
         )
         if step is not None:
             step["background"] = _text(event.data.get("id"), 40)
+            step["background_at"] = _float(event.data.get("started_at"))
 
     def _tool_completed(self, event: Event) -> None:
         data = event.data
@@ -594,6 +601,13 @@ def _step_from(item: Any) -> dict[str, Any] | None:
         # when the turn ended was closed as failed (TraceRecorder.finish).
         if step.get("status") not in _STEP_STATUSES:
             step["status"] = "failed"
+        background = item.get("background")
+        step.pop("background", None)
+        step.pop("background_at", None)
+        if isinstance(background, str) and background:
+            # As the recorder wrote it (#172); anything else is no mark.
+            step["background"] = _text(background, 40)
+            step["background_at"] = _float(item.get("background_at"))
         if "preview" in item:
             step["preview"], cut = _preview(str(item.get("preview") or ""))
             step["preview_trimmed"] = item.get("preview_trimmed") is True or cut

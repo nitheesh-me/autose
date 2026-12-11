@@ -72,6 +72,8 @@ function adoptTerminalList(payload) {
   }
   renderTerminalBadge();
   if (!overlays.terminals.hidden) renderTerminals();
+  // A stored step links to its terminal only once the list says it exists.
+  renderInspector();
 }
 
 async function readTerminalOutput() {
@@ -384,7 +386,9 @@ function goToTerminalSession(id) {
  * called it says so, and links to its terminal. Also runs on replay. */
 function markBackgroundStep(run, data) {
   if (!run) return;
-  const step = [...run.steps]
+  // A command the person started from Terminals is no step's (#172 review).
+  const byPerson = Boolean(data.origin && data.origin.by === "person");
+  const step = byPerson ? undefined : [...run.steps]
     .reverse()
     .find((item) => item.type === "tool" && item.tool === "run_command" && item.status === "running");
   if (step) step.background = String(data.id || "");
@@ -397,6 +401,14 @@ function markBackgroundStep(run, data) {
       `Started in the background: ${monoSpan(elideMiddle(String(data.command || ""), 64), String(data.command || ""))} ` +
       terminalLink(String(data.id || "")),
   });
+}
+
+/* Whether Terminals lists process *id* started at *startedAt*: a stored step's
+ * id may name another process after a restart (#172). */
+function terminalListed(id, startedAt) {
+  return terminals.list.some(
+    (item) => item.id === id && Math.abs(Number(item.started_at || 0) - Number(startedAt || 0)) < 0.001
+  );
 }
 
 function terminalLink(id) {

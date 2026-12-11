@@ -169,9 +169,12 @@ function savedToolStep(step, index) {
     preview: refused ? `Not run: ${step.reason || "refused"}` : step.preview,
     truncated: Boolean(step.truncated),
     artifact: step.artifact || "",
-    // DR-062: a command sent to the background says so and links to its
-    // terminal after a reload too (#172); `toolStepMarkup` reads this.
-    background: step.background ? String(step.background) : undefined,
+    // DR-062: a command sent to the background says so after a reload too
+    // (#172). Ids start again at p1 with each AutoSE, so `toolStepMarkup`
+    // links it only while Terminals lists that id with this start time.
+    background: typeof step.background === "string" && step.background ? step.background : undefined,
+    backgroundAt: typeof step.background_at === "number" ? step.background_at : 0,
+    saved: true,
   };
 }
 
