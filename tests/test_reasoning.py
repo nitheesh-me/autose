@@ -513,7 +513,7 @@ def test_the_stream_marks_the_resend_before_it_is_sent():
                 yield (b'data: {"choices":[{"delta":{"content":"' + self.text.encode() + b'"}}]}\n')
             raise ConnectionResetError("connection reset")
 
-    for shown, marked in (("Hel", True), ("", False), ("(reasoning)", False)):
+    for shown in ("Hel", "", "(reasoning)"):
         chat = OpenAICompatibleChatModel(InferenceSettings(base_url="http://x", model="m"))
         second = {"choices": [{"message": {"content": "Goodbye"}, "finish_reason": "stop"}]}
         seen: list[str] = []
@@ -523,7 +523,8 @@ def test_the_stream_marks_the_resend_before_it_is_sent():
                                   seen.append("post") or second):
             for chunk in chat.stream([{"role": "user", "content": "hi"}]):
                 seen.append("resent" if chunk.resent else "result" if chunk.result else
-                            f"text:{chunk.content}")
-        before = {"Hel": ["text:Hel", "resent"], "": [], "(reasoning)": ["text:"]}[shown]
+                            f"text:{chunk.content}" if chunk.content else "reasoning")
+        # Reasoning alone is not answer text on screen: no mark after it.
+        before = {"Hel": ["text:Hel", "resent"], "": [], "(reasoning)": ["reasoning"]}[shown]
         expected = before + ["post", "text:Goodbye", "result"]
         assert seen == expected
