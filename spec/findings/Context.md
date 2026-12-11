@@ -200,6 +200,18 @@ Found while reviewing #174 (#122). Lean: `AutoSE.Context.Facts.shown_verdict_ign
 - **Fix** pass the session's effective floor to every display site, or drop the claim from the
   docstring.
 
+## Context-6, follow-up: the floor among the choices, and the floor off
+
+Two gaps the review of #184 left, settled by the person (via the coordinator) and fixed in a
+follow-up PR. A configured floor that is not a power of two, such as 50,000, was suggested by the
+verdict but never offered. `window_choices` now offers it too, and marks it suggested (DR-035
+amended: c16, `choices_are_the_powers_of_two_and_the_floor`; c11 re-proved as
+`choices_are_the_powers_of_two`). With the floor off, an explicit window below 8,192 was noted
+"below AutoSE's minimum — too small for AutoSE to work in" against the 8,192 the list starts at,
+though a run in it goes ahead. The panel now passes the floor (0) and starts the list at 8,192 with
+`lowest`; such a window is noted "below AutoSE's default minimum — the floor is off, so a run goes
+ahead" (c17, `floor_off_choices`).
+
 ## Abstractions worth knowing
 
 - **Safety factor.** `_message_budget` computes `math.floor(input_budget / safety_factor)` in

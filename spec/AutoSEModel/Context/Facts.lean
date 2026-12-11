@@ -41,6 +41,11 @@ def floorSources : List (String × String) :=
    ("logic.session.setup_from_config", "config.tuning.context.usable_floor()"),
    ("logic.session.setup_from_config", "config.tuning.context.usable_floor()")]
 
+/-- Every call of `window_choices` in `src/`: (enclosing function, `min_usable`, `lowest`), as
+written (#180). -/
+def windowChoicesCalls : List (String × String × String) :=
+  [("gui.bridge._context_payload", "floor", "None if floor else MIN_USABLE_CONTEXT_TOKENS")]
+
 /-- The expressions that read the configured floor: `ContextTuning.usable_floor()` of the
 configuration, or `Session.context_floor`, which returns it for the session's own tuning (the
 configuration's, `tuning=setup.config.tuning`). -/
@@ -166,5 +171,25 @@ theorem shown_verdict_blocking_after :
     (advise { served := some 32768, measured := true, maximum := some 131072,
               gpu := some (1000, 1000) } "ollama" 65536 comfortableTokens true).level
       = .blocking := by decide
+
+/-- DR-035, amended for #180: "With the floor off (`min_usable_context_tokens: -1`), the choices
+start at AutoSE's default minimum, 8,192, and a window in use below it is noted as below the default
+minimum, not as too small to work in". The panel's one call of `window_choices` passes the floor
+(0 when it is off, `usable_floor`) and, with it off, `lowest` = `MIN_USABLE_CONTEXT_TOKENS`; with
+those, the choices are the powers of two from 8,192 to the maximum and the window in use, none is
+noted below the minimum, and one under 8,192 is noted below the default minimum. That a run then
+goes ahead is the refusal's own rule (`_require_usable_context` returns at a floor of 0), which
+the model does not mirror. -/
+@[dr_claim "DR-035.c17"]
+theorem floor_off_panel (i : MInfo) (M t : Nat) (hM : i.maximum = some (M + 1))
+    (ht : t < 2 ^ 64) :
+    windowChoicesCalls =
+      [("gui.bridge._context_payload", "floor", "None if floor else MIN_USABLE_CONTEXT_TOKENS")] ∧
+    ("gui.bridge._context_payload", "session.context_floor") ∈ floorSources ∧
+    (t ∈ (windowChoices i 0 comfortableTokens (some minUsableTokens)).map (·.tokens) ↔
+      ((∃ k, t = 2 ^ k) ∧ minUsableTokens ≤ t ∧ t ≤ M + 1) ∨ (i.served = some t ∧ 0 < t)) ∧
+    ∀ c ∈ windowChoices i 0 comfortableTokens (some minUsableTokens),
+      c.note ≠ .belowMinimum ∧ (c.note = .belowDefault ↔ c.tokens < minUsableTokens) :=
+  ⟨rfl, by decide, (floor_off_choices i M t hM ht).1, (floor_off_choices i M t hM ht).2⟩
 
 end AutoSE.Context.Facts
