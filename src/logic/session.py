@@ -225,7 +225,9 @@ class SessionSetup:
             self,
             inference=inference,
             model_info=info,
-            warnings=_capability_warnings(info, inference.provider),
+            warnings=_capability_warnings(
+                info, inference.provider, floor=self.config.tuning.context.usable_floor()
+            ),
         )
 
 
@@ -335,7 +337,9 @@ def setup_from_config(config: AutoSEConfig, *, discover: bool = True) -> Session
             runtimes=(runtime,) if runtime else (),
             inference=inference,
             model_info=info,
-            warnings=_capability_warnings(info, inference.provider),
+            warnings=_capability_warnings(
+                info, inference.provider, floor=config.tuning.context.usable_floor()
+            ),
         )
 
     if not discover:
@@ -378,7 +382,9 @@ def setup_from_config(config: AutoSEConfig, *, discover: bool = True) -> Session
         runtimes=runtimes,
         inference=inference,
         model_info=info,
-        warnings=_capability_warnings(info, inference.provider),
+        warnings=_capability_warnings(
+            info, inference.provider, floor=config.tuning.context.usable_floor()
+        ),
     )
 
 
@@ -422,7 +428,9 @@ def setup_for_provider(
         runtimes=(runtime,) if runtime else (),
         inference=inference,
         model_info=info,
-        warnings=_capability_warnings(info, inference.provider),
+        warnings=_capability_warnings(
+            info, inference.provider, floor=config.tuning.context.usable_floor()
+        ),
     )
 
 
@@ -911,6 +919,14 @@ class Session:
     @property
     def implemented_tiers(self) -> tuple[str, ...]:
         return available_tiers()
+
+    @property
+    def context_floor(self) -> int:
+        """The window a turn is refused below; ``0`` when the floor is off.
+
+        Every verdict shown about the window is judged against it (#180).
+        """
+        return self._tuning.context.usable_floor()
 
     def context_limit(self) -> int | None:
         if self._inference.context_limit:
@@ -1700,9 +1716,9 @@ class Session:
         then changes model, prompt and tier in turn, none of which is the
         problem.
         """
-        floor = count_limit(self._tuning.context.min_usable_context_tokens)
+        floor = self.context_floor
         limit = self.context_limit()
-        if floor is None or limit is None or limit >= floor:
+        if not floor or limit is None or limit >= floor:
             return
         info = self._model_info
         if info is not None and not info.context_length_measured:
@@ -1876,9 +1892,13 @@ def _enumerate(settings: InferenceSettings) -> DetectedRuntime | None:
 
 
 def _capability_warnings(
-    info: ModelInfo | None, provider: str = ""
+    info: ModelInfo | None, provider: str = "", *, floor: int
 ) -> tuple[str, ...]:
-    """Pre-flight checks DR-015 wants surfaced before work starts."""
+    """Pre-flight checks DR-015 wants surfaced before work starts.
+
+    *floor* is the configured one a turn is refused below
+    (`ContextTuning.usable_floor`), so the warning and the refusal agree (#180).
+    """
     if info is None:
         return ()
     warnings: list[str] = []
@@ -1895,7 +1915,7 @@ def _capability_warnings(
     advice = advise_context(
         info,
         provider=provider,
-        min_usable=MIN_USABLE_CONTEXT_TOKENS,
+        min_usable=floor,
         adjustable=serves_requested_window(provider),
     )
     if advice.level == "warning":
@@ -1903,12 +1923,12 @@ def _capability_warnings(
             f"'{info.name}': {advice.summary} {advice.detail}"
             + _raise_it(advice)
         )
-    if info.context_length and info.context_length < MIN_USABLE_CONTEXT_TOKENS:
+    if info.context_length and info.context_length < floor:
         # Not "requests get trimmed" — with a truthful budget they fail closed
         # (DR-010), and the user deserves the number that makes that make sense.
         warnings.append(
             f"a {info.context_length:,}-token window is below the "
-            f"{MIN_USABLE_CONTEXT_TOKENS:,} AutoSE needs to work usefully. Tool "
+            f"{floor:,} AutoSE needs to work usefully. Tool "
             "schemas and the stage prompt take most of it before your request is "
             "counted, so reading even one file may exceed the budget and stop the "
             "stage rather than silently truncating it."

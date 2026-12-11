@@ -134,12 +134,13 @@ def evalFn (fn : String) (j : Json) : Except String Json := do
       | none => Json.null
   | "context_capability_warnings" =>
     let ws := capabilityWarnings (← optInfo j "info") (← str j "provider") (← bool j "serves")
+      (← nat j "floor")
     return toJson (ws.map warnName)
   | "context_doctor" =>
     let rts ← (← j.getObjValAs? (Array Json) "runtimes").toList.mapM fun r => do
       let ms ← (← r.getObjValAs? (Array Json) "models").toList.mapM info
       pure ((← str r "provider"), (← bool r "serves"), ms)
-    return toJson ((doctorAdvisories rts).map (·.length))
+    return toJson ((doctorAdvisories rts (← nat j "floor")).map (·.length))
   | "context_serves" => return toJson (serves (← str j "provider"))
   | "context_adopt" =>
     let (l, i) := adopt (← bool j "serves") (← optNat j "limit") (← optInfo j "info")
@@ -170,6 +171,7 @@ def evalFn (fn : String) (j : Json) : Except String Json := do
       ("advice_imports", toJson (Facts.adviceImports.map fun (m, ns) => Json.mkObj
         [("module", toJson m), ("names", toJson ns)])),
       ("advise_calls", pairsJson Facts.adviseCalls),
+      ("floor_sources", pairsJson Facts.floorSources),
       ("provider_name_comparisons", pairsJson Facts.providerNameComparisons),
       ("serves_readers", toJson Facts.servesReaders),
       ("window_sites", toJson Facts.windowSites),
