@@ -254,6 +254,40 @@ def test_stopping_an_agent_keeps_the_draft_it_had_written(workspace):
     assert events.of_type("agent_cancelled")
 
 
+def test_the_stop_event_says_whether_a_reply_was_kept(workspace):
+    """#150: `agent_cancelled` carries `kept`, whether the call ends with a reply to keep. A
+    round the stop cut short is not kept, so a one-round reply stopped mid-stream keeps none."""
+    from logic.inference.types import StreamChunk
+
+    def run(rounds):
+        token, events = CancelToken(), RecordingEventSink()
+        (workspace.root / "m.txt").write_text("x", encoding="utf-8")
+
+        class _Model(ScriptedChatModel):
+            def stream(self, messages, **kwargs):
+                if len(self.requests) < rounds - 1:
+                    self.requests.append({})
+                    yield StreamChunk(content="Let me look.")
+                    yield StreamChunk(result=calls(tool_call("read_file", path="m.txt"),
+                                                   content="Let me look."))
+                    return
+                yield StreamChunk(content="The bug is in parse()")
+                token.request("ctrl-c")
+                yield StreamChunk(content=": it splits on")
+                yield StreamChunk(result=answer("never reached"))
+
+        agent = _Stage(model=_Model([]), tools=catalog_subset("read_file"),
+                       workspace=workspace, events=events, cancel=token)
+        stream = agent.stream("why?")
+        "".join(stream)
+        return stream.result, events.of_type("agent_cancelled")[0].data
+
+    result, data = run(1)
+    assert (result.content, data["kept"]) == ("", False)
+    result, data = run(2)
+    assert (result.content, data["kept"]) == ("Let me look.", True)
+
+
 def test_a_stop_mid_round_skips_the_tool_calls_that_had_not_run_yet(workspace):
     """A stop lands between tool calls, never in the middle of one."""
     (workspace.root / "m.txt").write_text("x", encoding="utf-8")

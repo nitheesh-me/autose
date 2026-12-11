@@ -394,6 +394,14 @@ Found while reviewing #127 (its follow-up). Lean: `AutoSE.AgentLoop.interrupted_
 
 ## AgentLoop-18: ctrl-c while the answer streams says "Stopped before there was anything to show", #150
 
+**Fixed by nitheesh-me/autose#150.** For a stop, `outcome_panel` now takes `already_shown` alone
+to point at the text above ("Stopped at your request — what is above is as far as it got."),
+whether or not the call kept any of it. `agent_cancelled` carries `kept`, whether the call ends
+with a reply to keep, and the terminal and the dashboard's feeds say "no finished reply to keep"
+instead of "keeping what it had" when it is false. The dashboard's receipt, which cannot know
+what streamed, says "Stopped before it had a finished reply to keep." The repro is an ordinary
+test now. The record below is as found.
+
 Found by running the terminal (spark, a fake server streaming slowly, ctrl-c mid-reply) on
 `verified-se`. No Lean witness: terminal rendering.
 
