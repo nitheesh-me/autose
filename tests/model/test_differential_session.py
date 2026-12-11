@@ -5,8 +5,11 @@ mirror (`autose-model`, the `session_*` cases), and compares.
 
 Mirrors with no differential test here, and why:
 
-* `ChangeJournal.observe` / `_read`: thin wrappers over the file system whose decisions are
-  `record`'s (tested) and a size comparison; `test_findings_session` exercises them on disk.
+* `ChangeJournal.observe` / `_read` / `_snapshot`, `fingerprint`: thin wrappers over the file
+  system whose decisions are `record`'s (tested, with fingerprints passed in) and a size
+  comparison; `_snapshot` takes `file_fingerprint` of a file it does not hold, and that is
+  checked differentially in `test_differential_pipeline.test_run_changes`.
+  `test_findings_session` and `tests/test_change_journal.py` exercise them on disk.
 * `Session.persist` / `_record` /
   `restore` / `stream` / `_run`, `TraceRecorder.start` / `finish` / `emit`: methods of live
   objects with effects (events, saves, a workflow); the model states their control flow only.

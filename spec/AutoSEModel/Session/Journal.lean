@@ -794,7 +794,9 @@ theorem past_file_cap_change (j : Journal) (p : Path) (b a : Content)
 
 /-- DR-024.c12: "Snapshots are capped (2 MiB per file, 500 files per turn). A file past the cap
 is still *reported* as changed and explicitly marked not restorable, rather than being silently
-held or silently dropped". First conjunct: past the file cap (`past_file_cap_change`). Second:
+held or silently dropped". First conjunct: past the file cap (`past_file_cap_change`), where a
+later write that does not put the file back leaves it past the cap, holding no content and not
+restorable, with only its `after` fingerprint updated. Second:
 past the size cap, an accepted write that changed the file, whose snapshots are both too large,
 is recorded, with neither side held, not restorable, with its reason and the fingerprint of each
 side. -/
@@ -805,6 +807,9 @@ theorem past_file_cap_reported_not_restorable :
       ((knownPrint b ok).isSome && knownPrint b ok == knownPrint a ok) = false →
       let j' := record j p b a ok
       j'.find? p = some (pastCapChange p j.maxFiles (knownPrint b ok) (knownPrint a ok)) ∧
+      (∀ b' a' ok', ((knownPrint b ok).isSome && knownPrint b ok == knownPrint a' ok') = false →
+        (record j' p b' a' ok').find? p =
+          some (pastCapChange p j.maxFiles (knownPrint b ok) (knownPrint a' ok'))) ∧
       (∀ fs, (revert j' fs).1.complete = false)) ∧
     (∀ (j : Journal) (p : Path) (cap : Nat) (b a : Bytes), p ≠ "" → b ≠ a → j.find? p = none →
       j.changes.length < j.maxFiles → b.length > cap → a.length > cap →
@@ -812,7 +817,7 @@ theorem past_file_cap_reported_not_restorable :
         some ⟨p, none, none, false, tooLargeReason, false, some (some b), some (some a)⟩) := by
   refine ⟨fun j p b a ok hn hc hch => ?_, fun j p cap b a hp hne hn hroom hb ha => ?_⟩
   · have h := past_file_cap_change j p b a ok hn hc hch
-    exact ⟨h.1, h.2.2.2⟩
+    exact ⟨h.1, h.2.1, h.2.2.2⟩
   · have hp' : (p == "") = false := by simp [hp]
     simp only [observe, hp', Bool.false_eq_true, ↓reduceIte, snapshot, hb, ha, Bool.and_self]
     rw [recordP_fresh j p none none false _ _ hn (by omega) (by simp [orKnown, hne])]
