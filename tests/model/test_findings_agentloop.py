@@ -189,17 +189,20 @@ def test_session_memory_has_a_hard_cap():
     assert sum(len(e.answer) for e in session.exchanges) <= 4 * 60_000
 
 
-@finding(10)
 def test_failed_compression_is_logged():
-    """DR-004.c4 — `AutoSE.AgentLoop.failed_compression_silent`."""
+    """DR-004.c4, fixed by nitheesh-me/autose#27 — `AutoSE.AgentLoop.failed_compression_logged`.
+
+    The repro as filed: something outside `memory.py` reads the counter. What it does with it is
+    tested in `tests/test_session.py::test_a_failed_summary_says_the_exchange_was_dropped`.
+    """
     readers = [p for p in SRC.rglob("*.py") if p.name != "memory.py"
                and "compression_failures" in p.read_text(encoding="utf-8")]
     assert readers, "nothing reports a dropped exchange"
 
 
-@finding(17)
 def test_interrupted_compression_is_not_silent():
-    """DR-004.c4 — `AutoSE.AgentLoop.interrupted_compression_uncounted`.
+    """DR-004.c4, fixed by nitheesh-me/autose#129 —
+    `AutoSE.AgentLoop.interrupted_compression_logged`.
 
     The second ctrl-c raises `KeyboardInterrupt` inside the summary request. The oldest
     exchange must either still be held or be counted (and logged) as dropped.

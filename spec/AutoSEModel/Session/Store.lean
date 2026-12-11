@@ -224,11 +224,45 @@ def finishTurn : AutoSE.Outcome.RunEnd → Bool × Bool
 
 /-- DR-026.c1: every turn that is recorded is written to disk straight after (`_record` ends
 with `persist()`). Since #9 a run that raises an `Exception` is recorded too, so it is saved
-as well; an aborted run records nothing. -/
+as well; a run aborted in the run itself records nothing. An abort that lands in the history
+summary `_record` asks for comes after the turn is recorded, and since #129 `_record` saves in a
+`finally` (`AgentLoop.promoteInterrupted`, `summary_abort_keeps_turn`). -/
 @[dr_claim "DR-026.c1"]
 theorem every_turn_saved (e : AutoSE.Outcome.RunEnd) :
     (finishTurn e).1 = true → (finishTurn e).2 = true := by
   cases e <;> simp [finishTurn]
+
+/-- DR-024 (amended for #129): "A second ctrl-c can also land after the run is recorded, most
+often in the history summary that recording it asks for (DR-004). The turn is then kept, with its
+changes, and saved, and the TUI says that `/undo` can revert it rather than that the turn was not
+recorded." For a completed turn whose summary request is interrupted (a session at its verbatim
+bound, with a summariser and a summary allowed), the interrupt escapes `_record` after the turn was recorded
+and saved, so the line `App._turn` prints (`abort_note` of whether the history grew) is the
+"kept" one. A second ctrl-c in the run itself records no turn and gets the "not recorded" line.
+Before #129 the same input escaped unsaved, under the "not recorded" line. -/
+@[dr_claim "DR-024.c17"]
+theorem summary_abort_keeps_turn (cfg : AutoSE.AgentLoop.SessionCfg) (k : Nat)
+    (t : AutoSE.AgentLoop.Turn) (s : AutoSE.AgentLoop.Session) (hc : cfg.compress = true)
+    (hz : cfg.maxSummary ≠ some 0) (hk : cfg.maxVerbatim = some k) (hl : s.exchanges.length = k)
+    (ht : t.succeeded = true) :
+    let r := AutoSE.AgentLoop.promoteInterrupted cfg t s
+    r.interrupted = true ∧ r.recorded = true ∧ r.saved = true ∧
+    AutoSE.Outcome.abortNote r.recorded =
+      "  aborted — this turn was kept, so /undo can revert what it changed" ∧
+    AutoSE.Outcome.recordsTurn .aborted = false ∧
+    AutoSE.Outcome.abortNote (AutoSE.Outcome.recordsTurn .aborted) =
+      "  aborted — this turn was not recorded, so /undo cannot reach anything it changed" := by
+  have h := AutoSE.AgentLoop.interrupted_compression_logged cfg k t s hc hz hk hl ht
+  refine ⟨h.1, ?_, ?_, ?_, rfl, rfl⟩ <;> simp [AutoSE.AgentLoop.promoteInterrupted, ht,
+    AutoSE.Outcome.abortNote]
+
+/-- Before the fix (#129), untagged: the same kind of input escaped `_record` before `persist()`,
+and the terminal said the turn was not recorded although it was in `_turns`. -/
+theorem summary_abort_unsaved_before :
+    let r := AutoSE.AgentLoop.promoteInterruptedBefore { maxVerbatim := some 1 }
+      ⟨"second", "2", true, [], []⟩ { exchanges := [("first", "1")] }
+    r.interrupted = true ∧ r.recorded = true ∧ r.saved = false := by
+  decide +kernel
 
 /-! ### `bounded`: the caps on stored content (DR-026.c11, c12; DR-055.c6) -/
 

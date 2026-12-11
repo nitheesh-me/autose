@@ -65,6 +65,17 @@ from .theme import THEME
 __all__ = ["App", "run", "print_sessions"]
 
 
+def abort_note(kept: bool) -> str:
+    """What the terminal says after a second ctrl-c (DR-024).
+
+    *kept* is whether the turn was recorded before the abort: it is when the
+    abort lands in the history summary that follows recording it (#129).
+    """
+    if kept:
+        return "  aborted — this turn was kept, so /undo can revert what it changed"
+    return "  aborted — this turn was not recorded, so /undo cannot reach anything it changed"
+
+
 class App:
     """One terminal session."""
 
@@ -203,6 +214,7 @@ class App:
         self.activity.start("thinking")
         collected: list[str] = []
         stream = None
+        recorded = len(self.session.history)
         try:
             # DR-030: nothing else bounds the run by default, so ctrl-c is the
             # stop. The first press unwinds the turn at its next safe point and
@@ -226,6 +238,7 @@ class App:
                     collected.append(chunk)
             self._end_activity()
             self._render_answer(stream.turn, collected)
+            self.activity.flush_notes()
             self._render_outcome(
                 stream.turn,
                 streamed=bool(collected) and not self.activity.staged,
@@ -234,11 +247,7 @@ class App:
             self._end_activity()
             self.console.print()
             self.console.print(
-                Text(
-                "  aborted — this turn was not recorded, so /undo cannot reach "
-                "anything it changed",
-                style=THEME.warning,
-            )
+                Text(abort_note(len(self.session.history) > recorded), style=THEME.warning)
             )
         except UnavailableTierError as exc:
             self._end_activity()
@@ -255,6 +264,8 @@ class App:
                 self.console.print(error_panel(str(exc), title=type(exc).__name__))
         finally:
             self.activity.stop()
+            # Anything still held (a path that never reached the answer).
+            self.activity.flush_notes()
         self.console.print()
 
     def _end_activity(self) -> None:

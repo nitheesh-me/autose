@@ -76,12 +76,15 @@ def resolveTarget (stated : Option Stage) (available : List Stage) : Stage :=
   | none => if Stage.execute ∈ available then .execute else available.headD .execute
 
 /-- The parts of `Verdict` the runner acts on. Feedback is the validator's own words, or (with
-anything unmet) the runner's message naming the unmet IDs, followed by what the validator said. -/
+anything unmet) the runner's message naming the unmet IDs, followed by what the validator said.
+`recheck` is the runner's message to a pass run again (`staged._recheck`): the IDs to check,
+then the reason an explicit `FAIL` gave, if any (#7). -/
 inductive Feedback where
   | stated (words : List Word)
   | unmetIds (ids : List String) (said : List Word)
   | rejected
   | noVerdictLine
+  | recheck (ids : List String) (reason : List Word)
   deriving DecidableEq, Repr
 
 structure Verdict where
@@ -91,6 +94,9 @@ structure Verdict where
   unmet : List String
   overridden : Bool
   uncheckedOnly : Bool
+  /-- `Verdict.reason`: what the validator wrote after an explicit `FAIL` while requirements
+  were unmet (#7); empty otherwise. -/
+  reason : List Word := []
   deriving DecidableEq, Repr
 
 /-- `derive_verdict`. -/
@@ -105,9 +111,10 @@ def deriveVerdict (line : Option (Bool × List Word)) (rs : List Req)
       overridden := over, uncheckedOnly := unchecked }
   if !unmet.isEmpty then
     -- `"These requirements are not verified: <ids>." + " The validator said: <words>"`
-    mk false (.unmetIds unmet said)
-      (claimed == some true)
-      ((rs.filter (·.status != .verified)).all (·.status == .unverified))
+    { mk false (.unmetIds unmet said)
+        (claimed == some true)
+        ((rs.filter (·.status != .verified)).all (·.status == .unverified)) with
+      reason := if claimed == some false then said else [] }
   else match claimed with
     | some false => mk false (if said.isEmpty then .rejected else .stated said)
     | none => mk false .noVerdictLine

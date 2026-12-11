@@ -1,14 +1,14 @@
 {
   "summary": {
-    "claims": 662,
-    "in_scope": 556,
+    "claims": 666,
+    "in_scope": 560,
     "by_status": {
       "out-of-scope": 106,
-      "proved": 476,
-      "refuted": 59,
-      "unmodelled": 21
+      "proved": 480,
+      "refuted": 57,
+      "unmodelled": 23
     },
-    "settled_pct": 96.2,
+    "settled_pct": 95.9,
     "modelled_modules": [
       "gui.automation",
       "gui.bridge",
@@ -76,11 +76,11 @@
       "tui.headless",
       "tui.interrupt"
     ],
-    "functions_in_modelled_modules": 617,
-    "functions_mirrored": 245,
-    "mirrors_diff_tested": 266,
-    "mirrors_total": 451,
-    "lean_theorems": 529,
+    "functions_in_modelled_modules": 618,
+    "functions_mirrored": 246,
+    "mirrors_diff_tested": 269,
+    "mirrors_total": 453,
+    "lean_theorems": 531,
     "sorry_free": true
   },
   "by_dr": {
@@ -101,8 +101,8 @@
       "out-of-scope": 1
     },
     "DR-004": {
-      "refuted": 4,
-      "proved": 5,
+      "refuted": 3,
+      "proved": 6,
       "out-of-scope": 2,
       "unmodelled": 1
     },
@@ -180,7 +180,7 @@
       "unmodelled": 1
     },
     "DR-024": {
-      "proved": 15,
+      "proved": 16,
       "refuted": 1
     },
     "DR-025": {
@@ -349,8 +349,8 @@
       "out-of-scope": 1
     },
     "DR-068": {
-      "proved": 2,
-      "refuted": 1
+      "proved": 4,
+      "unmodelled": 2
     },
     "DR-069": {
       "proved": 4
@@ -748,24 +748,19 @@
       "id": "DR-004.c4",
       "dr": "DR-004",
       "kind": "bound",
-      "status": "refuted",
+      "status": "proved",
       "quote": "if compression fails, the oldest raw exchange is dropped (logged, not silent) rather than retried indefinitely.",
       "python": [
         "logic.common.memory.SessionMemory.record",
         "logic.common.memory.SessionMemory._absorb",
-        "logic.session.Session._compress_history"
+        "logic.session.Session._compress_history",
+        "logic.session.Session._record"
       ],
-      "proved_by": [],
-      "refuted_by": [
-        {
-          "decl": "AutoSE.AgentLoop.failed_compression_silent",
-          "issue": 27
-        },
-        {
-          "decl": "AutoSE.AgentLoop.interrupted_compression_uncounted",
-          "issue": 129
-        }
+      "proved_by": [
+        "AutoSE.AgentLoop.failed_compression_logged",
+        "AutoSE.AgentLoop.interrupted_compression_logged"
       ],
+      "refuted_by": [],
       "reason": ""
     },
     {
@@ -2874,6 +2869,23 @@
         "AutoSE.Session.Journal.undo_fallback_says_why_each_file_stays",
         "AutoSE.Session.Journal.undo_passes_over_only_what_never_can_be_undone",
         "AutoSE.Session.Journal.undo_puts_back_what_it_could"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-024.c17",
+      "dr": "DR-024",
+      "kind": "safety",
+      "status": "proved",
+      "quote": "A second ctrl-c can also land after the run is recorded, most often in the history summary that recording it asks for (DR-004). The turn is then kept, with its changes, and saved, and the TUI says that `/undo` can revert it rather than that the turn was not recorded.",
+      "python": [
+        "logic.session.Session._record",
+        "tui.app.abort_note",
+        "tui.app.App._turn"
+      ],
+      "proved_by": [
+        "AutoSE.Session.Store.summary_abort_keeps_turn"
       ],
       "refuted_by": [],
       "reason": ""
@@ -8844,21 +8856,16 @@
       "id": "DR-068.c2",
       "dr": "DR-068",
       "kind": "safety",
-      "status": "refuted",
-      "quote": "a failing pass sends work back (DR-005), a pass that checked nothing is run again once, and check scripts from an earlier pass are run again by the next pass after a loopback.",
+      "status": "proved",
+      "quote": "a failing pass sends work back (DR-005), a pass that checked nothing is run again once",
       "python": [
         "logic.workflows.staged.StagedWorkflow.stream",
-        "logic.workflows.staged.StagedWorkflow._judge",
-        "logic.workflows.staged._keep_checks",
-        "logic.workflows.staged._restore_checks"
+        "logic.workflows.staged.StagedWorkflow._judge"
       ],
-      "proved_by": [],
-      "refuted_by": [
-        {
-          "decl": "AutoSE.Staged.explicit_fail_rerouted_to_validate",
-          "issue": 7
-        }
+      "proved_by": [
+        "AutoSE.Staged.failing_pass_sent_back"
       ],
+      "refuted_by": [],
       "reason": ""
     },
     {
@@ -8875,6 +8882,52 @@
       ],
       "refuted_by": [],
       "reason": ""
+    },
+    {
+      "id": "DR-068.c4",
+      "dr": "DR-068",
+      "kind": "safety",
+      "status": "unmodelled",
+      "quote": "check scripts from an earlier pass are run again by the next pass after a loopback.",
+      "python": [
+        "logic.workflows.staged.StagedWorkflow.stream",
+        "logic.workflows.staged._keep_checks",
+        "logic.workflows.staged._restore_checks"
+      ],
+      "proved_by": [],
+      "refuted_by": [],
+      "reason": "Staged.run has no workspace: the check scripts _keep_checks saves and _restore_checks puts back have no counterpart in the model."
+    },
+    {
+      "id": "DR-068.c5",
+      "dr": "DR-068",
+      "kind": "safety",
+      "status": "proved",
+      "quote": "A pass that checked nothing is one that left at least one requirement unmet, and every unmet requirement `Unverified`, whatever its verdict line says.",
+      "python": [
+        "logic.workflows.verdict.derive_verdict"
+      ],
+      "proved_by": [
+        "AutoSE.Staged.checked_nothing_from_ledger"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-068.c6",
+      "dr": "DR-068",
+      "kind": "safety",
+      "status": "unmodelled",
+      "quote": "When such a pass wrote `VERDICT: FAIL` with a reason, the pass run again is told that reason along with the requirements it has to check.",
+      "python": [
+        "logic.workflows.staged.StagedWorkflow.stream",
+        "logic.workflows.staged._recheck",
+        "logic.workflows.staged._as_sentence",
+        "logic.workflows.verdict.derive_verdict"
+      ],
+      "proved_by": [],
+      "refuted_by": [],
+      "reason": "Staged.run carries no feedback, so the model cannot follow the reason into the next Validate prompt. Staged.recheck_told_reason proves what _recheck builds; tests/test_staged_workflow.py checks the prompt."
     },
     {
       "id": "DR-069.c1",
@@ -14280,6 +14333,13 @@
       "lean": []
     },
     {
+      "python": "tui.app.abort_note",
+      "status": "mirrored+diff-tested",
+      "lean": [
+        "AutoSE.Outcome.abortNote"
+      ]
+    },
+    {
       "python": "tui.app.print_sessions",
       "status": "untouched",
       "lean": []
@@ -15582,9 +15642,10 @@
       "python": "logic.session.Session._record",
       "lean": [
         "AutoSE.AgentLoop.promote",
+        "AutoSE.AgentLoop.promoteInterrupted",
         "AutoSE.Session.Store.finishTurn"
       ],
-      "status": "mirrored"
+      "status": "mirrored+diff-tested"
     },
     {
       "python": "logic.session.Session._run",
@@ -15764,6 +15825,13 @@
       "lean": [
         "AutoSE.Providers.Config.boundsFromTuning",
         "AutoSE.Session.Limits.boundsFromTuning"
+      ],
+      "status": "mirrored+diff-tested"
+    },
+    {
+      "python": "logic.workflows.staged._recheck",
+      "lean": [
+        "AutoSE.Staged.recheck"
       ],
       "status": "mirrored+diff-tested"
     },

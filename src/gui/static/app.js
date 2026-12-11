@@ -515,6 +515,7 @@ function handleEvent(id, frame) {
     !run &&
     ![
       "session_save_failed",
+      "history_dropped",
       "model_selected",
       "history_cleared",
       "tier_changed",
@@ -781,6 +782,10 @@ function handleEvent(id, frame) {
       break;
     case "session_save_failed":
       toast(`This session could not be saved: ${frame.message}`, "bad");
+      break;
+    case "history_dropped":
+      // DR-004 (#27): a failed summary dropped the oldest exchange.
+      toast(frame.message, "bad");
       break;
     default:
       break;

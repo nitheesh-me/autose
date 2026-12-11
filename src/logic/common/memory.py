@@ -302,6 +302,9 @@ class SessionMemory:
         #: by callers that want to tell the user history was dropped.
         self.dropped = 0
         self.compression_failures = 0
+        #: Why the latest compression failed (the summariser's error), for the
+        #: caller that reports the drop; ``""`` while none has failed.
+        self.last_compression_error = ""
 
     @property
     def exchanges(self) -> tuple[Exchange, ...]:
@@ -316,6 +319,7 @@ class SessionMemory:
         self._summary = ""
         self.dropped = 0
         self.compression_failures = 0
+        self.last_compression_error = ""
 
     def restore(
         self, summary: str, exchanges: Iterable[tuple[str, str]]
@@ -379,11 +383,31 @@ class SessionMemory:
             return
         try:
             summary = self._compress(self._summary, exchange.render())
-        except Exception:  # noqa: BLE001 - a failing summariser must not retry forever
+        except Exception as exc:  # noqa: BLE001 - a failing summariser must not retry forever
             self.compression_failures += 1
             self.dropped += 1
+            self.last_compression_error = _describe(exc)
             return
+        except BaseException as exc:
+            # A second ctrl-c in the summary request (#129), or a run ended by
+            # SIGTERM/SIGHUP (`SystemExit`, DR-062): a failed summary like any
+            # other, so the drop is counted (and reported by `Session._record`),
+            # then the interrupt goes on.
+            self.compression_failures += 1
+            self.dropped += 1
+            self.last_compression_error = (
+                "interrupted" if isinstance(exc, KeyboardInterrupt) else "terminated"
+            )
+            raise
         self._summary = (summary or "").strip()[: self._max_summary_chars]
+
+
+def _describe(exc: BaseException) -> str:
+    """Why a summary failed, in words; never raises, since its `__str__` is arbitrary code."""
+    try:
+        return str(exc) or type(exc).__name__
+    except Exception:  # noqa: BLE001 - see the docstring
+        return type(exc).__name__
 
 
 @dataclass(frozen=True)
