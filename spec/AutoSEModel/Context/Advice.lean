@@ -675,8 +675,8 @@ theorem choices_are_the_powers_of_two (i : MInfo) (m M k : Nat) (hM : i.maximum 
 /-- DR-035, amended for #180: with the floor off (0), the choices start at AutoSE's default
 minimum (`lowest`, 8,192, `MIN_USABLE_CONTEXT_TOKENS`): every one offered is a power of two from
 there, or the window in use. None is noted as below the minimum (too small to work in); a window
-below 8,192 (only the window in use can be) is noted as below the default minimum instead. -/
-@[dr_claim "DR-035.c17"]
+below 8,192 (only the window in use can be) is noted as below the default minimum instead.
+DR-035.c17 is proved over the panel's call in `Facts.floor_off_panel`. -/
 theorem floor_off_choices (i : MInfo) (M t : Nat) (hM : i.maximum = some (M + 1))
     (ht : t < 2 ^ 64) :
     (t ∈ (windowChoices i 0 comfortableTokens (some 8192)).map (·.tokens) ↔

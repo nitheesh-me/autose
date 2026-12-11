@@ -173,6 +173,7 @@ def evalFn (fn : String) (j : Json) : Except String Json := do
         [("module", toJson m), ("names", toJson ns)])),
       ("advise_calls", pairsJson Facts.adviseCalls),
       ("floor_sources", pairsJson Facts.floorSources),
+      ("window_choices_calls", toJson (Facts.windowChoicesCalls.map fun (a, b, c) => #[a, b, c])),
       ("provider_name_comparisons", pairsJson Facts.providerNameComparisons),
       ("serves_readers", toJson Facts.servesReaders),
       ("window_sites", toJson Facts.windowSites),

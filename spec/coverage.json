@@ -4869,7 +4869,7 @@
         "gui.bridge._context_payload"
       ],
       "proved_by": [
-        "AutoSE.Context.Advice.floor_off_choices"
+        "AutoSE.Context.Facts.floor_off_panel"
       ],
       "refuted_by": [],
       "reason": ""

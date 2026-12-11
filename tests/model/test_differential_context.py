@@ -536,7 +536,7 @@ def _functions(tree: ast.Module, module: str):
 
 
 def scan_source() -> dict:
-    window, serves, advise, compares = set(), set(), [], []
+    window, serves, advise, compares, choices = set(), set(), [], [], []
     functions: dict[str, ast.AST] = {}
     for path in sorted(SRC.rglob("*.py")):
         module = ".".join(path.relative_to(SRC).with_suffix("").parts)
@@ -554,6 +554,9 @@ def scan_source() -> dict:
                     if callee == "advise_context":
                         arg = next(k.value for k in node.keywords if k.arg == "min_usable")
                         advise.append([name, ast.unparse(arg)])
+                    if callee == "window_choices":
+                        kw = {k.arg: ast.unparse(k.value) for k in node.keywords}
+                        choices.append([name, kw.get("min_usable", ""), kw.get("lowest", "None")])
                 if isinstance(node, ast.Attribute) and node.attr == "serves_requested_window":
                     serves.add(name)
                 if isinstance(node, ast.Compare):
@@ -573,7 +576,8 @@ def scan_source() -> dict:
             imports.extend({"module": a.name, "names": []} for a in node.names)
     return {"window_sites": sorted(window), "serves_readers": sorted(serves),
             "advise_calls": sorted(advise), "provider_name_comparisons": sorted(compares),
-            "advice_imports": imports, "floor_sources": _floor_sources(advise, functions)}
+            "advice_imports": imports, "floor_sources": _floor_sources(advise, functions),
+            "window_choices_calls": sorted(choices)}
 
 
 def _floor_sources(advise: list, functions: dict) -> list:

@@ -298,8 +298,9 @@ def window_choices(
 
     Every power of two from *lowest* (the floor, *min_usable*, unless given)
     up to the model's maximum, plus the floor itself when it is not one, and
-    the window in use. With the floor off (0), a caller passes AutoSE's
-    default minimum as *lowest*, so the list does not start at one token.
+    the window in use. *lowest* is only for the floor off (*min_usable* 0):
+    the caller passes AutoSE's default minimum, so the list does not start at
+    one token, and a window under it is noted as below that default.
     """
     ceiling = info.max_context_length or _UNKNOWN_MAXIMUM_CAP
     gpu = info.gpu_fraction

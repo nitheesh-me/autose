@@ -2777,7 +2777,8 @@ function openContext() {
   overlays.context.hidden = false;
 }
 
-/* Windows are powers of two and people say "32k", not "32.8k". */
+/* Windows are powers of two and people say "32k", not "32.8k"; a configured
+ * floor that is not one (#180) shows with a decimal, "50.0k". */
 function formatWindow(tokens) {
   const value = Number(tokens || 0);
   if (value >= 1024 && value % 1024 === 0) return `${value / 1024}k`;
