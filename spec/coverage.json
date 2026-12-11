@@ -1,10 +1,10 @@
 {
   "summary": {
-    "claims": 666,
-    "in_scope": 560,
+    "claims": 675,
+    "in_scope": 565,
     "by_status": {
-      "out-of-scope": 106,
-      "proved": 480,
+      "out-of-scope": 110,
+      "proved": 485,
       "refuted": 57,
       "unmodelled": 23
     },
@@ -78,9 +78,9 @@
     ],
     "functions_in_modelled_modules": 618,
     "functions_mirrored": 246,
-    "mirrors_diff_tested": 269,
-    "mirrors_total": 453,
-    "lean_theorems": 531,
+    "mirrors_diff_tested": 271,
+    "mirrors_total": 455,
+    "lean_theorems": 537,
     "sorry_free": true
   },
   "by_dr": {
@@ -201,9 +201,9 @@
       "unmodelled": 1
     },
     "DR-030": {
-      "proved": 16,
+      "proved": 21,
       "unmodelled": 1,
-      "out-of-scope": 2
+      "out-of-scope": 6
     },
     "DR-031": {
       "proved": 12
@@ -3824,17 +3824,15 @@
       "id": "DR-030.c18",
       "dr": "DR-030",
       "kind": "liveness",
-      "status": "proved",
+      "status": "out-of-scope",
       "quote": "A genuinely stuck model — one that returns an empty turn or a malformed ledger forever — now loops until someone stops it, where before it failed on its own.",
       "python": [
         "logic.workflows.staged.StagedWorkflow._run_stage",
         "logic.limits.counted"
       ],
-      "proved_by": [
-        "AutoSE.Pipeline.Runner.malformed_ledger_loops_until_stopped"
-      ],
+      "proved_by": [],
       "refuted_by": [],
-      "reason": ""
+      "reason": "Superseded by the 2026-12-11 amendment (#130): an empty turn or a malformed ledger five times in a row for the same reason now fails the stage (DR-030.c20), and what still loops is a model whose failures keep changing reason (DR-030.c22). The old behaviour is kept as the untagged AutoSE.Pipeline.Runner.malformed_ledger_loops_until_stopped_before and empty_turns_loop_until_stopped_before."
     },
     {
       "id": "DR-030.c19",
@@ -3846,6 +3844,143 @@
       "proved_by": [],
       "refuted_by": [],
       "reason": "Browser-side state in gui/static/app.js (`stopsRequested`, `stopPending`, `requestStop`, `renderCardStop`); tested in node by tests/model/test_findings_dashboard.py (Dashboard-13, fixed by #131)."
+    },
+    {
+      "id": "DR-030.c20",
+      "dr": "DR-030",
+      "kind": "liveness",
+      "status": "proved",
+      "quote": "With `max_format_retries` unset, a stage whose attempt fails for the same reason five times in a row fails as a typed stage failure (DR-009)",
+      "python": [
+        "logic.workflows.staged.StagedWorkflow._run_stage",
+        "logic.workflows.staged.SAME_FAILURE_LIMIT"
+      ],
+      "proved_by": [
+        "AutoSE.Pipeline.Runner.same_failure_stops_from_any_state",
+        "AutoSE.Pipeline.Runner.same_failure_stops_stage"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-030.c21",
+      "dr": "DR-030",
+      "kind": "safety",
+      "status": "proved",
+      "quote": "Two failures have the same reason when the complaint is the same once case is ignored, runs of whitespace count as one space and whitespace at either end is dropped, or when both name the same missing section.",
+      "python": [
+        "logic.workflows.staged._failure_reason"
+      ],
+      "proved_by": [
+        "AutoSE.Pipeline.Runner.same_reason_only_when",
+        "AutoSE.Pipeline.Runner.same_reason_when"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-030.c22",
+      "dr": "DR-030",
+      "kind": "liveness",
+      "status": "proved",
+      "quote": "A model whose failures change reason from one attempt to the next is not stopped: it still loops until someone stops it.",
+      "python": [
+        "logic.workflows.staged.StagedWorkflow._run_stage",
+        "logic.limits.counted"
+      ],
+      "proved_by": [
+        "AutoSE.Pipeline.Runner.changing_refusals_loop_until_stopped"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-030.c23",
+      "dr": "DR-030",
+      "kind": "bound",
+      "status": "out-of-scope",
+      "quote": "Every retry after the first waits one second first",
+      "python": [
+        "logic.workflows.staged._retry_pause",
+        "logic.workflows.staged.RETRY_PAUSE_SECONDS",
+        "logic.workflows.staged.StagedWorkflow._run_stage"
+      ],
+      "proved_by": [],
+      "refuted_by": [],
+      "reason": "Timing: the runner model (runStageFrom) has no clock. The schedule is _retry_pause, mirrored by the untagged AutoSE.Pipeline.Runner.retryPause and pause_after_first_retry with a differential test; that both retry paths take it is tested in tests/test_limits.py (test_a_stage_refused_the_same_way_five_times_in_a_row_fails, test_an_empty_turn_every_time_stops_after_five_and_is_paced, test_the_first_format_retry_is_not_delayed, test_a_configured_retry_cap_applies_exactly_and_alone, test_an_attempt_cut_off_by_a_configured_round_cap_is_not_counted)."
+    },
+    {
+      "id": "DR-030.c24",
+      "dr": "DR-030",
+      "kind": "liveness",
+      "status": "out-of-scope",
+      "quote": "a stop during the wait ends the run without waiting it out",
+      "python": [
+        "logic.workflows.staged._wait"
+      ],
+      "proved_by": [],
+      "refuted_by": [],
+      "reason": "The wait is _wait, short sleeps that read the cancel token, which the model does not have; tests/test_limits.py::test_the_real_pause_is_cut_short_by_a_stop presses Stop 0.2 s into a minute's pause and checks the run ends at once, and test_the_wait_ends_soon_after_a_stop_from_another_thread checks _wait itself. In the model, a stop during the wait is the next attempt's stopBefore."
+    },
+    {
+      "id": "DR-030.c25",
+      "dr": "DR-030",
+      "kind": "bound",
+      "status": "proved",
+      "quote": "A configured `max_format_retries` allows the same number of attempts and gives the same message as before, and the same-reason stop does not apply to it.",
+      "python": [
+        "logic.workflows.staged.StagedWorkflow._run_stage",
+        "logic.workflows.staged.WorkflowBounds.stage_attempts"
+      ],
+      "proved_by": [
+        "AutoSE.Pipeline.Runner.configured_cap_unchanged"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-030.c26",
+      "dr": "DR-030",
+      "kind": "ux",
+      "status": "out-of-scope",
+      "quote": "and the message names the reason",
+      "python": [
+        "logic.workflows.staged.StagedWorkflow._run_stage"
+      ],
+      "proved_by": [],
+      "refuted_by": [],
+      "reason": "Message text; tests/test_limits.py::test_a_stage_refused_the_same_way_five_times_in_a_row_fails checks it quotes the parser's complaint, and test_an_empty_turn_every_time_stops_after_five_and_is_paced that it names the stop reason of an incomplete attempt."
+    },
+    {
+      "id": "DR-030.c27",
+      "dr": "DR-030",
+      "kind": "liveness",
+      "status": "proved",
+      "quote": "An attempt fails when its reply is refused or when it ends incomplete, as an empty turn does.",
+      "python": [
+        "logic.workflows.staged.StagedWorkflow._run_stage"
+      ],
+      "proved_by": [
+        "AutoSE.Pipeline.Runner.same_failure_stops_from_any_state",
+        "AutoSE.Pipeline.Runner.same_failure_stops_stage"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-030.c28",
+      "dr": "DR-030",
+      "kind": "liveness",
+      "status": "proved",
+      "quote": "An attempt cut off by a configured `max_tool_rounds` is not counted, since it may still be making progress, and the count starts again after it.",
+      "python": [
+        "logic.workflows.staged.StagedWorkflow._run_stage"
+      ],
+      "proved_by": [
+        "AutoSE.Pipeline.Runner.round_capped_not_counted"
+      ],
+      "refuted_by": [],
+      "reason": ""
     },
     {
       "id": "DR-031.c1",
@@ -15786,7 +15921,7 @@
     {
       "python": "logic.workflows.staged.StagedWorkflow._repair_format",
       "lean": [
-        "AutoSE.Pipeline.Runner.runStage"
+        "AutoSE.Pipeline.Runner.runStageFrom"
       ],
       "status": "mirrored"
     },
@@ -15801,7 +15936,7 @@
       "python": "logic.workflows.staged.StagedWorkflow._run_stage",
       "lean": [
         "AutoSE.AgentLoop.adoptOutcome",
-        "AutoSE.Pipeline.Runner.runStage",
+        "AutoSE.Pipeline.Runner.runStageFrom",
         "AutoSE.Staged.run"
       ],
       "status": "mirrored"
@@ -15829,9 +15964,23 @@
       "status": "mirrored+diff-tested"
     },
     {
+      "python": "logic.workflows.staged._failure_reason",
+      "lean": [
+        "AutoSE.Pipeline.Runner.failureReason"
+      ],
+      "status": "mirrored+diff-tested"
+    },
+    {
       "python": "logic.workflows.staged._recheck",
       "lean": [
         "AutoSE.Staged.recheck"
+      ],
+      "status": "mirrored+diff-tested"
+    },
+    {
+      "python": "logic.workflows.staged._retry_pause",
+      "lean": [
+        "AutoSE.Pipeline.Runner.retryPause"
       ],
       "status": "mirrored+diff-tested"
     },

@@ -123,7 +123,7 @@ structure RS where
 Execute, whether an accepted write happened. -/
 structure ObsR where
   obs : Obs := {}
-  planAttempts : List AttemptObs := [⟨false, .output ⟨0, some ["R1"], true⟩ none⟩]
+  planAttempts : List AttemptObs := [⟨false, .output ⟨0, some ["R1"], true, 0⟩ none⟩]
   writes : Bool := false
   deriving Repr
 
