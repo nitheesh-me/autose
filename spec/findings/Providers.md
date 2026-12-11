@@ -97,7 +97,7 @@ switching), DR-078, DR-079 and DR-082 (retrying a failed request). Lean is in
 - Code: `src/logic/credentials.py:87`. The check is `ord(char) < 0x21 or ord(char) == 0x7F`, which is ASCII only.
 - Trigger: `validate_api_key("abc def")`, likewise `"abc\x85def"` (NEL: both whitespace and a C1 control) and `"abc def"`.
 - Repro output: `'abc\xa0def' -> 'abc\xa0def'`, `'abc\x85def' -> 'abc\x85def'`, `'abc def' -> 'abc def'`, all accepted and stored.
-- Lean: `AutoSE.Providers.Credentials.nonascii_space_key_accepted`
+- Lean (before the fix): `AutoSE.Providers.Credentials.nonascii_space_key_accepted_before`
 - Test: `test_key_with_unicode_space_is_refused`
 - Severity: low. `http.client` refuses CR/LF in header values, so this does not allow header injection. It does let a pasted key with a non-breaking space be stored; the key then fails at the provider, and a character outside latin-1 makes the request raise `UnicodeEncodeError` (a `ValueError`) while the header is encoded. That escapes the network-error classification in `_post_once`, which the Retry half of this cluster looks at.
 - security: yes (secret and header handling)
@@ -111,7 +111,7 @@ switching), DR-078, DR-079 and DR-082 (retrying a failed request). Lean is in
 - Code: `src/logic/config.py:165` (`if _ENV_API_KEY in os.environ: return config`) and `:329`. A variable that is set but empty counts as supplying a key.
 - Trigger: `provider: ollama-cloud` in the config file, a key stored in Settings, and `AUTOSE_API_KEY=` exported empty (common in `.envrc` templates).
 - Repro output: `AUTOSE_API_KEY='' with stored key: api_key ''`, against `has key True` without the variable. Start-up then refuses with "ollama-cloud needs an API key" although one is stored.
-- Lean: `AutoSE.Providers.Credentials.empty_autose_key_hides_stored`. `startup_key_order` proves that DR-036's order holds whenever the variable is not set to empty.
+- Lean (before the fix): `AutoSE.Providers.Credentials.empty_autose_key_hides_stored_before`, over `startupKeyBefore`.
 - Test: `test_empty_autose_api_key_does_not_hide_stored_key`
 - Severity: low. It fails closed with a confusing message. It may be meant as an explicit "no key" override, but neither DR-036 nor the code says so.
 - security: no (no key goes anywhere it should not)
@@ -124,7 +124,7 @@ switching), DR-078, DR-079 and DR-082 (retrying a failed request). Lean is in
 - Claim: DR-058.c11: "A session on a provider that needs a key, whose key was removed, refuses its next turn with the same "needs an API key" message a switch gives, rather than sending a request that fails with a 401."
 - Code: `src/logic/session.py:1661` (`", or set "`) against `src/logic/connections.py:174` (`" or set "`).
 - Repro output: switch: `ollama-cloud needs an API key. Add one in the dashboard's settings or set OLLAMA_API_KEY.` turn: `ollama-cloud needs an API key. Add one in the dashboard's settings, or set OLLAMA_API_KEY.`
-- Lean: `AutoSE.Providers.Session.turn_message_differs_from_switch`. The refusal itself holds (DR-058.c15, `removed_key_refuses_turn`, and `test_providers_stream_refuses_without_key` shows no request is sent).
+- Lean (before the fix): `AutoSE.Providers.Session.turn_message_differs_from_switch_before`. The refusal itself holds (DR-058.c15, `removed_key_refuses_turn`, and `test_providers_stream_refuses_without_key` shows no request is sent).
 - Test: `test_turn_refusal_says_what_a_switch_says`
 - Severity: low. The text differs by a comma; the behaviour is right. A UI that matches the message would still break.
 - security: no
@@ -132,13 +132,13 @@ switching), DR-078, DR-079 and DR-082 (retrying a failed request). Lean is in
 
 ## Providers-107: removing a stored key that equals `AUTOSE_API_KEY` leaves no key, #49 (fixed)
 
-- Fixed by the PR for #46–#49: `ProviderKey` takes `elsewhere=`, the key from outside the file, from whoever knows where its key came from. `load_config` records the provider that `AUTOSE_API_KEY` or a legacy `inference.api_key` was for (`AutoSEConfig.key_elsewhere_for`, a name) and the legacy key (`legacy_api_key`), and `config.key_from_elsewhere` gives the variable, else the legacy key, for that provider only. A dashboard reload keeps the start-up record. `Session.from_setup`, `Session.use_provider` (back on the start-up provider), the dashboard's default holder and `SessionBridge.delete_key` pass it. A key that differs from what resolves still counts as from elsewhere, as before. The refutation is now the proof `removed_key_falls_back_to_elsewhere` (DR-058.c14): from any start-up (`startupKey`, `startupElsewhere`, `keyFromElsewhere`), once the stored key is removed the holder has `drOrder` without the file, and no other provider gets the key; `removed_key_falls_back_to_given` states it for any holder. The old witness is kept untagged as `removal_loses_env_key_before`, over `PK.initBefore`. The repro now builds the holder as a session does; `test_providers.py` and `test_gui_providers.py` cover a session, a switch back, a legacy key equal to or different from the stored one, the dashboard's default, a reload, and a default moved to another provider (no fallback there).
+- Fixed by the PR for #46–#49: `ProviderKey` takes `elsewhere=`, the key from outside the file, from whoever knows where its key came from. `load_config` records the provider that `AUTOSE_API_KEY` or a legacy `inference.api_key` was for (`AutoSEConfig.key_elsewhere_for`, a name) and the legacy key (`legacy_api_key`), and `config.key_from_elsewhere` gives the variable, else the legacy key, for that provider only. A dashboard reload keeps the start-up record: only the provider that had a key from elsewhere at start-up has one after a reload, and then with the legacy key as the file has it at the reload. `Session.from_setup`, `Session.use_provider` (back on the start-up provider), the dashboard's default holder and `SessionBridge.delete_key` pass it. A key that differs from what resolves still counts as from elsewhere, as before. The refutation is now the proof `removed_key_falls_back_to_elsewhere` (DR-058.c14): from any start-up (`startupKey`, `startupElsewhere`, `keyFromElsewhere`), once the stored key is removed the holder has `drOrder` without the file, and no other provider gets the key; `removed_key_falls_back_to_given` states it for any holder. The old witness is kept untagged as `removal_loses_env_key_before`, over `PK.initBefore`. The repro now builds the holder as a session does; `test_providers.py` and `test_gui_providers.py` cover a session, a switch back, a legacy key equal to or different from the stored one, the dashboard's default, a reload, and a default moved to another provider (no fallback there).
 
 - Claim (added): DR-058.c14: "when the key was removed, to a key that came from elsewhere (`AUTOSE_API_KEY`, a legacy `inference.api_key`), else to none."
 - Code: `src/logic/credentials.py:240`. `_elsewhere` is recorded only when the start-up key differs from what resolves. When `AUTOSE_API_KEY` holds the same key the user also saved, `_elsewhere` is empty, and `:252` falls back to nothing.
 - Trigger: `AUTOSE_API_KEY=K`, and K also saved for `ollama-cloud` in Settings. The user deletes the saved key.
 - Repro output: `changed True key now ''`. The next turn is refused with "needs an API key" while `AUTOSE_API_KEY` is still set.
-- Lean: `AutoSE.Providers.Session.removal_loses_env_key`
+- Lean (before the fix): `AutoSE.Providers.Session.removal_loses_env_key_before`
 - Test: `test_removed_key_falls_back_to_startup_key`
 - Severity: low. It fails closed, and only in that coincidence.
 - security: no
