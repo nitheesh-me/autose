@@ -31,7 +31,7 @@ theorem contentOf_inj {x y : Nat} (h : contentOf x = contentOf y) : x = y := by
 
 open AutoSE.Tools.Slips in
 /-- Execute's accounting before #162: both digests are `None` past the cap. -/
-def execToday : Judge := fun x y _ =>
+def execBefore : Judge := fun x y _ =>
   recorded "ok" (fileDigestBefore (.file (contentOf x) true))
     (fileDigestBefore (.file (contentOf y) true))
 
@@ -56,7 +56,7 @@ def optionB (E : Judge) : Prop := ∀ x y m, E x y m = true
 def optionC (E : Judge) : Prop := ∀ x y m, E x y m = !m
 
 /-- Before #162 Execute's accounting satisfied B. -/
-theorem current_exec_satisfies_B : optionB execToday := by
+theorem before_exec_satisfies_B : optionB execBefore := by
   intro x y m; rfl
 
 /-- Since #162 it satisfies A, as the journal does. -/
@@ -69,12 +69,10 @@ theorem exec_now_satisfies_A : optionA execNow := by
       have := congrArg String.toList e
       simp only [String.toList_append] at this
       exact h (contentOf_inj (String.toList_inj.mp (List.append_cancel_left this)))
-    have hp : AutoSE.Tools.Slips.isPrefixL ['E', 'r', 'r', 'o', 'r', ':'] ['o', 'k'] = false := by
-      decide
     have hb : (some ("print:" ++ contentOf x) != some ("print:" ++ contentOf y)) = true :=
       bne_iff_ne.mpr (fun e => hne (Option.some.inj e))
     have hxy : (x != y) = true := bne_iff_ne.mpr h
-    simp only [AutoSE.Tools.Slips.startsWith, hp, hb, hxy]; rfl
+    simp only [AutoSE.Tools.Slips.startsWith, hb, hxy]; rfl
 
 theorem current_journal_satisfies_A : optionA journalToday := by
   intro x y m
@@ -82,8 +80,8 @@ theorem current_journal_satisfies_A : optionA journalToday := by
   cases h : x == y <;> simp_all
 
 /-- Before #162 the two disagreed on a large file written back unchanged. Untagged "before". -/
-theorem today_disagree_before : execToday 7 7 true ≠ journalToday 7 7 true := by
-  rw [current_exec_satisfies_B, current_journal_satisfies_A]; decide
+theorem today_disagree_before : execBefore 7 7 true ≠ journalToday 7 7 true := by
+  rw [before_exec_satisfies_B, current_journal_satisfies_A]; decide
 
 /-- Since #162 Execute and the journal agree on every write to a file past the cap. -/
 theorem exec_agrees_with_journal (x y : Nat) (m : Bool) :

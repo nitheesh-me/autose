@@ -3,10 +3,11 @@ Decision #176 (https://github.com/nitheesh-me/autose/discussions/176, from #89 a
 pruning count the session files that listing skips?
 
 Since #165, `FileSessionStore._read` skips a file whose name is not the one its record's id
-gives (a copy such as `s1 (copy).json`). `_prune` still keeps the newest `max(1, cap)` files of
-the directory by mtime, skipped or not. So a newer copy takes a session's slot, and the
-session's own file can be removed before `cap` newer sessions exist; the copy then stays,
-unlisted, with a note naming the file to restore.
+gives (a copy such as `s1 (copy).json`). Before #176 `_prune` kept the newest `max(1, cap)` files
+of the directory by mtime, skipped or not. So a newer copy took a session's slot, and the
+session's own file could be removed before `cap` newer sessions existed; the copy then stayed,
+unlisted, with a note naming the file to restore. Decided D: since #176 only names shaped like
+an id are pruned (`now176`, `now_satisfies_D` at the end).
 
 The options are stated over a prune function `P` (cap, files → files kept), with files as the
 Store mirrors see them (`SFile`: name and the id inside) plus an mtime, and with `readFile`
@@ -123,7 +124,7 @@ theorem before_drops_older (fs : List PFile) (a b : PFile) (hb : b ∈ fs) (hne 
   · exact hne (eq_of_length_le_one hlen ha hk)
   · have := hord a ha b hp; simp at this; omega
 
-/-- Today's prune is option A and only removes files, but takes a session early: at a cap of 1
+/-- The prune before #176 is option A and only removes files, but takes a session early: at a cap of 1
 it keeps the newer copy and removes `s1.json`, though no newer session exists. -/
 theorem before_satisfies :
     optionA before176 ∧ onlyRemoves before176 ∧ ¬ keepsYoung before176 := by
@@ -211,7 +212,7 @@ theorem D_on_the_copies :
     session s1 1 ∉ pruneBy idShaped 1 withIdShapedCopy := by
   decide +kernel
 
-/-- Today removes `s1` in both. -/
+/-- Before #176, `s1` was removed in both. -/
 theorem before_on_the_copies :
     session s1 1 ∉ before176 1 withCopy ∧ session s1 1 ∉ before176 1 withBackup :=
   ⟨before_drops_older withCopy _ ⟨⟨s1 ++ " (copy)", s1⟩, 2⟩ (by simp [withCopy]) (by decide)
@@ -244,8 +245,15 @@ theorem now_satisfies_D : optionD now176 := by
 /-- On the copies: the code now keeps `s1` beside `… (copy)` and `backup`, and removes it early
 only beside a copy named like another id, as D does. -/
 theorem now_on_the_copies :
-    session s1 1 ∈ now176 1 withCopy ∧ session s1 1 ∈ now176 1 withBackup := by
-  constructor
+    session s1 1 ∈ now176 1 withCopy ∧ session s1 1 ∈ now176 1 withBackup ∧
+    session s1 1 ∉ now176 1 withIdShapedCopy := by
+  refine ⟨?_, ?_, fun h => ?_⟩
+  rotate_left 2
+  · rcases List.mem_append.mp h with h' | h'
+    · exact before_drops_older (withIdShapedCopy.filter (idShaped ∘ (·.file.name)))
+        (session s1 1) ⟨⟨"20261208-101500-a1b2c4", s1⟩, 2⟩ (by decide +kernel) (by decide)
+        (by decide) h'
+    · revert h'; decide +kernel
   · exact List.mem_append_left _ (by
       have h := (prune_keeps_most_recent (α := PFile) (·.mtime) 1
         (withCopy.filter (idShaped ∘ (·.file.name)))).2.2 (session s1 1)

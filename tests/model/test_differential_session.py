@@ -512,7 +512,8 @@ def test_memory_restore(model, max_summary, max_verbatim, summary, exchanges):
 #: A file's name in `test_prune`: shaped like an id (counted) or not (left alone).
 PRUNE_NAMES = st.sampled_from([
     "20261208-1015{:02d}-a1b2c3", "20261208-1015{:02d}-A1B2C3", "s{:02d}",
-    "20261208-1015{:02d}-a1b2c3 (copy)", "2026120-1015{:02d}-a1b2c3"])
+    "20261208-1015{:02d}-a1b2c3 (copy)", "2026120-1015{:02d}-a1b2c3",
+    "20261208-1015{:02d}-a1b2g3", "20261208_1015{:02d}-a1b2c3", "20261208-1015{:02d}-a1b2c3d"])
 
 
 @mirrors("logic.persistence.FileSessionStore._prune")
