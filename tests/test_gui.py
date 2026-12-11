@@ -1781,7 +1781,9 @@ vm.runInContext(`
 let state = { ready: true, running: false, focus: "s-1", open: [{ session_id: "s-1", title: "One" }], tiers: [], history: [] };
 let approvals = [];
 let stored = [];
-const stopPending = () => Boolean(state.stopping);
+// The sessions app.js would call stopping (its stopPending), by id.
+const pendingStops = new Set();
+const stopPending = (id) => pendingStops.has(id);
 let inspectorTab = "requirements";
 const approvalCards = new Map();
 const overlays = { palette: el("palette-overlay"), files: el("files-overlay") };
@@ -1947,6 +1949,29 @@ out.ran = [row().label, row().hint];
     assert out["first"] == ["Approve the plan and start", "nothing has changed yet"]
     assert out["again"] == ["Approve the plan and go on", "1 file already changed"]
     assert out["ran"] == ["Approve the plan and go on", "Execute already ran"]
+
+
+def test_the_menu_s_stop_is_the_focused_session_s_own():
+    """DR-030 (#131): "Stop the current run" is unavailable only while *this* session stops."""
+    out = _run_palette(
+        r"""
+const row = () => paletteView.shown.find((item) => item.id === "run:stop");
+state.running = true;
+openPalette();
+out.idle = row().unavailable;
+closePalette();
+pendingStops.add("s-2");
+openPalette();
+out.other = row().unavailable;
+closePalette();
+pendingStops.add("s-1");
+openPalette();
+out.own = row().unavailable;
+"""
+    )
+    assert out["idle"] == ""
+    assert out["other"] == ""
+    assert out["own"] == "stopping already"
 
 
 @pytest.mark.parametrize(
