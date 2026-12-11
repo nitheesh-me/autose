@@ -716,9 +716,123 @@ def test_a_legacy_config_key_still_says_config(tmp_path, world, monkeypatch):
 
 
 def test_a_saved_key_still_says_stored(tmp_path, world, monkeypatch):
-    """#158 leaves a saved key's label alone, whatever else is set."""
+    """A saved key with nothing overriding it is labelled `stored`, as before (#158, #183)."""
+    row = _key_row(tmp_path, monkeypatch, stored=_KEY)
+    assert (row["masked_key"], row["key_source"], row["saved_key"]) == ("••••wxyz", "stored", "")
+
+
+def test_the_card_shows_autose_api_key_over_a_saved_key(tmp_path, world, monkeypatch):
+    """#183 (option 2 of #185): start-up uses `AUTOSE_API_KEY` (DR-036.c5), so the card shows
+    it, labelled `environment`, and the overridden saved key's tail beside it."""
     row = _key_row(tmp_path, monkeypatch, env="sk-test-000-env-abcd", stored=_KEY)
-    assert row["key_source"] == "stored"
+    assert (row["masked_key"], row["key_source"], row["saved_key"]) == (
+        "••••abcd", "environment", "••••wxyz")
+    assert _KEY not in json.dumps(row) and "sk-test-000-env-abcd" not in json.dumps(row)
+
+
+def test_the_same_key_saved_and_in_the_variable_is_still_removable(tmp_path, world, monkeypatch):
+    """#183: the variable's key is shown; the saved copy is still listed, so Remove stays."""
+    row = _key_row(tmp_path, monkeypatch, env=_KEY, stored=_KEY)
+    assert (row["masked_key"], row["key_source"], row["saved_key"], row["saved_is_shown"]) == (
+        "••••wxyz", "environment", "••••wxyz", True)
+
+
+def test_a_different_saved_key_with_the_same_tail_is_not_called_the_same(
+    tmp_path, world, monkeypatch
+):
+    """Review of #186: whether the saved key is the one shown is decided on the keys, not on
+    their masked tails."""
+    row = _key_row(tmp_path, monkeypatch, env="sk-test-000-env-wxyz", stored=_KEY)
+    assert (row["masked_key"], row["saved_key"], row["saved_is_shown"]) == (
+        "••••wxyz", "••••wxyz", False)
+
+
+def test_a_key_edited_in_the_file_is_shown_at_once(tmp_path, world, monkeypatch):
+    """Review of #186 (DR-058): a key written to the file outside the dashboard is the key in
+    use from now on, and the card shows it without waiting for a turn."""
+    monkeypatch.delenv("AUTOSE_API_KEY", raising=False)
+    monkeypatch.delenv("OLLAMA_API_KEY", raising=False)
+    CredentialStore().save("ollama-cloud", _KEY)
+    path = tmp_path / "c.yaml"
+    path.write_text("inference:\n  provider: ollama-cloud\n  model: gpt-oss:120b\n")
+    bridge = SessionBridge(load_config(path, workspace_root=tmp_path), default_tier="spark")
+    CredentialStore().save("ollama-cloud", "sk-test-000-other-qrst")  # a second dashboard
+    row = _cloud_row(bridge.providers())
+    assert (row["masked_key"], row["key_source"], row["saved_key"]) == ("••••qrst", "stored", "")
+
+
+def _overridden_bridge(tmp_path, monkeypatch) -> SessionBridge:
+    monkeypatch.setenv("AUTOSE_API_KEY", "sk-test-000-env-abcd")
+    monkeypatch.delenv("OLLAMA_API_KEY", raising=False)
+    CredentialStore().save("ollama-cloud", _KEY)
+    path = tmp_path / "c.yaml"
+    path.write_text("inference:\n  provider: ollama-cloud\n  model: gpt-oss:120b\n")
+    return SessionBridge(load_config(path, workspace_root=tmp_path), default_tier="spark")
+
+
+def _cloud_row(payload: dict) -> dict:
+    return next(row for row in payload["providers"] if row["provider"] == "ollama-cloud")
+
+
+def test_removing_the_overridden_saved_key_changes_only_the_file(tmp_path, world, monkeypatch):
+    """#183: Remove beside the overridden saved key does what it did: the entry goes, and the
+    default keeps the variable's key, so the card shows no saved key any more."""
+    bridge = _overridden_bridge(tmp_path, monkeypatch)
+    row = _cloud_row(bridge.delete_key("ollama-cloud"))
+    assert (row["masked_key"], row["key_source"], row["saved_key"]) == (
+        "••••abcd", "environment", "")
+    assert CredentialStore().stored("ollama-cloud") == ""
+    assert bridge._setup.inference.api_key == "sk-test-000-env-abcd"
+
+
+def test_a_key_saved_after_start_up_is_the_key_in_use(tmp_path, world, monkeypatch):
+    """#183: a key saved from the dashboard replaces the variable's for the default (DR-058),
+    so the card shows it as `stored`, with no overridden line."""
+    bridge = _overridden_bridge(tmp_path, monkeypatch)
+    row = _cloud_row(bridge.save_key("ollama-cloud", _ROTATED))
+    assert (row["masked_key"], row["key_source"], row["saved_key"]) == (
+        "••••" + _ROTATED[-4:], "stored", "")
+    assert bridge._setup.inference.api_key == _ROTATED
+
+
+_CARD = r"""
+const vm = require("vm");
+const [source, connection] = JSON.parse(require("fs").readFileSync(0, "utf8"));
+const context = { escapeHtml: (v) => String(v).replace(/&/g, "&amp;").replace(/</g, "&lt;") };
+vm.createContext(context);
+vm.runInContext(source, context);
+process.stdout.write(vm.runInContext("providerCardMarkup", context)(connection, null));
+"""
+
+
+def test_the_card_offers_remove_beside_an_overridden_saved_key():
+    """#183 in the page: the chip shows the key in use, a line names the saved key, and Remove
+    sits beside that line."""
+    import shutil
+    import subprocess
+
+    from gui.server import STATIC_ROOT
+
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("node is not installed")
+    connection = {"provider": "vllm", "description": "", "is_local": True,
+                  "requires_api_key": False, "has_key": True, "masked_key": "••••abcd",
+                  "key_source": "environment", "saved_key": "••••wxyz", "saved_is_shown": False,
+                  "base_url": "http://h:1/v1",
+                  "reachable": True, "usable": True, "error": "", "models": []}
+    result = subprocess.run(
+        [node, "-e", _CARD],
+        input=json.dumps([(STATIC_ROOT / "settings.js").read_text(encoding="utf-8"), connection]),
+        capture_output=True, text=True, encoding="utf-8", timeout=30, check=False,
+    )
+    assert result.returncode == 0, result.stderr
+    html = result.stdout
+    assert "key ••••abcd · from environment" in html
+    line = html.split('class="provider-saved-key"', 1)[1]
+    assert "A saved key ••••wxyz is not in use: AUTOSE_API_KEY overrides it." in line
+    assert 'data-provider-action="delete_key"' in line.split("</div>", 1)[0]
+    assert html.count('data-provider-action="delete_key"') == 1
 
 
 def test_a_bad_hand_edited_key_refuses_only_its_own_sessions_turns(world):

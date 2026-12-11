@@ -1780,6 +1780,9 @@ class SessionBridge:
         holds up a running session's frames. Keys appear only masked.
         """
         with self._lock:
+            # A key edited in the file, or saved by another dashboard, is the
+            # default's from now on (DR-058): read it before showing it (#183).
+            self._pick_up_keys()
             configured = self._config.inference
             urls = {configured.provider: configured.base_url}
             # A session using a provider at a non-default address is the
@@ -1793,6 +1796,9 @@ class SessionBridge:
             from_environment = (
                 self._config.key_from_environment
                 and configured.provider.lower() == self._config.key_elsewhere_for
+                # A key saved from the dashboard since start-up replaces it
+                # (DR-058): then the key in use is the saved one (#183).
+                and configured.api_key == key_from_elsewhere(self._config, configured.provider)
             )
             sources = {configured.provider: "environment" if from_environment else "config"}
             default = self._default_payload()
