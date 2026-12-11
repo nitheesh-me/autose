@@ -78,8 +78,8 @@
     ],
     "functions_in_modelled_modules": 618,
     "functions_mirrored": 246,
-    "mirrors_diff_tested": 278,
-    "mirrors_total": 462,
+    "mirrors_diff_tested": 279,
+    "mirrors_total": 463,
     "lean_theorems": 537,
     "sorry_free": true
   },
@@ -15997,6 +15997,13 @@
       "python": "logic.workflows.staged._is_change_verb",
       "lean": [
         "AutoSE.Tools.Slips.isVerb"
+      ],
+      "status": "mirrored+diff-tested"
+    },
+    {
+      "python": "logic.workflows.staged._is_mark",
+      "lean": [
+        "AutoSE.Tools.Slips.isMark"
       ],
       "status": "mirrored+diff-tested"
     },

@@ -59,7 +59,9 @@ def test_do_not_make_any_changes_is_a_request(first, neg, verb, det, noun, to, e
 @settings(max_examples=200, deadline=None)
 @given(st.sampled_from(FIRST),
        st.sampled_from(["No changes", "Make no changes", "no file changes", "Just explain, no changes",
-                        "explain it but make no changes", "please, no changes"]),
+                        "explain it but make no changes", "please, no changes", "**No changes**",
+                        "* No changes", "`no changes`", "\"No changes\"", "… no changes",
+                        "> no changes", "\U0001f64f no changes"]),
        st.sampled_from(["", ".", " please", " to the code.", ", just tell me"]))
 def test_no_changes_as_a_request(first, phrase, end):
     assert asks_for_no_changes(f"{first}{phrase}{end}")

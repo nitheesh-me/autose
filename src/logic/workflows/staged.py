@@ -279,8 +279,6 @@ _CHANGE_NOUNS = ("change", "changes", "edit", "edits", "modification", "modifica
 #: when ("don't change any files and just explain", "... at all", "... until I
 #: approve", "... for now").
 _NOT_ENDS = ("/", "'")
-#: Where "no changes" can start a request (see `_LEADS_IN`).
-_CLAUSE_MARKS = (".", ",", ";", ":", "!", "?", "(", ")", "[", "]", "\n", "\u2014", "\u2013", "-")
 _GOES_ON = ("and", "or", "so", "then", "just", "only", "please", "thanks", "thank", "at",
             "whatsoever", "yet", "now", "either", "i", "we", "you", "until", "till", "unless",
             "before", "again", "whatever", "here", "right", "this", "as")
@@ -301,13 +299,18 @@ def _is_word(word: str) -> bool:
     return word[0].isalnum() or word[0] == "_"
 
 
+def _is_mark(word: str) -> bool:
+    """A mark that ends a clause, and after which a request can start."""
+    return not _is_word(word) and word not in _NOT_ENDS
+
+
 def _ends(words: list[str], i: int) -> bool:
     if i == len(words):
         return True
     word = words[i]
     if word == "\n":
         return i + 1 == len(words) or words[i + 1] not in _NARROWERS
-    return ((not _is_word(word) and word not in _NOT_ENDS) or word in _GOES_ON
+    return (_is_mark(word) or word in _GOES_ON
             or (word == "for" and words[i + 1:i + 2] == ["now"]))
 
 
@@ -353,8 +356,7 @@ def _asks_at(words: list[str], i: int) -> bool:
                 k = _skip(words, k + 1)
             if k < len(words) and words[k] in _CHANGE_NOUNS and _changes_end(words, k + 1):
                 return True  # "do not make any changes"
-    if words[i] == "no" and (i == 0 or words[i - 1] in _CLAUSE_MARKS
-                             or words[i - 1] in _LEADS_IN):
+    if words[i] == "no" and (i == 0 or _is_mark(words[i - 1]) or words[i - 1] in _LEADS_IN):
         k = _skip(words, i + 1)
         if k < len(words) and words[k] == "file":
             k = _skip(words, k + 1)

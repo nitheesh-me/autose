@@ -257,6 +257,7 @@ PHRASES = ["do not change any files", "don't modify the code", "never touch anyt
 @mirrors("logic.workflows.staged._is_change_verb")
 @mirrors("logic.workflows.staged._skip")
 @mirrors("logic.workflows.staged._is_word")
+@mirrors("logic.workflows.staged._is_mark")
 @SETTINGS
 @given(words=st.lists(st.sampled_from(VOCAB + PHRASES), max_size=8).map(
     lambda parts: [w for p in parts for w in p.split(" ")]))
@@ -426,11 +427,14 @@ def test_fact_table(model):
     for key, table in (("negations", staged._NEGATIONS), ("verb_stems", staged._CHANGE_VERBS),
                        ("make_verbs", staged._MAKE_VERBS), ("determiners", staged._DETERMINERS),
                        ("objects", staged._OBJECTS), ("change_nouns", staged._CHANGE_NOUNS),
-                       ("clause_marks", staged._CLAUSE_MARKS), ("goes_on", staged._GOES_ON),
+                       ("goes_on", staged._GOES_ON),
                        ("leads_in", staged._LEADS_IN)):
         assert facts[key] == list(table), key
     assert facts["narrowers"] == list(staged._NARROWERS)
     assert facts["not_ends"] == list(staged._NOT_ENDS)
-    # Every clause mark is a word of its own to `_words`.
-    for mark in staged._CLAUSE_MARKS:
+    # A mark is a word of its own to `_words`, and `_is_mark` says so.
+    for mark in (".", ",", "*", "`", '"', "…", "(", "-", "—", ">", "\U0001f64f"):
         assert staged._words(f"x {mark} y") == ["x", mark, "y"], mark
+        assert staged._is_mark(mark), mark
+    assert staged._words("x \n\n y") == ["x", "\n", "y"] and staged._is_mark("\n")
+    assert not any(map(staged._is_mark, ("/", "'", "no", "_x", "é")))

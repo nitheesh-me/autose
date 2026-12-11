@@ -188,8 +188,6 @@ def determiners : List String := ["any", "the", "my", "a"]
 def objects : List String := ["file", "files", "code", "anything"]
 def changeNouns : List String :=
   ["change", "changes", "edit", "edits", "modification", "modifications"]
-def clauseMarks : List String :=
-  [".", ",", ";", ":", "!", "?", "(", ")", "[", "]", "\n", "—", "–", "-"]
 def goesOn : List String :=
   ["and", "or", "so", "then", "just", "only", "please", "thanks", "thank", "at", "whatsoever",
    "yet", "now", "either", "i", "we", "you", "until", "till", "unless", "before", "again",
@@ -231,6 +229,10 @@ def isWordToken (w : String) : Bool :=
   | c :: _ => isWordChar c
   | [] => false
 
+/-- `_is_mark`: a token that is not a word, other than `/` and `'`. -/
+@[py_mirror "logic.workflows.staged._is_mark"]
+def isMark (w : String) : Bool := !(isWordToken w) && !(notEnds.contains w)
+
 /-- `_ends`: the clause ends here, or the next word starts another one. A line break ends it
 unless the next line goes on with one of `narrowers`. -/
 @[py_mirror "logic.workflows.staged._ends"]
@@ -241,7 +243,7 @@ def ends : List String → Bool
       match dropBreaks rest with
       | x :: _ => !(narrowers.contains x)
       | [] => true
-    else (!(isWordToken w) && !(notEnds.contains w)) || goesOn.contains w ||
+    else isMark w || goesOn.contains w ||
       (w == "for" && rest.head? == some "now")
 
 def objectThenEnd : List String → Bool
@@ -283,7 +285,7 @@ def negatedAt (ws : List String) : Bool :=
 /-- Whether "no changes" can start a request after `prev` (`none`: the start of the text). -/
 def leadIn : Option String → Bool
   | none => true
-  | some p => clauseMarks.contains p || leadsIn.contains p
+  | some p => isMark p || leadsIn.contains p
 
 def noChangesAt (prev : Option String) : List String → Bool
   | w :: rest =>
@@ -691,7 +693,7 @@ theorem narrow_changes_not_matched (n : List String) (v : String) (d : List Stri
 /-- "no changes" after a word that cannot lead into a request ("with no changes", "there are
 no changes") is not one. -/
 theorem mention_not_matched (p : String) (ws : List String)
-    (hp : clauseMarks.contains p = false) (hl : leadsIn.contains p = false) :
+    (hp : isMark p = false) (hl : leadsIn.contains p = false) :
     noChangesAt (some p) ws = false := by
   cases ws with
   | nil => rfl
@@ -707,7 +709,7 @@ theorem narrower_request_keeps_nudge :
       ends (w :: rest) = false → negatedAt (n ++ v :: d ++ o :: w :: rest) = false) ∧
     (∀ n v d c tail, n ∈ negPrefixes → v ≠ "\n" → d ∈ detSlots → c ∈ changeNouns →
       changesEnd tail = false → negatedAt (n ++ v :: d ++ c :: tail) = false) ∧
-    (∀ p ws, clauseMarks.contains p = false → leadsIn.contains p = false →
+    (∀ p ws, isMark p = false → leadsIn.contains p = false →
       noChangesAt (some p) ws = false) ∧
     asksNoChanges ["fix", "the", "off-by-one", "in", "pager", ".", "py", ".", "don't", "change",
       "the", "code", "style", "."] = false ∧
