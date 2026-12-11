@@ -15,18 +15,19 @@ import threading
 
 import pytest
 
+from logic.common.approval import ApprovalRequest
 from logic.common.events import Event
 from logic.inference.registry import Provider, register_provider
 from tests.support.fakes import ScriptedChatModel, answer, calls, tool_call
 
 gui = pytest.importorskip("gui", reason="the GUI adapter is a Pro-edition build")
 
-from gui.bridge import BridgeError, SessionBridge  # noqa: E402
+from gui.bridge import BridgeError, SessionBridge, _Live  # noqa: E402
 from gui.server import STATIC_ROOT, Dashboard, DashboardHandler  # noqa: E402
 from tests.test_gui import _MODEL, _config, _drain, _Gated, _run_palette  # noqa: E402
 
 #: Where each finding is reported (an issue, or a private security advisory).
-REPORTS = {2: 'nitheesh-me/autose#31', 3: 'nitheesh-me/autose#32', 5: 'nitheesh-me/autose#33', 6: 'nitheesh-me/autose#34', 7: 'nitheesh-me/autose#60', 8: 'nitheesh-me/autose#103', 9: 'nitheesh-me/autose#104', 10: 'nitheesh-me/autose#105', 11: 'nitheesh-me/autose#106', 12: 'nitheesh-me/autose#115', 13: 'nitheesh-me/autose#131', 14: 'nitheesh-me/autose#157', 15: 'nitheesh-me/autose#158', 16: 'nitheesh-me/autose#172', 17: 'nitheesh-me/autose#181', 18: 'nitheesh-me/autose#182', 19: 'nitheesh-me/autose#183', 20: 'nitheesh-me/autose#199'}
+REPORTS = {1: 'GHSA-h38m-xqhp-7jx9', 2: 'nitheesh-me/autose#31', 3: 'nitheesh-me/autose#32', 4: 'GHSA-v5qj-6p4g-8jr9', 5: 'nitheesh-me/autose#33', 6: 'nitheesh-me/autose#34', 7: 'nitheesh-me/autose#60', 8: 'nitheesh-me/autose#103', 9: 'nitheesh-me/autose#104', 10: 'nitheesh-me/autose#105', 11: 'nitheesh-me/autose#106', 12: 'nitheesh-me/autose#115', 13: 'nitheesh-me/autose#131', 14: 'nitheesh-me/autose#157', 15: 'nitheesh-me/autose#158', 16: 'nitheesh-me/autose#172', 17: 'nitheesh-me/autose#181', 18: 'nitheesh-me/autose#182', 19: 'nitheesh-me/autose#183', 20: 'nitheesh-me/autose#199'}
 
 
 def finding(n: int):
@@ -83,6 +84,19 @@ def _authorized(headers: dict[str, str], query: dict[str, list[str]]) -> tuple[b
     return handler._authorized(query), sent
 
 
+@finding(1)
+def test_a_cross_origin_origin_is_refused():
+    """DR-029.c5 — `AutoSE.Dashboard.Server.other_port_origin_passes`.
+
+    A page served by another program on this machine (`http://localhost:3000`) is another origin
+    than the dashboard on port 8765; its `Origin` should be refused before the token is looked at.
+    """
+    ok, sent = _authorized(
+        {"Host": "localhost:8765", "Origin": "http://localhost:3000"}, {"token": ["t0k"]}
+    )
+    assert not ok and sent == [403]
+
+
 def test_a_running_session_s_tier_cannot_be_changed(scripted, tmp_path):
     """DR-031.c5, fixed by nitheesh-me/autose#31 — `AutoSE.Dashboard.Desk.busy_session_refuses_changes`."""
     gate = threading.Event()
@@ -113,6 +127,22 @@ def test_workflow_started_survives_a_full_timeline(scripted, tmp_path):
     for kind in events:
         bridge._on_event(live, Event(type=kind, message="", data={}))
     assert "workflow_started" in [entry["event"] for entry in live.timeline]
+
+
+@finding(4)
+def test_an_unattended_run_never_runs_a_gated_call_without_yes(scripted, tmp_path):
+    """DR-047.c13 — `AutoSE.Dashboard.Queue.unattended_own_rule_allows`.
+
+    A rule added to the session a schedule opened lets its `run_command` through, though the
+    dashboard was not started with `--yes` and nobody answered the call.
+    """
+    bridge = _bridge(scripted, tmp_path)
+    live = next(iter(bridge._open.values()))
+    assert isinstance(live, _Live)
+    live.unattended = True
+    bridge.add_allowance("run_command", "pytest", session_id=live.id)
+    decision = bridge._ask(live, ApprovalRequest("run_command", {"command": "pytest -q"}))
+    assert decision.approved is False
 
 
 def test_an_unreadable_automation_file_is_never_lost(tmp_path):

@@ -76,6 +76,14 @@ def taskkill : String := "logic.common.processes.BackgroundProcess._signal_windo
 
 /-! ## Claims -/
 
+/-- DR-073 says every child gets the stripped environment, at every site with no exceptions
+but `taskkill`. `gui.cli.serve` opens the dashboard with `webbrowser.open`, which starts the
+browser (or `$BROWSER`) with AutoSE's whole environment, `AUTOSE_API_KEY` included. -/
+@[dr_refutes "DR-073.c1" "DR-073.c3" "GHSA-h38m-xqhp-7jx9"]
+theorem browser_inherits :
+    ∃ s ∈ sites, s.function ≠ taskkill ∧ s.env = .inherited := by
+  exact ⟨⟨"gui.cli.serve", "webbrowser.open", .inherited⟩, by decide, by decide, rfl⟩
+
 theorem mem_setKey {e : Env} {k v : String} {kv : String × String} (h : kv ∈ setKey e k v) :
     kv ∈ e ∨ kv = (k, v) := by
   unfold setKey at h

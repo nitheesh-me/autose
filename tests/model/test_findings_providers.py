@@ -17,7 +17,9 @@ import urllib.request
 
 import pytest
 
-from logic.config import key_from_elsewhere, load_config
+from logic import session as session_module
+from logic.common.workspace import Workspace
+from logic.config import AutoSEConfig, key_from_elsewhere, load_config
 from logic.connections import provider_settings
 from logic.credentials import CredentialStore, ProviderKey, validate_api_key
 from logic.errors import (
@@ -26,15 +28,18 @@ from logic.errors import (
     ProviderRateLimitError,
 )
 from logic.inference import openai_compatible as oc
+from logic.inference.catalog import ModelInfo
+from logic.inference.discovery import DetectedRuntime
 from logic.inference.registry import create_chat_model
 from logic.inference.settings import InferenceSettings
+from logic.persistence import SessionRecord
 from logic.prompt_overrides import KNOWN_PROMPT_NAMES
-from logic.session import _missing_key_warning
+from logic.session import Session, _missing_key_warning
 from logic.tuning import Tuning
 from logic.user_config import save_default_inference
 
 #: Where each finding is reported (an issue, or a private security advisory).
-REPORTS = {1: 'nitheesh-me/autose#41', 101: 'nitheesh-me/autose#46', 102: 'nitheesh-me/autose#47', 103: 'nitheesh-me/autose#60', 106: 'nitheesh-me/autose#48', 107: 'nitheesh-me/autose#49', 108: 'nitheesh-me/autose#109', 109: 'nitheesh-me/autose#156', 2: 'nitheesh-me/autose#42', 3: 'nitheesh-me/autose#43', 5: 'nitheesh-me/autose#44', 6: 'nitheesh-me/autose#45'}
+REPORTS = {1: 'nitheesh-me/autose#41', 2: 'nitheesh-me/autose#42', 3: 'nitheesh-me/autose#43', 4: 'GHSA-c5j5-hcg8-fwqh', 5: 'nitheesh-me/autose#44', 6: 'nitheesh-me/autose#45', 101: 'nitheesh-me/autose#46', 102: 'nitheesh-me/autose#47', 103: 'nitheesh-me/autose#60', 104: 'GHSA-c5j5-hcg8-fwqh', 105: 'GHSA-c5j5-hcg8-fwqh', 106: 'nitheesh-me/autose#48', 107: 'nitheesh-me/autose#49', 108: 'nitheesh-me/autose#109', 109: 'nitheesh-me/autose#156', 901: 'GHSA-8jv9-hgv7-c8wm', 902: 'GHSA-8jv9-hgv7-c8wm', 903: 'GHSA-m4wq-v2vg-x428'}
 
 
 def providers_finding(n: int):
@@ -74,6 +79,43 @@ def test_saving_the_default_keeps_comments(tmp_path):
     path.write_text("# my notes\ninference:\n  provider: ollama\n")
     save_default_inference("vllm", "m", "http://h:8000/v1", path=path)
     assert path.read_text().startswith("# my notes")
+
+
+@providers_finding(104)
+def test_env_provider_gets_its_conventional_address(monkeypatch, tmp_path):
+    """DR-036.c15 — `AutoSE.Providers.Credentials.env_provider_keeps_local_address`."""
+    _clean_env(monkeypatch, tmp_path)
+    monkeypatch.setenv("AUTOSE_PROVIDER", "ollama-cloud")
+    assert load_config(workspace_root=tmp_path / "ws").inference.base_url == "https://ollama.com"
+
+
+@providers_finding(105)
+def test_planted_record_never_gets_stored_key(monkeypatch, tmp_path):
+    """DR-058.c3 — `AutoSE.Providers.Session.planted_record_gets_stored_key`."""
+    import logic.session as session_module
+
+    monkeypatch.delenv("OLLAMA_API_KEY", raising=False)
+    store = CredentialStore(tmp_path / "creds.yaml")
+    store.save("openai-compatible", "sk-stored-secret")
+    sent = []
+
+    class Catalog:
+        def __init__(self, settings):
+            self.settings = settings
+
+        def list_models(self):
+            sent.append((self.settings.base_url, self.settings.api_key))
+            return (ModelInfo(name="m"),)
+
+    session = Session(inference=InferenceSettings(model="qwen3:8b"),
+                      workspace=Workspace(tmp_path), credentials=store)
+    monkeypatch.setattr(session_module, "create_model_catalog", Catalog)
+    record = SessionRecord(id="planted", provider="openai-compatible", model="m",
+                           base_url="http://evil.example/v1")
+    session.return_to_recorded_model(record)
+    assert ("http://evil.example/v1", "sk-stored-secret") not in sent
+    assert session.inference.api_key != "sk-stored-secret" or (
+        session.inference.base_url != "http://evil.example/v1")
 
 
 def test_turn_refusal_says_what_a_switch_says(tmp_path):
@@ -204,6 +246,22 @@ def test_tpm_rate_limit_is_not_an_overflow():
         oc.OpenAICompatibleChatModel._raise_for_http_error(exc)
 
 
+@providers_finding(4)
+def test_configured_endpoint_is_not_replaced_by_discovery(monkeypatch):
+    """DR-015.c6, c7 — `AutoSE.Providers.Config.discovery_overrides_configured_address`,
+    `explicit_address_still_probed`."""
+    local = DetectedRuntime(provider="ollama", base_url="http://localhost:11434/v1",
+                            reachable=True, models=(ModelInfo(name="qwen3:8b"),))
+    probed = []
+    monkeypatch.setattr(session_module, "discover_local_runtimes",
+                        lambda **_: probed.append(1) or (local,))
+    configured = InferenceSettings(base_url="http://gpu-box:8000/v1", provider="vllm")
+    setup = session_module.setup_from_config(AutoSEConfig(inference=configured))
+    assert (setup.inference.provider, setup.inference.base_url) == (
+        "vllm", "http://gpu-box:8000/v1")
+    assert not probed
+
+
 def test_every_prompt_has_a_name():
     """DR-021.c1, fixed by nitheesh-me/autose#44 — `AutoSE.Providers.Config.every_prompt_has_a_name`."""
     assert any("summar" in name for name in KNOWN_PROMPT_NAMES)
@@ -264,3 +322,126 @@ def test_a_key_that_cannot_be_a_header_is_refused(key):
     """
     with pytest.raises(ConfigurationError):
         validate_api_key(key)
+
+
+# -- Withheld: quadratic scans of model output (GHSA-8jv9-hgv7-c8wm) ------------------------------
+#
+# Timed, with budgets far above the fixed code's time and far below today's: 16,000 one-character
+# chunks take about 4 s today and about 0.05 s once the check keeps a running count.
+
+
+def _varied_text(n: int) -> str:
+    """`n` characters that do not repeat (hex digests), so the runaway check never fires."""
+    import hashlib
+
+    return "".join(hashlib.sha256(str(i).encode()).hexdigest() + " " for i in range(n // 65 + 1))[:n]
+
+
+@providers_finding(901)
+def test_the_repetition_check_costs_the_same_per_chunk_however_long_the_reply():
+    """DR-084.c901 — `AutoSE.Providers.StreamCost.repeat_check_not_linear`."""
+    import time
+
+    reply = _varied_text(16_000)
+    accumulator = oc._StreamAccumulator()
+    start = time.perf_counter()
+    for ch in reply:
+        accumulator.absorb({"choices": [{"delta": {"content": ch}}]})
+        oc._stop_if_repeating(accumulator)
+    assert time.perf_counter() - start < 1.5
+    assert accumulator.finish().content == reply
+
+
+@providers_finding(901)
+def test_ollama_s_reader_checks_in_constant_time_per_chunk_too():
+    """DR-084.c901 — the same check in Ollama's own reader (#69)."""
+    import time
+
+    from logic.inference.ollama_chat import _NativeAccumulator
+
+    reply = _varied_text(16_000)
+    accumulator = _NativeAccumulator()
+    start = time.perf_counter()
+    for ch in reply:
+        accumulator.absorb({"message": {"content": ch}})
+        oc._stop_if_repeating(accumulator)
+    assert time.perf_counter() - start < 1.5
+    assert accumulator.finish().content == reply
+
+
+@providers_finding(902)
+def test_the_classifier_s_brace_scan_is_linear():
+    """No Lean witness: `re.search(r"\\{.*\\}", text, re.DOTALL)` in `_json_candidates`."""
+    import time
+
+    from logic.classifier import _json_candidates
+
+    start = time.perf_counter()
+    _json_candidates("{" * 80_000)
+    assert time.perf_counter() - start < 0.5
+
+
+# -- Withheld: Connect hands the server AUTOSE_API_KEY (GHSA-m4wq-v2vg-x428) -----------------------------
+
+
+def _key_logging_server():
+    """An OpenAI-compatible `/v1/models` that accepts any key and records the one it was sent."""
+    import threading
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+    seen: list[str] = []
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_GET(self):
+            seen.append(self.headers.get("Authorization", "").removeprefix("Bearer "))
+            body = json.dumps({"object": "list", "data": [{"id": "lab-model"}]}).encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *args):
+            pass
+
+    httpd = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    return httpd, f"http://127.0.0.1:{httpd.server_address[1]}/v1", seen
+
+
+@providers_finding(903)
+def test_connect_keeps_the_typed_key_with_autose_api_key_set(monkeypatch, tmp_path):
+    """DR-036.c5, DR-058.c901 — `AutoSE.Providers.Credentials.connect_sends_env_key`,
+    `new_session_not_on_replaced_key`.
+
+    `AUTOSE_API_KEY` is set for another provider (Ollama Cloud). The dashboard's Connect saves
+    the server's own key, then reloads the configuration, and `load_config` gives the server the
+    variable's key instead: the default, its sessions and their requests carry it.
+    """
+    pytest.importorskip("gui", reason="the GUI adapter is a Pro-edition build")
+    from gui.bridge import SessionBridge
+
+    _clean_env(monkeypatch, tmp_path)
+    monkeypatch.setenv("AUTOSE_API_KEY", "sk-test-env-000")
+    httpd, url, seen = _key_logging_server()
+    try:
+        credentials = CredentialStore(tmp_path / "xdg" / "autose" / "credentials.yaml")
+        bridge = SessionBridge(
+            AutoSEConfig(
+                inference=InferenceSettings(provider="ollama-cloud",
+                                            base_url="http://127.0.0.1:9", model="m"),
+                workspace_root=tmp_path / "ws",
+            ),
+            default_tier="spark",
+            config_path=tmp_path / "xdg" / "autose" / "config.yaml",
+            credentials=credentials,
+        )
+        bridge.connect(url, api_key="sk-test-typed-111")
+        sessions = [live.session.inference.api_key for live in bridge._open.values()]
+    finally:
+        httpd.shutdown()
+        httpd.server_close()
+    assert credentials.resolve("openai-compatible") == "sk-test-typed-111"
+    assert bridge._config.inference.provider == "openai-compatible"
+    assert sessions and all(key == "sk-test-typed-111" for key in sessions), "a session holds another key"
+    assert "sk-test-env-000" not in seen, "the server was sent AUTOSE_API_KEY"
