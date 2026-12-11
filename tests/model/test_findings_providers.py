@@ -315,8 +315,9 @@ def test_stream_false_sends_one_non_streaming_request(monkeypatch, provider):
 
 # -- Withheld: quadratic scans of model output (GHSA-8jv9-hgv7-c8wm) ------------------------------
 #
-# Timed, with budgets far above the fixed code's time and far below today's: 16,000 one-character
-# chunks take about 4 s today and about 0.05 s once the check keeps a running count.
+# Timed, with budgets far above the fixed code's time and far below the old code's: 16,000
+# one-character chunks took about 4 s, and take about 0.05 s now that the check keeps a running
+# count. Kept as regression tests; `tests/test_stream_check_cost.py` has the rest.
 
 
 def _varied_text(n: int) -> str:
@@ -326,9 +327,8 @@ def _varied_text(n: int) -> str:
     return "".join(hashlib.sha256(str(i).encode()).hexdigest() + " " for i in range(n // 65 + 1))[:n]
 
 
-@providers_finding(901)
 def test_the_repetition_check_costs_the_same_per_chunk_however_long_the_reply():
-    """DR-084.c901 — `AutoSE.Providers.StreamCost.repeat_check_not_linear`."""
+    """DR-084.c901, fixed (GHSA-8jv9-hgv7-c8wm) — `AutoSE.Providers.StreamCost.repeat_check_linear`."""
     import time
 
     reply = _varied_text(16_000)
@@ -341,9 +341,8 @@ def test_the_repetition_check_costs_the_same_per_chunk_however_long_the_reply():
     assert accumulator.finish().content == reply
 
 
-@providers_finding(901)
 def test_ollama_s_reader_checks_in_constant_time_per_chunk_too():
-    """DR-084.c901 — the same check in Ollama's own reader (#69)."""
+    """DR-084.c901, fixed (GHSA-8jv9-hgv7-c8wm) — the same check in Ollama's own reader (#69)."""
     import time
 
     from logic.inference.ollama_chat import _NativeAccumulator
@@ -358,9 +357,8 @@ def test_ollama_s_reader_checks_in_constant_time_per_chunk_too():
     assert accumulator.finish().content == reply
 
 
-@providers_finding(902)
 def test_the_classifier_s_brace_scan_is_linear():
-    """No Lean witness: `re.search(r"\\{.*\\}", text, re.DOTALL)` in `_json_candidates`."""
+    """Providers-902, fixed (GHSA-8jv9-hgv7-c8wm): `_json_candidates` finds the braces in one pass."""
     import time
 
     from logic.classifier import _json_candidates
