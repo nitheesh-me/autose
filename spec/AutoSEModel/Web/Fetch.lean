@@ -9,7 +9,8 @@ Abstractions.
 * An address is what `getaddrinfo` returned: whether `ipaddress.ip_address` parses it and, if so,
   whether it `is_global`. `name` only tells witnesses apart.
 * DNS is an oracle indexed by *when* it is asked: `dns t host` is the answer to the `t`-th lookup
-  of the whole fetch (`none` for `gaierror`). A world whose answers do not depend on `t`
+  of the whole fetch (`none` for `gaierror`). The check's lookup and urllib's connect-time lookup
+  are separate calls, so they are separate indices. A world whose answers do not depend on `t`
   is a stable resolver.
 * urllib is an oracle where AutoSE does not decide: `connHost url` is the host `http.client`
   connects to (urllib's `_splithost` + `unquote`, then the port split), `serve addr url` what the

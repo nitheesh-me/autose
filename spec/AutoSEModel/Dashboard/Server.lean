@@ -109,4 +109,14 @@ theorem rebinding_refused :
 def sameOrigin (c : Config) (netloc : String) : Bool :=
   (allowed c).contains (hostname netloc) && netloc == hostname netloc ++ ":" ++ c.port
 
+/-- DR-029: "a cross-origin `Origin` is refused". `_origin_allowed` compares the host name only, so
+a page served by another local program (`http://localhost:3000`) is not refused by it: only the
+token stands between that page and the API. -/
+@[dr_refutes "DR-029.c5" "GHSA-h38m-xqhp-7jx9"]
+theorem other_port_origin_passes :
+    sameOrigin loopback "localhost:3000" = false ∧
+    originAllowed loopback (some "localhost:3000") = true ∧
+    authorize loopback { host := "localhost:8765", origin := some "localhost:3000", token := "t0k" }
+      = .ok := by decide +kernel
+
 end AutoSE.Dashboard.Server
