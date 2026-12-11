@@ -142,7 +142,8 @@ history (`AutoSE.Session.Store.stored_content_capped`) and DR-026.c16
 
 - Claim: DR-030.c7, "The context budget (DR-010/DR-022), tool-output bounding (DR-011),
   session memory (DR-004) and `command_timeout_seconds` are unchanged, and each accepts `-1`
-  for a repo that knows better."
+  for a repo that knows better." (Already refuted by `model_overrides_timeout`; this is a
+  second, independent divergence.)
 - Code (at 54c8e04): `src/logic/common/memory.py:262-263` keeps `-1` as the bound;
   `:311` `while len(self._exchanges) > -1: self._absorb(self._exchanges.pop(0))` pops the list
   empty and then raises `IndexError`; `:304` does the same in `restore`. `:298`/`:348` slice the
@@ -233,6 +234,13 @@ the first and the last two of those). The old witness is
 
 ## Observations without a refuted claim
 
+- `_safe_id` is not injective (`src/logic/persistence.py:669-676`): `"x."`, `"x"` and `"x/"`
+  name one file (`AutoSE.Session.Store.safe_id_not_injective`). Generated ids are already safe,
+  so two sessions never collide, but `SessionBridge.delete_session` (`src/gui/bridge.py:823`)
+  checks the *raw* id against the open sessions: `DELETE` of `<open id>.` passes the "that
+  session is open" guard and unlinks the open session's file (it is written again on its next
+  save). DR-026.c5 (no escape from the directory) holds. Suggested fix: apply `_safe_id` (or
+  `store.resolve`) before the open-session check, or refuse an id that `_safe_id` changes.
 - DR-026's "with a random suffix so two sessions started in the same second cannot overwrite
   each other" is probabilistic (24 random bits); not registered as a claim.
 - `server._turn_of` reads `turn` with `int()`, so `turn=1_0` is run 10 and ` 3 ` is run 3

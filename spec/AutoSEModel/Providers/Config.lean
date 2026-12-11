@@ -183,6 +183,19 @@ from the models the runtime reports", the example config says). -/
 def remoteVllm : Inf := ⟨"vllm", "http://gpu-box:8000/v1", "", ""⟩
 def localOllama : Found := .usable "ollama" "http://localhost:11434/v1" "qwen3:8b"
 
+/-- The discovered runtime replaces the configured provider and address: explicit
+configuration does not override discovery, discovery overrides it. -/
+@[dr_refutes "DR-015.c6" "GHSA-c5j5-hcg8-fwqh"]
+theorem discovery_overrides_configured_address :
+    (setupFromConfig remoteVllm false true localOllama).inf =
+      ⟨"ollama", "http://localhost:11434/v1", "qwen3:8b", ""⟩ := by decide +kernel
+
+/-- …and an explicitly configured address does not bypass probing. -/
+@[dr_refutes "DR-015.c7" "GHSA-c5j5-hcg8-fwqh"]
+theorem explicit_address_still_probed :
+    remoteVllm.baseUrl ≠ conventionalBaseUrl remoteVllm.provider ∧
+    (setupFromConfig remoteVllm false true localOllama).probed = true := by decide +kernel
+
 /-- What a probe's catalog does: list some models, raise an `AutoSEError`, or raise anything
 else. -/
 inductive ProbeOutcome

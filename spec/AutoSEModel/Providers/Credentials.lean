@@ -187,6 +187,13 @@ def startupAddress (fileProvider fileUrl envProvider envUrl : String) : String �
   let provider := if envProvider ≠ "" then envProvider else provider
   (provider, url)
 
+/-- `AUTOSE_PROVIDER=ollama-cloud` alone leaves the local Ollama address: the provider is
+named, its conventional address is not used, and its stored key goes to `localhost:11434`. -/
+@[dr_refutes "DR-036.c15" "GHSA-c5j5-hcg8-fwqh"]
+theorem env_provider_keeps_local_address :
+    startupAddress "" "" "ollama-cloud" "" = ("ollama-cloud", "http://localhost:11434/v1") ∧
+    conventional "ollama-cloud" = "https://ollama.com" := by decide +kernel
+
 /-- In the file it holds: `provider: X` alone gets X's address. -/
 theorem file_provider_gets_address (p : String) (h : conventional p ≠ "") (hp : p ≠ "") :
     startupAddress p "" "" "" = (p, conventional p) := by

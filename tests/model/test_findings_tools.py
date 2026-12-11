@@ -8,6 +8,7 @@ marker is removed. The matching Lean witness is named in each docstring.
 from __future__ import annotations
 
 import ast
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -18,6 +19,7 @@ from logic.common.events import RecordingEventSink
 from logic.common.execution import ToolExecutor
 from logic.common.tool_output import BoundedToolOutput
 from logic.common.tools import catalog_subset
+from logic.common.tools.git import git_diff
 from logic.common.workspace import Workspace
 from logic.inference.types import ToolCall
 from logic.workflows.stages import STAGES
@@ -33,8 +35,7 @@ SRC = Path(__file__).resolve().parents[2] / "src"
 
 
 #: Where each finding is reported (an issue, or a private security advisory).
-REPORTS = {1: 'nitheesh-me/autose#57', 2: 'nitheesh-me/autose#58', 3: 'nitheesh-me/autose#59', 4: 'nitheesh-me/autose#59', 7: 'nitheesh-me/autose#71', 8: 'nitheesh-me/autose#72', 9: 'nitheesh-me/autose#73', 10: 'nitheesh-me/autose#74', 11: 'nitheesh-me/autose#119', 12: 'nitheesh-me/autose#120', 13: 'nitheesh-me/autose#121'}
-# Tools-5 and Tools-6 are reported privately.
+REPORTS = {1: 'nitheesh-me/autose#57', 2: 'nitheesh-me/autose#58', 3: 'nitheesh-me/autose#59', 4: 'nitheesh-me/autose#59', 5: 'GHSA-mxxf-jqv8-5x32', 6: 'GHSA-h38m-xqhp-7jx9', 7: 'nitheesh-me/autose#71', 8: 'nitheesh-me/autose#72', 9: 'nitheesh-me/autose#73', 10: 'nitheesh-me/autose#74', 11: 'nitheesh-me/autose#119', 12: 'nitheesh-me/autose#120', 13: 'nitheesh-me/autose#121'}
 
 
 def finding(n: int):
@@ -98,6 +99,22 @@ def test_plan_stage_is_read_only(tmp_path):
 def test_validate_stage_has_no_write_tool():
     """DR-008.c6 — `AutoSE.Tools.Stages.validate_has_write_file`."""
     assert not STAGES["validate"].can_write
+
+
+@finding(5)
+def test_git_pathspec_cannot_name_a_file_outside_the_workspace(tmp_path):
+    """DR-025.c3 — `AutoSE.Tools.Git.pathspec_magic_escapes`."""
+    repo = tmp_path / "repo"
+    (repo / "ws").mkdir(parents=True)
+    git = ["git", "-c", "user.email=a@b", "-c", "user.name=a"]
+    subprocess.run(["git", "init", "-q"], cwd=repo, check=True)
+    (repo / "secret.txt").write_text("secret\n")
+    (repo / "ws" / "a.txt").write_text("a\n")
+    subprocess.run(["git", "add", "."], cwd=repo, check=True)
+    subprocess.run([*git, "commit", "-qm", "init"], cwd=repo, check=True)
+    (repo / "secret.txt").write_text("changed\n")
+    result = git_diff(":/secret.txt", workspace=Workspace(repo / "ws"))
+    assert "secret" not in result
 
 
 def _unstripped_sites() -> list[str]:
@@ -257,3 +274,9 @@ def test_a_command_refused_by_its_own_checks_does_not_clear_the_failed_write_rec
     agent.run("go")
     runs = sum(1 for e in events.of_type("tool_called") if e.data.get("tool") == "edit_file")
     assert runs == 1
+
+
+@finding(6)
+def test_every_child_gets_the_stripped_environment():
+    """DR-073.c1 / DR-073.c3 — `AutoSE.Tools.Env.browser_inherits`."""
+    assert _unstripped_sites() == []

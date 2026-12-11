@@ -84,4 +84,44 @@ theorem terminal_chain_from_both :
       [⟨"run_command", "pytest"⟩] ⟨"run_command", some "pip install x && pytest", none⟩ none).2.2
       = false := by decide +kernel
 
+/-- G1: an empty line (a bare Enter, or a newline typed ahead before the panel appeared) is a
+yes; the prompt's default is "y". -/
+theorem empty_enter_approves (url : Url) (g : TuiGate) (r : Req) :
+    (decide url g r "").1.approved = true ∧ (decide url g r "  ").1.approved = true := by
+  have e1 : strip ([] : Str) = [] := by decide +kernel
+  have e2 : strip [' ', ' '] = [] := by decide +kernel
+  simp [decide, e1, e2, Decision.allow]
+
+/-! ### ctrl-c while the prompt is up -/
+
+/-- A key the person gives while `Prompt.ask` waits: ctrl-c, or a line ended with Enter. -/
+inductive Key where
+  | ctrlC
+  | line (s : String)
+  deriving DecidableEq, Repr
+
+/-- `Prompt.ask(..., default="y")` inside the app's `stop_on_interrupt` (`tui/app.py`): the
+first ctrl-c only asks the run to stop (the handler returns, the prompt keeps reading); a second
+raises `KeyboardInterrupt` (`none`); an empty line is the default, `"y"`. Returns the stop flag
+once the prompt returns, and the answer. Not tagged: `Session.Limits.presses` mirrors the
+handler. -/
+def promptUnderStop (stopped asked : Bool) : List Key → Bool × Option String
+  | [] => (stopped, none)
+  | .ctrlC :: ks => if asked then (stopped, none) else promptUnderStop true true ks
+  | .line s :: _ => (stopped, some (if String.ofList (strip s.toList) = "" then "y" else s))
+
+/-- ctrl-c at the prompt, then Enter, on `run_command`: `request` read the stop flag (false)
+before it showed the prompt; the prompt returns `"y"` with the stop flag now true. -/
+def ctrlCThenEnter : Bool :=
+  let r : Req := ⟨"run_command", some "touch made.txt", none⟩
+  let (stoppedAfter, ans) := promptUnderStop false false [.ctrlC, .line ""]
+  let (d, _, asked) := request noUrl {} false [] r ans
+  asked && stoppedAfter && d.approved
+
+/-- **Refutes DR-044.c6** ("A run the person asked to stop still refuses every call (DR-030)")
+in the terminal: `request` checks `_stop_requested` only before `Prompt.ask`, so a stop asked
+while the prompt is up, followed by a bare Enter, approves the call, and the executor runs it. -/
+@[dr_refutes "DR-044.c6" "GHSA-j6r3-9hgm-fmq4"]
+theorem ctrl_c_then_enter_runs : ctrlCThenEnter = true := by decide +kernel
+
 end AutoSE.Approval.Tui

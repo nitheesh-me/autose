@@ -49,6 +49,12 @@ theorem safe_id_cannot_escape (s : String) :
     · decide
     · rename_i h; rw [String.toList_ofList]; simpa using h
 
+/-- Not injective: two ids that differ only in a dropped character name one file. A
+dashboard `DELETE` of `<open id>.` passes the "that session is open" check (it compares the
+raw id) and removes the open session's file. -/
+theorem safe_id_not_injective : safeId "20261202-101010-abcdef." = safeId "20261202-101010-abcdef" ∧
+    "20261202-101010-abcdef." ≠ "20261202-101010-abcdef" := by decide +kernel
+
 /-- `%02d`. -/
 def pad2 (n : Nat) : List Char := [Char.ofNat (48 + n / 10 % 10), Char.ofNat (48 + n % 10)]
 
