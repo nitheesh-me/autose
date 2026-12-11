@@ -210,8 +210,8 @@ def _undecodable(text: str) -> str:
     else:
         if end < len(doc):
             start = len(doc) - len(doc[end:].lstrip())
-            where = f" (more text follows it at character {start}: {doc[start : start + 40]!r})"
-            hint = "Send the array alone, with nothing after it."
+            where = f" (at character {start}, after the JSON, comes {doc[start : start + 40]!r})"
+            hint = "Leave out what comes after the JSON."
         else:
             where = ""
             hint = "A quote or backslash inside a string is probably not escaped."

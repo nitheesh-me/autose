@@ -153,7 +153,7 @@ Lean proves DR-085.c13 (`appends_unchecked`); the witness below is kept untagged
 
 **Fixed by nitheesh-me/autose#73.** When `raw_decode` reads a whole value and more text
 follows, `_undecodable` names the character where that text starts and quotes up to 40
-characters of it, and tells the model to send the array alone. Lean proves DR-085.c15
+characters of it, and tells the model to leave that text out. Lean proves DR-085.c15
 (`undecoded_text_located`); the witness below is kept untagged as `trailing_text_unlocated` over
 `locatedBefore`. The record below is as found.
 

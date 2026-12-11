@@ -203,8 +203,8 @@ def test_text_after_the_edits_array_is_located(tmp_path):
     (tmp_path / "x.py").write_text("a = 1\n")
     text = '[{"old_str": "a = 1", "new_str": "a = 2"}] then'
     out = edit_file("x.py", text, workspace=Workspace(tmp_path))
-    assert f"at character {text.index('then')}: 'then'" in out
-    assert "Send the array alone" in out
+    assert f"at character {text.index('then')}, after the JSON, comes 'then'" in out
+    assert "Leave out what comes after the JSON." in out
     assert (tmp_path / "x.py").read_text() == "a = 1\n"
     broken = edit_file("x.py", '[{"old_str": "a\\q"}]', workspace=Workspace(tmp_path))
     assert "at character" in broken and "not escaped" in broken
