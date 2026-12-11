@@ -27,14 +27,14 @@ from. -/
 def payloadFields : List (String × Origin) := [
   ("provider", .notKey), ("description", .notKey), ("is_local", .notKey),
   ("requires_api_key", .notKey), ("has_key", .hasKey), ("masked_key", .masked),
-  ("key_source", .source), ("base_url", .notKey), ("reachable", .notKey), ("usable", .notKey),
+  ("key_source", .source), ("saved_key", .masked), ("base_url", .notKey), ("reachable", .notKey), ("usable", .notKey),
   ("error", .notKey), ("serves_requested_window", .notKey), ("models", .notKey),
   -- `_default_payload`
   ("default.provider", .notKey), ("default.base_url", .notKey), ("default.model", .notKey)]
 
 /-- Fact table: the fields of `KeyView`, the only key-bearing value a `Connection` holds. -/
 @[py_mirror "logic.credentials.KeyView"]
-def keyViewFields : List String := ["has_key", "masked", "source"]
+def keyViewFields : List String := ["has_key", "masked", "source", "saved"]
 
 /-- No payload field carries a key, and the masked one shows at most the last four characters. -/
 @[dr_claim "DR-036.c4"]

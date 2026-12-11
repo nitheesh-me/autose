@@ -66,6 +66,10 @@ class KeyView:
     masked: str = ""
     #: ``"stored"``, ``"environment"``, ``"config"``, or ``""`` for none.
     source: str = ""
+    #: The masked tail of a key saved in the credentials file that is not the
+    #: one shown (``AUTOSE_API_KEY`` overrides it), so it can still be removed;
+    #: ``""`` when there is none (#183).
+    saved: str = ""
 
 
 def mask_key(key: str) -> str:
@@ -177,9 +181,19 @@ class CredentialStore:
     def view(
         self, provider: str, *, configured: str = "", configured_source: str = "config"
     ) -> KeyView:
-        """What a settings page may show. *configured* is a key from config/env,
-        and *configured_source* says which (``"config"`` or ``"environment"``)."""
+        """What a settings page may show. *configured* is the key the
+        configured provider uses now, if any, from config or env, and
+        *configured_source* says which (``"config"`` or ``"environment"``).
+
+        The key shown is the one in use (#183): a configured key from
+        ``AUTOSE_API_KEY``, or one that differs from the saved key, is shown in
+        its place, with the saved key's tail in :attr:`KeyView.saved`.
+        """
         stored = self.stored(provider)
+        if configured and (
+            configured_source == "environment" or (stored and stored != configured)
+        ):
+            return KeyView(True, mask_key(configured), configured_source, mask_key(stored))
         if stored:
             return KeyView(True, mask_key(stored), "stored")
         environment = self.environment(provider)

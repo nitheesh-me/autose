@@ -1793,6 +1793,9 @@ class SessionBridge:
             from_environment = (
                 self._config.key_from_environment
                 and configured.provider.lower() == self._config.key_elsewhere_for
+                # A key saved from the dashboard since start-up replaces it
+                # (DR-058): then the key in use is the saved one (#183).
+                and configured.api_key == key_from_elsewhere(self._config, configured.provider)
             )
             sources = {configured.provider: "environment" if from_environment else "config"}
             default = self._default_payload()

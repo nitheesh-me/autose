@@ -423,7 +423,16 @@ Found while taking the screenshots for #174. No Lean witness: the rail is drawn 
 - **Fix** take `tier` from `frame.current` (or from `tier_changed`) into the rail entry, or send
   the entry with the `busy` frame.
 
-## Dashboard-19: with a saved key and `AUTOSE_API_KEY`, the card shows the key start-up does not use, #183
+## Dashboard-19: with a saved key and `AUTOSE_API_KEY`, the card shows the key start-up does not use, #183 (fixed)
+
+- **Fixed by** the PR for #183, as decided in discussion #185 (option 2): `CredentialStore.view`
+  shows the configured provider's current key when it is `AUTOSE_API_KEY`'s or differs from the
+  saved one, labelled `environment` (or `config`), and puts the saved key's masked tail in
+  `KeyView.saved` (`saved_key` in the payload). The card says "A saved key ••••wxyz is not in use:
+  AUTOSE_API_KEY overrides it." with Remove beside it; Remove does what it did. A key saved from
+  the dashboard afterwards is the key in use and is shown as `stored`. In Lean,
+  `AutoSE.Decisions.D185.today_meets_option2`; the old card is `before`. The repro is kept as a
+  regression test.
 
 Found while fixing #158 (the PR for #156–#158). No Lean witness: the key's source label is not
 modelled.
