@@ -1371,7 +1371,10 @@ class SessionBridge:
             live = self._target(session_id)
             if not live.running:
                 raise BridgeError("nothing is running in this session", status=409)
-        live.session.request_stop("you stopped this run from the dashboard")
+            # Under the lock `submit` clears the stop under, so this stop
+            # reaches the turn that was running when it was checked: never the
+            # next queued turn, started (and cleared) in between (#96).
+            live.session.request_stop("you stopped this run from the dashboard")
         # A call parked on an approval would otherwise hold the turn until the
         # approval timeout: the user has said stop, which is an answer.
         self._deny_pending(live, "the user stopped this run before the call was made")

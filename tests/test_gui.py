@@ -234,6 +234,34 @@ def test_a_stop_before_the_worker_starts_the_turn_stops_it(scripted, tmp_path, m
     assert frame["turn"]["stop_reason"] == "cancelled"
 
 
+def test_a_stop_is_asked_under_the_lock_submit_clears_it_under(scripted, tmp_path):
+    """#96: the running check and the stop happen under one hold of the bridge's lock, the
+    lock `submit` clears the stop under, so a Stop cannot land on a queued turn that started
+    between them."""
+    holding = threading.Event()
+    slow = _Gated([answer("done")], gate=holding)
+    scripted["model"] = slow
+    bridge = SessionBridge(_config(tmp_path), default_tier="spark")
+    subscriber = bridge.subscribe()
+    bridge.submit("something long")
+    assert slow.entered.wait(5.0)
+    live = next(iter(bridge._open.values()))
+    held: list[bool] = []
+    request = live.session.request_stop
+
+    def checked(reason=""):
+        held.append(bridge._lock._is_owned())
+        return request(reason)
+
+    live.session.request_stop = checked
+    try:
+        bridge.interrupt(live.id)
+    finally:
+        holding.set()
+    _drain(subscriber, "turn")
+    assert held == [True]
+
+
 def test_a_stray_stop_does_not_cancel_the_next_dashboard_turn(scripted, tmp_path):
     """DR-030.c8: a stop asked while nothing runs (as the last turn ended) is cleared when the
     next turn is submitted."""
