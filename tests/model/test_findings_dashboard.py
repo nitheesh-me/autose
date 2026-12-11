@@ -1068,13 +1068,13 @@ process.stdout.write(JSON.stringify({ html }));
 """
 
 
-@seen_in_the_dashboard(20)
 def test_the_steps_tab_shows_a_list_argument():
-    """DR-037: "A row expands to show the call's arguments and the result preview." In node —
-    Dashboard-20.
+    """DR-037: "A row expands to show the call's arguments and the result preview.", fixed by
+    nitheesh-me/autose#199 — no theorem (browser rendering). In node.
 
-    `toolStepMarkup` writes each argument with `String(value)`, so `edit_file`'s `edits`, a list
-    of objects, reads "[object Object]" instead of the text it replaces and the text it writes.
+    `toolStepMarkup` wrote each argument with `String(value)`, so `edit_file`'s `edits`, a list
+    of objects, read "[object Object]"; it now writes such a value as JSON, as the approval card
+    does.
     """
     import shutil
     import subprocess

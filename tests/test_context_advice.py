@@ -238,3 +238,56 @@ def test_an_unknown_maximum_still_stops_at_131072():
 
     offered = [c.tokens for c in window_choices(_model(32_768, maximum=None), min_usable=8_192)]
     assert offered == [8_192, 16_384, 32_768, 65_536, 131_072]
+
+
+@pytest.mark.parametrize("floor,note", [
+    (4_096, "AutoSE's minimum — multi-stage runs will drop earlier reads"),
+    (20_000, "AutoSE's minimum — multi-stage runs will drop earlier reads"),
+    (32_768, "AutoSE's minimum, as configured — no run here goes ahead in less"),
+    (65_536, "AutoSE's minimum, as configured — no run here goes ahead in less"),
+])
+def test_the_floor_s_row_is_the_minimum_and_the_rows_above_it_are_not(floor, note):
+    """#197 (DR-035.c18): the floor's own row is the minimum whatever its size; a window above
+    it is tight, room or more room against 32,768, never the minimum."""
+    from logic.inference.context_advice import window_choices
+
+    notes = {c.tokens: c.note for c in window_choices(_model(32_768, maximum=131_072),
+                                                         min_usable=floor)}
+    assert notes[floor] == note
+    assert [t for t, n in notes.items() if n.startswith("AutoSE's minimum")] == [floor]
+    if floor == 4_096:
+        assert notes[8_192].startswith("tight")  # above the floor: no longer "the minimum"
+
+
+def test_with_the_floor_off_the_default_minimum_is_the_minimum():
+    """#197: with the floor off, the list starts at 8,192, and that row is the minimum."""
+    from logic.inference.context_advice import window_choices
+
+    notes = {c.tokens: c.note for c in window_choices(_model(4_096, maximum=131_072),
+                                                         min_usable=0, lowest=8_192)}
+    assert notes[8_192].startswith("AutoSE's minimum")
+    assert notes[4_096].startswith("below AutoSE's default minimum")
+
+
+@pytest.mark.parametrize("maximum,served,floor,lowest", [
+    (20_000, 8_192, 8_192, None),
+    (24_576, 16_384, 8_192, None),
+    (6_000, 2_048, 0, 8_192),  # floor off: the maximum is below the default minimum
+])
+def test_the_suggested_window_is_offered_and_marked(maximum, served, floor, lowest):
+    """#198 (DR-035.c16): a maximum below 32,768 that is not a power of two is the suggested
+    window, and it is offered and marked, with the verdict suggesting the same."""
+    from logic.inference.context_advice import advise_context, window_choices
+
+    info = _model(served, maximum=maximum)
+    choices = window_choices(info, min_usable=floor, lowest=lowest)
+    assert [c.tokens for c in choices if c.recommended] == [maximum]
+    advice = advise_context(info, min_usable=floor, adjustable=True)
+    assert advice.recommended == maximum
+    # The row and the verdict agree (review of #201): the most this model holds, not "room".
+    note = next(c.note for c in choices if c.recommended)
+    if lowest is None:
+        assert note == "tight for craft and forge, but the most this model holds"
+        assert "the model's maximum" in advice.detail and "every craft" not in advice.detail
+    else:
+        assert note.startswith("below AutoSE's default minimum")

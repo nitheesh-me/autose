@@ -125,7 +125,7 @@ python = ["logic.inference.context_advice.window_choices"]
 
 [[claim]]
 id = "DR-035.c16"
-quote = "`window_choices()` offers every power of two from the floor up to the model's maximum, plus the floor itself when it is not one."
+quote = "`window_choices()` offers every power of two from the floor up to the model's maximum, plus the floor itself and the suggested window when they are not one, so whenever the model publishes a maximum at or above the floor, the window the panel marks as suggested is one of its rows."
 kind = "bound"
 scope = "model"
 reason = ""
@@ -134,6 +134,22 @@ python = ["logic.inference.context_advice.window_choices"]
 [[claim]]
 id = "DR-035.c17"
 quote = "With the floor off (`min_usable_context_tokens: -1`), the choices start at AutoSE's default minimum, 8,192, and a window in use below it is noted as below the default minimum, not as too small to work in: a run in it goes ahead."
+kind = "ux"
+scope = "out-of-scope"
+reason = "Refined by the #197/#198 amendment (DR-035.c19): with the floor off, the suggested window is offered too, so a model whose maximum is below 8,192 has that maximum offered below the default minimum. The rest of c17 still holds and is proved with c19 (`Facts.floor_off_panel`)."
+python = ["logic.inference.context_advice.window_choices", "gui.bridge._context_payload"]
+
+[[claim]]
+id = "DR-035.c18"
+quote = "The floor's own row (with the floor off, the default minimum's) is noted as AutoSE's minimum, whatever its size; a window above it is tight, room for every stage, or more room, against the comfortable 32k."
+kind = "ux"
+scope = "model"
+reason = ""
+python = ["logic.inference.context_advice.window_choices"]
+
+[[claim]]
+id = "DR-035.c19"
+quote = "With the floor off, the choices start at the default minimum as before, and the suggested window is offered too: for a model whose maximum is below 8,192, that maximum, noted as below the default minimum."
 kind = "ux"
 scope = "model"
 reason = ""

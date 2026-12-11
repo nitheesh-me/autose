@@ -105,13 +105,19 @@ class OneFileEdits:
     reason and the tier that can do it. A file counts as changed once an edit
     to it succeeds. Writes through an approved `run_command` are not counted
     (decision #142).
+
+    The executor asks :meth:`precheck` before the approval gate, so with edit
+    approval on, the person is not asked about an edit that would be refused
+    whatever they answer (#200). The call checks again, for a caller that
+    runs the handler directly.
     """
 
     def __init__(self, edit) -> None:
         self._edit = edit
         self.changed: list[str] = []
 
-    def __call__(self, path, edits=None, *, workspace: Workspace, **kwargs):
+    def precheck(self, path="", edits=None, *, workspace: Workspace, **kwargs):
+        """The refusal of an edit to one more file, or ``None``. Changes nothing."""
         key = _file_key(path, workspace)
         if len(self.changed) >= SPARK_MAX_FILES and key not in self.changed:
             return NothingStarted(
@@ -119,6 +125,13 @@ class OneFileEdits:
                 f"{self.changed[0]}, and a spark turn changes one file. Say in your answer "
                 f"that the request needs the {CRAFT} tier, and stop."
             )
+        return None
+
+    def __call__(self, path, edits=None, *, workspace: Workspace, **kwargs):
+        refusal = self.precheck(path, edits, workspace=workspace)
+        if refusal is not None:
+            return refusal
+        key = _file_key(path, workspace)
         result = self._edit(path, edits, workspace=workspace, **kwargs)
         if key not in self.changed and not str(result).lstrip().startswith("Error"):
             self.changed.append(key)

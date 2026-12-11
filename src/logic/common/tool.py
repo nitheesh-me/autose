@@ -15,12 +15,25 @@ from copy import deepcopy
 from dataclasses import dataclass, field, replace
 from typing import Any
 
-__all__ = ["NothingStarted", "Tool", "ToolHandler", "clone_tools", "tools_schema"]
+__all__ = [
+    "NothingStarted",
+    "Tool",
+    "ToolHandler",
+    "ToolPrecheck",
+    "clone_tools",
+    "tools_schema",
+]
 
 #: A tool handler receives the model-supplied arguments as keyword arguments,
 #: plus a ``workspace`` keyword injected by the executor, and returns the text
 #: the model will see as the tool result.
 ToolHandler = Callable[..., str]
+
+#: A refusal a tool can give before anything else, the approval gate included
+#: (#200). Called like the handler (the call's arguments and ``workspace``), it
+#: returns the result to hand back instead of running the call, or ``None`` to
+#: go on. It must change nothing: it runs before the person is asked.
+ToolPrecheck = Callable[..., "str | None"]
 
 
 class NothingStarted(str):
@@ -55,6 +68,10 @@ class Tool:
     #: Names of the required parameters.
     required: list[str]
     fn: ToolHandler = field(repr=False)
+    #: The handler's own refusal, checked before the approval gate (#200).
+    #: Taken from a replacement handler's ``precheck`` attribute when it has
+    #: one, and kept when a later wrapper (``instrument``) replaces the handler.
+    precheck: ToolPrecheck | None = field(default=None, repr=False, compare=False)
 
     def __call__(self, **kwargs: Any) -> str:
         return self.fn(**kwargs)
@@ -66,12 +83,22 @@ class Tool:
         entry it was cloned from; the handler itself is shared by reference
         unless *fn* overrides it (DR-008 explicitly rejects deep-copying
         everything reachable from a tool).
+
+        A replacement handler with a ``precheck`` attribute brings it along
+        (spark's `OneFileEdits`, #200); otherwise the tool keeps its own.
         """
         return replace(
             self,
             parameters=deepcopy(self.parameters),
             required=list(self.required),
             fn=fn if fn is not None else self.fn,
+            # Only a handler whose class defines one: an object that answers
+            # every attribute (a test double) must not gain a refusal.
+            precheck=(
+                getattr(fn, "precheck")  # noqa: B009 - a handler is typed as a bare callable
+                if fn is not None and callable(getattr(type(fn), "precheck", None))
+                else self.precheck
+            ),
         )
 
     def to_openai_schema(self) -> dict:
