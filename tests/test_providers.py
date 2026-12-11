@@ -779,6 +779,28 @@ def test_a_removed_key_falls_back_to_autose_api_key_after_switching_back(
     assert two_providers["settings"][-1].api_key == _KEY
 
 
+@pytest.mark.parametrize("legacy", [_KEY, "sk-test-000-legacy-2222"], ids=["same", "other"])
+def test_a_removed_key_falls_back_to_a_legacy_config_key(
+    two_providers, tmp_path, monkeypatch, legacy
+):
+    """#49, DR-058.c14: a legacy `inference.api_key` is a key from elsewhere too,
+    whether or not it equals the stored key that hid it at start-up."""
+    monkeypatch.delenv("AUTOSE_API_KEY", raising=False)
+    store = CredentialStore()  # the one `load_config` reads
+    store.save("test-hosted", _KEY)
+    path = tmp_path / "c.yaml"
+    _write_config(path, {"provider": "test-hosted", "model": "hosted-model", "api_key": legacy})
+    session = Session.from_setup(
+        setup_from_config(load_config(path, workspace_root=tmp_path)),
+        auto_classify=False,
+        credentials=store,
+    )
+    assert session.inference.api_key == _KEY
+    CredentialStore(store.path).delete("test-hosted")
+    assert session.run("hello").answer == "from test-hosted"
+    assert two_providers["settings"][-1].api_key == legacy
+
+
 def test_autose_api_key_is_no_fallback_for_another_provider(
     two_providers, tmp_path, store, monkeypatch
 ):

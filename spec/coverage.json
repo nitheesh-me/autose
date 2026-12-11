@@ -12944,7 +12944,8 @@
       "lean": [
         "AutoSE.Approval.Config.autoApprove",
         "AutoSE.Providers.Config.loadInference",
-        "AutoSE.Providers.Credentials.startupAddress"
+        "AutoSE.Providers.Credentials.startupAddress",
+        "AutoSE.Providers.Session.startupElsewhere"
       ]
     },
     {

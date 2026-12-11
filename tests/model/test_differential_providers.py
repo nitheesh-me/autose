@@ -496,19 +496,47 @@ def test_providers_connection(model, monkeypatch, default_url, requires, key, pr
 
 @mirrors("logic.config.key_from_elsewhere")
 @PSETTINGS
-@given(override_for=st.sampled_from(["", "ollama-cloud", "vllm"]),
+@given(elsewhere_for=st.sampled_from(["", "ollama-cloud", "vllm"]),
        provider=st.sampled_from(["", "ollama-cloud", "Ollama-Cloud ", "vllm"]),
-       autose=st.sampled_from([None, "", "  ", "A1", " A1 "]))
-def test_providers_key_from_elsewhere(model, monkeypatch, override_for, provider, autose):
+       autose=st.sampled_from([None, "", "  ", "A1", " A1 "]),
+       legacy=st.sampled_from(["", "L1"]))
+def test_providers_key_from_elsewhere(model, monkeypatch, elsewhere_for, provider, autose, legacy):
     if autose is None:
         monkeypatch.delenv("AUTOSE_API_KEY", raising=False)
     else:
         monkeypatch.setenv("AUTOSE_API_KEY", autose)
-    config = config_module.AutoSEConfig(api_key_override_for=override_for)
+    config = config_module.AutoSEConfig(key_elsewhere_for=elsewhere_for, legacy_api_key=legacy)
     got = config_module.key_from_elsewhere(config, provider)
     # The model takes the provider as `_name` leaves it and the variable after `.strip()`.
-    assert model("providers_key_from_elsewhere", override_for=override_for,
-                 provider=provider.strip().lower(), autose=(autose or "").strip()) == got
+    assert model("providers_key_from_elsewhere", elsewhere_for=elsewhere_for,
+                 provider=provider.strip().lower(), autose=(autose or "").strip(),
+                 legacy=legacy) == got
+
+
+@mirrors("logic.config.load_config")
+@PSETTINGS
+@given(file_provider=st.sampled_from(["", "ollama-cloud", "Ollama-Cloud", "vllm"]),
+       env_provider=st.sampled_from(["", "vllm", "ollama-cloud"]),
+       autose=st.sampled_from([None, "", "  ", "A1"]), legacy=st.sampled_from(["", "L1", " L1 "]))
+def test_providers_startup_elsewhere(model, monkeypatch, tmp_path, file_provider, env_provider,
+                                     autose, legacy):
+    """What `load_config` records as `key_elsewhere_for` and `legacy_api_key`."""
+    _isolated(monkeypatch, tmp_path)
+    lines = ["inference:"]
+    if file_provider:
+        lines.append(f"  provider: {file_provider}")
+    if legacy:
+        lines.append(f"  api_key: '{legacy}'")
+    (tmp_path / "xdg" / "autose" / "config.yaml").write_text("\n".join(lines) + "\n")
+    if env_provider:
+        monkeypatch.setenv("AUTOSE_PROVIDER", env_provider)
+    if autose is not None:
+        monkeypatch.setenv("AUTOSE_API_KEY", autose)
+    config = config_module.load_config(workspace_root=tmp_path / "ws")
+    provider = config.inference.provider.strip().lower()
+    assert model("providers_startup_elsewhere", provider=provider,
+                 autose=(autose or "").strip(), legacy=legacy.strip()) == config.key_elsewhere_for
+    assert config.legacy_api_key == (legacy.strip() if config.key_elsewhere_for else "")
 
 
 @mirrors("logic.connections.missing_key_message")

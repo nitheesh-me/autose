@@ -585,6 +585,25 @@ def test_autose_api_key_never_follows_the_default_to_another_provider(
     assert bridge._setup.inference.api_key == ""
 
 
+def test_a_reload_keeps_the_start_up_record_of_keys_from_elsewhere(
+    tmp_path, world, monkeypatch
+):
+    """#49: which provider a key from elsewhere is for is decided at start-up;
+    re-reading the configuration does not change it."""
+    monkeypatch.setenv("AUTOSE_API_KEY", _KEY)
+    path = tmp_path / "c.yaml"
+    path.write_text("inference:\n  provider: test-settings\n  model: local-model\n")
+    bridge = SessionBridge(
+        load_config(path, workspace_root=tmp_path), default_tier="spark", config_path=path
+    )
+    assert bridge._config.key_elsewhere_for == "test-settings"
+    path.write_text("inference:\n  provider: ollama-cloud\n  model: gpt-oss:120b\n")
+
+    bridge.reload()
+
+    assert bridge._config.key_elsewhere_for == "test-settings"
+
+
 def test_an_unattended_session_starts_on_a_key_edited_by_hand(tmp_path, world):
     bridge = _on_a_cloud_default(tmp_path)
     CredentialStore().save("ollama-cloud", _ROTATED)

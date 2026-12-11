@@ -88,11 +88,14 @@ class AutoSEConfig:
     #: doesn't match any known prompt name — most likely a typo that would
     #: otherwise silently do nothing.
     warnings: tuple[str, ...] = ()
-    #: The provider ``AUTOSE_API_KEY`` was applied to when this was loaded, or
-    #: ``""``: a provider name, never a key. Kept when the dashboard later
-    #: changes the default provider, so the variable never becomes another
-    #: provider's key (DR-036, DR-058).
-    api_key_override_for: str = ""
+    #: The provider that ``AUTOSE_API_KEY`` or a legacy ``inference.api_key``
+    #: was for when this was loaded, or ``""``: a provider name, never a key.
+    #: What a removed stored key falls back to is decided for it alone
+    #: (DR-058).
+    key_elsewhere_for: str = ""
+    #: The config file's legacy ``inference.api_key``, for that provider. Never
+    #: logged or displayed.
+    legacy_api_key: str = field(default="", repr=False)
 
     def resolve_workspace_root(self) -> Path:
         # Coerced rather than asserted: a string here is the single easiest
@@ -158,10 +161,14 @@ def load_config(
     root = Path(workspace_root).expanduser() if workspace_root else Path.cwd()
     document = _overlay_workspace_config(document, root=root, already_loaded=resolved)
 
-    config = _apply_environment(_from_document(document, source=resolved))
-    if _api_key_override():
+    from_file = _from_document(document, source=resolved)
+    config = _apply_environment(from_file)
+    legacy = from_file.inference.api_key.strip()
+    if _api_key_override() or legacy:
         config = replace(
-            config, api_key_override_for=config.inference.provider.strip().lower()
+            config,
+            key_elsewhere_for=config.inference.provider.strip().lower(),
+            legacy_api_key=legacy,
         )
     return _with_stored_key(config)
 
@@ -191,16 +198,17 @@ def _api_key_override() -> str:
 
 def key_from_elsewhere(config: AutoSEConfig, provider: str) -> str:
     """The key *provider* has from outside the credentials file and its own
-    variable: ``AUTOSE_API_KEY``, for the provider it was applied to when
-    *config* was loaded, and no other (DR-036).
+    variable (DR-036's order): ``AUTOSE_API_KEY``, else a legacy
+    ``inference.api_key``, for the provider they were for when *config* was
+    loaded, and no other.
 
     A :class:`~logic.credentials.ProviderKey` falls back to it when the stored
     key is removed (DR-058), even when the two were the same key.
     """
     name = (provider or "").strip().lower()
-    if not name or name != config.api_key_override_for:
+    if not name or name != config.key_elsewhere_for:
         return ""
-    return _api_key_override()
+    return _api_key_override() or config.legacy_api_key
 
 
 def _overlay_workspace_config(

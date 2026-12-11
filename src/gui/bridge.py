@@ -2719,6 +2719,13 @@ def _apply_overrides(fresh: AutoSEConfig, previous: AutoSEConfig) -> AutoSEConfi
     """
     if fresh.workspace_root is None and previous.workspace_root is not None:
         fresh = replace(fresh, workspace_root=previous.workspace_root)
+    # What a removed stored key falls back to was decided when AutoSE started
+    # (DR-058); a reload does not move it to another provider.
+    fresh = replace(
+        fresh,
+        key_elsewhere_for=previous.key_elsewhere_for,
+        legacy_api_key=previous.legacy_api_key,
+    )
     if not previous.auto_approve:
         return fresh
     return replace(

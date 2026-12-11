@@ -399,11 +399,18 @@ the key with what resolves. -/
 def PK.initBefore (key : String) (stamp : Option Nat) (resolved : String) : PK :=
   ⟨key, resolved, if key ≠ resolved then key else "", stamp⟩
 
-/-- `config.key_from_elsewhere`: `AUTOSE_API_KEY` (stripped) for the provider it was applied to
-at load (`overrideFor`, `AutoSEConfig.api_key_override_for`), and `""` for any other. -/
+/-- What `load_config` records as `AutoSEConfig.key_elsewhere_for`: the configured provider when
+`AUTOSE_API_KEY` (stripped) or a legacy `inference.api_key` holds a key, else `""`. -/
+@[py_mirror "logic.config.load_config"]
+def startupElsewhere (provider autose legacy : String) : String :=
+  if autose ≠ "" ∨ legacy ≠ "" then provider else ""
+
+/-- `config.key_from_elsewhere`: `AUTOSE_API_KEY` (stripped), else the legacy key, for the
+provider recorded at load (`elsewhereFor`, `AutoSEConfig.key_elsewhere_for`), and `""` for any
+other. -/
 @[py_mirror "logic.config.key_from_elsewhere"]
-def keyFromElsewhere (overrideFor provider autose : String) : String :=
-  if provider ≠ "" ∧ provider = overrideFor then autose else ""
+def keyFromElsewhere (elsewhereFor provider autose legacy : String) : String :=
+  if provider ≠ "" ∧ provider = elsewhereFor then (if autose ≠ "" then autose else legacy) else ""
 
 /-- `ProviderKey.check`, given the file's stamp now and what resolves now. -/
 @[py_mirror "logic.credentials.ProviderKey.check"]
@@ -459,21 +466,42 @@ theorem removal_falls_back (pk : PK) (s : Option Nat) (hs : s ≠ pk.stamp) (hse
   split <;> simp_all
 
 /-- A key removed from the file falls back to the key that came from elsewhere, else to none
-(#49). The holder is told that key (`elsewhere=`), so it is kept even when it equals the stored
-one; and `AUTOSE_API_KEY` is that key only for the provider it was applied to at start-up. -/
+(#49). Start-up on provider `p` with `AUTOSE_API_KEY` = `autose` (stripped, `""` when unset),
+a legacy `inference.api_key` = `legacy` and a stored key: the session's holder starts on
+`startupKey` and is told `key_from_elsewhere`. Once the stored key is removed (nothing resolves),
+the holder has DR-036's key without the file: `AUTOSE_API_KEY`, else the legacy key, else none,
+whichever of them equals the stored key. And `key_from_elsewhere` is `""` for every provider but
+the one recorded at load. -/
 @[dr_claim "DR-058.c14"]
-theorem removed_key_falls_back_to_elsewhere (key resolved given : String) (stamp s : Option Nat)
+theorem removed_key_falls_back_to_elsewhere (p autose legacy stored : String)
+    (stamp s : Option Nat) (hp : p ≠ "") (hs : s ≠ stamp) (hst : stored ≠ "") :
+    ((PK.init (startupKey (some autose) legacy stored "") stamp (resolve stored "")
+        (keyFromElsewhere (startupElsewhere p autose legacy) p autose legacy)).check s "").1.key =
+      drOrder (some autose) legacy "" "" ∧
+    (∀ elsewhereFor provider a l, provider ≠ elsewhereFor →
+      keyFromElsewhere elsewhereFor provider a l = "") := by
+  refine ⟨?_, fun e q a l h => by simp [keyFromElsewhere, h]⟩
+  have hr : resolve stored "" ≠ "" := by simp [resolve, hst]
+  rw [removal_falls_back _ s hs hr]
+  by_cases ha : autose = "" <;> by_cases hl : legacy = "" <;>
+    simp_all [PK.init, startupKey, startupKey.fallback, keyFromElsewhere, startupElsewhere,
+      drOrder, resolve, List.find?]
+
+/-- `removal_falls_back` for any holder: what it was told, else a key that differed from the
+file's, else none. -/
+theorem removed_key_falls_back_to_given (key resolved given : String) (stamp s : Option Nat)
     (hs : s ≠ stamp) (hr : resolved ≠ "") :
     ((PK.init key stamp resolved given).check s "").1.key =
-      (if given ≠ "" then given else if key ≠ resolved then key else "") ∧
-    (∀ overrideFor provider autose, provider ≠ overrideFor →
-      keyFromElsewhere overrideFor provider autose = "") := by
-  refine ⟨removal_falls_back _ s hs hr, fun o p a h => ?_⟩
-  simp [keyFromElsewhere, h]
+      (if given ≠ "" then given else if key ≠ resolved then key else "") :=
+  removal_falls_back _ s hs hr
 
-/-- The same input as the refutation below, with the start-up key passed as from elsewhere. -/
-example : ((PK.init "K" (some 1) "K" (keyFromElsewhere "ollama-cloud" "ollama-cloud" "K")).check
-    (some 2) "").1.key = "K" := by decide
+/-- The same input as the refutation below: `AUTOSE_API_KEY=K` and K stored. -/
+example : ((PK.init "K" (some 1) "K" (keyFromElsewhere (startupElsewhere "ollama-cloud" "K" "")
+    "ollama-cloud" "K" "")).check (some 2) "").1.key = "K" := by decide
+
+/-- A legacy `inference.api_key` equal to the stored key is kept too. -/
+example : ((PK.init "L" (some 1) "L" (keyFromElsewhere (startupElsewhere "ollama-cloud" "" "L")
+    "ollama-cloud" "" "L")).check (some 2) "").1.key = "L" := by decide
 
 /-- Before #49: when the key given at start-up (`AUTOSE_API_KEY`) equalled the stored one,
 `_elsewhere` was empty; removing the stored key left the holder with no key. Kept as the record
