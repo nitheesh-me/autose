@@ -1,11 +1,11 @@
 {
   "summary": {
-    "claims": 685,
-    "in_scope": 575,
+    "claims": 688,
+    "in_scope": 577,
     "by_status": {
-      "out-of-scope": 110,
-      "proved": 527,
-      "refuted": 25,
+      "out-of-scope": 111,
+      "proved": 531,
+      "refuted": 23,
       "unmodelled": 23
     },
     "settled_pct": 96.0,
@@ -76,18 +76,18 @@
       "tui.headless",
       "tui.interrupt"
     ],
-    "functions_in_modelled_modules": 630,
-    "functions_mirrored": 256,
-    "mirrors_diff_tested": 302,
-    "mirrors_total": 486,
-    "lean_theorems": 549,
+    "functions_in_modelled_modules": 637,
+    "functions_mirrored": 259,
+    "mirrors_diff_tested": 305,
+    "mirrors_total": 489,
+    "lean_theorems": 550,
     "sorry_free": true
   },
   "by_dr": {
     "CODE": {
-      "proved": 4,
-      "refuted": 2,
-      "out-of-scope": 2
+      "proved": 5,
+      "out-of-scope": 2,
+      "refuted": 1
     },
     "DR-001": {
       "out-of-scope": 1
@@ -122,8 +122,9 @@
       "refuted": 2
     },
     "DR-009": {
-      "proved": 4,
-      "refuted": 2
+      "proved": 7,
+      "refuted": 1,
+      "out-of-scope": 1
     },
     "DR-010": {
       "proved": 2
@@ -413,18 +414,15 @@
       "id": "CODE.time-budget-in-stage",
       "dr": "CODE",
       "kind": "bound",
-      "status": "refuted",
+      "status": "proved",
       "quote": "an iteration cap alone cannot stop a single stage from running for an hour on slow hardware.",
       "python": [
         "logic.workflows.staged.WorkflowBounds"
       ],
-      "proved_by": [],
-      "refuted_by": [
-        {
-          "decl": "AutoSE.Staged.overrun_stopped_late",
-          "issue": 4
-        }
+      "proved_by": [
+        "AutoSE.Staged.stage_end_bounded"
       ],
+      "refuted_by": [],
       "reason": ""
     },
     {
@@ -1278,7 +1276,7 @@
       "id": "DR-009.c3",
       "dr": "DR-009",
       "kind": "bound",
-      "status": "refuted",
+      "status": "proved",
       "quote": "An overall wall-clock time budget** for the request",
       "python": [
         "logic.workflows.staged.WorkflowBounds.time_budget",
@@ -1286,13 +1284,10 @@
         "logic.workflows.staged.StagedWorkflow._check_time",
         "logic.errors.TimeBudgetExhausted"
       ],
-      "proved_by": [],
-      "refuted_by": [
-        {
-          "decl": "AutoSE.Staged.overrun_stopped_late",
-          "issue": 4
-        }
+      "proved_by": [
+        "AutoSE.Staged.stage_end_bounded"
       ],
+      "refuted_by": [],
       "reason": ""
     },
     {
@@ -1343,6 +1338,52 @@
       ],
       "proved_by": [
         "AutoSE.Pipeline.Facts.cancellation_offered_and_kept"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-009.c7",
+      "dr": "DR-009",
+      "kind": "bound",
+      "status": "proved",
+      "quote": "so a stage overruns the budget by at most one such step.",
+      "python": [
+        "logic.workflows.staged._StageStop",
+        "logic.common.agent.BaseAgent._iterate",
+        "logic.common.agent.BaseAgent._stream_round"
+      ],
+      "proved_by": [
+        "AutoSE.Staged.stage_end_bounded"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-009.c8",
+      "dr": "DR-009",
+      "kind": "ux",
+      "status": "out-of-scope",
+      "quote": "The stop is reported through `agent_cancelled` with the reason \"the time budget ran out\", and the run ends `time_budget_exhausted`, naming what was kept and the files already changed, as a stopped run does (DR-030).",
+      "python": [
+        "logic.common.agent.BaseAgent._cancelled",
+        "logic.workflows.staged.StagedWorkflow._out_of_time"
+      ],
+      "proved_by": [],
+      "refuted_by": [],
+      "reason": "Event payload and message text (BaseAgent._cancelled, StagedWorkflow._out_of_time), and their wording in the terminal and dashboard; tested in tests/test_staged_workflow.py, tests/test_tui.py and tests/test_trace.py."
+    },
+    {
+      "id": "DR-009.c9",
+      "dr": "DR-009",
+      "kind": "safety",
+      "status": "proved",
+      "quote": "A person's stop in the same stage wins.",
+      "python": [
+        "logic.workflows.staged._StageStop"
+      ],
+      "proved_by": [
+        "AutoSE.Staged.person_stop_wins"
       ],
       "refuted_by": [],
       "reason": ""
@@ -12125,6 +12166,11 @@
       ]
     },
     {
+      "python": "logic.common.cancel.CancelToken.cause",
+      "status": "untouched",
+      "lean": []
+    },
+    {
       "python": "logic.common.cancel.CancelToken.clear",
       "status": "mirrored",
       "lean": [
@@ -14552,6 +14598,42 @@
     },
     {
       "python": "logic.workflows.staged._Emitter.workflow_started",
+      "status": "untouched",
+      "lean": []
+    },
+    {
+      "python": "logic.workflows.staged._StageStop.cause",
+      "status": "mirrored+diff-tested",
+      "lean": [
+        "AutoSE.Staged.stageStop"
+      ]
+    },
+    {
+      "python": "logic.workflows.staged._StageStop.clear",
+      "status": "untouched",
+      "lean": []
+    },
+    {
+      "python": "logic.workflows.staged._StageStop.reason",
+      "status": "mirrored+diff-tested",
+      "lean": [
+        "AutoSE.Staged.stageStop"
+      ]
+    },
+    {
+      "python": "logic.workflows.staged._StageStop.request",
+      "status": "untouched",
+      "lean": []
+    },
+    {
+      "python": "logic.workflows.staged._StageStop.requested",
+      "status": "mirrored+diff-tested",
+      "lean": [
+        "AutoSE.Staged.stageStop"
+      ]
+    },
+    {
+      "python": "logic.workflows.staged._StageStop.wait",
       "status": "untouched",
       "lean": []
     },

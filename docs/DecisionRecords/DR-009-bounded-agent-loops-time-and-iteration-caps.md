@@ -3,7 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-08-29
 - **Decision owners:** AutoSE maintainers
-- **Scope:** Multi-stage workflow execution (see DR-003), runner-level enforcement. **Amended by [DR-030](DR-030-unlimited-by-default-caps-and-a-user-held-stop.md): the mechanism below stands — the bounds are still enforced by the runner and still typed, fail-closed outcomes — but every one of them now defaults to unlimited, and a user-held stop replaces the default numbers.**
+- **Scope:** Multi-stage workflow execution (see DR-003), runner-level enforcement. **Amended by [DR-030](DR-030-unlimited-by-default-caps-and-a-user-held-stop.md): the mechanism below stands — the bounds are still enforced by the runner and still typed, fail-closed outcomes — but every one of them now defaults to unlimited, and a user-held stop replaces the default numbers.** Amended for a time budget inside a stage (#4, Discussion #179).
 
 ## Context
 
@@ -17,6 +17,8 @@ The runner responsible for a multi-stage workflow enforces two independent bound
 2. **An overall wall-clock time budget** for the request, so runtime that varies by model speed and hardware is bounded in absolute terms rather than only by iteration count.
 
 Exhausting either bound is treated as a distinct, typed failure outcome (not an ordinary exception), and the runner does not present a task as completed/successful when either bound is hit — this is a fail-closed policy consistent with DR-005's fail-closed validation. A stage that cannot produce a valid output because of context-budget failure (see DR-010) is likewise raised as a typed stage failure rather than allowed to silently produce a degraded artifact.
+
+**Amended (2026-12-12, #4, Discussion #179):** "In absolute terms" holds inside a stage too. The runner checks the time budget at the top of each stage, before each attempt and as soon as a stage returns, and the stage's agent loop checks it wherever it checks a person's stop: before each round, between tool calls, and while a reply streams. A stage stopped there stops as a person's stop stops it: a reply still streaming is abandoned, while a model request sent without streaming and a running command finish first (a command is bounded by its own timeout, DR-030), so a stage overruns the budget by at most one such step. The stop is reported through `agent_cancelled` with the reason "the time budget ran out", and the run ends `time_budget_exhausted`, naming what was kept and the files already changed, as a stopped run does (DR-030). A person's stop in the same stage wins.
 
 ## Consequences
 

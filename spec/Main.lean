@@ -185,6 +185,10 @@ def eval (j : Json) : Except String Json := do
     let v := deriveVerdict line rs av
     -- `recheck`: `_recheck` applied to the verdict `derive_verdict` returns.
     return verdictJson (if (← getStr j "fn") == "recheck" then Staged.recheck v else v)
+  | "stage_stop" =>
+    -- `_StageStop`: whose stop it is, if any (`Staged.stageStop`).
+    let c := Staged.stageStop (← j.getObjValAs? Bool "person") (← j.getObjValAs? Bool "expired")
+    return toJson (match c with | some .person => "person" | some .budget => "time_budget" | none => "")
   | "staged_run" =>
     -- craft with Validate (`run Staged.craft`): one oracle step per stage, a failing pass
     -- sending the work back to Execute.

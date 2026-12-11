@@ -50,3 +50,27 @@ kind = "liveness"
 scope = "model"
 reason = ""
 python = ["logic.common.cancel.CancelToken", "logic.workflows.staged.StagedWorkflow._check_cancelled", "logic.errors.RunCancelled", "logic.session.Session.request_stop"]
+
+[[claim]]
+id = "DR-009.c7"
+quote = "so a stage overruns the budget by at most one such step."
+kind = "bound"
+scope = "model"
+reason = ""
+python = ["logic.workflows.staged._StageStop", "logic.common.agent.BaseAgent._iterate", "logic.common.agent.BaseAgent._stream_round"]
+
+[[claim]]
+id = "DR-009.c8"
+quote = "The stop is reported through `agent_cancelled` with the reason \"the time budget ran out\", and the run ends `time_budget_exhausted`, naming what was kept and the files already changed, as a stopped run does (DR-030)."
+kind = "ux"
+scope = "out-of-scope"
+reason = "Event payload and message text (BaseAgent._cancelled, StagedWorkflow._out_of_time), and their wording in the terminal and dashboard; tested in tests/test_staged_workflow.py, tests/test_tui.py and tests/test_trace.py."
+python = ["logic.common.agent.BaseAgent._cancelled", "logic.workflows.staged.StagedWorkflow._out_of_time"]
+
+[[claim]]
+id = "DR-009.c9"
+quote = "A person's stop in the same stage wins."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.workflows.staged._StageStop"]

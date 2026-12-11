@@ -824,7 +824,10 @@ class BaseAgent:
                     # unanswered is a request most providers reject), while the
                     # tally still reports only what actually ran.
                     memory.add_skipped_tool_result(
-                        call.id, "Not run — you asked AutoSE to stop."
+                        call.id,
+                        "Not run — the time budget ran out."
+                        if self._cancel.cause == "time_budget"
+                        else "Not run — you asked AutoSE to stop.",
                     )
                     continue
                 if call.name in ("write_file", "edit_file") and hit_output_cap:
@@ -1131,12 +1134,16 @@ class BaseAgent:
         usage: Usage,
         metrics: list[ContextMetrics],
     ) -> AgentResult:
-        """The partial result of a call the user stopped (DR-030)."""
+        """The partial result of a call the user stopped (DR-030), or that a
+        time budget stopped in the middle of a stage (DR-009, #4): then
+        *cause* is ``"time_budget"`` and the reason says so, and an Adapter
+        words the line from the reason."""
         self._emit(
             "agent_cancelled",
             self._cancel.reason or f"{self.name} stopped at your request",
             stage=self.name,
             reason=self._cancel.reason,
+            cause=self._cancel.cause,
             rounds=memory.round_count,
             tool_calls=memory.tool_call_count,
             # Whether there is a reply to keep: a round the stop cut short is

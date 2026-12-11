@@ -1612,3 +1612,128 @@ def test_execute_is_not_pushed_to_change_files_it_was_told_to_leave(
     assert not [
         e for e in events.of_type("agent_nudged") if "none were made" in e.message
     ]
+
+
+# -- #4 part 2: the time budget stops a stage in the middle -----------------
+
+
+class _Clocked(ScriptedChatModel):
+    """Replays *script*; each reply costs its seconds on the shared fake clock, spread over its
+    streamed pieces, so a deadline can fall in the middle of a reply."""
+
+    def __init__(self, script, now, *, on_reply=None):
+        super().__init__([reply for reply, _ in script])
+        self._costs = [cost for _, cost in script]
+        self._now = now
+        self.pieces = 0
+        self._on_reply = on_reply
+
+    def stream(self, messages, *, tools=None, max_output_tokens=None, reasoning_effort=None):
+        from logic.inference.types import StreamChunk
+
+        result = self._next(messages, tools, max_output_tokens, reasoning_effort)
+        cost = self._costs.pop(0)
+        if self._on_reply is not None:
+            self._on_reply(len(self.requests))
+        pieces = [result.content[i:i + 10] for i in range(0, len(result.content), 10)] or [""]
+        for piece in pieces:
+            self._now[0] += cost / len(pieces)
+            self.pieces += 1
+            if piece:
+                yield StreamChunk(content=piece)
+        yield StreamChunk(result=result)
+
+
+def _budget_run(tmp_path, script, budget, *, on_reply=None, stages=(PLAN, EXECUTE)):
+    from logic.common.changes import ChangeJournal
+
+    now = [0.0]
+    model = _Clocked(script, now, on_reply=on_reply)
+    events = RecordingEventSink()
+    workspace = Workspace.at(tmp_path)
+    request = WorkflowRequest(prompt="add a retry helper", workspace=workspace, model=model,
+                              events=events, approval_gate=RecordingApprovalGate(default=True),
+                              journal=ChangeJournal(workspace))
+    if on_reply is not None:
+        model._on_reply = lambda n: on_reply(n, request)
+    outcome = StagedWorkflow(CRAFT, stages, bounds=WorkflowBounds(time_budget_seconds=budget),
+                             clock=lambda: now[0]).run(request)
+    return outcome, model, events
+
+
+def _write(cid: str, path: str) -> CompletionResult:
+    from logic.inference.types import ToolCall
+
+    return CompletionResult(content="", finish_reason="tool_calls", usage=Usage(),
+                            tool_calls=(ToolCall(id=cid, name="write_file",
+                                                 arguments={"path": path, "content": "x = 1\n"}),))
+
+
+def _read(cid: str, path: str) -> CompletionResult:
+    from logic.inference.types import ToolCall
+
+    return CompletionResult(content="", finish_reason="tool_calls", usage=Usage(),
+                            tool_calls=(ToolCall(id=cid, name="read_file", arguments={"path": path}),))
+
+
+def test_the_time_budget_stops_a_stage_between_rounds(tmp_path):
+    """#4 (DR-009.c3, CODE.time-budget-in-stage): a 10 s budget; Execute's first two rounds take
+    6 s each. The stage stops before its third round, as a person's stop stops it, and the run
+    ends `time_budget_exhausted`, naming what was kept and the file already changed."""
+    outcome, model, events = _budget_run(
+        tmp_path,
+        [(_answer(plan("R1")), 1), (_write("e1", "a.py"), 6), (_read("e2", "a.py"), 6),
+         (_answer(execute("R1")), 1)],
+        10.0,
+    )
+    assert outcome.stop_reason == "time_budget_exhausted"
+    assert len(model.requests) == 3  # the third Execute round is never asked for
+    assert "ran out during the execute stage" in outcome.answer
+    assert "Kept so far: plan." in outcome.answer
+    assert "1 file(s) were already changed: a.py." in outcome.answer
+    (stopped,) = events.of_type("agent_cancelled")
+    assert stopped.data["cause"] == "time_budget"
+    assert stopped.data["reason"] == "the time budget ran out"
+    assert stopped.message == "the time budget ran out"
+
+
+def test_the_time_budget_abandons_a_streaming_reply(tmp_path):
+    """#4: a reply still streaming when the budget runs out is abandoned there, as for a person's
+    stop. Execute streams one long reply over 100 s against a 10 s budget."""
+    long = execute("R1") + "\n\n" + "More detail. " * 200
+    outcome, model, events = _budget_run(
+        tmp_path, [(_answer(plan("R1")), 1), (_answer(long), 100)], 10.0)
+    total = 1 + -(-len(long) // 10)
+    assert outcome.stop_reason == "time_budget_exhausted"
+    assert model.pieces < total  # the stream was not read to its end
+    (stopped,) = events.of_type("agent_cancelled")
+    assert stopped.data["cause"] == "time_budget" and stopped.data["kept"] is False
+
+
+def test_a_person_s_stop_wins_over_the_time_budget(tmp_path):
+    """#4: when the person asks to stop and the budget runs out in the same stage, the stop is
+    the person's: `cancelled`, with their reason."""
+    def stop_during_execute(n, request):
+        if n == 2:
+            request.cancel.request("you stopped this run from the dashboard")
+
+    outcome, _, events = _budget_run(
+        tmp_path,
+        [(_answer(plan("R1")), 1), (_write("e1", "a.py"), 20), (_answer(execute("R1")), 1)],
+        10.0, on_reply=stop_during_execute)
+    assert outcome.stop_reason == "cancelled"
+    (stopped,) = events.of_type("agent_cancelled")
+    assert stopped.data["cause"] == ""
+
+
+def test_a_stage_within_the_budget_runs_as_before(tmp_path):
+    """#4, unchanged: the same rounds within the budget complete."""
+    outcome, model, events = _budget_run(
+        tmp_path,
+        [(_answer(plan("R1")), 1), (_write("e1", "a.py"), 6), (_read("e2", "a.py"), 6),
+         (_answer(execute("R1")), 1)],
+        100.0,
+    )
+    assert outcome.stop_reason == "completed"
+    assert len(model.requests) == 4
+    assert not events.of_type("agent_cancelled")
