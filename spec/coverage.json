@@ -1,14 +1,14 @@
 {
   "summary": {
-    "claims": 694,
-    "in_scope": 581,
+    "claims": 701,
+    "in_scope": 586,
     "by_status": {
-      "out-of-scope": 113,
-      "proved": 545,
-      "refuted": 13,
+      "out-of-scope": 115,
+      "proved": 554,
+      "refuted": 9,
       "unmodelled": 23
     },
-    "settled_pct": 96.0,
+    "settled_pct": 96.1,
     "modelled_modules": [
       "gui.automation",
       "gui.bridge",
@@ -76,17 +76,16 @@
       "tui.headless",
       "tui.interrupt"
     ],
-    "functions_in_modelled_modules": 631,
-    "functions_mirrored": 257,
-    "mirrors_diff_tested": 305,
-    "mirrors_total": 491,
-    "lean_theorems": 555,
+    "functions_in_modelled_modules": 640,
+    "functions_mirrored": 259,
+    "mirrors_diff_tested": 307,
+    "mirrors_total": 493,
+    "lean_theorems": 560,
     "sorry_free": true
   },
   "by_dr": {
     "CODE": {
-      "proved": 4,
-      "refuted": 2,
+      "proved": 6,
       "out-of-scope": 2
     },
     "DR-001": {
@@ -121,8 +120,9 @@
       "refuted": 2
     },
     "DR-009": {
-      "proved": 4,
-      "refuted": 2
+      "proved": 7,
+      "refuted": 1,
+      "out-of-scope": 1
     },
     "DR-010": {
       "proved": 2
@@ -206,16 +206,15 @@
       "proved": 1
     },
     "DR-033": {
-      "proved": 7,
-      "out-of-scope": 1,
-      "refuted": 1
+      "proved": 9,
+      "out-of-scope": 2
     },
     "DR-034": {
       "proved": 11,
       "out-of-scope": 1
     },
     "DR-035": {
-      "proved": 15
+      "proved": 17
     },
     "DR-036": {
       "out-of-scope": 1,
@@ -404,18 +403,15 @@
       "id": "CODE.time-budget-in-stage",
       "dr": "CODE",
       "kind": "bound",
-      "status": "refuted",
+      "status": "proved",
       "quote": "an iteration cap alone cannot stop a single stage from running for an hour on slow hardware.",
       "python": [
         "logic.workflows.staged.WorkflowBounds"
       ],
-      "proved_by": [],
-      "refuted_by": [
-        {
-          "decl": "AutoSE.Staged.overrun_stopped_late",
-          "issue": 4
-        }
+      "proved_by": [
+        "AutoSE.Staged.stage_end_bounded"
       ],
+      "refuted_by": [],
       "reason": ""
     },
     {
@@ -503,20 +499,17 @@
       "id": "CODE.advice-floor",
       "dr": "CODE",
       "kind": "architecture",
-      "status": "refuted",
+      "status": "proved",
       "quote": "``min_usable`` is the floor below which the session refuses to run (``tuning.context.min_usable_context_tokens``), passed in so the advice and the refusal can never disagree about where it is.",
       "python": [
         "logic.inference.context_advice.advise_context",
         "gui.bridge._context_payload",
         "logic.session.Session._require_usable_context"
       ],
-      "proved_by": [],
-      "refuted_by": [
-        {
-          "decl": "AutoSE.Context.Facts.shown_verdict_ignores_configured_floor",
-          "issue": 180
-        }
+      "proved_by": [
+        "AutoSE.Context.Facts.shown_verdict_uses_configured_floor"
       ],
+      "refuted_by": [],
       "reason": ""
     },
     {
@@ -1320,7 +1313,7 @@
       "id": "DR-009.c3",
       "dr": "DR-009",
       "kind": "bound",
-      "status": "refuted",
+      "status": "proved",
       "quote": "An overall wall-clock time budget** for the request",
       "python": [
         "logic.workflows.staged.WorkflowBounds.time_budget",
@@ -1328,13 +1321,10 @@
         "logic.workflows.staged.StagedWorkflow._check_time",
         "logic.errors.TimeBudgetExhausted"
       ],
-      "proved_by": [],
-      "refuted_by": [
-        {
-          "decl": "AutoSE.Staged.overrun_stopped_late",
-          "issue": 4
-        }
+      "proved_by": [
+        "AutoSE.Staged.request_bounded"
       ],
+      "refuted_by": [],
       "reason": ""
     },
     {
@@ -1385,6 +1375,52 @@
       ],
       "proved_by": [
         "AutoSE.Pipeline.Facts.cancellation_offered_and_kept"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-009.c7",
+      "dr": "DR-009",
+      "kind": "bound",
+      "status": "proved",
+      "quote": "so a stage overruns the budget by at most one such wait.",
+      "python": [
+        "logic.workflows.staged._StageStop",
+        "logic.common.agent.BaseAgent._iterate",
+        "logic.common.agent.BaseAgent._stream_round"
+      ],
+      "proved_by": [
+        "AutoSE.Staged.stage_end_bounded"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-009.c8",
+      "dr": "DR-009",
+      "kind": "ux",
+      "status": "out-of-scope",
+      "quote": "The stop is reported through `agent_cancelled` with the reason \"the time budget ran out\", and the run ends `time_budget_exhausted`, naming what was kept and the files already changed, as a stopped run does (DR-030), and keeping nothing of the stopped stage, as a person's stop keeps nothing of it.",
+      "python": [
+        "logic.common.agent.BaseAgent._cancelled",
+        "logic.workflows.staged.StagedWorkflow._out_of_time"
+      ],
+      "proved_by": [],
+      "refuted_by": [],
+      "reason": "Event payload and message text (BaseAgent._cancelled, StagedWorkflow._out_of_time), and their wording in the terminal and dashboard; tested in tests/test_staged_workflow.py, tests/test_tui.py and tests/test_trace.py."
+    },
+    {
+      "id": "DR-009.c9",
+      "dr": "DR-009",
+      "kind": "safety",
+      "status": "proved",
+      "quote": "If both have happened when the stage first sees its stop, the person's stop wins.",
+      "python": [
+        "logic.workflows.staged._StageStop"
+      ],
+      "proved_by": [
+        "AutoSE.Staged.person_stop_wins"
       ],
       "refuted_by": [],
       "reason": ""
@@ -4470,33 +4506,58 @@
       "id": "DR-033.c8",
       "dr": "DR-033",
       "kind": "bound",
-      "status": "proved",
+      "status": "out-of-scope",
       "quote": "When the dashboard classifies the tier itself, `classification_started` and `classification_finished` come before it, so a full timeline drops its oldest entry that is neither the first nor `workflow_started`.",
       "python": [
         "gui.bridge._Live.record"
       ],
-      "proved_by": [
-        "AutoSE.Dashboard.Live.full_timeline_drops_oldest_other"
-      ],
+      "proved_by": [],
       "refuted_by": [],
-      "reason": ""
+      "reason": "Superseded by the #181 amendment (DR-033.c10): a full timeline keeps each `stage_started` too, so the entry it drops is the oldest that is neither the first, nor `workflow_started`, nor a `stage_started`."
     },
     {
       "id": "DR-033.c9",
       "dr": "DR-033",
       "kind": "ux",
-      "status": "refuted",
+      "status": "proved",
       "quote": "A reload, a second tab, or switching to a session mid-run shows the stages",
       "python": [
         "gui.bridge._Live.record"
       ],
-      "proved_by": [],
-      "refuted_by": [
-        {
-          "decl": "AutoSE.Dashboard.Live.running_stage_dropped",
-          "issue": 181
-        }
+      "proved_by": [
+        "AutoSE.Dashboard.Live.stages_survive"
       ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-033.c10",
+      "dr": "DR-033",
+      "kind": "bound",
+      "status": "proved",
+      "quote": "A full timeline also keeps each `stage_started`, which marks its station: it drops its oldest entry that is neither the first, nor `workflow_started`, nor a `stage_started`.",
+      "python": [
+        "gui.bridge._Live.record"
+      ],
+      "proved_by": [
+        "AutoSE.Dashboard.Live.full_timeline_drops_oldest_unpinned"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-033.c11",
+      "dr": "DR-033",
+      "kind": "bound",
+      "status": "proved",
+      "quote": "Only if every later entry is one of those does it drop the oldest `stage_started`, so the timeline stays bounded.",
+      "python": [
+        "gui.bridge._Live.record"
+      ],
+      "proved_by": [
+        "AutoSE.Dashboard.Live.all_pinned_drops_oldest_stage_started"
+      ],
+      "refuted_by": [],
       "reason": ""
     },
     {
@@ -4905,6 +4966,37 @@
       ],
       "proved_by": [
         "AutoSE.Context.Advice.below_minimum_offered_and_noted"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-035.c16",
+      "dr": "DR-035",
+      "kind": "bound",
+      "status": "proved",
+      "quote": "`window_choices()` offers every power of two from the floor up to the model's maximum, plus the floor itself when it is not one.",
+      "python": [
+        "logic.inference.context_advice.window_choices"
+      ],
+      "proved_by": [
+        "AutoSE.Context.Advice.choices_are_the_powers_of_two_and_the_floor"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-035.c17",
+      "dr": "DR-035",
+      "kind": "ux",
+      "status": "proved",
+      "quote": "With the floor off (`min_usable_context_tokens: -1`), the choices start at AutoSE's default minimum, 8,192, and a window in use below it is noted as below the default minimum, not as too small to work in: a run in it goes ahead.",
+      "python": [
+        "logic.inference.context_advice.window_choices",
+        "gui.bridge._context_payload"
+      ],
+      "proved_by": [
+        "AutoSE.Context.Facts.floor_off_panel"
       ],
       "refuted_by": [],
       "reason": ""
@@ -12217,6 +12309,11 @@
       ]
     },
     {
+      "python": "logic.common.cancel.CancelToken.cause",
+      "status": "untouched",
+      "lean": []
+    },
+    {
       "python": "logic.common.cancel.CancelToken.clear",
       "status": "mirrored",
       "lean": [
@@ -14066,6 +14163,11 @@
       ]
     },
     {
+      "python": "logic.session.Session.context_floor",
+      "status": "untouched",
+      "lean": []
+    },
+    {
       "python": "logic.session.Session.context_limit",
       "status": "mirrored",
       "lean": [
@@ -14429,6 +14531,11 @@
       ]
     },
     {
+      "python": "logic.tuning.ContextTuning.usable_floor",
+      "status": "untouched",
+      "lean": []
+    },
+    {
       "python": "logic.tuning.Tuning.from_mapping",
       "status": "mirrored+diff-tested",
       "lean": [
@@ -14652,6 +14759,40 @@
     },
     {
       "python": "logic.workflows.staged._Emitter.workflow_started",
+      "status": "untouched",
+      "lean": []
+    },
+    {
+      "python": "logic.workflows.staged._StageStop.cause",
+      "status": "mirrored+diff-tested",
+      "lean": [
+        "AutoSE.Staged.stageStop"
+      ]
+    },
+    {
+      "python": "logic.workflows.staged._StageStop.clear",
+      "status": "untouched",
+      "lean": []
+    },
+    {
+      "python": "logic.workflows.staged._StageStop.reason",
+      "status": "untouched",
+      "lean": []
+    },
+    {
+      "python": "logic.workflows.staged._StageStop.request",
+      "status": "untouched",
+      "lean": []
+    },
+    {
+      "python": "logic.workflows.staged._StageStop.requested",
+      "status": "mirrored+diff-tested",
+      "lean": [
+        "AutoSE.Staged.stageStop"
+      ]
+    },
+    {
+      "python": "logic.workflows.staged._StageStop.wait",
       "status": "untouched",
       "lean": []
     },

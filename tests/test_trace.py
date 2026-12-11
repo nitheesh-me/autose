@@ -515,3 +515,17 @@ def test_numbers_json_cannot_carry_are_read_as_nothing(tmp_path):
     (record,) = FileSessionStore(root).list()
     assert record.prompt_tokens == 0
     assert record.turns[0].trace.dropped_steps == 0
+
+
+def test_a_stage_the_time_budget_stopped_keeps_its_reason_and_cause():
+    """#4: the stored note for `agent_cancelled` keeps `reason` and `cause`, so a reloaded run
+    words a budget stop as the live view did; read back from the file shape too."""
+    recorder = _recorder()
+    recorder.emit(_event("agent_cancelled", "the time budget ran out", stage="execute", rounds=3,
+                         kept=False, reason="the time budget ran out", cause="time_budget"))
+    trace = recorder.finish()
+    assert trace is not None
+    (note,) = RunTrace.from_dict(json.loads(json.dumps(trace.to_dict()))).steps
+    assert (note["kind"], note["agent"], note["rounds"]) == ("agent_cancelled", "execute", 3)
+    assert note["kept"] is False
+    assert (note["reason"], note["cause"]) == ("the time budget ran out", "time_budget")

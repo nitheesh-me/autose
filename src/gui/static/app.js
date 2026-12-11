@@ -315,6 +315,12 @@ function handleFrame(frame) {
         entry.running = Boolean(frame.running);
         entry.current = frame.current || null;
         if (!frame.running) entry.stopping = false;
+        // The tier the turn runs at, chosen or the session's: the rail row and
+        // the session bar show it from the start, not after the turn (#182).
+        if (frame.running && frame.current && frame.current.tier) {
+          entry.tier = String(frame.current.tier);
+          if (state && isFocused(id)) state.tier = entry.tier;
+        }
       }
       // A turn started or ended: whatever Stop was pressed here for this
       // session has been answered, whether or not it is the one on screen.
@@ -710,9 +716,21 @@ function handleEvent(id, frame) {
       // and the context window explains it.
       if (!data.reason) toast(`Context window is now ${formatWindow(data.tokens)} tokens.`, "good");
       break;
-    case "tier_changed":
+    case "tier_changed": {
+      // A classifier raising the tier mid-turn moves the rail row too (#182).
+      const entry = openEntry(id);
+      if (entry && data.tier) {
+        entry.tier = String(data.tier);
+        // The header's tier switch reads the focused session's tier.
+        if (state && isFocused(id)) {
+          state.tier = entry.tier;
+          renderHeader();
+        }
+        renderRail();
+      }
       if (!run) toast(`Tier is now ${humanize(String(data.tier || ""))}.`, "good");
       break;
+    }
     case "session_resumed":
       toast(`Reopened session ${shortId(String(data.session_id || ""))} (${plural(data.turns || 0, "earlier run")}).`, "good");
       break;
@@ -756,8 +774,7 @@ function handleEvent(id, frame) {
       pushActivity(run, {
         kind: "fail",
         icon: "△",
-        // #150: a stop mid-reply keeps no reply.
-        html: escapeHtml(`${data.stage || "It"} stopped after ${data.rounds || 0} round(s) — ${data.kept === false ? "no finished reply to keep" : "keeping what it had"}`),
+        html: escapeHtml(cancelledLine(data.stage, data.rounds, data.kept, data.cause, data.reason)),
       });
       break;
     case "context_truncated_by_runtime":
@@ -2759,7 +2776,8 @@ function openContext() {
   overlays.context.hidden = false;
 }
 
-/* Windows are powers of two and people say "32k", not "32.8k". */
+/* Windows are powers of two and people say "32k", not "32.8k"; a configured
+ * floor that is not one (#180) shows with a decimal, "50.0k". */
 function formatWindow(tokens) {
   const value = Number(tokens || 0);
   if (value >= 1024 && value % 1024 === 0) return `${value / 1024}k`;
@@ -3889,6 +3907,16 @@ function escapeHtml(value) {
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;")
     .replace(/'/g, "&#039;");
+}
+
+/* The line for an agent stopped in the middle of its call, live and after a
+ * reload (steps.js). A stop mid-reply keeps no reply (#150); an event or note
+ * without `kept` predates that. A stop the time budget made (`cause`) is
+ * worded from its reason (DR-009, #4). Plain text: the caller escapes it. */
+function cancelledLine(stage, rounds, kept, cause, reason) {
+  const head = `${stage || "It"} stopped after ${rounds || 0} round(s)`;
+  if (cause === "time_budget") return `${head}: ${reason || "the time budget ran out"}`;
+  return `${head} — ${kept === false ? "no finished reply to keep" : "keeping what it had"}`;
 }
 
 /* The line for a retried reply (DR-039), live and after a reload (steps.js).

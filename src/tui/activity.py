@@ -491,10 +491,17 @@ class ActivityIndicator:
             if event.data.get("kept") is False
             else "keeping what it had"
         )
+        # The time budget, not the person, stopped the stage (DR-009, #4):
+        # worded from the event's reason.
+        said = (
+            f": {event.data.get('reason') or 'the time budget ran out'}"
+            if event.data.get("cause") == "time_budget"
+            else f" — {kept}"
+        )
         self._print_above(
             Text(
                 f"  {THEME.warn_glyph} {event.data.get('stage', 'agent')} stopped "
-                f"after {rounds} round(s) — {kept}",
+                f"after {rounds} round(s){said}",
                 style=THEME.warning,
             )
         )
