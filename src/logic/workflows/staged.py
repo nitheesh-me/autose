@@ -287,6 +287,69 @@ class _Clock:
         return self._budget is not None and self.elapsed >= self._budget
 
 
+#: The reason a stage stopped by the time budget gives (DR-009, #4).
+TIME_BUDGET_REASON = "the time budget ran out"
+
+
+class _StageStop(CancelToken):
+    """A stage's stop signal: the person's (*parent*), or the time budget.
+
+    The stage's agent checks it where it checks a person's stop: before each
+    round, between tool calls, and while a reply streams (DR-030). Once the
+    budget has run out it reads as requested, with :data:`TIME_BUDGET_REASON`
+    and the cause ``"time_budget"``, so the stage stops as a person's stop
+    stops it (DR-009, #4): a streaming reply is abandoned when its next piece
+    arrives, while a model request already sent without streaming, and a
+    running tool call or command, finish first.
+
+    Whose stop it is is decided once, the first time it reads as requested,
+    so the agent's event and the runner's outcome agree: the person's when
+    they had asked by then (theirs wins), else the budget's.
+    """
+
+    __slots__ = ("_parent", "_expired", "_fired")
+
+    def __init__(self, parent: CancelToken, expired: Callable[[], bool]) -> None:
+        super().__init__()
+        self._parent = parent
+        self._expired = expired
+        self._fired = ""
+
+    def request(self, reason: str = "") -> bool:
+        return self._parent.request(reason)
+
+    def clear(self) -> None:
+        self._parent.clear()
+
+    @property
+    def requested(self) -> bool:
+        if self._fired:
+            return True
+        if self._parent.requested:
+            self._fired = "person"
+        elif self._expired():
+            self._fired = "time_budget"
+        return bool(self._fired)
+
+    @property
+    def reason(self) -> str:
+        if not self.requested:
+            return ""
+        return TIME_BUDGET_REASON if self._fired == "time_budget" else self._parent.reason
+
+    @property
+    def cause(self) -> str:
+        return "time_budget" if self.requested and self._fired == "time_budget" else ""
+
+    def wait(self, timeout: float | None = None) -> bool:
+        """Wait on the person's stop only; the budget is read, not waited on.
+        Nothing waits on a stage's stop today."""
+        return self._parent.wait(timeout)
+
+    def __bool__(self) -> bool:
+        return self.requested
+
+
 #: A request that says, in so many words, to leave the files alone (DR-085).
 #: It is read as words, one pass over the text (the person writes it, so it
 #: can be long), and a phrase counts only when it is the whole request: it
@@ -528,7 +591,7 @@ class StagedWorkflow:
         last_stage = ""
         try:
             while index < len(self._stages):
-                self._check_time(clock, bounds, self._stages[index], loopbacks)
+                self._check_time(clock, bounds, self._stages[index], loopbacks, memory, request)
                 self._check_cancelled(request, self._stages[index], memory)
                 stage = STAGES[self._stages[index]]
                 last_stage = stage.name
@@ -555,7 +618,7 @@ class StagedWorkflow:
                 # before its result is acted on. Checked only at the top of
                 # the next stage, the last one (or a passing Validate) had no
                 # check after it and was reported completed (#4).
-                self._check_time(clock, bounds, stage.name, loopbacks)
+                self._check_time(clock, bounds, stage.name, loopbacks, memory, request)
 
                 if stage.name == PLAN and request.plan_review is not None:
                     plan_passes += 1
@@ -818,9 +881,12 @@ class StagedWorkflow:
                 # Cut short by a stop, which the check below then reports.
                 self._pause(request.cancel, pause)
                 pause = 0.0
-            self._check_time(clock, bounds, stage.name, attempt)
+            self._check_time(clock, bounds, stage.name, attempt, memory, request)
             self._check_cancelled(request, stage.name, memory)
-            agent = self._build_agent(stage, request, memory, bounds)
+            # The stage stops where a person's stop is seen, also when the
+            # time budget runs out (DR-009, #4).
+            stop = _StageStop(request.cancel, lambda: clock.exhausted)
+            agent = self._build_agent(stage, request, memory, bounds, stop)
             prompt = self._stage_prompt(stage, request, memory, feedback, complaint)
 
             try:
@@ -833,6 +899,12 @@ class StagedWorkflow:
                 ) from exc
 
             emit.add_usage(result.usage)
+            if result.stop_reason == "cancelled" and stop.cause == "time_budget":
+                # The time budget ran out in the middle of the stage: it
+                # stopped as it does for a person, keeping nothing of the
+                # stopped stage, and the run ends as the budget's end does
+                # (DR-009, #4, Discussion #179).
+                raise self._out_of_time(bounds, stage.name, attempt, memory, request)
             if result.stop_reason == "cancelled":
                 # The agent stopped mid-round because the user asked it to.
                 # Retrying would be answering a stop request with more work.
@@ -850,8 +922,10 @@ class StagedWorkflow:
                 )
                 # A stop asked for during a call that did not see it (the
                 # forced answer) ends the run as stopped, not as a retry that
-                # will not happen or a failed stage (DR-030).
+                # will not happen or a failed stage (DR-030); so does the time
+                # budget running out during that call (#4).
                 self._check_cancelled(request, stage.name, memory)
+                self._check_time(clock, bounds, stage.name, attempt, memory, request)
                 if result.stop_reason == "round_cap":
                     # A configured `max_tool_rounds` cut it off: it may still be
                     # making progress, so it is not counted as stuck (#130).
@@ -868,7 +942,7 @@ class StagedWorkflow:
                 complaint = str(exc)
                 repaired = (
                     self._repair_format(
-                        agent, stage, prompt, result, complaint, memory, emit, request.cancel
+                        agent, stage, prompt, result, complaint, memory, emit, stop
                     )
                     if isinstance(exc, RequirementsFormatError)
                     else None
@@ -879,8 +953,10 @@ class StagedWorkflow:
                     emit.stage_finished(stage, repaired, memory)
                     return repaired
                 # A stop that skipped the repair ends the run as stopped, not
-                # as a retry that will not happen or a failed stage (DR-030).
+                # as a retry that will not happen or a failed stage (DR-030);
+                # so does the time budget, which skips it too (#4).
                 self._check_cancelled(request, stage.name, memory)
+                self._check_time(clock, bounds, stage.name, attempt, memory, request)
                 give_up_if_stuck(complaint.strip(), exc)
                 emit.stage_retry(stage, attempt, complaint)
                 pause = _retry_pause(attempt)
@@ -1008,6 +1084,7 @@ class StagedWorkflow:
         request: WorkflowRequest,
         memory: RequestMemory,
         bounds: WorkflowBounds,
+        stop: CancelToken | None = None,
     ) -> StageAgent:
         """A fresh agent, and therefore a fresh registry and memory, per attempt.
 
@@ -1027,7 +1104,7 @@ class StagedWorkflow:
             approval_policy=request.approval_policy,
             events=request.events,
             max_tool_rounds=bounds.max_tool_rounds,
-            cancel=request.cancel,
+            cancel=stop if stop is not None else request.cancel,
             command_timeout=tuning.shell.command_timeout_seconds,
             max_edits_per_call=tuning.editing.max_edits_per_call,
             bounded_output=BoundedToolOutput(
@@ -1174,15 +1251,35 @@ class StagedWorkflow:
         )
 
     def _check_time(
-        self, clock: _Clock, bounds: WorkflowBounds, stage: str, iteration: int
+        self,
+        clock: _Clock,
+        bounds: WorkflowBounds,
+        stage: str,
+        iteration: int,
+        memory: RequestMemory,
+        request: WorkflowRequest,
     ) -> None:
         if clock.exhausted:
-            raise TimeBudgetExhausted(
-                f"The time budget ({describe_limit(bounds.time_budget, 'seconds')}) "
-                f"ran out during the {stage} stage. The task is not complete.",
-                stage=stage,
-                iterations=iteration,
-            )
+            raise self._out_of_time(bounds, stage, iteration, memory, request)
+
+    @staticmethod
+    def _out_of_time(
+        bounds: WorkflowBounds,
+        stage: str,
+        iteration: int,
+        memory: RequestMemory,
+        request: WorkflowRequest,
+    ) -> TimeBudgetExhausted:
+        """The end of a run whose time budget ran out (DR-009), between stages
+        or in the middle of one (#4). Like a stopped run's message (DR-030), it
+        names what was kept and the files already changed, and nothing of a
+        stage stopped in the middle, as a person's stop keeps nothing of it."""
+        said = (
+            f"The time budget ({describe_limit(bounds.time_budget, 'seconds')}) "
+            f"ran out during the {stage} stage. The task is not complete. "
+            + _what_was_kept(memory, request.review_words())
+        )
+        return TimeBudgetExhausted(said, stage=stage, iterations=iteration)
 
     @staticmethod
     def _check_cancelled(
@@ -1457,14 +1554,18 @@ def _cancellation_message(
     words of the Adapter that shows the message (`WorkflowRequest.review_words`):
     the terminal's `/diff` and `/undo` mean nothing on the dashboard (#105).
     """
-    kept = ", ".join(sorted(memory.artifacts)) or "nothing yet"
-    files = memory.files_changed
     why = f" ({reason})" if reason else ""
-    parts = [
+    return (
         f"Stopped at your request during the {stage} stage{why}. "
-        "The task is NOT complete.",
-        f"Kept so far: {kept}.",
-    ]
+        "The task is NOT complete. " + _what_was_kept(memory, review)
+    )
+
+
+def _what_was_kept(memory: RequestMemory, review: str) -> str:
+    """What a run that ended early kept: the artifacts, and the files already
+    changed with how to review or revert them (DR-030; the time budget, #4)."""
+    parts = [f"Kept so far: {', '.join(sorted(memory.artifacts)) or 'nothing yet'}."]
+    files = memory.files_changed
     if files:
         parts.append(f"{len(files)} file(s) were already changed: {', '.join(files)}.")
         if review:

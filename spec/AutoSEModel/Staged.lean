@@ -213,15 +213,120 @@ example :
       [{}, { duration := 10, stopRequested := true, agentNoticedStop := false }, {}] {}).1 =
       .cancelled := by decide +kernel
 
-/-- DR-009: the time budget bounds a run "in absolute terms" (c3), and "an iteration cap alone
-cannot stop a single stage from running for an hour on slow hardware" (CODE). Still refuted
-(#4, part 2): the budget is not checked inside a stage, so a stage that overruns runs to its
-end. A 600 s budget and an Execute of 3600 s stop the run only when Execute returns, at 3610 s. -/
-@[dr_refutes "DR-009.c3" "CODE.time-budget-in-stage" 4]
+/-- Before #4 part 2, this witness refuted DR-009.c3 and CODE.time-budget-in-stage: the budget was
+not checked inside a stage, so a stage that overran ran to its end. In this oracle a stage's
+`duration` is what it took; since part 2 that is bounded by `stage_end_bounded` below, and an
+Execute of 3600 s against 600 s is an input the code produces only when one wait it cannot
+interrupt takes that long. -/
 theorem overrun_stopped_late :
     let r := run craft { budget := some 600 } [{ duration := 10 }, { duration := 3600 }, {}] {}
     r.1 = .timeBudgetExhausted ∧ r.2.elapsed = 3610 ∧ r.2.route = [.plan, .execute] := by
   decide +kernel
+
+/-! ### DR-009 inside a stage (#4 part 2, Discussion #179)
+
+A stage's agent loop, at the level of its stop points. The loop looks at the stage's stop
+(`_StageStop`) before each round, between tool calls, and each time a streamed reply's next piece
+arrives (`_stream_round`). Between two looks there is one wait it cannot interrupt: a request sent
+without streaming, the wait for a streamed reply's next piece (a local runtime can think for
+minutes before its first token), or a tool call or command (`run_command` and `process_output`
+are bounded by their own timeouts, DR-030). A stage is the list of those waits, with how long
+each takes; the stop reads as requested once the stage's budget is spent. -/
+
+structure Step where
+  dur : Nat
+  deriving DecidableEq, Repr
+
+/-- When a stage ends, starting with `t` seconds spent, given `left`, the seconds it may spend:
+at the first look with the budget spent. -/
+def stageGo (left : Nat) : Nat → List Step → Nat
+  | t, [] => t
+  | t, s :: rest => if t ≥ left then t else stageGo left (t + s.dur) rest
+
+def stageEnd (left : Nat) (steps : List Step) : Nat := stageGo left 0 steps
+
+theorem stageGo_bounded (left M : Nat) :
+    ∀ (steps : List Step) (t : Nat), (∀ s ∈ steps, s.dur ≤ M) →
+      t ≤ left + M → stageGo left t steps ≤ left + M := by
+  intro steps
+  induction steps with
+  | nil => intro t _ ht; simpa [stageGo] using ht
+  | cons s rest ih =>
+    intro t hM ht
+    simp only [stageGo]
+    split
+    · exact ht
+    next hlt =>
+    apply ih _ (fun x hx => hM x (List.mem_cons_of_mem _ hx))
+    have := hM s List.mem_cons_self
+    omega
+
+/-- DR-009 as amended for #4: "so a stage overruns the budget by at most one such wait" (c7),
+and "an iteration cap alone cannot stop a single stage from running for an hour" (CODE):
+however many rounds a stage would run, it ends within its budget plus its longest single wait. -/
+@[dr_claim "DR-009.c7" "CODE.time-budget-in-stage"]
+theorem stage_end_bounded (left M : Nat) (steps : List Step)
+    (hM : ∀ s ∈ steps, s.dur ≤ M) : stageEnd left steps ≤ left + M :=
+  stageGo_bounded left M steps 0 hM (Nat.zero_le _)
+
+/-- The hour-long stage: 3600 one-second rounds, or a reply streaming one piece a second for an
+hour, against 600 s left: the stage ends at 600 s. -/
+example : stageEnd 600 (List.replicate 3600 ⟨1⟩) = 600 := by decide +kernel
+
+/-- One wait the loop cannot interrupt (a 900 s command, or a runtime thinking 900 s before its
+first token) runs to its end. -/
+example : stageEnd 600 [⟨900⟩] = 900 := by decide +kernel
+
+/-- The stages of a request, run one after another against one budget `B` (`StagedWorkflow.stream`
+over any route, loopbacks included): each starts only while the budget is left, at the top of the
+stage (`_check_time`), and is given what is left. Waits outside a stage's agent loop (the plan
+review, the pause between attempts) are not modelled. -/
+def requestGo (B : Nat) : Nat → List (List Step) → Nat
+  | t, [] => t
+  | t, st :: rest => if t ≥ B then t else requestGo B (t + stageEnd (B - t) st) rest
+
+/-- DR-009.c3: "An overall wall-clock time budget for the request", bounded in absolute terms (as
+amended for #4): whatever stages run and however many rounds each would take, the request ends
+within the budget plus one wait the loop cannot interrupt. -/
+@[dr_claim "DR-009.c3"]
+theorem request_bounded (B M : Nat) :
+    ∀ (stages : List (List Step)) (t : Nat), (∀ st ∈ stages, ∀ s ∈ st, s.dur ≤ M) →
+      t ≤ B + M → requestGo B t stages ≤ B + M := by
+  intro stages
+  induction stages with
+  | nil => intro t _ ht; simpa [requestGo] using ht
+  | cons st rest ih =>
+    intro t hM ht
+    simp only [requestGo]
+    split
+    · exact ht
+    next hlt =>
+    apply ih _ (fun x hx => hM x (List.mem_cons_of_mem _ hx))
+    have := stage_end_bounded (B - t) M st (hM st List.mem_cons_self)
+    omega
+
+/-- Before part 2: every wait of every stage ran, so three hour-long stages against a 600 s
+budget took 10800 s, while the request now ends at 600 s. -/
+example : requestGo 600 0 (List.replicate 3 (List.replicate 3600 ⟨1⟩)) = 600 := by decide +kernel
+
+inductive StopCause where
+  | person
+  | budget
+  deriving DecidableEq, Repr
+
+/-- `_StageStop`, the first time it reads as requested: whose stop it is, if any. It keeps that
+answer afterwards (`_fired`). -/
+@[py_mirror "logic.workflows.staged._StageStop.requested" "logic.workflows.staged._StageStop.cause"]
+def stageStop (person expired : Bool) : Option StopCause :=
+  if person then some .person else if expired then some .budget else none
+
+/-- DR-009 as amended for #4: "If both have happened when the stage first sees its stop, the
+person's stop wins." -/
+@[dr_claim "DR-009.c9"]
+theorem person_stop_wins (expired : Bool) :
+    stageStop true expired = some .person ∧ stageStop false true = some .budget ∧
+      stageStop false false = none := by
+  simp [stageStop]
 
 /-- DR-030: a run the person stopped is `cancelled`, never `completed`. Whatever the stages did
 and whenever the stop was asked for, including during a call that does not look at the cancel
