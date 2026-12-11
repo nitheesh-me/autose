@@ -250,10 +250,10 @@ once. An incomplete attempt starts the count again. A configured `max_format_ret
 applied as before and turns the same-reason stop off. In Lean, DR-030.c18 is retired (out of
 scope, superseded) and its theorem stays untagged over the old runner
 (`malformed_ledger_loops_until_stopped_before`, over `runStageBefore`). The new claims are proved:
-c19 `same_refusal_stops_stage`, c20 `same_reason_when` (with a differential test of
-`failureReason`), c21 `changing_refusals_loop_until_stopped`, c22 `pause_after_first_retry`,
-c24 `configured_cap_unchanged` (with a cap, `runStage` equals `runStageBefore`). c23 (a stop cuts
-the wait short) and c25 (the message names the reason) are out of scope for the model and covered
+c20 `same_refusal_stops_stage`, c21 `same_reason_when` (with a differential test of
+`failureReason`), c22 `changing_refusals_loop_until_stopped`, c23 `pause_after_first_retry`,
+c25 `configured_cap_unchanged` (with a cap, `runStage` equals `runStageBefore`). c24 (a stop cuts
+the wait short) and c26 (the message names the reason) are out of scope for the model and covered
 by tests. Not covered: a model whose complaint keeps changing still loops until stopped, about
 one attempt a second; an attempt that ends incomplete is retried at once, as before. The record
 below is as found.

@@ -1,9 +1,9 @@
 {
   "summary": {
-    "claims": 668,
+    "claims": 669,
     "in_scope": 560,
     "by_status": {
-      "out-of-scope": 108,
+      "out-of-scope": 109,
       "proved": 479,
       "refuted": 60,
       "unmodelled": 21
@@ -203,7 +203,7 @@
     "DR-030": {
       "proved": 20,
       "unmodelled": 1,
-      "out-of-scope": 4
+      "out-of-scope": 5
     },
     "DR-031": {
       "proved": 11,
@@ -3821,10 +3821,21 @@
       ],
       "proved_by": [],
       "refuted_by": [],
-      "reason": "Superseded by the 2026-12-11 amendment (#130): a reply refused for the same reason five times in a row now fails the stage (DR-030.c19), and what still loops is a model whose complaint keeps changing (DR-030.c21). The old behaviour is kept as the untagged AutoSE.Pipeline.Runner.malformed_ledger_loops_until_stopped_before."
+      "reason": "Superseded by the 2026-12-11 amendment (#130): a reply refused for the same reason five times in a row now fails the stage (DR-030.c20), and what still loops is a model whose complaint keeps changing (DR-030.c22). The old behaviour is kept as the untagged AutoSE.Pipeline.Runner.malformed_ledger_loops_until_stopped_before."
     },
     {
       "id": "DR-030.c19",
+      "dr": "DR-030",
+      "kind": "liveness",
+      "status": "out-of-scope",
+      "quote": "**Dashboard:** two Stop controls, both posting to `/api/interrupt` — one on the live card's head strip, beside the elapsed clock, because that is what the user is looking at when they decide they have seen enough; and one in the composer, standing *in the send button's place* while a turn runs",
+      "python": [],
+      "proved_by": [],
+      "refuted_by": [],
+      "reason": "Browser-side state in gui/static/app.js (`stopRequested`, `requestStop`, `renderCardStop`); tested in node by tests/model/test_findings_dashboard.py (Dashboard-13)."
+    },
+    {
+      "id": "DR-030.c20",
       "dr": "DR-030",
       "kind": "liveness",
       "status": "proved",
@@ -3840,7 +3851,7 @@
       "reason": ""
     },
     {
-      "id": "DR-030.c20",
+      "id": "DR-030.c21",
       "dr": "DR-030",
       "kind": "liveness",
       "status": "proved",
@@ -3855,7 +3866,7 @@
       "reason": ""
     },
     {
-      "id": "DR-030.c21",
+      "id": "DR-030.c22",
       "dr": "DR-030",
       "kind": "liveness",
       "status": "proved",
@@ -3871,7 +3882,7 @@
       "reason": ""
     },
     {
-      "id": "DR-030.c22",
+      "id": "DR-030.c23",
       "dr": "DR-030",
       "kind": "bound",
       "status": "proved",
@@ -3888,7 +3899,7 @@
       "reason": ""
     },
     {
-      "id": "DR-030.c23",
+      "id": "DR-030.c24",
       "dr": "DR-030",
       "kind": "liveness",
       "status": "out-of-scope",
@@ -3902,7 +3913,7 @@
       "reason": "The wait is threading.Event.wait (CancelToken.wait), which the model does not have; tests/test_limits.py::test_the_real_pause_is_cut_short_by_a_stop sets the pause to a minute and checks the stop ends the run at once. In the model, a stop during the wait is the next attempt's stopBefore."
     },
     {
-      "id": "DR-030.c24",
+      "id": "DR-030.c25",
       "dr": "DR-030",
       "kind": "bound",
       "status": "proved",
@@ -3918,7 +3929,7 @@
       "reason": ""
     },
     {
-      "id": "DR-030.c25",
+      "id": "DR-030.c26",
       "dr": "DR-030",
       "kind": "ux",
       "status": "out-of-scope",

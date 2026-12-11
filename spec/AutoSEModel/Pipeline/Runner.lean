@@ -221,7 +221,7 @@ theorem capped_from_eq_before (c : Nat) (rescope : Bool) (m : Mem) (as : List At
 /-- DR-030 as amended (#130): "A configured `max_format_retries` is applied exactly as before,
 and the same-reason stop does not apply to it." Whatever the attempts, a capped stage ends as
 the runner before #130 ended it. -/
-@[dr_claim "DR-030.c24"]
+@[dr_claim "DR-030.c25"]
 theorem configured_cap_unchanged (c : Nat) (rescope : Bool) (m : Mem) (n : Nat)
     (as : List AttemptObs) :
     runStage (some c) rescope m n as = runStageBefore (some c) rescope m n as :=
@@ -295,7 +295,7 @@ theorem same_refusals_from (rescope : Bool) (m : Mem) (o : Output) (ho : o.ledge
 for the same reason five times in a row fails as a typed stage failure (DR-009)". Five attempts
 whose replies have the same unparseable ledger, and whose repairs fail, end the stage `failed`,
 whatever would have come after them; four do not. -/
-@[dr_claim "DR-030.c19"]
+@[dr_claim "DR-030.c20"]
 theorem same_refusal_stops_stage (rescope : Bool) (m : Mem) (o : Output) (ho : o.ledger = none)
     (n : Nat) (rest : List AttemptObs) :
     runStage none rescope m n
@@ -350,7 +350,7 @@ not stopped: it still loops until someone stops it." With no cap, replies that a
 each for a different reason than the one before, never end the stage on their own: however
 many there are, it has neither adopted nor failed when they run out. This is what remains of
 the old DR-030.c18. -/
-@[dr_claim "DR-030.c21"]
+@[dr_claim "DR-030.c22"]
 theorem changing_refusals_loop_until_stopped (rescope : Bool) (m : Mem) (os : List Output)
     (hall : ∀ o ∈ os, o.ledger = none) (hch : changes os = true) (n : Nat) :
     runStage none rescope m n (os.map fun o => ⟨false, .output o none⟩) = .outOfOracle :=
@@ -373,7 +373,7 @@ def formatRetryPause (attempt : Nat) : Nat := if attempt ≥ 2 then 1 else 0
 
 /-- DR-030 as amended (#130): "Every format retry after the first waits one second first". The
 retry after attempt 1 waits nothing; every later one waits one second. -/
-@[dr_claim "DR-030.c22"]
+@[dr_claim "DR-030.c23"]
 theorem pause_after_first_retry :
     formatRetryPause 1 = 0 ∧ ∀ attempt, attempt ≥ 2 → formatRetryPause attempt = 1 := by
   refine ⟨by decide, fun a h => by simp [formatRetryPause, h]⟩
@@ -422,7 +422,7 @@ def failureReason (s : Str) : Str :=
 the same once case and spacing are ignored, or when both name the same missing section." The
 reason depends only on the folded complaint, and two complaints naming the same missing section
 have the same reason whatever else they say. -/
-@[dr_claim "DR-030.c20"]
+@[dr_claim "DR-030.c21"]
 theorem same_reason_when (s t : Str)
     (h : fold s = fold t ∨ ∃ sec, missingSection (fold s) = some sec ∧
       missingSection (fold t) = some sec) :
