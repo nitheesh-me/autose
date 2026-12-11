@@ -8,6 +8,7 @@ matching Lean witness is named in each docstring.
 from __future__ import annotations
 
 import time
+from unittest.mock import patch
 
 import pytest
 
@@ -22,6 +23,7 @@ from logic.inference.settings import InferenceSettings
 from logic.persistence import SessionRecord, SessionStoreError, TurnRecord
 from logic.session import Session, Turn
 from logic.tiers import SPARK
+from logic.workflows import spark as spark_module
 from tests.support import fakes
 
 #: Where each finding is reported (an issue, or a private security advisory).
@@ -202,7 +204,9 @@ def test_undoing_the_later_run_first_makes_the_earlier_undo_possible(tmp_path):
         auto_classify=False,
         default_tier=SPARK,
     )
-    session.run("bump todo.txt and notes.txt")
+    # A spark turn changes one file (DR-003, #36); run 1 here changes two.
+    with patch.object(spark_module, "SPARK_MAX_FILES", 2):
+        session.run("bump todo.txt and notes.txt")
     session.run("append the log to notes.txt")
     too_large = "it is larger than the 2048 KiB AutoSE keeps for undo"
     ((_, why),) = session.undo_file(0, "notes.txt").skipped

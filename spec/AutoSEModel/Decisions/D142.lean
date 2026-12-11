@@ -11,6 +11,10 @@ every edit. Writes through `run_command` are outside this abstraction (see the d
 Writing the options down showed that option A is option B with the budget fixed at 1: at the
 default they ask for the same behaviour; B only adds the setting.
 
+Decided: A (#142). Spark's `edit_file` is now `OneFileEdits`, modelled as
+`AutoSE.Pipeline.Facts.sparkTurn` with a cap of 1, so `today` meets A (`current_code_satisfies_A`).
+The policy as it was is kept as `before` (`code_before_satisfied_C`, `code_before_violated_A`).
+
 None of these theorems is tagged; they record the decision, not a claim.
 -/
 import AutoSEModel.Pipeline.Facts
@@ -28,10 +32,13 @@ def capped (cap : Option Nat) (edits : List String) : List String :=
       | some n => if changed.length < n then changed ++ [f] else changed
       | none => changed ++ [f]) []
 
-/-- Today's spark: `edit_file` is in the registry and nothing caps files. -/
-def today : Policy := capped none
+/-- Spark before #36: `edit_file` was in the registry and nothing capped files. -/
+def before : Policy := capped none
 
-theorem today_from_facts :
+/-- Spark now: every edit that succeeds goes through `OneFileEdits` (`sparkTurn`, cap 1). -/
+def today : Policy := fun edits => AutoSE.Pipeline.Facts.sparkTurn 1 (edits.map fun f => (f, true))
+
+theorem before_from_facts :
     AutoSE.Pipeline.Facts.spark.hasEditFile = true ∧
       AutoSE.Pipeline.Facts.countLimit (some AutoSE.Pipeline.Facts.spark.defaultMaxToolRounds) =
         none := AutoSE.Pipeline.Facts.spark_edits_unbounded
@@ -52,12 +59,16 @@ def optionB (n : Nat) (S : Policy) : Prop := atMost n S
 /-- Option C, DR-003 amended: no cap; every edited file is changed. -/
 def optionC (S : Policy) : Prop := S threeFiles = threeFiles
 
-/-- Today's policy satisfies C (and B with a budget of 3), and violates A. -/
-theorem current_code_satisfies_C : optionC today ∧ optionB 3 today := by
-  unfold optionC optionB atMost today capped threeFiles; decide
+/-- The policy before #36 satisfied C (and B with a budget of 3), and violated A. -/
+theorem code_before_satisfied_C : optionC before ∧ optionB 3 before := by
+  unfold optionC optionB atMost before capped threeFiles; decide
 
-theorem current_code_violates_A : ¬ optionA today := by
-  unfold optionA atMost today capped threeFiles; decide
+theorem code_before_violated_A : ¬ optionA before := by
+  unfold optionA atMost before capped threeFiles; decide
+
+/-- Today's policy satisfies A, the decision, and so violates C. -/
+theorem current_code_satisfies_A : optionA today ∧ ¬ optionC today := by
+  unfold optionA optionC atMost today threeFiles; decide
 
 /-- A is B with a budget of 1. -/
 theorem A_is_B_one (S : Policy) : optionA S ↔ optionB 1 S := Iff.rfl

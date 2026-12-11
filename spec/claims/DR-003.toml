@@ -33,7 +33,7 @@ quote = 'No planning stage, no requirements ledger, no multi-stage flow — the 
 kind = "architecture"
 scope = "model"
 reason = ""
-python = ["logic.workflows.spark.SparkWorkflow", "logic.workflows.spark.SparkAgent"]
+python = ["logic.workflows.spark.SparkWorkflow", "logic.workflows.spark.SparkAgent", "logic.workflows.spark.OneFileEdits.__call__"]
 
 [[claim]]
 id = "DR-003.c5"
@@ -66,3 +66,11 @@ kind = "architecture"
 scope = "model"
 reason = ""
 python = ["logic.workflows.spark.SparkWorkflow", "logic.tiers.TIER_SPECS"]
+
+[[claim]]
+id = "DR-003.c9"
+quote = 'One spark turn changes at most one file.'
+kind = "bound"
+scope = "model"
+reason = ""
+python = ["logic.workflows.spark.OneFileEdits.__call__", "logic.workflows.spark.SparkWorkflow._build"]
