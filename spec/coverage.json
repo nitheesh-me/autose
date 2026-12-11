@@ -3839,7 +3839,7 @@
       "python": [],
       "proved_by": [],
       "refuted_by": [],
-      "reason": "Browser-side state in gui/static/app.js (`stopRequested`, `requestStop`, `renderCardStop`); tested in node by tests/model/test_findings_dashboard.py (Dashboard-13)."
+      "reason": "Browser-side state in gui/static/app.js (`stopsRequested`, `stopPending`, `requestStop`, `renderCardStop`); tested in node by tests/model/test_findings_dashboard.py (Dashboard-13, fixed by #131)."
     },
     {
       "id": "DR-030.c20",
