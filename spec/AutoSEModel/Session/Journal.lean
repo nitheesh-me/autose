@@ -386,14 +386,26 @@ theorem accepted_recorded (j : Journal) (p : Path) (cap : Nat) (b a : Content) (
   rw [find_append_none hfresh rfl]; rfl
 
 /-- DR-024.c2: a refused call (an `Error:` result) leaves the journal as it was, while an
-accepted one that changed the file is recorded. -/
+accepted one that changed the file is recorded: for snapshots `_read` takes of real content, and
+for any snapshots at all, a side that could not be read (no content, unknown fingerprint)
+included, unless both fingerprints are known and equal. -/
 @[dr_claim "DR-024.c2"]
 theorem refusal_not_recorded (j : Journal) (p : Path) (sb sa : Snap) (cap : Nat) (b a : Content) :
     observe j p sb .error sa = j ∧
     (p ≠ "" → b ≠ a → j.find? p = none → j.changes.length < j.maxFiles →
-      ((observe j p (snapshot cap b) .ok (snapshot cap a)).find? p).isSome) := by
+      ((observe j p (snapshot cap b) .ok (snapshot cap a)).find? p).isSome) ∧
+    (p ≠ "" → j.find? p = none → j.changes.length < j.maxFiles →
+      ((orKnown sb.print sb.content (sb.held && sa.held)).isSome &&
+        orKnown sb.print sb.content (sb.held && sa.held) ==
+          orKnown sa.print sa.content (sb.held && sa.held)) = false →
+      ((observe j p sb .ok sa).find? p).isSome) := by
   refine ⟨by unfold observe; split <;> rfl,
-    fun hp hne hf hr => accepted_recorded j p cap b a hp hne hf hr⟩
+    fun hp hne hf hr => accepted_recorded j p cap b a hp hne hf hr, fun hp hf hr hch => ?_⟩
+  have hp' : (p == "") = false := by simp [hp]
+  simp only [observe, hp', Bool.false_eq_true, ↓reduceIte]
+  rw [recordP_fresh j p _ _ _ _ _ hf (by omega) hch]
+  simp only [Journal.find?]
+  rw [find_append_none hf rfl]; rfl
 
 /-- Successive accepted writes of one file, each starting where the last ended, with every
 snapshot held: `c₀ → c₁ → … → cₙ`. -/
@@ -755,6 +767,8 @@ theorem past_file_cap_change (j : Journal) (p : Path) (b a : Content)
     let j' := record j p b a ok
     j'.find? p = some (pastCapChange p j.maxFiles (knownPrint b ok) (knownPrint a ok)) ∧
     (∀ b' a' ok', ((knownPrint b ok).isSome && knownPrint b ok == knownPrint a' ok') = false →
+      record j' p b' a' ok' = { j' with changes := (setAt j'.changes
+        (pastCapChange p j.maxFiles (knownPrint b ok) (knownPrint a' ok'))) } ∧
       (record j' p b' a' ok').find? p =
         some (pastCapChange p j.maxFiles (knownPrint b ok) (knownPrint a' ok'))) ∧
     (∀ b', (knownPrint b ok).isSome → (record j' p b' b true).find? p = none) ∧
@@ -774,11 +788,16 @@ theorem past_file_cap_change (j : Journal) (p : Path) (b a : Content)
       (pastCapChange p j.maxFiles (knownPrint b ok) (knownPrint a ok)) = true := by
     rw [hrec]; simp [isPastCap, pastCapChange]
   refine ⟨hfind, fun b' a' ok' hno => ?_, fun b' hk => ?_, fun fs => ?_⟩
-  · show (recordP (record j p b a ok) p b' a' ok' none none).find? p = _
-    unfold recordP; rw [hfind]
-    simp only [orKnown_none, horig, hno, Bool.false_eq_true, ↓reduceIte, hpc, Journal.find?]
-    rw [find_setAt (c := { pastCapChange p j.maxFiles (knownPrint b ok) (knownPrint a ok) with
-      afterPrint := knownPrint a' ok' }) hfind rfl]; rfl
+  · have heq : record (record j p b a ok) p b' a' ok' = { record j p b a ok with
+        changes := (setAt (record j p b a ok).changes
+          (pastCapChange p j.maxFiles (knownPrint b ok) (knownPrint a' ok'))) } := by
+      show recordP (record j p b a ok) p b' a' ok' none none = _
+      unfold recordP; rw [hfind]
+      simp only [orKnown_none, horig, hno, Bool.false_eq_true, ↓reduceIte, hpc]
+      rfl
+    refine ⟨heq, ?_⟩
+    rw [heq]; simp only [Journal.find?]
+    exact find_setAt hfind rfl
   · show (recordP (record j p b a ok) p b' b true none none).find? p = _
     unfold recordP; rw [hfind]
     have hsame : ((knownPrint b ok).isSome && knownPrint b ok == knownPrint b true) = true := by
@@ -795,8 +814,9 @@ theorem past_file_cap_change (j : Journal) (p : Path) (b a : Content)
 /-- DR-024.c12: "Snapshots are capped (2 MiB per file, 500 files per turn). A file past the cap
 is still *reported* as changed and explicitly marked not restorable, rather than being silently
 held or silently dropped". First conjunct: past the file cap (`past_file_cap_change`), where a
-later write that does not put the file back leaves it past the cap, holding no content and not
-restorable, with only its `after` fingerprint updated. Second:
+later write that does not put the file back leaves the journal as it was, `overflowed` and
+every other entry included, except that the file's change, still past the cap, holding no
+content and not restorable, takes the new `after` fingerprint. Second:
 past the size cap, an accepted write that changed the file, whose snapshots are both too large,
 is recorded, with neither side held, not restorable, with its reason and the fingerprint of each
 side. -/
@@ -808,6 +828,8 @@ theorem past_file_cap_reported_not_restorable :
       let j' := record j p b a ok
       j'.find? p = some (pastCapChange p j.maxFiles (knownPrint b ok) (knownPrint a ok)) ∧
       (∀ b' a' ok', ((knownPrint b ok).isSome && knownPrint b ok == knownPrint a' ok') = false →
+        record j' p b' a' ok' = { j' with changes := (setAt j'.changes
+          (pastCapChange p j.maxFiles (knownPrint b ok) (knownPrint a' ok'))) } ∧
         (record j' p b' a' ok').find? p =
           some (pastCapChange p j.maxFiles (knownPrint b ok) (knownPrint a' ok'))) ∧
       (∀ fs, (revert j' fs).1.complete = false)) ∧
