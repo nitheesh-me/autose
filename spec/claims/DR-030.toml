@@ -138,3 +138,11 @@ kind = "bound"
 scope = "model"
 reason = ""
 python = ["logic.classifier.TaskClassifier.__init__", "logic.classifier.TaskClassifier.classify"]
+
+[[claim]]
+id = "DR-030.c18"
+quote = "A genuinely stuck model — one that returns an empty turn or a malformed ledger forever — now loops until someone stops it, where before it failed on its own."
+kind = "liveness"
+scope = "model"
+reason = ""
+python = ["logic.workflows.staged.StagedWorkflow._run_stage", "logic.limits.counted"]
