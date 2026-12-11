@@ -219,7 +219,7 @@ history (`AutoSE.Session.Store.stored_content_capped`) and DR-026.c16
 content is not held. The session file stores both fingerprints; a session file written before
 them has neither, and its changes keep the kind their halves give, as before (the format stays
 1: the keys are optional on read). The live journal keeps them for a file past the 2 MiB
-snapshot cap or the 500-file cap (#50), so `/diff`, `/changes`, the dashboard's Changes tab
+snapshot cap or the 500-file cap (#50), so `/changes` and the terminal summary, the dashboard's Changes tab
 and Steps inspector, and `autose --json` all read the right kind. Lean proves DR-026.c17 for
 any list of changes (`AutoSE.Session.Store.dropped_content_keeps_kind`, via `trimChange_kind`);
 the old witness is kept, untagged, as `dropped_content_reads_as_created_before` (reading the kind
