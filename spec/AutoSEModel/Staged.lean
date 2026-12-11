@@ -189,6 +189,20 @@ theorem over_budget_completes :
        { duration := 3600, judged := ⟨true, .execute, false⟩ }] {}
     r.1 = .completed ∧ r.2.elapsed = 3620 := by decide +kernel
 
+/-- A stop the agent did not notice, during a last stage that also returns past the budget: the
+budget is checked first when the stage returns, as it already was at the top of a stage, so the run
+ends `time_budget_exhausted`. Before #4 the last stage had no budget check after it, and the stop
+was seen by the check before `completed` instead (`cancelled`). -/
+example :
+    (run [.plan, .execute] { budget := some 5 }
+      [{}, { duration := 10, stopRequested := true, agentNoticedStop := false }, {}] {}).1 =
+      .timeBudgetExhausted := by decide +kernel
+
+example :
+    (run [.plan, .execute] { budget := some 5, lateOnly := true }
+      [{}, { duration := 10, stopRequested := true, agentNoticedStop := false }, {}] {}).1 =
+      .cancelled := by decide +kernel
+
 /-- DR-009: the time budget bounds a run "in absolute terms" (c3), and "an iteration cap alone
 cannot stop a single stage from running for an hour on slow hardware" (CODE). Still refuted
 (#4, part 2): the budget is not checked inside a stage, so a stage that overruns runs to its
