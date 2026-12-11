@@ -138,3 +138,19 @@ kind = "bound"
 scope = "model"
 reason = ""
 python = ["logic.classifier.TaskClassifier.__init__", "logic.classifier.TaskClassifier.classify"]
+
+[[claim]]
+id = "DR-030.c18"
+quote = "A genuinely stuck model — one that returns an empty turn or a malformed ledger forever — now loops until someone stops it, where before it failed on its own."
+kind = "liveness"
+scope = "model"
+reason = ""
+python = ["logic.workflows.staged.StagedWorkflow._run_stage", "logic.limits.counted"]
+
+[[claim]]
+id = "DR-030.c19"
+quote = "**Dashboard:** two Stop controls, both posting to `/api/interrupt` — one on the live card's head strip, beside the elapsed clock, because that is what the user is looking at when they decide they have seen enough; and one in the composer, standing *in the send button's place* while a turn runs"
+kind = "liveness"
+scope = "out-of-scope"
+reason = "Browser-side state in gui/static/app.js (`stopRequested`, `requestStop`, `renderCardStop`); tested in node by tests/model/test_findings_dashboard.py (Dashboard-13)."
+python = []

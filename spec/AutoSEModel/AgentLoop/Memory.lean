@@ -122,6 +122,39 @@ theorem failed_compression_silent (cfg : SessionCfg) (s : Session) (hc : cfg.com
     droppedReaders = [] := by
   simp [absorb, hc, hz, droppedReaders]
 
+/-- `SessionMemory.record` when the first summariser call it makes is interrupted: the second
+ctrl-c raises `KeyboardInterrupt`, a `BaseException`, inside the summary request.
+`record` pops the oldest exchange before `_absorb` calls the summariser, and `_absorb` catches
+only `Exception`, so the interrupt leaves `record` with the exchange already gone and neither
+counter moved. The second component is whether the interrupt escaped (no summariser call is
+made when none is attached or the summary is capped at nothing, so there is nothing to
+interrupt). -/
+@[py_mirror "logic.common.memory.SessionMemory.record"
+  "logic.common.memory.SessionMemory._absorb"]
+def recordInterrupted (cfg : SessionCfg) (prompt answer : String) (s : Session) :
+    Session × Bool :=
+  let s1 := { s with exchanges := s.exchanges ++ [(prompt, answer)] }
+  let over := match cfg.maxVerbatim with
+    | none => false
+    | some k => decide (s1.exchanges.length > k)
+  if !over then (s1, false) else
+  if !cfg.compress || cfg.maxSummary == some 0 then ((record cfg [] prompt answer s).1, false) else
+  match s1.exchanges with
+  | [] => (s1, false)
+  | _ :: es => ({ s1 with exchanges := es }, true)
+
+/-- DR-004: "if compression fails, the oldest raw exchange is dropped (logged, not silent)".
+A summary request ended by ctrl-c is a compression that failed, but the oldest exchange is
+dropped with nothing logged or emitted and neither `dropped` nor `compression_failures` moved:
+the loss leaves no trace at all (#27 is the `Exception` path, where at least the counters
+move). -/
+@[dr_refutes "DR-004.c4" 129]
+theorem interrupted_compression_uncounted :
+    let r := recordInterrupted { maxVerbatim := some 1 } "second" "2" { exchanges := [("first", "1")] }
+    r.2 = true ∧ r.1.exchanges = [("second", "2")] ∧ r.1.summary = "" ∧
+      r.1.dropped = 0 ∧ r.1.failures = 0 := by
+  decide +kernel
+
 /-! ### What a turn promotes -/
 
 /-- A finished turn, with the intermediate state it carries. -/

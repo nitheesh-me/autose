@@ -36,7 +36,7 @@ SRC = Path(__file__).resolve().parents[2] / "src"
 
 
 #: Where each finding is reported (an issue, or a private security advisory).
-REPORTS = {1: 'nitheesh-me/autose#19', 10: 'nitheesh-me/autose#27', 11: 'nitheesh-me/autose#28', 12: 'nitheesh-me/autose#110', 13: 'nitheesh-me/autose#116', 14: 'nitheesh-me/autose#117', 15: 'nitheesh-me/autose#123', 16: 'nitheesh-me/autose#124', 2: 'nitheesh-me/autose#20', 3: 'nitheesh-me/autose#21', 4: 'nitheesh-me/autose#60', 5: 'nitheesh-me/autose#22', 6: 'nitheesh-me/autose#23', 7: 'nitheesh-me/autose#24', 8: 'nitheesh-me/autose#25', 9: 'nitheesh-me/autose#26'}
+REPORTS = {1: 'nitheesh-me/autose#19', 10: 'nitheesh-me/autose#27', 11: 'nitheesh-me/autose#28', 12: 'nitheesh-me/autose#110', 13: 'nitheesh-me/autose#116', 14: 'nitheesh-me/autose#117', 15: 'nitheesh-me/autose#123', 16: 'nitheesh-me/autose#124', 2: 'nitheesh-me/autose#20', 3: 'nitheesh-me/autose#21', 4: 'nitheesh-me/autose#60', 5: 'nitheesh-me/autose#22', 6: 'nitheesh-me/autose#23', 7: 'nitheesh-me/autose#24', 8: 'nitheesh-me/autose#25', 9: 'nitheesh-me/autose#26', 17: 'nitheesh-me/autose#129'}
 
 
 def finding(n: int):
@@ -195,6 +195,26 @@ def test_failed_compression_is_logged():
     readers = [p for p in SRC.rglob("*.py") if p.name != "memory.py"
                and "compression_failures" in p.read_text(encoding="utf-8")]
     assert readers, "nothing reports a dropped exchange"
+
+
+@finding(17)
+def test_interrupted_compression_is_not_silent():
+    """DR-004.c4 — `AutoSE.AgentLoop.interrupted_compression_uncounted`.
+
+    The second ctrl-c raises `KeyboardInterrupt` inside the summary request. The oldest
+    exchange must either still be held or be counted (and logged) as dropped.
+    """
+    def interrupted(_summary, _exchange):
+        raise KeyboardInterrupt
+
+    memory = SessionMemory(max_verbatim=1, compress=interrupted)
+    memory.record("first", "1")
+    try:
+        memory.record("second", "2")
+    except KeyboardInterrupt:
+        pass
+    kept = [e.prompt for e in memory.exchanges]
+    assert "first" in kept or memory.dropped == 1
 
 
 @finding(11)

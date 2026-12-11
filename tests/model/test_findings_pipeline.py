@@ -32,11 +32,16 @@ SRC = Path(__file__).resolve().parents[2] / "src"
 
 
 #: Where each finding is reported (an issue, or a private security advisory).
-REPORTS = {1: 'nitheesh-me/autose#35', 2: 'nitheesh-me/autose#36', 3: 'nitheesh-me/autose#60', 4: 'nitheesh-me/autose#37', 5: 'nitheesh-me/autose#38', 6: 'nitheesh-me/autose#39', 7: 'nitheesh-me/autose#40', 8: 'nitheesh-me/autose#75', 9: 'nitheesh-me/autose#76', 10: 'nitheesh-me/autose#77'}
+REPORTS = {1: 'nitheesh-me/autose#35', 2: 'nitheesh-me/autose#36', 3: 'nitheesh-me/autose#60', 4: 'nitheesh-me/autose#37', 5: 'nitheesh-me/autose#38', 6: 'nitheesh-me/autose#39', 7: 'nitheesh-me/autose#40', 8: 'nitheesh-me/autose#75', 9: 'nitheesh-me/autose#76', 10: 'nitheesh-me/autose#77', 11: 'nitheesh-me/autose#130'}
 
 
 def finding(n: int):
     return pytest.mark.xfail(strict=True, reason=f"model finding, Pipeline-{n} ({REPORTS.get(n, 'not filed')})")
+
+
+def seen_in_a_run(n: int):
+    """A finding from running the app, with no claim the Lean model refutes."""
+    return pytest.mark.xfail(strict=True, reason=f"run finding, Pipeline-{n} ({REPORTS.get(n, 'not filed')})")
 
 
 def _answer(text: str) -> CompletionResult:
@@ -190,3 +195,30 @@ def test_an_execute_that_changed_nothing_runs_again(tmp_path):
     CraftWorkflow().run(request)
     assert (tmp_path / "agent.py").read_text(encoding="utf-8") == "old\n"
     assert events.of_type("stage_retry")
+
+
+@seen_in_a_run(11)
+def test_a_stuck_plan_is_not_retried_at_full_speed(tmp_path):
+    """DR-030.c18 holds (`AutoSE.Pipeline.Runner.malformed_ledger_loops_until_stopped`): a Plan
+    whose ledger never parses is retried until someone stops it. Nothing spaces the attempts
+    out, so a model that answers at once is asked again hundreds of times a second."""
+    import threading
+
+    class Instant(ScriptedChatModel):
+        def _next(self, messages, tools, max_output_tokens, reasoning_effort=None):
+            self.requests.append({})
+            return _answer("1. Add a docstring to client.py.")
+
+    (tmp_path / "client.py").write_text("def call():\n    return 1\n", encoding="utf-8")
+    model = Instant([])
+    request = WorkflowRequest(prompt="Add a docstring to call() in client.py",
+                              workspace=Workspace.at(tmp_path), model=model,
+                              events=RecordingEventSink(),
+                              approval_gate=RecordingApprovalGate(default=True))
+    stop = threading.Timer(1.0, request.cancel.request, args=("user",))
+    stop.start()
+    try:
+        CraftWorkflow().run(request)
+    finally:
+        stop.cancel()
+    assert len(model.requests) < 50

@@ -316,6 +316,24 @@ Found while reviewing #112. Lean: `AutoSE.AgentLoop.malformed_in_last_round_not_
 - **Severity** low. **Security** no.
 - **Fix** do not count a malformed round against the limit, or check the cap before the event.
 
+## AgentLoop-17: ctrl-c during the history summary loses the oldest exchange silently, #129
+
+Found while reviewing #127 (its follow-up). Lean: `AutoSE.AgentLoop.interrupted_compression_uncounted`
+(model: `recordInterrupted`, differential `test_session_record_interrupted`).
+
+- **Claim** DR-004.c4: "if compression fails, the oldest raw exchange is dropped (logged, not
+  silent)". A second refutation of c4, on a different path from AgentLoop-10 (#27).
+- **Code** `SessionMemory.record` pops the oldest exchange before `_absorb` calls the summariser;
+  `_absorb` catches `Exception`, and `KeyboardInterrupt` is a `BaseException`. The exchange is
+  gone, neither counter moves, nothing is emitted; `Session._record` never reaches `persist()`,
+  and the terminal prints "this turn was not recorded", though `/undo` still reverts it.
+- **Trigger** a history summary request (verbatim bound reached) that is slow enough for two
+  ctrl-c presses.
+- **Repro** `test_interrupted_compression_is_not_silent`.
+- **Severity** low. **Security** no.
+- **Fix** pop only after the summary returns (or put the exchange back on `BaseException`), count
+  and log the loss, and persist in a `finally`.
+
 ## Reclassifications
 
 None. The five claims already out of scope (DR-004.c6, c7, DR-014.c5, DR-039.c5, DR-067.c5) were
