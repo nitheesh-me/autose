@@ -13,7 +13,7 @@ import yaml
 from logic import config as config_module
 from logic.common.events import RecordingEventSink
 from logic.common.workspace import Workspace
-from logic.config import AutoSEConfig, load_config
+from logic.config import AutoSEConfig, key_from_elsewhere, load_config
 from logic.connections import list_connections
 from logic.credentials import CredentialStore, ProviderKey, mask_key
 from logic.errors import ConfigurationError, InferenceTimeoutError
@@ -229,6 +229,22 @@ def test_a_legacy_key_that_cannot_be_used_is_refused_at_start_up(tmp_path, monke
     _write_config(path, {"provider": "ollama-cloud", "model": "m", "api_key": "sk-test-000\u200b"})
     with pytest.raises(ConfigurationError, match=r"inference\.api_key is not a usable API key"):
         load_config(path, workspace_root=tmp_path)
+
+
+def test_a_legacy_key_that_is_not_in_use_does_not_stop_start_up(tmp_path, monkeypatch):
+    """#156 checks a legacy key only when it is the key in use: with a saved key, or
+    with `AUTOSE_API_KEY`, start-up goes on as before, and the bad legacy key is no
+    fallback for a removed saved key (DR-058)."""
+    monkeypatch.delenv("AUTOSE_API_KEY", raising=False)
+    CredentialStore().save("ollama-cloud", "sk-test-000-stored")
+    path = tmp_path / "c.yaml"
+    _write_config(path, {"provider": "ollama-cloud", "model": "m", "api_key": "sk-test-000\u200bold"})
+    config = load_config(path, workspace_root=tmp_path)
+    assert config.inference.api_key == "sk-test-000-stored"
+    assert key_from_elsewhere(config, "ollama-cloud") == ""
+
+    monkeypatch.setenv("AUTOSE_API_KEY", "sk-test-000-env")
+    assert load_config(path, workspace_root=tmp_path).inference.api_key == "sk-test-000-env"
 
 
 def test_a_usable_autose_api_key_is_still_used(tmp_path, monkeypatch):
