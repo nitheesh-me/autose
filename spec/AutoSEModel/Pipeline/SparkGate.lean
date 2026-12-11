@@ -31,6 +31,21 @@ theorem unrefused_is_execute (tools : List String) (policy : Policy) (gate : Opt
     (call : Call) : executeChecked false tools policy gate call = execute tools policy gate call := by
   simp [executeChecked]
 
+/-- Whatever the precheck says, a call whose handler runs is run exactly as `Gate.execute` runs it:
+a refused call never runs its handler, so every DR-012 claim about what runs, and after which
+approval, holds of `executeChecked` too. -/
+theorem runs_only_as_execute (refused : Bool) (tools : List String) (policy : Policy)
+    (gate : Option Gate) (call : Call)
+    (h : ∃ a, Ev.handlerRan call.name a ∈ (executeChecked refused tools policy gate call).2) :
+    executeChecked refused tools policy gate call = execute tools policy gate call := by
+  unfold executeChecked at h ⊢
+  split
+  · rename_i hr
+    rw [if_pos hr] at h
+    obtain ⟨a, ha⟩ := h
+    simp at ha
+  · rfl
+
 /-- Before #200, with edit approval on: the gate asked about the edit to a second file, and the
 person approved it, before the handler refused it. -/
 theorem asked_before_refusing_before (gate : Gate) (args : Args)

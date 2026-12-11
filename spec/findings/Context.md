@@ -248,9 +248,13 @@ Found while reviewing #194 (#180's follow-up). No Lean witness: the notes' words
   the floor, so the row the panel marks is always there. DR-035.c16 is amended to say so and
   re-proved (`suggested_is_always_a_row`: exactly the powers of two, the floor, the suggested
   window and the window in use; and with the floor within the maximum, a row is the suggested
-  window and is marked). DR-035.c17's panel theorem (`Facts.floor_off_panel`) now lists the
-  suggested window too: with the floor off and a maximum below 8,192, that maximum is offered,
-  noted below the default minimum. The input is kept as `suggested_not_offered_before`. The record
+  window and is marked, for a model that publishes a maximum at or above the floor). A maximum
+  below 32,768 is noted "tight for craft and forge, but the most this model holds", and the
+  verdict calls it "the model's maximum" rather than "room for every stage". With the floor off
+  and a maximum below 8,192, that maximum is offered, noted below the default minimum: DR-035.c19
+  refines c17 to say so, and `Facts.floor_off_panel` proves it. The input is kept as
+  `suggested_not_offered_before`. Not covered: with no published maximum and a floor above
+  131,072, the verdict suggests the floor but the list stops at 131,072, as before. The record
   below is as found.
 
 Found while reviewing #194. No Lean witness: `window_choices`'s offered set is modelled

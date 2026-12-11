@@ -186,8 +186,17 @@ def advise_context(
                 "keep dropping earlier reads."
             ),
             detail=(
-                f"{target:,} gives every craft and forge stage room to read and "
-                f"still answer.{spill}"
+                (
+                    f"{target:,} gives every craft and forge stage room to read and "
+                    f"still answer.{spill}"
+                )
+                if target >= comfortable
+                # A model whose maximum is below the comfortable window (#201
+                # review): its maximum is the most room it has, not "room".
+                else (
+                    f"{target:,}, the model's maximum, gives craft and forge stages "
+                    f"more room to read and answer.{spill}"
+                )
             ),
             remedy=context_remedy(provider, target, adjustable=adjustable),
             adjustable=adjustable,
@@ -347,7 +356,13 @@ def window_choices(
                 else "AutoSE's minimum, as configured — no run here goes ahead in less"
             )
         elif tokens < comfortable:
-            note = "tight for craft and forge; fine for quick questions"
+            note = (
+                # The model's own maximum, below the comfortable window: still
+                # tight, but the most it holds (#198, #201 review).
+                "tight for craft and forge, but the most this model holds"
+                if tokens == info.max_context_length
+                else "tight for craft and forge; fine for quick questions"
+            )
         elif tokens == comfortable:
             note = "room for every stage to read and answer"
         else:

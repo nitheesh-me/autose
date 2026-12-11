@@ -282,4 +282,12 @@ def test_the_suggested_window_is_offered_and_marked(maximum, served, floor, lowe
     info = _model(served, maximum=maximum)
     choices = window_choices(info, min_usable=floor, lowest=lowest)
     assert [c.tokens for c in choices if c.recommended] == [maximum]
-    assert advise_context(info, min_usable=floor, adjustable=True).recommended == maximum
+    advice = advise_context(info, min_usable=floor, adjustable=True)
+    assert advice.recommended == maximum
+    # The row and the verdict agree (review of #201): the most this model holds, not "room".
+    note = next(c.note for c in choices if c.recommended)
+    if lowest is None:
+        assert note == "tight for craft and forge, but the most this model holds"
+        assert "the model's maximum" in advice.detail and "every craft" not in advice.detail
+    else:
+        assert note.startswith("below AutoSE's default minimum")

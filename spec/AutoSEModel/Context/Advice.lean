@@ -684,8 +684,8 @@ theorem recommended_iff (sizes : List Nat) (i : MInfo) (m c lo : Nat) (wf ws fn 
 
 /-- DR-035, amended for #180 and #198: `window_choices()` offers "every power of two from the
 floor up to the model's maximum, plus the floor itself and the suggested window when they are not
-one, so the window the panel marks as suggested is always one of its rows". For a model with a
-published maximum: the offered windows are exactly those and the window in use, and, whenever the
+one, so whenever the model publishes a maximum at or above the floor, the window the panel marks
+as suggested is one of its rows". For a model with a published maximum: the offered windows are exactly those and the window in use, and, whenever the
 floor is within the maximum, one row is the suggested window and is marked suggested (with a
 20,000 maximum, 20,000, #198). -/
 @[dr_claim "DR-035.c16"]
@@ -727,7 +727,7 @@ minimum (`lowest`, 8,192, `MIN_USABLE_CONTEXT_TOKENS`): every one offered is a p
 there, the suggested window (#198: the comfortable window, or a smaller maximum), or the window in
 use. None is noted as below the minimum (too small to work in); a window below 8,192 (only the
 window in use, or a maximum below it, can be) is noted as below the default minimum instead.
-DR-035.c17 is proved over the panel's call in `Facts.floor_off_panel`. -/
+DR-035.c19 (refining c17) is proved over the panel's call in `Facts.floor_off_panel`. -/
 theorem floor_off_choices (i : MInfo) (M t : Nat) (hM : i.maximum = some (M + 1))
     (ht : t < 2 ^ 64) :
     (t ∈ (windowChoices i 0 comfortableTokens (some 8192)).map (·.tokens) ↔
@@ -989,23 +989,58 @@ theorem notes_say_what_the_window_means (i : MInfo) (mu : Nat) :
             · simp [h1, h2, h3, h4, hc, h2']; omega
             · simp [h1, h2, h3, h4, hc, h2']
 
+/-- The "more room" notes, whatever the GPU share. -/
+def Note.isLarger : Note → Bool
+  | .largerSpill | .largerMayPush | .largerMemory => true
+  | _ => false
+
+/-- With the floor's note (#197), each row at or above `lowest` is noted against `lowest` and the
+comfortable window: the minimum at `lowest` itself, then tight, room, or more room. -/
+theorem notes_from_the_start (sizes : List Nat) (i : MInfo) (m c lo : Nat) (wf ws : Bool)
+    (hml : m ≤ lo) :
+    ∀ ch ∈ windowChoicesFrom sizes i m c lo wf ws true,
+      (ch.note = .minimum ↔ ch.tokens = lo) ∧
+      (ch.note = .tight ↔ lo < ch.tokens ∧ ch.tokens < c) ∧
+      (ch.note = .room ↔ lo < ch.tokens ∧ ch.tokens = c) ∧
+      (ch.note.isLarger = true ↔ lo < ch.tokens ∧ c < ch.tokens) := by
+  intro ch hch
+  simp only [windowChoicesFrom, List.mem_map] at hch
+  obtain ⟨t, _, rfl⟩ := hch
+  by_cases h1 : t < lo
+  · by_cases h0 : t < m
+    · simp [h0, Note.isLarger]; omega
+    · simp [h0, h1, Note.isLarger]; omega
+  · have h0 : ¬ t < m := by omega
+    by_cases h2 : t = lo
+    · subst h2; simp [h0, hml, Note.isLarger]
+    · have h2' : lo < t := by omega
+      by_cases h3 : t < c
+      · simp [h0, h1, h2, h3, h2', Note.isLarger]; omega
+      · by_cases h4 : t = c
+        · subst h4; simp [h0, h1, h2, h2', Note.isLarger]
+        · have h5 : c < t := by omega
+          simp only [h0, h1, h2, h3, h4, ite_false, if_true]
+          split <;> (try split) <;> simp [Note.isLarger, h2', h5, h2, h4] <;> omega
+
 /-- DR-035, amended for #197: "The floor's own row (with the floor off, the default minimum's) is
-noted as AutoSE's minimum, whatever its size". With a floor `mu`, the row noted the minimum is the
-floor's (c14 gives the rest); with the floor off and the list starting at the default minimum
-(`lowest`), it is the default minimum's. -/
+noted as AutoSE's minimum, whatever its size; a window above it is tight, room for every stage, or
+more room, against the comfortable 32k." With a floor `mu`, and with the floor off and the list
+starting at the default minimum `lo`: the minimum is that row's, tight is above it and under
+32,768, room is 32,768 above it, and more room (at whatever cost) is above both. -/
 @[dr_claim "DR-035.c18"]
 theorem floor_row_is_the_minimum (i : MInfo) (mu lo : Nat) :
-    (∀ c ∈ windowChoices i mu, c.note = .minimum ↔ c.tokens = mu) ∧
-    (∀ c ∈ windowChoices i 0 comfortableTokens (some lo), c.note = .minimum ↔ c.tokens = lo) := by
-  refine ⟨fun c hc => (notes_say_what_the_window_means i mu c hc).2.1, fun c hc => ?_⟩
-  simp only [windowChoices, windowChoicesFrom, List.mem_map, Option.getD_some] at hc
-  obtain ⟨t, _, rfl⟩ := hc
-  by_cases h1 : t < lo
-  · simp [h1]; omega
-  · by_cases h2 : t = lo
-    · subst h2; simp
-    · simp only [Nat.not_lt_zero, ite_false, h1, h2, ite_true]
-      split <;> (try split) <;> (try split) <;> (try split) <;> simp [h2]
+    (∀ c ∈ windowChoices i mu,
+      (c.note = .minimum ↔ c.tokens = mu) ∧
+      (c.note = .tight ↔ mu < c.tokens ∧ c.tokens < comfortableTokens) ∧
+      (c.note = .room ↔ mu < c.tokens ∧ c.tokens = comfortableTokens) ∧
+      (c.note.isLarger = true ↔ mu < c.tokens ∧ comfortableTokens < c.tokens)) ∧
+    (∀ c ∈ windowChoices i 0 comfortableTokens (some lo),
+      (c.note = .minimum ↔ c.tokens = lo) ∧
+      (c.note = .tight ↔ lo < c.tokens ∧ c.tokens < comfortableTokens) ∧
+      (c.note = .room ↔ lo < c.tokens ∧ c.tokens = comfortableTokens) ∧
+      (c.note.isLarger = true ↔ lo < c.tokens ∧ comfortableTokens < c.tokens)) :=
+  ⟨fun c hc => notes_from_the_start _ i mu comfortableTokens mu true true (Nat.le_refl _) c hc,
+   fun c hc => notes_from_the_start _ i 0 comfortableTokens lo true true (Nat.zero_le _) c hc⟩
 
 theorem mem_insertSorted_self (x : Nat) : ∀ l : List Nat, x ∈ insertSorted x l
   | [] => by simp [insertSorted]

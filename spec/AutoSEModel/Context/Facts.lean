@@ -172,16 +172,16 @@ theorem shown_verdict_blocking_after :
               gpu := some (1000, 1000) } "ollama" 65536 comfortableTokens true).level
       = .blocking := by decide
 
-/-- DR-035, amended for #180: "With the floor off (`min_usable_context_tokens: -1`), the choices
-start at AutoSE's default minimum, 8,192, and a window in use below it is noted as below the default
-minimum, not as too small to work in". The panel's one call of `window_choices` passes the floor
-(0 when it is off, `usable_floor`) and, with it off, `lowest` = `MIN_USABLE_CONTEXT_TOKENS`; with
-those, the choices are the powers of two from 8,192 to the maximum, the suggested window (#198)
-and the window in use, none is
+/-- DR-035, amended for #197/#198: "With the floor off, the choices start at the default minimum as
+before, and the suggested window is offered too: for a model whose maximum is below 8,192, that
+maximum, noted as below the default minimum." (This refines DR-035.c17, the #180 sentence.) The
+panel's one call of `window_choices` passes the floor (0 when it is off, `usable_floor`) and, with
+it off, `lowest` = `MIN_USABLE_CONTEXT_TOKENS`; with those, the choices are the powers of two from
+8,192 to the maximum, the suggested window `min 32768 maximum`, and the window in use; none is
 noted below the minimum, and one under 8,192 is noted below the default minimum. That a run then
 goes ahead is the refusal's own rule (`_require_usable_context` returns at a floor of 0), which
 the model does not mirror. -/
-@[dr_claim "DR-035.c17"]
+@[dr_claim "DR-035.c19"]
 theorem floor_off_panel (i : MInfo) (M t : Nat) (hM : i.maximum = some (M + 1))
     (ht : t < 2 ^ 64) :
     windowChoicesCalls =
