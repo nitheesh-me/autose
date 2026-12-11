@@ -98,6 +98,11 @@ _READ_CHUNK = 65_536
 #: holds the pipe must not hold up telling anyone the command itself ended.
 _DRAIN_SECONDS = 0.5
 
+#: How long a stop waits, after SIGKILL, for the command to be reaped and its
+#: output pipe to close. Bounded, so a pipe held by something that left the
+#: group (``setsid``) cannot hang a stop.
+_KILL_WAIT_SECONDS = 1.0
+
 RUNNING = "running"
 EXITED = "exited"
 STOPPED = "stopped"
@@ -401,13 +406,21 @@ class BackgroundProcess:
         return self._signal(hard=False)
 
     def finish_stop(self, deadline: float) -> None:
-        """Wait for the group to go until *deadline*, then SIGKILL what is left."""
+        """Wait for the group to go until *deadline*, then SIGKILL what is left.
+
+        After the SIGKILL it waits, for at most :data:`_KILL_WAIT_SECONDS`,
+        until the command has been reaped *and* its output has been read to
+        the end, so a ``clear`` straight after does not find it still alive
+        (#152).
+        """
         self._exited.wait(max(0.0, deadline - time.monotonic()))
         self._drained.wait(max(0.0, deadline - time.monotonic()))
         if self._exited.is_set() and self._drained.is_set():
             return
         self._signal(hard=True)
-        self._exited.wait(1.0)
+        killed = time.monotonic() + _KILL_WAIT_SECONDS
+        self._exited.wait(max(0.0, killed - time.monotonic()))
+        self._drained.wait(max(0.0, killed - time.monotonic()))
 
     def _signal(self, *, hard: bool) -> bool:
         """SIGTERM the group, or SIGKILL it when *hard*; whether it was reached."""
