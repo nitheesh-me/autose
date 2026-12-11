@@ -41,12 +41,42 @@ def finding(n: int):
     return pytest.mark.xfail(strict=True, raises=AssertionError, reason=f"model finding, Tools-{n} ({REPORTS.get(n, 'not filed')})")
 
 
-@finding(1)
 def test_preview_keeps_head_and_tail_under_a_small_cap():
-    """DR-011.c2 — `AutoSE.Tools.Output.small_cap_preview_has_no_head_or_tail`."""
-    out, _ = BoundedToolOutput(max_chars=100).apply("run_command", {}, "@" * 300)
+    """DR-011.c2 and c6, fixed by nitheesh-me/autose#57 (decision #170) —
+    `AutoSE.Tools.Output.preview_has_both_ends`, `limit_at_least_floor`.
+
+    A configured cap of 100 is raised to 300: a 300-character result comes back whole, and a
+    longer one is previewed within 300 characters with both ends and the notice. Before, the cap
+    was used as given and the preview was the notice alone, longer than the cap."""
+    bounded = BoundedToolOutput(max_chars=100)
+    assert bounded.max_chars == 300
+    assert bounded.apply("run_command", {}, "@" * 300) == ("@" * 300, None)
+    out, _ = bounded.apply("run_command", {}, "@" * 1000)
     assert out.startswith("@") and out.endswith("@")
-    assert len(out) <= 100
+    assert "[Output truncated: 1000 chars total;" in out
+    assert len(out) == 300
+
+
+def test_a_notice_that_leaves_no_room_still_keeps_both_ends():
+    """DR-011.c2 (#57): above the floor a preview is the limit long, as before; a notice
+    longer than the limit (a path no built-in tool's artifact has) still keeps the first and
+    the last character of the result."""
+
+    class _Store:
+        def __init__(self, location):
+            self.location = location
+
+        def save(self, tool_name, arguments, result):
+            return self.location
+
+    result = "a" + "-" * 998 + "z"
+    out, _ = BoundedToolOutput(_Store(".autose/tool-output/x.txt"), max_chars=500).apply("t", {}, result)
+    assert len(out) == 500 and out.startswith("a") and out.endswith("z")
+    long_path = ".autose/tool-output/" + "n" * 400 + ".txt"
+    out, location = BoundedToolOutput(_Store(long_path), max_chars=300).apply("t", {}, result)
+    assert location == long_path and long_path in out
+    assert out.startswith("a") and out.endswith("z")
+
 
 
 class _Stage(BaseAgent):

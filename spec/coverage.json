@@ -1,11 +1,11 @@
 {
   "summary": {
-    "claims": 704,
-    "in_scope": 590,
+    "claims": 709,
+    "in_scope": 594,
     "by_status": {
-      "out-of-scope": 114,
-      "proved": 560,
-      "refuted": 7,
+      "out-of-scope": 115,
+      "proved": 566,
+      "refuted": 5,
       "unmodelled": 23
     },
     "settled_pct": 96.1,
@@ -77,10 +77,10 @@
       "tui.interrupt"
     ],
     "functions_in_modelled_modules": 641,
-    "functions_mirrored": 260,
-    "mirrors_diff_tested": 311,
-    "mirrors_total": 497,
-    "lean_theorems": 564,
+    "functions_mirrored": 261,
+    "mirrors_diff_tested": 315,
+    "mirrors_total": 501,
+    "lean_theorems": 566,
     "sorry_free": true
   },
   "by_dr": {
@@ -95,13 +95,13 @@
       "out-of-scope": 3
     },
     "DR-003": {
-      "refuted": 2,
-      "proved": 5,
+      "refuted": 1,
+      "proved": 7,
       "out-of-scope": 1
     },
     "DR-004": {
       "proved": 11,
-      "out-of-scope": 3,
+      "out-of-scope": 4,
       "unmodelled": 1
     },
     "DR-005": {
@@ -127,8 +127,7 @@
       "proved": 2
     },
     "DR-011": {
-      "proved": 3,
-      "refuted": 1,
+      "proved": 5,
       "out-of-scope": 1
     },
     "DR-012": {
@@ -163,7 +162,7 @@
       "proved": 3
     },
     "DR-021": {
-      "proved": 7
+      "proved": 8
     },
     "DR-022": {
       "proved": 6
@@ -376,7 +375,7 @@
       "out-of-scope": 3
     },
     "DR-085": {
-      "proved": 32,
+      "proved": 33,
       "unmodelled": 2,
       "out-of-scope": 2
     }
@@ -613,19 +612,17 @@
       "id": "DR-003.c4",
       "dr": "DR-003",
       "kind": "architecture",
-      "status": "refuted",
+      "status": "proved",
       "quote": "No planning stage, no requirements ledger, no multi-stage flow — the tier stays no-write or near-no-write by design.",
       "python": [
         "logic.workflows.spark.SparkWorkflow",
-        "logic.workflows.spark.SparkAgent"
+        "logic.workflows.spark.SparkAgent",
+        "logic.workflows.spark.OneFileEdits.__call__"
       ],
-      "proved_by": [],
-      "refuted_by": [
-        {
-          "decl": "AutoSE.Pipeline.Facts.spark_edits_unbounded",
-          "issue": 36
-        }
+      "proved_by": [
+        "AutoSE.Pipeline.Facts.spark_changes_at_most_one_file"
       ],
+      "refuted_by": [],
       "reason": ""
     },
     {
@@ -687,6 +684,22 @@
       ],
       "proved_by": [
         "AutoSE.Pipeline.Facts.spark_has_no_pipeline"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-003.c9",
+      "dr": "DR-003",
+      "kind": "bound",
+      "status": "proved",
+      "quote": "One spark turn changes at most one file.",
+      "python": [
+        "logic.workflows.spark.OneFileEdits.__call__",
+        "logic.workflows.spark.SparkWorkflow._build"
+      ],
+      "proved_by": [
+        "AutoSE.Pipeline.Facts.spark_changes_at_most_one_file"
       ],
       "refuted_by": [],
       "reason": ""
@@ -868,14 +881,14 @@
       "dr": "DR-004",
       "kind": "safety",
       "status": "proved",
-      "quote": "The session history projected in front of the request is older than anything the call itself has done, so it goes first, one whole exchange at a time; then the call's own oldest rounds.",
+      "quote": "when a round of this call does not fit beside the newer rounds kept, the rounds stop there, and the session history in front of the request still fills the room that is left, newest exchange first, for as long as exchanges fit. What is kept is then a newest run of the history and a newest run of this call's rounds, with the rounds older than the one that did not fit left out.",
       "python": [
         "logic.common.context.ContextBudget._fit",
         "logic.common.context.ContextBudget._history_groups",
         "logic.common.memory.AgentMemory.add_user"
       ],
       "proved_by": [
-        "AutoSE.Context.fit_drops_oldest_first"
+        "AutoSE.Context.fit_history_fills"
       ],
       "refuted_by": [],
       "reason": ""
@@ -926,6 +939,19 @@
       ],
       "refuted_by": [],
       "reason": ""
+    },
+    {
+      "id": "DR-004.c16",
+      "dr": "DR-004",
+      "kind": "ux",
+      "status": "out-of-scope",
+      "quote": "When there was session history and every exchange of it is kept, the request's notice says only that earlier tool exploration was omitted.",
+      "python": [
+        "logic.common.context.ContextBudget._fit"
+      ],
+      "proved_by": [],
+      "refuted_by": [],
+      "reason": "The omission notice is not in the context model (AutoSE.Context); tests/test_context_budget.py::test_a_round_too_big_to_keep_leaves_room_for_history, ::test_history_fills_newest_first_and_stops_at_the_first_that_does_not_fit and ::test_without_session_history_the_notice_is_unchanged check it."
     },
     {
       "id": "DR-005.c1",
@@ -1468,19 +1494,16 @@
       "id": "DR-011.c2",
       "dr": "DR-011",
       "kind": "bound",
-      "status": "refuted",
+      "status": "proved",
       "quote": "Return a bounded preview to the model containing both the beginning and the end of the result, with an explicit notice and the artifact's workspace-relative path",
       "python": [
         "logic.common.tool_output.BoundedToolOutput.apply",
         "logic.common.tool_output.BoundedToolOutput._preview"
       ],
-      "proved_by": [],
-      "refuted_by": [
-        {
-          "decl": "AutoSE.Tools.Output.small_cap_preview_has_no_head_or_tail",
-          "issue": 57
-        }
+      "proved_by": [
+        "AutoSE.Tools.Output.preview_has_both_ends"
       ],
+      "refuted_by": [],
       "reason": ""
     },
     {
@@ -1521,6 +1544,22 @@
       ],
       "proved_by": [
         "AutoSE.Tools.Output.save_failure_still_previews"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-011.c6",
+      "dr": "DR-011",
+      "kind": "bound",
+      "status": "proved",
+      "quote": "The configured limit is at least 300 characters: a smaller `tuning.tool_output.max_chars` is raised to 300, as `count_limit` raises other counts below 1 to 1.",
+      "python": [
+        "logic.common.tool_output.BoundedToolOutput.__init__",
+        "logic.common.tool_output.BoundedToolOutput.clamped"
+      ],
+      "proved_by": [
+        "AutoSE.Tools.Output.limit_at_least_floor"
       ],
       "refuted_by": [],
       "reason": ""
@@ -2540,6 +2579,22 @@
       ],
       "proved_by": [
         "AutoSE.Providers.Config.session_section_has_exchange_cap"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-021.c8",
+      "dr": "DR-021",
+      "kind": "bound",
+      "status": "proved",
+      "quote": "`tuning.tool_output.max_chars` has a floor of 300 characters (DR-011): a smaller value is raised to it, as a count below 1 is raised to 1.",
+      "python": [
+        "logic.common.tool_output.BoundedToolOutput.__init__",
+        "logic.tuning.ToolOutputTuning"
+      ],
+      "proved_by": [
+        "AutoSE.Tools.Output.limit_at_least_floor"
       ],
       "refuted_by": [],
       "reason": ""
@@ -11198,7 +11253,7 @@
       "dr": "DR-085",
       "kind": "safety",
       "status": "proved",
-      "quote": "An option that makes one of these programs write or run another program is refused, written out or abbreviated: `find -exec`, `-delete` and `-fprint`, `tree -o` and `-R`, `file -C`, `-z` and `-Z`, and `git --output`, `--ext-diff`, `-O` and `--show-signature`; and git's format options (`--format`, `--pretty`, `--oneline`) and any `%` in a git argument, because git's format options can run another program.",
+      "quote": "These options, each of which makes one of these programs write or run another program, are refused, written out or abbreviated: `find -exec`, `-execdir`, `-ok`, `-okdir`, `-delete`, `-fprint`, `-fprint0`, `-fprintf` and `-fls`; `tree -o` and `-R`; `file -C`, `-z`, `-Z` and `-p`; and `git --output`, `--ext-diff`, `--open-files-in-pager`, `-O`, `--show-signature` and `--help`. Git's format options (`--format`, `--pretty`, `--oneline`) and any `%` in a git argument are refused too",
       "python": [
         "logic.common.tools.shell._segment_refusal"
       ],
@@ -11213,7 +11268,7 @@
       "dr": "DR-085",
       "kind": "safety",
       "status": "proved",
-      "quote": "So is anything the shell would redirect, substitute or expand outside quotes: `>`, `<`, `$`, backquotes, wildcards, braces, parentheses, a backslash, `~`, `#`, `!`, a lone `&` and a line break.",
+      "quote": "With a POSIX shell, so is anything the shell would redirect, substitute or expand outside quotes: `>`, `<`, `$`, backquotes, wildcards, braces, parentheses, a backslash, `~`, `#`, `!`, a lone `&` and a line break.",
       "python": [
         "logic.common.tools.shell._read_only_segments"
       ],
@@ -11235,6 +11290,22 @@
       ],
       "proved_by": [
         "AutoSE.Tools.ReadOnly.git_index_and_python"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-085.c37",
+      "dr": "DR-085",
+      "kind": "safety",
+      "status": "proved",
+      "quote": "On Windows, where `run_command` runs under cmd.exe, Plan and Design run no command at all: cmd.exe quotes differently, so the reading check only runs on POSIX shells.",
+      "python": [
+        "logic.workflows.stages._reading_shell",
+        "logic.workflows.stages._posix_shell"
+      ],
+      "proved_by": [
+        "AutoSE.Tools.ReadOnly.windows_runs_nothing"
       ],
       "refuted_by": [],
       "reason": ""
@@ -13001,8 +13072,10 @@
     },
     {
       "python": "logic.common.tool_output.BoundedToolOutput.clamped",
-      "status": "untouched",
-      "lean": []
+      "status": "mirrored+diff-tested",
+      "lean": [
+        "AutoSE.Tools.Output.floorCap"
+      ]
     },
     {
       "python": "logic.common.tool_output.BoundedToolOutput.max_chars",
@@ -15632,6 +15705,13 @@
       "status": "mirrored+diff-tested"
     },
     {
+      "python": "logic.common.tool_output.BoundedToolOutput.__init__",
+      "lean": [
+        "AutoSE.Tools.Output.floorCap"
+      ],
+      "status": "mirrored+diff-tested"
+    },
+    {
       "python": "logic.common.tool_output.BoundedToolOutput._preview",
       "lean": [
         "AutoSE.Tools.Output.preview"
@@ -16472,6 +16552,13 @@
       "status": "mirrored+diff-tested"
     },
     {
+      "python": "logic.workflows.spark.OneFileEdits.__call__",
+      "lean": [
+        "AutoSE.Pipeline.Facts.sparkEdit"
+      ],
+      "status": "mirrored+diff-tested"
+    },
+    {
       "python": "logic.workflows.spark.SparkWorkflow._outcome",
       "lean": [
         "AutoSE.Staged.sparkStopReason"
@@ -16654,6 +16741,13 @@
       "python": "logic.workflows.stages.StageSpec",
       "lean": [
         "AutoSE.Tools.Stages.stages"
+      ],
+      "status": "mirrored+diff-tested"
+    },
+    {
+      "python": "logic.workflows.stages._posix_shell",
+      "lean": [
+        "AutoSE.Tools.ReadOnly.runs"
       ],
       "status": "mirrored+diff-tested"
     },

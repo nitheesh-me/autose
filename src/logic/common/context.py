@@ -133,6 +133,14 @@ _OMISSION_NOTICE = (
     "configured context window. The canonical stage inputs below remain "
     "authoritative.]"
 )
+#: The notice when there was session history, every exchange of it was kept,
+#: and only rounds of this call were dropped (#81): saying session context was
+#: omitted would be false, with the history right there.
+_ROUNDS_OMISSION_NOTICE = (
+    "[Earlier tool exploration in this request was omitted to fit the "
+    "configured context window. The canonical stage inputs below remain "
+    "authoritative.]"
+)
 
 
 def reserved_output_for(
@@ -444,6 +452,9 @@ class ContextBudget:
         Everything else is optional, oldest first: session history projected
         in front of the request, then this call's rounds in order, including
         any after the latest user turn. The newest that fit are kept (#10).
+        When a round of this call does not fit beside the newer rounds kept,
+        the rounds stop there and the history still fills what is left, newest
+        exchange first (#81).
         """
         system = (
             messages[:1] if messages and messages[0].get("role") == "system" else []
@@ -468,7 +479,14 @@ class ContextBudget:
                 f"available message budget ({message_budget} estimated tokens). "
                 "Reduce the stage input or configure a larger context_limit."
             )
-        noticed = _prepend_notice(request, _OMISSION_NOTICE)
+        history_count = sum(1 for place, _ in groups if place == 0)
+
+        def noticed(kept: list[tuple[int, list[dict]]]) -> dict:
+            """The request with the notice that says what was left out."""
+            kept_history = sum(1 for place, _ in kept if place == 0)
+            all_history_kept = bool(history_count) and kept_history == history_count
+            notice = _ROUNDS_OMISSION_NOTICE if all_history_kept else _OMISSION_NOTICE
+            return _prepend_notice(request, notice)
 
         def assemble(kept: list[tuple[int, list[dict]]], anchor: dict) -> list[dict]:
             return self._assemble(system, kept, anchor, latest)
@@ -478,7 +496,7 @@ class ContextBudget:
         for index, (_, group) in enumerate(groups):
             if index and group[0] is self._window_start:
                 # Qwen rejects any system message that is not the first message.
-                with_notice = assemble(groups[index:], noticed)
+                with_notice = assemble(groups[index:], noticed(groups[index:]))
                 if self.estimate(with_notice) <= message_budget:
                     return with_notice
                 break
@@ -487,16 +505,33 @@ class ContextBudget:
         if self.estimate(system + [request] + latest) > target:
             target = message_budget
         kept: list[tuple[int, list[dict]]] = []
+        stopped_at_round = False
         for entry in reversed(groups):
             if self.estimate(assemble([entry, *kept], request)) > target:
+                stopped_at_round = entry[0] != 0
                 break
             kept.insert(0, entry)
+        if stopped_at_round:
+            # A round of this call that does not fit beside the newer rounds
+            # must not cut off the session history in front of the request as
+            # well: history still fills the room that is left, newest exchange
+            # first, while exchanges fit (DR-004, #81, decided in #141).
+            filled: list[tuple[int, list[dict]]] = []
+            for entry in reversed([g for g in groups if g[0] == 0]):
+                if self.estimate(assemble([entry, *filled, *kept], request)) > target:
+                    break
+                filled.insert(0, entry)
+            kept = filled + kept
 
+        # The cache means "keep starting where the last cut started", which
+        # describes a newest unbroken run only. When history filled in front
+        # of a gap, the next fit works the cut out again instead.
+        unbroken = kept == groups[len(groups) - len(kept) :]
         self._window_start = (
-            kept[0][1][0] if kept and len(kept) < len(groups) else None
+            kept[0][1][0] if kept and len(kept) < len(groups) and unbroken else None
         )
         if len(kept) < len(groups):
-            with_notice = assemble(kept, noticed)
+            with_notice = assemble(kept, noticed(kept))
             if self.estimate(with_notice) <= message_budget:
                 return with_notice
         return assemble(kept, request)

@@ -475,7 +475,7 @@ modelled.
 - **Fix** show the key the configured provider uses: label it `environment` when
   `AUTOSE_API_KEY` supplied it, with the saved key still removable.
 
-## Dashboard-20: the Steps tab shows a list argument as "[object Object]"
+## Dashboard-20: the Steps tab shows a list argument as "[object Object]", #199
 
 Found while taking the screenshots for #190. No Lean witness: the inspector is drawn in the
 browser.
