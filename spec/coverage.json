@@ -76,7 +76,7 @@
       "tui.headless",
       "tui.interrupt"
     ],
-    "functions_in_modelled_modules": 619,
+    "functions_in_modelled_modules": 620,
     "functions_mirrored": 247,
     "mirrors_diff_tested": 272,
     "mirrors_total": 458,
@@ -8177,7 +8177,9 @@
       "quote": "Stopping sends SIGTERM to the whole group and SIGKILL after two seconds",
       "python": [
         "logic.common.processes.BackgroundProcess.signal_stop",
-        "logic.common.processes.BackgroundProcess.finish_stop"
+        "logic.common.processes.BackgroundProcess.finish_stop",
+        "logic.common.processes.BackgroundProcess.await_end",
+        "logic.common.processes._stop_together"
       ],
       "proved_by": [],
       "refuted_by": [],
@@ -12461,6 +12463,11 @@
     },
     {
       "python": "logic.common.processes.BackgroundProcess.alive",
+      "status": "untouched",
+      "lean": []
+    },
+    {
+      "python": "logic.common.processes.BackgroundProcess.await_end",
       "status": "untouched",
       "lean": []
     },
