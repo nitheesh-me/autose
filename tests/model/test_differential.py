@@ -13,7 +13,7 @@ import urllib.error
 import pytest
 
 hypothesis = pytest.importorskip("hypothesis")
-from hypothesis import given, settings  # noqa: E402
+from hypothesis import example, given, settings  # noqa: E402
 from hypothesis import strategies as st  # noqa: E402
 
 from logic.common.allowances import _pattern_from  # noqa: E402
@@ -179,3 +179,70 @@ def test_classify_ollama(model, code, hints):
 def test_classify_openai(model, code, hints):
     assert model("classify_openai", code=code, hints=hints) == _classify(
         OpenAICompatibleChatModel._raise_for_http_error, code, hints)
+
+
+def _staged_run(tmp_path, budget, obs):
+    """craft with Validate put back, one model call per stage, each advancing a fake clock by
+    its duration; a failing pass sends the work back to Execute. The outcome's stop reason and
+    how many stage calls were made ("out" when the script runs out first)."""
+    from logic.common.events import RecordingEventSink
+    from logic.common.workspace import Workspace
+    from logic.inference.types import CompletionResult, Usage
+    from logic.tiers import CRAFT
+    from logic.workflows import WorkflowRequest
+    from logic.workflows.staged import StagedWorkflow, WorkflowBounds
+    from logic.workflows.stages import EXECUTE, PLAN, VALIDATE
+    from tests.support.fakes import RecordingApprovalGate, ScriptedChatModel
+
+    ledger = "\n\n## REQUIREMENTS STATUS\n- R1 [{}] — Requirement R1 — Evidence: src/r1.py"
+    texts = {"PLAN": "The plan." + ledger.format("Not Started").split(" — Evidence")[0],
+             "EXECUTE": "Did it." + ledger.format("Implemented")}
+    now = [0.0]
+    replies = list(obs)
+
+    class Timed(ScriptedChatModel):
+        def _next(self, messages, tools, max_output_tokens, reasoning_effort=None):
+            self.requests.append({})
+            if not replies:
+                raise _OutOfScript
+            duration, passed = replies.pop(0)
+            now[0] += duration
+            stage = next(name for name in ("PLAN", "EXECUTE", "VALIDATE")
+                         if f"You are the {name} stage" in str(messages[1]["content"]))
+            text = texts.get(stage) or ("Checked." + ledger.format("Verified" if passed else "Failed")
+                                        + ("\n\nVERDICT: PASS" if passed else "\n\nVERDICT: FAIL execute — no"))
+            return CompletionResult(content=text, finish_reason="stop", usage=Usage())
+
+    model = Timed([])
+    bounds = WorkflowBounds(time_budget_seconds=float(budget) if budget is not None else -1.0)
+    request = WorkflowRequest(prompt="add a retry helper", workspace=Workspace.at(tmp_path),
+                              model=model, events=RecordingEventSink(),
+                              approval_gate=RecordingApprovalGate(default=True))
+    try:
+        outcome = StagedWorkflow(CRAFT, (PLAN, EXECUTE, VALIDATE), bounds=bounds,
+                                 clock=lambda: now[0]).run(request)
+    except _OutOfScript:
+        return {"outcome": "out"}
+    return {"outcome": outcome.stop_reason, "stages": len(model.requests)}
+
+
+class _OutOfScript(Exception):
+    pass
+
+
+@mirrors("logic.workflows.staged.StagedWorkflow.stream")
+@mirrors("logic.workflows.staged.StagedWorkflow._check_time")
+@SETTINGS
+# `duration_limit` reads 0 as unlimited; the model takes the normalised budget.
+@given(budget=st.one_of(st.none(), st.integers(1, 40)),
+       obs=st.lists(st.tuples(st.integers(0, 15), st.booleans()), min_size=1, max_size=8))
+@example(budget=600, obs=[(10, False), (10, False), (3600, True)])
+@example(budget=20, obs=[(10, False), (10, False), (5, True)])
+def test_staged_run_time_budget(model, tmp_path_factory, budget, obs):
+    """#4: the run's outcome under a time budget, with the budget checked when each stage
+    returns as well as at the top of each stage."""
+    py = _staged_run(tmp_path_factory.mktemp("ws"), budget, obs)
+    lean = model("staged_run", budget=budget, obs=[{"duration": d, "passed": p} for d, p in obs])
+    assert lean["outcome"] == py["outcome"]
+    if py["outcome"] != "out":
+        assert lean["stages"] == py["stages"]
