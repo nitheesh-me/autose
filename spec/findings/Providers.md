@@ -73,7 +73,7 @@ switching), DR-078, DR-079 and DR-082 (retrying a failed request). Lean is in
 - Code: `src/logic/session.py:97` (`_SUMMARY_PROMPT`) is sent at `:1566` with `.format(history=…)`, without `resolve_prompt`; it has no entry in `KNOWN_PROMPT_NAMES` (`src/logic/prompt_overrides.py`). Every other module-level prompt is named.
 - Trigger: a `prompts:` entry meant for the summary (any name) is ignored with an "is not a known prompt name" warning.
 - Repro: `"summary" in KNOWN_PROMPT_NAMES` (or any name) is `False`; `grep resolve_prompt src/logic/session.py` finds nothing.
-- Lean (before the fix): `AutoSE.Providers.Config.summary_prompt_has_no_name_before`, over the fact table `promptSites`, which `test_providers_prompt_sites` recomputes from the source.
+- Lean (before the fix): `AutoSE.Providers.Config.summary_prompt_has_no_name_before`, over the fact table `promptSitesBefore` (the old `promptSites`), which `test_providers_prompt_sites` recomputes from the source.
 - Test: `test_every_prompt_has_a_name`.
 - Severity: low. A repo cannot tune the one prompt that decides what a long session remembers, for a small model that needs different wording.
 - security: no

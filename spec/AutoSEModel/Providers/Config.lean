@@ -508,13 +508,15 @@ badly typed (#45). -/
 theorem badly_typed_override_refused :
     (∀ ty v w, coerce ty v = some w → hasTy ty w) ∧
     (∀ ty b, coerce ty (.bool b) = none) ∧
+    (∀ ty, ty ≠ .str → coerce ty .none_ = none ∧ coerce ty .list = none ∧ coerce ty .dict = none) ∧
     (∀ t : Int, t % 10 ≠ 0 → coerce .int (.float t) = none) ∧
     (∀ v w, coerce .str v = some w → v = .none_ ∨ ∃ s, v = .str s) ∧
     (∀ fields kvs k ty v, (k, v) ∈ kvs → fields.lookup k = some ty → coerce ty v = none →
       ∃ e, merged fields (.mapping kvs) = .error e) ∧
     (∀ fields kvs k, merged fields (.mapping kvs) = .error (.badType k) →
       ∃ v ty, (k, v) ∈ kvs ∧ fields.lookup k = some ty ∧ coerce ty v = none) := by
-  refine ⟨coerce_hasTy, fun ty b => by cases ty <;> rfl, fun t ht => by simp [coerce, ht],
+  refine ⟨coerce_hasTy, fun ty b => by cases ty <;> rfl,
+    fun ty h => by cases ty <;> simp_all [coerce], fun t ht => by simp [coerce, ht],
     fun v w h => ?_, fun fields kvs k ty v hm hl hc => ?_, fun fields kvs k h => ?_⟩
   · cases v <;> simp [coerce] at h ⊢
   · simp only [merged, mergedWith]

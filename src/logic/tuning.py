@@ -236,7 +236,7 @@ def _merged(defaults: _T, overrides: Any, label: str) -> _T:
         current = getattr(defaults, key)
         try:
             coerced[key] = _typed(type(current), value)
-        except (TypeError, ValueError) as exc:
+        except (TypeError, ValueError, OverflowError) as exc:
             raise ConfigurationError(
                 f"'{label}.{key}' must be a {type(current).__name__}, got {value!r}"
             ) from exc
@@ -258,7 +258,7 @@ def _typed(expected: type, value: Any) -> Any:
         if isinstance(value, str):
             return value
         raise TypeError(value)
-    if isinstance(value, bool):
+    if expected in (int, float) and isinstance(value, bool):
         raise TypeError(value)
     if expected is int:
         if isinstance(value, float):

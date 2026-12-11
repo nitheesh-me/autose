@@ -760,7 +760,10 @@ class SessionBridge:
         if not key and current.provider == "openai-compatible" and _same_address(
             current.base_url, url
         ):
-            key = self._credentials.resolve("openai-compatible") or current.api_key
+            try:
+                key = self._credentials.usable("openai-compatible") or current.api_key
+            except ConfigurationError as exc:
+                raise BridgeError(str(exc)) from exc
         runtime = probe_runtime(get_provider("openai-compatible"), base_url=url, api_key=key)
         if not runtime.reachable:
             error = runtime.error or ""
@@ -1813,11 +1816,13 @@ class SessionBridge:
         with self._lock:
             if self._config.inference.api_key == removed:
                 # What the default falls back to, as a holder would (DR-058).
-                self._adopt_key(
-                    name,
-                    self._credentials.resolve(name)
-                    or key_from_elsewhere(self._config, name),
-                )
+                try:
+                    fallback = self._credentials.usable(name)
+                except ConfigurationError:
+                    # A variable no header can carry is no fallback (#156):
+                    # the next turn is refused for want of a key instead.
+                    fallback = ""
+                self._adopt_key(name, fallback or key_from_elsewhere(self._config, name))
             self._pick_up_keys()
         self._broadcast_state()
         return self.providers()

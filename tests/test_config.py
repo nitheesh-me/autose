@@ -268,6 +268,7 @@ def test_stream_defaults_to_true():
         ("classifier", "reasoning_effort", ["low"]),
         ("classifier", "reasoning_effort", 5),
         ("tool_output", "max_chars", float("inf")),
+        ("craft", "time_budget_seconds", 10**400),
     ],
 )
 def test_a_badly_typed_tuning_value_is_refused_naming_section_and_key(section, key, value):

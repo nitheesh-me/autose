@@ -194,7 +194,7 @@ def _with_stored_key(config: AutoSEConfig) -> AutoSEConfig:
     """
     if _api_key_override():
         return config
-    key = CredentialStore().resolve(config.inference.provider)
+    key = CredentialStore().usable(config.inference.provider)
     if not key:
         return config
     return config.with_inference(replace(config.inference, api_key=key))

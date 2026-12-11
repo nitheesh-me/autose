@@ -119,7 +119,7 @@ def _connection(
     view = store.view(
         provider.name, configured=configured_key, configured_source=configured_source
     )
-    key = store.resolve(provider.name) or configured_key
+    key = store.usable(provider.name) or configured_key
     row = Connection(
         provider=provider.name,
         description=provider.description,
@@ -184,7 +184,7 @@ def provider_settings(
             f"{name} has no conventional address; give a base_url to use it"
         )
     key = api_key if api_key is not None else (
-        (credentials or CredentialStore()).resolve(name) or (base.api_key if same else "")
+        (credentials or CredentialStore()).usable(name) or (base.api_key if same else "")
     )
     if registered.requires_api_key and not key:
         raise ConfigurationError(missing_key_message(registered))

@@ -255,7 +255,7 @@ def test_an_ollama_api_key_that_cannot_be_used_is_refused_when_read(store, monke
     checked when it is read, naming the variable and never the key."""
     monkeypatch.setenv("OLLAMA_API_KEY", _BAD)
     with pytest.raises(ConfigurationError, match="OLLAMA_API_KEY is not a usable API key") as caught:
-        store.resolve("ollama-cloud")
+        store.usable("ollama-cloud")
     assert "sk-test" not in str(caught.value)
 
 
@@ -267,14 +267,54 @@ def test_a_hand_edited_key_that_cannot_be_used_is_refused_when_read(store, monke
     with pytest.raises(
         ConfigurationError, match=r"the key saved for ollama-cloud in .* is not a usable API key"
     ) as caught:
-        store.resolve("ollama-cloud")
+        store.usable("ollama-cloud")
     assert "sk-test" not in str(caught.value)
 
 
 def test_a_usable_ollama_api_key_still_resolves(store, monkeypatch):
     """The check leaves a well-formed variable as it was."""
     monkeypatch.setenv("OLLAMA_API_KEY", " sk-test-000-env ")
-    assert store.resolve("ollama-cloud") == "sk-test-000-env"
+    assert store.usable("ollama-cloud") == "sk-test-000-env"
+
+
+def test_autose_api_key_still_wins_over_an_unusable_ollama_api_key(tmp_path, monkeypatch):
+    """The check is where a key is used: `AUTOSE_API_KEY` overrides the variable, so a
+    stale `OLLAMA_API_KEY` stops neither start-up nor the session (review of #171)."""
+    monkeypatch.setenv("AUTOSE_API_KEY", "sk-test-000-env")
+    monkeypatch.setenv("OLLAMA_API_KEY", _BAD)
+    path = tmp_path / "c.yaml"
+    _write_config(path, {"provider": "ollama-cloud", "model": "m"})
+    config = load_config(path, workspace_root=tmp_path)
+    holder = ProviderKey(
+        CredentialStore(), "ollama-cloud", config.inference.api_key,
+        elsewhere=key_from_elsewhere(config, "ollama-cloud"),
+    )
+    assert holder.key == "sk-test-000-env"
+    assert not holder.check()
+
+
+def test_a_hand_edited_key_is_refused_before_every_turn_until_fixed(monkeypatch):
+    """A holder adopting a stored key that no header can carry refuses, and keeps
+    refusing on the next check, instead of quietly keeping the old key."""
+    monkeypatch.delenv("OLLAMA_API_KEY", raising=False)
+    store = CredentialStore()
+    store.save("ollama-cloud", "sk-test-000-good")
+    holder = ProviderKey(store, "ollama-cloud", "sk-test-000-good")
+    store.path.write_text(yaml.safe_dump({"providers": {"ollama-cloud": {"api_key": _BAD}}}))
+    for _ in range(2):
+        with pytest.raises(ConfigurationError, match="is not a usable API key"):
+            holder.check()
+    assert holder.key == "sk-test-000-good"
+
+
+def test_a_recorded_cloud_session_stays_put_with_an_unusable_ollama_api_key(monkeypatch):
+    """`return_to_recorded_model` explains why it stays where it is; the explanation
+    itself must not raise (review of #171)."""
+    from logic.session import _unusable_reason
+
+    monkeypatch.setenv("OLLAMA_API_KEY", _BAD)
+    error = ConfigurationError("OLLAMA_API_KEY is not a usable API key: …")
+    assert _unusable_reason("ollama-cloud", error, CredentialStore()) == str(error)
 
 
 def test_start_up_on_ollama_cloud_with_an_unusable_ollama_api_key_is_refused(

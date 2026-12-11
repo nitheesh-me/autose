@@ -154,12 +154,17 @@ class CredentialStore:
         return os.environ.get(variable, "").strip() if variable else ""
 
     def resolve(self, provider: str) -> str:
-        """The key to use for *provider*: stored first, then its env variable.
+        """The key to use for *provider*: stored first, then its env variable."""
+        return self.stored(provider) or self.environment(provider)
 
-        Either is checked as a key typed into the dashboard is, since neither
-        went through :meth:`save`: a hand-edited file or a variable holding a
-        character no request header can carry is refused here, naming where
-        it came from, rather than failing every request (#156).
+    def usable(self, provider: str) -> str:
+        """:meth:`resolve`, checked as a key typed into the dashboard is.
+
+        Neither a hand-edited file nor the provider's variable went through
+        :meth:`save`, so one holding a character no request header can carry
+        is refused here, naming where it came from, never the key (#156).
+        Called where the key is about to be used, so a bad variable that
+        another key overrides (``AUTOSE_API_KEY``) stops nothing.
         """
         stored = self.stored(provider)
         if stored:
@@ -286,12 +291,16 @@ class ProviderKey:
         stamp = self._store.stamp()
         if stamp == self._stamp:
             return False
-        self._stamp = stamp
         fresh = self._store.resolve(self.provider)
+        key = fresh or self._elsewhere
+        if fresh and fresh != self._seen and key != self.key:
+            # About to be sent: refused if no header can carry it (#156),
+            # before anything is recorded, so every turn says so until fixed.
+            self._store.usable(self.provider)
+        self._stamp = stamp
         if fresh == self._seen:
             return False
         self._seen = fresh
-        key = fresh or self._elsewhere
         if key == self.key:
             return False
         self.key = key
