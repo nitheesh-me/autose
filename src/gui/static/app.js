@@ -356,6 +356,7 @@ function handleFrame(frame) {
           : `Stopping ${shortId(id)} after its current step.`
       );
       renderStatus();
+      renderHeader(); // a stop holds the queue, so the tier note changes
       renderRail();
       break;
     }
@@ -426,6 +427,7 @@ function handleFrame(frame) {
         state.queue_reopened = Boolean(frame.reopened);
         renderConversation();
         renderStatus(); // the composer's hint says what a queued request waits for
+        renderHeader(); // and the tier note, how long the switch stays locked
       }
       renderRail();
       break;
@@ -915,19 +917,40 @@ function renderHeader() {
   const tiers = state.tiers || [];
   const chosen = state.auto_classify ? "auto" : state.tier;
   // The tier as a switch: Auto, then each tier, with what it does on hover.
-  const locked = !state.ready || state.running;
+  // DR-031 (#31): a working session's tier is refused, so while it runs the
+  // switch is locked, looks it, and says why instead of what each tier does.
+  const busy = Boolean(state.ready && state.running);
+  const locked = !state.ready || busy;
+  const items = [
+    { name: "auto", label: "Auto", title: "Pick a tier for each request" },
+    ...tiers.map((tier) => ({ name: tier.name, label: humanize(tier.name), title: `${tier.name}: ${TIER_SHORT[tier.name] || tier.summary}` })),
+  ];
+  // A queue that is not held starts its next request as this run ends
+  // (DR-042), so the switch stays locked until the queue has run too. A run
+  // being stopped holds the queue instead, so then only the run counts. The
+  // snapshot's `stopping` is per session; the page's own Stop flag is not.
+  const queued = ((state.queue || []).length > 0) && !state.queue_held && !state.stopping;
+  const why = queued
+    ? "The tier cannot change while this session works. Wait for its run and the requests queued behind it to finish, or open another session."
+    : "The tier cannot change while this session's run works. Wait for it to finish, or open another session.";
   setHtml(
     dom.tier,
-    [
-      { name: "auto", label: "Auto", title: "Pick a tier for each request" },
-      ...tiers.map((tier) => ({ name: tier.name, label: humanize(tier.name), title: `${tier.name}: ${TIER_SHORT[tier.name] || tier.summary}` })),
-    ]
+    items
       .map(
         (item) =>
-          `<button type="button" data-tier="${escapeHtml(item.name)}" aria-pressed="${item.name === chosen}" title="${escapeHtml(item.title)}"${locked ? " disabled" : ""}>${tierIconMarkup(item.name, 15)}${escapeHtml(item.label)}</button>`
+          `<button type="button" data-tier="${escapeHtml(item.name)}" aria-pressed="${item.name === chosen}" title="${escapeHtml(busy ? why : item.title)}"${locked ? " disabled" : ""}>${tierIconMarkup(item.name, 15)}${escapeHtml(item.label)}</button>`
       )
       .join("")
   );
+  dom.tier.classList.toggle("busy", busy);
+  const lockNote = el("tier-lock");
+  // No tier is named: a request can carry its own (DR-049), and the run's
+  // tier is on its card, so the note says only that the switch waits.
+  lockNote.hidden = !busy;
+  lockNote.textContent = busy
+    ? (queued ? "The tier can change once this run and the queued requests end" : "The tier can change once this run ends")
+    : "";
+  lockNote.title = busy ? why : "";
 
   // DR-036: every usable provider's models, grouped, once /api/providers has
   // answered; until then the focused session's own provider's list.

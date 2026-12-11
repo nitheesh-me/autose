@@ -22,6 +22,7 @@ from logic.inference.ollama_chat import OllamaChatModel  # noqa: E402
 from logic.inference.openai_compatible import OpenAICompatibleChatModel  # noqa: E402
 from logic.requirements import Requirement  # noqa: E402
 from logic.tiers import ratchet  # noqa: E402
+from logic.workflows.staged import _recheck  # noqa: E402
 from logic.workflows.verdict import derive_verdict  # noqa: E402
 
 from .conftest import mirrors  # noqa: E402
@@ -68,6 +69,7 @@ def test_derive_verdict(model, ledger, line, available):
     assert lean["passed"] == py.passed
     assert lean["overridden"] == py.overridden
     assert lean["unmet"] == list(py.unmet)
+    assert " ".join(lean["reason"]) == py.reason
     if not py.passed:
         assert lean["target"] == py.target
         assert lean["unchecked_only"] == py.unchecked_only
@@ -84,6 +86,36 @@ def test_derive_verdict(model, ledger, line, available):
             assert py.feedback == "The validator rejected this attempt."
         else:
             assert "no readable 'VERDICT: PASS'" in py.feedback
+
+
+def _report(line) -> str:
+    report = "Checked things.\n"
+    if line is not None:
+        report += f"VERDICT: {'PASS' if line[0] else 'FAIL'} {' '.join(line[1])}\n"
+    return report
+
+
+@mirrors("logic.workflows.staged._recheck")
+@SETTINGS
+@given(ledger=LEDGER, line=LINE, available=AVAILABLE)
+def test_recheck(model, ledger, line, available):
+    py = _recheck(derive_verdict(_report(line), ledger, available_targets=tuple(available)))
+    lean = model(
+        "recheck",
+        ledger=[{"id": r.id, "description": r.description, "status": r.status} for r in ledger],
+        line=None if line is None else {"passed": line[0], "words": line[1]},
+        available=available,
+    )
+    assert lean["target"] == py.target == "validate"
+    assert lean["unmet"] == list(py.unmet)
+    feedback = lean["feedback"]
+    expected = ("The previous validation pass stopped before it confirmed these requirements: "
+                + ", ".join(feedback["recheck_ids"]) + ". Run a check for each of them first.")
+    if feedback["reason"]:
+        expected += (" That pass also failed the work, saying: " + " ".join(feedback["reason"])
+                     + ". If that describes a defect in the work, check whether the work"
+                     " really has it, and fail the round on that ground only if it does.")
+    assert py.feedback == expected
 
 
 PROGRAMS = st.sampled_from(["git", "gh", "npm", "uv", "python", "python3.12", "/usr/bin/python3",

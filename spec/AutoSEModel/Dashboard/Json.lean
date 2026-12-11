@@ -48,6 +48,7 @@ def facts : Json :=
     ("headless_from_setup_keywords", t Facts.headlessFromSetupKeywords),
     ("headless_writer_catches", t Facts.headlessWriterCatches),
     ("bus_publish_callers", t Facts.busPublishCallers),
+    ("idle_guarded", t Desk.idleGuarded),
     ("published_frame_keys", t Facts.publishedFrameKeys),
     ("rail_payload_keys", t Facts.railPayloadKeys),
     ("current_keys", t Facts.currentKeys),

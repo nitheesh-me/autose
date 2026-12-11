@@ -33,6 +33,13 @@ def feedbackJson : Feedback → Json
   | .unmetIds ids said => Json.mkObj [("unmet_ids", toJson ids), ("said", toJson said)]
   | .rejected => "rejected"
   | .noVerdictLine => "no_verdict_line"
+  | .recheck ids reason => Json.mkObj [("recheck_ids", toJson ids), ("reason", toJson reason)]
+
+def verdictJson (v : Verdict) : Json :=
+  Json.mkObj [("passed", toJson v.passed), ("target", toJson (stageName v.target)),
+    ("feedback", feedbackJson v.feedback), ("unmet", toJson v.unmet),
+    ("overridden", toJson v.overridden), ("unchecked_only", toJson v.uncheckedOnly),
+    ("reason", toJson v.reason)]
 
 def getStr (j : Json) (k : String) : Except String String := j.getObjValAs? String k
 def getStrs (j : Json) (k : String) : Except String (List String) :=
@@ -130,7 +137,7 @@ def eval (j : Json) : Except String Json := do
     let cur ← getStr j "current"
     let cur := match rawTier cur with | .known t => some t | .junk => none
     return toJson (tierName (ratchet cur (rawTier (← getStr j "proposed"))))
-  | "derive_verdict" =>
+  | "derive_verdict" | "recheck" =>
     let ledger ← j.getObjValAs? (Array Json) "ledger"
     let rs ← ledger.toList.mapM fun r => do
       let st ← getStr r "status"
@@ -142,9 +149,8 @@ def eval (j : Json) : Except String Json := do
     let av ← (← getStrs j "available").mapM fun s =>
       match stage? s with | some st => pure st | none => throw s!"unknown stage {s}"
     let v := deriveVerdict line rs av
-    return Json.mkObj [("passed", toJson v.passed), ("target", toJson (stageName v.target)),
-      ("feedback", feedbackJson v.feedback), ("unmet", toJson v.unmet),
-      ("overridden", toJson v.overridden), ("unchecked_only", toJson v.uncheckedOnly)]
+    -- `recheck`: `_recheck` applied to the verdict `derive_verdict` returns.
+    return verdictJson (if (← getStr j "fn") == "recheck" then Staged.recheck v else v)
   | "pattern_from" =>
     return match Allowance.patternFrom (← getStrs j "words") with
       | some p => toJson p

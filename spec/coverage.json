@@ -1,14 +1,14 @@
 {
   "summary": {
-    "claims": 663,
-    "in_scope": 557,
+    "claims": 666,
+    "in_scope": 560,
     "by_status": {
       "out-of-scope": 106,
-      "proved": 477,
-      "refuted": 59,
-      "unmodelled": 21
+      "proved": 480,
+      "refuted": 57,
+      "unmodelled": 23
     },
-    "settled_pct": 96.2,
+    "settled_pct": 95.9,
     "modelled_modules": [
       "gui.automation",
       "gui.bridge",
@@ -78,9 +78,9 @@
     ],
     "functions_in_modelled_modules": 618,
     "functions_mirrored": 246,
-    "mirrors_diff_tested": 268,
-    "mirrors_total": 452,
-    "lean_theorems": 530,
+    "mirrors_diff_tested": 269,
+    "mirrors_total": 453,
+    "lean_theorems": 531,
     "sorry_free": true
   },
   "by_dr": {
@@ -206,8 +206,7 @@
       "out-of-scope": 2
     },
     "DR-031": {
-      "proved": 11,
-      "refuted": 1
+      "proved": 12
     },
     "DR-032": {
       "out-of-scope": 4,
@@ -350,8 +349,8 @@
       "out-of-scope": 1
     },
     "DR-068": {
-      "proved": 2,
-      "refuted": 1
+      "proved": 4,
+      "unmodelled": 2
     },
     "DR-069": {
       "proved": 4
@@ -3920,7 +3919,7 @@
       "id": "DR-031.c5",
       "dr": "DR-031",
       "kind": "safety",
-      "status": "refuted",
+      "status": "proved",
       "quote": "**Refused for that session only:** a second prompt into it (409 — the `Session` race the old flag was really protecting against), and changing its tier, model, or history while it works.",
       "python": [
         "gui.bridge.SessionBridge._require_idle",
@@ -3929,13 +3928,10 @@
         "gui.bridge.SessionBridge.select_model",
         "gui.bridge.SessionBridge.clear_history"
       ],
-      "proved_by": [],
-      "refuted_by": [
-        {
-          "decl": "AutoSE.Dashboard.Desk.tier_changes_while_running",
-          "issue": 31
-        }
+      "proved_by": [
+        "AutoSE.Dashboard.Desk.busy_session_refuses_changes"
       ],
+      "refuted_by": [],
       "reason": ""
     },
     {
@@ -8860,21 +8856,16 @@
       "id": "DR-068.c2",
       "dr": "DR-068",
       "kind": "safety",
-      "status": "refuted",
-      "quote": "a failing pass sends work back (DR-005), a pass that checked nothing is run again once, and check scripts from an earlier pass are run again by the next pass after a loopback.",
+      "status": "proved",
+      "quote": "a failing pass sends work back (DR-005), a pass that checked nothing is run again once",
       "python": [
         "logic.workflows.staged.StagedWorkflow.stream",
-        "logic.workflows.staged.StagedWorkflow._judge",
-        "logic.workflows.staged._keep_checks",
-        "logic.workflows.staged._restore_checks"
+        "logic.workflows.staged.StagedWorkflow._judge"
       ],
-      "proved_by": [],
-      "refuted_by": [
-        {
-          "decl": "AutoSE.Staged.explicit_fail_rerouted_to_validate",
-          "issue": 7
-        }
+      "proved_by": [
+        "AutoSE.Staged.failing_pass_sent_back"
       ],
+      "refuted_by": [],
       "reason": ""
     },
     {
@@ -8891,6 +8882,52 @@
       ],
       "refuted_by": [],
       "reason": ""
+    },
+    {
+      "id": "DR-068.c4",
+      "dr": "DR-068",
+      "kind": "safety",
+      "status": "unmodelled",
+      "quote": "check scripts from an earlier pass are run again by the next pass after a loopback.",
+      "python": [
+        "logic.workflows.staged.StagedWorkflow.stream",
+        "logic.workflows.staged._keep_checks",
+        "logic.workflows.staged._restore_checks"
+      ],
+      "proved_by": [],
+      "refuted_by": [],
+      "reason": "Staged.run has no workspace: the check scripts _keep_checks saves and _restore_checks puts back have no counterpart in the model."
+    },
+    {
+      "id": "DR-068.c5",
+      "dr": "DR-068",
+      "kind": "safety",
+      "status": "proved",
+      "quote": "A pass that checked nothing is one that left at least one requirement unmet, and every unmet requirement `Unverified`, whatever its verdict line says.",
+      "python": [
+        "logic.workflows.verdict.derive_verdict"
+      ],
+      "proved_by": [
+        "AutoSE.Staged.checked_nothing_from_ledger"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-068.c6",
+      "dr": "DR-068",
+      "kind": "safety",
+      "status": "unmodelled",
+      "quote": "When such a pass wrote `VERDICT: FAIL` with a reason, the pass run again is told that reason along with the requirements it has to check.",
+      "python": [
+        "logic.workflows.staged.StagedWorkflow.stream",
+        "logic.workflows.staged._recheck",
+        "logic.workflows.staged._as_sentence",
+        "logic.workflows.verdict.derive_verdict"
+      ],
+      "proved_by": [],
+      "refuted_by": [],
+      "reason": "Staged.run carries no feedback, so the model cannot follow the reason into the next Validate prompt. Staged.recheck_told_reason proves what _recheck builds; tests/test_staged_workflow.py checks the prompt."
     },
     {
       "id": "DR-069.c1",
@@ -15788,6 +15825,13 @@
       "lean": [
         "AutoSE.Providers.Config.boundsFromTuning",
         "AutoSE.Session.Limits.boundsFromTuning"
+      ],
+      "status": "mirrored+diff-tested"
+    },
+    {
+      "python": "logic.workflows.staged._recheck",
+      "lean": [
+        "AutoSE.Staged.recheck"
       ],
       "status": "mirrored+diff-tested"
     },
