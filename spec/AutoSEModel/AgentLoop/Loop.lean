@@ -7,7 +7,7 @@ finish reason, reasoning), a `MalformedToolCallError`, or any other `InferenceEr
 
 Modelled as written:
 * the round cap (`max_tool_rounds`, unlimited by default) checked before each round, counting
-  every round but one whose reply was malformed (#124);
+  every round except those whose reply was malformed (#124);
 * the malformed-tool-call retry (`_MAX_MALFORMED_TOOL_CALLS = 3`, DR-039);
 * the silent-turn nudge (`max_empty_turn_nudges`, default 2, DR-019), chosen by whether any tool
   result has been recorded, and the no-change nudge of a `requires_changes` stage (at most 3);

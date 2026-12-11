@@ -12,8 +12,8 @@
  * new run starting, goes back to the latest.
  *
  * Loaded after app.js, whose helpers and state it uses (desk, focusId, state,
- * api, dom, escapeHtml, humanize, renderInspector, setInspectorOpen). Nothing
- * here writes.
+ * api, dom, escapeHtml, humanize, malformedLine, renderInspector,
+ * setInspectorOpen). Nothing here writes.
  */
 
 /* Traces fetched so far, by session and turn: { loaded, failed, run }. A
