@@ -307,19 +307,19 @@ def _terminal():
     return console, ActivityIndicator(console, keys=KeyReader(stream=io.StringIO()))
 
 
-@seen_in_the_terminal(13)
 @pytest.mark.parametrize("then", ["tool line", "ctrl-c note"])
 def test_a_line_printed_after_streamed_text_starts_on_a_row_of_its_own(then):
-    """CODE.tui-line-above, "Emit a permanent line without disturbing the live status."
+    """CODE.tui-line-above, fixed by nitheesh-me/autose#116 — `ActivityIndicator._print_above`
+    ends the row streamed text left open before it prints (no Lean theorem: terminal rendering).
 
     A spark round streams "Let me look at VERSION first." with no newline at the end, as
-    `App._turn` prints each chunk (`end=""`), then calls a tool; or the person presses ctrl-c,
-    whose note `App._announce_stop` prints through `ActivityIndicator.note`. Either line is
-    printed onto the row the text left open.
+    `App._turn` prints each chunk (`streamed`, then `end=""`), then calls a tool; or the person
+    presses ctrl-c, whose note `App._announce_stop` prints through `ActivityIndicator.note`.
+    Either line used to be printed onto the row the text left open.
     """
     console, activity = _terminal()
     activity.start("thinking")
-    activity.begin_answer()
+    activity.streamed("Let me look at VERSION first.")
     console.print("Let me look at VERSION first.", end="", markup=False, highlight=False)
     if then == "tool line":
         activity.emit(Event("tool_completed", "read_file", {"tool": "read_file", "result_chars": 39}))
@@ -329,13 +329,13 @@ def test_a_line_printed_after_streamed_text_starts_on_a_row_of_its_own(then):
     assert "Let me look at VERSION first." in rows, rows
 
 
-@seen_in_the_terminal(14)
 def test_a_stage_s_draft_after_a_tool_is_labelled_with_the_stage():
-    """DR-016.c8, "while still being able to render thinking distinctly".
+    """DR-016.c8, fixed by nitheesh-me/autose#117 — the stage's label is kept apart from the
+    status word (`ActivityIndicator._stage_label`; no Lean theorem: terminal rendering).
 
     In craft's Execute the first round is a bare `write_file` call and the second streams the
-    stage's own text. `_on_tool_completed` resets the state to "thinking", so that text, which is
-    answer text and not reasoning, is kept and summarised as "thinking — draft".
+    stage's own text. `_on_tool_completed` reset the state to "thinking", so that text, which is
+    answer text and not reasoning, was kept and summarised as "thinking — draft".
     """
     _console, activity = _terminal()
     activity.start("thinking")

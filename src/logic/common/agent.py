@@ -738,6 +738,7 @@ class BaseAgent:
                         "agent_nudged",
                         "asked to continue" if not gathered else "asked for the final answer",
                         stage=self.name,
+                        cause="quiet",
                         attempt=nudges,
                         gathered_evidence=gathered,
                         finish_reason=completion.finish_reason,
@@ -762,6 +763,7 @@ class BaseAgent:
                         "agent_nudged",
                         "asked to make the changes; none were made",
                         stage=self.name,
+                        cause="no_changes",
                         attempt=change_nudges,
                     )
                     continue
@@ -1029,7 +1031,9 @@ class BaseAgent:
                 # inference, and not a finished answer (DR-030).
                 holder["result"] = self._cancelled(memory, usage, metrics)
                 return
-            forced, usage, out_of_room = self._answer_without_tools(memory, usage)
+            forced, usage, out_of_room = self._answer_without_tools(
+                memory, usage, cause="context_thrashing" if thrashing else "stalled"
+            )
             if forced is not None:
                 holder["result"] = AgentResult(
                     content=forced.content,
@@ -1361,9 +1365,12 @@ class BaseAgent:
         )
 
     def _answer_without_tools(
-        self, memory: AgentMemory, usage: Usage
+        self, memory: AgentMemory, usage: Usage, *, cause: str = "stalled"
     ) -> tuple[CompletionResult | None, Usage, bool]:
         """One round with no tools offered, for a model that keeps calling them.
+
+        *cause* is what the nudge says it follows: ``stalled``, or
+        ``context_thrashing`` when the window was too small to keep progress.
 
         Returns the completion when it carries an answer, else ``None``; and
         whether the reply was silent because it hit the output cap.
@@ -1375,6 +1382,14 @@ class BaseAgent:
             prepared = self._budget.prepare(
                 memory.messages, None, request_index=memory.request_index
             )
+            # Before the request, so the wait it starts is explained while it
+            # lasts; a nudge after a stall, with no attempt to count (#79).
+            self._emit(
+                "agent_nudged",
+                "asked for the final answer with tools disabled",
+                stage=self.name,
+                cause=cause,
+            )
             completion = self._model.complete(
                 prepared.messages,
                 tools=None,
@@ -1383,12 +1398,6 @@ class BaseAgent:
         except ContextBudgetError:
             return None, usage, False
         usage = _add_usage(usage, completion.usage)
-        self._emit(
-            "agent_nudged",
-            "asked for the final answer with tools disabled",
-            stage=self.name,
-            finish_reason=completion.finish_reason,
-        )
         if completion.has_tool_calls or not completion.content.strip():
             out_of_room = completion.is_empty and completion.finish_reason == "length"
             return None, usage, out_of_room

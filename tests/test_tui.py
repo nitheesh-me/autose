@@ -21,7 +21,7 @@ from logic.inference.settings import InferenceSettings
 from logic.session import Session
 from logic.tiers import CRAFT, SPARK
 from tests.support.commands import SLEEP
-from tests.support.fakes import ScriptedChatModel, answer
+from tests.support.fakes import ScriptedChatModel, answer, calls, tool_call
 from tui.activity import ActivityIndicator
 from tui.approval import TerminalApprovalGate
 from tui.cli import main, parse_args
@@ -33,6 +33,7 @@ from tui.render import (
     banner,
     denied_line,
     format_tokens,
+    loopback_notice,
     model_table,
     reasoning_transcript,
     runtime_table,
@@ -1100,6 +1101,149 @@ def test_a_nudge_is_shown_rather_than_a_silent_hang():
     output = console.file.getvalue()
     assert "asked for the final answer" in output
     assert "attempt 1" in output
+
+
+@pytest.mark.parametrize(
+    ("message", "data", "line"),
+    [
+        # #79: the answer asked for after a stall has no attempt, and the model did not go quiet.
+        ("asked for the final answer with tools disabled",
+         {"stage": "spark", "cause": "stalled"},
+         "! stalled — asked for the final answer with tools disabled"),
+        # After context thrashing the notice above says why; it was not a stall.
+        ("asked for the final answer with tools disabled",
+         {"stage": "spark", "cause": "context_thrashing"},
+         "! asked for the final answer with tools disabled"),
+        # The model answered, but changed nothing: it did not go quiet either.
+        ("asked to make the changes; none were made",
+         {"stage": "execute", "attempt": 2, "cause": "no_changes"},
+         "! asked to make the changes; none were made (attempt 2)"),
+        ("asked to continue",
+         {"stage": "execute", "attempt": 1, "gathered_evidence": False, "cause": "quiet"},
+         "! model went quiet — asked to continue (attempt 1)"),
+    ],
+)
+def test_a_nudge_line_names_its_cause_and_an_attempt_only_when_there_is_one(message, data, line):
+    console = _console()
+    indicator = ActivityIndicator(console)
+    indicator.emit(Event("agent_nudged", message, data))
+    assert console.file.getvalue().strip() == line
+
+
+def test_a_loopback_with_unlimited_iterations_says_unlimited():
+    """#86, DR-030.c3: no user-facing string prints a cap of `None` or `-1`."""
+    assert "(attempt 1 of unlimited)" in _render(
+        loopback_notice({"target": "execute", "iteration": 1, "cap": None})
+    )
+    assert "(attempt 2 of 3)" in _render(
+        loopback_notice({"target": "execute", "iteration": 2, "cap": 3})
+    )
+
+
+def test_the_status_after_a_tool_in_a_stage_names_the_stage():
+    """#117: inside a stage, the status line goes back to the stage's label after a tool, and
+    to "thinking" once the stage is over."""
+    indicator = ActivityIndicator(_console())
+    indicator.start("thinking")
+    indicator.emit(Event("workflow_started", "", {"tier": "craft", "stages": ["plan", "execute"]}))
+    indicator.emit(Event("stage_started", "Implementing", {"stage": "execute", "title": "Execute"}))
+    indicator.emit(Event("tool_called", "", {"tool": "write_file", "arguments": {"path": "a.py"}}))
+    assert indicator._frame().plain.split()[0] == "write_file"
+    indicator.emit(Event("tool_completed", "", {"tool": "write_file", "result_chars": 3}))
+    assert indicator._frame().plain.startswith(" Implementing")
+    indicator.emit(Event("stage_finished", "", {"stage": "execute"}))
+    assert indicator._frame().plain.startswith(" thinking")
+
+
+def test_a_tool_line_after_an_approval_that_printed_nothing_starts_its_own_row():
+    """#116 under --yes (or a standing allowance): the gate prints nothing, so the indicator
+    ends the streamed text's row itself when the approval is requested."""
+    console = _console()
+    indicator = ActivityIndicator(console)
+    indicator.start()
+    indicator.streamed("Now I'll write it.")
+    console.print("Now I'll write it.", end="")
+    indicator.emit(Event("approval_requested", "", {"tool": "write_file"}))
+    indicator.emit(Event("approval_resolved", "", {"tool": "write_file", "approved": True}))
+    indicator.emit(Event("tool_completed", "", {"tool": "write_file", "result_chars": 3}))
+    indicator.stop()
+    rows = console.file.getvalue().splitlines()
+    assert rows[0] == "Now I'll write it."
+    assert rows[1].lstrip().startswith("⚒ write_file")
+
+
+def test_a_stage_s_text_after_its_reasoning_is_kept_under_the_stage():
+    """#117, DR-016.c8: reasoning and the stage's own text in one round are two segments."""
+    indicator = ActivityIndicator(_console())
+    indicator.start()
+    indicator.emit(Event("workflow_started", "", {"tier": "craft", "stages": ["plan", "execute"]}))
+    indicator.emit(Event("stage_started", "Implementing", {"stage": "execute", "title": "Execute"}))
+    indicator.emit(Event("agent_reasoning_delta", "let me think"))
+    indicator.emit(Event("stage_output_delta", "Wrote retry.py.", {"stage": "execute"}))
+    indicator.emit(Event("stage_finished", "", {"stage": "execute"}))
+    assert indicator.thoughts == (
+        ("thinking", "let me think"), ("Implementing — draft", "Wrote retry.py.")
+    )
+
+
+def test_the_app_ends_an_open_row_once():
+    """#116: `end_row` prints the app's newline after the answer as before and clears the flag,
+    so a line printed above next adds no blank row; `close_row` ends only an open row."""
+    console = _console()
+    indicator = ActivityIndicator(console)
+    indicator.start()
+    indicator.streamed("Done.")
+    console.print("Done.", end="")
+    indicator.close_row()
+    indicator.close_row()
+    indicator.note("a note")
+    indicator.streamed("Again.\n")
+    console.print("Again.\n", end="")
+    indicator.end_row()
+    indicator.note("another")
+    assert console.file.getvalue().splitlines() == ["Done.", "  a note", "Again.", "", "  another"]
+
+
+def test_a_tool_line_after_streamed_text_starts_a_row_of_its_own(tmp_path):
+    """#116, in the real turn: a spark round streams text with no newline and calls a tool. The
+    tool line goes on the next row, and the answer after it ends as before, with no blank row
+    added and none taken away."""
+    from tui.app import App
+
+    (tmp_path / "VERSION").write_text("release-7.3\n", encoding="utf-8")
+    script = [
+        calls(tool_call("read_file", path="VERSION"), content="Let me look at VERSION first."),
+        answer("It is release-7.3."),
+    ]
+    register_provider(
+        Provider(
+            name="test-tui-116",
+            chat_model=lambda settings: ScriptedChatModel(script),
+            catalog=lambda settings: SimpleNamespace(list_models=lambda: (_MODEL,)),
+            is_local=True,
+        ),
+        replace=True,
+    )
+    console = _console()
+    activity = ActivityIndicator(console)
+    session = Session(
+        inference=InferenceSettings(
+            base_url="http://test/v1", model=_MODEL.name, provider="test-tui-116"
+        ),
+        workspace=Workspace.at(tmp_path),
+        model_info=_MODEL,
+        auto_classify=False,
+        default_tier=SPARK,
+        events=activity,
+    )
+    app = App(session, console=console, approval_gate=TerminalApprovalGate(console),
+              activity=activity)
+    app._turn("which release is this?")
+    lines = [line.rstrip() for line in console.file.getvalue().splitlines()]
+    text_at = lines.index("Let me look at VERSION first.")
+    assert lines[text_at + 1].lstrip().startswith("⚒ read_file")
+    assert lines[text_at + 2] == "It is release-7.3."
+    assert lines[text_at + 3] == ""
 
 
 def test_yes_and_workspace_preserve_tuning_and_prompt_overrides(monkeypatch):
