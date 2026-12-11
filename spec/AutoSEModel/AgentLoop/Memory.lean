@@ -134,9 +134,8 @@ theorem cutText_length_le (k : Nat) (t : String) :
   · simp [cutText, h]; omega
   · simp [cutText, h, String.length_append, String.length_ofList]; omega
 
-/-- DR-004 (amended, #26): each stored prompt and answer is cut to `max_exchange_chars`, followed
-by a marker; a text within the cap is kept whole. -/
-@[dr_claim "DR-004.c13"]
+/-- Each stored prompt and answer is cut to `max_exchange_chars`, followed by a marker; a text
+within the cap is kept whole. (Part of DR-004.c13, `AutoSE.Session.Store.stored_cut_on_record_and_restore`.) -/
 theorem exchange_cut_with_marker (k : Nat) (t : String) :
     (t.length ≤ k → cutText (some k) t = t) ∧
     (k < t.length → cutText (some k) t = String.ofList (t.toList.take k) ++ cutMarker k ∧
@@ -195,10 +194,10 @@ theorem rebound_bounded (cfg : SessionCfg) (v m k : Nat) (hv : cfg.maxVerbatim =
 /-- DR-004: "Every scope has a hard cap and fails explicitly on overflow rather than growing
 unbounded." For session memory with its bounds set (the defaults: 4 exchanges, 2,000 characters of
 summary, 100,000 characters per prompt and per answer), recording any exchange, with any
-summariser outputs, keeps it within them: at most `v` exchanges, a summary of at most `m`
+summariser outputs, keeps it within them (the `record` half of DR-004.c3,
+`AutoSE.Session.Store.session_memory_hard_cap`): at most `v` exchanges, a summary of at most `m`
 characters, and each stored prompt and answer cut to `k` characters plus the marker that says so
 (#26). -/
-@[dr_claim "DR-004.c3"]
 theorem session_memory_bounded (cfg : SessionCfg) (v m k : Nat) (hv : cfg.maxVerbatim = some v)
     (hm : cfg.maxSummary = some m) (hk : cfg.maxExchange = some k)
     (outs : List (Option String)) (prompt answer : String) (s : Session) (h : Bounded v m k s) :

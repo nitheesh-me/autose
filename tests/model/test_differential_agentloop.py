@@ -380,7 +380,8 @@ def test_record_attempts(model, steps):
 @mirrors("logic.common.memory.cut_marker")
 @SETTINGS
 @given(records=st.lists(st.tuples(st.sampled_from(["p", "q", "a long prompt"]),
-                                  st.sampled_from(["a", "", "a long answer"])), max_size=6),
+                                  st.sampled_from(["a", "", "a long answer", "x" * 1300])),
+                        max_size=6),
        outs=st.lists(st.one_of(st.none(), st.sampled_from(["s", " s2 ", ""])), max_size=6),
        max_verbatim=st.none() | st.integers(-2, 3), max_summary=st.none() | st.integers(-2, 3),
        compress=st.booleans(), max_exchange=st.none() | st.integers(-2, 4) | st.just(1234))

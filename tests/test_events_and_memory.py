@@ -350,4 +350,3 @@ def test_a_restored_record_is_cut_too():
     memory = SessionMemory(max_exchange_chars=5)
     memory.restore("", [("prompt", "a long answer")])
     assert memory.exchanges[0].answer == "a lon\n[… cut from the stored copy at 5 characters]"
-
