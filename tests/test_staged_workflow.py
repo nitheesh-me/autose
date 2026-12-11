@@ -271,6 +271,80 @@ def test_a_re_check_is_told_the_defect_an_explicit_fail_named(tmp_path):
     assert "returns None on empty input" in loopbacks[1].data["feedback"]
 
 
+def _two_unchecked(tmp_path, first: str, second: str):
+    """Two Validate passes in a row that leave R2 unchecked, then Execute and a passing
+    Validate. Returns the loopback events and the model."""
+    events = RecordingEventSink()
+    request = _request(
+        tmp_path,
+        [
+            plan("R1", "R2"),
+            execute("R1", "R2"),
+            _unchecked_r2(first),
+            _unchecked_r2(second),
+            execute("R1", "R2"),
+            validate("R1", "R2"),
+        ],
+        events=events,
+    )
+    assert _validating().run(request).succeeded
+    loopbacks = events.of_type("loopback")
+    assert [event.data["target"] for event in loopbacks] == [VALIDATE, EXECUTE]
+    return loopbacks, request.model
+
+
+def test_a_re_check_that_also_checked_nothing_hands_on_the_first_reason(tmp_path):
+    """#159: the defect the first pass named reaches Execute, marked as unconfirmed, after
+    the re-check's own feedback; it is still kept out of every "do not repeat" list."""
+    loopbacks, model = _two_unchecked(
+        tmp_path,
+        "VERDICT: FAIL execute — returns None on empty input",
+        "VERDICT: FAIL execute — ran out of time",
+    )
+    assert loopbacks[1].data["feedback"] == (
+        "These requirements are not verified: R2. The validator said: ran out of time"
+        "\n\nThe validation pass before it also failed the work, saying: returns None on "
+        "empty input. Neither pass checked whether that is so."
+    )
+    for request in model.requests:
+        prompt = str(request["messages"])
+        if "# Earlier attempts" in prompt:
+            earlier = prompt.split("# Earlier attempts")[1].split("# Why this was sent back")[0]
+            assert "returns None on empty input" not in earlier
+
+
+@pytest.mark.parametrize(
+    ("first", "second"),
+    [
+        ("VERDICT: FAIL execute", "VERDICT: FAIL execute — ran out of time"),
+        ("VERDICT: FAIL execute — ran out of time", "VERDICT: FAIL execute — ran out of time"),
+    ],
+)
+def test_a_second_unchecked_pass_adds_nothing_new_when_there_is_nothing_new(
+    tmp_path, first, second
+):
+    """#159, unchanged: no reason from the first pass, or the same reason again, adds no
+    line; Execute gets the re-check's feedback as before."""
+    loopbacks, _ = _two_unchecked(tmp_path, first, second)
+    assert loopbacks[1].data["feedback"] == (
+        "These requirements are not verified: R2. The validator said: ran out of time"
+    )
+
+
+def test_a_re_check_is_recorded_as_a_fact_not_an_instruction(tmp_path):
+    """#160: under "Do not repeat these approaches" the re-check reads only that the pass
+    did not check R2, neither the instruction it is given nor the reason."""
+    _, model = _two_unchecked(
+        tmp_path,
+        "VERDICT: FAIL execute — returns None on empty input",
+        "VERDICT: FAIL execute — ran out of time",
+    )
+    prompt = str(model.requests[3]["messages"])
+    earlier = prompt.split("# Earlier attempts")[1].split("# Why this was sent back")[0]
+    assert "Attempt 1 at validate: It did not check R2." in earlier
+    assert "Run a check" not in earlier
+
+
 @pytest.mark.parametrize(
     "verdict",
     ["VERDICT: FAIL execute", "VERDICT: PASS — all good", "VERDICT: FAIL execute."],
