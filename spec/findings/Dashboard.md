@@ -346,6 +346,28 @@ witness: the key's source label is not modelled.
 - **Fix** record where the configured key came from in `load_config` and pass it through, so
   the view says `environment` for `AUTOSE_API_KEY`.
 
+## Dashboard-16: after a reload, a background command's step loses its mark, #172
+
+Seen while taking the screenshots for #168; run on `verified-se` in the dashboard. No Lean
+witness: neither the trace recorder nor the Steps tab is modelled.
+
+- **Claim** DR-062: "A step that went to the background says so and links to its terminal."
+  DR-055: "A stored trace is shaped like a watched run, so the Steps, Usage and Checks tabs draw
+  it with the same renderers and the same wording."
+- **Code** A watched run marks the `run_command` step when `process_started` arrives
+  (`markBackgroundStep`, `src/gui/static/terminals.js`). `TraceRecorder` has no handler for
+  `process_started` (`src/logic/common/trace.py`, `_handlers`), and `_TOOL_KEYS` has no field
+  for it, so the stored step does not say it went to the background. After a reload the Steps tab
+  draws the step from the stored trace (`steps.js`): "Running sleep 1", no "open its terminal".
+- **Trigger** a run whose model calls `run_command` with `background=true`; when it has finished,
+  reload the page and open Steps.
+- **Repro** (`test_a_stored_trace_says_which_step_went_to_the_background`): the stored step has no
+  `background`.
+- **Severity** low: the output is still in the step, and the command is in Terminals.
+- **security:** no.
+- **Fix** record `process_started`'s id on the running `run_command` step (a `background` key,
+  kept by `_TOOL_KEYS` and read back as text), and let `steps.js` copy it into the step it shapes.
+
 ## Out-of-scope reclassifications
 
 - **DR-032.c4** ("A Pro config's `tuning.forge` section and `prompts.design` override are ignored
