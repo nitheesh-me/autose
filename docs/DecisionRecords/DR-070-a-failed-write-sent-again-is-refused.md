@@ -3,7 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-11-13
 - **Decision owners:** AutoSE maintainers
-- **Scope:** the agent loop in `src/logic/common/agent.py`. Applies to every stage that holds `write_file` or `edit_file`. DR-030's no-progress guard and the read-only repeat guard are unchanged.
+- **Scope:** the agent loop in `src/logic/common/agent.py`. Applies to every stage that holds `write_file` or `edit_file`. DR-030's no-progress guard and the read-only repeat guard are unchanged. Amended for a file a background command changes between calls (#120).
 
 ## Context
 
@@ -20,6 +20,8 @@ The loop records each write that fails, keyed on its tool and arguments, the sam
 - **Third send:** it is refused the same way, and the call ends after that round as a stall does. An `agent_stalled` event names the write, and the model is asked once for its answer with tools removed, so the stage still reports what it did. Validate then sees what is missing and can send the work back.
 
 The record is cleared when any write succeeds and whenever a shell command runs, because either may change what the same write would now do. Reads and git queries do not clear it. A write the user denies at an approval prompt is never recorded: its result is a denial, not an error, so the user is asked again if the model resends it.
+
+**Amended (2026-12-11, #120):** The record also keeps what the failed write's file held when it failed, and a later send is refused only while the file still holds it. A command left running in the background (DR-062) keeps running between calls and can rewrite the file with no call reaching the loop; when it has, the send runs as a first send would, and a failure is recorded again against what the file now holds.
 
 ## Consequences
 
