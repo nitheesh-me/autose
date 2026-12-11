@@ -10,6 +10,7 @@ finds, what a probe's catalog answers. A YAML value is a `PyVal` (scalars) or a 
 -/
 import AutoSEModel.Trace
 import AutoSEModel.Providers.Network
+import AutoSEModel.AgentLoop.Memory
 
 namespace AutoSE.Providers.Config
 open AutoSE.Providers.Network (isInfix lower)
@@ -711,8 +712,20 @@ def tuningSections : List (String × List (String × FieldTy)) :=
    ("editing", [("max_edits_per_call", .int)]),
    ("classifier", [("max_output_tokens", .int), ("reasoning_effort", .str),
                    ("max_history_messages", .int)]),
-   ("session", [("max_history_exchanges", .int), ("max_summary_chars", .int)]),
+   ("session", [("max_history_exchanges", .int), ("max_summary_chars", .int),
+                ("max_exchange_chars", .int)]),
    ("spark", tier), ("craft", tier), ("forge", tier)]
+
+/-- DR-021 (amended, #26): "The `session` section gains `max_exchange_chars` (default 100,000),
+the size each stored prompt and answer in session memory is cut to (DR-004)." The field is in the
+`session` section (an int, as the fact table recomputed from `tuning.py` says); the default the
+memory mirror cuts at, `SessionCfg.maxExchange`, is 100,000; and what it caps is DR-004.c13's cut
+(`AutoSE.AgentLoop.exchange_cut_with_marker`). -/
+@[dr_claim "DR-021.c7"]
+theorem session_section_has_exchange_cap :
+    ("max_exchange_chars", FieldTy.int) ∈ ((tuningSections.lookup "session").getD []) ∧
+    ({} : AutoSE.AgentLoop.SessionCfg).maxExchange = some 100000 := by
+  refine ⟨by decide, rfl⟩
 
 def networkWords : List String := ["web", "fetch", "url", "byte", "ssrf", "address", "host",
   "network", "search"]
