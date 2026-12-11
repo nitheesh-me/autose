@@ -98,3 +98,27 @@ kind = "safety"
 scope = "model"
 reason = ""
 python = ["logic.common.context.ContextBudget._fit", "logic.common.context.ContextBudget._history_groups", "logic.common.memory.AgentMemory.add_user"]
+
+[[claim]]
+id = "DR-004.c13"
+quote = "Each of its prompt and answer is stored cut to `max_exchange_chars` characters (100,000 by default), followed by a marker saying it was cut from the stored copy, both when it is recorded and when a saved session is restored."
+kind = "bound"
+scope = "model"
+reason = ""
+python = ["logic.common.memory.SessionMemory.record", "logic.common.memory.SessionMemory.restore", "logic.common.memory._cut", "logic.common.memory.cut_marker"]
+
+[[claim]]
+id = "DR-004.c14"
+quote = "The answer the person was shown is not cut."
+kind = "ux"
+scope = "out-of-scope"
+reason = "What is shown is the turn's answer, which the session-memory model does not hold; tests/test_session.py::test_the_session_shows_the_whole_answer_and_stores_a_cut_copy checks it."
+python = ["logic.session.Session._record"]
+
+[[claim]]
+id = "DR-004.c15"
+quote = "Per DR-030 a repo may lift the cap with `-1`; `0` is raised to `1`, as for any count (DR-030 §1), unlike the two counts above."
+kind = "bound"
+scope = "model"
+reason = ""
+python = ["logic.common.memory.SessionMemory.__init__", "logic.common.memory._cut"]

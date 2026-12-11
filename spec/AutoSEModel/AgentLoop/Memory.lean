@@ -37,6 +37,26 @@ structure SessionCfg where
   maxSummary : Option Nat := some 2000
   /-- Whether a summariser is attached (`compress is not None`). -/
   compress : Bool := true
+  /-- The size each stored prompt and answer is cut to (#26); `none` keeps it whole. -/
+  maxExchange : Option Nat := some 100000
+
+/-- `f"{n:,}"`: digits grouped in threes with commas. -/
+def commas (n : Nat) : String :=
+  let rec go : List Char → List Char
+    | a :: b :: c :: d :: rest => a :: b :: c :: ',' :: go (d :: rest)
+    | l => l
+  String.ofList (go (toString n).toList.reverse).reverse
+
+/-- `cut_marker`: what replaces the rest of a text cut to `k` characters. -/
+@[py_mirror "logic.common.memory.cut_marker"]
+def cutMarker (k : Nat) : String := "\n[… cut from the stored copy at " ++ commas k ++ " characters]"
+
+/-- `_cut`: the text, or its first `k` characters and the marker. -/
+@[py_mirror "logic.common.memory._cut"]
+def cutText (cap : Option Nat) (t : String) : String :=
+  match cap with
+  | none => t
+  | some k => if t.length ≤ k then t else String.ofList (t.toList.take k) ++ cutMarker k
 
 /-- `SessionMemory._absorb`. `out` is the summariser's text, `none` when it raised. The second
 component is everything it logs or emits: nothing. -/
@@ -68,7 +88,8 @@ def rebound (cfg : SessionCfg) : Nat → List (Option String) → Session → Se
 @[py_mirror "logic.common.memory.SessionMemory.record"]
 def record (cfg : SessionCfg) (outs : List (Option String)) (prompt answer : String)
     (s : Session) : Session × List String :=
-  rebound cfg (s.exchanges.length + 1) outs { s with exchanges := s.exchanges ++ [(prompt, answer)] }
+  rebound cfg (s.exchanges.length + 1) outs
+    { s with exchanges := s.exchanges ++ [(cutText cfg.maxExchange prompt, cutText cfg.maxExchange answer)] }
 
 /-- With no verbatim bound, re-bounding never drops or folds anything (`_over_verbatim()` is never
 true). -/
@@ -96,17 +117,104 @@ theorem rebound_zero (compress : Bool) (n : Nat) (outs : List (Option String)) (
 def Session.size (s : Session) : Nat :=
   s.summary.length + (s.exchanges.map fun (p, a) => p.length + a.length).sum
 
-/-- DR-004: "Every scope has a hard cap and fails explicitly on overflow rather than growing
-unbounded." `SessionMemory` caps the number of verbatim exchanges and the summary, but not an
-exchange: no bound holds on what one `record` stores, and none is reported (the same holds for
-`AgentMemory.messages`, which grows by every round of an unlimited call). -/
-@[dr_refutes "DR-004.c3" 26]
-theorem session_memory_unbounded :
-    ¬ ∃ B, ∀ answer : String, (record {} [] "p" answer {}).1.size ≤ B := by
+/-- Before #26, untagged: with no exchange cap (what `max_exchange_chars: -1` still gives), no
+bound holds on what one `record` stores, and none is reported. Kept as the record of the finding.
+(`AgentMemory.messages`, which grows by every round of an unlimited call, is outside DR-004.c3's
+registered scope.) -/
+theorem session_memory_unbounded_before :
+    ¬ ∃ B, ∀ answer : String, (record { maxExchange := none } [] "p" answer {}).1.size ≤ B := by
   intro ⟨B, h⟩
   have := h (String.ofList (List.replicate (B + 1) 'x'))
-  simp [record, rebound, Session.size] at this
+  simp [record, rebound, Session.size, cutText] at this
   omega
+
+theorem cutText_length_le (k : Nat) (t : String) :
+    (cutText (some k) t).length ≤ k + (cutMarker k).length := by
+  by_cases h : t.length ≤ k
+  · simp [cutText, h]; omega
+  · simp [cutText, h, String.length_append, String.length_ofList]; omega
+
+/-- Each stored prompt and answer is cut to `max_exchange_chars`, followed by a marker; a text
+within the cap is kept whole. (Part of DR-004.c13, `AutoSE.Session.Store.stored_cut_on_record_and_restore`.) -/
+theorem exchange_cut_with_marker (k : Nat) (t : String) :
+    (t.length ≤ k → cutText (some k) t = t) ∧
+    (k < t.length → cutText (some k) t = String.ofList (t.toList.take k) ++ cutMarker k ∧
+      (cutText (some k) t).length = k + (cutMarker k).length) := by
+  refine ⟨fun h => by simp [cutText, h], fun h => ?_⟩
+  have : ¬ t.length ≤ k := by omega
+  refine ⟨by simp [cutText, this], ?_⟩
+  simp [cutText, this, String.length_append, String.length_ofList, String.length_toList]
+  omega
+
+/-- What session memory may hold: at most `v` exchanges, a summary of at most `m` characters, and
+each stored prompt and answer at most `k` characters plus the marker. -/
+def Bounded (v m k : Nat) (s : Session) : Prop :=
+  s.exchanges.length ≤ v ∧ s.summary.length ≤ m ∧
+  ∀ e ∈ s.exchanges, e.1.length ≤ k + (cutMarker k).length ∧ e.2.length ≤ k + (cutMarker k).length
+
+theorem absorb_keeps (cfg : SessionCfg) (m : Nat) (hm : cfg.maxSummary = some m) (o : Option String)
+    (s : Session) (hs : s.summary.length ≤ m) :
+    (absorb cfg o s).1.exchanges = s.exchanges ∧ (absorb cfg o s).1.summary.length ≤ m := by
+  unfold absorb
+  split
+  · exact ⟨rfl, hs⟩
+  · cases o with
+    | none => exact ⟨rfl, hs⟩
+    | some t => simp [hm]; exact Nat.min_le_left _ _
+
+theorem rebound_bounded (cfg : SessionCfg) (v m k : Nat) (hv : cfg.maxVerbatim = some v)
+    (hm : cfg.maxSummary = some m) :
+    ∀ (n : Nat) (outs : List (Option String)) (s : Session),
+      s.exchanges.length ≤ v + n → s.summary.length ≤ m →
+      (∀ e ∈ s.exchanges, e.1.length ≤ k + (cutMarker k).length ∧
+        e.2.length ≤ k + (cutMarker k).length) →
+      Bounded v m k (rebound cfg n outs s).1
+  | 0, _, s, hl, hs, he => by simp [rebound]; exact ⟨by omega, hs, he⟩
+  | n + 1, outs, s, hl, hs, he => by
+    unfold rebound
+    simp only [hv]
+    by_cases hover : s.exchanges.length > v
+    · simp only [hover, decide_true, ite_true]
+      match hx : s.exchanges with
+      | [] => simp [hx] at hover
+      | x :: es =>
+        simp only
+        have ha := absorb_keeps cfg m hm outs.head?.join { s with exchanges := es } hs
+        have hle : es.length ≤ v + n := by
+          have : (x :: es).length ≤ v + (n + 1) := hx ▸ hl
+          simp at this; omega
+        apply rebound_bounded cfg v m k hv hm n
+        · rw [ha.1]; exact hle
+        · exact ha.2
+        · rw [ha.1]; intro e he'; exact he e (by rw [hx]; exact List.mem_cons_of_mem _ he')
+    · have hle : s.exchanges.length ≤ v := by omega
+      simp only [hover, decide_false, Bool.false_eq_true, ite_false]
+      exact ⟨hle, hs, he⟩
+
+/-- DR-004: "Every scope has a hard cap and fails explicitly on overflow rather than growing
+unbounded." For session memory with its bounds set (the defaults: 4 exchanges, 2,000 characters of
+summary, 100,000 characters per prompt and per answer), recording any exchange, with any
+summariser outputs, keeps it within them (the `record` half of DR-004.c3,
+`AutoSE.Session.Store.session_memory_hard_cap`): at most `v` exchanges, a summary of at most `m`
+characters, and each stored prompt and answer cut to `k` characters plus the marker that says so
+(#26). -/
+theorem session_memory_bounded (cfg : SessionCfg) (v m k : Nat) (hv : cfg.maxVerbatim = some v)
+    (hm : cfg.maxSummary = some m) (hk : cfg.maxExchange = some k)
+    (outs : List (Option String)) (prompt answer : String) (s : Session) (h : Bounded v m k s) :
+    Bounded v m k (record cfg outs prompt answer s).1 := by
+  obtain ⟨hl, hs, he⟩ := h
+  unfold record
+  apply rebound_bounded cfg v m k hv hm
+  · simp only [List.length_append, List.length_singleton]; omega
+  · exact hs
+  · intro e he'
+    simp only [List.mem_append, List.mem_singleton] at he'
+    rcases he' with he' | rfl
+    · exact he e he'
+    · rw [hk]; exact ⟨cutText_length_le k prompt, cutText_length_le k answer⟩
+
+/-- Empty memory is within any bounds, so every session built by `record` from it is. -/
+theorem empty_bounded (v m k : Nat) : Bounded v m k {} := by simp [Bounded]
 
 /-- Fact table: code outside `memory.py` that reads `SessionMemory.dropped` or
 `SessionMemory.compression_failures` (recomputed from `src/` by the differential tests). Since
@@ -153,7 +261,8 @@ so there is nothing to interrupt). -/
   "logic.common.memory.SessionMemory._absorb"]
 def recordInterrupted (cfg : SessionCfg) (prompt answer : String) (s : Session) :
     Session × Bool :=
-  let s1 := { s with exchanges := s.exchanges ++ [(prompt, answer)] }
+  let s1 := { s with exchanges := s.exchanges ++
+    [(cutText cfg.maxExchange prompt, cutText cfg.maxExchange answer)] }
   let over := match cfg.maxVerbatim with
     | none => false
     | some k => decide (s1.exchanges.length > k)
@@ -266,13 +375,13 @@ theorem interrupted_compression_logged (cfg : SessionCfg) (k : Nat) (t : Turn) (
     (hc : cfg.compress = true) (hz : cfg.maxSummary ≠ some 0) (hk : cfg.maxVerbatim = some k)
     (hl : s.exchanges.length = k) (ht : t.succeeded = true) :
     let r := promoteInterrupted cfg t s
-    r.interrupted = true ∧ r.session.exchanges = (s.exchanges ++ [(t.prompt, t.answer)]).tail ∧
+    r.interrupted = true ∧ r.session.exchanges = (s.exchanges ++ [(cutText cfg.maxExchange t.prompt, cutText cfg.maxExchange t.answer)]).tail ∧
     r.session.summary = s.summary ∧ r.session.dropped = s.dropped + 1 ∧
     r.session.failures = s.failures + 1 ∧ r.events = ["history_dropped"] := by
   obtain ⟨es, sm, d, f⟩ := s
   simp only at hl
   subst hl
-  match hx : es ++ [(t.prompt, t.answer)] with
+  match hx : es ++ [(cutText cfg.maxExchange t.prompt, cutText cfg.maxExchange t.answer)] with
   | [] => simp at hx
   | e :: tl =>
     have htl : tl.length = es.length := by
@@ -290,12 +399,12 @@ theorem promote_reports_failures (cfg : SessionCfg) (outs : List (Option String)
   unfold promote
   by_cases ht : t.succeeded
   · have h := rebound_counts cfg (s.exchanges.length + 1) outs
-      { s with exchanges := s.exchanges ++ [(t.prompt, t.answer)] }
+      { s with exchanges := s.exchanges ++ [(cutText cfg.maxExchange t.prompt, cutText cfg.maxExchange t.answer)] }
     simp only [ht, ite_true, record] at h ⊢
     refine ⟨h.2.2, ?_⟩
     rw [h.1]
     by_cases hf : s.failures < (rebound cfg (s.exchanges.length + 1) outs
-      { s with exchanges := s.exchanges ++ [(t.prompt, t.answer)] }).1.failures <;> simp [hf]
+      { s with exchanges := s.exchanges ++ [(cutText cfg.maxExchange t.prompt, cutText cfg.maxExchange t.answer)] }).1.failures <;> simp [hf]
   · simp [ht]
 
 /-- Re-bounding a history already within its verbatim bound changes nothing. -/
@@ -318,12 +427,12 @@ theorem failed_compression_logged (cfg : SessionCfg) (k : Nat) (rest : List (Opt
     (t : Turn) (s : Session) (hc : cfg.compress = true) (hz : cfg.maxSummary ≠ some 0)
     (hk : cfg.maxVerbatim = some k) (hl : s.exchanges.length = k) (ht : t.succeeded = true) :
     let r := promote cfg (none :: rest) t s
-    r.1.exchanges = (s.exchanges ++ [(t.prompt, t.answer)]).tail ∧ r.1.summary = s.summary ∧
+    r.1.exchanges = (s.exchanges ++ [(cutText cfg.maxExchange t.prompt, cutText cfg.maxExchange t.answer)]).tail ∧ r.1.summary = s.summary ∧
     r.1.dropped = s.dropped + 1 ∧ r.1.failures = s.failures + 1 ∧ r.2 = ["history_dropped"] := by
   obtain ⟨es, sm, d, f⟩ := s
   simp only at hl
   subst hl
-  match hx : es ++ [(t.prompt, t.answer)] with
+  match hx : es ++ [(cutText cfg.maxExchange t.prompt, cutText cfg.maxExchange t.answer)] with
   | [] => simp at hx
   | e :: tl =>
     have htl : tl.length = es.length := by
