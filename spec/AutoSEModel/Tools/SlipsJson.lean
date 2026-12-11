@@ -51,8 +51,17 @@ def evalFn (fn : String) (j : Json) : Except String Json := do
   | "slips_keep_ledger" =>
     return toJson (keepLedger (← strs j "allowed") (← strs j "reqs") (← strs j "changed"))
   | "slips_recorded" =>
+    -- `before` / `after`: what the path holds, `null` when `_file_digest` cannot tell, the
+    -- string "absent" when nothing is there, else `{"x": content, "big": past the cap}`.
+    let state : String → Except String DigestIn := fun k => do
+      match j.getObjVal? k with
+      | .ok Json.null => pure .unknown
+      | .ok (Json.str "absent") => pure .missing
+      | .ok o => pure (.file (← o.getObjValAs? String "x")
+          ((o.getObjValAs? Bool "big").toOption.getD false))
+      | .error e => throw e
     return toJson (recorded (← j.getObjValAs? String "result")
-      (← j.getObjValAs? (Option String) "before") (← j.getObjValAs? (Option String) "after"))
+      (fileDigest (← state "before")) (fileDigest (← state "after")))
   | "slips_decodes" =>
     return toJson (decodes (← json1 (← j.getObjValAs? String "prefix"))
       (← j.getObjValAs? String "tail").toList)

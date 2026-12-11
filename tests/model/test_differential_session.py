@@ -509,19 +509,31 @@ def test_memory_restore(model, max_summary, max_verbatim, summary, exchanges):
     assert lean[1] == [[e.prompt, e.answer] for e in memory.exchanges]
 
 
+#: A file's name in `test_prune`: shaped like an id (counted) or not (left alone).
+PRUNE_NAMES = st.sampled_from([
+    "20261208-1015{:02d}-a1b2c3", "20261208-1015{:02d}-A1B2C3", "s{:02d}",
+    "20261208-1015{:02d}-a1b2c3 (copy)", "2026120-1015{:02d}-a1b2c3",
+    "20261208-1015{:02d}-a1b2g3", "20261208_1015{:02d}-a1b2c3", "20261208-1015{:02d}-a1b2c3d"])
+
+
 @mirrors("logic.persistence.FileSessionStore._prune")
+@mirrors("logic.persistence._is_session_name")
 @SETTINGS
-@given(mtimes=st.lists(st.integers(min_value=1, max_value=10_000), unique=True, max_size=7),
+@given(files=st.lists(st.tuples(st.integers(min_value=1, max_value=10_000), PRUNE_NAMES),
+                      unique_by=lambda f: f[0], max_size=7),
        cap=st.integers(min_value=0, max_value=5))
-def test_prune(model, tmp_path_factory, mtimes, cap):
+@example(files=[(1, "20261208-1015{:02d}-a1b2c3"), (2, "20261208-1015{:02d}-a1b2c3 (copy)")], cap=1)
+def test_prune(model, tmp_path_factory, files, cap):
     root = tmp_path_factory.mktemp("sessions")
-    for index, mtime in enumerate(mtimes):
-        path = root / f"s{index}.json"
+    names = [pattern.format(index) for index, (_, pattern) in enumerate(files)]
+    for name, (mtime, _) in zip(names, files, strict=True):
+        path = root / f"{name}.json"
         path.write_text("{}")
         os.utime(path, (mtime, mtime))
     FileSessionStore(root, max_sessions=cap)._prune()
-    kept = sorted(int(p.stem[1:]) for p in root.glob("*.json"))
-    assert sorted(model("session_prune", mtimes=mtimes, cap=cap)) == kept
+    kept = sorted(names.index(p.stem) for p in root.glob("*.json"))
+    lean = model("session_prune", mtimes=[mtime for mtime, _ in files], names=names, cap=cap)
+    assert sorted(lean) == kept
 
 
 @mirrors("logic.persistence.FileSessionStore.resolve")

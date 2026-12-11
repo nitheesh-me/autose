@@ -138,3 +138,11 @@ kind = "ux"
 scope = "model"
 reason = ""
 python = ["logic.persistence._bound_changes", "logic.common.changes.FileChange.kind", "logic.common.changes.FileChange.without_content"]
+
+[[claim]]
+id = "DR-026.c18"
+quote = 'Pruning counts only files named as an AutoSE session id is named (`YYYYMMDD-HHMMSS-` and six hex digits), and leaves every other file in the directory, such as a copy saved under another name, where it is.'
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.persistence.FileSessionStore._prune", "logic.persistence._is_session_name"]
