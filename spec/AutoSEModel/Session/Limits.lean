@@ -162,26 +162,45 @@ def Token.clear (_ : Token) : Token := {}
 inductive SessionOp where
   /-- `request_stop`, from a signal handler or the dashboard, at any time. -/
   | stop (why : String)
-  /-- `stream()` starting a turn: its first statement is `self._cancel.clear()`. -/
-  | startTurn
+  /-- `clear_stop()`: an Adapter clearing the token for a turn, before it installs its stop
+  handler (#96). -/
+  | clearStop
+  /-- `stream()` starting a turn. Its first statement is `self._cancel.clear()`, unless
+  `stop_armed` says the Adapter already cleared it (`armed`). -/
+  | startTurn (armed : Bool := false)
   deriving DecidableEq, Repr
 
-@[py_mirror "logic.session.Session.stream"]
+@[py_mirror "logic.session.Session.stream" "logic.session.Session.clear_stop"]
 def step (t : Token) : SessionOp → Token
   | .stop why => (t.request why).2
-  | .startTurn => t.clear
+  | .clearStop => t.clear
+  | .startTurn armed => if armed then t else t.clear
 
 /-- Number of places `self._cancel` is assigned in `session.py` (only `__init__`). -/
 def cancelAssignments : Nat := 1
 
 /-- DR-030.c8: the session owns one token (assigned once), and whatever was asked before a
-turn starts — a stray ctrl-c while idle — is cleared when it starts; a stop asked during the
-turn stands. -/
+turn starts — a stray ctrl-c while idle — is cleared when it starts, by the turn itself or by
+the Adapter just before it; a stop asked during the turn stands. -/
 @[dr_claim "DR-030.c8"]
 theorem cleared_at_every_turn (ops : List SessionOp) (t : Token) (why : String) :
-    cancelAssignments = 1 ∧ step (ops.foldl step t) .startTurn = {} ∧
-    (step (step (ops.foldl step t) .startTurn) (.stop why)).requested = true := by
+    cancelAssignments = 1 ∧ step (ops.foldl step t) (.startTurn false) = {} ∧
+    step (ops.foldl step t) .clearStop = {} ∧
+    (step (step (ops.foldl step t) (.startTurn false)) (.stop why)).requested = true := by
   simp [cancelAssignments, step, Token.clear, Token.request]
+
+/-- #96: an Adapter that clears the token before installing its handler, then starts the turn
+armed, keeps a stop asked in between, with its reason. -/
+theorem stop_before_the_turn_starts_stands (ops : List SessionOp) (t : Token) (why : String) :
+    step (step (step (ops.foldl step t) .clearStop) (.stop why)) (.startTurn true) =
+      ⟨true, why⟩ := by
+  simp [step, Token.clear, Token.request]
+
+/-- #96, before: the same stop, once the handler was installed, was wiped by the turn's own
+clear (the terminal had already said it was stopping). Kept untagged as the record. -/
+theorem stop_before_the_turn_starts_wiped_before (ops : List SessionOp) (t : Token) (why : String) :
+    (step (step (ops.foldl step t) (.stop why)) (.startTurn false)).requested = false := by
+  simp [step, Token.clear]
 
 /-! ### ctrl-c (DR-030.c12, c13) -/
 
