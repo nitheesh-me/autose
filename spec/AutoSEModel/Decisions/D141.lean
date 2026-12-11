@@ -14,6 +14,9 @@ Writing the options down showed that B and C agree on `oneOld` (with one earlier
 "history fills what is left" and "pin the newest exchange" keep the same thing); they differ
 only when more than one earlier exchange would fit, which `twoOld` shows.
 
+Decided: B (2026-12-12). The PR for #81 implements it: `current_code_satisfies_B` shows the new
+`fit` meets it, and `before_code_satisfied_A` keeps what `_fit` did before (`fitBefore`).
+
 None of these theorems is tagged; they record the decision, not a claim.
 -/
 import AutoSEModel.Context
@@ -63,18 +66,24 @@ def optionC (F : Fitter) : Prop :=
   kept F twoOld 5 = ["sys", "old question", "old answer", "current request", "call 2",
     "small result"]
 
-/-- Today's `_fit` satisfies option A. -/
-theorem current_code_satisfies_A : optionA fit := by
+/-- `_fit` before #81 satisfied option A. -/
+theorem before_code_satisfied_A : optionA fitBefore := by
   unfold optionA kept oneOld twoOld; decide +kernel
 
-/-- For every input, today's `_fit` keeps a newest unbroken run of the optional groups (the
-proved DR-004.c12, `fit_drops_oldest_first`). -/
-theorem current_code_keeps_a_newest_run (ms : List Msg) (req : Option Nat) (budget target : Nat)
-    (out : List Msg) (h : fit ms req budget target = some out) :
-    ∃ r l m, resolveReq ms req = some r ∧ (userIdx ms).getLast? = some l ∧
+/-- Since #81 (decided in #141), `_fit` satisfies option B. -/
+theorem current_code_satisfies_B : optionB fit := by
+  unfold optionB kept oneOld twoOld; decide +kernel
+
+/-- For every input, today's `_fit` keeps a newest run of the session history and a newest run of
+this call's rounds (the proved DR-004.c12, `fit_history_fills`). -/
+theorem current_code_keeps_two_newest_runs (ms : List Msg) (req : Option Nat)
+    (budget target : Nat) (out : List Msg) (h : fit ms req budget target = some out) :
+    ∃ r l a b, resolveReq ms req = some r ∧ (userIdx ms).getLast? = some l ∧
       out = assemble (sysOf ms) ms[r]! (if l != r then [ms[l]!] else [])
-        ((optionalGroups ms r l).drop m) :=
-  fit_drops_oldest_first ms req budget target out h
+        (((optionalGroups ms r l).filter (·.1 == 0)).drop a ++
+          ((optionalGroups ms r l).filter (·.1 != 0)).drop b) := by
+  obtain ⟨r, l, a, b, hr, hl, ho, -, -⟩ := fit_history_fills ms req budget target out h
+  exact ⟨r, l, a, b, hr, hl, ho⟩
 
 /-- A conflicts with B and with C, on the one-exchange input. -/
 theorem A_conflicts_B (F : Fitter) : optionA F → optionB F → False := by
