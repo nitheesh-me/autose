@@ -358,4 +358,18 @@ theorem workflow_started_survives (ks : List Kind) :
   · rw [record_timeline, hk]; simp
   · simpa using recordAll_small ks {} (by simpa using h)
 
+/-- A turn with the tier chosen: `workflow_started` first, Plan's start and finish, then Execute's
+start and `n` more events in Execute (tool calls, usage). -/
+def longStage (n : Nat) : List Kind :=
+  [.workflowStarted, .stageStarted, .other 5, .stageStarted] ++ List.replicate n (.other 2)
+
+/-- DR-033: "A reload, a second tab, or switching to a session mid-run shows the stages". The page
+marks a stage from its `stage_started` entry, but a full timeline keeps only the first entry and
+`workflow_started`: once Execute has recorded 399 more events, neither stage's `stage_started` is
+left, and a page that opens then draws every station as "next". -/
+@[dr_refutes "DR-033.c9" 181]
+theorem running_stage_dropped :
+    Kind.stageStarted ∈ (recordAll {} (longStage 398)).timeline ∧
+    Kind.stageStarted ∉ (recordAll {} (longStage 399)).timeline := by decide +kernel
+
 end AutoSE.Dashboard.Live
