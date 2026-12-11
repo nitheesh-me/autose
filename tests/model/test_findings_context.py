@@ -155,3 +155,21 @@ def test_with_the_floor_off_the_choices_start_at_the_default_minimum(tmp_path):
     assert advice["level"] == "warning"  # "works, but": not judged too small
     # Without the fallback, `window_choices(min_usable=0)` offered 1, 2, 4, … tokens.
     assert [c["tokens"] for c in advice["choices"]] == [4096, 8192, 16384, 32768, 65536, 131072]
+    # DR-035.c17: a floor that is off has nothing below it (before, the 4,096 in use was noted
+    # "below AutoSE's minimum" against the 8,192 the list starts at).
+    assert not any(c["note"].startswith("below") for c in advice["choices"])
+
+
+def test_a_floor_that_is_not_a_power_of_two_is_offered_and_suggested():
+    """DR-035.c16 — `AutoSE.Context.Advice.choices_are_the_powers_of_two_and_the_floor`.
+
+    With the floor at 50,000, the blocking verdict suggests 50,000; the choices offer it among the
+    powers of two, and mark it as the suggested one.
+    """
+    info = ModelInfo("m", context_length=32768, context_length_measured=True,
+                     max_context_length=131072)
+    advice = advise_context(info, provider="ollama", min_usable=50000, adjustable=True)
+    assert advice.level == "blocking" and advice.recommended == 50000
+    choices = window_choices(info, min_usable=50000)
+    assert [(c.tokens, c.recommended) for c in choices] == [
+        (32768, False), (50000, True), (65536, False), (131072, False)]

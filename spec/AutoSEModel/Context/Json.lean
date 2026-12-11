@@ -119,6 +119,7 @@ def evalFn (fn : String) (j : Json) : Except String Json := do
       ("needs_attention", toJson a.needsAttention)]
   | "context_window_choices" =>
     let cs := windowChoices (← info (← j.getObjVal? "info")) (← nat j "min_usable")
+      comfortableTokens (← optNat j "lowest")
     return toJson (cs.map fun c => Json.mkObj [("tokens", toJson c.tokens),
       ("note", toJson (noteName c.note)), ("current", toJson c.current),
       ("recommended", toJson c.recommended)])

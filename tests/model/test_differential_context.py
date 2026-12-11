@@ -286,12 +286,16 @@ def _note(text: str) -> str:
 
 @mirrors("logic.inference.context_advice.window_choices")
 @SETTINGS
-@given(info=INFOS, min_usable=st.sampled_from([0, 4096, 8192, 16384, 65536]))
-def test_window_choices(model, info, min_usable):
+@given(info=INFOS, min_usable=st.sampled_from([0, 4096, 8192, 12000, 16384, 50000, 65536]),
+       lowest=st.sampled_from([None, 8192]))
+def test_window_choices(model, info, min_usable, lowest):
+    """Floors that are not powers of two (#180) and the `lowest` the panel passes with the
+    floor off."""
     py = [{"tokens": c.tokens, "note": _note(c.note), "current": c.current,
            "recommended": c.recommended}
-          for c in window_choices(_model_info(info), min_usable=min_usable)]
-    assert model("context_window_choices", info=info, min_usable=min_usable) == py
+          for c in window_choices(_model_info(info), min_usable=min_usable, lowest=lowest)]
+    assert model("context_window_choices", info=info, min_usable=min_usable,
+                 lowest=lowest) == py
 
 
 def _warning_kind(text: str) -> str:

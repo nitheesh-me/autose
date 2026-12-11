@@ -122,3 +122,19 @@ kind = "ux"
 scope = "model"
 reason = ""
 python = ["logic.inference.context_advice.window_choices"]
+
+[[claim]]
+id = "DR-035.c16"
+quote = "`window_choices()` offers every power of two from the floor up to the model's maximum, plus the floor itself when it is not one."
+kind = "bound"
+scope = "model"
+reason = ""
+python = ["logic.inference.context_advice.window_choices"]
+
+[[claim]]
+id = "DR-035.c17"
+quote = "With the floor off (`min_usable_context_tokens: -1`), the choices start at AutoSE's default minimum, 8,192, and no window is noted as below it."
+kind = "ux"
+scope = "model"
+reason = ""
+python = ["logic.inference.context_advice.window_choices", "gui.bridge._context_payload"]

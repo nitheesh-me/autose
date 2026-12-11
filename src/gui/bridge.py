@@ -2820,8 +2820,11 @@ def _context_payload(
         [
             choice.to_dict()
             # With the floor off (0), the choices still start at AutoSE's
-            # default minimum rather than at one token (#180, review).
-            for choice in window_choices(info, min_usable=floor or MIN_USABLE_CONTEXT_TOKENS)
+            # default minimum rather than at one token, and none is noted as
+            # below a floor that is off (#180).
+            for choice in window_choices(
+                info, min_usable=floor, lowest=None if floor else MIN_USABLE_CONTEXT_TOKENS
+            )
         ]
         if adjustable
         else []

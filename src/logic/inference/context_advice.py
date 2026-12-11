@@ -288,12 +288,18 @@ def window_choices(
     *,
     min_usable: int,
     comfortable: int = COMFORTABLE_CONTEXT_TOKENS,
+    lowest: int | None = None,
 ) -> tuple[WindowChoice, ...]:
     """The windows worth offering for *info*, each explained (DR-035).
 
     The note is what a person deciding needs: whether it is enough for
     AutoSE, and what it costs on this machine. The cost can only be judged
     from what the runtime said about the window the model is loaded at.
+
+    Every power of two from *lowest* (the floor, *min_usable*, unless given)
+    up to the model's maximum, plus the floor itself when it is not one, and
+    the window in use. With the floor off (0), a caller passes AutoSE's
+    default minimum as *lowest*, so the list does not start at one token.
     """
     ceiling = info.max_context_length or _UNKNOWN_MAXIMUM_CAP
     gpu = info.gpu_fraction
@@ -304,8 +310,12 @@ def window_choices(
         if gpu is not None
         else "more room for long runs; uses more memory"
     )
+    start = min_usable if lowest is None else lowest
     offered = sorted(
-        {t for t in _POWERS_OF_TWO if min_usable <= t <= ceiling}
+        {t for t in _POWERS_OF_TWO if start <= t <= ceiling}
+        # A floor that is not a power of two is offered too: it is the
+        # window the verdict suggests (#180).
+        | ({min_usable} if 0 < min_usable <= ceiling else set())
         | ({info.context_length} if info.context_length else set())
     )
     choices = []
