@@ -641,7 +641,7 @@ def minUsableTokens : Nat := 8192   -- `MIN_USABLE_CONTEXT_TOKENS`
 
 @[py_mirror "logic.session._capability_warnings"]
 def capabilityWarnings (info : Option MInfo) (provider : String) (serves : Bool)
-    (floor : Nat := minUsableTokens) : List Warn :=
+    (floor : Nat) : List Warn :=
   match info with
   | none => []
   | some i =>
@@ -656,7 +656,7 @@ def capabilityWarnings (info : Option MInfo) (provider : String) (serves : Bool)
 each advisory with the advice of every model it reports. -/
 @[py_mirror "logic.diagnostics._context_advisories"]
 def doctorAdvisories (runtimes : List (String × Bool × List MInfo))
-    (floor : Nat := minUsableTokens) : List (List Advice) :=
+    (floor : Nat) : List (List Advice) :=
   runtimes.flatMap fun (p, serves, models) =>
     if serves then [] else
     let small := models.filter fun m => match m.served with
@@ -738,8 +738,10 @@ Ollama remedy is never that command. -/
 @[dr_refutes "DR-022.c4" 60]
 theorem capped_window_no_warning :
     isContextCapped { served := some 32768, maximum := some 262144 } = true ∧
-    capabilityWarnings (some { served := some 32768, maximum := some 262144 }) "ollama" true = [] ∧
-    capabilityWarnings (some { served := some 16384, maximum := some 262144 }) "ollama" true =
+    capabilityWarnings (some { served := some 32768, maximum := some 262144 }) "ollama" true
+      minUsableTokens = [] ∧
+    capabilityWarnings (some { served := some 16384, maximum := some 262144 }) "ollama" true
+      minUsableTokens =
       [.window ⟨.warning, some 32768, .yaml 32768, true⟩] := by decide
 
 /-- The #122 witness, before the fix, untagged: a model served at 4,096 with an 8,192 floor is

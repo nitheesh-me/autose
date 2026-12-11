@@ -1,10 +1,10 @@
 {
   "summary": {
-    "claims": 686,
-    "in_scope": 575,
+    "claims": 687,
+    "in_scope": 576,
     "by_status": {
       "out-of-scope": 111,
-      "proved": 529,
+      "proved": 530,
       "refuted": 23,
       "unmodelled": 23
     },
@@ -80,7 +80,7 @@
     "functions_mirrored": 255,
     "mirrors_diff_tested": 302,
     "mirrors_total": 485,
-    "lean_theorems": 549,
+    "lean_theorems": 550,
     "sorry_free": true
   },
   "by_dr": {
@@ -209,7 +209,7 @@
       "proved": 1
     },
     "DR-033": {
-      "proved": 8,
+      "proved": 9,
       "out-of-scope": 2
     },
     "DR-034": {
@@ -4434,6 +4434,21 @@
       ],
       "proved_by": [
         "AutoSE.Dashboard.Live.full_timeline_drops_oldest_unpinned"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-033.c11",
+      "dr": "DR-033",
+      "kind": "bound",
+      "status": "proved",
+      "quote": "Only if every later entry is one of those does it drop the oldest `stage_started`, so the timeline stays bounded.",
+      "python": [
+        "gui.bridge._Live.record"
+      ],
+      "proved_by": [
+        "AutoSE.Dashboard.Live.all_pinned_drops_oldest_stage_started"
       ],
       "refuted_by": [],
       "reason": ""

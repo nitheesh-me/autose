@@ -336,6 +336,40 @@ theorem full_timeline_drops_oldest_unpinned (st : LiveSt) (k : Kind) (h x : Kind
     dropFirst_skips (fun k => !pinned k) pre post x (by simpa using hpre) (by simpa using hx)]
   simp
 
+theorem dropFirst_none_of_all (p : Kind → Bool) :
+    ∀ (l : List Kind), (∀ x ∈ l, p x = false) → dropFirst p l = none
+  | [], _ => rfl
+  | k :: ks, h => by
+    have hk := h k List.mem_cons_self
+    simp only [dropFirst, hk, Bool.false_eq_true, ↓reduceIte,
+      dropFirst_none_of_all p ks (fun x hx => h x (List.mem_cons_of_mem _ hx)), Option.map_none]
+
+/-- DR-033, amended for #181: "Only if every later entry is one of those does it drop the oldest
+`stage_started`, so the timeline stays bounded." When every entry after the head is pinned, the
+one dropped is the oldest `stage_started` (any `workflow_started` before it stays), and from an
+empty timeline the timeline never holds more than 400 entries. -/
+@[dr_claim "DR-033.c11"]
+theorem all_pinned_drops_oldest_stage_started (st : LiveSt) (k h : Kind) (pre post : List Kind)
+    (hfull : timelineLimit ≤ st.timeline.length)
+    (htl : st.timeline = h :: pre ++ .stageStarted :: post)
+    (hpre : ∀ y ∈ pre, y = .workflowStarted) (hpost : ∀ y ∈ post, pinned y = true)
+    (hk : streamed k = false) :
+    (record st k []).timeline = h :: pre ++ post ++ [k] ∧
+      ∀ ks, (recordAll {} ks).timeline.length ≤ timelineLimit := by
+  refine ⟨?_, fun ks => (timeline_bounded_keeps_workflow_started ks).1⟩
+  have hall : ∀ x ∈ pre ++ Kind.stageStarted :: post, (!pinned x) = false := by
+    intro x hx
+    rcases List.mem_append.mp hx with hx | hx
+    · rw [hpre x hx]; rfl
+    · rcases List.mem_cons.mp hx with hx | hx
+      · rw [hx]; rfl
+      · simp [hpost x hx]
+  simp only [record_timeline, hk, Bool.false_eq_true, ↓reduceIte, ge_iff_le, hfull]
+  rw [htl, List.cons_append, trim_cons, dropFirst_none_of_all _ _ hall,
+    dropFirst_skips (fun k => k != .workflowStarted) pre post .stageStarted
+      (by intro y hy; rw [hpre y hy]; rfl) rfl]
+  simp
+
 /-- The #32 witness's input, after the fix: `workflow_started` is still there at event 402. -/
 theorem workflow_started_kept_after :
     Kind.workflowStarted ∈ (recordAll {} (classifiedTurn 399)).timeline :=

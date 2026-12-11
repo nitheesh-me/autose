@@ -951,7 +951,7 @@ const cut = (name) => {
 };
 const noop = () => {};
 const context = {
-  out: {}, state: { running: false, focus: "s-1", open: [{ session_id: "s-1", tier: "spark", running: false }] },
+  out: {}, state: { running: false, focus: "s-1", tier: "spark", open: [{ session_id: "s-1", tier: "spark", running: false }] },
   stopsRequested: new Set(),
   openEntry: (id) => context.state.open.find((entry) => entry.session_id === id),
   isFocused: (id) => id === "s-1", desk: () => ({ run: null, extras: [] }),
@@ -963,13 +963,14 @@ vm.createContext(context);
 vm.runInContext(cut("handleEvent") + cut("handleFrame"), context);
 const tiers = frames.map((frame) => {
   vm.runInContext("handleFrame", context)(frame);
-  return context.state.open[0].tier;
+  // The rail row and the session bar read the entry; the header's switch reads `state.tier`.
+  return [context.state.open[0].tier, context.state.tier];
 });
 process.stdout.write(JSON.stringify(tiers));
 """
 
 
-def _rail_tiers(frames: list[dict]) -> list[str]:
+def _rail_tiers(frames: list[dict]) -> list[list[str]]:
     import shutil
     import subprocess
 
@@ -996,7 +997,8 @@ def test_the_rail_shows_the_tier_a_running_turn_was_sent_with():
             "current": {"prompt": "add a retry helper", "requested_tier": "craft", "tier": "craft"}}
     changed = {"session": "s-1", "kind": "event", "event": "tier_changed",
                "message": "spark -> craft", "data": {"previous": "spark", "tier": "craft"}}
-    assert _rail_tiers([busy, changed]) == ["craft", "craft"]
+    # The rail entry, then the header's switch, after each frame.
+    assert _rail_tiers([busy, changed]) == [["craft", "craft"], ["craft", "craft"]]
 
 
 def test_the_rail_follows_a_tier_the_classifier_raises():
@@ -1005,4 +1007,4 @@ def test_the_rail_follows_a_tier_the_classifier_raises():
             "current": {"prompt": "add a retry helper", "requested_tier": "", "tier": "spark"}}
     changed = {"session": "s-1", "kind": "event", "event": "tier_changed",
                "message": "spark -> craft", "data": {"previous": "spark", "tier": "craft"}}
-    assert _rail_tiers([busy, changed]) == ["spark", "craft"]
+    assert _rail_tiers([busy, changed]) == [["spark", "spark"], ["craft", "craft"]]

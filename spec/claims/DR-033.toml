@@ -82,3 +82,11 @@ kind = "bound"
 scope = "model"
 reason = ""
 python = ["gui.bridge._Live.record"]
+
+[[claim]]
+id = "DR-033.c11"
+quote = "Only if every later entry is one of those does it drop the oldest `stage_started`, so the timeline stays bounded."
+kind = "bound"
+scope = "model"
+reason = ""
+python = ["gui.bridge._Live.record"]

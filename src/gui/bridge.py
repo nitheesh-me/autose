@@ -62,6 +62,7 @@ from logic.common.approval import (
 )
 from logic.common.browse import list_workspace, read_workspace_file
 from logic.common.changes import FileChange, never_restorable
+from logic.common.context import MIN_USABLE_CONTEXT_TOKENS
 from logic.common.events import CallbackEventSink, Event, EventSink
 from logic.common.processes import (
     BY_PERSON,
@@ -2810,7 +2811,9 @@ def _context_payload(
     payload["choices"] = (
         [
             choice.to_dict()
-            for choice in window_choices(info, min_usable=floor)
+            # With the floor off (0), the choices still start at AutoSE's
+            # default minimum rather than at one token (#180, review).
+            for choice in window_choices(info, min_usable=floor or MIN_USABLE_CONTEXT_TOKENS)
         ]
         if adjustable
         else []

@@ -35,14 +35,14 @@ def capped16k : MInfo := { served := some 16384, maximum := some 262144 }
 open AutoSE.Context.Advice in
 /-- Now: "When `max_context_length` exceeds `context_length`, session setup emits a warning". -/
 def old1 : Prop :=
-  isContextCapped capped32k = true → capabilityWarnings (some capped32k) "ollama" true ≠ []
+  isContextCapped capped32k = true → capabilityWarnings (some capped32k) "ollama" true minUsableTokens ≠ []
 
 open AutoSE.Context.Advice in
 /-- Proposed: a warning only when the window is too small for AutoSE (DR-034); a deliberate cap
 that clears the bar gets none. -/
 def new1 : Prop :=
-  capabilityWarnings (some capped32k) "ollama" true = [] ∧
-    capabilityWarnings (some capped16k) "ollama" true ≠ []
+  capabilityWarnings (some capped32k) "ollama" true minUsableTokens = [] ∧
+    capabilityWarnings (some capped16k) "ollama" true minUsableTokens ≠ []
 
 /-! ### Row 2: DR-035.c4 -/
 

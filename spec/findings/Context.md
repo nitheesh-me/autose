@@ -171,13 +171,15 @@ Found while reviewing #114. Lean: `AutoSE.Context.Advice.below_minimum_labelled_
   passes it: the CTX panel (`_context_payload`, for the verdict and the window choices),
   `--doctor` (`_context_advisories`, from `diagnose`'s config) and the terminal's warnings
   (`_capability_warnings`, from each setup's config), as the refusal does. Their "below the N
-  AutoSE needs" texts use it too. Lean proves CODE.advice-floor
+  AutoSE needs" texts use it too. With the floor off (0), the panel's window choices still start
+  at AutoSE's default minimum. Lean proves CODE.advice-floor
   (`shown_verdict_uses_configured_floor`, over the fact tables `adviseCalls` and the new
   `floorSources`, both checked against `src/`); the witness is kept untagged as
   `shown_verdict_ignores_configured_floor_before`. The repro is kept as a regression test. The
   record below is as found.
 
-Found while reviewing #174 (#122). Lean: `AutoSE.Context.Facts.shown_verdict_ignores_configured_floor`.
+Found while reviewing #174 (#122). Lean: `AutoSE.Context.Facts.shown_verdict_ignores_configured_floor`
+(now `shown_verdict_ignores_configured_floor_before`).
 
 - **Claim** CODE.advice-floor (added), `advise_context`'s docstring: "``min_usable`` is the floor
   below which the session refuses to run (``tuning.context.min_usable_context_tokens``), passed in

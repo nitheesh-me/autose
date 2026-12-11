@@ -111,3 +111,42 @@ def test_the_ctx_panel_judges_against_the_floor_the_session_refuses_at(tmp_path)
     with pytest.raises(ConfigurationError, match="below the 65,536 AutoSE needs"):
         session._require_usable_context()
     assert bridge.snapshot()["context_advice"]["level"] == "blocking"
+
+
+def test_with_the_floor_off_the_choices_start_at_the_default_minimum(tmp_path):
+    """#180, review: `min_usable_context_tokens: -1` turns the floor off (0), so no verdict calls
+    the window too small; the CTX panel's choices still start at AutoSE's default minimum, not at
+    one token."""
+    pytest.importorskip("gui", reason="the GUI adapter is a Pro-edition build")
+    from gui.bridge import SessionBridge
+    from logic.config import AutoSEConfig
+    from logic.inference.registry import Provider, register_provider
+    from logic.inference.settings import InferenceSettings
+    from logic.tuning import ContextTuning, Tuning
+    from tests.support.fakes import ScriptedChatModel, answer
+
+    info = ModelInfo("m", context_length=4096, context_length_measured=True,
+                     max_context_length=131072, supports_tools=True)
+
+    class _Catalog:
+        def __init__(self, settings):
+            pass
+
+        def list_models(self):
+            return (info,)
+
+    register_provider(Provider(name="test-floor-off", catalog=_Catalog, is_local=True,
+                               chat_model=lambda settings: ScriptedChatModel([answer("ok")]),
+                               serves_requested_window=True), replace=True)
+    config = AutoSEConfig(
+        inference=InferenceSettings(base_url="http://test/v1", model="m", provider="test-floor-off"),
+        workspace_root=tmp_path,
+        tuning=Tuning(context=ContextTuning(min_usable_context_tokens=-1)),
+    )
+    bridge = SessionBridge(config, default_tier="spark")
+    session = next(iter(bridge._open.values())).session
+    session._require_usable_context()  # the floor is off: no refusal
+    advice = bridge.snapshot()["context_advice"]
+    assert advice["level"] != "blocking"
+    # Without the fallback, `window_choices(min_usable=0)` offered 1, 2, 4, … tokens.
+    assert [c["tokens"] for c in advice["choices"]] == [8192, 16384, 32768, 65536, 131072]

@@ -317,7 +317,10 @@ function handleFrame(frame) {
         if (!frame.running) entry.stopping = false;
         // The tier the turn runs at, chosen or the session's: the rail row and
         // the session bar show it from the start, not after the turn (#182).
-        if (frame.running && frame.current && frame.current.tier) entry.tier = String(frame.current.tier);
+        if (frame.running && frame.current && frame.current.tier) {
+          entry.tier = String(frame.current.tier);
+          if (state && isFocused(id)) state.tier = entry.tier;
+        }
       }
       // A turn started or ended: whatever Stop was pressed here for this
       // session has been answered, whether or not it is the one on screen.
@@ -718,6 +721,11 @@ function handleEvent(id, frame) {
       const entry = openEntry(id);
       if (entry && data.tier) {
         entry.tier = String(data.tier);
+        // The header's tier switch reads the focused session's tier.
+        if (state && isFocused(id)) {
+          state.tier = entry.tier;
+          renderHeader();
+        }
         renderRail();
       }
       if (!run) toast(`Tier is now ${humanize(String(data.tier || ""))}.`, "good");

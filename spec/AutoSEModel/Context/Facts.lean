@@ -55,18 +55,19 @@ def displaySites : List String :=
    "logic.session._capability_warnings"]
 
 /-- DR-034: `advise_context` does no I/O (it imports nothing that could, and only `ModelInfo`
-from the catalog), and every place that shows its verdict passes the same `min_usable` (the
-configured floor, #180), so for
+from the catalog), and every place that shows its verdict passes `floor`, read in every case from
+the configured floor (`floorSources`, #180), so for
 the same model and runtime the terminal, `--doctor` and the dashboard compute the same verdict:
 the one value of the pure function `advise`. -/
 @[dr_claim "DR-034.c5"]
 theorem one_pure_verdict :
     (∀ imp ∈ adviceImports, imp.1 ∉ ioNames ∧ ∀ n ∈ imp.2, n ∉ ioNames) ∧
     (∀ c ∈ adviseCalls, c.1 ∈ displaySites → c.2 = "floor") ∧
+    (∀ src ∈ floorSources, src.2 ∈ readsConfiguredFloor) ∧
     (∀ (i : MInfo) (p : String) (adj : Bool) (_s₁ _s₂ : String),
       advise i p minUsableTokens comfortableTokens adj =
         advise i p minUsableTokens comfortableTokens adj) := by
-  refine ⟨by decide, by decide, fun _ _ _ _ _ => rfl⟩
+  refine ⟨by decide, by decide, by decide, fun _ _ _ _ _ => rfl⟩
 
 /-! ### DR-035: the registry, never a provider name -/
 
