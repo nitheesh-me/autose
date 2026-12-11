@@ -372,7 +372,7 @@ Found while reviewing #127 (its follow-up). Lean: `AutoSE.AgentLoop.interrupted_
 - **Fix** pop only after the summary returns (or put the exchange back on `BaseException`), count
   and log the loss, and persist in a `finally`.
 
-## AgentLoop-18: ctrl-c while the answer streams says "Stopped before there was anything to show"
+## AgentLoop-18: ctrl-c while the answer streams says "Stopped before there was anything to show", #150
 
 Found by running the terminal (spark, a fake server streaming slowly, ctrl-c mid-reply) on
 `verified-se`. No Lean witness: terminal rendering.
