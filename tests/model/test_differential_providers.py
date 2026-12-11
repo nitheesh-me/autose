@@ -193,7 +193,7 @@ def _isolated(monkeypatch, tmp_path):
 @mirrors("logic.config._with_stored_key")
 @mirrors("logic.config._apply_environment")
 @PSETTINGS
-@given(autose=st.sampled_from([None, "", "A1"]), file_key=st.sampled_from(["", "F1"]),
+@given(autose=st.sampled_from([None, "", "  ", "A1", " A1 "]), file_key=st.sampled_from(["", "F1"]),
        stored=st.sampled_from(["", "S1"]), env=st.sampled_from(["", "E1"]))
 def test_providers_startup_key(model, monkeypatch, tmp_path, autose, file_key, stored, env):
     _isolated(monkeypatch, tmp_path)
@@ -206,8 +206,9 @@ def test_providers_startup_key(model, monkeypatch, tmp_path, autose, file_key, s
     if autose is not None:
         monkeypatch.setenv("AUTOSE_API_KEY", autose)
     got = config_module.load_config(workspace_root=tmp_path / "ws").inference.api_key
-    assert model("providers_startup_key", autose=autose, file=file_key, stored=stored,
-                 env=env) == got
+    # The model reads the variable after `.strip()`, as `_api_key_override` does.
+    assert model("providers_startup_key", autose=None if autose is None else autose.strip(),
+                 file=file_key, stored=stored, env=env) == got
 
 
 @mirrors("logic.config._conventional_base_url")
@@ -435,19 +436,19 @@ class _StampStore:
 @mirrors("logic.credentials.ProviderKey.check")
 @PSETTINGS
 @given(key=st.sampled_from(["", "K", "S"]), stamp=st.one_of(st.none(), st.integers(0, 3)),
-       resolved=st.sampled_from(["", "K", "S"]),
+       resolved=st.sampled_from(["", "K", "S"]), elsewhere=st.sampled_from(["", "K", "E"]),
        steps=st.lists(st.tuples(st.one_of(st.none(), st.integers(0, 3)),
                                 st.sampled_from(["", "K", "S", "T"])), max_size=5))
-def test_providers_key_check(model, key, stamp, resolved, steps):
+def test_providers_key_check(model, key, stamp, resolved, elsewhere, steps):
     store = _StampStore(stamp, resolved)
-    holder = ProviderKey(store, "ollama-cloud", key)  # type: ignore[arg-type]
+    holder = ProviderKey(store, "ollama-cloud", key, elsewhere=elsewhere)  # type: ignore[arg-type]
     expected = []
     for s, fresh in steps:
         store.now_stamp, store.now_resolved = s, fresh
         changed = holder.check()
         expected.append({"changed": changed, "key": holder.key})
     assert model("providers_key_check", key=key, stamp=stamp, resolved=resolved,
-                 steps=[{"stamp": s, "fresh": f} for s, f in steps]) == expected
+                 elsewhere=elsewhere, steps=[{"stamp": s, "fresh": f} for s, f in steps]) == expected
 
 
 class _ViewStore:
@@ -493,6 +494,24 @@ def test_providers_connection(model, monkeypatch, default_url, requires, key, pr
                     "error": row.error, "contacted": bool(calls)}
 
 
+@mirrors("logic.config.key_from_elsewhere")
+@PSETTINGS
+@given(override_for=st.sampled_from(["", "ollama-cloud", "vllm"]),
+       provider=st.sampled_from(["", "ollama-cloud", "Ollama-Cloud ", "vllm"]),
+       autose=st.sampled_from([None, "", "  ", "A1", " A1 "]))
+def test_providers_key_from_elsewhere(model, monkeypatch, override_for, provider, autose):
+    if autose is None:
+        monkeypatch.delenv("AUTOSE_API_KEY", raising=False)
+    else:
+        monkeypatch.setenv("AUTOSE_API_KEY", autose)
+    config = config_module.AutoSEConfig(api_key_override_for=override_for)
+    got = config_module.key_from_elsewhere(config, provider)
+    # The model takes the provider as `_name` leaves it and the variable after `.strip()`.
+    assert model("providers_key_from_elsewhere", override_for=override_for,
+                 provider=provider.strip().lower(), autose=(autose or "").strip()) == got
+
+
+@mirrors("logic.connections.missing_key_message")
 @mirrors("logic.session._missing_key_warning")
 @mirrors("logic.session.Session.stream")
 @PSETTINGS

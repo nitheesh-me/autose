@@ -89,7 +89,9 @@ switching), DR-078, DR-079 and DR-082 (retrying a failed request). Lean is in
 - security: no
 - Fix: refuse `bool` for numeric fields, refuse a non-integral float for an int field, and accept only `str` (or `None` meaning empty) for a string field.
 
-## Providers-101: a key with a Unicode space or C1 control character is accepted
+## Providers-101: a key with a Unicode space or C1 control character is accepted, #46 (fixed)
+
+- Fixed by the PR for #46–#49: `validate_api_key` refuses `char.isspace() or unicodedata.category(char) == "Cc"`, so every Unicode space and every control character (C0, DEL, C1). The refutation is now the proof `validated_key_is_well_formed` (DR-036.c2); the old witness is kept untagged as `nonascii_space_key_accepted_before`, over `validateApiKeyBefore`. The test is kept as a regression test. Not covered, and not asked by DR-036: a format character such as U+200B (zero-width space) or a character outside latin-1 is still accepted.
 
 - Claim: DR-036.c2: "A key must be non-empty, at most 4,096 characters, and contain no whitespace or control character"
 - Code: `src/logic/credentials.py:87`. The check is `ord(char) < 0x21 or ord(char) == 0x7F`, which is ASCII only.
@@ -101,7 +103,9 @@ switching), DR-078, DR-079 and DR-082 (retrying a failed request). Lean is in
 - security: yes (secret and header handling)
 - Fix: refuse `char.isspace() or unicodedata.category(char).startswith("C")`, or simply require `value.isascii() and value.isprintable() and " " not in value`.
 
-## Providers-102: an empty `AUTOSE_API_KEY=` hides the stored key
+## Providers-102: an empty `AUTOSE_API_KEY=` hides the stored key, #47 (fixed)
+
+- Fixed by the PR for #46–#49: `_apply_environment` and `_with_stored_key` both read `_api_key_override()`, `AUTOSE_API_KEY` after `.strip()`, and an empty or blank value supplies no key. The refutation is now the proof `startup_key_follows_dr_order` (DR-036.c5), for every input; the old witness is kept untagged as `empty_autose_key_hides_stored_before`, over `startupKeyBefore`. `loadInference` (`Config.lean`) reads the variable the same way. The test is kept as a regression test.
 
 - Claim: DR-036.c5: "Where a provider's key comes from, in order: `AUTOSE_API_KEY` (…); the credentials file; the provider's own conventional variable (…); a legacy `inference.api_key`."
 - Code: `src/logic/config.py:165` (`if _ENV_API_KEY in os.environ: return config`) and `:329`. A variable that is set but empty counts as supplying a key.
@@ -113,7 +117,9 @@ switching), DR-078, DR-079 and DR-082 (retrying a failed request). Lean is in
 - security: no (no key goes anywhere it should not)
 - Fix: use `os.environ.get(_ENV_API_KEY)` truthiness in both places, as `_apply_environment` already does for the other variables, or document the empty override.
 
-## Providers-106: the turn's "needs an API key" message is not the one a switch gives
+## Providers-106: the turn's "needs an API key" message is not the one a switch gives, #48 (fixed)
+
+- Fixed by the PR for #46–#49: `connections.missing_key_message` builds the text, and both `provider_settings` and `_missing_key_warning` return it, so a start-up, a switch and a turn say the same words (the switch's, with no comma). The refutation is now the proof `turn_refusal_is_switch_refusal` (DR-058.c11); the old witness is kept untagged as `turn_message_differs_from_switch_before`, over `turnNeedsKeyBefore`. `no_key_refused_up_front` (DR-036.c8) states the one text for both. The test is kept as a regression test.
 
 - Claim: DR-058.c11: "A session on a provider that needs a key, whose key was removed, refuses its next turn with the same "needs an API key" message a switch gives, rather than sending a request that fails with a 401."
 - Code: `src/logic/session.py:1661` (`", or set "`) against `src/logic/connections.py:174` (`" or set "`).
@@ -124,7 +130,9 @@ switching), DR-078, DR-079 and DR-082 (retrying a failed request). Lean is in
 - security: no
 - Fix: build both from one helper (`_missing_key_warning` for the registered provider) and raise it from `provider_settings`.
 
-## Providers-107: removing a stored key that equals `AUTOSE_API_KEY` leaves no key
+## Providers-107: removing a stored key that equals `AUTOSE_API_KEY` leaves no key, #49 (fixed)
+
+- Fixed by the PR for #46–#49: `ProviderKey` takes `elsewhere=`, the key from outside the file, from whoever knows where its key came from. `load_config` records which provider `AUTOSE_API_KEY` was applied to (`AutoSEConfig.api_key_override_for`, a name, never a key), and `config.key_from_elsewhere` gives the variable for that provider only. `Session.from_setup`, `Session.use_provider` (back on the start-up provider), the dashboard's default holder and `SessionBridge.delete_key` pass it. A key that differs from what resolves still counts as from elsewhere, as before. The refutation is now the proof `removed_key_falls_back_to_elsewhere` (DR-058.c14), with `removal_falls_back` for any holder; the old witness is kept untagged as `removal_loses_env_key_before`, over `PK.initBefore`. The repro now builds the holder as a session does; `test_providers.py` and `test_gui_providers.py` cover a session, a switch back, the dashboard's default, and a default moved to another provider (no fallback there). Not covered: a legacy `inference.api_key` that equals the stored key is not passed as from elsewhere; a stored key that differs from it already hid it at start-up, before and after.
 
 - Claim (added): DR-058.c14: "when the key was removed, to a key that came from elsewhere (`AUTOSE_API_KEY`, a legacy `inference.api_key`), else to none."
 - Code: `src/logic/credentials.py:240`. `_elsewhere` is recorded only when the start-up key differs from what resolves. When `AUTOSE_API_KEY` holds the same key the user also saved, `_elsewhere` is empty, and `:252` falls back to nothing.

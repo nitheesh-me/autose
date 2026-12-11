@@ -72,7 +72,12 @@ from logic.common.processes import (
     stop_managers,
 )
 from logic.common.workspace import Workspace
-from logic.config import AutoSEConfig, load_config, save_workspace_context_limit
+from logic.config import (
+    AutoSEConfig,
+    key_from_elsewhere,
+    load_config,
+    save_workspace_context_limit,
+)
 from logic.connections import list_connections
 from logic.credentials import CredentialStore, ProviderKey
 from logic.diagnostics import diagnose
@@ -1792,7 +1797,12 @@ class SessionBridge:
             raise BridgeError(f"no key is stored for {name}", status=404)
         with self._lock:
             if self._config.inference.api_key == removed:
-                self._adopt_key(name, self._credentials.resolve(name))
+                # What the default falls back to, as a holder would (DR-058).
+                self._adopt_key(
+                    name,
+                    self._credentials.resolve(name)
+                    or key_from_elsewhere(self._config, name),
+                )
             self._pick_up_keys()
         self._broadcast_state()
         return self.providers()
@@ -1908,7 +1918,10 @@ class SessionBridge:
             # The default changed some other way (set as the default, the
             # configuration reloaded): follow it from here.
             self._default_key = ProviderKey(
-                self._credentials, default.provider, default.api_key
+                self._credentials,
+                default.provider,
+                default.api_key,
+                elsewhere=key_from_elsewhere(self._config, default.provider),
             )
         elif follower.check():
             self._adopt_key(follower.provider, follower.key)

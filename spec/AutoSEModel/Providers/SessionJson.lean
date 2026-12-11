@@ -120,7 +120,7 @@ def evalFn (fn : String) (j : Json) : Except String Json := do
   | "providers_key_check" =>
     let steps ← j.getObjValAs? (Array Json) "steps"
     let pk0 := AutoSE.Providers.Session.PK.init (← getStr j "key") (← providersOptNat j "stamp")
-      (← getStr j "resolved")
+      (← getStr j "resolved") (← getStr j "elsewhere")
     let mut pk := pk0
     let mut out : Array Json := #[]
     for st in steps do
@@ -138,6 +138,9 @@ def evalFn (fn : String) (j : Json) : Except String Json := do
       (← j.getObjValAs? Bool "requires") (← getStr j "key") probe
     return Json.mkObj [("reachable", toJson row.reachable), ("models", toJson row.models),
       ("error", toJson row.error), ("contacted", toJson contacted)]
+  | "providers_key_from_elsewhere" =>
+    return toJson (AutoSE.Providers.Session.keyFromElsewhere (← getStr j "override_for")
+      (← getStr j "provider") (← getStr j "autose"))
   | "providers_turn_gate" =>
     return match AutoSE.Providers.Session.streamGate (← providersSettingsOf (← j.getObjVal? "settings")) with
       | .ok () => Json.null

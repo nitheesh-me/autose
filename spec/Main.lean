@@ -287,6 +287,8 @@ def eval (j : Json) : Except String Json := do
   | "providers_return_to_recorded" => Providers.SessionJson.evalFn "providers_return_to_recorded" j
   | "providers_key_check" => Providers.SessionJson.evalFn "providers_key_check" j
   | "providers_connection" => Providers.SessionJson.evalFn "providers_connection" j
+  | "providers_key_from_elsewhere" =>
+    Providers.SessionJson.evalFn "providers_key_from_elsewhere" j
   | "providers_turn_gate" => Providers.SessionJson.evalFn "providers_turn_gate" j
   | "providers_status" => Providers.SessionJson.evalFn "providers_status" j
   | "providers_tables" => Providers.SessionJson.evalFn "providers_tables" j

@@ -17,7 +17,7 @@ import urllib.request
 
 import pytest
 
-from logic.config import load_config
+from logic.config import key_from_elsewhere, load_config
 from logic.connections import provider_settings
 from logic.credentials import CredentialStore, ProviderKey, validate_api_key
 from logic.errors import ConfigurationError, InferenceError, ProviderContextLengthError
@@ -47,17 +47,15 @@ def _clean_env(monkeypatch, tmp_path):
     (tmp_path / "ws").mkdir()
 
 
-@providers_finding(101)
 @pytest.mark.parametrize("key", ["abc def", "abc\x85def", "abc def"])
 def test_key_with_unicode_space_is_refused(key):
-    """DR-036.c2 — `AutoSE.Providers.Credentials.nonascii_space_key_accepted`."""
+    """DR-036.c2, fixed by nitheesh-me/autose#46 — `AutoSE.Providers.Credentials.validated_key_is_well_formed`."""
     with pytest.raises(ConfigurationError):
         validate_api_key(key)
 
 
-@providers_finding(102)
 def test_empty_autose_api_key_does_not_hide_stored_key(monkeypatch, tmp_path):
-    """DR-036.c5 — `AutoSE.Providers.Credentials.empty_autose_key_hides_stored`."""
+    """DR-036.c5, fixed by nitheesh-me/autose#47 — `AutoSE.Providers.Credentials.startup_key_follows_dr_order`."""
     _clean_env(monkeypatch, tmp_path)
     (tmp_path / "xdg" / "autose" / "config.yaml").write_text("inference:\n  provider: ollama-cloud\n")
     CredentialStore().save("ollama-cloud", "S" * 20)
@@ -74,9 +72,8 @@ def test_default_round_trip_loses_comments(tmp_path):
     assert "# my notes" not in path.read_text()
 
 
-@providers_finding(106)
 def test_turn_refusal_says_what_a_switch_says(tmp_path):
-    """DR-058.c11 — `AutoSE.Providers.Session.turn_message_differs_from_switch`."""
+    """DR-058.c11, fixed by nitheesh-me/autose#48 — `AutoSE.Providers.Session.turn_refusal_is_switch_refusal`."""
     with pytest.raises(ConfigurationError) as switch:
         provider_settings(InferenceSettings(model="m"), "ollama-cloud", "m",
                           credentials=CredentialStore(tmp_path / "none.yaml"))
@@ -85,18 +82,22 @@ def test_turn_refusal_says_what_a_switch_says(tmp_path):
     assert turn == str(switch.value)
 
 
-@providers_finding(107)
 def test_removed_key_falls_back_to_startup_key(monkeypatch, tmp_path):
-    """DR-058.c14 — `AutoSE.Providers.Session.removal_loses_env_key`.
+    """DR-058.c14, fixed by nitheesh-me/autose#49 — `AutoSE.Providers.Session.removed_key_falls_back_to_elsewhere`.
 
     `AUTOSE_API_KEY=K` at start-up, and the same K saved in Settings: removing the saved key
-    should leave the holder on K, which came from elsewhere.
+    should leave the holder on K, which came from elsewhere. The holder is built as a session
+    built from this configuration builds it.
     """
-    monkeypatch.delenv("OLLAMA_API_KEY", raising=False)
-    store = CredentialStore(tmp_path / "creds.yaml")
+    _clean_env(monkeypatch, tmp_path)
+    (tmp_path / "xdg" / "autose" / "config.yaml").write_text("inference:\n  provider: ollama-cloud\n")
+    store = CredentialStore()
     key = "K" * 20
     store.save("ollama-cloud", key)
-    holder = ProviderKey(store, "ollama-cloud", key)
+    monkeypatch.setenv("AUTOSE_API_KEY", key)
+    config = load_config(workspace_root=tmp_path / "ws")
+    holder = ProviderKey(store, "ollama-cloud", config.inference.api_key,
+                         elsewhere=key_from_elsewhere(config, "ollama-cloud"))
     store.delete("ollama-cloud")
     holder.check()
     assert holder.key == key

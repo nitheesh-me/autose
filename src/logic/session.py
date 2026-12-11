@@ -43,8 +43,8 @@ from .common.memory import SessionMemory
 from .common.processes import BY_RUN, ProcessManager
 from .common.trace import RunTrace, TraceRecorder
 from .common.workspace import Workspace
-from .config import AutoSEConfig
-from .connections import provider_settings
+from .config import AutoSEConfig, key_from_elsewhere
+from .connections import missing_key_message, provider_settings
 from .credentials import CredentialStore, ProviderKey, mask_key
 from .errors import AutoSEError, ConfigurationError, InferenceError
 from .inference.base import ChatModel
@@ -460,13 +460,21 @@ class Session:
         session_id: str = "",
         credentials: CredentialStore | None = None,
         configured_window: int | None = None,
+        key_elsewhere: str = "",
     ) -> None:
         self._inference = inference.require_model()
         #: Where a key for a provider switched to mid-session comes from (DR-036).
         self._credentials = credentials or CredentialStore()
+        #: The start-up provider's key from outside the credentials file
+        #: (``AUTOSE_API_KEY``), what a removed key falls back to (DR-058).
+        #: Never logged or displayed.
+        self._key_elsewhere = key_elsewhere
         #: The key in use, followed as the credentials file changes (DR-058).
         self._key = ProviderKey(
-            self._credentials, self._inference.provider, self._inference.api_key
+            self._credentials,
+            self._inference.provider,
+            self._inference.api_key,
+            elsewhere=key_elsewhere,
         )
         self._workspace = workspace
         # DR-055: every event of a turn also reaches the turn's trace, so what
@@ -597,6 +605,7 @@ class Session:
             session_id=resume.id if resume is not None else "",
             credentials=credentials,
             configured_window=_configured_window(setup),
+            key_elsewhere=key_from_elsewhere(setup.config, setup.inference.provider),
         )
         if resume is not None:
             session.restore(resume)
@@ -977,7 +986,16 @@ class Session:
         )
         self._inference = inference
         self._model_info = info
-        self._key = ProviderKey(self._credentials, inference.provider, inference.api_key)
+        self._key = ProviderKey(
+            self._credentials,
+            inference.provider,
+            inference.api_key,
+            # Back on the start-up provider, a removed key still falls back
+            # to the one from elsewhere (DR-058).
+            elsewhere=self._key_elsewhere
+            if inference.provider.lower() == self._configured_provider.lower()
+            else "",
+        )
         self._window_matched = False
         self._rebuild_model()
         self._emit(
@@ -1877,11 +1895,8 @@ def _missing_key_warning(settings: InferenceSettings) -> str:
     registered = available_providers().get((settings.provider or "").strip().lower())
     if registered is None or not registered.requires_api_key or settings.api_key:
         return ""
-    return (
-        f"{registered.name} needs an API key. Add one in the dashboard's settings"
-        + (f", or set {registered.api_key_env}" if registered.api_key_env else "")
-        + "."
-    )
+    # The same text a switch gives (`provider_settings`), DR-058.
+    return missing_key_message(registered)
 
 
 def _unusable_reason(
