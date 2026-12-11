@@ -87,7 +87,8 @@ inductive RunEnd where
   deriving DecidableEq, Repr
 
 /-- `Session._run`: since #9 a `Turn` (holding the journal's changes) is recorded for an
-outcome and for any `Exception`, which is then raised again. An abort is not recorded. -/
+outcome and for any `Exception`, which is then raised again. An abort in the run itself (before
+`_record`) is not recorded; see `Session.Store.summary_abort_keeps_turn` for one that lands after. -/
 @[py_mirror "logic.session.Session._run"]
 def recordsTurn : RunEnd → Bool
   | .outcome _ | .inferenceError | .otherError => true

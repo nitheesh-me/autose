@@ -237,7 +237,9 @@ structure Recorded where
 
 /-- `Session._record` when the history summary request is interrupted (#129): it appends the
 turn first; its `finally` reports the drop `_absorb` counted for the interrupted summary, and
-saves. -/
+saves. `recorded` and `saved` are constants here because they come from that structure (the
+append, then `try`/`finally`); `test_record_interrupted_in_the_summary` checks them against the
+real `_record`. The turn's changes are outside this model. -/
 @[py_mirror "logic.session.Session._record"]
 def promoteInterrupted (cfg : SessionCfg) (t : Turn) (s : Session) : Recorded :=
   if t.succeeded then

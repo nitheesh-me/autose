@@ -1720,13 +1720,15 @@ class Session:
         into carrying an abandoned line of reasoning into an unrelated next
         prompt.
         """
-        self._turns.append(turn)
         self._usage = Usage(
             prompt_tokens=self._usage.prompt_tokens + turn.usage.prompt_tokens,
             completion_tokens=self._usage.completion_tokens
             + turn.usage.completion_tokens,
         )
         failures = self._memory.compression_failures
+        # Nothing between the append and the `finally`, so a turn in the
+        # history is always saved (#129).
+        self._turns.append(turn)
         try:
             if turn.succeeded:
                 self._memory.record(turn.prompt, turn.answer)
