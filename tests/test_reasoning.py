@@ -516,7 +516,8 @@ def test_the_stream_marks_the_resend_before_it_is_sent():
         seen: list[str] = []
         with mock.patch("urllib.request.urlopen", return_value=_Dropping(shown)), \
                 mock.patch.object(OpenAICompatibleChatModel, "_post",
-                                  side_effect=lambda *a, **k: seen.append("post") or second):
+                                  side_effect=lambda *a, seen=seen, second=second, **k:
+                                  seen.append("post") or second):
             for chunk in chat.stream([{"role": "user", "content": "hi"}]):
                 seen.append("resent" if chunk.resent else "result" if chunk.result else
                             f"text:{chunk.content}")
