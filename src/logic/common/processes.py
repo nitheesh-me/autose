@@ -219,6 +219,9 @@ class BackgroundProcess:
         #: CTRL_BREAK needs to reach it.
         self._breakable = False
         self._stop_requested = False
+        #: Whether, after a SIGKILL, the output pipe can still be expected to
+        #: close: something was killed, or the group is still listed.
+        self._pipe_may_close = True
         #: Set once the command has exited and everyone has been told.
         self._exited = threading.Event()
         #: Set once the output pipe has closed: nothing in the group holds it.
@@ -415,16 +418,20 @@ class BackgroundProcess:
         self._drained.wait(max(0.0, deadline - time.monotonic()))
         if self._exited.is_set() and self._drained.is_set():
             return False
-        self._signal(hard=True)
+        # With the group gone and nothing killed, what still holds the pipe
+        # left the group, and no wait will see it close.
+        self._pipe_may_close = self._signal(hard=True) or self._group_exists()
         return True
 
     def await_end(self, until: float) -> None:
-        """Wait, until *until* at most, for the command to be reaped *and* its
-        output to be read to the end — so a ``clear`` straight after a stop
-        does not find it still alive (#152). Bounded: a pipe held by
-        something that left the group (``setsid``) never closes."""
+        """Wait, until *until* at most, for the command to be reaped and, unless
+        what holds its output is out of reach, for that output to be read to
+        the end — so a ``clear`` straight after a stop does not find it still
+        alive (#152). Bounded: a reader a busy machine has not yet run must
+        not hold up a stop for long."""
         self._exited.wait(max(0.0, until - time.monotonic()))
-        self._drained.wait(max(0.0, until - time.monotonic()))
+        if self._pipe_may_close:
+            self._drained.wait(max(0.0, until - time.monotonic()))
 
     def _signal(self, *, hard: bool) -> bool:
         """SIGTERM the group, or SIGKILL it when *hard*; whether it was reached."""

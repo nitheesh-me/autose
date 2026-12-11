@@ -137,7 +137,7 @@ def test_a_trailing_ampersand_asks_to_keep_running(command, expected):
 def test_output_is_kept_and_the_exit_is_detected(manager, tmp_path):
     process = manager.start(f"{PY} \"print('a'); print('b'); raise SystemExit(3)\"", cwd=tmp_path)
 
-    assert process.wait(2.0)
+    assert process.wait(UNTIL_SECONDS)
     assert process.status == EXITED and process.exit_code == 3
     assert process.output().lines == ("a", "b")
     later = process.output(since=1)
@@ -152,7 +152,7 @@ def test_only_a_bounded_tail_is_kept_and_a_reader_is_told_what_it_missed(tmp_pat
     small = ProcessManager(max_lines=5)
     process = small.start(f"{PY} \"[print(i) for i in range(20)]\"", cwd=tmp_path)
 
-    assert process.wait(2.0)
+    assert process.wait(UNTIL_SECONDS)
     shown = process.output(since=0)
     assert shown.lines == ("15", "16", "17", "18", "19")
     assert shown.start == 15 and shown.skipped == 15 and shown.cursor == 20
@@ -272,12 +272,14 @@ def test_a_stop_returns_only_once_the_output_is_read_so_clear_works(monkeypatch,
 
 @posix_only
 def test_a_reader_that_never_finishes_does_not_hang_a_stop(monkeypatch, tmp_path):
-    """The wait for the pipe after a SIGKILL is bounded: something that left
-    the group may hold it open for ever."""
+    """The wait for the pipe after a SIGKILL is bounded: a reader a busy
+    machine does not run, while the group is still listed, cannot hold the
+    stop for long."""
     gate = threading.Event()
     _slow_reader(monkeypatch, gate)
     monkeypatch.setattr(processes_module, "_DRAIN_SECONDS", 0.05)
     monkeypatch.setattr(processes_module, "_KILL_WAIT_SECONDS", 0.2)
+    monkeypatch.setattr(processes_module.BackgroundProcess, "_group_exists", lambda self: True)
     manager = ProcessManager(stop_grace=0.1)
     process = manager.start(SLEEP, cwd=tmp_path)
     try:
@@ -294,6 +296,27 @@ def test_a_reader_that_never_finishes_does_not_hang_a_stop(monkeypatch, tmp_path
 
 
 @posix_only
+def test_with_the_group_gone_a_stop_does_not_wait_for_the_pipe(monkeypatch, tmp_path):
+    """Nothing the SIGKILL could reach is left: whatever still holds the pipe
+    left the group, so waiting for it to close would only slow the stop."""
+    gate = threading.Event()
+    _slow_reader(monkeypatch, gate)
+    monkeypatch.setattr(processes_module, "_DRAIN_SECONDS", 0.05)
+    monkeypatch.setattr(processes_module, "_KILL_WAIT_SECONDS", 30.0)
+    manager = ProcessManager(stop_grace=0.1)
+    process = manager.start(SLEEP, cwd=tmp_path)
+    try:
+        started = time.monotonic()
+        manager.stop(process.id)
+
+        assert time.monotonic() - started < 10
+        assert process.status == STOPPED and not process.alive
+    finally:
+        gate.set()
+        manager.stop_all()
+
+
+@posix_only
 def test_stopping_many_shares_one_wait_after_the_kill(monkeypatch, tmp_path):
     """Every SIGKILL goes out before any wait for its end, and that wait is
     shared: six stuck readers cost one `_KILL_WAIT_SECONDS`, not six."""
@@ -301,6 +324,7 @@ def test_stopping_many_shares_one_wait_after_the_kill(monkeypatch, tmp_path):
     _slow_reader(monkeypatch, gate)
     monkeypatch.setattr(processes_module, "_DRAIN_SECONDS", 0.05)
     monkeypatch.setattr(processes_module, "_KILL_WAIT_SECONDS", 1.0)
+    monkeypatch.setattr(processes_module.BackgroundProcess, "_group_exists", lambda self: True)
     manager = ProcessManager(stop_grace=0.1)
     started_ones = [manager.start("sleep 30", cwd=tmp_path) for _ in range(6)]
     try:
@@ -320,8 +344,9 @@ def test_what_an_ended_command_left_running_can_be_stopped_and_is_not_cleared(
     """`./start.sh` that runs a server with `&` and exits has "exited 0" while
     the server goes on; it must stay stoppable, and on the list so closing the
     session still reaches it."""
-    # Past the half second an exit waits for the last of the output.
-    monkeypatch.setattr(background_tools, "FIRST_LOOK_SECONDS", 1.0)
+    # Past the half second an exit waits for the last of the output, with room
+    # for a busy machine: the look returns once the script has exited (#152).
+    monkeypatch.setattr(background_tools, "FIRST_LOOK_SECONDS", UNTIL_SECONDS)
     first_look = run_command(
         start_script(workspace.root, LOOP), background=True, workspace=workspace, processes=manager
     )
@@ -369,7 +394,7 @@ def test_the_end_of_what_an_ended_command_left_running_is_told(manager, tmp_path
 
 def test_an_exit_with_nothing_left_running_owes_no_second_event(manager, tmp_path):
     process = manager.start("echo done", cwd=tmp_path)
-    assert process.wait(2.0)
+    assert process.wait(UNTIL_SECONDS)
     time.sleep(0.1)
 
     assert manager.recorded.of_type("process_exited")[0].data["alive"] is False
@@ -389,7 +414,7 @@ def test_a_pipe_held_outside_the_group_is_not_offered_a_stop(manager, workspace)
     assert _until(lambda: bool(process.output().lines))
     escaped = int(process.output().lines[0])
     try:
-        assert process.wait(2.0)
+        assert process.wait(UNTIL_SECONDS)
         assert not process.alive
         said = stop_process(process.id, workspace=workspace, processes=manager)
         assert "already ended" in said
@@ -471,7 +496,8 @@ def test_a_backgrounded_command_returns_at_once_instead_of_hanging(manager, work
     (process,) = manager.running()
     assert process.command == LOOP
     assert _until(lambda: "tick 0" in process.output().lines)
-    assert "tick 0" in result or "(no output yet)" in result
+    # "tick", not "tick 0": the look may end in the middle of the first line.
+    assert "tick" in result or "(no output yet)" in result
     assert f'process_output(process_id="{process.id}")' in result
 
 
@@ -713,7 +739,7 @@ def test_local_addresses_it_prints_are_kept_to_open(manager, tmp_path):
     )
     script = "; ".join(f"print({line!r})" for line in printed.split(";"))
     process = manager.start(f'{PY} "{script}"', cwd=tmp_path)
-    assert process.wait(2.0)
+    assert process.wait(UNTIL_SECONDS)
 
     assert process.to_dict()["links"] == [
         "http://localhost:8000/",
