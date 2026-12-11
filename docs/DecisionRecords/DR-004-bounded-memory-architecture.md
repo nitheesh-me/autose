@@ -3,7 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-08-29
 - **Decision owners:** AutoSE maintainers
-- **Scope:** `src/logic/common/` memory management and knowledge retrieval, all tiers and stages. **Amended 2026-12-02: session memory's caps follow DR-030 (`-1` lifts them, `0` is taken literally). Amended 2026-12-07: what an agent call drops when it must fit the context window (#10).** Amended 2026-12-12: history fills what is left when a round does not fit (#81).
+- **Scope:** `src/logic/common/` memory management and knowledge retrieval, all tiers and stages. **Amended 2026-12-02: session memory's caps follow DR-030 (`-1` lifts them, `0` is taken literally). Amended 2026-12-07: what an agent call drops when it must fit the context window (#10). Amended 2026-12-12: the size of one stored exchange (#26, decided in #147). Amended 2026-12-12: history fills what is left when a round does not fit (#81).**
 
 ## Context
 
@@ -45,6 +45,8 @@ flowchart LR
 **Amended (2026-12-07, #10):** When an agent call's messages do not fit the context window, the oldest optional context is dropped first. The session history projected in front of the request is older than anything the call itself has done, so it goes first, one whole exchange at a time; then the call's own oldest rounds. The system prompt, the request being answered and the latest user turn are always kept, and so are the newest rounds that fit, including rounds after a follow-up turn such as a nudge. `AgentMemory` records where the request sits, since the first user message is the oldest projected exchange, not the request.
 
 **Amended (2026-12-12, #81, decided in #141):** One exception to that order: when a round of this call does not fit beside the newer rounds kept, the rounds stop there, and the session history in front of the request still fills the room that is left, newest exchange first, for as long as exchanges fit. What is kept is then a newest run of the history and a newest run of this call's rounds, with the rounds older than the one that did not fit left out. When every history exchange is kept, the request's notice says only that earlier tool exploration was omitted.
+
+**Amended (2026-12-12, #26, decided in #147):** `SessionMemory` also caps the size of one exchange. Each of its prompt and answer is stored cut to `max_exchange_chars` characters (100,000 by default), followed by a marker saying it was cut from the stored copy, both when it is recorded and when a saved session is restored. The answer the person was shown is not cut. Per DR-030 a repo may lift the cap with `-1`; `0` is raised to `1`, as for any count (DR-030 §1), unlike the two counts above.
 
 **Artifact ownership.** An artifact has exactly one canonical owner at a time — `RequestMemory`, until explicitly promoted. Rendering an artifact into a prompt for an agent call is an ephemeral projection that lives only in that call's `AgentMemory`; it is never written back as a second canonical copy.
 
