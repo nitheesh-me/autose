@@ -107,6 +107,15 @@ denied commands and writes, unknown tools, fetches and background reads. The rec
 
 ## Tools-7: a thin space (and other look-alike spaces) gets no note (DR-085), #71
 
+**Fixed by nitheesh-me/autose#71.** `_is_invisible` takes every space of category Zs but U+0020
+(so the en, em, thin and hair spaces, U+205F and U+1680 too) as well as category Cf past ASCII,
+and `invisible_note` names every kind it finds, not three. `run_command` builds the note from the
+whole result it returns, so a character in the error output is noted, and the line number is a
+line of that result; it trims only ASCII whitespace from the ends, so a no-break space the output
+starts with is kept and noted. A background start's result, with its first output, is noted too. Lean proves DR-085.c20 (`lookalike_spaces_noted`); the witness below is kept
+untagged as `thin_space_unnoted` over `namedBefore`. The model does not cover which of
+`run_command`'s outputs the note reads. The record below is as found.
+
 - Claim: DR-085.c20, "When `read_file` or `run_command` output holds a left-to-right mark, a
   zero-width character or a look-alike space, one note says which, how many, where the first
   one is".
@@ -125,6 +134,11 @@ denied commands and writes, unknown tools, fetches and background reads. The rec
 
 ## Tools-8: the first part of a file written in parts is parse-checked (DR-085), #72
 
+**Fixed by nitheesh-me/autose#72.** `write_file` takes its append branch whenever `append` is
+set, so the first part of a new file is appended (the file is created) and not parse-checked.
+Lean proves DR-085.c13 (`appends_unchecked`); the witness below is kept untagged as
+`first_append_checked` over `writeCheckedBefore`. The record below is as found.
+
 - Claim: DR-085.c13, "Appends are not checked, since a file written in parts is incomplete
   until the last one."
 - Code: `src/logic/common/tools/filesystem.py:321`: the append branch is taken only `if append
@@ -140,6 +154,12 @@ denied commands and writes, unknown tools, fetches and background reads. The rec
 
 ## Tools-9: `edits` text with words after the array gets no position (DR-085), #73
 
+**Fixed by nitheesh-me/autose#73.** When `raw_decode` reads a whole value and more text
+follows, `_undecodable` names the character where that text starts and quotes up to 40
+characters of it, and tells the model to leave that text out. Lean proves DR-085.c15
+(`undecoded_text_located`); the witness below is kept untagged as `trailing_text_unlocated` over
+`locatedBefore`. The record below is as found.
+
 - Claim: DR-085.c15, "JSON text in `edits` that does not parse says where it breaks".
 - Code: `src/logic/common/tools/editing.py:189` rejects text whose tail after the array is not
   only `]`, `}` or whitespace; `_undecodable` (`editing.py:196`) then calls `raw_decode`, which
@@ -153,6 +173,11 @@ denied commands and writes, unknown tools, fetches and background reads. The rec
   starts.
 
 ## Tools-10: a misremembered `cwd` in the background runs at the root without saying so (DR-085), #74
+
+**Fixed by nitheesh-me/autose#74.** The background branch of `run_command` puts the same "Ran in
+the workspace root" line in front of the "Started in the background" result (not in front of a
+refusal to start). Lean proves DR-085.c22 (`misremembered_root_said`); the witness below is kept
+untagged as `background_move_unsaid` over `runsInBefore`. The record below is as found.
 
 - Claim: DR-085.c22, "… runs at the workspace root, and the result says so."
 - Code: `src/logic/common/tools/shell.py:125` builds the `moved` note, but the background branch

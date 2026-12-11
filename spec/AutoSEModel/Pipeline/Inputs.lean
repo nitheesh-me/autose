@@ -599,11 +599,25 @@ structure DiffSection where
   leftOut : List Str
   deriving DecidableEq, Repr
 
+/-- The `run_changes` loop: a block costs its length, plus the newline that joins it to the one
+before (#40). -/
+def costOf (acc : DiffSection) (c : Change) : Nat :=
+  c.diffLen + (if acc.shown.isEmpty then 0 else 1)
+
 def diffBudget : List Change → Nat → DiffSection → DiffSection
   | [], _, acc => acc
   | c :: cs, used, acc =>
-    if used + c.diffLen > maxChars then diffBudget cs used { acc with leftOut := acc.leftOut ++ [c.path] }
-    else diffBudget cs (used + c.diffLen) { acc with shown := acc.shown ++ [(c.path, c.diffLen)] }
+    if used + costOf acc c > maxChars then
+      diffBudget cs used { acc with leftOut := acc.leftOut ++ [c.path] }
+    else diffBudget cs (used + costOf acc c) { acc with shown := acc.shown ++ [(c.path, c.diffLen)] }
+
+/-- The loop before #40, untagged: the joining newlines were not counted. -/
+def diffBudgetBefore : List Change → Nat → DiffSection → DiffSection
+  | [], _, acc => acc
+  | c :: cs, used, acc =>
+    if used + c.diffLen > maxChars then
+      diffBudgetBefore cs used { acc with leftOut := acc.leftOut ++ [c.path] }
+    else diffBudgetBefore cs (used + c.diffLen) { acc with shown := acc.shown ++ [(c.path, c.diffLen)] }
 
 /-- `run_changes`: `none` is an empty section. -/
 @[py_mirror "logic.workflows.run_changes.run_changes"]
@@ -613,6 +627,14 @@ def runChanges (journal : Option (List (Change × Disk))) : Option DiffSection :
   | some cs =>
     let current := (cs.map fun (c, d) => asOnDisk d c).filter differs
     if current.isEmpty then none else some (diffBudget current 0 ⟨[], []⟩)
+
+/-- `run_changes` before #40, untagged. -/
+def runChangesBefore40 (journal : Option (List (Change × Disk))) : Option DiffSection :=
+  match journal with
+  | none => none
+  | some cs =>
+    let current := (cs.map fun (c, d) => asOnDisk d c).filter differs
+    if current.isEmpty then none else some (diffBudgetBefore current 0 ⟨[], []⟩)
 
 /-- `run_changes` before #39, untagged: every change that is not restorable was kept. -/
 def runChangesBefore (journal : Option (List (Change × Disk))) : Option DiffSection :=
@@ -696,13 +718,64 @@ theorem put_back_large_file_now :
     runChanges (some [(⟨"big.txt".toList, none, none, false, 1, some (some 7),
       some (some 8)⟩, .file 7)]) = none := by decide +kernel
 
-/-- DR-071: "at most 12,000 characters of diff". Each block is budgeted alone, but the blocks
-are joined by newlines inside the fence, so two 6,000-character diffs give 12,001. -/
-@[dr_refutes "DR-071.c3" 40]
-theorem joined_diff_over_budget :
-    let s := runChanges (some [(⟨"a.txt".toList, none, some 1, true, 6000, none, none⟩, .file 1),
-                               (⟨"b.txt".toList, none, some 2, true, 6000, none, none⟩, .file 2)])
+/-- The #40 witness before the fix, untagged: each block was budgeted alone, but the blocks are
+joined by newlines inside the fence, so two 6,000-character diffs gave 12,001. -/
+theorem joined_diff_over_budget_before :
+    let s := runChangesBefore40
+      (some [(⟨"a.txt".toList, none, some 1, true, 6000, none, none⟩, .file 1),
+             (⟨"b.txt".toList, none, some 2, true, 6000, none, none⟩, .file 2)])
     s.map fencedLength = some 12001 := by decide +kernel
+
+/-- The loop's invariant: what it has counted is the fenced length so far, never over the cap,
+and every change is either shown or named. -/
+theorem diffBudget_inv (cs : List Change) (used : Nat) (acc : DiffSection)
+    (hu : used = fencedLength acc) (hm : used ≤ maxChars) :
+    fencedLength (diffBudget cs used acc) ≤ maxChars ∧
+    (diffBudget cs used acc).shown.length + (diffBudget cs used acc).leftOut.length =
+      acc.shown.length + acc.leftOut.length + cs.length := by
+  induction cs generalizing used acc with
+  | nil => exact ⟨hu ▸ hm, by simp [diffBudget]⟩
+  | cons c cs ih =>
+    by_cases hc : used + costOf acc c > maxChars
+    · rw [diffBudget, if_pos hc]
+      obtain ⟨h1, h2⟩ := ih used { acc with leftOut := acc.leftOut ++ [c.path] } hu hm
+      refine ⟨h1, ?_⟩
+      dsimp only at h2 ⊢
+      simp only [List.length_append, List.length_singleton, List.length_cons, List.length_nil] at h2 ⊢
+      omega
+    · rw [diffBudget, if_neg hc]
+      have hu' : used + costOf acc c =
+          fencedLength { acc with shown := acc.shown ++ [(c.path, c.diffLen)] } := by
+        subst hu
+        cases h : acc.shown with
+        | nil => simp [fencedLength, costOf, h]
+        | cons x xs => simp [fencedLength, costOf, h, List.sum_cons]; omega
+      obtain ⟨h1, h2⟩ := ih _ _ hu' (by omega)
+      refine ⟨h1, ?_⟩
+      dsimp only at h2 ⊢
+      simp only [List.length_append, List.length_singleton, List.length_cons, List.length_nil] at h2 ⊢
+      omega
+
+/-- DR-071.c3: "At most 12,000 characters of diff are included; a file whose diff would go over
+is named, and Validate reads it itself." The fenced diff, newlines included, is never longer
+than 12,000 characters, and every file that differs is either shown or named; the #40 input now
+shows one file and names the other. -/
+@[dr_claim "DR-071.c3"]
+theorem diff_within_budget :
+    (∀ cs s, runChanges (some cs) = some s → fencedLength s ≤ maxChars ∧
+      s.shown.length + s.leftOut.length =
+        ((cs.map fun (c, d) => asOnDisk d c).filter differs).length) ∧
+    (runChanges (some [(⟨"a.txt".toList, none, some 1, true, 6000, none, none⟩, .file 1),
+                       (⟨"b.txt".toList, none, some 2, true, 6000, none, none⟩, .file 2)])).map
+      (fun s => (fencedLength s, s.leftOut)) = some (6000, ["b.txt".toList]) := by
+  refine ⟨fun cs s h => ?_, by decide +kernel⟩
+  simp only [runChanges] at h
+  split at h
+  · simp at h
+  · simp only [Option.some.injEq] at h
+    subst h
+    obtain ⟨h1, h2⟩ := diffBudget_inv _ 0 ⟨[], []⟩ (by simp [fencedLength]) (by simp [maxChars])
+    exact ⟨h1, by simpa using h2⟩
 
 /-- DR-071: without a journal there is no section, so Validate's input is as before; with one,
 a section exists exactly when some journalled file differs on disk (or could not be snapshot).

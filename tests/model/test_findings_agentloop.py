@@ -218,9 +218,8 @@ def test_interrupted_compression_is_not_silent():
     assert "first" in kept or memory.dropped == 1
 
 
-@finding(11)
 def test_retry_digest_counts_attempts():
-    """DR-004.c9 — `AutoSE.AgentLoop.attempt_count_saturates`."""
+    """DR-004.c9, fixed by nitheesh-me/autose#28 — `AutoSE.AgentLoop.attempt_numbered_by_count`."""
     memory = RequestMemory("q")
     for feedback in "abcde":
         memory.record_attempt("execute", feedback)
@@ -411,15 +410,15 @@ def test_a_malformed_reply_in_the_last_allowed_round_is_asked_again(tmp_path):
     assert (result.stop_reason, result.content) == ("answered", "Fixed.")
 
 
-@seen_in_the_terminal(18)
 def test_a_stop_while_the_answer_streams_does_not_say_nothing_was_shown(tmp_path):
-    """DR-030.c12, "the first `ctrl-c` asks the session to stop and renders the partial outcome".
+    """DR-030.c12, fixed by nitheesh-me/autose#150 — `outcome_panel` points at the text above for
+    a stop whenever it was shown (no Lean theorem: terminal rendering).
 
     A spark reply streams "The bug is in parse()" and the person presses ctrl-c before the
     round ends. `_stream_round` abandons the round, so the result's content is the last complete
     round's, which is empty here. The terminal passes `already_shown=True` (the text is on screen
-    above), but `outcome_panel` only says "what is above" when the content is non-empty, so it
-    falls back to "Stopped before there was anything to show."
+    above), but `outcome_panel` only said "what is above" when the content was non-empty, so it
+    fell back to "Stopped before there was anything to show."
     """
     from logic.common.cancel import CancelToken
     from logic.inference.types import StreamChunk

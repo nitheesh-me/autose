@@ -484,10 +484,17 @@ class ActivityIndicator:
         # its own — between asking and the turn unwinding there can be a whole
         # round of inference, and silence there reads as a keypress ignored.
         rounds = event.data.get("rounds", 0)
+        # A stop mid-reply keeps no reply (#150); an event without `kept`
+        # predates it and is worded as it always was.
+        kept = (
+            "no finished reply to keep"
+            if event.data.get("kept") is False
+            else "keeping what it had"
+        )
         self._print_above(
             Text(
                 f"  {THEME.warn_glyph} {event.data.get('stage', 'agent')} stopped "
-                f"after {rounds} round(s) — keeping what it had",
+                f"after {rounds} round(s) — {kept}",
                 style=THEME.warning,
             )
         )
