@@ -5,8 +5,10 @@ DRs: DR-007, DR-008, DR-011, DR-025, DR-066, DR-070, DR-073, DR-074. Lean model 
 strict-xfail repros in `tests/model/test_findings_tools.py`.
 
 Already-known findings modelled here without a new report: DR-007.c3 (overlapping `old_str`,
-#15, existing theorem) and DR-008.c6 (validate has `write_file`, #16, now
-`Tools.Stages.validate_has_write_file`, tagged with issue 16, plus a strict-xfail test).
+#15, existing theorem) and DR-008.c6 (validate has `write_file`, #16). #16 is fixed by amending DR-008: the
+claim now says validate has no edit tool and writes only inside `.autose-scratch/`, proved by
+`Tools.Stages.validate_writes_only_scratch`; the old witness `validate_has_write_file` is kept
+untagged.
 
 ## Tools-1: a small output cap previews neither the beginning nor the end
 

@@ -685,3 +685,37 @@ def test_a_notice_is_dropped_once_the_session_is_moved_by_hand(world):
 
     entry = next(e for e in bridge.snapshot()["open"] if e["session_id"] == stored)
     assert entry["notice"] == ""
+
+
+def _key_row(tmp_path, monkeypatch, *, env: str = "", legacy: str = "", stored: str = ""):
+    if env:
+        monkeypatch.setenv("AUTOSE_API_KEY", env)
+    else:
+        monkeypatch.delenv("AUTOSE_API_KEY", raising=False)
+    monkeypatch.delenv("OLLAMA_API_KEY", raising=False)
+    if stored:
+        CredentialStore().save("ollama-cloud", stored)
+    inference = "inference:\n  provider: ollama-cloud\n  model: gpt-oss:120b\n"
+    path = tmp_path / "c.yaml"
+    path.write_text(inference + (f"  api_key: {legacy}\n" if legacy else ""))
+    bridge = SessionBridge(load_config(path, workspace_root=tmp_path), default_tier="spark")
+    rows = {row["provider"]: row for row in bridge.providers()["providers"]}
+    return rows["ollama-cloud"]
+
+
+def test_a_key_from_autose_api_key_says_environment(tmp_path, world, monkeypatch):
+    """#158: no config key and nothing saved, so the key is the variable's."""
+    row = _key_row(tmp_path, monkeypatch, env="sk-test-000-env-abcd")
+    assert (row["has_key"], row["masked_key"], row["key_source"]) == (True, "••••abcd", "environment")
+
+
+def test_a_legacy_config_key_still_says_config(tmp_path, world, monkeypatch):
+    """#158 changes only `AUTOSE_API_KEY`'s label; a legacy key is still `config`."""
+    row = _key_row(tmp_path, monkeypatch, legacy="sk-test-000-cfg-wxyz")
+    assert (row["masked_key"], row["key_source"]) == ("••••wxyz", "config")
+
+
+def test_a_saved_key_still_says_stored(tmp_path, world, monkeypatch):
+    """#158 leaves a saved key's label alone, whatever else is set."""
+    row = _key_row(tmp_path, monkeypatch, env="sk-test-000-env-abcd", stored=_KEY)
+    assert row["key_source"] == "stored"
