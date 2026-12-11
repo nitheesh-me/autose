@@ -243,7 +243,8 @@ function savedNoteLine(note) {
       return {
         kind: "fail",
         icon: "△",
-        html: escapeHtml(`${note.agent || "It"} stopped after ${note.rounds || 0} round(s) — keeping what it had`),
+        // #150: a stop mid-reply keeps no reply; a note without `kept` predates that.
+        html: escapeHtml(`${note.agent || "It"} stopped after ${note.rounds || 0} round(s) — ${note.kept === false ? "no finished reply to keep" : "keeping what it had"}`),
       };
     case "context_truncated_by_runtime":
       return { kind: "fail", icon: "△", html: "The runtime is serving a smaller context window than it reported" };

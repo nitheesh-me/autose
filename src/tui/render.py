@@ -871,9 +871,14 @@ def outcome_panel(
     discarded (DR-039) and nothing followed it, so the text directly above is
     not the answer. The kept answer is printed in the panel instead, since
     "the text before it" could be another discarded reply (#110).
+
+    A stop can leave text on screen and an empty *message*: the round it cut
+    short is not kept (DR-030), and in a one-round reply nothing else was.
+    The panel still points at what is above rather than saying nothing was
+    shown (#150).
     """
     text = message.strip()
-    if text and already_shown:
+    if already_shown and (text or stop_reason == "cancelled"):
         body = _OUTCOME_ALREADY_SHOWN.get(
             stop_reason, "It did not complete — what is above is as far as it got."
         )
@@ -881,8 +886,10 @@ def outcome_panel(
             lead = body.split(" — ", 1)[0]
             body = (
                 f"{lead} — the replies marked as discarded above are not part "
-                f"of the answer. As far as it got:\n\n{text}"
+                "of the answer."
             )
+            if text:
+                body += f" As far as it got:\n\n{text}"
     else:
         body = text or _OUTCOME_FALLBACKS.get(stop_reason, "The run did not complete.")
     return Panel(
