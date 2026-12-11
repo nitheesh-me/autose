@@ -82,6 +82,8 @@ inductive Event where
   | roundCap
   | reasoning (s : String)
   | reasoningDelta (s : String)
+  /-- `stream_resent`: a stream dropped after text was shown and is sent again (#22). -/
+  | streamResent
   deriving Repr, DecidableEq
 
 def Event.isNudge : Event → Bool

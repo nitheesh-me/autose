@@ -21,11 +21,11 @@ python = ["logic.inference.openai_compatible._StreamAccumulator._absorb_tool_cal
 
 [[claim]]
 id = "DR-014.c3"
-quote = 'A streaming round never issues a second request to recover its tool calls, and the text the user sees is the text of the turn the loop acted on.'
+quote = 'A streaming round never issues a second request to recover its tool calls, and the text the user sees is the text of the turn the loop acted on; the one exception is a stream that drops part-way, which is sent again once, with the text already shown marked as cut off and the re-sent answer shown below the mark.'
 kind = "safety"
 scope = "model"
 reason = ""
-python = ["logic.common.agent.BaseAgent._stream_round", "logic.common.agent.BaseAgent._iterate"]
+python = ["logic.common.agent.BaseAgent._stream_round", "logic.common.agent.BaseAgent._iterate", "logic.inference.openai_compatible.OpenAICompatibleChatModel.stream", "logic.inference.openai_compatible.OpenAICompatibleChatModel._fall_back_to_complete"]
 
 [[claim]]
 id = "DR-014.c4"

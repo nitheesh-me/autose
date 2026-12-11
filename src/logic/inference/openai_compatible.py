@@ -358,16 +358,22 @@ class OpenAICompatibleChatModel:
         """Finish a failed stream with the retried non-streaming request.
 
         Streaming has no retry of its own, so the request is repeated the way
-        a non-streaming one is (with backoff). Anything already shown stays
-        shown; the final result is authoritative.
+        a non-streaming one is (with backoff). Text already shown cannot be
+        taken back, and the re-sent request is a new answer that can say
+        something else: so first a `resent` chunk, which an Adapter shows as
+        "the text above was cut off", then the new answer's text, which is the
+        one the loop acts on (DR-014, amended; #22). Sent before the request,
+        so the wait for it is explained while it lasts.
         """
+        if streamed:
+            yield StreamChunk(resent=True)
         result = self.complete(
             messages,
             tools=tools,
             max_output_tokens=max_output_tokens,
             reasoning_effort=reasoning_effort,
         )
-        if result.content and not streamed:
+        if result.content:
             yield StreamChunk(content=result.content)
         yield StreamChunk(result=result)
 

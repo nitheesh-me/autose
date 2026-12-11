@@ -98,6 +98,20 @@ def _bridge(scripted, tmp_path, script, **kwargs) -> SessionBridge:
     return SessionBridge(_config(tmp_path), **kwargs)
 
 
+def _drain_any(subscriber, kinds: set[str], timeout: float = 5.0):
+    """The next frame whose kind is one of *kinds*."""
+    deadline = timeout
+    while deadline > 0:
+        try:
+            _, frame = subscriber.frames.get(timeout=0.25)
+        except queue.Empty:
+            deadline -= 0.25
+            continue
+        if frame.get("kind") in kinds:
+            return frame
+    raise AssertionError(f"no {sorted(kinds)} frame arrived")
+
+
 def _drain(subscriber, kind: str, *, session: str | None = None, timeout: float = 5.0):
     """Wait for the next frame of *kind*, or fail saying what did arrive.
 
@@ -272,6 +286,44 @@ def test_a_stray_stop_does_not_cancel_the_next_dashboard_turn(scripted, tmp_path
     live.session.request_stop("as the last turn ended")
     bridge.submit("something")
     assert _drain(subscriber, "turn")["turn"]["succeeded"] is True
+
+
+def test_a_resent_stream_is_marked_in_the_live_answer(scripted, tmp_path):
+    """#22, DR-014 (amended): the bridge puts the mark into the live answer between the cut-off
+    text and the re-sent answer, so the card (and a page that joins later) reads it in place;
+    the turn's answer is the re-sent one."""
+    from logic.inference.types import StreamChunk
+
+    class _Dropped(ScriptedChatModel):
+        def stream(self, messages, **kwargs):
+            self.requests.append({"messages": messages})
+            yield StreamChunk(content="Let me look at")
+            yield StreamChunk(resent=True)
+            yield StreamChunk(content="It is 4.")
+            yield StreamChunk(result=answer("It is 4."))
+
+    scripted["model"] = _Dropped([])
+    bridge = SessionBridge(_config(tmp_path), default_tier="spark")
+    subscriber = bridge.subscribe()
+    bridge.submit("what is 2 + 2?")
+    texts: list[str] = []
+    while True:
+        frame = _drain_any(subscriber, {"answer", "turn"})
+        if frame["kind"] == "turn":
+            break
+        texts.append(frame["text"])
+    joined = "".join(texts)
+    assert joined.index("Let me look at") < joined.index("the text above was cut off") \
+        < joined.index("It is 4.")
+    assert frame["turn"]["answer"] == "It is 4."
+
+
+def test_the_page_says_a_resent_stream_in_the_feed_and_the_stored_steps():
+    """#22: the live feed and the stored steps each have a line for `stream_resent`."""
+    app = (STATIC_ROOT / "app.js").read_text(encoding="utf-8")
+    steps = (STATIC_ROOT / "steps.js").read_text(encoding="utf-8")
+    assert 'case "stream_resent"' in app and 'case "stream_resent"' in steps
+    assert "the text above was cut off, and the answer below replaces it" in app
 
 
 def test_an_approval_reaches_the_browser_and_the_answer_reaches_the_tool(

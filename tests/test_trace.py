@@ -267,6 +267,17 @@ def test_a_stop_note_keeps_whether_a_reply_was_kept_when_stored():
     assert note["kept"] is False and note["rounds"] == 1
 
 
+def test_a_resent_stream_is_kept_in_the_stored_steps():
+    """#22: `stream_resent` is a note of the run's steps, with its words, read back as stored."""
+    recorder = _recorder()
+    recorder.emit(_event("stream_resent", "the connection dropped part-way; the text above was "
+                         "cut off, and the answer below replaces it", stage="spark"))
+    trace = recorder.finish()
+    stored = RunTrace.from_dict(json.loads(json.dumps(trace.to_dict())))
+    (note,) = [step for step in stored.to_dict()["steps"] if step.get("kind") == "stream_resent"]
+    assert "cut off" in note["message"]
+
+
 def test_a_trace_round_trips_through_its_stored_form():
     trace = _sample()
     stored = json.loads(json.dumps(trace.to_dict()))

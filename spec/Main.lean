@@ -248,6 +248,7 @@ def eval (j : Json) : Except String Json := do
   | "agentloop_with_stage_rules" => AgentLoop.Json.withStageRules j
   | "agentloop_classifier_read" => AgentLoop.Json.classifierRead j
   | "agentloop_stream_round" => AgentLoop.Json.streamRound j
+  | "agentloop_openai_stream" => AgentLoop.Json.openaiStreamJ j
   | "agentloop_final_answer" => AgentLoop.Json.finalAnswer j
   | "agentloop_facts" => AgentLoop.Json.facts j
   | "tools_edit_file" => Tools.Diff.eval "tools_edit_file" j

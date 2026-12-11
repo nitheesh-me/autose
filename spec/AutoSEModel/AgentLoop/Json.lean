@@ -194,11 +194,28 @@ def streamRound (j : Json) : Except String Json := do
     let result ← match c.getObjVal? "result" with
       | .ok Json.null | .error _ => pure none
       | .ok r => some <$> completion r
-    return ({ content := strD c "content", reasoning := strD c "reasoning", result } : Chunk)
+    let resent := (c.getObjValAs? Bool "resent").toOption.getD false
+    return ({ content := strD c "content", reasoning := strD c "reasoning", result, resent } : Chunk)
   let (y, e, c) := AgentLoop.streamRound cs
   return Json.mkObj [("yielded", toJson y),
     ("reasoning", toJson (e.filterMap fun | .reasoningDelta s => some s | _ => none)),
+    ("resent", toJson (e.filter (· == .streamResent)).length),
     ("content", toJson c.content), ("calls", toJson (c.calls.map (·.name)))]
+
+/-- `openaiStream` on a scripted endpoint: the chunks (content, `resent`, the result's content)
+and the number of requests (#22). -/
+def openaiStreamJ (j : Json) : Except String Json := do
+  let ds ← (← arr j "deltas").mapM fun d => match d.getStr? with
+    | .ok s => pure s | .error e => throw e
+  let w : Wire := { deltas := ds, dropped := boolD j "dropped" false,
+                    final := { content := String.join (ds.filter (· ≠ "")) },
+                    retried := { content := strD j "retried" } }
+  let (cs, n) := AgentLoop.openaiStream w
+  return Json.mkObj [("requests", toJson n),
+    ("chunks", toJson (cs.map fun ch => Json.mkObj [("content", toJson ch.content),
+      ("resent", toJson ch.resent),
+      ("result", match ch.result with | some c => toJson c.content | none => Json.null)])),
+    ("after_mark", toJson (AgentLoop.afterMark cs))]
 
 def finalAnswer (j : Json) : Except String Json := do
   return toJson (AgentLoop.finalAnswer (← pairs j "artifacts") (optStr j "ledger"))

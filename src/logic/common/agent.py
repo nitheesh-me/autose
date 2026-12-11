@@ -157,6 +157,12 @@ _MAX_PATIENT_WAITS = 15
 #: call the model had every reason to make.
 _PATH_ARGUMENT_NAMES = frozenset({"path", "directory"})
 
+#: What `stream_resent` says (DR-014, amended; #22): the words each Adapter shows.
+_STREAM_RESENT_NOTICE = (
+    "the connection dropped part-way; the text above was cut off, "
+    "and the answer below replaces it"
+)
+
 _STALLED_NOTICE = (
     "{name} stopped after {rounds} rounds in a row that learned nothing new — "
     "it kept re-reading what it had already been given instead of answering"
@@ -1392,6 +1398,13 @@ class BaseAgent:
                     raise _RoundCancelled()
                 if chunk.result is not None:
                     completion = chunk.result
+                    continue
+                if chunk.resent:
+                    # DR-014 (amended, #22): the stream dropped after text was
+                    # shown, and the round is being sent again. Said before the
+                    # re-sent answer's text, so an Adapter can mark what is
+                    # above as cut off and the text below as the answer.
+                    self._emit("stream_resent", _STREAM_RESENT_NOTICE, stage=self.name)
                     continue
                 if chunk.reasoning:
                     self._emit(

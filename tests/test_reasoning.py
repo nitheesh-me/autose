@@ -450,3 +450,75 @@ def test_the_answer_channel_is_not_filtered(monkeypatch):
         ).stream([])
     )[-1].result
     assert final.content == "use <|typing|> syntax"
+
+
+# -- a stream that drops part-way (DR-014, amended; #22) ----------------------
+
+
+class _DroppedThenResent(ScriptedChatModel):
+    """Streams "Let me", then the stream drops and the round is sent again."""
+
+    def stream(self, messages, **kwargs):
+        self.requests.append({"messages": messages})
+        yield StreamChunk(content="Let me")
+        yield StreamChunk(resent=True)
+        yield StreamChunk(content="The answer is 4.")
+        yield StreamChunk(result=answer("The answer is 4."))
+
+
+def test_a_resent_stream_is_said_before_the_answer_that_replaces_it(workspace):
+    """#22: `_stream_round` emits `stream_resent` where the stream was sent again, after the
+    cut-off text and before the re-sent answer, and the loop acts on that answer."""
+    events = RecordingEventSink()
+    order: list[str] = []
+
+    class _Sink:
+        def emit(self, event):
+            events.emit(event)
+            order.append(f"event:{event.type}")
+
+    stage = _Stage(model=_DroppedThenResent([]), tools={}, workspace=workspace, events=_Sink())
+    stream = stage.stream("what is 2 + 2?")
+    for text in stream:
+        order.append(f"text:{text}")
+    assert [o for o in order if o != "event:round_usage"] == [
+        "text:Let me", "event:stream_resent", "text:The answer is 4."]
+    (resent,) = events.of_type("stream_resent")
+    assert "the text above was cut off, and the answer below replaces it" in resent.message
+    assert stream.result.content == "The answer is 4."
+
+
+def test_the_stream_marks_the_resend_before_it_is_sent():
+    """#22: the `resent` chunk comes before the re-sent request goes out, so the wait for it is
+    explained while it lasts; a drop before any text gets no mark."""
+    from unittest import mock
+
+    from logic.inference.openai_compatible import OpenAICompatibleChatModel
+
+    class _Dropping:
+        def __init__(self, text):
+            self.text = text
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
+
+        def __iter__(self):
+            if self.text:
+                yield (b'data: {"choices":[{"delta":{"content":"' + self.text.encode() + b'"}}]}\n')
+            raise ConnectionResetError("connection reset")
+
+    for shown, marked in (("Hel", True), ("", False)):
+        chat = OpenAICompatibleChatModel(InferenceSettings(base_url="http://x", model="m"))
+        second = {"choices": [{"message": {"content": "Goodbye"}, "finish_reason": "stop"}]}
+        seen: list[str] = []
+        with mock.patch("urllib.request.urlopen", return_value=_Dropping(shown)), \
+                mock.patch.object(OpenAICompatibleChatModel, "_post",
+                                  side_effect=lambda *a, **k: seen.append("post") or second):
+            for chunk in chat.stream([{"role": "user", "content": "hi"}]):
+                seen.append("resent" if chunk.resent else "result" if chunk.result else
+                            f"text:{chunk.content}")
+        expected = (["text:Hel", "resent"] if marked else []) + ["post", "text:Goodbye", "result"]
+        assert seen == expected
