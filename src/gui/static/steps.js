@@ -12,7 +12,7 @@
  * new run starting, goes back to the latest.
  *
  * Loaded after app.js, whose helpers and state it uses (desk, focusId, state,
- * api, dom, escapeHtml, humanize, malformedLine, renderInspector,
+ * api, dom, cancelledLine, escapeHtml, humanize, malformedLine, renderInspector,
  * setInspectorOpen). Nothing here writes.
  */
 
@@ -256,8 +256,7 @@ function savedNoteLine(note) {
       return {
         kind: "fail",
         icon: "△",
-        // #150: a stop mid-reply keeps no reply; a note without `kept` predates that.
-        html: escapeHtml(`${note.agent || "It"} stopped after ${note.rounds || 0} round(s) — ${note.kept === false ? "no finished reply to keep" : "keeping what it had"}`),
+        html: escapeHtml(cancelledLine(note.agent, note.rounds, note.kept, note.cause, note.reason)),
       };
     case "context_truncated_by_runtime":
       return { kind: "fail", icon: "△", html: "The runtime is serving a smaller context window than it reported" };

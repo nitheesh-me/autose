@@ -1080,9 +1080,74 @@ def test_the_dashboard_words_a_stop_with_nothing_kept_the_same_way():
     app = (static / "app.js").read_text(encoding="utf-8")
     steps = (static / "steps.js").read_text(encoding="utf-8")
     assert "Stopped before there was anything to show." not in app
+    # Both feeds word the line through one helper in app.js (#4 added the budget's wording).
+    assert "no finished reply to keep" in app and "keeping what it had" in app
     for script in (app, steps):
-        assert "no finished reply to keep" in script
-        assert "keeping what it had" in script
+        assert "cancelledLine(" in script.split('case "agent_cancelled"', 1)[1].split("case ", 1)[0]
+
+
+def _cancelled_lines(data: dict) -> dict:
+    """The dashboard's `agent_cancelled` line, live (app.js) and from a stored note (steps.js),
+    run in node with the page's own `cancelledLine`."""
+    import json
+    import shutil
+    import subprocess
+    from pathlib import Path
+
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("node is not installed")
+    static = Path(__file__).resolve().parents[1] / "src" / "gui" / "static"
+    app = (static / "app.js").read_text(encoding="utf-8")
+    steps = (static / "steps.js").read_text(encoding="utf-8")
+    script = r"""
+const fs = require("node:fs");
+const [app, steps, data] = JSON.parse(fs.readFileSync(0, "utf8"));
+const escapeHtml = (v) => String(v);
+const humanize = (v) => String(v || "");
+const cut = (src, head) => { const i = src.indexOf(head); return src.slice(i, src.indexOf("\n}\n", i) + 2); };
+const cancelledLine = new Function(`${cut(app, "function cancelledLine(")}; return cancelledLine;`)();
+const start = app.indexOf('case "agent_cancelled":');
+const live = app.slice(start, app.indexOf("case ", start + 10));
+let pushed = null;
+new Function("pushActivity", "escapeHtml", "cancelledLine", "run", "frame", "data", `switch (frame.type) { ${live} }`)(
+  (run, line) => { pushed = line; }, escapeHtml, cancelledLine, {}, { type: "agent_cancelled" }, data);
+const savedNoteLine = new Function("escapeHtml", "humanize", "cancelledLine", "malformedLine",
+  `${cut(steps, "function savedNoteLine(note)")}; return savedNoteLine;`)(escapeHtml, humanize, cancelledLine, () => "");
+const note = Object.assign({ kind: "agent_cancelled", agent: data.stage }, data);
+process.stdout.write(JSON.stringify({ live: pushed.html, saved: savedNoteLine(note).html }));
+"""
+    result = subprocess.run([node, "-e", script], input=json.dumps([app, steps, data]),
+                            capture_output=True, text=True, encoding="utf-8", timeout=30, check=False)
+    assert result.returncode == 0, result.stderr
+    return json.loads(result.stdout)
+
+
+def test_the_dashboard_words_a_stop_the_time_budget_made_from_its_reason():
+    """#4 (DR-009 as amended): a stage the budget stopped says so, live and after a reload; a
+    person's stop is worded as before."""
+    budget = _cancelled_lines({"stage": "execute", "rounds": 3, "kept": False,
+                               "cause": "time_budget", "reason": "the time budget ran out"})
+    for line in budget.values():
+        assert line == "execute stopped after 3 round(s): the time budget ran out"
+    person = _cancelled_lines({"stage": "execute", "rounds": 3, "kept": True, "cause": "",
+                               "reason": "you stopped this run from the dashboard"})
+    for line in person.values():
+        assert line == "execute stopped after 3 round(s) — keeping what it had"
+
+
+def test_the_terminal_words_a_stop_the_time_budget_made_from_its_reason():
+    """#4: the terminal's line for `agent_cancelled` with the budget's cause."""
+    console = _console()
+    indicator = ActivityIndicator(console)
+    indicator.emit(Event("agent_cancelled", "the time budget ran out",
+                         {"stage": "execute", "rounds": 3, "kept": False, "cause": "time_budget",
+                          "reason": "the time budget ran out"}))
+    indicator.emit(Event("agent_cancelled", "execute stopped at your request",
+                         {"stage": "execute", "rounds": 2, "kept": True, "cause": "", "reason": ""}))
+    shown = console.file.getvalue()
+    assert "execute stopped after 3 round(s): the time budget ran out" in shown
+    assert "execute stopped after 2 round(s) — keeping what it had" in shown
 
 
 def test_the_classification_line_shows_a_ratchet_that_overrode_it():
