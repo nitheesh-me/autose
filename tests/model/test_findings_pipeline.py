@@ -32,7 +32,7 @@ SRC = Path(__file__).resolve().parents[2] / "src"
 
 
 #: Where each finding is reported (an issue, or a private security advisory).
-REPORTS = {1: 'nitheesh-me/autose#35', 2: 'nitheesh-me/autose#36', 3: 'nitheesh-me/autose#60', 4: 'nitheesh-me/autose#37', 5: 'nitheesh-me/autose#38', 6: 'nitheesh-me/autose#39', 7: 'nitheesh-me/autose#40', 8: 'nitheesh-me/autose#75', 9: 'nitheesh-me/autose#76', 10: 'nitheesh-me/autose#77', 11: 'nitheesh-me/autose#130', 12: 'nitheesh-me/autose#159', 13: 'nitheesh-me/autose#160'}
+REPORTS = {1: 'nitheesh-me/autose#35', 2: 'nitheesh-me/autose#36', 3: 'nitheesh-me/autose#60', 4: 'nitheesh-me/autose#37', 5: 'nitheesh-me/autose#38', 6: 'nitheesh-me/autose#39', 7: 'nitheesh-me/autose#40', 8: 'nitheesh-me/autose#75', 9: 'nitheesh-me/autose#76', 10: 'nitheesh-me/autose#77', 11: 'nitheesh-me/autose#130', 12: 'nitheesh-me/autose#159', 13: 'nitheesh-me/autose#160', 14: 'nitheesh-me/autose#200'}
 
 
 def finding(n: int):
@@ -339,3 +339,31 @@ def test_the_re_check_is_not_told_the_work_changed(tmp_path):
     assert "No stage has changed the work since the previous validation pass." in validates[1]
     assert "Run every one of them again" in validates[1]
     assert "has changed since they ran" in validates[2]
+
+
+@seen_in_a_run(14)
+def test_spark_refuses_a_second_file_before_asking_to_approve_it(tmp_path):
+    """DR-003, amended for #36 (decision #142, in the PR for it): "Its `edit_file` refuses an edit
+    to a second file before it runs, with "this needs more than one file; switch to craft"" —
+    Pipeline-14.
+
+    With `approval.require_edit_approval: true`, the gate runs before the tool: the person is
+    asked to approve the edit to b.py, and only then is it refused (on the #36 branch; before it,
+    spark edits both files). A refusal the turn will make whatever the answer should come before
+    the question, so only a.py's edit is asked about.
+    """
+    from logic.common.approval import ApprovalPolicy
+
+    for name in ("a.py", "b.py"):
+        (tmp_path / name).write_text("x = 1\n")
+    ws = Workspace.at(tmp_path)
+    script = [_tool("edit_file", f"e{i}", path=p, edits=[{"old_str": "x = 1", "new_str": "x = 2"}])
+              for i, p in enumerate(("a.py", "b.py"))]
+    gate = RecordingApprovalGate(default=True)
+    SparkWorkflow().run(WorkflowRequest(
+        prompt="set x to 2 in a.py and b.py", workspace=ws,
+        model=ScriptedChatModel(script + [_answer("Done.")]), events=RecordingEventSink(),
+        approval_gate=gate, approval_policy=ApprovalPolicy.including_edits(),
+        journal=ChangeJournal(ws)))
+    assert [request.arguments["path"] for request in gate.requests] == ["a.py"]
+    assert (tmp_path / "b.py").read_text() == "x = 1\n"

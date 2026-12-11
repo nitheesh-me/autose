@@ -93,7 +93,7 @@ python = ["logic.common.memory.RequestMemory.record_attempt"]
 
 [[claim]]
 id = "DR-004.c12"
-quote = "The session history projected in front of the request is older than anything the call itself has done, so it goes first, one whole exchange at a time; then the call's own oldest rounds."
+quote = "when a round of this call does not fit beside the newer rounds kept, the rounds stop there, and the session history in front of the request still fills the room that is left, newest exchange first, for as long as exchanges fit. What is kept is then a newest run of the history and a newest run of this call's rounds, with the rounds older than the one that did not fit left out."
 kind = "safety"
 scope = "model"
 reason = ""
@@ -122,3 +122,11 @@ kind = "bound"
 scope = "model"
 reason = ""
 python = ["logic.common.memory.SessionMemory.__init__", "logic.common.memory._cut"]
+
+[[claim]]
+id = "DR-004.c16"
+quote = "When there was session history and every exchange of it is kept, the request's notice says only that earlier tool exploration was omitted."
+kind = "ux"
+scope = "out-of-scope"
+reason = "The omission notice is not in the context model (AutoSE.Context); tests/test_context_budget.py::test_a_round_too_big_to_keep_leaves_room_for_history, ::test_history_fills_newest_first_and_stops_at_the_first_that_does_not_fit and ::test_without_session_history_the_notice_is_unchanged check it."
+python = ["logic.common.context.ContextBudget._fit"]

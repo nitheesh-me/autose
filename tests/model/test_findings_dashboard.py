@@ -26,7 +26,7 @@ from gui.server import STATIC_ROOT, Dashboard, DashboardHandler  # noqa: E402
 from tests.test_gui import _MODEL, _config, _drain, _Gated, _run_palette  # noqa: E402
 
 #: Where each finding is reported (an issue, or a private security advisory).
-REPORTS = {2: 'nitheesh-me/autose#31', 3: 'nitheesh-me/autose#32', 5: 'nitheesh-me/autose#33', 6: 'nitheesh-me/autose#34', 7: 'nitheesh-me/autose#60', 8: 'nitheesh-me/autose#103', 9: 'nitheesh-me/autose#104', 10: 'nitheesh-me/autose#105', 11: 'nitheesh-me/autose#106', 12: 'nitheesh-me/autose#115', 13: 'nitheesh-me/autose#131', 14: 'nitheesh-me/autose#157', 15: 'nitheesh-me/autose#158', 16: 'nitheesh-me/autose#172', 17: 'nitheesh-me/autose#181', 18: 'nitheesh-me/autose#182', 19: 'nitheesh-me/autose#183'}
+REPORTS = {2: 'nitheesh-me/autose#31', 3: 'nitheesh-me/autose#32', 5: 'nitheesh-me/autose#33', 6: 'nitheesh-me/autose#34', 7: 'nitheesh-me/autose#60', 8: 'nitheesh-me/autose#103', 9: 'nitheesh-me/autose#104', 10: 'nitheesh-me/autose#105', 11: 'nitheesh-me/autose#106', 12: 'nitheesh-me/autose#115', 13: 'nitheesh-me/autose#131', 14: 'nitheesh-me/autose#157', 15: 'nitheesh-me/autose#158', 16: 'nitheesh-me/autose#172', 17: 'nitheesh-me/autose#181', 18: 'nitheesh-me/autose#182', 19: 'nitheesh-me/autose#183', 20: 'nitheesh-me/autose#199'}
 
 
 def finding(n: int):
@@ -1047,3 +1047,50 @@ def test_the_card_shows_the_key_the_start_up_provider_uses(tmp_path, monkeypatch
     assert (rows["vllm"]["masked_key"], rows["vllm"]["key_source"]) == (
         "••••abcd", "environment")
     assert rows["vllm"]["saved_key"] == "••••wxyz"
+
+
+# `toolStepMarkup` from inspector.js, run in node: an open step in the Steps tab.
+_STEP_ARGS = r"""
+const vm = require("node:vm");
+const fs = require("node:fs");
+const [source, step] = JSON.parse(fs.readFileSync(0, "utf8"));
+const context = {
+  TOOL_LABELS: { edit_file: { icon: "e", verb: "Editing", key: "path" } },
+  escapeHtml: (value) => String(value).replace(/&/g, "&amp;").replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#039;"),
+  humanize: (value) => String(value || ""), elideMiddle: (value) => value,
+  formatElapsed: (ms) => `${ms} ms`, terminalLink: () => "", terminalListed: () => false,
+};
+vm.createContext(context);
+vm.runInContext(source, context);
+const html = vm.runInContext("toolStepMarkup", context)(step, { openSteps: new Set([step.id]) });
+process.stdout.write(JSON.stringify({ html }));
+"""
+
+
+@seen_in_the_dashboard(20)
+def test_the_steps_tab_shows_a_list_argument():
+    """DR-037: "A row expands to show the call's arguments and the result preview." In node —
+    Dashboard-20.
+
+    `toolStepMarkup` writes each argument with `String(value)`, so `edit_file`'s `edits`, a list
+    of objects, reads "[object Object]" instead of the text it replaces and the text it writes.
+    """
+    import shutil
+    import subprocess
+
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("node is not installed")
+    step = {"id": "c1", "type": "tool", "tool": "edit_file", "status": "done", "elapsedMs": 2,
+            "preview": "Edited 1 block(s) in a.py",
+            "args": {"path": "a.py", "edits": [{"old_str": "x = 1", "new_str": "x = 2"}]}}
+    result = subprocess.run(
+        [node, "-e", _STEP_ARGS],
+        input=json.dumps([(STATIC_ROOT / "inspector.js").read_text(encoding="utf-8"), step]),
+        capture_output=True, text=True, encoding="utf-8", timeout=30, check=False,
+    )
+    assert result.returncode == 0, result.stderr
+    html = json.loads(result.stdout)["html"]
+    assert "[object Object]" not in html
+    assert "x = 1" in html and "x = 2" in html
