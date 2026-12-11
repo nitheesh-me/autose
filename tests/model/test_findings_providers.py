@@ -247,10 +247,9 @@ def test_stream_false_on_vllm_sends_one_plain_request(monkeypatch):
     assert _stream_flags(monkeypatch, "vllm") == [None]
 
 
-@providers_finding(108)
 @pytest.mark.parametrize("provider", ["ollama", "ollama-cloud"])
 def test_stream_false_sends_one_non_streaming_request(monkeypatch, provider):
-    """CODE.stream-false — `AutoSE.Providers.StreamSetting.ollama_ignores_stream_false`."""
+    """CODE.stream-false, fixed by nitheesh-me/autose#109 — `AutoSE.Providers.StreamSetting.stream_false_is_plain`."""
     assert _stream_flags(monkeypatch, provider) in ([None], [False])
 
 

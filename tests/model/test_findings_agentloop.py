@@ -145,9 +145,8 @@ def test_streamed_text_is_the_turn_acted_on():
     assert shown == chunks[-1].result.content
 
 
-@finding(6)
 def test_stream_result_equals_complete_result():
-    """DR-014.c1 — `AutoSE.AgentLoop.unnamed_call_dropped_by_stream`."""
+    """DR-014.c1, fixed by nitheesh-me/autose#23 — `AutoSE.AgentLoop.stream_calls_equal_complete`."""
     call = {"id": "c1", "function": {"name": "", "arguments": "{}"}}
     complete = OpenAICompatibleChatModel._normalise(
         {"choices": [{"message": {"content": "", "tool_calls": [call]}, "finish_reason": "tool_calls"}]})
@@ -157,9 +156,8 @@ def test_stream_result_equals_complete_result():
     assert acc.finish().tool_calls == complete.tool_calls
 
 
-@finding(7)
 def test_markers_stripped_from_reasoning():
-    """DR-016.c5 — `AutoSE.AgentLoop.marker_not_caught`."""
+    """DR-016.c5, fixed by nitheesh-me/autose#24 — `AutoSE.AgentLoop.split_marker_caught`."""
     native = _NativeAccumulator()
     native.absorb({"message": {"thinking": "<|channel>hi"}})
     f = _ControlTokenFilter()

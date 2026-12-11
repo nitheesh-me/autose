@@ -159,13 +159,15 @@ switching), DR-078, DR-079 and DR-082 (retrying a failed request). Lean is in
 - security: no
 - Fix: amend DR-036 to point at DR-059 (comments kept, with a full rewrite only for files the line editor will not vouch for).
 
-## Providers-108: `inference.stream: false` does nothing on Ollama
+## Providers-108: `inference.stream: false` does nothing on Ollama, #109 (fixed)
+
+- Fixed by the PR for #23, #24 and #109: `OllamaChatModel.stream` reads the setting and, when it is off, hands the round to the parent's `stream`, which sends one `complete()` (`"stream": false` on `/api/chat`). The refutation is now the proof `stream_false_is_plain` (CODE.stream-false, every provider); the old witness is kept untagged as `ollama_ignores_stream_false_before`. The test is kept as a regression test.
 
 - Claim (added): CODE.stream-false, the `InferenceSettings.stream` docstring: "``False`` sends each round as one non-streaming request." No Decision Record covers `inference.stream`; it came with `03c318b` (a port from AutoSE Pro).
 - Code: `src/logic/inference/ollama_chat.py:101`. `OllamaChatModel.stream` overrides the OpenAI-compatible `stream`, which checks `self._settings.stream`, and always builds its body with `stream=True`. Nothing else sets the field: only `inference.stream` in a config file (`config.py:261`); no tier or CLI flag.
 - Trigger: `inference: {stream: false}` with provider `ollama` (the default) or `ollama-cloud`.
 - Repro output: the `stream` field each client sends with `stream=False`: vllm `None` (one plain request), ollama `True`.
-- Lean: `AutoSE.Providers.StreamSetting.ollama_ignores_stream_false`
+- Lean (before the fix): `AutoSE.Providers.StreamSetting.ollama_ignores_stream_false_before`
 - Test: `test_stream_false_sends_one_non_streaming_request`
 - Severity: low. A user who set it to get past a buffering proxy still gets a streamed reply.
 - security: no
