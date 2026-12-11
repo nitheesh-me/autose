@@ -1707,6 +1707,7 @@ def test_a_stored_background_step_is_drawn_as_a_watched_one():
     mark = mark[: mark.index("\n}\n")]
     assert 'data.origin.by === "person"' in mark
     assert "const step = byPerson ? undefined" in mark
+    assert "stepless: Boolean(step) || byPerson," in mark
 
 
 def test_a_card_cannot_be_picked_while_a_run_is_live():

@@ -394,7 +394,9 @@ function markBackgroundStep(run, data) {
   if (step) step.background = String(data.id || "");
   // Stepless: in the steps the tool's own step already says it, with the link.
   pushActivity(run, {
-    stepless: Boolean(step),
+    // A person's command is not part of the run either: the activity list
+    // only, as a stored trace has it (#172 review).
+    stepless: Boolean(step) || byPerson,
     kind: "run",
     icon: "▸",
     html:

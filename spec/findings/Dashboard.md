@@ -348,11 +348,15 @@ witness: the key's source label is not modelled.
 
 ## Dashboard-16: after a reload, a background command's step loses its mark, #172 (fixed)
 
-- Fixed by nitheesh-me/autose#172: `TraceRecorder` handles `process_started` and records its id
-  as `background` on the newest `run_command` still running, the step the dashboard's
-  `markBackgroundStep` marks; `_TOOL_KEYS` keeps it, read back as text. `savedToolStep`
-  (`steps.js`) copies it, so a reloaded step reads "Started in the background: …" and links to
-  its terminal. The repro is kept as a regression test.
+- Fixed by the PR for #172: `TraceRecorder` handles `process_started` and records its id as
+  `background`, and its start time as `background_at`, on the newest `run_command` still
+  running, the step the dashboard's `markBackgroundStep` marks. A process the person started
+  from Terminals (`origin.by == "person"`) marks no step, here or in the live view.
+  `RunTrace.from_dict` keeps `background` only as text (cut at 40) and `background_at` as a
+  number. `savedToolStep` (`steps.js`) copies both, so a reloaded step reads "Started in the
+  background: …"; it links to the terminal only while Terminals lists that id with that start
+  time (`terminalListed`), since ids start again at `p1` with each AutoSE. The repro is kept as
+  a regression test.
 
 Seen while taking the screenshots for #168; run on `verified-se` in the dashboard. No Lean
 witness: the Lean model lists the events the recorder handles (`AutoSE.Session.Steps.handledEvents`,
