@@ -719,3 +719,29 @@ def test_a_saved_key_still_says_stored(tmp_path, world, monkeypatch):
     """#158 leaves a saved key's label alone, whatever else is set."""
     row = _key_row(tmp_path, monkeypatch, env="sk-test-000-env-abcd", stored=_KEY)
     assert row["key_source"] == "stored"
+
+
+def test_a_bad_hand_edited_key_refuses_only_its_own_sessions_turns(world):
+    """Review of #171: a stored key no header can carry stops the session on that
+    provider, never a turn on a session that does not use it."""
+    import yaml
+
+    bridge: SessionBridge = world["bridge"]
+    cloud = _on_the_cloud(bridge)
+    other = bridge.new_session()["focus"]
+    assert bridge._open[other].session.inference.provider != "ollama-cloud"
+    CredentialStore().path.write_text(
+        yaml.safe_dump({"providers": {"ollama-cloud": {"api_key": "sk-test-000​-abcd"}}})
+    )
+    subscriber = bridge.subscribe()
+
+    bridge.submit("hello", session_id=other)
+    assert _drain(subscriber, "turn")["turn"]["succeeded"]
+
+    sent = len(world["built"])
+    bridge.submit("hello", session_id=cloud)
+    frame = _drain(subscriber, "failed")
+    assert frame["session"] == cloud
+    assert "is not a usable API key" in json.dumps(frame)
+    assert "sk-test" not in json.dumps(frame)
+    assert len(world["built"]) == sent  # no model was built over the bad key

@@ -1943,11 +1943,22 @@ class SessionBridge:
                 default.api_key,
                 elsewhere=key_from_elsewhere(self._config, default.provider),
             )
-        elif follower.check():
-            self._adopt_key(follower.provider, follower.key)
+        else:
+            try:
+                if follower.check():
+                    self._adopt_key(follower.provider, follower.key)
+            except ConfigurationError:
+                # A key no header can carry (#156): the default keeps its old
+                # one, and a session on that provider refuses its own turn.
+                pass
         for live in self._open.values():
             if not live.running:
-                live.session.refresh_api_key()
+                try:
+                    live.session.refresh_api_key()
+                except ConfigurationError:
+                    # Refused again by that session's own next turn, never
+                    # by a turn on a session that does not use the key.
+                    pass
 
     def _retry_if_idle(self) -> None:
         """With nothing open (a hosted default that had no key, say), try again."""
