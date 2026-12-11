@@ -169,7 +169,9 @@ switching), DR-078, DR-079 and DR-082 (retrying a failed request). Lean is in
 - security: no
 - Fix: in `OllamaChatModel.stream`, when the setting is off, call `complete()` and yield its chunks, as the parent class does.
 
-## Providers-109: a key that cannot be a header is accepted, #156
+## Providers-109: a key that cannot be a header is accepted, #156 (fixed)
+
+- Fixed by the PR for #156–#158: `validate_api_key` also refuses any character above U+00FF, so every key it accepts can be encoded in `Authorization: Bearer <key>`, and `load_config` checks `AUTOSE_API_KEY`, and a legacy `inference.api_key` when it is the key in use, the same way (a `ConfigurationError` that names the variable or the setting, never the key). A legacy key that is not in use is not checked at start-up, and is no fallback for a removed saved key if it could not be sent. The refutation is now the proof `validated_key_is_header_encodable` (CODE.key-header); the old witness is kept untagged as `key_that_cannot_be_a_header_accepted_before`, over `validateApiKeyBeforeHeader`. The test is kept as a regression test. Latin-1 letters (U+00A0–U+00FF that are not spaces or controls, such as `é`) are still accepted, since a header can carry them; a format character inside Latin-1 (U+00AD, a soft hyphen) is too. Not covered: `OLLAMA_API_KEY` and a hand-edited credentials file are still not checked when read.
 
 Seen while checking #46's fix (the PR for #46–#49), which still accepts these keys.
 
@@ -177,7 +179,7 @@ Seen while checking #46's fix (the PR for #46–#49), which still accepts these 
 - Code: `src/logic/credentials.py:87` refuses only `ord < 0x21` or DEL; the PR for #46 refuses `isspace()` or category `Cc`. Both accept a zero-width space, a word joiner (U+2060), a BOM (U+FEFF) and a Cyrillic letter. `http.client.putheader` encodes the value as Latin-1, so every request with the key (`openai_compatible.py:383`, `catalog.py:171`) raises `UnicodeEncodeError`, a `ValueError` that `_post_once` does not catch (it catches `HTTPError`, `OSError`, `HTTPException`, `JSONDecodeError`). `AUTOSE_API_KEY` (`config.py:329`), `OLLAMA_API_KEY` and a legacy `inference.api_key` are not validated at all.
 - Trigger: a key pasted with a zero-width space (from a web page or a chat message), saved in the dashboard, or set in `AUTOSE_API_KEY`.
 - Repro: `validate_api_key("sk-test-000\u200b")` returns the key. In the dashboard the vLLM card then says "not running here" (its probe fails with "unexpected probe failure: 'latin-1' codec can't encode character '\u200b' …") and the next run stops with the same text; `--json` ends with an `error` line of kind `UnicodeEncodeError` and a traceback. The key never leaves the machine: the header is encoded before the connection opens.
-- Lean: `AutoSE.Providers.Credentials.key_that_cannot_be_a_header_accepted` (also shows the key is well formed by DR-036.c2's words)
+- Lean (before the fix): `AutoSE.Providers.Credentials.key_that_cannot_be_a_header_accepted_before` (also shows the key is well formed by DR-036.c2's words)
 - Test: `test_a_key_that_cannot_be_a_header_is_refused`
 - Severity: low. A run fails with a message that does not name the key; nothing is sent anywhere.
 - security: no (no key is sent, written or shown; `http.client` still refuses CR/LF)

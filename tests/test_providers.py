@@ -13,7 +13,7 @@ import yaml
 from logic import config as config_module
 from logic.common.events import RecordingEventSink
 from logic.common.workspace import Workspace
-from logic.config import AutoSEConfig, load_config
+from logic.config import AutoSEConfig, key_from_elsewhere, load_config
 from logic.connections import list_connections
 from logic.credentials import CredentialStore, ProviderKey, mask_key
 from logic.errors import ConfigurationError, InferenceTimeoutError
@@ -135,6 +135,26 @@ def test_a_key_with_other_characters_is_still_accepted(store):
     assert store.stored("ollama-cloud") == key
 
 
+@pytest.mark.parametrize(
+    "inside",
+    ["\u200b", "\u2060", "\ufeff", "\u0442", "\u20ac", "\U0001f511"],
+    ids=["zero-width-space", "word-joiner", "bom", "cyrillic", "euro", "emoji"],
+)
+def test_a_key_that_cannot_be_a_header_is_not_saved(store, inside):
+    """#156: a character `http.client` cannot put in a header is refused when saved."""
+    with pytest.raises(ConfigurationError, match="cannot be sent in a request header"):
+        store.save("ollama-cloud", f"sk-test-000{inside}000")
+    assert not store.path.exists()
+
+
+def test_a_key_with_a_latin_1_letter_is_still_accepted(store):
+    """#156 refuses what a header cannot carry; Latin-1 can be sent, so it is unchanged."""
+    key = "sk-test-000-\u00e9\u00df"
+    store.save("ollama-cloud", key)
+    assert store.stored("ollama-cloud") == key
+    f"Bearer {key}".encode("latin-1")
+
+
 # -- configuration picks the key up -----------------------------------------------
 
 
@@ -184,6 +204,55 @@ def test_an_empty_autose_api_key_does_not_hide_a_legacy_one(tmp_path, monkeypatc
     assert load_config(path, workspace_root=tmp_path).inference.api_key == (
         "sk-test-000-legacy"
     )
+
+
+@pytest.mark.parametrize(
+    "key", ["sk-test-000\u200b", "sk-\u0442est-000", "sk-test 000", "sk-test-000\xa0x"]
+)
+def test_an_autose_api_key_that_cannot_be_used_is_refused_at_start_up(
+    tmp_path, monkeypatch, key
+):
+    """#156: `AUTOSE_API_KEY` is checked as a saved key is, and the message names the
+    variable, never the key."""
+    monkeypatch.setenv("AUTOSE_API_KEY", key)
+    path = tmp_path / "c.yaml"
+    _write_config(path, {"provider": "ollama-cloud", "model": "m"})
+    with pytest.raises(ConfigurationError, match="AUTOSE_API_KEY is not a usable API key") as caught:
+        load_config(path, workspace_root=tmp_path)
+    assert key not in str(caught.value) and "sk-" not in str(caught.value)
+
+
+def test_a_legacy_key_that_cannot_be_used_is_refused_at_start_up(tmp_path, monkeypatch):
+    """#156: a legacy `inference.api_key` is checked too."""
+    monkeypatch.delenv("AUTOSE_API_KEY", raising=False)
+    path = tmp_path / "c.yaml"
+    _write_config(path, {"provider": "ollama-cloud", "model": "m", "api_key": "sk-test-000\u200b"})
+    with pytest.raises(ConfigurationError, match=r"inference\.api_key is not a usable API key"):
+        load_config(path, workspace_root=tmp_path)
+
+
+def test_a_legacy_key_that_is_not_in_use_does_not_stop_start_up(tmp_path, monkeypatch):
+    """#156 checks a legacy key only when it is the key in use: with a saved key, or
+    with `AUTOSE_API_KEY`, start-up goes on as before, and the bad legacy key is no
+    fallback for a removed saved key (DR-058)."""
+    monkeypatch.delenv("AUTOSE_API_KEY", raising=False)
+    CredentialStore().save("ollama-cloud", "sk-test-000-stored")
+    path = tmp_path / "c.yaml"
+    _write_config(path, {"provider": "ollama-cloud", "model": "m", "api_key": "sk-test-000\u200bold"})
+    config = load_config(path, workspace_root=tmp_path)
+    assert config.inference.api_key == "sk-test-000-stored"
+    assert key_from_elsewhere(config, "ollama-cloud") == ""
+
+    monkeypatch.setenv("AUTOSE_API_KEY", "sk-test-000-env")
+    assert load_config(path, workspace_root=tmp_path).inference.api_key == "sk-test-000-env"
+
+
+def test_a_usable_autose_api_key_is_still_used(tmp_path, monkeypatch):
+    """#156 leaves an ordinary `AUTOSE_API_KEY` as it was."""
+    monkeypatch.setenv("AUTOSE_API_KEY", "sk-test-000-env")
+    path = tmp_path / "c.yaml"
+    _write_config(path, {"provider": "ollama-cloud", "model": "m"})
+    assert load_config(path, workspace_root=tmp_path).inference.api_key == "sk-test-000-env"
 
 
 def test_a_hosted_default_without_a_key_is_not_ready_and_says_why(tmp_path):
