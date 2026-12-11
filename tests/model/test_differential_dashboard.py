@@ -161,6 +161,7 @@ def facts():
         "headless_from_setup_keywords": sorted(k.arg for k in from_setup.keywords if k.arg),
         "headless_writer_catches": handlers,
         "bus_publish_callers": sorted(set(publish_callers)),
+        "idle_guarded": sorted(_methods_calling(bridge, "SessionBridge", "_require_idle")),
         "published_frame_keys": sorted(set(publish_frames)),
         "rail_payload_keys": sorted(_returned_dict(_function(bridge, "_live_payload", "SessionBridge"))),
         "current_keys": sorted(current_keys),
