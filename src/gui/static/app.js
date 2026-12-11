@@ -1180,8 +1180,13 @@ function renderSessionBar() {
   (state.history || []).forEach((turn) => (turn.changes || []).forEach((change) => files.add(change.path)));
   el("sb-changes-count").textContent = files.size ? String(files.size) : "";
   el("open-diff").disabled = !files.size;
+  // The running run's edits are counted as the Changes tab counts them (#104);
+  // its diff opens here once it finishes.
+  const edits = state.running ? runningEdits() : 0;
   el("open-diff").title = files.size
     ? `${plural(files.size, "file")} changed in this session: see the diffs`
+    : edits
+    ? `This run has made ${plural(edits, "edit")} so far; its diff opens here when it finishes`
     : "Nothing changed in this session yet";
   el("clear-history").disabled = !(state.history || []).length || Boolean(state.running);
 }
@@ -2087,10 +2092,7 @@ function changesView() {
     })
     .filter((turn) => turn.files.length)
     .reverse();
-  const run = focusedRun();
-  const liveEdits = run
-    ? run.steps.filter((step) => step.type === "tool" && ["write_file", "edit_file"].includes(step.tool) && step.status === "done").length
-    : 0;
+  const liveEdits = runningEdits();
   const diffs = new Map();
   turns.forEach((turn) => {
     const cached = changeDiffs.get(`${session}:${turn.index}`);
