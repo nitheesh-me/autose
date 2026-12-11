@@ -745,3 +745,27 @@ def test_a_bad_hand_edited_key_refuses_only_its_own_sessions_turns(world):
     assert "is not a usable API key" in json.dumps(frame)
     assert "sk-test" not in json.dumps(frame)
     assert len(world["built"]) == sent  # no model was built over the bad key
+
+
+def test_a_new_session_never_starts_on_a_key_replaced_by_an_unusable_one(tmp_path, world):
+    """Review of #171 (DR-058: a new session never starts on a key that was replaced): the
+    default's key edited by hand to one no header can carry leaves the default with none,
+    so a new session's turn is refused instead of running on the old key."""
+    import yaml
+
+    bridge = _on_a_cloud_default(tmp_path)
+    CredentialStore().path.write_text(
+        yaml.safe_dump({"providers": {"ollama-cloud": {"api_key": "sk-test-000​-abcd"}}})
+    )
+    state = bridge.new_session()
+    session = bridge._open[state["focus"]].session
+    assert session.inference.api_key != _KEY
+    subscriber = bridge.subscribe()
+    built = len(world["built"])
+    bridge.submit("hello", session_id=state["focus"])
+    frame = _drain(subscriber, "failed")
+    assert frame["session"] == state["focus"]
+    assert all(settings.api_key != _KEY for settings in world["built"][built:])
+
+    CredentialStore().save("ollama-cloud", _ROTATED)  # fixed: the next session uses it
+    assert bridge._open[bridge.new_session()["focus"]].session.inference.api_key == _ROTATED

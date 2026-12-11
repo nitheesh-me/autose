@@ -1957,9 +1957,11 @@ class SessionBridge:
                 if follower.check():
                     self._adopt_key(follower.provider, follower.key)
             except ConfigurationError:
-                # A key no header can carry (#156): the default keeps its old
-                # one, and a session on that provider refuses its own turn.
-                pass
+                # The key was replaced with one no header can carry (#156). A
+                # new session must not start on the replaced key (DR-058), so
+                # the default has none until the file is fixed, and its turn
+                # is refused for want of a key.
+                self._adopt_key(follower.provider, "")
         for live in self._open.values():
             if not live.running:
                 try:
