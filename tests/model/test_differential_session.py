@@ -5,8 +5,11 @@ mirror (`autose-model`, the `session_*` cases), and compares.
 
 Mirrors with no differential test here, and why:
 
-* `ChangeJournal.observe` / `_read`: thin wrappers over the file system whose decisions are
-  `record`'s (tested) and a size comparison; `test_findings_session` exercises them on disk.
+* `ChangeJournal.observe` / `_read` / `_snapshot`, `fingerprint`: thin wrappers over the file
+  system whose decisions are `record`'s (tested, with fingerprints passed in) and a size
+  comparison; `_snapshot` takes `file_fingerprint` of a file it does not hold, and that is
+  checked differentially in `test_differential_pipeline.test_run_changes`.
+  `test_findings_session` and `tests/test_change_journal.py` exercise them on disk.
 * `Session.persist` / `_record` /
   `restore` / `stream` / `_run`, `TraceRecorder.start` / `finish` / `emit`: methods of live
   objects with effects (events, saves, a workflow); the model states their control flow only.
@@ -36,7 +39,7 @@ from hypothesis import strategies as st  # noqa: E402
 from logic import followups, limits, persistence  # noqa: E402
 from logic.common import changes as changes_module  # noqa: E402
 from logic.common import trace as trace_module  # noqa: E402
-from logic.common.changes import ChangeJournal, FileChange  # noqa: E402
+from logic.common.changes import ABSENT, ChangeJournal, FileChange, fingerprint  # noqa: E402
 from logic.common.memory import SessionMemory  # noqa: E402
 from logic.common.trace import RunTrace, _Kept, _preview, _text  # noqa: E402
 from logic.common.workspace import Workspace  # noqa: E402
@@ -70,22 +73,52 @@ def _from(value: list[int] | None) -> bytes | None:
 # -- the journal ---------------------------------------------------------------------
 
 
+#: A fingerprint a caller passes to `record`: none (`""`), `ABSENT`, or one of a content's.
+PRINT = st.sampled_from([None, "absent", b"X", b"Y", b"Z"])
+
+
+def _print_arg(value) -> str:
+    return "" if value is None else value if isinstance(value, str) else fingerprint(value)
+
+
+def _print_json(value):
+    return value if value is None or isinstance(value, str) else list(value)
+
+
+def _print_back(value: str):
+    """A fingerprint as the model writes it: `null`, `"absent"`, or the content's bytes."""
+    if value == "":
+        return None
+    if value == ABSENT:
+        return "absent"
+    return next(list(b) for b in (b"X", b"Y", b"Z") if fingerprint(b) == value)
+
+
 @mirrors("logic.common.changes.ChangeJournal.record")
+@mirrors("logic.common.changes._side_print")
+@mirrors("logic.common.changes.FileChange.original")
+@mirrors("logic.common.changes.FileChange.result")
 @SETTINGS
+# #50: past the snapshot cap (nothing held, fingerprints given), written away and back.
+@example(steps=[("a", None, None, False, b"X", b"Y"), ("a", None, None, False, b"Y", b"X")],
+         max_files=3)
 @given(
-    steps=st.lists(st.tuples(st.sampled_from(["a", "b", "c"]), CONTENT, CONTENT, st.booleans()),
-                   max_size=7),
+    steps=st.lists(st.tuples(st.sampled_from(["a", "b", "c"]), CONTENT, CONTENT, st.booleans(),
+                             PRINT, PRINT), max_size=7),
     max_files=st.integers(min_value=0, max_value=3),
 )
 def test_record(model, tmp_path_factory, steps, max_files):
     journal = ChangeJournal(Workspace(tmp_path_factory.mktemp("ws")), max_tracked_files=max_files)
-    for path, before, after, restorable in steps:
-        journal.record(path, before=before, after=after, restorable=restorable)
+    for path, before, after, restorable, bp, ap in steps:
+        journal.record(path, before=before, after=after, restorable=restorable,
+                       before_print=_print_arg(bp), after_print=_print_arg(ap))
     lean = model("session_record", max_files=max_files,
-                 steps=[[p, _bytes(b), _bytes(a), r] for p, b, a, r in steps])
+                 steps=[[p, _bytes(b), _bytes(a), r, _print_json(bp), _print_json(ap)]
+                        for p, b, a, r, bp, ap in steps])
     assert lean["overflowed"] == journal.overflowed
     assert lean["changes"] == [
-        [c.path, _bytes(c.before), _bytes(c.after), c.restorable, c.reason, c.edited_outside]
+        [c.path, _bytes(c.before), _bytes(c.after), c.restorable, c.reason, c.edited_outside,
+         _print_back(c.before_print), _print_back(c.after_print), c.kind]
         for c in journal.changes
     ]
 
@@ -283,6 +316,9 @@ def _trace(steps: int, rounds: int, ledger: int, stages: int) -> RunTrace:
 
 STORED_CHANGE = st.tuples(st.sampled_from(["a", "b", "c"]), st.integers(min_value=0, max_value=12),
                           st.booleans(), st.sampled_from(["", "kept reason"]))
+#: A stored change's fingerprints, as far as its kind reads them (#101).
+SIDE_PRINTS = st.tuples(st.sampled_from(["unknown", "absent", "present"]),
+                        st.sampled_from(["unknown", "absent", "present"]))
 TRACE = st.one_of(st.none(), st.tuples(*(st.integers(min_value=0, max_value=3) for _ in range(4))))
 
 
@@ -311,22 +347,28 @@ def test_bound_changes(model, changes, max_change, budget):
 @mirrors("logic.persistence.SessionRecord.bounded")
 @mirrors("logic.common.trace.RunTrace.without_detail")
 @mirrors("logic.common.changes.FileChange.kind")
+@mirrors("logic.common.changes.FileChange.without_content")
+@mirrors("logic.common.changes._existed")
 @SETTINGS
 # #54: an undone change past the per-file cap; undone content from what the changes left, newest
 # turn first; a newer turn's undone content never costing an older turn's change its content.
-@example(turns=[([], [("a", 9, True, "")], None)], max_change=4, max_session=30, max_trace=0)
+@example(turns=[([], [("a", 9, True, "")], None)], max_change=4, max_session=30, max_trace=0, prints={})
 @example(turns=[([], [("a", 6, True, "")], None), ([("b", 5, True, "")], [("c", 6, True, "")], None)],
-         max_change=12, max_session=12, max_trace=0)
+         max_change=12, max_session=12, max_trace=0, prints={})
 @example(turns=[([("a", 8, True, "")], [], None), ([], [("b", 8, True, "")], None)],
-         max_change=12, max_session=10, max_trace=0)
+         max_change=12, max_session=10, max_trace=0, prints={})
+# #101: an edited file ("a") and a deleted one ("c") past the per-file cap keep their kinds.
+@example(turns=[([("a", 9, True, ""), ("c", 9, True, "")], [], None)], max_change=4,
+         max_session=30, max_trace=0, prints={})
 @given(
     turns=st.lists(st.tuples(st.lists(STORED_CHANGE, max_size=3), st.lists(STORED_CHANGE, max_size=2),
                              TRACE), max_size=4),
     max_change=st.integers(min_value=0, max_value=12),
     max_session=st.integers(min_value=0, max_value=30),
     max_trace=st.integers(min_value=0, max_value=4000),
+    prints=st.dictionaries(st.sampled_from(["a", "b", "c"]), SIDE_PRINTS),
 )
-def test_bounded(model, turns, max_change, max_session, max_trace):
+def test_bounded(model, turns, max_change, max_session, max_trace, prints):
     # Which halves a change holds, by path, so all three kinds occur: "a" was edited, "b" was
     # created, "c" was deleted.
     sides = {"a": (True, True), "b": (False, True), "c": (True, False)}
@@ -335,12 +377,16 @@ def test_bounded(model, turns, max_change, max_session, max_trace):
         path, size, restorable, reason = entry
         has_before, has_after = sides[path]
         before_size = 0 if not has_before else size // 2 if has_after else size
+        bp, ap = prints.get(path, ("unknown", "unknown"))
         return FileChange(path=path, before=b"a" * before_size if has_before else None,
                           after=b"b" * (size - before_size) if has_after else None,
-                          restorable=restorable, reason=reason)
+                          restorable=restorable, reason=reason,
+                          before_print=print_of[bp], after_print=print_of[ap])
+
+    print_of = {"unknown": "", "absent": ABSENT, "present": fingerprint(b"q")}
 
     def lc(entry):
-        return [*entry, *sides[entry[0]]]
+        return [*entry, *sides[entry[0]], *prints.get(entry[0], ("unknown", "unknown"))]
 
     records = []
     lean_turns = []

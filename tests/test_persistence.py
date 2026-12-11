@@ -9,7 +9,7 @@ import time
 import pytest
 from rich.console import Console
 
-from gui.payloads import record_payload
+from gui.payloads import change_payload, record_payload
 from logic.common.changes import FileChange
 from logic.common.events import RecordingEventSink
 from logic.common.workspace import Workspace
@@ -348,6 +348,52 @@ def test_an_oversized_change_is_stored_as_unrestorable_rather_than_dropped(store
     assert change.restorable is False
     assert change.before is None
     assert "too large" in change.reason
+
+
+@pytest.mark.parametrize(
+    ("before", "after", "kind"),
+    [(b"x" * 5000, b"y" * 5000, "modified"), (b"x" * 5000, None, "deleted"),
+     (None, b"y" * 5000, "created")],
+)
+def test_a_change_past_the_cap_keeps_its_kind_through_a_reload(store, before, after, kind):
+    """#101, DR-026: the content goes, the kind stays, in the file and on the page."""
+    change = FileChange(path="big.py", before=before, after=after)
+    record = _record("s1", turns=(TurnRecord(prompt="p", answer="a", tier=SPARK,
+                                             changes=(change,)),))
+    store.save(record.bounded(max_change_bytes=100))
+
+    (loaded,) = store.load("s1").turns[0].changes
+    assert (loaded.kind, loaded.restorable) == (kind, False)
+    assert loaded.before is None and loaded.after is None
+    assert loaded.original == change.original and loaded.result == change.result
+    assert change_payload(loaded)["kind"] == kind
+
+
+def test_a_session_file_from_before_fingerprints_still_loads(store):
+    """#101: a session file written before changes kept fingerprints loads as it did."""
+    old = {
+        "version": 1, "id": "old", "workspace": "/work", "model": "m", "tier": SPARK,
+        "turns": [{
+            "prompt": "p", "answer": "a", "tier": SPARK,
+            "changes": [
+                {"path": "kept.py", "before": "YQ==", "after": "Yg==", "tool": "write_file",
+                 "restorable": True, "reason": "", "edited_outside": False},
+                {"path": "big.js", "before": None, "after": None, "tool": "write_file",
+                 "restorable": False, "reason": "it is larger than the 2048 KiB AutoSE keeps "
+                 "for undo", "edited_outside": False},
+            ],
+        }],
+    }
+    store.root.mkdir(parents=True, exist_ok=True)
+    (store.root / "old.json").write_text(json.dumps(old), encoding="utf-8")
+
+    kept, big = store.load("old").turns[0].changes
+
+    assert (kept.before, kept.after, kept.kind, kept.restorable) == (b"a", b"b", "modified", True)
+    # Nothing in the old file says what the dropped change was: its kind comes
+    # from its halves, as it did when the file was written.
+    assert (big.kind, big.restorable, big.before_print, big.after_print) == (
+        "created", False, "", "")
 
 
 def test_the_session_budget_keeps_the_most_recent_turns_intact(store):

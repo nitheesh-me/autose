@@ -137,4 +137,4 @@ quote = 'A change past a cap keeps its path and its place in the history and los
 kind = "ux"
 scope = "model"
 reason = ""
-python = ["logic.persistence._bound_changes", "logic.common.changes.FileChange.kind"]
+python = ["logic.persistence._bound_changes", "logic.common.changes.FileChange.kind", "logic.common.changes.FileChange.without_content"]

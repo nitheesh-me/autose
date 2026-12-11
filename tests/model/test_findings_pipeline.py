@@ -131,9 +131,8 @@ def test_every_path_like_token_is_found(tmp_path):
     assert "scripts/deploy" in named_files("Edit scripts/deploy and calc.py", Workspace.at(tmp_path))
 
 
-@finding(6)
 def test_a_file_put_back_is_not_shown(tmp_path):
-    """DR-071.c2 — `AutoSE.Pipeline.Inputs.put_back_large_file_shown`."""
+    """DR-071.c2, fixed by nitheesh-me/autose#39 — `AutoSE.Pipeline.Inputs.put_back_large_file_not_shown`."""
     (tmp_path / "big.txt").write_bytes(b"A" * 50)
     ws = Workspace.at(tmp_path)
     journal = ChangeJournal(ws, max_snapshot_bytes=10)
@@ -156,18 +155,16 @@ def test_at_most_max_chars_of_diff(tmp_path):
     assert len(body) <= MAX_CHARS
 
 
-@finding(8)
 def test_a_narrower_request_keeps_the_nudge():
-    """DR-085.c18 — `AutoSE.Tools.Slips.narrow_request_loses_nudge`."""
+    """DR-085.c18, fixed by nitheesh-me/autose#75 — `AutoSE.Tools.Slips.narrower_request_keeps_nudge`."""
     from logic.workflows.staged import asks_for_no_changes
 
     assert not asks_for_no_changes("Fix the off-by-one in pager.py. Don't change the code style.")
     assert not asks_for_no_changes("Fix the crash when saving a document with no changes.")
 
 
-@finding(9)
 def test_a_request_for_no_changes_is_not_nudged():
-    """DR-085.c19 — `AutoSE.Tools.Slips.make_no_changes_nudged`."""
+    """DR-085.c19, fixed by nitheesh-me/autose#76 — `AutoSE.Tools.Slips.no_changes_request_not_nudged`."""
     from logic.workflows.staged import asks_for_no_changes
 
     assert asks_for_no_changes("Explain how the parser works. Do not make any changes.")

@@ -259,16 +259,38 @@ def test_bare_status(model, allowed):
 # -- DR-085.9: the no-change nudge -----------------------------------------------
 
 VOCAB = ["do", "not", "don't", "dont", "never", "without", "change", "changes", "changing",
-         "modify", "edit", "editor", "touch", "alter", "write", "writes", "make", "any", "the",
-         "my", "a", "file", "files", "code", "anything", "in", "under", "outside", "but", "no",
-         "style", "fix", "please", "harness/", "income"]
+         "modify", "edit", "edits", "editor", "touch", "alter", "write", "writes", "make",
+         "making", "doing", "modifications", "any", "the", "my", "a", "file", "files", "code",
+         "anything", "to", "in", "under", "/", "'", "outside", "but", "no", "style", "fix", "please", "and",
+         "just", "at", "want", "with", "are", "harness/", "income", ".", ",", "?", "-", "\n", "*", "`", '"', "…", "for", "now",
+         "until", "needed", "is", "like", "should", "be", "made", "sure", "source", "directly", "on"]
+
+#: Whole phrases, so that most examples come near a match and the word after it varies.
+PHRASES = ["do not change any files", "don't modify the code", "never touch anything",
+           "without changing the code", "do not make any changes", "don't make edits",
+           "without making any modifications", "make no changes", "no file changes",
+           "changes to the code", "to any files", "at all", "no code changes needed",
+           "don't make any code changes"]
 
 
 @mirrors("logic.workflows.staged.asks_for_no_changes")
+@mirrors("logic.workflows.staged._asks_at")
+@mirrors("logic.workflows.staged._ends")
+@mirrors("logic.workflows.staged._plain_ends")
+@mirrors("logic.workflows.staged._object_ends")
+@mirrors("logic.workflows.staged._changes_end")
+@mirrors("logic.workflows.staged._is_change_verb")
+@mirrors("logic.workflows.staged._skip")
+@mirrors("logic.workflows.staged._is_word")
+@mirrors("logic.workflows.staged._is_mark")
+@mirrors("logic.workflows.staged._after_made")
 @SETTINGS
-@given(words=st.lists(st.sampled_from(VOCAB), max_size=8))
+@given(words=st.lists(st.sampled_from(VOCAB + PHRASES), max_size=8).map(
+    lambda parts: [w for p in parts for w in p.split(" ")]))
 def test_asks_no_changes(model, words):
-    assert model("slips_asks_no_changes", words=words) == asks_for_no_changes(" ".join(words))
+    text = " ".join(words)
+    from logic.workflows.staged import _words
+    assert model("slips_asks_no_changes", words=_words(text)) == asks_for_no_changes(text)
 
 
 # -- DR-085.10: invisible characters ---------------------------------------------
@@ -429,7 +451,22 @@ def test_fact_table(model):
     from logic.workflows import prompts
     assert ("Your reply is the design note; it is not a file." in prompts.DESIGN_PROMPT
             ) == facts["design_prompt_not_a_file"]
-    pattern = asks_for_no_changes.__globals__["_NO_CHANGES"].pattern
-    for key in ("negations", "verb_stems", "determiners", "objects", "narrowers"):
-        for word in facts[key]:
-            assert ("don'?t" if word in ("don't", "dont") else word) in pattern, (key, word)
+    from logic.workflows import staged
+    for key, table in (("negations", staged._NEGATIONS), ("verb_stems", staged._CHANGE_VERBS),
+                       ("make_verbs", staged._MAKE_VERBS), ("determiners", staged._DETERMINERS),
+                       ("objects", staged._OBJECTS), ("change_nouns", staged._CHANGE_NOUNS),
+                       ("goes_on", staged._GOES_ON),
+                       ("leads_in", staged._LEADS_IN)):
+        assert facts[key] == list(table), key
+    assert facts["narrowers"] == list(staged._NARROWERS)
+    assert facts["not_ends"] == list(staged._NOT_ENDS)
+    assert facts["made"] == list(staged._MADE)
+    assert facts["modals"] == list(staged._MODALS)
+    assert facts["kinds"] == list(staged._KINDS)
+    assert facts["then_end"] == list(staged._THEN_END)
+    # A mark is a word of its own to `_words`, and `_is_mark` says so.
+    for mark in (".", ",", "*", "`", '"', "…", "(", "-", "—", ">", "\U0001f64f"):
+        assert staged._words(f"x {mark} y") == ["x", mark, "y"], mark
+        assert staged._is_mark(mark), mark
+    assert staged._words("x \n\n y") == ["x", "\n", "y"] and staged._is_mark("\n")
+    assert not any(map(staged._is_mark, ("/", "'", "no", "_x", "é")))

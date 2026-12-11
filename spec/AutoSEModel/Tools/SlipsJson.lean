@@ -93,7 +93,9 @@ def evalFn (fn : String) (j : Json) : Except String Json := do
       ("design_prompt_not_a_file", toJson designPromptNotAFile),
       ("negations", toJson negations), ("verb_stems", toJson verbStems),
       ("determiners", toJson determiners), ("objects", toJson objects),
-      ("narrowers", toJson narrowers)]
+      ("make_verbs", toJson makeVerbs), ("change_nouns", toJson changeNouns),
+      ("goes_on", toJson goesOn),
+      ("leads_in", toJson leadsIn), ("narrowers", toJson narrowers), ("not_ends", toJson notEnds), ("made", toJson made), ("modals", toJson modals), ("kinds", toJson kinds), ("then_end", toJson thenEnd)]
   | _ => throw s!"unknown fn {fn}"
 
 end AutoSE.Tools.SlipsJson
