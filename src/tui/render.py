@@ -21,6 +21,7 @@ from logic.common.changes import FileChange, RevertReport, never_restorable
 from logic.followups import FollowUp
 from logic.inference.catalog import ModelInfo
 from logic.inference.discovery import DetectedRuntime
+from logic.limits import describe_limit
 from logic.persistence import SessionRecord
 from logic.session import Session
 from logic.tiers import TIER_SPECS, TIERS
@@ -567,7 +568,8 @@ def loopback_notice(data: dict) -> RenderableType:
     line = Text()
     line.append(f"  ↻ back to {data.get('target', '?')}", style=THEME.warning)
     line.append(
-        f"  (attempt {data.get('iteration', 0)} of {data.get('cap', 0)})",
+        # DR-030.c3 (#86): an unlimited cap arrives as `None`; say so in words.
+        f"  (attempt {data.get('iteration', 0)} of {describe_limit(data.get('cap'))})",
         style=THEME.muted,
     )
     return line

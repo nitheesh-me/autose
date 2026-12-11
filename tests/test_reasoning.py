@@ -334,6 +334,44 @@ def test_a_forced_answer_out_of_room_is_reported_not_stalled(workspace):
     assert (result.stop_reason, result.content) == ("output_budget_exhausted", "still looking")
 
 
+def test_the_forced_answer_is_announced_before_it_is_asked_for(workspace):
+    """#79: the nudge for the answer without tools comes before that request, so a person
+    sees why the run is waiting, and it says it follows a stall: it has no attempt number,
+    and it is not a silent turn."""
+    (workspace.root / "m.txt").write_text("x", encoding="utf-8")
+    events = RecordingEventSink()
+    seen: list[int] = []
+
+    class _ReadsThenAnswers(ScriptedChatModel):
+        def complete(self, messages, *, tools=None, **kwargs):
+            if tools is None:
+                seen.append(len(events.of_type("agent_nudged")))
+                return answer("the answer")
+            return calls(tool_call("read_file", path="m.txt"))
+
+    stage = _Stage(model=_ReadsThenAnswers([]), tools=catalog_subset("read_file"),
+                   workspace=workspace, events=events)
+    assert stage.run("go").content == "the answer"
+    (nudge,) = events.of_type("agent_nudged")
+    assert seen == [1]
+    assert nudge.data.get("cause") == "stalled"
+    assert "attempt" not in nudge.data
+
+
+def test_each_nudge_says_what_it_follows(workspace):
+    """#79: the terminal words a nudge by its cause; a silent turn is "quiet", an Execute
+    stage that changed nothing is "no_changes"."""
+    events = RecordingEventSink()
+    silent = CompletionResult(content="", reasoning="…", finish_reason="stop")
+    stage = _Stage(model=ScriptedChatModel([silent] + [answer("done")] * 4),
+                   tools={}, workspace=workspace, events=events)
+    stage.requires_changes = True
+    stage.run("go")
+    assert [e.data.get("cause") for e in events.of_type("agent_nudged")] == [
+        "quiet", "no_changes", "no_changes", "no_changes"
+    ]
+
+
 def test_a_turn_with_a_prior_draft_is_still_an_answer(workspace):
     (workspace.root / "m.txt").write_text("x", encoding="utf-8")
     model = ScriptedChatModel(
