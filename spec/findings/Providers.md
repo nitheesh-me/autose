@@ -65,25 +65,29 @@ switching), DR-078, DR-079 and DR-082 (retrying a failed request). Lean is in
 - security: no
 - Fix: either check the body's `code`/`type` for `rate_limit_exceeded`/`tokens` before the hints and raise a distinct error naming the provider's per-minute limit, or narrow the DR's title to statuses other than 413.
 
-## Providers-5: the session summariser's prompt cannot be replaced
+## Providers-5: the session summariser's prompt cannot be replaced, #44 (fixed)
+
+- Fixed by the PR for #30, #44 and #45: the prompt is named `session_summary`, is in `KNOWN_PROMPT_NAMES`, and `_compress_history` sends `format_prompt(resolve_prompt("session_summary", _SUMMARY_PROMPT, …), history=…)`. The refutation is now the proof `every_prompt_has_a_name` (DR-021.c1); the old witness is kept untagged as `summary_prompt_has_no_name_before`, over `promptSitesBefore`.
 
 - Claim: DR-021.c1: "Every prompt gains a name and can be replaced via a `prompts:` mapping, resolved through `logic.prompt_overrides.resolve_prompt()`."
 - Code: `src/logic/session.py:97` (`_SUMMARY_PROMPT`) is sent at `:1566` with `.format(history=…)`, without `resolve_prompt`; it has no entry in `KNOWN_PROMPT_NAMES` (`src/logic/prompt_overrides.py`). Every other module-level prompt is named.
 - Trigger: a `prompts:` entry meant for the summary (any name) is ignored with an "is not a known prompt name" warning.
 - Repro: `"summary" in KNOWN_PROMPT_NAMES` (or any name) is `False`; `grep resolve_prompt src/logic/session.py` finds nothing.
-- Lean: `AutoSE.Providers.Config.summary_prompt_has_no_name`, over the fact table `promptSites`, which `test_providers_prompt_sites` recomputes from the source.
+- Lean (before the fix): `AutoSE.Providers.Config.summary_prompt_has_no_name_before`, over the fact table `promptSites`, which `test_providers_prompt_sites` recomputes from the source.
 - Test: `test_every_prompt_has_a_name`.
 - Severity: low. A repo cannot tune the one prompt that decides what a long session remembers, for a small model that needs different wording.
 - security: no
 - Fix: name it (`session_summary`), add it to `KNOWN_PROMPT_NAMES`, and send `format_prompt(resolve_prompt("session_summary", _SUMMARY_PROMPT, overrides), history=…)`.
 
-## Providers-6: a badly typed `tuning:` override is accepted
+## Providers-6: a badly typed `tuning:` override is accepted, #45 (fixed)
+
+- Fixed by the PR for #30, #44 and #45: `_merged` converts each value with `_typed`, which refuses a `bool` for a number, a non-whole float for a count, and anything but text for a text field (YAML's empty value is `""`, which turns the field off). A number written as text still converts. The refutation is now the proof `badly_typed_override_refused` (DR-021.c6); the old witness is kept untagged as `badly_typed_override_accepted_before`, over `mergedBefore`.
 
 - Claim: DR-021.c6: "a badly-typed override fails with a `ConfigurationError` naming the section and key"
 - Code: `src/logic/tuning.py:233-236`: `value if isinstance(value, type(current)) else type(current)(value)`. `bool` is a subclass of `int`, so `True` is kept as is for an int field; `int(2.7)` truncates; `str(...)` accepts any value for a string field.
 - Trigger: `craft: {max_tool_rounds: yes}` (YAML's `yes` is `True`, so one tool round), `max_tool_rounds: 2.7` (two), `classifier: {reasoning_effort: [low]}` (sent as `"['low']"`). Also `reasoning_effort:` left empty is `None` and becomes the string `"None"`, although the example config says "empty disables the field entirely".
 - Repro: `Tuning.from_mapping({"craft": {"max_tool_rounds": True}}).craft.max_tool_rounds` is `True`; with `2.7` it is `2`; `Tuning.from_mapping({"classifier": {"reasoning_effort": ["low"]}}).classifier.reasoning_effort` is `"['low']"`. None raises.
-- Lean: `AutoSE.Providers.Config.badly_typed_override_accepted`.
+- Lean (before the fix): `AutoSE.Providers.Config.badly_typed_override_accepted_before`.
 - Test: `test_badly_typed_override_is_refused`.
 - Severity: low. A typo-level mistake silently changes a bound or the field sent to the provider instead of being reported.
 - security: no
@@ -169,7 +173,7 @@ switching), DR-078, DR-079 and DR-082 (retrying a failed request). Lean is in
 
 ## Providers-109: a key that cannot be a header is accepted, #156 (fixed)
 
-- Fixed by the PR for #156–#158: `validate_api_key` also refuses any character above U+00FF, so every key it accepts can be encoded in `Authorization: Bearer <key>`, and `load_config` checks `AUTOSE_API_KEY`, and a legacy `inference.api_key` when it is the key in use, the same way (a `ConfigurationError` that names the variable or the setting, never the key). A legacy key that is not in use is not checked at start-up, and is no fallback for a removed saved key if it could not be sent. The refutation is now the proof `validated_key_is_header_encodable` (CODE.key-header); the old witness is kept untagged as `key_that_cannot_be_a_header_accepted_before`, over `validateApiKeyBeforeHeader`. The test is kept as a regression test. Latin-1 letters (U+00A0–U+00FF that are not spaces or controls, such as `é`) are still accepted, since a header can carry them; a format character inside Latin-1 (U+00AD, a soft hyphen) is too. Not covered: `OLLAMA_API_KEY` and a hand-edited credentials file are still not checked when read.
+- Fixed by the PR for #156–#158: `validate_api_key` also refuses any character above U+00FF, so every key it accepts can be encoded in `Authorization: Bearer <key>`, and `load_config` checks `AUTOSE_API_KEY`, and a legacy `inference.api_key` when it is the key in use, the same way (a `ConfigurationError` that names the variable or the setting, never the key). A legacy key that is not in use is not checked at start-up, and is no fallback for a removed saved key if it could not be sent. The refutation is now the proof `validated_key_is_header_encodable` (CODE.key-header); the old witness is kept untagged as `key_that_cannot_be_a_header_accepted_before`, over `validateApiKeyBeforeHeader`. The test is kept as a regression test. Latin-1 letters (U+00A0–U+00FF that are not spaces or controls, such as `é`) are still accepted, since a header can carry them; a format character inside Latin-1 (U+00AD, a soft hyphen) is too. `OLLAMA_API_KEY` and a hand-edited credentials file are checked when read since the PR for #30, #44 and #45: `CredentialStore.resolve` refuses either, naming the variable or the file.
 
 Seen while checking #46's fix (the PR for #46–#49), which still accepts these keys.
 
