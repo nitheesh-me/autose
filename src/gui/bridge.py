@@ -2692,13 +2692,18 @@ class SessionBridge:
             if live.running:
                 live.record(payload)
             self._publish_for(live, {"kind": "event", **payload})
-            if event.type == "stream_resent" and live.running and "".join(live.answer).strip():
-                # DR-014 (amended, #22): the answer streamed so far was cut off
-                # and is followed by the re-sent one. Marked in the answer
+            if event.type == "stream_resent" and live.running:
+                # DR-014 (amended, #22): the text streamed so far was cut off
+                # and is followed by the re-sent answer. Marked in the text
                 # itself, as the terminal does, so a page that joins later
-                # reads the mark where it belongs.
-                live.answer.append(_RESENT_MARK)
-                self._publish_for(live, {"kind": "answer", "text": _RESENT_MARK})
+                # reads the mark where it belongs: the answer of a single-pass
+                # run, or the running stage's narration (craft, forge), which
+                # the page marks the same way from the event.
+                if "".join(live.answer).strip():
+                    live.answer.append(_RESENT_MARK)
+                    self._publish_for(live, {"kind": "answer", "text": _RESENT_MARK})
+                elif live.narration.strip():
+                    live.narration = (live.narration + _RESENT_MARK)[-_STREAM_TAIL:]
 
     def _publish(self, frame: dict[str, Any]) -> None:
         """A frame about the dashboard rather than about one session."""

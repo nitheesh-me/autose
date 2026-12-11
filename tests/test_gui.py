@@ -318,6 +318,26 @@ def test_a_resent_stream_is_marked_in_the_live_answer(scripted, tmp_path):
     assert frame["turn"]["answer"] == "It is 4."
 
 
+def test_a_resent_stream_in_a_stage_marks_its_narration(scripted, tmp_path):
+    """#22 in craft: the card shows the running stage's narration, not the answer; the bridge
+    marks it there (and the page from the event), so a page rejoining reads the mark in place."""
+    from gui.bridge import _Live
+    from logic.common.events import Event
+
+    live = _Live.__new__(_Live)
+    live.answer, live.narration, live.running = [], "Let me look at", True
+    live.timeline = []
+    bridge = _bridge(scripted, tmp_path, [answer("x")])
+    record = []
+    live.record = record.append
+    bridge._publish_for = lambda *a, **k: None
+    bridge._on_event(live, Event("stream_resent", "cut off", {"stage": "execute"}))
+    assert live.narration.startswith("Let me look at")
+    assert "the text above was cut off" in live.narration
+    app = (STATIC_ROOT / "app.js").read_text(encoding="utf-8")
+    assert "run.narration += RESENT_MARK" in app
+
+
 def test_the_page_says_a_resent_stream_in_the_feed_and_the_stored_steps():
     """#22: the live feed and the stored steps each have a line for `stream_resent`."""
     app = (STATIC_ROOT / "app.js").read_text(encoding="utf-8")

@@ -161,7 +161,9 @@ class OllamaChatModel(OpenAICompatibleChatModel):
                     # stopped on Ollama too (DR-084, #69).
                     _stop_if_repeating(accumulator)
                     if content or reasoning:
-                        streamed = True
+                        # Whether answer text reached the screen: reasoning
+                        # alone is not "the text above" a re-send marks (#22).
+                        streamed = streamed or bool(content)
                         yield StreamChunk(content=content, reasoning=reasoning)
         # The same handling as the OpenAI-compatible stream (DR-078, DR-079,
         # DR-082): a rate limit, a gateway error, a dropped connection or an

@@ -737,6 +737,9 @@ function handleEvent(id, frame) {
     // answer itself, so the feed only says it happened.
     case "stream_resent":
       pushActivity(run, { kind: "fail", icon: "△", html: escapeHtml(frame.message || RESENT_LINE) });
+      // A stage's narration is built here from its events, so the mark is
+      // added here too; a page rejoining gets it in the snapshot's narration.
+      if (!replaying && run.narration && !run.answer) run.narration += RESENT_MARK;
       break;
     // DR-039: a retried tool call is visible, not silently absorbed.
     case "tool_call_malformed":
@@ -3903,6 +3906,9 @@ function escapeHtml(value) {
 /* What `stream_resent` says when its message is missing (DR-014, amended; #22). */
 const RESENT_LINE =
   "the connection dropped part-way; the text above was cut off, and the answer below replaces it";
+/* The same mark the bridge puts into a single-pass run's answer (`_RESENT_MARK`). */
+const RESENT_MARK =
+  "\n\n*— the connection dropped part-way: the text above was cut off, and the answer below replaces it —*\n\n";
 
 function malformedLine(reason, attempt) {
   const count = `(${escapeHtml(String(attempt || 1))}/3)`;

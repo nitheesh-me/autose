@@ -209,11 +209,11 @@ def openaiStreamJ (j : Json) : Except String Json := do
     | .ok s => pure s | .error e => throw e
   let w : Wire := { deltas := ds, dropped := boolD j "dropped" false,
                     final := { content := String.join (ds.filter (· ≠ "")) },
-                    retried := { content := strD j "retried" } }
+                    retried := { content := strD j "retried", reasoning := strD j "retried_reasoning" } }
   let (cs, n) := AgentLoop.openaiStream w
   return Json.mkObj [("requests", toJson n),
     ("chunks", toJson (cs.map fun ch => Json.mkObj [("content", toJson ch.content),
-      ("resent", toJson ch.resent),
+      ("reasoning", toJson ch.reasoning), ("resent", toJson ch.resent),
       ("result", match ch.result with | some c => toJson c.content | none => Json.null)])),
     ("after_mark", toJson (AgentLoop.afterMark cs))]
 

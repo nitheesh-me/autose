@@ -1610,6 +1610,19 @@ def test_a_stream_resent_after_a_drop_marks_the_text_above_as_cut_off(tmp_path):
     assert session.history[-1].answer == "VERSION says release-7.3."
 
 
+def test_text_cut_off_by_a_resent_stream_is_not_called_the_answer():
+    """#22: like a discarded reply (#110), text the re-send cut off is not the answer: until more
+    answer text streams, the stop panel and the end of the turn must not point at it as such."""
+    indicator = ActivityIndicator(_console())
+    indicator.start()
+    indicator.streamed("Let me look at")
+    indicator.emit(Event("stream_resent", "the connection dropped part-way; the text above was "
+                         "cut off, and the answer below replaces it", {"stage": "spark"}))
+    assert indicator.ends_on_discarded
+    indicator.streamed("VERSION says release-7.3.")
+    assert not indicator.ends_on_discarded
+
+
 def test_a_stop_where_signals_are_unavailable_is_a_no_op(monkeypatch):
     import threading
 

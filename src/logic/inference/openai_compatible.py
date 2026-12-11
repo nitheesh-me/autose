@@ -359,7 +359,9 @@ class OpenAICompatibleChatModel:
                     content, reasoning = accumulator.absorb(chunk)
                     _stop_if_repeating(accumulator)
                     if content or reasoning:
-                        streamed = True
+                        # Whether answer text reached the screen: reasoning
+                        # alone is not "the text above" a re-send marks (#22).
+                        streamed = streamed or bool(content)
                         yield StreamChunk(content=content, reasoning=reasoning)
         except urllib.error.HTTPError as exc:
             # A rate limit or a gateway error is retried with backoff by the
@@ -409,7 +411,11 @@ class OpenAICompatibleChatModel:
         something else: so first a `resent` chunk, which an Adapter shows as
         "the text above was cut off", then the new answer's text, which is the
         one the loop acts on (DR-014, amended; #22). Sent before the request,
-        so the wait for it is explained while it lasts.
+        so the wait for it is explained while it lasts. *streamed* is whether
+        answer text was shown; reasoning alone is not marked.
+
+        The new answer's reasoning is yielded too, on its own channel, so the
+        answer that replaces the text above does not lose its thinking.
         """
         if streamed:
             yield StreamChunk(resent=True)
@@ -419,6 +425,8 @@ class OpenAICompatibleChatModel:
             max_output_tokens=max_output_tokens,
             reasoning_effort=reasoning_effort,
         )
+        if result.reasoning:
+            yield StreamChunk(reasoning=result.reasoning)
         if result.content:
             yield StreamChunk(content=result.content)
         yield StreamChunk(result=result)
