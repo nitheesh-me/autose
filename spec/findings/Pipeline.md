@@ -240,6 +240,15 @@ that bare words and dotfiles with no extension are left out rests on the witness
 
 ## Pipeline-10: an Execute that changed nothing keeps its lost ledger (DR-085), #77
 
+**Fixed by nitheesh-me/autose#77.** `track_changes`' `notifying` wrapper now reads the file
+before and after the call (`_file_digest`) and adds the path to `memory.files_changed` only when
+the two differ, or when the one before could not be read. A write that put back the same bytes
+is no change, so `_keep_ledger` runs such an Execute again. The change journal was not used, as
+the issue suggested, because a run can have none (`request.journal` is `None`); the wrapper's own
+before-and-after check needs no journal and agrees with it on such a write. Lean proves
+DR-085.c10 (`ledger_kept_only_after_a_change`); the witness below is kept untagged against the
+wrapper before this fix (`changedPathsBefore`). The record below is as found.
+
 - Claim: DR-085.c10, "This applies only when the run has changed a file through the write
   tools; an Execute that changed nothing and lost its ledger is run again, as before."
 - Code: `src/logic/workflows/staged.py:601` tests `memory.files_changed`, which `track_changes`

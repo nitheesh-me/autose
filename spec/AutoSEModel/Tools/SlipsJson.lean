@@ -50,7 +50,9 @@ def evalFn (fn : String) (j : Json) : Except String Json := do
     return toJson (effectiveLimit (← optNat j "limit") (← optNat j "asked"))
   | "slips_keep_ledger" =>
     return toJson (keepLedger (← strs j "allowed") (← strs j "reqs") (← strs j "changed"))
-  | "slips_recorded" => return toJson (recorded (← j.getObjValAs? String "result"))
+  | "slips_recorded" =>
+    return toJson (recorded (← j.getObjValAs? String "result")
+      (← j.getObjValAs? (Option String) "before") (← j.getObjValAs? (Option String) "after"))
   | "slips_decodes" =>
     return toJson (decodes (← json1 (← j.getObjValAs? String "prefix"))
       (← j.getObjValAs? String "tail").toList)

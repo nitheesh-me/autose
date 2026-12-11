@@ -222,9 +222,12 @@ class RequestMemory:
 
     # -- changed files ------------------------------------------------------
 
-    def note_file_changed(self, path: str) -> None:
-        # A command run before this write describes code that is gone.
+    def note_write(self) -> None:
+        """An accepted write: a command run before it describes code that is gone (DR-072)."""
         self._commands.clear()
+
+    def note_file_changed(self, path: str) -> None:
+        self.note_write()
         if path not in self._files_changed:
             self._files_changed.append(path)
 

@@ -156,17 +156,40 @@ def test_effective_limit(model, tmp_path, limit, asked):
 
 
 @mirrors("logic.common.changes.track_changes")
+@mirrors("logic.common.changes._file_digest")
 @SETTINGS
 @given(result=st.sampled_from(["Wrote 1 line(s) to a.py", "Error: file not found: a.py",
-                               "Edited 1 block(s) in a.py", "Error:", "error: x", ""]))
-def test_recorded(model, tmp_path, result):
+                               "Edited 1 block(s) in a.py", "Error:", "error: x", ""]),
+       before=st.sampled_from([None, "a", "b", "dir"]), after=st.sampled_from(["a", "b"]))
+def test_recorded(model, tmp_path, result, before, after):
+    """`before`: what a.py holds before the call (`None` absent, `dir` a directory, which
+    cannot be read); the handler then writes `after`, unless a.py is a directory."""
+    import shutil
+
+    target = tmp_path / "a.py"
+    if target.is_dir():
+        shutil.rmtree(target)
+    target.unlink(missing_ok=True)
+    if before == "dir":
+        target.mkdir()
+    elif before is not None:
+        target.write_text(before)
+
+    def handler(path="", **k):
+        if before != "dir":
+            target.write_text(after)
+        return result
+
     seen: list[str] = []
     agent = _Stage(model=ScriptedChatModel([]), tools=catalog_subset("write_file"),
                    workspace=Workspace(tmp_path))
-    agent.instrument("write_file", lambda handler: (lambda path="", **k: result))
+    agent.instrument("write_file", lambda _: handler)
     track_changes(agent, None, on_change=seen.append)
     agent._tools["write_file"].fn(path="a.py", content="x")
-    assert model("slips_recorded", result=result) == bool(seen)
+    digest = {None: "absent", "dir": None}.get(before, before)
+    lean = model("slips_recorded", result=result, before=digest,
+                 after=None if before == "dir" else after)
+    assert lean == bool(seen)
 
 
 # -- DR-085.6: the syntax warning ------------------------------------------------

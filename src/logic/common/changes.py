@@ -499,15 +499,18 @@ def track_changes(
     *,
     tools: tuple[str, ...] = ("write_file", "edit_file"),
     on_change: Callable[[str], None] | None = None,
+    on_accept: Callable[[str], None] | None = None,
 ) -> None:
     """Journal every accepted write an agent makes.
 
     Instruments the agent's *own* cloned registry (DR-008), so the wrapper
     dies with the agent and no restoration step is needed. A ``None`` journal
     is a no-op, which is what lets a caller with nothing to record use the
-    same code path.
+    same code path. *on_change* is told the path of each accepted write that
+    changed what the file holds; one that wrote back the same bytes is not a
+    change (#77), and *on_accept* is told of it instead.
     """
-    if journal is None and on_change is None:
+    if journal is None and on_change is None and on_accept is None:
         return
 
     for name in tools:
@@ -518,15 +521,23 @@ def track_changes(
             recorded = (
                 journal.observe(handler, tool=tool) if journal is not None else handler
             )
-            if on_change is None:
+            if on_change is None and on_accept is None:
                 return recorded
 
             def notifying(path: str = "", *args: Any, **kwargs: Any) -> str:
+                before = _file_digest(agent, path)
                 result = recorded(path, *args, **kwargs)
                 if path and isinstance(result, str) and not result.startswith(
                     _ERROR_PREFIX
                 ):
-                    on_change(path)
+                    # A write that left the file as it was changed nothing,
+                    # so it does not count as a change (DR-085, #77). When
+                    # either read failed, equality proves nothing.
+                    if before is None or before != _file_digest(agent, path):
+                        if on_change is not None:
+                            on_change(path)
+                    elif on_accept is not None:
+                        on_accept(path)
                 return result
 
             return notifying
@@ -535,6 +546,26 @@ def track_changes(
 
 
 # -- helpers ------------------------------------------------------------------
+
+
+def _file_digest(agent: Any, path: str) -> bytes | None:
+    """A fingerprint of what *path* holds in the agent's workspace.
+
+    ``None`` when it cannot be told: no path, no workspace, a path outside it,
+    a file past the journal's snapshot cap, or a read that failed.
+    """
+    workspace = getattr(agent, "workspace", None)
+    if not path or workspace is None:
+        return None
+    try:
+        target = workspace.resolve(path)
+        if not target.exists():
+            return _digest(None)
+        if not target.is_file() or target.stat().st_size > DEFAULT_MAX_SNAPSHOT_BYTES:
+            return None
+        return _digest(target.read_bytes())
+    except Exception:  # noqa: BLE001 - unreadable means "cannot tell"
+        return None
 
 
 def _digest(content: bytes | None) -> bytes:
