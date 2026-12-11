@@ -506,7 +506,7 @@ def insertSorted (x : Nat) : List Nat → List Nat
   | y :: ys => if x < y then x :: y :: ys else if x = y then y :: ys else y :: insertSorted x ys
 
 inductive Note where
-  | belowMinimum | minimum | tight | room | largerSpill | largerMayPush | largerMemory
+  | belowMinimum | belowDefault | minimum | tight | room | largerSpill | largerMayPush | largerMemory
   deriving DecidableEq, Repr, Inhabited
 
 structure Choice where
@@ -518,18 +518,23 @@ structure Choice where
 
 /-- `window_choices`, over the window sizes it may offer. -/
 def windowChoicesFrom (sizes : List Nat) (i : MInfo) (minUsable : Nat)
-    (comfortable : Nat := comfortableTokens) : List Choice :=
+    (comfortable : Nat := comfortableTokens) (lowest : Nat := minUsable)
+    (withFloor : Bool := false) : List Choice :=
   let ceiling := orNat i.maximum unknownMaximumCap
   let larger := match i.gpu with
     | some g => if onCpu (some g) then Note.largerSpill else .largerMayPush
     | none => .largerMemory
-  let base := sizes.filter (fun t => minUsable ≤ t ∧ t ≤ ceiling)
+  let base := sizes.filter (fun t => lowest ≤ t ∧ t ≤ ceiling)
+  -- `{min_usable} if 0 < min_usable <= ceiling` (#180): the floor itself, when it is not a size.
+  let base := if withFloor && decide (0 < minUsable ∧ minUsable ≤ ceiling)
+    then insertSorted minUsable base else base
   let offered := match i.served with
     | some (n + 1) => insertSorted (n + 1) base
     | _ => base
   offered.map fun t =>
     { tokens := t
-      note := if t < minUsable then .belowMinimum else if t < comfortable / 2 then .minimum
+      note := if t < minUsable then .belowMinimum else if t < lowest then .belowDefault
+        else if t < comfortable / 2 then .minimum
         else if t < comfortable then .tight else if t = comfortable then .room else larger
       current := i.served == some t
       recommended := t == max minUsable (min comfortable ceiling) }
@@ -553,9 +558,9 @@ def windowChoicesBefore (i : MInfo) (minUsable : Nat) (comfortable : Nat := comf
       recommended := t == max minUsable (min comfortable ceiling) }
 
 @[py_mirror "logic.inference.context_advice.window_choices"]
-def windowChoices (i : MInfo) (minUsable : Nat) (comfortable : Nat := comfortableTokens) :
-    List Choice :=
-  windowChoicesFrom powersOfTwo i minUsable comfortable
+def windowChoices (i : MInfo) (minUsable : Nat) (comfortable : Nat := comfortableTokens)
+    (lowest : Option Nat := none) : List Choice :=
+  windowChoicesFrom powersOfTwo i minUsable comfortable (lowest.getD minUsable) true
 
 /-- `window_choices` before #30: only the six presets (with #122's notes). -/
 def windowChoicesPresets (i : MInfo) (minUsable : Nat) (comfortable : Nat := comfortableTokens) :
@@ -572,49 +577,134 @@ theorem mem_insertSorted (x y : Nat) : ∀ l : List Nat, x ∈ insertSorted y l 
       · rename_i h; subst h; simp
       · simp only [List.mem_cons, mem_insertSorted x y zs]; exact or_left_comm
 
-theorem windowChoicesFrom_tokens (sizes : List Nat) (i : MInfo) (m c t : Nat) :
-    t ∈ (windowChoicesFrom sizes i m c).map (·.tokens) ↔
-      (t ∈ sizes ∧ m ≤ t ∧ t ≤ orNat i.maximum unknownMaximumCap) ∨
+theorem windowChoicesFrom_tokens (sizes : List Nat) (i : MInfo) (m c lo t : Nat) (wf : Bool) :
+    t ∈ (windowChoicesFrom sizes i m c lo wf).map (·.tokens) ↔
+      (t ∈ sizes ∧ lo ≤ t ∧ t ≤ orNat i.maximum unknownMaximumCap) ∨
+      (wf = true ∧ t = m ∧ 0 < m ∧ m ≤ orNat i.maximum unknownMaximumCap) ∨
       (i.served = some t ∧ 0 < t) := by
+  have hbase : ∀ t, t ∈ (if wf && decide (0 < m ∧ m ≤ orNat i.maximum unknownMaximumCap)
+      then insertSorted m (sizes.filter (fun t => lo ≤ t ∧ t ≤ orNat i.maximum unknownMaximumCap))
+      else sizes.filter (fun t => lo ≤ t ∧ t ≤ orNat i.maximum unknownMaximumCap)) ↔
+      (t ∈ sizes ∧ lo ≤ t ∧ t ≤ orNat i.maximum unknownMaximumCap) ∨
+      (wf = true ∧ t = m ∧ 0 < m ∧ m ≤ orNat i.maximum unknownMaximumCap) := by
+    intro t
+    split
+    · rename_i hw
+      simp only [Bool.and_eq_true, decide_eq_true_eq] at hw
+      rw [mem_insertSorted]; simp only [List.mem_filter, decide_eq_true_eq]
+      constructor
+      · rintro (h | h)
+        · exact Or.inr ⟨hw.1, h, hw.2⟩
+        · exact Or.inl h
+      · rintro (h | ⟨_, h, _⟩)
+        · exact Or.inr h
+        · exact Or.inl h
+    · rename_i hw
+      simp only [List.mem_filter, decide_eq_true_eq]
+      constructor
+      · exact Or.inl
+      · rintro (h | ⟨h1, h2, h3⟩)
+        · exact h
+        · exfalso; apply hw; subst h1; simp [h3]
   unfold windowChoicesFrom
   simp only [List.map_map]
   cases hs : i.served with
-  | none => simp [List.mem_filter]
+  | none => simp only [List.mem_map, Function.comp_def, exists_eq_right]; rw [hbase]; simp
   | some n =>
     cases n with
-    | zero => simp [List.mem_filter]; intro h1 h2; omega
-    | succ n =>
-      simp only [List.mem_map, Function.comp_def, exists_eq_right, mem_insertSorted,
-        List.mem_filter, decide_eq_true_eq, Option.some.injEq]
+    | zero =>
+      simp only [List.mem_map, Function.comp_def, exists_eq_right]; rw [hbase]
       constructor
       · rintro (h | h)
-        · exact Or.inr ⟨h.symm, by omega⟩
         · exact Or.inl h
-      · rintro (h | ⟨h, _⟩)
+        · exact Or.inr (Or.inl h)
+      · rintro (h | h | ⟨h1, h2⟩)
+        · exact Or.inl h
         · exact Or.inr h
+        · simp at h1; omega
+    | succ n =>
+      simp only [List.mem_map, Function.comp_def, exists_eq_right, mem_insertSorted,
+        Option.some.injEq]
+      rw [hbase]
+      constructor
+      · rintro (h | h)
+        · exact Or.inr (Or.inr ⟨h.symm, by omega⟩)
+        · rcases h with h | h
+          · exact Or.inl h
+          · exact Or.inr (Or.inl h)
+      · rintro (h | h | ⟨h, _⟩)
+        · exact Or.inr (Or.inl h)
+        · exact Or.inr (Or.inr h)
         · exact Or.inl h.symm
 
-/-- DR-035.c11: `window_choices()` offers "the powers of two from AutoSE's minimum to the model's
-maximum". For a model with a published maximum, every power of two from the minimum to the
-maximum is offered, and everything offered is such a power or the window in use (#30). -/
-@[dr_claim "DR-035.c11"]
-theorem choices_are_the_powers_of_two (i : MInfo) (m M t : Nat) (hM : i.maximum = some (M + 1))
-    (ht : t < 2 ^ 64) :
+theorem mem_powersOfTwo (t : Nat) (ht : t < 2 ^ 64) : t ∈ powersOfTwo ↔ ∃ k, t = 2 ^ k := by
+  simp only [powersOfTwo, List.mem_map, List.mem_range]
+  constructor
+  · rintro ⟨k, _, rfl⟩; exact ⟨k, rfl⟩
+  · rintro ⟨k, rfl⟩
+    refine ⟨k, ?_, rfl⟩
+    exact Classical.byContradiction fun hk => by
+      have : 2 ^ 64 ≤ 2 ^ k := Nat.pow_le_pow_right (by omega) (by omega)
+      omega
+
+/-- DR-035, amended for #180: `window_choices()` offers "every power of two from the floor up to
+the model's maximum, plus the floor itself when it is not one" — and the window in use. For a
+model with a published maximum, exactly those. -/
+@[dr_claim "DR-035.c16"]
+theorem choices_are_the_powers_of_two_and_the_floor (i : MInfo) (m M t : Nat)
+    (hM : i.maximum = some (M + 1)) (ht : t < 2 ^ 64) :
     t ∈ (windowChoices i m).map (·.tokens) ↔
-      ((∃ k, t = 2 ^ k) ∧ m ≤ t ∧ t ≤ M + 1) ∨ (i.served = some t ∧ 0 < t) := by
+      ((∃ k, t = 2 ^ k) ∧ m ≤ t ∧ t ≤ M + 1) ∨ (t = m ∧ 0 < m ∧ m ≤ M + 1) ∨
+        (i.served = some t ∧ 0 < t) := by
   unfold windowChoices
   rw [windowChoicesFrom_tokens]
-  simp only [hM, orNat]
-  have hp : t ∈ powersOfTwo ↔ ∃ k, t = 2 ^ k := by
-    simp only [powersOfTwo, List.mem_map, List.mem_range]
-    constructor
-    · rintro ⟨k, _, rfl⟩; exact ⟨k, rfl⟩
-    · rintro ⟨k, rfl⟩
-      refine ⟨k, ?_, rfl⟩
-      exact Classical.byContradiction fun hk => by
-        have : 2 ^ 64 ≤ 2 ^ k := Nat.pow_le_pow_right (by omega) (by omega)
-        omega
-  rw [hp]
+  simp only [hM, orNat, Option.getD_none, true_and]
+  rw [mem_powersOfTwo t ht]
+
+/-- DR-035.c11: `window_choices()` offers "the powers of two from AutoSE's minimum to the model's
+maximum": for a model with a published maximum, every power of two from the floor to the maximum
+is offered (#30); since #180 the floor itself is offered too when it is not one (c16). -/
+@[dr_claim "DR-035.c11"]
+theorem choices_are_the_powers_of_two (i : MInfo) (m M k : Nat) (hM : i.maximum = some (M + 1))
+    (hk : k < 64) (h1 : m ≤ 2 ^ k) (h2 : 2 ^ k ≤ M + 1) :
+    2 ^ k ∈ (windowChoices i m).map (·.tokens) := by
+  have : 2 ^ k < 2 ^ 64 := Nat.pow_lt_pow_right (by omega) hk
+  exact (choices_are_the_powers_of_two_and_the_floor i m M (2 ^ k) hM this).mpr
+    (Or.inl ⟨⟨k, rfl⟩, h1, h2⟩)
+
+/-- DR-035, amended for #180: with the floor off (0), the choices start at AutoSE's default
+minimum (`lowest`, 8,192, `MIN_USABLE_CONTEXT_TOKENS`): every one offered is a power of two from
+there, or the window in use. None is noted as below the minimum (too small to work in); a window
+below 8,192 (only the window in use can be) is noted as below the default minimum instead.
+DR-035.c17 is proved over the panel's call in `Facts.floor_off_panel`. -/
+theorem floor_off_choices (i : MInfo) (M t : Nat) (hM : i.maximum = some (M + 1))
+    (ht : t < 2 ^ 64) :
+    (t ∈ (windowChoices i 0 comfortableTokens (some 8192)).map (·.tokens) ↔
+      ((∃ k, t = 2 ^ k) ∧ 8192 ≤ t ∧ t ≤ M + 1) ∨ (i.served = some t ∧ 0 < t)) ∧
+    ∀ c ∈ windowChoices i 0 comfortableTokens (some 8192),
+      c.note ≠ .belowMinimum ∧ (c.note = .belowDefault ↔ c.tokens < 8192) := by
+  refine ⟨?_, fun c hc => ?_⟩
+  · unfold windowChoices
+    rw [windowChoicesFrom_tokens]
+    simp only [hM, orNat, Option.getD_some, Nat.lt_irrefl, false_and, and_false, false_or]
+    rw [mem_powersOfTwo t ht]
+  · simp only [windowChoices, windowChoicesFrom, List.mem_map] at hc
+    obtain ⟨t, _, rfl⟩ := hc
+    have h0 : ¬ t < 0 := Nat.not_lt_zero t
+    dsimp only
+    rw [if_neg h0, Option.getD_some]
+    by_cases h1 : t < 8192
+    · rw [if_pos h1]; simp [h1]
+    · rw [if_neg h1]
+      have hk : comfortableTokens / 2 < comfortableTokens := by decide
+      split <;> (try split) <;> (try split) <;> (try split) <;> (try split) <;> simp [h1]
+
+/-- The #180 floor-choice case: with the floor at 50,000 on a model served at 32,768 of 131,072,
+the floor is offered and suggested. -/
+example :
+    ((windowChoices { served := some 32768, measured := true, maximum := some 131072 } 50000).map
+        fun c => (c.tokens, c.recommended)) =
+      [(32768, false), (50000, true), (65536, false), (131072, false)] := by decide +kernel
 
 /-- The same model as the finding below: 524,288 is now offered. -/
 example :

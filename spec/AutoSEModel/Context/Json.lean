@@ -58,7 +58,7 @@ def levelName : Advice.Level → String
   | .ok => "ok" | .info => "info" | .warning => "warning" | .blocking => "blocking"
 
 def noteName : Note → String
-  | .belowMinimum => "below_minimum" | .minimum => "minimum" | .tight => "tight" | .room => "room"
+  | .belowMinimum => "below_minimum" | .belowDefault => "below_default" | .minimum => "minimum" | .tight => "tight" | .room => "room"
   | .largerSpill => "larger_spill" | .largerMayPush => "larger_may_push"
   | .largerMemory => "larger_memory"
 
@@ -119,6 +119,7 @@ def evalFn (fn : String) (j : Json) : Except String Json := do
       ("needs_attention", toJson a.needsAttention)]
   | "context_window_choices" =>
     let cs := windowChoices (← info (← j.getObjVal? "info")) (← nat j "min_usable")
+      comfortableTokens (← optNat j "lowest")
     return toJson (cs.map fun c => Json.mkObj [("tokens", toJson c.tokens),
       ("note", toJson (noteName c.note)), ("current", toJson c.current),
       ("recommended", toJson c.recommended)])
@@ -172,6 +173,7 @@ def evalFn (fn : String) (j : Json) : Except String Json := do
         [("module", toJson m), ("names", toJson ns)])),
       ("advise_calls", pairsJson Facts.adviseCalls),
       ("floor_sources", pairsJson Facts.floorSources),
+      ("window_choices_calls", toJson (Facts.windowChoicesCalls.map fun (a, b, c) => #[a, b, c])),
       ("provider_name_comparisons", pairsJson Facts.providerNameComparisons),
       ("serves_readers", toJson Facts.servesReaders),
       ("window_sites", toJson Facts.windowSites),
