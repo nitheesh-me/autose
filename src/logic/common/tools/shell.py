@@ -293,20 +293,25 @@ READ_ONLY_PROGRAMS = frozenset(
 READ_ONLY_GIT = frozenset({"log", "show", "ls-files", "grep"})
 #: `find` actions that delete, write a file, or run a program.
 _FIND_WRITES = frozenset(
-    {"-exec", "-execdir", "-ok", "-okdir", "-delete", "-fprint", "-fprint0", "-fprintf", "-fls"}
+    {"-exec", "-execdir", "-ok", "-okdir", "-delete", "-fprint", "-fprint0", "-fprintf", "-fls",
+     "-files0-from"}
 )
-#: Options, by their start, that make an allowed program write or run another one.
+#: Options, by their start, that make an allowed program write or run another
+#: one, or read its list of names or patterns from another file, which the
+#: reading check can't see.
 _OPTIONS_THAT_WRITE = {
     "git": ("--output", "--ext-diff", "--open-files-in-pager", "--exec", "--show-signature",
             "--format", "--pretty", "--oneline", "--help"),
-    "tree": ("--output",),
-    "file": ("--compile", "--uncompress", "--preserve-date"),
+    "tree": ("--output", "--fromfile"),
+    "file": ("--compile", "--uncompress", "--preserve-date", "--files-from"),
+    "grep": ("--file", "--exclude-from"),
+    "wc": ("--files0-from",),
 }
 #: Short options, by letter, that do the same: `tree -o FILE` and `-R` write
 #: files, `file -C` writes a compiled magic file, `file -z`/`-Z` may run a
 #: decompressor, `file -p` sets access times back (a write), `git grep -O`
-#: runs a pager.
-_SHORT_OPTIONS_THAT_WRITE = {"tree": "oR", "file": "CzZp", "git": "O"}
+#: runs a pager; `grep -f` and `file -f` read their list from another file.
+_SHORT_OPTIONS_THAT_WRITE = {"tree": "oR", "file": "CzZpf", "git": "O", "grep": "f"}
 #: Characters the shell gives a meaning outside quotes, other than the
 #: separators handled below: redirection, substitution, globbing, subshells.
 _UNQUOTED_REFUSED = {

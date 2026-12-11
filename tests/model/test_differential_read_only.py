@@ -14,7 +14,9 @@ from .conftest import mirrors
 _WORDS = ["ls", "cat", "grep", "git", "log", "status", "find", "-delete", "-name", "tree", "-aR",
           "-o", "file", "-C", "rg", "--pre=sh", "--outp=x", "--output", "python3", "--version",
           "-V", "make", "npm", "a.py", "x", "", "-Ovim", "--", "show", "ls-files", "pwd",
-          "--show-signature", "--show-s", "--format=%GS", "%G", "-z", "-bZ", "--uncomp"]
+          "--show-signature", "--show-s", "--format=%GS", "%G", "-z", "-bZ", "--uncomp",
+          "-f", "-rnf", "--file", "--fil", "--files-from", "--exclude-from", "--files0-from",
+          "-files0-from", "--fromfile", "wc", "-p", "--help", "--he", "--preserve"]
 _PIECES = _WORDS + [" ", "  ", "\t", "|", "||", "&&", "&", ";", "'", '"', "'a b'", '"c d"',
                     ">", "<", "$", "`", "*", "?", "[", "]", "{", "}", "(", ")", "\\", "~", "#",
                     "!", "\n", "\r", "=", "-"]

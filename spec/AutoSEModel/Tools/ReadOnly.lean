@@ -31,21 +31,25 @@ def gitSubcommands : List String := ["log", "show", "ls-files", "grep"]
 
 /-- `_FIND_WRITES`. -/
 def findWrites : List String :=
-  ["-exec", "-execdir", "-ok", "-okdir", "-delete", "-fprint", "-fprint0", "-fprintf", "-fls"]
+  ["-exec", "-execdir", "-ok", "-okdir", "-delete", "-fprint", "-fprint0", "-fprintf", "-fls",
+   "-files0-from"]
 
 /-- `_OPTIONS_THAT_WRITE`. -/
 def optionsThatWrite : String → List String
   | "git" => ["--output", "--ext-diff", "--open-files-in-pager", "--exec", "--show-signature",
               "--format", "--pretty", "--oneline", "--help"]
-  | "tree" => ["--output"]
-  | "file" => ["--compile", "--uncompress", "--preserve-date"]
+  | "tree" => ["--output", "--fromfile"]
+  | "file" => ["--compile", "--uncompress", "--preserve-date", "--files-from"]
+  | "grep" => ["--file", "--exclude-from"]
+  | "wc" => ["--files0-from"]
   | _ => []
 
 /-- `_SHORT_OPTIONS_THAT_WRITE`. -/
 def shortThatWrite : String → List Char
   | "tree" => ['o', 'R']
-  | "file" => ['C', 'z', 'Z', 'p']
+  | "file" => ['C', 'z', 'Z', 'p', 'f']
   | "git" => ['O']
+  | "grep" => ['f']
   | _ => []
 
 /-- `_UNQUOTED_REFUSED`: the reason for a character refused outside quotes. -/
@@ -520,18 +524,18 @@ theorem only_the_list_runs :
   refine ⟨rfl, rfl, fun cmd h => (runs_only_allowed true cmd h).2, fun stage why => ⟨_, rfl⟩, by decide +kernel,
     by decide +kernel⟩
 
-/-- DR-085 (amended, #59): the options the amendment lists, and only what it lists, are refused
-by name, written out or abbreviated: the tables are exactly that list, and a simple command with
-any of them is refused. Git also takes no format option and no `%`. That the list is complete for
+/-- DR-085 (amended, #59): the options the amendment lists are refused by name, written out or
+abbreviated: the tables hold every one of them, and a simple command with any of them is
+refused. Git also takes no format option and no `%`. That the list is complete for
 each program is not something Lean can say; the DR says the list is what reading the options
 found. -/
 @[dr_claim "DR-085.c34"]
 theorem writing_options_refused :
-    findWrites = ["-exec", "-execdir", "-ok", "-okdir", "-delete", "-fprint", "-fprint0",
-      "-fprintf", "-fls"] ∧
-    optionsThatWrite "tree" = ["--output"] ∧ shortThatWrite "tree" = ['o', 'R'] ∧
-    optionsThatWrite "file" = ["--compile", "--uncompress", "--preserve-date"] ∧
-    shortThatWrite "file" = ['C', 'z', 'Z', 'p'] ∧
+    ["-exec", "-execdir", "-ok", "-okdir", "-delete", "-fprint", "-fprint0", "-fprintf",
+      "-fls"].all (· ∈ findWrites) = true ∧
+    ["--output"].all (· ∈ optionsThatWrite "tree") = true ∧ shortThatWrite "tree" = ['o', 'R'] ∧
+    ["--compile", "--uncompress", "--preserve-date"].all (· ∈ optionsThatWrite "file") = true ∧
+    ['C', 'z', 'Z', 'p'].all (· ∈ shortThatWrite "file") = true ∧
     optionsThatWrite "git" = ["--output", "--ext-diff", "--open-files-in-pager", "--exec",
       "--show-signature", "--format", "--pretty", "--oneline", "--help"] ∧
     shortThatWrite "git" = ['O'] ∧
@@ -543,13 +547,32 @@ theorem writing_options_refused :
     argWrites "git" "--outp=x" = true ∧ argWrites "git" "-Ovim" = true ∧
     argWrites "git" "--he" = true ∧ argWrites "git" "--pret=short" = true ∧
     argWrites "git" "x%y" = true := by
-  refine ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, fun args a ha hw h => ?_,
+  refine ⟨by decide, by decide, rfl, by decide, by decide, rfl, rfl, fun args a ha hw h => ?_,
     fun name args a ha h1 h2 hw h => ?_, by decide +kernel, by decide +kernel, by decide +kernel,
     by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel,
     by decide +kernel⟩
   · exact (accepted_segment "find" args h).2.2.2.1 rfl a ha hw
   · have := (accepted_segment name args h).2.2.2.2 h1 h2 a ha
     rw [hw] at this; cases this
+
+/-- DR-085 (amended, #59): options that read a list of names or patterns from another file are
+refused: `grep -f`/`--file`/`--exclude-from`, `file -f`/`--files-from`, `wc --files0-from`,
+`find -files0-from` and `tree --fromfile`, abbreviations and bundles included. -/
+@[dr_claim "DR-085.c38"]
+theorem list_files_refused :
+    "-files0-from" ∈ findWrites ∧
+    ["--file", "--exclude-from"].all (· ∈ optionsThatWrite "grep") = true ∧
+    'f' ∈ shortThatWrite "grep" ∧
+    "--files-from" ∈ optionsThatWrite "file" ∧ 'f' ∈ shortThatWrite "file" ∧
+    "--files0-from" ∈ optionsThatWrite "wc" ∧ "--fromfile" ∈ optionsThatWrite "tree" ∧
+    refusal "grep -f pats a.py".toList = some "grep -f" ∧
+    refusal "grep -rnf pats .".toList = some "grep -rnf" ∧
+    refusal "grep --file=pats a.py".toList = some "grep --file=pats" ∧
+    refusal "grep --fil pats a.py".toList = some "grep --fil" ∧
+    refusal "file -f names".toList = some "file -f" ∧
+    refusal "file --files-from names".toList = some "file --files-from" ∧
+    refusal "wc --files0-from=names".toList = some "wc --files0-from=names" ∧
+    refusal "grep -rn def .".toList = none := by decide +kernel
 
 /-- DR-085 (amended, #59): with a POSIX shell, nothing the shell would redirect, substitute or
 expand outside quotes gets through, and neither does a lone `&` or an unclosed quote. The quote

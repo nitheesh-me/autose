@@ -1,10 +1,10 @@
 {
   "summary": {
-    "claims": 709,
-    "in_scope": 594,
+    "claims": 710,
+    "in_scope": 595,
     "by_status": {
       "out-of-scope": 115,
-      "proved": 566,
+      "proved": 567,
       "refuted": 5,
       "unmodelled": 23
     },
@@ -80,7 +80,7 @@
     "functions_mirrored": 261,
     "mirrors_diff_tested": 315,
     "mirrors_total": 501,
-    "lean_theorems": 566,
+    "lean_theorems": 567,
     "sorry_free": true
   },
   "by_dr": {
@@ -375,7 +375,7 @@
       "out-of-scope": 3
     },
     "DR-085": {
-      "proved": 33,
+      "proved": 34,
       "unmodelled": 2,
       "out-of-scope": 2
     }
@@ -11306,6 +11306,21 @@
       ],
       "proved_by": [
         "AutoSE.Tools.ReadOnly.windows_runs_nothing"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-085.c38",
+      "dr": "DR-085",
+      "kind": "safety",
+      "status": "proved",
+      "quote": "Options that read a list of names or patterns from another file are refused as well, because the reading check can't see that file: `grep -f`, `--file` and `--exclude-from`, `file -f` and `--files-from`, `wc --files0-from`, `find -files0-from` and `tree --fromfile`.",
+      "python": [
+        "logic.common.tools.shell._segment_refusal"
+      ],
+      "proved_by": [
+        "AutoSE.Tools.ReadOnly.list_files_refused"
       ],
       "refuted_by": [],
       "reason": ""

@@ -299,3 +299,11 @@ scope = "model"
 reason = ""
 python = ["logic.workflows.stages._reading_shell", "logic.workflows.stages._posix_shell"]
 
+[[claim]]
+id = "DR-085.c38"
+quote = "Options that read a list of names or patterns from another file are refused as well, because the reading check can't see that file: `grep -f`, `--file` and `--exclude-from`, `file -f` and `--files-from`, `wc --files0-from`, `find -files0-from` and `tree --fromfile`."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.tools.shell._segment_refusal"]
+
