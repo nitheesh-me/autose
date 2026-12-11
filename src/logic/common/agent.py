@@ -30,6 +30,7 @@ from ..inference.types import CompletionResult, ToolCall, Usage
 from ..limits import UNLIMITED, count_limit, counted, describe_limit
 from .approval import ApprovalGate, ApprovalPolicy
 from .cancel import CancelToken
+from .changes import DEFAULT_MAX_SNAPSHOT_BYTES
 from .context import ContextBudget, ContextMetrics
 from .events import Event, EventSink, NullEventSink
 from .execution import ToolExecutor, ToolResult
@@ -1199,8 +1200,10 @@ class BaseAgent:
         """What a write call's target file holds now, as a digest.
 
         `absent` for a file that does not exist, and `unreadable` when the path
-        cannot be read as a file (outside the workspace, a directory): a write
-        to such a path fails on its arguments, whatever happens to the files.
+        cannot be read as a file (outside the workspace, a directory). A file
+        past the journal's snapshot cap is not read: its size and modification
+        time stand in for its content. Only the target file is looked at, not
+        the folders above it.
         """
         path = call.arguments.get("path")
         if not isinstance(path, str):
@@ -1209,6 +1212,9 @@ class BaseAgent:
             target = self._workspace.resolve(path)
             if not target.exists():
                 return "absent"
+            stat = target.stat()
+            if stat.st_size > DEFAULT_MAX_SNAPSHOT_BYTES:
+                return f"large:{stat.st_size}:{stat.st_mtime_ns}"
             return hashlib.sha256(target.read_bytes()).hexdigest()
         except Exception:  # noqa: BLE001 - unreadable means "cannot tell"
             return "unreadable"

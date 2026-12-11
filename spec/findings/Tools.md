@@ -199,7 +199,10 @@ DR-070.c8 (`refusal_states_checked_facts`) and the new DR-070.c9
 before this fix (`onCallBefore120`). The differential test gains an `outside` step, `t.py`
 rewritten between two calls. The digest is read before the write runs, so a rewrite during the
 call is not taken for the content it failed against. The refusal still says "No file has changed
-since"; the loop checks the write's own file, the only one its outcome depends on. The record
+since"; the loop checks the write's own file. Not covered: a `write_file` that failed on a folder
+above the file (a file in its place, no write permission) that a background command then fixes;
+the file is still `absent`, so the resend is refused. A file past the journal's snapshot cap is
+compared by size and modification time instead of read. The record
 below is as found.
 
 Found while reviewing #113. Lean: `AutoSE.Tools.FailedWrite.background_change_unseen`.

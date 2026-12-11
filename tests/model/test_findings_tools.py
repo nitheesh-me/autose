@@ -293,6 +293,34 @@ def test_a_failed_write_is_not_refused_after_a_background_command_changed_its_fi
     assert (tmp_path / "t.py").read_text() == "a = 2\n"
 
 
+def test_a_file_rewritten_during_the_failing_write_is_not_taken_for_what_it_failed_against(tmp_path):
+    """DR-070.c9, fixed by nitheesh-me/autose#120 (review of the fix) — `AutoSE.Tools.FailedWrite.resend_refused_only_while_file_same`.
+
+    The file is read before the write runs. A background command that rewrites it while the
+    failing edit runs leaves it holding something else than what the edit failed against, so
+    the same edit sent again runs.
+    """
+    from logic.common.tools.editing import edit_file
+
+    (tmp_path / "t.py").write_text("a = 0\n")
+
+    def racing(*args, **kwargs):
+        out = edit_file(*args, **kwargs)
+        (tmp_path / "t.py").write_text("a = 1\n")  # a background command, mid-call
+        return out
+
+    edit = calls(tool_call("edit_file", path="t.py", edits=[{"old_str": "a = 1", "new_str": "a = 2"}]))
+    events = RecordingEventSink()
+    agent = _Stage(model=ScriptedChatModel([edit, edit, answer("done")]),
+                   tools=catalog_subset("edit_file"), workspace=Workspace.at(tmp_path),
+                   events=events, approval_gate=AutoApproveGate(authorized_by="test"),
+                   tool_overrides={"edit_file": racing})
+    agent.run("go")
+    runs = sum(1 for e in events.of_type("tool_called") if e.data.get("tool") == "edit_file")
+    assert runs == 2
+    assert (tmp_path / "t.py").read_text() == "a = 1\n"  # the racing handler wrote it back
+
+
 @pytest.mark.parametrize("command", [{"command": "echo hi", "cwd": "nope"},
                                      {"command": "cat /etc/hostname"}])
 def test_a_command_refused_by_its_own_checks_does_not_clear_the_failed_write_record(tmp_path, command):

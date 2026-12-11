@@ -550,7 +550,7 @@ def _file_digest(agent: Any, path: str) -> bytes | None:
     """A fingerprint of what *path* holds in the agent's workspace.
 
     ``None`` when it cannot be told: no path, no workspace, a path outside it,
-    or a read that failed.
+    a file past the journal's snapshot cap, or a read that failed.
     """
     workspace = getattr(agent, "workspace", None)
     if not path or workspace is None:
@@ -559,7 +559,7 @@ def _file_digest(agent: Any, path: str) -> bytes | None:
         target = workspace.resolve(path)
         if not target.exists():
             return _digest(None)
-        if not target.is_file():
+        if not target.is_file() or target.stat().st_size > DEFAULT_MAX_SNAPSHOT_BYTES:
             return None
         return _digest(target.read_bytes())
     except Exception:  # noqa: BLE001 - unreadable means "cannot tell"
