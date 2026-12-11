@@ -347,6 +347,8 @@ def test_bound_changes(model, changes, max_change, budget):
 @mirrors("logic.persistence.SessionRecord.bounded")
 @mirrors("logic.common.trace.RunTrace.without_detail")
 @mirrors("logic.common.changes.FileChange.kind")
+@mirrors("logic.common.changes.FileChange.without_content")
+@mirrors("logic.common.changes._existed")
 @SETTINGS
 # #54: an undone change past the per-file cap; undone content from what the changes left, newest
 # turn first; a newer turn's undone content never costing an older turn's change its content.

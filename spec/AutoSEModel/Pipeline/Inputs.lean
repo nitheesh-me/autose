@@ -645,13 +645,16 @@ def putBack (c : Change) (d : Disk) : Prop :=
 /-- DR-071.c2: "Reading the disk, not the journal's last write, means a file a command changed
 afterwards is shown as it now is. A file put back as it was is not shown." A restorable change
 is re-read from the disk, so its after side is the file now; a file put back as it was, past
-the snapshot cap or not, does not differ (#39); and when every file was put back there is no
-section at all. -/
+the snapshot cap or not, does not differ (#39); when every file was put back there is no
+section at all; and a change that is not restorable whose file is not known to be as it was is
+still shown. -/
 @[dr_claim "DR-071.c2"]
 theorem put_back_large_file_not_shown :
     (∀ (c : Change) (x : Nat), c.restorable = true → (asOnDisk (.file x) c).after = some x) ∧
     (∀ (c : Change) (d : Disk), putBack c d → differs (asOnDisk d c) = false) ∧
-    (∀ cs : List (Change × Disk), (∀ p ∈ cs, putBack p.1 p.2) → runChanges (some cs) = none) := by
+    (∀ cs : List (Change × Disk), (∀ p ∈ cs, putBack p.1 p.2) → runChanges (some cs) = none) ∧
+    (∀ (c : Change) (d : Disk), c.restorable = false →
+      (c.original = none ∨ diskPrint d ≠ c.original) → differs (asOnDisk d c) = true) := by
   have one : ∀ (c : Change) (d : Disk), putBack c d → differs (asOnDisk d c) = false := by
     intro c d h
     unfold putBack at h
@@ -666,7 +669,16 @@ theorem put_back_large_file_not_shown :
       | file x big => obtain ⟨hb, hx⟩ := h; subst hb; simp [differs, asOnDisk, hr, hx]
       | missing => simp [differs, asOnDisk, hr, h]
       | unreadable => exact h.elim
-  refine ⟨fun c x hc => by simp [asOnDisk, hc], one, fun cs h => ?_⟩
+  refine ⟨fun c x hc => by simp [asOnDisk, hc], one, fun cs h => ?_, fun c d hr hne => ?_⟩
+  rotate_left
+  · have ho : ∀ ap, ({ c with afterPrint := ap } : Change).original = c.original := fun _ => rfl
+    have ha : asOnDisk d c = { c with afterPrint := diskPrint d } := by simp [asOnDisk, hr]
+    rw [ha]; unfold differs; simp only [ho]
+    rcases hne with h | h
+    · simp [hr, h]
+    · simp only [hr, Bool.false_eq_true, ↓reduceIte]
+      have hb : (c.original == diskPrint d) = false := beq_false_of_ne (Ne.symm h)
+      simp [hb]
   simp only [runChanges]
   have : ((cs.map fun (c, d) => asOnDisk d c).filter differs) = [] := by
     rw [List.filter_eq_nil_iff]
