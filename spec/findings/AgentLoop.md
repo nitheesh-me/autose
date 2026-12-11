@@ -95,7 +95,9 @@ proves it in any state (`AutoSE.AgentLoop.out_of_room_ends_the_call`). The recor
 - **Fix** skip the no-change nudge on an empty turn (it is the DR-019 case), or record the
   no-change nudge in a DR and amend DR-019's bound.
 
-## AgentLoop-4: a stream with no terminal chunk is nudged and ends `empty_answer`
+## AgentLoop-4: a stream with no terminal chunk is nudged and ends `empty_answer`, #60 (fixed)
+
+- **Fixed** (2026-12-12, #60): DR-014 amended per Discussion #140, so the record now says what the code does. DR-014.c4 is restated and proved by `AutoSE.AgentLoop.empty_stream_is_a_silent_turn`; the old witness is kept untagged as `no_terminal_chunk_retried_before`, and the repro is an ordinary test.
 
 - **Claim** DR-014.c4: "A provider that ends a stream without a usable terminal state yields an
   empty result for that round; the loop treats it as an answered turn with no content rather than
@@ -175,7 +177,9 @@ over `openaiStreamBefore`. The repro is an ordinary test now. The record below i
 - **Fix** run `_ControlTokenFilter` in `_NativeAccumulator`; when releasing an over-long fragment,
   keep holding from its last `<|`.
 
-## AgentLoop-8: session memory keeps a whole stage artifact
+## AgentLoop-8: session memory keeps a whole stage artifact, #25 (fixed)
+
+- **Fixed** (2026-12-12, #25): DR-004 amended per Discussion #146, so the record now says what the code does. DR-004.c1 is restated and proved by `AutoSE.AgentLoop.session_records_the_answer_shown`; the old witness is kept untagged as `session_keeps_stage_artifact_before`, and the repro is an ordinary test.
 
 - **Claim** DR-004.c1: "Holds a rolling, bounded conversation history. Never sees raw tool-call
   transcripts or full per-stage artifacts."

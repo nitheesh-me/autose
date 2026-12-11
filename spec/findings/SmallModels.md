@@ -57,7 +57,9 @@ normalised path; a symbolic link before a `..` makes no difference. A path insid
 - Fix: move `repeating()` into a helper both accumulators share, and call it from
   `OllamaChatModel.stream`; or narrow DR-084's sentence to the OpenAI-compatible reader.
 
-## SmallModels-3: a `~` path into the workspace is refused, #70
+## SmallModels-3: a `~` path into the workspace is refused, #70 (fixed)
+
+- **Fixed** (2026-12-12, #70): DR-084 amended per Discussion #149, so the record now says what the code does. DR-084.c6 is restated and proved by `AutoSE.SmallModels.home_path_always_refused`; the old witness is kept untagged as `home_path_inside_refused_before`, and the repro is an ordinary test.
 
 - Claim: DR-084.c6, "… resolves those that start with `/`, `~` or `..`, or follow `cd`, and
   refuses only what lands outside the workspace."

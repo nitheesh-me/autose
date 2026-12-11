@@ -29,7 +29,7 @@ python = ["logic.common.agent.BaseAgent._stream_round", "logic.common.agent.Base
 
 [[claim]]
 id = "DR-014.c4"
-quote = 'A provider that ends a stream without a usable terminal state yields an empty result for that round; the loop treats it as an answered turn with no content rather than retrying.'
+quote = 'A provider that ends a stream without a usable terminal state yields an empty result for that round, and the stream is not re-sent. The loop treats it like any silent turn: DR-019 nudges the model, and the call ends `empty_answer` (DR-016).'
 kind = "liveness"
 scope = "model"
 reason = ""

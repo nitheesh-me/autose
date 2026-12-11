@@ -193,11 +193,18 @@ theorem issue_examples :
 
 /-! ### Refuted claims (witnesses on the model of the code as written) -/
 
-/-- DR-017: a requested stage the workflow lacks "is routed to the earliest stage that exists".
-In craft (`plan, execute`), `design` is routed to Execute, not Plan. -/
-@[dr_refutes "DR-017.c12" 3]
-theorem craft_design_goes_to_execute :
+/-- Before #3: DR-017 said a requested stage the workflow lacks "is routed to the earliest stage
+that exists". In craft (`plan, execute`), `design` is routed to Execute, not Plan. Kept as the
+record of the finding. -/
+theorem craft_design_goes_to_execute_before :
     resolveTarget (some .design) [.plan, .execute] = .execute := by decide +kernel
+
+/-- DR-017 (amended, #3): a loopback target the tier does not have is routed to Execute, or to
+the tier's first stage when it has no Execute; it never fails the runner. -/
+@[dr_claim "DR-017.c12"]
+theorem missing_stage_goes_to_execute (s : Stage) (av : List Stage) (h : s ∉ av) :
+    resolveTarget (some s) av = if Stage.execute ∈ av then .execute else av.headD .execute := by
+  simp [resolveTarget, h]
 
 /-- DR-005: downstream stages update "only the status value". `require_same_ids` compares IDs
 only, so Execute can weaken what R1 promises and the weaker text becomes canonical. -/

@@ -453,7 +453,7 @@ theorem stop_or_try_again_first (t : TurnF) (hs : t.succeeded = false) :
 /-- The part of DR-063.c3 that still holds: at most two requirement suggestions, each from a
 requirement marked Failed, or — only in a run that completed — one not finished; a stopped run
 suggests no unfinished one. Since DR-083 "not finished" leaves out `Implemented` when no check
-ran (see `implemented_never_verified_not_suggested`). -/
+ran (see `implemented_never_verified_not_suggested_before`). -/
 theorem requirement_suggestions (t : TurnF) :
     (unmetRequirements t).length ≤ 2 ∧
     (∀ r ∈ (chosen t).take 2, r.status = "Failed" ∨
@@ -478,15 +478,35 @@ theorem requirement_suggestions (t : TurnF) :
       beq_iff_eq] at hr
     exact hr.2
 
-/-- DR-063.c3: "in a run that completed, requirements it never verified" are suggested. Since the
-follow-up change for DR-083, a completed run where no check ran suggests nothing for a
-requirement left `Implemented`, although nothing verified it. -/
-@[dr_refutes "DR-063.c3" 66]
-theorem implemented_never_verified_not_suggested :
+/-- Before #66: DR-063.c3 said "in a run that completed, requirements it never verified" are
+suggested. Since the follow-up change for DR-083, a completed run where no check ran suggests
+nothing for a requirement left `Implemented`, although nothing verified it. Kept as the record of
+the finding. -/
+theorem implemented_never_verified_not_suggested_before :
     unmetRequirements { prompt := "add a date parser", answer := "Done.",
                         stopReason := "completed",
                         requirements := [⟨"R1", "Implemented", "parse dates", ""⟩] } = [] := by
   decide +kernel
+
+/-- A completed run with no check, one requirement R1 left in `status`. -/
+def completedUnchecked (status : String) : TurnF :=
+  { prompt := "add a date parser", answer := "Done.", stopReason := "completed",
+    requirements := [⟨"R1", status, "parse dates", ""⟩] }
+
+/-- DR-063 (amended, #66): at most two requirement suggestions, each from a requirement marked
+Failed or, in a run that completed, one not finished, and none unfinished after a stop
+(`requirement_suggestions`). When no check ran, `Implemented` counts as finished: a completed
+run offers "Finish R1" for a requirement left `In Progress`, not for one left `Implemented`. -/
+@[dr_claim "DR-063.c3"]
+theorem unchecked_run_suggests_unfinished (t : TurnF) :
+    ((unmetRequirements t).length ≤ 2 ∧
+      (∀ r ∈ (chosen t).take 2, r.status = "Failed" ∨
+        (t.succeeded = true ∧ (finished t).contains r.status = false)) ∧
+      (t.succeeded = false → ∀ r ∈ chosen t, r.status = "Failed")) ∧
+    unmetRequirements (completedUnchecked "Implemented") = [] ∧
+    (unmetRequirements (completedUnchecked "In Progress")).map (·.1) =
+      ["Finish R1: parse dates"] :=
+  ⟨requirement_suggestions t, implemented_never_verified_not_suggested_before, by decide +kernel⟩
 
 /-- The #56 witness before the fix, untagged: a run that completed having changed only a test
 file was offered "Run the tests" and nothing else, because the file to explain was drawn from

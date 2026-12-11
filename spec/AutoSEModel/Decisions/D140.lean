@@ -134,7 +134,7 @@ theorem row5 : ¬ old5 ∧ new5 := by unfold old5 new5 emptyStreamRun; decide +k
 
 theorem row6 : ¬ old6 ∧ new6 := by
   have hk : ∀ k, rejected {} k = .outOfOracle := fun k =>
-    (AutoSE.Pipeline.Runner.default_loopbacks_unbounded k).1
+    (AutoSE.Pipeline.Runner.default_loopbacks_unbounded_before k).1
   refine ⟨fun ⟨k, h⟩ => ?_, hk, by decide +kernel⟩
   rw [hk k] at h; rcases h with h | h <;> cases h
 

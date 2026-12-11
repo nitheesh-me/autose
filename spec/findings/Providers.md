@@ -148,7 +148,9 @@ switching), DR-078, DR-079 and DR-082 (retrying a failed request). Lean is in
 - security: no
 - Fix: pass `ProviderKey` the start-up key's source explicitly (e.g. `elsewhere=` from `load_config`, set whenever `AUTOSE_API_KEY` or a legacy entry supplied it) rather than inferring it by comparison.
 
-## Providers-103: comments in the user's `config.yaml` are kept, not lost (DR-036 is stale)
+## Providers-103: comments in the user's `config.yaml` are kept, not lost (DR-036 is stale), #60 (fixed)
+
+- **Fixed** (2026-12-12, #60): DR-036 amended per Discussion #140, so the record now says what the code does. DR-036.c14 is restated and proved by `AutoSE.Providers.Credentials.comments_kept_unless_rewritten`; the old witness is kept untagged as `comments_are_kept_before`, and the repro is an ordinary test.
 
 - Claim: DR-036.c14: "The round trip is `yaml.safe_load`/`safe_dump`, so **comments in that file are lost**. It writes only the user file, never a repository's committed `.autose/config.yaml`."
 - Code: `src/logic/user_config.py:165`. Since DR-059, `update_yaml_scalars` edits lines in place and keeps comments whenever the result parses to the expected document.

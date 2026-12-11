@@ -112,8 +112,9 @@ session is running, as it refuses a model change today.
 (`setup_for_provider`), then `logic.user_config.save_default_inference` writes
 `inference.provider`, `inference.base_url` and `inference.model` into the
 user's `config.yaml`, keeping every other key. It never writes a key; one the
-user put there by hand is left as it was. The round trip is
-`yaml.safe_load`/`safe_dump`, so **comments in that file are lost**. It writes
+user put there by hand is left as it was. The keys are edited in place
+(`update_yaml_scalars`, DR-059), so comments in that file are kept; a file the
+line editor cannot vouch for is rewritten whole, and then its comments are lost. It writes
 only the user file, never a repository's committed `.autose/config.yaml`.
 
 Configuration naming a provider without a base URL now gets that provider's
@@ -131,6 +132,8 @@ rather than inheriting the local Ollama default.
 - `POST /api/model` also accepts `provider` and `base_url`.
 - `/api/state` gains `default`; `provider` and `base_url` describe the focused
   session, and `models` lists its current provider's models.
+
+**Amended (2026-12-12, #60):** Since DR-059 the default is saved by editing the keys in place, which keeps comments. The sentence above now says so; before, it said the `safe_load`/`safe_dump` round trip lost them (Discussion #140).
 
 ## Consequences
 

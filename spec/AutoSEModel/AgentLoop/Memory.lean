@@ -369,16 +369,29 @@ def finalAnswer (artifacts : List (String × String)) (ledger : Option String) :
   let parts := ([first] ++ ledger.toList).filter (· ≠ "")
   String.ofList (trimList (String.intercalate "\n\n" parts).toList)
 
-/-- DR-004: `SessionMemory` "Never sees raw tool-call transcripts or full per-stage artifacts."
-A completed `craft` turn's answer is the Execute stage's artifact, whole, and it is what session
-memory keeps. -/
-@[dr_refutes "DR-004.c1" 25]
-theorem session_keeps_stage_artifact :
+/-- Before #25: DR-004 said `SessionMemory` "Never sees raw tool-call transcripts or full
+per-stage artifacts." A completed `craft` turn's answer is the Execute stage's artifact, whole,
+and it is what session memory keeps. Kept as the record of the finding. -/
+theorem session_keeps_stage_artifact_before :
     let art := "EXEC ARTIFACT FULL TEXT"
     let t : Turn := ⟨"q", finalAnswer [("execution_summary", art)] none, true,
       [("execution_summary", art)], []⟩
     (promote {} [] t {}).1.exchanges = [("q", art)] := by
   decide +kernel
+
+/-- DR-004 (amended, #25): session memory holds each turn's prompt and the answer the person saw,
+and nothing else of the turn: two turns that agree on prompt, answer and success are recorded
+identically, whatever artifacts or tool transcript each held. A staged turn's answer is Execute's
+summary (`_final_answer`), and that is what is recorded; another stage's artifact is not. -/
+@[dr_claim "DR-004.c1"]
+theorem session_records_the_answer_shown :
+    (∀ cfg outs (t u : Turn) s, t.prompt = u.prompt → t.answer = u.answer →
+      t.succeeded = u.succeeded → promote cfg outs t s = promote cfg outs u s) ∧
+    let art := "EXEC SUMMARY"
+    let t : Turn := ⟨"q", finalAnswer [("plan", "THE PLAN"), ("execution_summary", art)] none, true,
+      [("plan", "THE PLAN"), ("execution_summary", art)], ["read_file a.py"]⟩
+    (promote {} [] t {}).1.exchanges = [("q", art)] :=
+  ⟨fun cfg outs t u s hp ha hs => by simp [promote, hp, ha, hs], by decide +kernel⟩
 
 /-! ### `RequestMemory` -/
 

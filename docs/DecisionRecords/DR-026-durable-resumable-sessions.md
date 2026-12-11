@@ -99,6 +99,8 @@ are the ones anyone would actually undo.
 `autose --sessions` lists them and exits, and `/sessions` does the same from
 inside a running session.
 
+**Amended (2026-12-12, #17 pair 9):** DR-055 stores a bounded step trace (`trace`, the run's `RunTrace`) with each turn. That is still no raw tool transcript and no intermediate stage artifact.
+
 ## Consequences
 
 ### Positive

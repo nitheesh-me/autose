@@ -25,6 +25,8 @@ Content deltas from a round that turns out to contain tool calls are forwarded t
 
 **Amended (2026-12-08, #110):** A reply DR-039 retries, such as one stopped for repeating itself (DR-084), may already have streamed text when it is stopped. That text has reached the Adapter and cannot be taken back, so it stays on screen. The `tool_call_malformed` event follows it before any text of the next round, and the terminal prints a line there saying it was discarded (DR-039). For a streamed reply, then, "the text the user sees" above means the text not marked as discarded. When no later reply is malformed, the text streamed after the last such line comes only from the replies that followed it. A malformed reply past the three retries is not asked again: the call fails, and the failure is reported under its text instead (DR-039).
 
+**Amended (2026-12-12, #60):** An empty round is a silent turn: DR-019 nudges it within the call, and the call ends `empty_answer` (DR-016), not `answered`. The sentence above now says so; before, it said the loop treated it as an answered turn with no content (Discussion #140).
+
 **Amended (2026-12-12, #22):** A stream can drop part-way, after some of its text was shown (a dropped connection, a TLS drop: DR-078, DR-082). The provider then sends the round again, once, as a non-streaming request with the same retries as any other, because removing that would bring back failed runs on flaky networks. The re-sent request is a new answer and can say something else, so the text already shown is not the turn the loop acts on. Before the request is sent, the provider's stream yields a chunk marking the re-send (`StreamChunk.resent`); the agent loop turns it into a `stream_resent` event, and then the re-sent answer's text follows, as any streamed text does. The terminal prints a line under the cut-off text saying it was cut off and that the answer below replaces it; the dashboard puts the same line into the live answer and its activity feed, and keeps it in the run's stored steps; `--json` writes the event with the same words. A stream that drops before any text was shown is sent again with no mark, since nothing on screen needs one. Decided in Discussion #145 (option A).
 
 ## Consequences
@@ -40,7 +42,7 @@ Content deltas from a round that turns out to contain tool calls are forwarded t
 
 - Every `ChatModel` implementation must reassemble streamed tool calls correctly, which is more work than forwarding content deltas — a per-provider obligation, and a real source of subtle bugs if a provider's delta format is unusual.
 - Interim content from a round that turns out to be a tool-call round has already been emitted by the time that is known, so an Adapter that renders it must be able to supersede it.
-- A provider that ends a stream without a usable terminal state yields an empty result for that round; the loop treats it as an answered turn with no content rather than retrying.
+- A provider that ends a stream without a usable terminal state yields an empty result for that round, and the stream is not re-sent. The loop treats it like any silent turn: DR-019 nudges the model, and the call ends `empty_answer` (DR-016).
 
 ### Mitigations
 

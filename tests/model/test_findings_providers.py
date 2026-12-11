@@ -63,13 +63,13 @@ def test_empty_autose_api_key_does_not_hide_stored_key(monkeypatch, tmp_path):
     assert load_config(workspace_root=tmp_path / "ws").inference.api_key == "S" * 20
 
 
-@providers_finding(103)
-def test_default_round_trip_loses_comments(tmp_path):
-    """DR-036.c14 — `AutoSE.Providers.Credentials.comments_are_kept` (the DR is stale: DR-059)."""
+def test_saving_the_default_keeps_comments(tmp_path):
+    """DR-036.c14, fixed by nitheesh-me/autose#60 (DR amended) —
+    `AutoSE.Providers.Credentials.comments_kept_unless_rewritten`."""
     path = tmp_path / "config.yaml"
     path.write_text("# my notes\ninference:\n  provider: ollama\n")
     save_default_inference("vllm", "m", "http://h:8000/v1", path=path)
-    assert "# my notes" not in path.read_text()
+    assert path.read_text().startswith("# my notes")
 
 
 def test_turn_refusal_says_what_a_switch_says(tmp_path):
