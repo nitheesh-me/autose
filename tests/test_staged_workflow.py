@@ -705,6 +705,18 @@ def test_the_cap_is_the_number_of_send_backs(tmp_path, cap):
     assert f"rejected the work {cap + 1} time(s)" in outcome.answer
 
 
+def test_only_the_rejection_at_the_cap_ends_the_run(tmp_path):
+    """#191: the verdict that ends the run at the cap says so; the ones before it do not."""
+    failing = validate("R1", status="Failed", verdict="VERDICT: FAIL execute — nope")
+    request = _request(tmp_path, [plan("R1"), execute("R1"), failing, execute("R1"), failing])
+    StagedWorkflow(
+        CRAFT, (PLAN, EXECUTE, VALIDATE), bounds=WorkflowBounds(max_validation_iterations=1)
+    ).run(request)
+    verdicts = request.events.of_type("validation_verdict")
+    assert [v.data["ends_run"] for v in verdicts] == [False, True]
+    assert verdicts[1].message == "rejected; the send-back cap is reached"
+
+
 def test_a_pass_within_the_cap_completes(tmp_path):
     """One send-back with a cap of 1, then a pass: completed (before #8 it stopped)."""
     failing = validate("R1", status="Failed", verdict="VERDICT: FAIL execute — nope")

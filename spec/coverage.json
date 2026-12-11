@@ -1,11 +1,11 @@
 {
   "summary": {
-    "claims": 689,
-    "in_scope": 578,
+    "claims": 690,
+    "in_scope": 579,
     "by_status": {
       "out-of-scope": 111,
-      "proved": 541,
-      "refuted": 14,
+      "proved": 544,
+      "refuted": 12,
       "unmodelled": 23
     },
     "settled_pct": 96.0,
@@ -122,8 +122,8 @@
       "refuted": 2
     },
     "DR-009": {
-      "proved": 4,
-      "refuted": 2
+      "proved": 5,
+      "refuted": 1
     },
     "DR-010": {
       "proved": 2
@@ -158,8 +158,7 @@
       "proved": 13
     },
     "DR-019": {
-      "proved": 7,
-      "refuted": 1
+      "proved": 8
     },
     "DR-020": {
       "proved": 3
@@ -195,7 +194,7 @@
       "unmodelled": 1
     },
     "DR-030": {
-      "proved": 21,
+      "proved": 22,
       "unmodelled": 1,
       "out-of-scope": 6
     },
@@ -1244,20 +1243,17 @@
       "id": "DR-009.c2",
       "dr": "DR-009",
       "kind": "bound",
-      "status": "refuted",
+      "status": "proved",
       "quote": "a configurable cap on how many times the verifying stage may send work back before the runner stops the workflow itself, independent of what the verifying stage's own verdict says.",
       "python": [
         "logic.workflows.staged.WorkflowBounds.validation_iterations",
         "logic.workflows.staged.StagedWorkflow.stream",
         "logic.errors.IterationBudgetExhausted"
       ],
-      "proved_by": [],
-      "refuted_by": [
-        {
-          "decl": "AutoSE.Staged.cap_one_allows_no_loopback",
-          "issue": 8
-        }
+      "proved_by": [
+        "AutoSE.Staged.cap_counts_send_backs"
       ],
+      "refuted_by": [],
       "reason": ""
     },
     {
@@ -2221,20 +2217,17 @@
       "id": "DR-019.c4",
       "dr": "DR-019",
       "kind": "bound",
-      "status": "refuted",
+      "status": "proved",
       "quote": "This is bounded at two nudges per agent call by default. After that the call ends with its existing `empty_answer` outcome and the stage-level retry takes over as before",
       "python": [
         "logic.common.agent.BaseAgent.__init__",
         "logic.common.agent.BaseAgent._iterate",
         "logic.common.agent.BaseAgent._final_stop_reason"
       ],
-      "proved_by": [],
-      "refuted_by": [
-        {
-          "decl": "AutoSE.AgentLoop.execute_silent_nudged_five_times",
-          "issue": 21
-        }
+      "proved_by": [
+        "AutoSE.AgentLoop.silent_nudged_twice_everywhere"
       ],
+      "refuted_by": [],
       "reason": ""
     },
     {
@@ -3916,10 +3909,11 @@
       "status": "proved",
       "quote": "Two failures have the same reason when the complaint is the same once case is ignored, runs of whitespace count as one space and whitespace at either end is dropped, or when both name the same missing section.",
       "python": [
-        "logic.workflows.staged._failure_reason"
+        "logic.workflows.staged._failure_reason",
+        "logic.requirements.parse_requirements",
+        "logic.common.memory.RequestMemory.put"
       ],
       "proved_by": [
-        "AutoSE.Pipeline.Runner.same_reason_only_when",
         "AutoSE.Pipeline.Runner.same_reason_when"
       ],
       "refuted_by": [],
@@ -4025,6 +4019,23 @@
       ],
       "proved_by": [
         "AutoSE.Pipeline.Runner.round_capped_not_counted"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-030.c29",
+      "dr": "DR-030",
+      "kind": "liveness",
+      "status": "proved",
+      "quote": "What varies with the model's output in a complaint does not count: two complaints of the same kind have the same reason whatever they quote, when the kind is a malformed ledger line, a duplicate requirement ID or changed requirement IDs; two that an artifact is over the size limit have the same reason when they name the same artifact, whatever its length; and two that refuse a requirement's status have the same reason when they name the same requirement and the same allowed statuses, whatever status they quote.",
+      "python": [
+        "logic.workflows.staged._failure_reason",
+        "logic.requirements.parse_requirements",
+        "logic.common.memory.RequestMemory.put"
+      ],
+      "proved_by": [
+        "AutoSE.Pipeline.Runner.quoted_text_does_not_count"
       ],
       "refuted_by": [],
       "reason": ""

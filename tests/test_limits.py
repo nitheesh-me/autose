@@ -2139,6 +2139,20 @@ def test_what_counts_as_the_same_reason():
         "Malformed ledger line: '- R1 b'."
     )
     assert _failure_reason("Malformed ledger line: '- R1 a'.") != _failure_reason(missing)
+    assert _failure_reason("Duplicate requirement ID: R1") == _failure_reason(
+        "Duplicate requirement ID: R9")
+    changed = "The requirement IDs changed: {}. Echo back exactly the IDs you were given."
+    assert _failure_reason(changed.format("invented R7")) == _failure_reason(
+        changed.format("dropped R1; invented R8"))
+    large = "the '{}' artifact is {} characters, over the 60000 limit for one stage output."
+    assert _failure_reason(large.format("plan", 61234)) == _failure_reason(
+        large.format("plan", 70001))
+    assert _failure_reason(large.format("plan", 61234)) != _failure_reason(
+        large.format("execution_summary", 61234))
+    kinds = {_failure_reason(c) for c in (
+        "Duplicate requirement ID: R1", changed.format("invented R7"),
+        large.format("plan", 61234), "Malformed ledger line: '- R1 a'.", missing)}
+    assert len(kinds) == 5
     refused = "Requirement R1 has status '{}'; this stage may only use: Not Started."
     assert _failure_reason(refused.format("Done")) == _failure_reason(refused.format("x'; y"))
     assert _failure_reason(refused.format("Done")) != _failure_reason(

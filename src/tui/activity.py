@@ -368,6 +368,11 @@ class ActivityIndicator:
         )
 
     def _on_validation_verdict(self, event: Event) -> None:
+        # A rejection that ends the run at the send-back cap sends nothing
+        # back; the "Out of attempts" panel that follows says why, with the
+        # validator's feedback (#191).
+        if event.data.get("ends_run"):
+            return
         self._print_above(verdict_panel(dict(event.data)))
 
     def _on_loopback(self, event: Event) -> None:

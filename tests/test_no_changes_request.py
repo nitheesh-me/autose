@@ -8,6 +8,7 @@ report, must not count. The text is the person's, so the check must stay linear 
 
 from __future__ import annotations
 
+import re
 import time
 
 import pytest
@@ -107,21 +108,33 @@ ADVERSARIAL = ["do not make any ", "don't change the code ", "no ", " ", "a-", "
                "do  not  make  no  "]
 
 
-def _seconds(text: str) -> float:
-    best = float("inf")
-    for _ in range(2):
+#: A fixed linear pass over the same text: a regex scan of every word and mark. Timed beside
+#: the check, so a slow or busy machine slows both alike.
+_REFERENCE = re.compile(r"\w+|\S")
+
+
+def _timings(text: str) -> tuple[float, float]:
+    """Best of three for the check and for the reference pass, measured in turn."""
+    check = reference = float("inf")
+    for _ in range(3):
         started = time.perf_counter()
         asks_for_no_changes(text)
-        best = min(best, time.perf_counter() - started)
-    return best
+        check = min(check, time.perf_counter() - started)
+        started = time.perf_counter()
+        _REFERENCE.findall(text)
+        reference = min(reference, time.perf_counter() - started)
+    return check, reference
 
 
 @pytest.mark.parametrize("unit", ADVERSARIAL)
 def test_the_check_is_linear_in_the_request(unit):
-    """The prompt is the person's text: eight times as long takes about eight times as long
-    (a quadratic check would take 64 times), and 1,600,000 characters a few seconds at most."""
+    """The prompt is the person's text. Eight times as long, the check slows down about as much
+    as a linear regex pass over the same text does; a quadratic check would slow down eight
+    times more than that. The margin of four absorbs noise, and load slows both alike."""
     small = unit * (200_000 // len(unit))
     large = unit * (1_600_000 // len(unit))
-    took = _seconds(large)
-    assert took < 4.0
-    assert took < 32 * max(_seconds(small), 1e-2)
+    check_small, reference_small = _timings(small)
+    check_large, reference_large = _timings(large)
+    growth = check_large / max(check_small, 1e-6)
+    reference_growth = reference_large / max(reference_small, 1e-6)
+    assert growth < 4 * reference_growth, (growth, reference_growth)

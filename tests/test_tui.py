@@ -1132,6 +1132,28 @@ def test_the_activity_sink_renders_a_whole_staged_run():
     assert "↻ back to execute" in output
 
 
+def test_a_rejection_that_ends_the_run_at_the_cap_is_not_shown_as_sent_back():
+    """#191: at the cap nothing is sent back, so no "sent back" panel; one within the cap
+    still has it."""
+    console = _console()
+    indicator = ActivityIndicator(console)
+    indicator.start()
+    indicator.emit(Event("validation_verdict", "", {
+        "passed": False, "overridden": False, "target": "execute", "unmet": ["R1"],
+        "feedback": "the docstring is empty", "ends_run": True}))
+    indicator.stop()
+    assert "sent back" not in console.file.getvalue()
+
+    console = _console()
+    indicator = ActivityIndicator(console)
+    indicator.start()
+    indicator.emit(Event("validation_verdict", "", {
+        "passed": False, "overridden": False, "target": "execute", "unmet": ["R1"],
+        "feedback": "the docstring is empty", "ends_run": False}))
+    indicator.stop()
+    assert "sent back" in console.file.getvalue()
+
+
 def test_a_nudge_is_shown_rather_than_a_silent_hang():
     """DR-019: the model going quiet must be visible, not indistinguishable
     from a hang."""

@@ -258,6 +258,12 @@ COMPLAINTS = st.one_of(
         "use: Done'; this stage may only use: Not Started.", "Requirement R1 has status 'Done'",
         "Requirement  has status 'a'; this stage may only use: b", "Requirement R1 has status ;"
         " this stage may only use: ",
+        "Duplicate requirement ID: R9", "duplicate requirement id:", "The requirement IDs changed: "
+        "dropped R1; invented R8. Echo back exactly the IDs you were given.",
+        "the 'plan' artifact is 61234 characters, over the 60000 limit for one stage output.",
+        "the 'plan' artifact is  characters, over the 1 limit", "the '' artifact is 1 characters, "
+        "over the 2 limit", "the 'a'b' artifact is 12 characters, over the",
+        "the 'plan' artifact is 12x characters, over the 1 limit",
     ]),
     st.builds(
         lambda req, status, allowed: (f"Requirement {req} has status '{status}'; this stage may "
@@ -269,6 +275,10 @@ COMPLAINTS = st.one_of(
     ),
     st.builds(lambda line: f"Malformed ledger line: {line!r}. Expected '- R1 [Status] — description'.",
               st.text(alphabet=st.sampled_from(list("- R1ab'\"")), max_size=12)),
+    st.builds(lambda name, n: f"the '{name}' artifact is {n} characters, over the 60000 limit.",
+              st.sampled_from(["plan", "execution_summary", "a'b", ""]), st.integers(0, 10**6)),
+    st.builds(lambda ids: f"The requirement IDs changed: {ids}. Echo back exactly the IDs.",
+              st.text(alphabet=st.sampled_from(list("dropedinvt R1,;")), max_size=20)),
     st.text(alphabet=st.sampled_from(list("Missing the'#RQUIEMNTS sectoa_-.:1\t\n\r\x0b\x1d")),
             max_size=40),
 )

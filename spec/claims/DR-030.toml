@@ -169,7 +169,7 @@ quote = "Two failures have the same reason when the complaint is the same once c
 kind = "safety"
 scope = "model"
 reason = ""
-python = ["logic.workflows.staged._failure_reason"]
+python = ["logic.workflows.staged._failure_reason", "logic.requirements.parse_requirements", "logic.common.memory.RequestMemory.put"]
 
 [[claim]]
 id = "DR-030.c22"
@@ -229,8 +229,8 @@ python = ["logic.workflows.staged.StagedWorkflow._run_stage"]
 
 [[claim]]
 id = "DR-030.c29"
-quote = "The model's own text that a complaint quotes does not count: two complaints that a ledger line is malformed have the same reason whatever line they quote, and two that refuse a requirement's status have the same reason when they name the same requirement and the same allowed statuses, whatever status they quote."
+quote = "What varies with the model's output in a complaint does not count: two complaints of the same kind have the same reason whatever they quote, when the kind is a malformed ledger line, a duplicate requirement ID or changed requirement IDs; two that an artifact is over the size limit have the same reason when they name the same artifact, whatever its length; and two that refuse a requirement's status have the same reason when they name the same requirement and the same allowed statuses, whatever status they quote."
 kind = "liveness"
 scope = "model"
 reason = ""
-python = ["logic.workflows.staged._failure_reason"]
+python = ["logic.workflows.staged._failure_reason", "logic.requirements.parse_requirements", "logic.common.memory.RequestMemory.put"]

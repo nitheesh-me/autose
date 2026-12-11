@@ -539,8 +539,32 @@ def missingSection (t : Str) : Option Str :=
     then some sec else none
   else none
 
-/-- `_MALFORMED_LINE`. -/
-def malformedPre : Str := "malformed ledger line:".toList
+/-- `_FOLDED_KINDS`: complaints whose rest is the model's output, each one reason. -/
+def foldedKinds : List (Str × Str) :=
+  [("malformed ledger line:".toList, "malformed:".toList),
+   ("duplicate requirement id:".toList, "duplicate:".toList),
+   ("the requirement ids changed:".toList, "ids-changed:".toList)]
+
+/-- The reason of the first kind in `foldedKinds` the folded complaint starts with. -/
+def foldedKind (t : Str) : Option Str :=
+  (foldedKinds.find? (fun p => p.1.isPrefixOf t)).map (·.2)
+
+/-- `_TOO_LARGE.match(text)`, the artifact's name:
+`\Athe '([^']+)' artifact is \d+ characters, over the `. -/
+def tooLarge (t : Str) : Option Str :=
+  let pre := "the '".toList
+  if pre.isPrefixOf t then
+    let r := t.drop pre.length
+    let name := r.takeWhile (· != '\'')
+    let rest := r.dropWhile (· != '\'')
+    let mid := "' artifact is ".toList
+    if !name.isEmpty && mid.isPrefixOf rest then
+      let r2 := rest.drop mid.length
+      if !(r2.takeWhile Char.isDigit).isEmpty &&
+          " characters, over the ".toList.isPrefixOf (r2.dropWhile Char.isDigit)
+      then some name else none
+    else none
+  else none
 
 /-- What follows the last occurrence of `m` in a list (`.*m(.*)\Z`), if `m` occurs. -/
 def afterLast (m : Str) : Str → Option Str
@@ -573,10 +597,15 @@ def failureReason (s : Str) : Str :=
   match missingSection t with
   | some sec => "missing:".toList ++ sec
   | none =>
-    if malformedPre.isPrefixOf t then "malformed:".toList
-    else match refusedStatus t with
-      | some (i, a) => "status:".toList ++ i ++ ' ' :: a
-      | none => "text:".toList ++ t
+    match foldedKind t with
+    | some k => k
+    | none =>
+      match tooLarge t with
+      | some n => "too-large:".toList ++ n
+      | none =>
+        match refusedStatus t with
+        | some (i, a) => "status:".toList ++ i ++ ' ' :: a
+        | none => "text:".toList ++ t
 
 /-- `_failure_reason` before #161, untagged: the model's quoted text counted. -/
 def failureReasonBefore (s : Str) : Str :=
@@ -609,22 +638,37 @@ theorem same_reason_only_when_before (s t : Str)
   cases hs : missingSection (fold s) <;> cases ht : missingSection (fold t) <;>
     rw [hs, ht] at h <;> simp_all
 
-/-- DR-030 as amended (#161): "The model's own text that a complaint quotes does not count: two
-complaints that a ledger line is malformed have the same reason whatever line they quote, and two
-that refuse a requirement's status have the same reason when they name the same requirement and
-the same allowed statuses, whatever status they quote." Stated for any two complaints, and on
-the complaints `parse_requirements` writes; a malformed line, a missing section and a refused
-status stay three different reasons. -/
+/-- DR-030 as amended (#161): "What varies with the model's output in a complaint does not count:
+two complaints of the same kind have the same reason whatever they quote, when the kind is a
+malformed ledger line, a duplicate requirement ID or changed requirement IDs; two that an
+artifact is over the size limit have the same reason when they name the same artifact, whatever
+its length; and two that refuse a requirement's status have the same reason when they name the
+same requirement and the same allowed statuses, whatever status they quote." Stated for any two
+complaints, and on the complaints AutoSE writes; the kinds stay different reasons. -/
 @[dr_claim "DR-030.c29"]
 theorem quoted_text_does_not_count :
-    (∀ s t : Str, missingSection (fold s) = none → missingSection (fold t) = none →
-      malformedPre.isPrefixOf (fold s) = true → malformedPre.isPrefixOf (fold t) = true →
+    (∀ (s t : Str) (k : Str), missingSection (fold s) = none → missingSection (fold t) = none →
+      foldedKind (fold s) = some k → foldedKind (fold t) = some k →
+      failureReason s = failureReason t) ∧
+    (∀ (s t : Str) (n : Str), missingSection (fold s) = none →
+      missingSection (fold t) = none → foldedKind (fold s) = none → foldedKind (fold t) = none →
+      tooLarge (fold s) = some n → tooLarge (fold t) = some n →
       failureReason s = failureReason t) ∧
     (∀ (s t : Str) (p : Str × Str), missingSection (fold s) = none →
-      missingSection (fold t) = none → malformedPre.isPrefixOf (fold s) = false →
-      malformedPre.isPrefixOf (fold t) = false →
+      missingSection (fold t) = none → foldedKind (fold s) = none → foldedKind (fold t) = none →
+      tooLarge (fold s) = none → tooLarge (fold t) = none →
       refusedStatus (fold s) = some p → refusedStatus (fold t) = some p →
       failureReason s = failureReason t) ∧
+    (failureReason ("Duplicate requirement ID: R1".toList) =
+      failureReason ("Duplicate requirement ID: R9".toList) ∧
+     failureReason ("The requirement IDs changed: invented R7. Echo back".toList) =
+      failureReason ("The requirement IDs changed: dropped R1; invented R8. Echo back".toList) ∧
+     failureReason ("the 'plan' artifact is 61234 characters, over the 60000 limit".toList) =
+      failureReason ("the 'plan' artifact is 70001 characters, over the 60000 limit".toList) ∧
+     failureReason ("the 'plan' artifact is 61234 characters, over the 60000 limit".toList) ≠
+      failureReason ("the 'execution_summary' artifact is 61234 characters, over the 60000 limit".toList) ∧
+     failureReason ("Duplicate requirement ID: R1".toList) ≠
+      failureReason ("The requirement IDs changed: invented R7".toList)) ∧
     (failureReason ("Malformed ledger line: '- R1 a'. Expected '- R1 [Status] — description'.".toList) =
       failureReason ("Malformed ledger line: '- R1 b'. Expected '- R1 [Status] — description'.".toList) ∧
      failureReason ("Requirement R1 has status 'Done'; this stage may only use: Not Started.".toList) =
@@ -635,9 +679,11 @@ theorem quoted_text_does_not_count :
       failureReason ("Missing the '## REQUIREMENTS STATUS' section.".toList) ∧
      failureReason ("Malformed ledger line: '- R1 a'.".toList) ≠
       failureReason ("Requirement R1 has status 'Done'; this stage may only use: Not Started.".toList)) := by
-  refine ⟨fun s t hs ht ms mt => ?_, fun s t p hs ht ms mt rs rt => ?_, by decide +kernel⟩
-  · simp [failureReason, hs, ht, ms, mt]
-  · simp [failureReason, hs, ht, ms, mt, rs, rt]
+  refine ⟨fun s t k hs ht ks kt => ?_, fun s t n hs ht ks kt ls lt => ?_,
+    fun s t p hs ht ks kt ls lt rs rt => ?_, by decide +kernel, by decide +kernel⟩
+  · simp [failureReason, hs, ht, ks, kt]
+  · simp [failureReason, hs, ht, ks, kt, ls, lt]
+  · simp [failureReason, hs, ht, ks, kt, ls, lt, rs, rt]
 
 /-- The complaints `parse_requirements` writes, folded: case and spacing do not change the
 reason, the missing ledger is one reason whatever follows it, and a different malformed line
