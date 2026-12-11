@@ -197,21 +197,29 @@ def _undecodable(text: str) -> str:
     """Say where JSON text sent as `edits` stops parsing (DR-085).
 
     The 4B's JSON breaks on a quote or backslash inside a long regex; told
-    only "must be an array", it resent the same text.
+    only "must be an array", it resent the same text. Text whose array is
+    whole but has more after it is told where that starts (#73).
     """
+    doc = text.strip()
     try:
-        json.JSONDecoder().raw_decode(text.strip())
+        _, end = json.JSONDecoder().raw_decode(doc)
     except ValueError as err:
         pos = getattr(err, "pos", 0) or 0
-        doc = text.strip()
         where = f" ({getattr(err, 'msg', err)} at character {pos}, right after {doc[max(0, pos - 40) : pos]!r})"
+        hint = "A quote or backslash inside a string is probably not escaped."
     else:
-        where = ""
+        if end < len(doc):
+            start = len(doc) - len(doc[end:].lstrip())
+            where = f" (at character {start}, after the JSON, comes {doc[start : start + 40]!r})"
+            hint = "Leave out what comes after the JSON."
+        else:
+            where = ""
+            hint = "A quote or backslash inside a string is probably not escaped."
     return (
         "Error: 'edits' was sent as text, and that text is not a JSON array of "
-        f"{{old_str, new_str}} objects{where}. A quote or backslash inside a string "
-        "is probably not escaped. Send 'edits' itself as an array, not a string "
-        "holding one; a long replacement is easier as several smaller edits."
+        f"{{old_str, new_str}} objects{where}. {hint} Send 'edits' itself as an "
+        "array, not a string holding one; a long replacement is easier as several "
+        "smaller edits."
     )
 
 
