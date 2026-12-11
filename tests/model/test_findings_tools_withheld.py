@@ -17,14 +17,15 @@ REPORTS = {901: "GHSA-x638-jpj2-3m7x", 902: "GHSA-29vr-ww96-qrqg", 903: "GHSA-p6
            904: "GHSA-xh7p-7qm4-2rm3"}
 
 
-@pytest.mark.xfail(strict=True, reason="Tools-901, GHSA-x638-jpj2-3m7x")
 @pytest.mark.parametrize("command", [
     "perl -pi -e 's/1/2/' agent.py",
     "sed --in-place 's/1/2/' agent.py",
     "ls\nperl -pi -e 's/1/2/' agent.py",
 ])
 def test_plan_refuses_a_command_that_writes(tmp_path, command):
-    """DR-085.c29 — `AutoSE.Tools.SlipsWitness.plan_writes_through_the_shell`."""
+    """DR-085.c29, fixed by nitheesh-me/autose#196 (Plan and Design run only an allowlist) —
+    `AutoSE.Tools.SlipsWitness.plan_writes_through_the_shell` still holds of `changes_files`,
+    but `read_only_refusal` now refuses each of these first."""
     from logic.common.processes import ProcessManager
     from logic.common.tools.shell import run_command
     from logic.workflows.stages import _reading_shell
