@@ -78,7 +78,7 @@ from .persistence import (
     TurnRecord,
     new_session_id,
 )
-from .prompt_overrides import PromptOverrides
+from .prompt_overrides import PromptOverrides, format_prompt, resolve_prompt
 from .saved_allowances import AllowanceFile
 from .tiers import SPARK, TIER_SPECS, normalise_tier, ratchet
 from .tuning import Tuning
@@ -1794,8 +1794,10 @@ class Session:
         summary already held along with the exchange, and say nothing.
         """
         history = "\n\n".join(part for part in (existing_summary, exchange) if part)
+        # Named, so a `prompts:` entry can replace it like any other (DR-021, #44).
+        template = resolve_prompt("session_summary", _SUMMARY_PROMPT, self._prompt_overrides)
         result = self._model.complete(
-            [{"role": "user", "content": _SUMMARY_PROMPT.format(history=history)}],
+            [{"role": "user", "content": format_prompt(template, history=history)}],
             max_output_tokens=_SUMMARY_MAX_TOKENS,
         )
         if not (result.content or "").strip():

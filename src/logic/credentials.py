@@ -37,6 +37,7 @@ from .user_config import atomic_write_text, read_yaml_mapping, user_config_dir
 
 __all__ = [
     "CREDENTIALS_FILENAME",
+    "checked_key",
     "CredentialStore",
     "KeyView",
     "ProviderKey",
@@ -102,6 +103,15 @@ def validate_api_key(key: str) -> str:
     return value
 
 
+def checked_key(key: str, where: str) -> str:
+    """*key* as :func:`validate_api_key` returns it, or a refusal naming *where*
+    it came from (a variable, a file), never the key itself (#156)."""
+    try:
+        return validate_api_key(key)
+    except ConfigurationError as exc:
+        raise ConfigurationError(f"{where} is not a usable API key: {exc}") from None
+
+
 class CredentialStore:
     """Load, save and delete one key per provider name."""
 
@@ -140,13 +150,24 @@ class CredentialStore:
 
     def environment(self, provider: str) -> str:
         """The key in *provider*'s conventional environment variable, if any."""
-        registered = available_providers().get(_name(provider))
-        variable = registered.api_key_env if registered is not None else ""
+        variable = _variable(provider)
         return os.environ.get(variable, "").strip() if variable else ""
 
     def resolve(self, provider: str) -> str:
-        """The key to use for *provider*: stored first, then its env variable."""
-        return self.stored(provider) or self.environment(provider)
+        """The key to use for *provider*: stored first, then its env variable.
+
+        Either is checked as a key typed into the dashboard is, since neither
+        went through :meth:`save`: a hand-edited file or a variable holding a
+        character no request header can carry is refused here, naming where
+        it came from, rather than failing every request (#156).
+        """
+        stored = self.stored(provider)
+        if stored:
+            return checked_key(stored, f"the key saved for {_name(provider)} in {self.path}")
+        environment = self.environment(provider)
+        if environment:
+            return checked_key(environment, _variable(provider))
+        return ""
 
     def view(
         self, provider: str, *, configured: str = "", configured_source: str = "config"
@@ -279,3 +300,9 @@ class ProviderKey:
 
 def _name(provider: str) -> str:
     return (provider or "").strip().lower()
+
+
+def _variable(provider: str) -> str:
+    """*provider*'s conventional key variable (``OLLAMA_API_KEY``), or ``""``."""
+    registered = available_providers().get(_name(provider))
+    return registered.api_key_env if registered is not None else ""

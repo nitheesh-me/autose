@@ -495,6 +495,9 @@ theorem adjustable_remedy_is_yaml (i : MInfo) (p : String) (mu : Nat) :
 
 /-! ### Window choices (DR-035) -/
 
+/-- `_POWERS_OF_TWO`: 2^0 … 2^63 (#30). -/
+def powersOfTwo : List Nat := (List.range 64).map (2 ^ ·)
+/-- `_PRESETS`, before #30. -/
 def presets : List Nat := [8192, 16384, 32768, 65536, 131072, 262144]
 def unknownMaximumCap : Nat := 131072
 
@@ -513,14 +516,14 @@ structure Choice where
   recommended : Bool
   deriving DecidableEq, Repr, Inhabited
 
-@[py_mirror "logic.inference.context_advice.window_choices"]
-def windowChoices (i : MInfo) (minUsable : Nat) (comfortable : Nat := comfortableTokens) :
-    List Choice :=
+/-- `window_choices`, over the window sizes it may offer. -/
+def windowChoicesFrom (sizes : List Nat) (i : MInfo) (minUsable : Nat)
+    (comfortable : Nat := comfortableTokens) : List Choice :=
   let ceiling := orNat i.maximum unknownMaximumCap
   let larger := match i.gpu with
     | some g => if onCpu (some g) then Note.largerSpill else .largerMayPush
     | none => .largerMemory
-  let base := presets.filter (fun t => minUsable ≤ t ∧ t ≤ ceiling)
+  let base := sizes.filter (fun t => minUsable ≤ t ∧ t ≤ ceiling)
   let offered := match i.served with
     | some (n + 1) => insertSorted (n + 1) base
     | _ => base
@@ -531,13 +534,81 @@ def windowChoices (i : MInfo) (minUsable : Nat) (comfortable : Nat := comfortabl
       current := i.served == some t
       recommended := t == max minUsable (min comfortable ceiling) }
 
-/-- DR-035: `window_choices()` offers "the powers of two from AutoSE's minimum to the model's
-maximum". For a model whose maximum is 2^19 (524,288) the offer stops at 262,144: the presets end
-there, so 524,288 — a power of two between the minimum and the maximum — is never offered. -/
-@[dr_refutes "DR-035.c11" 30]
-theorem choices_stop_at_262144 :
+@[py_mirror "logic.inference.context_advice.window_choices"]
+def windowChoices (i : MInfo) (minUsable : Nat) (comfortable : Nat := comfortableTokens) :
+    List Choice :=
+  windowChoicesFrom powersOfTwo i minUsable comfortable
+
+/-- `window_choices` before #30: only the six presets. -/
+def windowChoicesBefore (i : MInfo) (minUsable : Nat) (comfortable : Nat := comfortableTokens) :
+    List Choice :=
+  windowChoicesFrom presets i minUsable comfortable
+
+theorem mem_insertSorted (x y : Nat) : ∀ l : List Nat, x ∈ insertSorted y l ↔ x = y ∨ x ∈ l
+  | [] => by simp [insertSorted]
+  | z :: zs => by
+    unfold insertSorted
+    split
+    · simp
+    · split
+      · rename_i h; subst h; simp
+      · simp only [List.mem_cons, mem_insertSorted x y zs]; exact or_left_comm
+
+theorem windowChoicesFrom_tokens (sizes : List Nat) (i : MInfo) (m c t : Nat) :
+    t ∈ (windowChoicesFrom sizes i m c).map (·.tokens) ↔
+      (t ∈ sizes ∧ m ≤ t ∧ t ≤ orNat i.maximum unknownMaximumCap) ∨
+      (i.served = some t ∧ 0 < t) := by
+  unfold windowChoicesFrom
+  simp only [List.map_map]
+  cases hs : i.served with
+  | none => simp [List.mem_filter]
+  | some n =>
+    cases n with
+    | zero => simp [List.mem_filter]; intro h1 h2; omega
+    | succ n =>
+      simp only [List.mem_map, Function.comp_def, exists_eq_right, mem_insertSorted,
+        List.mem_filter, decide_eq_true_eq, Option.some.injEq]
+      constructor
+      · rintro (h | h)
+        · exact Or.inr ⟨h.symm, by omega⟩
+        · exact Or.inl h
+      · rintro (h | ⟨h, _⟩)
+        · exact Or.inr h
+        · exact Or.inl h.symm
+
+/-- DR-035.c11: `window_choices()` offers "the powers of two from AutoSE's minimum to the model's
+maximum". For a model with a published maximum, every power of two from the minimum to the
+maximum is offered, and everything offered is such a power or the window in use (#30). -/
+@[dr_claim "DR-035.c11"]
+theorem choices_are_the_powers_of_two (i : MInfo) (m M t : Nat) (hM : i.maximum = some (M + 1))
+    (ht : t < 2 ^ 64) :
+    t ∈ (windowChoices i m).map (·.tokens) ↔
+      ((∃ k, t = 2 ^ k) ∧ m ≤ t ∧ t ≤ M + 1) ∨ (i.served = some t ∧ 0 < t) := by
+  unfold windowChoices
+  rw [windowChoicesFrom_tokens]
+  simp only [hM, orNat]
+  have hp : t ∈ powersOfTwo ↔ ∃ k, t = 2 ^ k := by
+    simp only [powersOfTwo, List.mem_map, List.mem_range]
+    constructor
+    · rintro ⟨k, _, rfl⟩; exact ⟨k, rfl⟩
+    · rintro ⟨k, rfl⟩
+      refine ⟨k, ?_, rfl⟩
+      exact Classical.byContradiction fun hk => by
+        have : 2 ^ 64 ≤ 2 ^ k := Nat.pow_le_pow_right (by omega) (by omega)
+        omega
+  rw [hp]
+
+/-- The same model as the finding below: 524,288 is now offered. -/
+example :
     (windowChoices { served := some 32768, measured := true, maximum := some 524288 } 8192).map
-        (·.tokens) = [8192, 16384, 32768, 65536, 131072, 262144] ∧
+        (·.tokens) = [8192, 16384, 32768, 65536, 131072, 262144, 524288] := by decide +kernel
+
+/-- Before #30, DR-035.c11 did not hold: for a model whose maximum is 2^19 (524,288) the offer
+stopped at 262,144, where the presets end, so 524,288 was never offered. Kept as the record of
+the finding; no longer tagged. -/
+theorem choices_stop_at_262144_before :
+    (windowChoicesBefore { served := some 32768, measured := true, maximum := some 524288 }
+        8192).map (·.tokens) = [8192, 16384, 32768, 65536, 131072, 262144] ∧
     8192 ≤ 2 ^ 19 ∧ 2 ^ 19 ≤ 524288 := by decide
 
 /-! ### Which verdicts become standing warnings (DR-034) -/

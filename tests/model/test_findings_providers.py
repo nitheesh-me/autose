@@ -203,18 +203,16 @@ def test_tpm_rate_limit_is_not_an_overflow():
         pytest.fail("a tokens-per-minute rate limit was read as a context overflow")
 
 
-@providers_finding(5)
 def test_every_prompt_has_a_name():
-    """DR-021.c1 — `AutoSE.Providers.Config.summary_prompt_has_no_name`."""
+    """DR-021.c1, fixed by nitheesh-me/autose#44 — `AutoSE.Providers.Config.every_prompt_has_a_name`."""
     assert any("summar" in name for name in KNOWN_PROMPT_NAMES)
 
 
-@providers_finding(6)
 @pytest.mark.parametrize("section", [{"craft": {"max_tool_rounds": True}},
                                      {"craft": {"max_tool_rounds": 2.7}},
                                      {"classifier": {"reasoning_effort": ["low"]}}])
 def test_badly_typed_override_is_refused(section):
-    """DR-021.c6 — `AutoSE.Providers.Config.badly_typed_override_accepted`."""
+    """DR-021.c6, fixed by nitheesh-me/autose#45 — `AutoSE.Providers.Config.badly_typed_override_refused`."""
     with pytest.raises(ConfigurationError):
         Tuning.from_mapping(section)
 

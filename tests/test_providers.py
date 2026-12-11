@@ -247,6 +247,67 @@ def test_a_legacy_key_that_is_not_in_use_does_not_stop_start_up(tmp_path, monkey
     assert load_config(path, workspace_root=tmp_path).inference.api_key == "sk-test-000-env"
 
 
+_BAD = "sk-test-000\u200b-abcd"
+
+
+def test_an_ollama_api_key_that_cannot_be_used_is_refused_when_read(store, monkeypatch):
+    """Like `AUTOSE_API_KEY` (#156): `OLLAMA_API_KEY` never went through `save`, so it is
+    checked when it is read, naming the variable and never the key."""
+    monkeypatch.setenv("OLLAMA_API_KEY", _BAD)
+    with pytest.raises(ConfigurationError, match="OLLAMA_API_KEY is not a usable API key") as caught:
+        store.resolve("ollama-cloud")
+    assert "sk-test" not in str(caught.value)
+
+
+def test_a_hand_edited_key_that_cannot_be_used_is_refused_when_read(store, monkeypatch):
+    """A key written into the credentials file by hand is checked when it is read."""
+    monkeypatch.delenv("OLLAMA_API_KEY", raising=False)
+    store.path.parent.mkdir(parents=True, exist_ok=True)
+    store.path.write_text(yaml.safe_dump({"providers": {"ollama-cloud": {"api_key": _BAD}}}))
+    with pytest.raises(
+        ConfigurationError, match=r"the key saved for ollama-cloud in .* is not a usable API key"
+    ) as caught:
+        store.resolve("ollama-cloud")
+    assert "sk-test" not in str(caught.value)
+
+
+def test_a_usable_ollama_api_key_still_resolves(store, monkeypatch):
+    """The check leaves a well-formed variable as it was."""
+    monkeypatch.setenv("OLLAMA_API_KEY", " sk-test-000-env ")
+    assert store.resolve("ollama-cloud") == "sk-test-000-env"
+
+
+def test_start_up_on_ollama_cloud_with_an_unusable_ollama_api_key_is_refused(
+    tmp_path, monkeypatch
+):
+    """Start-up says which variable is wrong, instead of every request failing with
+    `UnicodeEncodeError`."""
+    monkeypatch.delenv("AUTOSE_API_KEY", raising=False)
+    monkeypatch.setenv("OLLAMA_API_KEY", _BAD)
+    path = tmp_path / "c.yaml"
+    _write_config(path, {"provider": "ollama-cloud", "model": "m"})
+    with pytest.raises(ConfigurationError, match="OLLAMA_API_KEY is not a usable API key"):
+        load_config(path, workspace_root=tmp_path)
+
+
+def test_a_switch_to_ollama_cloud_with_an_unusable_ollama_api_key_is_refused(
+    tmp_path, monkeypatch
+):
+    monkeypatch.setenv("OLLAMA_API_KEY", _BAD)
+    with pytest.raises(ConfigurationError, match="OLLAMA_API_KEY is not a usable API key"):
+        setup_for_provider(AutoSEConfig(workspace_root=tmp_path), "ollama-cloud", "m")
+
+
+def test_the_provider_list_reports_an_unusable_ollama_api_key_on_its_row(monkeypatch, store):
+    """The dashboard's list never sends the key: the row says what is wrong."""
+    monkeypatch.setenv("OLLAMA_API_KEY", _BAD)
+    sent: list = []
+    monkeypatch.setattr("logic.connections.probe_runtime", lambda *a, **k: sent.append(k))
+    rows = {row.provider: row for row in list_connections(credentials=store)}
+    assert "OLLAMA_API_KEY is not a usable API key" in rows["ollama-cloud"].error
+    assert all(call.get("api_key") != _BAD for call in sent)
+
+
 def test_a_usable_autose_api_key_is_still_used(tmp_path, monkeypatch):
     """#156 leaves an ordinary `AUTOSE_API_KEY` as it was."""
     monkeypatch.setenv("AUTOSE_API_KEY", "sk-test-000-env")

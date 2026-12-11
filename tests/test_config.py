@@ -257,3 +257,45 @@ def test_stream_and_request_extras_are_read_from_the_inference_section(tmp_path)
 
 def test_stream_defaults_to_true():
     assert InferenceSettings().stream is True
+
+
+@pytest.mark.parametrize(
+    ("section", "key", "value"),
+    [
+        ("craft", "max_tool_rounds", True),
+        ("craft", "max_tool_rounds", 2.7),
+        ("craft", "time_budget_seconds", False),
+        ("classifier", "reasoning_effort", ["low"]),
+        ("classifier", "reasoning_effort", 5),
+        ("tool_output", "max_chars", float("inf")),
+    ],
+)
+def test_a_badly_typed_tuning_value_is_refused_naming_section_and_key(section, key, value):
+    """#45: refused with `ConfigurationError`, never coerced into something else."""
+    from logic.tuning import Tuning
+
+    with pytest.raises(ConfigurationError, match=rf"'tuning\.{section}\.{key}' must be a"):
+        Tuning.from_mapping({section: {key: value}})
+
+
+@pytest.mark.parametrize(
+    ("section", "key", "value", "expected"),
+    [
+        ("craft", "max_tool_rounds", 3, 3),
+        ("craft", "max_tool_rounds", 3.0, 3),
+        ("craft", "max_tool_rounds", "12", 12),
+        ("craft", "max_tool_rounds", -1, -1),
+        ("craft", "time_budget_seconds", 90, 90.0),
+        ("craft", "time_budget_seconds", "1.5", 1.5),
+        ("classifier", "reasoning_effort", "low", "low"),
+        ("classifier", "reasoning_effort", None, ""),
+    ],
+)
+def test_a_well_typed_tuning_value_is_kept(section, key, value, expected):
+    """#45 keeps what was right: a whole float or a number written as text still converts,
+    and an empty string field (`reasoning_effort:`) is "", which turns it off."""
+    from logic.tuning import Tuning
+
+    tuning = Tuning.from_mapping({section: {key: value}})
+    got = getattr(getattr(tuning, section), key)
+    assert got == expected and type(got) is type(expected)

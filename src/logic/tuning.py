@@ -235,11 +235,41 @@ def _merged(defaults: _T, overrides: Any, label: str) -> _T:
     for key, value in overrides.items():
         current = getattr(defaults, key)
         try:
-            coerced[key] = (
-                value if isinstance(value, type(current)) else type(current)(value)
-            )
+            coerced[key] = _typed(type(current), value)
         except (TypeError, ValueError) as exc:
             raise ConfigurationError(
                 f"'{label}.{key}' must be a {type(current).__name__}, got {value!r}"
             ) from exc
     return replace(defaults, **coerced)
+
+
+def _typed(expected: type, value: Any) -> Any:
+    """*value* as a field of type *expected*, or ``TypeError``/``ValueError`` (DR-021, #45).
+
+    A number written as text (``"12"``) still converts, as it always has. What
+    is refused is what used to be coerced into something else: ``yes`` for a
+    count (``bool`` is a subclass of ``int``), ``2.7`` truncated to 2, or a
+    list sent as the text ``"['low']"``. An empty string field (YAML ``key:``)
+    is ``""``, which turns the field off, as the example config says.
+    """
+    if expected is str:
+        if value is None:
+            return ""
+        if isinstance(value, str):
+            return value
+        raise TypeError(value)
+    if isinstance(value, bool):
+        raise TypeError(value)
+    if expected is int:
+        if isinstance(value, float):
+            if not value.is_integer():
+                raise ValueError(value)
+            return int(value)
+        if not isinstance(value, (int, str)):
+            raise TypeError(value)
+        return int(value)
+    if expected is float:
+        if not isinstance(value, (int, float, str)):
+            raise TypeError(value)
+        return float(value)
+    return value if isinstance(value, expected) else expected(value)

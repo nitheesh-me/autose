@@ -29,6 +29,7 @@ KNOWN_PROMPT_NAMES: tuple[str, ...] = (
     "plan",
     "execute",
     "validate",
+    "session_summary",
 )
 
 

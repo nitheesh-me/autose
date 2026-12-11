@@ -4,8 +4,8 @@
     "in_scope": 567,
     "by_status": {
       "out-of-scope": 110,
-      "proved": 501,
-      "refuted": 43,
+      "proved": 504,
+      "refuted": 40,
       "unmodelled": 23
     },
     "settled_pct": 95.9,
@@ -76,10 +76,10 @@
       "tui.headless",
       "tui.interrupt"
     ],
-    "functions_in_modelled_modules": 627,
+    "functions_in_modelled_modules": 629,
     "functions_mirrored": 254,
     "mirrors_diff_tested": 291,
-    "mirrors_total": 479,
+    "mirrors_total": 480,
     "lean_theorems": 539,
     "sorry_free": true
   },
@@ -167,8 +167,7 @@
       "proved": 3
     },
     "DR-021": {
-      "refuted": 2,
-      "proved": 4
+      "proved": 6
     },
     "DR-022": {
       "proved": 5,
@@ -221,8 +220,8 @@
       "out-of-scope": 1
     },
     "DR-035": {
-      "proved": 11,
-      "refuted": 3
+      "proved": 12,
+      "refuted": 2
     },
     "DR-036": {
       "out-of-scope": 1,
@@ -2325,19 +2324,16 @@
       "id": "DR-021.c1",
       "dr": "DR-021",
       "kind": "architecture",
-      "status": "refuted",
+      "status": "proved",
       "quote": "Every prompt gains a name and can be replaced via a `prompts:` mapping, resolved through `logic.prompt_overrides.resolve_prompt()`.",
       "python": [
         "logic.prompt_overrides.resolve_prompt",
         "logic.config._prompt_overrides"
       ],
-      "proved_by": [],
-      "refuted_by": [
-        {
-          "decl": "AutoSE.Providers.Config.summary_prompt_has_no_name",
-          "issue": 44
-        }
+      "proved_by": [
+        "AutoSE.Providers.Config.every_prompt_has_a_name"
       ],
+      "refuted_by": [],
       "reason": ""
     },
     {
@@ -2410,19 +2406,16 @@
       "id": "DR-021.c6",
       "dr": "DR-021",
       "kind": "safety",
-      "status": "refuted",
+      "status": "proved",
       "quote": "a badly-typed override fails with a `ConfigurationError` naming the section and key",
       "python": [
         "logic.tuning._merged",
         "logic.errors.ConfigurationError"
       ],
-      "proved_by": [],
-      "refuted_by": [
-        {
-          "decl": "AutoSE.Providers.Config.badly_typed_override_accepted",
-          "issue": 45
-        }
+      "proved_by": [
+        "AutoSE.Providers.Config.badly_typed_override_refused"
       ],
+      "refuted_by": [],
       "reason": ""
     },
     {
@@ -4700,18 +4693,15 @@
       "id": "DR-035.c11",
       "dr": "DR-035",
       "kind": "bound",
-      "status": "refuted",
+      "status": "proved",
       "quote": "`window_choices()` offers the powers of two from AutoSE's minimum to the model's maximum",
       "python": [
         "logic.inference.context_advice.window_choices"
       ],
-      "proved_by": [],
-      "refuted_by": [
-        {
-          "decl": "AutoSE.Context.Advice.choices_stop_at_262144",
-          "issue": 30
-        }
+      "proved_by": [
+        "AutoSE.Context.Advice.choices_are_the_powers_of_two"
       ],
+      "refuted_by": [],
       "reason": ""
     },
     {
@@ -13101,6 +13091,11 @@
       ]
     },
     {
+      "python": "logic.credentials.checked_key",
+      "status": "untouched",
+      "lean": []
+    },
+    {
       "python": "logic.credentials.mask_key",
       "status": "mirrored+diff-tested",
       "lean": [
@@ -13868,6 +13863,11 @@
       "lean": [
         "AutoSE.Dashboard.Processes.stopAll"
       ]
+    },
+    {
+      "python": "logic.session.Session.context_floor",
+      "status": "untouched",
+      "lean": []
     },
     {
       "python": "logic.session.Session.context_limit",
@@ -15976,6 +15976,13 @@
         "AutoSE.Providers.Config.merged"
       ],
       "status": "mirrored+diff-tested"
+    },
+    {
+      "python": "logic.tuning._typed",
+      "lean": [
+        "AutoSE.Providers.Config.merged"
+      ],
+      "status": "mirrored"
     },
     {
       "python": "logic.user_config._with_updates",
