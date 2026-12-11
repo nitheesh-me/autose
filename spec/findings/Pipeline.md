@@ -241,22 +241,22 @@ that bare words and dotfiles with no extension are left out rests on the witness
 ## Pipeline-11: a Plan whose ledger never parses is retried with no pause, #130
 
 **Fixed by nitheesh-me/autose#130, as a design change to DR-030 (amended 2026-12-11).** With
-`max_format_retries` unset, `_run_stage` now counts the attempts in a row that `_adopt` refused
-for the same reason (`_failure_reason`: the complaint with whitespace and case folded, or, for a
-missing section, only the section's name) and fails the stage at the fifth
-(`SAME_FAILURE_LIMIT`), with a message that quotes the complaint. Every format retry after the
-first waits `FORMAT_RETRY_PAUSE_SECONDS` (1 s) on the cancel token, so a stop ends the wait at
-once. An incomplete attempt starts the count again. A configured `max_format_retries` is
-applied as before and turns the same-reason stop off. In Lean, DR-030.c18 is retired (out of
-scope, superseded) and its theorem stays untagged over the old runner
-(`malformed_ledger_loops_until_stopped_before`, over `runStageBefore`). The new claims are proved:
-c20 `same_refusal_stops_stage`, c21 `same_reason_when` (with a differential test of
+`max_format_retries` unset, `_run_stage` now counts the attempts in a row that failed for the
+same reason, and fails the stage at the fifth (`SAME_FAILURE_LIMIT`) with a message that names
+the reason. An attempt fails when `_adopt` refuses its reply (and the repair fails) or when it
+ends incomplete, as an empty turn does after the DR-019 nudges. The reason is `_failure_reason`
+of the complaint: whitespace and case folded, or, for a missing section, only the section's
+name. Every retry after the first waits `RETRY_PAUSE_SECONDS` (1 s) on the cancel token, so a
+stop ends the wait at once. A configured `max_format_retries` is applied as before and turns
+the same-reason stop off. In Lean, DR-030.c18 is retired (out of scope, superseded) and its two
+halves stay untagged over the old runner (`malformed_ledger_loops_until_stopped_before`,
+`empty_turns_loop_until_stopped_before`, over `runStageBefore`). The new claims are proved:
+c20 and c27 `same_failure_stops_stage`, c21 `same_reason_when` (with a differential test of
 `failureReason`), c22 `changing_refusals_loop_until_stopped`, c23 `pause_after_first_retry`,
 c25 `configured_cap_unchanged` (with a cap, `runStage` equals `runStageBefore`). c24 (a stop cuts
 the wait short) and c26 (the message names the reason) are out of scope for the model and covered
 by tests. Not covered: a model whose complaint keeps changing still loops until stopped, about
-one attempt a second; an attempt that ends incomplete is retried at once, as before. The record
-below is as found.
+one attempt a second. The record below is as found.
 
 Found in a dashboard run ("Retrying Plan ... ×3226"), not by the model. Lean proves the DR-030
 cost it rests on: `AutoSE.Pipeline.Runner.malformed_ledger_loops_until_stopped` (DR-030.c18).

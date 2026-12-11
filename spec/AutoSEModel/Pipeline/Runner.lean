@@ -65,8 +65,9 @@ inductive Attempt where
   | contextOverflow
   /-- The agent noticed a stop (`stop_reason == "cancelled"`). -/
   | cancelled
-  /-- `result.complete` is false. -/
-  | incomplete
+  /-- `result.complete` is false; `why` stands for `_failure_reason` of its complaint, which
+  names the `stop_reason`. -/
+  | incomplete (why : Nat := 0)
   /-- A finished output, and what `_repair_format` returned for it if `_adopt` refused it with
   a format error (`none`: the repair call raised, made tool calls, or was empty). -/
   | output (o : Output) (repair : Option Output := none)
@@ -89,9 +90,9 @@ inductive StageRes where
 def exceeded (cap : Option Nat) (n : Nat) : Bool :=
   match cap with | some c => decide (n > c) | none => false
 
-/-- What `_run_stage` compares between refused attempts: the problem `_adopt` raised and the
-folded complaint (`Output.why`). -/
-abbrev Reason := Problem × Nat
+/-- What `_run_stage` compares between failed attempts: the problem `_adopt` raised (`none` for
+an incomplete attempt) and the folded complaint (`Output.why`, `Attempt.incomplete`'s `why`). -/
+abbrev Reason := Option Problem × Nat
 
 /-- `SAME_FAILURE_LIMIT`. -/
 def sameFailureLimit : Nat := 5
@@ -106,10 +107,11 @@ def repairOf (rescope : Bool) (m : Mem) (p : Problem) (rep : Option Output) : Op
   else none
 
 /-- `for attempt in counted(bounds.stage_attempts)`, as since #130: `n` is the 1-based attempt
-number, `last` and `run` are `last_reason` and `same_in_a_row`. An incomplete attempt starts
-the count again; with no cap (`stage_attempts` is `None`), the `sameFailureLimit`-th refusal in
-a row for the same reason fails the stage. The pause before a retry is not modelled here (it is
-`formatRetryPause`); a stop during it is the next attempt's `stopBefore`. -/
+number, `last` and `run` are `last_reason` and `same_in_a_row` (`give_up_if_stuck`). An
+incomplete attempt and a refused one are both failures, each with its reason; with no cap
+(`stage_attempts` is `None`), the `sameFailureLimit`-th failure in a row for the same reason
+fails the stage. The pause before a retry is not modelled here (it is `retryPause`); a stop
+during it is the next attempt's `stopBefore`. -/
 @[py_mirror "logic.workflows.staged.StagedWorkflow._run_stage"
   "logic.workflows.staged.StagedWorkflow._repair_format"]
 def runStageFrom (cap : Option Nat) (rescope : Bool) (m : Mem) :
@@ -121,7 +123,10 @@ def runStageFrom (cap : Option Nat) (rescope : Bool) (m : Mem) :
     match a.attempt with
     | .contextOverflow => .failed
     | .cancelled => .cancelled
-    | .incomplete => runStageFrom cap rescope m none 0 (n + 1) as
+    | .incomplete w =>
+      let run' := if last == some (none, w) then run + 1 else 1
+      if cap.isNone && decide (run' ≥ sameFailureLimit) then .failed
+      else runStageFrom cap rescope m (some (none, w)) run' (n + 1) as
     | .output o rep =>
       match adopt rescope o m with
       | .ok m' => .adopted m' false
@@ -129,9 +134,9 @@ def runStageFrom (cap : Option Nat) (rescope : Bool) (m : Mem) :
         match repairOf rescope m p rep with
         | some m' => .adopted m' true
         | none =>
-          let run' := if last == some (p, o.why) then run + 1 else 1
+          let run' := if last == some (some p, o.why) then run + 1 else 1
           if cap.isNone && decide (run' ≥ sameFailureLimit) then .failed
-          else runStageFrom cap rescope m (some (p, o.why)) run' (n + 1) as
+          else runStageFrom cap rescope m (some (some p, o.why)) run' (n + 1) as
 
 /-- A stage's attempts from the start: no refusal seen yet. -/
 def runStage (cap : Option Nat) (rescope : Bool) (m : Mem) (n : Nat) (as : List AttemptObs) :
@@ -149,7 +154,7 @@ def runStageBefore (cap : Option Nat) (rescope : Bool) (m : Mem) :
     match a.attempt with
     | .contextOverflow => .failed
     | .cancelled => .cancelled
-    | .incomplete => runStageBefore cap rescope m (n + 1) as
+    | .incomplete _ => runStageBefore cap rescope m (n + 1) as
     | .output o rep =>
       match adopt rescope o m with
       | .ok m' => .adopted m' false
@@ -186,7 +191,7 @@ theorem adopted_passed_adopt (cap : Option Nat) (rescope : Bool) (m m' : Mem) (n
     split at h
     · cases h
     · cases h
-    · exact ih _ _ _ h
+    · split at h <;> split at h <;> first | cases h | exact ih _ _ _ h
     · split at h
       · rename_i m'' hm; cases h; exact ⟨_, hm⟩
       · split at h
@@ -210,7 +215,8 @@ theorem capped_from_eq_before (c : Nat) (rescope : Bool) (m : Mem) (as : List At
       · split
         · rfl
         · rfl
-        · exact ih _ _ _
+        · simp only [Option.isNone_some, Bool.false_and, Bool.false_eq_true, ↓reduceIte]
+          exact ih _ _ _
         · split
           · rfl
           · split
@@ -251,12 +257,11 @@ theorem invalid_ledger_never_canonical (rescope : Bool) (m : Mem) (o : Output)
       exact ih (n + 1) (by omega)
   exact key c 1 (by omega)
 
-/-- What DR-030 accepted before #130, for a malformed ledger: with the default `stage_attempts`
-(`none`) a stage whose every reply has a ledger that does not parse, and whose format repair
-fails too, never ended on its own. However many such attempts the world supplied, the stage had
-neither adopted nor failed when they ran out (`outOfOracle`): only a stop or a valid reply
-ended it, and nothing spaced the attempts out. This was DR-030.c18, which the 2026-12-11
-amendment retires. -/
+/-- What DR-030 accepted before #130: with the default `stage_attempts` (`none`) a stage whose
+every reply has a ledger that does not parse, and whose format repair fails too, never ended on
+its own. However many such attempts the world supplied, the stage had neither adopted nor
+failed when they ran out (`outOfOracle`): only a stop or a valid reply ended it, and nothing
+spaced the attempts out. This was DR-030.c18, which the 2026-12-11 amendment retires. -/
 theorem malformed_ledger_loops_until_stopped_before (rescope : Bool) (m : Mem) (o : Output)
     (ho : o.ledger = none) (k n : Nat) :
     runStageBefore none rescope m n (List.replicate k ⟨false, .output o none⟩) = .outOfOracle := by
@@ -267,46 +272,103 @@ theorem malformed_ledger_loops_until_stopped_before (rescope : Bool) (m : Mem) (
       adopt, ho, repairOf, beq_self_eq_true]
     exact ih (n + 1)
 
-/-- The same input now: five replies refused for the same reason end the stage. -/
-theorem same_refusals_from (rescope : Bool) (m : Mem) (o : Output) (ho : o.ledger = none)
-    (rest : List AttemptObs) :
-    ∀ k run n, run + k = sameFailureLimit → 0 < k →
-      runStageFrom none rescope m (if run = 0 then none else some (.format, o.why)) run n
-        (List.replicate k ⟨false, .output o none⟩ ++ rest) = .failed := by
-  intro k
-  induction k with
-  | zero => intro run n _ hk; omega
+/-- The other half of DR-030.c18 before #130: an attempt that ends incomplete every time (an
+empty turn, after the DR-019 nudges) was retried at once, forever. -/
+theorem empty_turns_loop_until_stopped_before (rescope : Bool) (m : Mem) (w k n : Nat) :
+    runStageBefore none rescope m n (List.replicate k ⟨false, .incomplete w⟩) = .outOfOracle := by
+  induction k generalizing n with
+  | zero => simp [runStageBefore, exceeded]
   | succ k ih =>
-    intro run n hrk _
-    simp only [List.replicate_succ, List.cons_append, runStageFrom, exceeded, Bool.false_eq_true,
-      ↓reduceIte, adopt, ho, repairOf, beq_self_eq_true, Option.isNone_none, Bool.true_and]
-    have hrun : (if (if run = 0 then (none : Option Reason) else some (Problem.format, o.why)) ==
-        some (Problem.format, o.why) then run + 1 else 1) = run + 1 := by
-      by_cases h0 : run = 0 <;> simp [h0]
-    rw [hrun]
-    by_cases hk : k = 0
-    · subst hk; simp [sameFailureLimit] at hrk ⊢; omega
-    · have hlt : ¬ (run + 1 ≥ sameFailureLimit) := by omega
-      simp only [hlt, decide_false]
-      have := ih (run + 1) (n + 1) (by omega) (by omega)
-      simpa using this
+    simp only [List.replicate_succ, runStageBefore, exceeded, Bool.false_eq_true, ↓reduceIte]
+    exact ih (n + 1)
 
-/-- DR-030 as amended (#130): "With `max_format_retries` unset, a stage whose reply is refused
-for the same reason five times in a row fails as a typed stage failure (DR-009)". Five attempts
-whose replies have the same unparseable ledger, and whose repairs fail, end the stage `failed`,
-whatever would have come after them; four do not. -/
-@[dr_claim "DR-030.c20"]
-theorem same_refusal_stops_stage (rescope : Bool) (m : Mem) (o : Output) (ho : o.ledger = none)
-    (n : Nat) (rest : List AttemptObs) :
-    runStage none rescope m n
-        (List.replicate sameFailureLimit ⟨false, .output o none⟩ ++ rest) = .failed ∧
-      runStage none rescope m n (List.replicate (sameFailureLimit - 1) ⟨false, .output o none⟩)
-        = .outOfOracle := by
+/-- An attempt that fails for reason `r` and is retried: it ends incomplete (`r = (none, w)`),
+or its reply has a ledger that does not parse and its repair fails (`r = (some .format, why)`).
+The model's text may differ from one such attempt to the next; only the reason is the same. -/
+inductive FailsFor : Reason → AttemptObs → Prop
+  | incomplete (w : Nat) : FailsFor (none, w) ⟨false, .incomplete w⟩
+  | refused (o : Output) (rep : Option Output) (h : o.ledger = none)
+      (hr : ∀ r, rep = some r → r.ledger = none) :
+      FailsFor (some .format, o.why) ⟨false, .output o rep⟩
+
+theorem step_fails (rescope : Bool) (m : Mem) (r : Reason) (a : AttemptObs) (h : FailsFor r a)
+    (last : Option Reason) (run n : Nat) (as : List AttemptObs) :
+    runStageFrom none rescope m last run n (a :: as) =
+      (let run' := if last == some r then run + 1 else 1
+       if decide (run' ≥ sameFailureLimit) then .failed
+       else runStageFrom none rescope m (some r) run' (n + 1) as) := by
+  cases h with
+  | incomplete w => simp [runStageFrom, exceeded]
+  | refused o rep ho hr =>
+    have hrep : repairOf rescope m .format rep = none := by
+      cases rep with
+      | none => simp [repairOf]
+      | some r => simp [repairOf, adopt, hr r rfl]
+    simp [runStageFrom, exceeded, adopt, ho, hrep]
+
+theorem run_succ (r : Reason) (last : Option Reason) (run : Nat)
+    (hlast : (last == some r) = decide (run ≠ 0)) :
+    (if last == some r then run + 1 else 1) = run + 1 := by
+  by_cases h0 : run = 0
+  · subst h0; simp at hlast; simp [hlast]
+  · simp [hlast, h0]
+
+/-- Failures for one reason, with `run` of them already counted, end the stage once the count
+reaches `sameFailureLimit`. -/
+theorem same_failures_stop (rescope : Bool) (m : Mem) (r : Reason) (rest : List AttemptObs) :
+    ∀ (xs : List AttemptObs) (last : Option Reason) (run n : Nat), (∀ a ∈ xs, FailsFor r a) →
+      (last == some r) = decide (run ≠ 0) → run < sameFailureLimit →
+      sameFailureLimit ≤ run + xs.length →
+      runStageFrom none rescope m last run n (xs ++ rest) = .failed := by
+  intro xs
+  induction xs with
+  | nil => intro _ run _ _ _ h1 h2; simp at h2; omega
+  | cons a xs ih =>
+    intro last run n hall hlast h1 h2
+    rw [List.cons_append, step_fails rescope m r a (hall a (by simp)) last run n (xs ++ rest)]
+    simp only [run_succ r last run hlast]
+    by_cases h : run + 1 ≥ sameFailureLimit
+    · simp [h]
+    · simp only [h, decide_false, Bool.false_eq_true, ↓reduceIte]
+      exact ih (some r) (run + 1) (n + 1) (fun x hx => hall x (by simp [hx])) (by simp)
+        (by omega) (by simp at h2; omega)
+
+/-- Fewer than `sameFailureLimit` of them in a row do not. -/
+theorem few_failures_continue (rescope : Bool) (m : Mem) (r : Reason) :
+    ∀ (xs : List AttemptObs) (last : Option Reason) (run n : Nat), (∀ a ∈ xs, FailsFor r a) →
+      (last == some r) = decide (run ≠ 0) → run + xs.length < sameFailureLimit →
+      runStageFrom none rescope m last run n xs = .outOfOracle := by
+  intro xs
+  induction xs with
+  | nil => intro _ _ _ _ _ _; simp [runStageFrom, exceeded]
+  | cons a xs ih =>
+    intro last run n hall hlast h
+    rw [step_fails rescope m r a (hall a (by simp)) last run n xs]
+    simp only [run_succ r last run hlast]
+    have h' : ¬ (run + 1 ≥ sameFailureLimit) := by simp at h; omega
+    simp only [h', decide_false, Bool.false_eq_true, ↓reduceIte]
+    exact ih (some r) (run + 1) (n + 1) (fun x hx => hall x (by simp [hx])) (by simp)
+      (by simp at h; omega)
+
+/-- DR-030 as amended (#130): "With `max_format_retries` unset, a stage whose attempt fails for
+the same reason five times in a row fails as a typed stage failure (DR-009)". Five attempts
+that each end incomplete for the same reason, or each have a reply with an unparseable ledger
+and a failed repair for the same reason (the replies themselves may differ), end the stage
+`failed`, whatever would have come after them; four do not. With `FailsFor`, this is also
+DR-030.c27: "An attempt fails when its reply is refused or when it ends incomplete, as an empty
+turn does." -/
+@[dr_claim "DR-030.c20" "DR-030.c27"]
+theorem same_failure_stops_stage (rescope : Bool) (m : Mem) (r : Reason) (n : Nat)
+    (xs rest : List AttemptObs) (hall : ∀ a ∈ xs, FailsFor r a) :
+    (xs.length = sameFailureLimit → runStage none rescope m n (xs ++ rest) = .failed) ∧
+      (xs.length = sameFailureLimit - 1 → runStage none rescope m n xs = .outOfOracle) := by
   constructor
-  · have := same_refusals_from rescope m o ho rest sameFailureLimit 0 n (by simp)
-      (by simp [sameFailureLimit])
-    simpa [runStage] using this
-  · simp [runStage, sameFailureLimit, runStageFrom, exceeded, adopt, ho, repairOf]
+  · intro hl
+    exact same_failures_stop rescope m r rest xs none 0 n hall (by simp)
+      (by simp [sameFailureLimit]) (by omega)
+  · intro hl
+    exact few_failures_continue rescope m r xs none 0 n hall (by simp)
+      (by simp [sameFailureLimit] at hl ⊢; omega)
 
 /-- Each reply is refused for a different reason than the one before it. -/
 def changes : List Output → Bool
@@ -317,7 +379,7 @@ def changes : List Output → Bool
 theorem changing_from (rescope : Bool) (m : Mem) (os : List Output)
     (hall : ∀ o ∈ os, o.ledger = none) (hch : changes os = true) :
     ∀ (last : Option Reason) (run n : Nat),
-      (∀ o ∈ os.head?, last ≠ some (.format, o.why)) →
+      (∀ o ∈ os.head?, last ≠ some (some .format, o.why)) →
       runStageFrom none rescope m last run n (os.map fun o => ⟨false, .output o none⟩)
         = .outOfOracle := by
   induction os with
@@ -325,8 +387,8 @@ theorem changing_from (rescope : Bool) (m : Mem) (os : List Output)
   | cons o os ih =>
     intro last run n hhead
     have ho : o.ledger = none := hall o (by simp)
-    have hne : last ≠ some (.format, o.why) := hhead o (by simp)
-    have hbeq : (last == some (Problem.format, o.why)) = false := by simpa using hne
+    have hne : last ≠ some (some .format, o.why) := hhead o (by simp)
+    have hbeq : (last == some (some Problem.format, o.why)) = false := by simpa using hne
     simp only [List.map_cons, runStageFrom, exceeded, Bool.false_eq_true, ↓reduceIte, adopt, ho,
       repairOf, beq_self_eq_true, hbeq, Option.isNone_none, Bool.true_and, sameFailureLimit]
     simp only [show ¬ (1 ≥ 5) by omega, decide_false, Bool.false_eq_true, ↓reduceIte]
@@ -364,19 +426,20 @@ theorem context_overflow_fails_stage (cap : Option Nat) (rescope : Bool) (m : Me
     runStage cap rescope m n (⟨false, .contextOverflow⟩ :: as) = .failed := by
   simp [runStage, runStageFrom, hn]
 
-/-! ## The pause between format retries, and what counts as the same reason (#130) -/
+/-! ## The pause between retries, and what counts as the same reason (#130) -/
 
-/-- `_format_retry_pause`, in whole seconds (`FORMAT_RETRY_PAUSE_SECONDS` is `1.0`): what
-`_run_stage` waits before attempt `attempt + 1` after a format refusal. -/
-@[py_mirror "logic.workflows.staged._format_retry_pause"]
-def formatRetryPause (attempt : Nat) : Nat := if attempt ≥ 2 then 1 else 0
+/-- `_retry_pause`, in whole seconds (`RETRY_PAUSE_SECONDS` is `1.0`): what `_run_stage` waits
+before attempt `attempt + 1`, after attempt `attempt` failed. Every retry follows a failed
+attempt, so the retry after attempt 1 is the first retry. -/
+@[py_mirror "logic.workflows.staged._retry_pause"]
+def retryPause (attempt : Nat) : Nat := if attempt ≥ 2 then 1 else 0
 
-/-- DR-030 as amended (#130): "Every format retry after the first waits one second first". The
-retry after attempt 1 waits nothing; every later one waits one second. -/
+/-- DR-030 as amended (#130): "Every retry after the first waits one second first". The retry
+after attempt 1 waits nothing; every later one waits one second. -/
 @[dr_claim "DR-030.c23"]
 theorem pause_after_first_retry :
-    formatRetryPause 1 = 0 ∧ ∀ attempt, attempt ≥ 2 → formatRetryPause attempt = 1 := by
-  refine ⟨by decide, fun a h => by simp [formatRetryPause, h]⟩
+    retryPause 1 = 0 ∧ ∀ attempt, attempt ≥ 2 → retryPause attempt = 1 := by
+  refine ⟨by decide, fun a h => by simp [retryPause, h]⟩
 
 abbrev Str := List Char
 
@@ -418,8 +481,8 @@ def failureReason (s : Str) : Str :=
   | some sec => "missing:".toList ++ sec
   | none => t
 
-/-- DR-030 as amended (#130): "Two refusals have the same reason when the parser's complaint is
-the same once case and spacing are ignored, or when both name the same missing section." The
+/-- DR-030 as amended (#130): "Two failures have the same reason when the complaint is the same
+once case and spacing are ignored, or when both name the same missing section." The
 reason depends only on the folded complaint, and two complaints naming the same missing section
 have the same reason whatever else they say. -/
 @[dr_claim "DR-030.c21"]

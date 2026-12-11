@@ -498,12 +498,12 @@ approval:
 #     max_tool_rounds: -1
 #     max_validation_iterations: -1
 #     time_budget_seconds: -1
-#     max_format_retries: -1      # -1 stops a stage refused the same way 5 times running
+#     max_format_retries: -1      # -1 stops a stage that fails the same way 5 times running
 #   forge:
 #     max_tool_rounds: -1
 #     max_validation_iterations: -1
 #     time_budget_seconds: -1
-#     max_format_retries: -1      # -1 stops a stage refused the same way 5 times running
+#     max_format_retries: -1      # -1 stops a stage that fails the same way 5 times running
 
 # Replace any built-in prompt by name; see logic.prompt_overrides for the full
 # list. Everything not named here keeps its built-in default.

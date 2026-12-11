@@ -19,9 +19,9 @@ Three rules the runner owns, which no stage is trusted to self-enforce:
   own complaint as feedback rather than failed outright. A small local model
   gets a format wrong sometimes, and handing it the exact error is far cheaper
   than failing the request — so by default it is retried for as long as the
-  model's complaint keeps changing, or the user lets it (DR-030). A reply
-  refused for the same reason `SAME_FAILURE_LIMIT` times in a row ends the
-  stage, and every format retry after the first waits a moment first (#130).
+  model's complaint keeps changing, or the user lets it (DR-030). An attempt
+  that fails for the same reason `SAME_FAILURE_LIMIT` times in a row ends the
+  stage, and every retry after the first waits a moment first (#130).
   A configured `max_format_retries` turns it back into a bounded loop that
   gives up after that many retries, whatever the reasons.
 """
@@ -86,25 +86,27 @@ from .verdict import Verdict, derive_verdict
 __all__ = ["StagedWorkflow", "WorkflowBounds", "DEFAULT_BOUNDS"]
 
 #: How many attempts in a row a stage with no configured `max_format_retries`
-#: may have refused for the same reason before it fails (DR-030, #130). A model
-#: whose complaint changes is still retried until it succeeds or is stopped;
-#: one that gets the same one this many times is not going to answer
-#: differently on the next try, and retrying it only spends requests.
+#: may fail for the same reason before it fails for good (DR-030, #130). An
+#: attempt fails when `_adopt` refuses its reply, or when it ends incomplete
+#: (an empty turn, a reply cut off). A model whose complaint changes is still
+#: retried until it succeeds or is stopped; one that gets the same complaint
+#: this many times is not going to answer differently on the next try, and
+#: retrying it only spends requests.
 SAME_FAILURE_LIMIT = 5
 
-#: Seconds to wait before each format retry after the first (DR-030, #130).
-#: The first retry is not delayed, so a model that fixes its format when shown
-#: the complaint once loses nothing; after that, a model answering at once
-#: gets about one attempt a second (a stage call and a format repair) rather
-#: than thousands. A stop ends the wait (`CancelToken.wait`).
-FORMAT_RETRY_PAUSE_SECONDS = 1.0
+#: Seconds to wait before each retry of a stage after its first retry (DR-030,
+#: #130). The first retry is not delayed, so a model that fixes its output when
+#: shown the complaint once loses nothing; after that, a model answering at
+#: once gets about one attempt a second rather than thousands. A stop ends the
+#: wait (`CancelToken.wait`).
+RETRY_PAUSE_SECONDS = 1.0
 
 #: A missing-section complaint, once `_failure_reason` has folded it.
 _MISSING_SECTION = re.compile(r"\Amissing the '(?P<section>[^']+)' section\b")
 
 
 def _failure_reason(complaint: str) -> str:
-    """What two refused attempts must share to count as the same failure (#130).
+    """What two failed attempts must share to count as the same failure (#130).
 
     The complaint with runs of whitespace folded to one space and case folded,
     so a difference in spacing or case alone is not progress. For a missing
@@ -117,9 +119,13 @@ def _failure_reason(complaint: str) -> str:
     return f"missing:{missing.group('section')}" if missing else text
 
 
-def _format_retry_pause(attempt: int) -> float:
-    """Seconds to wait before attempt ``attempt + 1``, after a format failure."""
-    return FORMAT_RETRY_PAUSE_SECONDS if attempt >= 2 else 0.0
+def _retry_pause(attempt: int) -> float:
+    """Seconds to wait before attempt ``attempt + 1``, after attempt ``attempt`` failed.
+
+    Every attempt but the last of a stage ends in a retry, so attempt 1 is
+    followed by the first retry, which does not wait, and every later one is.
+    """
+    return RETRY_PAUSE_SECONDS if attempt >= 2 else 0.0
 
 
 def _wait(cancel: CancelToken, seconds: float) -> None:
@@ -563,20 +569,41 @@ class StagedWorkflow:
         "Until told to stop" is the default (DR-030): `stage_attempts` is
         ``None`` unless a repo configured `max_format_retries`, and the loop
         then ends when the stage produces a valid output, when the user asks
-        the run to stop, or when `SAME_FAILURE_LIMIT` attempts in a row were
-        refused for the same reason (#130). Every format retry after the first
-        waits `FORMAT_RETRY_PAUSE_SECONDS` first, so a model that answers at
-        once is not asked again at the endpoint's full speed. A configured
+        the run to stop, or when `SAME_FAILURE_LIMIT` attempts in a row failed
+        for the same reason (#130). Every retry after the first waits
+        `RETRY_PAUSE_SECONDS` first, so a model that answers at once is not
+        asked again at the endpoint's full speed. A configured
         `max_format_retries` is the only count that applies when it is set.
         """
         complaint = ""
         attempt = 0
-        # The reason the last attempt was refused for, and how many attempts in
-        # a row were refused for it. An attempt that ended any other way
-        # (`incomplete`) starts the count again.
+        # The reason the last attempt failed for, and how many attempts in a
+        # row failed for it: an incomplete attempt (an empty turn, a reply cut
+        # off) and a refused one alike, each with its own complaint.
         last_reason = ""
         same_in_a_row = 0
         pause = 0.0
+
+        def give_up_if_stuck(said: str, cause: Exception | None = None) -> None:
+            """Fail the stage if this is the limit-th failure in a row for one reason.
+
+            *said* is the reason as the message to the person puts it.
+            """
+            nonlocal last_reason, same_in_a_row
+            reason = _failure_reason(complaint)
+            same_in_a_row = same_in_a_row + 1 if reason == last_reason else 1
+            last_reason = reason
+            if bounds.stage_attempts is None and same_in_a_row >= SAME_FAILURE_LIMIT:
+                # DR-030 as amended for #130: with no cap configured, a model
+                # that failed the same way this many times is stuck.
+                raise StageExecutionError(
+                    stage.name,
+                    f"stopped after {same_in_a_row} attempts in a row failed for "
+                    f"the same reason: {said} Another attempt is "
+                    "unlikely to go differently with this model. To keep "
+                    f"retrying, set tuning.{self._tier}.max_format_retries to "
+                    "the number of retries to allow.",
+                ) from cause
         for attempt in counted(bounds.stage_attempts):
             if pause:
                 # Cut short by a stop, which the check below then reports.
@@ -616,8 +643,9 @@ class StagedWorkflow:
                 # forced answer) ends the run as stopped, not as a retry that
                 # will not happen or a failed stage (DR-030).
                 self._check_cancelled(request, stage.name, memory)
-                last_reason, same_in_a_row = "", 0
+                give_up_if_stuck(f"each stopped before finishing ({result.stop_reason}).")
                 emit.stage_retry(stage, attempt, complaint)
+                pause = _retry_pause(attempt)
                 continue
 
             try:
@@ -639,22 +667,9 @@ class StagedWorkflow:
                 # A stop that skipped the repair ends the run as stopped, not
                 # as a retry that will not happen or a failed stage (DR-030).
                 self._check_cancelled(request, stage.name, memory)
-                reason = _failure_reason(complaint)
-                same_in_a_row = same_in_a_row + 1 if reason == last_reason else 1
-                last_reason = reason
-                if bounds.stage_attempts is None and same_in_a_row >= SAME_FAILURE_LIMIT:
-                    # DR-030 as amended for #130: with no cap configured, a
-                    # model refused the same way this many times is stuck.
-                    raise StageExecutionError(
-                        stage.name,
-                        f"stopped after {same_in_a_row} attempts in a row were "
-                        f"refused for the same reason: {complaint.strip()} "
-                        "The model may not be able to write this stage's format. "
-                        f"To keep retrying, set tuning.{self._tier}.max_format_retries "
-                        "to the number of retries to allow.",
-                    ) from exc
+                give_up_if_stuck(complaint.strip(), exc)
                 emit.stage_retry(stage, attempt, complaint)
-                pause = _format_retry_pause(attempt)
+                pause = _retry_pause(attempt)
                 continue
 
             emit.stage_finished(stage, result, memory)

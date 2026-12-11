@@ -7,7 +7,7 @@ Not differentially tested, and why: `Runner.runStageFrom`, `Runner.reviewPlan` a
 `Runner.runR` model `StagedWorkflow._run_stage`, `_review_plan` and `stream`, whose inputs are a
 model's replies and a reviewer's answers. Driving them needs a scripted model per case; the #37
 case they carry is run end to end in `test_findings_pipeline.py`, the #130 cases (the same
-refusal five times, a changing one, a configured cap) in `tests/test_limits.py`, and the other
+failure five times, a changing one, a configured cap) in `tests/test_limits.py`, and the other
 paths are the `tests/test_staged_workflow.py` DR-045 tests.
 """
 
@@ -51,7 +51,7 @@ from logic.workflows.run_changes import _as_on_disk, run_changes  # noqa: E402
 from logic.workflows.staged import (  # noqa: E402
     _FINISHED,
     _failure_reason,
-    _format_retry_pause,
+    _retry_pause,
 )
 
 from .conftest import mirrors  # noqa: E402
@@ -239,7 +239,7 @@ def test_path_tokens(model, text):
     assert model("pipeline_path_tokens", text=text) == path_tokens(text)
 
 
-# -- what counts as the same refusal, and the pause before a retry (#130) ----------
+# -- what counts as the same failure, and the pause before a retry (#130) ----------
 
 COMPLAINTS = st.one_of(
     st.sampled_from([
@@ -263,10 +263,10 @@ def test_failure_reason(model, complaint):
     assert model("pipeline_failure_reason", complaint=complaint) == _failure_reason(complaint)
 
 
-@mirrors("logic.workflows.staged._format_retry_pause")
+@mirrors("logic.workflows.staged._retry_pause")
 @given(attempt=st.integers(min_value=1, max_value=50))
-def test_format_retry_pause(model, attempt):
-    assert model("pipeline_format_retry_pause", attempt=attempt) == _format_retry_pause(attempt)
+def test_retry_pause(model, attempt):
+    assert model("pipeline_retry_pause", attempt=attempt) == _retry_pause(attempt)
 
 
 FILES = {"calc.py": 10, "src/app/main.ts": 5000, "a.py.bak": 7000, "util.py": 3000, "v1.2.3": 11000,

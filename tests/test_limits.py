@@ -1759,7 +1759,7 @@ def test_a_stage_refused_the_same_way_five_times_in_a_row_fails(tmp_path):
     asked forever. Five attempts (each a call and a repair), three pauses (none
     before the first retry), then a failed stage whose message names the reason."""
     from logic.workflows.staged import (
-        FORMAT_RETRY_PAUSE_SECONDS,
+        RETRY_PAUSE_SECONDS,
         SAME_FAILURE_LIMIT,
     )
 
@@ -1772,12 +1772,12 @@ def test_a_stage_refused_the_same_way_five_times_in_a_row_fails(tmp_path):
     assert outcome.stop_reason == "stage_failed"
     assert not outcome.succeeded
     assert "plan stage failed" in outcome.answer
-    assert "5 attempts in a row were refused for the same reason" in outcome.answer
+    assert "5 attempts in a row failed for the same reason" in outcome.answer
     assert "Missing the '## REQUIREMENTS STATUS' section" in outcome.answer
     assert "tuning.craft.max_format_retries" in outcome.answer
     assert len(request.model.requests) == 2 * SAME_FAILURE_LIMIT
     assert len(events.of_type("stage_retry")) == SAME_FAILURE_LIMIT - 1
-    assert pauses.seconds == [FORMAT_RETRY_PAUSE_SECONDS] * (SAME_FAILURE_LIMIT - 2)
+    assert pauses.seconds == [RETRY_PAUSE_SECONDS] * (SAME_FAILURE_LIMIT - 2)
 
 
 def test_a_model_whose_complaint_changes_is_still_retried(tmp_path):
@@ -1852,7 +1852,7 @@ def test_the_real_pause_is_cut_short_by_a_stop(tmp_path, monkeypatch):
 
     import logic.workflows.staged as staged
 
-    monkeypatch.setattr(staged, "FORMAT_RETRY_PAUSE_SECONDS", 60.0)
+    monkeypatch.setattr(staged, "RETRY_PAUSE_SECONDS", 60.0)
     token = CancelToken()
 
     class _StopOnSecondRetry(RecordingEventSink):
@@ -1869,6 +1869,36 @@ def test_the_real_pause_is_cut_short_by_a_stop(tmp_path, monkeypatch):
     assert outcome.stop_reason == "cancelled"
     assert time.monotonic() - started < 10
     assert len(request.model.requests) == 4
+
+
+def test_an_empty_turn_every_time_stops_after_five_and_is_paced(tmp_path):
+    """DR-030.c18's other stuck model: a reply that is always empty ends each attempt
+    incomplete (after the DR-019 nudges). Those retries are paced and counted too."""
+    from logic.workflows.staged import RETRY_PAUSE_SECONDS, SAME_FAILURE_LIMIT
+
+    events = RecordingEventSink()
+    request = _craft_request(tmp_path, [_answer("")] * 200, events=events)
+    pauses = _Pauses()
+    outcome = CraftWorkflow(pause=pauses).run(request)
+
+    assert outcome.stop_reason == "stage_failed"
+    assert "5 attempts in a row failed for the same reason" in outcome.answer
+    assert "each stopped before finishing (" in outcome.answer
+    assert len(events.of_type("stage_retry")) == SAME_FAILURE_LIMIT - 1
+    assert pauses.seconds == [RETRY_PAUSE_SECONDS] * (SAME_FAILURE_LIMIT - 2)
+
+
+def test_an_incomplete_attempt_is_a_different_reason_from_a_refusal(tmp_path):
+    """Empty turns and missing ledgers alternating are never five of one reason in a
+    row; every retry after the first still waits."""
+    stall = [_answer("")] * 3  # one attempt: the reply and the two DR-019 nudges
+    refused = [_answer("no ledger here")] * 2  # one attempt: the reply and its repair
+    script = (stall + refused) * 4 + [_answer(plan("R1")), _answer(execute("R1"))]
+    pauses = _Pauses()
+    outcome = CraftWorkflow(pause=pauses).run(_craft_request(tmp_path, script))
+
+    assert outcome.succeeded, outcome.answer
+    assert len(pauses.seconds) == 7
 
 
 def test_what_counts_as_the_same_reason():

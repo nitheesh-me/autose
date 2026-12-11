@@ -125,8 +125,8 @@ def evalFn (fn : String) (j : Json) : Except String Json := do
     return strs (Inputs.pathTokens (← getStr j "text").toList)
   | "pipeline_failure_reason" =>
     return str (Runner.failureReason (← getStr j "complaint").toList)
-  | "pipeline_format_retry_pause" =>
-    return toJson (Runner.formatRetryPause (← j.getObjValAs? Nat "attempt"))
+  | "pipeline_retry_pause" =>
+    return toJson (Runner.retryPause (← j.getObjValAs? Nat "attempt"))
   | "pipeline_named_section" =>
     let files ← j.getObjValAs? (Array (Array String)) "files"
     let views ← j.getObjValAs? (Array Json) "views"

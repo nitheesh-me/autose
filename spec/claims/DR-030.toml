@@ -144,7 +144,7 @@ id = "DR-030.c18"
 quote = "A genuinely stuck model — one that returns an empty turn or a malformed ledger forever — now loops until someone stops it, where before it failed on its own."
 kind = "liveness"
 scope = "out-of-scope"
-reason = "Superseded by the 2026-12-11 amendment (#130): a reply refused for the same reason five times in a row now fails the stage (DR-030.c20), and what still loops is a model whose complaint keeps changing (DR-030.c22). The old behaviour is kept as the untagged AutoSE.Pipeline.Runner.malformed_ledger_loops_until_stopped_before."
+reason = "Superseded by the 2026-12-11 amendment (#130): an empty turn or a malformed ledger five times in a row for the same reason now fails the stage (DR-030.c20), and what still loops is a model whose complaint keeps changing (DR-030.c22). The old behaviour is kept as the untagged AutoSE.Pipeline.Runner.malformed_ledger_loops_until_stopped_before and empty_turns_loop_until_stopped_before."
 python = ["logic.workflows.staged.StagedWorkflow._run_stage", "logic.limits.counted"]
 
 [[claim]]
@@ -157,7 +157,7 @@ python = []
 
 [[claim]]
 id = "DR-030.c20"
-quote = "With `max_format_retries` unset, a stage whose reply is refused for the same reason five times in a row fails as a typed stage failure (DR-009)"
+quote = "With `max_format_retries` unset, a stage whose attempt fails for the same reason five times in a row fails as a typed stage failure (DR-009)"
 kind = "liveness"
 scope = "model"
 reason = ""
@@ -165,7 +165,7 @@ python = ["logic.workflows.staged.StagedWorkflow._run_stage", "logic.workflows.s
 
 [[claim]]
 id = "DR-030.c21"
-quote = "Two refusals have the same reason when the parser's complaint is the same once case and spacing are ignored, or when both name the same missing section."
+quote = "Two failures have the same reason when the complaint is the same once case and spacing are ignored, or when both name the same missing section."
 kind = "liveness"
 scope = "model"
 reason = ""
@@ -181,11 +181,11 @@ python = ["logic.workflows.staged.StagedWorkflow._run_stage", "logic.limits.coun
 
 [[claim]]
 id = "DR-030.c23"
-quote = "Every format retry after the first waits one second first"
+quote = "Every retry after the first waits one second first"
 kind = "bound"
 scope = "model"
 reason = ""
-python = ["logic.workflows.staged._format_retry_pause", "logic.workflows.staged.FORMAT_RETRY_PAUSE_SECONDS", "logic.workflows.staged.StagedWorkflow._run_stage"]
+python = ["logic.workflows.staged._retry_pause", "logic.workflows.staged.RETRY_PAUSE_SECONDS", "logic.workflows.staged.StagedWorkflow._run_stage"]
 
 [[claim]]
 id = "DR-030.c24"
@@ -208,5 +208,13 @@ id = "DR-030.c26"
 quote = "and the message names the reason"
 kind = "ux"
 scope = "out-of-scope"
-reason = "Message text; tests/test_limits.py::test_a_stage_refused_the_same_way_five_times_in_a_row_fails checks it quotes the parser's complaint."
+reason = "Message text; tests/test_limits.py::test_a_stage_refused_the_same_way_five_times_in_a_row_fails checks it quotes the parser's complaint, and test_an_empty_turn_every_time_stops_after_five_and_is_paced that it names the stop reason of an incomplete attempt."
+python = ["logic.workflows.staged.StagedWorkflow._run_stage"]
+
+[[claim]]
+id = "DR-030.c27"
+quote = "An attempt fails when its reply is refused or when it ends incomplete, as an empty turn does."
+kind = "liveness"
+scope = "model"
+reason = ""
 python = ["logic.workflows.staged.StagedWorkflow._run_stage"]
