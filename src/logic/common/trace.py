@@ -117,7 +117,7 @@ _NOTE_KEYS = frozenset(
 #: is dropped on read rather than handed on (DR-055).
 _STEP_STATUSES = frozenset({"done", "failed", "refused"})
 _FLAG_KEYS = frozenset(
-    {"preview_trimmed", "truncated", "passed", "overridden", "ratcheted", "approved"}
+    {"preview_trimmed", "truncated", "passed", "overridden", "ratcheted", "approved", "kept"}
 )
 _NUMBER_KEYS = frozenset({"elapsed_ms", "iteration", "count", "attempt", "rounds"})
 
