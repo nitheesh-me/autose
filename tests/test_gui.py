@@ -1781,7 +1781,7 @@ vm.runInContext(`
 let state = { ready: true, running: false, focus: "s-1", open: [{ session_id: "s-1", title: "One" }], tiers: [], history: [] };
 let approvals = [];
 let stored = [];
-let stopRequested = false;
+const stopPending = () => Boolean(state.stopping);
 let inspectorTab = "requirements";
 const approvalCards = new Map();
 const overlays = { palette: el("palette-overlay"), files: el("files-overlay") };

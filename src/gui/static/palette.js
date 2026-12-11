@@ -245,7 +245,7 @@ function paletteThisRun(add) {
   const changed = new Set();
   (state.history || []).forEach((turn) => (turn.changes || []).forEach((change) => changed.add(change.path)));
   if (running) {
-    const stopping = Boolean(state.stopping || stopRequested);
+    const stopping = stopPending(focusId());
     add(group, {
       id: "run:stop",
       icon: PALETTE_ICONS.stop,

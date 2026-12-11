@@ -316,6 +316,9 @@ function handleFrame(frame) {
         entry.current = frame.current || null;
         if (!frame.running) entry.stopping = false;
       }
+      // A turn started or ended: whatever Stop was pressed here for this
+      // session has been answered, whether or not it is the one on screen.
+      stopsRequested.delete(id);
       // The authoritative "is a turn running" for everything that renders off
       // it — the composer, the tier and model pickers, the presence label, the
       // Stop control. The server only broadcasts a full state frame when a
@@ -324,7 +327,6 @@ function handleFrame(frame) {
       if (state && isFocused(id)) {
         state.running = Boolean(frame.running);
         if (!frame.running) state.stopping = false;
-        stopRequested = false;
       }
       if (frame.running) {
         startRun(id, frame.current || {});
@@ -835,7 +837,12 @@ function adoptState() {
     seat.run.running = false;
     stopTimer(seat.run);
   }
-  if (!state.running) stopRequested = false;
+  // A Stop pressed here is over once its session is no longer running.
+  const running = new Set((state.open || []).filter((entry) => entry.running).map((entry) => entry.session_id));
+  if (state.running) running.add(focusId());
+  stopsRequested.forEach((id) => {
+    if (!running.has(id)) stopsRequested.delete(id);
+  });
   renderHeader();
   renderStatus();
   renderConversation();
@@ -923,7 +930,7 @@ function renderHeader() {
   // A queue that is not held starts its next request as this run ends
   // (DR-042), so the switch stays locked until the queue has run too. A run
   // being stopped holds the queue instead, so then only the run counts. The
-  // snapshot's `stopping` is per session; the page's own Stop flag is not.
+  // snapshot's `stopping` is the server's word, not a click still in flight.
   const queued = ((state.queue || []).length > 0) && !state.queue_held && !state.stopping;
   const why = queued
     ? "The tier cannot change while this session works. Wait for its run and the requests queued behind it to finish, or open another session."
@@ -1103,7 +1110,7 @@ function renderStatus() {
   // place* while one is going rather than sitting beside a dead "Working…"
   // button — the control is where the hand already is. `stopping` comes from
   // the snapshot, so a reopened tab does not offer a button already pressed.
-  const stopping = Boolean(state.stopping || stopRequested);
+  const stopping = stopPending(focusId());
   dom.send.hidden = false;
   dom.stop.hidden = !state.running;
   dom.stop.disabled = stopping;
@@ -2157,7 +2164,7 @@ function setInspectorOpen(open) {
 function renderCardStop() {
   const run = focusedRun();
   if (!run || !run.dom) return;
-  const stopping = Boolean((state && state.stopping) || stopRequested);
+  const stopping = stopPending(focusId());
   run.dom.stop.hidden = !run.running;
   run.dom.stop.disabled = stopping;
   setText(run.dom.stop, stopping ? "Stopping…" : "Stop");
@@ -3138,20 +3145,31 @@ async function submitPrompt() {
   renderStatus();
 }
 
-//: Set the moment Stop is clicked, so the button changes before the server
-//: answers, and cleared when the turn ends. The snapshot's `stopping` is the
-//: authority; this only covers the round trip.
-let stopRequested = false;
+//: The sessions whose Stop was clicked in this tab, by id (#131): an id goes
+//: in the moment Stop is clicked, so the button changes before the server
+//: answers, and comes out when that session's turn ends. The snapshot's
+//: per-session `stopping` is the authority; this only covers the round trip.
+const stopsRequested = new Set();
+
+/* Whether a session's Stop reads "Stopping…": pressed here, or stopping by
+ * the server's account (its rail entry, or the snapshot when it is focused). */
+function stopPending(id) {
+  const entry = openEntry(id);
+  return stopsRequested.has(id)
+    || Boolean(entry && entry.stopping)
+    || Boolean(state && isFocused(id) && state.stopping);
+}
 
 async function requestStop() {
-  if (stopRequested || !(state && state.running)) return;
-  stopRequested = true;
+  const id = focusId();
+  if (stopsRequested.has(id) || !(state && state.running)) return;
+  stopsRequested.add(id);
   renderStatus();
-  const payload = await post("/api/interrupt", { session: focusId() });
+  const payload = await post("/api/interrupt", { session: id });
   if (!payload) {
     // The turn had already ended, or the request failed: let the next state
     // frame decide what the button should say.
-    stopRequested = false;
+    stopsRequested.delete(id);
     renderStatus();
   }
 }
