@@ -17,7 +17,7 @@ quote = "Stopping sends SIGTERM to the whole group and SIGKILL after two seconds
 kind = "liveness"
 scope = "out-of-scope"
 reason = "OS signal and process-group behaviour of the host runtime."
-python = ["logic.common.processes.BackgroundProcess.signal_stop", "logic.common.processes.BackgroundProcess.finish_stop"]
+python = ["logic.common.processes.BackgroundProcess.signal_stop", "logic.common.processes.BackgroundProcess.finish_stop", "logic.common.processes.BackgroundProcess.await_end", "logic.common.processes._stop_together"]
 
 [[claim]]
 id = "DR-062.c3"
