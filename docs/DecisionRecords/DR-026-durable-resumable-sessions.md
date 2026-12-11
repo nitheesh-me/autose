@@ -3,7 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-08-30
 - **Decision owners:** AutoSE maintainers
-- **Scope:** `src/logic/persistence.py`, `Session`, the CLI's `--resume`/`--sessions`. **Implements the durable half of DR-004's `SessionMemory`; carries DR-024's change record.** Amended for what an undo put back (#54).
+- **Scope:** `src/logic/persistence.py`, `Session`, the CLI's `--resume`/`--sessions`. **Implements the durable half of DR-004's `SessionMemory`; carries DR-024's change record.** Amended for what an undo put back (#54), and for what pruning counts (#176).
 
 ## Context
 
@@ -128,6 +128,8 @@ inside a running session.
 - The sessions directory is git-ignored on creation.
 - Sessions are pruned to the most recent 50, so the directory does not grow
   without limit.
+
+  **Amended (2026-12-12, #176):** Pruning counts only files named as an AutoSE session id is named (`YYYYMMDD-HHMMSS-` and six hex digits), and leaves every other file in the directory, such as a copy saved under another name, where it is.
 - A refused undo names its reason per file (DR-024), which is what makes the
   stale-workspace case legible rather than mysterious.
 

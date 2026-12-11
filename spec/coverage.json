@@ -1,11 +1,11 @@
 {
   "summary": {
-    "claims": 686,
-    "in_scope": 576,
+    "claims": 689,
+    "in_scope": 578,
     "by_status": {
-      "out-of-scope": 110,
-      "proved": 540,
-      "refuted": 13,
+      "out-of-scope": 111,
+      "proved": 541,
+      "refuted": 14,
       "unmodelled": 23
     },
     "settled_pct": 96.0,
@@ -78,9 +78,9 @@
     ],
     "functions_in_modelled_modules": 630,
     "functions_mirrored": 256,
-    "mirrors_diff_tested": 302,
-    "mirrors_total": 486,
-    "lean_theorems": 549,
+    "mirrors_diff_tested": 303,
+    "mirrors_total": 489,
+    "lean_theorems": 552,
     "sorry_free": true
   },
   "by_dr": {
@@ -122,8 +122,8 @@
       "refuted": 2
     },
     "DR-009": {
-      "proved": 5,
-      "refuted": 1
+      "proved": 4,
+      "refuted": 2
     },
     "DR-010": {
       "proved": 2
@@ -158,7 +158,8 @@
       "proved": 13
     },
     "DR-019": {
-      "proved": 8
+      "proved": 7,
+      "refuted": 1
     },
     "DR-020": {
       "proved": 3
@@ -183,7 +184,7 @@
       "out-of-scope": 2
     },
     "DR-026": {
-      "proved": 17
+      "proved": 18
     },
     "DR-027": {
       "proved": 8
@@ -194,7 +195,7 @@
       "unmodelled": 1
     },
     "DR-030": {
-      "proved": 22,
+      "proved": 21,
       "unmodelled": 1,
       "out-of-scope": 6
     },
@@ -363,9 +364,8 @@
       "out-of-scope": 1
     },
     "DR-079": {
-      "proved": 6,
-      "out-of-scope": 2,
-      "refuted": 1
+      "proved": 9,
+      "out-of-scope": 3
     },
     "DR-082": {
       "proved": 10
@@ -1244,17 +1244,20 @@
       "id": "DR-009.c2",
       "dr": "DR-009",
       "kind": "bound",
-      "status": "proved",
+      "status": "refuted",
       "quote": "a configurable cap on how many times the verifying stage may send work back before the runner stops the workflow itself, independent of what the verifying stage's own verdict says.",
       "python": [
         "logic.workflows.staged.WorkflowBounds.validation_iterations",
         "logic.workflows.staged.StagedWorkflow.stream",
         "logic.errors.IterationBudgetExhausted"
       ],
-      "proved_by": [
-        "AutoSE.Staged.cap_counts_send_backs"
+      "proved_by": [],
+      "refuted_by": [
+        {
+          "decl": "AutoSE.Staged.cap_one_allows_no_loopback",
+          "issue": 8
+        }
       ],
-      "refuted_by": [],
       "reason": ""
     },
     {
@@ -2218,17 +2221,20 @@
       "id": "DR-019.c4",
       "dr": "DR-019",
       "kind": "bound",
-      "status": "proved",
+      "status": "refuted",
       "quote": "This is bounded at two nudges per agent call by default. After that the call ends with its existing `empty_answer` outcome and the stage-level retry takes over as before",
       "python": [
         "logic.common.agent.BaseAgent.__init__",
         "logic.common.agent.BaseAgent._iterate",
         "logic.common.agent.BaseAgent._final_stop_reason"
       ],
-      "proved_by": [
-        "AutoSE.AgentLoop.silent_nudged_twice_everywhere"
+      "proved_by": [],
+      "refuted_by": [
+        {
+          "decl": "AutoSE.AgentLoop.execute_silent_nudged_five_times",
+          "issue": 21
+        }
       ],
-      "refuted_by": [],
       "reason": ""
     },
     {
@@ -3255,7 +3261,7 @@
         "logic.persistence.FileSessionStore._prune"
       ],
       "proved_by": [
-        "AutoSE.Session.Store.prune_keeps_most_recent"
+        "AutoSE.Session.Store.sessions_pruned_most_recent"
       ],
       "refuted_by": [],
       "reason": ""
@@ -3305,6 +3311,22 @@
       ],
       "proved_by": [
         "AutoSE.Session.Store.dropped_content_keeps_kind"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-026.c18",
+      "dr": "DR-026",
+      "kind": "safety",
+      "status": "proved",
+      "quote": "Pruning counts only files named as an AutoSE session id is named (`YYYYMMDD-HHMMSS-` and six hex digits), and leaves every other file in the directory, such as a copy saved under another name, where it is.",
+      "python": [
+        "logic.persistence.FileSessionStore._prune",
+        "logic.persistence._is_session_name"
+      ],
+      "proved_by": [
+        "AutoSE.Session.Store.prune_counts_only_session_names"
       ],
       "refuted_by": [],
       "reason": ""
@@ -3897,6 +3919,7 @@
         "logic.workflows.staged._failure_reason"
       ],
       "proved_by": [
+        "AutoSE.Pipeline.Runner.same_reason_only_when",
         "AutoSE.Pipeline.Runner.same_reason_when"
       ],
       "refuted_by": [],
@@ -4002,21 +4025,6 @@
       ],
       "proved_by": [
         "AutoSE.Pipeline.Runner.round_capped_not_counted"
-      ],
-      "refuted_by": [],
-      "reason": ""
-    },
-    {
-      "id": "DR-030.c29",
-      "dr": "DR-030",
-      "kind": "liveness",
-      "status": "proved",
-      "quote": "The model's own text that a complaint quotes does not count: two complaints that a ledger line is malformed have the same reason whatever line they quote, and two that refuse a requirement's status have the same reason when they name the same requirement and the same allowed statuses, whatever status they quote.",
-      "python": [
-        "logic.workflows.staged._failure_reason"
-      ],
-      "proved_by": [
-        "AutoSE.Pipeline.Runner.quoted_text_does_not_count"
       ],
       "refuted_by": [],
       "reason": ""
@@ -7419,7 +7427,7 @@
         "logic.persistence.FileSessionStore._prune"
       ],
       "proved_by": [
-        "AutoSE.Session.Store.prune_keeps_most_recent"
+        "AutoSE.Session.Store.sessions_pruned_most_recent"
       ],
       "refuted_by": [],
       "reason": ""
@@ -9931,18 +9939,15 @@
       "id": "DR-079.c7",
       "dr": "DR-079",
       "kind": "safety",
-      "status": "refuted",
+      "status": "proved",
       "quote": "A Rate Limit Is Never Read as a Context Overflow",
       "python": [
         "logic.inference.openai_compatible.OpenAICompatibleChatModel._raise_for_http_error"
       ],
-      "proved_by": [],
-      "refuted_by": [
-        {
-          "decl": "AutoSE.Providers.Network.tpm_rate_limit_read_as_overflow",
-          "issue": 43
-        }
+      "proved_by": [
+        "AutoSE.Providers.Network.rate_limit_never_overflow"
       ],
+      "refuted_by": [],
       "reason": ""
     },
     {
@@ -9971,6 +9976,51 @@
       "proved_by": [],
       "refuted_by": [],
       "reason": "Ollama's NDJSON stream is not in the model; tests/test_ollama_chat_errors.py checks each case against the shared handling the model proves for the OpenAI-compatible stream (DR-078, DR-082)."
+    },
+    {
+      "id": "DR-079.c10",
+      "dr": "DR-079",
+      "kind": "safety",
+      "status": "proved",
+      "quote": "A 413 whose body's `code` or `type` is `rate_limit_exceeded` is a per-minute limit, not a context overflow (in Ollama's client, a tool-call parse error is still read first, at any status, as DR-039 says)",
+      "python": [
+        "logic.inference.openai_compatible._raise_for_per_minute_limit",
+        "logic.inference.openai_compatible._error_fields",
+        "logic.inference.openai_compatible.OpenAICompatibleChatModel._raise_for_http_error",
+        "logic.inference.ollama_chat.OllamaChatModel._raise_for_http_error"
+      ],
+      "proved_by": [
+        "AutoSE.Retry.tpm_413_is_per_minute"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-079.c11",
+      "dr": "DR-079",
+      "kind": "liveness",
+      "status": "out-of-scope",
+      "quote": "An error Ollama sends inside a stream whose text holds \"rate limit\" is retried like a 429",
+      "python": [],
+      "proved_by": [],
+      "refuted_by": [],
+      "reason": "The fallback is in Ollama's NDJSON stream, which is not in the model (as for DR-079.c9); tests/test_rate_limits.py::test_ollama_s_in_stream_rate_limit_is_retried_like_a_429 checks it. The classification is DR-079.c12."
+    },
+    {
+      "id": "DR-079.c12",
+      "dr": "DR-079",
+      "kind": "safety",
+      "status": "proved",
+      "quote": "Such an error is never read as a context overflow.",
+      "python": [
+        "logic.inference.ollama_chat._NativeAccumulator.absorb",
+        "logic.inference.ollama_chat._raise_for_error_text"
+      ],
+      "proved_by": [
+        "AutoSE.Retry.in_stream_rate_limit_never_overflow"
+      ],
+      "refuted_by": [],
+      "reason": ""
     },
     {
       "id": "DR-082.c1",
@@ -13355,7 +13405,8 @@
       "python": "logic.inference.ollama_chat._NativeAccumulator.absorb",
       "status": "mirrored+diff-tested",
       "lean": [
-        "AutoSE.AgentLoop.nativeReasoning"
+        "AutoSE.AgentLoop.nativeReasoning",
+        "AutoSE.Retry.classifyInStream"
       ]
     },
     {
@@ -15155,7 +15206,7 @@
     {
       "python": "logic.common.changes._file_digest",
       "lean": [
-        "AutoSE.Tools.Slips.recorded"
+        "AutoSE.Tools.Slips.fileDigest"
       ],
       "status": "mirrored+diff-tested"
     },
@@ -15793,6 +15844,13 @@
       "status": "mirrored+diff-tested"
     },
     {
+      "python": "logic.inference.openai_compatible._error_fields",
+      "lean": [
+        "AutoSE.Retry.perMinute"
+      ],
+      "status": "mirrored"
+    },
+    {
       "python": "logic.inference.openai_compatible._is_connection_failure",
       "lean": [
         "AutoSE.Providers.Network.isConnectionFailure"
@@ -15812,6 +15870,13 @@
         "AutoSE.Providers.Network.isNetworkChange"
       ],
       "status": "mirrored+diff-tested"
+    },
+    {
+      "python": "logic.inference.openai_compatible._raise_for_per_minute_limit",
+      "lean": [
+        "AutoSE.Retry.perMinute"
+      ],
+      "status": "mirrored"
     },
     {
       "python": "logic.inference.openai_compatible._reasoning_of",
@@ -15851,7 +15916,7 @@
     {
       "python": "logic.persistence.FileSessionStore._prune",
       "lean": [
-        "AutoSE.Session.Store.prune"
+        "AutoSE.Session.Store.pruneSessions"
       ],
       "status": "mirrored+diff-tested"
     },
@@ -15888,6 +15953,13 @@
       "python": "logic.persistence._is_format",
       "lean": [
         "AutoSE.Session.Store.isFormat"
+      ],
+      "status": "mirrored+diff-tested"
+    },
+    {
+      "python": "logic.persistence._is_session_name",
+      "lean": [
+        "AutoSE.Session.Store.idShaped"
       ],
       "status": "mirrored+diff-tested"
     },

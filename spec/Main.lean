@@ -211,6 +211,8 @@ def eval (j : Json) : Except String Json := do
     return toJson (reprStr (Retry.classifyOllama (← j.getObjValAs? Nat "code") (← getStrs j "hints")))
   | "classify_openai" =>
     return toJson (reprStr (Retry.classifyOpenAI (← j.getObjValAs? Nat "code") (← getStrs j "hints")))
+  | "classify_in_stream" =>
+    return toJson (reprStr (Retry.classifyInStream (← getStrs j "hints")))
   | "context_reserved_output" => Context.Json.evalFn "context_reserved_output" j
   | "context_message_budget" => Context.Json.evalFn "context_message_budget" j
   | "context_max_output" => Context.Json.evalFn "context_max_output" j
@@ -574,7 +576,9 @@ def eval (j : Json) : Except String Json := do
     return Json.arr #[toJson (String.ofList s), Json.arr (xs.toArray.map fun (a, b) => toJson #[a, b])]
   | "session_prune" =>
     let mt ← j.getObjValAs? (Array Nat) "mtimes"
-    let kept := Session.Store.prune (fun i => mt[i]!) (← j.getObjValAs? Nat "cap") (List.range mt.size)
+    let names := (j.getObjValAs? (Array String) "names").toOption.getD (mt.map fun _ => "")
+    let kept := Session.Store.pruneSessions (fun i => names[i]!) (fun i => mt[i]!)
+      (← j.getObjValAs? Nat "cap") (List.range mt.size)
     return toJson kept
   | "session_resolve" =>
     return toJson (Session.Store.resolve (← getStrs j "store") (← getStr j "ref"))
