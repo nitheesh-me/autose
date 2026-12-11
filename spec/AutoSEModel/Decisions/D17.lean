@@ -45,8 +45,12 @@ theorem conflict1 : earlier1 → later1 → False := by
 
 /-! ### Pair 2: DR-008.c6 against Validate's scratch-guarded `write_file` (#16) -/
 
+/-! Settled since 9c3a7b9: DR-008 now says Validate's `write_file` writes only inside
+`.autose-scratch/` (DR-008.c6 is proved by `validate_writes_only_scratch`). `earlier2` is the
+sentence as it was. -/
+
 open AutoSE.Tools.Stages in
-/-- DR-008: Validate "has no write/edit tool in its schema at all". -/
+/-- DR-008 before 9c3a7b9: Validate "has no write/edit tool in its schema at all". -/
 def earlier2 : Prop := "write_file" ∉ (stage "validate").tools
 
 open AutoSE.Tools.Stages in
