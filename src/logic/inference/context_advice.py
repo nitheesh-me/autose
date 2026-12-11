@@ -323,6 +323,10 @@ def window_choices(
         if tokens < min_usable:
             # Only the window in use is offered below the floor (#122).
             note = "below AutoSE's minimum — too small for AutoSE to work in"
+        elif tokens < start:
+            # The floor is off, and the list starts at the default minimum:
+            # only the window in use can be below it (#180).
+            note = "below AutoSE's default minimum — the floor is off, so a run goes ahead"
         elif tokens < comfortable // 2:
             note = "AutoSE's minimum — multi-stage runs will drop earlier reads"
         elif tokens < comfortable:

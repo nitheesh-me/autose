@@ -155,9 +155,11 @@ def test_with_the_floor_off_the_choices_start_at_the_default_minimum(tmp_path):
     assert advice["level"] == "warning"  # "works, but": not judged too small
     # Without the fallback, `window_choices(min_usable=0)` offered 1, 2, 4, … tokens.
     assert [c["tokens"] for c in advice["choices"]] == [4096, 8192, 16384, 32768, 65536, 131072]
-    # DR-035.c17: a floor that is off has nothing below it (before, the 4,096 in use was noted
-    # "below AutoSE's minimum" against the 8,192 the list starts at).
-    assert not any(c["note"].startswith("below") for c in advice["choices"])
+    # DR-035.c17: the 4,096 in use is below the default minimum the list starts at, not below a
+    # floor that is off (before, it was noted "below AutoSE's minimum — too small …").
+    notes = {c["tokens"]: c["note"] for c in advice["choices"]}
+    assert notes[4096] == "below AutoSE's default minimum — the floor is off, so a run goes ahead"
+    assert not any(n.startswith("below AutoSE's minimum") for n in notes.values())
 
 
 def test_a_floor_that_is_not_a_power_of_two_is_offered_and_suggested():

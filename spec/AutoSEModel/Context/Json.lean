@@ -58,7 +58,7 @@ def levelName : Advice.Level → String
   | .ok => "ok" | .info => "info" | .warning => "warning" | .blocking => "blocking"
 
 def noteName : Note → String
-  | .belowMinimum => "below_minimum" | .minimum => "minimum" | .tight => "tight" | .room => "room"
+  | .belowMinimum => "below_minimum" | .belowDefault => "below_default" | .minimum => "minimum" | .tight => "tight" | .room => "room"
   | .largerSpill => "larger_spill" | .largerMayPush => "larger_may_push"
   | .largerMemory => "larger_memory"
 

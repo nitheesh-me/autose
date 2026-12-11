@@ -506,7 +506,7 @@ def insertSorted (x : Nat) : List Nat → List Nat
   | y :: ys => if x < y then x :: y :: ys else if x = y then y :: ys else y :: insertSorted x ys
 
 inductive Note where
-  | belowMinimum | minimum | tight | room | largerSpill | largerMayPush | largerMemory
+  | belowMinimum | belowDefault | minimum | tight | room | largerSpill | largerMayPush | largerMemory
   deriving DecidableEq, Repr, Inhabited
 
 structure Choice where
@@ -533,7 +533,8 @@ def windowChoicesFrom (sizes : List Nat) (i : MInfo) (minUsable : Nat)
     | _ => base
   offered.map fun t =>
     { tokens := t
-      note := if t < minUsable then .belowMinimum else if t < comfortable / 2 then .minimum
+      note := if t < minUsable then .belowMinimum else if t < lowest then .belowDefault
+        else if t < comfortable / 2 then .minimum
         else if t < comfortable then .tight else if t = comfortable then .room else larger
       current := i.served == some t
       recommended := t == max minUsable (min comfortable ceiling) }
@@ -672,14 +673,16 @@ theorem choices_are_the_powers_of_two (i : MInfo) (m M k : Nat) (hM : i.maximum 
     (Or.inl ⟨⟨k, rfl⟩, h1, h2⟩)
 
 /-- DR-035, amended for #180: with the floor off (0), the choices start at AutoSE's default
-minimum (`lowest`, 8,192, `MIN_USABLE_CONTEXT_TOKENS`): every one offered is a power of two from there, or the window in use,
-and none is noted as below the minimum. -/
+minimum (`lowest`, 8,192, `MIN_USABLE_CONTEXT_TOKENS`): every one offered is a power of two from
+there, or the window in use. None is noted as below the minimum (too small to work in); a window
+below 8,192 (only the window in use can be) is noted as below the default minimum instead. -/
 @[dr_claim "DR-035.c17"]
 theorem floor_off_choices (i : MInfo) (M t : Nat) (hM : i.maximum = some (M + 1))
     (ht : t < 2 ^ 64) :
     (t ∈ (windowChoices i 0 comfortableTokens (some 8192)).map (·.tokens) ↔
       ((∃ k, t = 2 ^ k) ∧ 8192 ≤ t ∧ t ≤ M + 1) ∨ (i.served = some t ∧ 0 < t)) ∧
-    ∀ c ∈ windowChoices i 0 comfortableTokens (some 8192), c.note ≠ .belowMinimum := by
+    ∀ c ∈ windowChoices i 0 comfortableTokens (some 8192),
+      c.note ≠ .belowMinimum ∧ (c.note = .belowDefault ↔ c.tokens < 8192) := by
   refine ⟨?_, fun c hc => ?_⟩
   · unfold windowChoices
     rw [windowChoicesFrom_tokens]
@@ -689,8 +692,12 @@ theorem floor_off_choices (i : MInfo) (M t : Nat) (hM : i.maximum = some (M + 1)
     obtain ⟨t, _, rfl⟩ := hc
     have h0 : ¬ t < 0 := Nat.not_lt_zero t
     dsimp only
-    rw [if_neg h0]
-    split <;> (try split) <;> (try split) <;> (try split) <;> (try split) <;> simp
+    rw [if_neg h0, Option.getD_some]
+    by_cases h1 : t < 8192
+    · rw [if_pos h1]; simp [h1]
+    · rw [if_neg h1]
+      have hk : comfortableTokens / 2 < comfortableTokens := by decide
+      split <;> (try split) <;> (try split) <;> (try split) <;> (try split) <;> simp [h1]
 
 /-- The #180 floor-choice case: with the floor at 50,000 on a model served at 32,768 of 131,072,
 the floor is offered and suggested. -/

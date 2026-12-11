@@ -4863,7 +4863,7 @@
       "dr": "DR-035",
       "kind": "ux",
       "status": "proved",
-      "quote": "With the floor off (`min_usable_context_tokens: -1`), the choices start at AutoSE's default minimum, 8,192, and no window is noted as below it.",
+      "quote": "With the floor off (`min_usable_context_tokens: -1`), the choices start at AutoSE's default minimum, 8,192, and a window in use below it is noted as below the default minimum, not as too small to work in: a run in it goes ahead.",
       "python": [
         "logic.inference.context_advice.window_choices",
         "gui.bridge._context_payload"

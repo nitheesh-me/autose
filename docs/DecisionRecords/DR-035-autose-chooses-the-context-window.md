@@ -89,7 +89,7 @@ refused while that session is running a turn.
 
 **Amended (2026-12-11, #122):** The window in use is offered even when it is below AutoSE's minimum, and is then noted as below it. "AutoSE's minimum" is never the note of a window below the minimum.
 
-**Amended (2026-12-12, #180):** `window_choices()` offers every power of two from the floor up to the model's maximum, plus the floor itself when it is not one. The floor is the configured `min_usable_context_tokens`, which the panel judges against since #180, so a floor of 50,000 is offered, and suggested where the verdict suggests it. With the floor off (`min_usable_context_tokens: -1`), the choices start at AutoSE's default minimum, 8,192, and no window is noted as below it.
+**Amended (2026-12-12, #180):** `window_choices()` offers every power of two from the floor up to the model's maximum, plus the floor itself when it is not one. The floor is the configured `min_usable_context_tokens`, which the panel judges against since #180, so a floor of 50,000 is offered, and suggested where the verdict suggests it. With the floor off (`min_usable_context_tokens: -1`), the choices start at AutoSE's default minimum, 8,192, and a window in use below it is noted as below the default minimum, not as too small to work in: a run in it goes ahead.
 
 ### Remedies say what actually works
 

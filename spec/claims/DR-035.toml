@@ -133,7 +133,7 @@ python = ["logic.inference.context_advice.window_choices"]
 
 [[claim]]
 id = "DR-035.c17"
-quote = "With the floor off (`min_usable_context_tokens: -1`), the choices start at AutoSE's default minimum, 8,192, and no window is noted as below it."
+quote = "With the floor off (`min_usable_context_tokens: -1`), the choices start at AutoSE's default minimum, 8,192, and a window in use below it is noted as below the default minimum, not as too small to work in: a run in it goes ahead."
 kind = "ux"
 scope = "model"
 reason = ""
