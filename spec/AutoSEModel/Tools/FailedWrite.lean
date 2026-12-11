@@ -36,6 +36,10 @@ structure Call where
   started : Bool := true
   /-- A non-write call refused by the read-only repeat guard (`_check_repeated_call`). -/
   refusedRepeat : Bool := false
+  /-- For a write: whether its target file still holds what it held when a write under the
+  same key failed (`_file_state` compared with `failed_on`, #120). An oracle: a command left
+  running in the background (DR-062) can change the file with no call reaching the loop. -/
+  fileSame : Bool := true
   deriving DecidableEq, Repr
 
 /-- `_is_error_result`: the result, left-stripped, first 40 characters, lowercased, starts
@@ -72,6 +76,15 @@ def lookup (r : Record) (k : Key) : Nat := ((r.find? (·.1 == k)).map (·.2)).ge
 
 def set (r : Record) (k : Key) (n : Nat) : Record := (k, n) :: r.filter (·.1 != k)
 
+theorem lookup_filter_self (r : Record) (k : Key) : lookup (r.filter (·.1 != k)) k = 0 := by
+  unfold lookup
+  have h : (r.filter (·.1 != k)).find? (·.1 == k) = none := by
+    rw [List.find?_eq_none]
+    intro x hx
+    simp only [List.mem_filter, bne_iff_ne, ne_eq] at hx
+    simp [hx.2]
+  simp [h]
+
 /-- What the loop does with one call: the record after it, whether the handler was invoked,
 and whether this call ends the stage after the round. -/
 structure After where
@@ -80,10 +93,18 @@ structure After where
   stop : Bool
   deriving DecidableEq, Repr
 
+/-- A recorded write's entry, dropped when its file no longer holds what it held at the failure
+(#120): the send is then a first send again. `fileSame` is read only for a recorded key. -/
+def forget (r : Record) (c : Call) : Record :=
+  match c.key with
+  | some k => if lookup r k != 0 && !c.fileSame then r.filter (·.1 != k) else r
+  | none => r
+
 /-- The failed-write part of the `for call in completion.tool_calls` body. Since #58 a call
 clears the record only when it may have changed files: a write that ran and did not fail, or a
-call `mayHaveChangedFiles` accepts. -/
-@[py_mirror "logic.common.agent.BaseAgent._iterate"]
+call `mayHaveChangedFiles` accepts. Since #120 a write whose file changed since its failure
+runs again. -/
+@[py_mirror "logic.common.agent.BaseAgent._iterate" "logic.common.agent.BaseAgent._file_state"]
 def onCall (r : Record) (c : Call) : After :=
   match c.kind with
   | .readOnly => ⟨r, !c.refusedRepeat, false⟩
@@ -92,6 +113,7 @@ def onCall (r : Record) (c : Call) : After :=
     else if mayHaveChangedFiles c then ⟨[], true, false⟩
     else ⟨r, true, false⟩
   | .write =>
+    let r := forget r c
     let sends := match c.key with | some k => lookup r k | none => 0
     let cleared := if c.executed then [] else r
     match c.key with
@@ -135,6 +157,16 @@ outside the model (the contents here have none). -/
 def evidenceText (content : String) : String :=
   if isErrorResult content then String.ofList (subDigits content.toList) else content
 
+theorem forget_fresh (r : Record) (c : Call) (h : ∀ k, c.key = some k → lookup r k = 0) :
+    forget r c = r := by
+  unfold forget
+  cases hk : c.key with
+  | none => rfl
+  | some k => simp [h k hk]
+
+theorem forget_same (r : Record) (c : Call) (hs : c.fileSame = true) : forget r c = r := by
+  unfold forget; cases c.key <;> simp [hs]
+
 /-- `_is_new_evidence`: the (tool, digested result) pair was not seen before. -/
 @[py_mirror "logic.common.agent.BaseAgent._is_new_evidence"]
 def newEvidence (seen : List (String × String)) (c : Call) : Bool :=
@@ -168,23 +200,26 @@ tallies under. -/
 theorem recorded_under_repeat_key (r : Record) (c : Call) (k : Key) (hw : c.kind = .write)
     (hk : c.key = some k) (hfresh : lookup r k = 0) (herr : isErrorResult c.result = true) :
     lookup (onCall r c).record k = 1 ∧ lookup (repeatTally [] c) k = 1 := by
-  simp only [onCall, hw, hk, hfresh, herr]
+  have hf := forget_fresh r c (fun k' h => by rw [hk] at h; cases h; exact hfresh)
+  simp only [onCall, hw, hk, hf, hfresh, herr]
   simp [lookup, set, repeatTally, hk]
 
 /-- DR-070: the first send runs. -/
 @[dr_claim "DR-070.c2"]
 theorem first_send_runs (r : Record) (c : Call) (k : Key) (hw : c.kind = .write)
     (hk : c.key = some k) (hfresh : lookup r k = 0) : (onCall r c).ran = true := by
-  simp only [onCall, hw, hk, hfresh]
+  have hf := forget_fresh r c (fun k' h => by rw [hk] at h; cases h; exact hfresh)
+  simp only [onCall, hw, hk, hf, hfresh]
   simp only [bne_self_eq_false, Bool.false_eq_true, if_false]
   split <;> rfl
 
-/-- DR-070: the second send (the record holds one failed send) is not run. -/
+/-- DR-070: the second send (the record holds one failed send) is not run, while its file holds
+what it held when the first send failed (amended for #120). -/
 @[dr_claim "DR-070.c3"]
 theorem second_send_refused (r : Record) (c : Call) (k : Key) (hw : c.kind = .write)
-    (hk : c.key = some k) (h1 : lookup r k = 1) :
+    (hk : c.key = some k) (hs : c.fileSame = true) (h1 : lookup r k = 1) :
     (onCall r c).ran = false ∧ lookup (onCall r c).record k = 2 := by
-  simp only [onCall, hw, hk, h1]
+  simp only [onCall, hw, hk, forget_same r c hs, h1]
   simp [lookup, set]
 
 theorem onRound_stop (r : Record) : ∀ (cs : List Call) (pre : List Call) (c : Call)
@@ -199,13 +234,14 @@ theorem onRound_stop (r : Record) : ∀ (cs : List Call) (pre : List Call) (c : 
 a stall does, with one request for the answer and the tools removed. -/
 @[dr_claim "DR-070.c4"]
 theorem third_send_ends (r : Record) (pre post : List Call) (c : Call) (k : Key)
-    (hw : c.kind = .write) (hk : c.key = some k) (h2 : lookup (onRound r pre).1 k = 2)
-    (stalled : Nat) (progressed : Bool) :
+    (hw : c.kind = .write) (hk : c.key = some k) (hs : c.fileSame = true)
+    (h2 : lookup (onRound r pre).1 k = 2) (stalled : Nat) (progressed : Bool) :
     (onCall (onRound r pre).1 c).ran = false ∧
       endRound stalled progressed (onRound r (pre ++ c :: post)).2 = .answerWithoutTools := by
+  have hf := forget_same (onRound r pre).1 c hs
   have hstop : (onCall (onRound r pre).1 c).stop = true := by
-    simp only [onCall, hw, hk, h2]; simp [maxSends]
-  refine ⟨by simp only [onCall, hw, hk, h2]; rfl, ?_⟩
+    simp only [onCall, hw, hk, hf, h2]; simp [maxSends]
+  refine ⟨by simp only [onCall, hw, hk, hf, h2]; rfl, ?_⟩
   rw [onRound_stop r _ pre c post rfl hstop]; rfl
 
 /-- DR-070: the record is cleared by a write that ran and succeeded, and by a call that may
@@ -228,12 +264,14 @@ theorem record_cleared_only_by_what_can_change_files (r : Record) (c : Call) :
     (c.tool ∉ "run_command" :: backgroundToolNames → mayHaveChangedFiles c = false) := by
   refine ⟨fun hw hx he hk => ?_, fun hw hx he hk => ?_, fun ho hr hm => ?_, fun ho hm => ?_,
     fun hr => ?_, fun hx => ?_, fun ht hx hs => ?_, fun ht => ?_⟩
-  · cases hc : c.key with
-    | none => simp [onCall, hw, hc, he, hx]
-    | some k => simp [onCall, hw, hc, he, hk k hc, hx]
-  · cases hc : c.key with
-    | none => simp [onCall, hw, hc, he, hx]
-    | some k => simp [onCall, hw, hc, he, hk k hc, hx]
+  · have hf := forget_fresh r c hk
+    cases hc : c.key with
+    | none => simp [onCall, hw, hc, hf, he, hx]
+    | some k => simp [onCall, hw, hc, hf, he, hk k hc, hx]
+  · have hf := forget_fresh r c hk
+    cases hc : c.key with
+    | none => simp [onCall, hw, hc, hf, he, hx]
+    | some k => simp [onCall, hw, hc, hf, he, hk k hc, hx]
   · simp [onCall, ho, hr, hm]
   · simp only [onCall, ho]
     split <;> simp [hm]
@@ -310,7 +348,8 @@ theorem denial_not_recorded (r : Record) (c : Call) (k : Key) (rest : String)
   have he : isErrorResult c.result = false := by
     rw [hd]; simp [isErrorResult, String.toList_append, List.isPrefixOf]
   refine ⟨he, ?_⟩
-  simp only [onCall, hw, hk, hfresh, he]
+  have hf := forget_fresh r c (fun k' h => by rw [hk] at h; cases h; exact hfresh)
+  simp only [onCall, hw, hk, hf, hfresh, he]
   cases c.executed <;> simp_all [lookup]
 
 /-- DR-070: a failing write resent with a different argument runs (it is a different key) and,
@@ -329,39 +368,107 @@ theorem varied_write_caught_by_stall_guard (r : Record) (c : Call) (k : Key)
 
 /-! ## Review findings (#111–#114) -/
 
-/-- Whether the loop counts a write call that it handed to the executor as a change
+/-- Whether the loop counted a write call that it handed to the executor as a change before #119
 (`changes_made += 1`, on the revert path and the success path): any result `_is_error_result`
-does not call an error. The loop never reads `executed`. -/
-@[py_mirror "logic.common.agent.BaseAgent._iterate"]
-def countsAsChange (c : Call) : Bool := c.kind == .write && !isErrorResult c.result
+does not call an error. The loop never read `executed`. -/
+def countsAsChangeBefore (c : Call) : Bool := c.kind == .write && !isErrorResult c.result
 
-/-- `requires_changes` says finishing "without one successful write_file/edit_file" is a failure
-to do the job. With edits gated, a write the user denies is handed to the executor, which runs
-nothing (`executed = false`) and answers `Denied: …`. That is not an error result, so the loop
-counts it as a change and the stage is never told it changed no file. -/
-@[dr_refutes "CODE.requires-changes" 119]
+/-- Whether the loop counts a write call that it handed to the executor as a change: since #119
+only one the executor ran (`result.executed`) whose result is not an error. A call that did not
+run also skips the revert check and leaves the read tallies as they were. -/
+@[py_mirror "logic.common.agent.BaseAgent._iterate"]
+def countsAsChange (c : Call) : Bool := c.kind == .write && c.executed && !isErrorResult c.result
+
+/-- The witness #119 was filed with. `requires_changes` says finishing "without one successful
+write_file/edit_file" is a failure to do the job. With edits gated, a write the user denies is
+handed to the executor, which runs nothing (`executed = false`) and answers `Denied: …`. That is
+not an error result, so the loop counted it as a change and the stage was never told it changed
+no file. -/
 theorem denied_write_counts_as_change :
     let denied : Call := { kind := .write, tool := "write_file",
                            key := some ("write_file", "{\"content\": \"x = 1\\n\", \"path\": \"a.py\"}"),
                            result := "Denied: the user did not approve this 'write_file' call",
                            executed := false }
-    denied.executed = false ∧ (onCall [] denied).ran = true ∧ countsAsChange denied = true := by
+    denied.executed = false ∧ (onCall [] denied).ran = true ∧ countsAsChangeBefore denied = true := by
   decide +kernel
 
-/-- DR-070: the refusal says "No file has changed since". The loop's only evidence is the calls
-it sees; a background command (DR-062) started earlier keeps running between calls and can
-rewrite the file with no call reaching the loop. Here the edit fails while the file is at
-version 0; the background command takes it to version 1; the same edit, which would now
-succeed, is refused as if nothing changed, and its third send ends the stage. -/
-@[dr_refutes "DR-070.c8" 120]
+/-- `requires_changes`: a write counts as a change only when the executor ran it and its result
+is not an error. A denied write (the witness above) no longer counts. -/
+@[dr_claim "CODE.requires-changes"]
+theorem change_needs_a_write_that_ran (c : Call) :
+    countsAsChange c = true ↔
+      c.kind = .write ∧ c.executed = true ∧ isErrorResult c.result = false := by
+  unfold countsAsChange
+  cases hk : c.kind <;> cases hx : c.executed <;> cases he : isErrorResult c.result <;> simp
+
+example :
+    let denied : Call := { kind := .write, tool := "write_file",
+                           key := some ("write_file", "{\"content\": \"x = 1\\n\", \"path\": \"a.py\"}"),
+                           result := "Denied: the user did not approve this 'write_file' call",
+                           executed := false }
+    countsAsChange denied = false := by
+  decide +kernel
+
+/-- The loop before #120: it never compared the file, so every resend was treated as if the file
+still held what it held at the failure. -/
+def onCallBefore120 (r : Record) (c : Call) : After := onCall r { c with fileSame := true }
+
+/-- The witness #120 was filed with. The refusal says "No file has changed since". Before the
+fix the loop's only evidence was the calls it saw; a background command (DR-062) started earlier
+keeps running between calls and can rewrite the file with no call reaching the loop. Here the
+edit fails while the file is at version 0; the background command takes it to version 1; the
+same edit, which would now succeed, was refused as if nothing changed, and its third send ended
+the stage. -/
 theorem background_change_unseen :
     let k : Key := ("edit_file", "{\"edits\": [{\"new_str\": \"a = 2\", \"old_str\": \"a = 1\"}], \"path\": \"t.py\"}")
     let failedAt : Nat := 0
     let now : Nat := failedAt + 1  -- the background command rewrote t.py; no call says so
-    let r1 := (onCall [] (failing k)).record
-    let second := onCall r1 (failing k)
-    second.ran = false ∧ failedAt ≠ now ∧ (onCall second.record (failing k)).stop = true := by
+    let r1 := (onCallBefore120 [] (failing k)).record
+    let second := onCallBefore120 r1 (failing k)
+    second.ran = false ∧ failedAt ≠ now ∧ (onCallBefore120 second.record (failing k)).stop = true := by
   decide +kernel
+
+/-- The same input now: the file no longer holds what it held at the failure, so the second send
+runs. Had it failed again, the third send would be a second send against the new content, and
+refused, not the end of the stage. -/
+example :
+    let k : Key := ("edit_file", "{\"edits\": [{\"new_str\": \"a = 2\", \"old_str\": \"a = 1\"}], \"path\": \"t.py\"}")
+    let r1 := (onCall [] (failing k)).record
+    let second := onCall r1 { failing k with fileSame := false }
+    let third := onCall second.record (failing k)
+    second.ran = true ∧ lookup second.record k = 1 ∧ third.ran = false ∧ third.stop = false := by
+  decide +kernel
+
+/-- DR-070 as amended for #120: a send of a recorded write is refused exactly while its file
+still holds what it held when the write failed. -/
+@[dr_claim "DR-070.c9"]
+theorem resend_refused_only_while_file_same (r : Record) (c : Call) (k : Key)
+    (hw : c.kind = .write) (hk : c.key = some k) (hr : lookup r k ≠ 0) :
+    (onCall r c).ran = !c.fileSame := by
+  cases hs : c.fileSame
+  · have hf : forget r c = r.filter (·.1 != k) := by
+      simp [forget, hk, hs, hr]
+    simp only [onCall, hw, hk, hf, lookup_filter_self]
+    simp only [bne_self_eq_false, Bool.false_eq_true, if_false]
+    split <;> rfl
+  · have hf := forget_same r c hs
+    simp only [onCall, hw, hk, hf]
+    simp [hr]
+
+/-- DR-070.c8: a write is refused only on facts the loop checked: the same call failed before
+(its record is not empty) and its file still holds what it held then. "No file has changed"
+is read as the write's own file (`fileSame`). Outside the model: a `write_file` that failed on a
+folder above the file (a file where a folder should be, a folder it may not write) and that a
+background command then fixes is still refused, since `_file_state` looks at the file only. -/
+@[dr_claim "DR-070.c8"]
+theorem refusal_states_checked_facts (r : Record) (c : Call) (k : Key) (hw : c.kind = .write)
+    (hk : c.key = some k) (hn : (onCall r c).ran = false) :
+    lookup r k ≠ 0 ∧ c.fileSame = true := by
+  by_cases h0 : lookup r k = 0
+  · rw [first_send_runs r c k hw hk h0] at hn; cases hn
+  · refine ⟨h0, ?_⟩
+    rw [resend_refused_only_while_file_same r c k hw hk h0] at hn
+    simpa using hn
 
 /-- The loop of this PR without the `started` flag, that is, with #58 fixed and #121 not: it
 could not tell a `run_command` its own checks refused from one that started, and treated every

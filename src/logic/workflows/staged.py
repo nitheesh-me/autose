@@ -1138,7 +1138,14 @@ def _track_changes(
     *accepted* writes are recorded. A refused write returns an error string, which is how a
     refusal is told apart from a change.
     """
-    track_changes(agent, journal, on_change=memory.note_file_changed)
+    # A write of the bytes the file already held is no change (#77), but it is
+    # still an accepted write, which clears the commands kept (DR-072).
+    track_changes(
+        agent,
+        journal,
+        on_change=memory.note_file_changed,
+        on_accept=lambda _path: memory.note_write(),
+    )
 
 
 def _track_commands(agent: StageAgent, memory: RequestMemory) -> None:

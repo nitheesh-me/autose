@@ -123,10 +123,17 @@ def effectiveLimit (limit asked : Option Nat) : Option Nat :=
 
 /-! ## DR-085.5: Execute's work is kept when its report has no ledger -/
 
+/-- `track_changes`' `notifying` before #77: a write tool's result that is not an error recorded
+its path in `memory.files_changed`, whatever the file held afterwards. -/
+def recordedBefore (result : String) : Bool := !startsWith result "Error:"
+
 /-- `track_changes`' `notifying`: a write tool's result that is not an error records its path
-in `memory.files_changed`, whatever the file holds afterwards. -/
-@[py_mirror "logic.common.changes.track_changes"]
-def recorded (result : String) : Bool := !startsWith result "Error:"
+in `memory.files_changed` when the file's digest after the call differs from the one before it
+(`_file_digest`), or when the one before could not be read (`none`), where equality proves
+nothing (#77). -/
+@[py_mirror "logic.common.changes.track_changes" "logic.common.changes._file_digest"]
+def recorded (result : String) (before after : Option String) : Bool :=
+  !startsWith result "Error:" && (before.isNone || before != after)
 
 /-- `_keep_ledger`: the statuses kept (all `In Progress`), or `none` to run the stage again.
 `allowed` is the stage's statuses, `reqs` the run's requirement ids, `changed` the paths
@@ -478,17 +485,55 @@ structure Write where
   result : String
   deriving DecidableEq, Repr
 
-def changedPaths (ws : List Write) : List String := (ws.filter (recorded ·.result)).map (·.path)
+/-- The paths `memory.files_changed` holds after the writes, both snapshots readable. -/
+def changedPaths (ws : List Write) : List String :=
+  (ws.filter fun w => recorded w.result (some w.before) (some w.after)).map (·.path)
 
-/-- DR-085.5 says the rule applies only when the run changed a file through the write tools. A
-`write_file` that writes back what the file already held returns "Wrote …", which is recorded,
-so an Execute that changed nothing keeps its ledger instead of running again. -/
-@[dr_refutes "DR-085.c10" 77]
+/-- The same before #77, when any write that was not an error counted. -/
+def changedPathsBefore (ws : List Write) : List String :=
+  (ws.filter (recordedBefore ·.result)).map (·.path)
+
+/-- The witness #77 was filed with. DR-085.5 says the rule applies only when the run changed a
+file through the write tools. A `write_file` that writes back what the file already held returns
+"Wrote …", which was recorded, so an Execute that changed nothing kept its ledger instead of
+running again. -/
 theorem unchanged_write_keeps_ledger :
     let w : Write := ⟨"x.py", "a = 1\n", "a = 1\n", "Wrote 1 line(s) to x.py"⟩
     w.before = w.after ∧
-      keepLedger executeStatuses ["R1"] (changedPaths [w]) = some ["In Progress"] := by
+      keepLedger executeStatuses ["R1"] (changedPathsBefore [w]) = some ["In Progress"] := by
   decide +kernel
+
+/-- The same input now: the write is not recorded, and the stage is run again. A write that did
+change the file still keeps the ledger. -/
+example :
+    let w : Write := ⟨"x.py", "a = 1\n", "a = 1\n", "Wrote 1 line(s) to x.py"⟩
+    let w2 : Write := ⟨"x.py", "a = 1\n", "a = 2\n", "Wrote 1 line(s) to x.py"⟩
+    keepLedger executeStatuses ["R1"] (changedPaths [w]) = none ∧
+      keepLedger executeStatuses ["R1"] (changedPaths [w, w2]) = some ["In Progress"] := by
+  decide +kernel
+
+/-- DR-085.5: the ledger is kept only when some write through the write tools succeeded and
+left its file holding something else; an Execute whose writes all left their files as they were
+is run again. -/
+@[dr_claim "DR-085.c10"]
+theorem ledger_kept_only_after_a_change (allowed reqs : List String) (ws : List Write) :
+    ((keepLedger allowed reqs (changedPaths ws)).isSome = true →
+      ∃ w ∈ ws, w.before ≠ w.after ∧ startsWith w.result "Error:" = false) ∧
+    ((∀ w ∈ ws, w.before = w.after) → keepLedger allowed reqs (changedPaths ws) = none) := by
+  constructor
+  · intro h
+    have hne : changedPaths ws ≠ [] := by
+      intro he; simp [keepLedger, he] at h
+    obtain ⟨p, hp⟩ := List.exists_mem_of_ne_nil _ hne
+    simp only [changedPaths, List.mem_map, List.mem_filter] at hp
+    obtain ⟨w, ⟨hw, hr⟩, -⟩ := hp
+    refine ⟨w, hw, ?_, ?_⟩ <;> simp_all [recorded]
+  · intro hall
+    have he : changedPaths ws = [] := by
+      simp only [changedPaths, List.map_eq_nil_iff, List.filter_eq_nil_iff]
+      intro w hw
+      simp [recorded, hall w hw]
+    simp [keepLedger, he]
 
 /-- DR-085.5: Plan is still retried: its one status is not `In Progress`. -/
 @[dr_claim "DR-085.c11"]

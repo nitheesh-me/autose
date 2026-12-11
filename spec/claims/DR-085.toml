@@ -81,7 +81,7 @@ quote = "This applies only when the run has changed a file through the write too
 kind = "safety"
 scope = "model"
 reason = ""
-python = ["logic.workflows.staged.StagedWorkflow._keep_ledger", "logic.common.changes.track_changes"]
+python = ["logic.workflows.staged.StagedWorkflow._keep_ledger", "logic.common.changes.track_changes", "logic.common.changes._file_digest"]
 
 [[claim]]
 id = "DR-085.c11"
