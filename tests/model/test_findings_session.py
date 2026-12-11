@@ -40,9 +40,8 @@ def _writer(root):
     return write
 
 
-@finding(1)
 def test_round_trip_of_an_oversize_file_leaves_no_change(tmp_path):
-    """DR-024.c5 — `AutoSE.Session.Journal.oversize_round_trip_leaves_change`."""
+    """DR-024.c5, fixed by nitheesh-me/autose#50 — `AutoSE.Session.Journal.back_to_start_leaves_nothing_past_the_cap`."""
     (tmp_path / "big.txt").write_bytes(b"ABCDEFGH")
     journal = ChangeJournal(Workspace(tmp_path), max_snapshot_bytes=4)
     write = journal.observe(_writer(tmp_path), tool="write_file")
@@ -126,9 +125,8 @@ def test_minus_one_session_history_means_no_limit():
     assert [(e.prompt, e.answer) for e in memory.exchanges] == six
 
 
-@finding(9)
 def test_change_past_the_cap_keeps_its_kind(tmp_path):
-    """DR-026.c17 — `AutoSE.Session.Store.dropped_content_reads_as_created`."""
+    """DR-026.c17, fixed by nitheesh-me/autose#101 — `AutoSE.Session.Store.dropped_content_keeps_kind`."""
     edited = FileChange(path="bundle.js", before=b"a" * 150_000, after=b"b" * 150_000)
     removed = FileChange(path="old.js", before=b"c" * 300_000, after=None)
     turn = TurnRecord(prompt="p", answer="a", tier="craft", changes=(edited, removed))

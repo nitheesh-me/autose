@@ -4,8 +4,8 @@
     "in_scope": 567,
     "by_status": {
       "out-of-scope": 110,
-      "proved": 492,
-      "refuted": 52,
+      "proved": 495,
+      "refuted": 49,
       "unmodelled": 23
     },
     "settled_pct": 95.9,
@@ -76,10 +76,10 @@
       "tui.headless",
       "tui.interrupt"
     ],
-    "functions_in_modelled_modules": 620,
-    "functions_mirrored": 247,
-    "mirrors_diff_tested": 282,
-    "mirrors_total": 468,
+    "functions_in_modelled_modules": 625,
+    "functions_mirrored": 252,
+    "mirrors_diff_tested": 289,
+    "mirrors_total": 477,
     "lean_theorems": 539,
     "sorry_free": true
   },
@@ -180,8 +180,7 @@
       "unmodelled": 1
     },
     "DR-024": {
-      "proved": 16,
-      "refuted": 1
+      "proved": 17
     },
     "DR-025": {
       "proved": 5,
@@ -189,8 +188,8 @@
       "out-of-scope": 2
     },
     "DR-026": {
-      "proved": 14,
-      "refuted": 3
+      "proved": 15,
+      "refuted": 2
     },
     "DR-027": {
       "proved": 8
@@ -358,8 +357,8 @@
       "proved": 9
     },
     "DR-071": {
-      "proved": 2,
-      "refuted": 2
+      "proved": 3,
+      "refuted": 1
     },
     "DR-072": {
       "proved": 7
@@ -2687,19 +2686,17 @@
       "id": "DR-024.c5",
       "dr": "DR-024",
       "kind": "safety",
-      "status": "refuted",
+      "status": "proved",
       "quote": "A file edited back to exactly where it started leaves no change at all.",
       "python": [
         "logic.common.changes.ChangeJournal.record",
-        "logic.common.changes.ChangeJournal.changes"
+        "logic.common.changes.ChangeJournal.changes",
+        "logic.common.changes.ChangeJournal._snapshot"
       ],
-      "proved_by": [],
-      "refuted_by": [
-        {
-          "decl": "AutoSE.Session.Journal.oversize_round_trip_leaves_change",
-          "issue": 50
-        }
+      "proved_by": [
+        "AutoSE.Session.Journal.back_to_start_leaves_nothing_past_the_cap"
       ],
+      "refuted_by": [],
       "reason": ""
     },
     {
@@ -3292,19 +3289,17 @@
       "id": "DR-026.c17",
       "dr": "DR-026",
       "kind": "ux",
-      "status": "refuted",
+      "status": "proved",
       "quote": "A change past a cap keeps its path and its place in the history and loses its content, marked unrestorable with the reason — so a resumed session says \"this file changed, and I can no longer put it back\" rather than either lying about it",
       "python": [
         "logic.persistence._bound_changes",
-        "logic.common.changes.FileChange.kind"
+        "logic.common.changes.FileChange.kind",
+        "logic.common.changes.FileChange.without_content"
       ],
-      "proved_by": [],
-      "refuted_by": [
-        {
-          "decl": "AutoSE.Session.Store.dropped_content_reads_as_created",
-          "issue": 101
-        }
+      "proved_by": [
+        "AutoSE.Session.Store.dropped_content_keeps_kind"
       ],
+      "refuted_by": [],
       "reason": ""
     },
     {
@@ -9316,19 +9311,17 @@
       "id": "DR-071.c2",
       "dr": "DR-071",
       "kind": "safety",
-      "status": "refuted",
+      "status": "proved",
       "quote": "Reading the disk, not the journal's last write, means a file a command changed afterwards is shown as it now is. A file put back as it was is not shown.",
       "python": [
         "logic.workflows.run_changes.run_changes",
-        "logic.workflows.run_changes._as_on_disk"
+        "logic.workflows.run_changes._as_on_disk",
+        "logic.workflows.run_changes._differs"
       ],
-      "proved_by": [],
-      "refuted_by": [
-        {
-          "decl": "AutoSE.Pipeline.Inputs.put_back_large_file_shown",
-          "issue": 39
-        }
+      "proved_by": [
+        "AutoSE.Pipeline.Inputs.put_back_large_file_not_shown"
       ],
+      "refuted_by": [],
       "reason": ""
     },
     {
@@ -12139,7 +12132,7 @@
       "python": "logic.common.changes.ChangeJournal.record",
       "status": "mirrored+diff-tested",
       "lean": [
-        "AutoSE.Session.Journal.record"
+        "AutoSE.Session.Journal.recordP"
       ]
     },
     {
@@ -12177,9 +12170,30 @@
       ]
     },
     {
+      "python": "logic.common.changes.FileChange.original",
+      "status": "mirrored+diff-tested",
+      "lean": [
+        "AutoSE.Session.Journal.FileChange.original"
+      ]
+    },
+    {
+      "python": "logic.common.changes.FileChange.result",
+      "status": "mirrored+diff-tested",
+      "lean": [
+        "AutoSE.Session.Journal.FileChange.result"
+      ]
+    },
+    {
       "python": "logic.common.changes.FileChange.stats",
       "status": "untouched",
       "lean": []
+    },
+    {
+      "python": "logic.common.changes.FileChange.without_content",
+      "status": "mirrored+diff-tested",
+      "lean": [
+        "AutoSE.Session.Store.trimChange"
+      ]
     },
     {
       "python": "logic.common.changes.RevertReport.complete",
@@ -12190,6 +12204,21 @@
       "python": "logic.common.changes.RevertReport.empty",
       "status": "untouched",
       "lean": []
+    },
+    {
+      "python": "logic.common.changes.file_fingerprint",
+      "status": "mirrored+diff-tested",
+      "lean": [
+        "AutoSE.Pipeline.Inputs.diskPrint",
+        "AutoSE.Session.Journal.snapshot"
+      ]
+    },
+    {
+      "python": "logic.common.changes.fingerprint",
+      "status": "mirrored",
+      "lean": [
+        "AutoSE.Session.Journal.snapshot"
+      ]
     },
     {
       "python": "logic.common.changes.never_restorable",
@@ -15046,9 +15075,30 @@
       "status": "mirrored+diff-tested"
     },
     {
+      "python": "logic.common.changes.ChangeJournal._snapshot",
+      "lean": [
+        "AutoSE.Session.Journal.snapshot"
+      ],
+      "status": "mirrored"
+    },
+    {
+      "python": "logic.common.changes._existed",
+      "lean": [
+        "AutoSE.Session.Store.SChange.kind"
+      ],
+      "status": "mirrored+diff-tested"
+    },
+    {
       "python": "logic.common.changes._file_digest",
       "lean": [
         "AutoSE.Tools.Slips.recorded"
+      ],
+      "status": "mirrored+diff-tested"
+    },
+    {
+      "python": "logic.common.changes._side_print",
+      "lean": [
+        "AutoSE.Session.Journal.orKnown"
       ],
       "status": "mirrored+diff-tested"
     },
@@ -15942,6 +15992,13 @@
         "AutoSE.Pipeline.Inputs.asOnDisk"
       ],
       "status": "mirrored"
+    },
+    {
+      "python": "logic.workflows.run_changes._differs",
+      "lean": [
+        "AutoSE.Pipeline.Inputs.differs"
+      ],
+      "status": "mirrored+diff-tested"
     },
     {
       "python": "logic.workflows.spark.SparkWorkflow._outcome",

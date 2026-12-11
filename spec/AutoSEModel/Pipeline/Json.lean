@@ -90,6 +90,13 @@ def factsJson : Json :=
       ("requirement_frozen", toJson f.requirementFrozen),
       ("requirements_imports_inference", toJson f.requirementsImportsInference)])]
 
+/-- A fingerprint: absent or `null` is unknown, `"absent"` a missing file, a number content. -/
+def optPrint (j : Json) (k : String) : Inputs.Print :=
+  match j.getObjVal? k with
+  | .ok (Json.str "absent") => some none
+  | .ok v => match v.getNat? with | .ok n => some (some n) | .error _ => none
+  | .error _ => none
+
 def disk (j : Json) : Except String Inputs.Disk := do
   match ← getStr j "kind" with
   | "file" => return .file (← j.getObjValAs? Nat "content") ((j.getObjValAs? Bool "big").toOption.getD false)
@@ -149,7 +156,8 @@ def evalFn (fn : String) (j : Json) : Except String Json := do
         let ch : Inputs.Change := {
           path := (← getStr c "path").toList, before := optNat c "before", after := optNat c "after",
           restorable := (c.getObjValAs? Bool "restorable").toOption.getD true,
-          diffLen := ← c.getObjValAs? Nat "diff_len" }
+          diffLen := ← c.getObjValAs? Nat "diff_len",
+          beforePrint := optPrint c "before_print", afterPrint := optPrint c "after_print" }
         return (ch, ← disk (← c.getObjVal? "disk"))
       return match Inputs.runChanges (some cs) with
         | none => Json.null

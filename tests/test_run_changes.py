@@ -69,6 +69,46 @@ def test_a_file_put_back_as_it_was_is_not_shown(tmp_path):
     assert run_changes(journal, workspace) == rc.RunChanges()
 
 
+def _big_journal(workspace: Workspace, original: bytes | None) -> ChangeJournal:
+    """A journal with one write to a file past its 8-byte snapshot cap."""
+    if original is not None:
+        (workspace.root / "big.bin").write_bytes(original)
+    journal = ChangeJournal(workspace, max_snapshot_bytes=8)
+
+    def write(path: str, content: bytes) -> str:
+        (workspace.root / path).write_bytes(content)
+        return "Wrote it."
+
+    journal.observe(write, tool="write_file")("big.bin", b"B" * 50)
+    return journal
+
+
+def test_a_large_file_a_command_put_back_is_not_shown(tmp_path):
+    """#39, DR-071: the file is past the cap, so the fingerprints decide."""
+    workspace = Workspace.at(tmp_path)
+    journal = _big_journal(workspace, b"A" * 50)
+    (tmp_path / "big.bin").write_bytes(b"A" * 50)
+
+    assert run_changes(journal, workspace) == rc.RunChanges()
+
+
+def test_a_large_file_a_command_deleted_after_creating_it_is_not_shown(tmp_path):
+    workspace = Workspace.at(tmp_path)
+    journal = _big_journal(workspace, None)
+    (tmp_path / "big.bin").unlink()
+
+    assert run_changes(journal, workspace) == rc.RunChanges()
+
+
+def test_a_large_file_still_changed_is_named(tmp_path):
+    workspace = Workspace.at(tmp_path)
+    journal = _big_journal(workspace, b"A" * 50)
+    (tmp_path / "big.bin").write_bytes(b"C" * 50)
+
+    section = run_changes(journal, workspace).section
+    assert "# big.bin: it is larger than the 0 KiB AutoSE keeps for undo" in section
+
+
 def test_a_diff_over_the_size_limit_is_named_not_shown(tmp_path, monkeypatch):
     monkeypatch.setattr(rc, "MAX_CHARS", 50)
     workspace = Workspace.at(tmp_path)

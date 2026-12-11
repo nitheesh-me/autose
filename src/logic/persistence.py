@@ -648,20 +648,16 @@ def _bound_changes(
     A change keeps its content when it is restorable, no larger than
     *max_change_bytes*, and no larger than what is left of *budget*, which it
     then spends; otherwise it keeps its path and is marked unrestorable with
-    the reason (DR-026).
+    the reason (DR-026). It keeps its kind too: :meth:`FileChange.without_content`
+    keeps the size and SHA-256 of each side in place of the content (#101).
     """
     kept: list[FileChange] = []
     for change in changes:
         size = len(change.before or b"") + len(change.after or b"")
         if not change.restorable or size > max_change_bytes or size > budget:
             kept.append(
-                replace(
-                    change,
-                    before=None,
-                    after=None,
-                    restorable=False,
-                    reason=change.reason
-                    or "its contents were too large to store with the session",
+                change.without_content(
+                    "its contents were too large to store with the session"
                 )
             )
             continue
@@ -682,6 +678,8 @@ def _change_to_dict(change: FileChange) -> dict[str, Any]:
         "restorable": change.restorable,
         "reason": change.reason,
         "edited_outside": change.edited_outside,
+        "before_print": change.before_print,
+        "after_print": change.after_print,
     }
 
 
@@ -696,7 +694,15 @@ def _change_from_dict(document: Any) -> FileChange:
         restorable=bool(document.get("restorable", True)),
         reason=str(document.get("reason", "")),
         edited_outside=bool(document.get("edited_outside", False)),
+        # Absent from a session file written before they were kept (#101): the
+        # change's kind then comes from its halves, as it did then.
+        before_print=_text(document.get("before_print")),
+        after_print=_text(document.get("after_print")),
     )
+
+
+def _text(value: Any) -> str:
+    return value if isinstance(value, str) else ""
 
 
 #: How deep a turn's trace sits in a session file (the record, its turns, the
