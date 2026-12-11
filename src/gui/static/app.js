@@ -756,7 +756,8 @@ function handleEvent(id, frame) {
       pushActivity(run, {
         kind: "fail",
         icon: "△",
-        html: escapeHtml(`${data.stage || "It"} stopped after ${data.rounds || 0} round(s) — keeping what it had`),
+        // #150: a stop mid-reply keeps no reply.
+        html: escapeHtml(`${data.stage || "It"} stopped after ${data.rounds || 0} round(s) — ${data.kept === false ? "no finished reply to keep" : "keeping what it had"}`),
       });
       break;
     case "context_truncated_by_runtime":
@@ -1605,7 +1606,8 @@ const OUTCOME_REASONS = {
   round_cap: "The round limit was reached before an answer was written.",
   empty_answer: "Its reply was empty. A full context window is the usual cause: raise it under CTX and run again.",
   no_result: "The run ended without producing a result.",
-  cancelled: "Stopped before there was anything to show.",
+  // #150: what streamed before the stop was shown, but the reply was not kept.
+  cancelled: "Stopped before it had a finished reply to keep.",
   inference_failed:
     "A call to the model failed and the run could not continue. Anything it wrote before " +
     "that is listed.",

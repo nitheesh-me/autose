@@ -200,6 +200,18 @@ def _sample() -> RunTrace:
     return recorder.finish()
 
 
+def test_a_stop_note_keeps_whether_a_reply_was_kept_when_stored():
+    """#150: `kept` reads back as a boolean, so a reopened session's Steps say "no finished
+    reply to keep" as the live run did (steps.js tests `note.kept === false`)."""
+    recorder = _recorder()
+    recorder.emit(_event("agent_cancelled", "ctrl-c", stage="spark", rounds=1, kept=False))
+    trace = recorder.finish()
+    stored = RunTrace.from_dict(json.loads(json.dumps(trace.to_dict())))
+    assert stored == trace
+    (note,) = [step for step in stored.to_dict()["steps"] if step.get("kind") == "agent_cancelled"]
+    assert note["kept"] is False and note["rounds"] == 1
+
+
 def test_a_trace_round_trips_through_its_stored_form():
     trace = _sample()
     stored = json.loads(json.dumps(trace.to_dict()))

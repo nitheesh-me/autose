@@ -93,7 +93,7 @@ _NOTE_FIELDS: dict[str, tuple[str, ...]] = {
     "agent_context_thrashing": (),
     "agent_round_cap_reached": (),
     "stop_requested": (),
-    "agent_cancelled": ("rounds",),
+    "agent_cancelled": ("rounds", "kept"),
     "context_truncated_by_runtime": (),
 }
 
@@ -117,7 +117,7 @@ _NOTE_KEYS = frozenset(
 #: is dropped on read rather than handed on (DR-055).
 _STEP_STATUSES = frozenset({"done", "failed", "refused"})
 _FLAG_KEYS = frozenset(
-    {"preview_trimmed", "truncated", "passed", "overridden", "ratcheted", "approved"}
+    {"preview_trimmed", "truncated", "passed", "overridden", "ratcheted", "approved", "kept"}
 )
 _NUMBER_KEYS = frozenset({"elapsed_ms", "iteration", "count", "attempt", "rounds"})
 
