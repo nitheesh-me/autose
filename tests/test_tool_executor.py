@@ -180,3 +180,60 @@ def test_arguments_outside_the_schema_started_nothing_behind_a_wrapper(workspace
     assert (unfit.executed, unfit.started) == (True, False)
     assert (fits.executed, fits.started) == (True, True)
 
+
+
+class _Guarded:
+    """A handler with a precheck, as spark's `OneFileEdits` has (#200)."""
+
+    def __init__(self, refuse):
+        self.refuse = refuse
+        self.calls = 0
+
+    def precheck(self, path="", edits=None, *, workspace, **kwargs):
+        if self.refuse == "raise":
+            raise RuntimeError("precheck bug")
+        return "Error: not this one" if self.refuse else None
+
+    def __call__(self, path="", edits=None, *, workspace, **kwargs):
+        self.calls += 1
+        return f"Edited {path}"
+
+
+def _gated(workspace, handler, gate, events):
+    from logic.common.approval import ApprovalPolicy
+
+    tools = clone_tools(catalog_subset("edit_file"), {"edit_file": handler})
+    return ToolExecutor(tools, workspace=workspace, approval_gate=gate,
+                        approval_policy=ApprovalPolicy.including_edits(), events=events)
+
+
+def test_a_precheck_refusal_comes_before_the_gate(workspace):
+    """#200 (DR-003.c10): a call the tool refuses anyway is not put to the person."""
+    gate, events, handler = RecordingApprovalGate(default=True), RecordingEventSink(), _Guarded(True)
+    result = _gated(workspace, handler, gate, events).execute(
+        tool_call("edit_file", path="b.py", edits=[]))
+    assert gate.requests == [] and handler.calls == 0
+    assert result.content == "Error: not this one"
+    assert result.executed and not result.started  # as a handler's own refusal (#121)
+    assert [e.type for e in events.events] == ["tool_called", "tool_completed"]
+
+
+def test_a_precheck_that_lets_the_call_through_or_fails_leaves_the_gate_as_it_was(workspace):
+    for refuse in (False, "raise"):
+        gate, events, handler = RecordingApprovalGate(default=True), RecordingEventSink(), _Guarded(refuse)
+        result = _gated(workspace, handler, gate, events).execute(
+            tool_call("edit_file", path="a.py", edits=[]))
+        assert len(gate.requests) == 1 and handler.calls == 1
+        assert result.content == "Edited a.py"
+
+
+def test_a_wrapper_keeps_the_precheck_and_a_test_double_gains_none():
+    """`instrument` replaces `fn` only; an object answering every attribute brings no precheck."""
+    from unittest.mock import MagicMock
+
+    handler = _Guarded(True)
+    tool = clone_tools(catalog_subset("edit_file"), {"edit_file": handler})["edit_file"]
+    assert tool.precheck is not None
+    assert tool.clone(fn=lambda **kwargs: "wrapped").precheck is not None
+    double = clone_tools(catalog_subset("edit_file"), {"edit_file": MagicMock()})["edit_file"]
+    assert double.precheck is None

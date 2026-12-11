@@ -3,7 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-08-29
 - **Decision owners:** AutoSE maintainers
-- **Scope:** Request routing, `src/logic/` top-level dispatch. Amended for spark's one file per turn (#36).
+- **Scope:** Request routing, `src/logic/` top-level dispatch. Amended for spark's one file per turn (#36). Amended for that refusal coming before the approval gate (#200): `ToolExecutor.execute`, `Tool.precheck`.
 
 ## Context
 
@@ -36,6 +36,8 @@ Each tier maps to a distinct workflow shape, not just a model/budget swap:
 **Amended (2026-12-12, #17 pair 1):** The ratchet applies to the classifier and to a restored session. A tier the person chooses (`--tier`, the picker) is used as chosen, lower too (DR-049), so "never down, for the lifetime of the session" holds for classification, not for a person's choice.
 
 **Amended (2026-12-12, #36, decision #142):** One spark turn changes at most one file. Its `edit_file` refuses an edit to a second file before it runs, with "this needs more than one file; switch to craft", and the turn goes on with the file it has. Writes through an approved `run_command` are not counted.
+
+**Amended (2026-12-12, #200):** The refusal comes before the approval gate: with `approval.require_edit_approval: true`, an edit to a second file is refused without asking the person, since no answer would let it run.
 
 ## Consequences
 

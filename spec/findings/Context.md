@@ -212,7 +212,17 @@ though a run in it goes ahead. The panel now passes the floor (0) and starts the
 `lowest`; such a window is noted "below AutoSE's default minimum — the floor is off, so a run goes
 ahead" (c17, `floor_off_choices`).
 
-## Context-7: the floor among the window choices is noted "more room for long runs", #197
+## Context-7: the floor among the window choices is noted "more room for long runs", #197 (fixed)
+
+- Fixed by the PR for #197–#200: `window_choices` notes the floor's own row (with the floor off,
+  the default minimum's) as AutoSE's minimum, whatever its size; above 32,768 its words are
+  "AutoSE's minimum, as configured — no run here goes ahead in less". A window above the floor is
+  tight, room or more room against 32,768, so with a floor of 4,096 an 8,192 window is now
+  "tight". DR-035 is amended (DR-035.c18). Lean proves c14 again over the new rule
+  (`notes_say_what_the_window_means`: the minimum is exactly the floor's row) and c18
+  (`floor_row_is_the_minimum`, the floor off too); the input is kept as
+  `floor_noted_more_room_before`, over `windowChoices180`. The repro is a regression test now.
+  The record below is as found.
 
 Found while reviewing #194 (#180's follow-up). No Lean witness: the notes' words are not modelled.
 
@@ -231,7 +241,21 @@ Found while reviewing #194 (#180's follow-up). No Lean witness: the notes' words
 - **Fix** note a choice equal to `min_usable` as AutoSE's minimum, whatever its size, before the
   comparisons with `comfortable`.
 
-## Context-8: the suggested window is not among the choices, #198
+## Context-8: the suggested window is not among the choices, #198 (fixed)
+
+- Fixed by the PR for #197–#200: `window_choices` offers the suggested window,
+  `max(min_usable, min(comfortable, ceiling))`, whenever it is within the maximum, as it offers
+  the floor, so the row the panel marks is always there. DR-035.c16 is amended to say so and
+  re-proved (`suggested_is_always_a_row`: exactly the powers of two, the floor, the suggested
+  window and the window in use; and with the floor within the maximum, a row is the suggested
+  window and is marked, for a model that publishes a maximum at or above the floor). A maximum
+  below 32,768 is noted "tight for craft and forge, but the most this model holds", and the
+  verdict calls it "the model's maximum" rather than "room for every stage". With the floor off
+  and a maximum below 8,192, that maximum is offered, noted below the default minimum: DR-035.c19
+  refines c17 to say so, and `Facts.floor_off_panel` proves it. The input is kept as
+  `suggested_not_offered_before`. Not covered: with no published maximum and a floor above
+  131,072, the verdict suggests the floor but the list stops at 131,072, as before. The record
+  below is as found.
 
 Found while reviewing #194. No Lean witness: `window_choices`'s offered set is modelled
 (DR-035.c11), but no claim ties it to the suggestion.
