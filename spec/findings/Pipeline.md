@@ -245,22 +245,23 @@ that bare words and dotfiles with no extension are left out rests on the witness
 same reason, and fails the stage at the fifth (`SAME_FAILURE_LIMIT`) with a message that names
 the reason. An attempt fails when `_adopt` refuses its reply (and the repair fails) or when it
 ends incomplete, as an empty turn does after the DR-019 nudges; one cut off by a configured
-`max_tool_rounds` (`round_cap`) is not counted, and the count starts again after it. The reason is `_failure_reason` of the
-complaint: case folded and runs of whitespace as one space, or, for a missing section, only the
-section's name. Every retry after the first waits `RETRY_PAUSE_SECONDS` (1 s) in short sleeps
-that read the cancel token, so a stop ends the wait at once. A configured `max_format_retries`
-allows the same attempts and gives the same message as before (its retries are paced too), and
-turns the same-reason stop off. In Lean, DR-030.c18 is retired (out of scope, superseded) and
-its two halves stay untagged over the old runner (`malformed_ledger_loops_until_stopped_before`,
-`empty_turns_loop_until_stopped_before`, over `runStageBefore`). The new claims proved: c20 and
-c27 `same_failure_stops_stage`, c21 `same_reason_when` (with a differential test of
-`failureReason`), c22 `changing_refusals_loop_until_stopped`, c25 `configured_cap_unchanged`
-(with a cap, `runStage` equals `runStageBefore`), c28 `round_capped_not_counted`. Out of scope
-for the model and covered by tests: c23 (the pause; the model has no clock, and
-`pause_after_first_retry` stays untagged), c24 (a stop cuts the wait short) and c26 (the message
-names the reason). Not covered: a model whose complaint keeps changing still loops until
-stopped, about one attempt a second; that includes an artifact over the size cap, whose
-complaint gives its length. The record below is as found; the theorem it names is now
+`max_tool_rounds` (`round_cap`) is not counted, and the count starts again after it. The reason
+is `_failure_reason` of the complaint: case folded and runs of whitespace as one space, or, for
+a missing section, only the section's name. Every retry after the first waits
+`RETRY_PAUSE_SECONDS` (1 s) in short sleeps that read the cancel token, so a stop ends the wait
+at once. A configured `max_format_retries` allows the same attempts and gives the same message
+as before (its retries are paced too), and turns the same-reason stop off. In Lean, DR-030.c18
+is retired (out of scope, superseded) and its two halves stay untagged over the old runner
+(`malformed_ledger_loops_until_stopped_before`, `empty_turns_loop_until_stopped_before`, over
+`runStageBefore`). The new claims proved: c20 and c27 `same_failure_stops_stage`, c21
+`same_reason_when` (with a differential test of `failureReason`), c22
+`changing_refusals_loop_until_stopped`, c25 `configured_cap_unchanged` (with a cap, `runStage`
+equals `runStageBefore`), c28 `round_capped_not_counted`. Out of scope for the model and
+covered by tests: c23 (the pause; the model has no clock, and `pause_after_first_retry` stays
+untagged), c24 (a stop cuts the wait short) and c26 (the message names the reason). Not
+covered: a model whose complaint keeps changing still loops until stopped, about one attempt a
+second; that includes an artifact over the size cap, whose complaint gives its length. The
+record below is as found; the theorem it names is now
 `malformed_ledger_loops_until_stopped_before`.
 
 Found in a dashboard run ("Retrying Plan ... ×3226"), not by the model. Lean proves the DR-030

@@ -101,9 +101,10 @@ abbrev Reason := Option Problem × Nat
 def sameFailureLimit : Nat := 5
 
 /-- What `_repair_format` (then `_adopt`) gives for a refused output: `none` unless the problem
-is a format error and the repair's output is adopted. -/
+is a `RequirementsFormatError` (an unparseable ledger or a changed ID set; an oversized artifact
+is not repaired) and the repair's output is adopted. -/
 def repairOf (rescope : Bool) (m : Mem) (p : Problem) (rep : Option Output) : Option Mem :=
-  if p == .format then
+  if p != .tooLarge then
     (match rep with
      | some r => match adopt rescope r m with | .ok m' => some m' | .error _ => none
      | none => none)
@@ -234,7 +235,9 @@ theorem capped_from_eq_before (c : Nat) (rescope : Bool) (m : Mem) (as : List At
 
 /-- DR-030 as amended (#130): "A configured `max_format_retries` allows the same number of
 attempts and gives the same message as before, and the same-reason stop does not apply to it."
-Whatever the attempts, a capped stage ends as the runner before #130 ended it. The model has
+Whatever the attempts, a capped stage ends as the runner before #130 ended it. The model has no
+message; that the message is the same is tested
+(`tests/test_limits.py::test_a_configured_retry_cap_applies_exactly_and_alone`). It has
 no clock: with `time_budget_seconds` also set, the 1 s pauses spend the budget, so in Python
 the budget can now end such a stage after fewer attempts than before. -/
 @[dr_claim "DR-030.c25"]
@@ -263,7 +266,7 @@ theorem invalid_ledger_never_canonical (rescope : Bool) (m : Mem) (o : Output)
       intro n hn
       have hc : exceeded (some c) n = false := by simp [exceeded]; omega
       simp only [List.replicate_succ, runStageBefore, hc, Bool.false_eq_true, ↓reduceIte, adopt,
-        ho, repairOf, beq_self_eq_true]
+        ho, repairOf]
       exact ih (n + 1) (by omega)
   exact key c 1 (by omega)
 
@@ -279,7 +282,7 @@ theorem malformed_ledger_loops_until_stopped_before (rescope : Bool) (m : Mem) (
   | zero => simp [runStageBefore, exceeded]
   | succ k ih =>
     simp only [List.replicate_succ, runStageBefore, exceeded, Bool.false_eq_true, ↓reduceIte,
-      adopt, ho, repairOf, beq_self_eq_true]
+      adopt, ho, repairOf]
     exact ih (n + 1)
 
 /-- The other half of DR-030.c18 before #130: an attempt that ends incomplete every time (an
@@ -390,9 +393,9 @@ theorem same_failure_stops_stage (rescope : Bool) (m : Mem) (r : Reason) (n : Na
       (by simp [sameFailureLimit] at hl ⊢; omega)
 
 /-- DR-030 as amended (#130): "An attempt cut off by a configured `max_tool_rounds` is not
-counted, since it may still be making progress, and the count starts again after it." With no `max_format_retries`, round-capped
-attempts, however many, never end the stage on their own, and one between failures for the
-same reason starts the count again. -/
+counted, since it may still be making progress, and the count starts again after it." With no
+`max_format_retries`, round-capped attempts, however many, never end the stage on their own,
+and one between failures for the same reason starts the count again. -/
 @[dr_claim "DR-030.c28"]
 theorem round_capped_not_counted (rescope : Bool) (m : Mem) (k n : Nat)
     (last : Option Reason) (run : Nat) (as : List AttemptObs) :
@@ -402,55 +405,58 @@ theorem round_capped_not_counted (rescope : Bool) (m : Mem) (k n : Nat)
   refine ⟨?_, by simp [runStageFrom, exceeded]⟩
   induction k generalizing n last run with
   | zero => simp [runStageFrom, exceeded]
-  | succ k ih => simp only [List.replicate_succ, runStageFrom, exceeded]; simpa using ih (n + 1) none 0
+  | succ k ih =>
+    simp only [List.replicate_succ, runStageFrom, exceeded]; simpa using ih (n + 1) none 0
 
-/-- Each reply is refused for a different reason than the one before it. -/
-def changes : List Output → Bool
-  | a :: b :: rest => a.why != b.why && changes (b :: rest)
+/-- Each reason differs from the one before it. -/
+def reasonsChange : List Reason → Bool
+  | a :: b :: rest => a != b && reasonsChange (b :: rest)
   | _ => true
 
-/-- A refusal for a different reason than the last restarts the count. -/
-theorem changing_from (rescope : Bool) (m : Mem) (os : List Output)
-    (hall : ∀ o ∈ os, o.ledger = none) (hch : changes os = true) :
-    ∀ (last : Option Reason) (run n : Nat),
-      (∀ o ∈ os.head?, last ≠ some (some .format, o.why)) →
-      runStageFrom none rescope m last run n (os.map fun o => ⟨false, .output o none⟩)
-        = .outOfOracle := by
-  induction os with
-  | nil => intro last run n _; simp [runStageFrom, exceeded]
-  | cons o os ih =>
-    intro last run n hhead
-    have ho : o.ledger = none := hall o (by simp)
-    have hne : last ≠ some (some .format, o.why) := hhead o (by simp)
-    have hbeq : (last == some (some Problem.format, o.why)) = false := by simpa using hne
-    simp only [List.map_cons, runStageFrom, exceeded, Bool.false_eq_true, ↓reduceIte, adopt, ho,
-      repairOf, beq_self_eq_true, hbeq, Option.isNone_none, Bool.true_and, sameFailureLimit]
-    simp only [show ¬ (1 ≥ 5) by omega, decide_false, Bool.false_eq_true, ↓reduceIte]
-    have htail : changes os = true := by
-      cases os with
+/-- Failures each for a different reason than the one before never reach the limit. -/
+theorem changing_failures_from (rescope : Bool) (m : Mem) :
+    ∀ (xs : List (Reason × AttemptObs)), (∀ x ∈ xs, FailsFor rescope m x.1 x.2) →
+      reasonsChange (xs.map Prod.fst) = true →
+      ∀ (last : Option Reason) (run n : Nat), (∀ r ∈ (xs.map Prod.fst).head?, last ≠ some r) →
+      runStageFrom none rescope m last run n (xs.map Prod.snd) = .outOfOracle := by
+  intro xs
+  induction xs with
+  | nil => intro _ _ _ _ _ _; simp [runStageFrom, exceeded]
+  | cons x xs ih =>
+    intro hall hch last run n hhead
+    obtain ⟨r, a⟩ := x
+    have hne : last ≠ some r := hhead r (by simp)
+    have hbeq : (last == some r) = false := by simpa using hne
+    simp only [List.map_cons]
+    rw [step_fails rescope m r a (hall (r, a) (by simp)) last run n _]
+    simp only [hbeq, Bool.false_eq_true, ↓reduceIte, sameFailureLimit,
+      show ¬ (1 ≥ 5) by omega, decide_false]
+    have htail : reasonsChange (xs.map Prod.fst) = true := by
+      cases xs with
       | nil => rfl
-      | cons b bs => simp only [changes, Bool.and_eq_true] at hch; exact hch.2
-    apply ih (fun x hx => hall x (by simp [hx])) htail
-    intro o' ho' h
-    cases os with
-    | nil => simp at ho'
+      | cons b bs => simp only [List.map_cons, reasonsChange, Bool.and_eq_true] at hch; exact hch.2
+    apply ih (fun y hy => hall y (by simp [hy])) htail
+    intro r' hr' h
+    cases xs with
+    | nil => simp at hr'
     | cons b bs =>
-      simp only [List.head?_cons, Option.mem_def, Option.some.injEq] at ho'
-      subst ho'
-      simp only [changes, Bool.and_eq_true, bne_iff_ne, ne_eq] at hch
-      simp only [Option.some.injEq, Prod.mk.injEq, true_and] at h
+      simp only [List.map_cons, List.head?_cons, Option.mem_def, Option.some.injEq] at hr'
+      subst hr'
+      simp only [List.map_cons, reasonsChange, Bool.and_eq_true, bne_iff_ne, ne_eq] at hch
+      simp only [Option.some.injEq] at h
       exact hch.1 h
 
 /-- DR-030 as amended (#130): "A model whose complaint changes from one attempt to the next is
-not stopped: it still loops until someone stops it." With no cap, replies that are all refused,
-each for a different reason than the one before, never end the stage on their own: however
-many there are, it has neither adopted nor failed when they run out. This is what remains of
-the old DR-030.c18. -/
+not stopped: it still loops until someone stops it." With no cap, attempts that all fail (each
+ends incomplete, or `_adopt` refuses its reply and no repair helps), each for a different reason
+than the one before, never end the stage on their own: however many there are, it has neither
+adopted nor failed when they run out. This is what remains of the old DR-030.c18. -/
 @[dr_claim "DR-030.c22"]
-theorem changing_refusals_loop_until_stopped (rescope : Bool) (m : Mem) (os : List Output)
-    (hall : ∀ o ∈ os, o.ledger = none) (hch : changes os = true) (n : Nat) :
-    runStage none rescope m n (os.map fun o => ⟨false, .output o none⟩) = .outOfOracle :=
-  changing_from rescope m os hall hch none 0 n (by intro o _; simp)
+theorem changing_refusals_loop_until_stopped (rescope : Bool) (m : Mem)
+    (xs : List (Reason × AttemptObs)) (hall : ∀ x ∈ xs, FailsFor rescope m x.1 x.2)
+    (hch : reasonsChange (xs.map Prod.fst) = true) (n : Nat) :
+    runStage none rescope m n (xs.map Prod.snd) = .outOfOracle :=
+  changing_failures_from rescope m xs hall hch none 0 n (by intro r _; simp)
 
 /-- DR-009: a context-budget failure in a stage is a typed stage failure, not a degraded output:
 the stage ends `failed` and adopts nothing. -/

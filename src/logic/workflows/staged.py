@@ -612,6 +612,8 @@ class StagedWorkflow:
             if bounds.stage_attempts is None and same_in_a_row >= SAME_FAILURE_LIMIT:
                 # DR-030 as amended for #130: with no cap configured, a model
                 # that failed the same way this many times is stuck.
+                if not said.endswith((".", "!", "?")):
+                    said += "."
                 raise StageExecutionError(
                     stage.name,
                     f"stopped after {same_in_a_row} attempts in a row failed for "

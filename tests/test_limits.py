@@ -1936,6 +1936,44 @@ def test_an_attempt_cut_off_by_a_configured_round_cap_is_not_counted(tmp_path):
     assert len(pauses.seconds) == 5
 
 
+def test_a_round_capped_attempt_starts_the_same_reason_count_again(tmp_path):
+    """Four refusals, an attempt cut off at a configured round cap, four more of the same
+    refusal: never five in a row, so the valid ledger that follows is adopted."""
+    from logic.workflows.staged import StagedWorkflow, WorkflowBounds
+    from logic.workflows.stages import EXECUTE, PLAN
+
+    (tmp_path / "client.py").write_text("def call():\n    return 1\n", encoding="utf-8")
+    refused = [_answer("1. Add a docstring to client.py."), _answer("")]  # reply, failed repair
+    script = refused * 4
+    script += [calls(tool_call("read_file", path="client.py"), content="")]
+    script += refused * 4
+    script += [_answer(plan("R1")), _answer(execute("R1"))]
+    events = RecordingEventSink()
+    outcome = StagedWorkflow(
+        CRAFT, (PLAN, EXECUTE), bounds=WorkflowBounds(max_tool_rounds=1), pause=_Pauses()
+    ).run(_craft_request(tmp_path, script, events=events))
+
+    assert outcome.succeeded, outcome.answer
+    reasons = [r.data["reason"] for r in events.of_type("stage_retry")]
+    assert len(reasons) == 9
+    assert "round_cap" in reasons[4]
+
+
+def test_the_stop_message_ends_the_reason_with_a_full_stop(tmp_path):
+    """A complaint with no closing punctuation (a duplicate requirement ID) still reads
+    as its own sentence in the stop message."""
+    from logic.workflows.staged import StagedWorkflow
+    from logic.workflows.stages import EXECUTE, PLAN
+
+    dup = "## REQUIREMENTS STATUS\n- R1 [Not Started] — a\n- R1 [Not Started] — b\n"
+    script = [_answer(dup), _answer(dup)] * 5
+    outcome = StagedWorkflow(CRAFT, (PLAN, EXECUTE), pause=_Pauses()).run(
+        _craft_request(tmp_path, script)
+    )
+    assert not outcome.succeeded
+    assert "Duplicate requirement ID: R1. Another attempt" in outcome.answer, outcome.answer
+
+
 def test_the_wait_ends_soon_after_a_stop_from_another_thread():
     """`_wait` reads the token in short sleeps: a stop pressed 0.1 s into a minute's
     wait ends it within a slice or two."""
