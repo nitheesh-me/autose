@@ -24,7 +24,7 @@ from .inference.discovery import probe_runtime
 from .inference.registry import Provider, available_providers, get_provider
 from .inference.settings import DEFAULT_DISCOVERY_TIMEOUT, InferenceSettings
 
-__all__ = ["Connection", "list_connections", "provider_settings"]
+__all__ = ["Connection", "list_connections", "missing_key_message", "provider_settings"]
 
 
 @dataclass(frozen=True)
@@ -137,6 +137,16 @@ def _connection(
     )
 
 
+def missing_key_message(registered: Provider) -> str:
+    """What a switch, a start-up and a turn all say when *registered* needs a
+    key and has none (DR-036, DR-058): one text, so a UI can match on it."""
+    return (
+        f"{registered.name} needs an API key. Add one in the dashboard's settings"
+        + (f" or set {registered.api_key_env}" if registered.api_key_env else "")
+        + "."
+    )
+
+
 def provider_settings(
     base: InferenceSettings,
     provider: str,
@@ -169,11 +179,7 @@ def provider_settings(
         (credentials or CredentialStore()).resolve(name) or (base.api_key if same else "")
     )
     if registered.requires_api_key and not key:
-        raise ConfigurationError(
-            f"{name} needs an API key. Add one in the dashboard's settings"
-            + (f" or set {registered.api_key_env}" if registered.api_key_env else "")
-            + "."
-        )
+        raise ConfigurationError(missing_key_message(registered))
     return replace(
         base,
         provider=name,

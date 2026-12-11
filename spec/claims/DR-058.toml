@@ -89,7 +89,7 @@ quote = "A session on a provider that needs a key, whose key was removed, refuse
 kind = "safety"
 scope = "model"
 reason = ""
-python = ["logic.session.Session.stream", "logic.session._missing_key_warning"]
+python = ["logic.session.Session.stream", "logic.session._missing_key_warning", "logic.connections.missing_key_message"]
 
 [[claim]]
 id = "DR-058.c12"
@@ -113,7 +113,7 @@ quote = "when the key was removed, to a key that came from elsewhere (`AUTOSE_AP
 kind = "safety"
 scope = "model"
 reason = ""
-python = ["logic.credentials.ProviderKey.check", "logic.credentials.ProviderKey"]
+python = ["logic.credentials.ProviderKey.check", "logic.credentials.ProviderKey", "logic.config.key_from_elsewhere"]
 
 [[claim]]
 id = "DR-058.c15"

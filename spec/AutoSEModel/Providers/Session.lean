@@ -25,14 +25,21 @@ structure Settings where
 def cloudRow : ProviderRow :=
   ⟨"ollama-cloud", false, true, false, "OLLAMA_API_KEY", "https://ollama.com"⟩
 
-/-- The refusal a switch or a new default gives (`provider_settings`). -/
-def switchNeedsKey (p : ProviderRow) : String :=
+/-- The one refusal for a missing key (`missing_key_message`), since #48. -/
+@[py_mirror "logic.connections.missing_key_message"]
+def needsKey (p : ProviderRow) : String :=
   p.name ++ " needs an API key. Add one in the dashboard's settings" ++
     (if p.keyEnv ≠ "" then " or set " ++ p.keyEnv else "") ++ "."
 
-/-- The refusal a start-up or a turn gives (`_missing_key_warning`). -/
+/-- The refusal a switch or a new default gives (`provider_settings`). -/
+def switchNeedsKey (p : ProviderRow) : String := needsKey p
+
+/-- The refusal a start-up or a turn gives (`_missing_key_warning`): the same text. -/
 @[py_mirror "logic.session._missing_key_warning"]
-def turnNeedsKey (p : ProviderRow) : String :=
+def turnNeedsKey (p : ProviderRow) : String := needsKey p
+
+/-- `_missing_key_warning` before #48: its own text, with a comma before "or set". -/
+def turnNeedsKeyBefore (p : ProviderRow) : String :=
   p.name ++ " needs an API key. Add one in the dashboard's settings" ++
     (if p.keyEnv ≠ "" then ", or set " ++ p.keyEnv else "") ++ "."
 
@@ -78,10 +85,10 @@ theorem no_key_refused_up_front (base : Settings) (model given : String)
     providerSettings base "ollama-cloud" model given "" =
       .error "ollama-cloud needs an API key. Add one in the dashboard's settings or set OLLAMA_API_KEY." ∧
     startupGate ⟨"ollama-cloud", base.url, "", base.model⟩ =
-      some "ollama-cloud needs an API key. Add one in the dashboard's settings, or set OLLAMA_API_KEY." ∧
+      some "ollama-cloud needs an API key. Add one in the dashboard's settings or set OLLAMA_API_KEY." ∧
     (∀ p ∈ providers, p.requiresKey = true ↔ p.name = "ollama-cloud") := by
   have hl : lookup "ollama-cloud" = some cloudRow := by decide +kernel
-  refine ⟨?_, by simp [startupGate, hl, turnNeedsKey, cloudRow], requires_key_only_cloud⟩
+  refine ⟨?_, by simp [startupGate, hl, turnNeedsKey, needsKey, cloudRow], requires_key_only_cloud⟩
   have hurl : urlOf cloudRow base given ≠ "" := by
     unfold urlOf; split
     · assumption
@@ -381,10 +388,29 @@ structure PK where
   stamp : Option Nat
   deriving DecidableEq, Repr, Inhabited
 
-/-- `ProviderKey.__init__`: `resolved` is `store.resolve(provider)` at that moment. -/
+/-- `ProviderKey.__init__`: `resolved` is `store.resolve(provider)` at that moment, `given` the
+`elsewhere=` argument: the key from outside the file, from whoever knows where `key` came from. -/
 @[py_mirror "logic.credentials.ProviderKey"]
-def PK.init (key : String) (stamp : Option Nat) (resolved : String) : PK :=
+def PK.init (key : String) (stamp : Option Nat) (resolved given : String) : PK :=
+  ⟨key, resolved, if given ≠ "" then given else if key ≠ resolved then key else "", stamp⟩
+
+/-- `ProviderKey.__init__` before #49: no `elsewhere=`, so the source was inferred by comparing
+the key with what resolves. -/
+def PK.initBefore (key : String) (stamp : Option Nat) (resolved : String) : PK :=
   ⟨key, resolved, if key ≠ resolved then key else "", stamp⟩
+
+/-- What `load_config` records as `AutoSEConfig.key_elsewhere_for`: the configured provider when
+`AUTOSE_API_KEY` (stripped) or a legacy `inference.api_key` holds a key, else `""`. -/
+@[py_mirror "logic.config.load_config"]
+def startupElsewhere (provider autose legacy : String) : String :=
+  if autose ≠ "" ∨ legacy ≠ "" then provider else ""
+
+/-- `config.key_from_elsewhere`: `AUTOSE_API_KEY` (stripped), else the legacy key, for the
+provider recorded at load (`elsewhereFor`, `AutoSEConfig.key_elsewhere_for`), and `""` for any
+other. -/
+@[py_mirror "logic.config.key_from_elsewhere"]
+def keyFromElsewhere (elsewhereFor provider autose legacy : String) : String :=
+  if provider ≠ "" ∧ provider = elsewhereFor then (if autose ≠ "" then autose else legacy) else ""
 
 /-- `ProviderKey.check`, given the file's stamp now and what resolves now. -/
 @[py_mirror "logic.credentials.ProviderKey.check"]
@@ -430,11 +456,58 @@ theorem other_provider_never_displaces (pk : PK) (steps : List (Option Nat × St
     rw [ih _ (fun y hy => step.2 ▸ h y (by simp [hy]))]
     exact step.1
 
-/-- When the key given at start-up (`AUTOSE_API_KEY`) equals the stored one, `_elsewhere` is
-empty; removing the stored key then leaves the holder with no key, not the one from elsewhere. -/
-@[dr_refutes "DR-058.c14" 49]
-theorem removal_loses_env_key :
-    ((PK.init "K" (some 1) "K").check (some 2) "").1.key = "" := by decide
+/-- When what resolved is removed, the holder moves to the key from elsewhere, else to none. -/
+theorem removal_falls_back (pk : PK) (s : Option Nat) (hs : s ≠ pk.stamp) (hseen : pk.seen ≠ "") :
+    (pk.check s "").1.key = pk.elsewhere := by
+  unfold PK.check
+  have h1 : (s = pk.stamp) = False := propext ⟨hs, False.elim⟩
+  have h2 : ("" = pk.seen) = False := propext ⟨fun e => hseen e.symm, False.elim⟩
+  simp only [h1, h2, ite_false, ne_eq, not_true_eq_false]
+  split <;> simp_all
+
+/-- A key removed from the file falls back to the key that came from elsewhere, else to none
+(#49). Start-up on provider `p` with `AUTOSE_API_KEY` = `autose` (stripped, `""` when unset),
+a legacy `inference.api_key` = `legacy` and a stored key: the session's holder starts on
+`startupKey` and is told `key_from_elsewhere`. Once the stored key is removed (nothing resolves),
+the holder has DR-036's key without the file: `AUTOSE_API_KEY`, else the legacy key, else none,
+whichever of them equals the stored key. And `key_from_elsewhere` is `""` for every provider but
+the one recorded at load. -/
+@[dr_claim "DR-058.c14"]
+theorem removed_key_falls_back_to_elsewhere (p autose legacy stored : String)
+    (stamp s : Option Nat) (hp : p ≠ "") (hs : s ≠ stamp) (hst : stored ≠ "") :
+    ((PK.init (startupKey (some autose) legacy stored "") stamp (resolve stored "")
+        (keyFromElsewhere (startupElsewhere p autose legacy) p autose legacy)).check s "").1.key =
+      drOrder (some autose) legacy "" "" ∧
+    (∀ elsewhereFor provider a l, provider ≠ elsewhereFor →
+      keyFromElsewhere elsewhereFor provider a l = "") := by
+  refine ⟨?_, fun e q a l h => by simp [keyFromElsewhere, h]⟩
+  have hr : resolve stored "" ≠ "" := by simp [resolve, hst]
+  rw [removal_falls_back _ s hs hr]
+  by_cases ha : autose = "" <;> by_cases hl : legacy = "" <;>
+    simp_all [PK.init, startupKey, startupKey.fallback, keyFromElsewhere, startupElsewhere,
+      drOrder, resolve, List.find?]
+
+/-- `removal_falls_back` for any holder: what it was told, else a key that differed from the
+file's, else none. -/
+theorem removed_key_falls_back_to_given (key resolved given : String) (stamp s : Option Nat)
+    (hs : s ≠ stamp) (hr : resolved ≠ "") :
+    ((PK.init key stamp resolved given).check s "").1.key =
+      (if given ≠ "" then given else if key ≠ resolved then key else "") :=
+  removal_falls_back _ s hs hr
+
+/-- The same input as the refutation below: `AUTOSE_API_KEY=K` and K stored. -/
+example : ((PK.init "K" (some 1) "K" (keyFromElsewhere (startupElsewhere "ollama-cloud" "K" "")
+    "ollama-cloud" "K" "")).check (some 2) "").1.key = "K" := by decide
+
+/-- A legacy `inference.api_key` equal to the stored key is kept too. -/
+example : ((PK.init "L" (some 1) "L" (keyFromElsewhere (startupElsewhere "ollama-cloud" "" "L")
+    "ollama-cloud" "" "L")).check (some 2) "").1.key = "L" := by decide
+
+/-- Before #49: when the key given at start-up (`AUTOSE_API_KEY`) equalled the stored one,
+`_elsewhere` was empty; removing the stored key left the holder with no key. Kept as the record
+of the finding; no longer tagged. -/
+theorem removal_loses_env_key_before :
+    ((PK.initBefore "K" (some 1) "K").check (some 2) "").1.key = "" := by decide
 
 /-! ## The turn's key gate (DR-058.c11, c15) -/
 
@@ -452,12 +525,21 @@ theorem removed_key_refuses_turn (current : Settings) (p : ProviderRow)
     ∃ msg, streamGate current = .error msg := by
   exact ⟨turnNeedsKey p, by simp [streamGate, hp, hr, hk]⟩
 
-/-- …but not with the message a switch gives: the two differ by a comma. -/
-@[dr_refutes "DR-058.c11" 48]
-theorem turn_message_differs_from_switch :
-    streamGate ⟨"ollama-cloud", "https://ollama.com", "", "m"⟩ = .error (turnNeedsKey cloudRow) ∧
-      turnNeedsKey cloudRow ≠ switchNeedsKey cloudRow := by
-  refine ⟨rfl, by decide +kernel⟩
+/-- …with the very message a switch to that provider with no key gives (#48). -/
+@[dr_claim "DR-058.c11"]
+theorem turn_refusal_is_switch_refusal (current base : Settings) (p : ProviderRow)
+    (model given : String) (hp : lookup current.provider = some p) (hr : p.requiresKey = true)
+    (hk : current.key = "") (hu : urlOf p base given ≠ "") (hb : keyOf p base "" = "") :
+    streamGate current = .error (needsKey p) ∧
+      providerSettings base current.provider model given "" = .error (needsKey p) := by
+  refine ⟨by simp [streamGate, hp, hr, hk, turnNeedsKey], ?_⟩
+  simp [providerSettings, hp, hu, hr, hb, switchNeedsKey]
+
+/-- Before #48: the turn's text was not the switch's; the two differed by a comma. Kept as the
+record of the finding; no longer tagged. -/
+theorem turn_message_differs_from_switch_before :
+    turnNeedsKeyBefore cloudRow ≠ switchNeedsKey cloudRow := by
+  decide +kernel
 
 /-! ## Structural facts (DR-058.c10, c12); tests recompute each table from the source. -/
 
