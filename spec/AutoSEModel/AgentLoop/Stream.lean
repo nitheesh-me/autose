@@ -423,7 +423,10 @@ def feedLoop : Nat → List Char → List Char → List Char × List Char
       let rem := (b :: bs).drop st
       match rem.findIdx? (· = '>') with
       | none => if rem.length > maxHeld then release out rem else (out, rem)
-      | some e => feedLoop n (rem.drop (e + 1)) out
+      | some e =>
+        -- Longer than any marker: the `<|` is literal text (#24).
+        if maxHeld ≤ e then feedLoop n (rem.drop 2) (out ++ rem.take 2)
+        else feedLoop n (rem.drop (e + 1)) out
 
 /-- The same loop before #24: an over-long fragment was released whole. -/
 def feedLoopBefore : Nat → List Char → List Char → List Char × List Char
@@ -519,7 +522,9 @@ theorem feedLoop_held_le (n : Nat) (buf out : List Char) :
         · split
           · exact release_held_le _ _
           · simp only; omega
-        · exact ih _ _
+        · split
+          · exact ih _ _
+          · exact ih _ _
 
 theorem feedLoop_keeps (n : Nat) (buf out : List Char) (hn : 0 < n) (h : '>' ∉ buf) :
     (feedLoop n buf out).1 ++ (feedLoop n buf out).2 = out ++ buf := by
@@ -559,41 +564,45 @@ theorem held_fragment_bounded (held text : List Char) :
 /-- A template marker: `<|`, a body with no `>`, then `>`. -/
 def marker (m : List Char) : List Char := '<' :: '|' :: (m ++ ['>'])
 
-theorem findIdx_close (m : List Char) (hm : '>' ∉ m) :
-    (m ++ ['>']).findIdx? (· = '>') = some m.length := by
+theorem findIdx_close' (m rest : List Char) (hm : '>' ∉ m) :
+    (m ++ '>' :: rest).findIdx? (· = '>') = some m.length := by
   induction m with
-  | nil => simp
+  | nil => simp [List.findIdx?_cons]
   | cons c cs ih =>
     have hc : c ≠ '>' := fun e => hm (e ▸ List.mem_cons_self ..)
     have hcs : '>' ∉ cs := fun h => hm (List.mem_cons_of_mem _ h)
     simp [List.findIdx?_cons, hc, ih hcs]
 
+theorem findIdx_close (m : List Char) (hm : '>' ∉ m) :
+    (m ++ ['>']).findIdx? (· = '>') = some m.length := findIdx_close' m [] hm
+
 /-- A whole marker, from an empty output, leaves nothing out and nothing held. -/
-theorem feedLoop_marker (m : List Char) (hm : '>' ∉ m) (n : Nat) (hn : 2 ≤ n)
-    (out : List Char) : feedLoop n (marker m) out = (out, []) := by
+theorem feedLoop_marker (m : List Char) (hm : '>' ∉ m) (hlen : m.length + 3 ≤ maxHeld)
+    (n : Nat) (hn : 2 ≤ n) (out : List Char) : feedLoop n (marker m) out = (out, []) := by
   obtain ⟨n, rfl⟩ : ∃ k, n = k + 2 := ⟨n - 2, by omega⟩
   have hf : findOpen (marker m) = some 0 := by simp [marker, findOpen]
   have hi : ('<' :: '|' :: (m ++ ['>'])).findIdx? (· = '>') = some (m.length + 2) := by
     simp [List.findIdx?_cons, findIdx_close m hm]
   simp only [marker] at hf ⊢
   simp only [feedLoop, hf, List.take_zero, List.append_nil, List.drop_zero, hi]
+  rw [if_neg (by omega)]
   simp [List.drop_eq_nil_of_le, feedLoop]
 
 /-- DR-016: "Template markers are stripped from the reasoning channel by a filter that holds text
 back from an opening `<|` until its closing `>` arrives, so a marker split across deltas is still
-caught." A marker whose body has no `>` and fits the 64-character hold-back, split at any point
+caught." A marker whose body has no `>`, at most 64 characters long in all, split at any point
 into two deltas fed one after the other, comes out as nothing: neither delta emits any of it,
 and nothing is left held for `flush()`. Since #24 the Ollama native client's `thinking` goes
 through the same filter (`nativeReasoning`). Not covered: text before the marker in the same
 delta, and splits into three or more deltas. -/
 @[dr_claim "DR-016.c5"]
-theorem split_marker_caught (m : List Char) (hm : '>' ∉ m) (hlen : m.length + 2 ≤ maxHeld)
+theorem split_marker_caught (m : List Char) (hm : '>' ∉ m) (hlen : m.length + 3 ≤ maxHeld)
     (k : Nat) :
     let o1 := feed [] ((marker m).take k)
     let o2 := feed o1.2 ((marker m).drop k)
     o1.1 ++ o2.1 ++ o2.2 = [] := by
   have whole : feed [] (marker m) = ([], []) := by
-    unfold feed; apply feedLoop_marker m hm; simp [marker]
+    unfold feed; apply feedLoop_marker m hm hlen; simp [marker]
   rcases Nat.lt_or_ge k 1 with h0 | h1
   · -- k = 0: nothing in the first delta.
     obtain rfl : k = 0 := by omega
@@ -606,7 +615,7 @@ theorem split_marker_caught (m : List Char) (hm : '>' ∉ m) (hlen : m.length + 
       simp [marker, feed, feedLoop, findOpen]
     have back : ['<'] ++ (marker m).drop 1 = marker m := by simp [marker]
     simp only [o1]
-    unfold feed; rw [back, feedLoop_marker m hm _ (by simp [marker])]; simp
+    unfold feed; rw [back, feedLoop_marker m hm hlen _ (by simp [marker])]; simp
   rcases Nat.lt_or_ge k (m.length + 3) with hk | hk
   · -- the first delta is `<|` and part of the body: held whole.
     have htake : (marker m).take k = '<' :: '|' :: m.take (k - 2) := by
@@ -634,7 +643,7 @@ theorem split_marker_caught (m : List Char) (hm : '>' ∉ m) (hlen : m.length + 
     have back : ('<' :: '|' :: m.take (k - 2)) ++ (marker m).drop k = marker m := by
       rw [← htake, List.take_append_drop]
     simp only [o1]
-    unfold feed; rw [back, feedLoop_marker m hm _ (by simp [marker]; omega)]; simp
+    unfold feed; rw [back, feedLoop_marker m hm hlen _ (by simp [marker]; omega)]; simp
   · -- the first delta holds the whole marker.
     have ht : (marker m).take k = marker m := List.take_of_length_le (by simp [marker]; omega)
     have hd : (marker m).drop k = [] := List.drop_eq_nil_of_le (by simp [marker]; omega)
@@ -646,8 +655,10 @@ theorem split_marker_caught (m : List Char) (hm : '>' ∉ m) (hlen : m.length + 
 def stripMarkers (text : String) : String := filterStream [text]
 
 /-- DR-016 (amended for #24): "Every reasoning text goes through the filter": Ollama's native
-`thinking` is the same `filterStream` as the OpenAI-compatible deltas, and a non-streamed reply's
-reasoning is one delta of it, so it loses a marker the stream would lose. -/
+`thinking` is the same `filterStream` as the OpenAI-compatible deltas, and `_strip_markers`
+is one delta of it (both checked against the Python by differential tests). That
+`OpenAICompatibleChatModel._normalise` passes its reasoning through `_strip_markers` is not
+modelled: `normaliseCalls` covers only its calls; a unit test covers it. -/
 @[dr_claim "DR-016.c9"]
 theorem every_reasoning_filtered (ds : List String) (t : String) :
     nativeReasoning ds = filterStream ds ∧ stripMarkers t = filterStream [t] :=
@@ -669,6 +680,54 @@ theorem release_holds_last_open (out rem : List Char) (h0 : 0 < lastOpen rem)
   refine ⟨?_, by decide +kernel⟩
   dsimp only [release]
   rw [if_pos ⟨h0, hfit⟩]
+
+theorem release_prefix (out rem : List Char) : out <+: (release out rem).1 := by
+  dsimp only [release]
+  split
+  · exact List.prefix_append _ _
+  · split <;> exact List.prefix_append _ _
+
+/-- Whatever was emitted before stays at the front of what the loop emits. -/
+theorem feedLoop_prefix (n : Nat) (buf out : List Char) : out <+: (feedLoop n buf out).1 := by
+  induction n generalizing buf out with
+  | zero => exact List.prefix_append _ _
+  | succ n ih =>
+    cases buf with
+    | nil => exact List.prefix_refl _
+    | cons b bs =>
+      simp only [feedLoop]
+      split
+      · split <;> exact List.prefix_append _ _
+      · split
+        · split
+          · exact (List.prefix_append _ _).trans (release_prefix _ _)
+          · exact List.prefix_append _ _
+        · split
+          · refine List.IsPrefix.trans ?_ (ih _ _)
+            rw [List.append_assoc]; exact List.prefix_append _ _
+          · exact (List.prefix_append _ _).trans (ih _ _)
+
+/-- DR-016 (amended for #24): "A `<|` whose `>` comes more than 64 characters later is literal
+text, so a whole reply loses no more of it than a stream would." Text that opens with `<|` and
+first closes with `>` at least 64 characters on keeps its `<|`: it is not a marker. -/
+@[dr_claim "DR-016.c11"]
+theorem far_close_is_literal (m rest : List Char) (hm : '>' ∉ m) (hfar : maxHeld ≤ m.length + 2) :
+    ['<', '|'] <+: (feed [] ('<' :: '|' :: (m ++ '>' :: rest))).1 := by
+  have hi : ('<' :: '|' :: (m ++ '>' :: rest)).findIdx? (· = '>') = some (m.length + 2) := by
+    simp [List.findIdx?_cons, findIdx_close' m rest hm]
+  unfold feed
+  simp only [List.nil_append, List.length_nil, Nat.zero_add, List.length_cons, List.length_append]
+  simp only [feedLoop, findOpen, List.head?_cons, and_self, ite_true, List.take_zero,
+    List.append_nil, List.drop_zero, hi]
+  rw [if_pos hfar]
+  exact feedLoop_prefix _ _ _
+
+/-- The reviewer's input: prose with a literal `<|` and a `>` 120 characters later comes out
+whole from one reply. -/
+example : filterStream ["Use x <|y to mean " ++ String.ofList (List.replicate 100 'z') ++
+    ". If a > b then done."] =
+    "Use x <|y to mean " ++ String.ofList (List.replicate 100 'z') ++ ". If a > b then done." := by
+  decide +kernel
 
 /-- `_StreamAccumulator`'s two text channels. -/
 structure Acc where

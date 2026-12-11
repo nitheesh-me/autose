@@ -159,6 +159,16 @@ def test_a_long_literal_fragment_still_comes_out_whole():
     assert f.feed("<|" + "a" * 70 + "<") + f.feed("b") + f.flush() == "<|" + "a" * 70 + "<b"
 
 
+def test_a_far_closing_angle_bracket_does_not_swallow_prose(monkeypatch):
+    """A `<|` whose `>` is more than 64 characters on is prose, in one reply as in a stream."""
+    text = "Use x <|y to mean " + "z" * 100 + ". If a > b then done."
+    f = _ControlTokenFilter()
+    assert "".join(f.feed(c) for c in text) + f.flush() == text
+    _serve(monkeypatch, json.dumps({"choices": [{"message": {
+        "content": "answer", "reasoning_content": text}, "finish_reason": "stop"}]}).encode())
+    assert _openai().complete([{"role": "user", "content": "x"}]).reasoning == text
+
+
 def test_the_answer_channel_is_still_untouched(monkeypatch):
     _serve(monkeypatch, _ndjson([{"content": "use <|end|> here"}]))
     assert _run(_ollama())[-1].result.content == "use <|end|> here"

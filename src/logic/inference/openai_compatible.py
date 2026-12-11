@@ -57,7 +57,9 @@ class _ControlTokenFilter:
     """
 
     #: Longest held-back fragment before we conclude the ``<|`` was literal
-    #: text rather than an unterminated marker, and release it.
+    #: text rather than an unterminated marker, and release it. Also the
+    #: longest marker: a ``<|`` whose ``>`` comes later than this is literal
+    #: text too, so a whole reply loses no more than a stream would (#24).
     _MAX_HELD = 64
 
     def __init__(self) -> None:
@@ -85,6 +87,11 @@ class _ControlTokenFilter:
                 else:
                     self._release(remainder, emitted)
                 break
+            if end >= self._MAX_HELD:
+                # Longer than any marker: the `<|` is prose ("x <|y ... a > b").
+                emitted.append(remainder[:2])
+                buffer = remainder[2:]
+                continue
             buffer = remainder[end + 1 :]
         return "".join(emitted)
 

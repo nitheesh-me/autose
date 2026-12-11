@@ -33,6 +33,7 @@ from logic.inference.openai_compatible import (  # noqa: E402
     _ControlTokenFilter,
     _reasoning_of,
     _StreamAccumulator,
+    _strip_markers,
 )
 from logic.inference.settings import InferenceSettings  # noqa: E402
 from logic.inference.types import CompletionResult, StreamChunk, ToolCall, Usage  # noqa: E402
@@ -231,17 +232,28 @@ def test_stream_round(model, chunks, final):
 # -- the reasoning channel -------------------------------------------------------
 
 DELTA = st.text(alphabet="<|>a ", max_size=8) | st.sampled_from(
-    ["<|" + "a" * 70, "x" * 66 + "<", "<|" + "a" * 70 + "<|", "<|" + "a" * 70 + "<", "<|" + "a" * 4 + "<|" + "b" * 70])
+    ["<|" + "a" * 70, "x" * 66 + "<", "<|" + "a" * 70 + "<|", "<|" + "a" * 70 + "<", "<|" + "a" * 4 + "<|" + "b" * 70,
+     "a" * 62 + ">", "x <|y " + "z" * 70 + " a > b"])
 
 
 @mirrors("logic.inference.openai_compatible._ControlTokenFilter.feed")
 @mirrors("logic.inference.openai_compatible._ControlTokenFilter.flush")
+@mirrors("logic.inference.openai_compatible._ControlTokenFilter._release")
 @SETTINGS
 @given(deltas=st.lists(DELTA, max_size=5))
 def test_filter(model, deltas):
     f = _ControlTokenFilter()
     out = "".join(f.feed(d) for d in deltas) + f.flush()
     assert model("agentloop_filter", deltas=deltas) == out
+
+
+@mirrors("logic.inference.openai_compatible._strip_markers")
+@SETTINGS
+@given(parts=st.lists(DELTA, max_size=5))
+def test_strip_markers(model, parts):
+    """`stripMarkers`: a whole reasoning field is one delta of the filter (#24)."""
+    text = "".join(parts)
+    assert model("agentloop_filter", deltas=[text]) == _strip_markers(text)
 
 
 @mirrors("logic.inference.ollama_chat._NativeAccumulator.absorb")

@@ -1,10 +1,10 @@
 {
   "summary": {
-    "claims": 679,
-    "in_scope": 569,
+    "claims": 680,
+    "in_scope": 570,
     "by_status": {
       "out-of-scope": 110,
-      "proved": 506,
+      "proved": 507,
       "refuted": 40,
       "unmodelled": 23
     },
@@ -78,9 +78,9 @@
     ],
     "functions_in_modelled_modules": 627,
     "functions_mirrored": 254,
-    "mirrors_diff_tested": 293,
+    "mirrors_diff_tested": 295,
     "mirrors_total": 481,
-    "lean_theorems": 541,
+    "lean_theorems": 542,
     "sorry_free": true
   },
   "by_dr": {
@@ -151,7 +151,7 @@
       "unmodelled": 2
     },
     "DR-016": {
-      "proved": 9,
+      "proved": 10,
       "out-of-scope": 1
     },
     "DR-017": {
@@ -1957,6 +1957,22 @@
       ],
       "proved_by": [
         "AutoSE.AgentLoop.release_holds_last_open"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-016.c11",
+      "dr": "DR-016",
+      "kind": "safety",
+      "status": "proved",
+      "quote": "A `<|` whose `>` comes more than 64 characters later is literal text, so a whole reply loses no more of it than a stream would.",
+      "python": [
+        "logic.inference.openai_compatible._ControlTokenFilter.feed",
+        "logic.inference.openai_compatible._strip_markers"
+      ],
+      "proved_by": [
+        "AutoSE.AgentLoop.far_close_is_literal"
       ],
       "refuted_by": [],
       "reason": ""
@@ -15741,7 +15757,7 @@
       "lean": [
         "AutoSE.AgentLoop.release"
       ],
-      "status": "mirrored"
+      "status": "mirrored+diff-tested"
     },
     {
       "python": "logic.inference.openai_compatible._StreamAccumulator._absorb_tool_call",
@@ -15790,7 +15806,7 @@
       "lean": [
         "AutoSE.AgentLoop.stripMarkers"
       ],
-      "status": "mirrored"
+      "status": "mirrored+diff-tested"
     },
     {
       "python": "logic.inference.openai_compatible._unwrap",

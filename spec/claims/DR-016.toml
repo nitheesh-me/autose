@@ -82,3 +82,11 @@ kind = "safety"
 scope = "model"
 reason = ""
 python = ["logic.inference.openai_compatible._ControlTokenFilter.feed", "logic.inference.openai_compatible._ControlTokenFilter._release"]
+
+[[claim]]
+id = "DR-016.c11"
+quote = "A `<|` whose `>` comes more than 64 characters later is literal text, so a whole reply loses no more of it than a stream would."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.inference.openai_compatible._ControlTokenFilter.feed", "logic.inference.openai_compatible._strip_markers"]
