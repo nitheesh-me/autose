@@ -12,8 +12,8 @@
  * new run starting, goes back to the latest.
  *
  * Loaded after app.js, whose helpers and state it uses (desk, focusId, state,
- * api, dom, escapeHtml, humanize, renderInspector, setInspectorOpen). Nothing
- * here writes.
+ * api, dom, escapeHtml, humanize, malformedLine, renderInspector,
+ * setInspectorOpen). Nothing here writes.
  */
 
 /* Traces fetched so far, by session and turn: { loaded, failed, run }. A
@@ -230,11 +230,7 @@ function savedNoteLine(note) {
     case "tool_call_repeated":
       return { kind: "fail", icon: "⊘", html: message || "Refused a repeated call" };
     case "tool_call_malformed":
-      return {
-        kind: "fail",
-        icon: "△",
-        html: `The model wrote a tool call the runtime could not parse; asked it to write it again (${escapeHtml(String(note.attempt || 1))}/3)`,
-      };
+      return { kind: "fail", icon: "△", html: malformedLine(note.reason, note.attempt) };
     case "agent_stalled":
       return { kind: "fail", icon: "△", html: message || "Stopped going in circles" };
     case "agent_context_thrashing":

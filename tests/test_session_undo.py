@@ -822,3 +822,22 @@ def test_the_one_file_refusal_never_asks_for_an_undo_that_cannot_succeed(
     assert (tmp_path / "n.txt").read_bytes() == b"n3\n"
     # Run 3's own change has nothing after it and can still be put back.
     assert session.undo_file(2, "n.txt").restored == ("n.txt",)
+
+
+def test_a_failed_turn_says_why_a_stopped_reply_failed_in_words_for_the_person():
+    """#123: a reply the runtime could not use carries advice for the model as its message;
+    the failed turn's answer is its words for the person when it has them, and is otherwise
+    unchanged (the runtime's own error, or the type name for a bug)."""
+    from logic.errors import MalformedToolCallError
+    from logic.session import failure_message
+
+    stopped = MalformedToolCallError(
+        "the reply was stopped because it kept repeating itself (x1 = check(1)). Keep "
+        "commands short: generate many cases with a loop instead of writing each one out",
+        reason="it kept repeating itself",
+    )
+    assert failure_message(stopped) == "The model's reply was stopped: it kept repeating itself."
+    parse = MalformedToolCallError("XML syntax error on line 3")
+    assert failure_message(parse) == "XML syntax error on line 3"
+    assert failure_message(InferenceError("connection lost")) == "connection lost"
+    assert failure_message(KeyError("stage")) == "KeyError: 'stage'"
