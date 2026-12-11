@@ -589,8 +589,9 @@ def refusedStatus (t : Str) : Option (Str × Str) :=
     else none
   else none
 
-/-- `_failure_reason`: `missing:` and the section's name, `malformed:` for any malformed line,
-`status:` with the requirement and the allowed statuses, or `text:` and the folded complaint. -/
+/-- `_failure_reason`: `missing:` and the section's name; `malformed:`, `duplicate:` or
+`ids-changed:` for those kinds whatever they quote; `too-large:` and the artifact's name;
+`status:` with the requirement and the allowed statuses; or `text:` and the folded complaint. -/
 @[py_mirror "logic.workflows.staged._failure_reason"]
 def failureReason (s : Str) : Str :=
   let t := fold s
