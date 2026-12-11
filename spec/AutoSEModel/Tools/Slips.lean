@@ -149,10 +149,14 @@ def keepLedger (allowed : List String) (reqs changed : List String) : Option (Li
 @[py_mirror "logic.common.tools.syntax.python_problem"]
 def warns (suffix : String) (parses : Bool) : Bool := suffix == ".py" && !parses
 
-/-- `write_file`: is the written text checked? Only the append branch, taken when the file
-already exists, skips the check; an append to a new file is written as a whole file. -/
+/-- `write_file`: is the written text checked? An append is not, whether or not the file
+exists (#72); `present` is kept for the test's inputs. -/
 @[py_mirror "logic.common.tools.filesystem.write_file"]
-def writeChecked (append present : Bool) : Bool := !(append && present)
+def writeChecked (append _present : Bool) : Bool := !append
+
+/-- `write_file` before #72: the append branch was taken only when the file already existed,
+so an append to a new file was written, and checked, as a whole file. -/
+def writeCheckedBefore (append present : Bool) : Bool := !(append && present)
 
 /-! ## DR-085.7 and 16: `edits` sent as JSON text -/
 
@@ -169,10 +173,18 @@ the leading JSON value is, `tail` what follows it. -/
 def decodes (prefix_ : Json1) (tail : List Char) : Bool :=
   (prefix_ == .arr || prefix_ == .obj) && tail.all (strayChars.contains ·)
 
-/-- `_undecodable`: does the error say where the text stops parsing? It does only when
-`raw_decode` fails on it; text whose leading value is complete gets no position. -/
+/-- Not whitespace: what is left of `tail` once the text is stripped. -/
+def nonSpace (c : Char) : Bool := !(c == ' ' || c == '\n' || c == '\t')
+
+/-- `_undecodable`: does the error say where the text stops parsing? When `raw_decode` fails
+on it, at that point; when the leading value is whole and more text follows, where that text
+starts (#73). -/
 @[py_mirror "logic.common.tools.editing._undecodable"]
-def located (prefix_ : Json1) : Bool := prefix_ == .invalid
+def located (prefix_ : Json1) (tail : List Char) : Bool :=
+  prefix_ == .invalid || tail.any nonSpace
+
+/-- `_undecodable` before #73: a position only when `raw_decode` failed. -/
+def locatedBefore (prefix_ : Json1) : Bool := prefix_ == .invalid
 
 /-! ## DR-085.8: a plan line without its status bracket -/
 
@@ -394,20 +406,31 @@ def asksNoChangesBefore : List String → Bool
 
 /-! ## DR-085.10: characters that do not show -/
 
-/-- `_LOOKALIKE_SPACES`. -/
-def lookalikeSpaces : List Nat := [0xA0, 0x2007, 0x202F, 0x3000]
-
-/-- `_is_invisible`, with the Unicode category Cf as an input. -/
+/-- `_is_invisible`, with the Unicode category as an input: a space (Zs) other than U+0020,
+or a format character (Cf) past ASCII (#71). -/
 @[py_mirror "logic.common.tools.invisible._is_invisible"]
-def isInvisible (cp : Nat) (cf : Bool) : Bool := lookalikeSpaces.contains cp || (cp > 127 && cf)
+def isInvisible (cp : Nat) (cat : String) : Bool :=
+  (cat == "Zs" && cp != 0x20) || (cp > 127 && cat == "Cf")
 
-def maxNamed : Nat := 3
+/-- The kinds of invisible character in `text`, each once, in order of first appearance. -/
+def invisibleKinds (text : List (Nat × String)) : List Nat :=
+  ((text.filter fun (c, k) => isInvisible c k).map (·.1)).eraseDups
 
 /-- `invisible_note`: how many kinds it names (none means no note). `text` is code points
-with their category flag. -/
+with their Unicode category. Every kind is named (#71). -/
 @[py_mirror "logic.common.tools.invisible.invisible_note"]
-def named (text : List (Nat × Bool)) : Nat :=
-  min ((text.filter fun (c, f) => isInvisible c f).map (·.1)).eraseDups.length maxNamed
+def named (text : List (Nat × String)) : Nat := (invisibleKinds text).length
+
+/-- `_LOOKALIKE_SPACES` before #71. -/
+def lookalikeSpacesBefore : List Nat := [0xA0, 0x2007, 0x202F, 0x3000]
+
+/-- `_is_invisible` before #71: four spaces by name, and category Cf (the flag). -/
+def isInvisibleBefore (cp : Nat) (cf : Bool) : Bool :=
+  lookalikeSpacesBefore.contains cp || (cp > 127 && cf)
+
+/-- `invisible_note` before #71: at most three kinds named. -/
+def namedBefore (text : List (Nat × Bool)) : Nat :=
+  min ((text.filter fun (c, f) => isInvisibleBefore c f).map (·.1)).eraseDups.length 3
 
 /-! ## DR-085.11: a tool typed as a shell command -/
 
@@ -441,8 +464,16 @@ inductive Where where
 @[py_mirror "logic.common.tools.shell._misremembered_root"]
 def misremembered (cwd root : List String) : Bool := cwd.getLast? == root.getLast? && cwd != root
 
+/-- `run_command`: a misremembered root runs at the root and says so, in the foreground and
+in the background (#74). -/
 @[py_mirror "logic.common.tools.shell.run_command"]
-def runsIn (inside background : Bool) (cwd root : List String) : Where :=
+def runsIn (inside _background : Bool) (cwd root : List String) : Where :=
+  if inside then .given
+  else if misremembered cwd root then .root true
+  else .refused
+
+/-- `run_command` before #74: the background branch returned before the note was added. -/
+def runsInBefore (inside background : Bool) (cwd root : List String) : Where :=
   if inside then .given
   else if misremembered cwd root then .root (!background)
   else .refused
@@ -713,10 +744,18 @@ theorem unparseable_warns :
       writeChecked false true = true ∧ writeChecked false false = true := by
   refine ⟨rfl, fun s => by simp [warns], rfl, rfl, rfl⟩
 
-/-- DR-085.6 says appends are not checked. An append to a file that does not exist yet takes
-the whole-file branch, so the first part of a file written in parts is checked. -/
-@[dr_refutes "DR-085.c13" 72]
-theorem first_append_checked : writeChecked true false = true := rfl
+/-- DR-085.6: an append is not checked, whether or not the file exists yet; a whole-file write
+is. -/
+@[dr_claim "DR-085.c13"]
+theorem appends_unchecked (present : Bool) :
+    writeChecked true present = false ∧ writeChecked false present = true := ⟨rfl, rfl⟩
+
+/-- The #72 witness on `write_file` as it was: an append to a file that did not exist yet took
+the whole-file branch, so the first part of a file written in parts was checked. Untagged: the
+claim is now proved above. -/
+theorem first_append_checked : writeCheckedBefore true false = true := rfl
+
+example : writeChecked true false = false := rfl
 
 /-- DR-085.7: a JSON array (or one object) followed only by stray `]`, `}` or whitespace is
 decoded. -/
@@ -725,12 +764,31 @@ theorem stray_brackets_ignored :
     decodes .arr [']', '}', ' '] = true ∧ decodes .arr [] = true ∧ decodes .obj ['\n'] = true ∧
       decodes .invalid [] = false := by decide
 
-/-- DR-085.16 says JSON text in `edits` that does not parse says where it breaks. Text whose
-leading array is complete but is followed by anything else is not decoded, and the error gives
-no position, since `raw_decode` succeeds on it. -/
-@[dr_refutes "DR-085.c15" 73]
-theorem trailing_text_unlocated : decodes .arr [' ', 'x'] = false ∧ located .arr = false := by
-  decide
+/-- DR-085.16: JSON text in `edits` that starts as an array or object (or breaks before its
+first value ends) and is not decoded says where it breaks: where `raw_decode` failed, or where
+the text after a whole value starts. -/
+@[dr_claim "DR-085.c15"]
+theorem undecoded_text_located (p : Json1) (tail : List Char) (hp : p ≠ .other)
+    (h : decodes p tail = false) : located p tail = true := by
+  cases p with
+  | other => exact absurd rfl hp
+  | invalid => rfl
+  | arr | obj =>
+    have h' : tail.all (strayChars.contains ·) = false := by simpa [decodes] using h
+    obtain ⟨c, hc, hns⟩ := List.all_eq_false.mp h'
+    simp only [located, Bool.or_eq_true, List.any_eq_true]
+    refine Or.inr ⟨c, hc, ?_⟩
+    simp only [strayChars, List.contains_cons, List.contains_nil, Bool.or_false,
+      Bool.or_eq_true, beq_iff_eq, not_or] at hns
+    simp [nonSpace, hns.1, hns.2.1, hns.2.2.1]
+
+/-- The #73 witness on `_undecodable` as it was: text whose leading array is whole but is
+followed by a word was not decoded, and the error gave no position, since `raw_decode`
+succeeded on it. Untagged: the claim is now proved above. -/
+theorem trailing_text_unlocated :
+    decodes .arr [' ', 'x'] = false ∧ locatedBefore .arr = false := by decide
+
+example : located .arr [' ', 'x'] = true := by decide
 
 /-- DR-085.8: a Plan line without a bracket gets Plan's one status; Execute, with three, gets
 none. -/
@@ -942,13 +1000,30 @@ theorem make_no_changes_nudged_before :
     asksNoChangesBefore ["explain", "how", "the", "parser", "works", "do", "not", "make", "any",
       "changes"] = false := by decide +kernel
 
-/-- DR-085.10 says a look-alike space in a tool's output gets a note. U+2009 (thin space) and
-the other spaces of category Zs outside the table get none; and of four kinds of invisible
-character, the note names three. -/
-@[dr_refutes "DR-085.c20" 71]
+/-- DR-085.10: every space other than U+0020 and every format character past ASCII is noted,
+and the note names every kind there is. -/
+@[dr_claim "DR-085.c20"]
+theorem lookalike_spaces_noted :
+    (∀ cp, cp ≠ 0x20 → isInvisible cp "Zs" = true) ∧
+    (∀ cp, cp > 127 → isInvisible cp "Cf" = true) ∧
+    (∀ text, named text = (invisibleKinds text).length ∧
+      ∀ c k, (c, k) ∈ text → isInvisible c k = true → c ∈ invisibleKinds text) := by
+  refine ⟨fun cp h => by simp [isInvisible, h], fun cp h => by simp [isInvisible, h],
+    fun text => ⟨rfl, fun c k hm hi => ?_⟩⟩
+  simp only [invisibleKinds, List.mem_eraseDups, List.mem_map, List.mem_filter]
+  exact ⟨(c, k), ⟨hm, hi⟩, rfl⟩
+
+/-- The #71 witness on `invisible_note` as it was: U+2009 (thin space) and the other spaces of
+category Zs outside its table got no note; and of four kinds of invisible character, the note
+named three. Untagged: the claim is now proved above. -/
 theorem thin_space_unnoted :
-    named [(0x61, false), (0x2009, false), (0x62, false)] = 0 ∧
-    named [(0x200E, true), (0x200B, true), (0x2060, true), (0xFEFF, true)] = 3 := by decide
+    namedBefore [(0x61, false), (0x2009, false), (0x62, false)] = 0 ∧
+    namedBefore [(0x200E, true), (0x200B, true), (0x2060, true), (0xFEFF, true)] = 3 := by
+  decide
+
+example :
+    named [(0x61, "Ll"), (0x2009, "Zs"), (0x62, "Ll")] = 1 ∧
+    named [(0x200E, "Cf"), (0x200B, "Cf"), (0x2060, "Cf"), (0xFEFF, "Cf")] = 4 := by decide
 
 /-- DR-085.11: a tool typed as a command, exiting 127, gets the note naming the tool. -/
 @[dr_claim "DR-085.c21"]
@@ -958,11 +1033,17 @@ theorem tool_typed_named :
       "stop_process is one of your tools, not a shell command: call the stop_process tool itself."
       ∧ toolTyped ["stop_process", "p1"] 0 = none := by decide
 
-/-- DR-085.12 says the command runs at the workspace root and the result says so. Started in
-the background, it runs there and the result does not say so. -/
-@[dr_refutes "DR-085.c22" 74]
+/-- DR-085.12: a misremembered workspace path runs at the root, and the result says so,
+started in the foreground or in the background. -/
+@[dr_claim "DR-085.c22"]
+theorem misremembered_root_said (bg : Bool) (cwd root : List String)
+    (h : misremembered cwd root = true) : runsIn false bg cwd root = .root true := by
+  simp [runsIn, h]
+
+/-- The #74 witness on `run_command` as it was: started in the background, the command ran at
+the root and the result did not say so. Untagged: the claim is now proved above. -/
 theorem background_move_unsaid :
-    runsIn false true ["home", "x", "other", "ws"] ["home", "x", "ws"] = .root false := by
+    runsInBefore false true ["home", "x", "other", "ws"] ["home", "x", "ws"] = .root false := by
   decide
 
 /-- DR-085.12: any other path outside is refused, and a misremembered one never runs where it
