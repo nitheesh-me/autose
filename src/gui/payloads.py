@@ -188,6 +188,7 @@ def connection_payload(connection: Connection) -> dict[str, Any]:
         "masked_key": connection.key.masked,
         "key_source": connection.key.source,
         "saved_key": connection.key.saved,
+        "saved_is_shown": connection.key.saved_is_shown,
         "base_url": connection.base_url,
         "reachable": connection.reachable,
         "usable": connection.usable,

@@ -70,6 +70,9 @@ class KeyView:
     #: one shown (``AUTOSE_API_KEY`` overrides it), so it can still be removed;
     #: ``""`` when there is none (#183).
     saved: str = ""
+    #: Whether that saved key is the very key shown (``AUTOSE_API_KEY`` holds
+    #: the same key); a fact about the two, never either key.
+    saved_is_shown: bool = False
 
 
 def mask_key(key: str) -> str:
@@ -193,7 +196,10 @@ class CredentialStore:
         if configured and (
             configured_source == "environment" or (stored and stored != configured)
         ):
-            return KeyView(True, mask_key(configured), configured_source, mask_key(stored))
+            return KeyView(
+                True, mask_key(configured), configured_source, mask_key(stored),
+                bool(stored) and stored == configured,
+            )
         if stored:
             return KeyView(True, mask_key(stored), "stored")
         environment = self.environment(provider)

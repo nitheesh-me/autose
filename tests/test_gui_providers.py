@@ -733,8 +733,32 @@ def test_the_card_shows_autose_api_key_over_a_saved_key(tmp_path, world, monkeyp
 def test_the_same_key_saved_and_in_the_variable_is_still_removable(tmp_path, world, monkeypatch):
     """#183: the variable's key is shown; the saved copy is still listed, so Remove stays."""
     row = _key_row(tmp_path, monkeypatch, env=_KEY, stored=_KEY)
-    assert (row["masked_key"], row["key_source"], row["saved_key"]) == (
-        "••••wxyz", "environment", "••••wxyz")
+    assert (row["masked_key"], row["key_source"], row["saved_key"], row["saved_is_shown"]) == (
+        "••••wxyz", "environment", "••••wxyz", True)
+
+
+def test_a_different_saved_key_with_the_same_tail_is_not_called_the_same(
+    tmp_path, world, monkeypatch
+):
+    """Review of #186: whether the saved key is the one shown is decided on the keys, not on
+    their masked tails."""
+    row = _key_row(tmp_path, monkeypatch, env="sk-test-000-env-wxyz", stored=_KEY)
+    assert (row["masked_key"], row["saved_key"], row["saved_is_shown"]) == (
+        "••••wxyz", "••••wxyz", False)
+
+
+def test_a_key_edited_in_the_file_is_shown_at_once(tmp_path, world, monkeypatch):
+    """Review of #186 (DR-058): a key written to the file outside the dashboard is the key in
+    use from now on, and the card shows it without waiting for a turn."""
+    monkeypatch.delenv("AUTOSE_API_KEY", raising=False)
+    monkeypatch.delenv("OLLAMA_API_KEY", raising=False)
+    CredentialStore().save("ollama-cloud", _KEY)
+    path = tmp_path / "c.yaml"
+    path.write_text("inference:\n  provider: ollama-cloud\n  model: gpt-oss:120b\n")
+    bridge = SessionBridge(load_config(path, workspace_root=tmp_path), default_tier="spark")
+    CredentialStore().save("ollama-cloud", "sk-test-000-other-qrst")  # a second dashboard
+    row = _cloud_row(bridge.providers())
+    assert (row["masked_key"], row["key_source"], row["saved_key"]) == ("••••qrst", "stored", "")
 
 
 def _overridden_bridge(tmp_path, monkeypatch) -> SessionBridge:
@@ -794,7 +818,8 @@ def test_the_card_offers_remove_beside_an_overridden_saved_key():
         pytest.skip("node is not installed")
     connection = {"provider": "vllm", "description": "", "is_local": True,
                   "requires_api_key": False, "has_key": True, "masked_key": "••••abcd",
-                  "key_source": "environment", "saved_key": "••••wxyz", "base_url": "http://h:1/v1",
+                  "key_source": "environment", "saved_key": "••••wxyz", "saved_is_shown": False,
+                  "base_url": "http://h:1/v1",
                   "reachable": True, "usable": True, "error": "", "models": []}
     result = subprocess.run(
         [node, "-e", _CARD],

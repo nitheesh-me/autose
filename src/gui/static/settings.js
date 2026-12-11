@@ -114,7 +114,7 @@ function providerCardMarkup(connection, current) {
         // A saved key that is not the one in use (#183): say so, and keep it removable.
         (connection.saved_key
           ? `<div class="provider-saved-key"><span class="provider-hint">${
-              connection.saved_key === connection.masked_key
+              connection.saved_is_shown
                 ? "The same key is also saved in the credentials file."
                 : `A saved key ${escapeHtml(connection.saved_key)} is not in use: ${
                     connection.key_source === "environment" ? "AUTOSE_API_KEY overrides it" : "the key above is used instead"

@@ -1780,6 +1780,9 @@ class SessionBridge:
         holds up a running session's frames. Keys appear only masked.
         """
         with self._lock:
+            # A key edited in the file, or saved by another dashboard, is the
+            # default's from now on (DR-058): read it before showing it (#183).
+            self._pick_up_keys()
             configured = self._config.inference
             urls = {configured.provider: configured.base_url}
             # A session using a provider at a non-default address is the
