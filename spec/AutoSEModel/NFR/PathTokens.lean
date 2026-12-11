@@ -368,9 +368,11 @@ theorem path_tokens_aux_linear :
       have ih := path_tokens_aux_linear fuel cs hl
       omega
 
-/-- After #118, the costed model of `path_tokens` takes at most `154 * |text| + 1` steps on every
-text: each character is looked at a bounded number of times, however the text is shaped. -/
-@[dr_claim "CODE.path-tokens-linear"]
+/-- DR-069 (amended, Discussion #143): "Finding the path-like tokens takes time proportional to
+the length of the plan and the ledger: each run of path characters is read a bounded number of
+times." After #118, the costed model of `path_tokens` takes at most `154 * |text| + 1` steps on
+every text: each character is looked at a bounded number of times, however the text is shaped. -/
+@[dr_claim "DR-069.c5"]
 theorem path_tokens_linear (text : Str) : (pathTokensC text).cost ≤ 154 * text.length + 1 :=
   path_tokens_aux_linear _ text (Nat.lt_succ_self _)
 

@@ -20,7 +20,7 @@ Contents:
 4. The prototype
 5. What Lean can and cannot say about NFRs here
 6. Roadmap
-7. Open questions
+7. Decisions (Discussion #143)
 
 ## 1. Background reading
 
@@ -202,7 +202,7 @@ inputs. None bounds the total time a run takes.
 | DR-072 | "At most the last 3 commands are kept, with the last 2,000 characters of each" | DR-072.c4, proved | S | (a) |
 | DR-085 | "the smallest supported window (4,096 tokens) still fits" | none | S | (a) the shared prompt and tool schemas fit the budget for 4,096; or (b) as a test |
 | CODE | `DEFAULT_MAX_ARTIFACT_CHARS = 60_000`, one stage's output | DR-004.c5, proved | I | (a) |
-| CODE | `named_files` scans the plan and the ledger for path tokens before Execute | **CODE.path-tokens-linear, proved (this branch)** | I | (a) cost bound, and (b) timing test |
+| DR-069 | "Finding the path-like tokens takes time proportional to the length of the plan and the ledger" (added per #143) | **DR-069.c5, proved (this branch)** | I | (a) cost bound, and (b) timing test |
 | CODE | other scans over text a model wrote (the ledger, verdicts, follow-ups) | none | I | (b) linear-time tests first, then (a) one at a time |
 | CODE | `ContextBudget._fit` serialises the kept messages once per group it drops | CODE.context-fit, proved (functional only) | I | (a) a cost bound on the existing `Context` model |
 
@@ -330,7 +330,7 @@ Files:
 
 **What is proved.**
 
-- `path_tokens_linear` (`@[dr_claim "CODE.path-tokens-linear"]`): for every text,
+- `path_tokens_linear` (`@[dr_claim "DR-069.c5"]`): for every text,
   `(pathTokensC text).cost ≤ 154 * text.length + 1`. Here `pathTokensC` is
   `for run in _RUN.finditer(text): _PATH_LIKE.match(run)` run on the matcher, and it is tagged
   `@[py_mirror "logic.workflows.named_files.path_tokens"]`. The proof bounds each alternative of
@@ -457,25 +457,26 @@ Tooling that would help along the way:
 - a `#costed` command that derives a costed version of a mirror and proves its `.val` equals the
   mirror, the way Isabelle's `time_fun` [8] derives a time function;
 - a growth check in the timing tests that fits the exponent over three sizes, as trend-prof [25]
-  does, instead of one budget.
+  does. Not adopted for now (Discussion #143, question 3): it would not catch a constant-factor
+  slowdown either, and the Lean bound already rules out super-linear growth of the model.
 
-## 7. Open questions
+## 7. Decisions (Discussion #143)
 
-1. **Should cost claims have a DR to quote?** DR-069 says nothing about how fast the scan must
-   be, so `CODE.path-tokens-linear` quotes `path_tokens`' docstring. A proposed sentence for
-   DR-069, if you want one: *"Finding the path-like tokens takes time proportional to the length
-   of the plan and the ledger: each run of path characters is read a bounded number of times."*
-   (Proposed, not in any DR.) A short general DR could cover every scan over model-written text
-   instead.
-2. **Is `cost` the right kind name**, or would you rather have `performance`? The checker now
-   rejects unknown kinds, so whichever is chosen will be enforced.
-3. **How strict should the timing tests be?** The budget is 200 linear passes over the same text, at
-   least 0.5 s and at most 30 s; in practice it is the 0.5 s floor. That should not fail on a slow
-   machine, but it would not catch a constant-factor slowdown of, say, 10×. Is a growth-exponent
-   check wanted on CI, or is the budget enough?
-4. **Should the matcher be checked against `sre`'s own step counts?** CPython does not expose
-   them. One could count `sre` opcodes in a debug build, which would close the gap between the
-   matcher and the real engine but costs a custom build.
-5. **Mathlib.** Nothing here needs it. It would matter only for real big-O statements (limits,
-   `Asymptotics`) or to reuse CSLib's `TimeM`. Both look like more machinery than value for
-   AutoSE.
+The five questions this prototype left open were decided in
+[Discussion #143](https://github.com/nitheesh-me/autose/discussions/143) as `1A 2A 3B 4B 5 ok`:
+
+1. **Cost claims quote a DR.** DR-069 now says *"Finding the path-like tokens takes time
+   proportional to the length of the plan and the ledger: each run of path characters is read a
+   bounded number of times."* The cost claim is `DR-069.c5` (it was `CODE.path-tokens-linear`,
+   quoting `path_tokens`' docstring). A general DR for every scan over model-written text can come
+   later, if a second scan gets a cost claim.
+2. **The kind is `cost`.** It says what is proved, the steps of a model of the code, and not
+   wall-clock time. The checker rejects any other kind name.
+3. **No growth-exponent check on CI.** The timing budget stays as it is (200 linear passes, at
+   least 0.5 s, at most 30 s). A growth check would not catch a constant-factor slowdown either
+   (a 10× slower linear scan still has exponent 1; see `AutoSE.Decisions.D143` on `verified-se`),
+   and the Lean bound already refutes super-linear growth of the model.
+4. **No calibration against `sre`'s own step counts.** It would need a custom debug build of
+   CPython; the differential tests against `re` and the timing test on the real code cover the
+   gap well enough for a claim about the shape of the growth.
+5. **No Mathlib.** Nothing here needs it.
