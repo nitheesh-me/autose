@@ -157,6 +157,14 @@ that bare words and dotfiles with no extension are left out rests on the witness
 
 ## Pipeline-6: a large file put back as it was is still shown as changed
 
+**Fixed by nitheesh-me/autose#39.** A change that is not restorable keeps the size and SHA-256
+of each side (#50). `_as_on_disk` re-reads the fingerprint of the file on disk for such a change
+(`file_fingerprint`, whatever its size), and `_differs` leaves it out when that is the
+fingerprint it had before the run; it is still named when either fingerprint is unknown. Only
+reachable through Validate, which no shipped tier runs since DR-083. Lean proves DR-071.c2
+(`AutoSE.Pipeline.Inputs.put_back_large_file_not_shown`); the old witness is kept, untagged, as
+`put_back_large_file_shown_before` over `runChangesBefore`. The record below is as found.
+
 - **Claim:** DR-071.c2, "Reading the disk, not the journal's last write, means a file a command
   changed afterwards is shown as it now is. A file put back as it was is not shown."
 - **Code:** `src/logic/workflows/run_changes.py:61` (`… or not change.restorable` keeps every

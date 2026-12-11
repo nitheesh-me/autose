@@ -7,6 +7,19 @@ output shown is what it printed.
 
 ## Session-1: a file over the snapshot cap, edited away and back, still leaves a change
 
+**Fixed by nitheesh-me/autose#50.** A change that is not restorable now keeps the size and
+SHA-256 of each side (`FileChange.before_print`, `after_print`; `fingerprint`), taken by
+`_snapshot` even for a file past the snapshot cap (`file_fingerprint`, read in pieces).
+`record` compares fingerprints, not held bytes, for "no net change": a write that changes
+nothing, or one that puts the file back where it started, leaves no change whether or not any
+snapshot was held. The same fingerprint replaces the journal's private `_past_cap_origin`
+digest for files past the file cap. `FileChange.kind` reads a side's fingerprint when its
+content is not held, so an edit past the cap is "modified" (#101). Lean proves DR-024.c5 for any
+run of writes to one file and any snapshot cap
+(`AutoSE.Session.Journal.back_to_start_leaves_nothing_past_the_cap`); the old witness is kept,
+untagged, as `oversize_round_trip_leaves_change_before` over `recordBefore`, and
+`oversize_round_trip_now` shows the same input now. The record below is as found.
+
 - Claim: DR-024.c5, "A file edited back to exactly where it started leaves no change at all."
 - Code: `src/logic/common/changes.py:280` (the "no change" check is skipped when a snapshot was
   not held) and `:297-309` (coalescing likewise).
@@ -37,10 +50,10 @@ output shown is what it printed.
 restorable with its reason ("it came after the 500 files AutoSE keeps for undo in one turn"),
 so it shows in the summary as `unrecorded`, in `/diff` and on the dashboard, and undo skips it
 and is not complete. A later write leaves it so, unless it puts the file back to what it said
-before the turn (the journal keeps a SHA-256 digest of that, not the bytes), which leaves no
-change, as within the cap. `overflowed` counts the files held past the cap. Lean proves DR-024.c12 for any
-journal with no stale origin for the path, which holds of every journal `record` builds by
-inspection (`AutoSE.Session.Journal.past_file_cap_reported_not_restorable`). Only changes within the cap
+before the turn (the change keeps the size and SHA-256 of each side, not the bytes; since #50
+this is the change's own fingerprint, not a digest the journal keeps aside), which leaves no
+change, as within the cap. `overflowed` counts the files held past the cap. Lean proves
+DR-024.c12 (`AutoSE.Session.Journal.past_file_cap_reported_not_restorable`). Only changes within the cap
 count against it; those past it do not take a place. The record below is
 as found.
 
@@ -197,6 +210,34 @@ history (`AutoSE.Session.Store.stored_content_capped`) and DR-026.c16
 - Severity: low. A missing suggestion; nothing is wrong on disk.
 - Security: no.
 - Fix: amend DR-063 (or DR-083) to say what the follow-up does when no check ran.
+
+## Session-9: a change whose content a cap dropped reads as created (fixed, #101)
+
+**Fixed by nitheesh-me/autose#101.** `_bound_changes` now drops a change's content with
+`FileChange.without_content`, which keeps the size and SHA-256 of each side
+(`before_print`, `after_print`), and `FileChange.kind` reads a side's fingerprint when its
+content is not held. The session file stores both fingerprints; a session file written before
+them has neither, and its changes keep the kind their halves give, as before (the format stays
+1: the keys are optional on read). The live journal keeps them for a file past the 2 MiB
+snapshot cap or the 500-file cap (#50), so `/diff`, `/changes`, the dashboard's Changes tab
+and Steps inspector, and `autose --json` all read the right kind. Lean proves DR-026.c17 for
+any list of changes (`AutoSE.Session.Store.dropped_content_keeps_kind`, via `trimChange_kind`);
+the old witness is kept, untagged, as `dropped_content_reads_as_created_before` (reading the kind
+from the halves alone, `SChange.kindBefore`). Proving `trimChange_kind` showed that a side's
+content must decide its fingerprint when it is held (`_side_print`), or a change holding content
+and a contradicting fingerprint would change kind when its content is dropped.
+
+- Claim: DR-026.c17, "A change past a cap keeps its path and its place in the history and loses
+  its content, marked unrestorable with the reason — so a resumed session says "this file
+  changed, and I can no longer put it back" rather than either lying about it".
+- Code: `src/logic/persistence.py:643-670` (`_bound_changes` set both halves to `None`) and
+  `src/logic/common/changes.py:107-113` (`kind` read the kind from which halves are there).
+- Trigger: an edited or deleted file over 256 KiB (or past the 8 MiB session budget), then a
+  resume; or, live, a file over 2 MiB.
+- Repro: see the issue; `bundle.js modified -> created`, `old.js deleted -> created`.
+- Lean: `AutoSE.Session.Store.dropped_content_reads_as_created` (now `…_before`).
+- Severity: low. The path, the flag and the reason were right; only the kind was wrong.
+- Security: no.
 
 ## Session-10: a change undo cannot restore blocks `/undo` of every earlier run (fixed, #102)
 

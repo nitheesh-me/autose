@@ -533,6 +533,11 @@ inductive Disk where
   | unreadable
   deriving DecidableEq, Repr
 
+/-- A side's fingerprint (`fingerprint`, #39): `none` is `""`, not known; `some none` is
+`ABSENT`; `some (some x)` the size and SHA-256 of content `x`. The model keeps the content, so
+hash collisions are not modelled. -/
+abbrev Print := Option (Option Nat)
+
 structure Change where
   path : Str
   before : Option Nat
@@ -540,11 +545,45 @@ structure Change where
   restorable : Bool := true
   /-- `len(change.diff())` once re-read from disk. -/
   diffLen : Nat := 1
+  /-- `before_print`, `after_print`: kept on a change that is not restorable. -/
+  beforePrint : Print := none
+  afterPrint : Print := none
   deriving DecidableEq, Repr
 
-/-- `_as_on_disk`. -/
+/-- `FileChange.original` (`_side_print` of the before side). -/
+def Change.original (c : Change) : Print :=
+  match c.before with
+  | some x => some (some x)
+  | none => match c.beforePrint with
+    | some x => some x
+    | none => if c.restorable then some none else none
+
+/-- `file_fingerprint` of the file on disk: unknown when it cannot be read. -/
+@[py_mirror "logic.common.changes.file_fingerprint"]
+def diskPrint : Disk → Print
+  | .file x _ => some (some x)
+  | .missing => some none
+  | .unreadable => none
+
+/-- `_as_on_disk`: a restorable change re-read from disk; one that is not restorable only learns
+the fingerprint of the file now (#39). -/
 @[py_mirror "logic.workflows.run_changes._as_on_disk"]
 def asOnDisk (disk : Disk) (c : Change) : Change :=
+  if !c.restorable then { c with afterPrint := diskPrint disk } else
+  match disk with
+  | .missing => { c with after := none }
+  | .file x big => if big then c else { c with after := some x }
+  | .unreadable => c
+
+/-- `_differs`: the file on disk is not what it was before the run. A change that is not
+restorable compares fingerprints, and counts as changed when either is unknown. -/
+@[py_mirror "logic.workflows.run_changes._differs"]
+def differs (c : Change) : Bool :=
+  if c.restorable then c.before != c.after
+  else !(c.original.isSome && c.original == c.afterPrint)
+
+/-- `_as_on_disk` before #39, untagged: a change that is not restorable was returned as it was. -/
+def asOnDiskBefore (disk : Disk) (c : Change) : Change :=
   if !c.restorable then c else
   match disk with
   | .missing => { c with after := none }
@@ -568,7 +607,16 @@ def runChanges (journal : Option (List (Change × Disk))) : Option DiffSection :
   match journal with
   | none => none
   | some cs =>
-    let current := (cs.map fun (c, d) => asOnDisk d c).filter fun c => c.before != c.after || !c.restorable
+    let current := (cs.map fun (c, d) => asOnDisk d c).filter differs
+    if current.isEmpty then none else some (diffBudget current 0 ⟨[], []⟩)
+
+/-- `run_changes` before #39, untagged: every change that is not restorable was kept. -/
+def runChangesBefore (journal : Option (List (Change × Disk))) : Option DiffSection :=
+  match journal with
+  | none => none
+  | some cs =>
+    let current := (cs.map fun (c, d) => asOnDiskBefore d c).filter
+      fun c => c.before != c.after || !c.restorable
     if current.isEmpty then none else some (diffBudget current 0 ⟨[], []⟩)
 
 /-- The characters between the diff fences: the blocks joined by `"\n"`. -/
@@ -578,20 +626,66 @@ def fencedLength (s : DiffSection) : Nat := (s.shown.map (·.2)).sum + (s.shown.
 theorem shows_disk_now (c : Change) (x : Nat) (hc : c.restorable = true) :
     (asOnDisk (.file x) c).after = some x := by simp [asOnDisk, hc]
 
-/-- DR-071: "a file put back as it was is not shown". A file too large to snapshot is recorded
-as not restorable, and a non-restorable change is always shown, even when the file on disk is
-byte for byte what it was before the run. -/
-@[dr_refutes "DR-071.c2" 39]
-theorem put_back_large_file_shown :
-    runChanges (some [(⟨"big.txt".toList, none, none, false, 1⟩, .file 7)]) =
-      some ⟨[("big.txt".toList, 1)], []⟩ := by decide +kernel
+/-- The #39 witness before the fix, untagged: a file too large to snapshot was recorded as not
+restorable, and a non-restorable change was always shown, even when the file on disk was byte
+for byte what it was before the run. -/
+theorem put_back_large_file_shown_before :
+    runChangesBefore (some [(⟨"big.txt".toList, none, none, false, 1, some (some 7),
+      some (some 8)⟩, .file 7)]) = some ⟨[("big.txt".toList, 1)], []⟩ := by decide +kernel
+
+/-- The file on disk is what it was before the run. A held `before` is within the snapshot cap,
+so a restorable change's file past it (`big`) is never what it was. -/
+def putBack (c : Change) (d : Disk) : Prop :=
+  if c.restorable then (match d with
+    | .file x big => big = false ∧ c.before = some x
+    | .missing => c.before = none
+    | .unreadable => False)
+  else c.original.isSome ∧ diskPrint d = c.original
+
+/-- DR-071.c2: "Reading the disk, not the journal's last write, means a file a command changed
+afterwards is shown as it now is. A file put back as it was is not shown." A restorable change
+is re-read from the disk, so its after side is the file now; a file put back as it was, past
+the snapshot cap or not, does not differ (#39); and when every file was put back there is no
+section at all. -/
+@[dr_claim "DR-071.c2"]
+theorem put_back_large_file_not_shown :
+    (∀ (c : Change) (x : Nat), c.restorable = true → (asOnDisk (.file x) c).after = some x) ∧
+    (∀ (c : Change) (d : Disk), putBack c d → differs (asOnDisk d c) = false) ∧
+    (∀ cs : List (Change × Disk), (∀ p ∈ cs, putBack p.1 p.2) → runChanges (some cs) = none) := by
+  have one : ∀ (c : Change) (d : Disk), putBack c d → differs (asOnDisk d c) = false := by
+    intro c d h
+    unfold putBack at h
+    cases hr : c.restorable
+    · simp only [hr, Bool.false_eq_true, ↓reduceIte] at h
+      have ho : ∀ ap, ({ c with afterPrint := ap } : Change).original = c.original :=
+        fun _ => rfl
+      have ha : asOnDisk d c = { c with afterPrint := diskPrint d } := by simp [asOnDisk, hr]
+      rw [ha]; unfold differs; simp only [ho]; simp [hr, h.1, h.2]
+    · simp only [hr, ↓reduceIte] at h
+      cases d with
+      | file x big => obtain ⟨hb, hx⟩ := h; subst hb; simp [differs, asOnDisk, hr, hx]
+      | missing => simp [differs, asOnDisk, hr, h]
+      | unreadable => exact h.elim
+  refine ⟨fun c x hc => by simp [asOnDisk, hc], one, fun cs h => ?_⟩
+  simp only [runChanges]
+  have : ((cs.map fun (c, d) => asOnDisk d c).filter differs) = [] := by
+    rw [List.filter_eq_nil_iff]
+    intro c hc
+    obtain ⟨⟨c', d⟩, hm, rfl⟩ := List.mem_map.mp hc
+    simp [one c' d (h _ hm)]
+  simp [this]
+
+/-- The same witness now: nothing is shown. -/
+theorem put_back_large_file_now :
+    runChanges (some [(⟨"big.txt".toList, none, none, false, 1, some (some 7),
+      some (some 8)⟩, .file 7)]) = none := by decide +kernel
 
 /-- DR-071: "at most 12,000 characters of diff". Each block is budgeted alone, but the blocks
 are joined by newlines inside the fence, so two 6,000-character diffs give 12,001. -/
 @[dr_refutes "DR-071.c3" 40]
 theorem joined_diff_over_budget :
-    let s := runChanges (some [(⟨"a.txt".toList, none, some 1, true, 6000⟩, .file 1),
-                               (⟨"b.txt".toList, none, some 2, true, 6000⟩, .file 2)])
+    let s := runChanges (some [(⟨"a.txt".toList, none, some 1, true, 6000, none, none⟩, .file 1),
+                               (⟨"b.txt".toList, none, some 2, true, 6000, none, none⟩, .file 2)])
     s.map fencedLength = some 12001 := by decide +kernel
 
 /-- DR-071: without a journal there is no section, so Validate's input is as before; with one,
@@ -601,12 +695,10 @@ Files changed only by a command are not journal entries, so they never appear. -
 theorem no_journal_no_section :
     runChanges none = none ∧
     (∀ cs, (runChanges (some cs)).isSome =
-      !((cs.map fun (c, d) => asOnDisk d c).filter
-          fun c => c.before != c.after || !c.restorable).isEmpty) := by
+      !((cs.map fun (c, d) => asOnDisk d c).filter differs).isEmpty) := by
   refine ⟨rfl, fun cs => ?_⟩
   simp only [runChanges]
-  cases h : ((cs.map fun (c, d) => asOnDisk d c).filter
-      fun c => c.before != c.after || !c.restorable).isEmpty <;> simp [h]
+  cases h : ((cs.map fun (c, d) => asOnDisk d c).filter differs).isEmpty <;> simp [h]
 
 /-! ## DR-072: the commands run after the last edit -/
 

@@ -131,9 +131,8 @@ def test_every_path_like_token_is_found(tmp_path):
     assert "scripts/deploy" in named_files("Edit scripts/deploy and calc.py", Workspace.at(tmp_path))
 
 
-@finding(6)
 def test_a_file_put_back_is_not_shown(tmp_path):
-    """DR-071.c2 — `AutoSE.Pipeline.Inputs.put_back_large_file_shown`."""
+    """DR-071.c2, fixed by nitheesh-me/autose#39 — `AutoSE.Pipeline.Inputs.put_back_large_file_not_shown`."""
     (tmp_path / "big.txt").write_bytes(b"A" * 50)
     ws = Workspace.at(tmp_path)
     journal = ChangeJournal(ws, max_snapshot_bytes=10)

@@ -41,7 +41,7 @@ quote = 'A file edited back to exactly where it started leaves no change at all.
 kind = "safety"
 scope = "model"
 reason = ""
-python = ["logic.common.changes.ChangeJournal.record", "logic.common.changes.ChangeJournal.changes"]
+python = ["logic.common.changes.ChangeJournal.record", "logic.common.changes.ChangeJournal.changes", "logic.common.changes.ChangeJournal._snapshot"]
 
 [[claim]]
 id = "DR-024.c6"

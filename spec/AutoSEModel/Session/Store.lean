@@ -266,21 +266,44 @@ theorem summary_abort_unsaved_before :
 
 /-! ### `bounded`: the caps on stored content (DR-026.c11, c12; DR-055.c6) -/
 
+/-- A side's fingerprint (`fingerprint`), as far as `FileChange.kind` reads it: `""` (not
+known), `ABSENT`, or the size and SHA-256 of a file that was there. -/
+inductive SPrint where
+  | unknown
+  | absent
+  | present
+  deriving DecidableEq, Repr
+
 structure SChange where
   path : String
   /-- `len(before or b"") + len(after or b"")`. -/
   size : Nat
   restorable : Bool := true
   reason : String := ""
-  /-- `before is not None` and `after is not None`: all that `FileChange.kind` reads. -/
+  /-- `before is not None` and `after is not None`. -/
   hasBefore : Bool := true
   hasAfter : Bool := true
+  /-- `before_print` and `after_print` (#101). -/
+  beforePrint : SPrint := .unknown
+  afterPrint : SPrint := .unknown
   deriving DecidableEq, Repr
 
-/-- `FileChange.kind`: worked out from which halves of the content are there. -/
-@[py_mirror "logic.common.changes.FileChange.kind"]
+/-- `_existed`: the content is there, or a fingerprint says the file was. -/
+def sExisted (has : Bool) (p : SPrint) : Bool := has || p == .present
+
+/-- `FileChange.kind`: from the halves, or, where a half is not held, from its fingerprint. -/
+@[py_mirror "logic.common.changes.FileChange.kind" "logic.common.changes._existed"]
 def SChange.kind (c : SChange) : String :=
+  if !sExisted c.hasBefore c.beforePrint then "created"
+  else if !sExisted c.hasAfter c.afterPrint then "deleted" else "modified"
+
+/-- `FileChange.kind` before #101, untagged: from which halves of the content are there. -/
+def SChange.kindBefore (c : SChange) : String :=
   if !c.hasBefore then "created" else if !c.hasAfter then "deleted" else "modified"
+
+/-- `_side_print(content, print, restorable)`: what `without_content` keeps of a side. -/
+def sKept (p : SPrint) (has restorable : Bool) : SPrint :=
+  if has then .present else if p != .unknown then p else if restorable then .absent else .unknown
 
 structure STrace where
   /-- `_trace_size(trace)`. -/
@@ -309,9 +332,13 @@ structure STurn where
 
 def storedTooLarge : String := "its contents were too large to store with the session"
 
+/-- `FileChange.without_content`: the content goes, each side's fingerprint stays (#101). -/
+@[py_mirror "logic.common.changes.FileChange.without_content"]
 def trimChange (c : SChange) : SChange :=
   { c with size := 0, restorable := false, hasBefore := false, hasAfter := false,
-           reason := if c.reason == "" then storedTooLarge else c.reason }
+           reason := if c.reason == "" then storedTooLarge else c.reason,
+           beforePrint := sKept c.beforePrint c.hasBefore c.restorable,
+           afterPrint := sKept c.afterPrint c.hasAfter c.restorable }
 
 /-- `_bound_changes`: one list of changes under the per-file cap and what is left of the
 session budget. -/
@@ -654,19 +681,60 @@ theorem undone_charged_last (maxC maxS maxT : Nat) (turns turns' : List STurn)
 /-- The #54 witness, now capped: a 9 MiB change an undo put back keeps its path and loses its
 content, marked unrestorable with the reason. -/
 theorem undone_content_now_capped :
-    let big : SChange := ⟨"bundle.js", 9 * 1024 * 1024, true, "", true, false⟩
+    let big : SChange := ⟨"bundle.js", 9 * 1024 * 1024, true, "", true, false, .unknown, .unknown⟩
     let out := bounded defaultMaxChange defaultMaxSession defaultMaxTrace [{ undone := [big] }]
-    out = [{ undone := [⟨"bundle.js", 0, false, storedTooLarge, false, false⟩] }] := by
+    out = [{ undone := [⟨"bundle.js", 0, false, storedTooLarge, false, false, .present,
+      .absent⟩] }] := by
   decide +kernel
 
-/-- DR-026.c17: a change past a cap loses its content "rather than ... lying about it". Dropping
-the content drops both halves, and `FileChange.kind` reads the kind from which halves are there,
-so an edited file whose content was dropped comes back as created (the dashboard's "new"). -/
-@[dr_refutes "DR-026.c17" 101]
-theorem dropped_content_reads_as_created :
+/-- The #101 witness before the fix, untagged: dropping the content dropped both halves, and
+`FileChange.kind` read the kind from which halves were there, so an edited file whose content
+was dropped came back as created (the dashboard's "new"). -/
+theorem dropped_content_reads_as_created_before :
     let edited : SChange := { path := "bundle.js", size := 300000 }
     let out := bounded defaultMaxChange defaultMaxSession defaultMaxTrace [{ changes := [edited] }]
-    edited.kind = "modified" ∧ out.map (·.changes.map SChange.kind) = [["created"]] := by
+    edited.kind = "modified" ∧ out.map (·.changes.map SChange.kindBefore) = [["created"]] := by
+  decide +kernel
+
+/-- Dropping a change's content keeps its kind, whatever it held. -/
+theorem trimChange_kind (c : SChange) : (trimChange c).kind = c.kind := by
+  rcases c with ⟨_, _, r, _, hb, ha, bp, ap⟩
+  cases r <;> cases hb <;> cases ha <;> cases bp <;> cases ap <;> rfl
+
+theorem boundChanges_kinds (maxC : Nat) : ∀ (cs : List SChange) (b : Nat),
+    (boundChanges maxC cs b).1.map SChange.kind = cs.map SChange.kind
+  | [], _ => rfl
+  | c :: cs, b => by
+    simp only [boundChanges]
+    split <;> simp [boundChanges_kinds maxC cs, trimChange_kind]
+
+/-- DR-026.c17: "A change past a cap keeps its path and its place in the history and loses its
+content, marked unrestorable with the reason — so a resumed session says "this file changed, and
+I can no longer put it back" rather than either lying about it". Under either cap, each stored
+change is the change at the same place with the same path and the same kind (#101), and one
+whose content was dropped holds none, is unrestorable, and has a reason. -/
+@[dr_claim "DR-026.c17"]
+theorem dropped_content_keeps_kind (maxC : Nat) (cs : List SChange) (b : Nat) :
+    (boundChanges maxC cs b).1.map SChange.path = cs.map SChange.path ∧
+    (boundChanges maxC cs b).1.map SChange.kind = cs.map SChange.kind ∧
+    ∀ d ∈ (boundChanges maxC cs b).1, ∃ c ∈ cs, d = c ∨
+      (d = trimChange c ∧ d.size = 0 ∧ d.restorable = false ∧ d.reason ≠ "") := by
+  refine ⟨boundChanges_paths maxC cs b, boundChanges_kinds maxC cs b, fun d hd => ?_⟩
+  obtain ⟨c, hc, h⟩ := boundChanges_from maxC cs b d hd
+  refine ⟨c, hc, ?_⟩
+  rcases h with rfl | rfl
+  · exact Or.inl rfl
+  · refine Or.inr ⟨rfl, rfl, rfl, ?_⟩
+    simp only [trimChange]
+    split <;> simp_all [storedTooLarge]
+
+/-- The same witness now: the edited file stays edited, and a deleted one deleted. -/
+theorem dropped_content_now_keeps_kind :
+    let edited : SChange := { path := "bundle.js", size := 300000 }
+    let removed : SChange := { path := "old.js", size := 300000, hasAfter := false }
+    let out := bounded defaultMaxChange defaultMaxSession defaultMaxTrace
+      [{ changes := [edited, removed] }]
+    out.map (·.changes.map SChange.kind) = [["modified", "deleted"]] := by
   decide +kernel
 
 /-- DR-055.c6: an older turn past the trace budget keeps its stage times and counts what it no

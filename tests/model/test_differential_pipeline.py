@@ -22,11 +22,11 @@ from pathlib import Path
 import pytest
 
 hypothesis = pytest.importorskip("hypothesis")
-from hypothesis import given, settings  # noqa: E402
+from hypothesis import example, given, settings  # noqa: E402
 from hypothesis import strategies as st  # noqa: E402
 
 from logic.classifier import TaskClassifier  # noqa: E402
-from logic.common.changes import ChangeJournal  # noqa: E402
+from logic.common.changes import ABSENT, ChangeJournal, fingerprint  # noqa: E402
 from logic.common.memory import RequestMemory  # noqa: E402
 from logic.common.workspace import Workspace  # noqa: E402
 from logic.limits import count_limit, duration_limit, is_unlimited  # noqa: E402
@@ -314,19 +314,29 @@ SIZES = st.sampled_from([0, 1, 3, 4000, 6000, 9000])
 
 
 @mirrors("logic.workflows.run_changes.run_changes")
+@mirrors("logic.workflows.run_changes._differs")
+@mirrors("logic.common.changes.file_fingerprint")
 @settings(max_examples=60, deadline=None)
+# #39: a file past the snapshot cap that a command put back.
+@example(changes=[(4000, 6000, "restored", False)])
 @given(changes=st.lists(st.tuples(SIZES, SIZES, st.sampled_from(["same", "changed", "deleted",
-                                                                  "restored"])), max_size=4))
+                                                                  "restored"]), st.booleans()),
+                        max_size=4))
 def test_run_changes(model, tmp_path_factory, changes):
     root = tmp_path_factory.mktemp("diff")
     ws = Workspace.at(root)
     journal = ChangeJournal(ws)
     contents = {}
-    for i, (before, after, then) in enumerate(changes):
+    for i, (before, after, then, held) in enumerate(changes):
         name = f"f{i}.txt"
         b = b"b" * before + b"\n" if before else None
         a = b"a" * after + b"\n"
-        journal.record(name, before=b, after=a)
+        if held:
+            journal.record(name, before=b, after=a)
+        else:
+            # Past the snapshot cap: no content held, the fingerprints kept.
+            journal.record(name, before=None, after=None, restorable=False,
+                           before_print=fingerprint(b), after_print=fingerprint(a))
         disk = {"same": a, "changed": b"c\n", "deleted": None, "restored": b}[then]
         if disk is None:
             (root / name).unlink(missing_ok=True)
@@ -339,12 +349,21 @@ def test_run_changes(model, tmp_path_factory, changes):
     def num(content):
         return None if content is None else ids.setdefault(content, len(ids))
 
+    def print_num(value: str):
+        if value == "":
+            return None
+        if value == ABSENT:
+            return "absent"
+        return next(num(c) for c in (b, a, disk) if c is not None and fingerprint(c) == value)
+
     payload = []
     for change in held:
         b, a, disk = contents[change.path]
         payload.append({
             "path": change.path, "before": num(change.before), "after": num(change.after),
             "restorable": change.restorable,
+            "before_print": print_num(change.before_print),
+            "after_print": print_num(change.after_print),
             "diff_len": len(_as_on_disk(change, ws).diff()),
             "disk": {"kind": "missing"} if disk is None else {"kind": "file", "content": num(disk)},
         })

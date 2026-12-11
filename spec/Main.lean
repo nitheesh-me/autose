@@ -75,14 +75,34 @@ def sessContentJson : Session.Journal.Content → Json
   | none => Json.null
   | some b => toJson b
 
+/-- A fingerprint: `null` unknown, `"absent"`, or the content it is the fingerprint of. -/
+def sessPrintJson : Session.Journal.Print → Json
+  | none => Json.null
+  | some none => Json.str "absent"
+  | some (some b) => toJson b
+
+def sessPrint (v : Json) : Except String Session.Journal.Print :=
+  match v with
+  | Json.null => pure none
+  | Json.str "absent" => pure (some none)
+  | _ => do pure (some (some (← fromJson? (α := Array Nat) v).toList))
+
 def sessChangeJson (c : Session.Journal.FileChange) : Json :=
   Json.arr #[toJson c.path, sessContentJson c.before, sessContentJson c.after,
-    toJson c.restorable, toJson c.reason, toJson c.editedOutside]
+    toJson c.restorable, toJson c.reason, toJson c.editedOutside,
+    sessPrintJson c.beforePrint, sessPrintJson c.afterPrint, toJson c.kind]
 
 def sessChange (c : Json) : Except String Session.Journal.FileChange := do
   pure { path := ← (sessAt (α := String) c 0), before := ← sessContent (← c.getArrVal? 1),
          after := ← sessContent (← c.getArrVal? 2), restorable := ← (sessAt (α := Bool) c 3),
          reason := ← (sessAt (α := String) c 4), editedOutside := ← (sessAt (α := Bool) c 5) }
+
+/-- `"absent"`, `"present"`, or anything else for not known. -/
+def sPrint (v : Json) : Session.Store.SPrint :=
+  match v with
+  | Json.str "absent" => .absent
+  | Json.str "present" => .present
+  | _ => .unknown
 
 def sessFS (v : Json) : Except String Session.Journal.FS := do
   let o ← v.getObj?
@@ -385,8 +405,11 @@ def eval (j : Json) : Except String Json := do
     let steps ← j.getObjValAs? (Array Json) "steps"
     let mut jr : Session.Journal.Journal := { maxFiles := ← j.getObjValAs? Nat "max_files" }
     for st in steps do
-      jr := Session.Journal.record jr (← (sessAt (α := String) st 0)) (← sessContent (← st.getArrVal? 1))
-        (← sessContent (← st.getArrVal? 2)) (← (sessAt (α := Bool) st 3))
+      let bp ← match st.getArrVal? 4 with | .ok v => sessPrint v | .error _ => pure none
+      let ap ← match st.getArrVal? 5 with | .ok v => sessPrint v | .error _ => pure none
+      jr := Session.Journal.recordP jr (← (sessAt (α := String) st 0))
+        (← sessContent (← st.getArrVal? 1)) (← sessContent (← st.getArrVal? 2))
+        (← (sessAt (α := Bool) st 3)) bp ap
     return Json.mkObj [("changes", Json.arr (jr.changes.toArray.map sessChangeJson)),
       ("overflowed", toJson jr.overflowed)]
   | "session_revert" =>
@@ -446,7 +469,9 @@ def eval (j : Json) : Except String Json := do
       let sc := fun (c : Json) => do
         pure ({ path := ← (sessAt (α := String) c 0), size := ← (sessAt (α := Nat) c 1),
                 restorable := ← (sessAt (α := Bool) c 2), reason := ← (sessAt (α := String) c 3),
-                hasBefore := ← (sessAt (α := Bool) c 4), hasAfter := ← (sessAt (α := Bool) c 5) } :
+                hasBefore := ← (sessAt (α := Bool) c 4), hasAfter := ← (sessAt (α := Bool) c 5),
+                beforePrint := sPrint ((c.getArrVal? 6).toOption.getD Json.null),
+                afterPrint := sPrint ((c.getArrVal? 7).toOption.getD Json.null) } :
               Session.Store.SChange)
       let ch ← (← t.getObjValAs? (Array Json) "changes").toList.mapM sc
       let un ← (← t.getObjValAs? (Array Json) "undone").toList.mapM sc
