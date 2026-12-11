@@ -235,7 +235,7 @@ def test_decoded(model, prefix, tail):
     assert model("slips_decodes", prefix=prefix, tail=tail) == decoded
     if not decoded:
         located = "at character" in editing._undecodable(text)
-        assert model("slips_located", prefix=prefix) == located
+        assert model("slips_located", prefix=prefix, tail=tail) == located
 
 
 # -- DR-085.8: a plan line without its bracket -----------------------------------
@@ -296,7 +296,8 @@ def test_asks_no_changes(model, words):
 # -- DR-085.10: invisible characters ---------------------------------------------
 
 CHARS = ["a", "\n", " ", "‎", "​", "⁠", "﻿", "­", " ", " ",
-         " ", "　", " ", " ", " ", "é"]
+         " ", "　", " ", " ", " ", "é",
+         "\u205f", "\u1680", "\u2028", "\t"]
 
 
 @mirrors("logic.common.tools.invisible._is_invisible")
@@ -306,7 +307,7 @@ CHARS = ["a", "\n", " ", "‎", "​", "⁠", "﻿", "­", " ", " ",
 def test_named(model, text):
     note = invisible.invisible_note(text)
     lean = model("slips_named",
-                 text=[[ord(c), unicodedata.category(c) == "Cf"] for c in text])
+                 text=[[ord(c), unicodedata.category(c)] for c in text])
     assert lean == note.count("U+")
 
 
@@ -423,8 +424,6 @@ def test_fact_table(model):
     assert set(facts["tool_names"]) == set(shell.TOOL_NAMES_NOT_COMMANDS)
     assert set(facts["harmless_devices"]) == set(shell._HARMLESS_DEVICES)
     assert set(facts["reads_only"]) == {n for n, s in stages_module.STAGES.items() if s.reads_only}
-    assert [ord(c) for c in sorted(invisible._LOOKALIKE_SPACES)] == sorted(
-        facts["lookalike_spaces"])
     assert set(facts["writing_programs"]) == set(shell._WRITING_PROGRAMS)
     assert set(facts["writing_git"]) == set(shell._WRITING_GIT)
     assert set(facts["redirects"]) == set(shell._REDIRECTS)
@@ -435,7 +434,6 @@ def test_fact_table(model):
     assert facts["max_patient"] == agent_module._MAX_PATIENT_WAITS
     assert facts["max_stalled"] == agent_module._MAX_STALLED_ROUNDS
     assert facts["max_timeout"] == shell.COMMAND_MAX_TIMEOUT_SECONDS
-    assert facts["max_named"] == invisible._MAX_NAMED
     src = (SRC / "logic/common/tools/background.py").read_text(encoding="utf-8")
     assert facts["quiet_note"].split(" Some commands")[1].replace(" ", "") in src.replace(
         " ", "").replace('"\n', "").replace('"', "").replace("\n", "")

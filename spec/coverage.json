@@ -4,8 +4,8 @@
     "in_scope": 567,
     "by_status": {
       "out-of-scope": 110,
-      "proved": 504,
-      "refuted": 40,
+      "proved": 509,
+      "refuted": 35,
       "unmodelled": 23
     },
     "settled_pct": 95.9,
@@ -385,14 +385,13 @@
       "proved": 9
     },
     "DR-084": {
-      "refuted": 2,
-      "proved": 9,
+      "proved": 10,
+      "refuted": 1,
       "unmodelled": 1,
       "out-of-scope": 3
     },
     "DR-085": {
-      "proved": 24,
-      "refuted": 4,
+      "proved": 28,
       "unmodelled": 2,
       "out-of-scope": 2
     }
@@ -10201,18 +10200,15 @@
       "id": "DR-084.c1",
       "dr": "DR-084",
       "kind": "safety",
-      "status": "refuted",
+      "status": "proved",
       "quote": "When no file or folder of that name exists and the path with `/` in front lies inside the workspace, that is the path used.",
       "python": [
         "logic.common.workspace.Workspace.resolve"
       ],
-      "proved_by": [],
-      "refuted_by": [
-        {
-          "decl": "AutoSE.SmallModels.rooted_path_with_dots_nested",
-          "issue": 68
-        }
+      "proved_by": [
+        "AutoSE.SmallModels.rooted_path_used_when_inside"
       ],
+      "refuted_by": [],
       "reason": ""
     },
     {
@@ -10621,18 +10617,15 @@
       "id": "DR-085.c13",
       "dr": "DR-085",
       "kind": "ux",
-      "status": "refuted",
+      "status": "proved",
       "quote": "Appends are not checked, since a file written in parts is incomplete until the last one.",
       "python": [
         "logic.common.tools.filesystem.write_file"
       ],
-      "proved_by": [],
-      "refuted_by": [
-        {
-          "decl": "AutoSE.Tools.Slips.first_append_checked",
-          "issue": 72
-        }
+      "proved_by": [
+        "AutoSE.Tools.Slips.appends_unchecked"
       ],
+      "refuted_by": [],
       "reason": ""
     },
     {
@@ -10654,18 +10647,15 @@
       "id": "DR-085.c15",
       "dr": "DR-085",
       "kind": "ux",
-      "status": "refuted",
+      "status": "proved",
       "quote": "**JSON text in `edits` that does not parse says where it breaks:**",
       "python": [
         "logic.common.tools.editing._undecodable"
       ],
-      "proved_by": [],
-      "refuted_by": [
-        {
-          "decl": "AutoSE.Tools.Slips.trailing_text_unlocated",
-          "issue": 73
-        }
+      "proved_by": [
+        "AutoSE.Tools.Slips.undecoded_text_located"
       ],
+      "refuted_by": [],
       "reason": ""
     },
     {
@@ -10732,19 +10722,16 @@
       "id": "DR-085.c20",
       "dr": "DR-085",
       "kind": "ux",
-      "status": "refuted",
+      "status": "proved",
       "quote": "When `read_file` or `run_command` output holds a left-to-right mark, a zero-width character or a look-alike space, one note says which, how many, where the first one is",
       "python": [
         "logic.common.tools.invisible.invisible_note",
         "logic.common.tools.invisible._is_invisible"
       ],
-      "proved_by": [],
-      "refuted_by": [
-        {
-          "decl": "AutoSE.Tools.Slips.thin_space_unnoted",
-          "issue": 71
-        }
+      "proved_by": [
+        "AutoSE.Tools.Slips.lookalike_spaces_noted"
       ],
+      "refuted_by": [],
       "reason": ""
     },
     {
@@ -10766,19 +10753,16 @@
       "id": "DR-085.c22",
       "dr": "DR-085",
       "kind": "ux",
-      "status": "refuted",
+      "status": "proved",
       "quote": "runs at the workspace root, and the result says so.",
       "python": [
         "logic.common.tools.shell.run_command",
         "logic.common.tools.shell._misremembered_root"
       ],
-      "proved_by": [],
-      "refuted_by": [
-        {
-          "decl": "AutoSE.Tools.Slips.background_move_unsaid",
-          "issue": 74
-        }
+      "proved_by": [
+        "AutoSE.Tools.Slips.misremembered_root_said"
       ],
+      "refuted_by": [],
       "reason": ""
     },
     {
