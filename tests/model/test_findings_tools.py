@@ -79,17 +79,31 @@ def _run_in_stage(stage: str, root: Path, command: str) -> None:
     executor.execute(ToolCall(id="c", name="run_command", arguments={"command": command}))
 
 
-@finding(3)
-def test_design_stage_writes_only_decision_records(tmp_path):
-    """DR-008.c3 — `AutoSE.Tools.Stages.design_stage_can_write_anywhere`."""
-    _run_in_stage("design", tmp_path, "echo x > notes.md")
+def _run_in_stage_agent(stage: str, root: Path, command: str) -> str:
+    """The stage's real `run_command`, with its read-only gate (#59)."""
+    from logic.workflows.stages import StageAgent
+
+    agent = StageAgent(STAGES[stage], workspace=Workspace(root), model=None)
+    return agent._tools["run_command"].fn(command=command)
+
+
+@pytest.mark.parametrize("command", ["echo x > notes.md",
+                                     "python3 -c \"open('notes.md','w').write('x')\"",
+                                     "touch notes.md"])
+def test_design_stage_writes_nothing(tmp_path, command):
+    """DR-008.c3, fixed by nitheesh-me/autose#59 — `AutoSE.Tools.ReadOnly.design_stage_writes_nothing`."""
+    result = _run_in_stage_agent("design", tmp_path, command)
+    assert result.startswith("Refused: Design")
     assert not (tmp_path / "notes.md").exists()
 
 
-@finding(4)
-def test_plan_stage_is_read_only(tmp_path):
-    """DR-008.c4 — `AutoSE.Tools.Stages.plan_stage_not_read_only`."""
-    _run_in_stage("plan", tmp_path, "echo x > app.py")
+@pytest.mark.parametrize("command", ["echo x > app.py",
+                                     "python3 -c \"open('app.py','w').write('x')\"",
+                                     "make", "npm install", "pip install x"])
+def test_plan_stage_is_read_only(tmp_path, command):
+    """DR-008.c4, fixed by nitheesh-me/autose#59 — `AutoSE.Tools.ReadOnly.planning_stage_read_only`."""
+    result = _run_in_stage_agent("plan", tmp_path, command)
+    assert result.startswith("Refused: Plan")
     assert not (tmp_path / "app.py").exists()
 
 

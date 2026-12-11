@@ -258,3 +258,36 @@ kind = "ux"
 scope = "out-of-scope"
 reason = "History of a measurement; not a property of the code."
 python = []
+
+[[claim]]
+id = "DR-085.c33"
+quote = "`run_command` there runs only `ls`, `cat`, `head`, `tail`, `wc`, `grep`, `rg`, `find`, `pwd`, `tree`, `file`, `stat`, `git log`, `git show`, `git ls-files`, `git grep` and `python --version`, joined with `|`, `||`, `&&` or `;`; anything else is refused with a message saying to put the change in the plan."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.tools.shell.read_only_refusal", "logic.common.tools.shell._segment_refusal", "logic.workflows.stages._reading_shell"]
+
+[[claim]]
+id = "DR-085.c34"
+quote = "An option that makes one of these programs write or run another program is refused, written out or abbreviated: `find -exec`, `-delete` and `-fprint`, `rg --pre`, `tree -o` and `-R`, `file -C`, and `git --output`, `--ext-diff` and `-O`."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.tools.shell._segment_refusal"]
+
+[[claim]]
+id = "DR-085.c35"
+quote = "So is anything the shell would redirect, substitute or expand outside quotes: `>`, `<`, `$`, backquotes, wildcards, braces, parentheses, a backslash, `~`, `#`, `!`, a lone `&` and a line break."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.tools.shell._read_only_segments"]
+
+[[claim]]
+id = "DR-085.c36"
+quote = "`git status` and `git diff` are not on the list, because they may rewrite `.git/index`; the `git_status` and `git_diff` tools run them without that. Python runs only as `python --version`"
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.tools.shell._segment_refusal", "logic.common.repository.run_git"]
+

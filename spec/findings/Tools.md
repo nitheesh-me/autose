@@ -70,7 +70,9 @@ denied commands and writes, unknown tools, fetches and background reads. The rec
 - Fix: clear `failed_writes` only when `result.executed` is true and `call.name ==
   "run_command"` (or the tool is otherwise known to change files).
 
-## Tools-3: the design stage can write any file, not only decision records
+## Tools-3: the design stage can write any file, not only decision records, #59 (fixed)
+
+- **Fixed** by the PR for #59 (Discussion #139, option B): Plan and Design run only commands from a read-only allowlist (`read_only_refusal`; DR-085 amended). DR-008.c3 is proved by `AutoSE.Tools.ReadOnly.design_stage_writes_nothing`; the old witness is kept untagged as `design_stage_can_write_anywhere_before`, and the repro is an ordinary test through the stage's real `run_command`.
 
 - Claim: DR-008.c3, "A design/decision-record-producing stage may create or edit
   decision-record files only inside the recognized decision-records directory."
@@ -93,7 +95,9 @@ denied commands and writes, unknown tools, fetches and background reads. The rec
 - Fix: give design a registry without `run_command`, or a guard on `run_command` for
   non-writing stages (a read-only command allowlist), or amend DR-008.
 
-## Tools-4: the plan stage is not read-only
+## Tools-4: the plan stage is not read-only, #59 (fixed)
+
+- **Fixed** with Tools-3. DR-008.c4 is proved by `AutoSE.Tools.ReadOnly.planning_stage_read_only`; the old witness is kept untagged as `plan_stage_not_read_only_before`.
 
 - Claim: DR-008.c4, "A planning/review stage is read-only."
 - Code: `src/logic/workflows/stages.py:212` (`tool_names=_read_only() + _shell()` under the
@@ -278,8 +282,9 @@ None. Every unmodelled claim in these DRs is now proved or refuted.
     quotes (`echo '; timeout 900 x'`) and on a different part of a compound command
     (`sleep 1000; timeout 300 true` runs for 305 s). At `timeout 600` and above both timers
     end at 600 s and AutoSE's own "timed out" wins the race.
-  - c24 (Plan/Design): DR-008.c3/c4 stay refuted (#59). DR-085 refuses commands that plainly
-    write, and a script that writes from inside Python is not caught, as DR-085 says.
+  - c24 (Plan/Design): DR-085 refuses commands that plainly write, and a script that writes from
+    inside Python is not caught, as DR-085 says. Since #59 that gap is closed in Plan and Design
+    by the read-only allowlist (DR-085.c33-c36), and DR-008.c3/c4 are proved.
 
 - DR-007.c4 is proved as amended by DR-066 (DR-007's own header says so): a no-op entry is
   skipped, a batch of only no-ops is rejected; empty, missing, ambiguous and overlapping entries

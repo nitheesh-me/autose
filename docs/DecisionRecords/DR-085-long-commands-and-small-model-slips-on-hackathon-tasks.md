@@ -3,7 +3,7 @@
 - **Status:** Accepted — found and measured on qwen3.5-4b with the SustAInd hackathon tasks and the general task suite
 - **Date:** 2026-12-04
 - **Decision owners:** AutoSE maintainers
-- **Scope:** `process_output` and `run_command` (`src/logic/common/tools/background.py`, `shell.py`), the repeat guard in `BaseAgent` (`src/logic/common/agent.py`), the stage runner (`src/logic/workflows/staged.py`, `stages.py`), the ledger parser (`src/logic/requirements.py`), and the write tools (`editing.py`, `filesystem.py`, new `syntax.py`, `invisible.py`), and the not-found message (`filesystem.py`).
+- **Scope:** `process_output` and `run_command` (`src/logic/common/tools/background.py`, `shell.py`), the repeat guard in `BaseAgent` (`src/logic/common/agent.py`), the stage runner (`src/logic/workflows/staged.py`, `stages.py`), the ledger parser (`src/logic/requirements.py`), and the write tools (`editing.py`, `filesystem.py`, new `syntax.py`, `invisible.py`), and the not-found message (`filesystem.py`). Amended for Plan and Design's read-only allowlist (#59).
 
 ## Context
 
@@ -31,6 +31,8 @@ The same runs showed smaller slips that each cost minutes: Execute re-run from s
 16. **JSON text in `edits` that does not parse says where it breaks:** the character, the 40 characters before it, that a quote or backslash is probably not escaped, and to send the array itself or smaller edits. Six edits in rounds 3 and 4 broke on a regex inside a long `new_str` and were told only "must be an array".
 17. **`/dev/null` is not outside the workspace.** `run_command` refused `find . -name x 2>/dev/null` (and any command naming `/dev/null`) as an absolute path outside the workspace; 15 commands were refused this way across both machines. `/dev/null`, `/dev/stdin`, `/dev/stdout`, `/dev/stderr`, `/dev/zero`, `/dev/random` and `/dev/urandom` are now allowed; every other path outside is refused as before.
 18. **A path that is not there names what probably was meant.** `read_file`, `edit_file`, `list_files`, `search_files` and `find_files` add "Did you mean harness/llm.py?" when a leading part of the path is a module (`harness/llm/chat.py`), or when a file or folder of the same name exists elsewhere in the workspace (`fab/agent.py` → `agent.py`), up to three. About a third of the 66 not-found errors in the hackathon runs were of these two kinds.
+
+**Amended (2026-12-12, #59):** In Plan and Design the refusal list of item 13 became an allowlist (Discussion #139). `run_command` there runs only `ls`, `cat`, `head`, `tail`, `wc`, `grep`, `rg`, `find`, `pwd`, `tree`, `file`, `stat`, `git log`, `git show`, `git ls-files`, `git grep` and `python --version`, joined with `|`, `||`, `&&` or `;`; anything else is refused with a message saying to put the change in the plan. An option that makes one of these programs write or run another program is refused, written out or abbreviated: `find -exec`, `-delete` and `-fprint`, `rg --pre`, `tree -o` and `-R`, `file -C`, and `git --output`, `--ext-diff` and `-O`. So is anything the shell would redirect, substitute or expand outside quotes: `>`, `<`, `$`, backquotes, wildcards, braces, parentheses, a backslash, `~`, `#`, `!`, a lone `&` and a line break. `git status` and `git diff` are not on the list, because they may rewrite `.git/index`; the `git_status` and `git_diff` tools run them without that. Python runs only as `python --version`, so the gap item 13 names, a script that writes from inside Python, is closed in these stages.
 
 ## Consequences
 
