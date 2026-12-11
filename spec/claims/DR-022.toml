@@ -29,7 +29,7 @@ python = ["logic.inference.ollama.OllamaCatalog._to_model_info"]
 
 [[claim]]
 id = "DR-022.c4"
-quote = 'When `max_context_length` exceeds `context_length`, session setup emits a warning naming both numbers and quoting `OLLAMA_CONTEXT_LENGTH=32768 ollama serve`.'
+quote = "When the window in use is too small for AutoSE (a `warning` or `blocking` verdict from DR-034), session setup warns and says how to raise it: the CTX panel or `inference.context_limit` (DR-035), or the runtime's own setting for a runtime that does not serve the window it is asked for. A window capped on purpose below the model's maximum gets no warning when it clears that bar."
 kind = "ux"
 scope = "model"
 reason = ""

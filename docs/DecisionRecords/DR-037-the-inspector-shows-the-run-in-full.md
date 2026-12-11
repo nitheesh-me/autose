@@ -72,6 +72,8 @@ paints. It is the first split of a page script that had grown past 1,900 lines,
 done without a build step or a module loader (DR-029). Later inspector tabs
 belong in that file.
 
+**Amended (2026-12-12, #17 pair 9):** DR-055 keeps a run's steps with its turn (`TurnRecord.trace`), and a page opened afterwards reads them back through `GET /api/steps`; what this record says about steps not being stored no longer holds.
+
 ## Consequences
 
 ### Positive

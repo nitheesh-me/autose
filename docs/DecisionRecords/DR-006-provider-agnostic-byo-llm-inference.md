@@ -15,6 +15,8 @@ The product will never provide, bundle, or proxy a model. Instead, it targets **
 
 All provider-facing code (classifier calls, agent calls, knowledge retrieval calls) is written against the OpenAI-compatible chat-completions request/response shape only, with no vendor-specific SDK or feature dependency assumed to be available. Any provider-specific quirks (e.g. differing tool-call formats) are handled at the integration boundary, not allowed to leak into `src/logic/`'s core agent/workflow code.
 
+**Amended (2026-12-12, #17 pair 13):** DR-035 refines this record: on `ollama` (the default provider) and `ollama-cloud`, inference goes through Ollama's native `/api/chat` (`OllamaChatModel`) rather than the OpenAI-compatible API. Every other provider still uses the OpenAI-compatible chat-completions shape.
+
 ## Consequences
 
 ### Positive

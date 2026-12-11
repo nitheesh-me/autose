@@ -29,7 +29,7 @@ python = ["logic.session.serves_requested_window", "logic.inference.registry.Pro
 
 [[claim]]
 id = "DR-035.c4"
-quote = "`adopt_context_window()` is the one place a session's window is decided."
+quote = "`adopt_context_window()` decides a session's window when it starts. Later, `Session.match_loaded_window` may adopt the window the runtime already has the model loaded at, when nobody chose one (DR-059)."
 kind = "architecture"
 scope = "model"
 reason = ""

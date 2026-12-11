@@ -37,6 +37,8 @@ to fetch an older turn's diffs.
   longer counts as one that wrote, so the button follows the turn `undo` now
   picks; see DR-024.)
 
+**Amended (2026-12-12, #17 pair 12):** DR-061 lets one file of an older run be put back from here (`POST /api/undo` with a run and a path). The whole-run Undo is still offered only on the most recent turn that wrote.
+
 ## Consequences
 
 ### Positive

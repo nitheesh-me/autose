@@ -80,15 +80,25 @@ theorem reasoning_deltas_are_events (cs : List Chunk) :
   simp only [List.nil_append] at this
   exact ⟨this.2, this.1⟩
 
-/-- DR-014: "A provider that ends a stream without a usable terminal state yields an empty result
-for that round; the loop treats it as an answered turn with no content rather than retrying."
-The empty result is a silent turn: the loop nudges it, sending the request again twice, and then
-ends the call `empty_answer`, not `answered`. -/
-@[dr_refutes "DR-014.c4" 60]
-theorem no_terminal_chunk_retried :
+/-- Before #60: DR-014 said "A provider that ends a stream without a usable terminal state yields an
+empty result for that round; the loop treats it as an answered turn with no content rather than
+retrying." The empty result is a silent turn: the loop nudges it, sending the request again twice,
+and then ends the call `empty_answer`, not `answered`. Kept as the record of the finding. -/
+theorem no_terminal_chunk_retried_before :
     (streamRound []).2.2 = {} ∧
     let r := iterate { stream := true } (List.replicate 3 (.ok (streamRound []).2.2)) {}
     r.1 = .result ⟨"", .emptyAnswer⟩ ∧ r.2.requests.length = 3 := by
+  decide +kernel
+
+/-- DR-014 (amended, #60): a stream with no usable terminal state yields an empty result for the
+round, and that stream is not re-sent: the round makes one request. The loop treats it like any
+silent turn: it is nudged (DR-019, twice by default, each nudge one more request), and the call
+then ends `empty_answer` (DR-016), not `answered`. -/
+@[dr_claim "DR-014.c4"]
+theorem empty_stream_is_a_silent_turn :
+    (streamRound []).2.2 = {} ∧ (streamRound []).2.2.isEmpty = true ∧
+    let r := iterate { stream := true } (List.replicate 3 (.ok (streamRound []).2.2)) {}
+    r.1 = .result ⟨"", .emptyAnswer⟩ ∧ nudgeCount r.2 = 2 ∧ r.2.requests.length = 3 := by
   decide +kernel
 
 /-! ### The OpenAI-compatible stream: a drop part-way -/

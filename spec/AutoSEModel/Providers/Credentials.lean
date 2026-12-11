@@ -378,10 +378,18 @@ result is used whenever it exists and parses to the expected document. -/
 def commentsKept (lineEditSucceeded parsesToExpected : Bool) : Bool :=
   lineEditSucceeded && parsesToExpected
 
-/-- DR-036 says the round trip is `safe_load`/`safe_dump` and comments are lost; since DR-059 a
-file the line editor can change keeps them. -/
-@[dr_refutes "DR-036.c14" 60]
-theorem comments_are_kept : commentsKept true true = true := by decide
+/-- Before #60: DR-036 said the round trip is `safe_load`/`safe_dump` and comments are lost; since
+DR-059 a file the line editor can change keeps them. Kept as the record of the finding. -/
+theorem comments_are_kept_before : commentsKept true true = true := by decide
+
+/-- DR-036 (amended, #60): the keys are edited in place and comments are kept; a file the line
+editor cannot vouch for (its edit fails, or does not parse to the expected document) is
+rewritten whole, and then its comments are lost. -/
+@[dr_claim "DR-036.c14"]
+theorem comments_kept_unless_rewritten :
+    commentsKept true true = true ∧ ∀ a b, commentsKept a b = true ↔ (a = true ∧ b = true) := by
+  refine ⟨rfl, fun a b => ?_⟩
+  cases a <;> cases b <;> simp [commentsKept]
 
 /-- `user_config_dir() / "config.yaml"` as path components: Windows `%APPDATA%/AutoSE` (or
 `~/AppData/Roaming/AutoSE`), else `$XDG_CONFIG_HOME/autose` (or `~/.config/autose`). -/

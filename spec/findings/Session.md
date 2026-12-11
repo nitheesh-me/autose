@@ -217,7 +217,9 @@ proves DR-063.c4 (`explain_whatever_the_ending`); the witness below is kept unta
 - Security: no.
 - Fix: fall back to the first test file for the explanation when there is no source file.
 
-## Session-8: a completed run no longer suggests a requirement nothing verified (DR-083 vs DR-063), #66
+## Session-8: a completed run no longer suggests a requirement nothing verified (DR-083 vs DR-063), #66 (fixed)
+
+- **Fixed** (2026-12-12, #66): DR-063 amended per Discussion #148, so the record now says what the code does. DR-063.c3 is restated and proved by `AutoSE.Session.FollowUps.unchecked_run_suggests_unfinished`; the old witness is kept untagged as `implemented_never_verified_not_suggested_before`, and the repro is an ordinary test.
 
 - Claim: DR-063.c3, "in a run that completed, requirements it never verified (DR-038):
   'Finish R3: <requirement>', at most two of them."
