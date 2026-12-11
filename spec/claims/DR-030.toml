@@ -235,10 +235,10 @@ scope = "model"
 reason = ""
 python = ["logic.workflows.staged._failure_reason", "logic.requirements.parse_requirements", "logic.common.memory.RequestMemory.put"]
 
-# Withheld (GHSA-p6jh-83vx-6xxf): search_files is a second place the stop cannot reach.
+# GHSA-p6jh-83vx-6xxf: search_files was a place the stop could not reach, with no limit.
 [[claim]]
 id = "DR-030.c901"
-quote = "`shell.command_timeout_seconds` is the one place a stop cannot reach: nothing checks the cancel token while a subprocess blocks."
+quote = "Like the shell's timeout, these limits bound a wait that a stop cannot cut short: a stop asked for while a search matches is seen within 60 s."
 kind = "liveness"
 scope = "model"
 reason = ""
