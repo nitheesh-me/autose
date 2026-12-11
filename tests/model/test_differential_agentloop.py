@@ -27,11 +27,13 @@ from logic.common.memory import ArtifactTooLargeError, RequestMemory, SessionMem
 from logic.common.tools import catalog_subset  # noqa: E402
 from logic.common.workspace import Workspace  # noqa: E402
 from logic.errors import InferenceError, MalformedToolCallError  # noqa: E402
+from logic.inference.ollama_chat import _NativeAccumulator  # noqa: E402
 from logic.inference.openai_compatible import (  # noqa: E402
     OpenAICompatibleChatModel,
     _ControlTokenFilter,
     _reasoning_of,
     _StreamAccumulator,
+    _strip_markers,
 )
 from logic.inference.settings import InferenceSettings  # noqa: E402
 from logic.inference.types import CompletionResult, StreamChunk, ToolCall, Usage  # noqa: E402
@@ -229,17 +231,41 @@ def test_stream_round(model, chunks, final):
 
 # -- the reasoning channel -------------------------------------------------------
 
-DELTA = st.text(alphabet="<|>a ", max_size=8) | st.sampled_from(["<|" + "a" * 70, "x" * 66 + "<"])
+DELTA = st.text(alphabet="<|>a ", max_size=8) | st.sampled_from(
+    ["<|" + "a" * 70, "x" * 66 + "<", "<|" + "a" * 70 + "<|", "<|" + "a" * 70 + "<", "<|" + "a" * 4 + "<|" + "b" * 70,
+     "a" * 62 + ">", "x <|y " + "z" * 70 + " a > b"])
 
 
 @mirrors("logic.inference.openai_compatible._ControlTokenFilter.feed")
 @mirrors("logic.inference.openai_compatible._ControlTokenFilter.flush")
+@mirrors("logic.inference.openai_compatible._ControlTokenFilter._release")
 @SETTINGS
 @given(deltas=st.lists(DELTA, max_size=5))
 def test_filter(model, deltas):
     f = _ControlTokenFilter()
     out = "".join(f.feed(d) for d in deltas) + f.flush()
     assert model("agentloop_filter", deltas=deltas) == out
+
+
+@mirrors("logic.inference.openai_compatible._strip_markers")
+@SETTINGS
+@given(parts=st.lists(DELTA, max_size=5))
+def test_strip_markers(model, parts):
+    """`stripMarkers`: a whole reasoning field is one delta of the filter (#24)."""
+    text = "".join(parts)
+    assert model("agentloop_filter", deltas=[text]) == _strip_markers(text)
+
+
+@mirrors("logic.inference.ollama_chat._NativeAccumulator.absorb")
+@mirrors("logic.inference.ollama_chat._NativeAccumulator.finish")
+@SETTINGS
+@given(deltas=st.lists(DELTA, max_size=5))
+def test_native_reasoning(model, deltas):
+    """`nativeReasoning`: Ollama's `thinking` goes through the same filter (#24)."""
+    acc = _NativeAccumulator()
+    for d in deltas:
+        acc.absorb({"message": {"thinking": d}})
+    assert model("agentloop_filter", deltas=deltas) == acc.finish().reasoning
 
 
 FIELD = st.sampled_from(["reasoning", "reasoning_content", "thinking", "other"])
