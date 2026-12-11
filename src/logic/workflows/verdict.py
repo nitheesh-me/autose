@@ -70,10 +70,15 @@ class Verdict:
     #: so a user can see the gate did something, not just that it failed.
     overridden: bool = False
     issues: tuple[str, ...] = field(default_factory=tuple)
-    #: True when every unmet requirement is `Unverified`: the validator found
-    #: no defect, it just did not get to check. Re-checking is the remedy,
-    #: not another implementation pass.
+    #: True when something is unmet and every unmet requirement is
+    #: `Unverified`: the validator did not get to check them, whatever its
+    #: verdict line says (DR-068, #7).
+    #: Re-checking is the remedy, not another implementation pass.
     unchecked_only: bool = False
+    #: What the validator wrote after an explicit ``VERDICT: FAIL`` while
+    #: requirements were unmet, kept apart from ``feedback`` so that a re-check
+    #: can pass it on (#7). Empty for a PASS line or no line.
+    reason: str = ""
 
     def describe(self) -> str:
         if self.passed:
@@ -123,6 +128,7 @@ def derive_verdict(
                 for item in requirements
                 if not item.is_verified
             ),
+            reason=stated_feedback if claimed_pass is False else "",
         )
 
     if claimed_pass is False:
