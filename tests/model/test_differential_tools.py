@@ -348,6 +348,40 @@ def test_failed_write_guard(model, tmp_path_factory, script, background):
     assert lean == {"edits_run": edits, "stopped": stopped}
 
 
+class _Execute(_Stage):
+    name = "execute"
+    requires_changes = True
+
+
+@mirrors("logic.common.agent.BaseAgent._iterate")
+@settings(max_examples=30, deadline=None)
+@given(kind=st.sampled_from(["write", "same", "fail", "deny"]))
+def test_counts_as_change(model, tmp_path_factory, kind):
+    """CODE.requires-changes (#119): Execute's only write counts as a change (no "make the
+    changes" reminder) exactly when `countsAsChange` says so. `same` writes back what the file
+    holds: a change to the loop, though not to `files_changed` (#77)."""
+    root = tmp_path_factory.mktemp("ws")
+    (root / "t.py").write_text("a\n")
+    if kind == "fail":
+        call = tool_call("edit_file", path="t.py", edits=[{"old_str": "zzz", "new_str": "y"}])
+    else:
+        call = tool_call("write_file", path="no.py" if kind == "deny" else "t.py",
+                         content="a\n" if kind == "same" else "b\n")
+    events = RecordingEventSink()
+    scripted = ScriptedChatModel([calls(call)] + [answer("done")] * 4)
+    agent = _Execute(model=scripted,
+                     tools=catalog_subset("edit_file", "write_file"),
+                     workspace=Workspace.at(root), events=events,
+                     approval_gate=_DenyTheNoes(),
+                     approval_policy=ApprovalPolicy.including_edits())
+    agent.run("go")
+    result = next(m["content"] for m in scripted.requests[1]["messages"]
+                  if m.get("role") == "tool")
+    reminded = any("none were made" in e.message for e in events.of_type("agent_nudged"))
+    lean = model("tools_counts_as_change", result=result, executed=kind != "deny")
+    assert lean == (not reminded)
+
+
 # -- environment -------------------------------------------------------------------
 
 NAMES = st.sampled_from(["PATH", "HOME", "AUTOSE_MODEL", "autose_key", "AutoSE_x", "AUTOSEX",

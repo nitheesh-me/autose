@@ -169,8 +169,9 @@ denied commands and writes, unknown tools, fetches and background reads. The rec
 **Fixed by nitheesh-me/autose#119.** In the write branch of `_iterate`, a call the executor did
 not run (`result.executed` false, as for a denial) is handled like a failed one: it adds nothing
 to `changes_made`, skips the revert check (so no "already wrote earlier" note), and leaves the
-read tallies and the failed-write record as they were. It counts as progress only when its
-result is new. Lean proves CODE.requires-changes (`change_needs_a_write_that_ran`, on
+read tallies and the failed-write record as they were. It counts as progress only when it is
+a new call: a denial names only the path, so its text alone would make every declined write to
+one file look the same (found by the review of the fix). Lean proves CODE.requires-changes (`change_needs_a_write_that_ran`, on
 `countsAsChange`, which now reads `executed`); the witness below is kept untagged against the
 loop before this fix (`countsAsChangeBefore`). The record below is as found.
 

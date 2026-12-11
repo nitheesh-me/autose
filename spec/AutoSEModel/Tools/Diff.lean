@@ -198,6 +198,11 @@ def eval (fn : String) (j : Json) : Except String Json := do
   | "tools_rotate" => rotate j
   | "tools_is_error_result" => return toJson (FailedWrite.isErrorResult (← str j "content"))
   | "tools_failed_writes" => failedWrites j
+  | "tools_counts_as_change" =>
+    let c : FailedWrite.Call := { kind := .write, tool := "write_file", key := none,
+                                  result := (← str j "result"),
+                                  executed := (← j.getObjValAs? Bool "executed") }
+    return toJson (FailedWrite.countsAsChange c)
   | "tools_child_env" =>
     return envJson (Env.childEnv String.toUpper (← envOf j "env") (← j.getObjValAs? Bool "unbuffered"))
   | "tools_git_env" => return envJson (Env.gitEnv String.toUpper (← envOf j "env"))

@@ -935,7 +935,15 @@ class BaseAgent:
                         if write_key is not None and _is_error_result(result.content):
                             failed_writes[write_key] = 1
                             failed_on[write_key] = self._file_state(call)
-                        if self._is_new_evidence(call, result.content, seen_results):
+                        # A denial names only the path, so two different
+                        # writes the person declined read the same: one is
+                        # new when its arguments are.
+                        evidence = (
+                            result.content
+                            if result.executed
+                            else f"{result.content}\n{write_key}"
+                        )
+                        if self._is_new_evidence(call, evidence, seen_results):
                             progressed = True
                         continue
                     changes_made += 1

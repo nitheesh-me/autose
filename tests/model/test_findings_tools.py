@@ -193,6 +193,30 @@ def test_a_denied_write_is_not_counted_as_a_change(tmp_path):
         "asked to make the changes; none were made"] * _MAX_NO_CHANGE_NUDGES
 
 
+def test_denied_writes_are_progress_only_when_new(tmp_path):
+    """CODE.requires-changes, fixed by nitheesh-me/autose#119 (review of the fix).
+
+    A denial names only the path, so eight different writes to `a.py`, each declined, read
+    the same. Each is a new call, so none is taken for a stage learning nothing new; the
+    same declined write sent again is.
+    """
+    from logic.common.approval import ApprovalPolicy
+
+    def run(contents):
+        events = RecordingEventSink()
+        agent = _Execute(
+            model=ScriptedChatModel([calls(tool_call("write_file", path="a.py", content=c))
+                                     for c in contents] + [answer("done")] * 8),
+            tools=catalog_subset("write_file"), workspace=Workspace.at(tmp_path), events=events,
+            approval_gate=RecordingApprovalGate(default=False),
+            approval_policy=ApprovalPolicy.including_edits())
+        agent.run("go")
+        return events.of_type("agent_stalled")
+
+    assert run([f"x = {i}\n" for i in range(8)]) == []
+    assert run(["x = 0\n"] * 8)
+
+
 def test_a_denied_write_gets_no_revert_note(tmp_path):
     """CODE.requires-changes, fixed by nitheesh-me/autose#119 — `AutoSE.Tools.FailedWrite.change_needs_a_write_that_ran`.
 
