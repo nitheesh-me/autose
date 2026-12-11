@@ -19,7 +19,7 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
-from .credentials import CredentialStore
+from .credentials import CredentialStore, validate_api_key
 from .errors import ConfigurationError
 from .inference.registry import available_providers
 from .inference.settings import (
@@ -96,6 +96,9 @@ class AutoSEConfig:
     #: The config file's legacy ``inference.api_key``, for that provider. Never
     #: logged or displayed.
     legacy_api_key: str = field(default="", repr=False)
+    #: ``True`` when ``inference.api_key`` is ``AUTOSE_API_KEY``'s, so the
+    #: dashboard labels it "environment", not "config" (DR-036, #158).
+    key_from_environment: bool = False
 
     def resolve_workspace_root(self) -> Path:
         # Coerced rather than asserted: a string here is the single easiest
@@ -164,11 +167,16 @@ def load_config(
     from_file = _from_document(document, source=resolved)
     config = _apply_environment(from_file)
     legacy = from_file.inference.api_key.strip()
+    # A key that was never saved through the dashboard is checked here, as a
+    # saved one is when it is saved (#156).
+    _check_key(_api_key_override(), _ENV_API_KEY)
+    _check_key(legacy, "inference.api_key")
     if _api_key_override() or legacy:
         config = replace(
             config,
             key_elsewhere_for=config.inference.provider.strip().lower(),
             legacy_api_key=legacy,
+            key_from_environment=bool(_api_key_override()),
         )
     return _with_stored_key(config)
 
@@ -185,6 +193,16 @@ def _with_stored_key(config: AutoSEConfig) -> AutoSEConfig:
     if not key:
         return config
     return config.with_inference(replace(config.inference, api_key=key))
+
+
+def _check_key(key: str, where: str) -> None:
+    """Refuse a key from *where* that ``validate_api_key`` would not store."""
+    if not key:
+        return
+    try:
+        validate_api_key(key)
+    except ConfigurationError as exc:
+        raise ConfigurationError(f"{where} is not a usable API key: {exc}") from None
 
 
 def _api_key_override() -> str:

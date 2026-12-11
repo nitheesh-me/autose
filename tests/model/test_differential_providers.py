@@ -79,7 +79,7 @@ PROVIDER_NAMES = ["ollama", "ollama-cloud", "lm-studio", "vllm", "llama-cpp",
                   "openai-compatible", "campus"]
 
 KEY_CODES = st.lists(st.sampled_from(
-    [97, 98, 0x5A, 32, 9, 10, 0xA0, 0x85, 0x2028, 0x3000, 0x7F, 0x1F, 0x200B, 0xE9, 0x9F]),
+    [97, 98, 0x5A, 32, 9, 10, 0xA0, 0x85, 0x2028, 0x3000, 0x7F, 0x1F, 0x200B, 0xE9, 0x9F, 0xFF, 0x100, 0x442]),
     max_size=8)
 
 
@@ -455,7 +455,7 @@ class _ViewStore:
     def __init__(self, key):
         self.key = key
 
-    def view(self, provider, *, configured=""):
+    def view(self, provider, *, configured="", configured_source="config"):
         return KeyView(bool(self.key or configured))
 
     def resolve(self, provider):
