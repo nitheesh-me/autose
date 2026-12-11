@@ -197,6 +197,16 @@ that bare words and dotfiles with no extension are left out rests on the witness
 
 ## Pipeline-8: a narrower request turns the no-change nudge off (DR-085), #75
 
+- Fixed by #75's PR (with #76): `asks_for_no_changes` reads the prompt as words and counts a
+  phrase only when it ends its clause (a clause mark, the end, or a word such as "and", "just",
+  "please" that starts the next one), and "no changes" only where a request can start (the
+  start of a clause, or after "make", "please", "want", "like", "but", "and", "just", "so", "sure", "ensure",
+  "absolutely", "strictly"), followed by the end of the clause, "to the code", or a "should be
+  made" / "needed" form. The
+  refutation below is now the proof `narrower_request_keeps_nudge`; the old witness is kept,
+  untagged, as `narrow_request_lost_nudge_before` on `asksNoChangesBefore`. The test is kept as
+  a regression test, with property tests in `tests/test_no_changes_request.py`.
+
 - Claim: DR-085.c18, "A narrower request (\"don't edit anything in harness/\") keeps the nudge."
 - Code: `src/logic/workflows/staged.py:196` (`_NO_CHANGES`): after "don't change the code" only
   `in`, `under`, `inside`, `within`, `except`, `other`, `but`, `outside` mark a narrower
@@ -211,6 +221,12 @@ that bare words and dotfiles with no extension are left out rests on the witness
   match `no changes` only as a whole request ("make no changes", "no changes please").
 
 ## Pipeline-9: "Do not make any changes" still nudges Execute to change files (DR-085), #76
+
+- Fixed by #75's PR (with #76): a negated `make`/`makes`/`making`/`do`/`doing`, an optional
+  determiner, an optional `code`/`file` and `change(s)`/`edit(s)`/`modification(s)`, ending its clause or going on "to the
+  code" and ending, is a request for no changes. The refutation below is now the proof
+  `no_changes_request_not_nudged` (any words before it); the old witness is kept, untagged, as
+  `make_no_changes_nudged_before`. The test is kept as a regression test.
 
 - Claim: DR-085.c19, "A request that says not to change files is not pushed to change them."
 - Code: `src/logic/workflows/staged.py:196`: the verbs are `chang|modif|edit|touch|alter|writ`;
