@@ -316,7 +316,14 @@ arguments override caps" finding), so the 15
 patient looks can each last 600 s: two and a half hours of a stage counted as progress, not
 "about half an hour" (`AutoSE.Tools.SlipsWitness.patient_budget_with_wait`, untagged).
 
-## Tools-903: `search_files` runs a backtracking pattern with no bound, and holds the process, GHSA-p6jh-83vx-6xxf
+## Tools-903: `search_files` runs a backtracking pattern with no bound, and holds the process, GHSA-p6jh-83vx-6xxf (fixed)
+
+- Fixed in the advisory's private fork: `search_files` matches in a child process
+  (`_match_in_child`), which reports progress after every file and every 1,000 lines and is
+  killed after `SEARCH_STALL_SECONDS` (5 s) without progress or `SEARCH_TIMEOUT_SECONDS` (60 s) in
+  all; what it found by then is returned with a note. DR-030 §3 is amended to name it, and
+  DR-030.c901's quote with it. The refutation below is now the proof `search_bounded`; the old
+  witness is kept untagged. The record below is as found.
 
 - Claim (added): DR-030.c901, "`shell.command_timeout_seconds` is the one place a stop cannot
   reach: nothing checks the cancel token while a subprocess blocks."

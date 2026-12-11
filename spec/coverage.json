@@ -4,8 +4,8 @@
     "in_scope": 567,
     "by_status": {
       "out-of-scope": 110,
-      "proved": 485,
-      "refuted": 80,
+      "proved": 486,
+      "refuted": 79,
       "unmodelled": 2
     },
     "settled_pct": 99.6,
@@ -79,7 +79,7 @@
     "functions_in_modelled_modules": 618,
     "functions_mirrored": 246,
     "mirrors_diff_tested": 271,
-    "mirrors_total": 455,
+    "mirrors_total": 456,
     "lean_theorems": 560,
     "sorry_free": true
   },
@@ -200,8 +200,8 @@
       "refuted": 1
     },
     "DR-030": {
-      "proved": 21,
-      "refuted": 2,
+      "proved": 22,
+      "refuted": 1,
       "out-of-scope": 6
     },
     "DR-031": {
@@ -4025,19 +4025,16 @@
       "id": "DR-030.c901",
       "dr": "DR-030",
       "kind": "liveness",
-      "status": "refuted",
-      "quote": "`shell.command_timeout_seconds` is the one place a stop cannot reach: nothing checks the cancel token while a subprocess blocks.",
+      "status": "proved",
+      "quote": "Like the shell's timeout, these limits bound a wait that a stop cannot cut short: a stop asked for while a search matches is seen within 60 s.",
       "python": [
         "logic.common.tools.filesystem.search_files",
         "logic.common.tools.shell.run_command"
       ],
-      "proved_by": [],
-      "refuted_by": [
-        {
-          "decl": "AutoSE.Tools.SearchCost.search_not_bounded",
-          "issue": "GHSA-p6jh-83vx-6xxf"
-        }
+      "proved_by": [
+        "AutoSE.Tools.SearchCost.search_bounded"
       ],
+      "refuted_by": [],
       "reason": ""
     },
     {
@@ -12854,7 +12851,7 @@
       "status": "mirrored",
       "lean": [
         "AutoSE.Tools.Names.skipDirectories",
-        "AutoSE.Tools.SearchCost.searchFilesC"
+        "AutoSE.Tools.SearchCost.searchFilesNewC"
       ]
     },
     {
@@ -15376,6 +15373,13 @@
       "python": "logic.common.tools.filesystem._is_skipped",
       "lean": [
         "AutoSE.Tools.Names.skipDirectories"
+      ],
+      "status": "mirrored"
+    },
+    {
+      "python": "logic.common.tools.filesystem._match_in_child",
+      "lean": [
+        "AutoSE.Tools.SearchCost.searchFilesNewC"
       ],
       "status": "mirrored"
     },

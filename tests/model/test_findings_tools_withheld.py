@@ -44,9 +44,8 @@ def test_a_quoted_outside_path_is_refused_as_before(tmp_path):
         """python3 -c "print(open('/etc/hostname').read())" """, root=tmp_path) is not None
 
 
-@pytest.mark.xfail(strict=True, reason="Tools-903, GHSA-p6jh-83vx-6xxf")
 def test_a_backtracking_search_leaves_the_process_responsive(tmp_path):
-    """DR-030.c901 — `AutoSE.Tools.SearchCost.search_not_bounded`.
+    """DR-030.c901, fixed (GHSA-p6jh-83vx-6xxf) — `AutoSE.Tools.SearchCost.search_bounded`.
 
     `(a+)+$` on a line of 25 letters `a` and a `!` takes a few seconds in `re` (each letter more
     doubles it), and `re` holds the GIL throughout. Another thread (the dashboard's server, which
