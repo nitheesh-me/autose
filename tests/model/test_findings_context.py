@@ -182,14 +182,13 @@ def test_a_floor_that_is_not_a_power_of_two_is_offered_and_suggested():
         (32768, False), (50000, True), (65536, False), (131072, False)]
 
 
-@seen_in_a_review(7)
 def test_the_floor_among_the_choices_is_noted_as_the_minimum():
-    """DR-035: `window_choices()` offers windows "each with a note about what it means here: the
-    minimum, tight, room for every stage, or more room …" — Context-7.
+    """DR-035.c14 and c18, fixed by nitheesh-me/autose#197 — `AutoSE.Context.Advice.floor_row_is_the_minimum`.
 
-    The notes are chosen against the comfortable window (32,768), not the floor. With a floor of
-    65,536 (or any floor above 32,768), the floor is offered and marked suggested, but noted
-    "more room for long runs", like 128k, though it is the least AutoSE will run in.
+    The notes were chosen against the comfortable window (32,768), not the floor. With a floor of
+    65,536 (or any floor above 32,768), the floor was offered and marked suggested, but noted
+    "more room for long runs", like 128k, though it is the least AutoSE will run in. Now the
+    floor's row is the minimum.
     """
     info = ModelInfo("m", context_length=32768, context_length_measured=True,
                      max_context_length=131072, gpu_fraction=1.0)
@@ -200,15 +199,13 @@ def test_the_floor_among_the_choices_is_noted_as_the_minimum():
     assert "more room" not in note and "minimum" in note, note
 
 
-@seen_in_a_review(8)
 def test_the_suggested_window_is_among_the_choices():
-    """DR-035: "The dashboard's context panel shows them, marks the one in use and the suggested
-    one" — Context-8.
+    """DR-035.c16, fixed by nitheesh-me/autose#198 — `AutoSE.Context.Advice.suggested_is_always_a_row`.
 
     A model whose maximum is below 32,768 and not a power of two (20,000), served at 8,192: the
-    verdict suggests 20,000 and `window_choices` marks 20,000 as the suggested one, but offers only
-    the powers of two up to it (8,192 and 16,384), so the panel has no suggested row and no way to
-    pick the window it recommends.
+    verdict suggests 20,000, and `window_choices` marked 20,000 as the suggested one but offered
+    only the powers of two up to it (8,192 and 16,384), so the panel had no suggested row. Now
+    20,000 is offered and marked.
     """
     info = ModelInfo("m", context_length=8192, context_length_measured=True,
                      max_context_length=20000, gpu_fraction=1.0)

@@ -516,11 +516,19 @@ structure Choice where
   recommended : Bool
   deriving DecidableEq, Repr, Inhabited
 
-/-- `window_choices`, over the window sizes it may offer. -/
+/-- The window `window_choices` marks as suggested, and the verdict's target (#29). -/
+def suggestedWindow (i : MInfo) (minUsable comfortable : Nat) : Nat :=
+  max minUsable (min comfortable (orNat i.maximum unknownMaximumCap))
+
+/-- `window_choices`, over the window sizes it may offer. `withFloor` and `withSuggested` add the
+floor (#180) and the suggested window (#198); `floorNote` notes the floor's own row as the minimum
+(#197), where before the notes were picked against `comfortable / 2` alone. -/
 def windowChoicesFrom (sizes : List Nat) (i : MInfo) (minUsable : Nat)
     (comfortable : Nat := comfortableTokens) (lowest : Nat := minUsable)
-    (withFloor : Bool := false) : List Choice :=
+    (withFloor : Bool := false) (withSuggested : Bool := false) (floorNote : Bool := false) :
+    List Choice :=
   let ceiling := orNat i.maximum unknownMaximumCap
+  let target := max minUsable (min comfortable ceiling)
   let larger := match i.gpu with
     | some g => if onCpu (some g) then Note.largerSpill else .largerMayPush
     | none => .largerMemory
@@ -528,16 +536,19 @@ def windowChoicesFrom (sizes : List Nat) (i : MInfo) (minUsable : Nat)
   -- `{min_usable} if 0 < min_usable <= ceiling` (#180): the floor itself, when it is not a size.
   let base := if withFloor && decide (0 < minUsable ∧ minUsable ≤ ceiling)
     then insertSorted minUsable base else base
+  -- `{suggested} if 0 < suggested <= ceiling` (#198).
+  let base := if withSuggested && decide (0 < target ∧ target ≤ ceiling)
+    then insertSorted target base else base
   let offered := match i.served with
     | some (n + 1) => insertSorted (n + 1) base
     | _ => base
   offered.map fun t =>
     { tokens := t
       note := if t < minUsable then .belowMinimum else if t < lowest then .belowDefault
-        else if t < comfortable / 2 then .minimum
+        else if (if floorNote then t = lowest else t < comfortable / 2) then .minimum
         else if t < comfortable then .tight else if t = comfortable then .room else larger
       current := i.served == some t
-      recommended := t == max minUsable (min comfortable ceiling) }
+      recommended := t == target }
 
 /-- Before #122, `window_choices` picked each note against `comfortable // 2` only. -/
 def windowChoicesBefore (i : MInfo) (minUsable : Nat) (comfortable : Nat := comfortableTokens) :
@@ -560,6 +571,12 @@ def windowChoicesBefore (i : MInfo) (minUsable : Nat) (comfortable : Nat := comf
 @[py_mirror "logic.inference.context_advice.window_choices"]
 def windowChoices (i : MInfo) (minUsable : Nat) (comfortable : Nat := comfortableTokens)
     (lowest : Option Nat := none) : List Choice :=
+  windowChoicesFrom powersOfTwo i minUsable comfortable (lowest.getD minUsable) true true true
+
+/-- `window_choices` between #180 and #197/#198: the floor offered, but not the suggested window,
+and the notes picked against `comfortable / 2`. -/
+def windowChoices180 (i : MInfo) (minUsable : Nat) (comfortable : Nat := comfortableTokens)
+    (lowest : Option Nat := none) : List Choice :=
   windowChoicesFrom powersOfTwo i minUsable comfortable (lowest.getD minUsable) true
 
 /-- `window_choices` before #30: only the six presets (with #122's notes). -/
@@ -577,65 +594,61 @@ theorem mem_insertSorted (x y : Nat) : ∀ l : List Nat, x ∈ insertSorted y l 
       · rename_i h; subst h; simp
       · simp only [List.mem_cons, mem_insertSorted x y zs]; exact or_left_comm
 
-theorem windowChoicesFrom_tokens (sizes : List Nat) (i : MInfo) (m c lo t : Nat) (wf : Bool) :
-    t ∈ (windowChoicesFrom sizes i m c lo wf).map (·.tokens) ↔
+theorem mem_insertIf (p : Prop) [Decidable p] (x t : Nat) (l : List Nat) :
+    t ∈ (if p then insertSorted x l else l) ↔ (p ∧ t = x) ∨ t ∈ l := by
+  by_cases h : p <;> simp [h, mem_insertSorted]
+
+theorem windowChoicesFrom_tokens (sizes : List Nat) (i : MInfo) (m c lo t : Nat)
+    (wf ws fn : Bool) :
+    t ∈ (windowChoicesFrom sizes i m c lo wf ws fn).map (·.tokens) ↔
       (t ∈ sizes ∧ lo ≤ t ∧ t ≤ orNat i.maximum unknownMaximumCap) ∨
       (wf = true ∧ t = m ∧ 0 < m ∧ m ≤ orNat i.maximum unknownMaximumCap) ∨
+      (ws = true ∧ t = max m (min c (orNat i.maximum unknownMaximumCap)) ∧ 0 < t ∧
+        t ≤ orNat i.maximum unknownMaximumCap) ∨
       (i.served = some t ∧ 0 < t) := by
-  have hbase : ∀ t, t ∈ (if wf && decide (0 < m ∧ m ≤ orNat i.maximum unknownMaximumCap)
-      then insertSorted m (sizes.filter (fun t => lo ≤ t ∧ t ≤ orNat i.maximum unknownMaximumCap))
-      else sizes.filter (fun t => lo ≤ t ∧ t ≤ orNat i.maximum unknownMaximumCap)) ↔
-      (t ∈ sizes ∧ lo ≤ t ∧ t ≤ orNat i.maximum unknownMaximumCap) ∨
-      (wf = true ∧ t = m ∧ 0 < m ∧ m ≤ orNat i.maximum unknownMaximumCap) := by
-    intro t
-    split
-    · rename_i hw
-      simp only [Bool.and_eq_true, decide_eq_true_eq] at hw
-      rw [mem_insertSorted]; simp only [List.mem_filter, decide_eq_true_eq]
-      constructor
-      · rintro (h | h)
-        · exact Or.inr ⟨hw.1, h, hw.2⟩
-        · exact Or.inl h
-      · rintro (h | ⟨_, h, _⟩)
-        · exact Or.inr h
-        · exact Or.inl h
-    · rename_i hw
-      simp only [List.mem_filter, decide_eq_true_eq]
-      constructor
-      · exact Or.inl
-      · rintro (h | ⟨h1, h2, h3⟩)
-        · exact h
-        · exfalso; apply hw; subst h1; simp [h3]
   unfold windowChoicesFrom
-  simp only [List.map_map]
+  simp only [List.map_map, Function.comp_def, List.map_id', Bool.and_eq_true]
   cases hs : i.served with
-  | none => simp only [List.mem_map, Function.comp_def, exists_eq_right]; rw [hbase]; simp
+  | none =>
+    simp only [mem_insertIf, List.mem_filter, decide_eq_true_eq]
+    constructor
+    · rintro (⟨⟨h1, h2⟩, rfl⟩ | (⟨⟨h1, h2⟩, rfl⟩ | ⟨h1, h2⟩))
+      · exact Or.inr (Or.inr (Or.inl ⟨h1, rfl, h2⟩))
+      · exact Or.inr (Or.inl ⟨h1, rfl, h2⟩)
+      · exact Or.inl ⟨h1, h2⟩
+    · rintro (⟨h1, h2⟩ | ⟨h1, rfl, h2⟩ | ⟨h1, rfl, h2⟩ | ⟨h, _⟩)
+      · exact Or.inr (Or.inr ⟨h1, h2⟩)
+      · exact Or.inr (Or.inl ⟨⟨h1, h2⟩, rfl⟩)
+      · exact Or.inl ⟨⟨h1, h2⟩, rfl⟩
+      · cases h
   | some n =>
     cases n with
     | zero =>
-      simp only [List.mem_map, Function.comp_def, exists_eq_right]; rw [hbase]
+      simp only [mem_insertIf, List.mem_filter, decide_eq_true_eq]
       constructor
-      · rintro (h | h)
-        · exact Or.inl h
-        · exact Or.inr (Or.inl h)
-      · rintro (h | h | ⟨h1, h2⟩)
-        · exact Or.inl h
-        · exact Or.inr h
-        · simp at h1; omega
+      · rintro (⟨⟨h1, h2⟩, rfl⟩ | (⟨⟨h1, h2⟩, rfl⟩ | ⟨h1, h2⟩))
+        · exact Or.inr (Or.inr (Or.inl ⟨h1, rfl, h2⟩))
+        · exact Or.inr (Or.inl ⟨h1, rfl, h2⟩)
+        · exact Or.inl ⟨h1, h2⟩
+      · rintro (⟨h1, h2⟩ | ⟨h1, rfl, h2⟩ | ⟨h1, rfl, h2⟩ | ⟨h, h'⟩)
+        · exact Or.inr (Or.inr ⟨h1, h2⟩)
+        · exact Or.inr (Or.inl ⟨⟨h1, h2⟩, rfl⟩)
+        · exact Or.inl ⟨⟨h1, h2⟩, rfl⟩
+        · simp at h; omega
     | succ n =>
-      simp only [List.mem_map, Function.comp_def, exists_eq_right, mem_insertSorted,
+      simp only [mem_insertSorted, mem_insertIf, List.mem_filter, decide_eq_true_eq,
         Option.some.injEq]
-      rw [hbase]
       constructor
-      · rintro (h | h)
-        · exact Or.inr (Or.inr ⟨h.symm, by omega⟩)
-        · rcases h with h | h
-          · exact Or.inl h
-          · exact Or.inr (Or.inl h)
-      · rintro (h | h | ⟨h, _⟩)
-        · exact Or.inr (Or.inl h)
-        · exact Or.inr (Or.inr h)
-        · exact Or.inl h.symm
+      · rintro (rfl | ⟨⟨h1, h2⟩, rfl⟩ | (⟨⟨h1, h2⟩, rfl⟩ | ⟨h1, h2⟩))
+        · exact Or.inr (Or.inr (Or.inr ⟨rfl, by omega⟩))
+        · exact Or.inr (Or.inr (Or.inl ⟨h1, rfl, h2⟩))
+        · exact Or.inr (Or.inl ⟨h1, rfl, h2⟩)
+        · exact Or.inl ⟨h1, h2⟩
+      · rintro (⟨h1, h2⟩ | ⟨h1, rfl, h2⟩ | ⟨h1, rfl, h2⟩ | ⟨rfl, _⟩)
+        · exact Or.inr (Or.inr (Or.inr ⟨h1, h2⟩))
+        · exact Or.inr (Or.inr (Or.inl ⟨⟨h1, h2⟩, rfl⟩))
+        · exact Or.inr (Or.inl ⟨⟨h1, h2⟩, rfl⟩)
+        · exact Or.inl rfl
 
 theorem mem_powersOfTwo (t : Nat) (ht : t < 2 ^ 64) : t ∈ powersOfTwo ↔ ∃ k, t = 2 ^ k := by
   simp only [powersOfTwo, List.mem_map, List.mem_range]
@@ -647,19 +660,56 @@ theorem mem_powersOfTwo (t : Nat) (ht : t < 2 ^ 64) : t ∈ powersOfTwo ↔ ∃ 
       have : 2 ^ 64 ≤ 2 ^ k := Nat.pow_le_pow_right (by omega) (by omega)
       omega
 
-/-- DR-035, amended for #180: `window_choices()` offers "every power of two from the floor up to
-the model's maximum, plus the floor itself when it is not one" — and the window in use. For a
-model with a published maximum, exactly those. -/
-@[dr_claim "DR-035.c16"]
-theorem choices_are_the_powers_of_two_and_the_floor (i : MInfo) (m M t : Nat)
+/-- For a model with a published maximum, the windows offered are exactly every power of two from
+the floor up to the maximum, the floor itself, the suggested window, and the window in use. -/
+theorem choices_are_the_powers_of_two_the_floor_and_the_suggested (i : MInfo) (m M t : Nat)
     (hM : i.maximum = some (M + 1)) (ht : t < 2 ^ 64) :
     t ∈ (windowChoices i m).map (·.tokens) ↔
       ((∃ k, t = 2 ^ k) ∧ m ≤ t ∧ t ≤ M + 1) ∨ (t = m ∧ 0 < m ∧ m ≤ M + 1) ∨
+        (t = max m (min comfortableTokens (M + 1)) ∧ 0 < t ∧ t ≤ M + 1) ∨
         (i.served = some t ∧ 0 < t) := by
   unfold windowChoices
   rw [windowChoicesFrom_tokens]
   simp only [hM, orNat, Option.getD_none, true_and]
   rw [mem_powersOfTwo t ht]
+
+/-- Every choice is marked suggested exactly when it is the suggested window. -/
+theorem recommended_iff (sizes : List Nat) (i : MInfo) (m c lo : Nat) (wf ws fn : Bool) :
+    ∀ ch ∈ windowChoicesFrom sizes i m c lo wf ws fn,
+      ch.recommended = (ch.tokens == max m (min c (orNat i.maximum unknownMaximumCap))) := by
+  intro ch hch
+  simp only [windowChoicesFrom, List.mem_map] at hch
+  obtain ⟨t, _, rfl⟩ := hch
+  rfl
+
+/-- DR-035, amended for #180 and #198: `window_choices()` offers "every power of two from the
+floor up to the model's maximum, plus the floor itself and the suggested window when they are not
+one, so the window the panel marks as suggested is always one of its rows". For a model with a
+published maximum: the offered windows are exactly those and the window in use, and, whenever the
+floor is within the maximum, one row is the suggested window and is marked suggested (with a
+20,000 maximum, 20,000, #198). -/
+@[dr_claim "DR-035.c16"]
+theorem suggested_is_always_a_row (i : MInfo) (m M t : Nat) (hM : i.maximum = some (M + 1))
+    (ht : t < 2 ^ 64) :
+    (t ∈ (windowChoices i m).map (·.tokens) ↔
+      ((∃ k, t = 2 ^ k) ∧ m ≤ t ∧ t ≤ M + 1) ∨ (t = m ∧ 0 < m ∧ m ≤ M + 1) ∨
+        (t = max m (min comfortableTokens (M + 1)) ∧ 0 < t ∧ t ≤ M + 1) ∨
+        (i.served = some t ∧ 0 < t)) ∧
+    (m ≤ M + 1 → ∃ c ∈ windowChoices i m,
+      c.tokens = max m (min comfortableTokens (M + 1)) ∧ c.recommended = true) := by
+  refine ⟨choices_are_the_powers_of_two_the_floor_and_the_suggested i m M t hM ht, fun hm => ?_⟩
+  have hmin : min comfortableTokens (M + 1) ≤ M + 1 := Nat.min_le_right _ _
+  have hpos : 0 < min comfortableTokens (M + 1) := by simp [comfortableTokens]; omega
+  have hmem : max m (min comfortableTokens (M + 1)) ∈ (windowChoices i m).map (·.tokens) := by
+    unfold windowChoices
+    rw [windowChoicesFrom_tokens]
+    simp only [hM, orNat, Option.getD_none, true_and]
+    exact Or.inr (Or.inr (Or.inl ⟨by omega, by omega⟩))
+  obtain ⟨c, hc, htok⟩ := List.mem_map.mp hmem
+  refine ⟨c, hc, htok, ?_⟩
+  have := recommended_iff _ _ _ _ _ _ _ _ c hc
+  simp only [hM, orNat] at this
+  rw [this, htok]; simp
 
 /-- DR-035.c11: `window_choices()` offers "the powers of two from AutoSE's minimum to the model's
 maximum": for a model with a published maximum, every power of two from the floor to the maximum
@@ -669,35 +719,77 @@ theorem choices_are_the_powers_of_two (i : MInfo) (m M k : Nat) (hM : i.maximum 
     (hk : k < 64) (h1 : m ≤ 2 ^ k) (h2 : 2 ^ k ≤ M + 1) :
     2 ^ k ∈ (windowChoices i m).map (·.tokens) := by
   have : 2 ^ k < 2 ^ 64 := Nat.pow_lt_pow_right (by omega) hk
-  exact (choices_are_the_powers_of_two_and_the_floor i m M (2 ^ k) hM this).mpr
+  exact (choices_are_the_powers_of_two_the_floor_and_the_suggested i m M (2 ^ k) hM this).mpr
     (Or.inl ⟨⟨k, rfl⟩, h1, h2⟩)
 
 /-- DR-035, amended for #180: with the floor off (0), the choices start at AutoSE's default
 minimum (`lowest`, 8,192, `MIN_USABLE_CONTEXT_TOKENS`): every one offered is a power of two from
-there, or the window in use. None is noted as below the minimum (too small to work in); a window
-below 8,192 (only the window in use can be) is noted as below the default minimum instead.
+there, the suggested window (#198: the comfortable window, or a smaller maximum), or the window in
+use. None is noted as below the minimum (too small to work in); a window below 8,192 (only the
+window in use, or a maximum below it, can be) is noted as below the default minimum instead.
 DR-035.c17 is proved over the panel's call in `Facts.floor_off_panel`. -/
 theorem floor_off_choices (i : MInfo) (M t : Nat) (hM : i.maximum = some (M + 1))
     (ht : t < 2 ^ 64) :
     (t ∈ (windowChoices i 0 comfortableTokens (some 8192)).map (·.tokens) ↔
-      ((∃ k, t = 2 ^ k) ∧ 8192 ≤ t ∧ t ≤ M + 1) ∨ (i.served = some t ∧ 0 < t)) ∧
+      ((∃ k, t = 2 ^ k) ∧ 8192 ≤ t ∧ t ≤ M + 1) ∨ (t = min comfortableTokens (M + 1)) ∨
+        (i.served = some t ∧ 0 < t)) ∧
     ∀ c ∈ windowChoices i 0 comfortableTokens (some 8192),
       c.note ≠ .belowMinimum ∧ (c.note = .belowDefault ↔ c.tokens < 8192) := by
   refine ⟨?_, fun c hc => ?_⟩
   · unfold windowChoices
     rw [windowChoicesFrom_tokens]
-    simp only [hM, orNat, Option.getD_some, Nat.lt_irrefl, false_and, and_false, false_or]
+    simp only [hM, orNat, Option.getD_some, Nat.lt_irrefl, false_and, and_false, false_or,
+      Nat.zero_max, true_and]
     rw [mem_powersOfTwo t ht]
+    have : 0 < min comfortableTokens (M + 1) := by simp [comfortableTokens]; omega
+    have : min comfortableTokens (M + 1) ≤ M + 1 := Nat.min_le_right _ _
+    constructor
+    · rintro (h | ⟨h, _⟩ | h)
+      · exact Or.inl h
+      · exact Or.inr (Or.inl h)
+      · exact Or.inr (Or.inr h)
+    · rintro (h | h | h)
+      · exact Or.inl h
+      · subst h; exact Or.inr (Or.inl ⟨rfl, by omega, by omega⟩)
+      · exact Or.inr (Or.inr h)
   · simp only [windowChoices, windowChoicesFrom, List.mem_map] at hc
     obtain ⟨t, _, rfl⟩ := hc
-    have h0 : ¬ t < 0 := Nat.not_lt_zero t
-    dsimp only
-    rw [if_neg h0, Option.getD_some]
     by_cases h1 : t < 8192
-    · rw [if_pos h1]; simp [h1]
-    · rw [if_neg h1]
-      have hk : comfortableTokens / 2 < comfortableTokens := by decide
-      split <;> (try split) <;> (try split) <;> (try split) <;> (try split) <;> simp [h1]
+    · simp [h1]
+    · by_cases h2 : t = 8192
+      · subst h2; simp
+      · simp only [Option.getD_some, Nat.not_lt_zero, ite_false, h1, h2, ite_true]
+        split <;> (try split) <;> (try split) <;> (try split) <;> simp
+
+/-- #197 before (between #180 and the fix): a floor of 65,536 on a model served at 32,768 of
+131,072 is offered and suggested, but noted "more room for long runs", like 131,072: the notes
+were picked against `comfortable / 2` alone. Kept as the record of the finding. -/
+theorem floor_noted_more_room_before :
+    ((windowChoices180 { served := some 32768, measured := true, maximum := some 131072 }
+        65536).map fun c => (c.tokens, c.note, c.recommended)) =
+      [(32768, .belowMinimum, false), (65536, .largerMemory, true),
+        (131072, .largerMemory, false)] := by decide +kernel
+
+/-- The same input after #197: the floor's row is the minimum. -/
+example :
+    ((windowChoices { served := some 32768, measured := true, maximum := some 131072 }
+        65536).map fun c => (c.tokens, c.note, c.recommended)) =
+      [(32768, .belowMinimum, false), (65536, .minimum, true),
+        (131072, .largerMemory, false)] := by decide +kernel
+
+/-- #198 before: a model with a 20,000 maximum served at 8,192, default floor. The verdict and the
+mark suggest 20,000, but it is not offered, so no row is marked suggested. Kept as the record. -/
+theorem suggested_not_offered_before :
+    ((windowChoices180 { served := some 8192, measured := true, maximum := some 20000 }
+        8192).map fun c => (c.tokens, c.recommended)) = [(8192, false), (16384, false)] := by
+  decide +kernel
+
+/-- The same input after #198: 20,000 is offered and marked suggested. -/
+example :
+    ((windowChoices { served := some 8192, measured := true, maximum := some 20000 }
+        8192).map fun c => (c.tokens, c.note, c.recommended)) =
+      [(8192, .minimum, false), (16384, .tight, false), (20000, .tight, true)] := by
+  decide +kernel
 
 /-- The #180 floor-choice case: with the floor at 50,000 on a model served at 32,768 of 131,072,
 the floor is offered and suggested. -/
@@ -865,37 +957,55 @@ theorem below_minimum_noted_after :
 /-- DR-035: each offered window has "a note about what it means here: the minimum, tight, room
 for every stage, or more room at a cost that depends on whether the model already spills to the
 CPU". Each note says where the window stands: below the floor (only the window in use can be,
-#122), the minimum (at least the floor, under half the comfortable window), tight (under the
-comfortable window), room (exactly it), or more room, at the cost the GPU share decides. -/
+#122), the minimum (the floor's own row, whatever its size, #197), tight (above the floor, under
+the comfortable window), room (exactly it, above the floor), or more room, at the cost the GPU
+share decides. -/
 @[dr_claim "DR-035.c14"]
 theorem notes_say_what_the_window_means (i : MInfo) (mu : Nat) :
     ∀ c ∈ windowChoices i mu,
       (c.note = .belowMinimum ↔ c.tokens < mu) ∧
-      (c.note = .minimum ↔ mu ≤ c.tokens ∧ c.tokens < comfortableTokens / 2) ∧
-      (c.note = .tight ↔ mu ≤ c.tokens ∧ comfortableTokens / 2 ≤ c.tokens ∧
-        c.tokens < comfortableTokens) ∧
-      (c.note = .room ↔ mu ≤ c.tokens ∧ c.tokens = comfortableTokens) ∧
-      (c.note = .largerSpill ↔ mu ≤ c.tokens ∧ comfortableTokens < c.tokens ∧
+      (c.note = .minimum ↔ c.tokens = mu) ∧
+      (c.note = .tight ↔ mu < c.tokens ∧ c.tokens < comfortableTokens) ∧
+      (c.note = .room ↔ mu < c.tokens ∧ c.tokens = comfortableTokens) ∧
+      (c.note = .largerSpill ↔ mu < c.tokens ∧ comfortableTokens < c.tokens ∧
         ∃ g, i.gpu = some g ∧ onCpu (some g) = true) := by
   intro c hc
-  simp only [windowChoices, windowChoicesFrom, List.mem_map] at hc
+  simp only [windowChoices, windowChoicesFrom, List.mem_map, Option.getD_none] at hc
   obtain ⟨t, _, rfl⟩ := hc
-  have hk : comfortableTokens / 2 < comfortableTokens := by decide
   by_cases h1 : t < mu
   · simp [h1]; omega
-  · by_cases h2 : t < comfortableTokens / 2
-    · simp [h1, h2]; omega
-    · by_cases h3 : t < comfortableTokens
-      · simp [h1, h2, h3]; omega
+  · by_cases h2 : t = mu
+    · subst h2; simp
+    · have h2' : mu < t := by omega
+      by_cases h3 : t < comfortableTokens
+      · simp [h1, h2, h3, h2']; omega
       · by_cases h4 : t = comfortableTokens
-        · subst h4; simp [h1, h2]; omega
+        · subst h4; simp [h1, h2, h2']
         · have h5 : comfortableTokens < t := by omega
           cases hg : i.gpu with
-          | none => simp [h1, h2, h3, h4]
+          | none => simp [h1, h2, h3, h4, h2']
           | some g =>
             by_cases hc : onCpu (some g) = true
-            · simp [h1, h2, h3, h4, hc]; omega
-            · simp [h1, h2, h3, h4, hc]
+            · simp [h1, h2, h3, h4, hc, h2']; omega
+            · simp [h1, h2, h3, h4, hc, h2']
+
+/-- DR-035, amended for #197: "The floor's own row (with the floor off, the default minimum's) is
+noted as AutoSE's minimum, whatever its size". With a floor `mu`, the row noted the minimum is the
+floor's (c14 gives the rest); with the floor off and the list starting at the default minimum
+(`lowest`), it is the default minimum's. -/
+@[dr_claim "DR-035.c18"]
+theorem floor_row_is_the_minimum (i : MInfo) (mu lo : Nat) :
+    (∀ c ∈ windowChoices i mu, c.note = .minimum ↔ c.tokens = mu) ∧
+    (∀ c ∈ windowChoices i 0 comfortableTokens (some lo), c.note = .minimum ↔ c.tokens = lo) := by
+  refine ⟨fun c hc => (notes_say_what_the_window_means i mu c hc).2.1, fun c hc => ?_⟩
+  simp only [windowChoices, windowChoicesFrom, List.mem_map, Option.getD_some] at hc
+  obtain ⟨t, _, rfl⟩ := hc
+  by_cases h1 : t < lo
+  · simp [h1]; omega
+  · by_cases h2 : t = lo
+    · subst h2; simp
+    · simp only [Nat.not_lt_zero, ite_false, h1, h2, ite_true]
+      split <;> (try split) <;> (try split) <;> (try split) <;> simp [h2]
 
 theorem mem_insertSorted_self (x : Nat) : ∀ l : List Nat, x ∈ insertSorted x l
   | [] => by simp [insertSorted]

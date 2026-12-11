@@ -475,7 +475,12 @@ modelled.
 - **Fix** show the key the configured provider uses: label it `environment` when
   `AUTOSE_API_KEY` supplied it, with the saved key still removable.
 
-## Dashboard-20: the Steps tab shows a list argument as "[object Object]", #199
+## Dashboard-20: the Steps tab shows a list argument as "[object Object]", #199 (fixed)
+
+- Fixed by the PR for #197–#200: `toolStepMarkup` writes a value that is not a string with
+  `JSON.stringify`, as the approval card does, so `edits` reads
+  `[{"old_str":"x = 1","new_str":"x = 2"}]`. The repro is a regression test now. The record below
+  is as found.
 
 Found while taking the screenshots for #190. No Lean witness: the inspector is drawn in the
 browser.

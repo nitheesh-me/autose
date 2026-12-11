@@ -3,7 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-10-17
 - **Decision owners:** AutoSE maintainers
-- **Scope:** new `src/logic/inference/ollama_chat.py` (Ollama's native chat endpoint as a `ChatModel`); `Provider.serves_requested_window` in `src/logic/inference/registry.py`; `adopt_context_window`, `Session.set_context_window` and `Session.refresh_model_info` in `src/logic/session.py`; `window_choices` in `src/logic/inference/context_advice.py`; `--doctor`'s window advisories; the dashboard's context panel and `POST /api/context`. **Refines DR-006, DR-010, DR-022 and DR-034**; supersedes none. Amended for the note of a window in use below the minimum (#122): `window_choices`. Amended for a floor that is not a power of two and for the floor off (#180): `window_choices`, `_context_payload`.
+- **Scope:** new `src/logic/inference/ollama_chat.py` (Ollama's native chat endpoint as a `ChatModel`); `Provider.serves_requested_window` in `src/logic/inference/registry.py`; `adopt_context_window`, `Session.set_context_window` and `Session.refresh_model_info` in `src/logic/session.py`; `window_choices` in `src/logic/inference/context_advice.py`; `--doctor`'s window advisories; the dashboard's context panel and `POST /api/context`. **Refines DR-006, DR-010, DR-022 and DR-034**; supersedes none. Amended for the note of a window in use below the minimum (#122): `window_choices`. Amended for a floor that is not a power of two and for the floor off (#180): `window_choices`, `_context_payload`. Amended for the floor's note and the suggested window among the choices (#197, #198): `window_choices`.
 
 ## Context
 
@@ -90,6 +90,8 @@ refused while that session is running a turn.
 **Amended (2026-12-11, #122):** The window in use is offered even when it is below AutoSE's minimum, and is then noted as below it. "AutoSE's minimum" is never the note of a window below the minimum.
 
 **Amended (2026-12-12, #180):** `window_choices()` offers every power of two from the floor up to the model's maximum, plus the floor itself when it is not one. The floor is the configured `min_usable_context_tokens`, which the panel judges against since #180, so a floor of 50,000 is offered, and suggested where the verdict suggests it. With the floor off (`min_usable_context_tokens: -1`), the choices start at AutoSE's default minimum, 8,192, and a window in use below it is noted as below the default minimum, not as too small to work in: a run in it goes ahead.
+
+**Amended (2026-12-12, #197, #198):** `window_choices()` offers every power of two from the floor up to the model's maximum, plus the floor itself and the suggested window when they are not one, so the window the panel marks as suggested is always one of its rows. For a model whose maximum is below 32k and not a power of two, such as 20,000, that is the maximum. The floor's own row (with the floor off, the default minimum's) is noted as AutoSE's minimum, whatever its size; a window above it is tight, room for every stage, or more room, against the comfortable 32k. A floor of 65,536 is the minimum, not "more room for long runs".
 
 ### Remedies say what actually works
 

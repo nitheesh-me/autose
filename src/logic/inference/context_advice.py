@@ -297,10 +297,16 @@ def window_choices(
     from what the runtime said about the window the model is loaded at.
 
     Every power of two from *lowest* (the floor, *min_usable*, unless given)
-    up to the model's maximum, plus the floor itself when it is not one, and
-    the window in use. *lowest* is only for the floor off (*min_usable* 0):
-    the caller passes AutoSE's default minimum, so the list does not start at
-    one token, and a window under it is noted as below that default.
+    up to the model's maximum, plus the floor itself and the suggested window
+    when they are not one, and the window in use. *lowest* is only for the
+    floor off (*min_usable* 0): the caller passes AutoSE's default minimum, so
+    the list does not start at one token, and a window under it is noted as
+    below that default.
+
+    The notes are tied to the floor: the floor's own row (or, with the floor
+    off, the default minimum's) is AutoSE's minimum, whatever its size (#197);
+    a window above it is tight, room for every stage, or more room, against
+    *comfortable*.
     """
     ceiling = info.max_context_length or _UNKNOWN_MAXIMUM_CAP
     gpu = info.gpu_fraction
@@ -312,11 +318,16 @@ def window_choices(
         else "more room for long runs; uses more memory"
     )
     start = min_usable if lowest is None else lowest
+    # The window the verdict suggests (#29), and the one marked here.
+    suggested = max(min_usable, min(comfortable, ceiling))
     offered = sorted(
         {t for t in _POWERS_OF_TWO if start <= t <= ceiling}
         # A floor that is not a power of two is offered too: it is the
         # window the verdict suggests (#180).
         | ({min_usable} if 0 < min_usable <= ceiling else set())
+        # So is the suggested window, such as a model's maximum below the
+        # comfortable window that is not a power of two (#198).
+        | ({suggested} if 0 < suggested <= ceiling else set())
         | ({info.context_length} if info.context_length else set())
     )
     choices = []
@@ -328,8 +339,13 @@ def window_choices(
             # The floor is off, and the list starts at the default minimum:
             # only the window in use can be below it (#180).
             note = "below AutoSE's default minimum — the floor is off, so a run goes ahead"
-        elif tokens < comfortable // 2:
-            note = "AutoSE's minimum — multi-stage runs will drop earlier reads"
+        elif tokens == start:
+            # The floor's own row is the minimum, whatever its size (#197).
+            note = (
+                "AutoSE's minimum — multi-stage runs will drop earlier reads"
+                if tokens < comfortable
+                else "AutoSE's minimum, as configured — no run here goes ahead in less"
+            )
         elif tokens < comfortable:
             note = "tight for craft and forge; fine for quick questions"
         elif tokens == comfortable:
@@ -342,7 +358,7 @@ def window_choices(
                 note=note,
                 current=tokens == info.context_length,
                 # The blocking verdict's target (#29): never below the floor.
-                recommended=tokens == max(min_usable, min(comfortable, ceiling)),
+                recommended=tokens == suggested,
             )
         )
     return tuple(choices)

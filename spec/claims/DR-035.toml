@@ -125,7 +125,7 @@ python = ["logic.inference.context_advice.window_choices"]
 
 [[claim]]
 id = "DR-035.c16"
-quote = "`window_choices()` offers every power of two from the floor up to the model's maximum, plus the floor itself when it is not one."
+quote = "`window_choices()` offers every power of two from the floor up to the model's maximum, plus the floor itself and the suggested window when they are not one, so the window the panel marks as suggested is always one of its rows."
 kind = "bound"
 scope = "model"
 reason = ""
@@ -138,3 +138,11 @@ kind = "ux"
 scope = "model"
 reason = ""
 python = ["logic.inference.context_advice.window_choices", "gui.bridge._context_payload"]
+
+[[claim]]
+id = "DR-035.c18"
+quote = "The floor's own row (with the floor off, the default minimum's) is noted as AutoSE's minimum, whatever its size; a window above it is tight, room for every stage, or more room, against the comfortable 32k."
+kind = "ux"
+scope = "model"
+reason = ""
+python = ["logic.inference.context_advice.window_choices"]
