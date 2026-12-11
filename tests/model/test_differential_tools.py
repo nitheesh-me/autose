@@ -199,7 +199,7 @@ def test_preview(model, max_chars, result, location):
 @SETTINGS
 @given(max_chars=st.integers(0, 1000), held=st.integers(0, 1000))
 def test_floor_cap(model, max_chars, held):
-    """`AutoSE.Tools.Output.floorCap` (DR-011.c6, DR-021.c7, #57): the limit used, configured
+    """`AutoSE.Tools.Output.floorCap` (DR-011.c6, DR-021.c8, #57): the limit used, configured
     and when a window narrows it."""
     assert BoundedToolOutput(max_chars=max_chars).max_chars == model("tools_floor_cap", max_chars=max_chars)
     narrowed = BoundedToolOutput(max_chars=held).clamped(max_chars).max_chars

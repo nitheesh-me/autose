@@ -561,6 +561,7 @@ approval:
 #   session:
 #     max_history_exchanges: 4    # -1 keeps the whole history verbatim; 0 keeps none verbatim
 #     max_summary_chars: 2000     # -1 never trims the rolling summary; 0 keeps no summary
+#     max_exchange_chars: 100000  # a longer prompt or answer is stored cut, with a marker; -1 keeps it whole
 #   spark:
 #     max_tool_rounds: -1
 #   craft:

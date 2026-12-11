@@ -239,10 +239,10 @@ theorem notice_fits_floor (n : Nat) (loc : Option Text) (hn : (toString n).lengt
   | none => show (toString n).length + 104 + 6 ≤ 300; omega
   | some l => have := hl l rfl; show (toString n).length + (126 + l.length) + 6 ≤ 300; omega
 
-/-- DR-011.c6 and DR-021.c7 (#57, decision #170): the limit used is at least 300 characters, a
+/-- DR-011.c6 and DR-021.c8 (#57, decision #170): the limit used is at least 300 characters, a
 smaller configured one raised to it and a larger one kept; at that limit a result longer than it
 is previewed within it, with both ends and the notice. -/
-@[dr_claim "DR-011.c6" "DR-021.c7"]
+@[dr_claim "DR-011.c6" "DR-021.c8"]
 theorem limit_at_least_floor (m : Nat) (result : Text) (loc : Option Text)
     (hn : (toString result.length).length ≤ 20) (hl : ∀ l, loc = some l → l.length ≤ 100)
     (hover : floorCap m < result.length) :

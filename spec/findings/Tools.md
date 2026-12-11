@@ -15,9 +15,9 @@ untagged.
 **Fixed by the PR for #57 (decision #170).** A configured `tuning.tool_output.max_chars` below
 300 is raised to 300 (`MIN_TOOL_OUTPUT_CHARS`, applied in `BoundedToolOutput.__init__` and
 `clamped` through `count_limit`), and `_preview` keeps at least one character of each end even if
-a notice ever leaves no room. DR-011 and DR-021 are amended (DR-011.c6, DR-021.c7). Lean proves
+a notice ever leaves no room. DR-011 and DR-021 are amended (DR-011.c6, DR-021.c8). Lean proves
 DR-011.c2 (`preview_has_both_ends`: both ends and the notice at any limit, the limit's length
-when the notice leaves room) and c6 with DR-021.c7 (`limit_at_least_floor`, with
+when the notice leaves room) and c6 with DR-021.c8 (`limit_at_least_floor`, with
 `notice_fits_floor`); the witness below is kept untagged over `applyBefore`. The repro now checks
 the floor. The record below is as found.
 

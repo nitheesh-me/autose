@@ -1,14 +1,14 @@
 {
   "summary": {
-    "claims": 692,
-    "in_scope": 581,
+    "claims": 699,
+    "in_scope": 586,
     "by_status": {
-      "out-of-scope": 111,
-      "proved": 546,
-      "refuted": 12,
+      "out-of-scope": 113,
+      "proved": 554,
+      "refuted": 9,
       "unmodelled": 23
     },
-    "settled_pct": 96.0,
+    "settled_pct": 96.1,
     "modelled_modules": [
       "gui.automation",
       "gui.bridge",
@@ -76,18 +76,18 @@
       "tui.headless",
       "tui.interrupt"
     ],
-    "functions_in_modelled_modules": 630,
-    "functions_mirrored": 257,
-    "mirrors_diff_tested": 306,
-    "mirrors_total": 492,
-    "lean_theorems": 553,
+    "functions_in_modelled_modules": 638,
+    "functions_mirrored": 260,
+    "mirrors_diff_tested": 310,
+    "mirrors_total": 496,
+    "lean_theorems": 558,
     "sorry_free": true
   },
   "by_dr": {
     "CODE": {
-      "proved": 4,
-      "refuted": 2,
-      "out-of-scope": 2
+      "proved": 5,
+      "out-of-scope": 2,
+      "refuted": 1
     },
     "DR-001": {
       "out-of-scope": 1
@@ -101,9 +101,8 @@
       "out-of-scope": 1
     },
     "DR-004": {
-      "proved": 8,
-      "refuted": 1,
-      "out-of-scope": 2,
+      "proved": 11,
+      "out-of-scope": 3,
       "unmodelled": 1
     },
     "DR-005": {
@@ -122,8 +121,9 @@
       "refuted": 2
     },
     "DR-009": {
-      "proved": 4,
-      "refuted": 2
+      "proved": 7,
+      "refuted": 1,
+      "out-of-scope": 1
     },
     "DR-010": {
       "proved": 2
@@ -164,7 +164,7 @@
       "proved": 3
     },
     "DR-021": {
-      "proved": 7
+      "proved": 8
     },
     "DR-022": {
       "proved": 6
@@ -404,18 +404,15 @@
       "id": "CODE.time-budget-in-stage",
       "dr": "CODE",
       "kind": "bound",
-      "status": "refuted",
+      "status": "proved",
       "quote": "an iteration cap alone cannot stop a single stage from running for an hour on slow hardware.",
       "python": [
         "logic.workflows.staged.WorkflowBounds"
       ],
-      "proved_by": [],
-      "refuted_by": [
-        {
-          "decl": "AutoSE.Staged.overrun_stopped_late",
-          "issue": 4
-        }
+      "proved_by": [
+        "AutoSE.Staged.stage_end_bounded"
       ],
+      "refuted_by": [],
       "reason": ""
     },
     {
@@ -751,20 +748,17 @@
       "id": "DR-004.c3",
       "dr": "DR-004",
       "kind": "bound",
-      "status": "refuted",
+      "status": "proved",
       "quote": "Every scope has a hard cap and fails explicitly on overflow rather than growing unbounded.",
       "python": [
         "logic.common.memory.SessionMemory",
         "logic.common.memory.RequestMemory.put",
         "logic.common.memory.ArtifactTooLargeError"
       ],
-      "proved_by": [],
-      "refuted_by": [
-        {
-          "decl": "AutoSE.AgentLoop.session_memory_unbounded",
-          "issue": 26
-        }
+      "proved_by": [
+        "AutoSE.Session.Store.session_memory_hard_cap"
       ],
+      "refuted_by": [],
       "reason": ""
     },
     {
@@ -901,6 +895,53 @@
       ],
       "proved_by": [
         "AutoSE.Context.fit_drops_oldest_first"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-004.c13",
+      "dr": "DR-004",
+      "kind": "bound",
+      "status": "proved",
+      "quote": "Each of its prompt and answer is stored cut to `max_exchange_chars` characters (100,000 by default), followed by a marker saying it was cut from the stored copy, both when it is recorded and when a saved session is restored.",
+      "python": [
+        "logic.common.memory.SessionMemory.record",
+        "logic.common.memory.SessionMemory.restore",
+        "logic.common.memory._cut",
+        "logic.common.memory.cut_marker"
+      ],
+      "proved_by": [
+        "AutoSE.Session.Store.stored_cut_on_record_and_restore"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-004.c14",
+      "dr": "DR-004",
+      "kind": "ux",
+      "status": "out-of-scope",
+      "quote": "The answer the person was shown is not cut.",
+      "python": [
+        "logic.session.Session._record"
+      ],
+      "proved_by": [],
+      "refuted_by": [],
+      "reason": "What is shown is the turn's answer, which the session-memory model does not hold; tests/test_session.py::test_the_session_shows_the_whole_answer_and_stores_a_cut_copy checks it."
+    },
+    {
+      "id": "DR-004.c15",
+      "dr": "DR-004",
+      "kind": "bound",
+      "status": "proved",
+      "quote": "Per DR-030 a repo may lift the cap with `-1`; `0` is raised to `1`, as for any count (DR-030 §1), unlike the two counts above.",
+      "python": [
+        "logic.common.memory.SessionMemory.__init__",
+        "logic.common.memory._cut"
+      ],
+      "proved_by": [
+        "AutoSE.Session.Store.exchange_cap_minus_one_and_zero"
       ],
       "refuted_by": [],
       "reason": ""
@@ -1277,7 +1318,7 @@
       "id": "DR-009.c3",
       "dr": "DR-009",
       "kind": "bound",
-      "status": "refuted",
+      "status": "proved",
       "quote": "An overall wall-clock time budget** for the request",
       "python": [
         "logic.workflows.staged.WorkflowBounds.time_budget",
@@ -1285,13 +1326,10 @@
         "logic.workflows.staged.StagedWorkflow._check_time",
         "logic.errors.TimeBudgetExhausted"
       ],
-      "proved_by": [],
-      "refuted_by": [
-        {
-          "decl": "AutoSE.Staged.overrun_stopped_late",
-          "issue": 4
-        }
+      "proved_by": [
+        "AutoSE.Staged.request_bounded"
       ],
+      "refuted_by": [],
       "reason": ""
     },
     {
@@ -1342,6 +1380,52 @@
       ],
       "proved_by": [
         "AutoSE.Pipeline.Facts.cancellation_offered_and_kept"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-009.c7",
+      "dr": "DR-009",
+      "kind": "bound",
+      "status": "proved",
+      "quote": "so a stage overruns the budget by at most one such wait.",
+      "python": [
+        "logic.workflows.staged._StageStop",
+        "logic.common.agent.BaseAgent._iterate",
+        "logic.common.agent.BaseAgent._stream_round"
+      ],
+      "proved_by": [
+        "AutoSE.Staged.stage_end_bounded"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-009.c8",
+      "dr": "DR-009",
+      "kind": "ux",
+      "status": "out-of-scope",
+      "quote": "The stop is reported through `agent_cancelled` with the reason \"the time budget ran out\", and the run ends `time_budget_exhausted`, naming what was kept and the files already changed, as a stopped run does (DR-030), and keeping nothing of the stopped stage, as a person's stop keeps nothing of it.",
+      "python": [
+        "logic.common.agent.BaseAgent._cancelled",
+        "logic.workflows.staged.StagedWorkflow._out_of_time"
+      ],
+      "proved_by": [],
+      "refuted_by": [],
+      "reason": "Event payload and message text (BaseAgent._cancelled, StagedWorkflow._out_of_time), and their wording in the terminal and dashboard; tested in tests/test_staged_workflow.py, tests/test_tui.py and tests/test_trace.py."
+    },
+    {
+      "id": "DR-009.c9",
+      "dr": "DR-009",
+      "kind": "safety",
+      "status": "proved",
+      "quote": "If both have happened when the stage first sees its stop, the person's stop wins.",
+      "python": [
+        "logic.workflows.staged._StageStop"
+      ],
+      "proved_by": [
+        "AutoSE.Staged.person_stop_wins"
       ],
       "refuted_by": [],
       "reason": ""
@@ -2476,6 +2560,22 @@
     },
     {
       "id": "DR-021.c7",
+      "dr": "DR-021",
+      "kind": "architecture",
+      "status": "proved",
+      "quote": "The `session` section gains `max_exchange_chars` (default 100,000), the size each stored prompt and answer in session memory is cut to (DR-004).",
+      "python": [
+        "logic.tuning.SessionTuning",
+        "logic.session.Session.__init__"
+      ],
+      "proved_by": [
+        "AutoSE.Providers.Config.session_section_has_exchange_cap"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-021.c8",
       "dr": "DR-021",
       "kind": "bound",
       "status": "proved",
@@ -12187,6 +12287,11 @@
       ]
     },
     {
+      "python": "logic.common.cancel.CancelToken.cause",
+      "status": "untouched",
+      "lean": []
+    },
+    {
       "python": "logic.common.cancel.CancelToken.clear",
       "status": "mirrored",
       "lean": [
@@ -12604,6 +12709,13 @@
       "python": "logic.common.memory.SessionMemory.summary",
       "status": "untouched",
       "lean": []
+    },
+    {
+      "python": "logic.common.memory.cut_marker",
+      "status": "mirrored+diff-tested",
+      "lean": [
+        "AutoSE.AgentLoop.cutMarker"
+      ]
     },
     {
       "python": "logic.common.processes.BackgroundProcess.alive",
@@ -14621,6 +14733,40 @@
       "lean": []
     },
     {
+      "python": "logic.workflows.staged._StageStop.cause",
+      "status": "mirrored+diff-tested",
+      "lean": [
+        "AutoSE.Staged.stageStop"
+      ]
+    },
+    {
+      "python": "logic.workflows.staged._StageStop.clear",
+      "status": "untouched",
+      "lean": []
+    },
+    {
+      "python": "logic.workflows.staged._StageStop.reason",
+      "status": "untouched",
+      "lean": []
+    },
+    {
+      "python": "logic.workflows.staged._StageStop.request",
+      "status": "untouched",
+      "lean": []
+    },
+    {
+      "python": "logic.workflows.staged._StageStop.requested",
+      "status": "mirrored+diff-tested",
+      "lean": [
+        "AutoSE.Staged.stageStop"
+      ]
+    },
+    {
+      "python": "logic.workflows.staged._StageStop.wait",
+      "status": "untouched",
+      "lean": []
+    },
+    {
       "python": "logic.workflows.staged.asks_for_no_changes",
       "status": "mirrored+diff-tested",
       "lean": [
@@ -15337,6 +15483,13 @@
       "lean": [
         "AutoSE.AgentLoop.absorb",
         "AutoSE.AgentLoop.recordInterrupted"
+      ],
+      "status": "mirrored+diff-tested"
+    },
+    {
+      "python": "logic.common.memory._cut",
+      "lean": [
+        "AutoSE.AgentLoop.cutText"
       ],
       "status": "mirrored+diff-tested"
     },

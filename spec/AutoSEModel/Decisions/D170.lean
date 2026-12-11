@@ -11,7 +11,7 @@ Writing them down showed that the code as it was met none of the three, and that
 all meets DR-011.c2 read with the cap as the bound: the notice alone is longer than 100
 characters. A and B are then exclusive at that cap.
 
-Decided: C (#170). The code now raises a configured cap below 300 to 300
+Decided: C (#170; the claims are DR-011.c6 and DR-021.c8). The code now raises a configured cap below 300 to 300
 (`AutoSE.Tools.Output.floorCap`), and its preview keeps one character of each end even when a
 notice leaves no room, so it also meets A as a safety net (`current_code_meets_C`). The code as it
 was is kept below as `beforeCap` and `previewBefore` (`code_before_met_none`).
