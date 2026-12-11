@@ -1,11 +1,11 @@
 {
   "summary": {
-    "claims": 717,
-    "in_scope": 601,
+    "claims": 721,
+    "in_scope": 605,
     "by_status": {
       "out-of-scope": 116,
-      "proved": 572,
-      "refuted": 27,
+      "proved": 580,
+      "refuted": 23,
       "unmodelled": 2
     },
     "settled_pct": 99.7,
@@ -78,9 +78,9 @@
     ],
     "functions_in_modelled_modules": 642,
     "functions_mirrored": 263,
-    "mirrors_diff_tested": 316,
-    "mirrors_total": 506,
-    "lean_theorems": 595,
+    "mirrors_diff_tested": 318,
+    "mirrors_total": 510,
+    "lean_theorems": 599,
     "sorry_free": true
   },
   "by_dr": {
@@ -141,9 +141,8 @@
       "out-of-scope": 1
     },
     "DR-015": {
-      "proved": 4,
-      "out-of-scope": 2,
-      "refuted": 2
+      "proved": 7,
+      "out-of-scope": 2
     },
     "DR-016": {
       "proved": 10,
@@ -159,7 +158,7 @@
       "proved": 3
     },
     "DR-021": {
-      "proved": 8
+      "proved": 9
     },
     "DR-022": {
       "proved": 6
@@ -214,8 +213,8 @@
     },
     "DR-036": {
       "out-of-scope": 1,
-      "proved": 14,
-      "refuted": 2
+      "proved": 16,
+      "refuted": 1
     },
     "DR-037": {
       "proved": 4,
@@ -294,8 +293,8 @@
       "refuted": 1
     },
     "DR-058": {
-      "proved": 14,
-      "refuted": 2
+      "proved": 16,
+      "refuted": 1
     },
     "DR-059": {
       "proved": 7,
@@ -1896,39 +1895,33 @@
       "id": "DR-015.c6",
       "dr": "DR-015",
       "kind": "architecture",
-      "status": "refuted",
+      "status": "proved",
       "quote": "Every discovered value remains overridable by explicit configuration, so a misreporting runtime is a configuration fix, not a wall.",
       "python": [
         "logic.session.setup_from_config",
         "logic.session._configured_window"
       ],
-      "proved_by": [],
-      "refuted_by": [
-        {
-          "decl": "AutoSE.Providers.Config.discovery_overrides_configured_address",
-          "issue": "GHSA-c5j5-hcg8-fwqh"
-        }
+      "proved_by": [
+        "AutoSE.Providers.Config.configured_endpoint_kept"
       ],
+      "refuted_by": [],
       "reason": ""
     },
     {
       "id": "DR-015.c7",
       "dr": "DR-015",
       "kind": "liveness",
-      "status": "refuted",
+      "status": "proved",
       "quote": "Discovery failures are never fatal: an unreachable probe is reported and skipped, and explicit configuration bypasses probing entirely.",
       "python": [
         "logic.inference.discovery.discover_local_runtimes",
         "logic.inference.discovery.probe_runtime",
         "logic.session.setup_from_config"
       ],
-      "proved_by": [],
-      "refuted_by": [
-        {
-          "decl": "AutoSE.Providers.Config.explicit_address_still_probed",
-          "issue": "GHSA-c5j5-hcg8-fwqh"
-        }
+      "proved_by": [
+        "AutoSE.Providers.Config.explicit_address_not_probed"
       ],
+      "refuted_by": [],
       "reason": ""
     },
     {
@@ -1943,6 +1936,23 @@
       ],
       "proved_by": [
         "AutoSE.Providers.Config.unreachable_probe_reported_and_skipped"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-015.c9",
+      "dr": "DR-015",
+      "kind": "safety",
+      "status": "proved",
+      "quote": "Now configuration that names a provider or an address of its own is not probed: that endpoint is asked what it serves and its first model is used, or, if it lists none, the session starts with no model and a warning naming the endpoint.",
+      "python": [
+        "logic.session.setup_from_config",
+        "logic.session._names_an_endpoint",
+        "logic.session._setup_on_named_endpoint"
+      ],
+      "proved_by": [
+        "AutoSE.Providers.Config.named_endpoint_asked_not_probed"
       ],
       "refuted_by": [],
       "reason": ""
@@ -2627,6 +2637,23 @@
       ],
       "proved_by": [
         "AutoSE.Tools.Output.limit_at_least_floor"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-021.c9",
+      "dr": "DR-021",
+      "kind": "safety",
+      "status": "proved",
+      "quote": "Now when the address in use comes only from a workspace's own `.autose/config.yaml` and is not the provider's usual address, no key of the user's is sent to it: only a key that file itself gives, and otherwise none, with a warning.",
+      "python": [
+        "logic.config._withhold_key_from_workspace_address",
+        "logic.config._workspace_inference",
+        "logic.config.load_config"
+      ],
+      "proved_by": [
+        "AutoSE.Providers.Config.workspace_address_gets_no_user_key"
       ],
       "refuted_by": [],
       "reason": ""
@@ -5394,19 +5421,16 @@
       "id": "DR-036.c15",
       "dr": "DR-036",
       "kind": "architecture",
-      "status": "refuted",
+      "status": "proved",
       "quote": "Configuration naming a provider without a base URL now gets that provider's conventional address",
       "python": [
         "logic.config._conventional_base_url",
         "logic.config.load_config"
       ],
-      "proved_by": [],
-      "refuted_by": [
-        {
-          "decl": "AutoSE.Providers.Credentials.env_provider_keeps_local_address",
-          "issue": "GHSA-c5j5-hcg8-fwqh"
-        }
+      "proved_by": [
+        "AutoSE.Providers.Credentials.env_provider_gets_its_address"
       ],
+      "refuted_by": [],
       "reason": ""
     },
     {
@@ -5438,6 +5462,22 @@
       ],
       "proved_by": [
         "AutoSE.Providers.Credentials.default_goes_to_user_file"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-036.c18",
+      "dr": "DR-036",
+      "kind": "safety",
+      "status": "proved",
+      "quote": "Now `AUTOSE_PROVIDER` naming a provider, with no address from the file or `AUTOSE_BASE_URL`, gets that provider's conventional address too.",
+      "python": [
+        "logic.config._apply_environment",
+        "logic.config.load_config"
+      ],
+      "proved_by": [
+        "AutoSE.Providers.Credentials.env_provider_named_alone_gets_its_address"
       ],
       "refuted_by": [],
       "reason": ""
@@ -7986,19 +8026,16 @@
       "id": "DR-058.c3",
       "dr": "DR-058",
       "kind": "safety",
-      "status": "refuted",
+      "status": "proved",
       "quote": "the record's address is followed only when it is http(s), and for a provider that needs a key only when it is that provider's usual address. Otherwise the usual address is used, so a stored key never goes to an address that only a session file named.",
       "python": [
         "logic.session._recorded_address",
         "logic.session.Session.return_to_recorded_model"
       ],
-      "proved_by": [],
-      "refuted_by": [
-        {
-          "decl": "AutoSE.Providers.Session.planted_record_gets_stored_key",
-          "issue": "GHSA-c5j5-hcg8-fwqh"
-        }
+      "proved_by": [
+        "AutoSE.Providers.Session.planted_record_never_gets_stored_key"
       ],
+      "refuted_by": [],
       "reason": ""
     },
     {
@@ -8210,6 +8247,22 @@
           "issue": "GHSA-m4wq-v2vg-x428"
         }
       ],
+      "reason": ""
+    },
+    {
+      "id": "DR-058.c16",
+      "dr": "DR-058",
+      "kind": "safety",
+      "status": "proved",
+      "quote": "Now a record's address is followed with a stored key only when it is the provider's usual address: a provider that needs a key or has a stored one is held to its usual address, and one with no usual address then stays where it is, saying why.",
+      "python": [
+        "logic.session._recorded_address",
+        "logic.session.Session.return_to_recorded_model"
+      ],
+      "proved_by": [
+        "AutoSE.Providers.Session.stored_key_holds_record_to_usual_address"
+      ],
+      "refuted_by": [],
       "reason": ""
     },
     {
@@ -16290,6 +16343,20 @@
       "status": "mirrored+diff-tested"
     },
     {
+      "python": "logic.config._withhold_key_from_workspace_address",
+      "lean": [
+        "AutoSE.Providers.Config.withholdKey"
+      ],
+      "status": "mirrored"
+    },
+    {
+      "python": "logic.config._workspace_inference",
+      "lean": [
+        "AutoSE.Providers.Config.withholdKey"
+      ],
+      "status": "mirrored"
+    },
+    {
       "python": "logic.connections._connection",
       "lean": [
         "AutoSE.Providers.Connections.connection"
@@ -16758,9 +16825,23 @@
       "status": "mirrored+diff-tested"
     },
     {
+      "python": "logic.session._names_an_endpoint",
+      "lean": [
+        "AutoSE.Providers.Config.namesEndpoint"
+      ],
+      "status": "mirrored+diff-tested"
+    },
+    {
       "python": "logic.session._recorded_address",
       "lean": [
         "AutoSE.Providers.Session.recordedAddress"
+      ],
+      "status": "mirrored+diff-tested"
+    },
+    {
+      "python": "logic.session._setup_on_named_endpoint",
+      "lean": [
+        "AutoSE.Providers.Config.setupFromConfig"
       ],
       "status": "mirrored+diff-tested"
     },

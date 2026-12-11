@@ -67,7 +67,7 @@ from .inference.registry import (
     get_provider,
     local_providers,
 )
-from .inference.settings import InferenceSettings
+from .inference.settings import DEFAULT_PROVIDER, InferenceSettings
 from .inference.types import Usage
 from .limits import count_limit
 from .persistence import (
@@ -349,6 +349,14 @@ def setup_from_config(config: AutoSEConfig, *, discover: bool = True) -> Session
             warnings=("no model selected, and discovery was disabled",),
         )
 
+    if _names_an_endpoint(configured):
+        # DR-015: explicit configuration bypasses probing. A configured
+        # provider or address with no model is asked what it serves; the
+        # session never moves to some other local runtime, which would run the
+        # work elsewhere and hand it the key configured for this endpoint
+        # (GHSA-c5j5-hcg8-fwqh).
+        return _setup_on_named_endpoint(config, configured)
+
     runtimes = discover_local_runtimes(timeout=configured.discovery_timeout)
     # A shared server is never picked on the user's behalf: it sends their
     # requests and files off the machine, so it is offered, and chosen once.
@@ -368,7 +376,10 @@ def setup_from_config(config: AutoSEConfig, *, discover: bool = True) -> Session
 
     inference = replace(
         usable.settings(),
-        api_key=configured.api_key,
+        # A key is for the provider it was configured for, never another.
+        api_key=configured.api_key
+        if usable.provider == configured.provider.strip().lower()
+        else "",
         temperature=configured.temperature,
         timeout=configured.timeout,
         discovery_timeout=configured.discovery_timeout,
@@ -380,6 +391,47 @@ def setup_from_config(config: AutoSEConfig, *, discover: bool = True) -> Session
     return SessionSetup(
         config=config,
         runtimes=runtimes,
+        inference=inference,
+        model_info=info,
+        warnings=_capability_warnings(
+            info, inference.provider, floor=config.tuning.context.usable_floor()
+        ),
+    )
+
+
+def _names_an_endpoint(configured: InferenceSettings) -> bool:
+    """Whether configuration named a provider or address of its own, rather
+    than leaving both at the local default discovery starts from."""
+    default = InferenceSettings()
+    return (configured.provider or "").strip().lower() != DEFAULT_PROVIDER or (
+        configured.base_url or ""
+    ).strip().rstrip("/") != default.base_url.rstrip("/")
+
+
+def _setup_on_named_endpoint(
+    config: AutoSEConfig, configured: InferenceSettings
+) -> SessionSetup:
+    """The configured endpoint and the first model it lists; if it lists
+    none, the endpoint with no model and a warning saying where it looked."""
+    runtime = _enumerate(configured)
+    if runtime is None or not runtime.models:
+        return SessionSetup(
+            config=config,
+            runtimes=(runtime,) if runtime is not None else (),
+            inference=configured,
+            warnings=(
+                f"no model selected, and {configured.provider} at "
+                f"{configured.base_url} listed none"
+                + ("" if runtime is not None else " (nothing answered)")
+                + "; set inference.model, or pick one once it answers",
+            ),
+        )
+    chosen = configured.with_model(runtime.models[0].name)
+    info = runtime.model(chosen.model)
+    inference, info = adopt_context_window(chosen, info, explicit=configured.context_limit)
+    return SessionSetup(
+        config=config,
+        runtimes=(runtime,),
         inference=inference,
         model_info=info,
         warnings=_capability_warnings(
@@ -480,6 +532,7 @@ class Session:
         credentials: CredentialStore | None = None,
         configured_window: int | None = None,
         key_elsewhere: str = "",
+        key_withheld: bool = False,
     ) -> None:
         self._inference = inference.require_model()
         #: Where a key for a provider switched to mid-session comes from (DR-036).
@@ -494,6 +547,7 @@ class Session:
             self._inference.provider,
             self._inference.api_key,
             elsewhere=key_elsewhere,
+            pinned=key_withheld,
         )
         self._workspace = workspace
         # DR-055: every event of a turn also reaches the turn's trace, so what
@@ -626,6 +680,9 @@ class Session:
             credentials=credentials,
             configured_window=_configured_window(setup),
             key_elsewhere=key_from_elsewhere(setup.config, setup.inference.provider),
+            key_withheld=setup.config.key_withheld
+            and setup.inference.provider == setup.config.inference.provider
+            and setup.inference.base_url == setup.config.inference.base_url,
         )
         if resume is not None:
             session.restore(resume)
@@ -1072,7 +1129,13 @@ class Session:
                 current,
                 provider,
                 model,
-                base_url=None if same else _recorded_address(provider, record.base_url),
+                base_url=None
+                if same
+                else _recorded_address(
+                    provider,
+                    record.base_url,
+                    keyed=bool(self._credentials.usable(provider)),
+                ),
                 credentials=self._credentials,
             )
         except ConfigurationError as exc:
@@ -2002,13 +2065,18 @@ def _no_runtime_message(runtimes: tuple[DetectedRuntime, ...]) -> str:
     )
 
 
-def _recorded_address(provider: str, recorded: str | None) -> str | None:
+def _recorded_address(
+    provider: str, recorded: str | None, *, keyed: bool = False
+) -> str | None:
     """The address in a session record, when it is safe to follow (DR-058).
 
     Session files live in the workspace, so a repository can plant one. Its
     address is followed only when it is http(s) and, for a provider that needs
-    a key, only when it is that provider's usual address: otherwise the stored
-    key would go wherever the file says. ``None`` means the usual address.
+    a key or has a stored one (*keyed*), only when it is that provider's usual
+    address: otherwise the stored key would go wherever the file says
+    (GHSA-c5j5-hcg8-fwqh: `openai-compatible` needs no key, has no usual
+    address, and still sends a stored one). ``None`` means the usual address,
+    which for a provider with none means the session stays where it is.
     """
     url = (recorded or "").strip()
     if not url or urlsplit(url).scheme not in ("http", "https"):
@@ -2017,7 +2085,7 @@ def _recorded_address(provider: str, recorded: str | None) -> str | None:
         registered = get_provider(provider)
     except ConfigurationError:
         return None
-    if registered.requires_api_key and url.rstrip("/") != (
+    if (registered.requires_api_key or keyed) and url.rstrip("/") != (
         registered.default_base_url.rstrip("/")
     ):
         return None

@@ -138,3 +138,11 @@ kind = "safety"
 scope = "model"
 reason = ""
 python = ["logic.user_config.save_default_inference", "logic.user_config.user_config_file"]
+
+[[claim]]
+id = "DR-036.c18"
+quote = "Now `AUTOSE_PROVIDER` naming a provider, with no address from the file or `AUTOSE_BASE_URL`, gets that provider's conventional address too."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.config._apply_environment", "logic.config.load_config"]

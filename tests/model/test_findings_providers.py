@@ -81,17 +81,15 @@ def test_saving_the_default_keeps_comments(tmp_path):
     assert path.read_text().startswith("# my notes")
 
 
-@providers_finding(104)
 def test_env_provider_gets_its_conventional_address(monkeypatch, tmp_path):
-    """DR-036.c15 — `AutoSE.Providers.Credentials.env_provider_keeps_local_address`."""
+    """DR-036.c15, fixed by GHSA-c5j5-hcg8-fwqh — `AutoSE.Providers.Credentials.env_provider_gets_its_address`."""
     _clean_env(monkeypatch, tmp_path)
     monkeypatch.setenv("AUTOSE_PROVIDER", "ollama-cloud")
     assert load_config(workspace_root=tmp_path / "ws").inference.base_url == "https://ollama.com"
 
 
-@providers_finding(105)
 def test_planted_record_never_gets_stored_key(monkeypatch, tmp_path):
-    """DR-058.c3 — `AutoSE.Providers.Session.planted_record_gets_stored_key`."""
+    """DR-058.c3, fixed by GHSA-c5j5-hcg8-fwqh — `AutoSE.Providers.Session.planted_record_never_gets_stored_key`."""
     import logic.session as session_module
 
     monkeypatch.delenv("OLLAMA_API_KEY", raising=False)
@@ -246,10 +244,11 @@ def test_tpm_rate_limit_is_not_an_overflow():
         oc.OpenAICompatibleChatModel._raise_for_http_error(exc)
 
 
-@providers_finding(4)
 def test_configured_endpoint_is_not_replaced_by_discovery(monkeypatch):
-    """DR-015.c6, c7 — `AutoSE.Providers.Config.discovery_overrides_configured_address`,
-    `explicit_address_still_probed`."""
+    """DR-015.c6, c7, fixed by GHSA-c5j5-hcg8-fwqh — `AutoSE.Providers.Config.configured_endpoint_kept`,
+    `explicit_address_not_probed`."""
+    # The configured endpoint is asked what it serves; here it does not answer.
+    monkeypatch.setattr(session_module, "_enumerate", lambda settings: None)
     local = DetectedRuntime(provider="ollama", base_url="http://localhost:11434/v1",
                             reachable=True, models=(ModelInfo(name="qwen3:8b"),))
     probed = []

@@ -3,7 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-10-17
 - **Decision owners:** AutoSE maintainers
-- **Scope:** new `src/logic/credentials.py`, `src/logic/user_config.py`, `src/logic/connections.py` and `src/logic/inference/ollama_cloud.py`; `Provider.requires_api_key` and `Provider.api_key_env` in `src/logic/inference/registry.py`; key and base-URL resolution in `src/logic/config.py`; `Session.select_model(…, provider=, base_url=)`, `Session.use_provider` and `setup_for_provider` in `src/logic/session.py`; the dashboard's `GET/POST /api/providers` and the extended `POST /api/model`. **Refines DR-006, DR-015 and DR-035; inherits DR-029's local-trust rules.** Supersedes none.
+- **Scope:** new `src/logic/credentials.py`, `src/logic/user_config.py`, `src/logic/connections.py` and `src/logic/inference/ollama_cloud.py`; `Provider.requires_api_key` and `Provider.api_key_env` in `src/logic/inference/registry.py`; key and base-URL resolution in `src/logic/config.py`; `Session.select_model(…, provider=, base_url=)`, `Session.use_provider` and `setup_for_provider` in `src/logic/session.py`; the dashboard's `GET/POST /api/providers` and the extended `POST /api/model`. **Refines DR-006, DR-015 and DR-035; inherits DR-029's local-trust rules.** Supersedes none. Amended for `AUTOSE_PROVIDER` without an address (GHSA-c5j5-hcg8-fwqh).
 
 ## Context
 
@@ -134,6 +134,8 @@ rather than inheriting the local Ollama default.
   session, and `models` lists its current provider's models.
 
 **Amended (2026-12-12, #60):** Since DR-059 the default is saved by editing the keys in place, which keeps comments. The sentence above now says so; before, it said the `safe_load`/`safe_dump` round trip lost them (Discussion #140).
+
+**Amended (2026-12-12, GHSA-c5j5-hcg8-fwqh):** the conventional address was decided from the configuration file's provider before `AUTOSE_PROVIDER` replaced it, so `AUTOSE_PROVIDER=ollama-cloud` alone kept the local Ollama address and the stored Ollama Cloud key went to `localhost:11434`. Now `AUTOSE_PROVIDER` naming a provider, with no address from the file or `AUTOSE_BASE_URL`, gets that provider's conventional address too.
 
 ## Consequences
 

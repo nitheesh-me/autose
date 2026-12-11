@@ -37,6 +37,7 @@ def floorSources : List (String × String) :=
    ("logic.diagnostics.diagnose", "config.tuning.context.usable_floor()"),
    ("logic.session.Session._require_usable_context", "self.context_floor"),
    ("logic.session.SessionSetup.with_model", "self.config.tuning.context.usable_floor()"),
+   ("logic.session._setup_on_named_endpoint", "config.tuning.context.usable_floor()"),
    ("logic.session.setup_for_provider", "config.tuning.context.usable_floor()"),
    ("logic.session.setup_from_config", "config.tuning.context.usable_floor()"),
    ("logic.session.setup_from_config", "config.tuning.context.usable_floor()")]

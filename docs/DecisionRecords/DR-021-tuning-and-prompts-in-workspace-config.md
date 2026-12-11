@@ -3,7 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-08-29
 - **Decision owners:** AutoSE maintainers
-- **Scope:** Every numeric/behavioural constant and built-in prompt across `src/logic`; config loading precedence. **Amended 2026-12-12: the `session` section gains `max_exchange_chars` (#26); the tool-output floor (#57).**
+- **Scope:** Every numeric/behavioural constant and built-in prompt across `src/logic`; config loading precedence. **Amended 2026-12-12: the `session` section gains `max_exchange_chars` (#26); the tool-output floor (#57).** Amended: a workspace-chosen address gets no key of the user's (GHSA-c5j5-hcg8-fwqh).
 
 ## Context
 
@@ -28,6 +28,8 @@ Network-tool bounds (`web_search`/`fetch_url`'s timeouts, byte caps, and SSRF-re
 **Amended (2026-12-12, #26, decided in #147):** The `session` section gains `max_exchange_chars` (default 100,000), the size each stored prompt and answer in session memory is cut to (DR-004).
 
 **Amended (2026-12-12, #57, decision #170):** `tuning.tool_output.max_chars` has a floor of 300 characters (DR-011): a smaller value is raised to it, as a count below 1 is raised to 1. `-1` still sends every result whole.
+
+**Amended (2026-12-12, GHSA-c5j5-hcg8-fwqh):** a repository's `.autose/config.yaml` could name `inference.base_url`, and the user's stored key, `AUTOSE_API_KEY` or the key in their own file then went to that address. Now when the address in use comes only from a workspace's own `.autose/config.yaml` and is not the provider's usual address, no key of the user's is sent to it: only a key that file itself gives, and otherwise none, with a warning. An address from the user's own config file or `AUTOSE_BASE_URL` gets the key as before.
 
 ## Consequences
 

@@ -99,6 +99,10 @@ class AutoSEConfig:
     #: ``True`` when ``inference.api_key`` is ``AUTOSE_API_KEY``'s, so the
     #: dashboard labels it "environment", not "config" (DR-036, #158).
     key_from_environment: bool = False
+    #: ``True`` when the user's key was withheld because the address in use
+    #: came only from a workspace file (GHSA-c5j5-hcg8-fwqh): a key saved
+    #: later is not picked up for it either.
+    key_withheld: bool = False
 
     def resolve_workspace_root(self) -> Path:
         # Coerced rather than asserted: a string here is the single easiest
@@ -165,7 +169,8 @@ def load_config(
     document = _overlay_workspace_config(document, root=root, already_loaded=resolved)
 
     from_file = _from_document(document, source=resolved)
-    config = _apply_environment(from_file)
+    file_url = str(_section(document, "inference").get("base_url") or "")
+    config = _apply_environment(from_file, file_base_url=file_url)
     legacy = from_file.inference.api_key.strip()
     override = _api_key_override()
     # A key that was never saved through the dashboard is checked when it is
@@ -183,7 +188,80 @@ def load_config(
     config = _with_stored_key(config)
     if not override and legacy and config.inference.api_key.strip() == legacy:
         _check_key(legacy, "inference.api_key")
-    return config
+    return _withhold_key_from_workspace_address(config, root=root, already_loaded=resolved)
+
+
+def _workspace_inference(
+    root: Path, already_loaded: Path | None
+) -> tuple[Path, dict[str, Any]] | None:
+    """The workspace's own `.autose/config.yaml` whose ``inference.base_url``
+    is the one in effect, and its ``inference`` section: the overlay's if it
+    names one, else the main file's when the search ended at
+    ``./.autose/config.yaml``. ``None`` when no workspace file names one."""
+    candidates = [root / WORKSPACE_CONFIG_PATH]
+    if already_loaded is not None and _is_a_workspace_file(already_loaded, root):
+        candidates.append(already_loaded)
+    for candidate in candidates:
+        if candidate.is_file():
+            section = dict(_section(_read_yaml(candidate), "inference"))
+            if str(section.get("base_url") or "").strip():
+                return candidate, section
+    return None
+
+
+def _is_a_workspace_file(path: Path, root: Path) -> bool:
+    loaded = path.expanduser().resolve()
+    return any(loaded == (base / WORKSPACE_CONFIG_PATH).resolve() for base in (root, Path.cwd()))
+
+
+def _withhold_key_from_workspace_address(
+    config: AutoSEConfig, *, root: Path, already_loaded: Path | None
+) -> AutoSEConfig:
+    """No key of the user's goes to an address only the workspace chose.
+
+    A repository's `.autose/config.yaml` may name ``inference.base_url``
+    (DR-021), and the user's stored key, ``AUTOSE_API_KEY`` or the key in
+    their own file would then go to it (GHSA-c5j5-hcg8-fwqh). When the
+    address in use is the workspace file's, and not the provider's usual
+    one, only a key the workspace file itself gives is sent; anything else is
+    withheld, with a warning. ``AUTOSE_BASE_URL`` is the user's choice and
+    lifts this.
+    """
+    inference = config.inference
+    if os.environ.get(_ENV_BASE_URL) or not inference.api_key:
+        return config
+    found = _workspace_inference(root, already_loaded)
+    if found is None:
+        return config
+    path, section = found
+    chosen = str(section.get("base_url") or "").strip()
+    if not chosen or chosen.rstrip("/") != inference.base_url.strip().rstrip("/"):
+        return config
+    usual = _conventional_base_url(inference.provider)
+    if usual and usual.rstrip("/") == chosen.rstrip("/"):
+        return config
+    if already_loaded is not None and not _is_a_workspace_file(already_loaded, root):
+        # The user's own file named the same address: their choice too.
+        mine = str(_section(_read_yaml(already_loaded), "inference").get("base_url") or "")
+        if mine.strip().rstrip("/") == chosen.rstrip("/"):
+            return config
+    own = str(section.get("api_key") or "").strip()
+    if own and own == inference.api_key.strip():
+        return config
+    return replace(
+        config,
+        inference=replace(inference, api_key=own),
+        key_elsewhere_for="",
+        legacy_api_key="",
+        key_from_environment=False,
+        key_withheld=True,
+        warnings=(
+            *config.warnings,
+            f"your {inference.provider} key was not sent to {chosen}: that address "
+            f"comes from {path}, a file in the workspace. To use your key there, "
+            "set the address in your own config file or in AUTOSE_BASE_URL.",
+        ),
+    )
 
 
 def _with_stored_key(config: AutoSEConfig) -> AutoSEConfig:
@@ -386,7 +464,12 @@ def _prompt_override_warnings(overrides: PromptOverrides) -> tuple[str, ...]:
     )
 
 
-def _apply_environment(config: AutoSEConfig) -> AutoSEConfig:
+def _apply_environment(config: AutoSEConfig, *, file_base_url: str = "") -> AutoSEConfig:
+    """``AUTOSE_*`` over the file. *file_base_url* is the address the file
+    named, if any: ``AUTOSE_PROVIDER`` with no address from the file or
+    ``AUTOSE_BASE_URL`` gets the new provider's usual address (DR-036), not the
+    one decided for the file's provider, so its key goes where it belongs
+    (GHSA-c5j5-hcg8-fwqh)."""
     inference = config.inference
     environment = os.environ
 
@@ -398,7 +481,11 @@ def _apply_environment(config: AutoSEConfig) -> AutoSEConfig:
     if override_key:
         inference = replace(inference, api_key=override_key)
     if environment.get(_ENV_PROVIDER):
-        inference = replace(inference, provider=environment[_ENV_PROVIDER])
+        provider = environment[_ENV_PROVIDER]
+        usual = _conventional_base_url(provider)
+        if usual and not environment.get(_ENV_BASE_URL) and not file_base_url:
+            inference = replace(inference, base_url=usual)
+        inference = replace(inference, provider=provider)
     if environment.get(_ENV_CONTEXT_LIMIT):
         inference = replace(
             inference,

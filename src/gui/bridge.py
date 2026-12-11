@@ -1976,6 +1976,9 @@ class SessionBridge:
                 default.provider,
                 default.api_key,
                 elsewhere=key_from_elsewhere(self._config, default.provider),
+                pinned=self._config.key_withheld
+                and default.provider == self._config.inference.provider
+                and default.base_url == self._config.inference.base_url,
             )
         else:
             try:

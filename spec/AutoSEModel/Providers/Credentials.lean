@@ -291,11 +291,9 @@ def defaultBaseUrl : String := "http://localhost:11434/v1"
 
 def conventional (name : String) : String := (lookup name).elim "" (·.defaultUrl)
 
-/-- `_from_document` then `_apply_environment`, for provider and address: the address is fixed
-from the *file's* provider before `AUTOSE_PROVIDER` replaces the provider. Empty strings are
-absent (the code uses `or` and `environ.get(...)` truthiness). -/
-@[py_mirror "logic.config._conventional_base_url" "logic.config.load_config"]
-def startupAddress (fileProvider fileUrl envProvider envUrl : String) : String × String :=
+/-- Before GHSA-c5j5-hcg8-fwqh: the address was fixed from the *file's* provider before
+`AUTOSE_PROVIDER` replaced the provider. Empty strings are absent. Kept untagged. -/
+def startupAddressBefore (fileProvider fileUrl envProvider envUrl : String) : String × String :=
   let provider := if fileProvider ≠ "" then fileProvider else defaultProvider
   let url := if fileUrl ≠ "" then fileUrl
     else if conventional provider ≠ "" then conventional provider else defaultBaseUrl
@@ -303,17 +301,40 @@ def startupAddress (fileProvider fileUrl envProvider envUrl : String) : String �
   let provider := if envProvider ≠ "" then envProvider else provider
   (provider, url)
 
-/-- `AUTOSE_PROVIDER=ollama-cloud` alone leaves the local Ollama address: the provider is
-named, its conventional address is not used, and its stored key goes to `localhost:11434`. -/
-@[dr_refutes "DR-036.c15" "GHSA-c5j5-hcg8-fwqh"]
-theorem env_provider_keeps_local_address :
-    startupAddress "" "" "ollama-cloud" "" = ("ollama-cloud", "http://localhost:11434/v1") ∧
+/-- `_from_document` then `_apply_environment(…, file_base_url=…)`, for provider and address:
+`AUTOSE_PROVIDER` with no address from the file or `AUTOSE_BASE_URL` gets its own usual
+address, when it has one. -/
+@[py_mirror "logic.config._conventional_base_url" "logic.config.load_config"]
+def startupAddress (fileProvider fileUrl envProvider envUrl : String) : String × String :=
+  let (provider, url) := startupAddressBefore fileProvider fileUrl envProvider envUrl
+  if envProvider ≠ "" ∧ envUrl = "" ∧ fileUrl = "" ∧ conventional envProvider ≠ "" then
+    (provider, conventional envProvider)
+  else (provider, url)
+
+/-- Before the fix (refuted DR-036.c15): `AUTOSE_PROVIDER=ollama-cloud` alone left the local
+Ollama address, and the stored Ollama Cloud key went to `localhost:11434`. -/
+theorem env_provider_keeps_local_address_before :
+    startupAddressBefore "" "" "ollama-cloud" "" = ("ollama-cloud", "http://localhost:11434/v1") ∧
     conventional "ollama-cloud" = "https://ollama.com" := by decide +kernel
+
+/-- **DR-036.c15** ("Configuration naming a provider without a base URL now gets that provider's
+conventional address"), for `AUTOSE_PROVIDER` too: named with no address anywhere, a provider
+that has a usual address gets it. -/
+@[dr_claim "DR-036.c15"]
+theorem env_provider_gets_its_address (fp e : String) (he : e ≠ "") (hc : conventional e ≠ "") :
+    startupAddress fp "" e "" = (e, conventional e) := by
+  simp [startupAddress, startupAddressBefore, he, hc]
+
+/-- **DR-036.c18**: the same, stated for the amendment. -/
+@[dr_claim "DR-036.c18"]
+theorem env_provider_named_alone_gets_its_address (fp e : String) (he : e ≠ "")
+    (hc : conventional e ≠ "") : (startupAddress fp "" e "").2 = conventional e := by
+  rw [env_provider_gets_its_address fp e he hc]
 
 /-- In the file it holds: `provider: X` alone gets X's address. -/
 theorem file_provider_gets_address (p : String) (h : conventional p ≠ "") (hp : p ≠ "") :
     startupAddress p "" "" "" = (p, conventional p) := by
-  simp [startupAddress, h, hp]
+  simp [startupAddress, startupAddressBefore, h, hp]
 
 /-! ## Ollama Cloud's budget (DR-036.c7) -/
 

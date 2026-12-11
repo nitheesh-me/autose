@@ -66,3 +66,11 @@ kind = "liveness"
 scope = "model"
 reason = ""
 python = ["logic.inference.discovery.probe_runtime", "logic.inference.discovery.discover_local_runtimes"]
+
+[[claim]]
+id = "DR-015.c9"
+quote = "Now configuration that names a provider or an address of its own is not probed: that endpoint is asked what it serves and its first model is used, or, if it lists none, the session starts with no model and a warning naming the endpoint."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.session.setup_from_config", "logic.session._names_an_endpoint", "logic.session._setup_on_named_endpoint"]
