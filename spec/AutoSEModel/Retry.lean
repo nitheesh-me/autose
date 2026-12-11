@@ -90,8 +90,9 @@ theorem openai_tpm_413_was_overflow :
   decide
 
 /-- DR-079 (amended for #43): "A 413 whose body's `code` or `type` is `rate_limit_exceeded` is a
-per-minute limit, not a context overflow". On both clients, whatever else the body holds (Ollama's
-tool-call parse errors aside, which come first at any status). -/
+per-minute limit, not a context overflow (in Ollama's client, a tool-call parse error is still read
+first, at any status, as DR-039 says)". On the OpenAI-compatible client whatever else the body
+holds; on Ollama's, unless the body names a tool-call parse error. -/
 @[dr_claim "DR-079.c10"]
 theorem tpm_413_is_per_minute (body : List String) (h : body.contains "rate_limit_exceeded") :
     classifyOpenAI 413 body = .perMinuteLimit ∧
@@ -101,15 +102,24 @@ theorem tpm_413_is_per_minute (body : List String) (h : body.contains "rate_limi
   refine ⟨by simp [classifyOpenAI, contextCodes, perMinute, hm], fun ht => ?_⟩
   simp [classifyOllama, ht, perMinute, hm]
 
-/-- DR-079 (amended for #43): an error Ollama sends inside a stream whose text holds "rate limit"
-"is retried like a 429" (`.rateLimited`), never read as an overflow. One without it, such as
-"context length exceeded", is read as before (`in_stream_otherwise_unchanged`). -/
-@[dr_claim "DR-079.c11"]
+/-- An error Ollama sends inside a stream whose text holds "rate limit" is classified
+`.rateLimited` (the stream's fallback that retries it, DR-079.c11, is not modelled: Ollama's
+NDJSON stream is outside the network model), unless it names a tool-call parse error. One without
+it, such as "context length exceeded", is read as before (`in_stream_otherwise_unchanged`). -/
 theorem in_stream_rate_limit_retried (body : List String) (h : body.contains "rate limit")
     (ht : contains body ["xml syntax error", "tool call", "parsing tool", "parse tool"] = false) :
     classifyInStream body = .rateLimited := by
   have hm : "rate limit" ∈ body := by simpa using h
   simp [classifyInStream, ht, hm]
+
+/-- DR-079 (amended for #43): an in-stream error whose text holds "rate limit": "Such an error is
+never read as a context overflow." Whatever else it holds: it is `.rateLimited`, or, if it names a
+tool-call parse error, `.malformedToolCall`. -/
+@[dr_claim "DR-079.c12"]
+theorem in_stream_rate_limit_never_overflow (body : List String) (h : body.contains "rate limit") :
+    classifyInStream body ≠ .contextOverflow := by
+  have hm : "rate limit" ∈ body := by simpa using h
+  unfold classifyInStream; split <;> simp_all
 
 /-- The rule for the in-stream text leaves every body without "rate limit" as it was. -/
 theorem in_stream_otherwise_unchanged (body : List String) (h : body.contains "rate limit" = false) :

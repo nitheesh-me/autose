@@ -77,7 +77,7 @@ python = []
 
 [[claim]]
 id = "DR-079.c10"
-quote = "A 413 whose body's `code` or `type` is `rate_limit_exceeded` is a per-minute limit, not a context overflow"
+quote = "A 413 whose body's `code` or `type` is `rate_limit_exceeded` is a per-minute limit, not a context overflow (in Ollama's client, a tool-call parse error is still read first, at any status, as DR-039 says)"
 kind = "safety"
 scope = "model"
 reason = ""
@@ -87,6 +87,14 @@ python = ["logic.inference.openai_compatible._raise_for_per_minute_limit", "logi
 id = "DR-079.c11"
 quote = "An error Ollama sends inside a stream whose text holds \"rate limit\" is retried like a 429"
 kind = "liveness"
+scope = "out-of-scope"
+reason = "The fallback is in Ollama's NDJSON stream, which is not in the model (as for DR-079.c9); tests/test_rate_limits.py::test_ollama_s_in_stream_rate_limit_is_retried_like_a_429 checks it. The classification is DR-079.c12."
+python = []
+
+[[claim]]
+id = "DR-079.c12"
+quote = "Such an error is never read as a context overflow."
+kind = "safety"
 scope = "model"
 reason = ""
-python = ["logic.inference.ollama_chat._NativeAccumulator.absorb", "logic.inference.ollama_chat._raise_for_error_text", "logic.inference.ollama_chat.OllamaChatModel.stream"]
+python = ["logic.inference.ollama_chat._NativeAccumulator.absorb", "logic.inference.ollama_chat._raise_for_error_text"]

@@ -17,6 +17,7 @@ import pytest
 
 from logic.errors import (
     InferenceError,
+    MalformedToolCallError,
     ProviderContextLengthError,
     ProviderRateLimitError,
 )
@@ -149,3 +150,19 @@ def test_any_other_in_stream_error_still_ends_the_run(monkeypatch):
     with pytest.raises(InferenceError) as excinfo:
         list(_ollama().stream([{"role": "user", "content": "x"}]))
     assert not isinstance(excinfo.value, ProviderContextLengthError)
+
+
+@pytest.mark.parametrize("streaming", [True, False])
+@pytest.mark.parametrize("client", [_openai, _ollama])
+def test_a_413_body_too_deep_to_parse_is_still_an_autose_error(monkeypatch, client, streaming):
+    """`json.loads` raises `RecursionError` on deep nesting: the body is then read as text."""
+    _serve(monkeypatch, [_http_error(413, "[" * 100_000)])
+    with pytest.raises(InferenceError):
+        _run(client(), streaming)
+
+
+def test_ollama_still_reads_a_tool_call_parse_error_first_under_413():
+    """DR-039: a tool call Ollama could not parse is recognised at any status, 413 included."""
+    body = json.dumps({"error": {"code": "rate_limit_exceeded", "message": "error parsing tool call"}})
+    with pytest.raises(MalformedToolCallError):
+        OllamaChatModel._raise_for_http_error(_http_error(413, body))

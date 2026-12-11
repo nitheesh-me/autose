@@ -137,7 +137,7 @@ def _error_fields(body: str) -> tuple[str, str, str]:
     """
     try:
         decoded = json.loads(body)
-    except (json.JSONDecodeError, ValueError):
+    except Exception:  # noqa: BLE001 - best-effort: a body nested too deep raises RecursionError
         return "", "", ""
     if not isinstance(decoded, dict):
         return "", "", ""
