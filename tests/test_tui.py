@@ -559,6 +559,62 @@ def test_a_completed_tool_is_reported_with_its_size():
     assert "1,234" in console.file.getvalue()
 
 
+def test_a_dropped_history_exchange_is_said_in_the_terminal():
+    """DR-004.c4 (#27): the warning line a failed history summary leaves."""
+    console = _console()
+    indicator = ActivityIndicator(console)
+    message = (
+        "Could not summarise older history (HTTP 500); dropped 1 exchange "
+        "from this session's memory."
+    )
+    indicator.emit(Event("history_dropped", message, {"exchanges": 1, "error": "HTTP 500"}))
+    # Held until the app has shown the answer.
+    assert message not in " ".join(console.file.getvalue().split())
+    indicator.flush_notes()
+    assert message in " ".join(console.file.getvalue().split())
+
+
+def test_a_dropped_exchange_shows_under_a_streamed_answer(tmp_path):
+    """The event comes after the answer's last token; the warning waits for the answer's line to
+    end, and sits right under it, with the run's totals after it as usual."""
+    from logic.errors import InferenceError
+    from logic.tuning import SessionTuning, Tuning
+    from tui.app import App
+
+    script = [answer("First."), answer("Second."), InferenceError("inference backend returned HTTP 500")]
+    register_provider(
+        Provider(
+            name="test-tui-27",
+            chat_model=lambda settings: ScriptedChatModel(script),
+            catalog=lambda settings: SimpleNamespace(list_models=lambda: (_MODEL,)),
+            is_local=True,
+        ),
+        replace=True,
+    )
+    console = _console()
+    activity = ActivityIndicator(console)
+    session = Session(
+        inference=InferenceSettings(
+            base_url="http://test/v1", model=_MODEL.name, provider="test-tui-27"
+        ),
+        workspace=Workspace.at(tmp_path),
+        model_info=_MODEL,
+        auto_classify=False,
+        default_tier=SPARK,
+        events=activity,
+        tuning=Tuning(session=SessionTuning(max_history_exchanges=1)),
+    )
+    app = App(session, console=console, approval_gate=TerminalApprovalGate(console),
+              activity=activity)
+    app._turn("one")
+    app._turn("two")
+    lines = [line.rstrip() for line in console.file.getvalue().splitlines()]
+    answer_at = lines.index("Second.")
+    # Right under the answer: no line left open, no blank line between.
+    assert lines[answer_at + 1].lstrip().startswith("! Could not summarise older history")
+    assert "dropped 1 exchange from" in " ".join(lines[answer_at + 1 : answer_at + 3])
+
+
 def test_a_preserved_oversized_result_shows_its_recovery_path():
     console = _console()
     indicator = ActivityIndicator(console)
@@ -1781,3 +1837,48 @@ def test_a_reply_discarded_before_any_text_does_not_repeat_the_kept_answer(tmp_p
     assert shown.count("Let me look at VERSION first.") == 1
     if ending == "stopped":
         assert "Stopped at your request — what is above is as far as it got." in shown
+
+
+def test_an_abort_in_the_history_summary_says_the_turn_was_kept(tmp_path):
+    """#129: a second ctrl-c that lands in the history summary request comes after the turn was
+    recorded, so the terminal says /undo can reach it; an abort before that still says not."""
+    from logic.tuning import SessionTuning, Tuning
+    from tui.app import App
+
+    script = [answer("First."), answer("Second."), KeyboardInterrupt(), KeyboardInterrupt()]
+    register_provider(
+        Provider(
+            name="test-tui-129",
+            chat_model=lambda settings: ScriptedChatModel(script),
+            catalog=lambda settings: SimpleNamespace(list_models=lambda: (_MODEL,)),
+            is_local=True,
+        ),
+        replace=True,
+    )
+    console = _console()
+    activity = ActivityIndicator(console)
+    session = Session(
+        inference=InferenceSettings(
+            base_url="http://test/v1", model=_MODEL.name, provider="test-tui-129"
+        ),
+        workspace=Workspace.at(tmp_path),
+        model_info=_MODEL,
+        auto_classify=False,
+        default_tier=SPARK,
+        events=activity,
+        tuning=Tuning(session=SessionTuning(max_history_exchanges=1)),
+    )
+    app = App(session, console=console, approval_gate=TerminalApprovalGate(console),
+              activity=activity)
+    app._turn("one")
+    app._turn("two")  # its answer streams, then the summary of "one" is interrupted
+    assert len(session.history) == 2
+    said = console.file.getvalue()
+    assert "this turn was kept, so /undo can revert what it changed" in said
+    assert "Could not summarise older history (interrupted); dropped 1 exchange" in " ".join(
+        line.strip() for line in said.splitlines()
+    )
+    assert "not recorded" not in said
+    app._turn("three")  # interrupted in its own model call, before it is recorded
+    assert len(session.history) == 2
+    assert "this turn was not recorded" in console.file.getvalue()

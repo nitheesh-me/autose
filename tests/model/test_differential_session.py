@@ -262,6 +262,15 @@ def test_safe_id(model, s):
     assert model("session_safe_id", s=s) == _safe_id(s)
 
 
+@mirrors("tui.app.abort_note")
+@pytest.mark.parametrize("kept", [False, True])
+def test_abort_note(model, kept):
+    """DR-024.c17 (#129): the terminal's line after a second ctrl-c."""
+    from tui.app import abort_note
+
+    assert model("session_abort_note", kept=kept) == abort_note(kept)
+
+
 def _trace(steps: int, rounds: int, ledger: int, stages: int) -> RunTrace:
     return RunTrace(
         stage_times=tuple({"stage": "plan", "start": 1.0, "end": 2.0} for _ in range(stages)),
