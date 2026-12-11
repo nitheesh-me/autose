@@ -18,7 +18,7 @@ from unittest import mock
 import pytest
 
 hypothesis = pytest.importorskip("hypothesis")
-from hypothesis import HealthCheck, given, settings  # noqa: E402
+from hypothesis import HealthCheck, example, given, settings  # noqa: E402
 from hypothesis import strategies as st  # noqa: E402
 
 from logic.common import agent as agent_module  # noqa: E402
@@ -155,16 +155,27 @@ def test_effective_limit(model, tmp_path, limit, asked):
 # -- DR-085.5: what counts as a changed file -------------------------------------
 
 
+#: A large file's content in `test_recorded`: past the 2 MiB snapshot cap, so before #162
+#: `_file_digest` could not tell it; `big2` differs from `big` only in its last byte.
+_BIG = {"big": b"a" * (3 * 1024 * 1024), "big2": b"a" * (3 * 1024 * 1024 - 1) + b"b"}
+
+
 @mirrors("logic.common.changes.track_changes")
 @mirrors("logic.common.changes._file_digest")
 @SETTINGS
 @given(result=st.sampled_from(["Wrote 1 line(s) to a.py", "Error: file not found: a.py",
                                "Edited 1 block(s) in a.py", "Error:", "error: x", ""]),
-       before=st.sampled_from([None, "a", "b", "dir"]), after=st.sampled_from(["a", "b"]))
+       before=st.sampled_from([None, "a", "b", "dir", "big", "big2"]),
+       after=st.sampled_from(["a", "b", "big", "big2"]))
+@example(result="Wrote 1 line(s) to a.py", before="big", after="big")
 def test_recorded(model, tmp_path, result, before, after):
     """`before`: what a.py holds before the call (`None` absent, `dir` a directory, which
-    cannot be read); the handler then writes `after`, unless a.py is a directory."""
+    cannot be read, `big`/`big2` 3 MiB); the handler then writes `after`, unless a.py is a
+    directory."""
     import shutil
+
+    def content(name):
+        return _BIG.get(name, name.encode())
 
     target = tmp_path / "a.py"
     if target.is_dir():
@@ -173,11 +184,11 @@ def test_recorded(model, tmp_path, result, before, after):
     if before == "dir":
         target.mkdir()
     elif before is not None:
-        target.write_text(before)
+        target.write_bytes(content(before))
 
     def handler(path="", **k):
         if before != "dir":
-            target.write_text(after)
+            target.write_bytes(content(after))
         return result
 
     seen: list[str] = []
@@ -186,9 +197,16 @@ def test_recorded(model, tmp_path, result, before, after):
     agent.instrument("write_file", lambda _: handler)
     track_changes(agent, None, on_change=seen.append)
     agent._tools["write_file"].fn(path="a.py", content="x")
-    digest = {None: "absent", "dir": None}.get(before, before)
-    lean = model("slips_recorded", result=result, before=digest,
-                 after=None if before == "dir" else after)
+
+    def state(name):
+        if name == "dir":
+            return None
+        if name is None:
+            return "absent"
+        return {"x": name, "big": name in _BIG}
+
+    lean = model("slips_recorded", result=result, before=state(before),
+                 after=state("dir" if before == "dir" else after))
     assert lean == bool(seen)
 
 

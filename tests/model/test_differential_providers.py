@@ -54,6 +54,7 @@ from logic.errors import (
     InferenceError,
     InferenceTimeoutError,
     ProviderContextLengthError,
+    ProviderRateLimitError,
 )
 from logic.inference import discovery as discovery_module
 from logic.inference import openai_compatible as oc
@@ -753,7 +754,8 @@ def test_providers_fact_tables(model):
     fields += ["default." + k.value for k in returned.keys]  # type: ignore[union-attr]
     assert fields == [name for name, _ in tables["payload_fields"]]
     origins = dict(tables["payload_fields"])
-    assert {k for k, o in origins.items() if o != "not_key"} == {"has_key", "masked_key", "key_source"}
+    assert {k for k, o in origins.items() if o != "not_key"} == {
+        "has_key", "masked_key", "key_source", "saved_key"}
     assert [f.name for f in dataclasses.fields(KeyView)] == tables["key_view_fields"]
     assert [f.name for f in dataclasses.fields(Connection) if f.type in ("str", str)
             and "key" in f.name] == []
@@ -842,8 +844,11 @@ def test_providers_classify_os(model, e, wrapped, reached):
     }
 
 
-HINTS = st.lists(st.sampled_from(["context", "token", "exceed", "rate limit", "nope"]),
-                 max_size=2)
+#: "rate_limit_exceeded" stands for a JSON body whose `code` is `rate_limit_exceeded` (#43); its
+#: text holds "exceed" too, so the hints say so.
+HINTS = st.lists(st.sampled_from(["context", "token", "exceed", "rate limit", "nope",
+                                  "rate_limit_exceeded"]), max_size=2, unique=True).map(
+    lambda h: h + (["exceed"] if "rate_limit_exceeded" in h and "exceed" not in h else []))
 #: An `http.client.HTTPException` that is not an `OSError`: a body cut short (`IncompleteRead`,
 #: `dropped`) or another, such as `BadStatusLine`, with its text.
 PROTOCOL = st.builds(lambda d, m: {"kind": "protocol", "dropped": d, "msg": m},
@@ -891,7 +896,10 @@ class _Response:
 
 def _failure_exc(f: dict) -> BaseException:
     if f["kind"] == "http":
-        body = (" ".join(f["hints"]) or "error").encode()
+        words = " ".join(h for h in f["hints"] if h != "rate_limit_exceeded") or "error"
+        if "rate_limit_exceeded" in f["hints"]:
+            words = json.dumps({"error": {"code": "rate_limit_exceeded", "message": words}})
+        body = words.encode()
         return urllib.error.HTTPError("http://x", f["code"], "", {}, io.BytesIO(body))  # type: ignore[arg-type]
     if f["kind"] == "os":
         return build_os(f["e"], f["wrapped"])
@@ -924,6 +932,8 @@ def _ending(call) -> str | None:
         call()
     except ProviderContextLengthError:
         return "overflow"
+    except ProviderRateLimitError:
+        return "per_minute"
     except InferenceTimeoutError:
         return "unreachable"
     except InferenceError:

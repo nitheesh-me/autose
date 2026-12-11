@@ -25,6 +25,7 @@ from ..errors import (
     InferenceTimeoutError,
     MalformedToolCallError,
     ProviderContextLengthError,
+    ProviderRateLimitError,
 )
 from .settings import InferenceSettings
 from .types import CompletionResult, StreamChunk, ToolCall, Usage
@@ -122,6 +123,51 @@ def _strip_markers(text: str) -> str:
     """*text* with template markers removed, as one whole reasoning field (#24)."""
     markers = _ControlTokenFilter()
     return markers.feed(text) + markers.flush()
+
+
+#: The error code (or type) a provider gives a request over its rate limit.
+_RATE_LIMIT_CODE = "rate_limit_exceeded"
+
+
+def _error_fields(body: str) -> tuple[str, str, str]:
+    """The ``code``, ``type`` and ``message`` of a JSON error body, else empty.
+
+    Both shapes in use are read: ``{"error": {"code": …}}`` (OpenAI, Groq) and
+    the same fields at the top level.
+    """
+    try:
+        decoded = json.loads(body)
+    except Exception:  # noqa: BLE001 - best-effort: a body nested too deep raises RecursionError
+        return "", "", ""
+    if not isinstance(decoded, dict):
+        return "", "", ""
+    error = decoded.get("error")
+    fields = error if isinstance(error, dict) else decoded
+    return tuple(  # type: ignore[return-value]
+        str(fields.get(name) or "") for name in ("code", "type", "message")
+    )
+
+
+def _raise_for_per_minute_limit(status: int, body: str) -> None:
+    """Raise :class:`ProviderRateLimitError` for a 413 the provider marks as a rate limit.
+
+    Groq refuses a request larger than its tokens-per-minute budget with 413,
+    a refusal status, and a body whose ``code`` is ``rate_limit_exceeded``.
+    The field is the provider's own word for the error, not its prose, so it
+    is read before the context hints (DR-079, #43). Waiting does not let that
+    request pass, so it is not retried.
+    """
+    if status != 413:
+        return
+    code, kind, message = _error_fields(body)
+    if _RATE_LIMIT_CODE not in (code, kind):
+        return
+    raise ProviderRateLimitError(
+        "the provider refused the request as larger than its per-minute token limit "
+        "(HTTP 413). Send less (a narrower request, or a smaller context window), "
+        "or raise the limit with the provider."
+        + (f" The provider said: {message}" if message else "")
+    )
 
 
 def _reasoning_of(payload: dict) -> str:
@@ -506,6 +552,7 @@ class OpenAICompatibleChatModel:
             body = exc.read().decode("utf-8", errors="replace")
         except Exception:  # noqa: BLE001 - body is best-effort diagnostics
             body = ""
+        _raise_for_per_minute_limit(exc.code, body)
         lowered = body.lower()
         if any(hint in lowered for hint in _CONTEXT_ERROR_HINTS):
             raise ProviderContextLengthError(body or f"HTTP {exc.code}") from exc
