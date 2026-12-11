@@ -212,7 +212,7 @@ though a run in it goes ahead. The panel now passes the floor (0) and starts the
 `lowest`; such a window is noted "below AutoSE's default minimum — the floor is off, so a run goes
 ahead" (c17, `floor_off_choices`).
 
-## Context-7: the floor among the window choices is noted "more room for long runs"
+## Context-7: the floor among the window choices is noted "more room for long runs", #197
 
 Found while reviewing #194 (#180's follow-up). No Lean witness: the notes' words are not modelled.
 
@@ -231,7 +231,7 @@ Found while reviewing #194 (#180's follow-up). No Lean witness: the notes' words
 - **Fix** note a choice equal to `min_usable` as AutoSE's minimum, whatever its size, before the
   comparisons with `comfortable`.
 
-## Context-8: the suggested window is not among the choices
+## Context-8: the suggested window is not among the choices, #198
 
 Found while reviewing #194. No Lean witness: `window_choices`'s offered set is modelled
 (DR-035.c11), but no claim ties it to the suggestion.
