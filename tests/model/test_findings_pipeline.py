@@ -283,26 +283,38 @@ def _two_unchecked_validate_passes(tmp_path):
             [p for p in firsts if p.startswith("You are the EXECUTE stage")])
 
 
-@seen_in_a_run(12)
 def test_a_second_unchecked_pass_keeps_the_first_pass_s_defect(tmp_path):
-    """DR-068.c6 (#7) one step on: the re-check also checked nothing, so Execute runs again.
-    The defect the first pass named, which nothing confirmed or ruled out, should reach it."""
+    """DR-068.c6 (#7) one step on, fixed by nitheesh-me/autose#159 — no Lean theorem (the runner
+    model carries no feedback text).
+
+    The re-check also checked nothing, so Execute runs again. The defect the first pass named,
+    which nothing confirmed or ruled out, reaches it as the reason it was sent back, marked as
+    unconfirmed."""
     _, executes = _two_unchecked_validate_passes(tmp_path)
-    assert "returns None on empty input" in executes[1]
+    why = executes[1].split("# Why this was sent back", 1)[1]
+    assert "returns None on empty input" in why
+    assert "Neither pass checked whether that is so." in why
 
 
-@seen_in_a_run(13)
 def test_the_re_check_is_not_told_not_to_run_a_check(tmp_path):
-    """`staged.py`: nothing recorded as an attempt may read, under "Do not repeat these
-    approaches", as an instruction. The re-check's own instruction is recorded."""
+    """`staged.py`'s comment, fixed by nitheesh-me/autose#160 — no Lean theorem (the runner model
+    carries no prompt text).
+
+    Nothing recorded as an attempt may read, under "Do not repeat these approaches", as an
+    instruction. The re-check is recorded as a fact: the pass did not check R2."""
     validates, _ = _two_unchecked_validate_passes(tmp_path)
     earlier = validates[1].split("# Earlier attempts", 1)[-1].split("# Why this was sent back", 1)[0]
     assert "Run a check for each of them first" not in earlier
 
 
-@seen_in_a_run(13)
 def test_the_re_check_is_not_told_the_work_changed(tmp_path):
-    """EARLIER_CHECKS_NOTICE says the work has changed since the earlier checks ran. Before a
-    re-check nothing has run since the pass that wrote them."""
+    """EARLIER_CHECKS_NOTICE, fixed by nitheesh-me/autose#160 — no Lean theorem (the runner model
+    carries no prompt text).
+
+    Before a re-check nothing has run since the pass that wrote the earlier checks, so it is told
+    that no stage has changed the work. The pass after Execute is still told the work changed."""
     validates, _ = _two_unchecked_validate_passes(tmp_path)
     assert "has changed since they ran" not in validates[1]
+    assert "No stage has changed the work since the previous validation pass." in validates[1]
+    assert "Run every one of them again" in validates[1]
+    assert "has changed since they ran" in validates[2]
