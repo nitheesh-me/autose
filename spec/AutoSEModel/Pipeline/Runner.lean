@@ -587,9 +587,9 @@ def failureReasonBefore (s : Str) : Str :=
 
 /-- DR-030 as amended (#130): "Two failures have the same reason when the complaint is the same once
 case is ignored, runs of whitespace count as one space and whitespace at either end is dropped,
-or when both name the same missing section." Both ways: the reason depends only on the folded
-complaint, two complaints naming the same missing section have the same reason whatever else
-they say, and two complaints with the same reason are one or the other. -/
+or when both name the same missing section." The reason depends only on the folded complaint,
+and two complaints naming the same missing section have the same reason whatever else they say.
+(The converse no longer holds since #161; see `quoted_text_does_not_count`.) -/
 @[dr_claim "DR-030.c21"]
 theorem same_reason_when (s t : Str)
     (h : fold s = fold t ∨ ∃ sec, missingSection (fold s) = some sec ∧
