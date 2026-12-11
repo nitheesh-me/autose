@@ -707,9 +707,11 @@ theorem feedLoop_prefix (n : Nat) (buf out : List Char) : out <+: (feedLoop n bu
             rw [List.append_assoc]; exact List.prefix_append _ _
           · exact (List.prefix_append _ _).trans (ih _ _)
 
-/-- DR-016 (amended for #24): "A `<|` whose `>` comes more than 64 characters later is literal
-text, so a whole reply loses no more of it than a stream would." Text that opens with `<|` and
-first closes with `>` at least 64 characters on keeps its `<|`: it is not a marker. -/
+/-- DR-016 (amended for #24): "A `<|` whose `>` comes 64 or more characters later is literal
+text, so prose between it and a far `>` is not swallowed." Text that opens with `<|` and first
+closes with `>` 64 or more characters on keeps its `<|` at the front of what is emitted: it is
+not a marker. (What comes after it is scanned again, and a later `<|` that closes within 64
+characters is still a marker.) -/
 @[dr_claim "DR-016.c11"]
 theorem far_close_is_literal (m rest : List Char) (hm : '>' ∉ m) (hfar : maxHeld ≤ m.length + 2) :
     ['<', '|'] <+: (feed [] ('<' :: '|' :: (m ++ '>' :: rest))).1 := by

@@ -1966,7 +1966,7 @@
       "dr": "DR-016",
       "kind": "safety",
       "status": "proved",
-      "quote": "A `<|` whose `>` comes more than 64 characters later is literal text, so a whole reply loses no more of it than a stream would.",
+      "quote": "A `<|` whose `>` comes 64 or more characters later is literal text, so prose between it and a far `>` is not swallowed.",
       "python": [
         "logic.inference.openai_compatible._ControlTokenFilter.feed",
         "logic.inference.openai_compatible._strip_markers"
