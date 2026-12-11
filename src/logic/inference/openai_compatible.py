@@ -182,6 +182,12 @@ def _reasoning_of(payload: dict) -> str:
 #: is briefly unreachable, plus 429: a rate limit (a hosted free tier's, say)
 #: clears by itself, and giving up on it would end a long run on a blip.
 _TRANSIENT_HTTP_CODES = frozenset({429, 502, 503, 504})
+#: Put on the reasoning channel between a chain of thought a dropped stream cut
+#: off and the re-sent request's own (DR-014, amended; #22).
+_RESENT_REASONING = (
+    "\n\n[the connection dropped part-way; the reasoning above was cut off, "
+    "and the re-sent request's reasoning follows]\n\n"
+)
 #: Seconds to wait before each retry of a transient failure (about 15 minutes
 #: in all), after which the last error is raised as before.
 _TRANSIENT_RETRY_DELAYS = (5, 10, 20, 40, 60, 60, 60, 60, 120, 120, 120, 120, 120)
@@ -345,6 +351,9 @@ class OpenAICompatibleChatModel:
         request = self._build_request(payload)
         accumulator = _StreamAccumulator()
         streamed = False
+        # Whether reasoning was streamed: the re-sent answer's reasoning is
+        # then marked off from the cut-off chain, not run into it (#22).
+        reasoned = False
         try:
             # S310: the URL is the operator's own configured endpoint, not
             # anything a model supplied.
@@ -362,6 +371,7 @@ class OpenAICompatibleChatModel:
                         # Whether answer text reached the screen: reasoning
                         # alone is not "the text above" a re-send marks (#22).
                         streamed = streamed or bool(content)
+                        reasoned = reasoned or bool(reasoning)
                         yield StreamChunk(content=content, reasoning=reasoning)
         except urllib.error.HTTPError as exc:
             # A rate limit or a gateway error is retried with backoff by the
@@ -372,7 +382,8 @@ class OpenAICompatibleChatModel:
             if exc.code not in _TRANSIENT_HTTP_CODES:
                 self._raise_for_http_error(exc)
             yield from self._fall_back_to_complete(
-                messages, streamed, tools, max_output_tokens, reasoning_effort
+                messages, streamed, tools, max_output_tokens, reasoning_effort,
+                reasoned=reasoned,
             )
             return
         # Any other network error: an OSError (URLError, a timeout, a dropped
@@ -390,7 +401,8 @@ class OpenAICompatibleChatModel:
             ):
                 raise InferenceTimeoutError(self._unreachable_message(exc)) from exc
             yield from self._fall_back_to_complete(
-                messages, streamed, tools, max_output_tokens, reasoning_effort
+                messages, streamed, tools, max_output_tokens, reasoning_effort,
+                reasoned=reasoned,
             )
             return
         yield StreamChunk(result=accumulator.finish())
@@ -402,6 +414,8 @@ class OpenAICompatibleChatModel:
         tools: list[dict] | None,
         max_output_tokens: int | None,
         reasoning_effort: str | None,
+        *,
+        reasoned: bool = False,
     ) -> Iterator[StreamChunk]:
         """Finish a failed stream with the retried non-streaming request.
 
@@ -415,7 +429,9 @@ class OpenAICompatibleChatModel:
         answer text was shown; reasoning alone is not marked.
 
         The new answer's reasoning is yielded too, on its own channel, so the
-        answer that replaces the text above does not lose its thinking.
+        answer that replaces the text above does not lose its thinking. When
+        reasoning had streamed (*reasoned*), a line on that channel comes
+        first, so the cut-off chain and the new one do not read as one.
         """
         if streamed:
             yield StreamChunk(resent=True)
@@ -426,6 +442,8 @@ class OpenAICompatibleChatModel:
             reasoning_effort=reasoning_effort,
         )
         if result.reasoning:
+            if reasoned:
+                yield StreamChunk(reasoning=_RESENT_REASONING)
             yield StreamChunk(reasoning=result.reasoning)
         if result.content:
             yield StreamChunk(content=result.content)

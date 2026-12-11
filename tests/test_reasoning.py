@@ -528,3 +528,35 @@ def test_the_stream_marks_the_resend_before_it_is_sent():
         before = {"Hel": ["text:Hel", "resent"], "": [], "(reasoning)": ["reasoning"]}[shown]
         expected = before + ["post", "text:Goodbye", "result"]
         assert seen == expected
+
+
+def test_a_resent_reasoning_chain_is_marked_off_from_the_cut_off_one():
+    """#22: a stream that drops while reasoning shows no answer text, so it gets no `resent`
+    mark; the re-sent answer's reasoning is shown, after a line on the reasoning channel saying
+    the reasoning above was cut off, so the two chains do not run together."""
+    from unittest import mock
+
+    from logic.inference.openai_compatible import OpenAICompatibleChatModel
+
+    class _ReasoningThenDrop:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
+
+        def __iter__(self):
+            yield b'data: {"choices":[{"delta":{"reasoning_content":"First I should check"}}]}\n'
+            raise ConnectionResetError("connection reset")
+
+    chat = OpenAICompatibleChatModel(InferenceSettings(base_url="http://x", model="m"))
+    second = {"choices": [{"message": {"content": "Goodbye", "reasoning_content": "The user wants"},
+                           "finish_reason": "stop"}]}
+    with mock.patch("urllib.request.urlopen", return_value=_ReasoningThenDrop()), \
+            mock.patch.object(OpenAICompatibleChatModel, "_post", return_value=second):
+        chunks = list(chat.stream([{"role": "user", "content": "hi"}]))
+    assert not any(c.resent for c in chunks)
+    reasoning = [c.reasoning for c in chunks if c.reasoning]
+    assert reasoning[0] == "First I should check" and reasoning[-1] == "The user wants"
+    assert "the reasoning above was cut off" in reasoning[1]
+    assert [c.content for c in chunks if c.content] == ["Goodbye"]

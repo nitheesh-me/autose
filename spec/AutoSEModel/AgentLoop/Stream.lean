@@ -150,7 +150,8 @@ def reasonChunks (c : Completion) : List Chunk :=
 the request with `complete()` (DR-078). If answer text was already shown, a `resent` chunk comes
 first, then the re-sent answer's reasoning and text, then its result (DR-014, amended; #22). The
 deltas are the content deltas: a reasoning delta streamed before the drop does not count as text
-shown, and is not modelled. Returns the chunks and the number of requests sent. -/
+shown, and is not modelled, nor is the line `_fall_back_to_complete` puts on the reasoning channel
+before the re-sent reasoning when reasoning had streamed. Returns the chunks and the number of requests sent. -/
 @[py_mirror "logic.inference.openai_compatible.OpenAICompatibleChatModel.stream"
   "logic.inference.openai_compatible.OpenAICompatibleChatModel._fall_back_to_complete"]
 def openaiStream (w : Wire) : List Chunk × Nat :=
