@@ -482,6 +482,37 @@ def test_unreadable_saves(model, unreadable):
     assert model("dashboard_unreadable_saves", unreadable=unreadable) == python
 
 
+def _record_both(model, events):
+    live = _blank_live()
+    for kind, message in events:
+        live.record({"event": kind, "message": message, "data": {}})
+    lean = model("dashboard_record", events=events)
+    assert lean == {"timeline": [entry["event"] for entry in live.timeline],
+                    "narration": live.narration, "thinking": live.thinking}
+
+
+@mirrors("gui.bridge._Live.record")
+@settings(max_examples=40, deadline=None)
+@given(kinds=st.lists(st.sampled_from(["workflow_started", "stage_started", "tool_called",
+                                       "classification_started"]),
+                      min_size=395, max_size=430))
+def test_record_full(model, kinds):
+    """Full timelines with pinned entries anywhere (#181): which entry each record drops."""
+    _record_both(model, [[kind, ""] for kind in kinds])
+
+
+@mirrors("gui.bridge._Live.record")
+@pytest.mark.parametrize("events", [
+    # Every entry after the head pinned: the oldest `stage_started` goes, never `workflow_started`.
+    ["tool_called", "workflow_started"] + ["stage_started"] * 405,
+    ["tool_called"] + ["stage_started"] * 200 + ["workflow_started"] + ["stage_started"] * 205,
+    # Every entry after the head `workflow_started`: the oldest of them goes.
+    ["tool_called"] + ["workflow_started"] * 405,
+])
+def test_record_all_pinned(model, events):
+    _record_both(model, [[kind, ""] for kind in events])
+
+
 # -- small pure functions -------------------------------------------------------------
 
 
