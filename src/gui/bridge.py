@@ -1319,6 +1319,10 @@ class SessionBridge:
                     "to wait in the session's queue",
                     status=409,
                 )
+            # Cleared here, before Stop can be accepted for this turn, not by
+            # the worker's `stream` after it: a Stop in between would be
+            # shown as stopping, then wiped (#96).
+            live.session.clear_stop()
             live.running = True
             live.notice = ""
             live.unattended = unattended
@@ -2416,7 +2420,8 @@ class SessionBridge:
         ended_cleanly = False
         stream = None
         try:
-            stream = session.stream(prompt, tier=tier)
+            # `submit` cleared the stop before the turn could be stopped.
+            stream = session.stream(prompt, tier=tier, stop_armed=True)
             for chunk in stream:
                 with self._lock:
                     live.answer.append(chunk)

@@ -769,3 +769,23 @@ def test_a_reply_stopped_for_repeating_itself_ends_with_words_for_the_person():
     }, None)
     parse = MalformedToolCallError("XML syntax error on line 3")
     assert _failure(parse)[0]["error"] == "XML syntax error on line 3"
+
+
+def test_a_sigint_as_the_headless_turn_starts_stops_it(endpoint, tmp_path, monkeypatch):
+    """#96: the headless runner clears the stop before installing its SIGINT handler and starts
+    the turn armed, so a SIGINT landing as the turn is asked for stops it (a `cancelled`
+    result) instead of being wiped by the turn's own clear."""
+    import signal
+
+    from logic.session import Session
+
+    run = Session.run
+
+    def pressed_first(self, prompt, **kwargs):
+        signal.raise_signal(signal.SIGINT)
+        return run(self, prompt, **kwargs)
+
+    monkeypatch.setattr(Session, "run", pressed_first)
+    code, lines = _run(endpoint, tmp_path, [answer("done")] * 2)
+    assert _final(lines)["stop_reason"] == "cancelled", lines
+    assert code == EXIT_INCOMPLETE

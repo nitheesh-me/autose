@@ -214,6 +214,36 @@ def test_stopping_a_running_turn_reaches_the_session_and_the_browser(
     assert bridge.snapshot()["stopping"] is False
 
 
+def test_a_stop_before_the_worker_starts_the_turn_stops_it(scripted, tmp_path, monkeypatch):
+    """#96: Stop is accepted as soon as `submit` marks the session running, before the worker
+    thread has started the turn. That stop stands; the turn's own clear used to wipe it after
+    the page had been told it was stopping."""
+    bridge = _bridge(scripted, tmp_path, [answer("done")] * 2)
+    subscriber = bridge.subscribe()
+    work = bridge._work
+
+    def stopped_first(live, prompt, tier):
+        bridge.interrupt(live.id)  # the click lands before the turn starts
+        work(live, prompt, tier)
+
+    monkeypatch.setattr(bridge, "_work", stopped_first)
+    bridge.submit("something")
+    frame = _drain(subscriber, "turn")
+    assert frame["turn"]["stop_reason"] == "cancelled"
+
+
+def test_a_stray_stop_does_not_cancel_the_next_dashboard_turn(scripted, tmp_path):
+    """DR-030.c8: a stop asked while nothing runs (as the last turn ended) is cleared when the
+    next turn is submitted."""
+    bridge = _bridge(scripted, tmp_path, [answer("done")])
+    subscriber = bridge.subscribe()
+    bridge.snapshot()
+    live = next(iter(bridge._open.values()))
+    live.session.request_stop("as the last turn ended")
+    bridge.submit("something")
+    assert _drain(subscriber, "turn")["turn"]["succeeded"] is True
+
+
 def test_an_approval_reaches_the_browser_and_the_answer_reaches_the_tool(
     scripted, tmp_path
 ):
