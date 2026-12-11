@@ -45,7 +45,7 @@ python = ["logic.common.workspace.Workspace.resolve", "logic.common.tools.filesy
 
 [[claim]]
 id = "DR-008.c6"
-quote = 'A validation stage is read-only and has no write/edit tool in its schema at all; it reports missing coverage or gaps and routes them back to the implementation stage rather than fixing them itself.'
+quote = 'A validation stage cannot change the work it is judging: it has no edit tool, and its one write tool, `write_file`, writes only inside `.autose-scratch/`'
 kind = "safety"
 scope = "model"
 reason = ""
