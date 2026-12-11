@@ -65,7 +65,8 @@ structure Section where
   apiKey : String := ""
   deriving DecidableEq, Repr, Inhabited
 
-/-- `AUTOSE_*` variables; `""` is unset, except `AUTOSE_API_KEY`, whose presence matters. -/
+/-- `AUTOSE_*` variables; `""` is unset. `AUTOSE_API_KEY` is read after `.strip()`: unset (`none`)
+and empty or blank (`some ""`) both supply no key, since #47. -/
 structure Env where
   baseUrl : String := ""
   model : String := ""
@@ -86,9 +87,10 @@ def loadInference (doc : Section) (env : Env) (stored : String → String) : Inf
   let s : Inf := ⟨provider, base, doc.model, doc.apiKey⟩
   let s := if env.baseUrl ≠ "" then { s with baseUrl := env.baseUrl } else s
   let s := if env.model ≠ "" then { s with model := env.model } else s
-  let s := match env.apiKey with | some k => { s with apiKey := k } | none => s
+  let override := env.apiKey.getD ""
+  let s := if override ≠ "" then { s with apiKey := override } else s
   let s := if env.provider ≠ "" then { s with provider := env.provider } else s
-  if env.apiKey.isSome then s
+  if override ≠ "" then s
   else if stored s.provider = "" then s
   else { s with apiKey := stored s.provider }
 

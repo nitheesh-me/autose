@@ -22,7 +22,7 @@ pytest.importorskip("gui", reason="the GUI adapter is a Pro-edition build")
 
 from gui.bridge import BridgeError, SessionBridge
 from gui.server import create_dashboard
-from logic.config import AutoSEConfig
+from logic.config import AutoSEConfig, load_config
 from logic.credentials import CredentialStore
 from logic.errors import InferenceTimeoutError
 from logic.inference import ollama_cloud
@@ -545,6 +545,89 @@ def test_a_session_opened_after_a_hand_edit_follows_the_file(tmp_path, world):
 
     bridge.delete_key("ollama-cloud")
     assert session.inference.api_key == ""
+
+
+def test_a_removed_key_leaves_the_default_on_the_same_autose_api_key(
+    tmp_path, world, monkeypatch
+):
+    """#49: `AUTOSE_API_KEY` holds the very key saved in Settings. Removing the
+    saved one leaves the default and its session on the variable's key."""
+    CredentialStore().save("ollama-cloud", _KEY)
+    monkeypatch.setenv("AUTOSE_API_KEY", _KEY)
+    path = tmp_path / "c.yaml"
+    path.write_text("inference:\n  provider: ollama-cloud\n  model: gpt-oss:120b\n")
+    bridge = SessionBridge(load_config(path, workspace_root=tmp_path), default_tier="spark")
+    session = bridge._open[bridge.snapshot()["focus"]].session
+
+    bridge.delete_key("ollama-cloud")
+
+    assert bridge._setup.inference.api_key == _KEY
+    assert session.inference.api_key == _KEY
+    assert world["built"][-1].api_key == _KEY
+
+
+def test_autose_api_key_never_follows_the_default_to_another_provider(
+    tmp_path, world, monkeypatch
+):
+    """#49: `AUTOSE_API_KEY` was for the provider configured at start-up. After
+    the default moves to Ollama Cloud, removing its saved key leaves it with
+    none, even when the two keys are the same."""
+    monkeypatch.setenv("AUTOSE_API_KEY", _KEY)
+    path = tmp_path / "c.yaml"
+    path.write_text("inference:\n  provider: test-settings\n  model: local-model\n")
+    bridge = SessionBridge(load_config(path, workspace_root=tmp_path), default_tier="spark")
+    bridge.save_key("ollama-cloud", _KEY)
+    bridge.set_default("ollama-cloud", "gpt-oss:120b")
+    assert bridge._setup.inference.api_key == _KEY
+
+    bridge.delete_key("ollama-cloud")
+
+    assert bridge._setup.inference.api_key == ""
+
+
+def test_a_reload_keeps_the_start_up_record_of_keys_from_elsewhere(
+    tmp_path, world, monkeypatch
+):
+    """#49: which provider a key from elsewhere is for is decided at start-up;
+    re-reading the configuration does not change it."""
+    monkeypatch.setenv("AUTOSE_API_KEY", _KEY)
+    path = tmp_path / "c.yaml"
+    path.write_text("inference:\n  provider: test-settings\n  model: local-model\n")
+    bridge = SessionBridge(
+        load_config(path, workspace_root=tmp_path), default_tier="spark", config_path=path
+    )
+    assert bridge._config.key_elsewhere_for == "test-settings"
+    path.write_text("inference:\n  provider: ollama-cloud\n  model: gpt-oss:120b\n")
+
+    bridge.reload()
+
+    assert bridge._config.key_elsewhere_for == "test-settings"
+
+
+@pytest.mark.parametrize(
+    "line", ["", "  api_key: sk-test-000-legacy-new\n"], ids=["removed", "edited"]
+)
+def test_a_reload_takes_the_legacy_key_as_the_file_now_has_it(
+    tmp_path, world, monkeypatch, line
+):
+    """#49: after a reload, a removed stored key falls back to the legacy key the
+    file holds now, not to one deleted or replaced since start-up."""
+    monkeypatch.delenv("AUTOSE_API_KEY", raising=False)
+    CredentialStore().save("ollama-cloud", _KEY)
+    path = tmp_path / "c.yaml"
+    head = "inference:\n  provider: ollama-cloud\n  model: gpt-oss:120b\n"
+    path.write_text(head + "  api_key: sk-test-000-legacy-old\n")
+    bridge = SessionBridge(
+        load_config(path, workspace_root=tmp_path), default_tier="spark", config_path=path
+    )
+    path.write_text(head + line)
+    bridge.reload()
+
+    bridge.delete_key("ollama-cloud")
+
+    assert bridge._setup.inference.api_key == (
+        "sk-test-000-legacy-new" if line else ""
+    )
 
 
 def test_an_unattended_session_starts_on_a_key_edited_by_hand(tmp_path, world):
