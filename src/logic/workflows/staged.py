@@ -258,20 +258,105 @@ class _Clock:
 
 
 #: A request that says, in so many words, to leave the files alone (DR-085).
-#: Narrow on purpose: "don't edit anything in harness/" names a place, not a
-#: wish for no changes, and must not match.
-_NO_CHANGES = re.compile(
-    r"\b(?:do\s+not|don'?t|never|without)\s+(?:chang|modif|edit|touch|alter|writ)\w*\s+"
-    r"(?:(?:any|the|my|a)\s+)?(?:files?|code|anything)\b"
-    r"(?!\s+(?:in|under|inside|within|except|other|but|outside)\b)"
-    r"|\bno\s+(?:file\s+)?changes\b",
-    re.IGNORECASE,
-)
+#: It is read as words, one pass over the text (the person writes it, so it
+#: can be long), and a phrase counts only when it is the whole request: it
+#: must end its clause. "Don't change the code style" asks for a change that
+#: keeps the style, "don't edit anything in harness/" names a place, and a bug
+#: report about "saving a document with no changes" asks for a fix; none of
+#: them is a wish for no changes, and none matches. A word is letters and
+#: digits, with ' or - inside it; any other character but a space is a word of
+#: its own; a line break (with any blank lines after it) is the word "\n".
+_WORDS = re.compile(r"\w+(?:['-]\w+)*|\n\s*|\S")
+_NEGATIONS = ("don't", "dont", "never", "without")  # and "do not"
+_CHANGE_VERBS = ("chang", "modif", "edit", "touch", "alter", "writ")  # stems
+_MAKE_VERBS = ("make", "makes", "making", "do", "doing")
+_DETERMINERS = ("any", "the", "my", "a")
+_OBJECTS = ("file", "files", "code", "anything")
+_CHANGE_NOUNS = ("change", "changes", "edit", "edits", "modification", "modifications")
+#: What may follow a whole request: the end of a clause, or a word that starts
+#: the next one ("don't change any files and just explain", "... at all").
+_CLAUSE_MARKS = (".", ",", ";", ":", "!", "?", "(", ")", "[", "]", "\n", "\u2014", "\u2013", "-")
+_GOES_ON = ("and", "or", "so", "then", "just", "only", "please", "thanks", "thank", "at",
+            "whatsoever", "yet", "now", "either", "i", "we", "you")
+#: A line break ends the clause too, unless the next line goes on with a place
+#: ("don't edit anything" / "in harness/"), as a wrapped line does.
+_NARROWERS = ("in", "under", "inside", "within", "except", "other", "but", "outside")
+#: What may come before "no changes" when it is a request ("make no changes",
+#: "just explain, no changes"), unlike "with no changes" or "there are no changes".
+_LEADS_IN = ("make", "please", "want", "but", "and", "just", "so")
+
+
+def _skip(words: list[str], i: int) -> int:
+    """Past a line break inside a phrase: a wrapped line does not end it."""
+    return i + 1 if i < len(words) and words[i] == "\n" else i
+
+
+def _ends(words: list[str], i: int) -> bool:
+    if i < len(words) and words[i] == "\n":
+        return i + 1 == len(words) or words[i + 1] not in _NARROWERS
+    return i == len(words) or words[i] in _CLAUSE_MARKS or words[i] in _GOES_ON
+
+
+def _object_ends(words: list[str], i: int) -> bool:
+    """`[any|the|my|a] (file|files|code|anything)` at *i*, ending its clause."""
+    i = _skip(words, i)
+    if i < len(words) and words[i] in _DETERMINERS:
+        i = _skip(words, i + 1)
+    return i < len(words) and words[i] in _OBJECTS and _ends(words, i + 1)
+
+
+def _changes_end(words: list[str], i: int) -> bool:
+    """After "changes": the clause ends, or goes on "to the code" and then ends."""
+    j = _skip(words, i)
+    if j < len(words) and words[j] == "to":
+        return _object_ends(words, j + 1)
+    return _ends(words, i)
+
+
+def _is_change_verb(word: str) -> bool:
+    return any(
+        word.startswith(stem) and all(c.isalnum() or c == "_" for c in word[len(stem):])
+        for stem in _CHANGE_VERBS
+    )
+
+
+def _asks_at(words: list[str], i: int) -> bool:
+    """Whether a whole request for no changes starts at word *i*. Reads a bounded
+    number of words from *i*, so the scan over all of them is linear."""
+    j: int | None = None
+    if words[i] == "do":
+        k = _skip(words, i + 1)
+        if k < len(words) and words[k] == "not":
+            j = _skip(words, k + 1)
+    elif words[i] in _NEGATIONS:
+        j = _skip(words, i + 1)
+    if j is not None and j < len(words):
+        if _is_change_verb(words[j]) and _object_ends(words, j + 1):
+            return True  # "do not change any files"
+        if words[j] in _MAKE_VERBS:
+            k = _skip(words, j + 1)
+            if k < len(words) and words[k] in _DETERMINERS:
+                k = _skip(words, k + 1)
+            if k < len(words) and words[k] in _CHANGE_NOUNS and _changes_end(words, k + 1):
+                return True  # "do not make any changes"
+    if words[i] == "no" and (i == 0 or words[i - 1] in _CLAUSE_MARKS
+                             or words[i - 1] in _LEADS_IN):
+        k = _skip(words, i + 1)
+        if k < len(words) and words[k] == "file":
+            k = _skip(words, k + 1)
+        return k < len(words) and words[k] == "changes" and _changes_end(words, k + 1)
+    return False
+
+
+def _words(prompt: str) -> list[str]:
+    found = _WORDS.findall(prompt.lower().replace("\u2019", "'"))
+    return ["\n" if w[0] == "\n" else w for w in found]
 
 
 def asks_for_no_changes(prompt: str) -> bool:
     """Whether *prompt* asks for no file changes at all."""
-    return bool(_NO_CHANGES.search(prompt or ""))
+    words = _words(prompt or "")
+    return any(_asks_at(words, i) for i in range(len(words)))
 
 
 class StagedWorkflow:

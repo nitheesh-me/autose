@@ -179,47 +179,153 @@ def bareStatus (allowed : List String) : Option String :=
 
 /-! ## DR-085.9: a request that says not to change files -/
 
+/-- The words `_words` splits a prompt into, lower-cased: words, each other character but a
+space, and a line break as `"\n"`. -/
 def negations : List String := ["don't", "dont", "never", "without"]
 def verbStems : List String := ["chang", "modif", "edit", "touch", "alter", "writ"]
+def makeVerbs : List String := ["make", "makes", "making", "do", "doing"]
 def determiners : List String := ["any", "the", "my", "a"]
 def objects : List String := ["file", "files", "code", "anything"]
+def changeNouns : List String :=
+  ["change", "changes", "edit", "edits", "modification", "modifications"]
+def clauseMarks : List String :=
+  [".", ",", ";", ":", "!", "?", "(", ")", "[", "]", "\n", "—", "–", "-"]
+def goesOn : List String :=
+  ["and", "or", "so", "then", "just", "only", "please", "thanks", "thank", "at", "whatsoever",
+   "yet", "now", "either", "i", "we", "you"]
 def narrowers : List String :=
   ["in", "under", "inside", "within", "except", "other", "but", "outside"]
+def leadsIn : List String := ["make", "please", "want", "but", "and", "just", "so"]
 
 def isWordChar (c : Char) : Bool := c.isAlphanum || c == '_'
 
+@[py_mirror "logic.workflows.staged._is_change_verb"]
 def isVerb (w : String) : Bool :=
   verbStems.any fun s => startsWith w s && (w.toList.drop s.length).all isWordChar
 
+/-- `_skip`: past a line break inside a phrase. (`_words` keeps at most one in a row; this
+drops any number, which is the same on its output.) -/
+@[py_mirror "logic.workflows.staged._skip"]
+def dropBreaks : List String → List String
+  | w :: rest => if w = "\n" then dropBreaks rest else w :: rest
+  | [] => []
+
 /-- Where a negation ends: after `do not`, or after one of `negations`. -/
 def afterNegation : List String → Option (List String)
+  | w :: rest =>
+    if w = "do" then
+      match dropBreaks rest with
+      | "not" :: r => some (dropBreaks r)
+      | _ => none
+    else if negations.contains w then some (dropBreaks rest) else none
+  | [] => none
+
+/-- `_ends`: the clause ends here, or the next word starts another one. A line break ends it
+unless the next line goes on with one of `narrowers`. -/
+@[py_mirror "logic.workflows.staged._ends"]
+def ends : List String → Bool
+  | [] => true
+  | w :: rest =>
+    if w = "\n" then
+      match dropBreaks rest with
+      | x :: _ => !(narrowers.contains x)
+      | [] => true
+    else clauseMarks.contains w || goesOn.contains w
+
+def objectThenEnd : List String → Bool
+  | o :: rest => objects.contains o && ends rest
+  | [] => false
+
+/-- `_object_ends`: `[any|the|my|a] (file|files|code|anything)`, ending its clause. -/
+@[py_mirror "logic.workflows.staged._object_ends"]
+def objectEnds (ws : List String) : Bool :=
+  match dropBreaks ws with
+  | d :: rest =>
+    if determiners.contains d then objectThenEnd (dropBreaks rest) else objectThenEnd (d :: rest)
+  | [] => false
+
+/-- `_changes_end`: after "changes", the clause ends, or goes on "to the code" and ends. -/
+@[py_mirror "logic.workflows.staged._changes_end"]
+def changesEnd (ws : List String) : Bool :=
+  match dropBreaks ws with
+  | "to" :: rest => objectEnds rest
+  | _ => ends ws
+
+def nounThenEnd : List String → Bool
+  | n :: rest => changeNouns.contains n && changesEnd rest
+  | [] => false
+
+def changesThenEnd (ws : List String) : Bool :=
+  match dropBreaks ws with
+  | d :: rest =>
+    if determiners.contains d then nounThenEnd (dropBreaks rest) else nounThenEnd (d :: rest)
+  | [] => false
+
+/-- A negated request: "do not change any files", "do not make any changes". -/
+def negatedAt (ws : List String) : Bool :=
+  match afterNegation ws with
+  | some (v :: rest) =>
+    (isVerb v && objectEnds rest) || (makeVerbs.contains v && changesThenEnd rest)
+  | _ => false
+
+/-- Whether "no changes" can start a request after `prev` (`none`: the start of the text). -/
+def leadIn : Option String → Bool
+  | none => true
+  | some p => clauseMarks.contains p || leadsIn.contains p
+
+def noChangesAt (prev : Option String) : List String → Bool
+  | w :: rest =>
+    w == "no" && leadIn prev &&
+      (match dropBreaks rest with
+       | "file" :: more =>
+         (match dropBreaks more with
+          | "changes" :: r => changesEnd r
+          | _ => false)
+       | "changes" :: r => changesEnd r
+       | _ => false)
+  | [] => false
+
+/-- `_asks_at`: a whole request for no changes starts at the head of `ws`, after `prev`. -/
+@[py_mirror "logic.workflows.staged._asks_at"]
+def matchesAt (prev : Option String) (ws : List String) : Bool :=
+  negatedAt ws || noChangesAt prev ws
+
+def scan (prev : Option String) : List String → Bool
+  | [] => false
+  | ws@(w :: rest) => matchesAt prev ws || scan (some w) rest
+
+/-- `asks_for_no_changes` over the prompt's words: a request starts at some word. -/
+@[py_mirror "logic.workflows.staged.asks_for_no_changes"]
+def asksNoChanges (ws : List String) : Bool := scan none ws
+
+/-- `_NO_CHANGES` before #75 and #76: a negated change verb and its object, unless one of
+`narrowers` follows, or "no changes" anywhere. Kept for the witnesses below; not a
+mirror. -/
+def afterNegationBefore : List String → Option (List String)
   | "do" :: "not" :: rest => some rest
   | w :: rest => if negations.contains w then some rest else none
   | [] => none
 
-def objectThenFree : List String → Bool
+def objectThenFreeBefore : List String → Bool
   | o :: rest => objects.contains o && !(rest.head?.any (narrowers.contains ·))
   | [] => false
 
-def matchesAt (ws : List String) : Bool :=
-  (match afterNegation ws with
+def matchesAtBefore (ws : List String) : Bool :=
+  (match afterNegationBefore ws with
    | some (v :: rest) =>
      isVerb v &&
        ((match rest with
-         | d :: more => determiners.contains d && objectThenFree more
-         | [] => false) || objectThenFree rest)
+         | d :: more => determiners.contains d && objectThenFreeBefore more
+         | [] => false) || objectThenFreeBefore rest)
    | _ => false) ||
   (match ws with
    | "no" :: "changes" :: _ => true
    | "no" :: "file" :: "changes" :: _ => true
    | _ => false)
 
-/-- `asks_for_no_changes` over a prompt of lower-case words: `_NO_CHANGES` matches at some
-word. -/
-@[py_mirror "logic.workflows.staged.asks_for_no_changes"]
-def asksNoChanges : List String → Bool
+def asksNoChangesBefore : List String → Bool
   | [] => false
-  | ws@(_ :: rest) => matchesAt ws || asksNoChanges rest
+  | ws@(_ :: rest) => matchesAtBefore ws || asksNoChangesBefore rest
 
 /-! ## DR-085.10: characters that do not show -/
 
@@ -538,21 +644,132 @@ theorem no_change_phrases :
     asksNoChanges ["no", "changes"] = true ∧
     asksNoChanges ["don't", "edit", "anything", "in", "harness/"] = false := by decide +kernel
 
-/-- DR-085.9 says a narrower request keeps the nudge. "Don't change the code style" is one (it
-asks for a change that keeps the style) and switches it off, and so does a bug report that
-mentions "no changes". -/
-@[dr_refutes "DR-085.c18" 75]
-theorem narrow_request_loses_nudge :
-    asksNoChanges ["fix", "the", "off-by-one", "in", "pager.py", "don't", "change", "the", "code",
-      "style"] = true ∧
+/-- The ways the Python spells "do not": `do not`, and each of `negations`. -/
+def negPrefixes : List (List String) :=
+  [["do", "not"], ["don't"], ["dont"], ["never"], ["without"]]
+
+/-- An optional determiner: none, or one of `determiners`. -/
+def detSlots : List (List String) := [[], ["any"], ["the"], ["my"], ["a"]]
+
+/-- A negated "change the code" followed by a word that does not end the clause is not a
+request for no changes, whatever the verb and whatever follows. -/
+theorem narrow_object_not_matched (n : List String) (v : String) (d : List String) (o w : String)
+    (rest : List String) (hn : n ∈ negPrefixes) (hv : v ≠ "\n") (hd : d ∈ detSlots)
+    (ho : o ∈ objects) (hw : ends (w :: rest) = false) :
+    negatedAt (n ++ v :: d ++ o :: w :: rest) = false := by
+  simp only [negPrefixes, detSlots, objects, List.mem_cons, List.mem_nil_iff, or_false] at hn hd ho
+  rcases hn with rfl | rfl | rfl | rfl | rfl <;> rcases hd with rfl | rfl | rfl | rfl | rfl <;>
+    rcases ho with rfl | rfl | rfl | rfl <;>
+    simp [negatedAt, afterNegation, negations, dropBreaks, objectEnds, objectThenEnd,
+      changesThenEnd, nounThenEnd, determiners, objects, changeNouns, hv, hw]
+
+/-- A negated "make any changes" followed by something other than the end of the clause or
+"to the code" and its end ("to harness/") is not a request for no changes. -/
+theorem narrow_changes_not_matched (n : List String) (v : String) (d : List String)
+    (c : String) (tail : List String) (hn : n ∈ negPrefixes) (hv : v ≠ "\n") (hd : d ∈ detSlots)
+    (hc : c ∈ changeNouns) (ht : changesEnd tail = false) :
+    negatedAt (n ++ v :: d ++ c :: tail) = false := by
+  simp only [negPrefixes, detSlots, changeNouns, List.mem_cons, List.mem_nil_iff,
+    or_false] at hn hd hc
+  rcases hn with rfl | rfl | rfl | rfl | rfl <;> rcases hd with rfl | rfl | rfl | rfl | rfl <;>
+    rcases hc with rfl | rfl | rfl | rfl | rfl | rfl <;>
+    simp [negatedAt, afterNegation, negations, dropBreaks, objectEnds, objectThenEnd,
+      changesThenEnd, nounThenEnd, determiners, objects, changeNouns, hv, ht]
+
+/-- "no changes" after a word that cannot lead into a request ("with no changes", "there are
+no changes") is not one. -/
+theorem mention_not_matched (p : String) (ws : List String)
+    (hp : clauseMarks.contains p = false) (hl : leadsIn.contains p = false) :
+    noChangesAt (some p) ws = false := by
+  cases ws with
+  | nil => rfl
+  | cons w rest => simp only [noChangesAt, leadIn, hp, hl, Bool.or_self, Bool.and_false,
+      Bool.false_and]
+
+/-- DR-085.9: a narrower request keeps the nudge. A negated phrase that does not end its
+clause, and "no changes" where it cannot start a request, are not matched; on the issue's
+inputs the whole prompt is not. -/
+@[dr_claim "DR-085.c18"]
+theorem narrower_request_keeps_nudge :
+    (∀ n v d o w rest, n ∈ negPrefixes → v ≠ "\n" → d ∈ detSlots → o ∈ objects →
+      ends (w :: rest) = false → negatedAt (n ++ v :: d ++ o :: w :: rest) = false) ∧
+    (∀ n v d c tail, n ∈ negPrefixes → v ≠ "\n" → d ∈ detSlots → c ∈ changeNouns →
+      changesEnd tail = false → negatedAt (n ++ v :: d ++ c :: tail) = false) ∧
+    (∀ p ws, clauseMarks.contains p = false → leadsIn.contains p = false →
+      noChangesAt (some p) ws = false) ∧
+    asksNoChanges ["fix", "the", "off-by-one", "in", "pager", ".", "py", ".", "don't", "change",
+      "the", "code", "style", "."] = false ∧
     asksNoChanges ["fix", "the", "crash", "when", "saving", "a", "document", "with", "no",
+      "changes", "."] = false ∧
+    asksNoChanges ["do", "not", "make", "any", "changes", "to", "harness", "/", "."] = false ∧
+    asksNoChanges ["don't", "edit", "anything", "\n", "in", "harness", "/"] = false :=
+  ⟨narrow_object_not_matched, narrow_changes_not_matched, mention_not_matched,
+    by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel⟩
+
+/-- A request that matches somewhere still matches with any words before it. -/
+theorem scan_after (pre ws : List String) (prev : Option String) (h : negatedAt ws = true) :
+    scan prev (pre ++ ws) = true := by
+  induction pre generalizing prev with
+  | nil =>
+    cases ws with
+    | nil => simp [negatedAt, afterNegation] at h
+    | cons w rest => simp [scan, matchesAt, h]
+  | cons x xs ih => simp [scan, ih]
+
+theorem negated_make_matched (n : List String) (v : String) (d : List String) (c : String)
+    (tail : List String) (hn : n ∈ negPrefixes) (hv : v ∈ makeVerbs) (hd : d ∈ detSlots)
+    (hc : c ∈ changeNouns) (ht : changesEnd tail = true) :
+    negatedAt (n ++ v :: d ++ c :: tail) = true := by
+  simp only [negPrefixes, detSlots, changeNouns, makeVerbs, List.mem_cons, List.mem_nil_iff,
+    or_false] at hn hv hd hc
+  rcases hn with rfl | rfl | rfl | rfl | rfl <;> rcases hv with rfl | rfl | rfl | rfl | rfl <;>
+    rcases hd with rfl | rfl | rfl | rfl | rfl <;>
+    rcases hc with rfl | rfl | rfl | rfl | rfl | rfl <;>
+    simp [negatedAt, afterNegation, negations, dropBreaks, changesThenEnd, nounThenEnd,
+      determiners, changeNouns, makeVerbs, ht]
+
+theorem negated_change_matched (n : List String) (v : String) (d : List String) (o : String)
+    (tail : List String) (hn : n ∈ negPrefixes) (hv : isVerb v = true) (hd : d ∈ detSlots)
+    (ho : o ∈ objects) (ht : ends tail = true) :
+    negatedAt (n ++ v :: d ++ o :: tail) = true := by
+  have hb : v ≠ "\n" := by rintro rfl; exact absurd hv (by decide +kernel)
+  simp only [negPrefixes, detSlots, objects, List.mem_cons, List.mem_nil_iff, or_false] at hn hd ho
+  rcases hn with rfl | rfl | rfl | rfl | rfl <;> rcases hd with rfl | rfl | rfl | rfl | rfl <;>
+    rcases ho with rfl | rfl | rfl | rfl <;>
+    simp [negatedAt, afterNegation, negations, dropBreaks, objectEnds, objectThenEnd,
+      determiners, objects, hb, hv, ht]
+
+/-- DR-085.9: a request that says not to change files is not pushed to change them. Whatever
+comes before it, "do not change any files", "don't make any changes" and "do not make any
+changes to the code" (each negation, verb and determiner the code knows), ending their clause,
+turn the nudge off. -/
+@[dr_claim "DR-085.c19"]
+theorem no_changes_request_not_nudged :
+    (∀ pre n v d o tail, n ∈ negPrefixes → isVerb v = true → d ∈ detSlots → o ∈ objects →
+      ends tail = true → asksNoChanges (pre ++ n ++ v :: d ++ o :: tail) = true) ∧
+    (∀ pre n v d c tail, n ∈ negPrefixes → v ∈ makeVerbs → d ∈ detSlots → c ∈ changeNouns →
+      changesEnd tail = true → asksNoChanges (pre ++ n ++ v :: d ++ c :: tail) = true) ∧
+    asksNoChanges ["explain", "how", "the", "parser", "works", ".", "do", "not", "make", "any",
+      "changes", "."] = true := by
+  refine ⟨fun pre n v d o tail hn hv hd ho ht => ?_, fun pre n v d c tail hn hv hd hc ht => ?_,
+    by decide +kernel⟩
+  · have h := scan_after pre _ none (negated_change_matched n v d o tail hn hv hd ho ht)
+    simpa [asksNoChanges, List.append_assoc] using h
+  · have h := scan_after pre _ none (negated_make_matched n v d c tail hn hv hd hc ht)
+    simpa [asksNoChanges, List.append_assoc] using h
+
+/-- The #75 witnesses on the matcher as it was: "Don't change the code style" and a bug report
+that mentions "no changes" both turned the nudge off. Untagged: the claim is now proved
+above. -/
+theorem narrow_request_lost_nudge_before :
+    asksNoChangesBefore ["fix", "the", "off-by-one", "in", "pager.py", "don't", "change", "the",
+      "code", "style"] = true ∧
+    asksNoChangesBefore ["fix", "the", "crash", "when", "saving", "a", "document", "with", "no",
       "changes"] = true := by decide +kernel
 
-/-- DR-085.9 says a request that says not to change files is not pushed to change them. "Do not
-make any changes" says so and leaves the nudge on. -/
-@[dr_refutes "DR-085.c19" 76]
-theorem make_no_changes_nudged :
-    asksNoChanges ["explain", "how", "the", "parser", "works", "do", "not", "make", "any",
+/-- The #76 witness on the matcher as it was: "Do not make any changes" left the nudge on. -/
+theorem make_no_changes_nudged_before :
+    asksNoChangesBefore ["explain", "how", "the", "parser", "works", "do", "not", "make", "any",
       "changes"] = false := by decide +kernel
 
 /-- DR-085.10 says a look-alike space in a tool's output gets a note. U+2009 (thin space) and
