@@ -84,11 +84,11 @@ def test_spark_makes_at_most_one_small_edit(tmp_path):
     assert len(outcome.files_changed) <= 1
 
 
-@finding(3)
-def test_loopbacks_are_bounded_by_default():
-    """DR-003.c7 — `AutoSE.Pipeline.Runner.default_loopbacks_unbounded`."""
+def test_loopbacks_are_bounded_only_when_set():
+    """DR-003.c7, fixed by nitheesh-me/autose#60 (DR amended) —
+    `AutoSE.Pipeline.Runner.loopbacks_bounded_when_set`."""
     bounds = _bounds_from_tuning("craft", Tuning())
-    assert bounds.validation_iterations is not None and bounds.time_budget is not None
+    assert bounds.validation_iterations is None and bounds.time_budget is None
 
 
 class _Reviewer:

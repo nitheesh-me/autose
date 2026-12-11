@@ -56,9 +56,9 @@ round and a stray process.
   one. Neither needs approval: reading output runs nothing, and stopping can
   only reach a process this session started under a `run_command` call that
   was itself approved — it undoes something already allowed. Neither takes
-  anything that could name another process on the machine; the manager is
-  injected by the executor, and a model-supplied `processes` argument is
-  dropped like `workspace` is.
+  anything that could name another process on the machine; the stage's tool
+  binding supplies the manager (not the executor), and a model-supplied
+  `processes` argument is dropped like `workspace` is.
 - **Approval is unchanged, and allowances are no wider.** Starting a command
   in the background is still a gated `run_command` call, shown verbatim. An
   allowance judges the command without its trailing `&` and leading `nohup`
@@ -89,6 +89,8 @@ round and a stray process.
   Clear (for a finished one) go through `POST /api/processes`. A step that
   went to the background says so and links to its terminal. The TUI has
   `/terminals` to list, show and stop them.
+
+**Amended (2026-12-12, #60):** The process manager is bound into `run_command`, `process_output` and `stop_process` by each stage's tool binding, not injected by `ToolExecutor`. The sentence above now says so; before, it said the executor injected it (Discussion #140).
 
 ## Consequences
 

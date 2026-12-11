@@ -529,11 +529,11 @@ theorem rounds_continue (k : Nat) (os : List Obs) (s : St) (hi : s.index = 1)
       List.nil_append]
     congr 2 <;> omega
 
-/-- DR-003: Validate's loopbacks are "bounded by an attempt cap and time budget". Under the
-default tuning (DR-030) there is neither: for every `k`, `k` rejected rounds are all run, and the
-run is still going after them. -/
-@[dr_refutes "DR-003.c7" 60]
-theorem default_loopbacks_unbounded (k : Nat) :
+/-- Before #60: DR-003 said Validate's loopbacks are "bounded by an attempt cap and time budget".
+Under the default tuning (DR-030) there is neither: for every `k`, `k` rejected rounds are all
+run, and the run is still going after them. Kept as the record of the finding; it is also half of
+the amended claim below. -/
+theorem default_loopbacks_unbounded_before (k : Nat) :
     let r := run craft {} (({} : Obs) :: (List.replicate k failRound).flatten) {}
     r.1 = .outOfOracle ∧ r.2.loopbacks = k := by
   have first : run craft {} (({} : Obs) :: (List.replicate k failRound).flatten) {} =
@@ -541,5 +541,18 @@ theorem default_loopbacks_unbounded (k : Nat) :
     simp [run, craft, overBudget]
   rw [first, rounds_continue k [] ⟨1, 0, false, 1, false, [Stage.plan]⟩ rfl rfl rfl]
   simp [run, after]
+
+/-- DR-003 (amended, #60): loopbacks are bounded by an attempt cap and a time budget when they are
+set, and both are off by default (DR-030). With the defaults, any number of rejected rounds runs;
+a cap of 1 ends the run `attempts_exhausted`, and a time budget ends it
+`time_budget_exhausted`. -/
+@[dr_claim "DR-003.c7"]
+theorem loopbacks_bounded_when_set :
+    (∀ k, (run craft {} (({} : Obs) :: (List.replicate k failRound).flatten) {}).1 = .outOfOracle) ∧
+    (run craft { cap := some 1 } (({} : Obs) :: (List.replicate 3 failRound).flatten) {}).1 =
+      .attemptsExhausted ∧
+    (run craft { budget := some 1 } (({} : Obs) :: (List.replicate 3 failRound).flatten) {}).1 =
+      .timeBudgetExhausted :=
+  ⟨fun k => (default_loopbacks_unbounded_before k).1, by decide +kernel, by decide +kernel⟩
 
 end AutoSE.Pipeline.Runner

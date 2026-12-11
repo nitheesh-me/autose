@@ -116,6 +116,8 @@ only when the desk is full. The composer's hint, and the refusal when a second
 prompt is typed into a working session, now name the way out — open another
 session — instead of only offering Stop.
 
+**Amended (2026-12-12, #17 pair 10):** DR-042 added a queue per session: a prompt sent to a busy session's queue waits there and runs after the current turn. A prompt sent straight into a busy session is still refused with 409. The "queue submissions" alternative below was rejected here and adopted by DR-042.
+
 ## Consequences
 
 ### Positive

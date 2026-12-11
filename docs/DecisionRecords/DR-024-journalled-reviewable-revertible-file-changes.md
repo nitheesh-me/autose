@@ -137,6 +137,8 @@ which `spark` now uses too. The staged runner keeps populating
 `RequestMemory.files_changed` — the ledger and the stage prompts read it —
 by passing `note_file_changed` as an observer alongside the journal.
 
+**Amended (2026-12-12, #17 pair 12):** DR-061 lets one file of any run be put back (`Session.undo_file`), so undo is no longer only the latest writing turn. The whole-run undo still reverts the most recent run that wrote (with #102's pass-over rule above).
+
 ## Consequences
 
 ### Positive
