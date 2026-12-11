@@ -298,6 +298,14 @@ files.
 
 ## Pipeline-11: a Plan whose ledger never parses is retried with no pause, #130
 
+**Follow-up, #161 (decided B, DR-030 amended 2026-12-12).** The "not covered" case below, a
+model whose malformed ledger line changes each time, is now stopped after five: what varies with
+the model's output in a complaint does not make a new reason. A malformed line, a duplicate ID
+and changed IDs are one reason each; an artifact over the size cap counts by which artifact; a
+refused status counts by its requirement and the allowed statuses. Lean: DR-030.c29
+`quoted_text_does_not_count`; `same_reason_only_when` is kept untagged over the old reason
+function as `same_reason_only_when_before`, since the converse of c21 no longer holds.
+
 **Fixed by nitheesh-me/autose#130, as a design change to DR-030 (amended 2026-12-11).** With
 `max_format_retries` unset, `_run_stage` now counts the attempts in a row that failed for the
 same reason, and fails the stage at the fifth (`SAME_FAILURE_LIMIT`) with a message that names

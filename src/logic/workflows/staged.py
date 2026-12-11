@@ -104,6 +104,21 @@ RETRY_PAUSE_SECONDS = 1.0
 
 #: A missing-section complaint, once `_failure_reason` has folded it.
 _MISSING_SECTION = re.compile(r"\Amissing the '(?P<section>[^']+)' section\b")
+#: Complaints, folded, whose rest is the model's output (the line, the IDs):
+#: each kind is one reason, whatever follows (#161).
+_FOLDED_KINDS = (
+    ("malformed ledger line:", "malformed:"),
+    ("duplicate requirement id:", "duplicate:"),
+    ("the requirement ids changed:", "ids-changed:"),
+)
+#: An artifact over the size limit, folded: its length is the model's; which
+#: artifact it is, is not.
+_TOO_LARGE = re.compile(r"\Athe '(?P<name>[^']+)' artifact is \d+ characters, over the ")
+#: A refused-status complaint, folded. The quoted status is the model's; the
+#: last "; this stage may only use:" starts the allowed list, whatever it quotes.
+_REFUSED_STATUS = re.compile(
+    r"\Arequirement (?P<id>\S+) has status .*; this stage may only use: (?P<allowed>.*)\Z"
+)
 
 
 def _failure_reason(complaint: str) -> str:
@@ -112,13 +127,28 @@ def _failure_reason(complaint: str) -> str:
     The complaint with runs of whitespace folded to one space and case folded,
     so a difference in spacing or case alone is not progress. For a missing
     section, only the section's name counts, whatever the rest of the message
-    says. Anything else that differs, such as which ledger line is malformed,
-    makes it a different reason. The two kinds are prefixed so that no
-    complaint's text can equal a missing section's reason.
+    says. What varies with the model's output does not count either (#161):
+    a malformed ledger line, a duplicate requirement ID and changed requirement
+    IDs are one reason each, whatever they quote; an artifact over the size
+    limit counts by which artifact, not by its length; and a refused status
+    counts by its requirement and the statuses allowed, whatever status it
+    quotes. Anything else that differs makes it a different reason. The kinds
+    are prefixed so that no complaint's text can equal another kind's reason.
     """
     text = " ".join(complaint.split()).casefold()
     missing = _MISSING_SECTION.match(text)
-    return f"missing:{missing.group('section')}" if missing else f"text:{text}"
+    if missing:
+        return f"missing:{missing.group('section')}"
+    for prefix, reason in _FOLDED_KINDS:
+        if text.startswith(prefix):
+            return reason
+    too_large = _TOO_LARGE.match(text)
+    if too_large:
+        return f"too-large:{too_large.group('name')}"
+    status = _REFUSED_STATUS.match(text)
+    if status:
+        return f"status:{status.group('id')} {status.group('allowed')}"
+    return f"text:{text}"
 
 
 def _retry_pause(attempt: int) -> float:
@@ -165,9 +195,9 @@ class WorkflowBounds:
     repo actually asked for.
     """
 
-    #: How many validation rounds are allowed. The last one cannot send work
-    #: back — reaching this count stops the workflow — so a cap of 3 permits
-    #: two loopbacks and three attempts at passing.
+    #: How many times Validate may send work back (DR-009). The next rejection
+    #: stops the workflow, so a cap of 3 permits three loopbacks and four
+    #: attempts at passing (#8). Like every count, it is at least 1 (DR-030).
     max_validation_iterations: int = UNLIMITED
     #: Wall-clock ceiling for the whole request.
     time_budget_seconds: float = float(UNLIMITED)
@@ -607,7 +637,11 @@ class StagedWorkflow:
 
                 if stage.name == VALIDATE:
                     verdict = self._judge(result.content, memory)
-                    emit.verdict(verdict, memory)
+                    cap = bounds.validation_iterations
+                    # A rejection past the cap sends nothing back: the run
+                    # ends on it, and the verdict says so (#191).
+                    ends_run = not verdict.passed and cap is not None and loopbacks + 1 > cap
+                    emit.verdict(verdict, memory, ends_run=ends_run)
                     if verdict.passed:
                         # One approving pass ends the run (DR-068).
                         break
@@ -620,12 +654,11 @@ class StagedWorkflow:
                         # first pass's reason too, as unconfirmed (#159). Kept
                         # out of the attempt, as below.
                         verdict = _with_unconfirmed(verdict, unconfirmed, unconfirmed_ids)
-                    cap = bounds.validation_iterations
-                    if cap is not None and loopbacks >= cap:
+                    if cap is not None and loopbacks > cap:
                         raise IterationBudgetExhausted(
                             f"Validation rejected the work {loopbacks} time(s), "
-                            "reaching the cap. The task is NOT complete. Last "
-                            f"feedback: {verdict.feedback}",
+                            f"and the cap allows {cap} send-back(s). The task is NOT "
+                            f"complete. Last feedback: {verdict.feedback}",
                             stage=VALIDATE,
                             iterations=loopbacks,
                         )
@@ -1634,14 +1667,17 @@ class _Emitter:
             tokens=result.usage.total_tokens,
         )
 
-    def verdict(self, verdict: Verdict, memory: RequestMemory) -> None:
+    def verdict(
+        self, verdict: Verdict, memory: RequestMemory, *, ends_run: bool = False
+    ) -> None:
         self._emit(
             "validation_verdict",
-            verdict.describe(),
+            "rejected; the send-back cap is reached" if ends_run else verdict.describe(),
             tier=self._tier,
             passed=verdict.passed,
             overridden=verdict.overridden,
             target=verdict.target,
+            ends_run=ends_run,
             unmet=list(verdict.unmet),
             feedback=verdict.feedback,
             requirements=summarise(list(memory.requirements)),

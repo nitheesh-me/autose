@@ -368,6 +368,11 @@ class ActivityIndicator:
         )
 
     def _on_validation_verdict(self, event: Event) -> None:
+        # A rejection that ends the run at the send-back cap sends nothing
+        # back; the "Out of attempts" panel that follows says why, with the
+        # validator's feedback (#191).
+        if event.data.get("ends_run"):
+            return
         self._print_above(verdict_panel(dict(event.data)))
 
     def _on_loopback(self, event: Event) -> None:
@@ -435,6 +440,25 @@ class ActivityIndicator:
         # A round came back whole: the text it streamed is the loop's to act
         # on, so a later discarded round must not call it "the text above".
         self._round_text = False
+
+    def _on_stream_resent(self, event: Event) -> None:
+        # DR-014 (amended, #22): the stream dropped after text was shown and
+        # the round is being sent again. The text above cannot be taken back;
+        # say under it that it was cut off and that the answer below replaces
+        # it, as for a discarded reply (#110).
+        self._flush_thought()
+        message = " ".join(event.message.split()) or (
+            "the connection dropped part-way; the text above was cut off, "
+            "and the answer below replaces it"
+        )
+        self._print_above(Text(f"  {THEME.warn_glyph} {message}", style=THEME.warning))
+        self._discarded_last = self._discarded_last or self._round_text
+        self._round_text = False
+        if self._answering:
+            # The re-sent request is a new wait: show it until its text.
+            self._answering = False
+            self._detail = ""
+            self._show("asking again")
 
     def _on_tool_call_malformed(self, event: Event) -> None:
         # DR-039 (amended, #110): the reply was thrown away and the model is

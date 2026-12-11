@@ -751,6 +751,14 @@ function handleEvent(id, frame) {
     case "tool_call_repeated":
       pushActivity(run, { kind: "fail", icon: "⊘", html: escapeHtml(frame.message || "Refused a repeated call") });
       break;
+    // DR-014 (amended, #22): a dropped stream sent again; the bridge marks the
+    // answer itself, so the feed only says it happened.
+    case "stream_resent":
+      pushActivity(run, { kind: "fail", icon: "△", html: escapeHtml(frame.message || RESENT_LINE) });
+      // A stage's narration is built here from its events, so the mark is
+      // added here too; a page rejoining gets it in the snapshot's narration.
+      if (!replaying && run.narration && !run.answer) run.narration += RESENT_MARK;
+      break;
     // DR-039: a retried tool call is visible, not silently absorbed.
     case "tool_call_malformed":
       pushActivity(run, { kind: "fail", icon: "△", html: malformedLine(data.reason, data.attempt) });
@@ -3923,6 +3931,13 @@ function cancelledLine(stage, rounds, kept, cause, reason) {
  * `reason` is the error's words for the person (#110), such as "it kept
  * repeating itself" for a reply DR-084 stopped; without them the runtime
  * could not parse the tool call the model wrote (#115). */
+/* What `stream_resent` says when its message is missing (DR-014, amended; #22). */
+const RESENT_LINE =
+  "the connection dropped part-way; the text above was cut off, and the answer below replaces it";
+/* The same mark the bridge puts into a single-pass run's answer (`_RESENT_MARK`). */
+const RESENT_MARK =
+  "\n\n*— the connection dropped part-way: the text above was cut off, and the answer below replaces it —*\n\n";
+
 function malformedLine(reason, attempt) {
   const count = `(${escapeHtml(String(attempt || 1))}/3)`;
   const why = String(reason || "").trim();

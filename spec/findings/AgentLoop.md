@@ -81,6 +81,13 @@ proves it in any state (`AutoSE.AgentLoop.out_of_room_ends_the_call`). The recor
 
 ## AgentLoop-3: the Execute stage nudges a silent model five times
 
+**Fixed by nitheesh-me/autose#21 (decision #138, option A).** `BaseAgent` no longer gives an
+empty turn the "make the changes" nudge, so a silent model in Execute gets DR-019's two nudges
+and the call ends `empty_answer`. A text answer that changed nothing still gets it. Lean proves
+DR-019.c4 (`silent_nudged_twice_everywhere`, with `empty_turn_no_change_nudge`); the witness
+below is kept untagged as `execute_silent_nudged_five_times_before` (`emptyChangeNudge`). The
+record below is as found.
+
 - **Claim** DR-019.c4: "This is bounded at two nudges per agent call by default. After that the
   call ends with its existing `empty_answer` outcome"
 - **Code** `src/logic/common/agent.py:705-722` (the `requires_changes` no-change nudge, up to
@@ -112,7 +119,15 @@ proves it in any state (`AutoSE.AgentLoop.out_of_room_ends_the_call`). The recor
 - **Security** no
 - **Fix** amend DR-014's consequence to refer to DR-016/DR-019.
 
-## AgentLoop-5: a stream that drops part-way shows one generation and acts on another
+## AgentLoop-5: a stream that drops part-way shows one generation and acts on another, #22 (fixed)
+
+**Fixed by nitheesh-me/autose#22**, as decided in Discussion #145 (option A). The re-send is kept
+(DR-078), and the stream now yields a `resent` chunk before it, then the re-sent answer's text:
+`_stream_round` turns the chunk into a `stream_resent` event, which the terminal, the dashboard
+(live answer, feed and stored steps) and `--json` show as "the text above was cut off, and the
+answer below replaces it". DR-014.c3 is amended to allow the one re-send and is proved
+(`resent_once_and_marked`); the witness is kept untagged as `dropped_stream_second_generation_before`,
+over `openaiStreamBefore`. The repro is an ordinary test now. The record below is as found.
 
 - **Claim** DR-014.c3: "A streaming round never issues a second request to recover its tool
   calls, and the text the user sees is the text of the turn the loop acted on."

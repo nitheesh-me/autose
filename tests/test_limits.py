@@ -1879,10 +1879,37 @@ def test_a_stage_refused_the_same_way_five_times_in_a_row_fails(tmp_path):
     assert pauses.seconds == [RETRY_PAUSE_SECONDS] * (SAME_FAILURE_LIMIT - 2)
 
 
-def test_a_model_whose_complaint_changes_is_still_retried(tmp_path):
-    """DR-030's "a fourth attempt at a ledger" still gets through, and so does a ninth:
-    a different malformed line each time is a different reason, so nothing is stopped."""
+def test_a_malformed_line_that_changes_each_time_is_still_the_same_reason(tmp_path):
+    """#161: the complaint quotes the model's line, but the line is the model's text, not the
+    reason. A different malformed line each time is the same reason, so the stage stops after
+    five, as for a missing ledger."""
     script = [r for i in range(8) for r in (_malformed(i), _malformed(100 + i))]
+    script += [_answer(plan("R1")), _answer(execute("R1"))]
+    outcome = CraftWorkflow(pause=_Pauses()).run(_craft_request(tmp_path, script))
+
+    assert outcome.stop_reason == "stage_failed"
+    assert "5 attempts in a row failed for the same reason" in outcome.answer
+    assert "Malformed ledger line" in outcome.answer
+
+
+def test_a_status_the_stage_may_not_use_is_one_reason_whatever_it_says(tmp_path):
+    """#161: a refused status counts by its requirement and the statuses allowed, not by the
+    status the model wrote."""
+    statuses = ["Done", "Finished", "Complete", "Implemented", "Verified", "OK", "Yes"]
+    script = [r for status in statuses for r in (
+        _answer(f"The plan.\n\n## REQUIREMENTS STATUS\n- R1 [{status}] — a step"),) * 2]
+    script += [_answer(plan("R1")), _answer(execute("R1"))]
+    outcome = CraftWorkflow(pause=_Pauses()).run(_craft_request(tmp_path, script))
+
+    assert outcome.stop_reason == "stage_failed"
+    assert "5 attempts in a row failed for the same reason" in outcome.answer
+
+
+def test_a_model_whose_complaint_changes_kind_is_still_retried(tmp_path):
+    """DR-030's "a fourth attempt at a ledger" still gets through, and so does a ninth, when
+    the reason itself changes: a malformed line, then no ledger at all, by turns."""
+    script = [r for i in range(4) for r in (
+        _malformed(i), _malformed(100 + i), _answer("no ledger here"), _answer("no ledger here"))]
     script += [_answer(plan("R1")), _answer(execute("R1"))]
     pauses = _Pauses()
     outcome = CraftWorkflow(pause=pauses).run(_craft_request(tmp_path, script))
@@ -2095,7 +2122,8 @@ def test_the_wait_ends_soon_after_a_stop_from_another_thread():
 
 def test_what_counts_as_the_same_reason():
     """Case and spacing are not progress; for a missing section, only the section
-    counts; anything else that differs is a different reason."""
+    counts; the model's quoted text does not count (#161); anything else that differs is a
+    different reason."""
     from logic.workflows.staged import _failure_reason
 
     missing = ("Missing the '## REQUIREMENTS STATUS' section. End the response with "
@@ -2107,9 +2135,30 @@ def test_what_counts_as_the_same_reason():
     assert _failure_reason(missing) != _failure_reason(
         "Missing the '## VERDICT' section. End the response with exactly one such section."
     )
-    assert _failure_reason("Malformed ledger line: '- R1 a'.") != _failure_reason(
+    assert _failure_reason("Malformed ledger line: '- R1 a'.") == _failure_reason(
         "Malformed ledger line: '- R1 b'."
     )
+    assert _failure_reason("Malformed ledger line: '- R1 a'.") != _failure_reason(missing)
+    assert _failure_reason("Duplicate requirement ID: R1") == _failure_reason(
+        "Duplicate requirement ID: R9")
+    changed = "The requirement IDs changed: {}. Echo back exactly the IDs you were given."
+    assert _failure_reason(changed.format("invented R7")) == _failure_reason(
+        changed.format("dropped R1; invented R8"))
+    large = "the '{}' artifact is {} characters, over the 60000 limit for one stage output."
+    assert _failure_reason(large.format("plan", 61234)) == _failure_reason(
+        large.format("plan", 70001))
+    assert _failure_reason(large.format("plan", 61234)) != _failure_reason(
+        large.format("execution_summary", 61234))
+    kinds = {_failure_reason(c) for c in (
+        "Duplicate requirement ID: R1", changed.format("invented R7"),
+        large.format("plan", 61234), "Malformed ledger line: '- R1 a'.", missing)}
+    assert len(kinds) == 5
+    refused = "Requirement R1 has status '{}'; this stage may only use: Not Started."
+    assert _failure_reason(refused.format("Done")) == _failure_reason(refused.format("x'; y"))
+    assert _failure_reason(refused.format("Done")) != _failure_reason(
+        "Requirement R2 has status 'Done'; this stage may only use: Not Started.")
+    assert _failure_reason(refused.format("Done")) != _failure_reason(
+        "Requirement R1 has status 'Done'; this stage may only use: Implemented, Not Started.")
     assert _failure_reason("Duplicate requirement ID:  R1") == _failure_reason(
         "duplicate requirement id: r1"
     )
