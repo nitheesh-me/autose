@@ -169,11 +169,13 @@ denied commands and writes, unknown tools, fetches and background reads. The rec
 **Fixed by nitheesh-me/autose#119.** In the write branch of `_iterate`, a call the executor did
 not run (`result.executed` false, as for a denial) is handled like a failed one: it adds nothing
 to `changes_made`, skips the revert check (so no "already wrote earlier" note), and leaves the
-read tallies and the failed-write record as they were. It counts as progress only when it is
-a new call: a denial names only the path, so its text alone would make every declined write to
-one file look the same (found by the review of the fix). Lean proves CODE.requires-changes (`change_needs_a_write_that_ran`, on
-`countsAsChange`, which now reads `executed`); the witness below is kept untagged against the
-loop before this fix (`countsAsChangeBefore`). The record below is as found.
+read tallies as they were. A denial is not recorded as a failed write and leaves the record as
+it was; a call that did not run with an error result (unparseable arguments) is recorded, as
+before. It counts as progress only when it is a new call: a denial names only the path, so its
+text alone would make every declined write to one file look the same (found by the review of the
+fix). Lean proves CODE.requires-changes (`change_needs_a_write_that_ran`, on `countsAsChange`,
+which now reads `executed`); the witness below is kept untagged against the loop before this fix
+(`countsAsChangeBefore`). The record below is as found.
 
 Found while reviewing #113. Lean: `AutoSE.Tools.FailedWrite.denied_write_counts_as_change`.
 
@@ -199,11 +201,10 @@ DR-070.c8 (`refusal_states_checked_facts`) and the new DR-070.c9
 before this fix (`onCallBefore120`). The differential test gains an `outside` step, `t.py`
 rewritten between two calls. The digest is read before the write runs, so a rewrite during the
 call is not taken for the content it failed against. The refusal still says "No file has changed
-since"; the loop checks the write's own file. Not covered: a `write_file` that failed on a folder
-above the file (a file in its place, no write permission) that a background command then fixes;
-the file is still `absent`, so the resend is refused. A file past the journal's snapshot cap is
-compared by size and modification time instead of read. The record
-below is as found.
+since"; the loop checks the write's own file. Not covered: a `write_file` that failed on a
+folder above the file (a file in its place, no write permission) that a background command then
+fixes; the file is still `absent`, so the resend is refused. A file past the journal's snapshot
+cap is compared by size and modification time instead of read. The record below is as found.
 
 Found while reviewing #113. Lean: `AutoSE.Tools.FailedWrite.background_change_unseen`.
 

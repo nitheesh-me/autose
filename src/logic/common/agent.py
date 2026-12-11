@@ -1205,10 +1205,9 @@ class BaseAgent:
 
         `absent` for a file that does not exist, and `unreadable` when the path
         cannot be read as a file (outside the workspace, a directory, a named
-        pipe, which would block the read). A file
-        past the journal's snapshot cap is not read: its size and modification
-        time stand in for its content. Only the target file is looked at, not
-        the folders above it.
+        pipe, which would block the read). A file past the journal's snapshot
+        cap is not read: its size and modification time stand in for its
+        content. Only the target file is looked at, not the folders above it.
         """
         path = call.arguments.get("path")
         if not isinstance(path, str):
