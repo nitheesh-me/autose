@@ -53,6 +53,28 @@ theorem nonascii_space_key_accepted :
   have := (h 0xA0 (by simp)).1
   simp [pyIsSpace] at this
 
+/-- What `http.client` can send as the key's part of `Authorization: Bearer <key>`: `putheader`
+encodes the value as Latin-1, so every code point must be at most U+00FF. -/
+def headerEncodable (v : List Nat) : Bool := v.all (· ≤ 0xFF)
+
+/-- `validate_api_key`'s docstring: "Return *key* stripped, or refuse a value that cannot be a
+header." A zero-width space (U+200B, category `Cf`) or a Cyrillic letter (U+0442) is neither
+whitespace nor a control character, so the key is accepted, and every request with it raises
+`UnicodeEncodeError` while the header is encoded. DR-036.c2 does not rule either out: the key is
+well formed by the DR's own words, so this is a gap in the DR, not a refutation of c2. -/
+@[dr_refutes "CODE.key-header" 156]
+theorem key_that_cannot_be_a_header_accepted :
+    validateApiKey [97, 0x200B, 98] = some [97, 0x200B, 98] ∧
+    headerEncodable [97, 0x200B, 98] = false ∧
+    validateApiKey [97, 0x442, 98] = some [97, 0x442, 98] ∧
+    headerEncodable [97, 0x442, 98] = false ∧
+    wellFormedKey [97, 0x200B, 98] := by
+  refine ⟨by decide +kernel, by decide, by decide +kernel, by decide,
+    by simp, by simp [maxKeyLength], ?_⟩
+  intro c hc
+  simp only [List.mem_cons, List.not_mem_nil, or_false] at hc
+  rcases hc with rfl | rfl | rfl <;> decide
+
 /-! ## `mask_key` (DR-036.c3) -/
 
 def bullets : List Char := ['•', '•', '•', '•']

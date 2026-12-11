@@ -257,6 +257,47 @@ against a fake model server. No Lean witness: DR-030.c19 is out of scope (browse
 - **Fix** key the pending stop by session id (a `Set` of ids, or `entry.stopping` on the open
   entry), and clear it from that session's `busy`/`turn` frames.
 
+## Dashboard-14: Connect sends a key to the server before refusing it, #157
+
+Seen while checking key handling after #46; run on `verified-se` in the dashboard against a fake
+model server. No Lean witness: `SessionBridge.connect` is not modelled.
+
+- **Claim** DR-036.c2, "A key must be non-empty, at most 4,096 characters, and contain no
+  whitespace or control character" (the DR goes on: "anything else is a paste error or an
+  attempt to inject a header").
+- **Code** `src/gui/bridge.py:751`: `connect` probes the typed address with the typed key
+  (`probe_runtime(…, api_key=key)`), and only `self._credentials.save` (`:792`) runs
+  `validate_api_key`. The key goes to the address the user typed, never to another one.
+- **Trigger** Settings, OpenAI-compatible, Connect with an address and the key `sk-test 000`.
+- **Repro** (`test_connect_refuses_a_key_before_sending_it`): the probe is called with the key;
+  in the dashboard the server logs `Authorization: 'Bearer sk-test 000'`, then the page says "an
+  API key cannot contain spaces or control characters".
+- **Severity** low.
+- **security:** no. The key reaches only the host the user named; `http.client` refuses CR/LF,
+  so it cannot add a header.
+- **Fix** call `validate_api_key` on a typed key before the probe, and raise its message as a
+  `BridgeError`.
+
+## Dashboard-15: a key from `AUTOSE_API_KEY` is labelled "from config", #158
+
+Seen while checking key handling after #46; run on `verified-se` in the dashboard. No Lean
+witness: the key's source label is not modelled.
+
+- **Claim** DR-036: "the source (`stored`, `environment`, `config`)", and the order of sources:
+  "`AUTOSE_API_KEY` …; the credentials file; the provider's own conventional variable …; a
+  legacy `inference.api_key`".
+- **Code** `src/gui/bridge.py:1759` passes `configured.api_key` as `configured_keys`, whether it
+  came from `AUTOSE_API_KEY` or `config.yaml`, and `CredentialStore.view` (`credentials.py:149`)
+  labels any such key `config`. `environment` is used only for the provider's own variable
+  (`OLLAMA_API_KEY`). The settings page shows "key ••••abcd · from config" on a provider card,
+  and "Key ••••abcd saved" in the OpenAI-compatible card's key field.
+- **Trigger** `AUTOSE_PROVIDER=vllm AUTOSE_API_KEY=… autose --web` with no config file.
+- **Repro** (`test_a_key_from_autose_api_key_is_labelled_environment`): `key_source` is `config`.
+- **Severity** low: a person looking for the key looks in the wrong file.
+- **security:** no. Only the masked tail is shown, as DR-036.c3 allows.
+- **Fix** record where the configured key came from in `load_config` and pass it through, so
+  the view says `environment` for `AUTOSE_API_KEY`.
+
 ## Out-of-scope reclassifications
 
 - **DR-032.c4** ("A Pro config's `tuning.forge` section and `prompts.design` override are ignored

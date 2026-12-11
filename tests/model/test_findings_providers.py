@@ -30,7 +30,7 @@ from logic.tuning import Tuning
 from logic.user_config import save_default_inference
 
 #: Where each finding is reported (an issue, or a private security advisory).
-REPORTS = {1: 'nitheesh-me/autose#41', 101: 'nitheesh-me/autose#46', 102: 'nitheesh-me/autose#47', 103: 'nitheesh-me/autose#60', 106: 'nitheesh-me/autose#48', 107: 'nitheesh-me/autose#49', 108: 'nitheesh-me/autose#109', 2: 'nitheesh-me/autose#42', 3: 'nitheesh-me/autose#43', 5: 'nitheesh-me/autose#44', 6: 'nitheesh-me/autose#45'}
+REPORTS = {1: 'nitheesh-me/autose#41', 101: 'nitheesh-me/autose#46', 102: 'nitheesh-me/autose#47', 103: 'nitheesh-me/autose#60', 106: 'nitheesh-me/autose#48', 107: 'nitheesh-me/autose#49', 108: 'nitheesh-me/autose#109', 109: 'nitheesh-me/autose#156', 2: 'nitheesh-me/autose#42', 3: 'nitheesh-me/autose#43', 5: 'nitheesh-me/autose#44', 6: 'nitheesh-me/autose#45'}
 
 
 def providers_finding(n: int):
@@ -253,3 +253,16 @@ def test_stream_false_on_vllm_sends_one_plain_request(monkeypatch):
 def test_stream_false_sends_one_non_streaming_request(monkeypatch, provider):
     """CODE.stream-false — `AutoSE.Providers.StreamSetting.ollama_ignores_stream_false`."""
     assert _stream_flags(monkeypatch, provider) in ([None], [False])
+
+
+@providers_finding(109)
+@pytest.mark.parametrize("key", ["sk-test-000\u200b", "sk-test-000\u2060", "sk-\u0442est-000"])
+def test_a_key_that_cannot_be_a_header_is_refused(key):
+    """CODE.key-header — `AutoSE.Providers.Credentials.key_that_cannot_be_a_header_accepted`.
+
+    A zero-width space, a word joiner or a Cyrillic letter is neither whitespace nor a control
+    character, so DR-036.c2 does not rule it out, but `http.client` cannot encode it in a
+    header: every request with the key raises `UnicodeEncodeError`.
+    """
+    with pytest.raises(ConfigurationError):
+        validate_api_key(key)

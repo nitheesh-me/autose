@@ -26,7 +26,7 @@ from gui.server import STATIC_ROOT, Dashboard, DashboardHandler  # noqa: E402
 from tests.test_gui import _MODEL, _config, _drain, _Gated, _run_palette  # noqa: E402
 
 #: Where each finding is reported (an issue, or a private security advisory).
-REPORTS = {2: 'nitheesh-me/autose#31', 3: 'nitheesh-me/autose#32', 5: 'nitheesh-me/autose#33', 6: 'nitheesh-me/autose#34', 7: 'nitheesh-me/autose#60', 8: 'nitheesh-me/autose#103', 9: 'nitheesh-me/autose#104', 10: 'nitheesh-me/autose#105', 11: 'nitheesh-me/autose#106', 12: 'nitheesh-me/autose#115', 13: 'nitheesh-me/autose#131'}
+REPORTS = {2: 'nitheesh-me/autose#31', 3: 'nitheesh-me/autose#32', 5: 'nitheesh-me/autose#33', 6: 'nitheesh-me/autose#34', 7: 'nitheesh-me/autose#60', 8: 'nitheesh-me/autose#103', 9: 'nitheesh-me/autose#104', 10: 'nitheesh-me/autose#105', 11: 'nitheesh-me/autose#106', 12: 'nitheesh-me/autose#115', 13: 'nitheesh-me/autose#131', 14: 'nitheesh-me/autose#157', 15: 'nitheesh-me/autose#158'}
 
 
 def finding(n: int):
@@ -753,3 +753,57 @@ def test_each_session_s_own_frame_or_snapshot_ends_its_pending_stop():
     assert out["busy_only"] == [False, True]
     assert out["snapshot_only"] == [False, True]
     assert out["b"] == {"card": STOPPING, "composer": STOPPING}
+
+
+def _keyed_bridge(tmp_path, monkeypatch, probed: list):
+    """A bridge on vLLM at a closed port, `AUTOSE_API_KEY` set; every probe recorded, none sent."""
+    from logic.config import load_config
+    from logic.credentials import CredentialStore
+    from logic.inference.discovery import DetectedRuntime
+
+    def probe(provider, *, base_url="", timeout=1.5, api_key=""):
+        probed.append((provider.name, base_url, api_key))
+        return DetectedRuntime(provider=provider.name, base_url=base_url, reachable=False,
+                               error="not probed in this test", description="")
+
+    monkeypatch.setattr("logic.inference.discovery.probe_runtime", probe)
+    monkeypatch.setattr("logic.connections.probe_runtime", probe)
+    for name in ("AUTOSE_CONFIG", "AUTOSE_MODEL", "AUTOSE_CONTEXT_LIMIT", "AUTOSE_WORKSPACE",
+                 "OLLAMA_API_KEY"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv("HOME", str(tmp_path / "home"))
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "xdg"))
+    monkeypatch.setenv("AUTOSE_PROVIDER", "vllm")
+    monkeypatch.setenv("AUTOSE_BASE_URL", "http://127.0.0.1:9/v1")
+    monkeypatch.setenv("AUTOSE_API_KEY", "sk-test-000-env-abcd")
+    (tmp_path / "ws").mkdir()
+    config = load_config(workspace_root=tmp_path / "ws")
+    return SessionBridge(config, default_tier="spark", config_path=tmp_path / "config.yaml",
+                         credentials=CredentialStore(tmp_path / "credentials.yaml"))
+
+
+@seen_in_the_dashboard(14)
+def test_connect_refuses_a_key_before_sending_it(tmp_path, monkeypatch):
+    """DR-036.c2: a typed key the credentials file would refuse is refused before the probe.
+
+    Today Connect probes the address with the key first, and only `CredentialStore.save`
+    refuses it, so the server has already been sent a key the dashboard then refuses.
+    """
+    probed: list = []
+    bridge = _keyed_bridge(tmp_path, monkeypatch, probed)
+    probed.clear()
+    with pytest.raises(BridgeError, match="cannot contain spaces"):
+        bridge.connect("http://127.0.0.1:9/v1", api_key="sk-test 000")
+    assert [key for _, _, key in probed] == []
+
+
+@seen_in_the_dashboard(15)
+def test_a_key_from_autose_api_key_is_labelled_environment(tmp_path, monkeypatch):
+    """DR-036: a `KeyView`'s source is `stored`, `environment` or `config`.
+
+    A key from `AUTOSE_API_KEY` is passed to `list_connections` as a configured key, so its
+    view says `config`, and the settings page shows "from config" with no config file at all.
+    """
+    bridge = _keyed_bridge(tmp_path, monkeypatch, [])
+    rows = {row["provider"]: row for row in bridge.providers()["providers"]}
+    assert rows["vllm"]["has_key"] and rows["vllm"]["key_source"] == "environment"

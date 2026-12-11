@@ -32,7 +32,7 @@ SRC = Path(__file__).resolve().parents[2] / "src"
 
 
 #: Where each finding is reported (an issue, or a private security advisory).
-REPORTS = {1: 'nitheesh-me/autose#35', 2: 'nitheesh-me/autose#36', 3: 'nitheesh-me/autose#60', 4: 'nitheesh-me/autose#37', 5: 'nitheesh-me/autose#38', 6: 'nitheesh-me/autose#39', 7: 'nitheesh-me/autose#40', 8: 'nitheesh-me/autose#75', 9: 'nitheesh-me/autose#76', 10: 'nitheesh-me/autose#77', 11: 'nitheesh-me/autose#130'}
+REPORTS = {1: 'nitheesh-me/autose#35', 2: 'nitheesh-me/autose#36', 3: 'nitheesh-me/autose#60', 4: 'nitheesh-me/autose#37', 5: 'nitheesh-me/autose#38', 6: 'nitheesh-me/autose#39', 7: 'nitheesh-me/autose#40', 8: 'nitheesh-me/autose#75', 9: 'nitheesh-me/autose#76', 10: 'nitheesh-me/autose#77', 11: 'nitheesh-me/autose#130', 12: 'nitheesh-me/autose#159', 13: 'nitheesh-me/autose#160'}
 
 
 def finding(n: int):
@@ -222,3 +222,60 @@ def test_a_stuck_plan_is_not_retried_at_full_speed(tmp_path):
     finally:
         stop.cancel()
     assert len(model.requests) < 50
+
+
+def _two_unchecked_validate_passes(tmp_path):
+    """Plan, Execute, then two Validate passes that each leave R2 `Unverified`, the first with a
+    named defect and a check script, then Execute and a passing Validate. Validate is put back
+    in front of the runner, since no tier runs it after DR-083. Returns the stage prompts that
+    Validate and Execute were given, in order."""
+    plan = "The plan.\n\n## REQUIREMENTS STATUS\n- R1 [Not Started] — parse\n- R2 [Not Started] — empty"
+    done = ("Did it.\n\n## REQUIREMENTS STATUS\n- R1 [Implemented] — parse — Evidence: a.py\n"
+            "- R2 [Implemented] — empty — Evidence: a.py")
+    unchecked = ("Checked.\n\n## REQUIREMENTS STATUS\n- R1 [Verified] — parse — Evidence: ran it\n"
+                 "- R2 [Unverified] — empty — Evidence: no check ran\n\nVERDICT: FAIL execute — {}")
+    passed = ("Checked.\n\n## REQUIREMENTS STATUS\n- R1 [Verified] — parse — Evidence: ran it\n"
+              "- R2 [Verified] — empty — Evidence: ran it\n\nVERDICT: PASS")
+    model = ScriptedChatModel([
+        _answer(plan),
+        _tool("write_file", "e1", path="a.py", content="def parse(s):\n    return s or None\n"),
+        _answer(done),
+        _tool("write_file", "v1", path=".autose-scratch/check_r1.py", content="print('ok')\n"),
+        _answer(unchecked.format("returns None on empty input")),
+        _answer(unchecked.format("ran out of time before checking R2")),
+        _tool("write_file", "e2", path="a.py", content="def parse(s):\n    return s\n"),
+        _answer(done),
+        _answer(passed),
+    ])
+    request = WorkflowRequest(prompt="parse it", workspace=Workspace.at(tmp_path), model=model,
+                              events=RecordingEventSink(),
+                              approval_gate=RecordingApprovalGate(default=True))
+    StagedWorkflow(CRAFT, (PLAN, EXECUTE, VALIDATE)).run(request)
+    firsts = [r["messages"][1]["content"] for r in model.requests if len(r["messages"]) == 2]
+    return ([p for p in firsts if p.startswith("You are the VALIDATE stage")],
+            [p for p in firsts if p.startswith("You are the EXECUTE stage")])
+
+
+@seen_in_a_run(12)
+def test_a_second_unchecked_pass_keeps_the_first_pass_s_defect(tmp_path):
+    """DR-068.c6 (#7) one step on: the re-check also checked nothing, so Execute runs again.
+    The defect the first pass named, which nothing confirmed or ruled out, should reach it."""
+    _, executes = _two_unchecked_validate_passes(tmp_path)
+    assert "returns None on empty input" in executes[1]
+
+
+@seen_in_a_run(13)
+def test_the_re_check_is_not_told_not_to_run_a_check(tmp_path):
+    """`staged.py`: nothing recorded as an attempt may read, under "Do not repeat these
+    approaches", as an instruction. The re-check's own instruction is recorded."""
+    validates, _ = _two_unchecked_validate_passes(tmp_path)
+    earlier = validates[1].split("# Earlier attempts", 1)[-1].split("# Why this was sent back", 1)[0]
+    assert "Run a check for each of them first" not in earlier
+
+
+@seen_in_a_run(13)
+def test_the_re_check_is_not_told_the_work_changed(tmp_path):
+    """EARLIER_CHECKS_NOTICE says the work has changed since the earlier checks ran. Before a
+    re-check nothing has run since the pass that wrote them."""
+    validates, _ = _two_unchecked_validate_passes(tmp_path)
+    assert "has changed since they ran" not in validates[1]
