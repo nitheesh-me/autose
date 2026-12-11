@@ -392,6 +392,28 @@ theorem same_failure_stops_stage (rescope : Bool) (m : Mem) (r : Reason) (n : Na
     exact few_failures_continue rescope m r xs none 0 n hall (by simp)
       (by simp [sameFailureLimit] at hl ⊢; omega)
 
+/-- DR-030.c20 and c27 wherever the five fall: whatever came before (failures for other
+reasons, round-capped attempts, failures for this reason already counted), five attempts in a
+row that fail for one reason end the stage `failed`, whatever would have come after them. -/
+@[dr_claim "DR-030.c20" "DR-030.c27"]
+theorem same_failure_stops_from_any_state (rescope : Bool) (m : Mem) (r : Reason)
+    (last : Option Reason) (run n : Nat) (xs rest : List AttemptObs)
+    (hall : ∀ a ∈ xs, FailsFor rescope m r a) (hl : xs.length = sameFailureLimit) :
+    runStageFrom none rescope m last run n (xs ++ rest) = .failed := by
+  cases xs with
+  | nil => simp [sameFailureLimit] at hl
+  | cons a xs =>
+    rw [List.cons_append, step_fails rescope m r a (hall a (by simp)) last run n (xs ++ rest)]
+    simp only
+    generalize hk : (if last == some r then run + 1 else 1) = k
+    have hk1 : 1 ≤ k := by split at hk <;> omega
+    simp only [List.length_cons] at hl
+    by_cases h : k ≥ sameFailureLimit
+    · simp [h]
+    · simp only [h, decide_false, Bool.false_eq_true, ↓reduceIte]
+      exact same_failures_stop rescope m r rest xs (some r) k (n + 1)
+        (fun x hx => hall x (by simp [hx])) (by simp; omega) (by omega) (by omega)
+
 /-- DR-030 as amended (#130): "An attempt cut off by a configured `max_tool_rounds` is not
 counted, since it may still be making progress, and the count starts again after it." With no
 `max_format_retries`, round-capped attempts, however many, never end the stage on their own,
@@ -514,19 +536,20 @@ def missingSection (t : Str) : Option Str :=
     then some sec else none
   else none
 
-/-- `_failure_reason`: the folded complaint, or `missing:` and the section's name. -/
+/-- `_failure_reason`: `text:` and the folded complaint, or `missing:` and the section's name. -/
 @[py_mirror "logic.workflows.staged._failure_reason"]
 def failureReason (s : Str) : Str :=
   let t := fold s
   match missingSection t with
   | some sec => "missing:".toList ++ sec
-  | none => t
+  | none => "text:".toList ++ t
 
 /-- DR-030 as amended (#130): "Two failures have the same reason when the complaint is the same
 once case is ignored and runs of whitespace count as one space, or when both name the same
-missing section." The
-reason depends only on the folded complaint, and two complaints naming the same missing section
-have the same reason whatever else they say. -/
+missing section." Both ways: the
+reason depends only on the folded complaint, two complaints naming the same missing section
+have the same reason whatever else they say, and two complaints with the same reason are one
+or the other. -/
 @[dr_claim "DR-030.c21"]
 theorem same_reason_when (s t : Str)
     (h : fold s = fold t ∨ ∃ sec, missingSection (fold s) = some sec ∧
@@ -535,6 +558,15 @@ theorem same_reason_when (s t : Str)
   rcases h with h | ⟨sec, hs, ht⟩
   · simp [failureReason, h]
   · simp [failureReason, hs, ht]
+
+/-- The converse of `same_reason_when`. Untagged: together with it, this is DR-030.c21 both
+ways. -/
+theorem same_reason_only_when (s t : Str) (h : failureReason s = failureReason t) :
+    fold s = fold t ∨ ∃ sec, missingSection (fold s) = some sec ∧
+      missingSection (fold t) = some sec := by
+  simp only [failureReason] at h
+  cases hs : missingSection (fold s) <;> cases ht : missingSection (fold t) <;>
+    rw [hs, ht] at h <;> simp_all
 
 /-- The complaints `parse_requirements` writes, folded: case and spacing do not change the
 reason, the missing ledger is one reason whatever follows it, and a different malformed line
@@ -547,7 +579,7 @@ example :
     failureReason missing ≠ failureReason ("Missing the '## VERDICT' section.".toList) ∧
     failureReason ("Malformed ledger line: '- R1 a'.".toList) ≠
       failureReason ("Malformed ledger line: '- R1 b'.".toList) ∧
-    failureReason ("Missing the '## X' sections".toList) = "missing the '## x' sections".toList := by
+    failureReason ("Missing the '## X' sections".toList) = "text:missing the '## x' sections".toList := by
   decide +kernel
 
 end AutoSE.Pipeline.Runner

@@ -80,7 +80,7 @@
     "functions_mirrored": 245,
     "mirrors_diff_tested": 268,
     "mirrors_total": 453,
-    "lean_theorems": 533,
+    "lean_theorems": 534,
     "sorry_free": true
   },
   "by_dr": {
@@ -3845,6 +3845,7 @@
         "logic.workflows.staged.SAME_FAILURE_LIMIT"
       ],
       "proved_by": [
+        "AutoSE.Pipeline.Runner.same_failure_stops_from_any_state",
         "AutoSE.Pipeline.Runner.same_failure_stops_stage"
       ],
       "refuted_by": [],
@@ -3948,6 +3949,7 @@
         "logic.workflows.staged.StagedWorkflow._run_stage"
       ],
       "proved_by": [
+        "AutoSE.Pipeline.Runner.same_failure_stops_from_any_state",
         "AutoSE.Pipeline.Runner.same_failure_stops_stage"
       ],
       "refuted_by": [],

@@ -113,11 +113,12 @@ def _failure_reason(complaint: str) -> str:
     so a difference in spacing or case alone is not progress. For a missing
     section, only the section's name counts, whatever the rest of the message
     says. Anything else that differs, such as which ledger line is malformed,
-    makes it a different reason.
+    makes it a different reason. The two kinds are prefixed so that no
+    complaint's text can equal a missing section's reason.
     """
     text = " ".join(complaint.split()).casefold()
     missing = _MISSING_SECTION.match(text)
-    return f"missing:{missing.group('section')}" if missing else text
+    return f"missing:{missing.group('section')}" if missing else f"text:{text}"
 
 
 def _retry_pause(attempt: int) -> float:
