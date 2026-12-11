@@ -205,8 +205,8 @@ def unmetRequirements (t : TurnF) : List FollowUp :=
         else String.ofList (strip r.id.toList)
       some ("Finish " ++ ident ++ ": " ++ String.ofList (d.toList.filter (· != '`')), p)
 
-/-- The file `_after_changes` explains: the main source file, or else the first test file
-(#56). -/
+/-- The file `_after_changes` explains: the main source file, or else the first test file that
+is not a decision record (#56). -/
 def explained (t : TurnF) : Option Changed :=
   let paths := t.changes.filter (·.path != "")
   let sources := paths.filter (fun c => !c.isTest && !hasRec false c.path.toList)
@@ -214,7 +214,7 @@ def explained (t : TurnF) : Option Changed :=
   | some c => some c
   | none => match sources.head? with
     | some c => some c
-    | none => (paths.filter (·.isTest)).head?
+    | none => (paths.filter (fun c => c.isTest && !hasRec false c.path.toList)).head?
 
 /-- `_after_changes`. -/
 @[py_mirror "logic.followups._after_changes"]
@@ -499,7 +499,7 @@ theorem tests_only_run_gets_no_explain_before :
   decide +kernel
 
 theorem explained_some (t : TurnF) (c : Changed) (hc : c ∈ t.changes) (hp : c.path ≠ "")
-    (hk : c.isTest = true ∨ hasRec false c.path.toList = false) : (explained t).isSome := by
+    (hr : hasRec false c.path.toList = false) : (explained t).isSome := by
   unfold explained
   simp only
   split
@@ -507,32 +507,26 @@ theorem explained_some (t : TurnF) (c : Changed) (hc : c ∈ t.changes) (hp : c.
   · split
     · rfl
     · rename_i hnone
-      have hmem : c ∈ t.changes.filter (·.path != "") := by simp [hc, hp]
-      rcases hk with ht | hr
-      · cases h : ((t.changes.filter (·.path != "")).filter (·.isTest)).head? with
+      cases ht : c.isTest
+      · have : c ∈ (t.changes.filter (·.path != "")).filter
+            (fun c => !c.isTest && !hasRec false c.path.toList) := by
+          simp [ht, hr]; exact ⟨hc, hp⟩
+        rw [List.head?_eq_none_iff] at hnone; simp [hnone] at this
+      · cases h : ((t.changes.filter (·.path != "")).filter
+            (fun c => c.isTest && !hasRec false c.path.toList)).head? with
         | some _ => rfl
         | none =>
-          have : c ∈ (t.changes.filter (·.path != "")).filter (·.isTest) := by
-            simp [hmem, ht]; exact ⟨hc, hp⟩
-          rw [List.head?_eq_none_iff] at h; simp [h] at this
-      · cases ht : c.isTest
-        · have : c ∈ (t.changes.filter (·.path != "")).filter
-              (fun c => !c.isTest && !hasRec false c.path.toList) := by
+          have : c ∈ (t.changes.filter (·.path != "")).filter
+              (fun c => c.isTest && !hasRec false c.path.toList) := by
             simp [ht, hr]; exact ⟨hc, hp⟩
-          rw [List.head?_eq_none_iff] at hnone; simp [hnone] at this
-        · cases h : ((t.changes.filter (·.path != "")).filter (·.isTest)).head? with
-          | some _ => rfl
-          | none =>
-            have : c ∈ (t.changes.filter (·.path != "")).filter (·.isTest) := by
-              simp [ht]; exact ⟨hc, hp⟩
-            rw [List.head?_eq_none_iff] at h; simp [h] at this
+          rw [List.head?_eq_none_iff] at h; simp [h] at this
 
 /-- DR-063.c4: "Explain what you changed in <file>" "whatever the ending" for files still
-changed. Whenever a still-changed file is a test or not a decision record, `_after_changes`
+changed. Whenever a still-changed file, test or not, is not a decision record, `_after_changes`
 offers to explain one, whether or not the run completed; and the #56 input now gets it. -/
 @[dr_claim "DR-063.c4"]
 theorem explain_whatever_the_ending (t : TurnF) (c : Changed) (hc : c ∈ t.changes)
-    (hp : c.path ≠ "") (hk : c.isTest = true ∨ hasRec false c.path.toList = false) :
+    (hp : c.path ≠ "") (hk : hasRec false c.path.toList = false) :
     ∃ e : Changed, ("Explain what you changed in " ++ e.name,
           "Explain what you changed in " ++ e.path ++ ", and why.") ∈ afterChanges t := by
   obtain ⟨e, he⟩ := Option.isSome_iff_exists.mp (explained_some t c hc hp hk)

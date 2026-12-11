@@ -182,6 +182,14 @@ def test_a_run_that_changed_only_tests_is_offered_an_explanation(stop_reason, pa
         f"Explain what you changed in {first_test}, and why."]
 
 
+@pytest.mark.parametrize("path", ["spec/claims/DR-004.toml", "docs/specs/DR-090-x.md",
+                                  "tests/DR-12-notes.md"])
+def test_a_decision_record_in_a_test_folder_is_not_explained(path):
+    """As before #56, a run that changed only decision records gets no explanation."""
+    labels = _labels(_turn(changes=(_change(path),)))
+    assert not any(label.startswith("Explain") for label in labels)
+
+
 def test_a_source_file_is_still_explained_before_a_test():
     turn = _turn(changes=(_change("tests/test_ops.py"), _change("ops.py")))
     assert _labels(turn) == ["Run the tests", "Explain what you changed in ops.py"]
