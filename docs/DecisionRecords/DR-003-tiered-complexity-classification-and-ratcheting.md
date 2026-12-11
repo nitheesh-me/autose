@@ -3,7 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-08-29
 - **Decision owners:** AutoSE maintainers
-- **Scope:** Request routing, `src/logic/` top-level dispatch
+- **Scope:** Request routing, `src/logic/` top-level dispatch. Amended for spark's one file per turn (#36).
 
 ## Context
 
@@ -30,6 +30,8 @@ Each tier maps to a distinct workflow shape, not just a model/budget swap:
 - **`spark`** — a single direct pass: answer a question, or make at most one small, self-contained edit (a single line, one value/config change, a comment). No planning stage, no requirements ledger, no multi-stage flow — the tier stays no-write or near-no-write by design.
 - **`craft`** — the baseline multi-stage pipeline, shared with `forge`: **Plan** (concrete implementation plan with an IDed requirements ledger) → **Execute** (implement against the codebase, update the ledger) → **Validate** (independently check the result against the ledger and issue a fail-closed verdict). Default for ordinary feature/bug work touching a handful of files.
 - **`forge`** — `craft`'s pipeline with one stage added in front: **Design** (produce an ADR-equivalent, optionally grounded in cited knowledge) → **Plan** → **Execute** → **Validate**, for architecture-level or many-file changes, or work requiring genuinely independent design decisions. A pass/fail verdict from Validate may loop back to Design (`forge` only), Plan, or Execute with targeted feedback instead of restarting from scratch, bounded by an attempt cap and time budget.
+
+**Amended (2026-12-12, #36, decision #142):** One spark turn changes at most one file. Its `edit_file` refuses an edit to a second file before it runs, with "this needs more than one file; switch to craft", and the turn goes on with the file it has. Writes through an approved `run_command` are not counted.
 
 ## Consequences
 

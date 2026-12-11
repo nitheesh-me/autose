@@ -539,6 +539,14 @@ def _under_validate(fn, name) -> bool:
     return total > 0 and inside == total
 
 
+def _spark_edit_cap() -> int | None:
+    """`SPARK_MAX_FILES` when spark's `edit_file` override is `OneFileEdits`, else None."""
+    from logic.workflows import spark as spark_module
+
+    source = inspect.getsource(spark_module.SparkWorkflow._build)
+    return spark_module.SPARK_MAX_FILES if '"edit_file": OneFileEdits(' in source else None
+
+
 def compute_facts() -> dict:
     from gui.bridge import SessionBridge
     from logic import requirements as requirements_module
@@ -602,6 +610,7 @@ def compute_facts() -> dict:
             "has_write_file": "write_file" in SPARK_TOOL_NAMES,
             "has_edit_file": "edit_file" in SPARK_TOOL_NAMES,
             "default_max_tool_rounds": Tuning().spark.max_tool_rounds,
+            "edit_files_cap": _spark_edit_cap(),
         },
         "outcome_returns": returns,
         "ledger_payload_sites": sorted(
@@ -665,3 +674,34 @@ def test_validate_prompt_is_the_one_stage_uses():
     from logic.workflows.stages import STAGES
     assert STAGES["validate"].system_prompt is VALIDATE_PROMPT
     assert re.search("VALIDATE", "VALIDATE_PROMPT")
+
+
+@mirrors("logic.workflows.spark.OneFileEdits.__call__")
+@mirrors("logic.workflows.spark._file_key")
+@settings(max_examples=60, deadline=None)
+@given(edits=st.lists(st.tuples(st.sampled_from(["a.py", "./a.py", "b.py", "sub/../b.py", "c.py"]),
+                                st.booleans()), max_size=6))
+def test_spark_edits(model, tmp_path_factory, edits):
+    """`AutoSE.Pipeline.Facts.sparkEdit` (DR-003.c4, c9): which edits run, and the files changed."""
+    from logic.workflows.spark import OneFileEdits, _file_key
+
+    root = tmp_path_factory.mktemp("ws")
+    workspace = Workspace.at(root)
+    ran: list[bool] = []
+    outcome = iter([ok for _, ok in edits])
+
+    def fake_edit(path, edits_=None, *, workspace):
+        ran[-1] = True
+        return "Edited 1 block(s)" if next(outcome) else "Error: old_str not found"
+
+    capped = OneFileEdits(fake_edit)
+    pending = [ok for _, ok in edits]
+    for index, (path, _ok) in enumerate(edits):
+        ran.append(False)
+        capped(path, None, workspace=workspace)
+        if not ran[-1]:
+            # Refused before it ran: the scripted outcome for it is not used.
+            outcome = iter(pending[index + 1:])
+    keys = [[_file_key(path, workspace), ok] for path, ok in edits]
+    got = model("pipeline_spark_edits", edits=keys)
+    assert got == {"ran": ran, "changed": capped.changed}

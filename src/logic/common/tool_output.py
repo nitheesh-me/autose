@@ -38,6 +38,7 @@ __all__ = [
     "BoundedToolOutput",
     "DEFAULT_MAX_TOOL_OUTPUT_CHARS",
     "TOOL_OUTPUT_DIRECTORY",
+    "MIN_TOOL_OUTPUT_CHARS",
 ]
 
 #: Characters of tool result the model sees before bounding kicks in. ``-1``
@@ -45,6 +46,12 @@ __all__ = [
 #: decision rather than a "how long may AutoSE work" one: the model that most
 #: needs a bound is the small local one this cap was sized for.
 DEFAULT_MAX_TOOL_OUTPUT_CHARS = 4000
+
+#: The smallest limit used (DR-011, DR-021, decision #170): a smaller one is
+#: raised to it, as `count_limit` raises a limit below 1 to 1. The longest
+#: notice (181 characters with a saved path) and its blank lines leave room
+#: for the beginning and the end of the result, within the limit.
+MIN_TOOL_OUTPUT_CHARS = 300
 
 #: Workspace-relative home for preserved output. Kept under ``.autose`` so a
 #: single gitignore entry covers every artifact kind AutoSE writes.
@@ -190,7 +197,7 @@ class BoundedToolOutput:
         self._store = store or NullToolOutputStore()
         #: ``None`` means no cap: `apply` then returns every result untouched
         #: and nothing is ever written to the store (DR-030).
-        self._max_chars = count_limit(max_chars)
+        self._max_chars = count_limit(max_chars, minimum=MIN_TOOL_OUTPUT_CHARS)
 
     @property
     def max_chars(self) -> int | None:
@@ -209,7 +216,7 @@ class BoundedToolOutput:
         """
         if max_chars is None:
             return self
-        narrowed = count_limit(max_chars, minimum=1)
+        narrowed = count_limit(max_chars, minimum=MIN_TOOL_OUTPUT_CHARS)
         if narrowed is None:
             return self
         if self._max_chars is not None and self._max_chars <= narrowed:
@@ -239,7 +246,10 @@ class BoundedToolOutput:
                 "and the end. The full output could not be saved.]"
             )
         separator = 4  # two blank-line separators around the marker
-        budget = max(0, self._max_chars - len(marker) - separator)
+        # At or above the floor the notice leaves room, and the preview is the
+        # limit long. Should a notice ever leave none, the first and the last
+        # character are still shown, past the limit (DR-011, #57).
+        budget = max(2, self._max_chars - len(marker) - separator)
         head_size = (budget + 1) // 2
         tail_size = budget - head_size
         head = result[:head_size]

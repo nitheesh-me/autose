@@ -93,9 +93,28 @@ def markerText (total : Nat) : Option Text → Text
     ("[Output truncated: " ++ toString total ++ " chars total; showing the beginning " ++
       "and the end. The full output could not be saved.]").toList
 
-/-- `BoundedToolOutput._preview`. -/
+/-- `MIN_TOOL_OUTPUT_CHARS`: the smallest limit used (#57, decision #170). -/
+def minCap : Nat := 300
+
+/-- `BoundedToolOutput.__init__` (and `clamped`): a configured limit `m ≥ 1` after
+`count_limit(m, minimum=MIN_TOOL_OUTPUT_CHARS)`. -/
+@[py_mirror "logic.common.tool_output.BoundedToolOutput.__init__"
+  "logic.common.tool_output.BoundedToolOutput.clamped"]
+def floorCap (m : Nat) : Nat := max minCap m
+
+/-- `BoundedToolOutput._preview`: the beginning, the notice and the end, at least one character
+of each end even when the notice leaves no room (#57). -/
 @[py_mirror "logic.common.tool_output.BoundedToolOutput._preview"]
 def preview (maxChars : Nat) (result : Text) (location : Option Text) : Text :=
+  let marker := markerText result.length location
+  let budget := max 2 (maxChars - marker.length - 4)
+  let headSize := (budget + 1) / 2
+  let tailSize := budget - headSize
+  let tail := if tailSize = 0 then [] else result.drop (result.length - tailSize)
+  result.take headSize ++ "\n\n".toList ++ marker ++ "\n\n".toList ++ tail
+
+/-- `_preview` before #57: the budget was what the notice left, down to nothing. -/
+def previewBefore (maxChars : Nat) (result : Text) (location : Option Text) : Text :=
   let marker := markerText result.length location
   let budget := maxChars - marker.length - 4
   let headSize := (budget + 1) / 2
@@ -110,6 +129,13 @@ def apply (maxChars : Option Nat) (saved : Option Text) (result : Text) : Text �
   match maxChars with
   | none => (result, none)
   | some m => if result.length ≤ m then (result, none) else (preview m result saved, saved)
+
+/-- `apply` before #57, over `previewBefore`. -/
+def applyBefore (maxChars : Option Nat) (saved : Option Text) (result : Text) :
+    Text × Option Text :=
+  match maxChars with
+  | none => (result, none)
+  | some m => if result.length ≤ m then (result, none) else (previewBefore m result saved, saved)
 
 /-! ## Rotation -/
 
@@ -152,39 +178,103 @@ theorem content_addressed {Args : Type} (digest : Text → Args → Text → Tex
   · intro h; unfold save; simp [h]; split <;> rfl
   · intro _ _ _ h1 h2 h3; subst h1 h2 h3; rfl
 
-/-- The preview is exactly `maxChars` long whenever the cap leaves room for the notice. -/
+/-- The notice sits between the beginning and the end. -/
+theorem marker_in_preview (m : Nat) (result : Text) (loc : Option Text) :
+    markerText result.length loc <:+: preview m result loc := by
+  unfold preview
+  exact ⟨_, _, (List.append_assoc _ _ _).symm⟩
+
+/-- The preview is exactly `maxChars` long whenever the cap leaves room for the notice and one
+character of each end. -/
 theorem preview_length (maxChars : Nat) (result : Text) (loc : Option Text)
-    (hroom : (markerText result.length loc).length + 4 ≤ maxChars)
+    (hroom : (markerText result.length loc).length + 6 ≤ maxChars)
     (hover : maxChars < result.length) :
     (preview maxChars result loc).length = maxChars := by
   unfold preview
   simp only [List.length_append, List.length_take]
   split <;> simp_all <;> omega
 
-/-- DR-011 says the preview carries both the beginning and the end of the result. With a
-configured cap of 100 (`tuning.tool_output.max_chars`), a 300-character result is previewed
-as the notice alone: no character of the result, and longer than the cap. -/
-@[dr_refutes "DR-011.c2" 57]
+/-- DR-011.c2: the preview starts with the result's first character, ends with its last, and
+holds the notice (with the path, when there is one), whatever the limit; and it is exactly the
+limit long whenever the notice leaves room for one character of each end, which every notice
+does at the floor (`notice_fits_floor`). -/
+@[dr_claim "DR-011.c2"]
+theorem preview_has_both_ends (m : Nat) (result : Text) (loc : Option Text)
+    (hover : m < result.length) :
+    (preview m result loc).head? = result.head? ∧
+    (preview m result loc).getLast? = result.getLast? ∧
+    markerText result.length loc <:+: preview m result loc ∧
+    ((markerText result.length loc).length + 6 ≤ m → (preview m result loc).length = m) := by
+  refine ⟨?_, ?_, marker_in_preview m result loc, fun h => preview_length m result loc h hover⟩
+  · unfold preview
+    simp only [List.append_assoc, List.head?_append, List.head?_take]
+    split
+    · omega
+    · cases result with
+      | nil => simp at hover
+      | cons x xs => simp
+  · unfold preview
+    simp only [List.append_assoc, List.getLast?_append]
+    split
+    · omega
+    · rw [List.getLast?_drop]
+      split
+      · omega
+      · cases hl : result.getLast? <;> simp_all
+
+/-- `markerText`'s length: the total's digits, and 104 characters, or 126 and the path. -/
+theorem marker_length (n : Nat) (loc : Option Text) :
+    (markerText n loc).length =
+      (toString n).length + (match loc with | none => 104 | some l => 126 + l.length) := by
+  cases loc <;> simp only [markerText] <;> generalize toString n = s <;>
+    simp [String.toList_append, ← String.length_toList] <;> omega
+
+/-- At the floor every notice leaves room: for a result of fewer than 10^20 characters (20
+digits) and a saved path of at most 100 characters (`.autose/tool-output/` and the artifact's
+name: the tool's safe name, a 16-digit digest and `.txt`). -/
+theorem notice_fits_floor (n : Nat) (loc : Option Text) (hn : (toString n).length ≤ 20)
+    (hl : ∀ l, loc = some l → l.length ≤ 100) : (markerText n loc).length + 6 ≤ minCap := by
+  rw [marker_length]
+  cases loc with
+  | none => show (toString n).length + 104 + 6 ≤ 300; omega
+  | some l => have := hl l rfl; show (toString n).length + (126 + l.length) + 6 ≤ 300; omega
+
+/-- DR-011.c6 and DR-021.c7 (#57, decision #170): the limit used is at least 300 characters, a
+smaller configured one raised to it and a larger one kept; at that limit a result longer than it
+is previewed within it, with both ends and the notice. -/
+@[dr_claim "DR-011.c6" "DR-021.c7"]
+theorem limit_at_least_floor (m : Nat) (result : Text) (loc : Option Text)
+    (hn : (toString result.length).length ≤ 20) (hl : ∀ l, loc = some l → l.length ≤ 100)
+    (hover : floorCap m < result.length) :
+    minCap ≤ floorCap m ∧ (minCap ≤ m → floorCap m = m) ∧
+    (preview (floorCap m) result loc).length = floorCap m := by
+  refine ⟨Nat.le_max_left _ _, fun h => Nat.max_eq_right h, ?_⟩
+  apply preview_length _ _ _ _ hover
+  have := notice_fits_floor result.length loc hn hl
+  have : minCap ≤ floorCap m := Nat.le_max_left _ _
+  omega
+
+/-- The #57 witness on the code as it was: a configured cap of 100 was used as given, and a
+300-character result was previewed as the notice alone: no character of the result, and longer
+than the cap. Untagged: DR-011.c2 is now proved above. -/
 theorem small_cap_preview_has_no_head_or_tail :
-    let out := (apply (some 100) none (List.replicate 300 '@')).1
+    let out := (applyBefore (some 100) none (List.replicate 300 '@')).1
     '@' ∉ out ∧ out.length > 100 := by decide +kernel
+
+/-- The same configured cap now: the limit used is 300, and a 300-character result comes back
+whole; a 1000-character one is previewed within 300 characters with both ends. -/
+example : floorCap 100 = 300 ∧
+    (apply (some (floorCap 100)) none (List.replicate 300 '@')).1 = List.replicate 300 '@' ∧
+    ((apply (some (floorCap 100)) none (List.replicate 1000 '@')).1.length = 300) := by
+  decide +kernel
 
 /-- DR-011: with no store (or a store that failed) an oversized result still comes back, as the
 head-and-tail preview with the "could not be saved" notice. -/
 @[dr_claim "DR-011.c5"]
 theorem save_failure_still_previews (m : Nat) (result : Text) (h : m < result.length) :
     apply (some m) nullSave result = (preview m result none, none) ∧
-      markerText result.length none <:+: preview m result none := by
-  refine ⟨?_, ?_⟩
-  · simp [apply, nullSave, Nat.not_le.mpr h]
-  · unfold preview
-    have := List.infix_append (List.take ((m - (markerText result.length none).length - 4 + 1) / 2)
-      result ++ "\n\n".toList) (markerText result.length none) ("\n\n".toList ++
-      (if m - (markerText result.length none).length - 4 -
-          (m - (markerText result.length none).length - 4 + 1) / 2 = 0 then []
-        else result.drop (result.length - (m - (markerText result.length none).length - 4 -
-          (m - (markerText result.length none).length - 4 + 1) / 2))))
-    simpa only [List.append_assoc] using this
+      markerText result.length none <:+: preview m result none :=
+  ⟨by simp [apply, nullSave, Nat.not_le.mpr h], marker_in_preview m result none⟩
 
 theorem newerEq_trans (a b c : Other) (h1 : newerEq a b = true) (h2 : newerEq b c = true) :
     newerEq a c = true := by

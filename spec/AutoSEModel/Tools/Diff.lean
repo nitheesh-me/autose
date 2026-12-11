@@ -60,7 +60,7 @@ def preview (j : Json) : Except String Json := do
   let m ← j.getObjValAs? Nat "max_chars"
   let r ← str j "result"
   let loc := match str j "location" with | .ok s => some s.toList | .error _ => none
-  let (out, l) := Output.apply (some m) loc r.toList
+  let (out, l) := Output.apply (some (Output.floorCap m)) loc r.toList
   return Json.mkObj [("out", toJson (String.ofList out)),
     ("location", match l with | some s => toJson (String.ofList s) | none => Json.null)]
 

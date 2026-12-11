@@ -3,7 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-08-29
 - **Decision owners:** AutoSE maintainers
-- **Scope:** Every numeric/behavioural constant and built-in prompt across `src/logic`; config loading precedence
+- **Scope:** Every numeric/behavioural constant and built-in prompt across `src/logic`; config loading precedence. Amended for the tool-output floor (#57).
 
 ## Context
 
@@ -22,6 +22,8 @@ Both live in **one file**: the repo's own `.autose/config.yaml`, alongside the r
 Threading follows the existing seams rather than adding new ones: `WorkflowRequest` (already the per-turn object `Session` builds) gains `tuning: Tuning` and `prompt_overrides: Mapping[str, str]` fields; `SparkWorkflow`/`StagedWorkflow` read them when constructing their `ContextBudget`, `BoundedToolOutput`, tool overrides (`run_command`'s timeout, `edit_file`'s cap, bound via `functools.partial` rather than module-level constants), and system prompt. `TaskClassifier` and `SessionMemory` take the same `Tuning`/prompt-overrides objects directly.
 
 Network-tool bounds (`web_search`/`fetch_url`'s timeouts, byte caps, and SSRF-relevant address checks) are deliberately **not** exposed here: those are security constraints, not preferences, and a config field that could weaken them is a footgun this decision does not introduce.
+
+**Amended (2026-12-12, #57, decision #170):** `tuning.tool_output.max_chars` has a floor of 300 characters (DR-011): a smaller value is raised to it, as a count below 1 is raised to 1. `-1` still sends every result whole.
 
 ## Consequences
 

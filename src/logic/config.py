@@ -548,7 +548,7 @@ approval:
 #     max_history_rounds: 20      # -1 keeps every round, at the cost of a fuller window
 #     min_usable_context_tokens: 8192  # -1 runs in a window too small to work in
 #   tool_output:
-#     max_chars: 8000             # ceiling; the window narrows it. -1 sends all
+#     max_chars: 8000             # ceiling; the window narrows it; at least 300. -1 sends all
 #     max_artifacts: 20
 #   shell:
 #     command_timeout_seconds: 120  # -1 waits forever; nothing can stop it

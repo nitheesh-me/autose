@@ -40,16 +40,56 @@ def stageStatuses : List (String × List String) :=
    ("validate", ["Failed", "Unverified", "Verified"])]
 
 /-- The `spark` workflow: is it a `StagedWorkflow`, does `spark.py` import the ledger module,
-does its registry offer `write_file` / `edit_file`, and its default `max_tool_rounds`. -/
+does its registry offer `write_file` / `edit_file`, its default `max_tool_rounds`, and whether
+its `edit_file` is `OneFileEdits` with `SPARK_MAX_FILES` (#36). -/
 structure SparkFacts where
   staged : Bool
   importsRequirements : Bool
   hasWriteFile : Bool
   hasEditFile : Bool
   defaultMaxToolRounds : Int
+  editFilesCap : Option Nat
   deriving DecidableEq, Repr
 
-def spark : SparkFacts := ⟨false, false, false, true, -1⟩
+def spark : SparkFacts := ⟨false, false, false, true, -1, some 1⟩
+
+/-- `SPARK_MAX_FILES`. -/
+def sparkMaxFiles : Nat := 1
+
+/-- `OneFileEdits.__call__`, for a turn that has changed `changed` (as `_file_key` names them):
+an edit to `file` that would succeed (`ok`) or fail. Whether it runs, and the files changed
+after it. -/
+@[py_mirror "logic.workflows.spark.OneFileEdits.__call__" "logic.workflows.spark._file_key"]
+def sparkEdit (cap : Nat) (changed : List String) (file : String) (ok : Bool) :
+    Bool × List String :=
+  if cap ≤ changed.length ∧ file ∉ changed then (false, changed)
+  else (true, if ok ∧ file ∉ changed then changed ++ [file] else changed)
+
+/-- A spark turn's edits, in order: the files it has changed at the end. -/
+def sparkTurn (cap : Nat) (edits : List (String × Bool)) (changed : List String := []) :
+    List String :=
+  edits.foldl (fun acc e => (sparkEdit cap acc e.1 e.2).2) changed
+
+theorem sparkEdit_le (cap : Nat) (changed : List String) (file : String) (ok : Bool)
+    (h : changed.length ≤ cap) : (sparkEdit cap changed file ok).2.length ≤ cap := by
+  unfold sparkEdit
+  split
+  · exact h
+  · rename_i hc
+    split
+    · rename_i ho
+      simp only [List.length_append, List.length_singleton]
+      have : ¬ cap ≤ changed.length := fun hcap => hc ⟨hcap, ho.2⟩
+      omega
+    · exact h
+
+theorem sparkTurn_le (cap : Nat) (edits : List (String × Bool)) (changed : List String)
+    (h : changed.length ≤ cap) : (sparkTurn cap edits changed).length ≤ cap := by
+  induction edits generalizing changed with
+  | nil => simpa [sparkTurn] using h
+  | cons e rest ih =>
+    simp only [sparkTurn, List.foldl_cons]
+    exact ih _ (sparkEdit_le cap changed e.1 e.2 h)
 
 /-- Every `return WorkflowOutcome(...)` in `StagedWorkflow.stream`: its `stop_reason`, and
 whether it passes `requirements=as_payload(memory.requirements)`,
@@ -186,10 +226,24 @@ theorem spark_has_no_pipeline :
     tierSpecStages.lookup "spark" = some [] ∧ spark.staged = false ∧
     spark.importsRequirements = false := by decide
 
-/-- DR-003: `spark` "stays no-write or near-no-write by design", making "at most one small,
-self-contained edit". Its registry has `edit_file` and its round cap defaults to unlimited, so
-nothing in the code bounds how many edits, or how many files, one `spark` turn changes. -/
-@[dr_refutes "DR-003.c4" 36]
+/-- DR-003.c4, with c9 (#36, decision #142): no planning stage, no ledger, no multi-stage flow,
+no `write_file`, and one file per turn: whatever edits a turn sends, in whatever order and
+whether they succeed or not, its `edit_file` leaves at most one file changed. Writes through an
+approved `run_command` are outside this (DR-003, amended). -/
+@[dr_claim "DR-003.c4" "DR-003.c9"]
+theorem spark_changes_at_most_one_file :
+    tierSpecStages.lookup "spark" = some [] ∧ spark.staged = false ∧
+    spark.importsRequirements = false ∧ spark.hasWriteFile = false ∧
+    spark.editFilesCap = some 1 ∧
+    ∀ edits, (sparkTurn 1 edits).length ≤ 1 :=
+  ⟨by decide, rfl, rfl, rfl, rfl, fun edits => sparkTurn_le 1 edits [] (by simp)⟩
+
+/-- The issue's turn now: three edits to three files change only the first. -/
+example : sparkTurn 1 [("a.py", true), ("b.py", true), ("c.py", true)] = ["a.py"] := by decide
+
+/-- The #36 witness, still true of the facts: `edit_file` is in the registry and the round cap
+defaults to unlimited. Before #36 nothing else bounded the files one turn changed. Untagged:
+DR-003.c4 is now proved above. -/
 theorem spark_edits_unbounded :
     spark.hasEditFile = true ∧ countLimit (some spark.defaultMaxToolRounds) = none := by decide
 

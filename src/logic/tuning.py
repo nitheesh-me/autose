@@ -88,7 +88,8 @@ class ToolOutputTuning:
     #: (`ContextBudget.tool_result_char_allowance`). Sized for a comfortable
     #: local window rather than a 4k one, because the window is now what
     #: decides — leaving it low simply clipped output on machines with room
-    #: to spare.
+    #: to spare. A value below 300 is raised to 300 (DR-011, DR-021, #57), so the
+    #: notice and both ends of a long result always fit.
     max_chars: int = 8000
     max_artifacts: int = 20
 
