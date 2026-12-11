@@ -139,6 +139,9 @@ class OllamaChatModel(OpenAICompatibleChatModel):
         request = self._build_request(payload)
         accumulator = _NativeAccumulator()
         streamed = False
+        # Whether reasoning was streamed: the re-sent answer's reasoning is
+        # then marked off from the cut-off chain, not run into it (#22).
+        reasoned = False
         try:
             with urllib.request.urlopen(  # noqa: S310 - configured endpoint
                 request, timeout=self._settings.timeout
@@ -153,7 +156,8 @@ class OllamaChatModel(OpenAICompatibleChatModel):
                     except _RateLimitedInStream:
                         # Waited on and retried like a 429 (DR-079, #43).
                         yield from self._fall_back_to_complete(
-                            messages, streamed, tools, max_output_tokens, reasoning_effort
+                            messages, streamed, tools, max_output_tokens, reasoning_effort,
+                            reasoned=reasoned,
                         )
                         return
                     # The same runaway check as the OpenAI-compatible
@@ -161,7 +165,10 @@ class OllamaChatModel(OpenAICompatibleChatModel):
                     # stopped on Ollama too (DR-084, #69).
                     _stop_if_repeating(accumulator)
                     if content or reasoning:
-                        streamed = True
+                        # Whether answer text reached the screen: reasoning
+                        # alone is not "the text above" a re-send marks (#22).
+                        streamed = streamed or bool(content)
+                        reasoned = reasoned or bool(reasoning)
                         yield StreamChunk(content=content, reasoning=reasoning)
         # The same handling as the OpenAI-compatible stream (DR-078, DR-079,
         # DR-082): a rate limit, a gateway error, a dropped connection or an
@@ -173,7 +180,8 @@ class OllamaChatModel(OpenAICompatibleChatModel):
                 self._raise_for_http_error(exc)
                 raise InferenceError(f"inference backend returned HTTP {exc.code}") from exc
             yield from self._fall_back_to_complete(
-                messages, streamed, tools, max_output_tokens, reasoning_effort
+                messages, streamed, tools, max_output_tokens, reasoning_effort,
+                reasoned=reasoned,
             )
             return
         except (OSError, http.client.HTTPException) as exc:
@@ -182,7 +190,8 @@ class OllamaChatModel(OpenAICompatibleChatModel):
             ):
                 raise InferenceTimeoutError(self._unreachable_message(exc)) from exc
             yield from self._fall_back_to_complete(
-                messages, streamed, tools, max_output_tokens, reasoning_effort
+                messages, streamed, tools, max_output_tokens, reasoning_effort,
+                reasoned=reasoned,
             )
             return
         yield StreamChunk(result=accumulator.finish())

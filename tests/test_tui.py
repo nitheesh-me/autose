@@ -1627,6 +1627,67 @@ def test_a_stray_stop_does_not_cancel_the_next_terminal_turn(tmp_path):
     assert session.history[-1].stop_reason != "cancelled"
 
 
+def test_a_stream_resent_after_a_drop_marks_the_text_above_as_cut_off(tmp_path):
+    """#22, DR-014 (amended): a spark reply streams "Let me look at" with no newline, the stream
+    drops and the round is sent again. The terminal ends the cut-off row, says on a line of its
+    own that the text above was cut off and the answer below replaces it, and the re-sent
+    answer follows; the turn's answer is the re-sent one."""
+    from logic.inference.types import StreamChunk
+    from tui.app import App
+
+    class _Dropped(ScriptedChatModel):
+        def stream(self, messages, **kwargs):
+            self.requests.append({"messages": messages})
+            yield StreamChunk(content="Let me look at")
+            yield StreamChunk(resent=True)
+            yield StreamChunk(content="VERSION says release-7.3.")
+            yield StreamChunk(result=answer("VERSION says release-7.3."))
+
+    register_provider(
+        Provider(
+            name="test-tui-22",
+            chat_model=lambda settings: _Dropped([]),
+            catalog=lambda settings: SimpleNamespace(list_models=lambda: (_MODEL,)),
+            is_local=True,
+        ),
+        replace=True,
+    )
+    console = _console()
+    activity = ActivityIndicator(console)
+    session = Session(
+        inference=InferenceSettings(
+            base_url="http://test/v1", model=_MODEL.name, provider="test-tui-22"
+        ),
+        workspace=Workspace.at(tmp_path),
+        model_info=_MODEL,
+        auto_classify=False,
+        default_tier=SPARK,
+        events=activity,
+    )
+    app = App(session, console=console, approval_gate=TerminalApprovalGate(console),
+              activity=activity)
+    app._turn("which release is this?")
+    lines = [line.rstrip() for line in console.file.getvalue().splitlines()]
+    cut = lines.index("Let me look at")
+    assert lines[cut + 1].lstrip().startswith("! the connection dropped part-way")
+    assert "the answer below replaces it" in lines[cut + 1]
+    assert lines[cut + 2] == "VERSION says release-7.3."
+    assert session.history[-1].answer == "VERSION says release-7.3."
+
+
+def test_text_cut_off_by_a_resent_stream_is_not_called_the_answer():
+    """#22: like a discarded reply (#110), text the re-send cut off is not the answer: until more
+    answer text streams, the stop panel and the end of the turn must not point at it as such."""
+    indicator = ActivityIndicator(_console())
+    indicator.start()
+    indicator.streamed("Let me look at")
+    indicator.emit(Event("stream_resent", "the connection dropped part-way; the text above was "
+                         "cut off, and the answer below replaces it", {"stage": "spark"}))
+    assert indicator.ends_on_discarded
+    indicator.streamed("VERSION says release-7.3.")
+    assert not indicator.ends_on_discarded
+
+
 def test_a_stop_where_signals_are_unavailable_is_a_no_op(monkeypatch):
     import threading
 

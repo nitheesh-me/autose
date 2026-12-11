@@ -4,8 +4,8 @@
     "in_scope": 589,
     "by_status": {
       "out-of-scope": 115,
-      "proved": 559,
-      "refuted": 7,
+      "proved": 560,
+      "refuted": 6,
       "unmodelled": 23
     },
     "settled_pct": 96.1,
@@ -78,8 +78,8 @@
     ],
     "functions_in_modelled_modules": 640,
     "functions_mirrored": 260,
-    "mirrors_diff_tested": 310,
-    "mirrors_total": 496,
+    "mirrors_diff_tested": 311,
+    "mirrors_total": 497,
     "lean_theorems": 561,
     "sorry_free": true
   },
@@ -139,8 +139,7 @@
       "out-of-scope": 2
     },
     "DR-014": {
-      "proved": 5,
-      "refuted": 1,
+      "proved": 6,
       "out-of-scope": 1
     },
     "DR-015": {
@@ -1721,19 +1720,18 @@
       "id": "DR-014.c3",
       "dr": "DR-014",
       "kind": "safety",
-      "status": "refuted",
-      "quote": "A streaming round never issues a second request to recover its tool calls, and the text the user sees is the text of the turn the loop acted on.",
+      "status": "proved",
+      "quote": "A streaming round never issues a second request to recover its tool calls, and the text the user sees is the text of the turn the loop acted on; the one exception is a stream that drops part-way, which is sent again once, with the text already shown marked as cut off and the re-sent answer shown below the mark.",
       "python": [
         "logic.common.agent.BaseAgent._stream_round",
-        "logic.common.agent.BaseAgent._iterate"
+        "logic.common.agent.BaseAgent._iterate",
+        "logic.inference.openai_compatible.OpenAICompatibleChatModel.stream",
+        "logic.inference.openai_compatible.OpenAICompatibleChatModel._fall_back_to_complete"
       ],
-      "proved_by": [],
-      "refuted_by": [
-        {
-          "decl": "AutoSE.AgentLoop.dropped_stream_second_generation",
-          "issue": 22
-        }
+      "proved_by": [
+        "AutoSE.AgentLoop.resent_once_and_marked"
       ],
+      "refuted_by": [],
       "reason": ""
     },
     {
@@ -16055,6 +16053,13 @@
       "python": "logic.inference.ollama_cloud._to_model_info",
       "lean": [
         "AutoSE.Providers.Credentials.cloudWindow"
+      ],
+      "status": "mirrored+diff-tested"
+    },
+    {
+      "python": "logic.inference.openai_compatible.OpenAICompatibleChatModel._fall_back_to_complete",
+      "lean": [
+        "AutoSE.AgentLoop.openaiStream"
       ],
       "status": "mirrored+diff-tested"
     },

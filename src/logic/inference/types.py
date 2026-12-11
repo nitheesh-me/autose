@@ -156,6 +156,11 @@ class StreamChunk:
     :class:`CompletionResult`, so the agent loop has exactly one code path and
     a streaming round never costs a second generation to recover its tool
     calls.
+
+    The one second request is a stream that drops part-way (DR-014, amended):
+    the round is sent again, once, and a chunk with :attr:`resent` set comes
+    before the re-sent answer, so the text already shown can be marked as cut
+    off and the content after it is the answer the loop acts on (#22).
     """
 
     content: str = ""
@@ -163,6 +168,9 @@ class StreamChunk:
     #: distinctly — or not at all — without it contaminating the answer.
     reasoning: str = ""
     result: CompletionResult | None = None
+    #: The stream dropped after text was shown and the round is being sent
+    #: again: what was shown is cut off, and what follows replaces it.
+    resent: bool = False
 
     @property
     def is_final(self) -> bool:

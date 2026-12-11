@@ -758,7 +758,7 @@ def test_fact_trace_events():
             "stage_retry",
             "agent_nudged", "tool_call_repeated", "tool_call_malformed", "agent_stalled",
             "agent_context_thrashing", "agent_round_cap_reached", "stop_requested",
-            "context_truncated_by_runtime"}
+            "stream_resent", "context_truncated_by_runtime"}
     assert handled == lean
     secret = "SECRET-ARTIFACT-TEXT"
     recorder.start()

@@ -237,6 +237,13 @@ function savedNoteLine(note) {
       return { kind: "fail", icon: "⊘", html: message || "Refused a repeated call" };
     case "tool_call_malformed":
       return { kind: "fail", icon: "△", html: malformedLine(note.reason, note.attempt) };
+    // DR-014 (amended, #22): a dropped stream sent again.
+    case "stream_resent":
+      return {
+        kind: "fail",
+        icon: "△",
+        html: message || "The connection dropped part-way; the text shown was cut off, and the answer after it replaced it",
+      };
     case "agent_stalled":
       return { kind: "fail", icon: "△", html: message || "Stopped going in circles" };
     case "agent_context_thrashing":

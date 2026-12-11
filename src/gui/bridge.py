@@ -208,6 +208,14 @@ _STREAM_TAIL = 6_000
 #: Event types that are deltas of a stream rather than steps of the run.
 _STREAMED_EVENTS = frozenset({"agent_reasoning_delta", "stage_output_delta"})
 
+#: Put into the live answer when a dropped stream is sent again (DR-014,
+#: amended; #22): what streamed above it was cut off, and what follows is the
+#: answer the run acts on.
+_RESENT_MARK = (
+    "\n\n*— the connection dropped part-way: the text above was cut off, "
+    "and the answer below replaces it —*\n\n"
+)
+
 #: More than a handful of dashboards on one session is a bug, not a use case:
 #: every subscriber is a thread parked on a socket.
 _MAX_SUBSCRIBERS = 8
@@ -2688,6 +2696,18 @@ class SessionBridge:
             if live.running:
                 live.record(payload)
             self._publish_for(live, {"kind": "event", **payload})
+            if event.type == "stream_resent" and live.running:
+                # DR-014 (amended, #22): the text streamed so far was cut off
+                # and is followed by the re-sent answer. Marked in the text
+                # itself, as the terminal does, so a page that joins later
+                # reads the mark where it belongs: the answer of a single-pass
+                # run, or the running stage's narration (craft, forge), which
+                # the page marks the same way from the event.
+                if "".join(live.answer).strip():
+                    live.answer.append(_RESENT_MARK)
+                    self._publish_for(live, {"kind": "answer", "text": _RESENT_MARK})
+                elif live.narration.strip():
+                    live.narration = (live.narration + _RESENT_MARK)[-_STREAM_TAIL:]
 
     def _publish(self, frame: dict[str, Any]) -> None:
         """A frame about the dashboard rather than about one session."""
