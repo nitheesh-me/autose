@@ -754,7 +754,8 @@ def test_providers_fact_tables(model):
     fields += ["default." + k.value for k in returned.keys]  # type: ignore[union-attr]
     assert fields == [name for name, _ in tables["payload_fields"]]
     origins = dict(tables["payload_fields"])
-    assert {k for k, o in origins.items() if o != "not_key"} == {"has_key", "masked_key", "key_source"}
+    assert {k for k, o in origins.items() if o != "not_key"} == {
+        "has_key", "masked_key", "key_source", "saved_key"}
     assert [f.name for f in dataclasses.fields(KeyView)] == tables["key_view_fields"]
     assert [f.name for f in dataclasses.fields(Connection) if f.type in ("str", str)
             and "key" in f.name] == []
