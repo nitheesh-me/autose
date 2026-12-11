@@ -479,6 +479,9 @@ class StagedWorkflow:
         # The reason the pass before a re-check failed the work with. Nothing
         # has confirmed or ruled it out until the re-check checks (#159).
         unconfirmed = ""
+        # The requirements that pass left unmet, to tell which of them the
+        # re-check has since verified.
+        unconfirmed_ids: tuple[str, ...] = ()
         # Check scripts earlier validation passes wrote, kept across rounds.
         # The scratch directory is emptied after every pass, so without this a
         # later pass never re-runs them — and a fix for one finding broke what
@@ -541,6 +544,14 @@ class StagedWorkflow:
                         # One approving pass ends the run (DR-068).
                         break
                     loopbacks += 1
+                    # What this pass is recorded as, before anything is added.
+                    attempt = verdict.feedback
+                    if rechecked and verdict.unchecked_only:
+                        # The re-check checked nothing either: Execute, or the
+                        # message when the cap ends the run here, is told the
+                        # first pass's reason too, as unconfirmed (#159). Kept
+                        # out of the attempt, as below.
+                        verdict = _with_unconfirmed(verdict, unconfirmed, unconfirmed_ids)
                     cap = bounds.validation_iterations
                     if cap is not None and loopbacks >= cap:
                         raise IterationBudgetExhausted(
@@ -560,18 +571,12 @@ class StagedWorkflow:
                         # not repeat these approaches" either would read as an
                         # instruction not to do it (#160).
                         attempt = _unchecked_attempt(verdict)
-                        unconfirmed = verdict.reason
+                        unconfirmed, unconfirmed_ids = verdict.reason, tuple(verdict.unmet)
                         verdict = _recheck(verdict)
                         rechecked = True
                     else:
-                        attempt = verdict.feedback
-                        if rechecked and verdict.unchecked_only:
-                            # The re-check checked nothing either: Execute is
-                            # told the first pass's reason too, as unconfirmed
-                            # (#159). Kept out of the attempt, as above.
-                            verdict = _with_unconfirmed(verdict, unconfirmed)
                         rechecked = False
-                        unconfirmed = ""
+                        unconfirmed, unconfirmed_ids = "", ()
                     memory.record_attempt(verdict.target, attempt)
                     feedback = verdict.feedback
                     index = self._index_of(verdict.target)
@@ -1195,15 +1200,18 @@ EARLIER_CHECKS_NOTICE = (
     "failure against the request, not against the check."
 )
 
-#: The same, for a re-check (#160): it follows the pass that wrote the scripts,
-#: and no stage has changed the work since, so it is not told that the work
-#: changed or that a check failing now is a regression.
+#: The same, for a re-check (#160): no stage has changed the work since the
+#: previous validation pass, so it is not told that the work changed. A script
+#: from a pass before the last Execute may still catch a regression the previous
+#: pass did not run it to see, so that sentence stays.
 RECHECK_CHECKS_NOTICE = (
     "Check scripts that earlier validation passes wrote are back in "
     f"`{VALIDATE_SCRATCH_DIRECTORY}/`, named `{EARLIER_CHECK_PREFIX}*`. No stage "
     "has changed the work since the previous validation pass. Run every one of "
-    "them again before writing new checks. A check can itself be wrong; judge "
-    "any failure against the request, not against the check."
+    "them again before writing new checks. A check that passed in an earlier "
+    "pass and fails now is a regression — fail the round and name it. A check "
+    "can itself be wrong; judge any failure against the request, not against "
+    "the check."
 )
 
 
@@ -1245,24 +1253,36 @@ def _unchecked_attempt(verdict: Verdict) -> str:
     return "It did not check " + ", ".join(verdict.unmet) + "."
 
 
-def _with_unconfirmed(verdict: Verdict, reason: str) -> Verdict:
+def _with_unconfirmed(
+    verdict: Verdict, reason: str, earlier_unmet: Sequence[str] = ()
+) -> Verdict:
     """*verdict*, from a re-check that also checked nothing, with the reason the
     pass before it gave, marked as unconfirmed (#159).
 
     Without it the defect the first pass named reaches Execute nowhere: the
     re-check's own feedback replaces it, and it is kept out of the retry digest.
+    *earlier_unmet* is what that pass left unmet: any of it the re-check has
+    since verified is named, since the reason may be about one of those.
     """
-    reason = reason.strip()
-    if not reason or reason == verdict.reason.strip():
+    reason = _as_sentence(reason.strip()) if reason.strip() else ""
+    if not reason or reason == _as_sentence(verdict.reason.strip()):
         return verdict
+    verified = [rid for rid in earlier_unmet if rid not in verdict.unmet]
+    if verified:
+        note = (
+            " The re-check has since verified " + ", ".join(verified) + ", and did"
+            " not check " + ", ".join(verdict.unmet) + "."
+        )
+    else:
+        note = " Neither pass checked whether that is so."
     return replace(
         verdict,
         # Ended as a sentence: an Adapter that folds the blank line (the
         # dashboard's Checks tab) would otherwise run the two together.
         feedback=_as_sentence(verdict.feedback)
         + "\n\nThe validation pass before it also failed the work, saying: "
-        + _as_sentence(reason)
-        + " Neither pass checked whether that is so.",
+        + reason
+        + note,
     )
 
 

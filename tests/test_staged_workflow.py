@@ -318,6 +318,7 @@ def test_a_re_check_that_also_checked_nothing_hands_on_the_first_reason(tmp_path
     [
         ("VERDICT: FAIL execute", "VERDICT: FAIL execute — ran out of time"),
         ("VERDICT: FAIL execute — ran out of time", "VERDICT: FAIL execute — ran out of time"),
+        ("VERDICT: FAIL execute — ran out of time.", "VERDICT: FAIL execute — ran out of time"),
     ],
 )
 def test_a_second_unchecked_pass_adds_nothing_new_when_there_is_nothing_new(
@@ -329,6 +330,65 @@ def test_a_second_unchecked_pass_adds_nothing_new_when_there_is_nothing_new(
     assert loopbacks[1].data["feedback"] == (
         "These requirements are not verified: R2. The validator said: ran out of time"
     )
+
+
+def test_a_re_check_that_verified_part_of_it_says_what_it_verified(tmp_path):
+    """#159 (review): the re-check verified R2, the requirement the first pass's reason was
+    about, and left only R3 unchecked. Execute is not told that neither pass checked it."""
+    events = RecordingEventSink()
+    unchecked_both = (
+        "Checked.\n\n## REQUIREMENTS STATUS\n"
+        "- R1 [Verified] — Requirement R1 — Evidence: ran it\n"
+        "- R2 [Unverified] — Requirement R2 — Evidence: no check ran\n"
+        "- R3 [Unverified] — Requirement R3 — Evidence: no check ran\n\n"
+        "VERDICT: FAIL execute — R2: returns None on empty input"
+    )
+    checked_r2 = (
+        "Checked.\n\n## REQUIREMENTS STATUS\n"
+        "- R1 [Verified] — Requirement R1 — Evidence: ran it\n"
+        "- R2 [Verified] — Requirement R2 — Evidence: ran it\n"
+        "- R3 [Unverified] — Requirement R3 — Evidence: no check ran\n\n"
+        "VERDICT: FAIL execute — ran out of time before R3"
+    )
+    request = _request(
+        tmp_path,
+        [
+            plan("R1", "R2", "R3"),
+            execute("R1", "R2", "R3"),
+            unchecked_both,
+            checked_r2,
+            execute("R1", "R2", "R3"),
+            validate("R1", "R2", "R3"),
+        ],
+        events=events,
+    )
+    assert _validating().run(request).succeeded
+    feedback = events.of_type("loopback")[1].data["feedback"]
+    assert "Neither pass checked" not in feedback
+    assert feedback.endswith(
+        "saying: R2: returns None on empty input. The re-check has since verified R2, "
+        "and did not check R3."
+    )
+
+
+def test_a_cap_reached_on_the_re_check_keeps_the_first_pass_s_defect(tmp_path):
+    """#159 (review): with `max_validation_iterations: 2` the run ends on the re-check; the
+    message the person reads still carries the defect the first pass named."""
+    request = _request(
+        tmp_path,
+        [
+            plan("R1", "R2"),
+            execute("R1", "R2"),
+            _unchecked_r2("VERDICT: FAIL execute — returns None on empty input"),
+            _unchecked_r2("VERDICT: FAIL execute — ran out of time"),
+        ],
+    )
+    outcome = StagedWorkflow(
+        CRAFT, (PLAN, EXECUTE, VALIDATE), bounds=WorkflowBounds(max_validation_iterations=2)
+    ).run(request)
+    assert outcome.stop_reason == "attempts_exhausted"
+    assert "returns None on empty input" in outcome.answer
+    assert "Neither pass checked whether that is so." in outcome.answer
 
 
 def test_a_re_check_is_recorded_as_a_fact_not_an_instruction(tmp_path):
