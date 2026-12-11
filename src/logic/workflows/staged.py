@@ -273,11 +273,17 @@ _MAKE_VERBS = ("make", "makes", "making", "do", "doing")
 _DETERMINERS = ("any", "the", "my", "a")
 _OBJECTS = ("file", "files", "code", "anything")
 _CHANGE_NOUNS = ("change", "changes", "edit", "edits", "modification", "modifications")
-#: What may follow a whole request: the end of a clause, or a word that starts
-#: the next one ("don't change any files and just explain", "... at all").
+#: What may follow a whole request: the end of the text, any character that
+#: is not a letter or digit (". , ! * ` \" … 🙏"), except "/" and "'" which
+#: join a path or a quote to it; or a word that starts the next clause or says
+#: when ("don't change any files and just explain", "... at all", "... until I
+#: approve", "... for now").
+_NOT_ENDS = ("/", "'")
+#: Where "no changes" can start a request (see `_LEADS_IN`).
 _CLAUSE_MARKS = (".", ",", ";", ":", "!", "?", "(", ")", "[", "]", "\n", "\u2014", "\u2013", "-")
 _GOES_ON = ("and", "or", "so", "then", "just", "only", "please", "thanks", "thank", "at",
-            "whatsoever", "yet", "now", "either", "i", "we", "you")
+            "whatsoever", "yet", "now", "either", "i", "we", "you", "until", "till", "unless",
+            "before", "again", "whatever", "here", "right", "this", "as")
 #: A line break ends the clause too, unless the next line goes on with a place
 #: ("don't edit anything" / "in harness/"), as a wrapped line does.
 _NARROWERS = ("in", "under", "inside", "within", "except", "other", "but", "outside")
@@ -291,10 +297,18 @@ def _skip(words: list[str], i: int) -> int:
     return i + 1 if i < len(words) and words[i] == "\n" else i
 
 
+def _is_word(word: str) -> bool:
+    return word[0].isalnum() or word[0] == "_"
+
+
 def _ends(words: list[str], i: int) -> bool:
-    if i < len(words) and words[i] == "\n":
+    if i == len(words):
+        return True
+    word = words[i]
+    if word == "\n":
         return i + 1 == len(words) or words[i + 1] not in _NARROWERS
-    return i == len(words) or words[i] in _CLAUSE_MARKS or words[i] in _GOES_ON
+    return ((not _is_word(word) and word not in _NOT_ENDS) or word in _GOES_ON
+            or (word == "for" and words[i + 1:i + 2] == ["now"]))
 
 
 def _object_ends(words: list[str], i: int) -> bool:

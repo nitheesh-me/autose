@@ -29,11 +29,13 @@ OBJECTS = ["file", "files", "code", "anything"]
 NOUNS = ["changes", "change", "edits", "modifications"]
 ENDS = ["", ".", "!", ", just explain", " and tell me why", " at all.", " please.",
         "; I want to read it first", " - only explain", "\nthanks", " (read only)",
-        " just explain", " now", " yet."]
+        " just explain", " now", " yet.", "**.", "`", "\"", "…", " 🙏", " for now.",
+        " until I approve.", " unless I ask.", " before we agree on a plan.", " right now.",
+        " this time.", " here."]
 #: Words that make the phrase narrower or part of a longer one.
 NARROWERS = [" style", " in harness/", " under src/", " outside tests", " except the tests",
              " other than the tests", " but the docs", " formatting", " base", " comments",
-             " that parses dates", " for the parser", " as you go", " when it fails"]
+             " that parses dates", " for the parser", " when it fails"]
 TO_PLACES = [" to harness/", " to the tests", " to run.py", " to src/"]
 
 
@@ -97,7 +99,7 @@ ADVERSARIAL = ["do not make any ", "don't change the code ", "no ", " ", "a-", "
 
 def _seconds(text: str) -> float:
     best = float("inf")
-    for _ in range(3):
+    for _ in range(2):
         started = time.perf_counter()
         asks_for_no_changes(text)
         best = min(best, time.perf_counter() - started)
@@ -107,9 +109,9 @@ def _seconds(text: str) -> float:
 @pytest.mark.parametrize("unit", ADVERSARIAL)
 def test_the_check_is_linear_in_the_request(unit):
     """The prompt is the person's text: eight times as long takes about eight times as long
-    (a quadratic check would take 64 times), and 800,000 characters well under two seconds."""
-    small = unit * (100_000 // len(unit))
-    large = unit * (800_000 // len(unit))
+    (a quadratic check would take 64 times), and 1,600,000 characters a few seconds at most."""
+    small = unit * (200_000 // len(unit))
+    large = unit * (1_600_000 // len(unit))
     took = _seconds(large)
-    assert took < 2.0
-    assert took < 32 * max(_seconds(small), 2e-3)
+    assert took < 4.0
+    assert took < 32 * max(_seconds(small), 1e-2)

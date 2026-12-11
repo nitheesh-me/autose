@@ -192,7 +192,10 @@ def clauseMarks : List String :=
   [".", ",", ";", ":", "!", "?", "(", ")", "[", "]", "\n", "—", "–", "-"]
 def goesOn : List String :=
   ["and", "or", "so", "then", "just", "only", "please", "thanks", "thank", "at", "whatsoever",
-   "yet", "now", "either", "i", "we", "you"]
+   "yet", "now", "either", "i", "we", "you", "until", "till", "unless", "before", "again",
+   "whatever", "here", "right", "this", "as"]
+/-- `_NOT_ENDS`: characters that join a path or a quote to the phrase, not end it. -/
+def notEnds : List String := ["/", "'"]
 def narrowers : List String :=
   ["in", "under", "inside", "within", "except", "other", "but", "outside"]
 def leadsIn : List String := ["make", "please", "want", "but", "and", "just", "so"]
@@ -220,6 +223,14 @@ def afterNegation : List String → Option (List String)
     else if negations.contains w then some (dropBreaks rest) else none
   | [] => none
 
+/-- `_is_word`: the token starts with a letter, a digit or `_` (ASCII here; the Python takes
+any Unicode letter or digit). -/
+@[py_mirror "logic.workflows.staged._is_word"]
+def isWordToken (w : String) : Bool :=
+  match w.toList with
+  | c :: _ => isWordChar c
+  | [] => false
+
 /-- `_ends`: the clause ends here, or the next word starts another one. A line break ends it
 unless the next line goes on with one of `narrowers`. -/
 @[py_mirror "logic.workflows.staged._ends"]
@@ -230,7 +241,8 @@ def ends : List String → Bool
       match dropBreaks rest with
       | x :: _ => !(narrowers.contains x)
       | [] => true
-    else clauseMarks.contains w || goesOn.contains w
+    else (!(isWordToken w) && !(notEnds.contains w)) || goesOn.contains w ||
+      (w == "for" && rest.head? == some "now")
 
 def objectThenEnd : List String → Bool
   | o :: rest => objects.contains o && ends rest
