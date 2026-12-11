@@ -309,12 +309,13 @@ theorem refused_call_kept (r : Recorder) (tool reason : String) (h : r.active = 
     simp [textCut, hr, String.length_toList]
   simp [Recorder.approvalResolved, h, this]
 
-/-- The event types the recorder acts on: its handlers, and the notes of `_NOTE_FIELDS`. -/
+/-- The event types the recorder acts on: its handlers, and the notes of `_NOTE_FIELDS`.
+`process_started` marks the `run_command` step that sent a command to the background (#172). -/
 @[py_mirror "logic.common.trace.TraceRecorder.emit" "logic.common.trace._NOTE_FIELDS"]
 def handledEvents : List String :=
   ["workflow_started", "stage_started", "stage_finished", "tool_called", "tool_completed",
    "approval_requested", "approval_resolved", "round_usage", "validation_verdict", "loopback",
-   "agent_cancelled",
+   "agent_cancelled", "process_started",
    "classification_finished", "stage_retry", "agent_nudged", "tool_call_repeated",
    "tool_call_malformed", "agent_stalled", "agent_context_thrashing",
    "agent_round_cap_reached", "stop_requested", "context_truncated_by_runtime"]

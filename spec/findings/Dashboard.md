@@ -346,10 +346,22 @@ witness: the key's source label is not modelled.
 - **Fix** record where the configured key came from in `load_config` and pass it through, so
   the view says `environment` for `AUTOSE_API_KEY`.
 
-## Dashboard-16: after a reload, a background command's step loses its mark, #172
+## Dashboard-16: after a reload, a background command's step loses its mark, #172 (fixed)
+
+- Fixed by the PR for #172: `TraceRecorder` handles `process_started` and records its id as
+  `background`, and its start time as `background_at`, on the newest `run_command` still
+  running, the step the dashboard's `markBackgroundStep` marks. A process the person started
+  from Terminals (`origin.by == "person"`) marks no step, here or in the live view.
+  `RunTrace.from_dict` keeps `background` only as text (cut at 40) and `background_at` as a
+  number. `savedToolStep` (`steps.js`) copies both, so a reloaded step reads "Started in the
+  background: …"; it links to the terminal only while Terminals lists that id with that start
+  time (`terminalListed`), since ids start again at `p1` with each AutoSE. The repro is kept as
+  a regression test.
 
 Seen while taking the screenshots for #168; run on `verified-se` in the dashboard. No Lean
-witness: neither the trace recorder nor the Steps tab is modelled.
+witness: the Lean model lists the events the recorder handles (`AutoSE.Session.Steps.handledEvents`,
+which now has `process_started`) but not what a tool step stores, and the Steps tab is not
+modelled.
 
 - **Claim** DR-062: "A step that went to the background says so and links to its terminal."
   DR-055: "A stored trace is shaped like a watched run, so the Steps, Usage and Checks tabs draw

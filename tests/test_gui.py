@@ -19,6 +19,8 @@ from __future__ import annotations
 import json
 import queue
 import re
+import shutil
+import subprocess
 import sys
 import threading
 import time
@@ -1668,6 +1670,44 @@ def test_a_run_joined_part_way_is_shown_from_its_stored_trace():
     assert "seat.lastRun.turnIndex === picked && !seat.lastRun.joined" in chooser
     assert "if (seat.lastRun && seat.lastRun.joined)" in chooser
     assert chooser.index("seat.lastRun.joined)") < chooser.index("if (seat.lastRun) return seat.lastRun;")
+
+
+def test_a_stored_background_step_is_drawn_as_a_watched_one():
+    """DR-062 and DR-055 (#172): `savedToolStep` copies the stored step's
+    `background` id and start time. The step says it went to the background;
+    it links to the terminal only while Terminals lists that id with that
+    start time, since ids start again at p1 with each AutoSE."""
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("node is not installed")
+    steps = (STATIC_ROOT / "steps.js").read_text(encoding="utf-8")
+    terminals_js = (STATIC_ROOT / "terminals.js").read_text(encoding="utf-8")
+    shaped = steps[steps.index("function savedToolStep(step, index)") :]
+    shaped = shaped[: shaped.index("\n}\n") + 3]
+    listed = terminals_js[terminals_js.index("function terminalListed(id, startedAt)") :]
+    listed = listed[: listed.index("\n}\n") + 3]
+    script = (
+        "const terminals = {list: [{id: 'p1', started_at: 1234.5}]};\n" + shaped + listed + (
+            "const a = savedToolStep({tool: 'run_command', status: 'done', background: 'p1', "
+            "background_at: 1234.5}, 0);"
+            "const b = savedToolStep({tool: 'run_command', status: 'done', background: 'p1', "
+            "background_at: 99}, 1);"
+            "const c = savedToolStep({tool: 'run_command', status: 'done', background: {x: 1}}, 2);"
+            "console.log(JSON.stringify([a.background, a.saved, terminalListed(a.background, "
+            "a.backgroundAt), terminalListed(b.background, b.backgroundAt), "
+            "c.background === undefined]));"
+        )
+    )
+    out = subprocess.run([node, "-e", script], capture_output=True, text=True, timeout=30, check=True)
+    assert json.loads(out.stdout) == ["p1", True, True, False, True]
+    inspector = (STATIC_ROOT / "inspector.js").read_text(encoding="utf-8")
+    assert 'step.background ? "Started in the background:"' in inspector
+    assert "(!step.saved || terminalListed(step.background, step.backgroundAt))" in inspector
+    mark = terminals_js[terminals_js.index("function markBackgroundStep(run, data)") :]
+    mark = mark[: mark.index("\n}\n")]
+    assert 'data.origin.by === "person"' in mark
+    assert "const step = byPerson ? undefined" in mark
+    assert "stepless: Boolean(step) || byPerson," in mark
 
 
 def test_a_card_cannot_be_picked_while_a_run_is_live():
