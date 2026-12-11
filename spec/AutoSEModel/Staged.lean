@@ -145,21 +145,25 @@ theorem loopbacks_le_cap (st : List Stage) (b : Bounds) (c : Nat) (hb : b.cap = 
 /-! ### Refuted claims -/
 
 /-- DR-009: "the runner does not present a task as completed/successful when either bound is
-hit". Fixed by nitheesh-me/autose#4 (part 1): the budget is checked as soon as a stage returns,
-so from any state within budget, a run that ends `completed` ends within budget, whatever the
-stages took. -/
+hit". Both bounds: from any state within the time budget and under the loopback cap, a run that
+ends `completed` ends within the budget and under the cap, whatever the stages took and however
+many times the work was sent back. The time half is what nitheesh-me/autose#4 (part 1) fixed:
+the budget is checked as soon as a stage returns; the cap half held before (`capReached` ends a
+failing pass that reaches it as `attempts_exhausted`). -/
 @[dr_claim "DR-009.c4"]
-theorem completed_within_budget (st : List Stage) (b : Bounds) (hl : b.lateOnly = false) :
-    ∀ (os : List Obs) (s : St), overBudget b s.elapsed = false →
-      (run st b os s).1 = .completed → overBudget b (run st b os s).2.elapsed = false := by
+theorem completed_within_bounds (st : List Stage) (b : Bounds) (hl : b.lateOnly = false) :
+    ∀ (os : List Obs) (s : St), overBudget b s.elapsed = false → capReached b s.loopbacks = false →
+      (run st b os s).1 = .completed →
+        overBudget b (run st b os s).2.elapsed = false ∧
+          capReached b (run st b os s).2.loopbacks = false := by
   intro os
   induction os with
-  | nil => intro s _ h; simp [run] at h
+  | nil => intro s _ _ h; simp [run] at h
   | cons o os ih =>
-    intro s hs
+    intro s hs hc
     simp only [run]
     split
-    · intro _; exact hs
+    · intro _; exact ⟨hs, hc⟩
     split; · simp
     split; · simp
     split; · simp
@@ -168,10 +172,10 @@ theorem completed_within_budget (st : List Stage) (b : Bounds) (hl : b.lateOnly 
     have hn : overBudget b (s.elapsed + o.duration) = false := by simpa [hl] using h4
     split
     · split
-      · intro _; exact hn
+      · intro _; exact ⟨hn, hc⟩
       split; · simp
-      intro h; exact ih _ hn h
-    · intro h; exact ih _ hn h
+      next hcap => intro h; exact ih _ hn (by simpa using hcap) h
+    · intro h; exact ih _ hn hc h
 
 /-- The #4 witness, now: a 600 s budget whose Validate runs 3600 s and passes ends
 `time_budget_exhausted` when Validate returns, not `completed`. -/
