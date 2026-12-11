@@ -245,7 +245,7 @@ that bare words and dotfiles with no extension are left out rests on the witness
 same reason, and fails the stage at the fifth (`SAME_FAILURE_LIMIT`) with a message that names
 the reason. An attempt fails when `_adopt` refuses its reply (and the repair fails) or when it
 ends incomplete, as an empty turn does after the DR-019 nudges; one cut off by a configured
-`max_tool_rounds` (`round_cap`) is not counted. The reason is `_failure_reason` of the
+`max_tool_rounds` (`round_cap`) is not counted, and the count starts again after it. The reason is `_failure_reason` of the
 complaint: case folded and runs of whitespace as one space, or, for a missing section, only the
 section's name. Every retry after the first waits `RETRY_PAUSE_SECONDS` (1 s) in short sleeps
 that read the cancel token, so a stop ends the wait at once. A configured `max_format_retries`

@@ -233,8 +233,10 @@ theorem capped_from_eq_before (c : Nat) (rescope : Bool) (m : Mem) (as : List At
               exact ih _ _ _
 
 /-- DR-030 as amended (#130): "A configured `max_format_retries` allows the same number of
-attempts and gives the same message as before, and the same-reason stop does not apply to it." Whatever the attempts, a capped stage ends as
-the runner before #130 ended it. -/
+attempts and gives the same message as before, and the same-reason stop does not apply to it."
+Whatever the attempts, a capped stage ends as the runner before #130 ended it. The model has
+no clock: with `time_budget_seconds` also set, the 1 s pauses spend the budget, so in Python
+the budget can now end such a stage after fewer attempts than before. -/
 @[dr_claim "DR-030.c25"]
 theorem configured_cap_unchanged (c : Nat) (rescope : Bool) (m : Mem) (n : Nat)
     (as : List AttemptObs) :
@@ -290,16 +292,28 @@ theorem empty_turns_loop_until_stopped_before (rescope : Bool) (m : Mem) (w k n 
     simp only [List.replicate_succ, runStageBefore, exceeded, Bool.false_eq_true, ↓reduceIte]
     exact ih (n + 1)
 
-/-- An attempt that fails for reason `r` and is retried: it ends incomplete (`r = (none, w)`),
-or its reply has a ledger that does not parse and its repair fails (`r = (some .format, why)`).
-The model's text may differ from one such attempt to the next; only the reason is the same. -/
-inductive FailsFor : Reason → AttemptObs → Prop
-  | incomplete (w : Nat) : FailsFor (none, w) ⟨false, .incomplete w⟩
-  | refused (o : Output) (rep : Option Output) (h : o.ledger = none)
-      (hr : ∀ r, rep = some r → r.ledger = none) :
-      FailsFor (some .format, o.why) ⟨false, .output o rep⟩
+/-- An attempt that fails for reason `r` and is retried, from memory `m`: it ends incomplete
+(`r = (none, w)`), or `_adopt` refuses its reply with problem `p` (a ledger that does not
+parse, a changed requirement-ID set, an artifact over the cap) and the repair, if any, does not
+help (`r = (some p, why)`). The model's text may differ from one such attempt to the next; only
+the reason is the same. -/
+inductive FailsFor (rescope : Bool) (m : Mem) : Reason → AttemptObs → Prop
+  | incomplete (w : Nat) : FailsFor rescope m (none, w) ⟨false, .incomplete w⟩
+  | refused (o : Output) (rep : Option Output) (p : Problem) (h : adopt rescope o m = .error p)
+      (hr : repairOf rescope m p rep = none) :
+      FailsFor rescope m (some p, o.why) ⟨false, .output o rep⟩
 
-theorem step_fails (rescope : Bool) (m : Mem) (r : Reason) (a : AttemptObs) (h : FailsFor r a)
+/-- The case of #130: a ledger that does not parse, and a repair whose ledger does not either. -/
+theorem FailsFor.unparsed (rescope : Bool) (m : Mem) (o : Output) (rep : Option Output)
+    (h : o.ledger = none) (hr : ∀ r, rep = some r → r.ledger = none) :
+    FailsFor rescope m (some .format, o.why) ⟨false, .output o rep⟩ := by
+  refine .refused o rep .format (by simp [adopt, h]) ?_
+  cases rep with
+  | none => simp [repairOf]
+  | some r => simp [repairOf, adopt, hr r rfl]
+
+theorem step_fails (rescope : Bool) (m : Mem) (r : Reason) (a : AttemptObs)
+    (h : FailsFor rescope m r a)
     (last : Option Reason) (run n : Nat) (as : List AttemptObs) :
     runStageFrom none rescope m last run n (a :: as) =
       (let run' := if last == some r then run + 1 else 1
@@ -307,12 +321,7 @@ theorem step_fails (rescope : Bool) (m : Mem) (r : Reason) (a : AttemptObs) (h :
        else runStageFrom none rescope m (some r) run' (n + 1) as) := by
   cases h with
   | incomplete w => simp [runStageFrom, exceeded]
-  | refused o rep ho hr =>
-    have hrep : repairOf rescope m .format rep = none := by
-      cases rep with
-      | none => simp [repairOf]
-      | some r => simp [repairOf, adopt, hr r rfl]
-    simp [runStageFrom, exceeded, adopt, ho, hrep]
+  | refused o rep p ho hr => simp [runStageFrom, exceeded, ho, hr]
 
 theorem run_succ (r : Reason) (last : Option Reason) (run : Nat)
     (hlast : (last == some r) = decide (run ≠ 0)) :
@@ -324,7 +333,7 @@ theorem run_succ (r : Reason) (last : Option Reason) (run : Nat)
 /-- Failures for one reason, with `run` of them already counted, end the stage once the count
 reaches `sameFailureLimit`. -/
 theorem same_failures_stop (rescope : Bool) (m : Mem) (r : Reason) (rest : List AttemptObs) :
-    ∀ (xs : List AttemptObs) (last : Option Reason) (run n : Nat), (∀ a ∈ xs, FailsFor r a) →
+    ∀ (xs : List AttemptObs) (last : Option Reason) (run n : Nat), (∀ a ∈ xs, FailsFor rescope m r a) →
       (last == some r) = decide (run ≠ 0) → run < sameFailureLimit →
       sameFailureLimit ≤ run + xs.length →
       runStageFrom none rescope m last run n (xs ++ rest) = .failed := by
@@ -343,7 +352,7 @@ theorem same_failures_stop (rescope : Bool) (m : Mem) (r : Reason) (rest : List 
 
 /-- Fewer than `sameFailureLimit` of them in a row do not. -/
 theorem few_failures_continue (rescope : Bool) (m : Mem) (r : Reason) :
-    ∀ (xs : List AttemptObs) (last : Option Reason) (run n : Nat), (∀ a ∈ xs, FailsFor r a) →
+    ∀ (xs : List AttemptObs) (last : Option Reason) (run n : Nat), (∀ a ∈ xs, FailsFor rescope m r a) →
       (last == some r) = decide (run ≠ 0) → run + xs.length < sameFailureLimit →
       runStageFrom none rescope m last run n xs = .outOfOracle := by
   intro xs
@@ -360,8 +369,8 @@ theorem few_failures_continue (rescope : Bool) (m : Mem) (r : Reason) :
 
 /-- DR-030 as amended (#130): "With `max_format_retries` unset, a stage whose attempt fails for
 the same reason five times in a row fails as a typed stage failure (DR-009)". Five attempts
-that each end incomplete for the same reason, or each have a reply with an unparseable ledger
-and a failed repair for the same reason (the replies themselves may differ), end the stage
+that each end incomplete for the same reason, or each have a reply `_adopt` refuses for the
+same reason with no repair that helps (the replies themselves may differ), end the stage
 `failed`, whatever would have come after them; four do not. With `FailsFor`, this is also
 DR-030.c27: "An attempt fails when its reply is refused or when it ends incomplete, as an empty
 turn does." Not modelled: `_keep_ledger` (DR-085), which adopts a refused Execute reply that has
@@ -369,7 +378,7 @@ changed files; there a refused attempt is not a failure, so this holds where it 
 it always does for Plan. -/
 @[dr_claim "DR-030.c20" "DR-030.c27"]
 theorem same_failure_stops_stage (rescope : Bool) (m : Mem) (r : Reason) (n : Nat)
-    (xs rest : List AttemptObs) (hall : ∀ a ∈ xs, FailsFor r a) :
+    (xs rest : List AttemptObs) (hall : ∀ a ∈ xs, FailsFor rescope m r a) :
     (xs.length = sameFailureLimit → runStage none rescope m n (xs ++ rest) = .failed) ∧
       (xs.length = sameFailureLimit - 1 → runStage none rescope m n xs = .outOfOracle) := by
   constructor
@@ -381,7 +390,7 @@ theorem same_failure_stops_stage (rescope : Bool) (m : Mem) (r : Reason) (n : Na
       (by simp [sameFailureLimit] at hl ⊢; omega)
 
 /-- DR-030 as amended (#130): "An attempt cut off by a configured `max_tool_rounds` is not
-counted, since it may still be making progress." With no `max_format_retries`, round-capped
+counted, since it may still be making progress, and the count starts again after it." With no `max_format_retries`, round-capped
 attempts, however many, never end the stage on their own, and one between failures for the
 same reason starts the count again. -/
 @[dr_claim "DR-030.c28"]

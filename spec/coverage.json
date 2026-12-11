@@ -3958,7 +3958,7 @@
       "dr": "DR-030",
       "kind": "liveness",
       "status": "proved",
-      "quote": "An attempt cut off by a configured `max_tool_rounds` is not counted, since it may still be making progress.",
+      "quote": "An attempt cut off by a configured `max_tool_rounds` is not counted, since it may still be making progress, and the count starts again after it.",
       "python": [
         "logic.workflows.staged.StagedWorkflow._run_stage"
       ],

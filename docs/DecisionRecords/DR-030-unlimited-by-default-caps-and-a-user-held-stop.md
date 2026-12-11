@@ -184,17 +184,17 @@ dashboard's request reaches a turn already running on a worker.
   (DR-009), and the message names the reason. An attempt fails when its reply
   is refused or when it ends incomplete, as an empty turn does. An attempt cut
   off by a configured `max_tool_rounds` is not counted, since it may still be
-  making progress. Two failures have the same reason when the complaint is the
-  same once case is ignored and runs of whitespace count as one space, or when
-  both name the same missing section. A model whose complaint changes from one
-  attempt to the next is not stopped: it still loops until someone stops it.
-  Every retry after the first waits one second first, so a model that answers
-  at once gets about one attempt a second, and a stop during the wait ends the
-  run without waiting it out. The first retry is not delayed, and five
-  attempts still leave room for the fourth attempt at a ledger this decision
-  was made for. A configured `max_format_retries` allows the same number of
-  attempts and gives the same message as before, and the same-reason stop does
-  not apply to it.
+  making progress, and the count starts again after it. Two failures have the
+  same reason when the complaint is the same once case is ignored and runs of
+  whitespace count as one space, or when both name the same missing section. A
+  model whose complaint changes from one attempt to the next is not stopped:
+  it still loops until someone stops it. Every retry after the first waits one
+  second first, so a model that answers at once gets about one attempt a
+  second, and a stop during the wait ends the run without waiting it out. The
+  first retry is not delayed, and five attempts still leave room for the
+  fourth attempt at a ledger this decision was made for. A configured
+  `max_format_retries` allows the same number of attempts and gives the same
+  message as before, and the same-reason stop does not apply to it.
 - Every enforcement site now branches on `int | None` instead of `int`. The
   normalising helpers keep that in one shape, but it is more type surface than
   a plain integer cap.
