@@ -161,6 +161,14 @@ def _build(replies):
 @example(replies=[("ok", "", ["read"], "stop"), ("malformed",), ("malformed",),
                   ("ok", "", ["read"], "stop"), ("ok", "Answer.", [], "stop")],
          requires_changes=False, max_nudges=None, max_rounds=3)
+# #79: the forced answer's nudge is emitted before its request, so it is counted even when
+# that request fails, comes back malformed, or has no scripted reply.
+@example(replies=[("ok", "", ["same"], "stop")] * 7,
+         requires_changes=False, max_nudges=None, max_rounds=None)
+@example(replies=[("ok", "", ["same"], "stop")] * 7 + [("failed",)],
+         requires_changes=False, max_nudges=None, max_rounds=None)
+@example(replies=[("ok", "", ["same"], "stop")] * 7 + [("malformed",)],
+         requires_changes=False, max_nudges=None, max_rounds=None)
 def test_iterate(model, tmp_path_factory, replies, requires_changes, max_nudges, max_rounds):
     py_replies, lean_replies = _build(replies)
     fake, sink = _Fake(py_replies), _Sink()
