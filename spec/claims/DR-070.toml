@@ -65,7 +65,7 @@ quote = "The refusal states only facts the loop has checked: the same call faile
 kind = "safety"
 scope = "model"
 reason = ""
-python = ["logic.common.agent.BaseAgent._iterate"]
+python = ["logic.common.agent.BaseAgent._iterate", "logic.common.agent.BaseAgent._file_state"]
 
 [[claim]]
 id = "DR-070.c9"

@@ -499,6 +499,7 @@ def track_changes(
     *,
     tools: tuple[str, ...] = ("write_file", "edit_file"),
     on_change: Callable[[str], None] | None = None,
+    on_accept: Callable[[str], None] | None = None,
 ) -> None:
     """Journal every accepted write an agent makes.
 
@@ -507,9 +508,9 @@ def track_changes(
     is a no-op, which is what lets a caller with nothing to record use the
     same code path. *on_change* is told the path of each accepted write that
     changed what the file holds; one that wrote back the same bytes is not a
-    change (#77).
+    change (#77), and *on_accept* is told of it instead.
     """
-    if journal is None and on_change is None:
+    if journal is None and on_change is None and on_accept is None:
         return
 
     for name in tools:
@@ -520,22 +521,23 @@ def track_changes(
             recorded = (
                 journal.observe(handler, tool=tool) if journal is not None else handler
             )
-            if on_change is None:
+            if on_change is None and on_accept is None:
                 return recorded
 
             def notifying(path: str = "", *args: Any, **kwargs: Any) -> str:
                 before = _file_digest(agent, path)
                 result = recorded(path, *args, **kwargs)
-                if (
-                    path
-                    and isinstance(result, str)
-                    and not result.startswith(_ERROR_PREFIX)
+                if path and isinstance(result, str) and not result.startswith(
+                    _ERROR_PREFIX
+                ):
                     # A write that left the file as it was changed nothing,
                     # so it does not count as a change (DR-085, #77). When
                     # either read failed, equality proves nothing.
-                    and (before is None or before != _file_digest(agent, path))
-                ):
-                    on_change(path)
+                    if before is None or before != _file_digest(agent, path):
+                        if on_change is not None:
+                            on_change(path)
+                    elif on_accept is not None:
+                        on_accept(path)
                 return result
 
             return notifying

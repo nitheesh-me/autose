@@ -199,6 +199,33 @@ def test_an_execute_that_changed_nothing_runs_again(tmp_path):
     assert events.of_type("stage_retry")
 
 
+@pytest.mark.parametrize("content", ["x = 1\n", "x = 2\n"])
+def test_an_unchanged_write_still_clears_the_commands_kept(tmp_path, content):
+    """DR-072.c3 — `AutoSE.Pipeline.Inputs.accepted_write_clears`, kept by the fix for #77.
+
+    A write of the bytes `a.py` already holds is no change (`files_changed` stays empty), but
+    it is an accepted write, so the command output kept before it is dropped, as before."""
+    from logic.common.memory import RequestMemory
+    from logic.common.tools import catalog_subset
+    from logic.workflows.staged import _track_changes
+    from tests.model.test_findings_tools import _Stage
+    from tests.support.fakes import answer, calls, tool_call
+
+    (tmp_path / "a.py").write_text("x = 1\n")
+    memory = RequestMemory("p")
+    model = ScriptedChatModel([calls(tool_call("write_file", path="a.py", content=content)),
+                               answer("done")])
+    agent = _Stage(model=model, tools=catalog_subset("write_file"),
+                   workspace=Workspace.at(tmp_path))
+    _track_changes(agent, memory, None)
+    memory.note_command("pytest", "1 passed\nExit code: 0")
+    agent.run("go")
+    out = next(m["content"] for m in model.requests[1]["messages"] if m.get("role") == "tool")
+    assert out.startswith("Wrote")
+    assert memory.commands_since_change == ()
+    assert memory.files_changed == (() if content == "x = 1\n" else ("a.py",))
+
+
 def test_a_stuck_plan_is_not_retried_at_full_speed(tmp_path):
     """DR-030.c23 and c24, fixed by nitheesh-me/autose#130 — `AutoSE.Pipeline.Runner.pause_after_first_retry`
     (untagged; c23 and c24 are out of scope for the model and tested, here and in tests/test_limits.py).

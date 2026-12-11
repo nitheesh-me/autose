@@ -76,7 +76,7 @@
       "tui.headless",
       "tui.interrupt"
     ],
-    "functions_in_modelled_modules": 618,
+    "functions_in_modelled_modules": 619,
     "functions_mirrored": 246,
     "mirrors_diff_tested": 272,
     "mirrors_total": 457,
@@ -9255,7 +9255,8 @@
       "status": "proved",
       "quote": "The refusal states only facts the loop has checked: the same call failed before, and no file has changed since.",
       "python": [
-        "logic.common.agent.BaseAgent._iterate"
+        "logic.common.agent.BaseAgent._iterate",
+        "logic.common.agent.BaseAgent._file_state"
       ],
       "proved_by": [
         "AutoSE.Tools.FailedWrite.refusal_states_checked_facts"
@@ -9389,6 +9390,7 @@
       "quote": "Any accepted write clears what was kept, because a command run before it describes code that has changed.",
       "python": [
         "logic.common.memory.RequestMemory.note_file_changed",
+        "logic.common.memory.RequestMemory.note_write",
         "logic.common.memory.RequestMemory.commands_since_change",
         "logic.workflows.staged._track_changes"
       ],
@@ -12379,6 +12381,11 @@
       "lean": [
         "AutoSE.Pipeline.Inputs.noteFileChanged"
       ]
+    },
+    {
+      "python": "logic.common.memory.RequestMemory.note_write",
+      "status": "untouched",
+      "lean": []
     },
     {
       "python": "logic.common.memory.RequestMemory.put",
