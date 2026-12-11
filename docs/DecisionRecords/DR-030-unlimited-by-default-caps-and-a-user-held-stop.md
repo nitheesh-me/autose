@@ -3,7 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-08-31
 - **Decision owners:** AutoSE maintainers
-- **Scope:** `src/logic/limits.py`, `src/logic/common/cancel.py`, `src/logic/tuning.py`, the agent loop, the staged runner, and every Adapter. **Amends DR-009 — the mechanism stands, the defaults invert. Does not supersede it.** **Amended 2026-12-02: session memory's two counts take `0` literally (§1).** **Amended 2026-12-07: a stop asked for during a call that does not look at the token is seen when it returns, and a stopped run is never reported as completed (§4, #5).**
+- **Scope:** `src/logic/limits.py`, `src/logic/common/cancel.py`, `src/logic/tuning.py`, the agent loop, the staged runner, and every Adapter. **Amends DR-009 — the mechanism stands, the defaults invert. Does not supersede it.** **Amended 2026-12-02: session memory's two counts take `0` literally (§1).** **Amended 2026-12-07: a stop asked for during a call that does not look at the token is seen when it returns, and a stopped run is never reported as completed (§4, #5).** **Amended 2026-12-11: a stage refused for the same reason five times in a row fails, and format retries after the first are paced (Negative consequences, #130).**
 
 ## Context
 
@@ -176,6 +176,21 @@ dashboard's request reaches a turn already running on a worker.
   ledger forever — now loops until someone stops it, where before it failed on
   its own. The nudge cap (DR-019) stays bounded at 2 for this reason, but it
   only covers silence, not a persistently wrong format.
+
+  **Amended (2026-12-11, #130):** Left like that, a model that answers at once
+  and never writes the ledger was asked thousands of times a second until
+  someone pressed Stop. With `max_format_retries` unset, a stage whose reply is
+  refused for the same reason five times in a row fails as a typed stage
+  failure (DR-009), and the message names the reason. Two refusals have the
+  same reason when the parser's complaint is the same once case and spacing
+  are ignored, or when both name the same missing section. A model whose
+  complaint changes from one attempt to the next is not stopped: it still loops
+  until someone stops it. Every format retry after the first waits one second
+  first, so a model that answers at once gets about one attempt a second, and
+  a stop during the wait ends the run without waiting it out. The first retry
+  is not delayed, and five attempts still leave room for the fourth attempt at
+  a ledger this decision was made for. A configured `max_format_retries` is
+  applied exactly as before, and the same-reason stop does not apply to it.
 - Every enforcement site now branches on `int | None` instead of `int`. The
   normalising helpers keep that in one shape, but it is more type surface than
   a plain integer cap.

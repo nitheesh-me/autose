@@ -3,11 +3,12 @@
 Pure functions are compared on generated inputs. Structural facts the theorems rest on are
 recomputed from `src/` and compared with the fact table the model holds (`pipeline_facts`).
 
-Not differentially tested, and why: `Runner.runStage`, `Runner.reviewPlan` and `Runner.runR`
-model `StagedWorkflow._run_stage`, `_review_plan` and `stream`, whose inputs are a model's
-replies and a reviewer's answers. Driving them needs a scripted model per case; the #37 case
-they carry is run end to end in `test_findings_pipeline.py`, and the other paths are the
-`tests/test_staged_workflow.py` DR-045 tests.
+Not differentially tested, and why: `Runner.runStageFrom`, `Runner.reviewPlan` and
+`Runner.runR` model `StagedWorkflow._run_stage`, `_review_plan` and `stream`, whose inputs are a
+model's replies and a reviewer's answers. Driving them needs a scripted model per case; the #37
+case they carry is run end to end in `test_findings_pipeline.py`, the #130 cases (the same
+refusal five times, a changing one, a configured cap) in `tests/test_limits.py`, and the other
+paths are the `tests/test_staged_workflow.py` DR-045 tests.
 """
 
 from __future__ import annotations
@@ -47,7 +48,11 @@ from logic.workflows.named_files import (  # noqa: E402
     path_tokens,
 )
 from logic.workflows.run_changes import _as_on_disk, run_changes  # noqa: E402
-from logic.workflows.staged import _FINISHED  # noqa: E402
+from logic.workflows.staged import (  # noqa: E402
+    _FINISHED,
+    _failure_reason,
+    _format_retry_pause,
+)
 
 from .conftest import mirrors  # noqa: E402
 
@@ -232,6 +237,36 @@ def test_path_tokens(model, text):
     # path_tokens scans each run once; it gives what findall over the whole text gives.
     assert path_tokens(text) == _PATH_LIKE.findall(text)
     assert model("pipeline_path_tokens", text=text) == path_tokens(text)
+
+
+# -- what counts as the same refusal, and the pause before a retry (#130) ----------
+
+COMPLAINTS = st.one_of(
+    st.sampled_from([
+        "Missing the '## REQUIREMENTS STATUS' section. End the response with exactly one such "
+        "section, one line per requirement.",
+        "  missing  THE '##  Requirements Status'\tSECTION.\n", "Missing the '' section.",
+        "Missing the '## X' sections", "Missing the '## X' section_2", "Missing the '## X' section",
+        "missing the 'a' section-", "Missing the 'a'b' section.", "Malformed ledger line: '- R1 a'.",
+        "Duplicate requirement ID: R1", "The requirements ledger is empty. List at least one.",
+        "", " \x0b\x0c\x1c\x1f ", "the 'r1' artifact is 41233 characters",
+    ]),
+    st.text(alphabet=st.sampled_from(list("Missing the'#RQUIEMNTS sectoa_-.:1\t\n\r\x0b\x1d")),
+            max_size=40),
+)
+
+
+@mirrors("logic.workflows.staged._failure_reason")
+@SETTINGS
+@given(complaint=COMPLAINTS)
+def test_failure_reason(model, complaint):
+    assert model("pipeline_failure_reason", complaint=complaint) == _failure_reason(complaint)
+
+
+@mirrors("logic.workflows.staged._format_retry_pause")
+@given(attempt=st.integers(min_value=1, max_value=50))
+def test_format_retry_pause(model, attempt):
+    assert model("pipeline_format_retry_pause", attempt=attempt) == _format_retry_pause(attempt)
 
 
 FILES = {"calc.py": 10, "src/app/main.ts": 5000, "a.py.bak": 7000, "util.py": 3000, "v1.2.3": 11000,

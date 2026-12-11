@@ -7,6 +7,7 @@ import AutoSEModel.Pipeline.Ledger
 import AutoSEModel.Pipeline.Classifier
 import AutoSEModel.Pipeline.Inputs
 import AutoSEModel.Pipeline.Facts
+import AutoSEModel.Pipeline.Runner
 import AutoSEModel.Staged
 
 namespace AutoSE.Pipeline.JsonIO
@@ -122,6 +123,10 @@ def evalFn (fn : String) (j : Json) : Except String Json := do
     return Json.mkObj [("tier", toJson (tierName t)), ("source", toJson srcName)]
   | "pipeline_path_tokens" =>
     return strs (Inputs.pathTokens (← getStr j "text").toList)
+  | "pipeline_failure_reason" =>
+    return str (Runner.failureReason (← getStr j "complaint").toList)
+  | "pipeline_format_retry_pause" =>
+    return toJson (Runner.formatRetryPause (← j.getObjValAs? Nat "attempt"))
   | "pipeline_named_section" =>
     let files ← j.getObjValAs? (Array (Array String)) "files"
     let views ← j.getObjValAs? (Array Json) "views"
