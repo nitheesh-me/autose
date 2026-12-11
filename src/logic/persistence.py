@@ -759,13 +759,16 @@ def _is_format(version: Any) -> bool:
 
 def _version_refusal(version: Any) -> str:
     """Why a record with *version* is refused (DR-026)."""
-    if isinstance(version, int) and not isinstance(version, bool):
-        if version > SESSION_FORMAT_VERSION:
-            return (
-                f"this session was written by a newer AutoSE (format {version}; "
-                f"this build understands {SESSION_FORMAT_VERSION}). Upgrade, or "
-                "start a new session."
-            )
+    if (
+        isinstance(version, int)
+        and not isinstance(version, bool)
+        and version > SESSION_FORMAT_VERSION
+    ):
+        return (
+            f"this session was written by a newer AutoSE (format {version}; "
+            f"this build understands {SESSION_FORMAT_VERSION}). Upgrade, or "
+            "start a new session."
+        )
     shown = "no format version" if version is None else (
         f"format version {json.dumps(version, default=str)[:40]}"
     )
