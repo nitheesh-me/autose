@@ -53,13 +53,15 @@ switching), DR-078, DR-079 and DR-082 (retrying a failed request). Lean is in
 - security: no
 - Fix: catch `http.client.HTTPException` next to `OSError` in `_post_once` and treat `IncompleteRead` and `RemoteDisconnected`-like cases as dropped connections (transient), anything else as `InferenceTimeoutError`. In `stream`, drop the special case once `_post_once` handles it.
 
-## Providers-3: a 413 "tokens per minute" rate limit is read as a context overflow
+## Providers-3: a 413 "tokens per minute" rate limit is read as a context overflow, #43 (fixed)
+
+- Fixed by the PR for #43, as decided in #173 (option A): a 413 whose body's `code` or `type` is `rate_limit_exceeded` raises `ProviderRateLimitError` (`_raise_for_per_minute_limit`, read before the context hints, in both clients), which names the per-minute limit and says to send less or raise it, and is not retried. Ollama's in-stream `{"error": "rate limit exceeded"}` (a comment on #43) is retried like a 429 (`_RateLimitedInStream`, the stream falls back to the retried non-streaming request). DR-079 is amended (c10, c11). The refutation is now the proof `rate_limit_never_overflow` (DR-079.c7); the old witness is kept untagged as `tpm_rate_limit_read_as_overflow_before`, over `classifyOpenAIBefore`. `AutoSE.Decisions.D173.current_code_meets_A` shows the new classifiers meet the option chosen. The test is kept as a regression test.
 
 - Claim (added): DR-079.c7: "A Rate Limit Is Never Read as a Context Overflow" (the DR's title).
 - Code: `src/logic/inference/openai_compatible.py:422-430`. 413 is one of `_CONTEXT_ERROR_CODES`, and Groq answers a request over its tokens-per-minute budget with 413 and a body naming "tokens per minute (TPM)" and `"code": "rate_limit_exceeded"`. "token" is a context hint.
 - Trigger: a Groq-hosted model on a free tier, with a request bigger than the per-minute budget.
 - Repro: `_raise_for_http_error(HTTPError(..., 413, ..., body))` with Groq's body raises `ProviderContextLengthError`, on both `complete` and `stream` (`('logic.errors.ProviderContextLengthError', 1)`).
-- Lean: `AutoSE.Providers.Network.tpm_rate_limit_read_as_overflow` (the existing, untagged `AutoSE.Retry.openai_tpm_413_is_overflow` states the same of the classifier alone).
+- Lean (before the fix): `AutoSE.Providers.Network.tpm_rate_limit_read_as_overflow_before` (and `AutoSE.Retry.openai_tpm_413_was_overflow` for the classifier alone).
 - Test: `test_tpm_rate_limit_is_not_an_overflow`.
 - Severity: low. A request over the per-minute budget can never succeed as sent, so reading it as an overflow (which makes the stage compact or end) is arguably the useful outcome, but it contradicts the DR's title and the run ends with a misleading "context window" message.
 - security: no

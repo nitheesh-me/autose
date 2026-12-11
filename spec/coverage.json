@@ -1,9 +1,9 @@
 {
   "summary": {
-    "claims": 687,
+    "claims": 688,
     "in_scope": 577,
     "by_status": {
-      "out-of-scope": 110,
+      "out-of-scope": 111,
       "proved": 540,
       "refuted": 14,
       "unmodelled": 23
@@ -76,9 +76,9 @@
       "tui.headless",
       "tui.interrupt"
     ],
-    "functions_in_modelled_modules": 631,
-    "functions_mirrored": 257,
-    "mirrors_diff_tested": 304,
+    "functions_in_modelled_modules": 630,
+    "functions_mirrored": 256,
+    "mirrors_diff_tested": 302,
     "mirrors_total": 488,
     "lean_theorems": 551,
     "sorry_free": true
@@ -101,7 +101,8 @@
       "out-of-scope": 1
     },
     "DR-004": {
-      "proved": 10,
+      "proved": 8,
+      "refuted": 1,
       "out-of-scope": 2,
       "unmodelled": 1
     },
@@ -164,7 +165,7 @@
       "proved": 3
     },
     "DR-021": {
-      "proved": 7
+      "proved": 6
     },
     "DR-022": {
       "proved": 6
@@ -363,9 +364,8 @@
       "out-of-scope": 1
     },
     "DR-079": {
-      "proved": 6,
-      "out-of-scope": 2,
-      "refuted": 1
+      "proved": 9,
+      "out-of-scope": 3
     },
     "DR-082": {
       "proved": 10
@@ -738,17 +738,20 @@
       "id": "DR-004.c3",
       "dr": "DR-004",
       "kind": "bound",
-      "status": "proved",
+      "status": "refuted",
       "quote": "Every scope has a hard cap and fails explicitly on overflow rather than growing unbounded.",
       "python": [
         "logic.common.memory.SessionMemory",
         "logic.common.memory.RequestMemory.put",
         "logic.common.memory.ArtifactTooLargeError"
       ],
-      "proved_by": [
-        "AutoSE.AgentLoop.session_memory_bounded"
+      "proved_by": [],
+      "refuted_by": [
+        {
+          "decl": "AutoSE.AgentLoop.session_memory_unbounded",
+          "issue": 26
+        }
       ],
-      "refuted_by": [],
       "reason": ""
     },
     {
@@ -885,25 +888,6 @@
       ],
       "proved_by": [
         "AutoSE.Context.fit_drops_oldest_first"
-      ],
-      "refuted_by": [],
-      "reason": ""
-    },
-    {
-      "id": "DR-004.c13",
-      "dr": "DR-004",
-      "kind": "bound",
-      "status": "proved",
-      "quote": "Each of its prompt and answer is stored cut to `max_exchange_chars` characters (100,000 by default), followed by a marker saying it was cut from the stored copy; the answer the person was shown is not cut.",
-      "python": [
-        "logic.common.memory.SessionMemory.record",
-        "logic.common.memory.SessionMemory.restore",
-        "logic.common.memory._cut",
-        "logic.common.memory.cut_marker",
-        "logic.session.Session._record"
-      ],
-      "proved_by": [
-        "AutoSE.AgentLoop.exchange_cut_with_marker"
       ],
       "refuted_by": [],
       "reason": ""
@@ -2460,22 +2444,6 @@
       ],
       "proved_by": [
         "AutoSE.Providers.Config.badly_typed_override_refused"
-      ],
-      "refuted_by": [],
-      "reason": ""
-    },
-    {
-      "id": "DR-021.c7",
-      "dr": "DR-021",
-      "kind": "architecture",
-      "status": "proved",
-      "quote": "The `session` section gains `max_exchange_chars` (default 100,000), the size each stored prompt and answer in session memory is cut to (DR-004).",
-      "python": [
-        "logic.tuning.SessionTuning",
-        "logic.session.Session.__init__"
-      ],
-      "proved_by": [
-        "AutoSE.Providers.Config.session_section_has_exchange_cap"
       ],
       "refuted_by": [],
       "reason": ""
@@ -9955,18 +9923,15 @@
       "id": "DR-079.c7",
       "dr": "DR-079",
       "kind": "safety",
-      "status": "refuted",
+      "status": "proved",
       "quote": "A Rate Limit Is Never Read as a Context Overflow",
       "python": [
         "logic.inference.openai_compatible.OpenAICompatibleChatModel._raise_for_http_error"
       ],
-      "proved_by": [],
-      "refuted_by": [
-        {
-          "decl": "AutoSE.Providers.Network.tpm_rate_limit_read_as_overflow",
-          "issue": 43
-        }
+      "proved_by": [
+        "AutoSE.Providers.Network.rate_limit_never_overflow"
       ],
+      "refuted_by": [],
       "reason": ""
     },
     {
@@ -9995,6 +9960,51 @@
       "proved_by": [],
       "refuted_by": [],
       "reason": "Ollama's NDJSON stream is not in the model; tests/test_ollama_chat_errors.py checks each case against the shared handling the model proves for the OpenAI-compatible stream (DR-078, DR-082)."
+    },
+    {
+      "id": "DR-079.c10",
+      "dr": "DR-079",
+      "kind": "safety",
+      "status": "proved",
+      "quote": "A 413 whose body's `code` or `type` is `rate_limit_exceeded` is a per-minute limit, not a context overflow (in Ollama's client, a tool-call parse error is still read first, at any status, as DR-039 says)",
+      "python": [
+        "logic.inference.openai_compatible._raise_for_per_minute_limit",
+        "logic.inference.openai_compatible._error_fields",
+        "logic.inference.openai_compatible.OpenAICompatibleChatModel._raise_for_http_error",
+        "logic.inference.ollama_chat.OllamaChatModel._raise_for_http_error"
+      ],
+      "proved_by": [
+        "AutoSE.Retry.tpm_413_is_per_minute"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-079.c11",
+      "dr": "DR-079",
+      "kind": "liveness",
+      "status": "out-of-scope",
+      "quote": "An error Ollama sends inside a stream whose text holds \"rate limit\" is retried like a 429",
+      "python": [],
+      "proved_by": [],
+      "refuted_by": [],
+      "reason": "The fallback is in Ollama's NDJSON stream, which is not in the model (as for DR-079.c9); tests/test_rate_limits.py::test_ollama_s_in_stream_rate_limit_is_retried_like_a_429 checks it. The classification is DR-079.c12."
+    },
+    {
+      "id": "DR-079.c12",
+      "dr": "DR-079",
+      "kind": "safety",
+      "status": "proved",
+      "quote": "Such an error is never read as a context overflow.",
+      "python": [
+        "logic.inference.ollama_chat._NativeAccumulator.absorb",
+        "logic.inference.ollama_chat._raise_for_error_text"
+      ],
+      "proved_by": [
+        "AutoSE.Retry.in_stream_rate_limit_never_overflow"
+      ],
+      "refuted_by": [],
+      "reason": ""
     },
     {
       "id": "DR-082.c1",
@@ -12538,13 +12548,6 @@
       "lean": []
     },
     {
-      "python": "logic.common.memory.cut_marker",
-      "status": "mirrored+diff-tested",
-      "lean": [
-        "AutoSE.AgentLoop.cutMarker"
-      ]
-    },
-    {
       "python": "logic.common.processes.BackgroundProcess.alive",
       "status": "untouched",
       "lean": []
@@ -13386,7 +13389,8 @@
       "python": "logic.inference.ollama_chat._NativeAccumulator.absorb",
       "status": "mirrored+diff-tested",
       "lean": [
-        "AutoSE.AgentLoop.nativeReasoning"
+        "AutoSE.AgentLoop.nativeReasoning",
+        "AutoSE.Retry.classifyInStream"
       ]
     },
     {
@@ -15277,13 +15281,6 @@
       "status": "mirrored+diff-tested"
     },
     {
-      "python": "logic.common.memory._cut",
-      "lean": [
-        "AutoSE.AgentLoop.cutText"
-      ],
-      "status": "mirrored+diff-tested"
-    },
-    {
       "python": "logic.common.processes.BackgroundProcess._append",
       "lean": [
         "AutoSE.Dashboard.Processes.addLinks",
@@ -15831,6 +15828,13 @@
       "status": "mirrored+diff-tested"
     },
     {
+      "python": "logic.inference.openai_compatible._error_fields",
+      "lean": [
+        "AutoSE.Retry.perMinute"
+      ],
+      "status": "mirrored"
+    },
+    {
       "python": "logic.inference.openai_compatible._is_connection_failure",
       "lean": [
         "AutoSE.Providers.Network.isConnectionFailure"
@@ -15850,6 +15854,13 @@
         "AutoSE.Providers.Network.isNetworkChange"
       ],
       "status": "mirrored+diff-tested"
+    },
+    {
+      "python": "logic.inference.openai_compatible._raise_for_per_minute_limit",
+      "lean": [
+        "AutoSE.Retry.perMinute"
+      ],
+      "status": "mirrored"
     },
     {
       "python": "logic.inference.openai_compatible._reasoning_of",
