@@ -258,9 +258,9 @@ STAGES: Mapping[str, StageSpec] = {
         name=VALIDATE,
         title="Validate",
         label="Checking the result",
-        # No write or edit tool in the schema at all (DR-008). This stage
-        # reports gaps and routes them back; it never papers over its own
-        # findings.
+        # No edit tool, and `write_file` only inside `.autose-scratch/`
+        # (DR-008, as amended): this stage reports gaps and routes them back;
+        # it never papers over its own findings.
         system_prompt=VALIDATE_PROMPT,
         # `write_file` is confined to throwaway scripts (see
         # validate_scratch_guard), so it cannot change the work under review.
