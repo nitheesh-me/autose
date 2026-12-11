@@ -23,7 +23,7 @@ abbrev Str := List Char
 
 /-- `READ_ONLY_PROGRAMS`. -/
 def programs : List String :=
-  ["ls", "cat", "head", "tail", "wc", "grep", "rg", "find", "git", "python", "python3",
+  ["ls", "cat", "head", "tail", "wc", "grep", "find", "git", "python", "python3",
    "pwd", "tree", "file", "stat"]
 
 /-- `READ_ONLY_GIT`. -/
@@ -35,16 +35,15 @@ def findWrites : List String :=
 
 /-- `_OPTIONS_THAT_WRITE`. -/
 def optionsThatWrite : String → List String
-  | "rg" => ["--pre"]
-  | "git" => ["--output", "--ext-diff", "--open-files-in-pager", "--exec"]
+  | "git" => ["--output", "--ext-diff", "--open-files-in-pager", "--exec", "--show-signature"]
   | "tree" => ["--output"]
-  | "file" => ["--compile"]
+  | "file" => ["--compile", "--uncompress"]
   | _ => []
 
 /-- `_SHORT_OPTIONS_THAT_WRITE`. -/
 def shortThatWrite : String → List Char
   | "tree" => ['o', 'R']
-  | "file" => ['C']
+  | "file" => ['C', 'z', 'Z']
   | "git" => ['O']
   | _ => []
 
@@ -128,6 +127,11 @@ def segments (cmd : Str) : Except String (List (List String)) := do
 
 def startsWith (s p : String) : Bool := p.toList.isPrefixOf s.toList
 
+/-- Python's `p in s`. -/
+def has (s p : String) : Bool :=
+  let sl := s.toList; let pl := p.toList
+  (List.range (sl.length + 1)).any fun i => pl.isPrefixOf (sl.drop i)
+
 /-- The option's name: what comes before a `=`. -/
 def optionName (arg : String) : String := String.ofList (arg.toList.takeWhile (· != '='))
 
@@ -136,6 +140,7 @@ def argWrites (name arg : String) : Bool :=
   let option := optionName arg
   (optionsThatWrite name).any (fun bad =>
     startsWith arg bad || (option.length > 2 && startsWith bad option)) ||
+  (name == "git" && has arg "%G") ||
   (let letters := shortThatWrite name
    !letters.isEmpty && startsWith arg "-" && !startsWith arg "--" &&
      (arg.toList.drop 1).any (· ∈ letters))
@@ -177,8 +182,8 @@ def runs (cmd : Str) : Bool := (refusal cmd).isNone
 
 /-- `READ_ONLY_HINT`. -/
 def hint : String :=
-  "It may run ls, cat, head, tail, wc, grep, rg, find, pwd, tree, file, stat, " ++
-  "git log/show/ls-files/grep and python --version, joined with |, && or ;, " ++
+  "It may run ls, cat, head, tail, wc, grep, find, pwd, tree, file, stat, " ++
+  "git log/show/ls-files/grep and python --version, joined with |, ||, && or ;, " ++
   "with no redirection, wildcard or $. For git status and git diff, use the git_status and git_diff tools."
 
 /-- What `_reading_shell` tells the model after the stage's name. -/
@@ -491,16 +496,12 @@ theorem design_stage_writes_nothing : ReadsOnly "design" :=
 
 /-! ## DR-085 as amended for #59 -/
 
-def has (s p : String) : Bool :=
-  let sl := s.toList; let pl := p.toList
-  (List.range (sl.length + 1)).any fun i => pl.isPrefixOf (sl.drop i)
-
 /-- DR-085 (amended, #59): `run_command` in Plan and Design runs only the listed programs, joined
 with `|`, `||`, `&&` or `;`, and anything else is refused with a message saying to put the
 change in the plan. -/
 @[dr_claim "DR-085.c33"]
 theorem only_the_list_runs :
-    programs = ["ls", "cat", "head", "tail", "wc", "grep", "rg", "find", "git", "python",
+    programs = ["ls", "cat", "head", "tail", "wc", "grep", "find", "git", "python",
       "python3", "pwd", "tree", "file", "stat"] ∧
     gitSubcommands = ["log", "show", "ls-files", "grep"] ∧
     (∀ cmd, runs cmd = true → ∃ segs, segments cmd = .ok segs ∧
@@ -520,14 +521,17 @@ theorem writing_options_refused :
     (∀ name args, ∀ a ∈ args, name ≠ "python" → name ≠ "python3" → argWrites name a = true →
       segmentRefusal (name :: args) ≠ none) ∧
     ["-exec", "-delete", "-fprint"].all (· ∈ findWrites) = true ∧
-    argWrites "rg" "--pre=sh" = true ∧ argWrites "rg" "--pr" = true ∧
+    "rg" ∉ programs ∧
     argWrites "tree" "-o" = true ∧ argWrites "tree" "-aR" = true ∧
     argWrites "file" "-C" = true ∧ argWrites "file" "--comp" = true ∧
+    argWrites "file" "-z" = true ∧ argWrites "file" "--uncompress" = true ∧
     argWrites "git" "--output=x" = true ∧ argWrites "git" "--outp=x" = true ∧
-    argWrites "git" "--ext-diff" = true ∧ argWrites "git" "-Ovim" = true := by
+    argWrites "git" "--ext-diff" = true ∧ argWrites "git" "-Ovim" = true ∧
+    argWrites "git" "--show-signature" = true ∧ argWrites "git" "--format=%G?" = true := by
   refine ⟨fun args a ha hw h => ?_, fun name args a ha h1 h2 hw h => ?_, by decide +kernel,
     by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel,
-    by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel⟩
+    by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel,
+    by decide +kernel, by decide +kernel, by decide +kernel⟩
   · exact (accepted_segment "find" args h).2.2.2.1 rfl a ha hw
   · have := (accepted_segment name args h).2.2.2.2 h1 h2 a ha
     rw [hw] at this; cases this

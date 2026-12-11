@@ -1159,7 +1159,11 @@
       "status": "proved",
       "quote": "A design/decision-record-producing stage may create or edit decision-record files only inside the recognized decision-records directory.",
       "python": [
-        "logic.workflows.stages.StageSpec.can_write"
+        "logic.workflows.stages.StageSpec.can_write",
+        "logic.common.tools.shell.read_only_refusal",
+        "logic.common.tools.shell._read_only_segments",
+        "logic.common.tools.shell._segment_refusal",
+        "logic.workflows.stages._reading_shell"
       ],
       "proved_by": [
         "AutoSE.Tools.ReadOnly.design_stage_writes_nothing"
@@ -1175,7 +1179,11 @@
       "quote": "A planning/review stage is read-only.",
       "python": [
         "logic.workflows.stages.StageSpec.can_write",
-        "logic.workflows.stages._read_only"
+        "logic.workflows.stages._read_only",
+        "logic.common.tools.shell.read_only_refusal",
+        "logic.common.tools.shell._read_only_segments",
+        "logic.common.tools.shell._segment_refusal",
+        "logic.workflows.stages._reading_shell"
       ],
       "proved_by": [
         "AutoSE.Tools.ReadOnly.planning_stage_read_only"
@@ -11022,7 +11030,7 @@
       "dr": "DR-085",
       "kind": "safety",
       "status": "proved",
-      "quote": "`run_command` there runs only `ls`, `cat`, `head`, `tail`, `wc`, `grep`, `rg`, `find`, `pwd`, `tree`, `file`, `stat`, `git log`, `git show`, `git ls-files`, `git grep` and `python --version`, joined with `|`, `||`, `&&` or `;`; anything else is refused with a message saying to put the change in the plan.",
+      "quote": "`run_command` there runs only `ls`, `cat`, `head`, `tail`, `wc`, `grep`, `find`, `pwd`, `tree`, `file`, `stat`, `git log`, `git show`, `git ls-files`, `git grep` and `python --version`, joined with `|`, `||`, `&&` or `;`; anything else is refused with a message saying to put the change in the plan.",
       "python": [
         "logic.common.tools.shell.read_only_refusal",
         "logic.common.tools.shell._segment_refusal",
@@ -11039,7 +11047,7 @@
       "dr": "DR-085",
       "kind": "safety",
       "status": "proved",
-      "quote": "An option that makes one of these programs write or run another program is refused, written out or abbreviated: `find -exec`, `-delete` and `-fprint`, `rg --pre`, `tree -o` and `-R`, `file -C`, and `git --output`, `--ext-diff` and `-O`.",
+      "quote": "An option that makes one of these programs write or run another program is refused, written out or abbreviated: `find -exec`, `-delete` and `-fprint`, `tree -o` and `-R`, `file -C`, `-z` and `-Z`, and `git --output`, `--ext-diff`, `-O`, `--show-signature` and a `%G` format placeholder.",
       "python": [
         "logic.common.tools.shell._segment_refusal"
       ],

@@ -187,8 +187,8 @@ def validate_scratch_guard(
 
 #: What a read-only stage is told it may run (`read_only_refusal`).
 READ_ONLY_HINT = (
-    "It may run ls, cat, head, tail, wc, grep, rg, find, pwd, tree, file, stat, "
-    "git log/show/ls-files/grep and python --version, joined with |, && or ;, "
+    "It may run ls, cat, head, tail, wc, grep, find, pwd, tree, file, stat, "
+    "git log/show/ls-files/grep and python --version, joined with |, ||, && or ;, "
     "with no redirection, wildcard or $. For git status and git diff, use the git_status and git_diff tools."
 )
 

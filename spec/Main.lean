@@ -292,7 +292,7 @@ def eval (j : Json) : Except String Json := do
       ("programs", toJson Tools.ReadOnly.programs),
       ("git", toJson Tools.ReadOnly.gitSubcommands),
       ("find_writes", toJson Tools.ReadOnly.findWrites),
-      ("options", toJson (["rg", "git", "tree", "file"].map fun p =>
+      ("options", toJson (["git", "tree", "file"].map fun p =>
         (p, Tools.ReadOnly.optionsThatWrite p))),
       ("short", toJson (["tree", "file", "git"].map fun p =>
         (p, String.ofList (Tools.ReadOnly.shortThatWrite p)))),

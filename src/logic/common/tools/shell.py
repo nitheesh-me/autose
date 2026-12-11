@@ -282,11 +282,12 @@ def changes_files(command: str) -> str | None:
 
 #: What Plan and Design may run (DR-008, DR-085, #59): programs that only read,
 #: each checked for the options that would make it write or run something
-#: else. Everything not named here is refused. `git status` and `git diff` are
+#: else. Everything not named here is refused; `rg` is left out because `grep`
+#: does the same searches with no option that runs anything. `git status` and `git diff` are
 #: left out because they may rewrite `.git/index`; the `git_status` and
 #: `git_diff` tools run them without that.
 READ_ONLY_PROGRAMS = frozenset(
-    {"ls", "cat", "head", "tail", "wc", "grep", "rg", "find", "git", "python", "python3",
+    {"ls", "cat", "head", "tail", "wc", "grep", "find", "git", "python", "python3",
      "pwd", "tree", "file", "stat"}
 )
 READ_ONLY_GIT = frozenset({"log", "show", "ls-files", "grep"})
@@ -296,14 +297,14 @@ _FIND_WRITES = frozenset(
 )
 #: Options, by their start, that make an allowed program write or run another one.
 _OPTIONS_THAT_WRITE = {
-    "rg": ("--pre",),
-    "git": ("--output", "--ext-diff", "--open-files-in-pager", "--exec"),
+    "git": ("--output", "--ext-diff", "--open-files-in-pager", "--exec", "--show-signature"),
     "tree": ("--output",),
-    "file": ("--compile",),
+    "file": ("--compile", "--uncompress"),
 }
 #: Short options, by letter, that do the same: `tree -o FILE` and `-R` write
-#: files, `file -C` writes a compiled magic file, `git grep -O` runs a pager.
-_SHORT_OPTIONS_THAT_WRITE = {"tree": "oR", "file": "C", "git": "O"}
+#: files, `file -C` writes a compiled magic file, `file -z`/`-Z` may run a
+#: decompressor, `git grep -O` runs a pager.
+_SHORT_OPTIONS_THAT_WRITE = {"tree": "oR", "file": "CzZ", "git": "O"}
 #: Characters the shell gives a meaning outside quotes, other than the
 #: separators handled below: redirection, substitution, globbing, subshells.
 _UNQUOTED_REFUSED = {
@@ -388,10 +389,11 @@ def _segment_refusal(words: list[str]) -> str | None:
         # `git` and getopt_long programs accept an unambiguous prefix of a long
         # option (`--outp=f` is `--output=f`), so a prefix counts too.
         option = arg.split("=", 1)[0]
+        # A `%G…` placeholder in a git format asks gpg to check signatures.
         if any(
             arg.startswith(bad) or (len(option) > 2 and bad.startswith(option))
             for bad in _OPTIONS_THAT_WRITE.get(name, ())
-        ):
+        ) or (name == "git" and "%G" in arg):
             return f"{name} {arg}"
         letters = _SHORT_OPTIONS_THAT_WRITE.get(name, "")
         if (letters and arg.startswith("-") and not arg.startswith("--")

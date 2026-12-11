@@ -261,7 +261,7 @@ python = []
 
 [[claim]]
 id = "DR-085.c33"
-quote = "`run_command` there runs only `ls`, `cat`, `head`, `tail`, `wc`, `grep`, `rg`, `find`, `pwd`, `tree`, `file`, `stat`, `git log`, `git show`, `git ls-files`, `git grep` and `python --version`, joined with `|`, `||`, `&&` or `;`; anything else is refused with a message saying to put the change in the plan."
+quote = "`run_command` there runs only `ls`, `cat`, `head`, `tail`, `wc`, `grep`, `find`, `pwd`, `tree`, `file`, `stat`, `git log`, `git show`, `git ls-files`, `git grep` and `python --version`, joined with `|`, `||`, `&&` or `;`; anything else is refused with a message saying to put the change in the plan."
 kind = "safety"
 scope = "model"
 reason = ""
@@ -269,7 +269,7 @@ python = ["logic.common.tools.shell.read_only_refusal", "logic.common.tools.shel
 
 [[claim]]
 id = "DR-085.c34"
-quote = "An option that makes one of these programs write or run another program is refused, written out or abbreviated: `find -exec`, `-delete` and `-fprint`, `rg --pre`, `tree -o` and `-R`, `file -C`, and `git --output`, `--ext-diff` and `-O`."
+quote = "An option that makes one of these programs write or run another program is refused, written out or abbreviated: `find -exec`, `-delete` and `-fprint`, `tree -o` and `-R`, `file -C`, `-z` and `-Z`, and `git --output`, `--ext-diff`, `-O`, `--show-signature` and a `%G` format placeholder."
 kind = "safety"
 scope = "model"
 reason = ""

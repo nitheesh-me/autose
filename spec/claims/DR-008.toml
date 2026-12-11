@@ -25,7 +25,7 @@ quote = 'A design/decision-record-producing stage may create or edit decision-re
 kind = "safety"
 scope = "model"
 reason = ""
-python = ["logic.workflows.stages.StageSpec.can_write"]
+python = ["logic.workflows.stages.StageSpec.can_write", "logic.common.tools.shell.read_only_refusal", "logic.common.tools.shell._read_only_segments", "logic.common.tools.shell._segment_refusal", "logic.workflows.stages._reading_shell"]
 
 [[claim]]
 id = "DR-008.c4"
@@ -33,7 +33,7 @@ quote = 'A planning/review stage is read-only.'
 kind = "safety"
 scope = "model"
 reason = ""
-python = ["logic.workflows.stages.StageSpec.can_write", "logic.workflows.stages._read_only"]
+python = ["logic.workflows.stages.StageSpec.can_write", "logic.workflows.stages._read_only", "logic.common.tools.shell.read_only_refusal", "logic.common.tools.shell._read_only_segments", "logic.common.tools.shell._segment_refusal", "logic.workflows.stages._reading_shell"]
 
 [[claim]]
 id = "DR-008.c5"
