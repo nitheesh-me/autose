@@ -108,6 +108,19 @@ theorem argv_list (r : Request) (a : List String) (h : request r = .ok a) :
     simp only [request, logArgs] at h
     cases p <;> simp [pathspec, Except.map] at h <;> (subst h; exact ⟨_, rfl⟩)
 
+/-- DR-025 says the path cannot name a file outside the workspace root. `Workspace.resolve`
+accepts `:/secret.txt` (it is the relative path `:` / `secret.txt`) and `_pathspec` passes it
+after `--`, where git reads `:/` as "from the top of the repository": in a workspace that is the
+`ws` directory of a larger repository, `git_diff(":/secret.txt")` shows `secret.txt`, outside
+the workspace. -/
+@[dr_refutes "DR-025.c3" "GHSA-mxxf-jqv8-5x32"]
+theorem pathspec_magic_escapes :
+    request (.diff false (.inside ":/secret.txt")) =
+        .ok ["git", "--no-pager", "diff", "--", ":/secret.txt"] ∧
+      gitTarget "ws" ":/secret.txt" = "secret.txt".toList ∧
+      "ws/".toList.isPrefixOf (gitTarget "ws" ":/secret.txt") = false := by
+  refine ⟨rfl, by decide +kernel, by decide +kernel⟩
+
 /-- DR-025: no handler takes a revision or a range: everything before `--` is a fixed word or a
 clamped count, and after it there is at most the one path. -/
 @[dr_claim "DR-025.c4"]
