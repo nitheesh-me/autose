@@ -1064,8 +1064,13 @@ class AutomationStore:
         """Write everything, atomically. Caller holds the lock."""
         if self._unreadable and self._path.exists():
             # Never overwrite what could not be read: it may be the only copy
-            # of someone's definitions. Keep it beside the new file.
+            # of someone's definitions. Keep it beside the new file, under a
+            # name no earlier kept copy has (#33).
             kept = self._path.with_name(self._path.name + ".unreadable")
+            number = 1
+            while kept.exists():
+                number += 1
+                kept = self._path.with_name(f"{self._path.name}.unreadable.{number}")
             with contextlib.suppress(OSError):
                 os.replace(self._path, kept)
                 self.problems.append(f"the unreadable file was kept as {kept}")

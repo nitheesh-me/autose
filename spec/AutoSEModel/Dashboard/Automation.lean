@@ -384,7 +384,9 @@ inductive Content where
 
 structure Store where
   file : Option Content
-  kept : Option Content := none
+  /-- The copies kept beside it, oldest first: `automation.json.unreadable`, then `.unreadable.2`,
+  `.unreadable.3`, … (the first name no kept copy has). -/
+  kept : List Content := []
   /-- `_unreadable`: the last load found a problem. -/
   unreadable : Bool := false
   deriving DecidableEq, Repr
@@ -394,21 +396,62 @@ structure Store where
 def load (s : Store) : Store :=
   { s with unreadable := match s.file with | some (.unreadable _) => true | _ => false }
 
-/-- `_save`: an unreadable file is moved aside (`os.replace`, over any earlier copy) first. -/
+/-- `_save`: an unreadable file is moved aside first, under a name no kept copy has (#33). -/
 @[py_mirror "logic.automation.AutomationStore._save"]
 def save (s : Store) (written : Nat) : Store :=
-  let kept := if s.unreadable && s.file.isSome then s.file else s.kept
+  let kept := match s.unreadable, s.file with
+    | true, some c => s.kept ++ [c]
+    | _, _ => s.kept
   { file := some (.good written), kept := kept, unreadable := false }
 
-/-- DR-047: "An unreadable file is … kept as `automation.json.unreadable` rather than overwritten."
-The copy is kept under one fixed name, so the next unreadable file (a second bad merge) replaces
-it: the first one's definitions are gone. -/
-@[dr_refutes "DR-047.c15" 33]
-theorem second_unreadable_overwrites_first :
+/-- Before #33, `_save` moved the file to one fixed name (`os.replace`, over any earlier copy). -/
+def saveBefore (s : Store) (written : Nat) : Store :=
+  let kept := match s.unreadable, s.file with
+    | true, some c => [c]
+    | _, _ => s.kept
+  { file := some (.good written), kept := kept, unreadable := false }
+
+/-- The #33 witness, before the fix, untagged: the copy was kept under one fixed name, so the
+next unreadable file (a second bad merge) replaced it, and the first one's definitions were
+gone. -/
+theorem second_unreadable_overwrites_first_before :
+    let s1 := saveBefore (load { file := some (.unreadable 1) }) 10
+    let s2 := saveBefore (load { s1 with file := some (.unreadable 2) }) 11
+    s1.kept = [.unreadable 1] ∧ s2.kept = [.unreadable 2] ∧
+      s2.file ≠ some (.unreadable 1) := by decide
+
+/-- DR-047: "An unreadable file is … kept as `automation.json.unreadable` rather than
+overwritten." A save writes the new file, keeps every copy kept before it, and keeps the
+unreadable file it replaces; the first one kept is the first in the list, the one named
+`automation.json.unreadable`. The report in `problems` is not modelled. -/
+@[dr_claim "DR-047.c15"]
+theorem unreadable_never_lost (s : Store) (w : Nat) :
+    (save (load s) w).file = some (.good w) ∧
+      (∀ c ∈ s.kept, c ∈ (save (load s) w).kept) ∧
+      (∀ n, s.file = some (.unreadable n) →
+        (save (load s) w).kept = s.kept ++ [.unreadable n]) := by
+  refine ⟨rfl, fun c hc => ?_, fun n hn => ?_⟩
+  · simp only [save, load]
+    split <;> simp_all
+  · simp [save, load, hn]
+
+/-- DR-047, amended for #33: "A kept copy is never replaced either." A save keeps every copy
+kept before it, in its place, and adds a new one only after them: the first is still the one
+named `automation.json.unreadable`. -/
+@[dr_claim "DR-047.c20"]
+theorem kept_copy_never_replaced (s : Store) (w : Nat) :
+    ∃ more, (save (load s) w).kept = s.kept ++ more ∧ more.length ≤ 1 := by
+  simp only [save, load]
+  split
+  · exact ⟨[_], rfl, by simp⟩
+  · exact ⟨[], by simp, by simp⟩
+
+/-- The #33 witness's input, after the fix: both copies are kept, the first under the name the
+DR gives it. -/
+theorem second_unreadable_kept_after :
     let s1 := save (load { file := some (.unreadable 1) }) 10
     let s2 := save (load { s1 with file := some (.unreadable 2) }) 11
-    s1.kept = some (.unreadable 1) ∧ s2.kept = some (.unreadable 2) ∧
-      s2.file ≠ some (.unreadable 1) := by decide
+    s2.kept = [.unreadable 1, .unreadable 2] := by decide
 
 /-! ### A schedule beside its previous run -/
 

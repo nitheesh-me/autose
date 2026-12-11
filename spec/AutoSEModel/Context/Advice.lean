@@ -503,7 +503,7 @@ def insertSorted (x : Nat) : List Nat → List Nat
   | y :: ys => if x < y then x :: y :: ys else if x = y then y :: ys else y :: insertSorted x ys
 
 inductive Note where
-  | minimum | tight | room | largerSpill | largerMayPush | largerMemory
+  | belowMinimum | minimum | tight | room | largerSpill | largerMayPush | largerMemory
   deriving DecidableEq, Repr, Inhabited
 
 structure Choice where
@@ -515,6 +515,24 @@ structure Choice where
 
 @[py_mirror "logic.inference.context_advice.window_choices"]
 def windowChoices (i : MInfo) (minUsable : Nat) (comfortable : Nat := comfortableTokens) :
+    List Choice :=
+  let ceiling := orNat i.maximum unknownMaximumCap
+  let larger := match i.gpu with
+    | some g => if onCpu (some g) then Note.largerSpill else .largerMayPush
+    | none => .largerMemory
+  let base := presets.filter (fun t => minUsable ≤ t ∧ t ≤ ceiling)
+  let offered := match i.served with
+    | some (n + 1) => insertSorted (n + 1) base
+    | _ => base
+  offered.map fun t =>
+    { tokens := t
+      note := if t < minUsable then .belowMinimum else if t < comfortable / 2 then .minimum
+        else if t < comfortable then .tight else if t = comfortable then .room else larger
+      current := i.served == some t
+      recommended := t == max minUsable (min comfortable ceiling) }
+
+/-- Before #122, `window_choices` picked each note against `comfortable // 2` only. -/
+def windowChoicesBefore (i : MInfo) (minUsable : Nat) (comfortable : Nat := comfortableTokens) :
     List Choice :=
   let ceiling := orNat i.maximum unknownMaximumCap
   let larger := match i.gpu with
@@ -651,14 +669,77 @@ theorem capped_window_no_warning :
     capabilityWarnings (some { served := some 16384, maximum := some 262144 }) "ollama" true =
       [.window ⟨.warning, some 32768, .yaml 32768, true⟩] := by decide
 
-/-- DR-035: each offered window has "a note about what it means here: the minimum, tight, …".
-A model served at 4,096 with an 8,192 floor is offered its own window (it is in use), noted as
-the minimum: the note is chosen against `comfortable / 2`, never against `min_usable`, so a
-window below the floor reads as the floor. -/
-@[dr_refutes "DR-035.c14" 122]
-theorem below_minimum_labelled_minimum :
-    (windowChoices { served := some 4096, measured := true, maximum := some 4096 } 8192).map
+/-- The #122 witness, before the fix, untagged: a model served at 4,096 with an 8,192 floor is
+offered its own window (it is in use), noted as the minimum: the note was chosen against
+`comfortable / 2`, never against `min_usable`, so a window below the floor read as the floor. -/
+theorem below_minimum_labelled_minimum_before :
+    (windowChoicesBefore { served := some 4096, measured := true, maximum := some 4096 } 8192).map
         (fun c => (c.tokens, c.note, c.current)) = [(4096, .minimum, true)] ∧
     4096 < minUsableTokens := by decide
+
+/-- The same input, after the fix: the window in use is noted as below the minimum. -/
+theorem below_minimum_noted_after :
+    (windowChoices { served := some 4096, measured := true, maximum := some 4096 } 8192).map
+        (fun c => (c.tokens, c.note, c.current)) = [(4096, .belowMinimum, true)] := by decide
+
+/-- DR-035: each offered window has "a note about what it means here: the minimum, tight, room
+for every stage, or more room at a cost that depends on whether the model already spills to the
+CPU". Each note says where the window stands: below the floor (only the window in use can be,
+#122), the minimum (at least the floor, under half the comfortable window), tight (under the
+comfortable window), room (exactly it), or more room, at the cost the GPU share decides. -/
+@[dr_claim "DR-035.c14"]
+theorem notes_say_what_the_window_means (i : MInfo) (mu : Nat) :
+    ∀ c ∈ windowChoices i mu,
+      (c.note = .belowMinimum ↔ c.tokens < mu) ∧
+      (c.note = .minimum ↔ mu ≤ c.tokens ∧ c.tokens < comfortableTokens / 2) ∧
+      (c.note = .tight ↔ mu ≤ c.tokens ∧ comfortableTokens / 2 ≤ c.tokens ∧
+        c.tokens < comfortableTokens) ∧
+      (c.note = .room ↔ mu ≤ c.tokens ∧ c.tokens = comfortableTokens) ∧
+      (c.note = .largerSpill ↔ mu ≤ c.tokens ∧ comfortableTokens < c.tokens ∧
+        ∃ g, i.gpu = some g ∧ onCpu (some g) = true) := by
+  intro c hc
+  simp only [windowChoices, List.mem_map] at hc
+  obtain ⟨t, _, rfl⟩ := hc
+  have hk : comfortableTokens / 2 < comfortableTokens := by decide
+  by_cases h1 : t < mu
+  · simp [h1]; omega
+  · by_cases h2 : t < comfortableTokens / 2
+    · simp [h1, h2]; omega
+    · by_cases h3 : t < comfortableTokens
+      · simp [h1, h2, h3]; omega
+      · by_cases h4 : t = comfortableTokens
+        · subst h4; simp [h1, h2]; omega
+        · have h5 : comfortableTokens < t := by omega
+          cases hg : i.gpu with
+          | none => simp [h1, h2, h3, h4]
+          | some g =>
+            by_cases hc : onCpu (some g) = true
+            · simp [h1, h2, h3, h4, hc]; omega
+            · simp [h1, h2, h3, h4, hc]
+
+theorem mem_insertSorted (x : Nat) : ∀ l : List Nat, x ∈ insertSorted x l
+  | [] => by simp [insertSorted]
+  | y :: ys => by
+    unfold insertSorted
+    split
+    · exact List.mem_cons_self
+    · split
+      · rename_i h; subst h; exact List.mem_cons_self
+      · exact List.mem_cons_of_mem _ (mem_insertSorted x ys)
+
+/-- DR-035, amended for #122: the window in use is offered even below the minimum, noted as below
+it, and "AutoSE's minimum" is never the note of a window below the minimum. -/
+@[dr_claim "DR-035.c15"]
+theorem below_minimum_offered_and_noted (i : MInfo) (mu n : Nat) (hs : i.served = some n)
+    (hn : 0 < n) :
+    (∃ c ∈ windowChoices i mu, c.tokens = n ∧ c.current = true) ∧
+      ∀ c ∈ windowChoices i mu, c.tokens < mu → c.note = .belowMinimum ∧ c.note ≠ .minimum := by
+  refine ⟨?_, fun c hc hlt => ?_⟩
+  · obtain ⟨m, rfl⟩ : ∃ m, n = m + 1 := ⟨n - 1, by omega⟩
+    refine ⟨_, List.mem_map.mpr ⟨m + 1, ?_, rfl⟩, rfl, by simp [hs]⟩
+    simp only [hs]
+    exact mem_insertSorted _ _
+  · have := (notes_say_what_the_window_means i mu c hc).1.mpr hlt
+    exact ⟨this, by rw [this]; decide⟩
 
 end AutoSE.Context.Advice
