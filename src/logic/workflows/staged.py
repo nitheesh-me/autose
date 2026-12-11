@@ -80,6 +80,7 @@ from .stages import (
     VALIDATE_SCRATCH_DIRECTORY,
     StageAgent,
     StageSpec,
+    scratch_is_link,
 )
 from .verdict import Verdict, derive_verdict
 
@@ -1435,11 +1436,17 @@ def _as_sentence(text: str) -> str:
 def _keep_checks(workspace, kept: dict[str, str]) -> None:
     """Remember the check scripts this validation pass wrote."""
     try:
-        root = workspace.resolve(VALIDATE_SCRATCH_DIRECTORY)
+        if scratch_is_link(workspace):
+            return
+        root = workspace.root / VALIDATE_SCRATCH_DIRECTORY
         if not root.is_dir():
             return
-        for path in sorted(root.rglob("*")):
-            if not path.is_file() or path.name.startswith(EARLIER_CHECK_PREFIX):
+        for path in sorted(root.iterdir()):
+            if (
+                path.is_symlink()
+                or not path.is_file()
+                or path.name.startswith(EARLIER_CHECK_PREFIX)
+            ):
                 continue
             relative = path.relative_to(root).as_posix()
             if "/" in relative or path.stat().st_size > _MAX_KEPT_CHECK_BYTES:
@@ -1459,7 +1466,9 @@ def _restore_checks(workspace, kept: dict[str, str]) -> bool:
     if not kept:
         return False
     try:
-        root = workspace.resolve(VALIDATE_SCRATCH_DIRECTORY)
+        if scratch_is_link(workspace):
+            return False
+        root = workspace.root / VALIDATE_SCRATCH_DIRECTORY
         root.mkdir(parents=True, exist_ok=True)
         for name, content in kept.items():
             (root / f"{EARLIER_CHECK_PREFIX}{name}").write_text(content, encoding="utf-8")
@@ -1469,9 +1478,18 @@ def _restore_checks(workspace, kept: dict[str, str]) -> bool:
 
 
 def _remove_scratch(workspace) -> None:
-    """Delete the validate stage's scratch scripts so they never ship."""
+    """Delete the validate stage's scratch scripts so they never ship.
+
+    Only a real directory is removed. A `.autose-scratch` that is a link is
+    left alone, and so is what it points to: `resolve` would follow it, and
+    the removal would delete the target, files no journal recorded
+    (GHSA-5944-p5v6-v4x2). The validate stage writes nothing through a link
+    (`validate_scratch_guard`), so nothing of its own is left behind there.
+    """
     try:
-        shutil.rmtree(workspace.resolve(VALIDATE_SCRATCH_DIRECTORY), ignore_errors=True)
+        if scratch_is_link(workspace):
+            return
+        shutil.rmtree(workspace.root / VALIDATE_SCRATCH_DIRECTORY, ignore_errors=True)
     except Exception:  # noqa: BLE001, S110 - cleanup must never fail the run
         pass
 

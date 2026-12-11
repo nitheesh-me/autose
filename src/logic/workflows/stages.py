@@ -55,6 +55,7 @@ __all__ = [
     "StageAgent",
     "validate_scratch_guard",
     "VALIDATE_SCRATCH_DIRECTORY",
+    "scratch_is_link",
 ]
 
 DESIGN = "design"
@@ -130,6 +131,23 @@ def _read_only() -> tuple[str, ...]:
 #: when the stage ends, so nothing in it reaches the result.
 VALIDATE_SCRATCH_DIRECTORY = ".autose-scratch"
 
+
+
+def scratch_is_link(workspace: Workspace) -> bool:
+    """Whether the workspace's `.autose-scratch` is a link (or a junction).
+
+    A link there is not the validate stage's scratch directory: a repository
+    can commit one, and a command run during Execute can make one
+    (`ln -s src .autose-scratch`). Writing check scripts through it would put
+    them in the target, and removing it as scratch would delete the target,
+    files the change journal never saw (GHSA-5944-p5v6-v4x2). So the scratch
+    directory is used only when it is a real directory or not there yet.
+    """
+    entry = workspace.root / VALIDATE_SCRATCH_DIRECTORY
+    is_junction = getattr(entry, "is_junction", None)
+    return entry.is_symlink() or bool(is_junction and is_junction())
+
+
 #: A rewrite that repeats at least this many characters of the script it
 #: replaces, from its start, is reported as an append sent the expensive way.
 _RESENT_SCRIPT_CHARS = 1500
@@ -155,7 +173,9 @@ def validate_scratch_guard(
     by name keeps that text out of the command. DR-008 still holds: the
     validator cannot touch the code it is judging.
     """
-    root = workspace.resolve(VALIDATE_SCRATCH_DIRECTORY)
+    # Not `workspace.resolve`: that follows a link, and the entry is checked
+    # to be no link before every write instead.
+    root = workspace.root / VALIDATE_SCRATCH_DIRECTORY
 
     def guarded_write(
         path: str, content: str, *, workspace: Workspace, **kwargs
@@ -164,6 +184,12 @@ def validate_scratch_guard(
             resolved = workspace.resolve(path)
         except (WorkspaceEscapeError, OSError, ValueError):
             resolved = None
+        if scratch_is_link(workspace):
+            return (
+                f"Error: {VALIDATE_SCRATCH_DIRECTORY} is a link, not a directory, "
+                "so the validate stage writes nothing through it. Report what "
+                "you would have checked instead."
+            )
         if resolved is None or root not in resolved.parents:
             return (
                 "Error: the validate stage may only write check scripts inside "
