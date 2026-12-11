@@ -56,7 +56,8 @@ def factsJson : Json :=
       ("imports_requirements", toJson Facts.spark.importsRequirements),
       ("has_write_file", toJson Facts.spark.hasWriteFile),
       ("has_edit_file", toJson Facts.spark.hasEditFile),
-      ("default_max_tool_rounds", toJson Facts.spark.defaultMaxToolRounds)]),
+      ("default_max_tool_rounds", toJson Facts.spark.defaultMaxToolRounds),
+      ("edit_files_cap", toJson Facts.spark.editFilesCap)]),
     ("outcome_returns", toJson (Facts.outcomeReturns.map fun (r, a, b, c) =>
       Json.arr #[toJson r, toJson a, toJson b, toJson c])),
     ("ledger_payload_sites", toJson Facts.ledgerPayloadSites),
@@ -119,6 +120,14 @@ def evalFn (fn : String) (j : Json) : Except String Json := do
   | "pipeline_spark_stop_reason" =>
     return toJson (Staged.sparkStopReason (← getStr j "reason")
       (← j.getObjValAs? Bool "cancel"))
+  | "pipeline_spark_edits" =>
+    -- Each edit's file key and whether it would succeed: which ran, and the files changed.
+    let edits ← j.getObjValAs? (List (String × Bool)) "edits"
+    let step := fun (acc : List Bool × List String) (e : String × Bool) =>
+      let (ran, changed) := Facts.sparkEdit Facts.sparkMaxFiles acc.2 e.1 e.2
+      (acc.1 ++ [ran], changed)
+    let (ran, changed) := edits.foldl step ([], [])
+    return Json.mkObj [("ran", toJson ran), ("changed", toJson changed)]
   | "pipeline_scan" =>
     return match Classifier.scan (← getStrs j "words") with
       | some t => toJson (tierName t) | none => Json.null

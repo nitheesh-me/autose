@@ -58,3 +58,11 @@ kind = "architecture"
 scope = "model"
 reason = ""
 python = ["logic.tuning.SessionTuning", "logic.session.Session.__init__"]
+
+[[claim]]
+id = "DR-021.c8"
+quote = '`tuning.tool_output.max_chars` has a floor of 300 characters (DR-011): a smaller value is raised to it, as a count below 1 is raised to 1.'
+kind = "bound"
+scope = "model"
+reason = ""
+python = ["logic.common.tool_output.BoundedToolOutput.__init__", "logic.tuning.ToolOutputTuning"]

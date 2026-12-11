@@ -28,11 +28,13 @@ import tomllib
 import urllib.error
 import urllib.request
 from pathlib import Path
+from unittest.mock import patch
 
 import pytest
 
 from logic.common.approval import ApprovalRequest
 from logic.common.changes import FileChange
+from logic.workflows import spark as spark_module
 
 gui = pytest.importorskip("gui", reason="the GUI adapter is a Pro-edition build")
 
@@ -537,8 +539,10 @@ def _two_file_bridge(scripted, tmp_path) -> SessionBridge:
         ],
     )
     subscriber = bridge.subscribe()
-    bridge.submit("set both to 2")
-    _drain(subscriber, "turn")
+    # A spark turn changes one file (DR-003, #36); this fixture needs a run with two.
+    with patch.object(spark_module, "SPARK_MAX_FILES", 2):
+        bridge.submit("set both to 2")
+        _drain(subscriber, "turn")
     return bridge
 
 

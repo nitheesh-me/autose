@@ -3,7 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-08-29
 - **Decision owners:** AutoSE maintainers
-- **Scope:** Every numeric/behavioural constant and built-in prompt across `src/logic`; config loading precedence. **Amended 2026-12-12: the `session` section gains `max_exchange_chars` (#26).**
+- **Scope:** Every numeric/behavioural constant and built-in prompt across `src/logic`; config loading precedence. **Amended 2026-12-12: the `session` section gains `max_exchange_chars` (#26); the tool-output floor (#57).**
 
 ## Context
 
@@ -26,6 +26,8 @@ Network-tool bounds (`web_search`/`fetch_url`'s timeouts, byte caps, and SSRF-re
 **Amended (2026-12-12, #17 pair 15):** Since DR-030 every bound defaults to unlimited. `craft` and `forge` still keep separate sections, so bounding one leaves the other as it was, but the 30/40 tool rounds and 3600/7200 s figures are no longer the defaults.
 
 **Amended (2026-12-12, #26, decided in #147):** The `session` section gains `max_exchange_chars` (default 100,000), the size each stored prompt and answer in session memory is cut to (DR-004).
+
+**Amended (2026-12-12, #57, decision #170):** `tuning.tool_output.max_chars` has a floor of 300 characters (DR-011): a smaller value is raised to it, as a count below 1 is raised to 1. `-1` still sends every result whole.
 
 ## Consequences
 
