@@ -315,6 +315,9 @@ function handleFrame(frame) {
         entry.running = Boolean(frame.running);
         entry.current = frame.current || null;
         if (!frame.running) entry.stopping = false;
+        // The tier the turn runs at, chosen or the session's: the rail row and
+        // the session bar show it from the start, not after the turn (#182).
+        if (frame.running && frame.current && frame.current.tier) entry.tier = String(frame.current.tier);
       }
       // A turn started or ended: whatever Stop was pressed here for this
       // session has been answered, whether or not it is the one on screen.
@@ -710,9 +713,16 @@ function handleEvent(id, frame) {
       // and the context window explains it.
       if (!data.reason) toast(`Context window is now ${formatWindow(data.tokens)} tokens.`, "good");
       break;
-    case "tier_changed":
+    case "tier_changed": {
+      // A classifier raising the tier mid-turn moves the rail row too (#182).
+      const entry = openEntry(id);
+      if (entry && data.tier) {
+        entry.tier = String(data.tier);
+        renderRail();
+      }
       if (!run) toast(`Tier is now ${humanize(String(data.tier || ""))}.`, "good");
       break;
+    }
     case "session_resumed":
       toast(`Reopened session ${shortId(String(data.session_id || ""))} (${plural(data.turns || 0, "earlier run")}).`, "good");
       break;

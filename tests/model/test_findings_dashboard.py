@@ -919,13 +919,12 @@ def test_a_stored_trace_says_which_step_went_to_the_background():
     assert step.get("background") == "p1"
 
 
-@finding(17)
 def test_a_page_opened_late_in_a_long_stage_can_still_mark_it(scripted, tmp_path):
-    """DR-033.c9 — `AutoSE.Dashboard.Live.running_stage_dropped`.
+    """DR-033.c9, fixed by nitheesh-me/autose#181 — `AutoSE.Dashboard.Live.stages_survive`.
 
-    A turn with the tier chosen: `workflow_started` comes first and survives, but once Execute has
-    recorded about 400 events the timeline holds no `stage_started` for it (or for Plan), so a
-    page that opens then draws every station as "next".
+    A turn with the tier chosen: once Execute has recorded about 400 events, the timeline still
+    holds both stages' `stage_started`, so a page that opens then marks Plan done and Execute
+    working.
     """
     bridge = _bridge(scripted, tmp_path)
     live = next(iter(bridge._open.values()))
@@ -938,44 +937,39 @@ def test_a_page_opened_late_in_a_long_stage_can_still_mark_it(scripted, tmp_path
         bridge._on_event(live, Event(type=kind, message="", data=data))
     started = [entry["data"].get("stage") for entry in live.timeline
                if entry["event"] == "stage_started"]
-    assert "execute" in started
+    assert started == ["plan", "execute"]
 
 
 _RAIL_TIER = r"""
 const vm = require("node:vm");
 const fs = require("node:fs");
-const [app] = JSON.parse(fs.readFileSync(0, "utf8"));
-const start = app.indexOf("function handleFrame(");
-const source = app.slice(start, app.indexOf("\n}\n", start) + 3);
+const [app, frames] = JSON.parse(fs.readFileSync(0, "utf8"));
+// The page's own two handlers, cut from app.js.
+const cut = (name) => {
+  const start = app.indexOf(`function ${name}(`);
+  return app.slice(start, app.indexOf("\n}\n", start) + 3);
+};
 const noop = () => {};
 const context = {
   out: {}, state: { running: false, focus: "s-1", open: [{ session_id: "s-1", tier: "spark", running: false }] },
-  stopsRequested: new Set(), desks: new Map(),
+  stopsRequested: new Set(),
   openEntry: (id) => context.state.open.find((entry) => entry.session_id === id),
   isFocused: (id) => id === "s-1", desk: () => ({ run: null, extras: [] }),
   startRun: noop, stopTimer: noop, scheduleRun: noop, renderHeader: noop, renderStatus: noop,
-  renderRail: noop, renderRate: noop, handleEvent: noop, noteProcessEvent: noop, toast: noop,
+  renderRail: noop, renderRate: noop, noteProcessEvent: noop, toast: noop,
+  humanize: (value) => String(value || ""), STREAM_EVENTS: new Set(), STEP_EVENTS: new Set(),
 };
 vm.createContext(context);
-vm.runInContext(source, context);
-// What the bridge sends when a turn sent as craft starts: `busy`, then the `tier_changed` event.
-vm.runInContext("handleFrame", context)({ session: "s-1", kind: "busy", running: true,
-  current: { prompt: "add a retry helper", requested_tier: "craft", tier: "craft" } });
-vm.runInContext("handleFrame", context)({ session: "s-1", kind: "event", event: "tier_changed",
-  message: "spark -> craft", data: { previous: "spark", tier: "craft" } });
-process.stdout.write(JSON.stringify({ tier: context.state.open[0].tier }));
+vm.runInContext(cut("handleEvent") + cut("handleFrame"), context);
+const tiers = frames.map((frame) => {
+  vm.runInContext("handleFrame", context)(frame);
+  return context.state.open[0].tier;
+});
+process.stdout.write(JSON.stringify(tiers));
 """
 
 
-@seen_in_the_dashboard(18)
-def test_the_rail_shows_the_tier_a_running_turn_was_sent_with():
-    """No DR sentence names the rail's tier; DR-031: "The rail is live while a turn runs". In node.
-
-    A turn sent with the tier chosen (craft) in a session at spark: the server's rail entry says
-    craft from the start, but the page keeps the entry it had, so the rail row and the session
-    bar's badge say spark until the turn ends. `handleEvent` is stubbed (today it only toasts a
-    `tier_changed`): a fix made there has to run it here too.
-    """
+def _rail_tiers(frames: list[dict]) -> list[str]:
     import shutil
     import subprocess
 
@@ -984,8 +978,31 @@ def test_the_rail_shows_the_tier_a_running_turn_was_sent_with():
         pytest.skip("node is not installed")
     result = subprocess.run(
         [node, "-e", _RAIL_TIER],
-        input=json.dumps([(STATIC_ROOT / "app.js").read_text(encoding="utf-8")]),
+        input=json.dumps([(STATIC_ROOT / "app.js").read_text(encoding="utf-8"), frames]),
         capture_output=True, text=True, encoding="utf-8", timeout=30, check=False,
     )
     assert result.returncode == 0, result.stderr
-    assert json.loads(result.stdout)["tier"] == "craft"
+    return json.loads(result.stdout)
+
+
+def test_the_rail_shows_the_tier_a_running_turn_was_sent_with():
+    """Fixed by nitheesh-me/autose#182 — no theorem (the rail is drawn in the browser). In node.
+
+    DR-031: "The rail is live while a turn runs". A turn sent with the tier chosen (craft) in a
+    session at spark: the server's rail entry says craft from the start, and the page's own
+    `handleFrame` and `handleEvent` now say so too, from the `busy` frame that starts the turn.
+    """
+    busy = {"session": "s-1", "kind": "busy", "running": True,
+            "current": {"prompt": "add a retry helper", "requested_tier": "craft", "tier": "craft"}}
+    changed = {"session": "s-1", "kind": "event", "event": "tier_changed",
+               "message": "spark -> craft", "data": {"previous": "spark", "tier": "craft"}}
+    assert _rail_tiers([busy, changed]) == ["craft", "craft"]
+
+
+def test_the_rail_follows_a_tier_the_classifier_raises():
+    """#182: a classified turn starts at the session's tier, and `tier_changed` moves the row."""
+    busy = {"session": "s-1", "kind": "busy", "running": True,
+            "current": {"prompt": "add a retry helper", "requested_tier": "", "tier": "spark"}}
+    changed = {"session": "s-1", "kind": "event", "event": "tier_changed",
+               "message": "spark -> craft", "data": {"previous": "spark", "tier": "craft"}}
+    assert _rail_tiers([busy, changed]) == ["spark", "craft"]

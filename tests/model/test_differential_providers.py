@@ -1099,7 +1099,7 @@ def test_providers_load_inference(model, doc, env, stored):
 def test_providers_capability(model, supports):
     info = None if supports == "absent" else ModelInfo(name="m", supports_tools=supports,
                                                        context_length=65536)
-    warnings = session_module._capability_warnings(info, "ollama")
+    warnings = session_module._capability_warnings(info, "ollama", floor=8192)
     lean = model("providers_capability",
                  info=None if info is None else {"supports_tools": supports})
     assert lean["tool_warning"] == any("no tool-calling support" in w for w in warnings)

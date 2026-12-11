@@ -62,7 +62,6 @@ from logic.common.approval import (
 )
 from logic.common.browse import list_workspace, read_workspace_file
 from logic.common.changes import FileChange, never_restorable
-from logic.common.context import MIN_USABLE_CONTEXT_TOKENS
 from logic.common.events import CallbackEventSink, Event, EventSink
 from logic.common.processes import (
     BY_PERSON,
@@ -194,6 +193,10 @@ _QUEUE_LIMIT = 2_000
 #: stage and the card keeps only their tail — so this holds the stages, tool
 #: calls, approvals and verdicts of even a long run.
 _TIMELINE_LIMIT = 400
+
+#: Timeline entries a full timeline keeps: what a page that opens late needs to draw
+#: the stages and mark them (DR-033, #32, #181).
+_PINNED_EVENTS = frozenset({"workflow_started", "stage_started"})
 
 #: How far back a session strip's timeline reaches.
 LANE_SECONDS = 30 * 60
@@ -486,16 +489,16 @@ class _Live:
             # The card shows the running stage's output, not the last one's.
             self.narration = ""
         if len(self.timeline) >= _TIMELINE_LIMIT:
-            # Keep the head and `workflow_started`, which names the stages and
-            # comes third when the tier was classified first (#32); drop the
-            # oldest of the rest.
+            # Keep the head, `workflow_started`, which names the stages and
+            # comes third when the tier was classified first (#32), and each
+            # `stage_started`, which marks its station (#181); drop the oldest
+            # of the rest. Only if every later entry is one of those does a
+            # `stage_started` go, the oldest, so the timeline stays bounded.
+            later = range(1, len(self.timeline))
+            events = [entry.get("event") for entry in self.timeline]
             oldest = next(
-                (
-                    index
-                    for index in range(1, len(self.timeline))
-                    if self.timeline[index].get("event") != "workflow_started"
-                ),
-                1,
+                (index for index in later if events[index] not in _PINNED_EVENTS),
+                next((index for index in later if events[index] != "workflow_started"), 1),
             )
             del self.timeline[oldest]
         self.timeline.append(payload)
@@ -2778,16 +2781,18 @@ def _context_payload(
     if info is None:
         return None
     adjustable = serves_requested_window(session.inference.provider)
+    # The floor the session refuses a turn below, not the default (#180).
+    floor = session.context_floor
     payload = advise_context(
         info,
         provider=session.inference.provider,
-        min_usable=MIN_USABLE_CONTEXT_TOKENS,
+        min_usable=floor,
         adjustable=adjustable,
     ).to_dict()
     payload["choices"] = (
         [
             choice.to_dict()
-            for choice in window_choices(info, min_usable=MIN_USABLE_CONTEXT_TOKENS)
+            for choice in window_choices(info, min_usable=floor)
         ]
         if adjustable
         else []

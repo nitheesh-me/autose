@@ -154,7 +154,18 @@ Found while reviewing #114. Lean: `AutoSE.Context.Advice.below_minimum_labelled_
 - **Severity** low. **Security** no.
 - **Fix** a note of its own for a window below `min_usable`.
 
-## Context-6: the CTX panel judges against a different floor from the one the session refuses at, #180
+## Context-6: the CTX panel judges against a different floor from the one the session refuses at, #180 (fixed)
+
+- Fixed by the PR for #180–#182: `ContextTuning.usable_floor()` (0 when the floor is off) and
+  `Session.context_floor` give the configured floor, and every place that shows the verdict
+  passes it: the CTX panel (`_context_payload`, for the verdict and the window choices),
+  `--doctor` (`_context_advisories`, from `diagnose`'s config) and the terminal's warnings
+  (`_capability_warnings`, from each setup's config), as the refusal does. Their "below the N
+  AutoSE needs" texts use it too. Lean proves CODE.advice-floor
+  (`shown_verdict_uses_configured_floor`, over the fact tables `adviseCalls` and the new
+  `floorSources`, both checked against `src/`); the witness is kept untagged as
+  `shown_verdict_ignores_configured_floor_before`. The repro is kept as a regression test. The
+  record below is as found.
 
 Found while reviewing #174 (#122). Lean: `AutoSE.Context.Facts.shown_verdict_ignores_configured_floor`.
 

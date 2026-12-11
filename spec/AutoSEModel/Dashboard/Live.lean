@@ -70,10 +70,29 @@ def dropOther : List Kind → List Kind
   | k :: ks =>
     if k == .workflowStarted && ks.any (· != .workflowStarted) then k :: dropOther ks else ks
 
-/-- A full timeline loses one entry: never the head, and never `workflow_started` (#32). -/
-def trim : List Kind → List Kind
+/-- Before #181: a full timeline lost one entry, never the head and never `workflow_started`. -/
+def trimBefore : List Kind → List Kind
   | [] => []
   | h :: t => h :: dropOther t
+
+/-- `_PINNED_EVENTS`: what a page that opens late needs to draw the stages and mark them. -/
+def pinned : Kind → Bool
+  | .workflowStarted | .stageStarted => true
+  | _ => false
+
+/-- The list with its first entry satisfying `p` removed; `none` when there is none
+(`next((i for i in … if …), …)`). -/
+def dropFirst (p : Kind → Bool) : List Kind → Option (List Kind)
+  | [] => none
+  | k :: ks => if p k then some ks else (dropFirst p ks).map (k :: ·)
+
+/-- A full timeline loses one entry, never the head: the oldest that is not pinned; if every
+later entry is pinned, the oldest that is not `workflow_started`; if every one is, the oldest
+(#32, #181). -/
+def trim : List Kind → List Kind
+  | [] => []
+  | h :: t => h :: ((dropFirst (fun k => !pinned k) t).getD
+      ((dropFirst (fun k => k != .workflowStarted) t).getD (t.drop 1)))
 
 /-- `_Live.record(payload)` (the strip bookkeeping left out). -/
 @[py_mirror "gui.bridge._Live.record"]
@@ -120,40 +139,90 @@ theorem workflow_started_dropped_before :
     Kind.workflowStarted ∈ (all (classifiedTurn 398)).timeline ∧
     Kind.workflowStarted ∉ (all (classifiedTurn 399)).timeline := by decide +kernel
 
-theorem dropOther_length : ∀ l : List Kind, (dropOther l).length = l.length - 1
-  | [] => rfl
-  | k :: ks => by
-    unfold dropOther
-    split
-    · rw [List.length_cons, dropOther_length ks, List.length_cons]
-      rename_i h
-      simp only [Bool.and_eq_true, List.any_eq_true] at h
-      obtain ⟨_, x, hx, _⟩ := h
-      have := List.length_pos_of_mem hx
-      omega
-    · simp
+theorem dropFirst_length (p : Kind → Bool) :
+    ∀ (l l' : List Kind), dropFirst p l = some l' → l'.length + 1 = l.length
+  | [], _, h => by simp [dropFirst] at h
+  | k :: ks, l', h => by
+    unfold dropFirst at h
+    split at h
+    · simp only [Option.some.injEq] at h; subst h; simp
+    · cases hd : dropFirst p ks with
+      | none => simp [hd] at h
+      | some r =>
+        simp only [hd, Option.map_some, Option.some.injEq] at h; subst h
+        have := dropFirst_length p ks r hd; simp; omega
 
-theorem mem_dropOther (l : List Kind) (h : Kind.workflowStarted ∈ l) (h2 : 2 ≤ l.length) :
-    Kind.workflowStarted ∈ dropOther l := by
-  match l, h, h2 with
-  | k :: ks, h, h2 =>
-    unfold dropOther
-    split
-    · rename_i hc
-      simp only [Bool.and_eq_true, beq_iff_eq] at hc
-      rw [hc.1]; exact List.mem_cons_self
-    · rename_i hc
-      rcases List.mem_cons.mp h with hk | hks
-      · subst hk
-        simp only [beq_self_eq_true, Bool.true_and, List.any_eq_true, bne_iff_ne, ne_eq,
-          not_exists, not_and, Decidable.not_not] at hc
-        match ks, h2 with
-        | x :: _, _ => rw [← hc x List.mem_cons_self]; exact List.mem_cons_self
-      · exact hks
+theorem mem_of_dropFirst (p : Kind → Bool) :
+    ∀ (l l' : List Kind) (x : Kind), dropFirst p l = some l' → x ∈ l' → x ∈ l
+  | [], _, _, h, _ => by simp [dropFirst] at h
+  | k :: ks, l', x, h, hx => by
+    unfold dropFirst at h
+    split at h
+    · simp only [Option.some.injEq] at h; subst h; exact List.mem_cons_of_mem _ hx
+    · cases hd : dropFirst p ks with
+      | none => simp [hd] at h
+      | some r =>
+        simp only [hd, Option.map_some, Option.some.injEq] at h; subst h
+        rcases List.mem_cons.mp hx with hx | hx
+        · rw [hx]; exact List.mem_cons_self
+        · exact List.mem_cons_of_mem _ (mem_of_dropFirst p ks r x hd hx)
+
+/-- Only an entry satisfying `p` is removed: the others are all still there, in order. -/
+theorem dropFirst_filter (p : Kind → Bool) :
+    ∀ (l l' : List Kind), dropFirst p l = some l' →
+      l'.filter (fun x => !p x) = l.filter (fun x => !p x)
+  | [], _, h => by simp [dropFirst] at h
+  | k :: ks, l', h => by
+    unfold dropFirst at h
+    split at h
+    · rename_i hk; simp only [Option.some.injEq] at h; subst h; simp [hk]
+    · rename_i hk
+      cases hd : dropFirst p ks with
+      | none => simp [hd] at h
+      | some r =>
+        simp only [hd, Option.map_some, Option.some.injEq] at h; subst h
+        simp [hk, dropFirst_filter p ks r hd]
+
+theorem dropFirst_none (p : Kind → Bool) :
+    ∀ (l : List Kind), dropFirst p l = none → ∀ x ∈ l, p x = false
+  | [], _, x, hx => by simp at hx
+  | k :: ks, h, x, hx => by
+    unfold dropFirst at h
+    split at h
+    · simp at h
+    · rename_i hk
+      cases hd : dropFirst p ks with
+      | some r => simp [hd] at h
+      | none =>
+        rcases List.mem_cons.mp hx with hx | hx
+        · rw [hx]; simpa using hk
+        · exact dropFirst_none p ks hd x hx
+
+theorem dropFirst_skips (p : Kind → Bool) (pre post : List Kind) (x : Kind)
+    (hpre : ∀ y ∈ pre, p y = false) (hx : p x = true) :
+    dropFirst p (pre ++ x :: post) = some (pre ++ post) := by
+  induction pre with
+  | nil => simp [dropFirst, hx]
+  | cons y pre ih =>
+    have hy := hpre y List.mem_cons_self
+    simp only [List.cons_append, dropFirst, hy, Bool.false_eq_true, ↓reduceIte,
+      ih (fun z hz => hpre z (List.mem_cons_of_mem _ hz)), Option.map_some]
+
+/-- The entry `trim` keeps after the head, by the three cases. -/
+theorem trim_cons (h : Kind) (t : List Kind) :
+    trim (h :: t) = h :: ((dropFirst (fun k => !pinned k) t).getD
+      ((dropFirst (fun k => k != .workflowStarted) t).getD (t.drop 1))) := rfl
 
 theorem trim_length (l : List Kind) (h2 : 2 ≤ l.length) : (trim l).length = l.length - 1 := by
   match l, h2 with
-  | h :: t, h2 => simp only [trim, List.length_cons, dropOther_length]; simp at h2; omega
+  | h :: t, h2 =>
+    rw [trim_cons]
+    cases h1 : dropFirst (fun k => !pinned k) t with
+    | some r => have := dropFirst_length _ t r h1; simp; omega
+    | none =>
+      cases h3 : dropFirst (fun k => k != .workflowStarted) t with
+      | some r => have := dropFirst_length _ t r h3; simp; omega
+      | none => simp at h2 ⊢; omega
 
 theorem mem_trim (l : List Kind) (h : Kind.workflowStarted ∈ l) (h3 : 3 ≤ l.length) :
     Kind.workflowStarted ∈ trim l := by
@@ -161,25 +230,40 @@ theorem mem_trim (l : List Kind) (h : Kind.workflowStarted ∈ l) (h3 : 3 ≤ l.
   | x :: t, h, h3 =>
     rcases List.mem_cons.mp h with hx | ht
     · rw [← hx]; exact List.mem_cons_self
-    · exact List.mem_cons_of_mem _ (mem_dropOther t ht (by simp at h3; omega))
-
-theorem mem_of_mem_dropOther : ∀ (l : List Kind) (x : Kind), x ∈ dropOther l → x ∈ l
-  | [], _, h => h
-  | k :: ks, x, h => by
-    unfold dropOther at h
-    split at h
-    · rcases List.mem_cons.mp h with hx | hx
-      · rw [hx]; exact List.mem_cons_self
-      · exact List.mem_cons_of_mem _ (mem_of_mem_dropOther ks x hx)
-    · exact List.mem_cons_of_mem _ h
+    · rw [trim_cons]; apply List.mem_cons_of_mem
+      cases h1 : dropFirst (fun k => !pinned k) t with
+      | some r => exact (dropFirst_filter _ t r h1 ▸ (by simp [ht, pinned] : Kind.workflowStarted ∈
+            t.filter (fun x => !!pinned x)) |> fun hm => (List.mem_filter.mp hm).1)
+      | none =>
+        cases h2 : dropFirst (fun k => k != .workflowStarted) t with
+        | some r =>
+          have hm : Kind.workflowStarted ∈ r.filter (fun x => !(x != Kind.workflowStarted)) := by
+            rw [dropFirst_filter _ t r h2]; simp [ht]
+          exact (List.mem_filter.mp hm).1
+        | none =>
+          have hall := dropFirst_none _ t h2
+          simp only [Option.getD_none]
+          match t, h3 with
+          | _ :: y :: _, _ =>
+            have hy := hall y (by simp)
+            simp only [bne_eq_false_iff_eq] at hy
+            simp [hy]
 
 theorem mem_of_mem_trim (l : List Kind) (x : Kind) (h : x ∈ trim l) : x ∈ l := by
   cases l with
   | nil => exact h
   | cons y t =>
+    rw [trim_cons] at h
     rcases List.mem_cons.mp h with hx | hx
     · rw [hx]; exact List.mem_cons_self
-    · exact List.mem_cons_of_mem _ (mem_of_mem_dropOther t x hx)
+    · apply List.mem_cons_of_mem
+      cases h1 : dropFirst (fun k => !pinned k) t with
+      | some r => rw [h1] at hx; exact mem_of_dropFirst _ t r x h1 hx
+      | none =>
+        rw [h1] at hx
+        cases h2 : dropFirst (fun k => k != .workflowStarted) t with
+        | some r => rw [h2] at hx; exact mem_of_dropFirst _ t r x h2 hx
+        | none => rw [h2] at hx; exact List.mem_of_mem_drop hx
 
 theorem record_timeline (st : LiveSt) (k : Kind) (msg : List Char) :
     (record st k msg).timeline = if streamed k then st.timeline else
@@ -238,34 +322,19 @@ theorem timeline_bounded_keeps_workflow_started (ks : List Kind) :
   obtain ⟨h1, h2, h3⟩ := recordAll_invariant ks {} (by simp [timelineLimit]) (by simp)
   exact ⟨h1, h2, fun h => h3 (Or.inr h)⟩
 
-theorem dropOther_skips (pre post : List Kind) (x : Kind) (hpre : ∀ y ∈ pre, y = .workflowStarted)
-    (hx : x ≠ .workflowStarted) : dropOther (pre ++ x :: post) = pre ++ post := by
-  induction pre with
-  | nil =>
-    simp only [List.nil_append, dropOther]
-    have : (x == Kind.workflowStarted) = false := by simpa using hx
-    simp [this]
-  | cons y pre ih =>
-    have hy := hpre y List.mem_cons_self
-    subst hy
-    have hany : (pre ++ x :: post).any (· != Kind.workflowStarted) = true := by
-      simp only [List.any_eq_true, bne_iff_ne, ne_eq]
-      exact ⟨x, by simp, hx⟩
-    simp only [List.cons_append, dropOther, beq_self_eq_true, hany, Bool.and_self, ite_true]
-    rw [ih (fun z hz => hpre z (List.mem_cons_of_mem _ hz))]
-
-/-- DR-033, amended for #32: a full timeline drops its oldest entry that is neither the first
-nor `workflow_started` — the first entry and any `workflow_started` before that entry stay, in
-order, and the new event goes on the end. -/
-@[dr_claim "DR-033.c8"]
-theorem full_timeline_drops_oldest_other (st : LiveSt) (k : Kind) (h x : Kind)
+/-- DR-033, amended for #181: a full timeline drops its oldest entry that is neither the first,
+nor `workflow_started`, nor a `stage_started` — the first entry and every pinned entry before that
+one stay, in order, and the new event goes on the end. -/
+@[dr_claim "DR-033.c10"]
+theorem full_timeline_drops_oldest_unpinned (st : LiveSt) (k : Kind) (h x : Kind)
     (pre post : List Kind) (hfull : timelineLimit ≤ st.timeline.length)
-    (htl : st.timeline = h :: pre ++ x :: post) (hpre : ∀ y ∈ pre, y = .workflowStarted)
-    (hx : x ≠ .workflowStarted) (hk : streamed k = false) :
+    (htl : st.timeline = h :: pre ++ x :: post) (hpre : ∀ y ∈ pre, pinned y = true)
+    (hx : pinned x = false) (hk : streamed k = false) :
     (record st k []).timeline = h :: pre ++ post ++ [k] := by
   simp only [record_timeline, hk, Bool.false_eq_true, ↓reduceIte, ge_iff_le, hfull]
-  rw [htl]
-  simp only [List.cons_append, trim, dropOther_skips pre post x hpre hx]
+  rw [htl, List.cons_append, trim_cons,
+    dropFirst_skips (fun k => !pinned k) pre post x (by simpa using hpre) (by simpa using hx)]
+  simp
 
 /-- The #32 witness's input, after the fix: `workflow_started` is still there at event 402. -/
 theorem workflow_started_kept_after :
@@ -363,13 +432,96 @@ start and `n` more events in Execute (tool calls, usage). -/
 def longStage (n : Nat) : List Kind :=
   [.workflowStarted, .stageStarted, .other 5, .stageStarted] ++ List.replicate n (.other 2)
 
+/-- `_Live.record` before #181: a full timeline kept only the head and `workflow_started`. -/
+def recordBefore181 (st : LiveSt) (k : Kind) (msg : List Char) : LiveSt :=
+  let st := match k with
+    | .stageOutputDelta => { st with narration := tail streamTail (st.narration ++ msg) }
+    | .reasoningDelta => { st with thinking := tail streamTail (st.thinking ++ msg) }
+    | .reasoning => { st with thinking := tail streamTail (st.thinking ++ msg ++ ['\n']) }
+    | _ => st
+  if streamed k then st
+  else
+    let st := if k == .stageStarted then { st with narration := [] } else st
+    let tl := if st.timeline.length ≥ timelineLimit then trimBefore st.timeline else st.timeline
+    { st with timeline := tl ++ [k] }
+
+/-- The #181 witness, before the fix, untagged: the page marks a stage from its `stage_started`
+entry, but a full timeline kept only the first entry and `workflow_started`, so once Execute had
+recorded 399 more events neither stage's `stage_started` was left. -/
+theorem running_stage_dropped_before :
+    let all := fun (ks : List Kind) => ks.foldl (fun s k => recordBefore181 s k []) ({} : LiveSt)
+    Kind.stageStarted ∈ (all (longStage 398)).timeline ∧
+    Kind.stageStarted ∉ (all (longStage 399)).timeline := by decide +kernel
+
+theorem streamed_not_pinned (k : Kind) (h : streamed k = true) : pinned k = false := by
+  cases k <;> simp_all [streamed, pinned]
+
+/-- A full timeline with an unpinned entry after the head keeps every pinned entry. -/
+theorem trim_keeps_pinned (h : Kind) (t : List Kind) (hx : ∃ x ∈ t, pinned x = false) :
+    (trim (h :: t)).filter pinned = (h :: t).filter pinned := by
+  rw [trim_cons]
+  cases h1 : dropFirst (fun k => !pinned k) t with
+  | none =>
+    obtain ⟨x, hxt, hxp⟩ := hx
+    have := dropFirst_none _ t h1 x hxt
+    simp [hxp] at this
+  | some r =>
+    have := dropFirst_filter _ t r h1
+    simp only [Bool.not_not] at this
+    simp [List.filter_cons, this]
+
+theorem recordAll_keeps_pinned (ks : List Kind) : ∀ st : LiveSt,
+    (st.timeline.filter pinned).length + (ks.filter pinned).length + 1 < timelineLimit →
+    (recordAll st ks).timeline.filter pinned = st.timeline.filter pinned ++ ks.filter pinned := by
+  induction ks with
+  | nil => intro st _; simp [recordAll]
+  | cons k ks ih =>
+    intro st hc
+    have step : recordAll st (k :: ks) = recordAll (record st k []) ks := rfl
+    have hk : (record st k []).timeline.filter pinned = st.timeline.filter pinned ++ [k].filter pinned := by
+      rw [record_timeline]
+      split
+      · rename_i hs; simp [streamed_not_pinned k hs]
+      · rw [List.filter_append]; congr 1
+        split
+        · rename_i hfull
+          match htl : st.timeline with
+          | [] => simp [htl, timelineLimit] at hfull
+          | h :: t =>
+            apply trim_keeps_pinned
+            apply Classical.byContradiction
+            intro hno
+            have hall : ∀ x ∈ t, pinned x = true := by
+              intro x hx; cases hp : pinned x
+              · exact absurd ⟨x, hx, hp⟩ hno
+              · rfl
+            have hft : t.filter pinned = t := List.filter_eq_self.mpr hall
+            have hlen : t.length ≤ ((h :: t).filter pinned).length := by
+              rw [List.filter_cons]; split <;> simp [hft]
+            rw [htl] at hfull hc
+            simp only [List.length_cons] at hfull
+            unfold timelineLimit at *
+            omega
+        · rfl
+    have hsplit : ((k :: ks).filter pinned).length =
+        ([k].filter pinned).length + (ks.filter pinned).length := by
+      simp only [List.filter_cons, List.filter_nil]; split <;> simp <;> omega
+    rw [step, ih (record st k []) (by rw [hk, List.length_append]; omega)]
+    rw [hk]; simp only [List.filter_cons, List.filter_nil]; split <;> simp
+
 /-- DR-033: "A reload, a second tab, or switching to a session mid-run shows the stages". The page
-marks a stage from its `stage_started` entry, but a full timeline keeps only the first entry and
-`workflow_started`: once Execute has recorded 399 more events, neither stage's `stage_started` is
-left, and a page that opens then draws every station as "next". -/
-@[dr_refutes "DR-033.c9" 181]
-theorem running_stage_dropped :
-    Kind.stageStarted ∈ (recordAll {} (longStage 398)).timeline ∧
-    Kind.stageStarted ∉ (recordAll {} (longStage 399)).timeline := by decide +kernel
+draws the stages from `workflow_started` and marks each from its `stage_started` entry; a full
+timeline now keeps both kinds (#181), so as long as a turn has at most 398 of them (a stage pass
+each), every one is still in the timeline, in order, however long the turn has run. -/
+@[dr_claim "DR-033.c9"]
+theorem stages_survive (ks : List Kind) (h : (ks.filter pinned).length + 1 < timelineLimit) :
+    (recordAll {} ks).timeline.filter pinned = ks.filter pinned := by
+  simpa using recordAll_keeps_pinned ks {} (by simpa using h)
+
+/-- The #181 witness's input, after the fix: both `stage_started` entries are still there. -/
+theorem running_stage_kept_after :
+    ((recordAll {} (longStage 399)).timeline.filter pinned) =
+      [.workflowStarted, .stageStarted, .stageStarted] :=
+  (stages_survive _ (by decide +kernel)).trans (by decide +kernel)
 
 end AutoSE.Dashboard.Live

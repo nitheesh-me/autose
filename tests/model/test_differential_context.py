@@ -302,25 +302,30 @@ def _warning_kind(text: str) -> str:
     return "window"
 
 
+#: The configured floor as `ContextTuning.usable_floor()` gives it: 0 when it is off (#180).
+FLOORS = st.sampled_from([0, 4096, 8192, 16384, 65536])
+
+
 @mirrors("logic.session._capability_warnings")
 @SETTINGS
-@given(info=st.one_of(st.none(), INFOS), provider=PROVIDERS)
-def test_capability_warnings(model, info, provider):
-    py = [_warning_kind(w) for w in _capability_warnings(_model_info(info), provider)]
+@given(info=st.one_of(st.none(), INFOS), provider=PROVIDERS, floor=FLOORS)
+def test_capability_warnings(model, info, provider, floor):
+    py = [_warning_kind(w) for w in _capability_warnings(_model_info(info), provider, floor=floor)]
     lean = model("context_capability_warnings", info=info, provider=provider,
-                 serves=serves_requested_window(provider))
+                 serves=serves_requested_window(provider), floor=floor)
     assert lean == py
 
 
 @mirrors("logic.diagnostics._context_advisories")
 @SETTINGS
-@given(runtimes=st.lists(st.tuples(PROVIDERS, st.lists(INFOS, max_size=4)), max_size=3))
-def test_doctor(model, runtimes):
+@given(runtimes=st.lists(st.tuples(PROVIDERS, st.lists(INFOS, max_size=4)), max_size=3),
+       floor=FLOORS)
+def test_doctor(model, runtimes, floor):
     py = _context_advisories(tuple(
         DetectedRuntime(provider=p, base_url="", reachable=True,
                         models=tuple(_model_info(m) for m in ms))
-        for p, ms in runtimes))
-    lean = model("context_doctor", runtimes=[
+        for p, ms in runtimes), floor=floor)
+    lean = model("context_doctor", floor=floor, runtimes=[
         {"provider": p, "serves": serves_requested_window(p), "models": ms} for p, ms in runtimes])
     assert len(lean) == len(py)
 
@@ -526,10 +531,12 @@ def _functions(tree: ast.Module, module: str):
 
 def scan_source() -> dict:
     window, serves, advise, compares = set(), set(), [], []
+    functions: dict[str, ast.AST] = {}
     for path in sorted(SRC.rglob("*.py")):
         module = ".".join(path.relative_to(SRC).with_suffix("").parts)
         tree = ast.parse(path.read_text(encoding="utf-8"))
         for name, fn in _functions(tree, module):
+            functions[name] = fn
             for node in ast.walk(fn):
                 if isinstance(node, ast.Call):
                     f = node.func
@@ -560,7 +567,32 @@ def scan_source() -> dict:
             imports.extend({"module": a.name, "names": []} for a in node.names)
     return {"window_sites": sorted(window), "serves_readers": sorted(serves),
             "advise_calls": sorted(advise), "provider_name_comparisons": sorted(compares),
-            "advice_imports": imports}
+            "advice_imports": imports, "floor_sources": _floor_sources(advise, functions)}
+
+
+def _floor_sources(advise: list, functions: dict) -> list:
+    """Where each `advise_context(min_usable=floor)` gets its `floor` (#180): the expression
+    assigned to it in that function, or, where it is a parameter, what every caller passes."""
+    sources = []
+    for site in sorted({name for name, arg in advise if arg == "floor"}):
+        fn = functions[site]
+        assigned = [ast.unparse(node.value) for node in ast.walk(fn)
+                    if isinstance(node, ast.Assign)
+                    and any(isinstance(t, ast.Name) and t.id == "floor" for t in node.targets)]
+        if assigned:
+            sources.extend([site, value] for value in assigned)
+            continue
+        short = site.rsplit(".", 1)[1]
+        for caller, other in functions.items():
+            for node in ast.walk(other):
+                if not isinstance(node, ast.Call):
+                    continue
+                f = node.func
+                if (f.attr if isinstance(f, ast.Attribute) else getattr(f, "id", "")) != short:
+                    continue
+                passed = next((k.value for k in node.keywords if k.arg == "floor"), None)
+                sources.append([caller, ast.unparse(passed) if passed is not None else "missing"])
+    return sorted(sources)
 
 
 @mirrors("logic.inference.context_advice.advise_context")

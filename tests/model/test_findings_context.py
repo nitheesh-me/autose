@@ -49,7 +49,7 @@ def test_capped_window_warns_with_both_numbers_and_the_command():
     """DR-022.c4 — `AutoSE.Context.Advice.capped_window_no_warning`."""
     info = ModelInfo("m", context_length=32768, max_context_length=262144)
     assert info.is_context_capped
-    warnings = _capability_warnings(info, "ollama")
+    warnings = _capability_warnings(info, "ollama", floor=8192)
     assert any("32,768" in w and "262,144" in w
                and "OLLAMA_CONTEXT_LENGTH=32768 ollama serve" in w for w in warnings)
 
@@ -73,13 +73,12 @@ def test_a_window_below_the_minimum_is_not_labelled_the_minimum():
     assert "minimum" not in note or "below" in note, note
 
 
-@finding(6)
 def test_the_ctx_panel_judges_against_the_floor_the_session_refuses_at(tmp_path):
-    """CODE.advice-floor — `AutoSE.Context.Facts.shown_verdict_ignores_configured_floor`.
+    """CODE.advice-floor, fixed by nitheesh-me/autose#180 — `AutoSE.Context.Facts.shown_verdict_uses_configured_floor`.
 
     With `tuning.context.min_usable_context_tokens: 65536`, a model served at 32,768 is refused
-    by the session, while the dashboard's CTX panel judges it against the constant 8,192 and
-    says the window is fine.
+    by the session, and the dashboard's CTX panel, which judged it against the constant 8,192 and
+    said the window was fine, now judges it at the same 65,536.
     """
     pytest.importorskip("gui", reason="the GUI adapter is a Pro-edition build")
     from gui.bridge import SessionBridge

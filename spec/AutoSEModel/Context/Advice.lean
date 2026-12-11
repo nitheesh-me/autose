@@ -569,45 +569,47 @@ inductive Warn where
 def minUsableTokens : Nat := 8192   -- `MIN_USABLE_CONTEXT_TOKENS`
 
 @[py_mirror "logic.session._capability_warnings"]
-def capabilityWarnings (info : Option MInfo) (provider : String) (serves : Bool) : List Warn :=
+def capabilityWarnings (info : Option MInfo) (provider : String) (serves : Bool)
+    (floor : Nat := minUsableTokens) : List Warn :=
   match info with
   | none => []
   | some i =>
-    let a := advise i provider minUsableTokens comfortableTokens serves
+    let a := advise i provider floor comfortableTokens serves
     (if i.tools == some false then [Warn.noTools] else []) ++
     (if a.level == .warning then [Warn.window a] else []) ++
     (match i.served with
-      | some (n + 1) => if n + 1 < minUsableTokens then [Warn.tooSmall a] else []
+      | some (n + 1) => if n + 1 < floor then [Warn.tooSmall a] else []
       | _ => [])
 
 /-- `--doctor`'s window advisories, per runtime `(provider, serves_requested_window, models)`:
 each advisory with the advice of every model it reports. -/
 @[py_mirror "logic.diagnostics._context_advisories"]
-def doctorAdvisories (runtimes : List (String × Bool × List MInfo)) : List (List Advice) :=
+def doctorAdvisories (runtimes : List (String × Bool × List MInfo))
+    (floor : Nat := minUsableTokens) : List (List Advice) :=
   runtimes.flatMap fun (p, serves, models) =>
     if serves then [] else
     let small := models.filter fun m => match m.served with
-      | some (n + 1) => n + 1 < minUsableTokens
+      | some (n + 1) => n + 1 < floor
       | _ => false
     let hurting := (models.filter fun m => match m.served with
-      | some (n + 1) => minUsableTokens ≤ n + 1
-      | _ => false).filter fun m => (advise m p minUsableTokens).level == .warning
-    (if small.isEmpty then [] else [small.map fun m => advise m p minUsableTokens]) ++
-    (if hurting.isEmpty then [] else [hurting.map fun m => advise m p minUsableTokens])
+      | some (n + 1) => floor ≤ n + 1
+      | _ => false).filter fun m => (advise m p floor).level == .warning
+    (if small.isEmpty then [] else [small.map fun m => advise m p floor]) ++
+    (if hurting.isEmpty then [] else [hurting.map fun m => advise m p floor])
 
-theorem tooSmall_blocks (i : MInfo) (n : Nat) (p : String) (adj : Bool)
-    (hs : i.served = some (n + 1)) (h : n + 1 < minUsableTokens) :
-    (advise i p minUsableTokens comfortableTokens adj).level = .blocking := by
+theorem tooSmall_blocks (i : MInfo) (n : Nat) (p : String) (adj : Bool) (floor : Nat)
+    (hs : i.served = some (n + 1)) (h : n + 1 < floor) :
+    (advise i p floor comfortableTokens adj).level = .blocking := by
   unfold advise; rw [hs]; simp only [h, ite_true]; split <;> rfl
 
 /-- DR-034: the terminal's pre-flight warnings and `--doctor`'s advisories report a window only
 at `warning` or `blocking`. -/
 @[dr_claim "DR-034.c8"]
 theorem only_attention_is_reported (info : Option MInfo) (p : String) (serves : Bool)
-    (runtimes : List (String × Bool × List MInfo)) :
-    (∀ w ∈ capabilityWarnings info p serves, ∀ a, (w = .window a ∨ w = .tooSmall a) →
+    (runtimes : List (String × Bool × List MInfo)) (floor : Nat) :
+    (∀ w ∈ capabilityWarnings info p serves floor, ∀ a, (w = .window a ∨ w = .tooSmall a) →
       a.needsAttention = true) ∧
-    (∀ adv ∈ doctorAdvisories runtimes, ∀ a ∈ adv, a.needsAttention = true) := by
+    (∀ adv ∈ doctorAdvisories runtimes floor, ∀ a ∈ adv, a.needsAttention = true) := by
   constructor
   · intro w hw a ha
     cases info with
@@ -631,7 +633,7 @@ theorem only_attention_is_reported (info : Option MInfo) (p : String) (serves : 
             rcases ha with ha | ha
             · cases ha
             · cases ha
-              simp [Advice.needsAttention, tooSmall_blocks i n p serves hs hlt]
+              simp [Advice.needsAttention, tooSmall_blocks i n p serves floor hs hlt]
           · simp at hw
         · simp at hw
   · intro adv hadv a ha
@@ -649,7 +651,7 @@ theorem only_attention_is_reported (info : Option MInfo) (p : String) (serves : 
           obtain ⟨m, ⟨_, hm⟩, rfl⟩ := ha
           split at hm
           · rename_i n hs
-            simp [Advice.needsAttention, tooSmall_blocks m n p' false hs (by simpa using hm)]
+            simp [Advice.needsAttention, tooSmall_blocks m n p' false floor hs (by simpa using hm)]
           · simp at hm
       · split at hadv
         · simp at hadv

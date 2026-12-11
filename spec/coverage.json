@@ -1,11 +1,11 @@
 {
   "summary": {
-    "claims": 685,
+    "claims": 686,
     "in_scope": 575,
     "by_status": {
-      "out-of-scope": 110,
-      "proved": 524,
-      "refuted": 28,
+      "out-of-scope": 111,
+      "proved": 526,
+      "refuted": 26,
       "unmodelled": 23
     },
     "settled_pct": 96.0,
@@ -76,7 +76,7 @@
       "tui.headless",
       "tui.interrupt"
     ],
-    "functions_in_modelled_modules": 627,
+    "functions_in_modelled_modules": 629,
     "functions_mirrored": 255,
     "mirrors_diff_tested": 302,
     "mirrors_total": 484,
@@ -85,8 +85,8 @@
   },
   "by_dr": {
     "CODE": {
-      "proved": 4,
-      "refuted": 2,
+      "proved": 5,
+      "refuted": 1,
       "out-of-scope": 2
     },
     "DR-001": {
@@ -210,9 +210,8 @@
       "proved": 1
     },
     "DR-033": {
-      "proved": 7,
-      "out-of-scope": 1,
-      "refuted": 1
+      "proved": 8,
+      "out-of-scope": 2
     },
     "DR-034": {
       "proved": 11,
@@ -513,20 +512,17 @@
       "id": "CODE.advice-floor",
       "dr": "CODE",
       "kind": "architecture",
-      "status": "refuted",
+      "status": "proved",
       "quote": "``min_usable`` is the floor below which the session refuses to run (``tuning.context.min_usable_context_tokens``), passed in so the advice and the refusal can never disagree about where it is.",
       "python": [
         "logic.inference.context_advice.advise_context",
         "gui.bridge._context_payload",
         "logic.session.Session._require_usable_context"
       ],
-      "proved_by": [],
-      "refuted_by": [
-        {
-          "decl": "AutoSE.Context.Facts.shown_verdict_ignores_configured_floor",
-          "issue": 180
-        }
+      "proved_by": [
+        "AutoSE.Context.Facts.shown_verdict_uses_configured_floor"
       ],
+      "refuted_by": [],
       "reason": ""
     },
     {
@@ -4410,33 +4406,43 @@
       "id": "DR-033.c8",
       "dr": "DR-033",
       "kind": "bound",
-      "status": "proved",
+      "status": "out-of-scope",
       "quote": "When the dashboard classifies the tier itself, `classification_started` and `classification_finished` come before it, so a full timeline drops its oldest entry that is neither the first nor `workflow_started`.",
       "python": [
         "gui.bridge._Live.record"
       ],
-      "proved_by": [
-        "AutoSE.Dashboard.Live.full_timeline_drops_oldest_other"
-      ],
+      "proved_by": [],
       "refuted_by": [],
-      "reason": ""
+      "reason": "Superseded by the #181 amendment (DR-033.c10): a full timeline keeps each `stage_started` too, so the entry it drops is the oldest that is neither the first, nor `workflow_started`, nor a `stage_started`."
     },
     {
       "id": "DR-033.c9",
       "dr": "DR-033",
       "kind": "ux",
-      "status": "refuted",
+      "status": "proved",
       "quote": "A reload, a second tab, or switching to a session mid-run shows the stages",
       "python": [
         "gui.bridge._Live.record"
       ],
-      "proved_by": [],
-      "refuted_by": [
-        {
-          "decl": "AutoSE.Dashboard.Live.running_stage_dropped",
-          "issue": 181
-        }
+      "proved_by": [
+        "AutoSE.Dashboard.Live.stages_survive"
       ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-033.c10",
+      "dr": "DR-033",
+      "kind": "bound",
+      "status": "proved",
+      "quote": "A full timeline also keeps each `stage_started`, which marks its station: it drops its oldest entry that is neither the first, nor `workflow_started`, nor a `stage_started`.",
+      "python": [
+        "gui.bridge._Live.record"
+      ],
+      "proved_by": [
+        "AutoSE.Dashboard.Live.full_timeline_drops_oldest_unpinned"
+      ],
+      "refuted_by": [],
       "reason": ""
     },
     {
@@ -13957,6 +13963,11 @@
       ]
     },
     {
+      "python": "logic.session.Session.context_floor",
+      "status": "untouched",
+      "lean": []
+    },
+    {
       "python": "logic.session.Session.context_limit",
       "status": "mirrored",
       "lean": [
@@ -14318,6 +14329,11 @@
       "lean": [
         "AutoSE.ratchet"
       ]
+    },
+    {
+      "python": "logic.tuning.ContextTuning.usable_floor",
+      "status": "untouched",
+      "lean": []
     },
     {
       "python": "logic.tuning.Tuning.from_mapping",
