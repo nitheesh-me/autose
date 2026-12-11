@@ -468,7 +468,9 @@
         "tui.activity.ActivityIndicator.note",
         "tui.activity.ActivityIndicator._on_tool_completed",
         "tui.activity.ActivityIndicator.end_row",
-        "tui.app.App._render_answer"
+        "tui.activity.ActivityIndicator.close_row",
+        "tui.app.App._render_answer",
+        "tui.app.App._turn"
       ],
       "proved_by": [],
       "refuted_by": [],

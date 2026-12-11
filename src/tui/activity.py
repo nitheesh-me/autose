@@ -713,6 +713,11 @@ class ActivityIndicator:
         self._console.print()
         self._line_open = False
 
+    def close_row(self) -> None:
+        """End the row streamed text left open, if it did; print nothing otherwise."""
+        if self._line_open:
+            self.end_row()
+
     def _print_above(self, renderable) -> None:
         """Emit a permanent line without disturbing the live status."""
         console = self._live.console if self._live is not None else self._console

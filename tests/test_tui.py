@@ -1151,6 +1151,24 @@ def test_the_status_after_a_tool_in_a_stage_names_the_stage():
     assert indicator._frame().plain.startswith(" thinking")
 
 
+def test_the_app_ends_an_open_row_once():
+    """#116: `end_row` prints the app's newline after the answer as before and clears the flag,
+    so a line printed above next adds no blank row; `close_row` ends only an open row."""
+    console = _console()
+    indicator = ActivityIndicator(console)
+    indicator.start()
+    indicator.streamed("Done.")
+    console.print("Done.", end="")
+    indicator.close_row()
+    indicator.close_row()
+    indicator.note("a note")
+    indicator.streamed("Again.\n")
+    console.print("Again.\n", end="")
+    indicator.end_row()
+    indicator.note("another")
+    assert console.file.getvalue().splitlines() == ["Done.", "  a note", "Again.", "", "  another"]
+
+
 def test_a_tool_line_after_streamed_text_starts_a_row_of_its_own(tmp_path):
     """#116, in the real turn: a spark round streams text with no newline and calls a tool. The
     tool line goes on the next row, and the answer after it ends as before, with no blank row

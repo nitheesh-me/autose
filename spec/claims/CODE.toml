@@ -39,7 +39,7 @@ quote = "Emit a permanent line without disturbing the live status."
 kind = "ux"
 scope = "out-of-scope"
 reason = "Terminal rendering: where the activity indicator's lines land on screen. Tested in Python (tests/model/test_findings_agentloop.py)."
-python = ["tui.activity.ActivityIndicator._print_above", "tui.activity.ActivityIndicator.note", "tui.activity.ActivityIndicator._on_tool_completed", "tui.activity.ActivityIndicator.end_row", "tui.app.App._render_answer"]
+python = ["tui.activity.ActivityIndicator._print_above", "tui.activity.ActivityIndicator.note", "tui.activity.ActivityIndicator._on_tool_completed", "tui.activity.ActivityIndicator.end_row", "tui.activity.ActivityIndicator.close_row", "tui.app.App._render_answer", "tui.app.App._turn"]
 
 [[claim]]
 id = "CODE.requires-changes"

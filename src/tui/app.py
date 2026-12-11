@@ -254,6 +254,8 @@ class App:
             self.console.print(error_panel(str(exc), title="Not implemented yet"))
         except AutoSEError as exc:
             self._end_activity()
+            # A reply can fail part-way, with its text's row still open.
+            self.activity.close_row()
             failed = stream.turn if stream is not None else None
             if failed is not None:
                 # #9: the run was recorded before the error came back up, so it

@@ -266,7 +266,8 @@ event instead of "shown equals the result". The record below is as found.
 streamed text left open (`_line_open`, added by #112) before it prints, so the tool line, the
 ctrl-c note and every other line printed above start a row of their own. The app ends the
 answer's last row through the indicator (`ActivityIndicator.end_row`), with the same newline as
-before, so a line printed after the answer adds no blank row. The repro is an ordinary test now,
+before, so a line printed after the answer adds no blank row; after an error it ends an open row
+with `close_row`. The repro is an ordinary test now,
 and tells the indicator about the chunk as `App._turn` does. The record below is as found.
 
 Found while reviewing #112 (the fix for #110), then run on `verified-se`. No Lean witness:
