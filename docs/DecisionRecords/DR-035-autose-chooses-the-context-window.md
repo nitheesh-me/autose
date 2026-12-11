@@ -3,7 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-10-17
 - **Decision owners:** AutoSE maintainers
-- **Scope:** new `src/logic/inference/ollama_chat.py` (Ollama's native chat endpoint as a `ChatModel`); `Provider.serves_requested_window` in `src/logic/inference/registry.py`; `adopt_context_window`, `Session.set_context_window` and `Session.refresh_model_info` in `src/logic/session.py`; `window_choices` in `src/logic/inference/context_advice.py`; `--doctor`'s window advisories; the dashboard's context panel and `POST /api/context`. **Refines DR-006, DR-010, DR-022 and DR-034**; supersedes none.
+- **Scope:** new `src/logic/inference/ollama_chat.py` (Ollama's native chat endpoint as a `ChatModel`); `Provider.serves_requested_window` in `src/logic/inference/registry.py`; `adopt_context_window`, `Session.set_context_window` and `Session.refresh_model_info` in `src/logic/session.py`; `window_choices` in `src/logic/inference/context_advice.py`; `--doctor`'s window advisories; the dashboard's context panel and `POST /api/context`. **Refines DR-006, DR-010, DR-022 and DR-034**; supersedes none. Amended for the note of a window in use below the minimum (#122): `window_choices`.
 
 ## Context
 
@@ -84,6 +84,8 @@ every stage, or more room at a cost that depends on whether the model already
 spills to the CPU. The dashboard's context panel shows them, marks the one in use
 and the suggested one, and applies a choice through `POST /api/context`. It is
 refused while that session is running a turn.
+
+**Amended (2026-12-11, #122):** The window in use is offered even when it is below AutoSE's minimum, and is then noted as below it. "AutoSE's minimum" is never the note of a window below the minimum.
 
 ### Remedies say what actually works
 

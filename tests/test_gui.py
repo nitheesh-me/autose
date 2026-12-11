@@ -1986,7 +1986,8 @@ out.ran = [row().label, row().hint];
 """
     )
     assert out["first"] == ["Approve the plan and start", "nothing has changed yet"]
-    assert out["again"] == ["Approve the plan and go on", "1 file already changed"]
+    # #106: like the card and the inbox, it says a command's files are not counted.
+    assert out["again"] == ["Approve the plan and go on", "1 file already changed, not counting commands"]
     assert out["ran"] == ["Approve the plan and go on", "Execute already ran"]
 
 

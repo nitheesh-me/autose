@@ -99,9 +99,8 @@ def test_a_running_session_s_tier_cannot_be_changed(scripted, tmp_path):
         gate.set()
 
 
-@finding(3)
 def test_workflow_started_survives_a_full_timeline(scripted, tmp_path):
-    """DR-033.c1 — `AutoSE.Dashboard.Live.workflow_started_dropped`.
+    """DR-033.c1, fixed by nitheesh-me/autose#32 — `AutoSE.Dashboard.Live.workflow_started_survives`.
 
     The dashboard classifies the tier itself by default, so a turn's first events are
     `classification_started` and `classification_finished`, then `workflow_started`.
@@ -116,9 +115,8 @@ def test_workflow_started_survives_a_full_timeline(scripted, tmp_path):
     assert "workflow_started" in [entry["event"] for entry in live.timeline]
 
 
-@finding(5)
 def test_an_unreadable_automation_file_is_never_lost(tmp_path):
-    """DR-047.c15 — `AutoSE.Dashboard.Automation.second_unreadable_overwrites_first`."""
+    """DR-047.c15, fixed by nitheesh-me/autose#33 — `AutoSE.Dashboard.Automation.unreadable_never_lost`."""
     from logic.automation import AutomationStore
 
     path = tmp_path / ".autose" / "automation.json"
@@ -131,6 +129,14 @@ def test_an_unreadable_automation_file_is_never_lost(tmp_path):
     kept = sorted(p.read_text(encoding="utf-8") for p in path.parent.glob("automation.json*")
                   if p.name != "automation.json")
     assert "{ first broken copy" in kept
+    # A third is kept too, each under its own name; the first keeps the name DR-047 gives it.
+    path.write_text("{ third broken copy", encoding="utf-8")
+    store.add_schedule({"name": "c", "prompt": "p", "every": 5}, now=0.0)
+    kept = {p.name: p.read_text(encoding="utf-8") for p in path.parent.glob("automation.json.*")}
+    assert kept == {"automation.json.unreadable": "{ first broken copy",
+                    "automation.json.unreadable.2": "{ second broken copy",
+                    "automation.json.unreadable.3": "{ third broken copy"}
+    assert store.problems[-1].endswith("kept as " + str(path.parent / "automation.json.unreadable.3"))
 
 
 def test_a_sigterm_still_ends_the_stream_with_one_terminal_line(tmp_path, monkeypatch):
@@ -199,7 +205,8 @@ const [source, route, succeeded] = JSON.parse(fs.readFileSync(0, "utf8"));
 const context = { out: {}, humanize: (value) => String(value || "") };
 vm.createContext(context);
 vm.runInContext(source, context);
-context.out.ops = vm.runInContext("routeFromRecord", context)(route, succeeded).ops;
+context.out.ops = vm.runInContext("routeFromRecord", context)(route, succeeded).ops
+  .map((op) => ({ ...op, words: vm.runInContext("stationNote", context)(op) }));
 process.stdout.write(JSON.stringify(context.out));
 """
 
@@ -225,9 +232,10 @@ def _finished_route(route: list[dict], succeeded: bool) -> list[dict]:
     return json.loads(result.stdout)["ops"]
 
 
-@seen_in_the_dashboard(8)
 def test_a_run_stopped_after_a_loopback_is_marked_where_it_stopped():
-    """No DR sentence covers the route; the stop message and `followups._last_stage` name Plan.
+    """Fixed by nitheesh-me/autose#103 — no theorem (no DR sentence covers the route).
+
+    The stop message and `followups._last_stage` name Plan.
 
     The route a run stopped at the re-plan review stores (#37's path, with Validate put back,
     since no tier runs it after DR-083).
@@ -241,11 +249,20 @@ def test_a_run_stopped_after_a_loopback_is_marked_where_it_stopped():
     ]
     ops = _finished_route(route, succeeded=False)
     assert [op["name"] for op in ops if op["status"] == "halted"] == ["plan"]
+    # The station says which pass it stopped in; the stages it passed stay done.
+    assert [(op["name"], op["words"]) for op in ops] == [
+        ("plan", "stopped here · pass 2"), ("execute", "done"), ("validate", "done")]
+    # A run that stopped in its first pass of a stage, and one that succeeded: as before.
+    first = _finished_route(route[:2], succeeded=False)
+    assert [(op["name"], op["words"]) for op in first] == [("plan", "done"), ("execute", "stopped here")]
+    done = _finished_route(route, succeeded=True)
+    assert [op["words"] for op in done] == ["done · 2 passes", "done", "done"]
 
 
-@seen_in_the_dashboard(9)
 def test_the_menu_gives_the_run_as_the_reason_while_a_run_has_written():
-    """DR-060.c6 (out of scope: browser rendering), run in node.
+    """DR-060.c6, fixed by nitheesh-me/autose#104 — no theorem (out of scope: browser rendering).
+
+    Run in node.
 
     The session's first run has written a file and is still going (it waits on an approval).
     The menu must not say that nothing changed or that there is nothing to undo.
@@ -263,6 +280,72 @@ out.undo = [row("run:undo").unavailable, row("run:undo").hint];
     )
     assert out["undo"][0] == "after this run", out["undo"]
     assert not out["diff"][0].startswith("nothing"), out["diff"]
+    assert out["diff"][0] == "after this run", out["diff"]
+
+
+_SESSION_BAR = r"""
+const vm = require("node:vm");
+const fs = require("node:fs");
+const [app, palette, state, steps] = JSON.parse(fs.readFileSync(0, "utf8"));
+const nodes = new Map();
+const el = (id) => {
+  if (!nodes.has(id)) nodes.set(id, { textContent: "", title: "", disabled: false, classList: { toggle() {} } });
+  return nodes.get(id);
+};
+// The two functions, cut from the page's own scripts.
+const cut = (source, name) => {
+  const start = source.indexOf(`function ${name}(`);
+  return source.slice(start, source.indexOf("\n}\n", start) + 3);
+};
+const context = {
+  el, state, out: {},
+  focusId: () => "s-1", openEntry: () => null, sheetNo: () => "S-1",
+  setHtml() {}, tierBadgeMarkup: () => "",
+  plural: (count, noun) => count + " " + noun + (count === 1 ? "" : "s"),
+  focusedRun: () => (steps ? { steps } : null),
+};
+vm.createContext(context);
+vm.runInContext(cut(palette, "runningEdits") + cut(app, "renderSessionBar") + "renderSessionBar();", context);
+const button = el("open-diff");
+process.stdout.write(JSON.stringify([el("sb-changes-count").textContent, button.disabled, button.title]));
+"""
+
+
+def _session_bar(state: dict, steps: list | None) -> list:
+    import shutil
+    import subprocess
+
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("node is not installed")
+    sources = [(STATIC_ROOT / name).read_text(encoding="utf-8") for name in ("app.js", "palette.js")]
+    result = subprocess.run(
+        [node, "-e", _SESSION_BAR],
+        input=json.dumps([*sources, state, steps]),
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        timeout=30,
+        check=False,
+    )
+    assert result.returncode == 0, result.stderr
+    return json.loads(result.stdout)
+
+
+def test_the_changes_button_counts_the_running_run_s_edits():
+    """#104: the session bar's Changes button, while the session's first run has written."""
+    wrote = [{"type": "tool", "tool": "write_file", "status": "done"},
+             {"type": "tool", "tool": "run_command", "status": "done"}]
+    running = {"running": True, "history": []}
+    assert _session_bar(running, wrote) == [
+        "", True, "This run has made 1 edit so far; its diff opens here when it finishes"]
+    # Before it writes, and once nothing is running: as before.
+    assert _session_bar(running, wrote[1:]) == ["", True, "Nothing changed in this session yet"]
+    assert _session_bar({"running": False, "history": []}, None) == [
+        "", True, "Nothing changed in this session yet"]
+    # A finished run's files are what the button opens, so they still name it.
+    done = {"running": True, "history": [{"changes": [{"path": "a.py"}]}]}
+    assert _session_bar(done, wrote) == ["1", False, "1 file changed in this session: see the diffs"]
 
 
 def test_a_dashboard_stop_does_not_name_terminal_commands(scripted, tmp_path):
@@ -297,9 +380,11 @@ def test_a_dashboard_stop_does_not_name_terminal_commands(scripted, tmp_path):
     assert bridge.snapshot()["undo_turn"] == 0
 
 
-@seen_in_the_dashboard(11)
 def test_the_menu_says_a_command_s_files_are_not_counted():
-    """No DR sentence asks for it; the plan card and the inbox both say it (#37). Run in node."""
+    """Fixed by nitheesh-me/autose#106 — no theorem (no DR sentence asks for it).
+
+    The plan card and the inbox both say it (#37). Run in node.
+    """
     out = _run_palette(
         r"""
 state.running = true;
