@@ -380,22 +380,39 @@ def test_deleting_a_session_does_not_leave_its_copy_answering_to_the_id(store):
     assert any(problem.startswith("backup.json holds session s1") for problem in store.problems)
 
 
-def test_a_copy_that_outlives_its_original_in_pruning_names_the_file_to_restore(tmp_path):
-    """Pruning counts every file, so it can remove an original and keep a newer copy. The copy
-    is not listed, but stays on disk, and its note names the file it belongs in (#89)."""
+@pytest.mark.parametrize("copy_name", ["{id} (copy).json", "backup.json"])
+def test_a_newer_copy_does_not_take_its_sessions_place_at_the_cap(tmp_path, copy_name):
+    """#176 (part of #89): pruning counts only files named like a session id, so a copy of a
+    session, newer than it, neither takes its slot nor is removed."""
+    first, second = "20261208-101500-a1b2c3", "20261208-101600-d4e5f6"
     store = FileSessionStore(tmp_path / "sessions", max_sessions=2)
-    store.save(_record("s1", updated_at=1.0))
-    os.utime(store.root / "s1.json", (1, 1))
-    copy = store.root / "s1 (copy).json"
-    copy.write_bytes((store.root / "s1.json").read_bytes())
-    store.save(_record("s2", updated_at=2.0))
+    store.save(_record(first, updated_at=1.0))
+    os.utime(store.root / f"{first}.json", (1, 1))
+    copy = store.root / copy_name.format(id=first)
+    copy.write_bytes((store.root / f"{first}.json").read_bytes())
+    store.save(_record(second, updated_at=2.0))
 
-    assert not (store.root / "s1.json").exists() and copy.exists()
-    assert [record.id for record in store.list()] == ["s2"]
-    assert "which is stored as s1.json" in store.problems[-1]
+    assert (store.root / f"{first}.json").exists() and copy.exists()
+    assert sorted(record.id for record in store.list()) == [first, second]
 
-    copy.rename(store.root / "s1.json")
-    assert sorted(record.id for record in store.list()) == ["s1", "s2"]
+
+def test_only_files_named_like_a_session_id_are_pruned(tmp_path):
+    """DR-026.c18 (#176): any other file is left where it is, and does not count."""
+    store = FileSessionStore(tmp_path / "sessions", max_sessions=2)
+    store.root.mkdir(parents=True)
+    for name in ("notes.json", "s1.json", "20261208-101500-A1B2C3.json"):
+        (store.root / name).write_text("{}", encoding="utf-8")
+        os.utime(store.root / name, (1, 1))
+    ids = [f"20261208-10150{index}-a1b2c3" for index in range(4)]
+    for index, identifier in enumerate(ids):
+        store.save(_record(identifier, updated_at=float(index)))
+        os.utime(store.root / f"{identifier}.json", (10 + index, 10 + index))
+    store.save(_record(ids[-1], updated_at=9.0))
+
+    left = sorted(path.name for path in store.root.glob("*.json"))
+    assert left == sorted(
+        ["notes.json", "s1.json", "20261208-101500-A1B2C3.json"] + [f"{i}.json" for i in ids[2:]]
+    )
 
 
 def test_a_file_renamed_away_from_its_id_is_skipped_with_a_note(store):
@@ -427,7 +444,7 @@ def test_an_id_cannot_escape_the_sessions_directory(store):
 def test_old_sessions_are_pruned_past_the_cap(tmp_path):
     store = FileSessionStore(tmp_path / "sessions", max_sessions=3)
     for index in range(6):
-        store.save(_record(f"s{index}"))
+        store.save(_record(f"20261208-10150{index}-a1b2c3"))
         time.sleep(0.01)
 
     assert len(store.list()) == 3

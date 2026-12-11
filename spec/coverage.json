@@ -1,10 +1,10 @@
 {
   "summary": {
-    "claims": 692,
-    "in_scope": 580,
+    "claims": 693,
+    "in_scope": 581,
     "by_status": {
       "out-of-scope": 112,
-      "proved": 544,
+      "proved": 545,
       "refuted": 13,
       "unmodelled": 23
     },
@@ -78,9 +78,9 @@
     ],
     "functions_in_modelled_modules": 631,
     "functions_mirrored": 257,
-    "mirrors_diff_tested": 304,
-    "mirrors_total": 490,
-    "lean_theorems": 554,
+    "mirrors_diff_tested": 305,
+    "mirrors_total": 491,
+    "lean_theorems": 555,
     "sorry_free": true
   },
   "by_dr": {
@@ -183,7 +183,7 @@
       "out-of-scope": 2
     },
     "DR-026": {
-      "proved": 17
+      "proved": 18
     },
     "DR-027": {
       "proved": 8
@@ -3320,7 +3320,7 @@
         "logic.persistence.FileSessionStore._prune"
       ],
       "proved_by": [
-        "AutoSE.Session.Store.prune_keeps_most_recent"
+        "AutoSE.Session.Store.sessions_pruned_most_recent"
       ],
       "refuted_by": [],
       "reason": ""
@@ -3370,6 +3370,22 @@
       ],
       "proved_by": [
         "AutoSE.Session.Store.dropped_content_keeps_kind"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-026.c18",
+      "dr": "DR-026",
+      "kind": "safety",
+      "status": "proved",
+      "quote": "Pruning counts only files named as an AutoSE session id is named (`YYYYMMDD-HHMMSS-` and six hex digits), and leaves every other file in the directory, such as a copy saved under another name, where it is.",
+      "python": [
+        "logic.persistence.FileSessionStore._prune",
+        "logic.persistence._is_session_name"
+      ],
+      "proved_by": [
+        "AutoSE.Session.Store.prune_counts_only_session_names"
       ],
       "refuted_by": [],
       "reason": ""
@@ -7470,7 +7486,7 @@
         "logic.persistence.FileSessionStore._prune"
       ],
       "proved_by": [
-        "AutoSE.Session.Store.prune_keeps_most_recent"
+        "AutoSE.Session.Store.sessions_pruned_most_recent"
       ],
       "refuted_by": [],
       "reason": ""
@@ -15256,7 +15272,7 @@
     {
       "python": "logic.common.changes._file_digest",
       "lean": [
-        "AutoSE.Tools.Slips.recorded"
+        "AutoSE.Tools.Slips.fileDigest"
       ],
       "status": "mirrored+diff-tested"
     },
@@ -15973,7 +15989,7 @@
     {
       "python": "logic.persistence.FileSessionStore._prune",
       "lean": [
-        "AutoSE.Session.Store.prune"
+        "AutoSE.Session.Store.pruneSessions"
       ],
       "status": "mirrored+diff-tested"
     },
@@ -16010,6 +16026,13 @@
       "python": "logic.persistence._is_format",
       "lean": [
         "AutoSE.Session.Store.isFormat"
+      ],
+      "status": "mirrored+diff-tested"
+    },
+    {
+      "python": "logic.persistence._is_session_name",
+      "lean": [
+        "AutoSE.Session.Store.idShaped"
       ],
       "status": "mirrored+diff-tested"
     },

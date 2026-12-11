@@ -577,7 +577,9 @@ def eval (j : Json) : Except String Json := do
     return Json.arr #[toJson (String.ofList s), Json.arr (xs.toArray.map fun (a, b) => toJson #[a, b])]
   | "session_prune" =>
     let mt ← j.getObjValAs? (Array Nat) "mtimes"
-    let kept := Session.Store.prune (fun i => mt[i]!) (← j.getObjValAs? Nat "cap") (List.range mt.size)
+    let names := (j.getObjValAs? (Array String) "names").toOption.getD (mt.map fun _ => "")
+    let kept := Session.Store.pruneSessions (fun i => names[i]!) (fun i => mt[i]!)
+      (← j.getObjValAs? Nat "cap") (List.range mt.size)
     return toJson kept
   | "session_resolve" =>
     return toJson (Session.Store.resolve (← getStrs j "store") (← getStr j "ref"))

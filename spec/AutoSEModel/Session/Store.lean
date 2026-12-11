@@ -994,18 +994,16 @@ theorem copy_listed_twice_before :
                SFile.mk "copy-of-it" "20261208-101500-a1b2c3"]
     ¬ (listedBefore fs).Nodup ∧ listed fs = ["20261208-101500-a1b2c3"] := by decide +kernel
 
-/-- `FileSessionStore._prune`: newest `max(1, cap)` by mtime kept, the rest unlinked. -/
-@[py_mirror "logic.persistence.FileSessionStore._prune"]
+/-- The newest `max(1, cap)` by mtime kept, the rest unlinked: `_prune` on the files it
+counts. Before #176 it counted every file. -/
 def prune {α : Type} (mtime : α → Nat) (cap : Nat) (files : List α) : List α :=
   (files.mergeSort (fun a b => mtime a ≥ mtime b)).take (max 1 cap)
 
 def pruned {α : Type} (mtime : α → Nat) (cap : Nat) (files : List α) : List α :=
   (files.mergeSort (fun a b => mtime a ≥ mtime b)).drop (max 1 cap)
 
-/-- DR-026.c14 and DR-056.c9: at most the cap's worth of sessions survive a prune, and every
-one kept is at least as recent as every one removed. Nothing but the mtime is consulted, so a
-closed session (its queue inside its file) goes the same way as any other. -/
-@[dr_claim "DR-026.c14" "DR-056.c9"]
+/-- At most the cap's worth survive `prune`, and every one kept is at least as recent as every
+one removed. -/
 theorem prune_keeps_most_recent {α : Type} (mtime : α → Nat) (cap : Nat) (files : List α) :
     (prune mtime cap files).length ≤ max 1 cap ∧
     (∀ f ∈ prune mtime cap files, ∀ g ∈ pruned mtime cap files, mtime f ≥ mtime g) ∧
@@ -1020,6 +1018,100 @@ theorem prune_keeps_most_recent {α : Type} (mtime : α → Nat) (cap : Nat) (fi
     simpa using this
   · simp only [prune, pruned, List.take_append_drop]
     exact (List.mergeSort_perm files _).mem_iff.symm
+
+def isHex (c : Char) : Bool := c.isDigit || ('a' ≤ c && c ≤ 'f')
+
+/-- `_is_session_name`: shaped like an id `new_session_id` makes, `YYYYMMDD-HHMMSS-` and six
+lowercase hex digits (`[0-9]{8}-[0-9]{6}-[0-9a-f]{6}`). -/
+@[py_mirror "logic.persistence._is_session_name"]
+def idShaped (n : String) : Bool :=
+  match n.toList with
+  | [y1, y2, y3, y4, m1, m2, d1, d2, '-', h1, h2, i1, i2, s1, s2, '-', x1, x2, x3, x4, x5, x6] =>
+    [y1, y2, y3, y4, m1, m2, d1, d2, h1, h2, i1, i2, s1, s2].all Char.isDigit &&
+      [x1, x2, x3, x4, x5, x6].all isHex
+  | _ => false
+
+/-- `FileSessionStore._prune` since #176: the files named like a session id are pruned as
+`prune` prunes, and every other file is kept. `name` is a file's name without `.json`. -/
+@[py_mirror "logic.persistence.FileSessionStore._prune"]
+def pruneSessions {α : Type} (name : α → String) (mtime : α → Nat) (cap : Nat) (files : List α) :
+    List α :=
+  prune mtime cap (files.filter (idShaped ∘ name)) ++ files.filter (fun f => !idShaped (name f))
+
+/-- `_prune` before #176, untagged: every file counted. -/
+def pruneBefore {α : Type} (mtime : α → Nat) (cap : Nat) (files : List α) : List α :=
+  prune mtime cap files
+
+/-- DR-026.c14 and DR-056.c9: at most the cap's worth of sessions survive a prune, and every
+one kept is at least as recent as every one removed. Nothing but the mtime is consulted among
+sessions, so a closed session (its queue inside its file) goes the same way as any other. -/
+@[dr_claim "DR-026.c14" "DR-056.c9"]
+theorem sessions_pruned_most_recent {α : Type} (name : α → String) (mtime : α → Nat) (cap : Nat)
+    (files : List α) :
+    let ss := files.filter (idShaped ∘ name)
+    (prune mtime cap ss).length ≤ max 1 cap ∧
+    (∀ f ∈ prune mtime cap ss, ∀ g ∈ pruned mtime cap ss, mtime f ≥ mtime g) ∧
+    (∀ f ∈ files, idShaped (name f) = true →
+      (f ∈ pruneSessions name mtime cap files ↔ f ∉ pruned mtime cap ss ∨ f ∈ prune mtime cap ss)) := by
+  intro ss
+  have ⟨h1, h2, h3⟩ := prune_keeps_most_recent mtime cap ss
+  refine ⟨h1, h2, fun f hf hid => ?_⟩
+  have hss : f ∈ ss := List.mem_filter.mpr ⟨hf, by simpa using hid⟩
+  constructor
+  · intro hk
+    rcases List.mem_append.mp hk with h | h
+    · exact Or.inr h
+    · simp [hid] at h
+  · intro h
+    rcases h with h | h
+    · rcases List.mem_append.mp ((h3 f).mp hss) with h' | h'
+      · exact List.mem_append_left _ h'
+      · exact absurd h' h
+    · exact List.mem_append_left _ h
+
+/-- DR-026.c18: "Pruning counts only files named as an AutoSE session id is named
+(`YYYYMMDD-HHMMSS-` and six hex digits), and leaves every other file in the directory, such as a
+copy saved under another name, where it is." Every file not named like an id is kept, and only
+files named like one are counted toward the cap or removed. -/
+@[dr_claim "DR-026.c18"]
+theorem prune_counts_only_session_names {α : Type} (name : α → String) (mtime : α → Nat)
+    (cap : Nat) (files : List α) :
+    (∀ f ∈ files, idShaped (name f) = false → f ∈ pruneSessions name mtime cap files) ∧
+    (∀ f ∈ files, f ∉ pruneSessions name mtime cap files → idShaped (name f) = true) ∧
+    ((pruneSessions name mtime cap files).filter (idShaped ∘ name)).length ≤ max 1 cap := by
+  refine ⟨fun f hf h => List.mem_append_right _ (List.mem_filter.mpr ⟨hf, by simp [h]⟩),
+    fun f hf hk => ?_, ?_⟩
+  · cases h : idShaped (name f)
+    · exact absurd (List.mem_append_right _ (List.mem_filter.mpr ⟨hf, by simp [h]⟩)) hk
+    · rfl
+  · have hp : (prune mtime cap (files.filter (idShaped ∘ name))).filter (idShaped ∘ name) =
+        prune mtime cap (files.filter (idShaped ∘ name)) := by
+      apply List.filter_eq_self.mpr
+      intro a ha
+      have := ((prune_keeps_most_recent mtime cap _).2.2 a).mpr (List.mem_append_left _ ha)
+      exact (List.mem_filter.mp this).2
+    have ho : (files.filter (fun f => !idShaped (name f))).filter (idShaped ∘ name) = [] := by
+      rw [List.filter_eq_nil_iff]; intro a ha; simp at ha ⊢; exact ha.2
+    simp only [pruneSessions, List.filter_append, hp, ho, List.append_nil]
+    exact (prune_keeps_most_recent mtime cap _).1
+
+/-- The #89 copy at a cap of 1: before #176 the copy, newer, took the session's place; now the
+session stays and the copy is left alone. Untagged. -/
+theorem copy_no_longer_takes_the_slot :
+    let fs : List (String × Nat) := [("20261208-101500-a1b2c3", 1), ("20261208-101500-a1b2c3 (copy)", 2)]
+    ("20261208-101500-a1b2c3", 1) ∈ pruneSessions (·.1) (·.2) 1 fs ∧
+    ("20261208-101500-a1b2c3 (copy)", 2) ∈ pruneSessions (·.1) (·.2) 1 fs := by
+  refine ⟨List.mem_append_left _ ?_, List.mem_append_right _ (by decide +kernel)⟩
+  have h := (prune_keeps_most_recent (α := String × Nat) (·.2) 1
+    ([("20261208-101500-a1b2c3", 1), ("20261208-101500-a1b2c3 (copy)", 2)].filter
+      (idShaped ∘ (·.1)))).2.2 ("20261208-101500-a1b2c3", 1)
+  have hf : [("20261208-101500-a1b2c3", 1), ("20261208-101500-a1b2c3 (copy)", 2)].filter
+      (idShaped ∘ (fun p : String × Nat => p.1)) = [("20261208-101500-a1b2c3", 1)] := by
+    decide +kernel
+  rw [hf] at h ⊢
+  rcases List.mem_append.mp (h.mp (by simp)) with h' | h'
+  · exact h'
+  · simp [pruned, List.drop] at h'
 
 /-! ### Restoring session memory (DR-026.c15); `-1` as no bound (DR-030.c1, #55) and `0` taken
 literally (DR-030.c15, #55) -/
