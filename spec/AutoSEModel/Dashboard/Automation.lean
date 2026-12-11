@@ -435,6 +435,17 @@ theorem unreadable_never_lost (s : Store) (w : Nat) :
     split <;> simp_all
   · simp [save, load, hn]
 
+/-- DR-047, amended for #33: "A kept copy is never replaced either." A save keeps every copy
+kept before it, in its place, and adds a new one only after them: the first is still the one
+named `automation.json.unreadable`. -/
+@[dr_claim "DR-047.c20"]
+theorem kept_copy_never_replaced (s : Store) (w : Nat) :
+    ∃ more, (save (load s) w).kept = s.kept ++ more ∧ more.length ≤ 1 := by
+  simp only [save, load]
+  split
+  · exact ⟨[_], rfl, by simp⟩
+  · exact ⟨[], by simp, by simp⟩
+
 /-- The #33 witness's input, after the fix: both copies are kept, the first under the name the
 DR gives it. -/
 theorem second_unreadable_kept_after :

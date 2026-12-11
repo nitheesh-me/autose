@@ -114,3 +114,11 @@ kind = "ux"
 scope = "model"
 reason = ""
 python = ["logic.inference.context_advice.window_choices"]
+
+[[claim]]
+id = "DR-035.c15"
+quote = "The window in use is offered even when it is below AutoSE's minimum, and is then noted as below it, since a run is refused at that size. \"AutoSE's minimum\" is never the note of a window below the minimum."
+kind = "ux"
+scope = "model"
+reason = ""
+python = ["logic.inference.context_advice.window_choices"]

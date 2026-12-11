@@ -242,6 +242,35 @@ theorem workflow_started_survives (ks : List Kind) :
   obtain ⟨h1, h2, h3⟩ := recordAll_invariant ks {} (by simp [timelineLimit]) (by simp)
   exact ⟨h1, h2, fun h => h3 (Or.inr h)⟩
 
+theorem dropOther_skips (pre post : List Kind) (x : Kind) (hpre : ∀ y ∈ pre, y = .workflowStarted)
+    (hx : x ≠ .workflowStarted) : dropOther (pre ++ x :: post) = pre ++ post := by
+  induction pre with
+  | nil =>
+    simp only [List.nil_append, dropOther]
+    have : (x == Kind.workflowStarted) = false := by simpa using hx
+    simp [this]
+  | cons y pre ih =>
+    have hy := hpre y List.mem_cons_self
+    subst hy
+    have hany : (pre ++ x :: post).any (· != Kind.workflowStarted) = true := by
+      simp only [List.any_eq_true, bne_iff_ne, ne_eq]
+      exact ⟨x, by simp, hx⟩
+    simp only [List.cons_append, dropOther, beq_self_eq_true, hany, Bool.and_self, ite_true]
+    rw [ih (fun z hz => hpre z (List.mem_cons_of_mem _ hz))]
+
+/-- DR-033, amended for #32: a full timeline drops its oldest entry that is neither the first
+nor `workflow_started` — the first entry and any `workflow_started` before that entry stay, in
+order, and the new event goes on the end. -/
+@[dr_claim "DR-033.c8"]
+theorem full_timeline_drops_oldest_other (st : LiveSt) (k : Kind) (h x : Kind)
+    (pre post : List Kind) (hfull : timelineLimit ≤ st.timeline.length)
+    (htl : st.timeline = h :: pre ++ x :: post) (hpre : ∀ y ∈ pre, y = .workflowStarted)
+    (hx : x ≠ .workflowStarted) (hk : streamed k = false) :
+    (record st k []).timeline = h :: pre ++ post ++ [k] := by
+  simp only [record_timeline, hk, Bool.false_eq_true, ↓reduceIte, ge_iff_le, hfull]
+  rw [htl]
+  simp only [List.cons_append, trim, dropOther_skips pre post x hpre hx]
+
 /-- The #32 witness's input, after the fix: `workflow_started` is still there at event 402. -/
 theorem workflow_started_kept_after :
     Kind.workflowStarted ∈ (recordAll {} (classifiedTurn 399)).timeline :=

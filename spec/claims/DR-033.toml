@@ -58,3 +58,11 @@ kind = "architecture"
 scope = "model"
 reason = ""
 python = ["logic.common.agent.BaseAgent._iterate"]
+
+[[claim]]
+id = "DR-033.c8"
+quote = "When the dashboard classifies the tier itself, `classification_started` and `classification_finished` come before it, so a full timeline drops its oldest entry that is neither the first nor `workflow_started`."
+kind = "bound"
+scope = "model"
+reason = ""
+python = ["gui.bridge._Live.record"]

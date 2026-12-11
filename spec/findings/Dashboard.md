@@ -33,6 +33,15 @@ session runs, now looks disabled and says why. Lean proves DR-031.c5
 
 ## Dashboard-3: `workflow_started` does not survive a full timeline
 
+**Fixed by nitheesh-me/autose#32.** A full timeline now drops its oldest entry that is neither the
+first nor `workflow_started` (the oldest after the first only if every one is `workflow_started`),
+so `workflow_started` survives wherever classification put it. DR-033 is amended to say so
+(DR-033.c8). Lean proves DR-033.c1 (`AutoSE.Dashboard.Live.workflow_started_survives`: at most
+400 entries, no delta, `workflow_started` kept once recorded) and DR-033.c8
+(`full_timeline_drops_oldest_other`); the old witness is now `workflow_started_dropped_before`,
+over `recordBefore`, and the same input is `workflow_started_kept_after`. The repro is now an
+ordinary regression test. The record below is as found.
+
 - **Claim:** DR-033.c1, "… up to 400 entries. When full, the oldest entry after the first is
   dropped, so `workflow_started` survives."
 - **Code:** `src/gui/bridge.py:445` (`_Live.record`: `del self.timeline[1]`). The first recorded
@@ -54,6 +63,16 @@ session runs, now looks disabled and says why. Lean proves DR-031.c5
   whose `event` is not `workflow_started`.
 
 ## Dashboard-5: a second unreadable automation file replaces the first kept copy
+
+**Fixed by nitheesh-me/autose#33.** `_save` keeps the first copy as `automation.json.unreadable`
+and a later one, while an earlier copy is still there, as `automation.json.unreadable.2`, `.3`, …:
+the first such name not taken. DR-047 is amended to say so (DR-047.c20). Lean proves DR-047.c15
+(`AutoSE.Dashboard.Automation.unreadable_never_lost`) and DR-047.c20
+(`kept_copy_never_replaced`), over a store whose kept copies are a list; the old witness is now
+`second_unreadable_overwrites_first_before`, over `saveBefore`, and the same input is
+`second_unreadable_kept_after`. The differential test `test_unreadable_saves` checks the mirror
+against the real store. The repro is now an ordinary regression test, extended to a third copy.
+The record below is as found.
 
 - **Claim:** DR-047.c15, "An unreadable file is reported in `problems` and kept as
   `automation.json.unreadable` rather than overwritten."
@@ -117,6 +136,11 @@ writer. Lean proves exactly one terminal line, last, for each of those endings
 
 ## Dashboard-8: a run stopped at the re-plan review is marked as stopped at Validate, #103
 
+**Fixed by nitheesh-me/autose#103.** `routeFromRecord` marks halted the stage of the route's last
+`stage` step, as `followups._last_stage` does, and `stationNote` says which pass it stopped in
+("stopped here · pass 2"). The repro is now an ordinary regression test, which also checks the
+notes. The record below is as found.
+
 Found in the dashboard while fixing #37 (#100), with Validate put back in craft as before DR-083.
 No Lean witness: the route is drawn in the browser.
 
@@ -134,6 +158,15 @@ No Lean witness: the route is drawn in the browser.
 - **Fix:** mark the stage of the route's last `stage` step, as `_last_stage` does.
 
 ## Dashboard-9: while a run works, the menu says nothing changed and nothing to undo, #104
+
+**Fixed by nitheesh-me/autose#104.** `runningEdits` (palette.js) counts the running run's edits as
+the Changes tab does, and the Changes tab now uses it. While a run that has written is going, the
+menu's Undo and Open the diff are unavailable "after this run" (the diff row's hint gives the
+edits so far), and the session bar's Changes button, still disabled until a run with changes has
+finished (the diff viewer shows finished runs), says "This run has made 1 edit so far; its diff
+opens here when it finishes". The repro is now an ordinary regression test;
+`test_the_changes_button_counts_the_running_run_s_edits` covers the button. The record below is as
+found.
 
 Found in the dashboard while fixing #37 (#100). No Lean witness: DR-060.c6 is out of scope
 (browser rendering).
@@ -181,6 +214,10 @@ Found in the dashboard while fixing #37 (#100). No Lean witness: DR-045.c15 is o
   Undo), or keep the message neutral and let each Adapter add its own line.
 
 ## Dashboard-11: the menu's count for a waiting re-plan does not say a command's files are left out, #106
+
+**Fixed by nitheesh-me/autose#106.** The row's hint is now "1 file already changed, not counting
+commands", like the card and the inbox. The repro is now an ordinary regression test. The record
+below is as found.
 
 Found in the dashboard while fixing #37 (#100), with Validate put back in craft. No Lean witness.
 

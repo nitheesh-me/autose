@@ -1,14 +1,14 @@
 {
   "summary": {
-    "claims": 677,
-    "in_scope": 567,
+    "claims": 680,
+    "in_scope": 570,
     "by_status": {
       "out-of-scope": 110,
-      "proved": 501,
-      "refuted": 43,
+      "proved": 507,
+      "refuted": 40,
       "unmodelled": 23
     },
-    "settled_pct": 95.9,
+    "settled_pct": 96.0,
     "modelled_modules": [
       "gui.automation",
       "gui.bridge",
@@ -78,9 +78,9 @@
     ],
     "functions_in_modelled_modules": 627,
     "functions_mirrored": 254,
-    "mirrors_diff_tested": 291,
+    "mirrors_diff_tested": 292,
     "mirrors_total": 479,
-    "lean_theorems": 539,
+    "lean_theorems": 542,
     "sorry_free": true
   },
   "by_dr": {
@@ -212,8 +212,7 @@
       "proved": 1
     },
     "DR-033": {
-      "refuted": 1,
-      "proved": 5,
+      "proved": 7,
       "out-of-scope": 1
     },
     "DR-034": {
@@ -221,8 +220,8 @@
       "out-of-scope": 1
     },
     "DR-035": {
-      "proved": 11,
-      "refuted": 3
+      "proved": 13,
+      "refuted": 2
     },
     "DR-036": {
       "out-of-scope": 1,
@@ -266,9 +265,8 @@
       "out-of-scope": 10
     },
     "DR-047": {
-      "proved": 15,
+      "proved": 17,
       "unmodelled": 1,
-      "refuted": 1,
       "out-of-scope": 2
     },
     "DR-048": {
@@ -4253,18 +4251,15 @@
       "id": "DR-033.c1",
       "dr": "DR-033",
       "kind": "bound",
-      "status": "refuted",
+      "status": "proved",
       "quote": "every event except the two streaming deltas (`agent_reasoning_delta`, `stage_output_delta`), up to 400 entries. When full, the oldest entry after the first is dropped, so `workflow_started` survives.",
       "python": [
         "gui.bridge._Live.record"
       ],
-      "proved_by": [],
-      "refuted_by": [
-        {
-          "decl": "AutoSE.Dashboard.Live.workflow_started_dropped",
-          "issue": 32
-        }
+      "proved_by": [
+        "AutoSE.Dashboard.Live.workflow_started_survives"
       ],
+      "refuted_by": [],
       "reason": ""
     },
     {
@@ -4355,6 +4350,21 @@
       ],
       "proved_by": [
         "AutoSE.Dashboard.Facts.round_usage_fields"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-033.c8",
+      "dr": "DR-033",
+      "kind": "bound",
+      "status": "proved",
+      "quote": "When the dashboard classifies the tier itself, `classification_started` and `classification_finished` come before it, so a full timeline drops its oldest entry that is neither the first nor `workflow_started`.",
+      "python": [
+        "gui.bridge._Live.record"
+      ],
+      "proved_by": [
+        "AutoSE.Dashboard.Live.full_timeline_drops_oldest_other"
       ],
       "refuted_by": [],
       "reason": ""
@@ -4749,18 +4759,30 @@
       "id": "DR-035.c14",
       "dr": "DR-035",
       "kind": "ux",
-      "status": "refuted",
+      "status": "proved",
       "quote": "each with a note about what it means here: the minimum, tight, room for every stage, or more room at a cost that depends on whether the model already spills to the CPU.",
       "python": [
         "logic.inference.context_advice.window_choices"
       ],
-      "proved_by": [],
-      "refuted_by": [
-        {
-          "decl": "AutoSE.Context.Advice.below_minimum_labelled_minimum",
-          "issue": 122
-        }
+      "proved_by": [
+        "AutoSE.Context.Advice.notes_say_what_the_window_means"
       ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-035.c15",
+      "dr": "DR-035",
+      "kind": "ux",
+      "status": "proved",
+      "quote": "The window in use is offered even when it is below AutoSE's minimum, and is then noted as below it, since a run is refused at that size. \"AutoSE's minimum\" is never the note of a window below the minimum.",
+      "python": [
+        "logic.inference.context_advice.window_choices"
+      ],
+      "proved_by": [
+        "AutoSE.Context.Advice.below_minimum_offered_and_noted"
+      ],
+      "refuted_by": [],
       "reason": ""
     },
     {
@@ -6339,19 +6361,17 @@
       "id": "DR-047.c15",
       "dr": "DR-047",
       "kind": "safety",
-      "status": "refuted",
+      "status": "proved",
       "quote": "An unreadable file is reported in `problems` and kept as `automation.json.unreadable` rather than overwritten.",
       "python": [
         "logic.automation.AutomationStore._mark_unreadable",
-        "logic.automation.AutomationStore._load"
+        "logic.automation.AutomationStore._load",
+        "logic.automation.AutomationStore._save"
       ],
-      "proved_by": [],
-      "refuted_by": [
-        {
-          "decl": "AutoSE.Dashboard.Automation.second_unreadable_overwrites_first",
-          "issue": 33
-        }
+      "proved_by": [
+        "AutoSE.Dashboard.Automation.unreadable_never_lost"
       ],
+      "refuted_by": [],
       "reason": ""
     },
     {
@@ -6410,6 +6430,21 @@
       "proved_by": [],
       "refuted_by": [],
       "reason": "Service installation and packaging, outside the logic model."
+    },
+    {
+      "id": "DR-047.c20",
+      "dr": "DR-047",
+      "kind": "safety",
+      "status": "proved",
+      "quote": "A kept copy is never replaced either. While an earlier copy is still there, a later one is kept as `automation.json.unreadable.2`, `.3`, and so on: the first such name not taken.",
+      "python": [
+        "logic.automation.AutomationStore._save"
+      ],
+      "proved_by": [
+        "AutoSE.Dashboard.Automation.kept_copy_never_replaced"
+      ],
+      "refuted_by": [],
+      "reason": ""
     },
     {
       "id": "DR-048.c1",
@@ -14845,7 +14880,7 @@
       "lean": [
         "AutoSE.Dashboard.Automation.save"
       ],
-      "status": "mirrored"
+      "status": "mirrored+diff-tested"
     },
     {
       "python": "logic.automation.CronCadence._day_matches",

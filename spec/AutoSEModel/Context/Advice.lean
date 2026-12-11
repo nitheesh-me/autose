@@ -705,4 +705,29 @@ theorem notes_say_what_the_window_means (i : MInfo) (mu : Nat) :
             · simp [h1, h2, h3, h4, hc]; omega
             · simp [h1, h2, h3, h4, hc]
 
+theorem mem_insertSorted (x : Nat) : ∀ l : List Nat, x ∈ insertSorted x l
+  | [] => by simp [insertSorted]
+  | y :: ys => by
+    unfold insertSorted
+    split
+    · exact List.mem_cons_self
+    · split
+      · rename_i h; subst h; exact List.mem_cons_self
+      · exact List.mem_cons_of_mem _ (mem_insertSorted x ys)
+
+/-- DR-035, amended for #122: the window in use is offered even below the minimum, noted as below
+it, and "AutoSE's minimum" is never the note of a window below the minimum. -/
+@[dr_claim "DR-035.c15"]
+theorem below_minimum_offered_and_noted (i : MInfo) (mu n : Nat) (hs : i.served = some n)
+    (hn : 0 < n) :
+    (∃ c ∈ windowChoices i mu, c.tokens = n ∧ c.current = true) ∧
+      ∀ c ∈ windowChoices i mu, c.tokens < mu → c.note = .belowMinimum ∧ c.note ≠ .minimum := by
+  refine ⟨?_, fun c hc hlt => ?_⟩
+  · obtain ⟨m, rfl⟩ : ∃ m, n = m + 1 := ⟨n - 1, by omega⟩
+    refine ⟨_, List.mem_map.mpr ⟨m + 1, ?_, rfl⟩, rfl, by simp [hs]⟩
+    simp only [hs]
+    exact mem_insertSorted _ _
+  · have := (notes_say_what_the_window_means i mu c hc).1.mpr hlt
+    exact ⟨this, by rw [this]; decide⟩
+
 end AutoSE.Context.Advice
