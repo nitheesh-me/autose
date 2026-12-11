@@ -211,6 +211,8 @@ def eval (j : Json) : Except String Json := do
     return toJson (reprStr (Retry.classifyOllama (← j.getObjValAs? Nat "code") (← getStrs j "hints")))
   | "classify_openai" =>
     return toJson (reprStr (Retry.classifyOpenAI (← j.getObjValAs? Nat "code") (← getStrs j "hints")))
+  | "classify_in_stream" =>
+    return toJson (reprStr (Retry.classifyInStream (← getStrs j "hints")))
   | "context_reserved_output" => Context.Json.evalFn "context_reserved_output" j
   | "context_message_budget" => Context.Json.evalFn "context_message_budget" j
   | "context_max_output" => Context.Json.evalFn "context_max_output" j

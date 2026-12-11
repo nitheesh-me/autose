@@ -170,7 +170,8 @@ theorem reasoning_scan_second (content reasoning : String) (j s r : Option Strin
 /-! ### DR-039: the Ollama client's parse errors -/
 
 /-- DR-039: a body naming an XML syntax error or a tool call is `MalformedToolCallError`, whatever
-the status; a context-length rejection that does not is `ProviderContextLengthError`; anything
+the status; a context-length rejection that does not is `ProviderContextLengthError` (unless it is
+a 413 marked as a rate limit, #43); anything
 else stays a plain `InferenceError` (a connection failure never reaches this text check: it is
 `InferenceTimeoutError`). -/
 @[dr_claim "DR-039.c1"]
@@ -180,9 +181,10 @@ theorem parse_error_recognised (code : Nat) (body : List String) :
     (Retry.contains body ["xml syntax error", "tool call", "parsing tool", "parse tool"] = false →
       code ∈ Retry.contextCodes →
       Retry.contains body ["context", "num_ctx", "too long", "exceed"] = true →
+      Retry.perMinute code body = false →
       Retry.classifyOllama code body = .contextOverflow) ∧
     Retry.classifyOllama 200 ["xml syntax error"] = .malformedToolCall := by
-  refine ⟨fun h => by simp [Retry.classifyOllama, h], fun h hc h' => by
-    simp [Retry.classifyOllama, h, hc, h'], by decide⟩
+  refine ⟨fun h => by simp [Retry.classifyOllama, h], fun h hc h' hr => by
+    simp [Retry.classifyOllama, h, hc, h', hr], by decide⟩
 
 end AutoSE.AgentLoop
