@@ -41,4 +41,12 @@ quote = "updating only the status value and, for the implementation stage, attac
 kind = "safety"
 scope = "model"
 reason = ""
-python = ["logic.requirements.require_same_ids"]
+python = ["logic.requirements.require_same_ids", "logic.requirements.keep_planned_text", "logic.workflows.staged.StagedWorkflow._adopt"]
+
+[[claim]]
+id = "DR-005.c6"
+quote = '''A downstream ledger that gives a requirement other text does not change it: the run keeps the text the plan wrote and takes only the stage's status and evidence. The difference is noted in that stage's feedback ("requirement text is fixed by the plan"); the stage is not refused over it.'''
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.requirements.keep_planned_text", "logic.workflows.staged.StagedWorkflow._adopt", "logic.workflows.staged._text_kept_feedback"]

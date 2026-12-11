@@ -3,7 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-08-29
 - **Decision owners:** AutoSE maintainers
-- **Scope:** Multi-stage (`craft` and `forge` tier) workflow handoff and completion criteria
+- **Scope:** Multi-stage (`craft` and `forge` tier) workflow handoff and completion criteria. **Amended 2026-12-12: a later stage cannot change what a requirement says (#6).**
 
 ## Context
 
@@ -22,6 +22,8 @@ Every downstream stage that touches those requirements (an implementation stage,
 The workflow's runner enforces fail-closed completion: a verification stage's "passed" verdict is **not accepted at face value**. The runner independently parses the verification stage's ledger and overrides a claimed pass into a loopback (with the specific unmet requirement IDs surfaced as feedback) if any requirement is missing, unverified, or marked failed. A structurally invalid ledger (bad IDs, wrong format) is itself treated as a stage failure, not silently ignored, and blocks that stage's output from becoming canonical state.
 
 **Amended (2026-12-12, #17 pair 17):** DR-017 tolerates presentation variance in the ledger (the separator, a status's capitalisation, prose after the last item); a structurally invalid ledger still fails the stage. "A formatting slip fails the stage" below means a structural one.
+
+**Amended (2026-12-12, #6):** A downstream ledger that gives a requirement other text does not change it: the run keeps the text the plan wrote and takes only the stage's status and evidence. The difference is noted in that stage's feedback ("requirement text is fixed by the plan"); the stage is not refused over it. A difference in whitespace alone is not other text. A plan that is run again, or rewritten at the person's request (DR-045), writes the text anew.
 
 **Amended (2026-12-12, #17 pair 18):** DR-072 lets Validate mark a requirement `Verified` from diff or command output AutoSE put in its input, as well as from a check it ran itself. The fail-closed rules above are unchanged: an unmet requirement still overrides a claimed pass.
 

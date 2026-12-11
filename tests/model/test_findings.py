@@ -22,7 +22,11 @@ from logic.errors import ProviderContextLengthError
 from logic.inference.ollama_chat import OllamaChatModel
 from logic.inference.types import CompletionResult, Usage
 from logic.persistence import FileSessionStore
-from logic.requirements import Requirement, RequirementsFormatError, require_same_ids
+from logic.requirements import (
+    Requirement,
+    keep_planned_text,
+    require_same_ids,
+)
 from logic.tiers import CRAFT
 from logic.workflows import WorkflowRequest
 from logic.workflows.staged import StagedWorkflow
@@ -89,14 +93,16 @@ def test_explicit_fail_keeps_its_reason_in_the_recheck(tmp_path):
     assert "returns None on empty input" in str(model.requests[-1]["messages"])
 
 
-@finding("#6")
 def test_downstream_cannot_rewrite_a_requirement():
-    """DR-005.c5 — `AutoSE.description_rewrite_accepted`."""
-    with pytest.raises(RequirementsFormatError):
-        require_same_ids(
-            [Requirement("R1", "divide() raises ValueError on zero", "Not Started")],
-            [Requirement("R1", "documented that divide() may fail", "Implemented")],
-        )
+    """DR-005.c5, fixed by nitheesh-me/autose#6 — `AutoSE.Pipeline.Ledger.downstream_updates_status_only`.
+
+    The IDs still match, so the ledger is not refused; the plan's text is what is kept."""
+    planned = [Requirement("R1", "divide() raises ValueError on zero", "Not Started")]
+    executed = [Requirement("R1", "documented that divide() may fail", "Implemented")]
+    require_same_ids(planned, executed)
+    kept, changed = keep_planned_text(planned, executed)
+    assert kept == [Requirement("R1", "divide() raises ValueError on zero", "Implemented")]
+    assert changed == ["R1"]
 
 
 def test_overlapping_old_str_is_ambiguous(tmp_path):

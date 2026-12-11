@@ -57,10 +57,12 @@ from ..limits import (
 )
 from ..prompt_overrides import resolve_prompt
 from ..requirements import (
+    REQUIREMENT_TEXT_FIXED,
     Requirement,
     RequirementsFormatError,
     as_payload,
     format_requirements,
+    keep_planned_text,
     parse_requirements,
     require_same_ids,
     strip_requirements_section,
@@ -1147,14 +1149,23 @@ class StagedWorkflow:
         it (DR-005). *rescope* lets the requirement IDs change: only for a plan
         the reviewing person wrote or asked to have rewritten (DR-045) — a
         model may not drop or invent requirements on its own.
+
+        A stage after Plan updates only each requirement's status and
+        evidence: if it gives one other text, the plan's text is kept and the
+        difference is noted in the stage's feedback, not refused (#6).
         """
         requirements: list[Requirement] | None = None
+        text_kept: list[str] = []
         if stage.owns_ledger:
             requirements = parse_requirements(
                 content, allowed_statuses=stage.allowed_statuses
             )
             if memory.requirements and not rescope:
                 require_same_ids(list(memory.requirements), requirements)
+                if stage.name != PLAN:
+                    requirements, text_kept = keep_planned_text(
+                        memory.requirements, requirements
+                    )
 
         if stage.artifact:
             # The ledger is stripped from the stored artifact: RequestMemory
@@ -1162,6 +1173,7 @@ class StagedWorkflow:
             memory.put(stage.artifact, strip_requirements_section(content).strip())
         if requirements is not None:
             memory.requirements = tuple(requirements)
+        memory.requirement_text_kept = tuple(text_kept)
 
     # -- prompting ------------------------------------------------------------
 
@@ -1523,6 +1535,13 @@ def _track_commands(agent: StageAgent, memory: RequestMemory) -> None:
 _FINISHED = re.compile(r"(?:^|\n)Exit code: -?\d+$")
 
 
+def _text_kept_feedback(ids: Sequence[str]) -> str:
+    """The stage's feedback when its ledger gave requirements other text (#6)."""
+    if not ids:
+        return ""
+    return f"{REQUIREMENT_TEXT_FIXED}: kept the planned text of {', '.join(ids)}"
+
+
 def _revision_feedback(revision: str, memory: RequestMemory, executed: bool) -> str:
     """What Plan is told when the reviewer sends the plan back (DR-045).
 
@@ -1665,6 +1684,7 @@ class _Emitter:
             content=memory.get(stage.artifact) if stage.artifact else "",
             requirements=list(as_payload(memory.requirements)),
             tokens=result.usage.total_tokens,
+            feedback=_text_kept_feedback(memory.requirement_text_kept),
         )
 
     def verdict(

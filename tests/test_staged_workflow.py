@@ -1853,3 +1853,62 @@ def test_whose_stop_it_is_is_decided_once():
 
     both = _StageStop(parent, lambda: True)
     assert both.requested and both.cause == "" and both.reason == "ctrl-c"
+
+
+# -- #6: the plan's requirement text is the run's ------------------------------------
+
+
+def _rewritten_execute() -> str:
+    return (
+        "Did the work.\n\n## REQUIREMENTS STATUS\n"
+        "- R1 [Implemented] — documented that it may fail — Evidence: src/R1.py\n"
+        "- R2 [Implemented] — Requirement R2 — Evidence: src/R2.py"
+    )
+
+
+def test_execute_cannot_rewrite_what_a_requirement_says(tmp_path):
+    """DR-005.c5 (#6): Execute's status and evidence are adopted, its text is not; the
+    difference is noted in its feedback, and the stage is not refused over it."""
+    events = RecordingEventSink()
+    request = _request(tmp_path, [plan("R1", "R2"), _rewritten_execute()], events=events)
+    outcome = CraftWorkflow().run(request)
+    assert outcome.succeeded
+    assert [(r["id"], r["description"], r["status"], r["evidence"])
+            for r in outcome.requirements] == [
+        ("R1", "Requirement R1", "Implemented", "src/R1.py"),
+        ("R2", "Requirement R2", "Implemented", "src/R2.py"),
+    ]
+    assert not events.of_type("stage_retry")
+    finished = {e.data["stage"]: e.data for e in events.of_type("stage_finished")}
+    assert finished["plan"]["feedback"] == ""
+    assert finished["execute"]["feedback"] == (
+        "requirement text is fixed by the plan: kept the planned text of R1"
+    )
+    assert [r["description"] for r in finished["execute"]["requirements"]] == [
+        "Requirement R1", "Requirement R2"]
+
+
+def test_validate_checks_the_planned_text_not_executes(tmp_path):
+    """#6: what Validate is asked to check is the plan's promise."""
+    model = ScriptedChatModel([_answer(t) for t in (
+        plan("R1", "R2"), _rewritten_execute(), validate("R1", "R2"))])
+    request = WorkflowRequest(
+        prompt="add a retry helper", workspace=Workspace.at(tmp_path), model=model,
+        events=RecordingEventSink(), approval_gate=RecordingApprovalGate(default=True))
+    outcome = _validating().run(request)
+    assert outcome.succeeded
+    validate_prompt = str(model.requests[-1]["messages"])
+    assert "R1 [Implemented] — Requirement R1" in validate_prompt
+    assert "documented that it may fail" not in validate_prompt
+
+
+def test_a_plan_run_again_may_reword_its_own_requirements(tmp_path):
+    """The text is the plan's: Plan, sent back to, writes it anew (only later stages are held)."""
+    reworded = plan("R1").replace("Requirement R1", "Requirement R1, reworded")
+    request = _request(tmp_path, [
+        plan("R1"), execute("R1"),
+        validate("R1", status="Failed", verdict="VERDICT: FAIL plan — the plan missed a case"),
+        reworded, execute("R1"), validate("R1")])
+    outcome = _validating().run(request)
+    assert outcome.succeeded
+    assert outcome.requirements[0]["description"] == "Requirement R1, reworded"

@@ -598,6 +598,8 @@ function handleEvent(id, frame) {
         });
       }
       pushActivity(run, { icon: "☰", html: `${escapeHtml(data.title || frame.message || humanize(String(data.stage)))} done` });
+      // The stage gave a requirement other text; the plan's is kept (#6).
+      if (data.feedback) pushActivity(run, { icon: "△", html: escapeHtml(String(data.feedback)) });
       break;
     case "validation_verdict":
       run.verdict = data;
