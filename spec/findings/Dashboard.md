@@ -318,7 +318,9 @@ witness: the key's source label is not modelled.
   its terminal. The repro is kept as a regression test.
 
 Seen while taking the screenshots for #168; run on `verified-se` in the dashboard. No Lean
-witness: neither the trace recorder nor the Steps tab is modelled.
+witness: the Lean model lists the events the recorder handles (`AutoSE.Session.Steps.handledEvents`,
+which now has `process_started`) but not what a tool step stores, and the Steps tab is not
+modelled.
 
 - **Claim** DR-062: "A step that went to the background says so and links to its terminal."
   DR-055: "A stored trace is shaped like a watched run, so the Steps, Usage and Checks tabs draw

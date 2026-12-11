@@ -695,7 +695,8 @@ def test_fact_trace_events():
     handled = set(recorder._handlers) | set(trace_module._NOTE_FIELDS)
     lean = {"workflow_started", "stage_started", "stage_finished", "tool_called", "tool_completed",
             "approval_requested", "approval_resolved", "round_usage", "validation_verdict",
-            "loopback", "agent_cancelled", "classification_finished", "stage_retry",
+            "loopback", "agent_cancelled", "process_started", "classification_finished",
+            "stage_retry",
             "agent_nudged", "tool_call_repeated", "tool_call_malformed", "agent_stalled",
             "agent_context_thrashing", "agent_round_cap_reached", "stop_requested",
             "context_truncated_by_runtime"}
