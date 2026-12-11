@@ -253,3 +253,16 @@ def test_stream_false_on_vllm_sends_one_plain_request(monkeypatch):
 def test_stream_false_sends_one_non_streaming_request(monkeypatch, provider):
     """CODE.stream-false — `AutoSE.Providers.StreamSetting.ollama_ignores_stream_false`."""
     assert _stream_flags(monkeypatch, provider) in ([None], [False])
+
+
+@providers_finding(109)
+@pytest.mark.parametrize("key", ["sk-test-000​", "sk-test-000⁠", "sk-тest-000"])
+def test_a_key_that_cannot_be_a_header_is_refused(key):
+    """CODE.key-header — `AutoSE.Providers.Credentials.key_that_cannot_be_a_header_accepted`.
+
+    A zero-width space, a word joiner or a Cyrillic letter is neither whitespace nor a control
+    character, so DR-036.c2 does not rule it out, but `http.client` cannot encode it in a
+    header: every request with the key raises `UnicodeEncodeError`.
+    """
+    with pytest.raises(ConfigurationError):
+        validate_api_key(key)
