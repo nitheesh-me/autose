@@ -95,6 +95,11 @@ def _clip_at_word(text: str, width: int) -> str:
 #: the message, so a message it cut is always cut again here, at a word.
 _REASON_ROW_MAX = 200
 
+#: What an ``agent_nudged`` line starts with, by the nudge's ``cause`` (#79).
+#: The stall has its own line just above, and "asked to make the changes"
+#: says it all; an unknown cause gets no words put in its mouth.
+_NUDGE_CAUSES = {"quiet": "model went quiet — ", "stalled": "stalled — "}
+
 
 #: How much type-ahead is carried into the next prompt. A bound, not a limit
 #: anyone will meet: past this the user is not typing a request into the dark.
@@ -146,6 +151,10 @@ class ActivityIndicator:
         self._spinner = Spinner("dots", style=THEME.accent)
         self._turn_started = 0.0
         self._state = "thinking"
+        #: The running stage's label ("Implementing"), kept apart from the
+        #: status word, which a tool or a thought changes: a stage's own text
+        #: is labelled with it, and the status goes back to it (#117).
+        self._stage_label = ""
         self._detail = ""
         self._thought = ""
         self._thought_label = "thinking"
@@ -191,6 +200,7 @@ class ActivityIndicator:
         self._detail = ""
         self._segments = []
         self._stages = ()
+        self._stage_label = ""
         self.staged = False
         self._show(label)
 
@@ -325,7 +335,8 @@ class ActivityIndicator:
                 position=position,
             )
         )
-        self._state = event.message or stage
+        self._stage_label = event.message or stage
+        self._state = self._stage_label
         self._detail = ""
         self._refresh()
 
@@ -333,13 +344,17 @@ class ActivityIndicator:
         # A stage's own prose, so a long stage shows progress without the
         # transcript filling with a draft that is about to be replaced by its
         # parsed artifact.
-        self._append_thought(event.message, label=f"{self._state} — draft")
+        # Labelled with the stage, not the status word: after a tool that
+        # says "thinking", and this is answer text, not thinking (#117).
+        label = self._stage_label or self._state
+        self._append_thought(event.message, label=f"{label} — draft")
 
     def _on_stage_finished(self, event: Event) -> None:
         self._flush_thought()
         requirements = event.data.get("requirements") or []
         if requirements:
             self._print_above(requirements_table(requirements))
+        self._stage_label = ""
         self._state = "thinking"
         self._refresh()
 
@@ -397,7 +412,7 @@ class ActivityIndicator:
             detail += " (truncated)"
         line.append(detail, style=THEME.muted)
         self._print_above(line)
-        self._state = "thinking"
+        self._state = self._stage_label or "thinking"
         self._detail = ""
         self._refresh()
 
@@ -424,9 +439,6 @@ class ActivityIndicator:
         # asked again. Text it had already streamed cannot be taken back, so
         # say under it that it was discarded; otherwise the retried answer
         # reads as the rest of the same reply.
-        if self._line_open:
-            # End the cut-off line first, so nothing is printed onto it.
-            self._print_above(Text(""))
         self._flush_thought()
         attempt = f"({event.data.get('attempt', 1)}/{_MALFORMED_RETRIES})"
         said = (
@@ -532,16 +544,18 @@ class ActivityIndicator:
         )
 
     def _on_agent_nudged(self, event: Event) -> None:
-        # DR-019: the model went quiet rather than answering; without this,
-        # the nudge (and its bounded retry) is invisible and looks like a hang.
-        self._print_above(
-            Text(
-                f"  {THEME.warn_glyph} model went quiet — {event.message} "
-                f"(attempt {event.data.get('attempt')})",
-                style=THEME.warning,
-            )
+        # DR-019: the model was asked again rather than the stage restarted;
+        # without this, the nudge (and its bounded retry) is invisible and
+        # looks like a hang. Only a silent turn "went quiet" (#79): the answer
+        # asked for after a stall follows the stall line, and an Execute that
+        # changed nothing did answer. The answer after a stall has no attempt.
+        cause = _NUDGE_CAUSES.get(str(event.data.get("cause", "")), "")
+        attempt = event.data.get("attempt")
+        said = f"{cause}{event.message}" + (
+            f" (attempt {attempt})" if attempt is not None else ""
         )
-        self._state = "thinking"
+        self._print_above(Text(f"  {THEME.warn_glyph} {said}", style=THEME.warning))
+        self._state = self._stage_label or "thinking"
         self._refresh()
 
     # -- keys ---------------------------------------------------------------
@@ -689,13 +703,24 @@ class ActivityIndicator:
         """
         self._print_above(Text(f"  {message}", style=style or THEME.muted))
 
+    def end_row(self) -> None:
+        """End the streamed answer's last row, as the app's own lines begin.
+
+        A newline, as the app has always printed there (a blank row when the
+        text ended with one), and the indicator knows the row is ended, so a
+        line it prints next does not end it again (#116).
+        """
+        self._console.print()
+        self._line_open = False
+
     def _print_above(self, renderable) -> None:
         """Emit a permanent line without disturbing the live status."""
-        if self._live is not None:
-            self._live.console.print(renderable)
-        else:
-            self._console.print(renderable)
-        # Whatever the streamed text left open, this line has ended it.
+        console = self._live.console if self._live is not None else self._console
+        if self._line_open:
+            # Streamed text left its row open: end it, or the line is printed
+            # onto it, after the text (#116).
+            console.print()
+        console.print(renderable)
         self._line_open = False
 
     def _resume(self, label: str) -> None:

@@ -245,7 +245,7 @@ class App:
             )
         except KeyboardInterrupt:
             self._end_activity()
-            self.console.print()
+            self.activity.end_row()
             self.console.print(
                 Text(abort_note(len(self.session.history) > recorded), style=THEME.warning)
             )
@@ -298,7 +298,9 @@ class App:
                 self.console.print()
                 self.console.print(answer_markdown(turn.answer))
         else:
-            self.console.print()
+            # Ends the streamed text's last row, through the indicator, which
+            # otherwise ends it again before the next line it prints (#116).
+            self.activity.end_row()
             if turn.succeeded and turn.answer and self.activity.ends_on_discarded:
                 # A reply was discarded and the run then ended on an earlier
                 # reply's text, with nothing streamed since: what is directly
