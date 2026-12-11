@@ -4,8 +4,8 @@
     "in_scope": 573,
     "by_status": {
       "out-of-scope": 110,
-      "proved": 523,
-      "refuted": 27,
+      "proved": 524,
+      "refuted": 26,
       "unmodelled": 23
     },
     "settled_pct": 96.0,
@@ -78,9 +78,9 @@
     ],
     "functions_in_modelled_modules": 627,
     "functions_mirrored": 255,
-    "mirrors_diff_tested": 301,
+    "mirrors_diff_tested": 302,
     "mirrors_total": 484,
-    "lean_theorems": 546,
+    "lean_theorems": 547,
     "sorry_free": true
   },
   "by_dr": {
@@ -122,8 +122,8 @@
       "refuted": 2
     },
     "DR-009": {
-      "proved": 3,
-      "refuted": 3
+      "proved": 4,
+      "refuted": 2
     },
     "DR-010": {
       "proved": 2
@@ -421,7 +421,7 @@
       "proved_by": [],
       "refuted_by": [
         {
-          "decl": "AutoSE.Staged.over_budget_completes",
+          "decl": "AutoSE.Staged.overrun_stopped_late",
           "issue": 4
         }
       ],
@@ -1269,7 +1269,7 @@
       "proved_by": [],
       "refuted_by": [
         {
-          "decl": "AutoSE.Staged.over_budget_completes",
+          "decl": "AutoSE.Staged.overrun_stopped_late",
           "issue": 4
         }
       ],
@@ -1279,20 +1279,17 @@
       "id": "DR-009.c4",
       "dr": "DR-009",
       "kind": "safety",
-      "status": "refuted",
+      "status": "proved",
       "quote": "Exhausting either bound is treated as a distinct, typed failure outcome (not an ordinary exception), and the runner does not present a task as completed/successful when either bound is hit",
       "python": [
         "logic.errors.WorkflowBoundExhausted",
         "logic.workflows.base.WorkflowOutcome.succeeded",
         "logic.workflows.staged.StagedWorkflow.stream"
       ],
-      "proved_by": [],
-      "refuted_by": [
-        {
-          "decl": "AutoSE.Staged.over_budget_completes",
-          "issue": 4
-        }
+      "proved_by": [
+        "AutoSE.Staged.completed_within_bounds"
       ],
+      "refuted_by": [],
       "reason": ""
     },
     {
@@ -14402,7 +14399,7 @@
     },
     {
       "python": "logic.workflows.staged.StagedWorkflow.stream",
-      "status": "mirrored",
+      "status": "mirrored+diff-tested",
       "lean": [
         "AutoSE.Pipeline.Runner.runR",
         "AutoSE.Staged.run"

@@ -685,6 +685,64 @@ def test_the_loopback_cap_stops_the_workflow_and_is_not_a_success(tmp_path):
     assert "NOT complete" in outcome.answer
 
 
+def _timed(tmp_path, script, durations, budget):
+    """A run whose stages take *durations* seconds on a fake clock, one model call each."""
+    now = [0.0]
+    replies = list(zip(script, durations, strict=True))
+
+    class Timed(ScriptedChatModel):
+        def _next(self, messages, tools, max_output_tokens, reasoning_effort=None):
+            self.requests.append({})
+            text, duration = replies.pop(0)
+            now[0] += duration
+            return _answer(text)
+
+    request = WorkflowRequest(prompt="add a retry helper", workspace=Workspace.at(tmp_path),
+                              model=Timed([]), events=RecordingEventSink(),
+                              approval_gate=RecordingApprovalGate(default=True))
+    workflow = StagedWorkflow(CRAFT, (PLAN, EXECUTE, VALIDATE),
+                              bounds=WorkflowBounds(time_budget_seconds=budget),
+                              clock=lambda: now[0])
+    return workflow.run(request)
+
+
+def test_a_last_stage_that_overruns_the_budget_does_not_complete(tmp_path):
+    """#4 (DR-009.c4): a 600 s budget, and a Validate that takes 3600 s and passes. The run
+    used to end `completed` at 3620 s; it ends `time_budget_exhausted` when Validate returns."""
+    outcome = _timed(tmp_path, [plan("R1"), execute("R1"), validate("R1")], [10, 10, 3600], 600.0)
+    assert not outcome.succeeded
+    assert outcome.stop_reason == "time_budget_exhausted"
+    assert "ran out during the validate stage" in outcome.answer
+
+
+def test_the_same_run_within_the_budget_completes(tmp_path):
+    """#4, unchanged: the same stages within the budget complete."""
+    outcome = _timed(tmp_path, [plan("R1"), execute("R1"), validate("R1")], [10, 10, 500], 600.0)
+    assert outcome.stop_reason == "completed"
+
+
+def test_a_last_stage_that_overruns_with_craft_s_shipped_stages_does_not_complete(tmp_path):
+    """#4 with craft's shipped stages since DR-083 (Plan, Execute): Execute is the last stage, and
+    one that overruns no longer ends `completed`."""
+    now = [0.0]
+    replies = [(plan("R1"), 10), (execute("R1"), 3600)]
+
+    class Timed(ScriptedChatModel):
+        def _next(self, messages, tools, max_output_tokens, reasoning_effort=None):
+            self.requests.append({})
+            text, duration = replies.pop(0)
+            now[0] += duration
+            return _answer(text)
+
+    request = WorkflowRequest(prompt="add a retry helper", workspace=Workspace.at(tmp_path),
+                              model=Timed([]), events=RecordingEventSink(),
+                              approval_gate=RecordingApprovalGate(default=True))
+    outcome = StagedWorkflow(CRAFT, (PLAN, EXECUTE),
+                             bounds=WorkflowBounds(time_budget_seconds=600.0),
+                             clock=lambda: now[0]).run(request)
+    assert outcome.stop_reason == "time_budget_exhausted"
+
+
 def test_the_time_budget_stops_the_workflow_and_is_not_a_success(tmp_path):
     ticks = itertools.count(0, 1000)  # every check advances 1000 seconds
     request = _request(tmp_path, [plan("R1"), execute("R1"), validate("R1")])
