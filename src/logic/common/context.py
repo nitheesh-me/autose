@@ -133,9 +133,9 @@ _OMISSION_NOTICE = (
     "configured context window. The canonical stage inputs below remain "
     "authoritative.]"
 )
-#: The notice when every session-history exchange was kept and only rounds of
-#: this call were dropped (#81): saying session context was omitted would be
-#: false, with the history right there.
+#: The notice when there was session history, every exchange of it was kept,
+#: and only rounds of this call were dropped (#81): saying session context was
+#: omitted would be false, with the history right there.
 _ROUNDS_OMISSION_NOTICE = (
     "[Earlier tool exploration in this request was omitted to fit the "
     "configured context window. The canonical stage inputs below remain "
@@ -484,9 +484,8 @@ class ContextBudget:
         def noticed(kept: list[tuple[int, list[dict]]]) -> dict:
             """The request with the notice that says what was left out."""
             kept_history = sum(1 for place, _ in kept if place == 0)
-            notice = (
-                _OMISSION_NOTICE if kept_history < history_count else _ROUNDS_OMISSION_NOTICE
-            )
+            all_history_kept = bool(history_count) and kept_history == history_count
+            notice = _ROUNDS_OMISSION_NOTICE if all_history_kept else _OMISSION_NOTICE
             return _prepend_notice(request, notice)
 
         def assemble(kept: list[tuple[int, list[dict]]], anchor: dict) -> list[dict]:

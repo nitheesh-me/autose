@@ -475,6 +475,14 @@ def test_history_fills_newest_first_and_stops_at_the_first_that_does_not_fit():
     assert kept[-2:] == ["", "small result"]
 
 
+def test_without_session_history_the_notice_is_unchanged():
+    """No history in front of the request (a first turn): dropping rounds keeps the old notice."""
+    messages = [m for i, m in enumerate(_follow_up()) if i not in (1, 2)]
+    kept = _contents(_budget(4000).prepare(messages, request_index=1).messages)
+    assert kept[1].startswith("[Earlier session context and tool exploration were omitted")
+    assert kept[2:] == ["", "small result"]
+
+
 def test_a_fit_with_a_gap_does_not_seed_the_window_cache():
     """The cache means "start where the last cut started", which only describes one unbroken
     run; after history filled in front of a gap, the next fit works the cut out again and
