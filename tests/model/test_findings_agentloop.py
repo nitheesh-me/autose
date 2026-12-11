@@ -202,7 +202,7 @@ def test_failed_compression_is_logged():
 
 def test_interrupted_compression_is_not_silent():
     """DR-004.c4, fixed by nitheesh-me/autose#129 —
-    `AutoSE.AgentLoop.interrupted_compression_keeps_exchange`.
+    `AutoSE.AgentLoop.interrupted_compression_logged`.
 
     The second ctrl-c raises `KeyboardInterrupt` inside the summary request. The oldest
     exchange must either still be held or be counted (and logged) as dropped.

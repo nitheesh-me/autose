@@ -1,10 +1,10 @@
 {
   "summary": {
-    "claims": 661,
-    "in_scope": 556,
+    "claims": 662,
+    "in_scope": 557,
     "by_status": {
       "out-of-scope": 105,
-      "proved": 476,
+      "proved": 477,
       "refuted": 59,
       "unmodelled": 21
     },
@@ -76,11 +76,11 @@
       "tui.headless",
       "tui.interrupt"
     ],
-    "functions_in_modelled_modules": 617,
-    "functions_mirrored": 245,
-    "mirrors_diff_tested": 267,
-    "mirrors_total": 451,
-    "lean_theorems": 529,
+    "functions_in_modelled_modules": 618,
+    "functions_mirrored": 246,
+    "mirrors_diff_tested": 268,
+    "mirrors_total": 452,
+    "lean_theorems": 530,
     "sorry_free": true
   },
   "by_dr": {
@@ -180,7 +180,7 @@
       "unmodelled": 1
     },
     "DR-024": {
-      "proved": 15,
+      "proved": 16,
       "refuted": 1
     },
     "DR-025": {
@@ -759,7 +759,7 @@
       ],
       "proved_by": [
         "AutoSE.AgentLoop.failed_compression_logged",
-        "AutoSE.AgentLoop.interrupted_compression_keeps_exchange"
+        "AutoSE.AgentLoop.interrupted_compression_logged"
       ],
       "refuted_by": [],
       "reason": ""
@@ -2870,6 +2870,23 @@
         "AutoSE.Session.Journal.undo_fallback_says_why_each_file_stays",
         "AutoSE.Session.Journal.undo_passes_over_only_what_never_can_be_undone",
         "AutoSE.Session.Journal.undo_puts_back_what_it_could"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-024.c17",
+      "dr": "DR-024",
+      "kind": "safety",
+      "status": "proved",
+      "quote": "A second ctrl-c can also land after the run is recorded, in the history summary that recording it asks for (DR-004). The turn is then kept, with its changes, and the TUI says that `/undo` can revert it rather than that the turn was not recorded.",
+      "python": [
+        "logic.session.Session._record",
+        "tui.app.abort_note",
+        "tui.app.App._turn"
+      ],
+      "proved_by": [
+        "AutoSE.Outcome.abort_note_says_whether_kept"
       ],
       "refuted_by": [],
       "reason": ""
@@ -14268,6 +14285,13 @@
       "lean": []
     },
     {
+      "python": "tui.app.abort_note",
+      "status": "mirrored+diff-tested",
+      "lean": [
+        "AutoSE.Outcome.abortNote"
+      ]
+    },
+    {
       "python": "tui.app.print_sessions",
       "status": "untouched",
       "lean": []
@@ -15570,6 +15594,7 @@
       "python": "logic.session.Session._record",
       "lean": [
         "AutoSE.AgentLoop.promote",
+        "AutoSE.AgentLoop.promoteInterrupted",
         "AutoSE.Session.Store.finishTurn"
       ],
       "status": "mirrored+diff-tested"

@@ -330,14 +330,16 @@ Found while reviewing #112. Lean: `AutoSE.AgentLoop.malformed_in_last_round_not_
 
 ## AgentLoop-17: ctrl-c during the history summary loses the oldest exchange silently, #129
 
-**Fixed by nitheesh-me/autose#129.** `SessionMemory.record` takes the oldest exchange off only once
-`_absorb` returns, so an interrupted summary request leaves it held (one over the verbatim bound
-until the next `record` re-bounds). `Session._record` reports any drop and calls `persist()` in a
-`finally`, and the terminal says "this turn was kept" when the abort came after the turn was
-recorded. Lean proves that whenever the interrupt escapes, every exchange is still held and
-nothing is counted (`AutoSE.AgentLoop.interrupted_compression_keeps_exchange`; differential test
-`test_session_record_interrupted`). The old witness is kept, untagged, as
-`interrupted_compression_uncounted` over `recordInterruptedBefore`. The record below is as filed.
+**Fixed by nitheesh-me/autose#129.** `_absorb` counts a summary request ended by
+`KeyboardInterrupt` as a failed summary (the exchange is dropped, both counters go up, the error
+is "interrupted") and lets the interrupt go on; `Session._record` reports the drop
+(`history_dropped`) and calls `persist()` in a `finally`, and the terminal says "this turn was
+kept" when the abort came after the turn was recorded (DR-024, amended). Lean proves DR-004.c4 on
+this path (`AutoSE.AgentLoop.interrupted_compression_logged`, over `promoteInterrupted`;
+differential tests `test_session_record_interrupted` and `test_record_interrupted_in_the_summary`)
+and DR-024.c17 (`AutoSE.Outcome.abort_note_says_whether_kept`). The old witness is kept, untagged,
+as `interrupted_compression_uncounted` over `recordInterruptedBefore`. The record below is as
+filed.
 
 Found while reviewing #127 (its follow-up). Lean: `AutoSE.AgentLoop.interrupted_compression_uncounted`
 (model: `recordInterrupted`, differential `test_session_record_interrupted`).

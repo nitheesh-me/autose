@@ -431,6 +431,45 @@ def test_session_record_interrupted(model, exchanges, max_verbatim, max_summary,
     assert lean["interrupted"] == escaped
 
 
+@mirrors("logic.session.Session._record")
+@SETTINGS
+@given(exchanges=st.lists(st.tuples(st.sampled_from(["p", "q"]), st.sampled_from(["a", ""])),
+                          max_size=5),
+       max_verbatim=st.none() | st.integers(-2, 3), max_summary=st.none() | st.integers(-2, 3),
+       compress=st.booleans(), succeeded=st.booleans())
+def test_record_interrupted_in_the_summary(model, exchanges, max_verbatim, max_summary, compress,
+                                           succeeded):
+    """#129: `Session._record` when the summary request is interrupted, against
+    `AutoSE.AgentLoop.promoteInterrupted`: what it emits, whether it saves, and the memory left."""
+    def interrupted(_summary, _exchange):
+        raise KeyboardInterrupt
+
+    memory = SessionMemory(max_verbatim=max_verbatim, max_summary_chars=max_summary,
+                           compress=interrupted if compress else None)
+    memory.restore("", exchanges)
+    held, dropped = [[e.prompt, e.answer] for e in memory.exchanges], memory.dropped
+    saves = []
+    sink = RecordingEventSink()
+    stub = types.SimpleNamespace(
+        _turns=[], _usage=Usage(), persist=lambda: saves.append(1), _memory=memory,
+        _emit=lambda kind, message="", **data: sink.emit(Event(kind, message, data)),
+    )
+    escaped = False
+    try:
+        Session._record(stub, Turn(prompt="n", answer="x", tier="spark",  # type: ignore[arg-type]
+                                   stop_reason="completed" if succeeded else "cancelled"))
+    except KeyboardInterrupt:
+        escaped = True
+    lean = model("agentloop_promote_interrupted", exchanges=held, dropped=dropped, prompt="n", answer="x", succeeded=succeeded,
+                 max_verbatim=max_verbatim, max_summary=max_summary, compress=compress)
+    assert lean["exchanges"] == [[e.prompt, e.answer] for e in memory.exchanges]
+    assert lean["summary"] == memory.summary
+    assert (lean["dropped"], lean["failures"]) == (memory.dropped, memory.compression_failures)
+    assert lean["events"] == [e.type for e in sink.events]
+    assert lean["interrupted"] == escaped
+    assert saves == [1] and len(stub._turns) == 1
+
+
 @mirrors("logic.common.memory.RequestMemory.put")
 @SETTINGS
 @given(content=st.text(alphabet="ab", max_size=6), limit=st.integers(0, 6))

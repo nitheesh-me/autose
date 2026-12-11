@@ -65,6 +65,17 @@ from .theme import THEME
 __all__ = ["App", "run", "print_sessions"]
 
 
+def abort_note(kept: bool) -> str:
+    """What the terminal says after a second ctrl-c (DR-024).
+
+    *kept* is whether the turn was recorded before the abort: it is when the
+    abort lands in the history summary that follows recording it (#129).
+    """
+    if kept:
+        return "  aborted — this turn was kept, so /undo can revert what it changed"
+    return "  aborted — this turn was not recorded, so /undo cannot reach anything it changed"
+
+
 class App:
     """One terminal session."""
 
@@ -235,16 +246,9 @@ class App:
         except KeyboardInterrupt:
             self._end_activity()
             self.console.print()
-            if len(self.session.history) > recorded:
-                # The abort came after the turn was recorded (in the history
-                # summary request, #129), so /undo does reach it.
-                said = "  aborted — this turn was kept, so /undo can revert what it changed"
-            else:
-                said = (
-                    "  aborted — this turn was not recorded, so /undo cannot reach "
-                    "anything it changed"
-                )
-            self.console.print(Text(said, style=THEME.warning))
+            self.console.print(
+                Text(abort_note(len(self.session.history) > recorded), style=THEME.warning)
+            )
         except UnavailableTierError as exc:
             self._end_activity()
             self.console.print(error_panel(str(exc), title="Not implemented yet"))

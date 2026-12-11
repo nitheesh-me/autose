@@ -187,6 +187,7 @@ def eval (j : Json) : Except String Json := do
   | "agentloop_session_record" => AgentLoop.Json.sessionRecord j
   | "agentloop_promote" => AgentLoop.Json.promoteTurns j
   | "agentloop_session_record_interrupted" => AgentLoop.Json.sessionRecordInterrupted j
+  | "agentloop_promote_interrupted" => AgentLoop.Json.promoteInterruptedJ j
   | "agentloop_put" => AgentLoop.Json.put j
   | "agentloop_commands_body" => AgentLoop.Json.commandsBody j
   | "agentloop_split_prompt" => AgentLoop.Json.splitPrompt j
@@ -420,6 +421,7 @@ def eval (j : Json) : Except String Json := do
           ("changes", toJson (u.record.changes.map (·.path))),
           ("undone", toJson (u.record.undone.map (·.path)))]
   | "session_safe_id" => return toJson (Session.Store.safeId (← getStr j "s"))
+  | "session_abort_note" => return toJson (Outcome.abortNote ((j.getObjValAs? Bool "kept").toOption.getD false))
   | "session_bound_changes" =>
     let cs ← (← j.getObjValAs? (Array Json) "changes").toList.mapM fun (c : Json) => do
       pure ({ path := ← (sessAt (α := String) c 0), size := ← (sessAt (α := Nat) c 1),

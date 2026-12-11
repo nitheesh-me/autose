@@ -1875,6 +1875,9 @@ def test_an_abort_in_the_history_summary_says_the_turn_was_kept(tmp_path):
     assert len(session.history) == 2
     said = console.file.getvalue()
     assert "this turn was kept, so /undo can revert what it changed" in said
+    assert "Could not summarise older history (interrupted); dropped 1 exchange" in " ".join(
+        line.strip() for line in said.splitlines()
+    )
     assert "not recorded" not in said
     app._turn("three")  # interrupted in its own model call, before it is recorded
     assert len(session.history) == 2

@@ -1732,8 +1732,8 @@ class Session:
                 self._memory.record(turn.prompt, turn.answer)
         finally:
             # Also when a second ctrl-c ends the history summary request
-            # (#129): the turn is already in `self._turns`, so a drop counted
-            # before the interrupt is still reported, and the turn is saved.
+            # (#129): `_absorb` counts that as a failed summary, so the drop
+            # is reported, and the turn, already in `self._turns`, is saved.
             lost = self._memory.compression_failures - failures
             if lost:
                 # DR-004 (#27): a summary that fails drops the oldest exchange
