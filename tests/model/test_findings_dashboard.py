@@ -26,7 +26,7 @@ from gui.server import STATIC_ROOT, Dashboard, DashboardHandler  # noqa: E402
 from tests.test_gui import _MODEL, _config, _drain, _Gated, _run_palette  # noqa: E402
 
 #: Where each finding is reported (an issue, or a private security advisory).
-REPORTS = {2: 'nitheesh-me/autose#31', 3: 'nitheesh-me/autose#32', 5: 'nitheesh-me/autose#33', 6: 'nitheesh-me/autose#34', 7: 'nitheesh-me/autose#60', 8: 'nitheesh-me/autose#103', 9: 'nitheesh-me/autose#104', 10: 'nitheesh-me/autose#105', 11: 'nitheesh-me/autose#106', 12: 'nitheesh-me/autose#115', 13: 'nitheesh-me/autose#131', 14: 'nitheesh-me/autose#157', 15: 'nitheesh-me/autose#158', 16: 'nitheesh-me/autose#172'}
+REPORTS = {2: 'nitheesh-me/autose#31', 3: 'nitheesh-me/autose#32', 5: 'nitheesh-me/autose#33', 6: 'nitheesh-me/autose#34', 7: 'nitheesh-me/autose#60', 8: 'nitheesh-me/autose#103', 9: 'nitheesh-me/autose#104', 10: 'nitheesh-me/autose#105', 11: 'nitheesh-me/autose#106', 12: 'nitheesh-me/autose#115', 13: 'nitheesh-me/autose#131', 14: 'nitheesh-me/autose#157', 15: 'nitheesh-me/autose#158', 16: 'nitheesh-me/autose#172', 17: 'nitheesh-me/autose#181', 18: 'nitheesh-me/autose#182'}
 
 
 def finding(n: int):
@@ -895,14 +895,14 @@ def test_a_key_from_autose_api_key_is_labelled_environment(tmp_path, monkeypatch
     assert rows["vllm"]["has_key"] and rows["vllm"]["key_source"] == "environment"
 
 
-@seen_in_the_dashboard(16)
 def test_a_stored_trace_says_which_step_went_to_the_background():
     """DR-062 ("A step that went to the background says so and links to its terminal") and
-    DR-055 ("A stored trace is shaped like a watched run") — Dashboard-16.
+    DR-055 ("A stored trace is shaped like a watched run"), fixed by nitheesh-me/autose#172 —
+    Dashboard-16.
 
-    A watched run marks the `run_command` step from `process_started` (`markBackgroundStep`).
-    The trace stored with the turn keeps no such mark, so after a reload the Steps tab shows the
-    same step as "Running sleep 1" with no link to its terminal.
+    Before the fix, a watched run marked the `run_command` step from `process_started`
+    (`markBackgroundStep`), but the trace stored with the turn kept no such mark, so after a
+    reload the Steps tab showed the same step as "Running sleep 1" with no link to its terminal.
     """
     from logic.common.trace import RunTrace, TraceRecorder
 
@@ -917,3 +917,75 @@ def test_a_stored_trace_says_which_step_went_to_the_background():
     assert trace is not None
     step = next(s for s in RunTrace.from_dict(trace.to_dict()).steps if s.get("type") == "tool")
     assert step.get("background") == "p1"
+
+
+@finding(17)
+def test_a_page_opened_late_in_a_long_stage_can_still_mark_it(scripted, tmp_path):
+    """DR-033.c9 — `AutoSE.Dashboard.Live.running_stage_dropped`.
+
+    A turn with the tier chosen: `workflow_started` comes first and survives, but once Execute has
+    recorded about 400 events the timeline holds no `stage_started` for it (or for Plan), so a
+    page that opens then draws every station as "next".
+    """
+    bridge = _bridge(scripted, tmp_path)
+    live = next(iter(bridge._open.values()))
+    live.running = True
+    events = [("workflow_started", {"stages": ["plan", "execute"]}),
+              ("stage_started", {"stage": "plan"}), ("stage_finished", {"stage": "plan"}),
+              ("stage_started", {"stage": "execute"})]
+    events += [("tool_called", {"tool": "read_file"})] * 400
+    for kind, data in events:
+        bridge._on_event(live, Event(type=kind, message="", data=data))
+    started = [entry["data"].get("stage") for entry in live.timeline
+               if entry["event"] == "stage_started"]
+    assert "execute" in started
+
+
+_RAIL_TIER = r"""
+const vm = require("node:vm");
+const fs = require("node:fs");
+const [app] = JSON.parse(fs.readFileSync(0, "utf8"));
+const start = app.indexOf("function handleFrame(");
+const source = app.slice(start, app.indexOf("\n}\n", start) + 3);
+const noop = () => {};
+const context = {
+  out: {}, state: { running: false, focus: "s-1", open: [{ session_id: "s-1", tier: "spark", running: false }] },
+  stopsRequested: new Set(), desks: new Map(),
+  openEntry: (id) => context.state.open.find((entry) => entry.session_id === id),
+  isFocused: (id) => id === "s-1", desk: () => ({ run: null, extras: [] }),
+  startRun: noop, stopTimer: noop, scheduleRun: noop, renderHeader: noop, renderStatus: noop,
+  renderRail: noop, renderRate: noop, handleEvent: noop, noteProcessEvent: noop, toast: noop,
+};
+vm.createContext(context);
+vm.runInContext(source, context);
+// What the bridge sends when a turn sent as craft starts: `busy`, then the `tier_changed` event.
+vm.runInContext("handleFrame", context)({ session: "s-1", kind: "busy", running: true,
+  current: { prompt: "add a retry helper", requested_tier: "craft", tier: "craft" } });
+vm.runInContext("handleFrame", context)({ session: "s-1", kind: "event", event: "tier_changed",
+  message: "spark -> craft", data: { previous: "spark", tier: "craft" } });
+process.stdout.write(JSON.stringify({ tier: context.state.open[0].tier }));
+"""
+
+
+@seen_in_the_dashboard(18)
+def test_the_rail_shows_the_tier_a_running_turn_was_sent_with():
+    """No DR sentence names the rail's tier; DR-031: "The rail is live while a turn runs". In node.
+
+    A turn sent with the tier chosen (craft) in a session at spark: the server's rail entry says
+    craft from the start, but the page keeps the entry it had, so the rail row and the session
+    bar's badge say spark until the turn ends. `handleEvent` is stubbed (today it only toasts a
+    `tier_changed`): a fix made there has to run it here too.
+    """
+    import shutil
+    import subprocess
+
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("node is not installed")
+    result = subprocess.run(
+        [node, "-e", _RAIL_TIER],
+        input=json.dumps([(STATIC_ROOT / "app.js").read_text(encoding="utf-8")]),
+        capture_output=True, text=True, encoding="utf-8", timeout=30, check=False,
+    )
+    assert result.returncode == 0, result.stderr
+    assert json.loads(result.stdout)["tier"] == "craft"

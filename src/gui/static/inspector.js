@@ -135,7 +135,9 @@ function toolStepMarkup(step, run) {
     `<span class="step-title">${escapeHtml(verb)}${target ? ` <span class="mono">${escapeHtml(elideMiddle(target, 48))}</span>` : ""}</span>` +
     `<span class="step-meta">${escapeHtml(meta)}</span>` +
     `</button>` +
-    (step.background ? `<div class="step-link">${terminalLink(step.background)}</div>` : "") +
+    (step.background && (!step.saved || terminalListed(step.background, step.backgroundAt))
+      ? `<div class="step-link">${terminalLink(step.background)}</div>`
+      : "") +
     `${body}</div>`
   );
 }
