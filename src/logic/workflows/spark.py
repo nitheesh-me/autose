@@ -20,18 +20,27 @@ from functools import partial
 from ..common.agent import BaseAgent
 from ..common.changes import track_changes
 from ..common.context import ContextBudget
+from ..common.tool import NothingStarted
 from ..common.tool_output import BoundedToolOutput, FileToolOutputStore
 from ..common.tools import BACKGROUND_TOOL_NAMES, READ_ONLY_TOOL_NAMES, catalog_subset
 from ..common.tools.background import process_output as _process_output
 from ..common.tools.background import stop_process as _stop_process
 from ..common.tools.editing import edit_file as _edit
 from ..common.tools.shell import run_command as _run_command
+from ..common.workspace import Workspace
+from ..errors import WorkspaceEscapeError
 from ..inference.types import Usage
 from ..prompt_overrides import format_prompt, resolve_prompt
 from ..tiers import SPARK
 from .base import WorkflowOutcome, WorkflowRequest, register_workflow
 
-__all__ = ["SparkAgent", "SparkWorkflow", "SPARK_TOOL_NAMES"]
+__all__ = ["SparkAgent", "SparkWorkflow", "SPARK_TOOL_NAMES", "SPARK_MAX_FILES"]
+
+#: Files one spark turn may change through `edit_file` (DR-003, #36).
+SPARK_MAX_FILES = 1
+
+#: What an edit to one more file is told (DR-003, decision #142).
+MORE_THAN_ONE_FILE = "this needs more than one file; switch to craft"
 
 #: Read, search, check — plus the one trivial edit the tier allows.
 SPARK_TOOL_NAMES: tuple[str, ...] = READ_ONLY_TOOL_NAMES + (
@@ -81,6 +90,42 @@ class SparkAgent(BaseAgent):
 
     def system_prompt(self) -> str:
         return format_prompt(self._system_prompt_template, workspace=self.workspace.root)
+
+
+class OneFileEdits:
+    """Spark's `edit_file`: one file per turn (DR-003, #36).
+
+    An edit to the file this turn already changed, or the turn's first, goes
+    through; an edit to any other file is refused before it runs, with the
+    reason and the tier that can do it. A file counts as changed once an edit
+    to it succeeds. Writes through an approved `run_command` are not counted
+    (decision #142).
+    """
+
+    def __init__(self, edit) -> None:
+        self._edit = edit
+        self.changed: list[str] = []
+
+    def __call__(self, path, edits=None, *, workspace: Workspace, **kwargs):
+        key = _file_key(path, workspace)
+        if len(self.changed) >= SPARK_MAX_FILES and key not in self.changed:
+            return NothingStarted(
+                f"Error: {MORE_THAN_ONE_FILE}. This spark turn has already changed "
+                f"{self.changed[0]}, and a spark turn changes one file. Say in your answer "
+                "that the request needs the craft tier, and stop."
+            )
+        result = self._edit(path, edits, workspace=workspace, **kwargs)
+        if key not in self.changed and not str(result).lstrip().startswith("Error"):
+            self.changed.append(key)
+        return result
+
+
+def _file_key(path, workspace: Workspace) -> str:
+    """The file *path* names, as the workspace shows it, so `./a.py` is `a.py`."""
+    try:
+        return workspace.display(workspace.resolve(str(path)))
+    except (WorkspaceEscapeError, OSError, ValueError, TypeError):
+        return str(path)
 
 
 class SparkWorkflow:
@@ -139,8 +184,9 @@ class SparkWorkflow:
                 # DR-062: the session's background commands, and only those.
                 "process_output": partial(_process_output, processes=request.processes),
                 "stop_process": partial(_stop_process, processes=request.processes),
-                "edit_file": partial(
-                    _edit, max_edits_per_call=tuning.editing.max_edits_per_call
+                # DR-003: one file per turn, counted afresh for each turn (#36).
+                "edit_file": OneFileEdits(
+                    partial(_edit, max_edits_per_call=tuning.editing.max_edits_per_call)
                 ),
             },
             system_prompt_template=resolve_prompt(

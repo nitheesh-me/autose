@@ -184,12 +184,28 @@ class _Store:
 @mirrors("logic.common.tool_output.NullToolOutputStore.save")
 @SETTINGS
 @given(max_chars=st.integers(1, 400), result=st.text(alphabet="ab\né—", max_size=500),
-       location=st.one_of(st.none(), st.sampled_from([".autose/tool-output/t-1.txt", "x"])))
+       location=st.one_of(st.none(), st.sampled_from([".autose/tool-output/t-1.txt", "x",
+                                                      # a notice longer than the floor (#57)
+                                                      ".autose/tool-output/" + "n" * 400])))
 def test_preview(model, max_chars, result, location):
     out, loc = BoundedToolOutput(_Store(location), max_chars=max_chars).apply("t", {}, result)
     lean = model("tools_preview", max_chars=max_chars, result=result, location=location)
     assert lean["out"] == out
     assert lean["location"] == loc
+
+
+@mirrors("logic.common.tool_output.BoundedToolOutput.__init__")
+@mirrors("logic.common.tool_output.BoundedToolOutput.clamped")
+@SETTINGS
+@given(max_chars=st.integers(0, 1000), held=st.integers(0, 1000))
+def test_floor_cap(model, max_chars, held):
+    """`AutoSE.Tools.Output.floorCap` (DR-011.c6, DR-021.c8, #57): the limit used, configured
+    and when a window narrows it."""
+    assert BoundedToolOutput(max_chars=max_chars).max_chars == model("tools_floor_cap", max_chars=max_chars)
+    narrowed = BoundedToolOutput(max_chars=held).clamped(max_chars).max_chars
+    assert narrowed == min(model("tools_floor_cap", max_chars=held),
+                           model("tools_floor_cap", max_chars=max_chars))
+    assert BoundedToolOutput(max_chars=-1).max_chars is None
 
 
 @mirrors("logic.common.tool_output.FileToolOutputStore._artifact_name")

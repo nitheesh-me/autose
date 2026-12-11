@@ -38,6 +38,14 @@ path.
 
 ## Pipeline-2: `spark` can edit any number of files
 
+**Fixed by the PR for #36 (decision #142).** Spark's `edit_file` is `OneFileEdits`: an edit to a
+second file is refused before it runs ("this needs more than one file; switch to craft"); the same
+file may be edited again, and a failed edit counts for nothing. DR-003 is amended (DR-003.c9).
+Lean proves DR-003.c4 and c9 (`AutoSE.Pipeline.Facts.spark_changes_at_most_one_file`, over
+`sparkEdit` / `sparkTurn`, checked by `test_spark_edits`); `spark_edits_unbounded` is kept
+untagged. Writes through an approved `run_command` are not counted. The repro is an ordinary
+test now. The record below is as found.
+
 - **Claim:** DR-003.c4, "No planning stage, no requirements ledger, no multi-stage flow — the
   tier stays no-write or near-no-write by design." (The same DR line defines `spark` as "at most
   one small, self-contained edit".) The structural half is proved separately as the new

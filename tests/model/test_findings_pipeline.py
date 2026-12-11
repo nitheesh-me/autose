@@ -69,9 +69,8 @@ def test_tier_names_live_only_in_tiers_py():
     assert sites == set()
 
 
-@finding(2)
 def test_spark_makes_at_most_one_small_edit(tmp_path):
-    """DR-003.c4 — `AutoSE.Pipeline.Facts.spark_edits_unbounded`."""
+    """DR-003.c4, fixed by nitheesh-me/autose#36 — `AutoSE.Pipeline.Facts.spark_changes_at_most_one_file`."""
     for name, text in (("a.py", "x = 1\n"), ("b.py", "y = 1\n"), ("c.py", "z = 1\n")):
         (tmp_path / name).write_text(text)
     ws = Workspace.at(tmp_path)
@@ -82,6 +81,28 @@ def test_spark_makes_at_most_one_small_edit(tmp_path):
                               approval_gate=RecordingApprovalGate(default=True), journal=ChangeJournal(ws))
     outcome = SparkWorkflow().run(request)
     assert len(outcome.files_changed) <= 1
+
+
+def test_a_second_file_is_refused_with_the_tier_that_can_do_it(tmp_path):
+    """DR-003.c9 (#36, decision #142): the same file may be edited again, a failed edit
+    counts for nothing, and an edit to a second file is refused before it runs."""
+    from logic.common.tool import NothingStarted
+    from logic.common.tools.editing import edit_file
+    from logic.workflows.spark import OneFileEdits
+
+    for name in ("a.py", "b.py"):
+        (tmp_path / name).write_text("x = 1\ny = 1\n")
+    ws = Workspace.at(tmp_path)
+    capped = OneFileEdits(edit_file)
+    assert capped("b.py", [{"old_str": "nope", "new_str": "no"}], workspace=ws).startswith("Error")
+    assert capped.changed == []
+    assert capped("a.py", [{"old_str": "x = 1", "new_str": "x = 2"}], workspace=ws).startswith("Edited")
+    assert capped("./a.py", [{"old_str": "y = 1", "new_str": "y = 2"}], workspace=ws).startswith("Edited")
+    refused = capped("b.py", [{"old_str": "x = 1", "new_str": "x = 2"}], workspace=ws)
+    assert isinstance(refused, NothingStarted)
+    assert "this needs more than one file; switch to craft" in refused and "a.py" in refused
+    assert (tmp_path / "b.py").read_text() == "x = 1\ny = 1\n"
+    assert capped.changed == ["a.py"]
 
 
 def test_loopbacks_are_bounded_only_when_set():
