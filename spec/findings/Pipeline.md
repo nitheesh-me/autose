@@ -186,6 +186,13 @@ reachable through Validate, which no shipped tier runs since DR-083. Lean proves
 
 ## Pipeline-7: the diff section can exceed 12,000 characters
 
+**Fixed by nitheesh-me/autose#40.** `run_changes` counts the newline that joins a block to the
+one before it, so the fenced diff, newlines included, is at most `MAX_CHARS`; a block that would
+go over is named instead. Lean proves DR-071.c3 (`diff_within_budget`, with the invariant
+`diffBudget_inv`); the witness below is kept untagged as `joined_diff_over_budget_before` over
+`runChangesBefore40`. Only reachable through Validate, which no shipped tier runs since DR-083.
+The record below is as found.
+
 - **Claim:** DR-071.c3, "At most 12,000 characters of diff are included; a file whose diff would
   go over is named, and Validate reads it itself."
 - **Code:** `src/logic/workflows/run_changes.py:72` and `:79`: each block is counted alone, then the
@@ -314,6 +321,15 @@ cost it rests on: `AutoSE.Pipeline.Runner.malformed_ledger_loops_until_stopped` 
 
 ## Pipeline-12: a second pass that checked nothing drops the defect the first one named, #159
 
+**Fixed by nitheesh-me/autose#159.** The runner keeps the first pass's reason while the re-check
+runs (`unconfirmed`). If the re-check also checks nothing, `_with_unconfirmed` adds it to the
+feedback Execute gets: "The validation pass before it also failed the work, saying: … Neither
+pass checked whether that is so." If the re-check verified some of what the first pass left
+unmet, it says that instead ("The re-check has since verified R2, and did not check R3."). It is
+also in the message when the validation cap ends the run on the re-check. It is still kept out of
+the retry digest. No reason, or the same reason again, adds nothing. The repro is an ordinary test now. Still no Lean theorem: the runner
+model carries no feedback text. The record below is as found.
+
 Seen while reviewing #7's fix (#126). No Lean witness: the runner model carries no feedback
 text. No tier runs Validate since DR-083, so no shipped run reaches it.
 
@@ -334,6 +350,15 @@ text. No tier runs Validate since DR-083, so no shipped run reaches it.
   marked as not confirmed.
 
 ## Pipeline-13: the re-check is told not to repeat "Run a check", and that the work changed, #160
+
+**Fixed by nitheesh-me/autose#160.** (b) The re-check's attempt is recorded as a fact,
+"It did not check R2." (`_unchecked_attempt`), so "Do not repeat these approaches" no longer
+lists its own instruction. (c) A re-check gets `RECHECK_CHECKS_NOTICE`: no stage has changed the
+work since the previous validation pass, and it still runs every earlier check again (DR-068.c4)
+and treats one that passed before and fails now as a regression (a script from a pass before the
+last Execute may be the first to see one). It is not told that the work changed. A pass after
+Execute still gets `EARLIER_CHECKS_NOTICE`. Both repros are ordinary tests now. Still no Lean
+theorem. The record below is as found.
 
 Seen while reviewing #7's fix (#126). No Lean witness, as for Pipeline-12. No shipped run
 reaches it.
