@@ -86,7 +86,8 @@ def designTools : List String :=
    "run_command", "search_files", "stop_process"]
 def designArtifact : List String := ["design_doc"]
 def knownPromptNames : List String :=
-  ["classifier_system", "classifier_user", "design", "execute", "plan", "spark_system", "validate"]
+  ["classifier_system", "classifier_user", "design", "execute", "plan", "session_summary",
+   "spark_system", "validate"]
 def tuningSections : List String :=
   ["classifier", "context", "craft", "editing", "forge", "session", "shell", "spark", "tool_output"]
 /-- Who stops a session's background commands: `SessionBridge` methods calling `close` or

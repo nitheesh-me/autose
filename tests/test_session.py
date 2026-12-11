@@ -862,3 +862,30 @@ def test_a_stop_says_the_words_the_adapter_gave(scripted, tmp_path):
     assert turn.stop_reason == "cancelled"
     assert "retry.py. Use the Changes panel." in turn.answer
     assert "/diff" not in turn.answer and "/undo" not in turn.answer
+
+
+def test_a_prompts_entry_replaces_the_session_summary_prompt(scripted, tmp_path):
+    """#44: the summariser's prompt is named `session_summary`, like every other prompt."""
+    session = _session(
+        scripted, tmp_path, [answer("a1"), answer("a2"), answer("summary of p1")],
+        tuning=_history_tuning(1),
+        prompt_overrides={"session_summary": "Keep only file names.\n\n{history}"},
+    )
+    session.run("p1")
+    session.run("p2")  # p1 overflows into the summary
+    sent = scripted["model"].requests[-1]["messages"][0]["content"]
+    assert sent.startswith("Keep only file names.")
+    assert "p1" in sent
+    assert session.memory.summary == "summary of p1"
+
+
+def test_without_an_entry_the_built_in_summary_prompt_is_sent(scripted, tmp_path):
+    """#44 changes nothing for a configuration that does not name the prompt."""
+    session = _session(
+        scripted, tmp_path, [answer("a1"), answer("a2"), answer("summary of p1")],
+        tuning=_history_tuning(1),
+    )
+    session.run("p1")
+    session.run("p2")
+    sent = scripted["model"].requests[-1]["messages"][0]["content"]
+    assert sent.startswith("Condense this conversation history")

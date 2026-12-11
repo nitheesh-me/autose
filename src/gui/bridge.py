@@ -769,7 +769,10 @@ class SessionBridge:
         if not key and current.provider == "openai-compatible" and _same_address(
             current.base_url, url
         ):
-            key = self._credentials.resolve("openai-compatible") or current.api_key
+            try:
+                key = self._credentials.usable("openai-compatible") or current.api_key
+            except ConfigurationError as exc:
+                raise BridgeError(str(exc)) from exc
         runtime = probe_runtime(get_provider("openai-compatible"), base_url=url, api_key=key)
         if not runtime.reachable:
             error = runtime.error or ""
@@ -1822,11 +1825,13 @@ class SessionBridge:
         with self._lock:
             if self._config.inference.api_key == removed:
                 # What the default falls back to, as a holder would (DR-058).
-                self._adopt_key(
-                    name,
-                    self._credentials.resolve(name)
-                    or key_from_elsewhere(self._config, name),
-                )
+                try:
+                    fallback = self._credentials.usable(name)
+                except ConfigurationError:
+                    # A variable no header can carry is no fallback (#156):
+                    # the next turn is refused for want of a key instead.
+                    fallback = ""
+                self._adopt_key(name, fallback or key_from_elsewhere(self._config, name))
             self._pick_up_keys()
         self._broadcast_state()
         return self.providers()
@@ -1947,11 +1952,24 @@ class SessionBridge:
                 default.api_key,
                 elsewhere=key_from_elsewhere(self._config, default.provider),
             )
-        elif follower.check():
-            self._adopt_key(follower.provider, follower.key)
+        else:
+            try:
+                if follower.check():
+                    self._adopt_key(follower.provider, follower.key)
+            except ConfigurationError:
+                # The key was replaced with one no header can carry (#156). A
+                # new session must not start on the replaced key (DR-058), so
+                # the default has none until the file is fixed, and its turn
+                # is refused for want of a key.
+                self._adopt_key(follower.provider, "")
         for live in self._open.values():
             if not live.running:
-                live.session.refresh_api_key()
+                try:
+                    live.session.refresh_api_key()
+                except ConfigurationError:
+                    # Refused again by that session's own next turn, never
+                    # by a turn on a session that does not use the key.
+                    pass
 
     def _retry_if_idle(self) -> None:
         """With nothing open (a hosted default that had no key, say), try again."""
