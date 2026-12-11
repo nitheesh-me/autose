@@ -5537,6 +5537,15 @@ body.yolo .app-shell {
   grid-column: 1 / -1;
 }
 
+/* A saved key that is not the one in use, with its own Remove (#183). */
+.provider-key .provider-saved-key {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
 .key-chip {
   padding: 3px 10px;
   border: 0;

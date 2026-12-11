@@ -32,6 +32,7 @@ from .openai_compatible import (
     _TRANSIENT_HTTP_CODES,
     OpenAICompatibleChatModel,
     _ControlTokenFilter,
+    _raise_for_per_minute_limit,
     _RepetitionCheck,
     _stop_if_repeating,
 )
@@ -40,6 +41,15 @@ from .types import CompletionResult, StreamChunk, ToolCall, Usage
 __all__ = ["OllamaChatModel", "to_native_messages"]
 
 _CONTEXT_ERROR_HINTS = ("context", "num_ctx", "too long", "exceed")
+
+#: An error inside a stream has no status, so its words are all there is:
+#: Ollama's rate limit reads "rate limit exceeded" (DR-079, #43).
+_RATE_LIMIT_HINT = "rate limit"
+
+
+class _RateLimitedInStream(InferenceError):
+    """Ollama reported a rate limit inside a stream; the stream falls back to
+    the retried non-streaming request, as for a 429 (DR-079, #43)."""
 
 #: Ollama's own parser rejecting the tool call a model wrote — seen in practice
 #: as "XML syntax error on line 3: element <function> closed by </parameter>"
@@ -138,7 +148,14 @@ class OllamaChatModel(OpenAICompatibleChatModel):
                     chunk = _parse_ndjson_line(raw_line)
                     if chunk is None:
                         continue
-                    content, reasoning = accumulator.absorb(chunk)
+                    try:
+                        content, reasoning = accumulator.absorb(chunk)
+                    except _RateLimitedInStream:
+                        # Waited on and retried like a 429 (DR-079, #43).
+                        yield from self._fall_back_to_complete(
+                            messages, streamed, tools, max_output_tokens, reasoning_effort
+                        )
+                        return
                     # The same runaway check as the OpenAI-compatible
                     # stream, so a reply that keeps repeating itself is
                     # stopped on Ollama too (DR-084, #69).
@@ -183,7 +200,7 @@ class OllamaChatModel(OpenAICompatibleChatModel):
             body = exc.read().decode("utf-8", errors="replace")
         except Exception:  # noqa: BLE001 - body is best-effort diagnostics
             body = ""
-        _raise_for_error_text(body, context=exc.code in _CONTEXT_ERROR_CODES)
+        _raise_for_error_text(body, context=exc.code in _CONTEXT_ERROR_CODES, status=exc.code)
 
     @staticmethod
     def _normalise(response: dict) -> CompletionResult:
@@ -250,7 +267,7 @@ class _NativeAccumulator(_RepetitionCheck):
 
     def absorb(self, payload: dict) -> tuple[str, str]:
         if payload.get("error"):
-            _raise_for_error_text(str(payload["error"]))
+            _raise_for_error_text(str(payload["error"]), in_stream=True)
             raise InferenceError(f"ollama: {payload['error']}")
         message = payload.get("message") or {}
         if not isinstance(message, dict):
@@ -306,15 +323,24 @@ def _parse_ndjson_line(raw_line: bytes) -> dict | None:
     return payload if isinstance(payload, dict) else None
 
 
-def _raise_for_error_text(text: str, *, context: bool = True) -> None:
+def _raise_for_error_text(
+    text: str, *, context: bool = True, status: int | None = None, in_stream: bool = False
+) -> None:
     """Raise the typed error *text* describes, if any.
 
     *context* is whether the text may describe a context overflow: an error
     inside a stream may, an HTTP error only when its status is a refusal.
+    *status* is the HTTP status, if any: a 413 marked ``rate_limit_exceeded``
+    is a per-minute limit. *in_stream* is an error read from a stream (or a
+    reply) with no status, where "rate limit" in the text is a rate limit.
     """
     lowered = text.lower()
     if any(hint in lowered for hint in _TOOL_CALL_ERROR_HINTS):
         raise MalformedToolCallError(text)
+    if status is not None:
+        _raise_for_per_minute_limit(status, text)
+    if in_stream and _RATE_LIMIT_HINT in lowered:
+        raise _RateLimitedInStream(f"ollama: {text}")
     if context and any(hint in lowered for hint in _CONTEXT_ERROR_HINTS):
         raise ProviderContextLengthError(text or "context window exceeded")
 

@@ -659,31 +659,22 @@ def track_changes(
 # -- helpers ------------------------------------------------------------------
 
 
-def _file_digest(agent: Any, path: str) -> bytes | None:
-    """A fingerprint of what *path* holds in the agent's workspace.
+def _file_digest(agent: Any, path: str) -> str | None:
+    """The journal's :func:`file_fingerprint` of what *path* holds in the agent's workspace.
 
     ``None`` when it cannot be told: no path, no workspace, a path outside it,
-    a file past the journal's snapshot cap, or a read that failed.
+    not a regular file, or a read that failed. A file of any size is read, so a
+    file past the snapshot cap written back unchanged is not a change here either,
+    as it is not in the journal (#162).
     """
     workspace = getattr(agent, "workspace", None)
     if not path or workspace is None:
         return None
     try:
-        target = workspace.resolve(path)
-        if not target.exists():
-            return _digest(None)
-        if not target.is_file() or target.stat().st_size > DEFAULT_MAX_SNAPSHOT_BYTES:
-            return None
-        return _digest(target.read_bytes())
+        print_ = file_fingerprint(workspace.resolve(path))
     except Exception:  # noqa: BLE001 - unreadable means "cannot tell"
         return None
-
-
-def _digest(content: bytes | None) -> bytes:
-    """A fingerprint of a file's content that tells a missing file apart."""
-    if content is None:
-        return b"absent"
-    return b"sha256:" + hashlib.sha256(content).digest()
+    return print_ or None
 
 
 def _decode(content: bytes | None) -> str:

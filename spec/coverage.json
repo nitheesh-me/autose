@@ -1,14 +1,14 @@
 {
   "summary": {
-    "claims": 689,
-    "in_scope": 578,
+    "claims": 700,
+    "in_scope": 586,
     "by_status": {
-      "out-of-scope": 111,
-      "proved": 542,
-      "refuted": 13,
+      "out-of-scope": 114,
+      "proved": 554,
+      "refuted": 9,
       "unmodelled": 23
     },
-    "settled_pct": 96.0,
+    "settled_pct": 96.1,
     "modelled_modules": [
       "gui.automation",
       "gui.bridge",
@@ -76,17 +76,16 @@
       "tui.headless",
       "tui.interrupt"
     ],
-    "functions_in_modelled_modules": 632,
-    "functions_mirrored": 256,
-    "mirrors_diff_tested": 302,
-    "mirrors_total": 486,
-    "lean_theorems": 552,
+    "functions_in_modelled_modules": 640,
+    "functions_mirrored": 259,
+    "mirrors_diff_tested": 307,
+    "mirrors_total": 493,
+    "lean_theorems": 560,
     "sorry_free": true
   },
   "by_dr": {
     "CODE": {
-      "proved": 5,
-      "refuted": 1,
+      "proved": 6,
       "out-of-scope": 2
     },
     "DR-001": {
@@ -101,9 +100,8 @@
       "out-of-scope": 1
     },
     "DR-004": {
-      "proved": 8,
-      "refuted": 1,
-      "out-of-scope": 2,
+      "proved": 11,
+      "out-of-scope": 3,
       "unmodelled": 1
     },
     "DR-005": {
@@ -122,8 +120,9 @@
       "refuted": 2
     },
     "DR-009": {
-      "proved": 4,
-      "refuted": 2
+      "proved": 7,
+      "refuted": 1,
+      "out-of-scope": 1
     },
     "DR-010": {
       "proved": 2
@@ -165,7 +164,7 @@
       "proved": 3
     },
     "DR-021": {
-      "proved": 6
+      "proved": 7
     },
     "DR-022": {
       "proved": 6
@@ -184,7 +183,7 @@
       "out-of-scope": 2
     },
     "DR-026": {
-      "proved": 17
+      "proved": 18
     },
     "DR-027": {
       "proved": 8
@@ -363,9 +362,8 @@
       "out-of-scope": 1
     },
     "DR-079": {
-      "proved": 6,
-      "out-of-scope": 2,
-      "refuted": 1
+      "proved": 9,
+      "out-of-scope": 3
     },
     "DR-082": {
       "proved": 10
@@ -405,18 +403,15 @@
       "id": "CODE.time-budget-in-stage",
       "dr": "CODE",
       "kind": "bound",
-      "status": "refuted",
+      "status": "proved",
       "quote": "an iteration cap alone cannot stop a single stage from running for an hour on slow hardware.",
       "python": [
         "logic.workflows.staged.WorkflowBounds"
       ],
-      "proved_by": [],
-      "refuted_by": [
-        {
-          "decl": "AutoSE.Staged.overrun_stopped_late",
-          "issue": 4
-        }
+      "proved_by": [
+        "AutoSE.Staged.stage_end_bounded"
       ],
+      "refuted_by": [],
       "reason": ""
     },
     {
@@ -735,20 +730,17 @@
       "id": "DR-004.c3",
       "dr": "DR-004",
       "kind": "bound",
-      "status": "refuted",
+      "status": "proved",
       "quote": "Every scope has a hard cap and fails explicitly on overflow rather than growing unbounded.",
       "python": [
         "logic.common.memory.SessionMemory",
         "logic.common.memory.RequestMemory.put",
         "logic.common.memory.ArtifactTooLargeError"
       ],
-      "proved_by": [],
-      "refuted_by": [
-        {
-          "decl": "AutoSE.AgentLoop.session_memory_unbounded",
-          "issue": 26
-        }
+      "proved_by": [
+        "AutoSE.Session.Store.session_memory_hard_cap"
       ],
+      "refuted_by": [],
       "reason": ""
     },
     {
@@ -885,6 +877,53 @@
       ],
       "proved_by": [
         "AutoSE.Context.fit_drops_oldest_first"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-004.c13",
+      "dr": "DR-004",
+      "kind": "bound",
+      "status": "proved",
+      "quote": "Each of its prompt and answer is stored cut to `max_exchange_chars` characters (100,000 by default), followed by a marker saying it was cut from the stored copy, both when it is recorded and when a saved session is restored.",
+      "python": [
+        "logic.common.memory.SessionMemory.record",
+        "logic.common.memory.SessionMemory.restore",
+        "logic.common.memory._cut",
+        "logic.common.memory.cut_marker"
+      ],
+      "proved_by": [
+        "AutoSE.Session.Store.stored_cut_on_record_and_restore"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-004.c14",
+      "dr": "DR-004",
+      "kind": "ux",
+      "status": "out-of-scope",
+      "quote": "The answer the person was shown is not cut.",
+      "python": [
+        "logic.session.Session._record"
+      ],
+      "proved_by": [],
+      "refuted_by": [],
+      "reason": "What is shown is the turn's answer, which the session-memory model does not hold; tests/test_session.py::test_the_session_shows_the_whole_answer_and_stores_a_cut_copy checks it."
+    },
+    {
+      "id": "DR-004.c15",
+      "dr": "DR-004",
+      "kind": "bound",
+      "status": "proved",
+      "quote": "Per DR-030 a repo may lift the cap with `-1`; `0` is raised to `1`, as for any count (DR-030 §1), unlike the two counts above.",
+      "python": [
+        "logic.common.memory.SessionMemory.__init__",
+        "logic.common.memory._cut"
+      ],
+      "proved_by": [
+        "AutoSE.Session.Store.exchange_cap_minus_one_and_zero"
       ],
       "refuted_by": [],
       "reason": ""
@@ -1261,7 +1300,7 @@
       "id": "DR-009.c3",
       "dr": "DR-009",
       "kind": "bound",
-      "status": "refuted",
+      "status": "proved",
       "quote": "An overall wall-clock time budget** for the request",
       "python": [
         "logic.workflows.staged.WorkflowBounds.time_budget",
@@ -1269,13 +1308,10 @@
         "logic.workflows.staged.StagedWorkflow._check_time",
         "logic.errors.TimeBudgetExhausted"
       ],
-      "proved_by": [],
-      "refuted_by": [
-        {
-          "decl": "AutoSE.Staged.overrun_stopped_late",
-          "issue": 4
-        }
+      "proved_by": [
+        "AutoSE.Staged.request_bounded"
       ],
+      "refuted_by": [],
       "reason": ""
     },
     {
@@ -1326,6 +1362,52 @@
       ],
       "proved_by": [
         "AutoSE.Pipeline.Facts.cancellation_offered_and_kept"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-009.c7",
+      "dr": "DR-009",
+      "kind": "bound",
+      "status": "proved",
+      "quote": "so a stage overruns the budget by at most one such wait.",
+      "python": [
+        "logic.workflows.staged._StageStop",
+        "logic.common.agent.BaseAgent._iterate",
+        "logic.common.agent.BaseAgent._stream_round"
+      ],
+      "proved_by": [
+        "AutoSE.Staged.stage_end_bounded"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-009.c8",
+      "dr": "DR-009",
+      "kind": "ux",
+      "status": "out-of-scope",
+      "quote": "The stop is reported through `agent_cancelled` with the reason \"the time budget ran out\", and the run ends `time_budget_exhausted`, naming what was kept and the files already changed, as a stopped run does (DR-030), and keeping nothing of the stopped stage, as a person's stop keeps nothing of it.",
+      "python": [
+        "logic.common.agent.BaseAgent._cancelled",
+        "logic.workflows.staged.StagedWorkflow._out_of_time"
+      ],
+      "proved_by": [],
+      "refuted_by": [],
+      "reason": "Event payload and message text (BaseAgent._cancelled, StagedWorkflow._out_of_time), and their wording in the terminal and dashboard; tested in tests/test_staged_workflow.py, tests/test_tui.py and tests/test_trace.py."
+    },
+    {
+      "id": "DR-009.c9",
+      "dr": "DR-009",
+      "kind": "safety",
+      "status": "proved",
+      "quote": "If both have happened when the stage first sees its stop, the person's stop wins.",
+      "python": [
+        "logic.workflows.staged._StageStop"
+      ],
+      "proved_by": [
+        "AutoSE.Staged.person_stop_wins"
       ],
       "refuted_by": [],
       "reason": ""
@@ -2446,6 +2528,22 @@
       "reason": ""
     },
     {
+      "id": "DR-021.c7",
+      "dr": "DR-021",
+      "kind": "architecture",
+      "status": "proved",
+      "quote": "The `session` section gains `max_exchange_chars` (default 100,000), the size each stored prompt and answer in session memory is cut to (DR-004).",
+      "python": [
+        "logic.tuning.SessionTuning",
+        "logic.session.Session.__init__"
+      ],
+      "proved_by": [
+        "AutoSE.Providers.Config.session_section_has_exchange_cap"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
       "id": "DR-022.c1",
       "dr": "DR-022",
       "kind": "safety",
@@ -3258,7 +3356,7 @@
         "logic.persistence.FileSessionStore._prune"
       ],
       "proved_by": [
-        "AutoSE.Session.Store.prune_keeps_most_recent"
+        "AutoSE.Session.Store.sessions_pruned_most_recent"
       ],
       "refuted_by": [],
       "reason": ""
@@ -3308,6 +3406,22 @@
       ],
       "proved_by": [
         "AutoSE.Session.Store.dropped_content_keeps_kind"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-026.c18",
+      "dr": "DR-026",
+      "kind": "safety",
+      "status": "proved",
+      "quote": "Pruning counts only files named as an AutoSE session id is named (`YYYYMMDD-HHMMSS-` and six hex digits), and leaves every other file in the directory, such as a copy saved under another name, where it is.",
+      "python": [
+        "logic.persistence.FileSessionStore._prune",
+        "logic.persistence._is_session_name"
+      ],
+      "proved_by": [
+        "AutoSE.Session.Store.prune_counts_only_session_names"
       ],
       "refuted_by": [],
       "reason": ""
@@ -7464,7 +7578,7 @@
         "logic.persistence.FileSessionStore._prune"
       ],
       "proved_by": [
-        "AutoSE.Session.Store.prune_keeps_most_recent"
+        "AutoSE.Session.Store.sessions_pruned_most_recent"
       ],
       "refuted_by": [],
       "reason": ""
@@ -9976,18 +10090,15 @@
       "id": "DR-079.c7",
       "dr": "DR-079",
       "kind": "safety",
-      "status": "refuted",
+      "status": "proved",
       "quote": "A Rate Limit Is Never Read as a Context Overflow",
       "python": [
         "logic.inference.openai_compatible.OpenAICompatibleChatModel._raise_for_http_error"
       ],
-      "proved_by": [],
-      "refuted_by": [
-        {
-          "decl": "AutoSE.Providers.Network.tpm_rate_limit_read_as_overflow",
-          "issue": 43
-        }
+      "proved_by": [
+        "AutoSE.Providers.Network.rate_limit_never_overflow"
       ],
+      "refuted_by": [],
       "reason": ""
     },
     {
@@ -10016,6 +10127,51 @@
       "proved_by": [],
       "refuted_by": [],
       "reason": "Ollama's NDJSON stream is not in the model; tests/test_ollama_chat_errors.py checks each case against the shared handling the model proves for the OpenAI-compatible stream (DR-078, DR-082)."
+    },
+    {
+      "id": "DR-079.c10",
+      "dr": "DR-079",
+      "kind": "safety",
+      "status": "proved",
+      "quote": "A 413 whose body's `code` or `type` is `rate_limit_exceeded` is a per-minute limit, not a context overflow (in Ollama's client, a tool-call parse error is still read first, at any status, as DR-039 says)",
+      "python": [
+        "logic.inference.openai_compatible._raise_for_per_minute_limit",
+        "logic.inference.openai_compatible._error_fields",
+        "logic.inference.openai_compatible.OpenAICompatibleChatModel._raise_for_http_error",
+        "logic.inference.ollama_chat.OllamaChatModel._raise_for_http_error"
+      ],
+      "proved_by": [
+        "AutoSE.Retry.tpm_413_is_per_minute"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-079.c11",
+      "dr": "DR-079",
+      "kind": "liveness",
+      "status": "out-of-scope",
+      "quote": "An error Ollama sends inside a stream whose text holds \"rate limit\" is retried like a 429",
+      "python": [],
+      "proved_by": [],
+      "refuted_by": [],
+      "reason": "The fallback is in Ollama's NDJSON stream, which is not in the model (as for DR-079.c9); tests/test_rate_limits.py::test_ollama_s_in_stream_rate_limit_is_retried_like_a_429 checks it. The classification is DR-079.c12."
+    },
+    {
+      "id": "DR-079.c12",
+      "dr": "DR-079",
+      "kind": "safety",
+      "status": "proved",
+      "quote": "Such an error is never read as a context overflow.",
+      "python": [
+        "logic.inference.ollama_chat._NativeAccumulator.absorb",
+        "logic.inference.ollama_chat._raise_for_error_text"
+      ],
+      "proved_by": [
+        "AutoSE.Retry.in_stream_rate_limit_never_overflow"
+      ],
+      "refuted_by": [],
+      "reason": ""
     },
     {
       "id": "DR-082.c1",
@@ -12140,6 +12296,11 @@
       ]
     },
     {
+      "python": "logic.common.cancel.CancelToken.cause",
+      "status": "untouched",
+      "lean": []
+    },
+    {
       "python": "logic.common.cancel.CancelToken.clear",
       "status": "mirrored",
       "lean": [
@@ -12557,6 +12718,13 @@
       "python": "logic.common.memory.SessionMemory.summary",
       "status": "untouched",
       "lean": []
+    },
+    {
+      "python": "logic.common.memory.cut_marker",
+      "status": "mirrored+diff-tested",
+      "lean": [
+        "AutoSE.AgentLoop.cutMarker"
+      ]
     },
     {
       "python": "logic.common.processes.BackgroundProcess.alive",
@@ -13400,7 +13568,8 @@
       "python": "logic.inference.ollama_chat._NativeAccumulator.absorb",
       "status": "mirrored+diff-tested",
       "lean": [
-        "AutoSE.AgentLoop.nativeReasoning"
+        "AutoSE.AgentLoop.nativeReasoning",
+        "AutoSE.Retry.classifyInStream"
       ]
     },
     {
@@ -14581,6 +14750,40 @@
       "lean": []
     },
     {
+      "python": "logic.workflows.staged._StageStop.cause",
+      "status": "mirrored+diff-tested",
+      "lean": [
+        "AutoSE.Staged.stageStop"
+      ]
+    },
+    {
+      "python": "logic.workflows.staged._StageStop.clear",
+      "status": "untouched",
+      "lean": []
+    },
+    {
+      "python": "logic.workflows.staged._StageStop.reason",
+      "status": "untouched",
+      "lean": []
+    },
+    {
+      "python": "logic.workflows.staged._StageStop.request",
+      "status": "untouched",
+      "lean": []
+    },
+    {
+      "python": "logic.workflows.staged._StageStop.requested",
+      "status": "mirrored+diff-tested",
+      "lean": [
+        "AutoSE.Staged.stageStop"
+      ]
+    },
+    {
+      "python": "logic.workflows.staged._StageStop.wait",
+      "status": "untouched",
+      "lean": []
+    },
+    {
       "python": "logic.workflows.staged.asks_for_no_changes",
       "status": "mirrored+diff-tested",
       "lean": [
@@ -15210,7 +15413,7 @@
     {
       "python": "logic.common.changes._file_digest",
       "lean": [
-        "AutoSE.Tools.Slips.recorded"
+        "AutoSE.Tools.Slips.fileDigest"
       ],
       "status": "mirrored+diff-tested"
     },
@@ -15297,6 +15500,13 @@
       "lean": [
         "AutoSE.AgentLoop.absorb",
         "AutoSE.AgentLoop.recordInterrupted"
+      ],
+      "status": "mirrored+diff-tested"
+    },
+    {
+      "python": "logic.common.memory._cut",
+      "lean": [
+        "AutoSE.AgentLoop.cutText"
       ],
       "status": "mirrored+diff-tested"
     },
@@ -15848,6 +16058,13 @@
       "status": "mirrored+diff-tested"
     },
     {
+      "python": "logic.inference.openai_compatible._error_fields",
+      "lean": [
+        "AutoSE.Retry.perMinute"
+      ],
+      "status": "mirrored"
+    },
+    {
       "python": "logic.inference.openai_compatible._is_connection_failure",
       "lean": [
         "AutoSE.Providers.Network.isConnectionFailure"
@@ -15867,6 +16084,13 @@
         "AutoSE.Providers.Network.isNetworkChange"
       ],
       "status": "mirrored+diff-tested"
+    },
+    {
+      "python": "logic.inference.openai_compatible._raise_for_per_minute_limit",
+      "lean": [
+        "AutoSE.Retry.perMinute"
+      ],
+      "status": "mirrored"
     },
     {
       "python": "logic.inference.openai_compatible._reasoning_of",
@@ -15906,7 +16130,7 @@
     {
       "python": "logic.persistence.FileSessionStore._prune",
       "lean": [
-        "AutoSE.Session.Store.prune"
+        "AutoSE.Session.Store.pruneSessions"
       ],
       "status": "mirrored+diff-tested"
     },
@@ -15943,6 +16167,13 @@
       "python": "logic.persistence._is_format",
       "lean": [
         "AutoSE.Session.Store.isFormat"
+      ],
+      "status": "mirrored+diff-tested"
+    },
+    {
+      "python": "logic.persistence._is_session_name",
+      "lean": [
+        "AutoSE.Session.Store.idShaped"
       ],
       "status": "mirrored+diff-tested"
     },

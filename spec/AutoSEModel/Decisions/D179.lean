@@ -159,7 +159,14 @@ theorem option2_conflicts (R : Reporter) :
   · rw [a] at c; simp at c
   · rw [b] at c; simp at c
 
-/-! ## Question 3: what happens to the stopped stage's partial work? -/
+/-! ## Question 3: what happens to the stopped stage's partial work?
+
+Decided 3B, "as a person's stop", with the coordinator's reading (#187): an out-of-time stop
+behaves like a person's stop in every way but the reason it gives. A person's stop keeps the last
+finished reply of a `spark` call, but nothing of a stopped *stage* (`StageAgent.
+keeps_a_stopped_reply = False`, #150, #175): the run keeps the finished stages' artifacts and the
+files. So in a staged run, which is where a time budget applies, 3B keeps no text of the stopped
+stage (`option3B_in_a_stage`). -/
 
 /-- What survives a stop: the files the stage wrote, and the text it shows. `none`: no text;
 `some true`: the last finished reply; `some false`: a reply cut off mid-stream. -/
@@ -168,32 +175,45 @@ structure Kept where
   text : Option Bool
   deriving DecidableEq, Repr
 
-/-- What survives, given whether the stage had a finished reply when it was stopped. -/
-abbrev Keeper := Bool → Kept
+/-- What survives, given whether the call is a stage of a staged run, and whether it had a
+finished reply when it was stopped. -/
+abbrev Keeper := Bool → Bool → Kept
 
 /-- Today, the boundary check: files kept (DR-024), no text. -/
-def todayK : Keeper := fun _ => ⟨true, none⟩
+def todayK : Keeper := fun _ _ => ⟨true, none⟩
 
-/-- A person's stop (DR-030, #150): files kept, and the last finished reply, if any. -/
-def asAStopK : Keeper := fun finished => ⟨true, if finished then some true else none⟩
+/-- A person's stop (DR-030, #150): files kept; the last finished reply of a `spark` call, if
+any, and nothing of a stopped stage (`keeps_a_stopped_reply`). -/
+def asAStopK : Keeper := fun staged finished =>
+  ⟨true, if !staged && finished then some true else none⟩
 
 /-- DR-024: what a run wrote is kept, and `/undo` reverts it. -/
-def keepsFiles (K : Keeper) : Prop := ∀ f, (K f).files = true
+def keepsFiles (K : Keeper) : Prop := ∀ st f, (K st f).files = true
 
 /-- Never shows a reply cut off mid-stream as the answer (#150). -/
-def noCutText (K : Keeper) : Prop := ∀ f, (K f).text ≠ some false
+def noCutText (K : Keeper) : Prop := ∀ st f, (K st f).text ≠ some false
 
-def option3A (K : Keeper) : Prop := keepsFiles K ∧ ∀ f, (K f).text = none
+/-- Option A: drop the partial text everywhere. -/
+def option3A (K : Keeper) : Prop := keepsFiles K ∧ ∀ st f, (K st f).text = none
+/-- Option B, as decided: as a person's stop: nothing of a stopped stage, the last finished
+reply of a `spark` call. -/
 def option3B (K : Keeper) : Prop :=
-  keepsFiles K ∧ noCutText K ∧ (K true).text = some true ∧ (K false).text = none
+  keepsFiles K ∧ noCutText K ∧ (∀ f, (K true f).text = none) ∧
+    (K false true).text = some true ∧ (K false false).text = none
 
 theorem today_meets_3A : option3A todayK := by simp [option3A, keepsFiles, todayK]
 
 theorem asAStop_meets_3B : option3B asAStopK := by
-  refine ⟨fun f => rfl, fun f => ?_, rfl, rfl⟩
-  cases f <;> simp [asAStopK]
+  refine ⟨fun _ _ => rfl, fun st f => ?_, fun f => rfl, rfl, rfl⟩
+  cases st <;> cases f <;> simp [asAStopK]
 
+/-- In a staged run, where the time budget applies, B keeps no text of the stopped stage: the
+same as A there. -/
+theorem option3B_in_a_stage (K : Keeper) (h : option3B K) (f : Bool) : (K true f).text = none :=
+  h.2.2.1 f
+
+/-- A and B differ only on a `spark` call with a finished reply, which no time budget stops. -/
 theorem option3_conflicts (K : Keeper) : option3A K → ¬ option3B K :=
-  fun a b => by have := b.2.2.1; rw [a.2 true] at this; simp at this
+  fun a b => by have := b.2.2.2.1; rw [a.2 false true] at this; simp at this
 
 end AutoSE.Decisions.D179
