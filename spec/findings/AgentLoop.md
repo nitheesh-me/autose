@@ -188,6 +188,16 @@ proves it in any state (`AutoSE.AgentLoop.out_of_room_ends_the_call`). The recor
 
 ## AgentLoop-9: no scope has a size cap on what it holds
 
+**Fixed by the PR for nitheesh-me/autose#26 (decided in #147, option A).** `SessionMemory` stores
+each prompt and answer cut to `tuning.session.max_exchange_chars` (100,000 by default; `-1` keeps
+it whole), with "[… cut from the stored copy at N characters]" in place of the rest, when it
+records and when it restores; the turn's answer the person is shown is not cut. DR-004 and DR-021
+are amended (DR-004.c13, DR-021.c7). The refutation is now the proof `session_memory_bounded`
+(DR-004.c3, for the scopes the claim registers); the old witness is kept untagged as
+`session_memory_unbounded_before`, over a recorder with no exchange cap. `AgentMemory.messages` is
+not capped by this; it is outside DR-004.c3's registered scope and bounded per request by the
+context budget.
+
 - **Claim** DR-004.c3: "Every scope has a hard cap and fails explicitly on overflow rather than
   growing unbounded."
 - **Code** `src/logic/common/memory.py:310` (`SessionMemory.record` appends an exchange of any
@@ -195,7 +205,7 @@ proves it in any state (`AutoSE.AgentLoop.out_of_room_ends_the_call`). The recor
   round of an unlimited call.
 - **Trigger** `SessionMemory().record("p", "x" * 5_000_000)`.
 - **Repro** → `stored 5000000`, no error.
-- **Lean** `AutoSE.AgentLoop.session_memory_unbounded`
+- **Lean (before the fix)** `AutoSE.AgentLoop.session_memory_unbounded_before`
 - **Severity** low: the per-request context budget bounds what is sent; memory held is unbounded.
 - **Security** no
 - **Fix** cap an exchange's answer (truncate with a marker, or refuse), or soften the DR sentence.

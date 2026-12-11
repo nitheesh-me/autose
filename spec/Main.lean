@@ -576,6 +576,7 @@ def eval (j : Json) : Except String Json := do
     let (s, xs) := Session.Store.memRestore
       (Session.Store.effective (j.getObjValAs? Int "max_summary").toOption 2000)
       (Session.Store.effective (j.getObjValAs? Int "max_verbatim").toOption 4)
+      (Session.Store.effectiveCap (j.getObjValAs? Int "max_exchange").toOption 100000)
       (← getStr j "summary").toList ex
     return Json.arr #[toJson (String.ofList s), Json.arr (xs.toArray.map fun (a, b) => toJson #[a, b])]
   | "session_prune" =>
