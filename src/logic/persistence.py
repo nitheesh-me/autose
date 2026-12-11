@@ -99,9 +99,11 @@ def new_session_id() -> str:
 
     Time-ordered so a directory listing is chronological and "the latest
     session" needs no index, with a random suffix so two sessions started in
-    the same second do not overwrite each other.
+    the same second do not overwrite each other. The stamp is UTC: local time
+    repeats an hour when clocks fall back, and an id from the second 01:10
+    would sort before one from the first 01:30 (#52).
     """
-    stamp = time.strftime("%Y%m%d-%H%M%S", time.localtime())
+    stamp = time.strftime("%Y%m%d-%H%M%S", time.gmtime())
     return f"{stamp}-{uuid.uuid4().hex[:6]}"
 
 
@@ -320,13 +322,9 @@ class SessionRecord:
 
     @classmethod
     def from_dict(cls, document: Mapping[str, Any]) -> SessionRecord:
-        version = _int(document.get("version"))
-        if version > SESSION_FORMAT_VERSION:
-            raise SessionStoreError(
-                f"this session was written by a newer AutoSE (format {version}; "
-                f"this build understands {SESSION_FORMAT_VERSION}). Upgrade, or "
-                "start a new session."
-            )
+        version = document.get("version")
+        if not _is_format(version):
+            raise SessionStoreError(_version_refusal(version))
         identifier = str(document.get("id") or "")
         if not identifier:
             raise SessionStoreError("stored session has no id")
@@ -579,7 +577,7 @@ class FileSessionStore:
             self._note(f"{path.name} is not a stored session; skipping it")
             return None
         try:
-            return SessionRecord.from_dict(document)
+            record = SessionRecord.from_dict(document)
         except SessionStoreError as exc:
             self._note(f"{path.name}: {exc}")
             return None
@@ -597,6 +595,16 @@ class FileSessionStore:
                 f"({type(exc).__name__}: {exc}); skipping it"
             )
             return None
+        if path.name != self._path(record.id).name:
+            # A copy saved under another name (a backup, a sync conflict) would
+            # list as a second session with the same id that neither --resume
+            # nor delete can reach, which go by the file name (#89).
+            self._note(
+                f"{path.name} holds session {record.id}, which is stored as "
+                f"{self._path(record.id).name}; skipping it"
+            )
+            return None
+        return record
 
     def _prune(self) -> None:
         """Drop the oldest sessions past the cap. Best effort, never fatal."""
@@ -733,6 +741,38 @@ def _decode(value: Any) -> bytes | None:
         return base64.b64decode(value.encode("ascii"), validate=True)
     except (ValueError, UnicodeEncodeError):
         return None
+
+
+def _is_format(version: Any) -> bool:
+    """Whether *version* is the format this build reads: exactly the integer.
+
+    Every AutoSE has written ``version`` as an integer, so anything else (a
+    string, a fraction, ``true``, ``null``, no key at all) is a file this build
+    does not understand, and is refused rather than parsed as format 1 (#53).
+    """
+    return (
+        isinstance(version, int)
+        and not isinstance(version, bool)
+        and version == SESSION_FORMAT_VERSION
+    )
+
+
+def _version_refusal(version: Any) -> str:
+    """Why a record with *version* is refused (DR-026)."""
+    if isinstance(version, int) and not isinstance(version, bool):
+        if version > SESSION_FORMAT_VERSION:
+            return (
+                f"this session was written by a newer AutoSE (format {version}; "
+                f"this build understands {SESSION_FORMAT_VERSION}). Upgrade, or "
+                "start a new session."
+            )
+    shown = "no format version" if version is None else (
+        f"format version {json.dumps(version, default=str)[:40]}"
+    )
+    return (
+        f"this session has {shown}, which this build does not understand "
+        f"(it reads format {SESSION_FORMAT_VERSION}); start a new session."
+    )
 
 
 def _safe_id(session_id: str) -> str:
