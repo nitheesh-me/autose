@@ -95,12 +95,14 @@ def test_openai_compatible_stops_the_same_reply(monkeypatch):
         list(OpenAICompatibleChatModel(settings).stream([{"role": "user", "content": "x"}]))
 
 
-@finding(3)
-def test_home_path_into_the_workspace_is_not_refused(tmp_path, monkeypatch):
-    """DR-084.c6 — `AutoSE.SmallModels.home_path_inside_refused`."""
+def test_a_home_path_is_always_refused(tmp_path, monkeypatch):
+    """DR-084.c6, fixed by nitheesh-me/autose#70 (DR amended) —
+    `AutoSE.SmallModels.home_path_always_refused`."""
     home = (tmp_path / "home").resolve()
     root = home / "proj"
     root.mkdir(parents=True)
     (root / "notes.txt").write_text("n")
     monkeypatch.setenv("HOME", str(home))
-    assert refuse_escaping_command("cat ~/proj/notes.txt", root=root, cwd=root) is None
+    assert refuse_escaping_command("cat ~/proj/notes.txt", root=root, cwd=root) is not None
+    assert refuse_escaping_command("cat ~/other/notes.txt", root=root, cwd=root) is not None
+    assert refuse_escaping_command(f"cat {root / 'notes.txt'}", root=root, cwd=root) is None

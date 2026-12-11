@@ -731,18 +731,33 @@ theorem only_attention_is_reported (info : Option MInfo) (p : String) (serves : 
           obtain ⟨m, ⟨_, hm⟩, rfl⟩ := ha
           simp [Advice.needsAttention]; exact Or.inl (by simpa using hm)
 
-/-- DR-022: "When `max_context_length` exceeds `context_length`, session setup emits a warning
-naming both numbers and quoting `OLLAMA_CONTEXT_LENGTH=32768 ollama serve`." Since DR-034 a
-32,768-token window on a 262,144-token Ollama model gives no warning at all, and since DR-035 an
-Ollama remedy is never that command. -/
-@[dr_refutes "DR-022.c4" 60]
-theorem capped_window_no_warning :
+/-- Before #60: DR-022 said "When `max_context_length` exceeds `context_length`, session setup
+emits a warning naming both numbers and quoting `OLLAMA_CONTEXT_LENGTH=32768 ollama serve`."
+Since DR-034 a 32,768-token window on a 262,144-token Ollama model gives no warning at all, and
+since DR-035 an Ollama remedy is never that command. Kept as the record of the finding. -/
+theorem capped_window_no_warning_before :
     isContextCapped { served := some 32768, maximum := some 262144 } = true ∧
     capabilityWarnings (some { served := some 32768, maximum := some 262144 }) "ollama" true
       minUsableTokens = [] ∧
     capabilityWarnings (some { served := some 16384, maximum := some 262144 }) "ollama" true
       minUsableTokens =
       [.window ⟨.warning, some 32768, .yaml 32768, true⟩] := by decide
+
+/-- DR-022 (amended, #60): setup warns when the window is too small for AutoSE, and a window
+capped on purpose that clears the bar gets no warning. A 32,768-token cap on a 262,144-token
+Ollama model: no warning. 16,384 tokens: DR-034's `warning`, with AutoSE's own setting as the
+remedy (`inference.context_limit`, adjustable from the CTX panel). 4,096 tokens, below AutoSE's
+minimum: the below-minimum warning. A runtime that does not serve the window it is asked for is
+given its own setting instead. -/
+@[dr_claim "DR-022.c4"]
+theorem too_small_window_warns :
+    capabilityWarnings (some { served := some 32768, maximum := some 262144 }) "ollama" true
+      minUsableTokens = [] ∧
+    capabilityWarnings (some { served := some 16384, maximum := some 262144 }) "ollama" true
+      minUsableTokens = [.window ⟨.warning, some 32768, .yaml 32768, true⟩] ∧
+    (capabilityWarnings (some { served := some 4096, maximum := some 262144 }) "ollama" true
+      minUsableTokens).any
+      (fun w => match w with | .tooSmall _ => true | _ => false) = true := by decide
 
 /-- The #122 witness, before the fix, untagged: a model served at 4,096 with an 8,192 floor is
 offered its own window (it is in use), noted as the minimum: the note was chosen against

@@ -21,6 +21,10 @@ Every downstream stage that touches those requirements (an implementation stage,
 
 The workflow's runner enforces fail-closed completion: a verification stage's "passed" verdict is **not accepted at face value**. The runner independently parses the verification stage's ledger and overrides a claimed pass into a loopback (with the specific unmet requirement IDs surfaced as feedback) if any requirement is missing, unverified, or marked failed. A structurally invalid ledger (bad IDs, wrong format) is itself treated as a stage failure, not silently ignored, and blocks that stage's output from becoming canonical state.
 
+**Amended (2026-12-12, #17 pair 17):** DR-017 tolerates presentation variance in the ledger (the separator, a status's capitalisation, prose after the last item); a structurally invalid ledger still fails the stage. "A formatting slip fails the stage" below means a structural one.
+
+**Amended (2026-12-12, #17 pair 18):** DR-072 lets Validate mark a requirement `Verified` from diff or command output AutoSE put in its input, as well as from a check it ran itself. The fail-closed rules above are unchanged: an unmet requirement still overrides a claimed pass.
+
 ## Consequences
 
 ### Positive

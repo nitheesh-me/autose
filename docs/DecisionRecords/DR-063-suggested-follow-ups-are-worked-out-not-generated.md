@@ -30,7 +30,9 @@ can differ between the dashboard and the terminal.
     stopped". Any other failure: "Try again: <what failed>", in plain words.
   - Requirements the validator marked Failed, and, in a run that completed,
     requirements it never verified (DR-038): "Finish R3: <requirement>", at
-    most two of them. In a run that stopped, an unverified requirement is
+    most two of them. When no check ran (DR-083), a completed run suggests
+    only requirements Execute left unfinished; one left `Implemented` counts
+    as finished. In a run that stopped, an unverified requirement is
     left to "carry on".
   - Files still changed (DR-024; undone ones do not count): "Add tests for
     <file>" when the run completed, changed a source file and touched no test
@@ -60,6 +62,8 @@ can differ between the dashboard and the terminal.
   as a chip does. Typing the label would not do: "Carry on from where it
   stopped" means nothing to a model that never saw the stopped run. After a
   run that ended with no turn, `/next` offers nothing.
+
+**Amended (2026-12-12, #66):** Since DR-083 craft and forge run no check, and a requirement Execute left `Implemented` is as finished as a requirement gets. With no check, a completed run suggests only requirements left unfinished. The rule above now says so (Discussion #148).
 
 ## Consequences
 
