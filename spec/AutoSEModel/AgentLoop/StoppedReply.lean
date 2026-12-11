@@ -81,6 +81,7 @@ def stateOf : Step → St
 theorem step_malformed (cfg : Cfg) (s : St) (hm : s.malformed < maxMalformed) :
     step cfg .malformed s =
       .next { s with malformed := s.malformed + 1, mem := s.mem.addNudge .malformed,
+                     iters := if cfg.malformedCounts then s.iters else s.iters - 1,
                      events := s.events ++ [.toolCallMalformed s.mem.rounds (s.malformed + 1)] } := by
   simp [step, Nat.not_le.mpr hm]
 

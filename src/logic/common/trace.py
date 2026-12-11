@@ -88,7 +88,7 @@ _NOTE_FIELDS: dict[str, tuple[str, ...]] = {
     "approval_resolved": ("tool", "approved", "reason"),
     "agent_nudged": ("attempt",),
     "tool_call_repeated": ("tool", "count"),
-    "tool_call_malformed": ("attempt",),
+    "tool_call_malformed": ("attempt", "reason"),
     "agent_stalled": (),
     "agent_context_thrashing": (),
     "agent_round_cap_reached": (),
