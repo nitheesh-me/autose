@@ -270,12 +270,13 @@ def objectThenEnd : List String → Bool
   | o :: rest => objects.contains o && ends rest
   | [] => false
 
-/-- `_object_ends`: `[any|the|my|a] (file|files|code|anything)`, ending its clause. -/
-@[py_mirror "logic.workflows.staged._object_ends"]
+/-- An optional "source" ("the source code"), then an object ending its clause. -/
 def sourceThenObject : List String → Bool
   | m :: rest => if m = "source" then objectThenEnd (dropBreaks rest) else objectThenEnd (m :: rest)
   | [] => false
 
+/-- `_object_ends`: `[any|the|my|a] [source] object`, ending its clause. -/
+@[py_mirror "logic.workflows.staged._object_ends"]
 def objectEnds (ws : List String) : Bool :=
   match dropBreaks ws with
   | d :: rest =>

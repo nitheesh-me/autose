@@ -16075,7 +16075,7 @@
     {
       "python": "logic.workflows.staged._object_ends",
       "lean": [
-        "AutoSE.Tools.Slips.sourceThenObject"
+        "AutoSE.Tools.Slips.objectEnds"
       ],
       "status": "mirrored+diff-tested"
     },
