@@ -389,8 +389,8 @@ class SessionMemory:
             self.last_compression_error = _describe(exc)
             return
         except BaseException as exc:
-            # A second ctrl-c in the summary request (#129), or a headless run
-            # ended by SIGTERM/SIGHUP (`SystemExit`): a failed summary like any
+            # A second ctrl-c in the summary request (#129), or a run ended by
+            # SIGTERM/SIGHUP (`SystemExit`, DR-062): a failed summary like any
             # other, so the drop is counted (and reported by `Session._record`),
             # then the interrupt goes on.
             self.compression_failures += 1

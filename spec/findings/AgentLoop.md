@@ -331,8 +331,8 @@ Found while reviewing #112. Lean: `AutoSE.AgentLoop.malformed_in_last_round_not_
 ## AgentLoop-17: ctrl-c during the history summary loses the oldest exchange silently, #129
 
 **Fixed by nitheesh-me/autose#129.** `_absorb` counts a summary request ended by
-`KeyboardInterrupt` as a failed summary (the exchange is dropped, both counters go up, the error
-is "interrupted") and lets the interrupt go on; `Session._record` reports the drop
+`KeyboardInterrupt` (or `SystemExit`, "terminated") as a failed summary (the exchange is
+dropped, both counters go up, the error is "interrupted") and lets the interrupt go on; `Session._record` reports the drop
 (`history_dropped`) and calls `persist()` in a `finally`, and the terminal says "this turn was
 kept" when the abort came after the turn was recorded (DR-024, amended). Lean proves DR-004.c4 on
 this path (`AutoSE.AgentLoop.interrupted_compression_logged`, over `promoteInterrupted`;

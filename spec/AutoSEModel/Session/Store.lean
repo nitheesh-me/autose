@@ -235,9 +235,8 @@ theorem every_turn_saved (e : AutoSE.Outcome.RunEnd) :
 /-- DR-024 (amended for #129): "A second ctrl-c can also land after the run is recorded, most
 often in the history summary that recording it asks for (DR-004). The turn is then kept, with its
 changes, and saved, and the TUI says that `/undo` can revert it rather than that the turn was not
-recorded." For a
-completed turn whose summary request is interrupted (a session at its verbatim bound, with a
-summariser and a summary allowed), the interrupt escapes `_record` after the turn was recorded
+recorded." For a completed turn whose summary request is interrupted (a session at its verbatim
+bound, with a summariser and a summary allowed), the interrupt escapes `_record` after the turn was recorded
 and saved, so the line `App._turn` prints (`abort_note` of whether the history grew) is the
 "kept" one. A second ctrl-c in the run itself records no turn and gets the "not recorded" line.
 Before #129 the same input escaped unsaved, under the "not recorded" line. -/
