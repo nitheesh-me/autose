@@ -990,14 +990,16 @@ def test_the_rail_shows_the_tier_a_running_turn_was_sent_with():
     assert json.loads(result.stdout)["tier"] == "craft"
 
 
-@seen_in_the_dashboard(19)
 def test_the_card_shows_the_key_the_start_up_provider_uses(tmp_path, monkeypatch):
     """DR-036.c5: "Where a provider's key comes from, in order: `AUTOSE_API_KEY` (for the
     configured provider, at start-up, as before); the credentials file; …", and a `KeyView`'s
-    source is `stored`, `environment` or `config` — Dashboard-19.
+    source is `stored`, `environment` or `config` — Dashboard-19, fixed by
+    nitheesh-me/autose#183 (decided in discussion #185, option 2).
 
     With a key saved for the start-up provider and `AUTOSE_API_KEY` set, start-up uses the
-    variable's key, but the provider's card shows the saved key's tail, labelled `stored`.
+    variable's key; the card now shows that key, labelled `environment`, with the saved key's
+    tail beside it so it can still be removed. Before the fix it showed the saved key's tail,
+    labelled `stored`.
     """
     from logic.config import load_config
     from logic.credentials import CredentialStore
@@ -1025,3 +1027,4 @@ def test_the_card_shows_the_key_the_start_up_provider_uses(tmp_path, monkeypatch
     rows = {row["provider"]: row for row in bridge.providers()["providers"]}
     assert (rows["vllm"]["masked_key"], rows["vllm"]["key_source"]) == (
         "••••abcd", "environment")
+    assert rows["vllm"]["saved_key"] == "••••wxyz"
