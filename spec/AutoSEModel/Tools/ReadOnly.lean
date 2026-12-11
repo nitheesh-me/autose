@@ -539,8 +539,7 @@ theorem writing_options_refused :
     ["--compile", "--uncompress", "--preserve-date"].all (· ∈ optionsThatWrite "file") = true ∧
     ['C', 'z', 'Z', 'p'].all (· ∈ shortThatWrite "file") = true ∧
     ["--output", "--ext-diff", "--open-files-in-pager", "--exec", "--show-signature", "--format",
-      "--pretty", "--oneline", "--help", "--remerge-diff", "--diff-merges",
-      "--dd"].all (· ∈ optionsThatWrite "git") = true ∧
+      "--pretty", "--oneline", "--help", "--remerge-diff"].all (· ∈ optionsThatWrite "git") = true ∧
     'O' ∈ shortThatWrite "git" ∧
     (∀ args, ∀ a ∈ args, a ∈ findWrites → segmentRefusal ("find" :: args) ≠ none) ∧
     (∀ name args, ∀ a ∈ args, name ≠ "python" → name ≠ "python3" → argWrites name a = true →

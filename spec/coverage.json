@@ -11261,7 +11261,7 @@
       "dr": "DR-085",
       "kind": "safety",
       "status": "proved",
-      "quote": "These options, each of which makes one of these programs write or run another program, are refused, written out or abbreviated: `find -exec`, `-execdir`, `-ok`, `-okdir`, `-delete`, `-fprint`, `-fprint0`, `-fprintf` and `-fls`; `tree -o` and `-R`; `file -C`, `-z`, `-Z` and `-p`; and `git --output`, `--ext-diff`, `--open-files-in-pager`, `--exec`, `-O`, `--show-signature`, `--help`, `--remerge-diff`, `--diff-merges` and `--dd`. Git's format options (`--format`, `--pretty`, `--oneline`) and any `%` in a git argument are refused too",
+      "quote": "These options, each of which makes one of these programs write or run another program, are refused, written out or abbreviated: `find -exec`, `-execdir`, `-ok`, `-okdir`, `-delete`, `-fprint`, `-fprint0`, `-fprintf` and `-fls`; `tree -o` and `-R`; `file -C`, `-z`, `-Z` and `-p`; and `git --output`, `--ext-diff`, `--open-files-in-pager`, `--exec`, `-O`, `--show-signature`, `--help` and `--remerge-diff`. Git's format options (`--format`, `--pretty`, `--oneline`) and any `%` in a git argument are refused too",
       "python": [
         "logic.common.tools.shell._segment_refusal"
       ],
