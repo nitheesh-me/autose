@@ -475,6 +475,23 @@ modelled.
 - **Fix** show the key the configured provider uses: label it `environment` when
   `AUTOSE_API_KEY` supplied it, with the saved key still removable.
 
+## Dashboard-20: the Steps tab shows a list argument as "[object Object]"
+
+Found while taking the screenshots for #190. No Lean witness: the inspector is drawn in the
+browser.
+
+- **Claim** DR-037: "A row expands to show the call's arguments and the result preview."
+- **Code** `toolStepMarkup` (`src/gui/static/inspector.js`) writes each argument as
+  `escapeHtml(String(value))`, so a list or an object reads "[object Object]". `edit_file`'s
+  `edits` is always a list of objects. The approval card (`app.js`) already writes such a value
+  with `JSON.stringify`.
+- **Trigger** any `edit_file` step, opened in the Steps tab.
+- **Repro** (`test_the_steps_tab_shows_a_list_argument`, in node): the open step shows
+  `edits [object Object]`.
+- **Severity** low: the change itself is in the diff; the step just cannot show what it was
+  asked to replace. **Security** no.
+- **Fix** write a non-string value as JSON, as the approval card does.
+
 ## Out-of-scope reclassifications
 
 - **DR-032.c4** ("A Pro config's `tuning.forge` section and `prompts.design` override are ignored

@@ -212,6 +212,45 @@ though a run in it goes ahead. The panel now passes the floor (0) and starts the
 `lowest`; such a window is noted "below AutoSE's default minimum — the floor is off, so a run goes
 ahead" (c17, `floor_off_choices`).
 
+## Context-7: the floor among the window choices is noted "more room for long runs"
+
+Found while reviewing #194 (#180's follow-up). No Lean witness: the notes' words are not modelled.
+
+- **Claim** DR-035: `window_choices()` offers windows "each with a note about what it means here:
+  the minimum, tight, room for every stage, or more room at a cost …".
+- **Code** `window_choices` picks each note against `comfortable` (32,768): below half of it is
+  "AutoSE's minimum", up to it "tight", at it "room for every stage", above it "more room for
+  long runs". A floor above 32,768 is offered (any value since #194) and marked suggested, but
+  noted "more room for long runs; …", the note of 131,072 too.
+- **Trigger** `tuning.context.min_usable_context_tokens` above 32,768 (65,536, 50,000), and a
+  window in use below it. The CTX panel passes the configured floor since #184; before #194 a
+  65,536 floor did this too.
+- **Repro** `test_the_floor_among_the_choices_is_noted_as_the_minimum`.
+- **Severity** low: a non-default floor. The suggested row says it is a luxury when it is the
+  least a run needs. **Security** no.
+- **Fix** note a choice equal to `min_usable` as AutoSE's minimum, whatever its size, before the
+  comparisons with `comfortable`.
+
+## Context-8: the suggested window is not among the choices
+
+Found while reviewing #194. No Lean witness: `window_choices`'s offered set is modelled
+(DR-035.c11), but no claim ties it to the suggestion.
+
+- **Claim** DR-035: "The dashboard's context panel shows them, marks the one in use and the
+  suggested one".
+- **Code** `window_choices` marks `max(min_usable, min(comfortable, ceiling))` as suggested, and
+  `advise_context` recommends the same window. When the model's maximum is below 32,768 and not
+  a power of two, that is the maximum, but the choices are the powers of two up to it, the floor
+  (since #194) and the window in use; the maximum is none of them.
+- **Trigger** a model with a maximum such as 20,000, served below it (a configured
+  `inference.context_limit`, or a smaller window picked in the panel).
+- **Repro** `test_the_suggested_window_is_among_the_choices`: served 8,192 of 20,000; the verdict
+  suggests 20,000; the choices are 8,192 and 16,384, none suggested.
+- **Severity** low: small models only. The panel recommends a window it does not let the person
+  pick. **Security** no.
+- **Fix** add the suggested window to the offered set, as #194 does for the floor (or offer the
+  model's maximum whenever it is not a power of two).
+
 ## Abstractions worth knowing
 
 - **Safety factor.** `_message_budget` computes `math.floor(input_budget / safety_factor)` in
