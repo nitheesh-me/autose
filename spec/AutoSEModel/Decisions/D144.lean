@@ -5,8 +5,9 @@ does `max_validation_iterations` count send-backs (DR-009) or Validate rounds (t
 Each option is a property of a runner `R` with the shape of the staged runner
 (`AutoSE.Staged.run`, `StagedWorkflow.stream`), on craft with a Validate stage that rejects
 every round, for caps 1 and 2. Option C ("wait for DR-083") is a scheduling choice with no
-proposition; today's code keeps option B, and since DR-083 no shipped tier has the Validate
-stage this runner needs (`AutoSE.Pipeline.Facts.craftStages`).
+proposition. Decided: A; the code keeps option A since #8's fix (before it, option B, kept here
+with `roundsCap`). Since DR-083 no shipped tier has the Validate stage this runner needs
+(`AutoSE.Pipeline.Facts.craftStages`).
 
 None of these theorems is tagged; they record the decision, not a claim.
 -/
@@ -36,13 +37,19 @@ a cap of `n` allows `n` Validate rounds, so `n - 1` send-backs. -/
 def optionB (R : Runner) : Prop :=
   ∀ n ∈ [1, 2], stopsAtCap R n ∧ validateRounds R n = n
 
-/-- Today's runner satisfies option B. -/
-theorem current_code_satisfies_B : optionB (run craft) := by
+/-- Decided: A (#8). Today's runner satisfies option A. -/
+theorem current_code_satisfies_A : optionA (run craft) := by
+  unfold optionA stopsAtCap validateRounds; decide +kernel
+
+/-- So today's runner violates option B. -/
+theorem current_code_violates_B : ¬ optionB (run craft) := by
   unfold optionB stopsAtCap validateRounds; decide +kernel
 
-/-- Today's runner violates option A: with a cap of 1, work is never sent back. -/
-theorem current_code_violates_A : ¬ optionA (run craft) := by
-  unfold optionA stopsAtCap validateRounds; decide +kernel
+/-- The runner before the decision (`roundsCap`) satisfied option B: with a cap of 1, work was
+never sent back. -/
+theorem code_before_satisfied_B :
+    optionB (fun b => run craft { b with roundsCap := true }) := by
+  unfold optionB stopsAtCap validateRounds; decide +kernel
 
 /-- The options conflict on a cap of 1. -/
 theorem options_conflict (R : Runner) : optionA R → optionB R → False := by

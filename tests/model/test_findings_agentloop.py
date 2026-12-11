@@ -99,9 +99,8 @@ def test_length_stopped_silent_turn_is_output_budget_exhausted(tmp_path):
     assert agent.run("q").stop_reason == "output_budget_exhausted"
 
 
-@finding(3)
 def test_two_nudges_then_empty_answer_in_execute(tmp_path):
-    """DR-019.c4 — `AutoSE.AgentLoop.execute_silent_nudged_five_times`."""
+    """DR-019.c4, fixed by nitheesh-me/autose#21 — `AutoSE.AgentLoop.silent_nudged_twice_everywhere`."""
     agent, sink, _ = _agent(tmp_path, [CompletionResult()] * 6)
     agent.requires_changes = True
     result = agent.run("q")

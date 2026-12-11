@@ -1,11 +1,11 @@
 {
   "summary": {
-    "claims": 685,
-    "in_scope": 575,
+    "claims": 686,
+    "in_scope": 576,
     "by_status": {
       "out-of-scope": 110,
-      "proved": 527,
-      "refuted": 25,
+      "proved": 530,
+      "refuted": 23,
       "unmodelled": 23
     },
     "settled_pct": 96.0,
@@ -122,8 +122,8 @@
       "refuted": 2
     },
     "DR-009": {
-      "proved": 4,
-      "refuted": 2
+      "proved": 5,
+      "refuted": 1
     },
     "DR-010": {
       "proved": 2
@@ -159,8 +159,7 @@
       "refuted": 1
     },
     "DR-019": {
-      "proved": 7,
-      "refuted": 1
+      "proved": 8
     },
     "DR-020": {
       "proved": 3
@@ -197,7 +196,7 @@
       "unmodelled": 1
     },
     "DR-030": {
-      "proved": 21,
+      "proved": 22,
       "unmodelled": 1,
       "out-of-scope": 6
     },
@@ -1258,20 +1257,17 @@
       "id": "DR-009.c2",
       "dr": "DR-009",
       "kind": "bound",
-      "status": "refuted",
+      "status": "proved",
       "quote": "a configurable cap on how many times the verifying stage may send work back before the runner stops the workflow itself, independent of what the verifying stage's own verdict says.",
       "python": [
         "logic.workflows.staged.WorkflowBounds.validation_iterations",
         "logic.workflows.staged.StagedWorkflow.stream",
         "logic.errors.IterationBudgetExhausted"
       ],
-      "proved_by": [],
-      "refuted_by": [
-        {
-          "decl": "AutoSE.Staged.cap_one_allows_no_loopback",
-          "issue": 8
-        }
+      "proved_by": [
+        "AutoSE.Staged.cap_counts_send_backs"
       ],
+      "refuted_by": [],
       "reason": ""
     },
     {
@@ -2241,20 +2237,17 @@
       "id": "DR-019.c4",
       "dr": "DR-019",
       "kind": "bound",
-      "status": "refuted",
+      "status": "proved",
       "quote": "This is bounded at two nudges per agent call by default. After that the call ends with its existing `empty_answer` outcome and the stage-level retry takes over as before",
       "python": [
         "logic.common.agent.BaseAgent.__init__",
         "logic.common.agent.BaseAgent._iterate",
         "logic.common.agent.BaseAgent._final_stop_reason"
       ],
-      "proved_by": [],
-      "refuted_by": [
-        {
-          "decl": "AutoSE.AgentLoop.execute_silent_nudged_five_times",
-          "issue": 21
-        }
+      "proved_by": [
+        "AutoSE.AgentLoop.silent_nudged_twice_everywhere"
       ],
+      "refuted_by": [],
       "reason": ""
     },
     {
@@ -3926,7 +3919,6 @@
         "logic.workflows.staged._failure_reason"
       ],
       "proved_by": [
-        "AutoSE.Pipeline.Runner.same_reason_only_when",
         "AutoSE.Pipeline.Runner.same_reason_when"
       ],
       "refuted_by": [],
@@ -4032,6 +4024,21 @@
       ],
       "proved_by": [
         "AutoSE.Pipeline.Runner.round_capped_not_counted"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-030.c29",
+      "dr": "DR-030",
+      "kind": "liveness",
+      "status": "proved",
+      "quote": "The model's own text that a complaint quotes does not count: two complaints that a ledger line is malformed have the same reason whatever line they quote, and two that refuse a requirement's status have the same reason when they name the same requirement and the same allowed statuses, whatever status they quote.",
+      "python": [
+        "logic.workflows.staged._failure_reason"
+      ],
+      "proved_by": [
+        "AutoSE.Pipeline.Runner.quoted_text_does_not_count"
       ],
       "refuted_by": [],
       "reason": ""

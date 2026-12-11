@@ -3,7 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-08-31
 - **Decision owners:** AutoSE maintainers
-- **Scope:** `src/logic/limits.py`, `src/logic/common/cancel.py`, `src/logic/tuning.py`, the agent loop, the staged runner, and every Adapter. **Amends DR-009 — the mechanism stands, the defaults invert. Does not supersede it.** **Amended 2026-12-02: session memory's two counts take `0` literally (§1).** **Amended 2026-12-07: a stop asked for during a call that does not look at the token is seen when it returns, and a stopped run is never reported as completed (§4, #5).** **Amended 2026-12-11: a stage that fails for the same reason five times in a row stops, and retries after the first are paced (Negative consequences, #130).**
+- **Scope:** `src/logic/limits.py`, `src/logic/common/cancel.py`, `src/logic/tuning.py`, the agent loop, the staged runner, and every Adapter. **Amends DR-009 — the mechanism stands, the defaults invert. Does not supersede it.** **Amended 2026-12-02: session memory's two counts take `0` literally (§1).** **Amended 2026-12-07: a stop asked for during a call that does not look at the token is seen when it returns, and a stopped run is never reported as completed (§4, #5).** **Amended 2026-12-11: a stage that fails for the same reason five times in a row stops, and retries after the first are paced (Negative consequences, #130).** **Amended 2026-12-12: the model's quoted text in a complaint does not make a new reason (Negative consequences, #161).**
 
 ## Context
 
@@ -196,6 +196,14 @@ dashboard's request reaches a turn already running on a worker.
   ledger this decision was made for. A configured `max_format_retries` allows
   the same number of attempts and gives the same message as before, and the
   same-reason stop does not apply to it.
+
+  **Amended (2026-12-12, #161):** A model whose ledger line was malformed a
+  little differently each time was never stopped, since the complaint quotes
+  the line. The model's own text that a complaint quotes does not count: two
+  complaints that a ledger line is malformed have the same reason whatever
+  line they quote, and two that refuse a requirement's status have the same
+  reason when they name the same requirement and the same allowed statuses,
+  whatever status they quote.
 - Every enforcement site now branches on `int | None` instead of `int`. The
   normalising helpers keep that in one shape, but it is more type surface than
   a plain integer cap.

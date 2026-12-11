@@ -6,7 +6,8 @@ Each option is a property of an agent loop `L` with the shape of `BaseAgent._ite
 (`AutoSE.AgentLoop.iterate`), observed on a model that never says anything: eight empty replies
 (more than either option uses), first in a stage that need not change files, then in one that
 must (`requires_changes`, Execute). A sub-property records what option A keeps: the "make the
-changes" nudge still fires when the model answers in text but changed nothing.
+changes" nudge still fires when the model answers in text but changed nothing. Decided: A; the
+code keeps option A since #21's fix (before it, option B, kept here with `emptyChangeNudge`).
 
 None of these theorems is tagged; they record the decision, not a claim.
 -/
@@ -43,13 +44,19 @@ is still asked to make the changes. -/
 def changeNudgeOnText (L : Loop) : Prop :=
   Event.changeNudged ∈ (L { requiresChanges := true } talksOnly {}).2.events
 
-/-- Today's loop satisfies option B (see `execute_silent_nudged_five_times`). -/
-theorem current_code_satisfies_B : optionB iterate := by
+/-- Decided: A (#21). Today's loop satisfies option A (see `silent_nudged_twice_everywhere`). -/
+theorem current_code_satisfies_A : optionA iterate := by
+  unfold optionA endsEmptyAfter; decide +kernel
+
+/-- So today's loop violates option B. -/
+theorem current_code_violates_B : ¬ optionB iterate := by
   unfold optionB endsEmptyAfter; decide +kernel
 
-/-- Today's loop violates option A: in Execute the silent model gets five nudges. -/
-theorem current_code_violates_A : ¬ optionA iterate := by
-  unfold optionA endsEmptyAfter; decide +kernel
+/-- The loop before the decision (`emptyChangeNudge`) satisfied option B: in Execute the silent
+model got five nudges. -/
+theorem code_before_satisfied_B :
+    optionB (fun cfg => iterate { cfg with emptyChangeNudge := true }) := by
+  unfold optionB endsEmptyAfter; decide +kernel
 
 /-- Today's loop has the nudge option A keeps. -/
 theorem current_code_nudges_text_without_changes : changeNudgeOnText iterate := by

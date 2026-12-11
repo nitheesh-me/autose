@@ -104,6 +104,13 @@ RETRY_PAUSE_SECONDS = 1.0
 
 #: A missing-section complaint, once `_failure_reason` has folded it.
 _MISSING_SECTION = re.compile(r"\Amissing the '(?P<section>[^']+)' section\b")
+#: A malformed-line complaint, folded: the rest quotes the model's line.
+_MALFORMED_LINE = "malformed ledger line:"
+#: A refused-status complaint, folded. The quoted status is the model's; the
+#: last "; this stage may only use:" starts the allowed list, whatever it quotes.
+_REFUSED_STATUS = re.compile(
+    r"\Arequirement (?P<id>\S+) has status .*; this stage may only use: (?P<allowed>.*)\Z"
+)
 
 
 def _failure_reason(complaint: str) -> str:
@@ -112,13 +119,23 @@ def _failure_reason(complaint: str) -> str:
     The complaint with runs of whitespace folded to one space and case folded,
     so a difference in spacing or case alone is not progress. For a missing
     section, only the section's name counts, whatever the rest of the message
-    says. Anything else that differs, such as which ledger line is malformed,
-    makes it a different reason. The two kinds are prefixed so that no
-    complaint's text can equal a missing section's reason.
+    says. The model's own text quoted in a complaint does not count either
+    (#161): every malformed ledger line is one reason, whatever line it quotes,
+    and a refused status counts by its requirement and the statuses allowed,
+    whatever status it quotes. Anything else that differs makes it a different
+    reason. The kinds are prefixed so that no complaint's text can equal
+    another kind's reason.
     """
     text = " ".join(complaint.split()).casefold()
     missing = _MISSING_SECTION.match(text)
-    return f"missing:{missing.group('section')}" if missing else f"text:{text}"
+    if missing:
+        return f"missing:{missing.group('section')}"
+    if text.startswith(_MALFORMED_LINE):
+        return "malformed:"
+    status = _REFUSED_STATUS.match(text)
+    if status:
+        return f"status:{status.group('id')} {status.group('allowed')}"
+    return f"text:{text}"
 
 
 def _retry_pause(attempt: int) -> float:
@@ -165,9 +182,9 @@ class WorkflowBounds:
     repo actually asked for.
     """
 
-    #: How many validation rounds are allowed. The last one cannot send work
-    #: back — reaching this count stops the workflow — so a cap of 3 permits
-    #: two loopbacks and three attempts at passing.
+    #: How many times Validate may send work back (DR-009). The next rejection
+    #: stops the workflow, so a cap of 3 permits three loopbacks and four
+    #: attempts at passing (#8). Like every count, it is at least 1 (DR-030).
     max_validation_iterations: int = UNLIMITED
     #: Wall-clock ceiling for the whole request.
     time_budget_seconds: float = float(UNLIMITED)
@@ -558,11 +575,11 @@ class StagedWorkflow:
                         # out of the attempt, as below.
                         verdict = _with_unconfirmed(verdict, unconfirmed, unconfirmed_ids)
                     cap = bounds.validation_iterations
-                    if cap is not None and loopbacks >= cap:
+                    if cap is not None and loopbacks > cap:
                         raise IterationBudgetExhausted(
                             f"Validation rejected the work {loopbacks} time(s), "
-                            "reaching the cap. The task is NOT complete. Last "
-                            f"feedback: {verdict.feedback}",
+                            f"and the cap allows {cap} send-back(s). The task is NOT "
+                            f"complete. Last feedback: {verdict.feedback}",
                             stage=VALIDATE,
                             iterations=loopbacks,
                         )

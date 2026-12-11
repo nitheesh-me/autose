@@ -372,8 +372,9 @@ def test_a_re_check_that_verified_part_of_it_says_what_it_verified(tmp_path):
 
 
 def test_a_cap_reached_on_the_re_check_keeps_the_first_pass_s_defect(tmp_path):
-    """#159 (review): with `max_validation_iterations: 2` the run ends on the re-check; the
-    message the person reads still carries the defect the first pass named."""
+    """#159 (review): with `max_validation_iterations: 1` the run ends on the re-check (the
+    first pass's send-back is the one allowed, #8); the message the person reads still carries
+    the defect the first pass named."""
     request = _request(
         tmp_path,
         [
@@ -384,7 +385,7 @@ def test_a_cap_reached_on_the_re_check_keeps_the_first_pass_s_defect(tmp_path):
         ],
     )
     outcome = StagedWorkflow(
-        CRAFT, (PLAN, EXECUTE, VALIDATE), bounds=WorkflowBounds(max_validation_iterations=2)
+        CRAFT, (PLAN, EXECUTE, VALIDATE), bounds=WorkflowBounds(max_validation_iterations=1)
     ).run(request)
     assert outcome.stop_reason == "attempts_exhausted"
     assert "returns None on empty input" in outcome.answer
@@ -454,11 +455,12 @@ def test_a_reason_reads_as_one_sentence(tmp_path, reason, said):
 
 
 def test_the_cap_reached_on_an_unchecked_round_reports_the_reason(tmp_path):
-    """With a cap of one, the round that would be re-checked ends the run; its
-    message still carries what the validator said."""
+    """With a cap of one, spent on an earlier send-back, the round that would be re-checked
+    ends the run; its message still carries what the validator said."""
+    failing = validate("R1", "R2", status="Failed", verdict="VERDICT: FAIL execute — nope")
     request = _request(
         tmp_path,
-        [plan("R1", "R2"), execute("R1", "R2"),
+        [plan("R1", "R2"), execute("R1", "R2"), failing, execute("R1", "R2"),
          _unchecked_r2("VERDICT: FAIL execute — returns None on empty input")],
     )
     workflow = StagedWorkflow(
@@ -672,7 +674,8 @@ def test_the_loopback_cap_stops_the_workflow_and_is_not_a_success(tmp_path):
     failing = validate("R1", status="Failed", verdict="VERDICT: FAIL execute — nope")
     request = _request(
         tmp_path,
-        [plan("R1"), execute("R1"), failing, execute("R1"), failing, execute("R1"), failing],
+        [plan("R1"), execute("R1"), failing, execute("R1"), failing, execute("R1"), failing,
+         execute("R1"), failing],
     )
     workflow = StagedWorkflow(
         CRAFT, (PLAN, EXECUTE, VALIDATE), bounds=WorkflowBounds(max_validation_iterations=3)
@@ -680,9 +683,37 @@ def test_the_loopback_cap_stops_the_workflow_and_is_not_a_success(tmp_path):
     outcome = workflow.run(request)
     assert not outcome.succeeded
     assert outcome.stop_reason == "attempts_exhausted"
-    # A cap of 3 means three validation rounds: two send-backs, then a stop.
-    assert "3 time(s)" in outcome.answer
+    # A cap of 3 is three send-backs (DR-009, #8): four validation rounds, then a stop.
+    assert "rejected the work 4 time(s)" in outcome.answer
+    assert "the cap allows 3 send-back(s)" in outcome.answer
+    assert len(request.events.of_type("loopback")) == 3
     assert "NOT complete" in outcome.answer
+
+
+@pytest.mark.parametrize("cap", [1, 2, 3, 4])
+def test_the_cap_is_the_number_of_send_backs(tmp_path, cap):
+    """#8, DR-009: "how many times the verifying stage may send work back". A cap of N sends
+    work back N times; the next rejection stops the run."""
+    failing = validate("R1", status="Failed", verdict="VERDICT: FAIL execute — nope")
+    script = [plan("R1"), execute("R1")] + [failing, execute("R1")] * cap + [failing]
+    request = _request(tmp_path, script)
+    outcome = StagedWorkflow(
+        CRAFT, (PLAN, EXECUTE, VALIDATE), bounds=WorkflowBounds(max_validation_iterations=cap)
+    ).run(request)
+    assert outcome.stop_reason == "attempts_exhausted"
+    assert len(request.events.of_type("loopback")) == cap
+    assert f"rejected the work {cap + 1} time(s)" in outcome.answer
+
+
+def test_a_pass_within_the_cap_completes(tmp_path):
+    """One send-back with a cap of 1, then a pass: completed (before #8 it stopped)."""
+    failing = validate("R1", status="Failed", verdict="VERDICT: FAIL execute — nope")
+    request = _request(tmp_path, [plan("R1"), execute("R1"), failing, execute("R1"),
+                                  validate("R1")])
+    outcome = StagedWorkflow(
+        CRAFT, (PLAN, EXECUTE, VALIDATE), bounds=WorkflowBounds(max_validation_iterations=1)
+    ).run(request)
+    assert outcome.succeeded, outcome.answer
 
 
 def _timed(tmp_path, script, durations, budget):

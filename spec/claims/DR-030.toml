@@ -226,3 +226,11 @@ kind = "liveness"
 scope = "model"
 reason = ""
 python = ["logic.workflows.staged.StagedWorkflow._run_stage"]
+
+[[claim]]
+id = "DR-030.c29"
+quote = "The model's own text that a complaint quotes does not count: two complaints that a ledger line is malformed have the same reason whatever line they quote, and two that refuse a requirement's status have the same reason when they name the same requirement and the same allowed statuses, whatever status they quote."
+kind = "liveness"
+scope = "model"
+reason = ""
+python = ["logic.workflows.staged._failure_reason"]

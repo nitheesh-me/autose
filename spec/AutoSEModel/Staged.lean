@@ -34,6 +34,10 @@ structure Bounds where
   /-- The code before #4, which checked the budget only at the top of a stage. Kept only for the
   "before" witness; `false` is the code as written. -/
   lateOnly : Bool := false
+  /-- The code before #8, which stopped when the send-backs reached the cap (`>=`), so a cap of
+  `n` counted Validate rounds. Kept only for the "before" witness; `false` is the code as
+  written. -/
+  roundsCap : Bool := false
   deriving Repr
 
 /-- What the runner sees of a validation round (`Verdict.passed/target/unchecked_only`). -/
@@ -71,10 +75,11 @@ def overBudget (b : Bounds) (elapsed : Nat) : Bool :=
   | some t => decide (elapsed ≥ t)
   | none => false
 
-/-- `cap is not None and loopbacks >= cap`. -/
+/-- `cap is not None and loopbacks > cap`: the rejection that would be send-back `cap + 1`
+stops the run (#8). -/
 def capReached (b : Bounds) (lb : Nat) : Bool :=
   match b.cap with
-  | some c => decide (lb ≥ c)
+  | some c => if b.roundsCap then decide (lb ≥ c) else decide (lb > c)
   | none => false
 
 def indexOf (stages : List Stage) (s : Stage) : Nat :=
@@ -122,10 +127,11 @@ theorem cancel_at_boundary (st : List Stage) (b : Bounds) (o : Obs) (os : List O
     (run st b (o :: os) s).1 = .cancelled := by
   simp [run, Nat.not_le.mpr hi, ht, hc]
 
-/-- With a cap, the loopback counter never exceeds it (DR-009). -/
+/-- With a cap, the loopback counter never passes it by more than the rejection that stops the
+run (DR-009). -/
 theorem loopbacks_le_cap (st : List Stage) (b : Bounds) (c : Nat) (hb : b.cap = some c)
-    (os : List Obs) (s : St) (hs : s.loopbacks < c) :
-    (run st b os s).2.loopbacks ≤ c := by
+    (hr : b.roundsCap = false) (os : List Obs) (s : St) (hs : s.loopbacks ≤ c) :
+    (run st b os s).2.loopbacks ≤ c + 1 := by
   induction os generalizing s with
   | nil => simp [run]; omega
   | cons o os ih =>
@@ -139,7 +145,7 @@ theorem loopbacks_le_cap (st : List Stage) (b : Bounds) (c : Nat) (hb : b.cap = 
     · split; · simp; omega
       split
       · simp; omega
-      · rename_i h; apply ih; simp [capReached, hb] at h ⊢; omega
+      · rename_i h; apply ih; simp [capReached, hb, hr] at h ⊢; omega
     · apply ih; simpa using hs
 
 /-! ### Refuted claims -/
@@ -274,12 +280,24 @@ theorem spark_stopped_is_cancelled (agentReason : String) :
     sparkStopReason agentReason true = "cancelled" := by
   simp [sparkStopReason]
 
-/-- DR-009: the cap is "how many times the verifying stage may send work back". With
-`max_validation_iterations: 1` it may send work back zero times. -/
-@[dr_refutes "DR-009.c2" 8]
-theorem cap_one_allows_no_loopback :
-    let r := run craft { cap := some 1 } [{}, {}, {}] {}
+/-- The #8 witness before the fix, untagged: the runner stopped when the send-backs reached the
+cap, so with `max_validation_iterations: 1` work was sent back zero times. -/
+theorem cap_one_allowed_no_loopback_before :
+    let r := run craft { cap := some 1, roundsCap := true } [{}, {}, {}] {}
     r.1 = .attemptsExhausted ∧ r.2.route = [.plan, .execute, .validate] := by decide +kernel
+
+/-- DR-009: the cap is "how many times the verifying stage may send work back before the runner
+stops the workflow itself, independent of what the verifying stage's own verdict says". The
+`n`-th rejection is sent back exactly when `n` is within the cap, whatever the cap; and on craft
+with a Validate that rejects every round, caps of 1, 2 and 3 send work back that many times and
+then end the run `attempts_exhausted`. -/
+@[dr_claim "DR-009.c2"]
+theorem cap_counts_send_backs :
+    (∀ c n, capReached { cap := some c } n = false ↔ n ≤ c) ∧
+    (∀ n ∈ [1, 2, 3],
+      let r := run craft { cap := some n } (List.replicate 12 {}) {}
+      r.1 = .attemptsExhausted ∧ (r.2.route.filter (· == .validate)).length = n + 1) := by
+  refine ⟨fun c n => by simp [capReached], by decide +kernel⟩
 
 /-! ### DR-068: a pass that checked nothing is run again once, and told what it said (#7) -/
 
