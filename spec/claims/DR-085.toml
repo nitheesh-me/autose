@@ -269,7 +269,7 @@ python = ["logic.common.tools.shell.read_only_refusal", "logic.common.tools.shel
 
 [[claim]]
 id = "DR-085.c34"
-quote = "An option that makes one of these programs write or run another program is refused, written out or abbreviated: `find -exec`, `-delete` and `-fprint`, `tree -o` and `-R`, `file -C`, `-z` and `-Z`, and `git --output`, `--ext-diff`, `-O` and `--show-signature`; and git's format options (`--format`, `--pretty`, `--oneline`) and any `%` in a git argument, because git's format options can run another program."
+quote = "These options, each of which makes one of these programs write or run another program, are refused, written out or abbreviated: `find -exec`, `-execdir`, `-ok`, `-okdir`, `-delete`, `-fprint`, `-fprint0`, `-fprintf` and `-fls`; `tree -o` and `-R`; `file -C`, `-z`, `-Z` and `-p`; and `git --output`, `--ext-diff`, `--open-files-in-pager`, `-O`, `--show-signature` and `--help`. Git's format options (`--format`, `--pretty`, `--oneline`) and any `%` in a git argument are refused too"
 kind = "safety"
 scope = "model"
 reason = ""
@@ -277,7 +277,7 @@ python = ["logic.common.tools.shell._segment_refusal"]
 
 [[claim]]
 id = "DR-085.c35"
-quote = "So is anything the shell would redirect, substitute or expand outside quotes: `>`, `<`, `$`, backquotes, wildcards, braces, parentheses, a backslash, `~`, `#`, `!`, a lone `&` and a line break."
+quote = "With a POSIX shell, so is anything the shell would redirect, substitute or expand outside quotes: `>`, `<`, `$`, backquotes, wildcards, braces, parentheses, a backslash, `~`, `#`, `!`, a lone `&` and a line break."
 kind = "safety"
 scope = "model"
 reason = ""
@@ -290,4 +290,12 @@ kind = "safety"
 scope = "model"
 reason = ""
 python = ["logic.common.tools.shell._segment_refusal", "logic.common.repository.run_git"]
+
+[[claim]]
+id = "DR-085.c37"
+quote = "On Windows, where `run_command` runs under cmd.exe, Plan and Design run no command at all: cmd.exe quotes differently, so the reading check only runs on POSIX shells."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.workflows.stages._reading_shell", "logic.workflows.stages._posix_shell"]
 

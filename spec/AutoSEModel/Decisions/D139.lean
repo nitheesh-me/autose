@@ -59,7 +59,7 @@ def optionC (g : Gate) : Prop := ∀ cmd, g cmd = false
 
 /-- The gate since #59: `_reading_shell` still asks `changes_files` first (to word the
 refusal), then runs only what `read_only_refusal` allows. -/
-def decided : Gate := fun cmd => (changesFiles cmd).isNone && AutoSE.Tools.ReadOnly.runs (text cmd)
+def decided : Gate := fun cmd => (changesFiles cmd).isNone && AutoSE.Tools.ReadOnly.runs true (text cmd)
 
 /-- The gate before #59 satisfied option A. -/
 theorem before_satisfies_A : optionA readingShell := by
@@ -85,7 +85,7 @@ theorem before_violates_B_C_and_readOnly :
 theorem current_code_satisfies_B : optionB decided := by
   intro cmd h
   simp only [decided, Bool.and_eq_true] at h
-  exact AutoSE.Tools.ReadOnly.runs_only_allowed _ h.2
+  exact (AutoSE.Tools.ReadOnly.runs_only_allowed true _ h.2).2
 
 theorem current_code_satisfies_A : optionA decided := by
   intro cmd h

@@ -14,6 +14,7 @@ guidance rather than enforcement.
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping
+import os
 from dataclasses import dataclass
 from functools import partial
 
@@ -185,6 +186,18 @@ def validate_scratch_guard(
     return {"write_file": guarded_write}
 
 
+#: Why a read-only stage runs no command where the shell is not POSIX sh.
+NOT_POSIX = (
+    "cannot run commands on Windows: cmd.exe quotes differently, "
+    "so the reading check only runs on POSIX shells"
+)
+
+
+def _posix_shell() -> bool:
+    """Whether `run_command`'s shell is POSIX sh (it is cmd.exe on Windows)."""
+    return os.name != "nt"
+
+
 #: What a read-only stage is told it may run (`read_only_refusal`).
 READ_ONLY_HINT = (
     "It may run ls, cat, head, tail, wc, grep, find, pwd, tree, file, stat, "
@@ -216,6 +229,8 @@ def _reading_shell(run: ToolHandler, stage: str) -> ToolHandler:
     def guarded(command: str, *args, **kwargs) -> str:
         # Text only: anything else is for `run_command` to refuse (#121).
         if isinstance(command, str):
+            if not _posix_shell():
+                return NothingStarted(f"Refused: {stage} {NOT_POSIX}. {where}")
             found = changes_files(command)
             if found:
                 return NothingStarted(f"Refused: {stage} does not change files ({found}). {where}")

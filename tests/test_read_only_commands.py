@@ -78,6 +78,11 @@ MUST_REFUSE = [
     "file -z a.py",
     "file -bZ a.py",
     "file --uncompress a.py",
+    "file -p a.py",
+    "file -bp a.py",
+    "file --preserve-date a.py",
+    "git log --help",
+    "git show --he",
     "ls *.py",
     "cat $(ls)",
     "cat `ls`",
@@ -134,6 +139,21 @@ def test_the_refusal_says_what_to_do_instead(tmp_path):
     assert guarded("ls") == "ran"
 
 
+def test_no_command_runs_where_the_shell_is_not_posix(monkeypatch):
+    """On Windows `run_command` runs under cmd.exe, which quotes differently, so the reading
+    check only runs on POSIX shells: Plan and Design run nothing there."""
+    from logic.workflows import stages
+
+    monkeypatch.setattr(stages, "_posix_shell", lambda: False)
+    ran: list[str] = []
+    guarded = _reading_shell(lambda command, *a, **k: ran.append(command) or "ran", "Plan")
+    for command in ("ls", "git log -1", "python3 --version"):
+        message = guarded(command)
+        assert message.startswith("Refused: Plan cannot run commands on Windows")
+        assert "put the change in the plan" in message
+    assert not ran
+
+
 def test_plan_and_design_use_the_read_only_shell(tmp_path):
     for stage in ("plan", "design"):
         agent = StageAgent(STAGES[stage], workspace=Workspace.at(tmp_path), model=None)
@@ -156,9 +176,13 @@ def _workspace(root: Path) -> Path:
     return root
 
 
-def _snapshot(root: Path) -> dict[str, bytes]:
+def _snapshot(root: Path) -> dict[str, tuple[bytes, int]]:
+    """Every path's bytes and modification time (ns): a command that only reads changes
+    neither."""
     return {
-        str(path.relative_to(root)): path.read_bytes() if path.is_file() else b"<dir>"
+        str(path.relative_to(root)): (
+            path.read_bytes() if path.is_file() else b"<dir>", path.stat().st_mtime_ns
+        )
         for path in sorted(root.rglob("*"))
     }
 
@@ -181,7 +205,8 @@ _POOLS = {
     "python": ["--version", "-c", "open('o','w')"],
     "pwd": ["-L", "-P"],
     "tree": ["-a", "-o", "out.txt", "-R", "-H", ".", "-L", "1"],
-    "file": ["a.py", "-b", "-C", "--compile", "-m", "notes.txt", "-z", "-Z", "--uncompress"],
+    "file": ["a.py", "-b", "-C", "--compile", "-m", "notes.txt", "-z", "-Z", "--uncompress",
+             "-p", "--preserve-date"],
     "stat": ["a.py", "-c", "%s", "notes.txt"],
     "touch": ["out.txt"],
     "make": [],

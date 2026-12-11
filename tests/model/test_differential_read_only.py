@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
@@ -72,3 +73,17 @@ def test_reading_shell_refusal(model, command, stage):
         assert result == "ran"
     else:
         assert result == model("readonly_message", stage=stage, why=why)
+
+
+@mirrors("logic.workflows.stages._posix_shell")
+@pytest.mark.parametrize("stage", ["Plan", "Design"])
+def test_not_posix_refusal(model, monkeypatch, stage):
+    from logic.workflows import stages
+
+    monkeypatch.setattr(stages, "_posix_shell", lambda: False)
+    guarded = stages._reading_shell(lambda command="", **k: "ran", stage)
+    result = guarded("ls")
+    tail = result.split("POSIX shells. ", 1)[1]
+    assert result == model("readonly_not_posix", stage=stage, after=tail)
+    assert model("readonly_runs", posix=False, command="ls") is False
+    assert model("readonly_runs", posix=True, command="ls") is True

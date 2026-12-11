@@ -291,6 +291,10 @@ def eval (j : Json) : Except String Json := do
       | .error why => Json.mkObj [("refused", toJson why)]
   | "readonly_message" =>
     return toJson (Tools.ReadOnly.message (← getStr j "stage") (← getStr j "why"))
+  | "readonly_not_posix" =>
+    return toJson (Tools.ReadOnly.notPosixMessage (← getStr j "stage") (← getStr j "after"))
+  | "readonly_runs" =>
+    return toJson (Tools.ReadOnly.runs (← j.getObjValAs? Bool "posix") (← getStr j "command").toList)
   | "readonly_facts" =>
     return Json.mkObj [
       ("programs", toJson Tools.ReadOnly.programs),

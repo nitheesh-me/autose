@@ -298,14 +298,15 @@ _FIND_WRITES = frozenset(
 #: Options, by their start, that make an allowed program write or run another one.
 _OPTIONS_THAT_WRITE = {
     "git": ("--output", "--ext-diff", "--open-files-in-pager", "--exec", "--show-signature",
-            "--format", "--pretty", "--oneline"),
+            "--format", "--pretty", "--oneline", "--help"),
     "tree": ("--output",),
-    "file": ("--compile", "--uncompress"),
+    "file": ("--compile", "--uncompress", "--preserve-date"),
 }
 #: Short options, by letter, that do the same: `tree -o FILE` and `-R` write
 #: files, `file -C` writes a compiled magic file, `file -z`/`-Z` may run a
-#: decompressor, `git grep -O` runs a pager.
-_SHORT_OPTIONS_THAT_WRITE = {"tree": "oR", "file": "CzZ", "git": "O"}
+#: decompressor, `file -p` sets access times back (a write), `git grep -O`
+#: runs a pager.
+_SHORT_OPTIONS_THAT_WRITE = {"tree": "oR", "file": "CzZp", "git": "O"}
 #: Characters the shell gives a meaning outside quotes, other than the
 #: separators handled below: redirection, substitution, globbing, subshells.
 _UNQUOTED_REFUSED = {

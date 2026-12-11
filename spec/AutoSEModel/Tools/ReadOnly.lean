@@ -36,15 +36,15 @@ def findWrites : List String :=
 /-- `_OPTIONS_THAT_WRITE`. -/
 def optionsThatWrite : String → List String
   | "git" => ["--output", "--ext-diff", "--open-files-in-pager", "--exec", "--show-signature",
-              "--format", "--pretty", "--oneline"]
+              "--format", "--pretty", "--oneline", "--help"]
   | "tree" => ["--output"]
-  | "file" => ["--compile", "--uncompress"]
+  | "file" => ["--compile", "--uncompress", "--preserve-date"]
   | _ => []
 
 /-- `_SHORT_OPTIONS_THAT_WRITE`. -/
 def shortThatWrite : String → List Char
   | "tree" => ['o', 'R']
-  | "file" => ['C', 'z', 'Z']
+  | "file" => ['C', 'z', 'Z', 'p']
   | "git" => ['O']
   | _ => []
 
@@ -177,9 +177,15 @@ def refusal (cmd : Str) : Option String :=
 first only to word the refusal: every command it flags (a redirection, a program that writes, a
 git subcommand that does) is also refused by `read_only_refusal`, which a property test in
 `tests/test_read_only_commands.py` checks, so the gate runs exactly what `read_only_refusal`
-lets through. -/
-@[py_mirror "logic.workflows.stages._reading_shell"]
-def runs (cmd : Str) : Bool := (refusal cmd).isNone
+lets through. Where the shell is not POSIX sh (`os.name == "nt"`, cmd.exe), it runs nothing:
+cmd.exe quotes differently, so the reading check only runs on POSIX shells. -/
+@[py_mirror "logic.workflows.stages._reading_shell" "logic.workflows.stages._posix_shell"]
+def runs (posix : Bool) (cmd : Str) : Bool := posix && (refusal cmd).isNone
+
+/-- `_reading_shell`'s refusal where the shell is not POSIX sh. -/
+def notPosixMessage (stage after : String) : String :=
+  "Refused: " ++ stage ++ " cannot run commands on Windows: cmd.exe quotes differently, " ++
+    "so the reading check only runs on POSIX shells. " ++ after
 
 /-- `READ_ONLY_HINT`. -/
 def hint : String :=
@@ -272,14 +278,14 @@ theorem accepted_segment (name : String) (args : List String)
 
 /-- The gate's guarantee: a command Plan or Design runs is a chain of simple commands, each an
 allowlisted program accepted by `_segment_refusal`. -/
-theorem runs_only_allowed (cmd : Str) (h : runs cmd = true) :
-    ∃ segs, segments cmd = .ok segs ∧
+theorem runs_only_allowed (posix : Bool) (cmd : Str) (h : runs posix cmd = true) :
+    posix = true ∧ ∃ segs, segments cmd = .ok segs ∧
       ∀ seg ∈ segs, ∃ name args, seg = name :: args ∧ name ∈ programs ∧
         segmentRefusal seg = none := by
   unfold runs at h
-  simp only [Option.isNone_iff_eq_none] at h
-  obtain ⟨segs, hs, hall⟩ := allowed_segments cmd h
-  refine ⟨segs, hs, fun seg hseg => ?_⟩
+  simp only [Bool.and_eq_true, Option.isNone_iff_eq_none] at h
+  obtain ⟨segs, hs, hall⟩ := allowed_segments cmd h.2
+  refine ⟨h.1, segs, hs, fun seg hseg => ?_⟩
   have hr := hall seg hseg
   cases seg with
   | nil => simp [segmentRefusal] at hr
@@ -465,7 +471,7 @@ expanded outside quotes. -/
 def ReadsOnly (n : String) : Prop :=
   (∀ t ∈ (stage n).tools, t ∈ readOnlyNames ∨ t ∈ backgroundNames ∨ t = "run_command") ∧
   canWrite (stage n) = false ∧ n ∈ Slips.readsOnlyStages ∧
-  ∀ cmd, runs cmd = true → ∃ segs, segments cmd = .ok segs ∧
+  ∀ posix cmd, runs posix cmd = true → posix = true ∧ ∃ segs, segments cmd = .ok segs ∧
     (∀ seg ∈ segs, ∃ name args, seg = name :: args ∧ name ∈ programs ∧
       segmentRefusal seg = none) ∧
     ∀ c ∈ unquoted .out cmd, c ∉ refusedChars
@@ -475,9 +481,9 @@ theorem readsOnly_of (n : String)
       t ∈ Stages.readOnlyNames ∨ t ∈ Stages.backgroundNames ∨ t = "run_command")
     (hw : Stages.canWrite (Stages.stage n) = false) (hr : n ∈ Slips.readsOnlyStages) :
     ReadsOnly n := by
-  refine ⟨ht, hw, hr, fun cmd h => ?_⟩
-  obtain ⟨segs, hs, hall⟩ := runs_only_allowed cmd h
-  exact ⟨segs, hs, hall, segments_unquoted_clean cmd segs hs⟩
+  refine ⟨ht, hw, hr, fun posix cmd h => ?_⟩
+  obtain ⟨hp, segs, hs, hall⟩ := runs_only_allowed posix cmd h
+  exact ⟨hp, segs, hs, hall, segments_unquoted_clean cmd segs hs⟩
 
 /-- DR-008: "A planning/review stage is read-only." Fixed by #59: Plan has no write or edit
 tool, and its `run_command` runs only allowlisted read-only commands. That those programs, with
@@ -505,42 +511,49 @@ theorem only_the_list_runs :
     programs = ["ls", "cat", "head", "tail", "wc", "grep", "find", "git", "python",
       "python3", "pwd", "tree", "file", "stat"] ∧
     gitSubcommands = ["log", "show", "ls-files", "grep"] ∧
-    (∀ cmd, runs cmd = true → ∃ segs, segments cmd = .ok segs ∧
+    (∀ cmd, runs true cmd = true → ∃ segs, segments cmd = .ok segs ∧
       ∀ seg ∈ segs, ∃ name args, seg = name :: args ∧ name ∈ programs ∧
         segmentRefusal seg = none) ∧
     (∀ stage why, ∃ pre, message stage why = pre ++ whereText stage) ∧
     has (whereText "Plan") "put the change in the plan" = true ∧
     refusal "ls | grep x || wc -l a && pwd ; cat a".toList = none := by
-  refine ⟨rfl, rfl, runs_only_allowed, fun stage why => ⟨_, rfl⟩, by decide +kernel,
+  refine ⟨rfl, rfl, fun cmd h => (runs_only_allowed true cmd h).2, fun stage why => ⟨_, rfl⟩, by decide +kernel,
     by decide +kernel⟩
 
-/-- DR-085 (amended, #59): an option that makes an allowed program write or run another is
-refused, written out or abbreviated. -/
+/-- DR-085 (amended, #59): the options the amendment lists, and only what it lists, are refused
+by name, written out or abbreviated: the tables are exactly that list, and a simple command with
+any of them is refused. Git also takes no format option and no `%`. That the list is complete for
+each program is not something Lean can say; the DR says the list is what reading the options
+found. -/
 @[dr_claim "DR-085.c34"]
 theorem writing_options_refused :
+    findWrites = ["-exec", "-execdir", "-ok", "-okdir", "-delete", "-fprint", "-fprint0",
+      "-fprintf", "-fls"] ∧
+    optionsThatWrite "tree" = ["--output"] ∧ shortThatWrite "tree" = ['o', 'R'] ∧
+    optionsThatWrite "file" = ["--compile", "--uncompress", "--preserve-date"] ∧
+    shortThatWrite "file" = ['C', 'z', 'Z', 'p'] ∧
+    optionsThatWrite "git" = ["--output", "--ext-diff", "--open-files-in-pager", "--exec",
+      "--show-signature", "--format", "--pretty", "--oneline", "--help"] ∧
+    shortThatWrite "git" = ['O'] ∧
     (∀ args, ∀ a ∈ args, a ∈ findWrites → segmentRefusal ("find" :: args) ≠ none) ∧
     (∀ name args, ∀ a ∈ args, name ≠ "python" → name ≠ "python3" → argWrites name a = true →
       segmentRefusal (name :: args) ≠ none) ∧
-    ["-exec", "-delete", "-fprint"].all (· ∈ findWrites) = true ∧
-    "rg" ∉ programs ∧
-    argWrites "tree" "-o" = true ∧ argWrites "tree" "-aR" = true ∧
-    argWrites "file" "-C" = true ∧ argWrites "file" "--comp" = true ∧
-    argWrites "file" "-z" = true ∧ argWrites "file" "--uncompress" = true ∧
-    argWrites "git" "--output=x" = true ∧ argWrites "git" "--outp=x" = true ∧
-    argWrites "git" "--ext-diff" = true ∧ argWrites "git" "-Ovim" = true ∧
-    argWrites "git" "--show-signature" = true ∧ argWrites "git" "--format=%G?" = true ∧
-    argWrites "git" "--format=%h" = true ∧ argWrites "git" "--pret=short" = true ∧
-    argWrites "git" "--oneline" = true ∧ argWrites "git" "x%y" = true := by
-  refine ⟨fun args a ha hw h => ?_, fun name args a ha h1 h2 hw h => ?_, by decide +kernel,
+    argWrites "tree" "-aR" = true ∧ argWrites "file" "--comp" = true ∧
+    argWrites "file" "-bp" = true ∧ argWrites "file" "--preserve" = true ∧
+    argWrites "git" "--outp=x" = true ∧ argWrites "git" "-Ovim" = true ∧
+    argWrites "git" "--he" = true ∧ argWrites "git" "--pret=short" = true ∧
+    argWrites "git" "x%y" = true := by
+  refine ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, fun args a ha hw h => ?_,
+    fun name args a ha h1 h2 hw h => ?_, by decide +kernel, by decide +kernel, by decide +kernel,
     by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel,
-    by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel,
-    by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel⟩
+    by decide +kernel⟩
   · exact (accepted_segment "find" args h).2.2.2.1 rfl a ha hw
   · have := (accepted_segment name args h).2.2.2.2 h1 h2 a ha
     rw [hw] at this; cases this
 
-/-- DR-085 (amended, #59): nothing the shell would redirect, substitute or expand outside quotes
-gets through, and neither does a lone `&` or an unclosed quote. -/
+/-- DR-085 (amended, #59): with a POSIX shell, nothing the shell would redirect, substitute or
+expand outside quotes gets through, and neither does a lone `&` or an unclosed quote. The quote
+rules in `unquoted` are POSIX sh's; on Windows the gate runs nothing (`windows_runs_nothing`). -/
 @[dr_claim "DR-085.c35"]
 theorem shell_specials_refused :
     (∀ cmd segs, segments cmd = .ok segs → ∀ c ∈ unquoted .out cmd, c ∉ refusedChars) ∧
@@ -562,6 +575,15 @@ theorem git_index_and_python :
   ⟨by decide, by decide, fun upper env => (Env.git_env upper env).1,
    fun args h => (accepted_segment "python" args h).2.1 (Or.inl rfl),
    fun args h => (accepted_segment "python3" args h).2.1 (Or.inr rfl)⟩
+
+/-- DR-085 (amended, #59): where the shell is not POSIX sh, Plan and Design run no command at all,
+and the refusal says why. -/
+@[dr_claim "DR-085.c37"]
+theorem windows_runs_nothing :
+    (∀ cmd, runs false cmd = false) ∧
+    (∀ stage after, ∃ pre, notPosixMessage stage after = pre ++ after) ∧
+    has (notPosixMessage "Plan" "") "cmd.exe quotes differently" = true :=
+  ⟨fun cmd => by simp [runs], fun stage after => ⟨_, rfl⟩, by decide +kernel⟩
 
 /-- Examples: what Plan may and may not run. -/
 example :
