@@ -382,9 +382,21 @@ modelled.
 - **Fix** record `process_started`'s id on the running `run_command` step (a `background` key,
   kept by `_TOOL_KEYS` and read back as text), and let `steps.js` copy it into the step it shapes.
 
-## Dashboard-17: after a reload late in a long stage, every station reads "next", #181
+## Dashboard-17: after a reload late in a long stage, every station reads "next", #181 (fixed)
 
-Found while taking the screenshots for #174 (#32). Lean: `AutoSE.Dashboard.Live.running_stage_dropped`.
+- Fixed by the PR for #180–#182: a full timeline keeps each `stage_started` as well as the head
+  and `workflow_started` (`_PINNED_EVENTS`); only if every later entry is one of those does the
+  oldest `stage_started` go. DR-033 is amended (DR-033.c10 and c11; c8, the #32 rule, is
+  superseded).
+  Lean proves DR-033.c9 (`stages_survive`: with at most 398 pinned events, every one is still in
+  the timeline, in order), DR-033.c10 (`full_timeline_drops_oldest_unpinned`) and DR-033.c11
+  (`all_pinned_drops_oldest_stage_started`); `test_record_full` and `test_record_all_pinned` check
+  the new trim against the Python on full timelines; the witness is
+  kept untagged as `running_stage_dropped_before`, over `recordBefore181`. The repro is kept as a
+  regression test. The record below is as found.
+
+Found while taking the screenshots for #174 (#32). Lean: `AutoSE.Dashboard.Live.running_stage_dropped` (now
+`running_stage_dropped_before`).
 
 - **Claim** DR-033.c9 (added): "A reload, a second tab, or switching to a session mid-run shows
   the stages". DR-033 accepts that "a very long turn's oldest activity lines (beyond 400 events)
@@ -404,7 +416,14 @@ Found while taking the screenshots for #174 (#32). Lean: `AutoSE.Dashboard.Live.
 - **Fix** keep the newest `stage_started` (and the `stage_finished` entries before it) when the
   timeline is full, or let the page mark the running stage from the snapshot's strip.
 
-## Dashboard-18: the rail shows the session's old tier while a turn sent with a chosen tier runs, #182
+## Dashboard-18: the rail shows the session's old tier while a turn sent with a chosen tier runs, #182 (fixed)
+
+- Fixed by the PR for #180–#182: `handleFrame`'s `busy` case takes the turn's tier from
+  `frame.current.tier` into the rail entry, and `handleEvent`'s `tier_changed` sets it and
+  repaints the rail, so a tier the classifier raises mid-turn shows too; for the focused session
+  both set `state.tier`, which the header's tier switch reads. The repro now runs the
+  page's own `handleFrame` and `handleEvent`, and a second test covers the classified turn. The
+  row's title still updates only with the next full state frame. The record below is as found.
 
 Found while taking the screenshots for #174. No Lean witness: the rail is drawn in the browser.
 
@@ -455,6 +474,23 @@ modelled.
 - **security:** no.
 - **Fix** show the key the configured provider uses: label it `environment` when
   `AUTOSE_API_KEY` supplied it, with the saved key still removable.
+
+## Dashboard-20: the Steps tab shows a list argument as "[object Object]"
+
+Found while taking the screenshots for #190. No Lean witness: the inspector is drawn in the
+browser.
+
+- **Claim** DR-037: "A row expands to show the call's arguments and the result preview."
+- **Code** `toolStepMarkup` (`src/gui/static/inspector.js`) writes each argument as
+  `escapeHtml(String(value))`, so a list or an object reads "[object Object]". `edit_file`'s
+  `edits` is always a list of objects. The approval card (`app.js`) already writes such a value
+  with `JSON.stringify`.
+- **Trigger** any `edit_file` step, opened in the Steps tab.
+- **Repro** (`test_the_steps_tab_shows_a_list_argument`, in node): the open step shows
+  `edits [object Object]`.
+- **Severity** low: the change itself is in the diff; the step just cannot show what it was
+  asked to replace. **Security** no.
+- **Fix** write a non-string value as JSON, as the approval card does.
 
 ## Out-of-scope reclassifications
 

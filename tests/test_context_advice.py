@@ -184,7 +184,7 @@ def test_a_blocking_target_with_an_unknown_maximum_still_clears_the_floor():
 def test_the_warning_for_a_model_too_small_to_raise_says_to_pick_another():
     from logic.session import _capability_warnings
 
-    warnings = _capability_warnings(_model(4_096, maximum=4_096), "vllm")
+    warnings = _capability_warnings(_model(4_096, maximum=4_096), "vllm", floor=8_192)
     text = " ".join(warnings)
     assert "--max-model-len 4096" not in text
     assert "pick a model with a larger window" in text
@@ -195,7 +195,7 @@ def test_a_capped_model_too_small_to_raise_does_not_blame_the_runtime():
     to 4,096 would still be refused, so the runtime is not what to change."""
     from logic.session import _capability_warnings
 
-    text = " ".join(_capability_warnings(_model(2_048, maximum=4_096), "vllm"))
+    text = " ".join(_capability_warnings(_model(2_048, maximum=4_096), "vllm", floor=8_192))
     assert "the runtime is what caps it" not in text
     assert "pick a model with a larger window" in text
 
@@ -221,14 +221,15 @@ def test_the_choices_reach_the_model_maximum(maximum):
     assert offered == expected
 
 
-def test_a_minimum_that_is_no_power_of_two_starts_at_the_next_one():
-    """#30: the offer starts at the first power of two at or above the minimum passed."""
+def test_a_minimum_that_is_no_power_of_two_is_offered_then_the_powers_above_it():
+    """#30: the powers of two start at the first one at or above the minimum passed. Since #180
+    (DR-035.c16) the minimum itself is offered too when it is not a power of two."""
     from logic.inference.context_advice import window_choices
 
     offered = [c.tokens for c in window_choices(_model(32_768, maximum=131_072), min_usable=4_096)]
     assert offered[0] == 4_096
     offered = [c.tokens for c in window_choices(_model(32_768, maximum=131_072), min_usable=10_000)]
-    assert offered == [16_384, 32_768, 65_536, 131_072]
+    assert offered == [10_000, 16_384, 32_768, 65_536, 131_072]
 
 
 def test_an_unknown_maximum_still_stops_at_131072():
