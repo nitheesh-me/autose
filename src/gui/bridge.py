@@ -72,7 +72,12 @@ from logic.common.processes import (
     stop_managers,
 )
 from logic.common.workspace import Workspace
-from logic.config import AutoSEConfig, load_config, save_workspace_context_limit
+from logic.config import (
+    AutoSEConfig,
+    key_from_elsewhere,
+    load_config,
+    save_workspace_context_limit,
+)
 from logic.connections import list_connections
 from logic.credentials import CredentialStore, ProviderKey
 from logic.diagnostics import diagnose
@@ -1792,7 +1797,12 @@ class SessionBridge:
             raise BridgeError(f"no key is stored for {name}", status=404)
         with self._lock:
             if self._config.inference.api_key == removed:
-                self._adopt_key(name, self._credentials.resolve(name))
+                # What the default falls back to, as a holder would (DR-058).
+                self._adopt_key(
+                    name,
+                    self._credentials.resolve(name)
+                    or key_from_elsewhere(self._config, name),
+                )
             self._pick_up_keys()
         self._broadcast_state()
         return self.providers()
@@ -1908,7 +1918,10 @@ class SessionBridge:
             # The default changed some other way (set as the default, the
             # configuration reloaded): follow it from here.
             self._default_key = ProviderKey(
-                self._credentials, default.provider, default.api_key
+                self._credentials,
+                default.provider,
+                default.api_key,
+                elsewhere=key_from_elsewhere(self._config, default.provider),
             )
         elif follower.check():
             self._adopt_key(follower.provider, follower.key)
@@ -2706,6 +2719,18 @@ def _apply_overrides(fresh: AutoSEConfig, previous: AutoSEConfig) -> AutoSEConfi
     """
     if fresh.workspace_root is None and previous.workspace_root is not None:
         fresh = replace(fresh, workspace_root=previous.workspace_root)
+    # Which provider a removed stored key may fall back for was decided when
+    # AutoSE started (DR-058); a reload does not move it to another provider.
+    # The legacy key itself is the file's as it is now, never a stale copy.
+    fresh = replace(
+        fresh,
+        key_elsewhere_for=previous.key_elsewhere_for,
+        legacy_api_key=(
+            fresh.legacy_api_key
+            if fresh.key_elsewhere_for == previous.key_elsewhere_for
+            else ""
+        ),
+    )
     if not previous.auto_approve:
         return fresh
     return replace(

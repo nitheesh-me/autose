@@ -27,6 +27,7 @@ from __future__ import annotations
 
 import os
 import threading
+import unicodedata
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -84,9 +85,11 @@ def validate_api_key(key: str) -> str:
         raise ConfigurationError("the API key is empty")
     if len(value) > _MAX_KEY_LENGTH:
         raise ConfigurationError("that is too long to be an API key")
-    if any(ord(char) < 0x21 or ord(char) == 0x7F for char in value):
+    if any(char.isspace() or unicodedata.category(char) == "Cc" for char in value):
         # Whitespace or a control character inside a key is a paste error at
-        # best, and a header-injection attempt at worst.
+        # best, and a header-injection attempt at worst. Every Unicode space
+        # (a no-break space, U+3000) and every control character (C0, DEL and
+        # C1, such as NEL) counts, not only the ASCII ones.
         raise ConfigurationError("an API key cannot contain spaces or control characters")
     return value
 
@@ -229,7 +232,14 @@ class ProviderKey:
     on the command line is not displaced by an unrelated save.
     """
 
-    def __init__(self, store: CredentialStore, provider: str, key: str) -> None:
+    def __init__(
+        self, store: CredentialStore, provider: str, key: str, *, elsewhere: str = ""
+    ) -> None:
+        """*elsewhere* is the key this provider has from outside the file and
+        its variable (``AUTOSE_API_KEY``), given by whoever knows where *key*
+        came from: it may equal the stored key, so it cannot be told apart by
+        comparison. A *key* that differs from what resolves came from
+        elsewhere too (a legacy config entry, say)."""
         self._store = store
         self.provider = _name(provider)
         #: The key the holder uses now. Never logged or displayed.
@@ -237,7 +247,7 @@ class ProviderKey:
         self._stamp = store.stamp()
         self._seen = store.resolve(self.provider)
         #: A key that did not come from the file or the provider's variable.
-        self._elsewhere = key if key != self._seen else ""
+        self._elsewhere = elsewhere or (key if key != self._seen else "")
 
     def check(self) -> bool:
         """Whether the key changed since the last check; :attr:`key` is the new one."""

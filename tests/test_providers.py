@@ -116,6 +116,25 @@ def test_a_key_that_cannot_be_a_header_is_refused(store):
     assert not store.path.exists()
 
 
+@pytest.mark.parametrize(
+    "inside",
+    ["\xa0", "\x85", "\x9f", "\u1680", "\u2003", "\u2028", "\u202f", "\u3000"],
+    ids=["nbsp", "nel", "c1", "ogham", "em-space", "line-sep", "narrow-nbsp", "ideographic"],
+)
+def test_a_key_with_a_unicode_space_or_c1_control_is_refused(store, inside):
+    """#46: every Unicode space and every control character, not only ASCII's."""
+    with pytest.raises(ConfigurationError, match="spaces or control characters"):
+        store.save("ollama-cloud", f"sk-test-000{inside}000")
+    assert not store.path.exists()
+
+
+def test_a_key_with_other_characters_is_still_accepted(store):
+    """#46 refuses spaces and controls only; what a real key holds is unchanged."""
+    key = "sk-test-000_ABC.def+/=~"
+    store.save("ollama-cloud", f"  {key}\n")
+    assert store.stored("ollama-cloud") == key
+
+
 # -- configuration picks the key up -----------------------------------------------
 
 
@@ -142,6 +161,28 @@ def test_autose_api_key_still_wins_for_the_configured_provider(tmp_path, monkeyp
     _write_config(path, {"provider": "ollama-cloud", "model": "m"})
     assert load_config(path, workspace_root=tmp_path).inference.api_key == (
         "sk-explicit-override"
+    )
+
+
+@pytest.mark.parametrize("value", ["", "   "], ids=["empty", "blank"])
+def test_an_empty_autose_api_key_does_not_hide_the_stored_one(
+    tmp_path, monkeypatch, value
+):
+    """#47: a variable set to nothing supplies no key."""
+    CredentialStore().save("ollama-cloud", _KEY)
+    monkeypatch.setenv("AUTOSE_API_KEY", value)
+    path = tmp_path / "c.yaml"
+    _write_config(path, {"provider": "ollama-cloud", "model": "m"})
+    assert load_config(path, workspace_root=tmp_path).inference.api_key == _KEY
+
+
+def test_an_empty_autose_api_key_does_not_hide_a_legacy_one(tmp_path, monkeypatch):
+    """#47: with nothing stored, the config file's legacy key is the last resort."""
+    monkeypatch.setenv("AUTOSE_API_KEY", "")
+    path = tmp_path / "c.yaml"
+    _write_config(path, {"provider": "ollama-cloud", "model": "m", "api_key": "sk-test-000-legacy"})
+    assert load_config(path, workspace_root=tmp_path).inference.api_key == (
+        "sk-test-000-legacy"
     )
 
 
@@ -409,6 +450,8 @@ def two_providers():
             catalog=catalog_of(hosted),
             default_base_url="https://hosted.example",
             requires_api_key=True,
+            # Named so a refusal's text has the "or set …" part (#48).
+            api_key_env="AUTOSE_TEST_HOSTED_KEY",
         )
     )
     return built
@@ -693,6 +736,85 @@ def test_a_removed_key_falls_back_to_one_given_elsewhere(tmp_path, store):
     assert follower.check() is True and follower.key == given
 
 
+def _started_on(provider, model, tmp_path, store, monkeypatch, key) -> Session:
+    """A session built from a config file naming *provider*, as the terminal
+    and the dashboard build one, with `AUTOSE_API_KEY=key`."""
+    monkeypatch.setenv("AUTOSE_API_KEY", key)
+    path = tmp_path / "c.yaml"
+    _write_config(path, {"provider": provider, "model": model})
+    config = load_config(path, workspace_root=tmp_path)
+    return Session.from_setup(
+        setup_from_config(config), auto_classify=False, credentials=store
+    )
+
+
+def _started_on_hosted(tmp_path, store, monkeypatch, key) -> Session:
+    return _started_on("test-hosted", "hosted-model", tmp_path, store, monkeypatch, key)
+
+
+def test_a_removed_key_falls_back_to_the_same_autose_api_key(
+    two_providers, tmp_path, store, monkeypatch
+):
+    """#49: `AUTOSE_API_KEY` holds the very key saved in Settings. Removing the
+    saved one leaves the session on the variable's, not on none."""
+    store.save("test-hosted", _KEY)
+    session = _started_on_hosted(tmp_path, store, monkeypatch, _KEY)
+    CredentialStore(store.path).delete("test-hosted")
+    assert session.run("hello").answer == "from test-hosted"
+    assert two_providers["settings"][-1].api_key == _KEY
+
+
+def test_a_removed_key_falls_back_to_autose_api_key_after_switching_back(
+    two_providers, tmp_path, store, monkeypatch
+):
+    """#49: back on the start-up provider the stored key is used (DR-036); once
+    it is removed, the key from `AUTOSE_API_KEY` is, as at start-up."""
+    store.save("test-hosted", "sk-test-000-stored-1111")
+    session = _started_on_hosted(tmp_path, store, monkeypatch, _KEY)
+    session.use_provider("test-local", "local-model")
+    session.use_provider("test-hosted", "hosted-model")
+    assert session.inference.api_key == "sk-test-000-stored-1111"
+    CredentialStore(store.path).delete("test-hosted")
+    assert session.run("hello").answer == "from test-hosted"
+    assert two_providers["settings"][-1].api_key == _KEY
+
+
+@pytest.mark.parametrize("legacy", [_KEY, "sk-test-000-legacy-2222"], ids=["same", "other"])
+def test_a_removed_key_falls_back_to_a_legacy_config_key(
+    two_providers, tmp_path, monkeypatch, legacy
+):
+    """#49, DR-058.c14: a legacy `inference.api_key` is a key from elsewhere too,
+    whether or not it equals the stored key that hid it at start-up."""
+    monkeypatch.delenv("AUTOSE_API_KEY", raising=False)
+    store = CredentialStore()  # the one `load_config` reads
+    store.save("test-hosted", _KEY)
+    path = tmp_path / "c.yaml"
+    _write_config(path, {"provider": "test-hosted", "model": "hosted-model", "api_key": legacy})
+    session = Session.from_setup(
+        setup_from_config(load_config(path, workspace_root=tmp_path)),
+        auto_classify=False,
+        credentials=store,
+    )
+    assert session.inference.api_key == _KEY
+    CredentialStore(store.path).delete("test-hosted")
+    assert session.run("hello").answer == "from test-hosted"
+    assert two_providers["settings"][-1].api_key == legacy
+
+
+def test_autose_api_key_is_no_fallback_for_another_provider(
+    two_providers, tmp_path, store, monkeypatch
+):
+    """#49: `AUTOSE_API_KEY` is for the configured provider only (DR-036), even
+    when the key saved for another provider is the same one."""
+    store.save("test-hosted", _KEY)
+    session = _started_on("test-local", "local-model", tmp_path, store, monkeypatch, _KEY)
+    session.use_provider("test-hosted", "hosted-model")
+    CredentialStore(store.path).delete("test-hosted")
+    with pytest.raises(ConfigurationError, match="needs an API key"):
+        session.run("hello")
+    assert session.inference.api_key == ""
+
+
 def test_every_save_changes_the_stamp(store):
     store.save("ollama-cloud", "sk-aaaaaaaaaaaaaaaa")
     first = store.stamp()
@@ -711,6 +833,25 @@ def test_a_hosted_session_whose_key_was_removed_refuses_the_turn(
     with pytest.raises(ConfigurationError, match="needs an API key"):
         session.run("hello")
     assert session.inference.api_key == ""
+
+
+def test_start_up_switch_and_turn_refuse_with_one_message(
+    two_providers, tmp_path, store
+):
+    """#48: the same words wherever a missing key is refused (DR-058)."""
+    hosted = InferenceSettings(
+        base_url="https://hosted.example", provider="test-hosted", model="hosted-model"
+    )
+    start = setup_from_config(AutoSEConfig(inference=hosted, workspace_root=tmp_path))
+    session = _local_session(tmp_path, store)
+    with pytest.raises(ConfigurationError) as switch:
+        session.use_provider("test-hosted", "hosted-model")
+    store.save("test-hosted", _KEY)
+    session = _hosted_session(tmp_path, store)
+    CredentialStore(store.path).delete("test-hosted")
+    with pytest.raises(ConfigurationError) as turn:
+        session.run("hello")
+    assert start.warnings[0] == str(switch.value) == str(turn.value)
 
 
 @pytest.mark.parametrize(

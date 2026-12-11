@@ -36,6 +36,7 @@ __all__ = [
     "AutoSEConfig",
     "config_search_paths",
     "find_config_file",
+    "key_from_elsewhere",
     "load_config",
     "write_example_config",
     "save_workspace_context_limit",
@@ -87,6 +88,14 @@ class AutoSEConfig:
     #: doesn't match any known prompt name — most likely a typo that would
     #: otherwise silently do nothing.
     warnings: tuple[str, ...] = ()
+    #: The provider that ``AUTOSE_API_KEY`` or a legacy ``inference.api_key``
+    #: was for when this was loaded, or ``""``: a provider name, never a key.
+    #: What a removed stored key falls back to is decided for it alone
+    #: (DR-058).
+    key_elsewhere_for: str = ""
+    #: The config file's legacy ``inference.api_key``, for that provider. Never
+    #: logged or displayed.
+    legacy_api_key: str = field(default="", repr=False)
 
     def resolve_workspace_root(self) -> Path:
         # Coerced rather than asserted: a string here is the single easiest
@@ -152,8 +161,16 @@ def load_config(
     root = Path(workspace_root).expanduser() if workspace_root else Path.cwd()
     document = _overlay_workspace_config(document, root=root, already_loaded=resolved)
 
-    config = _from_document(document, source=resolved)
-    return _with_stored_key(_apply_environment(config))
+    from_file = _from_document(document, source=resolved)
+    config = _apply_environment(from_file)
+    legacy = from_file.inference.api_key.strip()
+    if _api_key_override() or legacy:
+        config = replace(
+            config,
+            key_elsewhere_for=config.inference.provider.strip().lower(),
+            legacy_api_key=legacy,
+        )
+    return _with_stored_key(config)
 
 
 def _with_stored_key(config: AutoSEConfig) -> AutoSEConfig:
@@ -162,12 +179,36 @@ def _with_stored_key(config: AutoSEConfig) -> AutoSEConfig:
     ``AUTOSE_API_KEY`` still wins — it is the explicit, per-shell override — and
     a legacy ``inference.api_key`` is used only when nothing else supplies one.
     """
-    if _ENV_API_KEY in os.environ:
+    if _api_key_override():
         return config
     key = CredentialStore().resolve(config.inference.provider)
     if not key:
         return config
     return config.with_inference(replace(config.inference, api_key=key))
+
+
+def _api_key_override() -> str:
+    """``AUTOSE_API_KEY``, stripped; ``""`` when it is unset, empty or blank.
+
+    An empty ``AUTOSE_API_KEY=`` (an ``.envrc`` template, say) supplies no key,
+    so it must not hide the stored one (DR-036).
+    """
+    return os.environ.get(_ENV_API_KEY, "").strip()
+
+
+def key_from_elsewhere(config: AutoSEConfig, provider: str) -> str:
+    """The key *provider* has from outside the credentials file and its own
+    variable (DR-036's order): ``AUTOSE_API_KEY``, else a legacy
+    ``inference.api_key``, for the provider they were for when *config* was
+    loaded, and no other.
+
+    A :class:`~logic.credentials.ProviderKey` falls back to it when the stored
+    key is removed (DR-058), even when the two were the same key.
+    """
+    name = (provider or "").strip().lower()
+    if not name or name != config.key_elsewhere_for:
+        return ""
+    return _api_key_override() or config.legacy_api_key
 
 
 def _overlay_workspace_config(
@@ -326,8 +367,9 @@ def _apply_environment(config: AutoSEConfig) -> AutoSEConfig:
         inference = replace(inference, base_url=environment[_ENV_BASE_URL])
     if environment.get(_ENV_MODEL):
         inference = replace(inference, model=environment[_ENV_MODEL])
-    if _ENV_API_KEY in environment:
-        inference = replace(inference, api_key=environment[_ENV_API_KEY])
+    override_key = _api_key_override()
+    if override_key:
+        inference = replace(inference, api_key=override_key)
     if environment.get(_ENV_PROVIDER):
         inference = replace(inference, provider=environment[_ENV_PROVIDER])
     if environment.get(_ENV_CONTEXT_LIMIT):
