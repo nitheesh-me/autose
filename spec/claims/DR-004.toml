@@ -93,7 +93,7 @@ python = ["logic.common.memory.RequestMemory.record_attempt"]
 
 [[claim]]
 id = "DR-004.c12"
-quote = "when a round of this call is too big to keep, the rounds stop there, and the session history in front of the request still fills the room that is left, newest exchange first, for as long as exchanges fit. What is kept is then a newest run of the history and a newest run of this call's rounds, with the rounds older than the one that did not fit left out."
+quote = "when a round of this call does not fit beside the newer rounds kept, the rounds stop there, and the session history in front of the request still fills the room that is left, newest exchange first, for as long as exchanges fit. What is kept is then a newest run of the history and a newest run of this call's rounds, with the rounds older than the one that did not fit left out."
 kind = "safety"
 scope = "model"
 reason = ""

@@ -309,16 +309,23 @@ theorem optionalGroups_split (ms : List Msg) (r l : Nat) :
     fun l => List.filter_eq_nil_iff.mpr (by simp)
   split <;> simp [List.filter_append, List.filter_map, Function.comp_def, ht, hf]
 
-/-- DR-004.c12, restated for #81 (decided in #141): what is sent is the mandatory messages plus
-a newest run of the session history and a newest run of this call's rounds. If a round is
-dropped, the newest dropped round did not fit with the rounds kept; and the history is filled
-as far as it fits around them: the newest dropped exchange did not fit with what was kept. -/
+/-- DR-004.c12, restated for #81 (decided in #141): "when a round of this call does not fit
+beside the newer rounds kept, the rounds stop there, and the session history in front of the
+request still fills the room that is left, newest exchange first, for as long as exchanges fit.
+What is kept is then a newest run of the history and a newest run of this call's rounds, with
+the rounds older than the one that did not fit left out." What is sent is the mandatory messages
+plus `hist.drop a ++ rounds.drop b`; against the target `_fit` keeps to, `t`: if a round was
+dropped, the newest dropped round did not fit beside the rounds kept; and the newest dropped
+history exchange, if any, did not fit beside everything kept. -/
 @[dr_claim "DR-004.c12"]
 theorem fit_history_fills (ms : List Msg) (req : Option Nat) (budget target : Nat)
     (out : List Msg) (h : fit ms req budget target = some out) :
-    ∃ r l t a b, resolveReq ms req = some r ∧ (userIdx ms).getLast? = some l ∧
+    ∃ r l a b, resolveReq ms req = some r ∧ (userIdx ms).getLast? = some l ∧
       let system := sysOf ms
       let latest := if l != r then [ms[l]!] else []
+      -- the refill target `_fit` keeps to (`EVICTION_REFILL_FRACTION` folded into `target`), or
+      -- the whole budget when the mandatory messages alone are over that
+      let t := if est (system ++ [ms[r]!] ++ latest) > target then budget else target
       let hist := (optionalGroups ms r l).filter (·.1 == 0)
       let rounds := (optionalGroups ms r l).filter (·.1 != 0)
       out = assemble system ms[r]! latest (hist.drop a ++ rounds.drop b) ∧
@@ -338,11 +345,10 @@ theorem fit_history_fills (ms : List Msg) (req : Option Nat) (budget target : Na
       by_cases hb : est (sysOf ms ++ [ms[r]!] ++ latest) > budget
       · simp only [hb, ↓reduceIte] at h; cases h
       · simp only [hb, ↓reduceIte, Option.some.injEq] at h
-        generalize ht : (if est (sysOf ms ++ [ms[r]!] ++ latest) > target then budget
-          else target) = t at h
         obtain ⟨hsplit, hh, hrr⟩ := optionalGroups_split ms r l
-        obtain ⟨a, b, hk, h1, h2⟩ := keepFill_spec (sysOf ms) ms[r]! latest t _ _ hh hrr
-        refine ⟨r, l, t, a, b, rfl, rfl, ?_⟩
+        obtain ⟨a, b, hk, h1, h2⟩ := keepFill_spec (sysOf ms) ms[r]! latest
+          (if est (sysOf ms ++ [ms[r]!] ++ latest) > target then budget else target) _ _ hh hrr
+        refine ⟨r, l, a, b, rfl, rfl, ?_⟩
         simp only [hL]
         refine ⟨?_, h1, h2⟩
         rw [← h, ← hk, ← hsplit]

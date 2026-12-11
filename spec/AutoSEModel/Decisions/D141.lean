@@ -82,7 +82,7 @@ theorem current_code_keeps_two_newest_runs (ms : List Msg) (req : Option Nat)
       out = assemble (sysOf ms) ms[r]! (if l != r then [ms[l]!] else [])
         (((optionalGroups ms r l).filter (·.1 == 0)).drop a ++
           ((optionalGroups ms r l).filter (·.1 != 0)).drop b) := by
-  obtain ⟨r, l, t, a, b, hr, hl, ho, -, -⟩ := fit_history_fills ms req budget target out h
+  obtain ⟨r, l, a, b, hr, hl, ho, -, -⟩ := fit_history_fills ms req budget target out h
   exact ⟨r, l, a, b, hr, hl, ho⟩
 
 /-- A conflicts with B and with C, on the one-exchange input. -/

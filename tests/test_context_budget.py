@@ -422,7 +422,9 @@ def test_a_round_too_big_to_keep_leaves_room_for_history():
     kept = _contents(_budget(4000).prepare(_follow_up(), request_index=3).messages)
     assert kept[0] == "sys"
     assert kept[1].startswith("old question") and kept[2].startswith("old answer")
-    assert kept[3].startswith("[Earlier session context") and kept[3].endswith("current request")
+    # Every history exchange is kept, so the notice says only rounds were left out.
+    assert kept[3].startswith("[Earlier tool exploration in this request was omitted")
+    assert kept[3].endswith("current request")
     assert kept[4:] == ["", "small result"]
     assert not any("x" * 100 in k for k in kept)
 
@@ -445,7 +447,7 @@ def test_the_issue_81_reproduction():
         m("assistant", "", tool_calls=[{"id": "2"}]), m("tool", "y" * 10, tool_call_id="2"),
     ]
     kept = [x["content"][:12] for x in Chars(context_limit=None)._fit(messages, 400, request_index=3)]
-    assert kept == ["ssssssssss", "qqqqqqqqqqqq", "aaaaaaaaaaaa", "[Earlier ses", "", "yyyyyyyyyy"]
+    assert kept == ["ssssssssss", "qqqqqqqqqqqq", "aaaaaaaaaaaa", "[Earlier too", "", "yyyyyyyyyy"]
 
 
 def test_history_fills_newest_first_and_stops_at_the_first_that_does_not_fit():
@@ -467,6 +469,8 @@ def test_history_fills_newest_first_and_stops_at_the_first_that_does_not_fit():
     ]
     kept = _contents(_budget(2000).prepare(messages, request_index=7).messages)
     assert kept[1:3] == ["newer question", "newer answer"]
+    # Some history was left out, so the notice still says session context was.
+    assert kept[3].startswith("[Earlier session context")
     assert not any(k.startswith(("older ", "oldest ")) for k in kept)
     assert kept[-2:] == ["", "small result"]
 
