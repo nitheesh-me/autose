@@ -64,6 +64,29 @@ class Workspace:
             raise WorkspaceEscapeError(WORKSPACE_ESCAPE_MESSAGE) from exc
         return resolved
 
+    def settings_refusal(self, path: Path) -> str:
+        """An error for a write to *path*, a resolved path, when it is in
+        AutoSE's own settings folder (the user's config directory); else "".
+
+        That folder is inside the workspace when the workspace is the home
+        directory or holds ``XDG_CONFIG_HOME``. What is in it decides what runs
+        unasked (``allowances.json``, ``config.yaml``'s ``approval:``) and holds
+        the stored keys, so no edit tool writes there (GHSA-j48c-cpmp-pwxc).
+        """
+        from ..user_config import user_config_dir
+
+        try:
+            settings = user_config_dir().expanduser().resolve()
+        except (OSError, RuntimeError):
+            return ""
+        if path != settings and settings not in path.parents:
+            return ""
+        return (
+            f"Error: {self.display(path)} is in AutoSE's own settings folder "
+            f"({settings}); the agent does not write there. Say what should "
+            "change and the person can make the change."
+        )
+
     def display(self, path: Path) -> str:
         """Render *path* relative to the root for model- and user-facing text."""
         try:

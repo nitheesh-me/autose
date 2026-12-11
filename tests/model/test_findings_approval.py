@@ -64,21 +64,29 @@ def test_a_workspace_file_cannot_turn_on_auto_approve(tmp_path, isolated_home):
     assert config.auto_approve is False
 
 
-@finding("2")
 def test_workspace_rules_file_is_never_in_the_workspace(isolated_home):
-    """DR-057.c3 — `AutoSE.Approval.Saved.rules_file_in_workspace`."""
+    """DR-057.c3, fixed by GHSA-j48c-cpmp-pwxc — `AutoSE.Approval.Saved.rules_never_from_workspace`.
+
+    The file still lives in the config directory, which is inside a workspace
+    that is the home directory; what changed is that such a file is never used.
+    """
     workspace = isolated_home  # the agent started in the home directory
-    path = AllowanceFile.for_workspace(workspace).path
-    assert not path.resolve().is_relative_to(workspace.resolve())
+    rules = AllowanceFile.for_workspace(workspace)
+    assert rules.path.resolve().is_relative_to(workspace.resolve())
+    assert rules.inside_workspace
+    rules.path.parent.mkdir(parents=True)
+    rules.path.write_text(json.dumps({"workspaces": {str(workspace.resolve()): [
+        {"tool": "run_command", "pattern": "python x.py"}]}}), encoding="utf-8")
+    assert rules.rules() == ()
 
 
-@finding("2")
 def test_the_agent_cannot_write_its_own_workspace_rule(isolated_home):
-    """DR-057.c3 — the consequence: `write_file` (not gated by default) adds a rule."""
+    """DR-057.c3, fixed by GHSA-j48c-cpmp-pwxc — `write_file` is refused, and the rule would not count."""
     workspace = isolated_home
     rule = json.dumps({"workspaces": {str(workspace.resolve()): [
         {"tool": "run_command", "pattern": "python x.py"}]}})
-    write_file(".config/autose/allowances.json", rule, workspace=Workspace.at(workspace))
+    result = write_file(".config/autose/allowances.json", rule, workspace=Workspace.at(workspace))
+    assert result.startswith("Error")
     assert AllowanceFile.for_workspace(workspace).rules() == ()
 
 

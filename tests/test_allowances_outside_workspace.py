@@ -1,0 +1,123 @@
+"""Rules that last are never taken from inside the workspace (DR-057.c3,
+GHSA-j48c-cpmp-pwxc).
+
+When the workspace holds the user's config directory (the agent runs in the
+home directory, or `XDG_CONFIG_HOME` points into the workspace), the rules
+file is a file the agent can write. Such a file is never used: no workspace
+rules are read or saved, session rules are neither sealed nor restored, and
+the edit tools do not write in AutoSE's settings folder at all.
+"""
+
+from __future__ import annotations
+
+import json
+
+import pytest
+
+from logic.common.allowances import Allowance
+from logic.common.tools.editing import edit_file
+from logic.common.tools.filesystem import write_file
+from logic.common.workspace import Workspace
+from logic.saved_allowances import AllowanceFile
+
+RULE = Allowance("run_command", "python x.py")
+
+
+@pytest.fixture
+def home(tmp_path, monkeypatch):
+    home = tmp_path / "home"
+    home.mkdir()
+    monkeypatch.setenv("HOME", str(home))
+    monkeypatch.delenv("XDG_CONFIG_HOME", raising=False)
+    return home
+
+
+def _plant(rules: AllowanceFile, workspace) -> None:
+    rules.path.parent.mkdir(parents=True, exist_ok=True)
+    rules.path.write_text(json.dumps({"workspaces": {str(workspace.resolve()): [
+        {"tool": RULE.tool, "pattern": RULE.pattern}]}}), encoding="utf-8")
+
+
+def test_a_rule_in_an_in_workspace_file_does_not_count_and_is_reported(home):
+    rules = AllowanceFile.for_workspace(home)
+    _plant(rules, home)
+    assert rules.rules() == ()
+    assert any("inside the workspace" in note for note in rules.problems)
+
+
+def test_nothing_is_reported_when_the_in_workspace_file_names_no_rule(home):
+    rules = AllowanceFile.for_workspace(home)
+    assert rules.rules() == ()
+    assert rules.problems == []
+
+
+def test_no_rule_is_saved_into_an_in_workspace_file(home):
+    rules = AllowanceFile.for_workspace(home)
+    with pytest.raises(ValueError, match="inside the workspace"):
+        rules.add(RULE)
+    assert not rules.path.exists()
+
+
+def test_session_rules_are_not_sealed_and_a_forged_seal_does_not_open(home):
+    rules = AllowanceFile.for_workspace(home)
+    assert rules.seal("s1", [RULE]) == ""
+    assert not rules.path.exists()
+    kept, notes = rules.restore("s1", [(RULE.tool, RULE.pattern)], "ab" * 32)
+    assert kept == ()
+    assert notes and "inside the workspace" in notes[0]
+
+
+def test_xdg_config_home_inside_the_workspace_counts_too(tmp_path, monkeypatch):
+    workspace = tmp_path / "project"
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(workspace / "cfg"))
+    rules = AllowanceFile.for_workspace(workspace)
+    _plant(rules, workspace)
+    assert rules.inside_workspace
+    assert rules.rules() == ()
+
+
+def test_a_link_from_the_config_directory_into_the_workspace_counts_too(tmp_path, monkeypatch):
+    workspace = tmp_path / "project"
+    (workspace / "dotfiles").mkdir(parents=True)
+    config = tmp_path / "cfg"
+    config.mkdir()
+    (config / "autose").symlink_to(workspace / "dotfiles")
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(config))
+    assert AllowanceFile.for_workspace(workspace).inside_workspace
+
+
+def test_a_file_outside_the_workspace_works_as_before(home, tmp_path):
+    workspace = tmp_path / "project"
+    workspace.mkdir()
+    rules = AllowanceFile.for_workspace(workspace)
+    assert not rules.inside_workspace
+    assert rules.add(RULE) == (RULE,)
+    seal = rules.seal("s1", [RULE])
+    assert seal
+    assert rules.restore("s1", [(RULE.tool, RULE.pattern)], seal) == ((RULE,), ())
+
+
+@pytest.mark.parametrize("name", ["allowances.json", "config.yaml", "credentials.json"])
+def test_write_file_refuses_autose_settings_in_the_workspace(home, name):
+    target = home / ".config" / "autose" / name
+    result = write_file(f".config/autose/{name}", "x", workspace=Workspace.at(home))
+    assert result.startswith("Error") and "settings folder" in result
+    assert not target.exists()
+
+
+def test_edit_file_refuses_autose_settings_in_the_workspace(home):
+    target = home / ".config" / "autose" / "config.yaml"
+    target.parent.mkdir(parents=True)
+    target.write_text("approval:\n  auto_approve: false\n", encoding="utf-8")
+    result = edit_file(
+        ".config/autose/config.yaml",
+        [{"old_str": "false", "new_str": "true"}],
+        workspace=Workspace.at(home),
+    )
+    assert result.startswith("Error") and "settings folder" in result
+    assert "false" in target.read_text(encoding="utf-8")
+
+
+def test_write_file_elsewhere_in_the_home_workspace_still_works(home):
+    result = write_file("notes.txt", "x", workspace=Workspace.at(home))
+    assert result.startswith("Wrote")

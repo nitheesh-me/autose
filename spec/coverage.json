@@ -1,11 +1,11 @@
 {
   "summary": {
-    "claims": 717,
-    "in_scope": 601,
+    "claims": 719,
+    "in_scope": 603,
     "by_status": {
       "out-of-scope": 116,
-      "proved": 572,
-      "refuted": 27,
+      "proved": 575,
+      "refuted": 26,
       "unmodelled": 2
     },
     "settled_pct": 99.7,
@@ -76,11 +76,11 @@
       "tui.headless",
       "tui.interrupt"
     ],
-    "functions_in_modelled_modules": 642,
-    "functions_mirrored": 263,
+    "functions_in_modelled_modules": 644,
+    "functions_mirrored": 265,
     "mirrors_diff_tested": 316,
-    "mirrors_total": 506,
-    "lean_theorems": 595,
+    "mirrors_total": 508,
+    "lean_theorems": 597,
     "sorry_free": true
   },
   "by_dr": {
@@ -290,8 +290,7 @@
       "proved": 9
     },
     "DR-057": {
-      "proved": 8,
-      "refuted": 1
+      "proved": 11
     },
     "DR-058": {
       "proved": 14,
@@ -7831,19 +7830,16 @@
       "id": "DR-057.c3",
       "dr": "DR-057",
       "kind": "safety",
-      "status": "refuted",
+      "status": "proved",
       "quote": "They live in `<user config dir>/allowances.json`, keyed by the workspace's resolved path, never in the workspace",
       "python": [
         "logic.saved_allowances.AllowanceFile.for_workspace",
         "logic.saved_allowances.AllowanceFile.path"
       ],
-      "proved_by": [],
-      "refuted_by": [
-        {
-          "decl": "AutoSE.Approval.Saved.rules_file_in_workspace",
-          "issue": "GHSA-j48c-cpmp-pwxc"
-        }
+      "proved_by": [
+        "AutoSE.Approval.Saved.rules_never_from_workspace"
       ],
+      "refuted_by": [],
       "reason": ""
     },
     {
@@ -7947,6 +7943,42 @@
       ],
       "proved_by": [
         "AutoSE.Approval.Facts.terminal_reads_workspace_rules"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-057.c10",
+      "dr": "DR-057",
+      "kind": "safety",
+      "status": "proved",
+      "quote": "Now a rules file that resolves inside the workspace is never used: no workspace rule is read from it or saved to it, and session rules are neither sealed nor restored, with a note saying why.",
+      "python": [
+        "logic.saved_allowances.AllowanceFile.inside_workspace",
+        "logic.saved_allowances.AllowanceFile.rules",
+        "logic.saved_allowances.AllowanceFile.add",
+        "logic.saved_allowances.AllowanceFile.seal",
+        "logic.saved_allowances.AllowanceFile.restore"
+      ],
+      "proved_by": [
+        "AutoSE.Approval.Saved.inside_rules_file_unused"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-057.c11",
+      "dr": "DR-057",
+      "kind": "safety",
+      "status": "proved",
+      "quote": "Separately, `write_file` and `edit_file` refuse any path in AutoSE's own settings folder (the user's config directory), so the agent cannot write the rules, `config.yaml` or the stored keys there.",
+      "python": [
+        "logic.common.workspace.Workspace.settings_refusal",
+        "logic.common.tools.filesystem.write_file",
+        "logic.common.tools.editing.edit_file"
+      ],
+      "proved_by": [
+        "AutoSE.Approval.Saved.settings_folder_not_writable"
       ],
       "refuted_by": [],
       "reason": ""
@@ -13621,6 +13653,13 @@
       ]
     },
     {
+      "python": "logic.common.workspace.Workspace.settings_refusal",
+      "status": "mirrored",
+      "lean": [
+        "AutoSE.Approval.Saved.writeRefused"
+      ]
+    },
+    {
       "python": "logic.config.AutoSEConfig.describe_source",
       "status": "untouched",
       "lean": []
@@ -14453,6 +14492,13 @@
       "status": "mirrored",
       "lean": [
         "AutoSE.Approval.Saved.rulesPath"
+      ]
+    },
+    {
+      "python": "logic.saved_allowances.AllowanceFile.inside_workspace",
+      "status": "mirrored",
+      "lean": [
+        "AutoSE.Approval.Saved.insideWorkspace"
       ]
     },
     {

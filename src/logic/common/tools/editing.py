@@ -69,6 +69,9 @@ def edit_file(
         target = workspace.resolve(path)
     except WorkspaceEscapeError as exc:
         return f"Error: {exc}"
+    refusal = workspace.settings_refusal(target)
+    if refusal:
+        return refusal
     if not target.exists():
         from .filesystem import not_found
 

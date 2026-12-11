@@ -313,6 +313,9 @@ def write_file(
         target = workspace.resolve(path)
     except WorkspaceEscapeError as exc:
         return f"Error: {exc}"
+    refusal = workspace.settings_refusal(target)
+    if refusal:
+        return refusal
     if target.exists() and not target.is_file():
         return f"Error: not a file: {path}"
     target.parent.mkdir(parents=True, exist_ok=True)

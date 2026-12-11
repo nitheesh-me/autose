@@ -74,3 +74,19 @@ kind = "architecture"
 scope = "model"
 reason = ""
 python = ["tui.approval.TerminalApprovalGate.workspace_allowed", "tui.commands._tools"]
+
+[[claim]]
+id = "DR-057.c10"
+quote = "Now a rules file that resolves inside the workspace is never used: no workspace rule is read from it or saved to it, and session rules are neither sealed nor restored, with a note saying why."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.saved_allowances.AllowanceFile.inside_workspace", "logic.saved_allowances.AllowanceFile.rules", "logic.saved_allowances.AllowanceFile.add", "logic.saved_allowances.AllowanceFile.seal", "logic.saved_allowances.AllowanceFile.restore"]
+
+[[claim]]
+id = "DR-057.c11"
+quote = "Separately, `write_file` and `edit_file` refuse any path in AutoSE's own settings folder (the user's config directory), so the agent cannot write the rules, `config.yaml` or the stored keys there."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.workspace.Workspace.settings_refusal", "logic.common.tools.filesystem.write_file", "logic.common.tools.editing.edit_file"]
