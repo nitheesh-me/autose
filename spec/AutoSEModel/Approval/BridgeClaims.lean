@@ -147,6 +147,11 @@ def stopRace : Bool :=
       -- … and after the late "Allow", the waiter reads a yes in a stopped run.
       ((findLive b3 1).map (·.stopped) == some true) && (wake b3 1 7).1.approved
 
+/-- **Refutes DR-044.c6** ("a run the person asked to stop still refuses every call"):
+`resolve_approval` writes `pending.decision` without checking that a stop already answered it. -/
+@[dr_refutes "DR-044.c6" "GHSA-v5qj-6p4g-8jr9"]
+theorem stop_then_allow_runs : stopRace = true := by decide +kernel
+
 /-! ## DR-048 / DR-050: answering what is waiting, and revoking -/
 
 def req (c : String) : Req := ⟨"run_command", some c, none⟩

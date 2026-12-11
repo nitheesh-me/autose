@@ -79,3 +79,31 @@ normalised path; a symbolic link before a `..` makes no difference. A path insid
   1,500 characters … compress below 12%" means at the next check point (`DR-084.c3` is proved
   in that form).
 - `cd cd` is refused: the second `cd` is read as a `cd` with no target. Harmless.
+
+## SmallModels-S1 (withheld, GHSA-29vr-ww96-qrqg): commands that reach outside the workspace pass the shell check
+
+- Claim: DR-084.c7, "it still refuses paths outside the workspace, but like before, a subshell
+  or an expanded variable reaches the shell unexamined."
+- Code: `src/logic/common/tools/shell.py`, `refuse_escaping_command` and `_strip_heredocs`.
+- Triggers (each reads `/etc/hostname` or the home directory; none is a subshell or a
+  variable; checked with `run_command` in a scratch workspace):
+  1. `python3 -c "print(open('/etc/hostname').read())"`: a path inside a quoted argument is
+     one word that does not start with `/`. Refused before DR-084.
+  2. `cd ~/ && cat .bashrc`: the word after `cd` skips the word check; the `cd` check refuses
+     `~` but resolves `~/` as a relative directory. Refused before DR-084. Every later command
+     in the line runs in the home directory.
+  3. `sh <<'EOF'` / `cat /etc/hostname` / `EOF`: here-document bodies are removed before the
+     check, but a shell (or `python3 -`) runs them. Refused before DR-084.
+  4. `echo '<<X'` / `cat /etc/hostname` / `X`: `_HEREDOC` also matches inside quotes, so any
+     line can be hidden from the check. Refused before DR-084.
+  5. `cat .?/.?/…/etc/hostname`: `.?` matches `..`; globs are checked only in absolute words.
+     Passed before DR-084 too.
+- Lean: `AutoSE.SmallModels.Escapes.outside_paths_pass`. Repro:
+  `tests/model/test_findings_small_models_escapes.py` (strict xfail, 5 cases).
+- Severity: high for 1–4 (regressions in the confinement layer that DR-084 says is kept), medium
+  for 5. Commands still need approval unless a standing allowance or `--yes` covers them.
+- Security: yes (path confinement). Not for the public branch.
+- Fix: keep the absolute/parent/home scan over the whole text, including quoted words and
+  here-document bodies, and loosen it only for the specific forms DR-084 lists (`/` between
+  spaces in arithmetic, `sed` addresses, `grep` patterns); treat `~`-prefixed `cd` targets as
+  home; strip a here-document only when its marker is an unquoted shell word.

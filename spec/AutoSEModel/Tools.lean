@@ -40,6 +40,19 @@ theorem reserved_never_from_model (bound model : Args) (k : String) (hk : k ∈ 
   · rw [List.find?_eq_none]; intro x hx; simp at hx ⊢; intro h; rw [h] at hx; exact hx.2 hk
   · rw [List.find?_eq_none] at hb ⊢; intro x hx; exact hb x (List.mem_filter.mp hx).1
 
+/-- DR-030 keeps the command timeout as the one cap that is still set; DR-007 bounds an edit
+batch. Both are bound with `partial`, so a model argument replaces them: the handler runs with
+`timeout = -1` (unlimited) although the configuration says 120. -/
+@[dr_refutes "DR-030.c7" "GHSA-r238-5fvh-pr53"]
+theorem model_overrides_timeout :
+    lookup (dispatch [("timeout", 120)] [("command", 0), ("timeout", -1)]) "timeout" = some (-1) := by
+  decide +kernel
+
+@[dr_refutes "DR-007.c1" "GHSA-r238-5fvh-pr53"]
+theorem model_overrides_edit_cap :
+    lookup (dispatch [("max_edits_per_call", 20)] [("max_edits_per_call", -1)])
+      "max_edits_per_call" = some (-1) := by decide +kernel
+
 /-! ## Batch edit: "matches exactly once" -/
 
 /-- Positions where `pat` occurs in `s` (overlapping occurrences included). -/

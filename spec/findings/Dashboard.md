@@ -8,6 +8,33 @@ output is what it printed. Dashboard-8 to Dashboard-13, and Dashboard-18, were f
 the model (marker `dashboard finding, Dashboard-<n>`): their claims are out of scope or missing,
 so they have no Lean witness.
 
+## Dashboard-1: a cross-origin `Origin` on the same host is not refused
+
+- **Claim:** DR-029.c5, "Loopback by default; a per-run token the browser must present; the `Host`
+  header must name a host we serve (which is what stops DNS rebinding); a cross-origin `Origin` is
+  refused."
+- **Code:** `src/gui/server.py:574` (`_origin_allowed`): `return _hostname(urlparse(origin).netloc) in allowed`.
+  Only the host name is compared. The scheme and port are ignored.
+- **Trigger:** the dashboard runs on `127.0.0.1:8765`, and a page served by another local program
+  (`http://localhost:3000`, say a dev server or a hostile local page) sends a request.
+  `Origin: http://localhost:3000` passes. That page is another origin, and the docstring says no
+  other page in the user's browser can post a prompt. The token is now the only thing that stops it.
+- **Repro** (`test_a_cross_origin_origin_is_refused`):
+  ```python
+  h = DashboardHandler.__new__(DashboardHandler); h.server = S()  # host 127.0.0.1, token t0k
+  h.headers = {"Host": "localhost:8765", "Origin": "http://localhost:3000"}
+  h._authorized({"token": ["t0k"]})
+  ```
+  Output: `DR-029.c5 authorized: True refusals: []`
+- **Lean:** `AutoSE.Dashboard.Server.other_port_origin_passes`
+- **Severity:** low. The token is still required on every API call, and a page on another port
+  cannot read it. One of the four layers is weaker than documented.
+- **security:** yes (network trust boundary)
+- **Fix:** compare the whole origin, meaning scheme, host and port, against the origins the server
+  answers for (`http://<allowed host>:<bound port>`).
+- The two parts of c5 that hold were added as claims and proved: DR-029.c8 (the token is required,
+  `token_required`) and DR-029.c9 (Host must be served, `host_must_be_served`).
+
 ## Dashboard-2: a running session's tier can be changed
 
 **Fixed by nitheesh-me/autose#31.** `request_tier` now calls `_require_idle` before anything
@@ -62,6 +89,36 @@ ordinary regression test. The record below is as found.
 - **security:** no
 - **Fix:** pin `workflow_started` by kind, not by position. For example, drop the oldest entry
   whose `event` is not `workflow_started`.
+
+## Dashboard-4: an unattended run's gated call can go ahead without `--yes`
+
+- **Claim:** DR-047.c13, "An approval-required call in it is denied immediately … The only
+  exception is a dashboard started with `--yes`"
+- **Code:** `src/gui/bridge.py:2401`. `_ask` checks `standing_for(request, self._rules_for(live))`
+  before the `if live.unattended:` denial at line 2410. `_rules_for` correctly drops the workspace
+  rules for an unattended session (DR-057), but it keeps the session's own `live.allowances`. A rule
+  can be added to an unattended session through `POST /api/allowances` with its `session` id
+  (`add_allowance`, which does no unattended check). `_make_room_for_unattended` and
+  `start_unattended` never reuse a session, so a fresh unattended session starts with no rules. A
+  person must add the rule. After that, every later gated call in that run that the rule covers goes
+  ahead with nobody asked.
+- **Trigger:** a schedule's session is running. The person adds `run_command: pytest` for that
+  session from the Allowed page. The run's `pytest -q` executes although the dashboard was not
+  started with `--yes`.
+- **Repro** (`test_an_unattended_run_never_runs_a_gated_call_without_yes`):
+  ```python
+  live.unattended = True
+  bridge.add_allowance("run_command", "pytest", session_id=live.id)
+  bridge._ask(live, ApprovalRequest("run_command", {"command": "pytest -q"}))
+  ```
+  Output: `ApprovalDecision(approved=True, reason='pytest … commands were allowed for the rest of this session')`
+- **Lean:** `AutoSE.Dashboard.Queue.unattended_own_rule_allows`
+- **Severity:** low. It takes a deliberate act by the person on that very session. Still, the DR
+  and DR-057 ("A rule given for the person's own sessions is not consent for runs nobody is
+  watching") both say only `--yes` lifts the denial.
+- **security:** yes (approval/allowance handling)
+- **Fix:** in `_ask`, check `live.unattended` before standing rules, or have `add_allowance` refuse
+  (or defer) a rule for an unattended session. Otherwise amend DR-047 to name this exception.
 
 ## Dashboard-5: a second unreadable automation file replaces the first kept copy
 

@@ -263,6 +263,14 @@ theorem unanswered_denied_per_session (u : Bool) (w : AskWorld) (h : w.answer = 
     (ask u w).approved = false := by
   unfold ask; simp only [h, hy, ho, hw]; cases w.stopRequested <;> cases u <;> rfl
 
+/-- DR-047: an approval-required call in an unattended session is denied at once; "the only
+exception is a dashboard started with `--yes`". `_ask` consults the session's own rules before
+the unattended rule, and a rule can be added to that session (`POST /api/allowances` with its
+id), so a call in an unattended run goes ahead without `--yes` and without anyone answering it. -/
+@[dr_refutes "DR-047.c13" "GHSA-v5qj-6p4g-8jr9"]
+theorem unattended_own_rule_allows :
+    ask true { ownCovered := true } = .allow := by decide
+
 /-- DR-047: a prompt a person sends into such a session is attended: its calls reach the person
 and their answer decides. -/
 @[dr_claim "DR-047.c14"]
