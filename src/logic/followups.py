@@ -223,10 +223,12 @@ def _after_changes(turn: Turn) -> Iterator[FollowUp]:
             yield FollowUp(f"Add tests for {_name(main)}", f"Add tests for {main}.")
         if tests or (main and _is_code(main)):
             yield FollowUp("Run the tests", "Run the tests and tell me if anything fails.")
-    if main:
+    # A run that changed only tests is explained by its first test file (#56).
+    explained = main or (tests[0] if tests else "")
+    if explained:
         yield FollowUp(
-            f"Explain what you changed in {_name(main)}",
-            f"Explain what you changed in {main}, and why.",
+            f"Explain what you changed in {_name(explained)}",
+            f"Explain what you changed in {explained}, and why.",
         )
 
 

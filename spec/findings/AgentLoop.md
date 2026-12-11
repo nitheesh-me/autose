@@ -221,6 +221,13 @@ the same input. The record below is as found.
 
 ## AgentLoop-11: the retry digest's attempt count stops at four
 
+**Fixed by nitheesh-me/autose#28.** `RequestMemory` keeps a per-stage count of send-backs
+(`_attempt_counts`) that the digest's trim does not touch, and numbers each attempt from it.
+Lean proves DR-004.c9 (`attempt_numbered_by_count`): whatever came before, the attempt just
+recorded is numbered with how many times its stage was sent back. The witness below is kept
+untagged as `attempt_count_saturates_before`. Only reachable through Validate's send-backs,
+which no shipped tier runs since DR-083. The record below is as found.
+
 - **Claim** DR-004.c9: "keeps a small, bounded retry digest (attempt count plus a short feedback
   summary per recent attempt)"
 - **Code** `src/logic/common/memory.py:184` (the number is counted over the attempts still kept,

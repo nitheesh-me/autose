@@ -166,6 +166,27 @@ def test_a_change_to_a_document_is_explained_but_not_tested():
     ]
 
 
+@pytest.mark.parametrize("stop_reason", ["completed", "cancelled", "error", "time_budget"])
+@pytest.mark.parametrize("paths", [
+    ("tests/test_parser.py",),
+    ("tests/test_parser.py", "tests/test_lexer.py"),
+    ("test_ops.py", "docs/DecisionRecords/DR-090-x.md"),
+])
+def test_a_run_that_changed_only_tests_is_offered_an_explanation(stop_reason, paths):
+    """#56: "Explain what you changed in <file>" whatever the ending, tests included."""
+    turn = _turn(stop_reason=stop_reason, changes=tuple(_change(p) for p in paths))
+    first_test = next(p for p in paths if "test" in p)
+    explain = [item for item in suggest_follow_ups(turn)
+               if item.label.startswith("Explain what you changed in")]
+    assert [item.prompt for item in explain] == [
+        f"Explain what you changed in {first_test}, and why."]
+
+
+def test_a_source_file_is_still_explained_before_a_test():
+    turn = _turn(changes=(_change("tests/test_ops.py"), _change("ops.py")))
+    assert _labels(turn) == ["Run the tests", "Explain what you changed in ops.py"]
+
+
 def test_an_undone_change_is_not_suggested_again():
     turn = _turn(tier="spark", changes=(), undone=(_change("ops.py"),))
     assert _labels(turn) == []
