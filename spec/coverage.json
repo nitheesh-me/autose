@@ -1,10 +1,10 @@
 {
   "summary": {
-    "claims": 705,
-    "in_scope": 590,
+    "claims": 706,
+    "in_scope": 591,
     "by_status": {
       "out-of-scope": 115,
-      "proved": 560,
+      "proved": 561,
       "refuted": 7,
       "unmodelled": 23
     },
@@ -76,11 +76,11 @@
       "tui.headless",
       "tui.interrupt"
     ],
-    "functions_in_modelled_modules": 640,
-    "functions_mirrored": 260,
+    "functions_in_modelled_modules": 641,
+    "functions_mirrored": 261,
     "mirrors_diff_tested": 310,
-    "mirrors_total": 496,
-    "lean_theorems": 562,
+    "mirrors_total": 498,
+    "lean_theorems": 563,
     "sorry_free": true
   },
   "by_dr": {
@@ -96,7 +96,7 @@
     },
     "DR-003": {
       "refuted": 1,
-      "proved": 7,
+      "proved": 8,
       "out-of-scope": 1
     },
     "DR-004": {
@@ -701,6 +701,22 @@
       ],
       "proved_by": [
         "AutoSE.Pipeline.Facts.spark_changes_at_most_one_file"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-003.c10",
+      "dr": "DR-003",
+      "kind": "ux",
+      "status": "proved",
+      "quote": "The refusal comes before the approval gate: with `approval.require_edit_approval: true`, an edit to a second file is refused without asking the person, since no answer would let it run.",
+      "python": [
+        "logic.common.execution.ToolExecutor.execute",
+        "logic.workflows.spark.OneFileEdits.precheck"
+      ],
+      "proved_by": [
+        "AutoSE.Pipeline.SparkGate.second_file_refused_before_the_gate"
       ],
       "refuted_by": [],
       "reason": ""
@@ -12623,6 +12639,7 @@
       "lean": [
         "AutoSE.Approval.Gate.execute",
         "AutoSE.Dashboard.Facts.failed",
+        "AutoSE.Pipeline.SparkGate.executeChecked",
         "AutoSE.Tools.Stages.executes",
         "AutoSE.Tools.dispatch"
       ]
@@ -14682,6 +14699,13 @@
       ]
     },
     {
+      "python": "logic.workflows.spark.OneFileEdits.precheck",
+      "status": "mirrored",
+      "lean": [
+        "AutoSE.Pipeline.Facts.sparkEdit"
+      ]
+    },
+    {
       "python": "logic.workflows.spark.SparkAgent.system_prompt",
       "status": "untouched",
       "lean": []
@@ -15543,6 +15567,13 @@
       "lean": [
         "AutoSE.Dashboard.Facts.content",
         "AutoSE.Tools.dispatch"
+      ],
+      "status": "mirrored"
+    },
+    {
+      "python": "logic.common.execution.ToolExecutor._precheck",
+      "lean": [
+        "AutoSE.Pipeline.SparkGate.executeChecked"
       ],
       "status": "mirrored"
     },

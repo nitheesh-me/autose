@@ -140,7 +140,10 @@ class ToolExecutor:
             for key, value in call.arguments.items()
             if key not in _RESERVED_ARGUMENT_NAMES
         }
-        if self._approval_policy.requires(call.name):
+        # A call its tool refuses whatever the answer is not put to the person
+        # first (#200): the refusal is the result, as if the handler gave it.
+        refusal = self._precheck(tool, arguments)
+        if refusal is None and self._approval_policy.requires(call.name):
             request = ApprovalRequest(tool_name=call.name, arguments=arguments)
             decision = self._resolve_approval(request)
             if not decision.approved:
@@ -159,7 +162,7 @@ class ToolExecutor:
             call_id=call.id,
         )
         started = time.monotonic()
-        raw = self._invoke(tool, arguments)
+        raw = refusal if refusal is not None else self._invoke(tool, arguments)
         # A handler that refused before doing anything says so by the type of
         # its result (#121); from here on it is plain text.
         did_start = not isinstance(raw, NothingStarted)
@@ -209,6 +212,23 @@ class ToolExecutor:
             reason=decision.reason,
         )
         return decision
+
+    def _precheck(self, tool: Tool, arguments: dict[str, Any]) -> str | None:
+        """The tool's refusal before the gate, as `NothingStarted`, or ``None``.
+
+        A precheck that fails, or whose arguments do not fit, refuses nothing:
+        the call goes on to the gate and the handler as before, and the
+        handler's own checks still apply.
+        """
+        if tool.precheck is None:
+            return None
+        try:
+            refusal = tool.precheck(workspace=self._workspace, **arguments)
+        except Exception:  # noqa: BLE001 - a broken precheck must not skip the gate
+            return None
+        if refusal is None:
+            return None
+        return refusal if isinstance(refusal, NothingStarted) else NothingStarted(refusal)
 
     def _invoke(self, tool: Tool, arguments: dict[str, Any]) -> str:
         try:

@@ -341,16 +341,12 @@ def test_the_re_check_is_not_told_the_work_changed(tmp_path):
     assert "has changed since they ran" in validates[2]
 
 
-@seen_in_a_run(14)
 def test_spark_refuses_a_second_file_before_asking_to_approve_it(tmp_path):
-    """DR-003, amended for #36 (decision #142, in the PR for it): "Its `edit_file` refuses an edit
-    to a second file before it runs, with "this needs more than one file; switch to craft"" —
-    Pipeline-14.
+    """DR-003.c10, fixed by nitheesh-me/autose#200 — `AutoSE.Pipeline.SparkGate.second_file_refused_before_the_gate`.
 
-    With `approval.require_edit_approval: true`, the gate runs before the tool: the person is
-    asked to approve the edit to b.py, and only then is it refused (on the #36 branch; before it,
-    spark edits both files). A refusal the turn will make whatever the answer should come before
-    the question, so only a.py's edit is asked about.
+    With `approval.require_edit_approval: true`, the gate ran before the tool: the person was
+    asked to approve the edit to b.py, and only then was it refused. `OneFileEdits.precheck` now
+    runs before the gate, so only a.py's edit is asked about.
     """
     from logic.common.approval import ApprovalPolicy
 

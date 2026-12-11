@@ -74,3 +74,11 @@ kind = "bound"
 scope = "model"
 reason = ""
 python = ["logic.workflows.spark.OneFileEdits.__call__", "logic.workflows.spark.SparkWorkflow._build"]
+
+[[claim]]
+id = "DR-003.c10"
+quote = "The refusal comes before the approval gate: with `approval.require_edit_approval: true`, an edit to a second file is refused without asking the person, since no answer would let it run."
+kind = "ux"
+scope = "model"
+reason = ""
+python = ["logic.common.execution.ToolExecutor.execute", "logic.workflows.spark.OneFileEdits.precheck"]

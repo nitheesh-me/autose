@@ -68,6 +68,7 @@ import AutoSEModel.SmallModels.Json
 import AutoSEModel.Pipeline.Review
 import AutoSEModel.Pipeline.Inputs
 import AutoSEModel.Pipeline.Facts
+import AutoSEModel.Pipeline.SparkGate
 import AutoSEModel.Pipeline.Json
 import AutoSEModel.Session.Journal
 import AutoSEModel.Session.Store

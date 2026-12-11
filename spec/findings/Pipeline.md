@@ -396,7 +396,16 @@ reaches it.
 - **Fix** (b) record only the unmet IDs ("R2 was not checked"), not the instruction; (c) leave
   out the sentence about changed work, or the whole notice, when the pass is a re-check.
 
-## Pipeline-14: spark asks to approve an edit to a second file, then refuses it, #200
+## Pipeline-14: spark asks to approve an edit to a second file, then refuses it, #200 (fixed)
+
+- Fixed by the PR for #197–#200: a tool may carry a `precheck` (`Tool.precheck`, taken from a
+  replacement handler that defines one and kept through `instrument`'s wrappers), which
+  `ToolExecutor.execute` asks before the approval gate. `OneFileEdits.precheck` is spark's
+  one-file refusal, so an edit to a second file is refused without a question; the refusal is
+  handed back as the handler's own was (`tool_called`, `tool_completed`, `NothingStarted`). A
+  precheck that raises refuses nothing. DR-003 is amended (DR-003.c10), proved by
+  `AutoSE.Pipeline.SparkGate.second_file_refused_before_the_gate`; `asked_before_refusing_before`
+  keeps the old order. The repro is a regression test now. The record below is as found.
 
 Found while taking the screenshots for #190 (#36). No Lean witness: the order of the gate and
 the tool is not modelled.
