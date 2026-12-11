@@ -380,6 +380,24 @@ def test_deleting_a_session_does_not_leave_its_copy_answering_to_the_id(store):
     assert any(problem.startswith("backup.json holds session s1") for problem in store.problems)
 
 
+def test_a_copy_that_outlives_its_original_in_pruning_names_the_file_to_restore(tmp_path):
+    """Pruning counts every file, so it can remove an original and keep a newer copy. The copy
+    is not listed, but stays on disk, and its note names the file it belongs in (#89)."""
+    store = FileSessionStore(tmp_path / "sessions", max_sessions=2)
+    store.save(_record("s1", updated_at=1.0))
+    os.utime(store.root / "s1.json", (1, 1))
+    copy = store.root / "s1 (copy).json"
+    copy.write_bytes((store.root / "s1.json").read_bytes())
+    store.save(_record("s2", updated_at=2.0))
+
+    assert not (store.root / "s1.json").exists() and copy.exists()
+    assert [record.id for record in store.list()] == ["s2"]
+    assert "which is stored as s1.json" in store.problems[-1]
+
+    copy.rename(store.root / "s1.json")
+    assert sorted(record.id for record in store.list()) == ["s1", "s2"]
+
+
 def test_a_file_renamed_away_from_its_id_is_skipped_with_a_note(store):
     store.save(_record("s1"))
     (store.root / "s1.json").rename(store.root / "renamed.json")

@@ -918,10 +918,12 @@ structure SFile where
   id : String
   deriving DecidableEq, Repr
 
-/-- `FileSessionStore._read`'s last check: a record is read only from the file its own id names
+/-- What `FileSessionStore._read` reads from a file of format 1: `from_dict` refuses a record
+with no id, and the last check reads a record only from the file its own id names
 (`_path(record.id)`); a copy under another name is skipped with a note. -/
 @[py_mirror "logic.persistence.FileSessionStore._read"]
-def readFile (f : SFile) : Option String := if f.name == safeId f.id then some f.id else none
+def readFile (f : SFile) : Option String :=
+  if f.id != "" && f.name == safeId f.id then some f.id else none
 
 /-- `FileSessionStore.list`, as the ids it lists (its sort by `updated_at` aside). -/
 @[py_mirror "logic.persistence.FileSessionStore.list"]
@@ -936,16 +938,16 @@ def loadFile (fs : List SFile) (ref : String) : Option String :=
 def listedBefore (fs : List SFile) : List String := fs.map (·.id)
 
 theorem mem_listed {fs : List SFile} {r : String} :
-    r ∈ listed fs ↔ ∃ f ∈ fs, f.name = safeId f.id ∧ f.id = r := by
+    r ∈ listed fs ↔ ∃ f ∈ fs, f.id ≠ "" ∧ f.name = safeId f.id ∧ f.id = r := by
   unfold listed readFile
   simp only [List.mem_filterMap]
   constructor
   · rintro ⟨f, hf, h⟩
     split at h
-    · rename_i hn; simp at h; exact ⟨f, hf, by simpa using hn, h⟩
+    · rename_i hn; simp at h hn; exact ⟨f, hf, hn.1, hn.2, h⟩
     · simp at h
-  · rintro ⟨f, hf, hn, rfl⟩
-    exact ⟨f, hf, by simp [hn]⟩
+  · rintro ⟨f, hf, he, hn, rfl⟩
+    exact ⟨f, hf, by simp [he, hn]⟩
 
 /-- DR-026.c13: "`autose --resume <id>` takes an id or an unambiguous prefix of one." With
 files named as a directory names them (no two alike), every session the store lists is listed
@@ -960,19 +962,21 @@ theorem each_listed_session_resumable (fs : List SFile) (hn : (fs.map (·.name))
     | cons f rest ih =>
       simp only [List.map_cons, List.nodup_cons, List.mem_map] at hn
       have ih := ih hn.2
-      by_cases hf : f.name = safeId f.id
+      by_cases hf : f.id ≠ "" ∧ f.name = safeId f.id
       · have hl : listed (f :: rest) = f.id :: listed rest := by
-          simp [listed, readFile, hf]
+          simp [listed, readFile, hf.1, hf.2]
         rw [hl, List.map_cons, List.nodup_cons]
         refine ⟨fun hm => ?_, ih⟩
         obtain ⟨r, hr, hsr⟩ := List.mem_map.mp hm
-        obtain ⟨g, hg, hgn, rfl⟩ := mem_listed.mp hr
-        exact hn.1 ⟨g, hg, by rw [hgn, hsr, hf]⟩
+        obtain ⟨g, hg, _, hgn, rfl⟩ := mem_listed.mp hr
+        exact hn.1 ⟨g, hg, by rw [hgn, hsr, hf.2]⟩
       · have hl : listed (f :: rest) = listed rest := by
-          simp [listed, readFile, hf]
+          have : (f.id != "" && f.name == safeId f.id) = false := by
+            by_cases h1 : f.id = "" <;> simp_all
+          simp [listed, readFile, this]
         rw [hl]; exact ih
   · intro r hr
-    obtain ⟨g, hg, hgn, rfl⟩ := mem_listed.mp hr
+    obtain ⟨g, hg, hge, hgn, rfl⟩ := mem_listed.mp hr
     unfold loadFile
     have hsome : (fs.find? (fun f => f.name == safeId g.id)).isSome := by
       rw [List.find?_isSome]; exact ⟨g, hg, by simp [hgn]⟩
@@ -981,7 +985,7 @@ theorem each_listed_session_resumable (fs : List SFile) (hn : (fs.map (·.name))
     have hxn : x.name = safeId g.id := by have := List.find?_some hx; simpa using this
     have : x = g := inj_of_nodup_map hn hxm hg (by rw [hxn, hgn])
     subst this
-    simp [hx, readFile, hgn]
+    simp [hx, readFile, hgn, hge]
 
 /-- The copy in #89, before the fix: a session file and a copy of it under another name list
 as two sessions with one id, and `load` by that id reaches only the first. Untagged. -/

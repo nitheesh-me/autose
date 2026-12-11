@@ -472,10 +472,11 @@ def test_int(model, version):
 @mirrors("logic.persistence.FileSessionStore.load")
 @SETTINGS
 @given(files=st.lists(st.tuples(st.sampled_from(["a", "b", "ab", "a-1", "copy", "x_y"]),
-                                st.sampled_from(["a", "b", "ab", "a.b", "a-1", "x_y", "x/y"])),
+                                st.sampled_from(["a", "b", "ab", "a.b", "a-1", "x_y", "x/y", ""])),
                       unique_by=lambda f: f[0], max_size=5),
        refs=st.lists(st.sampled_from(["a", "b", "ab", "a.b", "copy", "x_y", "x/y"]), max_size=4))
 @example(files=[("a", "a"), ("copy", "a")], refs=["a", "copy"])
+@example(files=[("unnamed", "")], refs=["", "unnamed"])
 def test_list(model, tmp_path_factory, files, refs):
     root = tmp_path_factory.mktemp("sessions")
     for order, (name, identifier) in enumerate(files):
