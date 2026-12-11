@@ -4,8 +4,8 @@
     "in_scope": 598,
     "by_status": {
       "out-of-scope": 116,
-      "proved": 573,
-      "refuted": 2,
+      "proved": 574,
+      "refuted": 1,
       "unmodelled": 23
     },
     "settled_pct": 96.2,
@@ -76,10 +76,10 @@
       "tui.headless",
       "tui.interrupt"
     ],
-    "functions_in_modelled_modules": 642,
-    "functions_mirrored": 262,
-    "mirrors_diff_tested": 316,
-    "mirrors_total": 504,
+    "functions_in_modelled_modules": 643,
+    "functions_mirrored": 263,
+    "mirrors_diff_tested": 318,
+    "mirrors_total": 506,
     "lean_theorems": 569,
     "sorry_free": true
   },
@@ -95,8 +95,7 @@
       "out-of-scope": 3
     },
     "DR-003": {
-      "refuted": 1,
-      "proved": 8,
+      "proved": 9,
       "out-of-scope": 1
     },
     "DR-004": {
@@ -556,20 +555,20 @@
       "id": "DR-003.c1",
       "dr": "DR-003",
       "kind": "architecture",
-      "status": "refuted",
+      "status": "proved",
       "quote": "will define an ordered list of complexity tiers (e.g. `spark`, `craft`, `forge`) as a single source of truth, that all routing, CLI options, and session-state code derive from rather than re-hardcoding.",
       "python": [
         "logic.tiers.TierSpec",
         "logic.tiers.TierSpec.rank",
-        "logic.tiers.normalise_tier"
+        "logic.tiers.normalise_tier",
+        "logic.tuning.Tuning.from_mapping",
+        "logic.tuning.Tuning.bounds",
+        "logic.workflows.staged._bounds_from_tuning"
       ],
-      "proved_by": [],
-      "refuted_by": [
-        {
-          "decl": "AutoSE.Pipeline.Facts.tier_names_rehardcoded",
-          "issue": 35
-        }
+      "proved_by": [
+        "AutoSE.Pipeline.Facts.tiers_single_source"
       ],
+      "refuted_by": [],
       "reason": ""
     },
     {
@@ -14737,6 +14736,13 @@
       "lean": []
     },
     {
+      "python": "logic.tuning.Tuning.bounds",
+      "status": "mirrored+diff-tested",
+      "lean": [
+        "AutoSE.Providers.Config.boundsFromTuning"
+      ]
+    },
+    {
       "python": "logic.tuning.Tuning.from_mapping",
       "status": "mirrored+diff-tested",
       "lean": [
@@ -16604,6 +16610,13 @@
       "lean": [
         "AutoSE.Providers.Config.boundsFromTuning",
         "AutoSE.Session.Limits.tierBoundDefaults"
+      ],
+      "status": "mirrored+diff-tested"
+    },
+    {
+      "python": "logic.tuning.Tuning.__post_init__",
+      "lean": [
+        "AutoSE.Providers.Config.tierTuning"
       ],
       "status": "mirrored+diff-tested"
     },
