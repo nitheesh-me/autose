@@ -256,10 +256,9 @@ def test_stream_false_sends_one_non_streaming_request(monkeypatch, provider):
     assert _stream_flags(monkeypatch, provider) in ([None], [False])
 
 
-@providers_finding(109)
 @pytest.mark.parametrize("key", ["sk-test-000\u200b", "sk-test-000\u2060", "sk-\u0442est-000"])
 def test_a_key_that_cannot_be_a_header_is_refused(key):
-    """CODE.key-header — `AutoSE.Providers.Credentials.key_that_cannot_be_a_header_accepted`.
+    """CODE.key-header, fixed by nitheesh-me/autose#156 — `AutoSE.Providers.Credentials.validated_key_is_header_encodable`.
 
     A zero-width space, a word joiner or a Cyrillic letter is neither whitespace nor a control
     character, so DR-036.c2 does not rule it out, but `http.client` cannot encode it in a

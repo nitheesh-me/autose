@@ -257,7 +257,11 @@ against a fake model server. No Lean witness: DR-030.c19 is out of scope (browse
 - **Fix** key the pending stop by session id (a `Set` of ids, or `entry.stopping` on the open
   entry), and clear it from that session's `busy`/`turn` frames.
 
-## Dashboard-14: Connect sends a key to the server before refusing it, #157
+## Dashboard-14: Connect sends a key to the server before refusing it, #157 (fixed)
+
+- Fixed by the PR for #156–#158: `connect` runs `validate_api_key` on a typed key before the
+  probe and raises its message as a `BridgeError`, so nothing is sent and nothing is written.
+  The repro is kept as a regression test.
 
 Seen while checking key handling after #46; run on `verified-se` in the dashboard against a fake
 model server. No Lean witness: `SessionBridge.connect` is not modelled.
@@ -278,7 +282,14 @@ model server. No Lean witness: `SessionBridge.connect` is not modelled.
 - **Fix** call `validate_api_key` on a typed key before the probe, and raise its message as a
   `BridgeError`.
 
-## Dashboard-15: a key from `AUTOSE_API_KEY` is labelled "from config", #158
+## Dashboard-15: a key from `AUTOSE_API_KEY` is labelled "from config", #158 (fixed)
+
+- Fixed by the PR for #156–#158: `load_config` records `AutoSEConfig.key_from_environment`, and
+  `SessionBridge.providers` passes `environment` as the configured key's source to
+  `list_connections` for the provider it was applied to at load; `CredentialStore.view` takes
+  `configured_source`. The OpenAI-compatible card's key field says "from environment" instead of
+  "saved" for a key that is not stored. A saved key still shows `stored`, a legacy key `config`.
+  The repro is kept as a regression test.
 
 Seen while checking key handling after #46; run on `verified-se` in the dashboard. No Lean
 witness: the key's source label is not modelled.

@@ -91,6 +91,14 @@ def validate_api_key(key: str) -> str:
         # (a no-break space, U+3000) and every control character (C0, DEL and
         # C1, such as NEL) counts, not only the ASCII ones.
         raise ConfigurationError("an API key cannot contain spaces or control characters")
+    if any(ord(char) > 0xFF for char in value):
+        # The key goes into `Authorization: Bearer <key>`, which http.client
+        # encodes as Latin-1: a zero-width space or a non-Latin letter would
+        # make every request fail with UnicodeEncodeError instead.
+        raise ConfigurationError(
+            "an API key cannot contain invisible or non-Latin characters "
+            "(such as a zero-width space), which cannot be sent in a request header"
+        )
     return value
 
 
@@ -140,8 +148,11 @@ class CredentialStore:
         """The key to use for *provider*: stored first, then its env variable."""
         return self.stored(provider) or self.environment(provider)
 
-    def view(self, provider: str, *, configured: str = "") -> KeyView:
-        """What a settings page may show. *configured* is a key from config/env."""
+    def view(
+        self, provider: str, *, configured: str = "", configured_source: str = "config"
+    ) -> KeyView:
+        """What a settings page may show. *configured* is a key from config/env,
+        and *configured_source* says which (``"config"`` or ``"environment"``)."""
         stored = self.stored(provider)
         if stored:
             return KeyView(True, mask_key(stored), "stored")
@@ -149,7 +160,7 @@ class CredentialStore:
         if environment:
             return KeyView(True, mask_key(environment), "environment")
         if configured:
-            return KeyView(True, mask_key(configured), "config")
+            return KeyView(True, mask_key(configured), configured_source)
         return KeyView(False)
 
     def stamp(self) -> tuple[int, int, int] | None:

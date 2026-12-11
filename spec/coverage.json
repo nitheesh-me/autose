@@ -4,8 +4,8 @@
     "in_scope": 567,
     "by_status": {
       "out-of-scope": 110,
-      "proved": 502,
-      "refuted": 42,
+      "proved": 503,
+      "refuted": 41,
       "unmodelled": 23
     },
     "settled_pct": 95.9,
@@ -85,8 +85,8 @@
   },
   "by_dr": {
     "CODE": {
-      "proved": 2,
-      "refuted": 3,
+      "proved": 3,
+      "refuted": 2,
       "out-of-scope": 2
     },
     "DR-001": {
@@ -505,18 +505,15 @@
       "id": "CODE.key-header",
       "dr": "CODE",
       "kind": "safety",
-      "status": "refuted",
+      "status": "proved",
       "quote": "Return *key* stripped, or refuse a value that cannot be a header.",
       "python": [
         "logic.credentials.validate_api_key"
       ],
-      "proved_by": [],
-      "refuted_by": [
-        {
-          "decl": "AutoSE.Providers.Credentials.key_that_cannot_be_a_header_accepted",
-          "issue": 156
-        }
+      "proved_by": [
+        "AutoSE.Providers.Credentials.validated_key_is_header_encodable"
       ],
+      "refuted_by": [],
       "reason": ""
     },
     {

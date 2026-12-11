@@ -29,13 +29,15 @@ def pyStrip (s : List Nat) : List Nat :=
 def maxKeyLength : Nat := 4096
 
 /-- `some` the stripped key, or `none` where Python raises `ConfigurationError`: any character
-that is a space (`str.isspace()`) or a control character (category `Cc`) refuses it. -/
+that is a space (`str.isspace()`) or a control character (category `Cc`) refuses it, and so
+does any character above U+00FF, which a Latin-1 header cannot carry (#156). -/
 @[py_mirror "logic.credentials.validate_api_key"]
 def validateApiKey (key : List Nat) : Option (List Nat) :=
   let v := pyStrip key
   if v.isEmpty then none
   else if v.length > maxKeyLength then none
   else if v.any (fun c => pyIsSpace c || isControl c) then none
+  else if v.any (fun c => decide (c > 0xFF)) then none
   else some v
 
 /-- What DR-036 says an accepted key is. -/
@@ -58,6 +60,8 @@ theorem validated_key_is_well_formed (key v : List Nat) (h : validateApiKey key 
       split at h
       · cases h
       · rename_i hany
+        split at h
+        · cases h
         cases h
         refine ⟨fun e => hne (by simp [e]), by omega, fun c hc => ?_⟩
         have hc' : (pyIsSpace c || isControl c) = false := by
@@ -94,15 +98,52 @@ encodes the value as Latin-1, so every code point must be at most U+00FF. -/
 def headerEncodable (v : List Nat) : Bool := v.all (· ≤ 0xFF)
 
 /-- `validate_api_key`'s docstring: "Return *key* stripped, or refuse a value that cannot be a
-header." A zero-width space (U+200B, category `Cf`) or a Cyrillic letter (U+0442) is neither
-whitespace nor a control character, so the key is accepted, and every request with it raises
-`UnicodeEncodeError` while the header is encoded. DR-036.c2 does not rule either out: the key is
-well formed by the DR's own words, so this is a gap in the DR, not a refutation of c2. -/
-@[dr_refutes "CODE.key-header" 156]
-theorem key_that_cannot_be_a_header_accepted :
-    validateApiKey [97, 0x200B, 98] = some [97, 0x200B, 98] ∧
+header." Every key it accepts can be sent: each code point is at most U+00FF, so
+`http.client` can encode `Authorization: Bearer <key>` (#156). -/
+@[dr_claim "CODE.key-header"]
+theorem validated_key_is_header_encodable (key v : List Nat) (h : validateApiKey key = some v) :
+    headerEncodable v = true := by
+  unfold validateApiKey at h
+  simp only at h
+  split at h
+  · cases h
+  · split at h
+    · cases h
+    · split at h
+      · cases h
+      · split at h
+        · cases h
+        · rename_i hhigh
+          cases h
+          unfold headerEncodable
+          rw [List.all_eq_true]
+          intro c hc
+          have : decide (c > 0xFF) = false := by
+            cases hh : decide (c > 0xFF)
+            · rfl
+            · exact absurd (List.any_eq_true.mpr ⟨c, hc, hh⟩) hhigh
+          simpa using this
+
+/-- The same inputs as the finding below, now refused. -/
+example : validateApiKey [97, 0x200B, 98] = none ∧ validateApiKey [97, 0x442, 98] = none ∧
+    validateApiKey [97, 0x2060, 98] = none := by decide +kernel
+
+/-- `validate_api_key` before #156 (after #46): spaces and control characters only. -/
+def validateApiKeyBeforeHeader (key : List Nat) : Option (List Nat) :=
+  let v := pyStrip key
+  if v.isEmpty then none
+  else if v.length > maxKeyLength then none
+  else if v.any (fun c => pyIsSpace c || isControl c) then none
+  else some v
+
+/-- Before #156: a zero-width space (U+200B, category `Cf`) or a Cyrillic letter (U+0442) is
+neither whitespace nor a control character, so the key was accepted, and every request with it
+raised `UnicodeEncodeError` while the header was encoded. DR-036.c2 does not rule either out: the
+key is well formed by the DR's own words. Kept as the record of the finding; no longer tagged. -/
+theorem key_that_cannot_be_a_header_accepted_before :
+    validateApiKeyBeforeHeader [97, 0x200B, 98] = some [97, 0x200B, 98] ∧
     headerEncodable [97, 0x200B, 98] = false ∧
-    validateApiKey [97, 0x442, 98] = some [97, 0x442, 98] ∧
+    validateApiKeyBeforeHeader [97, 0x442, 98] = some [97, 0x442, 98] ∧
     headerEncodable [97, 0x442, 98] = false ∧
     wellFormedKey [97, 0x200B, 98] := by
   refine ⟨by decide +kernel, by decide, by decide +kernel, by decide,
