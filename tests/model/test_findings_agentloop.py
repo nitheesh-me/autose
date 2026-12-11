@@ -131,17 +131,23 @@ class _DroppingResponse:
         raise ConnectionResetError("connection reset")
 
 
-@finding(5)
 def test_streamed_text_is_the_turn_acted_on():
-    """DR-014.c3 — `AutoSE.AgentLoop.dropped_stream_second_generation`."""
+    """DR-014.c3 (amended), fixed by nitheesh-me/autose#22 —
+    `AutoSE.AgentLoop.resent_once_and_marked`; the old witness is kept untagged as
+    `dropped_stream_second_generation_before`.
+
+    The stream drops after "Hel" and the round is sent again, once. A `resent` chunk marks the
+    text shown so far as cut off, and the text after the mark is the answer the loop acts on."""
     chat = OpenAICompatibleChatModel(InferenceSettings(base_url="http://x", model="m"))
     second = {"choices": [{"message": {"content": "Goodbye"}, "finish_reason": "stop"}]}
     with mock.patch("urllib.request.urlopen", return_value=_DroppingResponse()), \
             mock.patch.object(OpenAICompatibleChatModel, "_post", return_value=second) as post:
         chunks = list(chat.stream([{"role": "user", "content": "hi"}]))
-    shown = "".join(c.content for c in chunks)
-    assert post.call_count == 0
-    assert shown == chunks[-1].result.content
+    assert post.call_count == 1
+    marks = [i for i, c in enumerate(chunks) if c.resent]
+    assert len(marks) == 1 and "".join(c.content for c in chunks[: marks[0]]) == "Hel"
+    after = "".join(c.content for c in chunks[marks[0] + 1:])
+    assert after == chunks[-1].result.content == "Goodbye"
 
 
 def test_stream_result_equals_complete_result():

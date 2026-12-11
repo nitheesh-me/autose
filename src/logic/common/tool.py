@@ -36,8 +36,9 @@ class NothingStarted(str):
     starts (a `cwd` too long, holding a NUL byte, or in a symlink loop), and
     when the shell never started (an `OSError` from the fork or exec, or a
     `UnicodeEncodeError` for a command that does not encode). So do `start_in_background` when the manager cannot start the
-    command, the read-only stages' refusal of a command that writes, and the
-    executor for arguments that do not fit the handler.
+    command, the read-only stages' refusal of a command that writes, spark's
+    refusal of an edit to a second file (`OneFileEdits`, #36), and the executor
+    for arguments that do not fit the handler.
     """
 
     __slots__ = ()

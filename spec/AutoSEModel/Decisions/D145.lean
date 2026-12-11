@@ -4,9 +4,14 @@ drops part-way and is re-sent, what should the person see?
 
 A stream is a function `S` with the shape of `OpenAICompatibleChatModel.stream`
 (`AutoSE.AgentLoop.openaiStream`): what the endpoint did gives the chunks and the number of
-requests. A marker `M` says whether the screens mark the text already shown as replaced; it is
-a small explicit abstraction, since no such event exists in the code today (the model's `Chunk`
-has no field for it), so today's `M` is `fun _ => false`.
+requests. A marker `M` says whether the screens mark the text already shown as replaced.
+
+**Decided: A** (the maintainer's delegate, on the discussion), and done by the PR for #22: the
+stream now yields a `resent` chunk before the re-sent answer, which `_stream_round` turns into the
+`stream_resent` event that each screen shows. So the code's marker is `marks openaiStream`, read
+off the chunks; before the PR there was no such chunk, and its marker was `fun _ => false`
+(`openaiStreamBefore`, kept for the record). DR-014.c3 is amended accordingly and proved
+(`AutoSE.AgentLoop.resent_once_and_marked`).
 
 Writing the options down showed two things:
 * DR-014.c3 as written conflicts with recovering a dropped stream at all
@@ -47,14 +52,25 @@ def optionB (S : Stream) (_M : Marker) : Prop := recovers S
 /-- Option A: keep the re-send, and mark the text already shown as replaced. -/
 def optionA (S : Stream) (M : Marker) : Prop := recovers S ∧ M dropped = true
 
-/-- Today's stream satisfies B, not A (no marker). -/
-theorem current_code_satisfies_B : optionB openaiStream (fun _ => false) := by
+/-- The marker a stream carries: whether its chunks mark the shown text as re-sent. -/
+def marks (S : Stream) : Marker := fun w => (S w).1.any (·.resent)
+
+/-- The code now satisfies A, the decision, and so B. -/
+theorem current_code_satisfies_A : optionA openaiStream (marks openaiStream) := by
+  unfold optionA recovers actedOn marks dropped; decide +kernel
+
+theorem current_code_satisfies_B : optionB openaiStream (marks openaiStream) :=
+  current_code_satisfies_A.1
+
+/-- Before #22 the code satisfied B and not A: no chunk marked the re-send. -/
+theorem code_before_satisfied_B : optionB openaiStreamBefore (marks openaiStreamBefore) := by
   unfold optionB recovers actedOn dropped; decide +kernel
 
-theorem current_code_violates_A : ¬ optionA openaiStream (fun _ => false) := by
-  intro ⟨_, h⟩; cases h
+theorem code_before_violated_A : ¬ optionA openaiStreamBefore (marks openaiStreamBefore) := by
+  unfold optionA recovers actedOn marks dropped; decide +kernel
 
-/-- Today's stream violates DR-014.c3 (the witness `dropped_stream_second_generation`). -/
+/-- DR-014.c3 as first written is still false of the code, as the decision says it must be: the
+text shown includes what was cut off. The amended sentence is what is proved. -/
 theorem current_code_violates_dr014 : ¬ dr014 openaiStream := by
   intro h
   have := h dropped
@@ -63,9 +79,9 @@ theorem current_code_violates_dr014 : ¬ dr014 openaiStream := by
 /-- Text streamed before the drop is already on screen: the person saw `"Hel"` first. -/
 def keepsShown (S : Stream) : Prop := ∃ rest, shown S dropped = "Hel" :: rest
 
-/-- Today's stream keeps what it showed ("Anything already shown stays shown"). -/
+/-- The stream keeps what it showed, then shows the re-sent answer below the mark. -/
 theorem current_code_keeps_shown : keepsShown openaiStream :=
-  ⟨[], by unfold shown dropped; decide +kernel⟩
+  ⟨["Goodbye"], by unfold shown dropped; decide +kernel⟩
 
 theorem fold_starts (acc : String) (rest : List String) :
     ∃ t, (rest.foldl (fun r s => r ++ s) acc).toList = acc.toList ++ t := by

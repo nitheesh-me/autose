@@ -93,6 +93,7 @@ _NOTE_FIELDS: dict[str, tuple[str, ...]] = {
     "agent_context_thrashing": (),
     "agent_round_cap_reached": (),
     "stop_requested": (),
+    "stream_resent": (),
     "agent_cancelled": ("rounds", "kept", "reason", "cause"),
     "context_truncated_by_runtime": (),
 }

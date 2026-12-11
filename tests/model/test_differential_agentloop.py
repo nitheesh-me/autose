@@ -196,14 +196,16 @@ def test_iterate(model, tmp_path_factory, replies, requires_changes, max_nudges,
     assert lean["requests"] == fake.calls - (1 if py["end"] == "out" else 0)
 
 
-CHUNK = st.tuples(st.sampled_from(["", "a", "<|x>"]), st.sampled_from(["", "r", "<|"]))
+# The third field is `resent` (#22): a re-sent stream's mark, whose content is ignored.
+CHUNK = st.tuples(st.sampled_from(["", "a", "<|x>"]), st.sampled_from(["", "r", "<|"]),
+                  st.sampled_from([False, False, True]))
 
 
 @mirrors("logic.common.agent.BaseAgent._stream_round")
 @SETTINGS
 @given(chunks=st.lists(CHUNK, max_size=5), final=st.one_of(st.none(), st.sampled_from(["", "done"])))
 def test_stream_round(model, chunks, final):
-    stream = [StreamChunk(content=c, reasoning=r) for c, r in chunks]
+    stream = [StreamChunk(content=c, reasoning=r, resent=m) for c, r, m in chunks]
     if final is not None:
         stream.append(StreamChunk(result=CompletionResult(content=final)))
     emitted = []
@@ -222,11 +224,65 @@ def test_stream_round(model, chunks, final):
             yielded.append(next(gen))
     except StopIteration as stop:
         completion = stop.value
-    lean = model("agentloop_stream_round", chunks=[{"content": c, "reasoning": r} for c, r in chunks]
+    lean = model("agentloop_stream_round",
+                 chunks=[{"content": c, "reasoning": r, "resent": m} for c, r, m in chunks]
                  + ([{"result": {"content": final}}] if final is not None else []))
     assert lean["yielded"] == yielded
     assert lean["reasoning"] == [m for k, m in emitted if k == "agent_reasoning_delta"]
     assert lean["content"] == completion.content
+    assert lean["resent"] == sum(k == "stream_resent" for k, _ in emitted)
+
+
+@mirrors("logic.inference.openai_compatible.OpenAICompatibleChatModel.stream")
+@mirrors("logic.inference.openai_compatible.OpenAICompatibleChatModel._fall_back_to_complete")
+@SETTINGS
+@given(deltas=st.lists(st.sampled_from(["", "Hel", "lo"]), max_size=3), dropped=st.booleans(),
+       retried=st.sampled_from(["", "Goodbye"]), thinking=st.sampled_from(["", "think"]))
+@example(deltas=["Hel"], dropped=True, retried="Goodbye", thinking="")
+@example(deltas=[], dropped=True, retried="Goodbye", thinking="")
+@example(deltas=["Hel"], dropped=True, retried="", thinking="think")
+def test_openai_stream(model, deltas, dropped, retried, thinking):
+    """`AutoSE.AgentLoop.openaiStream` (DR-014.c3, amended, #22): the SSE path, and the re-send
+    after a drop part-way, with its `resent` mark when text was already shown."""
+    import json as _json
+    from unittest import mock
+
+    from logic.inference.openai_compatible import OpenAICompatibleChatModel
+    from logic.inference.settings import InferenceSettings
+
+    class _Response:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
+
+        def __iter__(self):
+            for delta in deltas:
+                if delta:
+                    payload = {"choices": [{"delta": {"content": delta}}]}
+                    yield f"data: {_json.dumps(payload)}\n".encode()
+            if dropped:
+                raise ConnectionResetError("connection reset")
+            yield b"data: [DONE]\n"
+
+    chat = OpenAICompatibleChatModel(InferenceSettings(base_url="http://x", model="m"))
+    message = {"content": retried, **({"reasoning_content": thinking} if thinking else {})}
+    second = {"choices": [{"message": message, "finish_reason": "stop"}]}
+    with mock.patch("urllib.request.urlopen", return_value=_Response()), \
+            mock.patch.object(OpenAICompatibleChatModel, "_post", return_value=second) as post:
+        chunks = list(chat.stream([{"role": "user", "content": "hi"}]))
+    py = [{"content": c.content, "reasoning": c.reasoning, "resent": c.resent,
+           "result": c.result.content if c.result is not None else None} for c in chunks]
+    lean = model("agentloop_openai_stream", deltas=deltas, dropped=dropped, retried=retried,
+                 retried_reasoning=thinking)
+    assert lean["chunks"] == py
+    assert lean["requests"] == 1 + post.call_count
+    # The text after the last mark is the answer acted on (DR-014.c3, amended).
+    marks = [i for i, c in enumerate(chunks) if c.resent]
+    after = chunks[marks[-1] + 1:] if marks else chunks
+    assert lean["after_mark"] == [c.content for c in after if c.content and c.result is None]
+    assert "".join(lean["after_mark"]) == chunks[-1].result.content
 
 
 # -- the reasoning channel -------------------------------------------------------

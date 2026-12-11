@@ -32,7 +32,7 @@ SRC = Path(__file__).resolve().parents[2] / "src"
 
 
 #: Where each finding is reported (an issue, or a private security advisory).
-REPORTS = {1: 'nitheesh-me/autose#35', 2: 'nitheesh-me/autose#36', 3: 'nitheesh-me/autose#60', 4: 'nitheesh-me/autose#37', 5: 'nitheesh-me/autose#38', 6: 'nitheesh-me/autose#39', 7: 'nitheesh-me/autose#40', 8: 'nitheesh-me/autose#75', 9: 'nitheesh-me/autose#76', 10: 'nitheesh-me/autose#77', 11: 'nitheesh-me/autose#130', 12: 'nitheesh-me/autose#159', 13: 'nitheesh-me/autose#160'}
+REPORTS = {1: 'nitheesh-me/autose#35', 2: 'nitheesh-me/autose#36', 3: 'nitheesh-me/autose#60', 4: 'nitheesh-me/autose#37', 5: 'nitheesh-me/autose#38', 6: 'nitheesh-me/autose#39', 7: 'nitheesh-me/autose#40', 8: 'nitheesh-me/autose#75', 9: 'nitheesh-me/autose#76', 10: 'nitheesh-me/autose#77', 11: 'nitheesh-me/autose#130', 12: 'nitheesh-me/autose#159', 13: 'nitheesh-me/autose#160', 14: 'nitheesh-me/autose#200'}
 
 
 def finding(n: int):
@@ -69,9 +69,8 @@ def test_tier_names_live_only_in_tiers_py():
     assert sites == set()
 
 
-@finding(2)
 def test_spark_makes_at_most_one_small_edit(tmp_path):
-    """DR-003.c4 — `AutoSE.Pipeline.Facts.spark_edits_unbounded`."""
+    """DR-003.c4, fixed by nitheesh-me/autose#36 — `AutoSE.Pipeline.Facts.spark_changes_at_most_one_file`."""
     for name, text in (("a.py", "x = 1\n"), ("b.py", "y = 1\n"), ("c.py", "z = 1\n")):
         (tmp_path / name).write_text(text)
     ws = Workspace.at(tmp_path)
@@ -82,6 +81,28 @@ def test_spark_makes_at_most_one_small_edit(tmp_path):
                               approval_gate=RecordingApprovalGate(default=True), journal=ChangeJournal(ws))
     outcome = SparkWorkflow().run(request)
     assert len(outcome.files_changed) <= 1
+
+
+def test_a_second_file_is_refused_with_the_tier_that_can_do_it(tmp_path):
+    """DR-003.c9 (#36, decision #142): the same file may be edited again, a failed edit
+    counts for nothing, and an edit to a second file is refused before it runs."""
+    from logic.common.tool import NothingStarted
+    from logic.common.tools.editing import edit_file
+    from logic.workflows.spark import OneFileEdits
+
+    for name in ("a.py", "b.py"):
+        (tmp_path / name).write_text("x = 1\ny = 1\n")
+    ws = Workspace.at(tmp_path)
+    capped = OneFileEdits(edit_file)
+    assert capped("b.py", [{"old_str": "nope", "new_str": "no"}], workspace=ws).startswith("Error")
+    assert capped.changed == []
+    assert capped("a.py", [{"old_str": "x = 1", "new_str": "x = 2"}], workspace=ws).startswith("Edited")
+    assert capped("./a.py", [{"old_str": "y = 1", "new_str": "y = 2"}], workspace=ws).startswith("Edited")
+    refused = capped("b.py", [{"old_str": "x = 1", "new_str": "x = 2"}], workspace=ws)
+    assert isinstance(refused, NothingStarted)
+    assert "this needs more than one file; switch to craft" in refused and "a.py" in refused
+    assert (tmp_path / "b.py").read_text() == "x = 1\ny = 1\n"
+    assert capped.changed == ["a.py"]
 
 
 def test_loopbacks_are_bounded_only_when_set():
@@ -318,3 +339,31 @@ def test_the_re_check_is_not_told_the_work_changed(tmp_path):
     assert "No stage has changed the work since the previous validation pass." in validates[1]
     assert "Run every one of them again" in validates[1]
     assert "has changed since they ran" in validates[2]
+
+
+@seen_in_a_run(14)
+def test_spark_refuses_a_second_file_before_asking_to_approve_it(tmp_path):
+    """DR-003, amended for #36 (decision #142, in the PR for it): "Its `edit_file` refuses an edit
+    to a second file before it runs, with "this needs more than one file; switch to craft"" —
+    Pipeline-14.
+
+    With `approval.require_edit_approval: true`, the gate runs before the tool: the person is
+    asked to approve the edit to b.py, and only then is it refused (on the #36 branch; before it,
+    spark edits both files). A refusal the turn will make whatever the answer should come before
+    the question, so only a.py's edit is asked about.
+    """
+    from logic.common.approval import ApprovalPolicy
+
+    for name in ("a.py", "b.py"):
+        (tmp_path / name).write_text("x = 1\n")
+    ws = Workspace.at(tmp_path)
+    script = [_tool("edit_file", f"e{i}", path=p, edits=[{"old_str": "x = 1", "new_str": "x = 2"}])
+              for i, p in enumerate(("a.py", "b.py"))]
+    gate = RecordingApprovalGate(default=True)
+    SparkWorkflow().run(WorkflowRequest(
+        prompt="set x to 2 in a.py and b.py", workspace=ws,
+        model=ScriptedChatModel(script + [_answer("Done.")]), events=RecordingEventSink(),
+        approval_gate=gate, approval_policy=ApprovalPolicy.including_edits(),
+        journal=ChangeJournal(ws)))
+    assert [request.arguments["path"] for request in gate.requests] == ["a.py"]
+    assert (tmp_path / "b.py").read_text() == "x = 1\n"

@@ -18,11 +18,13 @@ namespace AutoSE.AgentLoop
 
 /-! ### `_stream_round` -/
 
-/-- `StreamChunk`. -/
+/-- `StreamChunk`. `resent` marks a stream that dropped after text was shown and is being sent
+again (#22). -/
 structure Chunk where
   content : String := ""
   reasoning : String := ""
   result : Option Completion := none
+  resent : Bool := false
   deriving Repr, DecidableEq
 
 /-- One chunk folded into (yielded text, emitted events, the terminal result so far). -/
@@ -31,24 +33,29 @@ def absorbChunk (acc : List String × List Event × Option Completion) (ch : Chu
   match ch.result with
   | some c => (acc.1, acc.2.1, some c)
   | none =>
+    if ch.resent then (acc.1, acc.2.1 ++ [.streamResent], acc.2.2) else
     (acc.1 ++ (if ch.content = "" then [] else [ch.content]),
      acc.2.1 ++ (if ch.reasoning = "" then [] else [.reasoningDelta ch.reasoning]),
      acc.2.2)
 
 /-- `BaseAgent._stream_round` (cancellation aside): content deltas are yielded, reasoning deltas
-are emitted as `agent_reasoning_delta`, and a stream with no terminal chunk yields
-`CompletionResult()`. -/
+are emitted as `agent_reasoning_delta`, a `resent` chunk as `stream_resent`, and a stream with
+no terminal chunk yields `CompletionResult()`. -/
 @[py_mirror "logic.common.agent.BaseAgent._stream_round"]
 def streamRound (cs : List Chunk) : List String × List Event × Completion :=
   let r := cs.foldl absorbChunk ([], [], none)
   (r.1, r.2.1, r.2.2.getD {})
 
 def contentsOf (cs : List Chunk) : List String :=
-  (cs.filter (·.result.isNone)).filterMap fun ch => if ch.content = "" then none else some ch.content
+  (cs.filter (fun ch => ch.result.isNone && !ch.resent)).filterMap fun ch =>
+    if ch.content = "" then none else some ch.content
 
+/-- The events a stream's chunks raise, in order: its reasoning deltas, and a `stream_resent`
+where it was sent again. -/
 def reasoningEventsOf (cs : List Chunk) : List Event :=
   (cs.filter (·.result.isNone)).filterMap fun ch =>
-    if ch.reasoning = "" then none else some (.reasoningDelta ch.reasoning)
+    if ch.resent then some .streamResent
+    else if ch.reasoning = "" then none else some (.reasoningDelta ch.reasoning)
 
 theorem foldl_absorb (cs : List Chunk) (y : List String) (e : List Event) (o : Option Completion) :
     (cs.foldl absorbChunk (y, e, o)).1 = y ++ contentsOf cs ∧
@@ -64,12 +71,26 @@ theorem foldl_absorb (cs : List Chunk) (y : List String) (e : List Event) (o : O
       simp [contentsOf, reasoningEventsOf, h] at this ⊢
       exact this
     | none =>
-      have := ih (y ++ (if ch.content = "" then [] else [ch.content]))
-        (e ++ (if ch.reasoning = "" then [] else [.reasoningDelta ch.reasoning])) o
-      simp only [absorbChunk, h] at this ⊢
-      refine ⟨?_, ?_⟩
-      · rw [this.1]; simp [contentsOf, h]; split <;> simp_all
-      · rw [this.2]; simp [reasoningEventsOf, h]; split <;> simp_all
+      cases hr : ch.resent with
+      | true =>
+        have hstep : absorbChunk (y, e, o) ch = (y, e ++ [.streamResent], o) := by
+          simp [absorbChunk, h, hr]
+        rw [hstep]
+        obtain ⟨h1, h2⟩ := ih y (e ++ [.streamResent]) o
+        refine ⟨?_, ?_⟩
+        · rw [h1]; simp [contentsOf, h, hr]
+        · rw [h2]; simp [reasoningEventsOf, h, hr]
+      | false =>
+        have hstep : absorbChunk (y, e, o) ch =
+            (y ++ (if ch.content = "" then [] else [ch.content]),
+             e ++ (if ch.reasoning = "" then [] else [.reasoningDelta ch.reasoning]), o) := by
+          simp [absorbChunk, h, hr]
+        rw [hstep]
+        obtain ⟨h1, h2⟩ := ih (y ++ (if ch.content = "" then [] else [ch.content]))
+          (e ++ (if ch.reasoning = "" then [] else [.reasoningDelta ch.reasoning])) o
+        refine ⟨?_, ?_⟩
+        · rw [h1]; simp [contentsOf, h, hr]; split <;> simp_all
+        · rw [h2]; simp [reasoningEventsOf, h, hr]; split <;> simp_all
 
 /-- DR-016: the loop consumes reasoning deltas and re-emits each as an `agent_reasoning_delta`
 event, in order; what the Adapter iterating the stream receives is the content deltas only. -/
@@ -113,11 +134,180 @@ structure Wire where
   retried : Completion
   deriving Repr
 
+/-- The content deltas an SSE stream shows before it ends or drops: the non-empty ones. -/
+def shownChunks (ds : List String) : List Chunk :=
+  (ds.filter (· ≠ "")).map fun d => ({ content := d } : Chunk)
+
+/-- The re-sent answer's text, as one chunk when it has any. -/
+def retriedChunks (c : Completion) : List Chunk :=
+  if c.content ≠ "" then [{ content := c.content }] else []
+
+/-- The re-sent answer's reasoning, on its own channel, as one chunk when it has any. -/
+def reasonChunks (c : Completion) : List Chunk :=
+  if c.reasoning ≠ "" then [{ reasoning := c.reasoning }] else []
+
 /-- `OpenAICompatibleChatModel.stream`, the SSE path: on a transient failure part-way it repeats
-the request with `complete()`; "Anything already shown stays shown; the final result below is
-authoritative". Returns the chunks and the number of requests sent. -/
-@[py_mirror "logic.inference.openai_compatible.OpenAICompatibleChatModel.stream"]
+the request with `complete()` (DR-078). If answer text was already shown, a `resent` chunk comes
+first, then the re-sent answer's reasoning and text, then its result (DR-014, amended; #22). The
+deltas are the content deltas: a reasoning delta streamed before the drop does not count as text
+shown, and is not modelled, nor is the line `_fall_back_to_complete` puts on the reasoning channel
+before the re-sent reasoning when reasoning had streamed. Returns the chunks and the number of requests sent. -/
+@[py_mirror "logic.inference.openai_compatible.OpenAICompatibleChatModel.stream"
+  "logic.inference.openai_compatible.OpenAICompatibleChatModel._fall_back_to_complete"]
 def openaiStream (w : Wire) : List Chunk × Nat :=
+  if w.dropped then
+    (shownChunks w.deltas ++
+      (if (shownChunks w.deltas).isEmpty then [] else [{ resent := true }]) ++
+      reasonChunks w.retried ++ retriedChunks w.retried ++ [{ result := some w.retried }], 2)
+  else (shownChunks w.deltas ++ [{ result := some w.final }], 1)
+
+/-- The text an Adapter shows as the answer: what streamed after the last `resent` mark (all of
+it when there is none). -/
+def afterMark (cs : List Chunk) : List String :=
+  cs.foldl (fun acc ch => if ch.resent then [] else acc ++ contentsOf [ch]) []
+
+theorem contentsOf_append (a b : List Chunk) :
+    contentsOf (a ++ b) = contentsOf a ++ contentsOf b := by
+  simp [contentsOf, List.filter_append, List.filterMap_append]
+
+theorem afterMark_fold_plain (xs : List Chunk) (acc : List String)
+    (h : ∀ ch ∈ xs, ch.resent = false) :
+    xs.foldl (fun acc ch => if ch.resent then [] else acc ++ contentsOf [ch]) acc =
+      acc ++ contentsOf xs := by
+  induction xs generalizing acc with
+  | nil => simp [contentsOf]
+  | cons x xs ih =>
+    have hx : x.resent = false := h x (by simp)
+    rw [List.foldl_cons, ih _ (fun ch hc => h ch (by simp [hc])), ← List.singleton_append,
+      contentsOf_append, hx]
+    have e0 : contentsOf ([] : List Chunk) = [] := rfl
+    simp only [Bool.false_eq_true, ite_false, e0, List.nil_append, List.append_assoc]
+    rw [← contentsOf_append, List.singleton_append]
+
+theorem contents_of_map (xs : List String) (h : ∀ x ∈ xs, x ≠ "") :
+    contentsOf (xs.map fun d => ({ content := d } : Chunk)) = xs := by
+  induction xs with
+  | nil => simp [contentsOf]
+  | cons x xs ih =>
+    have hx : x ≠ "" := h x (by simp)
+    rw [List.map_cons, ← List.singleton_append, contentsOf_append,
+      ih (fun y hy => h y (by simp [hy]))]
+    simp [contentsOf, hx]
+
+theorem contents_of_shown (ds : List String) :
+    contentsOf (shownChunks ds) = ds.filter (· ≠ "") :=
+  contents_of_map _ (fun x hx => by simpa using (List.mem_filter.mp hx).2)
+
+theorem shown_plain (ds : List String) :
+    ∀ ch ∈ shownChunks ds, ch.resent = false ∧ ch.result = none := by
+  simp only [shownChunks, List.mem_map]; rintro ch ⟨d, -, rfl⟩; exact ⟨rfl, rfl⟩
+
+theorem shown_isEmpty (ds : List String) :
+    (shownChunks ds).isEmpty = (ds.filter (· ≠ "")).isEmpty := by
+  unfold shownChunks; generalize ds.filter (· ≠ "") = l; cases l <;> rfl
+
+theorem retried_plain (c : Completion) :
+    ∀ ch ∈ retriedChunks c, ch.resent = false ∧ ch.result = none := by
+  unfold retriedChunks; split <;> simp
+
+theorem reason_plain (c : Completion) :
+    ∀ ch ∈ reasonChunks c, ch.resent = false ∧ ch.result = none := by
+  unfold reasonChunks; split <;> simp
+
+theorem reason_no_text (c : Completion) : contentsOf (reasonChunks c) = [] := by
+  unfold reasonChunks; split <;> simp [contentsOf]
+
+theorem retried_text (c : Completion) : String.join (contentsOf (retriedChunks c)) = c.content := by
+  unfold retriedChunks; split
+  · rename_i h; simp [contentsOf, h]
+  · rename_i h; simp at h; simp [contentsOf, h]
+
+theorem any_resent_plain (xs : List Chunk) (h : ∀ ch ∈ xs, ch.resent = false) :
+    xs.any (·.resent) = false := by
+  simpa using h
+
+/-- DR-014.c3 (amended, #22): a streaming round sends at most one more request, and only when its
+stream dropped; the stream is marked as resent exactly when it dropped after showing text; and
+the text shown after the last mark is the answer the loop acts on. (The hypothesis says the
+endpoint's final result carries the text it streamed, as `_StreamAccumulator` assembles it.) -/
+@[dr_claim "DR-014.c3"]
+theorem resent_once_and_marked (w : Wire)
+    (hf : w.final.content = String.join (w.deltas.filter (· ≠ ""))) :
+    (openaiStream w).2 ≤ 2 ∧ ((openaiStream w).2 = 2 ↔ w.dropped = true) ∧
+    ((openaiStream w).1.any (·.resent) = (w.dropped && !(w.deltas.filter (· ≠ "")).isEmpty)) ∧
+    String.join (afterMark (openaiStream w).1) = (streamRound (openaiStream w).1).2.2.content := by
+  have hS := shown_plain w.deltas
+  have hR0 := retried_plain w.retried
+  have hQ := reason_plain w.retried
+  have hR : ∀ ch ∈ reasonChunks w.retried ++ retriedChunks w.retried,
+      ch.resent = false ∧ ch.result = none := by
+    intro ch hc; rcases List.mem_append.mp hc with h | h
+    · exact hQ ch h
+    · exact hR0 ch h
+  have hRT : String.join (contentsOf (reasonChunks w.retried ++ retriedChunks w.retried)) =
+      w.retried.content := by
+    rw [contentsOf_append, reason_no_text, List.nil_append, retried_text]
+  cases hd : w.dropped
+  · have e : openaiStream w = (shownChunks w.deltas ++ [{ result := some w.final }], 1) := by
+      unfold openaiStream; rw [hd]; rfl
+    rw [e]
+    refine ⟨by simp, by simp, ?_, ?_⟩
+    · rw [List.any_append, any_resent_plain _ (fun ch hc => (hS ch hc).1)]; rfl
+    · have h1 : afterMark (shownChunks w.deltas ++ [{ result := some w.final }]) =
+          contentsOf (shownChunks w.deltas) := by
+        unfold afterMark
+        rw [List.foldl_append, afterMark_fold_plain _ _ (fun ch hc => (hS ch hc).1)]
+        simp [contentsOf]
+      have h2 : (streamRound (shownChunks w.deltas ++ [{ result := some w.final }])).2.2 =
+          w.final := by
+        simp [streamRound, List.foldl_append, absorbChunk]
+      rw [h1, h2, contents_of_shown, hf]
+  · by_cases hE : (shownChunks w.deltas).isEmpty = true
+    · have hsh : shownChunks w.deltas = [] := List.isEmpty_iff.mp hE
+      have e : openaiStream w = ((reasonChunks w.retried ++ retriedChunks w.retried) ++ [{ result := some w.retried }], 2) := by
+        unfold openaiStream; rw [hd, if_pos rfl, if_pos hE, hsh]; rfl
+      rw [e]
+      refine ⟨by simp, by simp, ?_, ?_⟩
+      · rw [List.any_append, any_resent_plain _ (fun ch hc => (hR ch hc).1), ← shown_isEmpty, hE]
+        rfl
+      · have h1 : afterMark ((reasonChunks w.retried ++ retriedChunks w.retried) ++ [{ result := some w.retried }]) =
+            contentsOf (reasonChunks w.retried ++ retriedChunks w.retried) := by
+          unfold afterMark
+          rw [List.foldl_append, afterMark_fold_plain _ _ (fun ch hc => (hR ch hc).1)]
+          simp [contentsOf]
+        have h2 : (streamRound ((reasonChunks w.retried ++ retriedChunks w.retried) ++ [{ result := some w.retried }])).2.2 =
+            w.retried := by
+          simp [streamRound, List.foldl_append, absorbChunk]
+        rw [h1, h2, hRT]
+    · have e : openaiStream w = (shownChunks w.deltas ++ [{ resent := true }] ++
+          (reasonChunks w.retried ++ retriedChunks w.retried) ++ [{ result := some w.retried }], 2) := by
+        unfold openaiStream; rw [hd, if_pos rfl, if_neg hE]; simp only [List.append_assoc]
+      rw [e]
+      refine ⟨by simp, by simp, ?_, ?_⟩
+      · have : (w.deltas.filter (· ≠ "")).isEmpty = false := by
+          rw [← shown_isEmpty]; simpa using hE
+        rw [this]; simp
+      · have h1 : afterMark (shownChunks w.deltas ++ [{ resent := true }] ++
+            (reasonChunks w.retried ++ retriedChunks w.retried) ++ [{ result := some w.retried }]) =
+            contentsOf (reasonChunks w.retried ++ retriedChunks w.retried) := by
+          unfold afterMark
+          simp only [List.foldl_append]
+          rw [afterMark_fold_plain _ _ (fun ch hc => (hS ch hc).1)]
+          have m1 : ({ resent := true } : Chunk).resent = true := rfl
+          have m2 : ({ result := some w.retried } : Chunk).resent = false := rfl
+          simp only [List.foldl_cons, List.foldl_nil, m1, m2, ite_true, Bool.false_eq_true, ite_false]
+          rw [afterMark_fold_plain _ _ (fun ch hc => (hQ ch hc).1),
+            afterMark_fold_plain _ _ (fun ch hc => (hR0 ch hc).1), contentsOf_append]
+          simp [contentsOf]
+        have h2 : (streamRound (shownChunks w.deltas ++ [{ resent := true }] ++
+            (reasonChunks w.retried ++ retriedChunks w.retried) ++ [{ result := some w.retried }])).2.2
+            = w.retried := by
+          simp [streamRound, List.foldl_append, absorbChunk]
+        rw [h1, h2, hRT]
+
+/-- The stream before #22: on a drop it re-sent the request and added nothing, so the person saw
+`"Hel"` while the loop acted on `"Goodbye"`. Kept untagged, with its witness below. -/
+def openaiStreamBefore (w : Wire) : List Chunk × Nat :=
   let shown := (w.deltas.filter (· ≠ "")).map fun d => ({ content := d } : Chunk)
   if w.dropped then
     let streamed := !shown.isEmpty
@@ -125,14 +315,22 @@ def openaiStream (w : Wire) : List Chunk × Nat :=
       ++ [{ result := some w.retried }], 2)
   else (shown ++ [{ result := some w.final }], 1)
 
-/-- DR-014: "A streaming round never issues a second request to recover its tool calls, and the
-text the user sees is the text of the turn the loop acted on." A connection that drops after
-`"Hel"` was streamed is answered by a second request; the user has seen `"Hel"` and the loop acts
-on the second generation, `"Goodbye"`. -/
-@[dr_refutes "DR-014.c3" 22]
-theorem dropped_stream_second_generation :
+/-- DR-014.c3 as first written, refuted before #22: a connection that drops after `"Hel"` was
+streamed is answered by a second request; the user has seen `"Hel"` and the loop acts on the
+second generation, `"Goodbye"`, with nothing marking the first as cut off. -/
+theorem dropped_stream_second_generation_before :
     let w : Wire := ⟨["Hel"], true, {}, { content := "Goodbye" }⟩
-    (openaiStream w).2 = 2 ∧ (streamRound (openaiStream w).1).1 = ["Hel"] ∧
+    (openaiStreamBefore w).2 = 2 ∧ (streamRound (openaiStreamBefore w).1).1 = ["Hel"] ∧
+    (streamRound (openaiStreamBefore w).1).2.2.content = "Goodbye" ∧
+    (streamRound (openaiStreamBefore w).1).2.1 = [] := by
+  decide +kernel
+
+/-- The same drop now: `"Hel"`, the mark, then `"Goodbye"`, the answer acted on. -/
+theorem dropped_stream_now_marked :
+    let w : Wire := ⟨["Hel"], true, {}, { content := "Goodbye" }⟩
+    (streamRound (openaiStream w).1).1 = ["Hel", "Goodbye"] ∧
+    (streamRound (openaiStream w).1).2.1 = [.streamResent] ∧
+    afterMark (openaiStream w).1 = ["Goodbye"] ∧
     (streamRound (openaiStream w).1).2.2.content = "Goodbye" := by
   decide +kernel
 

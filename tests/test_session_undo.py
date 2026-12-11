@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from unittest.mock import patch
+
 import pytest
 
 from logic.common.approval import ApprovalPolicy
@@ -15,6 +17,7 @@ from logic.inference.settings import InferenceSettings
 from logic.persistence import FileSessionStore, SessionRecord, TurnRecord
 from logic.session import Session
 from logic.tiers import SPARK
+from logic.workflows import spark as spark_module
 from tests.support.fakes import (
     RecordingApprovalGate,
     ScriptedChatModel,
@@ -325,7 +328,9 @@ def _two_file_run(scripted, tmp_path, **kwargs) -> Session:
         ],
         **kwargs,
     )
-    session.run("bump both")
+    # A spark turn changes one file (DR-003, #36); this fixture needs a run with two.
+    with patch.object(spark_module, "SPARK_MAX_FILES", 2):
+        session.run("bump both")
     return session
 
 

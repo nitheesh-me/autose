@@ -7,9 +7,14 @@ The options are stated over a preview function `P` with the shape of `_preview`
 uses for a configured one (`count_limit`, today `max 1`). The input is the #57 one: a
 300-character result that could not be saved, under a cap of 100.
 
-Writing them down showed that today's code meets none of the three, and that no preview at all
-meets DR-011.c2 read with the cap as the bound: the notice alone is longer than 100 characters.
-A and B are then exclusive at that cap.
+Writing them down showed that the code as it was met none of the three, and that no preview at
+all meets DR-011.c2 read with the cap as the bound: the notice alone is longer than 100
+characters. A and B are then exclusive at that cap.
+
+Decided: C (#170; the claims are DR-011.c6 and DR-021.c8). The code now raises a configured cap below 300 to 300
+(`AutoSE.Tools.Output.floorCap`), and its preview keeps one character of each end even when a
+notice leaves no room, so it also meets A as a safety net (`current_code_meets_C`). The code as it
+was is kept below as `beforeCap` and `previewBefore` (`code_before_met_none`).
 
 None of these theorems is tagged; they record the decision, not a claim.
 -/
@@ -49,25 +54,23 @@ and the end and stays within the cap. -/
 def optionB (P : PreviewFn) : Prop :=
   headAndTail result (P 100 result none) ∧ (P 100 result none).length ≤ 100
 
-/-- The floor C would set: the longest notice (181 characters with a saved path) and its two
-blank lines, plus 80 characters of the result, rounded up. -/
-def minCap : Nat := 300
-
 /-- Option C, a minimum cap in DR-021: whatever cap is configured, the cap the code uses
-(`eff`, the shape of `count_limit`) is at least the floor. -/
+(`eff`, the shape of `count_limit`) is at least the floor, `minCap` (300: the longest notice,
+about 200 characters with a saved path, and its two blank lines, plus 80 characters of the result,
+rounded up). -/
 def optionC (eff : Nat → Nat) : Prop := ∀ m, minCap ≤ eff m
 
-/-- `count_limit(value, minimum=1)`, the cap used today. -/
-def todayCap (m : Nat) : Nat := max 1 m
+/-- `count_limit(value, minimum=1)`, the cap used before #170. -/
+def beforeCap (m : Nat) : Nat := max 1 m
 
-/-- Today's code meets none of the options: at a cap of 100 the preview is the notice alone,
-111 characters with no character of the result, and a cap of 100 is used as given. -/
-theorem current_code_meets_none :
-    ¬ optionA preview ∧ ¬ optionB preview ∧ ¬ optionC todayCap := by
+/-- The code as it was met none of the options: at a cap of 100 the preview was the notice
+alone, 111 characters with no character of the result, and a cap of 100 was used as given. -/
+theorem code_before_met_none :
+    ¬ optionA previewBefore ∧ ¬ optionB previewBefore ∧ ¬ optionC beforeCap := by
   refine ⟨fun h => ?_, fun h => ?_, fun h => ?_⟩
   · have := h.1.1; revert this; unfold result; decide +kernel
   · have := h.1.1; revert this; unfold result; decide +kernel
-  · have := h 100; revert this; unfold todayCap minCap; decide
+  · have := h 100; revert this; unfold beforeCap minCap; decide
 
 /-- The notice is 107 characters, longer than the cap. -/
 theorem notice_longer_than_cap : notice.length = 107 := by
@@ -90,10 +93,21 @@ def floor300 (m : Nat) : Nat := max minCap m
 
 theorem floor300_meets_C : optionC floor300 := fun m => Nat.le_max_left _ _
 
+/-- `floor300` is the code's `floorCap`. -/
+theorem floor300_is_floorCap : floor300 = floorCap := rfl
+
 /-- At the floor, today's preview meets DR-011.c2 for a result longer than it (400
 characters). -/
 theorem preview_at_the_floor :
     meetsC2 (List.replicate 400 '@') minCap (preview minCap (List.replicate 400 '@') none) := by
   unfold meetsC2 headAndTail noticeFor minCap; decide +kernel
+
+/-- Today's code meets C, the decision: the cap used is never below 300 (`floorCap`). Its
+preview also meets A, keeping both ends even at a cap the floor no longer allows; B cannot hold
+alongside A at 100 (`A_conflicts_B`). -/
+theorem current_code_meets_C :
+    optionC floorCap ∧ optionA preview ∧ ¬ optionB preview := by
+  refine ⟨fun m => Nat.le_max_left _ _, ?_, fun h => A_conflicts_B preview ?_ h⟩ <;>
+    (unfold optionA headAndTail notice noticeFor result; decide +kernel)
 
 end AutoSE.Decisions.D170
