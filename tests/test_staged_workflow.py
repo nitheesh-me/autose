@@ -302,7 +302,7 @@ def test_a_re_check_that_also_checked_nothing_hands_on_the_first_reason(tmp_path
         "VERDICT: FAIL execute — ran out of time",
     )
     assert loopbacks[1].data["feedback"] == (
-        "These requirements are not verified: R2. The validator said: ran out of time"
+        "These requirements are not verified: R2. The validator said: ran out of time."
         "\n\nThe validation pass before it also failed the work, saying: returns None on "
         "empty input. Neither pass checked whether that is so."
     )

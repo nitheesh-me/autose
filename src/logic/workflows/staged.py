@@ -1257,7 +1257,9 @@ def _with_unconfirmed(verdict: Verdict, reason: str) -> Verdict:
         return verdict
     return replace(
         verdict,
-        feedback=verdict.feedback
+        # Ended as a sentence: an Adapter that folds the blank line (the
+        # dashboard's Checks tab) would otherwise run the two together.
+        feedback=_as_sentence(verdict.feedback)
         + "\n\nThe validation pass before it also failed the work, saying: "
         + _as_sentence(reason)
         + " Neither pass checked whether that is so.",
