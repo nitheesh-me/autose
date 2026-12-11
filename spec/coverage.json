@@ -78,8 +78,8 @@
     ],
     "functions_in_modelled_modules": 619,
     "functions_mirrored": 247,
-    "mirrors_diff_tested": 281,
-    "mirrors_total": 467,
+    "mirrors_diff_tested": 282,
+    "mirrors_total": 468,
     "lean_theorems": 539,
     "sorry_free": true
   },
@@ -16068,7 +16068,14 @@
     {
       "python": "logic.workflows.staged._object_ends",
       "lean": [
-        "AutoSE.Tools.Slips.objectEnds"
+        "AutoSE.Tools.Slips.sourceThenObject"
+      ],
+      "status": "mirrored+diff-tested"
+    },
+    {
+      "python": "logic.workflows.staged._plain_ends",
+      "lean": [
+        "AutoSE.Tools.Slips.plainEnds"
       ],
       "status": "mirrored+diff-tested"
     },

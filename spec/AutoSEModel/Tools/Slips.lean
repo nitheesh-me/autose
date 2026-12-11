@@ -199,8 +199,10 @@ def changeNouns : List String :=
 def goesOn : List String :=
   ["and", "or", "so", "then", "just", "only", "please", "thanks", "thank", "at", "whatsoever",
    "yet", "now", "either", "i", "we", "you", "until", "till", "unless", "before", "again",
-   "whatever", "here", "right", "this", "as", "directly", "yourself", "today", "because", "since",
-   "while"]
+   "whatever", "here", "right", "this", "as", "because", "since", "while", "i'm", "i'd", "i'll",
+   "we're", "we'd", "we'll"]
+/-- `_THEN_END`: words that end a request only when the clause ends right after them. -/
+def thenEnd : List String := ["directly", "yourself", "today"]
 def made : List String := ["made", "needed", "required", "necessary", "wanted"]
 def modals : List String := ["should", "must", "will", "shall", "can", "may", "to"]
 /-- `_NOT_ENDS`: characters that join a path or a quote to the phrase, not end it. -/
@@ -248,8 +250,8 @@ def isMark (w : String) : Bool := !(isWordToken w) && !(notEnds.contains w)
 
 /-- `_ends`: the clause ends here, or the next word starts another one. A line break ends it
 unless the next line goes on with one of `narrowers`. -/
-@[py_mirror "logic.workflows.staged._ends"]
-def ends : List String → Bool
+@[py_mirror "logic.workflows.staged._plain_ends"]
+def plainEnds : List String → Bool
   | [] => true
   | w :: rest =>
     if w = "\n" then
@@ -259,16 +261,26 @@ def ends : List String → Bool
     else isMark w || goesOn.contains w ||
       (w == "for" && rest.head? == some "now")
 
+@[py_mirror "logic.workflows.staged._ends"]
+def ends : List String → Bool
+  | [] => true
+  | w :: rest => plainEnds (w :: rest) || (thenEnd.contains w && plainEnds rest)
+
 def objectThenEnd : List String → Bool
   | o :: rest => objects.contains o && ends rest
   | [] => false
 
 /-- `_object_ends`: `[any|the|my|a] (file|files|code|anything)`, ending its clause. -/
 @[py_mirror "logic.workflows.staged._object_ends"]
+def sourceThenObject : List String → Bool
+  | m :: rest => if m = "source" then objectThenEnd (dropBreaks rest) else objectThenEnd (m :: rest)
+  | [] => false
+
 def objectEnds (ws : List String) : Bool :=
   match dropBreaks ws with
   | d :: rest =>
-    if determiners.contains d then objectThenEnd (dropBreaks rest) else objectThenEnd (d :: rest)
+    if determiners.contains d then sourceThenObject (dropBreaks rest)
+    else sourceThenObject (d :: rest)
   | [] => false
 
 /-- `_after_made`: past "(should|must|…|to) be made", "(are|is) needed" or "made", if there. -/
@@ -756,7 +768,8 @@ theorem narrow_object_not_matched (n : List String) (v : String) (d : List Strin
   simp only [negPrefixes, detSlots, objects, List.mem_cons, List.mem_nil_iff, or_false] at hn hd ho
   rcases hn with rfl | rfl | rfl | rfl | rfl <;> rcases hd with rfl | rfl | rfl | rfl | rfl <;>
     rcases ho with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
-    simp [negatedAt, afterNegation, negations, dropBreaks, objectEnds, objectThenEnd,
+    simp [negatedAt, afterNegation, negations, dropBreaks, objectEnds, sourceThenObject,
+      objectThenEnd,
       changesThenEnd, nounThenEnd, nounOnlyThenEnd, kinds, determiners, objects, changeNouns, hv,
       hm', hw]
 
@@ -766,37 +779,43 @@ theorem ends_change (t : List String) : ends ("change" :: t) = false := by
   have h0 : ("change" : String) ≠ "\n" := by decide
   have h1 : isMark "change" = false := by decide
   have h2 : "change" ∉ goesOn := by decide
-  simp [ends, h0, h1, h2]
+  have h3 : "change" ∉ thenEnd := by decide
+  simp [ends, plainEnds, h0, h1, h2, h3]
 
 theorem ends_changes (t : List String) : ends ("changes" :: t) = false := by
   have h0 : ("changes" : String) ≠ "\n" := by decide
   have h1 : isMark "changes" = false := by decide
   have h2 : "changes" ∉ goesOn := by decide
-  simp [ends, h0, h1, h2]
+  have h3 : "changes" ∉ thenEnd := by decide
+  simp [ends, plainEnds, h0, h1, h2, h3]
 
 theorem ends_edit (t : List String) : ends ("edit" :: t) = false := by
   have h0 : ("edit" : String) ≠ "\n" := by decide
   have h1 : isMark "edit" = false := by decide
   have h2 : "edit" ∉ goesOn := by decide
-  simp [ends, h0, h1, h2]
+  have h3 : "edit" ∉ thenEnd := by decide
+  simp [ends, plainEnds, h0, h1, h2, h3]
 
 theorem ends_edits (t : List String) : ends ("edits" :: t) = false := by
   have h0 : ("edits" : String) ≠ "\n" := by decide
   have h1 : isMark "edits" = false := by decide
   have h2 : "edits" ∉ goesOn := by decide
-  simp [ends, h0, h1, h2]
+  have h3 : "edits" ∉ thenEnd := by decide
+  simp [ends, plainEnds, h0, h1, h2, h3]
 
 theorem ends_modification (t : List String) : ends ("modification" :: t) = false := by
   have h0 : ("modification" : String) ≠ "\n" := by decide
   have h1 : isMark "modification" = false := by decide
   have h2 : "modification" ∉ goesOn := by decide
-  simp [ends, h0, h1, h2]
+  have h3 : "modification" ∉ thenEnd := by decide
+  simp [ends, plainEnds, h0, h1, h2, h3]
 
 theorem ends_modifications (t : List String) : ends ("modifications" :: t) = false := by
   have h0 : ("modifications" : String) ≠ "\n" := by decide
   have h1 : isMark "modifications" = false := by decide
   have h2 : "modifications" ∉ goesOn := by decide
-  simp [ends, h0, h1, h2]
+  have h3 : "modifications" ∉ thenEnd := by decide
+  simp [ends, plainEnds, h0, h1, h2, h3]
 
 /-- A negated "make any changes" followed by something other than the end of the clause or
 "to the code" and its end ("to harness/") is not a request for no changes. -/
@@ -808,7 +827,8 @@ theorem narrow_changes_not_matched (n : List String) (v : String) (d k : List St
     or_false] at hn hd hk hc
   rcases hn with rfl | rfl | rfl | rfl | rfl <;> rcases hd with rfl | rfl | rfl | rfl | rfl <;>
     rcases hk with rfl | rfl | rfl <;> rcases hc with rfl | rfl | rfl | rfl | rfl | rfl <;>
-    simp [negatedAt, afterNegation, negations, dropBreaks, objectEnds, objectThenEnd,
+    simp [negatedAt, afterNegation, negations, dropBreaks, objectEnds, sourceThenObject,
+      objectThenEnd,
       changesThenEnd, nounThenEnd, nounOnlyThenEnd, kinds, determiners, objects, changeNouns,
       ends_change, ends_changes, ends_edit, ends_edits, ends_modification, ends_modifications,
       hv, ht]
@@ -883,7 +903,8 @@ theorem negated_change_matched (n : List String) (v : String) (d : List String) 
   simp only [negPrefixes, detSlots, objects, List.mem_cons, List.mem_nil_iff, or_false] at hn hd ho
   rcases hn with rfl | rfl | rfl | rfl | rfl <;> rcases hd with rfl | rfl | rfl | rfl | rfl <;>
     rcases ho with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
-    simp [negatedAt, afterNegation, negations, dropBreaks, objectEnds, objectThenEnd,
+    simp [negatedAt, afterNegation, negations, dropBreaks, objectEnds, sourceThenObject,
+      objectThenEnd,
       determiners, objects, hb, hv, ht]
 
 /-- DR-085.9: a request that says not to change files is not pushed to change them. Whatever

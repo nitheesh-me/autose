@@ -31,12 +31,13 @@ ENDS = ["", ".", "!", ", just explain", " and tell me why", " at all.", " please
         "; I want to read it first", " - only explain", "\nthanks", " (read only)",
         " just explain", " now", " yet.", "**.", "`", "\"", "…", " 🙏", " for now.",
         " until I approve.", " unless I ask.", " before we agree on a plan.", " right now.",
-        " this time.", " here.", " directly.", " yourself.", " because I only want a review."]
+        " this time.", " here.", " directly.", " yourself.", " because I only want a review.",
+        " i'm just curious"]
 #: Words that make the phrase narrower or part of a longer one.
 NARROWERS = [" style", " in harness/", " under src/", " outside tests", " except the tests",
              " other than the tests", " but the docs", " formatting", " base", " comments",
              " that parses dates", " for the parser", " when it fails"]
-TO_PLACES = [" to harness/", " to the tests", " to run.py", " to src/", " needed in the tests",
+TO_PLACES = [" directly on the main branch", " directly in production config", " to harness/", " to the tests", " to run.py", " to src/", " needed in the tests",
              " required by the linter", " are needed to the code under src/"]
 
 
@@ -67,7 +68,8 @@ def test_do_not_make_any_changes_is_a_request(first, neg, verb, det, noun, to, e
        st.sampled_from(["", ".", " please", " to the code.", ", just tell me", " needed.",
                         " are required; just tell me what is wrong", " necessary",
                         " should be made.", " must be made to the code.", " to be made", " are made.",
-                        " to the codebase.", " to the repo, just explain"]))
+                        " to the codebase.", " to the repo, just explain", " to the source code.",
+                        " to the source files, just explain"]))
 def test_no_changes_as_a_request(first, phrase, end):
     assert asks_for_no_changes(f"{first}{phrase}{end}")
 

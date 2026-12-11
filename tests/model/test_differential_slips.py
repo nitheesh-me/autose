@@ -263,7 +263,7 @@ VOCAB = ["do", "not", "don't", "dont", "never", "without", "change", "changes", 
          "making", "doing", "modifications", "any", "the", "my", "a", "file", "files", "code",
          "anything", "to", "in", "under", "/", "'", "outside", "but", "no", "style", "fix", "please", "and",
          "just", "at", "want", "with", "are", "harness/", "income", ".", ",", "?", "-", "\n", "*", "`", '"', "…", "for", "now",
-         "until", "needed", "is", "like", "should", "be", "made", "sure"]
+         "until", "needed", "is", "like", "should", "be", "made", "sure", "source", "directly", "on"]
 
 #: Whole phrases, so that most examples come near a match and the word after it varies.
 PHRASES = ["do not change any files", "don't modify the code", "never touch anything",
@@ -276,6 +276,7 @@ PHRASES = ["do not change any files", "don't modify the code", "never touch anyt
 @mirrors("logic.workflows.staged.asks_for_no_changes")
 @mirrors("logic.workflows.staged._asks_at")
 @mirrors("logic.workflows.staged._ends")
+@mirrors("logic.workflows.staged._plain_ends")
 @mirrors("logic.workflows.staged._object_ends")
 @mirrors("logic.workflows.staged._changes_end")
 @mirrors("logic.workflows.staged._is_change_verb")
@@ -462,6 +463,7 @@ def test_fact_table(model):
     assert facts["made"] == list(staged._MADE)
     assert facts["modals"] == list(staged._MODALS)
     assert facts["kinds"] == list(staged._KINDS)
+    assert facts["then_end"] == list(staged._THEN_END)
     # A mark is a word of its own to `_words`, and `_is_mark` says so.
     for mark in (".", ",", "*", "`", '"', "…", "(", "-", "—", ">", "\U0001f64f"):
         assert staged._words(f"x {mark} y") == ["x", mark, "y"], mark

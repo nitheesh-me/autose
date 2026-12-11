@@ -283,8 +283,11 @@ _KINDS = ("file", "code")
 _NOT_ENDS = ("/", "'")
 _GOES_ON = ("and", "or", "so", "then", "just", "only", "please", "thanks", "thank", "at",
             "whatsoever", "yet", "now", "either", "i", "we", "you", "until", "till", "unless",
-            "before", "again", "whatever", "here", "right", "this", "as", "directly",
-            "yourself", "today", "because", "since", "while")
+            "before", "again", "whatever", "here", "right", "this", "as", "because", "since",
+            "while", "i'm", "i'd", "i'll", "we're", "we'd", "we'll")
+#: Words that end a request only when its clause ends right after them: "don't
+#: modify the code directly." but not "never make changes directly on main".
+_THEN_END = ("directly", "yourself", "today")
 #: "No changes needed", "no changes should be made", "no changes are
 #: required": after "changes", these say the request is the whole of it.
 _MADE = ("made", "needed", "required", "necessary", "wanted")
@@ -312,7 +315,7 @@ def _is_mark(word: str) -> bool:
     return not _is_word(word) and word not in _NOT_ENDS
 
 
-def _ends(words: list[str], i: int) -> bool:
+def _plain_ends(words: list[str], i: int) -> bool:
     if i == len(words):
         return True
     word = words[i]
@@ -322,11 +325,18 @@ def _ends(words: list[str], i: int) -> bool:
             or (word == "for" and words[i + 1:i + 2] == ["now"]))
 
 
+def _ends(words: list[str], i: int) -> bool:
+    return _plain_ends(words, i) or (
+        i < len(words) and words[i] in _THEN_END and _plain_ends(words, i + 1))
+
+
 def _object_ends(words: list[str], i: int) -> bool:
     """`[any|the|my|a] (file|files|code|anything)` at *i*, ending its clause."""
     i = _skip(words, i)
     if i < len(words) and words[i] in _DETERMINERS:
         i = _skip(words, i + 1)
+    if i < len(words) and words[i] == "source":
+        i = _skip(words, i + 1)  # "the source code", "the source files"
     return i < len(words) and words[i] in _OBJECTS and _ends(words, i + 1)
 
 
