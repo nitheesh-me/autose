@@ -204,7 +204,7 @@ is out of scope (browser rendering).
 - **Fix** word the line from the event's message (or a cause field), keeping "could not parse"
   for Ollama's parser errors.
 
-## Dashboard-13: a Stop on one session leaves another session's Stop stuck on "Stopping…"
+## Dashboard-13: a Stop on one session leaves another session's Stop stuck on "Stopping…", #131
 
 Reported in the review of #125; it predates that PR. Run on `verified-se` in the dashboard
 against a fake model server. No Lean witness: DR-030.c19 is out of scope (browser state).
