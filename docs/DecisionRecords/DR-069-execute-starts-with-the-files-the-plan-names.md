@@ -19,7 +19,7 @@ At most four files and 12,000 characters are included. A file that would go over
 
 Finding the path-like tokens takes time proportional to the length of the plan and the ledger: each run of path characters is read a bounded number of times.
 
-**Amended (2026-12-12, Discussion #143):** The sentence above, on the cost of the path scan, was added. Text a model wrote reaches this scan before Execute starts, and one version of its pattern during #118 took quadratic time on a long run of letters. The cost claim proved in `spec/AutoSEModel/NFR/PathTokens.lean` (DR-069.c5) quotes it.
+**Amended (2026-12-12, Discussion #143):** The sentence above, on the cost of the path scan, was added. Text a model wrote reaches this scan before Execute starts, and the pattern it used before #118 took quadratic time on a long run of letters (drafts during #118 were cubic and quadratic). The cost claim proved in `spec/AutoSEModel/NFR/PathTokens.lean` (DR-069.c5) quotes it.
 
 ## Consequences
 

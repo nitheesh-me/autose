@@ -458,7 +458,9 @@ Tooling that would help along the way:
   mirror, the way Isabelle's `time_fun` [8] derives a time function;
 - a growth check in the timing tests that fits the exponent over three sizes, as trend-prof [25]
   does. Not adopted for now (Discussion #143, question 3): it would not catch a constant-factor
-  slowdown either, and the Lean bound already rules out super-linear growth of the model.
+  slowdown either, and the Lean bound already rules out super-linear growth of the model. It
+  would catch mild super-linear growth in the real code that the budget lets through, which was
+  not judged worth a CI check.
 
 ## 7. Decisions (Discussion #143)
 
@@ -475,7 +477,9 @@ The five questions this prototype left open were decided in
 3. **No growth-exponent check on CI.** The timing budget stays as it is (200 linear passes, at
    least 0.5 s, at most 30 s). A growth check would not catch a constant-factor slowdown either
    (a 10× slower linear scan still has exponent 1; see `AutoSE.Decisions.D143` on `verified-se`),
-   and the Lean bound already refutes super-linear growth of the model.
+   and the Lean bound already refutes super-linear growth of the model. What it would add is
+   catching mild super-linear growth in the real code that the budget lets through (D143's
+   `growth_catches_what_budget_misses`); that was not judged worth a CI check.
 4. **No calibration against `sre`'s own step counts.** It would need a custom debug build of
    CPython; the differential tests against `re` and the timing test on the real code cover the
    gap well enough for a claim about the shape of the growth.
