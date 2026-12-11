@@ -63,20 +63,23 @@ def test_file_past_the_tracked_cap_is_reported(tmp_path):
     assert not journal.revert().complete
 
 
-@finding(3)
 def test_ids_are_chronological_across_daylight_saving(monkeypatch):
-    """DR-026.c4 — `AutoSE.Session.Store.local_time_ids_not_chronological`."""
+    """DR-026.c4, fixed by nitheesh-me/autose#52 — `AutoSE.Session.Store.utc_ids_chronological`
+    (before: `local_time_ids_not_chronological_before`). Both clocks are pinned to each instant,
+    so the test reads the same whichever one `new_session_id` stamps with."""
     import calendar
 
     monkeypatch.setenv("TZ", "America/New_York")
     time.tzset()
     try:
-        real = time.localtime
+        local, utc = time.localtime, time.gmtime
         start = calendar.timegm((2026, 11, 1, 0, 0, 0))
         earlier, later = start + 5 * 3600 + 30 * 60, start + 6 * 3600 + 10 * 60
-        monkeypatch.setattr(time, "localtime", lambda *a: real(earlier))
+        monkeypatch.setattr(time, "localtime", lambda *a: local(earlier))
+        monkeypatch.setattr(time, "gmtime", lambda *a: utc(earlier))
         first = persistence.new_session_id()
-        monkeypatch.setattr(time, "localtime", lambda *a: real(later))
+        monkeypatch.setattr(time, "localtime", lambda *a: local(later))
+        monkeypatch.setattr(time, "gmtime", lambda *a: utc(later))
         second = persistence.new_session_id()
     finally:
         monkeypatch.undo()
@@ -84,10 +87,10 @@ def test_ids_are_chronological_across_daylight_saving(monkeypatch):
     assert first < second
 
 
-@finding(4)
 @pytest.mark.parametrize("version", ["2.0", 0, -3, None])
 def test_version_not_understood_is_refused(version):
-    """DR-026.c7 — `AutoSE.Session.Store.odd_versions_parsed_optimistically`."""
+    """DR-026.c7, fixed by nitheesh-me/autose#53 — `AutoSE.Session.Store.only_format_one_parsed`
+    (before: `odd_versions_parsed_optimistically_before`)."""
     with pytest.raises(SessionStoreError):
         SessionRecord.from_dict({"version": version, "id": "x"})
 
@@ -137,9 +140,8 @@ def test_change_past_the_cap_keeps_its_kind(tmp_path):
     assert [change.kind for change in loaded.turns[0].changes] == ["modified", "deleted"]
 
 
-@finding(7)
 def test_explain_offered_for_a_tests_only_run():
-    """DR-063.c4 — `AutoSE.Session.FollowUps.tests_only_run_gets_no_explain`."""
+    """DR-063.c4, fixed by nitheesh-me/autose#56 — `AutoSE.Session.FollowUps.explain_whatever_the_ending`."""
     turn = Turn(prompt="add a test for the parser", answer="Added one.", tier="craft",
                 stop_reason="completed",
                 changes=(FileChange(path="tests/test_parser.py", before=None, after=b"x"),))

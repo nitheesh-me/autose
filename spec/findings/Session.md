@@ -82,6 +82,14 @@ as found.
 
 ## Session-3: session ids are not chronological across the end of daylight saving
 
+**Fixed by nitheesh-me/autose#52.** `new_session_id` stamps with `time.gmtime()` (UTC), which
+never runs backwards; the format is unchanged, and ids already stored keep the local stamp they
+were given. Lean proves DR-026.c4 (`AutoSE.Session.Store.utc_ids_chronological`): on one date a
+later second gives a later id whatever the random suffixes, a later date gives a later id
+whatever the times, and the two instants below now sort in the order they happened. The old
+witness is kept, untagged, as `local_time_ids_not_chronological_before`. The record below is
+as found.
+
 - Claim: DR-026.c4, "Ids are `YYYYMMDD-HHMMSS-<random>`: time-ordered so a directory listing
   is chronological".
 - Code: `src/logic/persistence.py:104` stamps with `time.localtime()`.
@@ -99,6 +107,15 @@ as found.
 - Fix: stamp with `time.gmtime()` (UTC); the format is unchanged.
 
 ## Session-4: a record with an unknown version is parsed unless the version is an int above 1
+
+**Fixed by nitheesh-me/autose#53.** `from_dict` parses a record only when `version` is the
+integer 1 (`_is_format`; `true` is not an integer here, nor is `1.0`). Anything else, a missing
+key included, is refused with an explanation (`_version_refusal`): "a newer AutoSE" for an
+integer above 1, as before, and otherwise "a format version this build does not understand".
+Every AutoSE has written `"version": 1` since the session file was introduced, so no file an
+AutoSE wrote is refused. Lean proves DR-026.c7 for every value
+(`AutoSE.Session.Store.only_format_one_parsed`); the old witness is kept, untagged, as
+`odd_versions_parsed_optimistically_before` over `refusalBefore`. The record below is as found.
 
 - Claim: DR-026.c7, "A record naming a version this build does not understand is **refused
   with an explanation** rather than parsed optimistically".
@@ -178,6 +195,12 @@ history (`AutoSE.Session.Store.stored_content_capped`) and DR-026.c16
   "no bound" in `record`, `restore` and the summary slice.
 
 ## Session-7: a run that changed only test files is never offered "Explain what you changed"
+
+**Fixed by nitheesh-me/autose#56.** `_after_changes` explains the main source file, or, when no
+source file is still changed, the first test file. "Add tests" and "Run the tests" are
+unchanged. A run that changed only decision records still gets no explanation, as before. Lean
+proves DR-063.c4 (`explain_whatever_the_ending`); the witness below is kept untagged as
+`tests_only_run_gets_no_explain_before` over `afterChangesBefore`. The record below is as found.
 
 - Claim: DR-063.c4, "Files still changed …: … 'Explain what you changed in <file>' whatever
   the ending."
@@ -297,3 +320,25 @@ None.
   flag, reason, cap, dict order, and since #14 the `edited_outside` mark). A second, partial
   mirror in `Tools.lean` was removed with the #14 fix, together with its differential test.
 - `AutoSE.Outcome.listAll` is unchanged; the Session model does not depend on it.
+
+## Session-11: a copy of a session file lists as a second session with the same id
+
+**Fixed by nitheesh-me/autose#89.** Found by the review of #88, not by the model.
+
+- Claim: DR-026.c13, "`autose --resume <id>` takes an id or an unambiguous prefix of one", and
+  DR-026's "`FileSessionStore` writes `<id>.json`. One file per session rather than one index".
+- Code (before): `FileSessionStore.list` read every `*.json` and took each record's id from
+  inside the file; `load` and `delete` go by the file name `<id>.json`. A copy saved under
+  another name (a backup, `… (copy).json`, a sync conflict copy) listed as a second session
+  with the same id, which neither `--resume` nor the dashboard could pick, and which answered to
+  the id once the original was deleted.
+- Fix: `_read` skips, with a note in `problems`, a file whose name is not the one its record's
+  id names (`_path(record.id)`). Every file AutoSE saves is named that way, so nothing it wrote
+  is skipped.
+- Lean: `AutoSE.Session.Store.each_listed_session_resumable` proves that, with file names
+  unique (as a directory has them), the ids `list` gives are unique even as file names (the
+  premise `resolve_id_or_prefix` takes), and `load` by each one reads that session. The copy is
+  kept, untagged, as `copy_listed_twice_before` over `listedBefore`. Differential test:
+  `test_differential_session.test_list` (`list`, `_read`, `load`).
+- Severity: low. It takes a copied file, and nothing is lost: the copy is named in the note.
+- Security: no.

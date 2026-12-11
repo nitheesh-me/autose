@@ -88,7 +88,7 @@ def effortField (j : Json) : Except String Json := do
     | none => Json.null
 
 def recordAttempts (j : Json) : Except String Json := do
-  let as := recordAll [] (← pairs j "steps")
+  let as := (recordAll ⟨[], []⟩ (← pairs j "steps")).kept
   return toJson (as.map fun a => Json.mkObj [("stage", toJson a.stage),
     ("number", toJson a.number), ("feedback", toJson a.feedback)])
 

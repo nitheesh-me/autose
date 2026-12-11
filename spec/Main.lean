@@ -42,6 +42,20 @@ def verdictJson (v : Verdict) : Json :=
     ("reason", toJson v.reason)]
 
 def getStr (j : Json) (k : String) : Except String String := j.getObjValAs? String k
+
+/-- A session record's `version` as `from_dict` meets it: `float` says the JSON number had a
+fraction part in Python (`1.0`), which a JSON reader may write back without one. -/
+def sessJVal (j : Json) : Except String Session.Store.JVal := do
+  let isFloat := (j.getObjValAs? Bool "float").toOption.getD false
+  match j.getObjVal? "v" with
+  | .error _ => pure .missing
+  | .ok Json.null => pure .null
+  | .ok (Json.bool b) => pure (.bool b)
+  | .ok (Json.str s) => pure (.str s)
+  | .ok (Json.num n) =>
+    let t : Int := n.mantissa.tdiv (10 ^ n.exponent : Nat)
+    pure (if isFloat || n.exponent ≠ 0 then .float t else .int n.mantissa)
+  | .ok _ => throw "unsupported version value"
 def getStrs (j : Json) (k : String) : Except String (List String) :=
   (j.getObjValAs? (Array String) k).map Array.toList
 
@@ -526,14 +540,15 @@ def eval (j : Json) : Except String Json := do
     let k := (List.range n).foldl Session.Steps.Kept.append (Session.Steps.Kept.new (← j.getObjValAs? Nat "cap"))
     return Json.mkObj [("items", toJson k.items), ("dropped", toJson k.dropped)]
   | "session_version_refused" =>
-    let v : Session.Store.JVal ← match j.getObjVal? "v" with
-      | .error _ => pure .missing
-      | .ok Json.null => pure .null
-      | .ok (Json.str s) => pure (.str s)
-      | .ok (Json.num n) => pure (if n.exponent = 0 then .int n.mantissa
-          else .float (n.mantissa.tdiv (10 ^ n.exponent : Nat)))
-      | .ok _ => throw "unsupported version value"
-    return toJson (Session.Store.refusal v "x").isSome
+    return toJson (Session.Store.refusal (← sessJVal j) "x").isSome
+  | "session_int" =>
+    return toJson (Session.Store.pyInt (← sessJVal j))
+  | "session_list" =>
+    let files ← (← j.getObjValAs? (Array (Array String)) "files").toList.mapM fun a =>
+      pure ({ name := a[0]!, id := a[1]! } : Session.Store.SFile)
+    let refs ← getStrs j "refs"
+    return Json.mkObj [("listed", toJson (Session.Store.listed files)),
+      ("loaded", toJson (refs.map (Session.Store.loadFile files)))]
   | "session_mem_restore" =>
     let ex ← (← j.getObjValAs? (Array (Array String)) "exchanges").toList.mapM fun a =>
       pure (a[0]!, a[1]!)

@@ -205,9 +205,45 @@ def unmetRequirements (t : TurnF) : List FollowUp :=
         else String.ofList (strip r.id.toList)
       some ("Finish " ++ ident ++ ": " ++ String.ofList (d.toList.filter (· != '`')), p)
 
+/-- The file `_after_changes` explains: the main source file, or else the first test file that
+is not a decision record (#56). -/
+def explained (t : TurnF) : Option Changed :=
+  let paths := t.changes.filter (·.path != "")
+  let sources := paths.filter (fun c => !c.isTest && !hasRec false c.path.toList)
+  match sources.find? (·.isCode) with
+  | some c => some c
+  | none => match sources.head? with
+    | some c => some c
+    | none => (paths.filter (fun c => c.isTest && !hasRec false c.path.toList)).head?
+
 /-- `_after_changes`. -/
 @[py_mirror "logic.followups._after_changes"]
 def afterChanges (t : TurnF) : List FollowUp :=
+  let paths := t.changes.filter (·.path != "")
+  if paths.isEmpty then []
+  else
+    let tests := paths.filter (·.isTest)
+    let sources := paths.filter (fun c => !c.isTest && !hasRec false c.path.toList)
+    let main := match sources.find? (·.isCode) with
+      | some c => some c
+      | none => sources.head?
+    let mainCode := match main with | some c => c.isCode | none => false
+    (if t.succeeded then
+      (if mainCode && tests.isEmpty then
+        match main with
+        | some c => [("Add tests for " ++ c.name, "Add tests for " ++ c.path ++ ".")]
+        | none => []
+       else []) ++
+      (if !tests.isEmpty || mainCode then
+        [("Run the tests", "Run the tests and tell me if anything fails.")] else [])
+    else []) ++
+    (match explained t with
+     | some c => [("Explain what you changed in " ++ c.name,
+                   "Explain what you changed in " ++ c.path ++ ", and why.")]
+     | none => [])
+
+/-- `_after_changes` before #56, untagged: only a source file was explained. -/
+def afterChangesBefore (t : TurnF) : List FollowUp :=
   let paths := t.changes.filter (·.path != "")
   if paths.isEmpty then []
   else
@@ -452,16 +488,65 @@ theorem implemented_never_verified_not_suggested :
                         requirements := [⟨"R1", "Implemented", "parse dates", ""⟩] } = [] := by
   decide +kernel
 
-/-- DR-063.c4: "Explain what you changed in <file>" is offered "whatever the ending" for files
-still changed. A run that completed having changed only a test file is offered "Run the
-tests" and nothing else: `main` is drawn from the non-test files, so a run whose changes are
-all tests gets no explanation. -/
-@[dr_refutes "DR-063.c4" 56]
-theorem tests_only_run_gets_no_explain :
+/-- The #56 witness before the fix, untagged: a run that completed having changed only a test
+file was offered "Run the tests" and nothing else, because the file to explain was drawn from
+the non-test files only. -/
+theorem tests_only_run_gets_no_explain_before :
+    afterChangesBefore
+      { prompt := "add a test for the parser", answer := "Added one.", stopReason := "completed",
+        changes := [⟨"tests/test_parser.py", "test_parser.py", true, true⟩] } =
+      [("Run the tests", "Run the tests and tell me if anything fails.")] := by
+  decide +kernel
+
+theorem explained_some (t : TurnF) (c : Changed) (hc : c ∈ t.changes) (hp : c.path ≠ "")
+    (hr : hasRec false c.path.toList = false) : (explained t).isSome := by
+  unfold explained
+  simp only
+  split
+  · rfl
+  · split
+    · rfl
+    · rename_i hnone
+      cases ht : c.isTest
+      · have : c ∈ (t.changes.filter (·.path != "")).filter
+            (fun c => !c.isTest && !hasRec false c.path.toList) := by
+          simp [ht, hr]; exact ⟨hc, hp⟩
+        rw [List.head?_eq_none_iff] at hnone; simp [hnone] at this
+      · cases h : ((t.changes.filter (·.path != "")).filter
+            (fun c => c.isTest && !hasRec false c.path.toList)).head? with
+        | some _ => rfl
+        | none =>
+          have : c ∈ (t.changes.filter (·.path != "")).filter
+              (fun c => c.isTest && !hasRec false c.path.toList) := by
+            simp [ht, hr]; exact ⟨hc, hp⟩
+          rw [List.head?_eq_none_iff] at h; simp [h] at this
+
+/-- DR-063.c4: "Explain what you changed in <file>" "whatever the ending" for files still
+changed. Whenever a still-changed file, test or not, is not a decision record, `_after_changes`
+offers to explain one, whether or not the run completed; and the #56 input now gets it. -/
+@[dr_claim "DR-063.c4"]
+theorem explain_whatever_the_ending (t : TurnF) (c : Changed) (hc : c ∈ t.changes)
+    (hp : c.path ≠ "") (hk : hasRec false c.path.toList = false) :
+    ∃ e : Changed, ("Explain what you changed in " ++ e.name,
+          "Explain what you changed in " ++ e.path ++ ", and why.") ∈ afterChanges t := by
+  obtain ⟨e, he⟩ := Option.isSome_iff_exists.mp (explained_some t c hc hp hk)
+  refine ⟨e, ?_⟩
+  have hne : (t.changes.filter (·.path != "")).isEmpty = false := by
+    cases h : (t.changes.filter (·.path != "")) with
+    | nil => have : c ∈ t.changes.filter (·.path != "") := by simp [hc, hp]
+             simp [h] at this
+    | cons _ _ => rfl
+  simp only [afterChanges, hne, he]
+  simp
+
+/-- The same input now: "Run the tests", then "Explain what you changed in test_parser.py". -/
+theorem tests_only_run_explained :
     suggest { prompt := "add a test for the parser", answer := "Added one.",
               stopReason := "completed",
               changes := [⟨"tests/test_parser.py", "test_parser.py", true, true⟩] } =
-      [("Run the tests", "Run the tests and tell me if anything fails.")] := by
+      [("Run the tests", "Run the tests and tell me if anything fails."),
+       ("Explain what you changed in test_parser.py",
+        "Explain what you changed in tests/test_parser.py, and why.")] := by
   decide +kernel
 
 /-- DR-063.c5: an answer that offers no change and names nothing the request did not gets no

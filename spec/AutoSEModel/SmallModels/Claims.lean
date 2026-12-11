@@ -38,7 +38,20 @@ def wsResolve (root : List (List Char)) (exists_ : Bool) (p : List Char) :
     Option (List (List Char)) :=
   let absolute := p.head? = some '/'
   let rooted := pathParts p
-  -- `rooted == self.root or self.root in rooted.parents`: lexical, `..` not collapsed.
+  -- `path == self.root or self.root in path.parents` for `rooted` normalised (`..` collapsed,
+  -- #68), which is the root as a prefix, or for `rooted` as written.
+  let useRooted := !absolute && !exists_ &&
+    (root.isPrefixOf (normAbs rooted) ||
+      (rooted == root || (root.isPrefixOf rooted && decide (rooted.length > root.length))))
+  confine root
+    (if absolute || useRooted then normAbs (pathParts p) else normAbs (root ++ pathParts p))
+
+/-- `Workspace.resolve` before #68: whether the path with `/` in front lies inside was decided
+on the path as written, `..` not collapsed. -/
+def wsResolveBefore (root : List (List Char)) (exists_ : Bool) (p : List Char) :
+    Option (List (List Char)) :=
+  let absolute := p.head? = some '/'
+  let rooted := pathParts p
   let useRooted := !absolute && !exists_ &&
     (rooted == root || (root.isPrefixOf rooted && decide (rooted.length > root.length)))
   confine root
@@ -63,16 +76,25 @@ theorem resolve_confined (root : List (List Char)) (e : Bool) (p : List Char)
   exact confine_prefix h
 
 /-- DR-084.1: "When no file or folder of that name exists and the path with `/` in front lies
-inside the workspace, that is the path used." The code decides "lies inside" lexically, before
-`..` is collapsed. `home/me/x/../proj/a.py` with `/` in front is `/home/me/proj/a.py`, inside
-the workspace `/home/me/proj`, but its lexical parents do not include the root, so the path is
-read as relative: a nested `home/me/proj/a.py` under the workspace, the copy the rule exists to
-avoid. -/
-@[dr_refutes "DR-084.c1" 68]
+inside the workspace, that is the path used." For any relative path whose name does not exist,
+when the path with `/` in front, `..` collapsed, is the root or below it, that path is used. -/
+@[dr_claim "DR-084.c1"]
+theorem rooted_path_used_when_inside (root : List (List Char)) (p : List Char)
+    (hrel : p.head? ≠ some '/') (hin : root.isPrefixOf (normAbs (pathParts p)) = true) :
+    wsResolve root false p = some (normAbs (pathParts p)) := by
+  simp [wsResolve, hrel, hin, confine]
+
+/-- The #68 witness on `Workspace.resolve` as it was: `home/me/x/../proj/a.py` with `/` in
+front is `/home/me/proj/a.py`, inside the workspace `/home/me/proj`, but its lexical parents did
+not include the root, so the path was read as relative: a nested `home/me/proj/a.py` under the
+workspace. Untagged: the claim is now proved above. -/
 theorem rooted_path_with_dots_nested :
     let p := "home/me/x/../proj/a.py".toList
     proj.isPrefixOf (normAbs (pathParts p)) = true ∧
-    wsResolve proj false p = some (proj ++ comps "home/me/proj/a.py") := by
+    wsResolveBefore proj false p = some (proj ++ comps "home/me/proj/a.py") := by
+  decide +kernel
+
+example : wsResolve proj false "home/me/x/../proj/a.py".toList = some (comps "home/me/proj/a.py") := by
   decide +kernel
 
 example : wsResolve proj false "home/me/proj/a.py".toList = some (comps "home/me/proj/a.py") := by

@@ -52,28 +52,87 @@ theorem safe_id_cannot_escape (s : String) :
 /-- `%02d`. -/
 def pad2 (n : Nat) : List Char := [Char.ofNat (48 + n / 10 % 10), Char.ofNat (48 + n % 10)]
 
-/-- `new_session_id` on a local date (`%Y%m%d`) and a local time of day in seconds. -/
+/-- `HHMMSS` for a time of day in seconds. -/
+def hms (secs : Nat) : List Char := pad2 (secs / 3600) ++ pad2 (secs / 60 % 60) ++ pad2 (secs % 60)
+
+/-- `new_session_id` on a date (`%Y%m%d`) and a time of day in seconds, both from the clock it
+reads: `time.gmtime()` (UTC) since #52, `time.localtime()` before. -/
 @[py_mirror "logic.persistence.new_session_id"]
-def newSessionId (localDate : String) (localSecs : Nat) (suffix : String) : String :=
-  localDate ++ "-" ++ String.ofList (pad2 (localSecs / 3600) ++ pad2 (localSecs / 60 % 60) ++
-    pad2 (localSecs % 60)) ++ "-" ++ suffix
+def newSessionId (date : String) (secs : Nat) (suffix : String) : String :=
+  date ++ "-" ++ String.ofList (hms secs) ++ "-" ++ suffix
 
 /-- `time.localtime()` in `America/New_York` on 2026-11-01, for `u` seconds after 00:00 UTC
 that day (between 04:00 and 29:00 UTC, all on the local date 20261101): daylight time
 (UTC-4) until 06:00 UTC, standard time (UTC-5) after. -/
 def nyLocalSecs (u : Nat) : Nat := if u < 6 * 3600 then u - 4 * 3600 else u - 5 * 3600
 
-/-- DR-026.c4: "Ids are `YYYYMMDD-HHMMSS-<random>`: time-ordered so a directory listing is
-chronological". They are stamped in *local* time, which runs backwards at the end of daylight
-saving: a session started at 01:30 EDT sorts after one started 40 minutes later at 01:10
-EST. -/
-@[dr_refutes "DR-026.c4" 52]
-theorem local_time_ids_not_chronological :
+/-- DR-026.c4 before #52, untagged: ids were stamped in *local* time, which runs backwards at
+the end of daylight saving: a session started at 01:30 EDT sorted after one started 40 minutes
+later at 01:10 EST. -/
+theorem local_time_ids_not_chronological_before :
     let u1 := 5 * 3600 + 30 * 60      -- 05:30 UTC = 01:30 EDT
     let u2 := 6 * 3600 + 10 * 60      -- 06:10 UTC = 01:10 EST, forty minutes later
     u1 < u2 ∧
     newSessionId "20261101" (nyLocalSecs u2) "aaaaaa" <
       newSessionId "20261101" (nyLocalSecs u1) "aaaaaa" := by decide +kernel
+
+/-- Lists of equal length, the first before the second, stay in that order whatever follows. -/
+theorem lt_append_of_lt : ∀ {l₁ l₂ : List Char} (t₁ t₂ : List Char),
+    l₁.length = l₂.length → l₁ < l₂ → l₁ ++ t₁ < l₂ ++ t₂
+  | [], [], _, _, _, h => by cases h
+  | [], _ :: _, _, _, hl, _ => by simp at hl
+  | _ :: _, [], _, _, hl, _ => by simp at hl
+  | a :: l₁, b :: l₂, t₁, t₂, hl, h => by
+    cases h with
+    | rel hab => exact List.Lex.rel hab
+    | cons h => exact List.Lex.cons (lt_append_of_lt t₁ t₂ (by simpa using hl) h)
+
+/-- A common prefix does not change the order. -/
+theorem prefix_lt : ∀ (p : List Char) {a b : List Char}, a < b → p ++ a < p ++ b
+  | [], _, _, h => h
+  | _ :: p, _, _, h => List.Lex.cons (prefix_lt p h)
+
+theorem pad2_length (n : Nat) : (pad2 n).length = 2 := rfl
+
+theorem pad2_lt : ∀ a < 100, ∀ b < 100, a < b → pad2 a < pad2 b := by decide +kernel
+
+theorem hms_lt (u₁ u₂ : Nat) (h : u₁ < u₂) (h₂ : u₂ < 86400) (t₁ t₂ : List Char) :
+    hms u₁ ++ t₁ < hms u₂ ++ t₂ := by
+  unfold hms
+  simp only [List.append_assoc]
+  rcases Nat.lt_or_ge (u₁ / 3600) (u₂ / 3600) with hh | hh
+  · exact lt_append_of_lt _ _ rfl (pad2_lt _ (by omega) _ (by omega) hh)
+  · have he : u₁ / 3600 = u₂ / 3600 := by omega
+    rw [he]; apply prefix_lt
+    rcases Nat.lt_or_ge (u₁ / 60 % 60) (u₂ / 60 % 60) with hm | hm
+    · exact lt_append_of_lt _ _ rfl (pad2_lt _ (by omega) _ (by omega) hm)
+    · have hm' : u₁ / 60 % 60 = u₂ / 60 % 60 := by omega
+      rw [hm']; apply prefix_lt
+      exact lt_append_of_lt _ _ rfl (pad2_lt _ (by omega) _ (by omega) (by omega))
+
+theorem hms_length (u : Nat) : (hms u).length = 6 := rfl
+
+/-- DR-026.c4: "Ids are `YYYYMMDD-HHMMSS-<random>`: time-ordered so a directory listing is
+chronological". Stamped in UTC, which never runs backwards: on one date a later second gives a
+later id, whatever the random suffixes; a later date (`%Y%m%d`, eight digits each) gives a later
+id whatever the times; and the two instants the local stamp put out of order now sort in the
+order they happened. -/
+@[dr_claim "DR-026.c4"]
+theorem utc_ids_chronological :
+    (∀ (d s₁ s₂ : String) (u₁ u₂ : Nat), u₁ < u₂ → u₂ < 86400 →
+      newSessionId d u₁ s₁ < newSessionId d u₂ s₂) ∧
+    (∀ (d₁ d₂ s₁ s₂ : String) (u₁ u₂ : Nat), d₁.length = d₂.length → d₁ < d₂ →
+      newSessionId d₁ u₁ s₁ < newSessionId d₂ u₂ s₂) ∧
+    (let u1 := 5 * 3600 + 30 * 60
+     let u2 := 6 * 3600 + 10 * 60
+     newSessionId "20261101" u1 "bbbbbb" < newSessionId "20261101" u2 "aaaaaa") := by
+  refine ⟨fun d s₁ s₂ u₁ u₂ h h₂ => ?_, fun d₁ d₂ s₁ s₂ u₁ u₂ hl h => ?_, by decide +kernel⟩
+  · show List.lt _ _
+    simp only [newSessionId, String.toList_append, String.toList_ofList, List.append_assoc]
+    exact prefix_lt _ (prefix_lt _ (hms_lt u₁ u₂ h h₂ _ _))
+  · show List.lt _ _
+    simp only [newSessionId, String.toList_append, String.toList_ofList, List.append_assoc]
+    exact lt_append_of_lt _ _ (by simpa [String.length] using hl) h
 
 /-! ### Saving -/
 
@@ -134,6 +193,7 @@ inductive JVal where
   /-- A JSON number with a fraction; `int()` truncates it. -/
   | float (truncated : Int)
   | str (s : String)
+  | bool (b : Bool)
   | null
   | missing
   deriving DecidableEq, Repr
@@ -152,28 +212,72 @@ def pyInt : JVal → Int
   | .int n => n
   | .float t => t
   | .str s => (parseIntStr s).getD 0
+  | .bool b => if b then 1 else 0
   | .null | .missing => 0
+
+/-- `_is_format`: exactly the integer 1 (`true` is not an integer here). -/
+@[py_mirror "logic.persistence._is_format"]
+def isFormat : JVal → Bool
+  | .int 1 => true
+  | _ => false
+
+/-- `_version_refusal`: a newer AutoSE for an integer above 1, otherwise a version this build
+does not understand. -/
+@[py_mirror "logic.persistence._version_refusal"]
+def versionRefusal : JVal → String
+  | .int n => if n > 1 then "this session was written by a newer AutoSE"
+    else "this session has a format version this build does not understand"
+  | _ => "this session has a format version this build does not understand"
 
 /-- `SessionRecord.from_dict`'s gate: `some why` is a `SessionStoreError` with its
 explanation, `none` a record that is parsed. -/
 @[py_mirror "logic.persistence.SessionRecord.from_dict"]
 def refusal (v : JVal) (id : String) : Option String :=
+  if !isFormat v then some (versionRefusal v)
+  else if id == "" then some "stored session has no id"
+  else none
+
+/-- The gate before #53, untagged: `_int(version) > 1` was the only test. -/
+def refusalBefore (v : JVal) (id : String) : Option String :=
   if pyInt v > 1 then some "this session was written by a newer AutoSE"
   else if id == "" then some "stored session has no id"
   else none
 
 /-- What the newer AutoSE this check exists for writes is refused. -/
 theorem newer_int_version_refused (n : Int) (h : n > 1) : (refusal (.int n) "x").isSome := by
-  simp [refusal, pyInt, h]
+  have : n ≠ 1 := by omega
+  simp [refusal, isFormat, this]
 
 /-- DR-026.c7: "A record naming a version this build does not understand is **refused with
-an explanation** rather than parsed optimistically". Only versions above 1 are refused: a
-record saying `"version": "2.0"`, `0`, `-3`, `null`, or nothing at all reads as version 0 and is
-parsed as a version-1 record. -/
-@[dr_refutes "DR-026.c7" 53]
-theorem odd_versions_parsed_optimistically :
-    refusal (.str "2.0") "x" = none ∧ refusal (.int 0) "x" = none ∧
-    refusal (.int (-3)) "x" = none ∧ refusal .missing "x" = none := by
+an explanation** rather than parsed optimistically". Only a record whose `version` is the
+integer 1 is parsed; any other value, or none, is refused, and a newer AutoSE's integer is
+refused with "upgrade". -/
+@[dr_claim "DR-026.c7"]
+theorem only_format_one_parsed (v : JVal) (id : String) :
+    ((refusal v id).isNone → v = .int 1) ∧
+    (v ≠ .int 1 → refusal v id = some (versionRefusal v)) ∧
+    (∀ n : Int, n > 1 → refusal (.int n) id = some "this session was written by a newer AutoSE") := by
+  refine ⟨fun h => ?_, fun hv => ?_, fun n hn => ?_⟩
+  · cases v with
+    | int n =>
+      by_cases h1 : n = 1
+      · rw [h1]
+      · simp [refusal, isFormat, h1] at h
+    | _ => simp [refusal, isFormat] at h
+  · have : isFormat v = false := by
+      cases v with
+      | int n => by_cases h1 : n = 1 <;> simp_all [isFormat]
+      | _ => rfl
+    simp [refusal, this]
+  · have : n ≠ 1 := by omega
+    simp [refusal, isFormat, versionRefusal, this, hn]
+
+/-- DR-026.c7 before #53, untagged: only versions above 1 were refused: a record saying
+`"version": "2.0"`, `0`, `-3`, `null`, or nothing at all read as version 0 and was parsed as a
+version-1 record. -/
+theorem odd_versions_parsed_optimistically_before :
+    refusalBefore (.str "2.0") "x" = none ∧ refusalBefore (.int 0) "x" = none ∧
+    refusalBefore (.int (-3)) "x" = none ∧ refusalBefore .missing "x" = none := by
   decide +kernel
 
 /-! ### What is stored (DR-026.c8): fact tables checked against the source -/
@@ -805,6 +909,90 @@ theorem resolve_id_or_prefix (store : List String) (ref : String)
     split
     · rename_i r h; rw [h] at h2; simp at h2
     · rfl
+
+/-! ### Listing by file (#89) -/
+
+/-- A session file: its name without `.json`, and the id its record holds. -/
+structure SFile where
+  name : String
+  id : String
+  deriving DecidableEq, Repr
+
+/-- What `FileSessionStore._read` reads from a file of format 1: `from_dict` refuses a record
+with no id, and the last check reads a record only from the file its own id names
+(`_path(record.id)`); a copy under another name is skipped with a note. -/
+@[py_mirror "logic.persistence.FileSessionStore._read"]
+def readFile (f : SFile) : Option String :=
+  if f.id != "" && f.name == safeId f.id then some f.id else none
+
+/-- `FileSessionStore.list`, as the ids it lists (its sort by `updated_at` aside). -/
+@[py_mirror "logic.persistence.FileSessionStore.list"]
+def listed (fs : List SFile) : List String := fs.filterMap readFile
+
+/-- `FileSessionStore.load`: the file `_path(ref)` names, read as `_read` reads it. -/
+@[py_mirror "logic.persistence.FileSessionStore.load"]
+def loadFile (fs : List SFile) (ref : String) : Option String :=
+  (fs.find? (fun f => f.name == safeId ref)).bind readFile
+
+/-- `list` before #89, untagged: every file's record, whatever the file was called. -/
+def listedBefore (fs : List SFile) : List String := fs.map (·.id)
+
+theorem mem_listed {fs : List SFile} {r : String} :
+    r ∈ listed fs ↔ ∃ f ∈ fs, f.id ≠ "" ∧ f.name = safeId f.id ∧ f.id = r := by
+  unfold listed readFile
+  simp only [List.mem_filterMap]
+  constructor
+  · rintro ⟨f, hf, h⟩
+    split at h
+    · rename_i hn; simp at h hn; exact ⟨f, hf, hn.1, hn.2, h⟩
+    · simp at h
+  · rintro ⟨f, hf, he, hn, rfl⟩
+    exact ⟨f, hf, by simp [he, hn]⟩
+
+/-- DR-026.c13: "`autose --resume <id>` takes an id or an unambiguous prefix of one." With
+files named as a directory names them (no two alike), every session the store lists is listed
+once, its id names its own file, so `resolve_id_or_prefix`'s premise holds of what is listed,
+and `load` by that id reads that session; a copy saved under another name is not listed (#89). -/
+@[dr_claim "DR-026.c13"]
+theorem each_listed_session_resumable (fs : List SFile) (hn : (fs.map (·.name)).Nodup) :
+    ((listed fs).map safeId).Nodup ∧ (∀ r ∈ listed fs, loadFile fs r = some r) := by
+  constructor
+  · induction fs with
+    | nil => simp [listed]
+    | cons f rest ih =>
+      simp only [List.map_cons, List.nodup_cons, List.mem_map] at hn
+      have ih := ih hn.2
+      by_cases hf : f.id ≠ "" ∧ f.name = safeId f.id
+      · have hl : listed (f :: rest) = f.id :: listed rest := by
+          simp [listed, readFile, hf.1, hf.2]
+        rw [hl, List.map_cons, List.nodup_cons]
+        refine ⟨fun hm => ?_, ih⟩
+        obtain ⟨r, hr, hsr⟩ := List.mem_map.mp hm
+        obtain ⟨g, hg, _, hgn, rfl⟩ := mem_listed.mp hr
+        exact hn.1 ⟨g, hg, by rw [hgn, hsr, hf.2]⟩
+      · have hl : listed (f :: rest) = listed rest := by
+          have : (f.id != "" && f.name == safeId f.id) = false := by
+            by_cases h1 : f.id = "" <;> simp_all
+          simp [listed, readFile, this]
+        rw [hl]; exact ih
+  · intro r hr
+    obtain ⟨g, hg, hge, hgn, rfl⟩ := mem_listed.mp hr
+    unfold loadFile
+    have hsome : (fs.find? (fun f => f.name == safeId g.id)).isSome := by
+      rw [List.find?_isSome]; exact ⟨g, hg, by simp [hgn]⟩
+    obtain ⟨x, hx⟩ := Option.isSome_iff_exists.mp hsome
+    have hxm := List.mem_of_find?_eq_some hx
+    have hxn : x.name = safeId g.id := by have := List.find?_some hx; simpa using this
+    have : x = g := inj_of_nodup_map hn hxm hg (by rw [hxn, hgn])
+    subst this
+    simp [hx, readFile, hgn, hge]
+
+/-- The copy in #89, before the fix: a session file and a copy of it under another name list
+as two sessions with one id, and `load` by that id reaches only the first. Untagged. -/
+theorem copy_listed_twice_before :
+    let fs := [SFile.mk "20261208-101500-a1b2c3" "20261208-101500-a1b2c3",
+               SFile.mk "copy-of-it" "20261208-101500-a1b2c3"]
+    ¬ (listedBefore fs).Nodup ∧ listed fs = ["20261208-101500-a1b2c3"] := by decide +kernel
 
 /-- `FileSessionStore._prune`: newest `max(1, cap)` by mtime kept, the rest unlinked. -/
 @[py_mirror "logic.persistence.FileSessionStore._prune"]
