@@ -4,8 +4,8 @@
     "in_scope": 567,
     "by_status": {
       "out-of-scope": 110,
-      "proved": 509,
-      "refuted": 35,
+      "proved": 511,
+      "refuted": 33,
       "unmodelled": 23
     },
     "settled_pct": 95.9,
@@ -77,10 +77,10 @@
       "tui.interrupt"
     ],
     "functions_in_modelled_modules": 627,
-    "functions_mirrored": 254,
-    "mirrors_diff_tested": 291,
-    "mirrors_total": 479,
-    "lean_theorems": 539,
+    "functions_mirrored": 255,
+    "mirrors_diff_tested": 296,
+    "mirrors_total": 482,
+    "lean_theorems": 540,
     "sorry_free": true
   },
   "by_dr": {
@@ -188,8 +188,7 @@
       "out-of-scope": 2
     },
     "DR-026": {
-      "proved": 15,
-      "refuted": 2
+      "proved": 17
     },
     "DR-027": {
       "proved": 8
@@ -3066,19 +3065,16 @@
       "id": "DR-026.c4",
       "dr": "DR-026",
       "kind": "architecture",
-      "status": "refuted",
+      "status": "proved",
       "quote": "Ids are `YYYYMMDD-HHMMSS-<random>`: time-ordered so a directory listing is chronological and \"the latest session\" needs no index",
       "python": [
         "logic.persistence.new_session_id",
         "logic.persistence.FileSessionStore.latest"
       ],
-      "proved_by": [],
-      "refuted_by": [
-        {
-          "decl": "AutoSE.Session.Store.local_time_ids_not_chronological",
-          "issue": 52
-        }
+      "proved_by": [
+        "AutoSE.Session.Store.utc_ids_chronological"
       ],
+      "refuted_by": [],
       "reason": ""
     },
     {
@@ -3116,20 +3112,19 @@
       "id": "DR-026.c7",
       "dr": "DR-026",
       "kind": "safety",
-      "status": "refuted",
+      "status": "proved",
       "quote": "A record naming a version this build does not understand is **refused with an explanation** rather than parsed optimistically",
       "python": [
         "logic.persistence.SessionRecord.from_dict",
         "logic.persistence._decode",
-        "logic.persistence.SessionStoreError"
+        "logic.persistence.SessionStoreError",
+        "logic.persistence._is_format",
+        "logic.persistence._version_refusal"
       ],
-      "proved_by": [],
-      "refuted_by": [
-        {
-          "decl": "AutoSE.Session.Store.odd_versions_parsed_optimistically",
-          "issue": 53
-        }
+      "proved_by": [
+        "AutoSE.Session.Store.only_format_one_parsed"
       ],
+      "refuted_by": [],
       "reason": ""
     },
     {
@@ -3218,9 +3213,13 @@
       "quote": "`autose --resume <id>` takes an id or an unambiguous prefix of one.",
       "python": [
         "logic.persistence.FileSessionStore.resolve",
-        "tui.app._resolve_resume"
+        "tui.app._resolve_resume",
+        "logic.persistence.FileSessionStore.list",
+        "logic.persistence.FileSessionStore.load",
+        "logic.persistence.FileSessionStore._read"
       ],
       "proved_by": [
+        "AutoSE.Session.Store.each_listed_session_resumable",
         "AutoSE.Session.Store.resolve_id_or_prefix"
       ],
       "refuted_by": [],
@@ -13518,15 +13517,18 @@
     },
     {
       "python": "logic.persistence.FileSessionStore.list",
-      "status": "mirrored",
+      "status": "mirrored+diff-tested",
       "lean": [
-        "AutoSE.Outcome.listAll"
+        "AutoSE.Outcome.listAll",
+        "AutoSE.Session.Store.listed"
       ]
     },
     {
       "python": "logic.persistence.FileSessionStore.load",
-      "status": "untouched",
-      "lean": []
+      "status": "mirrored+diff-tested",
+      "lean": [
+        "AutoSE.Session.Store.loadFile"
+      ]
     },
     {
       "python": "logic.persistence.FileSessionStore.resolve",
@@ -15752,9 +15754,10 @@
     {
       "python": "logic.persistence.FileSessionStore._read",
       "lean": [
-        "AutoSE.Outcome.listAll"
+        "AutoSE.Outcome.listAll",
+        "AutoSE.Session.Store.readFile"
       ],
-      "status": "mirrored"
+      "status": "mirrored+diff-tested"
     },
     {
       "python": "logic.persistence.FileSessionStore._write_gitignore",
@@ -15778,9 +15781,23 @@
       "status": "mirrored+diff-tested"
     },
     {
+      "python": "logic.persistence._is_format",
+      "lean": [
+        "AutoSE.Session.Store.isFormat"
+      ],
+      "status": "mirrored+diff-tested"
+    },
+    {
       "python": "logic.persistence._safe_id",
       "lean": [
         "AutoSE.Session.Store.safeId"
+      ],
+      "status": "mirrored+diff-tested"
+    },
+    {
+      "python": "logic.persistence._version_refusal",
+      "lean": [
+        "AutoSE.Session.Store.versionRefusal"
       ],
       "status": "mirrored+diff-tested"
     },
