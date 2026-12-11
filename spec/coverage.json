@@ -1,11 +1,11 @@
 {
   "summary": {
-    "claims": 688,
-    "in_scope": 577,
+    "claims": 691,
+    "in_scope": 579,
     "by_status": {
-      "out-of-scope": 111,
-      "proved": 541,
-      "refuted": 13,
+      "out-of-scope": 112,
+      "proved": 544,
+      "refuted": 12,
       "unmodelled": 23
     },
     "settled_pct": 96.0,
@@ -79,8 +79,8 @@
     "functions_in_modelled_modules": 637,
     "functions_mirrored": 258,
     "mirrors_diff_tested": 304,
-    "mirrors_total": 488,
-    "lean_theorems": 551,
+    "mirrors_total": 490,
+    "lean_theorems": 553,
     "sorry_free": true
   },
   "by_dr": {
@@ -365,9 +365,8 @@
       "out-of-scope": 1
     },
     "DR-079": {
-      "proved": 6,
-      "out-of-scope": 2,
-      "refuted": 1
+      "proved": 9,
+      "out-of-scope": 3
     },
     "DR-082": {
       "proved": 10
@@ -1351,7 +1350,7 @@
       "dr": "DR-009",
       "kind": "ux",
       "status": "out-of-scope",
-      "quote": "The stop is reported through `agent_cancelled` with the reason \"the time budget ran out\", and the run ends `time_budget_exhausted`, naming what was kept and the files already changed, as a stopped run does (DR-030), and giving the stopped stage's last finished reply, never one cut off mid-stream.",
+      "quote": "The stop is reported through `agent_cancelled` with the reason \"the time budget ran out\", and the run ends `time_budget_exhausted`, naming what was kept and the files already changed, as a stopped run does (DR-030), and keeping nothing of the stopped stage, as a person's stop keeps nothing of it.",
       "python": [
         "logic.common.agent.BaseAgent._cancelled",
         "logic.workflows.staged.StagedWorkflow._out_of_time"
@@ -9965,18 +9964,15 @@
       "id": "DR-079.c7",
       "dr": "DR-079",
       "kind": "safety",
-      "status": "refuted",
+      "status": "proved",
       "quote": "A Rate Limit Is Never Read as a Context Overflow",
       "python": [
         "logic.inference.openai_compatible.OpenAICompatibleChatModel._raise_for_http_error"
       ],
-      "proved_by": [],
-      "refuted_by": [
-        {
-          "decl": "AutoSE.Providers.Network.tpm_rate_limit_read_as_overflow",
-          "issue": 43
-        }
+      "proved_by": [
+        "AutoSE.Providers.Network.rate_limit_never_overflow"
       ],
+      "refuted_by": [],
       "reason": ""
     },
     {
@@ -10005,6 +10001,51 @@
       "proved_by": [],
       "refuted_by": [],
       "reason": "Ollama's NDJSON stream is not in the model; tests/test_ollama_chat_errors.py checks each case against the shared handling the model proves for the OpenAI-compatible stream (DR-078, DR-082)."
+    },
+    {
+      "id": "DR-079.c10",
+      "dr": "DR-079",
+      "kind": "safety",
+      "status": "proved",
+      "quote": "A 413 whose body's `code` or `type` is `rate_limit_exceeded` is a per-minute limit, not a context overflow (in Ollama's client, a tool-call parse error is still read first, at any status, as DR-039 says)",
+      "python": [
+        "logic.inference.openai_compatible._raise_for_per_minute_limit",
+        "logic.inference.openai_compatible._error_fields",
+        "logic.inference.openai_compatible.OpenAICompatibleChatModel._raise_for_http_error",
+        "logic.inference.ollama_chat.OllamaChatModel._raise_for_http_error"
+      ],
+      "proved_by": [
+        "AutoSE.Retry.tpm_413_is_per_minute"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-079.c11",
+      "dr": "DR-079",
+      "kind": "liveness",
+      "status": "out-of-scope",
+      "quote": "An error Ollama sends inside a stream whose text holds \"rate limit\" is retried like a 429",
+      "python": [],
+      "proved_by": [],
+      "refuted_by": [],
+      "reason": "The fallback is in Ollama's NDJSON stream, which is not in the model (as for DR-079.c9); tests/test_rate_limits.py::test_ollama_s_in_stream_rate_limit_is_retried_like_a_429 checks it. The classification is DR-079.c12."
+    },
+    {
+      "id": "DR-079.c12",
+      "dr": "DR-079",
+      "kind": "safety",
+      "status": "proved",
+      "quote": "Such an error is never read as a context overflow.",
+      "python": [
+        "logic.inference.ollama_chat._NativeAccumulator.absorb",
+        "logic.inference.ollama_chat._raise_for_error_text"
+      ],
+      "proved_by": [
+        "AutoSE.Retry.in_stream_rate_limit_never_overflow"
+      ],
+      "refuted_by": [],
+      "reason": ""
     },
     {
       "id": "DR-082.c1",
@@ -13394,7 +13435,8 @@
       "python": "logic.inference.ollama_chat._NativeAccumulator.absorb",
       "status": "mirrored+diff-tested",
       "lean": [
-        "AutoSE.AgentLoop.nativeReasoning"
+        "AutoSE.AgentLoop.nativeReasoning",
+        "AutoSE.Retry.classifyInStream"
       ]
     },
     {
@@ -15866,6 +15908,13 @@
       "status": "mirrored+diff-tested"
     },
     {
+      "python": "logic.inference.openai_compatible._error_fields",
+      "lean": [
+        "AutoSE.Retry.perMinute"
+      ],
+      "status": "mirrored"
+    },
+    {
       "python": "logic.inference.openai_compatible._is_connection_failure",
       "lean": [
         "AutoSE.Providers.Network.isConnectionFailure"
@@ -15885,6 +15934,13 @@
         "AutoSE.Providers.Network.isNetworkChange"
       ],
       "status": "mirrored+diff-tested"
+    },
+    {
+      "python": "logic.inference.openai_compatible._raise_for_per_minute_limit",
+      "lean": [
+        "AutoSE.Retry.perMinute"
+      ],
+      "status": "mirrored"
     },
     {
       "python": "logic.inference.openai_compatible._reasoning_of",
