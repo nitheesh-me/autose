@@ -224,8 +224,8 @@ theorem capped_from_eq_before (c : Nat) (rescope : Bool) (m : Mem) (as : List At
             · simp only [Option.isNone_some, Bool.false_and, Bool.false_eq_true, ↓reduceIte]
               exact ih _ _ _
 
-/-- DR-030 as amended (#130): "A configured `max_format_retries` is applied exactly as before,
-and the same-reason stop does not apply to it." Whatever the attempts, a capped stage ends as
+/-- DR-030 as amended (#130): "A configured `max_format_retries` allows the same number of
+attempts and gives the same message as before, and the same-reason stop does not apply to it." Whatever the attempts, a capped stage ends as
 the runner before #130 ended it. -/
 @[dr_claim "DR-030.c25"]
 theorem configured_cap_unchanged (c : Nat) (rescope : Bool) (m : Mem) (n : Nat)
@@ -356,7 +356,9 @@ that each end incomplete for the same reason, or each have a reply with an unpar
 and a failed repair for the same reason (the replies themselves may differ), end the stage
 `failed`, whatever would have come after them; four do not. With `FailsFor`, this is also
 DR-030.c27: "An attempt fails when its reply is refused or when it ends incomplete, as an empty
-turn does." -/
+turn does." Not modelled: `_keep_ledger` (DR-085), which adopts a refused Execute reply that has
+changed files; there a refused attempt is not a failure, so this holds where it declines, which
+it always does for Plan. -/
 @[dr_claim "DR-030.c20" "DR-030.c27"]
 theorem same_failure_stops_stage (rescope : Bool) (m : Mem) (r : Reason) (n : Nat)
     (xs rest : List AttemptObs) (hall : ∀ a ∈ xs, FailsFor r a) :
@@ -482,7 +484,8 @@ def failureReason (s : Str) : Str :=
   | none => t
 
 /-- DR-030 as amended (#130): "Two failures have the same reason when the complaint is the same
-once case and spacing are ignored, or when both name the same missing section." The
+once case is ignored and runs of whitespace count as one space, or when both name the same
+missing section." The
 reason depends only on the folded complaint, and two complaints naming the same missing section
 have the same reason whatever else they say. -/
 @[dr_claim "DR-030.c21"]

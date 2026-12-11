@@ -678,7 +678,7 @@ class StagedWorkflow:
 
         # Reachable only where a repo configured `max_format_retries`; with the
         # default the loop above ends by succeeding, by being stopped, or by
-        # the same refusal `SAME_FAILURE_LIMIT` times in a row.
+        # the same failure `SAME_FAILURE_LIMIT` times in a row.
         raise StageExecutionError(
             stage.name,
             f"could not produce a valid output after {attempt} attempt(s). "

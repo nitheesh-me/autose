@@ -165,7 +165,7 @@ python = ["logic.workflows.staged.StagedWorkflow._run_stage", "logic.workflows.s
 
 [[claim]]
 id = "DR-030.c21"
-quote = "Two failures have the same reason when the complaint is the same once case and spacing are ignored, or when both name the same missing section."
+quote = "Two failures have the same reason when the complaint is the same once case is ignored and runs of whitespace count as one space, or when both name the same missing section."
 kind = "liveness"
 scope = "model"
 reason = ""
@@ -197,7 +197,7 @@ python = ["logic.workflows.staged._wait", "logic.common.cancel.CancelToken.wait"
 
 [[claim]]
 id = "DR-030.c25"
-quote = "A configured `max_format_retries` is applied exactly as before, and the same-reason stop does not apply to it."
+quote = "A configured `max_format_retries` allows the same number of attempts and gives the same message as before, and the same-reason stop does not apply to it."
 kind = "bound"
 scope = "model"
 reason = ""

@@ -1733,7 +1733,7 @@ def test_a_background_command_the_manager_could_not_start_leaves_the_failed_edit
     assert _edits_run(events) == 1
 
 
-# -- a stage stuck on the same refusal (DR-030 as amended for #130) -------------
+# -- a stage stuck on the same failure (DR-030 as amended for #130) -------------
 
 
 class _Pauses:
@@ -1846,8 +1846,10 @@ def test_a_stop_during_the_pause_ends_the_run_with_no_further_request(tmp_path):
 
 
 def test_the_real_pause_is_cut_short_by_a_stop(tmp_path, monkeypatch):
-    """With the default wait, a stop asked for as a retry is announced ends the run
-    at once, not after the pause (set to a minute here so waiting it out would show)."""
+    """With the default wait, a stop pressed while the run waits before a retry ends
+    the run at once, not after the pause (set to a minute here so waiting it out would
+    show)."""
+    import threading
     import time
 
     import logic.workflows.staged as staged
@@ -1855,16 +1857,26 @@ def test_the_real_pause_is_cut_short_by_a_stop(tmp_path, monkeypatch):
     monkeypatch.setattr(staged, "RETRY_PAUSE_SECONDS", 60.0)
     token = CancelToken()
 
+    timers = []
+
     class _StopOnSecondRetry(RecordingEventSink):
+        """Presses Stop 0.2 s after the second retry is announced: during its wait."""
+
         def emit(self, event):
             super().emit(event)
             if event.type == "stage_retry" and event.data["attempt"] == 2:
-                token.request("you pressed Stop")
+                timer = threading.Timer(0.2, token.request, args=("you pressed Stop",))
+                timers.append(timer)
+                timer.start()
 
     request = _craft_request(tmp_path, [_answer("1. Add a docstring.")] * 40,
                              events=_StopOnSecondRetry(), cancel=token)
     started = time.monotonic()
-    outcome = CraftWorkflow().run(request)
+    try:
+        outcome = CraftWorkflow().run(request)
+    finally:
+        for timer in timers:
+            timer.cancel()
 
     assert outcome.stop_reason == "cancelled"
     assert time.monotonic() - started < 10
