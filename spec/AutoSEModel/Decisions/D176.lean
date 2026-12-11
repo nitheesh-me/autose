@@ -41,9 +41,11 @@ def newer (fs : List PFile) (f : PFile) : Nat :=
 /-- What a prune may read without opening a file: names and mtimes. -/
 def key (f : PFile) : String × Nat := (f.file.name, f.mtime)
 
-/-- Today's `_prune` (`prune`, #165 merged): the newest `max 1 cap` files by mtime, listed or
-not. -/
-def today : PruneFn := fun cap fs => prune (·.mtime) cap fs
+/-- `_prune` before #176 (`pruneBefore`): the newest `max 1 cap` files by mtime, listed or not. -/
+def before176 : PruneFn := fun cap fs => pruneBefore (·.mtime) cap fs
+
+/-- `_prune` since #176 (`pruneSessions`): option D. -/
+def now176 : PruneFn := fun cap fs => pruneSessions (·.file.name) (·.mtime) cap fs
 
 /-- A prune only removes files. -/
 def onlyRemoves (P : PruneFn) : Prop := ∀ cap fs, ∀ x ∈ P cap fs, x ∈ fs
@@ -63,18 +65,11 @@ def cheap (P : PruneFn) : Prop :=
 /-- A name `_path` can write: `_safe_id` leaves it as it is (not `s1 (copy)`). -/
 def safeNamed (n : String) : Bool := safeId n == n
 
-def isHex (c : Char) : Bool := c.isDigit || ('a' ≤ c && c ≤ 'f')
+-- `idShaped` (a name shaped like an id `new_session_id` makes) is the Store mirror of
+-- `_is_session_name`, which #176 added.
 
-/-- A name shaped like an id `new_session_id` makes: `YYYYMMDD-HHMMSS-` and six hex digits. -/
-def idShaped (n : String) : Bool :=
-  match n.toList with
-  | [y1, y2, y3, y4, m1, m2, d1, d2, '-', h1, h2, i1, i2, s1, s2, '-', x1, x2, x3, x4, x5, x6] =>
-    [y1, y2, y3, y4, m1, m2, d1, d2, h1, h2, i1, i2, s1, s2].all Char.isDigit &&
-      [x1, x2, x3, x4, x5, x6].all isHex
-  | _ => false
-
-/-- Option A, leave it as is: prune as today. -/
-def optionA (P : PruneFn) : Prop := ∀ cap fs, P cap fs = today cap fs
+/-- Option A, leave it as is: prune as before #176. -/
+def optionA (P : PruneFn) : Prop := ∀ cap fs, P cap fs = before176 cap fs
 
 /-- Option B, `_prune` reads every file: it counts and removes only sessions that list, and
 leaves every skipped file where it is. -/
@@ -111,7 +106,7 @@ def withIdShapedCopy : List PFile := [session s1 1, ⟨⟨"20261208-101500-a1b2c
 /-- Two sessions with the names and mtimes of `withBackup`. -/
 def twoSessions : List PFile := [session s1 1, session "backup" 2]
 
-/-! ### What the code satisfies once #165 is merged -/
+/-! ### What the code satisfied before #176 (with #165 merged) -/
 
 theorem eq_of_length_le_one {α : Type} : ∀ {l : List α}, l.length ≤ 1 → ∀ {x y : α}, x ∈ l →
     y ∈ l → x = y
@@ -119,9 +114,9 @@ theorem eq_of_length_le_one {α : Type} : ∀ {l : List α}, l.length ≤ 1 → 
   | [_], _, _, _, hx, hy => by simp at hx hy; rw [hx, hy]
   | _ :: _ :: _, h, _, _, _, _ => by simp at h
 
-/-- At a cap of 1, today's prune removes a file when a different one is newer. -/
-theorem today_drops_older (fs : List PFile) (a b : PFile) (hb : b ∈ fs) (hne : a ≠ b)
-    (hlt : a.mtime < b.mtime) : a ∉ today 1 fs := by
+/-- At a cap of 1, before176's prune removes a file when a different one is newer. -/
+theorem before_drops_older (fs : List PFile) (a b : PFile) (hb : b ∈ fs) (hne : a ≠ b)
+    (hlt : a.mtime < b.mtime) : a ∉ before176 1 fs := by
   intro ha
   have ⟨hlen, hord, hpart⟩ := prune_keeps_most_recent (·.mtime) 1 fs
   rcases List.mem_append.mp ((hpart b).mp hb) with hk | hp
@@ -130,12 +125,12 @@ theorem today_drops_older (fs : List PFile) (a b : PFile) (hb : b ∈ fs) (hne :
 
 /-- Today's prune is option A and only removes files, but takes a session early: at a cap of 1
 it keeps the newer copy and removes `s1.json`, though no newer session exists. -/
-theorem today_satisfies :
-    optionA today ∧ onlyRemoves today ∧ ¬ keepsYoung today := by
+theorem before_satisfies :
+    optionA before176 ∧ onlyRemoves before176 ∧ ¬ keepsYoung before176 := by
   refine ⟨fun _ _ => rfl, fun cap fs x hx => ?_, fun h => ?_⟩
   · have := (prune_keeps_most_recent (·.mtime) cap fs).2.2 x
     exact this.mpr (List.mem_append_left _ hx)
-  · exact today_drops_older withCopy (session s1 1) ⟨⟨s1 ++ " (copy)", s1⟩, 2⟩
+  · exact before_drops_older withCopy (session s1 1) ⟨⟨s1 ++ " (copy)", s1⟩, 2⟩
       (by simp [withCopy]) (by decide) (by decide)
       (h 1 withCopy (session s1 1) (by simp [withCopy]) (by decide +kernel)
         (by decide +kernel))
@@ -204,7 +199,7 @@ theorem pruneC_meets_C : optionC (pruneBy safeNamed) := pruneBy_meets _
 theorem pruneD_meets_D : optionD (pruneBy idShaped) := pruneBy_meets _
 
 /-- What C does with the copies: it keeps `s1` beside `… (copy)`, but with `backup` it removes
-`s1` early, as today. -/
+`s1` early, as before176. -/
 theorem C_on_the_copies :
     session s1 1 ∈ pruneBy safeNamed 1 withCopy ∧ session s1 1 ∉ pruneBy safeNamed 1 withBackup := by
   decide +kernel
@@ -217,11 +212,57 @@ theorem D_on_the_copies :
   decide +kernel
 
 /-- Today removes `s1` in both. -/
-theorem today_on_the_copies :
-    session s1 1 ∉ today 1 withCopy ∧ session s1 1 ∉ today 1 withBackup :=
-  ⟨today_drops_older withCopy _ ⟨⟨s1 ++ " (copy)", s1⟩, 2⟩ (by simp [withCopy]) (by decide)
+theorem before_on_the_copies :
+    session s1 1 ∉ before176 1 withCopy ∧ session s1 1 ∉ before176 1 withBackup :=
+  ⟨before_drops_older withCopy _ ⟨⟨s1 ++ " (copy)", s1⟩, 2⟩ (by simp [withCopy]) (by decide)
     (by decide),
-   today_drops_older withBackup _ ⟨⟨"backup", s1⟩, 2⟩ (by simp [withBackup]) (by decide)
+   before_drops_older withBackup _ ⟨⟨"backup", s1⟩, 2⟩ (by simp [withBackup]) (by decide)
     (by decide)⟩
+
+/-! ### Decided: D (#176), and what the code satisfies now -/
+
+/-- The code since #176 meets option D: it only removes files, opens none, and leaves every
+name not shaped like an id. -/
+theorem now_satisfies_D : optionD now176 := by
+  refine ⟨fun cap fs x hx => ?_, fun cap fs fs' h => ?_, fun cap fs f hf ho => ?_⟩
+  · rcases List.mem_append.mp hx with h | h
+    · have := ((prune_keeps_most_recent (·.mtime) cap _).2.2 x).mpr (List.mem_append_left _ h)
+      exact (List.mem_filter.mp this).1
+    · exact (List.mem_filter.mp h).1
+  · have hk : ∀ gs : List PFile, (now176 cap gs).map key =
+        (((gs.map key).filter (idShaped ∘ Prod.fst)).mergeSort
+            (fun a b => decide (a.2 ≥ b.2))).take (max 1 cap) ++
+          (gs.map key).filter (fun k => !idShaped k.1) := by
+      intro gs
+      simp only [now176, pruneSessions, prune, List.map_append, List.map_take]
+      rw [List.map_mergeSort (f := key) (r := fun a b : PFile => decide (a.mtime ≥ b.mtime))
+        (s := fun a b : String × Nat => decide (a.2 ≥ b.2)) (fun a _ b _ => rfl)]
+      rw [List.filter_map, List.filter_map]; rfl
+    rw [hk, hk, h]
+  · exact List.mem_append_right _ (List.mem_filter.mpr ⟨hf, by simpa using ho⟩)
+
+/-- On the copies: the code now keeps `s1` beside `… (copy)` and `backup`, and removes it early
+only beside a copy named like another id, as D does. -/
+theorem now_on_the_copies :
+    session s1 1 ∈ now176 1 withCopy ∧ session s1 1 ∈ now176 1 withBackup := by
+  constructor
+  · exact List.mem_append_left _ (by
+      have h := (prune_keeps_most_recent (α := PFile) (·.mtime) 1
+        (withCopy.filter (idShaped ∘ (·.file.name)))).2.2 (session s1 1)
+      have hf : withCopy.filter (idShaped ∘ (fun p : PFile => p.file.name)) = [session s1 1] := by
+        decide +kernel
+      rw [hf] at h ⊢
+      rcases List.mem_append.mp (h.mp (by simp)) with h' | h'
+      · exact h'
+      · simp [pruned] at h')
+  · exact List.mem_append_left _ (by
+      have h := (prune_keeps_most_recent (α := PFile) (·.mtime) 1
+        (withBackup.filter (idShaped ∘ (·.file.name)))).2.2 (session s1 1)
+      have hf : withBackup.filter (idShaped ∘ (fun p : PFile => p.file.name)) = [session s1 1] := by
+        decide +kernel
+      rw [hf] at h ⊢
+      rcases List.mem_append.mp (h.mp (by simp)) with h' | h'
+      · exact h'
+      · simp [pruned] at h')
 
 end AutoSE.Decisions.D176

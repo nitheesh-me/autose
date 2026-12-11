@@ -127,11 +127,34 @@ def effectiveLimit (limit asked : Option Nat) : Option Nat :=
 its path in `memory.files_changed`, whatever the file held afterwards. -/
 def recordedBefore (result : String) : Bool := !startsWith result "Error:"
 
+/-- What `_file_digest` meets at a path: nothing there, a regular file holding `x` (of any
+size), or something it cannot tell (no workspace, a path outside it, a directory, a failed
+read). `big` says the file is past the 2 MiB snapshot cap. -/
+inductive DigestIn where
+  | missing
+  | file (x : String) (big : Bool := false)
+  | unknown
+  deriving DecidableEq, Repr
+
+/-- `_file_digest` since #162: the journal's `file_fingerprint`, for a file of any size. The
+fingerprint is modelled by the content it is taken of. -/
+@[py_mirror "logic.common.changes._file_digest"]
+def fileDigest : DigestIn → Option String
+  | .missing => some "absent"
+  | .file x _ => some ("print:" ++ x)
+  | .unknown => none
+
+/-- `_file_digest` before #162, untagged: nothing past the snapshot cap. -/
+def fileDigestBefore : DigestIn → Option String
+  | .missing => some "absent"
+  | .file x big => if big then none else some ("sha256:" ++ x)
+  | .unknown => none
+
 /-- `track_changes`' `notifying`: a write tool's result that is not an error records its path
 in `memory.files_changed` when the file's digest after the call differs from the one before it
 (`_file_digest`), or when the one before could not be read (`none`), where equality proves
 nothing (#77). -/
-@[py_mirror "logic.common.changes.track_changes" "logic.common.changes._file_digest"]
+@[py_mirror "logic.common.changes.track_changes"]
 def recorded (result : String) (before after : Option String) : Bool :=
   !startsWith result "Error:" && (before.isNone || before != after)
 

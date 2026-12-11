@@ -572,6 +572,37 @@ def test_tracking_composes_over_a_handler_rather_than_replacing_it(workspace):
     assert seen == ["docs/note.md"]
 
 
+@pytest.mark.parametrize("same", [True, False])
+def test_a_3_mib_file_written_back_unchanged_is_no_change_for_execute_or_the_journal(
+    workspace, same
+):
+    """#162: past the 2 MiB snapshot cap, Execute's accounting (`on_change`) and the journal
+    agree. A file written back byte for byte is an accepted write but no change in either; a
+    file whose last byte changed is a change in both."""
+    big = b"a" * (3 * 1024 * 1024)
+    target = workspace.root / "data.bin"
+    target.write_bytes(big)
+
+    def write(path, *args, **kwargs):
+        target.write_bytes(big if same else big[:-1] + b"b")
+        return f"Wrote {path}"
+
+    agent = _Agent({"write_file": write})
+    agent.workspace = workspace
+    journal = ChangeJournal(workspace)
+    changed: list[str] = []
+    accepted: list[str] = []
+    track_changes(agent, journal, on_change=changed.append, on_accept=accepted.append)
+
+    agent.handlers["write_file"]("data.bin", "ignored")
+
+    if same:
+        assert (changed, accepted, journal.paths) == ([], ["data.bin"], ())
+    else:
+        assert (changed, accepted, journal.paths) == (["data.bin"], [], ("data.bin",))
+        assert journal.changes[0].kind == "modified"
+
+
 def test_tracking_a_tool_the_agent_does_not_have_is_a_no_op(workspace):
     agent = _Agent({"read_file": lambda path, **kwargs: "contents"})
     track_changes(agent, ChangeJournal(workspace))

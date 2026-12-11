@@ -342,3 +342,10 @@ None.
   `test_differential_session.test_list` (`list`, `_read`, `load`).
 - Severity: low. It takes a copied file, and nothing is lost: the copy is named in the note.
 - Security: no.
+- Pruning (#176, decided D): `_prune` counted every file, so a copy newer than its session
+  could take the session's slot at the cap of 50 and its original was removed early. It now
+  counts and removes only files named like a session id (`_is_session_name`, mirrored as
+  `idShaped`), and leaves every other file. DR-026 is amended (claim DR-026.c18,
+  `prune_counts_only_session_names`); DR-026.c14 is proved for the new prune
+  (`sessions_pruned_most_recent`), and `AutoSE.Decisions.D176.now_satisfies_D` shows the code
+  meets the option chosen.

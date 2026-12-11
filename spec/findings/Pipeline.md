@@ -264,6 +264,14 @@ before-and-after check needs no journal and agrees with it on such a write. Lean
 DR-085.c10 (`ledger_kept_only_after_a_change`); the witness below is kept untagged against the
 wrapper before this fix (`changedPathsBefore`). The record below is as found.
 
+**Decided in #162 (option A).** `_file_digest` did not read a file past the 2 MiB snapshot cap,
+so any accepted write to one counted as a change, while the journal (#50) compared fingerprints
+and dropped one written back unchanged. `_file_digest` is now the journal's `file_fingerprint`
+for a file of any size, so the two agree (`AutoSE.Decisions.D162.exec_agrees_with_journal`;
+the disagreement is kept as `today_disagree_before`). The Slips mirror is `fileDigest`
+(`fileDigestBefore` before), checked by `test_differential_slips.test_recorded` with 3 MiB
+files.
+
 - Claim: DR-085.c10, "This applies only when the run has changed a file through the write
   tools; an Execute that changed nothing and lost its ledger is run again, as before."
 - Code: `src/logic/workflows/staged.py:601` tests `memory.files_changed`, which `track_changes`
