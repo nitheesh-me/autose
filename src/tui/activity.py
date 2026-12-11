@@ -386,8 +386,9 @@ class ActivityIndicator:
         # keep whatever it was thinking rather than letting the prompt eat it.
         self._flush_thought()
         self.stop()
-        # The gate prints its own lines, which end any line left open.
-        self._line_open = False
+        # The gate may print nothing (--yes, or a standing allowance), so end
+        # a row streamed text left open here; the tool line comes next (#116).
+        self.close_row()
 
     def _on_approval_resolved(self, event: Event) -> None:
         if not event.data.get("approved"):
@@ -608,6 +609,10 @@ class ActivityIndicator:
     def _append_thought(self, text: str, *, label: str = "thinking") -> None:
         if not text:
             return
+        if self._thought and label != self._thought_label:
+            # A stage's own text after its reasoning, or the reverse: keep them
+            # as two segments, each under its own label (DR-016.c8, #117).
+            self._flush_thought()
         if not self._thought:
             self._thought_started = time.monotonic()
             self._thought_label = label

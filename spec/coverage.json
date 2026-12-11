@@ -469,6 +469,7 @@
         "tui.activity.ActivityIndicator._on_tool_completed",
         "tui.activity.ActivityIndicator.end_row",
         "tui.activity.ActivityIndicator.close_row",
+        "tui.activity.ActivityIndicator._on_approval_requested",
         "tui.app.App._render_answer",
         "tui.app.App._turn"
       ],
@@ -1924,7 +1925,8 @@
         "tui.activity.ActivityIndicator._on_stage_output_delta",
         "tui.activity.ActivityIndicator._on_tool_completed",
         "tui.activity.ActivityIndicator._on_stage_started",
-        "tui.activity.ActivityIndicator._on_stage_finished"
+        "tui.activity.ActivityIndicator._on_stage_finished",
+        "tui.activity.ActivityIndicator._append_thought"
       ],
       "proved_by": [],
       "refuted_by": [],

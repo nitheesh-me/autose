@@ -65,4 +65,4 @@ quote = 'An Adapter iterating an agent or session stream therefore receives the 
 kind = "ux"
 scope = "out-of-scope"
 reason = "Terminal rendering: how the activity indicator labels a stage's draft text. Tested in Python (tests/model/test_findings_agentloop.py)."
-python = ["tui.activity.ActivityIndicator._on_stage_output_delta", "tui.activity.ActivityIndicator._on_tool_completed", "tui.activity.ActivityIndicator._on_stage_started", "tui.activity.ActivityIndicator._on_stage_finished"]
+python = ["tui.activity.ActivityIndicator._on_stage_output_delta", "tui.activity.ActivityIndicator._on_tool_completed", "tui.activity.ActivityIndicator._on_stage_started", "tui.activity.ActivityIndicator._on_stage_finished", "tui.activity.ActivityIndicator._append_thought"]

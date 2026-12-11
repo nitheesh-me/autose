@@ -267,7 +267,8 @@ streamed text left open (`_line_open`, added by #112) before it prints, so the t
 ctrl-c note and every other line printed above start a row of their own. The app ends the
 answer's last row through the indicator (`ActivityIndicator.end_row`), with the same newline as
 before, so a line printed after the answer adds no blank row; after an error it ends an open row
-with `close_row`. The repro is an ordinary test now,
+with `close_row`, and so does `_on_approval_requested`, since the gate prints nothing under
+`--yes` or a standing allowance. The repro is an ordinary test now,
 and tells the indicator about the chunk as `App._turn` does. The record below is as found.
 
 Found while reviewing #112 (the fix for #110), then run on `verified-se`. No Lean witness:
@@ -294,7 +295,8 @@ terminal rendering.
 **Fixed by nitheesh-me/autose#117.** The indicator keeps the running stage's label in its own
 field (`_stage_label`), set by `_on_stage_started` and cleared by `_on_stage_finished`. A
 `stage_output_delta` is labelled with it, and the status line goes back to it after a tool or a
-nudge inside a stage. The repro is an ordinary test now. The record below is as found.
+nudge inside a stage. A thought whose label changes (reasoning, then the stage's text in the same
+round) is kept as two segments, so the stage's text is not filed under "thinking" either. The repro is an ordinary test now. The record below is as found.
 
 Found while reviewing #112, then run on `verified-se`. No Lean witness: terminal rendering.
 

@@ -1108,7 +1108,7 @@ def test_a_nudge_is_shown_rather_than_a_silent_hang():
     [
         # #79: the answer asked for after a stall has no attempt, and the model did not go quiet.
         ("asked for the final answer with tools disabled",
-         {"stage": "spark", "cause": "stalled", "finish_reason": "stop"},
+         {"stage": "spark", "cause": "stalled"},
          "! stalled — asked for the final answer with tools disabled"),
         # The model answered, but changed nothing: it did not go quiet either.
         ("asked to make the changes; none were made",
@@ -1149,6 +1149,37 @@ def test_the_status_after_a_tool_in_a_stage_names_the_stage():
     assert indicator._frame().plain.startswith(" Implementing")
     indicator.emit(Event("stage_finished", "", {"stage": "execute"}))
     assert indicator._frame().plain.startswith(" thinking")
+
+
+def test_a_tool_line_after_an_approval_that_printed_nothing_starts_its_own_row():
+    """#116 under --yes (or a standing allowance): the gate prints nothing, so the indicator
+    ends the streamed text's row itself when the approval is requested."""
+    console = _console()
+    indicator = ActivityIndicator(console)
+    indicator.start()
+    indicator.streamed("Now I'll write it.")
+    console.print("Now I'll write it.", end="")
+    indicator.emit(Event("approval_requested", "", {"tool": "write_file"}))
+    indicator.emit(Event("approval_resolved", "", {"tool": "write_file", "approved": True}))
+    indicator.emit(Event("tool_completed", "", {"tool": "write_file", "result_chars": 3}))
+    indicator.stop()
+    rows = console.file.getvalue().splitlines()
+    assert rows[0] == "Now I'll write it."
+    assert rows[1].lstrip().startswith("⚒ write_file")
+
+
+def test_a_stage_s_text_after_its_reasoning_is_kept_under_the_stage():
+    """#117, DR-016.c8: reasoning and the stage's own text in one round are two segments."""
+    indicator = ActivityIndicator(_console())
+    indicator.start()
+    indicator.emit(Event("workflow_started", "", {"tier": "craft", "stages": ["plan", "execute"]}))
+    indicator.emit(Event("stage_started", "Implementing", {"stage": "execute", "title": "Execute"}))
+    indicator.emit(Event("agent_reasoning_delta", "let me think"))
+    indicator.emit(Event("stage_output_delta", "Wrote retry.py.", {"stage": "execute"}))
+    indicator.emit(Event("stage_finished", "", {"stage": "execute"}))
+    assert indicator.thoughts == (
+        ("thinking", "let me think"), ("Implementing — draft", "Wrote retry.py.")
+    )
 
 
 def test_the_app_ends_an_open_row_once():
