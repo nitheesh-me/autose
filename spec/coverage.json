@@ -4,8 +4,8 @@
     "in_scope": 567,
     "by_status": {
       "out-of-scope": 110,
-      "proved": 493,
-      "refuted": 51,
+      "proved": 495,
+      "refuted": 49,
       "unmodelled": 23
     },
     "settled_pct": 95.9,
@@ -78,8 +78,8 @@
     ],
     "functions_in_modelled_modules": 625,
     "functions_mirrored": 252,
-    "mirrors_diff_tested": 279,
-    "mirrors_total": 467,
+    "mirrors_diff_tested": 289,
+    "mirrors_total": 477,
     "lean_theorems": 539,
     "sorry_free": true
   },
@@ -393,8 +393,8 @@
       "out-of-scope": 3
     },
     "DR-085": {
-      "proved": 22,
-      "refuted": 6,
+      "proved": 24,
+      "refuted": 4,
       "unmodelled": 2,
       "out-of-scope": 2
     }
@@ -10729,36 +10729,30 @@
       "id": "DR-085.c18",
       "dr": "DR-085",
       "kind": "ux",
-      "status": "refuted",
+      "status": "proved",
       "quote": "A narrower request (\"don't edit anything in harness/\") keeps the nudge.",
       "python": [
         "logic.workflows.staged.asks_for_no_changes"
       ],
-      "proved_by": [],
-      "refuted_by": [
-        {
-          "decl": "AutoSE.Tools.Slips.narrow_request_loses_nudge",
-          "issue": 75
-        }
+      "proved_by": [
+        "AutoSE.Tools.Slips.narrower_request_keeps_nudge"
       ],
+      "refuted_by": [],
       "reason": ""
     },
     {
       "id": "DR-085.c19",
       "dr": "DR-085",
       "kind": "ux",
-      "status": "refuted",
+      "status": "proved",
       "quote": "**A request that says not to change files is not pushed to change them.**",
       "python": [
         "logic.workflows.staged.asks_for_no_changes"
       ],
-      "proved_by": [],
-      "refuted_by": [
-        {
-          "decl": "AutoSE.Tools.Slips.make_no_changes_nudged",
-          "issue": 76
-        }
+      "proved_by": [
+        "AutoSE.Tools.Slips.no_changes_request_not_nudged"
       ],
+      "refuted_by": [],
       "reason": ""
     },
     {
@@ -16072,6 +16066,20 @@
       "status": "mirrored+diff-tested"
     },
     {
+      "python": "logic.workflows.staged._after_made",
+      "lean": [
+        "AutoSE.Tools.Slips.afterMade"
+      ],
+      "status": "mirrored+diff-tested"
+    },
+    {
+      "python": "logic.workflows.staged._asks_at",
+      "lean": [
+        "AutoSE.Tools.Slips.matchesAt"
+      ],
+      "status": "mirrored+diff-tested"
+    },
+    {
       "python": "logic.workflows.staged._bounds_from_tuning",
       "lean": [
         "AutoSE.Providers.Config.boundsFromTuning",
@@ -16080,9 +16088,58 @@
       "status": "mirrored+diff-tested"
     },
     {
+      "python": "logic.workflows.staged._changes_end",
+      "lean": [
+        "AutoSE.Tools.Slips.changesEnd"
+      ],
+      "status": "mirrored+diff-tested"
+    },
+    {
+      "python": "logic.workflows.staged._ends",
+      "lean": [
+        "AutoSE.Tools.Slips.ends"
+      ],
+      "status": "mirrored+diff-tested"
+    },
+    {
       "python": "logic.workflows.staged._failure_reason",
       "lean": [
         "AutoSE.Pipeline.Runner.failureReason"
+      ],
+      "status": "mirrored+diff-tested"
+    },
+    {
+      "python": "logic.workflows.staged._is_change_verb",
+      "lean": [
+        "AutoSE.Tools.Slips.isVerb"
+      ],
+      "status": "mirrored+diff-tested"
+    },
+    {
+      "python": "logic.workflows.staged._is_mark",
+      "lean": [
+        "AutoSE.Tools.Slips.isMark"
+      ],
+      "status": "mirrored+diff-tested"
+    },
+    {
+      "python": "logic.workflows.staged._is_word",
+      "lean": [
+        "AutoSE.Tools.Slips.isWordToken"
+      ],
+      "status": "mirrored+diff-tested"
+    },
+    {
+      "python": "logic.workflows.staged._object_ends",
+      "lean": [
+        "AutoSE.Tools.Slips.objectEnds"
+      ],
+      "status": "mirrored+diff-tested"
+    },
+    {
+      "python": "logic.workflows.staged._plain_ends",
+      "lean": [
+        "AutoSE.Tools.Slips.plainEnds"
       ],
       "status": "mirrored+diff-tested"
     },
@@ -16097,6 +16154,13 @@
       "python": "logic.workflows.staged._retry_pause",
       "lean": [
         "AutoSE.Pipeline.Runner.retryPause"
+      ],
+      "status": "mirrored+diff-tested"
+    },
+    {
+      "python": "logic.workflows.staged._skip",
+      "lean": [
+        "AutoSE.Tools.Slips.dropBreaks"
       ],
       "status": "mirrored+diff-tested"
     },
