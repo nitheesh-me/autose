@@ -604,6 +604,32 @@ def test_a_reload_keeps_the_start_up_record_of_keys_from_elsewhere(
     assert bridge._config.key_elsewhere_for == "test-settings"
 
 
+@pytest.mark.parametrize(
+    "line", ["", "  api_key: sk-test-000-legacy-new\n"], ids=["removed", "edited"]
+)
+def test_a_reload_takes_the_legacy_key_as_the_file_now_has_it(
+    tmp_path, world, monkeypatch, line
+):
+    """#49: after a reload, a removed stored key falls back to the legacy key the
+    file holds now, not to one deleted or replaced since start-up."""
+    monkeypatch.delenv("AUTOSE_API_KEY", raising=False)
+    CredentialStore().save("ollama-cloud", _KEY)
+    path = tmp_path / "c.yaml"
+    head = "inference:\n  provider: ollama-cloud\n  model: gpt-oss:120b\n"
+    path.write_text(head + "  api_key: sk-test-000-legacy-old\n")
+    bridge = SessionBridge(
+        load_config(path, workspace_root=tmp_path), default_tier="spark", config_path=path
+    )
+    path.write_text(head + line)
+    bridge.reload()
+
+    bridge.delete_key("ollama-cloud")
+
+    assert bridge._setup.inference.api_key == (
+        "sk-test-000-legacy-new" if line else ""
+    )
+
+
 def test_an_unattended_session_starts_on_a_key_edited_by_hand(tmp_path, world):
     bridge = _on_a_cloud_default(tmp_path)
     CredentialStore().save("ollama-cloud", _ROTATED)
