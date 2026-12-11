@@ -50,15 +50,19 @@ def evalFn (fn : String) (j : Json) : Except String Json := do
     return toJson (effectiveLimit (← optNat j "limit") (← optNat j "asked"))
   | "slips_keep_ledger" =>
     return toJson (keepLedger (← strs j "allowed") (← strs j "reqs") (← strs j "changed"))
-  | "slips_recorded" => return toJson (recorded (← j.getObjValAs? String "result"))
+  | "slips_recorded" =>
+    return toJson (recorded (← j.getObjValAs? String "result")
+      (← j.getObjValAs? (Option String) "before") (← j.getObjValAs? (Option String) "after"))
   | "slips_decodes" =>
     return toJson (decodes (← json1 (← j.getObjValAs? String "prefix"))
       (← j.getObjValAs? String "tail").toList)
-  | "slips_located" => return toJson (located (← json1 (← j.getObjValAs? String "prefix")))
+  | "slips_located" =>
+    return toJson (located (← json1 (← j.getObjValAs? String "prefix"))
+      (← j.getObjValAs? String "tail").toList)
   | "slips_bare_status" => return toJson (bareStatus (← strs j "allowed"))
   | "slips_asks_no_changes" => return toJson (asksNoChanges (← strs j "words"))
   | "slips_named" =>
-    let text ← j.getObjValAs? (Array (Nat × Bool)) "text"
+    let text ← j.getObjValAs? (Array (Nat × String)) "text"
     return toJson (named text.toList)
   | "slips_tool_typed" =>
     return toJson (toolTyped (← strs j "words") (← j.getObjValAs? Nat "code"))
@@ -78,7 +82,7 @@ def evalFn (fn : String) (j : Json) : Except String Json := do
   | "slips_facts" =>
     return Json.mkObj [
       ("tool_names", toJson toolNames), ("harmless_devices", toJson harmlessDevices),
-      ("reads_only", toJson readsOnlyStages), ("lookalike_spaces", toJson lookalikeSpaces),
+      ("reads_only", toJson readsOnlyStages),
       ("writing_programs", toJson writingPrograms), ("writing_git", toJson writingGit),
       ("redirects", toJson redirects), ("command_breaks", toJson commandBreaks),
       ("still_working", toJson stillWorking), ("quiet_note", toJson quietNote),
@@ -86,12 +90,14 @@ def evalFn (fn : String) (j : Json) : Except String Json := do
       ("description_end", toJson runCommandDescriptionEnd),
       ("wait_default", toJson waitDefault), ("wait_max", toJson waitMax),
       ("max_patient", toJson maxPatient), ("max_stalled", toJson maxStalled),
-      ("max_timeout", toJson maxTimeout), ("max_named", toJson maxNamed),
+      ("max_timeout", toJson maxTimeout),
       ("removed_function_warning", toJson removedFunctionWarning),
       ("design_prompt_not_a_file", toJson designPromptNotAFile),
       ("negations", toJson negations), ("verb_stems", toJson verbStems),
       ("determiners", toJson determiners), ("objects", toJson objects),
-      ("narrowers", toJson narrowers)]
+      ("make_verbs", toJson makeVerbs), ("change_nouns", toJson changeNouns),
+      ("goes_on", toJson goesOn),
+      ("leads_in", toJson leadsIn), ("narrowers", toJson narrowers), ("not_ends", toJson notEnds), ("made", toJson made), ("modals", toJson modals), ("kinds", toJson kinds), ("then_end", toJson thenEnd)]
   | _ => throw s!"unknown fn {fn}"
 
 end AutoSE.Tools.SlipsJson

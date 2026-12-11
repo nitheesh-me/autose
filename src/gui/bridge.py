@@ -72,9 +72,14 @@ from logic.common.processes import (
     stop_managers,
 )
 from logic.common.workspace import Workspace
-from logic.config import AutoSEConfig, load_config, save_workspace_context_limit
+from logic.config import (
+    AutoSEConfig,
+    key_from_elsewhere,
+    load_config,
+    save_workspace_context_limit,
+)
 from logic.connections import list_connections
-from logic.credentials import CredentialStore, ProviderKey
+from logic.credentials import CredentialStore, ProviderKey, validate_api_key
 from logic.diagnostics import diagnose
 from logic.errors import AutoSEError, ConfigurationError, WorkspaceEscapeError
 from logic.inference.catalog import ModelInfo
@@ -481,9 +486,18 @@ class _Live:
             # The card shows the running stage's output, not the last one's.
             self.narration = ""
         if len(self.timeline) >= _TIMELINE_LIMIT:
-            # Keep the head — `workflow_started` names the stages — and drop
-            # the oldest of the rest.
-            del self.timeline[1]
+            # Keep the head and `workflow_started`, which names the stages and
+            # comes third when the tier was classified first (#32); drop the
+            # oldest of the rest.
+            oldest = next(
+                (
+                    index
+                    for index in range(1, len(self.timeline))
+                    if self.timeline[index].get("event") != "workflow_started"
+                ),
+                1,
+            )
+            del self.timeline[oldest]
         self.timeline.append(payload)
 
     @property
@@ -744,11 +758,21 @@ class SessionBridge:
             self._require_nothing_running("connect to another server")
             current = self._config.inference
         typed = (api_key or "").strip()
+        if typed:
+            # A typed key the store would refuse is refused before the probe,
+            # so the server is never sent it (DR-036, #157).
+            try:
+                validate_api_key(typed)
+            except ConfigurationError as exc:
+                raise BridgeError(str(exc)) from exc
         key = typed
         if not key and current.provider == "openai-compatible" and _same_address(
             current.base_url, url
         ):
-            key = self._credentials.resolve("openai-compatible") or current.api_key
+            try:
+                key = self._credentials.usable("openai-compatible") or current.api_key
+            except ConfigurationError as exc:
+                raise BridgeError(str(exc)) from exc
         runtime = probe_runtime(get_provider("openai-compatible"), base_url=url, api_key=key)
         if not runtime.reachable:
             error = runtime.error or ""
@@ -1298,6 +1322,10 @@ class SessionBridge:
                     "to wait in the session's queue",
                     status=409,
                 )
+            # Cleared here, before Stop can be accepted for this turn, not by
+            # the worker's `stream` after it: a Stop in between would be
+            # shown as stopping, then wiped (#96).
+            live.session.clear_stop()
             live.running = True
             live.notice = ""
             live.unattended = unattended
@@ -1346,7 +1374,10 @@ class SessionBridge:
             live = self._target(session_id)
             if not live.running:
                 raise BridgeError("nothing is running in this session", status=409)
-        live.session.request_stop("you stopped this run from the dashboard")
+            # Under the lock `submit` clears the stop under, so this stop
+            # reaches the turn that was running when it was checked: never the
+            # next queued turn, started (and cleared) in between (#96).
+            live.session.request_stop("you stopped this run from the dashboard")
         # A call parked on an approval would otherwise hold the turn until the
         # approval timeout: the user has said stop, which is an answer.
         self._deny_pending(live, "the user stopped this run before the call was made")
@@ -1757,11 +1788,19 @@ class SessionBridge:
                 inference = live.session.inference
                 urls.setdefault(inference.provider, inference.base_url)
             keys = {configured.provider: configured.api_key}
+            # AUTOSE_API_KEY is labelled as such only on the provider it was
+            # applied to when the configuration was loaded (#158).
+            from_environment = (
+                self._config.key_from_environment
+                and configured.provider.lower() == self._config.key_elsewhere_for
+            )
+            sources = {configured.provider: "environment" if from_environment else "config"}
             default = self._default_payload()
         connections = list_connections(
             credentials=self._credentials,
             base_urls=urls,
             configured_keys=keys,
+            configured_sources=sources,
             timeout=configured.discovery_timeout,
         )
         return {
@@ -1792,7 +1831,14 @@ class SessionBridge:
             raise BridgeError(f"no key is stored for {name}", status=404)
         with self._lock:
             if self._config.inference.api_key == removed:
-                self._adopt_key(name, self._credentials.resolve(name))
+                # What the default falls back to, as a holder would (DR-058).
+                try:
+                    fallback = self._credentials.usable(name)
+                except ConfigurationError:
+                    # A variable no header can carry is no fallback (#156):
+                    # the next turn is refused for want of a key instead.
+                    fallback = ""
+                self._adopt_key(name, fallback or key_from_elsewhere(self._config, name))
             self._pick_up_keys()
         self._broadcast_state()
         return self.providers()
@@ -1908,13 +1954,29 @@ class SessionBridge:
             # The default changed some other way (set as the default, the
             # configuration reloaded): follow it from here.
             self._default_key = ProviderKey(
-                self._credentials, default.provider, default.api_key
+                self._credentials,
+                default.provider,
+                default.api_key,
+                elsewhere=key_from_elsewhere(self._config, default.provider),
             )
-        elif follower.check():
-            self._adopt_key(follower.provider, follower.key)
+        else:
+            try:
+                if follower.check():
+                    self._adopt_key(follower.provider, follower.key)
+            except ConfigurationError:
+                # The key was replaced with one no header can carry (#156). A
+                # new session must not start on the replaced key (DR-058), so
+                # the default has none until the file is fixed, and its turn
+                # is refused for want of a key.
+                self._adopt_key(follower.provider, "")
         for live in self._open.values():
             if not live.running:
-                live.session.refresh_api_key()
+                try:
+                    live.session.refresh_api_key()
+                except ConfigurationError:
+                    # Refused again by that session's own next turn, never
+                    # by a turn on a session that does not use the key.
+                    pass
 
     def _retry_if_idle(self) -> None:
         """With nothing open (a hosted default that had no key, say), try again."""
@@ -2010,9 +2072,16 @@ class SessionBridge:
     def request_tier(
         self, tier: str, *, session_id: str | None = None
     ) -> dict[str, Any]:
-        """Use the tier the person picked, up or down (DR-049)."""
+        """Use the tier the person picked, up or down (DR-049).
+
+        Refused while this session's run works (DR-031, #31): the worker
+        reads and ratchets the tier as the turn starts, so a change from
+        here would land at a moment nobody chose. Switching to Auto is a
+        tier change too.
+        """
         with self._lock:
             live = self._target(session_id)
+            self._require_idle(live)
             if tier == "auto":
                 live.session.auto_classify = True
                 return self._broadcast_state()
@@ -2372,7 +2441,8 @@ class SessionBridge:
         ended_cleanly = False
         stream = None
         try:
-            stream = session.stream(prompt, tier=tier)
+            # `submit` cleared the stop before the turn could be stopped.
+            stream = session.stream(prompt, tier=tier, stop_armed=True)
             for chunk in stream:
                 with self._lock:
                     live.answer.append(chunk)
@@ -2699,6 +2769,18 @@ def _apply_overrides(fresh: AutoSEConfig, previous: AutoSEConfig) -> AutoSEConfi
     """
     if fresh.workspace_root is None and previous.workspace_root is not None:
         fresh = replace(fresh, workspace_root=previous.workspace_root)
+    # Which provider a removed stored key may fall back for was decided when
+    # AutoSE started (DR-058); a reload does not move it to another provider.
+    # The legacy key itself is the file's as it is now, never a stale copy.
+    fresh = replace(
+        fresh,
+        key_elsewhere_for=previous.key_elsewhere_for,
+        legacy_api_key=(
+            fresh.legacy_api_key
+            if fresh.key_elsewhere_for == previous.key_elsewhere_for
+            else ""
+        ),
+    )
     if not previous.auto_approve:
         return fresh
     return replace(

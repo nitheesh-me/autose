@@ -33,8 +33,29 @@ def feedbackJson : Feedback → Json
   | .unmetIds ids said => Json.mkObj [("unmet_ids", toJson ids), ("said", toJson said)]
   | .rejected => "rejected"
   | .noVerdictLine => "no_verdict_line"
+  | .recheck ids reason => Json.mkObj [("recheck_ids", toJson ids), ("reason", toJson reason)]
+
+def verdictJson (v : Verdict) : Json :=
+  Json.mkObj [("passed", toJson v.passed), ("target", toJson (stageName v.target)),
+    ("feedback", feedbackJson v.feedback), ("unmet", toJson v.unmet),
+    ("overridden", toJson v.overridden), ("unchecked_only", toJson v.uncheckedOnly),
+    ("reason", toJson v.reason)]
 
 def getStr (j : Json) (k : String) : Except String String := j.getObjValAs? String k
+
+/-- A session record's `version` as `from_dict` meets it: `float` says the JSON number had a
+fraction part in Python (`1.0`), which a JSON reader may write back without one. -/
+def sessJVal (j : Json) : Except String Session.Store.JVal := do
+  let isFloat := (j.getObjValAs? Bool "float").toOption.getD false
+  match j.getObjVal? "v" with
+  | .error _ => pure .missing
+  | .ok Json.null => pure .null
+  | .ok (Json.bool b) => pure (.bool b)
+  | .ok (Json.str s) => pure (.str s)
+  | .ok (Json.num n) =>
+    let t : Int := n.mantissa.tdiv (10 ^ n.exponent : Nat)
+    pure (if isFloat || n.exponent ≠ 0 then .float t else .int n.mantissa)
+  | .ok _ => throw "unsupported version value"
 def getStrs (j : Json) (k : String) : Except String (List String) :=
   (j.getObjValAs? (Array String) k).map Array.toList
 
@@ -68,14 +89,34 @@ def sessContentJson : Session.Journal.Content → Json
   | none => Json.null
   | some b => toJson b
 
+/-- A fingerprint: `null` unknown, `"absent"`, or the content it is the fingerprint of. -/
+def sessPrintJson : Session.Journal.Print → Json
+  | none => Json.null
+  | some none => Json.str "absent"
+  | some (some b) => toJson b
+
+def sessPrint (v : Json) : Except String Session.Journal.Print :=
+  match v with
+  | Json.null => pure none
+  | Json.str "absent" => pure (some none)
+  | _ => do pure (some (some (← fromJson? (α := Array Nat) v).toList))
+
 def sessChangeJson (c : Session.Journal.FileChange) : Json :=
   Json.arr #[toJson c.path, sessContentJson c.before, sessContentJson c.after,
-    toJson c.restorable, toJson c.reason, toJson c.editedOutside]
+    toJson c.restorable, toJson c.reason, toJson c.editedOutside,
+    sessPrintJson c.beforePrint, sessPrintJson c.afterPrint, toJson c.kind]
 
 def sessChange (c : Json) : Except String Session.Journal.FileChange := do
   pure { path := ← (sessAt (α := String) c 0), before := ← sessContent (← c.getArrVal? 1),
          after := ← sessContent (← c.getArrVal? 2), restorable := ← (sessAt (α := Bool) c 3),
          reason := ← (sessAt (α := String) c 4), editedOutside := ← (sessAt (α := Bool) c 5) }
+
+/-- `"absent"`, `"present"`, or anything else for not known. -/
+def sPrint (v : Json) : Session.Store.SPrint :=
+  match v with
+  | Json.str "absent" => .absent
+  | Json.str "present" => .present
+  | _ => .unknown
 
 def sessFS (v : Json) : Except String Session.Journal.FS := do
   let o ← v.getObj?
@@ -130,7 +171,7 @@ def eval (j : Json) : Except String Json := do
     let cur ← getStr j "current"
     let cur := match rawTier cur with | .known t => some t | .junk => none
     return toJson (tierName (ratchet cur (rawTier (← getStr j "proposed"))))
-  | "derive_verdict" =>
+  | "derive_verdict" | "recheck" =>
     let ledger ← j.getObjValAs? (Array Json) "ledger"
     let rs ← ledger.toList.mapM fun r => do
       let st ← getStr r "status"
@@ -142,9 +183,22 @@ def eval (j : Json) : Except String Json := do
     let av ← (← getStrs j "available").mapM fun s =>
       match stage? s with | some st => pure st | none => throw s!"unknown stage {s}"
     let v := deriveVerdict line rs av
-    return Json.mkObj [("passed", toJson v.passed), ("target", toJson (stageName v.target)),
-      ("feedback", feedbackJson v.feedback), ("unmet", toJson v.unmet),
-      ("overridden", toJson v.overridden), ("unchecked_only", toJson v.uncheckedOnly)]
+    -- `recheck`: `_recheck` applied to the verdict `derive_verdict` returns.
+    return verdictJson (if (← getStr j "fn") == "recheck" then Staged.recheck v else v)
+  | "staged_run" =>
+    -- craft with Validate (`run Staged.craft`): one oracle step per stage, a failing pass
+    -- sending the work back to Execute.
+    let budget := (j.getObjValAs? Nat "budget").toOption
+    let obs ← j.getObjValAs? (Array Json) "obs"
+    let os ← obs.toList.mapM fun o => do
+      return ({ duration := ← o.getObjValAs? Nat "duration",
+                judged := ⟨← o.getObjValAs? Bool "passed", .execute, false⟩ } : Staged.Obs)
+    let r := Staged.run Staged.craft { budget := budget } os {}
+    let outcome := match r.1 with
+      | .completed => "completed" | .cancelled => "cancelled"
+      | .attemptsExhausted => "attempts_exhausted"
+      | .timeBudgetExhausted => "time_budget_exhausted" | .outOfOracle => "out"
+    return Json.mkObj [("outcome", toJson outcome), ("stages", toJson r.2.route.length)]
   | "pattern_from" =>
     return match Allowance.patternFrom (← getStrs j "words") with
       | some p => toJson p
@@ -185,6 +239,9 @@ def eval (j : Json) : Except String Json := do
   | "agentloop_effort_field" => AgentLoop.Json.effortField j
   | "agentloop_record_attempts" => AgentLoop.Json.recordAttempts j
   | "agentloop_session_record" => AgentLoop.Json.sessionRecord j
+  | "agentloop_promote" => AgentLoop.Json.promoteTurns j
+  | "agentloop_session_record_interrupted" => AgentLoop.Json.sessionRecordInterrupted j
+  | "agentloop_promote_interrupted" => AgentLoop.Json.promoteInterruptedJ j
   | "agentloop_put" => AgentLoop.Json.put j
   | "agentloop_commands_body" => AgentLoop.Json.commandsBody j
   | "agentloop_split_prompt" => AgentLoop.Json.splitPrompt j
@@ -199,6 +256,7 @@ def eval (j : Json) : Except String Json := do
   | "tools_rotate" => Tools.Diff.eval "tools_rotate" j
   | "tools_is_error_result" => Tools.Diff.eval "tools_is_error_result" j
   | "tools_failed_writes" => Tools.Diff.eval "tools_failed_writes" j
+  | "tools_counts_as_change" => Tools.Diff.eval "tools_counts_as_change" j
   | "tools_child_env" => Tools.Diff.eval "tools_child_env" j
   | "tools_git_env" => Tools.Diff.eval "tools_git_env" j
   | "tools_git_request" => Tools.Diff.eval "tools_git_request" j
@@ -240,6 +298,7 @@ def eval (j : Json) : Except String Json := do
   | "dashboard_render_prompt" => Dashboard.Json.evalFn "dashboard_render_prompt" j
   | "dashboard_bg_form" => Dashboard.Json.evalFn "dashboard_bg_form" j
   | "dashboard_record" => Dashboard.Json.evalFn "dashboard_record" j
+  | "dashboard_unreadable_saves" => Dashboard.Json.evalFn "dashboard_unreadable_saves" j
   | "dashboard_replay" => Dashboard.Json.evalFn "dashboard_replay" j
   | "dashboard_output" => Dashboard.Json.evalFn "dashboard_output" j
   | "dashboard_preview" => Dashboard.Json.evalFn "dashboard_preview" j
@@ -278,6 +337,10 @@ def eval (j : Json) : Except String Json := do
   | "providers_return_to_recorded" => Providers.SessionJson.evalFn "providers_return_to_recorded" j
   | "providers_key_check" => Providers.SessionJson.evalFn "providers_key_check" j
   | "providers_connection" => Providers.SessionJson.evalFn "providers_connection" j
+  | "providers_key_from_elsewhere" =>
+    Providers.SessionJson.evalFn "providers_key_from_elsewhere" j
+  | "providers_startup_elsewhere" =>
+    Providers.SessionJson.evalFn "providers_startup_elsewhere" j
   | "providers_turn_gate" => Providers.SessionJson.evalFn "providers_turn_gate" j
   | "providers_status" => Providers.SessionJson.evalFn "providers_status" j
   | "providers_tables" => Providers.SessionJson.evalFn "providers_tables" j
@@ -368,6 +431,8 @@ def eval (j : Json) : Except String Json := do
   | "nfr_findall_old" =>
     let r := NFR.Backtrack.findall NFR.PathTokens.oldPattern (← getStr j "text").toList
     return Json.mkObj [("tokens", toJson (r.val.map String.ofList)), ("steps", toJson r.cost)]
+  | "pipeline_failure_reason" => Pipeline.JsonIO.evalFn "pipeline_failure_reason" j
+  | "pipeline_retry_pause" => Pipeline.JsonIO.evalFn "pipeline_retry_pause" j
   | "pipeline_named_section" => Pipeline.JsonIO.evalFn "pipeline_named_section" j
   | "pipeline_run_changes" => Pipeline.JsonIO.evalFn "pipeline_run_changes" j
   | "pipeline_finished" => Pipeline.JsonIO.evalFn "pipeline_finished" j
@@ -380,8 +445,11 @@ def eval (j : Json) : Except String Json := do
     let steps ← j.getObjValAs? (Array Json) "steps"
     let mut jr : Session.Journal.Journal := { maxFiles := ← j.getObjValAs? Nat "max_files" }
     for st in steps do
-      jr := Session.Journal.record jr (← (sessAt (α := String) st 0)) (← sessContent (← st.getArrVal? 1))
-        (← sessContent (← st.getArrVal? 2)) (← (sessAt (α := Bool) st 3))
+      let bp ← match st.getArrVal? 4 with | .ok v => sessPrint v | .error _ => pure none
+      let ap ← match st.getArrVal? 5 with | .ok v => sessPrint v | .error _ => pure none
+      jr := Session.Journal.recordP jr (← (sessAt (α := String) st 0))
+        (← sessContent (← st.getArrVal? 1)) (← sessContent (← st.getArrVal? 2))
+        (← (sessAt (α := Bool) st 3)) bp ap
     return Json.mkObj [("changes", Json.arr (jr.changes.toArray.map sessChangeJson)),
       ("overflowed", toJson jr.overflowed)]
   | "session_revert" =>
@@ -424,6 +492,7 @@ def eval (j : Json) : Except String Json := do
           ("changes", toJson (u.record.changes.map (·.path))),
           ("undone", toJson (u.record.undone.map (·.path)))]
   | "session_safe_id" => return toJson (Session.Store.safeId (← getStr j "s"))
+  | "session_abort_note" => return toJson (Outcome.abortNote ((j.getObjValAs? Bool "kept").toOption.getD false))
   | "session_bound_changes" =>
     let cs ← (← j.getObjValAs? (Array Json) "changes").toList.mapM fun (c : Json) => do
       pure ({ path := ← (sessAt (α := String) c 0), size := ← (sessAt (α := Nat) c 1),
@@ -440,7 +509,9 @@ def eval (j : Json) : Except String Json := do
       let sc := fun (c : Json) => do
         pure ({ path := ← (sessAt (α := String) c 0), size := ← (sessAt (α := Nat) c 1),
                 restorable := ← (sessAt (α := Bool) c 2), reason := ← (sessAt (α := String) c 3),
-                hasBefore := ← (sessAt (α := Bool) c 4), hasAfter := ← (sessAt (α := Bool) c 5) } :
+                hasBefore := ← (sessAt (α := Bool) c 4), hasAfter := ← (sessAt (α := Bool) c 5),
+                beforePrint := sPrint ((c.getArrVal? 6).toOption.getD Json.null),
+                afterPrint := sPrint ((c.getArrVal? 7).toOption.getD Json.null) } :
               Session.Store.SChange)
       let ch ← (← t.getObjValAs? (Array Json) "changes").toList.mapM sc
       let un ← (← t.getObjValAs? (Array Json) "undone").toList.mapM sc
@@ -490,14 +561,15 @@ def eval (j : Json) : Except String Json := do
     let k := (List.range n).foldl Session.Steps.Kept.append (Session.Steps.Kept.new (← j.getObjValAs? Nat "cap"))
     return Json.mkObj [("items", toJson k.items), ("dropped", toJson k.dropped)]
   | "session_version_refused" =>
-    let v : Session.Store.JVal ← match j.getObjVal? "v" with
-      | .error _ => pure .missing
-      | .ok Json.null => pure .null
-      | .ok (Json.str s) => pure (.str s)
-      | .ok (Json.num n) => pure (if n.exponent = 0 then .int n.mantissa
-          else .float (n.mantissa.tdiv (10 ^ n.exponent : Nat)))
-      | .ok _ => throw "unsupported version value"
-    return toJson (Session.Store.refusal v "x").isSome
+    return toJson (Session.Store.refusal (← sessJVal j) "x").isSome
+  | "session_int" =>
+    return toJson (Session.Store.pyInt (← sessJVal j))
+  | "session_list" =>
+    let files ← (← j.getObjValAs? (Array (Array String)) "files").toList.mapM fun a =>
+      pure ({ name := a[0]!, id := a[1]! } : Session.Store.SFile)
+    let refs ← getStrs j "refs"
+    return Json.mkObj [("listed", toJson (Session.Store.listed files)),
+      ("loaded", toJson (refs.map (Session.Store.loadFile files)))]
   | "session_mem_restore" =>
     let ex ← (← j.getObjValAs? (Array (Array String)) "exchanges").toList.mapM fun a =>
       pure (a[0]!, a[1]!)

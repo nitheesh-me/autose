@@ -28,30 +28,129 @@ def pyStrip (s : List Nat) : List Nat :=
 
 def maxKeyLength : Nat := 4096
 
-/-- `some` the stripped key, or `none` where Python raises `ConfigurationError`. -/
+/-- `some` the stripped key, or `none` where Python raises `ConfigurationError`: any character
+that is a space (`str.isspace()`) or a control character (category `Cc`) refuses it, and so
+does any character above U+00FF, which a Latin-1 header cannot carry (#156). -/
 @[py_mirror "logic.credentials.validate_api_key"]
 def validateApiKey (key : List Nat) : Option (List Nat) :=
   let v := pyStrip key
   if v.isEmpty then none
   else if v.length > maxKeyLength then none
-  else if v.any (fun c => c < 0x21 || c == 0x7F) then none
+  else if v.any (fun c => pyIsSpace c || isControl c) then none
+  else if v.any (fun c => decide (c > 0xFF)) then none
   else some v
 
 /-- What DR-036 says an accepted key is. -/
 def wellFormedKey (v : List Nat) : Prop :=
   v ≠ [] ∧ v.length ≤ maxKeyLength ∧ ∀ c ∈ v, pyIsSpace c = false ∧ isControl c = false
 
-/-- A no-break space (U+00A0) or a NEL (U+0085, both whitespace and a C1 control) inside a key
-is accepted: the check only looks at ASCII (`ord < 0x21` or DEL). -/
-@[dr_refutes "DR-036.c2" 46]
-theorem nonascii_space_key_accepted :
-    validateApiKey [97, 0xA0, 98] = some [97, 0xA0, 98] ∧ pyIsSpace 0xA0 = true ∧
-    validateApiKey [97, 0x85, 98] = some [97, 0x85, 98] ∧ isControl 0x85 = true ∧
+/-- Every key `validate_api_key` accepts is one DR-036 allows: non-empty, at most 4,096
+characters, and free of every Unicode space and control character (#46). -/
+@[dr_claim "DR-036.c2"]
+theorem validated_key_is_well_formed (key v : List Nat) (h : validateApiKey key = some v) :
+    wellFormedKey v := by
+  unfold validateApiKey at h
+  simp only at h
+  split at h
+  · cases h
+  · rename_i hne
+    split at h
+    · cases h
+    · rename_i hlen
+      split at h
+      · cases h
+      · rename_i hany
+        split at h
+        · cases h
+        cases h
+        refine ⟨fun e => hne (by simp [e]), by omega, fun c hc => ?_⟩
+        have hc' : (pyIsSpace c || isControl c) = false := by
+          cases hh : (pyIsSpace c || isControl c)
+          · rfl
+          · exact absurd (List.any_eq_true.mpr ⟨c, hc, hh⟩) hany
+        simpa using hc'
+
+/-- The same inputs as the refutation below, now refused. -/
+example : validateApiKey [97, 0xA0, 98] = none ∧ validateApiKey [97, 0x85, 98] = none ∧
+    validateApiKey [97, 0x3000, 98] = none := by decide +kernel
+
+/-- `validate_api_key` before #46: only ASCII (`ord < 0x21` or DEL) was refused. -/
+def validateApiKeyBefore (key : List Nat) : Option (List Nat) :=
+  let v := pyStrip key
+  if v.isEmpty then none
+  else if v.length > maxKeyLength then none
+  else if v.any (fun c => c < 0x21 || c == 0x7F) then none
+  else some v
+
+/-- Before #46: a no-break space (U+00A0) or a NEL (U+0085, both whitespace and a C1 control)
+inside a key was accepted. Kept as the record of the finding; no longer tagged. -/
+theorem nonascii_space_key_accepted_before :
+    validateApiKeyBefore [97, 0xA0, 98] = some [97, 0xA0, 98] ∧ pyIsSpace 0xA0 = true ∧
+    validateApiKeyBefore [97, 0x85, 98] = some [97, 0x85, 98] ∧ isControl 0x85 = true ∧
     ¬ wellFormedKey [97, 0xA0, 98] := by
   refine ⟨by decide +kernel, by decide, by decide +kernel, by decide, ?_⟩
   intro ⟨_, _, h⟩
   have := (h 0xA0 (by simp)).1
   simp [pyIsSpace] at this
+
+/-- What `http.client` can send as the key's part of `Authorization: Bearer <key>`: `putheader`
+encodes the value as Latin-1, so every code point must be at most U+00FF. -/
+def headerEncodable (v : List Nat) : Bool := v.all (· ≤ 0xFF)
+
+/-- `validate_api_key`'s docstring: "Return *key* stripped, or refuse a value that cannot be a
+header." Every key it accepts can be sent: each code point is at most U+00FF, so
+`http.client` can encode `Authorization: Bearer <key>` (#156). -/
+@[dr_claim "CODE.key-header"]
+theorem validated_key_is_header_encodable (key v : List Nat) (h : validateApiKey key = some v) :
+    headerEncodable v = true := by
+  unfold validateApiKey at h
+  simp only at h
+  split at h
+  · cases h
+  · split at h
+    · cases h
+    · split at h
+      · cases h
+      · split at h
+        · cases h
+        · rename_i hhigh
+          cases h
+          unfold headerEncodable
+          rw [List.all_eq_true]
+          intro c hc
+          have : decide (c > 0xFF) = false := by
+            cases hh : decide (c > 0xFF)
+            · rfl
+            · exact absurd (List.any_eq_true.mpr ⟨c, hc, hh⟩) hhigh
+          simpa using this
+
+/-- The same inputs as the finding below, now refused. -/
+example : validateApiKey [97, 0x200B, 98] = none ∧ validateApiKey [97, 0x442, 98] = none ∧
+    validateApiKey [97, 0x2060, 98] = none := by decide +kernel
+
+/-- `validate_api_key` before #156 (after #46): spaces and control characters only. -/
+def validateApiKeyBeforeHeader (key : List Nat) : Option (List Nat) :=
+  let v := pyStrip key
+  if v.isEmpty then none
+  else if v.length > maxKeyLength then none
+  else if v.any (fun c => pyIsSpace c || isControl c) then none
+  else some v
+
+/-- Before #156: a zero-width space (U+200B, category `Cf`) or a Cyrillic letter (U+0442) is
+neither whitespace nor a control character, so the key was accepted, and every request with it
+raised `UnicodeEncodeError` while the header was encoded. DR-036.c2 does not rule either out: the
+key is well formed by the DR's own words. Kept as the record of the finding; no longer tagged. -/
+theorem key_that_cannot_be_a_header_accepted_before :
+    validateApiKeyBeforeHeader [97, 0x200B, 98] = some [97, 0x200B, 98] ∧
+    headerEncodable [97, 0x200B, 98] = false ∧
+    validateApiKeyBeforeHeader [97, 0x442, 98] = some [97, 0x442, 98] ∧
+    headerEncodable [97, 0x442, 98] = false ∧
+    wellFormedKey [97, 0x200B, 98] := by
+  refine ⟨by decide +kernel, by decide, by decide +kernel, by decide,
+    by simp, by simp [maxKeyLength], ?_⟩
+  intro c hc
+  simp only [List.mem_cons, List.not_mem_nil, or_false] at hc
+  rcases hc with rfl | rfl | rfl <;> decide
 
 /-! ## `mask_key` (DR-036.c3) -/
 
@@ -136,14 +235,16 @@ theorem requires_key_only_cloud :
 
 /-! ## Where a start-up key comes from (DR-036.c5) -/
 
-/-- `_with_stored_key ∘ _apply_environment`, for the key: `AUTOSE_API_KEY` wins whenever the
-variable is *set* (`in os.environ`), even to the empty string; otherwise the resolved key, else
-the config file's legacy `inference.api_key`. -/
+/-- `_with_stored_key ∘ _apply_environment`, for the key. `autose` is `AUTOSE_API_KEY` after
+`.strip()` (`none` when unset): it wins when it holds a key; an empty or blank one supplies
+none. Otherwise the resolved key, else the config file's legacy `inference.api_key`. -/
 @[py_mirror "logic.config._with_stored_key" "logic.config._apply_environment"]
 def startupKey (autose : Option String) (fileKey stored envKey : String) : String :=
   match autose with
-  | some v => v
-  | none => let r := resolve stored envKey; if r ≠ "" then r else fileKey
+  | some v => if v ≠ "" then v else fallback
+  | none => fallback
+where
+  fallback := let r := resolve stored envKey; if r ≠ "" then r else fileKey
 
 /-- DR-036's order: the first of these that supplies a key. -/
 def drOrder (autose : Option String) (fileKey stored envKey : String) : String :=
@@ -151,21 +252,36 @@ def drOrder (autose : Option String) (fileKey stored envKey : String) : String :
   | some k => k
   | none => ""
 
-/-- An empty `AUTOSE_API_KEY=` in the shell hides a stored key: the key comes from nowhere. -/
-@[dr_refutes "DR-036.c5" 47]
-theorem empty_autose_key_hides_stored :
-    startupKey (some "") "" "S" "" = "" ∧ drOrder (some "") "" "S" "" = "S" := by decide
-
-/-- …and with the variable unset, or set to a key, the order is DR-036's. -/
-theorem startup_key_order (autose : Option String) (fileKey stored envKey : String)
-    (h : autose ≠ some "") : startupKey autose fileKey stored envKey = drOrder autose fileKey stored envKey := by
+/-- The start-up key is the first of DR-036's sources that supplies one, whatever the variable
+holds, an empty `AUTOSE_API_KEY=` included (#47). -/
+@[dr_claim "DR-036.c5"]
+theorem startup_key_follows_dr_order (autose : Option String) (fileKey stored envKey : String) :
+    startupKey autose fileKey stored envKey = drOrder autose fileKey stored envKey := by
   cases autose with
   | none =>
     by_cases hs : stored = "" <;> by_cases he : envKey = "" <;> by_cases hf : fileKey = "" <;>
-      simp_all [startupKey, drOrder, resolve, List.find?]
+      simp_all [startupKey, startupKey.fallback, drOrder, resolve, List.find?]
   | some v =>
-    have : v ≠ "" := fun e => h (e ▸ rfl)
-    simp [startupKey, drOrder, List.find?, this]
+    by_cases hv : v = ""
+    · subst hv
+      by_cases hs : stored = "" <;> by_cases he : envKey = "" <;> by_cases hf : fileKey = "" <;>
+        simp_all [startupKey, startupKey.fallback, drOrder, resolve, List.find?]
+    · simp [startupKey, drOrder, List.find?, hv]
+
+/-- The same input as the refutation below: the stored key is used. -/
+example : startupKey (some "") "" "S" "" = "S" := by decide
+
+/-- `_with_stored_key ∘ _apply_environment` before #47: `AUTOSE_API_KEY` won whenever the
+variable was *set* (`in os.environ`), even to the empty string. -/
+def startupKeyBefore (autose : Option String) (fileKey stored envKey : String) : String :=
+  match autose with
+  | some v => v
+  | none => let r := resolve stored envKey; if r ≠ "" then r else fileKey
+
+/-- Before #47: an empty `AUTOSE_API_KEY=` in the shell hid a stored key. Kept as the record of
+the finding; no longer tagged. -/
+theorem empty_autose_key_hides_stored_before :
+    startupKeyBefore (some "") "" "S" "" = "" ∧ drOrder (some "") "" "S" "" = "S" := by decide
 
 /-! ## Configuration naming a provider gets its address (DR-036.c15) -/
 
@@ -262,10 +378,18 @@ result is used whenever it exists and parses to the expected document. -/
 def commentsKept (lineEditSucceeded parsesToExpected : Bool) : Bool :=
   lineEditSucceeded && parsesToExpected
 
-/-- DR-036 says the round trip is `safe_load`/`safe_dump` and comments are lost; since DR-059 a
-file the line editor can change keeps them. -/
-@[dr_refutes "DR-036.c14" 60]
-theorem comments_are_kept : commentsKept true true = true := by decide
+/-- Before #60: DR-036 said the round trip is `safe_load`/`safe_dump` and comments are lost; since
+DR-059 a file the line editor can change keeps them. Kept as the record of the finding. -/
+theorem comments_are_kept_before : commentsKept true true = true := by decide
+
+/-- DR-036 (amended, #60): the keys are edited in place and comments are kept; a file the line
+editor cannot vouch for (its edit fails, or does not parse to the expected document) is
+rewritten whole, and then its comments are lost. -/
+@[dr_claim "DR-036.c14"]
+theorem comments_kept_unless_rewritten :
+    commentsKept true true = true ∧ ∀ a b, commentsKept a b = true ↔ (a = true ∧ b = true) := by
+  refine ⟨rfl, fun a b => ?_⟩
+  cases a <;> cases b <;> simp [commentsKept]
 
 /-- `user_config_dir() / "config.yaml"` as path components: Windows `%APPDATA%/AutoSE` (or
 `~/AppData/Roaming/AutoSE`), else `$XDG_CONFIG_HOME/autose` (or `~/.config/autose`). -/

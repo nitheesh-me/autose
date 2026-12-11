@@ -31,7 +31,9 @@ Three properties are load-bearing:
 * **Bounded, and honest when it hits a bound.** A file too large to snapshot,
   or one past the number of files a turn keeps, is recorded as changed but
   explicitly *not* restorable, rather than being silently held in memory or
-  silently forgotten.
+  silently forgotten. It keeps the size and SHA-256 of each side instead of
+  the content, so it still knows whether the file existed (its kind) and
+  whether a later write put it back where it started (#101, #50).
 """
 
 from __future__ import annotations
@@ -39,7 +41,7 @@ from __future__ import annotations
 import difflib
 import hashlib
 from collections.abc import Callable, Iterator
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
@@ -59,6 +61,9 @@ __all__ = [
     "NO_LONGER_INSIDE",
     "NO_LONGER_READABLE",
     "never_restorable",
+    "ABSENT",
+    "fingerprint",
+    "file_fingerprint",
 ]
 
 #: Largest file either side of a change that is held in memory for undo. A
@@ -96,6 +101,57 @@ CHANGED_DURING_RUN = (
 NO_LONGER_INSIDE = "it is no longer inside the workspace"
 NO_LONGER_READABLE = "it can no longer be read"
 
+#: The fingerprint of a side where the file did not exist.
+ABSENT = "absent"
+
+
+def fingerprint(content: bytes | None) -> str:
+    """What a change keeps of one side when it does not keep the content.
+
+    The size and the SHA-256 of *content*, or :data:`ABSENT` for a file that
+    did not exist. Enough to tell an edit from a creation and a file put back
+    from one that was not, while holding none of the bytes (#101, #50, #39).
+    """
+    if content is None:
+        return ABSENT
+    return f"{len(content)}:{hashlib.sha256(content).hexdigest()}"
+
+
+def file_fingerprint(target: Path) -> str:
+    """:func:`fingerprint` of the file at *target*, read in pieces, whatever its size.
+
+    ``""`` when it cannot be told: not a regular file, or unreadable.
+    """
+    try:
+        if not target.exists():
+            return ABSENT
+        if not target.is_file():
+            return ""
+        digest = hashlib.sha256()
+        size = 0
+        with target.open("rb") as handle:
+            for block in iter(lambda: handle.read(1 << 20), b""):
+                digest.update(block)
+                size += len(block)
+        return f"{size}:{digest.hexdigest()}"
+    except OSError:
+        return ""
+
+
+def _existed(content: bytes | None, print_: str) -> bool:
+    return content is not None or print_ not in ("", ABSENT)
+
+
+def _side_print(content: bytes | None, print_: str, held: bool) -> str:
+    """A side's fingerprint: from its content when held, else the one kept.
+
+    A side with no content and no fingerprint was absent when it was held,
+    and is unknown (``""``) when it was not.
+    """
+    if content is not None:
+        return fingerprint(content)
+    return print_ or (ABSENT if held else "")
+
 
 @dataclass(frozen=True)
 class FileChange:
@@ -117,14 +173,44 @@ class FileChange:
     #: two of the run's writes to it. Both halves are still held, so it still
     #: diffs, but undo skips it: ``before`` predates that edit (DR-024).
     edited_outside: bool = False
+    #: For a change that is not restorable, each side's :func:`fingerprint`,
+    #: kept when its content is not: so it still knows its kind and whether
+    #: the file was put back (#101, #50, #39). ``""`` when not known, as for
+    #: a change read from a session file written before they were kept, whose
+    #: kind then comes from the halves alone. Empty on a restorable change,
+    #: whose halves say it all.
+    before_print: str = ""
+    after_print: str = ""
 
     @property
     def kind(self) -> str:
-        if self.before is None:
+        if not _existed(self.before, self.before_print):
             return "created"
-        if self.after is None:
+        if not _existed(self.after, self.after_print):
             return "deleted"
         return "modified"
+
+    @property
+    def original(self) -> str:
+        """The fingerprint of the file before the change, or ``""`` if unknown."""
+        return _side_print(self.before, self.before_print, self.restorable)
+
+    @property
+    def result(self) -> str:
+        """The fingerprint of the file after the change, or ``""`` if unknown."""
+        return _side_print(self.after, self.after_print, self.restorable)
+
+    def without_content(self, reason: str) -> FileChange:
+        """This change with its content dropped: unrestorable, its kind kept (DR-026, #101)."""
+        return replace(
+            self,
+            before=None,
+            after=None,
+            restorable=False,
+            reason=self.reason or reason,
+            before_print=self.original,
+            after_print=self.result,
+        )
 
     @property
     def is_text(self) -> bool:
@@ -224,11 +310,6 @@ class ChangeJournal:
         #: Files past the cap: each is held as an unrestorable change with no
         #: content, and counted here.
         self.overflowed: int = 0
-        #: For a file past the cap whose first write was snapshotted on both
-        #: sides, a digest of what it said before the turn, so a write that
-        #: puts it back leaves no change, as within the cap. A digest, not the
-        #: bytes, so past the cap no file content is held.
-        self._past_cap_origin: dict[str, bytes] = {}
 
     @classmethod
     def from_changes(
@@ -285,7 +366,6 @@ class ChangeJournal:
     def clear(self) -> None:
         self._changes.clear()
         self.overflowed = 0
-        self._past_cap_origin.clear()
 
     # -- recording -------------------------------------------------------
 
@@ -302,17 +382,19 @@ class ChangeJournal:
         def wrapped(path: str = "", *args: Any, **kwargs: Any) -> str:
             if not path:
                 return handler(path, *args, **kwargs)
-            before, before_ok = self._snapshot(path)
+            before, before_ok, before_print = self._snapshot(path)
             result = handler(path, *args, **kwargs)
             if isinstance(result, str) and result.startswith(_ERROR_PREFIX):
                 return result
-            after, after_ok = self._snapshot(path)
+            after, after_ok, after_print = self._snapshot(path)
             self.record(
                 path,
                 before=before,
                 after=after,
                 tool=tool,
                 restorable=before_ok and after_ok,
+                before_print=before_print,
+                after_print=after_print,
             )
             return result
 
@@ -326,16 +408,25 @@ class ChangeJournal:
         after: bytes | None,
         tool: str = "",
         restorable: bool = True,
+        before_print: str = "",
+        after_print: str = "",
     ) -> None:
-        """Note one file's before/after, coalescing with anything already held."""
+        """Note one file's before/after, coalescing with anything already held.
+
+        *before_print* and *after_print* are each side's :func:`fingerprint`
+        for a side whose content was not held; a side's content, when given,
+        decides its fingerprint, and a side with neither is unknown.
+        """
         display = self._display(path)
         if display is None:
             return
+        held_before = _side_print(before, before_print, restorable)
+        held_after = _side_print(after, after_print, restorable)
         existing = self._changes.get(display)
         if existing is None:
-            if before == after and restorable:
-                # A call that changed nothing is not a change. Recorded only
-                # when the snapshot failed, where equality proves nothing.
+            if held_before and held_before == held_after:
+                # A call that changed nothing is not a change, whether or not
+                # its content was held: the fingerprints say so (#50).
                 return
             # The cap counts the changes within it: those past it hold no
             # content, so they do not take a place.
@@ -345,15 +436,17 @@ class ChangeJournal:
                 # left the file alone instead of calling itself complete
                 # (DR-024).
                 self.overflowed += 1
-                if restorable:
-                    self._past_cap_origin[display] = _digest(before)
                 self._changes[display] = FileChange(
                     path=display,
                     tool=tool,
                     restorable=False,
                     reason=self._past_file_cap_reason(),
+                    before_print=held_before,
+                    after_print=held_after,
                 )
                 return
+            # A change that is not restorable keeps each side's fingerprint;
+            # a restorable one's halves say it all.
             self._changes[display] = FileChange(
                 path=display,
                 before=before,
@@ -361,28 +454,33 @@ class ChangeJournal:
                 tool=tool,
                 restorable=restorable,
                 reason="" if restorable else self._too_large_reason(),
+                before_print="" if restorable else held_before,
+                after_print="" if restorable else held_after,
             )
             return
 
-        if not existing.restorable and existing.reason == self._past_file_cap_reason():
-            # A file past the cap holds no content, whatever it is written to
-            # next; it stays reported and unrestorable, unless this write put
-            # it back to what it said before the turn.
-            origin = self._past_cap_origin.get(display)
-            if restorable and origin is not None and origin == _digest(after):
-                del self._changes[display]
-                del self._past_cap_origin[display]
+        past_file_cap = self._past_file_cap(existing)
+        origin = existing.original
+        if origin and origin == held_after:
+            # Edited back to exactly where it started: no net change remains,
+            # whether or not the content was held, since the fingerprints of
+            # both sides are (DR-024, #50).
+            del self._changes[display]
+            if past_file_cap:
                 self.overflowed -= 1
+            return
+
+        if past_file_cap:
+            # A file past the cap holds no content, whatever it is written to
+            # next; it stays reported and unrestorable, and only learns what
+            # the file now is, for its kind.
+            self._changes[display] = replace(existing, after_print=held_after)
             return
 
         # Coalesce: keep the *original* before, take the newest after, and let
         # one unrestorable snapshot poison the pair — a change whose halves
         # are not both held cannot be undone.
         combined_restorable = existing.restorable and restorable
-        if existing.before == after and combined_restorable:
-            # Edited back to exactly where it started: no net change remains.
-            del self._changes[display]
-            return
         # The file should still say what this journal last recorded. If it
         # does not, something else wrote it in between — the user, a command,
         # a formatter — and undoing to the original would erase that write.
@@ -397,6 +495,8 @@ class ChangeJournal:
             restorable=combined_restorable,
             reason="" if combined_restorable else self._too_large_reason(),
             edited_outside=edited_outside,
+            before_print="" if combined_restorable else origin,
+            after_print="" if combined_restorable else held_after,
         )
 
     # -- undo ---------------------------------------------------------------
@@ -464,13 +564,21 @@ class ChangeJournal:
         except WorkspaceEscapeError:
             return None
 
-    def _snapshot(self, path: str) -> tuple[bytes | None, bool]:
-        """Read *path* for the journal. Returns ``(content, held)``."""
+    def _snapshot(self, path: str) -> tuple[bytes | None, bool, str]:
+        """Read *path* for the journal. Returns ``(content, held, fingerprint)``.
+
+        The fingerprint is there even when the content is not held because the
+        file is past the snapshot cap (#101, #50); ``""`` when the file cannot
+        be read at all.
+        """
         try:
             target = self._workspace.resolve(path)
         except WorkspaceEscapeError:
-            return (None, False)
-        return self._read(target)
+            return (None, False, "")
+        content, held = self._read(target)
+        if held:
+            return (content, True, fingerprint(content))
+        return (None, False, file_fingerprint(target))
 
     def _read(self, target: Path) -> tuple[bytes | None, bool]:
         try:
@@ -483,6 +591,9 @@ class ChangeJournal:
             return (target.read_bytes(), True)
         except OSError:
             return (None, False)
+
+    def _past_file_cap(self, change: FileChange) -> bool:
+        return not change.restorable and change.reason == self._past_file_cap_reason()
 
     def _past_file_cap_reason(self) -> str:
         limit = self._max_tracked_files
@@ -499,15 +610,18 @@ def track_changes(
     *,
     tools: tuple[str, ...] = ("write_file", "edit_file"),
     on_change: Callable[[str], None] | None = None,
+    on_accept: Callable[[str], None] | None = None,
 ) -> None:
     """Journal every accepted write an agent makes.
 
     Instruments the agent's *own* cloned registry (DR-008), so the wrapper
     dies with the agent and no restoration step is needed. A ``None`` journal
     is a no-op, which is what lets a caller with nothing to record use the
-    same code path.
+    same code path. *on_change* is told the path of each accepted write that
+    changed what the file holds; one that wrote back the same bytes is not a
+    change (#77), and *on_accept* is told of it instead.
     """
-    if journal is None and on_change is None:
+    if journal is None and on_change is None and on_accept is None:
         return
 
     for name in tools:
@@ -518,15 +632,23 @@ def track_changes(
             recorded = (
                 journal.observe(handler, tool=tool) if journal is not None else handler
             )
-            if on_change is None:
+            if on_change is None and on_accept is None:
                 return recorded
 
             def notifying(path: str = "", *args: Any, **kwargs: Any) -> str:
+                before = _file_digest(agent, path)
                 result = recorded(path, *args, **kwargs)
                 if path and isinstance(result, str) and not result.startswith(
                     _ERROR_PREFIX
                 ):
-                    on_change(path)
+                    # A write that left the file as it was changed nothing,
+                    # so it does not count as a change (DR-085, #77). When
+                    # either read failed, equality proves nothing.
+                    if before is None or before != _file_digest(agent, path):
+                        if on_change is not None:
+                            on_change(path)
+                    elif on_accept is not None:
+                        on_accept(path)
                 return result
 
             return notifying
@@ -535,6 +657,26 @@ def track_changes(
 
 
 # -- helpers ------------------------------------------------------------------
+
+
+def _file_digest(agent: Any, path: str) -> bytes | None:
+    """A fingerprint of what *path* holds in the agent's workspace.
+
+    ``None`` when it cannot be told: no path, no workspace, a path outside it,
+    a file past the journal's snapshot cap, or a read that failed.
+    """
+    workspace = getattr(agent, "workspace", None)
+    if not path or workspace is None:
+        return None
+    try:
+        target = workspace.resolve(path)
+        if not target.exists():
+            return _digest(None)
+        if not target.is_file() or target.stat().st_size > DEFAULT_MAX_SNAPSHOT_BYTES:
+            return None
+        return _digest(target.read_bytes())
+    except Exception:  # noqa: BLE001 - unreadable means "cannot tell"
+        return None
 
 
 def _digest(content: bytes | None) -> bytes:

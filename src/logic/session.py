@@ -43,10 +43,15 @@ from .common.memory import SessionMemory
 from .common.processes import BY_RUN, ProcessManager
 from .common.trace import RunTrace, TraceRecorder
 from .common.workspace import Workspace
-from .config import AutoSEConfig
-from .connections import provider_settings
+from .config import AutoSEConfig, key_from_elsewhere
+from .connections import missing_key_message, provider_settings
 from .credentials import CredentialStore, ProviderKey, mask_key
-from .errors import AutoSEError, ConfigurationError, InferenceError
+from .errors import (
+    AutoSEError,
+    ConfigurationError,
+    InferenceError,
+    MalformedToolCallError,
+)
 from .inference.base import ChatModel
 from .inference.catalog import LoadedWindow, LoadedWindowReader, ModelInfo
 from .inference.context_advice import (
@@ -73,7 +78,7 @@ from .persistence import (
     TurnRecord,
     new_session_id,
 )
-from .prompt_overrides import PromptOverrides
+from .prompt_overrides import PromptOverrides, format_prompt, resolve_prompt
 from .saved_allowances import AllowanceFile
 from .tiers import SPARK, TIER_SPECS, normalise_tier, ratchet
 from .tuning import Tuning
@@ -426,7 +431,13 @@ def failure_message(exc: BaseException) -> str:
 
     AutoSE's own errors are written for the user; anything else is a bug, where
     the type name (``KeyError: 'stage'``) is often the only useful clue.
+
+    A reply the runtime could not use is the exception: its message is what
+    the model is told, advice for the model, so its words for the person are
+    shown when it has them (#123).
     """
+    if isinstance(exc, MalformedToolCallError) and exc.reason.strip():
+        return f"The model's reply was stopped: {exc.reason.strip()}."
     return str(exc) if isinstance(exc, AutoSEError) else f"{type(exc).__name__}: {exc}"
 
 
@@ -460,13 +471,21 @@ class Session:
         session_id: str = "",
         credentials: CredentialStore | None = None,
         configured_window: int | None = None,
+        key_elsewhere: str = "",
     ) -> None:
         self._inference = inference.require_model()
         #: Where a key for a provider switched to mid-session comes from (DR-036).
         self._credentials = credentials or CredentialStore()
+        #: The start-up provider's key from outside the credentials file
+        #: (``AUTOSE_API_KEY``), what a removed key falls back to (DR-058).
+        #: Never logged or displayed.
+        self._key_elsewhere = key_elsewhere
         #: The key in use, followed as the credentials file changes (DR-058).
         self._key = ProviderKey(
-            self._credentials, self._inference.provider, self._inference.api_key
+            self._credentials,
+            self._inference.provider,
+            self._inference.api_key,
+            elsewhere=key_elsewhere,
         )
         self._workspace = workspace
         # DR-055: every event of a turn also reaches the turn's trace, so what
@@ -597,6 +616,7 @@ class Session:
             session_id=resume.id if resume is not None else "",
             credentials=credentials,
             configured_window=_configured_window(setup),
+            key_elsewhere=key_from_elsewhere(setup.config, setup.inference.provider),
         )
         if resume is not None:
             session.restore(resume)
@@ -633,6 +653,17 @@ class Session:
     @property
     def stop_requested(self) -> bool:
         return self._cancel.requested
+
+    def clear_stop(self) -> None:
+        """Clear the stop token now, for a turn about to start (DR-030).
+
+        For an Adapter that installs a stop handler around the turn: it
+        clears first, then installs the handler, then starts the turn with
+        ``stop_armed=True``. A stop asked between the handler going in and the
+        turn starting then stands, where ``stream``'s own clear would wipe it
+        after the handler had already said it was stopping (#96).
+        """
+        self._cancel.clear()
 
     def request_stop(self, reason: str = "") -> bool:
         """Ask the running turn to stop at its next safe point (DR-030).
@@ -977,7 +1008,16 @@ class Session:
         )
         self._inference = inference
         self._model_info = info
-        self._key = ProviderKey(self._credentials, inference.provider, inference.api_key)
+        self._key = ProviderKey(
+            self._credentials,
+            inference.provider,
+            inference.api_key,
+            # Back on the start-up provider, a removed key still falls back
+            # to the one from elsewhere (DR-058).
+            elsewhere=self._key_elsewhere
+            if inference.provider.lower() == self._configured_provider.lower()
+            else "",
+        )
         self._window_matched = False
         self._rebuild_model()
         self._emit(
@@ -1469,25 +1509,34 @@ class Session:
 
     # -- running ------------------------------------------------------------
 
-    def run(self, prompt: str, *, tier: str | None = None) -> Turn:
+    def run(
+        self, prompt: str, *, tier: str | None = None, stop_armed: bool = False
+    ) -> Turn:
         """Run one prompt to completion."""
-        stream = self.stream(prompt, tier=tier)
+        stream = self.stream(prompt, tier=tier, stop_armed=stop_armed)
         for _ in stream:
             pass
         assert stream.turn is not None
         return stream.turn
 
-    def stream(self, prompt: str, *, tier: str | None = None) -> TurnStream:
+    def stream(
+        self, prompt: str, *, tier: str | None = None, stop_armed: bool = False
+    ) -> TurnStream:
         """Run one prompt, yielding answer text as it is produced.
 
         With no explicit *tier*, the prompt is classified and the result fed
         through the session ratchet — so a classification lower than the tier
         the session has already reached is ignored (DR-003).
+
+        *stop_armed* says the Adapter already cleared the stop token for this
+        turn (`clear_stop`) and has since installed its stop handler: a stop
+        asked since then is this turn's, and stands.
         """
         # DR-030: a stop asked for while the session was idle — a stray
         # ctrl-c, a Stop clicked as the last turn finished — must not cancel
         # the turn the user is asking for now.
-        self._cancel.clear()
+        if not stop_armed:
+            self._cancel.clear()
         # DR-058: a key rotated since the last turn — even by hand, in the
         # credentials file — is used from this one on, never mid-request.
         self.refresh_api_key()
@@ -1720,30 +1769,59 @@ class Session:
         into carrying an abandoned line of reasoning into an unrelated next
         prompt.
         """
-        self._turns.append(turn)
-        if turn.succeeded:
-            self._memory.record(turn.prompt, turn.answer)
         self._usage = Usage(
             prompt_tokens=self._usage.prompt_tokens + turn.usage.prompt_tokens,
             completion_tokens=self._usage.completion_tokens
             + turn.usage.completion_tokens,
         )
-        # After every turn, so an interrupted session loses at most the turn
-        # that was still running (DR-026).
-        self.persist()
+        failures = self._memory.compression_failures
+        # Nothing between the append and the `finally`, so a turn in the
+        # history is always saved (#129).
+        self._turns.append(turn)
+        try:
+            if turn.succeeded:
+                self._memory.record(turn.prompt, turn.answer)
+        finally:
+            # Also when a second ctrl-c ends the history summary request
+            # (#129): `_absorb` counts that as a failed summary, so the drop
+            # is reported, and the turn, already in `self._turns`, is saved.
+            lost = self._memory.compression_failures - failures
+            if lost:
+                # DR-004 (#27): a summary that fails drops the oldest exchange
+                # rather than retrying, and the drop is reported, not silent.
+                error = _one_line(self._memory.last_compression_error, 200)
+                self._emit(
+                    "history_dropped",
+                    f"Could not summarise older history ({error}); dropped "
+                    f"{lost} exchange{'s' if lost != 1 else ''} from this "
+                    "session's memory.",
+                    exchanges=lost,
+                    error=error,
+                )
+            # After every turn, so an interrupted session loses at most the
+            # turn that was still running (DR-026).
+            self.persist()
 
     def _compress_history(self, existing_summary: str, exchange: str) -> str:
         """Roll an overflowing exchange into the session summary (DR-004).
 
         A failure here is not retried: :class:`SessionMemory` drops the oldest
         exchange and records that it did, rather than looping on a summariser
-        that is not working.
+        that is not working, and :meth:`_record` emits ``history_dropped``.
+
+        A reply with no text (a reasoning model that spent the whole budget
+        thinking) is a failure too: taken as the summary, it would erase the
+        summary already held along with the exchange, and say nothing.
         """
         history = "\n\n".join(part for part in (existing_summary, exchange) if part)
+        # Named, so a `prompts:` entry can replace it like any other (DR-021, #44).
+        template = resolve_prompt("session_summary", _SUMMARY_PROMPT, self._prompt_overrides)
         result = self._model.complete(
-            [{"role": "user", "content": _SUMMARY_PROMPT.format(history=history)}],
+            [{"role": "user", "content": format_prompt(template, history=history)}],
             max_output_tokens=_SUMMARY_MAX_TOKENS,
         )
+        if not (result.content or "").strip():
+            raise InferenceError("the model returned an empty summary")
         return result.content
 
     def _emit(self, event_type: str, message: str = "", **data) -> None:
@@ -1766,6 +1844,20 @@ class TurnStream:
 
 
 # -- helpers ------------------------------------------------------------------
+
+
+def _one_line(text: str, limit: int) -> str:
+    """*text* on one line, cut at a word to at most *limit* characters.
+
+    A provider's error can be a whole response body over several lines; the
+    message it goes into is one warning line (#27).
+    """
+    text = " ".join(text.split())
+    if len(text) <= limit:
+        return text
+    cut = text[: limit - 1]
+    space = cut.rfind(" ")
+    return (cut[:space] if space > limit // 2 else cut).rstrip() + "…"
 
 
 def _enumerate(settings: InferenceSettings) -> DetectedRuntime | None:
@@ -1836,11 +1928,8 @@ def _missing_key_warning(settings: InferenceSettings) -> str:
     registered = available_providers().get((settings.provider or "").strip().lower())
     if registered is None or not registered.requires_api_key or settings.api_key:
         return ""
-    return (
-        f"{registered.name} needs an API key. Add one in the dashboard's settings"
-        + (f", or set {registered.api_key_env}" if registered.api_key_env else "")
-        + "."
-    )
+    # The same text a switch gives (`provider_settings`), DR-058.
+    return missing_key_message(registered)
 
 
 def _unusable_reason(

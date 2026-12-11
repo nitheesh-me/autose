@@ -123,7 +123,7 @@ structure RS where
 Execute, whether an accepted write happened. -/
 structure ObsR where
   obs : Obs := {}
-  planAttempts : List AttemptObs := [⟨false, .output ⟨0, some ["R1"], true⟩ none⟩]
+  planAttempts : List AttemptObs := [⟨false, .output ⟨0, some ["R1"], true, 0⟩ none⟩]
   writes : Bool := false
   deriving Repr
 
@@ -151,6 +151,8 @@ def runR (stages : List Stage) (b : Bounds) (gate : Bool) :
       | .outOfOracle => (.outOfOracle, s)
       | .adopted m _ =>
         let s := { s with mem := m }
+        -- `_check_time` as soon as the stage returns, before the review (#4).
+        if !b.lateOnly && overBudget b s.elapsed then (.timeBudgetExhausted, s) else
         if gate then
           match revs with
           | [] => (.outOfOracle, s)
@@ -167,6 +169,8 @@ def runR (stages : List Stage) (b : Bounds) (gate : Bool) :
               (.cancelled, { s with stoppedAtReview := true, saysNothingChanged := !(s.filesChanged || s.executed) })
             | .outOfOracle => (.outOfOracle, s)
         else runR stages b gate os revs { s with index := s.index + 1 }
+    -- `_check_time` as soon as the stage returns (#4).
+    else if !b.lateOnly && overBudget b s.elapsed then (.timeBudgetExhausted, s)
     else if stage == .validate then
       if o.obs.judged.passed then (.completed, s) else
       let lb := s.loopbacks + 1
@@ -188,16 +192,17 @@ theorem review_after_plan (st : List Stage) (b : Bounds) (o : ObsR) (os : List O
     (r : ReviewOut) (rs : List ReviewOut) (s : RS) (m : Mem) (via : Bool)
     (hi : s.index < st.length) (hp : st[s.index]! = .plan) (hb : overBudget b s.elapsed = false)
     (hc : s.cancel = false) (hs : o.obs.stopRequested = false)
+    (hb' : overBudget b (s.elapsed + o.obs.duration) = false)
     (ha : runStage none false s.mem 1 o.planAttempts = .adopted m via) :
     ∃ s', (runR st b true (o :: os) (r :: rs) s = runR st b true os rs s' ∨
            (runR st b true (o :: os) (r :: rs) s).2 = s') ∧
       s'.log = s.log ++ [.stage .plan s.feedback, .review] := by
   have hi' : ¬ st.length ≤ s.index := Nat.not_le.mpr hi
   cases r with
-  | approved m' => exact ⟨_, Or.inl (by simp [runR, hi', hb, hc, hs, hp, ha]; rfl), by simp⟩
-  | revised fb => exact ⟨_, Or.inl (by simp [runR, hi', hb, hc, hs, hp, ha]; rfl), by simp⟩
-  | stopped => exact ⟨_, Or.inr (by simp [runR, hi', hb, hc, hs, hp, ha]; rfl), by simp⟩
-  | outOfOracle => exact ⟨_, Or.inr (by simp [runR, hi', hb, hc, hs, hp, ha]; rfl), by simp⟩
+  | approved m' => exact ⟨_, Or.inl (by simp [runR, hi', hb, hb', hc, hs, hp, ha]; rfl), by simp⟩
+  | revised fb => exact ⟨_, Or.inl (by simp [runR, hi', hb, hb', hc, hs, hp, ha]; rfl), by simp⟩
+  | stopped => exact ⟨_, Or.inr (by simp [runR, hi', hb, hb', hc, hs, hp, ha]; rfl), by simp⟩
+  | outOfOracle => exact ⟨_, Or.inr (by simp [runR, hi', hb, hb', hc, hs, hp, ha]; rfl), by simp⟩
 
 /-- DR-045: "revise" runs Plan again (the index stays on Plan) with the reviewer's words as the
 next stage's feedback, and the old ledger dropped. -/
@@ -206,6 +211,7 @@ theorem revise_replans (st : List Stage) (b : Bounds) (o : ObsR) (os : List ObsR
     (fb : String) (rs : List ReviewOut) (s : RS) (m : Mem) (via : Bool)
     (hi : s.index < st.length) (hp : st[s.index]! = .plan) (hb : overBudget b s.elapsed = false)
     (hc : s.cancel = false) (hs : o.obs.stopRequested = false)
+    (hb' : overBudget b (s.elapsed + o.obs.duration) = false)
     (ha : runStage none false s.mem 1 o.planAttempts = .adopted m via) :
     ∃ s', runR st b true (o :: os) (.revised fb :: rs) s = runR st b true os rs s' ∧
       s'.index = s.index ∧ s'.feedback = fb ∧ s'.mem.reqs = [] := by
@@ -213,7 +219,7 @@ theorem revise_replans (st : List Stage) (b : Bounds) (o : ObsR) (os : List ObsR
   refine ⟨⟨s.index, s.loopbacks, s.rechecked, s.elapsed + o.obs.duration, false,
     { m with reqs := [] }, fb, s.filesChanged || (Stage.plan == Stage.execute && o.writes),
     s.executed || Stage.plan == Stage.execute, s.stoppedAtReview, s.saysNothingChanged, s.log ++ [.stage .plan s.feedback, .review]⟩, ?_, rfl, rfl, rfl⟩
-  simp [runR, hi', hb, hc, hs, hp, ha]
+  simp [runR, hi', hb, hb', hc, hs, hp, ha]
 
 /-- DR-045: with no gate, the review oracle is never consulted: nothing waits, and the run is
 the same whatever a reviewer would have said. -/
@@ -251,11 +257,12 @@ theorem replan_reviewed (st : List Stage) (b : Bounds) (o : ObsR) (os : List Obs
     (_hre : s.loopbacks > 0)
     (hi : s.index < st.length) (hp : st[s.index]! = .plan) (hb : overBudget b s.elapsed = false)
     (hc : s.cancel = false) (hs : o.obs.stopRequested = false)
+    (hb' : overBudget b (s.elapsed + o.obs.duration) = false)
     (ha : runStage none false s.mem 1 o.planAttempts = .adopted m via) :
     ∃ s', (runR st b true (o :: os) (r :: rs) s = runR st b true os rs s' ∨
            (runR st b true (o :: os) (r :: rs) s).2 = s') ∧
       s'.log = s.log ++ [.stage .plan s.feedback, .review] :=
-  review_after_plan st b o os r rs s m via hi hp hb hc hs ha
+  review_after_plan st b o os r rs s m via hi hp hb hc hs hb' ha
 
 def craftR : List Stage := [.plan, .execute, .validate]
 def okPlan : ObsR := {}
@@ -270,6 +277,7 @@ theorem stop_at_review_tells_what_changed (st : List Stage) (b : Bounds) (o : Ob
     (os : List ObsR) (rs : List ReviewOut) (s : RS) (m : Mem) (via : Bool)
     (hi : s.index < st.length) (hp : st[s.index]! = .plan) (hb : overBudget b s.elapsed = false)
     (hc : s.cancel = false) (hs : o.obs.stopRequested = false)
+    (hb' : overBudget b (s.elapsed + o.obs.duration) = false)
     (ha : runStage none false s.mem 1 o.planAttempts = .adopted m via) :
     let r := runR st b true (o :: os) (.stopped :: rs) s
     r.1 = .cancelled ∧ r.2.stoppedAtReview = true ∧ r.2.filesChanged = s.filesChanged ∧
@@ -278,7 +286,7 @@ theorem stop_at_review_tells_what_changed (st : List Stage) (b : Bounds) (o : Ob
         r.2.filesChanged = false ∧ r.2.saysNothingChanged = true) := by
   have hi' : ¬ st.length ≤ s.index := Nat.not_le.mpr hi
   have hpe : (Stage.plan == Stage.execute) = false := by decide
-  refine ⟨?_, ?_, ?_, ?_, ?_⟩ <;> simp [runR, hi', hb, hc, hs, hp, ha, hpe]
+  refine ⟨?_, ?_, ?_, ?_, ?_⟩ <;> simp [runR, hi', hb, hb', hc, hs, hp, ha, hpe]
   intro hinv hex
   cases hf : s.filesChanged
   · exact ⟨rfl, hex⟩
@@ -309,43 +317,49 @@ theorem stop_message_names_changes (st : List Stage) (b : Bounds) (gate : Bool)
     by_cases h4 : (o.obs.stopRequested && o.obs.agentNoticedStop) = true
     · simp [runR, h1, h2, h3, h4, hs]
     simp only [Bool.not_eq_true] at h2 h3 h4
+    by_cases h5 : b.lateOnly = false ∧ overBudget b (s.elapsed + o.obs.duration) = true
+    · cases hst : st[s.index]! with
+      | plan =>
+        cases hrun : runStage none false s.mem 1 o.planAttempts <;>
+          simp [runR, h1, h2, h3, h4, hst, hrun, h5, hs]
+      | _ => simp [runR, h1, h2, h3, h4, hst, h5, hs]
     cases hst : st[s.index]! with
     | plan =>
       cases hrun : runStage none false s.mem 1 o.planAttempts with
-      | failed => simp [runR, h1, h2, h3, h4, hst, hrun, hs]
-      | cancelled => simp [runR, h1, h2, h3, h4, hst, hrun, hs]
-      | outOfOracle => simp [runR, h1, h2, h3, h4, hst, hrun, hs]
+      | failed => simp [runR, h1, h2, h3, h4, h5, hst, hrun, hs]
+      | cancelled => simp [runR, h1, h2, h3, h4, h5, hst, hrun, hs]
+      | outOfOracle => simp [runR, h1, h2, h3, h4, h5, hst, hrun, hs]
       | adopted m via =>
         cases gate with
         | false =>
-          simp [runR, h1, h2, h3, h4, hst, hrun]
+          simp [runR, h1, h2, h3, h4, h5, hst, hrun]
           exact ih _ _ (by simp [hs])
         | true =>
           cases revs with
-          | nil => simp [runR, h1, h2, h3, h4, hst, hrun, hs]
+          | nil => simp [runR, h1, h2, h3, h4, h5, hst, hrun, hs]
           | cons rv rs =>
             cases rv with
             | approved m' =>
-              simp [runR, h1, h2, h3, h4, hst, hrun]
+              simp [runR, h1, h2, h3, h4, h5, hst, hrun]
               exact ih _ _ (by simp [hs])
             | revised fb =>
-              simp [runR, h1, h2, h3, h4, hst, hrun]
+              simp [runR, h1, h2, h3, h4, h5, hst, hrun]
               exact ih _ _ (by simp [hs])
-            | stopped => simp [runR, h1, h2, h3, h4, hst, hrun]
-            | outOfOracle => simp [runR, h1, h2, h3, h4, hst, hrun, hs]
+            | stopped => simp [runR, h1, h2, h3, h4, h5, hst, hrun]
+            | outOfOracle => simp [runR, h1, h2, h3, h4, h5, hst, hrun, hs]
     | validate =>
       by_cases hj : o.obs.judged.passed = true
-      · simp [runR, h1, h2, h3, h4, hst, hj, hs]
+      · simp [runR, h1, h2, h3, h4, h5, hst, hj, hs]
       by_cases hcap : capReached b (s.loopbacks + 1) = true
-      · simp [runR, h1, h2, h3, h4, hst, hj, hcap, hs]
+      · simp [runR, h1, h2, h3, h4, h5, hst, hj, hcap, hs]
       simp at hj hcap
-      simp [runR, h1, h2, h3, h4, hst, hj, hcap]
+      simp [runR, h1, h2, h3, h4, h5, hst, hj, hcap]
       exact ih _ _ (by simp [hs])
     | execute =>
-      simp [runR, h1, h2, h3, h4, hst]
+      simp [runR, h1, h2, h3, h4, h5, hst]
       exact ih _ _ (by simp [hs])
     | design =>
-      simp [runR, h1, h2, h3, h4, hst]
+      simp [runR, h1, h2, h3, h4, h5, hst]
       exact ih _ _ (by simp [hs])
 
 /-- Only Execute changes files (`write_file` and `edit_file` are Execute's tools): in any run
@@ -373,44 +387,50 @@ theorem files_changed_only_after_execute (st : List Stage) (b : Bounds) (gate : 
       · exact Or.inl (hinv h)
       · exact Or.inr h
     simp only [Bool.not_eq_true] at h2 h3 h4
+    by_cases h5 : b.lateOnly = false ∧ overBudget b (s.elapsed + o.obs.duration) = true
+    · cases hst : st[s.index]! with
+      | plan =>
+        cases hrun : runStage none false s.mem 1 o.planAttempts <;>
+          (simp [runR, h1, h2, h3, h4, hst, hrun, h5] <;> simp_all)
+      | _ => (simp [runR, h1, h2, h3, h4, hst, h5] <;> simp_all)
     have hpe : (Stage.plan == Stage.execute) = false := by decide
     cases hst : st[s.index]! with
     | plan =>
       cases hrun : runStage none false s.mem 1 o.planAttempts with
-      | failed => simpa [runR, h1, h2, h3, h4, hst, hrun, hpe] using hinv
-      | cancelled => simpa [runR, h1, h2, h3, h4, hst, hrun, hpe] using hinv
-      | outOfOracle => simpa [runR, h1, h2, h3, h4, hst, hrun, hpe] using hinv
+      | failed => simpa [runR, h1, h2, h3, h4, h5, hst, hrun, hpe] using hinv
+      | cancelled => simpa [runR, h1, h2, h3, h4, h5, hst, hrun, hpe] using hinv
+      | outOfOracle => simpa [runR, h1, h2, h3, h4, h5, hst, hrun, hpe] using hinv
       | adopted m via =>
         cases gate with
         | false =>
-          simp [runR, h1, h2, h3, h4, hst, hrun, hpe]
+          simp [runR, h1, h2, h3, h4, h5, hst, hrun, hpe]
           exact ih _ _ (by simpa using hinv)
         | true =>
           cases revs with
-          | nil => simpa [runR, h1, h2, h3, h4, hst, hrun, hpe] using hinv
+          | nil => simpa [runR, h1, h2, h3, h4, h5, hst, hrun, hpe] using hinv
           | cons rv rs =>
             cases rv with
             | approved m' =>
-              simp [runR, h1, h2, h3, h4, hst, hrun, hpe]
+              simp [runR, h1, h2, h3, h4, h5, hst, hrun, hpe]
               exact ih _ _ (by simpa using hinv)
             | revised fb =>
-              simp [runR, h1, h2, h3, h4, hst, hrun, hpe]
+              simp [runR, h1, h2, h3, h4, h5, hst, hrun, hpe]
               exact ih _ _ (by simpa using hinv)
-            | stopped => simpa [runR, h1, h2, h3, h4, hst, hrun, hpe] using hinv
-            | outOfOracle => simpa [runR, h1, h2, h3, h4, hst, hrun, hpe] using hinv
+            | stopped => simpa [runR, h1, h2, h3, h4, h5, hst, hrun, hpe] using hinv
+            | outOfOracle => simpa [runR, h1, h2, h3, h4, h5, hst, hrun, hpe] using hinv
     | validate =>
       by_cases hj : o.obs.judged.passed = true
-      · simpa [runR, h1, h2, h3, h4, hst, hj] using hinv
+      · simpa [runR, h1, h2, h3, h4, h5, hst, hj] using hinv
       by_cases hcap : capReached b (s.loopbacks + 1) = true
-      · simpa [runR, h1, h2, h3, h4, hst, hj, hcap] using hinv
+      · simpa [runR, h1, h2, h3, h4, h5, hst, hj, hcap] using hinv
       simp at hj hcap
-      simp [runR, h1, h2, h3, h4, hst, hj, hcap]
+      simp [runR, h1, h2, h3, h4, h5, hst, hj, hcap]
       exact ih _ _ (by simpa using hinv)
     | execute =>
-      simp [runR, h1, h2, h3, h4, hst]
+      simp [runR, h1, h2, h3, h4, h5, hst]
       exact ih _ _ (by simp)
     | design =>
-      simp [runR, h1, h2, h3, h4, hst]
+      simp [runR, h1, h2, h3, h4, h5, hst]
       exact ih _ _ (by simpa using hinv)
 
 /-- DR-045.c12 (#37): once Execute has run, a stop at plan review never says nothing changed,
@@ -455,15 +475,17 @@ theorem first_stop_says_nothing_changed :
 /-! ## DR-068: one approving pass ends the run -/
 
 /-- DR-068: a Validate pass that approves ends the run as `completed`; nothing runs after it.
-(A stop asked for during that pass makes it `cancelled` instead, DR-030, #5.) -/
+(A stop asked for during that pass makes it `cancelled` instead, DR-030, #5; a pass that ends
+past the time budget makes it `time_budget_exhausted`, DR-009, #4.) -/
 @[dr_claim "DR-068.c1"]
 theorem approving_pass_ends_run (st : List Stage) (b : Bounds) (o : Obs) (os : List Obs) (s : St)
     (hi : s.index < st.length) (hv : st[s.index]! = .validate)
     (hb : overBudget b s.elapsed = false) (hc : s.cancel = false)
+    (hb' : overBudget b (s.elapsed + o.duration) = false)
     (hs : o.stopRequested = false) (hp : o.judged.passed = true) :
     (run st b (o :: os) s).1 = .completed := by
   have hi' : ¬ st.length ≤ s.index := Nat.not_le.mpr hi
-  simp [run, hi', hb, hc, hv, hp, hs]
+  simp [run, hi', hb, hb', hc, hv, hp, hs]
 
 /-- DR-068: Validate may mark work `Verified` without any check having run: the verdict does
 not look at evidence, so a bare `Verified` and `PASS` passes. -/
@@ -507,11 +529,11 @@ theorem rounds_continue (k : Nat) (os : List Obs) (s : St) (hi : s.index = 1)
       List.nil_append]
     congr 2 <;> omega
 
-/-- DR-003: Validate's loopbacks are "bounded by an attempt cap and time budget". Under the
-default tuning (DR-030) there is neither: for every `k`, `k` rejected rounds are all run, and the
-run is still going after them. -/
-@[dr_refutes "DR-003.c7" 60]
-theorem default_loopbacks_unbounded (k : Nat) :
+/-- Before #60: DR-003 said Validate's loopbacks are "bounded by an attempt cap and time budget".
+Under the default tuning (DR-030) there is neither: for every `k`, `k` rejected rounds are all
+run, and the run is still going after them. Kept as the record of the finding; it is also half of
+the amended claim below. -/
+theorem default_loopbacks_unbounded_before (k : Nat) :
     let r := run craft {} (({} : Obs) :: (List.replicate k failRound).flatten) {}
     r.1 = .outOfOracle ∧ r.2.loopbacks = k := by
   have first : run craft {} (({} : Obs) :: (List.replicate k failRound).flatten) {} =
@@ -519,5 +541,18 @@ theorem default_loopbacks_unbounded (k : Nat) :
     simp [run, craft, overBudget]
   rw [first, rounds_continue k [] ⟨1, 0, false, 1, false, [Stage.plan]⟩ rfl rfl rfl]
   simp [run, after]
+
+/-- DR-003 (amended, #60): loopbacks are bounded by an attempt cap and a time budget when they are
+set, and both are off by default (DR-030). With the defaults, any number of rejected rounds runs;
+a cap of 1 ends the run `attempts_exhausted`, and a time budget ends it
+`time_budget_exhausted`. -/
+@[dr_claim "DR-003.c7"]
+theorem loopbacks_bounded_when_set :
+    (∀ k, (run craft {} (({} : Obs) :: (List.replicate k failRound).flatten) {}).1 = .outOfOracle) ∧
+    (run craft { cap := some 1 } (({} : Obs) :: (List.replicate 3 failRound).flatten) {}).1 =
+      .attemptsExhausted ∧
+    (run craft { budget := some 1 } (({} : Obs) :: (List.replicate 3 failRound).flatten) {}).1 =
+      .timeBudgetExhausted :=
+  ⟨fun k => (default_loopbacks_unbounded_before k).1, by decide +kernel, by decide +kernel⟩
 
 end AutoSE.Pipeline.Runner

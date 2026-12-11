@@ -19,6 +19,8 @@ from __future__ import annotations
 import json
 import queue
 import re
+import shutil
+import subprocess
 import sys
 import threading
 import time
@@ -212,6 +214,64 @@ def test_stopping_a_running_turn_reaches_the_session_and_the_browser(
     _drain(subscriber, "turn")
     # And the flag is cleared, so the next turn is not born cancelled.
     assert bridge.snapshot()["stopping"] is False
+
+
+def test_a_stop_before_the_worker_starts_the_turn_stops_it(scripted, tmp_path, monkeypatch):
+    """#96: Stop is accepted as soon as `submit` marks the session running, before the worker
+    thread has started the turn. That stop stands; the turn's own clear used to wipe it after
+    the page had been told it was stopping."""
+    bridge = _bridge(scripted, tmp_path, [answer("done")] * 2)
+    subscriber = bridge.subscribe()
+    work = bridge._work
+
+    def stopped_first(live, prompt, tier):
+        bridge.interrupt(live.id)  # the click lands before the turn starts
+        work(live, prompt, tier)
+
+    monkeypatch.setattr(bridge, "_work", stopped_first)
+    bridge.submit("something")
+    frame = _drain(subscriber, "turn")
+    assert frame["turn"]["stop_reason"] == "cancelled"
+
+
+def test_a_stop_is_asked_under_the_lock_submit_clears_it_under(scripted, tmp_path):
+    """#96: the running check and the stop happen under one hold of the bridge's lock, the
+    lock `submit` clears the stop under, so a Stop cannot land on a queued turn that started
+    between them."""
+    holding = threading.Event()
+    slow = _Gated([answer("done")], gate=holding)
+    scripted["model"] = slow
+    bridge = SessionBridge(_config(tmp_path), default_tier="spark")
+    subscriber = bridge.subscribe()
+    bridge.submit("something long")
+    assert slow.entered.wait(5.0)
+    live = next(iter(bridge._open.values()))
+    held: list[bool] = []
+    request = live.session.request_stop
+
+    def checked(reason=""):
+        held.append(bridge._lock._is_owned())
+        return request(reason)
+
+    live.session.request_stop = checked
+    try:
+        bridge.interrupt(live.id)
+    finally:
+        holding.set()
+    _drain(subscriber, "turn")
+    assert held == [True]
+
+
+def test_a_stray_stop_does_not_cancel_the_next_dashboard_turn(scripted, tmp_path):
+    """DR-030.c8: a stop asked while nothing runs (as the last turn ended) is cleared when the
+    next turn is submitted."""
+    bridge = _bridge(scripted, tmp_path, [answer("done")])
+    subscriber = bridge.subscribe()
+    bridge.snapshot()
+    live = next(iter(bridge._open.values()))
+    live.session.request_stop("as the last turn ended")
+    bridge.submit("something")
+    assert _drain(subscriber, "turn")["turn"]["succeeded"] is True
 
 
 def test_an_approval_reaches_the_browser_and_the_answer_reaches_the_tool(
@@ -554,6 +614,47 @@ def test_a_second_prompt_into_the_same_session_is_still_refused(scripted, tmp_pa
         hold.set()
 
 
+def test_a_working_session_s_tier_is_left_alone_until_its_run_ends(
+    scripted, tmp_path
+):
+    """DR-031 (#31): the tier, Auto included, is refused like the model and history.
+
+    The worker reads and ratchets the tier as its turn starts, so a change
+    from the HTTP thread would land at a moment nobody chose. Another
+    session's tier is still free to change, and this one's is once it is idle.
+    """
+    hold = threading.Event()
+    slow = _Gated([answer("done")], gate=hold)
+    scripted["factory"] = _handing_out(slow, _Gated([]))
+    bridge = SessionBridge(_config(tmp_path), default_tier="spark")
+    subscriber = bridge.subscribe()
+    working = bridge.submit("hold on")["session"]
+    assert slow.entered.wait(5.0)
+    try:
+        for choice in ("craft", "auto", "spark"):
+            with pytest.raises(BridgeError) as raised:
+                bridge.request_tier(choice, session_id=working)
+            assert raised.value.status == 409
+            assert "wait for this session's run to finish" in str(raised.value)
+        entry = next(e for e in bridge.snapshot()["open"] if e["session_id"] == working)
+        assert (entry["tier"], entry["auto_classify"]) == ("spark", False)
+
+        other = bridge.new_session()["focus"]
+        changed = bridge.request_tier("craft", session_id=other)
+        assert (changed["tier"], changed["focus"]) == ("craft", other)
+    finally:
+        hold.set()
+    # The run is over once its session publishes busy: false, not at its
+    # `turn` frame, which comes before the worker marks it idle.
+    ended = _drain(subscriber, "busy", session=working)
+    if ended["running"]:
+        ended = _drain(subscriber, "busy", session=working)
+    assert ended["running"] is False
+    after = bridge.request_tier("craft", session_id=working)
+    entry = next(e for e in after["open"] if e["session_id"] == working)
+    assert entry["tier"] == "craft"
+
+
 def test_switching_and_reading_sessions_is_never_refused_mid_run(scripted, tmp_path):
     hold = threading.Event()
     slow = _Gated([answer("done")], gate=hold)
@@ -836,6 +937,30 @@ def test_the_page_and_its_state_are_served(served):
         page = response.read().decode()
     assert "<title>AutoSE</title>" in page
     assert response.headers["Content-Security-Policy"]
+
+
+def test_the_tier_endpoint_answers_409_while_the_session_works(scripted, tmp_path):
+    """#31 over HTTP: ``POST /api/tier`` mid-run is refused with the reason."""
+    hold = threading.Event()
+    slow = _Gated([answer("done")], gate=hold)
+    scripted["model"] = slow
+    bridge = SessionBridge(_config(tmp_path), default_tier="spark")
+    dashboard = create_dashboard(bridge, host="127.0.0.1", port=0, token="test-token-1234")
+    thread = threading.Thread(target=dashboard.serve_forever, daemon=True)
+    thread.start()
+    try:
+        working = bridge.submit("hold on")["session"]
+        assert slow.entered.wait(5.0)
+        status, payload = _request(
+            dashboard, "/api/tier", body={"tier": "craft", "session": working}
+        )
+        assert status == 409
+        assert "wait for this session's run to finish" in payload["error"]
+        assert _request(dashboard, "/api/state")[1]["tier"] == "spark"
+    finally:
+        hold.set()
+        dashboard.stop()
+        dashboard.server_close()
 
 
 def test_without_the_token_nothing_is_reachable(served):
@@ -1605,6 +1730,44 @@ def test_a_run_joined_part_way_is_shown_from_its_stored_trace():
     assert chooser.index("seat.lastRun.joined)") < chooser.index("if (seat.lastRun) return seat.lastRun;")
 
 
+def test_a_stored_background_step_is_drawn_as_a_watched_one():
+    """DR-062 and DR-055 (#172): `savedToolStep` copies the stored step's
+    `background` id and start time. The step says it went to the background;
+    it links to the terminal only while Terminals lists that id with that
+    start time, since ids start again at p1 with each AutoSE."""
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("node is not installed")
+    steps = (STATIC_ROOT / "steps.js").read_text(encoding="utf-8")
+    terminals_js = (STATIC_ROOT / "terminals.js").read_text(encoding="utf-8")
+    shaped = steps[steps.index("function savedToolStep(step, index)") :]
+    shaped = shaped[: shaped.index("\n}\n") + 3]
+    listed = terminals_js[terminals_js.index("function terminalListed(id, startedAt)") :]
+    listed = listed[: listed.index("\n}\n") + 3]
+    script = (
+        "const terminals = {list: [{id: 'p1', started_at: 1234.5}]};\n" + shaped + listed + (
+            "const a = savedToolStep({tool: 'run_command', status: 'done', background: 'p1', "
+            "background_at: 1234.5}, 0);"
+            "const b = savedToolStep({tool: 'run_command', status: 'done', background: 'p1', "
+            "background_at: 99}, 1);"
+            "const c = savedToolStep({tool: 'run_command', status: 'done', background: {x: 1}}, 2);"
+            "console.log(JSON.stringify([a.background, a.saved, terminalListed(a.background, "
+            "a.backgroundAt), terminalListed(b.background, b.backgroundAt), "
+            "c.background === undefined]));"
+        )
+    )
+    out = subprocess.run([node, "-e", script], capture_output=True, text=True, timeout=30, check=True)
+    assert json.loads(out.stdout) == ["p1", True, True, False, True]
+    inspector = (STATIC_ROOT / "inspector.js").read_text(encoding="utf-8")
+    assert 'step.background ? "Started in the background:"' in inspector
+    assert "(!step.saved || terminalListed(step.background, step.backgroundAt))" in inspector
+    mark = terminals_js[terminals_js.index("function markBackgroundStep(run, data)") :]
+    mark = mark[: mark.index("\n}\n")]
+    assert 'data.origin.by === "person"' in mark
+    assert "const step = byPerson ? undefined" in mark
+    assert "stepless: Boolean(step) || byPerson," in mark
+
+
 def test_a_card_cannot_be_picked_while_a_run_is_live():
     """The panel shows a live run (DR-055). A pick made during one marked a
     card the panel did not show, then took the panel from the run the moment
@@ -1716,7 +1879,9 @@ vm.runInContext(`
 let state = { ready: true, running: false, focus: "s-1", open: [{ session_id: "s-1", title: "One" }], tiers: [], history: [] };
 let approvals = [];
 let stored = [];
-let stopRequested = false;
+// The sessions app.js would call stopping (its stopPending), by id.
+const pendingStops = new Set();
+const stopPending = (id) => pendingStops.has(id);
 let inspectorTab = "requirements";
 const approvalCards = new Map();
 const overlays = { palette: el("palette-overlay"), files: el("files-overlay") };
@@ -1880,8 +2045,32 @@ out.ran = [row().label, row().hint];
 """
     )
     assert out["first"] == ["Approve the plan and start", "nothing has changed yet"]
-    assert out["again"] == ["Approve the plan and go on", "1 file already changed"]
+    # #106: like the card and the inbox, it says a command's files are not counted.
+    assert out["again"] == ["Approve the plan and go on", "1 file already changed, not counting commands"]
     assert out["ran"] == ["Approve the plan and go on", "Execute already ran"]
+
+
+def test_the_menu_s_stop_is_the_focused_session_s_own():
+    """DR-030 (#131): "Stop the current run" is unavailable only while *this* session stops."""
+    out = _run_palette(
+        r"""
+const row = () => paletteView.shown.find((item) => item.id === "run:stop");
+state.running = true;
+openPalette();
+out.idle = row().unavailable;
+closePalette();
+pendingStops.add("s-2");
+openPalette();
+out.other = row().unavailable;
+closePalette();
+pendingStops.add("s-1");
+openPalette();
+out.own = row().unavailable;
+"""
+    )
+    assert out["idle"] == ""
+    assert out["other"] == ""
+    assert out["own"] == "stopping already"
 
 
 @pytest.mark.parametrize(

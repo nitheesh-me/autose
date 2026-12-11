@@ -79,7 +79,7 @@ PROVIDER_NAMES = ["ollama", "ollama-cloud", "lm-studio", "vllm", "llama-cpp",
                   "openai-compatible", "campus"]
 
 KEY_CODES = st.lists(st.sampled_from(
-    [97, 98, 0x5A, 32, 9, 10, 0xA0, 0x85, 0x2028, 0x3000, 0x7F, 0x1F, 0x200B, 0xE9, 0x9F]),
+    [97, 98, 0x5A, 32, 9, 10, 0xA0, 0x85, 0x2028, 0x3000, 0x7F, 0x1F, 0x200B, 0xE9, 0x9F, 0xFF, 0x100, 0x442]),
     max_size=8)
 
 
@@ -193,7 +193,7 @@ def _isolated(monkeypatch, tmp_path):
 @mirrors("logic.config._with_stored_key")
 @mirrors("logic.config._apply_environment")
 @PSETTINGS
-@given(autose=st.sampled_from([None, "", "A1"]), file_key=st.sampled_from(["", "F1"]),
+@given(autose=st.sampled_from([None, "", "  ", "A1", " A1 "]), file_key=st.sampled_from(["", "F1"]),
        stored=st.sampled_from(["", "S1"]), env=st.sampled_from(["", "E1"]))
 def test_providers_startup_key(model, monkeypatch, tmp_path, autose, file_key, stored, env):
     _isolated(monkeypatch, tmp_path)
@@ -206,8 +206,9 @@ def test_providers_startup_key(model, monkeypatch, tmp_path, autose, file_key, s
     if autose is not None:
         monkeypatch.setenv("AUTOSE_API_KEY", autose)
     got = config_module.load_config(workspace_root=tmp_path / "ws").inference.api_key
-    assert model("providers_startup_key", autose=autose, file=file_key, stored=stored,
-                 env=env) == got
+    # The model reads the variable after `.strip()`, as `_api_key_override` does.
+    assert model("providers_startup_key", autose=None if autose is None else autose.strip(),
+                 file=file_key, stored=stored, env=env) == got
 
 
 @mirrors("logic.config._conventional_base_url")
@@ -299,6 +300,8 @@ class _FakeStore:
 
     def resolve(self, provider):
         return self._resolved
+
+    usable = resolve  # the sampled keys are all well formed
 
 
 SETTING_URLS = st.sampled_from(["http://localhost:11434/v1", "https://ollama.com", "http://t:1"])
@@ -430,35 +433,39 @@ class _StampStore:
     def resolve(self, provider):
         return self.now_resolved
 
+    usable = resolve  # the sampled keys are all well formed
+
 
 @mirrors("logic.credentials.ProviderKey")
 @mirrors("logic.credentials.ProviderKey.check")
 @PSETTINGS
 @given(key=st.sampled_from(["", "K", "S"]), stamp=st.one_of(st.none(), st.integers(0, 3)),
-       resolved=st.sampled_from(["", "K", "S"]),
+       resolved=st.sampled_from(["", "K", "S"]), elsewhere=st.sampled_from(["", "K", "E"]),
        steps=st.lists(st.tuples(st.one_of(st.none(), st.integers(0, 3)),
                                 st.sampled_from(["", "K", "S", "T"])), max_size=5))
-def test_providers_key_check(model, key, stamp, resolved, steps):
+def test_providers_key_check(model, key, stamp, resolved, elsewhere, steps):
     store = _StampStore(stamp, resolved)
-    holder = ProviderKey(store, "ollama-cloud", key)  # type: ignore[arg-type]
+    holder = ProviderKey(store, "ollama-cloud", key, elsewhere=elsewhere)  # type: ignore[arg-type]
     expected = []
     for s, fresh in steps:
         store.now_stamp, store.now_resolved = s, fresh
         changed = holder.check()
         expected.append({"changed": changed, "key": holder.key})
     assert model("providers_key_check", key=key, stamp=stamp, resolved=resolved,
-                 steps=[{"stamp": s, "fresh": f} for s, f in steps]) == expected
+                 elsewhere=elsewhere, steps=[{"stamp": s, "fresh": f} for s, f in steps]) == expected
 
 
 class _ViewStore:
     def __init__(self, key):
         self.key = key
 
-    def view(self, provider, *, configured=""):
+    def view(self, provider, *, configured="", configured_source="config"):
         return KeyView(bool(self.key or configured))
 
     def resolve(self, provider):
         return self.key
+
+    usable = resolve
 
 
 @mirrors("logic.connections._connection")
@@ -493,6 +500,52 @@ def test_providers_connection(model, monkeypatch, default_url, requires, key, pr
                     "error": row.error, "contacted": bool(calls)}
 
 
+@mirrors("logic.config.key_from_elsewhere")
+@PSETTINGS
+@given(elsewhere_for=st.sampled_from(["", "ollama-cloud", "vllm"]),
+       provider=st.sampled_from(["", "ollama-cloud", "Ollama-Cloud ", "vllm"]),
+       autose=st.sampled_from([None, "", "  ", "A1", " A1 "]),
+       legacy=st.sampled_from(["", "L1"]))
+def test_providers_key_from_elsewhere(model, monkeypatch, elsewhere_for, provider, autose, legacy):
+    if autose is None:
+        monkeypatch.delenv("AUTOSE_API_KEY", raising=False)
+    else:
+        monkeypatch.setenv("AUTOSE_API_KEY", autose)
+    config = config_module.AutoSEConfig(key_elsewhere_for=elsewhere_for, legacy_api_key=legacy)
+    got = config_module.key_from_elsewhere(config, provider)
+    # The model takes the provider as `_name` leaves it and the variable after `.strip()`.
+    assert model("providers_key_from_elsewhere", elsewhere_for=elsewhere_for,
+                 provider=provider.strip().lower(), autose=(autose or "").strip(),
+                 legacy=legacy) == got
+
+
+@mirrors("logic.config.load_config")
+@PSETTINGS
+@given(file_provider=st.sampled_from(["", "ollama-cloud", "Ollama-Cloud", "vllm"]),
+       env_provider=st.sampled_from(["", "vllm", "ollama-cloud"]),
+       autose=st.sampled_from([None, "", "  ", "A1"]), legacy=st.sampled_from(["", "L1", " L1 "]))
+def test_providers_startup_elsewhere(model, monkeypatch, tmp_path, file_provider, env_provider,
+                                     autose, legacy):
+    """What `load_config` records as `key_elsewhere_for` and `legacy_api_key`."""
+    _isolated(monkeypatch, tmp_path)
+    lines = ["inference:"]
+    if file_provider:
+        lines.append(f"  provider: {file_provider}")
+    if legacy:
+        lines.append(f"  api_key: '{legacy}'")
+    (tmp_path / "xdg" / "autose" / "config.yaml").write_text("\n".join(lines) + "\n")
+    if env_provider:
+        monkeypatch.setenv("AUTOSE_PROVIDER", env_provider)
+    if autose is not None:
+        monkeypatch.setenv("AUTOSE_API_KEY", autose)
+    config = config_module.load_config(workspace_root=tmp_path / "ws")
+    provider = config.inference.provider.strip().lower()
+    assert model("providers_startup_elsewhere", provider=provider,
+                 autose=(autose or "").strip(), legacy=legacy.strip()) == config.key_elsewhere_for
+    assert config.legacy_api_key == (legacy.strip() if config.key_elsewhere_for else "")
+
+
+@mirrors("logic.connections.missing_key_message")
 @mirrors("logic.session._missing_key_warning")
 @mirrors("logic.session.Session.stream")
 @PSETTINGS
@@ -954,7 +1007,7 @@ def test_providers_headless(model, monkeypatch, tmp_path, end):
     class FakeSession:
         closed = False
 
-        def run(self, prompt, tier=None):
+        def run(self, prompt, tier=None, stop_armed=False):
             if end == "autose_error":
                 raise InferenceTimeoutError("could not reach the inference backend")
             if end == "interrupted":
@@ -965,6 +1018,9 @@ def test_providers_headless(model, monkeypatch, tmp_path, end):
 
         def close(self):
             FakeSession.closed = True
+
+        def clear_stop(self):
+            pass
 
         def request_stop(self):
             pass
@@ -1003,6 +1059,8 @@ class _Store:
 
     def resolve(self, provider):
         return self.stored.get(provider, "")
+
+    usable = resolve  # the sampled keys are all well formed
 
 
 @mirrors("logic.config.load_config")

@@ -57,7 +57,7 @@ quote = 'A record naming a version this build does not understand is **refused w
 kind = "safety"
 scope = "model"
 reason = ""
-python = ["logic.persistence.SessionRecord.from_dict", "logic.persistence._decode", "logic.persistence.SessionStoreError"]
+python = ["logic.persistence.SessionRecord.from_dict", "logic.persistence._decode", "logic.persistence.SessionStoreError", "logic.persistence._is_format", "logic.persistence._version_refusal"]
 
 [[claim]]
 id = "DR-026.c8"
@@ -105,7 +105,7 @@ quote = '`autose --resume <id>` takes an id or an unambiguous prefix of one.'
 kind = "ux"
 scope = "model"
 reason = ""
-python = ["logic.persistence.FileSessionStore.resolve", "tui.app._resolve_resume"]
+python = ["logic.persistence.FileSessionStore.resolve", "tui.app._resolve_resume", "logic.persistence.FileSessionStore.list", "logic.persistence.FileSessionStore.load", "logic.persistence.FileSessionStore._read"]
 
 [[claim]]
 id = "DR-026.c14"
@@ -137,4 +137,4 @@ quote = 'A change past a cap keeps its path and its place in the history and los
 kind = "ux"
 scope = "model"
 reason = ""
-python = ["logic.persistence._bound_changes", "logic.common.changes.FileChange.kind"]
+python = ["logic.persistence._bound_changes", "logic.common.changes.FileChange.kind", "logic.common.changes.FileChange.without_content"]

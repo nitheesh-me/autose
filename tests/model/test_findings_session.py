@@ -40,9 +40,8 @@ def _writer(root):
     return write
 
 
-@finding(1)
 def test_round_trip_of_an_oversize_file_leaves_no_change(tmp_path):
-    """DR-024.c5 — `AutoSE.Session.Journal.oversize_round_trip_leaves_change`."""
+    """DR-024.c5, fixed by nitheesh-me/autose#50 — `AutoSE.Session.Journal.back_to_start_leaves_nothing_past_the_cap`."""
     (tmp_path / "big.txt").write_bytes(b"ABCDEFGH")
     journal = ChangeJournal(Workspace(tmp_path), max_snapshot_bytes=4)
     write = journal.observe(_writer(tmp_path), tool="write_file")
@@ -64,20 +63,23 @@ def test_file_past_the_tracked_cap_is_reported(tmp_path):
     assert not journal.revert().complete
 
 
-@finding(3)
 def test_ids_are_chronological_across_daylight_saving(monkeypatch):
-    """DR-026.c4 — `AutoSE.Session.Store.local_time_ids_not_chronological`."""
+    """DR-026.c4, fixed by nitheesh-me/autose#52 — `AutoSE.Session.Store.utc_ids_chronological`
+    (before: `local_time_ids_not_chronological_before`). Both clocks are pinned to each instant,
+    so the test reads the same whichever one `new_session_id` stamps with."""
     import calendar
 
     monkeypatch.setenv("TZ", "America/New_York")
     time.tzset()
     try:
-        real = time.localtime
+        local, utc = time.localtime, time.gmtime
         start = calendar.timegm((2026, 11, 1, 0, 0, 0))
         earlier, later = start + 5 * 3600 + 30 * 60, start + 6 * 3600 + 10 * 60
-        monkeypatch.setattr(time, "localtime", lambda *a: real(earlier))
+        monkeypatch.setattr(time, "localtime", lambda *a: local(earlier))
+        monkeypatch.setattr(time, "gmtime", lambda *a: utc(earlier))
         first = persistence.new_session_id()
-        monkeypatch.setattr(time, "localtime", lambda *a: real(later))
+        monkeypatch.setattr(time, "localtime", lambda *a: local(later))
+        monkeypatch.setattr(time, "gmtime", lambda *a: utc(later))
         second = persistence.new_session_id()
     finally:
         monkeypatch.undo()
@@ -85,10 +87,10 @@ def test_ids_are_chronological_across_daylight_saving(monkeypatch):
     assert first < second
 
 
-@finding(4)
 @pytest.mark.parametrize("version", ["2.0", 0, -3, None])
 def test_version_not_understood_is_refused(version):
-    """DR-026.c7 — `AutoSE.Session.Store.odd_versions_parsed_optimistically`."""
+    """DR-026.c7, fixed by nitheesh-me/autose#53 — `AutoSE.Session.Store.only_format_one_parsed`
+    (before: `odd_versions_parsed_optimistically_before`)."""
     with pytest.raises(SessionStoreError):
         SessionRecord.from_dict({"version": version, "id": "x"})
 
@@ -126,9 +128,8 @@ def test_minus_one_session_history_means_no_limit():
     assert [(e.prompt, e.answer) for e in memory.exchanges] == six
 
 
-@finding(9)
 def test_change_past_the_cap_keeps_its_kind(tmp_path):
-    """DR-026.c17 — `AutoSE.Session.Store.dropped_content_reads_as_created`."""
+    """DR-026.c17, fixed by nitheesh-me/autose#101 — `AutoSE.Session.Store.dropped_content_keeps_kind`."""
     edited = FileChange(path="bundle.js", before=b"a" * 150_000, after=b"b" * 150_000)
     removed = FileChange(path="old.js", before=b"c" * 300_000, after=None)
     turn = TurnRecord(prompt="p", answer="a", tier="craft", changes=(edited, removed))
@@ -139,9 +140,8 @@ def test_change_past_the_cap_keeps_its_kind(tmp_path):
     assert [change.kind for change in loaded.turns[0].changes] == ["modified", "deleted"]
 
 
-@finding(7)
 def test_explain_offered_for_a_tests_only_run():
-    """DR-063.c4 — `AutoSE.Session.FollowUps.tests_only_run_gets_no_explain`."""
+    """DR-063.c4, fixed by nitheesh-me/autose#56 — `AutoSE.Session.FollowUps.explain_whatever_the_ending`."""
     turn = Turn(prompt="add a test for the parser", answer="Added one.", tier="craft",
                 stop_reason="completed",
                 changes=(FileChange(path="tests/test_parser.py", before=None, after=b"x"),))
@@ -149,15 +149,18 @@ def test_explain_offered_for_a_tests_only_run():
     assert any(label.startswith("Explain what you changed in") for label in labels)
 
 
-@finding(8)
-def test_completed_run_suggests_an_unverified_requirement():
-    """DR-063.c3 — `AutoSE.Session.FollowUps.implemented_never_verified_not_suggested`."""
-    turn = Turn(prompt="add a date parser", answer="Done.", tier="craft",
-                stop_reason="completed",
-                requirements=({"id": "R1", "status": "Implemented",
-                               "description": "parse dates", "evidence": ""},))
-    labels = [item.label for item in suggest_follow_ups(turn)]
-    assert "Finish R1: parse dates" in labels
+def test_unchecked_completed_run_suggests_only_unfinished_requirements():
+    """DR-063.c3, fixed by nitheesh-me/autose#66 (DR amended) —
+    `AutoSE.Session.FollowUps.unchecked_run_suggests_unfinished`."""
+    def labels(status: str) -> list[str]:
+        turn = Turn(prompt="add a date parser", answer="Done.", tier="craft",
+                    stop_reason="completed",
+                    requirements=({"id": "R1", "status": status,
+                                   "description": "parse dates", "evidence": ""},))
+        return [item.label for item in suggest_follow_ups(turn)]
+
+    assert "Finish R1: parse dates" not in labels("Implemented")
+    assert "Finish R1: parse dates" in labels("In Progress")
 
 
 def _edit(path: str, old: str, new: str, call_id: str = "c1"):

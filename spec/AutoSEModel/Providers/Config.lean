@@ -65,7 +65,8 @@ structure Section where
   apiKey : String := ""
   deriving DecidableEq, Repr, Inhabited
 
-/-- `AUTOSE_*` variables; `""` is unset, except `AUTOSE_API_KEY`, whose presence matters. -/
+/-- `AUTOSE_*` variables; `""` is unset. `AUTOSE_API_KEY` is read after `.strip()`: unset (`none`)
+and empty or blank (`some ""`) both supply no key, since #47. -/
 structure Env where
   baseUrl : String := ""
   model : String := ""
@@ -86,9 +87,10 @@ def loadInference (doc : Section) (env : Env) (stored : String → String) : Inf
   let s : Inf := ⟨provider, base, doc.model, doc.apiKey⟩
   let s := if env.baseUrl ≠ "" then { s with baseUrl := env.baseUrl } else s
   let s := if env.model ≠ "" then { s with model := env.model } else s
-  let s := match env.apiKey with | some k => { s with apiKey := k } | none => s
+  let override := env.apiKey.getD ""
+  let s := if override ≠ "" then { s with apiKey := override } else s
   let s := if env.provider ≠ "" then { s with provider := env.provider } else s
-  if env.apiKey.isSome then s
+  if override ≠ "" then s
   else if stored s.provider = "" then s
   else { s with apiKey := stored s.provider }
 
@@ -234,7 +236,7 @@ theorem unreachable_probe_reported_and_skipped (probes : List (String × String 
 /-- `KNOWN_PROMPT_NAMES`. -/
 def knownPromptNames : List String :=
   ["classifier_system", "classifier_user", "spark_system", "design", "plan", "execute",
-   "validate"]
+   "validate", "session_summary"]
 
 @[py_mirror "logic.prompt_overrides.resolve_prompt"]
 def resolvePrompt (name default : String) (overrides : List (String × String)) : String :=
@@ -248,7 +250,7 @@ four stage prompts, replaced with them. Recomputed from the source by a test. -/
 def promptSites : List (String × Option String) :=
   [("logic.classifier._SYSTEM_PROMPT", some "classifier_system"),
    ("logic.classifier._USER_PROMPT", some "classifier_user"),
-   ("logic.session._SUMMARY_PROMPT", none),
+   ("logic.session._SUMMARY_PROMPT", some "session_summary"),
    ("logic.workflows.prompts.DESIGN_PROMPT", some "design"),
    ("logic.workflows.prompts.EXECUTE_PROMPT", some "execute"),
    ("logic.workflows.prompts.PLAN_PROMPT", some "plan"),
@@ -259,11 +261,21 @@ theorem resolve_prompt_replaces (name default o : String) (rest : List (String �
     (h : (trimL o.toList).isEmpty = false) : resolvePrompt name default ((name, o) :: rest) = o := by
   simp [resolvePrompt, List.lookup, h]
 
-/-- The session summariser's prompt has no name: no `prompts:` entry can replace it. -/
-@[dr_refutes "DR-021.c1" 44]
-theorem summary_prompt_has_no_name :
-    ("logic.session._SUMMARY_PROMPT", none) ∈ promptSites ∧
-    ∀ p ∈ promptSites, ∀ n, p.2 = some n → n ∈ knownPromptNames := by decide
+/-- Every prompt text `src/logic` sends has a name, and every name is one a `prompts:` entry
+can use (`KNOWN_PROMPT_NAMES`): the session summariser's is `session_summary` (#44). -/
+@[dr_claim "DR-021.c1"]
+theorem every_prompt_has_a_name :
+    ∀ p ∈ promptSites, ∃ n, p.2 = some n ∧ n ∈ knownPromptNames := by decide
+
+/-- The fact table before #44. -/
+def promptSitesBefore : List (String × Option String) :=
+  promptSites.map fun p => if p.1 = "logic.session._SUMMARY_PROMPT" then (p.1, none) else p
+
+/-- Before #44: the session summariser's prompt had no name, so no `prompts:` entry could
+replace it. Kept as the record of the finding; no longer tagged. -/
+theorem summary_prompt_has_no_name_before :
+    ("logic.session._SUMMARY_PROMPT", none) ∈ promptSitesBefore ∧
+    ∀ p ∈ promptSitesBefore, ∀ n, p.2 = some n → n ∈ knownPromptNames := by decide
 
 /-! ## DR-021.c2, c6: `tuning:` sections over their defaults -/
 
@@ -310,8 +322,25 @@ def pyStr : PyVal → String
   | .none_ => "None" | .bool true => "True" | .bool false => "False"
   | .int i => toString i | .float _ => "<float>" | .str s => s | .list => "[…]" | .dict => "{…}"
 
-/-- `value if isinstance(value, type(current)) else type(current)(value)`. -/
+/-- `_typed(type(current), value)` (#45): a `bool` is no number, a fraction is no count, and only
+text (or YAML's empty value, meaning `""`) is text. A number written as text still converts. -/
 def coerce : FieldTy → PyVal → Option PyVal
+  | .int, .bool _ => none
+  | .int, .int i => some (.int i)
+  | .int, .float t => if t % 10 = 0 then some (.int (t / 10)) else none
+  | .int, .str s => (parseInt s).map .int
+  | .int, _ => none
+  | .float, .bool _ => none
+  | .float, .int i => some (.float (i * 10))
+  | .float, .float t => some (.float t)
+  | .float, .str s => (parseTenths s).map .float
+  | .float, _ => none
+  | .str, .str s => some (.str s)
+  | .str, .none_ => some (.str "")
+  | .str, _ => none
+
+/-- `value if isinstance(value, type(current)) else type(current)(value)`, before #45. -/
+def coerceBefore : FieldTy → PyVal → Option PyVal
   | .int, .bool b => some (.bool b)          -- `isinstance(True, int)` holds: kept as is
   | .int, .int i => some (.int i)
   | .int, .float t => some (.int (t.tdiv 10))  -- `int(2.7) == 2`
@@ -338,41 +367,51 @@ inductive MergeErr
   | badType (key : String)
   deriving DecidableEq, Repr, Inhabited
 
-def coerceAll (fields : List (String × FieldTy)) :
+def coerceAllWith (co : FieldTy → PyVal → Option PyVal) (fields : List (String × FieldTy)) :
     List (String × PyVal) → Except MergeErr (List (String × PyVal))
   | [] => .ok []
   | (k, v) :: rest =>
     match fields.lookup k with
     | none => .error .unknownKeys
     | some ty =>
-      match coerce ty v with
+      match co ty v with
       | none => .error (.badType k)
-      | some v' => (coerceAll fields rest).map ((k, v') :: ·)
+      | some v' => (coerceAllWith co fields rest).map ((k, v') :: ·)
 
-/-- `_merged`: each field is `none` (its default kept) or the coerced override. -/
-@[py_mirror "logic.tuning._merged" "logic.tuning.Tuning.from_mapping"]
-def merged (fields : List (String × FieldTy)) : Override →
-    Except MergeErr (List (String × Option PyVal))
+def mergedWith (co : FieldTy → PyVal → Option PyVal) (fields : List (String × FieldTy)) :
+    Override → Except MergeErr (List (String × Option PyVal))
   | .absent => .ok (fields.map fun (f, _) => (f, none))
   | .notMapping => .error .notMapping
   | .mapping kvs =>
     if kvs.any (fun (k, _) => (fields.lookup k).isNone) then .error .unknownKeys
-    else (coerceAll fields kvs).map fun c => fields.map fun (f, _) => (f, c.lookup f)
+    else (coerceAllWith co fields kvs).map fun c => fields.map fun (f, _) => (f, c.lookup f)
 
-theorem coerceAll_keys (fields : List (String × FieldTy)) :
-    ∀ (kvs c : List (String × PyVal)), coerceAll fields kvs = .ok c → c.map (·.1) = kvs.map (·.1)
-  | [], c, h => by simp [coerceAll] at h; subst h; rfl
+def coerceAll (fields : List (String × FieldTy)) := coerceAllWith coerce fields
+
+/-- `_merged`: each field is `none` (its default kept) or the coerced override. -/
+@[py_mirror "logic.tuning._merged" "logic.tuning.Tuning.from_mapping" "logic.tuning._typed"]
+def merged (fields : List (String × FieldTy)) : Override →
+    Except MergeErr (List (String × Option PyVal)) := mergedWith coerce fields
+
+/-- `_merged` before #45. -/
+def mergedBefore (fields : List (String × FieldTy)) : Override →
+    Except MergeErr (List (String × Option PyVal)) := mergedWith coerceBefore fields
+
+theorem coerceAll_keys (co : FieldTy → PyVal → Option PyVal) (fields : List (String × FieldTy)) :
+    ∀ (kvs c : List (String × PyVal)), coerceAllWith co fields kvs = .ok c →
+      c.map (·.1) = kvs.map (·.1)
+  | [], c, h => by simp [coerceAllWith] at h; subst h; rfl
   | (k, v) :: rest, c, h => by
-    simp only [coerceAll] at h
+    simp only [coerceAllWith] at h
     split at h
     · cases h
     · split at h
       · cases h
-      · cases hr : coerceAll fields rest with
+      · cases hr : coerceAllWith co fields rest with
         | error e => simp [hr, Except.map] at h
         | ok c' =>
           simp [hr, Except.map] at h; subst h
-          simp [coerceAll_keys fields rest c' hr]
+          simp [coerceAll_keys co fields rest c' hr]
 
 def errorOf {ε α : Type} : Except ε α → Option ε
   | .error e => some e
@@ -396,30 +435,125 @@ theorem absent_or_partial_changes_nothing (fields : List (String × FieldTy)) :
     ∀ kvs res, merged fields (.mapping kvs) = .ok res →
       ∀ f ∉ kvs.map (·.1), ∀ p ∈ res, p.1 = f → p.2 = none := by
   refine ⟨rfl, fun kvs res h f hf p hp hpf => ?_⟩
-  simp only [merged] at h
+  simp only [merged, mergedWith] at h
   split at h
   · cases h
-  · cases hc : coerceAll fields kvs with
+  · cases hc : coerceAllWith coerce fields kvs with
     | error e => simp [hc, Except.map] at h
     | ok c =>
       simp [hc, Except.map] at h; subst h
-      have hk := coerceAll_keys fields kvs c hc
+      have hk := coerceAll_keys coerce fields kvs c hc
       simp at hp
       obtain ⟨a, b, _, rfl⟩ := hp
       simp at hpf; subst hpf
       exact lookup_none_of_not_mem c a (by rw [hk]; exact hf)
 
-/-- A badly typed override is accepted: `true` (YAML's `yes`) as `craft.max_tool_rounds`,
-`2.7` truncated to `2`, and a list as `classifier.reasoning_effort` (sent as `"['low']"`). The
-error naming section and key comes only when `type(default)(value)` itself raises. -/
-@[dr_refutes "DR-021.c6" 45]
-theorem badly_typed_override_accepted :
-    (merged [("max_tool_rounds", .int)] (.mapping [("max_tool_rounds", .bool true)])).toOption
+/-- A value of the field's own type. -/
+def hasTy : FieldTy → PyVal → Bool
+  | .int, .int _ => true
+  | .float, .float _ => true
+  | .str, .str _ => true
+  | _, _ => false
+
+theorem coerce_hasTy (ty : FieldTy) (v w : PyVal) (h : coerce ty v = some w) : hasTy ty w := by
+  cases ty <;> cases v <;> simp [coerce] at h
+  all_goals first
+    | (subst h; rfl)
+    | (obtain ⟨_, _, rfl⟩ := h; rfl)
+    | (obtain ⟨_, rfl⟩ := h; rfl)
+
+theorem coerceAll_error_of_bad (fields : List (String × FieldTy)) :
+    ∀ (kvs : List (String × PyVal)) (k : String) (ty : FieldTy) (v : PyVal),
+      (k, v) ∈ kvs → fields.lookup k = some ty → coerce ty v = none →
+      ∃ e, coerceAll fields kvs = .error e
+  | [], _, _, _, hm, _, _ => by simp at hm
+  | (k', v') :: rest, k, ty, v, hm, hl, hc => by
+    rcases List.mem_cons.mp hm with he | hr
+    · cases he
+      exact ⟨.badType k', by simp [coerceAll, coerceAllWith, hl, hc]⟩
+    · obtain ⟨e, he⟩ := coerceAll_error_of_bad fields rest k ty v hr hl hc
+      simp only [coerceAll] at he
+      simp only [coerceAll, coerceAllWith]
+      split
+      · exact ⟨_, rfl⟩
+      · split
+        · exact ⟨_, rfl⟩
+        · exact ⟨e, by simp [he, Except.map]⟩
+
+theorem coerceAll_badType (fields : List (String × FieldTy)) :
+    ∀ (kvs : List (String × PyVal)) (k : String),
+      coerceAll fields kvs = .error (.badType k) →
+      ∃ v ty, (k, v) ∈ kvs ∧ fields.lookup k = some ty ∧ coerce ty v = none
+  | [], _, h => by simp [coerceAll, coerceAllWith] at h
+  | (k', v') :: rest, k, h => by
+    simp only [coerceAll, coerceAllWith] at h
+    split at h
+    · cases h
+    · rename_i ty hl
+      split at h
+      · rename_i hc; cases h; exact ⟨v', ty, by simp, hl, hc⟩
+      · cases hr : coerceAllWith coerce fields rest with
+        | ok c => simp [hr, Except.map] at h
+        | error e =>
+          simp [hr, Except.map] at h; subst h
+          obtain ⟨v, ty', hm, hl', hc'⟩ := coerceAll_badType fields rest k (by simpa [coerceAll] using hr)
+          exact ⟨v, ty', List.mem_cons_of_mem _ hm, hl', hc'⟩
+
+/-- DR-021.c6: "a badly-typed override fails with a `ConfigurationError` naming the section and
+key". What is kept has the field's type; `yes`/`no` is never a number or text, a fraction is never
+truncated to a count, only text (or YAML's empty value) is text; one badly typed value fails the
+whole section; and the key the error names (with the section, in Python) is one whose value is
+badly typed (#45). -/
+@[dr_claim "DR-021.c6"]
+theorem badly_typed_override_refused :
+    (∀ ty v w, coerce ty v = some w → hasTy ty w) ∧
+    (∀ ty b, coerce ty (.bool b) = none) ∧
+    (∀ ty, ty ≠ .str → coerce ty .none_ = none ∧ coerce ty .list = none ∧ coerce ty .dict = none) ∧
+    (∀ t : Int, t % 10 ≠ 0 → coerce .int (.float t) = none) ∧
+    (∀ v w, coerce .str v = some w → v = .none_ ∨ ∃ s, v = .str s) ∧
+    (∀ fields kvs k ty v, (k, v) ∈ kvs → fields.lookup k = some ty → coerce ty v = none →
+      ∃ e, merged fields (.mapping kvs) = .error e) ∧
+    (∀ fields kvs k, merged fields (.mapping kvs) = .error (.badType k) →
+      ∃ v ty, (k, v) ∈ kvs ∧ fields.lookup k = some ty ∧ coerce ty v = none) := by
+  refine ⟨coerce_hasTy, fun ty b => by cases ty <;> rfl,
+    fun ty h => by cases ty <;> simp_all [coerce], fun t ht => by simp [coerce, ht],
+    fun v w h => ?_, fun fields kvs k ty v hm hl hc => ?_, fun fields kvs k h => ?_⟩
+  · cases v <;> simp [coerce] at h ⊢
+  · simp only [merged, mergedWith]
+    split
+    · exact ⟨_, rfl⟩
+    · obtain ⟨e, he⟩ := coerceAll_error_of_bad fields kvs k ty v hm hl hc
+      simp only [coerceAll] at he
+      exact ⟨e, by simp [he, Except.map]⟩
+  · simp only [merged, mergedWith] at h
+    split at h
+    · cases h
+    · cases hr : coerceAllWith coerce fields kvs with
+      | ok c => simp [hr, Except.map] at h
+      | error e =>
+        simp [hr, Except.map] at h; subst h
+        exact coerceAll_badType fields kvs k (by simpa [coerceAll] using hr)
+
+/-- The same inputs as the finding below, now refused, naming the key. -/
+example :
+    errorOf (merged [("max_tool_rounds", .int)] (.mapping [("max_tool_rounds", .bool true)]))
+      = some (.badType "max_tool_rounds") ∧
+    errorOf (merged [("max_tool_rounds", .int)] (.mapping [("max_tool_rounds", .float 27)]))
+      = some (.badType "max_tool_rounds") ∧
+    errorOf (merged [("reasoning_effort", .str)] (.mapping [("reasoning_effort", .list)]))
+      = some (.badType "reasoning_effort") := by decide +kernel
+
+/-- Before #45: a badly typed override was accepted: `true` (YAML's `yes`) as
+`craft.max_tool_rounds`, `2.7` truncated to `2`, and a list as `classifier.reasoning_effort` (sent
+as `"['low']"`). The error naming section and key came only when `type(default)(value)` itself
+raised. Kept as the record of the finding; no longer tagged. -/
+theorem badly_typed_override_accepted_before :
+    (mergedBefore [("max_tool_rounds", .int)] (.mapping [("max_tool_rounds", .bool true)])).toOption
       = some [("max_tool_rounds", some (.bool true))] ∧
-    (merged [("max_tool_rounds", .int)] (.mapping [("max_tool_rounds", .float 27)])).toOption
+    (mergedBefore [("max_tool_rounds", .int)] (.mapping [("max_tool_rounds", .float 27)])).toOption
       = some [("max_tool_rounds", some (.int 2))] ∧
-    (merged [("reasoning_effort", .str)] (.mapping [("reasoning_effort", .list)])).toBool ∧
-    errorOf (merged [("max_tool_rounds", .int)] (.mapping [("max_tool_rounds", .str "abc")]))
+    (mergedBefore [("reasoning_effort", .str)] (.mapping [("reasoning_effort", .list)])).toBool ∧
+    errorOf (mergedBefore [("max_tool_rounds", .int)] (.mapping [("max_tool_rounds", .str "abc")]))
       = some (.badType "max_tool_rounds") := by decide +kernel
 
 /-! ## DR-021.c3: the repo-local file is layered last -/

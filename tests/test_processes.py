@@ -8,17 +8,20 @@ from __future__ import annotations
 
 import shutil
 import sys
+import threading
 import time
 from pathlib import Path
 
 import pytest
 
+from logic.common import processes as processes_module
 from logic.common.allowances import allowance_for_rule, offer_for, standing_for
 from logic.common.approval import ApprovalRequest, AutoApproveGate
 from logic.common.events import RecordingEventSink
 from logic.common.execution import ToolExecutor
 from logic.common.processes import (
     EXITED,
+    STOP_GRACE_SECONDS,
     STOPPED,
     ProcessError,
     ProcessManager,
@@ -70,7 +73,13 @@ def quick_first_look(monkeypatch):
     monkeypatch.setattr(background_tools, "FIRST_LOOK_SECONDS", 0.3)
 
 
-def _until(check, timeout: float = 2.0) -> bool:
+#: How long `_until` waits for something a test expects to happen. Generous:
+#: it returns as soon as the check passes, and a loaded machine can take a
+#: second or more to start an interpreter (#152).
+UNTIL_SECONDS = 10.0
+
+
+def _until(check, timeout: float = UNTIL_SECONDS) -> bool:
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
         if check():
@@ -128,7 +137,7 @@ def test_a_trailing_ampersand_asks_to_keep_running(command, expected):
 def test_output_is_kept_and_the_exit_is_detected(manager, tmp_path):
     process = manager.start(f"{PY} \"print('a'); print('b'); raise SystemExit(3)\"", cwd=tmp_path)
 
-    assert process.wait(2.0)
+    assert process.wait(UNTIL_SECONDS)
     assert process.status == EXITED and process.exit_code == 3
     assert process.output().lines == ("a", "b")
     later = process.output(since=1)
@@ -143,7 +152,7 @@ def test_only_a_bounded_tail_is_kept_and_a_reader_is_told_what_it_missed(tmp_pat
     small = ProcessManager(max_lines=5)
     process = small.start(f"{PY} \"[print(i) for i in range(20)]\"", cwd=tmp_path)
 
-    assert process.wait(2.0)
+    assert process.wait(UNTIL_SECONDS)
     shown = process.output(since=0)
     assert shown.lines == ("15", "16", "17", "18", "19")
     assert shown.start == 15 and shown.skipped == 15 and shown.cursor == 20
@@ -192,7 +201,10 @@ def test_a_process_that_ignores_sigterm_is_killed_after_the_grace(tmp_path):
     started = time.monotonic()
     impatient.stop(process.id)
 
-    assert time.monotonic() - started < 1.5
+    # The manager's 0.3 s grace, not the 2 s default, and far short of the
+    # 30 s it would sleep if the SIGKILL never came. Wider than the 1.5 s it
+    # was, for a busy machine (#152).
+    assert time.monotonic() - started < STOP_GRACE_SECONDS
     # -9 where the shell hands over to the command (bash); -15 where it stays
     # as its parent (dash, Ubuntu's sh) and the TERM ends the shell while the
     # command ignoring it is killed. Either way nothing of it is left.
@@ -215,14 +227,128 @@ def test_a_running_process_cannot_be_cleared_and_a_finished_one_can(manager, tmp
         manager.get(process.id)
 
 
+def _slow_reader(monkeypatch, gate: threading.Event) -> None:
+    """Hold every output reader until *gate* is set: a reader thread a busy
+    machine has not yet scheduled when the command is killed (#152)."""
+    read = processes_module.BackgroundProcess._read
+
+    def held(self) -> None:
+        gate.wait()
+        read(self)
+
+    monkeypatch.setattr(processes_module.BackgroundProcess, "_read", held)
+
+
+@posix_only
+def test_a_stop_returns_only_once_the_output_is_read_so_clear_works(monkeypatch, tmp_path):
+    """#152: after the SIGKILL, `stop` waited only for the command to be
+    reaped. The reader had not seen the end of the pipe, so the process was
+    still `alive` while the kernel listed its group, and a `clear` straight
+    after was refused."""
+    gate = threading.Event()
+    _slow_reader(monkeypatch, gate)
+    # The exit is told without waiting long for the pipe, so `stop` reaches
+    # the SIGKILL with the command reaped and its output not yet read.
+    monkeypatch.setattr(processes_module, "_DRAIN_SECONDS", 0.05)
+    monkeypatch.setattr(processes_module, "_KILL_WAIT_SECONDS", 30.0)
+    # A group the kernel still lists after its leader is reaped: a member
+    # killed but not yet reaped by init.
+    monkeypatch.setattr(processes_module.BackgroundProcess, "_group_exists", lambda self: True)
+    manager = ProcessManager(stop_grace=0.1)
+    process = manager.start(SLEEP, cwd=tmp_path)
+    release = threading.Timer(1.0, gate.set)
+    try:
+        release.start()
+        manager.stop(process.id)
+
+        assert process.status == STOPPED and not process.alive
+        manager.clear(process.id)
+        assert manager.processes() == ()
+    finally:
+        release.cancel()
+        gate.set()
+        manager.stop_all()
+
+
+@posix_only
+def test_a_reader_that_never_finishes_does_not_hang_a_stop(monkeypatch, tmp_path):
+    """The wait for the pipe after a SIGKILL is bounded: a reader a busy
+    machine does not run, while the group is still listed, cannot hold the
+    stop for long."""
+    gate = threading.Event()
+    _slow_reader(monkeypatch, gate)
+    monkeypatch.setattr(processes_module, "_DRAIN_SECONDS", 0.05)
+    monkeypatch.setattr(processes_module, "_KILL_WAIT_SECONDS", 0.2)
+    monkeypatch.setattr(processes_module.BackgroundProcess, "_group_exists", lambda self: True)
+    manager = ProcessManager(stop_grace=0.1)
+    process = manager.start(SLEEP, cwd=tmp_path)
+    try:
+        started = time.monotonic()
+        manager.stop(process.id)
+
+        # Well short of the 30 s the command sleeps, or of a reader that
+        # never ends.
+        assert time.monotonic() - started < 10
+        assert process.status == STOPPED
+    finally:
+        gate.set()
+        manager.stop_all()
+
+
+@posix_only
+def test_with_the_group_gone_a_stop_does_not_wait_for_the_pipe(monkeypatch, tmp_path):
+    """Nothing the SIGKILL could reach is left: whatever still holds the pipe
+    left the group, so waiting for it to close would only slow the stop."""
+    gate = threading.Event()
+    _slow_reader(monkeypatch, gate)
+    monkeypatch.setattr(processes_module, "_DRAIN_SECONDS", 0.05)
+    monkeypatch.setattr(processes_module, "_KILL_WAIT_SECONDS", 30.0)
+    # A grace long enough for the SIGTERM'd command to be reaped before the
+    # SIGKILL, so the group is really gone by then.
+    manager = ProcessManager(stop_grace=1.0)
+    process = manager.start(SLEEP, cwd=tmp_path)
+    try:
+        started = time.monotonic()
+        manager.stop(process.id)
+
+        assert time.monotonic() - started < 10
+        assert process.status == STOPPED and not process.alive
+    finally:
+        gate.set()
+        manager.stop_all()
+
+
+@posix_only
+def test_stopping_many_shares_one_wait_after_the_kill(monkeypatch, tmp_path):
+    """Every SIGKILL goes out before any wait for its end, and that wait is
+    shared: six stuck readers cost one `_KILL_WAIT_SECONDS`, not six."""
+    gate = threading.Event()
+    _slow_reader(monkeypatch, gate)
+    monkeypatch.setattr(processes_module, "_DRAIN_SECONDS", 0.05)
+    monkeypatch.setattr(processes_module, "_KILL_WAIT_SECONDS", 1.0)
+    monkeypatch.setattr(processes_module.BackgroundProcess, "_group_exists", lambda self: True)
+    manager = ProcessManager(stop_grace=0.1)
+    started_ones = [manager.start("sleep 30", cwd=tmp_path) for _ in range(6)]
+    try:
+        started = time.monotonic()
+        manager.stop_all()
+
+        # One shared wait is about 1.1 s; one each would be over 6 s.
+        assert time.monotonic() - started < 4
+        assert all(process.status == STOPPED for process in started_ones)
+    finally:
+        gate.set()
+
+
 def test_what_an_ended_command_left_running_can_be_stopped_and_is_not_cleared(
     manager, workspace, monkeypatch
 ):
     """`./start.sh` that runs a server with `&` and exits has "exited 0" while
     the server goes on; it must stay stoppable, and on the list so closing the
     session still reaches it."""
-    # Past the half second an exit waits for the last of the output.
-    monkeypatch.setattr(background_tools, "FIRST_LOOK_SECONDS", 1.0)
+    # Past the half second an exit waits for the last of the output, with room
+    # for a busy machine: the look returns once the script has exited (#152).
+    monkeypatch.setattr(background_tools, "FIRST_LOOK_SECONDS", UNTIL_SECONDS)
     first_look = run_command(
         start_script(workspace.root, LOOP), background=True, workspace=workspace, processes=manager
     )
@@ -261,7 +387,7 @@ def test_the_end_of_what_an_ended_command_left_running_is_told(manager, tmp_path
     assert _until(lambda: manager.recorded.of_type("process_exited"))
     assert manager.recorded.of_type("process_exited")[0].data["alive"] is True
 
-    assert _until(lambda: not process.alive, timeout=3.0)
+    assert _until(lambda: not process.alive)
     assert _until(lambda: manager.recorded.of_type("process_ended"))
     time.sleep(0.1)
     types = [event.type for event in manager.recorded.events]
@@ -270,7 +396,7 @@ def test_the_end_of_what_an_ended_command_left_running_is_told(manager, tmp_path
 
 def test_an_exit_with_nothing_left_running_owes_no_second_event(manager, tmp_path):
     process = manager.start("echo done", cwd=tmp_path)
-    assert process.wait(2.0)
+    assert process.wait(UNTIL_SECONDS)
     time.sleep(0.1)
 
     assert manager.recorded.of_type("process_exited")[0].data["alive"] is False
@@ -290,7 +416,7 @@ def test_a_pipe_held_outside_the_group_is_not_offered_a_stop(manager, workspace)
     assert _until(lambda: bool(process.output().lines))
     escaped = int(process.output().lines[0])
     try:
-        assert process.wait(2.0)
+        assert process.wait(UNTIL_SECONDS)
         assert not process.alive
         said = stop_process(process.id, workspace=workspace, processes=manager)
         assert "already ended" in said
@@ -360,14 +486,21 @@ def test_stopping_several_managers_shares_one_grace(tmp_path):
 
 def test_a_backgrounded_command_returns_at_once_instead_of_hanging(manager, workspace):
     """Before DR-062 this waited out the whole timeout: the loop held the pipe."""
+    timeout = 10
     started = time.monotonic()
-    result = run_command(f"{LOOP} &", workspace=workspace, timeout=10, processes=manager)
+    result = run_command(f"{LOOP} &", workspace=workspace, timeout=timeout, processes=manager)
 
-    assert time.monotonic() - started < 2.0
+    assert time.monotonic() - started < timeout / 2
     assert result.startswith("Started in the background as process p")
-    assert "Still running" in result and "tick 0" in result
+    # Its output is read on, whether or not a busy machine had started the
+    # loop within the first look (#152).
+    assert "Still running" in result
     (process,) = manager.running()
     assert process.command == LOOP
+    assert _until(lambda: "tick 0" in process.output().lines)
+    # "tick", not "tick 0": the look may end in the middle of the first line.
+    shown = result.split("Its output so far:\n", 1)[1]
+    assert shown.startswith(("tick", "(no output yet)"))
     assert f'process_output(process_id="{process.id}")' in result
 
 
@@ -378,7 +511,11 @@ def test_background_true_does_the_same_without_an_ampersand(manager, workspace):
     assert [process.command for process in manager.running()] == [SLEEP]
 
 
-def test_a_background_command_that_ends_at_once_says_how(manager, workspace):
+def test_a_background_command_that_ends_at_once_says_how(manager, workspace, monkeypatch):
+    # The look returns as soon as the command exits, so a long one costs a
+    # passing run nothing, and a loaded machine still gets python3 started,
+    # printing and exited inside it (#152).
+    monkeypatch.setattr(background_tools, "FIRST_LOOK_SECONDS", 10.0)
     result = run_command(
         f"{PYTHON} -c \"print('boom'); raise SystemExit(2)\" &",
         workspace=workspace,
@@ -389,10 +526,11 @@ def test_a_background_command_that_ends_at_once_says_how(manager, workspace):
 
 
 def test_without_a_manager_a_background_command_is_refused_not_hung(workspace):
+    timeout = 10
     started = time.monotonic()
-    result = run_command(f"{LOOP} &", workspace=workspace, timeout=10)
+    result = run_command(f"{LOOP} &", workspace=workspace, timeout=timeout)
 
-    assert time.monotonic() - started < 1.0
+    assert time.monotonic() - started < timeout / 2
     assert result.startswith("Error:") and "background" in result
 
 
@@ -604,7 +742,7 @@ def test_local_addresses_it_prints_are_kept_to_open(manager, tmp_path):
     )
     script = "; ".join(f"print({line!r})" for line in printed.split(";"))
     process = manager.start(f'{PY} "{script}"', cwd=tmp_path)
-    assert process.wait(2.0)
+    assert process.wait(UNTIL_SECONDS)
 
     assert process.to_dict()["links"] == [
         "http://localhost:8000/",
@@ -620,7 +758,7 @@ def test_python_output_arrives_while_it_runs_not_when_it_ends(manager, tmp_path)
         f"{PYTHON} -c \"import time; print('listening'); time.sleep(30)\"", cwd=tmp_path
     )
     try:
-        assert _until(lambda: process.output().lines == ("listening",), timeout=3.0)
+        assert _until(lambda: process.output().lines == ("listening",))
     finally:
         manager.stop(process.id)
 
@@ -658,9 +796,10 @@ def test_a_look_with_unseen_output_returns_at_once(manager, workspace):
     background_tools.start_in_background(SLEEP, processes=manager, cwd=workspace.root)
     (process,) = manager.running()
     process.shown_lines = -1  # as if it had printed since the last look
+    wait = 20
     started = time.monotonic()
-    process_output(process.id, wait=20, workspace=workspace, processes=manager)
-    assert time.monotonic() - started < 2
+    process_output(process.id, wait=wait, workspace=workspace, processes=manager)
+    assert time.monotonic() - started < wait / 2
     stop_process(process.id, workspace=workspace, processes=manager)
 
 
@@ -678,7 +817,8 @@ def test_wait_zero_returns_at_once_and_a_bad_wait_is_bounded(manager, workspace)
     (process,) = manager.running()
     started = time.monotonic()
     shown = process_output(process.id, wait=0, workspace=workspace, processes=manager)
-    assert time.monotonic() - started < 1
+    # Far below the 120 s a missing wait would mean.
+    assert time.monotonic() - started < background_tools.WAIT_DEFAULT_SECONDS / 12
     assert "since you last looked" in shown
     assert background_tools._wait_seconds("lots") == background_tools.WAIT_DEFAULT_SECONDS
     assert background_tools._wait_seconds(10_000) == background_tools.WAIT_MAX_SECONDS

@@ -59,7 +59,9 @@ path.
 - **Fix:** cap `spark`'s accepted writes (one file, or a small edit budget) in a wrapper on
   `edit_file`, and suggest `craft` when it is reached.
 
-## Pipeline-3: Validate's loopbacks are unbounded by default
+## Pipeline-3: Validate's loopbacks are unbounded by default, #60 (fixed)
+
+- **Fixed** (2026-12-12, #60): DR-003 amended per Discussion #140, so the record now says what the code does. DR-003.c7 is restated and proved by `AutoSE.Pipeline.Runner.loopbacks_bounded_when_set`; the old witness is kept untagged as `default_loopbacks_unbounded_before`, and the repro is an ordinary test.
 
 - **Claim:** DR-003.c7, "… with targeted feedback instead of restarting from scratch, bounded by
   an attempt cap and time budget."
@@ -157,6 +159,14 @@ that bare words and dotfiles with no extension are left out rests on the witness
 
 ## Pipeline-6: a large file put back as it was is still shown as changed
 
+**Fixed by nitheesh-me/autose#39.** A change that is not restorable keeps the size and SHA-256
+of each side (#50). `_as_on_disk` re-reads the fingerprint of the file on disk for such a change
+(`file_fingerprint`, whatever its size), and `_differs` leaves it out when that is the
+fingerprint it had before the run; it is still named when either fingerprint is unknown. Only
+reachable through Validate, which no shipped tier runs since DR-083. Lean proves DR-071.c2
+(`AutoSE.Pipeline.Inputs.put_back_large_file_not_shown`); the old witness is kept, untagged, as
+`put_back_large_file_shown_before` over `runChangesBefore`. The record below is as found.
+
 - **Claim:** DR-071.c2, "Reading the disk, not the journal's last write, means a file a command
   changed afterwards is shown as it now is. A file put back as it was is not shown."
 - **Code:** `src/logic/workflows/run_changes.py:61` (`… or not change.restorable` keeps every
@@ -178,6 +188,13 @@ that bare words and dotfiles with no extension are left out rests on the witness
 
 ## Pipeline-7: the diff section can exceed 12,000 characters
 
+**Fixed by nitheesh-me/autose#40.** `run_changes` counts the newline that joins a block to the
+one before it, so the fenced diff, newlines included, is at most `MAX_CHARS`; a block that would
+go over is named instead. Lean proves DR-071.c3 (`diff_within_budget`, with the invariant
+`diffBudget_inv`); the witness below is kept untagged as `joined_diff_over_budget_before` over
+`runChangesBefore40`. Only reachable through Validate, which no shipped tier runs since DR-083.
+The record below is as found.
+
 - **Claim:** DR-071.c3, "At most 12,000 characters of diff are included; a file whose diff would
   go over is named, and Validate reads it itself."
 - **Code:** `src/logic/workflows/run_changes.py:72` and `:79`: each block is counted alone, then the
@@ -197,6 +214,16 @@ that bare words and dotfiles with no extension are left out rests on the witness
 
 ## Pipeline-8: a narrower request turns the no-change nudge off (DR-085), #75
 
+- Fixed by #75's PR (with #76): `asks_for_no_changes` reads the prompt as words and counts a
+  phrase only when it ends its clause (a clause mark, the end, or a word such as "and", "just",
+  "please" that starts the next one), and "no changes" only where a request can start (the
+  start of a clause, or after "make", "please", "want", "like", "but", "and", "just", "so", "sure", "ensure",
+  "absolutely", "strictly"), followed by the end of the clause, "to the code", or a "should be
+  made" / "needed" form. The
+  refutation below is now the proof `narrower_request_keeps_nudge`; the old witness is kept,
+  untagged, as `narrow_request_lost_nudge_before` on `asksNoChangesBefore`. The test is kept as
+  a regression test, with property tests in `tests/test_no_changes_request.py`.
+
 - Claim: DR-085.c18, "A narrower request (\"don't edit anything in harness/\") keeps the nudge."
 - Code: `src/logic/workflows/staged.py:196` (`_NO_CHANGES`): after "don't change the code" only
   `in`, `under`, `inside`, `within`, `except`, `other`, `but`, `outside` mark a narrower
@@ -212,6 +239,12 @@ that bare words and dotfiles with no extension are left out rests on the witness
 
 ## Pipeline-9: "Do not make any changes" still nudges Execute to change files (DR-085), #76
 
+- Fixed by #75's PR (with #76): a negated `make`/`makes`/`making`/`do`/`doing`, an optional
+  determiner, an optional `code`/`file` and `change(s)`/`edit(s)`/`modification(s)`, ending its clause or going on "to the
+  code" and ending, is a request for no changes. The refutation below is now the proof
+  `no_changes_request_not_nudged` (any words before it); the old witness is kept, untagged, as
+  `make_no_changes_nudged_before`. The test is kept as a regression test.
+
 - Claim: DR-085.c19, "A request that says not to change files is not pushed to change them."
 - Code: `src/logic/workflows/staged.py:196`: the verbs are `chang|modif|edit|touch|alter|writ`;
   "make" is not one, and "no changes" needs the word "no".
@@ -223,6 +256,15 @@ that bare words and dotfiles with no extension are left out rests on the witness
 - Fix: accept `(make|do)\s+(no|any)\s+changes` with a preceding negation.
 
 ## Pipeline-10: an Execute that changed nothing keeps its lost ledger (DR-085), #77
+
+**Fixed by nitheesh-me/autose#77.** `track_changes`' `notifying` wrapper now reads the file
+before and after the call (`_file_digest`) and adds the path to `memory.files_changed` only when
+the two differ, or when the one before could not be read. A write that put back the same bytes
+is no change, so `_keep_ledger` runs such an Execute again. The change journal was not used, as
+the issue suggested, because a run can have none (`request.journal` is `None`); the wrapper's own
+before-and-after check needs no journal and agrees with it on such a write. Lean proves
+DR-085.c10 (`ledger_kept_only_after_a_change`); the witness below is kept untagged against the
+wrapper before this fix (`changedPathsBefore`). The record below is as found.
 
 - Claim: DR-085.c10, "This applies only when the run has changed a file through the write
   tools; an Execute that changed nothing and lost its ledger is run again, as before."
@@ -238,9 +280,143 @@ that bare words and dotfiles with no extension are left out rests on the witness
 - Fix: decide on the change journal (a change with `before != after`) rather than on
   `files_changed`.
 
+## Pipeline-11: a Plan whose ledger never parses is retried with no pause, #130
+
+**Fixed by nitheesh-me/autose#130, as a design change to DR-030 (amended 2026-12-11).** With
+`max_format_retries` unset, `_run_stage` now counts the attempts in a row that failed for the
+same reason, and fails the stage at the fifth (`SAME_FAILURE_LIMIT`) with a message that names
+the reason. An attempt fails when `_adopt` refuses its reply (and the repair fails) or when it
+ends incomplete, as an empty turn does after the DR-019 nudges; one cut off by a configured
+`max_tool_rounds` (`round_cap`) is not counted, and the count starts again after it. The reason
+is `_failure_reason` of the complaint: case folded and runs of whitespace as one space, or, for
+a missing section, only the section's name. Every retry after the first waits
+`RETRY_PAUSE_SECONDS` (1 s) in short sleeps that read the cancel token, so a stop ends the wait
+at once. A configured `max_format_retries` allows the same attempts and gives the same message
+as before (its retries are paced too), and turns the same-reason stop off. In Lean, DR-030.c18
+is retired (out of scope, superseded) and its two halves stay untagged over the old runner
+(`malformed_ledger_loops_until_stopped_before`, `empty_turns_loop_until_stopped_before`, over
+`runStageBefore`). The new claims proved: c20 and c27 `same_failure_stops_stage` and
+`same_failure_stops_from_any_state`, c21 `same_reason_when` and `same_reason_only_when` (with a
+differential test of `failureReason`), c22 `changing_refusals_loop_until_stopped`, c25
+`configured_cap_unchanged` (with a cap, `runStage` equals `runStageBefore`), c28
+`round_capped_not_counted`. Out of scope for the model and covered by tests: c23 (the pause;
+the model has no clock, and `pause_after_first_retry` stays untagged), c24 (a stop cuts the
+wait short) and c26 (the message names the reason). Not covered: a model whose failures keep
+changing reason still loops until stopped, about one attempt a second; that includes an
+artifact over the size cap, whose complaint gives its length, and a malformed ledger line, whose complaint quotes the line (measured and put to the person as options in a comment on #130, 2026-12-11). The record below is as found; the
+theorem it names is now `malformed_ledger_loops_until_stopped_before`.
+
+Found in a dashboard run ("Retrying Plan ... ×3226"), not by the model. Lean proves the DR-030
+cost it rests on: `AutoSE.Pipeline.Runner.malformed_ledger_loops_until_stopped` (DR-030.c18).
+
+- **DR** DR-030's Negative consequences: "A genuinely stuck model — one that returns an empty
+  turn or a malformed ledger forever — now loops until someone stops it". The code does what the
+  DR accepts; what the DR does not discuss is the pace: `_run_stage` retries at once, each
+  attempt a stage call and a format repair.
+- **Trigger** a craft request against a model that never writes `## REQUIREMENTS STATUS` and
+  answers quickly.
+- **Repro** `test_a_stuck_plan_is_not_retried_at_full_speed`: 4,074 requests in 1 s locally.
+- **Severity** med (requests to the model endpoint). **Security** no: the user starts the run,
+  the dashboard is token-gated, and the requests go to the endpoint the user configured.
+- **Fix** a decision (Options in the issue): stop a stage whose reply is refused for the same
+  reason several times running, or back off between format retries, or a finite default.
+
+## Pipeline-12: a second pass that checked nothing drops the defect the first one named, #159
+
+**Fixed by nitheesh-me/autose#159.** The runner keeps the first pass's reason while the re-check
+runs (`unconfirmed`). If the re-check also checks nothing, `_with_unconfirmed` adds it to the
+feedback Execute gets: "The validation pass before it also failed the work, saying: … Neither
+pass checked whether that is so." If the re-check verified some of what the first pass left
+unmet, it says that instead ("The re-check has since verified R2, and did not check R3."). It is
+also in the message when the validation cap ends the run on the re-check. It is still kept out of
+the retry digest. No reason, or the same reason again, adds nothing. The repro is an ordinary test now. Still no Lean theorem: the runner
+model carries no feedback text. The record below is as found.
+
+Seen while reviewing #7's fix (#126). No Lean witness: the runner model carries no feedback
+text. No tier runs Validate since DR-083, so no shipped run reaches it.
+
+- **Claim** DR-068's amendment (#7): "A `VERDICT: FAIL` with a reason does not tell a defect the
+  pass found from a note that it did not check." `_recheck`'s docstring: "the re-check is asked
+  to confirm it, and a confirmed defect reaches Execute through that pass's own verdict."
+- **Code** `src/logic/workflows/staged.py:411-425`: the re-check runs once (`rechecked`). When it
+  also leaves R2 `Unverified`, it goes to Execute with its own feedback; the first pass's reason
+  was not recorded as an attempt (on purpose, see Pipeline-13) and is not in the new feedback.
+- **Trigger** pass 1: R2 `Unverified`, `VERDICT: FAIL execute — returns None on empty input`;
+  pass 2: R2 `Unverified`, `VERDICT: FAIL execute — ran out of time before checking R2`.
+- **Repro** (`test_a_second_unchecked_pass_keeps_the_first_pass_s_defect`): Execute is told
+  "These requirements are not verified: R2. The validator said: ran out of time before checking
+  R2", and nothing about `None`.
+- **Severity** low (no shipped tier).
+- **security:** no.
+- **Fix** when the re-check also checked nothing, pass the first pass's reason on to Execute,
+  marked as not confirmed.
+
+## Pipeline-13: the re-check is told not to repeat "Run a check", and that the work changed, #160
+
+**Fixed by nitheesh-me/autose#160.** (b) The re-check's attempt is recorded as a fact,
+"It did not check R2." (`_unchecked_attempt`), so "Do not repeat these approaches" no longer
+lists its own instruction. (c) A re-check gets `RECHECK_CHECKS_NOTICE`: no stage has changed the
+work since the previous validation pass, and it still runs every earlier check again (DR-068.c4)
+and treats one that passed before and fails now as a regression (a script from a pass before the
+last Execute may be the first to see one). It is not told that the work changed. A pass after
+Execute still gets `EARLIER_CHECKS_NOTICE`. Both repros are ordinary tests now. Still no Lean
+theorem. The record below is as found.
+
+Seen while reviewing #7's fix (#126). No Lean witness, as for Pipeline-12. No shipped run
+reaches it.
+
+- **Claim** the comment at `src/logic/workflows/staged.py:414-418`: the reason "is not recorded
+  as an attempt: under 'do not repeat these approaches' it would read as an instruction not to
+  fail on it again". `EARLIER_CHECKS_NOTICE` (`:1038`): "The work has changed since they ran."
+- **Code** (b) the attempt recorded is `_recheck(replace(verdict, reason="")).feedback`, which
+  ends "Run a check for each of them first.", so the re-check's prompt lists that instruction
+  under "Do not repeat these approaches". (c) `_restore_checks` runs before every Validate pass,
+  the re-check too, and adds the notice; nothing has run since the pass that wrote the scripts.
+- **Trigger** as Pipeline-12, with a check script written by pass 1.
+- **Repro** (`test_the_re_check_is_not_told_not_to_run_a_check`,
+  `test_the_re_check_is_not_told_the_work_changed`).
+- **Severity** low (no shipped tier).
+- **security:** no.
+- **Fix** (b) record only the unmet IDs ("R2 was not checked"), not the instruction; (c) leave
+  out the sentence about changed work, or the whole notice, when the pass is a re-check.
+
+## #7: an explicit `FAIL` with a reason is re-checked without the reason
+
+Found with the first cluster (`AutoSE.Staged`), before these Pipeline-<n> entries; recorded here
+when it was fixed.
+
+**Fixed by nitheesh-me/autose#7.** The route stays: DR-068 now says that a pass that left
+something unmet, and every unmet requirement `Unverified`, checked nothing, whatever its verdict
+line says (DR-068.c5), since the line cannot tell a defect it found from a note that it did not
+check. `derive_verdict` keeps
+what an explicit `FAIL` said in `Verdict.reason`, and `staged._recheck` passes it to the pass run
+again (DR-068.c6). Lean proves DR-068.c2 (`AutoSE.Staged.failing_pass_sent_back`) and c5
+(`checked_nothing_from_ledger`); for c6 it proves only what `_recheck` builds
+(`recheck_told_reason`, untagged, since `run` carries no feedback), and the prompt the pass run
+again gets is checked in Python, so c6 counts as unmodelled. The old witness
+`explicit_fail_rerouted_to_validate` is kept untagged. DR-068.c2's last clause, about check scripts,
+is now its own claim, DR-068.c4, not modelled. The record below is as found.
+
+- **Claim:** DR-068.c2, "a failing pass sends work back (DR-005), a pass that checked nothing is
+  run again once".
+- **Code:** `src/logic/workflows/staged.py` (`StagedWorkflow.stream`): when `unchecked_only`, the
+  verdict's target became Validate and its feedback a fixed message naming only the unmet IDs.
+- **Trigger:** Validate returns `R1 [Verified]`, `R2 [Unverified]` and
+  `VERDICT: FAIL execute — returns None on empty input`.
+- **Repro:** `tests/model/test_findings.py::test_explicit_fail_keeps_its_reason_in_the_recheck`.
+  On `verified-se` before the fix, the re-check feedback was "The previous validation pass stopped
+  before it confirmed these requirements: R2. Run a check for each of them first.", without the
+  defect.
+- **Lean:** `AutoSE.Staged.explicit_fail_rerouted_to_validate`.
+- **Severity:** low. No tier has had a Validate stage since DR-083.
+- **Security:** no.
+
 ## Out-of-scope reclassifications
 
-None. Every unmodelled claim in these DRs is now proved or refuted.
+None. Every unmodelled claim in these DRs is proved or refuted, except two that #7 split out of
+DR-068: c4 (check scripts are run again after a loopback; never modelled, it was part of c2) and
+c6 (the pass run again is told the reason; `run` carries no feedback, so only what `_recheck`
+builds is proved, by the untagged `recheck_told_reason`, and the prompt is checked in Python).
 
 ## Notes
 

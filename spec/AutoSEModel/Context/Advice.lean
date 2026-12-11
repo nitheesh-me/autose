@@ -495,6 +495,9 @@ theorem adjustable_remedy_is_yaml (i : MInfo) (p : String) (mu : Nat) :
 
 /-! ### Window choices (DR-035) -/
 
+/-- `_POWERS_OF_TWO`: 2^0 … 2^63 (#30). -/
+def powersOfTwo : List Nat := (List.range 64).map (2 ^ ·)
+/-- `_PRESETS`, before #30. -/
 def presets : List Nat := [8192, 16384, 32768, 65536, 131072, 262144]
 def unknownMaximumCap : Nat := 131072
 
@@ -503,7 +506,7 @@ def insertSorted (x : Nat) : List Nat → List Nat
   | y :: ys => if x < y then x :: y :: ys else if x = y then y :: ys else y :: insertSorted x ys
 
 inductive Note where
-  | minimum | tight | room | largerSpill | largerMayPush | largerMemory
+  | belowMinimum | minimum | tight | room | largerSpill | largerMayPush | largerMemory
   deriving DecidableEq, Repr, Inhabited
 
 structure Choice where
@@ -513,8 +516,26 @@ structure Choice where
   recommended : Bool
   deriving DecidableEq, Repr, Inhabited
 
-@[py_mirror "logic.inference.context_advice.window_choices"]
-def windowChoices (i : MInfo) (minUsable : Nat) (comfortable : Nat := comfortableTokens) :
+/-- `window_choices`, over the window sizes it may offer. -/
+def windowChoicesFrom (sizes : List Nat) (i : MInfo) (minUsable : Nat)
+    (comfortable : Nat := comfortableTokens) : List Choice :=
+  let ceiling := orNat i.maximum unknownMaximumCap
+  let larger := match i.gpu with
+    | some g => if onCpu (some g) then Note.largerSpill else .largerMayPush
+    | none => .largerMemory
+  let base := sizes.filter (fun t => minUsable ≤ t ∧ t ≤ ceiling)
+  let offered := match i.served with
+    | some (n + 1) => insertSorted (n + 1) base
+    | _ => base
+  offered.map fun t =>
+    { tokens := t
+      note := if t < minUsable then .belowMinimum else if t < comfortable / 2 then .minimum
+        else if t < comfortable then .tight else if t = comfortable then .room else larger
+      current := i.served == some t
+      recommended := t == max minUsable (min comfortable ceiling) }
+
+/-- Before #122, `window_choices` picked each note against `comfortable // 2` only. -/
+def windowChoicesBefore (i : MInfo) (minUsable : Nat) (comfortable : Nat := comfortableTokens) :
     List Choice :=
   let ceiling := orNat i.maximum unknownMaximumCap
   let larger := match i.gpu with
@@ -531,13 +552,81 @@ def windowChoices (i : MInfo) (minUsable : Nat) (comfortable : Nat := comfortabl
       current := i.served == some t
       recommended := t == max minUsable (min comfortable ceiling) }
 
-/-- DR-035: `window_choices()` offers "the powers of two from AutoSE's minimum to the model's
-maximum". For a model whose maximum is 2^19 (524,288) the offer stops at 262,144: the presets end
-there, so 524,288 — a power of two between the minimum and the maximum — is never offered. -/
-@[dr_refutes "DR-035.c11" 30]
-theorem choices_stop_at_262144 :
+@[py_mirror "logic.inference.context_advice.window_choices"]
+def windowChoices (i : MInfo) (minUsable : Nat) (comfortable : Nat := comfortableTokens) :
+    List Choice :=
+  windowChoicesFrom powersOfTwo i minUsable comfortable
+
+/-- `window_choices` before #30: only the six presets (with #122's notes). -/
+def windowChoicesPresets (i : MInfo) (minUsable : Nat) (comfortable : Nat := comfortableTokens) :
+    List Choice :=
+  windowChoicesFrom presets i minUsable comfortable
+
+theorem mem_insertSorted (x y : Nat) : ∀ l : List Nat, x ∈ insertSorted y l ↔ x = y ∨ x ∈ l
+  | [] => by simp [insertSorted]
+  | z :: zs => by
+    unfold insertSorted
+    split
+    · simp
+    · split
+      · rename_i h; subst h; simp
+      · simp only [List.mem_cons, mem_insertSorted x y zs]; exact or_left_comm
+
+theorem windowChoicesFrom_tokens (sizes : List Nat) (i : MInfo) (m c t : Nat) :
+    t ∈ (windowChoicesFrom sizes i m c).map (·.tokens) ↔
+      (t ∈ sizes ∧ m ≤ t ∧ t ≤ orNat i.maximum unknownMaximumCap) ∨
+      (i.served = some t ∧ 0 < t) := by
+  unfold windowChoicesFrom
+  simp only [List.map_map]
+  cases hs : i.served with
+  | none => simp [List.mem_filter]
+  | some n =>
+    cases n with
+    | zero => simp [List.mem_filter]; intro h1 h2; omega
+    | succ n =>
+      simp only [List.mem_map, Function.comp_def, exists_eq_right, mem_insertSorted,
+        List.mem_filter, decide_eq_true_eq, Option.some.injEq]
+      constructor
+      · rintro (h | h)
+        · exact Or.inr ⟨h.symm, by omega⟩
+        · exact Or.inl h
+      · rintro (h | ⟨h, _⟩)
+        · exact Or.inr h
+        · exact Or.inl h.symm
+
+/-- DR-035.c11: `window_choices()` offers "the powers of two from AutoSE's minimum to the model's
+maximum". For a model with a published maximum, every power of two from the minimum to the
+maximum is offered, and everything offered is such a power or the window in use (#30). -/
+@[dr_claim "DR-035.c11"]
+theorem choices_are_the_powers_of_two (i : MInfo) (m M t : Nat) (hM : i.maximum = some (M + 1))
+    (ht : t < 2 ^ 64) :
+    t ∈ (windowChoices i m).map (·.tokens) ↔
+      ((∃ k, t = 2 ^ k) ∧ m ≤ t ∧ t ≤ M + 1) ∨ (i.served = some t ∧ 0 < t) := by
+  unfold windowChoices
+  rw [windowChoicesFrom_tokens]
+  simp only [hM, orNat]
+  have hp : t ∈ powersOfTwo ↔ ∃ k, t = 2 ^ k := by
+    simp only [powersOfTwo, List.mem_map, List.mem_range]
+    constructor
+    · rintro ⟨k, _, rfl⟩; exact ⟨k, rfl⟩
+    · rintro ⟨k, rfl⟩
+      refine ⟨k, ?_, rfl⟩
+      exact Classical.byContradiction fun hk => by
+        have : 2 ^ 64 ≤ 2 ^ k := Nat.pow_le_pow_right (by omega) (by omega)
+        omega
+  rw [hp]
+
+/-- The same model as the finding below: 524,288 is now offered. -/
+example :
     (windowChoices { served := some 32768, measured := true, maximum := some 524288 } 8192).map
-        (·.tokens) = [8192, 16384, 32768, 65536, 131072, 262144] ∧
+        (·.tokens) = [8192, 16384, 32768, 65536, 131072, 262144, 524288] := by decide +kernel
+
+/-- Before #30, DR-035.c11 did not hold: for a model whose maximum is 2^19 (524,288) the offer
+stopped at 262,144, where the presets end, so 524,288 was never offered. Kept as the record of
+the finding; no longer tagged. -/
+theorem choices_stop_at_262144_before :
+    (windowChoicesPresets { served := some 32768, measured := true, maximum := some 524288 }
+        8192).map (·.tokens) = [8192, 16384, 32768, 65536, 131072, 262144] ∧
     8192 ≤ 2 ^ 19 ∧ 2 ^ 19 ≤ 524288 := by decide
 
 /-! ### Which verdicts become standing warnings (DR-034) -/
@@ -640,25 +729,101 @@ theorem only_attention_is_reported (info : Option MInfo) (p : String) (serves : 
           obtain ⟨m, ⟨_, hm⟩, rfl⟩ := ha
           simp [Advice.needsAttention]; exact Or.inl (by simpa using hm)
 
-/-- DR-022: "When `max_context_length` exceeds `context_length`, session setup emits a warning
-naming both numbers and quoting `OLLAMA_CONTEXT_LENGTH=32768 ollama serve`." Since DR-034 a
-32,768-token window on a 262,144-token Ollama model gives no warning at all, and since DR-035 an
-Ollama remedy is never that command. -/
-@[dr_refutes "DR-022.c4" 60]
-theorem capped_window_no_warning :
+/-- Before #60: DR-022 said "When `max_context_length` exceeds `context_length`, session setup
+emits a warning naming both numbers and quoting `OLLAMA_CONTEXT_LENGTH=32768 ollama serve`."
+Since DR-034 a 32,768-token window on a 262,144-token Ollama model gives no warning at all, and
+since DR-035 an Ollama remedy is never that command. Kept as the record of the finding. -/
+theorem capped_window_no_warning_before :
     isContextCapped { served := some 32768, maximum := some 262144 } = true ∧
     capabilityWarnings (some { served := some 32768, maximum := some 262144 }) "ollama" true = [] ∧
     capabilityWarnings (some { served := some 16384, maximum := some 262144 }) "ollama" true =
       [.window ⟨.warning, some 32768, .yaml 32768, true⟩] := by decide
 
-/-- DR-035: each offered window has "a note about what it means here: the minimum, tight, …".
-A model served at 4,096 with an 8,192 floor is offered its own window (it is in use), noted as
-the minimum: the note is chosen against `comfortable / 2`, never against `min_usable`, so a
-window below the floor reads as the floor. -/
-@[dr_refutes "DR-035.c14" 122]
-theorem below_minimum_labelled_minimum :
-    (windowChoices { served := some 4096, measured := true, maximum := some 4096 } 8192).map
+/-- DR-022 (amended, #60): setup warns when the window is too small for AutoSE, and a window
+capped on purpose that clears the bar gets no warning. A 32,768-token cap on a 262,144-token
+Ollama model: no warning. 16,384 tokens: DR-034's `warning`, with AutoSE's own setting as the
+remedy (`inference.context_limit`, adjustable from the CTX panel). 4,096 tokens, below AutoSE's
+minimum: the below-minimum warning. A runtime that does not serve the window it is asked for is
+given its own setting instead. -/
+@[dr_claim "DR-022.c4"]
+theorem too_small_window_warns :
+    capabilityWarnings (some { served := some 32768, maximum := some 262144 }) "ollama" true = [] ∧
+    capabilityWarnings (some { served := some 16384, maximum := some 262144 }) "ollama" true =
+      [.window ⟨.warning, some 32768, .yaml 32768, true⟩] ∧
+    (capabilityWarnings (some { served := some 4096, maximum := some 262144 }) "ollama" true).any
+      (fun w => match w with | .tooSmall _ => true | _ => false) = true := by decide
+
+/-- The #122 witness, before the fix, untagged: a model served at 4,096 with an 8,192 floor is
+offered its own window (it is in use), noted as the minimum: the note was chosen against
+`comfortable / 2`, never against `min_usable`, so a window below the floor read as the floor. -/
+theorem below_minimum_labelled_minimum_before :
+    (windowChoicesBefore { served := some 4096, measured := true, maximum := some 4096 } 8192).map
         (fun c => (c.tokens, c.note, c.current)) = [(4096, .minimum, true)] ∧
     4096 < minUsableTokens := by decide
+
+/-- The same input, after the fix: the window in use is noted as below the minimum. -/
+theorem below_minimum_noted_after :
+    (windowChoices { served := some 4096, measured := true, maximum := some 4096 } 8192).map
+        (fun c => (c.tokens, c.note, c.current)) = [(4096, .belowMinimum, true)] := by decide
+
+/-- DR-035: each offered window has "a note about what it means here: the minimum, tight, room
+for every stage, or more room at a cost that depends on whether the model already spills to the
+CPU". Each note says where the window stands: below the floor (only the window in use can be,
+#122), the minimum (at least the floor, under half the comfortable window), tight (under the
+comfortable window), room (exactly it), or more room, at the cost the GPU share decides. -/
+@[dr_claim "DR-035.c14"]
+theorem notes_say_what_the_window_means (i : MInfo) (mu : Nat) :
+    ∀ c ∈ windowChoices i mu,
+      (c.note = .belowMinimum ↔ c.tokens < mu) ∧
+      (c.note = .minimum ↔ mu ≤ c.tokens ∧ c.tokens < comfortableTokens / 2) ∧
+      (c.note = .tight ↔ mu ≤ c.tokens ∧ comfortableTokens / 2 ≤ c.tokens ∧
+        c.tokens < comfortableTokens) ∧
+      (c.note = .room ↔ mu ≤ c.tokens ∧ c.tokens = comfortableTokens) ∧
+      (c.note = .largerSpill ↔ mu ≤ c.tokens ∧ comfortableTokens < c.tokens ∧
+        ∃ g, i.gpu = some g ∧ onCpu (some g) = true) := by
+  intro c hc
+  simp only [windowChoices, windowChoicesFrom, List.mem_map] at hc
+  obtain ⟨t, _, rfl⟩ := hc
+  have hk : comfortableTokens / 2 < comfortableTokens := by decide
+  by_cases h1 : t < mu
+  · simp [h1]; omega
+  · by_cases h2 : t < comfortableTokens / 2
+    · simp [h1, h2]; omega
+    · by_cases h3 : t < comfortableTokens
+      · simp [h1, h2, h3]; omega
+      · by_cases h4 : t = comfortableTokens
+        · subst h4; simp [h1, h2]; omega
+        · have h5 : comfortableTokens < t := by omega
+          cases hg : i.gpu with
+          | none => simp [h1, h2, h3, h4]
+          | some g =>
+            by_cases hc : onCpu (some g) = true
+            · simp [h1, h2, h3, h4, hc]; omega
+            · simp [h1, h2, h3, h4, hc]
+
+theorem mem_insertSorted_self (x : Nat) : ∀ l : List Nat, x ∈ insertSorted x l
+  | [] => by simp [insertSorted]
+  | y :: ys => by
+    unfold insertSorted
+    split
+    · exact List.mem_cons_self
+    · split
+      · rename_i h; subst h; exact List.mem_cons_self
+      · exact List.mem_cons_of_mem _ (mem_insertSorted_self x ys)
+
+/-- DR-035, amended for #122: the window in use is offered even below the minimum, noted as below
+it, and "AutoSE's minimum" is never the note of a window below the minimum. -/
+@[dr_claim "DR-035.c15"]
+theorem below_minimum_offered_and_noted (i : MInfo) (mu n : Nat) (hs : i.served = some n)
+    (hn : 0 < n) :
+    (∃ c ∈ windowChoices i mu, c.tokens = n ∧ c.current = true) ∧
+      ∀ c ∈ windowChoices i mu, c.tokens < mu → c.note = .belowMinimum ∧ c.note ≠ .minimum := by
+  refine ⟨?_, fun c hc hlt => ?_⟩
+  · obtain ⟨m, rfl⟩ : ∃ m, n = m + 1 := ⟨n - 1, by omega⟩
+    refine ⟨_, List.mem_map.mpr ⟨m + 1, ?_, rfl⟩, rfl, by simp [hs]⟩
+    simp only [windowChoices, windowChoicesFrom, hs]
+    exact mem_insertSorted_self _ _
+  · have := (notes_say_what_the_window_means i mu c hc).1.mpr hlt
+    exact ⟨this, by rw [this]; decide⟩
 
 end AutoSE.Context.Advice

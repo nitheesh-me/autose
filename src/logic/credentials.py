@@ -27,6 +27,7 @@ from __future__ import annotations
 
 import os
 import threading
+import unicodedata
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -36,6 +37,7 @@ from .user_config import atomic_write_text, read_yaml_mapping, user_config_dir
 
 __all__ = [
     "CREDENTIALS_FILENAME",
+    "checked_key",
     "CredentialStore",
     "KeyView",
     "ProviderKey",
@@ -84,11 +86,30 @@ def validate_api_key(key: str) -> str:
         raise ConfigurationError("the API key is empty")
     if len(value) > _MAX_KEY_LENGTH:
         raise ConfigurationError("that is too long to be an API key")
-    if any(ord(char) < 0x21 or ord(char) == 0x7F for char in value):
+    if any(char.isspace() or unicodedata.category(char) == "Cc" for char in value):
         # Whitespace or a control character inside a key is a paste error at
-        # best, and a header-injection attempt at worst.
+        # best, and a header-injection attempt at worst. Every Unicode space
+        # (a no-break space, U+3000) and every control character (C0, DEL and
+        # C1, such as NEL) counts, not only the ASCII ones.
         raise ConfigurationError("an API key cannot contain spaces or control characters")
+    if any(ord(char) > 0xFF for char in value):
+        # The key goes into `Authorization: Bearer <key>`, which http.client
+        # encodes as Latin-1: a zero-width space or a non-Latin letter would
+        # make every request fail with UnicodeEncodeError instead.
+        raise ConfigurationError(
+            "an API key cannot contain invisible or non-Latin characters "
+            "(such as a zero-width space), which cannot be sent in a request header"
+        )
     return value
+
+
+def checked_key(key: str, where: str) -> str:
+    """*key* as :func:`validate_api_key` returns it, or a refusal naming *where*
+    it came from (a variable, a file), never the key itself (#156)."""
+    try:
+        return validate_api_key(key)
+    except ConfigurationError as exc:
+        raise ConfigurationError(f"{where} is not a usable API key: {exc}") from None
 
 
 class CredentialStore:
@@ -129,16 +150,35 @@ class CredentialStore:
 
     def environment(self, provider: str) -> str:
         """The key in *provider*'s conventional environment variable, if any."""
-        registered = available_providers().get(_name(provider))
-        variable = registered.api_key_env if registered is not None else ""
+        variable = _variable(provider)
         return os.environ.get(variable, "").strip() if variable else ""
 
     def resolve(self, provider: str) -> str:
         """The key to use for *provider*: stored first, then its env variable."""
         return self.stored(provider) or self.environment(provider)
 
-    def view(self, provider: str, *, configured: str = "") -> KeyView:
-        """What a settings page may show. *configured* is a key from config/env."""
+    def usable(self, provider: str) -> str:
+        """:meth:`resolve`, checked as a key typed into the dashboard is.
+
+        Neither a hand-edited file nor the provider's variable went through
+        :meth:`save`, so one holding a character no request header can carry
+        is refused here, naming where it came from, never the key (#156).
+        Called where the key is about to be used, so a bad variable that
+        another key overrides (``AUTOSE_API_KEY``) stops nothing.
+        """
+        stored = self.stored(provider)
+        if stored:
+            return checked_key(stored, f"the key saved for {_name(provider)} in {self.path}")
+        environment = self.environment(provider)
+        if environment:
+            return checked_key(environment, _variable(provider))
+        return ""
+
+    def view(
+        self, provider: str, *, configured: str = "", configured_source: str = "config"
+    ) -> KeyView:
+        """What a settings page may show. *configured* is a key from config/env,
+        and *configured_source* says which (``"config"`` or ``"environment"``)."""
         stored = self.stored(provider)
         if stored:
             return KeyView(True, mask_key(stored), "stored")
@@ -146,7 +186,7 @@ class CredentialStore:
         if environment:
             return KeyView(True, mask_key(environment), "environment")
         if configured:
-            return KeyView(True, mask_key(configured), "config")
+            return KeyView(True, mask_key(configured), configured_source)
         return KeyView(False)
 
     def stamp(self) -> tuple[int, int, int] | None:
@@ -229,7 +269,14 @@ class ProviderKey:
     on the command line is not displaced by an unrelated save.
     """
 
-    def __init__(self, store: CredentialStore, provider: str, key: str) -> None:
+    def __init__(
+        self, store: CredentialStore, provider: str, key: str, *, elsewhere: str = ""
+    ) -> None:
+        """*elsewhere* is the key this provider has from outside the file and
+        its variable (``AUTOSE_API_KEY``), given by whoever knows where *key*
+        came from: it may equal the stored key, so it cannot be told apart by
+        comparison. A *key* that differs from what resolves came from
+        elsewhere too (a legacy config entry, say)."""
         self._store = store
         self.provider = _name(provider)
         #: The key the holder uses now. Never logged or displayed.
@@ -237,19 +284,23 @@ class ProviderKey:
         self._stamp = store.stamp()
         self._seen = store.resolve(self.provider)
         #: A key that did not come from the file or the provider's variable.
-        self._elsewhere = key if key != self._seen else ""
+        self._elsewhere = elsewhere or (key if key != self._seen else "")
 
     def check(self) -> bool:
         """Whether the key changed since the last check; :attr:`key` is the new one."""
         stamp = self._store.stamp()
         if stamp == self._stamp:
             return False
-        self._stamp = stamp
         fresh = self._store.resolve(self.provider)
+        key = fresh or self._elsewhere
+        if fresh and fresh != self._seen and key != self.key:
+            # About to be sent: refused if no header can carry it (#156),
+            # before anything is recorded, so every turn says so until fixed.
+            self._store.usable(self.provider)
+        self._stamp = stamp
         if fresh == self._seen:
             return False
         self._seen = fresh
-        key = fresh or self._elsewhere
         if key == self.key:
             return False
         self.key = key
@@ -258,3 +309,9 @@ class ProviderKey:
 
 def _name(provider: str) -> str:
     return (provider or "").strip().lower()
+
+
+def _variable(provider: str) -> str:
+    """*provider*'s conventional key variable (``OLLAMA_API_KEY``), or ``""``."""
+    registered = available_providers().get(_name(provider))
+    return registered.api_key_env if registered is not None else ""

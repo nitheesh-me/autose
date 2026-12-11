@@ -3,7 +3,7 @@
 Divergences the Lean model of the agent loop (`spec/AutoSEModel/AgentLoop/`) found between
 DR-004, DR-014, DR-016, DR-019 and the code. Each has a Lean witness (`@[dr_refutes]`), a Python
 reproduction, and a strict-xfail test in `tests/model/test_findings_agentloop.py` (marker
-`model finding, AgentLoop-<n>`). AgentLoop-13 and AgentLoop-14 were found by running the terminal,
+`model finding, AgentLoop-<n>`). AgentLoop-13, 14, 15 and 18 were found by running the terminal,
 not by the model (marker `terminal finding, AgentLoop-<n>`): their claims are out of scope, so
 they have no Lean witness. Outputs below are from running the snippets against this tree.
 
@@ -95,7 +95,9 @@ proves it in any state (`AutoSE.AgentLoop.out_of_room_ends_the_call`). The recor
 - **Fix** skip the no-change nudge on an empty turn (it is the DR-019 case), or record the
   no-change nudge in a DR and amend DR-019's bound.
 
-## AgentLoop-4: a stream with no terminal chunk is nudged and ends `empty_answer`
+## AgentLoop-4: a stream with no terminal chunk is nudged and ends `empty_answer`, #60 (fixed)
+
+- **Fixed** (2026-12-12, #60): DR-014 amended per Discussion #140, so the record now says what the code does. DR-014.c4 is restated and proved by `AutoSE.AgentLoop.empty_stream_is_a_silent_turn`; the old witness is kept untagged as `no_terminal_chunk_retried_before`, and the repro is an ordinary test.
 
 - **Claim** DR-014.c4: "A provider that ends a stream without a usable terminal state yields an
   empty result for that round; the loop treats it as an answered turn with no content rather than
@@ -128,7 +130,9 @@ proves it in any state (`AutoSE.AgentLoop.out_of_room_ends_the_call`). The recor
 - **Fix** emit a "superseded" marker (or the retried content) when a streamed round is repeated,
   or state the exception in DR-014.
 
-## AgentLoop-6: `stream()` drops a tool call that `complete()` keeps
+## AgentLoop-6: `stream()` drops a tool call that `complete()` keeps, #23 (fixed)
+
+- Fixed by the PR for #23, #24 and #109: `_StreamAccumulator.finish` keeps every slot, as `_normalise` keeps every call object, so a nameless call is run and answered with an unknown-tool error on both paths. The refutation is now the proof `stream_calls_equal_complete` (DR-014.c1, the tool calls of a response streamed one call per delta); the old witness is kept untagged as `unnamed_call_dropped_by_stream_before`, over `finishCallsBefore`. The test is kept as a regression test.
 
 - **Claim** DR-014.c1: the final chunk carries "a fully assembled `CompletionResult` equivalent to
   what `complete()` would have returned for the same request — content, tool calls, usage, and
@@ -138,14 +142,16 @@ proves it in any state (`AutoSE.AgentLoop.out_of_room_ends_the_call`). The recor
 - **Trigger** a turn whose one tool call has an empty name.
 - **Repro** `_normalise({...tool_calls: [{"id":"c1","function":{"name":"","arguments":"{}"}}]})`
   has 1 tool call; the same call streamed through `_StreamAccumulator` gives 0 → `complete: 1`, `stream: 0`
-- **Lean** `AutoSE.AgentLoop.unnamed_call_dropped_by_stream`
+- **Lean (before the fix)** `AutoSE.AgentLoop.unnamed_call_dropped_by_stream_before`
 - **Severity** low: needs a runtime that emits a nameless call; then a streamed round ends the
   turn where a non-streamed one would run (and fail) the call.
 - **Security** no
 - **Fix** apply the same rule in both paths (drop nameless calls in `_normalise` too, or keep them
   in `finish`).
 
-## AgentLoop-7: template markers reach the reasoning channel
+## AgentLoop-7: template markers reach the reasoning channel, #24 (fixed)
+
+- Fixed by the PR for #23, #24 and #109: `_NativeAccumulator` runs `_ControlTokenFilter` over `thinking`, `_normalise` strips the reasoning of a non-streamed reply (`_strip_markers`), and `_ControlTokenFilter._release` lets an over-long fragment out only up to its last `<|`. DR-016 is amended (c9, c10). The refutation is now the proof `split_marker_caught` (DR-016.c5: a marker split anywhere into two deltas comes out as nothing); the old witness is kept untagged as `marker_not_caught_before`, over `filterStreamBefore`. The test is kept as a regression test.
 
 - **Claim** DR-016.c5: "Template markers are stripped from the reasoning channel by a filter that
   holds text back from an opening `<|` until its closing `>` arrives, so a marker split across
@@ -156,14 +162,16 @@ proves it in any state (`AutoSE.AgentLoop.out_of_room_ends_the_call`). The recor
 - **Trigger** Ollama native: any `thinking` delta containing `<|channel>`. OpenAI-compatible:
   deltas `"<|" + "a"*70 + "<|"`, then `"end|>"`.
 - **Repro** `_NativeAccumulator` → `'<|channel>hi'`; `f.feed("<|"+"a"*70+"<|") + f.feed("end|>") + f.flush()` contains `"<|end|>"` → `True`
-- **Lean** `AutoSE.AgentLoop.marker_not_caught`
+- **Lean (before the fix)** `AutoSE.AgentLoop.marker_not_caught_before`
 - **Severity** low: cosmetic leak into rendered thinking; the default Ollama provider never
   filters.
 - **Security** no
 - **Fix** run `_ControlTokenFilter` in `_NativeAccumulator`; when releasing an over-long fragment,
   keep holding from its last `<|`.
 
-## AgentLoop-8: session memory keeps a whole stage artifact
+## AgentLoop-8: session memory keeps a whole stage artifact, #25 (fixed)
+
+- **Fixed** (2026-12-12, #25): DR-004 amended per Discussion #146, so the record now says what the code does. DR-004.c1 is restated and proved by `AutoSE.AgentLoop.session_records_the_answer_shown`; the old witness is kept untagged as `session_keeps_stage_artifact_before`, and the repro is an ordinary test.
 
 - **Claim** DR-004.c1: "Holds a rolling, bounded conversation history. Never sees raw tool-call
   transcripts or full per-stage artifacts."
@@ -194,6 +202,18 @@ proves it in any state (`AutoSE.AgentLoop.out_of_room_ends_the_call`). The recor
 
 ## AgentLoop-10: a dropped exchange is not logged
 
+**Fixed by nitheesh-me/autose#27.** When a summary fails while a turn is recorded,
+`Session._record` emits `history_dropped`, with the number of exchanges dropped and the
+summariser's error; the terminal prints it as a warning line, the dashboard as a toast, and
+headless output carries it as an event line. A drop the configuration asks for (a summary capped
+at 0) is not reported. An empty summary is now a failed one too (`Session._compress_history`
+raises), rather than erasing the summary already held. Lean proves DR-004.c4 for a session at
+its verbatim bound whose summary fails (`AutoSE.AgentLoop.failed_compression_logged`), and that
+for any bounds, outputs and history the event is emitted exactly when a summary failed
+(`promote_reports_failures`; differential test `test_record_reports_a_dropped_exchange`). The old
+witness is kept untagged as `failed_compression_silent`, with `failed_compression_now_logged` for
+the same input. The record below is as found.
+
 - **Claim** DR-004.c4: "if compression fails, the oldest raw exchange is dropped (logged, not
   silent) rather than retried indefinitely."
 - **Code** `src/logic/common/memory.py:340-346` (`_absorb` only increments `dropped` and
@@ -208,6 +228,13 @@ proves it in any state (`AutoSE.AgentLoop.out_of_room_ends_the_call`). The recor
 - **Fix** have `Session` emit an event (e.g. `history_dropped`) when the counters change.
 
 ## AgentLoop-11: the retry digest's attempt count stops at four
+
+**Fixed by nitheesh-me/autose#28.** `RequestMemory` keeps a per-stage count of send-backs
+(`_attempt_counts`) that the digest's trim does not touch, and numbers each attempt from it.
+Lean proves DR-004.c9 (`attempt_numbered_by_count`): whatever came before, the attempt just
+recorded is numbered with how many times its stage was sent back. The witness below is kept
+untagged as `attempt_count_saturates_before`. Only reachable through Validate's send-backs,
+which no shipped tier runs since DR-083. The record below is as found.
 
 - **Claim** DR-004.c9: "keeps a small, bounded retry digest (attempt count plus a short feedback
   summary per recent attempt)"
@@ -250,6 +277,15 @@ event instead of "shown equals the result". The record below is as found.
 
 ## AgentLoop-13: a tool line or the ctrl-c note is printed onto the streamed text's row
 
+**Fixed by nitheesh-me/autose#116.** `ActivityIndicator._print_above` now ends the row the
+streamed text left open (`_line_open`, added by #112) before it prints, so the tool line, the
+ctrl-c note and every other line printed above start a row of their own. The app ends the
+answer's last row through the indicator (`ActivityIndicator.end_row`), with the same newline as
+before, so a line printed after the answer adds no blank row; after an error it ends an open row
+with `close_row`, and so does `_on_approval_requested`, since the gate prints nothing under
+`--yes` or a standing allowance. The repro is an ordinary test now,
+and tells the indicator about the chunk as `App._turn` does. The record below is as found.
+
 Found while reviewing #112 (the fix for #110), then run on `verified-se`. No Lean witness:
 terminal rendering.
 
@@ -271,6 +307,12 @@ terminal rendering.
 
 ## AgentLoop-14: a stage's draft after a tool is labelled "thinking — draft"
 
+**Fixed by nitheesh-me/autose#117.** The indicator keeps the running stage's label in its own
+field (`_stage_label`), set by `_on_stage_started` and cleared by `_on_stage_finished`. A
+`stage_output_delta` is labelled with it, and the status line goes back to it after a tool or a
+nudge inside a stage. A thought whose label changes (reasoning, then the stage's text in the same
+round) is kept as two segments, so the stage's text is not filed under "thinking" either. The repro is an ordinary test now. The record below is as found.
+
 Found while reviewing #112, then run on `verified-se`. No Lean witness: terminal rendering.
 
 - **Claim** DR-016.c8 (added): "An Adapter iterating an agent or session stream therefore
@@ -291,6 +333,11 @@ Found while reviewing #112, then run on `verified-se`. No Lean witness: terminal
 
 ## AgentLoop-15: the failure panel after a fourth stopped reply shows the model's advice, #123
 
+**Fixed by nitheesh-me/autose#123.** `failure_message` gives a `MalformedToolCallError` that has
+words for the person (#112's `reason`) as "The model's reply was stopped: it kept repeating
+itself."; one without them (Ollama's parser error) and every other error read as before. The
+repro is an ordinary test now. No Lean theorem: terminal rendering. The record below is as found.
+
 Found while reviewing #112, then run on `verified-se`. No Lean witness: terminal rendering.
 
 - **Claim** CODE.failure-message-for-user (added): "AutoSE's own errors are written for the
@@ -304,6 +351,14 @@ Found while reviewing #112, then run on `verified-se`. No Lean witness: terminal
 
 ## AgentLoop-16: a malformed reply in the last allowed round is not asked again, #124
 
+**Fixed by nitheesh-me/autose#124.** `_iterate` counts rounds against `max_tool_rounds` itself
+(`counted_rounds`) and takes back the round whose reply was malformed, so the next round runs in
+the same call, as DR-039.c14 says; DR-039's three retries still bound those rounds. Lean proves
+DR-039.c14 for any state with retries left and the cap not yet hit
+(`AutoSE.AgentLoop.malformed_round_not_counted`), with `malformed_in_last_round_asked_again`
+and `round_cap_counts_rounds_that_came_back` beside it. The witness is kept untagged, on the old
+code (`Cfg.malformedCounts`). The repro is an ordinary test now. The record below is as found.
+
 Found while reviewing #112. Lean: `AutoSE.AgentLoop.malformed_in_last_round_not_asked_again`.
 
 - **Claim** DR-039.c14 (split from c2): "and runs the next round in the same call — keeping
@@ -315,6 +370,60 @@ Found while reviewing #112. Lean: `AutoSE.AgentLoop.malformed_in_last_round_not_
   `round_cap`.
 - **Severity** low. **Security** no.
 - **Fix** do not count a malformed round against the limit, or check the cap before the event.
+
+## AgentLoop-17: ctrl-c during the history summary loses the oldest exchange silently, #129
+
+**Fixed by nitheesh-me/autose#129.** `_absorb` counts a summary request ended by
+`KeyboardInterrupt` (or `SystemExit`, "terminated") as a failed summary (the exchange is
+dropped, both counters go up, the error is "interrupted") and lets the interrupt go on; `Session._record` reports the drop
+(`history_dropped`) and calls `persist()` in a `finally`, and the terminal says "this turn was
+kept" when the abort came after the turn was recorded (DR-024, amended). Lean proves DR-004.c4 on
+this path (`AutoSE.AgentLoop.interrupted_compression_logged`, over `promoteInterrupted`;
+differential tests `test_session_record_interrupted` and `test_record_interrupted_in_the_summary`)
+and DR-024.c17 (`AutoSE.Session.Store.summary_abort_keeps_turn`). The old witness is kept, untagged,
+as `interrupted_compression_uncounted` over `recordInterruptedBefore`. The record below is as
+filed.
+
+Found while reviewing #127 (its follow-up). Lean: `AutoSE.AgentLoop.interrupted_compression_uncounted`
+(model: `recordInterrupted`, now `recordInterruptedBefore`; differential `test_session_record_interrupted`).
+
+- **Claim** DR-004.c4: "if compression fails, the oldest raw exchange is dropped (logged, not
+  silent)". A second refutation of c4, on a different path from AgentLoop-10 (#27).
+- **Code** `SessionMemory.record` pops the oldest exchange before `_absorb` calls the summariser;
+  `_absorb` catches `Exception`, and `KeyboardInterrupt` is a `BaseException`. The exchange is
+  gone, neither counter moves, nothing is emitted; `Session._record` never reaches `persist()`,
+  and the terminal prints "this turn was not recorded", though `/undo` still reverts it.
+- **Trigger** a history summary request (verbatim bound reached) that is slow enough for two
+  ctrl-c presses.
+- **Repro** `test_interrupted_compression_is_not_silent`.
+- **Severity** low. **Security** no.
+- **Fix** pop only after the summary returns (or put the exchange back on `BaseException`), count
+  and log the loss, and persist in a `finally`.
+
+## AgentLoop-18: ctrl-c while the answer streams says "Stopped before there was anything to show", #150
+
+**Fixed by nitheesh-me/autose#150.** For a stop, `outcome_panel` now takes `already_shown` alone
+to point at the text above ("Stopped at your request — what is above is as far as it got."),
+whether or not the call kept any of it. `agent_cancelled` carries `kept`, whether the call ends
+with a reply to keep, and the terminal and the dashboard's feeds say "no finished reply to keep"
+instead of "keeping what it had" when it is false. The dashboard's receipt, which cannot know
+what streamed, says "Stopped before it had a finished reply to keep." The repro is an ordinary
+test now. The record below is as found.
+
+Found by running the terminal (spark, a fake server streaming slowly, ctrl-c mid-reply) on
+`verified-se`. No Lean witness: terminal rendering.
+
+- **Claim** DR-030.c12: "the first `ctrl-c` asks the session to stop and renders the partial
+  outcome"; DR-014.c3, "the text the user sees is the text of the turn the loop acted on".
+- **Code** `_stream_round` raises `_RoundCancelled` and the round is not folded into memory, so
+  the result's content is the last *complete* round's, `""` in a one-round reply. The terminal
+  passes `already_shown=True`, but `outcome_panel` only uses its "what is above" wording when the
+  content is non-empty, and falls back to "Stopped before there was anything to show.", under the
+  streamed text and over the note "What it had already produced is above".
+- **Repro** `test_a_stop_while_the_answer_streams_does_not_say_nothing_was_shown`.
+- **Severity** low. **Security** no.
+- **Fix** in `outcome_panel`, take `already_shown` alone to pick the "what is above" wording
+  when the text is empty; or have the terminal pass what it streamed (`"".join(collected)`).
 
 ## Reclassifications
 

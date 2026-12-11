@@ -5,12 +5,15 @@ mirror (`autose-model`, the `session_*` cases), and compares.
 
 Mirrors with no differential test here, and why:
 
-* `ChangeJournal.observe` / `_read`: thin wrappers over the file system whose decisions are
-  `record`'s (tested) and a size comparison; `test_findings_session` exercises them on disk.
+* `ChangeJournal.observe` / `_read` / `_snapshot`, `fingerprint`: thin wrappers over the file
+  system whose decisions are `record`'s (tested, with fingerprints passed in) and a size
+  comparison; `_snapshot` takes `file_fingerprint` of a file it does not hold, and that is
+  checked differentially in `test_differential_pipeline.test_run_changes`.
+  `test_findings_session` and `tests/test_change_journal.py` exercise them on disk.
 * `Session.persist` / `_record` /
   `restore` / `stream` / `_run`, `TraceRecorder.start` / `finish` / `emit`: methods of live
   objects with effects (events, saves, a workflow); the model states their control flow only.
-* `FileSessionStore.save` / `_write_gitignore`, `new_session_id`: effects (files, the local
+* `FileSessionStore.save` / `_write_gitignore`, `new_session_id`: effects (files, the UTC
   clock); the claims are about their order and format, checked by the theorems and repros.
 * The fact tables (`trackedTools`, `storedTurnKeys`, `handledEvents`, `queueMutators`, …) are
   checked against the source by the `test_fact_*` tests below rather than differentially.
@@ -36,7 +39,7 @@ from hypothesis import strategies as st  # noqa: E402
 from logic import followups, limits, persistence  # noqa: E402
 from logic.common import changes as changes_module  # noqa: E402
 from logic.common import trace as trace_module  # noqa: E402
-from logic.common.changes import ChangeJournal, FileChange  # noqa: E402
+from logic.common.changes import ABSENT, ChangeJournal, FileChange, fingerprint  # noqa: E402
 from logic.common.memory import SessionMemory  # noqa: E402
 from logic.common.trace import RunTrace, _Kept, _preview, _text  # noqa: E402
 from logic.common.workspace import Workspace  # noqa: E402
@@ -70,22 +73,52 @@ def _from(value: list[int] | None) -> bytes | None:
 # -- the journal ---------------------------------------------------------------------
 
 
+#: A fingerprint a caller passes to `record`: none (`""`), `ABSENT`, or one of a content's.
+PRINT = st.sampled_from([None, "absent", b"X", b"Y", b"Z"])
+
+
+def _print_arg(value) -> str:
+    return "" if value is None else value if isinstance(value, str) else fingerprint(value)
+
+
+def _print_json(value):
+    return value if value is None or isinstance(value, str) else list(value)
+
+
+def _print_back(value: str):
+    """A fingerprint as the model writes it: `null`, `"absent"`, or the content's bytes."""
+    if value == "":
+        return None
+    if value == ABSENT:
+        return "absent"
+    return next(list(b) for b in (b"X", b"Y", b"Z") if fingerprint(b) == value)
+
+
 @mirrors("logic.common.changes.ChangeJournal.record")
+@mirrors("logic.common.changes._side_print")
+@mirrors("logic.common.changes.FileChange.original")
+@mirrors("logic.common.changes.FileChange.result")
 @SETTINGS
+# #50: past the snapshot cap (nothing held, fingerprints given), written away and back.
+@example(steps=[("a", None, None, False, b"X", b"Y"), ("a", None, None, False, b"Y", b"X")],
+         max_files=3)
 @given(
-    steps=st.lists(st.tuples(st.sampled_from(["a", "b", "c"]), CONTENT, CONTENT, st.booleans()),
-                   max_size=7),
+    steps=st.lists(st.tuples(st.sampled_from(["a", "b", "c"]), CONTENT, CONTENT, st.booleans(),
+                             PRINT, PRINT), max_size=7),
     max_files=st.integers(min_value=0, max_value=3),
 )
 def test_record(model, tmp_path_factory, steps, max_files):
     journal = ChangeJournal(Workspace(tmp_path_factory.mktemp("ws")), max_tracked_files=max_files)
-    for path, before, after, restorable in steps:
-        journal.record(path, before=before, after=after, restorable=restorable)
+    for path, before, after, restorable, bp, ap in steps:
+        journal.record(path, before=before, after=after, restorable=restorable,
+                       before_print=_print_arg(bp), after_print=_print_arg(ap))
     lean = model("session_record", max_files=max_files,
-                 steps=[[p, _bytes(b), _bytes(a), r] for p, b, a, r in steps])
+                 steps=[[p, _bytes(b), _bytes(a), r, _print_json(bp), _print_json(ap)]
+                        for p, b, a, r, bp, ap in steps])
     assert lean["overflowed"] == journal.overflowed
     assert lean["changes"] == [
-        [c.path, _bytes(c.before), _bytes(c.after), c.restorable, c.reason, c.edited_outside]
+        [c.path, _bytes(c.before), _bytes(c.after), c.restorable, c.reason, c.edited_outside,
+         _print_back(c.before_print), _print_back(c.after_print), c.kind]
         for c in journal.changes
     ]
 
@@ -262,6 +295,15 @@ def test_safe_id(model, s):
     assert model("session_safe_id", s=s) == _safe_id(s)
 
 
+@mirrors("tui.app.abort_note")
+@pytest.mark.parametrize("kept", [False, True])
+def test_abort_note(model, kept):
+    """DR-024.c17 (#129): the terminal's line after a second ctrl-c."""
+    from tui.app import abort_note
+
+    assert model("session_abort_note", kept=kept) == abort_note(kept)
+
+
 def _trace(steps: int, rounds: int, ledger: int, stages: int) -> RunTrace:
     return RunTrace(
         stage_times=tuple({"stage": "plan", "start": 1.0, "end": 2.0} for _ in range(stages)),
@@ -274,6 +316,9 @@ def _trace(steps: int, rounds: int, ledger: int, stages: int) -> RunTrace:
 
 STORED_CHANGE = st.tuples(st.sampled_from(["a", "b", "c"]), st.integers(min_value=0, max_value=12),
                           st.booleans(), st.sampled_from(["", "kept reason"]))
+#: A stored change's fingerprints, as far as its kind reads them (#101).
+SIDE_PRINTS = st.tuples(st.sampled_from(["unknown", "absent", "present"]),
+                        st.sampled_from(["unknown", "absent", "present"]))
 TRACE = st.one_of(st.none(), st.tuples(*(st.integers(min_value=0, max_value=3) for _ in range(4))))
 
 
@@ -302,22 +347,28 @@ def test_bound_changes(model, changes, max_change, budget):
 @mirrors("logic.persistence.SessionRecord.bounded")
 @mirrors("logic.common.trace.RunTrace.without_detail")
 @mirrors("logic.common.changes.FileChange.kind")
+@mirrors("logic.common.changes.FileChange.without_content")
+@mirrors("logic.common.changes._existed")
 @SETTINGS
 # #54: an undone change past the per-file cap; undone content from what the changes left, newest
 # turn first; a newer turn's undone content never costing an older turn's change its content.
-@example(turns=[([], [("a", 9, True, "")], None)], max_change=4, max_session=30, max_trace=0)
+@example(turns=[([], [("a", 9, True, "")], None)], max_change=4, max_session=30, max_trace=0, prints={})
 @example(turns=[([], [("a", 6, True, "")], None), ([("b", 5, True, "")], [("c", 6, True, "")], None)],
-         max_change=12, max_session=12, max_trace=0)
+         max_change=12, max_session=12, max_trace=0, prints={})
 @example(turns=[([("a", 8, True, "")], [], None), ([], [("b", 8, True, "")], None)],
-         max_change=12, max_session=10, max_trace=0)
+         max_change=12, max_session=10, max_trace=0, prints={})
+# #101: an edited file ("a") and a deleted one ("c") past the per-file cap keep their kinds.
+@example(turns=[([("a", 9, True, ""), ("c", 9, True, "")], [], None)], max_change=4,
+         max_session=30, max_trace=0, prints={})
 @given(
     turns=st.lists(st.tuples(st.lists(STORED_CHANGE, max_size=3), st.lists(STORED_CHANGE, max_size=2),
                              TRACE), max_size=4),
     max_change=st.integers(min_value=0, max_value=12),
     max_session=st.integers(min_value=0, max_value=30),
     max_trace=st.integers(min_value=0, max_value=4000),
+    prints=st.dictionaries(st.sampled_from(["a", "b", "c"]), SIDE_PRINTS),
 )
-def test_bounded(model, turns, max_change, max_session, max_trace):
+def test_bounded(model, turns, max_change, max_session, max_trace, prints):
     # Which halves a change holds, by path, so all three kinds occur: "a" was edited, "b" was
     # created, "c" was deleted.
     sides = {"a": (True, True), "b": (False, True), "c": (True, False)}
@@ -326,12 +377,16 @@ def test_bounded(model, turns, max_change, max_session, max_trace):
         path, size, restorable, reason = entry
         has_before, has_after = sides[path]
         before_size = 0 if not has_before else size // 2 if has_after else size
+        bp, ap = prints.get(path, ("unknown", "unknown"))
         return FileChange(path=path, before=b"a" * before_size if has_before else None,
                           after=b"b" * (size - before_size) if has_after else None,
-                          restorable=restorable, reason=reason)
+                          restorable=restorable, reason=reason,
+                          before_print=print_of[bp], after_print=print_of[ap])
+
+    print_of = {"unknown": "", "absent": ABSENT, "present": fingerprint(b"q")}
 
     def lc(entry):
-        return [*entry, *sides[entry[0]]]
+        return [*entry, *sides[entry[0]], *prints.get(entry[0], ("unknown", "unknown"))]
 
     records = []
     lean_turns = []
@@ -368,25 +423,70 @@ def test_bounded(model, turns, max_change, max_session, max_trace):
 
 
 VERSIONS = st.one_of(st.integers(min_value=-3, max_value=4), st.sampled_from(
-    ["1", "2", "-1", "2.0", "v2", "", "+3", None, 1.5, 2.5, -0.5, 3.0, "missing"]))
+    ["1", "2", "-1", "2.0", "v2", "", "+3", None, 1.5, 2.5, -0.5, 3.0, 1.0, True, False,
+     "missing"]))
+
+
+def _version_arguments(version) -> dict:
+    """The `autose-model` arguments for a `version` value (`float` keeps `1.0` a fraction)."""
+    if version == "missing":
+        return {}
+    return {"v": version, "float": isinstance(version, float)}
 
 
 @mirrors("logic.persistence.SessionRecord.from_dict")
-@mirrors("logic.persistence._int")
+@mirrors("logic.persistence._is_format")
+@mirrors("logic.persistence._version_refusal")
 @SETTINGS
 @given(version=VERSIONS)
+@example(version=True)
+@example(version=1.0)
+@example(version="missing")
 def test_version_refused(model, version):
     document = {"id": "x"}
-    arguments = {}
     if version != "missing":
         document["version"] = version
-        arguments["v"] = version
     try:
         SessionRecord.from_dict(document)
         refused = False
-    except SessionStoreError:
+    except SessionStoreError as exc:
         refused = True
-    assert model("session_version_refused", **arguments) is refused
+        newer = "newer AutoSE" in str(exc)
+    lean = model("session_version_refused", **_version_arguments(version))
+    assert lean is refused
+    if refused:
+        expected = isinstance(version, int) and not isinstance(version, bool) and version > 1
+        assert newer is expected
+
+
+@mirrors("logic.persistence._int")
+@SETTINGS
+@given(version=VERSIONS)
+def test_int(model, version):
+    value = None if version == "missing" else version
+    assert model("session_int", **_version_arguments(version)) == persistence._int(value)
+
+
+@mirrors("logic.persistence.FileSessionStore.list")
+@mirrors("logic.persistence.FileSessionStore._read")
+@mirrors("logic.persistence.FileSessionStore.load")
+@SETTINGS
+@given(files=st.lists(st.tuples(st.sampled_from(["a", "b", "ab", "a-1", "copy", "x_y"]),
+                                st.sampled_from(["a", "b", "ab", "a.b", "a-1", "x_y", "x/y", ""])),
+                      unique_by=lambda f: f[0], max_size=5),
+       refs=st.lists(st.sampled_from(["a", "b", "ab", "a.b", "copy", "x_y", "x/y"]), max_size=4))
+@example(files=[("a", "a"), ("copy", "a")], refs=["a", "copy"])
+@example(files=[("unnamed", "")], refs=["", "unnamed"])
+def test_list(model, tmp_path_factory, files, refs):
+    root = tmp_path_factory.mktemp("sessions")
+    for order, (name, identifier) in enumerate(files):
+        (root / f"{name}.json").write_text(
+            json.dumps({"version": 1, "id": identifier, "updated_at": order}), encoding="utf-8")
+    store = FileSessionStore(root)
+    lean = model("session_list", files=[list(f) for f in files], refs=refs)
+    assert sorted(lean["listed"]) == sorted(record.id for record in store.list())
+    loaded = [store.load(ref) for ref in refs]
+    assert lean["loaded"] == [record.id if record else None for record in loaded]
 
 
 @mirrors("logic.common.memory.SessionMemory.restore")
@@ -640,7 +740,8 @@ def test_fact_trace_events():
     handled = set(recorder._handlers) | set(trace_module._NOTE_FIELDS)
     lean = {"workflow_started", "stage_started", "stage_finished", "tool_called", "tool_completed",
             "approval_requested", "approval_resolved", "round_usage", "validation_verdict",
-            "loopback", "agent_cancelled", "classification_finished", "stage_retry",
+            "loopback", "agent_cancelled", "process_started", "classification_finished",
+            "stage_retry",
             "agent_nudged", "tool_call_repeated", "tool_call_malformed", "agent_stalled",
             "agent_context_thrashing", "agent_round_cap_reached", "stop_requested",
             "context_truncated_by_runtime"}
@@ -741,7 +842,9 @@ def test_fact_defaults():
     stream = inspect.getsource(Session.stream)
     body = [line.strip() for line in stream.split('"""')[2].splitlines()
             if line.strip() and not line.strip().startswith("#")]
-    assert body[0] == "self._cancel.clear()"
+    # The turn clears the token first, unless the Adapter already did (`clear_stop`,
+    # `stop_armed`; `SessionOp.clearStop` and `startTurn true`, #96).
+    assert body[:2] == ["if not stop_armed:", "self._cancel.clear()"]
 
 
 def test_fact_edit_approval():

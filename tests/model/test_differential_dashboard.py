@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import ast
 import dataclasses
+import tempfile
 from datetime import date, timedelta
 from pathlib import Path
 
@@ -161,6 +162,7 @@ def facts():
         "headless_from_setup_keywords": sorted(k.arg for k in from_setup.keywords if k.arg),
         "headless_writer_catches": handlers,
         "bus_publish_callers": sorted(set(publish_callers)),
+        "idle_guarded": sorted(_methods_calling(bridge, "SessionBridge", "_require_idle")),
         "published_frame_keys": sorted(set(publish_frames)),
         "rail_payload_keys": sorted(_returned_dict(_function(bridge, "_live_payload", "SessionBridge"))),
         "current_keys": sorted(current_keys),
@@ -451,6 +453,33 @@ def test_record_bounds(model):
     lean = model("dashboard_record", events=events)
     assert lean == {"timeline": [entry["event"] for entry in live.timeline],
                     "narration": live.narration, "thinking": live.thinking}
+
+
+@mirrors("logic.automation.AutomationStore._save")
+@settings(max_examples=40, deadline=None)
+@given(unreadable=st.lists(st.booleans(), max_size=5))
+def test_unreadable_saves(model, unreadable):
+    """Each step writes `automation.json` (readable or not), then saves through the store: the
+    copies kept beside it, oldest name first, are the unreadable contents in order (#33)."""
+    from logic.automation import AutomationStore
+
+    with tempfile.TemporaryDirectory() as root:
+        path = Path(root) / ".autose" / "automation.json"
+        path.parent.mkdir()
+        store = AutomationStore(Path(root))
+        for i, bad in enumerate(unreadable):
+            # Sizes differ step to step, so the store sees each write as a change.
+            path.write_text(("{" + "x" * (i + 1)) if bad else ('{"version": 1}' + " " * i),
+                            encoding="utf-8")
+            store.add_schedule({"name": f"s{i}", "prompt": "p", "every": 5}, now=0.0)
+
+        def order(kept: Path) -> int:
+            suffix = kept.name.removeprefix("automation.json.unreadable")
+            return int(suffix.lstrip(".") or 1)
+
+        kept = sorted(path.parent.glob("automation.json.unreadable*"), key=order)
+        python = [len(k.read_text(encoding="utf-8")) - 2 for k in kept]
+    assert model("dashboard_unreadable_saves", unreadable=unreadable) == python
 
 
 # -- small pure functions -------------------------------------------------------------

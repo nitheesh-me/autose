@@ -72,7 +72,7 @@ def eval (fn : String) (j : Json) : Except String Json := do
     let tool ← str j "tool"
     let results ← strs j "results"
     let (_, out) := results.foldl (fun (acc : List (String × String) × List Bool) r =>
-      let c : Tools.FailedWrite.Call := ⟨.other, tool, none, r, true, true, false⟩
+      let c : Tools.FailedWrite.Call := ⟨.other, tool, none, r, true, true, false, true⟩
       let isNew := Tools.FailedWrite.newEvidence acc.1 c
       ((tool, Tools.FailedWrite.evidenceText r) :: acc.1, acc.2 ++ [isNew])) ([], [])
     return toJson out

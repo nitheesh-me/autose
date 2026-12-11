@@ -21,7 +21,7 @@ from logic.inference.settings import InferenceSettings
 from logic.session import Session
 from logic.tiers import CRAFT, SPARK
 from tests.support.commands import SLEEP
-from tests.support.fakes import ScriptedChatModel, answer
+from tests.support.fakes import ScriptedChatModel, answer, calls, tool_call
 from tui.activity import ActivityIndicator
 from tui.approval import TerminalApprovalGate
 from tui.cli import main, parse_args
@@ -33,6 +33,7 @@ from tui.render import (
     banner,
     denied_line,
     format_tokens,
+    loopback_notice,
     model_table,
     reasoning_transcript,
     runtime_table,
@@ -559,6 +560,62 @@ def test_a_completed_tool_is_reported_with_its_size():
     assert "1,234" in console.file.getvalue()
 
 
+def test_a_dropped_history_exchange_is_said_in_the_terminal():
+    """DR-004.c4 (#27): the warning line a failed history summary leaves."""
+    console = _console()
+    indicator = ActivityIndicator(console)
+    message = (
+        "Could not summarise older history (HTTP 500); dropped 1 exchange "
+        "from this session's memory."
+    )
+    indicator.emit(Event("history_dropped", message, {"exchanges": 1, "error": "HTTP 500"}))
+    # Held until the app has shown the answer.
+    assert message not in " ".join(console.file.getvalue().split())
+    indicator.flush_notes()
+    assert message in " ".join(console.file.getvalue().split())
+
+
+def test_a_dropped_exchange_shows_under_a_streamed_answer(tmp_path):
+    """The event comes after the answer's last token; the warning waits for the answer's line to
+    end, and sits right under it, with the run's totals after it as usual."""
+    from logic.errors import InferenceError
+    from logic.tuning import SessionTuning, Tuning
+    from tui.app import App
+
+    script = [answer("First."), answer("Second."), InferenceError("inference backend returned HTTP 500")]
+    register_provider(
+        Provider(
+            name="test-tui-27",
+            chat_model=lambda settings: ScriptedChatModel(script),
+            catalog=lambda settings: SimpleNamespace(list_models=lambda: (_MODEL,)),
+            is_local=True,
+        ),
+        replace=True,
+    )
+    console = _console()
+    activity = ActivityIndicator(console)
+    session = Session(
+        inference=InferenceSettings(
+            base_url="http://test/v1", model=_MODEL.name, provider="test-tui-27"
+        ),
+        workspace=Workspace.at(tmp_path),
+        model_info=_MODEL,
+        auto_classify=False,
+        default_tier=SPARK,
+        events=activity,
+        tuning=Tuning(session=SessionTuning(max_history_exchanges=1)),
+    )
+    app = App(session, console=console, approval_gate=TerminalApprovalGate(console),
+              activity=activity)
+    app._turn("one")
+    app._turn("two")
+    lines = [line.rstrip() for line in console.file.getvalue().splitlines()]
+    answer_at = lines.index("Second.")
+    # Right under the answer: no line left open, no blank line between.
+    assert lines[answer_at + 1].lstrip().startswith("! Could not summarise older history")
+    assert "dropped 1 exchange from" in " ".join(lines[answer_at + 1 : answer_at + 3])
+
+
 def test_a_preserved_oversized_result_shows_its_recovery_path():
     console = _console()
     indicator = ActivityIndicator(console)
@@ -979,6 +1036,55 @@ def test_an_exhausted_bound_is_never_rendered_as_a_success():
     assert "as far as it got" in rendered
 
 
+def test_a_stop_after_text_streamed_points_at_it_even_with_no_answer_kept():
+    """#150, DR-030.c12: the round a ctrl-c cut short is not kept, so the answer is empty, but
+    its text is on screen; the panel points at it instead of saying nothing was shown."""
+    from tui.render import outcome_panel
+
+    rendered = " ".join(_render(outcome_panel("cancelled", "", already_shown=True)).split())
+    assert "Stopped at your request — what is above is as far as it got." in rendered
+    assert "anything to show" not in rendered
+    # The same after a discarded reply (#110): no "As far as it got:" with nothing under it.
+    rendered = " ".join(
+        _render(outcome_panel("cancelled", "", already_shown=True, after_discarded=True)).split()
+    )
+    assert "the replies marked as discarded above are not part of the answer" in rendered
+    assert "As far as it got" not in rendered
+
+
+@pytest.mark.parametrize(
+    ("data", "tail"),
+    [
+        ({"stage": "spark", "rounds": 2, "kept": True}, "— keeping what it had"),
+        # #150: the only round was cut short, so there is nothing to keep.
+        ({"stage": "spark", "rounds": 1, "kept": False}, "— no finished reply to keep"),
+        # An event from before `kept` (a stored trace): worded as it was.
+        ({"stage": "spark", "rounds": 1}, "— keeping what it had"),
+    ],
+)
+def test_the_stopped_line_says_what_was_kept(data, tail):
+    console = _console()
+    indicator = ActivityIndicator(console)
+    indicator.emit(Event("agent_cancelled", "ctrl-c", data))
+    line = console.file.getvalue().strip()
+    assert line.startswith(f"! spark stopped after {data['rounds']} round(s)")
+    assert line.endswith(tail)
+
+
+def test_the_dashboard_words_a_stop_with_nothing_kept_the_same_way():
+    """#150 on the dashboard: the receipt's fallback does not say nothing was shown (the live
+    card showed the streamed text), and both feeds word `kept: false` as the terminal does."""
+    from pathlib import Path
+
+    static = Path(__file__).resolve().parents[1] / "src" / "gui" / "static"
+    app = (static / "app.js").read_text(encoding="utf-8")
+    steps = (static / "steps.js").read_text(encoding="utf-8")
+    assert "Stopped before there was anything to show." not in app
+    for script in (app, steps):
+        assert "no finished reply to keep" in script
+        assert "keeping what it had" in script
+
+
 def test_the_classification_line_shows_a_ratchet_that_overrode_it():
     from tui.render import classification_line
 
@@ -1044,6 +1150,149 @@ def test_a_nudge_is_shown_rather_than_a_silent_hang():
     output = console.file.getvalue()
     assert "asked for the final answer" in output
     assert "attempt 1" in output
+
+
+@pytest.mark.parametrize(
+    ("message", "data", "line"),
+    [
+        # #79: the answer asked for after a stall has no attempt, and the model did not go quiet.
+        ("asked for the final answer with tools disabled",
+         {"stage": "spark", "cause": "stalled"},
+         "! stalled — asked for the final answer with tools disabled"),
+        # After context thrashing the notice above says why; it was not a stall.
+        ("asked for the final answer with tools disabled",
+         {"stage": "spark", "cause": "context_thrashing"},
+         "! asked for the final answer with tools disabled"),
+        # The model answered, but changed nothing: it did not go quiet either.
+        ("asked to make the changes; none were made",
+         {"stage": "execute", "attempt": 2, "cause": "no_changes"},
+         "! asked to make the changes; none were made (attempt 2)"),
+        ("asked to continue",
+         {"stage": "execute", "attempt": 1, "gathered_evidence": False, "cause": "quiet"},
+         "! model went quiet — asked to continue (attempt 1)"),
+    ],
+)
+def test_a_nudge_line_names_its_cause_and_an_attempt_only_when_there_is_one(message, data, line):
+    console = _console()
+    indicator = ActivityIndicator(console)
+    indicator.emit(Event("agent_nudged", message, data))
+    assert console.file.getvalue().strip() == line
+
+
+def test_a_loopback_with_unlimited_iterations_says_unlimited():
+    """#86, DR-030.c3: no user-facing string prints a cap of `None` or `-1`."""
+    assert "(attempt 1 of unlimited)" in _render(
+        loopback_notice({"target": "execute", "iteration": 1, "cap": None})
+    )
+    assert "(attempt 2 of 3)" in _render(
+        loopback_notice({"target": "execute", "iteration": 2, "cap": 3})
+    )
+
+
+def test_the_status_after_a_tool_in_a_stage_names_the_stage():
+    """#117: inside a stage, the status line goes back to the stage's label after a tool, and
+    to "thinking" once the stage is over."""
+    indicator = ActivityIndicator(_console())
+    indicator.start("thinking")
+    indicator.emit(Event("workflow_started", "", {"tier": "craft", "stages": ["plan", "execute"]}))
+    indicator.emit(Event("stage_started", "Implementing", {"stage": "execute", "title": "Execute"}))
+    indicator.emit(Event("tool_called", "", {"tool": "write_file", "arguments": {"path": "a.py"}}))
+    assert indicator._frame().plain.split()[0] == "write_file"
+    indicator.emit(Event("tool_completed", "", {"tool": "write_file", "result_chars": 3}))
+    assert indicator._frame().plain.startswith(" Implementing")
+    indicator.emit(Event("stage_finished", "", {"stage": "execute"}))
+    assert indicator._frame().plain.startswith(" thinking")
+
+
+def test_a_tool_line_after_an_approval_that_printed_nothing_starts_its_own_row():
+    """#116 under --yes (or a standing allowance): the gate prints nothing, so the indicator
+    ends the streamed text's row itself when the approval is requested."""
+    console = _console()
+    indicator = ActivityIndicator(console)
+    indicator.start()
+    indicator.streamed("Now I'll write it.")
+    console.print("Now I'll write it.", end="")
+    indicator.emit(Event("approval_requested", "", {"tool": "write_file"}))
+    indicator.emit(Event("approval_resolved", "", {"tool": "write_file", "approved": True}))
+    indicator.emit(Event("tool_completed", "", {"tool": "write_file", "result_chars": 3}))
+    indicator.stop()
+    rows = console.file.getvalue().splitlines()
+    assert rows[0] == "Now I'll write it."
+    assert rows[1].lstrip().startswith("⚒ write_file")
+
+
+def test_a_stage_s_text_after_its_reasoning_is_kept_under_the_stage():
+    """#117, DR-016.c8: reasoning and the stage's own text in one round are two segments."""
+    indicator = ActivityIndicator(_console())
+    indicator.start()
+    indicator.emit(Event("workflow_started", "", {"tier": "craft", "stages": ["plan", "execute"]}))
+    indicator.emit(Event("stage_started", "Implementing", {"stage": "execute", "title": "Execute"}))
+    indicator.emit(Event("agent_reasoning_delta", "let me think"))
+    indicator.emit(Event("stage_output_delta", "Wrote retry.py.", {"stage": "execute"}))
+    indicator.emit(Event("stage_finished", "", {"stage": "execute"}))
+    assert indicator.thoughts == (
+        ("thinking", "let me think"), ("Implementing — draft", "Wrote retry.py.")
+    )
+
+
+def test_the_app_ends_an_open_row_once():
+    """#116: `end_row` prints the app's newline after the answer as before and clears the flag,
+    so a line printed above next adds no blank row; `close_row` ends only an open row."""
+    console = _console()
+    indicator = ActivityIndicator(console)
+    indicator.start()
+    indicator.streamed("Done.")
+    console.print("Done.", end="")
+    indicator.close_row()
+    indicator.close_row()
+    indicator.note("a note")
+    indicator.streamed("Again.\n")
+    console.print("Again.\n", end="")
+    indicator.end_row()
+    indicator.note("another")
+    assert console.file.getvalue().splitlines() == ["Done.", "  a note", "Again.", "", "  another"]
+
+
+def test_a_tool_line_after_streamed_text_starts_a_row_of_its_own(tmp_path):
+    """#116, in the real turn: a spark round streams text with no newline and calls a tool. The
+    tool line goes on the next row, and the answer after it ends as before, with no blank row
+    added and none taken away."""
+    from tui.app import App
+
+    (tmp_path / "VERSION").write_text("release-7.3\n", encoding="utf-8")
+    script = [
+        calls(tool_call("read_file", path="VERSION"), content="Let me look at VERSION first."),
+        answer("It is release-7.3."),
+    ]
+    register_provider(
+        Provider(
+            name="test-tui-116",
+            chat_model=lambda settings: ScriptedChatModel(script),
+            catalog=lambda settings: SimpleNamespace(list_models=lambda: (_MODEL,)),
+            is_local=True,
+        ),
+        replace=True,
+    )
+    console = _console()
+    activity = ActivityIndicator(console)
+    session = Session(
+        inference=InferenceSettings(
+            base_url="http://test/v1", model=_MODEL.name, provider="test-tui-116"
+        ),
+        workspace=Workspace.at(tmp_path),
+        model_info=_MODEL,
+        auto_classify=False,
+        default_tier=SPARK,
+        events=activity,
+    )
+    app = App(session, console=console, approval_gate=TerminalApprovalGate(console),
+              activity=activity)
+    app._turn("which release is this?")
+    lines = [line.rstrip() for line in console.file.getvalue().splitlines()]
+    text_at = lines.index("Let me look at VERSION first.")
+    assert lines[text_at + 1].lstrip().startswith("⚒ read_file")
+    assert lines[text_at + 2] == "It is release-7.3."
+    assert lines[text_at + 3] == ""
 
 
 def test_yes_and_workspace_preserve_tuning_and_prompt_overrides(monkeypatch):
@@ -1230,6 +1479,87 @@ def test_the_first_interrupt_asks_the_run_to_stop_and_the_second_aborts():
 
     # The handler is always handed back, or the next turn would inherit it.
     assert signal.getsignal(signal.SIGINT) is before
+
+
+def test_a_ctrl_c_just_before_the_turn_starts_is_that_turns_stop(tmp_path):
+    """#96: the terminal clears the stop before it installs its ctrl-c handler, not after.
+
+    A ctrl-c is raised the moment the turn is asked for (inside `Session.stream`, before
+    anything of the turn has run), with the handler installed. The handler says it is stopping;
+    the turn then stops instead of the stop being wiped by the turn's own clear."""
+    import signal
+
+    from tui.app import App
+
+    register_provider(
+        Provider(
+            name="test-tui-96",
+            chat_model=lambda settings: ScriptedChatModel([answer("Done.")] * 3),
+            catalog=lambda settings: SimpleNamespace(list_models=lambda: (_MODEL,)),
+            is_local=True,
+        ),
+        replace=True,
+    )
+    console = _console()
+    activity = ActivityIndicator(console)
+    session = Session(
+        inference=InferenceSettings(
+            base_url="http://test/v1", model=_MODEL.name, provider="test-tui-96"
+        ),
+        workspace=Workspace.at(tmp_path),
+        model_info=_MODEL,
+        auto_classify=False,
+        default_tier=SPARK,
+        events=activity,
+    )
+    app = App(session, console=console, approval_gate=TerminalApprovalGate(console),
+              activity=activity)
+    stream = session.stream
+
+    def pressed_first(*args, **kwargs):
+        signal.raise_signal(signal.SIGINT)  # a ctrl-c lands as the turn is asked for
+        return stream(*args, **kwargs)
+
+    session.stream = pressed_first
+    before = signal.getsignal(signal.SIGINT)
+    app._turn("say done")
+    assert signal.getsignal(signal.SIGINT) is before
+    shown = " ".join(console.file.getvalue().split())
+    assert "stopping after the current step" in shown
+    assert session.history[-1].stop_reason == "cancelled", shown
+
+
+def test_a_stray_stop_does_not_cancel_the_next_terminal_turn(tmp_path):
+    """DR-030.c8: a stop left set while no turn runs (a ctrl-c as the last turn ended) is cleared
+    when the next turn starts; the terminal clears it before installing its handler (#96)."""
+    from tui.app import App
+
+    register_provider(
+        Provider(
+            name="test-tui-96-stray",
+            chat_model=lambda settings: ScriptedChatModel([answer("Done.")] * 2),
+            catalog=lambda settings: SimpleNamespace(list_models=lambda: (_MODEL,)),
+            is_local=True,
+        ),
+        replace=True,
+    )
+    console = _console()
+    activity = ActivityIndicator(console)
+    session = Session(
+        inference=InferenceSettings(
+            base_url="http://test/v1", model=_MODEL.name, provider="test-tui-96-stray"
+        ),
+        workspace=Workspace.at(tmp_path),
+        model_info=_MODEL,
+        auto_classify=False,
+        default_tier=SPARK,
+        events=activity,
+    )
+    app = App(session, console=console, approval_gate=TerminalApprovalGate(console),
+              activity=activity)
+    session.request_stop("a ctrl-c as the last turn ended")
+    app._turn("say done")
+    assert session.history[-1].stop_reason != "cancelled"
 
 
 def test_a_stop_where_signals_are_unavailable_is_a_no_op(monkeypatch):
@@ -1781,3 +2111,48 @@ def test_a_reply_discarded_before_any_text_does_not_repeat_the_kept_answer(tmp_p
     assert shown.count("Let me look at VERSION first.") == 1
     if ending == "stopped":
         assert "Stopped at your request — what is above is as far as it got." in shown
+
+
+def test_an_abort_in_the_history_summary_says_the_turn_was_kept(tmp_path):
+    """#129: a second ctrl-c that lands in the history summary request comes after the turn was
+    recorded, so the terminal says /undo can reach it; an abort before that still says not."""
+    from logic.tuning import SessionTuning, Tuning
+    from tui.app import App
+
+    script = [answer("First."), answer("Second."), KeyboardInterrupt(), KeyboardInterrupt()]
+    register_provider(
+        Provider(
+            name="test-tui-129",
+            chat_model=lambda settings: ScriptedChatModel(script),
+            catalog=lambda settings: SimpleNamespace(list_models=lambda: (_MODEL,)),
+            is_local=True,
+        ),
+        replace=True,
+    )
+    console = _console()
+    activity = ActivityIndicator(console)
+    session = Session(
+        inference=InferenceSettings(
+            base_url="http://test/v1", model=_MODEL.name, provider="test-tui-129"
+        ),
+        workspace=Workspace.at(tmp_path),
+        model_info=_MODEL,
+        auto_classify=False,
+        default_tier=SPARK,
+        events=activity,
+        tuning=Tuning(session=SessionTuning(max_history_exchanges=1)),
+    )
+    app = App(session, console=console, approval_gate=TerminalApprovalGate(console),
+              activity=activity)
+    app._turn("one")
+    app._turn("two")  # its answer streams, then the summary of "one" is interrupted
+    assert len(session.history) == 2
+    said = console.file.getvalue()
+    assert "this turn was kept, so /undo can revert what it changed" in said
+    assert "Could not summarise older history (interrupted); dropped 1 exchange" in " ".join(
+        line.strip() for line in said.splitlines()
+    )
+    assert "not recorded" not in said
+    app._turn("three")  # interrupted in its own model call, before it is recorded
+    assert len(session.history) == 2
+    assert "this turn was not recorded" in console.file.getvalue()

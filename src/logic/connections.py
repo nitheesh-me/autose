@@ -24,7 +24,7 @@ from .inference.discovery import probe_runtime
 from .inference.registry import Provider, available_providers, get_provider
 from .inference.settings import DEFAULT_DISCOVERY_TIMEOUT, InferenceSettings
 
-__all__ = ["Connection", "list_connections", "provider_settings"]
+__all__ = ["Connection", "list_connections", "missing_key_message", "provider_settings"]
 
 
 @dataclass(frozen=True)
@@ -55,6 +55,7 @@ def list_connections(
     credentials: CredentialStore | None = None,
     base_urls: Mapping[str, str] | None = None,
     configured_keys: Mapping[str, str] | None = None,
+    configured_sources: Mapping[str, str] | None = None,
     timeout: float = DEFAULT_DISCOVERY_TIMEOUT,
 ) -> tuple[Connection, ...]:
     """Probe every registered provider in parallel; never raises.
@@ -62,11 +63,14 @@ def list_connections(
     *base_urls* overrides a provider's conventional address (the configured
     one, or one a session is using). *configured_keys* are keys that came from
     the config file or ``AUTOSE_API_KEY`` rather than the credentials file;
-    they are used for probing and shown only as masked.
+    they are used for probing and shown only as masked. *configured_sources*
+    says where each came from (``"environment"`` for ``AUTOSE_API_KEY``);
+    ``"config"`` when it does not say.
     """
     store = credentials or CredentialStore()
     urls = {name.lower(): url for name, url in (base_urls or {}).items() if url}
     extra = {name.lower(): key for name, key in (configured_keys or {}).items() if key}
+    sources = {name.lower(): where for name, where in (configured_sources or {}).items()}
     providers = sorted(
         available_providers().values(),
         # Local first (DR-015), then by name.
@@ -82,6 +86,7 @@ def list_connections(
                 store=store,
                 base_url=urls.get(provider.name, ""),
                 configured_key=extra.get(provider.name, ""),
+                configured_source=sources.get(provider.name, "config"),
                 timeout=timeout,
             )
         except Exception as exc:  # noqa: BLE001 - one provider must not hide the rest
@@ -107,11 +112,14 @@ def _connection(
     store: CredentialStore,
     base_url: str,
     configured_key: str,
+    configured_source: str = "config",
     timeout: float,
 ) -> Connection:
     url = (base_url or provider.default_base_url).rstrip("/")
-    view = store.view(provider.name, configured=configured_key)
-    key = store.resolve(provider.name) or configured_key
+    view = store.view(
+        provider.name, configured=configured_key, configured_source=configured_source
+    )
+    key = store.usable(provider.name) or configured_key
     row = Connection(
         provider=provider.name,
         description=provider.description,
@@ -134,6 +142,16 @@ def _connection(
         reachable=probed.reachable,
         models=probed.models,
         error=probed.error,
+    )
+
+
+def missing_key_message(registered: Provider) -> str:
+    """What a switch, a start-up and a turn all say when *registered* needs a
+    key and has none (DR-036, DR-058): one text, so a UI can match on it."""
+    return (
+        f"{registered.name} needs an API key. Add one in the dashboard's settings"
+        + (f" or set {registered.api_key_env}" if registered.api_key_env else "")
+        + "."
     )
 
 
@@ -166,14 +184,10 @@ def provider_settings(
             f"{name} has no conventional address; give a base_url to use it"
         )
     key = api_key if api_key is not None else (
-        (credentials or CredentialStore()).resolve(name) or (base.api_key if same else "")
+        (credentials or CredentialStore()).usable(name) or (base.api_key if same else "")
     )
     if registered.requires_api_key and not key:
-        raise ConfigurationError(
-            f"{name} needs an API key. Add one in the dashboard's settings"
-            + (f" or set {registered.api_key_env}" if registered.api_key_env else "")
-            + "."
-        )
+        raise ConfigurationError(missing_key_message(registered))
     return replace(
         base,
         provider=name,

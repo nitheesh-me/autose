@@ -39,7 +39,7 @@ quote = "Emit a permanent line without disturbing the live status."
 kind = "ux"
 scope = "out-of-scope"
 reason = "Terminal rendering: where the activity indicator's lines land on screen. Tested in Python (tests/model/test_findings_agentloop.py)."
-python = ["tui.activity.ActivityIndicator._print_above", "tui.activity.ActivityIndicator.note", "tui.activity.ActivityIndicator._on_tool_completed"]
+python = ["tui.activity.ActivityIndicator._print_above", "tui.activity.ActivityIndicator.note", "tui.activity.ActivityIndicator._on_tool_completed", "tui.activity.ActivityIndicator.end_row", "tui.activity.ActivityIndicator.close_row", "tui.activity.ActivityIndicator._on_approval_requested", "tui.app.App._render_answer", "tui.app.App._turn"]
 
 [[claim]]
 id = "CODE.requires-changes"
@@ -59,14 +59,20 @@ scope = "out-of-scope"
 reason = "Terminal rendering of a failed turn's answer (src/tui/render.py outcome_panel); tested in tests/model/test_findings_agentloop.py."
 python = ["logic.session.failure_message"]
 
-# Cost claims (kind = "cost"): a bound on the steps of a cost model of the code, proved in
-# spec/AutoSEModel/NFR/ and timed in tests/test_nfr_timing.py. See spec/NFR.md.
-
 [[claim]]
-id = "CODE.path-tokens-linear"
-file = "src/logic/workflows/named_files.py"
-quote = "So each run is matched once from its start, not again from every position in it."
-kind = "cost"
+id = "CODE.key-header"
+file = "src/logic/credentials.py"
+quote = "Return *key* stripped, or refuse a value that cannot be a header."
+kind = "safety"
 scope = "model"
 reason = ""
-python = ["logic.workflows.named_files.path_tokens"]
+python = ["logic.credentials.validate_api_key"]
+
+[[claim]]
+id = "CODE.advice-floor"
+file = "src/logic/inference/context_advice.py"
+quote = "``min_usable`` is the floor below which the session refuses to run (``tuning.context.min_usable_context_tokens``), passed in so the advice and the refusal can never disagree about where it is."
+kind = "architecture"
+scope = "model"
+reason = ""
+python = ["logic.inference.context_advice.advise_context", "gui.bridge._context_payload", "logic.session.Session._require_usable_context"]

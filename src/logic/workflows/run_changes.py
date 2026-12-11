@@ -17,7 +17,12 @@ from __future__ import annotations
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
 
-from ..common.changes import DEFAULT_MAX_SNAPSHOT_BYTES, ChangeJournal, FileChange
+from ..common.changes import (
+    DEFAULT_MAX_SNAPSHOT_BYTES,
+    ChangeJournal,
+    FileChange,
+    file_fingerprint,
+)
 from ..common.workspace import Workspace
 from ..errors import WorkspaceEscapeError
 
@@ -58,7 +63,7 @@ def run_changes(journal: ChangeJournal | None, workspace: Workspace) -> RunChang
     current = [
         change
         for change in (_as_on_disk(change, workspace) for change in journal.changes)
-        if change.before != change.after or not change.restorable
+        if _differs(change)
     ]
     if not current:
         return RunChanges()
@@ -69,11 +74,13 @@ def run_changes(journal: ChangeJournal | None, workspace: Workspace) -> RunChang
     used = 0
     for change in current:
         block = change.diff()
-        if used + len(block) > MAX_CHARS:
+        # The blocks are joined by a newline, which counts too (#40).
+        cost = len(block) + (1 if blocks else 0)
+        if used + cost > MAX_CHARS:
             left_out.append(change.path)
             continue
         blocks.append(block)
-        used += len(block)
+        used += cost
     parts = [_HEADING, _NOTE]
     if blocks:
         parts.append("```diff\n" + "\n".join(blocks) + "\n```")
@@ -116,10 +123,16 @@ def _as_on_disk(change: FileChange, workspace: Workspace) -> FileChange:
 
     The journal's after side is what the last write tool left. A command run
     since may have changed the file again, and Validate judges the file as it
-    is.
+    is. A change that is not restorable holds no content to diff, so only
+    its after fingerprint is re-read, to tell whether the file was put back
+    (#39).
     """
     if not change.restorable:
-        return change
+        try:
+            now = file_fingerprint(workspace.resolve(change.path))
+        except (WorkspaceEscapeError, ValueError):
+            now = ""
+        return replace(change, after_print=now)
     try:
         target = workspace.resolve(change.path)
         if not target.is_file():
@@ -129,3 +142,14 @@ def _as_on_disk(change: FileChange, workspace: Workspace) -> FileChange:
         return replace(change, after=target.read_bytes())
     except (WorkspaceEscapeError, OSError, ValueError):
         return change
+
+
+def _differs(change: FileChange) -> bool:
+    """Whether the file on disk is not what it was before the run (DR-071).
+
+    A change past a cap compares the fingerprints of the two sides, and is
+    shown when either is unknown (#39).
+    """
+    if change.restorable:
+        return change.before != change.after
+    return not change.original or change.original != change.after_print

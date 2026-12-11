@@ -72,6 +72,8 @@ reasoning, the three numbers, and a copyable command when there is one.
 `size_vram / size` from `/api/ps`, for a loaded Ollama model; `None` for a cold
 model or a runtime that does not report it.
 
+**Amended (2026-12-12, #17 pair 14):** For a runtime that serves the window it is asked for (Ollama), DR-035 has AutoSE choose the window: a configured one, else the window the runtime reports when it is at least 32k, else 32k, capped at the model's maximum. The person can still pick another. "AutoSE advises; the user decides" now holds for runtimes that do not serve a requested window.
+
 ## Consequences
 
 ### Positive

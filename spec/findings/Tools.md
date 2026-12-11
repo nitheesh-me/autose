@@ -5,8 +5,10 @@ DRs: DR-007, DR-008, DR-011, DR-025, DR-066, DR-070, DR-073, DR-074. Lean model 
 strict-xfail repros in `tests/model/test_findings_tools.py`.
 
 Already-known findings modelled here without a new report: DR-007.c3 (overlapping `old_str`,
-#15, existing theorem) and DR-008.c6 (validate has `write_file`, #16, now
-`Tools.Stages.validate_has_write_file`, tagged with issue 16, plus a strict-xfail test).
+#15, existing theorem) and DR-008.c6 (validate has `write_file`, #16). #16 is fixed by amending DR-008: the
+claim now says validate has no edit tool and writes only inside `.autose-scratch/`, proved by
+`Tools.Stages.validate_writes_only_scratch`; the old witness `validate_has_write_file` is kept
+untagged.
 
 ## Tools-1: a small output cap previews neither the beginning nor the end
 
@@ -105,6 +107,15 @@ denied commands and writes, unknown tools, fetches and background reads. The rec
 
 ## Tools-7: a thin space (and other look-alike spaces) gets no note (DR-085), #71
 
+**Fixed by nitheesh-me/autose#71.** `_is_invisible` takes every space of category Zs but U+0020
+(so the en, em, thin and hair spaces, U+205F and U+1680 too) as well as category Cf past ASCII,
+and `invisible_note` names every kind it finds, not three. `run_command` builds the note from the
+whole result it returns, so a character in the error output is noted, and the line number is a
+line of that result; it trims only ASCII whitespace from the ends, so a no-break space the output
+starts with is kept and noted. A background start's result, with its first output, is noted too. Lean proves DR-085.c20 (`lookalike_spaces_noted`); the witness below is kept
+untagged as `thin_space_unnoted` over `namedBefore`. The model does not cover which of
+`run_command`'s outputs the note reads. The record below is as found.
+
 - Claim: DR-085.c20, "When `read_file` or `run_command` output holds a left-to-right mark, a
   zero-width character or a look-alike space, one note says which, how many, where the first
   one is".
@@ -123,6 +134,11 @@ denied commands and writes, unknown tools, fetches and background reads. The rec
 
 ## Tools-8: the first part of a file written in parts is parse-checked (DR-085), #72
 
+**Fixed by nitheesh-me/autose#72.** `write_file` takes its append branch whenever `append` is
+set, so the first part of a new file is appended (the file is created) and not parse-checked.
+Lean proves DR-085.c13 (`appends_unchecked`); the witness below is kept untagged as
+`first_append_checked` over `writeCheckedBefore`. The record below is as found.
+
 - Claim: DR-085.c13, "Appends are not checked, since a file written in parts is incomplete
   until the last one."
 - Code: `src/logic/common/tools/filesystem.py:321`: the append branch is taken only `if append
@@ -138,6 +154,12 @@ denied commands and writes, unknown tools, fetches and background reads. The rec
 
 ## Tools-9: `edits` text with words after the array gets no position (DR-085), #73
 
+**Fixed by nitheesh-me/autose#73.** When `raw_decode` reads a whole value and more text
+follows, `_undecodable` names the character where that text starts and quotes up to 40
+characters of it, and tells the model to leave that text out. Lean proves DR-085.c15
+(`undecoded_text_located`); the witness below is kept untagged as `trailing_text_unlocated` over
+`locatedBefore`. The record below is as found.
+
 - Claim: DR-085.c15, "JSON text in `edits` that does not parse says where it breaks".
 - Code: `src/logic/common/tools/editing.py:189` rejects text whose tail after the array is not
   only `]`, `}` or whitespace; `_undecodable` (`editing.py:196`) then calls `raw_decode`, which
@@ -151,6 +173,11 @@ denied commands and writes, unknown tools, fetches and background reads. The rec
   starts.
 
 ## Tools-10: a misremembered `cwd` in the background runs at the root without saying so (DR-085), #74
+
+**Fixed by nitheesh-me/autose#74.** The background branch of `run_command` puts the same "Ran in
+the workspace root" line in front of the "Started in the background" result (not in front of a
+refusal to start). Lean proves DR-085.c22 (`misremembered_root_said`); the witness below is kept
+untagged as `background_move_unsaid` over `runsInBefore`. The record below is as found.
 
 - Claim: DR-085.c22, "… runs at the workspace root, and the result says so."
 - Code: `src/logic/common/tools/shell.py:125` builds the `moved` note, but the background branch
@@ -166,6 +193,17 @@ denied commands and writes, unknown tools, fetches and background reads. The rec
 
 ## Tools-11: a denied write counts as a change, #119
 
+**Fixed by nitheesh-me/autose#119.** In the write branch of `_iterate`, a call the executor did
+not run (`result.executed` false, as for a denial) is handled like a failed one: it adds nothing
+to `changes_made`, skips the revert check (so no "already wrote earlier" note), and leaves the
+read tallies as they were. A denial is not recorded as a failed write and leaves the record as
+it was; a call that did not run with an error result (unparseable arguments) is recorded, as
+before. It counts as progress only when it is a new call: a denial names only the path, so its
+text alone would make every declined write to one file look the same (found by the review of the
+fix). Lean proves CODE.requires-changes (`change_needs_a_write_that_ran`, on `countsAsChange`,
+which now reads `executed`); the witness below is kept untagged against the loop before this fix
+(`countsAsChangeBefore`). The record below is as found.
+
 Found while reviewing #113. Lean: `AutoSE.Tools.FailedWrite.denied_write_counts_as_change`.
 
 - **Claim** CODE.requires-changes (added): "Whether finishing without one successful
@@ -179,6 +217,21 @@ Found while reviewing #113. Lean: `AutoSE.Tools.FailedWrite.denied_write_counts_
 - **Fix** skip the rest of the write branch when `result.executed` is false.
 
 ## Tools-12: a failed write resent after a background command changed its file is refused, #120
+
+**Fixed by nitheesh-me/autose#120, with an amendment to DR-070 (2026-12-11).** When a write
+fails, `_iterate` keeps what its target file then held (`failed_on`, a digest from
+`BaseAgent._file_state`: the content's SHA-256, `absent`, or `unreadable`). A later send is
+refused only while the file still has that digest; otherwise the record for that call is dropped
+and it runs as a first send. Lean models the comparison as the oracle `Call.fileSame` and proves
+DR-070.c8 (`refusal_states_checked_facts`) and the new DR-070.c9
+(`resend_refused_only_while_file_same`); the witness below is kept untagged against the loop
+before this fix (`onCallBefore120`). The differential test gains an `outside` step, `t.py`
+rewritten between two calls. The digest is read before the write runs, so a rewrite during the
+call is not taken for the content it failed against. The refusal still says "No file has changed
+since"; the loop checks the write's own file. Not covered: a `write_file` that failed on a
+folder above the file (a file in its place, no write permission) that a background command then
+fixes; the file is still `absent`, so the resend is refused. A file past the journal's snapshot
+cap is compared by size and modification time instead of read. The record below is as found.
 
 Found while reviewing #113. Lean: `AutoSE.Tools.FailedWrite.background_change_unseen`.
 

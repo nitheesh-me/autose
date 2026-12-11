@@ -89,10 +89,37 @@ theorem asks_the_registry :
 
 /-! ### DR-035: where a session's window is decided -/
 
-/-- DR-035: "`adopt_context_window()` is the one place a session's window is decided." Since
-DR-059, `match_loaded_window` decides it too, setting the limit directly. -/
-@[dr_refutes "DR-035.c4" 60]
-theorem two_places_decide_the_window :
+/-- Before #60: DR-035 said "`adopt_context_window()` is the one place a session's window is
+decided." Since DR-059, `match_loaded_window` decides it too, setting the limit directly. Kept as
+the record of the finding. -/
+theorem two_places_decide_the_window_before :
     windowSites.any (· ≠ "logic.session.adopt_context_window") = true := by decide
+
+/-- DR-035 (amended, #60): `adopt_context_window()` decides the window when the session starts,
+and `Session.match_loaded_window` is the one other place that sets it (DR-059). -/
+@[dr_claim "DR-035.c4"]
+theorem window_decided_in_two_named_places :
+    windowSites.length = 2 ∧ "logic.session.adopt_context_window" ∈ windowSites ∧
+      "logic.session.Session.match_loaded_window" ∈ windowSites := by decide
+
+/-! ### The floor the shown verdict is judged against -/
+
+/-- `advise_context`'s docstring: "``min_usable`` is the floor below which the session refuses to
+run (``tuning.context.min_usable_context_tokens``), passed in so the advice and the refusal can
+never disagree about where it is." The places that show the verdict (the dashboard's CTX panel,
+`--doctor`, the terminal's warnings) pass the constant `MIN_USABLE_CONTEXT_TOKENS`; the refusal
+passes the configured floor. With the floor set to 65,536, a model served at 32,768 of 131,072,
+wholly on the GPU, is refused, while the panel's verdict for it is `info` ("enough for AutoSE");
+judged at the floor the session uses, it is `blocking`. -/
+@[dr_refutes "CODE.advice-floor" 180]
+theorem shown_verdict_ignores_configured_floor :
+    ("gui.bridge._context_payload", "MIN_USABLE_CONTEXT_TOKENS") ∈ adviseCalls ∧
+    ("logic.session.Session._require_usable_context", "floor") ∈ adviseCalls ∧
+    (advise { served := some 32768, measured := true, maximum := some 131072,
+              gpu := some (1000, 1000) } "ollama" minUsableTokens comfortableTokens true).level
+      = .info ∧
+    (advise { served := some 32768, measured := true, maximum := some 131072,
+              gpu := some (1000, 1000) } "ollama" 65536 comfortableTokens true).level
+      = .blocking := by decide
 
 end AutoSE.Context.Facts

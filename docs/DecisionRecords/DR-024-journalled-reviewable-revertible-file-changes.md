@@ -3,7 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-08-30
 - **Decision owners:** AutoSE maintainers
-- **Scope:** `src/logic/common/changes.py`, the mutating tool handlers, `Session`, and every Adapter. **Extends DR-012, uses DR-008's instrumentation seam.** **Amended 2026-12-02: a file changed by something else between two of a run's writes is shown but not undone (#14). Amended 2026-12-07: a run that fails part-way is recorded too (#9). Amended 2026-12-08: `/undo` passes over a turn whose changes it can never put back (#102).**
+- **Scope:** `src/logic/common/changes.py`, the mutating tool handlers, `Session`, and every Adapter. **Extends DR-012, uses DR-008's instrumentation seam.** **Amended 2026-12-02: a file changed by something else between two of a run's writes is shown but not undone (#14). Amended 2026-12-07: a run that fails part-way is recorded too (#9). Amended 2026-12-08: `/undo` passes over a turn whose changes it can never put back (#102). Amended 2026-12-11: an abort that lands after a run is recorded keeps it, and the TUI says so (#129).**
 
 ## Context
 
@@ -118,6 +118,8 @@ let a persisted session (DR-026) restore the ability to undo.
 
 **Amended (2026-12-07, #9):** A run that ends in an exception, such as a model call that keeps failing after it has written files, is recorded as a turn too, with the changes its journal holds and a stop reason that is never a success: `inference_failed` for a model call, `error` for anything else. Only then is the exception raised again, so `/undo` reverts that run's writes, not the run before it. A run aborted outright (a second ctrl-c) is still not recorded, and the TUI says so when it happens.
 
+**Amended (2026-12-11, #129):** A second ctrl-c can also land after the run is recorded, most often in the history summary that recording it asks for (DR-004). The turn is then kept, with its changes, and saved, and the TUI says that `/undo` can revert it rather than that the turn was not recorded.
+
 ### Gating edits is a workspace opt-in
 
 `ApprovalPolicy` replaces the module-level `requires_approval()` check inside
@@ -134,6 +136,8 @@ Tracking moved from the staged runner into the shared `track_changes` helper,
 which `spark` now uses too. The staged runner keeps populating
 `RequestMemory.files_changed` — the ledger and the stage prompts read it —
 by passing `note_file_changed` as an observer alongside the journal.
+
+**Amended (2026-12-12, #17 pair 12):** DR-061 lets one file of any run be put back (`Session.undo_file`), so undo is no longer only the latest writing turn. The whole-run undo still reverts the most recent run that wrote (with #102's pass-over rule above).
 
 ## Consequences
 

@@ -18,9 +18,11 @@ Stage permissions are enforced in the handler code itself, not only implied by t
 - A design/decision-record-producing stage may create or edit decision-record files only inside the recognized decision-records directory.
 - A planning/review stage is read-only.
 - An implementation stage may write/edit within the workspace, subject to existing workspace-escape checks.
-- A validation stage is read-only and has no write/edit tool in its schema at all; it reports missing coverage or gaps and routes them back to the implementation stage rather than fixing them itself.
+- A validation stage cannot change the work it is judging: it has no edit tool, and its one write tool, `write_file`, writes only inside `.autose-scratch/`, where it keeps throwaway check scripts (DR-072); it reports missing coverage or gaps and routes them back to the implementation stage rather than fixing them itself.
 
 No new tool types or a general plugin mechanism are introduced by this decision — it changes ownership and permission enforcement of the existing tool set only.
+
+**Amended (2026-12-11, #16):** the validation stage was given `write_file`, confined by `validate_scratch_guard` to `.autose-scratch/`, so it can run an independent check as a script (DR-072). The decision above now says so; before, it said the stage had no write tool at all. Whether the commands a read-only or validating stage runs may write is a separate question (#59).
 
 ## Consequences
 

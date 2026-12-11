@@ -38,7 +38,20 @@ def wsResolve (root : List (List Char)) (exists_ : Bool) (p : List Char) :
     Option (List (List Char)) :=
   let absolute := p.head? = some '/'
   let rooted := pathParts p
-  -- `rooted == self.root or self.root in rooted.parents`: lexical, `..` not collapsed.
+  -- `path == self.root or self.root in path.parents` for `rooted` normalised (`..` collapsed,
+  -- #68), which is the root as a prefix, or for `rooted` as written.
+  let useRooted := !absolute && !exists_ &&
+    (root.isPrefixOf (normAbs rooted) ||
+      (rooted == root || (root.isPrefixOf rooted && decide (rooted.length > root.length))))
+  confine root
+    (if absolute || useRooted then normAbs (pathParts p) else normAbs (root ++ pathParts p))
+
+/-- `Workspace.resolve` before #68: whether the path with `/` in front lies inside was decided
+on the path as written, `..` not collapsed. -/
+def wsResolveBefore (root : List (List Char)) (exists_ : Bool) (p : List Char) :
+    Option (List (List Char)) :=
+  let absolute := p.head? = some '/'
+  let rooted := pathParts p
   let useRooted := !absolute && !exists_ &&
     (rooted == root || (root.isPrefixOf rooted && decide (rooted.length > root.length)))
   confine root
@@ -63,16 +76,25 @@ theorem resolve_confined (root : List (List Char)) (e : Bool) (p : List Char)
   exact confine_prefix h
 
 /-- DR-084.1: "When no file or folder of that name exists and the path with `/` in front lies
-inside the workspace, that is the path used." The code decides "lies inside" lexically, before
-`..` is collapsed. `home/me/x/../proj/a.py` with `/` in front is `/home/me/proj/a.py`, inside
-the workspace `/home/me/proj`, but its lexical parents do not include the root, so the path is
-read as relative: a nested `home/me/proj/a.py` under the workspace, the copy the rule exists to
-avoid. -/
-@[dr_refutes "DR-084.c1" 68]
+inside the workspace, that is the path used." For any relative path whose name does not exist,
+when the path with `/` in front, `..` collapsed, is the root or below it, that path is used. -/
+@[dr_claim "DR-084.c1"]
+theorem rooted_path_used_when_inside (root : List (List Char)) (p : List Char)
+    (hrel : p.head? ≠ some '/') (hin : root.isPrefixOf (normAbs (pathParts p)) = true) :
+    wsResolve root false p = some (normAbs (pathParts p)) := by
+  simp [wsResolve, hrel, hin, confine]
+
+/-- The #68 witness on `Workspace.resolve` as it was: `home/me/x/../proj/a.py` with `/` in
+front is `/home/me/proj/a.py`, inside the workspace `/home/me/proj`, but its lexical parents did
+not include the root, so the path was read as relative: a nested `home/me/proj/a.py` under the
+workspace. Untagged: the claim is now proved above. -/
 theorem rooted_path_with_dots_nested :
     let p := "home/me/x/../proj/a.py".toList
     proj.isPrefixOf (normAbs (pathParts p)) = true ∧
-    wsResolve proj false p = some (proj ++ comps "home/me/proj/a.py") := by
+    wsResolveBefore proj false p = some (proj ++ comps "home/me/proj/a.py") := by
+  decide +kernel
+
+example : wsResolve proj false "home/me/x/../proj/a.py".toList = some (comps "home/me/proj/a.py") := by
   decide +kernel
 
 example : wsResolve proj false "home/me/proj/a.py".toList = some (comps "home/me/proj/a.py") := by
@@ -258,7 +280,7 @@ theorem number_only_error_not_progress (seen : List (String × String)) (a : Str
 
 open AutoSE.Tools.FailedWrite in
 example : newEvidence [("process_output", evidenceText "Error: there is no background process 'p473' here")]
-    ⟨.other, "process_output", none, "Error: there is no background process 'p474' here", true, true, false⟩
+    ⟨.other, "process_output", none, "Error: there is no background process 'p474' here", true, true, false, true⟩
     = false := by decide +kernel
 
 /-! ## DR-084.4: the shell check -/
@@ -266,14 +288,27 @@ example : newEvidence [("process_output", evidenceText "Error: there is no backg
 def machineNames : List (List Char) := ["etc".toList, "home".toList, "tmp".toList, "usr".toList]
 def onMachine (first : List Char) : Bool := machineNames.contains first
 
-/-- DR-084.4: "… resolves those that start with `/`, `~` or `..`, or follow `cd`, and refuses
-only what lands outside the workspace." A word starting with `~` is refused without being
-resolved, so a path into a workspace under the home directory is refused although it lands
-inside: in the workspace `/home/me/proj`, `cat ~/proj/notes.txt`. -/
-@[dr_refutes "DR-084.c6" 70]
-theorem home_path_inside_refused :
+/-- Before #70: DR-084.4 said "… resolves those that start with `/`, `~` or `..`, or follow `cd`,
+and refuses only what lands outside the workspace." A word starting with `~` is refused without
+being resolved, so a path into a workspace under the home directory is refused although it lands
+inside: in the workspace `/home/me/proj`, `cat ~/proj/notes.txt`. Kept as the record of the
+finding. -/
+theorem home_path_inside_refused_before :
     landsInside (some proj) (comps "home/me" ++ splitSlash "proj/notes.txt".toList) = true ∧
     refuse false onMachine (some proj) proj ["cat", "~/proj/notes.txt"] = some .home := by
+  decide +kernel
+
+/-- DR-084.4 (amended, #70): in the workspace `/home/me/proj`, a path that starts with `/` or
+contains `..` is judged by where it lands (inside passes, outside is refused), and a word that
+starts with `~` is refused without being resolved, wherever it would land. -/
+@[dr_claim "DR-084.c6"]
+theorem home_path_always_refused :
+    refuse false onMachine (some proj) proj ["cat", "/home/me/proj/notes.txt"] = none ∧
+    refuse false onMachine (some proj) proj ["cat", "/etc/hosts"] = some .absolute ∧
+    refuse false onMachine (some proj) proj ["cat", "sub/../notes.txt"] = none ∧
+    refuse false onMachine (some proj) proj ["cat", "../other/x"] = some .parent ∧
+    refuse false onMachine (some proj) proj ["cat", "~/proj/notes.txt"] = some .home ∧
+    refuse false onMachine (some proj) proj ["cat", "~/other/notes.txt"] = some .home := by
   decide +kernel
 
 /-- `cd` into any directory that lands inside the workspace is not refused: neither by the word

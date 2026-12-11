@@ -32,11 +32,16 @@ SRC = Path(__file__).resolve().parents[2] / "src"
 
 
 #: Where each finding is reported (an issue, or a private security advisory).
-REPORTS = {1: 'nitheesh-me/autose#35', 2: 'nitheesh-me/autose#36', 3: 'nitheesh-me/autose#60', 4: 'nitheesh-me/autose#37', 5: 'nitheesh-me/autose#38', 6: 'nitheesh-me/autose#39', 7: 'nitheesh-me/autose#40', 8: 'nitheesh-me/autose#75', 9: 'nitheesh-me/autose#76', 10: 'nitheesh-me/autose#77'}
+REPORTS = {1: 'nitheesh-me/autose#35', 2: 'nitheesh-me/autose#36', 3: 'nitheesh-me/autose#60', 4: 'nitheesh-me/autose#37', 5: 'nitheesh-me/autose#38', 6: 'nitheesh-me/autose#39', 7: 'nitheesh-me/autose#40', 8: 'nitheesh-me/autose#75', 9: 'nitheesh-me/autose#76', 10: 'nitheesh-me/autose#77', 11: 'nitheesh-me/autose#130', 12: 'nitheesh-me/autose#159', 13: 'nitheesh-me/autose#160'}
 
 
 def finding(n: int):
     return pytest.mark.xfail(strict=True, reason=f"model finding, Pipeline-{n} ({REPORTS.get(n, 'not filed')})")
+
+
+def seen_in_a_run(n: int):
+    """A finding from running the app, with no claim the Lean model refutes."""
+    return pytest.mark.xfail(strict=True, reason=f"run finding, Pipeline-{n} ({REPORTS.get(n, 'not filed')})")
 
 
 def _answer(text: str) -> CompletionResult:
@@ -79,11 +84,11 @@ def test_spark_makes_at_most_one_small_edit(tmp_path):
     assert len(outcome.files_changed) <= 1
 
 
-@finding(3)
-def test_loopbacks_are_bounded_by_default():
-    """DR-003.c7 — `AutoSE.Pipeline.Runner.default_loopbacks_unbounded`."""
+def test_loopbacks_are_bounded_only_when_set():
+    """DR-003.c7, fixed by nitheesh-me/autose#60 (DR amended) —
+    `AutoSE.Pipeline.Runner.loopbacks_bounded_when_set`."""
     bounds = _bounds_from_tuning("craft", Tuning())
-    assert bounds.validation_iterations is not None and bounds.time_budget is not None
+    assert bounds.validation_iterations is None and bounds.time_budget is None
 
 
 class _Reviewer:
@@ -126,9 +131,8 @@ def test_every_path_like_token_is_found(tmp_path):
     assert "scripts/deploy" in named_files("Edit scripts/deploy and calc.py", Workspace.at(tmp_path))
 
 
-@finding(6)
 def test_a_file_put_back_is_not_shown(tmp_path):
-    """DR-071.c2 — `AutoSE.Pipeline.Inputs.put_back_large_file_shown`."""
+    """DR-071.c2, fixed by nitheesh-me/autose#39 — `AutoSE.Pipeline.Inputs.put_back_large_file_not_shown`."""
     (tmp_path / "big.txt").write_bytes(b"A" * 50)
     ws = Workspace.at(tmp_path)
     journal = ChangeJournal(ws, max_snapshot_bytes=10)
@@ -137,9 +141,8 @@ def test_a_file_put_back_is_not_shown(tmp_path):
     assert run_changes(journal, ws).section == ""
 
 
-@finding(7)
 def test_at_most_max_chars_of_diff(tmp_path):
-    """DR-071.c3 — `AutoSE.Pipeline.Inputs.joined_diff_over_budget`."""
+    """DR-071.c3, fixed by nitheesh-me/autose#40 — `AutoSE.Pipeline.Inputs.diff_within_budget`."""
     ws = Workspace.at(tmp_path)
     journal = ChangeJournal(ws)
     for name in ("a.txt", "b.txt"):
@@ -151,26 +154,26 @@ def test_at_most_max_chars_of_diff(tmp_path):
     assert len(body) <= MAX_CHARS
 
 
-@finding(8)
 def test_a_narrower_request_keeps_the_nudge():
-    """DR-085.c18 — `AutoSE.Tools.Slips.narrow_request_loses_nudge`."""
+    """DR-085.c18, fixed by nitheesh-me/autose#75 — `AutoSE.Tools.Slips.narrower_request_keeps_nudge`."""
     from logic.workflows.staged import asks_for_no_changes
 
     assert not asks_for_no_changes("Fix the off-by-one in pager.py. Don't change the code style.")
     assert not asks_for_no_changes("Fix the crash when saving a document with no changes.")
 
 
-@finding(9)
 def test_a_request_for_no_changes_is_not_nudged():
-    """DR-085.c19 — `AutoSE.Tools.Slips.make_no_changes_nudged`."""
+    """DR-085.c19, fixed by nitheesh-me/autose#76 — `AutoSE.Tools.Slips.no_changes_request_not_nudged`."""
     from logic.workflows.staged import asks_for_no_changes
 
     assert asks_for_no_changes("Explain how the parser works. Do not make any changes.")
 
 
-@finding(10)
 def test_an_execute_that_changed_nothing_runs_again(tmp_path):
-    """DR-085.c10 — `AutoSE.Tools.Slips.unchanged_write_keeps_ledger`."""
+    """DR-085.c10, fixed by nitheesh-me/autose#77 — `AutoSE.Tools.Slips.ledger_kept_only_after_a_change`.
+
+    Execute writes `agent.py` back with the content it already had, then reports twice
+    without a ledger. It changed nothing, so it is run again (a `stage_retry`)."""
     (tmp_path / "agent.py").write_text("old\n", encoding="utf-8")
     same = CompletionResult(tool_calls=(ToolCall(
         id="c1", name="write_file", arguments={"path": "agent.py", "content": "old\n"},
@@ -190,3 +193,128 @@ def test_an_execute_that_changed_nothing_runs_again(tmp_path):
     CraftWorkflow().run(request)
     assert (tmp_path / "agent.py").read_text(encoding="utf-8") == "old\n"
     assert events.of_type("stage_retry")
+
+
+@pytest.mark.parametrize("content", ["x = 1\n", "x = 2\n"])
+def test_an_unchanged_write_still_clears_the_commands_kept(tmp_path, content):
+    """DR-072.c3 — `AutoSE.Pipeline.Inputs.accepted_write_clears`, kept by the fix for #77.
+
+    A write of the bytes `a.py` already holds is no change (`files_changed` stays empty), but
+    it is an accepted write, so the command output kept before it is dropped, as before."""
+    from logic.common.memory import RequestMemory
+    from logic.common.tools import catalog_subset
+    from logic.workflows.staged import _track_changes
+    from tests.model.test_findings_tools import _Stage
+    from tests.support.fakes import answer, calls, tool_call
+
+    (tmp_path / "a.py").write_text("x = 1\n")
+    memory = RequestMemory("p")
+    model = ScriptedChatModel([calls(tool_call("write_file", path="a.py", content=content)),
+                               answer("done")])
+    agent = _Stage(model=model, tools=catalog_subset("write_file"),
+                   workspace=Workspace.at(tmp_path))
+    _track_changes(agent, memory, None)
+    memory.note_command("pytest", "1 passed\nExit code: 0")
+    agent.run("go")
+    out = next(m["content"] for m in model.requests[1]["messages"] if m.get("role") == "tool")
+    assert out.startswith("Wrote")
+    assert memory.commands_since_change == ()
+    assert memory.files_changed == (() if content == "x = 1\n" else ("a.py",))
+
+
+def test_a_stuck_plan_is_not_retried_at_full_speed(tmp_path):
+    """DR-030.c23 and c24, fixed by nitheesh-me/autose#130 — `AutoSE.Pipeline.Runner.pause_after_first_retry`
+    (untagged; c23 and c24 are out of scope for the model and tested, here and in tests/test_limits.py).
+
+    A Plan whose ledger never parses used to be retried at once until someone stopped it
+    (`malformed_ledger_loops_until_stopped_before`): about 4,000 requests in the first second.
+    Retries after the first now wait a second, so the stop at one second lands in the wait."""
+    import threading
+
+    class Instant(ScriptedChatModel):
+        def _next(self, messages, tools, max_output_tokens, reasoning_effort=None):
+            self.requests.append({})
+            return _answer("1. Add a docstring to client.py.")
+
+    (tmp_path / "client.py").write_text("def call():\n    return 1\n", encoding="utf-8")
+    model = Instant([])
+    request = WorkflowRequest(prompt="Add a docstring to call() in client.py",
+                              workspace=Workspace.at(tmp_path), model=model,
+                              events=RecordingEventSink(),
+                              approval_gate=RecordingApprovalGate(default=True))
+    stop = threading.Timer(1.0, request.cancel.request, args=("user",))
+    stop.start()
+    try:
+        CraftWorkflow().run(request)
+    finally:
+        stop.cancel()
+    assert len(model.requests) < 50
+
+
+def _two_unchecked_validate_passes(tmp_path):
+    """Plan, Execute, then two Validate passes that each leave R2 `Unverified`, the first with a
+    named defect and a check script, then Execute and a passing Validate. Validate is put back
+    in front of the runner, since no tier runs it after DR-083. Returns the stage prompts that
+    Validate and Execute were given, in order."""
+    plan = "The plan.\n\n## REQUIREMENTS STATUS\n- R1 [Not Started] — parse\n- R2 [Not Started] — empty"
+    done = ("Did it.\n\n## REQUIREMENTS STATUS\n- R1 [Implemented] — parse — Evidence: a.py\n"
+            "- R2 [Implemented] — empty — Evidence: a.py")
+    unchecked = ("Checked.\n\n## REQUIREMENTS STATUS\n- R1 [Verified] — parse — Evidence: ran it\n"
+                 "- R2 [Unverified] — empty — Evidence: no check ran\n\nVERDICT: FAIL execute — {}")
+    passed = ("Checked.\n\n## REQUIREMENTS STATUS\n- R1 [Verified] — parse — Evidence: ran it\n"
+              "- R2 [Verified] — empty — Evidence: ran it\n\nVERDICT: PASS")
+    model = ScriptedChatModel([
+        _answer(plan),
+        _tool("write_file", "e1", path="a.py", content="def parse(s):\n    return s or None\n"),
+        _answer(done),
+        _tool("write_file", "v1", path=".autose-scratch/check_r1.py", content="print('ok')\n"),
+        _answer(unchecked.format("returns None on empty input")),
+        _answer(unchecked.format("ran out of time before checking R2")),
+        _tool("write_file", "e2", path="a.py", content="def parse(s):\n    return s\n"),
+        _answer(done),
+        _answer(passed),
+    ])
+    request = WorkflowRequest(prompt="parse it", workspace=Workspace.at(tmp_path), model=model,
+                              events=RecordingEventSink(),
+                              approval_gate=RecordingApprovalGate(default=True))
+    StagedWorkflow(CRAFT, (PLAN, EXECUTE, VALIDATE)).run(request)
+    firsts = [r["messages"][1]["content"] for r in model.requests if len(r["messages"]) == 2]
+    return ([p for p in firsts if p.startswith("You are the VALIDATE stage")],
+            [p for p in firsts if p.startswith("You are the EXECUTE stage")])
+
+
+def test_a_second_unchecked_pass_keeps_the_first_pass_s_defect(tmp_path):
+    """DR-068.c6 (#7) one step on, fixed by nitheesh-me/autose#159 — no Lean theorem (the runner
+    model carries no feedback text).
+
+    The re-check also checked nothing, so Execute runs again. The defect the first pass named,
+    which nothing confirmed or ruled out, reaches it as the reason it was sent back, marked as
+    unconfirmed."""
+    _, executes = _two_unchecked_validate_passes(tmp_path)
+    why = executes[1].split("# Why this was sent back", 1)[1]
+    assert "returns None on empty input" in why
+    assert "Neither pass checked whether that is so." in why
+
+
+def test_the_re_check_is_not_told_not_to_run_a_check(tmp_path):
+    """`staged.py`'s comment, fixed by nitheesh-me/autose#160 — no Lean theorem (the runner model
+    carries no prompt text).
+
+    Nothing recorded as an attempt may read, under "Do not repeat these approaches", as an
+    instruction. The re-check is recorded as a fact: the pass did not check R2."""
+    validates, _ = _two_unchecked_validate_passes(tmp_path)
+    earlier = validates[1].split("# Earlier attempts", 1)[-1].split("# Why this was sent back", 1)[0]
+    assert "Run a check for each of them first" not in earlier
+
+
+def test_the_re_check_is_not_told_the_work_changed(tmp_path):
+    """EARLIER_CHECKS_NOTICE, fixed by nitheesh-me/autose#160 — no Lean theorem (the runner model
+    carries no prompt text).
+
+    Before a re-check nothing has run since the pass that wrote the earlier checks, so it is told
+    that no stage has changed the work. The pass after Execute is still told the work changed."""
+    validates, _ = _two_unchecked_validate_passes(tmp_path)
+    assert "has changed since they ran" not in validates[1]
+    assert "No stage has changed the work since the previous validation pass." in validates[1]
+    assert "Run every one of them again" in validates[1]
+    assert "has changed since they ran" in validates[2]

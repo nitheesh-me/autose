@@ -21,6 +21,7 @@ from logic.common.changes import FileChange, RevertReport, never_restorable
 from logic.followups import FollowUp
 from logic.inference.catalog import ModelInfo
 from logic.inference.discovery import DetectedRuntime
+from logic.limits import describe_limit
 from logic.persistence import SessionRecord
 from logic.session import Session
 from logic.tiers import TIER_SPECS, TIERS
@@ -567,7 +568,8 @@ def loopback_notice(data: dict) -> RenderableType:
     line = Text()
     line.append(f"  ↻ back to {data.get('target', '?')}", style=THEME.warning)
     line.append(
-        f"  (attempt {data.get('iteration', 0)} of {data.get('cap', 0)})",
+        # DR-030.c3 (#86): an unlimited cap arrives as `None`; say so in words.
+        f"  (attempt {data.get('iteration', 0)} of {describe_limit(data.get('cap'))})",
         style=THEME.muted,
     )
     return line
@@ -869,9 +871,14 @@ def outcome_panel(
     discarded (DR-039) and nothing followed it, so the text directly above is
     not the answer. The kept answer is printed in the panel instead, since
     "the text before it" could be another discarded reply (#110).
+
+    A stop can leave text on screen and an empty *message*: the round it cut
+    short is not kept (DR-030), and in a one-round reply nothing else was.
+    The panel still points at what is above rather than saying nothing was
+    shown (#150).
     """
     text = message.strip()
-    if text and already_shown:
+    if already_shown and (text or stop_reason == "cancelled"):
         body = _OUTCOME_ALREADY_SHOWN.get(
             stop_reason, "It did not complete — what is above is as far as it got."
         )
@@ -879,8 +886,10 @@ def outcome_panel(
             lead = body.split(" — ", 1)[0]
             body = (
                 f"{lead} — the replies marked as discarded above are not part "
-                f"of the answer. As far as it got:\n\n{text}"
+                "of the answer."
             )
+            if text:
+                body += f" As far as it got:\n\n{text}"
     else:
         body = text or _OUTCOME_FALLBACKS.get(stop_reason, "The run did not complete.")
     return Panel(

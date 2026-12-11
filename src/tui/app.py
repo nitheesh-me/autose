@@ -65,6 +65,17 @@ from .theme import THEME
 __all__ = ["App", "run", "print_sessions"]
 
 
+def abort_note(kept: bool) -> str:
+    """What the terminal says after a second ctrl-c (DR-024).
+
+    *kept* is whether the turn was recorded before the abort: it is when the
+    abort lands in the history summary that follows recording it (#129).
+    """
+    if kept:
+        return "  aborted — this turn was kept, so /undo can revert what it changed"
+    return "  aborted — this turn was not recorded, so /undo cannot reach anything it changed"
+
+
 class App:
     """One terminal session."""
 
@@ -203,15 +214,19 @@ class App:
         self.activity.start("thinking")
         collected: list[str] = []
         stream = None
+        recorded = len(self.session.history)
         try:
             # DR-030: nothing else bounds the run by default, so ctrl-c is the
             # stop. The first press unwinds the turn at its next safe point and
             # still renders the partial answer, what was changed, and how to
             # undo it; a second press aborts as it always did.
+            # Cleared before the handler goes in, not by the turn after it:
+            # a ctrl-c in between would be announced, then wiped (#96).
+            self.session.clear_stop()
             with stop_on_interrupt(
                 self.session.request_stop, announce=self._announce_stop
             ):
-                stream = self.session.stream(prompt)
+                stream = self.session.stream(prompt, stop_armed=True)
                 for chunk in stream:
                     if self.activity.staged:
                         # A multi-stage run reports through stage events; its
@@ -226,25 +241,24 @@ class App:
                     collected.append(chunk)
             self._end_activity()
             self._render_answer(stream.turn, collected)
+            self.activity.flush_notes()
             self._render_outcome(
                 stream.turn,
                 streamed=bool(collected) and not self.activity.staged,
             )
         except KeyboardInterrupt:
             self._end_activity()
-            self.console.print()
+            self.activity.end_row()
             self.console.print(
-                Text(
-                "  aborted — this turn was not recorded, so /undo cannot reach "
-                "anything it changed",
-                style=THEME.warning,
-            )
+                Text(abort_note(len(self.session.history) > recorded), style=THEME.warning)
             )
         except UnavailableTierError as exc:
             self._end_activity()
             self.console.print(error_panel(str(exc), title="Not implemented yet"))
         except AutoSEError as exc:
             self._end_activity()
+            # A reply can fail part-way, with its text's row still open.
+            self.activity.close_row()
             failed = stream.turn if stream is not None else None
             if failed is not None:
                 # #9: the run was recorded before the error came back up, so it
@@ -255,6 +269,8 @@ class App:
                 self.console.print(error_panel(str(exc), title=type(exc).__name__))
         finally:
             self.activity.stop()
+            # Anything still held (a path that never reached the answer).
+            self.activity.flush_notes()
         self.console.print()
 
     def _end_activity(self) -> None:
@@ -287,7 +303,9 @@ class App:
                 self.console.print()
                 self.console.print(answer_markdown(turn.answer))
         else:
-            self.console.print()
+            # Ends the streamed text's last row, through the indicator, which
+            # otherwise ends it again before the next line it prints (#116).
+            self.activity.end_row()
             if turn.succeeded and turn.answer and self.activity.ends_on_discarded:
                 # A reply was discarded and the run then ended on an earlier
                 # reply's text, with nothing streamed since: what is directly

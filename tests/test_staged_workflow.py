@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import itertools
 
+import pytest
+
 from logic.common.events import RecordingEventSink
 from logic.common.workspace import Workspace
 from logic.errors import IterationBudgetExhausted, TimeBudgetExhausted
@@ -214,6 +216,257 @@ def test_a_second_unchecked_round_in_a_row_goes_to_execute(tmp_path):
         VALIDATE,
         EXECUTE,
     ]
+
+
+RECHECK = (
+    "The previous validation pass stopped before it confirmed these requirements: R2. "
+    "Run a check for each of them first."
+)
+
+
+def _unchecked_r2(verdict: str) -> str:
+    return (
+        "Checked.\n\n## REQUIREMENTS STATUS\n"
+        "- R1 [Verified] — Requirement R1 — Evidence: ran it\n"
+        "- R2 [Unverified] — Requirement R2 — Evidence: no check ran\n\n" + verdict
+    )
+
+
+def test_a_re_check_is_told_the_defect_an_explicit_fail_named(tmp_path):
+    """#7: the pass that checked nothing is run again (DR-068), and is told what
+    it said; once the re-check confirms the defect, Execute gets it."""
+    events = RecordingEventSink()
+    request = _request(
+        tmp_path,
+        [
+            plan("R1", "R2"),
+            execute("R1", "R2"),
+            _unchecked_r2("VERDICT: FAIL execute — returns None on empty input"),
+            "Ran it.\n\n## REQUIREMENTS STATUS\n"
+            "- R1 [Verified] — Requirement R1 — Evidence: ran it\n"
+            "- R2 [Failed] — Requirement R2 — Evidence: f('') is None\n\n"
+            "VERDICT: FAIL execute — returns None on empty input",
+            execute("R1", "R2"),
+            validate("R1", "R2"),
+        ],
+        events=events,
+    )
+    model = request.model
+    outcome = _validating().run(request)
+
+    assert outcome.succeeded
+    loopbacks = events.of_type("loopback")
+    assert [event.data["target"] for event in loopbacks] == [VALIDATE, EXECUTE]
+    assert loopbacks[0].data["feedback"] == (
+        RECHECK + " That pass also failed the work, saying: returns None on empty input. "
+        "If that describes a defect in the work, check whether the work really has it, "
+        "and fail the round on that ground only if it does."
+    )
+    # The second Validate pass (the fourth call) is the one told it, as the
+    # reason it was sent back, not under "do not repeat these approaches".
+    prompt = str(model.requests[3]["messages"])
+    assert "returns None on empty input" in prompt.split("# Why this was sent back")[1]
+    earlier = prompt.split("# Earlier attempts")[1].split("# Why this was sent back")[0]
+    assert "returns None on empty input" not in earlier
+    assert "returns None on empty input" in loopbacks[1].data["feedback"]
+
+
+def _two_unchecked(tmp_path, first: str, second: str):
+    """Two Validate passes in a row that leave R2 unchecked, then Execute and a passing
+    Validate. Returns the loopback events and the model."""
+    events = RecordingEventSink()
+    request = _request(
+        tmp_path,
+        [
+            plan("R1", "R2"),
+            execute("R1", "R2"),
+            _unchecked_r2(first),
+            _unchecked_r2(second),
+            execute("R1", "R2"),
+            validate("R1", "R2"),
+        ],
+        events=events,
+    )
+    assert _validating().run(request).succeeded
+    loopbacks = events.of_type("loopback")
+    assert [event.data["target"] for event in loopbacks] == [VALIDATE, EXECUTE]
+    return loopbacks, request.model
+
+
+def test_a_re_check_that_also_checked_nothing_hands_on_the_first_reason(tmp_path):
+    """#159: the defect the first pass named reaches Execute, marked as unconfirmed, after
+    the re-check's own feedback; it is still kept out of every "do not repeat" list."""
+    loopbacks, model = _two_unchecked(
+        tmp_path,
+        "VERDICT: FAIL execute — returns None on empty input",
+        "VERDICT: FAIL execute — ran out of time",
+    )
+    assert loopbacks[1].data["feedback"] == (
+        "These requirements are not verified: R2. The validator said: ran out of time."
+        "\n\nThe validation pass before it also failed the work, saying: returns None on "
+        "empty input. Neither pass checked whether that is so."
+    )
+    for request in model.requests:
+        prompt = str(request["messages"])
+        if "# Earlier attempts" in prompt:
+            earlier = prompt.split("# Earlier attempts")[1].split("# Why this was sent back")[0]
+            assert "returns None on empty input" not in earlier
+
+
+@pytest.mark.parametrize(
+    ("first", "second"),
+    [
+        ("VERDICT: FAIL execute", "VERDICT: FAIL execute — ran out of time"),
+        ("VERDICT: FAIL execute — ran out of time", "VERDICT: FAIL execute — ran out of time"),
+        ("VERDICT: FAIL execute — ran out of time.", "VERDICT: FAIL execute — ran out of time"),
+    ],
+)
+def test_a_second_unchecked_pass_adds_nothing_new_when_there_is_nothing_new(
+    tmp_path, first, second
+):
+    """#159, unchanged: no reason from the first pass, or the same reason again, adds no
+    line; Execute gets the re-check's feedback as before."""
+    loopbacks, _ = _two_unchecked(tmp_path, first, second)
+    assert loopbacks[1].data["feedback"] == (
+        "These requirements are not verified: R2. The validator said: ran out of time"
+    )
+
+
+def test_a_re_check_that_verified_part_of_it_says_what_it_verified(tmp_path):
+    """#159 (review): the re-check verified R2, the requirement the first pass's reason was
+    about, and left only R3 unchecked. Execute is not told that neither pass checked it."""
+    events = RecordingEventSink()
+    unchecked_both = (
+        "Checked.\n\n## REQUIREMENTS STATUS\n"
+        "- R1 [Verified] — Requirement R1 — Evidence: ran it\n"
+        "- R2 [Unverified] — Requirement R2 — Evidence: no check ran\n"
+        "- R3 [Unverified] — Requirement R3 — Evidence: no check ran\n\n"
+        "VERDICT: FAIL execute — R2: returns None on empty input"
+    )
+    checked_r2 = (
+        "Checked.\n\n## REQUIREMENTS STATUS\n"
+        "- R1 [Verified] — Requirement R1 — Evidence: ran it\n"
+        "- R2 [Verified] — Requirement R2 — Evidence: ran it\n"
+        "- R3 [Unverified] — Requirement R3 — Evidence: no check ran\n\n"
+        "VERDICT: FAIL execute — ran out of time before R3"
+    )
+    request = _request(
+        tmp_path,
+        [
+            plan("R1", "R2", "R3"),
+            execute("R1", "R2", "R3"),
+            unchecked_both,
+            checked_r2,
+            execute("R1", "R2", "R3"),
+            validate("R1", "R2", "R3"),
+        ],
+        events=events,
+    )
+    assert _validating().run(request).succeeded
+    feedback = events.of_type("loopback")[1].data["feedback"]
+    assert "Neither pass checked" not in feedback
+    assert feedback.endswith(
+        "saying: R2: returns None on empty input. The re-check has since verified R2, "
+        "and did not check R3."
+    )
+
+
+def test_a_cap_reached_on_the_re_check_keeps_the_first_pass_s_defect(tmp_path):
+    """#159 (review): with `max_validation_iterations: 2` the run ends on the re-check; the
+    message the person reads still carries the defect the first pass named."""
+    request = _request(
+        tmp_path,
+        [
+            plan("R1", "R2"),
+            execute("R1", "R2"),
+            _unchecked_r2("VERDICT: FAIL execute — returns None on empty input"),
+            _unchecked_r2("VERDICT: FAIL execute — ran out of time"),
+        ],
+    )
+    outcome = StagedWorkflow(
+        CRAFT, (PLAN, EXECUTE, VALIDATE), bounds=WorkflowBounds(max_validation_iterations=2)
+    ).run(request)
+    assert outcome.stop_reason == "attempts_exhausted"
+    assert "returns None on empty input" in outcome.answer
+    assert "Neither pass checked whether that is so." in outcome.answer
+
+
+def test_a_re_check_is_recorded_as_a_fact_not_an_instruction(tmp_path):
+    """#160: under "Do not repeat these approaches" the re-check reads only that the pass
+    did not check R2, neither the instruction it is given nor the reason."""
+    _, model = _two_unchecked(
+        tmp_path,
+        "VERDICT: FAIL execute — returns None on empty input",
+        "VERDICT: FAIL execute — ran out of time",
+    )
+    prompt = str(model.requests[3]["messages"])
+    earlier = prompt.split("# Earlier attempts")[1].split("# Why this was sent back")[0]
+    assert "Attempt 1 at validate: It did not check R2." in earlier
+    assert "Run a check" not in earlier
+
+
+@pytest.mark.parametrize(
+    "verdict",
+    ["VERDICT: FAIL execute", "VERDICT: PASS — all good", "VERDICT: FAIL execute."],
+)
+def test_a_re_check_with_no_reason_to_fail_is_told_only_the_ids(tmp_path, verdict):
+    """A bare FAIL and a claimed pass give no reason: the re-check feedback is
+    what it was before #7."""
+    events = RecordingEventSink()
+    request = _request(
+        tmp_path,
+        [plan("R1", "R2"), execute("R1", "R2"), _unchecked_r2(verdict), validate("R1", "R2")],
+        events=events,
+    )
+    assert _validating().run(request).succeeded
+    loopbacks = events.of_type("loopback")
+    assert [event.data["target"] for event in loopbacks] == [VALIDATE]
+    assert loopbacks[0].data["feedback"] == RECHECK
+
+
+@pytest.mark.parametrize(
+    ("reason", "said"),
+    [
+        ("returns None on empty input.", "returns None on empty input."),
+        ("returns None on empty input;", "returns None on empty input."),
+        ("returns None (empty input)", "returns None (empty input)."),
+        ("does divide(0) raise?", "does divide(0) raise?"),
+        ("R2 never ran!", "R2 never ran!"),
+        ('"returns None."', '"returns None."'),
+        ("returns None (see test.)", "returns None (see test.)"),
+        ("**returns None.**", "**returns None.**"),
+        ("returns None\u2026", "returns None\u2026"),
+        ("returns None -", "returns None."),
+    ],
+)
+def test_a_reason_reads_as_one_sentence(tmp_path, reason, said):
+    events = RecordingEventSink()
+    request = _request(
+        tmp_path,
+        [plan("R1", "R2"), execute("R1", "R2"),
+         _unchecked_r2("VERDICT: FAIL execute — " + reason),
+         validate("R1", "R2")],
+        events=events,
+    )
+    assert _validating().run(request).succeeded
+    feedback = events.of_type("loopback")[0].data["feedback"]
+    assert "saying: " + said + " If that describes" in feedback
+
+
+def test_the_cap_reached_on_an_unchecked_round_reports_the_reason(tmp_path):
+    """With a cap of one, the round that would be re-checked ends the run; its
+    message still carries what the validator said."""
+    request = _request(
+        tmp_path,
+        [plan("R1", "R2"), execute("R1", "R2"),
+         _unchecked_r2("VERDICT: FAIL execute — returns None on empty input")],
+    )
+    workflow = StagedWorkflow(
+        CRAFT, (PLAN, EXECUTE, VALIDATE), bounds=WorkflowBounds(max_validation_iterations=1)
+    )
+    outcome = workflow.run(request)
+    assert outcome.stop_reason == "attempts_exhausted"
+    assert "returns None on empty input" in outcome.answer
 
 
 def test_an_observed_failure_still_goes_to_execute(tmp_path):
@@ -430,6 +683,64 @@ def test_the_loopback_cap_stops_the_workflow_and_is_not_a_success(tmp_path):
     # A cap of 3 means three validation rounds: two send-backs, then a stop.
     assert "3 time(s)" in outcome.answer
     assert "NOT complete" in outcome.answer
+
+
+def _timed(tmp_path, script, durations, budget):
+    """A run whose stages take *durations* seconds on a fake clock, one model call each."""
+    now = [0.0]
+    replies = list(zip(script, durations, strict=True))
+
+    class Timed(ScriptedChatModel):
+        def _next(self, messages, tools, max_output_tokens, reasoning_effort=None):
+            self.requests.append({})
+            text, duration = replies.pop(0)
+            now[0] += duration
+            return _answer(text)
+
+    request = WorkflowRequest(prompt="add a retry helper", workspace=Workspace.at(tmp_path),
+                              model=Timed([]), events=RecordingEventSink(),
+                              approval_gate=RecordingApprovalGate(default=True))
+    workflow = StagedWorkflow(CRAFT, (PLAN, EXECUTE, VALIDATE),
+                              bounds=WorkflowBounds(time_budget_seconds=budget),
+                              clock=lambda: now[0])
+    return workflow.run(request)
+
+
+def test_a_last_stage_that_overruns_the_budget_does_not_complete(tmp_path):
+    """#4 (DR-009.c4): a 600 s budget, and a Validate that takes 3600 s and passes. The run
+    used to end `completed` at 3620 s; it ends `time_budget_exhausted` when Validate returns."""
+    outcome = _timed(tmp_path, [plan("R1"), execute("R1"), validate("R1")], [10, 10, 3600], 600.0)
+    assert not outcome.succeeded
+    assert outcome.stop_reason == "time_budget_exhausted"
+    assert "ran out during the validate stage" in outcome.answer
+
+
+def test_the_same_run_within_the_budget_completes(tmp_path):
+    """#4, unchanged: the same stages within the budget complete."""
+    outcome = _timed(tmp_path, [plan("R1"), execute("R1"), validate("R1")], [10, 10, 500], 600.0)
+    assert outcome.stop_reason == "completed"
+
+
+def test_a_last_stage_that_overruns_with_craft_s_shipped_stages_does_not_complete(tmp_path):
+    """#4 with craft's shipped stages since DR-083 (Plan, Execute): Execute is the last stage, and
+    one that overruns no longer ends `completed`."""
+    now = [0.0]
+    replies = [(plan("R1"), 10), (execute("R1"), 3600)]
+
+    class Timed(ScriptedChatModel):
+        def _next(self, messages, tools, max_output_tokens, reasoning_effort=None):
+            self.requests.append({})
+            text, duration = replies.pop(0)
+            now[0] += duration
+            return _answer(text)
+
+    request = WorkflowRequest(prompt="add a retry helper", workspace=Workspace.at(tmp_path),
+                              model=Timed([]), events=RecordingEventSink(),
+                              approval_gate=RecordingApprovalGate(default=True))
+    outcome = StagedWorkflow(CRAFT, (PLAN, EXECUTE),
+                             bounds=WorkflowBounds(time_budget_seconds=600.0),
+                             clock=lambda: now[0]).run(request)
+    assert outcome.stop_reason == "time_budget_exhausted"
 
 
 def test_the_time_budget_stops_the_workflow_and_is_not_a_success(tmp_path):

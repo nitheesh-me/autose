@@ -158,6 +158,9 @@ class RequestMemory:
         self._max_artifact_chars = max_artifact_chars
         self._artifacts: dict[str, str] = {}
         self._attempts: list[Attempt] = []
+        # How many times each stage was sent back, all told. The digest keeps
+        # only the last few attempts, so it cannot count them itself (#28).
+        self._attempt_counts: dict[str, int] = {}
         #: The canonical ledger. Replaced wholesale by each stage that owns it.
         self.requirements: tuple = ()
         #: Files this request changed, in the order they were first touched.
@@ -196,7 +199,8 @@ class RequestMemory:
 
     def record_attempt(self, stage: str, feedback: str) -> None:
         """Note that *stage* was sent back, keeping a short reason why."""
-        number = sum(1 for item in self._attempts if item.stage == stage) + 1
+        number = self._attempt_counts.get(stage, 0) + 1
+        self._attempt_counts[stage] = number
         self._attempts.append(
             Attempt(
                 stage=stage,
@@ -222,9 +226,12 @@ class RequestMemory:
 
     # -- changed files ------------------------------------------------------
 
-    def note_file_changed(self, path: str) -> None:
-        # A command run before this write describes code that is gone.
+    def note_write(self) -> None:
+        """An accepted write: a command run before it describes code that is gone (DR-072)."""
         self._commands.clear()
+
+    def note_file_changed(self, path: str) -> None:
+        self.note_write()
         if path not in self._files_changed:
             self._files_changed.append(path)
 
@@ -302,6 +309,9 @@ class SessionMemory:
         #: by callers that want to tell the user history was dropped.
         self.dropped = 0
         self.compression_failures = 0
+        #: Why the latest compression failed (the summariser's error), for the
+        #: caller that reports the drop; ``""`` while none has failed.
+        self.last_compression_error = ""
 
     @property
     def exchanges(self) -> tuple[Exchange, ...]:
@@ -316,6 +326,7 @@ class SessionMemory:
         self._summary = ""
         self.dropped = 0
         self.compression_failures = 0
+        self.last_compression_error = ""
 
     def restore(
         self, summary: str, exchanges: Iterable[tuple[str, str]]
@@ -379,11 +390,31 @@ class SessionMemory:
             return
         try:
             summary = self._compress(self._summary, exchange.render())
-        except Exception:  # noqa: BLE001 - a failing summariser must not retry forever
+        except Exception as exc:  # noqa: BLE001 - a failing summariser must not retry forever
             self.compression_failures += 1
             self.dropped += 1
+            self.last_compression_error = _describe(exc)
             return
+        except BaseException as exc:
+            # A second ctrl-c in the summary request (#129), or a run ended by
+            # SIGTERM/SIGHUP (`SystemExit`, DR-062): a failed summary like any
+            # other, so the drop is counted (and reported by `Session._record`),
+            # then the interrupt goes on.
+            self.compression_failures += 1
+            self.dropped += 1
+            self.last_compression_error = (
+                "interrupted" if isinstance(exc, KeyboardInterrupt) else "terminated"
+            )
+            raise
         self._summary = (summary or "").strip()[: self._max_summary_chars]
+
+
+def _describe(exc: BaseException) -> str:
+    """Why a summary failed, in words; never raises, since its `__str__` is arbitrary code."""
+    try:
+        return str(exc) or type(exc).__name__
+    except Exception:  # noqa: BLE001 - see the docstring
+        return type(exc).__name__
 
 
 @dataclass(frozen=True)

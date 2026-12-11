@@ -4,11 +4,18 @@ DRs: DR-027, DR-029, DR-031, DR-032, DR-033, DR-037, DR-040, DR-042, DR-047, DR-
 DR-062, DR-064. Lean: `spec/AutoSEModel/Dashboard/`. Tests: `tests/model/test_differential_dashboard.py`
 (mirrors and fact tables), `tests/model/test_findings_dashboard.py` (strict-xfail repros, marker
 `model finding, Dashboard-<n>`). Every repro below was run against the current tree; the quoted
-output is what it printed. Dashboard-8 to Dashboard-12 were found by running the dashboard, not by
+output is what it printed. Dashboard-8 to Dashboard-13, and Dashboard-18, were found by running the dashboard, not by
 the model (marker `dashboard finding, Dashboard-<n>`): their claims are out of scope or missing,
 so they have no Lean witness.
 
 ## Dashboard-2: a running session's tier can be changed
+
+**Fixed by nitheesh-me/autose#31.** `request_tier` now calls `_require_idle` before anything
+else, so a working session's tier, Auto included, is refused with 409 like its model and history;
+another session's tier still changes. The dashboard's tier switch, already disabled while the
+session runs, now looks disabled and says why. Lean proves DR-031.c5
+(`AutoSE.Dashboard.Desk.busy_session_refuses_changes`); the old witness is now
+`tier_changed_while_running_before_fix`, over `requestTierBeforeFix`. The record below is as found.
 
 - **Claim:** DR-031.c5, "Refused for that session only: a second prompt into it (409 …), and
   changing its tier, model, or history while it works."
@@ -25,6 +32,16 @@ so they have no Lean witness.
   since DR-049.
 
 ## Dashboard-3: `workflow_started` does not survive a full timeline
+
+**Fixed by nitheesh-me/autose#32.** A full timeline now drops its oldest entry that is neither the
+first nor `workflow_started` (the oldest after the first only if every one is `workflow_started`),
+so `workflow_started` survives wherever classification put it. DR-033 is amended to say so
+(DR-033.c8). Lean proves DR-033.c1 (`AutoSE.Dashboard.Live.workflow_started_survives`: every
+other event is recorded, as the newest entry; until full the timeline is the turn's events minus
+the deltas; at most 400 entries, no delta, `workflow_started` kept once recorded) and DR-033.c8
+(`full_timeline_drops_oldest_other`); the old witness is now `workflow_started_dropped_before`,
+over `recordBefore`, and the same input is `workflow_started_kept_after`. The repro is now an
+ordinary regression test. The record below is as found.
 
 - **Claim:** DR-033.c1, "… up to 400 entries. When full, the oldest entry after the first is
   dropped, so `workflow_started` survives."
@@ -47,6 +64,16 @@ so they have no Lean witness.
   whose `event` is not `workflow_started`.
 
 ## Dashboard-5: a second unreadable automation file replaces the first kept copy
+
+**Fixed by nitheesh-me/autose#33.** `_save` keeps the first copy as `automation.json.unreadable`
+and a later one, while an earlier copy is still there, as `automation.json.unreadable.2`, `.3`, …:
+the first such name not taken. DR-047 is amended to say so (DR-047.c20). Lean proves DR-047.c15
+(`AutoSE.Dashboard.Automation.unreadable_never_lost`) and DR-047.c20
+(`kept_copy_never_replaced`), over a store whose kept copies are a list; the old witness is now
+`second_unreadable_overwrites_first_before`, over `saveBefore`, and the same input is
+`second_unreadable_kept_after`. The differential test `test_unreadable_saves` checks the mirror
+against the real store. The repro is now an ordinary regression test, extended to a third copy.
+The record below is as found.
 
 - **Claim:** DR-047.c15, "An unreadable file is reported in `problems` and kept as
   `automation.json.unreadable` rather than overwritten."
@@ -90,7 +117,9 @@ writer. Lean proves exactly one terminal line, last, for each of those endings
   `{"type": "error", "kind": "terminated"|type(exc).__name__}` with `last=True`, then re-raise or
   return the code.
 
-## Dashboard-7: the process manager is not injected by the executor
+## Dashboard-7: the process manager is not injected by the executor, #60 (fixed)
+
+- **Fixed** (2026-12-12, #60): DR-062 amended per Discussion #140, so the record now says what the code does. DR-062.c9 is restated and proved by `AutoSE.Dashboard.Facts.binding_supplies_manager`; the old witness is kept untagged as `executor_injects_no_manager_before`, and the repro is an ordinary test.
 
 - **Claim:** DR-062.c9, "the manager is injected by the executor, and a model-supplied
   `processes` argument is dropped like `workspace` is."
@@ -110,6 +139,11 @@ writer. Lean proves exactly one terminal line, last, for each of those endings
 
 ## Dashboard-8: a run stopped at the re-plan review is marked as stopped at Validate, #103
 
+**Fixed by nitheesh-me/autose#103.** `routeFromRecord` marks halted the stage of the route's last
+`stage` step, as `followups._last_stage` does, and `stationNote` says which pass it stopped in
+("stopped here · pass 2"). The repro is now an ordinary regression test, which also checks the
+notes. The record below is as found.
+
 Found in the dashboard while fixing #37 (#100), with Validate put back in craft as before DR-083.
 No Lean witness: the route is drawn in the browser.
 
@@ -127,6 +161,14 @@ No Lean witness: the route is drawn in the browser.
 - **Fix:** mark the stage of the route's last `stage` step, as `_last_stage` does.
 
 ## Dashboard-9: while a run works, the menu says nothing changed and nothing to undo, #104
+
+**Fixed by nitheesh-me/autose#104.** `runningEdits` (palette.js) counts the running run's edits as
+the Changes tab does, and the Changes tab now uses it. While a run that has written is going, the
+menu's Undo and Open the diff are unavailable "after this run", and the session bar's Changes button, still disabled until a run with changes has
+finished (the diff viewer shows finished runs), says "This run has made 1 edit so far; its diff
+opens here when it finishes". The repro is now an ordinary regression test;
+`test_the_changes_button_counts_the_running_run_s_edits` covers the button. The record below is as
+found.
 
 Found in the dashboard while fixing #37 (#100). No Lean witness: DR-060.c6 is out of scope
 (browser rendering).
@@ -175,6 +217,10 @@ Found in the dashboard while fixing #37 (#100). No Lean witness: DR-045.c15 is o
 
 ## Dashboard-11: the menu's count for a waiting re-plan does not say a command's files are left out, #106
 
+**Fixed by nitheesh-me/autose#106.** The row's hint is now "1 file already changed, not counting
+commands", like the card and the inbox. The repro is now an ordinary regression test. The record
+below is as found.
+
 Found in the dashboard while fixing #37 (#100), with Validate put back in craft. No Lean witness.
 
 - **Claim:** none. DR-045.c11 asks the menu only for the count, which it gives. The plan card
@@ -187,6 +233,14 @@ Found in the dashboard while fixing #37 (#100), with Validate put back in craft.
 - **Fix:** add "not counting commands" to the hint, or point at the card.
 
 ## Dashboard-12: a reply stopped for repeating itself is called a tool call that could not be parsed, #115
+
+**Fixed by nitheesh-me/autose#115.** Both lines go through one helper, `malformedLine` (app.js),
+which words the line from the event's `reason` (#112) when it has one: "The model's reply was
+stopped: it kept repeating itself; asked it again (n/3)". Without one (Ollama's parser error) it
+still says the runtime could not parse the tool call. The session's note for the event now keeps
+`reason` (`_NOTE_FIELDS` in `src/logic/common/trace.py`), so the line reads the same after a
+reload. The repro is an ordinary test now and drives the real agent loop, trace and reload. The
+record below is as found.
 
 Seen in #110 and in the review of #112, then run on `verified-se`. No Lean witness: DR-039.c5
 is out of scope (browser rendering).
@@ -203,6 +257,195 @@ is out of scope (browser rendering).
 - **security:** no
 - **Fix** word the line from the event's message (or a cause field), keeping "could not parse"
   for Ollama's parser errors.
+
+## Dashboard-13: a Stop on one session leaves another session's Stop stuck on "Stopping…", #131
+
+**Fixed by nitheesh-me/autose#131.** The page keeps the Stops it has sent as a `Set` of session
+ids (`stopsRequested`) instead of one flag. `requestStop` adds the focused id it posts for and
+returns early only for that id; a failed request takes back only that id. Both Stop controls,
+and the command menu's, ask `stopPending(focusId())`: pressed here for this session, or stopping
+by the server's account (the rail entry's `stopping`, or the snapshot's when focused). A `busy`
+frame clears its own session's id whether or not it is focused, and `adoptState` drops the ids
+of sessions no longer running. The repro is now an ordinary regression test, with five more in
+node: A then B, B finishing while A still stops, focus switched back and forth, a failed
+interrupt request, and each way a pending Stop ends (a `busy` frame alone, a snapshot alone);
+`tests/test_gui.py` checks the command menu's Stop. Still no Lean theorem: DR-030.c19 is browser
+state, out of scope for the model. The record below is as found.
+
+Reported in the review of #125; it predates that PR. Run on `verified-se` in the dashboard
+against a fake model server. No Lean witness: DR-030.c19 is out of scope (browser state).
+
+- **Claim** DR-030.c19, "**Dashboard:** two Stop controls, both posting to `/api/interrupt` —
+  one on the live card's head strip, … and one in the composer, standing *in the send button's
+  place* while a turn runs". See also DR-030.c14: the pending state comes from the snapshot, so a
+  tab does not offer a button already pressed.
+- **Code** `src/gui/static/app.js:3121-3134`: `stopRequested` is one flag for the whole page,
+  set by `requestStop()` for the focused session. `renderStatus` (1083) and `renderCardStop`
+  (2137) show any focused running session as "Stopping…" while it is set, and `requestStop`
+  returns early. It is cleared only by a `busy` frame for the *focused* session (327),
+  `adoptState` when the new focus is idle (836), or a failed interrupt request.
+- **Trigger** sessions A and B both run; Stop on A; focus B before A's turn has ended.
+- **Repro** (`test_a_stop_on_one_session_leaves_another_s_stop_usable`, node): output
+  `{'card': {'hidden': False, 'disabled': True, 'text': 'Stopping…'}, 'posted': [['/api/interrupt', {'session': 'A'}]]}`.
+  In the real dashboard B's snapshot says `stopping: false`; both of B's Stop controls stay
+  disabled after A ends, until B's own turn ends.
+- **Severity** med: a running session cannot be stopped from that tab (reloading the page
+  clears it).
+- **security:** no. The interrupt carries the focused session's id; the flag only withholds a
+  stop, it never sends one to another session.
+- **Fix** key the pending stop by session id (a `Set` of ids, or `entry.stopping` on the open
+  entry), and clear it from that session's `busy`/`turn` frames.
+
+## Dashboard-14: Connect sends a key to the server before refusing it, #157 (fixed)
+
+- Fixed by the PR for #156–#158: `connect` runs `validate_api_key` on a typed key before the
+  probe and raises its message as a `BridgeError`, so nothing is sent and nothing is written.
+  The repro is kept as a regression test.
+
+Seen while checking key handling after #46; run on `verified-se` in the dashboard against a fake
+model server. No Lean witness: `SessionBridge.connect` is not modelled.
+
+- **Claim** DR-036.c2, "A key must be non-empty, at most 4,096 characters, and contain no
+  whitespace or control character" (the DR goes on: "anything else is a paste error or an
+  attempt to inject a header").
+- **Code** `src/gui/bridge.py:751`: `connect` probes the typed address with the typed key
+  (`probe_runtime(…, api_key=key)`), and only `self._credentials.save` (`:792`) runs
+  `validate_api_key`. The key goes to the address the user typed, never to another one.
+- **Trigger** Settings, OpenAI-compatible, Connect with an address and the key `sk-test 000`.
+- **Repro** (`test_connect_refuses_a_key_before_sending_it`): the probe is called with the key;
+  in the dashboard the server logs `Authorization: 'Bearer sk-test 000'`, then the page says "an
+  API key cannot contain spaces or control characters".
+- **Severity** low.
+- **security:** no. The key reaches only the host the user named; `http.client` refuses CR/LF,
+  so it cannot add a header.
+- **Fix** call `validate_api_key` on a typed key before the probe, and raise its message as a
+  `BridgeError`.
+
+## Dashboard-15: a key from `AUTOSE_API_KEY` is labelled "from config", #158 (fixed)
+
+- Fixed by the PR for #156–#158: `load_config` records `AutoSEConfig.key_from_environment`, and
+  `SessionBridge.providers` passes `environment` as the configured key's source to
+  `list_connections` for the provider it was applied to at load; `CredentialStore.view` takes
+  `configured_source`. The OpenAI-compatible card's key field says "from environment" instead of
+  "saved" for a key that is not stored. A saved key still shows `stored`, a legacy key `config`.
+  The repro is kept as a regression test.
+
+Seen while checking key handling after #46; run on `verified-se` in the dashboard. No Lean
+witness: the key's source label is not modelled.
+
+- **Claim** DR-036: "the source (`stored`, `environment`, `config`)", and the order of sources:
+  "`AUTOSE_API_KEY` …; the credentials file; the provider's own conventional variable …; a
+  legacy `inference.api_key`".
+- **Code** `src/gui/bridge.py:1759` passes `configured.api_key` as `configured_keys`, whether it
+  came from `AUTOSE_API_KEY` or `config.yaml`, and `CredentialStore.view` (`credentials.py:149`)
+  labels any such key `config`. `environment` is used only for the provider's own variable
+  (`OLLAMA_API_KEY`). The settings page shows "key ••••abcd · from config" on a provider card,
+  and "Key ••••abcd saved" in the OpenAI-compatible card's key field.
+- **Trigger** `AUTOSE_PROVIDER=vllm AUTOSE_API_KEY=… autose --web` with no config file.
+- **Repro** (`test_a_key_from_autose_api_key_is_labelled_environment`): `key_source` is `config`.
+- **Severity** low: a person looking for the key looks in the wrong file.
+- **security:** no. Only the masked tail is shown, as DR-036.c3 allows.
+- **Fix** record where the configured key came from in `load_config` and pass it through, so
+  the view says `environment` for `AUTOSE_API_KEY`.
+
+## Dashboard-16: after a reload, a background command's step loses its mark, #172 (fixed)
+
+- Fixed by the PR for #172: `TraceRecorder` handles `process_started` and records its id as
+  `background`, and its start time as `background_at`, on the newest `run_command` still
+  running, the step the dashboard's `markBackgroundStep` marks. A process the person started
+  from Terminals (`origin.by == "person"`) marks no step, here or in the live view.
+  `RunTrace.from_dict` keeps `background` only as text (cut at 40) and `background_at` as a
+  number. `savedToolStep` (`steps.js`) copies both, so a reloaded step reads "Started in the
+  background: …"; it links to the terminal only while Terminals lists that id with that start
+  time (`terminalListed`), since ids start again at `p1` with each AutoSE. The repro is kept as
+  a regression test.
+
+Seen while taking the screenshots for #168; run on `verified-se` in the dashboard. No Lean
+witness: the Lean model lists the events the recorder handles (`AutoSE.Session.Steps.handledEvents`,
+which now has `process_started`) but not what a tool step stores, and the Steps tab is not
+modelled.
+
+- **Claim** DR-062: "A step that went to the background says so and links to its terminal."
+  DR-055: "A stored trace is shaped like a watched run, so the Steps, Usage and Checks tabs draw
+  it with the same renderers and the same wording."
+- **Code** A watched run marks the `run_command` step when `process_started` arrives
+  (`markBackgroundStep`, `src/gui/static/terminals.js`). `TraceRecorder` has no handler for
+  `process_started` (`src/logic/common/trace.py`, `_handlers`), and `_TOOL_KEYS` has no field
+  for it, so the stored step does not say it went to the background. After a reload the Steps tab
+  draws the step from the stored trace (`steps.js`): "Running sleep 1", no "open its terminal".
+- **Trigger** a run whose model calls `run_command` with `background=true`; when it has finished,
+  reload the page and open Steps.
+- **Repro** (`test_a_stored_trace_says_which_step_went_to_the_background`): the stored step has no
+  `background`.
+- **Severity** low: the output is still in the step, and the command is in Terminals.
+- **security:** no.
+- **Fix** record `process_started`'s id on the running `run_command` step (a `background` key,
+  kept by `_TOOL_KEYS` and read back as text), and let `steps.js` copy it into the step it shapes.
+
+## Dashboard-17: after a reload late in a long stage, every station reads "next", #181
+
+Found while taking the screenshots for #174 (#32). Lean: `AutoSE.Dashboard.Live.running_stage_dropped`.
+
+- **Claim** DR-033.c9 (added): "A reload, a second tab, or switching to a session mid-run shows
+  the stages". DR-033 accepts that "a very long turn's oldest activity lines (beyond 400 events)
+  are not redrawn after a reload", not the stages.
+- **Code** `_Live.record` (`src/gui/bridge.py`) keeps the first entry and `workflow_started` when
+  the timeline is full, and drops the oldest of the rest. The page marks a station from its
+  `stage_started` (and `stage_finished`) entries (`handleEvent`, `src/gui/static/app.js`). After
+  about 400 events in one stage, no `stage_started` is left for it or for any earlier stage.
+  The bridge knows the stage (`_Live.stage`, the rail's strip), but the card does not use it.
+- **Trigger** a craft or forge run whose Execute records about 400 events (tool calls, usage),
+  then a reload, a second tab, or focusing the session.
+- **Repro** (`test_a_page_opened_late_in_a_long_stage_can_still_mark_it`): after
+  `workflow_started`, Plan's start and finish, Execute's start and 400 tool calls, the timeline
+  has no `stage_started`.
+- **Severity** low: the run, the activity and the approval still show.
+- **security:** no.
+- **Fix** keep the newest `stage_started` (and the `stage_finished` entries before it) when the
+  timeline is full, or let the page mark the running stage from the snapshot's strip.
+
+## Dashboard-18: the rail shows the session's old tier while a turn sent with a chosen tier runs, #182
+
+Found while taking the screenshots for #174. No Lean witness: the rail is drawn in the browser.
+
+- **Claim** none names the rail's tier. DR-031: "The rail is live while a turn runs".
+- **Code** the server's rail entry (`SessionBridge._live_payload`, `src/gui/bridge.py`) carries
+  `session.tier`, which `choose_tier` changes as the turn starts. The page gets that entry only
+  in a full state frame, which the server sends when a turn ends. The `busy` frame that starts the
+  turn carries `current.tier`, but `handleFrame` (`src/gui/static/app.js`) copies only `running` and
+  `current` into the entry, and `tier_changed` only toasts. The rail row and the session bar's
+  badge read `entry.tier`.
+- **Trigger** in a session at spark, send a turn with Craft chosen. A classified turn shows the
+  same once the classifier raises the tier.
+- **Repro** (`test_the_rail_shows_the_tier_a_running_turn_was_sent_with`, node): after the
+  `busy` and `tier_changed` frames, the page's entry says spark.
+- **Severity** low: it corrects itself when the turn ends or the page reloads. The row's title
+  is stale the same way ("New session").
+- **security:** no.
+- **Fix** take `tier` from `frame.current` (or from `tier_changed`) into the rail entry, or send
+  the entry with the `busy` frame.
+
+## Dashboard-19: with a saved key and `AUTOSE_API_KEY`, the card shows the key start-up does not use, #183
+
+Found while fixing #158 (the PR for #156–#158). No Lean witness: the key's source label is not
+modelled.
+
+- **Claim** DR-036.c5: "Where a provider's key comes from, in order: `AUTOSE_API_KEY` (for the
+  configured provider, at start-up, as before); the credentials file; …", and DR-036's `KeyView`
+  source (`stored`, `environment`, `config`).
+- **Code** `load_config` gives the configured provider `AUTOSE_API_KEY`'s key when it is set
+  (`_with_stored_key` returns early). `SessionBridge.providers` passes that key to
+  `list_connections` as the configured key, but `CredentialStore.view` (`src/logic/credentials.py`)
+  looks at the credentials file first, so the card shows the saved key's tail, labelled `stored`.
+- **Trigger** `AUTOSE_PROVIDER=vllm AUTOSE_API_KEY=… autose --web`, with a key saved for vLLM.
+- **Repro** (`test_the_card_shows_the_key_the_start_up_provider_uses`): start-up uses the
+  variable's key (`…abcd`); the vLLM row says `••••wxyz`, `stored`. In the dashboard, the turn's
+  request carries `…abcd`.
+- **Severity** low: only masked tails are shown, and the key used is the one DR-036.c5 names.
+  Someone checking which key is in use is told the wrong one.
+- **security:** no.
+- **Fix** show the key the configured provider uses: label it `environment` when
+  `AUTOSE_API_KEY` supplied it, with the saved key still removable.
 
 ## Out-of-scope reclassifications
 

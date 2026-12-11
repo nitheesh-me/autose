@@ -4,7 +4,7 @@ DRs: DR-010, DR-022, DR-034, DR-035, DR-059. Model: `spec/AutoSEModel/Context/` 
 `Advice`, `Window`, `Facts`, `Json`). Differential tests: `tests/model/test_differential_context.py`;
 repros: `tests/model/test_findings_context.py`.
 
-Result: 33 claims proved, 4 refuted (Context-1 since fixed), none newly out of scope (DR-034.c10 and DR-059.c8 were
+Result: 33 claims proved, 4 refuted (Context-1 and Context-5 since fixed), none newly out of scope (DR-034.c10 and DR-059.c8 were
 already out of scope in the register and are unchanged).
 
 ## Context-1: a blocking verdict recommends the window already served, #29 (fixed)
@@ -54,7 +54,16 @@ already out of scope in the register and are unchanged).
   `_require_usable_context` refuses the run and recommends 32,768: a decrease, below the floor
   it just refused on. `max(min_usable, min(comfortable, ceiling))` capped at the ceiling fixes both.
 
-## Context-2: the window picker stops at 262,144
+## Context-2: the window picker stops at 262,144, #30 (fixed)
+
+- **Fixed by** the PR for #30, #44 and #45: `window_choices` offers every power of two
+  (`_POWERS_OF_TWO`, 2^0 … 2^63) from the `min_usable` it is given to the model's maximum, and
+  still stops at 131,072 when no maximum is published. The refutation is now the proof
+  `choices_are_the_powers_of_two` (DR-035.c11); the old witness is kept untagged as
+  `choices_stop_at_262144_before`, over `windowChoicesPresets`. Not changed: the dashboard still
+  passes `MIN_USABLE_CONTEXT_TOKENS`, not a tuned `min_usable_context_tokens`, because DR-034.c5
+  asks every display (terminal, `--doctor`, dashboard) to pass the same floor; using the tuned
+  one is a change to all three. That gap is tracked as #180 (Context-6).
 
 - **Claim:** DR-035.c11, "`window_choices()` offers the powers of two from AutoSE's minimum to the
   model's maximum"
@@ -73,7 +82,7 @@ already out of scope in the register and are unchanged).
   [8192, 16384, 32768, 65536, 131072, 262144]
   ```
 
-- **Lean:** `AutoSE.Context.Advice.choices_stop_at_262144`
+- **Lean (before the fix):** `AutoSE.Context.Advice.choices_stop_at_262144_before`
 - **Severity:** low. The larger window can still be set in `.autose/config.yaml`; the picker
   just never offers it.
 - **Security:** no
@@ -82,7 +91,9 @@ already out of scope in the register and are unchanged).
   fixed tuple. A tuned `min_usable` that is not 8,192 (4,096, say) is also not honoured by the
   fixed presets.
 
-## Context-3: a capped window no longer gets DR-022's warning
+## Context-3: a capped window no longer gets DR-022's warning, #60 (fixed)
+
+- **Fixed** (2026-12-12, #60): DR-022 amended per Discussion #140, so the record now says what the code does. DR-022.c4 is restated and proved by `AutoSE.Context.Advice.too_small_window_warns`; the old witness is kept untagged as `capped_window_no_warning_before`, and the repro is an ordinary test.
 
 - **Claim:** DR-022.c4, "When `max_context_length` exceeds `context_length`, session setup emits a
   warning naming both numbers and quoting `OLLAMA_CONTEXT_LENGTH=32768 ollama serve`."
@@ -110,7 +121,9 @@ already out of scope in the register and are unchanged).
 - **Suggested fix:** documentation, not code: mark the sentence in DR-022 as refined by DR-034
   and DR-035 (and retire DR-022.c4 in the register, or rescope it to the advice table).
 
-## Context-4: `adopt_context_window` is not the one place the window is decided
+## Context-4: `adopt_context_window` is not the one place the window is decided, #60 (fixed)
+
+- **Fixed** (2026-12-12, #60): DR-035 amended per Discussion #140, so the record now says what the code does. DR-035.c4 is restated and proved by `AutoSE.Context.Facts.window_decided_in_two_named_places`; the old witness is kept untagged as `two_places_decide_the_window_before`, and the repro is an ordinary test.
 
 - **Claim:** DR-035.c4, "`adopt_context_window()` is the one place a session's window is decided."
 - **Code:** `src/logic/session.py:1137` (`Session.match_loaded_window` sets
@@ -133,7 +146,15 @@ already out of scope in the register and are unchanged).
 - **Suggested fix:** route the match through `adopt_context_window(…, explicit=tokens)` and then
   restore the measured GPU share, or amend DR-035 to name both places.
 
-## Context-5: a window below the floor is noted "AutoSE's minimum", #122
+## Context-5: a window below the floor is noted "AutoSE's minimum", #122 (fixed)
+
+- Fixed by the PR for #122: `window_choices` notes a window below `min_usable` (only the window in
+  use can be one) "below AutoSE's minimum — too small for AutoSE to work in". DR-035 is amended to
+  say so (DR-035.c15). Lean proves DR-035.c14 (`notes_say_what_the_window_means`: each note
+  against where the window stands) and DR-035.c15 (`below_minimum_offered_and_noted`); the old
+  witness is kept untagged as `below_minimum_labelled_minimum_before`, over
+  `windowChoicesBefore`, and the same input is `below_minimum_noted_after`. The test is kept as a
+  regression test. The record below is as found.
 
 Found while reviewing #114. Lean: `AutoSE.Context.Advice.below_minimum_labelled_minimum`.
 
@@ -145,6 +166,25 @@ Found while reviewing #114. Lean: `AutoSE.Context.Advice.below_minimum_labelled_
 - **Repro** `test_a_window_below_the_minimum_is_not_labelled_the_minimum`.
 - **Severity** low. **Security** no.
 - **Fix** a note of its own for a window below `min_usable`.
+
+## Context-6: the CTX panel judges against a different floor from the one the session refuses at, #180
+
+Found while reviewing #174 (#122). Lean: `AutoSE.Context.Facts.shown_verdict_ignores_configured_floor`.
+
+- **Claim** CODE.advice-floor (added), `advise_context`'s docstring: "``min_usable`` is the floor
+  below which the session refuses to run (``tuning.context.min_usable_context_tokens``), passed in
+  so the advice and the refusal can never disagree about where it is."
+- **Code** `_context_payload` (`src/gui/bridge.py`), `--doctor` (`_context_advisories`) and the
+  terminal's warnings (`_capability_warnings`) pass the constant `MIN_USABLE_CONTEXT_TOKENS`.
+  `Session._require_usable_context` and `Session.set_context_window` use the configured floor.
+- **Trigger** `tuning.context.min_usable_context_tokens` set to anything but 8,192. Above it, a
+  window the panel calls fine is refused, and the panel offers windows `set_context_window`
+  refuses. At `-1`, the panel says a window is too small that runs go ahead in.
+- **Repro** `test_the_ctx_panel_judges_against_the_floor_the_session_refuses_at`: floor 65,536,
+  served 32,768 of 131,072; the session refuses, the panel's level is `info`.
+- **Severity** low: the default config does not reach it. **Security** no.
+- **Fix** pass the session's effective floor to every display site, or drop the claim from the
+  docstring.
 
 ## Abstractions worth knowing
 

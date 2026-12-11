@@ -226,6 +226,94 @@ def test_a_file_too_large_to_snapshot_is_reported_but_not_restorable(workspace):
     assert "too large" in change.reason or "KiB" in change.reason
 
 
+def _big(workspace, name: str, content: bytes) -> None:
+    (workspace.root / name).write_bytes(content)
+
+
+def test_an_edit_past_the_snapshot_cap_is_still_an_edit(workspace):
+    """#101: neither side is held, but the fingerprints say the file existed."""
+    journal = ChangeJournal(workspace, max_snapshot_bytes=8)
+    _big(workspace, "big.txt", b"ABCDEFGHIJ")
+    journal.observe(write_file, tool="write_file")("big.txt", "0123456789", workspace=workspace)
+
+    (change,) = journal.changes
+    assert (change.kind, change.restorable) == ("modified", False)
+    assert change.before is None and change.after is None
+    assert change.before_print.startswith("10:") and change.after_print.startswith("10:")
+
+
+def test_a_file_grown_past_the_cap_is_an_edit_not_a_deletion(workspace):
+    """The before is held and the after is not: before the fix this read as deleted."""
+    journal = ChangeJournal(workspace, max_snapshot_bytes=8)
+    _big(workspace, "grow.txt", b"small")
+    journal.observe(write_file, tool="write_file")("grow.txt", "x" * 20, workspace=workspace)
+
+    (change,) = journal.changes
+    assert (change.kind, change.restorable) == ("modified", False)
+
+
+def test_a_new_file_past_the_cap_is_created(workspace):
+    journal = ChangeJournal(workspace, max_snapshot_bytes=8)
+    journal.observe(write_file, tool="write_file")("new.txt", "x" * 20, workspace=workspace)
+
+    (change,) = journal.changes
+    assert (change.kind, change.restorable) == ("created", False)
+
+
+def test_a_write_past_the_snapshot_cap_that_changes_nothing_is_not_a_change(workspace):
+    journal = ChangeJournal(workspace, max_snapshot_bytes=8)
+    _big(workspace, "big.txt", b"ABCDEFGHIJ")
+    journal.observe(write_file, tool="write_file")("big.txt", "ABCDEFGHIJ", workspace=workspace)
+
+    assert journal.changes == ()
+
+
+@pytest.mark.parametrize("original", [b"ABCDEFGHIJ", b"small", None])
+def test_a_file_past_the_snapshot_cap_put_back_leaves_no_change(workspace, original):
+    """#50, DR-024: edited away and back, held or not, the net effect is nothing."""
+    journal = ChangeJournal(workspace, max_snapshot_bytes=8)
+    if original is not None:
+        _big(workspace, "f.txt", original)
+    write = journal.observe(write_file, tool="write_file")
+    write("f.txt", "Z" * 12, workspace=workspace)
+    write("f.txt", "Y" * 14, workspace=workspace)
+    if original is None:
+        (workspace.root / "f.txt").unlink()
+        journal.record("f.txt", before=None, after=None, restorable=False,
+                       after_print="absent")
+    else:
+        write("f.txt", original.decode(), workspace=workspace)
+
+    assert journal.changes == ()
+
+
+def test_a_file_past_the_snapshot_cap_not_put_back_stays(workspace):
+    journal = ChangeJournal(workspace, max_snapshot_bytes=8)
+    _big(workspace, "big.txt", b"ABCDEFGHIJ")
+    write = journal.observe(write_file, tool="write_file")
+    write("big.txt", "ZZZZZZZZZZ", workspace=workspace)
+    write("big.txt", "ABCDEFGHIK", workspace=workspace)
+
+    (change,) = journal.changes
+    assert (change.kind, change.restorable) == ("modified", False)
+
+
+def test_a_file_past_the_file_cap_keeps_its_kind(workspace):
+    """#101: a file past the 500-files cap holds no content but still knows its kind."""
+    (workspace.root / "b.py").write_text("old\n", encoding="utf-8")
+    (workspace.root / "c.py").write_text("old\n", encoding="utf-8")
+    journal = ChangeJournal(workspace, max_tracked_files=1)
+    handler = journal.observe(write_file, tool="write_file")
+    handler("a.py", "1\n", workspace=workspace)
+    handler("b.py", "new\n", workspace=workspace)
+    handler("c.py", "new\n", workspace=workspace)
+    (workspace.root / "c.py").unlink()
+    journal.record("c.py", before=b"new\n", after=None)
+
+    kinds = {change.path: change.kind for change in journal.changes}
+    assert kinds == {"a.py": "created", "b.py": "modified", "c.py": "deleted"}
+
+
 # -- diffing -----------------------------------------------------------------
 
 

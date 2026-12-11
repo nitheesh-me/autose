@@ -80,15 +80,25 @@ theorem reasoning_deltas_are_events (cs : List Chunk) :
   simp only [List.nil_append] at this
   exact ⟨this.2, this.1⟩
 
-/-- DR-014: "A provider that ends a stream without a usable terminal state yields an empty result
-for that round; the loop treats it as an answered turn with no content rather than retrying."
-The empty result is a silent turn: the loop nudges it, sending the request again twice, and then
-ends the call `empty_answer`, not `answered`. -/
-@[dr_refutes "DR-014.c4" 60]
-theorem no_terminal_chunk_retried :
+/-- Before #60: DR-014 said "A provider that ends a stream without a usable terminal state yields an
+empty result for that round; the loop treats it as an answered turn with no content rather than
+retrying." The empty result is a silent turn: the loop nudges it, sending the request again twice,
+and then ends the call `empty_answer`, not `answered`. Kept as the record of the finding. -/
+theorem no_terminal_chunk_retried_before :
     (streamRound []).2.2 = {} ∧
     let r := iterate { stream := true } (List.replicate 3 (.ok (streamRound []).2.2)) {}
     r.1 = .result ⟨"", .emptyAnswer⟩ ∧ r.2.requests.length = 3 := by
+  decide +kernel
+
+/-- DR-014 (amended, #60): a stream with no usable terminal state yields an empty result for the
+round, and that stream is not re-sent: the round makes one request. The loop treats it like any
+silent turn: it is nudged (DR-019, twice by default, each nudge one more request), and the call
+then ends `empty_answer` (DR-016), not `answered`. -/
+@[dr_claim "DR-014.c4"]
+theorem empty_stream_is_a_silent_turn :
+    (streamRound []).2.2 = {} ∧ (streamRound []).2.2.isEmpty = true ∧
+    let r := iterate { stream := true } (List.replicate 3 (.ok (streamRound []).2.2)) {}
+    r.1 = .result ⟨"", .emptyAnswer⟩ ∧ nudgeCount r.2 = 2 ∧ r.2.requests.length = 3 := by
   decide +kernel
 
 /-! ### The OpenAI-compatible stream: a drop part-way -/
@@ -170,9 +180,13 @@ def insertByIndex (p : Nat × Slot) : List (Nat × Slot) → List (Nat × Slot)
 
 def idOr (id : String) (i : Nat) : String := if id = "" then "call_" ++ toString i else id
 
-/-- `_StreamAccumulator.finish`, the calls: by index, and only slots that got a name. -/
+/-- `_StreamAccumulator.finish`, the calls: every slot, by index (#23). -/
 @[py_mirror "logic.inference.openai_compatible._StreamAccumulator.finish"]
 def finishCalls (slots : List (Nat × Slot)) : List WireCall :=
+  (slots.foldr insertByIndex []).map fun (i, s) => ⟨idOr s.id i, s.name, s.args⟩
+
+/-- `_StreamAccumulator.finish` before #23: only slots that got a name. -/
+def finishCallsBefore (slots : List (Nat × Slot)) : List WireCall :=
   ((slots.foldr insertByIndex []).filter (·.2.name ≠ "")).map
     fun (i, s) => ⟨idOr s.id i, s.name, s.args⟩
 
@@ -208,7 +222,7 @@ theorem stitched_by_index (id name f0 : String) (fs : List String) (hn : name �
     by_cases hi : id = "" <;> simp [absorbCall, slotGet, slotSet, hn, hi]
   simp only [streamCalls, List.foldl_cons, h0]
   rw [absorb_fragments _ 0 _ fs rfl]
-  simp [finishCalls, insertByIndex, hn]
+  simp [finishCalls, insertByIndex]
 
 /-- Two calls whose deltas interleave are kept apart by their index. -/
 theorem interleaved_calls :
@@ -218,16 +232,109 @@ theorem interleaved_calls :
       [⟨"a", "read_file", "{}"⟩, ⟨"b", "list_files", "{}"⟩] := by
   decide +kernel
 
-/-- DR-014: the final chunk carries a result "equivalent to what `complete()` would have returned
-for the same request — content, tool calls, usage, and finish reason". A turn holding one call
-whose name is empty is one tool call from `complete()` (the loop runs it and gets an "unknown
-tool" error back) and no tool call from `stream()` (the round has no tool call, so it is the
-turn's answer). -/
-@[dr_refutes "DR-014.c1" 23]
-theorem unnamed_call_dropped_by_stream :
+/-- Before #23: a turn holding one call whose name is empty was one tool call from `complete()`
+(the loop runs it and gets an "unknown tool" error back) and no tool call from `stream()` (the
+round had no tool call, so it was the turn's answer). Kept as the record of the finding; no longer
+tagged. -/
+theorem unnamed_call_dropped_by_stream_before :
     normaliseCalls [{ id := "c1", name := "", args := "{}" }] = [⟨"c1", "", "{}"⟩] ∧
-    streamCalls [{ index := some 0, id := "c1", name := "", args := "{}" }] = [] := by
+    finishCallsBefore ([{ index := some 0, id := "c1", name := "", args := "{}" }].foldl
+      absorbCall []) = [] := by
   decide +kernel
+
+/-- The same input as the record above: the stream now has the call too. -/
+example : streamCalls [{ index := some 0, id := "c1", name := "", args := "{}" }] =
+    [⟨"c1", "", "{}"⟩] := by decide +kernel
+
+/-- The calls of a response, as a server streams them when each arrives in one delta: call `k`
+of the list under `index` `k`. -/
+def wholeFrom : Nat → List Slot → List CallDelta
+  | _, [] => []
+  | k, s :: ss => { index := some k, id := s.id, name := s.name, args := s.args } :: wholeFrom (k + 1) ss
+
+/-- The slots those deltas fill: call `k` under key `k`. -/
+def indexedFrom : Nat → List Slot → List (Nat × Slot)
+  | _, [] => []
+  | k, s :: ss => (k, s) :: indexedFrom (k + 1) ss
+
+theorem slot_of_delta (s : Slot) :
+    ({ ({ ({ ({} : Slot) with id := if s.id ≠ "" then s.id else ({} : Slot).id } : Slot) with
+        name := if s.name ≠ "" then s.name else ({} : Slot).name } : Slot) with
+      args := ({} : Slot).args ++ s.args } : Slot) = s := by
+  cases s with
+  | mk id name args =>
+    by_cases hi : id = "" <;> by_cases hn : name = "" <;> simp_all
+
+theorem fold_wholeFrom (ss : List Slot) (k : Nat) (acc : List (Nat × Slot))
+    (h : ∀ p ∈ acc, p.1 < k) :
+    (wholeFrom k ss).foldl absorbCall acc = acc ++ indexedFrom k ss := by
+  induction ss generalizing k acc with
+  | nil => simp [wholeFrom, indexedFrom]
+  | cons s ss ih =>
+    simp only [wholeFrom, indexedFrom, List.foldl_cons]
+    have hlook : acc.lookup k = none := by
+      rw [List.lookup_eq_none_iff]
+      intro p hp; have := h p hp; simp; omega
+    have hany : acc.any (·.1 == k) = false := by
+      rw [List.any_eq_false]; intro p hp; have := h p hp; simp; omega
+    have hstep : absorbCall acc { index := some k, id := s.id, name := s.name, args := s.args } =
+        acc ++ [(k, s)] := by
+      have := slot_of_delta s
+      simp only [absorbCall, slotGet, slotSet, hlook, hany, Option.getD_none, Option.getD_some]
+      simp only [Bool.false_eq_true, ite_false]
+      congr 2
+      by_cases hi : s.id = "" <;> by_cases hn : s.name = "" <;>
+        simp_all
+    rw [hstep, ih (k + 1) (acc ++ [(k, s)])]
+    · simp
+    · intro p hp
+      rcases List.mem_append.mp hp with hp | hp
+      · have := h p hp; omega
+      · simp at hp; subst hp; simp
+
+theorem insert_front (p : Nat × Slot) (l : List (Nat × Slot)) (h : ∀ q ∈ l, p.1 ≤ q.1) :
+    insertByIndex p l = p :: l := by
+  cases l with
+  | nil => rfl
+  | cons q qs => simp [insertByIndex, h q (by simp)]
+
+theorem sort_indexedFrom (ss : List Slot) (k : Nat) :
+    (indexedFrom k ss).foldr insertByIndex [] = indexedFrom k ss := by
+  induction ss generalizing k with
+  | nil => rfl
+  | cons s ss ih =>
+    simp only [indexedFrom, List.foldr_cons, ih]
+    apply insert_front
+    intro q hq
+    suffices ∀ (j : Nat) (l : List Slot), q ∈ indexedFrom j l → j ≤ q.1 by
+      have := this (k + 1) ss hq; simp; omega
+    intro j l hq'
+    induction l generalizing j with
+    | nil => simp [indexedFrom] at hq'
+    | cons t ts ih2 =>
+      simp only [indexedFrom, List.mem_cons] at hq'
+      rcases hq' with rfl | hq'
+      · simp
+      · have := ih2 (j + 1) hq'; omega
+
+theorem indexedFrom_zip (ss : List Slot) (k : Nat) :
+    indexedFrom k ss = (List.range' k ss.length).zip ss := by
+  induction ss generalizing k with
+  | nil => simp [indexedFrom]
+  | cons s ss ih => simp [indexedFrom, List.range'_succ, ih]
+
+/-- DR-014: the final chunk carries a result "equivalent to what `complete()` would have returned
+for the same request — content, tool calls, usage, and finish reason". For the tool calls: a
+response whose calls are streamed one per delta, under `index` `0, 1, …`, ends with exactly the
+calls `_normalise` builds from the same calls, a call with no name included (#23). Content,
+usage and finish reason are not modelled here; arguments split across deltas are
+`stitched_by_index`. -/
+@[dr_claim "DR-014.c1"]
+theorem stream_calls_equal_complete (calls : List Slot) :
+    streamCalls (wholeFrom 0 calls) = normaliseCalls calls := by
+  simp only [streamCalls, finishCalls, normaliseCalls]
+  rw [fold_wholeFrom calls 0 [] (by simp), List.nil_append, sort_indexedFrom,
+    indexedFrom_zip, List.range_eq_range']
 
 /-! ### The reasoning channel -/
 
@@ -294,6 +401,24 @@ def findOpen : List Char → Option Nat
   | [] => none
   | a :: rest => if a = '<' ∧ rest.head? = some '|' then some 0 else (findOpen rest).map (· + 1)
 
+/-- Index of the last `<|` at or after position `i`, else `best` (`str.rfind`). -/
+def lastOpenFrom : List Char → Nat → Nat → Nat
+  | [], _, best => best
+  | a :: rest, i, best =>
+    lastOpenFrom rest (i + 1) (if a = '<' ∧ rest.head? = some '|' then i else best)
+
+/-- `remainder.rfind("<|")`, for a fragment that starts with `<|` (so never `-1`). -/
+def lastOpen (l : List Char) : Nat := lastOpenFrom l 0 0
+
+/-- `_ControlTokenFilter._release`: an over-long fragment with no `>` is let out up to its last
+`<|`, which is held when that tail fits; otherwise whole, but for a trailing `<` (#24). -/
+@[py_mirror "logic.inference.openai_compatible._ControlTokenFilter._release"]
+def release (out rem : List Char) : List Char × List Char :=
+  let last := lastOpen rem
+  if 0 < last ∧ rem.length - last ≤ maxHeld then (out ++ rem.take last, rem.drop last)
+  else if rem.getLast? = some '<' then (out ++ rem.dropLast, ['<'])
+  else (out ++ rem, [])
+
 /-- The `while buffer:` loop of `_ControlTokenFilter.feed`: (emitted, held). -/
 def feedLoop : Nat → List Char → List Char → List Char × List Char
   | 0, buf, out => (out ++ buf, [])
@@ -307,8 +432,27 @@ def feedLoop : Nat → List Char → List Char → List Char × List Char
       let out := out ++ (b :: bs).take st
       let rem := (b :: bs).drop st
       match rem.findIdx? (· = '>') with
+      | none => if rem.length > maxHeld then release out rem else (out, rem)
+      | some e =>
+        -- Longer than any marker: the `<|` is literal text (#24).
+        if maxHeld ≤ e then feedLoop n (rem.drop 2) (out ++ rem.take 2)
+        else feedLoop n (rem.drop (e + 1)) out
+
+/-- The same loop before #24: an over-long fragment was released whole. -/
+def feedLoopBefore : Nat → List Char → List Char → List Char × List Char
+  | 0, buf, out => (out ++ buf, [])
+  | _ + 1, [], out => (out, [])
+  | n + 1, b :: bs, out =>
+    match findOpen (b :: bs) with
+    | none =>
+      if (b :: bs).getLast? = some '<' then (out ++ (b :: bs).dropLast, ['<'])
+      else (out ++ (b :: bs), [])
+    | some st =>
+      let out := out ++ (b :: bs).take st
+      let rem := (b :: bs).drop st
+      match rem.findIdx? (· = '>') with
       | none => if rem.length > maxHeld then (out ++ rem, []) else (out, rem)
-      | some e => feedLoop n (rem.drop (e + 1)) out
+      | some e => feedLoopBefore n (rem.drop (e + 1)) out
 
 /-- `_ControlTokenFilter.feed`: (emitted text, new held fragment). -/
 @[py_mirror "logic.inference.openai_compatible._ControlTokenFilter.feed"
@@ -323,24 +467,55 @@ def filterStream (ds : List String) : String :=
     (acc.1 ++ o.1, o.2)) ([], [])
   String.ofList (r.1 ++ r.2)
 
-/-- `_NativeAccumulator`'s reasoning: the `thinking` deltas, joined, with no filter at all. -/
+/-- `_NativeAccumulator`'s reasoning: the `thinking` deltas through the same filter (#24). -/
 @[py_mirror "logic.inference.ollama_chat._NativeAccumulator.absorb"
   "logic.inference.ollama_chat._NativeAccumulator.finish"]
-def nativeReasoning (ds : List String) : String := String.join ds
+def nativeReasoning (ds : List String) : String := filterStream ds
 
-/-- DR-016: "Template markers are stripped from the reasoning channel by a filter that holds text
-back from an opening `<|` until its closing `>` arrives, so a marker split across deltas is still
-caught." Two ways it is not:
-* the Ollama native client (`/api/chat`, DR-035) has no filter: `<|channel>` reaches the
-  reasoning channel as is;
-* in the OpenAI-compatible client, a held fragment longer than 64 characters is released whole,
-  including a `<|` at its end that opens a marker the next delta closes: `<|end|>` gets through. -/
-@[dr_refutes "DR-016.c5" 24]
-theorem marker_not_caught :
-    nativeReasoning ["<|channel>hi"] = "<|channel>hi" ∧
-    filterStream ["<|" ++ String.ofList (List.replicate 70 'a') ++ "<|", "end|>"] =
+/-- A whole stream through the filter before #24. -/
+def filterStreamBefore (ds : List String) : String :=
+  let r := ds.foldl (fun (acc : List Char × List Char) d =>
+    let o := feedLoopBefore (acc.2.length + d.length + 1) (acc.2 ++ d.toList) []
+    (acc.1 ++ o.1, o.2)) ([], [])
+  String.ofList (r.1 ++ r.2)
+
+/-- Before #24, two ways a marker got through: the Ollama native client (`/api/chat`, DR-035)
+had no filter, so `<|channel>` reached the reasoning channel as is; and a held fragment longer
+than 64 characters was released whole, including a `<|` at its end that opened a marker the next
+delta closed, so `<|end|>` got through. Kept as the record of the finding; no longer tagged. -/
+theorem marker_not_caught_before :
+    String.join ["<|channel>hi"] = "<|channel>hi" ∧
+    filterStreamBefore ["<|" ++ String.ofList (List.replicate 70 'a') ++ "<|", "end|>"] =
       "<|" ++ String.ofList (List.replicate 70 'a') ++ "<|end|>" := by
   decide +kernel
+
+/-- The same inputs, now caught. -/
+example :
+    nativeReasoning ["<|channel>hi"] = "hi" ∧
+    filterStream ["<|" ++ String.ofList (List.replicate 70 'a') ++ "<|", "end|>"] =
+      "<|" ++ String.ofList (List.replicate 70 'a') := by
+  decide +kernel
+
+theorem release_held_le (out rem : List Char) : (release out rem).2.length ≤ maxHeld := by
+  dsimp only [release]
+  by_cases h1 : 0 < lastOpen rem ∧ rem.length - lastOpen rem ≤ maxHeld
+  · rw [if_pos h1, List.length_drop]; exact h1.2
+  · rw [if_neg h1]
+    by_cases h2 : rem.getLast? = some '<'
+    · rw [if_pos h2]; simp [maxHeld]
+    · rw [if_neg h2]; simp
+
+theorem release_keeps (out rem : List Char) :
+    (release out rem).1 ++ (release out rem).2 = out ++ rem := by
+  dsimp only [release]
+  by_cases h1 : 0 < lastOpen rem ∧ rem.length - lastOpen rem ≤ maxHeld
+  · rw [if_pos h1]; simp [List.append_assoc, List.take_append_drop]
+  · rw [if_neg h1]
+    by_cases h2 : rem.getLast? = some '<'
+    · rw [if_pos h2]
+      obtain ⟨ys, hy⟩ := List.getLast?_eq_some_iff.mp h2
+      rw [hy]; simp
+    · rw [if_neg h2]; simp
 
 theorem feedLoop_held_le (n : Nat) (buf out : List Char) :
     (feedLoop n buf out).2.length ≤ maxHeld := by
@@ -355,9 +530,11 @@ theorem feedLoop_held_le (n : Nat) (buf out : List Char) :
       · split <;> simp [maxHeld]
       · split
         · split
-          · simp
+          · exact release_held_le _ _
           · simp only; omega
-        · exact ih _ _
+        · split
+          · exact ih _ _
+          · exact ih _ _
 
 theorem feedLoop_keeps (n : Nat) (buf out : List Char) (hn : 0 < n) (h : '>' ∉ buf) :
     (feedLoop n buf out).1 ++ (feedLoop n buf out).2 = out ++ buf := by
@@ -382,7 +559,7 @@ theorem feedLoop_keeps (n : Nat) (buf out : List Char) (hn : 0 < n) (h : '>' ∉
           intro hx'; subst hx'; exact h (List.mem_of_mem_drop hx)
         simp only [hr]
         split
-        · simp [List.append_assoc, List.take_append_drop]
+        · rw [release_keeps]; simp [List.append_assoc, List.take_append_drop]
         · simp [List.append_assoc, List.take_append_drop]
 
 /-- DR-016: a held-back fragment never exceeds 64 characters (a longer one is released), and text
@@ -393,6 +570,176 @@ theorem held_fragment_bounded (held text : List Char) :
     ('>' ∉ held ++ text → (feed held text).1 ++ (feed held text).2 = held ++ text) := by
   refine ⟨feedLoop_held_le _ _ _, fun h => ?_⟩
   simpa [feed] using feedLoop_keeps _ (held ++ text) [] (by omega) h
+
+/-- A template marker: `<|`, a body with no `>`, then `>`. -/
+def marker (m : List Char) : List Char := '<' :: '|' :: (m ++ ['>'])
+
+theorem findIdx_close' (m rest : List Char) (hm : '>' ∉ m) :
+    (m ++ '>' :: rest).findIdx? (· = '>') = some m.length := by
+  induction m with
+  | nil => simp [List.findIdx?_cons]
+  | cons c cs ih =>
+    have hc : c ≠ '>' := fun e => hm (e ▸ List.mem_cons_self ..)
+    have hcs : '>' ∉ cs := fun h => hm (List.mem_cons_of_mem _ h)
+    simp [List.findIdx?_cons, hc, ih hcs]
+
+theorem findIdx_close (m : List Char) (hm : '>' ∉ m) :
+    (m ++ ['>']).findIdx? (· = '>') = some m.length := findIdx_close' m [] hm
+
+/-- A whole marker, from an empty output, leaves nothing out and nothing held. -/
+theorem feedLoop_marker (m : List Char) (hm : '>' ∉ m) (hlen : m.length + 3 ≤ maxHeld)
+    (n : Nat) (hn : 2 ≤ n) (out : List Char) : feedLoop n (marker m) out = (out, []) := by
+  obtain ⟨n, rfl⟩ : ∃ k, n = k + 2 := ⟨n - 2, by omega⟩
+  have hf : findOpen (marker m) = some 0 := by simp [marker, findOpen]
+  have hi : ('<' :: '|' :: (m ++ ['>'])).findIdx? (· = '>') = some (m.length + 2) := by
+    simp [List.findIdx?_cons, findIdx_close m hm]
+  simp only [marker] at hf ⊢
+  simp only [feedLoop, hf, List.take_zero, List.append_nil, List.drop_zero, hi]
+  rw [if_neg (by omega)]
+  simp [List.drop_eq_nil_of_le, feedLoop]
+
+/-- DR-016: "Template markers are stripped from the reasoning channel by a filter that holds text
+back from an opening `<|` until its closing `>` arrives, so a marker split across deltas is still
+caught." A marker whose body has no `>`, at most 64 characters long in all, split at any point
+into two deltas fed one after the other, comes out as nothing: neither delta emits any of it,
+and nothing is left held for `flush()`. Since #24 the Ollama native client's `thinking` goes
+through the same filter (`nativeReasoning`). Not covered: text before the marker in the same
+delta, and splits into three or more deltas. -/
+@[dr_claim "DR-016.c5"]
+theorem split_marker_caught (m : List Char) (hm : '>' ∉ m) (hlen : m.length + 3 ≤ maxHeld)
+    (k : Nat) :
+    let o1 := feed [] ((marker m).take k)
+    let o2 := feed o1.2 ((marker m).drop k)
+    o1.1 ++ o2.1 ++ o2.2 = [] := by
+  have whole : feed [] (marker m) = ([], []) := by
+    unfold feed; apply feedLoop_marker m hm hlen; simp [marker]
+  rcases Nat.lt_or_ge k 1 with h0 | h1
+  · -- k = 0: nothing in the first delta.
+    obtain rfl : k = 0 := by omega
+    have empty : feed [] [] = ([], []) := by simp [feed, feedLoop]
+    simp only [List.take_zero, List.drop_zero, empty, List.nil_append, whole]
+  rcases Nat.lt_or_ge k 2 with h1' | h2
+  · -- k = 1: the first delta is `<`, held as a possible start.
+    obtain rfl : k = 1 := by omega
+    have o1 : feed [] ((marker m).take 1) = ([], ['<']) := by
+      simp [marker, feed, feedLoop, findOpen]
+    have back : ['<'] ++ (marker m).drop 1 = marker m := by simp [marker]
+    simp only [o1]
+    unfold feed; rw [back, feedLoop_marker m hm hlen _ (by simp [marker])]; simp
+  rcases Nat.lt_or_ge k (m.length + 3) with hk | hk
+  · -- the first delta is `<|` and part of the body: held whole.
+    have htake : (marker m).take k = '<' :: '|' :: m.take (k - 2) := by
+      obtain ⟨j, rfl⟩ : ∃ j, k = j + 2 := ⟨k - 2, by omega⟩
+      simp [marker, List.take_append_of_le_length (show j ≤ m.length by omega)]
+    have hno : ('<' :: '|' :: m.take (k - 2)).findIdx? (· = '>') = none := by
+      rw [List.findIdx?_eq_none_iff]
+      intro x hx
+      simp only [decide_eq_false_iff_not]
+      intro e; subst e
+      simp only [List.mem_cons] at hx
+      rcases hx with h | h | h
+      · exact absurd h (by decide)
+      · exact absurd h (by decide)
+      · exact hm (List.mem_of_mem_take h)
+    have hl : ('<' :: '|' :: m.take (k - 2)).length ≤ maxHeld := by
+      simp [List.length_take]; omega
+    have o1 : feed [] ((marker m).take k) = ([], '<' :: '|' :: m.take (k - 2)) := by
+      rw [htake]
+      unfold feed
+      simp only [List.nil_append, List.length_nil, Nat.zero_add, List.length_cons]
+      simp only [feedLoop, findOpen, List.head?_cons, and_self, ite_true, List.take_zero,
+        List.append_nil, List.drop_zero, hno]
+      rw [if_neg (by omega)]
+    have back : ('<' :: '|' :: m.take (k - 2)) ++ (marker m).drop k = marker m := by
+      rw [← htake, List.take_append_drop]
+    simp only [o1]
+    unfold feed; rw [back, feedLoop_marker m hm hlen _ (by simp [marker]; omega)]; simp
+  · -- the first delta holds the whole marker.
+    have ht : (marker m).take k = marker m := List.take_of_length_le (by simp [marker]; omega)
+    have hd : (marker m).drop k = [] := List.drop_eq_nil_of_le (by simp [marker]; omega)
+    simp only [ht, hd, whole]
+    simp [feed, feedLoop]
+
+/-- `_strip_markers`: one whole reasoning field through the filter, then `flush()`. -/
+@[py_mirror "logic.inference.openai_compatible._strip_markers"]
+def stripMarkers (text : String) : String := filterStream [text]
+
+/-- DR-016 (amended for #24): "Every reasoning text goes through the filter": Ollama's native
+`thinking` is the same `filterStream` as the OpenAI-compatible deltas, and `_strip_markers`
+is one delta of it (both checked against the Python by differential tests). That
+`OpenAICompatibleChatModel._normalise` passes its reasoning through `_strip_markers` is not
+modelled: `normaliseCalls` covers only its calls; a unit test covers it. -/
+@[dr_claim "DR-016.c9"]
+theorem every_reasoning_filtered (ds : List String) (t : String) :
+    nativeReasoning ds = filterStream ds ∧ stripMarkers t = filterStream [t] :=
+  ⟨rfl, rfl⟩
+
+example : stripMarkers "<|channel>plan" = "plan" := by decide +kernel
+
+/-- DR-016 (amended for #24): "An over-long fragment is released only up to its last `<|`, which
+stays held when what follows it fits the bound, so a marker that opens at the end of a long
+fragment and closes in the next delta is still caught." For any fragment with a later `<|` whose
+tail fits: what comes before it is let out and the tail is held. The second part is the
+finding's input, now caught. -/
+@[dr_claim "DR-016.c10"]
+theorem release_holds_last_open (out rem : List Char) (h0 : 0 < lastOpen rem)
+    (hfit : rem.length - lastOpen rem ≤ maxHeld) :
+    release out rem = (out ++ rem.take (lastOpen rem), rem.drop (lastOpen rem)) ∧
+    filterStream ["<|" ++ String.ofList (List.replicate 70 'a') ++ "<|", "end|>"] =
+      "<|" ++ String.ofList (List.replicate 70 'a') := by
+  refine ⟨?_, by decide +kernel⟩
+  dsimp only [release]
+  rw [if_pos ⟨h0, hfit⟩]
+
+theorem release_prefix (out rem : List Char) : out <+: (release out rem).1 := by
+  dsimp only [release]
+  split
+  · exact List.prefix_append _ _
+  · split <;> exact List.prefix_append _ _
+
+/-- Whatever was emitted before stays at the front of what the loop emits. -/
+theorem feedLoop_prefix (n : Nat) (buf out : List Char) : out <+: (feedLoop n buf out).1 := by
+  induction n generalizing buf out with
+  | zero => exact List.prefix_append _ _
+  | succ n ih =>
+    cases buf with
+    | nil => exact List.prefix_refl _
+    | cons b bs =>
+      simp only [feedLoop]
+      split
+      · split <;> exact List.prefix_append _ _
+      · split
+        · split
+          · exact (List.prefix_append _ _).trans (release_prefix _ _)
+          · exact List.prefix_append _ _
+        · split
+          · refine List.IsPrefix.trans ?_ (ih _ _)
+            rw [List.append_assoc]; exact List.prefix_append _ _
+          · exact (List.prefix_append _ _).trans (ih _ _)
+
+/-- DR-016 (amended for #24): "A `<|` whose `>` comes 64 or more characters later is literal
+text, so prose between it and a far `>` is not swallowed." Text that opens with `<|` and first
+closes with `>` 64 or more characters on keeps its `<|` at the front of what is emitted: it is
+not a marker. (What comes after it is scanned again, and a later `<|` that closes within 64
+characters is still a marker.) -/
+@[dr_claim "DR-016.c11"]
+theorem far_close_is_literal (m rest : List Char) (hm : '>' ∉ m) (hfar : maxHeld ≤ m.length + 2) :
+    ['<', '|'] <+: (feed [] ('<' :: '|' :: (m ++ '>' :: rest))).1 := by
+  have hi : ('<' :: '|' :: (m ++ '>' :: rest)).findIdx? (· = '>') = some (m.length + 2) := by
+    simp [List.findIdx?_cons, findIdx_close' m rest hm]
+  unfold feed
+  simp only [List.nil_append, List.length_nil, Nat.zero_add, List.length_cons, List.length_append]
+  simp only [feedLoop, findOpen, List.head?_cons, and_self, ite_true, List.take_zero,
+    List.append_nil, List.drop_zero, hi]
+  rw [if_pos hfar]
+  exact feedLoop_prefix _ _ _
+
+/-- The reviewer's input: prose with a literal `<|` and a `>` 120 characters later comes out
+whole from one reply. -/
+example : filterStream ["Use x <|y to mean " ++ String.ofList (List.replicate 100 'z') ++
+    ". If a > b then done."] =
+    "Use x <|y to mean " ++ String.ofList (List.replicate 100 'z') ++ ". If a > b then done." := by
+  decide +kernel
 
 /-- `_StreamAccumulator`'s two text channels. -/
 structure Acc where

@@ -52,28 +52,87 @@ theorem safe_id_cannot_escape (s : String) :
 /-- `%02d`. -/
 def pad2 (n : Nat) : List Char := [Char.ofNat (48 + n / 10 % 10), Char.ofNat (48 + n % 10)]
 
-/-- `new_session_id` on a local date (`%Y%m%d`) and a local time of day in seconds. -/
+/-- `HHMMSS` for a time of day in seconds. -/
+def hms (secs : Nat) : List Char := pad2 (secs / 3600) ++ pad2 (secs / 60 % 60) ++ pad2 (secs % 60)
+
+/-- `new_session_id` on a date (`%Y%m%d`) and a time of day in seconds, both from the clock it
+reads: `time.gmtime()` (UTC) since #52, `time.localtime()` before. -/
 @[py_mirror "logic.persistence.new_session_id"]
-def newSessionId (localDate : String) (localSecs : Nat) (suffix : String) : String :=
-  localDate ++ "-" ++ String.ofList (pad2 (localSecs / 3600) ++ pad2 (localSecs / 60 % 60) ++
-    pad2 (localSecs % 60)) ++ "-" ++ suffix
+def newSessionId (date : String) (secs : Nat) (suffix : String) : String :=
+  date ++ "-" ++ String.ofList (hms secs) ++ "-" ++ suffix
 
 /-- `time.localtime()` in `America/New_York` on 2026-11-01, for `u` seconds after 00:00 UTC
 that day (between 04:00 and 29:00 UTC, all on the local date 20261101): daylight time
 (UTC-4) until 06:00 UTC, standard time (UTC-5) after. -/
 def nyLocalSecs (u : Nat) : Nat := if u < 6 * 3600 then u - 4 * 3600 else u - 5 * 3600
 
-/-- DR-026.c4: "Ids are `YYYYMMDD-HHMMSS-<random>`: time-ordered so a directory listing is
-chronological". They are stamped in *local* time, which runs backwards at the end of daylight
-saving: a session started at 01:30 EDT sorts after one started 40 minutes later at 01:10
-EST. -/
-@[dr_refutes "DR-026.c4" 52]
-theorem local_time_ids_not_chronological :
+/-- DR-026.c4 before #52, untagged: ids were stamped in *local* time, which runs backwards at
+the end of daylight saving: a session started at 01:30 EDT sorted after one started 40 minutes
+later at 01:10 EST. -/
+theorem local_time_ids_not_chronological_before :
     let u1 := 5 * 3600 + 30 * 60      -- 05:30 UTC = 01:30 EDT
     let u2 := 6 * 3600 + 10 * 60      -- 06:10 UTC = 01:10 EST, forty minutes later
     u1 < u2 ∧
     newSessionId "20261101" (nyLocalSecs u2) "aaaaaa" <
       newSessionId "20261101" (nyLocalSecs u1) "aaaaaa" := by decide +kernel
+
+/-- Lists of equal length, the first before the second, stay in that order whatever follows. -/
+theorem lt_append_of_lt : ∀ {l₁ l₂ : List Char} (t₁ t₂ : List Char),
+    l₁.length = l₂.length → l₁ < l₂ → l₁ ++ t₁ < l₂ ++ t₂
+  | [], [], _, _, _, h => by cases h
+  | [], _ :: _, _, _, hl, _ => by simp at hl
+  | _ :: _, [], _, _, hl, _ => by simp at hl
+  | a :: l₁, b :: l₂, t₁, t₂, hl, h => by
+    cases h with
+    | rel hab => exact List.Lex.rel hab
+    | cons h => exact List.Lex.cons (lt_append_of_lt t₁ t₂ (by simpa using hl) h)
+
+/-- A common prefix does not change the order. -/
+theorem prefix_lt : ∀ (p : List Char) {a b : List Char}, a < b → p ++ a < p ++ b
+  | [], _, _, h => h
+  | _ :: p, _, _, h => List.Lex.cons (prefix_lt p h)
+
+theorem pad2_length (n : Nat) : (pad2 n).length = 2 := rfl
+
+theorem pad2_lt : ∀ a < 100, ∀ b < 100, a < b → pad2 a < pad2 b := by decide +kernel
+
+theorem hms_lt (u₁ u₂ : Nat) (h : u₁ < u₂) (h₂ : u₂ < 86400) (t₁ t₂ : List Char) :
+    hms u₁ ++ t₁ < hms u₂ ++ t₂ := by
+  unfold hms
+  simp only [List.append_assoc]
+  rcases Nat.lt_or_ge (u₁ / 3600) (u₂ / 3600) with hh | hh
+  · exact lt_append_of_lt _ _ rfl (pad2_lt _ (by omega) _ (by omega) hh)
+  · have he : u₁ / 3600 = u₂ / 3600 := by omega
+    rw [he]; apply prefix_lt
+    rcases Nat.lt_or_ge (u₁ / 60 % 60) (u₂ / 60 % 60) with hm | hm
+    · exact lt_append_of_lt _ _ rfl (pad2_lt _ (by omega) _ (by omega) hm)
+    · have hm' : u₁ / 60 % 60 = u₂ / 60 % 60 := by omega
+      rw [hm']; apply prefix_lt
+      exact lt_append_of_lt _ _ rfl (pad2_lt _ (by omega) _ (by omega) (by omega))
+
+theorem hms_length (u : Nat) : (hms u).length = 6 := rfl
+
+/-- DR-026.c4: "Ids are `YYYYMMDD-HHMMSS-<random>`: time-ordered so a directory listing is
+chronological". Stamped in UTC, which never runs backwards: on one date a later second gives a
+later id, whatever the random suffixes; a later date (`%Y%m%d`, eight digits each) gives a later
+id whatever the times; and the two instants the local stamp put out of order now sort in the
+order they happened. -/
+@[dr_claim "DR-026.c4"]
+theorem utc_ids_chronological :
+    (∀ (d s₁ s₂ : String) (u₁ u₂ : Nat), u₁ < u₂ → u₂ < 86400 →
+      newSessionId d u₁ s₁ < newSessionId d u₂ s₂) ∧
+    (∀ (d₁ d₂ s₁ s₂ : String) (u₁ u₂ : Nat), d₁.length = d₂.length → d₁ < d₂ →
+      newSessionId d₁ u₁ s₁ < newSessionId d₂ u₂ s₂) ∧
+    (let u1 := 5 * 3600 + 30 * 60
+     let u2 := 6 * 3600 + 10 * 60
+     newSessionId "20261101" u1 "bbbbbb" < newSessionId "20261101" u2 "aaaaaa") := by
+  refine ⟨fun d s₁ s₂ u₁ u₂ h h₂ => ?_, fun d₁ d₂ s₁ s₂ u₁ u₂ hl h => ?_, by decide +kernel⟩
+  · show List.lt _ _
+    simp only [newSessionId, String.toList_append, String.toList_ofList, List.append_assoc]
+    exact prefix_lt _ (prefix_lt _ (hms_lt u₁ u₂ h h₂ _ _))
+  · show List.lt _ _
+    simp only [newSessionId, String.toList_append, String.toList_ofList, List.append_assoc]
+    exact lt_append_of_lt _ _ (by simpa [String.length] using hl) h
 
 /-! ### Saving -/
 
@@ -134,6 +193,7 @@ inductive JVal where
   /-- A JSON number with a fraction; `int()` truncates it. -/
   | float (truncated : Int)
   | str (s : String)
+  | bool (b : Bool)
   | null
   | missing
   deriving DecidableEq, Repr
@@ -152,28 +212,72 @@ def pyInt : JVal → Int
   | .int n => n
   | .float t => t
   | .str s => (parseIntStr s).getD 0
+  | .bool b => if b then 1 else 0
   | .null | .missing => 0
+
+/-- `_is_format`: exactly the integer 1 (`true` is not an integer here). -/
+@[py_mirror "logic.persistence._is_format"]
+def isFormat : JVal → Bool
+  | .int 1 => true
+  | _ => false
+
+/-- `_version_refusal`: a newer AutoSE for an integer above 1, otherwise a version this build
+does not understand. -/
+@[py_mirror "logic.persistence._version_refusal"]
+def versionRefusal : JVal → String
+  | .int n => if n > 1 then "this session was written by a newer AutoSE"
+    else "this session has a format version this build does not understand"
+  | _ => "this session has a format version this build does not understand"
 
 /-- `SessionRecord.from_dict`'s gate: `some why` is a `SessionStoreError` with its
 explanation, `none` a record that is parsed. -/
 @[py_mirror "logic.persistence.SessionRecord.from_dict"]
 def refusal (v : JVal) (id : String) : Option String :=
+  if !isFormat v then some (versionRefusal v)
+  else if id == "" then some "stored session has no id"
+  else none
+
+/-- The gate before #53, untagged: `_int(version) > 1` was the only test. -/
+def refusalBefore (v : JVal) (id : String) : Option String :=
   if pyInt v > 1 then some "this session was written by a newer AutoSE"
   else if id == "" then some "stored session has no id"
   else none
 
 /-- What the newer AutoSE this check exists for writes is refused. -/
 theorem newer_int_version_refused (n : Int) (h : n > 1) : (refusal (.int n) "x").isSome := by
-  simp [refusal, pyInt, h]
+  have : n ≠ 1 := by omega
+  simp [refusal, isFormat, this]
 
 /-- DR-026.c7: "A record naming a version this build does not understand is **refused with
-an explanation** rather than parsed optimistically". Only versions above 1 are refused: a
-record saying `"version": "2.0"`, `0`, `-3`, `null`, or nothing at all reads as version 0 and is
-parsed as a version-1 record. -/
-@[dr_refutes "DR-026.c7" 53]
-theorem odd_versions_parsed_optimistically :
-    refusal (.str "2.0") "x" = none ∧ refusal (.int 0) "x" = none ∧
-    refusal (.int (-3)) "x" = none ∧ refusal .missing "x" = none := by
+an explanation** rather than parsed optimistically". Only a record whose `version` is the
+integer 1 is parsed; any other value, or none, is refused, and a newer AutoSE's integer is
+refused with "upgrade". -/
+@[dr_claim "DR-026.c7"]
+theorem only_format_one_parsed (v : JVal) (id : String) :
+    ((refusal v id).isNone → v = .int 1) ∧
+    (v ≠ .int 1 → refusal v id = some (versionRefusal v)) ∧
+    (∀ n : Int, n > 1 → refusal (.int n) id = some "this session was written by a newer AutoSE") := by
+  refine ⟨fun h => ?_, fun hv => ?_, fun n hn => ?_⟩
+  · cases v with
+    | int n =>
+      by_cases h1 : n = 1
+      · rw [h1]
+      · simp [refusal, isFormat, h1] at h
+    | _ => simp [refusal, isFormat] at h
+  · have : isFormat v = false := by
+      cases v with
+      | int n => by_cases h1 : n = 1 <;> simp_all [isFormat]
+      | _ => rfl
+    simp [refusal, this]
+  · have : n ≠ 1 := by omega
+    simp [refusal, isFormat, versionRefusal, this, hn]
+
+/-- DR-026.c7 before #53, untagged: only versions above 1 were refused: a record saying
+`"version": "2.0"`, `0`, `-3`, `null`, or nothing at all read as version 0 and was parsed as a
+version-1 record. -/
+theorem odd_versions_parsed_optimistically_before :
+    refusalBefore (.str "2.0") "x" = none ∧ refusalBefore (.int 0) "x" = none ∧
+    refusalBefore (.int (-3)) "x" = none ∧ refusalBefore .missing "x" = none := by
   decide +kernel
 
 /-! ### What is stored (DR-026.c8): fact tables checked against the source -/
@@ -224,13 +328,55 @@ def finishTurn : AutoSE.Outcome.RunEnd → Bool × Bool
 
 /-- DR-026.c1: every turn that is recorded is written to disk straight after (`_record` ends
 with `persist()`). Since #9 a run that raises an `Exception` is recorded too, so it is saved
-as well; an aborted run records nothing. -/
+as well; a run aborted in the run itself records nothing. An abort that lands in the history
+summary `_record` asks for comes after the turn is recorded, and since #129 `_record` saves in a
+`finally` (`AgentLoop.promoteInterrupted`, `summary_abort_keeps_turn`). -/
 @[dr_claim "DR-026.c1"]
 theorem every_turn_saved (e : AutoSE.Outcome.RunEnd) :
     (finishTurn e).1 = true → (finishTurn e).2 = true := by
   cases e <;> simp [finishTurn]
 
+/-- DR-024 (amended for #129): "A second ctrl-c can also land after the run is recorded, most
+often in the history summary that recording it asks for (DR-004). The turn is then kept, with its
+changes, and saved, and the TUI says that `/undo` can revert it rather than that the turn was not
+recorded." For a completed turn whose summary request is interrupted (a session at its verbatim
+bound, with a summariser and a summary allowed), the interrupt escapes `_record` after the turn was recorded
+and saved, so the line `App._turn` prints (`abort_note` of whether the history grew) is the
+"kept" one. A second ctrl-c in the run itself records no turn and gets the "not recorded" line.
+Before #129 the same input escaped unsaved, under the "not recorded" line. -/
+@[dr_claim "DR-024.c17"]
+theorem summary_abort_keeps_turn (cfg : AutoSE.AgentLoop.SessionCfg) (k : Nat)
+    (t : AutoSE.AgentLoop.Turn) (s : AutoSE.AgentLoop.Session) (hc : cfg.compress = true)
+    (hz : cfg.maxSummary ≠ some 0) (hk : cfg.maxVerbatim = some k) (hl : s.exchanges.length = k)
+    (ht : t.succeeded = true) :
+    let r := AutoSE.AgentLoop.promoteInterrupted cfg t s
+    r.interrupted = true ∧ r.recorded = true ∧ r.saved = true ∧
+    AutoSE.Outcome.abortNote r.recorded =
+      "  aborted — this turn was kept, so /undo can revert what it changed" ∧
+    AutoSE.Outcome.recordsTurn .aborted = false ∧
+    AutoSE.Outcome.abortNote (AutoSE.Outcome.recordsTurn .aborted) =
+      "  aborted — this turn was not recorded, so /undo cannot reach anything it changed" := by
+  have h := AutoSE.AgentLoop.interrupted_compression_logged cfg k t s hc hz hk hl ht
+  refine ⟨h.1, ?_, ?_, ?_, rfl, rfl⟩ <;> simp [AutoSE.AgentLoop.promoteInterrupted, ht,
+    AutoSE.Outcome.abortNote]
+
+/-- Before the fix (#129), untagged: the same kind of input escaped `_record` before `persist()`,
+and the terminal said the turn was not recorded although it was in `_turns`. -/
+theorem summary_abort_unsaved_before :
+    let r := AutoSE.AgentLoop.promoteInterruptedBefore { maxVerbatim := some 1 }
+      ⟨"second", "2", true, [], []⟩ { exchanges := [("first", "1")] }
+    r.interrupted = true ∧ r.recorded = true ∧ r.saved = false := by
+  decide +kernel
+
 /-! ### `bounded`: the caps on stored content (DR-026.c11, c12; DR-055.c6) -/
+
+/-- A side's fingerprint (`fingerprint`), as far as `FileChange.kind` reads it: `""` (not
+known), `ABSENT`, or the size and SHA-256 of a file that was there. -/
+inductive SPrint where
+  | unknown
+  | absent
+  | present
+  deriving DecidableEq, Repr
 
 structure SChange where
   path : String
@@ -238,15 +384,30 @@ structure SChange where
   size : Nat
   restorable : Bool := true
   reason : String := ""
-  /-- `before is not None` and `after is not None`: all that `FileChange.kind` reads. -/
+  /-- `before is not None` and `after is not None`. -/
   hasBefore : Bool := true
   hasAfter : Bool := true
+  /-- `before_print` and `after_print` (#101). -/
+  beforePrint : SPrint := .unknown
+  afterPrint : SPrint := .unknown
   deriving DecidableEq, Repr
 
-/-- `FileChange.kind`: worked out from which halves of the content are there. -/
-@[py_mirror "logic.common.changes.FileChange.kind"]
+/-- `_existed`: the content is there, or a fingerprint says the file was. -/
+def sExisted (has : Bool) (p : SPrint) : Bool := has || p == .present
+
+/-- `FileChange.kind`: from the halves, or, where a half is not held, from its fingerprint. -/
+@[py_mirror "logic.common.changes.FileChange.kind" "logic.common.changes._existed"]
 def SChange.kind (c : SChange) : String :=
+  if !sExisted c.hasBefore c.beforePrint then "created"
+  else if !sExisted c.hasAfter c.afterPrint then "deleted" else "modified"
+
+/-- `FileChange.kind` before #101, untagged: from which halves of the content are there. -/
+def SChange.kindBefore (c : SChange) : String :=
   if !c.hasBefore then "created" else if !c.hasAfter then "deleted" else "modified"
+
+/-- `_side_print(content, print, restorable)`: what `without_content` keeps of a side. -/
+def sKept (p : SPrint) (has restorable : Bool) : SPrint :=
+  if has then .present else if p != .unknown then p else if restorable then .absent else .unknown
 
 structure STrace where
   /-- `_trace_size(trace)`. -/
@@ -275,9 +436,13 @@ structure STurn where
 
 def storedTooLarge : String := "its contents were too large to store with the session"
 
+/-- `FileChange.without_content`: the content goes, each side's fingerprint stays (#101). -/
+@[py_mirror "logic.common.changes.FileChange.without_content"]
 def trimChange (c : SChange) : SChange :=
   { c with size := 0, restorable := false, hasBefore := false, hasAfter := false,
-           reason := if c.reason == "" then storedTooLarge else c.reason }
+           reason := if c.reason == "" then storedTooLarge else c.reason,
+           beforePrint := sKept c.beforePrint c.hasBefore c.restorable,
+           afterPrint := sKept c.afterPrint c.hasAfter c.restorable }
 
 /-- `_bound_changes`: one list of changes under the per-file cap and what is left of the
 session budget. -/
@@ -620,19 +785,60 @@ theorem undone_charged_last (maxC maxS maxT : Nat) (turns turns' : List STurn)
 /-- The #54 witness, now capped: a 9 MiB change an undo put back keeps its path and loses its
 content, marked unrestorable with the reason. -/
 theorem undone_content_now_capped :
-    let big : SChange := ⟨"bundle.js", 9 * 1024 * 1024, true, "", true, false⟩
+    let big : SChange := ⟨"bundle.js", 9 * 1024 * 1024, true, "", true, false, .unknown, .unknown⟩
     let out := bounded defaultMaxChange defaultMaxSession defaultMaxTrace [{ undone := [big] }]
-    out = [{ undone := [⟨"bundle.js", 0, false, storedTooLarge, false, false⟩] }] := by
+    out = [{ undone := [⟨"bundle.js", 0, false, storedTooLarge, false, false, .present,
+      .absent⟩] }] := by
   decide +kernel
 
-/-- DR-026.c17: a change past a cap loses its content "rather than ... lying about it". Dropping
-the content drops both halves, and `FileChange.kind` reads the kind from which halves are there,
-so an edited file whose content was dropped comes back as created (the dashboard's "new"). -/
-@[dr_refutes "DR-026.c17" 101]
-theorem dropped_content_reads_as_created :
+/-- The #101 witness before the fix, untagged: dropping the content dropped both halves, and
+`FileChange.kind` read the kind from which halves were there, so an edited file whose content
+was dropped came back as created (the dashboard's "new"). -/
+theorem dropped_content_reads_as_created_before :
     let edited : SChange := { path := "bundle.js", size := 300000 }
     let out := bounded defaultMaxChange defaultMaxSession defaultMaxTrace [{ changes := [edited] }]
-    edited.kind = "modified" ∧ out.map (·.changes.map SChange.kind) = [["created"]] := by
+    edited.kind = "modified" ∧ out.map (·.changes.map SChange.kindBefore) = [["created"]] := by
+  decide +kernel
+
+/-- Dropping a change's content keeps its kind, whatever it held. -/
+theorem trimChange_kind (c : SChange) : (trimChange c).kind = c.kind := by
+  rcases c with ⟨_, _, r, _, hb, ha, bp, ap⟩
+  cases r <;> cases hb <;> cases ha <;> cases bp <;> cases ap <;> rfl
+
+theorem boundChanges_kinds (maxC : Nat) : ∀ (cs : List SChange) (b : Nat),
+    (boundChanges maxC cs b).1.map SChange.kind = cs.map SChange.kind
+  | [], _ => rfl
+  | c :: cs, b => by
+    simp only [boundChanges]
+    split <;> simp [boundChanges_kinds maxC cs, trimChange_kind]
+
+/-- DR-026.c17: "A change past a cap keeps its path and its place in the history and loses its
+content, marked unrestorable with the reason — so a resumed session says "this file changed, and
+I can no longer put it back" rather than either lying about it". Under either cap, each stored
+change is the change at the same place with the same path and the same kind (#101), and one
+whose content was dropped holds none, is unrestorable, and has a reason. -/
+@[dr_claim "DR-026.c17"]
+theorem dropped_content_keeps_kind (maxC : Nat) (cs : List SChange) (b : Nat) :
+    (boundChanges maxC cs b).1.map SChange.path = cs.map SChange.path ∧
+    (boundChanges maxC cs b).1.map SChange.kind = cs.map SChange.kind ∧
+    ∀ d ∈ (boundChanges maxC cs b).1, ∃ c ∈ cs, d = c ∨
+      (d = trimChange c ∧ d.size = 0 ∧ d.restorable = false ∧ d.reason ≠ "") := by
+  refine ⟨boundChanges_paths maxC cs b, boundChanges_kinds maxC cs b, fun d hd => ?_⟩
+  obtain ⟨c, hc, h⟩ := boundChanges_from maxC cs b d hd
+  refine ⟨c, hc, ?_⟩
+  rcases h with rfl | rfl
+  · exact Or.inl rfl
+  · refine Or.inr ⟨rfl, rfl, rfl, ?_⟩
+    simp only [trimChange]
+    split <;> simp_all [storedTooLarge]
+
+/-- The same witness now: the edited file stays edited, and a deleted one deleted. -/
+theorem dropped_content_now_keeps_kind :
+    let edited : SChange := { path := "bundle.js", size := 300000 }
+    let removed : SChange := { path := "old.js", size := 300000, hasAfter := false }
+    let out := bounded defaultMaxChange defaultMaxSession defaultMaxTrace
+      [{ changes := [edited, removed] }]
+    out.map (·.changes.map SChange.kind) = [["modified", "deleted"]] := by
   decide +kernel
 
 /-- DR-055.c6: an older turn past the trace budget keeps its stage times and counts what it no
@@ -703,6 +909,90 @@ theorem resolve_id_or_prefix (store : List String) (ref : String)
     split
     · rename_i r h; rw [h] at h2; simp at h2
     · rfl
+
+/-! ### Listing by file (#89) -/
+
+/-- A session file: its name without `.json`, and the id its record holds. -/
+structure SFile where
+  name : String
+  id : String
+  deriving DecidableEq, Repr
+
+/-- What `FileSessionStore._read` reads from a file of format 1: `from_dict` refuses a record
+with no id, and the last check reads a record only from the file its own id names
+(`_path(record.id)`); a copy under another name is skipped with a note. -/
+@[py_mirror "logic.persistence.FileSessionStore._read"]
+def readFile (f : SFile) : Option String :=
+  if f.id != "" && f.name == safeId f.id then some f.id else none
+
+/-- `FileSessionStore.list`, as the ids it lists (its sort by `updated_at` aside). -/
+@[py_mirror "logic.persistence.FileSessionStore.list"]
+def listed (fs : List SFile) : List String := fs.filterMap readFile
+
+/-- `FileSessionStore.load`: the file `_path(ref)` names, read as `_read` reads it. -/
+@[py_mirror "logic.persistence.FileSessionStore.load"]
+def loadFile (fs : List SFile) (ref : String) : Option String :=
+  (fs.find? (fun f => f.name == safeId ref)).bind readFile
+
+/-- `list` before #89, untagged: every file's record, whatever the file was called. -/
+def listedBefore (fs : List SFile) : List String := fs.map (·.id)
+
+theorem mem_listed {fs : List SFile} {r : String} :
+    r ∈ listed fs ↔ ∃ f ∈ fs, f.id ≠ "" ∧ f.name = safeId f.id ∧ f.id = r := by
+  unfold listed readFile
+  simp only [List.mem_filterMap]
+  constructor
+  · rintro ⟨f, hf, h⟩
+    split at h
+    · rename_i hn; simp at h hn; exact ⟨f, hf, hn.1, hn.2, h⟩
+    · simp at h
+  · rintro ⟨f, hf, he, hn, rfl⟩
+    exact ⟨f, hf, by simp [he, hn]⟩
+
+/-- DR-026.c13: "`autose --resume <id>` takes an id or an unambiguous prefix of one." With
+files named as a directory names them (no two alike), every session the store lists is listed
+once, its id names its own file, so `resolve_id_or_prefix`'s premise holds of what is listed,
+and `load` by that id reads that session; a copy saved under another name is not listed (#89). -/
+@[dr_claim "DR-026.c13"]
+theorem each_listed_session_resumable (fs : List SFile) (hn : (fs.map (·.name)).Nodup) :
+    ((listed fs).map safeId).Nodup ∧ (∀ r ∈ listed fs, loadFile fs r = some r) := by
+  constructor
+  · induction fs with
+    | nil => simp [listed]
+    | cons f rest ih =>
+      simp only [List.map_cons, List.nodup_cons, List.mem_map] at hn
+      have ih := ih hn.2
+      by_cases hf : f.id ≠ "" ∧ f.name = safeId f.id
+      · have hl : listed (f :: rest) = f.id :: listed rest := by
+          simp [listed, readFile, hf.1, hf.2]
+        rw [hl, List.map_cons, List.nodup_cons]
+        refine ⟨fun hm => ?_, ih⟩
+        obtain ⟨r, hr, hsr⟩ := List.mem_map.mp hm
+        obtain ⟨g, hg, _, hgn, rfl⟩ := mem_listed.mp hr
+        exact hn.1 ⟨g, hg, by rw [hgn, hsr, hf.2]⟩
+      · have hl : listed (f :: rest) = listed rest := by
+          have : (f.id != "" && f.name == safeId f.id) = false := by
+            by_cases h1 : f.id = "" <;> simp_all
+          simp [listed, readFile, this]
+        rw [hl]; exact ih
+  · intro r hr
+    obtain ⟨g, hg, hge, hgn, rfl⟩ := mem_listed.mp hr
+    unfold loadFile
+    have hsome : (fs.find? (fun f => f.name == safeId g.id)).isSome := by
+      rw [List.find?_isSome]; exact ⟨g, hg, by simp [hgn]⟩
+    obtain ⟨x, hx⟩ := Option.isSome_iff_exists.mp hsome
+    have hxm := List.mem_of_find?_eq_some hx
+    have hxn : x.name = safeId g.id := by have := List.find?_some hx; simpa using this
+    have : x = g := inj_of_nodup_map hn hxm hg (by rw [hxn, hgn])
+    subst this
+    simp [hx, readFile, hgn, hge]
+
+/-- The copy in #89, before the fix: a session file and a copy of it under another name list
+as two sessions with one id, and `load` by that id reaches only the first. Untagged. -/
+theorem copy_listed_twice_before :
+    let fs := [SFile.mk "20261208-101500-a1b2c3" "20261208-101500-a1b2c3",
+               SFile.mk "copy-of-it" "20261208-101500-a1b2c3"]
+    ¬ (listedBefore fs).Nodup ∧ listed fs = ["20261208-101500-a1b2c3"] := by decide +kernel
 
 /-- `FileSessionStore._prune`: newest `max(1, cap)` by mtime kept, the rest unlinked. -/
 @[py_mirror "logic.persistence.FileSessionStore._prune"]

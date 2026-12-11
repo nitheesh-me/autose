@@ -17,7 +17,7 @@ import urllib.request
 
 import pytest
 
-from logic.config import load_config
+from logic.config import key_from_elsewhere, load_config
 from logic.connections import provider_settings
 from logic.credentials import CredentialStore, ProviderKey, validate_api_key
 from logic.errors import ConfigurationError, InferenceError, ProviderContextLengthError
@@ -30,7 +30,7 @@ from logic.tuning import Tuning
 from logic.user_config import save_default_inference
 
 #: Where each finding is reported (an issue, or a private security advisory).
-REPORTS = {1: 'nitheesh-me/autose#41', 101: 'nitheesh-me/autose#46', 102: 'nitheesh-me/autose#47', 103: 'nitheesh-me/autose#60', 106: 'nitheesh-me/autose#48', 107: 'nitheesh-me/autose#49', 108: 'nitheesh-me/autose#109', 2: 'nitheesh-me/autose#42', 3: 'nitheesh-me/autose#43', 5: 'nitheesh-me/autose#44', 6: 'nitheesh-me/autose#45'}
+REPORTS = {1: 'nitheesh-me/autose#41', 101: 'nitheesh-me/autose#46', 102: 'nitheesh-me/autose#47', 103: 'nitheesh-me/autose#60', 106: 'nitheesh-me/autose#48', 107: 'nitheesh-me/autose#49', 108: 'nitheesh-me/autose#109', 109: 'nitheesh-me/autose#156', 2: 'nitheesh-me/autose#42', 3: 'nitheesh-me/autose#43', 5: 'nitheesh-me/autose#44', 6: 'nitheesh-me/autose#45'}
 
 
 def providers_finding(n: int):
@@ -47,17 +47,15 @@ def _clean_env(monkeypatch, tmp_path):
     (tmp_path / "ws").mkdir()
 
 
-@providers_finding(101)
 @pytest.mark.parametrize("key", ["abc def", "abc\x85def", "abc def"])
 def test_key_with_unicode_space_is_refused(key):
-    """DR-036.c2 — `AutoSE.Providers.Credentials.nonascii_space_key_accepted`."""
+    """DR-036.c2, fixed by nitheesh-me/autose#46 — `AutoSE.Providers.Credentials.validated_key_is_well_formed`."""
     with pytest.raises(ConfigurationError):
         validate_api_key(key)
 
 
-@providers_finding(102)
 def test_empty_autose_api_key_does_not_hide_stored_key(monkeypatch, tmp_path):
-    """DR-036.c5 — `AutoSE.Providers.Credentials.empty_autose_key_hides_stored`."""
+    """DR-036.c5, fixed by nitheesh-me/autose#47 — `AutoSE.Providers.Credentials.startup_key_follows_dr_order`."""
     _clean_env(monkeypatch, tmp_path)
     (tmp_path / "xdg" / "autose" / "config.yaml").write_text("inference:\n  provider: ollama-cloud\n")
     CredentialStore().save("ollama-cloud", "S" * 20)
@@ -65,18 +63,17 @@ def test_empty_autose_api_key_does_not_hide_stored_key(monkeypatch, tmp_path):
     assert load_config(workspace_root=tmp_path / "ws").inference.api_key == "S" * 20
 
 
-@providers_finding(103)
-def test_default_round_trip_loses_comments(tmp_path):
-    """DR-036.c14 — `AutoSE.Providers.Credentials.comments_are_kept` (the DR is stale: DR-059)."""
+def test_saving_the_default_keeps_comments(tmp_path):
+    """DR-036.c14, fixed by nitheesh-me/autose#60 (DR amended) —
+    `AutoSE.Providers.Credentials.comments_kept_unless_rewritten`."""
     path = tmp_path / "config.yaml"
     path.write_text("# my notes\ninference:\n  provider: ollama\n")
     save_default_inference("vllm", "m", "http://h:8000/v1", path=path)
-    assert "# my notes" not in path.read_text()
+    assert path.read_text().startswith("# my notes")
 
 
-@providers_finding(106)
 def test_turn_refusal_says_what_a_switch_says(tmp_path):
-    """DR-058.c11 — `AutoSE.Providers.Session.turn_message_differs_from_switch`."""
+    """DR-058.c11, fixed by nitheesh-me/autose#48 — `AutoSE.Providers.Session.turn_refusal_is_switch_refusal`."""
     with pytest.raises(ConfigurationError) as switch:
         provider_settings(InferenceSettings(model="m"), "ollama-cloud", "m",
                           credentials=CredentialStore(tmp_path / "none.yaml"))
@@ -85,18 +82,22 @@ def test_turn_refusal_says_what_a_switch_says(tmp_path):
     assert turn == str(switch.value)
 
 
-@providers_finding(107)
 def test_removed_key_falls_back_to_startup_key(monkeypatch, tmp_path):
-    """DR-058.c14 — `AutoSE.Providers.Session.removal_loses_env_key`.
+    """DR-058.c14, fixed by nitheesh-me/autose#49 — `AutoSE.Providers.Session.removed_key_falls_back_to_elsewhere`.
 
     `AUTOSE_API_KEY=K` at start-up, and the same K saved in Settings: removing the saved key
-    should leave the holder on K, which came from elsewhere.
+    should leave the holder on K, which came from elsewhere. The holder is built as a session
+    built from this configuration builds it.
     """
-    monkeypatch.delenv("OLLAMA_API_KEY", raising=False)
-    store = CredentialStore(tmp_path / "creds.yaml")
+    _clean_env(monkeypatch, tmp_path)
+    (tmp_path / "xdg" / "autose" / "config.yaml").write_text("inference:\n  provider: ollama-cloud\n")
+    store = CredentialStore()
     key = "K" * 20
     store.save("ollama-cloud", key)
-    holder = ProviderKey(store, "ollama-cloud", key)
+    monkeypatch.setenv("AUTOSE_API_KEY", key)
+    config = load_config(workspace_root=tmp_path / "ws")
+    holder = ProviderKey(store, "ollama-cloud", config.inference.api_key,
+                         elsewhere=key_from_elsewhere(config, "ollama-cloud"))
     store.delete("ollama-cloud")
     holder.check()
     assert holder.key == key
@@ -202,18 +203,16 @@ def test_tpm_rate_limit_is_not_an_overflow():
         pytest.fail("a tokens-per-minute rate limit was read as a context overflow")
 
 
-@providers_finding(5)
 def test_every_prompt_has_a_name():
-    """DR-021.c1 — `AutoSE.Providers.Config.summary_prompt_has_no_name`."""
+    """DR-021.c1, fixed by nitheesh-me/autose#44 — `AutoSE.Providers.Config.every_prompt_has_a_name`."""
     assert any("summar" in name for name in KNOWN_PROMPT_NAMES)
 
 
-@providers_finding(6)
 @pytest.mark.parametrize("section", [{"craft": {"max_tool_rounds": True}},
                                      {"craft": {"max_tool_rounds": 2.7}},
                                      {"classifier": {"reasoning_effort": ["low"]}}])
 def test_badly_typed_override_is_refused(section):
-    """DR-021.c6 — `AutoSE.Providers.Config.badly_typed_override_accepted`."""
+    """DR-021.c6, fixed by nitheesh-me/autose#45 — `AutoSE.Providers.Config.badly_typed_override_refused`."""
     with pytest.raises(ConfigurationError):
         Tuning.from_mapping(section)
 
@@ -248,8 +247,19 @@ def test_stream_false_on_vllm_sends_one_plain_request(monkeypatch):
     assert _stream_flags(monkeypatch, "vllm") == [None]
 
 
-@providers_finding(108)
 @pytest.mark.parametrize("provider", ["ollama", "ollama-cloud"])
 def test_stream_false_sends_one_non_streaming_request(monkeypatch, provider):
-    """CODE.stream-false — `AutoSE.Providers.StreamSetting.ollama_ignores_stream_false`."""
+    """CODE.stream-false, fixed by nitheesh-me/autose#109 — `AutoSE.Providers.StreamSetting.stream_false_is_plain`."""
     assert _stream_flags(monkeypatch, provider) in ([None], [False])
+
+
+@pytest.mark.parametrize("key", ["sk-test-000\u200b", "sk-test-000\u2060", "sk-\u0442est-000"])
+def test_a_key_that_cannot_be_a_header_is_refused(key):
+    """CODE.key-header, fixed by nitheesh-me/autose#156 — `AutoSE.Providers.Credentials.validated_key_is_header_encodable`.
+
+    A zero-width space, a word joiner or a Cyrillic letter is neither whitespace nor a control
+    character, so DR-036.c2 does not rule it out, but `http.client` cannot encode it in a
+    header: every request with the key raises `UnicodeEncodeError`.
+    """
+    with pytest.raises(ConfigurationError):
+        validate_api_key(key)

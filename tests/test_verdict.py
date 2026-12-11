@@ -105,6 +105,28 @@ def test_any_observed_failure_is_not_unchecked_only():
     assert not verdict.unchecked_only
 
 
+# -- #7: an explicit FAIL's reason is kept apart for a re-check ---------------
+
+
+@pytest.mark.parametrize(
+    ("line", "statuses", "reason"),
+    [
+        ("VERDICT: FAIL execute — returns None on empty input", ("Verified", "Unverified"),
+         "returns None on empty input"),
+        ("VERDICT: FAIL — returns None", ("Unverified",), "returns None"),
+        ("VERDICT: FAIL execute", ("Verified", "Unverified"), ""),
+        ("VERDICT: FAIL execute.", ("Unverified",), ""),
+        # A claimed pass gives no reason to fail; its words stay in the feedback only.
+        ("VERDICT: PASS — all good", ("Verified", "Unverified"), ""),
+        ("no verdict line at all", ("Unverified",), ""),
+        # Nothing unmet: the reason is the feedback itself, no re-check is possible.
+        ("VERDICT: FAIL execute — too slow", ("Verified",), ""),
+    ],
+)
+def test_the_reason_is_what_an_explicit_fail_said_with_something_unmet(line, statuses, reason):
+    assert derive_verdict(line, _reqs(*statuses)).reason == reason
+
+
 # -- #1: the unmet IDs lead the feedback whatever the line says ---------------
 
 

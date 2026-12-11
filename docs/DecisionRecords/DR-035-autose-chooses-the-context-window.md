@@ -3,7 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-10-17
 - **Decision owners:** AutoSE maintainers
-- **Scope:** new `src/logic/inference/ollama_chat.py` (Ollama's native chat endpoint as a `ChatModel`); `Provider.serves_requested_window` in `src/logic/inference/registry.py`; `adopt_context_window`, `Session.set_context_window` and `Session.refresh_model_info` in `src/logic/session.py`; `window_choices` in `src/logic/inference/context_advice.py`; `--doctor`'s window advisories; the dashboard's context panel and `POST /api/context`. **Refines DR-006, DR-010, DR-022 and DR-034**; supersedes none.
+- **Scope:** new `src/logic/inference/ollama_chat.py` (Ollama's native chat endpoint as a `ChatModel`); `Provider.serves_requested_window` in `src/logic/inference/registry.py`; `adopt_context_window`, `Session.set_context_window` and `Session.refresh_model_info` in `src/logic/session.py`; `window_choices` in `src/logic/inference/context_advice.py`; `--doctor`'s window advisories; the dashboard's context panel and `POST /api/context`. **Refines DR-006, DR-010, DR-022 and DR-034**; supersedes none. Amended for the note of a window in use below the minimum (#122): `window_choices`.
 
 ## Context
 
@@ -54,8 +54,10 @@ opts in by registering, with no edit to callers (DR-002).
 
 ### AutoSE chooses the window
 
-`adopt_context_window()` is the one place a session's window is decided. For a
-runtime that serves what it is asked:
+`adopt_context_window()` decides a session's window when it starts. Later,
+`Session.match_loaded_window` may adopt the window the runtime already has the
+model loaded at, when nobody chose one (DR-059). For a
+runtime that serves what it is asked, `adopt_context_window()` decides it this way:
 
 1. a configured `inference.context_limit` wins;
 2. else the window the runtime reports, when that is at least 32k
@@ -85,12 +87,18 @@ spills to the CPU. The dashboard's context panel shows them, marks the one in us
 and the suggested one, and applies a choice through `POST /api/context`. It is
 refused while that session is running a turn.
 
+**Amended (2026-12-11, #122):** The window in use is offered even when it is below AutoSE's minimum, and is then noted as below it. "AutoSE's minimum" is never the note of a window below the minimum.
+
 ### Remedies say what actually works
 
 Where AutoSE chooses the window, DR-034's remedy is AutoSE's own setting, as a
 YAML snippet for `.autose/config.yaml`, never a server restart that would change
 nothing AutoSE sends. `--doctor` no longer advises raising an Ollama server's
 start-up window, for the same reason.
+
+**Amended (2026-12-12, #60):** DR-059 added a second place that sets the window, `Session.match_loaded_window`. The sentence above now names both; before, it said `adopt_context_window()` was the one place (Discussion #140).
+
+**Amended (2026-12-12, #17 pair 13):** What this record refines in DR-006 and DR-015: inference on `ollama` and `ollama-cloud` goes through Ollama's native `/api/chat` (`OllamaChatModel`), not the OpenAI-compatible API those records describe, and the default `ollama` provider runs at a window AutoSE chooses. The other providers are unchanged.
 
 ## Consequences
 

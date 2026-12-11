@@ -17,7 +17,7 @@ quote = "Reading the disk, not the journal's last write, means a file a command 
 kind = "safety"
 scope = "model"
 reason = ""
-python = ["logic.workflows.run_changes.run_changes", "logic.workflows.run_changes._as_on_disk"]
+python = ["logic.workflows.run_changes.run_changes", "logic.workflows.run_changes._as_on_disk", "logic.workflows.run_changes._differs"]
 
 [[claim]]
 id = "DR-071.c3"

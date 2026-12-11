@@ -109,6 +109,26 @@ def test_a_retried_stage_gets_a_bounded_digest_not_the_discarded_draft():
     assert len(memory.attempts_for("execute")) <= 3
 
 
+@pytest.mark.parametrize("seed", range(40))
+def test_each_attempt_is_numbered_by_how_many_came_before_it(seed):
+    """#28: the number counts every send-back of the stage, not the few still kept."""
+    import random
+
+    from logic.common.memory import RequestMemory
+
+    rng = random.Random(seed)
+    memory = RequestMemory("x")
+    seen: dict[str, int] = {}
+    for index in range(rng.randint(1, 12)):
+        stage = rng.choice(["plan", "execute", "validate"])
+        memory.record_attempt(stage, f"reason {index}")
+        seen[stage] = seen.get(stage, 0) + 1
+        assert memory.attempts_for(stage)[-1].number == seen[stage]
+        assert f"Attempt {seen[stage]}" in memory.retry_digest(stage)
+    numbers = [a.number for a in memory._attempts]
+    assert len(numbers) <= 3
+
+
 def test_retry_digests_are_kept_per_stage():
     from logic.common.memory import RequestMemory
 
@@ -166,6 +186,45 @@ def test_a_failing_compressor_drops_the_oldest_and_records_it():
     assert memory.compression_failures == 1
     assert memory.dropped == 1
     assert memory.summary == ""
+    assert memory.last_compression_error == "summariser unavailable"
+    memory.clear()
+    assert memory.last_compression_error == ""
+
+
+def test_a_failure_whose_message_cannot_be_read_is_still_a_counted_drop():
+    """#27: the error text is read last, and reading it never raises out of the memory."""
+    from logic.common.memory import SessionMemory
+
+    class Unprintable(RuntimeError):
+        def __str__(self):
+            raise ValueError("no words")
+
+    def broken(old, new):
+        raise Unprintable()
+
+    memory = SessionMemory(max_verbatim=1, compress=broken)
+    memory.record("p1", "a1")
+    memory.record("p2", "a2")
+    assert (memory.dropped, memory.compression_failures) == (1, 1)
+    assert memory.last_compression_error == "Unprintable"
+
+
+@pytest.mark.parametrize(("raised", "said"), [(KeyboardInterrupt, "interrupted"),
+                                               (SystemExit, "terminated")])
+def test_an_interrupted_summary_is_a_counted_drop_and_the_interrupt_goes_on(raised, said):
+    """#129: ctrl-c (or a headless SIGTERM) in the summary request is a failed summary."""
+    from logic.common.memory import SessionMemory
+
+    def interrupted(old, new):
+        raise raised()
+
+    memory = SessionMemory(max_verbatim=1, compress=interrupted)
+    memory.record("p1", "a1")
+    with pytest.raises(raised):
+        memory.record("p2", "a2")
+    assert [e.prompt for e in memory.exchanges] == ["p2"]
+    assert (memory.dropped, memory.compression_failures) == (1, 1)
+    assert memory.last_compression_error == said
 
 
 def test_with_no_compressor_overflow_is_dropped_and_counted():

@@ -121,7 +121,7 @@ quote = "An unreadable file is reported in `problems` and kept as `automation.js
 kind = "safety"
 scope = "model"
 reason = ""
-python = ["logic.automation.AutomationStore._mark_unreadable", "logic.automation.AutomationStore._load"]
+python = ["logic.automation.AutomationStore._mark_unreadable", "logic.automation.AutomationStore._load", "logic.automation.AutomationStore._save"]
 
 [[claim]]
 id = "DR-047.c16"
@@ -154,3 +154,11 @@ kind = "process"
 scope = "out-of-scope"
 reason = "Service installation and packaging, outside the logic model."
 python = ["gui.service.install_service"]
+
+[[claim]]
+id = "DR-047.c20"
+quote = "A kept copy is never replaced either. While an earlier copy is still there, a later one is kept as `automation.json.unreadable.2`, `.3`, and so on: the first such name not taken."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.automation.AutomationStore._save"]

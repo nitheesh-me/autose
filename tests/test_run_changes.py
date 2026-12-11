@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import pytest
+
 from logic.common.changes import ChangeJournal
 from logic.common.events import RecordingEventSink
 from logic.common.workspace import Workspace
@@ -69,6 +71,46 @@ def test_a_file_put_back_as_it_was_is_not_shown(tmp_path):
     assert run_changes(journal, workspace) == rc.RunChanges()
 
 
+def _big_journal(workspace: Workspace, original: bytes | None) -> ChangeJournal:
+    """A journal with one write to a file past its 8-byte snapshot cap."""
+    if original is not None:
+        (workspace.root / "big.bin").write_bytes(original)
+    journal = ChangeJournal(workspace, max_snapshot_bytes=8)
+
+    def write(path: str, content: bytes) -> str:
+        (workspace.root / path).write_bytes(content)
+        return "Wrote it."
+
+    journal.observe(write, tool="write_file")("big.bin", b"B" * 50)
+    return journal
+
+
+def test_a_large_file_a_command_put_back_is_not_shown(tmp_path):
+    """#39, DR-071: the file is past the cap, so the fingerprints decide."""
+    workspace = Workspace.at(tmp_path)
+    journal = _big_journal(workspace, b"A" * 50)
+    (tmp_path / "big.bin").write_bytes(b"A" * 50)
+
+    assert run_changes(journal, workspace) == rc.RunChanges()
+
+
+def test_a_large_file_a_command_deleted_after_creating_it_is_not_shown(tmp_path):
+    workspace = Workspace.at(tmp_path)
+    journal = _big_journal(workspace, None)
+    (tmp_path / "big.bin").unlink()
+
+    assert run_changes(journal, workspace) == rc.RunChanges()
+
+
+def test_a_large_file_still_changed_is_named(tmp_path):
+    workspace = Workspace.at(tmp_path)
+    journal = _big_journal(workspace, b"A" * 50)
+    (tmp_path / "big.bin").write_bytes(b"C" * 50)
+
+    section = run_changes(journal, workspace).section
+    assert "# big.bin: it is larger than the 0 KiB AutoSE keeps for undo" in section
+
+
 def test_a_diff_over_the_size_limit_is_named_not_shown(tmp_path, monkeypatch):
     monkeypatch.setattr(rc, "MAX_CHARS", 50)
     workspace = Workspace.at(tmp_path)
@@ -77,6 +119,32 @@ def test_a_diff_over_the_size_limit_is_named_not_shown(tmp_path, monkeypatch):
     section = run_changes(journal, workspace).section
     assert "```diff" not in section
     assert "too large to show here, so read them yourself: big.py." in section
+
+
+@pytest.mark.parametrize("seed", range(30))
+def test_the_diff_never_goes_over_the_limit_and_names_the_rest(tmp_path, monkeypatch, seed):
+    """#40: the joining newlines count, so the fenced diff stays within MAX_CHARS, and every
+    changed file is either shown or named. Half the cases set the limit to the exact total of
+    the first few blocks, where the newlines between them used to slip over."""
+    import random
+
+    rng = random.Random(seed)
+    workspace = Workspace.at(tmp_path)
+    journal = ChangeJournal(workspace)
+    names = [f"f{i}.txt" for i in range(rng.randint(1, 8))]
+    for name in names:
+        content = b"x" * rng.choice([1, 50, 2999, 3000, 3001, 5959, 6000, 11990]) + b"\n"
+        (tmp_path / name).write_bytes(content)
+        journal.record(name, before=None, after=content)
+    if seed % 2:
+        blocks = [len(change.diff()) for change in journal.changes]
+        monkeypatch.setattr(rc, "MAX_CHARS", sum(blocks[: rng.randint(1, len(blocks))]))
+    section = run_changes(journal, workspace).section
+    body = section.split("```diff\n", 1)[1].rsplit("\n```", 1)[0] if "```diff" in section else ""
+    assert len(body) <= rc.MAX_CHARS
+    named = section.rsplit("read them yourself: ", 1)[1] if "read them yourself" in section else ""
+    for name in names:
+        assert (f"+++ b/{name}" in body) != (name in named.split(", ") or name + "." in named)
 
 
 # -- what Validate is sent ----------------------------------------------------------

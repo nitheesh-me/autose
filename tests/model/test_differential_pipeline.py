@@ -3,11 +3,12 @@
 Pure functions are compared on generated inputs. Structural facts the theorems rest on are
 recomputed from `src/` and compared with the fact table the model holds (`pipeline_facts`).
 
-Not differentially tested, and why: `Runner.runStage`, `Runner.reviewPlan` and `Runner.runR`
-model `StagedWorkflow._run_stage`, `_review_plan` and `stream`, whose inputs are a model's
-replies and a reviewer's answers. Driving them needs a scripted model per case; the #37 case
-they carry is run end to end in `test_findings_pipeline.py`, and the other paths are the
-`tests/test_staged_workflow.py` DR-045 tests.
+Not differentially tested, and why: `Runner.runStageFrom`, `Runner.reviewPlan` and
+`Runner.runR` model `StagedWorkflow._run_stage`, `_review_plan` and `stream`, whose inputs are a
+model's replies and a reviewer's answers. Driving them needs a scripted model per case; the #37
+case they carry is run end to end in `test_findings_pipeline.py`, the #130 cases (the same
+failure five times, a changing one, a configured cap) in `tests/test_limits.py`, and the other
+paths are the `tests/test_staged_workflow.py` DR-045 tests.
 """
 
 from __future__ import annotations
@@ -21,11 +22,11 @@ from pathlib import Path
 import pytest
 
 hypothesis = pytest.importorskip("hypothesis")
-from hypothesis import given, settings  # noqa: E402
+from hypothesis import example, given, settings  # noqa: E402
 from hypothesis import strategies as st  # noqa: E402
 
 from logic.classifier import TaskClassifier  # noqa: E402
-from logic.common.changes import ChangeJournal  # noqa: E402
+from logic.common.changes import ABSENT, ChangeJournal, fingerprint  # noqa: E402
 from logic.common.memory import RequestMemory  # noqa: E402
 from logic.common.workspace import Workspace  # noqa: E402
 from logic.limits import count_limit, duration_limit, is_unlimited  # noqa: E402
@@ -47,7 +48,11 @@ from logic.workflows.named_files import (  # noqa: E402
     path_tokens,
 )
 from logic.workflows.run_changes import _as_on_disk, run_changes  # noqa: E402
-from logic.workflows.staged import _FINISHED  # noqa: E402
+from logic.workflows.staged import (  # noqa: E402
+    _FINISHED,
+    _failure_reason,
+    _retry_pause,
+)
 
 from .conftest import mirrors  # noqa: E402
 
@@ -234,6 +239,37 @@ def test_path_tokens(model, text):
     assert model("pipeline_path_tokens", text=text) == path_tokens(text)
 
 
+# -- what counts as the same failure, and the pause before a retry (#130) ----------
+
+COMPLAINTS = st.one_of(
+    st.sampled_from([
+        "Missing the '## REQUIREMENTS STATUS' section. End the response with exactly one such "
+        "section, one line per requirement.",
+        "  missing  THE '##  Requirements Status'\tSECTION.\n", "Missing the '' section.",
+        "Missing the '## X' sections", "Missing the '## X' section_2", "Missing the '## X' section",
+        "missing the 'a' section-", "Missing the 'a'b' section.", "Malformed ledger line: '- R1 a'.",
+        "Duplicate requirement ID: R1", "The requirements ledger is empty. List at least one.",
+        "", " \x0b\x0c\x1c\x1f ", "the 'r1' artifact is 41233 characters",
+    ]),
+    st.text(alphabet=st.sampled_from(list("Missing the'#RQUIEMNTS sectoa_-.:1\t\n\r\x0b\x1d")),
+            max_size=40),
+)
+
+
+@mirrors("logic.workflows.staged._failure_reason")
+@SETTINGS
+@given(complaint=COMPLAINTS)
+def test_failure_reason(model, complaint):
+    assert model("pipeline_failure_reason", complaint=complaint) == _failure_reason(complaint)
+
+
+@mirrors("logic.workflows.staged._retry_pause")
+@SETTINGS
+@given(attempt=st.integers(min_value=1, max_value=50))
+def test_retry_pause(model, attempt):
+    assert model("pipeline_retry_pause", attempt=attempt) == _retry_pause(attempt)
+
+
 FILES = {"calc.py": 10, "src/app/main.ts": 5000, "a.py.bak": 7000, "util.py": 3000, "v1.2.3": 11000,
          "scripts/deploy": 100, "Makefile": 50, ".gitignore": 20, "bin/run": 30, "and": 5,
          ".env": 5, "config/.env": 5}
@@ -278,19 +314,29 @@ SIZES = st.sampled_from([0, 1, 3, 4000, 6000, 9000])
 
 
 @mirrors("logic.workflows.run_changes.run_changes")
+@mirrors("logic.workflows.run_changes._differs")
+@mirrors("logic.common.changes.file_fingerprint")
 @settings(max_examples=60, deadline=None)
+# #39: a file past the snapshot cap that a command put back.
+@example(changes=[(4000, 6000, "restored", False)])
 @given(changes=st.lists(st.tuples(SIZES, SIZES, st.sampled_from(["same", "changed", "deleted",
-                                                                  "restored"])), max_size=4))
+                                                                  "restored"]), st.booleans()),
+                        max_size=4))
 def test_run_changes(model, tmp_path_factory, changes):
     root = tmp_path_factory.mktemp("diff")
     ws = Workspace.at(root)
     journal = ChangeJournal(ws)
     contents = {}
-    for i, (before, after, then) in enumerate(changes):
+    for i, (before, after, then, held) in enumerate(changes):
         name = f"f{i}.txt"
         b = b"b" * before + b"\n" if before else None
         a = b"a" * after + b"\n"
-        journal.record(name, before=b, after=a)
+        if held:
+            journal.record(name, before=b, after=a)
+        else:
+            # Past the snapshot cap: no content held, the fingerprints kept.
+            journal.record(name, before=None, after=None, restorable=False,
+                           before_print=fingerprint(b), after_print=fingerprint(a))
         disk = {"same": a, "changed": b"c\n", "deleted": None, "restored": b}[then]
         if disk is None:
             (root / name).unlink(missing_ok=True)
@@ -303,12 +349,21 @@ def test_run_changes(model, tmp_path_factory, changes):
     def num(content):
         return None if content is None else ids.setdefault(content, len(ids))
 
+    def print_num(value: str):
+        if value == "":
+            return None
+        if value == ABSENT:
+            return "absent"
+        return next(num(c) for c in (b, a, disk) if c is not None and fingerprint(c) == value)
+
     payload = []
     for change in held:
         b, a, disk = contents[change.path]
         payload.append({
             "path": change.path, "before": num(change.before), "after": num(change.after),
             "restorable": change.restorable,
+            "before_print": print_num(change.before_print),
+            "after_print": print_num(change.after_print),
             "diff_len": len(_as_on_disk(change, ws).diff()),
             "disk": {"kind": "missing"} if disk is None else {"kind": "file", "content": num(disk)},
         })

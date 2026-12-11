@@ -7,6 +7,19 @@ output shown is what it printed.
 
 ## Session-1: a file over the snapshot cap, edited away and back, still leaves a change
 
+**Fixed by nitheesh-me/autose#50.** A change that is not restorable now keeps the size and
+SHA-256 of each side (`FileChange.before_print`, `after_print`; `fingerprint`), taken by
+`_snapshot` even for a file past the snapshot cap (`file_fingerprint`, read in pieces).
+`record` compares fingerprints, not held bytes, for "no net change": a write that changes
+nothing, or one that puts the file back where it started, leaves no change whether or not any
+snapshot was held. The same fingerprint replaces the journal's private `_past_cap_origin`
+digest for files past the file cap. `FileChange.kind` reads a side's fingerprint when its
+content is not held, so an edit past the cap is "modified" (#101). Lean proves DR-024.c5 for any
+run of writes to one file and any snapshot cap
+(`AutoSE.Session.Journal.back_to_start_leaves_nothing_past_the_cap`); the old witness is kept,
+untagged, as `oversize_round_trip_leaves_change_before` over `recordBefore`, and
+`oversize_round_trip_now` shows the same input now. The record below is as found.
+
 - Claim: DR-024.c5, "A file edited back to exactly where it started leaves no change at all."
 - Code: `src/logic/common/changes.py:280` (the "no change" check is skipped when a snapshot was
   not held) and `:297-309` (coalescing likewise).
@@ -37,10 +50,10 @@ output shown is what it printed.
 restorable with its reason ("it came after the 500 files AutoSE keeps for undo in one turn"),
 so it shows in the summary as `unrecorded`, in `/diff` and on the dashboard, and undo skips it
 and is not complete. A later write leaves it so, unless it puts the file back to what it said
-before the turn (the journal keeps a SHA-256 digest of that, not the bytes), which leaves no
-change, as within the cap. `overflowed` counts the files held past the cap. Lean proves DR-024.c12 for any
-journal with no stale origin for the path, which holds of every journal `record` builds by
-inspection (`AutoSE.Session.Journal.past_file_cap_reported_not_restorable`). Only changes within the cap
+before the turn (the change keeps the size and SHA-256 of each side, not the bytes; since #50
+this is the change's own fingerprint, not a digest the journal keeps aside), which leaves no
+change, as within the cap. `overflowed` counts the files held past the cap. Lean proves
+DR-024.c12 (`AutoSE.Session.Journal.past_file_cap_reported_not_restorable`). Only changes within the cap
 count against it; those past it do not take a place. The record below is
 as found.
 
@@ -69,6 +82,14 @@ as found.
 
 ## Session-3: session ids are not chronological across the end of daylight saving
 
+**Fixed by nitheesh-me/autose#52.** `new_session_id` stamps with `time.gmtime()` (UTC), which
+never runs backwards; the format is unchanged, and ids already stored keep the local stamp they
+were given. Lean proves DR-026.c4 (`AutoSE.Session.Store.utc_ids_chronological`): on one date a
+later second gives a later id whatever the random suffixes, a later date gives a later id
+whatever the times, and the two instants below now sort in the order they happened. The old
+witness is kept, untagged, as `local_time_ids_not_chronological_before`. The record below is
+as found.
+
 - Claim: DR-026.c4, "Ids are `YYYYMMDD-HHMMSS-<random>`: time-ordered so a directory listing
   is chronological".
 - Code: `src/logic/persistence.py:104` stamps with `time.localtime()`.
@@ -86,6 +107,15 @@ as found.
 - Fix: stamp with `time.gmtime()` (UTC); the format is unchanged.
 
 ## Session-4: a record with an unknown version is parsed unless the version is an int above 1
+
+**Fixed by nitheesh-me/autose#53.** `from_dict` parses a record only when `version` is the
+integer 1 (`_is_format`; `true` is not an integer here, nor is `1.0`). Anything else, a missing
+key included, is refused with an explanation (`_version_refusal`): "a newer AutoSE" for an
+integer above 1, as before, and otherwise "a format version this build does not understand".
+Every AutoSE has written `"version": 1` since the session file was introduced, so no file an
+AutoSE wrote is refused. Lean proves DR-026.c7 for every value
+(`AutoSE.Session.Store.only_format_one_parsed`); the old witness is kept, untagged, as
+`odd_versions_parsed_optimistically_before` over `refusalBefore`. The record below is as found.
 
 - Claim: DR-026.c7, "A record naming a version this build does not understand is **refused
   with an explanation** rather than parsed optimistically".
@@ -166,6 +196,12 @@ history (`AutoSE.Session.Store.stored_content_capped`) and DR-026.c16
 
 ## Session-7: a run that changed only test files is never offered "Explain what you changed"
 
+**Fixed by nitheesh-me/autose#56.** `_after_changes` explains the main source file, or, when no
+source file is still changed, the first test file. "Add tests" and "Run the tests" are
+unchanged. A run that changed only decision records still gets no explanation, as before. Lean
+proves DR-063.c4 (`explain_whatever_the_ending`); the witness below is kept untagged as
+`tests_only_run_gets_no_explain_before` over `afterChangesBefore`. The record below is as found.
+
 - Claim: DR-063.c4, "Files still changed …: … 'Explain what you changed in <file>' whatever
   the ending."
 - Code: `src/logic/followups.py:208-209`: `main` is picked from the non-test files only, and
@@ -181,7 +217,9 @@ history (`AutoSE.Session.Store.stored_content_capped`) and DR-026.c16
 - Security: no.
 - Fix: fall back to the first test file for the explanation when there is no source file.
 
-## Session-8: a completed run no longer suggests a requirement nothing verified (DR-083 vs DR-063), #66
+## Session-8: a completed run no longer suggests a requirement nothing verified (DR-083 vs DR-063), #66 (fixed)
+
+- **Fixed** (2026-12-12, #66): DR-063 amended per Discussion #148, so the record now says what the code does. DR-063.c3 is restated and proved by `AutoSE.Session.FollowUps.unchecked_run_suggests_unfinished`; the old witness is kept untagged as `implemented_never_verified_not_suggested_before`, and the repro is an ordinary test.
 
 - Claim: DR-063.c3, "in a run that completed, requirements it never verified (DR-038):
   'Finish R3: <requirement>', at most two of them."
@@ -197,6 +235,34 @@ history (`AutoSE.Session.Store.stored_content_capped`) and DR-026.c16
 - Severity: low. A missing suggestion; nothing is wrong on disk.
 - Security: no.
 - Fix: amend DR-063 (or DR-083) to say what the follow-up does when no check ran.
+
+## Session-9: a change whose content a cap dropped reads as created (fixed, #101)
+
+**Fixed by nitheesh-me/autose#101.** `_bound_changes` now drops a change's content with
+`FileChange.without_content`, which keeps the size and SHA-256 of each side
+(`before_print`, `after_print`), and `FileChange.kind` reads a side's fingerprint when its
+content is not held. The session file stores both fingerprints; a session file written before
+them has neither, and its changes keep the kind their halves give, as before (the format stays
+1: the keys are optional on read). The live journal keeps them for a file past the 2 MiB
+snapshot cap or the 500-file cap (#50), so `/changes` and the terminal summary, the dashboard's Changes tab
+and Steps inspector, and `autose --json` all read the right kind. Lean proves DR-026.c17 for
+any list of changes (`AutoSE.Session.Store.dropped_content_keeps_kind`, via `trimChange_kind`);
+the old witness is kept, untagged, as `dropped_content_reads_as_created_before` (reading the kind
+from the halves alone, `SChange.kindBefore`). Proving `trimChange_kind` showed that a side's
+content must decide its fingerprint when it is held (`_side_print`), or a change holding content
+and a contradicting fingerprint would change kind when its content is dropped.
+
+- Claim: DR-026.c17, "A change past a cap keeps its path and its place in the history and loses
+  its content, marked unrestorable with the reason — so a resumed session says "this file
+  changed, and I can no longer put it back" rather than either lying about it".
+- Code: `src/logic/persistence.py:643-670` (`_bound_changes` set both halves to `None`) and
+  `src/logic/common/changes.py:107-113` (`kind` read the kind from which halves are there).
+- Trigger: an edited or deleted file over 256 KiB (or past the 8 MiB session budget), then a
+  resume; or, live, a file over 2 MiB.
+- Repro: see the issue; `bundle.js modified -> created`, `old.js deleted -> created`.
+- Lean: `AutoSE.Session.Store.dropped_content_reads_as_created` (now `…_before`).
+- Severity: low. The path, the flag and the reason were right; only the kind was wrong.
+- Security: no.
 
 ## Session-10: a change undo cannot restore blocks `/undo` of every earlier run (fixed, #102)
 
@@ -256,3 +322,25 @@ None.
   flag, reason, cap, dict order, and since #14 the `edited_outside` mark). A second, partial
   mirror in `Tools.lean` was removed with the #14 fix, together with its differential test.
 - `AutoSE.Outcome.listAll` is unchanged; the Session model does not depend on it.
+
+## Session-11: a copy of a session file lists as a second session with the same id
+
+**Fixed by nitheesh-me/autose#89.** Found by the review of #88, not by the model.
+
+- Claim: DR-026.c13, "`autose --resume <id>` takes an id or an unambiguous prefix of one", and
+  DR-026's "`FileSessionStore` writes `<id>.json`. One file per session rather than one index".
+- Code (before): `FileSessionStore.list` read every `*.json` and took each record's id from
+  inside the file; `load` and `delete` go by the file name `<id>.json`. A copy saved under
+  another name (a backup, `… (copy).json`, a sync conflict copy) listed as a second session
+  with the same id, which neither `--resume` nor the dashboard could pick, and which answered to
+  the id once the original was deleted.
+- Fix: `_read` skips, with a note in `problems`, a file whose name is not the one its record's
+  id names (`_path(record.id)`). Every file AutoSE saves is named that way, so nothing it wrote
+  is skipped.
+- Lean: `AutoSE.Session.Store.each_listed_session_resumable` proves that, with file names
+  unique (as a directory has them), the ids `list` gives are unique even as file names (the
+  premise `resolve_id_or_prefix` takes), and `load` by each one reads that session. The copy is
+  kept, untagged, as `copy_listed_twice_before` over `listedBefore`. Differential test:
+  `test_differential_session.test_list` (`list`, `_read`, `load`).
+- Severity: low. It takes a copied file, and nothing is lost: the copy is named in the note.
+- Security: no.

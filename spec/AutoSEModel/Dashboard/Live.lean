@@ -63,6 +63,18 @@ structure LiveSt where
   thinking : List Char := []
   deriving DecidableEq, Repr
 
+/-- The timeline's tail with its oldest entry that is not `workflow_started` dropped, or its
+oldest entry when every one is: `next((i for i in range(1, …) if … != "workflow_started"), 1)`. -/
+def dropOther : List Kind → List Kind
+  | [] => []
+  | k :: ks =>
+    if k == .workflowStarted && ks.any (· != .workflowStarted) then k :: dropOther ks else ks
+
+/-- A full timeline loses one entry: never the head, and never `workflow_started` (#32). -/
+def trim : List Kind → List Kind
+  | [] => []
+  | h :: t => h :: dropOther t
+
 /-- `_Live.record(payload)` (the strip bookkeeping left out). -/
 @[py_mirror "gui.bridge._Live.record"]
 def record (st : LiveSt) (k : Kind) (msg : List Char) : LiveSt :=
@@ -74,7 +86,7 @@ def record (st : LiveSt) (k : Kind) (msg : List Char) : LiveSt :=
   if streamed k then st
   else
     let st := if k == .stageStarted then { st with narration := [] } else st
-    let tl := if st.timeline.length ≥ timelineLimit then st.timeline.eraseIdx 1 else st.timeline
+    let tl := if st.timeline.length ≥ timelineLimit then trim st.timeline else st.timeline
     { st with timeline := tl ++ [k] }
 
 @[py_mirror "gui.bridge._Live.reset_turn"]
@@ -86,14 +98,179 @@ def recordAll (st : LiveSt) (ks : List Kind) : LiveSt := ks.foldl (fun s k => re
 def classifiedTurn (steps : Nat) : List Kind :=
   [.other 0, .other 1, .workflowStarted] ++ List.replicate steps (.other 2)
 
-/-- DR-033: "When full, the oldest entry after the first is dropped, so `workflow_started`
-survives." It survives only if it was first. With the tier classified automatically (the
-dashboard's default), `classification_started` and `classification_finished` are recorded before
-it, so the second entry dropped is `workflow_started` itself. -/
-@[dr_refutes "DR-033.c1" 32]
-theorem workflow_started_dropped :
-    Kind.workflowStarted ∈ (recordAll {} (classifiedTurn 398)).timeline ∧
-    Kind.workflowStarted ∉ (recordAll {} (classifiedTurn 399)).timeline := by decide +kernel
+/-- Before #32, `_Live.record` deleted `self.timeline[1]` when the timeline was full. -/
+def recordBefore (st : LiveSt) (k : Kind) (msg : List Char) : LiveSt :=
+  let st := match k with
+    | .stageOutputDelta => { st with narration := tail streamTail (st.narration ++ msg) }
+    | .reasoningDelta => { st with thinking := tail streamTail (st.thinking ++ msg) }
+    | .reasoning => { st with thinking := tail streamTail (st.thinking ++ msg ++ ['\n']) }
+    | _ => st
+  if streamed k then st
+  else
+    let st := if k == .stageStarted then { st with narration := [] } else st
+    let tl := if st.timeline.length ≥ timelineLimit then st.timeline.eraseIdx 1 else st.timeline
+    { st with timeline := tl ++ [k] }
+
+/-- The #32 witness, before the fix, untagged: `workflow_started` survived only if it was first.
+With the tier classified automatically (the dashboard's default), `classification_started` and
+`classification_finished` are recorded before it, so the second entry dropped was
+`workflow_started` itself. -/
+theorem workflow_started_dropped_before :
+    let all := fun (ks : List Kind) => ks.foldl (fun s k => recordBefore s k []) ({} : LiveSt)
+    Kind.workflowStarted ∈ (all (classifiedTurn 398)).timeline ∧
+    Kind.workflowStarted ∉ (all (classifiedTurn 399)).timeline := by decide +kernel
+
+theorem dropOther_length : ∀ l : List Kind, (dropOther l).length = l.length - 1
+  | [] => rfl
+  | k :: ks => by
+    unfold dropOther
+    split
+    · rw [List.length_cons, dropOther_length ks, List.length_cons]
+      rename_i h
+      simp only [Bool.and_eq_true, List.any_eq_true] at h
+      obtain ⟨_, x, hx, _⟩ := h
+      have := List.length_pos_of_mem hx
+      omega
+    · simp
+
+theorem mem_dropOther (l : List Kind) (h : Kind.workflowStarted ∈ l) (h2 : 2 ≤ l.length) :
+    Kind.workflowStarted ∈ dropOther l := by
+  match l, h, h2 with
+  | k :: ks, h, h2 =>
+    unfold dropOther
+    split
+    · rename_i hc
+      simp only [Bool.and_eq_true, beq_iff_eq] at hc
+      rw [hc.1]; exact List.mem_cons_self
+    · rename_i hc
+      rcases List.mem_cons.mp h with hk | hks
+      · subst hk
+        simp only [beq_self_eq_true, Bool.true_and, List.any_eq_true, bne_iff_ne, ne_eq,
+          not_exists, not_and, Decidable.not_not] at hc
+        match ks, h2 with
+        | x :: _, _ => rw [← hc x List.mem_cons_self]; exact List.mem_cons_self
+      · exact hks
+
+theorem trim_length (l : List Kind) (h2 : 2 ≤ l.length) : (trim l).length = l.length - 1 := by
+  match l, h2 with
+  | h :: t, h2 => simp only [trim, List.length_cons, dropOther_length]; simp at h2; omega
+
+theorem mem_trim (l : List Kind) (h : Kind.workflowStarted ∈ l) (h3 : 3 ≤ l.length) :
+    Kind.workflowStarted ∈ trim l := by
+  match l, h, h3 with
+  | x :: t, h, h3 =>
+    rcases List.mem_cons.mp h with hx | ht
+    · rw [← hx]; exact List.mem_cons_self
+    · exact List.mem_cons_of_mem _ (mem_dropOther t ht (by simp at h3; omega))
+
+theorem mem_of_mem_dropOther : ∀ (l : List Kind) (x : Kind), x ∈ dropOther l → x ∈ l
+  | [], _, h => h
+  | k :: ks, x, h => by
+    unfold dropOther at h
+    split at h
+    · rcases List.mem_cons.mp h with hx | hx
+      · rw [hx]; exact List.mem_cons_self
+      · exact List.mem_cons_of_mem _ (mem_of_mem_dropOther ks x hx)
+    · exact List.mem_cons_of_mem _ h
+
+theorem mem_of_mem_trim (l : List Kind) (x : Kind) (h : x ∈ trim l) : x ∈ l := by
+  cases l with
+  | nil => exact h
+  | cons y t =>
+    rcases List.mem_cons.mp h with hx | hx
+    · rw [hx]; exact List.mem_cons_self
+    · exact List.mem_cons_of_mem _ (mem_of_mem_dropOther t x hx)
+
+theorem record_timeline (st : LiveSt) (k : Kind) (msg : List Char) :
+    (record st k msg).timeline = if streamed k then st.timeline else
+      (if st.timeline.length ≥ timelineLimit then trim st.timeline else st.timeline) ++ [k] := by
+  cases k <;> simp [record, streamed] <;> (try split) <;> simp
+
+/-- What `record` keeps true of a timeline: at most 400 entries, no delta, and
+`workflow_started` once recorded. -/
+theorem recordAll_invariant (ks : List Kind) : ∀ st : LiveSt,
+    st.timeline.length ≤ timelineLimit → (∀ x ∈ st.timeline, streamed x = false) →
+    (recordAll st ks).timeline.length ≤ timelineLimit ∧
+      (∀ x ∈ (recordAll st ks).timeline, streamed x = false) ∧
+      (Kind.workflowStarted ∈ st.timeline ∨ Kind.workflowStarted ∈ ks →
+        Kind.workflowStarted ∈ (recordAll st ks).timeline) := by
+  induction ks with
+  | nil => intro st hl hs; simp only [recordAll, List.foldl_nil, List.not_mem_nil, or_false]; exact ⟨hl, hs, id⟩
+  | cons k ks ih =>
+    intro st hl hs
+    have step : recordAll st (k :: ks) = recordAll (record st k []) ks := rfl
+    rw [step]
+    have ht := record_timeline st k []
+    have hl' : (record st k []).timeline.length ≤ timelineLimit := by
+      rw [ht]; split
+      · exact hl
+      · rw [List.length_append]; split
+        · rename_i hfull
+          rw [trim_length _ (by unfold timelineLimit at hfull; omega)]
+          simp only [List.length_singleton]; unfold timelineLimit at *; omega
+        · rename_i hn; simp only [List.length_singleton]; unfold timelineLimit at *; omega
+    have hs' : ∀ x ∈ (record st k []).timeline, streamed x = false := by
+      rw [ht]; intro x hx; split at hx
+      · exact hs x hx
+      · rename_i hk
+        rcases List.mem_append.mp hx with hx | hx
+        · split at hx
+          · exact hs x (mem_of_mem_trim _ x hx)
+          · exact hs x hx
+        · simp at hx; rw [hx]; simpa using hk
+    obtain ⟨h1, h2, h3⟩ := ih (record st k []) hl' hs'
+    refine ⟨h1, h2, fun hw => h3 ?_⟩
+    rcases hw with hw | hw
+    · left; rw [ht]; split
+      · exact hw
+      · apply List.mem_append_left; split
+        · exact mem_trim _ hw (by unfold timelineLimit at *; omega)
+        · exact hw
+    · rcases List.mem_cons.mp hw with hk | hk
+      · left; rw [ht, ← hk]; simp [streamed]
+      · right; exact hk
+
+/-- From an empty timeline: at most 400 entries, no delta, and `workflow_started` once recorded. -/
+theorem timeline_bounded_keeps_workflow_started (ks : List Kind) :
+    (recordAll {} ks).timeline.length ≤ timelineLimit ∧
+      (∀ x ∈ (recordAll {} ks).timeline, streamed x = false) ∧
+      (Kind.workflowStarted ∈ ks → Kind.workflowStarted ∈ (recordAll {} ks).timeline) := by
+  obtain ⟨h1, h2, h3⟩ := recordAll_invariant ks {} (by simp [timelineLimit]) (by simp)
+  exact ⟨h1, h2, fun h => h3 (Or.inr h)⟩
+
+theorem dropOther_skips (pre post : List Kind) (x : Kind) (hpre : ∀ y ∈ pre, y = .workflowStarted)
+    (hx : x ≠ .workflowStarted) : dropOther (pre ++ x :: post) = pre ++ post := by
+  induction pre with
+  | nil =>
+    simp only [List.nil_append, dropOther]
+    have : (x == Kind.workflowStarted) = false := by simpa using hx
+    simp [this]
+  | cons y pre ih =>
+    have hy := hpre y List.mem_cons_self
+    subst hy
+    have hany : (pre ++ x :: post).any (· != Kind.workflowStarted) = true := by
+      simp only [List.any_eq_true, bne_iff_ne, ne_eq]
+      exact ⟨x, by simp, hx⟩
+    simp only [List.cons_append, dropOther, beq_self_eq_true, hany, Bool.and_self, ite_true]
+    rw [ih (fun z hz => hpre z (List.mem_cons_of_mem _ hz))]
+
+/-- DR-033, amended for #32: a full timeline drops its oldest entry that is neither the first
+nor `workflow_started` — the first entry and any `workflow_started` before that entry stay, in
+order, and the new event goes on the end. -/
+@[dr_claim "DR-033.c8"]
+theorem full_timeline_drops_oldest_other (st : LiveSt) (k : Kind) (h x : Kind)
+    (pre post : List Kind) (hfull : timelineLimit ≤ st.timeline.length)
+    (htl : st.timeline = h :: pre ++ x :: post) (hpre : ∀ y ∈ pre, y = .workflowStarted)
+    (hx : x ≠ .workflowStarted) (hk : streamed k = false) :
+    (record st k []).timeline = h :: pre ++ post ++ [k] := by
+  simp only [record_timeline, hk, Bool.false_eq_true, ↓reduceIte, ge_iff_le, hfull]
+  rw [htl]
+  simp only [List.cons_append, trim, dropOther_skips pre post x hpre hx]
+
+/-- The #32 witness's input, after the fix: `workflow_started` is still there at event 402. -/
+theorem workflow_started_kept_after :
+    Kind.workflowStarted ∈ (recordAll {} (classifiedTurn 399)).timeline :=
+  (timeline_bounded_keeps_workflow_started _).2.2 (by unfold classifiedTurn; exact List.mem_append_left _ (by decide))
 
 theorem tail_length (n : Nat) (xs : List Char) : (tail n xs).length ≤ n := by
   simp [tail]; omega
@@ -162,5 +339,37 @@ theorem each_event_once (es : List Kind) (k : Nat)
     (h : (es.filter (fun e => !streamed e)).length ≤ timelineLimit) :
     drawn es k = es.filter (fun e => !streamed e) := by
   simp only [drawn, snapshot_consistent es k h, ← List.filter_append, List.take_append_drop]
+
+/-- DR-033: the timeline keeps "every event except the two streaming deltas …, up to 400
+entries. When full, the oldest entry after the first is dropped, so `workflow_started` survives."
+Every other event is recorded, as the newest entry; until the timeline is full it holds exactly
+the turn's events minus the deltas; it never holds more than 400 entries or a delta; and
+`workflow_started`, once recorded, is never the entry dropped, wherever it came in the turn —
+with automatic classification it is not the first (#32). -/
+@[dr_claim "DR-033.c1"]
+theorem workflow_started_survives (ks : List Kind) :
+    (∀ (st : LiveSt) (k : Kind), streamed k = false → (record st k []).timeline.getLast? = some k) ∧
+      ((ks.filter (fun e => !streamed e)).length ≤ timelineLimit →
+        (recordAll {} ks).timeline = ks.filter (fun e => !streamed e)) ∧
+      (recordAll {} ks).timeline.length ≤ timelineLimit ∧
+      (∀ x ∈ (recordAll {} ks).timeline, streamed x = false) ∧
+      (Kind.workflowStarted ∈ ks → Kind.workflowStarted ∈ (recordAll {} ks).timeline) := by
+  refine ⟨fun st k hk => ?_, fun h => ?_, timeline_bounded_keeps_workflow_started ks⟩
+  · rw [record_timeline, hk]; simp
+  · simpa using recordAll_small ks {} (by simpa using h)
+
+/-- A turn with the tier chosen: `workflow_started` first, Plan's start and finish, then Execute's
+start and `n` more events in Execute (tool calls, usage). -/
+def longStage (n : Nat) : List Kind :=
+  [.workflowStarted, .stageStarted, .other 5, .stageStarted] ++ List.replicate n (.other 2)
+
+/-- DR-033: "A reload, a second tab, or switching to a session mid-run shows the stages". The page
+marks a stage from its `stage_started` entry, but a full timeline keeps only the first entry and
+`workflow_started`: once Execute has recorded 399 more events, neither stage's `stage_started` is
+left, and a page that opens then draws every station as "next". -/
+@[dr_refutes "DR-033.c9" 181]
+theorem running_stage_dropped :
+    Kind.stageStarted ∈ (recordAll {} (longStage 398)).timeline ∧
+    Kind.stageStarted ∉ (recordAll {} (longStage 399)).timeline := by decide +kernel
 
 end AutoSE.Dashboard.Live

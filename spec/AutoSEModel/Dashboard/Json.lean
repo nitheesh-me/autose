@@ -48,6 +48,7 @@ def facts : Json :=
     ("headless_from_setup_keywords", t Facts.headlessFromSetupKeywords),
     ("headless_writer_catches", t Facts.headlessWriterCatches),
     ("bus_publish_callers", t Facts.busPublishCallers),
+    ("idle_guarded", t Desk.idleGuarded),
     ("published_frame_keys", t Facts.publishedFrameKeys),
     ("rail_payload_keys", t Facts.railPayloadKeys),
     ("current_keys", t Facts.currentKeys),
@@ -128,6 +129,15 @@ def evalFn (fn : String) (j : Json) : Except String Json := do
     let st := evs.foldl (fun s e => Live.record s (kindOf e[0]!) e[1]!.toList) ({} : Live.LiveSt)
     return Json.mkObj [("timeline", toJson (st.timeline.map (kindName names))),
       ("narration", chars st.narration), ("thinking", chars st.thinking)]
+  | "dashboard_unreadable_saves" =>
+    -- Before save `i`, the file holds content `i`: unreadable or not.
+    let bad ← j.getObjValAs? (Array Bool) "unreadable"
+    let (s, _) := bad.foldl (fun (acc : Automation.Store × Nat) b =>
+        let (s, i) := acc
+        let c := if b then Automation.Content.unreadable i else .good i
+        (Automation.save (Automation.load { s with file := some c }) (bad.size + i), i + 1))
+      (({ file := none } : Automation.Store), 0)
+    return toJson (s.kept.map fun | .unreadable n => n | .good n => n)
   | "dashboard_replay" =>
     let n ← nat j "count"
     return toJson (Live.replay (List.range' 1 n) (← nat j "since"))

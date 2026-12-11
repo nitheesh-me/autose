@@ -230,7 +230,7 @@ def test_an_unexpected_error_in_the_turn_still_ends_the_stream(endpoint, tmp_pat
     terminal `error` line, then raised again so its traceback is not lost."""
     from logic.session import Session
 
-    def broken(self, prompt, *, tier=None):
+    def broken(self, prompt, *, tier=None, **_):
         raise RuntimeError("the disk went away")
 
     monkeypatch.setattr(Session, "run", broken)
@@ -311,7 +311,7 @@ def test_close_failing_after_a_failed_turn_keeps_the_turn_s_error(endpoint, tmp_
     wrong; the later one is still raised so its traceback is not lost."""
     from logic.errors import InferenceTimeoutError
 
-    def unreachable(self, prompt, *, tier=None):
+    def unreachable(self, prompt, *, tier=None, **_):
         raise InferenceTimeoutError("could not reach the inference backend")
 
     def broken():
@@ -329,7 +329,7 @@ def test_an_exception_with_a_hostile_str_still_ends_the_stream(endpoint, tmp_pat
         def __str__(self):
             raise ValueError("no")
 
-    def broken(self, prompt, *, tier=None):
+    def broken(self, prompt, *, tier=None, **_):
         raise Hostile
 
     _, lines = _ending(tmp_path, monkeypatch, run=broken, raises=Hostile)
@@ -339,7 +339,7 @@ def test_an_exception_with_a_hostile_str_still_ends_the_stream(endpoint, tmp_pat
 def test_a_base_exception_in_the_turn_still_ends_the_stream(endpoint, tmp_path, monkeypatch):
     """DR-027, #34: not only `Exception`s: a GeneratorExit gets its line too."""
 
-    def broken(self, prompt, *, tier=None):
+    def broken(self, prompt, *, tier=None, **_):
         raise GeneratorExit
 
     _, lines = _ending(tmp_path, monkeypatch, run=broken, raises=GeneratorExit)
@@ -651,6 +651,29 @@ def test_a_stored_session_can_be_resumed_by_a_later_headless_run(endpoint, tmp_p
     assert resumed
 
 
+def test_ctrl_c_in_the_history_summary_reports_the_drop_and_saves(endpoint, tmp_path):
+    """#129: a second ctrl-c in the history summary request is a reported drop (before the
+    `interrupted` error line), and the turn it came after is saved, so a resume sees it."""
+    (tmp_path / ".autose").mkdir()
+    (tmp_path / ".autose" / "config.yaml").write_text(
+        "tuning:\n  session:\n    max_history_exchanges: 1\n", encoding="utf-8"
+    )
+    _, first = _run(endpoint, tmp_path, [answer("the first answer")], prompt="one")
+    identifier = _final(first)["session_id"]
+    code, second = _run(endpoint, tmp_path, [answer("the second answer"), KeyboardInterrupt()],
+                        prompt="two", resume=identifier)
+    assert code == EXIT_INCOMPLETE
+    assert _final(second)["kind"] == "interrupted"
+    dropped = [line for line in second
+               if line["type"] == "event" and line["event"] == "history_dropped"]
+    assert [line["data"]["error"] for line in dropped] == ["interrupted"]
+    _, third = _run(endpoint, tmp_path, [answer("the third answer"), answer("summary")],
+                    prompt="three", resume=identifier)
+    resumed = [line for line in third
+               if line["type"] == "event" and line["event"] == "session_resumed"]
+    assert [line["data"]["turns"] for line in resumed] == [2]  # "one" and "two"
+
+
 # -- robustness -------------------------------------------------------------------
 
 
@@ -727,3 +750,42 @@ def test_nothing_is_written_after_the_last_line():
     write({"type": "event", "event": "process_ended"})
 
     assert [json.loads(line)["type"] for line in stream.getvalue().splitlines()] == ["result"]
+
+
+def test_a_reply_stopped_for_repeating_itself_ends_with_words_for_the_person():
+    """#123: the `error` line after the fourth stopped reply says why for the person, not the
+    advice the model is given; a malformed call with no such words keeps the runtime's text."""
+    from logic.errors import MalformedToolCallError
+    from tui.headless import _failure
+
+    stopped = MalformedToolCallError(
+        "the reply was stopped because it kept repeating itself (x1 = check(1)). Keep "
+        "commands short: generate many cases with a loop instead of writing each one out",
+        reason="it kept repeating itself",
+    )
+    assert _failure(stopped) == ({
+        "type": "error", "error": "The model's reply was stopped: it kept repeating itself.",
+        "kind": "MalformedToolCallError",
+    }, None)
+    parse = MalformedToolCallError("XML syntax error on line 3")
+    assert _failure(parse)[0]["error"] == "XML syntax error on line 3"
+
+
+def test_a_sigint_as_the_headless_turn_starts_stops_it(endpoint, tmp_path, monkeypatch):
+    """#96: the headless runner clears the stop before installing its SIGINT handler and starts
+    the turn armed, so a SIGINT landing as the turn is asked for stops it (a `cancelled`
+    result) instead of being wiped by the turn's own clear."""
+    import signal
+
+    from logic.session import Session
+
+    run = Session.run
+
+    def pressed_first(self, prompt, **kwargs):
+        signal.raise_signal(signal.SIGINT)
+        return run(self, prompt, **kwargs)
+
+    monkeypatch.setattr(Session, "run", pressed_first)
+    code, lines = _run(endpoint, tmp_path, [answer("done")] * 2)
+    assert _final(lines)["stop_reason"] == "cancelled", lines
+    assert code == EXIT_INCOMPLETE

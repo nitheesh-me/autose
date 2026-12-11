@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import io
 import json
+import tempfile
 import threading
 
 import pytest
@@ -25,7 +26,7 @@ from gui.server import STATIC_ROOT, Dashboard, DashboardHandler  # noqa: E402
 from tests.test_gui import _MODEL, _config, _drain, _Gated, _run_palette  # noqa: E402
 
 #: Where each finding is reported (an issue, or a private security advisory).
-REPORTS = {2: 'nitheesh-me/autose#31', 3: 'nitheesh-me/autose#32', 5: 'nitheesh-me/autose#33', 6: 'nitheesh-me/autose#34', 7: 'nitheesh-me/autose#60', 8: 'nitheesh-me/autose#103', 9: 'nitheesh-me/autose#104', 10: 'nitheesh-me/autose#105', 11: 'nitheesh-me/autose#106', 12: 'nitheesh-me/autose#115'}
+REPORTS = {2: 'nitheesh-me/autose#31', 3: 'nitheesh-me/autose#32', 5: 'nitheesh-me/autose#33', 6: 'nitheesh-me/autose#34', 7: 'nitheesh-me/autose#60', 8: 'nitheesh-me/autose#103', 9: 'nitheesh-me/autose#104', 10: 'nitheesh-me/autose#105', 11: 'nitheesh-me/autose#106', 12: 'nitheesh-me/autose#115', 13: 'nitheesh-me/autose#131', 14: 'nitheesh-me/autose#157', 15: 'nitheesh-me/autose#158', 16: 'nitheesh-me/autose#172', 17: 'nitheesh-me/autose#181', 18: 'nitheesh-me/autose#182', 19: 'nitheesh-me/autose#183'}
 
 
 def finding(n: int):
@@ -82,9 +83,8 @@ def _authorized(headers: dict[str, str], query: dict[str, list[str]]) -> tuple[b
     return handler._authorized(query), sent
 
 
-@finding(2)
 def test_a_running_session_s_tier_cannot_be_changed(scripted, tmp_path):
-    """DR-031.c5 — `AutoSE.Dashboard.Desk.tier_changes_while_running`."""
+    """DR-031.c5, fixed by nitheesh-me/autose#31 — `AutoSE.Dashboard.Desk.busy_session_refuses_changes`."""
     gate = threading.Event()
     slow = _Gated([answer("done")], gate=gate)
     scripted["model"] = slow
@@ -99,9 +99,8 @@ def test_a_running_session_s_tier_cannot_be_changed(scripted, tmp_path):
         gate.set()
 
 
-@finding(3)
 def test_workflow_started_survives_a_full_timeline(scripted, tmp_path):
-    """DR-033.c1 — `AutoSE.Dashboard.Live.workflow_started_dropped`.
+    """DR-033.c1, fixed by nitheesh-me/autose#32 — `AutoSE.Dashboard.Live.workflow_started_survives`.
 
     The dashboard classifies the tier itself by default, so a turn's first events are
     `classification_started` and `classification_finished`, then `workflow_started`.
@@ -116,9 +115,8 @@ def test_workflow_started_survives_a_full_timeline(scripted, tmp_path):
     assert "workflow_started" in [entry["event"] for entry in live.timeline]
 
 
-@finding(5)
 def test_an_unreadable_automation_file_is_never_lost(tmp_path):
-    """DR-047.c15 — `AutoSE.Dashboard.Automation.second_unreadable_overwrites_first`."""
+    """DR-047.c15, fixed by nitheesh-me/autose#33 — `AutoSE.Dashboard.Automation.unreadable_never_lost`."""
     from logic.automation import AutomationStore
 
     path = tmp_path / ".autose" / "automation.json"
@@ -131,6 +129,14 @@ def test_an_unreadable_automation_file_is_never_lost(tmp_path):
     kept = sorted(p.read_text(encoding="utf-8") for p in path.parent.glob("automation.json*")
                   if p.name != "automation.json")
     assert "{ first broken copy" in kept
+    # A third is kept too, each under its own name; the first keeps the name DR-047 gives it.
+    path.write_text("{ third broken copy", encoding="utf-8")
+    store.add_schedule({"name": "c", "prompt": "p", "every": 5}, now=0.0)
+    kept = {p.name: p.read_text(encoding="utf-8") for p in path.parent.glob("automation.json.*")}
+    assert kept == {"automation.json.unreadable": "{ first broken copy",
+                    "automation.json.unreadable.2": "{ second broken copy",
+                    "automation.json.unreadable.3": "{ third broken copy"}
+    assert store.problems[-1].endswith("kept as " + str(path.parent / "automation.json.unreadable.3"))
 
 
 def test_a_sigterm_still_ends_the_stream_with_one_terminal_line(tmp_path, monkeypatch):
@@ -157,7 +163,7 @@ def test_a_sigterm_still_ends_the_stream_with_one_terminal_line(tmp_path, monkey
     monkeypatch.setenv("AUTOSE_MODEL", HEADLESS_MODEL.name)
     monkeypatch.setenv("AUTOSE_BASE_URL", "http://test/v1")
 
-    def terminated(self, prompt, *, tier=None):
+    def terminated(self, prompt, *, tier=None, **_):
         raise SystemExit(143)  # what `_exit_on_signal` raises for SIGTERM
 
     monkeypatch.setattr(Session, "run", terminated)
@@ -170,25 +176,24 @@ def test_a_sigterm_still_ends_the_stream_with_one_terminal_line(tmp_path, monkey
     ].count("error") == 1
 
 
-@finding(7)
-def test_the_executor_injects_the_process_manager(tmp_path):
-    """DR-062.c9 — `AutoSE.Dashboard.Facts.executor_injects_no_manager`."""
+def test_the_executor_does_not_inject_the_process_manager(tmp_path):
+    """DR-062.c9, fixed by nitheesh-me/autose#60 (DR amended) —
+    `AutoSE.Dashboard.Facts.binding_supplies_manager`."""
     from logic.common.execution import ToolExecutor
-    from logic.common.processes import ProcessManager
     from logic.common.tool import Tool
     from logic.common.workspace import Workspace
     from logic.inference.types import ToolCall
 
     seen: list[object] = []
 
-    def needs_manager(*, workspace, processes):
+    def takes_manager(*, workspace, processes=None):
         seen.append(processes)
         return "ok"
 
-    tool = Tool(name="needs_manager", description="", parameters={}, required=[], fn=needs_manager)
-    executor = ToolExecutor({"needs_manager": tool}, workspace=Workspace.at(tmp_path))
-    executor.execute(ToolCall(id="c1", name="needs_manager", arguments={}))
-    assert seen and isinstance(seen[0], ProcessManager)
+    tool = Tool(name="takes_manager", description="", parameters={}, required=[], fn=takes_manager)
+    executor = ToolExecutor({"takes_manager": tool}, workspace=Workspace.at(tmp_path))
+    executor.execute(ToolCall(id="c1", name="takes_manager", arguments={"processes": "mine"}))
+    assert seen == [None]
 
 
 # `routeFromRecord` from route.js, run in node: the route a finished run's card draws.
@@ -199,7 +204,8 @@ const [source, route, succeeded] = JSON.parse(fs.readFileSync(0, "utf8"));
 const context = { out: {}, humanize: (value) => String(value || "") };
 vm.createContext(context);
 vm.runInContext(source, context);
-context.out.ops = vm.runInContext("routeFromRecord", context)(route, succeeded).ops;
+context.out.ops = vm.runInContext("routeFromRecord", context)(route, succeeded).ops
+  .map((op) => ({ ...op, words: vm.runInContext("stationNote", context)(op) }));
 process.stdout.write(JSON.stringify(context.out));
 """
 
@@ -225,9 +231,10 @@ def _finished_route(route: list[dict], succeeded: bool) -> list[dict]:
     return json.loads(result.stdout)["ops"]
 
 
-@seen_in_the_dashboard(8)
 def test_a_run_stopped_after_a_loopback_is_marked_where_it_stopped():
-    """No DR sentence covers the route; the stop message and `followups._last_stage` name Plan.
+    """Fixed by nitheesh-me/autose#103 — no theorem (no DR sentence covers the route).
+
+    The stop message and `followups._last_stage` name Plan.
 
     The route a run stopped at the re-plan review stores (#37's path, with Validate put back,
     since no tier runs it after DR-083).
@@ -241,11 +248,20 @@ def test_a_run_stopped_after_a_loopback_is_marked_where_it_stopped():
     ]
     ops = _finished_route(route, succeeded=False)
     assert [op["name"] for op in ops if op["status"] == "halted"] == ["plan"]
+    # The station says which pass it stopped in; the stages it passed stay done.
+    assert [(op["name"], op["words"]) for op in ops] == [
+        ("plan", "stopped here · pass 2"), ("execute", "done"), ("validate", "done")]
+    # A run that stopped in its first pass of a stage, and one that succeeded: as before.
+    first = _finished_route(route[:2], succeeded=False)
+    assert [(op["name"], op["words"]) for op in first] == [("plan", "done"), ("execute", "stopped here")]
+    done = _finished_route(route, succeeded=True)
+    assert [op["words"] for op in done] == ["done · 2 passes", "done", "done"]
 
 
-@seen_in_the_dashboard(9)
 def test_the_menu_gives_the_run_as_the_reason_while_a_run_has_written():
-    """DR-060.c6 (out of scope: browser rendering), run in node.
+    """DR-060.c6, fixed by nitheesh-me/autose#104 — no theorem (out of scope: browser rendering).
+
+    Run in node.
 
     The session's first run has written a file and is still going (it waits on an approval).
     The menu must not say that nothing changed or that there is nothing to undo.
@@ -263,6 +279,72 @@ out.undo = [row("run:undo").unavailable, row("run:undo").hint];
     )
     assert out["undo"][0] == "after this run", out["undo"]
     assert not out["diff"][0].startswith("nothing"), out["diff"]
+    assert out["diff"][0] == "after this run", out["diff"]
+
+
+_SESSION_BAR = r"""
+const vm = require("node:vm");
+const fs = require("node:fs");
+const [app, palette, state, steps] = JSON.parse(fs.readFileSync(0, "utf8"));
+const nodes = new Map();
+const el = (id) => {
+  if (!nodes.has(id)) nodes.set(id, { textContent: "", title: "", disabled: false, classList: { toggle() {} } });
+  return nodes.get(id);
+};
+// The two functions, cut from the page's own scripts.
+const cut = (source, name) => {
+  const start = source.indexOf(`function ${name}(`);
+  return source.slice(start, source.indexOf("\n}\n", start) + 3);
+};
+const context = {
+  el, state, out: {},
+  focusId: () => "s-1", openEntry: () => null, sheetNo: () => "S-1",
+  setHtml() {}, tierBadgeMarkup: () => "",
+  plural: (count, noun) => count + " " + noun + (count === 1 ? "" : "s"),
+  focusedRun: () => (steps ? { steps } : null),
+};
+vm.createContext(context);
+vm.runInContext(cut(palette, "runningEdits") + cut(app, "renderSessionBar") + "renderSessionBar();", context);
+const button = el("open-diff");
+process.stdout.write(JSON.stringify([el("sb-changes-count").textContent, button.disabled, button.title]));
+"""
+
+
+def _session_bar(state: dict, steps: list | None) -> list:
+    import shutil
+    import subprocess
+
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("node is not installed")
+    sources = [(STATIC_ROOT / name).read_text(encoding="utf-8") for name in ("app.js", "palette.js")]
+    result = subprocess.run(
+        [node, "-e", _SESSION_BAR],
+        input=json.dumps([*sources, state, steps]),
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        timeout=30,
+        check=False,
+    )
+    assert result.returncode == 0, result.stderr
+    return json.loads(result.stdout)
+
+
+def test_the_changes_button_counts_the_running_run_s_edits():
+    """#104: the session bar's Changes button, while the session's first run has written."""
+    wrote = [{"type": "tool", "tool": "write_file", "status": "done"},
+             {"type": "tool", "tool": "run_command", "status": "done"}]
+    running = {"running": True, "history": []}
+    assert _session_bar(running, wrote) == [
+        "", True, "This run has made 1 edit so far; its diff opens here when it finishes"]
+    # Before it writes, and once nothing is running: as before.
+    assert _session_bar(running, wrote[1:]) == ["", True, "Nothing changed in this session yet"]
+    assert _session_bar({"running": False, "history": []}, None) == [
+        "", True, "Nothing changed in this session yet"]
+    # A finished run's files are what the button opens, so they still name it.
+    done = {"running": True, "history": [{"changes": [{"path": "a.py"}]}]}
+    assert _session_bar(done, wrote) == ["1", False, "1 file changed in this session: see the diffs"]
 
 
 def test_a_dashboard_stop_does_not_name_terminal_commands(scripted, tmp_path):
@@ -297,9 +379,11 @@ def test_a_dashboard_stop_does_not_name_terminal_commands(scripted, tmp_path):
     assert bridge.snapshot()["undo_turn"] == 0
 
 
-@seen_in_the_dashboard(11)
 def test_the_menu_says_a_command_s_files_are_not_counted():
-    """No DR sentence asks for it; the plan card and the inbox both say it (#37). Run in node."""
+    """Fixed by nitheesh-me/autose#106 — no theorem (no DR sentence asks for it).
+
+    The plan card and the inbox both say it (#37). Run in node.
+    """
     out = _run_palette(
         r"""
 state.running = true;
@@ -313,36 +397,72 @@ out.hint = paletteView.shown.find((item) => item.id === "plan:p1").hint;
 
 _MALFORMED_LINES = r"""
 const fs = require("node:fs");
-const [app, steps, message] = JSON.parse(fs.readFileSync(0, "utf8"));
+const [app, steps, event, note] = JSON.parse(fs.readFileSync(0, "utf8"));
 const escapeHtml = (value) => String(value);
 const humanize = (value) => String(value || "");
+// The helper both lines use (app.js), when there is one.
+const at = app.indexOf("function malformedLine(");
+const malformedLine = at < 0 ? undefined
+  : new Function("escapeHtml", `${app.slice(at, app.indexOf("\n}\n", at) + 2)}; return malformedLine;`)(escapeHtml);
 // The live line: handleEvent's case for the event (app.js), run on its own.
 const start = app.indexOf('case "tool_call_malformed":');
 const live = app.slice(start, app.indexOf("case ", start + 10));
 let pushed = null;
-new Function("pushActivity", "run", "frame", "data", `switch (frame.type) { ${live} }`)(
-  (run, line) => { pushed = line; }, {}, { type: "tool_call_malformed", message }, { attempt: 1 });
+new Function("pushActivity", "malformedLine", "run", "frame", "data", `switch (frame.type) { ${live} }`)(
+  (run, line) => { pushed = line; }, malformedLine, {}, { type: event.type, message: event.message }, event.data);
 // The same note after a reload (steps.js), worded as the live event.
 const from = steps.indexOf("function savedNoteLine(note)");
 const saved = steps.slice(from, steps.indexOf("\n}\n", from) + 2);
-const savedNoteLine = new Function("escapeHtml", "humanize", `${saved}; return savedNoteLine;`)(escapeHtml, humanize);
-const stored = savedNoteLine({ kind: "tool_call_malformed", message, attempt: 1, stage: "spark" });
+const savedNoteLine = new Function("escapeHtml", "humanize", "malformedLine", `${saved}; return savedNoteLine;`)(escapeHtml, humanize, malformedLine);
+const stored = savedNoteLine(note);
 process.stdout.write(JSON.stringify({ live: pushed.html, saved: stored.html }));
 """
 
 
-def _malformed_lines(message: str) -> dict:
+def _malformed_lines(error) -> dict:
+    """The dashboard's line for the `tool_call_malformed` event the agent loop emits for
+    *error*, live (app.js) and after a reload (steps.js, from the note the session keeps)."""
     import shutil
     import subprocess
+
+    from logic.common.agent import BaseAgent
+    from logic.common.tools import catalog_subset
+    from logic.common.trace import RunTrace, TraceRecorder
+    from logic.common.workspace import Workspace
 
     node = shutil.which("node")
     if node is None:
         pytest.skip("node is not installed")
+
+    class Agent(BaseAgent):
+        def system_prompt(self):
+            return "system"
+
+    events: list[Event] = []
+    recorder = TraceRecorder()
+    recorder.start()
+
+    class Sink:
+        def emit(self, event):
+            events.append(event)
+            recorder.emit(event)
+
+    with tempfile.TemporaryDirectory() as root:
+        model = ScriptedChatModel([error, answer("Use a loop.")])
+        Agent(model=model, tools=catalog_subset("read_file"), workspace=Workspace(root),
+              events=Sink()).run("Write test cases for check()")
+    (event,) = [e for e in events if e.type == "tool_call_malformed"]
+    trace = recorder.finish()
+    assert trace is not None
+    # Saved with the session and read back, as a reload reads it.
+    (note,) = [s for s in RunTrace.from_dict(json.loads(json.dumps(trace.to_dict()))).steps
+               if s.get("kind") == "tool_call_malformed"]
     app = (STATIC_ROOT / "app.js").read_text(encoding="utf-8")
     steps = (STATIC_ROOT / "steps.js").read_text(encoding="utf-8")
     result = subprocess.run(
         [node, "-e", _MALFORMED_LINES],
-        input=json.dumps([app, steps, message]),
+        input=json.dumps([app, steps,
+                          {"type": event.type, "message": event.message, "data": event.data}, note]),
         capture_output=True,
         text=True,
         encoding="utf-8",
@@ -353,20 +473,555 @@ def _malformed_lines(message: str) -> dict:
     return json.loads(result.stdout)
 
 
-@seen_in_the_dashboard(12)
 def test_a_reply_stopped_for_repeating_itself_is_not_called_a_parse_failure():
-    """DR-039.c5 (out of scope: browser rendering), run in node.
+    """DR-039.c5 (out of scope: browser rendering), fixed by nitheesh-me/autose#115, run in node.
 
-    DR-084 stops a reply that keeps repeating itself and retries it through DR-039 with the
-    reason as the event's message. The dashboard's line, live and after a reload, says the model
-    wrote a tool call the runtime could not parse, whatever the reason.
+    DR-084 stops a reply that keeps repeating itself and retries it through DR-039; the error
+    carries the person's words as `reason` (#110). The dashboard's line, live and after a reload,
+    says the reply was stopped because it kept repeating itself, not that a tool call could not
+    be parsed, and leaves out the advice written for the model.
     """
-    reason = (
-        "the reply was stopped because it kept repeating itself (the latest 1500 characters "
-        "compress to 2% of their size). Keep commands short: generate many cases with a loop "
-        "instead of writing each one out"
-    )
-    lines = _malformed_lines(reason)
+    from logic.inference.openai_compatible import _RepetitionCheck, _stop_if_repeating
+
+    class Repeating(_RepetitionCheck):
+        def _written_parts(self):
+            return ["x1 = check(1)\n"] * 220
+
+    with pytest.raises(Exception) as raised:
+        _stop_if_repeating(Repeating())
+    lines = _malformed_lines(raised.value)
     for where, line in lines.items():
         assert "could not parse" not in line, (where, line)
-        assert "repeating" in line, (where, line)
+        assert "kept repeating itself" in line, (where, line)
+        assert "Keep commands short" not in line, (where, line)
+        assert "(1/3)" in line, (where, line)
+
+
+def test_a_tool_call_the_runtime_could_not_parse_is_still_called_one():
+    """DR-039.c5, the unchanged case next to #115: Ollama's parser error carries no words for
+    the person, so the line still says the runtime could not parse the tool call."""
+    from logic.errors import MalformedToolCallError
+
+    lines = _malformed_lines(MalformedToolCallError("XML syntax error on line 3"))
+    for where, line in lines.items():
+        assert "could not parse" in line and "(1/3)" in line, (where, line)
+
+
+_STOP_STAGE = r"""
+const vm = require("node:vm");
+const fs = require("node:fs");
+const [app, scenario] = JSON.parse(fs.readFileSync(0, "utf8"));
+// The page's own code, each piece cut from app.js whole: what Stop records and its handler,
+// both Stop controls (the composer's, in renderStatus, and the card's), what the page does with
+// a state snapshot (adoptState), and its handling of `busy` and `stopping` frames.
+const cut = (head) => {
+  const start = app.indexOf(head);
+  if (start < 0) throw new Error("not in app.js: " + head);
+  return app.slice(start, app.indexOf("\n}\n", start) + 3);
+};
+const cutCase = (head) => {
+  const start = app.indexOf(head);
+  if (start < 0) throw new Error("not in app.js: " + head);
+  return app.slice(start, app.indexOf("\n    }\n", start) + 7);
+};
+// What requestStop keeps, from the doc comment above it to the handler itself.
+const handler = app.indexOf("async function requestStop()");
+const record = app.slice(app.lastIndexOf("\n//:", handler), handler);
+const pieces = [
+  record,
+  cut("async function requestStop()"),
+  cut("function renderStatus()"),
+  cut("function renderCardStop()"),
+  cut("function adoptState()"),
+  `function onFrame(id, frame) {\n  switch (frame.kind) {\n${cutCase('case "busy": {')}${cutCase('case "stopping": {')}  }\n}\n`,
+];
+const stubs = `
+const node = () => ({ hidden: true, disabled: false, textContent: "", title: "", className: "",
+  style: {}, classList: { add() {}, remove() {} }, setAttribute() {} });
+const runs = { A: { running: true, dom: { stop: node() } }, B: { running: true, dom: { stop: node() } } };
+// What the server holds for each session; each snapshot is built from it.
+const server = { A: { running: true, stopping: false }, B: { running: true, stopping: false } };
+const posted = [];
+let failing = false;
+let state = null;
+let approvals = [];
+let replaying = false;
+let connected = true;
+let lastPromptTokens = 0;
+const desks = new Map();
+const overlays = { setup: { hidden: true } };
+const nodes = new Map();
+const el = (name) => { if (!nodes.has(name)) nodes.set(name, node()); return nodes.get(name); };
+const dom = new Proxy({}, { get: (target, name) => el("dom:" + String(name)) });
+const document = { body: { classList: { toggle() {}, contains: () => false } } };
+const focusId = () => (state && state.focus) || "";
+const isFocused = (id) => Boolean(id) && id === focusId();
+const openEntry = (id) => ((state && state.open) || []).find((entry) => entry.session_id === id);
+const runningElsewhere = () => [];
+const desk = (id) => ({ run: runs[id] || null });
+const focusedRun = () => runs[focusId()];
+const setText = (target, text) => { target.textContent = text; };
+const post = async (path, body) => {
+  posted.push([path, body]);
+  // A failed request: post() has toasted the error and answers null.
+  if (failing) return null;
+  server[body.session].stopping = true;
+  return { stopping: true, session: body.session };
+};
+const startRun = (id) => { runs[id].running = true; };
+const noop = () => {};
+const toast = noop, handleEvent = noop, scheduleRun = noop, stopTimer = noop, setWarmth = noop;
+const renderHeader = noop, renderConversation = noop, renderRail = noop, renderApproval = noop;
+const renderRate = noop, renderSetupOffer = noop, renderSetupWarnings = noop;
+const mergeApprovals = () => [];
+const shortId = String, shortenPath = String, formatCount = String, formatWindow = String;
+// The snapshot the server sends when the page focuses a session (or any state frame).
+const focus = (id) => {
+  const open = Object.entries(server).map(([sid, s]) => ({ session_id: sid, running: s.running, stopping: s.running && s.stopping }));
+  state = { ready: true, open, focus: id, running: server[id].running, stopping: server[id].running && server[id].stopping };
+  adoptState();
+};
+// A turn ending on the server: its busy frame, then the state frame it broadcasts.
+const finish = (id) => {
+  server[id] = { running: false, stopping: false };
+  onFrame(id, { kind: "busy", running: false });
+  focus(focusId());
+};
+const press = () => requestStop();
+const confirm = (id) => onFrame(id, { kind: "stopping" });
+// Both Stop controls of the focused session, as drawn.
+const view = () => {
+  renderStatus();
+  const card = runs[focusId()].dom.stop;
+  const composer = dom.stop;
+  return {
+    card: { hidden: card.hidden, disabled: card.disabled, text: card.textContent },
+    composer: { hidden: composer.hidden, disabled: composer.disabled, text: composer.textContent },
+  };
+};
+`;
+const run = `
+(async () => {
+${scenario}
+  out.posted = posted;
+})().then(() => process.stdout.write(JSON.stringify(out)), (error) => { process.stderr.write(String(error.stack)); process.exit(1); });
+`;
+const context = { out: {}, process, Error, Proxy, Map, Set, Object, JSON, String, Boolean, Array, Math };
+vm.createContext(context);
+vm.runInContext(stubs + pieces.join("\n") + run, context);
+"""
+
+
+def _run_stop(scenario: str) -> dict:
+    """Run `scenario` (JavaScript) against the page's own Stop code, sessions A and B running."""
+    import shutil
+    import subprocess
+
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("node is not installed")
+    result = subprocess.run(
+        [node, "-e", _STOP_STAGE],
+        input=json.dumps([(STATIC_ROOT / "app.js").read_text(encoding="utf-8"), scenario]),
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        timeout=30,
+        check=False,
+    )
+    assert result.returncode == 0, result.stderr
+    return json.loads(result.stdout)
+
+
+def _stop_on_another_session() -> dict:
+    """The repro filed in #131: Stop on A, then B focused while A winds down."""
+    return _run_stop(
+        """
+  focus("A");
+  await press();
+  confirm("A");
+  // The snapshot the page gets on focusing B while A winds down: B runs, nobody stopped it.
+  focus("B");
+  out.card = view().card;
+  // Pressing B's Stop (before #131 it was disabled; call its handler anyway).
+  await press();
+"""
+    )
+
+
+STOP = {"hidden": False, "disabled": False, "text": "Stop"}
+STOPPING = {"hidden": False, "disabled": True, "text": "Stopping…"}
+GONE = {"hidden": True, "disabled": False, "text": "Stop"}
+
+
+def test_a_stop_on_one_session_leaves_another_s_stop_usable():
+    """DR-030.c19, fixed by nitheesh-me/autose#131 — no theorem (out of scope: browser state).
+
+    Sessions A and B both run. Stop is pressed on A, then B is focused while A winds down.
+    The page's `stopRequested` flag was one for the whole page, so B's Stop read "Stopping…",
+    was disabled, and its handler sent nothing, until B's own run ended. The pending stop is
+    now kept per session id.
+    """
+    out = _stop_on_another_session()
+    assert out["card"] == STOP, out["card"]
+    assert ["/api/interrupt", {"session": "B"}] in out["posted"], out["posted"]
+    # A's turn ending while B is focused does not leave B's controls on "Stopping…" either.
+    out = _run_stop(
+        """
+  focus("A");
+  await press();
+  confirm("A");
+  focus("B");
+  finish("A");
+  out.b = view();
+"""
+    )
+    assert out["b"] == {"card": STOP, "composer": STOP}, out["b"]
+
+
+def test_stopping_a_then_b_stops_each_and_marks_each():
+    """DR-030.c19 (#131): Stop on A, then on B; each posts its own id and each reads "Stopping…"."""
+    out = _run_stop(
+        """
+  focus("A");
+  await press();
+  out.a = view();
+  focus("B");
+  out.b_before = view();
+  await press();
+  out.b = view();
+  focus("A");
+  out.a_again = view();
+"""
+    )
+    assert out["posted"] == [
+        ["/api/interrupt", {"session": "A"}],
+        ["/api/interrupt", {"session": "B"}],
+    ]
+    assert out["a"] == {"card": STOPPING, "composer": STOPPING}
+    assert out["b_before"] == {"card": STOP, "composer": STOP}
+    assert out["b"] == {"card": STOPPING, "composer": STOPPING}
+    assert out["a_again"] == {"card": STOPPING, "composer": STOPPING}
+
+
+def test_b_finishing_while_a_is_still_stopping_leaves_a_stopping():
+    """DR-030.c19 (#131): B's turn ending answers nothing about A's Stop, and B's next turn
+    offers its own Stop while A still winds down."""
+    out = _run_stop(
+        """
+  focus("A");
+  await press();
+  finish("B");
+  out.a_focused = view();
+  // B's next request starts while A is still winding down, and B is focused.
+  server.B = { running: true, stopping: false };
+  onFrame("B", { kind: "busy", running: true });
+  focus("B");
+  out.b_next = view();
+  await press();
+  focus("A");
+  out.a = view();
+  finish("A");
+  out.a_done = view();
+  focus("B");
+  finish("B");
+  out.b_done = view();
+"""
+    )
+    assert out["a_focused"] == {"card": STOPPING, "composer": STOPPING}
+    assert out["b_next"] == {"card": STOP, "composer": STOP}
+    assert out["a"] == {"card": STOPPING, "composer": STOPPING}
+    assert out["a_done"] == {"card": GONE, "composer": GONE}
+    assert out["b_done"] == {"card": GONE, "composer": GONE}
+    assert out["posted"] == [
+        ["/api/interrupt", {"session": "A"}],
+        ["/api/interrupt", {"session": "B"}],
+    ]
+
+
+def test_switching_focus_back_and_forth_keeps_each_session_s_own_stop():
+    """DR-030.c19 and c14 (#131): each focus shows that session's stop, from the click or the snapshot.
+
+    A's Stop is pressed before the server has confirmed it, so only the page knows; B's stop
+    comes from another tab, so only the snapshot knows. A's turn ends while B is focused, and
+    the next turn in A offers Stop again.
+    """
+    out = _run_stop(
+        """
+  focus("A");
+  await press();
+  server.A.stopping = false; // not confirmed yet
+  focus("B");
+  out.b1 = view();
+  focus("A");
+  out.a1 = view();
+  server.B.stopping = true; // stopped from another tab
+  focus("B");
+  out.b2 = view();
+  await press();
+  finish("A");
+  out.b3 = view();
+  server.A = { running: true, stopping: false }; // A's next turn starts
+  onFrame("A", { kind: "busy", running: true });
+  focus("A");
+  out.a2 = view();
+"""
+    )
+    assert out["b1"] == {"card": STOP, "composer": STOP}
+    assert out["a1"] == {"card": STOPPING, "composer": STOPPING}
+    assert out["b2"] == {"card": STOPPING, "composer": STOPPING}
+    assert out["b3"] == {"card": STOPPING, "composer": STOPPING}
+    assert out["a2"] == {"card": STOP, "composer": STOP}
+    # B was already stopping by the snapshot; pressing it in this tab still posts, as before
+    # #131 (the server answers it again).
+    assert out["posted"] == [
+        ["/api/interrupt", {"session": "A"}],
+        ["/api/interrupt", {"session": "B"}],
+    ]
+
+
+def test_a_failed_interrupt_request_gives_back_only_that_session_s_stop():
+    """DR-030.c19 (#131): a failed request for A frees A's Stop, and leaves B's pending stop alone."""
+    out = _run_stop(
+        """
+  focus("B");
+  await press();
+  server.B.stopping = false; // not confirmed yet: only this tab knows B's Stop
+  focus("A");
+  failing = true;
+  await press();
+  out.a_failed = view();
+  failing = false;
+  await press();
+  out.a_retried = view();
+  focus("B");
+  out.b = view();
+"""
+    )
+    assert out["posted"] == [
+        ["/api/interrupt", {"session": "B"}],
+        ["/api/interrupt", {"session": "A"}],
+        ["/api/interrupt", {"session": "A"}],
+    ]
+    assert out["a_failed"] == {"card": STOP, "composer": STOP}
+    assert out["a_retried"] == {"card": STOPPING, "composer": STOPPING}
+    assert out["b"] == {"card": STOPPING, "composer": STOPPING}
+
+
+def test_each_session_s_own_frame_or_snapshot_ends_its_pending_stop():
+    """DR-030.c19 (#131): each way a pending Stop ends works on its own, for its own session only.
+
+    A `busy` frame for A ends A's pending Stop while B is focused, with no snapshot after it;
+    a snapshot that shows A no longer running ends it with no `busy` frame. B's pending Stop,
+    not yet confirmed by the server, is kept by both.
+    """
+    out = _run_stop(
+        """
+  focus("A");
+  await press();
+  focus("B");
+  await press();
+  server.A.stopping = false; server.B.stopping = false; // neither confirmed yet
+  onFrame("A", { kind: "busy", running: false });
+  out.busy_only = [stopsRequested.has("A"), stopsRequested.has("B")];
+  server.A = { running: true, stopping: false };
+  focus("A");
+  await press();
+  focus("B");
+  server.A = { running: false, stopping: false };
+  focus("B");
+  out.snapshot_only = [stopsRequested.has("A"), stopsRequested.has("B")];
+  out.b = view();
+"""
+    )
+    assert out["busy_only"] == [False, True]
+    assert out["snapshot_only"] == [False, True]
+    assert out["b"] == {"card": STOPPING, "composer": STOPPING}
+
+
+def _keyed_bridge(tmp_path, monkeypatch, probed: list):
+    """A bridge on vLLM at a closed port, `AUTOSE_API_KEY` set; every probe recorded, none sent."""
+    from logic.config import load_config
+    from logic.credentials import CredentialStore
+    from logic.inference.discovery import DetectedRuntime
+
+    def probe(provider, *, base_url="", timeout=1.5, api_key=""):
+        probed.append((provider.name, base_url, api_key))
+        return DetectedRuntime(provider=provider.name, base_url=base_url, reachable=False,
+                               error="not probed in this test", description="")
+
+    monkeypatch.setattr("logic.inference.discovery.probe_runtime", probe)
+    monkeypatch.setattr("logic.connections.probe_runtime", probe)
+    for name in ("AUTOSE_CONFIG", "AUTOSE_MODEL", "AUTOSE_CONTEXT_LIMIT", "AUTOSE_WORKSPACE",
+                 "OLLAMA_API_KEY"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv("HOME", str(tmp_path / "home"))
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "xdg"))
+    monkeypatch.setenv("AUTOSE_PROVIDER", "vllm")
+    monkeypatch.setenv("AUTOSE_BASE_URL", "http://127.0.0.1:9/v1")
+    monkeypatch.setenv("AUTOSE_API_KEY", "sk-test-000-env-abcd")
+    (tmp_path / "ws").mkdir()
+    config = load_config(workspace_root=tmp_path / "ws")
+    return SessionBridge(config, default_tier="spark", config_path=tmp_path / "config.yaml",
+                         credentials=CredentialStore(tmp_path / "credentials.yaml"))
+
+
+def test_connect_refuses_a_key_before_sending_it(tmp_path, monkeypatch):
+    """DR-036.c2, fixed by nitheesh-me/autose#157: a typed key the credentials file would
+    refuse is refused before the probe.
+
+    Before the fix, Connect probed the address with the key first, and only `CredentialStore.save`
+    refused it, so the server had already been sent a key the dashboard then refused.
+    """
+    probed: list = []
+    bridge = _keyed_bridge(tmp_path, monkeypatch, probed)
+    probed.clear()
+    with pytest.raises(BridgeError, match="cannot contain spaces"):
+        bridge.connect("http://127.0.0.1:9/v1", api_key="sk-test 000")
+    assert [key for _, _, key in probed] == []
+
+
+def test_a_key_from_autose_api_key_is_labelled_environment(tmp_path, monkeypatch):
+    """DR-036, fixed by nitheesh-me/autose#158: a `KeyView`'s source is `stored`,
+    `environment` or `config`.
+
+    Before the fix, a key from `AUTOSE_API_KEY` was passed to `list_connections` as a
+    configured key, so its view said `config`, and the settings page showed "from config"
+    with no config file at all.
+    """
+    bridge = _keyed_bridge(tmp_path, monkeypatch, [])
+    rows = {row["provider"]: row for row in bridge.providers()["providers"]}
+    assert rows["vllm"]["has_key"] and rows["vllm"]["key_source"] == "environment"
+
+
+def test_a_stored_trace_says_which_step_went_to_the_background():
+    """DR-062 ("A step that went to the background says so and links to its terminal") and
+    DR-055 ("A stored trace is shaped like a watched run"), fixed by nitheesh-me/autose#172 —
+    Dashboard-16.
+
+    Before the fix, a watched run marked the `run_command` step from `process_started`
+    (`markBackgroundStep`), but the trace stored with the turn kept no such mark, so after a
+    reload the Steps tab showed the same step as "Running sleep 1" with no link to its terminal.
+    """
+    from logic.common.trace import RunTrace, TraceRecorder
+
+    recorder = TraceRecorder()
+    recorder.start()
+    recorder.emit(Event("tool_called", data={"tool": "run_command", "call_id": "c1",
+                                             "arguments": {"command": "sleep 1", "background": True}}))
+    recorder.emit(Event("process_started", "sleep 1", data={"id": "p1", "command": "sleep 1"}))
+    recorder.emit(Event("tool_completed", data={"tool": "run_command", "call_id": "c1",
+                                                "preview": "Started in the background as process p1: sleep 1"}))
+    trace = recorder.finish()
+    assert trace is not None
+    step = next(s for s in RunTrace.from_dict(trace.to_dict()).steps if s.get("type") == "tool")
+    assert step.get("background") == "p1"
+
+
+@finding(17)
+def test_a_page_opened_late_in_a_long_stage_can_still_mark_it(scripted, tmp_path):
+    """DR-033.c9 — `AutoSE.Dashboard.Live.running_stage_dropped`.
+
+    A turn with the tier chosen: `workflow_started` comes first and survives, but once Execute has
+    recorded about 400 events the timeline holds no `stage_started` for it (or for Plan), so a
+    page that opens then draws every station as "next".
+    """
+    bridge = _bridge(scripted, tmp_path)
+    live = next(iter(bridge._open.values()))
+    live.running = True
+    events = [("workflow_started", {"stages": ["plan", "execute"]}),
+              ("stage_started", {"stage": "plan"}), ("stage_finished", {"stage": "plan"}),
+              ("stage_started", {"stage": "execute"})]
+    events += [("tool_called", {"tool": "read_file"})] * 400
+    for kind, data in events:
+        bridge._on_event(live, Event(type=kind, message="", data=data))
+    started = [entry["data"].get("stage") for entry in live.timeline
+               if entry["event"] == "stage_started"]
+    assert "execute" in started
+
+
+_RAIL_TIER = r"""
+const vm = require("node:vm");
+const fs = require("node:fs");
+const [app] = JSON.parse(fs.readFileSync(0, "utf8"));
+const start = app.indexOf("function handleFrame(");
+const source = app.slice(start, app.indexOf("\n}\n", start) + 3);
+const noop = () => {};
+const context = {
+  out: {}, state: { running: false, focus: "s-1", open: [{ session_id: "s-1", tier: "spark", running: false }] },
+  stopsRequested: new Set(), desks: new Map(),
+  openEntry: (id) => context.state.open.find((entry) => entry.session_id === id),
+  isFocused: (id) => id === "s-1", desk: () => ({ run: null, extras: [] }),
+  startRun: noop, stopTimer: noop, scheduleRun: noop, renderHeader: noop, renderStatus: noop,
+  renderRail: noop, renderRate: noop, handleEvent: noop, noteProcessEvent: noop, toast: noop,
+};
+vm.createContext(context);
+vm.runInContext(source, context);
+// What the bridge sends when a turn sent as craft starts: `busy`, then the `tier_changed` event.
+vm.runInContext("handleFrame", context)({ session: "s-1", kind: "busy", running: true,
+  current: { prompt: "add a retry helper", requested_tier: "craft", tier: "craft" } });
+vm.runInContext("handleFrame", context)({ session: "s-1", kind: "event", event: "tier_changed",
+  message: "spark -> craft", data: { previous: "spark", tier: "craft" } });
+process.stdout.write(JSON.stringify({ tier: context.state.open[0].tier }));
+"""
+
+
+@seen_in_the_dashboard(18)
+def test_the_rail_shows_the_tier_a_running_turn_was_sent_with():
+    """No DR sentence names the rail's tier; DR-031: "The rail is live while a turn runs". In node.
+
+    A turn sent with the tier chosen (craft) in a session at spark: the server's rail entry says
+    craft from the start, but the page keeps the entry it had, so the rail row and the session
+    bar's badge say spark until the turn ends. `handleEvent` is stubbed (today it only toasts a
+    `tier_changed`): a fix made there has to run it here too.
+    """
+    import shutil
+    import subprocess
+
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("node is not installed")
+    result = subprocess.run(
+        [node, "-e", _RAIL_TIER],
+        input=json.dumps([(STATIC_ROOT / "app.js").read_text(encoding="utf-8")]),
+        capture_output=True, text=True, encoding="utf-8", timeout=30, check=False,
+    )
+    assert result.returncode == 0, result.stderr
+    assert json.loads(result.stdout)["tier"] == "craft"
+
+
+@seen_in_the_dashboard(19)
+def test_the_card_shows_the_key_the_start_up_provider_uses(tmp_path, monkeypatch):
+    """DR-036.c5: "Where a provider's key comes from, in order: `AUTOSE_API_KEY` (for the
+    configured provider, at start-up, as before); the credentials file; …", and a `KeyView`'s
+    source is `stored`, `environment` or `config` — Dashboard-19.
+
+    With a key saved for the start-up provider and `AUTOSE_API_KEY` set, start-up uses the
+    variable's key, but the provider's card shows the saved key's tail, labelled `stored`.
+    """
+    from logic.config import load_config
+    from logic.credentials import CredentialStore
+
+    for name in ("AUTOSE_CONFIG", "AUTOSE_MODEL", "AUTOSE_CONTEXT_LIMIT", "AUTOSE_WORKSPACE",
+                 "OLLAMA_API_KEY"):
+        monkeypatch.delenv(name, raising=False)
+    from logic.inference.discovery import DetectedRuntime
+
+    def probe(provider, *, base_url="", timeout=1.5, api_key=""):
+        return DetectedRuntime(provider=provider.name, base_url=base_url, reachable=False,
+                               error="not probed in this test", description="")
+
+    monkeypatch.setattr("logic.connections.probe_runtime", probe)
+    monkeypatch.setenv("HOME", str(tmp_path / "home"))
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "xdg"))
+    monkeypatch.setenv("AUTOSE_PROVIDER", "vllm")
+    monkeypatch.setenv("AUTOSE_BASE_URL", "http://127.0.0.1:9/v1")
+    monkeypatch.setenv("AUTOSE_API_KEY", "sk-test-000-env-abcd")
+    CredentialStore().save("vllm", "sk-test-000-saved-wxyz")
+    (tmp_path / "ws").mkdir()
+    config = load_config(workspace_root=tmp_path / "ws")
+    assert config.inference.api_key.endswith("abcd")  # start-up uses the variable's key
+    bridge = SessionBridge(config, default_tier="spark")
+    rows = {row["provider"]: row for row in bridge.providers()["providers"]}
+    assert (rows["vllm"]["masked_key"], rows["vllm"]["key_source"]) == (
+        "••••abcd", "environment")

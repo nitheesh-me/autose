@@ -32,9 +32,9 @@ from logic import __version__
 from logic.common.events import CallbackEventSink, Event, EventSink
 from logic.common.processes import exit_cleanly_on_termination
 from logic.config import load_config
-from logic.errors import AutoSEError, ConfigurationError
+from logic.errors import AutoSEError, ConfigurationError, MalformedToolCallError
 from logic.persistence import SESSIONS_DIRECTORY, FileSessionStore, SessionRecord
-from logic.session import Session, setup_from_config
+from logic.session import Session, failure_message, setup_from_config
 from logic.tiers import SPARK
 
 from .interrupt import stop_on_interrupt
@@ -166,9 +166,12 @@ def run_headless(
         # ordinary exit on a `kill` (DR-062): a second ctrl-c or kill while
         # background commands are being stopped must not cut the stream short
         # either (DR-027, #34).
+        # Cleared before the handler goes in, so a SIGINT just after it is
+        # this turn's stop, not wiped by the turn's own clear (#96).
+        session.clear_stop()
         with stop_on_interrupt(session.request_stop):
             try:
-                turn = session.run(prompt, tier=tier)
+                turn = session.run(prompt, tier=tier, stop_armed=True)
             except BaseException as exc:  # noqa: BLE001 - every ending gets its line
                 failure, reraise = _failure(exc)
             try:
@@ -203,6 +206,10 @@ def _failure(exc: BaseException) -> tuple[dict[str, str], BaseException | None]:
     raised again once the line is written, so the exit status and the
     traceback are what they would have been (DR-027, #34).
     """
+    if isinstance(exc, MalformedToolCallError):
+        # Its message is the advice the model is given; the failed turn's
+        # answer says it for the person (#123).
+        return {"type": "error", "error": failure_message(exc), "kind": type(exc).__name__}, None
     if isinstance(exc, AutoSEError):
         return {"type": "error", "error": _text(exc), "kind": type(exc).__name__}, None
     if isinstance(exc, KeyboardInterrupt):

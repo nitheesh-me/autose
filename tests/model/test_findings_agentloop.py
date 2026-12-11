@@ -36,7 +36,7 @@ SRC = Path(__file__).resolve().parents[2] / "src"
 
 
 #: Where each finding is reported (an issue, or a private security advisory).
-REPORTS = {1: 'nitheesh-me/autose#19', 10: 'nitheesh-me/autose#27', 11: 'nitheesh-me/autose#28', 12: 'nitheesh-me/autose#110', 13: 'nitheesh-me/autose#116', 14: 'nitheesh-me/autose#117', 15: 'nitheesh-me/autose#123', 16: 'nitheesh-me/autose#124', 2: 'nitheesh-me/autose#20', 3: 'nitheesh-me/autose#21', 4: 'nitheesh-me/autose#60', 5: 'nitheesh-me/autose#22', 6: 'nitheesh-me/autose#23', 7: 'nitheesh-me/autose#24', 8: 'nitheesh-me/autose#25', 9: 'nitheesh-me/autose#26'}
+REPORTS = {1: 'nitheesh-me/autose#19', 10: 'nitheesh-me/autose#27', 11: 'nitheesh-me/autose#28', 12: 'nitheesh-me/autose#110', 13: 'nitheesh-me/autose#116', 14: 'nitheesh-me/autose#117', 15: 'nitheesh-me/autose#123', 16: 'nitheesh-me/autose#124', 2: 'nitheesh-me/autose#20', 3: 'nitheesh-me/autose#21', 4: 'nitheesh-me/autose#60', 5: 'nitheesh-me/autose#22', 6: 'nitheesh-me/autose#23', 7: 'nitheesh-me/autose#24', 8: 'nitheesh-me/autose#25', 9: 'nitheesh-me/autose#26', 17: 'nitheesh-me/autose#129', 18: 'nitheesh-me/autose#150'}
 
 
 def finding(n: int):
@@ -109,15 +109,15 @@ def test_two_nudges_then_empty_answer_in_execute(tmp_path):
     assert sum(e.type == "agent_nudged" for e in sink.events) == 2
 
 
-@finding(4)
-def test_stream_without_terminal_chunk_is_answered_without_retry(tmp_path):
-    """DR-014.c4 — `AutoSE.AgentLoop.no_terminal_chunk_retried`."""
+def test_stream_without_terminal_chunk_is_a_silent_turn(tmp_path):
+    """DR-014.c4, fixed by nitheesh-me/autose#60 (DR amended) —
+    `AutoSE.AgentLoop.empty_stream_is_a_silent_turn`."""
     agent, _, fake = _agent(tmp_path, [iter([]), iter([]), iter([])])
     stream = agent.stream("q")
     list(stream)
     assert stream.result is not None
-    assert stream.result.stop_reason == "answered"
-    assert fake.calls == 1
+    assert stream.result.stop_reason == "empty_answer"
+    assert fake.calls == 3
 
 
 class _DroppingResponse:
@@ -145,9 +145,8 @@ def test_streamed_text_is_the_turn_acted_on():
     assert shown == chunks[-1].result.content
 
 
-@finding(6)
 def test_stream_result_equals_complete_result():
-    """DR-014.c1 — `AutoSE.AgentLoop.unnamed_call_dropped_by_stream`."""
+    """DR-014.c1, fixed by nitheesh-me/autose#23 — `AutoSE.AgentLoop.stream_calls_equal_complete`."""
     call = {"id": "c1", "function": {"name": "", "arguments": "{}"}}
     complete = OpenAICompatibleChatModel._normalise(
         {"choices": [{"message": {"content": "", "tool_calls": [call]}, "finish_reason": "tool_calls"}]})
@@ -157,9 +156,8 @@ def test_stream_result_equals_complete_result():
     assert acc.finish().tool_calls == complete.tool_calls
 
 
-@finding(7)
 def test_markers_stripped_from_reasoning():
-    """DR-016.c5 — `AutoSE.AgentLoop.marker_not_caught`."""
+    """DR-016.c5, fixed by nitheesh-me/autose#24 — `AutoSE.AgentLoop.split_marker_caught`."""
     native = _NativeAccumulator()
     native.absorb({"message": {"thinking": "<|channel>hi"}})
     f = _ControlTokenFilter()
@@ -168,14 +166,17 @@ def test_markers_stripped_from_reasoning():
     assert "<|end|>" not in filtered
 
 
-@finding(8)
-def test_session_memory_never_holds_a_stage_artifact():
-    """DR-004.c1 — `AutoSE.AgentLoop.session_keeps_stage_artifact`."""
+def test_session_memory_records_the_answer_shown():
+    """DR-004.c1, fixed by nitheesh-me/autose#25 (DR amended) —
+    `AutoSE.AgentLoop.session_records_the_answer_shown`."""
     request = RequestMemory("q")
-    request.put("execution_summary", "EXEC ARTIFACT FULL TEXT")
+    request.put("plan", "THE PLAN")
+    request.put("execution_summary", "EXEC SUMMARY")
+    answer = StagedWorkflow._final_answer(None, request)  # type: ignore[arg-type]
     session = SessionMemory()
-    session.record("q", StagedWorkflow._final_answer(None, request))  # type: ignore[arg-type]
-    assert all(e.answer != request.get("execution_summary") for e in session.exchanges)
+    session.record("q", answer)
+    assert [(e.prompt, e.answer) for e in session.exchanges] == [("q", answer)]
+    assert answer.startswith("EXEC SUMMARY") and "THE PLAN" not in answer
 
 
 @finding(9)
@@ -189,17 +190,39 @@ def test_session_memory_has_a_hard_cap():
     assert sum(len(e.answer) for e in session.exchanges) <= 4 * 60_000
 
 
-@finding(10)
 def test_failed_compression_is_logged():
-    """DR-004.c4 — `AutoSE.AgentLoop.failed_compression_silent`."""
+    """DR-004.c4, fixed by nitheesh-me/autose#27 — `AutoSE.AgentLoop.failed_compression_logged`.
+
+    The repro as filed: something outside `memory.py` reads the counter. What it does with it is
+    tested in `tests/test_session.py::test_a_failed_summary_says_the_exchange_was_dropped`.
+    """
     readers = [p for p in SRC.rglob("*.py") if p.name != "memory.py"
                and "compression_failures" in p.read_text(encoding="utf-8")]
     assert readers, "nothing reports a dropped exchange"
 
 
-@finding(11)
+def test_interrupted_compression_is_not_silent():
+    """DR-004.c4, fixed by nitheesh-me/autose#129 —
+    `AutoSE.AgentLoop.interrupted_compression_logged`.
+
+    The second ctrl-c raises `KeyboardInterrupt` inside the summary request. The oldest
+    exchange must either still be held or be counted (and logged) as dropped.
+    """
+    def interrupted(_summary, _exchange):
+        raise KeyboardInterrupt
+
+    memory = SessionMemory(max_verbatim=1, compress=interrupted)
+    memory.record("first", "1")
+    try:
+        memory.record("second", "2")
+    except KeyboardInterrupt:
+        pass
+    kept = [e.prompt for e in memory.exchanges]
+    assert "first" in kept or memory.dropped == 1
+
+
 def test_retry_digest_counts_attempts():
-    """DR-004.c9 — `AutoSE.AgentLoop.attempt_count_saturates`."""
+    """DR-004.c9, fixed by nitheesh-me/autose#28 — `AutoSE.AgentLoop.attempt_numbered_by_count`."""
     memory = RequestMemory("q")
     for feedback in "abcde":
         memory.record_attempt("execute", feedback)
@@ -284,19 +307,19 @@ def _terminal():
     return console, ActivityIndicator(console, keys=KeyReader(stream=io.StringIO()))
 
 
-@seen_in_the_terminal(13)
 @pytest.mark.parametrize("then", ["tool line", "ctrl-c note"])
 def test_a_line_printed_after_streamed_text_starts_on_a_row_of_its_own(then):
-    """CODE.tui-line-above, "Emit a permanent line without disturbing the live status."
+    """CODE.tui-line-above, fixed by nitheesh-me/autose#116 — `ActivityIndicator._print_above`
+    ends the row streamed text left open before it prints (no Lean theorem: terminal rendering).
 
     A spark round streams "Let me look at VERSION first." with no newline at the end, as
-    `App._turn` prints each chunk (`end=""`), then calls a tool; or the person presses ctrl-c,
-    whose note `App._announce_stop` prints through `ActivityIndicator.note`. Either line is
-    printed onto the row the text left open.
+    `App._turn` prints each chunk (`streamed`, then `end=""`), then calls a tool; or the person
+    presses ctrl-c, whose note `App._announce_stop` prints through `ActivityIndicator.note`.
+    Either line used to be printed onto the row the text left open.
     """
     console, activity = _terminal()
     activity.start("thinking")
-    activity.begin_answer()
+    activity.streamed("Let me look at VERSION first.")
     console.print("Let me look at VERSION first.", end="", markup=False, highlight=False)
     if then == "tool line":
         activity.emit(Event("tool_completed", "read_file", {"tool": "read_file", "result_chars": 39}))
@@ -306,13 +329,13 @@ def test_a_line_printed_after_streamed_text_starts_on_a_row_of_its_own(then):
     assert "Let me look at VERSION first." in rows, rows
 
 
-@seen_in_the_terminal(14)
 def test_a_stage_s_draft_after_a_tool_is_labelled_with_the_stage():
-    """DR-016.c8, "while still being able to render thinking distinctly".
+    """DR-016.c8, fixed by nitheesh-me/autose#117 — the stage's label is kept apart from the
+    status word (`ActivityIndicator._stage_label`; no Lean theorem: terminal rendering).
 
     In craft's Execute the first round is a bare `write_file` call and the second streams the
-    stage's own text. `_on_tool_completed` resets the state to "thinking", so that text, which is
-    answer text and not reasoning, is kept and summarised as "thinking — draft".
+    stage's own text. `_on_tool_completed` reset the state to "thinking", so that text, which is
+    answer text and not reasoning, was kept and summarised as "thinking — draft".
     """
     _console, activity = _terminal()
     activity.start("thinking")
@@ -327,13 +350,13 @@ def test_a_stage_s_draft_after_a_tool_is_labelled_with_the_stage():
     assert [label for label, _ in activity.thoughts] == ["Implementing — draft"]
 
 
-@seen_in_the_terminal(15)
 def test_the_failure_panel_after_a_fourth_stopped_reply_is_written_for_the_person(tmp_path):
-    """CODE.failure-message-for-user, "AutoSE's own errors are written for the user".
+    """CODE.failure-message-for-user, fixed by nitheesh-me/autose#123 — no Lean theorem
+    (terminal rendering).
 
     Every reply repeats one line, so DR-084 stops each and DR-039 retries three times; the fourth
-    re-raises. The terminal's "Model call failed" panel then shows the error's text, which ends
-    with the advice written for the model.
+    re-raises. The terminal's "Model call failed" panel says, for the person, that the reply was
+    stopped because it kept repeating itself, not the advice written for the model.
     """
     from logic.errors import MalformedToolCallError
     from logic.session import failure_message
@@ -352,6 +375,7 @@ def test_the_failure_panel_after_a_fourth_stopped_reply_is_written_for_the_perso
     shown = " ".join(console.file.getvalue().split())
     assert "Model call failed" in shown
     assert "Keep commands short" not in shown
+    assert "The model's reply was stopped: it kept repeating itself." in shown
 
 
 class _Raising:
@@ -369,13 +393,12 @@ class _Raising:
         return reply
 
 
-@finding(16)
 def test_a_malformed_reply_in_the_last_allowed_round_is_asked_again(tmp_path):
-    """DR-039.c14 — `AutoSE.AgentLoop.malformed_in_last_round_not_asked_again`.
+    """DR-039.c14, fixed by nitheesh-me/autose#124 — `AutoSE.AgentLoop.malformed_round_not_counted`.
 
     With `max_tool_rounds: 1`, the round's reply is malformed. `tool_call_malformed` is
-    emitted (the dashboard: "asked it to write it again (1/3)"), then the round cap ends the
-    call with no further request.
+    emitted (the dashboard: "asked it to write it again (1/3)") and the model is asked again:
+    a malformed round does not count against the limit.
     """
     from logic.errors import MalformedToolCallError
 
@@ -387,3 +410,38 @@ def test_a_malformed_reply_in_the_last_allowed_round_is_asked_again(tmp_path):
     result = agent.run("q")
     assert [e.type for e in sink.events].count("tool_call_malformed") == 1
     assert model.calls == 2, result.stop_reason
+    assert (result.stop_reason, result.content) == ("answered", "Fixed.")
+
+
+def test_a_stop_while_the_answer_streams_does_not_say_nothing_was_shown(tmp_path):
+    """DR-030.c12, fixed by nitheesh-me/autose#150 — `outcome_panel` points at the text above for
+    a stop whenever it was shown (no Lean theorem: terminal rendering).
+
+    A spark reply streams "The bug is in parse()" and the person presses ctrl-c before the
+    round ends. `_stream_round` abandons the round, so the result's content is the last complete
+    round's, which is empty here. The terminal passes `already_shown=True` (the text is on screen
+    above), but `outcome_panel` only said "what is above" when the content was non-empty, so it
+    fell back to "Stopped before there was anything to show."
+    """
+    from logic.common.cancel import CancelToken
+    from logic.inference.types import StreamChunk
+    from tui.render import outcome_panel
+
+    cancel = CancelToken()
+
+    def reply():
+        yield StreamChunk(content="The bug is in parse()")
+        cancel.request("ctrl-c")
+        yield StreamChunk(content=": it splits on")
+        yield StreamChunk(result=CompletionResult(content="never reached", finish_reason="stop"))
+
+    agent = _Agent(model=_Fake([reply()]), tools=catalog_subset("read_file"),
+                   workspace=Workspace(tmp_path), events=_Sink(), cancel=cancel)
+    stream = agent.stream("Why does parse() fail?")
+    on_screen = "".join(stream)
+    result = stream.result
+    console = Console(file=io.StringIO(), width=200)
+    console.print(outcome_panel(result.stop_reason, result.content, already_shown=bool(on_screen)))
+    shown = " ".join(console.file.getvalue().split())
+    assert on_screen == "The bug is in parse()" and result.stop_reason == "cancelled"
+    assert "Stopped before there was anything to show" not in shown, shown

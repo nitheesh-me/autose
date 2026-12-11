@@ -7,6 +7,7 @@ import AutoSEModel.Pipeline.Ledger
 import AutoSEModel.Pipeline.Classifier
 import AutoSEModel.Pipeline.Inputs
 import AutoSEModel.Pipeline.Facts
+import AutoSEModel.Pipeline.Runner
 import AutoSEModel.Staged
 
 namespace AutoSE.Pipeline.JsonIO
@@ -89,6 +90,13 @@ def factsJson : Json :=
       ("requirement_frozen", toJson f.requirementFrozen),
       ("requirements_imports_inference", toJson f.requirementsImportsInference)])]
 
+/-- A fingerprint: absent or `null` is unknown, `"absent"` a missing file, a number content. -/
+def optPrint (j : Json) (k : String) : Inputs.Print :=
+  match j.getObjVal? k with
+  | .ok (Json.str "absent") => some none
+  | .ok v => match v.getNat? with | .ok n => some (some n) | .error _ => none
+  | .error _ => none
+
 def disk (j : Json) : Except String Inputs.Disk := do
   match ← getStr j "kind" with
   | "file" => return .file (← j.getObjValAs? Nat "content") ((j.getObjValAs? Bool "big").toOption.getD false)
@@ -122,6 +130,10 @@ def evalFn (fn : String) (j : Json) : Except String Json := do
     return Json.mkObj [("tier", toJson (tierName t)), ("source", toJson srcName)]
   | "pipeline_path_tokens" =>
     return strs (Inputs.pathTokens (← getStr j "text").toList)
+  | "pipeline_failure_reason" =>
+    return str (Runner.failureReason (← getStr j "complaint").toList)
+  | "pipeline_retry_pause" =>
+    return toJson (Runner.retryPause (← j.getObjValAs? Nat "attempt"))
   | "pipeline_named_section" =>
     let files ← j.getObjValAs? (Array (Array String)) "files"
     let views ← j.getObjValAs? (Array Json) "views"
@@ -144,7 +156,8 @@ def evalFn (fn : String) (j : Json) : Except String Json := do
         let ch : Inputs.Change := {
           path := (← getStr c "path").toList, before := optNat c "before", after := optNat c "after",
           restorable := (c.getObjValAs? Bool "restorable").toOption.getD true,
-          diffLen := ← c.getObjValAs? Nat "diff_len" }
+          diffLen := ← c.getObjValAs? Nat "diff_len",
+          beforePrint := optPrint c "before_print", afterPrint := optPrint c "after_print" }
         return (ch, ← disk (← c.getObjVal? "disk"))
       return match Inputs.runChanges (some cs) with
         | none => Json.null

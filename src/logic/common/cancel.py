@@ -22,6 +22,16 @@ Why cooperative rather than an exception thrown at the loop from outside:
 
 A token is reusable: :meth:`clear` resets it, so a session arms one token once
 and clears it at the start of every turn instead of rebuilding the plumbing.
+
+**A ctrl-c can land inside it (#96).** The TUI calls :meth:`request` from a
+signal handler, which runs on the main thread between any two bytecodes,
+including while the main thread is itself inside :meth:`clear` or
+:attr:`reason`. So nothing the main thread does here may hold a lock that
+:meth:`request` then waits for: not this token's lock, and not the lock inside
+``threading.Event`` that ``Event.clear()`` takes. Hence :meth:`clear` swaps in
+a fresh request in one assignment instead of clearing the old one, the reason
+travels with the request it belongs to, and the lock, kept only so two threads
+asking at once agree on which was first, is re-entrant.
 """
 
 from __future__ import annotations
@@ -31,15 +41,23 @@ import threading
 __all__ = ["CancelToken"]
 
 
+class _Request(threading.Event):
+    """One turn's stop: the flag, and the reason the first request gave."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.reason = ""
+
+
 class CancelToken:
     """A thread-safe, resettable "please stop" flag with a reason attached."""
 
-    __slots__ = ("_event", "_lock", "_reason")
+    __slots__ = ("_event", "_lock")
 
     def __init__(self) -> None:
-        self._event = threading.Event()
-        self._lock = threading.Lock()
-        self._reason = ""
+        self._event = _Request()
+        # Re-entrant: a ctrl-c handler may run on the thread that holds it.
+        self._lock = threading.RLock()
 
     def request(self, reason: str = "") -> bool:
         """Ask the run to stop. Returns whether *this* call was the first.
@@ -49,17 +67,23 @@ class CancelToken:
         abort outright instead of appearing to do nothing.
         """
         with self._lock:
-            first = not self._event.is_set()
+            # The request this call lands on, read once: a `clear` the call
+            # interrupted may swap in a new one after it returns (#96).
+            current = self._event
+            first = not current.is_set()
             if first:
-                self._reason = reason.strip()
-            self._event.set()
+                current.reason = reason.strip()
+                current.set()
         return first
 
     def clear(self) -> None:
-        """Re-arm the token, discarding any earlier request."""
-        with self._lock:
-            self._reason = ""
-            self._event.clear()
+        """Re-arm the token, discarding any earlier request.
+
+        One assignment, with no lock held: a ctrl-c landing before it is
+        discarded with the rest (as a press just before the turn is, DR-030.c8),
+        and one landing after it stands, with its reason (#96).
+        """
+        self._event = _Request()
 
     @property
     def requested(self) -> bool:
@@ -69,14 +93,14 @@ class CancelToken:
     @property
     def reason(self) -> str:
         """Why the stop was asked for, or ``""`` when no reason was given."""
-        with self._lock:
-            return self._reason
+        return self._event.reason
 
     def wait(self, timeout: float | None = None) -> bool:
         """Block until a stop is requested, or *timeout* elapses.
 
         For a caller that would otherwise sleep — a poller, a queue wait —
-        so it wakes on a stop instead of after its next tick.
+        so it wakes on a stop instead of after its next tick. It waits on the
+        current request; a :meth:`clear` after it starts does not wake it.
         """
         return self._event.wait(timeout)
 
@@ -84,5 +108,5 @@ class CancelToken:
         return self._event.is_set()
 
     def __repr__(self) -> str:  # pragma: no cover - diagnostics only
-        state = f"requested {self._reason!r}" if self.requested else "armed"
+        state = f"requested {self.reason!r}" if self.requested else "armed"
         return f"<CancelToken {state}>"

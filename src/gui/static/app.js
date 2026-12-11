@@ -316,6 +316,9 @@ function handleFrame(frame) {
         entry.current = frame.current || null;
         if (!frame.running) entry.stopping = false;
       }
+      // A turn started or ended: whatever Stop was pressed here for this
+      // session has been answered, whether or not it is the one on screen.
+      stopsRequested.delete(id);
       // The authoritative "is a turn running" for everything that renders off
       // it — the composer, the tier and model pickers, the presence label, the
       // Stop control. The server only broadcasts a full state frame when a
@@ -324,7 +327,6 @@ function handleFrame(frame) {
       if (state && isFocused(id)) {
         state.running = Boolean(frame.running);
         if (!frame.running) state.stopping = false;
-        stopRequested = false;
       }
       if (frame.running) {
         startRun(id, frame.current || {});
@@ -356,6 +358,7 @@ function handleFrame(frame) {
           : `Stopping ${shortId(id)} after its current step.`
       );
       renderStatus();
+      renderHeader(); // a stop holds the queue, so the tier note changes
       renderRail();
       break;
     }
@@ -426,6 +429,7 @@ function handleFrame(frame) {
         state.queue_reopened = Boolean(frame.reopened);
         renderConversation();
         renderStatus(); // the composer's hint says what a queued request waits for
+        renderHeader(); // and the tier note, how long the switch stays locked
       }
       renderRail();
       break;
@@ -511,6 +515,7 @@ function handleEvent(id, frame) {
     !run &&
     ![
       "session_save_failed",
+      "history_dropped",
       "model_selected",
       "history_cleared",
       "tier_changed",
@@ -730,11 +735,7 @@ function handleEvent(id, frame) {
       break;
     // DR-039: a retried tool call is visible, not silently absorbed.
     case "tool_call_malformed":
-      pushActivity(run, {
-        kind: "fail",
-        icon: "△",
-        html: `The model wrote a tool call the runtime could not parse; asked it to write it again (${escapeHtml(String(data.attempt || 1))}/3)`,
-      });
+      pushActivity(run, { kind: "fail", icon: "△", html: malformedLine(data.reason, data.attempt) });
       break;
     case "agent_stalled":
       pushActivity(run, { kind: "fail", icon: "△", html: escapeHtml(frame.message || "Stopped going in circles") });
@@ -755,7 +756,8 @@ function handleEvent(id, frame) {
       pushActivity(run, {
         kind: "fail",
         icon: "△",
-        html: escapeHtml(`${data.stage || "It"} stopped after ${data.rounds || 0} round(s) — keeping what it had`),
+        // #150: a stop mid-reply keeps no reply.
+        html: escapeHtml(`${data.stage || "It"} stopped after ${data.rounds || 0} round(s) — ${data.kept === false ? "no finished reply to keep" : "keeping what it had"}`),
       });
       break;
     case "context_truncated_by_runtime":
@@ -777,6 +779,10 @@ function handleEvent(id, frame) {
       break;
     case "session_save_failed":
       toast(`This session could not be saved: ${frame.message}`, "bad");
+      break;
+    case "history_dropped":
+      // DR-004 (#27): a failed summary dropped the oldest exchange.
+      toast(frame.message, "bad");
       break;
     default:
       break;
@@ -833,7 +839,12 @@ function adoptState() {
     seat.run.running = false;
     stopTimer(seat.run);
   }
-  if (!state.running) stopRequested = false;
+  // A Stop pressed here is over once its session is no longer running.
+  const running = new Set((state.open || []).filter((entry) => entry.running).map((entry) => entry.session_id));
+  if (state.running) running.add(focusId());
+  stopsRequested.forEach((id) => {
+    if (!running.has(id)) stopsRequested.delete(id);
+  });
   renderHeader();
   renderStatus();
   renderConversation();
@@ -910,19 +921,40 @@ function renderHeader() {
   const tiers = state.tiers || [];
   const chosen = state.auto_classify ? "auto" : state.tier;
   // The tier as a switch: Auto, then each tier, with what it does on hover.
-  const locked = !state.ready || state.running;
+  // DR-031 (#31): a working session's tier is refused, so while it runs the
+  // switch is locked, looks it, and says why instead of what each tier does.
+  const busy = Boolean(state.ready && state.running);
+  const locked = !state.ready || busy;
+  const items = [
+    { name: "auto", label: "Auto", title: "Pick a tier for each request" },
+    ...tiers.map((tier) => ({ name: tier.name, label: humanize(tier.name), title: `${tier.name}: ${TIER_SHORT[tier.name] || tier.summary}` })),
+  ];
+  // A queue that is not held starts its next request as this run ends
+  // (DR-042), so the switch stays locked until the queue has run too. A run
+  // being stopped holds the queue instead, so then only the run counts. The
+  // snapshot's `stopping` is the server's word, not a click still in flight.
+  const queued = ((state.queue || []).length > 0) && !state.queue_held && !state.stopping;
+  const why = queued
+    ? "The tier cannot change while this session works. Wait for its run and the requests queued behind it to finish, or open another session."
+    : "The tier cannot change while this session's run works. Wait for it to finish, or open another session.";
   setHtml(
     dom.tier,
-    [
-      { name: "auto", label: "Auto", title: "Pick a tier for each request" },
-      ...tiers.map((tier) => ({ name: tier.name, label: humanize(tier.name), title: `${tier.name}: ${TIER_SHORT[tier.name] || tier.summary}` })),
-    ]
+    items
       .map(
         (item) =>
-          `<button type="button" data-tier="${escapeHtml(item.name)}" aria-pressed="${item.name === chosen}" title="${escapeHtml(item.title)}"${locked ? " disabled" : ""}>${tierIconMarkup(item.name, 15)}${escapeHtml(item.label)}</button>`
+          `<button type="button" data-tier="${escapeHtml(item.name)}" aria-pressed="${item.name === chosen}" title="${escapeHtml(busy ? why : item.title)}"${locked ? " disabled" : ""}>${tierIconMarkup(item.name, 15)}${escapeHtml(item.label)}</button>`
       )
       .join("")
   );
+  dom.tier.classList.toggle("busy", busy);
+  const lockNote = el("tier-lock");
+  // No tier is named: a request can carry its own (DR-049), and the run's
+  // tier is on its card, so the note says only that the switch waits.
+  lockNote.hidden = !busy;
+  lockNote.textContent = busy
+    ? (queued ? "The tier can change once this run and the queued requests end" : "The tier can change once this run ends")
+    : "";
+  lockNote.title = busy ? why : "";
 
   // DR-036: every usable provider's models, grouped, once /api/providers has
   // answered; until then the focused session's own provider's list.
@@ -1080,7 +1112,7 @@ function renderStatus() {
   // place* while one is going rather than sitting beside a dead "Working…"
   // button — the control is where the hand already is. `stopping` comes from
   // the snapshot, so a reopened tab does not offer a button already pressed.
-  const stopping = Boolean(state.stopping || stopRequested);
+  const stopping = stopPending(focusId());
   dom.send.hidden = false;
   dom.stop.hidden = !state.running;
   dom.stop.disabled = stopping;
@@ -1149,8 +1181,13 @@ function renderSessionBar() {
   (state.history || []).forEach((turn) => (turn.changes || []).forEach((change) => files.add(change.path)));
   el("sb-changes-count").textContent = files.size ? String(files.size) : "";
   el("open-diff").disabled = !files.size;
+  // The running run's edits are counted as the Changes tab counts them (#104);
+  // its diff opens here once it finishes.
+  const edits = state.running ? runningEdits() : 0;
   el("open-diff").title = files.size
     ? `${plural(files.size, "file")} changed in this session: see the diffs`
+    : edits
+    ? `This run has made ${plural(edits, "edit")} so far; its diff opens here when it finishes`
     : "Nothing changed in this session yet";
   el("clear-history").disabled = !(state.history || []).length || Boolean(state.running);
 }
@@ -1569,7 +1606,8 @@ const OUTCOME_REASONS = {
   round_cap: "The round limit was reached before an answer was written.",
   empty_answer: "Its reply was empty. A full context window is the usual cause: raise it under CTX and run again.",
   no_result: "The run ended without producing a result.",
-  cancelled: "Stopped before there was anything to show.",
+  // #150: what streamed before the stop was shown, but the reply was not kept.
+  cancelled: "Stopped before it had a finished reply to keep.",
   inference_failed:
     "A call to the model failed and the run could not continue. Anything it wrote before " +
     "that is listed.",
@@ -2056,10 +2094,7 @@ function changesView() {
     })
     .filter((turn) => turn.files.length)
     .reverse();
-  const run = focusedRun();
-  const liveEdits = run
-    ? run.steps.filter((step) => step.type === "tool" && ["write_file", "edit_file"].includes(step.tool) && step.status === "done").length
-    : 0;
+  const liveEdits = runningEdits();
   const diffs = new Map();
   turns.forEach((turn) => {
     const cached = changeDiffs.get(`${session}:${turn.index}`);
@@ -2134,7 +2169,7 @@ function setInspectorOpen(open) {
 function renderCardStop() {
   const run = focusedRun();
   if (!run || !run.dom) return;
-  const stopping = Boolean((state && state.stopping) || stopRequested);
+  const stopping = stopPending(focusId());
   run.dom.stop.hidden = !run.running;
   run.dom.stop.disabled = stopping;
   setText(run.dom.stop, stopping ? "Stopping…" : "Stop");
@@ -3115,20 +3150,31 @@ async function submitPrompt() {
   renderStatus();
 }
 
-//: Set the moment Stop is clicked, so the button changes before the server
-//: answers, and cleared when the turn ends. The snapshot's `stopping` is the
-//: authority; this only covers the round trip.
-let stopRequested = false;
+//: The sessions whose Stop was clicked in this tab, by id (#131): an id goes
+//: in the moment Stop is clicked, so the button changes before the server
+//: answers, and comes out when that session's turn ends. The snapshot's
+//: per-session `stopping` is the authority; this only covers the round trip.
+const stopsRequested = new Set();
+
+/* Whether a session's Stop reads "Stopping…": pressed here, or stopping by
+ * the server's account (its rail entry, or the snapshot when it is focused). */
+function stopPending(id) {
+  const entry = openEntry(id);
+  return stopsRequested.has(id)
+    || Boolean(entry && entry.stopping)
+    || Boolean(state && isFocused(id) && state.stopping);
+}
 
 async function requestStop() {
-  if (stopRequested || !(state && state.running)) return;
-  stopRequested = true;
+  const id = focusId();
+  if (stopsRequested.has(id) || !(state && state.running)) return;
+  stopsRequested.add(id);
   renderStatus();
-  const payload = await post("/api/interrupt", { session: focusId() });
+  const payload = await post("/api/interrupt", { session: id });
   if (!payload) {
     // The turn had already ended, or the request failed: let the next state
     // frame decide what the button should say.
-    stopRequested = false;
+    stopsRequested.delete(id);
     renderStatus();
   }
 }
@@ -3843,6 +3889,18 @@ function escapeHtml(value) {
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;")
     .replace(/'/g, "&#039;");
+}
+
+/* The line for a retried reply (DR-039), live and after a reload (steps.js).
+ * `reason` is the error's words for the person (#110), such as "it kept
+ * repeating itself" for a reply DR-084 stopped; without them the runtime
+ * could not parse the tool call the model wrote (#115). */
+function malformedLine(reason, attempt) {
+  const count = `(${escapeHtml(String(attempt || 1))}/3)`;
+  const why = String(reason || "").trim();
+  return why
+    ? `The model's reply was stopped: ${escapeHtml(why)}; asked it again ${count}`
+    : `The model wrote a tool call the runtime could not parse; asked it to write it again ${count}`;
 }
 
 /* A deliberately small markdown subset: headings, lists, fences, tables, and

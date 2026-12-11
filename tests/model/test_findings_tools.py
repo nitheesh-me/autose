@@ -20,7 +20,7 @@ from logic.common.tool_output import BoundedToolOutput
 from logic.common.tools import catalog_subset
 from logic.common.workspace import Workspace
 from logic.inference.types import ToolCall
-from logic.workflows.stages import STAGES
+from logic.workflows.stages import STAGES, validate_scratch_guard
 from tests.support.fakes import (
     RecordingApprovalGate,
     ScriptedChatModel,
@@ -93,11 +93,13 @@ def test_plan_stage_is_read_only(tmp_path):
     assert not (tmp_path / "app.py").exists()
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason="model finding, nitheesh-me/autose#16")
-def test_validate_stage_has_no_write_tool():
-    """DR-008.c6 — `AutoSE.Tools.Stages.validate_has_write_file`."""
-    assert not STAGES["validate"].can_write
+def test_validate_stage_writes_only_scratch():
+    """DR-008.c6, fixed by nitheesh-me/autose#16 (DR amended) —
+    `AutoSE.Tools.Stages.validate_writes_only_scratch`."""
+    tools = STAGES["validate"].tool_names
+    assert "edit_file" not in tools
+    assert [t for t in tools if t in ("write_file", "edit_file")] == ["write_file"]
+    assert STAGES["validate"].guard is validate_scratch_guard
 
 
 def _unstripped_sites() -> list[str]:
@@ -117,27 +119,24 @@ def _unstripped_sites() -> list[str]:
 
 
 
-@finding(7)
 def test_a_lookalike_space_gets_a_note():
-    """DR-085.c20 — `AutoSE.Tools.Slips.thin_space_unnoted`."""
+    """DR-085.c20, fixed by nitheesh-me/autose#71 — `AutoSE.Tools.Slips.lookalike_spaces_noted`."""
     from logic.common.tools.invisible import invisible_note
 
     assert invisible_note("price: 100") != ""  # U+2009 THIN SPACE looks like a space
     assert "U+2009" in invisible_note("a b‎​⁠﻿")
 
 
-@finding(8)
 def test_an_append_is_not_checked(tmp_path):
-    """DR-085.c13 — `AutoSE.Tools.Slips.first_append_checked`."""
+    """DR-085.c13, fixed by nitheesh-me/autose#72 — `AutoSE.Tools.Slips.appends_unchecked`."""
     from logic.common.tools.filesystem import write_file
 
     first = write_file("agent.py", "def answer(\n", append=True, workspace=Workspace(tmp_path))
     assert "no longer parses" not in first
 
 
-@finding(9)
 def test_unparseable_edits_text_says_where_it_breaks(tmp_path):
-    """DR-085.c15 — `AutoSE.Tools.Slips.trailing_text_unlocated`."""
+    """DR-085.c15, fixed by nitheesh-me/autose#73 — `AutoSE.Tools.Slips.undecoded_text_located`."""
     from logic.common.tools.editing import edit_file
 
     (tmp_path / "x.py").write_text("a = 1\n")
@@ -146,9 +145,8 @@ def test_unparseable_edits_text_says_where_it_breaks(tmp_path):
     assert out.startswith("Error") and "at character" in out
 
 
-@finding(10)
 def test_a_moved_background_command_says_so(tmp_path):
-    """DR-085.c22 — `AutoSE.Tools.Slips.background_move_unsaid`."""
+    """DR-085.c22, fixed by nitheesh-me/autose#74 — `AutoSE.Tools.Slips.misremembered_root_said`."""
     from logic.common.processes import ProcessManager
     from logic.common.tools.shell import run_command
 
@@ -164,24 +162,96 @@ def test_a_moved_background_command_says_so(tmp_path):
     assert "Ran in the workspace root" in out
 
 
+
+def test_every_kind_of_invisible_character_is_named():
+    """DR-085.c20 (#71): a note names every kind, past three too, and each non-ASCII space."""
+    from logic.common.tools.invisible import invisible_note
+
+    note = invisible_note("a\u200e\u200b\u2060\ufeff\u2003\u205f\u00a0b")
+    for code in ("200E", "200B", "2060", "FEFF", "2003", "205F", "00A0"):
+        assert f"U+{code}" in note
+    assert invisible_note("a b\tc\n") == ""
+
+
+def test_error_output_gets_the_note_too(tmp_path):
+    """DR-085.c20 (#71): a look-alike space in a command's error output is noted, at its line."""
+    from logic.common.tools.shell import run_command
+
+    out = run_command("printf 'one\\n' && printf 'price:\\342\\200\\211100\\n' >&2",
+                      workspace=Workspace(tmp_path))
+    assert "U+2009" in out
+    shown = out[: out.index("\n\n[Note:")]
+    line = next(n for n, text in enumerate(shown.splitlines(), 1) if "\u2009" in text)
+    assert f"on line {line}," in out
+
+
+
+def test_a_background_command_s_first_output_gets_the_note(tmp_path):
+    """DR-085.c20 (#71): the first output a background start shows is noted too."""
+    from logic.common.processes import ProcessManager
+    from logic.common.tools.shell import run_command
+
+    manager = ProcessManager()
+    try:
+        out = run_command("printf 'price:\\342\\200\\211100\\n'", background=True,
+                          workspace=Workspace(tmp_path), processes=manager)
+    finally:
+        manager.stop_all()
+    assert "Started in the background" in out and "U+2009" in out
+
+
+def test_a_space_the_output_starts_with_is_kept_and_noted(tmp_path):
+    """DR-085.c20 (#71): a no-break space at the very start is not trimmed away unnoted."""
+    from logic.common.tools.shell import run_command
+
+    out = run_command("printf '\\302\\240x\\n'", workspace=Workspace(tmp_path))
+    assert out.startswith("\u00a0x") and "U+00A0" in out and "on line 1," in out
+
+def test_every_part_of_a_file_written_in_parts_is_unchecked(tmp_path):
+    """DR-085.c13 (#72): the first and later parts are appended unchecked; a whole write is checked."""
+    from logic.common.tools.filesystem import write_file
+
+    ws = Workspace(tmp_path)
+    first = write_file("agent.py", "def answer(\n", append=True, workspace=ws)
+    second = write_file("agent.py", "    return 42\n", append=True, workspace=ws)
+    assert first.startswith("Appended 1 line(s) to agent.py (1 in total)")
+    assert "no longer parses" not in second
+    assert (tmp_path / "agent.py").read_text() == "def answer(\n    return 42\n"
+    assert "no longer parses" in write_file("other.py", "def f(\n", workspace=ws)
+
+
+def test_text_after_the_edits_array_is_located(tmp_path):
+    """DR-085.c15 (#73): the error names where the extra text starts and quotes it."""
+    from logic.common.tools.editing import edit_file
+
+    (tmp_path / "x.py").write_text("a = 1\n")
+    text = '[{"old_str": "a = 1", "new_str": "a = 2"}] then'
+    out = edit_file("x.py", text, workspace=Workspace(tmp_path))
+    assert f"at character {text.index('then')}, after the JSON, comes 'then'" in out
+    assert "Leave out what comes after the JSON." in out
+    assert (tmp_path / "x.py").read_text() == "a = 1\n"
+    broken = edit_file("x.py", '[{"old_str": "a\\q"}]', workspace=Workspace(tmp_path))
+    assert "at character" in broken and "not escaped" in broken
+
 class _Execute(_Stage):
     name = "execute"
     requires_changes = True
 
 
-@finding(11)
 def test_a_denied_write_is_not_counted_as_a_change(tmp_path):
-    """CODE.requires-changes — `AutoSE.Tools.FailedWrite.denied_write_counts_as_change`.
+    """CODE.requires-changes, fixed by nitheesh-me/autose#119 — `AutoSE.Tools.FailedWrite.change_needs_a_write_that_ran`.
 
     With edits gated (`ApprovalPolicy.including_edits()`), Execute's only write is denied. The
-    stage changed no file, so before it answers it is told to make the changes.
+    stage changed no file, so before it answers it is told to make the changes, as many times
+    as a stage that never wrote (`_MAX_NO_CHANGE_NUDGES`).
     """
+    from logic.common.agent import _MAX_NO_CHANGE_NUDGES
     from logic.common.approval import ApprovalPolicy
 
     events = RecordingEventSink()
     agent = _Execute(
-        model=ScriptedChatModel([calls(tool_call("write_file", path="a.py", content="x = 1\n")),
-                                 answer("done"), answer("done")]),
+        model=ScriptedChatModel([calls(tool_call("write_file", path="a.py", content="x = 1\n"))]
+                                + [answer("done")] * (_MAX_NO_CHANGE_NUDGES + 1)),
         tools=catalog_subset("write_file"), workspace=Workspace.at(tmp_path), events=events,
         approval_gate=RecordingApprovalGate(default=False),
         approval_policy=ApprovalPolicy.including_edits(),
@@ -189,16 +259,72 @@ def test_a_denied_write_is_not_counted_as_a_change(tmp_path):
     agent.run("go")
     assert not (tmp_path / "a.py").exists()
     assert [e.message for e in events.of_type("agent_nudged")] == [
-        "asked to make the changes; none were made"]
+        "asked to make the changes; none were made"] * _MAX_NO_CHANGE_NUDGES
 
 
-@finding(12)
+def test_denied_writes_are_progress_only_when_new(tmp_path):
+    """CODE.requires-changes, fixed by nitheesh-me/autose#119 (review of the fix).
+
+    A denial names only the path, so eight different writes to `a.py`, each declined, read
+    the same. Each is a new call, so none is taken for a stage learning nothing new; the
+    same declined write sent again is.
+    """
+    from logic.common.approval import ApprovalPolicy
+
+    def run(contents):
+        events = RecordingEventSink()
+        agent = _Execute(
+            model=ScriptedChatModel([calls(tool_call("write_file", path="a.py", content=c))
+                                     for c in contents] + [answer("done")] * 8),
+            tools=catalog_subset("write_file"), workspace=Workspace.at(tmp_path), events=events,
+            approval_gate=RecordingApprovalGate(default=False),
+            approval_policy=ApprovalPolicy.including_edits())
+        agent.run("go")
+        return events.of_type("agent_stalled")
+
+    assert run([f"x = {i}\n" for i in range(8)]) == []
+    assert run(["x = 0\n"] * 8)
+
+
+def test_a_denied_write_gets_no_revert_note(tmp_path):
+    """CODE.requires-changes, fixed by nitheesh-me/autose#119 — `AutoSE.Tools.FailedWrite.change_needs_a_write_that_ran`.
+
+    The same stage writes `a.py` as `x = 1`, then `x = 2` (both approved), then `x = 1`
+    again, which the person denies. The file is still `x = 2`, so the denial is all the model
+    is told: no note that it went back to content it wrote before.
+    """
+    from logic.common.approval import ApprovalDecision, ApprovalPolicy
+
+    class ThirdDenied:
+        def __init__(self):
+            self.asked = 0
+
+        def request(self, request):
+            self.asked += 1
+            return ApprovalDecision(approved=self.asked < 3, reason="scripted test decision")
+
+    def write(text):
+        return calls(tool_call("write_file", path="a.py", content=text))
+
+    model = ScriptedChatModel([write("x = 1\n"), write("x = 2\n"), write("x = 1\n"),
+                               answer("done")])
+    agent = _Execute(model=model, tools=catalog_subset("write_file"),
+                     workspace=Workspace.at(tmp_path), events=RecordingEventSink(),
+                     approval_gate=ThirdDenied(),
+                     approval_policy=ApprovalPolicy.including_edits())
+    agent.run("go")
+    denied = [m["content"] for m in model.requests[3]["messages"] if m.get("role") == "tool"][-1]
+    assert denied.startswith("Denied:")
+    assert "already wrote earlier" not in denied
+    assert (tmp_path / "a.py").read_text() == "x = 2\n"
+
+
 def test_a_failed_write_is_not_refused_after_a_background_command_changed_its_file(tmp_path):
-    """DR-070.c8 — `AutoSE.Tools.FailedWrite.background_change_unseen`.
+    """DR-070.c8, fixed by nitheesh-me/autose#120 — `AutoSE.Tools.FailedWrite.refusal_states_checked_facts`.
 
     A background command (DR-062) is started, then an edit fails. While the model writes its
-    next reply the command rewrites the file, so the same edit would now succeed. The resend is
-    refused with "No file has changed since".
+    next reply the command rewrites the file, so the same edit would now succeed. The resend
+    used to be refused with "No file has changed since"; it now runs, and succeeds.
     """
     import os
     from functools import partial
@@ -234,6 +360,60 @@ def test_a_failed_write_is_not_refused_after_a_background_command_changed_its_fi
     resent = [m["content"] for m in model.requests[3]["messages"] if m.get("role") == "tool"][-1]
     assert "No file has changed since" not in resent
     assert (tmp_path / "t.py").read_text() == "a = 2\n"
+
+
+def test_a_file_rewritten_during_the_failing_write_is_not_taken_for_what_it_failed_against(tmp_path):
+    """DR-070.c9, fixed by nitheesh-me/autose#120 (review of the fix) — `AutoSE.Tools.FailedWrite.resend_refused_only_while_file_same`.
+
+    The file is read before the write runs. A background command that rewrites it while the
+    failing edit runs leaves it holding something else than what the edit failed against, so
+    the same edit sent again runs.
+    """
+    from logic.common.tools.editing import edit_file
+
+    (tmp_path / "t.py").write_text("a = 0\n")
+
+    def racing(*args, **kwargs):
+        out = edit_file(*args, **kwargs)
+        (tmp_path / "t.py").write_text("a = 1\n")  # a background command, mid-call
+        return out
+
+    edit = calls(tool_call("edit_file", path="t.py", edits=[{"old_str": "a = 1", "new_str": "a = 2"}]))
+    events = RecordingEventSink()
+    agent = _Stage(model=ScriptedChatModel([edit, edit, answer("done")]),
+                   tools=catalog_subset("edit_file"), workspace=Workspace.at(tmp_path),
+                   events=events, approval_gate=AutoApproveGate(authorized_by="test"),
+                   tool_overrides={"edit_file": racing})
+    agent.run("go")
+    runs = sum(1 for e in events.of_type("tool_called") if e.data.get("tool") == "edit_file")
+    assert runs == 2
+    assert (tmp_path / "t.py").read_text() == "a = 1\n"  # the racing handler wrote it back
+
+
+def test_a_write_to_a_named_pipe_does_not_hang(tmp_path):
+    """#120 review: the file is read before every write, and reading a named pipe with no
+    writer blocks. A write to one returns its error, as it did before."""
+    import os
+    import threading
+
+    if not hasattr(os, "mkfifo"):
+        pytest.skip("needs a named pipe")
+    os.mkfifo(tmp_path / "t.py")
+    model = ScriptedChatModel([calls(tool_call("write_file", path="t.py", content="x\n")),
+                               answer("done")])
+    agent = _Stage(model=model, tools=catalog_subset("write_file"),
+                   workspace=Workspace.at(tmp_path), events=RecordingEventSink(),
+                   approval_gate=AutoApproveGate(authorized_by="test"))
+    worker = threading.Thread(target=agent.run, args=("go",), daemon=True)
+    worker.start()
+    worker.join(timeout=10)
+    if worker.is_alive():  # unblock the read, so the thread can end
+        with open(tmp_path / "t.py", "w"):
+            pass
+        worker.join(timeout=10)
+        pytest.fail("the write to a named pipe hung")
+    result = [m["content"] for m in model.requests[1]["messages"] if m.get("role") == "tool"]
+    assert result and result[-1].startswith("Error")
 
 
 @pytest.mark.parametrize("command", [{"command": "echo hi", "cwd": "nope"},

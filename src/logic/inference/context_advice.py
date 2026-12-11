@@ -256,9 +256,10 @@ def advise_context(
     )
 
 
-#: The windows offered for choosing (DR-035): powers of two from AutoSE's
-#: minimum up, which is how runtimes and model cards talk about windows.
-_PRESETS = (8_192, 16_384, 32_768, 65_536, 131_072, 262_144)
+#: The windows offered for choosing (DR-035) are powers of two from AutoSE's
+#: minimum up to the model's maximum, which is how runtimes and model cards
+#: talk about windows. 2**63 is far past any window, so this is no cap (#30).
+_POWERS_OF_TWO = tuple(2**k for k in range(64))
 
 #: Without a published maximum, no offer goes past this.
 _UNKNOWN_MAXIMUM_CAP = 131_072
@@ -304,12 +305,15 @@ def window_choices(
         else "more room for long runs; uses more memory"
     )
     offered = sorted(
-        {t for t in _PRESETS if min_usable <= t <= ceiling}
+        {t for t in _POWERS_OF_TWO if min_usable <= t <= ceiling}
         | ({info.context_length} if info.context_length else set())
     )
     choices = []
     for tokens in offered:
-        if tokens < comfortable // 2:
+        if tokens < min_usable:
+            # Only the window in use is offered below the floor (#122).
+            note = "below AutoSE's minimum — too small for AutoSE to work in"
+        elif tokens < comfortable // 2:
             note = "AutoSE's minimum — multi-stage runs will drop earlier reads"
         elif tokens < comfortable:
             note = "tight for craft and forge; fine for quick questions"
