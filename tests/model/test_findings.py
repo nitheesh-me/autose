@@ -53,12 +53,12 @@ def test_stage_is_read_from_its_slot_only():
     assert verdict.target == "execute"
 
 
-@finding("#3")
-def test_missing_stage_goes_to_earliest():
-    """DR-017.c12 — `AutoSE.craft_design_goes_to_execute`."""
+def test_missing_stage_goes_to_execute():
+    """DR-017.c12, fixed by nitheesh-me/autose#3 (DR amended) —
+    `AutoSE.missing_stage_goes_to_execute`."""
     verdict = derive_verdict("VERDICT: FAIL design — rethink it", LEDGER,
                              available_targets=("plan", "execute"))
-    assert verdict.target == "plan"
+    assert verdict.target == "execute"
 
 
 def test_explicit_fail_keeps_its_reason_in_the_recheck(tmp_path):

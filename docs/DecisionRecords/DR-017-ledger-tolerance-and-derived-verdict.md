@@ -49,7 +49,9 @@ The runner reads a single `VERDICT: PASS` / `VERDICT: FAIL <stage> — <reason>`
 - **No readable verdict line** → loopback. An unreadable gate is not a passed gate.
 - **`PASS` with every requirement verified** → pass.
 
-A loopback target naming a stage the running tier does not have — `design` under `craft` — is routed to the earliest stage that exists rather than failing the runner.
+A loopback target naming a stage the running tier does not have — `design` under `craft` — is routed to Execute (or to the tier's first stage, when it has no Execute) rather than failing the runner.
+
+**Amended (2026-12-12, #3):** A missing loopback stage goes to Execute, as `_resolve_target` does and DR-032 says. The sentence above now says so; before, it said the earliest stage that exists, which in craft is Plan (Discussion #137).
 
 ## Consequences
 

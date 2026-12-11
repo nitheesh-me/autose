@@ -117,7 +117,9 @@ writer. Lean proves exactly one terminal line, last, for each of those endings
   `{"type": "error", "kind": "terminated"|type(exc).__name__}` with `last=True`, then re-raise or
   return the code.
 
-## Dashboard-7: the process manager is not injected by the executor
+## Dashboard-7: the process manager is not injected by the executor, #60 (fixed)
+
+- **Fixed** (2026-12-12, #60): DR-062 amended per Discussion #140, so the record now says what the code does. DR-062.c9 is restated and proved by `AutoSE.Dashboard.Facts.binding_supplies_manager`; the old witness is kept untagged as `executor_injects_no_manager_before`, and the repro is an ordinary test.
 
 - **Claim:** DR-062.c9, "the manager is injected by the executor, and a model-supplied
   `processes` argument is dropped like `workspace` is."
