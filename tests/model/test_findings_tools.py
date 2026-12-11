@@ -321,6 +321,32 @@ def test_a_file_rewritten_during_the_failing_write_is_not_taken_for_what_it_fail
     assert (tmp_path / "t.py").read_text() == "a = 1\n"  # the racing handler wrote it back
 
 
+def test_a_write_to_a_named_pipe_does_not_hang(tmp_path):
+    """#120 review: the file is read before every write, and reading a named pipe with no
+    writer blocks. A write to one returns its error, as it did before."""
+    import os
+    import threading
+
+    if not hasattr(os, "mkfifo"):
+        pytest.skip("needs a named pipe")
+    os.mkfifo(tmp_path / "t.py")
+    model = ScriptedChatModel([calls(tool_call("write_file", path="t.py", content="x\n")),
+                               answer("done")])
+    agent = _Stage(model=model, tools=catalog_subset("write_file"),
+                   workspace=Workspace.at(tmp_path), events=RecordingEventSink(),
+                   approval_gate=AutoApproveGate(authorized_by="test"))
+    worker = threading.Thread(target=agent.run, args=("go",), daemon=True)
+    worker.start()
+    worker.join(timeout=10)
+    if worker.is_alive():  # unblock the read, so the thread can end
+        with open(tmp_path / "t.py", "w"):
+            pass
+        worker.join(timeout=10)
+        pytest.fail("the write to a named pipe hung")
+    result = [m["content"] for m in model.requests[1]["messages"] if m.get("role") == "tool"]
+    assert result and result[-1].startswith("Error")
+
+
 @pytest.mark.parametrize("command", [{"command": "echo hi", "cwd": "nope"},
                                      {"command": "cat /etc/hostname"}])
 def test_a_command_refused_by_its_own_checks_does_not_clear_the_failed_write_record(tmp_path, command):
