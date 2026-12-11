@@ -220,10 +220,13 @@ class App:
             # stop. The first press unwinds the turn at its next safe point and
             # still renders the partial answer, what was changed, and how to
             # undo it; a second press aborts as it always did.
+            # Cleared before the handler goes in, not by the turn after it:
+            # a ctrl-c in between would be announced, then wiped (#96).
+            self.session.clear_stop()
             with stop_on_interrupt(
                 self.session.request_stop, announce=self._announce_stop
             ):
-                stream = self.session.stream(prompt)
+                stream = self.session.stream(prompt, stop_armed=True)
                 for chunk in stream:
                     if self.activity.staged:
                         # A multi-stage run reports through stage events; its

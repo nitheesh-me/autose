@@ -166,9 +166,12 @@ def run_headless(
         # ordinary exit on a `kill` (DR-062): a second ctrl-c or kill while
         # background commands are being stopped must not cut the stream short
         # either (DR-027, #34).
+        # Cleared before the handler goes in, so a SIGINT just after it is
+        # this turn's stop, not wiped by the turn's own clear (#96).
+        session.clear_stop()
         with stop_on_interrupt(session.request_stop):
             try:
-                turn = session.run(prompt, tier=tier)
+                turn = session.run(prompt, tier=tier, stop_armed=True)
             except BaseException as exc:  # noqa: BLE001 - every ending gets its line
                 failure, reraise = _failure(exc)
             try:

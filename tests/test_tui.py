@@ -1481,6 +1481,87 @@ def test_the_first_interrupt_asks_the_run_to_stop_and_the_second_aborts():
     assert signal.getsignal(signal.SIGINT) is before
 
 
+def test_a_ctrl_c_just_before_the_turn_starts_is_that_turns_stop(tmp_path):
+    """#96: the terminal clears the stop before it installs its ctrl-c handler, not after.
+
+    A ctrl-c is raised the moment the turn is asked for (inside `Session.stream`, before
+    anything of the turn has run), with the handler installed. The handler says it is stopping;
+    the turn then stops instead of the stop being wiped by the turn's own clear."""
+    import signal
+
+    from tui.app import App
+
+    register_provider(
+        Provider(
+            name="test-tui-96",
+            chat_model=lambda settings: ScriptedChatModel([answer("Done.")] * 3),
+            catalog=lambda settings: SimpleNamespace(list_models=lambda: (_MODEL,)),
+            is_local=True,
+        ),
+        replace=True,
+    )
+    console = _console()
+    activity = ActivityIndicator(console)
+    session = Session(
+        inference=InferenceSettings(
+            base_url="http://test/v1", model=_MODEL.name, provider="test-tui-96"
+        ),
+        workspace=Workspace.at(tmp_path),
+        model_info=_MODEL,
+        auto_classify=False,
+        default_tier=SPARK,
+        events=activity,
+    )
+    app = App(session, console=console, approval_gate=TerminalApprovalGate(console),
+              activity=activity)
+    stream = session.stream
+
+    def pressed_first(*args, **kwargs):
+        signal.raise_signal(signal.SIGINT)  # a ctrl-c lands as the turn is asked for
+        return stream(*args, **kwargs)
+
+    session.stream = pressed_first
+    before = signal.getsignal(signal.SIGINT)
+    app._turn("say done")
+    assert signal.getsignal(signal.SIGINT) is before
+    shown = " ".join(console.file.getvalue().split())
+    assert "stopping after the current step" in shown
+    assert session.history[-1].stop_reason == "cancelled", shown
+
+
+def test_a_stray_stop_does_not_cancel_the_next_terminal_turn(tmp_path):
+    """DR-030.c8: a stop left set while no turn runs (a ctrl-c as the last turn ended) is cleared
+    when the next turn starts; the terminal clears it before installing its handler (#96)."""
+    from tui.app import App
+
+    register_provider(
+        Provider(
+            name="test-tui-96-stray",
+            chat_model=lambda settings: ScriptedChatModel([answer("Done.")] * 2),
+            catalog=lambda settings: SimpleNamespace(list_models=lambda: (_MODEL,)),
+            is_local=True,
+        ),
+        replace=True,
+    )
+    console = _console()
+    activity = ActivityIndicator(console)
+    session = Session(
+        inference=InferenceSettings(
+            base_url="http://test/v1", model=_MODEL.name, provider="test-tui-96-stray"
+        ),
+        workspace=Workspace.at(tmp_path),
+        model_info=_MODEL,
+        auto_classify=False,
+        default_tier=SPARK,
+        events=activity,
+    )
+    app = App(session, console=console, approval_gate=TerminalApprovalGate(console),
+              activity=activity)
+    session.request_stop("a ctrl-c as the last turn ended")
+    app._turn("say done")
+    assert session.history[-1].stop_reason != "cancelled"
+
+
 def test_a_stop_where_signals_are_unavailable_is_a_no_op(monkeypatch):
     import threading
 

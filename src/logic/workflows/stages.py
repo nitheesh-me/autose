@@ -275,6 +275,10 @@ STAGES: Mapping[str, StageSpec] = {
 class StageAgent(BaseAgent):
     """One stage's agent: a ``BaseAgent`` configured entirely by its spec."""
 
+    #: A stopped stage's text is dropped: `StagedWorkflow` raises
+    #: `RunCancelled` and keeps only the finished stages' artifacts.
+    keeps_a_stopped_reply = False
+
     def __init__(
         self,
         spec: StageSpec,

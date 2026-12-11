@@ -65,7 +65,7 @@ quote = 'A session owns one for its lifetime and clears it at the start of every
 kind = "liveness"
 scope = "model"
 reason = ""
-python = ["logic.session.Session._run", "logic.common.cancel.CancelToken.clear"]
+python = ["logic.session.Session._run", "logic.common.cancel.CancelToken.clear", "logic.session.Session.clear_stop", "logic.session.Session.stream"]
 
 [[claim]]
 id = "DR-030.c9"

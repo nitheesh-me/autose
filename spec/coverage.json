@@ -76,10 +76,10 @@
       "tui.headless",
       "tui.interrupt"
     ],
-    "functions_in_modelled_modules": 629,
-    "functions_mirrored": 255,
+    "functions_in_modelled_modules": 630,
+    "functions_mirrored": 256,
     "mirrors_diff_tested": 302,
-    "mirrors_total": 485,
+    "mirrors_total": 486,
     "lean_theorems": 549,
     "sorry_free": true
   },
@@ -3719,7 +3719,9 @@
       "quote": "A session owns one for its lifetime and clears it at the start of every turn.",
       "python": [
         "logic.session.Session._run",
-        "logic.common.cancel.CancelToken.clear"
+        "logic.common.cancel.CancelToken.clear",
+        "logic.session.Session.clear_stop",
+        "logic.session.Session.stream"
       ],
       "proved_by": [
         "AutoSE.Session.Limits.cleared_at_every_turn"
@@ -13948,6 +13950,13 @@
       "python": "logic.session.Session.clear_history",
       "status": "untouched",
       "lean": []
+    },
+    {
+      "python": "logic.session.Session.clear_stop",
+      "status": "mirrored",
+      "lean": [
+        "AutoSE.Session.Limits.step"
+      ]
     },
     {
       "python": "logic.session.Session.close",
