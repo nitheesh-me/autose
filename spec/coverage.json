@@ -1,11 +1,11 @@
 {
   "summary": {
-    "claims": 705,
-    "in_scope": 590,
+    "claims": 711,
+    "in_scope": 596,
     "by_status": {
       "out-of-scope": 115,
-      "proved": 563,
-      "refuted": 4,
+      "proved": 571,
+      "refuted": 2,
       "unmodelled": 23
     },
     "settled_pct": 96.1,
@@ -76,11 +76,11 @@
       "tui.headless",
       "tui.interrupt"
     ],
-    "functions_in_modelled_modules": 640,
-    "functions_mirrored": 260,
-    "mirrors_diff_tested": 311,
-    "mirrors_total": 497,
-    "lean_theorems": 561,
+    "functions_in_modelled_modules": 641,
+    "functions_mirrored": 261,
+    "mirrors_diff_tested": 316,
+    "mirrors_total": 502,
+    "lean_theorems": 567,
     "sorry_free": true
   },
   "by_dr": {
@@ -116,8 +116,7 @@
       "proved": 6
     },
     "DR-008": {
-      "proved": 4,
-      "refuted": 2
+      "proved": 6
     },
     "DR-009": {
       "proved": 8,
@@ -373,7 +372,7 @@
       "out-of-scope": 3
     },
     "DR-085": {
-      "proved": 28,
+      "proved": 34,
       "unmodelled": 2,
       "out-of-scope": 2
     }
@@ -1216,37 +1215,39 @@
       "id": "DR-008.c3",
       "dr": "DR-008",
       "kind": "safety",
-      "status": "refuted",
+      "status": "proved",
       "quote": "A design/decision-record-producing stage may create or edit decision-record files only inside the recognized decision-records directory.",
       "python": [
-        "logic.workflows.stages.StageSpec.can_write"
+        "logic.workflows.stages.StageSpec.can_write",
+        "logic.common.tools.shell.read_only_refusal",
+        "logic.common.tools.shell._read_only_segments",
+        "logic.common.tools.shell._segment_refusal",
+        "logic.workflows.stages._reading_shell"
       ],
-      "proved_by": [],
-      "refuted_by": [
-        {
-          "decl": "AutoSE.Tools.Stages.design_stage_can_write_anywhere",
-          "issue": 59
-        }
+      "proved_by": [
+        "AutoSE.Tools.ReadOnly.design_stage_writes_nothing"
       ],
+      "refuted_by": [],
       "reason": ""
     },
     {
       "id": "DR-008.c4",
       "dr": "DR-008",
       "kind": "safety",
-      "status": "refuted",
+      "status": "proved",
       "quote": "A planning/review stage is read-only.",
       "python": [
         "logic.workflows.stages.StageSpec.can_write",
-        "logic.workflows.stages._read_only"
+        "logic.workflows.stages._read_only",
+        "logic.common.tools.shell.read_only_refusal",
+        "logic.common.tools.shell._read_only_segments",
+        "logic.common.tools.shell._segment_refusal",
+        "logic.workflows.stages._reading_shell"
       ],
-      "proved_by": [],
-      "refuted_by": [
-        {
-          "decl": "AutoSE.Tools.Stages.plan_stage_not_read_only",
-          "issue": 59
-        }
+      "proved_by": [
+        "AutoSE.Tools.ReadOnly.planning_stage_read_only"
       ],
+      "refuted_by": [],
       "reason": ""
     },
     {
@@ -11237,6 +11238,100 @@
       "proved_by": [],
       "refuted_by": [],
       "reason": "History of a measurement; not a property of the code."
+    },
+    {
+      "id": "DR-085.c33",
+      "dr": "DR-085",
+      "kind": "safety",
+      "status": "proved",
+      "quote": "`run_command` there runs only `ls`, `cat`, `head`, `tail`, `wc`, `grep`, `find`, `pwd`, `tree`, `file`, `stat`, `git log`, `git show`, `git ls-files`, `git grep` and `python --version`, joined with `|`, `||`, `&&` or `;`; anything else is refused with a message that says what to do instead: put the change in the plan (Plan), or write the design note as the reply (Design).",
+      "python": [
+        "logic.common.tools.shell.read_only_refusal",
+        "logic.common.tools.shell._segment_refusal",
+        "logic.workflows.stages._reading_shell"
+      ],
+      "proved_by": [
+        "AutoSE.Tools.ReadOnly.only_the_list_runs"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-085.c34",
+      "dr": "DR-085",
+      "kind": "safety",
+      "status": "proved",
+      "quote": "These options, each of which makes one of these programs write or run another program, are refused, written out or abbreviated: `find -exec`, `-execdir`, `-ok`, `-okdir`, `-delete`, `-fprint`, `-fprint0`, `-fprintf` and `-fls`; `tree -o` and `-R`; `file -C`, `-z`, `-Z` and `-p`; and `git --output`, `--ext-diff`, `--open-files-in-pager`, `--exec`, `-O`, `--show-signature`, `--help` and `--remerge-diff`. Git's format options (`--format`, `--pretty`, `--oneline`) and any `%` in a git argument are refused too",
+      "python": [
+        "logic.common.tools.shell._segment_refusal"
+      ],
+      "proved_by": [
+        "AutoSE.Tools.ReadOnly.writing_options_refused"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-085.c35",
+      "dr": "DR-085",
+      "kind": "safety",
+      "status": "proved",
+      "quote": "With a POSIX shell, so is anything the shell would redirect, substitute or expand outside quotes: `>`, `<`, `$`, backquotes, wildcards, braces, parentheses, a backslash, `~`, `#`, `!`, a lone `&` and a line break.",
+      "python": [
+        "logic.common.tools.shell._read_only_segments"
+      ],
+      "proved_by": [
+        "AutoSE.Tools.ReadOnly.shell_specials_refused"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-085.c36",
+      "dr": "DR-085",
+      "kind": "safety",
+      "status": "proved",
+      "quote": "`git status` and `git diff` are not on the list, because they may rewrite `.git/index`; the `git_status` and `git_diff` tools run them without that. Python runs only as `python --version`",
+      "python": [
+        "logic.common.tools.shell._segment_refusal",
+        "logic.common.repository.run_git"
+      ],
+      "proved_by": [
+        "AutoSE.Tools.ReadOnly.git_index_and_python"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-085.c37",
+      "dr": "DR-085",
+      "kind": "safety",
+      "status": "proved",
+      "quote": "On Windows, where `run_command` runs under cmd.exe, Plan and Design run no command at all: cmd.exe quotes differently, so the reading check only runs on POSIX shells.",
+      "python": [
+        "logic.workflows.stages._reading_shell",
+        "logic.workflows.stages._posix_shell"
+      ],
+      "proved_by": [
+        "AutoSE.Tools.ReadOnly.windows_runs_nothing"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-085.c38",
+      "dr": "DR-085",
+      "kind": "safety",
+      "status": "proved",
+      "quote": "Options that read a list of names or patterns from another file are refused as well, because the reading check can't see that file: `grep -f`, `--file` and `--exclude-from`, `git grep -f` and `--file`, `git ls-files -X` and `--exclude-from`, `file -f` and `--files-from`, `wc --files0-from`, `find -files0-from`, and `tree --fromfile` and `--gitfile`.",
+      "python": [
+        "logic.common.tools.shell._segment_refusal"
+      ],
+      "proved_by": [
+        "AutoSE.Tools.ReadOnly.list_files_refused"
+      ],
+      "refuted_by": [],
+      "reason": ""
     }
   ],
   "python": [
@@ -13136,6 +13231,13 @@
       "status": "mirrored+diff-tested",
       "lean": [
         "AutoSE.Tools.Slips.effectiveLimit"
+      ]
+    },
+    {
+      "python": "logic.common.tools.shell.read_only_refusal",
+      "status": "mirrored+diff-tested",
+      "lean": [
+        "AutoSE.Tools.ReadOnly.refusal"
       ]
     },
     {
@@ -15795,6 +15897,13 @@
       "status": "mirrored+diff-tested"
     },
     {
+      "python": "logic.common.tools.shell._read_only_segments",
+      "lean": [
+        "AutoSE.Tools.ReadOnly.segments"
+      ],
+      "status": "mirrored+diff-tested"
+    },
+    {
       "python": "logic.common.tools.shell._refuse_word",
       "lean": [
         "AutoSE.SmallModels.Shell.refuse"
@@ -15805,6 +15914,13 @@
       "python": "logic.common.tools.shell._resolve",
       "lean": [
         "AutoSE.SmallModels.Shell.refuse"
+      ],
+      "status": "mirrored+diff-tested"
+    },
+    {
+      "python": "logic.common.tools.shell._segment_refusal",
+      "lean": [
+        "AutoSE.Tools.ReadOnly.segmentRefusal"
       ],
       "status": "mirrored+diff-tested"
     },
@@ -16659,9 +16775,23 @@
       "status": "mirrored+diff-tested"
     },
     {
+      "python": "logic.workflows.stages._posix_shell",
+      "lean": [
+        "AutoSE.Tools.ReadOnly.runs"
+      ],
+      "status": "mirrored+diff-tested"
+    },
+    {
       "python": "logic.workflows.stages._read_only",
       "lean": [
         "AutoSE.Tools.Stages.stages"
+      ],
+      "status": "mirrored+diff-tested"
+    },
+    {
+      "python": "logic.workflows.stages._reading_shell",
+      "lean": [
+        "AutoSE.Tools.ReadOnly.runs"
       ],
       "status": "mirrored+diff-tested"
     },

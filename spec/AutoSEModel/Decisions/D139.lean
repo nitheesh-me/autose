@@ -2,21 +2,23 @@
 Decision #139 (https://github.com/nitheesh-me/autose/discussions/139, issue #59): how read-only
 should Plan and Design be when they run commands?
 
-A command is its shell words, as `changes_files` sees them (`AutoSE.Tools.Slips.changesFiles`).
-Each option is a property of a gate `g : command → Bool`, true when Plan's (or Design's)
-`run_command` would run the command once the person approves it. Today's gate is
-`_reading_shell` (`readingShell` below): it refuses exactly what `changes_files` finds.
+**Decided: B** (fixed by the PR for #59). A command is its shell words, as `changes_files`
+sees them (`AutoSE.Tools.Slips.changesFiles`). Each option is a property of a gate
+`g : command → Bool`, true when Plan's (or Design's) `run_command` would run the command once
+the person approves it. The gate before #59 (`readingShell` below) refused exactly what
+`changes_files` found; the gate since (`decided`) runs only what `read_only_refusal` allows
+(`AutoSE.Tools.ReadOnly`).
 
 Whether a command writes is not something the model can compute (it depends on what a script
 does), so `writes` is a small explicit table of examples, with the assumption written next to
-each. The allowlist in option B is illustrative; the PR would fix the real one.
+each. Option B is stated over the allowlist as implemented.
 
-Writing the options down shows they are nested, not exclusive: C implies B and B implies A.
-The choice is how strong the gate is, and today's code satisfies only A.
+Writing the options down showed they are nested: C implies B, and the decided gate keeps A
+too. Before #59 the code satisfied only A; now it satisfies A and B.
 
 None of these theorems is tagged; they record the decision, not a claim.
 -/
-import AutoSEModel.Tools.Slips
+import AutoSEModel.Tools.ReadOnly
 
 namespace AutoSE.Decisions.D139
 
@@ -41,57 +43,90 @@ redirected to a file, `sed -i`/`perl -i`, `cp`, `mv`, `rm`, … saying to put th
 plan." Every command `changes_files` flags is refused; others may run. -/
 def optionA (g : Gate) : Prop := ∀ cmd, (changesFiles cmd).isSome → g cmd = false
 
-/-- An illustrative read-only allowlist of program names. -/
-def allowlist : List String := ["ls", "cat", "grep", "find", "head", "tail", "wc", "git"]
+/-- The words of a command, joined back into its text (no word here needs quoting). -/
+def text (cmd : List String) : List Char := (String.intercalate " " cmd).toList
 
-/-- Option B: only allowlisted programs run, and only when `changes_files` finds no write in
-them (so `cat > f` and `git checkout` stay refused). -/
+/-- Option B, decided (#59): the command is split into simple commands at `|`, `||`, `&&` and
+`;`, with nothing the shell would redirect, substitute or expand, and each simple command is an
+allowlisted program that `_segment_refusal` accepts. -/
 def optionB (g : Gate) : Prop :=
-  ∀ cmd, g cmd = true → (∃ p rest, cmd = p :: rest ∧ p ∈ allowlist) ∧ (changesFiles cmd).isNone
+  ∀ cmd, g cmd = true → ∃ segs, AutoSE.Tools.ReadOnly.segments (text cmd) = .ok segs ∧
+    ∀ seg ∈ segs, ∃ name args, seg = name :: args ∧ name ∈ AutoSE.Tools.ReadOnly.programs ∧
+      AutoSE.Tools.ReadOnly.segmentRefusal seg = none
 
 /-- Option C: Plan and Design have no `run_command`; nothing runs. -/
 def optionC (g : Gate) : Prop := ∀ cmd, g cmd = false
 
-/-- Today's gate satisfies option A. -/
-theorem current_code_satisfies_A : optionA readingShell := by
+/-- The gate since #59: `_reading_shell` still asks `changes_files` first (to word the
+refusal), then runs only what `read_only_refusal` allows. -/
+def decided : Gate := fun cmd => (changesFiles cmd).isNone && AutoSE.Tools.ReadOnly.runs true (text cmd)
+
+/-- The gate before #59 satisfied option A. -/
+theorem before_satisfies_A : optionA readingShell := by
   intro cmd h
   simp only [readingShell]
   cases hc : changesFiles cmd <;> simp_all
 
-/-- Today's gate runs `python3 tool.py`, so it violates B and C, and DR-008 as written. -/
-theorem current_code_violates_B_C_and_readOnly :
+/-- The gate before #59 ran `python3 tool.py`, so it violated B, C and DR-008 as written. -/
+theorem before_violates_B_C_and_readOnly :
     ¬ optionB readingShell ∧ ¬ optionC readingShell ∧ ¬ readOnly readingShell := by
   have h : readingShell ["python3", "tool.py"] = true := by decide +kernel
   refine ⟨fun hb => ?_, fun hc => ?_, fun hr => ?_⟩
-  · obtain ⟨⟨p, rest, he, hp⟩, _⟩ := hb _ h
-    cases he; revert hp; decide
+  · obtain ⟨segs, hs, hall⟩ := hb _ h
+    rw [show AutoSE.Tools.ReadOnly.segments (text ["python3", "tool.py"]) =
+      .ok [["python3", "tool.py"]] from rfl] at hs
+    cases hs
+    obtain ⟨_, _, he, _, hr⟩ := hall _ (List.mem_singleton_self _)
+    cases he; revert hr; decide +kernel
   · rw [hc] at h; cases h
   · rw [hr _ (by decide)] at h; cases h
 
-/-- The options are nested: C implies B, and B implies A. -/
+/-- Today's gate satisfies option B (by `AutoSE.Tools.ReadOnly.runs_only_allowed`), and still A. -/
+theorem current_code_satisfies_B : optionB decided := by
+  intro cmd h
+  simp only [decided, Bool.and_eq_true] at h
+  exact (AutoSE.Tools.ReadOnly.runs_only_allowed true _ h.2).2
+
+theorem current_code_satisfies_A : optionA decided := by
+  intro cmd h
+  simp only [decided]
+  cases hc : changesFiles cmd <;> simp_all
+
+/-- C implies B: a gate that runs nothing runs nothing unlisted. -/
 theorem C_implies_B (g : Gate) : optionC g → optionB g := by
   intro hc cmd h; rw [hc] at h; cases h
 
-theorem B_implies_A (g : Gate) : optionB g → optionA g := by
-  intro hb cmd hs
-  cases hg : g cmd
-  · rfl
-  · have := (hb cmd hg).2; cases hc : changesFiles cmd <;> simp_all
-
-/-- Option C meets DR-008 as written; option A alone does not (today's gate is a witness). -/
+/-- Option C meets DR-008 as written; option A alone does not (the gate before #59). -/
 theorem C_is_read_only (g : Gate) : optionC g → readOnly g := fun hc cmd _ => hc cmd
 
-/-- Option B also meets DR-008 on the examples: each one is either not allowlisted or flagged. -/
+/-- Option B meets DR-008 on the examples: each one lexes to a simple command, or a refusal,
+that is not on the list. -/
 theorem B_is_read_only (g : Gate) : optionB g → readOnly g := by
   intro hb cmd hm
   cases hg : g cmd
   · rfl
-  · obtain ⟨⟨p, rest, he, hp⟩, hn⟩ := hb cmd hg
-    subst he
+  · obtain ⟨segs, hs, hall⟩ := hb cmd hg
     simp only [writes, List.mem_cons, List.mem_nil_iff, or_false] at hm
-    rcases hm with h | h | h <;> cases h <;> revert hp hn <;> decide +kernel
+    rcases hm with rfl | rfl | rfl
+    · rw [show AutoSE.Tools.ReadOnly.segments (text ["cat", ">", "tool.py", "<<", "EOF"]) =
+          .error "a redirection" from rfl] at hs
+      cases hs
+    · rw [show AutoSE.Tools.ReadOnly.segments (text ["sed", "-i", "s/a/b/", "f.py"]) =
+          .ok [["sed", "-i", "s/a/b/", "f.py"]] from rfl] at hs
+      cases hs
+      obtain ⟨_, _, he, hp, _⟩ := hall _ (List.mem_singleton_self _)
+      cases he; revert hp; decide +kernel
+    · rw [show AutoSE.Tools.ReadOnly.segments (text ["python3", "tool.py"]) =
+          .ok [["python3", "tool.py"]] from rfl] at hs
+      cases hs
+      obtain ⟨_, _, he, _, hr⟩ := hall _ (List.mem_singleton_self _)
+      cases he; revert hr; decide +kernel
+
+/-- Today's gate meets DR-008 on the examples. -/
+theorem current_code_read_only : readOnly decided :=
+  B_is_read_only decided current_code_satisfies_B
 
 theorem A_not_enough : ∃ g, optionA g ∧ ¬ readOnly g :=
-  ⟨readingShell, current_code_satisfies_A, current_code_violates_B_C_and_readOnly.2.2⟩
+  ⟨readingShell, before_satisfies_A, before_violates_B_C_and_readOnly.2.2⟩
 
 end AutoSE.Decisions.D139

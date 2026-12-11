@@ -3,7 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-08-29
 - **Decision owners:** AutoSE maintainers
-- **Scope:** Tool ownership and filesystem mutation boundaries across agent stages
+- **Scope:** Tool ownership and filesystem mutation boundaries across agent stages. Amended for the commands Plan and Design may run (#59).
 
 ## Context
 
@@ -23,6 +23,8 @@ Stage permissions are enforced in the handler code itself, not only implied by t
 No new tool types or a general plugin mechanism are introduced by this decision — it changes ownership and permission enforcement of the existing tool set only.
 
 **Amended (2026-12-11, #16):** the validation stage was given `write_file`, confined by `validate_scratch_guard` to `.autose-scratch/`, so it can run an independent check as a script (DR-072). The decision above now says so; before, it said the stage had no write tool at all. Whether the commands a read-only or validating stage runs may write is a separate question (#59).
+
+**Amended (2026-12-12, #59):** Plan and Design hold `run_command`, and before #59 a command they ran once it was approved could write any file in the workspace. Their `run_command` now runs only read-only commands from an allowlist (DR-085, as amended), so "read-only" above holds for the commands these stages run as well as for their tools. In this edition Design writes no decision record (DR-054 is Pro's), so it creates or edits no file at all.
 
 ## Consequences
 
