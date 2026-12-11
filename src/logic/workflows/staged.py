@@ -604,6 +604,7 @@ class StagedWorkflow:
                     f"retrying, set tuning.{self._tier}.max_format_retries to "
                     "the number of retries to allow.",
                 ) from cause
+
         for attempt in counted(bounds.stage_attempts):
             if pause:
                 # Cut short by a stop, which the check below then reports.
