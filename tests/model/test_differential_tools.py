@@ -245,7 +245,7 @@ def _scripted(kind: str, i: int):
                                edits=[{"old_str": "zzz" + kind[-1], "new_str": "y"}]))
     if kind == "write":
         return calls(tool_call("write_file", path=f"w{i}.py", content=f"x{i}\n"))
-    if kind == "read":
+    if kind in ("read", "outside"):
         return calls(tool_call("read_file", path="t.py"))
     if kind == "deny":
         return calls(tool_call("run_command", command="echo no"))
@@ -283,7 +283,7 @@ class _DenyTheNoes:
 @settings(max_examples=150, deadline=None)
 @given(script=st.lists(st.sampled_from(["badA", "badB", "write", "read", "cmd", "deny",
                                         "denyw", "unknown", "fetch", "fetchok", "wait",
-                                        "stopu", "refusedcmd"]),
+                                        "stopu", "refusedcmd", "outside"]),
                        min_size=1, max_size=5),
        background=st.sampled_from(["none", "empty", "started"]))
 # Each kind of call this PR adds, and `cmd`, between two sends of the same failing edit.
@@ -298,9 +298,24 @@ class _DenyTheNoes:
 @example(script=["badA", "fetchok", "badA"], background="none")
 @example(script=["badA", "cmd", "badA"], background="none")
 @example(script=["badA", "refusedcmd", "badA"], background="none")
+# #120: t.py rewritten with no call in between, then the failing edit again, twice.
+@example(script=["badA", "outside", "badA", "badA", "badA"], background="none")
+@example(script=["badA", "badA", "outside", "badA", "badA"], background="none")
 def test_failed_write_guard(model, tmp_path_factory, script, background):
     root = tmp_path_factory.mktemp("ws")
     (root / "t.py").write_text("def f():\n    pass\n")
+    outside = {i for i, kind in enumerate(script) if kind == "outside"}
+
+    class Model(ScriptedChatModel):
+        """Before the reply for an `outside` step, t.py is rewritten, as a background
+        command (DR-062) can do between two calls."""
+
+        def _next(self, *args, **kwargs):
+            if len(self.requests) in outside:
+                with (root / "t.py").open("a") as f:
+                    f.write(f"# {len(self.requests)}\n")
+            return super()._next(*args, **kwargs)
+
     events = RecordingEventSink()
     manager = None if background == "none" else ProcessManager(stop_grace=0.5)
     overrides = {} if manager is None else {
@@ -315,8 +330,7 @@ def test_failed_write_guard(model, tmp_path_factory, script, background):
     if manager is not None and background == "started":
         manager.start("echo started", cwd=root)
     agent = _Stage(
-        model=ScriptedChatModel([_scripted(k, i + 1) for i, k in enumerate(script)]
-                                + [answer("done")]),
+        model=Model([_scripted(k, i + 1) for i, k in enumerate(script)] + [answer("done")]),
         tools=catalog_subset("edit_file", "write_file", "read_file", "run_command",
                              "process_output", "stop_process", "fetch_url"),
         workspace=Workspace.at(root), events=events,
@@ -332,6 +346,40 @@ def test_failed_write_guard(model, tmp_path_factory, script, background):
     stopped = any("same failing" in e.message for e in events.of_type("agent_stalled"))
     lean = model("tools_failed_writes", calls=script, background=background)
     assert lean == {"edits_run": edits, "stopped": stopped}
+
+
+class _Execute(_Stage):
+    name = "execute"
+    requires_changes = True
+
+
+@mirrors("logic.common.agent.BaseAgent._iterate")
+@settings(max_examples=30, deadline=None)
+@given(kind=st.sampled_from(["write", "same", "fail", "deny"]))
+def test_counts_as_change(model, tmp_path_factory, kind):
+    """CODE.requires-changes (#119): Execute's only write counts as a change (no "make the
+    changes" reminder) exactly when `countsAsChange` says so. `same` writes back what the file
+    holds: a change to the loop, though not to `files_changed` (#77)."""
+    root = tmp_path_factory.mktemp("ws")
+    (root / "t.py").write_text("a\n")
+    if kind == "fail":
+        call = tool_call("edit_file", path="t.py", edits=[{"old_str": "zzz", "new_str": "y"}])
+    else:
+        call = tool_call("write_file", path="no.py" if kind == "deny" else "t.py",
+                         content="a\n" if kind == "same" else "b\n")
+    events = RecordingEventSink()
+    scripted = ScriptedChatModel([calls(call)] + [answer("done")] * 4)
+    agent = _Execute(model=scripted,
+                     tools=catalog_subset("edit_file", "write_file"),
+                     workspace=Workspace.at(root), events=events,
+                     approval_gate=_DenyTheNoes(),
+                     approval_policy=ApprovalPolicy.including_edits())
+    agent.run("go")
+    result = next(m["content"] for m in scripted.requests[1]["messages"]
+                  if m.get("role") == "tool")
+    reminded = any("none were made" in e.message for e in events.of_type("agent_nudged"))
+    lean = model("tools_counts_as_change", result=result, executed=kind != "deny")
+    assert lean == (not reminded)
 
 
 # -- environment -------------------------------------------------------------------

@@ -993,8 +993,9 @@ def noteCommand (cmd out : Str) (m : Cmds) : Cmds := lastN 3 (m ++ [(cmd, trim o
 def noteFileChanged (_m : Cmds) : Cmds := []
 
 /-- `track_changes`' notifying wrapper: an accepted write (a result not starting `Error:`)
-notifies `note_file_changed`. -/
-@[py_mirror "logic.common.changes.track_changes"]
+notifies `note_file_changed` when it changed the file, and otherwise `note_write` through
+`on_accept` (#77); both drop the commands kept, which is all this mirror follows. -/
+@[py_mirror "logic.common.changes.track_changes" "logic.common.memory.RequestMemory.note_write"]
 def afterWrite (path result : Str) (m : Cmds) : Cmds :=
   if !path.isEmpty && !("Error:".toList.isPrefixOf result) then noteFileChanged m else m
 

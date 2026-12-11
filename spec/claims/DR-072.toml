@@ -25,7 +25,7 @@ quote = "Any accepted write clears what was kept, because a command run before i
 kind = "safety"
 scope = "model"
 reason = ""
-python = ["logic.common.memory.RequestMemory.note_file_changed", "logic.common.memory.RequestMemory.commands_since_change", "logic.workflows.staged._track_changes"]
+python = ["logic.common.memory.RequestMemory.note_file_changed", "logic.common.memory.RequestMemory.note_write", "logic.common.memory.RequestMemory.commands_since_change", "logic.workflows.staged._track_changes"]
 
 [[claim]]
 id = "DR-072.c4"
