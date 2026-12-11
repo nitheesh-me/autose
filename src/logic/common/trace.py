@@ -104,6 +104,7 @@ _TOOL_KEYS = frozenset(
     {
         "type", "id", "tool", "stage", "args", "status", "elapsed_ms",
         "preview", "preview_trimmed", "truncated", "artifact", "reason",
+        "background",
     }
 )
 _NOTE_KEYS = frozenset(
@@ -301,6 +302,7 @@ class TraceRecorder:
             "stage_finished": self._stage_finished,
             "tool_called": self._tool_called,
             "tool_completed": self._tool_completed,
+            "process_started": self._process_started,
             "approval_requested": self._approval_requested,
             "approval_resolved": self._approval_resolved,
             "round_usage": self._round_usage,
@@ -454,6 +456,22 @@ class TraceRecorder:
                 "status": "running",
             }
         )
+
+    def _process_started(self, event: Event) -> None:
+        """Mark the `run_command` that sent a command to the background.
+
+        A watched run's step says so and links to the command's terminal
+        (DR-062, `markBackgroundStep`); the stored step keeps the process id
+        so a reload draws it the same way (DR-055, #172). The match is the
+        dashboard's: the newest `run_command` still running.
+        """
+        step = self._steps.last(
+            lambda item: item.get("type") == "tool"
+            and item.get("tool") == "run_command"
+            and item.get("status") == "running"
+        )
+        if step is not None:
+            step["background"] = _text(event.data.get("id"), 40)
 
     def _tool_completed(self, event: Event) -> None:
         data = event.data

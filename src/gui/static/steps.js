@@ -169,6 +169,9 @@ function savedToolStep(step, index) {
     preview: refused ? `Not run: ${step.reason || "refused"}` : step.preview,
     truncated: Boolean(step.truncated),
     artifact: step.artifact || "",
+    // DR-062: a command sent to the background says so and links to its
+    // terminal after a reload too (#172); `toolStepMarkup` reads this.
+    background: step.background ? String(step.background) : undefined,
   };
 }
 

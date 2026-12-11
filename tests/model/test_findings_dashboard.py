@@ -810,14 +810,14 @@ def test_a_key_from_autose_api_key_is_labelled_environment(tmp_path, monkeypatch
     assert rows["vllm"]["has_key"] and rows["vllm"]["key_source"] == "environment"
 
 
-@seen_in_the_dashboard(16)
 def test_a_stored_trace_says_which_step_went_to_the_background():
     """DR-062 ("A step that went to the background says so and links to its terminal") and
-    DR-055 ("A stored trace is shaped like a watched run") — Dashboard-16.
+    DR-055 ("A stored trace is shaped like a watched run"), fixed by nitheesh-me/autose#172 —
+    Dashboard-16.
 
-    A watched run marks the `run_command` step from `process_started` (`markBackgroundStep`).
-    The trace stored with the turn keeps no such mark, so after a reload the Steps tab shows the
-    same step as "Running sleep 1" with no link to its terminal.
+    Before the fix, a watched run marked the `run_command` step from `process_started`
+    (`markBackgroundStep`), but the trace stored with the turn kept no such mark, so after a
+    reload the Steps tab showed the same step as "Running sleep 1" with no link to its terminal.
     """
     from logic.common.trace import RunTrace, TraceRecorder
 

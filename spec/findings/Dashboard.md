@@ -309,7 +309,13 @@ witness: the key's source label is not modelled.
 - **Fix** record where the configured key came from in `load_config` and pass it through, so
   the view says `environment` for `AUTOSE_API_KEY`.
 
-## Dashboard-16: after a reload, a background command's step loses its mark, #172
+## Dashboard-16: after a reload, a background command's step loses its mark, #172 (fixed)
+
+- Fixed by nitheesh-me/autose#172: `TraceRecorder` handles `process_started` and records its id
+  as `background` on the newest `run_command` still running, the step the dashboard's
+  `markBackgroundStep` marks; `_TOOL_KEYS` keeps it, read back as text. `savedToolStep`
+  (`steps.js`) copies it, so a reloaded step reads "Started in the background: …" and links to
+  its terminal. The repro is kept as a regression test.
 
 Seen while taking the screenshots for #168; run on `verified-se` in the dashboard. No Lean
 witness: neither the trace recorder nor the Steps tab is modelled.

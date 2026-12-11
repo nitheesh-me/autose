@@ -19,6 +19,8 @@ from __future__ import annotations
 import json
 import queue
 import re
+import shutil
+import subprocess
 import sys
 import threading
 import time
@@ -1669,6 +1671,28 @@ def test_a_run_joined_part_way_is_shown_from_its_stored_trace():
     assert "if (seat.lastRun && seat.lastRun.joined)" in chooser
     assert chooser.index("seat.lastRun.joined)") < chooser.index("if (seat.lastRun) return seat.lastRun;")
 
+
+
+def test_a_stored_background_step_is_drawn_as_a_watched_one():
+    """DR-062 and DR-055 (#172): `savedToolStep` copies the stored step's
+    `background` id, which `toolStepMarkup` turns into "Started in the
+    background:" and a link to its terminal, as for a watched run."""
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("node is not installed")
+    steps = (STATIC_ROOT / "steps.js").read_text(encoding="utf-8")
+    shaped = steps[steps.index("function savedToolStep(step, index)") :]
+    shaped = shaped[: shaped.index("\n}\n") + 3]
+    script = shaped + (
+        "console.log(JSON.stringify([savedToolStep({tool: 'run_command', status: 'done', "
+        "background: 'p1'}, 0).background, savedToolStep({tool: 'run_command', status: 'done'}, "
+        "1).background === undefined]));"
+    )
+    out = subprocess.run([node, "-e", script], capture_output=True, text=True, timeout=30, check=True)
+    assert json.loads(out.stdout) == ["p1", True]
+    inspector = (STATIC_ROOT / "inspector.js").read_text(encoding="utf-8")
+    assert 'step.background ? "Started in the background:"' in inspector
+    assert "terminalLink(step.background)" in inspector
 
 def test_a_card_cannot_be_picked_while_a_run_is_live():
     """The panel shows a live run (DR-055). A pick made during one marked a

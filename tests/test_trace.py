@@ -79,6 +79,41 @@ def test_a_tool_call_is_kept_with_its_arguments_result_and_timing():
     assert trace.stages[1]["title"] == "Execute"
 
 
+
+def test_a_command_sent_to_the_background_marks_its_step():
+    """DR-062 and DR-055 (#172): the `run_command` that started a background
+    process keeps its id, so a reloaded Steps tab says it went to the
+    background and links to its terminal, as the watched run did."""
+    recorder = _recorder()
+    recorder.emit(_event("tool_called", tool="run_command", call_id="c1", arguments={"command": "ls"}))
+    recorder.emit(_event("tool_completed", tool="run_command", call_id="c1", preview="a.py"))
+    recorder.emit(_event("tool_called", tool="run_command", call_id="c2",
+                         arguments={"command": "sleep 9", "background": True}))
+    recorder.emit(_event("process_started", "sleep 9", id="p3", command="sleep 9"))
+    recorder.emit(_event("tool_completed", tool="run_command", call_id="c2", preview="Started …"))
+    # A process with no running run_command (started from Terminals) marks nothing.
+    recorder.emit(_event("tool_called", tool="read_file", call_id="c3", arguments={"path": "a.py"}))
+    recorder.emit(_event("process_started", "make", id="p4", command="make"))
+
+    trace = recorder.finish()
+
+    assert trace is not None
+    assert [step.get("background") for step in trace.steps] == [None, "p3", None]
+    stored = RunTrace.from_dict(json.loads(json.dumps(trace.to_dict())))
+    assert [step.get("background") for step in stored.steps] == [None, "p3", None]
+
+
+def test_a_stored_background_mark_is_read_back_as_short_text():
+    """A session file sits in the workspace (DR-055): whatever it holds for
+    `background`, the step read back carries text, bounded."""
+    document = {"steps": [{"type": "tool", "tool": "run_command", "status": "done",
+                           "background": {"x": 1}},
+                          {"type": "tool", "tool": "run_command", "status": "done",
+                           "background": "p" * 500}]}
+    steps = RunTrace.from_dict(document).steps
+    assert all(isinstance(step["background"], str) for step in steps)
+    assert len(steps[1]["background"]) <= TRACE_ARGUMENT_CHARS + 1
+
 def test_a_failed_and_a_refused_call_say_so():
     recorder = _recorder()
     recorder.emit(_event("tool_called", tool="run_command", call_id="c1", arguments={"command": "pytest"}))
