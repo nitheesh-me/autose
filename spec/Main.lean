@@ -252,6 +252,7 @@ def eval (j : Json) : Except String Json := do
   | "agentloop_facts" => AgentLoop.Json.facts j
   | "tools_edit_file" => Tools.Diff.eval "tools_edit_file" j
   | "tools_preview" => Tools.Diff.eval "tools_preview" j
+  | "tools_floor_cap" => Tools.Diff.eval "tools_floor_cap" j
   | "tools_safe_name" => Tools.Diff.eval "tools_safe_name" j
   | "tools_rotate" => Tools.Diff.eval "tools_rotate" j
   | "tools_is_error_result" => Tools.Diff.eval "tools_is_error_result" j

@@ -45,7 +45,7 @@ python = ["logic.common.tool_output.BoundedToolOutput.apply", "logic.common.tool
 
 [[claim]]
 id = "DR-011.c6"
-quote = 'The configured limit is at least 300 characters: a smaller `tuning.tool_output.max_chars` is raised to 300, as a limit below 1 is raised to 1.'
+quote = 'The configured limit is at least 300 characters: a smaller `tuning.tool_output.max_chars` is raised to 300, as `count_limit` raises other counts below 1 to 1.'
 kind = "bound"
 scope = "model"
 reason = ""

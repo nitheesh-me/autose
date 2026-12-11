@@ -21,7 +21,7 @@ When a tool result exceeds the configured character limit, the shared agent laye
 
 This applies uniformly across all complexity tiers and does not add or change any model-facing tool schema.
 
-**Amended (2026-12-12, #57, decision #170):** The configured limit is at least 300 characters: a smaller `tuning.tool_output.max_chars` is raised to 300, as a limit below 1 is raised to 1. At 300 and above, every notice (at most 181 characters with a saved path) leaves room, so the preview holds the beginning, the end, the notice and the path, and is exactly the limit long. Should a notice ever leave no room, the preview still keeps the first and the last character of the result and goes past the limit by what the notice takes.
+**Amended (2026-12-12, #57, decision #170):** The configured limit is at least 300 characters: a smaller `tuning.tool_output.max_chars` is raised to 300, as `count_limit` raises other counts below 1 to 1. At 300 and above, every notice leaves room (about 200 characters at most: 181 for `run_command`'s saved path and a three-digit total, a few more for a longer tool name or total), so the preview holds the beginning, the end, the notice and the path, and is exactly the limit long. Should a notice ever leave no room, the preview still keeps the first and the last character of the result and goes past the limit by what the notice takes.
 
 ## Consequences
 

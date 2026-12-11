@@ -59,7 +59,7 @@ def sparkMaxFiles : Nat := 1
 /-- `OneFileEdits.__call__`, for a turn that has changed `changed` (as `_file_key` names them):
 an edit to `file` that would succeed (`ok`) or fail. Whether it runs, and the files changed
 after it. -/
-@[py_mirror "logic.workflows.spark.OneFileEdits.__call__" "logic.workflows.spark._file_key"]
+@[py_mirror "logic.workflows.spark.OneFileEdits.__call__"]
 def sparkEdit (cap : Nat) (changed : List String) (file : String) (ok : Bool) :
     Bool × List String :=
   if cap ≤ changed.length ∧ file ∉ changed then (false, changed)

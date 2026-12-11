@@ -78,8 +78,8 @@
     ],
     "functions_in_modelled_modules": 630,
     "functions_mirrored": 257,
-    "mirrors_diff_tested": 304,
-    "mirrors_total": 490,
+    "mirrors_diff_tested": 305,
+    "mirrors_total": 489,
     "lean_theorems": 550,
     "sorry_free": true
   },
@@ -706,7 +706,6 @@
       "quote": "One spark turn changes at most one file.",
       "python": [
         "logic.workflows.spark.OneFileEdits.__call__",
-        "logic.workflows.spark._file_key",
         "logic.workflows.spark.SparkWorkflow._build"
       ],
       "proved_by": [
@@ -1462,7 +1461,7 @@
       "dr": "DR-011",
       "kind": "bound",
       "status": "proved",
-      "quote": "The configured limit is at least 300 characters: a smaller `tuning.tool_output.max_chars` is raised to 300, as a limit below 1 is raised to 1.",
+      "quote": "The configured limit is at least 300 characters: a smaller `tuning.tool_output.max_chars` is raised to 300, as `count_limit` raises other counts below 1 to 1.",
       "python": [
         "logic.common.tool_output.BoundedToolOutput.__init__",
         "logic.common.tool_output.BoundedToolOutput.clamped"
@@ -12760,7 +12759,7 @@
     },
     {
       "python": "logic.common.tool_output.BoundedToolOutput.clamped",
-      "status": "mirrored",
+      "status": "mirrored+diff-tested",
       "lean": [
         "AutoSE.Tools.Output.floorCap"
       ]
@@ -15338,7 +15337,7 @@
       "lean": [
         "AutoSE.Tools.Output.floorCap"
       ],
-      "status": "mirrored"
+      "status": "mirrored+diff-tested"
     },
     {
       "python": "logic.common.tool_output.BoundedToolOutput._preview",
@@ -16156,13 +16155,6 @@
       "python": "logic.workflows.spark.SparkWorkflow._outcome",
       "lean": [
         "AutoSE.Staged.sparkStopReason"
-      ],
-      "status": "mirrored+diff-tested"
-    },
-    {
-      "python": "logic.workflows.spark._file_key",
-      "lean": [
-        "AutoSE.Pipeline.Facts.sparkEdit"
       ],
       "status": "mirrored+diff-tested"
     },

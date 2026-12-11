@@ -194,6 +194,7 @@ def eval (fn : String) (j : Json) : Except String Json := do
   match fn with
   | "tools_edit_file" => editFile j
   | "tools_preview" => preview j
+  | "tools_floor_cap" => return toJson (Output.floorCap (← j.getObjValAs? Nat "max_chars"))
   | "tools_safe_name" => return toJson (String.ofList (Output.safeName (← str j "tool").toList))
   | "tools_rotate" => rotate j
   | "tools_is_error_result" => return toJson (FailedWrite.isErrorResult (← str j "content"))

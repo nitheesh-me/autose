@@ -56,7 +56,7 @@ def optionB (P : PreviewFn) : Prop :=
 
 /-- Option C, a minimum cap in DR-021: whatever cap is configured, the cap the code uses
 (`eff`, the shape of `count_limit`) is at least the floor, `minCap` (300: the longest notice,
-181 characters with a saved path, and its two blank lines, plus 80 characters of the result,
+about 200 characters with a saved path, and its two blank lines, plus 80 characters of the result,
 rounded up). -/
 def optionC (eff : Nat → Nat) : Prop := ∀ m, minCap ≤ eff m
 

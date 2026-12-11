@@ -677,7 +677,6 @@ def test_validate_prompt_is_the_one_stage_uses():
 
 
 @mirrors("logic.workflows.spark.OneFileEdits.__call__")
-@mirrors("logic.workflows.spark._file_key")
 @settings(max_examples=60, deadline=None)
 @given(edits=st.lists(st.tuples(st.sampled_from(["a.py", "./a.py", "b.py", "sub/../b.py", "c.py"]),
                                 st.booleans()), max_size=6))
@@ -703,5 +702,8 @@ def test_spark_edits(model, tmp_path_factory, edits):
             # Refused before it ran: the scripted outcome for it is not used.
             outcome = iter(pending[index + 1:])
     keys = [[_file_key(path, workspace), ok] for path, ok in edits]
+    # The model takes the keys as given; that aliases share one is checked here.
+    assert {_file_key(p, workspace) for p in ("a.py", "./a.py")} == {"a.py"}
+    assert {_file_key(p, workspace) for p in ("b.py", "sub/../b.py")} == {"b.py"}
     got = model("pipeline_spark_edits", edits=keys)
     assert got == {"ran": ran, "changed": capped.changed}

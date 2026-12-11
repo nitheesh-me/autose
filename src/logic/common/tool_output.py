@@ -48,8 +48,8 @@ __all__ = [
 DEFAULT_MAX_TOOL_OUTPUT_CHARS = 4000
 
 #: The smallest limit used (DR-011, DR-021, decision #170): a smaller one is
-#: raised to it, as `count_limit` raises a limit below 1 to 1. The longest
-#: notice (181 characters with a saved path) and its blank lines leave room
+#: raised to it, as `count_limit` raises other counts below 1 to 1. The longest
+#: notice (about 200 characters with a saved path) and its blank lines leave room
 #: for the beginning and the end of the result, within the limit.
 MIN_TOOL_OUTPUT_CHARS = 300
 
