@@ -54,7 +54,16 @@ already out of scope in the register and are unchanged).
   `_require_usable_context` refuses the run and recommends 32,768: a decrease, below the floor
   it just refused on. `max(min_usable, min(comfortable, ceiling))` capped at the ceiling fixes both.
 
-## Context-2: the window picker stops at 262,144
+## Context-2: the window picker stops at 262,144, #30 (fixed)
+
+- **Fixed by** the PR for #30, #44 and #45: `window_choices` offers every power of two
+  (`_POWERS_OF_TWO`, 2^0 … 2^63) from the `min_usable` it is given to the model's maximum, and
+  still stops at 131,072 when no maximum is published. The refutation is now the proof
+  `choices_are_the_powers_of_two` (DR-035.c11); the old witness is kept untagged as
+  `choices_stop_at_262144_before`, over `windowChoicesPresets`. Not changed: the dashboard still
+  passes `MIN_USABLE_CONTEXT_TOKENS`, not a tuned `min_usable_context_tokens`, because DR-034.c5
+  asks every display (terminal, `--doctor`, dashboard) to pass the same floor; using the tuned
+  one is a change to all three. That gap is tracked as #180 (Context-6).
 
 - **Claim:** DR-035.c11, "`window_choices()` offers the powers of two from AutoSE's minimum to the
   model's maximum"
@@ -73,7 +82,7 @@ already out of scope in the register and are unchanged).
   [8192, 16384, 32768, 65536, 131072, 262144]
   ```
 
-- **Lean:** `AutoSE.Context.Advice.choices_stop_at_262144`
+- **Lean (before the fix):** `AutoSE.Context.Advice.choices_stop_at_262144_before`
 - **Severity:** low. The larger window can still be set in `.autose/config.yaml`; the picker
   just never offers it.
 - **Security:** no

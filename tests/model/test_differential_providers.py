@@ -301,6 +301,8 @@ class _FakeStore:
     def resolve(self, provider):
         return self._resolved
 
+    usable = resolve  # the sampled keys are all well formed
+
 
 SETTING_URLS = st.sampled_from(["http://localhost:11434/v1", "https://ollama.com", "http://t:1"])
 
@@ -431,6 +433,8 @@ class _StampStore:
     def resolve(self, provider):
         return self.now_resolved
 
+    usable = resolve  # the sampled keys are all well formed
+
 
 @mirrors("logic.credentials.ProviderKey")
 @mirrors("logic.credentials.ProviderKey.check")
@@ -460,6 +464,8 @@ class _ViewStore:
 
     def resolve(self, provider):
         return self.key
+
+    usable = resolve
 
 
 @mirrors("logic.connections._connection")
@@ -1053,6 +1059,8 @@ class _Store:
 
     def resolve(self, provider):
         return self.stored.get(provider, "")
+
+    usable = resolve  # the sampled keys are all well formed
 
 
 @mirrors("logic.config.load_config")
