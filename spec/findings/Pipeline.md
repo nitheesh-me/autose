@@ -279,6 +279,47 @@ cost it rests on: `AutoSE.Pipeline.Runner.malformed_ledger_loops_until_stopped` 
 - **Fix** a decision (Options in the issue): stop a stage whose reply is refused for the same
   reason several times running, or back off between format retries, or a finite default.
 
+## Pipeline-12: a second pass that checked nothing drops the defect the first one named
+
+Seen while reviewing #7's fix (#126). No Lean witness: the runner model carries no feedback
+text. No tier runs Validate since DR-083, so no shipped run reaches it.
+
+- **Claim** DR-068's amendment (#7): "A `VERDICT: FAIL` with a reason does not tell a defect the
+  pass found from a note that it did not check." `_recheck`'s docstring: "the re-check is asked
+  to confirm it, and a confirmed defect reaches Execute through that pass's own verdict."
+- **Code** `src/logic/workflows/staged.py:411-425`: the re-check runs once (`rechecked`). When it
+  also leaves R2 `Unverified`, it goes to Execute with its own feedback; the first pass's reason
+  was not recorded as an attempt (on purpose, see Pipeline-13) and is not in the new feedback.
+- **Trigger** pass 1: R2 `Unverified`, `VERDICT: FAIL execute — returns None on empty input`;
+  pass 2: R2 `Unverified`, `VERDICT: FAIL execute — ran out of time before checking R2`.
+- **Repro** (`test_a_second_unchecked_pass_keeps_the_first_pass_s_defect`): Execute is told
+  "These requirements are not verified: R2. The validator said: ran out of time before checking
+  R2", and nothing about `None`.
+- **Severity** low (no shipped tier).
+- **security:** no.
+- **Fix** when the re-check also checked nothing, pass the first pass's reason on to Execute,
+  marked as not confirmed.
+
+## Pipeline-13: the re-check is told not to repeat "Run a check", and that the work changed
+
+Seen while reviewing #7's fix (#126). No Lean witness, as for Pipeline-12. No shipped run
+reaches it.
+
+- **Claim** the comment at `src/logic/workflows/staged.py:414-418`: the reason "is not recorded
+  as an attempt: under 'do not repeat these approaches' it would read as an instruction not to
+  fail on it again". `EARLIER_CHECKS_NOTICE` (`:1038`): "The work has changed since they ran."
+- **Code** (b) the attempt recorded is `_recheck(replace(verdict, reason="")).feedback`, which
+  ends "Run a check for each of them first.", so the re-check's prompt lists that instruction
+  under "Do not repeat these approaches". (c) `_restore_checks` runs before every Validate pass,
+  the re-check too, and adds the notice; nothing has run since the pass that wrote the scripts.
+- **Trigger** as Pipeline-12, with a check script written by pass 1.
+- **Repro** (`test_the_re_check_is_not_told_not_to_run_a_check`,
+  `test_the_re_check_is_not_told_the_work_changed`).
+- **Severity** low (no shipped tier).
+- **security:** no.
+- **Fix** (b) record only the unmet IDs ("R2 was not checked"), not the instruction; (c) leave
+  out the sentence about changed work, or the whole notice, when the pass is a re-check.
+
 ## #7: an explicit `FAIL` with a reason is re-checked without the reason
 
 Found with the first cluster (`AutoSE.Staged`), before these Pipeline-<n> entries; recorded here

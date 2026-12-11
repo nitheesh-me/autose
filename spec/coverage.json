@@ -1,11 +1,11 @@
 {
   "summary": {
-    "claims": 675,
-    "in_scope": 565,
+    "claims": 676,
+    "in_scope": 566,
     "by_status": {
       "out-of-scope": 110,
       "proved": 490,
-      "refuted": 52,
+      "refuted": 53,
       "unmodelled": 23
     },
     "settled_pct": 95.9,
@@ -80,13 +80,13 @@
     "functions_mirrored": 248,
     "mirrors_diff_tested": 273,
     "mirrors_total": 457,
-    "lean_theorems": 537,
+    "lean_theorems": 538,
     "sorry_free": true
   },
   "by_dr": {
     "CODE": {
       "proved": 1,
-      "refuted": 3,
+      "refuted": 4,
       "out-of-scope": 2
     },
     "DR-001": {
@@ -506,6 +506,24 @@
       "proved_by": [],
       "refuted_by": [],
       "reason": "Terminal rendering of a failed turn's answer (src/tui/render.py outcome_panel); tested in tests/model/test_findings_agentloop.py."
+    },
+    {
+      "id": "CODE.key-header",
+      "dr": "CODE",
+      "kind": "safety",
+      "status": "refuted",
+      "quote": "Return *key* stripped, or refuse a value that cannot be a header.",
+      "python": [
+        "logic.credentials.validate_api_key"
+      ],
+      "proved_by": [],
+      "refuted_by": [
+        {
+          "decl": "AutoSE.Providers.Credentials.key_that_cannot_be_a_header_accepted",
+          "issue": null
+        }
+      ],
+      "reason": ""
     },
     {
       "id": "DR-001.c1",
