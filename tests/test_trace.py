@@ -91,7 +91,7 @@ def test_a_command_sent_to_the_background_marks_its_step():
                          arguments={"command": "sleep 9", "background": True}))
     recorder.emit(_event("process_started", "sleep 9", id="p3", command="sleep 9"))
     recorder.emit(_event("tool_completed", tool="run_command", call_id="c2", preview="Started …"))
-    # A process with no running run_command (started from Terminals) marks nothing.
+    # A process_started with no run_command running marks no other step.
     recorder.emit(_event("tool_called", tool="read_file", call_id="c3", arguments={"path": "a.py"}))
     recorder.emit(_event("process_started", "make", id="p4", command="make"))
 
