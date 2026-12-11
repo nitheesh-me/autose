@@ -279,12 +279,18 @@ class SessionMemory:
     #: second transcript.
     MAX_SUMMARY_CHARS = 2_000
 
+    #: Hard cap on each of an exchange's prompt and answer as stored (#26,
+    #: decided in #147). Longer text is cut, with :func:`cut_marker` saying so;
+    #: the answer the person was shown is not this copy and is never cut.
+    MAX_EXCHANGE_CHARS = 100_000
+
     def __init__(
         self,
         *,
         max_verbatim: int | None = None,
         max_summary_chars: int | None = None,
         compress: Callable[[str, str], str] | None = None,
+        max_exchange_chars: int | None = None,
     ) -> None:
         # DR-030: unset (`None`) keeps the default; -1 (any negative) means no
         # bound and is normalised to `None` here; 0 is taken literally (no
@@ -299,6 +305,11 @@ class SessionMemory:
             self.MAX_SUMMARY_CHARS
             if max_summary_chars is None
             else count_limit(max_summary_chars, minimum=0)
+        )
+        self._max_exchange_chars: int | None = (
+            self.MAX_EXCHANGE_CHARS
+            if max_exchange_chars is None
+            else count_limit(max_exchange_chars)
         )
         #: Strategy seam: how older history is condensed. ``None`` means no
         #: summariser is attached, and overflow is dropped rather than summarised.
@@ -340,7 +351,7 @@ class SessionMemory:
         self.clear()
         self._summary = (summary or "").strip()[: self._max_summary_chars]
         for prompt, answer in exchanges:
-            self._exchanges.append(Exchange(prompt=prompt, answer=answer))
+            self._exchanges.append(self._stored(prompt, answer))
         # Drop, do not compress: these are already-summarised leftovers, and
         # paying for a compression call at resume time would make opening an
         # old session cost an inference request.
@@ -349,10 +360,21 @@ class SessionMemory:
             self.dropped += 1
 
     def record(self, prompt: str, answer: str) -> None:
-        """Promote one completed request's final pair, then re-bound."""
-        self._exchanges.append(Exchange(prompt=prompt, answer=answer))
+        """Promote one completed request's final pair, then re-bound.
+
+        Each side is stored cut to ``max_exchange_chars`` (DR-004: every scope
+        has a hard cap), with a marker saying so; the caller keeps the whole
+        answer for what it shows.
+        """
+        self._exchanges.append(self._stored(prompt, answer))
         while self._over_verbatim():
             self._absorb(self._exchanges.pop(0))
+
+    def _stored(self, prompt: str, answer: str) -> Exchange:
+        return Exchange(
+            prompt=_cut(prompt, self._max_exchange_chars),
+            answer=_cut(answer, self._max_exchange_chars),
+        )
 
     def _over_verbatim(self) -> bool:
         """More exchanges are held than the verbatim bound allows (never, when unbounded)."""
@@ -415,6 +437,18 @@ def _describe(exc: BaseException) -> str:
         return str(exc) or type(exc).__name__
     except Exception:  # noqa: BLE001 - see the docstring
         return type(exc).__name__
+
+
+def cut_marker(cap: int) -> str:
+    """What replaces the rest of a text longer than *cap* in session memory."""
+    return f"\n[… cut from the stored copy at {cap:,} characters]"
+
+
+def _cut(text: str, cap: int | None) -> str:
+    """*text*, or its first *cap* characters and :func:`cut_marker` (#26)."""
+    if cap is None or len(text) <= cap:
+        return text
+    return text[:cap] + cut_marker(cap)
 
 
 @dataclass(frozen=True)

@@ -17,8 +17,17 @@ from hypothesis import example, given, settings  # noqa: E402
 from hypothesis import strategies as st  # noqa: E402
 
 from logic.common.allowances import _pattern_from  # noqa: E402
-from logic.errors import MalformedToolCallError, ProviderContextLengthError  # noqa: E402
-from logic.inference.ollama_chat import OllamaChatModel  # noqa: E402
+from logic.errors import (  # noqa: E402
+    InferenceError,
+    MalformedToolCallError,
+    ProviderContextLengthError,
+    ProviderRateLimitError,
+)
+from logic.inference.ollama_chat import (  # noqa: E402
+    OllamaChatModel,
+    _NativeAccumulator,
+    _RateLimitedInStream,
+)
 from logic.inference.openai_compatible import OpenAICompatibleChatModel  # noqa: E402
 from logic.requirements import Requirement  # noqa: E402
 from logic.tiers import ratchet  # noqa: E402
@@ -148,13 +157,30 @@ def test_count(model, content, old):
     assert (model("match_count", content=content, old=old) > 1) == ambiguous
 
 
+#: "rate_limit_exceeded" stands for a JSON body whose `code` is `rate_limit_exceeded` (#43).
 HINTS = st.lists(st.sampled_from(["exceed", "context", "token", "length", "maximum", "num_ctx",
-                                  "too long", "tool call", "rate limit"]), max_size=3, unique=True)
+                                  "too long", "tool call", "rate limit", "rate_limit_exceeded"]),
+                 max_size=3, unique=True)
 CODES = st.sampled_from([400, 401, 413, 422, 429, 500, 502, 503])
 
 
+def error_body(hints: list[str]) -> str:
+    """The body for *hints*: plain words, or, with the rate-limit code, a JSON error body."""
+    words = " ".join(h for h in hints if h != "rate_limit_exceeded") or "error"
+    if "rate_limit_exceeded" not in hints:
+        return words
+    import json
+
+    return json.dumps({"error": {"code": "rate_limit_exceeded", "message": words}})
+
+
+def lean_hints(hints: list[str]) -> list[str]:
+    """The hints the body holds: the code's own text holds "exceed" too."""
+    return hints + (["exceed"] if "rate_limit_exceeded" in hints and "exceed" not in hints else [])
+
+
 def _classify(raise_for, code, hints):
-    body = (" ".join(hints) or "error").encode()
+    body = error_body(hints).encode()
     exc = urllib.error.HTTPError("http://x", code, "", {}, io.BytesIO(body))  # type: ignore[arg-type]
     try:
         raise_for(exc)
@@ -162,6 +188,8 @@ def _classify(raise_for, code, hints):
         return "AutoSE.Retry.Classified.malformedToolCall"
     except ProviderContextLengthError:
         return "AutoSE.Retry.Classified.contextOverflow"
+    except ProviderRateLimitError:
+        return "AutoSE.Retry.Classified.perMinuteLimit"
     return "AutoSE.Retry.Classified.other"
 
 
@@ -169,7 +197,7 @@ def _classify(raise_for, code, hints):
 @SETTINGS
 @given(code=CODES, hints=HINTS)
 def test_classify_ollama(model, code, hints):
-    assert model("classify_ollama", code=code, hints=hints) == _classify(
+    assert model("classify_ollama", code=code, hints=lean_hints(hints)) == _classify(
         OllamaChatModel._raise_for_http_error, code, hints)
 
 
@@ -177,8 +205,27 @@ def test_classify_ollama(model, code, hints):
 @SETTINGS
 @given(code=CODES, hints=HINTS)
 def test_classify_openai(model, code, hints):
-    assert model("classify_openai", code=code, hints=hints) == _classify(
+    assert model("classify_openai", code=code, hints=lean_hints(hints)) == _classify(
         OpenAICompatibleChatModel._raise_for_http_error, code, hints)
+
+
+@mirrors("logic.inference.ollama_chat._NativeAccumulator.absorb")
+@SETTINGS
+@given(hints=HINTS.filter(lambda h: "rate_limit_exceeded" not in h))
+def test_classify_in_stream(model, hints):
+    """`classifyInStream`: Ollama's `{"error": …}` line inside a stream (#43)."""
+    try:
+        _NativeAccumulator().absorb({"error": " ".join(hints) or "error"})
+        py = "none"
+    except MalformedToolCallError:
+        py = "AutoSE.Retry.Classified.malformedToolCall"
+    except ProviderContextLengthError:
+        py = "AutoSE.Retry.Classified.contextOverflow"
+    except _RateLimitedInStream:
+        py = "AutoSE.Retry.Classified.rateLimited"
+    except InferenceError:
+        py = "AutoSE.Retry.Classified.other"
+    assert model("classify_in_stream", hints=hints) == py
 
 
 def _staged_run(tmp_path, budget, obs):
@@ -246,3 +293,24 @@ def test_staged_run_time_budget(model, tmp_path_factory, budget, obs):
     assert lean["outcome"] == py["outcome"]
     if py["outcome"] != "out":
         assert lean["stages"] == py["stages"]
+
+
+@mirrors("logic.workflows.staged._StageStop.requested")
+@mirrors("logic.workflows.staged._StageStop.cause")
+@SETTINGS
+@given(person=st.booleans(), expired=st.booleans(), reason=st.sampled_from(["", "ctrl-c"]))
+def test_stage_stop(model, person, expired, reason):
+    """#4: a stage's stop reads as requested when the person asked or the budget ran out; a
+    person's stop wins, with its own reason."""
+    from logic.common.cancel import CancelToken
+    from logic.workflows.staged import TIME_BUDGET_REASON, _StageStop
+
+    parent = CancelToken()
+    if person:
+        parent.request(reason)
+    stop = _StageStop(parent, lambda: expired)
+    lean = model("stage_stop", person=person, expired=expired)
+    # Read from the Python side: a stop with no budget cause is the person's.
+    py = "" if not stop.requested else (stop.cause or "person")
+    assert py == lean
+    assert stop.reason == (reason if person else TIME_BUDGET_REASON if expired else "")

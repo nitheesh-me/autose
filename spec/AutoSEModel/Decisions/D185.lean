@@ -9,7 +9,10 @@ provider's current key: `AUTOSE_API_KEY`'s at start-up when it is set (DR-036.c5
 afterwards from then on (DR-058). The input is the #183 one: a key saved for the provider
 (`…wxyz`) and `AUTOSE_API_KEY` (`…abcd`) in use.
 
-Writing them down showed that today's card cannot be kept as it is and also show the key in use:
+Decided: option 2 (#185, implemented for #183). `today` is the card since then; `before` is the
+card #183 reported.
+
+Writing them down showed that the old card could not be kept as it was and also show the key in use:
 Remove is offered only for a `stored` label, and the saved key is removable today, so with a saved
 key under an overriding variable the label has to be `stored`, which is not the key in use.
 
@@ -45,9 +48,9 @@ abbrev CardFn := Keys → Card
 /-- The #183 input: `…wxyz` saved, `AUTOSE_API_KEY`'s `…abcd` in use. -/
 def scenario : Keys := { stored := some "wxyz", inUse := "abcd", fromEnv := true }
 
-/-- Today: `CredentialStore.view` looks at the file first, and the card offers Remove only for a
-`stored` label (`settings.js`). -/
-def today : CardFn := fun k =>
+/-- Before #183: `CredentialStore.view` looked at the file first, and the card offered Remove only
+for a `stored` label (`settings.js`). -/
+def before : CardFn := fun k =>
   match k.stored with
   | some s => { shown := some s, source := .stored, removable := true, overridden := none,
                 confirm := false }
@@ -81,24 +84,24 @@ def option3 (V : CardFn) : Prop :=
   labelShowsKeyInUse V ∧ savedKeyRemovable V ∧
   ∀ k s, k.inUse ≠ "" → k.stored = some s → s ≠ k.inUse → (V k).confirm = true
 
-theorem today_shows_the_saved_key : today scenario =
+theorem before_shows_the_saved_key : before scenario =
     { shown := some "wxyz", source := .stored, removable := true, overridden := none,
       confirm := false } := rfl
 
-/-- Today's card keeps Remove for every saved key, offered only for `stored`, and does not show
-the key in use: it meets none of the three options. -/
-theorem today_meets_none :
-    removeOnlyForStored today ∧ savedKeyRemovable today ∧ ¬ labelShowsKeyInUse today ∧
-    ¬ option1 today ∧ ¬ option2 today ∧ ¬ option3 today := by
-  have hl : ¬ labelShowsKeyInUse today := fun h => by
+/-- The old card kept Remove for every saved key, offered only for `stored`, and did not show
+the key in use: it met none of the three options. -/
+theorem before_meets_none :
+    removeOnlyForStored before ∧ savedKeyRemovable before ∧ ¬ labelShowsKeyInUse before ∧
+    ¬ option1 before ∧ ¬ option2 before ∧ ¬ option3 before := by
+  have hl : ¬ labelShowsKeyInUse before := fun h => by
     have := (h scenario (by decide)).1
-    simp [today, scenario] at this
+    simp [before, scenario] at this
   refine ⟨fun k hk => ?_, fun k hk => ?_, hl, fun h => hl h.1, fun h => hl h.1, fun h => hl h.1⟩
-  · unfold today at hk ⊢
+  · unfold before at hk ⊢
     split at hk
     · rfl
     · split at hk <;> simp at hk
-  · unfold today
+  · unfold before
     cases hs : k.stored with
     | none => simp [hs] at hk
     | some s => rfl
@@ -123,13 +126,13 @@ theorem option1_drops_remove (V : CardFn) (h : option1 V) : (V scenario).removab
 
 /-- Each option can be met. -/
 def card1 : CardFn := fun k =>
-  if k.inUse = "" then today k
+  if k.inUse = "" then before k
   else { shown := some k.inUse, source := if k.fromEnv then .environment
            else if k.stored = some k.inUse then .stored else .config,
          removable := !k.fromEnv && k.stored = some k.inUse, overridden := none, confirm := false }
 
 def card2 : CardFn := fun k =>
-  if k.inUse = "" then today k
+  if k.inUse = "" then before k
   else { shown := some k.inUse, source := if k.fromEnv then .environment
            else if k.stored = some k.inUse then .stored else .config,
          removable := k.stored.isSome,
@@ -139,7 +142,7 @@ def card2 : CardFn := fun k =>
          confirm := false }
 
 def card3 : CardFn := fun k =>
-  if k.inUse = "" then today k
+  if k.inUse = "" then before k
   else { shown := some k.inUse, source := if k.fromEnv then .environment
            else if k.stored = some k.inUse then .stored else .config,
          removable := k.stored.isSome, overridden := none,
@@ -153,7 +156,7 @@ theorem card1_meets_option1 : option1 card1 := by
   · unfold card1 at hk ⊢
     by_cases h0 : k.inUse = ""
     · simp only [h0, ite_true] at hk ⊢
-      unfold today at hk ⊢
+      unfold before at hk ⊢
       split at hk
       · rfl
       · split at hk <;> simp at hk
@@ -167,7 +170,7 @@ theorem card2_meets_option2 : option2 card2 := by
   · unfold card2
     by_cases h0 : k.inUse = ""
     · simp only [h0, ite_true]
-      unfold today
+      unfold before
       cases hs : k.stored with
       | none => simp [hs] at hk
       | some s => rfl
@@ -180,11 +183,61 @@ theorem card3_meets_option3 : option3 card3 := by
   · unfold card3
     by_cases h0 : k.inUse = ""
     · simp only [h0, ite_true]
-      unfold today
+      unfold before
       cases hs : k.stored with
       | none => simp [hs] at hk
       | some s => rfl
     · simp [h0, hk]
   · simp [card3, h0, hs, hne]
+
+/-- The card since #183 (`CredentialStore.view` with the configured key, and `settings.js`): the
+configured provider's current key is shown when it is `AUTOSE_API_KEY`'s or differs from the saved
+one, labelled `environment` or `config`, with the saved key's tail beside it (`KeyView.saved`) and
+Remove next to that line; otherwise the card is as before. -/
+def today : CardFn := fun k =>
+  if k.inUse ≠ "" ∧ (k.fromEnv = true ∨ (k.stored.isSome = true ∧ k.stored ≠ some k.inUse)) then
+    { shown := some k.inUse, source := if k.fromEnv then .environment else .config,
+      removable := k.stored.isSome, overridden := k.stored, confirm := false }
+  else before k
+
+theorem today_shows_the_key_in_use : today scenario =
+    { shown := some "abcd", source := .environment, removable := true, overridden := some "wxyz",
+      confirm := false } := by decide
+
+/-- The decision, met: today's card is option 2. -/
+theorem today_meets_option2 : option2 today := by
+  refine ⟨fun k hk => ?_, fun k hk => ?_, fun k s h0 hs hne => ?_⟩
+  · unfold today
+    split
+    · exact ⟨rfl, fun he => by simp [he]⟩
+    · rename_i hc
+      have hf : k.fromEnv = false := by
+        cases h : k.fromEnv
+        · rfl
+        · exact absurd ⟨hk, Or.inl h⟩ hc
+      unfold before
+      cases hs : k.stored with
+      | none => simp [hk, hf]
+      | some s =>
+        by_cases he : s = k.inUse
+        · simp [hf, he]
+        · exact absurd ⟨hk, Or.inr ⟨by simp [hs], by simp [hs]; exact he⟩⟩ hc
+  · unfold today
+    split
+    · exact hk
+    · unfold before
+      cases hs : k.stored with
+      | none => simp [hs] at hk
+      | some s => rfl
+  · unfold today
+    split
+    · simpa using hs
+    · rename_i hc
+      exact absurd ⟨h0, Or.inr ⟨by simp [hs], by simp [hs]; exact hne⟩⟩ hc
+
+/-- And so it gives up `removeOnlyForStored`, as `label_remove_conflict` says it must. -/
+theorem today_offers_remove_beside_environment : ¬ removeOnlyForStored today := fun h => by
+  have := h scenario (by decide)
+  simp [today, scenario] at this
 
 end AutoSE.Decisions.D185

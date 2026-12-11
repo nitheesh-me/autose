@@ -160,12 +160,17 @@ class ClassifierTuning:
 class SessionTuning:
     """Cross-turn session memory (DR-004).
 
-    ``-1`` lifts either bound (DR-030). ``0`` keeps no verbatim exchange (each is
-    folded into the summary at once) or no summary; both at ``0`` keep nothing.
+    ``-1`` lifts any of the three bounds (DR-030). ``0`` keeps no verbatim
+    exchange (each is folded into the summary at once) or no summary; both at
+    ``0`` keep nothing. ``max_exchange_chars: 0`` is raised to 1, as for any
+    count (#26).
     """
 
     max_history_exchanges: int = 4
     max_summary_chars: int = 2_000
+    #: Each of an exchange's prompt and answer, as stored in session memory,
+    #: is cut to this many characters with a marker (#26); ``-1`` keeps it whole.
+    max_exchange_chars: int = 100_000
 
 
 @dataclass(frozen=True)

@@ -40,6 +40,7 @@ import base64
 import json
 import math
 import os
+import re
 import time
 import uuid
 from collections.abc import Iterable, Mapping
@@ -607,10 +608,17 @@ class FileSessionStore:
         return record
 
     def _prune(self) -> None:
-        """Drop the oldest sessions past the cap. Best effort, never fatal."""
+        """Drop the oldest sessions past the cap. Best effort, never fatal.
+
+        Only files named as a session id names them are counted and removed. Any
+        other file, such as a copy saved under another name that listing skips, is
+        left alone, so it cannot take a session's place (#176).
+        """
         try:
             paths = sorted(
-                self._files(), key=lambda path: path.stat().st_mtime, reverse=True
+                (path for path in self._files() if _is_session_name(path.stem)),
+                key=lambda path: path.stat().st_mtime,
+                reverse=True,
             )
         except OSError:
             return
@@ -776,6 +784,15 @@ def _version_refusal(version: Any) -> str:
         f"this session has {shown}, which this build does not understand "
         f"(it reads format {SESSION_FORMAT_VERSION}); start a new session."
     )
+
+
+#: The file name `new_session_id` gives a session: `YYYYMMDD-HHMMSS-` and six hex digits.
+_SESSION_NAME = re.compile(r"[0-9]{8}-[0-9]{6}-[0-9a-f]{6}")
+
+
+def _is_session_name(stem: str) -> bool:
+    """Whether *stem* is shaped like an id AutoSE makes, so pruning counts it (#176)."""
+    return _SESSION_NAME.fullmatch(stem) is not None
 
 
 def _safe_id(session_id: str) -> str:

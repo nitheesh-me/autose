@@ -185,6 +185,10 @@ def eval (j : Json) : Except String Json := do
     let v := deriveVerdict line rs av
     -- `recheck`: `_recheck` applied to the verdict `derive_verdict` returns.
     return verdictJson (if (← getStr j "fn") == "recheck" then Staged.recheck v else v)
+  | "stage_stop" =>
+    -- `_StageStop`: whose stop it is, if any (`Staged.stageStop`).
+    let c := Staged.stageStop (← j.getObjValAs? Bool "person") (← j.getObjValAs? Bool "expired")
+    return toJson (match c with | some .person => "person" | some .budget => "time_budget" | none => "")
   | "staged_run" =>
     -- craft with Validate (`run Staged.craft`): one oracle step per stage, a failing pass
     -- sending the work back to Execute.
@@ -211,6 +215,8 @@ def eval (j : Json) : Except String Json := do
     return toJson (reprStr (Retry.classifyOllama (← j.getObjValAs? Nat "code") (← getStrs j "hints")))
   | "classify_openai" =>
     return toJson (reprStr (Retry.classifyOpenAI (← j.getObjValAs? Nat "code") (← getStrs j "hints")))
+  | "classify_in_stream" =>
+    return toJson (reprStr (Retry.classifyInStream (← getStrs j "hints")))
   | "context_reserved_output" => Context.Json.evalFn "context_reserved_output" j
   | "context_message_budget" => Context.Json.evalFn "context_message_budget" j
   | "context_max_output" => Context.Json.evalFn "context_max_output" j
@@ -570,11 +576,14 @@ def eval (j : Json) : Except String Json := do
     let (s, xs) := Session.Store.memRestore
       (Session.Store.effective (j.getObjValAs? Int "max_summary").toOption 2000)
       (Session.Store.effective (j.getObjValAs? Int "max_verbatim").toOption 4)
+      (Session.Store.effectiveCap (j.getObjValAs? Int "max_exchange").toOption 100000)
       (← getStr j "summary").toList ex
     return Json.arr #[toJson (String.ofList s), Json.arr (xs.toArray.map fun (a, b) => toJson #[a, b])]
   | "session_prune" =>
     let mt ← j.getObjValAs? (Array Nat) "mtimes"
-    let kept := Session.Store.prune (fun i => mt[i]!) (← j.getObjValAs? Nat "cap") (List.range mt.size)
+    let names := (j.getObjValAs? (Array String) "names").toOption.getD (mt.map fun _ => "")
+    let kept := Session.Store.pruneSessions (fun i => names[i]!) (fun i => mt[i]!)
+      (← j.getObjValAs? Nat "cap") (List.range mt.size)
     return toJson kept
   | "session_resolve" =>
     return toJson (Session.Store.resolve (← getStrs j "store") (← getStr j "ref"))

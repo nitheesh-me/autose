@@ -774,8 +774,7 @@ function handleEvent(id, frame) {
       pushActivity(run, {
         kind: "fail",
         icon: "△",
-        // #150: a stop mid-reply keeps no reply.
-        html: escapeHtml(`${data.stage || "It"} stopped after ${data.rounds || 0} round(s) — ${data.kept === false ? "no finished reply to keep" : "keeping what it had"}`),
+        html: escapeHtml(cancelledLine(data.stage, data.rounds, data.kept, data.cause, data.reason)),
       });
       break;
     case "context_truncated_by_runtime":
@@ -3907,6 +3906,16 @@ function escapeHtml(value) {
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;")
     .replace(/'/g, "&#039;");
+}
+
+/* The line for an agent stopped in the middle of its call, live and after a
+ * reload (steps.js). A stop mid-reply keeps no reply (#150); an event or note
+ * without `kept` predates that. A stop the time budget made (`cause`) is
+ * worded from its reason (DR-009, #4). Plain text: the caller escapes it. */
+function cancelledLine(stage, rounds, kept, cause, reason) {
+  const head = `${stage || "It"} stopped after ${rounds || 0} round(s)`;
+  if (cause === "time_budget") return `${head}: ${reason || "the time budget ran out"}`;
+  return `${head} — ${kept === false ? "no finished reply to keep" : "keeping what it had"}`;
 }
 
 /* The line for a retried reply (DR-039), live and after a reload (steps.js).

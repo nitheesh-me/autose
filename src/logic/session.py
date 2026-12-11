@@ -536,6 +536,7 @@ class Session:
             compress=self._compress_history,
             max_verbatim=self._tuning.session.max_history_exchanges,
             max_summary_chars=self._tuning.session.max_summary_chars,
+            max_exchange_chars=self._tuning.session.max_exchange_chars,
         )
         self._tier: str = normalise_tier(default_tier, fallback=SPARK)
         self._usage = Usage()
