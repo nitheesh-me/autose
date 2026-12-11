@@ -808,3 +808,27 @@ def test_a_key_from_autose_api_key_is_labelled_environment(tmp_path, monkeypatch
     bridge = _keyed_bridge(tmp_path, monkeypatch, [])
     rows = {row["provider"]: row for row in bridge.providers()["providers"]}
     assert rows["vllm"]["has_key"] and rows["vllm"]["key_source"] == "environment"
+
+
+@seen_in_the_dashboard(16)
+def test_a_stored_trace_says_which_step_went_to_the_background():
+    """DR-062 ("A step that went to the background says so and links to its terminal") and
+    DR-055 ("A stored trace is shaped like a watched run") — Dashboard-16.
+
+    A watched run marks the `run_command` step from `process_started` (`markBackgroundStep`).
+    The trace stored with the turn keeps no such mark, so after a reload the Steps tab shows the
+    same step as "Running sleep 1" with no link to its terminal.
+    """
+    from logic.common.trace import RunTrace, TraceRecorder
+
+    recorder = TraceRecorder()
+    recorder.start()
+    recorder.emit(Event("tool_called", data={"tool": "run_command", "call_id": "c1",
+                                             "arguments": {"command": "sleep 1", "background": True}}))
+    recorder.emit(Event("process_started", "sleep 1", data={"id": "p1", "command": "sleep 1"}))
+    recorder.emit(Event("tool_completed", data={"tool": "run_command", "call_id": "c1",
+                                                "preview": "Started in the background as process p1: sleep 1"}))
+    trace = recorder.finish()
+    assert trace is not None
+    step = next(s for s in RunTrace.from_dict(trace.to_dict()).steps if s.get("type") == "tool")
+    assert step.get("background") == "p1"
