@@ -527,6 +527,10 @@ theorem every_path_like_token_found (resolve : Str → Option Str) (text : Str) 
 
 /-! ## DR-071: the run's diff -/
 
+/-- The file at a change's path now. `missing` is a path with no regular file at it, which a
+restorable change reads as no `after` (`_as_on_disk`); for a change that is not restorable only a
+path that does not exist is `missing`, and a non-file there (a directory) is `unreadable`, since
+`file_fingerprint` gives `""` for it. -/
 inductive Disk where
   | file (content : Nat) (tooBig : Bool := false)
   | missing
