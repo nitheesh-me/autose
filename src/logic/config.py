@@ -19,7 +19,7 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
-from .credentials import CredentialStore, validate_api_key
+from .credentials import CredentialStore, checked_key, validate_api_key
 from .errors import ConfigurationError
 from .inference.registry import available_providers
 from .inference.settings import (
@@ -194,7 +194,7 @@ def _with_stored_key(config: AutoSEConfig) -> AutoSEConfig:
     """
     if _api_key_override():
         return config
-    key = CredentialStore().resolve(config.inference.provider)
+    key = CredentialStore().usable(config.inference.provider)
     if not key:
         return config
     return config.with_inference(replace(config.inference, api_key=key))
@@ -202,12 +202,8 @@ def _with_stored_key(config: AutoSEConfig) -> AutoSEConfig:
 
 def _check_key(key: str, where: str) -> None:
     """Refuse a key from *where* that ``validate_api_key`` would not store."""
-    if not key:
-        return
-    try:
-        validate_api_key(key)
-    except ConfigurationError as exc:
-        raise ConfigurationError(f"{where} is not a usable API key: {exc}") from None
+    if key:
+        checked_key(key, where)
 
 
 def _usable_key(key: str) -> bool:

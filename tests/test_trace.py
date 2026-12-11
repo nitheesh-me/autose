@@ -79,6 +79,61 @@ def test_a_tool_call_is_kept_with_its_arguments_result_and_timing():
     assert trace.stages[1]["title"] == "Execute"
 
 
+def test_a_command_sent_to_the_background_marks_its_step():
+    """DR-062 and DR-055 (#172): the `run_command` that started a background
+    process keeps its id and start time, so a reloaded Steps tab says it went
+    to the background and can link to its terminal, as the watched run did."""
+    recorder = _recorder()
+    recorder.emit(_event("tool_called", tool="run_command", call_id="c1", arguments={"command": "ls"}))
+    recorder.emit(_event("tool_completed", tool="run_command", call_id="c1", preview="a.py"))
+    recorder.emit(_event("tool_called", tool="run_command", call_id="c2",
+                         arguments={"command": "sleep 9", "background": True}))
+    recorder.emit(_event("process_started", "sleep 9", id="p3", command="sleep 9",
+                         started_at=1234.5, origin={"by": "run", "run": 1}))
+    recorder.emit(_event("tool_completed", tool="run_command", call_id="c2", preview="Started …"))
+    # A process_started with no run_command running marks no other step.
+    recorder.emit(_event("tool_called", tool="read_file", call_id="c3", arguments={"path": "a.py"}))
+    recorder.emit(_event("process_started", "make", id="p4", command="make", started_at=1.0))
+
+    trace = recorder.finish()
+
+    assert trace is not None
+    assert [step.get("background") for step in trace.steps] == [None, "p3", None]
+    assert trace.steps[1]["background_at"] == 1234.5
+    stored = RunTrace.from_dict(json.loads(json.dumps(trace.to_dict())))
+    assert [step.get("background") for step in stored.steps] == [None, "p3", None]
+    assert stored.steps[1]["background_at"] == 1234.5
+    assert "background_at" not in stored.steps[0]
+
+
+def test_a_command_the_person_started_marks_no_step():
+    """A command started from Terminals during a turn is no step's, even while
+    a foreground `run_command` is running (#172 review)."""
+    recorder = _recorder()
+    recorder.emit(_event("tool_called", tool="run_command", call_id="c1", arguments={"command": "pytest"}))
+    recorder.emit(_event("process_started", "npm run dev", id="p1", command="npm run dev",
+                         started_at=5.0, origin={"by": "person"}))
+    recorder.emit(_event("tool_completed", tool="run_command", call_id="c1", preview="1 passed"))
+
+    trace = recorder.finish()
+
+    assert trace is not None
+    assert "background" not in trace.steps[0]
+
+
+def test_a_stored_background_mark_is_read_back_as_the_recorder_wrote_it():
+    """A session file sits in the workspace (DR-055): a `background` that is
+    not text is no mark, and text is cut at the recorder's 40 characters."""
+    document = {"steps": [{"type": "tool", "tool": "run_command", "status": "done",
+                           "background": {"x": 1}, "background_at": 3.0},
+                          {"type": "tool", "tool": "run_command", "status": "done",
+                           "background": "p" * 500, "background_at": "soon"}]}
+    steps = RunTrace.from_dict(document).steps
+    assert "background" not in steps[0] and "background_at" not in steps[0]
+    assert len(steps[1]["background"]) <= 41
+    assert steps[1]["background_at"] == 0.0
+
+
 def test_a_failed_and_a_refused_call_say_so():
     recorder = _recorder()
     recorder.emit(_event("tool_called", tool="run_command", call_id="c1", arguments={"command": "pytest"}))

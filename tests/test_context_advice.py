@@ -5,6 +5,8 @@ from __future__ import annotations
 import io
 import json
 
+import pytest
+
 from logic.common.context import MIN_USABLE_CONTEXT_TOKENS
 from logic.inference.catalog import ModelInfo
 from logic.inference.context_advice import advise_context, context_remedy
@@ -207,3 +209,31 @@ def test_the_suggested_window_choice_is_the_blocking_target():
     assert not any(choice.recommended for choice in small)
     tuned = window_choices(_model(32_768, maximum=131_072), min_usable=65_536)
     assert [c.tokens for c in tuned if c.recommended] == [65_536]
+
+
+@pytest.mark.parametrize("maximum", [524_288, 1_048_576])
+def test_the_choices_reach_the_model_maximum(maximum):
+    """#30: every power of two from the minimum to the model's maximum, not only up to 262,144."""
+    from logic.inference.context_advice import window_choices
+
+    offered = [c.tokens for c in window_choices(_model(32_768, maximum=maximum), min_usable=8_192)]
+    expected = [2**k for k in range(13, 21) if 2**k <= maximum]
+    assert offered == expected
+
+
+def test_a_minimum_that_is_no_power_of_two_starts_at_the_next_one():
+    """#30: the offer starts at the first power of two at or above the minimum passed."""
+    from logic.inference.context_advice import window_choices
+
+    offered = [c.tokens for c in window_choices(_model(32_768, maximum=131_072), min_usable=4_096)]
+    assert offered[0] == 4_096
+    offered = [c.tokens for c in window_choices(_model(32_768, maximum=131_072), min_usable=10_000)]
+    assert offered == [16_384, 32_768, 65_536, 131_072]
+
+
+def test_an_unknown_maximum_still_stops_at_131072():
+    """#30 leaves the cap for a model with no published maximum as it was."""
+    from logic.inference.context_advice import window_choices
+
+    offered = [c.tokens for c in window_choices(_model(32_768, maximum=None), min_usable=8_192)]
+    assert offered == [8_192, 16_384, 32_768, 65_536, 131_072]

@@ -35,9 +35,8 @@ def test_blocking_remedy_is_not_the_window_in_use(provider, adjustable):
     assert advice.recommended != info.context_length
 
 
-@finding(2)
 def test_choices_reach_the_model_maximum():
-    """DR-035.c11 — `AutoSE.Context.Advice.choices_stop_at_262144`."""
+    """DR-035.c11, fixed by nitheesh-me/autose#30 — `AutoSE.Context.Advice.choices_are_the_powers_of_two`."""
     info = ModelInfo("m", context_length=32768, context_length_measured=True,
                      max_context_length=524288)
     offered = [choice.tokens for choice in window_choices(info, min_usable=8192)]
