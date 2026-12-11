@@ -505,6 +505,52 @@ def test_a_model_that_keeps_writing_malformed_calls_fails_the_stage(workspace):
     assert model.call_count == 4
 
 
+def test_a_malformed_round_does_not_count_against_the_round_limit(workspace):
+    """#124 (DR-039.c14): with `max_tool_rounds: 2`, the second round's reply is malformed;
+    the model is asked again and that round answers, rather than the cap ending the call."""
+    events = RecordingEventSink()
+    model = ScriptedChatModel(
+        [calls(tool_call("read_file", path="a.txt")), _malformed(), answer("done")]
+    )
+    agent = _Stage(model=model, tools=catalog_subset("read_file"), workspace=workspace,
+                   events=events, max_tool_rounds=2)
+
+    result = agent.run("read something")
+
+    assert (result.stop_reason, result.content) == ("answered", "done")
+    assert model.call_count == 3
+    assert not events.of_type("agent_round_cap_reached")
+
+
+def test_the_round_limit_still_counts_every_round_that_came_back(workspace):
+    """#124: only the malformed round is taken back. Rounds whose reply came back whole still
+    count, so a limit of 1 ends the call after the one tool round that follows the retry."""
+    model = ScriptedChatModel(
+        [_malformed(), calls(tool_call("read_file", path="a.txt")), answer("done")]
+    )
+    agent = _Stage(model=model, tools=catalog_subset("read_file"), workspace=workspace,
+                   max_tool_rounds=1)
+
+    result = agent.run("read something")
+
+    assert result.stop_reason == "round_cap"
+    assert model.call_count == 2
+
+
+def test_malformed_retries_under_a_round_limit_are_still_bounded(workspace):
+    """#124: not counting a malformed round cannot loop: the fourth malformed reply in a call
+    re-raises whatever the round limit (DR-039.c3)."""
+    from logic.errors import MalformedToolCallError
+
+    model = ScriptedChatModel([_malformed() for _ in range(4)])
+    agent = _Stage(model=model, tools=catalog_subset("read_file"), workspace=workspace,
+                   max_tool_rounds=1)
+
+    with pytest.raises(MalformedToolCallError):
+        agent.run("read something")
+    assert model.call_count == 4
+
+
 def test_waiting_on_a_background_process_is_not_refused_as_a_repeat(workspace):
     """process_output with the same id is how a long command is waited for;
     its result changes as the command runs, so it is never refused (DR-085)."""

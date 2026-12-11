@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import io
 import json
+import tempfile
 import threading
 
 import pytest
@@ -312,36 +313,72 @@ out.hint = paletteView.shown.find((item) => item.id === "plan:p1").hint;
 
 _MALFORMED_LINES = r"""
 const fs = require("node:fs");
-const [app, steps, message] = JSON.parse(fs.readFileSync(0, "utf8"));
+const [app, steps, event, note] = JSON.parse(fs.readFileSync(0, "utf8"));
 const escapeHtml = (value) => String(value);
 const humanize = (value) => String(value || "");
+// The helper both lines use (app.js), when there is one.
+const at = app.indexOf("function malformedLine(");
+const malformedLine = at < 0 ? undefined
+  : new Function("escapeHtml", `${app.slice(at, app.indexOf("\n}\n", at) + 2)}; return malformedLine;`)(escapeHtml);
 // The live line: handleEvent's case for the event (app.js), run on its own.
 const start = app.indexOf('case "tool_call_malformed":');
 const live = app.slice(start, app.indexOf("case ", start + 10));
 let pushed = null;
-new Function("pushActivity", "run", "frame", "data", `switch (frame.type) { ${live} }`)(
-  (run, line) => { pushed = line; }, {}, { type: "tool_call_malformed", message }, { attempt: 1 });
+new Function("pushActivity", "malformedLine", "run", "frame", "data", `switch (frame.type) { ${live} }`)(
+  (run, line) => { pushed = line; }, malformedLine, {}, { type: event.type, message: event.message }, event.data);
 // The same note after a reload (steps.js), worded as the live event.
 const from = steps.indexOf("function savedNoteLine(note)");
 const saved = steps.slice(from, steps.indexOf("\n}\n", from) + 2);
-const savedNoteLine = new Function("escapeHtml", "humanize", `${saved}; return savedNoteLine;`)(escapeHtml, humanize);
-const stored = savedNoteLine({ kind: "tool_call_malformed", message, attempt: 1, stage: "spark" });
+const savedNoteLine = new Function("escapeHtml", "humanize", "malformedLine", `${saved}; return savedNoteLine;`)(escapeHtml, humanize, malformedLine);
+const stored = savedNoteLine(note);
 process.stdout.write(JSON.stringify({ live: pushed.html, saved: stored.html }));
 """
 
 
-def _malformed_lines(message: str) -> dict:
+def _malformed_lines(error) -> dict:
+    """The dashboard's line for the `tool_call_malformed` event the agent loop emits for
+    *error*, live (app.js) and after a reload (steps.js, from the note the session keeps)."""
     import shutil
     import subprocess
+
+    from logic.common.agent import BaseAgent
+    from logic.common.tools import catalog_subset
+    from logic.common.trace import RunTrace, TraceRecorder
+    from logic.common.workspace import Workspace
 
     node = shutil.which("node")
     if node is None:
         pytest.skip("node is not installed")
+
+    class Agent(BaseAgent):
+        def system_prompt(self):
+            return "system"
+
+    events: list[Event] = []
+    recorder = TraceRecorder()
+    recorder.start()
+
+    class Sink:
+        def emit(self, event):
+            events.append(event)
+            recorder.emit(event)
+
+    with tempfile.TemporaryDirectory() as root:
+        model = ScriptedChatModel([error, answer("Use a loop.")])
+        Agent(model=model, tools=catalog_subset("read_file"), workspace=Workspace(root),
+              events=Sink()).run("Write test cases for check()")
+    (event,) = [e for e in events if e.type == "tool_call_malformed"]
+    trace = recorder.finish()
+    assert trace is not None
+    # Saved with the session and read back, as a reload reads it.
+    (note,) = [s for s in RunTrace.from_dict(json.loads(json.dumps(trace.to_dict()))).steps
+               if s.get("kind") == "tool_call_malformed"]
     app = (STATIC_ROOT / "app.js").read_text(encoding="utf-8")
     steps = (STATIC_ROOT / "steps.js").read_text(encoding="utf-8")
     result = subprocess.run(
         [node, "-e", _MALFORMED_LINES],
-        input=json.dumps([app, steps, message]),
+        input=json.dumps([app, steps,
+                          {"type": event.type, "message": event.message, "data": event.data}, note]),
         capture_output=True,
         text=True,
         encoding="utf-8",
@@ -352,23 +389,38 @@ def _malformed_lines(message: str) -> dict:
     return json.loads(result.stdout)
 
 
-@seen_in_the_dashboard(12)
 def test_a_reply_stopped_for_repeating_itself_is_not_called_a_parse_failure():
-    """DR-039.c5 (out of scope: browser rendering), run in node.
+    """DR-039.c5 (out of scope: browser rendering), fixed by nitheesh-me/autose#115, run in node.
 
-    DR-084 stops a reply that keeps repeating itself and retries it through DR-039 with the
-    reason as the event's message. The dashboard's line, live and after a reload, says the model
-    wrote a tool call the runtime could not parse, whatever the reason.
+    DR-084 stops a reply that keeps repeating itself and retries it through DR-039; the error
+    carries the person's words as `reason` (#110). The dashboard's line, live and after a reload,
+    says the reply was stopped because it kept repeating itself, not that a tool call could not
+    be parsed, and leaves out the advice written for the model.
     """
-    reason = (
-        "the reply was stopped because it kept repeating itself (the latest 1500 characters "
-        "compress to 2% of their size). Keep commands short: generate many cases with a loop "
-        "instead of writing each one out"
-    )
-    lines = _malformed_lines(reason)
+    from logic.inference.openai_compatible import _RepetitionCheck, _stop_if_repeating
+
+    class Repeating(_RepetitionCheck):
+        def _written_parts(self):
+            return ["x1 = check(1)\n"] * 220
+
+    with pytest.raises(Exception) as raised:
+        _stop_if_repeating(Repeating())
+    lines = _malformed_lines(raised.value)
     for where, line in lines.items():
         assert "could not parse" not in line, (where, line)
-        assert "repeating" in line, (where, line)
+        assert "kept repeating itself" in line, (where, line)
+        assert "Keep commands short" not in line, (where, line)
+        assert "(1/3)" in line, (where, line)
+
+
+def test_a_tool_call_the_runtime_could_not_parse_is_still_called_one():
+    """DR-039.c5, the unchanged case next to #115: Ollama's parser error carries no words for
+    the person, so the line still says the runtime could not parse the tool call."""
+    from logic.errors import MalformedToolCallError
+
+    lines = _malformed_lines(MalformedToolCallError("XML syntax error on line 3"))
+    for where, line in lines.items():
+        assert "could not parse" in line and "(1/3)" in line, (where, line)
 
 
 _STOP_STAGE = r"""

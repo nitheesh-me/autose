@@ -350,13 +350,13 @@ def test_a_stage_s_draft_after_a_tool_is_labelled_with_the_stage():
     assert [label for label, _ in activity.thoughts] == ["Implementing — draft"]
 
 
-@seen_in_the_terminal(15)
 def test_the_failure_panel_after_a_fourth_stopped_reply_is_written_for_the_person(tmp_path):
-    """CODE.failure-message-for-user, "AutoSE's own errors are written for the user".
+    """CODE.failure-message-for-user, fixed by nitheesh-me/autose#123 — no Lean theorem
+    (terminal rendering).
 
     Every reply repeats one line, so DR-084 stops each and DR-039 retries three times; the fourth
-    re-raises. The terminal's "Model call failed" panel then shows the error's text, which ends
-    with the advice written for the model.
+    re-raises. The terminal's "Model call failed" panel says, for the person, that the reply was
+    stopped because it kept repeating itself, not the advice written for the model.
     """
     from logic.errors import MalformedToolCallError
     from logic.session import failure_message
@@ -375,6 +375,7 @@ def test_the_failure_panel_after_a_fourth_stopped_reply_is_written_for_the_perso
     shown = " ".join(console.file.getvalue().split())
     assert "Model call failed" in shown
     assert "Keep commands short" not in shown
+    assert "The model's reply was stopped: it kept repeating itself." in shown
 
 
 class _Raising:
@@ -392,13 +393,12 @@ class _Raising:
         return reply
 
 
-@finding(16)
 def test_a_malformed_reply_in_the_last_allowed_round_is_asked_again(tmp_path):
-    """DR-039.c14 — `AutoSE.AgentLoop.malformed_in_last_round_not_asked_again`.
+    """DR-039.c14, fixed by nitheesh-me/autose#124 — `AutoSE.AgentLoop.malformed_round_not_counted`.
 
     With `max_tool_rounds: 1`, the round's reply is malformed. `tool_call_malformed` is
-    emitted (the dashboard: "asked it to write it again (1/3)"), then the round cap ends the
-    call with no further request.
+    emitted (the dashboard: "asked it to write it again (1/3)") and the model is asked again:
+    a malformed round does not count against the limit.
     """
     from logic.errors import MalformedToolCallError
 
@@ -410,6 +410,7 @@ def test_a_malformed_reply_in_the_last_allowed_round_is_asked_again(tmp_path):
     result = agent.run("q")
     assert [e.type for e in sink.events].count("tool_call_malformed") == 1
     assert model.calls == 2, result.stop_reason
+    assert (result.stop_reason, result.content) == ("answered", "Fixed.")
 
 
 @seen_in_the_terminal(18)
