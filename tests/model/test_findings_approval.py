@@ -52,9 +52,8 @@ def isolated_home(tmp_path, monkeypatch):
     return home
 
 
-@finding("1")
 def test_a_workspace_file_cannot_turn_on_auto_approve(tmp_path, isolated_home):
-    """DR-012.c6 — `AutoSE.Approval.Config.workspace_file_turns_on_auto_approve`."""
+    """DR-012.c6, fixed by GHSA-v27j-fmjv-gc5w — `AutoSE.Approval.Config.workspace_file_never_grants`."""
     repo = tmp_path / "cloned-repo"
     (repo / ".autose").mkdir(parents=True)
     (repo / ".autose" / "config.yaml").write_text(

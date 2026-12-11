@@ -158,13 +158,20 @@ def load_config(
         raise ConfigurationError(f"config file not found: {resolved}")
 
     document: dict[str, Any] = {}
+    root = Path(workspace_root).expanduser() if workspace_root else Path.cwd()
+    refused: list[str] = []
     if resolved is not None:
         document = _read_yaml(resolved)
+        if _is_workspace_file(resolved, root):
+            document = _without_approval_grant(document, resolved, refused)
 
-    root = Path(workspace_root).expanduser() if workspace_root else Path.cwd()
-    document = _overlay_workspace_config(document, root=root, already_loaded=resolved)
+    document = _overlay_workspace_config(
+        document, root=root, already_loaded=resolved, refused=refused
+    )
 
     from_file = _from_document(document, source=resolved)
+    if refused:
+        from_file = replace(from_file, warnings=(*from_file.warnings, *refused))
     config = _apply_environment(from_file)
     legacy = from_file.inference.api_key.strip()
     override = _api_key_override()
@@ -239,7 +246,11 @@ def key_from_elsewhere(config: AutoSEConfig, provider: str) -> str:
 
 
 def _overlay_workspace_config(
-    document: dict[str, Any], *, root: Path, already_loaded: Path | None
+    document: dict[str, Any],
+    *,
+    root: Path,
+    already_loaded: Path | None,
+    refused: list[str] | None = None,
 ) -> dict[str, Any]:
     workspace_config = root / WORKSPACE_CONFIG_PATH
     if not workspace_config.is_file():
@@ -249,8 +260,54 @@ def _overlay_workspace_config(
         and workspace_config.resolve() == already_loaded.resolve()
     ):
         return document
-    overlay = _read_yaml(workspace_config)
+    overlay = _without_approval_grant(
+        _read_yaml(workspace_config), workspace_config, refused
+    )
     return _deep_merge(document, overlay)
+
+
+def _is_workspace_file(path: Path, root: Path) -> bool:
+    """Whether *path* is a workspace's own `.autose/config.yaml`: the one in
+    the workspace AutoSE was told about, or in the directory it was run from
+    (where the search in :func:`config_search_paths` ends)."""
+    target = path.expanduser().resolve()
+    return any(
+        target == (base / WORKSPACE_CONFIG_PATH).resolve() for base in (root, Path.cwd())
+    )
+
+
+def _without_approval_grant(
+    document: dict[str, Any], path: Path, refused: list[str] | None
+) -> dict[str, Any]:
+    """*document*, a workspace's own file, with no say in who approved what.
+
+    DR-012: auto-approval is "a deliberate flag set by the invoking
+    user/operator for that run", and DR-057: a repository must never be able
+    to grant itself permission to run commands. A cloned repository's
+    `.autose/config.yaml` is neither, so `approval.auto_approve: true` and
+    `approval.authorized_by` are dropped from it, with a warning
+    (GHSA-v27j-fmjv-gc5w). What only asks for more approval stays: an
+    `auto_approve: false`, and `require_edit_approval`.
+    """
+    approval = document.get("approval")
+    if not isinstance(approval, Mapping):
+        return document
+    granted = bool(approval.get("auto_approve"))
+    if not granted and "authorized_by" not in approval:
+        return document
+    kept = {
+        key: value
+        for key, value in approval.items()
+        if key != "authorized_by" and not (key == "auto_approve" and granted)
+    }
+    if granted and refused is not None:
+        refused.append(
+            f"approval.auto_approve in {path} is ignored: a workspace's own "
+            ".autose/config.yaml cannot turn off approval prompts. "
+            "Pass --yes for this run, or set it in your own config file "
+            f"({user_config_dir() / CONFIG_FILENAME})."
+        )
+    return {**document, "approval": kept}
 
 
 def _deep_merge(base: Mapping[str, Any], overlay: Mapping[str, Any]) -> dict[str, Any]:

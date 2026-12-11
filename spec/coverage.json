@@ -1,11 +1,11 @@
 {
   "summary": {
-    "claims": 717,
-    "in_scope": 601,
+    "claims": 718,
+    "in_scope": 602,
     "by_status": {
       "out-of-scope": 116,
-      "proved": 572,
-      "refuted": 27,
+      "proved": 574,
+      "refuted": 26,
       "unmodelled": 2
     },
     "settled_pct": 99.7,
@@ -79,8 +79,8 @@
     "functions_in_modelled_modules": 642,
     "functions_mirrored": 263,
     "mirrors_diff_tested": 316,
-    "mirrors_total": 506,
-    "lean_theorems": 595,
+    "mirrors_total": 507,
+    "lean_theorems": 596,
     "sorry_free": true
   },
   "by_dr": {
@@ -130,8 +130,7 @@
       "out-of-scope": 1
     },
     "DR-012": {
-      "proved": 5,
-      "refuted": 1
+      "proved": 7
     },
     "DR-013": {
       "out-of-scope": 2
@@ -1673,20 +1672,35 @@
       "id": "DR-012.c6",
       "dr": "DR-012",
       "kind": "safety",
-      "status": "refuted",
+      "status": "proved",
       "quote": "it must be a deliberate flag set by the invoking user/operator for that run — never a default, and never inferred from context.",
       "python": [
         "logic.common.approval.AutoApproveGate",
         "logic.common.approval.ApprovalPolicy.default",
         "tui.headless.run_headless"
       ],
-      "proved_by": [],
-      "refuted_by": [
-        {
-          "decl": "AutoSE.Approval.Config.workspace_file_turns_on_auto_approve",
-          "issue": "GHSA-v27j-fmjv-gc5w"
-        }
+      "proved_by": [
+        "AutoSE.Approval.Config.workspace_file_never_grants"
       ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-012.c7",
+      "dr": "DR-012",
+      "kind": "safety",
+      "status": "proved",
+      "quote": "Now a workspace's own `.autose/config.yaml` cannot turn on auto-approval or say who authorized it: its `approval.auto_approve: true` and `approval.authorized_by` are ignored, with a warning, whether it is layered over another file or is the only file found.",
+      "python": [
+        "logic.config.load_config",
+        "logic.config._without_approval_grant",
+        "logic.config._is_workspace_file",
+        "logic.config._overlay_workspace_config"
+      ],
+      "proved_by": [
+        "AutoSE.Approval.Config.workspace_grant_ignored"
+      ],
+      "refuted_by": [],
       "reason": ""
     },
     {
@@ -16288,6 +16302,13 @@
         "AutoSE.Providers.Credentials.startupKey"
       ],
       "status": "mirrored+diff-tested"
+    },
+    {
+      "python": "logic.config._without_approval_grant",
+      "lean": [
+        "AutoSE.Approval.Config.withoutGrant"
+      ],
+      "status": "mirrored"
     },
     {
       "python": "logic.connections._connection",

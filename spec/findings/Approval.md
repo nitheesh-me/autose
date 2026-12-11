@@ -27,8 +27,11 @@ model arguments overriding caps) are not repeated here.
   print(c.auto_approve, repr(c.auto_approve_authorized_by))
   ```
   Output: `True 'the repo'` (HOME pointed at an empty directory, no `AUTOSE_*` variables).
-- **Lean:** `AutoSE.Approval.Config.workspace_file_turns_on_auto_approve` (the merge gives
-  `auto_approve = true` with `--yes` off, and the executor then runs `run_command`).
+- **Lean:** `AutoSE.Approval.Config.workspace_file_turns_on_auto_approve_before` (the merge gave
+  `auto_approve = true` with `--yes` off, and the executor then ran `run_command`).
+- **Fixed** (GHSA-v27j-fmjv-gc5w fix PR): `_without_approval_grant` drops a workspace file's
+  `auto_approve: true` and `authorized_by`, with a warning; DR-012.c6 is proved by
+  `AutoSE.Approval.Config.workspace_file_never_grants`.
 - **Severity:** high — a file that arrives with a clone or a pull disables the whole DR-012
   gate; DR-057 states the principle "a repository must never be able to grant itself
   permission to run commands" and applies it to allow rules but not to this switch.
