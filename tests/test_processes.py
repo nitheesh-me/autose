@@ -292,6 +292,27 @@ def test_a_reader_that_never_finishes_does_not_hang_a_stop(monkeypatch, tmp_path
         manager.stop_all()
 
 
+@posix_only
+def test_stopping_many_shares_one_wait_after_the_kill(monkeypatch, tmp_path):
+    """Every SIGKILL goes out before any wait for its end, and that wait is
+    shared: six stuck readers cost one `_KILL_WAIT_SECONDS`, not six."""
+    gate = threading.Event()
+    _slow_reader(monkeypatch, gate)
+    monkeypatch.setattr(processes_module, "_DRAIN_SECONDS", 0.05)
+    monkeypatch.setattr(processes_module, "_KILL_WAIT_SECONDS", 1.0)
+    manager = ProcessManager(stop_grace=0.1)
+    started_ones = [manager.start("sleep 30", cwd=tmp_path) for _ in range(6)]
+    try:
+        started = time.monotonic()
+        manager.stop_all()
+
+        # One shared wait is about 1.1 s; one each would be over 6 s.
+        assert time.monotonic() - started < 4
+        assert all(process.status == STOPPED for process in started_ones)
+    finally:
+        gate.set()
+
+
 def test_what_an_ended_command_left_running_can_be_stopped_and_is_not_cleared(
     manager, workspace, monkeypatch
 ):
