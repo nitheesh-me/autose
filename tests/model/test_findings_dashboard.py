@@ -782,12 +782,12 @@ def _keyed_bridge(tmp_path, monkeypatch, probed: list):
                          credentials=CredentialStore(tmp_path / "credentials.yaml"))
 
 
-@seen_in_the_dashboard(14)
 def test_connect_refuses_a_key_before_sending_it(tmp_path, monkeypatch):
-    """DR-036.c2: a typed key the credentials file would refuse is refused before the probe.
+    """DR-036.c2, fixed by nitheesh-me/autose#157: a typed key the credentials file would
+    refuse is refused before the probe.
 
-    Today Connect probes the address with the key first, and only `CredentialStore.save`
-    refuses it, so the server has already been sent a key the dashboard then refuses.
+    Before the fix, Connect probed the address with the key first, and only `CredentialStore.save`
+    refused it, so the server had already been sent a key the dashboard then refused.
     """
     probed: list = []
     bridge = _keyed_bridge(tmp_path, monkeypatch, probed)
@@ -797,12 +797,13 @@ def test_connect_refuses_a_key_before_sending_it(tmp_path, monkeypatch):
     assert [key for _, _, key in probed] == []
 
 
-@seen_in_the_dashboard(15)
 def test_a_key_from_autose_api_key_is_labelled_environment(tmp_path, monkeypatch):
-    """DR-036: a `KeyView`'s source is `stored`, `environment` or `config`.
+    """DR-036, fixed by nitheesh-me/autose#158: a `KeyView`'s source is `stored`,
+    `environment` or `config`.
 
-    A key from `AUTOSE_API_KEY` is passed to `list_connections` as a configured key, so its
-    view says `config`, and the settings page shows "from config" with no config file at all.
+    Before the fix, a key from `AUTOSE_API_KEY` was passed to `list_connections` as a
+    configured key, so its view said `config`, and the settings page showed "from config"
+    with no config file at all.
     """
     bridge = _keyed_bridge(tmp_path, monkeypatch, [])
     rows = {row["provider"]: row for row in bridge.providers()["providers"]}

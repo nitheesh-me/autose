@@ -96,7 +96,7 @@ function providerCardMarkup(connection, current) {
     name === "openai-compatible"
       ? `<div class="server-row">` +
         `<input type="text" spellcheck="false" placeholder="Server address, e.g. 10.0.0.5:8000/v1" aria-label="Server address" value="${escapeHtml(connection.base_url || "")}" data-url-input />` +
-        `<input type="password" autocomplete="off" spellcheck="false" placeholder="${connection.has_key ? `Key ${escapeHtml(connection.masked_key)} saved` : "Key (optional)"}" aria-label="API key, optional" data-key-input />` +
+        `<input type="password" autocomplete="off" spellcheck="false" placeholder="${connection.has_key ? `Key ${escapeHtml(connection.masked_key)} ${connection.key_source && connection.key_source !== "stored" ? `from ${escapeHtml(connection.key_source)}` : "saved"}` : "Key (optional)"}" aria-label="API key, optional" data-key-input />` +
         `<button type="button" class="primary-button small" data-provider-action="connect" data-provider="${escapeHtml(name)}">Connect</button>` +
         `</div>`
       : "";
