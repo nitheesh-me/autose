@@ -8857,7 +8857,7 @@
       ],
       "proved_by": [],
       "refuted_by": [],
-      "reason": ""
+      "reason": "Staged.run has no workspace: the check scripts _keep_checks saves and _restore_checks puts back have no counterpart in the model."
     },
     {
       "id": "DR-068.c5",

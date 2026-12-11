@@ -955,11 +955,12 @@ def _recheck(verdict: Verdict) -> Verdict:
 
 
 def _as_sentence(text: str) -> str:
-    """``text`` ending as a sentence: trailing commas, colons and semicolons
-    dropped, and a full stop added unless it already ends in ``.``, ``?`` or
-    ``!`` (inside a closing quote or bracket too)."""
-    text = text.rstrip(",;: ")
-    if text.rstrip(")]}\"'”’»").endswith((".", "?", "!")):
+    """``text`` ending as a sentence: trailing commas, colons, semicolons and
+    dashes dropped, and a full stop added unless it already ends in ``.``,
+    ``?``, ``!`` or an ellipsis (inside closing quotes, brackets or Markdown
+    emphasis too)."""
+    text = text.rstrip(",;:-–— ")
+    if text.rstrip(")]}\"'`*_”’»").endswith((".", "?", "!", "…")):
         return text
     return text + "."
 

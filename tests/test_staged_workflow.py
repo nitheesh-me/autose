@@ -300,6 +300,9 @@ def test_a_re_check_with_no_reason_to_fail_is_told_only_the_ids(tmp_path, verdic
         ("R2 never ran!", "R2 never ran!"),
         ('"returns None."', '"returns None."'),
         ("returns None (see test.)", "returns None (see test.)"),
+        ("**returns None.**", "**returns None.**"),
+        ("returns None\u2026", "returns None\u2026"),
+        ("returns None -", "returns None."),
     ],
 )
 def test_a_reason_reads_as_one_sentence(tmp_path, reason, said):

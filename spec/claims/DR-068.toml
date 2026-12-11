@@ -32,7 +32,7 @@ id = "DR-068.c4"
 quote = "check scripts from an earlier pass are run again by the next pass after a loopback."
 kind = "safety"
 scope = "model"
-reason = ""
+reason = "Staged.run has no workspace: the check scripts _keep_checks saves and _restore_checks puts back have no counterpart in the model."
 python = ["logic.workflows.staged.StagedWorkflow.stream", "logic.workflows.staged._keep_checks", "logic.workflows.staged._restore_checks"]
 
 [[claim]]
