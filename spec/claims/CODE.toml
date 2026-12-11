@@ -58,3 +58,12 @@ kind = "ux"
 scope = "out-of-scope"
 reason = "Terminal rendering of a failed turn's answer (src/tui/render.py outcome_panel); tested in tests/model/test_findings_agentloop.py."
 python = ["logic.session.failure_message"]
+
+[[claim]]
+id = "CODE.key-header"
+file = "src/logic/credentials.py"
+quote = "Return *key* stripped, or refuse a value that cannot be a header."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.credentials.validate_api_key"]

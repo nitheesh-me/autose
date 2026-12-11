@@ -159,6 +159,20 @@ switching), DR-078, DR-079 and DR-082 (retrying a failed request). Lean is in
 - security: no
 - Fix: in `OllamaChatModel.stream`, when the setting is off, call `complete()` and yield its chunks, as the parent class does.
 
+## Providers-109: a key that cannot be a header is accepted
+
+Seen while checking #46's fix (the PR for #46–#49), which still accepts these keys.
+
+- Claim (added): CODE.key-header, the `validate_api_key` docstring: "Return *key* stripped, or refuse a value that cannot be a header." DR-036.c2 ("no whitespace or control character") does not rule these keys out: a format character (`Cf`, such as U+200B) or a letter outside Latin-1 is neither. That is a gap in the DR.
+- Code: `src/logic/credentials.py:87` refuses only `ord < 0x21` or DEL; the PR for #46 refuses `isspace()` or category `Cc`. Both accept a zero-width space, a word joiner (U+2060), a BOM (U+FEFF) and a Cyrillic letter. `http.client.putheader` encodes the value as Latin-1, so every request with the key (`openai_compatible.py:383`, `catalog.py:171`) raises `UnicodeEncodeError`, a `ValueError` that `_post_once` does not catch (it catches `HTTPError`, `OSError`, `HTTPException`, `JSONDecodeError`). `AUTOSE_API_KEY` (`config.py:329`), `OLLAMA_API_KEY` and a legacy `inference.api_key` are not validated at all.
+- Trigger: a key pasted with a zero-width space (from a web page or a chat message), saved in the dashboard, or set in `AUTOSE_API_KEY`.
+- Repro: `validate_api_key("sk-test-000\u200b")` returns the key. In the dashboard the vLLM card then says "not running here" (its probe fails with "unexpected probe failure: 'latin-1' codec can't encode character '\u200b' …") and the next run stops with the same text; `--json` ends with an `error` line of kind `UnicodeEncodeError` and a traceback. The key never leaves the machine: the header is encoded before the connection opens.
+- Lean: `AutoSE.Providers.Credentials.key_that_cannot_be_a_header_accepted` (also shows the key is well formed by DR-036.c2's words)
+- Test: `test_a_key_that_cannot_be_a_header_is_refused`
+- Severity: low. A run fails with a message that does not name the key; nothing is sent anywhere.
+- security: no (no key is sent, written or shown; `http.client` still refuses CR/LF)
+- Fix: refuse a key that is not printable ASCII (`value.isascii() and value.isprintable() and " " not in value`), apply the same check to `AUTOSE_API_KEY` and the other sources, and say in DR-036 which characters a key may hold.
+
 ## Observations (not tied to a claim)
 
 - **The Ollama path had neither retry nor a catch-all** (related to #13, not refiled; fixed with #13). Before that fix, `OllamaChatModel.stream` caught only `HTTPError`, `URLError` and `TimeoutError`; a raw `ConnectionResetError` or `ssl.SSLEOFError` while reading the body escaped as a traceback (repro: `('builtins.ConnectionResetError', 1)`, `('ssl.SSLEOFError', 1)`), and it never set `_reached`. It now handles failures as the OpenAI-compatible `stream` does and sets `_reached` (DR-078, DR-079 and DR-082 amendments; `tests/test_ollama_chat_errors.py`).
