@@ -1036,6 +1036,55 @@ def test_an_exhausted_bound_is_never_rendered_as_a_success():
     assert "as far as it got" in rendered
 
 
+def test_a_stop_after_text_streamed_points_at_it_even_with_no_answer_kept():
+    """#150, DR-030.c12: the round a ctrl-c cut short is not kept, so the answer is empty, but
+    its text is on screen; the panel points at it instead of saying nothing was shown."""
+    from tui.render import outcome_panel
+
+    rendered = " ".join(_render(outcome_panel("cancelled", "", already_shown=True)).split())
+    assert "Stopped at your request — what is above is as far as it got." in rendered
+    assert "anything to show" not in rendered
+    # The same after a discarded reply (#110): no "As far as it got:" with nothing under it.
+    rendered = " ".join(
+        _render(outcome_panel("cancelled", "", already_shown=True, after_discarded=True)).split()
+    )
+    assert "the replies marked as discarded above are not part of the answer" in rendered
+    assert "As far as it got" not in rendered
+
+
+@pytest.mark.parametrize(
+    ("data", "tail"),
+    [
+        ({"stage": "spark", "rounds": 2, "kept": True}, "— keeping what it had"),
+        # #150: the only round was cut short, so there is nothing to keep.
+        ({"stage": "spark", "rounds": 1, "kept": False}, "— no finished reply to keep"),
+        # An event from before `kept` (a stored trace): worded as it was.
+        ({"stage": "spark", "rounds": 1}, "— keeping what it had"),
+    ],
+)
+def test_the_stopped_line_says_what_was_kept(data, tail):
+    console = _console()
+    indicator = ActivityIndicator(console)
+    indicator.emit(Event("agent_cancelled", "ctrl-c", data))
+    line = console.file.getvalue().strip()
+    assert line.startswith(f"! spark stopped after {data['rounds']} round(s)")
+    assert line.endswith(tail)
+
+
+def test_the_dashboard_words_a_stop_with_nothing_kept_the_same_way():
+    """#150 on the dashboard: the receipt's fallback does not say nothing was shown (the live
+    card showed the streamed text), and both feeds word `kept: false` as the terminal does."""
+    from pathlib import Path
+
+    static = Path(__file__).resolve().parents[1] / "src" / "gui" / "static"
+    app = (static / "app.js").read_text(encoding="utf-8")
+    steps = (static / "steps.js").read_text(encoding="utf-8")
+    assert "Stopped before there was anything to show." not in app
+    for script in (app, steps):
+        assert "no finished reply to keep" in script
+        assert "keeping what it had" in script
+
+
 def test_the_classification_line_shows_a_ratchet_that_overrode_it():
     from tui.render import classification_line
 
