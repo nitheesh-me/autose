@@ -1720,30 +1720,57 @@ class Session:
         into carrying an abandoned line of reasoning into an unrelated next
         prompt.
         """
-        self._turns.append(turn)
-        if turn.succeeded:
-            self._memory.record(turn.prompt, turn.answer)
         self._usage = Usage(
             prompt_tokens=self._usage.prompt_tokens + turn.usage.prompt_tokens,
             completion_tokens=self._usage.completion_tokens
             + turn.usage.completion_tokens,
         )
-        # After every turn, so an interrupted session loses at most the turn
-        # that was still running (DR-026).
-        self.persist()
+        failures = self._memory.compression_failures
+        # Nothing between the append and the `finally`, so a turn in the
+        # history is always saved (#129).
+        self._turns.append(turn)
+        try:
+            if turn.succeeded:
+                self._memory.record(turn.prompt, turn.answer)
+        finally:
+            # Also when a second ctrl-c ends the history summary request
+            # (#129): `_absorb` counts that as a failed summary, so the drop
+            # is reported, and the turn, already in `self._turns`, is saved.
+            lost = self._memory.compression_failures - failures
+            if lost:
+                # DR-004 (#27): a summary that fails drops the oldest exchange
+                # rather than retrying, and the drop is reported, not silent.
+                error = _one_line(self._memory.last_compression_error, 200)
+                self._emit(
+                    "history_dropped",
+                    f"Could not summarise older history ({error}); dropped "
+                    f"{lost} exchange{'s' if lost != 1 else ''} from this "
+                    "session's memory.",
+                    exchanges=lost,
+                    error=error,
+                )
+            # After every turn, so an interrupted session loses at most the
+            # turn that was still running (DR-026).
+            self.persist()
 
     def _compress_history(self, existing_summary: str, exchange: str) -> str:
         """Roll an overflowing exchange into the session summary (DR-004).
 
         A failure here is not retried: :class:`SessionMemory` drops the oldest
         exchange and records that it did, rather than looping on a summariser
-        that is not working.
+        that is not working, and :meth:`_record` emits ``history_dropped``.
+
+        A reply with no text (a reasoning model that spent the whole budget
+        thinking) is a failure too: taken as the summary, it would erase the
+        summary already held along with the exchange, and say nothing.
         """
         history = "\n\n".join(part for part in (existing_summary, exchange) if part)
         result = self._model.complete(
             [{"role": "user", "content": _SUMMARY_PROMPT.format(history=history)}],
             max_output_tokens=_SUMMARY_MAX_TOKENS,
         )
+        if not (result.content or "").strip():
+            raise InferenceError("the model returned an empty summary")
         return result.content
 
     def _emit(self, event_type: str, message: str = "", **data) -> None:
@@ -1766,6 +1793,20 @@ class TurnStream:
 
 
 # -- helpers ------------------------------------------------------------------
+
+
+def _one_line(text: str, limit: int) -> str:
+    """*text* on one line, cut at a word to at most *limit* characters.
+
+    A provider's error can be a whole response body over several lines; the
+    message it goes into is one warning line (#27).
+    """
+    text = " ".join(text.split())
+    if len(text) <= limit:
+        return text
+    cut = text[: limit - 1]
+    space = cut.rfind(" ")
+    return (cut[:space] if space > limit // 2 else cut).rstrip() + "…"
 
 
 def _enumerate(settings: InferenceSettings) -> DetectedRuntime | None:

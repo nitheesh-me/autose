@@ -409,24 +409,20 @@ class StagedWorkflow:
                             iterations=loopbacks,
                         )
                     if verdict.unchecked_only and not rechecked:
-                        # The validator found no defect, it ran out before
-                        # checking. Sending that to execute asks it to fix
-                        # nothing (and EXECUTE_REQUIRES_CHANGES makes it change
-                        # something anyway); a fresh validation pass is the fix.
-                        verdict = replace(
-                            verdict,
-                            target=VALIDATE,
-                            feedback=(
-                                "The previous validation pass stopped before it "
-                                "confirmed these requirements: "
-                                + ", ".join(verdict.unmet)
-                                + ". Run a check for each of them first."
-                            ),
-                        )
+                        # The validator ran out before checking what is unmet.
+                        # Sending that to execute asks it to fix nothing (and
+                        # EXECUTE_REQUIRES_CHANGES makes it change something
+                        # anyway); a fresh validation pass is the fix, told
+                        # what this one said (#7). The reason is not recorded as
+                        # an attempt: under "do not repeat these approaches" it
+                        # would read as an instruction not to fail on it again.
+                        attempt = _recheck(replace(verdict, reason="")).feedback
+                        verdict = _recheck(verdict)
                         rechecked = True
                     else:
+                        attempt = verdict.feedback
                         rechecked = False
-                    memory.record_attempt(verdict.target, verdict.feedback)
+                    memory.record_attempt(verdict.target, attempt)
                     feedback = verdict.feedback
                     index = self._index_of(verdict.target)
                     emit.loopback(verdict, loopbacks, cap)
@@ -1048,6 +1044,44 @@ EARLIER_CHECKS_NOTICE = (
     "fail the round and name it. A check can itself be wrong; judge any "
     "failure against the request, not against the check."
 )
+
+
+def _recheck(verdict: Verdict) -> Verdict:
+    """Send a pass that left its unmet requirements unchecked to Validate again.
+
+    The new pass is told which requirements to check. When the earlier pass
+    failed the work with a reason, the new pass is told that reason as well
+    (#7): the line alone cannot tell a defect it found ("returns None on empty
+    input") from a note that it did not check ("R2 was not checked"), so the
+    re-check is asked to confirm it, and a confirmed defect reaches Execute
+    through that pass's own verdict.
+    """
+    feedback = (
+        "The previous validation pass stopped before it confirmed these "
+        "requirements: " + ", ".join(verdict.unmet) + ". Run a check for each "
+        "of them first."
+    )
+    if verdict.reason:
+        # Only a defect counts: the reason may just say what was not checked
+        # ("R2 was not checked"), which stays true whatever the new pass finds.
+        feedback += (
+            " That pass also failed the work, saying: "
+            + _as_sentence(verdict.reason)
+            + " If that describes a defect in the work, check whether the work"
+            " really has it, and fail the round on that ground only if it does."
+        )
+    return replace(verdict, target=VALIDATE, feedback=feedback)
+
+
+def _as_sentence(text: str) -> str:
+    """``text`` ending as a sentence: trailing commas, colons, semicolons and
+    dashes dropped, and a full stop added unless it already ends in ``.``,
+    ``?``, ``!`` or an ellipsis (inside closing quotes, brackets or Markdown
+    emphasis too)."""
+    text = text.rstrip(",;:-–— ")
+    if text.rstrip(")]}\"'`*_”’»").endswith((".", "?", "!", "…")):
+        return text
+    return text + "."
 
 
 def _keep_checks(workspace, kept: dict[str, str]) -> None:

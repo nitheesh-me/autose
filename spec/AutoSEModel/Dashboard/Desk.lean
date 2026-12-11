@@ -110,10 +110,22 @@ def undo (d : Desk) (id : Option Nat) : Except Nat Unit := do
   if l.running then throw 409
   if anyRunning d (some l) then throw 409
 
-/-- `request_tier`: no `_require_idle`. -/
+/-- `request_tier`: `_require_idle` first, so a working session's tier (Auto included) is
+refused like its model and history (#31). -/
 @[py_mirror "gui.bridge.SessionBridge.request_tier"]
 def requestTier (d : Desk) (id : Option Nat) : Except Nat Unit := do
+  let l ← target d id
+  if l.running then throw 409
+
+/-- `request_tier` before #31: no `_require_idle`. Kept for the witness below; not a mirror. -/
+def requestTierBeforeFix (d : Desk) (id : Option Nat) : Except Nat Unit := do
   let _ ← target d id
+
+/-- The `SessionBridge` methods that call `_require_idle`, recomputed from the source by
+`tests/model/test_differential_dashboard.py`. -/
+def idleGuarded : List String :=
+  ["clear_history", "request_tier", "save_context_default", "select_model", "set_context_window",
+   "undo", "undo_file"]
 
 @[py_mirror "gui.bridge.SessionBridge.select_model" "gui.bridge.SessionBridge.clear_history"]
 def selectModelOrClear (d : Desk) (id : Option Nat) : Except Nat Unit := do
@@ -270,13 +282,36 @@ theorem never_refused_for_running (d : Desk) :
 /-- One session, working. -/
 def busyDesk : Desk := { open_ := [{ id := 1, running := true }], focus := some 1, ready := true }
 
-/-- DR-031: "Refused for that session only: … changing its tier, model, or history while it
-works." Model and history are refused (`_require_idle`); the tier is not: `request_tier` has no
-idle check, so `POST /api/tier` changes the tier of a session whose turn is running. -/
-@[dr_refutes "DR-031.c5" 31]
-theorem tier_changes_while_running :
-    requestTier busyDesk (some 1) = .ok () ∧ selectModelOrClear busyDesk (some 1) = .error 409 :=
+/-- The #31 witness, before the fix: `request_tier` had no idle check, so `POST /api/tier`
+changed the tier of a session whose turn was running while its model and history were refused. -/
+theorem tier_changed_while_running_before_fix :
+    requestTierBeforeFix busyDesk (some 1) = .ok () ∧
+      selectModelOrClear busyDesk (some 1) = .error 409 :=
   ⟨rfl, rfl⟩
+
+/-- DR-031: "Refused for that session only: a second prompt into it (409 …), and changing its
+tier, model, or history while it works." Whether a tier, model or history change goes through
+depends on this session's `running` and on nothing else on the desk; a working session refuses
+all three and a second prompt with 409; and the three Python methods the claim names all call
+`_require_idle` (#31 added `request_tier`). -/
+@[dr_claim "DR-031.c5"]
+theorem busy_session_refuses_changes (d : Desk) (id : Nat) (l : Live) (h : find d id = some l) :
+    (requestTier d (some id)).toBool = !l.running ∧
+    (selectModelOrClear d (some id)).toBool = !l.running ∧
+    (l.running = true →
+      requestTier d (some id) = .error 409 ∧ selectModelOrClear d (some id) = .error 409 ∧
+      submitDesk d id = .error 409) ∧
+    ["request_tier", "select_model", "clear_history"].all idleGuarded.contains := by
+  refine ⟨?_, ?_, ?_, by decide⟩
+  · cases hr : l.running <;>
+      simp [requestTier, target, h, hr, Except.toBool, bind, Except.bind, throw, throwThe,
+        MonadExceptOf.throw, pure, Except.pure]
+  · cases hr : l.running <;>
+      simp [selectModelOrClear, target, h, hr, Except.toBool, bind, Except.bind, throw, throwThe,
+        MonadExceptOf.throw, pure, Except.pure]
+  · intro hr
+    simp [requestTier, selectModelOrClear, submitDesk, target, h, hr, bind,
+      Except.bind, throw, throwThe, MonadExceptOf.throw]
 
 /-- DR-031: refused while *any* session is running: undo and a config reload. -/
 @[dr_claim "DR-031.c6"]

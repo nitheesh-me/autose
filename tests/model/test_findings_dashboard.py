@@ -82,9 +82,8 @@ def _authorized(headers: dict[str, str], query: dict[str, list[str]]) -> tuple[b
     return handler._authorized(query), sent
 
 
-@finding(2)
 def test_a_running_session_s_tier_cannot_be_changed(scripted, tmp_path):
-    """DR-031.c5 — `AutoSE.Dashboard.Desk.tier_changes_while_running`."""
+    """DR-031.c5, fixed by nitheesh-me/autose#31 — `AutoSE.Dashboard.Desk.busy_session_refuses_changes`."""
     gate = threading.Event()
     slow = _Gated([answer("done")], gate=gate)
     scripted["model"] = slow

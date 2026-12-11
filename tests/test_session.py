@@ -154,6 +154,117 @@ def test_verbatim_history_is_bounded_and_the_rest_is_compressed(scripted, tmp_pa
 
 
 
+def _history_tuning(exchanges: int, summary: int = 2_000) -> Tuning:
+    from logic.tuning import SessionTuning
+
+    return replace(
+        Tuning(), session=SessionTuning(max_history_exchanges=exchanges, max_summary_chars=summary)
+    )
+
+
+def test_a_failed_summary_says_the_exchange_was_dropped(scripted, tmp_path):
+    """DR-004.c4 (#27): the dropped exchange is reported as an event, not lost silently."""
+    events = RecordingEventSink()
+    session = _session(
+        scripted,
+        tmp_path,
+        [answer("a1"), answer("a2"), RuntimeError("summary model unavailable"), answer("a3"),
+         answer("summary of p2")],
+        events=events,
+        tuning=_history_tuning(1),
+    )
+    session.run("p1")
+    assert not [e for e in events.events if e.type == "history_dropped"]
+    session.run("p2")  # p1 overflows; its summary fails, so it is dropped
+    dropped = [e for e in events.events if e.type == "history_dropped"]
+    assert [(e.data["exchanges"], e.data["error"]) for e in dropped] == [
+        (1, "summary model unavailable")
+    ]
+    assert "summary model unavailable" in dropped[0].message
+    assert "dropped 1 exchange from" in dropped[0].message
+    # Before the turn's own end, so an Adapter still showing the turn shows it.
+    types = [e.type for e in events.events]
+    assert types.index("history_dropped") < len(types) - 1 - types[::-1].index("turn_finished")
+    session.run("p3")  # p2 overflows and is summarised: nothing more to say
+    assert len([e for e in events.events if e.type == "history_dropped"]) == 1
+    assert session.memory.summary == "summary of p2"
+
+
+def test_a_long_summary_error_is_reported_on_one_line(scripted, tmp_path):
+    """A provider's error can be a whole response body; the warning is one line, cut at a word."""
+    events = RecordingEventSink()
+    body = '{\n  "error": {\n    "message": "' + "context length exceeded " * 20 + '"\n  }\n}'
+    session = _session(
+        scripted, tmp_path, [answer("a1"), answer("a2"), RuntimeError(body)],
+        events=events, tuning=_history_tuning(1),
+    )
+    session.run("p1")
+    session.run("p2")
+    (event,) = events.of_type("history_dropped")
+    assert "\n" not in event.message
+    assert len(event.data["error"]) <= 200
+    assert event.data["error"].endswith("exceeded…")
+
+
+def test_an_empty_summary_is_a_failed_one(scripted, tmp_path):
+    """DR-004.c4: an empty reply is not taken as the summary; it erases nothing and is reported."""
+    events = RecordingEventSink()
+    session = _session(
+        scripted,
+        tmp_path,
+        [answer("a1"), answer("a2"), answer("summary of p1"), answer("a3"), answer("   ")],
+        events=events,
+        tuning=_history_tuning(1),
+    )
+    session.run("p1")
+    session.run("p2")  # p1 is summarised
+    session.run("p3")  # p2's summary comes back empty
+    assert session.memory.summary == "summary of p1"
+    assert [e.data["error"] for e in events.of_type("history_dropped")] == [
+        "the model returned an empty summary"
+    ]
+
+
+def test_a_drop_the_configuration_asked_for_is_not_reported(scripted, tmp_path):
+    """A summary capped at 0 drops by design (#55): no summary call, no event."""
+    events = RecordingEventSink()
+    session = _session(
+        scripted, tmp_path, [answer("a1"), answer("a2")], events=events,
+        tuning=_history_tuning(1, summary=0),
+    )
+    session.run("p1")
+    session.run("p2")
+    assert session.memory.dropped == 1
+    assert not [e for e in events.events if e.type == "history_dropped"]
+
+
+def test_a_summary_cut_short_by_ctrl_c_is_a_reported_drop_and_the_turn_is_saved(scripted, tmp_path):
+    """DR-004.c4 (#129): a second ctrl-c in the summary request is a failed summary like any
+    other: the drop is counted and reported, and the turn, already recorded, is still saved."""
+    events = RecordingEventSink()
+    session = _session(
+        scripted, tmp_path,
+        [answer("a1"), answer("a2"), KeyboardInterrupt(), answer("a3"), answer("summary of p2")],
+        events=events, tuning=_history_tuning(1),
+    )
+    saved = []
+    session.run("p1")
+    store_save = session._store.save
+    session._store.save = lambda record: (saved.append(record), store_save(record))[1]
+    with pytest.raises(KeyboardInterrupt):
+        session.run("p2")  # p1 overflows; its summary request is interrupted
+    assert [t.prompt for t in session.history] == ["p1", "p2"]
+    assert [e.prompt for e in session.memory.exchanges] == ["p2"]  # the bound holds
+    assert (session.memory.dropped, session.memory.compression_failures) == (1, 1)
+    (dropped,) = events.of_type("history_dropped")
+    assert (dropped.data["exchanges"], dropped.data["error"]) == (1, "interrupted")
+    assert [t.prompt for t in saved[-1].turns] == ["p1", "p2"]
+    assert saved[-1].verbatim == (("p2", "a2"),)
+    session.run("p3")  # p2 overflows and is summarised as usual
+    assert [e.prompt for e in session.memory.exchanges] == ["p3"]
+    assert session.memory.summary == "summary of p2"
+
+
 def test_clearing_history_drops_the_context(scripted, tmp_path):
     session = _session(scripted, tmp_path, [answer("a"), answer("b")])
     session.run("one")

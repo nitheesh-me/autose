@@ -651,6 +651,29 @@ def test_a_stored_session_can_be_resumed_by_a_later_headless_run(endpoint, tmp_p
     assert resumed
 
 
+def test_ctrl_c_in_the_history_summary_reports_the_drop_and_saves(endpoint, tmp_path):
+    """#129: a second ctrl-c in the history summary request is a reported drop (before the
+    `interrupted` error line), and the turn it came after is saved, so a resume sees it."""
+    (tmp_path / ".autose").mkdir()
+    (tmp_path / ".autose" / "config.yaml").write_text(
+        "tuning:\n  session:\n    max_history_exchanges: 1\n", encoding="utf-8"
+    )
+    _, first = _run(endpoint, tmp_path, [answer("the first answer")], prompt="one")
+    identifier = _final(first)["session_id"]
+    code, second = _run(endpoint, tmp_path, [answer("the second answer"), KeyboardInterrupt()],
+                        prompt="two", resume=identifier)
+    assert code == EXIT_INCOMPLETE
+    assert _final(second)["kind"] == "interrupted"
+    dropped = [line for line in second
+               if line["type"] == "event" and line["event"] == "history_dropped"]
+    assert [line["data"]["error"] for line in dropped] == ["interrupted"]
+    _, third = _run(endpoint, tmp_path, [answer("the third answer"), answer("summary")],
+                    prompt="three", resume=identifier)
+    resumed = [line for line in third
+               if line["type"] == "event" and line["event"] == "session_resumed"]
+    assert [line["data"]["turns"] for line in resumed] == [2]  # "one" and "two"
+
+
 # -- robustness -------------------------------------------------------------------
 
 

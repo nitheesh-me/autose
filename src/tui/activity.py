@@ -152,6 +152,8 @@ class ActivityIndicator:
         self._thought_started = 0.0
         self._segments: list[tuple[str, str]] = []
         self._answering = False
+        #: Lines held until a streamed answer's line is ended (`flush_notes`).
+        self._held: list[Text] = []
         #: Whether this round has streamed answer text yet, and whether the
         #: last of it left a line unfinished. A reply thrown away part-way
         #: (DR-039) needs both: to say "the text above", and to say it on a
@@ -181,6 +183,7 @@ class ActivityIndicator:
         """Begin a turn: reset the clock and show the indicator."""
         self._turn_started = time.monotonic()
         self._answering = False
+        self._held = []
         self._round_text = False
         self._line_open = False
         self._discarded_last = False
@@ -500,6 +503,21 @@ class ActivityIndicator:
 
     def _on_agent_context_thrashing(self, event: Event) -> None:
         self._print_above(Text(f"  {THEME.warn_glyph} {event.message}", style=THEME.warning))
+
+    def _on_history_dropped(self, event: Event) -> None:
+        # DR-004 (#27): the session forgot an exchange because its summary
+        # failed; the next answer may not remember it, so say so. It comes as
+        # the turn is recorded, before the app has finished showing the answer
+        # (a streamed answer's line is still open; a staged run's answer, or
+        # one shown again after a discarded reply, is not printed yet), so it
+        # waits for `flush_notes` and lands under the answer in every tier.
+        self._held.append(Text(f"  {THEME.warn_glyph} {event.message}", style=THEME.warning))
+
+    def flush_notes(self) -> None:
+        """Print what waited for the answer to be shown (see `_on_history_dropped`)."""
+        held, self._held = self._held, []
+        for line in held:
+            self._print_above(line)
 
     def _on_context_window_changed(self, event: Event) -> None:
         # DR-059: a window matched to the loaded model changes without anyone

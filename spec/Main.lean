@@ -33,6 +33,13 @@ def feedbackJson : Feedback → Json
   | .unmetIds ids said => Json.mkObj [("unmet_ids", toJson ids), ("said", toJson said)]
   | .rejected => "rejected"
   | .noVerdictLine => "no_verdict_line"
+  | .recheck ids reason => Json.mkObj [("recheck_ids", toJson ids), ("reason", toJson reason)]
+
+def verdictJson (v : Verdict) : Json :=
+  Json.mkObj [("passed", toJson v.passed), ("target", toJson (stageName v.target)),
+    ("feedback", feedbackJson v.feedback), ("unmet", toJson v.unmet),
+    ("overridden", toJson v.overridden), ("unchecked_only", toJson v.uncheckedOnly),
+    ("reason", toJson v.reason)]
 
 def getStr (j : Json) (k : String) : Except String String := j.getObjValAs? String k
 def getStrs (j : Json) (k : String) : Except String (List String) :=
@@ -130,7 +137,7 @@ def eval (j : Json) : Except String Json := do
     let cur ← getStr j "current"
     let cur := match rawTier cur with | .known t => some t | .junk => none
     return toJson (tierName (ratchet cur (rawTier (← getStr j "proposed"))))
-  | "derive_verdict" =>
+  | "derive_verdict" | "recheck" =>
     let ledger ← j.getObjValAs? (Array Json) "ledger"
     let rs ← ledger.toList.mapM fun r => do
       let st ← getStr r "status"
@@ -142,9 +149,8 @@ def eval (j : Json) : Except String Json := do
     let av ← (← getStrs j "available").mapM fun s =>
       match stage? s with | some st => pure st | none => throw s!"unknown stage {s}"
     let v := deriveVerdict line rs av
-    return Json.mkObj [("passed", toJson v.passed), ("target", toJson (stageName v.target)),
-      ("feedback", feedbackJson v.feedback), ("unmet", toJson v.unmet),
-      ("overridden", toJson v.overridden), ("unchecked_only", toJson v.uncheckedOnly)]
+    -- `recheck`: `_recheck` applied to the verdict `derive_verdict` returns.
+    return verdictJson (if (← getStr j "fn") == "recheck" then Staged.recheck v else v)
   | "pattern_from" =>
     return match Allowance.patternFrom (← getStrs j "words") with
       | some p => toJson p
@@ -185,7 +191,9 @@ def eval (j : Json) : Except String Json := do
   | "agentloop_effort_field" => AgentLoop.Json.effortField j
   | "agentloop_record_attempts" => AgentLoop.Json.recordAttempts j
   | "agentloop_session_record" => AgentLoop.Json.sessionRecord j
+  | "agentloop_promote" => AgentLoop.Json.promoteTurns j
   | "agentloop_session_record_interrupted" => AgentLoop.Json.sessionRecordInterrupted j
+  | "agentloop_promote_interrupted" => AgentLoop.Json.promoteInterruptedJ j
   | "agentloop_put" => AgentLoop.Json.put j
   | "agentloop_commands_body" => AgentLoop.Json.commandsBody j
   | "agentloop_split_prompt" => AgentLoop.Json.splitPrompt j
@@ -421,6 +429,7 @@ def eval (j : Json) : Except String Json := do
           ("changes", toJson (u.record.changes.map (·.path))),
           ("undone", toJson (u.record.undone.map (·.path)))]
   | "session_safe_id" => return toJson (Session.Store.safeId (← getStr j "s"))
+  | "session_abort_note" => return toJson (Outcome.abortNote ((j.getObjValAs? Bool "kept").toOption.getD false))
   | "session_bound_changes" =>
     let cs ← (← j.getObjValAs? (Array Json) "changes").toList.mapM fun (c : Json) => do
       pure ({ path := ← (sessAt (α := String) c 0), size := ← (sessAt (α := Nat) c 1),

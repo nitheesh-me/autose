@@ -279,9 +279,43 @@ cost it rests on: `AutoSE.Pipeline.Runner.malformed_ledger_loops_until_stopped` 
 - **Fix** a decision (Options in the issue): stop a stage whose reply is refused for the same
   reason several times running, or back off between format retries, or a finite default.
 
+## #7: an explicit `FAIL` with a reason is re-checked without the reason
+
+Found with the first cluster (`AutoSE.Staged`), before these Pipeline-<n> entries; recorded here
+when it was fixed.
+
+**Fixed by nitheesh-me/autose#7.** The route stays: DR-068 now says that a pass that left
+something unmet, and every unmet requirement `Unverified`, checked nothing, whatever its verdict
+line says (DR-068.c5), since the line cannot tell a defect it found from a note that it did not
+check. `derive_verdict` keeps
+what an explicit `FAIL` said in `Verdict.reason`, and `staged._recheck` passes it to the pass run
+again (DR-068.c6). Lean proves DR-068.c2 (`AutoSE.Staged.failing_pass_sent_back`) and c5
+(`checked_nothing_from_ledger`); for c6 it proves only what `_recheck` builds
+(`recheck_told_reason`, untagged, since `run` carries no feedback), and the prompt the pass run
+again gets is checked in Python, so c6 counts as unmodelled. The old witness
+`explicit_fail_rerouted_to_validate` is kept untagged. DR-068.c2's last clause, about check scripts,
+is now its own claim, DR-068.c4, not modelled. The record below is as found.
+
+- **Claim:** DR-068.c2, "a failing pass sends work back (DR-005), a pass that checked nothing is
+  run again once".
+- **Code:** `src/logic/workflows/staged.py` (`StagedWorkflow.stream`): when `unchecked_only`, the
+  verdict's target became Validate and its feedback a fixed message naming only the unmet IDs.
+- **Trigger:** Validate returns `R1 [Verified]`, `R2 [Unverified]` and
+  `VERDICT: FAIL execute — returns None on empty input`.
+- **Repro:** `tests/model/test_findings.py::test_explicit_fail_keeps_its_reason_in_the_recheck`.
+  On `verified-se` before the fix, the re-check feedback was "The previous validation pass stopped
+  before it confirmed these requirements: R2. Run a check for each of them first.", without the
+  defect.
+- **Lean:** `AutoSE.Staged.explicit_fail_rerouted_to_validate`.
+- **Severity:** low. No tier has had a Validate stage since DR-083.
+- **Security:** no.
+
 ## Out-of-scope reclassifications
 
-None. Every unmodelled claim in these DRs is now proved or refuted.
+None. Every unmodelled claim in these DRs is proved or refuted, except two that #7 split out of
+DR-068: c4 (check scripts are run again after a loopback; never modelled, it was part of c2) and
+c6 (the pass run again is told the reason; `run` carries no feedback, so only what `_recheck`
+builds is proved, by the untagged `recheck_told_reason`, and the prompt is checked in Python).
 
 ## Notes
 
