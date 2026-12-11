@@ -76,7 +76,7 @@
       "tui.headless",
       "tui.interrupt"
     ],
-    "functions_in_modelled_modules": 629,
+    "functions_in_modelled_modules": 628,
     "functions_mirrored": 254,
     "mirrors_diff_tested": 291,
     "mirrors_total": 480,
@@ -13863,11 +13863,6 @@
       "lean": [
         "AutoSE.Dashboard.Processes.stopAll"
       ]
-    },
-    {
-      "python": "logic.session.Session.context_floor",
-      "status": "untouched",
-      "lean": []
     },
     {
       "python": "logic.session.Session.context_limit",
