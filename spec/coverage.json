@@ -1,11 +1,11 @@
 {
   "summary": {
-    "claims": 680,
-    "in_scope": 570,
+    "claims": 683,
+    "in_scope": 573,
     "by_status": {
       "out-of-scope": 110,
-      "proved": 517,
-      "refuted": 30,
+      "proved": 523,
+      "refuted": 27,
       "unmodelled": 23
     },
     "settled_pct": 96.0,
@@ -78,15 +78,15 @@
     ],
     "functions_in_modelled_modules": 627,
     "functions_mirrored": 255,
-    "mirrors_diff_tested": 297,
-    "mirrors_total": 482,
-    "lean_theorems": 543,
+    "mirrors_diff_tested": 301,
+    "mirrors_total": 484,
+    "lean_theorems": 546,
     "sorry_free": true
   },
   "by_dr": {
     "CODE": {
-      "proved": 3,
-      "refuted": 2,
+      "proved": 4,
+      "refuted": 1,
       "out-of-scope": 2
     },
     "DR-001": {
@@ -141,8 +141,8 @@
       "out-of-scope": 2
     },
     "DR-014": {
-      "refuted": 3,
-      "proved": 3,
+      "proved": 4,
+      "refuted": 2,
       "out-of-scope": 1
     },
     "DR-015": {
@@ -151,8 +151,7 @@
       "unmodelled": 2
     },
     "DR-016": {
-      "proved": 6,
-      "refuted": 1,
+      "proved": 10,
       "out-of-scope": 1
     },
     "DR-017": {
@@ -432,20 +431,17 @@
       "id": "CODE.stream-false",
       "dr": "CODE",
       "kind": "safety",
-      "status": "refuted",
+      "status": "proved",
       "quote": "``False`` sends each round as one non-streaming request.",
       "python": [
         "logic.inference.settings.InferenceSettings",
         "logic.inference.openai_compatible.OpenAICompatibleChatModel.stream",
         "logic.inference.ollama_chat.OllamaChatModel.stream"
       ],
-      "proved_by": [],
-      "refuted_by": [
-        {
-          "decl": "AutoSE.Providers.StreamSetting.ollama_ignores_stream_false",
-          "issue": 109
-        }
+      "proved_by": [
+        "AutoSE.Providers.StreamSetting.stream_false_is_plain"
       ],
+      "refuted_by": [],
       "reason": ""
     },
     {
@@ -1571,20 +1567,17 @@
       "id": "DR-014.c1",
       "dr": "DR-014",
       "kind": "safety",
-      "status": "refuted",
+      "status": "proved",
       "quote": "the **final** chunk of every stream carries `StreamChunk.result`, a fully assembled `CompletionResult` equivalent to what `complete()` would have returned for the same request — content, tool calls, usage, and finish reason.",
       "python": [
         "logic.inference.types.StreamChunk.is_final",
         "logic.inference.openai_compatible._StreamAccumulator.finish",
         "logic.inference.ollama_chat._NativeAccumulator.finish"
       ],
-      "proved_by": [],
-      "refuted_by": [
-        {
-          "decl": "AutoSE.AgentLoop.unnamed_call_dropped_by_stream",
-          "issue": 23
-        }
+      "proved_by": [
+        "AutoSE.AgentLoop.stream_calls_equal_complete"
       ],
+      "refuted_by": [],
       "reason": ""
     },
     {
@@ -1866,19 +1859,16 @@
       "id": "DR-016.c5",
       "dr": "DR-016",
       "kind": "safety",
-      "status": "refuted",
+      "status": "proved",
       "quote": "Template markers are stripped from the reasoning channel by a filter that holds text back from an opening `<|` until its closing `>` arrives, so a marker split across deltas is still caught.",
       "python": [
         "logic.inference.openai_compatible._ControlTokenFilter.feed",
         "logic.inference.openai_compatible._ControlTokenFilter.flush"
       ],
-      "proved_by": [],
-      "refuted_by": [
-        {
-          "decl": "AutoSE.AgentLoop.marker_not_caught",
-          "issue": 24
-        }
+      "proved_by": [
+        "AutoSE.AgentLoop.split_marker_caught"
       ],
+      "refuted_by": [],
       "reason": ""
     },
     {
@@ -1928,6 +1918,56 @@
       "proved_by": [],
       "refuted_by": [],
       "reason": "Terminal rendering: how the activity indicator labels a stage's draft text. Tested in Python (tests/model/test_findings_agentloop.py)."
+    },
+    {
+      "id": "DR-016.c9",
+      "dr": "DR-016",
+      "kind": "safety",
+      "status": "proved",
+      "quote": "Every reasoning text goes through the filter: Ollama's `thinking`, read by its native `/api/chat` reader, as much as the OpenAI-compatible fields, and the reasoning of a non-streamed reply as much as a streamed one.",
+      "python": [
+        "logic.inference.ollama_chat._NativeAccumulator.absorb",
+        "logic.inference.ollama_chat._NativeAccumulator.finish",
+        "logic.inference.openai_compatible.OpenAICompatibleChatModel._normalise",
+        "logic.inference.openai_compatible._strip_markers"
+      ],
+      "proved_by": [
+        "AutoSE.AgentLoop.every_reasoning_filtered"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-016.c10",
+      "dr": "DR-016",
+      "kind": "safety",
+      "status": "proved",
+      "quote": "An over-long fragment is released only up to its last `<|`, which stays held when what follows it fits the bound, so a marker that opens at the end of a long fragment and closes in the next delta is still caught.",
+      "python": [
+        "logic.inference.openai_compatible._ControlTokenFilter.feed",
+        "logic.inference.openai_compatible._ControlTokenFilter._release"
+      ],
+      "proved_by": [
+        "AutoSE.AgentLoop.release_holds_last_open"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-016.c11",
+      "dr": "DR-016",
+      "kind": "safety",
+      "status": "proved",
+      "quote": "A `<|` whose `>` comes 64 or more characters later is literal text, so prose between it and a far `>` is not swallowed.",
+      "python": [
+        "logic.inference.openai_compatible._ControlTokenFilter.feed",
+        "logic.inference.openai_compatible._strip_markers"
+      ],
+      "proved_by": [
+        "AutoSE.AgentLoop.far_close_is_literal"
+      ],
+      "refuted_by": [],
+      "reason": ""
     },
     {
       "id": "DR-017.c1",
@@ -13305,14 +13345,14 @@
     },
     {
       "python": "logic.inference.ollama_chat._NativeAccumulator.absorb",
-      "status": "mirrored",
+      "status": "mirrored+diff-tested",
       "lean": [
         "AutoSE.AgentLoop.nativeReasoning"
       ]
     },
     {
       "python": "logic.inference.ollama_chat._NativeAccumulator.finish",
-      "status": "mirrored",
+      "status": "mirrored+diff-tested",
       "lean": [
         "AutoSE.AgentLoop.nativeReasoning"
       ]
@@ -15724,6 +15764,13 @@
       "status": "mirrored"
     },
     {
+      "python": "logic.inference.openai_compatible._ControlTokenFilter._release",
+      "lean": [
+        "AutoSE.AgentLoop.release"
+      ],
+      "status": "mirrored+diff-tested"
+    },
+    {
       "python": "logic.inference.openai_compatible._StreamAccumulator._absorb_tool_call",
       "lean": [
         "AutoSE.AgentLoop.absorbCall"
@@ -15762,6 +15809,13 @@
       "python": "logic.inference.openai_compatible._stop_if_repeating",
       "lean": [
         "AutoSE.SmallModels.stopsAt"
+      ],
+      "status": "mirrored+diff-tested"
+    },
+    {
+      "python": "logic.inference.openai_compatible._strip_markers",
+      "lean": [
+        "AutoSE.AgentLoop.stripMarkers"
       ],
       "status": "mirrored+diff-tested"
     },

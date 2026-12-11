@@ -128,7 +128,9 @@ proves it in any state (`AutoSE.AgentLoop.out_of_room_ends_the_call`). The recor
 - **Fix** emit a "superseded" marker (or the retried content) when a streamed round is repeated,
   or state the exception in DR-014.
 
-## AgentLoop-6: `stream()` drops a tool call that `complete()` keeps
+## AgentLoop-6: `stream()` drops a tool call that `complete()` keeps, #23 (fixed)
+
+- Fixed by the PR for #23, #24 and #109: `_StreamAccumulator.finish` keeps every slot, as `_normalise` keeps every call object, so a nameless call is run and answered with an unknown-tool error on both paths. The refutation is now the proof `stream_calls_equal_complete` (DR-014.c1, the tool calls of a response streamed one call per delta); the old witness is kept untagged as `unnamed_call_dropped_by_stream_before`, over `finishCallsBefore`. The test is kept as a regression test.
 
 - **Claim** DR-014.c1: the final chunk carries "a fully assembled `CompletionResult` equivalent to
   what `complete()` would have returned for the same request — content, tool calls, usage, and
@@ -138,14 +140,16 @@ proves it in any state (`AutoSE.AgentLoop.out_of_room_ends_the_call`). The recor
 - **Trigger** a turn whose one tool call has an empty name.
 - **Repro** `_normalise({...tool_calls: [{"id":"c1","function":{"name":"","arguments":"{}"}}]})`
   has 1 tool call; the same call streamed through `_StreamAccumulator` gives 0 → `complete: 1`, `stream: 0`
-- **Lean** `AutoSE.AgentLoop.unnamed_call_dropped_by_stream`
+- **Lean (before the fix)** `AutoSE.AgentLoop.unnamed_call_dropped_by_stream_before`
 - **Severity** low: needs a runtime that emits a nameless call; then a streamed round ends the
   turn where a non-streamed one would run (and fail) the call.
 - **Security** no
 - **Fix** apply the same rule in both paths (drop nameless calls in `_normalise` too, or keep them
   in `finish`).
 
-## AgentLoop-7: template markers reach the reasoning channel
+## AgentLoop-7: template markers reach the reasoning channel, #24 (fixed)
+
+- Fixed by the PR for #23, #24 and #109: `_NativeAccumulator` runs `_ControlTokenFilter` over `thinking`, `_normalise` strips the reasoning of a non-streamed reply (`_strip_markers`), and `_ControlTokenFilter._release` lets an over-long fragment out only up to its last `<|`. DR-016 is amended (c9, c10). The refutation is now the proof `split_marker_caught` (DR-016.c5: a marker split anywhere into two deltas comes out as nothing); the old witness is kept untagged as `marker_not_caught_before`, over `filterStreamBefore`. The test is kept as a regression test.
 
 - **Claim** DR-016.c5: "Template markers are stripped from the reasoning channel by a filter that
   holds text back from an opening `<|` until its closing `>` arrives, so a marker split across
@@ -156,7 +160,7 @@ proves it in any state (`AutoSE.AgentLoop.out_of_room_ends_the_call`). The recor
 - **Trigger** Ollama native: any `thinking` delta containing `<|channel>`. OpenAI-compatible:
   deltas `"<|" + "a"*70 + "<|"`, then `"end|>"`.
 - **Repro** `_NativeAccumulator` → `'<|channel>hi'`; `f.feed("<|"+"a"*70+"<|") + f.feed("end|>") + f.flush()` contains `"<|end|>"` → `True`
-- **Lean** `AutoSE.AgentLoop.marker_not_caught`
+- **Lean (before the fix)** `AutoSE.AgentLoop.marker_not_caught_before`
 - **Severity** low: cosmetic leak into rendered thinking; the default Ollama provider never
   filters.
 - **Security** no

@@ -57,7 +57,9 @@ class _ControlTokenFilter:
     """
 
     #: Longest held-back fragment before we conclude the ``<|`` was literal
-    #: text rather than an unterminated marker, and release it.
+    #: text rather than an unterminated marker, and release it. Also the
+    #: longest marker: a ``<|`` whose ``>`` comes later than this is literal
+    #: text too, so a whole reply loses no more than a stream would (#24).
     _MAX_HELD = 64
 
     def __init__(self) -> None:
@@ -80,17 +82,46 @@ class _ControlTokenFilter:
             remainder = buffer[start:]
             end = remainder.find(">")
             if end < 0:
-                if len(remainder) > self._MAX_HELD:
-                    emitted.append(remainder)
-                else:
+                if len(remainder) <= self._MAX_HELD:
                     self._held = remainder
+                else:
+                    self._release(remainder, emitted)
                 break
+            if end >= self._MAX_HELD:
+                # Longer than any marker: the `<|` is prose ("x <|y ... a > b").
+                emitted.append(remainder[:2])
+                buffer = remainder[2:]
+                continue
             buffer = remainder[end + 1 :]
         return "".join(emitted)
+
+    def _release(self, remainder: str, emitted: list[str]) -> None:
+        """Let out an over-long fragment that has no ``>`` in it (#24).
+
+        Its opening ``<|`` was literal text. A later ``<|`` in it can still
+        open a marker that the next delta closes, so the fragment is released
+        only up to its last ``<|``, which is held. Likewise a trailing lone
+        ``<``. Nothing held is ever longer than ``_MAX_HELD``.
+        """
+        last = remainder.rfind("<|")
+        if last > 0 and len(remainder) - last <= self._MAX_HELD:
+            emitted.append(remainder[:last])
+            self._held = remainder[last:]
+        elif remainder.endswith("<"):
+            emitted.append(remainder[:-1])
+            self._held = "<"
+        else:
+            emitted.append(remainder)
 
     def flush(self) -> str:
         held, self._held = self._held, ""
         return held
+
+
+def _strip_markers(text: str) -> str:
+    """*text* with template markers removed, as one whole reasoning field (#24)."""
+    markers = _ControlTokenFilter()
+    return markers.feed(text) + markers.flush()
 
 
 def _reasoning_of(payload: dict) -> str:
@@ -493,7 +524,8 @@ class OpenAICompatibleChatModel:
             tool_calls=calls,
             usage=Usage.from_payload(response.get("usage")),
             finish_reason=str(choice.get("finish_reason") or ""),
-            reasoning=_reasoning_of(message),
+            # The same filter a stream's reasoning goes through (DR-016, #24).
+            reasoning=_strip_markers(_reasoning_of(message)),
         )
 
     @staticmethod
@@ -657,8 +689,11 @@ class _StreamAccumulator(_RepetitionCheck):
                 },
                 fallback_index=index,
             )
+            # Every call, as `_normalise` keeps every call object: one with
+            # no name is run like any other and answered with an unknown-tool
+            # error the model can correct, rather than vanishing from a
+            # streamed round only (DR-014, #23).
             for index, slot in sorted(self._calls.items())
-            if slot["name"]
         )
         return CompletionResult(
             content="".join(self._content),
