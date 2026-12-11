@@ -67,3 +67,12 @@ kind = "safety"
 scope = "model"
 reason = ""
 python = ["logic.credentials.validate_api_key"]
+
+[[claim]]
+id = "CODE.advice-floor"
+file = "src/logic/inference/context_advice.py"
+quote = "``min_usable`` is the floor below which the session refuses to run (``tuning.context.min_usable_context_tokens``), passed in so the advice and the refusal can never disagree about where it is."
+kind = "architecture"
+scope = "model"
+reason = ""
+python = ["logic.inference.context_advice.advise_context", "gui.bridge._context_payload", "logic.session.Session._require_usable_context"]

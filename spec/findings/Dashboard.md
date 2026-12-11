@@ -4,7 +4,7 @@ DRs: DR-027, DR-029, DR-031, DR-032, DR-033, DR-037, DR-040, DR-042, DR-047, DR-
 DR-062, DR-064. Lean: `spec/AutoSEModel/Dashboard/`. Tests: `tests/model/test_differential_dashboard.py`
 (mirrors and fact tables), `tests/model/test_findings_dashboard.py` (strict-xfail repros, marker
 `model finding, Dashboard-<n>`). Every repro below was run against the current tree; the quoted
-output is what it printed. Dashboard-8 to Dashboard-13 were found by running the dashboard, not by
+output is what it printed. Dashboard-8 to Dashboard-13, and Dashboard-18, were found by running the dashboard, not by
 the model (marker `dashboard finding, Dashboard-<n>`): their claims are out of scope or missing,
 so they have no Lean witness.
 
@@ -367,6 +367,49 @@ witness: neither the trace recorder nor the Steps tab is modelled.
 - **security:** no.
 - **Fix** record `process_started`'s id on the running `run_command` step (a `background` key,
   kept by `_TOOL_KEYS` and read back as text), and let `steps.js` copy it into the step it shapes.
+
+## Dashboard-17: after a reload late in a long stage, every station reads "next", #181
+
+Found while taking the screenshots for #174 (#32). Lean: `AutoSE.Dashboard.Live.running_stage_dropped`.
+
+- **Claim** DR-033.c9 (added): "A reload, a second tab, or switching to a session mid-run shows
+  the stages". DR-033 accepts that "a very long turn's oldest activity lines (beyond 400 events)
+  are not redrawn after a reload", not the stages.
+- **Code** `_Live.record` (`src/gui/bridge.py`) keeps the first entry and `workflow_started` when
+  the timeline is full, and drops the oldest of the rest. The page marks a station from its
+  `stage_started` (and `stage_finished`) entries (`handleEvent`, `src/gui/static/app.js`). After
+  about 400 events in one stage, no `stage_started` is left for it or for any earlier stage.
+  The bridge knows the stage (`_Live.stage`, the rail's strip), but the card does not use it.
+- **Trigger** a craft or forge run whose Execute records about 400 events (tool calls, usage),
+  then a reload, a second tab, or focusing the session.
+- **Repro** (`test_a_page_opened_late_in_a_long_stage_can_still_mark_it`): after
+  `workflow_started`, Plan's start and finish, Execute's start and 400 tool calls, the timeline
+  has no `stage_started`.
+- **Severity** low: the run, the activity and the approval still show.
+- **security:** no.
+- **Fix** keep the newest `stage_started` (and the `stage_finished` entries before it) when the
+  timeline is full, or let the page mark the running stage from the snapshot's strip.
+
+## Dashboard-18: the rail shows the session's old tier while a turn sent with a chosen tier runs, #182
+
+Found while taking the screenshots for #174. No Lean witness: the rail is drawn in the browser.
+
+- **Claim** none names the rail's tier. DR-031: "The rail is live while a turn runs".
+- **Code** the server's rail entry (`SessionBridge._live_payload`, `src/gui/bridge.py`) carries
+  `session.tier`, which `choose_tier` changes as the turn starts. The page gets that entry only
+  in a full state frame, which the server sends when a turn ends. The `busy` frame that starts the
+  turn carries `current.tier`, but `handleFrame` (`src/gui/static/app.js`) copies only `running` and
+  `current` into the entry, and `tier_changed` only toasts. The rail row and the session bar's
+  badge read `entry.tier`.
+- **Trigger** in a session at spark, send a turn with Craft chosen. A classified turn shows the
+  same once the classifier raises the tier.
+- **Repro** (`test_the_rail_shows_the_tier_a_running_turn_was_sent_with`, node): after the
+  `busy` and `tier_changed` frames, the page's entry says spark.
+- **Severity** low: it corrects itself when the turn ends or the page reloads. The row's title
+  is stale the same way ("New session").
+- **security:** no.
+- **Fix** take `tier` from `frame.current` (or from `tier_changed`) into the rail entry, or send
+  the entry with the `busy` frame.
 
 ## Out-of-scope reclassifications
 
