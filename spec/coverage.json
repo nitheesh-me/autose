@@ -1,12 +1,40 @@
 {
   "summary": {
-    "claims": 685,
-    "in_scope": 575,
+    "claims": 686,
+    "in_scope": 576,
     "by_status": {
       "out-of-scope": 110,
-      "proved": 537,
+      "proved": 538,
       "refuted": 15,
       "unmodelled": 23
+    },
+    "by_kind": {
+      "architecture": {
+        "proved": 63,
+        "refuted": 3,
+        "unmodelled": 2
+      },
+      "bound": {
+        "proved": 71,
+        "refuted": 6,
+        "unmodelled": 2
+      },
+      "cost": {
+        "proved": 1
+      },
+      "liveness": {
+        "proved": 50,
+        "unmodelled": 1
+      },
+      "safety": {
+        "proved": 309,
+        "refuted": 5,
+        "unmodelled": 18
+      },
+      "ux": {
+        "proved": 44,
+        "refuted": 1
+      }
     },
     "settled_pct": 96.0,
     "modelled_modules": [
@@ -80,7 +108,7 @@
     "functions_mirrored": 256,
     "mirrors_diff_tested": 302,
     "mirrors_total": 486,
-    "lean_theorems": 549,
+    "lean_theorems": 550,
     "sorry_free": true
   },
   "by_dr": {
@@ -340,7 +368,7 @@
       "unmodelled": 2
     },
     "DR-069": {
-      "proved": 4
+      "proved": 5
     },
     "DR-070": {
       "proved": 9
@@ -9187,6 +9215,21 @@
       "reason": ""
     },
     {
+      "id": "DR-069.c5",
+      "dr": "DR-069",
+      "kind": "cost",
+      "status": "proved",
+      "quote": "Finding the path-like tokens takes time proportional to the length of the plan and the ledger: each run of path characters is read a bounded number of times.",
+      "python": [
+        "logic.workflows.named_files.path_tokens"
+      ],
+      "proved_by": [
+        "AutoSE.NFR.PathTokens.path_tokens_linear"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
       "id": "DR-070.c1",
       "dr": "DR-070",
       "kind": "safety",
@@ -14361,6 +14404,7 @@
       "python": "logic.workflows.named_files.path_tokens",
       "status": "mirrored+diff-tested",
       "lean": [
+        "AutoSE.NFR.PathTokens.pathTokensC",
         "AutoSE.Pipeline.Inputs.pathTokens"
       ]
     },

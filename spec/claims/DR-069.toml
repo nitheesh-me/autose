@@ -34,3 +34,14 @@ kind = "architecture"
 scope = "model"
 reason = ""
 python = ["logic.workflows.staged.StagedWorkflow._build_agent"]
+
+# Cost claims (kind = "cost"): a bound on the steps of a cost model of the code, proved in
+# spec/AutoSEModel/NFR/ and timed in tests/test_nfr_timing.py. See spec/NFR.md.
+
+[[claim]]
+id = "DR-069.c5"
+quote = "Finding the path-like tokens takes time proportional to the length of the plan and the ledger: each run of path characters is read a bounded number of times."
+kind = "cost"
+scope = "model"
+reason = ""
+python = ["logic.workflows.named_files.path_tokens"]
