@@ -423,7 +423,7 @@ Found while taking the screenshots for #174. No Lean witness: the rail is drawn 
 - **Fix** take `tier` from `frame.current` (or from `tier_changed`) into the rail entry, or send
   the entry with the `busy` frame.
 
-## Dashboard-19: with a saved key and `AUTOSE_API_KEY`, the card shows the key start-up does not use
+## Dashboard-19: with a saved key and `AUTOSE_API_KEY`, the card shows the key start-up does not use, #183
 
 Found while fixing #158 (the PR for #156–#158). No Lean witness: the key's source label is not
 modelled.
