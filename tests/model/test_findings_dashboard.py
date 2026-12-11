@@ -280,7 +280,7 @@ out.undo = [row("run:undo").unavailable, row("run:undo").hint];
     )
     assert out["undo"][0] == "after this run", out["undo"]
     assert not out["diff"][0].startswith("nothing"), out["diff"]
-    assert out["diff"] == ["after this run", "1 edit so far"]
+    assert out["diff"][0] == "after this run", out["diff"]
 
 
 _SESSION_BAR = r"""

@@ -161,8 +161,7 @@ No Lean witness: the route is drawn in the browser.
 
 **Fixed by nitheesh-me/autose#104.** `runningEdits` (palette.js) counts the running run's edits as
 the Changes tab does, and the Changes tab now uses it. While a run that has written is going, the
-menu's Undo and Open the diff are unavailable "after this run" (the diff row's hint gives the
-edits so far), and the session bar's Changes button, still disabled until a run with changes has
+menu's Undo and Open the diff are unavailable "after this run", and the session bar's Changes button, still disabled until a run with changes has
 finished (the diff viewer shows finished runs), says "This run has made 1 edit so far; its diff
 opens here when it finishes". The repro is now an ordinary regression test;
 `test_the_changes_button_counts_the_running_run_s_edits` covers the button. The record below is as

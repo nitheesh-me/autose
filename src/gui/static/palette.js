@@ -274,7 +274,7 @@ function paletteThisRun(add) {
     id: "run:diff",
     icon: paletteIcon("open-diff"),
     label: "Open the diff",
-    hint: changed.size ? `${plural(changed.size, "file")} changed` : edits ? `${plural(edits, "edit")} so far` : "",
+    hint: changed.size ? `${plural(changed.size, "file")} changed` : "",
     keywords: "changes diff files written review",
     unavailable: changed.size ? "" : edits ? "after this run" : "nothing changed yet",
     run: () => openDiff(),
