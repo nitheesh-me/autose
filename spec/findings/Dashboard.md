@@ -4,7 +4,7 @@ DRs: DR-027, DR-029, DR-031, DR-032, DR-033, DR-037, DR-040, DR-042, DR-047, DR-
 DR-062, DR-064. Lean: `spec/AutoSEModel/Dashboard/`. Tests: `tests/model/test_differential_dashboard.py`
 (mirrors and fact tables), `tests/model/test_findings_dashboard.py` (strict-xfail repros, marker
 `model finding, Dashboard-<n>`). Every repro below was run against the current tree; the quoted
-output is what it printed. Dashboard-8 to Dashboard-12 were found by running the dashboard, not by
+output is what it printed. Dashboard-8 to Dashboard-13 were found by running the dashboard, not by
 the model (marker `dashboard finding, Dashboard-<n>`): their claims are out of scope or missing,
 so they have no Lean witness.
 
@@ -203,6 +203,32 @@ is out of scope (browser rendering).
 - **security:** no
 - **Fix** word the line from the event's message (or a cause field), keeping "could not parse"
   for Ollama's parser errors.
+
+## Dashboard-13: a Stop on one session leaves another session's Stop stuck on "Stopping…", #131
+
+Reported in the review of #125; it predates that PR. Run on `verified-se` in the dashboard
+against a fake model server. No Lean witness: DR-030.c19 is out of scope (browser state).
+
+- **Claim** DR-030.c19, "**Dashboard:** two Stop controls, both posting to `/api/interrupt` —
+  one on the live card's head strip, … and one in the composer, standing *in the send button's
+  place* while a turn runs". See also DR-030.c14: the pending state comes from the snapshot, so a
+  tab does not offer a button already pressed.
+- **Code** `src/gui/static/app.js:3121-3134`: `stopRequested` is one flag for the whole page,
+  set by `requestStop()` for the focused session. `renderStatus` (1083) and `renderCardStop`
+  (2137) show any focused running session as "Stopping…" while it is set, and `requestStop`
+  returns early. It is cleared only by a `busy` frame for the *focused* session (327),
+  `adoptState` when the new focus is idle (836), or a failed interrupt request.
+- **Trigger** sessions A and B both run; Stop on A; focus B before A's turn has ended.
+- **Repro** (`test_a_stop_on_one_session_leaves_another_s_stop_usable`, node): output
+  `{'card': {'hidden': False, 'disabled': True, 'text': 'Stopping…'}, 'posted': [['/api/interrupt', {'session': 'A'}]]}`.
+  In the real dashboard B's snapshot says `stopping: false`; both of B's Stop controls stay
+  disabled after A ends, until B's own turn ends.
+- **Severity** med: a running session cannot be stopped from that tab (reloading the page
+  clears it).
+- **security:** no. The interrupt carries the focused session's id; the flag only withholds a
+  stop, it never sends one to another session.
+- **Fix** key the pending stop by session id (a `Set` of ids, or `entry.stopping` on the open
+  entry), and clear it from that session's `busy`/`turn` frames.
 
 ## Out-of-scope reclassifications
 

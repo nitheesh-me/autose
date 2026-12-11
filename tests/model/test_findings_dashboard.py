@@ -25,7 +25,7 @@ from gui.server import STATIC_ROOT, Dashboard, DashboardHandler  # noqa: E402
 from tests.test_gui import _MODEL, _config, _drain, _Gated, _run_palette  # noqa: E402
 
 #: Where each finding is reported (an issue, or a private security advisory).
-REPORTS = {2: 'nitheesh-me/autose#31', 3: 'nitheesh-me/autose#32', 5: 'nitheesh-me/autose#33', 6: 'nitheesh-me/autose#34', 7: 'nitheesh-me/autose#60', 8: 'nitheesh-me/autose#103', 9: 'nitheesh-me/autose#104', 10: 'nitheesh-me/autose#105', 11: 'nitheesh-me/autose#106', 12: 'nitheesh-me/autose#115'}
+REPORTS = {2: 'nitheesh-me/autose#31', 3: 'nitheesh-me/autose#32', 5: 'nitheesh-me/autose#33', 6: 'nitheesh-me/autose#34', 7: 'nitheesh-me/autose#60', 8: 'nitheesh-me/autose#103', 9: 'nitheesh-me/autose#104', 10: 'nitheesh-me/autose#105', 11: 'nitheesh-me/autose#106', 12: 'nitheesh-me/autose#115', 13: 'nitheesh-me/autose#131'}
 
 
 def finding(n: int):
@@ -370,3 +370,92 @@ def test_a_reply_stopped_for_repeating_itself_is_not_called_a_parse_failure():
     for where, line in lines.items():
         assert "could not parse" not in line, (where, line)
         assert "repeating" in line, (where, line)
+
+
+_STOP_STAGE = r"""
+const vm = require("node:vm");
+const fs = require("node:fs");
+const app = fs.readFileSync(0, "utf8");
+// The page's own code, each piece cut from app.js whole: the Stop flag and its handler, the
+// card's Stop, and what the page does with a state snapshot (adoptState).
+const cut = (head) => {
+  const start = app.indexOf(head);
+  if (start < 0) throw new Error("not in app.js: " + head);
+  return app.slice(start, app.indexOf("\n}\n", start) + 3);
+};
+const pieces = [cut("let stopRequested = false;"), cut("function renderCardStop()"), cut("function adoptState()")];
+const button = () => ({ hidden: true, disabled: false, textContent: "" });
+const stubs = `
+const runs = { A: { running: true, dom: { stop: button() } }, B: { running: true, dom: { stop: button() } } };
+const posted = [];
+let state = null;
+let approvals = [];
+let replaying = false;
+const desks = new Map();
+const overlays = { setup: { hidden: true } };
+const el = () => ({});
+const focusId = () => state.focus;
+const desk = (id) => ({ run: runs[id] });
+const focusedRun = () => runs[state.focus];
+const setText = (node, text) => { node.textContent = text; };
+const renderStatus = () => renderCardStop();
+const post = async (path, body) => { posted.push([path, body]); return { ok: true }; };
+const mergeApprovals = () => [];
+const noop = () => {};
+const toast = noop, startRun = noop, handleEvent = noop, scheduleRun = noop, stopTimer = noop;
+const renderHeader = noop, renderConversation = noop, renderRail = noop, renderApproval = noop;
+const renderSetupOffer = noop, renderSetupWarnings = noop;
+`;
+const scenario = `
+(async () => {
+  const open = [{ session_id: "A" }, { session_id: "B" }];
+  // A and B both run; A is focused and the person presses its Stop.
+  state = { ready: true, open, focus: "A", running: true, stopping: false };
+  await requestStop();
+  // The snapshot the page gets on focusing B while A winds down: B runs, nobody stopped it.
+  state = { ready: true, open, focus: "B", running: true, stopping: false };
+  adoptState();
+  const stop = runs.B.dom.stop;
+  out.card = { hidden: stop.hidden, disabled: stop.disabled, text: stop.textContent };
+  // Pressing B's Stop (a disabled button cannot be clicked; call its handler anyway).
+  await requestStop();
+  out.posted = posted;
+})().then(() => process.stdout.write(JSON.stringify(out)));
+`;
+const context = { button, out: {}, process, Error };
+vm.createContext(context);
+vm.runInContext(stubs + pieces.join("\n") + scenario, context);
+"""
+
+
+def _stop_on_another_session() -> dict:
+    import shutil
+    import subprocess
+
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("node is not installed")
+    result = subprocess.run(
+        [node, "-e", _STOP_STAGE],
+        input=(STATIC_ROOT / "app.js").read_text(encoding="utf-8"),
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        timeout=30,
+        check=False,
+    )
+    assert result.returncode == 0, result.stderr
+    return json.loads(result.stdout)
+
+
+@seen_in_the_dashboard(13)
+def test_a_stop_on_one_session_leaves_another_s_stop_usable():
+    """DR-030.c19 (out of scope: browser state), run in node.
+
+    Sessions A and B both run. Stop is pressed on A, then B is focused while A winds down.
+    The page's `stopRequested` flag is one for the whole page, so B's Stop reads "Stopping…",
+    is disabled, and its handler sends nothing, until B's own run ends.
+    """
+    out = _stop_on_another_session()
+    assert out["card"] == {"hidden": False, "disabled": False, "text": "Stop"}, out["card"]
+    assert ["/api/interrupt", {"session": "B"}] in out["posted"], out["posted"]
