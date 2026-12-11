@@ -20,7 +20,11 @@ import pytest
 from logic.config import key_from_elsewhere, load_config
 from logic.connections import provider_settings
 from logic.credentials import CredentialStore, ProviderKey, validate_api_key
-from logic.errors import ConfigurationError, InferenceError, ProviderContextLengthError
+from logic.errors import (
+    ConfigurationError,
+    InferenceError,
+    ProviderRateLimitError,
+)
 from logic.inference import openai_compatible as oc
 from logic.inference.registry import create_chat_model
 from logic.inference.settings import InferenceSettings
@@ -193,14 +197,11 @@ GROQ_TPM = json.dumps({"error": {
     "type": "tokens", "code": "rate_limit_exceeded"}}).encode()
 
 
-@providers_finding(3)
 def test_tpm_rate_limit_is_not_an_overflow():
-    """DR-079.c7 — `AutoSE.Providers.Network.tpm_rate_limit_read_as_overflow`."""
+    """DR-079.c7, fixed by nitheesh-me/autose#43 — `AutoSE.Providers.Network.rate_limit_never_overflow`."""
     exc = urllib.error.HTTPError("http://x", 413, "", {}, io.BytesIO(GROQ_TPM))  # type: ignore[arg-type]
-    try:
+    with pytest.raises(ProviderRateLimitError):
         oc.OpenAICompatibleChatModel._raise_for_http_error(exc)
-    except ProviderContextLengthError:
-        pytest.fail("a tokens-per-minute rate limit was read as a context overflow")
 
 
 def test_every_prompt_has_a_name():

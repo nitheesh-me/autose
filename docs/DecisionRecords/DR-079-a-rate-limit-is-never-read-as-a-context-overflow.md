@@ -3,7 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-11-20
 - **Decision owners:** AutoSE maintainers
-- **Scope:** HTTP error handling in `OpenAICompatibleChatModel` (`src/logic/inference/openai_compatible.py`): `_raise_for_http_error` and the `HTTPError` branch of `stream`. `_CONTEXT_ERROR_HINTS`, the transient statuses (`_TRANSIENT_HTTP_CODES`) and the backoff are unchanged. `ollama_chat.py` is not changed. Fixes `docs/PROBLEMS.md` P17. Amended for Ollama's client (#13).
+- **Scope:** HTTP error handling in `OpenAICompatibleChatModel` (`src/logic/inference/openai_compatible.py`): `_raise_for_http_error` and the `HTTPError` branch of `stream`. `_CONTEXT_ERROR_HINTS`, the transient statuses (`_TRANSIENT_HTTP_CODES`) and the backoff are unchanged. `ollama_chat.py` is not changed. Fixes `docs/PROBLEMS.md` P17. Amended for Ollama's client (#13), and for a 413 rate limit and Ollama's in-stream rate limit (#43, decided in #173): `_raise_for_per_minute_limit`, `ProviderRateLimitError`, and `_RateLimitedInStream` in `ollama_chat.py`.
 
 ## Context
 
@@ -30,6 +30,8 @@ A context overflow is a refusal of the request itself: the servers AutoSE talks 
 - The `HTTPError` branch of `stream` skips the translation for a transient status (429, 502, 503, 504) and goes straight to the non-streaming fallback, which retries it with the existing backoff, as `complete` already did.
 
 **Amended (2026-12-07, #13):** Ollama's client (`OllamaChatModel` in `ollama_chat.py`, used by the `ollama` and `ollama-cloud` providers) follows the same rule. It reads its context hints only on a refused request (400, 413, 422). A tool call Ollama could not parse is still recognised at any status, since Ollama answers that with a 500 (DR-039). An error Ollama sends inside a stream has no status, so its text alone decides. Its `stream` handles a failure as the OpenAI-compatible `stream` does: a transient status, a dropped connection or an HTTP protocol error falls back to the retried non-streaming request, and any other network error ends the run with `InferenceTimeoutError`.
+
+**Amended (2026-12-12, #43, decided in #173):** A 413 whose body's `code` or `type` is `rate_limit_exceeded` is a per-minute limit, not a context overflow: it ends the run with `ProviderRateLimitError`, which names the limit and says to send less or raise it, and it is not retried, since the request alone is over the budget. An error Ollama sends inside a stream whose text holds "rate limit" is retried like a 429: the stream falls back to the retried non-streaming request. Groq sends this 413 with a refusal status, so the status alone cannot tell it from an overflow; the provider's error code can, and it is read before the hint words. Inside a stream there is no status to read, so the words decide, as the amendment for #13 already says.
 
 ## Consequences
 

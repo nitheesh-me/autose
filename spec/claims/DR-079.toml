@@ -74,3 +74,19 @@ kind = "liveness"
 scope = "out-of-scope"
 reason = "Ollama's NDJSON stream is not in the model; tests/test_ollama_chat_errors.py checks each case against the shared handling the model proves for the OpenAI-compatible stream (DR-078, DR-082)."
 python = []
+
+[[claim]]
+id = "DR-079.c10"
+quote = "A 413 whose body's `code` or `type` is `rate_limit_exceeded` is a per-minute limit, not a context overflow"
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.inference.openai_compatible._raise_for_per_minute_limit", "logic.inference.openai_compatible._error_fields", "logic.inference.openai_compatible.OpenAICompatibleChatModel._raise_for_http_error", "logic.inference.ollama_chat.OllamaChatModel._raise_for_http_error"]
+
+[[claim]]
+id = "DR-079.c11"
+quote = "An error Ollama sends inside a stream whose text holds \"rate limit\" is retried like a 429"
+kind = "liveness"
+scope = "model"
+reason = ""
+python = ["logic.inference.ollama_chat._NativeAccumulator.absorb", "logic.inference.ollama_chat._raise_for_error_text", "logic.inference.ollama_chat.OllamaChatModel.stream"]
