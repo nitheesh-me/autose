@@ -10593,7 +10593,8 @@
       "quote": "This applies only when the run has changed a file through the write tools; an Execute that changed nothing and lost its ledger is run again, as before.",
       "python": [
         "logic.workflows.staged.StagedWorkflow._keep_ledger",
-        "logic.common.changes.track_changes"
+        "logic.common.changes.track_changes",
+        "logic.common.changes._file_digest"
       ],
       "proved_by": [
         "AutoSE.Tools.Slips.ledger_kept_only_after_a_change"
