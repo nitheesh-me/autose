@@ -14,7 +14,7 @@ import pytest
 
 from logic.common.tools.shell import refuse_escaping_command
 from logic.common.workspace import Workspace
-from logic.errors import MalformedToolCallError
+from logic.errors import MalformedToolCallError, WorkspaceEscapeError
 from logic.inference.ollama_chat import OllamaChatModel
 from logic.inference.openai_compatible import OpenAICompatibleChatModel
 from logic.inference.settings import InferenceSettings
@@ -40,14 +40,25 @@ class _Response(io.BytesIO):
 _RUNAWAY = ["x1 = check(1)\n"] * 220
 
 
-@finding(1)
 def test_rooted_path_with_dots_is_the_workspace_file(tmp_path):
-    """DR-084.c1 — `AutoSE.SmallModels.rooted_path_with_dots_nested`."""
+    """DR-084.c1, fixed by nitheesh-me/autose#68 — `AutoSE.SmallModels.rooted_path_used_when_inside`."""
     root = (tmp_path / "proj").resolve()
     root.mkdir()
     parts = str(root).lstrip("/").split("/")
     written = "/".join(parts[:-1] + ["x", ".."] + parts[-1:] + ["a.py"])
     assert Workspace(root).resolve(written) == root / "a.py"
+
+
+def test_a_rooted_path_out_of_the_workspace_is_as_before(tmp_path):
+    """DR-084.c1 (#68): a rooted path that `..` takes out is still refused; one never inside is relative."""
+    root = (tmp_path / "proj").resolve()
+    root.mkdir()
+    parts = str(root).lstrip("/").split("/")
+    with pytest.raises(WorkspaceEscapeError):
+        Workspace(root).resolve("/".join(parts + ["..", "other", "a.py"]))
+    elsewhere = "/".join(parts[:-1] + ["other", "a.py"])
+    assert Workspace(root).resolve(elsewhere) == root.joinpath(*parts[:-1], "other", "a.py")
+    assert Workspace(root).resolve("/".join(parts + ["a.py"])) == root / "a.py"
 
 
 def test_ollama_stops_a_runaway_reply(monkeypatch):

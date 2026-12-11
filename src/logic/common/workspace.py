@@ -7,6 +7,7 @@ answered in exactly one place rather than re-implemented per tool.
 
 from __future__ import annotations
 
+import os
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -43,8 +44,13 @@ class Workspace:
             # without its leading "/" ("home/me/proj/app.py"). Read as
             # relative, that is a new nested copy of the whole path inside the
             # workspace; what was meant is the file in the workspace (DR-084).
+            # Inside once ".." is collapsed, as the path is read (#68), or as
+            # written, which a ".." then takes out and is refused below.
             rooted = Path("/") / candidate
-            if rooted == self.root or self.root in rooted.parents:
+            if any(
+                path == self.root or self.root in path.parents
+                for path in (Path(os.path.normpath(rooted)), rooted)
+            ):
                 candidate = rooted
         resolved = (
             candidate.resolve(strict=False)

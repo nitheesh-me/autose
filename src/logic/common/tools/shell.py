@@ -156,12 +156,17 @@ def run_command(
                 "Error: this run cannot keep a command running in the background. "
                 "Run it without the trailing '&' so it finishes on its own."
             )
-        return start_in_background(
+        started = start_in_background(
             kept_running or command.strip(),
             processes=processes,
             cwd=resolved_cwd,
             shown_cwd="." if moved else cwd,
         )
+        # Said here too, or a model that keeps sending the wrong cwd with
+        # background=true is never told (DR-085, #74).
+        if moved and not isinstance(started, NothingStarted):
+            return moved + started
+        return started
 
     try:
         completed = subprocess.run(  # noqa: S602 - shell is the point of this tool
@@ -207,7 +212,10 @@ def run_command(
         parts.insert(0, moved.strip())
     if completed.returncode == 127 and (tool := _tool_typed_as_command(command)):
         parts.append(f"{tool} is one of your tools, not a shell command: call the {tool} tool itself.")
-    return "\n".join(parts).strip() + invisible_note(completed.stdout or "")
+    # The note reads the whole result, error output included, so its line
+    # number is a line of what the model is shown (DR-085, #71).
+    shown = "\n".join(parts).strip()
+    return shown + invisible_note(shown)
 
 
 # The other tools a model can be given (tests/test_processes.py keeps this in

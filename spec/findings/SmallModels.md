@@ -7,6 +7,14 @@ DR-083. Repros: `tests/model/test_findings_small_models.py` (strict xfail, reaso
 
 ## SmallModels-1: a slash-less workspace path with `..` still becomes a nested copy, #68
 
+**Fixed by nitheesh-me/autose#68.** `Workspace.resolve` compares the path with `/` in front,
+normalised (`os.path.normpath`, so `..` is collapsed), with the root, and uses that normalised
+path when it is the root or below it. Lean proves DR-084.c1 (`rooted_path_used_when_inside`, for
+every relative path); the witness below is kept untagged as `rooted_path_with_dots_nested` over
+`wsResolveBefore`. The model has no symbolic links: a `..` after a link is collapsed as written,
+so the path used is the one the model wrote, which the usual check still keeps inside the
+workspace. The record below is as found.
+
 - Claim: DR-084.c1, "When no file or folder of that name exists and the path with `/` in front
   lies inside the workspace, that is the path used."
 - Code: `src/logic/common/workspace.py:47`: `rooted == self.root or self.root in

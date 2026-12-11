@@ -117,27 +117,24 @@ def _unstripped_sites() -> list[str]:
 
 
 
-@finding(7)
 def test_a_lookalike_space_gets_a_note():
-    """DR-085.c20 — `AutoSE.Tools.Slips.thin_space_unnoted`."""
+    """DR-085.c20, fixed by nitheesh-me/autose#71 — `AutoSE.Tools.Slips.lookalike_spaces_noted`."""
     from logic.common.tools.invisible import invisible_note
 
     assert invisible_note("price: 100") != ""  # U+2009 THIN SPACE looks like a space
     assert "U+2009" in invisible_note("a b‎​⁠﻿")
 
 
-@finding(8)
 def test_an_append_is_not_checked(tmp_path):
-    """DR-085.c13 — `AutoSE.Tools.Slips.first_append_checked`."""
+    """DR-085.c13, fixed by nitheesh-me/autose#72 — `AutoSE.Tools.Slips.appends_unchecked`."""
     from logic.common.tools.filesystem import write_file
 
     first = write_file("agent.py", "def answer(\n", append=True, workspace=Workspace(tmp_path))
     assert "no longer parses" not in first
 
 
-@finding(9)
 def test_unparseable_edits_text_says_where_it_breaks(tmp_path):
-    """DR-085.c15 — `AutoSE.Tools.Slips.trailing_text_unlocated`."""
+    """DR-085.c15, fixed by nitheesh-me/autose#73 — `AutoSE.Tools.Slips.trailing_text_located`."""
     from logic.common.tools.editing import edit_file
 
     (tmp_path / "x.py").write_text("a = 1\n")
@@ -146,9 +143,8 @@ def test_unparseable_edits_text_says_where_it_breaks(tmp_path):
     assert out.startswith("Error") and "at character" in out
 
 
-@finding(10)
 def test_a_moved_background_command_says_so(tmp_path):
-    """DR-085.c22 — `AutoSE.Tools.Slips.background_move_unsaid`."""
+    """DR-085.c22, fixed by nitheesh-me/autose#74 — `AutoSE.Tools.Slips.misremembered_root_said`."""
     from logic.common.processes import ProcessManager
     from logic.common.tools.shell import run_command
 
@@ -163,6 +159,55 @@ def test_a_moved_background_command_says_so(tmp_path):
     assert "Started in the background" in out
     assert "Ran in the workspace root" in out
 
+
+
+def test_every_kind_of_invisible_character_is_named():
+    """DR-085.c20 (#71): a note names every kind, past three too, and each non-ASCII space."""
+    from logic.common.tools.invisible import invisible_note
+
+    note = invisible_note("a\u200e\u200b\u2060\ufeff\u2003\u205f\u00a0b")
+    for code in ("200E", "200B", "2060", "FEFF", "2003", "205F", "00A0"):
+        assert f"U+{code}" in note
+    assert invisible_note("a b\tc\n") == ""
+
+
+def test_error_output_gets_the_note_too(tmp_path):
+    """DR-085.c20 (#71): a look-alike space in a command's error output is noted, at its line."""
+    from logic.common.tools.shell import run_command
+
+    out = run_command("printf 'one\\n' && printf 'price:\\342\\200\\211100\\n' >&2",
+                      workspace=Workspace(tmp_path))
+    assert "U+2009" in out
+    shown = out[: out.index("\n\n[Note:")]
+    line = next(n for n, text in enumerate(shown.splitlines(), 1) if "\u2009" in text)
+    assert f"on line {line}," in out
+
+
+def test_every_part_of_a_file_written_in_parts_is_unchecked(tmp_path):
+    """DR-085.c13 (#72): the first and later parts are appended unchecked; a whole write is checked."""
+    from logic.common.tools.filesystem import write_file
+
+    ws = Workspace(tmp_path)
+    first = write_file("agent.py", "def answer(\n", append=True, workspace=ws)
+    second = write_file("agent.py", "    return 42\n", append=True, workspace=ws)
+    assert first.startswith("Appended 1 line(s) to agent.py (1 in total)")
+    assert "no longer parses" not in second
+    assert (tmp_path / "agent.py").read_text() == "def answer(\n    return 42\n"
+    assert "no longer parses" in write_file("other.py", "def f(\n", workspace=ws)
+
+
+def test_text_after_the_edits_array_is_located(tmp_path):
+    """DR-085.c15 (#73): the error names where the extra text starts and quotes it."""
+    from logic.common.tools.editing import edit_file
+
+    (tmp_path / "x.py").write_text("a = 1\n")
+    text = '[{"old_str": "a = 1", "new_str": "a = 2"}] then'
+    out = edit_file("x.py", text, workspace=Workspace(tmp_path))
+    assert f"at character {text.index('then')}: 'then'" in out
+    assert "Send the array alone" in out
+    assert (tmp_path / "x.py").read_text() == "a = 1\n"
+    broken = edit_file("x.py", '[{"old_str": "a\\q"}]', workspace=Workspace(tmp_path))
+    assert "at character" in broken and "not escaped" in broken
 
 class _Execute(_Stage):
     name = "execute"
