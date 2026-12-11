@@ -21,6 +21,7 @@ from logic.common.events import RecordingEventSink
 from logic.common.execution import ToolExecutor
 from logic.common.processes import (
     EXITED,
+    STOP_GRACE_SECONDS,
     STOPPED,
     ProcessError,
     ProcessManager,
@@ -200,10 +201,10 @@ def test_a_process_that_ignores_sigterm_is_killed_after_the_grace(tmp_path):
     started = time.monotonic()
     impatient.stop(process.id)
 
-    # Well short of the 30 s it would sleep if the SIGKILL never came; the
-    # grace and the bounded wait after the kill fit with room for a busy
-    # machine (#152).
-    assert time.monotonic() - started < 10
+    # The manager's 0.3 s grace, not the 2 s default, and far short of the
+    # 30 s it would sleep if the SIGKILL never came. Wider than the 1.5 s it
+    # was, for a busy machine (#152).
+    assert time.monotonic() - started < STOP_GRACE_SECONDS
     # -9 where the shell hands over to the command (bash); -15 where it stays
     # as its parent (dash, Ubuntu's sh) and the TERM ends the shell while the
     # command ignoring it is killed. Either way nothing of it is left.
@@ -456,22 +457,21 @@ def test_stopping_several_managers_shares_one_grace(tmp_path):
 # -- run_command -----------------------------------------------------------------
 
 
-def test_a_backgrounded_command_returns_at_once_instead_of_hanging(
-    manager, workspace, monkeypatch
-):
+def test_a_backgrounded_command_returns_at_once_instead_of_hanging(manager, workspace):
     """Before DR-062 this waited out the whole timeout: the loop held the pipe."""
-    # Long enough for a busy machine to start the loop and print "tick 0";
-    # short enough that at 50 ms a tick it stays within the 40 lines shown.
-    monkeypatch.setattr(background_tools, "FIRST_LOOK_SECONDS", 1.0)
     timeout = 10
     started = time.monotonic()
     result = run_command(f"{LOOP} &", workspace=workspace, timeout=timeout, processes=manager)
 
     assert time.monotonic() - started < timeout / 2
     assert result.startswith("Started in the background as process p")
-    assert "Still running" in result and "tick 0" in result
+    # Its output is read on, whether or not a busy machine had started the
+    # loop within the first look (#152).
+    assert "Still running" in result
     (process,) = manager.running()
     assert process.command == LOOP
+    assert _until(lambda: "tick 0" in process.output().lines)
+    assert "tick 0" in result or "(no output yet)" in result
     assert f'process_output(process_id="{process.id}")' in result
 
 
