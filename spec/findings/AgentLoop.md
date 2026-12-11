@@ -3,7 +3,7 @@
 Divergences the Lean model of the agent loop (`spec/AutoSEModel/AgentLoop/`) found between
 DR-004, DR-014, DR-016, DR-019 and the code. Each has a Lean witness (`@[dr_refutes]`), a Python
 reproduction, and a strict-xfail test in `tests/model/test_findings_agentloop.py` (marker
-`model finding, AgentLoop-<n>`). AgentLoop-13 and AgentLoop-14 were found by running the terminal,
+`model finding, AgentLoop-<n>`). AgentLoop-13, 14, 15 and 18 were found by running the terminal,
 not by the model (marker `terminal finding, AgentLoop-<n>`): their claims are out of scope, so
 they have no Lean witness. Outputs below are from running the snippets against this tree.
 
@@ -371,6 +371,23 @@ Found while reviewing #127 (its follow-up). Lean: `AutoSE.AgentLoop.interrupted_
 - **Severity** low. **Security** no.
 - **Fix** pop only after the summary returns (or put the exchange back on `BaseException`), count
   and log the loss, and persist in a `finally`.
+
+## AgentLoop-18: ctrl-c while the answer streams says "Stopped before there was anything to show", #150
+
+Found by running the terminal (spark, a fake server streaming slowly, ctrl-c mid-reply) on
+`verified-se`. No Lean witness: terminal rendering.
+
+- **Claim** DR-030.c12: "the first `ctrl-c` asks the session to stop and renders the partial
+  outcome"; DR-014.c3, "the text the user sees is the text of the turn the loop acted on".
+- **Code** `_stream_round` raises `_RoundCancelled` and the round is not folded into memory, so
+  the result's content is the last *complete* round's, `""` in a one-round reply. The terminal
+  passes `already_shown=True`, but `outcome_panel` only uses its "what is above" wording when the
+  content is non-empty, and falls back to "Stopped before there was anything to show.", under the
+  streamed text and over the note "What it had already produced is above".
+- **Repro** `test_a_stop_while_the_answer_streams_does_not_say_nothing_was_shown`.
+- **Severity** low. **Security** no.
+- **Fix** in `outcome_panel`, take `already_shown` alone to pick the "what is above" wording
+  when the text is empty; or have the terminal pass what it streamed (`"".join(collected)`).
 
 ## Reclassifications
 
