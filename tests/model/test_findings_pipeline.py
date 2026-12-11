@@ -32,7 +32,7 @@ SRC = Path(__file__).resolve().parents[2] / "src"
 
 
 #: Where each finding is reported (an issue, or a private security advisory).
-REPORTS = {1: 'nitheesh-me/autose#35', 2: 'nitheesh-me/autose#36', 3: 'nitheesh-me/autose#60', 4: 'nitheesh-me/autose#37', 5: 'nitheesh-me/autose#38', 6: 'nitheesh-me/autose#39', 7: 'nitheesh-me/autose#40', 8: 'nitheesh-me/autose#75', 9: 'nitheesh-me/autose#76', 10: 'nitheesh-me/autose#77', 11: 'nitheesh-me/autose#130'}
+REPORTS = {1: 'nitheesh-me/autose#35', 2: 'nitheesh-me/autose#36', 3: 'nitheesh-me/autose#60', 4: 'nitheesh-me/autose#37', 5: 'nitheesh-me/autose#38', 6: 'nitheesh-me/autose#39', 7: 'nitheesh-me/autose#40', 8: 'nitheesh-me/autose#75', 9: 'nitheesh-me/autose#76', 10: 'nitheesh-me/autose#77', 11: 'nitheesh-me/autose#130', 12: 'nitheesh-me/autose#159', 13: 'nitheesh-me/autose#160'}
 
 
 def finding(n: int):
@@ -173,9 +173,11 @@ def test_a_request_for_no_changes_is_not_nudged():
     assert asks_for_no_changes("Explain how the parser works. Do not make any changes.")
 
 
-@finding(10)
 def test_an_execute_that_changed_nothing_runs_again(tmp_path):
-    """DR-085.c10 — `AutoSE.Tools.Slips.unchanged_write_keeps_ledger`."""
+    """DR-085.c10, fixed by nitheesh-me/autose#77 — `AutoSE.Tools.Slips.ledger_kept_only_after_a_change`.
+
+    Execute writes `agent.py` back with the content it already had, then reports twice
+    without a ledger. It changed nothing, so it is run again (a `stage_retry`)."""
     (tmp_path / "agent.py").write_text("old\n", encoding="utf-8")
     same = CompletionResult(tool_calls=(ToolCall(
         id="c1", name="write_file", arguments={"path": "agent.py", "content": "old\n"},
@@ -195,6 +197,33 @@ def test_an_execute_that_changed_nothing_runs_again(tmp_path):
     CraftWorkflow().run(request)
     assert (tmp_path / "agent.py").read_text(encoding="utf-8") == "old\n"
     assert events.of_type("stage_retry")
+
+
+@pytest.mark.parametrize("content", ["x = 1\n", "x = 2\n"])
+def test_an_unchanged_write_still_clears_the_commands_kept(tmp_path, content):
+    """DR-072.c3 — `AutoSE.Pipeline.Inputs.accepted_write_clears`, kept by the fix for #77.
+
+    A write of the bytes `a.py` already holds is no change (`files_changed` stays empty), but
+    it is an accepted write, so the command output kept before it is dropped, as before."""
+    from logic.common.memory import RequestMemory
+    from logic.common.tools import catalog_subset
+    from logic.workflows.staged import _track_changes
+    from tests.model.test_findings_tools import _Stage
+    from tests.support.fakes import answer, calls, tool_call
+
+    (tmp_path / "a.py").write_text("x = 1\n")
+    memory = RequestMemory("p")
+    model = ScriptedChatModel([calls(tool_call("write_file", path="a.py", content=content)),
+                               answer("done")])
+    agent = _Stage(model=model, tools=catalog_subset("write_file"),
+                   workspace=Workspace.at(tmp_path))
+    _track_changes(agent, memory, None)
+    memory.note_command("pytest", "1 passed\nExit code: 0")
+    agent.run("go")
+    out = next(m["content"] for m in model.requests[1]["messages"] if m.get("role") == "tool")
+    assert out.startswith("Wrote")
+    assert memory.commands_since_change == ()
+    assert memory.files_changed == (() if content == "x = 1\n" else ("a.py",))
 
 
 def test_a_stuck_plan_is_not_retried_at_full_speed(tmp_path):

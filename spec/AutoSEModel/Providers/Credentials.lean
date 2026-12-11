@@ -98,7 +98,7 @@ header." A zero-width space (U+200B, category `Cf`) or a Cyrillic letter (U+0442
 whitespace nor a control character, so the key is accepted, and every request with it raises
 `UnicodeEncodeError` while the header is encoded. DR-036.c2 does not rule either out: the key is
 well formed by the DR's own words, so this is a gap in the DR, not a refutation of c2. -/
-@[dr_refutes "CODE.key-header"]
+@[dr_refutes "CODE.key-header" 156]
 theorem key_that_cannot_be_a_header_accepted :
     validateApiKey [97, 0x200B, 98] = some [97, 0x200B, 98] ∧
     headerEncodable [97, 0x200B, 98] = false ∧

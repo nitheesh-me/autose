@@ -1,11 +1,11 @@
 {
   "summary": {
-    "claims": 676,
-    "in_scope": 566,
+    "claims": 677,
+    "in_scope": 567,
     "by_status": {
       "out-of-scope": 110,
-      "proved": 490,
-      "refuted": 53,
+      "proved": 494,
+      "refuted": 50,
       "unmodelled": 23
     },
     "settled_pct": 95.9,
@@ -76,17 +76,17 @@
       "tui.headless",
       "tui.interrupt"
     ],
-    "functions_in_modelled_modules": 620,
-    "functions_mirrored": 248,
-    "mirrors_diff_tested": 273,
-    "mirrors_total": 457,
-    "lean_theorems": 538,
+    "functions_in_modelled_modules": 621,
+    "functions_mirrored": 249,
+    "mirrors_diff_tested": 274,
+    "mirrors_total": 460,
+    "lean_theorems": 539,
     "sorry_free": true
   },
   "by_dr": {
     "CODE": {
-      "proved": 1,
-      "refuted": 4,
+      "proved": 2,
+      "refuted": 3,
       "out-of-scope": 2
     },
     "DR-001": {
@@ -354,8 +354,7 @@
       "proved": 4
     },
     "DR-070": {
-      "proved": 7,
-      "refuted": 1
+      "proved": 9
     },
     "DR-071": {
       "proved": 2,
@@ -394,8 +393,8 @@
       "out-of-scope": 3
     },
     "DR-085": {
-      "proved": 21,
-      "refuted": 7,
+      "proved": 22,
+      "refuted": 6,
       "unmodelled": 2,
       "out-of-scope": 2
     }
@@ -479,19 +478,16 @@
       "id": "CODE.requires-changes",
       "dr": "CODE",
       "kind": "safety",
-      "status": "refuted",
+      "status": "proved",
       "quote": "Whether finishing without one successful write_file/edit_file",
       "python": [
         "logic.common.agent.BaseAgent._iterate",
         "logic.common.agent._is_error_result"
       ],
-      "proved_by": [],
-      "refuted_by": [
-        {
-          "decl": "AutoSE.Tools.FailedWrite.denied_write_counts_as_change",
-          "issue": 119
-        }
+      "proved_by": [
+        "AutoSE.Tools.FailedWrite.change_needs_a_write_that_ran"
       ],
+      "refuted_by": [],
       "reason": ""
     },
     {
@@ -520,7 +516,7 @@
       "refuted_by": [
         {
           "decl": "AutoSE.Providers.Credentials.key_that_cannot_be_a_header_accepted",
-          "issue": null
+          "issue": 156
         }
       ],
       "reason": ""
@@ -9259,18 +9255,32 @@
       "id": "DR-070.c8",
       "dr": "DR-070",
       "kind": "safety",
-      "status": "refuted",
+      "status": "proved",
       "quote": "The refusal states only facts the loop has checked: the same call failed before, and no file has changed since.",
       "python": [
-        "logic.common.agent.BaseAgent._iterate"
+        "logic.common.agent.BaseAgent._iterate",
+        "logic.common.agent.BaseAgent._file_state"
       ],
-      "proved_by": [],
-      "refuted_by": [
-        {
-          "decl": "AutoSE.Tools.FailedWrite.background_change_unseen",
-          "issue": 120
-        }
+      "proved_by": [
+        "AutoSE.Tools.FailedWrite.refusal_states_checked_facts"
       ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-070.c9",
+      "dr": "DR-070",
+      "kind": "safety",
+      "status": "proved",
+      "quote": "The record also keeps what the failed write's file held when it failed, and a later send is refused only while the file still holds it.",
+      "python": [
+        "logic.common.agent.BaseAgent._iterate",
+        "logic.common.agent.BaseAgent._file_state"
+      ],
+      "proved_by": [
+        "AutoSE.Tools.FailedWrite.resend_refused_only_while_file_same"
+      ],
+      "refuted_by": [],
       "reason": ""
     },
     {
@@ -9383,6 +9393,7 @@
       "quote": "Any accepted write clears what was kept, because a command run before it describes code that has changed.",
       "python": [
         "logic.common.memory.RequestMemory.note_file_changed",
+        "logic.common.memory.RequestMemory.note_write",
         "logic.common.memory.RequestMemory.commands_since_change",
         "logic.workflows.staged._track_changes"
       ],
@@ -10583,19 +10594,17 @@
       "id": "DR-085.c10",
       "dr": "DR-085",
       "kind": "safety",
-      "status": "refuted",
+      "status": "proved",
       "quote": "This applies only when the run has changed a file through the write tools; an Execute that changed nothing and lost its ledger is run again, as before.",
       "python": [
         "logic.workflows.staged.StagedWorkflow._keep_ledger",
-        "logic.common.changes.track_changes"
+        "logic.common.changes.track_changes",
+        "logic.common.changes._file_digest"
       ],
-      "proved_by": [],
-      "refuted_by": [
-        {
-          "decl": "AutoSE.Tools.Slips.unchanged_write_keeps_ledger",
-          "issue": 77
-        }
+      "proved_by": [
+        "AutoSE.Tools.Slips.ledger_kept_only_after_a_change"
       ],
+      "refuted_by": [],
       "reason": ""
     },
     {
@@ -12374,6 +12383,13 @@
       "status": "mirrored",
       "lean": [
         "AutoSE.Pipeline.Inputs.noteFileChanged"
+      ]
+    },
+    {
+      "python": "logic.common.memory.RequestMemory.note_write",
+      "status": "mirrored",
+      "lean": [
+        "AutoSE.Pipeline.Inputs.afterWrite"
       ]
     },
     {
@@ -14880,6 +14896,13 @@
       "status": "mirrored+diff-tested"
     },
     {
+      "python": "logic.common.agent.BaseAgent._file_state",
+      "lean": [
+        "AutoSE.Tools.FailedWrite.onCall"
+      ],
+      "status": "mirrored"
+    },
+    {
       "python": "logic.common.agent.BaseAgent._final_stop_reason",
       "lean": [
         "AutoSE.AgentLoop.finalStop"
@@ -15022,6 +15045,13 @@
       "python": "logic.common.changes.ChangeJournal._revert_one",
       "lean": [
         "AutoSE.Session.Journal.revertOne"
+      ],
+      "status": "mirrored+diff-tested"
+    },
+    {
+      "python": "logic.common.changes._file_digest",
+      "lean": [
+        "AutoSE.Tools.Slips.recorded"
       ],
       "status": "mirrored+diff-tested"
     },

@@ -224,6 +224,15 @@ that bare words and dotfiles with no extension are left out rests on the witness
 
 ## Pipeline-10: an Execute that changed nothing keeps its lost ledger (DR-085), #77
 
+**Fixed by nitheesh-me/autose#77.** `track_changes`' `notifying` wrapper now reads the file
+before and after the call (`_file_digest`) and adds the path to `memory.files_changed` only when
+the two differ, or when the one before could not be read. A write that put back the same bytes
+is no change, so `_keep_ledger` runs such an Execute again. The change journal was not used, as
+the issue suggested, because a run can have none (`request.journal` is `None`); the wrapper's own
+before-and-after check needs no journal and agrees with it on such a write. Lean proves
+DR-085.c10 (`ledger_kept_only_after_a_change`); the witness below is kept untagged against the
+wrapper before this fix (`changedPathsBefore`). The record below is as found.
+
 - Claim: DR-085.c10, "This applies only when the run has changed a file through the write
   tools; an Execute that changed nothing and lost its ledger is run again, as before."
 - Code: `src/logic/workflows/staged.py:601` tests `memory.files_changed`, which `track_changes`
@@ -261,7 +270,7 @@ differential test of `failureReason`), c22 `changing_refusals_loop_until_stopped
 the model has no clock, and `pause_after_first_retry` stays untagged), c24 (a stop cuts the
 wait short) and c26 (the message names the reason). Not covered: a model whose failures keep
 changing reason still loops until stopped, about one attempt a second; that includes an
-artifact over the size cap, whose complaint gives its length. The record below is as found; the
+artifact over the size cap, whose complaint gives its length, and a malformed ledger line, whose complaint quotes the line (measured and put to the person as options in a comment on #130, 2026-12-11). The record below is as found; the
 theorem it names is now `malformed_ledger_loops_until_stopped_before`.
 
 Found in a dashboard run ("Retrying Plan ... ×3226"), not by the model. Lean proves the DR-030
@@ -279,7 +288,7 @@ cost it rests on: `AutoSE.Pipeline.Runner.malformed_ledger_loops_until_stopped` 
 - **Fix** a decision (Options in the issue): stop a stage whose reply is refused for the same
   reason several times running, or back off between format retries, or a finite default.
 
-## Pipeline-12: a second pass that checked nothing drops the defect the first one named
+## Pipeline-12: a second pass that checked nothing drops the defect the first one named, #159
 
 Seen while reviewing #7's fix (#126). No Lean witness: the runner model carries no feedback
 text. No tier runs Validate since DR-083, so no shipped run reaches it.
@@ -300,7 +309,7 @@ text. No tier runs Validate since DR-083, so no shipped run reaches it.
 - **Fix** when the re-check also checked nothing, pass the first pass's reason on to Execute,
   marked as not confirmed.
 
-## Pipeline-13: the re-check is told not to repeat "Run a check", and that the work changed
+## Pipeline-13: the re-check is told not to repeat "Run a check", and that the work changed, #160
 
 Seen while reviewing #7's fix (#126). No Lean witness, as for Pipeline-12. No shipped run
 reaches it.

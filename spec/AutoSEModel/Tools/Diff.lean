@@ -96,8 +96,10 @@ def gitRequest (j : Json) : Except String Json := do
 that fails), `write` (a `write_file` of fresh content), `read` (`read_file` of one file),
 `cmd` (an approved `run_command`), `refusedcmd` (a `run_command` its own checks refuse), `deny` (a `run_command` the person denies), `denyw` (a
 `write_file` the person denies), `unknown` (a tool name that does not exist), `fetch` (a
-`fetch_url` that runs and is refused), `fetchok` (a `fetch_url` that returns a page), `wait` (`process_output` with no process id) and `stopu`
-(`stop_process` of an unknown id). `background` says what the run's process manager holds:
+`fetch_url` that runs and is refused), `fetchok` (a `fetch_url` that returns a page), `wait` (`process_output` with no process id), `stopu`
+(`stop_process` of an unknown id) and `outside` (`t.py` rewritten by something other than a call, as a
+background command does, then a `read_file` of it). `version` counts `t.py`'s rewrites, and
+`failedAt` what it was when each recorded write failed: a write's `fileSame` (#120). `background` says what the run's process manager holds:
 `none` (no manager), `empty` (nothing started) or `started` (one command started). Returns how many `edit_file` calls ran and whether a
 failed write ended the stage. The read-only repeat tally (`_MAX_IDENTICAL_READ_ONLY_CALLS` = 2)
 is simulated too, cleared by a successful write. -/
@@ -109,9 +111,12 @@ def failedWrites (j : Json) : Except String Json := do
   let mut edits := 0
   let mut stopped := false
   let mut i := 0
+  let mut version := 1
+  let mut failedAt : FailedWrite.Record := []
   for c in calls do
     if stopped then break
     i := i + 1
+    if c == "outside" then version := version + 1
     let call : FailedWrite.Call ← match c with
       | "badA" => pure { kind := .write, tool := "edit_file", key := some ("edit_file", "A"),
                          result := "Error: edits[0].old_str was not found" }
@@ -119,8 +124,8 @@ def failedWrites (j : Json) : Except String Json := do
                          result := "Error: edits[0].old_str was not found" }
       | "write" => pure { kind := .write, tool := "write_file",
                           key := some ("write_file", toString i), result := "Wrote 1 line(s)" }
-      | "read" => pure { kind := .readOnly, tool := "read_file", key := some ("read_file", "t"),
-                         result := "x" }
+      | "read" | "outside" => pure { kind := .readOnly, tool := "read_file",
+                                     key := some ("read_file", "t"), result := "x" }
       | "cmd" => pure { kind := .other, tool := "run_command", key := some ("run_command", "e"),
                         result := "hi" }
       | "deny" => pure { kind := .other, tool := "run_command", key := some ("run_command", "d"),
@@ -151,8 +156,15 @@ def failedWrites (j : Json) : Except String Json := do
       (match call.key with | some k => FailedWrite.lookup counts k + 1 > 2 | none => false)
     if call.kind != .write then
       counts := FailedWrite.repeatTally counts call
-    let call := { call with refusedRepeat := refused }
+    let fileSame := match call.key with
+      | some k => FailedWrite.lookup failedAt k == version
+      | none => true
+    let call := { call with refusedRepeat := refused, fileSame := fileSame }
     let a := FailedWrite.onCall record call
+    if call.kind == .write && a.ran && FailedWrite.isErrorResult call.result then
+      match call.key with
+      | some k => failedAt := FailedWrite.set failedAt k version
+      | none => pure ()
     if call.tool == "edit_file" && a.ran then edits := edits + 1
     if call.kind == .write && a.ran && !FailedWrite.isErrorResult call.result then counts := []
     record := a.record
@@ -186,6 +198,11 @@ def eval (fn : String) (j : Json) : Except String Json := do
   | "tools_rotate" => rotate j
   | "tools_is_error_result" => return toJson (FailedWrite.isErrorResult (← str j "content"))
   | "tools_failed_writes" => failedWrites j
+  | "tools_counts_as_change" =>
+    let c : FailedWrite.Call := { kind := .write, tool := "write_file", key := none,
+                                  result := (← str j "result"),
+                                  executed := (← j.getObjValAs? Bool "executed") }
+    return toJson (FailedWrite.countsAsChange c)
   | "tools_child_env" =>
     return envJson (Env.childEnv String.toUpper (← envOf j "env") (← j.getObjValAs? Bool "unbuffered"))
   | "tools_git_env" => return envJson (Env.gitEnv String.toUpper (← envOf j "env"))

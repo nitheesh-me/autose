@@ -167,7 +167,7 @@ switching), DR-078, DR-079 and DR-082 (retrying a failed request). Lean is in
 - security: no
 - Fix: in `OllamaChatModel.stream`, when the setting is off, call `complete()` and yield its chunks, as the parent class does.
 
-## Providers-109: a key that cannot be a header is accepted
+## Providers-109: a key that cannot be a header is accepted, #156
 
 Seen while checking #46's fix (the PR for #46–#49), which still accepts these keys.
 
