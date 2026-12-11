@@ -171,6 +171,20 @@ def eval (j : Json) : Except String Json := do
     let v := deriveVerdict line rs av
     -- `recheck`: `_recheck` applied to the verdict `derive_verdict` returns.
     return verdictJson (if (← getStr j "fn") == "recheck" then Staged.recheck v else v)
+  | "staged_run" =>
+    -- craft with Validate (`run Staged.craft`): one oracle step per stage, a failing pass
+    -- sending the work back to Execute.
+    let budget := (j.getObjValAs? Nat "budget").toOption
+    let obs ← j.getObjValAs? (Array Json) "obs"
+    let os ← obs.toList.mapM fun o => do
+      return ({ duration := ← o.getObjValAs? Nat "duration",
+                judged := ⟨← o.getObjValAs? Bool "passed", .execute, false⟩ } : Staged.Obs)
+    let r := Staged.run Staged.craft { budget := budget } os {}
+    let outcome := match r.1 with
+      | .completed => "completed" | .cancelled => "cancelled"
+      | .attemptsExhausted => "attempts_exhausted"
+      | .timeBudgetExhausted => "time_budget_exhausted" | .outOfOracle => "out"
+    return Json.mkObj [("outcome", toJson outcome), ("stages", toJson r.2.route.length)]
   | "pattern_from" =>
     return match Allowance.patternFrom (← getStrs j "words") with
       | some p => toJson p

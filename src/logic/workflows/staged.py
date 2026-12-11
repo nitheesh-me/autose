@@ -521,6 +521,11 @@ class StagedWorkflow:
                         _remove_scratch(request.workspace)
                 feedback = ""
                 executed = executed or stage.name == EXECUTE
+                # DR-009: a stage that ran past the budget ends the run here,
+                # before its result is acted on. Checked only at the top of
+                # the next stage, the last one (or a passing Validate) had no
+                # check after it and was reported completed (#4).
+                self._check_time(clock, bounds, stage.name, loopbacks)
 
                 if stage.name == PLAN and request.plan_review is not None:
                     plan_passes += 1

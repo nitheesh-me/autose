@@ -8,8 +8,9 @@ agent noticed that stop, and, for Validate, the verdict the runner derived).
 
 What the code checks, and where, is modelled exactly:
 * the time budget and the cancel flag are checked at the top of each stage (`_check_time`,
-  `_check_cancelled`), and the cancel flag once more before the run is reported `completed`
-  (after the last stage, or a passing Validate; #5);
+  `_check_cancelled`), the time budget again as soon as a stage returns (#4), and the cancel flag
+  once more before the run is reported `completed` (after the last stage, or a passing Validate;
+  #5). Inside a stage the budget is not checked: a stage runs to its end (`stageChecks`);
 * inside a stage, a stop is honoured at once only if the agent loop notices it (`stop_reason ==
   "cancelled"`); the forced answer and the format repair are model calls that do not look at the
   cancel token (only a stop asked for before them is seen, and the call skipped), so the oracle
@@ -30,6 +31,9 @@ structure Bounds where
   cap : Option Nat := none
   /-- `time_budget_seconds`; `none` is unlimited. -/
   budget : Option Nat := none
+  /-- The code before #4, which checked the budget only at the top of a stage. Kept only for the
+  "before" witness; `false` is the code as written. -/
+  lateOnly : Bool := false
   deriving Repr
 
 /-- What the runner sees of a validation round (`Verdict.passed/target/unchecked_only`). -/
@@ -61,9 +65,10 @@ structure St where
   route : List Stage := []
   deriving Repr
 
+/-- `_Clock.exhausted`: `elapsed >= budget`. -/
 def overBudget (b : Bounds) (elapsed : Nat) : Bool :=
   match b.budget with
-  | some t => decide (elapsed > t)
+  | some t => decide (elapsed ≥ t)
   | none => false
 
 /-- `cap is not None and loopbacks >= cap`. -/
@@ -91,6 +96,8 @@ def run (stages : List Stage) (b : Bounds) : List Obs → St → Outcome × St
                       cancel := s.cancel || o.stopRequested,
                       route := s.route ++ [stage] }
     if o.stopRequested && o.agentNoticedStop then (.cancelled, s) else
+    -- `_check_time` as soon as the stage returns (#4).
+    if !b.lateOnly && overBudget b s.elapsed then (.timeBudgetExhausted, s) else
     if stage == .validate then
       -- DR-068: one pass ends the run, through the same check as after the last stage.
       if o.judged.passed then (if s.cancel then .cancelled else .completed, s) else
@@ -127,6 +134,7 @@ theorem loopbacks_le_cap (st : List Stage) (b : Bounds) (c : Nat) (hb : b.cap = 
     split; · simp; omega
     split; · simp; omega
     split; · simp; omega
+    split; · simp; omega
     split
     · split; · simp; omega
       split
@@ -136,22 +144,60 @@ theorem loopbacks_le_cap (st : List Stage) (b : Bounds) (c : Nat) (hb : b.cap = 
 
 /-! ### Refuted claims -/
 
-/-- DR-009: the time budget bounds a run "in absolute terms", and a bound being hit is "never a
-success". The budget is checked only at stage boundaries, so the last stage is unbounded: a
-600 s budget whose Validate stage runs 3600 s and passes is reported `completed`. (An earlier
-stage that overruns is stopped only once it finishes: see `overrun_stopped_late`.) -/
-@[dr_refutes "DR-009.c3" "DR-009.c4" "CODE.time-budget-in-stage" 4]
-theorem over_budget_completes :
+/-- DR-009: "the runner does not present a task as completed/successful when either bound is
+hit". Fixed by nitheesh-me/autose#4 (part 1): the budget is checked as soon as a stage returns,
+so from any state within budget, a run that ends `completed` ends within budget, whatever the
+stages took. -/
+@[dr_claim "DR-009.c4"]
+theorem completed_within_budget (st : List Stage) (b : Bounds) (hl : b.lateOnly = false) :
+    ∀ (os : List Obs) (s : St), overBudget b s.elapsed = false →
+      (run st b os s).1 = .completed → overBudget b (run st b os s).2.elapsed = false := by
+  intro os
+  induction os with
+  | nil => intro s _ h; simp [run] at h
+  | cons o os ih =>
+    intro s hs
+    simp only [run]
+    split
+    · intro _; exact hs
+    split; · simp
+    split; · simp
+    split; · simp
+    split; · simp
+    next h4 =>
+    have hn : overBudget b (s.elapsed + o.duration) = false := by simpa [hl] using h4
+    split
+    · split
+      · intro _; exact hn
+      split; · simp
+      intro h; exact ih _ hn h
+    · intro h; exact ih _ hn h
+
+/-- The #4 witness, now: a 600 s budget whose Validate runs 3600 s and passes ends
+`time_budget_exhausted` when Validate returns, not `completed`. -/
+theorem over_budget_last_stage_exhausted :
     let r := run craft { budget := some 600 }
+      [{ duration := 10 }, { duration := 10 },
+       { duration := 3600, judged := ⟨true, .execute, false⟩ }] {}
+    r.1 = .timeBudgetExhausted ∧ r.2.elapsed = 3620 := by decide +kernel
+
+/-- Before the fix, this witness refuted DR-009.c4 (#4), on the code as it was (`lateOnly`): the
+budget was checked only at stage boundaries, so the same run was reported `completed`. -/
+theorem over_budget_completes :
+    let r := run craft { budget := some 600, lateOnly := true }
       [{ duration := 10 }, { duration := 10 },
        { duration := 3600, judged := ⟨true, .execute, false⟩ }] {}
     r.1 = .completed ∧ r.2.elapsed = 3620 := by decide +kernel
 
-/-- An Execute stage that overruns is not interrupted: the budget is noticed at the next
-boundary, after the whole stage has run. -/
+/-- DR-009: the time budget bounds a run "in absolute terms" (c3), and "an iteration cap alone
+cannot stop a single stage from running for an hour on slow hardware" (CODE). Still refuted
+(#4, part 2): the budget is not checked inside a stage, so a stage that overruns runs to its
+end. A 600 s budget and an Execute of 3600 s stop the run only when Execute returns, at 3610 s. -/
+@[dr_refutes "DR-009.c3" "CODE.time-budget-in-stage" 4]
 theorem overrun_stopped_late :
     let r := run craft { budget := some 600 } [{ duration := 10 }, { duration := 3600 }, {}] {}
-    r.1 = .timeBudgetExhausted ∧ r.2.elapsed = 3610 := by decide +kernel
+    r.1 = .timeBudgetExhausted ∧ r.2.elapsed = 3610 ∧ r.2.route = [.plan, .execute] := by
+  decide +kernel
 
 /-- DR-030: a run the person stopped is `cancelled`, never `completed`. Whatever the stages did
 and whenever the stop was asked for, including during a call that does not look at the cancel
@@ -166,6 +212,7 @@ theorem stopped_run_never_completes (st : List Stage) (b : Bounds) (os : List Ob
     simp only [run]
     split
     · split <;> simp_all
+    split; · simp
     split; · simp
     split; · simp
     split; · simp
@@ -225,7 +272,8 @@ that pass gave (#7). -/
 def recheck (v : Verdict) : Verdict :=
   { v with target := .validate, feedback := .recheck v.unmet v.reason }
 
-/-- DR-068.c2: under the cap and the time budget, with no stop asked for, a failing pass sends
+/-- DR-068.c2: under the cap and the time budget (before and after the pass, #4), with no stop
+asked for, a failing pass sends
 work back (the run goes on), and a pass that
 checked nothing is run again once: it goes to Validate unless the pass before it was already such
 a re-run, and then to the stage its verdict names. -/
@@ -233,6 +281,7 @@ a re-run, and then to the stage its verdict names. -/
 theorem failing_pass_sent_back (st : List Stage) (b : Bounds) (o : Obs) (os : List Obs) (s : St)
     (hi : s.index < st.length) (hv : st[s.index]! = .validate)
     (hb : overBudget b s.elapsed = false) (hc : s.cancel = false)
+    (hb' : overBudget b (s.elapsed + o.duration) = false)
     (hs : o.stopRequested = false) (hp : o.judged.passed = false)
     (hcap : capReached b (s.loopbacks + 1) = false) :
     run st b (o :: os) s =
@@ -243,8 +292,8 @@ theorem failing_pass_sent_back (st : List Stage) (b : Bounds) (o : Obs) (os : Li
                    (if o.judged.uncheckedOnly && !s.rechecked then .validate else o.judged.target),
                  rechecked := o.judged.uncheckedOnly && !s.rechecked } := by
   have hi' : ¬ st.length ≤ s.index := Nat.not_le.mpr hi
-  simp only [run, hi', hb, hc, hs, hv, hp, hcap, ↓reduceIte, Bool.false_or, Bool.false_and,
-    Bool.false_eq_true, beq_self_eq_true]
+  simp only [run, hi', hb, hb', hc, hs, hv, hp, hcap, ↓reduceIte, Bool.false_or, Bool.false_and,
+    Bool.and_false, Bool.false_eq_true, beq_self_eq_true]
   cases o.judged.uncheckedOnly <;> cases s.rechecked <;> simp
 
 /-- DR-068.c5: whether a pass checked nothing depends on the ledger alone: at least one
