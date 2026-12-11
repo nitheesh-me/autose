@@ -37,8 +37,9 @@ def findWrites : List String :=
 /-- `_OPTIONS_THAT_WRITE`. -/
 def optionsThatWrite : String → List String
   | "git" => ["--output", "--ext-diff", "--open-files-in-pager", "--exec", "--show-signature",
-              "--format", "--pretty", "--oneline", "--help"]
-  | "tree" => ["--output", "--fromfile"]
+              "--format", "--pretty", "--oneline", "--help", "--remerge-diff", "--diff-merges",
+              "--dd", "--file", "--exclude-from"]
+  | "tree" => ["--output", "--fromfile", "--gitfile"]
   | "file" => ["--compile", "--uncompress", "--preserve-date", "--files-from"]
   | "grep" => ["--file", "--exclude-from"]
   | "wc" => ["--files0-from"]
@@ -48,7 +49,7 @@ def optionsThatWrite : String → List String
 def shortThatWrite : String → List Char
   | "tree" => ['o', 'R']
   | "file" => ['C', 'z', 'Z', 'p', 'f']
-  | "git" => ['O']
+  | "git" => ['O', 'f', 'X']
   | "grep" => ['f']
   | _ => []
 
@@ -520,9 +521,10 @@ theorem only_the_list_runs :
         segmentRefusal seg = none) ∧
     (∀ stage why, ∃ pre, message stage why = pre ++ whereText stage) ∧
     has (whereText "Plan") "put the change in the plan" = true ∧
+    has (whereText "Design") "Your design note is your reply" = true ∧
     refusal "ls | grep x || wc -l a && pwd ; cat a".toList = none := by
-  refine ⟨rfl, rfl, fun cmd h => (runs_only_allowed true cmd h).2, fun stage why => ⟨_, rfl⟩, by decide +kernel,
-    by decide +kernel⟩
+  refine ⟨rfl, rfl, fun cmd h => (runs_only_allowed true cmd h).2, fun stage why => ⟨_, rfl⟩,
+    by decide +kernel, by decide +kernel, by decide +kernel⟩
 
 /-- DR-085 (amended, #59): the options the amendment lists are refused by name, written out or
 abbreviated: the tables hold every one of them, and a simple command with any of them is
@@ -536,9 +538,10 @@ theorem writing_options_refused :
     ["--output"].all (· ∈ optionsThatWrite "tree") = true ∧ shortThatWrite "tree" = ['o', 'R'] ∧
     ["--compile", "--uncompress", "--preserve-date"].all (· ∈ optionsThatWrite "file") = true ∧
     ['C', 'z', 'Z', 'p'].all (· ∈ shortThatWrite "file") = true ∧
-    optionsThatWrite "git" = ["--output", "--ext-diff", "--open-files-in-pager", "--exec",
-      "--show-signature", "--format", "--pretty", "--oneline", "--help"] ∧
-    shortThatWrite "git" = ['O'] ∧
+    ["--output", "--ext-diff", "--open-files-in-pager", "--exec", "--show-signature", "--format",
+      "--pretty", "--oneline", "--help", "--remerge-diff", "--diff-merges",
+      "--dd"].all (· ∈ optionsThatWrite "git") = true ∧
+    'O' ∈ shortThatWrite "git" ∧
     (∀ args, ∀ a ∈ args, a ∈ findWrites → segmentRefusal ("find" :: args) ≠ none) ∧
     (∀ name args, ∀ a ∈ args, name ≠ "python" → name ≠ "python3" → argWrites name a = true →
       segmentRefusal (name :: args) ≠ none) ∧
@@ -547,7 +550,8 @@ theorem writing_options_refused :
     argWrites "git" "--outp=x" = true ∧ argWrites "git" "-Ovim" = true ∧
     argWrites "git" "--he" = true ∧ argWrites "git" "--pret=short" = true ∧
     argWrites "git" "x%y" = true := by
-  refine ⟨by decide, by decide, rfl, by decide, by decide, rfl, rfl, fun args a ha hw h => ?_,
+  refine ⟨by decide, by decide, rfl, by decide, by decide, by decide, by decide,
+    fun args a ha hw h => ?_,
     fun name args a ha h1 h2 hw h => ?_, by decide +kernel, by decide +kernel, by decide +kernel,
     by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel,
     by decide +kernel⟩
@@ -556,15 +560,23 @@ theorem writing_options_refused :
     rw [hw] at this; cases this
 
 /-- DR-085 (amended, #59): options that read a list of names or patterns from another file are
-refused: `grep -f`/`--file`/`--exclude-from`, `file -f`/`--files-from`, `wc --files0-from`,
-`find -files0-from` and `tree --fromfile`, abbreviations and bundles included. -/
+refused: `grep -f`/`--file`/`--exclude-from`, `git grep -f`/`--file`, `git ls-files -X`/
+`--exclude-from`, `file -f`/`--files-from`, `wc --files0-from`, `find -files0-from` and
+`tree --fromfile`/`--gitfile`, abbreviations and bundles included. -/
 @[dr_claim "DR-085.c38"]
 theorem list_files_refused :
     "-files0-from" ∈ findWrites ∧
     ["--file", "--exclude-from"].all (· ∈ optionsThatWrite "grep") = true ∧
     'f' ∈ shortThatWrite "grep" ∧
     "--files-from" ∈ optionsThatWrite "file" ∧ 'f' ∈ shortThatWrite "file" ∧
-    "--files0-from" ∈ optionsThatWrite "wc" ∧ "--fromfile" ∈ optionsThatWrite "tree" ∧
+    "--files0-from" ∈ optionsThatWrite "wc" ∧
+    ["--fromfile", "--gitfile"].all (· ∈ optionsThatWrite "tree") = true ∧
+    ["--file", "--exclude-from"].all (· ∈ optionsThatWrite "git") = true ∧
+    ['f', 'X'].all (· ∈ shortThatWrite "git") = true ∧
+    refusal "git grep -f pats".toList = some "git -f" ∧
+    refusal "git ls-files -X pats".toList = some "git -X" ∧
+    refusal "git ls-files --exclude-from=pats".toList = some "git --exclude-from=pats" ∧
+    refusal "tree --gitfile=pats".toList = some "tree --gitfile=pats" ∧
     refusal "grep -f pats a.py".toList = some "grep -f" ∧
     refusal "grep -rnf pats .".toList = some "grep -rnf" ∧
     refusal "grep --file=pats a.py".toList = some "grep --file=pats" ∧
@@ -580,12 +592,19 @@ rules in `unquoted` are POSIX sh's; on Windows the gate runs nothing (`windows_r
 @[dr_claim "DR-085.c35"]
 theorem shell_specials_refused :
     (∀ cmd segs, segments cmd = .ok segs → ∀ c ∈ unquoted .out cmd, c ∉ refusedChars) ∧
+    (∀ s c, s.mode = .afterAmp → c ≠ '&' → step s c = .error "running in the background (&)") ∧
+    (∀ s, s.mode = .normal → (normalStep s '&').toOption.map (·.mode) = some .afterAmp) ∧
+    (∀ cmd s, cmd.foldlM step {} = .ok s → s.mode = .afterAmp →
+      segments cmd = .error "running in the background (&)") ∧
     refusal "ls &".toList = some "running in the background (&)" ∧
     refusal "grep '>' a".toList = none ∧
     refusal "ls > a".toList = some "a redirection" ∧
     refusal "cat $(ls)".toList = some "a substitution" := by
-  exact ⟨segments_unquoted_clean, by decide +kernel, by decide +kernel, by decide +kernel,
-    by decide +kernel⟩
+  refine ⟨segments_unquoted_clean, fun s c hm hc => ?_, fun s hm => ?_, fun cmd s hf hm => ?_,
+    by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel⟩
+  · simp [step, hm, hc]
+  · simp [normalStep, Except.toOption]
+  · unfold segments; rw [hf]; simp only [bind, Except.bind, hm]; rfl
 
 /-- DR-085 (amended, #59): `git status` and `git diff` are not on the list; the git tools run
 git with `GIT_OPTIONAL_LOCKS=0`; Python runs only for its version. -/

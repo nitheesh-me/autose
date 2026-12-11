@@ -293,7 +293,7 @@ None. Every unmodelled claim in these DRs is now proved or refuted.
     end at 600 s and AutoSE's own "timed out" wins the race.
   - c24 (Plan/Design): DR-085 refuses commands that plainly write, and a script that writes from
     inside Python is not caught, as DR-085 says. Since #59 that gap is closed in Plan and Design
-    by the read-only allowlist (DR-085.c33-c36), and DR-008.c3/c4 are proved.
+    by the read-only allowlist (DR-085.c33-c38), and DR-008.c3/c4 are proved.
 
 - DR-007.c4 is proved as amended by DR-066 (DR-007's own header says so): a no-op entry is
   skipped, a batch of only no-ops is rejected; empty, missing, ambiguous and overlapping entries

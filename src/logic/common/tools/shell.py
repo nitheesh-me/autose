@@ -301,8 +301,9 @@ _FIND_WRITES = frozenset(
 #: reading check can't see.
 _OPTIONS_THAT_WRITE = {
     "git": ("--output", "--ext-diff", "--open-files-in-pager", "--exec", "--show-signature",
-            "--format", "--pretty", "--oneline", "--help"),
-    "tree": ("--output", "--fromfile"),
+            "--format", "--pretty", "--oneline", "--help", "--remerge-diff", "--diff-merges",
+            "--dd", "--file", "--exclude-from"),
+    "tree": ("--output", "--fromfile", "--gitfile"),
     "file": ("--compile", "--uncompress", "--preserve-date", "--files-from"),
     "grep": ("--file", "--exclude-from"),
     "wc": ("--files0-from",),
@@ -310,8 +311,9 @@ _OPTIONS_THAT_WRITE = {
 #: Short options, by letter, that do the same: `tree -o FILE` and `-R` write
 #: files, `file -C` writes a compiled magic file, `file -z`/`-Z` may run a
 #: decompressor, `file -p` sets access times back (a write), `git grep -O`
-#: runs a pager; `grep -f` and `file -f` read their list from another file.
-_SHORT_OPTIONS_THAT_WRITE = {"tree": "oR", "file": "CzZpf", "git": "O", "grep": "f"}
+#: runs a pager; `grep -f`, `file -f`, `git grep -f` and `git ls-files -X`
+#: read their list from another file.
+_SHORT_OPTIONS_THAT_WRITE = {"tree": "oR", "file": "CzZpf", "git": "OfX", "grep": "f"}
 #: Characters the shell gives a meaning outside quotes, other than the
 #: separators handled below: redirection, substitution, globbing, subshells.
 _UNQUOTED_REFUSED = {

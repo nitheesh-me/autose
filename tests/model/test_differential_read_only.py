@@ -55,8 +55,9 @@ def test_read_only_tables(model):
     assert set(facts["programs"]) == shell.READ_ONLY_PROGRAMS
     assert set(facts["git"]) == shell.READ_ONLY_GIT
     assert set(facts["find_writes"]) == shell._FIND_WRITES
-    assert {p: tuple(o) for p, o in facts["options"]} == shell._OPTIONS_THAT_WRITE
-    assert dict(facts["short"]) == shell._SHORT_OPTIONS_THAT_WRITE
+    # Every program on the list: an entry Lean has and Python lacks (or the reverse) fails.
+    assert {p: tuple(o) for p, o in facts["options"] if o} == shell._OPTIONS_THAT_WRITE
+    assert {p: s for p, s in facts["short"] if s} == shell._SHORT_OPTIONS_THAT_WRITE
     assert dict(facts["refused_chars"]) == shell._UNQUOTED_REFUSED
 
 
