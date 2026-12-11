@@ -285,6 +285,29 @@ def eval (j : Json) : Except String Json := do
   | "slips_tool_typed" => Tools.SlipsJson.evalFn "slips_tool_typed" j
   | "slips_runs_in" => Tools.SlipsJson.evalFn "slips_runs_in" j
   | "slips_changes_files" => Tools.SlipsJson.evalFn "slips_changes_files" j
+  | "readonly_refusal" =>
+    return toJson (Tools.ReadOnly.refusal (← getStr j "command").toList)
+  | "readonly_segments" =>
+    return match Tools.ReadOnly.segments (← getStr j "command").toList with
+      | .ok segs => Json.mkObj [("segments", toJson segs)]
+      | .error why => Json.mkObj [("refused", toJson why)]
+  | "readonly_message" =>
+    return toJson (Tools.ReadOnly.message (← getStr j "stage") (← getStr j "why"))
+  | "readonly_not_posix" =>
+    return toJson (Tools.ReadOnly.notPosixMessage (← getStr j "stage") (← getStr j "after"))
+  | "readonly_runs" =>
+    return toJson (Tools.ReadOnly.runs (← j.getObjValAs? Bool "posix") (← getStr j "command").toList)
+  | "readonly_facts" =>
+    return Json.mkObj [
+      ("programs", toJson Tools.ReadOnly.programs),
+      ("git", toJson Tools.ReadOnly.gitSubcommands),
+      ("find_writes", toJson Tools.ReadOnly.findWrites),
+      ("options", toJson (Tools.ReadOnly.programs.map fun p =>
+        (p, Tools.ReadOnly.optionsThatWrite p))),
+      ("short", toJson (Tools.ReadOnly.programs.map fun p =>
+        (p, String.ofList (Tools.ReadOnly.shortThatWrite p)))),
+      ("refused_chars", toJson (Tools.ReadOnly.refusedChars.map fun c =>
+        (String.singleton c, (Tools.ReadOnly.unquotedRefused c).getD "")))]
   | "slips_reading_refusal" => Tools.SlipsJson.evalFn "slips_reading_refusal" j
   | "slips_warns" => Tools.SlipsJson.evalFn "slips_warns" j
   | "slips_write_checked" => Tools.SlipsJson.evalFn "slips_write_checked" j

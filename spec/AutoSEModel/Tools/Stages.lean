@@ -107,20 +107,20 @@ theorem permissions_in_handlers :
   intro s _ t ht
   simp [executes, stageRegistry, ht]
 
-/-- DR-008 confines a design stage's writes to the decision-records directory. Its registry
-holds `run_command`, whose handler runs any shell text that names no path outside the
-workspace, so (once approved) it can write any file in the workspace. -/
-@[dr_refutes "DR-008.c3" 59]
-theorem design_stage_can_write_anywhere :
+/-- Before #59: DR-008 confines a design stage's writes to the decision-records directory, but its
+registry held `run_command`, whose handler ran any shell text that named no path outside the
+workspace, so (once approved) it could write any file in the workspace. Kept as the record of the
+finding: the registry still holds `run_command`; since #59 the stage's gate runs only read-only
+commands (`AutoSE.Tools.ReadOnly.design_stage_writes_nothing`). -/
+theorem design_stage_can_write_anywhere_before :
     "run_command" ∈ (stage "design").tools ∧ "run_command" ∈ writesWorkspace ∧
       canWrite (stage "design") = false := by decide
 
-/-- DR-008 makes a planning stage read-only. Its registry holds `run_command` (and
-`stop_process`), so it can change the workspace. Since DR-085 Plan's and Design's `run_command`
-refuses commands that plainly write (`AutoSE.Tools.Slips.changesFiles`), but, as DR-085 says, a
-script that writes from inside Python is not caught (`AutoSE.Tools.Slips.script_gap_as_documented`). -/
-@[dr_refutes "DR-008.c4" 59]
-theorem plan_stage_not_read_only :
+/-- Before #59: DR-008 makes a planning stage read-only, but its registry held `run_command`
+(and `stop_process`), and DR-085's refusal list let a script that writes from inside Python
+through (`AutoSE.Tools.Slips.script_gap_as_documented`). Kept as the record of the finding;
+see `AutoSE.Tools.ReadOnly.planning_stage_read_only`. -/
+theorem plan_stage_not_read_only_before :
     "run_command" ∈ (stage "plan").tools ∧ "run_command" ∈ writesWorkspace := by decide
 
 /-- DR-008: the implementation stage has both writers, and each refuses a path that escapes the

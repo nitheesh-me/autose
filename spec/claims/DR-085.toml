@@ -258,3 +258,52 @@ kind = "ux"
 scope = "out-of-scope"
 reason = "History of a measurement; not a property of the code."
 python = []
+
+[[claim]]
+id = "DR-085.c33"
+quote = "`run_command` there runs only `ls`, `cat`, `head`, `tail`, `wc`, `grep`, `find`, `pwd`, `tree`, `file`, `stat`, `git log`, `git show`, `git ls-files`, `git grep` and `python --version`, joined with `|`, `||`, `&&` or `;`; anything else is refused with a message that says what to do instead: put the change in the plan (Plan), or write the design note as the reply (Design)."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.tools.shell.read_only_refusal", "logic.common.tools.shell._segment_refusal", "logic.workflows.stages._reading_shell"]
+
+[[claim]]
+id = "DR-085.c34"
+quote = "These options, each of which makes one of these programs write or run another program, are refused, written out or abbreviated: `find -exec`, `-execdir`, `-ok`, `-okdir`, `-delete`, `-fprint`, `-fprint0`, `-fprintf` and `-fls`; `tree -o` and `-R`; `file -C`, `-z`, `-Z` and `-p`; and `git --output`, `--ext-diff`, `--open-files-in-pager`, `--exec`, `-O`, `--show-signature`, `--help` and `--remerge-diff`. Git's format options (`--format`, `--pretty`, `--oneline`) and any `%` in a git argument are refused too"
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.tools.shell._segment_refusal"]
+
+[[claim]]
+id = "DR-085.c35"
+quote = "With a POSIX shell, so is anything the shell would redirect, substitute or expand outside quotes: `>`, `<`, `$`, backquotes, wildcards, braces, parentheses, a backslash, `~`, `#`, `!`, a lone `&` and a line break."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.tools.shell._read_only_segments"]
+
+[[claim]]
+id = "DR-085.c36"
+quote = "`git status` and `git diff` are not on the list, because they may rewrite `.git/index`; the `git_status` and `git_diff` tools run them without that. Python runs only as `python --version`"
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.tools.shell._segment_refusal", "logic.common.repository.run_git"]
+
+[[claim]]
+id = "DR-085.c37"
+quote = "On Windows, where `run_command` runs under cmd.exe, Plan and Design run no command at all: cmd.exe quotes differently, so the reading check only runs on POSIX shells."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.workflows.stages._reading_shell", "logic.workflows.stages._posix_shell"]
+
+[[claim]]
+id = "DR-085.c38"
+quote = "Options that read a list of names or patterns from another file are refused as well, because the reading check can't see that file: `grep -f`, `--file` and `--exclude-from`, `git grep -f` and `--file`, `git ls-files -X` and `--exclude-from`, `file -f` and `--files-from`, `wc --files0-from`, `find -files0-from`, and `tree --fromfile` and `--gitfile`."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.tools.shell._segment_refusal"]
+
