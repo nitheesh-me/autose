@@ -466,7 +466,12 @@
       "python": [
         "tui.activity.ActivityIndicator._print_above",
         "tui.activity.ActivityIndicator.note",
-        "tui.activity.ActivityIndicator._on_tool_completed"
+        "tui.activity.ActivityIndicator._on_tool_completed",
+        "tui.activity.ActivityIndicator.end_row",
+        "tui.activity.ActivityIndicator.close_row",
+        "tui.activity.ActivityIndicator._on_approval_requested",
+        "tui.app.App._render_answer",
+        "tui.app.App._turn"
       ],
       "proved_by": [],
       "refuted_by": [],
@@ -1918,7 +1923,10 @@
       "quote": "An Adapter iterating an agent or session stream therefore receives the answer and only the answer, while still being able to render thinking distinctly — dimmed, collapsed, or not at all.",
       "python": [
         "tui.activity.ActivityIndicator._on_stage_output_delta",
-        "tui.activity.ActivityIndicator._on_tool_completed"
+        "tui.activity.ActivityIndicator._on_tool_completed",
+        "tui.activity.ActivityIndicator._on_stage_started",
+        "tui.activity.ActivityIndicator._on_stage_finished",
+        "tui.activity.ActivityIndicator._append_thought"
       ],
       "proved_by": [],
       "refuted_by": [],
