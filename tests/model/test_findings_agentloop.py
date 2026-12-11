@@ -178,9 +178,8 @@ def test_session_memory_records_the_answer_shown():
     assert answer.startswith("EXEC SUMMARY") and "THE PLAN" not in answer
 
 
-@finding(9)
 def test_session_memory_has_a_hard_cap():
-    """DR-004.c3 — `AutoSE.AgentLoop.session_memory_unbounded`."""
+    """DR-004.c3, fixed by nitheesh-me/autose#26 (decided in #147) — `AutoSE.AgentLoop.session_memory_bounded`."""
     session = SessionMemory()
     try:
         session.record("p", "x" * 5_000_000)
