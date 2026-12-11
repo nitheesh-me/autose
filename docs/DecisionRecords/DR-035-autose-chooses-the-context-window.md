@@ -98,6 +98,8 @@ start-up window, for the same reason.
 
 **Amended (2026-12-12, #60):** DR-059 added a second place that sets the window, `Session.match_loaded_window`. The sentence above now names both; before, it said `adopt_context_window()` was the one place (Discussion #140).
 
+**Amended (2026-12-12, #17 pair 13):** What this record refines in DR-006 and DR-015: inference on `ollama` and `ollama-cloud` goes through Ollama's native `/api/chat` (`OllamaChatModel`), not the OpenAI-compatible API those records describe, and the default `ollama` provider runs at a window AutoSE chooses. The other providers are unchanged.
+
 ## Consequences
 
 ### Positive

@@ -33,6 +33,8 @@ Each tier maps to a distinct workflow shape, not just a model/budget swap:
 
 **Amended (2026-12-12, #60):** DR-030 made every bound opt-in, so Validate's loopbacks are bounded only when `max_validation_iterations` or `time_budget_seconds` is set, and DR-083 took Validate out of craft and forge. The `forge` line above now says so; before, it said the loopbacks were bounded by an attempt cap and a time budget (Discussion #140).
 
+**Amended (2026-12-12, #17 pair 1):** The ratchet applies to the classifier and to a restored session. A tier the person chooses (`--tier`, the picker) is used as chosen, lower too (DR-049), so "never down, for the lifetime of the session" holds for classification, not for a person's choice.
+
 ## Consequences
 
 ### Positive
