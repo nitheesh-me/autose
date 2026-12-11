@@ -4,8 +4,8 @@
     "in_scope": 567,
     "by_status": {
       "out-of-scope": 110,
-      "proved": 495,
-      "refuted": 49,
+      "proved": 499,
+      "refuted": 45,
       "unmodelled": 23
     },
     "settled_pct": 95.9,
@@ -76,10 +76,10 @@
       "tui.headless",
       "tui.interrupt"
     ],
-    "functions_in_modelled_modules": 625,
-    "functions_mirrored": 252,
-    "mirrors_diff_tested": 289,
-    "mirrors_total": 477,
+    "functions_in_modelled_modules": 627,
+    "functions_mirrored": 254,
+    "mirrors_diff_tested": 291,
+    "mirrors_total": 479,
     "lean_theorems": 539,
     "sorry_free": true
   },
@@ -226,8 +226,8 @@
     },
     "DR-036": {
       "out-of-scope": 1,
-      "refuted": 3,
-      "proved": 12,
+      "proved": 14,
+      "refuted": 1,
       "unmodelled": 1
     },
     "DR-037": {
@@ -308,9 +308,8 @@
       "unmodelled": 1
     },
     "DR-058": {
-      "proved": 12,
-      "unmodelled": 1,
-      "refuted": 2
+      "proved": 14,
+      "unmodelled": 1
     },
     "DR-059": {
       "proved": 7,
@@ -4785,19 +4784,16 @@
       "id": "DR-036.c2",
       "dr": "DR-036",
       "kind": "safety",
-      "status": "refuted",
+      "status": "proved",
       "quote": "A key must be non-empty, at most 4,096 characters, and contain no whitespace or control character",
       "python": [
         "logic.credentials.validate_api_key",
         "logic.credentials.CredentialStore.save"
       ],
-      "proved_by": [],
-      "refuted_by": [
-        {
-          "decl": "AutoSE.Providers.Credentials.nonascii_space_key_accepted",
-          "issue": 46
-        }
+      "proved_by": [
+        "AutoSE.Providers.Credentials.validated_key_is_well_formed"
       ],
+      "refuted_by": [],
       "reason": ""
     },
     {
@@ -4838,20 +4834,17 @@
       "id": "DR-036.c5",
       "dr": "DR-036",
       "kind": "architecture",
-      "status": "refuted",
+      "status": "proved",
       "quote": "Where a provider's key comes from, in order: `AUTOSE_API_KEY` (for the configured provider, at start-up, as before); the credentials file; the provider's own conventional variable, declared as `Provider.api_key_env` (`OLLAMA_API_KEY` for Ollama Cloud); a legacy `inference.api_key`.",
       "python": [
         "logic.credentials.CredentialStore.resolve",
         "logic.config._with_stored_key",
         "logic.config._apply_environment"
       ],
-      "proved_by": [],
-      "refuted_by": [
-        {
-          "decl": "AutoSE.Providers.Credentials.empty_autose_key_hides_stored",
-          "issue": 47
-        }
+      "proved_by": [
+        "AutoSE.Providers.Credentials.startup_key_follows_dr_order"
       ],
+      "refuted_by": [],
       "reason": ""
     },
     {
@@ -7674,19 +7667,17 @@
       "id": "DR-058.c11",
       "dr": "DR-058",
       "kind": "safety",
-      "status": "refuted",
+      "status": "proved",
       "quote": "A session on a provider that needs a key, whose key was removed, refuses its next turn with the same \"needs an API key\" message a switch gives, rather than sending a request that fails with a 401.",
       "python": [
         "logic.session.Session.stream",
-        "logic.session._missing_key_warning"
+        "logic.session._missing_key_warning",
+        "logic.connections.missing_key_message"
       ],
-      "proved_by": [],
-      "refuted_by": [
-        {
-          "decl": "AutoSE.Providers.Session.turn_message_differs_from_switch",
-          "issue": 48
-        }
+      "proved_by": [
+        "AutoSE.Providers.Session.turn_refusal_is_switch_refusal"
       ],
+      "refuted_by": [],
       "reason": ""
     },
     {
@@ -7724,19 +7715,17 @@
       "id": "DR-058.c14",
       "dr": "DR-058",
       "kind": "safety",
-      "status": "refuted",
+      "status": "proved",
       "quote": "when the key was removed, to a key that came from elsewhere (`AUTOSE_API_KEY`, a legacy `inference.api_key`), else to none.",
       "python": [
         "logic.credentials.ProviderKey.check",
-        "logic.credentials.ProviderKey"
+        "logic.credentials.ProviderKey",
+        "logic.config.key_from_elsewhere"
       ],
-      "proved_by": [],
-      "refuted_by": [
-        {
-          "decl": "AutoSE.Providers.Session.removal_loses_env_key",
-          "issue": 49
-        }
+      "proved_by": [
+        "AutoSE.Providers.Session.removed_key_falls_back_to_elsewhere"
       ],
+      "refuted_by": [],
       "reason": ""
     },
     {
@@ -13007,12 +12996,20 @@
       "lean": []
     },
     {
+      "python": "logic.config.key_from_elsewhere",
+      "status": "mirrored+diff-tested",
+      "lean": [
+        "AutoSE.Providers.Session.keyFromElsewhere"
+      ]
+    },
+    {
       "python": "logic.config.load_config",
       "status": "mirrored+diff-tested",
       "lean": [
         "AutoSE.Approval.Config.autoApprove",
         "AutoSE.Providers.Config.loadInference",
-        "AutoSE.Providers.Credentials.startupAddress"
+        "AutoSE.Providers.Credentials.startupAddress",
+        "AutoSE.Providers.Session.startupElsewhere"
       ]
     },
     {
@@ -13037,6 +13034,13 @@
       "status": "mirrored+diff-tested",
       "lean": [
         "AutoSE.Providers.Connections.connection"
+      ]
+    },
+    {
+      "python": "logic.connections.missing_key_message",
+      "status": "mirrored+diff-tested",
+      "lean": [
+        "AutoSE.Providers.Session.needsKey"
       ]
     },
     {
