@@ -152,7 +152,7 @@ id = "DR-030.c19"
 quote = "**Dashboard:** two Stop controls, both posting to `/api/interrupt` — one on the live card's head strip, beside the elapsed clock, because that is what the user is looking at when they decide they have seen enough; and one in the composer, standing *in the send button's place* while a turn runs"
 kind = "liveness"
 scope = "out-of-scope"
-reason = "Browser-side state in gui/static/app.js (`stopRequested`, `requestStop`, `renderCardStop`); tested in node by tests/model/test_findings_dashboard.py (Dashboard-13)."
+reason = "Browser-side state in gui/static/app.js (`stopsRequested`, `stopPending`, `requestStop`, `renderCardStop`); tested in node by tests/model/test_findings_dashboard.py (Dashboard-13, fixed by #131)."
 python = []
 
 [[claim]]
