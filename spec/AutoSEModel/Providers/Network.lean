@@ -125,6 +125,7 @@ inductive Attempt
 /-- How a call ends. -/
 inductive Err
   | overflow      -- `ProviderContextLengthError`
+  | perMinute     -- `ProviderRateLimitError`: a 413 marked `rate_limit_exceeded` (#43)
   | inference     -- any other `InferenceError`
   | unreachable   -- `InferenceTimeoutError("could not reach the inference backend …")`
   | crash         -- an exception that is not AutoSE's own: a traceback
@@ -148,6 +149,7 @@ def classifyOnce (reached : Bool) : Failure → Once
   | .http code hints =>
     if code ∈ transientCodes then .transient .inference
     else if classifyOpenAI code hints = .contextOverflow then .fail .overflow
+    else if classifyOpenAI code hints = .perMinuteLimit then .fail .perMinute
     else .fail .inference
   | .os e w => if isTransient reached e w then .transient .unreachable else .fail .unreachable
   | .protocol d m => if protocolTransient d m then .transient .unreachable else .fail .unreachable
@@ -203,6 +205,7 @@ def streamFail (reached : Bool) (f : Failure) (o : Nat → Attempt) : Option Err
   match f with
   | .http code hints =>
     if code ∉ transientCodes ∧ classifyOpenAI code hints = .contextOverflow then some .overflow
+    else if code ∉ transientCodes ∧ classifyOpenAI code hints = .perMinuteLimit then some .perMinute
     else (post o reached).result
   | .os e w => if isTransient reached e w then (post o reached).result else some .unreachable
   | .protocol _ _ => (post o reached).result   -- any protocol error falls back (#42)
@@ -449,16 +452,18 @@ theorem stream_transient_status_falls_back (r : Bool) (code : Nat) (hints : List
     (postOnce r (.failOpen (.http code hints))).1 = .transient .inference := by
   simp [stream, streamFail, postOnce, classifyOnce, h]
 
-/-- A refusal whose body names the context is a `ProviderContextLengthError`, streamed or not. -/
+/-- A refusal whose body names the context is a `ProviderContextLengthError`, streamed or not,
+unless it is a 413 marked as a rate limit (#43, `rate_limit_never_overflow`). -/
 @[dr_claim "DR-079.c4"]
 theorem real_overflow_still_typed (r : Bool) (code : Nat) (hints : List String)
     (o : Nat → Attempt) (h : code ∈ contextCodes)
-    (hh : Retry.contains hints ["context", "token", "length", "exceed", "maximum"] = true) :
+    (hh : Retry.contains hints ["context", "token", "length", "exceed", "maximum"] = true)
+    (hr : Retry.perMinute code hints = false) :
     (postOnce r (.failOpen (.http code hints))).1 = .fail .overflow ∧
     stream r (.failOpen (.http code hints)) o = some .overflow := by
   have hc : code ∉ transientCodes := by
     simp [contextCodes] at h; simp [transientCodes]; omega
-  have hk : classifyOpenAI code hints = .contextOverflow := by simp [classifyOpenAI, h, hh]
+  have hk : classifyOpenAI code hints = .contextOverflow := by simp [classifyOpenAI, h, hh, hr]
   simp [postOnce, classifyOnce, stream, streamFail, hc, hk]
 
 /-- Any other status, whatever its body says, ends as a generic `InferenceError`. -/
@@ -475,14 +480,41 @@ theorem other_status_is_generic (r : Bool) (code : Nat) (hints : List String)
   refine ⟨by simp [postOnce, h1], hp, ?_⟩
   simp [stream, streamFail, ht, hk, hp]
 
-/-- DR-079's title: a rate limit is never read as a context overflow. Groq answers a request
-over its tokens-per-minute limit with 413 and "Request too large … on tokens per minute (TPM)":
-a 413 holding "token" is read as a context overflow, streamed or not. -/
-@[dr_refutes "DR-079.c7" 43]
-theorem tpm_rate_limit_read_as_overflow :
-    classifyOpenAI 413 ["token"] = .contextOverflow ∧
-    post (fun _ => .failOpen (.http 413 ["token"])) false = ⟨some .overflow, [], 1, false⟩ ∧
-    stream false (.failOpen (.http 413 ["token"])) (fun _ => .ok) = some .overflow := by
+/-- Groq's 413 body, as its hints: "token", "exceed" (in `rate_limit_exceeded`) and the code. -/
+def groqTpm : List String := ["token", "exceed", "rate_limit_exceeded"]
+
+/-- Before #43: Groq answers a request over its tokens-per-minute limit with 413 and a body whose
+`code` is `rate_limit_exceeded` ("Request too large … on tokens per minute (TPM)"); a 413 holding
+"token" was read as a context overflow, streamed or not. Kept as the record of the finding; no
+longer tagged. -/
+theorem tpm_rate_limit_read_as_overflow_before :
+    Retry.classifyOpenAIBefore 413 groqTpm = .contextOverflow := by decide
+
+/-- DR-079's title: "A Rate Limit Is Never Read as a Context Overflow". A 429 is never a context
+overflow and is retried; a 413 whose body's `code` or `type` is `rate_limit_exceeded` is not one
+either, whatever else its body holds: it ends as `ProviderRateLimitError` (`.perMinute`) after one
+request, streamed or not. Inside an Ollama stream, a rate limit is
+`Retry.in_stream_rate_limit_retried`. -/
+@[dr_claim "DR-079.c7"]
+theorem rate_limit_never_overflow (r : Bool) (hints : List String) (o : Nat → Attempt) :
+    (classifyOpenAI 429 hints ≠ .contextOverflow ∧
+      (postOnce r (.failOpen (.http 429 hints))).1 = .transient .inference) ∧
+    (hints.contains "rate_limit_exceeded" →
+      classifyOpenAI 413 hints ≠ .contextOverflow ∧
+      (postOnce r (.failOpen (.http 413 hints))).1 = .fail .perMinute ∧
+      stream r (.failOpen (.http 413 hints)) o = some .perMinute) := by
+  refine ⟨⟨by simp [classifyOpenAI, contextCodes], by simp [postOnce, classifyOnce, transientCodes]⟩,
+    fun hm => ?_⟩
+  have hk : classifyOpenAI 413 hints = .perMinuteLimit := by
+    have : "rate_limit_exceeded" ∈ hints := by simpa using hm
+    simp [classifyOpenAI, contextCodes, Retry.perMinute, this]
+  refine ⟨by simp [hk], ?_, ?_⟩
+  · simp [postOnce, classifyOnce, transientCodes, hk]
+  · simp [stream, streamFail, transientCodes, hk]
+
+/-- The #43 input on both paths: one request, ended as a per-minute limit. -/
+example : post (fun _ => .failOpen (.http 413 groqTpm)) false = ⟨some .perMinute, [], 1, false⟩ ∧
+    stream false (.failOpen (.http 413 groqTpm)) (fun _ => .ok) = some .perMinute := by
   decide +kernel
 
 /-! ## DR-082: broken pipes, a changed network, nothing escapes -/
@@ -598,7 +630,9 @@ theorem classifyOnce_no_crash (r : Bool) (f : Failure) :
     simp only [classifyOnce]
     by_cases h1 : code ∈ transientCodes <;> simp only [h1, ite_true, ite_false]
     · simp
-    · by_cases h2 : classifyOpenAI code hints = .contextOverflow <;> simp [h2]
+    · by_cases h2 : classifyOpenAI code hints = .contextOverflow
+      · simp [h2]
+      · by_cases h3 : classifyOpenAI code hints = .perMinuteLimit <;> simp [h2, h3]
   | os e w => simp only [classifyOnce]; cases isTransient r e w <;> simp
   | protocol d m => simp only [classifyOnce]; cases protocolTransient d m <;> simp
   | badJson => simp [classifyOnce]
@@ -644,7 +678,10 @@ theorem no_network_error_escapes (o : Nat → Attempt) (r : Bool) (first : Attem
     | ok => simp [stream]
     | failOpen f | failRead f =>
       cases f with
-      | http code hints => simp only [stream, streamFail]; split <;> simp [hp]
+      | http code hints =>
+        simp only [stream, streamFail]; split
+        · simp
+        · split <;> simp [hp]
       | os e w => simp only [stream, streamFail]; split <;> simp [hp]
       | protocol d m => simp [stream, streamFail, hp]
       | badJson => simp [stream, streamFail]

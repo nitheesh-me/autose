@@ -2,7 +2,7 @@
 Decision #173 (https://github.com/nitheesh-me/autose/discussions/173, from #43): what should a
 rate limit that does not come as a 429 become?
 
-Two cases reach the context-overflow path today, against DR-079's title (DR-079.c7, "A Rate
+Two cases reached the context-overflow path before #43, against DR-079's title (DR-079.c7, "A Rate
 Limit Is Never Read as a Context Overflow"):
 
 * Groq answers a request over its tokens-per-minute budget with HTTP 413 and a body holding
@@ -17,7 +17,10 @@ A body is the list of substrings it holds, as in `AutoSE.Retry`. The options are
 HTTP classifier `H` (status, body) and an in-stream classifier `S` (body), each giving what the
 run does next.
 
-Writing them down showed that today's code meets none of the three, that B cannot keep DR-079's
+Decided: A (2026-12-12). The PR for #43 implements it; `current_code_meets_A` shows the new
+classifiers meet it, and `before_code_meets_none` keeps what the code did before.
+
+Writing them down showed that the code before #43 met none of the three, that B cannot keep DR-079's
 title as written, and that every option's in-stream half needs a rule that reads more words than
 today's hints: "rate limit exceeded" and Ollama's own overflow text ("context length exceeded")
 share the only hint either holds.
@@ -56,14 +59,20 @@ def streamOverflow : Body := ["context", "exceed"]
 
 def toReading : Classified → Reading
   | .contextOverflow => .overflow
+  | .perMinuteLimit => .perMinute
+  | .rateLimited => .retried
   | _ => .other
 
-/-- `_raise_for_http_error` today (OpenAI-compatible). -/
-def todayHttp : HttpFn := fun code b => toReading (classifyOpenAI code b)
+/-- `_raise_for_http_error` before #43 (OpenAI-compatible). -/
+def beforeHttp : HttpFn := fun code b => toReading (classifyOpenAIBefore code b)
 
-/-- `_raise_for_error_text(text)` inside a stream today: the refusal branch, since `context` is
-true (`classifyOllama` at a refusal status). -/
-def todayStream : StreamFn := fun b => toReading (classifyOllama 400 b)
+/-- `_raise_for_error_text(text)` inside a stream before #43: the refusal branch, with no rate-limit
+rule. -/
+def beforeStream : StreamFn := fun b => toReading (classifyInStreamBefore b)
+
+/-- The classifiers since #43. -/
+def nowHttp : HttpFn := fun code b => toReading (classifyOpenAI code b)
+def nowStream : StreamFn := fun b => toReading (classifyInStream b)
 
 /-- What every option keeps: a real overflow is still one, over HTTP and inside a stream. -/
 def keepsOverflow (H : HttpFn) (S : StreamFn) : Prop :=
@@ -78,7 +87,7 @@ limit is retried like a 429. -/
 def optionA (H : HttpFn) (S : StreamFn) : Prop :=
   H 413 groqTpm = .perMinute ∧ S ollamaRate = .retried ∧ keepsOverflow H S
 
-/-- Option B: the 413 stays an overflow as today, and DR-079's title is narrowed to say so; the
+/-- Option B: the 413 stays an overflow as before #43, and DR-079's title is narrowed to say so; the
 in-stream rate limit is retried. -/
 def optionB (H : HttpFn) (S : StreamFn) : Prop :=
   H 413 groqTpm = .overflow ∧ S ollamaRate = .retried ∧ keepsOverflow H S
@@ -87,19 +96,19 @@ def optionB (H : HttpFn) (S : StreamFn) : Prop :=
 def optionC (H : HttpFn) (S : StreamFn) : Prop :=
   H 413 groqTpm = .retried ∧ S ollamaRate = .retried ∧ keepsOverflow H S
 
-/-- Today's code meets none of the options: the in-stream rate limit is an overflow. -/
-theorem current_code_meets_none :
-    ¬ optionA todayHttp todayStream ∧ ¬ optionB todayHttp todayStream ∧
-      ¬ optionC todayHttp todayStream := by
+/-- The code before #43 met none of the options: the in-stream rate limit was an overflow. -/
+theorem before_code_meets_none :
+    ¬ optionA beforeHttp beforeStream ∧ ¬ optionB beforeHttp beforeStream ∧
+      ¬ optionC beforeHttp beforeStream := by
   refine ⟨fun h => ?_, fun h => ?_, fun h => ?_⟩
   · have := h.1; revert this; decide
   · have := h.2.1; revert this; decide
   · have := h.1; revert this; decide
 
-/-- …it does keep real overflows, and breaks DR-079's title on both inputs. -/
-theorem current_code_keeps_overflow_breaks_title :
-    keepsOverflow todayHttp todayStream ∧
-      todayHttp 413 groqTpm = .overflow ∧ todayStream ollamaRate = .overflow := by
+/-- …it did keep real overflows, and broke DR-079's title on both inputs. -/
+theorem before_code_keeps_overflow_breaks_title :
+    keepsOverflow beforeHttp beforeStream ∧
+      beforeHttp 413 groqTpm = .overflow ∧ beforeStream ollamaRate = .overflow := by
   unfold keepsOverflow; decide
 
 /-- The options are exclusive: they read the 413 three different ways. -/
@@ -135,19 +144,24 @@ theorem in_stream_needs_another_word (H : HttpFn) (S : StreamFn) (hs : exceedOnl
   have : S ollamaRate = S streamOverflow := hs _ _ (by decide)
   rw [hr, hk.2] at this; cases this
 
-/-- …and today's rule reads every body with "exceed" and nothing else as an overflow, which is
-what the in-stream rate limit is. -/
-theorem today_exceed_is_overflow : todayStream ["exceed"] = .overflow ∧
-    todayStream ollamaRate = .overflow := by decide
+/-- …and the rule before #43 read every body with "exceed" and nothing else as an overflow,
+which is what the in-stream rate limit was. -/
+theorem before_exceed_is_overflow : beforeStream ["exceed"] = .overflow ∧
+    beforeStream ollamaRate = .overflow := by decide
+
+/-- The decision taken: the code since #43 meets option A, and so keeps DR-079's title. -/
+theorem current_code_meets_A : optionA nowHttp nowStream ∧ titleHolds nowHttp nowStream := by
+  have h : optionA nowHttp nowStream := by unfold optionA keepsOverflow; decide
+  exact ⟨h, A_keeps_title _ _ h⟩
 
 /-- Each option can be met (so the choice is not forced by the model): a classifier per option
 that reads the body's `rate_limit_exceeded` code over HTTP and the words "rate limit" in a stream,
-and is otherwise today's. -/
+and is otherwise the code before #43. -/
 def proposedHttp (onTpm : Reading) : HttpFn := fun code b =>
-  if code = 413 ∧ "rate_limit_exceeded" ∈ b then onTpm else todayHttp code b
+  if code = 413 ∧ "rate_limit_exceeded" ∈ b then onTpm else beforeHttp code b
 
 def proposedStream : StreamFn := fun b =>
-  if "rate limit" ∈ b then .retried else todayStream b
+  if "rate limit" ∈ b then .retried else beforeStream b
 
 theorem A_satisfiable : optionA (proposedHttp .perMinute) proposedStream := by
   unfold optionA keepsOverflow; decide

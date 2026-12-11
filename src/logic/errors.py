@@ -17,6 +17,7 @@ __all__ = [
     "InferenceError",
     "InferenceTimeoutError",
     "ProviderContextLengthError",
+    "ProviderRateLimitError",
     "ContextBudgetError",
     "StageExecutionError",
     "WorkflowBoundExhausted",
@@ -68,6 +69,15 @@ class ProviderContextLengthError(InferenceError):
 
     Distinct from :class:`ContextBudgetError`, which is AutoSE's own local
     budget refusing to send a request it predicts will not fit (DR-010).
+    """
+
+
+class ProviderRateLimitError(InferenceError):
+    """The *provider* refused a request as larger than its per-minute limit.
+
+    Groq answers a request over its tokens-per-minute budget with HTTP 413 and
+    ``"code": "rate_limit_exceeded"``: waiting does not let that request pass,
+    so it is neither retried nor read as a context overflow (DR-079, #43).
     """
 
 

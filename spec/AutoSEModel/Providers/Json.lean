@@ -59,7 +59,7 @@ def oracle (j : Json) (k : String) : Except String (Nat → Attempt) := do
 
 def errJson : Option Err → Json
   | none => Json.null
-  | some .overflow => "overflow" | some .inference => "inference"
+  | some .overflow => "overflow" | some .perMinute => "per_minute" | some .inference => "inference"
   | some .unreachable => "unreachable" | some .crash => "crash"
 
 def infJson (s : Inf) : Json :=
