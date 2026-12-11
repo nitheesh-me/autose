@@ -63,7 +63,7 @@ already out of scope in the register and are unchanged).
   `choices_stop_at_262144_before`, over `windowChoicesPresets`. Not changed: the dashboard still
   passes `MIN_USABLE_CONTEXT_TOKENS`, not a tuned `min_usable_context_tokens`, because DR-034.c5
   asks every display (terminal, `--doctor`, dashboard) to pass the same floor; using the tuned
-  one is a change to all three.
+  one is a change to all three. That gap is tracked as #180 (Context-6).
 
 - **Claim:** DR-035.c11, "`window_choices()` offers the powers of two from AutoSE's minimum to the
   model's maximum"
