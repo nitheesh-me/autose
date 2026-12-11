@@ -246,7 +246,8 @@ VOCAB = ["do", "not", "don't", "dont", "never", "without", "change", "changes", 
 PHRASES = ["do not change any files", "don't modify the code", "never touch anything",
            "without changing the code", "do not make any changes", "don't make edits",
            "without making any modifications", "make no changes", "no file changes",
-           "changes to the code", "to any files", "at all"]
+           "changes to the code", "to any files", "at all", "no code changes needed",
+           "don't make any code changes"]
 
 
 @mirrors("logic.workflows.staged.asks_for_no_changes")
@@ -433,6 +434,7 @@ def test_fact_table(model):
     assert facts["narrowers"] == list(staged._NARROWERS)
     assert facts["not_ends"] == list(staged._NOT_ENDS)
     assert facts["needed"] == list(staged._NEEDED)
+    assert facts["kinds"] == list(staged._KINDS)
     # A mark is a word of its own to `_words`, and `_is_mark` says so.
     for mark in (".", ",", "*", "`", '"', "…", "(", "-", "—", ">", "\U0001f64f"):
         assert staged._words(f"x {mark} y") == ["x", mark, "y"], mark

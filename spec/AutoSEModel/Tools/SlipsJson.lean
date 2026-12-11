@@ -93,7 +93,7 @@ def evalFn (fn : String) (j : Json) : Except String Json := do
       ("determiners", toJson determiners), ("objects", toJson objects),
       ("make_verbs", toJson makeVerbs), ("change_nouns", toJson changeNouns),
       ("goes_on", toJson goesOn),
-      ("leads_in", toJson leadsIn), ("narrowers", toJson narrowers), ("not_ends", toJson notEnds), ("needed", toJson needed)]
+      ("leads_in", toJson leadsIn), ("narrowers", toJson narrowers), ("not_ends", toJson notEnds), ("needed", toJson needed), ("kinds", toJson kinds)]
   | _ => throw s!"unknown fn {fn}"
 
 end AutoSE.Tools.SlipsJson

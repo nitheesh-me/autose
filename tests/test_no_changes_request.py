@@ -26,7 +26,7 @@ CHANGE_VERBS = ["change", "modify", "edit", "touch", "alter", "write", "changing
 MAKE_VERBS = ["make", "making", "do"]
 DETERMINERS = ["", "any ", "the ", "my ", "a "]
 OBJECTS = ["file", "files", "code", "anything"]
-NOUNS = ["changes", "change", "edits", "modifications"]
+NOUNS = ["changes", "change", "edits", "modifications", "code changes", "file changes"]
 ENDS = ["", ".", "!", ", just explain", " and tell me why", " at all.", " please.",
         "; I want to read it first", " - only explain", "\nthanks", " (read only)",
         " just explain", " now", " yet.", "**.", "`", "\"", "…", " 🙏", " for now.",
@@ -36,7 +36,8 @@ ENDS = ["", ".", "!", ", just explain", " and tell me why", " at all.", " please
 NARROWERS = [" style", " in harness/", " under src/", " outside tests", " except the tests",
              " other than the tests", " but the docs", " formatting", " base", " comments",
              " that parses dates", " for the parser", " when it fails"]
-TO_PLACES = [" to harness/", " to the tests", " to run.py", " to src/"]
+TO_PLACES = [" to harness/", " to the tests", " to run.py", " to src/", " needed in the tests",
+             " required by the linter", " are needed to the code under src/"]
 
 
 @settings(max_examples=400, deadline=None)
@@ -61,7 +62,7 @@ def test_do_not_make_any_changes_is_a_request(first, neg, verb, det, noun, to, e
        st.sampled_from(["No changes", "Make no changes", "no file changes", "Just explain, no changes",
                         "explain it but make no changes", "please, no changes", "**No changes**",
                         "* No changes", "`no changes`", "\"No changes\"", "… no changes",
-                        "> no changes", "\U0001f64f no changes"]),
+                        "> no changes", "\U0001f64f no changes", "No code changes"]),
        st.sampled_from(["", ".", " please", " to the code.", ", just tell me", " needed.",
                         " are required; just tell me what is wrong", " necessary"]))
 def test_no_changes_as_a_request(first, phrase, end):

@@ -266,12 +266,24 @@ def changesEnd (ws : List String) : Bool :=
   match dropBreaks ws with
   | "to" :: rest => objectEnds rest
   | w :: rest =>
-    needed.contains w ||
-      ((w == "are" || w == "is") && (rest.head?.any (needed.contains ·))) || ends ws
+    (needed.contains w && ends rest) ||
+      ((w == "are" || w == "is") &&
+        (match rest with
+         | x :: more => needed.contains x && ends more
+         | [] => false)) || ends ws
   | [] => ends ws
 
-def nounThenEnd : List String → Bool
+def nounOnlyThenEnd : List String → Bool
   | n :: rest => changeNouns.contains n && changesEnd rest
+  | [] => false
+
+/-- `_KINDS`: "file changes", "code changes". -/
+def kinds : List String := ["file", "code"]
+
+/-- An optional kind, then a change noun, then the end. -/
+def nounThenEnd : List String → Bool
+  | m :: rest => if kinds.contains m then nounOnlyThenEnd (dropBreaks rest)
+    else nounOnlyThenEnd (m :: rest)
   | [] => false
 
 def changesThenEnd (ws : List String) : Bool :=
@@ -296,11 +308,12 @@ def noChangesAt (prev : Option String) : List String → Bool
   | w :: rest =>
     w == "no" && leadIn prev &&
       (match dropBreaks rest with
-       | "file" :: more =>
-         (match dropBreaks more with
-          | "changes" :: r => changesEnd r
-          | _ => false)
        | "changes" :: r => changesEnd r
+       | k :: more =>
+         kinds.contains k &&
+           (match dropBreaks more with
+            | "changes" :: r => changesEnd r
+            | _ => false)
        | _ => false)
   | [] => false
 
@@ -671,16 +684,20 @@ def negPrefixes : List (List String) :=
 def detSlots : List (List String) := [[], ["any"], ["the"], ["my"], ["a"]]
 
 /-- A negated "change the code" followed by a word that does not end the clause is not a
-request for no changes, whatever the verb and whatever follows. -/
+request for no changes, whatever the verb (other than "make", whose "any code changes" is a
+request) and whatever follows. -/
 theorem narrow_object_not_matched (n : List String) (v : String) (d : List String) (o w : String)
-    (rest : List String) (hn : n ∈ negPrefixes) (hv : v ≠ "\n") (hd : d ∈ detSlots)
-    (ho : o ∈ objects) (hw : ends (w :: rest) = false) :
+    (rest : List String) (hn : n ∈ negPrefixes) (hv : v ≠ "\n")
+    (hm : makeVerbs.contains v = false) (hd : d ∈ detSlots) (ho : o ∈ objects)
+    (hw : ends (w :: rest) = false) :
     negatedAt (n ++ v :: d ++ o :: w :: rest) = false := by
+  have hm' : v ∉ makeVerbs := by simpa using hm
   simp only [negPrefixes, detSlots, objects, List.mem_cons, List.mem_nil_iff, or_false] at hn hd ho
   rcases hn with rfl | rfl | rfl | rfl | rfl <;> rcases hd with rfl | rfl | rfl | rfl | rfl <;>
     rcases ho with rfl | rfl | rfl | rfl <;>
     simp [negatedAt, afterNegation, negations, dropBreaks, objectEnds, objectThenEnd,
-      changesThenEnd, nounThenEnd, determiners, objects, changeNouns, hv, hw]
+      changesThenEnd, nounThenEnd, nounOnlyThenEnd, kinds, determiners, objects, changeNouns, hv,
+      hm', hw]
 
 /-- A negated "make any changes" followed by something other than the end of the clause or
 "to the code" and its end ("to harness/") is not a request for no changes. -/
@@ -693,7 +710,8 @@ theorem narrow_changes_not_matched (n : List String) (v : String) (d : List Stri
   rcases hn with rfl | rfl | rfl | rfl | rfl <;> rcases hd with rfl | rfl | rfl | rfl | rfl <;>
     rcases hc with rfl | rfl | rfl | rfl | rfl | rfl <;>
     simp [negatedAt, afterNegation, negations, dropBreaks, objectEnds, objectThenEnd,
-      changesThenEnd, nounThenEnd, determiners, objects, changeNouns, hv, ht]
+      changesThenEnd, nounThenEnd, nounOnlyThenEnd, kinds, determiners, objects, changeNouns, hv,
+      ht]
 
 /-- "no changes" after a word that cannot lead into a request ("with no changes", "there are
 no changes") is not one. -/
@@ -710,7 +728,8 @@ clause, and "no changes" where it cannot start a request, are not matched; on th
 inputs the whole prompt is not. -/
 @[dr_claim "DR-085.c18"]
 theorem narrower_request_keeps_nudge :
-    (∀ n v d o w rest, n ∈ negPrefixes → v ≠ "\n" → d ∈ detSlots → o ∈ objects →
+    (∀ n v d o w rest, n ∈ negPrefixes → v ≠ "\n" → makeVerbs.contains v = false →
+      d ∈ detSlots → o ∈ objects →
       ends (w :: rest) = false → negatedAt (n ++ v :: d ++ o :: w :: rest) = false) ∧
     (∀ n v d c tail, n ∈ negPrefixes → v ≠ "\n" → d ∈ detSlots → c ∈ changeNouns →
       changesEnd tail = false → negatedAt (n ++ v :: d ++ c :: tail) = false) ∧
@@ -745,6 +764,7 @@ theorem negated_make_matched (n : List String) (v : String) (d : List String) (c
     rcases hd with rfl | rfl | rfl | rfl | rfl <;>
     rcases hc with rfl | rfl | rfl | rfl | rfl | rfl <;>
     simp [negatedAt, afterNegation, negations, dropBreaks, changesThenEnd, nounThenEnd,
+      nounOnlyThenEnd, kinds,
       determiners, changeNouns, makeVerbs, ht]
 
 theorem negated_change_matched (n : List String) (v : String) (d : List String) (o : String)

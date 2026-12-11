@@ -273,6 +273,8 @@ _MAKE_VERBS = ("make", "makes", "making", "do", "doing")
 _DETERMINERS = ("any", "the", "my", "a")
 _OBJECTS = ("file", "files", "code", "anything")
 _CHANGE_NOUNS = ("change", "changes", "edit", "edits", "modification", "modifications")
+#: "file changes", "code changes".
+_KINDS = ("file", "code")
 #: What may follow a whole request: the end of the text, any character that
 #: is not a letter or digit (". , ! * ` \" … 🙏"), except "/" and "'" which
 #: join a path or a quote to it; or a word that starts the next clause or says
@@ -331,13 +333,14 @@ _NEEDED_NEXT = [[w] for w in _NEEDED]
 
 def _changes_end(words: list[str], i: int) -> bool:
     """After "changes": the clause ends, or goes on "to the code" and then ends,
-    or says they are not needed ("no changes needed", "... are required")."""
+    or says they are not needed and ends ("no changes needed", "... are required")."""
     j = _skip(words, i)
     if j < len(words) and words[j] == "to":
         return _object_ends(words, j + 1)
-    if j < len(words) and words[j] in _NEEDED:
+    if j < len(words) and words[j] in _NEEDED and _ends(words, j + 1):
         return True
-    if j < len(words) and words[j] in ("are", "is") and words[j + 1:j + 2] in _NEEDED_NEXT:
+    if (j < len(words) and words[j] in ("are", "is") and words[j + 1:j + 2] in _NEEDED_NEXT
+            and _ends(words, j + 2)):
         return True
     return _ends(words, i)
 
@@ -366,11 +369,13 @@ def _asks_at(words: list[str], i: int) -> bool:
             k = _skip(words, j + 1)
             if k < len(words) and words[k] in _DETERMINERS:
                 k = _skip(words, k + 1)
+            if k < len(words) and words[k] in _KINDS:
+                k = _skip(words, k + 1)  # "any code changes"
             if k < len(words) and words[k] in _CHANGE_NOUNS and _changes_end(words, k + 1):
                 return True  # "do not make any changes"
     if words[i] == "no" and (i == 0 or _is_mark(words[i - 1]) or words[i - 1] in _LEADS_IN):
         k = _skip(words, i + 1)
-        if k < len(words) and words[k] == "file":
+        if k < len(words) and words[k] in _KINDS:
             k = _skip(words, k + 1)
         return k < len(words) and words[k] == "changes" and _changes_end(words, k + 1)
     return False
