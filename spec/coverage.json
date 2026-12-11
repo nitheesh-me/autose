@@ -78,7 +78,7 @@
     ],
     "functions_in_modelled_modules": 631,
     "functions_mirrored": 257,
-    "mirrors_diff_tested": 302,
+    "mirrors_diff_tested": 304,
     "mirrors_total": 488,
     "lean_theorems": 551,
     "sorry_free": true
@@ -12539,7 +12539,7 @@
     },
     {
       "python": "logic.common.memory.cut_marker",
-      "status": "mirrored",
+      "status": "mirrored+diff-tested",
       "lean": [
         "AutoSE.AgentLoop.cutMarker"
       ]
@@ -15281,7 +15281,7 @@
       "lean": [
         "AutoSE.AgentLoop.cutText"
       ],
-      "status": "mirrored"
+      "status": "mirrored+diff-tested"
     },
     {
       "python": "logic.common.processes.BackgroundProcess._append",
