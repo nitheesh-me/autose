@@ -410,3 +410,37 @@ def test_a_malformed_reply_in_the_last_allowed_round_is_asked_again(tmp_path):
     result = agent.run("q")
     assert [e.type for e in sink.events].count("tool_call_malformed") == 1
     assert model.calls == 2, result.stop_reason
+
+
+@seen_in_the_terminal(18)
+def test_a_stop_while_the_answer_streams_does_not_say_nothing_was_shown(tmp_path):
+    """DR-030.c12, "the first `ctrl-c` asks the session to stop and renders the partial outcome".
+
+    A spark reply streams "The bug is in parse()" and the person presses ctrl-c before the
+    round ends. `_stream_round` abandons the round, so the result's content is the last complete
+    round's, which is empty here. The terminal passes `already_shown=True` (the text is on screen
+    above), but `outcome_panel` only says "what is above" when the content is non-empty, so it
+    falls back to "Stopped before there was anything to show."
+    """
+    from logic.common.cancel import CancelToken
+    from logic.inference.types import StreamChunk
+    from tui.render import outcome_panel
+
+    cancel = CancelToken()
+
+    def reply():
+        yield StreamChunk(content="The bug is in parse()")
+        cancel.request("ctrl-c")
+        yield StreamChunk(content=": it splits on")
+        yield StreamChunk(result=CompletionResult(content="never reached", finish_reason="stop"))
+
+    agent = _Agent(model=_Fake([reply()]), tools=catalog_subset("read_file"),
+                   workspace=Workspace(tmp_path), events=_Sink(), cancel=cancel)
+    stream = agent.stream("Why does parse() fail?")
+    on_screen = "".join(stream)
+    result = stream.result
+    console = Console(file=io.StringIO(), width=200)
+    console.print(outcome_panel(result.stop_reason, result.content, already_shown=bool(on_screen)))
+    shown = " ".join(console.file.getvalue().split())
+    assert on_screen == "The bug is in parse()" and result.stop_reason == "cancelled"
+    assert "Stopped before there was anything to show" not in shown, shown
