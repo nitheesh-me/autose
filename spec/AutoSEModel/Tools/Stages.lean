@@ -132,11 +132,26 @@ theorem execute_writes_within_workspace :
       (∀ cap edits, Edit.editFile .escape cap edits = .error .escape) :=
   ⟨by decide, by decide, rfl, fun _ _ => rfl⟩
 
-/-- DR-008 says the validation stage has no write tool in its schema at all; its registry holds
-`write_file` (guarded to `.autose-scratch/`). -/
-@[dr_refutes "DR-008.c6" 16]
+/-- Before #16: DR-008 said the validation stage had no write tool in its schema at all, but its
+registry holds `write_file` (guarded to `.autose-scratch/`). Kept as the record of the finding. -/
 theorem validate_has_write_file :
     "write_file" ∈ (stage "validate").tools ∧ canWrite (stage "validate") = true := by decide
+
+/-- DR-008 (amended, #16): the validation stage has no edit tool; its one write tool is guarded,
+and the guard writes only a path strictly inside `.autose-scratch/`. -/
+@[dr_claim "DR-008.c6"]
+theorem validate_writes_only_scratch :
+    "edit_file" ∉ (stage "validate").tools ∧
+      (stage "validate").tools.filter (· ∈ editApproval) = ["write_file"] ∧
+      "write_file" ∈ (stage "validate").guarded ∧
+      ∀ p : Option (List String), validateWriteAllowed p = true →
+        ∃ rest, rest ≠ [] ∧ p = some (".autose-scratch" :: rest) := by
+  refine ⟨by decide, by decide, by decide, ?_⟩
+  intro p h
+  unfold validateWriteAllowed at h
+  split at h
+  · exact ⟨_, by simp, rfl⟩
+  · exact absurd h (by decide)
 
 /-- DR-025: the three git tools are read-only tools, in every stage's registry, and not
 approval-gated under either policy. -/

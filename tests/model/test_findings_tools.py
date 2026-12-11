@@ -20,7 +20,7 @@ from logic.common.tool_output import BoundedToolOutput
 from logic.common.tools import catalog_subset
 from logic.common.workspace import Workspace
 from logic.inference.types import ToolCall
-from logic.workflows.stages import STAGES
+from logic.workflows.stages import STAGES, validate_scratch_guard
 from tests.support.fakes import (
     RecordingApprovalGate,
     ScriptedChatModel,
@@ -93,11 +93,13 @@ def test_plan_stage_is_read_only(tmp_path):
     assert not (tmp_path / "app.py").exists()
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason="model finding, nitheesh-me/autose#16")
-def test_validate_stage_has_no_write_tool():
-    """DR-008.c6 — `AutoSE.Tools.Stages.validate_has_write_file`."""
-    assert not STAGES["validate"].can_write
+def test_validate_stage_writes_only_scratch():
+    """DR-008.c6, fixed by nitheesh-me/autose#16 (DR amended) —
+    `AutoSE.Tools.Stages.validate_writes_only_scratch`."""
+    tools = STAGES["validate"].tool_names
+    assert "edit_file" not in tools
+    assert [t for t in tools if t in ("write_file", "edit_file")] == ["write_file"]
+    assert STAGES["validate"].guard is validate_scratch_guard
 
 
 def _unstripped_sites() -> list[str]:
