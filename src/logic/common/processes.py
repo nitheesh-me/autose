@@ -98,6 +98,12 @@ _READ_CHUNK = 65_536
 #: holds the pipe must not hold up telling anyone the command itself ended.
 _DRAIN_SECONDS = 0.5
 
+#: How long a stop waits, after the SIGKILL, for what it killed to be reaped
+#: and its output pipe to close; one wait shared by everything stopped
+#: together. Bounded, so a pipe held by something that left the group
+#: (``setsid``) cannot hang a stop.
+_KILL_WAIT_SECONDS = 1.0
+
 RUNNING = "running"
 EXITED = "exited"
 STOPPED = "stopped"
@@ -213,6 +219,9 @@ class BackgroundProcess:
         #: CTRL_BREAK needs to reach it.
         self._breakable = False
         self._stop_requested = False
+        #: Whether, after a SIGKILL, the output pipe can still be expected to
+        #: close: something was killed, or the group is still listed.
+        self._pipe_may_close = True
         #: Set once the command has exited and everyone has been told.
         self._exited = threading.Event()
         #: Set once the output pipe has closed: nothing in the group holds it.
@@ -400,14 +409,29 @@ class BackgroundProcess:
                 return False
         return self._signal(hard=False)
 
-    def finish_stop(self, deadline: float) -> None:
-        """Wait for the group to go until *deadline*, then SIGKILL what is left."""
+    def finish_stop(self, deadline: float) -> bool:
+        """Wait for the group to go until *deadline*, then SIGKILL what is left.
+
+        Whether it had to be killed: then :meth:`await_end` waits for it.
+        """
         self._exited.wait(max(0.0, deadline - time.monotonic()))
         self._drained.wait(max(0.0, deadline - time.monotonic()))
         if self._exited.is_set() and self._drained.is_set():
-            return
-        self._signal(hard=True)
-        self._exited.wait(1.0)
+            return False
+        # With the group gone and nothing killed, what still holds the pipe
+        # left the group, and no wait will see it close.
+        self._pipe_may_close = self._signal(hard=True) or self._group_exists()
+        return True
+
+    def await_end(self, until: float) -> None:
+        """Wait, until *until* at most, for the command to be reaped and, unless
+        what holds its output is out of reach, for that output to be read to
+        the end — so a ``clear`` straight after a stop does not find it still
+        alive (#152). Bounded: a reader a busy machine has not yet run must
+        not hold up a stop for long."""
+        self._exited.wait(max(0.0, until - time.monotonic()))
+        if self._pipe_may_close:
+            self._drained.wait(max(0.0, until - time.monotonic()))
 
     def _signal(self, *, hard: bool) -> bool:
         """SIGTERM the group, or SIGKILL it when *hard*; whether it was reached."""
@@ -940,8 +964,13 @@ def _stop_together(
     deadline = time.monotonic() + grace
 
     def finish() -> None:
-        for process in signalled:
-            process.finish_stop(deadline)
+        # Every SIGKILL is sent before any waits on its end, and the wait
+        # after is shared too, so a stop of many takes the grace plus at most
+        # _KILL_WAIT_SECONDS, not that again for each.
+        killed = [process for process in signalled if process.finish_stop(deadline)]
+        until = time.monotonic() + _KILL_WAIT_SECONDS
+        for process in killed:
+            process.await_end(until)
 
     if wait:
         finish()

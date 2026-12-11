@@ -18,7 +18,8 @@ show what changed both against the Decision Records and in the app itself.
   says. The description ends with `🤖 Generated with [Claude Code](https://claude.com/claude-code)`.
 - Never commit, push or mention the local-only paper. Security findings never appear in a PR:
   they live in private advisories and the forks' `security-overlay` branches.
-- Never merge without the person's explicit go-ahead.
+- Never merge without the person's go-ahead. A standing go-ahead counts: since 2026-12-11, a fix PR
+  into `verified-se` may be merged once its review says "check OK". Never merge a draft PR.
 
 ## Description: sections in this order
 
@@ -168,8 +169,14 @@ broken images until it is refreshed.
 
 ## The independent review loop
 
-1. Start a **fresh** review agent for each round. Give it the PR number, the issue, the files,
-   and what to check. Do not give it your conclusions.
+This loop is for PRs that change code or behaviour. Documentation, skill or process-rule edits
+do not need a review agent: commit them directly to `verified-se`.
+
+
+1. Start one review agent for the PR, independent of the agent that wrote the fix. Give it the PR
+   number, the issue, the files, and what to check, but not your conclusions. For later rounds,
+   send the same reviewer the fixes as a follow-up instead of starting a new one: it already has
+   the context. Start a fresh one only if the PR changed direction.
 2. The brief says: read only (no push, comment or edit); remove any scratch worktree it makes;
    **no `until`/`while`/`sleep` polling loops**; run commands in the foreground; report exactly
    "check OK", or numbered findings with file:line, a concrete scenario and a severity.
@@ -181,6 +188,6 @@ broken images until it is refreshed.
 
 ## After the merge
 
-Only when the person says so. Then: close the fixed issues with a comment; rebuild the
+Then: close the fixed issues with a comment; after a batch of merges, rebuild the
 security overlay on the new `verified-se`; add claims and Lean for any new DRs; refresh the
 research archive with `~/autose-research/backup.sh`.
