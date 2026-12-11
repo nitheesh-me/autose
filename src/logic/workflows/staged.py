@@ -284,16 +284,18 @@ _NOT_ENDS = ("/", "'")
 _GOES_ON = ("and", "or", "so", "then", "just", "only", "please", "thanks", "thank", "at",
             "whatsoever", "yet", "now", "either", "i", "we", "you", "until", "till", "unless",
             "before", "again", "whatever", "here", "right", "this", "as", "directly",
-            "yourself", "today")
-#: "No changes needed", "no changes are required": after "changes", these say
-#: the request is the whole of it.
-_NEEDED = ("needed", "required", "necessary", "wanted")
+            "yourself", "today", "because", "since", "while")
+#: "No changes needed", "no changes should be made", "no changes are
+#: required": after "changes", these say the request is the whole of it.
+_MADE = ("made", "needed", "required", "necessary", "wanted")
+_MODALS = ("should", "must", "will", "shall", "can", "may", "to")  # "... to be made"
 #: A line break ends the clause too, unless the next line goes on with a place
 #: ("don't edit anything" / "in harness/"), as a wrapped line does.
 _NARROWERS = ("in", "under", "inside", "within", "except", "other", "but", "outside")
 #: What may come before "no changes" when it is a request ("make no changes",
 #: "just explain, no changes"), unlike "with no changes" or "there are no changes".
-_LEADS_IN = ("make", "please", "want", "like", "but", "and", "just", "so")
+_LEADS_IN = ("make", "please", "want", "like", "but", "and", "just", "so", "sure", "ensure",
+             "absolutely", "strictly")
 
 
 def _skip(words: list[str], i: int) -> int:
@@ -328,20 +330,28 @@ def _object_ends(words: list[str], i: int) -> bool:
     return i < len(words) and words[i] in _OBJECTS and _ends(words, i + 1)
 
 
-_NEEDED_NEXT = [[w] for w in _NEEDED]
+def _after_made(words: list[str], j: int) -> int:
+    """Past "(should|must|...|to) be made", "(are|is) needed" or "made" at *j*,
+    or *j* itself."""
+    w = words[j:j + 3]
+    if len(w) == 3 and w[0] in _MODALS and w[1] == "be" and w[2] in _MADE:
+        return j + 3
+    if len(w) >= 2 and w[0] in ("are", "is") and w[1] in _MADE:
+        return j + 2
+    if w and w[0] in _MADE:
+        return j + 1
+    return j
 
 
 def _changes_end(words: list[str], i: int) -> bool:
-    """After "changes": the clause ends, or goes on "to the code" and then ends,
-    or says they are not needed and ends ("no changes needed", "... are required")."""
+    """After "changes" and any "should be made" or "needed": the clause ends, or
+    goes on "to the code" and then ends."""
     j = _skip(words, i)
+    k = _after_made(words, j)
+    if k != j:
+        i, j = k, _skip(words, k)
     if j < len(words) and words[j] == "to":
         return _object_ends(words, j + 1)
-    if j < len(words) and words[j] in _NEEDED and _ends(words, j + 1):
-        return True
-    if (j < len(words) and words[j] in ("are", "is") and words[j + 1:j + 2] in _NEEDED_NEXT
-            and _ends(words, j + 2)):
-        return True
     return _ends(words, i)
 
 

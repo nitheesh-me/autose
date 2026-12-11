@@ -78,8 +78,8 @@
     ],
     "functions_in_modelled_modules": 618,
     "functions_mirrored": 246,
-    "mirrors_diff_tested": 279,
-    "mirrors_total": 463,
+    "mirrors_diff_tested": 280,
+    "mirrors_total": 464,
     "lean_theorems": 537,
     "sorry_free": true
   },
@@ -15950,6 +15950,13 @@
       "python": "logic.workflows.staged._FINISHED",
       "lean": [
         "AutoSE.Pipeline.Inputs.finished"
+      ],
+      "status": "mirrored+diff-tested"
+    },
+    {
+      "python": "logic.workflows.staged._after_made",
+      "lean": [
+        "AutoSE.Tools.Slips.afterMade"
       ],
       "status": "mirrored+diff-tested"
     },

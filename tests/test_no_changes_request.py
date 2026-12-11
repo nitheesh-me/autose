@@ -31,7 +31,7 @@ ENDS = ["", ".", "!", ", just explain", " and tell me why", " at all.", " please
         "; I want to read it first", " - only explain", "\nthanks", " (read only)",
         " just explain", " now", " yet.", "**.", "`", "\"", "…", " 🙏", " for now.",
         " until I approve.", " unless I ask.", " before we agree on a plan.", " right now.",
-        " this time.", " here.", " directly.", " yourself."]
+        " this time.", " here.", " directly.", " yourself.", " because I only want a review."]
 #: Words that make the phrase narrower or part of a longer one.
 NARROWERS = [" style", " in harness/", " under src/", " outside tests", " except the tests",
              " other than the tests", " but the docs", " formatting", " base", " comments",
@@ -62,9 +62,11 @@ def test_do_not_make_any_changes_is_a_request(first, neg, verb, det, noun, to, e
        st.sampled_from(["No changes", "Make no changes", "no file changes", "Just explain, no changes",
                         "explain it but make no changes", "please, no changes", "**No changes**",
                         "* No changes", "`no changes`", "\"No changes\"", "… no changes",
-                        "> no changes", "\U0001f64f no changes", "No code changes"]),
+                        "> no changes", "\U0001f64f no changes", "No code changes",
+                        "Make sure no changes", "Strictly no changes"]),
        st.sampled_from(["", ".", " please", " to the code.", ", just tell me", " needed.",
-                        " are required; just tell me what is wrong", " necessary"]))
+                        " are required; just tell me what is wrong", " necessary",
+                        " should be made.", " must be made to the code.", " to be made", " are made."]))
 def test_no_changes_as_a_request(first, phrase, end):
     assert asks_for_no_changes(f"{first}{phrase}{end}")
 

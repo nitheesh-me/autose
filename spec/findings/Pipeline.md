@@ -200,7 +200,9 @@ that bare words and dotfiles with no extension are left out rests on the witness
 - Fixed by #75's PR (with #76): `asks_for_no_changes` reads the prompt as words and counts a
   phrase only when it ends its clause (a clause mark, the end, or a word such as "and", "just",
   "please" that starts the next one), and "no changes" only where a request can start (the
-  start of a clause, or after "make", "please", "want", "but", "and", "just", "so"). The
+  start of a clause, or after "make", "please", "want", "like", "but", "and", "just", "so", "sure", "ensure",
+  "absolutely", "strictly"), followed by the end of the clause, "to the code", or a "should be
+  made" / "needed" form. The
   refutation below is now the proof `narrower_request_keeps_nudge`; the old witness is kept,
   untagged, as `narrow_request_lost_nudge_before` on `asksNoChangesBefore`. The test is kept as
   a regression test, with property tests in `tests/test_no_changes_request.py`.
