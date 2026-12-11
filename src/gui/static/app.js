@@ -733,11 +733,7 @@ function handleEvent(id, frame) {
       break;
     // DR-039: a retried tool call is visible, not silently absorbed.
     case "tool_call_malformed":
-      pushActivity(run, {
-        kind: "fail",
-        icon: "△",
-        html: `The model wrote a tool call the runtime could not parse; asked it to write it again (${escapeHtml(String(data.attempt || 1))}/3)`,
-      });
+      pushActivity(run, { kind: "fail", icon: "△", html: malformedLine(data.reason, data.attempt) });
       break;
     case "agent_stalled":
       pushActivity(run, { kind: "fail", icon: "△", html: escapeHtml(frame.message || "Stopped going in circles") });
@@ -3871,6 +3867,18 @@ function escapeHtml(value) {
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;")
     .replace(/'/g, "&#039;");
+}
+
+/* The line for a retried reply (DR-039), live and after a reload (steps.js).
+ * `reason` is the error's words for the person (#110), such as "it kept
+ * repeating itself" for a reply DR-084 stopped; without them the runtime
+ * could not parse the tool call the model wrote (#115). */
+function malformedLine(reason, attempt) {
+  const count = `(${escapeHtml(String(attempt || 1))}/3)`;
+  const why = String(reason || "").trim();
+  return why
+    ? `The model's reply was stopped: ${escapeHtml(why)}; asked it again ${count}`
+    : `The model wrote a tool call the runtime could not parse; asked it to write it again ${count}`;
 }
 
 /* A deliberately small markdown subset: headings, lists, fences, tables, and

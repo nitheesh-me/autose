@@ -4,8 +4,8 @@
     "in_scope": 565,
     "by_status": {
       "out-of-scope": 110,
-      "proved": 485,
-      "refuted": 57,
+      "proved": 486,
+      "refuted": 56,
       "unmodelled": 23
     },
     "settled_pct": 95.9,
@@ -240,9 +240,8 @@
       "out-of-scope": 1
     },
     "DR-039": {
-      "proved": 4,
-      "out-of-scope": 9,
-      "refuted": 1
+      "proved": 5,
+      "out-of-scope": 9
     },
     "DR-040": {
       "proved": 3,
@@ -5364,18 +5363,15 @@
       "id": "DR-039.c14",
       "dr": "DR-039",
       "kind": "liveness",
-      "status": "refuted",
+      "status": "proved",
       "quote": "and runs the next round in the same call — keeping everything the stage has gathered",
       "python": [
         "logic.common.agent.BaseAgent._iterate"
       ],
-      "proved_by": [],
-      "refuted_by": [
-        {
-          "decl": "AutoSE.AgentLoop.malformed_in_last_round_not_asked_again",
-          "issue": 124
-        }
+      "proved_by": [
+        "AutoSE.AgentLoop.malformed_round_not_counted"
       ],
+      "refuted_by": [],
       "reason": ""
     },
     {

@@ -155,6 +155,12 @@ def _build(replies):
          requires_changes=False, max_nudges=None, max_rounds=None)
 @example(replies=[("ok", "Let me look.", ["same"], "stop")] * 7 + [("ok", "", [], "length")],
          requires_changes=True, max_nudges=None, max_rounds=None)
+# #124: a malformed reply in the last round a limit allows is asked again.
+@example(replies=[("malformed",), ("ok", "Answer.", [], "stop")],
+         requires_changes=False, max_nudges=None, max_rounds=1)
+@example(replies=[("ok", "", ["read"], "stop"), ("malformed",), ("malformed",),
+                  ("ok", "", ["read"], "stop"), ("ok", "Answer.", [], "stop")],
+         requires_changes=False, max_nudges=None, max_rounds=3)
 def test_iterate(model, tmp_path_factory, replies, requires_changes, max_nudges, max_rounds):
     py_replies, lean_replies = _build(replies)
     fake, sink = _Fake(py_replies), _Sink()

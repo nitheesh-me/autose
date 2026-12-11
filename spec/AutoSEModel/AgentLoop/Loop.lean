@@ -6,7 +6,8 @@ Each oracle element is what one model request returned: a completion (content, t
 finish reason, reasoning), a `MalformedToolCallError`, or any other `InferenceError`.
 
 Modelled as written:
-* the round cap (`counted(max_tool_rounds)`, unlimited by default) checked before each round;
+* the round cap (`max_tool_rounds`, unlimited by default) checked before each round, counting
+  every round but one whose reply was malformed (#124);
 * the malformed-tool-call retry (`_MAX_MALFORMED_TOOL_CALLS = 3`, DR-039);
 * the silent-turn nudge (`max_empty_turn_nudges`, default 2, DR-019), chosen by whether any tool
   result has been recorded, and the no-change nudge of a `requires_changes` stage (at most 3);
@@ -130,9 +131,13 @@ structure Cfg where
   maxRounds : Option Nat := none
   tools : List String := ["read_file"]
   stream : Bool := false
+  /-- The code before #124, which counted a round whose reply was malformed against
+  `max_tool_rounds`. Kept only for the "before" witness; `false` is the code as written. -/
+  malformedCounts : Bool := false
 
 structure St where
   mem : Mem := {}
+  /-- Rounds counted against `max_tool_rounds` (`counted_rounds`). -/
   iters : Nat := 0
   nudges : Nat := 0
   changes : Nat := 0
@@ -189,7 +194,9 @@ def step (cfg : Cfg) (r : Reply) (s : St) : Step :=
   | .malformed =>
     if s.malformed ≥ maxMalformed then .stop (.raised true) s else
     let k := s.malformed + 1
+    -- `counted_rounds -= 1` (#124): the round the reply was malformed in is not counted.
     .next { s with malformed := k, mem := s.mem.addNudge .malformed,
+                   iters := if cfg.malformedCounts then s.iters else s.iters - 1,
                    events := s.events ++ [.toolCallMalformed s.mem.rounds k] }
   | .ok c =>
     let s := if c.reasoning != "" && !cfg.stream
@@ -421,6 +428,7 @@ keeping everything gathered. -/
 theorem malformed_retried (cfg : Cfg) (s : St) (h : s.malformed < maxMalformed) :
     step cfg .malformed s =
       Step.next { s with malformed := s.malformed + 1, mem := s.mem.addNudge .malformed,
+                         iters := if cfg.malformedCounts then s.iters else s.iters - 1,
                          events := s.events ++ [.toolCallMalformed s.mem.rounds (s.malformed + 1)] } := by
   simp [step, Nat.not_le.mpr h]
 
@@ -472,13 +480,50 @@ theorem fresh_memory_per_call (cfg : Cfg) (sys : String) (ctx : List String) (u 
     agentMemoryAttributes = [] := by
   simp [run, start, agentMemorySites, agentMemoryAttributes]
 
-/-- DR-039: after a malformed reply the loop "runs the next round in the same call". With a
-round limit (`max_tool_rounds: 1`) whose last round's reply is malformed, `tool_call_malformed`
-is emitted (attempt 1) and the round cap then ends the call: one request in all, and the reply
-the oracle holds next is never asked for. -/
-@[dr_refutes "DR-039.c14" 124]
-theorem malformed_in_last_round_not_asked_again :
+/-- DR-039: after a malformed reply (with retries left) the loop "runs the next round in the same
+call — keeping everything the stage has gathered". Fixed by nitheesh-me/autose#124: the round the
+reply was malformed in is not counted against `max_tool_rounds`, so whenever that round was
+allowed, the next one is too. Its state is the one the round began with, plus the retry message:
+same rounds counted, same memory but for the appended notice, one more retry used. -/
+@[dr_claim "DR-039.c14"]
+theorem malformed_round_not_counted (cfg : Cfg) (hc : cfg.malformedCounts = false) (s : St)
+    (hm : s.malformed < maxMalformed) (hcap : capHit cfg s.iters = false)
+    (r : Reply) (rs : List Reply) :
+    ∃ s', iterate cfg (.malformed :: r :: rs) s = iterate cfg (r :: rs) s' ∧
+      capHit cfg s'.iters = false ∧ s'.iters = s.iters ∧
+      s'.mem = (begin cfg s).mem.addNudge .malformed ∧ s'.malformed = s.malformed + 1 := by
+  refine ⟨{ begin cfg s with
+      malformed := s.malformed + 1, mem := (begin cfg s).mem.addNudge .malformed, iters := s.iters,
+      events := (begin cfg s).events ++
+        [.toolCallMalformed (begin cfg s).mem.rounds (s.malformed + 1)] },
+    ?_, hcap, rfl, rfl, rfl⟩
+  conv => lhs; unfold iterate
+  simp only [hcap, Bool.false_eq_true, ↓reduceIte]
+  rw [malformed_retried cfg (begin cfg s) (by simpa [begin] using hm)]
+  simp [hc, begin]
+
+/-- The #124 witness, now: with `max_tool_rounds: 1` and round 1's reply malformed, the model is
+asked again and the second request answers. -/
+theorem malformed_in_last_round_asked_again :
     let r := iterate { maxRounds := some 1 } [.malformed, .ok { content := "Fixed." }] {}
+    r.1 = .result ⟨"Fixed.", .answered⟩ ∧ r.2.requests.length = 2 ∧
+      r.2.events = [.toolCallMalformed 1 1] := by
+  decide +kernel
+
+/-- Rounds that came back whole still count: with `max_tool_rounds: 1`, a malformed reply, then a
+tool round, the cap ends the call before a third request. -/
+theorem round_cap_counts_rounds_that_came_back :
+    let r := iterate { maxRounds := some 1 } [.malformed, .ok { calls := [{}] }, .ok { content := "x" }] {}
+    r.1 = .result ⟨"", .roundCap⟩ ∧ r.2.requests.length = 2 := by
+  decide +kernel
+
+/-- Before the fix, this witness refuted DR-039.c14 (#124), on the code as it was
+(`malformedCounts`): with a round limit (`max_tool_rounds: 1`) whose last round's reply is
+malformed, `tool_call_malformed` is emitted (attempt 1) and the round cap then ends the call: one
+request in all, and the reply the oracle holds next is never asked for. -/
+theorem malformed_in_last_round_not_asked_again :
+    let r := iterate { maxRounds := some 1, malformedCounts := true }
+      [.malformed, .ok { content := "Fixed." }] {}
     r.1 = .result ⟨"", .roundCap⟩ ∧ r.2.requests.length = 1 ∧
       r.2.events = [.toolCallMalformed 1 1, .roundCap] := by
   decide +kernel

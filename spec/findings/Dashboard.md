@@ -195,6 +195,14 @@ Found in the dashboard while fixing #37 (#100), with Validate put back in craft.
 
 ## Dashboard-12: a reply stopped for repeating itself is called a tool call that could not be parsed, #115
 
+**Fixed by nitheesh-me/autose#115.** Both lines go through one helper, `malformedLine` (app.js),
+which words the line from the event's `reason` (#112) when it has one: "The model's reply was
+stopped: it kept repeating itself; asked it again (n/3)". Without one (Ollama's parser error) it
+still says the runtime could not parse the tool call. The session's note for the event now keeps
+`reason` (`_NOTE_FIELDS` in `src/logic/common/trace.py`), so the line reads the same after a
+reload. The repro is an ordinary test now and drives the real agent loop, trace and reload. The
+record below is as found.
+
 Seen in #110 and in the review of #112, then run on `verified-se`. No Lean witness: DR-039.c5
 is out of scope (browser rendering).
 

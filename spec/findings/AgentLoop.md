@@ -303,6 +303,11 @@ Found while reviewing #112, then run on `verified-se`. No Lean witness: terminal
 
 ## AgentLoop-15: the failure panel after a fourth stopped reply shows the model's advice, #123
 
+**Fixed by nitheesh-me/autose#123.** `failure_message` gives a `MalformedToolCallError` that has
+words for the person (#112's `reason`) as "The model's reply was stopped: it kept repeating
+itself."; one without them (Ollama's parser error) and every other error read as before. The
+repro is an ordinary test now. No Lean theorem: terminal rendering. The record below is as found.
+
 Found while reviewing #112, then run on `verified-se`. No Lean witness: terminal rendering.
 
 - **Claim** CODE.failure-message-for-user (added): "AutoSE's own errors are written for the
@@ -315,6 +320,14 @@ Found while reviewing #112, then run on `verified-se`. No Lean witness: terminal
 - **Fix** use the person's words (#112's `reason`) in `failure_message`.
 
 ## AgentLoop-16: a malformed reply in the last allowed round is not asked again, #124
+
+**Fixed by nitheesh-me/autose#124.** `_iterate` counts rounds against `max_tool_rounds` itself
+(`counted_rounds`) and takes back the round whose reply was malformed, so the next round runs in
+the same call, as DR-039.c14 says; DR-039's three retries still bound those rounds. Lean proves
+DR-039.c14 for any state with retries left and the cap not yet hit
+(`AutoSE.AgentLoop.malformed_round_not_counted`), with `malformed_in_last_round_asked_again`
+and `round_cap_counts_rounds_that_came_back` beside it. The witness is kept untagged, on the old
+code (`Cfg.malformedCounts`). The repro is an ordinary test now. The record below is as found.
 
 Found while reviewing #112. Lean: `AutoSE.AgentLoop.malformed_in_last_round_not_asked_again`.
 

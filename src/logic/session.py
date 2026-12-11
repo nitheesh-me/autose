@@ -46,7 +46,12 @@ from .common.workspace import Workspace
 from .config import AutoSEConfig
 from .connections import provider_settings
 from .credentials import CredentialStore, ProviderKey, mask_key
-from .errors import AutoSEError, ConfigurationError, InferenceError
+from .errors import (
+    AutoSEError,
+    ConfigurationError,
+    InferenceError,
+    MalformedToolCallError,
+)
 from .inference.base import ChatModel
 from .inference.catalog import LoadedWindow, LoadedWindowReader, ModelInfo
 from .inference.context_advice import (
@@ -426,7 +431,13 @@ def failure_message(exc: BaseException) -> str:
 
     AutoSE's own errors are written for the user; anything else is a bug, where
     the type name (``KeyError: 'stage'``) is often the only useful clue.
+
+    A reply the runtime could not use is the exception: its message is what
+    the model is told, advice for the model, so its words for the person are
+    shown when it has them (#123).
     """
+    if isinstance(exc, MalformedToolCallError) and exc.reason.strip():
+        return f"The model's reply was stopped: {exc.reason.strip()}."
     return str(exc) if isinstance(exc, AutoSEError) else f"{type(exc).__name__}: {exc}"
 
 
