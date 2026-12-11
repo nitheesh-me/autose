@@ -1135,6 +1135,9 @@ class BaseAgent:
             reason=self._cancel.reason,
             rounds=memory.round_count,
             tool_calls=memory.tool_call_count,
+            # Whether there is a reply to keep: a round the stop cut short is
+            # not, so a one-round reply stopped mid-stream keeps none (#150).
+            kept=bool(memory.last_content.strip()),
         )
         return AgentResult(
             content=memory.last_content,
