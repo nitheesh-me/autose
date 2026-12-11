@@ -636,9 +636,12 @@ def test_switching_focus_back_and_forth_keeps_each_session_s_own_stop():
     assert out["b2"] == {"card": STOPPING, "composer": STOPPING}
     assert out["b3"] == {"card": STOPPING, "composer": STOPPING}
     assert out["a2"] == {"card": STOP, "composer": STOP}
-    # B was already stopping by the snapshot; pressing it again in this tab still posts,
-    # as before #131 (the server answers it idempotently).
-    assert out["posted"][0] == ["/api/interrupt", {"session": "A"}]
+    # B was already stopping by the snapshot; pressing it in this tab still posts, as before
+    # #131 (the server answers it again).
+    assert out["posted"] == [
+        ["/api/interrupt", {"session": "A"}],
+        ["/api/interrupt", {"session": "B"}],
+    ]
 
 
 def test_a_failed_interrupt_request_gives_back_only_that_session_s_stop():
@@ -647,6 +650,7 @@ def test_a_failed_interrupt_request_gives_back_only_that_session_s_stop():
         """
   focus("B");
   await press();
+  server.B.stopping = false; // not confirmed yet: only this tab knows B's Stop
   focus("A");
   failing = true;
   await press();
@@ -665,4 +669,35 @@ def test_a_failed_interrupt_request_gives_back_only_that_session_s_stop():
     ]
     assert out["a_failed"] == {"card": STOP, "composer": STOP}
     assert out["a_retried"] == {"card": STOPPING, "composer": STOPPING}
+    assert out["b"] == {"card": STOPPING, "composer": STOPPING}
+
+
+def test_each_session_s_own_frame_or_snapshot_ends_its_pending_stop():
+    """DR-030.c19 (#131): each way a pending Stop ends works on its own, for its own session only.
+
+    A `busy` frame for A ends A's pending Stop while B is focused, with no snapshot after it;
+    a snapshot that shows A no longer running ends it with no `busy` frame. B's pending Stop,
+    not yet confirmed by the server, is kept by both.
+    """
+    out = _run_stop(
+        """
+  focus("A");
+  await press();
+  focus("B");
+  await press();
+  server.A.stopping = false; server.B.stopping = false; // neither confirmed yet
+  onFrame("A", { kind: "busy", running: false });
+  out.busy_only = [stopsRequested.has("A"), stopsRequested.has("B")];
+  server.A = { running: true, stopping: false };
+  focus("A");
+  await press();
+  focus("B");
+  server.A = { running: false, stopping: false };
+  focus("B");
+  out.snapshot_only = [stopsRequested.has("A"), stopsRequested.has("B")];
+  out.b = view();
+"""
+    )
+    assert out["busy_only"] == [False, True]
+    assert out["snapshot_only"] == [False, True]
     assert out["b"] == {"card": STOPPING, "composer": STOPPING}
