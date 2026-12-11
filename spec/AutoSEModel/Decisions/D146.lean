@@ -36,7 +36,7 @@ def optionB (rec : Recorder) : Prop :=
   ∃ digest, rec (craftTurn art) = [("q", digest)] ∧ digest.length < art.length
 
 /-- Today's recorder satisfies A: the whole artifact is the stored answer
-(`session_keeps_stage_artifact`). -/
+(`session_keeps_stage_artifact_before`). -/
 theorem current_code_satisfies_A : optionA today := by
   unfold optionA today craftTurn art; decide +kernel
 

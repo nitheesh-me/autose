@@ -23,6 +23,8 @@ Threading follows the existing seams rather than adding new ones: `WorkflowReque
 
 Network-tool bounds (`web_search`/`fetch_url`'s timeouts, byte caps, and SSRF-relevant address checks) are deliberately **not** exposed here: those are security constraints, not preferences, and a config field that could weaken them is a footgun this decision does not introduce.
 
+**Amended (2026-12-12, #17 pair 15):** Since DR-030 every bound defaults to unlimited. `craft` and `forge` still keep separate sections, so bounding one leaves the other as it was, but the 30/40 tool rounds and 3600/7200 s figures are no longer the defaults.
+
 ## Consequences
 
 ### Positive

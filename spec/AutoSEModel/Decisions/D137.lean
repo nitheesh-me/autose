@@ -35,7 +35,7 @@ theorem current_code_satisfies_B : optionB resolveTarget := by
   cases s <;> simp_all [resolveTarget]
 
 /-- Today's `_resolve_target` violates option A: in craft, `design` goes to Execute, not Plan
-(the same witness as `craft_design_goes_to_execute`). -/
+(the same witness as `craft_design_goes_to_execute_before`). -/
 theorem current_code_violates_A : ¬ optionA resolveTarget := by
   intro h
   have := h .design .plan [.execute] (by decide)

@@ -108,15 +108,15 @@ def test_two_nudges_then_empty_answer_in_execute(tmp_path):
     assert sum(e.type == "agent_nudged" for e in sink.events) == 2
 
 
-@finding(4)
-def test_stream_without_terminal_chunk_is_answered_without_retry(tmp_path):
-    """DR-014.c4 — `AutoSE.AgentLoop.no_terminal_chunk_retried`."""
+def test_stream_without_terminal_chunk_is_a_silent_turn(tmp_path):
+    """DR-014.c4, fixed by nitheesh-me/autose#60 (DR amended) —
+    `AutoSE.AgentLoop.empty_stream_is_a_silent_turn`."""
     agent, _, fake = _agent(tmp_path, [iter([]), iter([]), iter([])])
     stream = agent.stream("q")
     list(stream)
     assert stream.result is not None
-    assert stream.result.stop_reason == "answered"
-    assert fake.calls == 1
+    assert stream.result.stop_reason == "empty_answer"
+    assert fake.calls == 3
 
 
 class _DroppingResponse:
@@ -165,14 +165,17 @@ def test_markers_stripped_from_reasoning():
     assert "<|end|>" not in filtered
 
 
-@finding(8)
-def test_session_memory_never_holds_a_stage_artifact():
-    """DR-004.c1 — `AutoSE.AgentLoop.session_keeps_stage_artifact`."""
+def test_session_memory_records_the_answer_shown():
+    """DR-004.c1, fixed by nitheesh-me/autose#25 (DR amended) —
+    `AutoSE.AgentLoop.session_records_the_answer_shown`."""
     request = RequestMemory("q")
-    request.put("execution_summary", "EXEC ARTIFACT FULL TEXT")
+    request.put("plan", "THE PLAN")
+    request.put("execution_summary", "EXEC SUMMARY")
+    answer = StagedWorkflow._final_answer(None, request)  # type: ignore[arg-type]
     session = SessionMemory()
-    session.record("q", StagedWorkflow._final_answer(None, request))  # type: ignore[arg-type]
-    assert all(e.answer != request.get("execution_summary") for e in session.exchanges)
+    session.record("q", answer)
+    assert [(e.prompt, e.answer) for e in session.exchanges] == [("q", answer)]
+    assert answer.startswith("EXEC SUMMARY") and "THE PLAN" not in answer
 
 
 @finding(9)
