@@ -230,12 +230,8 @@ theorem recordAll_invariant (ks : List Kind) : ∀ st : LiveSt,
       · left; rw [ht, ← hk]; simp [streamed]
       · right; exact hk
 
-/-- DR-033: the timeline keeps every event except the two deltas, up to 400 entries, and when
-full drops an older entry so that `workflow_started` survives, wherever it came in the turn. The
-model keeps the head as well, as the code does; with automatic classification that is
-`classification_started` (#32). -/
-@[dr_claim "DR-033.c1"]
-theorem workflow_started_survives (ks : List Kind) :
+/-- From an empty timeline: at most 400 entries, no delta, and `workflow_started` once recorded. -/
+theorem timeline_bounded_keeps_workflow_started (ks : List Kind) :
     (recordAll {} ks).timeline.length ≤ timelineLimit ∧
       (∀ x ∈ (recordAll {} ks).timeline, streamed x = false) ∧
       (Kind.workflowStarted ∈ ks → Kind.workflowStarted ∈ (recordAll {} ks).timeline) := by
@@ -274,7 +270,7 @@ theorem full_timeline_drops_oldest_other (st : LiveSt) (k : Kind) (h x : Kind)
 /-- The #32 witness's input, after the fix: `workflow_started` is still there at event 402. -/
 theorem workflow_started_kept_after :
     Kind.workflowStarted ∈ (recordAll {} (classifiedTurn 399)).timeline :=
-  (workflow_started_survives _).2.2 (by unfold classifiedTurn; exact List.mem_append_left _ (by decide))
+  (timeline_bounded_keeps_workflow_started _).2.2 (by unfold classifiedTurn; exact List.mem_append_left _ (by decide))
 
 theorem tail_length (n : Nat) (xs : List Char) : (tail n xs).length ≤ n := by
   simp [tail]; omega
@@ -343,5 +339,23 @@ theorem each_event_once (es : List Kind) (k : Nat)
     (h : (es.filter (fun e => !streamed e)).length ≤ timelineLimit) :
     drawn es k = es.filter (fun e => !streamed e) := by
   simp only [drawn, snapshot_consistent es k h, ← List.filter_append, List.take_append_drop]
+
+/-- DR-033: the timeline keeps "every event except the two streaming deltas …, up to 400
+entries. When full, the oldest entry after the first is dropped, so `workflow_started` survives."
+Every other event is recorded, as the newest entry; until the timeline is full it holds exactly
+the turn's events minus the deltas; it never holds more than 400 entries or a delta; and
+`workflow_started`, once recorded, is never the entry dropped, wherever it came in the turn —
+with automatic classification it is not the first (#32). -/
+@[dr_claim "DR-033.c1"]
+theorem workflow_started_survives (ks : List Kind) :
+    (∀ (st : LiveSt) (k : Kind), streamed k = false → (record st k []).timeline.getLast? = some k) ∧
+      ((ks.filter (fun e => !streamed e)).length ≤ timelineLimit →
+        (recordAll {} ks).timeline = ks.filter (fun e => !streamed e)) ∧
+      (recordAll {} ks).timeline.length ≤ timelineLimit ∧
+      (∀ x ∈ (recordAll {} ks).timeline, streamed x = false) ∧
+      (Kind.workflowStarted ∈ ks → Kind.workflowStarted ∈ (recordAll {} ks).timeline) := by
+  refine ⟨fun st k hk => ?_, fun h => ?_, timeline_bounded_keeps_workflow_started ks⟩
+  · rw [record_timeline, hk]; simp
+  · simpa using recordAll_small ks {} (by simpa using h)
 
 end AutoSE.Dashboard.Live

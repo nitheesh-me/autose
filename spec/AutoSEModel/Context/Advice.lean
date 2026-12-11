@@ -534,8 +534,20 @@ def windowChoices (i : MInfo) (minUsable : Nat) (comfortable : Nat := comfortabl
 /-- Before #122, `window_choices` picked each note against `comfortable // 2` only. -/
 def windowChoicesBefore (i : MInfo) (minUsable : Nat) (comfortable : Nat := comfortableTokens) :
     List Choice :=
-  (windowChoices i minUsable comfortable).map fun c =>
-    { c with note := if c.note = .belowMinimum then .minimum else c.note }
+  let ceiling := orNat i.maximum unknownMaximumCap
+  let larger := match i.gpu with
+    | some g => if onCpu (some g) then Note.largerSpill else .largerMayPush
+    | none => .largerMemory
+  let base := presets.filter (fun t => minUsable ≤ t ∧ t ≤ ceiling)
+  let offered := match i.served with
+    | some (n + 1) => insertSorted (n + 1) base
+    | _ => base
+  offered.map fun t =>
+    { tokens := t
+      note := if t < comfortable / 2 then .minimum else if t < comfortable then .tight
+        else if t = comfortable then .room else larger
+      current := i.served == some t
+      recommended := t == max minUsable (min comfortable ceiling) }
 
 /-- DR-035: `window_choices()` offers "the powers of two from AutoSE's minimum to the model's
 maximum". For a model whose maximum is 2^19 (524,288) the offer stops at 262,144: the presets end

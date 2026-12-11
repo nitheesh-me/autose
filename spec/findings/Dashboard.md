@@ -36,8 +36,9 @@ session runs, now looks disabled and says why. Lean proves DR-031.c5
 **Fixed by nitheesh-me/autose#32.** A full timeline now drops its oldest entry that is neither the
 first nor `workflow_started` (the oldest after the first only if every one is `workflow_started`),
 so `workflow_started` survives wherever classification put it. DR-033 is amended to say so
-(DR-033.c8). Lean proves DR-033.c1 (`AutoSE.Dashboard.Live.workflow_started_survives`: at most
-400 entries, no delta, `workflow_started` kept once recorded) and DR-033.c8
+(DR-033.c8). Lean proves DR-033.c1 (`AutoSE.Dashboard.Live.workflow_started_survives`: every
+other event is recorded, as the newest entry; until full the timeline is the turn's events minus
+the deltas; at most 400 entries, no delta, `workflow_started` kept once recorded) and DR-033.c8
 (`full_timeline_drops_oldest_other`); the old witness is now `workflow_started_dropped_before`,
 over `recordBefore`, and the same input is `workflow_started_kept_after`. The repro is now an
 ordinary regression test. The record below is as found.

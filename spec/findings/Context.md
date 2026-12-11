@@ -136,7 +136,7 @@ already out of scope in the register and are unchanged).
 ## Context-5: a window below the floor is noted "AutoSE's minimum", #122 (fixed)
 
 - Fixed by the PR for #122: `window_choices` notes a window below `min_usable` (only the window in
-  use can be one) "below AutoSE's minimum — a run is refused at this size". DR-035 is amended to
+  use can be one) "below AutoSE's minimum — too small for AutoSE to work in". DR-035 is amended to
   say so (DR-035.c15). Lean proves DR-035.c14 (`notes_say_what_the_window_means`: each note
   against where the window stands) and DR-035.c15 (`below_minimum_offered_and_noted`); the old
   witness is kept untagged as `below_minimum_labelled_minimum_before`, over

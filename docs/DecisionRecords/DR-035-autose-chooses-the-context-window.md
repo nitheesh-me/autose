@@ -85,7 +85,7 @@ spills to the CPU. The dashboard's context panel shows them, marks the one in us
 and the suggested one, and applies a choice through `POST /api/context`. It is
 refused while that session is running a turn.
 
-**Amended (2026-12-11, #122):** The window in use is offered even when it is below AutoSE's minimum, and is then noted as below it, since a run is refused at that size. "AutoSE's minimum" is never the note of a window below the minimum.
+**Amended (2026-12-11, #122):** The window in use is offered even when it is below AutoSE's minimum, and is then noted as below it. "AutoSE's minimum" is never the note of a window below the minimum.
 
 ### Remedies say what actually works
 
