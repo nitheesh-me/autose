@@ -257,7 +257,7 @@ against a fake model server. No Lean witness: DR-030.c19 is out of scope (browse
 - **Fix** key the pending stop by session id (a `Set` of ids, or `entry.stopping` on the open
   entry), and clear it from that session's `busy`/`turn` frames.
 
-## Dashboard-14: Connect sends a key to the server before refusing it
+## Dashboard-14: Connect sends a key to the server before refusing it, #157
 
 Seen while checking key handling after #46; run on `verified-se` in the dashboard against a fake
 model server. No Lean witness: `SessionBridge.connect` is not modelled.
@@ -278,7 +278,7 @@ model server. No Lean witness: `SessionBridge.connect` is not modelled.
 - **Fix** call `validate_api_key` on a typed key before the probe, and raise its message as a
   `BridgeError`.
 
-## Dashboard-15: a key from `AUTOSE_API_KEY` is labelled "from config"
+## Dashboard-15: a key from `AUTOSE_API_KEY` is labelled "from config", #158
 
 Seen while checking key handling after #46; run on `verified-se` in the dashboard. No Lean
 witness: the key's source label is not modelled.
