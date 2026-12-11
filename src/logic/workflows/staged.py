@@ -281,13 +281,17 @@ _CHANGE_NOUNS = ("change", "changes", "edit", "edits", "modification", "modifica
 _NOT_ENDS = ("/", "'")
 _GOES_ON = ("and", "or", "so", "then", "just", "only", "please", "thanks", "thank", "at",
             "whatsoever", "yet", "now", "either", "i", "we", "you", "until", "till", "unless",
-            "before", "again", "whatever", "here", "right", "this", "as")
+            "before", "again", "whatever", "here", "right", "this", "as", "directly",
+            "yourself", "today")
+#: "No changes needed", "no changes are required": after "changes", these say
+#: the request is the whole of it.
+_NEEDED = ("needed", "required", "necessary", "wanted")
 #: A line break ends the clause too, unless the next line goes on with a place
 #: ("don't edit anything" / "in harness/"), as a wrapped line does.
 _NARROWERS = ("in", "under", "inside", "within", "except", "other", "but", "outside")
 #: What may come before "no changes" when it is a request ("make no changes",
 #: "just explain, no changes"), unlike "with no changes" or "there are no changes".
-_LEADS_IN = ("make", "please", "want", "but", "and", "just", "so")
+_LEADS_IN = ("make", "please", "want", "like", "but", "and", "just", "so")
 
 
 def _skip(words: list[str], i: int) -> int:
@@ -322,11 +326,19 @@ def _object_ends(words: list[str], i: int) -> bool:
     return i < len(words) and words[i] in _OBJECTS and _ends(words, i + 1)
 
 
+_NEEDED_NEXT = [[w] for w in _NEEDED]
+
+
 def _changes_end(words: list[str], i: int) -> bool:
-    """After "changes": the clause ends, or goes on "to the code" and then ends."""
+    """After "changes": the clause ends, or goes on "to the code" and then ends,
+    or says they are not needed ("no changes needed", "... are required")."""
     j = _skip(words, i)
     if j < len(words) and words[j] == "to":
         return _object_ends(words, j + 1)
+    if j < len(words) and words[j] in _NEEDED:
+        return True
+    if j < len(words) and words[j] in ("are", "is") and words[j + 1:j + 2] in _NEEDED_NEXT:
+        return True
     return _ends(words, i)
 
 

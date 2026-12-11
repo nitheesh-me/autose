@@ -220,7 +220,7 @@ that bare words and dotfiles with no extension are left out rests on the witness
 
 ## Pipeline-9: "Do not make any changes" still nudges Execute to change files (DR-085), #76
 
-- Fixed by #75's PR (with #76): a negated `make`/`making`/`do`/`doing`, an optional
+- Fixed by #75's PR (with #76): a negated `make`/`makes`/`making`/`do`/`doing`, an optional
   determiner and `change(s)`/`edit(s)`/`modification(s)`, ending its clause or going on "to the
   code" and ending, is a request for no changes. The refutation below is now the proof
   `no_changes_request_not_nudged` (any words before it); the old witness is kept, untagged, as

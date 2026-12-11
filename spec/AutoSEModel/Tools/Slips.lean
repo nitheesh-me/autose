@@ -191,12 +191,13 @@ def changeNouns : List String :=
 def goesOn : List String :=
   ["and", "or", "so", "then", "just", "only", "please", "thanks", "thank", "at", "whatsoever",
    "yet", "now", "either", "i", "we", "you", "until", "till", "unless", "before", "again",
-   "whatever", "here", "right", "this", "as"]
+   "whatever", "here", "right", "this", "as", "directly", "yourself", "today"]
+def needed : List String := ["needed", "required", "necessary", "wanted"]
 /-- `_NOT_ENDS`: characters that join a path or a quote to the phrase, not end it. -/
 def notEnds : List String := ["/", "'"]
 def narrowers : List String :=
   ["in", "under", "inside", "within", "except", "other", "but", "outside"]
-def leadsIn : List String := ["make", "please", "want", "but", "and", "just", "so"]
+def leadsIn : List String := ["make", "please", "want", "like", "but", "and", "just", "so"]
 
 def isWordChar (c : Char) : Bool := c.isAlphanum || c == '_'
 
@@ -258,12 +259,16 @@ def objectEnds (ws : List String) : Bool :=
     if determiners.contains d then objectThenEnd (dropBreaks rest) else objectThenEnd (d :: rest)
   | [] => false
 
-/-- `_changes_end`: after "changes", the clause ends, or goes on "to the code" and ends. -/
+/-- `_changes_end`: after "changes", the clause ends, goes on "to the code" and ends, or says
+they are not needed. -/
 @[py_mirror "logic.workflows.staged._changes_end"]
 def changesEnd (ws : List String) : Bool :=
   match dropBreaks ws with
   | "to" :: rest => objectEnds rest
-  | _ => ends ws
+  | w :: rest =>
+    needed.contains w ||
+      ((w == "are" || w == "is") && (rest.head?.any (needed.contains ·))) || ends ws
+  | [] => ends ws
 
 def nounThenEnd : List String → Bool
   | n :: rest => changeNouns.contains n && changesEnd rest

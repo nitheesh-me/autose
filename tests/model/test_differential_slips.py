@@ -240,7 +240,7 @@ VOCAB = ["do", "not", "don't", "dont", "never", "without", "change", "changes", 
          "making", "doing", "modifications", "any", "the", "my", "a", "file", "files", "code",
          "anything", "to", "in", "under", "/", "'", "outside", "but", "no", "style", "fix", "please", "and",
          "just", "at", "want", "with", "are", "harness/", "income", ".", ",", "?", "-", "\n", "*", "`", '"', "…", "for", "now",
-         "until"]
+         "until", "needed", "is", "like"]
 
 #: Whole phrases, so that most examples come near a match and the word after it varies.
 PHRASES = ["do not change any files", "don't modify the code", "never touch anything",
@@ -432,6 +432,7 @@ def test_fact_table(model):
         assert facts[key] == list(table), key
     assert facts["narrowers"] == list(staged._NARROWERS)
     assert facts["not_ends"] == list(staged._NOT_ENDS)
+    assert facts["needed"] == list(staged._NEEDED)
     # A mark is a word of its own to `_words`, and `_is_mark` says so.
     for mark in (".", ",", "*", "`", '"', "…", "(", "-", "—", ">", "\U0001f64f"):
         assert staged._words(f"x {mark} y") == ["x", mark, "y"], mark
