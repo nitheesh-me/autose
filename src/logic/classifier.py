@@ -48,11 +48,7 @@ Tiers, from least to most effort:
 
 Guidance:
 - Judge the work the request implies, not how politely or briefly it is worded.
-- "How does X work?", "what does this file do?", "fix this typo" -> spark.
-- "Add feature X", "fix this bug", "write tests for Y" -> craft.
-- "Restructure X", "design Y", "change how the system does Z", anything
-  spanning many files or requiring you to make significant design decisions
-  yourself -> forge.
+{guidance}
 - A short follow-up inside an ongoing task ("yes, do that", "use the other
   approach") is part of that task. Judge it by the work it continues.
 
@@ -165,10 +161,15 @@ class TaskClassifier:
         tiers = "\n".join(
             f"- {name}: {TIER_SPECS[name].classifier_hint}" for name in TIERS
         )
+        guidance = "\n".join(
+            f"- {TIER_SPECS[name].classifier_examples} -> {name}."
+            for name in TIERS
+            if TIER_SPECS[name].classifier_examples
+        )
         template = resolve_prompt(
             "classifier_system", _SYSTEM_PROMPT, self._prompt_overrides
         )
-        return format_prompt(template, tiers=tiers)
+        return format_prompt(template, tiers=tiers, guidance=guidance)
 
     def _user_prompt(self) -> str:
         return resolve_prompt("classifier_user", _USER_PROMPT, self._prompt_overrides)

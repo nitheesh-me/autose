@@ -754,7 +754,8 @@ def defaultBounds : Bounds := ⟨-1, -1, -1, -1⟩
 
 /-- `Tuning.tiers`: one section per name in `tiers`, in that order: the one `given` for it, or
 the default. `from_mapping` builds `given` by merging `tuning.<tier>` over the default, and the
-constructor fills in the rest (#35). -/
+constructor fills in the rest (#35). A name in `given` that is not in `tiers` is left out here;
+Python's constructor raises `ValueError` for it instead (a test covers that). -/
 @[py_mirror "logic.tuning.Tuning.__post_init__"]
 def tierTuning (tiers : List String) (given : String → Option Bounds) : List (String × Bounds) :=
   tiers.map fun t => (t, (given t).getD defaultBounds)

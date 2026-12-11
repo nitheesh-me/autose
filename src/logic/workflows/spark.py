@@ -31,7 +31,7 @@ from ..common.workspace import Workspace
 from ..errors import WorkspaceEscapeError
 from ..inference.types import Usage
 from ..prompt_overrides import format_prompt, resolve_prompt
-from ..tiers import SPARK
+from ..tiers import CRAFT, SPARK
 from .base import WorkflowOutcome, WorkflowRequest, register_workflow
 
 __all__ = ["SparkAgent", "SparkWorkflow", "SPARK_TOOL_NAMES", "SPARK_MAX_FILES"]
@@ -40,7 +40,7 @@ __all__ = ["SparkAgent", "SparkWorkflow", "SPARK_TOOL_NAMES", "SPARK_MAX_FILES"]
 SPARK_MAX_FILES = 1
 
 #: What an edit to one more file is told (DR-003, decision #142).
-MORE_THAN_ONE_FILE = "this needs more than one file; switch to craft"
+MORE_THAN_ONE_FILE = f"this needs more than one file; switch to {CRAFT}"
 
 #: Read, search, check — plus the one trivial edit the tier allows.
 SPARK_TOOL_NAMES: tuple[str, ...] = READ_ONLY_TOOL_NAMES + (
@@ -49,7 +49,7 @@ SPARK_TOOL_NAMES: tuple[str, ...] = READ_ONLY_TOOL_NAMES + (
 ) + BACKGROUND_TOOL_NAMES
 
 _SYSTEM_PROMPT = """\
-You are AutoSE running in `spark` mode: the fast, lightweight tier.
+You are AutoSE running in `{tier}` mode: the fast, lightweight tier.
 
 You are working inside this workspace:
   {workspace}
@@ -74,7 +74,7 @@ How to work:
 
 If the request turns out to need real planning — several files, a new module,
 a design decision, anything you cannot finish in one pass — do not attempt it.
-Say plainly that it needs the `craft` tier and why, in one or two
+Say plainly that it needs the `{next_tier}` tier and why, in one or two
 sentences, and stop.
 """
 
@@ -89,7 +89,12 @@ class SparkAgent(BaseAgent):
         super().__init__(**kwargs)
 
     def system_prompt(self) -> str:
-        return format_prompt(self._system_prompt_template, workspace=self.workspace.root)
+        return format_prompt(
+            self._system_prompt_template,
+            workspace=self.workspace.root,
+            tier=SPARK,
+            next_tier=CRAFT,
+        )
 
 
 class OneFileEdits:
@@ -112,7 +117,7 @@ class OneFileEdits:
             return NothingStarted(
                 f"Error: {MORE_THAN_ONE_FILE}. This spark turn has already changed "
                 f"{self.changed[0]}, and a spark turn changes one file. Say in your answer "
-                "that the request needs the craft tier, and stop."
+                f"that the request needs the {CRAFT} tier, and stop."
             )
         result = self._edit(path, edits, workspace=workspace, **kwargs)
         if key not in self.changed and not str(result).lstrip().startswith("Error"):

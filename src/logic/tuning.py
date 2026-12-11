@@ -23,7 +23,6 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from dataclasses import dataclass, field, fields, replace
-from types import MappingProxyType
 from typing import TYPE_CHECKING, Any, TypeVar
 
 if TYPE_CHECKING:  # pragma: no cover - typing only
@@ -213,12 +212,11 @@ class Tuning:
             raise ValueError(
                 f"unknown tier(s) in Tuning.tiers: {', '.join(sorted(unknown))}"
             )
+        # A plain dict, so `Tuning` still copies, pickles and `asdict`s.
         object.__setattr__(
             self,
             "tiers",
-            MappingProxyType(
-                {tier: self.tiers.get(tier, TierBounds()) for tier in TIERS}
-            ),
+            {tier: self.tiers.get(tier, TierBounds()) for tier in TIERS},
         )
 
     def bounds(self, tier: str) -> TierBounds:

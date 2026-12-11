@@ -1403,12 +1403,14 @@ BOUNDS = st.fixed_dictionaries({k: st.integers(-1, 50) for k in (
 
 @mirrors("logic.workflows.staged._bounds_from_tuning")
 @mirrors("logic.tuning.TierBounds")
+@mirrors("logic.tuning.Tuning.__post_init__")
+@mirrors("logic.tuning.Tuning.bounds")
 @PSETTINGS
-@given(tier=st.sampled_from(["spark", "craft", "forge"]), spark=BOUNDS, craft=BOUNDS, forge=BOUNDS)
-def test_providers_bounds(model, tier, spark, craft, forge):
-    tuning = Tuning(tiers={"spark": TierBounds(**spark), "craft": TierBounds(**craft),
-                           "forge": TierBounds(**forge)})
+@given(tier=st.sampled_from(["spark", "craft", "forge"]),
+       given_sections=st.dictionaries(st.sampled_from(["spark", "craft", "forge"]), BOUNDS))
+def test_providers_bounds(model, tier, given_sections):
+    """A tier left out of `Tuning(tiers=...)` gets the default bounds, in both (#35)."""
+    tuning = Tuning(tiers={name: TierBounds(**b) for name, b in given_sections.items()})
     got = _bounds_from_tuning(tier, tuning)
-    lean = model("providers_bounds", tier=tier,
-                 tuning={"spark": spark, "craft": craft, "forge": forge})
+    lean = model("providers_bounds", tier=tier, tuning=given_sections)
     assert lean == {k: getattr(got, k) for k in lean}

@@ -7,6 +7,9 @@ here verbatim in reduced form: one named `Tuning` field per tier, read by name.
 
 from __future__ import annotations
 
+import copy
+import dataclasses
+import pickle
 import re
 
 import pytest
@@ -169,3 +172,40 @@ def test_tuning_stays_equal_and_hashable():
     assert Tuning() == Tuning.from_mapping({})
     assert hash(Tuning()) == hash(Tuning.from_mapping({}))
     assert Tuning.from_mapping({"spark": {"max_tool_rounds": 2}}) != Tuning()
+
+
+def test_tuning_still_copies_pickles_and_converts():
+    tuning = Tuning.from_mapping({"forge": {"max_tool_rounds": 5}})
+    assert copy.deepcopy(tuning) == tuning
+    assert pickle.loads(pickle.dumps(tuning)) == tuning
+    assert dataclasses.replace(tuning) == tuning
+    assert dataclasses.asdict(tuning)["tiers"]["forge"]["max_tool_rounds"] == 5
+
+
+def test_the_classifier_and_spark_prompts_are_the_same_as_before(tmp_path):
+    """The guidance lines and spark's prompt and refusal now take the names from `tiers.py`."""
+    from logic.classifier import _SYSTEM_PROMPT
+    from logic.workflows.spark import MORE_THAN_ONE_FILE, SparkAgent
+
+    classifier = TaskClassifier(ScriptedChatModel([]))
+    prompt = classifier._system_prompt()
+    assert "{guidance}" in _SYSTEM_PROMPT
+    assert OLD_GUIDANCE in prompt
+    assert MORE_THAN_ONE_FILE == "this needs more than one file; switch to craft"
+    ws = Workspace.at(tmp_path)
+    agent = SparkAgent(model=ScriptedChatModel([]), tools={}, workspace=ws,
+                       events=RecordingEventSink(),
+                       approval_gate=RecordingApprovalGate(default=True))
+    spark_prompt = agent.system_prompt()
+    assert spark_prompt.startswith("You are AutoSE running in `spark` mode: the fast")
+    assert "Say plainly that it needs the `craft` tier and why" in spark_prompt
+
+
+#: The classifier's guidance lines before #35.
+OLD_GUIDANCE = """\
+- "How does X work?", "what does this file do?", "fix this typo" -> spark.
+- "Add feature X", "fix this bug", "write tests for Y" -> craft.
+- "Restructure X", "design Y", "change how the system does Z", anything
+  spanning many files or requiring you to make significant design decisions
+  yourself -> forge.
+"""

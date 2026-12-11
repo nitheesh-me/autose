@@ -22,9 +22,10 @@ open AutoSE
 /-! ## The tables -/
 
 /-- Files under `src/` other than `logic/tiers.py` that spell a tier name (`spark`, `craft`,
-`forge`) as a string constant, an attribute, a name, or a keyword argument. None since #35:
-`Tuning`'s sections, the classifier's prose hints and spark's round cap take the names from
-`TIERS`. -/
+`forge`) as a whole string constant, an attribute, a name, or a keyword argument. None since
+#35: `Tuning`'s sections, the classifier's prose hints and guidance, and spark's round cap,
+prompt and refusal take the names from `tiers.py`. Prose that mentions a tier inside a longer
+string (docstrings, stage prompts, the window notes) is not counted. -/
 def tierNameSites : List String := []
 
 /-- `tierNameSites` before #35. -/
@@ -225,7 +226,8 @@ theorem tier_names_rehardcoded_before :
     tierNameSitesBefore ≠ [] ∧ "logic/tuning.py" ∈ tierNameSitesBefore := by
   decide
 
-/-- DR-003 (#35): no file under `src/` but `tiers.py` spells a tier name, and `Tuning`'s
+/-- DR-003 (#35): no file under `src/` but `tiers.py` spells a tier name as code (`tierNameSites`
+says what is counted), and `Tuning`'s
 per-tier sections are built from the tier list, so every tier in it, the shipped three or one
 added later, has bounds: the ones its `tuning.<tier>` section configures, or the defaults. -/
 @[dr_claim "DR-003.c1"]
