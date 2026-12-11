@@ -50,3 +50,11 @@ kind = "safety"
 scope = "model"
 reason = ""
 python = ["logic.tuning._merged", "logic.errors.ConfigurationError"]
+
+[[claim]]
+id = "DR-021.c7"
+quote = "The `session` section gains `max_exchange_chars` (default 100,000), the size each stored prompt and answer in session memory is cut to (DR-004)."
+kind = "architecture"
+scope = "model"
+reason = ""
+python = ["logic.tuning.SessionTuning", "logic.session.Session.__init__"]

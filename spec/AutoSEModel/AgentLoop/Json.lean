@@ -99,7 +99,8 @@ def sessionRecord (j : Json) : Except String Json := do
   let intO (k : String) : Option Int := (j.getObjValAs? Int k).toOption
   let cfg : SessionCfg := { maxVerbatim := AutoSE.Session.Store.effective (intO "max_verbatim") 4,
                             maxSummary := AutoSE.Session.Store.effective (intO "max_summary") 2000,
-                            compress := boolD j "compress" true }
+                            compress := boolD j "compress" true,
+                            maxExchange := AutoSE.Session.Store.effectiveCap (intO "max_exchange") 100000 }
   let outs ← (← arr j "outs").mapM fun o => return (o.getStr?).toOption
   let recs ← pairs j "records"
   -- each record consumes the summariser outputs its own re-bound needs, in order

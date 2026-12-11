@@ -889,3 +889,19 @@ def test_without_an_entry_the_built_in_summary_prompt_is_sent(scripted, tmp_path
     session.run("p2")
     sent = scripted["model"].requests[-1]["messages"][0]["content"]
     assert sent.startswith("Condense this conversation history")
+
+
+def test_the_session_shows_the_whole_answer_and_stores_a_cut_copy(scripted, tmp_path):
+    """#26 (decided in #147): the turn's answer, which the person is shown, is never cut; only
+    session memory's copy is, with a marker."""
+    from logic.tuning import SessionTuning
+
+    long = "y" * 50
+    session = _session(
+        scripted, tmp_path, [answer(long)],
+        tuning=replace(Tuning(), session=SessionTuning(max_exchange_chars=20)),
+    )
+    turn = session.run("hello")
+    assert turn.answer == long
+    assert session.memory.exchanges[-1].answer == (
+        "y" * 20 + "\n[… cut from the stored copy at 20 characters]")
