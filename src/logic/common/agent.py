@@ -376,6 +376,10 @@ class BaseAgent:
     requires_changes: bool = False
     #: What a stalled agent is told when asked to answer with tools removed.
     forced_answer_notice: str = _NUDGE_AFTER_TOOLS
+    #: Whether a stopped call's text is kept as the answer. A stage's is not:
+    #: the staged runner keeps only the artifacts of finished stages, so its
+    #: `agent_cancelled` says nothing was kept (#150).
+    keeps_a_stopped_reply: bool = True
 
     def __init__(
         self,
@@ -1136,8 +1140,9 @@ class BaseAgent:
             rounds=memory.round_count,
             tool_calls=memory.tool_call_count,
             # Whether there is a reply to keep: a round the stop cut short is
-            # not, so a one-round reply stopped mid-stream keeps none (#150).
-            kept=bool(memory.last_content.strip()),
+            # not, so a one-round reply stopped mid-stream keeps none (#150);
+            # nor does a stage, whose runner drops a stopped stage's text.
+            kept=self.keeps_a_stopped_reply and bool(memory.last_content.strip()),
         )
         return AgentResult(
             content=memory.last_content,

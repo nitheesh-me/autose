@@ -410,6 +410,40 @@ def test_stopping_a_staged_run_keeps_its_finished_artifacts(tmp_path):
     assert "you pressed ctrl-c" in outcome.answer
 
 
+def test_a_stopped_stage_does_not_say_it_kept_its_text(tmp_path):
+    """#150 in craft: Execute narrates a round ("Let me look.") and is stopped before the
+    next. The staged run drops that text (only finished stages' artifacts are kept), so the
+    stage's `agent_cancelled` says nothing was kept, as the panel below it does."""
+    (tmp_path / "m.txt").write_text("x", encoding="utf-8")
+    token = CancelToken()
+    script = [
+        _answer(plan("R1")),
+        calls(tool_call("read_file", path="m.txt"), content="Let me look."),
+    ] + [_answer(execute("R1"))] * 2
+
+    class _StopAfterExecutesFirstRound(ScriptedChatModel):
+        def stream(self, *args, **kwargs):
+            yield from super().stream(*args, **kwargs)
+            if self.call_count == 2:
+                token.request("you pressed ctrl-c")
+
+    events = RecordingEventSink()
+    request = WorkflowRequest(
+        prompt="add a helper",
+        workspace=Workspace.at(tmp_path),
+        model=_StopAfterExecutesFirstRound(script),
+        events=events,
+        approval_gate=RecordingApprovalGate(default=True),
+        cancel=token,
+    )
+    outcome = CraftWorkflow().run(request)
+
+    assert outcome.stop_reason == "cancelled"
+    assert "Let me look." not in outcome.answer
+    (stopped,) = events.of_type("agent_cancelled")
+    assert (stopped.data["stage"], stopped.data["kept"]) == ("execute", False)
+
+
 def test_a_stopped_run_is_never_reported_as_a_success(tmp_path):
     """DR-009's rule, extended to DR-030's new stop reason."""
     from logic.workflows.base import WorkflowOutcome
