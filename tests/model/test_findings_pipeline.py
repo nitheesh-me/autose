@@ -173,9 +173,11 @@ def test_a_request_for_no_changes_is_not_nudged():
     assert asks_for_no_changes("Explain how the parser works. Do not make any changes.")
 
 
-@finding(10)
 def test_an_execute_that_changed_nothing_runs_again(tmp_path):
-    """DR-085.c10 — `AutoSE.Tools.Slips.unchanged_write_keeps_ledger`."""
+    """DR-085.c10, fixed by nitheesh-me/autose#77 — `AutoSE.Tools.Slips.ledger_kept_only_after_a_change`.
+
+    Execute writes `agent.py` back with the content it already had, then reports twice
+    without a ledger. It changed nothing, so it is run again (a `stage_retry`)."""
     (tmp_path / "agent.py").write_text("old\n", encoding="utf-8")
     same = CompletionResult(tool_calls=(ToolCall(
         id="c1", name="write_file", arguments={"path": "agent.py", "content": "old\n"},

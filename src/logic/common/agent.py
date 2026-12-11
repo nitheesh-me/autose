@@ -584,6 +584,11 @@ class BaseAgent:
         # shell command runs, since either may change what the same write
         # would now do (DR-070).
         failed_writes: dict[tuple[str, str], int] = {}
+        # What the target file of each failed write held when it failed. A
+        # command left running in the background (DR-062) can rewrite it with
+        # no call in between, so a resend is refused only while the file still
+        # holds this (#120).
+        failed_on: dict[tuple[str, str], str] = {}
         stalled_rounds = 0
         patient_waits = 0
         # How many of the current no-progress rounds were also rounds the
@@ -843,6 +848,7 @@ class BaseAgent:
                     # targets, so the same write could now succeed.
                     if _may_have_changed_files(call, result):
                         failed_writes.clear()
+                        failed_on.clear()
                     if self._is_new_evidence(
                         call, result.content, seen_results, copy_names
                     ):
@@ -859,6 +865,16 @@ class BaseAgent:
                 if call.name not in READ_ONLY_TOOL_NAMES:
                     write_key = self._repeat_key(call)
                     sends = failed_writes.get(write_key, 0) if write_key else 0
+                    if (
+                        write_key is not None
+                        and sends
+                        and failed_on.get(write_key) != self._file_state(call)
+                    ):
+                        # The file is not what the write failed against, so
+                        # it may now succeed: run it, as a first send (#120).
+                        del failed_writes[write_key]
+                        failed_on.pop(write_key, None)
+                        sends = 0
                     if sends:
                         # The same arguments against unchanged files: running
                         # it again can only return the same error.
@@ -886,8 +902,12 @@ class BaseAgent:
                             )
                         continue
                     result = self._executor.execute(call)
-                    if not _is_error_result(result.content) and self._is_revert(
-                        call, file_versions, written_contents, copy_names
+                    if (
+                        result.executed
+                        and not _is_error_result(result.content)
+                        and self._is_revert(
+                            call, file_versions, written_contents, copy_names
+                        )
                     ):
                         # Back to a version this run already had: whatever was
                         # learned at that version still holds, so the tallies
@@ -899,27 +919,28 @@ class BaseAgent:
                             ),
                         )
                         changes_made += 1
-                        if result.executed:
-                            failed_writes.clear()
+                        failed_writes.clear()
+                        failed_on.clear()
                         continue
                     memory.add_tool_result(call.id, result.content)
-                    if _is_error_result(result.content):
+                    if not result.executed or _is_error_result(result.content):
                         # Nothing changed, so the tallies stand, and the same
                         # failure again is no progress. Clearing them on every
                         # mutating call let a model resend a failing write
                         # hundreds of times without tripping the stall guard.
-                        if write_key is not None:
+                        # A write the person denied did not run either: it is
+                        # no change, and the failed writes it follows would
+                        # fail the same way, so their record stands (#58,
+                        # #119). It is not recorded itself (DR-070).
+                        if write_key is not None and _is_error_result(result.content):
                             failed_writes[write_key] = 1
+                            failed_on[write_key] = self._file_state(call)
                         if self._is_new_evidence(call, result.content, seen_results):
                             progressed = True
                         continue
                     changes_made += 1
-                    # A write the person denied changed no file, so the
-                    # failed writes it follows would fail the same way and
-                    # their record stands (#58). (The rest of this branch
-                    # still treats a denial as a write; that is outside #58.)
-                    if result.executed:
-                        failed_writes.clear()
+                    failed_writes.clear()
+                    failed_on.clear()
                     # State may just have changed under whatever a read-only
                     # call returned earlier, so neither its repeat count nor
                     # its result is evidence of stalling any more.
@@ -1161,6 +1182,24 @@ class BaseAgent:
             return int(end) == int(start)
         except (TypeError, ValueError):
             return False
+
+    def _file_state(self, call: ToolCall) -> str:
+        """What a write call's target file holds now, as a digest.
+
+        `absent` for a file that does not exist, and `unreadable` when the path
+        cannot be read as a file (outside the workspace, a directory): a write
+        to such a path fails on its arguments, whatever happens to the files.
+        """
+        path = call.arguments.get("path")
+        if not isinstance(path, str):
+            return "unreadable"
+        try:
+            target = self._workspace.resolve(path)
+            if not target.exists():
+                return "absent"
+            return hashlib.sha256(target.read_bytes()).hexdigest()
+        except Exception:  # noqa: BLE001 - unreadable means "cannot tell"
+            return "unreadable"
 
     @staticmethod
     def _shape_digest(data: bytes) -> str:

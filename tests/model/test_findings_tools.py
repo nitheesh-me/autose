@@ -169,19 +169,20 @@ class _Execute(_Stage):
     requires_changes = True
 
 
-@finding(11)
 def test_a_denied_write_is_not_counted_as_a_change(tmp_path):
-    """CODE.requires-changes — `AutoSE.Tools.FailedWrite.denied_write_counts_as_change`.
+    """CODE.requires-changes, fixed by nitheesh-me/autose#119 — `AutoSE.Tools.FailedWrite.change_needs_a_write_that_ran`.
 
     With edits gated (`ApprovalPolicy.including_edits()`), Execute's only write is denied. The
-    stage changed no file, so before it answers it is told to make the changes.
+    stage changed no file, so before it answers it is told to make the changes, as many times
+    as a stage that never wrote (`_MAX_NO_CHANGE_NUDGES`).
     """
+    from logic.common.agent import _MAX_NO_CHANGE_NUDGES
     from logic.common.approval import ApprovalPolicy
 
     events = RecordingEventSink()
     agent = _Execute(
-        model=ScriptedChatModel([calls(tool_call("write_file", path="a.py", content="x = 1\n")),
-                                 answer("done"), answer("done")]),
+        model=ScriptedChatModel([calls(tool_call("write_file", path="a.py", content="x = 1\n"))]
+                                + [answer("done")] * (_MAX_NO_CHANGE_NUDGES + 1)),
         tools=catalog_subset("write_file"), workspace=Workspace.at(tmp_path), events=events,
         approval_gate=RecordingApprovalGate(default=False),
         approval_policy=ApprovalPolicy.including_edits(),
@@ -189,16 +190,48 @@ def test_a_denied_write_is_not_counted_as_a_change(tmp_path):
     agent.run("go")
     assert not (tmp_path / "a.py").exists()
     assert [e.message for e in events.of_type("agent_nudged")] == [
-        "asked to make the changes; none were made"]
+        "asked to make the changes; none were made"] * _MAX_NO_CHANGE_NUDGES
 
 
-@finding(12)
+def test_a_denied_write_gets_no_revert_note(tmp_path):
+    """CODE.requires-changes, fixed by nitheesh-me/autose#119 — `AutoSE.Tools.FailedWrite.change_needs_a_write_that_ran`.
+
+    The same stage writes `a.py` as `x = 1`, then `x = 2` (both approved), then `x = 1`
+    again, which the person denies. The file is still `x = 2`, so the denial is all the model
+    is told: no note that it went back to content it wrote before.
+    """
+    from logic.common.approval import ApprovalDecision, ApprovalPolicy
+
+    class ThirdDenied:
+        def __init__(self):
+            self.asked = 0
+
+        def request(self, request):
+            self.asked += 1
+            return ApprovalDecision(approved=self.asked < 3, reason="scripted test decision")
+
+    def write(text):
+        return calls(tool_call("write_file", path="a.py", content=text))
+
+    model = ScriptedChatModel([write("x = 1\n"), write("x = 2\n"), write("x = 1\n"),
+                               answer("done")])
+    agent = _Execute(model=model, tools=catalog_subset("write_file"),
+                     workspace=Workspace.at(tmp_path), events=RecordingEventSink(),
+                     approval_gate=ThirdDenied(),
+                     approval_policy=ApprovalPolicy.including_edits())
+    agent.run("go")
+    denied = [m["content"] for m in model.requests[3]["messages"] if m.get("role") == "tool"][-1]
+    assert denied.startswith("Denied:")
+    assert "already wrote earlier" not in denied
+    assert (tmp_path / "a.py").read_text() == "x = 2\n"
+
+
 def test_a_failed_write_is_not_refused_after_a_background_command_changed_its_file(tmp_path):
-    """DR-070.c8 — `AutoSE.Tools.FailedWrite.background_change_unseen`.
+    """DR-070.c8, fixed by nitheesh-me/autose#120 — `AutoSE.Tools.FailedWrite.refusal_states_checked_facts`.
 
     A background command (DR-062) is started, then an edit fails. While the model writes its
-    next reply the command rewrites the file, so the same edit would now succeed. The resend is
-    refused with "No file has changed since".
+    next reply the command rewrites the file, so the same edit would now succeed. The resend
+    used to be refused with "No file has changed since"; it now runs, and succeeds.
     """
     import os
     from functools import partial

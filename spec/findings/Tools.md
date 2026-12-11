@@ -166,6 +166,14 @@ denied commands and writes, unknown tools, fetches and background reads. The rec
 
 ## Tools-11: a denied write counts as a change, #119
 
+**Fixed by nitheesh-me/autose#119.** In the write branch of `_iterate`, a call the executor did
+not run (`result.executed` false, as for a denial) is handled like a failed one: it adds nothing
+to `changes_made`, skips the revert check (so no "already wrote earlier" note), and leaves the
+read tallies and the failed-write record as they were. It counts as progress only when its
+result is new. Lean proves CODE.requires-changes (`change_needs_a_write_that_ran`, on
+`countsAsChange`, which now reads `executed`); the witness below is kept untagged against the
+loop before this fix (`countsAsChangeBefore`). The record below is as found.
+
 Found while reviewing #113. Lean: `AutoSE.Tools.FailedWrite.denied_write_counts_as_change`.
 
 - **Claim** CODE.requires-changes (added): "Whether finishing without one successful
@@ -179,6 +187,16 @@ Found while reviewing #113. Lean: `AutoSE.Tools.FailedWrite.denied_write_counts_
 - **Fix** skip the rest of the write branch when `result.executed` is false.
 
 ## Tools-12: a failed write resent after a background command changed its file is refused, #120
+
+**Fixed by nitheesh-me/autose#120, with an amendment to DR-070 (2026-12-11).** When a write
+fails, `_iterate` keeps what its target file then held (`failed_on`, a digest from
+`BaseAgent._file_state`: the content's SHA-256, `absent`, or `unreadable`). A later send is
+refused only while the file still has that digest; otherwise the record for that call is dropped
+and it runs as a first send. Lean models the comparison as the oracle `Call.fileSame` and proves
+DR-070.c8 (`refusal_states_checked_facts`) and the new DR-070.c9
+(`resend_refused_only_while_file_same`); the witness below is kept untagged against the loop
+before this fix (`onCallBefore120`). The differential test gains an `outside` step, `t.py`
+rewritten between two calls. The record below is as found.
 
 Found while reviewing #113. Lean: `AutoSE.Tools.FailedWrite.background_change_unseen`.
 

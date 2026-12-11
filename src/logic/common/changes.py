@@ -505,7 +505,9 @@ def track_changes(
     Instruments the agent's *own* cloned registry (DR-008), so the wrapper
     dies with the agent and no restoration step is needed. A ``None`` journal
     is a no-op, which is what lets a caller with nothing to record use the
-    same code path.
+    same code path. *on_change* is told the path of each accepted write that
+    changed what the file holds; one that wrote back the same bytes is not a
+    change (#77).
     """
     if journal is None and on_change is None:
         return
@@ -522,9 +524,16 @@ def track_changes(
                 return recorded
 
             def notifying(path: str = "", *args: Any, **kwargs: Any) -> str:
+                before = _file_digest(agent, path)
                 result = recorded(path, *args, **kwargs)
-                if path and isinstance(result, str) and not result.startswith(
-                    _ERROR_PREFIX
+                if (
+                    path
+                    and isinstance(result, str)
+                    and not result.startswith(_ERROR_PREFIX)
+                    # A write that left the file as it was changed nothing,
+                    # so it does not count as a change (DR-085, #77). When
+                    # either read failed, equality proves nothing.
+                    and (before is None or before != _file_digest(agent, path))
                 ):
                     on_change(path)
                 return result
@@ -535,6 +544,26 @@ def track_changes(
 
 
 # -- helpers ------------------------------------------------------------------
+
+
+def _file_digest(agent: Any, path: str) -> bytes | None:
+    """A fingerprint of what *path* holds in the agent's workspace.
+
+    ``None`` when it cannot be told: no path, no workspace, a path outside it,
+    or a read that failed.
+    """
+    workspace = getattr(agent, "workspace", None)
+    if not path or workspace is None:
+        return None
+    try:
+        target = workspace.resolve(path)
+        if not target.exists():
+            return _digest(None)
+        if not target.is_file():
+            return None
+        return _digest(target.read_bytes())
+    except Exception:  # noqa: BLE001 - unreadable means "cannot tell"
+        return None
 
 
 def _digest(content: bytes | None) -> bytes:

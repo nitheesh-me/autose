@@ -66,3 +66,11 @@ kind = "safety"
 scope = "model"
 reason = ""
 python = ["logic.common.agent.BaseAgent._iterate"]
+
+[[claim]]
+id = "DR-070.c9"
+quote = "The record also keeps what the failed write's file held when it failed, and a later send is refused only while the file still holds it."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.agent.BaseAgent._iterate", "logic.common.agent.BaseAgent._file_state"]
