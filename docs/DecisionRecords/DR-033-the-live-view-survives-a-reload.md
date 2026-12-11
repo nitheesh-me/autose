@@ -3,7 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-10-17
 - **Decision owners:** AutoSE maintainers
-- **Scope:** `src/gui/bridge.py`, `src/gui/static/app.js`, and one new event, `round_usage`, in `src/logic/common/agent.py`. Builds on DR-029 (the dashboard streams events over SSE) and DR-031 (several sessions, each with its own turn). Amended for which entry a full timeline drops when classification came first (#32): `_Live.record`.
+- **Scope:** `src/gui/bridge.py`, `src/gui/static/app.js`, and one new event, `round_usage`, in `src/logic/common/agent.py`. Builds on DR-029 (the dashboard streams events over SSE) and DR-031 (several sessions, each with its own turn). Amended for which entry a full timeline drops when classification came first (#32): `_Live.record`. Amended again so that a full timeline keeps each `stage_started` too (#181).
 
 ## Context
 
@@ -42,6 +42,8 @@ of the current stage's output and of the reasoning. All of it resets when the
 next turn starts.
 
 **Amended (2026-12-11, #32):** `workflow_started` is kept wherever it comes in the turn. When the dashboard classifies the tier itself, `classification_started` and `classification_finished` come before it, so a full timeline drops its oldest entry that is neither the first nor `workflow_started`.
+
+**Amended (2026-12-11, #181):** A full timeline also keeps each `stage_started`, which marks its station: it drops its oldest entry that is neither the first, nor `workflow_started`, nor a `stage_started`. Only if every later entry is one of those does it drop the oldest `stage_started`, so the timeline stays bounded.
 
 The focused session's `current` in `/api/state` carries `timeline`,
 `narration` and `thinking`. The rail's per-session summaries do not, so six open

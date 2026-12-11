@@ -48,9 +48,9 @@ def test_a_too_small_window_warns_and_a_deliberate_cap_does_not():
     `AutoSE.Context.Advice.too_small_window_warns`."""
     capped = ModelInfo("m", context_length=32768, max_context_length=262144)
     assert capped.is_context_capped
-    assert _capability_warnings(capped, "ollama") == ()
+    assert _capability_warnings(capped, "ollama", floor=8192) == ()
     small = _capability_warnings(ModelInfo("m", context_length=16384, max_context_length=262144),
-                                 "ollama")
+                                 "ollama", floor=8192)
     assert len(small) == 1 and "CTX panel" in small[0] and "inference.context_limit" in small[0]
 
 
@@ -74,13 +74,12 @@ def test_a_window_below_the_minimum_is_not_labelled_the_minimum():
     assert "minimum" not in note or "below" in note, note
 
 
-@finding(6)
 def test_the_ctx_panel_judges_against_the_floor_the_session_refuses_at(tmp_path):
-    """CODE.advice-floor — `AutoSE.Context.Facts.shown_verdict_ignores_configured_floor`.
+    """CODE.advice-floor, fixed by nitheesh-me/autose#180 — `AutoSE.Context.Facts.shown_verdict_uses_configured_floor`.
 
     With `tuning.context.min_usable_context_tokens: 65536`, a model served at 32,768 is refused
-    by the session, while the dashboard's CTX panel judges it against the constant 8,192 and
-    says the window is fine.
+    by the session, and the dashboard's CTX panel, which judged it against the constant 8,192 and
+    said the window was fine, now judges it at the same 65,536.
     """
     pytest.importorskip("gui", reason="the GUI adapter is a Pro-edition build")
     from gui.bridge import SessionBridge
@@ -114,3 +113,65 @@ def test_the_ctx_panel_judges_against_the_floor_the_session_refuses_at(tmp_path)
     with pytest.raises(ConfigurationError, match="below the 65,536 AutoSE needs"):
         session._require_usable_context()
     assert bridge.snapshot()["context_advice"]["level"] == "blocking"
+
+
+def test_with_the_floor_off_the_choices_start_at_the_default_minimum(tmp_path):
+    """#180, review: `min_usable_context_tokens: -1` turns the floor off (0), so no verdict calls
+    the window too small; the CTX panel's choices still start at AutoSE's default minimum, not at
+    one token, with the 4,096 in use added."""
+    pytest.importorskip("gui", reason="the GUI adapter is a Pro-edition build")
+    from gui.bridge import SessionBridge
+    from logic.config import AutoSEConfig
+    from logic.inference.registry import Provider, register_provider
+    from logic.inference.settings import InferenceSettings
+    from logic.tuning import ContextTuning, Tuning
+    from tests.support.fakes import ScriptedChatModel, answer
+
+    info = ModelInfo("m", context_length=4096, context_length_measured=True,
+                     max_context_length=131072, supports_tools=True)
+
+    class _Catalog:
+        def __init__(self, settings):
+            pass
+
+        def list_models(self):
+            return (info,)
+
+    register_provider(Provider(name="test-floor-off", catalog=_Catalog, is_local=True,
+                               chat_model=lambda settings: ScriptedChatModel([answer("ok")]),
+                               serves_requested_window=True), replace=True)
+    config = AutoSEConfig(
+        # The window in use is 4,096, chosen in the config, as the behaviour table's row says.
+        inference=InferenceSettings(base_url="http://test/v1", model="m", provider="test-floor-off",
+                                    context_limit=4096),
+        workspace_root=tmp_path,
+        tuning=Tuning(context=ContextTuning(min_usable_context_tokens=-1)),
+    )
+    bridge = SessionBridge(config, default_tier="spark")
+    session = next(iter(bridge._open.values())).session
+    session._require_usable_context()  # the floor is off: no refusal
+    advice = bridge.snapshot()["context_advice"]
+    assert advice["served"] == 4096
+    assert advice["level"] == "warning"  # "works, but": not judged too small
+    # Without the fallback, `window_choices(min_usable=0)` offered 1, 2, 4, … tokens.
+    assert [c["tokens"] for c in advice["choices"]] == [4096, 8192, 16384, 32768, 65536, 131072]
+    # DR-035.c17: the 4,096 in use is below the default minimum the list starts at, not below a
+    # floor that is off (before, it was noted "below AutoSE's minimum — too small …").
+    notes = {c["tokens"]: c["note"] for c in advice["choices"]}
+    assert notes[4096] == "below AutoSE's default minimum — the floor is off, so a run goes ahead"
+    assert not any(n.startswith("below AutoSE's minimum") for n in notes.values())
+
+
+def test_a_floor_that_is_not_a_power_of_two_is_offered_and_suggested():
+    """DR-035.c16 — `AutoSE.Context.Advice.choices_are_the_powers_of_two_and_the_floor`.
+
+    With the floor at 50,000, the blocking verdict suggests 50,000; the choices offer it among the
+    powers of two, and mark it as the suggested one.
+    """
+    info = ModelInfo("m", context_length=32768, context_length_measured=True,
+                     max_context_length=131072)
+    advice = advise_context(info, provider="ollama", min_usable=50000, adjustable=True)
+    assert advice.level == "blocking" and advice.recommended == 50000
+    choices = window_choices(info, min_usable=50000)
+    assert [(c.tokens, c.recommended) for c in choices] == [
+        (32768, False), (50000, True), (65536, False), (131072, False)]

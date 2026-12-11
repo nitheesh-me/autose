@@ -63,7 +63,8 @@ already out of scope in the register and are unchanged).
   `choices_stop_at_262144_before`, over `windowChoicesPresets`. Not changed: the dashboard still
   passes `MIN_USABLE_CONTEXT_TOKENS`, not a tuned `min_usable_context_tokens`, because DR-034.c5
   asks every display (terminal, `--doctor`, dashboard) to pass the same floor; using the tuned
-  one is a change to all three. That gap is tracked as #180 (Context-6).
+  one is a change to all three. That gap was #180 (Context-6), since fixed: all three now pass
+  the configured floor.
 
 - **Claim:** DR-035.c11, "`window_choices()` offers the powers of two from AutoSE's minimum to the
   model's maximum"
@@ -167,9 +168,22 @@ Found while reviewing #114. Lean: `AutoSE.Context.Advice.below_minimum_labelled_
 - **Severity** low. **Security** no.
 - **Fix** a note of its own for a window below `min_usable`.
 
-## Context-6: the CTX panel judges against a different floor from the one the session refuses at, #180
+## Context-6: the CTX panel judges against a different floor from the one the session refuses at, #180 (fixed)
 
-Found while reviewing #174 (#122). Lean: `AutoSE.Context.Facts.shown_verdict_ignores_configured_floor`.
+- Fixed by the PR for #180–#182: `ContextTuning.usable_floor()` (0 when the floor is off) and
+  `Session.context_floor` give the configured floor, and every place that shows the verdict
+  passes it: the CTX panel (`_context_payload`, for the verdict and the window choices),
+  `--doctor` (`_context_advisories`, from `diagnose`'s config) and the terminal's warnings
+  (`_capability_warnings`, from each setup's config), as the refusal does. Their "below the N
+  AutoSE needs" texts use it too. With the floor off (0), the panel's window choices still start
+  at AutoSE's default minimum. Lean proves CODE.advice-floor
+  (`shown_verdict_uses_configured_floor`, over the fact tables `adviseCalls` and the new
+  `floorSources`, both checked against `src/`); the witness is kept untagged as
+  `shown_verdict_ignores_configured_floor_before`. The repro is kept as a regression test. The
+  record below is as found.
+
+Found while reviewing #174 (#122). Lean: `AutoSE.Context.Facts.shown_verdict_ignores_configured_floor`
+(now `shown_verdict_ignores_configured_floor_before`).
 
 - **Claim** CODE.advice-floor (added), `advise_context`'s docstring: "``min_usable`` is the floor
   below which the session refuses to run (``tuning.context.min_usable_context_tokens``), passed in
@@ -185,6 +199,18 @@ Found while reviewing #174 (#122). Lean: `AutoSE.Context.Facts.shown_verdict_ign
 - **Severity** low: the default config does not reach it. **Security** no.
 - **Fix** pass the session's effective floor to every display site, or drop the claim from the
   docstring.
+
+## Context-6, follow-up: the floor among the choices, and the floor off
+
+Two gaps the review of #184 left, settled by the person (via the coordinator) and fixed in a
+follow-up PR. A configured floor that is not a power of two, such as 50,000, was suggested by the
+verdict but never offered. `window_choices` now offers it too, and marks it suggested (DR-035
+amended: c16, `choices_are_the_powers_of_two_and_the_floor`; c11 re-proved as
+`choices_are_the_powers_of_two`). With the floor off, an explicit window below 8,192 was noted
+"below AutoSE's minimum — too small for AutoSE to work in" against the 8,192 the list starts at,
+though a run in it goes ahead. The panel now passes the floor (0) and starts the list at 8,192 with
+`lowest`; such a window is noted "below AutoSE's default minimum — the floor is off, so a run goes
+ahead" (c17, `floor_off_choices`).
 
 ## Abstractions worth knowing
 

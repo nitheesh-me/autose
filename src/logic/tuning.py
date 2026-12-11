@@ -30,7 +30,7 @@ if TYPE_CHECKING:  # pragma: no cover - typing only
 
 from .common.context import MIN_USABLE_CONTEXT_TOKENS
 from .errors import ConfigurationError
-from .limits import UNLIMITED
+from .limits import UNLIMITED, count_limit
 
 __all__ = [
     "ContextTuning",
@@ -71,6 +71,13 @@ class ContextTuning:
     #: model and is really a bad window. ``-1`` runs anyway, for a caller who
     #: has measured their own setup and disagrees.
     min_usable_context_tokens: int = MIN_USABLE_CONTEXT_TOKENS
+
+    def usable_floor(self) -> int:
+        """The floor a turn is refused below, as every verdict must use it (#180).
+
+        ``0`` when the floor is off (``-1``), so no window is judged too small.
+        """
+        return count_limit(self.min_usable_context_tokens) or 0
 
 
 @dataclass(frozen=True)
