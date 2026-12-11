@@ -79,7 +79,7 @@ from logic.config import (
     save_workspace_context_limit,
 )
 from logic.connections import list_connections
-from logic.credentials import CredentialStore, ProviderKey
+from logic.credentials import CredentialStore, ProviderKey, validate_api_key
 from logic.diagnostics import diagnose
 from logic.errors import AutoSEError, ConfigurationError, WorkspaceEscapeError
 from logic.inference.catalog import ModelInfo
@@ -758,6 +758,13 @@ class SessionBridge:
             self._require_nothing_running("connect to another server")
             current = self._config.inference
         typed = (api_key or "").strip()
+        if typed:
+            # A typed key the store would refuse is refused before the probe,
+            # so the server is never sent it (DR-036, #157).
+            try:
+                validate_api_key(typed)
+            except ConfigurationError as exc:
+                raise BridgeError(str(exc)) from exc
         key = typed
         if not key and current.provider == "openai-compatible" and _same_address(
             current.base_url, url
@@ -1771,11 +1778,19 @@ class SessionBridge:
                 inference = live.session.inference
                 urls.setdefault(inference.provider, inference.base_url)
             keys = {configured.provider: configured.api_key}
+            # AUTOSE_API_KEY is labelled as such only on the provider it was
+            # applied to when the configuration was loaded (#158).
+            from_environment = (
+                self._config.key_from_environment
+                and configured.provider.lower() == self._config.key_elsewhere_for
+            )
+            sources = {configured.provider: "environment" if from_environment else "config"}
             default = self._default_payload()
         connections = list_connections(
             credentials=self._credentials,
             base_urls=urls,
             configured_keys=keys,
+            configured_sources=sources,
             timeout=configured.discovery_timeout,
         )
         return {
