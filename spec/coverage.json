@@ -4,8 +4,8 @@
     "in_scope": 578,
     "by_status": {
       "out-of-scope": 110,
-      "proved": 532,
-      "refuted": 23,
+      "proved": 542,
+      "refuted": 13,
       "unmodelled": 23
     },
     "settled_pct": 96.0,
@@ -96,13 +96,13 @@
       "out-of-scope": 3
     },
     "DR-003": {
-      "refuted": 2,
-      "proved": 6,
+      "refuted": 1,
+      "proved": 7,
       "out-of-scope": 1
     },
     "DR-004": {
-      "refuted": 2,
-      "proved": 7,
+      "proved": 8,
+      "refuted": 1,
       "out-of-scope": 2,
       "unmodelled": 1
     },
@@ -140,8 +140,8 @@
       "out-of-scope": 2
     },
     "DR-014": {
-      "proved": 4,
-      "refuted": 2,
+      "proved": 5,
+      "refuted": 1,
       "out-of-scope": 1
     },
     "DR-015": {
@@ -154,8 +154,7 @@
       "out-of-scope": 1
     },
     "DR-017": {
-      "proved": 12,
-      "refuted": 1
+      "proved": 13
     },
     "DR-019": {
       "proved": 7,
@@ -168,8 +167,7 @@
       "proved": 7
     },
     "DR-022": {
-      "proved": 5,
-      "refuted": 1
+      "proved": 6
     },
     "DR-023": {
       "proved": 4,
@@ -217,13 +215,11 @@
       "out-of-scope": 1
     },
     "DR-035": {
-      "proved": 14,
-      "refuted": 1
+      "proved": 15
     },
     "DR-036": {
       "out-of-scope": 1,
-      "proved": 14,
-      "refuted": 1,
+      "proved": 15,
       "unmodelled": 1
     },
     "DR-037": {
@@ -317,13 +313,11 @@
       "proved": 12
     },
     "DR-062": {
-      "proved": 13,
-      "out-of-scope": 4,
-      "refuted": 1
+      "proved": 14,
+      "out-of-scope": 4
     },
     "DR-063": {
-      "proved": 10,
-      "refuted": 1,
+      "proved": 11,
       "out-of-scope": 1
     },
     "DR-064": {
@@ -380,8 +374,7 @@
       "proved": 9
     },
     "DR-084": {
-      "proved": 10,
-      "refuted": 1,
+      "proved": 11,
       "unmodelled": 1,
       "out-of-scope": 3
     },
@@ -675,21 +668,18 @@
       "id": "DR-003.c7",
       "dr": "DR-003",
       "kind": "liveness",
-      "status": "refuted",
-      "quote": "A pass/fail verdict from Validate may loop back to Design (`forge` only), Plan, or Execute with targeted feedback instead of restarting from scratch, bounded by an attempt cap and time budget.",
+      "status": "proved",
+      "quote": "A pass/fail verdict from Validate may loop back to Design (`forge` only), Plan, or Execute with targeted feedback instead of restarting from scratch, bounded by an attempt cap and a time budget when they are set; both are off by default (DR-030).",
       "python": [
         "logic.workflows.verdict.derive_verdict",
         "logic.workflows.verdict._resolve_target",
         "logic.workflows.staged.StagedWorkflow.stream",
         "logic.workflows.staged.WorkflowBounds"
       ],
-      "proved_by": [],
-      "refuted_by": [
-        {
-          "decl": "AutoSE.Pipeline.Runner.default_loopbacks_unbounded",
-          "issue": 60
-        }
+      "proved_by": [
+        "AutoSE.Pipeline.Runner.loopbacks_bounded_when_set"
       ],
+      "refuted_by": [],
       "reason": ""
     },
     {
@@ -729,20 +719,17 @@
       "id": "DR-004.c1",
       "dr": "DR-004",
       "kind": "safety",
-      "status": "refuted",
-      "quote": "Holds a rolling, bounded conversation history. Never sees raw tool-call transcripts or full per-stage artifacts.",
+      "status": "proved",
+      "quote": "Holds a rolling, bounded conversation history: each turn's prompt and the answer the person saw. Never sees raw tool-call transcripts, and no per-stage artifact except a staged turn's answer, which is Execute's summary (or the plan).",
       "python": [
         "logic.common.memory.SessionMemory.record",
         "logic.common.memory.Exchange",
         "logic.session.Session._record"
       ],
-      "proved_by": [],
-      "refuted_by": [
-        {
-          "decl": "AutoSE.AgentLoop.session_keeps_stage_artifact",
-          "issue": 25
-        }
+      "proved_by": [
+        "AutoSE.AgentLoop.session_records_the_answer_shown"
       ],
+      "refuted_by": [],
       "reason": ""
     },
     {
@@ -1663,19 +1650,16 @@
       "id": "DR-014.c4",
       "dr": "DR-014",
       "kind": "liveness",
-      "status": "refuted",
-      "quote": "A provider that ends a stream without a usable terminal state yields an empty result for that round; the loop treats it as an answered turn with no content rather than retrying.",
+      "status": "proved",
+      "quote": "A provider that ends a stream without a usable terminal state yields an empty result for that round, and the stream is not re-sent. The loop treats it like any silent turn: DR-019 nudges the model, and the call ends `empty_answer` (DR-016).",
       "python": [
         "logic.common.agent.BaseAgent._stream_round",
         "logic.common.agent.BaseAgent._final_stop_reason"
       ],
-      "proved_by": [],
-      "refuted_by": [
-        {
-          "decl": "AutoSE.AgentLoop.no_terminal_chunk_retried",
-          "issue": 60
-        }
+      "proved_by": [
+        "AutoSE.AgentLoop.empty_stream_is_a_silent_turn"
       ],
+      "refuted_by": [],
       "reason": ""
     },
     {
@@ -2188,19 +2172,16 @@
       "id": "DR-017.c12",
       "dr": "DR-017",
       "kind": "safety",
-      "status": "refuted",
-      "quote": "A loopback target naming a stage the running tier does not have — `design` under `craft` — is routed to the earliest stage that exists rather than failing the runner.",
+      "status": "proved",
+      "quote": "A loopback target naming a stage the running tier does not have — `design` under `craft` — is routed to Execute (or to the tier's first stage, when it has no Execute) rather than failing the runner.",
       "python": [
         "logic.workflows.verdict._resolve_target",
         "logic.workflows.staged.StagedWorkflow._index_of"
       ],
-      "proved_by": [],
-      "refuted_by": [
-        {
-          "decl": "AutoSE.craft_design_goes_to_execute",
-          "issue": 3
-        }
+      "proved_by": [
+        "AutoSE.missing_stage_goes_to_execute"
       ],
+      "refuted_by": [],
       "reason": ""
     },
     {
@@ -2563,19 +2544,16 @@
       "id": "DR-022.c4",
       "dr": "DR-022",
       "kind": "ux",
-      "status": "refuted",
-      "quote": "When `max_context_length` exceeds `context_length`, session setup emits a warning naming both numbers and quoting `OLLAMA_CONTEXT_LENGTH=32768 ollama serve`.",
+      "status": "proved",
+      "quote": "When the window in use is too small for AutoSE (a `warning` or `blocking` verdict from DR-034), session setup warns and says how to raise it: the CTX panel or `inference.context_limit` (DR-035), or the runtime's own setting for a runtime that does not serve the window it is asked for. A window capped on purpose below the model's maximum gets no warning when it clears that bar.",
       "python": [
         "logic.inference.catalog.ModelInfo.is_context_capped",
         "logic.session._capability_warnings"
       ],
-      "proved_by": [],
-      "refuted_by": [
-        {
-          "decl": "AutoSE.Context.Advice.capped_window_no_warning",
-          "issue": 60
-        }
+      "proved_by": [
+        "AutoSE.Context.Advice.too_small_window_warns"
       ],
+      "refuted_by": [],
       "reason": ""
     },
     {
@@ -4709,18 +4687,15 @@
       "id": "DR-035.c4",
       "dr": "DR-035",
       "kind": "architecture",
-      "status": "refuted",
-      "quote": "`adopt_context_window()` is the one place a session's window is decided.",
+      "status": "proved",
+      "quote": "`adopt_context_window()` decides a session's window when it starts. Later, `Session.match_loaded_window` may adopt the window the runtime already has the model loaded at, when nobody chose one (DR-059).",
       "python": [
         "logic.session.adopt_context_window"
       ],
-      "proved_by": [],
-      "refuted_by": [
-        {
-          "decl": "AutoSE.Context.Facts.two_places_decide_the_window",
-          "issue": 60
-        }
+      "proved_by": [
+        "AutoSE.Context.Facts.window_decided_in_two_named_places"
       ],
+      "refuted_by": [],
       "reason": ""
     },
     {
@@ -5101,19 +5076,16 @@
       "id": "DR-036.c14",
       "dr": "DR-036",
       "kind": "safety",
-      "status": "refuted",
-      "quote": "The round trip is `yaml.safe_load`/`safe_dump`, so **comments in that file are lost**. It writes only the user file, never a repository's committed `.autose/config.yaml`.",
+      "status": "proved",
+      "quote": "The keys are edited in place (`update_yaml_scalars`, DR-059), so comments in that file are kept; a file the line editor cannot vouch for is rewritten whole, and then its comments are lost.",
       "python": [
         "logic.user_config.save_default_inference",
         "logic.user_config.update_yaml_scalars"
       ],
-      "proved_by": [],
-      "refuted_by": [
-        {
-          "decl": "AutoSE.Providers.Credentials.comments_are_kept",
-          "issue": 60
-        }
+      "proved_by": [
+        "AutoSE.Providers.Credentials.comments_kept_unless_rewritten"
       ],
+      "refuted_by": [],
       "reason": ""
     },
     {
@@ -8404,18 +8376,15 @@
       "id": "DR-062.c9",
       "dr": "DR-062",
       "kind": "safety",
-      "status": "refuted",
-      "quote": "the manager is injected by the executor, and a model-supplied `processes` argument is dropped like `workspace` is.",
+      "status": "proved",
+      "quote": "the stage's tool binding supplies the manager (not the executor), and a model-supplied `processes` argument is dropped like `workspace` is.",
       "python": [
         "logic.common.execution.ToolExecutor.execute"
       ],
-      "proved_by": [],
-      "refuted_by": [
-        {
-          "decl": "AutoSE.Dashboard.Facts.executor_injects_no_manager",
-          "issue": 60
-        }
+      "proved_by": [
+        "AutoSE.Dashboard.Facts.binding_supplies_manager"
       ],
+      "refuted_by": [],
       "reason": ""
     },
     {
@@ -8595,18 +8564,15 @@
       "id": "DR-063.c3",
       "dr": "DR-063",
       "kind": "bound",
-      "status": "refuted",
-      "quote": "Requirements the validator marked Failed, and, in a run that completed, requirements it never verified (DR-038): \"Finish R3: <requirement>\", at most two of them. In a run that stopped, an unverified requirement is left to \"carry on\".",
+      "status": "proved",
+      "quote": "Requirements the validator marked Failed, and, in a run that completed, requirements it never verified (DR-038): \"Finish R3: <requirement>\", at most two of them. When no check ran (DR-083), a completed run suggests only requirements Execute left unfinished; one left `Implemented` counts as finished. In a run that stopped, an unverified requirement is left to \"carry on\".",
       "python": [
         "logic.followups._unmet_requirements"
       ],
-      "proved_by": [],
-      "refuted_by": [
-        {
-          "decl": "AutoSE.Session.FollowUps.implemented_never_verified_not_suggested",
-          "issue": 66
-        }
+      "proved_by": [
+        "AutoSE.Session.FollowUps.unchecked_run_suggests_unfinished"
       ],
+      "refuted_by": [],
       "reason": ""
     },
     {
@@ -10427,20 +10393,17 @@
       "id": "DR-084.c6",
       "dr": "DR-084",
       "kind": "ux",
-      "status": "refuted",
-      "quote": "It now reads shell words (here-document bodies excluded), resolves those that start with `/`, `~` or `..`, or follow `cd`, and refuses only what lands outside the workspace.",
+      "status": "proved",
+      "quote": "It now reads shell words (here-document bodies excluded), resolves those that start with `/` or `..`, or follow `cd`, and refuses what lands outside the workspace; a word that starts with `~` is refused without being resolved, wherever it would land.",
       "python": [
         "logic.common.tools.shell.refuse_escaping_command",
         "logic.common.tools.shell._refuse_word",
         "logic.common.tools.shell._strip_heredocs"
       ],
-      "proved_by": [],
-      "refuted_by": [
-        {
-          "decl": "AutoSE.SmallModels.home_path_inside_refused",
-          "issue": 70
-        }
+      "proved_by": [
+        "AutoSE.SmallModels.home_path_always_refused"
       ],
+      "refuted_by": [],
       "reason": ""
     },
     {

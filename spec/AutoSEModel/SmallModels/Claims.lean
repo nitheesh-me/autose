@@ -288,14 +288,27 @@ example : newEvidence [("process_output", evidenceText "Error: there is no backg
 def machineNames : List (List Char) := ["etc".toList, "home".toList, "tmp".toList, "usr".toList]
 def onMachine (first : List Char) : Bool := machineNames.contains first
 
-/-- DR-084.4: "… resolves those that start with `/`, `~` or `..`, or follow `cd`, and refuses
-only what lands outside the workspace." A word starting with `~` is refused without being
-resolved, so a path into a workspace under the home directory is refused although it lands
-inside: in the workspace `/home/me/proj`, `cat ~/proj/notes.txt`. -/
-@[dr_refutes "DR-084.c6" 70]
-theorem home_path_inside_refused :
+/-- Before #70: DR-084.4 said "… resolves those that start with `/`, `~` or `..`, or follow `cd`,
+and refuses only what lands outside the workspace." A word starting with `~` is refused without
+being resolved, so a path into a workspace under the home directory is refused although it lands
+inside: in the workspace `/home/me/proj`, `cat ~/proj/notes.txt`. Kept as the record of the
+finding. -/
+theorem home_path_inside_refused_before :
     landsInside (some proj) (comps "home/me" ++ splitSlash "proj/notes.txt".toList) = true ∧
     refuse false onMachine (some proj) proj ["cat", "~/proj/notes.txt"] = some .home := by
+  decide +kernel
+
+/-- DR-084.4 (amended, #70): in the workspace `/home/me/proj`, a path that starts with `/` or
+contains `..` is judged by where it lands (inside passes, outside is refused), and a word that
+starts with `~` is refused without being resolved, wherever it would land. -/
+@[dr_claim "DR-084.c6"]
+theorem home_path_always_refused :
+    refuse false onMachine (some proj) proj ["cat", "/home/me/proj/notes.txt"] = none ∧
+    refuse false onMachine (some proj) proj ["cat", "/etc/hosts"] = some .absolute ∧
+    refuse false onMachine (some proj) proj ["cat", "sub/../notes.txt"] = none ∧
+    refuse false onMachine (some proj) proj ["cat", "../other/x"] = some .parent ∧
+    refuse false onMachine (some proj) proj ["cat", "~/proj/notes.txt"] = some .home ∧
+    refuse false onMachine (some proj) proj ["cat", "~/other/notes.txt"] = some .home := by
   decide +kernel
 
 /-- `cd` into any directory that lands inside the workspace is not refused: neither by the word

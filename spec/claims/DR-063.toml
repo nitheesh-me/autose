@@ -21,7 +21,7 @@ python = ["logic.followups._after_a_stop", "logic.followups._what_failed"]
 
 [[claim]]
 id = "DR-063.c3"
-quote = "Requirements the validator marked Failed, and, in a run that completed, requirements it never verified (DR-038): \"Finish R3: <requirement>\", at most two of them. In a run that stopped, an unverified requirement is left to \"carry on\"."
+quote = 'Requirements the validator marked Failed, and, in a run that completed, requirements it never verified (DR-038): "Finish R3: <requirement>", at most two of them. When no check ran (DR-083), a completed run suggests only requirements Execute left unfinished; one left `Implemented` counts as finished. In a run that stopped, an unverified requirement is left to "carry on".'
 kind = "bound"
 scope = "model"
 reason = ""

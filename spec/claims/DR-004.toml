@@ -5,7 +5,7 @@ status = "accepted"
 
 [[claim]]
 id = "DR-004.c1"
-quote = 'Holds a rolling, bounded conversation history. Never sees raw tool-call transcripts or full per-stage artifacts.'
+quote = "Holds a rolling, bounded conversation history: each turn's prompt and the answer the person saw. Never sees raw tool-call transcripts, and no per-stage artifact except a staged turn's answer, which is Execute's summary (or the plan)."
 kind = "safety"
 scope = "model"
 reason = ""

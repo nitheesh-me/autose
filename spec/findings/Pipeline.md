@@ -67,7 +67,9 @@ test now. The record below is as found.
 - **Fix:** cap `spark`'s accepted writes (one file, or a small edit budget) in a wrapper on
   `edit_file`, and suggest `craft` when it is reached.
 
-## Pipeline-3: Validate's loopbacks are unbounded by default
+## Pipeline-3: Validate's loopbacks are unbounded by default, #60 (fixed)
+
+- **Fixed** (2026-12-12, #60): DR-003 amended per Discussion #140, so the record now says what the code does. DR-003.c7 is restated and proved by `AutoSE.Pipeline.Runner.loopbacks_bounded_when_set`; the old witness is kept untagged as `default_loopbacks_unbounded_before`, and the repro is an ordinary test.
 
 - **Claim:** DR-003.c7, "… with targeted feedback instead of restarting from scratch, bounded by
   an attempt cap and time budget."

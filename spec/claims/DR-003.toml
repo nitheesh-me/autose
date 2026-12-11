@@ -53,7 +53,7 @@ python = ["logic.workflows.forge.ForgeWorkflow"]
 
 [[claim]]
 id = "DR-003.c7"
-quote = 'A pass/fail verdict from Validate may loop back to Design (`forge` only), Plan, or Execute with targeted feedback instead of restarting from scratch, bounded by an attempt cap and time budget.'
+quote = 'A pass/fail verdict from Validate may loop back to Design (`forge` only), Plan, or Execute with targeted feedback instead of restarting from scratch, bounded by an attempt cap and a time budget when they are set; both are off by default (DR-030).'
 kind = "liveness"
 scope = "model"
 reason = ""
