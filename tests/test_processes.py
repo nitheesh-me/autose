@@ -303,7 +303,9 @@ def test_with_the_group_gone_a_stop_does_not_wait_for_the_pipe(monkeypatch, tmp_
     _slow_reader(monkeypatch, gate)
     monkeypatch.setattr(processes_module, "_DRAIN_SECONDS", 0.05)
     monkeypatch.setattr(processes_module, "_KILL_WAIT_SECONDS", 30.0)
-    manager = ProcessManager(stop_grace=0.1)
+    # A grace long enough for the SIGTERM'd command to be reaped before the
+    # SIGKILL, so the group is really gone by then.
+    manager = ProcessManager(stop_grace=1.0)
     process = manager.start(SLEEP, cwd=tmp_path)
     try:
         started = time.monotonic()
@@ -497,7 +499,8 @@ def test_a_backgrounded_command_returns_at_once_instead_of_hanging(manager, work
     assert process.command == LOOP
     assert _until(lambda: "tick 0" in process.output().lines)
     # "tick", not "tick 0": the look may end in the middle of the first line.
-    assert "tick" in result or "(no output yet)" in result
+    shown = result.split("Its output so far:\n", 1)[1]
+    assert shown.startswith(("tick", "(no output yet)"))
     assert f'process_output(process_id="{process.id}")' in result
 
 
