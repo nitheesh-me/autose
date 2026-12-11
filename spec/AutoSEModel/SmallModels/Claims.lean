@@ -234,14 +234,14 @@ theorem readers_share_one_check :
   decide +kernel
 
 /-- What Ollama's accumulator counts for a tool call (recomputed from the source by a test):
-`_NativeAccumulator._written_parts` reads each call's `raw_arguments`, and `ToolCall.from_payload`
+`_NativeAccumulator.absorb` counts each call's `raw_arguments`, and `ToolCall.from_payload`
 sets `raw_arguments` of an object to its `json.dumps`. -/
 structure NativeArgFacts where
   writtenPartsReadsRawArguments : Bool
   objectArgumentsDumpedAsJson : Bool
   deriving DecidableEq, Repr
 
-@[py_mirror "logic.inference.ollama_chat._NativeAccumulator._written_parts"]
+@[py_mirror "logic.inference.ollama_chat._NativeAccumulator.absorb"]
 def nativeArgFacts : NativeArgFacts := ⟨true, true⟩
 
 /-- DR-084's amendment for #69: "A tool call Ollama sends whole is counted by its arguments'

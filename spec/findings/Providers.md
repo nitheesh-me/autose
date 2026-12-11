@@ -241,7 +241,14 @@ Seen while checking #46's fix (the PR for #46–#49), which still accepts these 
 - security: no (no key is sent, written or shown; `http.client` still refuses CR/LF)
 - Fix: refuse a key that is not printable ASCII (`value.isascii() and value.isprintable() and " " not in value`), apply the same check to `AUTOSE_API_KEY` and the other sources, and say in DR-036 which characters a key may hold.
 
-## Providers-901: the runaway check re-reads the whole reply after every chunk, GHSA-8jv9-hgv7-c8wm
+## Providers-901: the runaway check re-reads the whole reply after every chunk, GHSA-8jv9-hgv7-c8wm (fixed)
+
+- Fixed in the advisory's private fork: the readers count what they write (`_RepetitionCheck._wrote`)
+  and keep the end of each part (`_Tail`); a due check reads the window with `_last_chars`. Tool
+  call arguments are kept as pieces. Same trigger points, same window: a Hypothesis test drives
+  the readers and a copy of the old check with the same chunks (`tests/test_stream_check_cost.py`).
+  The refutation below is now the proof `repeat_check_linear`; the old witness is kept untagged.
+  The record below is as found.
 
 - Claim (added): DR-084.c901, "the latest 1,500 characters of text and tool arguments", read as a
   bound: the check looks at a window of fixed size, so its work per chunk should not grow with
@@ -268,7 +275,10 @@ Seen while checking #46's fix (the PR for #46–#49), which still accepts these 
   needs only the last 1,500 characters of each), with the same trigger points and the same
   window; keep tool-call arguments as a list of pieces.
 
-## Providers-902: the classifier's brace scan is quadratic on a reply with many `{`, GHSA-8jv9-hgv7-c8wm
+## Providers-902: the classifier's brace scan is quadratic on a reply with many `{`, GHSA-8jv9-hgv7-c8wm (fixed)
+
+- Fixed in the same fork: `text.find("{")` and `text.rfind("}")`, checked against the old pattern by
+  a Hypothesis test. The record below is as found.
 
 - Claim: none. Found next to Providers-901.
 - Code: `src/logic/classifier.py`, `_json_candidates`: `re.search(r"\{.*\}", text, re.DOTALL)`.
@@ -278,6 +288,11 @@ Seen while checking #46's fix (the PR for #46–#49), which still accepts these 
   200, which keeps this under a millisecond; DR-030.c6 lets it be `-1`.
 - Repro: `_json_candidates("{" * n)`: 0.14 s at 20,000, 2.2 s at 80,000, 8.2 s at 160,000.
 - Lean: none (the same shape as a greedy star followed by a literal that never matches).
+- Found in review of the fix: the fenced-JSON pattern next to it, ```` ```(?:json)?\s*(.+?)``` ````
+  with `re.DOTALL`, is quadratic the same way after a fence followed by many spaces and no closing
+  fence (0.6 s at 10,000 spaces, 2.6 s at 20,000, 10.6 s at 40,000). Fixed in the same fork with
+  a `str.find` scan (`_fenced`), checked against the pattern by a Hypothesis test, with a timing
+  test in `tests/test_stream_check_cost.py`.
 - Test: `test_the_classifier_s_brace_scan_is_linear`.
 - Severity: low; only with the classifier's output cap lifted.
 - Security: yes, folded into GHSA-8jv9-hgv7-c8wm (the same class).

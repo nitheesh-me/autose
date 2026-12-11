@@ -4,8 +4,8 @@
     "in_scope": 602,
     "by_status": {
       "out-of-scope": 116,
-      "proved": 575,
-      "refuted": 25,
+      "proved": 576,
+      "refuted": 24,
       "unmodelled": 2
     },
     "settled_pct": 99.7,
@@ -76,9 +76,9 @@
       "tui.headless",
       "tui.interrupt"
     ],
-    "functions_in_modelled_modules": 644,
+    "functions_in_modelled_modules": 646,
     "functions_mirrored": 265,
-    "mirrors_diff_tested": 320,
+    "mirrors_diff_tested": 319,
     "mirrors_total": 510,
     "lean_theorems": 595,
     "sorry_free": true
@@ -366,8 +366,8 @@
       "proved": 9
     },
     "DR-084": {
-      "proved": 11,
-      "refuted": 2,
+      "proved": 12,
+      "refuted": 1,
       "out-of-scope": 3
     },
     "DR-085": {
@@ -10930,7 +10930,7 @@
       "quote": "Ollama's own reader now runs the same check.",
       "python": [
         "logic.inference.ollama_chat.OllamaChatModel.stream",
-        "logic.inference.ollama_chat._NativeAccumulator._written_parts",
+        "logic.inference.ollama_chat._NativeAccumulator.absorb",
         "logic.inference.openai_compatible._RepetitionCheck.repeating",
         "logic.inference.openai_compatible._stop_if_repeating"
       ],
@@ -10947,7 +10947,7 @@
       "status": "proved",
       "quote": "A tool call Ollama sends whole is counted by its arguments' JSON text.",
       "python": [
-        "logic.inference.ollama_chat._NativeAccumulator._written_parts",
+        "logic.inference.ollama_chat._NativeAccumulator.absorb",
         "logic.inference.types.ToolCall.from_payload"
       ],
       "proved_by": [
@@ -10978,7 +10978,7 @@
       "id": "DR-084.c901",
       "dr": "DR-084",
       "kind": "bound",
-      "status": "refuted",
+      "status": "proved",
       "quote": "the latest 1,500 characters of text and tool arguments",
       "python": [
         "logic.inference.openai_compatible._RepetitionCheck.repeating",
@@ -10986,13 +10986,10 @@
         "logic.inference.openai_compatible.OpenAICompatibleChatModel.stream",
         "logic.inference.ollama_chat.OllamaChatModel.stream"
       ],
-      "proved_by": [],
-      "refuted_by": [
-        {
-          "decl": "AutoSE.Providers.StreamCost.repeat_check_not_linear",
-          "issue": "GHSA-8jv9-hgv7-c8wm"
-        }
+      "proved_by": [
+        "AutoSE.Providers.StreamCost.repeat_check_linear"
       ],
+      "refuted_by": [],
       "reason": ""
     },
     {
@@ -13981,7 +13978,8 @@
       "status": "mirrored+diff-tested",
       "lean": [
         "AutoSE.AgentLoop.nativeReasoning",
-        "AutoSE.Retry.classifyInStream"
+        "AutoSE.Retry.classifyInStream",
+        "AutoSE.SmallModels.nativeArgFacts"
       ]
     },
     {
@@ -14051,7 +14049,7 @@
       "python": "logic.inference.openai_compatible._RepetitionCheck.repeating",
       "status": "mirrored+diff-tested",
       "lean": [
-        "AutoSE.Providers.StreamCost.repeatingC",
+        "AutoSE.Providers.StreamCost.repeatingNewC",
         "AutoSE.SmallModels.repeating"
       ]
     },
@@ -14068,6 +14066,16 @@
       "lean": [
         "AutoSE.AgentLoop.finishCalls"
       ]
+    },
+    {
+      "python": "logic.inference.openai_compatible._Tail.add",
+      "status": "untouched",
+      "lean": []
+    },
+    {
+      "python": "logic.inference.openai_compatible._Tail.held",
+      "status": "untouched",
+      "lean": []
     },
     {
       "python": "logic.inference.registry.available_providers",
@@ -16437,13 +16445,6 @@
       "status": "mirrored+diff-tested"
     },
     {
-      "python": "logic.inference.ollama_chat._NativeAccumulator._written_parts",
-      "lean": [
-        "AutoSE.SmallModels.nativeArgFacts"
-      ],
-      "status": "mirrored+diff-tested"
-    },
-    {
       "python": "logic.inference.ollama_chat._raise_for_error_text",
       "lean": [
         "AutoSE.Retry.classifyOllama"
@@ -16526,6 +16527,13 @@
         "AutoSE.AgentLoop.release"
       ],
       "status": "mirrored+diff-tested"
+    },
+    {
+      "python": "logic.inference.openai_compatible._RepetitionCheck._wrote",
+      "lean": [
+        "AutoSE.Providers.StreamCost.wroteNewC"
+      ],
+      "status": "mirrored"
     },
     {
       "python": "logic.inference.openai_compatible._StreamAccumulator._absorb_tool_call",
