@@ -71,8 +71,9 @@ theorem pair3 : ¬ D137.optionA resolveTarget ∧ D137.optionB resolveTarget :=
 
 /-! ### Pair 4: DR-009.c2 against `WorkflowBounds` (#8): see `D144` -/
 
-theorem pair4 : ¬ D144.optionA (Staged.run Staged.craft) ∧ D144.optionB (Staged.run Staged.craft) :=
-  ⟨D144.current_code_violates_A, D144.current_code_satisfies_B⟩
+/-- Resolved by #8 (decision A): the code now meets DR-009.c2. -/
+theorem pair4 : D144.optionA (Staged.run Staged.craft) ∧ ¬ D144.optionB (Staged.run Staged.craft) :=
+  ⟨D144.current_code_satisfies_A, D144.current_code_violates_B⟩
 
 /-! ### Pair 8: DR-014 against DR-019: see `D140`, row 5 -/
 

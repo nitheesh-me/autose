@@ -136,6 +136,9 @@ structure Cfg where
   /-- The code before #124, which counted a round whose reply was malformed against
   `max_tool_rounds`. Kept only for the "before" witness; `false` is the code as written. -/
   malformedCounts : Bool := false
+  /-- The code before #21, which gave an empty turn the "make the changes" nudge after DR-019's
+  two. Kept only for the "before" witness; `false` is the code as written. -/
+  emptyChangeNudge : Bool := false
 
 structure St where
   mem : Mem := {}
@@ -209,8 +212,8 @@ def step (cfg : Cfg) (r : Reply) (s : St) : Step :=
         .next { s with nudges := s.nudges + 1,
                        mem := s.mem.addNudge (if g then .afterTools else .beforeTools),
                        events := s.events ++ [.nudged g] }
-      else if cfg.requiresChanges && !c.outOfRoom && s.changes == 0 &&
-          decide (s.changeNudges < maxChangeNudges) then
+      else if cfg.requiresChanges && !c.outOfRoom && (cfg.emptyChangeNudge || !c.isEmpty) &&
+          s.changes == 0 && decide (s.changeNudges < maxChangeNudges) then
         let m := if c.content != "" then s.mem.addAssistant c else s.mem
         .next { s with changeNudges := s.changeNudges + 1, mem := m.addNudge .noChanges,
                        events := s.events ++ [.changeNudged] }
@@ -289,15 +292,40 @@ theorem silent_turn_nudged (cfg : Cfg) (c : Completion) (s : St)
   by_cases hr : (c.reasoning != "" && !cfg.stream) = true <;>
     simp [hr, hc, Completion.isEmpty, Completion.outOfRoom, he, hf, hl, hn, Mem.addNudge]
 
-/-- DR-019: "bounded at two nudges per agent call by default. After that the call ends with its
-existing `empty_answer` outcome". In the Execute stage (`requires_changes`) a model that stays
-silent is nudged five times, not two: after the two silent-turn nudges come three "make the
-changes" nudges, and only the sixth silent turn ends the call. -/
-@[dr_refutes "DR-019.c4" 21]
-theorem execute_silent_nudged_five_times :
-    let r := iterate { requiresChanges := true } (List.replicate 6 (.ok {})) {}
+/-- The #21 witness before the fix, untagged: in the Execute stage (`requires_changes`) a model
+that stayed silent was nudged five times, not two: after the two silent-turn nudges came three
+"make the changes" nudges, and only the sixth silent turn ended the call. -/
+theorem execute_silent_nudged_five_times_before :
+    let r := iterate { requiresChanges := true, emptyChangeNudge := true }
+      (List.replicate 6 (.ok {})) {}
     r.1 = .result ⟨"", .emptyAnswer⟩ ∧ nudgeCount r.2 = 5 ∧ r.2.requests.length = 6 := by
   decide +kernel
+
+/-- An empty turn never gets the "make the changes" nudge: whatever the state, the step on an
+empty reply adds no `changeNudged` event. -/
+theorem empty_turn_no_change_nudge (cfg : Cfg) (s : St) (c : Completion)
+    (he : c.isEmpty = true) (hc : cfg.emptyChangeNudge = false) (s' : St)
+    (h : step cfg (.ok c) s = .next s') : Event.changeNudged ∉ s'.events.drop s.events.length := by
+  have hcalls : c.calls = [] := by
+    simp only [Completion.isEmpty, Bool.and_eq_true, List.isEmpty_iff] at he; exact he.2
+  unfold step at h
+  by_cases hr : (c.reasoning != "" && !cfg.stream) = true <;> simp only [hr] at h <;>
+    simp only [hcalls, List.isEmpty_nil, ↓reduceIte, he, hc] at h <;>
+    split at h <;> (try split at h) <;> simp_all <;> subst_vars <;> (try simp_all)
+
+/-- DR-019: "This is bounded at two nudges per agent call by default. After that the call ends
+with its existing `empty_answer` outcome". On a model that never says anything, in a stage that
+need not change files and in one that must (Execute), the call is nudged twice and ends
+`empty_answer` on the third request; and no empty turn gets the "make the changes" nudge. -/
+@[dr_claim "DR-019.c4"]
+theorem silent_nudged_twice_everywhere :
+    (∀ rc ∈ [false, true],
+      let r := iterate { requiresChanges := rc } (List.replicate 8 (.ok {})) {}
+      r.1 = .result ⟨"", .emptyAnswer⟩ ∧ nudgeCount r.2 = 2 ∧ r.2.requests.length = 3) ∧
+    (∀ (cfg : Cfg) (s : St) (c : Completion) (s' : St), c.isEmpty = true →
+      cfg.emptyChangeNudge = false → step cfg (.ok c) s = .next s' →
+      Event.changeNudged ∉ s'.events.drop s.events.length) :=
+  ⟨by decide +kernel, fun cfg s c s' he hc h => empty_turn_no_change_nudge cfg s c he hc s' h⟩
 
 /-- The default bound does hold for a stage that need not change files. -/
 theorem plain_silent_nudged_twice :

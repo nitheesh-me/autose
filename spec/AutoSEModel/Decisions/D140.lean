@@ -112,10 +112,11 @@ def old6 : Prop := ∃ k, rejected {} k = .attemptsExhausted ∨ rejected {} k =
 
 open AutoSE.Staged in
 /-- Proposed: bounded "when they are set; both are off by default (DR-030)". With no bound the
-run goes on after any number of rejections; with a cap of 1 it stops. -/
+run goes on after any number of rejections; with a cap of 1 it stops (at the second rejection,
+since #8: the cap counts send-backs). -/
 def new6 : Prop :=
   (∀ k, rejected {} k = .outOfOracle) ∧
-    (run craft { cap := some 1 } [{}, {}, {}] {}).1 = .attemptsExhausted
+    (run craft { cap := some 1 } (List.replicate 5 {}) {}).1 = .attemptsExhausted
 
 /-! ### Today's code -/
 

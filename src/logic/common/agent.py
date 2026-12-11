@@ -771,6 +771,10 @@ class BaseAgent:
                 if (
                     self.requires_changes
                     and not out_of_room
+                    # An empty turn is DR-019's case, bounded by its two nudges
+                    # above: a model that has said nothing is not asked to make
+                    # the changes on top of them (#21).
+                    and not completion.is_empty
                     and changes_made == 0
                     and change_nudges < _MAX_NO_CHANGE_NUDGES
                 ):

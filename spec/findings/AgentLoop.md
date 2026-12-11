@@ -81,6 +81,13 @@ proves it in any state (`AutoSE.AgentLoop.out_of_room_ends_the_call`). The recor
 
 ## AgentLoop-3: the Execute stage nudges a silent model five times
 
+**Fixed by nitheesh-me/autose#21 (decision #138, option A).** `BaseAgent` no longer gives an
+empty turn the "make the changes" nudge, so a silent model in Execute gets DR-019's two nudges
+and the call ends `empty_answer`. A text answer that changed nothing still gets it. Lean proves
+DR-019.c4 (`silent_nudged_twice_everywhere`, with `empty_turn_no_change_nudge`); the witness
+below is kept untagged as `execute_silent_nudged_five_times_before` (`emptyChangeNudge`). The
+record below is as found.
+
 - **Claim** DR-019.c4: "This is bounded at two nudges per agent call by default. After that the
   call ends with its existing `empty_answer` outcome"
 - **Code** `src/logic/common/agent.py:705-722` (the `requires_changes` no-change nudge, up to
