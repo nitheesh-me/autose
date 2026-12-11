@@ -68,6 +68,9 @@ inductive Attempt where
   /-- `result.complete` is false; `why` stands for `_failure_reason` of its complaint, which
   names the `stop_reason`. -/
   | incomplete (why : Nat := 0)
+  /-- `result.stop_reason == "round_cap"`: a configured `max_tool_rounds` cut the attempt off.
+  Retried like an incomplete attempt, but not counted (#130). -/
+  | roundCapped
   /-- A finished output, and what `_repair_format` returned for it if `_adopt` refused it with
   a format error (`none`: the repair call raised, made tool calls, or was empty). -/
   | output (o : Output) (repair : Option Output := none)
@@ -123,6 +126,7 @@ def runStageFrom (cap : Option Nat) (rescope : Bool) (m : Mem) :
     match a.attempt with
     | .contextOverflow => .failed
     | .cancelled => .cancelled
+    | .roundCapped => runStageFrom cap rescope m none 0 (n + 1) as
     | .incomplete w =>
       let run' := if last == some (none, w) then run + 1 else 1
       if cap.isNone && decide (run' ≥ sameFailureLimit) then .failed
@@ -154,6 +158,7 @@ def runStageBefore (cap : Option Nat) (rescope : Bool) (m : Mem) :
     match a.attempt with
     | .contextOverflow => .failed
     | .cancelled => .cancelled
+    | .roundCapped => runStageBefore cap rescope m (n + 1) as
     | .incomplete _ => runStageBefore cap rescope m (n + 1) as
     | .output o rep =>
       match adopt rescope o m with
@@ -191,6 +196,7 @@ theorem adopted_passed_adopt (cap : Option Nat) (rescope : Bool) (m m' : Mem) (n
     split at h
     · cases h
     · cases h
+    · exact ih _ _ _ h
     · split at h <;> split at h <;> first | cases h | exact ih _ _ _ h
     · split at h
       · rename_i m'' hm; cases h; exact ⟨_, hm⟩
@@ -199,7 +205,8 @@ theorem adopted_passed_adopt (cap : Option Nat) (rescope : Bool) (m m' : Mem) (n
         · split at h <;> split at h <;> first | cases h | exact ih _ _ _ h
 
 /-- With a cap, the runner is the one before #130: the same-reason stop only applies when no
-`max_format_retries` is configured, so a configured cap is applied exactly as before. -/
+`max_format_retries` is configured, so a configured cap ends a stage after the same attempts
+as before. -/
 theorem capped_from_eq_before (c : Nat) (rescope : Bool) (m : Mem) (as : List AttemptObs) :
     ∀ (last : Option Reason) (run n : Nat),
       runStageFrom (some c) rescope m last run n as = runStageBefore (some c) rescope m n as := by
@@ -215,6 +222,7 @@ theorem capped_from_eq_before (c : Nat) (rescope : Bool) (m : Mem) (as : List At
       · split
         · rfl
         · rfl
+        · exact ih _ _ _
         · simp only [Option.isNone_some, Bool.false_and, Bool.false_eq_true, ↓reduceIte]
           exact ih _ _ _
         · split
@@ -372,6 +380,21 @@ theorem same_failure_stops_stage (rescope : Bool) (m : Mem) (r : Reason) (n : Na
     exact few_failures_continue rescope m r xs none 0 n hall (by simp)
       (by simp [sameFailureLimit] at hl ⊢; omega)
 
+/-- DR-030 as amended (#130): "An attempt cut off by a configured `max_tool_rounds` is not
+counted, since it may still be making progress." With no `max_format_retries`, round-capped
+attempts, however many, never end the stage on their own, and one between failures for the
+same reason starts the count again. -/
+@[dr_claim "DR-030.c28"]
+theorem round_capped_not_counted (rescope : Bool) (m : Mem) (k n : Nat)
+    (last : Option Reason) (run : Nat) (as : List AttemptObs) :
+    runStageFrom none rescope m last run n (List.replicate k ⟨false, .roundCapped⟩) = .outOfOracle ∧
+    runStageFrom none rescope m last run n (⟨false, .roundCapped⟩ :: as) =
+      runStageFrom none rescope m none 0 (n + 1) as := by
+  refine ⟨?_, by simp [runStageFrom, exceeded]⟩
+  induction k generalizing n last run with
+  | zero => simp [runStageFrom, exceeded]
+  | succ k ih => simp only [List.replicate_succ, runStageFrom, exceeded]; simpa using ih (n + 1) none 0
+
 /-- Each reply is refused for a different reason than the one before it. -/
 def changes : List Output → Bool
   | a :: b :: rest => a.why != b.why && changes (b :: rest)
@@ -436,9 +459,10 @@ attempt, so the retry after attempt 1 is the first retry. -/
 @[py_mirror "logic.workflows.staged._retry_pause"]
 def retryPause (attempt : Nat) : Nat := if attempt ≥ 2 then 1 else 0
 
-/-- DR-030 as amended (#130): "Every retry after the first waits one second first". The retry
-after attempt 1 waits nothing; every later one waits one second. -/
-@[dr_claim "DR-030.c23"]
+/-- The schedule behind DR-030.c23 ("Every retry after the first waits one second first"): the
+retry after attempt 1 waits nothing; every later one waits one second. Untagged: the runner
+model has no time, so that both retry paths of `_run_stage` take this pause is left to the
+tests (see c23's reason in `spec/claims/DR-030.toml`). -/
 theorem pause_after_first_retry :
     retryPause 1 = 0 ∧ ∀ attempt, attempt ≥ 2 → retryPause attempt = 1 := by
   refine ⟨by decide, fun a h => by simp [retryPause, h]⟩

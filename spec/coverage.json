@@ -1,9 +1,9 @@
 {
   "summary": {
-    "claims": 670,
+    "claims": 671,
     "in_scope": 561,
     "by_status": {
-      "out-of-scope": 109,
+      "out-of-scope": 110,
       "proved": 480,
       "refuted": 60,
       "unmodelled": 21
@@ -203,7 +203,7 @@
     "DR-030": {
       "proved": 21,
       "unmodelled": 1,
-      "out-of-scope": 5
+      "out-of-scope": 6
     },
     "DR-031": {
       "proved": 11,
@@ -3885,18 +3885,16 @@
       "id": "DR-030.c23",
       "dr": "DR-030",
       "kind": "bound",
-      "status": "proved",
+      "status": "out-of-scope",
       "quote": "Every retry after the first waits one second first",
       "python": [
         "logic.workflows.staged._retry_pause",
         "logic.workflows.staged.RETRY_PAUSE_SECONDS",
         "logic.workflows.staged.StagedWorkflow._run_stage"
       ],
-      "proved_by": [
-        "AutoSE.Pipeline.Runner.pause_after_first_retry"
-      ],
+      "proved_by": [],
       "refuted_by": [],
-      "reason": ""
+      "reason": "Timing: the runner model (runStageFrom) has no clock. The schedule is _retry_pause, mirrored by the untagged AutoSE.Pipeline.Runner.retryPause and pause_after_first_retry with a differential test; that both retry paths take it is tested in tests/test_limits.py (test_a_stage_refused_the_same_way_five_times_in_a_row_fails, test_an_empty_turn_every_time_stops_after_five_and_is_paced, test_the_first_format_retry_is_not_delayed, test_a_configured_retry_cap_applies_exactly_and_alone, test_an_attempt_cut_off_by_a_configured_round_cap_is_not_counted)."
     },
     {
       "id": "DR-030.c24",
@@ -3905,12 +3903,11 @@
       "status": "out-of-scope",
       "quote": "a stop during the wait ends the run without waiting it out",
       "python": [
-        "logic.workflows.staged._wait",
-        "logic.common.cancel.CancelToken.wait"
+        "logic.workflows.staged._wait"
       ],
       "proved_by": [],
       "refuted_by": [],
-      "reason": "The wait is threading.Event.wait (CancelToken.wait), which the model does not have; tests/test_limits.py::test_the_real_pause_is_cut_short_by_a_stop sets the pause to a minute and checks the stop ends the run at once. In the model, a stop during the wait is the next attempt's stopBefore."
+      "reason": "The wait is _wait, short sleeps that read the cancel token, which the model does not have; tests/test_limits.py::test_the_real_pause_is_cut_short_by_a_stop presses Stop 0.2 s into a minute's pause and checks the run ends at once, and test_the_wait_ends_soon_after_a_stop_from_another_thread checks _wait itself. In the model, a stop during the wait is the next attempt's stopBefore."
     },
     {
       "id": "DR-030.c25",
@@ -3952,6 +3949,21 @@
       ],
       "proved_by": [
         "AutoSE.Pipeline.Runner.same_failure_stops_stage"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-030.c28",
+      "dr": "DR-030",
+      "kind": "liveness",
+      "status": "proved",
+      "quote": "An attempt cut off by a configured `max_tool_rounds` is not counted, since it may still be making progress.",
+      "python": [
+        "logic.workflows.staged.StagedWorkflow._run_stage"
+      ],
+      "proved_by": [
+        "AutoSE.Pipeline.Runner.round_capped_not_counted"
       ],
       "refuted_by": [],
       "reason": ""

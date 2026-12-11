@@ -88,7 +88,8 @@ __all__ = ["StagedWorkflow", "WorkflowBounds", "DEFAULT_BOUNDS"]
 #: How many attempts in a row a stage with no configured `max_format_retries`
 #: may fail for the same reason before it fails for good (DR-030, #130). An
 #: attempt fails when `_adopt` refuses its reply, or when it ends incomplete
-#: (an empty turn, a reply cut off). A model whose complaint changes is still
+#: (an empty turn, a reply cut off), except when a configured `max_tool_rounds`
+#: cut it off, which is not counted. A model whose complaint changes is still
 #: retried until it succeeds or is stopped; one that gets the same complaint
 #: this many times is not going to answer differently on the next try, and
 #: retrying it only spends requests.
@@ -98,7 +99,7 @@ SAME_FAILURE_LIMIT = 5
 #: #130). The first retry is not delayed, so a model that fixes its output when
 #: shown the complaint once loses nothing; after that, a model answering at
 #: once gets about one attempt a second rather than thousands. A stop ends the
-#: wait (`CancelToken.wait`).
+#: wait (`_wait`).
 RETRY_PAUSE_SECONDS = 1.0
 
 #: A missing-section complaint, once `_failure_reason` has folded it.
@@ -128,9 +129,24 @@ def _retry_pause(attempt: int) -> float:
     return RETRY_PAUSE_SECONDS if attempt >= 2 else 0.0
 
 
+#: How often `_wait` looks at the cancel token while it waits.
+_WAIT_SLICE_SECONDS = 0.05
+
+
 def _wait(cancel: CancelToken, seconds: float) -> None:
-    """Wait *seconds*, or until a stop is asked for, whichever comes first."""
-    cancel.wait(seconds)
+    """Wait *seconds*, or until a stop is asked for, whichever comes first.
+
+    In short sleeps that read `cancel.requested`, not `CancelToken.wait`: in
+    the terminal the run and the ctrl-c handler share the main thread, and a
+    handler that calls `Event.set()` while this thread is inside
+    `Event.wait()` holding the event's lock would block on that lock.
+    """
+    deadline = time.monotonic() + seconds
+    while not cancel.requested:
+        left = deadline - time.monotonic()
+        if left <= 0:
+            return
+        time.sleep(min(_WAIT_SLICE_SECONDS, left))
 
 
 @dataclass(frozen=True)
@@ -644,7 +660,12 @@ class StagedWorkflow:
                 # forced answer) ends the run as stopped, not as a retry that
                 # will not happen or a failed stage (DR-030).
                 self._check_cancelled(request, stage.name, memory)
-                give_up_if_stuck(f"each stopped before finishing ({result.stop_reason}).")
+                if result.stop_reason == "round_cap":
+                    # A configured `max_tool_rounds` cut it off: it may still be
+                    # making progress, so it is not counted as stuck (#130).
+                    last_reason, same_in_a_row = "", 0
+                else:
+                    give_up_if_stuck(f"each stopped before finishing ({result.stop_reason}).")
                 emit.stage_retry(stage, attempt, complaint)
                 pause = _retry_pause(attempt)
                 continue

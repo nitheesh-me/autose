@@ -264,6 +264,7 @@ def test_failure_reason(model, complaint):
 
 
 @mirrors("logic.workflows.staged._retry_pause")
+@SETTINGS
 @given(attempt=st.integers(min_value=1, max_value=50))
 def test_retry_pause(model, attempt):
     assert model("pipeline_retry_pause", attempt=attempt) == _retry_pause(attempt)

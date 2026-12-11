@@ -1913,6 +1913,49 @@ def test_an_incomplete_attempt_is_a_different_reason_from_a_refusal(tmp_path):
     assert len(pauses.seconds) == 7
 
 
+def test_an_attempt_cut_off_by_a_configured_round_cap_is_not_counted(tmp_path):
+    """A repo that sets `max_tool_rounds` and leaves `max_format_retries` unset: each
+    attempt cut off at the round cap may still be making progress, so six of them in a
+    row do not end the stage. They are still paced."""
+    from logic.workflows.staged import StagedWorkflow, WorkflowBounds
+    from logic.workflows.stages import EXECUTE, PLAN
+
+    (tmp_path / "client.py").write_text("def call():\n    return 1\n", encoding="utf-8")
+    script = [calls(tool_call("read_file", path="client.py"), content="")] * 6
+    script += [_answer(plan("R1")), _answer(execute("R1"))]
+    events = RecordingEventSink()
+    pauses = _Pauses()
+    outcome = StagedWorkflow(
+        CRAFT, (PLAN, EXECUTE), bounds=WorkflowBounds(max_tool_rounds=1), pause=pauses
+    ).run(_craft_request(tmp_path, script, events=events))
+
+    assert outcome.succeeded, outcome.answer
+    retries = events.of_type("stage_retry")
+    assert len(retries) == 6
+    assert all("round_cap" in r.data["reason"] for r in retries)
+    assert len(pauses.seconds) == 5
+
+
+def test_the_wait_ends_soon_after_a_stop_from_another_thread():
+    """`_wait` reads the token in short sleeps: a stop pressed 0.1 s into a minute's
+    wait ends it within a slice or two."""
+    import threading
+    import time
+
+    from logic.workflows.staged import _wait
+
+    token = CancelToken()
+    timer = threading.Timer(0.1, token.request, args=("you pressed Stop",))
+    started = time.monotonic()
+    timer.start()
+    try:
+        _wait(token, 60.0)
+    finally:
+        timer.cancel()
+    assert token.requested
+    assert time.monotonic() - started < 5
+
+
 def test_what_counts_as_the_same_reason():
     """Case and spacing are not progress; for a missing section, only the section
     counts; anything else that differs is a different reason."""

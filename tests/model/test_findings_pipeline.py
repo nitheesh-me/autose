@@ -198,7 +198,7 @@ def test_an_execute_that_changed_nothing_runs_again(tmp_path):
 
 
 def test_a_stuck_plan_is_not_retried_at_full_speed(tmp_path):
-    """DR-030.c20 and c23, fixed by nitheesh-me/autose#130 — `AutoSE.Pipeline.Runner.same_failure_stops_stage`.
+    """DR-030.c23 and c24, fixed by nitheesh-me/autose#130 — `AutoSE.Pipeline.Runner.retryPause`.
 
     A Plan whose ledger never parses used to be retried at once until someone stopped it
     (`malformed_ledger_loops_until_stopped_before`): about 4,000 requests in the first second.
