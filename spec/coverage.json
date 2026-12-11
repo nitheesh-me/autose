@@ -881,14 +881,14 @@
       "dr": "DR-004",
       "kind": "safety",
       "status": "proved",
-      "quote": "The session history projected in front of the request is older than anything the call itself has done, so it goes first, one whole exchange at a time; then the call's own oldest rounds.",
+      "quote": "when a round of this call is too big to keep, the rounds stop there, and the session history in front of the request still fills the room that is left, newest exchange first, for as long as exchanges fit. What is kept is then a newest run of the history and a newest run of this call's rounds, with the rounds older than the one that did not fit left out.",
       "python": [
         "logic.common.context.ContextBudget._fit",
         "logic.common.context.ContextBudget._history_groups",
         "logic.common.memory.AgentMemory.add_user"
       ],
       "proved_by": [
-        "AutoSE.Context.fit_drops_oldest_first"
+        "AutoSE.Context.fit_history_fills"
       ],
       "refuted_by": [],
       "reason": ""

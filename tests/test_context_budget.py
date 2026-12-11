@@ -406,13 +406,93 @@ def _budget(limit: int) -> ContextBudget:
 
 
 def test_a_follow_up_keeps_its_newest_round_and_drops_session_history_first():
-    """#10: the request is the current one; history in front of it goes first."""
-    kept = _contents(_budget(4000).prepare(_follow_up(), request_index=3).messages)
+    """#10: the request is the current one; history in front of it goes first when the
+    rounds do not all fit and the history does not fit beside them."""
+    kept = _contents(_budget(2500).prepare(_follow_up(), request_index=3).messages)
     assert kept[0] == "sys"
     assert kept[1].startswith("[Earlier session context")  # the omission notice
     assert kept[1].endswith("current request")
     assert kept[2:] == ["", "small result"]
     assert not any(k.startswith("old ") for k in kept)
+
+
+def test_a_round_too_big_to_keep_leaves_room_for_history():
+    """#81 (decided in #141): the huge round stops this call's rounds, and the history in
+    front of the request still fills what is left, newest exchange first."""
+    kept = _contents(_budget(4000).prepare(_follow_up(), request_index=3).messages)
+    assert kept[0] == "sys"
+    assert kept[1].startswith("old question") and kept[2].startswith("old answer")
+    assert kept[3].startswith("[Earlier session context") and kept[3].endswith("current request")
+    assert kept[4:] == ["", "small result"]
+    assert not any("x" * 100 in k for k in kept)
+
+
+def test_the_issue_81_reproduction():
+    """The reproduction in #81: 1 token per character, a 400-token budget."""
+
+    class Chars(ContextBudget):
+        def estimate(self, messages):
+            return sum(len(str(m.get("content") or "")) for m in messages)
+
+    def m(role, text, **kw):
+        return {"role": role, "content": text, **kw}
+
+    messages = [
+        m("system", "s" * 10),
+        m("user", "q" * 30), m("assistant", "a" * 30),
+        m("user", "r" * 10),
+        m("assistant", "", tool_calls=[{"id": "1"}]), m("tool", "x" * 500, tool_call_id="1"),
+        m("assistant", "", tool_calls=[{"id": "2"}]), m("tool", "y" * 10, tool_call_id="2"),
+    ]
+    kept = [x["content"][:12] for x in Chars(context_limit=None)._fit(messages, 400, request_index=3)]
+    assert kept == ["ssssssssss", "qqqqqqqqqqqq", "aaaaaaaaaaaa", "[Earlier ses", "", "yyyyyyyyyy"]
+
+
+def test_history_fills_newest_first_and_stops_at_the_first_that_does_not_fit():
+    """Two earlier exchanges, the older too big: the newer is kept, the older is not, and
+    nothing older than it is tried."""
+    messages = [
+        {"role": "system", "content": "sys"},
+        {"role": "user", "content": "oldest question"},
+        {"role": "assistant", "content": "oldest answer"},
+        {"role": "user", "content": "older question " + "q" * 9000},
+        {"role": "assistant", "content": "older answer"},
+        {"role": "user", "content": "newer question"},
+        {"role": "assistant", "content": "newer answer"},
+        {"role": "user", "content": "current request"},
+        {"role": "assistant", "content": "", "tool_calls": [{"id": "1"}]},
+        {"role": "tool", "content": "x" * 20000, "tool_call_id": "1"},
+        {"role": "assistant", "content": "", "tool_calls": [{"id": "2"}]},
+        {"role": "tool", "content": "small result", "tool_call_id": "2"},
+    ]
+    kept = _contents(_budget(2000).prepare(messages, request_index=7).messages)
+    assert kept[1:3] == ["newer question", "newer answer"]
+    assert not any(k.startswith(("older ", "oldest ")) for k in kept)
+    assert kept[-2:] == ["", "small result"]
+
+
+def test_a_fit_with_a_gap_does_not_seed_the_window_cache():
+    """The cache means "start where the last cut started", which only describes one unbroken
+    run; after history filled in front of a gap, the next fit works the cut out again and
+    keeps the same history."""
+    budget = _budget(4000)
+    first = budget.prepare(_follow_up(), request_index=3).messages
+    assert budget._window_start is None
+    longer = _follow_up() + [
+        {"role": "assistant", "content": "", "tool_calls": [{"id": "3"}]},
+        {"role": "tool", "content": "third result", "tool_call_id": "3"},
+    ]
+    second = _contents(budget.prepare(longer, request_index=3).messages)
+    assert second[:3] == _contents(first)[:3]           # the same history, the same prefix
+    assert second[-4:] == ["", "small result", "", "third result"]
+    assert not any("x" * 100 in k for k in second)
+
+
+def test_an_unbroken_cut_still_seeds_the_window_cache():
+    """Without a gap, the cache is set as before (#10)."""
+    budget = _budget(2500)
+    budget.prepare(_follow_up(), request_index=3)
+    assert budget._window_start is not None
 
 
 def test_newer_history_fills_what_is_left_one_whole_exchange_at_a_time():

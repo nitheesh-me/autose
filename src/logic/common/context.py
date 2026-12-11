@@ -444,6 +444,8 @@ class ContextBudget:
         Everything else is optional, oldest first: session history projected
         in front of the request, then this call's rounds in order, including
         any after the latest user turn. The newest that fit are kept (#10).
+        When a round of this call is too big to keep, the rounds stop there
+        and the history still fills what is left, newest exchange first (#81).
         """
         system = (
             messages[:1] if messages and messages[0].get("role") == "system" else []
@@ -487,13 +489,30 @@ class ContextBudget:
         if self.estimate(system + [request] + latest) > target:
             target = message_budget
         kept: list[tuple[int, list[dict]]] = []
+        stopped_at_round = False
         for entry in reversed(groups):
             if self.estimate(assemble([entry, *kept], request)) > target:
+                stopped_at_round = entry[0] != 0
                 break
             kept.insert(0, entry)
+        if stopped_at_round:
+            # A round of this call too big to keep must not cut off the session
+            # history in front of the request as well: history still fills the
+            # room that is left, newest exchange first, while exchanges fit
+            # (DR-004, #81, decided in #141).
+            filled: list[tuple[int, list[dict]]] = []
+            for entry in reversed([g for g in groups if g[0] == 0]):
+                if self.estimate(assemble([entry, *filled, *kept], request)) > target:
+                    break
+                filled.insert(0, entry)
+            kept = filled + kept
 
+        # The cache means "keep starting where the last cut started", which
+        # describes a newest unbroken run only. When history filled in front
+        # of a gap, the next fit works the cut out again instead.
+        unbroken = kept == groups[len(groups) - len(kept) :]
         self._window_start = (
-            kept[0][1][0] if kept and len(kept) < len(groups) else None
+            kept[0][1][0] if kept and len(kept) < len(groups) and unbroken else None
         )
         if len(kept) < len(groups):
             with_notice = assemble(kept, noticed)

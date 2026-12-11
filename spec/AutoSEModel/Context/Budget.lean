@@ -100,6 +100,17 @@ theorem keepNewest_le (system : List Msg) (request : Msg) (latest : List Msg) (t
   exact keepNewest_fold system request latest t gs.reverse ([], false)
     (by simpa [assemble] using h)
 
+/-- The history filled in after a round that did not fit (#81) keeps within the target too. -/
+theorem keepFill_le (system : List Msg) (request : Msg) (latest : List Msg) (t : Nat)
+    (gs : List Tagged) (h : est (system ++ [request] ++ latest) ≤ t) :
+    est (assemble system request latest (keepFill system request latest t gs)) ≤ t := by
+  have hk := keepNewest_le system request latest t gs h
+  unfold keepFill
+  simp only
+  split
+  · exact keepNewest_fold system request latest t _ (_, false) hk
+  · exact hk
+
 /-- Whatever `_fit` sends fits the message budget, provided its refill target does. -/
 theorem fit_le (ms : List Msg) (req : Option Nat) (budget target : Nat) (ht : target ≤ budget)
     (out : List Msg) (hf : fit ms req budget target = some out) : est out ≤ budget := by
@@ -117,7 +128,7 @@ theorem fit_le (ms : List Msg) (req : Option Nat) (budget target : Nat) (ht : ta
       · rename_i hb
         simp only [Option.some.injEq] at hf
         subst hf
-        apply Nat.le_trans (keepNewest_le _ _ _ _ _ (by split <;> omega))
+        apply Nat.le_trans (keepFill_le _ _ _ _ _ (by split <;> omega))
         split <;> omega
 
 theorem prepareWith_le (ms out : List Msg) (req : Option Nat) (mb : Nat) (hmb : 0 < mb)

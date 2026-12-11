@@ -79,6 +79,17 @@ def keepNewest (system : List Msg) (request : Msg) (latest : List Msg) (target :
     (gs : List Tagged) : List Tagged :=
   (gs.reverse.foldl (keepStep system request latest target) ([], false)).1
 
+/-- Keep the newest groups while they fit, then, if the loop stopped at a round of this call
+(not at a history exchange), let the history fill what is left, newest exchange first, while
+exchanges fit (#81). `gs` has the history (tag 0) first. -/
+def keepFill (system : List Msg) (request : Msg) (latest : List Msg) (target : Nat)
+    (gs : List Tagged) : List Tagged :=
+  let kept := keepNewest system request latest target gs
+  let hist := gs.filter (·.1 == 0)
+  if kept.length < gs.length - hist.length then
+    (hist.reverse.foldl (keepStep system request latest target) (kept, false)).1
+  else kept
+
 /-- The optional groups in transcript order, oldest first: projected history in front of the
 request `r`, the rounds between it and the latest user turn `l`, then the rounds after `l`. -/
 def optionalGroups (ms : List Msg) (r l : Nat) : List Tagged :=
@@ -91,6 +102,19 @@ def optionalGroups (ms : List Msg) (r l : Nat) : List Tagged :=
 `ContextBudgetError`. -/
 @[py_mirror "logic.common.context.ContextBudget._fit"]
 def fit (ms : List Msg) (req : Option Nat) (budget target : Nat) : Option (List Msg) :=
+  let system := sysOf ms
+  match resolveReq ms req, (userIdx ms).getLast? with
+  | some r, some l =>
+    let request := ms[r]!
+    let latest := if l != r then [ms[l]!] else []
+    if est (system ++ [request] ++ latest) > budget then none else
+    let gs := optionalGroups ms r l
+    let target := if est (system ++ [request] ++ latest) > target then budget else target
+    some (assemble system request latest (keepFill system request latest target gs))
+  | _, _ => none
+
+/-- `_fit` before #81: the kept groups were one newest unbroken run. -/
+def fitBefore (ms : List Msg) (req : Option Nat) (budget target : Nat) : Option (List Msg) :=
   let system := sysOf ms
   match resolveReq ms req, (userIdx ms).getLast? with
   | some r, some l =>
@@ -180,15 +204,128 @@ theorem keepNewest_suffix (system : List Msg) (request : Msg) (latest : List Msg
   unfold keepNewest
   rw [hk, List.take_reverse, List.reverse_reverse, List.append_nil]
 
-/-- DR-004 (amended for #10): fitting drops the oldest optional context first. What is sent is
-the mandatory messages plus a contiguous newest run of the optional groups, which are in
-transcript order with the projected history first, so history goes before this call's rounds. -/
+/-- One run of the `reversed(groups)` loop from `acc`: it adds the first `k` groups of `xs`
+(newest first), and the next one, if any, did not fit with them. -/
+theorem keep_fold_spec (system : List Msg) (request : Msg) (latest : List Msg) (t : Nat) :
+    ∀ (xs acc : List Tagged), ∃ k,
+      (xs.foldl (keepStep system request latest t) (acc, false)).1 = (xs.take k).reverse ++ acc ∧
+      ∀ x, (xs.drop k).head? = some x →
+        est (assemble system request latest (x :: ((xs.take k).reverse ++ acc))) > t := by
+  intro xs
+  induction xs with
+  | nil => intro acc; exact ⟨0, by simp, by simp⟩
+  | cons x xs ih =>
+    intro acc
+    simp only [List.foldl_cons]
+    by_cases h3 : est (assemble system request latest (x :: acc)) > t
+    · refine ⟨0, ?_, ?_⟩
+      · rw [keepStep_stopped _ _ _ _ xs _ (by simp [keepStep, h3])]
+        simp [keepStep, h3]
+      · intro y hy; simp at hy; subst hy; simpa using h3
+    · have hs : keepStep system request latest t (acc, false) x = (x :: acc, false) := by
+        simp [keepStep, h3]
+      obtain ⟨k, hk, hmax⟩ := ih (x :: acc)
+      refine ⟨k + 1, ?_, ?_⟩
+      · rw [hs, hk]; simp
+      · intro y hy
+        have := hmax y (by simpa using hy)
+        simpa using this
+
+/-- The same, for a list fed oldest first (`reversed`): what is added is a newest run of `l`,
+and the newest group left out, if any, did not fit. -/
+theorem keep_newest_run (system : List Msg) (request : Msg) (latest : List Msg) (t : Nat)
+    (l acc : List Tagged) : ∃ a, a ≤ l.length ∧
+      (l.reverse.foldl (keepStep system request latest t) (acc, false)).1 = l.drop a ++ acc ∧
+      ∀ x, (l.take a).getLast? = some x →
+        est (assemble system request latest (x :: (l.drop a ++ acc))) > t := by
+  obtain ⟨k, hk, hmax⟩ := keep_fold_spec system request latest t l.reverse acc
+  refine ⟨l.length - k, by omega, ?_, fun x hx => ?_⟩
+  · rw [hk, List.take_reverse, List.reverse_reverse]
+  · have h1 := hmax x (by rw [List.drop_reverse, List.head?_reverse]; simpa using hx)
+    rwa [List.take_reverse, List.reverse_reverse] at h1
+
+/-- DR-004 (amended for #81, decided in #141): "when a round of this call is too big to keep,
+the rounds stop there, and the session history in front of the request still fills the room
+that is left, newest exchange first, for as long as exchanges fit." With the optional groups
+split into the history `hist` (all in front of the request) and this call's `rounds`, what is
+kept is a newest run of each, `hist.drop a ++ rounds.drop b`:
+* no round is dropped while a history exchange is kept in front of it, unless a round did not
+  fit: if `b > 0`, the newest dropped round did not fit with the kept rounds alone;
+* the history is filled as far as it fits: the newest dropped exchange, if any, did not fit
+  with what was kept. -/
+theorem keepFill_spec (system : List Msg) (request : Msg) (latest : List Msg) (t : Nat)
+    (hist rounds : List Tagged) (hh : ∀ g ∈ hist, g.1 = 0) (hr : ∀ g ∈ rounds, g.1 ≠ 0) :
+    ∃ a b, keepFill system request latest t (hist ++ rounds) = hist.drop a ++ rounds.drop b ∧
+      (∀ x, (rounds.take b).getLast? = some x →
+        est (assemble system request latest (x :: rounds.drop b)) > t) ∧
+      (∀ x, (hist.take a).getLast? = some x →
+        est (assemble system request latest (x :: (hist.drop a ++ rounds.drop b))) > t) := by
+  have hf : (hist ++ rounds).filter (·.1 == 0) = hist := by
+    rw [List.filter_append, List.filter_eq_self.mpr (by simpa using hh),
+      List.filter_eq_nil_iff.mpr (by simpa using hr), List.append_nil]
+  obtain ⟨m, hmle, hm, hmax⟩ := keep_newest_run system request latest t (hist ++ rounds) []
+  simp only [List.append_nil] at hm hmax
+  unfold keepFill keepNewest
+  simp only [hf, hm]
+  by_cases hlt : ((hist ++ rounds).drop m).length < (hist ++ rounds).length - hist.length
+  · -- stopped at a round: m > hist.length
+    simp only [hlt, ite_true]
+    have hmh : hist.length < m := by
+      rw [List.length_drop, List.length_append] at hlt; omega
+    have hd : (hist ++ rounds).drop m = rounds.drop (m - hist.length) := by
+      rw [List.drop_append, List.drop_eq_nil_of_le (by omega), List.nil_append]
+    obtain ⟨a, -, ha, hamax⟩ := keep_newest_run system request latest t hist
+      (rounds.drop (m - hist.length))
+    refine ⟨a, m - hist.length, by rw [hd, ha], fun x hx => ?_, fun x hx => by
+      simpa [hd] using hamax x hx⟩
+    have : ((hist ++ rounds).take m).getLast? = some x := by
+      rw [List.take_append, List.take_of_length_le (by omega),
+        List.getLast?_append, hx]; rfl
+    simpa [hd] using hmax x this
+  · -- stopped in the history, or kept everything: one newest run, all rounds kept
+    simp only [hlt, ite_false]
+    have hmh : m ≤ hist.length := by
+      rw [List.length_drop, List.length_append] at hlt
+      rw [List.length_append] at hmle
+      by_cases h0 : rounds.length = 0
+      · omega
+      · omega
+    refine ⟨m, 0, by rw [List.drop_append_of_le_length hmh]; simp, by simp, fun x hx => ?_⟩
+    have : ((hist ++ rounds).take m).getLast? = some x := by
+      rw [List.take_append_of_le_length hmh]; exact hx
+    have h1 := hmax x this
+    rwa [List.drop_append_of_le_length hmh] at h1
+
+/-- The optional groups split as the history first, then this call's rounds. -/
+theorem optionalGroups_split (ms : List Msg) (r l : Nat) :
+    let gs := optionalGroups ms r l
+    gs = gs.filter (·.1 == 0) ++ gs.filter (·.1 != 0) ∧
+    (∀ g ∈ gs.filter (·.1 == 0), g.1 = 0) ∧ (∀ g ∈ gs.filter (·.1 != 0), g.1 ≠ 0) := by
+  refine ⟨?_, by simp, by simp⟩
+  unfold optionalGroups
+  have ht : ∀ l : List (List Msg), l.filter (fun _ => true) = l :=
+    fun l => List.filter_eq_self.mpr (by simp)
+  have hf : ∀ l : List (List Msg), l.filter (fun _ => false) = [] :=
+    fun l => List.filter_eq_nil_iff.mpr (by simp)
+  split <;> simp [List.filter_append, List.filter_map, Function.comp_def, ht, hf]
+
+/-- DR-004.c12, restated for #81 (decided in #141): what is sent is the mandatory messages plus
+a newest run of the session history and a newest run of this call's rounds. If a round is
+dropped, the newest dropped round did not fit with the rounds kept; and the history is filled
+as far as it fits around them: the newest dropped exchange did not fit with what was kept. -/
 @[dr_claim "DR-004.c12"]
-theorem fit_drops_oldest_first (ms : List Msg) (req : Option Nat) (budget target : Nat)
+theorem fit_history_fills (ms : List Msg) (req : Option Nat) (budget target : Nat)
     (out : List Msg) (h : fit ms req budget target = some out) :
-    ∃ r l m, resolveReq ms req = some r ∧ (userIdx ms).getLast? = some l ∧
-      out = assemble (sysOf ms) ms[r]! (if l != r then [ms[l]!] else [])
-        ((optionalGroups ms r l).drop m) := by
+    ∃ r l t a b, resolveReq ms req = some r ∧ (userIdx ms).getLast? = some l ∧
+      let system := sysOf ms
+      let latest := if l != r then [ms[l]!] else []
+      let hist := (optionalGroups ms r l).filter (·.1 == 0)
+      let rounds := (optionalGroups ms r l).filter (·.1 != 0)
+      out = assemble system ms[r]! latest (hist.drop a ++ rounds.drop b) ∧
+      (∀ x, (rounds.take b).getLast? = some x →
+        est (assemble system ms[r]! latest (x :: rounds.drop b)) > t) ∧
+      (∀ x, (hist.take a).getLast? = some x →
+        est (assemble system ms[r]! latest (x :: (hist.drop a ++ rounds.drop b))) > t) := by
   unfold fit at h
   cases hr : resolveReq ms req with
   | none => simp [hr] at h
@@ -201,10 +338,14 @@ theorem fit_drops_oldest_first (ms : List Msg) (req : Option Nat) (budget target
       by_cases hb : est (sysOf ms ++ [ms[r]!] ++ latest) > budget
       · simp only [hb, ↓reduceIte] at h; cases h
       · simp only [hb, ↓reduceIte, Option.some.injEq] at h
-        obtain ⟨m, hm⟩ := keepNewest_suffix (sysOf ms) ms[r]! latest
-          (if est (sysOf ms ++ [ms[r]!] ++ latest) > target then budget else target)
-          (optionalGroups ms r l)
-        exact ⟨r, l, m, rfl, rfl, by rw [hL, ← h, hm]⟩
+        generalize ht : (if est (sysOf ms ++ [ms[r]!] ++ latest) > target then budget
+          else target) = t at h
+        obtain ⟨hsplit, hh, hrr⟩ := optionalGroups_split ms r l
+        obtain ⟨a, b, hk, h1, h2⟩ := keepFill_spec (sysOf ms) ms[r]! latest t _ _ hh hrr
+        refine ⟨r, l, t, a, b, rfl, rfl, ?_⟩
+        simp only [hL]
+        refine ⟨?_, h1, h2⟩
+        rw [← h, ← hk, ← hsplit]
 
 /-- A follow-up request in a session: old history, the current request, then this turn's tool
 rounds (one huge result, one small). -/
@@ -217,9 +358,16 @@ def followUp : List Msg :=
 /-- #10, fixed: told where the request is, fitting keeps the current request and the newest
 round that fits; the old exchange in front is older than this call's rounds, so it is dropped
 before them. -/
-theorem follow_up_keeps_newest_round :
-    (fit followUp (some 3) 4000 3600).map (·.map (·.label)) =
+theorem follow_up_keeps_newest_round_before :
+    (fitBefore followUp (some 3) 4000 3600).map (·.map (·.label)) =
       some ["sys", "current request", "call 2", "small result"] := by decide +kernel
+
+/-- #81, decided in #141: the huge round stops the rounds, and the old exchange in front of the
+request still fills the room that is left. -/
+theorem follow_up_history_fills :
+    (fit followUp (some 3) 4000 3600).map (·.map (·.label)) =
+      some ["sys", "old question", "old answer", "current request", "call 2", "small result"] := by
+  decide +kernel
 
 /-- Without the index the first user message stays the anchor, but this turn's rounds after
 the latest user message are no longer cut off. -/
