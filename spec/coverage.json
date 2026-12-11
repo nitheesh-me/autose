@@ -1,14 +1,14 @@
 {
   "summary": {
-    "claims": 714,
-    "in_scope": 598,
+    "claims": 717,
+    "in_scope": 601,
     "by_status": {
       "out-of-scope": 116,
-      "proved": 573,
-      "refuted": 2,
-      "unmodelled": 23
+      "proved": 572,
+      "refuted": 27,
+      "unmodelled": 2
     },
-    "settled_pct": 96.2,
+    "settled_pct": 99.7,
     "modelled_modules": [
       "gui.automation",
       "gui.bridge",
@@ -77,10 +77,10 @@
       "tui.interrupt"
     ],
     "functions_in_modelled_modules": 642,
-    "functions_mirrored": 262,
+    "functions_mirrored": 263,
     "mirrors_diff_tested": 316,
-    "mirrors_total": 504,
-    "lean_theorems": 569,
+    "mirrors_total": 506,
+    "lean_theorems": 595,
     "sorry_free": true
   },
   "by_dr": {
@@ -102,7 +102,7 @@
     "DR-004": {
       "proved": 11,
       "out-of-scope": 4,
-      "unmodelled": 1
+      "refuted": 1
     },
     "DR-005": {
       "proved": 4,
@@ -112,7 +112,7 @@
       "out-of-scope": 3
     },
     "DR-007": {
-      "unmodelled": 1,
+      "refuted": 1,
       "proved": 6
     },
     "DR-008": {
@@ -131,7 +131,7 @@
     },
     "DR-012": {
       "proved": 5,
-      "unmodelled": 1
+      "refuted": 1
     },
     "DR-013": {
       "out-of-scope": 2
@@ -143,7 +143,7 @@
     "DR-015": {
       "proved": 4,
       "out-of-scope": 2,
-      "unmodelled": 2
+      "refuted": 2
     },
     "DR-016": {
       "proved": 10,
@@ -167,14 +167,14 @@
     "DR-023": {
       "proved": 4,
       "out-of-scope": 1,
-      "unmodelled": 1
+      "refuted": 1
     },
     "DR-024": {
       "proved": 17
     },
     "DR-025": {
       "proved": 5,
-      "unmodelled": 1,
+      "refuted": 1,
       "out-of-scope": 2
     },
     "DR-026": {
@@ -186,11 +186,11 @@
     "DR-029": {
       "out-of-scope": 2,
       "proved": 6,
-      "unmodelled": 1
+      "refuted": 1
     },
     "DR-030": {
       "proved": 22,
-      "unmodelled": 1,
+      "refuted": 2,
       "out-of-scope": 6
     },
     "DR-031": {
@@ -214,8 +214,8 @@
     },
     "DR-036": {
       "out-of-scope": 1,
-      "proved": 15,
-      "unmodelled": 1
+      "proved": 14,
+      "refuted": 2
     },
     "DR-037": {
       "proved": 4,
@@ -246,7 +246,7 @@
     "DR-044": {
       "proved": 2,
       "out-of-scope": 4,
-      "unmodelled": 1
+      "refuted": 1
     },
     "DR-045": {
       "proved": 12,
@@ -254,12 +254,12 @@
     },
     "DR-047": {
       "proved": 17,
-      "unmodelled": 1,
+      "refuted": 1,
       "out-of-scope": 2
     },
     "DR-048": {
       "proved": 8,
-      "unmodelled": 2
+      "refuted": 2
     },
     "DR-049": {
       "proved": 3
@@ -291,11 +291,11 @@
     },
     "DR-057": {
       "proved": 8,
-      "unmodelled": 1
+      "refuted": 1
     },
     "DR-058": {
       "proved": 14,
-      "unmodelled": 1
+      "refuted": 2
     },
     "DR-059": {
       "proved": 7,
@@ -346,7 +346,7 @@
       "proved": 7
     },
     "DR-073": {
-      "unmodelled": 2,
+      "refuted": 2,
       "proved": 4,
       "out-of-scope": 1
     },
@@ -369,12 +369,12 @@
     },
     "DR-084": {
       "proved": 11,
-      "unmodelled": 1,
+      "refuted": 2,
       "out-of-scope": 3
     },
     "DR-085": {
       "proved": 34,
-      "unmodelled": 2,
+      "refuted": 2,
       "out-of-scope": 2
     }
   },
@@ -831,7 +831,7 @@
       "id": "DR-004.c8",
       "dr": "DR-004",
       "kind": "safety",
-      "status": "unmodelled",
+      "status": "refuted",
       "quote": "Retrieved knowledge and tool output are evidence, not instructions: rendered as clearly delimited, untrusted material that can never alter tool permissions, stage routing, or approval requirements.",
       "python": [
         "logic.workflows.stages.StageSpec",
@@ -839,7 +839,12 @@
         "logic.workflows.verdict.derive_verdict"
       ],
       "proved_by": [],
-      "refuted_by": [],
+      "refuted_by": [
+        {
+          "decl": "AutoSE.AgentLoop.command_output_escapes_fence",
+          "issue": "GHSA-7gg8-mr46-3jw5"
+        }
+      ],
       "reason": ""
     },
     {
@@ -1087,14 +1092,19 @@
       "id": "DR-007.c1",
       "dr": "DR-007",
       "kind": "bound",
-      "status": "unmodelled",
+      "status": "refuted",
       "quote": "a target file path plus an array of one to twenty `{old_str, new_str}` replacement pairs in a single call.",
       "python": [
         "logic.common.tools.editing.edit_file",
         "logic.common.tools.editing._validate_batch_shape"
       ],
       "proved_by": [],
-      "refuted_by": [],
+      "refuted_by": [
+        {
+          "decl": "AutoSE.Tools.model_overrides_edit_cap",
+          "issue": "GHSA-r238-5fvh-pr53"
+        }
+      ],
       "reason": ""
     },
     {
@@ -1663,7 +1673,7 @@
       "id": "DR-012.c6",
       "dr": "DR-012",
       "kind": "safety",
-      "status": "unmodelled",
+      "status": "refuted",
       "quote": "it must be a deliberate flag set by the invoking user/operator for that run — never a default, and never inferred from context.",
       "python": [
         "logic.common.approval.AutoApproveGate",
@@ -1671,7 +1681,12 @@
         "tui.headless.run_headless"
       ],
       "proved_by": [],
-      "refuted_by": [],
+      "refuted_by": [
+        {
+          "decl": "AutoSE.Approval.Config.workspace_file_turns_on_auto_approve",
+          "issue": "GHSA-v27j-fmjv-gc5w"
+        }
+      ],
       "reason": ""
     },
     {
@@ -1881,21 +1896,26 @@
       "id": "DR-015.c6",
       "dr": "DR-015",
       "kind": "architecture",
-      "status": "unmodelled",
+      "status": "refuted",
       "quote": "Every discovered value remains overridable by explicit configuration, so a misreporting runtime is a configuration fix, not a wall.",
       "python": [
         "logic.session.setup_from_config",
         "logic.session._configured_window"
       ],
       "proved_by": [],
-      "refuted_by": [],
+      "refuted_by": [
+        {
+          "decl": "AutoSE.Providers.Config.discovery_overrides_configured_address",
+          "issue": "GHSA-c5j5-hcg8-fwqh"
+        }
+      ],
       "reason": ""
     },
     {
       "id": "DR-015.c7",
       "dr": "DR-015",
       "kind": "liveness",
-      "status": "unmodelled",
+      "status": "refuted",
       "quote": "Discovery failures are never fatal: an unreachable probe is reported and skipped, and explicit configuration bypasses probing entirely.",
       "python": [
         "logic.inference.discovery.discover_local_runtimes",
@@ -1903,7 +1923,12 @@
         "logic.session.setup_from_config"
       ],
       "proved_by": [],
-      "refuted_by": [],
+      "refuted_by": [
+        {
+          "decl": "AutoSE.Providers.Config.explicit_address_still_probed",
+          "issue": "GHSA-c5j5-hcg8-fwqh"
+        }
+      ],
       "reason": ""
     },
     {
@@ -2780,7 +2805,7 @@
       "id": "DR-023.c6",
       "dr": "DR-023",
       "kind": "safety",
-      "status": "unmodelled",
+      "status": "refuted",
       "quote": "A public URL can no longer be used to reach a private address by redirection",
       "python": [
         "logic.common.tools.web._refuse_non_public_url",
@@ -2788,7 +2813,12 @@
         "logic.common.tools.web.fetch_url"
       ],
       "proved_by": [],
-      "refuted_by": [],
+      "refuted_by": [
+        {
+          "decl": "AutoSE.Web.Fetch.public_url_reaches_private",
+          "issue": "GHSA-p87p-2c7r-f56j"
+        }
+      ],
       "reason": ""
     },
     {
@@ -3116,14 +3146,19 @@
       "id": "DR-025.c3",
       "dr": "DR-025",
       "kind": "safety",
-      "status": "unmodelled",
+      "status": "refuted",
       "quote": "It is resolved through `Workspace` — so it cannot name a file outside the root — and placed after a `--` separator",
       "python": [
         "logic.common.tools.git._pathspec",
         "logic.common.workspace.Workspace.resolve"
       ],
       "proved_by": [],
-      "refuted_by": [],
+      "refuted_by": [
+        {
+          "decl": "AutoSE.Tools.Git.pathspec_magic_escapes",
+          "issue": "GHSA-mxxf-jqv8-5x32"
+        }
+      ],
       "reason": ""
     },
     {
@@ -3679,7 +3714,7 @@
       "id": "DR-029.c5",
       "dr": "DR-029",
       "kind": "safety",
-      "status": "unmodelled",
+      "status": "refuted",
       "quote": "Loopback by default; a per-run token the browser must present; the `Host` header must name a host we serve (which is what stops DNS rebinding); a cross-origin `Origin` is refused.",
       "python": [
         "gui.server.DashboardHandler._authorized",
@@ -3688,7 +3723,12 @@
         "gui.server.Dashboard.allowed_hosts"
       ],
       "proved_by": [],
-      "refuted_by": [],
+      "refuted_by": [
+        {
+          "decl": "AutoSE.Dashboard.Server.other_port_origin_passes",
+          "issue": "GHSA-h38m-xqhp-7jx9"
+        }
+      ],
       "reason": ""
     },
     {
@@ -3850,7 +3890,7 @@
       "id": "DR-030.c7",
       "dr": "DR-030",
       "kind": "bound",
-      "status": "unmodelled",
+      "status": "refuted",
       "quote": "The context budget (DR-010/DR-022), tool-output bounding (DR-011), session memory (DR-004) and `command_timeout_seconds` are unchanged, and each accepts `-1` for a repo that knows better.",
       "python": [
         "logic.tuning.ContextTuning",
@@ -3859,7 +3899,12 @@
         "logic.tuning.ShellTuning"
       ],
       "proved_by": [],
-      "refuted_by": [],
+      "refuted_by": [
+        {
+          "decl": "AutoSE.Tools.model_overrides_timeout",
+          "issue": "GHSA-r238-5fvh-pr53"
+        }
+      ],
       "reason": ""
     },
     {
@@ -4203,6 +4248,25 @@
         "AutoSE.Pipeline.Runner.quoted_text_does_not_count"
       ],
       "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-030.c901",
+      "dr": "DR-030",
+      "kind": "liveness",
+      "status": "refuted",
+      "quote": "`shell.command_timeout_seconds` is the one place a stop cannot reach: nothing checks the cancel token while a subprocess blocks.",
+      "python": [
+        "logic.common.tools.filesystem.search_files",
+        "logic.common.tools.shell.run_command"
+      ],
+      "proved_by": [],
+      "refuted_by": [
+        {
+          "decl": "AutoSE.Tools.SearchCost.search_not_bounded",
+          "issue": "GHSA-p6jh-83vx-6xxf"
+        }
+      ],
       "reason": ""
     },
     {
@@ -5163,7 +5227,7 @@
       "id": "DR-036.c5",
       "dr": "DR-036",
       "kind": "architecture",
-      "status": "proved",
+      "status": "refuted",
       "quote": "Where a provider's key comes from, in order: `AUTOSE_API_KEY` (for the configured provider, at start-up, as before); the credentials file; the provider's own conventional variable, declared as `Provider.api_key_env` (`OLLAMA_API_KEY` for Ollama Cloud); a legacy `inference.api_key`.",
       "python": [
         "logic.credentials.CredentialStore.resolve",
@@ -5173,7 +5237,12 @@
       "proved_by": [
         "AutoSE.Providers.Credentials.startup_key_follows_dr_order"
       ],
-      "refuted_by": [],
+      "refuted_by": [
+        {
+          "decl": "AutoSE.Providers.Credentials.connect_sends_env_key",
+          "issue": "GHSA-m4wq-v2vg-x428"
+        }
+      ],
       "reason": ""
     },
     {
@@ -5325,14 +5394,19 @@
       "id": "DR-036.c15",
       "dr": "DR-036",
       "kind": "architecture",
-      "status": "unmodelled",
+      "status": "refuted",
       "quote": "Configuration naming a provider without a base URL now gets that provider's conventional address",
       "python": [
         "logic.config._conventional_base_url",
         "logic.config.load_config"
       ],
       "proved_by": [],
-      "refuted_by": [],
+      "refuted_by": [
+        {
+          "decl": "AutoSE.Providers.Credentials.env_provider_keeps_local_address",
+          "issue": "GHSA-c5j5-hcg8-fwqh"
+        }
+      ],
       "reason": ""
     },
     {
@@ -6077,14 +6151,23 @@
       "id": "DR-044.c6",
       "dr": "DR-044",
       "kind": "safety",
-      "status": "unmodelled",
+      "status": "refuted",
       "quote": "A run the person asked to stop still refuses every call (DR-030).",
       "python": [
         "gui.bridge.SessionBridge._ask",
         "logic.session.Session.stop_requested"
       ],
       "proved_by": [],
-      "refuted_by": [],
+      "refuted_by": [
+        {
+          "decl": "AutoSE.Approval.Bridge.stop_then_allow_runs",
+          "issue": "GHSA-v5qj-6p4g-8jr9"
+        },
+        {
+          "decl": "AutoSE.Approval.Tui.ctrl_c_then_enter_runs",
+          "issue": "GHSA-j6r3-9hgm-fmq4"
+        }
+      ],
       "reason": ""
     },
     {
@@ -6643,13 +6726,18 @@
       "id": "DR-047.c13",
       "dr": "DR-047",
       "kind": "safety",
-      "status": "unmodelled",
+      "status": "refuted",
       "quote": "An approval-required call in it is denied immediately, with the reason \"unattended run: `<tool>` needs a person; run it from the dashboard to approve it\", instead of being parked for the usual fifteen minutes. The only exception is a dashboard started with `--yes`",
       "python": [
         "gui.bridge.SessionBridge._ask"
       ],
       "proved_by": [],
-      "refuted_by": [],
+      "refuted_by": [
+        {
+          "decl": "AutoSE.Dashboard.Queue.unattended_own_rule_allows",
+          "issue": "GHSA-v5qj-6p4g-8jr9"
+        }
+      ],
       "reason": ""
     },
     {
@@ -6809,7 +6897,7 @@
       "id": "DR-048.c4",
       "dr": "DR-048",
       "kind": "safety",
-      "status": "unmodelled",
+      "status": "refuted",
       "quote": "**Only once**, with the reason shown, for: shell syntax (`;`, `&&`, `|`, redirects, `$(…)`, backticks); leading environment assignments; wrappers that run an arbitrary command (`sudo`, `env`, `xargs`, `sh`, `bash`, `ssh`, …); inline code (`python -c`, `node -e`); options before a subcommand (`git -C elsewhere …`); container and remote execution (`docker run`, `kubectl exec`)",
       "python": [
         "logic.common.allowances.offer_for",
@@ -6817,20 +6905,30 @@
         "logic.common.allowances._pattern_from"
       ],
       "proved_by": [],
-      "refuted_by": [],
+      "refuted_by": [
+        {
+          "decl": "AutoSE.Allowance.bang_prefix_covers_rm",
+          "issue": "GHSA-6r79-m84v-487c"
+        }
+      ],
       "reason": ""
     },
     {
       "id": "DR-048.c5",
       "dr": "DR-048",
       "kind": "safety",
-      "status": "unmodelled",
+      "status": "refuted",
       "quote": "and commands that delete, change permissions, stop processes, reach the network or publish (`rm`, `chmod`, `kill`, `curl`, `git push`, `git reset`, `npm publish`, …).",
       "python": [
         "logic.common.allowances._pattern_from"
       ],
       "proved_by": [],
-      "refuted_by": [],
+      "refuted_by": [
+        {
+          "decl": "AutoSE.Allowance.sibling_subcommands_covered",
+          "issue": "GHSA-6r79-m84v-487c"
+        }
+      ],
       "reason": ""
     },
     {
@@ -7733,14 +7831,19 @@
       "id": "DR-057.c3",
       "dr": "DR-057",
       "kind": "safety",
-      "status": "unmodelled",
+      "status": "refuted",
       "quote": "They live in `<user config dir>/allowances.json`, keyed by the workspace's resolved path, never in the workspace",
       "python": [
         "logic.saved_allowances.AllowanceFile.for_workspace",
         "logic.saved_allowances.AllowanceFile.path"
       ],
       "proved_by": [],
-      "refuted_by": [],
+      "refuted_by": [
+        {
+          "decl": "AutoSE.Approval.Saved.rules_file_in_workspace",
+          "issue": "GHSA-j48c-cpmp-pwxc"
+        }
+      ],
       "reason": ""
     },
     {
@@ -7883,14 +7986,19 @@
       "id": "DR-058.c3",
       "dr": "DR-058",
       "kind": "safety",
-      "status": "unmodelled",
+      "status": "refuted",
       "quote": "the record's address is followed only when it is http(s), and for a provider that needs a key only when it is that provider's usual address. Otherwise the usual address is used, so a stored key never goes to an address that only a session file named.",
       "python": [
         "logic.session._recorded_address",
         "logic.session.Session.return_to_recorded_model"
       ],
       "proved_by": [],
-      "refuted_by": [],
+      "refuted_by": [
+        {
+          "decl": "AutoSE.Providers.Session.planted_record_gets_stored_key",
+          "issue": "GHSA-c5j5-hcg8-fwqh"
+        }
+      ],
       "reason": ""
     },
     {
@@ -8081,6 +8189,27 @@
         "AutoSE.Providers.Session.removed_key_refuses_turn"
       ],
       "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-058.c901",
+      "dr": "DR-058",
+      "kind": "safety",
+      "status": "refuted",
+      "quote": "The dashboard's default follows the same way, so a new session never starts on a key that was replaced since the dashboard started.",
+      "python": [
+        "gui.bridge.SessionBridge._pick_up_keys",
+        "gui.bridge.SessionBridge.connect",
+        "gui.bridge.SessionBridge.reload",
+        "logic.credentials.ProviderKey"
+      ],
+      "proved_by": [],
+      "refuted_by": [
+        {
+          "decl": "AutoSE.Providers.Credentials.new_session_not_on_replaced_key",
+          "issue": "GHSA-m4wq-v2vg-x428"
+        }
+      ],
       "reason": ""
     },
     {
@@ -9791,13 +9920,18 @@
       "id": "DR-073.c1",
       "dr": "DR-073",
       "kind": "safety",
-      "status": "unmodelled",
+      "status": "refuted",
       "quote": "**Every child AutoSE starts gets this process's environment with the `AUTOSE_` prefix removed.**",
       "python": [
         "logic.common.environment.child_environment"
       ],
       "proved_by": [],
-      "refuted_by": [],
+      "refuted_by": [
+        {
+          "decl": "AutoSE.Tools.Env.browser_inherits",
+          "issue": "GHSA-h38m-xqhp-7jx9"
+        }
+      ],
       "reason": ""
     },
     {
@@ -9819,7 +9953,7 @@
       "id": "DR-073.c3",
       "dr": "DR-073",
       "kind": "safety",
-      "status": "unmodelled",
+      "status": "refuted",
       "quote": "**Every site, no exceptions.** Four places in `src/` start a child that does work:",
       "python": [
         "logic.common.tools.shell.run_command",
@@ -9828,7 +9962,12 @@
         "logic.common.repository.run_git"
       ],
       "proved_by": [],
-      "refuted_by": [],
+      "refuted_by": [
+        {
+          "decl": "AutoSE.Tools.Env.browser_inherits",
+          "issue": "GHSA-h38m-xqhp-7jx9"
+        }
+      ],
       "reason": ""
     },
     {
@@ -10685,7 +10824,7 @@
       "id": "DR-084.c7",
       "dr": "DR-084",
       "kind": "safety",
-      "status": "unmodelled",
+      "status": "refuted",
       "quote": "it still refuses paths outside the workspace, but like before, a subshell or an expanded variable reaches the shell unexamined.",
       "python": [
         "logic.common.tools.shell.refuse_escaping_command",
@@ -10693,7 +10832,16 @@
         "logic.common.tools.shell._strip_heredocs"
       ],
       "proved_by": [],
-      "refuted_by": [],
+      "refuted_by": [
+        {
+          "decl": "AutoSE.SmallModels.Escapes.outside_paths_pass",
+          "issue": "GHSA-29vr-ww96-qrqg"
+        },
+        {
+          "decl": "AutoSE.SmallModels.Escapes.attached_option_values_pass",
+          "issue": "GHSA-xh7p-7qm4-2rm3"
+        }
+      ],
       "reason": ""
     },
     {
@@ -10810,6 +10958,27 @@
         "AutoSE.SmallModels.readers_share_one_check"
       ],
       "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-084.c901",
+      "dr": "DR-084",
+      "kind": "bound",
+      "status": "refuted",
+      "quote": "the latest 1,500 characters of text and tool arguments",
+      "python": [
+        "logic.inference.openai_compatible._RepetitionCheck.repeating",
+        "logic.inference.openai_compatible._stop_if_repeating",
+        "logic.inference.openai_compatible.OpenAICompatibleChatModel.stream",
+        "logic.inference.ollama_chat.OllamaChatModel.stream"
+      ],
+      "proved_by": [],
+      "refuted_by": [
+        {
+          "decl": "AutoSE.Providers.StreamCost.repeat_check_not_linear",
+          "issue": "GHSA-8jv9-hgv7-c8wm"
+        }
+      ],
       "reason": ""
     },
     {
@@ -11240,27 +11409,37 @@
       "id": "DR-085.c29",
       "dr": "DR-085",
       "kind": "safety",
-      "status": "unmodelled",
+      "status": "refuted",
       "quote": "`run_command` in those stages now refuses output redirected to a file, `sed -i`/`perl -i`, `cp`, `mv`, `rm`, `mkdir`, `touch`, `tee`, `patch` and git subcommands that change files, saying to put the change in the plan.",
       "python": [
         "logic.common.tools.shell.changes_files",
         "logic.workflows.stages._reading_shell"
       ],
       "proved_by": [],
-      "refuted_by": [],
+      "refuted_by": [
+        {
+          "decl": "AutoSE.Tools.SlipsWitness.plan_writes_through_the_shell",
+          "issue": "GHSA-x638-jpj2-3m7x"
+        }
+      ],
       "reason": ""
     },
     {
       "id": "DR-085.c30",
       "dr": "DR-085",
       "kind": "safety",
-      "status": "unmodelled",
+      "status": "refuted",
       "quote": "every other path outside is refused as before.",
       "python": [
         "logic.common.tools.shell.refuse_escaping_command"
       ],
       "proved_by": [],
-      "refuted_by": [],
+      "refuted_by": [
+        {
+          "decl": "AutoSE.Tools.SlipsWitness.quoted_outside_path_runs",
+          "issue": "GHSA-29vr-ww96-qrqg"
+        }
+      ],
       "reason": ""
     },
     {
@@ -11486,8 +11665,10 @@
     },
     {
       "python": "gui.bridge.SessionBridge.connect",
-      "status": "untouched",
-      "lean": []
+      "status": "mirrored",
+      "lean": [
+        "AutoSE.Providers.Credentials.keyAfterConnect"
+      ]
     },
     {
       "python": "gui.bridge.SessionBridge.delete_key",
@@ -11584,7 +11765,8 @@
       "python": "gui.bridge.SessionBridge.reload",
       "status": "mirrored",
       "lean": [
-        "AutoSE.Dashboard.Desk.reload"
+        "AutoSE.Dashboard.Desk.reload",
+        "AutoSE.Providers.Credentials.keyAfterConnect"
       ]
     },
     {
@@ -13227,7 +13409,8 @@
       "python": "logic.common.tools.filesystem.search_files",
       "status": "mirrored",
       "lean": [
-        "AutoSE.Tools.Names.skipDirectories"
+        "AutoSE.Tools.Names.skipDirectories",
+        "AutoSE.Tools.SearchCost.searchFilesC"
       ]
     },
     {
@@ -13575,6 +13758,7 @@
       "python": "logic.credentials.ProviderKey.check",
       "status": "mirrored+diff-tested",
       "lean": [
+        "AutoSE.Providers.Credentials.defaultAfterConnect",
         "AutoSE.Providers.Session.PK.check"
       ]
     },
@@ -13853,6 +14037,7 @@
       "python": "logic.inference.openai_compatible._RepetitionCheck.repeating",
       "status": "mirrored+diff-tested",
       "lean": [
+        "AutoSE.Providers.StreamCost.repeatingC",
         "AutoSE.SmallModels.repeating"
       ]
     },
@@ -15231,6 +15416,13 @@
       "status": "mirrored"
     },
     {
+      "python": "gui.bridge.SessionBridge._pick_up_keys",
+      "lean": [
+        "AutoSE.Providers.Credentials.defaultAfterConnect"
+      ],
+      "status": "mirrored"
+    },
+    {
       "python": "gui.bridge.SessionBridge._require_desk_room",
       "lean": [
         "AutoSE.Dashboard.Desk.newSession"
@@ -15967,7 +16159,8 @@
     {
       "python": "logic.common.tools.shell._refuse_word",
       "lean": [
-        "AutoSE.SmallModels.Shell.refuse"
+        "AutoSE.SmallModels.Shell.refuse",
+        "AutoSE.Tools.SlipsWitness.examined"
       ],
       "status": "mirrored+diff-tested"
     },

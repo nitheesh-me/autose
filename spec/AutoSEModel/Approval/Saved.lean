@@ -141,6 +141,14 @@ def userConfigDir (home : Path) (xdg : Option Path) : Path :=
   "logic.saved_allowances.AllowanceFile.path"]
 def rulesPath (home : Path) (xdg : Option Path) : Path := userConfigDir home xdg ++ ["allowances.json"]
 
+/-- **Refutes DR-057.c3** ("never in the workspace"): with the workspace at (or above) the
+home directory, the rules file is inside it, where the ungated `write_file` can add rules. -/
+@[dr_refutes "DR-057.c3" "GHSA-j48c-cpmp-pwxc"]
+theorem rules_file_in_workspace :
+    let home : Path := ["home", "u"]
+    (home <+: rulesPath home none) ∧ rulesPath home none = ["home", "u", ".config", "autose", "allowances.json"] := by
+  decide
+
 /-! ## Every read goes back to the file -/
 
 /-- `AllowanceFile.rules()`: re-checked from what the file holds now for this workspace. -/

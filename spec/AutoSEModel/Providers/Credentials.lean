@@ -303,6 +303,13 @@ def startupAddress (fileProvider fileUrl envProvider envUrl : String) : String �
   let provider := if envProvider ≠ "" then envProvider else provider
   (provider, url)
 
+/-- `AUTOSE_PROVIDER=ollama-cloud` alone leaves the local Ollama address: the provider is
+named, its conventional address is not used, and its stored key goes to `localhost:11434`. -/
+@[dr_refutes "DR-036.c15" "GHSA-c5j5-hcg8-fwqh"]
+theorem env_provider_keeps_local_address :
+    startupAddress "" "" "ollama-cloud" "" = ("ollama-cloud", "http://localhost:11434/v1") ∧
+    conventional "ollama-cloud" = "https://ollama.com" := by decide +kernel
+
 /-- In the file it holds: `provider: X` alone gets X's address. -/
 theorem file_provider_gets_address (p : String) (h : conventional p ≠ "") (hp : p ≠ "") :
     startupAddress p "" "" "" = (p, conventional p) := by
@@ -411,5 +418,69 @@ theorem default_goes_to_user_file (windows : Bool) (appdata xdg home : List Stri
   · exact ⟨(if appdata ≠ [] then appdata else home ++ ["AppData", "Roaming"]), "AutoSE",
       by simp, by decide⟩
   · exact ⟨(if xdg ≠ [] then xdg else home ++ [".config"]), "autose", by simp, by decide⟩
+
+/-! ## Withheld: Connect hands the server `AUTOSE_API_KEY` (Providers-903, GHSA-m4wq-v2vg-x428) -/
+
+/-- When `load_config` runs: once at start-up, or again on the dashboard's Reload, after Connect,
+and after any later reload of a default set in Settings. -/
+inductive LoadMoment where
+  | startup
+  | reload
+  deriving DecidableEq, Repr
+
+/-- `SessionBridge.connect`: the typed key is saved for `openai-compatible`, `config.yaml` is
+rewritten to `provider: openai-compatible` (its `api_key` popped), and `reload()` calls
+`load_config`, whose key is `startupKey` at every moment: `AUTOSE_API_KEY`, if it holds a key,
+goes to the provider the file now names, and `_with_stored_key` returns before reading the stored
+key. Since #155 the reload keeps the start-up `key_elsewhere_for` (the provider the variable was
+for), but that only decides what a removed key falls back to; `inference.api_key` is still the
+variable's. `startup_key_follows_dr_order` proves DR-036.c5 at start-up; this is the reload. -/
+@[py_mirror "gui.bridge.SessionBridge.connect" "gui.bridge.SessionBridge.reload"]
+def keyAfterConnect (autose : Option String) (typed : String) : String :=
+  startupKey autose "" typed ""
+
+/-- The key `load_config` gives the configured provider, by moment: the code does not look. -/
+def loadedKey (_ : LoadMoment) (autose : Option String) (fileKey stored envKey : String) : String :=
+  startupKey autose fileKey stored envKey
+
+/-- DR-036's order, with `AUTOSE_API_KEY` taken "for the configured provider, at start-up" only. -/
+def drKeyAt : LoadMoment → Option String → String → String → String → String
+  | .startup, autose, fileKey, stored, envKey => drOrder autose fileKey stored envKey
+  | .reload, _, fileKey, stored, envKey => drOrder none fileKey stored envKey
+
+/-- With `AUTOSE_API_KEY=sk-env` in the shell (for Ollama Cloud, say), connecting to a server
+with its key `sk-typed` leaves the default holding `sk-env`, which every request to that server
+then carries. DR-036 applies `AUTOSE_API_KEY` at start-up only, so after the reload the stored,
+typed key comes first. -/
+@[dr_refutes "DR-036.c5" "GHSA-m4wq-v2vg-x428"]
+theorem connect_sends_env_key :
+    keyAfterConnect (some "sk-env") "sk-typed" = "sk-env" ∧
+    loadedKey .reload (some "sk-env") "" "sk-typed" "" = "sk-env" ∧
+    drKeyAt .reload (some "sk-env") "" "sk-typed" "" = "sk-typed" := by decide
+
+/-- The dashboard's default after the reload follows a `ProviderKey` built on that key:
+`ProviderKey(store, provider, key, elsewhere=key_from_elsewhere(config, provider))` records the
+stored key as seen; `elsewhere` is `""` for the new provider, so the variable's key, which differs
+from the stored one, is taken as from elsewhere, and `check()` moves the holder only when the
+file changes again. So the default never reaches the key Connect saved. -/
+@[py_mirror "gui.bridge.SessionBridge._pick_up_keys" "logic.credentials.ProviderKey.check"]
+def defaultAfterConnect (autose : Option String) (typed : String) (fileChangedAgain : Bool)
+    : String :=
+  if fileChangedAgain then typed else keyAfterConnect autose typed
+
+/-- The stored key for the provider was replaced after start-up (nothing, then `sk-typed`), yet a
+new session starts on `sk-env`. -/
+@[dr_refutes "DR-058.c901" "GHSA-m4wq-v2vg-x428"]
+theorem new_session_not_on_replaced_key :
+    let storedAtStart := ""
+    let storedNow := "sk-typed"
+    storedAtStart ≠ storedNow ∧
+    defaultAfterConnect (some "sk-env") storedNow false = "sk-env" ∧
+    defaultAfterConnect (some "sk-env") storedNow false ≠ storedNow := by decide
+
+/-- Without `AUTOSE_API_KEY` the reload is right: the typed key is the default's. -/
+theorem connect_without_env_key (typed : String) (h : typed ≠ "") :
+    keyAfterConnect none typed = typed := by
+  simp [keyAfterConnect, startupKey, startupKey.fallback, resolve, h]
 
 end AutoSE.Providers.Credentials

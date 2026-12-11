@@ -151,7 +151,7 @@ def _classify(msg: str, tool: str) -> list[object]:
 HOSTS = ["a.test", "B.test", "127.0.0.1", "x@y", "a.test@b.test", "", "[::1]", "h"]
 schemes = st.sampled_from(["http://", "https://", "HTTP://", "HtTpS://", "ftp://", "http:/", "",
                            "https:", "httpx://", "http://http://"])
-suffixes = st.sampled_from(["", "/", ":80/", "?q=1", "#f", "/a:b"])
+suffixes = st.sampled_from(["", "/", ":80/", "?q=1", "#f", "/a:b", ":x@127.0.0.1/", "%2e"])
 pads = st.sampled_from(["", " ", "\t\n", "\x0b", "\x1c "])
 built = st.builds(lambda p, s, h, x, q: p + s + h + x + q, pads, schemes, st.sampled_from(HOSTS),
                   suffixes, pads)

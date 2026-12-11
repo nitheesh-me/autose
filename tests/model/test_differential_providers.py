@@ -347,7 +347,7 @@ def test_providers_explicit_window(model, chosen, configured, target, configured
     assert lean == Session._explicit_window(fake, target)
 
 
-RECORD_URLS = st.sampled_from(["", "http://other.example/v1", "https://ollama.com",
+RECORD_URLS = st.sampled_from(["", "http://evil.example/v1", "https://ollama.com",
                                "https://ollama.com/", "HTTPS://ollama.com", "ftp://x",
                                "file:///etc", "http://localhost:11434/v1"])
 

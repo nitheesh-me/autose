@@ -169,4 +169,32 @@ theorem destructive_never_offered (p : String) (rest : Words) (h : basename p �
 
 /-! ### Refuted claims -/
 
+/-- Shell reserved words that run the command after them, missing from `_WRAPPERS`:
+allowing `! true` once covers `! rm -rf .`. The real program, `rm`, is never examined. -/
+@[dr_refutes "DR-048.c4" "GHSA-6r79-m84v-487c"]
+theorem bang_prefix_covers_rm :
+    patternFrom ["!", "true"] = some ["!"] ∧ covered [["!"]] [["!", "rm", "-rf", "."]] = true ∧
+    patternFrom ["rm", "-rf", "."] = none := by decide +kernel
+
+/-- `coproc` likewise. -/
+theorem coproc_covers_anything : covered [["coproc"]] [["coproc", "rm", "-rf", "src"]] = true := by
+  decide +kernel
+
+/-- DR-048: a standing yes "covers calls like this one". The pattern stops at the
+subcommand, so allowing `gh repo view` covers `gh repo delete x --yes`, and allowing
+`git submodule status` covers `git submodule foreach rm -rf .` (which runs a command). -/
+@[dr_refutes "DR-048.c5" "GHSA-6r79-m84v-487c"]
+theorem sibling_subcommands_covered :
+    patternFrom ["gh", "repo", "view"] = some ["gh", "repo"] ∧
+    covered [["gh", "repo"]] [["gh", "repo", "delete", "x", "--yes"]] = true ∧
+    covered [["git", "submodule"]] [["git", "submodule", "foreach", "rm", "-rf", "."]] = true := by
+  decide +kernel
+
+/-- Commands that overwrite files are not in `_DESTRUCTIVE`: `mv`, `tee`, `cp` get a standing
+yes, and an allowance for `sed` covers `sed -i`. -/
+theorem overwriting_commands_offered :
+    patternFrom ["mv", "a", "b"] = some ["mv"] ∧
+    covered [["sed"]] [["sed", "-i", "s/a/b/", "src/main.py"]] = true ∧
+    covered [["git", "diff"]] [["git", "diff", "--output=src/main.py"]] = true := by decide +kernel
+
 end AutoSE.Allowance
