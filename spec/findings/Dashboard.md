@@ -309,7 +309,7 @@ witness: the key's source label is not modelled.
 - **Fix** record where the configured key came from in `load_config` and pass it through, so
   the view says `environment` for `AUTOSE_API_KEY`.
 
-## Dashboard-16: after a reload, a background command's step loses its mark
+## Dashboard-16: after a reload, a background command's step loses its mark, #172
 
 Seen while taking the screenshots for #168; run on `verified-se` in the dashboard. No Lean
 witness: neither the trace recorder nor the Steps tab is modelled.
