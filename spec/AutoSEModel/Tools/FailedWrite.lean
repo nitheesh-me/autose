@@ -456,7 +456,9 @@ theorem resend_refused_only_while_file_same (r : Record) (c : Call) (k : Key)
     simp [hr]
 
 /-- DR-070.c8: a write is refused only on facts the loop checked: the same call failed before
-(its record is not empty) and its file still holds what it held then. -/
+(its record is not empty) and its file still holds what it held then. "No file has changed"
+is read as the write's own file, the only one its outcome depends on; a background command that
+rewrites another file leaves the refusal right, though the notice's words are wider. -/
 @[dr_claim "DR-070.c8"]
 theorem refusal_states_checked_facts (r : Record) (c : Call) (k : Key) (hw : c.kind = .write)
     (hk : c.key = some k) (hn : (onCall r c).ran = false) :

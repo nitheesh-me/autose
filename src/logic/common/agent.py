@@ -901,6 +901,10 @@ class BaseAgent:
                                 name=self.name, tool=call.name, path=path, count=sends
                             )
                         continue
+                    # Read before the call, so a file a background command
+                    # rewrites while it runs is not taken for the one it
+                    # failed against (#120).
+                    state = self._file_state(call)
                     result = self._executor.execute(call)
                     if (
                         result.executed
@@ -934,7 +938,7 @@ class BaseAgent:
                         # #119). It is not recorded itself (DR-070).
                         if write_key is not None and _is_error_result(result.content):
                             failed_writes[write_key] = 1
-                            failed_on[write_key] = self._file_state(call)
+                            failed_on[write_key] = state
                         # A denial names only the path, so two different
                         # writes the person declined read the same: one is
                         # new when its arguments are.
