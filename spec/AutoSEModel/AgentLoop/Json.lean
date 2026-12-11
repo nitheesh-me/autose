@@ -159,10 +159,12 @@ def promoteInterruptedJ (j : Json) : Except String Json := do
                             compress := boolD j "compress" true }
   let s : Session := { exchanges := ← pairs j "exchanges", dropped := (optNat j "dropped").getD 0 }
   let t : Turn := ⟨strD j "prompt", strD j "answer", boolD j "succeeded" true, [], []⟩
-  let (r, events, interrupted) := promoteInterrupted cfg t s
-  return Json.mkObj [("exchanges", toJson (r.exchanges.map fun (p, a) => [p, a])),
-    ("summary", toJson r.summary), ("dropped", toJson r.dropped), ("failures", toJson r.failures),
-    ("events", toJson events), ("interrupted", toJson interrupted)]
+  let r := promoteInterrupted cfg t s
+  let m := r.session
+  return Json.mkObj [("exchanges", toJson (m.exchanges.map fun (p, a) => [p, a])),
+    ("summary", toJson m.summary), ("dropped", toJson m.dropped), ("failures", toJson m.failures),
+    ("events", toJson r.events), ("interrupted", toJson r.interrupted),
+    ("recorded", toJson r.recorded), ("saved", toJson r.saved)]
 
 def put (j : Json) : Except String Json := do
   let max := (optNat j "max").getD 0

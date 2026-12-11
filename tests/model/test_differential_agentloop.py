@@ -467,7 +467,7 @@ def test_record_interrupted_in_the_summary(model, exchanges, max_verbatim, max_s
     assert (lean["dropped"], lean["failures"]) == (memory.dropped, memory.compression_failures)
     assert lean["events"] == [e.type for e in sink.events]
     assert lean["interrupted"] == escaped
-    assert saves == [1] and len(stub._turns) == 1
+    assert (lean["recorded"], lean["saved"]) == (len(stub._turns) == 1, saves == [1])
 
 
 @mirrors("logic.common.memory.RequestMemory.put")

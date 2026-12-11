@@ -222,16 +222,36 @@ def promoteBefore (cfg : SessionCfg) (outs : List (Option String)) (t : Turn) (s
     Session × List String :=
   if t.succeeded then record cfg outs t.prompt t.answer s else (s, [])
 
-/-- `Session._record` when the history summary request is interrupted (#129): its `finally` still
-reports a drop counted before the interrupt, and saves. The second component is what it emits;
-the third, whether the interrupt escaped. -/
+/-- What `Session._record` leaves when the history summary request may be interrupted. -/
+structure Recorded where
+  session : Session
+  /-- What it emits. -/
+  events : List String
+  /-- Whether the interrupt escaped `_record`. -/
+  interrupted : Bool
+  /-- Whether the turn is in `Session._turns` (`_record` appends it first, for any turn). -/
+  recorded : Bool
+  /-- Whether `persist()` ran. -/
+  saved : Bool
+  deriving Repr
+
+/-- `Session._record` when the history summary request is interrupted (#129): it appends the
+turn first; its `finally` reports the drop `_absorb` counted for the interrupted summary, and
+saves. -/
 @[py_mirror "logic.session.Session._record"]
-def promoteInterrupted (cfg : SessionCfg) (t : Turn) (s : Session) :
-    Session × List String × Bool :=
+def promoteInterrupted (cfg : SessionCfg) (t : Turn) (s : Session) : Recorded :=
   if t.succeeded then
     let r := recordInterrupted cfg t.prompt t.answer s
-    (r.1, (if s.failures < r.1.failures then ["history_dropped"] else []), r.2)
-  else (s, [], false)
+    ⟨r.1, (if s.failures < r.1.failures then ["history_dropped"] else []), r.2, true, true⟩
+  else ⟨s, [], false, true, true⟩
+
+/-- `promoteInterrupted` before #129: nothing counted or emitted, and the interrupt left
+`_record` before `persist()`. -/
+def promoteInterruptedBefore (cfg : SessionCfg) (t : Turn) (s : Session) : Recorded :=
+  if t.succeeded then
+    let r := recordInterruptedBefore cfg t.prompt t.answer s
+    ⟨r.1, [], r.2, true, !r.2⟩
+  else ⟨s, [], false, true, true⟩
 
 /-- DR-004: "if compression fails, the oldest raw exchange is dropped (logged, not silent) rather
 than retried indefinitely." The other way a summary fails: the second ctrl-c ends the summary
@@ -244,9 +264,9 @@ theorem interrupted_compression_logged (cfg : SessionCfg) (k : Nat) (t : Turn) (
     (hc : cfg.compress = true) (hz : cfg.maxSummary ≠ some 0) (hk : cfg.maxVerbatim = some k)
     (hl : s.exchanges.length = k) (ht : t.succeeded = true) :
     let r := promoteInterrupted cfg t s
-    r.2.2 = true ∧ r.1.exchanges = (s.exchanges ++ [(t.prompt, t.answer)]).tail ∧
-    r.1.summary = s.summary ∧ r.1.dropped = s.dropped + 1 ∧ r.1.failures = s.failures + 1 ∧
-    r.2.1 = ["history_dropped"] := by
+    r.interrupted = true ∧ r.session.exchanges = (s.exchanges ++ [(t.prompt, t.answer)]).tail ∧
+    r.session.summary = s.summary ∧ r.session.dropped = s.dropped + 1 ∧
+    r.session.failures = s.failures + 1 ∧ r.events = ["history_dropped"] := by
   obtain ⟨es, sm, d, f⟩ := s
   simp only at hl
   subst hl

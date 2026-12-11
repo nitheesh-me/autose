@@ -388,13 +388,16 @@ class SessionMemory:
             self.dropped += 1
             self.last_compression_error = _describe(exc)
             return
-        except BaseException:
-            # A second ctrl-c in the summary request (#129): a failed summary
-            # like any other, so the drop is counted (and reported by
-            # `Session._record`), then the interrupt goes on.
+        except BaseException as exc:
+            # A second ctrl-c in the summary request (#129), or a headless run
+            # ended by SIGTERM/SIGHUP (`SystemExit`): a failed summary like any
+            # other, so the drop is counted (and reported by `Session._record`),
+            # then the interrupt goes on.
             self.compression_failures += 1
             self.dropped += 1
-            self.last_compression_error = "interrupted"
+            self.last_compression_error = (
+                "interrupted" if isinstance(exc, KeyboardInterrupt) else "terminated"
+            )
             raise
         self._summary = (summary or "").strip()[: self._max_summary_chars]
 

@@ -133,7 +133,7 @@ python = ["logic.session.Session.undo_last_change", "logic.session.Session._turn
 
 [[claim]]
 id = "DR-024.c17"
-quote = "A second ctrl-c can also land after the run is recorded, in the history summary that recording it asks for (DR-004). The turn is then kept, with its changes, and the TUI says that `/undo` can revert it rather than that the turn was not recorded."
+quote = "A second ctrl-c can also land after the run is recorded, most often in the history summary that recording it asks for (DR-004). The turn is then kept, with its changes, and saved, and the TUI says that `/undo` can revert it rather than that the turn was not recorded."
 kind = "safety"
 scope = "model"
 reason = ""

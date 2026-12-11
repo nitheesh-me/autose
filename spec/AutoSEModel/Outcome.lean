@@ -111,38 +111,12 @@ theorem raised_run_recorded_as_failure :
     recordedStop .otherError = some .error ∧
     succeeded .inferenceFailed = false ∧ succeeded .error = false := by decide
 
-/-- Where a second ctrl-c lands in a run the TUI started. -/
-inductive AbortAt where
-  /-- In the run itself: `Session._run` records no turn (`recordsTurn .aborted`). -/
-  | inRun
-  /-- In the history summary `Session._record` asks for after it appended the turn (#129). -/
-  | inSummary
-  deriving DecidableEq, Repr
-
-/-- Whether the turn is in `Session._turns` (so `/undo` reaches it) after the abort. -/
-def abortRecords : AbortAt → Bool
-  | .inRun => recordsTurn .aborted
-  | .inSummary => true
-
 /-- `abort_note`: the terminal's line after a second ctrl-c; `App._turn` passes whether
 `session.history` grew during the run. -/
 @[py_mirror "tui.app.abort_note"]
 def abortNote (kept : Bool) : String :=
   if kept then "  aborted — this turn was kept, so /undo can revert what it changed"
   else "  aborted — this turn was not recorded, so /undo cannot reach anything it changed"
-
-/-- DR-024 (amended for #129): an abort in the run records no turn and the terminal says so; an
-abort in the history summary comes after the turn was recorded, so it is kept and the terminal
-says `/undo` can revert it. -/
-@[dr_claim "DR-024.c17"]
-theorem abort_note_says_whether_kept :
-    abortRecords .inRun = false ∧
-    abortNote (abortRecords .inRun) =
-      "  aborted — this turn was not recorded, so /undo cannot reach anything it changed" ∧
-    abortRecords .inSummary = true ∧
-    abortNote (abortRecords .inSummary) =
-      "  aborted — this turn was kept, so /undo can revert what it changed" := by
-  decide
 
 /-- One run: whether it wrote anything, and how it ended. -/
 structure Run where

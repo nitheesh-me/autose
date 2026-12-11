@@ -337,12 +337,12 @@ is "interrupted") and lets the interrupt go on; `Session._record` reports the dr
 kept" when the abort came after the turn was recorded (DR-024, amended). Lean proves DR-004.c4 on
 this path (`AutoSE.AgentLoop.interrupted_compression_logged`, over `promoteInterrupted`;
 differential tests `test_session_record_interrupted` and `test_record_interrupted_in_the_summary`)
-and DR-024.c17 (`AutoSE.Outcome.abort_note_says_whether_kept`). The old witness is kept, untagged,
+and DR-024.c17 (`AutoSE.Session.Store.summary_abort_keeps_turn`). The old witness is kept, untagged,
 as `interrupted_compression_uncounted` over `recordInterruptedBefore`. The record below is as
 filed.
 
 Found while reviewing #127 (its follow-up). Lean: `AutoSE.AgentLoop.interrupted_compression_uncounted`
-(model: `recordInterrupted`, differential `test_session_record_interrupted`).
+(model: `recordInterrupted`, now `recordInterruptedBefore`; differential `test_session_record_interrupted`).
 
 - **Claim** DR-004.c4: "if compression fails, the oldest raw exchange is dropped (logged, not
   silent)". A second refutation of c4, on a different path from AgentLoop-10 (#27).

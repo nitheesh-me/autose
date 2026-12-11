@@ -189,6 +189,24 @@ def test_a_failure_whose_message_cannot_be_read_is_still_a_counted_drop():
     assert memory.last_compression_error == "Unprintable"
 
 
+@pytest.mark.parametrize(("raised", "said"), [(KeyboardInterrupt, "interrupted"),
+                                               (SystemExit, "terminated")])
+def test_an_interrupted_summary_is_a_counted_drop_and_the_interrupt_goes_on(raised, said):
+    """#129: ctrl-c (or a headless SIGTERM) in the summary request is a failed summary."""
+    from logic.common.memory import SessionMemory
+
+    def interrupted(old, new):
+        raise raised()
+
+    memory = SessionMemory(max_verbatim=1, compress=interrupted)
+    memory.record("p1", "a1")
+    with pytest.raises(raised):
+        memory.record("p2", "a2")
+    assert [e.prompt for e in memory.exchanges] == ["p2"]
+    assert (memory.dropped, memory.compression_failures) == (1, 1)
+    assert memory.last_compression_error == said
+
+
 def test_with_no_compressor_overflow_is_dropped_and_counted():
     from logic.common.memory import SessionMemory
 

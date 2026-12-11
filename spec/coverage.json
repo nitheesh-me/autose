@@ -2879,14 +2879,14 @@
       "dr": "DR-024",
       "kind": "safety",
       "status": "proved",
-      "quote": "A second ctrl-c can also land after the run is recorded, in the history summary that recording it asks for (DR-004). The turn is then kept, with its changes, and the TUI says that `/undo` can revert it rather than that the turn was not recorded.",
+      "quote": "A second ctrl-c can also land after the run is recorded, most often in the history summary that recording it asks for (DR-004). The turn is then kept, with its changes, and saved, and the TUI says that `/undo` can revert it rather than that the turn was not recorded.",
       "python": [
         "logic.session.Session._record",
         "tui.app.abort_note",
         "tui.app.App._turn"
       ],
       "proved_by": [
-        "AutoSE.Outcome.abort_note_says_whether_kept"
+        "AutoSE.Session.Store.summary_abort_keeps_turn"
       ],
       "refuted_by": [],
       "reason": ""

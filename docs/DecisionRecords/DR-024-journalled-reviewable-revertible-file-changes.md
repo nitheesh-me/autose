@@ -118,7 +118,7 @@ let a persisted session (DR-026) restore the ability to undo.
 
 **Amended (2026-12-07, #9):** A run that ends in an exception, such as a model call that keeps failing after it has written files, is recorded as a turn too, with the changes its journal holds and a stop reason that is never a success: `inference_failed` for a model call, `error` for anything else. Only then is the exception raised again, so `/undo` reverts that run's writes, not the run before it. A run aborted outright (a second ctrl-c) is still not recorded, and the TUI says so when it happens.
 
-**Amended (2026-12-11, #129):** A second ctrl-c can also land after the run is recorded, in the history summary that recording it asks for (DR-004). The turn is then kept, with its changes, and the TUI says that `/undo` can revert it rather than that the turn was not recorded.
+**Amended (2026-12-11, #129):** A second ctrl-c can also land after the run is recorded, most often in the history summary that recording it asks for (DR-004). The turn is then kept, with its changes, and saved, and the TUI says that `/undo` can revert it rather than that the turn was not recorded.
 
 ### Gating edits is a workspace opt-in
 
