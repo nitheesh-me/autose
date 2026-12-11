@@ -662,6 +662,17 @@ class Session:
     def stop_requested(self) -> bool:
         return self._cancel.requested
 
+    def clear_stop(self) -> None:
+        """Clear the stop token now, for a turn about to start (DR-030).
+
+        For an Adapter that installs a stop handler around the turn: it
+        clears first, then installs the handler, then starts the turn with
+        ``stop_armed=True``. A stop asked between the handler going in and the
+        turn starting then stands, where ``stream``'s own clear would wipe it
+        after the handler had already said it was stopping (#96).
+        """
+        self._cancel.clear()
+
     def request_stop(self, reason: str = "") -> bool:
         """Ask the running turn to stop at its next safe point (DR-030).
 
@@ -1514,25 +1525,34 @@ class Session:
 
     # -- running ------------------------------------------------------------
 
-    def run(self, prompt: str, *, tier: str | None = None) -> Turn:
+    def run(
+        self, prompt: str, *, tier: str | None = None, stop_armed: bool = False
+    ) -> Turn:
         """Run one prompt to completion."""
-        stream = self.stream(prompt, tier=tier)
+        stream = self.stream(prompt, tier=tier, stop_armed=stop_armed)
         for _ in stream:
             pass
         assert stream.turn is not None
         return stream.turn
 
-    def stream(self, prompt: str, *, tier: str | None = None) -> TurnStream:
+    def stream(
+        self, prompt: str, *, tier: str | None = None, stop_armed: bool = False
+    ) -> TurnStream:
         """Run one prompt, yielding answer text as it is produced.
 
         With no explicit *tier*, the prompt is classified and the result fed
         through the session ratchet — so a classification lower than the tier
         the session has already reached is ignored (DR-003).
+
+        *stop_armed* says the Adapter already cleared the stop token for this
+        turn (`clear_stop`) and has since installed its stop handler: a stop
+        asked since then is this turn's, and stands.
         """
         # DR-030: a stop asked for while the session was idle — a stray
         # ctrl-c, a Stop clicked as the last turn finished — must not cancel
         # the turn the user is asking for now.
-        self._cancel.clear()
+        if not stop_armed:
+            self._cancel.clear()
         # DR-058: a key rotated since the last turn — even by hand, in the
         # credentials file — is used from this one on, never mid-request.
         self.refresh_api_key()

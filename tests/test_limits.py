@@ -242,6 +242,37 @@ def test_a_token_reports_who_asked_first_and_can_be_re_armed():
     assert token.reason == ""
 
 
+def test_a_stop_after_clear_stop_survives_an_armed_turn_start(tmp_path):
+    """#96: `clear_stop` then `stream(..., stop_armed=True)` keeps a stop asked in between, as
+    `AutoSE.Session.Limits.stop_before_the_turn_starts_stands` states; without `stop_armed` the
+    turn clears it (DR-030.c8, `cleared_at_every_turn`)."""
+    from logic.inference.catalog import ModelInfo
+    from logic.inference.registry import Provider, register_provider
+    from logic.inference.settings import InferenceSettings
+    from logic.session import Session
+    from logic.tiers import SPARK
+
+    info = ModelInfo(name="m", context_length=262144, supports_tools=True)
+    register_provider(
+        Provider(
+            name="test-limits-96",
+            chat_model=lambda settings: ScriptedChatModel([answer("Done.")] * 4),
+            catalog=lambda settings: type("C", (), {"list_models": lambda self: (info,)})(),
+            is_local=True,
+        ),
+        replace=True,
+    )
+    session = Session(
+        inference=InferenceSettings(base_url="http://test/v1", model="m", provider="test-limits-96"),
+        workspace=Workspace.at(tmp_path), model_info=info, auto_classify=False, default_tier=SPARK,
+    )
+    session.clear_stop()
+    session.request_stop("ctrl-c")
+    assert session.run("say done", stop_armed=True).stop_reason == "cancelled"
+    session.request_stop("ctrl-c while idle")
+    assert session.run("say done").stop_reason != "cancelled"
+
+
 def test_stopping_an_agent_keeps_the_draft_it_had_written(workspace):
     token = CancelToken()
     agent, events = _looping_agent(workspace, 45, cancel=token)
@@ -408,6 +439,40 @@ def test_stopping_a_staged_run_keeps_its_finished_artifacts(tmp_path):
     assert "plan" in outcome.artifacts
     assert "Stopped at your request" in outcome.answer
     assert "you pressed ctrl-c" in outcome.answer
+
+
+def test_a_stopped_stage_does_not_say_it_kept_its_text(tmp_path):
+    """#150 in craft: Execute narrates a round ("Let me look.") and is stopped before the
+    next. The staged run drops that text (only finished stages' artifacts are kept), so the
+    stage's `agent_cancelled` says nothing was kept, as the panel below it does."""
+    (tmp_path / "m.txt").write_text("x", encoding="utf-8")
+    token = CancelToken()
+    script = [
+        _answer(plan("R1")),
+        calls(tool_call("read_file", path="m.txt"), content="Let me look."),
+    ] + [_answer(execute("R1"))] * 2
+
+    class _StopAfterExecutesFirstRound(ScriptedChatModel):
+        def stream(self, *args, **kwargs):
+            yield from super().stream(*args, **kwargs)
+            if self.call_count == 2:
+                token.request("you pressed ctrl-c")
+
+    events = RecordingEventSink()
+    request = WorkflowRequest(
+        prompt="add a helper",
+        workspace=Workspace.at(tmp_path),
+        model=_StopAfterExecutesFirstRound(script),
+        events=events,
+        approval_gate=RecordingApprovalGate(default=True),
+        cancel=token,
+    )
+    outcome = CraftWorkflow().run(request)
+
+    assert outcome.stop_reason == "cancelled"
+    assert "Let me look." not in outcome.answer
+    (stopped,) = events.of_type("agent_cancelled")
+    assert (stopped.data["stage"], stopped.data["kept"]) == ("execute", False)
 
 
 def test_a_stopped_run_is_never_reported_as_a_success(tmp_path):

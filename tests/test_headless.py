@@ -230,7 +230,7 @@ def test_an_unexpected_error_in_the_turn_still_ends_the_stream(endpoint, tmp_pat
     terminal `error` line, then raised again so its traceback is not lost."""
     from logic.session import Session
 
-    def broken(self, prompt, *, tier=None):
+    def broken(self, prompt, *, tier=None, **_):
         raise RuntimeError("the disk went away")
 
     monkeypatch.setattr(Session, "run", broken)
@@ -311,7 +311,7 @@ def test_close_failing_after_a_failed_turn_keeps_the_turn_s_error(endpoint, tmp_
     wrong; the later one is still raised so its traceback is not lost."""
     from logic.errors import InferenceTimeoutError
 
-    def unreachable(self, prompt, *, tier=None):
+    def unreachable(self, prompt, *, tier=None, **_):
         raise InferenceTimeoutError("could not reach the inference backend")
 
     def broken():
@@ -329,7 +329,7 @@ def test_an_exception_with_a_hostile_str_still_ends_the_stream(endpoint, tmp_pat
         def __str__(self):
             raise ValueError("no")
 
-    def broken(self, prompt, *, tier=None):
+    def broken(self, prompt, *, tier=None, **_):
         raise Hostile
 
     _, lines = _ending(tmp_path, monkeypatch, run=broken, raises=Hostile)
@@ -339,7 +339,7 @@ def test_an_exception_with_a_hostile_str_still_ends_the_stream(endpoint, tmp_pat
 def test_a_base_exception_in_the_turn_still_ends_the_stream(endpoint, tmp_path, monkeypatch):
     """DR-027, #34: not only `Exception`s: a GeneratorExit gets its line too."""
 
-    def broken(self, prompt, *, tier=None):
+    def broken(self, prompt, *, tier=None, **_):
         raise GeneratorExit
 
     _, lines = _ending(tmp_path, monkeypatch, run=broken, raises=GeneratorExit)
@@ -769,3 +769,23 @@ def test_a_reply_stopped_for_repeating_itself_ends_with_words_for_the_person():
     }, None)
     parse = MalformedToolCallError("XML syntax error on line 3")
     assert _failure(parse)[0]["error"] == "XML syntax error on line 3"
+
+
+def test_a_sigint_as_the_headless_turn_starts_stops_it(endpoint, tmp_path, monkeypatch):
+    """#96: the headless runner clears the stop before installing its SIGINT handler and starts
+    the turn armed, so a SIGINT landing as the turn is asked for stops it (a `cancelled`
+    result) instead of being wiped by the turn's own clear."""
+    import signal
+
+    from logic.session import Session
+
+    run = Session.run
+
+    def pressed_first(self, prompt, **kwargs):
+        signal.raise_signal(signal.SIGINT)
+        return run(self, prompt, **kwargs)
+
+    monkeypatch.setattr(Session, "run", pressed_first)
+    code, lines = _run(endpoint, tmp_path, [answer("done")] * 2)
+    assert _final(lines)["stop_reason"] == "cancelled", lines
+    assert code == EXIT_INCOMPLETE

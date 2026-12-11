@@ -442,6 +442,28 @@ Found while taking the screenshots for #174. No Lean witness: the rail is drawn 
 - **Fix** take `tier` from `frame.current` (or from `tier_changed`) into the rail entry, or send
   the entry with the `busy` frame.
 
+## Dashboard-19: with a saved key and `AUTOSE_API_KEY`, the card shows the key start-up does not use, #183
+
+Found while fixing #158 (the PR for #156–#158). No Lean witness: the key's source label is not
+modelled.
+
+- **Claim** DR-036.c5: "Where a provider's key comes from, in order: `AUTOSE_API_KEY` (for the
+  configured provider, at start-up, as before); the credentials file; …", and DR-036's `KeyView`
+  source (`stored`, `environment`, `config`).
+- **Code** `load_config` gives the configured provider `AUTOSE_API_KEY`'s key when it is set
+  (`_with_stored_key` returns early). `SessionBridge.providers` passes that key to
+  `list_connections` as the configured key, but `CredentialStore.view` (`src/logic/credentials.py`)
+  looks at the credentials file first, so the card shows the saved key's tail, labelled `stored`.
+- **Trigger** `AUTOSE_PROVIDER=vllm AUTOSE_API_KEY=… autose --web`, with a key saved for vLLM.
+- **Repro** (`test_the_card_shows_the_key_the_start_up_provider_uses`): start-up uses the
+  variable's key (`…abcd`); the vLLM row says `••••wxyz`, `stored`. In the dashboard, the turn's
+  request carries `…abcd`.
+- **Severity** low: only masked tails are shown, and the key used is the one DR-036.c5 names.
+  Someone checking which key is in use is told the wrong one.
+- **security:** no.
+- **Fix** show the key the configured provider uses: label it `environment` when
+  `AUTOSE_API_KEY` supplied it, with the saved key still removable.
+
 ## Out-of-scope reclassifications
 
 - **DR-032.c4** ("A Pro config's `tuning.forge` section and `prompts.design` override are ignored

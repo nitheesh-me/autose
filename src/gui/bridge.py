@@ -1326,6 +1326,10 @@ class SessionBridge:
                     "to wait in the session's queue",
                     status=409,
                 )
+            # Cleared here, before Stop can be accepted for this turn, not by
+            # the worker's `stream` after it: a Stop in between would be
+            # shown as stopping, then wiped (#96).
+            live.session.clear_stop()
             live.running = True
             live.notice = ""
             live.unattended = unattended
@@ -1374,7 +1378,10 @@ class SessionBridge:
             live = self._target(session_id)
             if not live.running:
                 raise BridgeError("nothing is running in this session", status=409)
-        live.session.request_stop("you stopped this run from the dashboard")
+            # Under the lock `submit` clears the stop under, so this stop
+            # reaches the turn that was running when it was checked: never the
+            # next queued turn, started (and cleared) in between (#96).
+            live.session.request_stop("you stopped this run from the dashboard")
         # A call parked on an approval would otherwise hold the turn until the
         # approval timeout: the user has said stop, which is an answer.
         self._deny_pending(live, "the user stopped this run before the call was made")
@@ -2438,7 +2445,8 @@ class SessionBridge:
         ended_cleanly = False
         stream = None
         try:
-            stream = session.stream(prompt, tier=tier)
+            # `submit` cleared the stop before the turn could be stopped.
+            stream = session.stream(prompt, tier=tier, stop_armed=True)
             for chunk in stream:
                 with self._lock:
                     live.answer.append(chunk)

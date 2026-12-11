@@ -26,7 +26,7 @@ from gui.server import STATIC_ROOT, Dashboard, DashboardHandler  # noqa: E402
 from tests.test_gui import _MODEL, _config, _drain, _Gated, _run_palette  # noqa: E402
 
 #: Where each finding is reported (an issue, or a private security advisory).
-REPORTS = {2: 'nitheesh-me/autose#31', 3: 'nitheesh-me/autose#32', 5: 'nitheesh-me/autose#33', 6: 'nitheesh-me/autose#34', 7: 'nitheesh-me/autose#60', 8: 'nitheesh-me/autose#103', 9: 'nitheesh-me/autose#104', 10: 'nitheesh-me/autose#105', 11: 'nitheesh-me/autose#106', 12: 'nitheesh-me/autose#115', 13: 'nitheesh-me/autose#131', 14: 'nitheesh-me/autose#157', 15: 'nitheesh-me/autose#158', 16: 'nitheesh-me/autose#172', 17: 'nitheesh-me/autose#181', 18: 'nitheesh-me/autose#182'}
+REPORTS = {2: 'nitheesh-me/autose#31', 3: 'nitheesh-me/autose#32', 5: 'nitheesh-me/autose#33', 6: 'nitheesh-me/autose#34', 7: 'nitheesh-me/autose#60', 8: 'nitheesh-me/autose#103', 9: 'nitheesh-me/autose#104', 10: 'nitheesh-me/autose#105', 11: 'nitheesh-me/autose#106', 12: 'nitheesh-me/autose#115', 13: 'nitheesh-me/autose#131', 14: 'nitheesh-me/autose#157', 15: 'nitheesh-me/autose#158', 16: 'nitheesh-me/autose#172', 17: 'nitheesh-me/autose#181', 18: 'nitheesh-me/autose#182', 19: 'nitheesh-me/autose#183'}
 
 
 def finding(n: int):
@@ -163,7 +163,7 @@ def test_a_sigterm_still_ends_the_stream_with_one_terminal_line(tmp_path, monkey
     monkeypatch.setenv("AUTOSE_MODEL", HEADLESS_MODEL.name)
     monkeypatch.setenv("AUTOSE_BASE_URL", "http://test/v1")
 
-    def terminated(self, prompt, *, tier=None):
+    def terminated(self, prompt, *, tier=None, **_):
         raise SystemExit(143)  # what `_exit_on_signal` raises for SIGTERM
 
     monkeypatch.setattr(Session, "run", terminated)
@@ -1008,3 +1008,40 @@ def test_the_rail_follows_a_tier_the_classifier_raises():
     changed = {"session": "s-1", "kind": "event", "event": "tier_changed",
                "message": "spark -> craft", "data": {"previous": "spark", "tier": "craft"}}
     assert _rail_tiers([busy, changed]) == [["spark", "spark"], ["craft", "craft"]]
+
+
+@seen_in_the_dashboard(19)
+def test_the_card_shows_the_key_the_start_up_provider_uses(tmp_path, monkeypatch):
+    """DR-036.c5: "Where a provider's key comes from, in order: `AUTOSE_API_KEY` (for the
+    configured provider, at start-up, as before); the credentials file; …", and a `KeyView`'s
+    source is `stored`, `environment` or `config` — Dashboard-19.
+
+    With a key saved for the start-up provider and `AUTOSE_API_KEY` set, start-up uses the
+    variable's key, but the provider's card shows the saved key's tail, labelled `stored`.
+    """
+    from logic.config import load_config
+    from logic.credentials import CredentialStore
+
+    for name in ("AUTOSE_CONFIG", "AUTOSE_MODEL", "AUTOSE_CONTEXT_LIMIT", "AUTOSE_WORKSPACE",
+                 "OLLAMA_API_KEY"):
+        monkeypatch.delenv(name, raising=False)
+    from logic.inference.discovery import DetectedRuntime
+
+    def probe(provider, *, base_url="", timeout=1.5, api_key=""):
+        return DetectedRuntime(provider=provider.name, base_url=base_url, reachable=False,
+                               error="not probed in this test", description="")
+
+    monkeypatch.setattr("logic.connections.probe_runtime", probe)
+    monkeypatch.setenv("HOME", str(tmp_path / "home"))
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "xdg"))
+    monkeypatch.setenv("AUTOSE_PROVIDER", "vllm")
+    monkeypatch.setenv("AUTOSE_BASE_URL", "http://127.0.0.1:9/v1")
+    monkeypatch.setenv("AUTOSE_API_KEY", "sk-test-000-env-abcd")
+    CredentialStore().save("vllm", "sk-test-000-saved-wxyz")
+    (tmp_path / "ws").mkdir()
+    config = load_config(workspace_root=tmp_path / "ws")
+    assert config.inference.api_key.endswith("abcd")  # start-up uses the variable's key
+    bridge = SessionBridge(config, default_tier="spark")
+    rows = {row["provider"]: row for row in bridge.providers()["providers"]}
+    assert (rows["vllm"]["masked_key"], rows["vllm"]["key_source"]) == (
+        "••••abcd", "environment")
