@@ -1,0 +1,870 @@
+/-
+Durable sessions (DR-026, DR-055's trace budget, DR-056's pruning):
+
+* `_safe_id`, `new_session_id`, `FileSessionStore.save` / `_write_gitignore` / `resolve` /
+  `_prune` / `delete`, `SessionRecord.from_dict`'s version check and `bounded`, and the field
+  sets of `TurnRecord.to_dict` (`src/logic/persistence.py`);
+* `Session.persist` / `_record` / `restore` (`src/logic/session.py`) and
+  `SessionMemory.__init__` / `restore` / `record` (`src/logic/common/memory.py`).
+
+Abstractions. A change's content is its byte size (what `bounded` decides on); a trace is its
+size (`_trace_size`, an oracle) and its counts. Characters are ASCII for `_safe_id`: Python's
+`str.isalnum` also accepts non-ASCII letters and digits, which can neither be `/` nor `.`.
+File-system effects are explicit steps; mtimes are numbers.
+-/
+import AutoSEModel.Trace
+import AutoSEModel.Outcome
+import AutoSEModel.AgentLoop.Memory
+
+namespace AutoSE.Session.Store
+
+/-! ### Ids and file names -/
+
+def safeChar (c : Char) : Bool := c.isAlphanum || c == '-' || c == '_'
+
+/-- `_safe_id`. -/
+@[py_mirror "logic.persistence._safe_id"]
+def safeId (s : String) : String :=
+  if (s.toList.filter safeChar).isEmpty then "unnamed" else String.ofList (s.toList.filter safeChar)
+
+theorem safeId_chars (s : String) : ∀ c ∈ (safeId s).toList, safeChar c = true := by
+  intro c hc
+  unfold safeId at hc
+  split at hc
+  · revert c; decide
+  · rw [String.toList_ofList] at hc; exact (List.mem_filter.mp hc).2
+
+/-- DR-026.c5: what `_path` puts before `.json` is one non-empty path component made of
+alphanumerics, `-` and `_`: no `/`, no `.`, so not `.` or `..` either. Nothing derived from an
+id can name a file outside the sessions directory. -/
+@[dr_claim "DR-026.c5"]
+theorem safe_id_cannot_escape (s : String) :
+    '/' ∉ (safeId s).toList ∧ '.' ∉ (safeId s).toList ∧ '\\' ∉ (safeId s).toList ∧
+    (safeId s).toList ≠ [] := by
+  refine ⟨fun h => ?_, fun h => ?_, fun h => ?_, ?_⟩
+  · have := safeId_chars s _ h; revert this; decide
+  · have := safeId_chars s _ h; revert this; decide
+  · have := safeId_chars s _ h; revert this; decide
+  · unfold safeId; split
+    · decide
+    · rename_i h; rw [String.toList_ofList]; simpa using h
+
+/-- `%02d`. -/
+def pad2 (n : Nat) : List Char := [Char.ofNat (48 + n / 10 % 10), Char.ofNat (48 + n % 10)]
+
+/-- `new_session_id` on a local date (`%Y%m%d`) and a local time of day in seconds. -/
+@[py_mirror "logic.persistence.new_session_id"]
+def newSessionId (localDate : String) (localSecs : Nat) (suffix : String) : String :=
+  localDate ++ "-" ++ String.ofList (pad2 (localSecs / 3600) ++ pad2 (localSecs / 60 % 60) ++
+    pad2 (localSecs % 60)) ++ "-" ++ suffix
+
+/-- `time.localtime()` in `America/New_York` on 2026-11-01, for `u` seconds after 00:00 UTC
+that day (between 04:00 and 29:00 UTC, all on the local date 20261101): daylight time
+(UTC-4) until 06:00 UTC, standard time (UTC-5) after. -/
+def nyLocalSecs (u : Nat) : Nat := if u < 6 * 3600 then u - 4 * 3600 else u - 5 * 3600
+
+/-- DR-026.c4: "Ids are `YYYYMMDD-HHMMSS-<random>`: time-ordered so a directory listing is
+chronological". They are stamped in *local* time, which runs backwards at the end of daylight
+saving: a session started at 01:30 EDT sorts after one started 40 minutes later at 01:10
+EST. -/
+@[dr_refutes "DR-026.c4" 52]
+theorem local_time_ids_not_chronological :
+    let u1 := 5 * 3600 + 30 * 60      -- 05:30 UTC = 01:30 EDT
+    let u2 := 6 * 3600 + 10 * 60      -- 06:10 UTC = 01:10 EST, forty minutes later
+    u1 < u2 ∧
+    newSessionId "20261101" (nyLocalSecs u2) "aaaaaa" <
+      newSessionId "20261101" (nyLocalSecs u1) "aaaaaa" := by decide +kernel
+
+/-! ### Saving -/
+
+/-- The session file and its temporary sibling, as a save leaves them. -/
+structure Disk where
+  target : Option String
+  tmp : Option String
+  deriving DecidableEq, Repr
+
+/-- One step of `save`: write the temporary file (an interrupted write leaves any prefix),
+then `os.replace` it onto the target. -/
+inductive SaveStep where
+  | writeTmp (written : String)
+  | replace
+  deriving DecidableEq, Repr
+
+def SaveStep.run (d : Disk) : SaveStep → Disk
+  | .writeTmp w => { d with tmp := some w }
+  | .replace => { target := d.tmp, tmp := none }
+
+/-- `FileSessionStore.save`: the full write, then the rename. -/
+@[py_mirror "logic.persistence.FileSessionStore.save"]
+def saveSteps (new : String) : List SaveStep := [.writeTmp new, .replace]
+
+/-- DR-026.c3: whatever step a save is interrupted at — even part way through writing the
+temporary file, which leaves any prefix of the new text there — the session file holds the
+previous version or the new one, never a truncated one. -/
+@[dr_claim "DR-026.c3"]
+theorem interrupted_save_keeps_previous (old new part : String) (tmp0 : Option String)
+    (k : Nat) :
+    let done := ((saveSteps new).take k).foldl SaveStep.run ⟨some old, tmp0⟩
+    let interrupted := if k = 0 then (SaveStep.writeTmp part).run done else done
+    (done.target = some old ∨ done.target = some new) ∧
+    (interrupted.target = some old ∨ interrupted.target = some new) := by
+  rcases k with _ | _ | k <;> simp [saveSteps, SaveStep.run]
+
+/-- `_write_gitignore`: leaves an existing one alone; otherwise writes `*` (best effort). -/
+@[py_mirror "logic.persistence.FileSessionStore._write_gitignore"]
+def writeGitignore (existing : Option String) (writeOk : Bool) : Option String :=
+  match existing with
+  | some s => some s
+  | none => if writeOk then some "*\n" else none
+
+/-- The order of `save`'s effects. -/
+def saveOrder : List String := ["mkdir", "gitignore", "write_tmp", "replace", "prune"]
+
+/-- DR-026.c6: on first write the directory gets a `.gitignore` holding `*`, and it is written
+before the session file is (the order `save` runs them in). -/
+@[dr_claim "DR-026.c6"]
+theorem gitignore_on_first_write : writeGitignore none true = some "*\n" ∧
+    saveOrder.idxOf "gitignore" < saveOrder.idxOf "write_tmp" := by decide +kernel
+
+/-! ### Reading: the version check (DR-026.c7) -/
+
+/-- A JSON value where `version` is read. -/
+inductive JVal where
+  | int (n : Int)
+  /-- A JSON number with a fraction; `int()` truncates it. -/
+  | float (truncated : Int)
+  | str (s : String)
+  | null
+  | missing
+  deriving DecidableEq, Repr
+
+/-- `int(s)` for a string of ASCII digits with an optional sign; anything else raises. -/
+def parseIntStr (s : String) : Option Int :=
+  match s.toList with
+  | '-' :: ds => if !ds.isEmpty && ds.all Char.isDigit then
+      some (-(String.ofList ds).toNat!) else none
+  | '+' :: ds | ds => if !ds.isEmpty && ds.all Char.isDigit then
+      some (String.ofList ds).toNat! else none
+
+/-- `_int`: `int(value)`, or 0 when that raises. -/
+@[py_mirror "logic.persistence._int"]
+def pyInt : JVal → Int
+  | .int n => n
+  | .float t => t
+  | .str s => (parseIntStr s).getD 0
+  | .null | .missing => 0
+
+/-- `SessionRecord.from_dict`'s gate: `some why` is a `SessionStoreError` with its
+explanation, `none` a record that is parsed. -/
+@[py_mirror "logic.persistence.SessionRecord.from_dict"]
+def refusal (v : JVal) (id : String) : Option String :=
+  if pyInt v > 1 then some "this session was written by a newer AutoSE"
+  else if id == "" then some "stored session has no id"
+  else none
+
+/-- What the newer AutoSE this check exists for writes is refused. -/
+theorem newer_int_version_refused (n : Int) (h : n > 1) : (refusal (.int n) "x").isSome := by
+  simp [refusal, pyInt, h]
+
+/-- DR-026.c7: "A record naming a version this build does not understand is **refused with
+an explanation** rather than parsed optimistically". Only versions above 1 are refused: a
+record saying `"version": "2.0"`, `0`, `-3`, `null`, or nothing at all reads as version 0 and is
+parsed as a version-1 record. -/
+@[dr_refutes "DR-026.c7" 53]
+theorem odd_versions_parsed_optimistically :
+    refusal (.str "2.0") "x" = none ∧ refusal (.int 0) "x" = none ∧
+    refusal (.int (-3)) "x" = none ∧ refusal .missing "x" = none := by
+  decide +kernel
+
+/-! ### What is stored (DR-026.c8): fact tables checked against the source -/
+
+/-- The keys `TurnRecord.to_dict` writes (`trace` only when there is one). -/
+@[py_mirror "logic.persistence.TurnRecord.to_dict"]
+def storedTurnKeys : List String :=
+  ["prompt", "answer", "tier", "stop_reason", "prompt_tokens", "completion_tokens",
+   "files_changed", "changes", "undone", "requirements", "route", "trace"]
+
+/-- `_ROUTE_KEYS`: what a stored route step keeps. -/
+def routeKeys : List String := ["kind", "stage", "title", "unmet"]
+
+/-- DR-026.c8: never a raw tool transcript, never an intermediate stage artifact: a stored turn
+has no `artifacts`, `messages` or `transcript`, and a stored route step drops the validator's
+`detail` (its feedback). The bounded step trace is DR-055's refinement, checked there. -/
+@[dr_claim "DR-026.c8"]
+theorem no_transcript_or_artifact_stored :
+    "artifacts" ∉ storedTurnKeys ∧ "messages" ∉ storedTurnKeys ∧
+    "transcript" ∉ storedTurnKeys ∧ "detail" ∉ routeKeys ∧ "feedback" ∉ routeKeys := by
+  decide +kernel
+
+/-! ### `persist` and `_record` (DR-026.c1, c9) -/
+
+/-- What `self._store.save(self.snapshot())` did: returned, or raised anything at all. -/
+inductive SaveResult where
+  | ok
+  | raised (message : String)
+  deriving DecidableEq, Repr
+
+/-- `Session.persist`: never raises; a failure becomes a `session_save_failed` event. -/
+@[py_mirror "logic.session.Session.persist"]
+def persist : SaveResult → Option String
+  | .ok => none
+  | .raised m => some m
+
+/-- DR-026.c9: whatever the save raises, `persist` returns, emitting `session_save_failed`
+with the error. -/
+@[dr_claim "DR-026.c9"]
+theorem persist_catches_everything (m : String) :
+    persist (.raised m) = some m ∧ persist .ok = none := ⟨rfl, rfl⟩
+
+/-- `Session._run` then `_record`: `(turn recorded, session saved)`. -/
+@[py_mirror "logic.session.Session._record"]
+def finishTurn : AutoSE.Outcome.RunEnd → Bool × Bool
+  | .outcome _ | .inferenceError | .otherError => (true, true)
+  | .aborted => (false, false)
+
+/-- DR-026.c1: every turn that is recorded is written to disk straight after (`_record` ends
+with `persist()`). Since #9 a run that raises an `Exception` is recorded too, so it is saved
+as well; a run aborted in the run itself records nothing. An abort that lands in the history
+summary `_record` asks for comes after the turn is recorded, and since #129 `_record` saves in a
+`finally` (`AgentLoop.promoteInterrupted`, `summary_abort_keeps_turn`). -/
+@[dr_claim "DR-026.c1"]
+theorem every_turn_saved (e : AutoSE.Outcome.RunEnd) :
+    (finishTurn e).1 = true → (finishTurn e).2 = true := by
+  cases e <;> simp [finishTurn]
+
+/-- DR-024 (amended for #129): "A second ctrl-c can also land after the run is recorded, most
+often in the history summary that recording it asks for (DR-004). The turn is then kept, with its
+changes, and saved, and the TUI says that `/undo` can revert it rather than that the turn was not
+recorded." For a completed turn whose summary request is interrupted (a session at its verbatim
+bound, with a summariser and a summary allowed), the interrupt escapes `_record` after the turn was recorded
+and saved, so the line `App._turn` prints (`abort_note` of whether the history grew) is the
+"kept" one. A second ctrl-c in the run itself records no turn and gets the "not recorded" line.
+Before #129 the same input escaped unsaved, under the "not recorded" line. -/
+@[dr_claim "DR-024.c17"]
+theorem summary_abort_keeps_turn (cfg : AutoSE.AgentLoop.SessionCfg) (k : Nat)
+    (t : AutoSE.AgentLoop.Turn) (s : AutoSE.AgentLoop.Session) (hc : cfg.compress = true)
+    (hz : cfg.maxSummary ≠ some 0) (hk : cfg.maxVerbatim = some k) (hl : s.exchanges.length = k)
+    (ht : t.succeeded = true) :
+    let r := AutoSE.AgentLoop.promoteInterrupted cfg t s
+    r.interrupted = true ∧ r.recorded = true ∧ r.saved = true ∧
+    AutoSE.Outcome.abortNote r.recorded =
+      "  aborted — this turn was kept, so /undo can revert what it changed" ∧
+    AutoSE.Outcome.recordsTurn .aborted = false ∧
+    AutoSE.Outcome.abortNote (AutoSE.Outcome.recordsTurn .aborted) =
+      "  aborted — this turn was not recorded, so /undo cannot reach anything it changed" := by
+  have h := AutoSE.AgentLoop.interrupted_compression_logged cfg k t s hc hz hk hl ht
+  refine ⟨h.1, ?_, ?_, ?_, rfl, rfl⟩ <;> simp [AutoSE.AgentLoop.promoteInterrupted, ht,
+    AutoSE.Outcome.abortNote]
+
+/-- Before the fix (#129), untagged: the same kind of input escaped `_record` before `persist()`,
+and the terminal said the turn was not recorded although it was in `_turns`. -/
+theorem summary_abort_unsaved_before :
+    let r := AutoSE.AgentLoop.promoteInterruptedBefore { maxVerbatim := some 1 }
+      ⟨"second", "2", true, [], []⟩ { exchanges := [("first", "1")] }
+    r.interrupted = true ∧ r.recorded = true ∧ r.saved = false := by
+  decide +kernel
+
+/-! ### `bounded`: the caps on stored content (DR-026.c11, c12; DR-055.c6) -/
+
+structure SChange where
+  path : String
+  /-- `len(before or b"") + len(after or b"")`. -/
+  size : Nat
+  restorable : Bool := true
+  reason : String := ""
+  /-- `before is not None` and `after is not None`: all that `FileChange.kind` reads. -/
+  hasBefore : Bool := true
+  hasAfter : Bool := true
+  deriving DecidableEq, Repr
+
+/-- `FileChange.kind`: worked out from which halves of the content are there. -/
+@[py_mirror "logic.common.changes.FileChange.kind"]
+def SChange.kind (c : SChange) : String :=
+  if !c.hasBefore then "created" else if !c.hasAfter then "deleted" else "modified"
+
+structure STrace where
+  /-- `_trace_size(trace)`. -/
+  size : Nat
+  stageTimes : Nat
+  steps : Nat
+  rounds : Nat
+  ledger : Nat
+  droppedSteps : Nat := 0
+  droppedRounds : Nat := 0
+  deriving DecidableEq, Repr
+
+def STrace.hasSteps (t : STrace) : Bool := t.steps > 0 || t.rounds > 0
+
+/-- `RunTrace.without_detail`. -/
+@[py_mirror "logic.common.trace.RunTrace.without_detail"]
+def STrace.withoutDetail (t : STrace) : STrace :=
+  { t with steps := 0, rounds := 0, ledger := 0, droppedSteps := t.droppedSteps + t.steps,
+           droppedRounds := t.droppedRounds + t.rounds }
+
+structure STurn where
+  changes : List SChange := []
+  undone : List SChange := []
+  trace : Option STrace := none
+  deriving DecidableEq, Repr
+
+def storedTooLarge : String := "its contents were too large to store with the session"
+
+def trimChange (c : SChange) : SChange :=
+  { c with size := 0, restorable := false, hasBefore := false, hasAfter := false,
+           reason := if c.reason == "" then storedTooLarge else c.reason }
+
+/-- `_bound_changes`: one list of changes under the per-file cap and what is left of the
+session budget. -/
+@[py_mirror "logic.persistence._bound_changes"]
+def boundChanges (maxC : Nat) : List SChange → Nat → List SChange × Nat
+  | [], b => ([], b)
+  | c :: cs, b =>
+    if !c.restorable || c.size > maxC || c.size > b then
+      let r := boundChanges maxC cs b
+      (trimChange c :: r.1, r.2)
+    else
+      let r := boundChanges maxC cs (b - c.size)
+      (c :: r.1, r.2)
+
+def boundTrace (t : Option STrace) (tb : Nat) : Option STrace × Nat :=
+  match t with
+  | some tr => if tr.hasSteps then
+      (if tr.size > tb then (some tr.withoutDetail, tb) else (some tr, tb - tr.size))
+    else (some tr, tb)
+  | none => (none, tb)
+
+/-- One turn's `changes` and trace under the remaining budgets (`undone` waits for the second
+pass). -/
+def boundTurn (maxC : Nat) (t : STurn) (b tb : Nat) : STurn × Nat × Nat :=
+  let cs := boundChanges maxC t.changes b
+  let tr := boundTrace t.trace tb
+  ({ t with changes := cs.1, trace := tr.1 }, cs.2, tr.2)
+
+/-- The turns, newest first, each spending what the newer ones left. -/
+def boundRev (maxC : Nat) : List STurn → Nat → Nat → List STurn
+  | [], _, _ => []
+  | t :: ts, b, tb =>
+    let r := boundTurn maxC t b tb
+    r.1 :: boundRev maxC ts r.2.1 r.2.2
+
+/-- Budget left after the newest-first pass over `ts`. -/
+def spent (maxC : Nat) : List STurn → Nat → Nat → Nat × Nat
+  | [], b, tb => (b, tb)
+  | t :: ts, b, tb => let r := boundTurn maxC t b tb; spent maxC ts r.2.1 r.2.2
+
+/-- The second pass (#54): each turn's `undone`, newest first, from what the changes left. -/
+def boundUndone (maxC : Nat) : List STurn → Nat → List STurn
+  | [], _ => []
+  | t :: ts, b =>
+    let r := boundChanges maxC t.undone b
+    { t with undone := r.1 } :: boundUndone maxC ts r.2
+
+/-- `SessionRecord.bounded`: every turn's `changes` and trace newest first, then every turn's
+`undone` newest first, from the session budget the changes left. -/
+@[py_mirror "logic.persistence.SessionRecord.bounded"]
+def bounded (maxC maxS maxT : Nat) (turns : List STurn) : List STurn :=
+  (boundUndone maxC (boundRev maxC turns.reverse maxS maxT)
+    (spent maxC turns.reverse maxS maxT).1).reverse
+
+def defaultMaxChange : Nat := 256 * 1024
+def defaultMaxSession : Nat := 8 * 1024 * 1024
+def defaultMaxTrace : Nat := 2 * 1024 * 1024
+
+theorem boundRev_append (maxC : Nat) : ∀ (xs ys : List STurn) (b tb : Nat),
+    boundRev maxC (xs ++ ys) b tb =
+      boundRev maxC xs b tb ++ boundRev maxC ys (spent maxC xs b tb).1 (spent maxC xs b tb).2
+  | [], _, _, _ => rfl
+  | x :: xs, ys, b, tb => by
+    simp only [List.cons_append, boundRev, spent]
+    rw [boundRev_append maxC xs ys]
+
+theorem length_boundRev (maxC : Nat) : ∀ (xs : List STurn) (b tb : Nat),
+    (boundRev maxC xs b tb).length = xs.length
+  | [], _, _ => rfl
+  | _ :: xs, _, _ => by simp [boundRev, length_boundRev maxC xs]
+
+/-- What the first pass decides: a turn's `changes` and its trace. -/
+def STurn.kept (t : STurn) : List SChange × Option STrace := (t.changes, t.trace)
+
+/-- The second pass leaves the first pass's decisions alone. -/
+theorem boundUndone_kept (maxC : Nat) : ∀ (ts : List STurn) (b : Nat),
+    (boundUndone maxC ts b).map STurn.kept = ts.map STurn.kept
+  | [], _ => rfl
+  | t :: ts, b => by
+    simp only [boundUndone, List.map_cons, boundUndone_kept maxC ts]
+    rfl
+
+theorem bounded_kept (maxC maxS maxT : Nat) (turns : List STurn) :
+    (bounded maxC maxS maxT turns).map STurn.kept =
+      (boundRev maxC turns.reverse maxS maxT).reverse.map STurn.kept := by
+  simp only [bounded, List.map_reverse, boundUndone_kept]
+
+/-- DR-026.c12 (and DR-055.c6's "newest turn first"): both budgets are spent newest-turn-first.
+However long the older history, the newest turns keep exactly the changes and traces they would
+keep alone. (What was undone is charged after every turn's changes: DR-026.c16.) -/
+@[dr_claim "DR-026.c12"]
+theorem newest_first (maxC maxS maxT : Nat) (older newer : List STurn) :
+    ((bounded maxC maxS maxT (older ++ newer)).drop older.length).map STurn.kept =
+      (bounded maxC maxS maxT newer).map STurn.kept := by
+  rw [List.map_drop, bounded_kept, bounded_kept, ← List.map_drop]
+  congr 1
+  simp only [List.reverse_append]
+  rw [boundRev_append, List.reverse_append]
+  have : (boundRev maxC older.reverse (spent maxC newer.reverse maxS maxT).1
+      (spent maxC newer.reverse maxS maxT).2).reverse.length = older.length := by
+    simp [length_boundRev]
+  rw [List.drop_left' this]
+
+/-! #### DR-026.c11: both caps hold for everything stored, `undone` included (#54) -/
+
+/-- A stored change is the change as it was, or the same change without its content. -/
+def SChange.from (d c : SChange) : Prop := d = c ∨ d = trimChange c
+
+theorem boundChanges_paths (maxC : Nat) : ∀ (cs : List SChange) (b : Nat),
+    (boundChanges maxC cs b).1.map SChange.path = cs.map SChange.path
+  | [], _ => rfl
+  | c :: cs, b => by
+    simp only [boundChanges]
+    split <;> simp [boundChanges_paths maxC cs, trimChange]
+
+theorem boundChanges_from (maxC : Nat) : ∀ (cs : List SChange) (b : Nat),
+    ∀ d ∈ (boundChanges maxC cs b).1, ∃ c ∈ cs, SChange.from d c
+  | [], _ => by simp [boundChanges]
+  | c :: cs, b => by
+    simp only [boundChanges]
+    split
+    · intro d hd
+      simp only [List.mem_cons] at hd
+      rcases hd with rfl | hd
+      · exact ⟨c, by simp, Or.inr rfl⟩
+      · obtain ⟨c', hc', h⟩ := boundChanges_from maxC cs b d hd
+        exact ⟨c', by simp [hc'], h⟩
+    · intro d hd
+      simp only [List.mem_cons] at hd
+      rcases hd with rfl | hd
+      · exact ⟨d, by simp, Or.inl rfl⟩
+      · obtain ⟨c', hc', h⟩ := boundChanges_from maxC cs _ d hd
+        exact ⟨c', by simp [hc'], h⟩
+
+theorem boundChanges_size (maxC : Nat) : ∀ (cs : List SChange) (b : Nat),
+    ∀ d ∈ (boundChanges maxC cs b).1, d.size ≤ maxC
+  | [], _ => by simp [boundChanges]
+  | c :: cs, b => by
+    simp only [boundChanges]
+    split
+    · intro d hd
+      simp only [List.mem_cons] at hd
+      rcases hd with rfl | hd
+      · simp [trimChange]
+      · exact boundChanges_size maxC cs b d hd
+    · rename_i h
+      intro d hd
+      simp only [List.mem_cons] at hd
+      rcases hd with rfl | hd
+      · simp at h
+        omega
+      · exact boundChanges_size maxC cs _ d hd
+
+def sizes (cs : List SChange) : Nat := (cs.map SChange.size).sum
+
+theorem boundChanges_spend (maxC : Nat) : ∀ (cs : List SChange) (b : Nat),
+    sizes (boundChanges maxC cs b).1 + (boundChanges maxC cs b).2 = b
+  | [], _ => by simp [boundChanges, sizes]
+  | c :: cs, b => by
+    simp only [boundChanges]
+    split
+    · have := boundChanges_spend maxC cs b
+      simp only [sizes, List.map_cons, List.sum_cons] at this ⊢
+      simp only [trimChange]
+      omega
+    · rename_i h
+      simp at h
+      have := boundChanges_spend maxC cs (b - c.size)
+      simp only [sizes, List.map_cons, List.sum_cons] at this ⊢
+      omega
+
+/-- Paths and places: `changes` and `undone` keep every path, in order. -/
+def STurn.paths (t : STurn) : List String × List String :=
+  (t.changes.map SChange.path, t.undone.map SChange.path)
+
+theorem boundRev_paths (maxC : Nat) : ∀ (ts : List STurn) (b tb : Nat),
+    (boundRev maxC ts b tb).map STurn.paths = ts.map STurn.paths
+  | [], _, _ => rfl
+  | t :: ts, b, tb => by
+    simp only [boundRev, List.map_cons, boundRev_paths maxC ts]
+    simp [boundTurn, STurn.paths, boundChanges_paths]
+
+theorem boundUndone_paths (maxC : Nat) : ∀ (ts : List STurn) (b : Nat),
+    (boundUndone maxC ts b).map STurn.paths = ts.map STurn.paths
+  | [], _ => rfl
+  | t :: ts, b => by
+    simp only [boundUndone, List.map_cons, boundUndone_paths maxC ts]
+    simp [STurn.paths, boundChanges_paths]
+
+/-- Every turn the first pass stores: `undone` untouched, `changes` from the input. -/
+theorem boundRev_mem (maxC : Nat) : ∀ (ts : List STurn) (b tb : Nat),
+    ∀ o ∈ boundRev maxC ts b tb, ∃ t ∈ ts, o.undone = t.undone ∧
+      (∀ d ∈ o.changes, ∃ c ∈ t.changes, SChange.from d c) ∧ ∀ d ∈ o.changes, d.size ≤ maxC
+  | [], _, _ => by simp [boundRev]
+  | t :: ts, b, tb => by
+    intro o ho
+    simp only [boundRev, List.mem_cons] at ho
+    rcases ho with rfl | ho
+    · exact ⟨t, by simp, rfl, boundChanges_from maxC _ _, boundChanges_size maxC _ _⟩
+    · obtain ⟨t', ht', h⟩ := boundRev_mem maxC ts _ _ o ho
+      exact ⟨t', by simp [ht'], h⟩
+
+theorem boundUndone_mem (maxC : Nat) : ∀ (ts : List STurn) (b : Nat),
+    ∀ o ∈ boundUndone maxC ts b, ∃ t ∈ ts, o.changes = t.changes ∧
+      (∀ d ∈ o.undone, ∃ c ∈ t.undone, SChange.from d c) ∧ ∀ d ∈ o.undone, d.size ≤ maxC
+  | [], _ => by simp [boundUndone]
+  | t :: ts, b => by
+    intro o ho
+    simp only [boundUndone, List.mem_cons] at ho
+    rcases ho with rfl | ho
+    · exact ⟨t, by simp, rfl, boundChanges_from maxC _ _, boundChanges_size maxC _ _⟩
+    · obtain ⟨t', ht', h⟩ := boundUndone_mem maxC ts _ o ho
+      exact ⟨t', by simp [ht'], h⟩
+
+theorem boundRev_spend (maxC : Nat) : ∀ (ts : List STurn) (b tb : Nat),
+    ((boundRev maxC ts b tb).map fun o => sizes o.changes).sum + (spent maxC ts b tb).1 = b
+  | [], _, _ => by simp [boundRev, spent]
+  | t :: ts, b, tb => by
+    have := boundRev_spend maxC ts (boundTurn maxC t b tb).2.1 (boundTurn maxC t b tb).2.2
+    have h2 := boundChanges_spend maxC t.changes b
+    simp only [boundRev, spent, List.map_cons, List.sum_cons]
+    simp only [boundTurn] at this ⊢
+    omega
+
+theorem boundUndone_spend (maxC : Nat) : ∀ (ts : List STurn) (b : Nat),
+    ((boundUndone maxC ts b).map fun o => sizes o.undone).sum ≤ b
+  | [], _ => by simp [boundUndone]
+  | t :: ts, b => by
+    have := boundUndone_spend maxC ts (boundChanges maxC t.undone b).2
+    have h2 := boundChanges_spend maxC t.undone b
+    simp only [boundUndone, List.map_cons, List.sum_cons]
+    omega
+
+theorem boundUndone_changes (maxC : Nat) : ∀ (ts : List STurn) (b : Nat),
+    (boundUndone maxC ts b).map (fun o => sizes o.changes) = ts.map (fun t => sizes t.changes)
+  | [], _ => rfl
+  | t :: ts, b => by simp [boundUndone, boundUndone_changes maxC ts]
+
+/-- What a stored turn holds in change content, `changes` and `undone` together. -/
+def STurn.stored (t : STurn) : Nat := sizes t.changes + sizes t.undone
+
+theorem sum_add_map {α : Type} (f g : α → Nat) : ∀ (l : List α),
+    (l.map fun x => f x + g x).sum = (l.map f).sum + (l.map g).sum
+  | [] => rfl
+  | x :: xs => by simp [sum_add_map f g xs]; omega
+
+/-- DR-026.c11: "256 KiB per file, 8 MiB per session." For any history, every stored change,
+in `changes` and in `undone` alike, is a change of the input with its content kept or dropped
+(`trimChange`: unrestorable, with a reason); every path keeps its place; no stored change holds
+more than the per-file cap; and all of them together hold no more than the session cap. -/
+@[dr_claim "DR-026.c11"]
+theorem stored_content_capped (maxC maxS maxT : Nat) (turns : List STurn) :
+    let out := bounded maxC maxS maxT turns
+    out.map STurn.paths = turns.map STurn.paths ∧
+    (∀ o ∈ out, ∀ d ∈ o.changes ++ o.undone, d.size ≤ maxC ∧
+      ∃ t ∈ turns, ∃ c ∈ t.changes ++ t.undone, SChange.from d c) ∧
+    (out.map STurn.stored).sum ≤ maxS := by
+  intro out
+  refine ⟨?_, ?_, ?_⟩
+  · simp only [out, bounded, List.map_reverse, boundUndone_paths, boundRev_paths,
+      List.reverse_reverse]
+  · intro o ho d hd
+    simp only [out, bounded, List.mem_reverse] at ho
+    obtain ⟨p, hp, hpc, hu, hus⟩ := boundUndone_mem maxC _ _ o ho
+    obtain ⟨t, ht, htu, hc, hcs⟩ := boundRev_mem maxC _ _ _ p hp
+    have ht' : t ∈ turns := List.mem_reverse.mp ht
+    simp only [List.mem_append] at hd
+    rcases hd with hd | hd
+    · rw [hpc] at hd
+      obtain ⟨c, hcm, hf⟩ := hc d hd
+      exact ⟨hcs d hd, t, ht', c, by simp [hcm], hf⟩
+    · obtain ⟨c, hcm, hf⟩ := hu d hd
+      rw [htu] at hcm
+      exact ⟨hus d hd, t, ht', c, by simp [hcm], hf⟩
+  · have h1 := boundRev_spend maxC turns.reverse maxS maxT
+    have h2 := boundUndone_spend maxC (boundRev maxC turns.reverse maxS maxT)
+      (spent maxC turns.reverse maxS maxT).1
+    have h3 := boundUndone_changes maxC (boundRev maxC turns.reverse maxS maxT)
+      (spent maxC turns.reverse maxS maxT).1
+    have hs : STurn.stored = fun o => sizes o.changes + sizes o.undone := rfl
+    simp only [out, bounded, List.map_reverse, List.sum_reverse, hs, sum_add_map, h3]
+    omega
+
+theorem boundTurn_congr (maxC : Nat) (t t' : STurn) (h : t.kept = t'.kept) (b tb : Nat) :
+    (boundTurn maxC t b tb).1.kept = (boundTurn maxC t' b tb).1.kept ∧
+    (boundTurn maxC t b tb).2 = (boundTurn maxC t' b tb).2 := by
+  simp only [STurn.kept, Prod.mk.injEq] at h
+  simp [boundTurn, STurn.kept, h.1, h.2]
+
+theorem boundRev_congr (maxC : Nat) : ∀ (ts ts' : List STurn), ts.map STurn.kept = ts'.map STurn.kept →
+    ∀ b tb, (boundRev maxC ts b tb).map STurn.kept = (boundRev maxC ts' b tb).map STurn.kept ∧
+      spent maxC ts b tb = spent maxC ts' b tb
+  | [], [], _, _, _ => ⟨rfl, rfl⟩
+  | [], _ :: _, h, _, _ => by simp at h
+  | _ :: _, [], h, _, _ => by simp at h
+  | t :: ts, t' :: ts', h, b, tb => by
+    simp only [List.map_cons, List.cons.injEq] at h
+    have ht := boundTurn_congr maxC t t' h.1 b tb
+    have ih := boundRev_congr maxC ts ts' h.2 (boundTurn maxC t b tb).2.1 (boundTurn maxC t b tb).2.2
+    simp only [boundRev, spent, List.map_cons, ht.1, ht.2] at ih ⊢
+    exact ⟨by rw [ih.1], ih.2⟩
+
+theorem boundUndone_take (maxC : Nat) : ∀ (xs ys : List STurn) (b : Nat),
+    (boundUndone maxC (xs ++ ys) b).take xs.length = boundUndone maxC xs b
+  | [], _, _ => by simp [boundUndone]
+  | x :: xs, ys, b => by
+    simp only [List.cons_append, boundUndone, List.length_cons, List.take_succ_cons,
+      boundUndone_take maxC xs ys]
+
+/-- DR-026.c16: what an undo put back is charged after every turn's changes, newest turn first,
+so it never costs a change that can still be undone its content. Every stored `undone` entry is an
+undone change of the input with its content kept or dropped (`trimChange`), none is larger than
+the per-file cap, and all stored content together is within the session cap. `bounded` is the
+second pass, over the first pass's turns newest first, from the budget the changes left; that
+pass gives the newest turns what they would get alone; and two histories with the same changes
+and traces, whatever their `undone` lists hold, store the same changes and traces. -/
+@[dr_claim "DR-026.c16"]
+theorem undone_charged_last (maxC maxS maxT : Nat) (turns turns' : List STurn)
+    (h : turns.map STurn.kept = turns'.map STurn.kept) :
+    (∀ o ∈ bounded maxC maxS maxT turns, ∀ d ∈ o.undone, d.size ≤ maxC ∧
+      ∃ t ∈ turns, ∃ c ∈ t.undone, SChange.from d c) ∧
+    ((bounded maxC maxS maxT turns).map STurn.stored).sum ≤ maxS ∧
+    bounded maxC maxS maxT turns = (boundUndone maxC (boundRev maxC turns.reverse maxS maxT)
+      (spent maxC turns.reverse maxS maxT).1).reverse ∧
+    (∀ xs ys b, (boundUndone maxC (xs ++ ys) b).take xs.length = boundUndone maxC xs b) ∧
+    (bounded maxC maxS maxT turns).map STurn.kept =
+      (bounded maxC maxS maxT turns').map STurn.kept := by
+  refine ⟨?_, (stored_content_capped maxC maxS maxT turns).2.2, rfl, boundUndone_take maxC, ?_⟩
+  · intro o ho d hd
+    simp only [bounded, List.mem_reverse] at ho
+    obtain ⟨p, hp, _, hu, hus⟩ := boundUndone_mem maxC _ _ o ho
+    obtain ⟨t, ht, htu, _, _⟩ := boundRev_mem maxC _ _ _ p hp
+    obtain ⟨c, hcm, hf⟩ := hu d hd
+    rw [htu] at hcm
+    exact ⟨hus d hd, t, List.mem_reverse.mp ht, c, hcm, hf⟩
+  rw [bounded_kept, bounded_kept, List.map_reverse, List.map_reverse]
+  congr 1
+  exact (boundRev_congr maxC _ _ (by simp [List.map_reverse, h]) maxS maxT).1
+
+/-- The #54 witness, now capped: a 9 MiB change an undo put back keeps its path and loses its
+content, marked unrestorable with the reason. -/
+theorem undone_content_now_capped :
+    let big : SChange := ⟨"bundle.js", 9 * 1024 * 1024, true, "", true, false⟩
+    let out := bounded defaultMaxChange defaultMaxSession defaultMaxTrace [{ undone := [big] }]
+    out = [{ undone := [⟨"bundle.js", 0, false, storedTooLarge, false, false⟩] }] := by
+  decide +kernel
+
+/-- DR-026.c17: a change past a cap loses its content "rather than ... lying about it". Dropping
+the content drops both halves, and `FileChange.kind` reads the kind from which halves are there,
+so an edited file whose content was dropped comes back as created (the dashboard's "new"). -/
+@[dr_refutes "DR-026.c17" 101]
+theorem dropped_content_reads_as_created :
+    let edited : SChange := { path := "bundle.js", size := 300000 }
+    let out := bounded defaultMaxChange defaultMaxSession defaultMaxTrace [{ changes := [edited] }]
+    edited.kind = "modified" ∧ out.map (·.changes.map SChange.kind) = [["created"]] := by
+  decide +kernel
+
+/-- DR-055.c6: an older turn past the trace budget keeps its stage times and counts what it no
+longer holds; a trace that is kept whole is charged to the budget. -/
+@[dr_claim "DR-055.c6"]
+theorem trace_past_budget_keeps_counts (t : STrace) (tb : Nat) (h : t.hasSteps = true) :
+    let (t', tb') := boundTrace (some t) tb
+    (t' = some t ∧ t.size ≤ tb ∧ tb' = tb - t.size) ∨
+    (t' = some t.withoutDetail ∧ t.size > tb ∧ tb' = tb ∧
+      t.withoutDetail.stageTimes = t.stageTimes ∧
+      t.withoutDetail.steps = 0 ∧ t.withoutDetail.rounds = 0 ∧
+      t.withoutDetail.droppedSteps = t.droppedSteps + t.steps ∧
+      t.withoutDetail.droppedRounds = t.droppedRounds + t.rounds) := by
+  simp only [boundTrace, h, ↓reduceIte]
+  by_cases hs : t.size > tb
+  · simp [hs, STrace.withoutDetail]
+  · simp [hs]; omega
+
+/-! ### Resolving and pruning (DR-026.c13, c14; DR-056.c8, c9) -/
+
+/-- `load(ref)`: the record in the file `_safe_id(ref)` names, if any. The store's ids are the
+records' ids, each in its own file. -/
+def load (store : List String) (ref : String) : Option String :=
+  store.find? (fun id => safeId id == safeId ref)
+
+/-- `FileSessionStore.resolve`: an exact id, else the one id the reference is a prefix of. -/
+@[py_mirror "logic.persistence.FileSessionStore.resolve"]
+def resolve (store : List String) (ref : String) : Option String :=
+  match load store ref with
+  | some r => some r
+  | none =>
+    match store.filter (fun id => id.startsWith ref) with
+    | [r] => some r
+    | _ => none
+
+theorem inj_of_nodup_map {β γ : Type} {f : β → γ} : ∀ {l : List β}, (l.map f).Nodup →
+    ∀ {a b : β}, a ∈ l → b ∈ l → f a = f b → a = b
+  | [], _, _, _, ha, _, _ => by simp at ha
+  | x :: xs, h, a, b, ha, hb, hab => by
+    simp only [List.map_cons, List.nodup_cons, List.mem_map, not_exists, not_and] at h
+    simp only [List.mem_cons] at ha hb
+    rcases ha with rfl | ha <;> rcases hb with rfl | hb
+    · rfl
+    · exact absurd hab.symm (h.1 b hb)
+    · exact absurd hab (h.1 a ha)
+    · exact inj_of_nodup_map h.2 ha hb hab
+
+/-- DR-026.c13: `--resume` takes an id (of a store whose files are one per id) or an
+unambiguous prefix of one; an ambiguous prefix finds nothing. -/
+@[dr_claim "DR-026.c13"]
+theorem resolve_id_or_prefix (store : List String) (ref : String)
+    (hfiles : (store.map safeId).Nodup) :
+    (ref ∈ store → resolve store ref = some ref) ∧
+    (load store ref = none → ∀ r, store.filter (fun id => id.startsWith ref) = [r] →
+      resolve store ref = some r) ∧
+    (load store ref = none → (store.filter (fun id => id.startsWith ref)).length ≥ 2 →
+      resolve store ref = none) := by
+  refine ⟨fun hin => ?_, fun hl r hr => by simp [resolve, hl, hr], fun hl h2 => ?_⟩
+  · have hsome : (load store ref).isSome := by
+      unfold load; rw [List.find?_isSome]; exact ⟨ref, hin, by simp⟩
+    obtain ⟨x, hx⟩ := Option.isSome_iff_exists.mp hsome
+    have hxm := List.mem_of_find?_eq_some hx
+    have hxp : safeId x = safeId ref := by have := List.find?_some hx; simpa using this
+    have : x = ref := by
+      exact inj_of_nodup_map hfiles hxm hin hxp
+    simp [resolve, hx, this]
+  · simp only [resolve, hl]
+    split
+    · rename_i r h; rw [h] at h2; simp at h2
+    · rfl
+
+/-- `FileSessionStore._prune`: newest `max(1, cap)` by mtime kept, the rest unlinked. -/
+@[py_mirror "logic.persistence.FileSessionStore._prune"]
+def prune {α : Type} (mtime : α → Nat) (cap : Nat) (files : List α) : List α :=
+  (files.mergeSort (fun a b => mtime a ≥ mtime b)).take (max 1 cap)
+
+def pruned {α : Type} (mtime : α → Nat) (cap : Nat) (files : List α) : List α :=
+  (files.mergeSort (fun a b => mtime a ≥ mtime b)).drop (max 1 cap)
+
+/-- DR-026.c14 and DR-056.c9: at most the cap's worth of sessions survive a prune, and every
+one kept is at least as recent as every one removed. Nothing but the mtime is consulted, so a
+closed session (its queue inside its file) goes the same way as any other. -/
+@[dr_claim "DR-026.c14" "DR-056.c9"]
+theorem prune_keeps_most_recent {α : Type} (mtime : α → Nat) (cap : Nat) (files : List α) :
+    (prune mtime cap files).length ≤ max 1 cap ∧
+    (∀ f ∈ prune mtime cap files, ∀ g ∈ pruned mtime cap files, mtime f ≥ mtime g) ∧
+    (∀ f, f ∈ files ↔ f ∈ prune mtime cap files ++ pruned mtime cap files) := by
+  refine ⟨by simp only [prune, List.length_take]; exact Nat.min_le_left _ _,
+    fun f hf g hg => ?_, fun f => ?_⟩
+  · have hs := List.pairwise_mergeSort (le := fun a b : α => decide (mtime a ≥ mtime b))
+      (by intro a b c h1 h2; simp at h1 h2 ⊢; omega)
+      (by intro a b; simp; omega) files
+    rw [← List.take_append_drop (max 1 cap) (files.mergeSort _)] at hs
+    have := (List.pairwise_append.mp hs).2.2 f hf g hg
+    simpa using this
+  · simp only [prune, pruned, List.take_append_drop]
+    exact (List.mergeSort_perm files _).mem_iff.symm
+
+/-! ### Restoring session memory (DR-026.c15); `-1` as no bound (DR-030.c1, #55) and `0` taken
+literally (DR-030.c15, #55) -/
+
+/-- Python's `s[:m]`, where `none` (no bound) keeps everything. -/
+def sliceTo {β : Type} (s : List β) : Option Nat → List β
+  | none => s
+  | some k => s.take k
+
+/-- `SessionMemory.__init__` (fixed in #55): `DEFAULT if v is None else count_limit(v, minimum=0)`.
+Unset (`none`) keeps the default, any negative is DR-030's "no limit" (`none`), and zero or a
+positive value is used as given. -/
+@[py_mirror "logic.common.memory.SessionMemory.__init__"]
+def effective : Option Int → Nat → Option Nat
+  | none, default => some default
+  | some c, _ => if c < 0 then none else some c.toNat
+
+/-- `while self._over_verbatim(): pop(0)`: keep the newest `k`, or everything when unbounded. -/
+def keepNewest {β : Type} (xs : List β) : Option Nat → List β
+  | none => xs
+  | some k => xs.drop (xs.length - k)
+
+/-- `SessionMemory.restore` (the summary already stripped). -/
+@[py_mirror "logic.common.memory.SessionMemory.restore"]
+def memRestore (maxSummary maxVerbatim : Option Nat) (summary : List Char)
+    (exchanges : List (String × String)) : List Char × List (String × String) :=
+  (sliceTo summary maxSummary, keepNewest exchanges maxVerbatim)
+
+/-- DR-026.c15: whatever a record holds, what `restore` loads is no longer than this session's
+bounds allow, and never longer than what was stored. -/
+@[dr_claim "DR-026.c15"]
+theorem restore_rebounds (cs cv : Option Int) (summary : List Char)
+    (exchanges : List (String × String)) :
+    let r := memRestore (effective cs 2000) (effective cv 4) summary exchanges
+    r.1.length ≤ summary.length ∧ (∀ k, effective cs 2000 = some k → r.1.length ≤ k) ∧
+    (∀ k, effective cv 4 = some k → r.2.length ≤ k) ∧ r.2.length ≤ exchanges.length := by
+  simp only [memRestore]
+  refine ⟨?_, fun k hk => ?_, fun k hk => ?_, ?_⟩
+  · cases effective cs 2000 <;> simp [sliceTo]; omega
+  · simp [hk, sliceTo]; omega
+  · simp [hk, keepNewest]; omega
+  · cases effective cv 4 <;> simp [keepNewest]
+
+/-- DR-030.c1: "`-1` … normalises to `None` internally, which is what enforcing code branches
+on. Any negative value reads the same way." Session memory (fixed in #55; before it, `-1` made
+every completed turn raise `IndexError`): with any negative bound, `record` (the full mirror in
+`AutoSE.AgentLoop`, summarising included) keeps every exchange and calls no summariser, and
+`restore` keeps the whole history and summary. -/
+@[dr_claim "DR-030.c1"]
+theorem negative_session_memory_unbounded (cv cs : Int) (hv : cv < 0) (hs : cs < 0)
+    (compress : Bool) (outs : List (Option String)) (s : AutoSE.AgentLoop.Session)
+    (prompt answer : String) (summary : List Char) (exchanges : List (String × String)) :
+    (AutoSE.AgentLoop.record
+        { maxVerbatim := effective (some cv) 4, maxSummary := effective (some cs) 2000, compress }
+        outs prompt answer s).1 = { s with exchanges := s.exchanges ++ [(prompt, answer)] } ∧
+    memRestore (effective (some cs) 2000) (effective (some cv) 4) summary exchanges =
+      (summary, exchanges) := by
+  have h1 : effective (some cv) 4 = none := by simp [effective, hv]
+  have h2 : effective (some cs) 2000 = none := by simp [effective, hs]
+  refine ⟨?_, by simp [memRestore, h1, h2, keepNewest, sliceTo]⟩
+  simp only [AutoSE.AgentLoop.record]
+  rw [AutoSE.AgentLoop.rebound_unbounded _ (by simp [h1])]
+
+/-- The #55 input, concretely: with `-1`, six recorded turns are all kept and the summary is
+whole. -/
+theorem minus_one_session_memory_kept :
+    let cfg : AutoSE.AgentLoop.SessionCfg :=
+      { maxVerbatim := effective (some (-1)) 4, maxSummary := effective (some (-1)) 2000 }
+    let six := [("q1", "a1"), ("q2", "a2"), ("q3", "a3"), ("q4", "a4"), ("q5", "a5"), ("q6", "a6")]
+    (six.foldl (fun s (p, a) => (AutoSE.AgentLoop.record cfg [] p a s).1) {}).exchanges = six ∧
+    memRestore (effective (some (-1)) 2000) (effective (some (-1)) 4) "summary".toList [] =
+      ("summary".toList, []) := by
+  decide +kernel
+
+/-- DR-030.c15: session memory's counts have minimum zero, and only leaving them unset picks the
+default. Unset gives the defaults (4 exchanges, 2,000 characters). With both set to `0`, `record`
+keeps no exchange and calls no summariser (the summary is left as it was), and `restore` loads
+nothing. Before #55's fix, `0` meant the defaults, as unset does. -/
+@[dr_claim "DR-030.c15"]
+theorem zero_session_memory_keeps_nothing (compress : Bool) (outs : List (Option String))
+    (s : AutoSE.AgentLoop.Session) (prompt answer : String) (summary : List Char)
+    (exchanges : List (String × String)) :
+    effective none 4 = some 4 ∧ effective none 2000 = some 2000 ∧
+    (AutoSE.AgentLoop.record
+        { maxVerbatim := effective (some 0) 4, maxSummary := effective (some 0) 2000, compress }
+        outs prompt answer s).1.exchanges = [] ∧
+    (AutoSE.AgentLoop.record
+        { maxVerbatim := effective (some 0) 4, maxSummary := effective (some 0) 2000, compress }
+        outs prompt answer s).2 = [] ∧
+    (AutoSE.AgentLoop.record
+        { maxVerbatim := effective (some 0) 4, maxSummary := effective (some 0) 2000, compress }
+        outs prompt answer s).1.summary = s.summary ∧
+    memRestore (effective (some 0) 2000) (effective (some 0) 4) summary exchanges = ([], []) := by
+  have hz : ∀ d, effective (some 0) d = some 0 := by intro d; simp [effective]
+  simp only [hz]
+  refine ⟨rfl, rfl, ?_, ?_, ?_, by simp [memRestore, sliceTo, keepNewest]⟩ <;>
+    simp only [AutoSE.AgentLoop.record] <;>
+    have := AutoSE.AgentLoop.rebound_zero compress (s.exchanges.length + 1) outs
+      { s with exchanges := s.exchanges ++ [(prompt, answer)] } (by simp)
+  · exact this.1
+  · exact this.2.2
+  · simpa using this.2.1
+
+end AutoSE.Session.Store

@@ -16,6 +16,12 @@ from typing import TYPE_CHECKING
 from rich.text import Text
 
 from logic.common.approval import APPROVAL_REQUIRED_TOOLS
+from logic.common.changes import (
+    CHANGED_DURING_RUN,
+    CHANGED_SINCE,
+    NO_LONGER_INSIDE,
+    NO_LONGER_READABLE,
+)
 from logic.errors import AutoSEError
 from logic.tiers import TIERS, is_tier
 
@@ -31,6 +37,7 @@ from .render import (
     session_table,
     tier_table,
     tool_table,
+    undo_note,
     warning_text,
 )
 from .theme import THEME
@@ -362,21 +369,37 @@ def _diff(app: App, argument: str) -> bool:
 
 
 def _undo(app: App, argument: str) -> bool:
-    """Put the workspace back as it was before the last turn that wrote."""
+    """Put the workspace back as it was before the last turn undo can put back (#102)."""
     report = app.session.undo_last_change()
     if report is None:
         app.console.print(Text("  there is nothing to undo", style=THEME.muted))
         _mention_resumable_changes(app)
         return True
     app.console.print(revert_report(report))
-    if report.skipped:
+    edited = [path for path, reason in report.skipped if reason in _EDITED_SINCE]
+    if edited:
         app.console.print(
             warning_text(
                 "a file AutoSE wrote has changed since — it was left alone rather "
                 "than overwritten. Review it with /diff, or edit it yourself."
             )
         )
+    if len(edited) < len(report.skipped):
+        # Left alone for another reason, such as a file AutoSE did not keep
+        # for undo (too large, or past the file cap, #51). As far as AutoSE
+        # knows it was not edited since, so saying so could send the person
+        # looking for an edit that never happened.
+        app.console.print(
+            warning_text(
+                "not every file was put back — each line above says why. "
+                "Check those files yourself, with git or by hand."
+            )
+        )
     return True
+
+
+#: Skip reasons that mean something changed the file after AutoSE wrote it.
+_EDITED_SINCE = (CHANGED_SINCE, CHANGED_DURING_RUN, NO_LONGER_INSIDE, NO_LONGER_READABLE)
 
 
 def _mention_resumable_changes(app: App) -> None:
@@ -416,7 +439,18 @@ def _changes(app: App, argument: str) -> bool:
             Text("  nothing has been changed in this session", style=THEME.muted)
         )
         return True
-    app.console.print(changes_summary(changes))
+    # #102: the list spans every run, and /undo reverts only one of them; when
+    # every change of that run can never be undone, /undo puts nothing back.
+    target = app.session.undo_turn
+    note = None
+    if target is not None:
+        history = app.session.history
+        own = history[target].changes if target < len(history) else ()
+        note = undo_note(own, index=target, undo_turn=target) or (
+            f"  /diff to review, /undo puts back what it can of run {target + 1}'s changes"
+            " — file tools only, not a shell command"
+        )
+    app.console.print(changes_summary(changes, undo_note=note))
     return True
 
 
@@ -447,7 +481,7 @@ COMMANDS: dict[str, Command] = {
         Command("tools", "show this tier's tools and which need approval", _tools),
         Command("changes", "list the files this session has written", _changes),
         Command("diff", "review what AutoSE wrote, as a unified diff", _diff),
-        Command("undo", "put back what the last turn that wrote changed", _undo),
+        Command("undo", "put back the newest run undo can, passing over ones it never can", _undo),
         Command(
             "thinking",
             "read the last turn's reasoning (ctrl-o resizes it live)",

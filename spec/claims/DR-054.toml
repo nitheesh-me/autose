@@ -1,0 +1,44 @@
+dr = "DR-054"
+title = "`forge` Ships in the Free Edition, Without the Decision Record"
+file = "docs/DecisionRecords/DR-054-forge-ships-in-the-free-edition.md"
+status = "accepted; stage lists superseded by DR-083"
+
+[[claim]]
+id = "DR-054.c1"
+quote = "The free edition has the `forge` tier: Design → Plan → Execute → Validate, with a validator able to loop back to Design."
+kind = "architecture"
+scope = "out-of-scope"
+reason = "Stage list superseded by DR-083: craft and forge no longer run Validate."
+python = ["logic.workflows.forge.ForgeWorkflow", "logic.workflows.staged.StagedWorkflow.stages"]
+
+[[claim]]
+id = "DR-054.c2"
+quote = "The free Design stage is **read-only**."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.workflows.stages.StageSpec.can_write", "logic.workflows.forge.ForgeWorkflow"]
+
+[[claim]]
+id = "DR-054.c3"
+quote = "The note is the `design_doc` artifact, handed to Plan, Execute and Validate as the approach already decided. It writes no file, so there is no decision-records directory, no write guard, and no ADR in the repository."
+kind = "architecture"
+scope = "model"
+reason = ""
+python = ["logic.workflows.forge.ForgeWorkflow", "logic.workflows.staged.StagedWorkflow._stage_prompt"]
+
+[[claim]]
+id = "DR-054.c4"
+quote = "Still Pro-only: the Design stage writing a decision record confined to the records directory (DR-018), and the knowledge layer (DR-028)"
+kind = "process"
+scope = "out-of-scope"
+reason = "Product edition packaging decision."
+python = []
+
+[[claim]]
+id = "DR-054.c5"
+quote = "`tuning.forge` and the `prompts.design` override are honoured in the free edition."
+kind = "architecture"
+scope = "model"
+reason = ""
+python = ["logic.workflows.staged._bounds_from_tuning", "logic.prompt_overrides.resolve_prompt"]

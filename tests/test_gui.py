@@ -30,6 +30,7 @@ from pathlib import Path
 import pytest
 
 from logic.common.approval import ApprovalRequest
+from logic.common.changes import FileChange
 
 gui = pytest.importorskip("gui", reason="the GUI adapter is a Pro-edition build")
 
@@ -311,6 +312,63 @@ def test_undo_reports_what_it_restored(scripted, tmp_path):
     assert target.read_text() == "VALUE = 1\n"
 
 
+def test_undo_reports_the_runs_it_passed_over(scripted, tmp_path):
+    """#102: the payload names a newer run's files undo can never put back, and the
+    run it undid, and the page shows both."""
+    from gui.payloads import revert_payload
+    from logic.common.changes import RevertReport
+
+    why = "run 2's change to it cannot be undone: it is larger than the 2048 KiB AutoSE keeps for undo"
+    payload = revert_payload(
+        RevertReport(restored=("todo.txt",), passed_over=(("build.log", why),), turn=0)
+    )
+
+    assert payload["passed_over"] == [{"path": "build.log", "reason": why}]
+    assert payload["turn"] == 0 and payload["complete"] is True
+    script = (STATIC_ROOT / "app.js").read_text(encoding="utf-8")
+    assert "Passed over ${item.path}: ${item.reason}" in script
+    assert "Went back to run ${payload.turn + 1}: ${plural(back, \"file\")} put back." in script
+    assert "Put run ${target + 1}'s files back as they were before it changed them?" in script
+    palette = (STATIC_ROOT / "palette.js").read_text(encoding="utf-8")
+    assert "Undo run ${target + 1}'s changes" in palette
+    assert "and Undo reverts it" not in script
+
+
+def test_the_state_says_which_run_undo_reverts_and_the_page_offers_undo_only_there(
+    scripted, tmp_path
+):
+    """#102: the run the whole-run undo reverts is not always the newest that wrote, so
+    the page reads it from the state instead of working it out from the history."""
+    (tmp_path / "config.py").write_text("VALUE = 1\n")
+    bridge = _bridge(
+        scripted,
+        tmp_path,
+        [
+            calls(
+                tool_call(
+                    "edit_file",
+                    path="config.py",
+                    edits=[{"old_str": "VALUE = 1", "new_str": "VALUE = 2"}],
+                )
+            ),
+            answer("changed the value"),
+        ],
+    )
+    assert bridge.snapshot()["undo_turn"] is None
+    subscriber = bridge.subscribe()
+    bridge.submit("set VALUE to 2")
+    _drain(subscriber, "turn")
+    assert bridge.snapshot()["undo_turn"] == 0
+    bridge.undo()
+    assert bridge.snapshot()["undo_turn"] is None
+
+    app = (STATIC_ROOT / "app.js").read_text(encoding="utf-8")
+    diff = (STATIC_ROOT / "diff.js").read_text(encoding="utf-8")
+    assert "const turn = state && state.undo_turn;" in app
+    assert "const lastWriting = undoTurn();" in app
+    assert "const latest = turn === undoTurn() || turn < 0;" in diff
+
+
 def test_nothing_to_undo_is_a_conflict_not_a_crash(scripted, tmp_path):
     bridge = _bridge(scripted, tmp_path, [answer("nothing written")])
     with pytest.raises(BridgeError) as raised:
@@ -494,6 +552,47 @@ def test_a_second_prompt_into_the_same_session_is_still_refused(scripted, tmp_pa
         assert raised.value.status == 409
     finally:
         hold.set()
+
+
+def test_a_working_session_s_tier_is_left_alone_until_its_run_ends(
+    scripted, tmp_path
+):
+    """DR-031 (#31): the tier, Auto included, is refused like the model and history.
+
+    The worker reads and ratchets the tier as its turn starts, so a change
+    from the HTTP thread would land at a moment nobody chose. Another
+    session's tier is still free to change, and this one's is once it is idle.
+    """
+    hold = threading.Event()
+    slow = _Gated([answer("done")], gate=hold)
+    scripted["factory"] = _handing_out(slow, _Gated([]))
+    bridge = SessionBridge(_config(tmp_path), default_tier="spark")
+    subscriber = bridge.subscribe()
+    working = bridge.submit("hold on")["session"]
+    assert slow.entered.wait(5.0)
+    try:
+        for choice in ("craft", "auto", "spark"):
+            with pytest.raises(BridgeError) as raised:
+                bridge.request_tier(choice, session_id=working)
+            assert raised.value.status == 409
+            assert "wait for this session's run to finish" in str(raised.value)
+        entry = next(e for e in bridge.snapshot()["open"] if e["session_id"] == working)
+        assert (entry["tier"], entry["auto_classify"]) == ("spark", False)
+
+        other = bridge.new_session()["focus"]
+        changed = bridge.request_tier("craft", session_id=other)
+        assert (changed["tier"], changed["focus"]) == ("craft", other)
+    finally:
+        hold.set()
+    # The run is over once its session publishes busy: false, not at its
+    # `turn` frame, which comes before the worker marks it idle.
+    ended = _drain(subscriber, "busy", session=working)
+    if ended["running"]:
+        ended = _drain(subscriber, "busy", session=working)
+    assert ended["running"] is False
+    after = bridge.request_tier("craft", session_id=working)
+    entry = next(e for e in after["open"] if e["session_id"] == working)
+    assert entry["tier"] == "craft"
 
 
 def test_switching_and_reading_sessions_is_never_refused_mid_run(scripted, tmp_path):
@@ -778,6 +877,30 @@ def test_the_page_and_its_state_are_served(served):
         page = response.read().decode()
     assert "<title>AutoSE</title>" in page
     assert response.headers["Content-Security-Policy"]
+
+
+def test_the_tier_endpoint_answers_409_while_the_session_works(scripted, tmp_path):
+    """#31 over HTTP: ``POST /api/tier`` mid-run is refused with the reason."""
+    hold = threading.Event()
+    slow = _Gated([answer("done")], gate=hold)
+    scripted["model"] = slow
+    bridge = SessionBridge(_config(tmp_path), default_tier="spark")
+    dashboard = create_dashboard(bridge, host="127.0.0.1", port=0, token="test-token-1234")
+    thread = threading.Thread(target=dashboard.serve_forever, daemon=True)
+    thread.start()
+    try:
+        working = bridge.submit("hold on")["session"]
+        assert slow.entered.wait(5.0)
+        status, payload = _request(
+            dashboard, "/api/tier", body={"tier": "craft", "session": working}
+        )
+        assert status == 409
+        assert "wait for this session's run to finish" in payload["error"]
+        assert _request(dashboard, "/api/state")[1]["tier"] == "spark"
+    finally:
+        hold.set()
+        dashboard.stop()
+        dashboard.server_close()
 
 
 def test_without_the_token_nothing_is_reachable(served):
@@ -1658,7 +1781,9 @@ vm.runInContext(`
 let state = { ready: true, running: false, focus: "s-1", open: [{ session_id: "s-1", title: "One" }], tiers: [], history: [] };
 let approvals = [];
 let stored = [];
-let stopRequested = false;
+// The sessions app.js would call stopping (its stopPending), by id.
+const pendingStops = new Set();
+const stopPending = (id) => pendingStops.has(id);
 let inspectorTab = "requirements";
 const approvalCards = new Map();
 const overlays = { palette: el("palette-overlay"), files: el("files-overlay") };
@@ -1686,6 +1811,7 @@ const setRailView = record("setRailView");
 const toast = record("toast");
 const closeOverlays = record("closeOverlays");
 const refreshFileIndex = () => Promise.resolve();
+const undoTurn = () => -1;
 const requestStop = record("requestStop"), undoChanges = record("undoChanges"), startBarRename = record("startBarRename");
 const openDiff = record("openDiff"), openFilesView = record("openFilesView"), setInspectorOpen = record("setInspectorOpen");
 const openAllowed = record("openAllowed"), openAutomation = record("openAutomation"), openDoctor = record("openDoctor");
@@ -1802,6 +1928,52 @@ out.onlyShort = paletteView.shown[paletteView.active].id;
     assert not out["onlyShort"].startswith(("ask:", "plan:")), out["onlyShort"]
 
 
+def test_the_menu_says_what_a_waiting_re_plan_comes_after():
+    """#37: the palette row for a waiting plan, before and after Execute wrote."""
+    out = _run_palette(
+        r"""
+const row = () => paletteView.shown.find((item) => item.id === "plan:p1");
+state.pending_plan = { id: "p1", files_changed: [] };
+openPalette();
+out.first = [row().label, row().hint];
+closePalette();
+state.pending_plan = { id: "p1", files_changed: ["retry.py"] };
+openPalette();
+out.again = [row().label, row().hint];
+closePalette();
+state.pending_plan = { id: "p1", files_changed: [], after_execute: true };
+openPalette();
+out.ran = [row().label, row().hint];
+"""
+    )
+    assert out["first"] == ["Approve the plan and start", "nothing has changed yet"]
+    assert out["again"] == ["Approve the plan and go on", "1 file already changed"]
+    assert out["ran"] == ["Approve the plan and go on", "Execute already ran"]
+
+
+def test_the_menu_s_stop_is_the_focused_session_s_own():
+    """DR-030 (#131): "Stop the current run" is unavailable only while *this* session stops."""
+    out = _run_palette(
+        r"""
+const row = () => paletteView.shown.find((item) => item.id === "run:stop");
+state.running = true;
+openPalette();
+out.idle = row().unavailable;
+closePalette();
+pendingStops.add("s-2");
+openPalette();
+out.other = row().unavailable;
+closePalette();
+pendingStops.add("s-1");
+openPalette();
+out.own = row().unavailable;
+"""
+    )
+    assert out["idle"] == ""
+    assert out["other"] == ""
+    assert out["own"] == "stopping already"
+
+
 @pytest.mark.parametrize(
     ("platform", "ctrl", "meta", "opens"),
     [
@@ -1882,6 +2054,7 @@ def test_a_queued_prompt_starts_when_the_running_turn_ends(scripted, tmp_path):
     assert model.entered.wait(5.0)
     queued = bridge.submit("second request", queue=True)
     assert queued["queued"] is True
+    assert queued["held"] is False
     assert [item["prompt"] for item in bridge.snapshot()["queue"]] == ["second request"]
 
     hold.set()
@@ -1904,7 +2077,8 @@ def test_a_turn_that_fails_holds_the_queue_until_resumed(scripted, tmp_path):
     assert model.entered.wait(5.0)
     bridge.submit("second request", queue=True)
     hold.set()
-    _drain(subscriber, "failed", session=session)
+    failed = _drain(subscriber, "turn", session=session)["turn"]
+    assert failed["stop_reason"] == "inference_failed"
     _drain(subscriber, "busy", session=session)
 
     state = bridge.snapshot()
@@ -1914,6 +2088,93 @@ def test_a_turn_that_fails_holds_the_queue_until_resumed(scripted, tmp_path):
 
     bridge.queue_action("resume", session_id=session)
     assert _drain(subscriber, "turn", session=session)["turn"]["answer"] == "the second"
+
+
+def test_a_turn_that_ends_failed_without_raising_holds_the_queue(scripted, tmp_path):
+    """DR-042, #12: a turn marked failed on its card (here: the round cap) holds the
+    queue just as one that raised does; only a turn that succeeded lets it run on."""
+    import dataclasses
+
+    from logic.tuning import TierBounds, Tuning
+
+    (tmp_path / "m.txt").write_text("body", encoding="utf-8")
+    hold = threading.Event()
+    model = _Gated(
+        [calls(tool_call("read_file", path="m.txt"), content="still looking")] * 3
+        + [answer("the second")],
+        gate=hold,
+    )
+    scripted["model"] = model
+    config = dataclasses.replace(
+        _config(tmp_path), tuning=Tuning(spark=TierBounds(max_tool_rounds=1))
+    )
+    bridge = SessionBridge(config, default_tier="spark")
+    subscriber = bridge.subscribe()
+
+    session = bridge.submit("first request")["session"]
+    assert model.entered.wait(5.0)
+    bridge.submit("second request", queue=True)
+    hold.set()
+    failed = _drain(subscriber, "turn", session=session)["turn"]
+    assert failed["stop_reason"] == "round_cap"
+    _drain(subscriber, "busy", session=session)
+
+    state = bridge.snapshot()
+    assert state["queue_held"] is True
+    assert [item["prompt"] for item in state["queue"]] == ["second request"]
+    assert not state["running"]
+    assert state["open"][0]["strip"]["lane"][-1][1] == "failed"
+
+    # A request started directly runs, and one queued behind it while the queue
+    # is paused says so: it waits for Resume, not for that run (the page words
+    # its note from "held").
+    hold.clear()
+    model.entered.clear()
+    bridge.submit("a direct request", session_id=session)
+    assert model.entered.wait(5.0)
+    behind = bridge.submit("third request", queue=True, session_id=session)
+    assert behind["queued"] is True and behind["held"] is True
+    hold.set()
+
+
+def test_a_run_that_fails_after_writing_arrives_as_its_turn(scripted, tmp_path):
+    """#9: the failed run is recorded, so the browser gets it as a turn (with what it
+    changed, for Undo), not as a separate "failed" card the history does not have."""
+    from logic.errors import InferenceError
+
+    target = tmp_path / "config.py"
+    target.write_text("VALUE = 1\n")
+    bridge = _bridge(
+        scripted,
+        tmp_path,
+        [
+            calls(
+                tool_call(
+                    "edit_file",
+                    path="config.py",
+                    edits=[{"old_str": "VALUE = 1", "new_str": "VALUE = 2"}],
+                )
+            ),
+            InferenceError("the runtime went away"),
+        ],
+    )
+    subscriber = bridge.subscribe()
+    bridge.submit("set VALUE to 2")
+
+    frames = []
+    while not frames or not (frames[-1]["kind"] == "busy" and not frames[-1]["running"]):
+        frames.append(subscriber.frames.get(timeout=5.0)[1])
+    kinds = [frame["kind"] for frame in frames]
+    assert "failed" not in kinds
+    (turn,) = [frame["turn"] for frame in frames if frame["kind"] == "turn"]
+    assert turn["stop_reason"] == "inference_failed"
+    assert turn["files_changed"] == ["config.py"]
+    state = bridge.snapshot()
+    assert [t["stop_reason"] for t in state["history"]] == ["inference_failed"]
+    assert state["open"][0]["strip"]["lane"][-1][1] == "failed"
+
+    assert bridge.undo()["restored"] == ["config.py"]
+    assert target.read_text() == "VALUE = 1\n"
 
 
 def test_queued_prompts_can_be_reordered_and_removed(scripted, tmp_path):
@@ -2081,7 +2342,7 @@ def test_closing_a_session_keeps_its_queue_and_reopening_holds_it(scripted, tmp_
     bridge.submit("one", queue=True)
     bridge.submit("two", queue=True)
     hold.set()
-    _drain(subscriber, "failed", session=session)
+    _drain(subscriber, "turn", session=session)  # #9: recorded, so a turn
     _drain(subscriber, "busy", session=session)
     held = bridge.snapshot()
     assert held["queue_held"] is True
@@ -2352,6 +2613,136 @@ def test_a_revise_without_saying_what_is_refused(scripted, tmp_path):
         bridge.resolve_plan("any", action="revise", feedback="  ")
     with pytest.raises(BridgeError):
         bridge.resolve_plan("any", action="approve-ish")
+
+
+def test_a_parked_plan_carries_the_files_already_changed():
+    """#37: a re-plan Validate asked for comes after Execute; the card needs the files."""
+    from gui.bridge import _PlanPending
+    from logic.workflows.review import PlanReview
+
+    first = _PlanPending(PlanReview(plan="p", requirements=()))
+    again = _PlanPending(
+        PlanReview(plan="p", requirements=(), pass_number=2, files_changed=("retry.py",))
+    )
+    assert first.payload()["files_changed"] == []
+    assert again.payload()["files_changed"] == ["retry.py"]
+    assert first.payload()["after_execute"] is False
+    ran = _PlanPending(PlanReview(plan="p", requirements=(), after_execute=True))
+    assert ran.payload()["after_execute"] is True
+
+
+# `planNode` from app.js, run in node with stand-ins for what it calls.
+_PLAN_CARD_STAGE = r"""
+const vm = require("node:vm");
+const fs = require("node:fs");
+const [source, review] = JSON.parse(fs.readFileSync(0, "utf8"));
+const cut = (name) => {
+  const start = source.indexOf(`function ${name}(`);
+  return source.slice(start, source.indexOf("\n}\n", start) + 3);
+};
+const body = cut("planWaitNote") + cut("planNode");
+const context = {
+  out: {},
+  document: { createElement: () => ({ innerHTML: "", querySelector: () => ({}) }) },
+};
+vm.createContext(context);
+vm.runInContext(`
+let state = { pending_plan: ${JSON.stringify(review)} };
+const planCards = new Map();
+const escapeHtml = (value) => String(value);
+const planBodyMarkup = (plan) => plan;
+` + body + `
+out.html = planNode().innerHTML;
+out.notes = [0, 1, 2].map((n) => planWaitNote(n));
+out.afterNote = planWaitNote(0, true);
+`, context);
+process.stdout.write(JSON.stringify(context.out));
+"""
+
+
+def _plan_card(review: dict) -> str:
+    import shutil
+    import subprocess
+
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("node is not installed")
+    source = (STATIC_ROOT / "app.js").read_text(encoding="utf-8")
+    result = subprocess.run(
+        [node, "-e", _PLAN_CARD_STAGE],
+        input=json.dumps([source, review]),
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        timeout=30,
+        check=False,
+    )
+    assert result.returncode == 0, result.stderr
+    out = json.loads(result.stdout)
+    _plan_card.notes = out["notes"]
+    _plan_card.after_note = out["afterNote"]
+    return out["html"]
+
+
+def test_the_plan_card_says_nothing_changed_only_when_nothing_has():
+    """DR-045 as amended for #37: a re-plan after Execute names what is on disk."""
+    first = _plan_card({"id": "p1", "plan": "The plan.", "pass_number": 1, "files_changed": []})
+    assert "Nothing has changed yet" in first
+    assert "no files changed" in first
+    assert "Approve and start" in first
+
+    again = _plan_card(
+        {"id": "p2", "plan": "The plan.", "pass_number": 2, "files_changed": ["retry.py", "util.py"]}
+    )
+    assert "Nothing has changed" not in again and "no files changed" not in again
+    assert "2 files were already changed: retry.py, util.py. Stopping keeps them;" in again
+    assert ">2 files changed<" in again
+    assert "Approve and go on" in again
+
+    ran = _plan_card(
+        {"id": "p4", "plan": "The plan.", "pass_number": 2, "files_changed": [], "after_execute": True}
+    )
+    assert "Nothing has changed" not in ran and "no files changed" not in ran
+    assert "Execute has already run, so files may have changed" in ran
+    assert ">after Execute<" in ran and "Approve and go on" in ran
+
+    one = _plan_card({"id": "p3", "plan": "The plan.", "pass_number": 2, "files_changed": ["retry.py"]})
+    assert "1 file was already changed: retry.py. Stopping keeps it; once the run ends, Undo puts back what it can." in one
+    assert "Files a command changed are not listed." in one
+    assert ">1 file changed<" in one
+
+
+def test_the_plan_notification_and_inbox_say_nothing_changed_only_when_nothing_has():
+    """#37: the notification and the inbox item for a waiting re-plan count the files."""
+    _plan_card({"id": "p1", "plan": "", "pass_number": 1, "files_changed": []})
+    none, one, two = _plan_card.notes
+    assert none.startswith("Nothing has been changed yet.")
+    assert one.startswith("1 file was already changed by this run, not counting any a command changed.")
+    assert _plan_card.after_note.startswith("Execute has already run, so files may have changed.")
+    assert two.startswith("2 files were already changed by this run, not counting any a command changed.")
+    script = (STATIC_ROOT / "app.js").read_text(encoding="utf-8")
+    assert "Nothing has been changed yet" not in script.replace(
+        'Nothing has been changed yet. Approve it, ask for changes, or edit it."', ""
+    ), "only planWaitNote says it"
+    assert "body: planWaitNote((frame.review.files_changed || []).length, frame.review.after_execute)" in script
+    assert "planWaitNote(entry.plan_files_changed || 0, entry.plan_after_execute)" in script
+
+
+def test_the_rail_counts_the_files_a_waiting_plan_comes_after(scripted, tmp_path):
+    from gui.bridge import _PlanPending
+    from logic.workflows.review import PlanReview
+
+    bridge = _bridge(scripted, tmp_path, [answer("x")])
+    live = next(iter(bridge._open.values()))
+    assert bridge._live_payload(live)["plan_files_changed"] == 0
+    live.plan_pending = _PlanPending(
+        PlanReview(plan="p", requirements=(), pass_number=2, files_changed=("a.py", "b.py"))
+    )
+    entry = bridge._live_payload(live)
+    assert entry["plan_waiting"] is True and entry["plan_files_changed"] == 2
+    assert entry["plan_after_execute"] is False
+    live.plan_pending = _PlanPending(PlanReview(plan="p", requirements=(), after_execute=True))
+    assert bridge._live_payload(live)["plan_after_execute"] is True
 
 
 # -- the rail's strips: stage, counts, context and a state timeline ---------------
@@ -2705,4 +3096,179 @@ def test_the_terminals_panel_can_start_something_and_go_to_its_session():
         assert needed in page
     for needed in ('action: "ask"', 'action: "start"', 'data-term-action="again"', "data-term-goto", 'rel="noopener noreferrer"'):
         assert needed in script
+
+
+#: A stopped run's recorded changes, one per kind the dashboard's stop message tells apart.
+_HELD = FileChange("retry.py", before=None, after=b"x = 1\n", tool="write_file")
+_EDITED_OUTSIDE = FileChange(
+    "notes.txt", before=b"a\n", after=b"b\n", tool="write_file", edited_outside=True
+)
+_TOO_LARGE = FileChange(
+    "data.json",
+    tool="write_file",
+    restorable=False,
+    reason="it is larger than the 2048 KiB AutoSE keeps for undo",
+)
+_PAST_CAP = FileChange(
+    "late.txt",
+    tool="write_file",
+    restorable=False,
+    reason="it came after the 200 files AutoSE keeps for undo in one turn",
+)
+_STOP_CASES = {
+    "undo can put one back": (_HELD, _TOO_LARGE),
+    "held, but undo never can": (_EDITED_OUTSIDE, _TOO_LARGE),
+    "no copy kept": (_TOO_LARGE, _PAST_CAP),
+    "nothing recorded": (),
+}
+
+
+def test_a_stop_names_controls_the_page_has():
+    """DR-045.c18 (#105): every control a stop's message names is on the page, by that label."""
+    from gui.bridge import dashboard_review_changes
+
+    page = {name: (STATIC_ROOT / name).read_text(encoding="utf-8") for name in ("index.html", "app.js", "diff.js")}
+    # The run card's "See the diff" opens the diff viewer on that run, and is there whenever
+    # the run recorded a change...
+    assert '${changes.length ? `<div class="receipt-actions"><button class="inline-button" type="button" data-open-diff="1" data-turn="${turn.index}">See the diff</button>' in page["app.js"]
+    assert "} else if (target.dataset.openDiff) {\n    openDiff(" in page["app.js"]
+    # ...whose "Undo these changes" is shown only on the run the whole-run undo reverts (#102).
+    assert 'id="diff-undo" type="button">Undo these changes</button>' in page["index.html"]
+    assert "const latest = turn === undoTurn() || turn < 0;" in page["diff.js"]
+    assert 'el("diff-undo").hidden = !latest;' in page["diff.js"]
+    for changes in _STOP_CASES.values():
+        words = dashboard_review_changes(changes)
+        assert "/diff" not in words and "/undo" not in words
+        for label in re.findall(r'"([^"]+)"', words):
+            assert label in ("See the diff", "Undo these changes"), words
+
+
+def test_a_stop_names_undo_only_when_the_stopped_run_is_the_one_it_reverts():
+    """DR-045.c21 (#111 after #102), one case each: "Undo these changes" is named exactly when
+    one of the stopped run's changes is one undo could put back, which makes
+    `Session._turn_to_undo` pick the stopped run, the newest; "See the diff" when AutoSE kept
+    a copy of a change to show; neither when it kept none, and the message says why (c22)."""
+    from gui.bridge import dashboard_review_changes
+
+    undo = dashboard_review_changes(_STOP_CASES["undo can put one back"])
+    assert undo == 'Review them with "See the diff" below; "Undo these changes" there puts back what it can.'
+
+    held = dashboard_review_changes(_STOP_CASES["held, but undo never can"])
+    assert held == 'Review them with "See the diff" below.'
+
+    none = dashboard_review_changes(_STOP_CASES["no copy kept"])
+    assert "See the diff" not in none and "Undo these changes" not in none
+    assert none == (
+        "AutoSE kept no copy of their contents, so they cannot be reviewed or undone here "
+        "(data.json: it is larger than the 2048 KiB AutoSE keeps for undo; "
+        "late.txt: it came after the 200 files AutoSE keeps for undo in one turn)."
+    )
+
+    assert dashboard_review_changes(_STOP_CASES["nothing recorded"]) == ""
+
+
+def test_a_stopped_run_undo_passes_over_does_not_name_the_undo_button(scripted, tmp_path, monkeypatch):
+    """DR-045.c21/c22 (#111 after #102), end to end: run 1 edits a small file; run 2 writes one
+    too large to keep and is stopped. Undo would go back to run 1, so the diff viewer does not
+    show "Undo these changes" on run 2, and run 2's message names neither control."""
+    import logic.session as session_module
+    from logic.common.changes import ChangeJournal
+
+    class SmallJournal(ChangeJournal):
+        def __init__(self, workspace, **kwargs):
+            kwargs.setdefault("max_snapshot_bytes", 1024)
+            super().__init__(workspace, **kwargs)
+
+    monkeypatch.setattr(session_module, "ChangeJournal", SmallJournal)
+    (tmp_path / "config.py").write_text("VALUE = 1\n")
+    plan = "The plan.\n\n## REQUIREMENTS STATUS\n- R1 [Not Started] — add data"
+    bridge = _bridge(
+        scripted,
+        tmp_path,
+        [
+            calls(
+                tool_call(
+                    "edit_file",
+                    path="config.py",
+                    edits=[{"old_str": "VALUE = 1", "new_str": "VALUE = 2"}],
+                )
+            ),
+            answer("changed the value"),
+            answer(plan),
+            calls(tool_call("write_file", path="data.json", content="0" * 2000)),
+            calls(tool_call("run_command", call_id="call_1", command="echo hi")),
+            answer("unused"),
+        ],
+    )
+    subscriber = bridge.subscribe()
+    bridge.submit("set VALUE to 2")
+    _drain(subscriber, "turn")
+    bridge.submit("add data", tier="craft")
+    _drain(subscriber, "approval")
+    bridge.interrupt()
+    turn = _drain(subscriber, "turn")["turn"]
+    assert turn["stop_reason"] == "cancelled"
+    assert "data.json" in turn["answer"]
+    assert "See the diff" not in turn["answer"] and "Undo these changes" not in turn["answer"]
+    assert "AutoSE kept no copy of their contents" in turn["answer"], turn["answer"]
+    assert "larger than the 1 KiB AutoSE keeps for undo" in turn["answer"], turn["answer"]
+    assert bridge.snapshot()["undo_turn"] == 0
+
+
+def test_a_stopped_run_whose_change_undo_never_can_put_back_names_only_the_diff(scripted, tmp_path):
+    """DR-045.c21 (#111 after #102), end to end: a craft run writes notes.txt; while it waits on
+    approval for a command, notes.txt is changed on disk; the run writes it again and is
+    stopped. AutoSE kept both halves, so "See the diff" shows it, but undo never can put it back.
+    No run holds a change undo could, so #102's fallback makes this run `undo_turn`, and the
+    viewer shows "Undo these changes" on it; it would put nothing back, so it is not named."""
+    plan = "The plan.\n\n## REQUIREMENTS STATUS\n- R1 [Not Started] — write notes"
+    bridge = _bridge(
+        scripted,
+        tmp_path,
+        [
+            answer(plan),
+            calls(tool_call("write_file", path="notes.txt", content="one\n")),
+            calls(tool_call("run_command", call_id="call_1", command="echo hi")),
+            calls(tool_call("write_file", call_id="call_2", path="notes.txt", content="two\n")),
+            calls(tool_call("run_command", call_id="call_3", command="echo again")),
+            answer("unused"),
+        ],
+        default_tier="craft",
+    )
+    subscriber = bridge.subscribe()
+    bridge.submit("write notes", tier="craft")
+    first = _drain(subscriber, "approval")["request"]
+    (tmp_path / "notes.txt").write_text("changed outside\n")
+    bridge.resolve_approval(first["id"], approved=True)
+    _drain(subscriber, "approval")
+    bridge.interrupt()
+    turn = _drain(subscriber, "turn")["turn"]
+    assert turn["stop_reason"] == "cancelled"
+    assert [change["path"] for change in turn["changes"]] == ["notes.txt"]
+    assert turn["answer"].endswith('notes.txt. Review them with "See the diff" below.'), turn["answer"]
+    assert bridge.snapshot()["undo_turn"] == 0
+
+
+def test_a_stop_names_no_control_that_shows_only_an_icon_on_a_narrow_screen():
+    """DR-045.c19 (#111 review): at 760px or narrower the session bar hides `.sb-label`, so its
+    Changes button shows only an icon. The stop's message must not send the person to "the
+    Changes button" there, and the controls it does name keep their words at that width."""
+    import re
+
+    from gui.bridge import dashboard_review_changes
+
+    css = (STATIC_ROOT / "app.css").read_text(encoding="utf-8")
+    narrow = re.search(r"@media \(max-width: 760px\) \{\s*\.sb-label,\s*\.sb-no \{\s*display: none;", css)
+    assert narrow, "the Changes button's label is hidden on a narrow screen"
+    # Case-sensitive: "Undo these changes" is fine; "Changes", in any wording, is the button.
+    for changes in _STOP_CASES.values():
+        assert "Changes" not in dashboard_review_changes(changes)
+    # No rule that hides things names the run card's button, the diff's undo button or what
+    # holds them, in any selector, at any width.
+    css = re.sub(r"/\*.*?\*/", "", css, flags=re.S)
+    hidden = re.findall(r"([^{}]+)\{[^{}]*(?:display:\s*none|visibility:\s*hidden)", css)
+    for selector in hidden:
+        for named in ("inline-button", "diff-undo", "primary-button", "receipt-actions",
+                      "receipt", "overlay-actions"):
+            assert not re.search(rf"[.#]{named}(?![\w-])", selector), (named, selector)
 

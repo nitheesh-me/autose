@@ -1,0 +1,260 @@
+dr = "DR-085"
+title = "Long Commands, and Small-Model Slips Found on the Hackathon Tasks"
+file = "docs/DecisionRecords/DR-085-long-commands-and-small-model-slips-on-hackathon-tasks.md"
+status = "accepted"
+
+[[claim]]
+id = "DR-085.c1"
+quote = "When it is still running and has printed nothing since the model last looked, `process_output` waits up to 120 seconds for a new line or for the end."
+kind = "bound"
+scope = "model"
+reason = ""
+python = ["logic.common.tools.background.process_output", "logic.common.tools.background._wait_for_news", "logic.common.tools.background._wait_seconds"]
+
+[[claim]]
+id = "DR-085.c2"
+quote = "A process remembers how many lines the model has been shown."
+kind = "ux"
+scope = "model"
+reason = ""
+python = ["logic.common.tools.background.process_output"]
+
+[[claim]]
+id = "DR-085.c3"
+quote = '''A quiet process is reported as still working, with "call process_output again to keep waiting; stopping it throws its work away".'''
+kind = "ux"
+scope = "model"
+reason = ""
+python = ["logic.common.tools.background.process_output"]
+
+[[claim]]
+id = "DR-085.c4"
+quote = "`process_output` with the same id is exempt from the identical-call refusal."
+kind = "liveness"
+scope = "model"
+reason = ""
+python = ["logic.common.agent.BaseAgent._iterate"]
+
+[[claim]]
+id = "DR-085.c5"
+quote = "A look at a process that is still running counts as progress for the no-progress guard, up to 15 looks in one stage (about half an hour); after that the guard judges it like any other call and ends it six looks later."
+kind = "bound"
+scope = "model"
+reason = ""
+python = ["logic.common.agent.BaseAgent._iterate"]
+
+[[claim]]
+id = "DR-085.c6"
+quote = '''"Timed out after 120 seconds" now adds: run it again with `background=true` and wait with `process_output`.'''
+kind = "ux"
+scope = "model"
+reason = ""
+python = ["logic.common.tools.shell.run_command"]
+
+[[claim]]
+id = "DR-085.c7"
+quote = "The tool descriptions say to run anything slow that way."
+kind = "ux"
+scope = "model"
+reason = ""
+python = []
+
+[[claim]]
+id = "DR-085.c8"
+quote = "up to 10 minutes: `timeout 300 python run.py` runs for 300 seconds, not 120."
+kind = "bound"
+scope = "model"
+reason = ""
+python = ["logic.common.tools.shell.run_command", "logic.common.tools.shell.own_timeout"]
+
+[[claim]]
+id = "DR-085.c9"
+quote = "If the one rewrite fails, the requirements are recorded as `In Progress` (which claims nothing) and the stage ends, instead of running Execute again on files it already changed."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.workflows.staged.StagedWorkflow._keep_ledger"]
+
+[[claim]]
+id = "DR-085.c10"
+quote = "This applies only when the run has changed a file through the write tools; an Execute that changed nothing and lost its ledger is run again, as before."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.workflows.staged.StagedWorkflow._keep_ledger", "logic.common.changes.track_changes", "logic.common.changes._file_digest"]
+
+[[claim]]
+id = "DR-085.c11"
+quote = "Plan is still retried; a plan is cheap to redo."
+kind = "liveness"
+scope = "model"
+reason = ""
+python = ["logic.workflows.staged.StagedWorkflow._keep_ledger"]
+
+[[claim]]
+id = "DR-085.c12"
+quote = "in its own result (`Warning: agent.py no longer parses as Python (SyntaxError at line N: ...)`). The write still happens."
+kind = "ux"
+scope = "model"
+reason = ""
+python = ["logic.common.tools.syntax.python_problem", "logic.common.tools.filesystem.write_file"]
+
+[[claim]]
+id = "DR-085.c13"
+quote = "Appends are not checked, since a file written in parts is incomplete until the last one."
+kind = "ux"
+scope = "model"
+reason = ""
+python = ["logic.common.tools.filesystem.write_file"]
+
+[[claim]]
+id = "DR-085.c14"
+quote = "before it is checked, ignoring a stray closing `]` or `}` after a complete array."
+kind = "ux"
+scope = "model"
+reason = ""
+python = ["logic.common.tools.editing._decoded"]
+
+[[claim]]
+id = "DR-085.c15"
+quote = "**JSON text in `edits` that does not parse says where it breaks:**"
+kind = "ux"
+scope = "model"
+reason = ""
+python = ["logic.common.tools.editing._undecodable"]
+
+[[claim]]
+id = "DR-085.c16"
+quote = "the only status Plan may use. Execute lines still need theirs."
+kind = "ux"
+scope = "model"
+reason = ""
+python = ["logic.requirements.parse_requirements"]
+
+[[claim]]
+id = "DR-085.c17"
+quote = '''When the prompt says "do not change any files" (or "don't modify the code", "no changes"), Execute's no-change nudge is off for that run.'''
+kind = "ux"
+scope = "model"
+reason = ""
+python = ["logic.workflows.staged.asks_for_no_changes"]
+
+[[claim]]
+id = "DR-085.c18"
+quote = '''A narrower request ("don't edit anything in harness/") keeps the nudge.'''
+kind = "ux"
+scope = "model"
+reason = ""
+python = ["logic.workflows.staged.asks_for_no_changes"]
+
+[[claim]]
+id = "DR-085.c19"
+quote = "**A request that says not to change files is not pushed to change them.**"
+kind = "ux"
+scope = "model"
+reason = ""
+python = ["logic.workflows.staged.asks_for_no_changes"]
+
+[[claim]]
+id = "DR-085.c20"
+quote = "When `read_file` or `run_command` output holds a left-to-right mark, a zero-width character or a look-alike space, one note says which, how many, where the first one is"
+kind = "ux"
+scope = "model"
+reason = ""
+python = ["logic.common.tools.invisible.invisible_note", "logic.common.tools.invisible._is_invisible"]
+
+[[claim]]
+id = "DR-085.c21"
+quote = '''`run_command("stop_process p1")` fails with exit 127 as before, and adds: "stop_process is one of your tools, not a shell command: call the stop_process tool itself."'''
+kind = "ux"
+scope = "model"
+reason = ""
+python = ["logic.common.tools.shell._tool_typed_as_command"]
+
+[[claim]]
+id = "DR-085.c22"
+quote = "runs at the workspace root, and the result says so."
+kind = "ux"
+scope = "model"
+reason = ""
+python = ["logic.common.tools.shell.run_command", "logic.common.tools.shell._misremembered_root"]
+
+[[claim]]
+id = "DR-085.c23"
+quote = "Any other path outside is still refused."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.tools.shell._misremembered_root"]
+
+[[claim]]
+id = "DR-085.c24"
+quote = "Python that writes from inside a script is not caught; writing that script to a file first is."
+kind = "architecture"
+scope = "model"
+reason = ""
+python = ["logic.common.tools.shell.changes_files"]
+
+[[claim]]
+id = "DR-085.c25"
+quote = "It was removed: a hint the model takes as an order must be right every time, and this one cannot tell a deliberate rename from a slip."
+kind = "ux"
+scope = "model"
+reason = ""
+python = []
+
+[[claim]]
+id = "DR-085.c26"
+quote = "The prompt now says the reply is the note and it is not a file, and the refusal in Design says the same."
+kind = "ux"
+scope = "model"
+reason = ""
+python = ["logic.workflows.stages._reading_shell"]
+
+[[claim]]
+id = "DR-085.c27"
+quote = "`/dev/null`, `/dev/stdin`, `/dev/stdout`, `/dev/stderr`, `/dev/zero`, `/dev/random` and `/dev/urandom` are now allowed"
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.tools.shell._refuse_word"]
+
+[[claim]]
+id = "DR-085.c28"
+quote = '''`read_file`, `edit_file`, `list_files`, `search_files` and `find_files` add "Did you mean harness/llm.py?" when a leading part of the path is a module (`harness/llm/chat.py`), or when a file or folder of the same name exists elsewhere in the workspace (`fab/agent.py` → `agent.py`), up to three.'''
+kind = "ux"
+scope = "model"
+reason = ""
+python = ["logic.common.tools.filesystem.not_found"]
+
+[[claim]]
+id = "DR-085.c29"
+quote = "`run_command` in those stages now refuses output redirected to a file, `sed -i`/`perl -i`, `cp`, `mv`, `rm`, `mkdir`, `touch`, `tee`, `patch` and git subcommands that change files, saying to put the change in the plan."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.tools.shell.changes_files", "logic.workflows.stages._reading_shell"]
+
+[[claim]]
+id = "DR-085.c30"
+quote = "every other path outside is refused as before."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.tools.shell.refuse_escaping_command"]
+
+[[claim]]
+id = "DR-085.c31"
+quote = "On the general suite (11 tasks, 3 runs each, qwen3.5-4b on one A4000) the old code passed 28 of 33"
+kind = "ux"
+scope = "out-of-scope"
+reason = "Measured results of an evaluation run; not a property of the code."
+python = []
+
+[[claim]]
+id = "DR-085.c32"
+quote = "(60 seconds was tried first: the 4B gave up after two quiet looks on a `run.py` question that needed three minutes.)"
+kind = "ux"
+scope = "out-of-scope"
+reason = "History of a measurement; not a property of the code."
+python = []

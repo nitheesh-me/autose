@@ -1,0 +1,140 @@
+dr = "DR-024"
+title = "File Changes Are Journalled, Reviewable, and Revertible — Not Gated by Default"
+file = "docs/DecisionRecords/DR-024-journalled-reviewable-revertible-file-changes.md"
+status = "accepted"
+
+[[claim]]
+id = "DR-024.c1"
+quote = 'It snapshots the target file before the call and after it, and keeps the pair as a `FileChange` holding `before`/`after` as **bytes**, so a file that is not valid UTF-8 is still restorable exactly.'
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.changes.ChangeJournal.observe", "logic.common.changes.ChangeJournal.record", "logic.common.changes.FileChange"]
+
+[[claim]]
+id = "DR-024.c2"
+quote = 'A refused write returns an `Error:` string, which is how a refusal is distinguished from a change.'
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.changes.ChangeJournal.observe"]
+
+[[claim]]
+id = "DR-024.c3"
+quote = '`track_changes` wraps `write_file` and `edit_file` only, so a file a shell command creates or rewrites never becomes a `FileChange`.'
+kind = "architecture"
+scope = "model"
+reason = ""
+python = ["logic.common.changes.track_changes"]
+
+[[claim]]
+id = "DR-024.c4"
+quote = 'Five edits to one file coalesce into one change whose `before` is what the file said when the turn started and whose `after` is its current content.'
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.changes.ChangeJournal.record"]
+
+[[claim]]
+id = "DR-024.c5"
+quote = 'A file edited back to exactly where it started leaves no change at all.'
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.changes.ChangeJournal.record", "logic.common.changes.ChangeJournal.changes"]
+
+[[claim]]
+id = "DR-024.c6"
+quote = "`revert()` compares each file's current content against what the journal last wrote."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.changes.ChangeJournal.revert", "logic.common.changes.ChangeJournal._revert_one"]
+
+[[claim]]
+id = "DR-024.c7"
+quote = 'If they differ, the file has been touched by someone else — the user, a formatter, a later turn — and it is **skipped and reported**, never overwritten.'
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.changes.ChangeJournal._revert_one", "logic.common.changes.RevertReport", "logic.common.changes.ChangeJournal.record"]
+
+[[claim]]
+id = "DR-024.c8"
+quote = 'A partial revert keeps what it could not restore, so a second attempt retries only those.'
+kind = "liveness"
+scope = "model"
+reason = ""
+python = ["logic.common.changes.ChangeJournal.revert", "logic.common.changes.RevertReport.complete"]
+
+[[claim]]
+id = "DR-024.c9"
+quote = 'the object that can revert it is *reconstructible from the record* (`ChangeJournal.from_changes`) rather than having to be kept alive'
+kind = "architecture"
+scope = "model"
+reason = ""
+python = ["logic.common.changes.ChangeJournal.from_changes", "logic.session.Session.undo_last_change"]
+
+[[claim]]
+id = "DR-024.c10"
+quote = 'a workspace that sets `approval.require_edit_approval: true` gets `write_file`/`edit_file` added to its gate without that stricter posture leaking into another session in the same process.'
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.approval.ApprovalPolicy.including_edits", "logic.common.approval.ApprovalPolicy.gates_edits", "logic.session.Session.approval_policy"]
+
+[[claim]]
+id = "DR-024.c11"
+quote = 'Undo is not a general history: it reverts the most recent turn that wrote, not an arbitrary point.'
+kind = "architecture"
+scope = "model"
+reason = ""
+python = ["logic.session.Session.undo_last_change", "logic.session.Session._turn_to_undo"]
+
+[[claim]]
+id = "DR-024.c12"
+quote = 'Snapshots are capped (2 MiB per file, 500 files per turn). A file past the cap is still *reported* as changed and explicitly marked not restorable, rather than being silently held or silently dropped'
+kind = "bound"
+scope = "model"
+reason = ""
+python = ["logic.common.changes.ChangeJournal._too_large_reason", "logic.common.changes.ChangeJournal._snapshot", "logic.common.changes.ChangeJournal.record", "logic.common.changes.ChangeJournal._past_file_cap_reason"]
+
+[[claim]]
+id = "DR-024.c13"
+quote = 'If a file tool finds a file no longer holding what the journal last recorded for it, something else changed it in between, and undo skips that file and says why, since putting back what it said when the turn started would also discard that change.'
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.changes.ChangeJournal.record", "logic.common.changes.ChangeJournal._revert_one"]
+
+[[claim]]
+id = "DR-024.c14"
+quote = "A run that ends in an exception, such as a model call that keeps failing after it has written files, is recorded as a turn too, with the changes its journal holds and a stop reason that is never a success: `inference_failed` for a model call, `error` for anything else."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.session.Session._run", "logic.session.failure_stop_reason"]
+
+[[claim]]
+id = "DR-024.c15"
+quote = "`/undo` reverts the most recent turn that still holds a change it could put back, and passes over the newer turns that hold only changes it never can, naming their files and why. A change also never can be put back when a newer turn holds such a change to the same file. A file a passed-over turn also changed is left alone, with a reason naming that turn, since putting it back would throw that turn's change away."
+kind = "liveness"
+scope = "model"
+reason = ""
+python = ["logic.session.Session.undo_last_change", "logic.session.Session._turn_to_undo", "logic.session.Session._passed_over", "logic.session.Session._blocker", "logic.common.changes.never_restorable"]
+
+[[claim]]
+id = "DR-024.c16"
+quote = "When no turn holds a change undo could put back, `/undo` reverts the most recent turn that still holds any change, as before, and says why each file stays. It still never passes over a turn it could undo, so it is not a general history."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.session.Session.undo_last_change", "logic.session.Session._turn_to_undo", "logic.common.changes.never_restorable"]
+
+[[claim]]
+id = "DR-024.c17"
+quote = "A second ctrl-c can also land after the run is recorded, most often in the history summary that recording it asks for (DR-004). The turn is then kept, with its changes, and saved, and the TUI says that `/undo` can revert it rather than that the turn was not recorded."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.session.Session._record", "tui.app.abort_note", "tui.app.App._turn"]

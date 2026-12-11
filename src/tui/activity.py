@@ -25,6 +25,7 @@ from __future__ import annotations
 
 import time
 
+from rich.cells import cell_len
 from rich.console import Console
 from rich.live import Live
 from rich.spinner import Spinner
@@ -58,6 +59,48 @@ _COLLAPSED_LINES = 3
 
 #: Lines shown once the user has asked for more (ctrl-o, or ``/thinking``).
 _EXPANDED_LINES = 16
+
+#: Retries the loop allows a reply it cannot use (`_MAX_MALFORMED_TOOL_CALLS`,
+#: DR-039); the event carries the attempt, not the bound.
+_MALFORMED_RETRIES = 3
+
+def _clip_at_word(text: str, width: int) -> str:
+    """*text* cut to *width* terminal cells at a word boundary, with "…" if cut.
+
+    Counted in cells, not characters, so wide characters (two cells each) are
+    cut here at a word too, not again by the row. Only a word longer than half
+    the row (a runtime's raw JSON) is cut inside, instead of leaving an almost
+    empty row.
+    """
+    if cell_len(text) <= width:
+        return text
+    room = max(1, width - 1)
+    cut = ""
+    for char in text:
+        if cell_len(cut + char) > room:
+            break
+        cut += char
+    if text[len(cut)] != " ":
+        # The cut is inside a word: back off to its start unless the word
+        # itself is longer than half the row.
+        start = cut.rfind(" ") + 1
+        stop = text.find(" ", start)
+        word = text[start:] if stop < 0 else text[start:stop]
+        if start > 0 and cell_len(word) <= width // 2:
+            cut = cut[: start - 1]
+    return cut.rstrip(" ,;:") + "…"
+
+
+#: The widest the reason row gets, below the loop's 240-character cap on
+#: the message, so a message it cut is always cut again here, at a word.
+_REASON_ROW_MAX = 200
+
+#: What an ``agent_nudged`` line starts with, by the nudge's ``cause`` (#79).
+#: "asked to make the changes" says it all; after context thrashing the
+#: notice just above says why (it is not a stall); an unknown cause gets no
+#: words put in its mouth.
+_NUDGE_CAUSES = {"quiet": "model went quiet — ", "stalled": "stalled — "}
+
 
 #: How much type-ahead is carried into the next prompt. A bound, not a limit
 #: anyone will meet: past this the user is not typing a request into the dark.
@@ -109,12 +152,27 @@ class ActivityIndicator:
         self._spinner = Spinner("dots", style=THEME.accent)
         self._turn_started = 0.0
         self._state = "thinking"
+        #: The running stage's label ("Implementing"), kept apart from the
+        #: status word, which a tool or a thought changes: a stage's own text
+        #: is labelled with it, and the status goes back to it (#117).
+        self._stage_label = ""
         self._detail = ""
         self._thought = ""
         self._thought_label = "thinking"
         self._thought_started = 0.0
         self._segments: list[tuple[str, str]] = []
         self._answering = False
+        #: Lines held until a streamed answer's line is ended (`flush_notes`).
+        self._held: list[Text] = []
+        #: Whether this round has streamed answer text yet, and whether the
+        #: last of it left a line unfinished. A reply thrown away part-way
+        #: (DR-039) needs both: to say "the text above", and to say it on a
+        #: line of its own.
+        self._round_text = False
+        self._line_open = False
+        #: Whether the last answer text on screen was marked as discarded,
+        #: with nothing streamed since (see `ends_on_discarded`).
+        self._discarded_last = False
         # A live-updating spinner is meaningful in a terminal and pure noise in
         # a pipe or a CI log, where every redraw becomes another line. The test
         # is the actual tty, not `console.is_terminal`: FORCE_COLOR makes Rich
@@ -135,10 +193,15 @@ class ActivityIndicator:
         """Begin a turn: reset the clock and show the indicator."""
         self._turn_started = time.monotonic()
         self._answering = False
+        self._held = []
+        self._round_text = False
+        self._line_open = False
+        self._discarded_last = False
         self._thought = ""
         self._detail = ""
         self._segments = []
         self._stages = ()
+        self._stage_label = ""
         self.staged = False
         self._show(label)
 
@@ -156,6 +219,34 @@ class ActivityIndicator:
             self._answering = True
             self._flush_thought()
             self.stop()
+
+    def streamed(self, text: str) -> None:
+        """Called before each piece of answer text is printed.
+
+        Ends the wait the first time, as `begin_answer` does, and again after
+        a discarded reply brought the indicator back for the retry.
+        """
+        self.begin_answer()
+        if text:
+            # Blank lines before a tool call are not text anyone could read
+            # as an answer, so they do not make it "the text above".
+            self._round_text = self._round_text or bool(text.strip())
+            if text.strip():
+                self._discarded_last = False
+            # Open even when the row holds only indentation: the notice
+            # must start at column 0, and a row of spaces reads as blank.
+            self._line_open = not text.endswith("\n")
+
+    @property
+    def ends_on_discarded(self) -> bool:
+        """Whether streamed answer text was discarded (DR-039) and no answer
+        text followed it.
+
+        Then the last text above the end of the turn is text a line marked as
+        discarded, not the answer the turn kept. A discarded reply that had
+        streamed no answer text does not count: it left nothing on screen.
+        """
+        return self._discarded_last
 
     def finish_turn(self) -> None:
         """End of turn: keep any thought that never got flushed."""
@@ -245,7 +336,8 @@ class ActivityIndicator:
                 position=position,
             )
         )
-        self._state = event.message or stage
+        self._stage_label = event.message or stage
+        self._state = self._stage_label
         self._detail = ""
         self._refresh()
 
@@ -253,13 +345,17 @@ class ActivityIndicator:
         # A stage's own prose, so a long stage shows progress without the
         # transcript filling with a draft that is about to be replaced by its
         # parsed artifact.
-        self._append_thought(event.message, label=f"{self._state} — draft")
+        # Labelled with the stage, not the status word: after a tool that
+        # says "thinking", and this is answer text, not thinking (#117).
+        label = self._stage_label or self._state
+        self._append_thought(event.message, label=f"{label} — draft")
 
     def _on_stage_finished(self, event: Event) -> None:
         self._flush_thought()
         requirements = event.data.get("requirements") or []
         if requirements:
             self._print_above(requirements_table(requirements))
+        self._stage_label = ""
         self._state = "thinking"
         self._refresh()
 
@@ -291,6 +387,9 @@ class ActivityIndicator:
         # keep whatever it was thinking rather than letting the prompt eat it.
         self._flush_thought()
         self.stop()
+        # The gate may print nothing (--yes, or a standing allowance), so end
+        # a row streamed text left open here; the tool line comes next (#116).
+        self.close_row()
 
     def _on_approval_resolved(self, event: Event) -> None:
         if not event.data.get("approved"):
@@ -315,7 +414,7 @@ class ActivityIndicator:
             detail += " (truncated)"
         line.append(detail, style=THEME.muted)
         self._print_above(line)
-        self._state = "thinking"
+        self._state = self._stage_label or "thinking"
         self._detail = ""
         self._refresh()
 
@@ -331,6 +430,54 @@ class ActivityIndicator:
             style=THEME.muted,
         )
         self._print_above(line)
+
+    def _on_round_usage(self, event: Event) -> None:
+        # A round came back whole: the text it streamed is the loop's to act
+        # on, so a later discarded round must not call it "the text above".
+        self._round_text = False
+
+    def _on_tool_call_malformed(self, event: Event) -> None:
+        # DR-039 (amended, #110): the reply was thrown away and the model is
+        # asked again. Text it had already streamed cannot be taken back, so
+        # say under it that it was discarded; otherwise the retried answer
+        # reads as the rest of the same reply.
+        self._flush_thought()
+        attempt = f"({event.data.get('attempt', 1)}/{_MALFORMED_RETRIES})"
+        said = (
+            f"the text above was discarded, asking the model again {attempt}"
+            if self._round_text
+            else f"the model's reply was discarded, asking it again {attempt}"
+        )
+        self._print_above(Text(f"  {THEME.warn_glyph} {said}", style=THEME.warning))
+        # Why, on one row of its own. The words meant for the person when the
+        # loop has them; the message is what the model is told, and for a
+        # reply stopped for repeating itself that is advice for the model.
+        # Otherwise it is the runtime's own error, which can be long and is
+        # detail, not news: cut at a word to fit the row.
+        why = " ".join(str(event.data.get("reason") or "").split())
+        if not why:
+            why = " ".join(event.message.split())
+        if why:
+            # At most 200 cells: the loop caps the message at 240 characters
+            # (`BaseAgent._iterate`), and a cap that fell inside a word must
+            # not reach the screen as it is on a very wide terminal.
+            width = max(8, min(self._console.width - 1, _REASON_ROW_MAX))
+            line = Text(f"    {_clip_at_word(why, width - 4)}", style=THEME.muted)
+            self._print_above(line)
+        # Until answer text follows, what is directly above is text the line
+        # marked as discarded (the stop panel must not call it the answer).
+        # A reply that streamed no answer text left nothing to mark, so the
+        # kept text is still the last text above.
+        self._discarded_last = self._discarded_last or self._round_text
+        self._round_text = False
+        self._line_open = False
+        if self._answering:
+            # The answer had begun, so the indicator was gone; the retry is a
+            # new wait, so bring it back until the retry's first text. Left
+            # alone otherwise: in a staged run it still names the stage.
+            self._answering = False
+            self._detail = ""
+            self._show("asking again")
 
     def _on_agent_cancelled(self, event: Event) -> None:
         # DR-030: the stop the user asked for actually landed. Worth a line of
@@ -371,6 +518,21 @@ class ActivityIndicator:
     def _on_agent_context_thrashing(self, event: Event) -> None:
         self._print_above(Text(f"  {THEME.warn_glyph} {event.message}", style=THEME.warning))
 
+    def _on_history_dropped(self, event: Event) -> None:
+        # DR-004 (#27): the session forgot an exchange because its summary
+        # failed; the next answer may not remember it, so say so. It comes as
+        # the turn is recorded, before the app has finished showing the answer
+        # (a streamed answer's line is still open; a staged run's answer, or
+        # one shown again after a discarded reply, is not printed yet), so it
+        # waits for `flush_notes` and lands under the answer in every tier.
+        self._held.append(Text(f"  {THEME.warn_glyph} {event.message}", style=THEME.warning))
+
+    def flush_notes(self) -> None:
+        """Print what waited for the answer to be shown (see `_on_history_dropped`)."""
+        held, self._held = self._held, []
+        for line in held:
+            self._print_above(line)
+
     def _on_context_window_changed(self, event: Event) -> None:
         # DR-059: a window matched to the loaded model changes without anyone
         # asking, so say so once; a window the user picked needs no echo.
@@ -384,16 +546,19 @@ class ActivityIndicator:
         )
 
     def _on_agent_nudged(self, event: Event) -> None:
-        # DR-019: the model went quiet rather than answering; without this,
-        # the nudge (and its bounded retry) is invisible and looks like a hang.
-        self._print_above(
-            Text(
-                f"  {THEME.warn_glyph} model went quiet — {event.message} "
-                f"(attempt {event.data.get('attempt')})",
-                style=THEME.warning,
-            )
+        # DR-019: the model was asked again rather than the stage restarted;
+        # without this, the nudge (and its bounded retry) is invisible and
+        # looks like a hang. Only a silent turn "went quiet" (#79): the answer
+        # asked for without tools follows a stall or context thrashing, and an
+        # Execute that changed nothing did answer. The forced answer has no
+        # attempt.
+        cause = _NUDGE_CAUSES.get(str(event.data.get("cause", "")), "")
+        attempt = event.data.get("attempt")
+        said = f"{cause}{event.message}" + (
+            f" (attempt {attempt})" if attempt is not None else ""
         )
-        self._state = "thinking"
+        self._print_above(Text(f"  {THEME.warn_glyph} {said}", style=THEME.warning))
+        self._state = self._stage_label or "thinking"
         self._refresh()
 
     # -- keys ---------------------------------------------------------------
@@ -446,6 +611,10 @@ class ActivityIndicator:
     def _append_thought(self, text: str, *, label: str = "thinking") -> None:
         if not text:
             return
+        if self._thought and label != self._thought_label:
+            # A stage's own text after its reasoning, or the reverse: keep them
+            # as two segments, each under its own label (DR-016.c8, #117).
+            self._flush_thought()
         if not self._thought:
             self._thought_started = time.monotonic()
             self._thought_label = label
@@ -541,12 +710,30 @@ class ActivityIndicator:
         """
         self._print_above(Text(f"  {message}", style=style or THEME.muted))
 
+    def end_row(self) -> None:
+        """End the streamed answer's last row, as the app's own lines begin.
+
+        A newline, as the app has always printed there (a blank row when the
+        text ended with one), and the indicator knows the row is ended, so a
+        line it prints next does not end it again (#116).
+        """
+        self._console.print()
+        self._line_open = False
+
+    def close_row(self) -> None:
+        """End the row streamed text left open, if it did; print nothing otherwise."""
+        if self._line_open:
+            self.end_row()
+
     def _print_above(self, renderable) -> None:
         """Emit a permanent line without disturbing the live status."""
-        if self._live is not None:
-            self._live.console.print(renderable)
-        else:
-            self._console.print(renderable)
+        console = self._live.console if self._live is not None else self._console
+        if self._line_open:
+            # Streamed text left its row open: end it, or the line is printed
+            # onto it, after the text (#116).
+            console.print()
+        console.print(renderable)
+        self._line_open = False
 
     def _resume(self, label: str) -> None:
         """Restart the indicator after an approval prompt took the terminal."""

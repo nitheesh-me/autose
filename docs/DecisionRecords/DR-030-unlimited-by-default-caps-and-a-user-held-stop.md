@@ -3,7 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-08-31
 - **Decision owners:** AutoSE maintainers
-- **Scope:** `src/logic/limits.py`, `src/logic/common/cancel.py`, `src/logic/tuning.py`, the agent loop, the staged runner, and every Adapter. **Amends DR-009 — the mechanism stands, the defaults invert. Does not supersede it.**
+- **Scope:** `src/logic/limits.py`, `src/logic/common/cancel.py`, `src/logic/tuning.py`, the agent loop, the staged runner, and every Adapter. **Amends DR-009 — the mechanism stands, the defaults invert. Does not supersede it.** **Amended 2026-12-02: session memory's two counts take `0` literally (§1).** **Amended 2026-12-07: a stop asked for during a call that does not look at the token is seen when it returns, and a stopped run is never reported as completed (§4, #5).** **Amended 2026-12-11: a stage that fails for the same reason five times in a row stops, and retries after the first are paced (Negative consequences, #130).**
 
 ## Context
 
@@ -56,7 +56,13 @@ stops at a count or never stops, so a caller writes one `for` either way.
 
 Zero is treated as unlimited for a *duration* (a budget of no seconds is not a
 budget, it is a run that could never start) and clamped up to the minimum for a
-*count* (a stage allowed no attempts cannot answer).
+*count* (a stage allowed no attempts cannot answer). **Amended (2026-12-02):**
+Session memory's two counts, `max_history_exchanges` and `max_summary_chars`,
+are the exception: their minimum is zero, since a session that remembers no
+exchange still works, and only leaving them unset picks the default.
+**Amended (2026-12-07, #10):** The classifier's `max_history_messages` is a third
+such count: `0` sends no history at all, since a classification needs only the
+request, and `-1` sends the whole history.
 
 ### 2. The caps that decide *how long AutoSE works* default to unlimited
 
@@ -99,6 +105,17 @@ of every turn. The agent loop checks it before each round and between tool
 calls; the staged runner checks it between stages and between stage attempts.
 Every check is at a point where no inference is in flight, so stopping costs
 nothing and everything already produced is intact.
+
+**Amended (2026-12-07, #5):** Some model calls block without looking at the
+token: a reply that is not streamed, the one reply the agent loop asks for with
+tools removed after a stall, and a format repair. A stop asked for during one of
+them is seen when it returns. The agent loop does not ask for the reply without
+tools once a stop is asked for, and the staged runner does not start a format
+repair. A reply that did arrive is the stage's output and is kept like any
+finished stage's. The staged runner checks the token before it retries a stage
+whose reply was unusable, and once more before it reports a run as completed;
+`spark` checks it before it reports how its run ended. A run the person stopped
+is never reported as completed, and a stopped stage is not retried.
 
 Stopping unwinds through `logic.errors.RunCancelled` and produces a
 `stop_reason` of `"cancelled"` carrying the partial answer, the artifacts each
@@ -159,6 +176,26 @@ dashboard's request reaches a turn already running on a worker.
   ledger forever — now loops until someone stops it, where before it failed on
   its own. The nudge cap (DR-019) stays bounded at 2 for this reason, but it
   only covers silence, not a persistently wrong format.
+
+  **Amended (2026-12-11, #130):** Left like that, a model that answers at once
+  and never writes the ledger was asked thousands of times a second until
+  someone pressed Stop. With `max_format_retries` unset, a stage whose attempt
+  fails for the same reason five times in a row fails as a typed stage failure
+  (DR-009), and the message names the reason. An attempt fails when its reply
+  is refused or when it ends incomplete, as an empty turn does. An attempt cut
+  off by a configured `max_tool_rounds` is not counted, since it may still be
+  making progress, and the count starts again after it. Two failures have the
+  same reason when the complaint is the same once case is ignored, runs of
+  whitespace count as one space and whitespace at either end is dropped, or
+  when both name the same missing section. A model whose failures change
+  reason from one attempt to the next is not stopped: it still loops until
+  someone stops it. Every retry after the first waits one second first, so a
+  model that answers at once gets about one attempt a second, and a stop
+  during the wait ends the run without waiting it out. The first retry is not
+  delayed, and five attempts still leave room for the fourth attempt at a
+  ledger this decision was made for. A configured `max_format_retries` allows
+  the same number of attempts and gives the same message as before, and the
+  same-reason stop does not apply to it.
 - Every enforcement site now branches on `int | None` instead of `int`. The
   normalising helpers keep that in one shape, but it is more type surface than
   a plain integer cap.

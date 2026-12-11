@@ -324,7 +324,13 @@ function renderTermStart() {
   setHtml(
     el("term-start-help"),
     asked
-      ? `${escapeHtml(asked.queued ? `Queued in ${sheetNo(asked.session)}: it starts when the run there ends.` : `Asked ${sheetNo(asked.session)} to start it.`)} ` +
+      ? `${escapeHtml(
+          !asked.queued
+            ? `Asked ${sheetNo(asked.session)} to start it.`
+            : asked.held
+              ? `Queued in ${sheetNo(asked.session)} behind its paused requests: it starts when you resume them there.`
+              : `Queued in ${sheetNo(asked.session)}: it starts when the run there finishes, unless that run fails or is stopped.`
+        )} ` +
           `<button type="button" class="term-goto" data-term-goto="${escapeHtml(asked.session)}">Follow it in the session →</button>`
       : escapeHtml(mode.help)
   );
@@ -348,7 +354,11 @@ async function submitTermStart(event) {
   if (!payload) return;
   input.value = "";
   if (payload.asked) {
-    terminals.asked = { session: payload.asked.session || session || focusId(), queued: Boolean(payload.asked.queued) };
+    terminals.asked = {
+      session: payload.asked.session || session || focusId(),
+      queued: Boolean(payload.asked.queued),
+      held: Boolean(payload.asked.held),
+    };
   } else {
     terminals.asked = null;
   }

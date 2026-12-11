@@ -13,6 +13,7 @@ The rest of AutoSE still sees OpenAI-shaped messages and normalised results
 
 from __future__ import annotations
 
+import http.client
 import json
 import urllib.error
 import urllib.request
@@ -26,7 +27,13 @@ from ..errors import (
     ProviderContextLengthError,
 )
 from .ollama import native_root
-from .openai_compatible import OpenAICompatibleChatModel
+from .openai_compatible import (
+    _CONTEXT_ERROR_CODES,
+    _TRANSIENT_HTTP_CODES,
+    OpenAICompatibleChatModel,
+    _RepetitionCheck,
+    _stop_if_repeating,
+)
 from .types import CompletionResult, StreamChunk, ToolCall, Usage
 
 __all__ = ["OllamaChatModel", "to_native_messages"]
@@ -110,31 +117,62 @@ class OllamaChatModel(OpenAICompatibleChatModel):
         )
         request = self._build_request(payload)
         accumulator = _NativeAccumulator()
+        streamed = False
         try:
             with urllib.request.urlopen(  # noqa: S310 - configured endpoint
                 request, timeout=self._settings.timeout
             ) as response:
+                self._reached = True
                 for raw_line in response:
                     chunk = _parse_ndjson_line(raw_line)
                     if chunk is None:
                         continue
                     content, reasoning = accumulator.absorb(chunk)
+                    # The same runaway check as the OpenAI-compatible
+                    # stream, so a reply that keeps repeating itself is
+                    # stopped on Ollama too (DR-084, #69).
+                    _stop_if_repeating(accumulator)
                     if content or reasoning:
+                        streamed = True
                         yield StreamChunk(content=content, reasoning=reasoning)
+        # The same handling as the OpenAI-compatible stream (DR-078, DR-079,
+        # DR-082): a rate limit, a gateway error, a dropped connection or an
+        # HTTP protocol error falls back to the retried non-streaming request,
+        # and any other network error ends the run with AutoSE's own error,
+        # not a traceback (#13).
         except urllib.error.HTTPError as exc:
-            self._raise_for_http_error(exc)
-            raise InferenceError(f"inference backend returned HTTP {exc.code}") from exc
-        except (urllib.error.URLError, TimeoutError) as exc:
-            raise InferenceTimeoutError(self._unreachable_message(exc)) from exc
+            if exc.code not in _TRANSIENT_HTTP_CODES:
+                self._raise_for_http_error(exc)
+                raise InferenceError(f"inference backend returned HTTP {exc.code}") from exc
+            yield from self._fall_back_to_complete(
+                messages, streamed, tools, max_output_tokens, reasoning_effort
+            )
+            return
+        except (OSError, http.client.HTTPException) as exc:
+            if not self._is_transient(exc) and not isinstance(
+                exc, http.client.HTTPException
+            ):
+                raise InferenceTimeoutError(self._unreachable_message(exc)) from exc
+            yield from self._fall_back_to_complete(
+                messages, streamed, tools, max_output_tokens, reasoning_effort
+            )
+            return
         yield StreamChunk(result=accumulator.finish())
 
     @staticmethod
     def _raise_for_http_error(exc: urllib.error.HTTPError) -> None:
+        """Translate Ollama's refusal of a tool call or of an over-long request.
+
+        A tool call Ollama could not parse is recognised whatever the status.
+        A context overflow only on a refused request (``_CONTEXT_ERROR_CODES``),
+        as in the OpenAI-compatible client: a rate limit's "rate limit
+        exceeded" holds the hint "exceed", and was read as one (DR-079, #13).
+        """
         try:
             body = exc.read().decode("utf-8", errors="replace")
         except Exception:  # noqa: BLE001 - body is best-effort diagnostics
             body = ""
-        _raise_for_error_text(body)
+        _raise_for_error_text(body, context=exc.code in _CONTEXT_ERROR_CODES)
 
     @staticmethod
     def _normalise(response: dict) -> CompletionResult:
@@ -180,15 +218,21 @@ def to_native_messages(messages: list[dict]) -> list[dict]:
     return native
 
 
-class _NativeAccumulator:
+class _NativeAccumulator(_RepetitionCheck):
     """Reassembles one ``/api/chat`` turn from NDJSON chunks (or one response)."""
 
     def __init__(self) -> None:
+        super().__init__()
         self._content: list[str] = []
         self._reasoning: list[str] = []
         self._calls: list[ToolCall] = []
         self._usage = Usage()
         self._done_reason = ""
+
+    def _written_parts(self) -> list[str]:
+        # Native tool calls arrive whole, their arguments an object; the
+        # check reads them as JSON text (`ToolCall.raw_arguments`).
+        return self._content + [call.raw_arguments for call in self._calls]
 
     def absorb(self, payload: dict) -> tuple[str, str]:
         if payload.get("error"):
@@ -243,11 +287,16 @@ def _parse_ndjson_line(raw_line: bytes) -> dict | None:
     return payload if isinstance(payload, dict) else None
 
 
-def _raise_for_error_text(text: str) -> None:
+def _raise_for_error_text(text: str, *, context: bool = True) -> None:
+    """Raise the typed error *text* describes, if any.
+
+    *context* is whether the text may describe a context overflow: an error
+    inside a stream may, an HTTP error only when its status is a refusal.
+    """
     lowered = text.lower()
     if any(hint in lowered for hint in _TOOL_CALL_ERROR_HINTS):
         raise MalformedToolCallError(text)
-    if any(hint in lowered for hint in _CONTEXT_ERROR_HINTS):
+    if context and any(hint in lowered for hint in _CONTEXT_ERROR_HINTS):
         raise ProviderContextLengthError(text or "context window exceeded")
 
 

@@ -1,0 +1,124 @@
+dr = "DR-084"
+title = "Five Fixes for Small Local Models, Carried Over from the Pro Edition"
+file = "docs/DecisionRecords/DR-084-fixes-for-small-local-models-from-the-pro-edition.md"
+status = "proposed"
+
+[[claim]]
+id = "DR-084.c1"
+quote = "When no file or folder of that name exists and the path with `/` in front lies inside the workspace, that is the path used."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.workspace.Workspace.resolve"]
+
+[[claim]]
+id = "DR-084.c2"
+quote = "A streamed reply that keeps repeating itself is stopped."
+kind = "bound"
+scope = "model"
+reason = ""
+python = ["logic.inference.openai_compatible.OpenAICompatibleChatModel.stream", "logic.inference.ollama_chat.OllamaChatModel.stream", "logic.inference.openai_compatible._RepetitionCheck.repeating", "logic.inference.openai_compatible._stop_if_repeating"]
+
+[[claim]]
+id = "DR-084.c3"
+quote = "Once the latest 1,500 characters of text and tool arguments compress below 12% of their size, the stream raises a malformed-call error"
+kind = "bound"
+scope = "model"
+reason = ""
+python = ["logic.inference.openai_compatible._RepetitionCheck.repeating", "logic.inference.openai_compatible._stop_if_repeating", "logic.inference.openai_compatible.OpenAICompatibleChatModel.stream", "logic.inference.ollama_chat.OllamaChatModel.stream"]
+
+[[claim]]
+id = "DR-084.c4"
+quote = "Digits in error results are replaced before the no-progress digest, as elapsed times already were."
+kind = "liveness"
+scope = "model"
+reason = ""
+python = ["logic.common.agent.BaseAgent._is_new_evidence", "logic.common.agent._is_error_result"]
+
+[[claim]]
+id = "DR-084.c5"
+quote = "An error that differs only in a number is not progress."
+kind = "liveness"
+scope = "model"
+reason = ""
+python = ["logic.common.agent.BaseAgent._is_new_evidence"]
+
+[[claim]]
+id = "DR-084.c6"
+quote = "It now reads shell words (here-document bodies excluded), resolves those that start with `/`, `~` or `..`, or follow `cd`, and refuses only what lands outside the workspace."
+kind = "ux"
+scope = "model"
+reason = ""
+python = ["logic.common.tools.shell.refuse_escaping_command", "logic.common.tools.shell._refuse_word", "logic.common.tools.shell._strip_heredocs"]
+
+[[claim]]
+id = "DR-084.c7"
+quote = "it still refuses paths outside the workspace, but like before, a subshell or an expanded variable reaches the shell unexamined."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.tools.shell.refuse_escaping_command", "logic.common.tools.shell._words", "logic.common.tools.shell._strip_heredocs"]
+
+[[claim]]
+id = "DR-084.c8"
+quote = "Execute can check its work with ordinary commands (`cd`, inline Python, here-documents) without being refused."
+kind = "ux"
+scope = "model"
+reason = ""
+python = ["logic.common.tools.shell.refuse_escaping_command"]
+
+[[claim]]
+id = "DR-084.c9"
+quote = "It is still not a sandbox."
+kind = "safety"
+scope = "out-of-scope"
+reason = "A disclaimer about what the check is, not a property of the code."
+python = []
+
+[[claim]]
+id = "DR-084.c10"
+quote = 'It now uses `stdin=DEVNULL` and `errors="replace"`, as background processes already did.'
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.tools.shell.run_command", "logic.common.processes.BackgroundProcess.launch"]
+
+[[claim]]
+id = "DR-084.c11"
+quote = "In the ablation this cut calls from 747 to 440 at the same correctness."
+kind = "ux"
+scope = "out-of-scope"
+reason = "A measurement on the Pro edition's runs, not a property of the code."
+python = []
+
+[[claim]]
+id = "DR-084.c12"
+quote = "Real runaways compressed to 0.02–0.09; ordinary code and commands to 0.3–0.5."
+kind = "ux"
+scope = "out-of-scope"
+reason = "A measurement on the Pro edition's runs, not a property of the code."
+python = []
+
+[[claim]]
+id = "DR-084.c13"
+quote = "Ollama's own reader now runs the same check."
+kind = "bound"
+scope = "model"
+reason = ""
+python = ["logic.inference.ollama_chat.OllamaChatModel.stream", "logic.inference.ollama_chat._NativeAccumulator._written_parts", "logic.inference.openai_compatible._RepetitionCheck.repeating", "logic.inference.openai_compatible._stop_if_repeating"]
+
+[[claim]]
+id = "DR-084.c14"
+quote = "A tool call Ollama sends whole is counted by its arguments' JSON text."
+kind = "bound"
+scope = "model"
+reason = ""
+python = ["logic.inference.ollama_chat._NativeAccumulator._written_parts", "logic.inference.types.ToolCall.from_payload"]
+
+[[claim]]
+id = "DR-084.c15"
+quote = "Both readers now share one check (`_RepetitionCheck` and `_stop_if_repeating` in `openai_compatible.py`)."
+kind = "bound"
+scope = "model"
+reason = ""
+python = ["logic.inference.openai_compatible._RepetitionCheck", "logic.inference.openai_compatible._stop_if_repeating", "logic.inference.openai_compatible.OpenAICompatibleChatModel.stream", "logic.inference.ollama_chat.OllamaChatModel.stream"]

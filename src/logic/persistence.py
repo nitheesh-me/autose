@@ -385,6 +385,11 @@ class SessionRecord:
         either lying about it or holding a 40 MB blob in a JSON file. A trace
         past the session's trace budget keeps its stage times and says how
         many steps and rounds it no longer holds (DR-055).
+
+        Changes an undo put back (``undone``) are held to the same two caps
+        (#54). They are charged only after every turn's ``changes``, so
+        content kept for the record never costs a change that can still be
+        undone its content.
         """
         budget = max_session_bytes
         trace_budget = max_trace_bytes
@@ -393,23 +398,7 @@ class SessionRecord:
         # the ones a user might actually undo — are the ones that keep their
         # content.
         for turn in reversed(self.turns):
-            trimmed: list[FileChange] = []
-            for change in turn.changes:
-                size = len(change.before or b"") + len(change.after or b"")
-                if not change.restorable or size > max_change_bytes or size > budget:
-                    trimmed.append(
-                        replace(
-                            change,
-                            before=None,
-                            after=None,
-                            restorable=False,
-                            reason=change.reason
-                            or "its contents were too large to store with the session",
-                        )
-                    )
-                    continue
-                budget -= size
-                trimmed.append(change)
+            changes, budget = _bound_changes(turn.changes, max_change_bytes, budget)
             trace = turn.trace
             if trace is not None and trace.has_steps:
                 # The same newest-first rule: the runs a person is most likely
@@ -419,7 +408,11 @@ class SessionRecord:
                     trace = trace.without_detail()
                 else:
                     trace_budget -= size
-            turns.append(replace(turn, changes=tuple(trimmed), trace=trace))
+            turns.append(replace(turn, changes=changes, trace=trace))
+        # Then what was undone, newest first, from what the changes left.
+        for index, turn in enumerate(turns):
+            undone, budget = _bound_changes(turn.undone, max_change_bytes, budget)
+            turns[index] = replace(turn, undone=undone)
         return replace(self, turns=tuple(reversed(turns)))
 
 
@@ -561,9 +554,25 @@ class FileSessionStore:
         return self._root / f"{_safe_id(session_id)}.json"
 
     def _read(self, path: Path) -> SessionRecord | None:
+        """One stored session, or ``None`` with a note saying why it was skipped.
+
+        DR-026: a corrupt or unreadable session costs that session and nothing
+        else. So nothing a file holds may raise out of here (#11): not text that
+        is not UTF-8 (``UnicodeDecodeError`` is a ``ValueError``), not JSON
+        nested past the recursion limit, not a number too long for Python to
+        read (over 4300 digits), not a lone surrogate escape that nothing can
+        print, and not a record of the wrong shape
+        (``"turns": [1]``), which ``from_dict`` meets as an ``AttributeError``
+        or ``TypeError`` deep inside.
+        """
         try:
-            document = json.loads(path.read_text(encoding="utf-8"))
-        except (OSError, json.JSONDecodeError) as exc:
+            text = path.read_text(encoding="utf-8")
+            document = json.loads(text)
+            if "\\ud" in text.lower():
+                # A lone surrogate (`"\\udfff"`) decodes, but no page or terminal
+                # can write it out: check the escapes pair up (#11 review).
+                json.dumps(document, ensure_ascii=False).encode("utf-8")
+        except (OSError, ValueError, RecursionError) as exc:
             self._note(f"{path.name} could not be read ({exc}); skipping it")
             return None
         if not isinstance(document, dict):
@@ -573,6 +582,20 @@ class FileSessionStore:
             return SessionRecord.from_dict(document)
         except SessionStoreError as exc:
             self._note(f"{path.name}: {exc}")
+            return None
+        except (
+            AttributeError,
+            TypeError,
+            ValueError,
+            KeyError,
+            IndexError,
+            ArithmeticError,
+            RecursionError,
+        ) as exc:
+            self._note(
+                f"{path.name} is not a stored session this build can read "
+                f"({type(exc).__name__}: {exc}); skipping it"
+            )
             return None
 
     def _prune(self) -> None:
@@ -605,8 +628,46 @@ class FileSessionStore:
             return
 
     def _note(self, problem: str) -> None:
+        # Once each: listing again reads the same bad file again, and the
+        # dashboard lists on every refresh, so repeats would fill the list.
+        # A file name that is not UTF-8 comes back from the OS holding lone
+        # surrogates, in the name and in an OSError's message; no terminal or
+        # page can write those, so escape them (#11).
+        problem = problem.encode("utf-8", "backslashreplace").decode("utf-8")
+        if problem in self.problems:
+            return
         self.problems.append(problem)
         del self.problems[:-10]
+
+
+def _bound_changes(
+    changes: tuple[FileChange, ...], max_change_bytes: int, budget: int
+) -> tuple[tuple[FileChange, ...], int]:
+    """*changes* with the content past either cap dropped, and the budget left.
+
+    A change keeps its content when it is restorable, no larger than
+    *max_change_bytes*, and no larger than what is left of *budget*, which it
+    then spends; otherwise it keeps its path and is marked unrestorable with
+    the reason (DR-026).
+    """
+    kept: list[FileChange] = []
+    for change in changes:
+        size = len(change.before or b"") + len(change.after or b"")
+        if not change.restorable or size > max_change_bytes or size > budget:
+            kept.append(
+                replace(
+                    change,
+                    before=None,
+                    after=None,
+                    restorable=False,
+                    reason=change.reason
+                    or "its contents were too large to store with the session",
+                )
+            )
+            continue
+        budget -= size
+        kept.append(change)
+    return tuple(kept), budget
 
 
 # -- serialisation helpers -----------------------------------------------------
@@ -620,6 +681,7 @@ def _change_to_dict(change: FileChange) -> dict[str, Any]:
         "tool": change.tool,
         "restorable": change.restorable,
         "reason": change.reason,
+        "edited_outside": change.edited_outside,
     }
 
 
@@ -633,6 +695,7 @@ def _change_from_dict(document: Any) -> FileChange:
         tool=str(document.get("tool", "")),
         restorable=bool(document.get("restorable", True)),
         reason=str(document.get("reason", "")),
+        edited_outside=bool(document.get("edited_outside", False)),
     )
 
 
@@ -681,12 +744,18 @@ def _list(value: Any) -> list[Any]:
     return value if isinstance(value, list) else []
 
 
+#: Past any real count. A bigger number is a hand edit, and two of them summed
+#: can pass the 4300 digits Python will write out, which stops a page loading.
+_INT_LIMIT = 2**63 - 1
+
+
 def _int(value: Any) -> int:
     try:
-        return int(value)
+        number = int(value)
     except (TypeError, ValueError, OverflowError):
         # OverflowError: JSON reads 1e999 as infinity, which has no int.
         return 0
+    return number if -_INT_LIMIT <= number <= _INT_LIMIT else 0
 
 
 def _float(value: Any) -> float:
@@ -694,6 +763,8 @@ def _float(value: Any) -> float:
     # but the page cannot: one such time in a payload stops it loading.
     try:
         number = float(value)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
+        # OverflowError: a whole number past float's range (309+ digits), as
+        # _int above and trace.py's _float already allow for (#11 review).
         return 0.0
     return number if math.isfinite(number) else 0.0

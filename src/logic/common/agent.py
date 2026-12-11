@@ -27,18 +27,19 @@ from typing import Any
 from ..errors import MalformedToolCallError
 from ..inference.base import ChatModel
 from ..inference.types import CompletionResult, ToolCall, Usage
-from ..limits import UNLIMITED, count_limit, counted, describe_limit
+from ..limits import UNLIMITED, count_limit, describe_limit
 from .approval import ApprovalGate, ApprovalPolicy
 from .cancel import CancelToken
+from .changes import DEFAULT_MAX_SNAPSHOT_BYTES
 from .context import ContextBudget, ContextMetrics
 from .events import Event, EventSink, NullEventSink
-from .execution import ToolExecutor
+from .execution import ToolExecutor, ToolResult
 from .memory import AgentMemory
 from .tool import Tool, ToolHandler, clone_tools, tools_schema
 from .tool_output import BoundedToolOutput, FileToolOutputStore
 from .toolcalls import parse_text_tool_call
-from .tools import READ_ONLY_TOOL_NAMES
-from .tools.background import STILL_WORKING
+from .tools import BACKGROUND_TOOL_NAMES, READ_ONLY_TOOL_NAMES
+from .tools.background import NO_BACKGROUND_PROCESSES, STILL_WORKING
 from .workspace import Workspace
 
 __all__ = ["AgentResult", "AgentStream", "BaseAgent", "DEFAULT_MAX_TOOL_ROUNDS"]
@@ -234,6 +235,29 @@ _REPEATED_CALL_NOTICE = (
 #: in between, and only the six-round stall guard ended it, about 1.5–2
 #: minutes later.
 _MAX_SENDS_OF_A_FAILED_WRITE = 3
+
+
+def _may_have_changed_files(call: ToolCall, result: ToolResult) -> bool:
+    """Whether a call that is neither a read nor a write may have changed files.
+
+    Only then is the failed-write record cleared (DR-070, #58). A shell command
+    that started may have; so may a background one, which keeps running while
+    it is read or stopped (DR-062). A call that did not run (denied, an unknown
+    tool, unparseable arguments), a `run_command` its own checks refused before
+    starting anything (#121), a web call, and a background call that found no
+    process changed nothing. A `run_command` that started counts even when its
+    result is an error: a command that timed out ran until it was stopped.
+    """
+    if not (result.executed and result.started):
+        return False
+    if call.name == "run_command":
+        return True
+    return (
+        call.name in BACKGROUND_TOOL_NAMES
+        and not _is_error_result(result.content)
+        and result.content != NO_BACKGROUND_PROCESSES
+    )
+
 
 _REPEATED_FAILED_WRITE_NOTICE = (
     "Refused: you already sent this exact {tool} call for {path} and it "
@@ -561,6 +585,11 @@ class BaseAgent:
         # shell command runs, since either may change what the same write
         # would now do (DR-070).
         failed_writes: dict[tuple[str, str], int] = {}
+        # What the target file of each failed write held when it failed. A
+        # command left running in the background (DR-062) can rewrite it with
+        # no call in between, so a resend is refused only while the file still
+        # holds this (#120).
+        failed_on: dict[tuple[str, str], str] = {}
         stalled_rounds = 0
         patient_waits = 0
         # How many of the current no-progress rounds were also rounds the
@@ -570,8 +599,14 @@ class BaseAgent:
         evicting_rounds = 0
         last_metrics: ContextMetrics | None = None
         malformed_calls = 0
+        # Rounds counted against `max_tool_rounds`. A round whose reply was
+        # malformed is not one of them: DR-039 runs the next round in the same
+        # call, so the last round a limit allows is not spent on a reply that
+        # was thrown away. Those retries have their own bound (#124).
+        counted_rounds = 0
 
-        for _ in counted(self._max_tool_rounds):
+        while self._max_tool_rounds is None or counted_rounds < self._max_tool_rounds:
+            counted_rounds += 1
             if self._cancel.requested:
                 # Checked before the round rather than after it, so a stop
                 # asked for while a round was running costs no further
@@ -581,7 +616,9 @@ class BaseAgent:
                 return
 
             round_number = memory.begin_round()
-            prepared = self._budget.prepare(memory.messages, self._tools_schema)
+            prepared = self._budget.prepare(
+                memory.messages, self._tools_schema, request_index=memory.request_index
+            )
             if prepared.metrics is not None:
                 metrics.append(prepared.metrics)
                 last_metrics = prepared.metrics
@@ -621,7 +658,11 @@ class BaseAgent:
                     stage=self.name,
                     round=round_number,
                     attempt=malformed_calls,
+                    # In words for the person; empty when the runtime's own
+                    # error is all there is (#110).
+                    reason=exc.reason,
                 )
+                counted_rounds -= 1
                 continue
             usage = _add_usage(usage, completion.usage)
             # Per-round usage, so an adapter can show tokens and context fill
@@ -682,8 +723,13 @@ class BaseAgent:
 
             completion = self._recover_text_tool_call(completion)
             if not completion.has_tool_calls:
+                # A silent turn cut off by the output cap had no room to answer;
+                # asking again would fail the same way, so it is not nudged and
+                # ends output_budget_exhausted, draft or not (DR-019, #20).
+                out_of_room = completion.is_empty and completion.finish_reason == "length"
                 if (
                     completion.is_empty
+                    and not out_of_room
                     and not memory.last_content
                     and (
                         # `None` is DR-030's "no limit"; comparing against it
@@ -705,6 +751,7 @@ class BaseAgent:
                         "agent_nudged",
                         "asked to continue" if not gathered else "asked for the final answer",
                         stage=self.name,
+                        cause="quiet",
                         attempt=nudges,
                         gathered_evidence=gathered,
                         finish_reason=completion.finish_reason,
@@ -713,6 +760,7 @@ class BaseAgent:
 
                 if (
                     self.requires_changes
+                    and not out_of_room
                     and changes_made == 0
                     and change_nudges < _MAX_NO_CHANGE_NUDGES
                 ):
@@ -728,12 +776,20 @@ class BaseAgent:
                         "agent_nudged",
                         "asked to make the changes; none were made",
                         stage=self.name,
+                        cause="no_changes",
                         attempt=change_nudges,
                     )
                     continue
 
                 holder["result"] = AgentResult(
-                    content=completion.content or memory.last_content,
+                    # Blank means empty here, as in is_empty and last_content:
+                    # a turn of just "\n" after a draft answers with the draft,
+                    # not with "\n" reported as a successful answer (DR-016, #19).
+                    content=(
+                        completion.content
+                        if completion.content.strip()
+                        else memory.last_content
+                    ),
                     stop_reason=self._final_stop_reason(completion, memory),
                     rounds=round_number,
                     tool_calls=memory.tool_call_count,
@@ -800,7 +856,9 @@ class BaseAgent:
                     memory.add_tool_result(call.id, result.content)
                     # A command may have changed the files a failed write
                     # targets, so the same write could now succeed.
-                    failed_writes.clear()
+                    if _may_have_changed_files(call, result):
+                        failed_writes.clear()
+                        failed_on.clear()
                     if self._is_new_evidence(
                         call, result.content, seen_results, copy_names
                     ):
@@ -817,6 +875,16 @@ class BaseAgent:
                 if call.name not in READ_ONLY_TOOL_NAMES:
                     write_key = self._repeat_key(call)
                     sends = failed_writes.get(write_key, 0) if write_key else 0
+                    if (
+                        write_key is not None
+                        and sends
+                        and failed_on.get(write_key) != self._file_state(call)
+                    ):
+                        # The file is not what the write failed against, so
+                        # it may now succeed: run it, as a first send (#120).
+                        del failed_writes[write_key]
+                        failed_on.pop(write_key, None)
+                        sends = 0
                     if sends:
                         # The same arguments against unchanged files: running
                         # it again can only return the same error.
@@ -843,9 +911,17 @@ class BaseAgent:
                                 name=self.name, tool=call.name, path=path, count=sends
                             )
                         continue
+                    # Read before the call, so a file a background command
+                    # rewrites while it runs is not taken for the one it
+                    # failed against (#120).
+                    state = self._file_state(call)
                     result = self._executor.execute(call)
-                    if not _is_error_result(result.content) and self._is_revert(
-                        call, file_versions, written_contents, copy_names
+                    if (
+                        result.executed
+                        and not _is_error_result(result.content)
+                        and self._is_revert(
+                            call, file_versions, written_contents, copy_names
+                        )
                     ):
                         # Back to a version this run already had: whatever was
                         # learned at that version still holds, so the tallies
@@ -858,20 +934,35 @@ class BaseAgent:
                         )
                         changes_made += 1
                         failed_writes.clear()
+                        failed_on.clear()
                         continue
                     memory.add_tool_result(call.id, result.content)
-                    if _is_error_result(result.content):
+                    if not result.executed or _is_error_result(result.content):
                         # Nothing changed, so the tallies stand, and the same
                         # failure again is no progress. Clearing them on every
                         # mutating call let a model resend a failing write
                         # hundreds of times without tripping the stall guard.
-                        if write_key is not None:
+                        # A write the person denied did not run either: it is
+                        # no change, and the failed writes it follows would
+                        # fail the same way, so their record stands (#58,
+                        # #119). It is not recorded itself (DR-070).
+                        if write_key is not None and _is_error_result(result.content):
                             failed_writes[write_key] = 1
-                        if self._is_new_evidence(call, result.content, seen_results):
+                            failed_on[write_key] = state
+                        # A denial names only the path, so two different
+                        # writes the person declined read the same: one is
+                        # new when its arguments are.
+                        evidence = (
+                            result.content
+                            if result.executed
+                            else f"{result.content}\n{write_key}"
+                        )
+                        if self._is_new_evidence(call, evidence, seen_results):
                             progressed = True
                         continue
                     changes_made += 1
                     failed_writes.clear()
+                    failed_on.clear()
                     # State may just have changed under whatever a read-only
                     # call returned earlier, so neither its repeat count nor
                     # its result is evidence of stalling any more.
@@ -976,7 +1067,14 @@ class BaseAgent:
             # scratch, which discarded everything it had read and walked into
             # the same loop again; with no tool to call, the only possible
             # reply is the answer, written from what it already gathered.
-            forced, usage = self._answer_without_tools(memory, usage)
+            if self._cancel.requested:
+                # A stop asked for during the stalled rounds: no further
+                # inference, and not a finished answer (DR-030).
+                holder["result"] = self._cancelled(memory, usage, metrics)
+                return
+            forced, usage, out_of_room = self._answer_without_tools(
+                memory, usage, cause="context_thrashing" if thrashing else "stalled"
+            )
             if forced is not None:
                 holder["result"] = AgentResult(
                     content=forced.content,
@@ -989,7 +1087,13 @@ class BaseAgent:
                 return
             holder["result"] = AgentResult(
                 content=memory.last_content,
-                stop_reason="context_thrashing" if thrashing else "stalled",
+                # The forced answer was cut off by the output cap: that is
+                # what ended the call, not the stall (DR-019, #20).
+                stop_reason=(
+                    "output_budget_exhausted"
+                    if out_of_room
+                    else "context_thrashing" if thrashing else "stalled"
+                ),
                 rounds=round_number,
                 tool_calls=memory.tool_call_count,
                 usage=usage,
@@ -1102,6 +1206,31 @@ class BaseAgent:
             return int(end) == int(start)
         except (TypeError, ValueError):
             return False
+
+    def _file_state(self, call: ToolCall) -> str:
+        """What a write call's target file holds now, as a digest.
+
+        `absent` for a file that does not exist, and `unreadable` when the path
+        cannot be read as a file (outside the workspace, a directory, a named
+        pipe, which would block the read). A file past the journal's snapshot
+        cap is not read: its size and modification time stand in for its
+        content. Only the target file is looked at, not the folders above it.
+        """
+        path = call.arguments.get("path")
+        if not isinstance(path, str):
+            return "unreadable"
+        try:
+            target = self._workspace.resolve(path)
+            if not target.exists():
+                return "absent"
+            if not target.is_file():
+                return "unreadable"
+            stat = target.stat()
+            if stat.st_size > DEFAULT_MAX_SNAPSHOT_BYTES:
+                return f"large:{stat.st_size}:{stat.st_mtime_ns}"
+            return hashlib.sha256(target.read_bytes()).hexdigest()
+        except Exception:  # noqa: BLE001 - unreadable means "cannot tell"
+            return "unreadable"
 
     @staticmethod
     def _shape_digest(data: bytes) -> str:
@@ -1216,14 +1345,15 @@ class BaseAgent:
         forbids presenting it as one — so it gets its own stop reason rather
         than being reported as a successful blank response.
         """
-        if completion.is_empty and not memory.last_content:
+        if completion.is_empty:
             # Distinguish "ran out of room to answer" from "chose to say
-            # nothing": they call for different advice to the user.
-            return (
-                "output_budget_exhausted"
-                if completion.finish_reason == "length"
-                else "empty_answer"
-            )
+            # nothing": they call for different advice to the user. Running out
+            # of room is reported even after a draft: the draft was not the
+            # answer the model was trying to write (DR-019, #20).
+            if completion.finish_reason == "length":
+                return "output_budget_exhausted"
+            if not memory.last_content:
+                return "empty_answer"
         return "answered"
 
     def _stream_round(
@@ -1301,35 +1431,44 @@ class BaseAgent:
         )
 
     def _answer_without_tools(
-        self, memory: AgentMemory, usage: Usage
-    ) -> tuple[CompletionResult | None, Usage]:
+        self, memory: AgentMemory, usage: Usage, *, cause: str = "stalled"
+    ) -> tuple[CompletionResult | None, Usage, bool]:
         """One round with no tools offered, for a model that keeps calling them.
 
-        Returns the completion when it carries an answer, else ``None``.
+        *cause* is what the nudge says it follows: ``stalled``, or
+        ``context_thrashing`` when the window was too small to keep progress.
+
+        Returns the completion when it carries an answer, else ``None``; and
+        whether the reply was silent because it hit the output cap.
         """
         from ..errors import ContextBudgetError
 
         memory.add_user(self.forced_answer_notice)
         try:
-            prepared = self._budget.prepare(memory.messages, None)
+            prepared = self._budget.prepare(
+                memory.messages, None, request_index=memory.request_index
+            )
+            # Before the request, so the wait it starts is explained while it
+            # lasts; a nudge after a stall, with no attempt to count (#79).
+            self._emit(
+                "agent_nudged",
+                "asked for the final answer with tools disabled",
+                stage=self.name,
+                cause=cause,
+            )
             completion = self._model.complete(
                 prepared.messages,
                 tools=None,
                 max_output_tokens=self._budget.max_output_tokens,
             )
         except ContextBudgetError:
-            return None, usage
+            return None, usage, False
         usage = _add_usage(usage, completion.usage)
-        self._emit(
-            "agent_nudged",
-            "asked for the final answer with tools disabled",
-            stage=self.name,
-            finish_reason=completion.finish_reason,
-        )
         if completion.has_tool_calls or not completion.content.strip():
-            return None, usage
+            out_of_room = completion.is_empty and completion.finish_reason == "length"
+            return None, usage, out_of_room
         memory.add_assistant(completion.to_message())
-        return completion, usage
+        return completion, usage, False
 
     def _recover_text_tool_call(self, completion: CompletionResult) -> CompletionResult:
         """Rescue a tool call the model wrote as prose instead of structured output."""

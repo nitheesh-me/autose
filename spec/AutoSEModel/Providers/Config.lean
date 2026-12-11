@@ -1,0 +1,629 @@
+/-
+Local-first defaults (DR-015) and the repo-local `.autose/config.yaml` (DR-021):
+`src/logic/config.py`, `src/logic/inference/settings.py`, `src/logic/inference/registry.py`,
+`src/logic/inference/discovery.py`, `src/logic/common/context.py`'s `reserved_output_for`,
+`src/logic/session.py`'s `setup_from_config` and `_capability_warnings`, `src/logic/tuning.py`,
+`src/logic/prompt_overrides.py` and `src/logic/workflows/staged.py`'s `_bounds_from_tuning`.
+
+Effects are oracle inputs: the environment, the credentials file (`stored`), what discovery
+finds, what a probe's catalog answers. A YAML value is a `PyVal` (scalars) or a `Y` tree.
+-/
+import AutoSEModel.Trace
+import AutoSEModel.Providers.Network
+
+namespace AutoSE.Providers.Config
+open AutoSE.Providers.Network (isInfix lower)
+
+/-! ## DR-015.c1: nothing configured -/
+
+/-- The provider registry as `registry.py` registers it (name, `default_base_url`,
+`requires_api_key`, `is_local`). Recomputed from `available_providers()` by a test. -/
+def registry : List (String × String × Bool × Bool) :=
+  [("ollama", "http://localhost:11434/v1", false, true),
+   ("ollama-cloud", "https://ollama.com", true, false),
+   ("lm-studio", "http://localhost:1234/v1", false, true),
+   ("vllm", "http://localhost:8000/v1", false, true),
+   ("llama-cpp", "http://localhost:8080/v1", false, true),
+   ("openai-compatible", "", false, false),
+   ("campus", "", false, false)]
+
+/-- `DEFAULT_PROVIDER`, `DEFAULT_BASE_URL`. -/
+def defaultProvider : String := "ollama"
+def defaultBaseUrl : String := "http://localhost:11434/v1"
+
+/-- `str.strip()` on ASCII text, as a character list (kernel-evaluable, unlike `String.trim`). -/
+def trimL (l : List Char) : List Char :=
+  ((l.dropWhile Char.isWhitespace).reverse.dropWhile Char.isWhitespace).reverse
+
+/-- `available_providers().get(provider.strip().lower())`. -/
+def registered (p : String) : Option (String × String × Bool × Bool) :=
+  registry.find? (·.1.toList == trimL (lower p))
+
+@[py_mirror "logic.config._conventional_base_url"]
+def conventionalBaseUrl (p : String) : String :=
+  match registered p with
+  | some (_, url, _, _) => url
+  | none => ""
+
+def requiresKey (p : String) : Bool :=
+  match registered p with
+  | some (_, _, k, _) => k
+  | none => false
+
+structure Inf where
+  provider : String
+  baseUrl : String
+  model : String
+  apiKey : String
+  deriving DecidableEq, Repr, Inhabited
+
+/-- The `inference:` section; `""` stands for absent or empty (the code reads `get(k) or …`). -/
+structure Section where
+  provider : String := ""
+  baseUrl : String := ""
+  model : String := ""
+  apiKey : String := ""
+  deriving DecidableEq, Repr, Inhabited
+
+/-- `AUTOSE_*` variables; `""` is unset, except `AUTOSE_API_KEY`, whose presence matters. -/
+structure Env where
+  baseUrl : String := ""
+  model : String := ""
+  apiKey : Option String := none
+  provider : String := ""
+  deriving DecidableEq, Repr, Inhabited
+
+/-- `_from_document`'s inference part, then `_apply_environment`, then `_with_stored_key`.
+(`InferenceSettings.__post_init__` strips the values; inputs here are already stripped.) -/
+@[py_mirror "logic.config.load_config" "logic.config._apply_environment"
+  "logic.config._with_stored_key"]
+def loadInference (doc : Section) (env : Env) (stored : String → String) : Inf :=
+  let provider := if doc.provider = "" then defaultProvider else doc.provider
+  let base :=
+    if doc.baseUrl ≠ "" then doc.baseUrl
+    else if conventionalBaseUrl provider ≠ "" then conventionalBaseUrl provider
+    else defaultBaseUrl
+  let s : Inf := ⟨provider, base, doc.model, doc.apiKey⟩
+  let s := if env.baseUrl ≠ "" then { s with baseUrl := env.baseUrl } else s
+  let s := if env.model ≠ "" then { s with model := env.model } else s
+  let s := match env.apiKey with | some k => { s with apiKey := k } | none => s
+  let s := if env.provider ≠ "" then { s with provider := env.provider } else s
+  if env.apiKey.isSome then s
+  else if stored s.provider = "" then s
+  else { s with apiKey := stored s.provider }
+
+@[py_mirror "logic.inference.settings.InferenceSettings.is_ready"]
+def isReady (s : Inf) : Bool := s.model ≠ ""
+
+/-- With no file, no environment and nothing stored, AutoSE targets Ollama on its conventional
+port with no key; readiness never depends on a key, and the default provider needs none. -/
+@[dr_claim "DR-015.c1"]
+theorem nothing_configured_is_local_and_keyless :
+    loadInference {} {} (fun _ => "") = ⟨"ollama", "http://localhost:11434/v1", "", ""⟩ ∧
+    (∀ s k, isReady { s with apiKey := k } = isReady s) ∧
+    requiresKey defaultProvider = false ∧
+    conventionalBaseUrl defaultProvider = defaultBaseUrl := by
+  refine ⟨by decide +kernel, fun s k => rfl, by decide +kernel, by decide +kernel⟩
+
+/-! ## DR-015.c3: a model that cannot call tools is reported up front -/
+
+def toolWarning : String := "reports no tool-calling support"
+
+/-- `_capability_warnings`: `info` is `None` or a `ModelInfo` whose `supports_tools` is
+`True`/`False`/`None`; the context-size warnings that follow are an oracle (`rest`). -/
+@[py_mirror "logic.session._capability_warnings"]
+def capabilityWarnings (info : Option (Option Bool)) (rest : List String) : List String :=
+  match info with
+  | none => []
+  | some t => (if t == some false then [toolWarning] else []) ++ rest
+
+@[py_mirror "logic.inference.catalog.ModelInfo.is_tool_capable"]
+def isToolCapable (supportsTools : Option Bool) : Bool := supportsTools == some true
+
+/-- Every `SessionSetup` in `session.py` that carries a `model_info`, by the function building
+it, and whether its `warnings` are `_capability_warnings(…)`. Recomputed from the source. -/
+def setupSites : List (String × Bool) :=
+  [("with_model", true), ("setup_from_config", true), ("setup_from_config", true),
+   ("setup_for_provider", true)]
+
+@[dr_claim "DR-015.c3"]
+theorem no_tools_reported_before_work :
+    (∀ rest, toolWarning ∈ capabilityWarnings (some (some false)) rest) ∧
+    (∀ t, isToolCapable t = true ↔ t = some true) ∧
+    (∀ p ∈ setupSites, p.2 = true) := by
+  refine ⟨fun rest => by simp [capabilityWarnings], fun t => ?_, by decide⟩
+  cases t with
+  | none => simp [isToolCapable]
+  | some b => cases b <;> simp [isToolCapable]
+
+/-! ## DR-015.c4: reserved output scales with the window -/
+
+/-- `reserved_output_for`, with the fraction as `num / 1024` (exact in binary, so
+`int(limit * fraction)` is the floor below). -/
+@[py_mirror "logic.common.context.reserved_output_for"]
+def reservedOutputFor (limit : Option Int) (num : Int) (lo hi : Int) : Int :=
+  match limit with
+  | none => hi
+  | some l => if l ≤ 0 then hi else max lo (min (l * num / 1024) hi)
+
+@[dr_claim "DR-015.c4"]
+theorem reserved_output_within_bounds (l num lo hi : Int) (hl : 0 < l) (hb : lo ≤ hi) :
+    lo ≤ reservedOutputFor (some l) num lo hi ∧ reservedOutputFor (some l) num lo hi ≤ hi ∧
+    (lo ≤ l * num / 1024 → l * num / 1024 ≤ hi →
+      reservedOutputFor (some l) num lo hi = l * num / 1024) := by
+  have : ¬ l ≤ 0 := by omega
+  simp only [reservedOutputFor, this, if_false]
+  refine ⟨by omega, by omega, fun h1 h2 => by omega⟩
+
+/-! ## DR-015.c6, c7: explicit configuration and discovery -/
+
+inductive Found
+  | nothing
+  | usable (provider baseUrl model : String)
+  deriving DecidableEq, Repr, Inhabited
+
+structure Setup where
+  inf : Inf
+  probed : Bool   -- `discover_local_runtimes` ran
+  deriving DecidableEq, Repr, Inhabited
+
+/-- `setup_from_config`, leaving out the context window (DR-035) and the enumeration of a fully
+configured endpoint. `missingKey` is `_missing_key_warning(configured) != ""`. -/
+@[py_mirror "logic.session.setup_from_config"]
+def setupFromConfig (c : Inf) (missingKey discover : Bool) (found : Found) : Setup :=
+  if missingKey then ⟨{ c with model := "" }, false⟩
+  else if isReady c then ⟨c, false⟩
+  else if !discover then ⟨c, false⟩
+  else match found with
+    | .nothing => ⟨c, true⟩
+    | .usable p b m => ⟨⟨p, b, m, c.apiKey⟩, true⟩
+
+/-- A configured remote vLLM endpoint with the model left to choose ("Leave empty to choose
+from the models the runtime reports", the example config says). -/
+def remoteVllm : Inf := ⟨"vllm", "http://gpu-box:8000/v1", "", ""⟩
+def localOllama : Found := .usable "ollama" "http://localhost:11434/v1" "qwen3:8b"
+
+/-- What a probe's catalog does: list some models, raise an `AutoSEError`, or raise anything
+else. -/
+inductive ProbeOutcome
+  | models (n : Nat)
+  | autoseError
+  | otherError
+  deriving DecidableEq, Repr, Inhabited
+
+structure Detected where
+  provider : String
+  reachable : Bool
+  models : Nat
+  hasError : Bool
+  deriving DecidableEq, Repr, Inhabited
+
+@[py_mirror "logic.inference.discovery.probe_runtime"]
+def probeRuntime (name url : String) (out : ProbeOutcome) : Detected :=
+  if url = "" then ⟨name, false, 0, true⟩
+  else match out with
+    | .models n => ⟨name, true, n, false⟩
+    | _ => ⟨name, false, 0, true⟩
+
+/-- `discover_local_runtimes` up to its ordering (a sort, so a permutation): every local
+provider is probed at its conventional address; unreachable ones are dropped unless asked for. -/
+@[py_mirror "logic.inference.discovery.discover_local_runtimes"]
+def discover (probes : List (String × String × ProbeOutcome)) (includeUnreachable : Bool) :
+    List Detected :=
+  (probes.map fun (n, u, o) => probeRuntime n u o).filter
+    fun d => includeUnreachable || d.reachable
+
+/-- A failed probe is a row with an error, never an exception, and is left out of what
+discovery offers. -/
+@[dr_claim "DR-015.c8"]
+theorem unreachable_probe_reported_and_skipped (probes : List (String × String × ProbeOutcome)) :
+    (∀ n u o, (probeRuntime n u o).reachable = false → (probeRuntime n u o).hasError = true) ∧
+    (∀ d ∈ discover probes false, d.reachable = true) ∧
+    (∀ p ∈ probes, (probeRuntime p.1 p.2.1 p.2.2).reachable = true →
+      probeRuntime p.1 p.2.1 p.2.2 ∈ discover probes false) := by
+  refine ⟨fun n u o => ?_, fun d hd => ?_, fun p hp hr => ?_⟩
+  · unfold probeRuntime; split
+    · simp
+    · cases o <;> simp
+  · simp [discover] at hd; exact hd.2
+  · simp only [discover, List.mem_filter, List.mem_map]
+    exact ⟨⟨p, hp, rfl⟩, by simp [hr]⟩
+
+/-! ## DR-021.c1: named prompts -/
+
+/-- `KNOWN_PROMPT_NAMES`. -/
+def knownPromptNames : List String :=
+  ["classifier_system", "classifier_user", "spark_system", "design", "plan", "execute",
+   "validate"]
+
+@[py_mirror "logic.prompt_overrides.resolve_prompt"]
+def resolvePrompt (name default : String) (overrides : List (String × String)) : String :=
+  match overrides.lookup name with
+  | some o => if (trimL o.toList).isEmpty then default else o
+  | none => default
+
+/-- Every prompt text `src/logic` sends to a model (a module-level `*_PROMPT`), and the name a
+`prompts:` entry replaces it by, if any. `SHARED_PROMPT` is left out: it is the opening of the
+four stage prompts, replaced with them. Recomputed from the source by a test. -/
+def promptSites : List (String × Option String) :=
+  [("logic.classifier._SYSTEM_PROMPT", some "classifier_system"),
+   ("logic.classifier._USER_PROMPT", some "classifier_user"),
+   ("logic.session._SUMMARY_PROMPT", none),
+   ("logic.workflows.prompts.DESIGN_PROMPT", some "design"),
+   ("logic.workflows.prompts.EXECUTE_PROMPT", some "execute"),
+   ("logic.workflows.prompts.PLAN_PROMPT", some "plan"),
+   ("logic.workflows.prompts.VALIDATE_PROMPT", some "validate"),
+   ("logic.workflows.spark._SYSTEM_PROMPT", some "spark_system")]
+
+theorem resolve_prompt_replaces (name default o : String) (rest : List (String × String))
+    (h : (trimL o.toList).isEmpty = false) : resolvePrompt name default ((name, o) :: rest) = o := by
+  simp [resolvePrompt, List.lookup, h]
+
+/-- The session summariser's prompt has no name: no `prompts:` entry can replace it. -/
+@[dr_refutes "DR-021.c1" 44]
+theorem summary_prompt_has_no_name :
+    ("logic.session._SUMMARY_PROMPT", none) ∈ promptSites ∧
+    ∀ p ∈ promptSites, ∀ n, p.2 = some n → n ∈ knownPromptNames := by decide
+
+/-! ## DR-021.c2, c6: `tuning:` sections over their defaults -/
+
+/-- A YAML scalar or collection, as `yaml.safe_load` gives it. A float is in tenths. -/
+inductive PyVal
+  | none_
+  | bool (b : Bool)
+  | int (i : Int)
+  | float (tenths : Int)
+  | str (s : String)
+  | list
+  | dict
+  deriving DecidableEq, Repr, Inhabited
+
+/-- The type of a field's default value. -/
+inductive FieldTy
+  | int | float | str
+  deriving DecidableEq, Repr, Inhabited
+
+/-- The value of a non-empty run of ASCII digits. -/
+def digitsVal (l : List Char) : Option Nat :=
+  if l.isEmpty || !l.all Char.isDigit then none
+  else some (l.foldl (fun n c => n * 10 + (c.toNat - '0'.toNat)) 0)
+
+def signed (l : List Char) (f : List Char → Option Nat) : Option Int :=
+  match l with
+  | '-' :: ds => (f ds).map fun n => -(n : Int)
+  | ds => (f ds).map fun n => (n : Int)
+
+/-- `int(s)` for the strings the tests draw: optional surrounding space, optional `-`, digits. -/
+def parseInt (s : String) : Option Int := signed (trimL s.toList) digitsVal
+
+/-- `float(s)` in tenths for the same strings and one-decimal ones (`"1.5"`). -/
+def parseTenths (s : String) : Option Int :=
+  signed (trimL s.toList) fun l =>
+    match l.span (· != '.') with
+    | (a, []) => (digitsVal a).map (· * 10)
+    | (a, _ :: [b]) => do
+      let w ← digitsVal a
+      let f ← digitsVal [b]
+      pure (w * 10 + f)
+    | _ => none
+def pyStr : PyVal → String
+  | .none_ => "None" | .bool true => "True" | .bool false => "False"
+  | .int i => toString i | .float _ => "<float>" | .str s => s | .list => "[…]" | .dict => "{…}"
+
+/-- `value if isinstance(value, type(current)) else type(current)(value)`. -/
+def coerce : FieldTy → PyVal → Option PyVal
+  | .int, .bool b => some (.bool b)          -- `isinstance(True, int)` holds: kept as is
+  | .int, .int i => some (.int i)
+  | .int, .float t => some (.int (t.tdiv 10))  -- `int(2.7) == 2`
+  | .int, .str s => (parseInt s).map .int
+  | .int, _ => none
+  | .float, .bool b => some (.float (if b then 10 else 0))
+  | .float, .int i => some (.float (i * 10))
+  | .float, .float t => some (.float t)
+  | .float, .str s => (parseTenths s).map .float
+  | .float, _ => none
+  | .str, .str s => some (.str s)
+  | .str, v => some (.str (pyStr v))         -- `str()` accepts anything
+
+/-- What a section's key holds in the config document. -/
+inductive Override
+  | absent
+  | notMapping
+  | mapping (kvs : List (String × PyVal))
+  deriving DecidableEq, Repr, Inhabited
+
+inductive MergeErr
+  | notMapping
+  | unknownKeys
+  | badType (key : String)
+  deriving DecidableEq, Repr, Inhabited
+
+def coerceAll (fields : List (String × FieldTy)) :
+    List (String × PyVal) → Except MergeErr (List (String × PyVal))
+  | [] => .ok []
+  | (k, v) :: rest =>
+    match fields.lookup k with
+    | none => .error .unknownKeys
+    | some ty =>
+      match coerce ty v with
+      | none => .error (.badType k)
+      | some v' => (coerceAll fields rest).map ((k, v') :: ·)
+
+/-- `_merged`: each field is `none` (its default kept) or the coerced override. -/
+@[py_mirror "logic.tuning._merged" "logic.tuning.Tuning.from_mapping"]
+def merged (fields : List (String × FieldTy)) : Override →
+    Except MergeErr (List (String × Option PyVal))
+  | .absent => .ok (fields.map fun (f, _) => (f, none))
+  | .notMapping => .error .notMapping
+  | .mapping kvs =>
+    if kvs.any (fun (k, _) => (fields.lookup k).isNone) then .error .unknownKeys
+    else (coerceAll fields kvs).map fun c => fields.map fun (f, _) => (f, c.lookup f)
+
+theorem coerceAll_keys (fields : List (String × FieldTy)) :
+    ∀ (kvs c : List (String × PyVal)), coerceAll fields kvs = .ok c → c.map (·.1) = kvs.map (·.1)
+  | [], c, h => by simp [coerceAll] at h; subst h; rfl
+  | (k, v) :: rest, c, h => by
+    simp only [coerceAll] at h
+    split at h
+    · cases h
+    · split at h
+      · cases h
+      · cases hr : coerceAll fields rest with
+        | error e => simp [hr, Except.map] at h
+        | ok c' =>
+          simp [hr, Except.map] at h; subst h
+          simp [coerceAll_keys fields rest c' hr]
+
+def errorOf {ε α : Type} : Except ε α → Option ε
+  | .error e => some e
+  | .ok _ => none
+
+theorem lookup_none_of_not_mem {α : Type} (c : List (String × α)) (f : String)
+    (h : f ∉ c.map (·.1)) : c.lookup f = none := by
+  induction c with
+  | nil => rfl
+  | cons p rest ih =>
+    obtain ⟨k, v⟩ := p
+    simp only [List.map_cons, List.mem_cons, not_or] at h
+    have hk : (f == k) = false := by simpa using h.1
+    simp only [List.lookup, hk]
+    exact ih h.2
+
+/-- An absent section keeps every default; a partial one changes only the keys it names. -/
+@[dr_claim "DR-021.c2"]
+theorem absent_or_partial_changes_nothing (fields : List (String × FieldTy)) :
+    merged fields .absent = .ok (fields.map fun (f, _) => (f, none)) ∧
+    ∀ kvs res, merged fields (.mapping kvs) = .ok res →
+      ∀ f ∉ kvs.map (·.1), ∀ p ∈ res, p.1 = f → p.2 = none := by
+  refine ⟨rfl, fun kvs res h f hf p hp hpf => ?_⟩
+  simp only [merged] at h
+  split at h
+  · cases h
+  · cases hc : coerceAll fields kvs with
+    | error e => simp [hc, Except.map] at h
+    | ok c =>
+      simp [hc, Except.map] at h; subst h
+      have hk := coerceAll_keys fields kvs c hc
+      simp at hp
+      obtain ⟨a, b, _, rfl⟩ := hp
+      simp at hpf; subst hpf
+      exact lookup_none_of_not_mem c a (by rw [hk]; exact hf)
+
+/-- A badly typed override is accepted: `true` (YAML's `yes`) as `craft.max_tool_rounds`,
+`2.7` truncated to `2`, and a list as `classifier.reasoning_effort` (sent as `"['low']"`). The
+error naming section and key comes only when `type(default)(value)` itself raises. -/
+@[dr_refutes "DR-021.c6" 45]
+theorem badly_typed_override_accepted :
+    (merged [("max_tool_rounds", .int)] (.mapping [("max_tool_rounds", .bool true)])).toOption
+      = some [("max_tool_rounds", some (.bool true))] ∧
+    (merged [("max_tool_rounds", .int)] (.mapping [("max_tool_rounds", .float 27)])).toOption
+      = some [("max_tool_rounds", some (.int 2))] ∧
+    (merged [("reasoning_effort", .str)] (.mapping [("reasoning_effort", .list)])).toBool ∧
+    errorOf (merged [("max_tool_rounds", .int)] (.mapping [("max_tool_rounds", .str "abc")]))
+      = some (.badType "max_tool_rounds") := by decide +kernel
+
+/-! ## DR-021.c3: the repo-local file is layered last -/
+
+inductive Y
+  | leaf (s : String)
+  | map (kvs : List (String × Y))
+  deriving Repr, Inhabited
+
+def lookupY : List (String × Y) → String → Option Y
+  | [], _ => none
+  | (k', v) :: rest, k => if k' = k then some v else lookupY rest k
+
+/-- `merged[key] = value` on a dict: replaces the entry in place, or appends one. -/
+def setKey : List (String × Y) → String → Y → List (String × Y)
+  | [], k, v => [(k, v)]
+  | (k', v') :: rest, k, v => if k' = k then (k, v) :: rest else (k', v') :: setKey rest k v
+
+/-- `_deep_merge`. -/
+@[py_mirror "logic.config._deep_merge"]
+def deepMerge (base : List (String × Y)) : List (String × Y) → List (String × Y)
+  | [] => base
+  | (k, v) :: rest =>
+    let v' := match v, lookupY base k with
+      | .map ov, some (.map bv) => .map (deepMerge bv ov)
+      | _, _ => v
+    deepMerge (setKey base k v') rest
+termination_by o => sizeOf o
+decreasing_by all_goals simp_wf; all_goals omega
+
+/-- `_overlay_workspace_config`: the workspace file, when it exists and is not the file the
+search already loaded, merged over the document. -/
+@[py_mirror "logic.config._overlay_workspace_config"]
+def overlayWorkspace (doc : List (String × Y)) (exists_ sameFile : Bool)
+    (overlay : List (String × Y)) : List (String × Y) :=
+  if exists_ && !sameFile then deepMerge doc overlay else doc
+
+theorem lookupY_setKey (kvs : List (String × Y)) (k k' : String) (v : Y) :
+    lookupY (setKey kvs k v) k' = if k = k' then some v else lookupY kvs k' := by
+  induction kvs with
+  | nil => simp [setKey, lookupY]
+  | cons p rest ih =>
+    obtain ⟨a, b⟩ := p
+    by_cases h : a = k
+    · subst h; by_cases h' : a = k' <;> simp [setKey, lookupY, h']
+    · simp only [setKey, h, if_false, lookupY]
+      by_cases h' : a = k'
+      · subst h'; simp [Ne.symm h]
+      · simp [h', ih]
+
+/-- The value a merge gives a key the overlay names: `_deep_merge`'s recursion when both are
+mappings, the overlay's value otherwise. -/
+def mergedValue (b : Option Y) (v : Y) : Y :=
+  match v, b with
+  | .map ov, some (.map bv) => .map (deepMerge bv ov)
+  | _, _ => v
+
+theorem deepMerge_cons (b : List (String × Y)) (k : String) (v : Y) (rest : List (String × Y)) :
+    deepMerge b ((k, v) :: rest) = deepMerge (setKey b k (mergedValue (lookupY b k) v)) rest := by
+  rw [deepMerge.eq_def]; rfl
+
+/-- Keys the overlay does not name keep the base's value. -/
+theorem deepMerge_untouched (o : List (String × Y)) :
+    ∀ (b : List (String × Y)) (k : String), k ∉ o.map (·.1) →
+      lookupY (deepMerge b o) k = lookupY b k := by
+  induction o with
+  | nil => intro b k _; simp [deepMerge]
+  | cons p rest ih =>
+    intro b k hk
+    obtain ⟨k', v⟩ := p
+    simp only [List.map_cons, List.mem_cons, not_or] at hk
+    rw [deepMerge_cons, ih _ _ hk.2, lookupY_setKey, if_neg (fun e => hk.1 e.symm)]
+
+theorem deepMerge_named (o : List (String × Y)) :
+    ∀ (b : List (String × Y)) (k : String) (v : Y), (o.map (·.1)).Nodup →
+      lookupY o k = some v →
+      lookupY (deepMerge b o) k = some (mergedValue (lookupY b k) v) := by
+  induction o with
+  | nil => intro b k v _ h; simp [lookupY] at h
+  | cons p rest ih =>
+    intro b k v hnd hl
+    obtain ⟨k', v'⟩ := p
+    simp only [List.map_cons, List.nodup_cons] at hnd
+    simp only [lookupY] at hl
+    rw [deepMerge_cons]
+    by_cases h : k' = k
+    · subst h
+      simp at hl; subst hl
+      rw [deepMerge_untouched _ _ _ hnd.1, lookupY_setKey, if_pos rfl]
+    · rw [if_neg h] at hl
+      rw [ih _ _ _ hnd.2 hl, lookupY_setKey, if_neg h]
+
+def lookupPath : Y → List String → Option Y
+  | y, [] => some y
+  | .leaf _, _ :: _ => none
+  | .map kvs, k :: ks => (lookupY kvs k).bind (lookupPath · ks)
+
+/-- No duplicate keys in any mapping along *path* (a YAML mapping loaded as a dict has none). -/
+def nodupAlong : Y → List String → Prop
+  | .map kvs, k :: ks =>
+    (kvs.map (·.1)).Nodup ∧ (match lookupY kvs k with | some v => nodupAlong v ks | none => True)
+  | _, _ => True
+
+/-- Any value the repo-local file sets, at any depth, is the value loading ends with,
+whatever the other file had there; and the file the search already loaded is not applied
+twice. -/
+@[dr_claim "DR-021.c3"]
+theorem workspace_value_wins (path : List String) :
+    ∀ (b o : List (String × Y)) (s : String), nodupAlong (.map o) path →
+      lookupPath (.map o) path = some (.leaf s) →
+      lookupPath (.map (overlayWorkspace b true false o)) path = some (.leaf s) ∧
+      overlayWorkspace b true true o = b := by
+  induction path with
+  | nil => intro b o s _ h; simp [lookupPath] at h
+  | cons k ks ih =>
+    intro b o s hnd hl
+    refine ⟨?_, by simp [overlayWorkspace]⟩
+    simp only [overlayWorkspace, Bool.not_false, Bool.and_self, if_true]
+    simp only [lookupPath] at hl ⊢
+    simp only [nodupAlong] at hnd
+    cases hv : lookupY o k with
+    | none => simp [hv] at hl
+    | some v =>
+      simp [hv] at hl hnd
+      rw [deepMerge_named o b k v hnd.1 hv]
+      cases v with
+      | leaf t =>
+        cases ks with
+        | nil => simpa [lookupPath, mergedValue] using hl
+        | cons _ _ => simp [lookupPath] at hl
+      | map ov =>
+        cases hb : lookupY b k with
+        | none => simpa [mergedValue] using hl
+        | some bv =>
+          cases bv with
+          | leaf _ => simpa [mergedValue] using hl
+          | map bkv =>
+            simp only [mergedValue, Option.bind_some]
+            have := (ih bkv ov s hnd.2 hl).1
+            simpa [overlayWorkspace] using this
+
+/-! ## DR-021.c4: network-tool bounds are not tunable -/
+
+/-- Every `Tuning` section and its fields with their types, as `tuning.py` declares them.
+Recomputed from `dataclasses.fields` by a test, which also checks that
+`logic.common.tools.web` never reads `Tuning`. -/
+def tuningSections : List (String × List (String × FieldTy)) :=
+  let tier := [("max_tool_rounds", FieldTy.int), ("max_validation_iterations", .int),
+               ("time_budget_seconds", .float), ("max_format_retries", .int)]
+  [("context", [("safety_factor", .float), ("reserved_output_fraction", .float),
+                ("reserved_output_min", .int), ("reserved_output_max", .int),
+                ("max_history_rounds", .int), ("min_usable_context_tokens", .int)]),
+   ("tool_output", [("max_chars", .int), ("max_artifacts", .int)]),
+   ("shell", [("command_timeout_seconds", .float)]),
+   ("editing", [("max_edits_per_call", .int)]),
+   ("classifier", [("max_output_tokens", .int), ("reasoning_effort", .str),
+                   ("max_history_messages", .int)]),
+   ("session", [("max_history_exchanges", .int), ("max_summary_chars", .int)]),
+   ("spark", tier), ("craft", tier), ("forge", tier)]
+
+def networkWords : List String := ["web", "fetch", "url", "byte", "ssrf", "address", "host",
+  "network", "search"]
+
+def mentionsNetwork (s : String) : Bool := networkWords.any fun w => isInfix w.toList (lower s)
+
+@[dr_claim "DR-021.c4"]
+theorem network_bounds_not_tunable :
+    ∀ sec ∈ tuningSections, mentionsNetwork sec.1 = false ∧
+      ∀ f ∈ sec.2, mentionsNetwork f.1 = false := by decide +kernel
+
+/-! ## DR-021.c5: craft and forge have separate sections -/
+
+structure Bounds where
+  rounds : Int
+  iterations : Int
+  budget : Int
+  retries : Int
+  deriving DecidableEq, Repr, Inhabited
+
+structure TierTuning where
+  spark : Bounds
+  craft : Bounds
+  forge : Bounds
+  deriving DecidableEq, Repr, Inhabited
+
+/-- `_bounds_from_tuning`: `getattr(tuning, tier)`. -/
+@[py_mirror "logic.workflows.staged._bounds_from_tuning" "logic.tuning.TierBounds"]
+def boundsFromTuning (tier : String) (t : TierTuning) : Option Bounds :=
+  if tier = "spark" then some t.spark
+  else if tier = "craft" then some t.craft
+  else if tier = "forge" then some t.forge
+  else none
+
+/-- `craft` reads the `craft:` section and `forge` the `forge:` one, so bounding one leaves the
+other as it was. (Since DR-030 both default to unlimited; the 30/40, 3600/7200 figures the DR
+quotes are no longer the defaults, but each is still its own section.) -/
+@[dr_claim "DR-021.c5"]
+theorem craft_and_forge_separate (t : TierTuning) (b : Bounds) :
+    boundsFromTuning "craft" t = some t.craft ∧ boundsFromTuning "forge" t = some t.forge ∧
+    boundsFromTuning "forge" { t with craft := b } = boundsFromTuning "forge" t ∧
+    boundsFromTuning "craft" { t with forge := b } = boundsFromTuning "craft" t ∧
+    ("craft", (tuningSections.lookup "forge").getD []) ∈ tuningSections.map
+      (fun s => (s.1, s.2)) := by
+  refine ⟨by simp [boundsFromTuning], by simp [boundsFromTuning], by simp [boundsFromTuning],
+    by simp [boundsFromTuning], by decide +kernel⟩
+
+end AutoSE.Providers.Config

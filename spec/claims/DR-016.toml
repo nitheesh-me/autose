@@ -1,0 +1,68 @@
+dr = "DR-016"
+title = "A Reasoning Model's Chain of Thought Is a Separate, Non-Replayed Channel"
+file = "docs/DecisionRecords/DR-016-reasoning-output-is-a-separate-channel.md"
+status = "accepted"
+
+[[claim]]
+id = "DR-016.c1"
+quote = 'The provider implementation reads whichever of the known non-standard fields the runtime used and populates them.'
+kind = "architecture"
+scope = "model"
+reason = ""
+python = ["logic.inference.openai_compatible._reasoning_of", "logic.inference.openai_compatible.OpenAICompatibleChatModel._normalise"]
+
+[[claim]]
+id = "DR-016.c2"
+quote = '`CompletionResult.to_message()` — the assistant message appended to the running history — deliberately omits reasoning.'
+kind = "bound"
+scope = "model"
+reason = ""
+python = ["logic.inference.types.CompletionResult.to_message"]
+
+[[claim]]
+id = "DR-016.c3"
+quote = 'The agent loop consumes reasoning deltas and re-emits them as `agent_reasoning_delta` events.'
+kind = "architecture"
+scope = "model"
+reason = ""
+python = ["logic.common.agent.BaseAgent._stream_round"]
+
+[[claim]]
+id = "DR-016.c4"
+quote = 'A turn with no answer text and no tool call gets the distinct stop reason `empty_answer` rather than being reported as a successful blank response'
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.agent.BaseAgent._final_stop_reason", "logic.common.agent.AgentResult.complete"]
+
+[[claim]]
+id = "DR-016.c5"
+quote = 'Template markers are stripped from the reasoning channel by a filter that holds text back from an opening `<|` until its closing `>` arrives, so a marker split across deltas is still caught.'
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.inference.openai_compatible._ControlTokenFilter.feed", "logic.inference.openai_compatible._ControlTokenFilter.flush"]
+
+[[claim]]
+id = "DR-016.c6"
+quote = 'A held-back fragment that never closes is released after a bounded length, so literal `<` in prose is not swallowed.'
+kind = "bound"
+scope = "model"
+reason = ""
+python = ["logic.inference.openai_compatible._ControlTokenFilter.feed"]
+
+[[claim]]
+id = "DR-016.c7"
+quote = 'Only the reasoning channel is filtered: the answer channel is passed through untouched, because a legitimate answer may contain those characters.'
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.inference.openai_compatible._StreamAccumulator.absorb", "logic.inference.openai_compatible._ControlTokenFilter"]
+
+[[claim]]
+id = "DR-016.c8"
+quote = 'An Adapter iterating an agent or session stream therefore receives the answer and only the answer, while still being able to render thinking distinctly — dimmed, collapsed, or not at all.'
+kind = "ux"
+scope = "out-of-scope"
+reason = "Terminal rendering: how the activity indicator labels a stage's draft text. Tested in Python (tests/model/test_findings_agentloop.py)."
+python = ["tui.activity.ActivityIndicator._on_stage_output_delta", "tui.activity.ActivityIndicator._on_tool_completed", "tui.activity.ActivityIndicator._on_stage_started", "tui.activity.ActivityIndicator._on_stage_finished", "tui.activity.ActivityIndicator._append_thought"]

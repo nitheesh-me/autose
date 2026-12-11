@@ -61,7 +61,7 @@ from logic.common.approval import (
     CallbackApprovalGate,
 )
 from logic.common.browse import list_workspace, read_workspace_file
-from logic.common.changes import FileChange
+from logic.common.changes import FileChange, never_restorable
 from logic.common.context import MIN_USABLE_CONTEXT_TOKENS
 from logic.common.events import CallbackEventSink, Event, EventSink
 from logic.common.processes import (
@@ -136,6 +136,41 @@ APPROVAL_TIMEOUT_SECONDS = 900.0
 #: model connection; past a handful they only slow each other down. Closing one
 #: does not lose it — it is on disk and reopens from the rail.
 MAX_OPEN_SESSIONS = 6
+
+def dashboard_review_changes(changes: tuple[FileChange, ...]) -> str:
+    """How a stopped run tells the person to review or revert the files it
+    changed (DR-045, #105): with this page's controls, and only those it shows
+    for that run. The terminal's `/diff` and `/undo` mean nothing here; typed
+    into the request box they start a run.
+
+    "See the diff" opens the diff viewer on its own card's run. That viewer
+    shows "Undo these changes" only on the run the whole-run undo reverts
+    (`Session._turn_to_undo`, #102). The stopped run is the newest, so when
+    undo could put back one of its changes it is that run, and only then is
+    the button named. (In #102's fallback, when no run holds a change undo
+    could put back, the button is shown on the stopped run too, but it would
+    put nothing back, so it is not named.) When AutoSE kept no copy of any change, there is
+    nothing to review or undo, so no control is named and the message says
+    why. The session bar's Changes button is never named: at 760px or narrower
+    its label is hidden and only its icon shows, so "the Changes button" would
+    name nothing.
+    """
+    if any(never_restorable(change) is None for change in changes):
+        return (
+            'Review them with "See the diff" below; "Undo these changes" there '
+            "puts back what it can."
+        )
+    if any(change.restorable for change in changes):
+        return 'Review them with "See the diff" below.'
+    if changes:
+        why = "; ".join(
+            f"{change.path}: {never_restorable(change)}" for change in changes
+        )
+        return (
+            "AutoSE kept no copy of their contents, so they cannot be reviewed "
+            f"or undone here ({why})."
+        )
+    return ""
 
 #: Where the commands a person saved as watchers are vouched for (DR-047):
 #: outside every workspace, so a repository cannot vouch for its own.
@@ -286,6 +321,8 @@ class _PlanPending:
             "requirements": [dict(item) for item in self.review.requirements],
             "pass_number": self.review.pass_number,
             "problem": self.review.problem,
+            "files_changed": list(self.review.files_changed),
+            "after_execute": self.review.after_execute,
         }
 
 
@@ -601,6 +638,10 @@ class SessionBridge:
         except AutoSEError as exc:
             self._problem = str(exc)
             return None
+        # DR-045 (#105): a stop says how to review or revert what it changed
+        # with this page's controls, not the terminal's /diff and /undo, and
+        # names only the ones shown for the stopped run (#102).
+        session.review_changes_with(dashboard_review_changes)
         live = _Live(session, events=events)
         holder.append(live)
         _restore_queue(live)
@@ -988,6 +1029,7 @@ class SessionBridge:
                     "usage": {"prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0},
                     "history": [],
                     "changes": [],
+                    "undo_turn": None,
                 }
             )
             return state
@@ -1056,6 +1098,9 @@ class SessionBridge:
                 "changes": [
                     change_payload(change) for change in session.last_changes
                 ],
+                # The run "Undo these changes" reverts: the newest with a change
+                # undo could put back, not always the newest that wrote (#102).
+                "undo_turn": session.undo_turn,
             }
         )
         return state
@@ -1083,6 +1128,13 @@ class SessionBridge:
             "waiting": len(live.pending),
             "queued": len(live.queue),
             "plan_waiting": live.plan_pending is not None,
+            # #37: how many files a waiting re-plan comes after, for the inbox.
+            "plan_files_changed": (
+                len(live.plan_pending.review.files_changed) if live.plan_pending else 0
+            ),
+            "plan_after_execute": bool(
+                live.plan_pending and live.plan_pending.review.after_execute
+            ),
             "queue_held": live.queue_held,
             "queue_reopened": live.queue_held and live.queue_reopened,
             "turns": len(session.history),
@@ -1108,7 +1160,7 @@ class SessionBridge:
     def changes(
         self, session_id: str | None = None, *, turn: int | None = None
     ) -> dict[str, Any]:
-        """One turn's writes, with diffs — the last turn's by default (DR-024).
+        """One turn's writes, with diffs — by default the turn undo would revert (DR-024, #102).
 
         *turn* is an index into the session's history, so the Changes tab can
         read any turn's diffs on demand rather than receiving every diff of
@@ -1203,7 +1255,9 @@ class SessionBridge:
         """Start a turn on a worker thread. Returns as soon as it is running.
 
         With *queue*, a prompt for a session that is already working waits in
-        that session's queue and starts when the running turn ends (DR-042).
+        that session's queue. It starts when the running turn succeeds; after a
+        turn that failed or was stopped, or behind a queue already paused, it
+        waits for Resume (DR-042). The answer's "held" says which.
 
         *unattended* is for the automation runner only (DR-047). A prompt a
         person sends — even into a session a schedule opened — is attended,
@@ -1230,11 +1284,18 @@ class SessionBridge:
                 live.queue.append(item)
                 _keep_queue(live)
                 self._publish_for(live, {"kind": "queue", **live.queue_payload()})
-                return {"queued": True, "id": item["id"], "session": live.id}
+                # "held": the queue was already paused, so this waits for Resume
+                # rather than for the run now working (DR-042).
+                return {
+                    "queued": True,
+                    "id": item["id"],
+                    "session": live.id,
+                    "held": live.queue_held,
+                }
             if live.running:
                 raise BridgeError(
-                    "a run is already working in this session; queue this one to "
-                    "start when it ends",
+                    "a run is already working in this session; queue this one "
+                    "to wait in the session's queue",
                     status=409,
                 )
             live.running = True
@@ -1446,8 +1507,9 @@ class SessionBridge:
     def _review_plan(self, live: _Live, review: PlanReview) -> PlanDecision:
         """Park the plan and wait for the person, or for a stop (DR-045).
 
-        No timeout, unlike an approval: nothing has been changed yet, so a plan
-        left unanswered costs nothing but waiting, and a stop ends the wait.
+        No timeout, unlike an approval: before Execute nothing has been changed,
+        so a plan left unanswered costs nothing but waiting, and a stop ends the
+        wait. A re-plan after Execute shows the files already changed (#37).
         """
         if self._yolo and not live.unattended:
             # DR-053: YOLO mode reviews nothing; the plan goes ahead as written.
@@ -1948,9 +2010,16 @@ class SessionBridge:
     def request_tier(
         self, tier: str, *, session_id: str | None = None
     ) -> dict[str, Any]:
-        """Use the tier the person picked, up or down (DR-049)."""
+        """Use the tier the person picked, up or down (DR-049).
+
+        Refused while this session's run works (DR-031, #31): the worker
+        reads and ratchets the tier as the turn starts, so a change from
+        here would land at a moment nobody chose. Switching to Auto is a
+        tier change too.
+        """
         with self._lock:
             live = self._target(session_id)
+            self._require_idle(live)
             if tier == "auto":
                 live.session.auto_classify = True
                 return self._broadcast_state()
@@ -2305,8 +2374,10 @@ class SessionBridge:
         """Run one turn to completion on this thread, narrating as it goes."""
         session = live.session
         # Whether the queue may carry on afterwards: only after a turn that
-        # ran to its end (DR-042).
+        # succeeded. A stopped turn means "wait", and running the next request
+        # after a failed one would compound it (DR-042, #12).
         ended_cleanly = False
+        stream = None
         try:
             stream = session.stream(prompt, tier=tier)
             for chunk in stream:
@@ -2314,7 +2385,7 @@ class SessionBridge:
                     live.answer.append(chunk)
                     self._publish_for(live, {"kind": "answer", "text": chunk})
             turn = stream.turn
-            ended_cleanly = turn is not None and turn.stop_reason != "cancelled"
+            ended_cleanly = turn is not None and turn.succeeded
             if turn is not None:
                 self._publish_for(
                     live,
@@ -2328,23 +2399,36 @@ class SessionBridge:
                 live,
                 {"kind": "failed", "title": "Not implemented yet", "message": str(exc)},
             )
-        except AutoSEError as exc:
-            self._publish_for(
-                live,
-                {"kind": "failed", "title": type(exc).__name__, "message": str(exc)},
-            )
         except Exception as exc:  # noqa: BLE001 - see below
-            # A turn that fails in an unforeseen way must reach the browser as
-            # a failed card, not vanish with the worker thread and leave the
-            # dashboard spinning forever.
-            self._publish_for(
-                live,
-                {
-                    "kind": "failed",
-                    "title": "Unexpected failure",
-                    "message": f"{type(exc).__name__}: {exc}",
-                },
-            )
+            failed = stream.turn if stream is not None else None
+            if failed is not None:
+                # #9: the run was recorded before the error came back up, so it
+                # is in the history: show it as that turn (what it changed, Undo),
+                # not as a second card the history does not know about.
+                self._publish_for(
+                    live,
+                    {
+                        "kind": "turn",
+                        "turn": turn_payload(failed, index=len(session.history) - 1),
+                    },
+                )
+            elif isinstance(exc, AutoSEError):
+                self._publish_for(
+                    live,
+                    {"kind": "failed", "title": type(exc).__name__, "message": str(exc)},
+                )
+            else:
+                # A turn that fails in an unforeseen way must reach the browser
+                # as a failed card, not vanish with the worker thread and leave
+                # the dashboard spinning forever.
+                self._publish_for(
+                    live,
+                    {
+                        "kind": "failed",
+                        "title": "Unexpected failure",
+                        "message": f"{type(exc).__name__}: {exc}",
+                    },
+                )
         finally:
             self._deny_pending(live, "the run ended before this call was answered")
             # DR-034/DR-035: how much of the model landed on the GPU at the

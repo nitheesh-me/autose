@@ -1,0 +1,68 @@
+dr = "DR-027"
+title = "A Non-Interactive JSON Adapter, and What It Proves About DR-002"
+file = "docs/DecisionRecords/DR-027-non-interactive-json-adapter.md"
+status = "accepted"
+
+[[claim]]
+id = "DR-027.c1"
+quote = 'exactly one terminal `result` or `error`.'
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["tui.headless.run_headless", "tui.headless._result"]
+
+[[claim]]
+id = "DR-027.c2"
+quote = 'Events pass through as data rather than being interpreted.'
+kind = "architecture"
+scope = "model"
+reason = ""
+python = ["tui.headless._event"]
+
+[[claim]]
+id = "DR-027.c3"
+quote = '`0` when the turn completed, `1` when it did not — a bound was hit, a stage failed, no runtime answered — and `2` when AutoSE could not be configured or started.'
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["tui.headless.run_headless", "logic.session.Turn.succeeded"]
+
+[[claim]]
+id = "DR-027.c4"
+quote = "The session is constructed with **no approval gate**, so DR-012's `DenyingApprovalGate` applies: a shell or network call in an unattended run is refused"
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["tui.headless.run_headless", "logic.common.approval.DenyingApprovalGate.request"]
+
+[[claim]]
+id = "DR-027.c5"
+quote = '`--yes` remains the deliberate opt-out, and it is attributed — the authorising identity is recorded exactly as it is interactively'
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.approval.AutoApproveGate.authorized_by", "tui.headless.run_headless"]
+
+[[claim]]
+id = "DR-027.c6"
+quote = 'It does **not** carry the raw before/after bytes DR-024 keeps for undo.'
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["tui.headless._change"]
+
+[[claim]]
+id = "DR-027.c7"
+quote = 'A headless run stores its session (DR-026) and accepts `--resume`'
+kind = "architecture"
+scope = "model"
+reason = ""
+python = ["tui.headless.run_headless", "tui.headless._resume_record"]
+
+[[claim]]
+id = "DR-027.c8"
+quote = 'The writer catches **everything** when serialising, not just `TypeError`/`ValueError`'
+kind = "liveness"
+scope = "model"
+reason = ""
+python = ["tui.headless._writer"]

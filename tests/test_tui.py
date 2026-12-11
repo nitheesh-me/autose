@@ -21,7 +21,7 @@ from logic.inference.settings import InferenceSettings
 from logic.session import Session
 from logic.tiers import CRAFT, SPARK
 from tests.support.commands import SLEEP
-from tests.support.fakes import ScriptedChatModel, answer
+from tests.support.fakes import ScriptedChatModel, answer, calls, tool_call
 from tui.activity import ActivityIndicator
 from tui.approval import TerminalApprovalGate
 from tui.cli import main, parse_args
@@ -33,6 +33,7 @@ from tui.render import (
     banner,
     denied_line,
     format_tokens,
+    loopback_notice,
     model_table,
     reasoning_transcript,
     runtime_table,
@@ -559,6 +560,62 @@ def test_a_completed_tool_is_reported_with_its_size():
     assert "1,234" in console.file.getvalue()
 
 
+def test_a_dropped_history_exchange_is_said_in_the_terminal():
+    """DR-004.c4 (#27): the warning line a failed history summary leaves."""
+    console = _console()
+    indicator = ActivityIndicator(console)
+    message = (
+        "Could not summarise older history (HTTP 500); dropped 1 exchange "
+        "from this session's memory."
+    )
+    indicator.emit(Event("history_dropped", message, {"exchanges": 1, "error": "HTTP 500"}))
+    # Held until the app has shown the answer.
+    assert message not in " ".join(console.file.getvalue().split())
+    indicator.flush_notes()
+    assert message in " ".join(console.file.getvalue().split())
+
+
+def test_a_dropped_exchange_shows_under_a_streamed_answer(tmp_path):
+    """The event comes after the answer's last token; the warning waits for the answer's line to
+    end, and sits right under it, with the run's totals after it as usual."""
+    from logic.errors import InferenceError
+    from logic.tuning import SessionTuning, Tuning
+    from tui.app import App
+
+    script = [answer("First."), answer("Second."), InferenceError("inference backend returned HTTP 500")]
+    register_provider(
+        Provider(
+            name="test-tui-27",
+            chat_model=lambda settings: ScriptedChatModel(script),
+            catalog=lambda settings: SimpleNamespace(list_models=lambda: (_MODEL,)),
+            is_local=True,
+        ),
+        replace=True,
+    )
+    console = _console()
+    activity = ActivityIndicator(console)
+    session = Session(
+        inference=InferenceSettings(
+            base_url="http://test/v1", model=_MODEL.name, provider="test-tui-27"
+        ),
+        workspace=Workspace.at(tmp_path),
+        model_info=_MODEL,
+        auto_classify=False,
+        default_tier=SPARK,
+        events=activity,
+        tuning=Tuning(session=SessionTuning(max_history_exchanges=1)),
+    )
+    app = App(session, console=console, approval_gate=TerminalApprovalGate(console),
+              activity=activity)
+    app._turn("one")
+    app._turn("two")
+    lines = [line.rstrip() for line in console.file.getvalue().splitlines()]
+    answer_at = lines.index("Second.")
+    # Right under the answer: no line left open, no blank line between.
+    assert lines[answer_at + 1].lstrip().startswith("! Could not summarise older history")
+    assert "dropped 1 exchange from" in " ".join(lines[answer_at + 1 : answer_at + 3])
+
+
 def test_a_preserved_oversized_result_shows_its_recovery_path():
     console = _console()
     indicator = ActivityIndicator(console)
@@ -1046,6 +1103,149 @@ def test_a_nudge_is_shown_rather_than_a_silent_hang():
     assert "attempt 1" in output
 
 
+@pytest.mark.parametrize(
+    ("message", "data", "line"),
+    [
+        # #79: the answer asked for after a stall has no attempt, and the model did not go quiet.
+        ("asked for the final answer with tools disabled",
+         {"stage": "spark", "cause": "stalled"},
+         "! stalled — asked for the final answer with tools disabled"),
+        # After context thrashing the notice above says why; it was not a stall.
+        ("asked for the final answer with tools disabled",
+         {"stage": "spark", "cause": "context_thrashing"},
+         "! asked for the final answer with tools disabled"),
+        # The model answered, but changed nothing: it did not go quiet either.
+        ("asked to make the changes; none were made",
+         {"stage": "execute", "attempt": 2, "cause": "no_changes"},
+         "! asked to make the changes; none were made (attempt 2)"),
+        ("asked to continue",
+         {"stage": "execute", "attempt": 1, "gathered_evidence": False, "cause": "quiet"},
+         "! model went quiet — asked to continue (attempt 1)"),
+    ],
+)
+def test_a_nudge_line_names_its_cause_and_an_attempt_only_when_there_is_one(message, data, line):
+    console = _console()
+    indicator = ActivityIndicator(console)
+    indicator.emit(Event("agent_nudged", message, data))
+    assert console.file.getvalue().strip() == line
+
+
+def test_a_loopback_with_unlimited_iterations_says_unlimited():
+    """#86, DR-030.c3: no user-facing string prints a cap of `None` or `-1`."""
+    assert "(attempt 1 of unlimited)" in _render(
+        loopback_notice({"target": "execute", "iteration": 1, "cap": None})
+    )
+    assert "(attempt 2 of 3)" in _render(
+        loopback_notice({"target": "execute", "iteration": 2, "cap": 3})
+    )
+
+
+def test_the_status_after_a_tool_in_a_stage_names_the_stage():
+    """#117: inside a stage, the status line goes back to the stage's label after a tool, and
+    to "thinking" once the stage is over."""
+    indicator = ActivityIndicator(_console())
+    indicator.start("thinking")
+    indicator.emit(Event("workflow_started", "", {"tier": "craft", "stages": ["plan", "execute"]}))
+    indicator.emit(Event("stage_started", "Implementing", {"stage": "execute", "title": "Execute"}))
+    indicator.emit(Event("tool_called", "", {"tool": "write_file", "arguments": {"path": "a.py"}}))
+    assert indicator._frame().plain.split()[0] == "write_file"
+    indicator.emit(Event("tool_completed", "", {"tool": "write_file", "result_chars": 3}))
+    assert indicator._frame().plain.startswith(" Implementing")
+    indicator.emit(Event("stage_finished", "", {"stage": "execute"}))
+    assert indicator._frame().plain.startswith(" thinking")
+
+
+def test_a_tool_line_after_an_approval_that_printed_nothing_starts_its_own_row():
+    """#116 under --yes (or a standing allowance): the gate prints nothing, so the indicator
+    ends the streamed text's row itself when the approval is requested."""
+    console = _console()
+    indicator = ActivityIndicator(console)
+    indicator.start()
+    indicator.streamed("Now I'll write it.")
+    console.print("Now I'll write it.", end="")
+    indicator.emit(Event("approval_requested", "", {"tool": "write_file"}))
+    indicator.emit(Event("approval_resolved", "", {"tool": "write_file", "approved": True}))
+    indicator.emit(Event("tool_completed", "", {"tool": "write_file", "result_chars": 3}))
+    indicator.stop()
+    rows = console.file.getvalue().splitlines()
+    assert rows[0] == "Now I'll write it."
+    assert rows[1].lstrip().startswith("⚒ write_file")
+
+
+def test_a_stage_s_text_after_its_reasoning_is_kept_under_the_stage():
+    """#117, DR-016.c8: reasoning and the stage's own text in one round are two segments."""
+    indicator = ActivityIndicator(_console())
+    indicator.start()
+    indicator.emit(Event("workflow_started", "", {"tier": "craft", "stages": ["plan", "execute"]}))
+    indicator.emit(Event("stage_started", "Implementing", {"stage": "execute", "title": "Execute"}))
+    indicator.emit(Event("agent_reasoning_delta", "let me think"))
+    indicator.emit(Event("stage_output_delta", "Wrote retry.py.", {"stage": "execute"}))
+    indicator.emit(Event("stage_finished", "", {"stage": "execute"}))
+    assert indicator.thoughts == (
+        ("thinking", "let me think"), ("Implementing — draft", "Wrote retry.py.")
+    )
+
+
+def test_the_app_ends_an_open_row_once():
+    """#116: `end_row` prints the app's newline after the answer as before and clears the flag,
+    so a line printed above next adds no blank row; `close_row` ends only an open row."""
+    console = _console()
+    indicator = ActivityIndicator(console)
+    indicator.start()
+    indicator.streamed("Done.")
+    console.print("Done.", end="")
+    indicator.close_row()
+    indicator.close_row()
+    indicator.note("a note")
+    indicator.streamed("Again.\n")
+    console.print("Again.\n", end="")
+    indicator.end_row()
+    indicator.note("another")
+    assert console.file.getvalue().splitlines() == ["Done.", "  a note", "Again.", "", "  another"]
+
+
+def test_a_tool_line_after_streamed_text_starts_a_row_of_its_own(tmp_path):
+    """#116, in the real turn: a spark round streams text with no newline and calls a tool. The
+    tool line goes on the next row, and the answer after it ends as before, with no blank row
+    added and none taken away."""
+    from tui.app import App
+
+    (tmp_path / "VERSION").write_text("release-7.3\n", encoding="utf-8")
+    script = [
+        calls(tool_call("read_file", path="VERSION"), content="Let me look at VERSION first."),
+        answer("It is release-7.3."),
+    ]
+    register_provider(
+        Provider(
+            name="test-tui-116",
+            chat_model=lambda settings: ScriptedChatModel(script),
+            catalog=lambda settings: SimpleNamespace(list_models=lambda: (_MODEL,)),
+            is_local=True,
+        ),
+        replace=True,
+    )
+    console = _console()
+    activity = ActivityIndicator(console)
+    session = Session(
+        inference=InferenceSettings(
+            base_url="http://test/v1", model=_MODEL.name, provider="test-tui-116"
+        ),
+        workspace=Workspace.at(tmp_path),
+        model_info=_MODEL,
+        auto_classify=False,
+        default_tier=SPARK,
+        events=activity,
+    )
+    app = App(session, console=console, approval_gate=TerminalApprovalGate(console),
+              activity=activity)
+    app._turn("which release is this?")
+    lines = [line.rstrip() for line in console.file.getvalue().splitlines()]
+    text_at = lines.index("Let me look at VERSION first.")
+    assert lines[text_at + 1].lstrip().startswith("⚒ read_file")
+    assert lines[text_at + 2] == "It is release-7.3."
+    assert lines[text_at + 3] == ""
+
+
 def test_yes_and_workspace_preserve_tuning_and_prompt_overrides(monkeypatch):
     """--yes / --workspace must not silently reset DR-021's tuning and prompt
     overrides back to their defaults."""
@@ -1282,3 +1482,547 @@ def test_terminals_lists_shows_and_stops_background_commands(app):
         assert dispatch(app, "/terminals stop p-none") is True
     finally:
         app.session.close()
+
+
+# -- a run that fails part-way (#9) ------------------------------------------------
+
+
+def test_a_run_that_fails_after_writing_shows_what_it_changed_and_how_to_undo(tmp_path):
+    """#9: the failed run is recorded, so the TUI reports it as a run that did not
+    complete (what it wrote, /undo, why it stopped), not as a bare error panel."""
+    from logic.errors import InferenceError
+    from tests.support.fakes import calls, tool_call
+
+    (tmp_path / "m.py").write_text("value = 1\n", encoding="utf-8")
+    script = [
+        calls(
+            tool_call(
+                "edit_file",
+                path="m.py",
+                edits=[{"old_str": "value = 1", "new_str": "value = 2"}],
+            )
+        ),
+        InferenceError("inference backend returned HTTP 400"),
+    ]
+    register_provider(
+        Provider(
+            name="test-tui-9",
+            chat_model=lambda settings: ScriptedChatModel(script),
+            catalog=lambda settings: SimpleNamespace(list_models=lambda: (_MODEL,)),
+            is_local=True,
+        ),
+        replace=True,
+    )
+    session = Session(
+        inference=InferenceSettings(
+            base_url="http://test/v1", model=_MODEL.name, provider="test-tui-9"
+        ),
+        workspace=Workspace.at(tmp_path),
+        model_info=_MODEL,
+        auto_classify=False,
+        default_tier=SPARK,
+    )
+    app = _app(session, [])
+
+    app._turn("bump the value")
+
+    shown = app.console.file.getvalue()
+    assert "Model call failed" in shown
+    assert "inference backend returned HTTP 400" in shown
+    assert "m.py" in shown and "/undo" in shown
+    assert "InferenceError" not in shown
+    assert session.history[-1].stop_reason == "inference_failed"
+
+
+# -- a reply thrown away and asked again (#110) ----------------------------------
+
+
+class _StoppedThenAnswered:
+    """A model whose first streamed reply is cut off part-way, as the repetition stop
+    (DR-084) or an unparsable tool call (DR-039) cuts it, and whose retry answers."""
+
+    def __init__(self, first: list[str], answer_text: str, error: str, reason: str = ""):
+        from tests.support.fakes import answer as _answer
+
+        self._first = first
+        self._answer = _answer(answer_text)
+        self._error = error
+        self._reason = reason
+        self.calls = 0
+
+    @property
+    def model(self) -> str:
+        return _MODEL.name
+
+    def complete(self, messages, **kwargs):  # pragma: no cover - streaming only
+        raise AssertionError("the terminal streams")
+
+    def stream(self, messages, **kwargs):
+        from logic.errors import MalformedToolCallError
+        from logic.inference.types import StreamChunk
+
+        self.calls += 1
+        if self.calls == 1:
+            for part in self._first:
+                yield StreamChunk(content=part)
+            if self._reason:
+                raise MalformedToolCallError(self._error, reason=self._reason)
+            raise MalformedToolCallError(self._error)
+        yield StreamChunk(content=self._answer.content)
+        yield StreamChunk(result=self._answer)
+
+
+def _stopped_reply_app(tmp_path, first, error="the reply was stopped because it kept "
+                       "repeating itself (x1 = check(1)). Keep commands short",
+                       reason="", model=None):
+    model = model or _StoppedThenAnswered(first, "Use a loop.", error, reason)
+    register_provider(
+        Provider(
+            name="test-tui-110",
+            chat_model=lambda settings: model,
+            catalog=lambda settings: SimpleNamespace(list_models=lambda: (_MODEL,)),
+            is_local=True,
+        ),
+        replace=True,
+    )
+    from tui.app import App
+
+    console = _console()
+    activity = ActivityIndicator(console)
+    session = Session(
+        inference=InferenceSettings(
+            base_url="http://test/v1", model=_MODEL.name, provider="test-tui-110"
+        ),
+        workspace=Workspace.at(tmp_path),
+        model_info=_MODEL,
+        auto_classify=False,
+        default_tier=SPARK,
+        events=activity,
+    )
+    app = App(
+        session,
+        console=console,
+        approval_gate=TerminalApprovalGate(console),
+        activity=activity,
+    )
+    return app, model
+
+
+def test_a_reply_stopped_part_way_is_marked_as_discarded_before_the_retry(tmp_path):
+    """#110: the cut-off text stays on screen (it was already streamed), but a line of
+    its own under it says it was discarded and the model is being asked again, before
+    the retried answer starts (DR-039, DR-014 as amended)."""
+    app, model = _stopped_reply_app(tmp_path, ["Here are the cases:\n", "x1 = check(1)"])
+
+    app._turn("Write test cases for check()")
+
+    shown = app.console.file.getvalue()
+    assert model.calls == 2
+    lines = shown.splitlines()
+    cut = next(i for i, line in enumerate(lines) if line.startswith("x1 = check(1)"))
+    # The cut-off line is ended, not continued by the notice or the answer.
+    assert lines[cut] == "x1 = check(1)"
+    notice = next(i for i, line in enumerate(lines) if "discarded" in line)
+    retried = next(i for i, line in enumerate(lines) if line.startswith("Use a loop."))
+    assert cut < notice < retried
+    assert "the text above was discarded" in lines[notice]
+    assert "asking the model again (1/3)" in lines[notice]
+    # The reason may wrap, but it is said before the retried answer starts.
+    assert "kept repeating itself" in " ".join(lines[notice:retried])
+    assert app.session.history[-1].answer == "Use a loop."
+
+
+@pytest.mark.parametrize("first", [[], ["\n\n"]], ids=["nothing", "blank lines"])
+def test_a_reply_discarded_before_any_text_does_not_point_above(tmp_path, first):
+    """An unparsable tool call with nothing streamed, or only blank lines (round 6): there
+    is no text above to discard, so the line says the model's reply was discarded, not
+    "the text above"."""
+    app, _ = _stopped_reply_app(
+        tmp_path, first, error="ollama: XML syntax error on line 3: element <function> closed"
+    )
+
+    app._turn("read the parser")
+
+    shown = app.console.file.getvalue()
+    assert "the text above" not in shown
+    assert "the model's reply was discarded, asking it again (1/3)" in shown
+    assert "XML syntax error" in shown
+    assert shown.index("discarded") < shown.index("Use a loop.")
+
+
+def test_a_retry_inside_a_stage_keeps_the_stage_s_name():
+    """#110 review: in a staged run the indicator still names the stage after a retry, and
+    the retried stage's draft keeps the stage's label."""
+    console = _console()
+    indicator = ActivityIndicator(console)
+    indicator.start()
+    indicator.emit(Event("workflow_started", data={"tier": "craft", "stages": ["plan"]}))
+    indicator.emit(Event("stage_started", "planning", {"stage": "plan", "title": "Plan"}))
+    indicator.emit(Event("stage_output_delta", "a draft"))
+    indicator.emit(Event("tool_call_malformed", "XML syntax error", {"attempt": 1}))
+    indicator.emit(Event("stage_output_delta", "another draft"))
+    assert indicator._state == "planning"
+    assert indicator.thoughts[-1][0] == "planning — draft"
+    assert "the model's reply was discarded" in console.file.getvalue()
+
+
+def test_the_notice_ends_a_cut_off_line_before_anything_else_is_printed():
+    """#110 review: the cut-off line is ended before the thought summary or the notice, and
+    a line printed since (a tool line) has already ended it, so no blank line is added."""
+    console = _console()
+    indicator = ActivityIndicator(console)
+    indicator.start()
+    indicator.streamed("x1 = check(1)")
+    console.print("x1 = check(1)", end="")
+    indicator.emit(Event("agent_reasoning_delta", "hmm, let me think"))
+    indicator.emit(Event("tool_call_malformed", "kept repeating itself", {"attempt": 1}))
+    lines = console.file.getvalue().splitlines()
+    assert lines[0] == "x1 = check(1)"
+    assert "thought" in lines[1]
+    assert "the text above was discarded" in lines[2]
+
+    console = _console()
+    indicator = ActivityIndicator(console)
+    indicator.start()
+    indicator.streamed("Let me look.")
+    console.print("Let me look.", end="")
+    indicator.emit(Event("round_usage", data={}))
+    indicator.emit(Event("tool_completed", data={"tool": "read_file", "result_chars": 10}))
+    indicator.emit(Event("tool_call_malformed", "XML syntax error", {"attempt": 1}))
+    lines = console.file.getvalue().splitlines()
+    notice = next(i for i, line in enumerate(lines) if "discarded" in line)
+    assert lines[notice - 1].strip(), "no blank line before the notice"
+    assert "the model's reply was discarded" in lines[notice]
+
+    # An approval asked and denied in between (the gate prints its own lines).
+    console = _console()
+    indicator = ActivityIndicator(console)
+    indicator.start()
+    indicator.streamed("I'll write it.")
+    console.print("I'll write it.", end="")
+    indicator.emit(Event("round_usage", data={}))
+    indicator.emit(Event("approval_requested"))
+    console.print()
+    console.print("approve write_file?  n")
+    indicator.emit(Event("approval_resolved", data={"approved": False, "reason": "no"}))
+    indicator.emit(Event("tool_call_malformed", "XML syntax error", {"attempt": 1}))
+    lines = console.file.getvalue().splitlines()
+    notice = next(i for i, line in enumerate(lines) if "discarded" in line)
+    assert lines[notice - 1].strip(), "no blank line before the notice"
+
+
+_REPEATING = (
+    "the reply was stopped because it kept repeating itself (x1 = check(1) x1 = check(1)). "
+    "Keep commands short: generate many cases with a loop instead of writing each one out"
+)
+
+
+def test_a_reply_stopped_for_repeating_itself_says_so_in_words_for_the_user(tmp_path):
+    """#112 review: the row under the notice is the reason in words for the person, not
+    the advice the model is given ("Keep commands short: …"), and it is not cut mid-word
+    (DR-039.c6 as amended)."""
+    app, _ = _stopped_reply_app(
+        tmp_path, ["Here are the cases:\n", "x1 = check(1)"],
+        error=_REPEATING, reason="it kept repeating itself",
+    )
+
+    app._turn("Write test cases for check()")
+
+    lines = app.console.file.getvalue().splitlines()
+    notice = next(i for i, line in enumerate(lines) if "discarded" in line)
+    assert lines[notice + 1].strip() == "it kept repeating itself"
+    shown = app.console.file.getvalue()
+    assert "Keep commands short" not in shown
+    assert "generate many cases" not in shown
+
+
+def test_the_runtime_s_error_is_cut_at_a_word_to_fit_its_row():
+    """#112 review: with no words for the person, the runtime's own error is shown, on one
+    row, cut at a word boundary with "…", not in the middle of a word."""
+    console = Console(file=io.StringIO(), width=60, force_terminal=False, color_system=None)
+    indicator = ActivityIndicator(console)
+    indicator.start()
+    error = (
+        "XML syntax error on line 3: element function was closed by parameter, while "
+        "parsing the arguments of the tool call the model wrote"
+    )
+    indicator.emit(Event("tool_call_malformed", error, {"attempt": 1, "reason": ""}))
+    lines = console.file.getvalue().splitlines()
+    notice = next(i for i, line in enumerate(lines) if "discarded" in line)
+    row = lines[notice + 1].strip()
+    assert len(lines) == notice + 2, "one row, not wrapped"
+    assert row.endswith("…")
+    kept = row[:-1]
+    assert error.startswith(kept)
+    assert error[len(kept)] == " ", f"cut mid-word: {row!r}"
+
+
+class _ToolThenStoppedThenStopped:
+    """Round 1 streams a sentence and calls a tool (kept: the loop acts on it); round 2
+    streams text and is stopped for repeating itself; then the user stops the run while
+    the model is asked again, before it writes anything (DR-030)."""
+
+    def __init__(self, stop, retry_writes="", retry_empty=False, discards=1):
+        self._stop = stop
+        self._discards = discards
+        self._retry_writes = retry_writes
+        self._retry_empty = retry_empty
+        self.calls = 0
+
+    @property
+    def model(self) -> str:
+        return _MODEL.name
+
+    def complete(self, messages, **kwargs):  # pragma: no cover - streaming only
+        raise AssertionError("the terminal streams")
+
+    def stream(self, messages, **kwargs):
+        from logic.errors import MalformedToolCallError
+        from logic.inference.types import StreamChunk
+        from tests.support.fakes import calls, tool_call
+
+        self.calls += 1
+        if self.calls == 1:
+            yield StreamChunk(content="Let me look at VERSION first.")
+            yield StreamChunk(
+                result=calls(
+                    tool_call("read_file", path="VERSION"),
+                    content="Let me look at VERSION first.",
+                )
+            )
+            return
+        if self.calls <= 1 + self._discards:
+            yield StreamChunk(content=f"x{self.calls} = check(1)\nx{self.calls} = check(1)")
+            raise MalformedToolCallError(_REPEATING, reason="it kept repeating itself")
+        if self._retry_empty:
+            from tests.support.fakes import answer
+
+            yield StreamChunk(result=answer(""))
+            return
+        if self._retry_writes:
+            yield StreamChunk(content=self._retry_writes)
+        self._stop()
+        yield StreamChunk(content="never shown")
+
+
+def test_a_stop_after_a_discarded_reply_does_not_call_it_the_answer(tmp_path):
+    """#112 review: the run is stopped right after the notice. The text directly above the
+    stop panel is the reply the notice marked as discarded, so the panel must not say
+    "what is above is as far as it got": it points at the text before that reply."""
+    (tmp_path / "VERSION").write_text("1.0\n")
+    holder: list = []
+    model = _ToolThenStoppedThenStopped(lambda: holder[0].session.request_stop())
+    app, _ = _stopped_reply_app(tmp_path, [], model=model)
+    holder.append(app)
+
+    app._turn("what version is this?")
+
+    # The panel wraps its text inside a border: read it without the border.
+    shown = " ".join(app.console.file.getvalue().replace("│", " ").split())
+    assert model.calls == 3
+    assert app.session.history[-1].answer == "Let me look at VERSION first."
+    assert "the text above was discarded" in shown
+    assert "Stopped by you" in shown
+    assert "what is above is as far as it got" not in shown
+    assert (
+        "the replies marked as discarded above are not part of the answer. As far as it "
+        "got: Let me look at VERSION first." in shown
+    )
+    assert "never shown" not in shown
+
+
+def test_a_stop_after_the_retry_wrote_text_still_points_at_the_text_above(tmp_path):
+    """Unchanged: once the retry has streamed text, what is directly above is that text, so
+    the panel says "what is above is as far as it got", as for any stop mid-reply (DR-030)."""
+    (tmp_path / "VERSION").write_text("1.0\n")
+    holder: list = []
+    model = _ToolThenStoppedThenStopped(
+        lambda: holder[0].session.request_stop(), retry_writes="Use a"
+    )
+    app, _ = _stopped_reply_app(tmp_path, [], model=model)
+    holder.append(app)
+
+    app._turn("what version is this?")
+
+    shown = " ".join(app.console.file.getvalue().replace("│", " ").split())
+    assert model.calls == 3
+    assert "the text above was discarded" in shown
+    assert "Use a" in shown
+    assert "Stopped at your request — what is above is as far as it got." in shown
+    assert "marked as discarded above are not part" not in shown
+
+
+def test_only_a_word_longer_than_half_the_row_is_cut_inside():
+    """DR-039.c10: the cut backs off to the start of the word it falls in, unless that word
+    is longer than half the row."""
+    from tui.activity import _clip_at_word
+
+    assert _clip_at_word("aaaaaaaaaa bbbbbbbbb cc", 20) == "aaaaaaaaaa…"
+    assert _clip_at_word("ab " + "c" * 30, 20) == "ab " + "c" * 16 + "…"
+    assert _clip_at_word("x" * 40, 10) == "x" * 9 + "…"
+    assert _clip_at_word("short", 10) == "short"
+
+
+def test_the_runtime_s_error_is_cut_at_a_word_in_wide_characters_too():
+    """#112 review: the cut counts terminal cells, so an error in wide characters (two
+    cells each) is also cut at a word, with nothing cut again after it."""
+    from rich.cells import cell_len
+
+    console = Console(file=io.StringIO(), width=30, force_terminal=False, color_system=None)
+    indicator = ActivityIndicator(console)
+    indicator.start()
+    error = "错误错误 错误错误 错误错误 错误错误 错误错误"
+    indicator.emit(Event("tool_call_malformed", error, {"attempt": 1}))
+    rows = [line for line in console.file.getvalue().splitlines() if "错" in line]
+    assert len(rows) == 1, "one row, not wrapped"
+    row = rows[0].rstrip()
+    assert cell_len(row) <= 29
+    kept = row.strip()[:-1]
+    assert row.endswith("…") and error.startswith(kept)
+    assert error[len(kept)] == " ", f"cut mid-word: {row!r}"
+
+
+def test_a_turn_that_ends_on_a_discarded_reply_shows_the_answer_again(tmp_path):
+    """#112 review: the retry comes back empty, so the turn answers with round 1's text, and
+    the last text on screen is the discarded reply. The answer is shown again under it, so
+    the screen does not end on text marked as discarded (DR-039.c13)."""
+    (tmp_path / "VERSION").write_text("1.0\n")
+    model = _ToolThenStoppedThenStopped(lambda: None, retry_empty=True)
+    app, _ = _stopped_reply_app(tmp_path, [], model=model)
+
+    app._turn("what version is this?")
+
+    out = app.console.file.getvalue()
+    assert model.calls == 3
+    assert app.session.history[-1].answer == "Let me look at VERSION first."
+    notice = out.index("the text above was discarded")
+    after = out[notice:]
+    assert "the replies marked as discarded above are not part of the answer; the answer is:" in after
+    assert "Let me look at VERSION first." in after
+
+
+def test_a_message_the_loop_capped_is_cut_at_a_word_on_a_wide_terminal():
+    """#112 review: the loop caps the message at 240 characters, which can fall inside a
+    word. On a terminal wider than that the row is still at most 200 cells, so the text is
+    cut again here, at a word, with "…"."""
+    console = Console(file=io.StringIO(), width=260, force_terminal=False, color_system=None)
+    indicator = ActivityIndicator(console)
+    indicator.start()
+    error = ("the runtime could not understand at all what the model wrote " * 5)[:240]
+    assert not error.endswith(" ")
+    indicator.emit(Event("tool_call_malformed", error, {"attempt": 1}))
+    lines = console.file.getvalue().splitlines()
+    notice = next(i for i, line in enumerate(lines) if "discarded" in line)
+    row = lines[notice + 1].strip()
+    assert row.endswith("…")
+    kept = row[:-1]
+    assert error.startswith(kept) and error[len(kept)] == " "
+
+
+def test_a_stop_after_two_discarded_replies_shows_the_answer_it_kept(tmp_path):
+    """#112 review: two replies in a row are discarded, then the run is stopped. The text
+    just before the last discarded reply is the first discarded one, so the panel cannot
+    point at "the text before it": it shows the text the run kept (DR-039.c11)."""
+    (tmp_path / "VERSION").write_text("1.0\n")
+    holder: list = []
+    model = _ToolThenStoppedThenStopped(lambda: holder[0].session.request_stop(), discards=2)
+    app, _ = _stopped_reply_app(tmp_path, [], model=model)
+    holder.append(app)
+
+    app._turn("what version is this?")
+
+    shown = " ".join(app.console.file.getvalue().replace("│", " ").split())
+    assert model.calls == 4
+    assert "asking the model again (2/3)" in shown
+    panel = shown[shown.index("Stopped by you"):]
+    assert "the replies marked as discarded above are not part of the answer" in panel
+    assert "As far as it got: Let me look at VERSION first." in panel
+    assert "x2 = check(1)" not in panel and "x3 = check(1)" not in panel
+
+
+@pytest.mark.parametrize("ending", ["stopped", "empty retry"])
+def test_a_reply_discarded_before_any_text_does_not_repeat_the_kept_answer(tmp_path, ending):
+    """#112 review: round 2 is rejected before it streams any text (a runtime parse error),
+    so nothing on screen was discarded and the kept text is still the last text above. The
+    stop panel points at it as usual, and a turn that answers with it does not print it
+    again."""
+    from logic.errors import MalformedToolCallError
+    from logic.inference.types import StreamChunk
+    from tests.support.fakes import answer, calls, tool_call
+
+    holder: list = []
+
+    class _Model(_ToolThenStoppedThenStopped):
+        def stream(self, messages, **kwargs):
+            self.calls += 1
+            if self.calls == 1:
+                yield StreamChunk(content="Let me look at VERSION first.")
+                yield StreamChunk(result=calls(tool_call("read_file", path="VERSION"),
+                                               content="Let me look at VERSION first."))
+                return
+            if self.calls == 2:
+                raise MalformedToolCallError("ollama: XML syntax error on line 3")
+            if ending == "stopped":
+                holder[0].session.request_stop()
+                yield StreamChunk(content="never shown")
+                return
+            yield StreamChunk(result=answer(""))
+
+    (tmp_path / "VERSION").write_text("1.0\n")
+    model = _Model(lambda: None)
+    app, _ = _stopped_reply_app(tmp_path, [], model=model)
+    holder.append(app)
+
+    app._turn("what version is this?")
+
+    shown = " ".join(app.console.file.getvalue().replace("│", " ").split())
+    assert "the model's reply was discarded" in shown
+    assert "replies marked as discarded" not in shown
+    assert shown.count("Let me look at VERSION first.") == 1
+    if ending == "stopped":
+        assert "Stopped at your request — what is above is as far as it got." in shown
+
+
+def test_an_abort_in_the_history_summary_says_the_turn_was_kept(tmp_path):
+    """#129: a second ctrl-c that lands in the history summary request comes after the turn was
+    recorded, so the terminal says /undo can reach it; an abort before that still says not."""
+    from logic.tuning import SessionTuning, Tuning
+    from tui.app import App
+
+    script = [answer("First."), answer("Second."), KeyboardInterrupt(), KeyboardInterrupt()]
+    register_provider(
+        Provider(
+            name="test-tui-129",
+            chat_model=lambda settings: ScriptedChatModel(script),
+            catalog=lambda settings: SimpleNamespace(list_models=lambda: (_MODEL,)),
+            is_local=True,
+        ),
+        replace=True,
+    )
+    console = _console()
+    activity = ActivityIndicator(console)
+    session = Session(
+        inference=InferenceSettings(
+            base_url="http://test/v1", model=_MODEL.name, provider="test-tui-129"
+        ),
+        workspace=Workspace.at(tmp_path),
+        model_info=_MODEL,
+        auto_classify=False,
+        default_tier=SPARK,
+        events=activity,
+        tuning=Tuning(session=SessionTuning(max_history_exchanges=1)),
+    )
+    app = App(session, console=console, approval_gate=TerminalApprovalGate(console),
+              activity=activity)
+    app._turn("one")
+    app._turn("two")  # its answer streams, then the summary of "one" is interrupted
+    assert len(session.history) == 2
+    said = console.file.getvalue()
+    assert "this turn was kept, so /undo can revert what it changed" in said
+    assert "Could not summarise older history (interrupted); dropped 1 exchange" in " ".join(
+        line.strip() for line in said.splitlines()
+    )
+    assert "not recorded" not in said
+    app._turn("three")  # interrupted in its own model call, before it is recorded
+    assert len(session.history) == 2
+    assert "this turn was not recorded" in console.file.getvalue()

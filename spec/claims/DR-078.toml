@@ -1,0 +1,60 @@
+dr = "DR-078"
+title = "A Dropped TLS Connection Is Retried, and So Is a Lost Name Lookup Once the Host Has Answered"
+file = "docs/DecisionRecords/DR-078-a-dropped-tls-connection-is-retried.md"
+status = "accepted"
+
+[[claim]]
+id = "DR-078.c1"
+quote = "The backoff itself (`_TRANSIENT_RETRY_DELAYS`, about 15 minutes in all) and the rule that a read timeout is not retried are unchanged."
+kind = "bound"
+scope = "model"
+reason = ""
+python = ["logic.inference.openai_compatible.OpenAICompatibleChatModel._post", "logic.inference.openai_compatible.OpenAICompatibleChatModel._is_transient"]
+
+[[claim]]
+id = "DR-078.c2"
+quote = "`ssl.SSLEOFError`, raw or as a `URLError`'s `.reason`, is matched by type in `_is_connection_failure`, with the message (\"EOF occurred in violation of protocol\") as a text fallback the way the existing checks have one."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.inference.openai_compatible._is_connection_failure"]
+
+[[claim]]
+id = "DR-078.c3"
+quote = "`stream` and `_post_once` now also catch `ssl.SSLError` and `ConnectionError`, so a drop while reading the body reaches the same classification instead of escaping unwrapped. A dropped stream then falls back to the retried non-streaming request, as a reset one already did."
+kind = "liveness"
+scope = "model"
+reason = ""
+python = ["logic.inference.openai_compatible.OpenAICompatibleChatModel.stream", "logic.inference.openai_compatible.OpenAICompatibleChatModel._post_once"]
+
+[[claim]]
+id = "DR-078.c4"
+quote = "A certificate that fails verification (`ssl.SSLCertVerificationError`) is a configuration problem. Retrying it for 15 minutes would only hide it, so it raises `InferenceTimeoutError` on the first try, as before."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.inference.openai_compatible._is_connection_failure", "logic.inference.openai_compatible.OpenAICompatibleChatModel._is_transient"]
+
+[[claim]]
+id = "DR-078.c5"
+quote = "After that, a host name that stops resolving is a network blip and is retried with the same backoff. Before that, it is most likely a typo in the configured address, and it fails at once."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.inference.openai_compatible._is_name_lookup_failure", "logic.inference.openai_compatible.OpenAICompatibleChatModel._is_transient", "logic.inference.openai_compatible.OpenAICompatibleChatModel._post_once"]
+
+[[claim]]
+id = "DR-078.c6"
+quote = "`_is_transient` is the one place both paths ask \"is this worth retrying?\"."
+kind = "architecture"
+scope = "model"
+reason = ""
+python = ["logic.inference.openai_compatible.OpenAICompatibleChatModel._is_transient"]
+
+[[claim]]
+id = "DR-078.c7"
+quote = "`ollama_chat.py` and `catalog.py` are not changed."
+kind = "architecture"
+scope = "out-of-scope"
+reason = "A statement about which files a change touched, not about behaviour."
+python = []

@@ -176,11 +176,18 @@ function paletteWaiting(add) {
   // session is opened first, since it should be read before it is approved.
   const review = state.pending_plan;
   if (review) {
+    // A re-plan Validate asked for comes after Execute (DR-045, #37).
+    const changed = (review.files_changed || []).length;
+    const after = changed > 0 || Boolean(review.after_execute);
     add(group, {
       id: `plan:${review.id}`,
       icon: PALETTE_ICONS.plan,
-      label: "Approve the plan and start",
-      hint: "nothing has changed yet",
+      label: after ? "Approve the plan and go on" : "Approve the plan and start",
+      hint: changed
+        ? `${changed} file${changed === 1 ? "" : "s"} already changed`
+        : after
+        ? "Execute already ran"
+        : "nothing has changed yet",
       keywords: "plan review approve yes start",
       keep: true,
       remember: false,
@@ -238,7 +245,7 @@ function paletteThisRun(add) {
   const changed = new Set();
   (state.history || []).forEach((turn) => (turn.changes || []).forEach((change) => changed.add(change.path)));
   if (running) {
-    const stopping = Boolean(state.stopping || stopRequested);
+    const stopping = stopPending(focusId());
     add(group, {
       id: "run:stop",
       icon: PALETTE_ICONS.stop,
@@ -261,10 +268,12 @@ function paletteThisRun(add) {
     run: () => openDiff(),
   });
   // DR-024: undo puts back the most recent run that wrote, and asks first.
+  // #102: that is the run undoTurn() names, not always the newest one.
+  const target = undoTurn();
   add(group, {
     id: "run:undo",
     icon: PALETTE_ICONS.undo,
-    label: "Undo the last run's changes",
+    label: target >= 0 ? `Undo run ${target + 1}'s changes` : "Undo the last run's changes",
     hint: "asks first",
     keywords: "revert restore put back",
     unavailable: !changed.size ? "nothing to undo" : running ? "after this run" : "",

@@ -1,0 +1,69 @@
+# Contracts stated in the code's own docstrings, where no Decision Record states them.
+# `file` is the source file the quote must appear in (whitespace-normalised).
+dr = "CODE"
+title = "Contracts stated in docstrings"
+file = ""
+status = "accepted"
+
+[[claim]]
+id = "CODE.context-fit"
+file = "src/logic/common/context.py"
+quote = "Three messages are mandatory: the system prompt, the request being answered, and the turn the model must respond to now."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.context.ContextBudget._fit", "logic.common.context.ContextBudget.prepare"]
+
+[[claim]]
+id = "CODE.time-budget-in-stage"
+file = "src/logic/workflows/staged.py"
+quote = "an iteration cap alone cannot stop a single stage from running for an hour on slow hardware."
+kind = "bound"
+scope = "model"
+reason = ""
+python = ["logic.workflows.staged.WorkflowBounds"]
+
+[[claim]]
+id = "CODE.stream-false"
+file = "src/logic/inference/settings.py"
+quote = "``False`` sends each round as one non-streaming request."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.inference.settings.InferenceSettings", "logic.inference.openai_compatible.OpenAICompatibleChatModel.stream", "logic.inference.ollama_chat.OllamaChatModel.stream"]
+
+[[claim]]
+id = "CODE.tui-line-above"
+file = "src/tui/activity.py"
+quote = "Emit a permanent line without disturbing the live status."
+kind = "ux"
+scope = "out-of-scope"
+reason = "Terminal rendering: where the activity indicator's lines land on screen. Tested in Python (tests/model/test_findings_agentloop.py)."
+python = ["tui.activity.ActivityIndicator._print_above", "tui.activity.ActivityIndicator.note", "tui.activity.ActivityIndicator._on_tool_completed", "tui.activity.ActivityIndicator.end_row", "tui.activity.ActivityIndicator.close_row", "tui.activity.ActivityIndicator._on_approval_requested", "tui.app.App._render_answer", "tui.app.App._turn"]
+
+[[claim]]
+id = "CODE.requires-changes"
+file = "src/logic/common/agent.py"
+quote = "Whether finishing without one successful write_file/edit_file"
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.agent.BaseAgent._iterate", "logic.common.agent._is_error_result"]
+
+[[claim]]
+id = "CODE.failure-message-for-user"
+file = "src/logic/session.py"
+quote = "AutoSE's own errors are written for the user"
+kind = "ux"
+scope = "out-of-scope"
+reason = "Terminal rendering of a failed turn's answer (src/tui/render.py outcome_panel); tested in tests/model/test_findings_agentloop.py."
+python = ["logic.session.failure_message"]
+
+[[claim]]
+id = "CODE.key-header"
+file = "src/logic/credentials.py"
+quote = "Return *key* stripped, or refuse a value that cannot be a header."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.credentials.validate_api_key"]

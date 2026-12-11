@@ -1,0 +1,60 @@
+dr = "DR-072"
+title = "One Short Validate Prompt, and the Output of Commands Run After the Last Edit"
+file = "docs/DecisionRecords/DR-072-one-short-validate-prompt-and-the-test-output.md"
+status = "accepted"
+
+[[claim]]
+id = "DR-072.c1"
+quote = "The separate short prompt DR-071 added for small changes is no longer needed and is removed, so every change gets the same instructions. A configured `validate` prompt (DR-021) still replaces it."
+kind = "architecture"
+scope = "model"
+reason = ""
+python = ["logic.prompt_overrides.resolve_prompt", "logic.workflows.stages.StageAgent.system_prompt"]
+
+[[claim]]
+id = "DR-072.c2"
+quote = "The execute stage's `run_command` is wrapped like its write tools (DR-008's `instrument`). A result that ends in its exit code is kept with its command. A refusal, a timeout or a command left running in the background has no final output and is not kept."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.workflows.staged._track_commands", "logic.common.agent.BaseAgent.instrument", "logic.common.memory.RequestMemory.note_command"]
+
+[[claim]]
+id = "DR-072.c3"
+quote = "Any accepted write clears what was kept, because a command run before it describes code that has changed."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.memory.RequestMemory.note_file_changed", "logic.common.memory.RequestMemory.note_write", "logic.common.memory.RequestMemory.commands_since_change", "logic.workflows.staged._track_changes"]
+
+[[claim]]
+id = "DR-072.c4"
+quote = "At most the last 3 commands are kept, with the last 2,000 characters of each"
+kind = "bound"
+scope = "model"
+reason = ""
+python = ["logic.common.memory.RequestMemory.note_command"]
+
+[[claim]]
+id = "DR-072.c5"
+quote = "**Validate gets them under \"Commands run after the last edit\".**"
+kind = "architecture"
+scope = "model"
+reason = ""
+python = ["logic.workflows.run_changes.commands_section", "logic.workflows.staged.StagedWorkflow._stage_prompt"]
+
+[[claim]]
+id = "DR-072.c6"
+quote = "The ledger rule now allows `Verified` from \"the diff or command output AutoSE put in your input\"."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.workflows.verdict.derive_verdict"]
+
+[[claim]]
+id = "DR-072.c7"
+quote = "A shell command can change files without a write tool, and such a change does not clear the kept output."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.memory.RequestMemory.note_command", "logic.common.memory.RequestMemory.note_file_changed"]

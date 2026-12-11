@@ -166,6 +166,45 @@ def test_a_failing_compressor_drops_the_oldest_and_records_it():
     assert memory.compression_failures == 1
     assert memory.dropped == 1
     assert memory.summary == ""
+    assert memory.last_compression_error == "summariser unavailable"
+    memory.clear()
+    assert memory.last_compression_error == ""
+
+
+def test_a_failure_whose_message_cannot_be_read_is_still_a_counted_drop():
+    """#27: the error text is read last, and reading it never raises out of the memory."""
+    from logic.common.memory import SessionMemory
+
+    class Unprintable(RuntimeError):
+        def __str__(self):
+            raise ValueError("no words")
+
+    def broken(old, new):
+        raise Unprintable()
+
+    memory = SessionMemory(max_verbatim=1, compress=broken)
+    memory.record("p1", "a1")
+    memory.record("p2", "a2")
+    assert (memory.dropped, memory.compression_failures) == (1, 1)
+    assert memory.last_compression_error == "Unprintable"
+
+
+@pytest.mark.parametrize(("raised", "said"), [(KeyboardInterrupt, "interrupted"),
+                                               (SystemExit, "terminated")])
+def test_an_interrupted_summary_is_a_counted_drop_and_the_interrupt_goes_on(raised, said):
+    """#129: ctrl-c (or a headless SIGTERM) in the summary request is a failed summary."""
+    from logic.common.memory import SessionMemory
+
+    def interrupted(old, new):
+        raise raised()
+
+    memory = SessionMemory(max_verbatim=1, compress=interrupted)
+    memory.record("p1", "a1")
+    with pytest.raises(raised):
+        memory.record("p2", "a2")
+    assert [e.prompt for e in memory.exchanges] == ["p2"]
+    assert (memory.dropped, memory.compression_failures) == (1, 1)
+    assert memory.last_compression_error == said
 
 
 def test_with_no_compressor_overflow_is_dropped_and_counted():
@@ -200,3 +239,50 @@ def test_clearing_resets_every_counter():
     memory.record("p2", "a2")
     memory.clear()
     assert memory.exchanges == () and memory.dropped == 0 and memory.summary == ""
+
+
+@pytest.mark.parametrize(
+    ("configured", "kept"),
+    [(None, 4), (0, 0), (2, 2), (1, 1), (-1, 6), (-5, 6)],
+)
+def test_session_memory_verbatim_bound(configured, kept):
+    """Unset (`None`) keeps the default of 4, `0` keeps none, a positive value is used as
+    given, and any negative means no bound (DR-030, #55)."""
+    from logic.common.memory import SessionMemory
+
+    memory = SessionMemory(max_verbatim=configured, compress=lambda summary, exchange: summary)
+    for index in range(6):
+        memory.record(f"q{index}", f"a{index}")
+    assert [e.prompt for e in memory.exchanges] == [f"q{index}" for index in range(6 - kept, 6)]
+
+
+@pytest.mark.parametrize(
+    ("configured", "length"),
+    [(None, 2_000), (0, 0), (1, 1), (10, 10), (-1, 2_500), (-5, 2_500)],
+)
+def test_session_memory_summary_bound(configured, length):
+    """The summary cap follows the same rule: default when unset, none at `0`, as given, or no
+    bound for a negative."""
+    from logic.common.memory import SessionMemory
+
+    memory = SessionMemory(max_summary_chars=configured)
+    memory.restore("s" * 2_500, [])
+    assert len(memory.summary) == length
+
+
+def test_session_memory_zero_keeps_nothing_and_never_summarises():
+    """`0` for both bounds keeps no exchange and no summary, and never calls the summariser,
+    whose result would be cut to nothing (#55)."""
+    from logic.common.memory import SessionMemory
+
+    calls = []
+    memory = SessionMemory(
+        max_verbatim=0,
+        max_summary_chars=0,
+        compress=lambda summary, exchange: calls.append(exchange) or "summary of earlier turns",
+    )
+    for index in range(6):
+        memory.record(f"q{index}", f"a{index}")
+    assert (memory.exchanges, memory.summary, calls) == ((), "", [])
+    assert memory.dropped == 6
+    assert memory.build_context() == []

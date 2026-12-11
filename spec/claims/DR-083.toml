@@ -1,0 +1,76 @@
+dr = "DR-083"
+title = "Craft and Forge Have No Validate Stage; Execute Checks Its Own Work"
+file = "docs/DecisionRecords/DR-083-craft-and-forge-have-no-validate-stage.md"
+status = "proposed"
+
+[[claim]]
+id = "DR-083.c1"
+quote = "**`craft` is Plan → Execute; `forge` is Design → Plan → Execute.**"
+kind = "architecture"
+scope = "model"
+reason = ""
+python = ["logic.workflows.craft.CraftWorkflow", "logic.workflows.forge.ForgeWorkflow", "logic.workflows.staged.StagedWorkflow.stages"]
+
+[[claim]]
+id = "DR-083.c2"
+quote = "The final answer is Execute's summary and the ledger as Execute left it (`Implemented`, `In Progress` or `Blocked`); nothing is marked `Verified`."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.workflows.craft.CraftWorkflow", "logic.workflows.forge.ForgeWorkflow"]
+
+[[claim]]
+id = "DR-083.c3"
+quote = "The run ends when Execute reports."
+kind = "liveness"
+scope = "model"
+reason = ""
+python = ["logic.workflows.staged.StagedWorkflow.stream"]
+
+[[claim]]
+id = "DR-083.c4"
+quote = '''The constructor's "has no validation stage to gate on" error is removed; with no Validate in the list, the runner already completes after its last stage.'''
+kind = "architecture"
+scope = "model"
+reason = ""
+python = ["logic.workflows.staged.StagedWorkflow", "logic.workflows.staged.StagedWorkflow.stream"]
+
+[[claim]]
+id = "DR-083.c5"
+quote = "It says nothing checks the work after it, so before finishing it checks the work against the original request, not only the plan, by running what it changed and fixing what fails, and leaves no test data or scratch files in the user's files."
+kind = "ux"
+scope = "model"
+reason = ""
+python = ["logic.workflows.prompts.EXECUTE_PROMPT"]
+
+[[claim]]
+id = "DR-083.c6"
+quote = "Its prompt no longer says a later stage will verify its claims."
+kind = "ux"
+scope = "model"
+reason = ""
+python = ["logic.workflows.prompts.EXECUTE_PROMPT"]
+
+[[claim]]
+id = "DR-083.c7"
+quote = "a file the request asks to add to or create that does not exist yet is part of the plan, not a reason to stop."
+kind = "ux"
+scope = "model"
+reason = ""
+python = ["logic.workflows.prompts.PLAN_PROMPT"]
+
+[[claim]]
+id = "DR-083.c8"
+quote = "The Validate stage itself (`VALIDATE` in `stages.py`, `verdict.py`, the loopback code in `staged.py`) is left in place, unused, until this is confirmed"
+kind = "architecture"
+scope = "model"
+reason = ""
+python = ["logic.workflows.stages.VALIDATE", "logic.workflows.verdict.derive_verdict"]
+
+[[claim]]
+id = "DR-083.c9"
+quote = "The paragraph about findings sent back by Validate is removed."
+kind = "ux"
+scope = "model"
+reason = ""
+python = ["logic.workflows.prompts.EXECUTE_PROMPT"]

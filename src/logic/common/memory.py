@@ -19,6 +19,8 @@ from __future__ import annotations
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 
+from ..limits import count_limit
+
 __all__ = ["AgentMemory", "RequestMemory", "SessionMemory", "Exchange"]
 
 
@@ -30,7 +32,13 @@ class AgentMemory:
     caller does that one field at a time.
     """
 
-    __slots__ = ("messages", "round_count", "tool_call_count", "last_content")
+    __slots__ = (
+        "messages",
+        "round_count",
+        "tool_call_count",
+        "last_content",
+        "request_index",
+    )
 
     def __init__(self) -> None:
         self.messages: list[dict] = []
@@ -39,6 +47,10 @@ class AgentMemory:
         #: The most recent non-empty assistant content, kept so an exhausted
         #: round budget can surface a partial draft instead of nothing.
         self.last_content: str = ""
+        #: Where the request this call answers sits in ``messages``: the first
+        #: user turn after the session context. Fitting keeps it and treats
+        #: the context in front of it as older (#10).
+        self.request_index: int | None = None
 
     def seed(
         self, system_prompt: str, session_context: Iterable[dict] | None = None
@@ -52,8 +64,11 @@ class AgentMemory:
         self.messages = [{"role": "system", "content": system_prompt}]
         if session_context:
             self.messages.extend(session_context)
+        self.request_index = None
 
     def add_user(self, content: str) -> None:
+        if self.request_index is None:
+            self.request_index = len(self.messages)
         self.messages.append({"role": "user", "content": content})
 
     def add_assistant(self, message: dict) -> None:
@@ -207,9 +222,12 @@ class RequestMemory:
 
     # -- changed files ------------------------------------------------------
 
-    def note_file_changed(self, path: str) -> None:
-        # A command run before this write describes code that is gone.
+    def note_write(self) -> None:
+        """An accepted write: a command run before it describes code that is gone (DR-072)."""
         self._commands.clear()
+
+    def note_file_changed(self, path: str) -> None:
+        self.note_write()
         if path not in self._files_changed:
             self._files_changed.append(path)
 
@@ -233,6 +251,11 @@ class RequestMemory:
 
 class SessionMemory:
     """Bounded rolling history for one interactive session (DR-004).
+
+    Both bounds accept ``-1`` (any negative) for "no bound", as every cap does
+    under DR-030: a repo that opts in keeps its whole history verbatim. ``0``
+    keeps no verbatim exchange (each is folded into the summary at once), or no
+    summary; both at ``0`` keep nothing. Leaving a bound unset keeps the default.
 
     Keeps the last few ``(prompt, answer)`` exchanges verbatim, plus one
     rolling summary of everything older. It never sees a raw tool-call
@@ -259,8 +282,20 @@ class SessionMemory:
         max_summary_chars: int | None = None,
         compress: Callable[[str, str], str] | None = None,
     ) -> None:
-        self._max_verbatim = max_verbatim or self.MAX_VERBATIM_EXCHANGES
-        self._max_summary_chars = max_summary_chars or self.MAX_SUMMARY_CHARS
+        # DR-030: unset (`None`) keeps the default; -1 (any negative) means no
+        # bound and is normalised to `None` here; 0 is taken literally (no
+        # verbatim exchange, or no summary), since a session that remembers no
+        # exchanges still works.
+        self._max_verbatim: int | None = (
+            self.MAX_VERBATIM_EXCHANGES
+            if max_verbatim is None
+            else count_limit(max_verbatim, minimum=0)
+        )
+        self._max_summary_chars: int | None = (
+            self.MAX_SUMMARY_CHARS
+            if max_summary_chars is None
+            else count_limit(max_summary_chars, minimum=0)
+        )
         #: Strategy seam: how older history is condensed. ``None`` means no
         #: summariser is attached, and overflow is dropped rather than summarised.
         self._compress = compress
@@ -270,6 +305,9 @@ class SessionMemory:
         #: by callers that want to tell the user history was dropped.
         self.dropped = 0
         self.compression_failures = 0
+        #: Why the latest compression failed (the summariser's error), for the
+        #: caller that reports the drop; ``""`` while none has failed.
+        self.last_compression_error = ""
 
     @property
     def exchanges(self) -> tuple[Exchange, ...]:
@@ -284,6 +322,7 @@ class SessionMemory:
         self._summary = ""
         self.dropped = 0
         self.compression_failures = 0
+        self.last_compression_error = ""
 
     def restore(
         self, summary: str, exchanges: Iterable[tuple[str, str]]
@@ -301,15 +340,19 @@ class SessionMemory:
         # Drop, do not compress: these are already-summarised leftovers, and
         # paying for a compression call at resume time would make opening an
         # old session cost an inference request.
-        while len(self._exchanges) > self._max_verbatim:
+        while self._over_verbatim():
             self._exchanges.pop(0)
             self.dropped += 1
 
     def record(self, prompt: str, answer: str) -> None:
         """Promote one completed request's final pair, then re-bound."""
         self._exchanges.append(Exchange(prompt=prompt, answer=answer))
-        while len(self._exchanges) > self._max_verbatim:
+        while self._over_verbatim():
             self._absorb(self._exchanges.pop(0))
+
+    def _over_verbatim(self) -> bool:
+        """More exchanges are held than the verbatim bound allows (never, when unbounded)."""
+        return self._max_verbatim is not None and len(self._exchanges) > self._max_verbatim
 
     def build_context(self) -> list[dict]:
         """Render history as messages for a stage prompt.
@@ -336,16 +379,38 @@ class SessionMemory:
 
     def _absorb(self, exchange: Exchange) -> None:
         """Fold the oldest exchange into the rolling summary, or drop it."""
-        if self._compress is None:
+        # No summariser, or a summary capped at nothing: a compression call
+        # would cost an inference request only to be cut to "".
+        if self._compress is None or self._max_summary_chars == 0:
             self.dropped += 1
             return
         try:
             summary = self._compress(self._summary, exchange.render())
-        except Exception:  # noqa: BLE001 - a failing summariser must not retry forever
+        except Exception as exc:  # noqa: BLE001 - a failing summariser must not retry forever
             self.compression_failures += 1
             self.dropped += 1
+            self.last_compression_error = _describe(exc)
             return
+        except BaseException as exc:
+            # A second ctrl-c in the summary request (#129), or a run ended by
+            # SIGTERM/SIGHUP (`SystemExit`, DR-062): a failed summary like any
+            # other, so the drop is counted (and reported by `Session._record`),
+            # then the interrupt goes on.
+            self.compression_failures += 1
+            self.dropped += 1
+            self.last_compression_error = (
+                "interrupted" if isinstance(exc, KeyboardInterrupt) else "terminated"
+            )
+            raise
         self._summary = (summary or "").strip()[: self._max_summary_chars]
+
+
+def _describe(exc: BaseException) -> str:
+    """Why a summary failed, in words; never raises, since its `__str__` is arbitrary code."""
+    try:
+        return str(exc) or type(exc).__name__
+    except Exception:  # noqa: BLE001 - see the docstring
+        return type(exc).__name__
 
 
 @dataclass(frozen=True)

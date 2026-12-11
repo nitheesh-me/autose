@@ -1,0 +1,76 @@
+dr = "DR-070"
+title = "A Failed Write Sent Again Is Refused, and a Third Send Ends the Call"
+file = "docs/DecisionRecords/DR-070-a-failed-write-sent-again-is-refused.md"
+status = "accepted"
+
+[[claim]]
+id = "DR-070.c1"
+quote = "The loop records each write that fails, keyed on its tool and arguments, the same way the read-only repeat guard keys on them."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.agent.BaseAgent._iterate", "logic.common.agent.BaseAgent._repeat_key"]
+
+[[claim]]
+id = "DR-070.c2"
+quote = "**First send:** it runs and fails as before."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.agent.BaseAgent._iterate"]
+
+[[claim]]
+id = "DR-070.c3"
+quote = "**Second send:** it is not run."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.agent.BaseAgent._iterate", "logic.common.agent.BaseAgent._check_repeated_call"]
+
+[[claim]]
+id = "DR-070.c4"
+quote = "**Third send:** it is refused the same way, and the call ends after that round as a stall does. An `agent_stalled` event names the write, and the model is asked once for its answer with tools removed"
+kind = "bound"
+scope = "model"
+reason = ""
+python = ["logic.common.agent.BaseAgent._iterate", "logic.common.agent.BaseAgent._answer_without_tools", "logic.common.agent.BaseAgent._final_stop_reason"]
+
+[[claim]]
+id = "DR-070.c5"
+quote = "The record is cleared when any write succeeds and whenever a shell command runs, because either may change what the same write would now do. Reads and git queries do not clear it."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.agent.BaseAgent._iterate", "logic.common.agent._may_have_changed_files", "logic.common.execution.ToolExecutor.execute", "logic.common.execution.ToolExecutor._invoke", "logic.common.tools.shell.run_command"]
+
+[[claim]]
+id = "DR-070.c6"
+quote = "A write the user denies at an approval prompt is never recorded: its result is a denial, not an error, so the user is asked again if the model resends it."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.agent.BaseAgent._iterate", "logic.common.agent._is_error_result", "logic.common.approval.denial_result"]
+
+[[claim]]
+id = "DR-070.c7"
+quote = "A failing write sent twice with a different, equally wrong argument is not caught by this guard. The six-round guard still catches it."
+kind = "bound"
+scope = "model"
+reason = ""
+python = ["logic.common.agent.BaseAgent._iterate", "logic.common.agent.BaseAgent._is_new_evidence"]
+
+[[claim]]
+id = "DR-070.c8"
+quote = "The refusal states only facts the loop has checked: the same call failed before, and no file has changed since."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.agent.BaseAgent._iterate", "logic.common.agent.BaseAgent._file_state"]
+
+[[claim]]
+id = "DR-070.c9"
+quote = "The record also keeps what the failed write's file held when it failed, and a later send is refused only while the file still holds it."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.agent.BaseAgent._iterate", "logic.common.agent.BaseAgent._file_state"]

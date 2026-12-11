@@ -33,7 +33,27 @@ _VERDICT_LINE = re.compile(
     r"^\s*VERDICT:\s*(?P<outcome>PASS|FAIL)\b\s*(?P<rest>.*)$",
     re.MULTILINE | re.IGNORECASE,
 )
-_TARGET = re.compile(r"\b(design|plan|execute)\b", re.IGNORECASE)
+#: The stage slot: the first word after FAIL, as in ``VERDICT: FAIL plan — …``.
+#: Only that word names a stage (#2): a stage mentioned later, in the reason,
+#: is prose ("the test for the plan parser fails"). Whatever a model puts
+#: before the word is skipped, as long as it is not a word itself: markdown,
+#: quotes, brackets, arrows, dashes, colons (``FAIL **plan**``, ``FAIL “plan”``,
+#: ``FAIL → plan``, ``FAIL: plan``). So is a ``stage`` or ``target`` label
+#: (``FAIL **Stage:** plan``). The stage must be the whole word: ``plan_parser``,
+#: ``planning``, ``plan.md`` and ``execute.py`` are not a stage. Closing marks
+#: and a colon right after it are part of the slot (``“plan”``, ``**plan**``,
+#: ``plan:missing tests``); ``plan's`` keeps its ``'s``. A PASS line has no slot.
+_TARGET = re.compile(
+    r"^\W*(?:(?:stage|target)\b\W*)?(design|plan|execute)(?!\w|[./]\w)"
+    r"(?:[*`\"')\]}>~“”‘’»›]+(?!\w))?:?",
+    re.IGNORECASE,
+)
+#: Separators between the slot and the reason: spaces and long dashes, and a run
+#: of ``-:.,;|`` only when a space follows it, so the validator's ``-1``,
+#: ``--force``, ``.gitignore`` or ``|x|`` keeps its first character.
+_LEAD = re.compile(r"^(?:\s|[—–]|[-:.,;|]+(?=\s|$))+")
+#: Whether the validator's leftover text says anything (not just punctuation).
+_SAYS_SOMETHING = re.compile(r"\w")
 
 
 @dataclass(frozen=True)
@@ -50,10 +70,15 @@ class Verdict:
     #: so a user can see the gate did something, not just that it failed.
     overridden: bool = False
     issues: tuple[str, ...] = field(default_factory=tuple)
-    #: True when every unmet requirement is `Unverified`: the validator found
-    #: no defect, it just did not get to check. Re-checking is the remedy,
-    #: not another implementation pass.
+    #: True when something is unmet and every unmet requirement is
+    #: `Unverified`: the validator did not get to check them, whatever its
+    #: verdict line says (DR-068, #7).
+    #: Re-checking is the remedy, not another implementation pass.
     unchecked_only: bool = False
+    #: What the validator wrote after an explicit ``VERDICT: FAIL`` while
+    #: requirements were unmet, kept apart from ``feedback`` so that a re-check
+    #: can pass it on (#7). Empty for a PASS line or no line.
+    reason: str = ""
 
     def describe(self) -> str:
         if self.passed:
@@ -80,12 +105,17 @@ def derive_verdict(
     unmet = tuple(unverified_ids(requirements))
     claimed_pass, stated_target, stated_feedback = _read_verdict_line(report)
     target = _resolve_target(stated_target, available_targets)
+    if not _SAYS_SOMETHING.search(stated_feedback):
+        # Only punctuation left after the slot ("FAIL plan."): nothing said.
+        stated_feedback = ""
 
     if unmet:
-        # DR-005: a claimed pass is not accepted at face value.
-        feedback = stated_feedback or (
-            "These requirements are not verified: " + ", ".join(unmet)
-        )
+        # DR-005: a claimed pass is not accepted at face value, and the
+        # loopback names the unmet IDs whatever the line says (#1). The
+        # validator's own words follow, as what it said, not as the reason.
+        feedback = "These requirements are not verified: " + ", ".join(unmet) + "."
+        if stated_feedback:
+            feedback += " The validator said: " + stated_feedback
         return Verdict(
             passed=False,
             target=target,
@@ -98,6 +128,7 @@ def derive_verdict(
                 for item in requirements
                 if not item.is_verified
             ),
+            reason=stated_feedback if claimed_pass is False else "",
         )
 
     if claimed_pass is False:
@@ -132,10 +163,12 @@ def _read_verdict_line(report: str) -> tuple[bool | None, str, str]:
     match = matches[-1]
     passed = match.group("outcome").upper() == "PASS"
     rest = match.group("rest").strip()
-    target_match = _TARGET.search(rest)
+    # Only a FAIL line has a stage slot (DR-017: ``VERDICT: PASS`` /
+    # ``VERDICT: FAIL <stage> — <reason>``); after PASS every word is prose.
+    target_match = None if passed else _TARGET.match(rest)
     target = target_match.group(1).lower() if target_match else ""
     feedback = rest[target_match.end() :] if target_match else rest
-    return passed, target, feedback.lstrip(" —–-:").strip()
+    return passed, target, _LEAD.sub("", feedback).strip()
 
 
 def _resolve_target(stated: str, available: Sequence[str]) -> str:

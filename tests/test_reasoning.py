@@ -278,6 +278,100 @@ def test_running_out_of_output_budget_is_reported_distinctly(workspace):
     assert result.stop_reason == "output_budget_exhausted"
 
 
+def test_running_out_of_room_after_a_draft_is_still_reported(workspace):
+    """DR-019, #20: a draft does not hide a silent turn cut off by the output cap;
+    the draft is kept as the text, but the call did not answer."""
+    model = ScriptedChatModel(
+        [
+            calls(tool_call("read_file", path="m.txt"), content="let me look"),
+            CompletionResult(content="", reasoning="…", finish_reason="length"),
+        ]
+    )
+    result = _Stage(model=model, tools=catalog_subset("read_file"), workspace=workspace).run("go")
+    assert (result.stop_reason, result.content, result.complete) == (
+        "output_budget_exhausted", "let me look", False
+    )
+
+
+def test_a_silent_turn_out_of_room_is_not_nudged(workspace):
+    """DR-019, #20: asking again would hit the same cap, so the first silent
+    `length` turn ends the call, with no nudge and no further request."""
+    events = RecordingEventSink()
+    truncated = CompletionResult(content="", reasoning="…", finish_reason="length")
+    model = ScriptedChatModel([truncated, answer("too late")])
+    result = _Stage(model=model, tools={}, workspace=workspace, events=events).run("go")
+    assert result.stop_reason == "output_budget_exhausted"
+    assert not events.of_type("agent_nudged")
+    assert model.call_count == 1
+
+
+def test_an_execute_stage_out_of_room_is_not_asked_for_changes(workspace):
+    """DR-019, #20: the no-changes nudge does not apply to a turn out of room either."""
+    events = RecordingEventSink()
+    truncated = CompletionResult(content="", reasoning="…", finish_reason="length")
+    model = ScriptedChatModel([truncated, answer("too late")])
+    stage = _Stage(model=model, tools={}, workspace=workspace, events=events)
+    stage.requires_changes = True
+    assert stage.run("go").stop_reason == "output_budget_exhausted"
+    assert not events.of_type("agent_nudged")
+
+
+def test_a_forced_answer_out_of_room_is_reported_not_stalled(workspace):
+    """DR-019, #20: after a stall the answer is asked for without tools; if that
+    reply is cut off by the output cap with no text, the call ran out of room,
+    and is reported so rather than as going in circles."""
+    (workspace.root / "m.txt").write_text("x", encoding="utf-8")
+
+    class _ReadsThenOutOfRoom(ScriptedChatModel):
+        def complete(self, messages, *, tools=None, **kwargs):
+            if tools is None:
+                return CompletionResult(content="", reasoning="…", finish_reason="length")
+            return calls(tool_call("read_file", path="m.txt"), content="still looking")
+
+    stage = _Stage(model=_ReadsThenOutOfRoom([]), tools=catalog_subset("read_file"),
+                   workspace=workspace)
+    result = stage.run("go")
+    assert (result.stop_reason, result.content) == ("output_budget_exhausted", "still looking")
+
+
+def test_the_forced_answer_is_announced_before_it_is_asked_for(workspace):
+    """#79: the nudge for the answer without tools comes before that request, so a person
+    sees why the run is waiting, and it says it follows a stall: it has no attempt number,
+    and it is not a silent turn."""
+    (workspace.root / "m.txt").write_text("x", encoding="utf-8")
+    events = RecordingEventSink()
+    seen: list[int] = []
+
+    class _ReadsThenAnswers(ScriptedChatModel):
+        def complete(self, messages, *, tools=None, **kwargs):
+            if tools is None:
+                seen.append(len(events.of_type("agent_nudged")))
+                return answer("the answer")
+            return calls(tool_call("read_file", path="m.txt"))
+
+    stage = _Stage(model=_ReadsThenAnswers([]), tools=catalog_subset("read_file"),
+                   workspace=workspace, events=events)
+    assert stage.run("go").content == "the answer"
+    (nudge,) = events.of_type("agent_nudged")
+    assert seen == [1]
+    assert nudge.data.get("cause") == "stalled"
+    assert "attempt" not in nudge.data
+
+
+def test_each_nudge_says_what_it_follows(workspace):
+    """#79: the terminal words a nudge by its cause; a silent turn is "quiet", an Execute
+    stage that changed nothing is "no_changes"."""
+    events = RecordingEventSink()
+    silent = CompletionResult(content="", reasoning="…", finish_reason="stop")
+    stage = _Stage(model=ScriptedChatModel([silent] + [answer("done")] * 4),
+                   tools={}, workspace=workspace, events=events)
+    stage.requires_changes = True
+    stage.run("go")
+    assert [e.data.get("cause") for e in events.of_type("agent_nudged")] == [
+        "quiet", "no_changes", "no_changes", "no_changes"
+    ]
+
+
 def test_a_turn_with_a_prior_draft_is_still_an_answer(workspace):
     (workspace.root / "m.txt").write_text("x", encoding="utf-8")
     model = ScriptedChatModel(
@@ -289,6 +383,29 @@ def test_a_turn_with_a_prior_draft_is_still_an_answer(workspace):
     result = _Stage(model=model, tools=catalog_subset("read_file"), workspace=workspace).run("go")
     assert result.stop_reason == "answered"
     assert result.content == "let me look"
+
+
+@pytest.mark.parametrize("blank", ["\n", "  ", "\n\t \n"])
+def test_a_blank_turn_after_a_draft_answers_with_the_draft(workspace, blank):
+    """DR-016, #19: a last turn of only whitespace is as empty as "", so the draft
+    is the answer rather than the whitespace reported as a successful one."""
+    model = ScriptedChatModel(
+        [
+            calls(tool_call("read_file", path="m.txt"), content="let me look"),
+            CompletionResult(content=blank, finish_reason="stop"),
+        ]
+    )
+    result = _Stage(model=model, tools=catalog_subset("read_file"), workspace=workspace).run("go")
+    assert (result.content, result.stop_reason) == ("let me look", "answered")
+
+
+def test_a_blank_turn_with_nothing_drafted_is_an_empty_answer(workspace):
+    """DR-016, #19: with no draft, a whitespace-only turn is `empty_answer`, and
+    the result carries no text rather than the whitespace."""
+    blank = CompletionResult(content="\n", finish_reason="stop")
+    model = ScriptedChatModel([blank, blank, blank])
+    result = _Stage(model=model, tools={}, workspace=workspace).run("go")
+    assert (result.content, result.stop_reason, result.complete) == ("", "empty_answer", False)
 
 
 def test_is_empty_distinguishes_a_tool_call_from_nothing():

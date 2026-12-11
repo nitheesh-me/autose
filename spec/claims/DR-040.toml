@@ -1,0 +1,52 @@
+dr = "DR-040"
+title = "The Inspector's Changes Tab Lists Every Turn's Writes and Reads Any Turn's Diff on Demand"
+file = "docs/DecisionRecords/DR-040-the-changes-tab-reads-any-turn-s-diff.md"
+status = "accepted"
+
+[[claim]]
+id = "DR-040.c1"
+quote = "`GET /api/changes` takes an optional `turn` (an index into the session's history) and returns that turn's changes with diffs; without it, the last turn's, as before."
+kind = "architecture"
+scope = "model"
+reason = ""
+python = ["gui.bridge.SessionBridge.changes", "gui.server._turn_of"]
+
+[[claim]]
+id = "DR-040.c2"
+quote = 'An index outside the history is a 404; one that is not a number, a 400.'
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["gui.bridge.SessionBridge.changes", "gui.server._turn_of"]
+
+[[claim]]
+id = "DR-040.c3"
+quote = 'Diffs stay out of the state snapshot'
+kind = "bound"
+scope = "model"
+reason = ""
+python = ["gui.payloads.turn_payload", "gui.bridge.SessionBridge.snapshot"]
+
+[[claim]]
+id = "DR-040.c4"
+quote = '**Undo** appears only on the most recent turn that wrote, because that is what `undo` reverts (DR-024)'
+kind = "ux"
+scope = "out-of-scope"
+reason = "Dashboard Changes-tab rendering."
+python = []
+
+[[claim]]
+id = "DR-040.c5"
+quote = "Undo is still the latest writing turn only; an older turn's changes can be read but not reverted from here."
+kind = "architecture"
+scope = "out-of-scope"
+reason = "Superseded by DR-061: POST /api/undo can put back one file of an older run (Session.undo_file)."
+python = ["logic.session.Session.undo_last_change", "gui.bridge.SessionBridge.undo"]
+
+[[claim]]
+id = "DR-040.c6"
+quote = "a turn whose changes undo can never put back no longer counts as one that wrote, so the button follows the turn `undo` now picks"
+kind = "ux"
+scope = "out-of-scope"
+reason = "Dashboard Changes-tab rendering; the state's `undo_turn` is the run `_turn_to_undo` picks (DR-024.c15), and tests/test_gui.py checks the page offers Undo only there."
+python = []

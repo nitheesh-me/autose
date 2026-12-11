@@ -3,7 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-11-20
 - **Decision owners:** AutoSE maintainers
-- **Scope:** HTTP error handling in `OpenAICompatibleChatModel` (`src/logic/inference/openai_compatible.py`): `_raise_for_http_error` and the `HTTPError` branch of `stream`. `_CONTEXT_ERROR_HINTS`, the transient statuses (`_TRANSIENT_HTTP_CODES`) and the backoff are unchanged. `ollama_chat.py` is not changed. Fixes `docs/PROBLEMS.md` P17.
+- **Scope:** HTTP error handling in `OpenAICompatibleChatModel` (`src/logic/inference/openai_compatible.py`): `_raise_for_http_error` and the `HTTPError` branch of `stream`. `_CONTEXT_ERROR_HINTS`, the transient statuses (`_TRANSIENT_HTTP_CODES`) and the backoff are unchanged. `ollama_chat.py` is not changed. Fixes `docs/PROBLEMS.md` P17. Amended for Ollama's client (#13).
 
 ## Context
 
@@ -28,6 +28,8 @@ A context overflow is a refusal of the request itself: the servers AutoSE talks 
 
 - `_raise_for_http_error` returns at once unless the status is 400, 413 or 422 (`_CONTEXT_ERROR_CODES`). Only then are the hint words looked for. The hint list itself is not changed: under those statuses it has done its job, and narrowing it would risk missing a real overflow worded in a way not seen yet.
 - The `HTTPError` branch of `stream` skips the translation for a transient status (429, 502, 503, 504) and goes straight to the non-streaming fallback, which retries it with the existing backoff, as `complete` already did.
+
+**Amended (2026-12-07, #13):** Ollama's client (`OllamaChatModel` in `ollama_chat.py`, used by the `ollama` and `ollama-cloud` providers) follows the same rule. It reads its context hints only on a refused request (400, 413, 422). A tool call Ollama could not parse is still recognised at any status, since Ollama answers that with a 500 (DR-039). An error Ollama sends inside a stream has no status, so its text alone decides. Its `stream` handles a failure as the OpenAI-compatible `stream` does: a transient status, a dropped connection or an HTTP protocol error falls back to the retried non-streaming request, and any other network error ends the run with `InferenceTimeoutError`.
 
 ## Consequences
 

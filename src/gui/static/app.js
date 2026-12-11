@@ -44,7 +44,7 @@ const TIPS = [
   },
   {
     title: "Review what changed before you trust it",
-    text: "The Changes tab shows a diff of every file this session changed. Undo puts the last run's files back, and the record keeps them, struck through.",
+    text: "The Changes tab shows a diff of every file this session changed. Undo puts back the last run it can, and the record keeps its files, struck through.",
   },
   {
     title: "Stop keeps what it produced. Reloading loses it",
@@ -316,6 +316,9 @@ function handleFrame(frame) {
         entry.current = frame.current || null;
         if (!frame.running) entry.stopping = false;
       }
+      // A turn started or ended: whatever Stop was pressed here for this
+      // session has been answered, whether or not it is the one on screen.
+      stopsRequested.delete(id);
       // The authoritative "is a turn running" for everything that renders off
       // it — the composer, the tier and model pickers, the presence label, the
       // Stop control. The server only broadcasts a full state frame when a
@@ -324,7 +327,6 @@ function handleFrame(frame) {
       if (state && isFocused(id)) {
         state.running = Boolean(frame.running);
         if (!frame.running) state.stopping = false;
-        stopRequested = false;
       }
       if (frame.running) {
         startRun(id, frame.current || {});
@@ -356,6 +358,7 @@ function handleFrame(frame) {
           : `Stopping ${shortId(id)} after its current step.`
       );
       renderStatus();
+      renderHeader(); // a stop holds the queue, so the tier note changes
       renderRail();
       break;
     }
@@ -425,6 +428,8 @@ function handleFrame(frame) {
         state.queue_held = Boolean(frame.held);
         state.queue_reopened = Boolean(frame.reopened);
         renderConversation();
+        renderStatus(); // the composer's hint says what a queued request waits for
+        renderHeader(); // and the tier note, how long the switch stays locked
       }
       renderRail();
       break;
@@ -436,11 +441,15 @@ function handleFrame(frame) {
       }
       {
         const entry = openEntry(id);
-        if (entry) entry.plan_waiting = true;
+        if (entry) {
+          entry.plan_waiting = true;
+          entry.plan_files_changed = (frame.review.files_changed || []).length;
+          entry.plan_after_execute = Boolean(frame.review.after_execute);
+        }
       }
       notifyAbout(id, {
         title: "Plan ready for review",
-        body: "Nothing has been changed yet. Approve it, ask for changes, or edit it.",
+        body: planWaitNote((frame.review.files_changed || []).length, frame.review.after_execute),
         tag: `plan-${frame.review.id}`,
         urgent: true,
         always: true,
@@ -506,6 +515,7 @@ function handleEvent(id, frame) {
     !run &&
     ![
       "session_save_failed",
+      "history_dropped",
       "model_selected",
       "history_cleared",
       "tier_changed",
@@ -725,11 +735,7 @@ function handleEvent(id, frame) {
       break;
     // DR-039: a retried tool call is visible, not silently absorbed.
     case "tool_call_malformed":
-      pushActivity(run, {
-        kind: "fail",
-        icon: "△",
-        html: `The model wrote a tool call the runtime could not parse; asked it to write it again (${escapeHtml(String(data.attempt || 1))}/3)`,
-      });
+      pushActivity(run, { kind: "fail", icon: "△", html: malformedLine(data.reason, data.attempt) });
       break;
     case "agent_stalled":
       pushActivity(run, { kind: "fail", icon: "△", html: escapeHtml(frame.message || "Stopped going in circles") });
@@ -772,6 +778,10 @@ function handleEvent(id, frame) {
       break;
     case "session_save_failed":
       toast(`This session could not be saved: ${frame.message}`, "bad");
+      break;
+    case "history_dropped":
+      // DR-004 (#27): a failed summary dropped the oldest exchange.
+      toast(frame.message, "bad");
       break;
     default:
       break;
@@ -828,7 +838,12 @@ function adoptState() {
     seat.run.running = false;
     stopTimer(seat.run);
   }
-  if (!state.running) stopRequested = false;
+  // A Stop pressed here is over once its session is no longer running.
+  const running = new Set((state.open || []).filter((entry) => entry.running).map((entry) => entry.session_id));
+  if (state.running) running.add(focusId());
+  stopsRequested.forEach((id) => {
+    if (!running.has(id)) stopsRequested.delete(id);
+  });
   renderHeader();
   renderStatus();
   renderConversation();
@@ -905,19 +920,40 @@ function renderHeader() {
   const tiers = state.tiers || [];
   const chosen = state.auto_classify ? "auto" : state.tier;
   // The tier as a switch: Auto, then each tier, with what it does on hover.
-  const locked = !state.ready || state.running;
+  // DR-031 (#31): a working session's tier is refused, so while it runs the
+  // switch is locked, looks it, and says why instead of what each tier does.
+  const busy = Boolean(state.ready && state.running);
+  const locked = !state.ready || busy;
+  const items = [
+    { name: "auto", label: "Auto", title: "Pick a tier for each request" },
+    ...tiers.map((tier) => ({ name: tier.name, label: humanize(tier.name), title: `${tier.name}: ${TIER_SHORT[tier.name] || tier.summary}` })),
+  ];
+  // A queue that is not held starts its next request as this run ends
+  // (DR-042), so the switch stays locked until the queue has run too. A run
+  // being stopped holds the queue instead, so then only the run counts. The
+  // snapshot's `stopping` is the server's word, not a click still in flight.
+  const queued = ((state.queue || []).length > 0) && !state.queue_held && !state.stopping;
+  const why = queued
+    ? "The tier cannot change while this session works. Wait for its run and the requests queued behind it to finish, or open another session."
+    : "The tier cannot change while this session's run works. Wait for it to finish, or open another session.";
   setHtml(
     dom.tier,
-    [
-      { name: "auto", label: "Auto", title: "Pick a tier for each request" },
-      ...tiers.map((tier) => ({ name: tier.name, label: humanize(tier.name), title: `${tier.name}: ${TIER_SHORT[tier.name] || tier.summary}` })),
-    ]
+    items
       .map(
         (item) =>
-          `<button type="button" data-tier="${escapeHtml(item.name)}" aria-pressed="${item.name === chosen}" title="${escapeHtml(item.title)}"${locked ? " disabled" : ""}>${tierIconMarkup(item.name, 15)}${escapeHtml(item.label)}</button>`
+          `<button type="button" data-tier="${escapeHtml(item.name)}" aria-pressed="${item.name === chosen}" title="${escapeHtml(busy ? why : item.title)}"${locked ? " disabled" : ""}>${tierIconMarkup(item.name, 15)}${escapeHtml(item.label)}</button>`
       )
       .join("")
   );
+  dom.tier.classList.toggle("busy", busy);
+  const lockNote = el("tier-lock");
+  // No tier is named: a request can carry its own (DR-049), and the run's
+  // tier is on its card, so the note says only that the switch waits.
+  lockNote.hidden = !busy;
+  lockNote.textContent = busy
+    ? (queued ? "The tier can change once this run and the queued requests end" : "The tier can change once this run ends")
+    : "";
+  lockNote.title = busy ? why : "";
 
   // DR-036: every usable provider's models, grouped, once /api/providers has
   // answered; until then the focused session's own provider's list.
@@ -1075,7 +1111,7 @@ function renderStatus() {
   // place* while one is going rather than sitting beside a dead "Working…"
   // button — the control is where the hand already is. `stopping` comes from
   // the snapshot, so a reopened tab does not offer a button already pressed.
-  const stopping = Boolean(state.stopping || stopRequested);
+  const stopping = stopPending(focusId());
   dom.send.hidden = false;
   dom.stop.hidden = !state.running;
   dom.stop.disabled = stopping;
@@ -1083,7 +1119,9 @@ function renderStatus() {
   dom.hint.textContent = state.running
     ? (stopping
       ? "Stopping after this step; what it produced is kept"
-      : "Enter queues it for after this run")
+      : state.queue_held
+        ? "Enter queues it behind the paused requests"
+        : "Enter queues it to start once this run succeeds")
     : "Enter starts · Shift+Enter for a new line";
   renderCardStop();
 }
@@ -1269,7 +1307,7 @@ function renderInbox() {
     .forEach((entry) =>
       items.push(
         `<article class="inbox-item plan"><div class="inbox-kind">A plan to look over</div>${from(entry.session_id)}` +
-        `<p class="inbox-note">Nothing has been changed yet. Approve it, ask for changes, or edit it.</p>` +
+        `<p class="inbox-note">${escapeHtml(planWaitNote(entry.plan_files_changed || 0, entry.plan_after_execute))}</p>` +
         `<div class="inbox-actions"><button type="button" class="primary-button small" data-focus="${escapeHtml(entry.session_id)}">Review the plan</button></div></article>`
       )
     );
@@ -1499,7 +1537,7 @@ function queueNode() {
         <span class="queue-note">${escapeHtml(queueHeldNote(state.queue_reopened))}</span>
         <button type="button" class="primary-button small" data-queue="resume">Resume</button></div>`
     : `<div class="queue-head"><span class="queue-title">Up next</span>
-        <span class="queue-note">They start one after another when this run ends.</span></div>`;
+        <span class="queue-note">They start one after another as each run finishes; one that fails or is stopped pauses them.</span></div>`;
   const items = queue
     .map(
       (item, index) =>
@@ -1546,6 +1584,8 @@ const OUTCOME_HEADLINES = {
   context_thrashing: "Stopped: the context window is too small",
   round_cap: "Stopped: round limit reached",
   no_result: "Stopped: nothing was produced",
+  inference_failed: "Stopped: a call to the model failed",
+  error: "Stopped: the run hit an error",
 };
 
 const OUTCOME_REASONS = {
@@ -1561,6 +1601,10 @@ const OUTCOME_REASONS = {
   empty_answer: "Its reply was empty. A full context window is the usual cause: raise it under CTX and run again.",
   no_result: "The run ended without producing a result.",
   cancelled: "Stopped before there was anything to show.",
+  inference_failed:
+    "A call to the model failed and the run could not continue. Anything it wrote before " +
+    "that is listed.",
+  error: "The run hit an error and could not continue. Anything it wrote before that is listed.",
 };
 
 /* Finished cards are kept and reused: the conversation is redrawn on many
@@ -2014,12 +2058,10 @@ const openChanges = new Set();
 function changesView() {
   const session = focusId();
   const history = (state && state.history) || [];
-  // `undo` reverts the most recent turn that wrote (DR-024); only that turn
-  // offers it, so the button never promises more than undo does.
-  let lastWriting = -1;
-  history.forEach((turn, index) => {
-    if ((turn.changes || []).length) lastWriting = index;
-  });
+  // `undo` reverts the most recent turn that wrote (DR-024), passing over a
+  // turn whose changes can never be put back (#102); only that turn offers
+  // it, so the button never promises more than undo does.
+  const lastWriting = undoTurn();
   const turns = history
     .map((turn, index) => {
       const files = [
@@ -2123,7 +2165,7 @@ function setInspectorOpen(open) {
 function renderCardStop() {
   const run = focusedRun();
   if (!run || !run.dom) return;
-  const stopping = Boolean((state && state.stopping) || stopRequested);
+  const stopping = stopPending(focusId());
   run.dom.stop.hidden = !run.running;
   run.dom.stop.disabled = stopping;
   setText(run.dom.stop, stopping ? "Stopping…" : "Stop");
@@ -2190,7 +2232,8 @@ function failRun(id, title, message) {
         <div class="receipt-summary prose">${renderMarkdown(message)}</div>
         ${retryMarkup(run.prompt)}
       </div>`;
-    // Nothing landed in history, so the card has to be kept deliberately or
+    // Nothing landed in history (a run that fails once it has started is
+    // recorded and arrives as a turn instead, #9), so the card has to be kept or
     // the next repaint would erase the only account of what happened.
     seat.extras = seat.extras.concat([run.slip, run.node]);
     run.finishedAt = Date.now();
@@ -2218,10 +2261,41 @@ function planBodyMarkup(plan) {
   );
 }
 
+/* What a waiting plan has come after, where only a count is at hand: the
+ * notification and the inbox. A re-plan Validate asked for comes after
+ * Execute (DR-045, #37). */
+function planWaitNote(count, afterExecute = false) {
+  if (count)
+    return `${count} file${count === 1 ? " was" : "s were"} already changed by this run, ` +
+      "not counting any a command changed. Approve the plan to go on, ask for changes, or edit it.";
+  if (afterExecute)
+    return "Execute has already run, so files may have changed. " +
+      "Approve the plan to go on, ask for changes, or edit it.";
+  return "Nothing has been changed yet. Approve it, ask for changes, or edit it.";
+}
+
 function planNode() {
   const review = state && state.pending_plan;
   if (!review) return null;
   if (planCards.has(review.id)) return planCards.get(review.id);
+  // A re-plan Validate asked for comes after Execute: the card says what is
+  // already on disk instead of "nothing has changed" (DR-045, #37).
+  const changed = review.files_changed || [];
+  const after = changed.length > 0 || Boolean(review.after_execute);
+  const them = changed.length === 1 ? "it" : "them";
+  const lede = changed.length
+    ? `${changed.length} file${changed.length === 1 ? " was" : "s were"} already changed: ` +
+      `${changed.join(", ")}. Stopping keeps ${them}; once the run ends, Undo puts back what it can. ` +
+      "Files a command changed are not listed. Approve the plan to go on, ask for changes, or edit it yourself."
+    : after
+    ? "Execute has already run, so files may have changed; ones a command changed are not listed. " +
+      "Approve the plan to go on, ask for changes, or edit it yourself."
+    : "Nothing has changed yet. Approve it to start, ask for changes, or edit it yourself.";
+  const plate = changed.length
+    ? `${changed.length} file${changed.length === 1 ? "" : "s"} changed`
+    : after
+    ? "after Execute"
+    : "no files changed";
   const node = document.createElement("section");
   node.className = "plan-card";
   node.innerHTML =
@@ -2229,13 +2303,13 @@ function planNode() {
     `<svg class="outline" aria-hidden="true"><rect x="1" y="1" rx="13" ry="13"></rect></svg>` +
     `<div class="approval-head"><svg class="approval-nib" aria-hidden="true"><use href="#nib" /></svg>` +
     `<div><strong>Here is my plan${review.pass_number > 1 ? `, draft ${review.pass_number}` : ""}</strong>` +
-    `<p class="approval-lede">Nothing has changed yet. Approve it to start, ask for changes, or edit it yourself.</p></div>` +
-    `<span class="plate">no files changed</span></div>` +
+    `<p class="approval-lede">${escapeHtml(lede)}</p></div>` +
+    `<span class="plate">${plate}</span></div>` +
     (review.problem ? `<p class="plan-problem">Your edit could not be used: ${escapeHtml(review.problem)}</p>` : "") +
     `<div class="plan-body prose">${planBodyMarkup(review.plan || "")}</div>` +
     `<textarea class="plan-input plan-editor" data-plan-editor rows="14" hidden></textarea>` +
     `<div class="approval-actions">` +
-    `<button type="button" class="primary-button" data-plan-action="approve">Approve and start</button>` +
+    `<button type="button" class="primary-button" data-plan-action="approve">${after ? "Approve and go on" : "Approve and start"}</button>` +
     `<button type="button" class="ghost-button" data-plan-action="edit-open">Edit the plan</button>` +
     `<button type="button" class="ghost-button" data-plan-action="stop">Stop</button>` +
     `</div>` +
@@ -2989,7 +3063,7 @@ function followUpsTurn() {
   if (!state || state.running) return null;
   const seat = desk(focusId());
   if (seat.run) return null;
-  // A run that failed outright leaves a card but no turn, and the suggestions
+  // A run that failed before it started leaves a card but no turn, and the suggestions
   // of the run before it would answer the wrong run.
   if (seat.lastRun && seat.extras.includes(seat.lastRun.node)) return null;
   const history = state.history || [];
@@ -3040,6 +3114,14 @@ if (followUpsBox) {
 
 /* ---------- actions ---------- */
 
+// What a request queued behind a working run waits for (DR-042): the run, unless
+// it fails or is stopped; or, when the queue is already paused, Resume.
+function queuedNote(held) {
+  return held
+    ? "Queued behind the paused requests: it starts when you resume them."
+    : "Queued. Starts after the current run, unless that run fails or is stopped.";
+}
+
 async function submitPrompt() {
   const text = dom.prompt.value.trim();
   if (!text) {
@@ -3048,35 +3130,47 @@ async function submitPrompt() {
     dom.prompt.focus();
     return;
   }
-  // DR-042: while the session works, a request is queued for when it ends
-  // rather than refused.
+  // DR-042: while the session works, a request is queued rather than refused;
+  // it starts once that run succeeds, or waits for Resume (see queuedNote).
   const queueing = Boolean(state && state.running);
   dom.send.disabled = true;
   try {
-    await api("/api/prompt", { prompt: text, session: focusId(), queue: queueing });
+    const answer = await api("/api/prompt", { prompt: text, session: focusId(), queue: queueing });
     dom.prompt.value = "";
     autosize();
-    if (queueing) toast("Queued. Starts after the current run.", "good");
+    // The answer, not the snapshot: a run that ended meanwhile starts this one.
+    if (answer && answer.queued) toast(queuedNote(answer.held), "good");
   } catch (error) {
     toast(String(error.message || error), "bad");
   }
   renderStatus();
 }
 
-//: Set the moment Stop is clicked, so the button changes before the server
-//: answers, and cleared when the turn ends. The snapshot's `stopping` is the
-//: authority; this only covers the round trip.
-let stopRequested = false;
+//: The sessions whose Stop was clicked in this tab, by id (#131): an id goes
+//: in the moment Stop is clicked, so the button changes before the server
+//: answers, and comes out when that session's turn ends. The snapshot's
+//: per-session `stopping` is the authority; this only covers the round trip.
+const stopsRequested = new Set();
+
+/* Whether a session's Stop reads "Stopping…": pressed here, or stopping by
+ * the server's account (its rail entry, or the snapshot when it is focused). */
+function stopPending(id) {
+  const entry = openEntry(id);
+  return stopsRequested.has(id)
+    || Boolean(entry && entry.stopping)
+    || Boolean(state && isFocused(id) && state.stopping);
+}
 
 async function requestStop() {
-  if (stopRequested || !(state && state.running)) return;
-  stopRequested = true;
+  const id = focusId();
+  if (stopsRequested.has(id) || !(state && state.running)) return;
+  stopsRequested.add(id);
   renderStatus();
-  const payload = await post("/api/interrupt", { session: focusId() });
+  const payload = await post("/api/interrupt", { session: id });
   if (!payload) {
     // The turn had already ended, or the request failed: let the next state
     // frame decide what the button should say.
-    stopRequested = false;
+    stopsRequested.delete(id);
     renderStatus();
   }
 }
@@ -3239,10 +3333,22 @@ el("needs-you").addEventListener("click", (event) => {
   if (row && row.dataset.focus !== focusId()) post("/api/session", { action: "focus", id: row.dataset.focus });
 });
 
+/* The run the whole-run undo reverts, as the server says (#102); -1 when
+ * there is none. */
+function undoTurn() {
+  const turn = state && state.undo_turn;
+  return typeof turn === "number" ? turn : -1;
+}
+
 /* One undo for the diff popup and the Changes tab: both revert the most
- * recent turn that wrote, and only that one (DR-024). */
+ * recent turn that wrote, and only that one (DR-024), passing over newer
+ * turns whose changes can never be put back (#102). */
 async function undoChanges() {
-  if (!window.confirm("Put these files back as they were before the last turn that changed them?")) return;
+  const target = undoTurn();
+  const question = target >= 0
+    ? `Put run ${target + 1}'s files back as they were before it changed them?`
+    : "Put these files back as they were before the last turn that changed them?";
+  if (!window.confirm(question)) return;
   const payload = await post("/api/undo", { session: focusId() });
   if (!payload) return;
   closeOverlays();
@@ -3250,6 +3356,14 @@ async function undoChanges() {
   openChanges.clear();
   if ((payload.skipped || []).length) {
     payload.skipped.forEach((item) => toast(`Left ${item.path} alone: ${item.reason}`, "bad"));
+  }
+  /* #102: newer runs whose changes can never be put back are passed over,
+   * and the undo goes back to the newest run with a change it could undo. */
+  const passed = payload.passed_over || [];
+  passed.forEach((item) => toast(`Passed over ${item.path}: ${item.reason}`, "bad"));
+  if (passed.length && payload.turn != null) {
+    const back = (payload.restored || []).length;
+    toast(`Went back to run ${payload.turn + 1}: ${plural(back, "file")} put back.`);
   }
   renderInspector();
 }
@@ -3771,6 +3885,18 @@ function escapeHtml(value) {
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;")
     .replace(/'/g, "&#039;");
+}
+
+/* The line for a retried reply (DR-039), live and after a reload (steps.js).
+ * `reason` is the error's words for the person (#110), such as "it kept
+ * repeating itself" for a reply DR-084 stopped; without them the runtime
+ * could not parse the tool call the model wrote (#115). */
+function malformedLine(reason, attempt) {
+  const count = `(${escapeHtml(String(attempt || 1))}/3)`;
+  const why = String(reason || "").trim();
+  return why
+    ? `The model's reply was stopped: ${escapeHtml(why)}; asked it again ${count}`
+    : `The model wrote a tool call the runtime could not parse; asked it to write it again ${count}`;
 }
 
 /* A deliberately small markdown subset: headings, lists, fences, tables, and

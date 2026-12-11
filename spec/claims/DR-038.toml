@@ -1,0 +1,44 @@
+dr = "DR-038"
+title = "Each Turn Keeps Its Final Requirements Ledger, and the Dashboard Shows the Ledger as a Board"
+file = "docs/DecisionRecords/DR-038-the-requirements-ledger-is-kept-and-shown.md"
+status = "accepted"
+
+[[claim]]
+id = "DR-038.c1"
+quote = '`WorkflowOutcome` carries `requirements`: the ledger as it stood when the run ended, as plain data (`id`, `status`, `description`, `evidence`), on every outcome — completed, stopped, or bound-exhausted.'
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.workflows.base.WorkflowOutcome", "logic.workflows.staged.StagedWorkflow.stream", "logic.requirements.as_payload"]
+
+[[claim]]
+id = "DR-038.c2"
+quote = '`as_payload()` is the one place the ledger becomes plain data; `stage_finished` uses it too.'
+kind = "architecture"
+scope = "model"
+reason = ""
+python = ["logic.requirements.as_payload", "logic.workflows.staged._Emitter.stage_finished"]
+
+[[claim]]
+id = "DR-038.c3"
+quote = '`Turn` keeps it, the session file stores it (DR-026), and the turn payload sends it to the dashboard.'
+kind = "architecture"
+scope = "model"
+reason = ""
+python = ["logic.session.Turn", "logic.persistence.TurnRecord.to_dict", "gui.payloads.turn_payload"]
+
+[[claim]]
+id = "DR-038.c4"
+quote = 'The field is optional on read: a session written before it existed has none, which is not a format change and needs no version bump.'
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.persistence.TurnRecord.from_dict"]
+
+[[claim]]
+id = "DR-038.c5"
+quote = 'For a turn finished before the page loaded it shows the stored final ledger, without the journey, which only the live events carry.'
+kind = "ux"
+scope = "out-of-scope"
+reason = "Dashboard Requirements-tab rendering in gui/static."
+python = []

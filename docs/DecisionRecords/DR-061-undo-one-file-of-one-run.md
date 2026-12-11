@@ -3,7 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-10-18
 - **Decision owners:** AutoSE maintainers
-- **Scope:** `Session.undo_file` in `src/logic/session.py`; `CHANGED_SINCE` in `src/logic/common/changes.py`; `SessionBridge.undo_file` and the `undone` list of `SessionBridge.changes` in `src/gui/bridge.py`; `POST /api/undo` in `src/gui/server.py`; "Undo this file" in `src/gui/static/` (diff viewer, Changes tab, a finished run's files table). **Extends DR-024 and DR-040.** The whole-run undo is unchanged.
+- **Scope:** `Session.undo_file` in `src/logic/session.py`; `CHANGED_SINCE` and `CHANGED_DURING_RUN` in `src/logic/common/changes.py`; `SessionBridge.undo_file` and the `undone` list of `SessionBridge.changes` in `src/gui/bridge.py`; `POST /api/undo` in `src/gui/server.py`; "Undo this file" in `src/gui/static/` (diff viewer, Changes tab, a finished run's files table). **Extends DR-024 and DR-040.** The whole-run undo is unchanged here (DR-024 as amended for #102 changes which run it picks). **Amended 2026-12-02: a change edited by something else during its run is refused (#14). Amended 2026-12-08: a later change that can never be undone is named as such, not as a step to take first (#102).**
 
 ## Context
 
@@ -36,7 +36,16 @@ earlier one.
   reason is the general "it has changed since AutoSE wrote it", which covers
   the person's own edits. A change whose content was not kept (too large, or
   trimmed from a stored session by `SessionRecord.bounded`) is refused with
-  the reason it carries.
+  the reason it carries. **Amended (2026-12-02):** A change that something
+  else edited between two of its run's writes (DR-024) is refused too, with
+  a reason that says so, even when the file still holds what the run wrote.
+  **Amended (2026-12-08, #102):** When a later run's change to the file can
+  never be undone (it is too large to keep, past the file cap, or changed
+  outside the file tools during its run), the reason says so and names that
+  run ("run 3 changed it afterwards, and that change cannot be undone: it is
+  larger than the 2048 KiB AutoSE keeps for undo"), instead of asking for a
+  step that could never succeed. Such a change is named even when a newer run
+  also changed the file.
 - **Recorded as a whole-run undo records it.** The change moves from the
   run's `changes` to its `undone` list, the session is saved, and
   `changes_reverted` is emitted with the one path and the run's index. The
@@ -76,3 +85,5 @@ earlier one.
 - A file that a later run also changed can only be undone in order, newest
   first, one file at a time.
 - The terminal UI still offers only `/undo` of the last run that wrote.
+  (Amended 2026-12-08, #102: past a run whose changes can never be undone; see
+  DR-024.)

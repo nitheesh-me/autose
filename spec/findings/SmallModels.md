@@ -1,0 +1,72 @@
+# SmallModels cluster: findings
+
+Lean: `spec/AutoSEModel/SmallModels/` (`Shell`, `Claims`). Covers DR-084 and the rest of
+DR-083. Repros: `tests/model/test_findings_small_models.py` (strict xfail, reason
+`model finding, SmallModels-<n>`). Differential tests:
+`tests/model/test_differential_small_models.py`.
+
+## SmallModels-1: a slash-less workspace path with `..` still becomes a nested copy, #68
+
+- Claim: DR-084.c1, "When no file or folder of that name exists and the path with `/` in front
+  lies inside the workspace, that is the path used."
+- Code: `src/logic/common/workspace.py:47`: `rooted == self.root or self.root in
+  rooted.parents` compares paths lexically, before `..` is collapsed.
+- Trigger: a path that names the workspace through a `..`, such as
+  `home/me/x/../proj/a.py` for the workspace `/home/me/proj`. With `/` in front it is
+  `/home/me/proj/a.py`, inside the workspace; the code reads it as relative and resolves it to
+  `/home/me/proj/home/me/proj/a.py`. The other direction: `home/me/proj/../other/a.py` passes
+  the lexical test, then lands outside and is refused, where the code before DR-084 made a
+  nested copy (an observation, not a claim the DR makes).
+- Lean: `AutoSE.SmallModels.rooted_path_with_dots_nested`.
+- Severity: low. A model rarely writes `..` into the workspace's own path.
+- Security: no. Every result is still confined (`resolve_confined`).
+- Fix: compare the normalised path (`os.path.normpath`) with the root.
+
+## SmallModels-2: Ollama's reader never stops a reply that repeats itself, #69 (fixed)
+
+- Fixed by #69's PR: the check moved into `_RepetitionCheck` and `_stop_if_repeating`
+  (`src/logic/inference/openai_compatible.py`), which `_StreamAccumulator` and Ollama's
+  `_NativeAccumulator` share, and `OllamaChatModel.stream` calls it after each chunk. DR-084 is
+  amended to say so (DR-084.c13). The refutation below is now the proof
+  `AutoSE.SmallModels.every_stream_checks_repetition` (DR-084.c2), with the amendment's
+  claims `ollama_runs_the_same_check` (DR-084.c13), `ollama_tool_arguments_counted_as_json`
+  (DR-084.c14) and `readers_share_one_check` (DR-084.c15); the old witness is kept untagged as
+  `ollama_stream_now_checked`. The repro is kept as a regression test, and
+  `test_repeating` now runs against both accumulators. The record of the finding follows,
+  unchanged; its line numbers refer to the pre-fix code at commit a07b165.
+
+- Claim: DR-084.c2, "A streamed reply that keeps repeating itself is stopped."
+- Code: the check is in `OpenAICompatibleChatModel.stream`
+  (`src/logic/inference/openai_compatible.py`). `OllamaChatModel` overrides `stream` with
+  Ollama's native `/api/chat` reader (`src/logic/inference/ollama_chat.py:96`), which never
+  calls `repeating()`. `ollama` and `ollama-cloud` stream through it; `ollama` is the default
+  provider.
+- Trigger: any runaway reply on Ollama. The repro streams one line 220 times (3,080
+  characters): the OpenAI-compatible reader raises `MalformedToolCallError`, the Ollama reader
+  returns the whole reply.
+- Lean: `AutoSE.SmallModels.ollama_stream_not_checked`.
+- Severity: medium. The fix targets local models, and Ollama is how most local models run.
+- Security: no.
+- Fix: move `repeating()` into a helper both accumulators share, and call it from
+  `OllamaChatModel.stream`; or narrow DR-084's sentence to the OpenAI-compatible reader.
+
+## SmallModels-3: a `~` path into the workspace is refused, #70
+
+- Claim: DR-084.c6, "… resolves those that start with `/`, `~` or `..`, or follow `cd`, and
+  refuses only what lands outside the workspace."
+- Code: `src/logic/common/tools/shell.py:379`: a word that starts with `~` is refused at once,
+  never resolved.
+- Trigger: a workspace under the home directory and a command that names a file in it through
+  `~`: `cat ~/proj/notes.txt` in `~/proj` is refused with "references the home directory".
+- Lean: `AutoSE.SmallModels.home_path_inside_refused`.
+- Severity: low. The check fails closed; the model can use the relative path.
+- Security: no.
+- Fix: expand `~` (and `$HOME`) and judge the result like any other path, or say in DR-084
+  that `~` is always refused.
+
+## Observations without a refuted claim
+
+- The repetition check runs every 300 characters once 1,500 are written, so "once the latest
+  1,500 characters … compress below 12%" means at the next check point (`DR-084.c3` is proved
+  in that form).
+- `cd cd` is refused: the second `cd` is read as a `cd` with no target. Harmless.

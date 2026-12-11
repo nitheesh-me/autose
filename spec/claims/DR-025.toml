@@ -1,0 +1,68 @@
+dr = "DR-025"
+title = "Read-Only Git Inspection Is a Built-In Tool, Not an Approved Shell Command"
+file = "docs/DecisionRecords/DR-025-read-only-git-tools.md"
+status = "accepted"
+
+[[claim]]
+id = "DR-025.c1"
+quote = '`git_status`, `git_diff`, and `git_log` are built-in tools in `READ_ONLY_TOOL_NAMES`, available to every stage entitled to observe the workspace, and **not** approval-gated.'
+kind = "architecture"
+scope = "model"
+reason = ""
+python = ["logic.workflows.stages._read_only", "logic.common.approval.ApprovalPolicy.requires", "logic.common.approval.requires_approval"]
+
+[[claim]]
+id = "DR-025.c2"
+quote = 'Every invocation is an argv list passed to `subprocess.run` with `shell=False`.'
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.tools.git._git", "logic.common.repository.run_git"]
+
+[[claim]]
+id = "DR-025.c3"
+quote = 'It is resolved through `Workspace` — so it cannot name a file outside the root — and placed after a `--` separator'
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.tools.git._pathspec", "logic.common.workspace.Workspace.resolve"]
+
+[[claim]]
+id = "DR-025.c4"
+quote = 'None of these handlers accepts a revision or a range.'
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.tools.git.git_status", "logic.common.tools.git.git_diff", "logic.common.tools.git.git_log"]
+
+[[claim]]
+id = "DR-025.c5"
+quote = 'Anything past those three subcommands stays with `run_command`, where a human reads the exact command first.'
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.approval.requires_approval"]
+
+[[claim]]
+id = "DR-025.c6"
+quote = 'All three handlers return an ordinary informational string'
+kind = "liveness"
+scope = "model"
+reason = ""
+python = ["logic.common.tools.git.git_status", "logic.common.tools.git.git_diff", "logic.common.tools.git.git_log", "logic.common.repository.is_repository"]
+
+[[claim]]
+id = "DR-025.c7"
+quote = 'Environment hardening on every call: `GIT_OPTIONAL_LOCKS=0` so an inspection never blocks on or takes the index lock, `GIT_PAGER=cat` so a repository that configures a forced pager cannot hang a captured pipe, and `GIT_TERMINAL_PROMPT=0` so nothing can block waiting for credentials.'
+kind = "safety"
+scope = "out-of-scope"
+reason = "Relies on the external git binary honouring environment variables."
+python = []
+
+[[claim]]
+id = "DR-025.c8"
+quote = 'A 30-second timeout, so a hung git does not hang the stage.'
+kind = "bound"
+scope = "out-of-scope"
+reason = "Wall-clock subprocess timeout against an external process."
+python = []

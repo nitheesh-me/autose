@@ -19,8 +19,11 @@ Three rules the runner owns, which no stage is trusted to self-enforce:
   own complaint as feedback rather than failed outright. A small local model
   gets a format wrong sometimes, and handing it the exact error is far cheaper
   than failing the request — so by default it is retried for as long as the
-  user lets it (DR-030), and a configured `max_format_retries` turns that back
-  into a bounded loop that gives up.
+  model's failures keep changing reason, or the user lets it (DR-030). An attempt
+  that fails for the same reason `SAME_FAILURE_LIMIT` times in a row ends the
+  stage, and every retry after the first waits a moment first (#130).
+  A configured `max_format_retries` turns it back into a bounded loop that
+  gives up after that many retries, whatever the reasons.
 """
 
 from __future__ import annotations
@@ -81,6 +84,70 @@ from .stages import (
 from .verdict import Verdict, derive_verdict
 
 __all__ = ["StagedWorkflow", "WorkflowBounds", "DEFAULT_BOUNDS"]
+
+#: How many attempts in a row a stage with no configured `max_format_retries`
+#: may fail for the same reason before it fails for good (DR-030, #130). An
+#: attempt fails when `_adopt` refuses its reply, or when it ends incomplete
+#: (an empty turn, a reply cut off), except when a configured `max_tool_rounds`
+#: cut it off, which is not counted. A model whose failures change reason is still
+#: retried until it succeeds or is stopped; one that gets the same complaint
+#: this many times is not going to answer differently on the next try, and
+#: retrying it only spends requests.
+SAME_FAILURE_LIMIT = 5
+
+#: Seconds to wait before each retry of a stage after its first retry (DR-030,
+#: #130). The first retry is not delayed, so a model that fixes its output when
+#: shown the complaint once loses nothing; after that, a model answering at
+#: once gets about one attempt a second rather than thousands. A stop ends the
+#: wait (`_wait`).
+RETRY_PAUSE_SECONDS = 1.0
+
+#: A missing-section complaint, once `_failure_reason` has folded it.
+_MISSING_SECTION = re.compile(r"\Amissing the '(?P<section>[^']+)' section\b")
+
+
+def _failure_reason(complaint: str) -> str:
+    """What two failed attempts must share to count as the same failure (#130).
+
+    The complaint with runs of whitespace folded to one space and case folded,
+    so a difference in spacing or case alone is not progress. For a missing
+    section, only the section's name counts, whatever the rest of the message
+    says. Anything else that differs, such as which ledger line is malformed,
+    makes it a different reason. The two kinds are prefixed so that no
+    complaint's text can equal a missing section's reason.
+    """
+    text = " ".join(complaint.split()).casefold()
+    missing = _MISSING_SECTION.match(text)
+    return f"missing:{missing.group('section')}" if missing else f"text:{text}"
+
+
+def _retry_pause(attempt: int) -> float:
+    """Seconds to wait before attempt ``attempt + 1``, after attempt ``attempt`` failed.
+
+    Every attempt but the last of a stage ends in a retry, so attempt 1 is
+    followed by the first retry, which does not wait, and every later one is.
+    """
+    return RETRY_PAUSE_SECONDS if attempt >= 2 else 0.0
+
+
+#: How often `_wait` looks at the cancel token while it waits.
+_WAIT_SLICE_SECONDS = 0.05
+
+
+def _wait(cancel: CancelToken, seconds: float) -> None:
+    """Wait *seconds*, or until a stop is asked for, whichever comes first.
+
+    In short sleeps that read `cancel.requested`, not `CancelToken.wait`: in
+    the terminal the run and the ctrl-c handler share the main thread, and a
+    handler that calls `Event.set()` while this thread is inside
+    `Event.wait()` holding the event's lock would block on that lock.
+    """
+    deadline = time.monotonic() + seconds
+    while not cancel.requested:
+        left = deadline - time.monotonic()
+        if left <= 0:
+            return
+        time.sleep(min(_WAIT_SLICE_SECONDS, left))
 
 
 @dataclass(frozen=True)
@@ -191,20 +258,158 @@ class _Clock:
 
 
 #: A request that says, in so many words, to leave the files alone (DR-085).
-#: Narrow on purpose: "don't edit anything in harness/" names a place, not a
-#: wish for no changes, and must not match.
-_NO_CHANGES = re.compile(
-    r"\b(?:do\s+not|don'?t|never|without)\s+(?:chang|modif|edit|touch|alter|writ)\w*\s+"
-    r"(?:(?:any|the|my|a)\s+)?(?:files?|code|anything)\b"
-    r"(?!\s+(?:in|under|inside|within|except|other|but|outside)\b)"
-    r"|\bno\s+(?:file\s+)?changes\b",
-    re.IGNORECASE,
-)
+#: It is read as words, one pass over the text (the person writes it, so it
+#: can be long), and a phrase counts only when it is the whole request: it
+#: must end its clause. "Don't change the code style" asks for a change that
+#: keeps the style, "don't edit anything in harness/" names a place, and a bug
+#: report about "saving a document with no changes" asks for a fix; none of
+#: them is a wish for no changes, and none matches. A word is letters and
+#: digits, with ' or - inside it; any other character but a space is a word of
+#: its own; a line break (with any blank lines after it) is the word "\n".
+_WORDS = re.compile(r"\w+(?:['-]\w+)*|\n\s*|\S")
+_NEGATIONS = ("don't", "dont", "never", "without")  # and "do not"
+_CHANGE_VERBS = ("chang", "modif", "edit", "touch", "alter", "writ")  # stems
+_MAKE_VERBS = ("make", "makes", "making", "do", "doing")
+_DETERMINERS = ("any", "the", "my", "a")
+_OBJECTS = ("file", "files", "code", "anything", "repo", "repository", "codebase", "project")
+_CHANGE_NOUNS = ("change", "changes", "edit", "edits", "modification", "modifications")
+#: "file changes", "code changes".
+_KINDS = ("file", "code")
+#: What may follow a whole request: the end of the text, any character that
+#: is not a letter or digit (". , ! * ` \" … 🙏"), except "/" and "'" which
+#: join a path or a quote to it; or a word that starts the next clause or says
+#: when ("don't change any files and just explain", "... at all", "... until I
+#: approve", "... for now").
+_NOT_ENDS = ("/", "'")
+_GOES_ON = ("and", "or", "so", "then", "just", "only", "please", "thanks", "thank", "at",
+            "whatsoever", "yet", "now", "either", "i", "we", "you", "until", "till", "unless",
+            "before", "again", "whatever", "here", "right", "this", "as", "because", "since",
+            "while", "i'm", "i'd", "i'll", "we're", "we'd", "we'll")
+#: Words that end a request only when its clause ends right after them: "don't
+#: modify the code directly." but not "never make changes directly on main".
+_THEN_END = ("directly", "yourself", "today")
+#: "No changes needed", "no changes should be made", "no changes are
+#: required": after "changes", these say the request is the whole of it.
+_MADE = ("made", "needed", "required", "necessary", "wanted")
+_MODALS = ("should", "must", "will", "shall", "can", "may", "to")  # "... to be made"
+#: A line break ends the clause too, unless the next line goes on with a place
+#: ("don't edit anything" / "in harness/"), as a wrapped line does.
+_NARROWERS = ("in", "under", "inside", "within", "except", "other", "but", "outside")
+#: What may come before "no changes" when it is a request ("make no changes",
+#: "just explain, no changes"), unlike "with no changes" or "there are no changes".
+_LEADS_IN = ("make", "please", "want", "like", "but", "and", "just", "so", "sure", "ensure",
+             "absolutely", "strictly")
+
+
+def _skip(words: list[str], i: int) -> int:
+    """Past a line break inside a phrase: a wrapped line does not end it."""
+    return i + 1 if i < len(words) and words[i] == "\n" else i
+
+
+def _is_word(word: str) -> bool:
+    return word[0].isalnum() or word[0] == "_"
+
+
+def _is_mark(word: str) -> bool:
+    """A mark that ends a clause, and after which a request can start."""
+    return not _is_word(word) and word not in _NOT_ENDS
+
+
+def _plain_ends(words: list[str], i: int) -> bool:
+    if i == len(words):
+        return True
+    word = words[i]
+    if word == "\n":
+        return i + 1 == len(words) or words[i + 1] not in _NARROWERS
+    return (_is_mark(word) or word in _GOES_ON
+            or (word == "for" and words[i + 1:i + 2] == ["now"]))
+
+
+def _ends(words: list[str], i: int) -> bool:
+    return _plain_ends(words, i) or (
+        i < len(words) and words[i] in _THEN_END and _plain_ends(words, i + 1))
+
+
+def _object_ends(words: list[str], i: int) -> bool:
+    """`[any|the|my|a] (file|files|code|anything)` at *i*, ending its clause."""
+    i = _skip(words, i)
+    if i < len(words) and words[i] in _DETERMINERS:
+        i = _skip(words, i + 1)
+    if i < len(words) and words[i] == "source":
+        i = _skip(words, i + 1)  # "the source code", "the source files"
+    return i < len(words) and words[i] in _OBJECTS and _ends(words, i + 1)
+
+
+def _after_made(words: list[str], j: int) -> int:
+    """Past "(should|must|...|to) be made", "(are|is) needed" or "made" at *j*,
+    or *j* itself."""
+    w = words[j:j + 3]
+    if len(w) == 3 and w[0] in _MODALS and w[1] == "be" and w[2] in _MADE:
+        return j + 3
+    if len(w) >= 2 and w[0] in ("are", "is") and w[1] in _MADE:
+        return j + 2
+    if w and w[0] in _MADE:
+        return j + 1
+    return j
+
+
+def _changes_end(words: list[str], i: int) -> bool:
+    """After "changes" and any "should be made" or "needed": the clause ends, or
+    goes on "to the code" and then ends."""
+    j = _skip(words, i)
+    k = _after_made(words, j)
+    if k != j:
+        i, j = k, _skip(words, k)
+    if j < len(words) and words[j] == "to" and _object_ends(words, j + 1):
+        return True
+    return _ends(words, i)
+
+
+def _is_change_verb(word: str) -> bool:
+    return any(
+        word.startswith(stem) and all(c.isalnum() or c == "_" for c in word[len(stem):])
+        for stem in _CHANGE_VERBS
+    )
+
+
+def _asks_at(words: list[str], i: int) -> bool:
+    """Whether a whole request for no changes starts at word *i*. Reads a bounded
+    number of words from *i*, so the scan over all of them is linear."""
+    j: int | None = None
+    if words[i] == "do":
+        k = _skip(words, i + 1)
+        if k < len(words) and words[k] == "not":
+            j = _skip(words, k + 1)
+    elif words[i] in _NEGATIONS:
+        j = _skip(words, i + 1)
+    if j is not None and j < len(words):
+        if _is_change_verb(words[j]) and _object_ends(words, j + 1):
+            return True  # "do not change any files"
+        if words[j] in _MAKE_VERBS:
+            k = _skip(words, j + 1)
+            if k < len(words) and words[k] in _DETERMINERS:
+                k = _skip(words, k + 1)
+            if k < len(words) and words[k] in _KINDS:
+                k = _skip(words, k + 1)  # "any code changes"
+            if k < len(words) and words[k] in _CHANGE_NOUNS and _changes_end(words, k + 1):
+                return True  # "do not make any changes"
+    if words[i] == "no" and (i == 0 or _is_mark(words[i - 1]) or words[i - 1] in _LEADS_IN):
+        k = _skip(words, i + 1)
+        if k < len(words) and words[k] in _KINDS:
+            k = _skip(words, k + 1)
+        return k < len(words) and words[k] == "changes" and _changes_end(words, k + 1)
+    return False
+
+
+def _words(prompt: str) -> list[str]:
+    found = _WORDS.findall(prompt.lower().replace("\u2019", "'"))
+    return ["\n" if w[0] == "\n" else w for w in found]
 
 
 def asks_for_no_changes(prompt: str) -> bool:
     """Whether *prompt* asks for no file changes at all."""
-    return bool(_NO_CHANGES.search(prompt or ""))
+    words = _words(prompt or "")
+    return any(_asks_at(words, i) for i in range(len(words)))
 
 
 class StagedWorkflow:
@@ -217,6 +422,7 @@ class StagedWorkflow:
         *,
         bounds: WorkflowBounds | None = None,
         clock: Callable[[], float] | None = None,
+        pause: Callable[[CancelToken, float], object] | None = None,
     ) -> None:
         self._tier = tier
         self._stages = tuple(stages)
@@ -224,6 +430,9 @@ class StagedWorkflow:
         # an explicit value here — as tests pass — always wins over that.
         self._explicit_bounds = bounds
         self._clock_source = clock
+        # How the wait between format retries is spent: `_wait` by default,
+        # which a stop cuts short; a test passes its own to stay off the clock.
+        self._pause = pause or _wait
 
     def _bounds_for(self, request: WorkflowRequest) -> WorkflowBounds:
         return self._explicit_bounds or _bounds_from_tuning(self._tier, request.tuning)
@@ -274,14 +483,19 @@ class StagedWorkflow:
         # parsing) with no pass noticing.
         earlier_checks: dict[str, str] = {}
         plan_passes = 0
+        # Execute has run in this run: a re-plan comes after it, and files may
+        # have changed, through a shell command too, which is not tracked (#37).
+        executed = False
         emit = _Emitter(request.events, self._tier)
 
         emit.workflow_started(self._stages, bounds)
+        last_stage = ""
         try:
             while index < len(self._stages):
                 self._check_time(clock, bounds, self._stages[index], loopbacks)
-                self._check_cancelled(request.cancel, self._stages[index], memory)
+                self._check_cancelled(request, self._stages[index], memory)
                 stage = STAGES[self._stages[index]]
+                last_stage = stage.name
 
                 emit.stage_started(stage, iteration=loopbacks + 1)
                 if stage.name == VALIDATE and _restore_checks(
@@ -299,20 +513,21 @@ class StagedWorkflow:
                         _keep_checks(request.workspace, earlier_checks)
                         _remove_scratch(request.workspace)
                 feedback = ""
+                executed = executed or stage.name == EXECUTE
 
                 if stage.name == PLAN and request.plan_review is not None:
                     plan_passes += 1
-                    revision = self._review_plan(stage, request, memory, emit, plan_passes)
+                    revision = self._review_plan(
+                        stage, request, memory, emit, plan_passes, executed
+                    )
                     if revision:
                         # Sent back by the reviewer: Plan again, with what they
-                        # asked for, before anything is changed (DR-045). The
-                        # person asked for a different plan, so its ledger may
-                        # differ too; the old one is not a contract to keep.
+                        # asked for (DR-045). The person asked for a different
+                        # plan, so its ledger may differ too; the old one is
+                        # not a contract to keep. After a loopback Execute has
+                        # already written, and the new plan has to know (#37).
                         memory.requirements = ()
-                        feedback = (
-                            "The person reviewing the plan asked for changes "
-                            f"before anything is done: {revision}"
-                        )
+                        feedback = _revision_feedback(revision, memory, executed)
                         continue
 
                 if stage.name == VALIDATE:
@@ -332,24 +547,20 @@ class StagedWorkflow:
                             iterations=loopbacks,
                         )
                     if verdict.unchecked_only and not rechecked:
-                        # The validator found no defect, it ran out before
-                        # checking. Sending that to execute asks it to fix
-                        # nothing (and EXECUTE_REQUIRES_CHANGES makes it change
-                        # something anyway); a fresh validation pass is the fix.
-                        verdict = replace(
-                            verdict,
-                            target=VALIDATE,
-                            feedback=(
-                                "The previous validation pass stopped before it "
-                                "confirmed these requirements: "
-                                + ", ".join(verdict.unmet)
-                                + ". Run a check for each of them first."
-                            ),
-                        )
+                        # The validator ran out before checking what is unmet.
+                        # Sending that to execute asks it to fix nothing (and
+                        # EXECUTE_REQUIRES_CHANGES makes it change something
+                        # anyway); a fresh validation pass is the fix, told
+                        # what this one said (#7). The reason is not recorded as
+                        # an attempt: under "do not repeat these approaches" it
+                        # would read as an instruction not to fail on it again.
+                        attempt = _recheck(replace(verdict, reason="")).feedback
+                        verdict = _recheck(verdict)
                         rechecked = True
                     else:
+                        attempt = verdict.feedback
                         rechecked = False
-                    memory.record_attempt(verdict.target, verdict.feedback)
+                    memory.record_attempt(verdict.target, attempt)
                     feedback = verdict.feedback
                     index = self._index_of(verdict.target)
                     emit.loopback(verdict, loopbacks, cap)
@@ -357,6 +568,12 @@ class StagedWorkflow:
 
                 index += 1
 
+            # The last stage (or a passing Validate) is not followed by the
+            # check at the top of the loop. A stop asked for while it ran, in
+            # a call that does not look at the cancel token (the forced
+            # answer, a format repair, the end of a streamed reply), still
+            # makes this a stopped run (DR-030).
+            self._check_cancelled(request, last_stage, memory)
             answer = self._final_answer(memory)
             emit.workflow_finished("completed", clock.elapsed)
             yield answer
@@ -428,12 +645,16 @@ class StagedWorkflow:
         memory: RequestMemory,
         emit: _Emitter,
         pass_number: int,
+        executed: bool = False,
     ) -> str:
         """Put the plan to the reviewer (DR-045); return feedback to revise with.
 
         An edited plan is adopted through the same checks as the model's own,
         and a reviewer whose edit fails them is asked again with the reason.
         "Stop" ends the run as a stop does (DR-030): the work so far is kept.
+        A re-plan Validate asked for comes after Execute (`executed`), so the
+        review shows the files already changed, and a stop there ends as any
+        other stop does, naming them; it never says nothing changed (#37).
         """
         gate = request.plan_review
         assert gate is not None
@@ -447,6 +668,8 @@ class StagedWorkflow:
                 requirements=as_payload(memory.requirements),
                 pass_number=pass_number,
                 problem=problem,
+                files_changed=memory.files_changed,
+                after_execute=executed,
             )
             emit.plan_review_requested(review)
             decision = gate.review(review)
@@ -456,11 +679,24 @@ class StagedWorkflow:
             if decision.action == "revise":
                 return decision.feedback.strip() or "revise the plan"
             if decision.action == "stop":
+                reason = decision.feedback.strip() or "plan not accepted"
                 raise RunCancelled(
-                    "Stopped at plan review, before anything was changed. "
-                    + (decision.feedback.strip() or "The plan was not accepted."),
+                    # After a loopback Execute has already run: say what was
+                    # kept and changed, as any other stop does (DR-030, #37).
+                    _cancellation_message(PLAN, memory, reason, request.review_words())
+                    + (
+                        " Files a shell command changed are not listed; check the workspace."
+                        if memory.files_changed
+                        else " Execute has already run, so files may have changed; ones a "
+                        "command changed are not listed. Check the workspace."
+                    )
+                    if executed or memory.files_changed
+                    else (
+                        "Stopped at plan review, before anything was changed. "
+                        + (decision.feedback.strip() or "The plan was not accepted.")
+                    ),
                     stage=PLAN,
-                    reason=decision.feedback.strip() or "plan not accepted",
+                    reason=reason,
                 )
             try:
                 self._adopt(stage, decision.plan, memory, rescope=True)
@@ -483,14 +719,52 @@ class StagedWorkflow:
 
         "Until told to stop" is the default (DR-030): `stage_attempts` is
         ``None`` unless a repo configured `max_format_retries`, and the loop
-        then ends only when the stage produces a valid output or the user asks
-        the run to stop.
+        then ends when the stage produces a valid output, when the user asks
+        the run to stop, or when `SAME_FAILURE_LIMIT` attempts in a row failed
+        for the same reason (#130). Every retry after the first waits
+        `RETRY_PAUSE_SECONDS` first, so a model that answers at once is not
+        asked again at the endpoint's full speed. A configured
+        `max_format_retries` is the only count that applies when it is set.
         """
         complaint = ""
         attempt = 0
+        # The reason the last attempt failed for, and how many attempts in a
+        # row failed for it: an incomplete attempt (an empty turn, a reply cut
+        # off) and a refused one alike, each with its own complaint.
+        last_reason = ""
+        same_in_a_row = 0
+        pause = 0.0
+
+        def give_up_if_stuck(said: str, cause: Exception | None = None) -> None:
+            """Fail the stage if this is the limit-th failure in a row for one reason.
+
+            *said* is the reason as the message to the person puts it.
+            """
+            nonlocal last_reason, same_in_a_row
+            reason = _failure_reason(complaint)
+            same_in_a_row = same_in_a_row + 1 if reason == last_reason else 1
+            last_reason = reason
+            if bounds.stage_attempts is None and same_in_a_row >= SAME_FAILURE_LIMIT:
+                # DR-030 as amended for #130: with no cap configured, a model
+                # that failed the same way this many times is stuck.
+                if not said.endswith((".", "!", "?")):
+                    said += "."
+                raise StageExecutionError(
+                    stage.name,
+                    f"stopped after {same_in_a_row} attempts in a row failed for "
+                    f"the same reason: {said} Another attempt is "
+                    "unlikely to go differently with this model. To keep "
+                    f"retrying, set tuning.{self._tier}.max_format_retries to "
+                    "the number of retries to allow.",
+                ) from cause
+
         for attempt in counted(bounds.stage_attempts):
+            if pause:
+                # Cut short by a stop, which the check below then reports.
+                self._pause(request.cancel, pause)
+                pause = 0.0
             self._check_time(clock, bounds, stage.name, attempt)
-            self._check_cancelled(request.cancel, stage.name, memory)
+            self._check_cancelled(request, stage.name, memory)
             agent = self._build_agent(stage, request, memory, bounds)
             prompt = self._stage_prompt(stage, request, memory, feedback, complaint)
 
@@ -508,7 +782,9 @@ class StagedWorkflow:
                 # The agent stopped mid-round because the user asked it to.
                 # Retrying would be answering a stop request with more work.
                 raise RunCancelled(
-                    _cancellation_message(stage.name, memory, request.cancel.reason),
+                    _cancellation_message(
+                        stage.name, memory, request.cancel.reason, request.review_words()
+                    ),
                     stage=stage.name,
                     reason=request.cancel.reason,
                 )
@@ -517,7 +793,18 @@ class StagedWorkflow:
                     "Your previous attempt stopped before finishing "
                     f"({result.stop_reason}). Produce the complete output this time."
                 )
+                # A stop asked for during a call that did not see it (the
+                # forced answer) ends the run as stopped, not as a retry that
+                # will not happen or a failed stage (DR-030).
+                self._check_cancelled(request, stage.name, memory)
+                if result.stop_reason == "round_cap":
+                    # A configured `max_tool_rounds` cut it off: it may still be
+                    # making progress, so it is not counted as stuck (#130).
+                    last_reason, same_in_a_row = "", 0
+                else:
+                    give_up_if_stuck(f"each stopped before finishing ({result.stop_reason}).")
                 emit.stage_retry(stage, attempt, complaint)
+                pause = _retry_pause(attempt)
                 continue
 
             try:
@@ -525,7 +812,9 @@ class StagedWorkflow:
             except (RequirementsFormatError, ArtifactTooLargeError) as exc:
                 complaint = str(exc)
                 repaired = (
-                    self._repair_format(agent, stage, prompt, result, complaint, memory, emit)
+                    self._repair_format(
+                        agent, stage, prompt, result, complaint, memory, emit, request.cancel
+                    )
                     if isinstance(exc, RequirementsFormatError)
                     else None
                 )
@@ -534,14 +823,20 @@ class StagedWorkflow:
                 if repaired is not None:
                     emit.stage_finished(stage, repaired, memory)
                     return repaired
+                # A stop that skipped the repair ends the run as stopped, not
+                # as a retry that will not happen or a failed stage (DR-030).
+                self._check_cancelled(request, stage.name, memory)
+                give_up_if_stuck(complaint.strip(), exc)
                 emit.stage_retry(stage, attempt, complaint)
+                pause = _retry_pause(attempt)
                 continue
 
             emit.stage_finished(stage, result, memory)
             return result
 
         # Reachable only where a repo configured `max_format_retries`; with the
-        # default the loop above ends by succeeding or by being stopped.
+        # default the loop above ends by succeeding, by being stopped, or by
+        # the same failure `SAME_FAILURE_LIMIT` times in a row.
         raise StageExecutionError(
             stage.name,
             f"could not produce a valid output after {attempt} attempt(s). "
@@ -557,12 +852,19 @@ class StagedWorkflow:
         complaint: str,
         memory: RequestMemory,
         emit: _Emitter,
+        cancel: CancelToken,
     ) -> AgentResult | None:
         """Fix a malformed but otherwise finished output in place, if possible.
 
         A missing ledger section used to re-run the whole stage, discarding
         the investigation behind the output; one rewrite usually suffices.
         """
+        if cancel.requested:
+            # The rewrite is a model call, and the person has asked to stop:
+            # it is not asked for (DR-030). Returning rather than raising
+            # still lets `_keep_ledger` keep work already in the user's files;
+            # the stop is then seen by the next check.
+            return None
         try:
             completion = agent.repair_output(prompt, result.content, complaint)
         except Exception:  # noqa: BLE001 - fall back to the ordinary retry
@@ -829,17 +1131,19 @@ class StagedWorkflow:
 
     @staticmethod
     def _check_cancelled(
-        cancel: CancelToken, stage: str, memory: RequestMemory
+        request: WorkflowRequest, stage: str, memory: RequestMemory
     ) -> None:
         """Unwind if the user has asked the run to stop (DR-030).
 
-        Checked between stages and between stage attempts — the two points
-        where no inference is in flight, so stopping costs nothing and every
-        artifact already adopted is safe in `memory`.
+        Checked between stages, between stage attempts, and once more before
+        a run is reported completed: points where no inference is in flight,
+        so stopping costs nothing and every artifact already adopted is safe
+        in `memory`.
         """
+        cancel = request.cancel
         if cancel.requested:
             raise RunCancelled(
-                _cancellation_message(stage, memory, cancel.reason),
+                _cancellation_message(stage, memory, cancel.reason, request.review_words()),
                 stage=stage,
                 reason=cancel.reason,
             )
@@ -878,6 +1182,44 @@ EARLIER_CHECKS_NOTICE = (
     "fail the round and name it. A check can itself be wrong; judge any "
     "failure against the request, not against the check."
 )
+
+
+def _recheck(verdict: Verdict) -> Verdict:
+    """Send a pass that left its unmet requirements unchecked to Validate again.
+
+    The new pass is told which requirements to check. When the earlier pass
+    failed the work with a reason, the new pass is told that reason as well
+    (#7): the line alone cannot tell a defect it found ("returns None on empty
+    input") from a note that it did not check ("R2 was not checked"), so the
+    re-check is asked to confirm it, and a confirmed defect reaches Execute
+    through that pass's own verdict.
+    """
+    feedback = (
+        "The previous validation pass stopped before it confirmed these "
+        "requirements: " + ", ".join(verdict.unmet) + ". Run a check for each "
+        "of them first."
+    )
+    if verdict.reason:
+        # Only a defect counts: the reason may just say what was not checked
+        # ("R2 was not checked"), which stays true whatever the new pass finds.
+        feedback += (
+            " That pass also failed the work, saying: "
+            + _as_sentence(verdict.reason)
+            + " If that describes a defect in the work, check whether the work"
+            " really has it, and fail the round on that ground only if it does."
+        )
+    return replace(verdict, target=VALIDATE, feedback=feedback)
+
+
+def _as_sentence(text: str) -> str:
+    """``text`` ending as a sentence: trailing commas, colons, semicolons and
+    dashes dropped, and a full stop added unless it already ends in ``.``,
+    ``?``, ``!`` or an ellipsis (inside closing quotes, brackets or Markdown
+    emphasis too)."""
+    text = text.rstrip(",;:-–— ")
+    if text.rstrip(")]}\"'`*_”’»").endswith((".", "?", "!", "…")):
+        return text
+    return text + "."
 
 
 def _keep_checks(workspace, kept: dict[str, str]) -> None:
@@ -934,7 +1276,14 @@ def _track_changes(
     *accepted* writes are recorded. A refused write returns an error string, which is how a
     refusal is told apart from a change.
     """
-    track_changes(agent, journal, on_change=memory.note_file_changed)
+    # A write of the bytes the file already held is no change (#77), but it is
+    # still an accepted write, which clears the commands kept (DR-072).
+    track_changes(
+        agent,
+        journal,
+        on_change=memory.note_file_changed,
+        on_accept=lambda _path: memory.note_write(),
+    )
 
 
 def _track_commands(agent: StageAgent, memory: RequestMemory) -> None:
@@ -947,7 +1296,9 @@ def _track_commands(agent: StageAgent, memory: RequestMemory) -> None:
         return
 
     def wrap(handler: Callable[..., str]) -> Callable[..., str]:
-        def recording(command: str = "", *args: object, **kwargs: object) -> str:
+        # No default for `command`, as for `_reading_shell`: a call without one
+        # fails to bind and counts as started nothing (#121).
+        def recording(command: str, *args: object, **kwargs: object) -> str:
             result = handler(command, *args, **kwargs)
             if isinstance(result, str) and _FINISHED.search(result):
                 memory.note_command(command, result)
@@ -962,12 +1313,36 @@ def _track_commands(agent: StageAgent, memory: RequestMemory) -> None:
 _FINISHED = re.compile(r"(?:^|\n)Exit code: -?\d+$")
 
 
-def _cancellation_message(stage: str, memory: RequestMemory, reason: str) -> str:
+def _revision_feedback(revision: str, memory: RequestMemory, executed: bool) -> str:
+    """What Plan is told when the reviewer sends the plan back (DR-045).
+
+    Before Execute nothing has been done. After it (a re-plan Validate asked
+    for) the new plan has to start from what is on disk (#37).
+    """
+    if not executed and not memory.files_changed:
+        return (
+            "The person reviewing the plan asked for changes "
+            f"before anything is done: {revision}"
+        )
+    done = (
+        f"These files were already changed by this run: {', '.join(memory.files_changed)}."
+        " Files a shell command changed are not listed; check the workspace."
+        if memory.files_changed
+        else "Execute has already run in this run; check the workspace for what it changed."
+    )
+    return f"The person reviewing the plan asked for changes: {revision}\n{done}"
+
+
+def _cancellation_message(
+    stage: str, memory: RequestMemory, reason: str, review: str
+) -> str:
     """What the user reads when they stop a run themselves (DR-030).
 
     It names what survived, because that is the question a partial result
     raises: a `craft` run stopped during Execute still has its plan, and may
-    have changed files that `/undo` can revert.
+    have changed files. *review* says how to review or revert those, in the
+    words of the Adapter that shows the message (`WorkflowRequest.review_words`):
+    the terminal's `/diff` and `/undo` mean nothing on the dashboard (#105).
     """
     kept = ", ".join(sorted(memory.artifacts)) or "nothing yet"
     files = memory.files_changed
@@ -978,10 +1353,9 @@ def _cancellation_message(stage: str, memory: RequestMemory, reason: str) -> str
         f"Kept so far: {kept}.",
     ]
     if files:
-        parts.append(
-            f"{len(files)} file(s) were already changed: {', '.join(files)}. "
-            "Review them with /diff, or revert them with /undo."
-        )
+        parts.append(f"{len(files)} file(s) were already changed: {', '.join(files)}.")
+        if review:
+            parts.append(review)
     return " ".join(parts)
 
 

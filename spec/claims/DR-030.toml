@@ -1,0 +1,228 @@
+dr = "DR-030"
+title = "Every Cap Is Unlimited by Default, and the User Holds the Stop"
+file = "docs/DecisionRecords/DR-030-unlimited-by-default-caps-and-a-user-held-stop.md"
+status = "accepted"
+
+[[claim]]
+id = "DR-030.c1"
+quote = 'a config file writes `-1`, which normalises to `None` internally, which is what enforcing code branches on. Any negative value reads the same way'
+kind = "bound"
+scope = "model"
+reason = ""
+python = ["logic.limits.is_unlimited", "logic.limits.count_limit", "logic.limits.duration_limit"]
+
+[[claim]]
+id = "DR-030.c2"
+quote = '`counted(limit)` gives a loop that either stops at a count or never stops'
+kind = "bound"
+scope = "model"
+reason = ""
+python = ["logic.limits.counted"]
+
+[[claim]]
+id = "DR-030.c3"
+quote = '`describe_limit` renders a cap for a person as a number or as the word "unlimited", so no user-facing string ever prints `-1`.'
+kind = "ux"
+scope = "model"
+reason = ""
+python = ["logic.limits.describe_limit"]
+
+[[claim]]
+id = "DR-030.c4"
+quote = 'Zero is treated as unlimited for a *duration* (a budget of no seconds is not a budget, it is a run that could never start) and clamped up to the minimum for a *count*'
+kind = "bound"
+scope = "model"
+reason = ""
+python = ["logic.limits.duration_limit", "logic.limits.count_limit"]
+
+[[claim]]
+id = "DR-030.c5"
+quote = '`max_tool_rounds`, `max_validation_iterations`, `max_format_retries` and `time_budget_seconds` are `-1` for every tier.'
+kind = "bound"
+scope = "model"
+reason = ""
+python = ["logic.tuning.TierBounds", "logic.workflows.staged._bounds_from_tuning"]
+
+[[claim]]
+id = "DR-030.c6"
+quote = "`max_edits_per_call` and the classifier's `max_output_tokens` accept `-1` and keep small defaults, since they refuse work rather than end it."
+kind = "bound"
+scope = "model"
+reason = ""
+python = ["logic.tuning.EditingTuning", "logic.tuning.ClassifierTuning"]
+
+[[claim]]
+id = "DR-030.c7"
+quote = 'The context budget (DR-010/DR-022), tool-output bounding (DR-011), session memory (DR-004) and `command_timeout_seconds` are unchanged, and each accepts `-1` for a repo that knows better.'
+kind = "bound"
+scope = "model"
+reason = ""
+python = ["logic.tuning.ContextTuning", "logic.tuning.ToolOutputTuning", "logic.tuning.SessionTuning", "logic.tuning.ShellTuning"]
+
+[[claim]]
+id = "DR-030.c8"
+quote = 'A session owns one for its lifetime and clears it at the start of every turn.'
+kind = "liveness"
+scope = "model"
+reason = ""
+python = ["logic.session.Session._run", "logic.common.cancel.CancelToken.clear"]
+
+[[claim]]
+id = "DR-030.c9"
+quote = 'The agent loop checks it before each round and between tool calls; the staged runner checks it between stages and between stage attempts.'
+kind = "liveness"
+scope = "model"
+reason = ""
+python = ["logic.common.agent.BaseAgent._cancelled", "logic.common.agent.BaseAgent._iterate", "logic.workflows.staged.StagedWorkflow._check_cancelled"]
+
+[[claim]]
+id = "DR-030.c10"
+quote = 'Stopping unwinds through `logic.errors.RunCancelled` and produces a `stop_reason` of `"cancelled"` carrying the partial answer, the artifacts each finished stage wrote, the changed-file list, and the change journal `/undo` reverts from (DR-024).'
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.errors.RunCancelled", "logic.workflows.staged._cancellation_message", "logic.workflows.staged._recorded_changes"]
+
+[[claim]]
+id = "DR-030.c11"
+quote = 'Per DR-009 it is **not** a success — `succeeded` stays false and the JSON adapter still exits non-zero'
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.workflows.base.WorkflowOutcome.succeeded", "logic.session.Turn.succeeded", "tui.headless.run_headless"]
+
+[[claim]]
+id = "DR-030.c12"
+quote = 'the first `ctrl-c` asks the session to stop and renders the partial outcome; a second aborts as before.'
+kind = "liveness"
+scope = "model"
+reason = ""
+python = ["tui.interrupt.stop_on_interrupt"]
+
+[[claim]]
+id = "DR-030.c13"
+quote = '`SIGINT` asks the turn to stop, so a piped run still emits a well-formed `result` line a script can act on.'
+kind = "liveness"
+scope = "model"
+reason = ""
+python = ["tui.headless.run_headless", "tui.interrupt.stop_on_interrupt"]
+
+[[claim]]
+id = "DR-030.c14"
+quote = 'The pending state survives a reconnect, so a reopened tab does not offer a button that has already been pressed.'
+kind = "ux"
+scope = "out-of-scope"
+reason = "Browser UI state rendering."
+python = []
+
+[[claim]]
+id = "DR-030.c15"
+quote = "Session memory's two counts, `max_history_exchanges` and `max_summary_chars`, are the exception: their minimum is zero, since a session that remembers no exchange still works, and only leaving them unset picks the default."
+kind = "bound"
+scope = "model"
+reason = ""
+python = ["logic.common.memory.SessionMemory.__init__", "logic.common.memory.SessionMemory.record", "logic.common.memory.SessionMemory.restore"]
+
+[[claim]]
+id = "DR-030.c16"
+quote = "once more before it reports a run as completed; `spark` checks it before it reports how its run ended. A run the person stopped is never reported as completed"
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.workflows.staged.StagedWorkflow.stream", "logic.workflows.staged.StagedWorkflow._repair_format", "logic.workflows.spark.SparkWorkflow._outcome"]
+
+[[claim]]
+id = "DR-030.c17"
+quote = "The classifier's `max_history_messages` is a third such count: `0` sends no history at all, since a classification needs only the request, and `-1` sends the whole history."
+kind = "bound"
+scope = "model"
+reason = ""
+python = ["logic.classifier.TaskClassifier.__init__", "logic.classifier.TaskClassifier.classify"]
+
+[[claim]]
+id = "DR-030.c18"
+quote = "A genuinely stuck model — one that returns an empty turn or a malformed ledger forever — now loops until someone stops it, where before it failed on its own."
+kind = "liveness"
+scope = "out-of-scope"
+reason = "Superseded by the 2026-12-11 amendment (#130): an empty turn or a malformed ledger five times in a row for the same reason now fails the stage (DR-030.c20), and what still loops is a model whose failures keep changing reason (DR-030.c22). The old behaviour is kept as the untagged AutoSE.Pipeline.Runner.malformed_ledger_loops_until_stopped_before and empty_turns_loop_until_stopped_before."
+python = ["logic.workflows.staged.StagedWorkflow._run_stage", "logic.limits.counted"]
+
+[[claim]]
+id = "DR-030.c19"
+quote = "**Dashboard:** two Stop controls, both posting to `/api/interrupt` — one on the live card's head strip, beside the elapsed clock, because that is what the user is looking at when they decide they have seen enough; and one in the composer, standing *in the send button's place* while a turn runs"
+kind = "liveness"
+scope = "out-of-scope"
+reason = "Browser-side state in gui/static/app.js (`stopsRequested`, `stopPending`, `requestStop`, `renderCardStop`); tested in node by tests/model/test_findings_dashboard.py (Dashboard-13, fixed by #131)."
+python = []
+
+[[claim]]
+id = "DR-030.c20"
+quote = "With `max_format_retries` unset, a stage whose attempt fails for the same reason five times in a row fails as a typed stage failure (DR-009)"
+kind = "liveness"
+scope = "model"
+reason = ""
+python = ["logic.workflows.staged.StagedWorkflow._run_stage", "logic.workflows.staged.SAME_FAILURE_LIMIT"]
+
+[[claim]]
+id = "DR-030.c21"
+quote = "Two failures have the same reason when the complaint is the same once case is ignored, runs of whitespace count as one space and whitespace at either end is dropped, or when both name the same missing section."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.workflows.staged._failure_reason"]
+
+[[claim]]
+id = "DR-030.c22"
+quote = "A model whose failures change reason from one attempt to the next is not stopped: it still loops until someone stops it."
+kind = "liveness"
+scope = "model"
+reason = ""
+python = ["logic.workflows.staged.StagedWorkflow._run_stage", "logic.limits.counted"]
+
+[[claim]]
+id = "DR-030.c23"
+quote = "Every retry after the first waits one second first"
+kind = "bound"
+scope = "out-of-scope"
+reason = "Timing: the runner model (runStageFrom) has no clock. The schedule is _retry_pause, mirrored by the untagged AutoSE.Pipeline.Runner.retryPause and pause_after_first_retry with a differential test; that both retry paths take it is tested in tests/test_limits.py (test_a_stage_refused_the_same_way_five_times_in_a_row_fails, test_an_empty_turn_every_time_stops_after_five_and_is_paced, test_the_first_format_retry_is_not_delayed, test_a_configured_retry_cap_applies_exactly_and_alone, test_an_attempt_cut_off_by_a_configured_round_cap_is_not_counted)."
+python = ["logic.workflows.staged._retry_pause", "logic.workflows.staged.RETRY_PAUSE_SECONDS", "logic.workflows.staged.StagedWorkflow._run_stage"]
+
+[[claim]]
+id = "DR-030.c24"
+quote = "a stop during the wait ends the run without waiting it out"
+kind = "liveness"
+scope = "out-of-scope"
+reason = "The wait is _wait, short sleeps that read the cancel token, which the model does not have; tests/test_limits.py::test_the_real_pause_is_cut_short_by_a_stop presses Stop 0.2 s into a minute's pause and checks the run ends at once, and test_the_wait_ends_soon_after_a_stop_from_another_thread checks _wait itself. In the model, a stop during the wait is the next attempt's stopBefore."
+python = ["logic.workflows.staged._wait"]
+
+[[claim]]
+id = "DR-030.c25"
+quote = "A configured `max_format_retries` allows the same number of attempts and gives the same message as before, and the same-reason stop does not apply to it."
+kind = "bound"
+scope = "model"
+reason = ""
+python = ["logic.workflows.staged.StagedWorkflow._run_stage", "logic.workflows.staged.WorkflowBounds.stage_attempts"]
+
+[[claim]]
+id = "DR-030.c26"
+quote = "and the message names the reason"
+kind = "ux"
+scope = "out-of-scope"
+reason = "Message text; tests/test_limits.py::test_a_stage_refused_the_same_way_five_times_in_a_row_fails checks it quotes the parser's complaint, and test_an_empty_turn_every_time_stops_after_five_and_is_paced that it names the stop reason of an incomplete attempt."
+python = ["logic.workflows.staged.StagedWorkflow._run_stage"]
+
+[[claim]]
+id = "DR-030.c27"
+quote = "An attempt fails when its reply is refused or when it ends incomplete, as an empty turn does."
+kind = "liveness"
+scope = "model"
+reason = ""
+python = ["logic.workflows.staged.StagedWorkflow._run_stage"]
+
+[[claim]]
+id = "DR-030.c28"
+quote = "An attempt cut off by a configured `max_tool_rounds` is not counted, since it may still be making progress, and the count starts again after it."
+kind = "liveness"
+scope = "model"
+reason = ""
+python = ["logic.workflows.staged.StagedWorkflow._run_stage"]

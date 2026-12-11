@@ -30,7 +30,13 @@ from .common.approval import (
     DenyingApprovalGate,
 )
 from .common.cancel import CancelToken
-from .common.changes import CHANGED_SINCE, ChangeJournal, FileChange, RevertReport
+from .common.changes import (
+    CHANGED_SINCE,
+    ChangeJournal,
+    FileChange,
+    RevertReport,
+    never_restorable,
+)
 from .common.context import MIN_USABLE_CONTEXT_TOKENS
 from .common.events import CompositeEventSink, Event, EventSink, NullEventSink
 from .common.memory import SessionMemory
@@ -40,7 +46,12 @@ from .common.workspace import Workspace
 from .config import AutoSEConfig
 from .connections import provider_settings
 from .credentials import CredentialStore, ProviderKey, mask_key
-from .errors import ConfigurationError
+from .errors import (
+    AutoSEError,
+    ConfigurationError,
+    InferenceError,
+    MalformedToolCallError,
+)
 from .inference.base import ChatModel
 from .inference.catalog import LoadedWindow, LoadedWindowReader, ModelInfo
 from .inference.context_advice import (
@@ -72,6 +83,8 @@ from .saved_allowances import AllowanceFile
 from .tiers import SPARK, TIER_SPECS, normalise_tier, ratchet
 from .tuning import Tuning
 from .workflows import (
+    TERMINAL_REVIEW_CHANGES,
+    ReviewChanges,
     UnavailableTierError,
     WorkflowOutcome,
     WorkflowRequest,
@@ -218,6 +231,12 @@ class SessionSetup:
 
 def _raise_it(advice: ContextAdvice) -> str:
     """The remedy as a sentence: AutoSE's own setting, or the runtime's (DR-035)."""
+    if advice.level == "blocking" and advice.recommended is None and advice.maximum:
+        # No window this model supports is enough (#29).
+        return (
+            f" The model supports at most {advice.maximum:,} tokens: pick a model "
+            "with a larger window."
+        )
     if not advice.remedy or advice.recommended is None:
         return ""
     if advice.adjustable:
@@ -407,6 +426,31 @@ def setup_for_provider(
     )
 
 
+def failure_message(exc: BaseException) -> str:
+    """What a turn that raised shows as its answer (#9).
+
+    AutoSE's own errors are written for the user; anything else is a bug, where
+    the type name (``KeyError: 'stage'``) is often the only useful clue.
+
+    A reply the runtime could not use is the exception: its message is what
+    the model is told, advice for the model, so its words for the person are
+    shown when it has them (#123).
+    """
+    if isinstance(exc, MalformedToolCallError) and exc.reason.strip():
+        return f"The model's reply was stopped: {exc.reason.strip()}."
+    return str(exc) if isinstance(exc, AutoSEError) else f"{type(exc).__name__}: {exc}"
+
+
+def failure_stop_reason(exc: BaseException) -> str:
+    """The stop reason a turn that raised is recorded with (#9).
+
+    ``inference_failed`` for a model call that kept failing (DR-082: every
+    network failure is an :class:`InferenceError` by the time it gets here),
+    ``error`` for anything else. Neither is a success (DR-009).
+    """
+    return "inference_failed" if isinstance(exc, InferenceError) else "error"
+
+
 class Session:
     """One interactive session: bounded history, a tier ratchet, and dispatch."""
 
@@ -450,6 +494,9 @@ class Session:
         self._model_info = model_info
         #: Asked to approve the plan before Execute (DR-045); ``None`` skips it.
         self._plan_review: PlanReviewGate | None = None
+        #: How a stop says to review or revert the files it changed, in the
+        #: driving Adapter's words (DR-045, #105).
+        self._review_changes: ReviewChanges = TERMINAL_REVIEW_CHANGES
         #: A window the user picked this session (DR-035), kept across a
         #: model switch; ``None`` lets each model get the chosen default.
         self._chosen_window: int | None = None
@@ -830,9 +877,15 @@ class Session:
 
     @property
     def last_changes(self) -> tuple[FileChange, ...]:
-        """What the most recent turn that changed anything actually wrote."""
-        turn = self._last_changing_turn()
-        return turn.changes if turn is not None else ()
+        """What the turn ``/undo`` would revert still holds: the most recent
+        turn with a change undo could put back, else the most recent that wrote."""
+        index = self._turn_to_undo()
+        return self._turns[index].changes if index is not None else ()
+
+    @property
+    def undo_turn(self) -> int | None:
+        """The run ``/undo`` would revert, as an index into the history (#102)."""
+        return self._turn_to_undo()
 
     @property
     def implemented_tiers(self) -> tuple[str, ...]:
@@ -1179,6 +1232,18 @@ class Session:
         """
         self._plan_review = gate
 
+    def review_changes_with(self, words: ReviewChanges) -> None:
+        """Have a later stop say *words* about the files it changed (DR-045).
+
+        A stopped run names the files it already changed and how to review or
+        revert them. The default is the terminal's `/diff` and `/undo`; an
+        Adapter without them (the dashboard) names its own controls, and an
+        empty string says nothing past the file list (#105). *words* may be a
+        function of the stopped run's recorded changes, so the dashboard names
+        only the controls it shows for that run (#102).
+        """
+        self._review_changes = words
+
     @property
     def reviews_plans(self) -> bool:
         return self._plan_review is not None
@@ -1239,21 +1304,41 @@ class Session:
         ``None`` means there is nothing to undo. Otherwise the report names
         what was restored and — importantly — what was deliberately left
         alone because it had changed since AutoSE wrote it.
+
+        A newer turn whose every change undo can never put back is passed
+        over, and named in the report's ``passed_over`` (#102): otherwise it
+        would stay "the last turn that wrote" for good, and no earlier turn
+        could be undone. A file such a turn also changed is left alone, with
+        a reason naming it, since putting it back would throw that change away.
         """
-        turn = self._last_changing_turn()
-        if turn is None:
+        index = self._turn_to_undo()
+        if index is None:
             return None
-        journal = ChangeJournal.from_changes(self._workspace, turn.changes)
-        report = journal.revert()
+        turn = self._turns[index]
+        blocked = tuple(
+            (change.path, reason)
+            for change in reversed(turn.changes)
+            if (reason := self._later_reason(index, change.path)) is not None
+        )
+        held = {path for path, _ in blocked}
+        journal = ChangeJournal.from_changes(
+            self._workspace,
+            tuple(change for change in turn.changes if change.path not in held),
+        )
+        reverted_report = journal.revert()
+        report = RevertReport(
+            restored=reverted_report.restored,
+            skipped=reverted_report.skipped + blocked,
+            passed_over=self._passed_over(index),
+            turn=index,
+        )
         # The turn's record is replaced by what survives, so a second undo
         # retries only what the first one could not restore rather than
         # re-reverting files already put back.
         restored = set(report.restored)
         remaining = tuple(change for change in turn.changes if change.path not in restored)
         reverted = tuple(change for change in turn.changes if change.path in restored)
-        self._turns[self._turns.index(turn)] = replace(
-            turn, changes=remaining, undone=turn.undone + reverted
-        )
+        self._turns[index] = replace(turn, changes=remaining, undone=turn.undone + reverted)
         self._emit(
             "changes_reverted",
             f"restored {len(report.restored)} file(s)",
@@ -1271,7 +1356,9 @@ class Session:
         wrote, so a later run's edit or the person's own is never overwritten.
         A later run whose record still holds a change to the file comes
         first, even if the bytes match again: the refusal names that run,
-        since undoing its change first is what makes this one possible.
+        since undoing its change first is what makes this one possible. When
+        a later run's change to it can never be undone, the refusal says so
+        instead, rather than ask for a step that cannot succeed (#102).
 
         Raises ``LookupError`` when there is no such run or it never wrote
         *path*. A file that cannot be put back — already undone, changed
@@ -1290,11 +1377,9 @@ class Session:
         # when the bytes happen to match this run's again (it wrote them back
         # after an earlier run undid them): putting the file back then would
         # throw that run's change away while its record still claimed it.
-        later = self._later_change(turn, path)
+        later = self._later_reason(turn, path)
         if later is not None:
-            number = later + 1
-            reason = f"run {number} changed it afterwards; undo run {number}'s change to it first"
-            return RevertReport(skipped=((path, reason),))
+            return RevertReport(skipped=((path, later),))
         report = ChangeJournal.from_changes(self._workspace, (change,)).revert()
         if not report.restored:
             reason = report.skipped[0][1] if report.skipped else CHANGED_SINCE
@@ -1327,9 +1412,66 @@ class Session:
             None,
         )
 
-    def _last_changing_turn(self) -> Turn | None:
+    def _blocker(self, turn: int, path: str) -> tuple[int, str] | None:
+        """The newest run after *turn* whose change to *path* undo can never
+        put back, and why; ``None`` when there is none (#102)."""
+        for index in range(len(self._turns) - 1, turn, -1):
+            change = next(
+                (item for item in self._turns[index].changes if item.path == path), None
+            )
+            if change is not None and (why := never_restorable(change)) is not None:
+                return index, why
+        return None
+
+    def _later_reason(self, turn: int, path: str) -> str | None:
+        """Why a later run's change to *path* keeps run *turn*'s from being
+        put back, or ``None`` when no later run holds one (DR-061).
+
+        The advice to undo the later change first is given only when every
+        later change to the file could be undone; otherwise the reason names
+        the one that never can be (#102).
+        """
+        blocker = self._blocker(turn, path)
+        if blocker is not None:
+            number, why = blocker[0] + 1, blocker[1]
+            return f"run {number} changed it afterwards, and that change cannot be undone: {why}"
+        later = self._later_change(turn, path)
+        if later is None:
+            return None
+        number = later + 1
+        return f"run {number} changed it afterwards; undo run {number}'s change to it first"
+
+    def _turn_to_undo(self) -> int | None:
+        """The run ``/undo`` reverts: the newest that still holds a change undo
+        could put back, passing over newer runs whose changes never can be
+        (DR-024, #102). A change can be put back when its content is held and
+        clean and no later run holds a change to the file that never can be.
+        When no run holds such a change, the newest run that still holds any,
+        so ``/undo`` says why each file stays."""
+        # Files a newer run holds a change to that undo can never put back.
+        stuck: set[str] = set()
+        for index in range(len(self._turns) - 1, -1, -1):
+            changes = self._turns[index].changes
+            if any(never_restorable(c) is None and c.path not in stuck for c in changes):
+                return index
+            stuck.update(c.path for c in changes if never_restorable(c) is not None)
         return next(
-            (turn for turn in reversed(self._turns) if turn.changes), None
+            (index for index in range(len(self._turns) - 1, -1, -1) if self._turns[index].changes),
+            None,
+        )
+
+    def _passed_over(self, turn: int) -> tuple[tuple[str, str], ...]:
+        """Each file of a run after *turn* that still holds a change, with why
+        undo can never put it back; the whole-run undo of *turn* passed these
+        runs over (#102)."""
+        return tuple(
+            (
+                change.path,
+                f"run {index + 1}'s change to it cannot be undone: "
+                + (never_restorable(change) or self._later_reason(index, change.path) or ""),
+            )
+            for index in range(len(self._turns) - 1, turn, -1)
+            for change in self._turns[index].changes
         )
 
     def classify(self, prompt: str) -> Classification:
@@ -1428,6 +1570,7 @@ class Session:
             prompt_overrides=self._prompt_overrides or {},
             plan_review=self._plan_review,
             processes=self._processes,
+            review_changes=self._review_changes,
         )
         self._emit("turn_started", prompt, tier=tier, prompt_text=prompt)
         # What this run sends to the background is listed as started by it,
@@ -1435,13 +1578,47 @@ class Session:
         self._processes.started_by(
             {"by": BY_RUN, "run": len(self._turns) + 1, "request": prompt}
         )
+        failure: Exception | None = None
         try:
             outcome: WorkflowOutcome = yield from workflow.stream(request)
+        except Exception as exc:  # noqa: BLE001 - recorded below, then raised again
+            failure = exc
         finally:
             self._processes.started_by(None)
             # Ended here even when the workflow raises, so nothing after the
             # turn is recorded into it (DR-055).
             trace = self._trace.finish()
+        if failure is not None:
+            # DR-024/DR-009 (#9): a run that fails part-way, typically a model
+            # call that keeps failing, may already have written files. Its turn
+            # is recorded anyway, with what the journal holds and a stop reason
+            # that is never a success, so `/undo` reaches those writes and a
+            # resumed session shows the run. The error then reaches the
+            # adapter as before, which reports it the way it always has.
+            changes = journal.changes
+            failed = Turn(
+                prompt=prompt,
+                answer=failure_message(failure),
+                tier=tier,
+                stop_reason=failure_stop_reason(failure),
+                usage=Usage(),
+                classification=classification,
+                files_changed=tuple(change.path for change in changes),
+                changes=changes,
+                trace=trace,
+            )
+            self._record(failed)
+            holder["turn"] = failed
+            self._emit(
+                "turn_finished",
+                failed.stop_reason,
+                tier=tier,
+                stop_reason=failed.stop_reason,
+                succeeded=False,
+                total_tokens=0,
+                files_changed=list(failed.files_changed),
+            )
+            raise failure
         turn = Turn(
             prompt=prompt,
             answer=outcome.answer,
@@ -1520,7 +1697,12 @@ class Session:
                 if advice and advice.recommended
                 else ""
             )
-            if capped and info is not None and info.max_context_length
+            if capped
+            and info is not None
+            and info.max_context_length
+            # No window the model supports clears the floor (#29): the
+            # runtime is not what to change.
+            and not (advice and advice.recommended is None and advice.level == "blocking")
             else "Pick a model served in a larger window."
         )
         raise ConfigurationError(
@@ -1549,30 +1731,57 @@ class Session:
         into carrying an abandoned line of reasoning into an unrelated next
         prompt.
         """
-        self._turns.append(turn)
-        if turn.succeeded:
-            self._memory.record(turn.prompt, turn.answer)
         self._usage = Usage(
             prompt_tokens=self._usage.prompt_tokens + turn.usage.prompt_tokens,
             completion_tokens=self._usage.completion_tokens
             + turn.usage.completion_tokens,
         )
-        # After every turn, so an interrupted session loses at most the turn
-        # that was still running (DR-026).
-        self.persist()
+        failures = self._memory.compression_failures
+        # Nothing between the append and the `finally`, so a turn in the
+        # history is always saved (#129).
+        self._turns.append(turn)
+        try:
+            if turn.succeeded:
+                self._memory.record(turn.prompt, turn.answer)
+        finally:
+            # Also when a second ctrl-c ends the history summary request
+            # (#129): `_absorb` counts that as a failed summary, so the drop
+            # is reported, and the turn, already in `self._turns`, is saved.
+            lost = self._memory.compression_failures - failures
+            if lost:
+                # DR-004 (#27): a summary that fails drops the oldest exchange
+                # rather than retrying, and the drop is reported, not silent.
+                error = _one_line(self._memory.last_compression_error, 200)
+                self._emit(
+                    "history_dropped",
+                    f"Could not summarise older history ({error}); dropped "
+                    f"{lost} exchange{'s' if lost != 1 else ''} from this "
+                    "session's memory.",
+                    exchanges=lost,
+                    error=error,
+                )
+            # After every turn, so an interrupted session loses at most the
+            # turn that was still running (DR-026).
+            self.persist()
 
     def _compress_history(self, existing_summary: str, exchange: str) -> str:
         """Roll an overflowing exchange into the session summary (DR-004).
 
         A failure here is not retried: :class:`SessionMemory` drops the oldest
         exchange and records that it did, rather than looping on a summariser
-        that is not working.
+        that is not working, and :meth:`_record` emits ``history_dropped``.
+
+        A reply with no text (a reasoning model that spent the whole budget
+        thinking) is a failure too: taken as the summary, it would erase the
+        summary already held along with the exchange, and say nothing.
         """
         history = "\n\n".join(part for part in (existing_summary, exchange) if part)
         result = self._model.complete(
             [{"role": "user", "content": _SUMMARY_PROMPT.format(history=history)}],
             max_output_tokens=_SUMMARY_MAX_TOKENS,
         )
+        if not (result.content or "").strip():
+            raise InferenceError("the model returned an empty summary")
         return result.content
 
     def _emit(self, event_type: str, message: str = "", **data) -> None:
@@ -1595,6 +1804,20 @@ class TurnStream:
 
 
 # -- helpers ------------------------------------------------------------------
+
+
+def _one_line(text: str, limit: int) -> str:
+    """*text* on one line, cut at a word to at most *limit* characters.
+
+    A provider's error can be a whole response body over several lines; the
+    message it goes into is one warning line (#27).
+    """
+    text = " ".join(text.split())
+    if len(text) <= limit:
+        return text
+    cut = text[: limit - 1]
+    space = cut.rfind(" ")
+    return (cut[:space] if space > limit // 2 else cut).rstrip() + "…"
 
 
 def _enumerate(settings: InferenceSettings) -> DetectedRuntime | None:
@@ -1651,7 +1874,9 @@ def _capability_warnings(
             + (
                 f" The model supports {info.max_context_length:,}; the runtime "
                 "is what caps it."
-                if info.is_context_capped and info.max_context_length
+                if info.is_context_capped
+                and info.max_context_length
+                and advice.recommended is not None
                 else ""
             )
             + _raise_it(advice)

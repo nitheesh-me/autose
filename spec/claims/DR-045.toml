@@ -1,0 +1,180 @@
+dr = "DR-045"
+title = "A Person Can Review the Plan Before Anything Is Changed"
+file = "docs/DecisionRecords/DR-045-a-person-can-review-the-plan-before-execute.md"
+status = "accepted"
+
+[[claim]]
+id = "DR-045.c1"
+quote = "after the Plan stage succeeds, the staged runner asks it, showing the plan with its ledger."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.workflows.staged.StagedWorkflow._review_plan", "logic.workflows.review.PlanReviewGate.review"]
+
+[[claim]]
+id = "DR-045.c2"
+quote = "**revise** with feedback — Plan runs again with the reviewer's words;"
+kind = "liveness"
+scope = "model"
+reason = ""
+python = ["logic.workflows.staged.StagedWorkflow._review_plan", "logic.workflows.review.PlanDecision.revise"]
+
+[[claim]]
+id = "DR-045.c3"
+quote = "**edit** with a replacement plan — adopted through the same checks as the model's own plan; if it fails them (no valid ledger, say) the reviewer is asked again with the reason;"
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.workflows.staged.StagedWorkflow._review_plan", "logic.workflows.staged.StagedWorkflow._adopt", "logic.workflows.review.PlanDecision.edit"]
+
+[[claim]]
+id = "DR-045.c4"
+quote = "**stop** — the run ends as a stop does (DR-030), with nothing changed."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.workflows.staged.StagedWorkflow._review_plan", "logic.workflows.review.PlanDecision.stop"]
+
+[[claim]]
+id = "DR-045.c5"
+quote = "With no gate attached — the default for the terminal, the JSON adapter and evaluation harnesses — nothing waits and behaviour is unchanged."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.workflows.staged.StagedWorkflow._review_plan", "logic.session.Session.review_plans_with"]
+
+[[claim]]
+id = "DR-045.c6"
+quote = "A plan the person edited, or asked to have rewritten, may add or remove requirements: the ledger from before is not a contract they made. A re-plan the validator asks for still keeps the IDs."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.workflows.staged.StagedWorkflow._adopt", "logic.workflows.staged.StagedWorkflow._review_plan"]
+
+[[claim]]
+id = "DR-045.c7"
+quote = "A plan waits without a timeout, unlike an approval: nothing has been changed, so waiting costs nothing, and Stop ends the wait."
+kind = "liveness"
+scope = "model"
+reason = ""
+python = ["gui.bridge._BridgePlanGate.review", "gui.bridge.SessionBridge.resolve_plan"]
+
+[[claim]]
+id = "DR-045.c8"
+quote = "Review is off by default and per session"
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["gui.bridge.SessionBridge.set_plan_review", "logic.session.Session.reviews_plans"]
+
+[[claim]]
+id = "DR-045.c9"
+quote = "A refused edit comes back with the parser's reason, and the plan is unchanged."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.workflows.staged.StagedWorkflow._review_plan"]
+
+[[claim]]
+id = "DR-045.c10"
+quote = "A stop at that review ends the run with the message any other stop gives (DR-030)."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.workflows.staged.StagedWorkflow._review_plan"]
+
+[[claim]]
+id = "DR-045.c11"
+quote = "The plan card names them too; the card, its notification, the inbox and the command menu say how many files were already changed, in place of \"nothing has been changed yet\"."
+kind = "safety"
+scope = "out-of-scope"
+reason = "Browser-side rendering in gui/static/app.js (`planNode`, `planWaitNote`) and palette.js; tested in tests/test_gui.py."
+python = ["logic.workflows.review.PlanReview", "gui.bridge._PlanPending.payload", "gui.bridge.SessionBridge._live_payload"]
+
+[[claim]]
+id = "DR-045.c12"
+quote = "Files a shell command changed are not tracked, so once Execute has run a stop at that review never says nothing has changed, even when no file is listed."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.workflows.staged.StagedWorkflow.stream", "logic.workflows.staged.StagedWorkflow._review_plan"]
+
+[[claim]]
+id = "DR-045.c13"
+quote = "Nor do the card, its notification, the inbox or the command menu."
+kind = "safety"
+scope = "out-of-scope"
+reason = "Browser-side rendering in gui/static/app.js (`planNode`, `planWaitNote`) and palette.js; tested in tests/test_gui.py."
+python = ["logic.workflows.review.PlanReview", "gui.bridge._PlanPending.payload", "gui.bridge.SessionBridge._live_payload"]
+
+[[claim]]
+id = "DR-045.c14"
+quote = "A re-plan Validate asks for (DR-003) is reviewed too"
+kind = "liveness"
+scope = "model"
+reason = ""
+python = ["logic.workflows.staged.StagedWorkflow.stream", "logic.workflows.staged.StagedWorkflow._review_plan"]
+
+[[claim]]
+id = "DR-045.c15"
+quote = "That message names the files already changed and how to review or revert them."
+kind = "safety"
+scope = "out-of-scope"
+reason = "Message text: DR-030's `_cancellation_message`, which the model does not render; tested in tests/test_staged_workflow.py."
+python = ["logic.workflows.staged._cancellation_message"]
+
+[[claim]]
+id = "DR-045.c16"
+quote = "How to review or revert them is said in the words of the Adapter that shows the message."
+kind = "safety"
+scope = "out-of-scope"
+reason = "Message text and Adapter wiring: `_cancellation_message` appends `WorkflowRequest.review_words()`, the request's `review_changes` (fixed words, or a function of the run's recorded changes), which the bridge sets to the dashboard's controls; tested in tests/test_session.py, tests/test_staged_workflow.py, tests/test_gui.py and tests/model/test_findings_dashboard.py."
+python = ["logic.workflows.staged._cancellation_message", "logic.workflows.staged.StagedWorkflow._check_cancelled", "logic.workflows.base.WorkflowRequest", "logic.workflows.base.WorkflowRequest.review_words", "logic.session.Session.review_changes_with", "logic.session.Session._run", "gui.bridge.SessionBridge._open_session"]
+
+[[claim]]
+id = "DR-045.c17"
+quote = "The terminal names `/diff` and `/undo` (DR-024)."
+kind = "safety"
+scope = "out-of-scope"
+reason = "Message text: the default `TERMINAL_REVIEW_CHANGES`, which the terminal and the JSON adapter keep; tested in tests/test_session.py and tests/test_staged_workflow.py."
+python = ["logic.workflows.base.WorkflowRequest", "logic.session.Session._run", "logic.workflows.staged._cancellation_message"]
+
+[[claim]]
+id = "DR-045.c18"
+quote = "The dashboard has no slash commands, so it names its own controls, and only those it shows for the stopped run: \"See the diff\" on the run card, and \"Undo these changes\" in the diff it opens."
+kind = "safety"
+scope = "out-of-scope"
+reason = "Browser labels and message text: the bridge's `dashboard_review_changes` against gui/static (index.html, app.js, diff.js); tested in tests/test_gui.py and tests/model/test_findings_dashboard.py."
+python = ["gui.bridge.dashboard_review_changes", "gui.bridge.SessionBridge._open_session", "logic.session.Session.review_changes_with", "logic.workflows.base.WorkflowRequest.review_words"]
+
+[[claim]]
+id = "DR-045.c19"
+quote = "It does not name the session bar's Changes button, whose label is hidden on a narrow screen."
+kind = "ux"
+scope = "out-of-scope"
+reason = "Browser layout: `.sb-label` is hidden at max-width 760px in gui/static/app.css, and no wording of the bridge's `dashboard_review_changes` names the button; tested in tests/test_gui.py."
+python = ["gui.bridge.dashboard_review_changes", "gui.bridge.SessionBridge._open_session"]
+
+[[claim]]
+id = "DR-045.c20"
+quote = "A stop's message keeps the words of the Adapter it ran under, even when another Adapter shows the stored run later, and the JSON adapter keeps the terminal's words."
+kind = "ux"
+scope = "out-of-scope"
+reason = "Message text. The JSON half is the default `TERMINAL_REVIEW_CHANGES`, tested in tests/test_session.py and tests/test_staged_workflow.py. The stored-run half rests on the answer being stored as text with the turn (DR-026); no test reopens a terminal run on the dashboard."
+python = ["logic.workflows.base.WorkflowRequest", "logic.session.Session._run"]
+
+[[claim]]
+id = "DR-045.c21"
+quote = "\"Undo these changes\" is named only when undo could put back one of the stopped run's changes, which makes that run the one the button reverts (DR-024, #102)."
+kind = "safety"
+scope = "out-of-scope"
+reason = "Message text against browser code: `dashboard_review_changes` names the button exactly when one of the stopped run's changes has `never_restorable` None; the stopped run is the newest, so `Session._turn_to_undo` then picks it, and diff.js shows the button only on `undo_turn`; tested one case each in tests/test_gui.py, end to end there and in tests/model/test_findings_dashboard.py against the bridge's `undo_turn`."
+python = ["gui.bridge.dashboard_review_changes", "logic.workflows.base.WorkflowRequest.review_words", "logic.common.changes.never_restorable", "logic.session.Session._turn_to_undo", "logic.session.Session.undo_turn"]
+
+[[claim]]
+id = "DR-045.c22"
+quote = "When AutoSE kept no copy of any of the run's changes, the message names no control and says why they cannot be reviewed or undone there."
+kind = "ux"
+scope = "out-of-scope"
+reason = "Message text: `dashboard_review_changes` gives each change's `never_restorable` reason; tested in tests/test_gui.py."
+python = ["gui.bridge.dashboard_review_changes", "logic.common.changes.never_restorable"]

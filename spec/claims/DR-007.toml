@@ -1,0 +1,60 @@
+dr = "DR-007"
+title = "Validated, Batch Single-File Edit Tool"
+file = "docs/DecisionRecords/DR-007-validated-batch-single-file-edits.md"
+status = "accepted"
+
+[[claim]]
+id = "DR-007.c1"
+quote = 'a target file path plus an array of one to twenty `{old_str, new_str}` replacement pairs in a single call.'
+kind = "bound"
+scope = "model"
+reason = ""
+python = ["logic.common.tools.editing.edit_file", "logic.common.tools.editing._validate_batch_shape"]
+
+[[claim]]
+id = "DR-007.c2"
+quote = 'Resolves the target inside the workspace via existing path-boundary checks.'
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.workspace.Workspace.resolve", "logic.common.tools.editing.edit_file"]
+
+[[claim]]
+id = "DR-007.c3"
+quote = 'Requires every `old_str` in the batch to match exactly once against the *original* file content (not against intermediate results of earlier replacements in the same batch).'
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.tools.editing._plan_replacement", "logic.common.tools.editing.edit_file"]
+
+[[claim]]
+id = "DR-007.c4"
+quote = 'Rejects the entire batch — leaving the file byte-for-byte unchanged — on any empty match, no-op replacement, ambiguous match, or overlapping range.'
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.tools.editing.edit_file", "logic.common.tools.editing._plan_replacement", "logic.common.tools.editing._validate_batch_shape"]
+
+[[claim]]
+id = "DR-007.c5"
+quote = 'Applies all validated replacements in one pass, from the end of the file toward the beginning, so replacement order in the request cannot affect the result.'
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.tools.editing.edit_file"]
+
+[[claim]]
+id = "DR-007.c6"
+quote = 'Preserves file encoding characteristics (UTF-8 BOM, consistent CRLF line endings) through a successful edit.'
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.tools.editing._text_of", "logic.common.tools.editing._is_consistently_crlf", "logic.common.tools.editing._write_once"]
+
+[[claim]]
+id = "DR-007.c7"
+quote = 'Writes the file once per successful call and reports a concise changed-block count.'
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.tools.editing._write_once", "logic.common.tools.editing.edit_file"]

@@ -3,7 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-08-30
 - **Decision owners:** AutoSE maintainers
-- **Scope:** `src/logic/persistence.py`, `Session`, the CLI's `--resume`/`--sessions`. **Implements the durable half of DR-004's `SessionMemory`; carries DR-024's change record.**
+- **Scope:** `src/logic/persistence.py`, `Session`, the CLI's `--resume`/`--sessions`. **Implements the durable half of DR-004's `SessionMemory`; carries DR-024's change record.** Amended for what an undo put back (#54).
 
 ## Context
 
@@ -89,6 +89,8 @@ reason — so a resumed session says "this file changed, and I can no longer put
 it back" rather than either lying about it or carrying a 40 MB blob in a JSON
 file. The session budget is spent newest-turn-first, because the recent turns
 are the ones anyone would actually undo.
+
+**Amended (2026-12-08, #54):** Changes an undo put back (a turn's `undone`) are held to the same two caps. They are charged after every turn's changes, newest turn first, so content kept only for the record never costs a change that can still be undone its content.
 
 ### The surface
 

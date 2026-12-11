@@ -8,20 +8,32 @@ on its own" and "asking it to stop works, and keeps what was done".
 from __future__ import annotations
 
 import itertools
+from functools import partial
 
 import pytest
 
 from logic.common.agent import (
     _MAX_IDENTICAL_READ_ONLY_CALLS,
+    _MAX_STALLED_ROUNDS,
     DEFAULT_MAX_TOOL_ROUNDS,
     BaseAgent,
 )
+from logic.common.approval import ApprovalPolicy
 from logic.common.cancel import CancelToken
 from logic.common.context import ContextBudget
 from logic.common.events import RecordingEventSink
+from logic.common.memory import RequestMemory
+from logic.common.processes import ProcessManager
 from logic.common.tool_output import BoundedToolOutput
+from logic.common.tools import background as background_tools
 from logic.common.tools import catalog_subset
+from logic.common.tools.background import (
+    NO_BACKGROUND_PROCESSES,
+    process_output,
+    stop_process,
+)
 from logic.common.tools.editing import edit_file
+from logic.common.tools.shell import run_command
 from logic.common.workspace import Workspace
 from logic.errors import RunCancelled
 from logic.inference.types import CompletionResult
@@ -37,7 +49,8 @@ from logic.tiers import CRAFT
 from logic.tuning import TierBounds, Tuning
 from logic.workflows.base import WorkflowRequest
 from logic.workflows.craft import CraftWorkflow
-from logic.workflows.staged import DEFAULT_BOUNDS
+from logic.workflows.staged import DEFAULT_BOUNDS, _track_commands
+from logic.workflows.stages import _reading_shell
 from tests.support.fakes import (
     RecordingApprovalGate,
     ScriptedChatModel,
@@ -376,6 +389,267 @@ def test_the_error_carries_the_stage_it_stopped_in():
     assert error.reason == "ctrl-c"
 
 
+class _StopDuringToolFreeCall(ScriptedChatModel):
+    """Asks for a stop while the model writes a reply it was offered no tools for.
+
+    The forced answer after a stall and the format repair are such calls. They
+    block, and nothing in them looks at the cancel token, so a stop pressed
+    during them is only seen afterwards (#5).
+    """
+
+    def __init__(self, script, token: CancelToken, *, tool_free_reply: str | None = None):
+        super().__init__(script)
+        self._token = token
+        self._tool_free_reply = tool_free_reply
+
+    def complete(self, messages, *, tools=None, **kwargs):
+        if tools is None:
+            self._token.request("you pressed Stop")
+            if self._tool_free_reply is not None:
+                self.requests.append({"messages": messages, "tools": None})
+                return answer(self._tool_free_reply)
+        return super().complete(messages, tools=tools, **kwargs)
+
+
+def test_a_stop_during_execute_s_forced_answer_is_not_a_success(tmp_path):
+    """#5 (DR-030.c10/c11): Execute stalls, the person presses Stop while it
+    writes the answer it is asked for with tools removed, and that answer is a
+    complete report. The run is `cancelled` and keeps the report."""
+    (tmp_path / "m.txt").write_text("x", encoding="utf-8")
+    token = CancelToken()
+    stalled = [
+        calls(tool_call("read_file", path="m.txt"), content="still looking")
+        for _ in range(_MAX_STALLED_ROUNDS + _MAX_IDENTICAL_READ_ONLY_CALLS + 2)
+    ]
+    model = _StopDuringToolFreeCall(
+        [_answer(plan("R1")), *stalled], token, tool_free_reply=execute("R1")
+    )
+    request = WorkflowRequest(
+        prompt="add a helper",
+        workspace=Workspace.at(tmp_path),
+        model=model,
+        events=RecordingEventSink(),
+        approval_gate=RecordingApprovalGate(default=True),
+        cancel=token,
+    )
+    outcome = CraftWorkflow().run(request)
+
+    assert outcome.stop_reason == "cancelled"
+    assert not outcome.succeeded
+    assert any(sent["tools"] is None for sent in model.requests)
+    assert {"plan", "execution_summary"} <= set(outcome.artifacts)
+
+
+@pytest.mark.parametrize("cap", [0, None])
+def test_a_stop_during_an_unusable_forced_answer_is_still_a_stop(tmp_path, cap):
+    """DR-030: the forced answer the stop was pressed during is empty, so the
+    stage ends `stalled`. The run is `cancelled`, with or without a repo cap on
+    retries, and no retry that will not happen is announced."""
+    from logic.workflows.staged import StagedWorkflow, WorkflowBounds
+    from logic.workflows.stages import EXECUTE, PLAN
+
+    (tmp_path / "m.txt").write_text("x", encoding="utf-8")
+    token = CancelToken()
+    stalled = [
+        calls(tool_call("read_file", path="m.txt"), content="still looking")
+        for _ in range(_MAX_STALLED_ROUNDS + _MAX_IDENTICAL_READ_ONLY_CALLS + 2)
+    ]
+    model = _StopDuringToolFreeCall([_answer(plan("R1")), *stalled], token, tool_free_reply="")
+    events = RecordingEventSink()
+    request = WorkflowRequest(
+        prompt="add a helper",
+        workspace=Workspace.at(tmp_path),
+        model=model,
+        events=events,
+        approval_gate=RecordingApprovalGate(default=True),
+        cancel=token,
+    )
+    bounds = WorkflowBounds(max_format_retries=cap) if cap is not None else None
+    outcome = StagedWorkflow(CRAFT, (PLAN, EXECUTE), bounds=bounds).run(request)
+
+    assert outcome.stop_reason == "cancelled"
+    assert any(sent["tools"] is None for sent in model.requests)
+    assert not events.of_type("stage_retry")
+
+
+def test_a_stop_during_the_stalled_rounds_skips_the_forced_answer(workspace):
+    """No model call is made for a call the person has already stopped."""
+    (workspace.root / "m.txt").write_text("x", encoding="utf-8")
+    token = CancelToken()
+
+    class _StopWhenStalled(RecordingEventSink):
+        def emit(self, event):
+            super().emit(event)
+            if event.type == "agent_stalled":
+                token.request("you pressed Stop")
+
+    script = [
+        calls(tool_call("read_file", path="m.txt"), content="still looking")
+        for _ in range(_MAX_STALLED_ROUNDS + _MAX_IDENTICAL_READ_ONLY_CALLS + 2)
+    ]
+    model = ScriptedChatModel(script + [answer("never asked for")])
+    agent = _Stage(model=model, tools=catalog_subset("read_file"), workspace=workspace,
+                   events=_StopWhenStalled(), cancel=token)
+
+    result = agent.run("explain this project")
+
+    assert result.stop_reason == "cancelled"
+    assert all(request["tools"] is not None for request in model.requests)
+
+
+def test_a_stop_during_a_spark_answer_is_not_a_success(workspace):
+    """Spark reports the agent's own ending: a stop during its last call is a stop."""
+    from logic.workflows.spark import SparkWorkflow
+
+    token = CancelToken()
+
+    class _StopDuringAnswer(ScriptedChatModel):
+        """The whole answer has been generated when the stop lands."""
+
+        def complete(self, *args, **kwargs):
+            result = super().complete(*args, **kwargs)
+            token.request("you pressed Stop")
+            return result
+
+        def stream(self, *args, **kwargs):
+            yield from super().stream(*args, **kwargs)
+            token.request("you pressed Stop")
+
+    request = WorkflowRequest(
+        prompt="what does this do?",
+        workspace=workspace,
+        model=_StopDuringAnswer([answer("It parses dates.")]),
+        events=RecordingEventSink(),
+        approval_gate=RecordingApprovalGate(default=True),
+        cancel=token,
+    )
+    outcome = SparkWorkflow().run(request)
+
+    assert outcome.stop_reason == "cancelled"
+    assert not outcome.succeeded
+
+
+def test_a_stop_during_spark_s_unusable_forced_answer_is_a_stop(tmp_path):
+    """DR-030.c10: spark stalls, the stop lands during the forced answer, and
+    that answer comes back empty. The run is `cancelled`, not `stalled`."""
+    from logic.workflows.spark import SparkWorkflow
+
+    (tmp_path / "m.txt").write_text("x", encoding="utf-8")
+    token = CancelToken()
+    stalled = [
+        calls(tool_call("read_file", path="m.txt"), content="still looking")
+        for _ in range(_MAX_STALLED_ROUNDS + _MAX_IDENTICAL_READ_ONLY_CALLS + 2)
+    ]
+    model = _StopDuringToolFreeCall(stalled, token, tool_free_reply="")
+    request = WorkflowRequest(
+        prompt="what does this do?",
+        workspace=Workspace.at(tmp_path),
+        model=model,
+        events=RecordingEventSink(),
+        approval_gate=RecordingApprovalGate(default=True),
+        cancel=token,
+    )
+    outcome = SparkWorkflow().run(request)
+
+    assert any(sent["tools"] is None for sent in model.requests)
+    assert outcome.stop_reason == "cancelled"
+
+
+def test_a_stop_during_execute_s_format_repair_is_not_a_success(tmp_path):
+    """DR-030.c10/c11 (#5): Execute is the last stage since DR-083, so nothing
+    after it checked for a stop asked for during its repair."""
+    token = CancelToken()
+    model = _StopDuringToolFreeCall(
+        [_answer(plan("R1")), _answer("Done, no ledger."), _answer(execute("R1"))], token
+    )
+    request = WorkflowRequest(
+        prompt="add a helper",
+        workspace=Workspace.at(tmp_path),
+        model=model,
+        events=RecordingEventSink(),
+        approval_gate=RecordingApprovalGate(default=True),
+        cancel=token,
+    )
+    outcome = CraftWorkflow().run(request)
+
+    assert outcome.stop_reason == "cancelled"
+    assert not outcome.succeeded
+    # The repaired report is the stage's finished output, so it is kept.
+    assert {"plan", "execution_summary"} <= set(outcome.artifacts)
+
+
+def test_a_stop_before_a_repair_skips_it_and_keeps_the_work(tmp_path):
+    """DR-030 and DR-085: with a stop already asked for, a report without its
+    ledger is not sent for a rewrite (a model call), but the work Execute
+    already wrote is kept, as `_keep_ledger` keeps it without a call."""
+    from logic.inference.types import ToolCall
+
+    (tmp_path / "f.txt").write_text("old\n", encoding="utf-8")
+    token = CancelToken()
+    edit = CompletionResult(tool_calls=(ToolCall(
+        id="c1", name="edit_file",
+        arguments={"path": "f.txt", "edits": [{"old_str": "old", "new_str": "new"}]},
+        raw_arguments="{}"),))
+
+    class _StopAfterReport(ScriptedChatModel):
+        """Stop pressed just after Execute's report has streamed in full."""
+
+        def stream(self, *args, **kwargs):
+            yield from super().stream(*args, **kwargs)
+            if self.call_count == 3:
+                token.request("you pressed Stop")
+
+    model = _StopAfterReport([_answer(plan("R1")), edit, _answer("Done: changed f.txt.")])
+    request = WorkflowRequest(
+        prompt="add a helper",
+        workspace=Workspace.at(tmp_path),
+        model=model,
+        events=RecordingEventSink(),
+        approval_gate=RecordingApprovalGate(default=True),
+        cancel=token,
+    )
+    outcome = CraftWorkflow().run(request)
+
+    assert outcome.stop_reason == "cancelled"
+    assert all(sent["tools"] is not None for sent in model.requests)
+    assert {"plan", "execution_summary"} <= set(outcome.artifacts)
+
+
+def test_a_stop_before_a_repair_on_the_last_attempt_is_still_a_stop(tmp_path):
+    """DR-030: with a repo cap on format retries, a stop that skips the repair
+    on the last allowed attempt ends the run `cancelled`, not `stage_failed`,
+    and no retry that will not happen is announced."""
+    from logic.workflows.staged import StagedWorkflow, WorkflowBounds
+    from logic.workflows.stages import EXECUTE, PLAN
+
+    token = CancelToken()
+
+    class _StopAfterPlan(ScriptedChatModel):
+        """Stop pressed as Plan's ledger-less reply finishes streaming."""
+
+        def stream(self, *args, **kwargs):
+            yield from super().stream(*args, **kwargs)
+            token.request("you pressed Stop")
+
+    model = _StopAfterPlan([_answer("a plan with no ledger")])
+    events = RecordingEventSink()
+    request = WorkflowRequest(
+        prompt="add a helper",
+        workspace=Workspace.at(tmp_path),
+        model=model,
+        events=events,
+        approval_gate=RecordingApprovalGate(default=True),
+        cancel=token,
+    )
+    outcome = StagedWorkflow(
+        CRAFT, (PLAN, EXECUTE), bounds=WorkflowBounds(max_format_retries=0)
+    ).run(request)
+
+    assert outcome.stop_reason == "cancelled"
+    assert not events.of_type("stage_retry")
+    assert len(model.requests) == 1
+
+
 # -- the shaping caps still work when turned off -------------------------------
 
 
@@ -425,7 +699,8 @@ def _craft_request(tmp_path, script, *, events=None, cancel=None) -> WorkflowReq
         model=ScriptedChatModel(script),
         events=events or RecordingEventSink(),
         approval_gate=RecordingApprovalGate(default=True),
-        cancel=cancel or CancelToken(),
+        # Not `cancel or …`: a token nobody has pressed yet is falsy.
+        cancel=cancel if cancel is not None else CancelToken(),
     )
 
 
@@ -1068,6 +1343,242 @@ def test_a_failed_edit_runs_again_once_a_command_has_run(workspace):
     assert (workspace.root / "t.py").read_text(encoding="utf-8") == "new\n"
 
 
+def _between_two_failed_edits(
+    workspace, *middle, approve: bool, tools=("run_command",), gate=None, **kwargs
+):
+    """Send a failing edit, then the `middle` calls, then the same failing edit again."""
+    agent, events = _editing_agent(
+        workspace,
+        [_bad_edit("old", "new"), *(calls(m, content="trying") for m in middle),
+         _bad_edit("old", "new"), answer("done")],
+        tools=catalog_subset("edit_file", "write_file", "read_file", *tools),
+        approval_gate=gate or RecordingApprovalGate(default=approve),
+        **kwargs,
+    )
+    agent.run("fix it")
+    return events
+
+
+def test_a_denied_command_leaves_the_failed_edit_refused(workspace):
+    """A command the person denied did not run, so no file changed (#58)."""
+    events = _between_two_failed_edits(
+        workspace, tool_call("run_command", command="echo old > t.py"), approve=False
+    )
+
+    assert _edits_run(events) == 1
+    assert [e.data["count"] for e in events.of_type("tool_call_repeated")] == [2]
+    assert (workspace.root / "t.py").read_text(encoding="utf-8") == "def test_add():\n    pass\n"
+
+
+def test_an_unknown_tool_leaves_the_failed_edit_refused(workspace):
+    """A made-up tool name runs nothing, so it does not clear the record (#58)."""
+    events = _between_two_failed_edits(
+        workspace, tool_call("fix_everything", path="t.py"), approve=True
+    )
+
+    assert _edits_run(events) == 1
+    assert [e.data["count"] for e in events.of_type("tool_call_repeated")] == [2]
+
+
+def test_a_web_call_that_ran_leaves_the_failed_edit_refused(workspace):
+    """A fetch runs but changes no file in the workspace (DR-070, #58)."""
+    events = _between_two_failed_edits(
+        workspace, tool_call("fetch_url", url="http://127.0.0.1:9/"), approve=True,
+        tools=("fetch_url",),
+    )
+
+    assert [e.data["tool"] for e in events.of_type("tool_called")] == ["edit_file", "fetch_url"]
+    assert _edits_run(events) == 1
+    assert [e.data["count"] for e in events.of_type("tool_call_repeated")] == [2]
+
+
+@pytest.mark.parametrize("tool", ["fetch_url", "web_search"])
+def test_a_web_call_that_returned_a_page_leaves_the_failed_edit_refused(workspace, tool):
+    """A web call that succeeded still changed no file in the workspace (#58)."""
+    def page(**_):
+        return "Example Domain. This domain is for use in examples."
+
+    args = {"url": "https://example.test/"} if tool == "fetch_url" else {"query": "x"}
+    events = _between_two_failed_edits(
+        workspace, tool_call(tool, **args), approve=True, tools=(tool,),
+        tool_overrides={tool: page},
+    )
+
+    (done,) = [e for e in events.of_type("tool_completed") if e.data["tool"] == tool]
+    assert not done.data["failed"]
+    assert _edits_run(events) == 1
+    assert [e.data["count"] for e in events.of_type("tool_call_repeated")] == [2]
+
+
+def test_a_denied_write_back_to_an_earlier_version_leaves_the_failed_edit_refused(workspace):
+    """A denied write whose file is at a version the stage already wrote takes the
+    revert path; it still changed no file (#58)."""
+    agent, events = _editing_agent(
+        workspace,
+        [
+            calls(tool_call("write_file", path="a.py", content="one\n")),
+            _bad_edit("old", "new"),
+            calls(tool_call("write_file", path="a.py", content="two\n")),
+            _bad_edit("old", "new"),
+            answer("done"),
+        ],
+        # The first write and the edit are approved, the second write is not.
+        approval_gate=RecordingApprovalGate(True, True, False, default=False),
+        approval_policy=ApprovalPolicy.including_edits(),
+    )
+    agent.run("fix it")
+
+    assert (workspace.root / "a.py").read_text(encoding="utf-8") == "one\n"
+    assert _edits_run(events) == 1
+    assert [e.data["count"] for e in events.of_type("tool_call_repeated")] == [2]
+
+
+@pytest.mark.parametrize(
+    "command",
+    [{"command": "echo old > t.py", "cwd": "nope"}, {"command": "cat /etc/hostname"}],
+    ids=["missing-cwd", "outside-path"],
+)
+def test_a_command_refused_by_its_own_checks_leaves_the_failed_edit_refused(
+    workspace, command
+):
+    """`run_command` refused it before starting a shell, so no file changed (#121)."""
+    events = _between_two_failed_edits(
+        workspace, tool_call("run_command", **command), approve=True
+    )
+
+    (done,) = [e for e in events.of_type("tool_completed") if e.data["tool"] == "run_command"]
+    assert done.data["failed"]
+    assert _edits_run(events) == 1
+    assert [e.data["count"] for e in events.of_type("tool_call_repeated")] == [2]
+
+
+def test_a_command_that_timed_out_lets_the_failed_edit_run_again(workspace):
+    """A command that timed out started and ran until it was stopped, so it may have
+    changed files; its error result still clears the record (DR-070)."""
+    events = _between_two_failed_edits(
+        workspace, tool_call("run_command", command="sleep 5"), approve=True,
+        tool_overrides={"run_command": partial(run_command, timeout=0.3)},
+    )
+
+    (done,) = [e for e in events.of_type("tool_completed") if e.data["tool"] == "run_command"]
+    assert done.data["preview"].startswith("Error: command timed out")
+    assert _edits_run(events) == 2
+    assert not events.of_type("tool_call_repeated")
+
+
+def test_a_command_that_failed_after_its_process_started_lets_the_failed_edit_run_again(
+    workspace,
+):
+    """A timeout `communicate` cannot use (NaN, off the schema) fails only after the
+    shell was started, so the call counts as started and clears the record (#121)."""
+    events = _between_two_failed_edits(
+        workspace, tool_call("run_command", command="true", timeout=float("nan")),
+        approve=True,
+    )
+
+    (done,) = [e for e in events.of_type("tool_completed") if e.data["tool"] == "run_command"]
+    assert done.data["preview"].startswith("Error: tool 'run_command' failed")
+    assert _edits_run(events) == 2
+    assert not events.of_type("tool_call_repeated")
+
+
+def test_a_denied_write_leaves_the_failed_edit_refused(workspace):
+    """A write the person denied at the approval prompt changed no file (#58)."""
+    events = _between_two_failed_edits(
+        workspace, tool_call("write_file", path="other.py", content="x\n"), approve=False,
+        gate=RecordingApprovalGate(True, False, default=False),
+        approval_policy=ApprovalPolicy.including_edits(),
+    )
+
+    assert not (workspace.root / "other.py").exists()
+    assert _edits_run(events) == 1
+    assert [e.data["count"] for e in events.of_type("tool_call_repeated")] == [2]
+
+
+BACKGROUND = ("run_command", "process_output", "stop_process")
+
+
+@pytest.fixture
+def manager(monkeypatch):
+    """The session's background commands, wired in as spark and the stages do (DR-062)."""
+    monkeypatch.setattr(background_tools, "FIRST_LOOK_SECONDS", 0.3)
+    made = ProcessManager(stop_grace=0.5)
+    yield made
+    made.stop_all()
+
+
+def _background_overrides(manager: ProcessManager) -> dict:
+    return {
+        "run_command": partial(run_command, processes=manager),
+        "process_output": partial(process_output, processes=manager),
+        "stop_process": partial(stop_process, processes=manager),
+    }
+
+
+@pytest.mark.parametrize(
+    ("middle", "said"),
+    [
+        (tool_call("process_output"), NO_BACKGROUND_PROCESSES),
+        (tool_call("process_output", process_id="p999999"), "Error: "),
+        (tool_call("stop_process", process_id="p999999"), "Error: "),
+    ],
+    ids=["nothing-started", "unknown-output", "unknown-stop"],
+)
+def test_a_background_call_that_found_no_process_leaves_the_failed_edit_refused(
+    workspace, manager, middle, said
+):
+    """No background command exists, so nothing could have changed the file (#58)."""
+    events = _between_two_failed_edits(
+        workspace, middle, approve=True, tools=BACKGROUND,
+        tool_overrides=_background_overrides(manager),
+    )
+
+    (done,) = [e for e in events.of_type("tool_completed") if e.data["tool"] == middle.name]
+    assert done.data["preview"].startswith(said)
+    assert _edits_run(events) == 1
+    assert [e.data["count"] for e in events.of_type("tool_call_repeated")] == [2]
+
+
+def test_a_background_call_with_no_process_manager_leaves_the_failed_edit_refused(workspace):
+    """A run that cannot keep a command in the background has none to read (#58)."""
+    events = _between_two_failed_edits(
+        workspace, tool_call("process_output"), approve=True, tools=BACKGROUND
+    )
+
+    assert _edits_run(events) == 1
+    assert [e.data["count"] for e in events.of_type("tool_call_repeated")] == [2]
+
+
+@pytest.mark.parametrize(
+    "middle",
+    [tool_call("process_output"), tool_call("stop_process", process_id="FIRST")],
+    ids=["read", "stop"],
+)
+def test_reading_or_stopping_a_background_command_lets_the_failed_edit_run_again(
+    workspace, manager, middle
+):
+    """A background command may have changed the files since the edit failed, so
+    reading or stopping it clears the record (DR-062, DR-070)."""
+    # Started before the failing edit, so its own run does not clear the record.
+    # One still running when it is stopped, so the stop really stops it; one that
+    # has ended when it is read, so the read does not wait for news.
+    stopping = middle.name == "stop_process"
+    first = manager.start("sleep 30" if stopping else "echo started", cwd=workspace.root)
+    if stopping:
+        middle = tool_call("stop_process", process_id=first.id)
+    events = _between_two_failed_edits(
+        workspace, middle, approve=True, tools=BACKGROUND,
+        tool_overrides=_background_overrides(manager),
+    )
+
+    (done,) = [e for e in events.of_type("tool_completed") if e.data["tool"] == middle.name]
+    assert not done.data["failed"]
+    if stopping:
+        assert done.data["preview"].startswith(f"Stopped process {first.id}")
+    assert _edits_run(events) == 2
+    assert not events.of_type("tool_call_repeated")
+
+
 def test_a_repeated_shell_command_with_the_same_output_is_stopped_as_a_stall(workspace):
     """A command re-run without any edit in between teaches nothing new."""
     same = calls(tool_call("run_command", command="echo hi"), content="checking")
@@ -1099,3 +1610,407 @@ def test_a_stage_that_must_change_files_is_told_when_it_has_not(workspace):
     result = agent.run("implement it")
     assert result.content == "implemented"
     assert (workspace.root / "a.txt").read_text(encoding="utf-8") == "x"
+
+
+@pytest.mark.parametrize("stage", ["plain", "read-only", "execute"])
+@pytest.mark.parametrize(
+    "arguments", [{"cmd": "echo old > t.py"}, {}, {"cwd": "."}],
+    ids=["misnamed", "no-arguments", "no-command"],
+)
+def test_a_run_command_with_arguments_that_do_not_fit_leaves_the_failed_edit_refused(
+    workspace, stage, arguments
+):
+    """`cmd` for `command`: the handler was never entered, so nothing started (#121).
+    Also when a stage wraps `run_command` in a handler that takes any keyword: the
+    read-only stages' shell, and Execute's command record (`_track_commands`)."""
+    overrides = (
+        {"run_command": _reading_shell(run_command, "Plan")} if stage == "read-only" else {}
+    )
+    agent, events = _editing_agent(
+        workspace,
+        [_bad_edit("old", "new"),
+         calls(tool_call("run_command", **arguments), content="trying"),
+         _bad_edit("old", "new"), answer("done")],
+        tools=catalog_subset("edit_file", "write_file", "read_file", "run_command"),
+        approval_gate=RecordingApprovalGate(default=True),
+        tool_overrides=overrides,
+    )
+    if stage == "execute":
+        _track_commands(agent, RequestMemory("fix it"))
+    agent.run("fix it")
+
+    (done,) = [e for e in events.of_type("tool_completed") if e.data["tool"] == "run_command"]
+    assert done.data["preview"].startswith("Error: invalid arguments for tool 'run_command'")
+    assert _edits_run(events) == 1
+    assert [e.data["count"] for e in events.of_type("tool_call_repeated")] == [2]
+
+
+@pytest.mark.parametrize("stage", ["plain", "read-only"])
+@pytest.mark.parametrize(
+    "arguments",
+    [{"command": "echo hi", "cwd": None}, {"command": None}, {"command": 123}],
+    ids=["null-cwd", "null-command", "number-command"],
+)
+def test_a_run_command_with_arguments_of_the_wrong_type_leaves_the_failed_edit_refused(
+    workspace, stage, arguments
+):
+    """Names that fit but values that are not text: refused before anything starts (#121)."""
+    overrides = (
+        {"run_command": _reading_shell(run_command, "Plan")} if stage == "read-only" else {}
+    )
+    events = _between_two_failed_edits(
+        workspace, tool_call("run_command", **arguments), approve=True,
+        tool_overrides=overrides,
+    )
+
+    (done,) = [e for e in events.of_type("tool_completed") if e.data["tool"] == "run_command"]
+    assert done.data["preview"].startswith("Error: invalid arguments for tool 'run_command'")
+    assert _edits_run(events) == 1
+    assert [e.data["count"] for e in events.of_type("tool_call_repeated")] == [2]
+
+
+@pytest.mark.parametrize(
+    "arguments",
+    [{"command": "echo hi\x00x"}, {"command": "echo hi", "cwd": "a\x00b"},
+     {"command": "echo hi", "cwd": "a" * 5000}, {"command": "echo hi \ud800"},
+     {"command": "echo hi", "cwd": "loop-a/x"}],
+    ids=["nul-in-command", "nul-in-cwd", "cwd-too-long", "lone-surrogate", "cwd-in-symlink-loop"],
+)
+def test_a_run_command_that_failed_before_starting_leaves_the_failed_edit_refused(
+    workspace, arguments
+):
+    """Raised before a shell starts (a NUL byte, a name too long): nothing ran (#121)."""
+    (workspace.root / "loop-a").symlink_to("loop-b")
+    (workspace.root / "loop-b").symlink_to("loop-a")
+    events = _between_two_failed_edits(
+        workspace, tool_call("run_command", **arguments), approve=True
+    )
+
+    (done,) = [e for e in events.of_type("tool_completed") if e.data["tool"] == "run_command"]
+    assert done.data["failed"]
+    assert _edits_run(events) == 1
+    assert [e.data["count"] for e in events.of_type("tool_call_repeated")] == [2]
+
+
+def test_a_writing_command_a_read_only_stage_refused_leaves_the_failed_edit_refused(
+    workspace,
+):
+    """The read-only stages' shell refuses a command that writes before running it."""
+    events = _between_two_failed_edits(
+        workspace, tool_call("run_command", command="echo old > t.py"), approve=True,
+        tool_overrides={"run_command": _reading_shell(run_command, "Plan")},
+    )
+
+    (done,) = [e for e in events.of_type("tool_completed") if e.data["tool"] == "run_command"]
+    assert done.data["preview"].startswith("Refused: Plan does not change files")
+    assert _edits_run(events) == 1
+
+
+def test_a_background_command_with_no_process_manager_leaves_the_failed_edit_refused(
+    workspace,
+):
+    events = _between_two_failed_edits(
+        workspace, tool_call("run_command", command="sleep 1 &"), approve=True
+    )
+
+    (done,) = [e for e in events.of_type("tool_completed") if e.data["tool"] == "run_command"]
+    assert done.data["preview"].startswith("Error: this run cannot keep a command running")
+    assert _edits_run(events) == 1
+
+
+def test_a_background_command_the_manager_could_not_start_leaves_the_failed_edit_refused(
+    workspace, manager
+):
+    manager.stop_all()
+    events = _between_two_failed_edits(
+        workspace, tool_call("run_command", command="sleep 1", background=True),
+        approve=True, tool_overrides=_background_overrides(manager),
+    )
+
+    (done,) = [e for e in events.of_type("tool_completed") if e.data["tool"] == "run_command"]
+    assert done.data["preview"].startswith("Error:")
+    assert not manager.running()
+    assert _edits_run(events) == 1
+
+
+# -- a stage stuck on the same failure (DR-030 as amended for #130) -------------
+
+
+class _Pauses:
+    """Records the format-retry pauses instead of waiting them out."""
+
+    def __init__(self, on_pause=None) -> None:
+        self.seconds: list[float] = []
+        self._on_pause = on_pause
+
+    def __call__(self, cancel: CancelToken, seconds: float) -> None:
+        self.seconds.append(seconds)
+        if self._on_pause is not None:
+            self._on_pause(cancel)
+
+
+def _malformed(i: int) -> CompletionResult:
+    """A ledger whose one line is malformed differently each time."""
+    return _answer(f"The plan.\n\n## REQUIREMENTS STATUS\n- R1 step {i} has no status")
+
+
+def test_a_stage_refused_the_same_way_five_times_in_a_row_fails(tmp_path):
+    """#130: with no cap configured, a model that never writes the ledger is not
+    asked forever. Five attempts (each a call and a repair), three pauses (none
+    before the first retry), then a failed stage whose message names the reason."""
+    from logic.workflows.staged import (
+        RETRY_PAUSE_SECONDS,
+        SAME_FAILURE_LIMIT,
+    )
+
+    assert SAME_FAILURE_LIMIT == 5
+    events = RecordingEventSink()
+    request = _craft_request(tmp_path, [_answer("1. Add a docstring.")] * 40, events=events)
+    pauses = _Pauses()
+    outcome = CraftWorkflow(pause=pauses).run(request)
+
+    assert outcome.stop_reason == "stage_failed"
+    assert not outcome.succeeded
+    assert "plan stage failed" in outcome.answer
+    assert "5 attempts in a row failed for the same reason" in outcome.answer
+    assert "Missing the '## REQUIREMENTS STATUS' section" in outcome.answer
+    assert "tuning.craft.max_format_retries" in outcome.answer
+    assert len(request.model.requests) == 2 * SAME_FAILURE_LIMIT
+    assert len(events.of_type("stage_retry")) == SAME_FAILURE_LIMIT - 1
+    assert pauses.seconds == [RETRY_PAUSE_SECONDS] * (SAME_FAILURE_LIMIT - 2)
+
+
+def test_a_model_whose_complaint_changes_is_still_retried(tmp_path):
+    """DR-030's "a fourth attempt at a ledger" still gets through, and so does a ninth:
+    a different malformed line each time is a different reason, so nothing is stopped."""
+    script = [r for i in range(8) for r in (_malformed(i), _malformed(100 + i))]
+    script += [_answer(plan("R1")), _answer(execute("R1"))]
+    pauses = _Pauses()
+    outcome = CraftWorkflow(pause=pauses).run(_craft_request(tmp_path, script))
+
+    assert outcome.succeeded, outcome.answer
+    assert len(pauses.seconds) == 7
+
+
+def test_the_count_starts_again_when_the_reason_changes(tmp_path):
+    """Four refusals for a missing ledger, one for a malformed line, then four more
+    for a missing ledger: never five in a row, so the ninth reply is adopted."""
+    missing = [_answer("no ledger here")] * 8
+    script = missing + [_malformed(1), _malformed(2)] + missing + [
+        _answer(plan("R1")),
+        _answer(execute("R1")),
+    ]
+    outcome = CraftWorkflow(pause=_Pauses()).run(_craft_request(tmp_path, script))
+    assert outcome.succeeded, outcome.answer
+
+
+def test_the_first_format_retry_is_not_delayed(tmp_path):
+    """The common case — one refusal, then a valid ledger — waits for nothing."""
+    script = [_answer("no ledger"), _answer("still none"), _answer(plan("R1")),
+              _answer(execute("R1"))]
+    pauses = _Pauses()
+    outcome = CraftWorkflow(pause=pauses).run(_craft_request(tmp_path, script))
+    assert outcome.succeeded, outcome.answer
+    assert pauses.seconds == []
+
+
+@pytest.mark.parametrize("retries", [0, 2, 9])
+def test_a_configured_retry_cap_applies_exactly_and_alone(tmp_path, retries):
+    """An explicit `max_format_retries` is not cut short by the same-reason stop:
+    N retries means N + 1 attempts, with the old message."""
+    from logic.workflows.staged import StagedWorkflow, WorkflowBounds
+    from logic.workflows.stages import EXECUTE, PLAN
+
+    request = _craft_request(tmp_path, [_answer("1. Add a docstring.")] * 40)
+    pauses = _Pauses()
+    outcome = StagedWorkflow(
+        CRAFT, (PLAN, EXECUTE), bounds=WorkflowBounds(max_format_retries=retries), pause=pauses
+    ).run(request)
+
+    assert outcome.stop_reason == "stage_failed"
+    assert f"after {retries + 1} attempt(s)" in outcome.answer
+    assert "in a row" not in outcome.answer
+    assert len(request.model.requests) == 2 * (retries + 1)
+    assert len(pauses.seconds) == max(0, retries - 1)
+
+
+def test_a_stop_during_the_pause_ends_the_run_with_no_further_request(tmp_path):
+    """The pause is where a stuck run spends its time now, so a stop there is a stop."""
+    request = _craft_request(tmp_path, [_answer("1. Add a docstring.")] * 40)
+    pauses = _Pauses(on_pause=lambda cancel: cancel.request("you pressed Stop"))
+    outcome = CraftWorkflow(pause=pauses).run(request)
+
+    assert outcome.stop_reason == "cancelled"
+    assert len(pauses.seconds) == 1
+    assert len(request.model.requests) == 4
+
+
+def test_the_real_pause_is_cut_short_by_a_stop(tmp_path, monkeypatch):
+    """With the default wait, a stop pressed while the run waits before a retry ends
+    the run at once, not after the pause (set to a minute here so waiting it out would
+    show)."""
+    import threading
+    import time
+
+    import logic.workflows.staged as staged
+
+    monkeypatch.setattr(staged, "RETRY_PAUSE_SECONDS", 60.0)
+    token = CancelToken()
+
+    timers = []
+
+    class _StopOnSecondRetry(RecordingEventSink):
+        """Presses Stop 0.2 s after the second retry is announced: during its wait."""
+
+        def emit(self, event):
+            super().emit(event)
+            if event.type == "stage_retry" and event.data["attempt"] == 2:
+                timer = threading.Timer(0.2, token.request, args=("you pressed Stop",))
+                timers.append(timer)
+                timer.start()
+
+    request = _craft_request(tmp_path, [_answer("1. Add a docstring.")] * 40,
+                             events=_StopOnSecondRetry(), cancel=token)
+    started = time.monotonic()
+    try:
+        outcome = CraftWorkflow().run(request)
+    finally:
+        for timer in timers:
+            timer.cancel()
+
+    assert outcome.stop_reason == "cancelled"
+    assert time.monotonic() - started < 10
+    assert len(request.model.requests) == 4
+
+
+def test_an_empty_turn_every_time_stops_after_five_and_is_paced(tmp_path):
+    """DR-030.c18's other stuck model: a reply that is always empty ends each attempt
+    incomplete (after the DR-019 nudges). Those retries are paced and counted too."""
+    from logic.workflows.staged import RETRY_PAUSE_SECONDS, SAME_FAILURE_LIMIT
+
+    events = RecordingEventSink()
+    request = _craft_request(tmp_path, [_answer("")] * 200, events=events)
+    pauses = _Pauses()
+    outcome = CraftWorkflow(pause=pauses).run(request)
+
+    assert outcome.stop_reason == "stage_failed"
+    assert "5 attempts in a row failed for the same reason" in outcome.answer
+    assert "each stopped before finishing (" in outcome.answer
+    assert len(events.of_type("stage_retry")) == SAME_FAILURE_LIMIT - 1
+    assert pauses.seconds == [RETRY_PAUSE_SECONDS] * (SAME_FAILURE_LIMIT - 2)
+
+
+def test_an_incomplete_attempt_is_a_different_reason_from_a_refusal(tmp_path):
+    """Empty turns and missing ledgers alternating are never five of one reason in a
+    row; every retry after the first still waits."""
+    stall = [_answer("")] * 3  # one attempt: the reply and the two DR-019 nudges
+    refused = [_answer("no ledger here")] * 2  # one attempt: the reply and its repair
+    script = (stall + refused) * 4 + [_answer(plan("R1")), _answer(execute("R1"))]
+    pauses = _Pauses()
+    outcome = CraftWorkflow(pause=pauses).run(_craft_request(tmp_path, script))
+
+    assert outcome.succeeded, outcome.answer
+    assert len(pauses.seconds) == 7
+
+
+def test_an_attempt_cut_off_by_a_configured_round_cap_is_not_counted(tmp_path):
+    """A repo that sets `max_tool_rounds` and leaves `max_format_retries` unset: each
+    attempt cut off at the round cap may still be making progress, so six of them in a
+    row do not end the stage. They are still paced."""
+    from logic.workflows.staged import StagedWorkflow, WorkflowBounds
+    from logic.workflows.stages import EXECUTE, PLAN
+
+    (tmp_path / "client.py").write_text("def call():\n    return 1\n", encoding="utf-8")
+    script = [calls(tool_call("read_file", path="client.py"), content="")] * 6
+    script += [_answer(plan("R1")), _answer(execute("R1"))]
+    events = RecordingEventSink()
+    pauses = _Pauses()
+    outcome = StagedWorkflow(
+        CRAFT, (PLAN, EXECUTE), bounds=WorkflowBounds(max_tool_rounds=1), pause=pauses
+    ).run(_craft_request(tmp_path, script, events=events))
+
+    assert outcome.succeeded, outcome.answer
+    retries = events.of_type("stage_retry")
+    assert len(retries) == 6
+    assert all("round_cap" in r.data["reason"] for r in retries)
+    assert len(pauses.seconds) == 5
+
+
+def test_a_round_capped_attempt_starts_the_same_reason_count_again(tmp_path):
+    """Four refusals, an attempt cut off at a configured round cap, four more of the same
+    refusal: never five in a row, so the valid ledger that follows is adopted."""
+    from logic.workflows.staged import StagedWorkflow, WorkflowBounds
+    from logic.workflows.stages import EXECUTE, PLAN
+
+    (tmp_path / "client.py").write_text("def call():\n    return 1\n", encoding="utf-8")
+    refused = [_answer("1. Add a docstring to client.py."), _answer("")]  # reply, failed repair
+    script = refused * 4
+    script += [calls(tool_call("read_file", path="client.py"), content="")]
+    script += refused * 4
+    script += [_answer(plan("R1")), _answer(execute("R1"))]
+    events = RecordingEventSink()
+    outcome = StagedWorkflow(
+        CRAFT, (PLAN, EXECUTE), bounds=WorkflowBounds(max_tool_rounds=1), pause=_Pauses()
+    ).run(_craft_request(tmp_path, script, events=events))
+
+    assert outcome.succeeded, outcome.answer
+    reasons = [r.data["reason"] for r in events.of_type("stage_retry")]
+    assert len(reasons) == 9
+    assert "round_cap" in reasons[4]
+
+
+def test_the_stop_message_ends_the_reason_with_a_full_stop(tmp_path):
+    """A complaint with no closing punctuation (a duplicate requirement ID) still reads
+    as its own sentence in the stop message."""
+    from logic.workflows.staged import StagedWorkflow
+    from logic.workflows.stages import EXECUTE, PLAN
+
+    dup = "## REQUIREMENTS STATUS\n- R1 [Not Started] — a\n- R1 [Not Started] — b\n"
+    script = [_answer(dup), _answer(dup)] * 5
+    outcome = StagedWorkflow(CRAFT, (PLAN, EXECUTE), pause=_Pauses()).run(
+        _craft_request(tmp_path, script)
+    )
+    assert not outcome.succeeded
+    assert "Duplicate requirement ID: R1. Another attempt" in outcome.answer, outcome.answer
+
+
+def test_the_wait_ends_soon_after_a_stop_from_another_thread():
+    """`_wait` reads the token in short sleeps: a stop pressed 0.1 s into a minute's
+    wait ends it within a slice or two."""
+    import threading
+    import time
+
+    from logic.workflows.staged import _wait
+
+    token = CancelToken()
+    timer = threading.Timer(0.1, token.request, args=("you pressed Stop",))
+    started = time.monotonic()
+    timer.start()
+    try:
+        _wait(token, 60.0)
+    finally:
+        timer.cancel()
+    assert token.requested
+    assert time.monotonic() - started < 5
+
+
+def test_what_counts_as_the_same_reason():
+    """Case and spacing are not progress; for a missing section, only the section
+    counts; anything else that differs is a different reason."""
+    from logic.workflows.staged import _failure_reason
+
+    missing = ("Missing the '## REQUIREMENTS STATUS' section. End the response with "
+               "exactly one such section, one line per requirement.")
+    assert _failure_reason(missing) == _failure_reason("  " + missing.upper() + "\n")
+    assert _failure_reason(missing) == _failure_reason(
+        "Missing the '## REQUIREMENTS STATUS' section. Something else entirely."
+    )
+    assert _failure_reason(missing) != _failure_reason(
+        "Missing the '## VERDICT' section. End the response with exactly one such section."
+    )
+    assert _failure_reason("Malformed ledger line: '- R1 a'.") != _failure_reason(
+        "Malformed ledger line: '- R1 b'."
+    )
+    assert _failure_reason("Duplicate requirement ID:  R1") == _failure_reason(
+        "duplicate requirement id: r1"
+    )

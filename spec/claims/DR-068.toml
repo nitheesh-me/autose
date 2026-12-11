@@ -1,0 +1,52 @@
+dr = "DR-068"
+title = "One Approving Validation Pass Ends the Run"
+file = "docs/DecisionRecords/DR-068-one-approving-validation-ends-the-run.md"
+status = "accepted"
+
+[[claim]]
+id = "DR-068.c1"
+quote = "A Validate pass that approves ends the run. There is no second, confirming pass."
+kind = "liveness"
+scope = "model"
+reason = ""
+python = ["logic.workflows.staged.StagedWorkflow.stream", "logic.workflows.staged.StagedWorkflow._judge"]
+
+[[claim]]
+id = "DR-068.c2"
+quote = "a failing pass sends work back (DR-005), a pass that checked nothing is run again once"
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.workflows.staged.StagedWorkflow.stream", "logic.workflows.staged.StagedWorkflow._judge"]
+
+[[claim]]
+id = "DR-068.c3"
+quote = "Validate can mark work Verified without running anything."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.workflows.verdict.derive_verdict"]
+
+[[claim]]
+id = "DR-068.c4"
+quote = "check scripts from an earlier pass are run again by the next pass after a loopback."
+kind = "safety"
+scope = "model"
+reason = "Staged.run has no workspace: the check scripts _keep_checks saves and _restore_checks puts back have no counterpart in the model."
+python = ["logic.workflows.staged.StagedWorkflow.stream", "logic.workflows.staged._keep_checks", "logic.workflows.staged._restore_checks"]
+
+[[claim]]
+id = "DR-068.c5"
+quote = "A pass that checked nothing is one that left at least one requirement unmet, and every unmet requirement `Unverified`, whatever its verdict line says."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.workflows.verdict.derive_verdict"]
+
+[[claim]]
+id = "DR-068.c6"
+quote = "When such a pass wrote `VERDICT: FAIL` with a reason, the pass run again is told that reason along with the requirements it has to check."
+kind = "safety"
+scope = "model"
+reason = "Staged.run carries no feedback, so the model cannot follow the reason into the next Validate prompt. Staged.recheck_told_reason proves what _recheck builds; tests/test_staged_workflow.py checks the prompt."
+python = ["logic.workflows.staged.StagedWorkflow.stream", "logic.workflows.staged._recheck", "logic.workflows.staged._as_sentence", "logic.workflows.verdict.derive_verdict"]

@@ -488,22 +488,22 @@ approval:
 #   classifier:
 #     max_output_tokens: 200      # -1 sends no output cap at all
 #     reasoning_effort: none      # empty disables the field entirely
-#     max_history_messages: 4
+#     max_history_messages: 4     # -1 sends the whole history; 0 sends none
 #   session:
-#     max_history_exchanges: 4
-#     max_summary_chars: 2000
+#     max_history_exchanges: 4    # -1 keeps the whole history verbatim; 0 keeps none verbatim
+#     max_summary_chars: 2000     # -1 never trims the rolling summary; 0 keeps no summary
 #   spark:
 #     max_tool_rounds: -1
 #   craft:
 #     max_tool_rounds: -1
 #     max_validation_iterations: -1
 #     time_budget_seconds: -1
-#     max_format_retries: -1
+#     max_format_retries: -1      # -1 stops a stage that fails the same way 5 times running
 #   forge:
 #     max_tool_rounds: -1
 #     max_validation_iterations: -1
 #     time_budget_seconds: -1
-#     max_format_retries: -1
+#     max_format_retries: -1      # -1 stops a stage that fails the same way 5 times running
 
 # Replace any built-in prompt by name; see logic.prompt_overrides for the full
 # list. Everything not named here keeps its built-in default.

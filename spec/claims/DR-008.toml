@@ -1,0 +1,52 @@
+dr = "DR-008"
+title = "Stage-Isolated, Least-Privilege Tool Registries"
+file = "docs/DecisionRecords/DR-008-stage-isolated-least-privilege-tool-registries.md"
+status = "accepted"
+
+[[claim]]
+id = "DR-008.c1"
+quote = 'Each agent instance (per stage, per tier) owns its own cloned tool registry rather than holding a reference to a shared global one.'
+kind = "architecture"
+scope = "model"
+reason = ""
+python = ["logic.common.tool.clone_tools", "logic.common.tools.catalog_subset", "logic.common.agent.BaseAgent.__init__"]
+
+[[claim]]
+id = "DR-008.c2"
+quote = 'Stage permissions are enforced in the handler code itself, not only implied by tool descriptions in the prompt'
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.workflows.stages.StageSpec", "logic.workflows.stages.StageAgent.__init__", "logic.common.execution.ToolExecutor.execute"]
+
+[[claim]]
+id = "DR-008.c3"
+quote = 'A design/decision-record-producing stage may create or edit decision-record files only inside the recognized decision-records directory.'
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.workflows.stages.StageSpec.can_write"]
+
+[[claim]]
+id = "DR-008.c4"
+quote = 'A planning/review stage is read-only.'
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.workflows.stages.StageSpec.can_write", "logic.workflows.stages._read_only"]
+
+[[claim]]
+id = "DR-008.c5"
+quote = 'An implementation stage may write/edit within the workspace, subject to existing workspace-escape checks.'
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.workspace.Workspace.resolve", "logic.common.tools.filesystem.write_file", "logic.common.tools.editing.edit_file"]
+
+[[claim]]
+id = "DR-008.c6"
+quote = 'A validation stage is read-only and has no write/edit tool in its schema at all; it reports missing coverage or gaps and routes them back to the implementation stage rather than fixing them itself.'
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.workflows.stages.StageSpec.can_write", "logic.workflows.stages.validate_scratch_guard"]

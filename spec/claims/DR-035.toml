@@ -1,0 +1,116 @@
+dr = "DR-035"
+title = "AutoSE Chooses the Context Window Where the Runtime Allows It, and the User Can Change It"
+file = "docs/DecisionRecords/DR-035-autose-chooses-the-context-window.md"
+status = "accepted"
+
+[[claim]]
+id = "DR-035.c1"
+quote = 'Every request carries `options.num_ctx` equal to the `context_limit` AutoSE budgets against (DR-010), so the window budgeted for and the window served are the same number by construction.'
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.inference.ollama_chat.OllamaChatModel._request_body"]
+
+[[claim]]
+id = "DR-035.c2"
+quote = '`reasoning_effort: "none"` (DR-020) becomes `think: false`.'
+kind = "architecture"
+scope = "model"
+reason = ""
+python = ["logic.inference.ollama_chat.OllamaChatModel._request_body"]
+
+[[claim]]
+id = "DR-035.c3"
+quote = 'Code that needs to know asks the registry (`serves_requested_window()`), never compares a provider name'
+kind = "architecture"
+scope = "model"
+reason = ""
+python = ["logic.session.serves_requested_window", "logic.inference.registry.Provider", "logic.inference.registry.get_provider"]
+
+[[claim]]
+id = "DR-035.c4"
+quote = "`adopt_context_window()` is the one place a session's window is decided."
+kind = "architecture"
+scope = "model"
+reason = ""
+python = ["logic.session.adopt_context_window"]
+
+[[claim]]
+id = "DR-035.c5"
+quote = 'a configured `inference.context_limit` wins;'
+kind = "bound"
+scope = "model"
+reason = ""
+python = ["logic.session.adopt_context_window", "logic.session._configured_window"]
+
+[[claim]]
+id = "DR-035.c6"
+quote = 'else the window the runtime reports, when that is at least 32k (`COMFORTABLE_CONTEXT_TOKENS`, DR-034);'
+kind = "bound"
+scope = "model"
+reason = ""
+python = ["logic.session.adopt_context_window"]
+
+[[claim]]
+id = "DR-035.c7"
+quote = "always capped at the model's maximum."
+kind = "bound"
+scope = "model"
+reason = ""
+python = ["logic.session.adopt_context_window"]
+
+[[claim]]
+id = "DR-035.c8"
+quote = 'A GPU share measured at a different window is dropped: it says nothing about the new one.'
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.session.adopt_context_window"]
+
+[[claim]]
+id = "DR-035.c9"
+quote = 'For any other runtime the old rule stands: the configured limit, else the reported window.'
+kind = "bound"
+scope = "model"
+reason = ""
+python = ["logic.session.adopt_context_window"]
+
+[[claim]]
+id = "DR-035.c10"
+quote = "It refuses a runtime that cannot honour it (rather than pretending, DR-022), a size below `min_usable_context_tokens`, and a size above the model's maximum. It emits `context_window_changed`."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.session.Session.set_context_window"]
+
+[[claim]]
+id = "DR-035.c11"
+quote = "`window_choices()` offers the powers of two from AutoSE's minimum to the model's maximum"
+kind = "bound"
+scope = "model"
+reason = ""
+python = ["logic.inference.context_advice.window_choices"]
+
+[[claim]]
+id = "DR-035.c12"
+quote = 'It is refused while that session is running a turn.'
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["gui.bridge.SessionBridge.set_context_window", "gui.bridge.SessionBridge._require_idle"]
+
+[[claim]]
+id = "DR-035.c13"
+quote = "Where AutoSE chooses the window, DR-034's remedy is AutoSE's own setting, as a YAML snippet for `.autose/config.yaml`, never a server restart that would change nothing AutoSE sends."
+kind = "ux"
+scope = "model"
+reason = ""
+python = ["logic.inference.context_advice.context_remedy"]
+
+[[claim]]
+id = "DR-035.c14"
+quote = "each with a note about what it means here: the minimum, tight, room for every stage, or more room at a cost that depends on whether the model already spills to the CPU."
+kind = "ux"
+scope = "model"
+reason = ""
+python = ["logic.inference.context_advice.window_choices"]

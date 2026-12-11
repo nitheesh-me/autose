@@ -1,0 +1,100 @@
+dr = "DR-031"
+title = "The Dashboard Holds Several Sessions at Once, Each With Its Own Turn"
+file = "docs/DecisionRecords/DR-031-concurrent-sessions-in-the-dashboard.md"
+status = "accepted"
+
+[[claim]]
+id = "DR-031.c1"
+quote = '**One turn per session; as many sessions as the desk holds, each generating independently.**'
+kind = "architecture"
+scope = "model"
+reason = ""
+python = ["gui.bridge.SessionBridge", "gui.bridge._Live", "gui.bridge.SessionBridge._require_idle"]
+
+[[claim]]
+id = "DR-031.c2"
+quote = '`MAX_OPEN_SESSIONS` is 6.'
+kind = "bound"
+scope = "model"
+reason = ""
+python = ["gui.bridge.SessionBridge._require_desk_room", "gui.bridge.SessionBridge.new_session", "gui.bridge.SessionBridge.resume"]
+
+[[claim]]
+id = "DR-031.c3"
+quote = 'Frames about the dashboard rather than one session carry `"session": ""` explicitly rather than omitting the field.'
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["gui.bridge.SessionBridge._publish", "gui.bridge.SessionBridge._publish_for"]
+
+[[claim]]
+id = "DR-031.c4"
+quote = '**Never refused, whatever is running:** opening, resuming, focusing and reading a session; reading changes, knowledge and diagnostics; and answering an approval.'
+kind = "liveness"
+scope = "model"
+reason = ""
+python = ["gui.bridge.SessionBridge.new_session", "gui.bridge.SessionBridge.resume", "gui.bridge.SessionBridge.focus", "gui.bridge.SessionBridge.resolve_approval"]
+
+[[claim]]
+id = "DR-031.c5"
+quote = '**Refused for that session only:** a second prompt into it (409 — the `Session` race the old flag was really protecting against), and changing its tier, model, or history while it works.'
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["gui.bridge.SessionBridge._require_idle", "gui.bridge.SessionBridge.submit", "gui.bridge.SessionBridge.request_tier", "gui.bridge.SessionBridge.select_model", "gui.bridge.SessionBridge.clear_history"]
+
+[[claim]]
+id = "DR-031.c6"
+quote = '**Refused while *any* session is running:** `undo`, and a config reload.'
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["gui.bridge.SessionBridge._require_nothing_running", "gui.bridge.SessionBridge.undo", "gui.bridge.SessionBridge.reload"]
+
+[[claim]]
+id = "DR-031.c7"
+quote = 'every open session is closed and one fresh one is opened.'
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["gui.bridge.SessionBridge.reload"]
+
+[[claim]]
+id = "DR-031.c8"
+quote = 'A second run starting in a workspace where one is already going publishes a `concurrent` frame'
+kind = "ux"
+scope = "model"
+reason = ""
+python = ["gui.bridge.SessionBridge.submit"]
+
+[[claim]]
+id = "DR-031.c9"
+quote = 'Closing a *running* session is refused with a reason ("stop it first") rather than dropping it'
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["gui.bridge.SessionBridge.close_session"]
+
+[[claim]]
+id = "DR-031.c10"
+quote = 'Closing the last one opens a fresh session, so the dashboard is never left with nothing to type into.'
+kind = "liveness"
+scope = "model"
+reason = ""
+python = ["gui.bridge.SessionBridge.close_session"]
+
+[[claim]]
+id = "DR-031.c11"
+quote = 'Deleting a stored session that is open is likewise refused before the file goes.'
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["gui.bridge.SessionBridge.delete_session"]
+
+[[claim]]
+id = "DR-031.c12"
+quote = 'DR-012 is unchanged and still decides the outcome: unanswered is denied, at the same timeout, per session.'
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["gui.bridge.SessionBridge._ask", "gui.bridge._Pending"]

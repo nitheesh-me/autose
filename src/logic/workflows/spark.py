@@ -166,12 +166,19 @@ class SparkWorkflow:
                 files_changed=paths,
                 changes=changes,
             )
+        stop_reason = "completed" if result.complete else result.stop_reason
+        if request.cancel.requested:
+            # The stop came during a call that does not look at the token (the
+            # answer, or the forced answer after a stall). What the model wrote
+            # is kept, but the run is reported as the stop it is, never as
+            # completed or as the agent's own reason (DR-030, #5).
+            stop_reason = "cancelled"
         return WorkflowOutcome(
             tier=SPARK,
             answer=result.content,
             # DR-009: an exhausted round budget is not a success, and must not
             # be rendered as one.
-            stop_reason="completed" if result.complete else result.stop_reason,
+            stop_reason=stop_reason,
             usage=result.usage,
             files_changed=paths,
             changes=changes,

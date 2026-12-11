@@ -3,10 +3,13 @@
 from __future__ import annotations
 
 import json
+import os
 import time
 
 import pytest
+from rich.console import Console
 
+from gui.payloads import record_payload
 from logic.common.changes import FileChange
 from logic.common.events import RecordingEventSink
 from logic.common.workspace import Workspace
@@ -25,6 +28,7 @@ from logic.persistence import (
 from logic.session import Session
 from logic.tiers import CRAFT, SPARK
 from tests.support.fakes import ScriptedChatModel, answer, calls, tool_call
+from tui.render import session_table
 
 _MODEL = ModelInfo(name="gemma4:12b", context_length=262144, supports_tools=True)
 
@@ -82,6 +86,23 @@ def test_change_content_survives_including_bytes_that_are_not_text(store):
 
     assert restored.before == b"\xff\xfe\x00"
     assert restored.after == b"\x00\x01"
+
+
+def test_a_change_edited_during_its_run_stays_flagged_after_a_reload(store):
+    """DR-024, #14: undo after a restart still skips a file edited mid-turn."""
+    change = FileChange(path="u.txt", before=b"X", after=b"Z", edited_outside=True)
+    plain = FileChange(path="m.py", before=b"a", after=b"b")
+    store.save(
+        _record(
+            "s1",
+            turns=(TurnRecord(prompt="p", answer="a", tier=SPARK, changes=(change, plain)),),
+        )
+    )
+
+    flagged, unflagged = store.load("s1").turns[0].changes
+
+    assert flagged.edited_outside
+    assert not unflagged.edited_outside
 
 
 def test_saving_twice_replaces_rather_than_appends(store):
@@ -158,6 +179,119 @@ def test_a_corrupt_file_is_skipped_rather_than_crashing_the_listing(store):
     assert any("could not be read" in problem for problem in store.problems)
 
 
+# #11: DR-026, "a corrupt or unreadable session costs that session and nothing
+# else". Each of these used to raise out of list() and fail the whole listing.
+_UNREADABLE_FILES = {
+    "a turn that is not an object": json.dumps({"version": 1, "id": "bad", "turns": [1]}).encode(),
+    "a list field that is a number": json.dumps(
+        {"version": 1, "id": "bad", "turns": [{"files_changed": 3}]}
+    ).encode(),
+    "verbatim that is a number": json.dumps({"version": 1, "id": "bad", "verbatim": 5}).encode(),
+    "bytes that are not UTF-8": b'{"version": 1, "id": "\xff"}',
+    "a number too long to read (5000 digits)": b'{"version": 1, "id": "bad", "x": '
+    + b"9" * 5000
+    + b"}",
+    "a lone surrogate in a string": b'{"version": 1, "id": "bad", "name": "\\udfff"}',
+    "JSON nested past the recursion limit": b'{"version": 1, "id": "bad", "x": '
+    + b"[" * 100_000
+    + b"]" * 100_000
+    + b"}",
+}
+
+
+@pytest.mark.parametrize("contents", _UNREADABLE_FILES.values(), ids=_UNREADABLE_FILES.keys())
+def test_a_malformed_file_costs_only_itself(store, contents):
+    store.save(_record("good"))
+    (store.root / "bad.json").write_bytes(contents)
+
+    listing = store.list()
+
+    assert [record.id for record in listing] == ["good"]
+    assert any(
+        problem.startswith("bad.json") and problem.endswith("skipping it")
+        for problem in store.problems
+    )
+
+
+@pytest.mark.parametrize("field", ["created_at", "updated_at"])
+def test_a_time_too_large_for_a_float_reads_as_unknown(store, field):
+    store.save(_record("good"))
+    document = {"version": 1, "id": "big", field: int("1" + "0" * 400)}
+    (store.root / "big.json").write_text(json.dumps(document), encoding="utf-8")
+
+    listing = {record.id: record for record in store.list()}
+
+    assert set(listing) == {"good", "big"}
+    assert getattr(listing["big"], field) == 0.0
+
+
+def test_an_emoji_written_as_an_escaped_pair_still_reads(store):
+    (store.root).mkdir(parents=True, exist_ok=True)
+    (store.root / "emoji.json").write_text(
+        '{"version": 1, "id": "emoji", "name": "ship it \\ud83d\\ude80"}', encoding="utf-8"
+    )
+
+    [record] = store.list()
+
+    assert record.name == "ship it \U0001f680"
+    assert not store.problems
+
+
+def test_counts_too_large_to_be_real_read_as_unknown(store):
+    nines = int("9" * 4300)
+    document = {"version": 1, "id": "tok", "prompt_tokens": nines, "completion_tokens": nines}
+    (store.root).mkdir(parents=True, exist_ok=True)
+    (store.root / "tok.json").write_text(json.dumps(document), encoding="utf-8")
+
+    [record] = store.list()
+
+    assert (record.prompt_tokens, record.completion_tokens) == (0, 0)
+    json.dumps(record_payload(record), allow_nan=False)
+
+
+def test_a_file_name_that_is_not_utf8_is_named_safely(store):
+    store.save(_record("good"))
+    (store.root / os.fsdecode(b"\xff.json")).write_text("{not json", encoding="utf-8")
+
+    assert [record.id for record in store.list()] == ["good"]
+    [problem] = store.problems
+    problem.encode("utf-8")
+    assert problem.startswith("\\udcff.json")
+
+
+@pytest.mark.parametrize("field", ["id", "model"])
+def test_markup_in_a_stored_field_is_shown_as_text(store, field):
+    store.save(_record("good"))
+    document = {"version": 1, "id": "odd", "model": "m"} | {field: "[/x]"}
+    (store.root / "odd.json").write_text(json.dumps(document), encoding="utf-8")
+
+    console = Console(width=120, record=True)
+    console.print(session_table(store.list()))
+
+    assert "[/x]" in console.export_text()
+
+
+def test_listing_again_does_not_repeat_the_note(store):
+    store.save(_record("good"))
+    (store.root / "bad.json").write_bytes(_UNREADABLE_FILES["a turn that is not an object"])
+
+    store.list()
+    store.list()
+
+    assert len([p for p in store.problems if p.startswith("bad.json")]) == 1
+
+
+@pytest.mark.parametrize("contents", _UNREADABLE_FILES.values(), ids=_UNREADABLE_FILES.keys())
+def test_resuming_a_malformed_session_finds_nothing_rather_than_crashing(store, contents):
+    store.root.mkdir(parents=True, exist_ok=True)
+    (store.root / "bad.json").write_bytes(contents)
+
+    assert store.load("bad") is None
+    assert store.resolve("bad") is None
+    assert store.latest() is None
+    assert store.problems
+
+
 def test_a_session_from_a_newer_autose_is_refused_with_an_explanation(store):
     store.root.mkdir(parents=True, exist_ok=True)
     (store.root / "future.json").write_text(
@@ -231,6 +365,86 @@ def test_the_session_budget_keeps_the_most_recent_turns_intact(store):
 
     assert record.turns[1].changes[0].restorable is True, "newest turn lost its content"
     assert record.turns[0].changes[0].restorable is False
+
+
+def _undone_turn(name: str, size: int, *, changes: tuple[FileChange, ...] = ()) -> TurnRecord:
+    return TurnRecord(
+        prompt=name,
+        answer="",
+        tier=SPARK,
+        changes=changes,
+        undone=(FileChange(path=f"{name}.py", before=b"a" * size, after=b"b" * size),),
+    )
+
+
+def test_an_undone_change_past_the_file_cap_loses_its_content():
+    """#54: what an undo put back is held to the per-file cap too (DR-026)."""
+    record = _record("s1", turns=(_undone_turn("big", 5000),)).bounded(max_change_bytes=100)
+
+    (change,) = record.turns[0].undone
+    assert change.path == "big.py"
+    assert change.restorable is False
+    assert change.before is None and change.after is None
+    assert "too large" in change.reason
+
+
+def test_undone_content_is_charged_to_the_session_budget():
+    """#54: newest first, like the changes, from the same 8 MiB-style budget."""
+    record = _record("s1", turns=(_undone_turn("first", 400), _undone_turn("second", 400))).bounded(
+        max_change_bytes=10_000, max_session_bytes=900
+    )
+
+    assert record.turns[1].undone[0].restorable is True, "newest undone lost its content"
+    assert record.turns[0].undone[0].restorable is False
+    assert record.turns[0].undone[0].before is None
+
+
+def test_undone_content_never_costs_a_change_that_can_still_be_undone():
+    """#54: the changes are charged first, whichever turn the undone content is in."""
+    older = TurnRecord(
+        prompt="older",
+        answer="",
+        tier=SPARK,
+        changes=(FileChange(path="keep.py", before=b"a" * 400, after=b"b" * 400),),
+    )
+    record = _record("s1", turns=(older, _undone_turn("newer", 400))).bounded(
+        max_change_bytes=10_000, max_session_bytes=900
+    )
+
+    assert record.turns[0].changes[0].restorable is True, "an undoable change lost its content"
+    assert record.turns[0].changes[0].before == b"a" * 400
+    assert record.turns[1].undone[0].restorable is False
+
+
+def test_a_saved_session_holds_no_undone_content_past_the_cap(make_session, tmp_path):
+    """#54, end to end: write a file, undo it, and read the session file itself."""
+    store = FileSessionStore(tmp_path / ".autose" / "sessions", max_change_bytes=1000)
+    target = tmp_path / "bundle.js"
+    target.write_text("value = 1\n" + "// padding\n" * 300, encoding="utf-8")
+    session = make_session(
+        [
+            calls(
+                tool_call(
+                    "edit_file",
+                    path="bundle.js",
+                    edits=[{"old_str": "value = 1", "new_str": "value = 2"}],
+                )
+            ),
+            answer("Done."),
+        ],
+        store=store,
+    )
+    session.run("rewrite the bundle")
+    report = session.undo_last_change()
+    assert report is not None and report.restored == ("bundle.js",)
+
+    document = json.loads(
+        (tmp_path / ".autose" / "sessions" / f"{session.session_id}.json").read_text("utf-8")
+    )
+    (undone,) = document["turns"][0]["undone"]
+    assert undone["path"] == "bundle.js"
+    assert undone["before"] is None and undone["after"] is None
+    assert undone["restorable"] is False
 
 
 # -- session integration --------------------------------------------------------

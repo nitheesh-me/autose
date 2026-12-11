@@ -261,18 +261,27 @@ def _plan_replacement(
     if old == new:
         return _NO_OP
 
-    count = content.count(old)
-    if count == 0:
+    start = content.find(old)
+    if start == -1:
         return (
             f"Error: edits[{index}].old_str was not found in {path}. "
             "Re-read the file — it may have changed since you last read it."
         )
-    if count > 1:
+    # A second start, even one inside the first match, makes it ambiguous:
+    # str.count alone skips overlaps ("}\n}" is in "}\n}\n}" twice, but count
+    # says once; DR-007, #15). One more find, not every start: a long run of
+    # one character would make listing them all slow.
+    if content.find(old, start + 1) != -1:
+        count = content.count(old)
+        where = (
+            f"{count} times in {path}"
+            if count > 1
+            else f"more than once in {path} (the matches overlap)"
+        )
         return (
-            f"Error: edits[{index}].old_str appears {count} times in {path}; "
+            f"Error: edits[{index}].old_str appears {where}; "
             "include more surrounding context to make it unique."
         )
-    start = content.index(old)
     return _Replacement(start=start, end=start + len(old), new=new, index=index)
 
 

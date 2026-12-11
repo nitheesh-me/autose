@@ -38,14 +38,14 @@ from logic.errors import AutoSEError, ConfigurationError
 from logic.followups import FollowUp, suggest_follow_ups
 from logic.persistence import SESSIONS_DIRECTORY, FileSessionStore, SessionRecord
 from logic.saved_allowances import AllowanceFile
-from logic.session import Session, SessionSetup, setup_from_config
+from logic.session import Session, SessionSetup, Turn, setup_from_config
 from logic.tiers import SPARK
 from logic.workflows import UnavailableTierError
 
 from .activity import ActivityIndicator
 from .approval import TerminalApprovalGate
 from .commands import dispatch, is_command
-from .interrupt import stop_on_interrupt
+from .interrupt import release_input_on_termination, stop_on_interrupt
 from .render import (
     answer_markdown,
     banner,
@@ -57,11 +57,23 @@ from .render import (
     runtime_table,
     session_table,
     status_line,
+    undo_note,
     warning_text,
 )
 from .theme import THEME
 
 __all__ = ["App", "run", "print_sessions"]
+
+
+def abort_note(kept: bool) -> str:
+    """What the terminal says after a second ctrl-c (DR-024).
+
+    *kept* is whether the turn was recorded before the abort: it is when the
+    abort lands in the history summary that follows recording it (#129).
+    """
+    if kept:
+        return "  aborted — this turn was kept, so /undo can revert what it changed"
+    return "  aborted — this turn was not recorded, so /undo cannot reach anything it changed"
 
 
 class App:
@@ -201,6 +213,8 @@ class App:
         self.console.print()
         self.activity.start("thinking")
         collected: list[str] = []
+        stream = None
+        recorded = len(self.session.history)
         try:
             # DR-030: nothing else bounds the run by default, so ctrl-c is the
             # stop. The first press unwinds the turn at its next safe point and
@@ -217,34 +231,43 @@ class App:
                         # live stream.
                         collected.append(chunk)
                         continue
-                    if not collected:
-                        self.activity.begin_answer()
+                    # Every piece, not only the first: a reply thrown away
+                    # part-way brings the indicator back for the retry (#110).
+                    self.activity.streamed(chunk)
                     self.console.print(chunk, end="", markup=False, highlight=False)
                     collected.append(chunk)
             self._end_activity()
             self._render_answer(stream.turn, collected)
+            self.activity.flush_notes()
             self._render_outcome(
                 stream.turn,
                 streamed=bool(collected) and not self.activity.staged,
             )
         except KeyboardInterrupt:
             self._end_activity()
-            self.console.print()
+            self.activity.end_row()
             self.console.print(
-                Text(
-                "  aborted — this turn was not recorded, so /undo cannot reach "
-                "anything it changed",
-                style=THEME.warning,
-            )
+                Text(abort_note(len(self.session.history) > recorded), style=THEME.warning)
             )
         except UnavailableTierError as exc:
             self._end_activity()
             self.console.print(error_panel(str(exc), title="Not implemented yet"))
         except AutoSEError as exc:
             self._end_activity()
-            self.console.print(error_panel(str(exc), title=type(exc).__name__))
+            # A reply can fail part-way, with its text's row still open.
+            self.activity.close_row()
+            failed = stream.turn if stream is not None else None
+            if failed is not None:
+                # #9: the run was recorded before the error came back up, so it
+                # is reported like any other run that did not complete: what it
+                # changed, how to undo it, and why it stopped.
+                self._render_outcome(failed)
+            else:
+                self.console.print(error_panel(str(exc), title=type(exc).__name__))
         finally:
             self.activity.stop()
+            # Anything still held (a path that never reached the answer).
+            self.activity.flush_notes()
         self.console.print()
 
     def _end_activity(self) -> None:
@@ -277,7 +300,30 @@ class App:
                 self.console.print()
                 self.console.print(answer_markdown(turn.answer))
         else:
-            self.console.print()
+            # Ends the streamed text's last row, through the indicator, which
+            # otherwise ends it again before the next line it prints (#116).
+            self.activity.end_row()
+            if turn.succeeded and turn.answer and self.activity.ends_on_discarded:
+                # A reply was discarded and the run then ended on an earlier
+                # reply's text, with nothing streamed since: what is directly
+                # above is the discarded text, so show the answer again (#110).
+                self.console.print(
+                    Text(
+                        "  the replies marked as discarded above are not part "
+                        "of the answer; the answer is:",
+                        style=THEME.muted,
+                    )
+                )
+                self.console.print(answer_markdown(turn.answer))
+
+    def _undo_note(self, turn: Turn) -> str | None:
+        """The hint under *turn*'s changes when /undo would not revert them (#102)."""
+        if self.session is None:  # a bare App, as some tests build one
+            return None
+        history = self.session.history
+        if not history or history[-1] is not turn:
+            return None
+        return undo_note(turn.changes, index=len(history) - 1, undo_turn=self.session.undo_turn)
 
     def _render_outcome(self, turn, *, streamed: bool = False) -> None:
         """Report how the turn ended — never dressing a stop as a success.
@@ -293,12 +339,17 @@ class App:
             # because a run that stopped halfway is exactly when a user needs
             # to know what already landed.
             self.console.print()
-            self.console.print(changes_summary(turn.changes))
+            self.console.print(
+                changes_summary(turn.changes, undo_note=self._undo_note(turn))
+            )
         if not turn.succeeded:
             self.console.print()
             self.console.print(
                 outcome_panel(
-                    turn.stop_reason, turn.answer or "", already_shown=streamed
+                    turn.stop_reason,
+                    turn.answer or "",
+                    already_shown=streamed,
+                    after_discarded=streamed and self.activity.ends_on_discarded,
                 )
             )
             if turn.stop_reason == "empty_answer":
@@ -442,8 +493,9 @@ def run(
             )
         )
     try:
-        # DR-062: a closed terminal window (SIGHUP) still runs the `finally`.
-        with exit_cleanly_on_termination():
+        # DR-062: a closed terminal window (SIGHUP) still runs the `finally`,
+        # even while the app waits at its prompt (#95).
+        with exit_cleanly_on_termination(), release_input_on_termination():
             return App(
                 session, console=console, approval_gate=approval_gate, activity=activity
             ).run(initial_prompt)

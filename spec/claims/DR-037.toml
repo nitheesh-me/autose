@@ -1,0 +1,52 @@
+dr = "DR-037"
+title = "The Dashboard Has an Inspector That Shows the Run in Full; the Conversation Stays Compact"
+file = "docs/DecisionRecords/DR-037-the-inspector-shows-the-run-in-full.md"
+status = "accepted"
+
+[[claim]]
+id = "DR-037.c1"
+quote = "`tool_called` and `tool_completed` both carry the call's `call_id`, so a result is matched to its call without guessing."
+kind = "architecture"
+scope = "model"
+reason = ""
+python = ["logic.common.execution.ToolExecutor.execute", "logic.common.execution.ToolExecutor._emit"]
+
+[[claim]]
+id = "DR-037.c2"
+quote = '`preview`: the result the model was handed, up to 1,200 characters (`TOOL_PREVIEW_CHARS`).'
+kind = "bound"
+scope = "model"
+reason = ""
+python = ["logic.common.execution._preview"]
+
+[[claim]]
+id = "DR-037.c3"
+quote = '`failed`: whether the result is an error.'
+kind = "architecture"
+scope = "model"
+reason = ""
+python = ["logic.common.execution.ToolExecutor.execute", "logic.common.agent._is_error_result"]
+
+[[claim]]
+id = "DR-037.c4"
+quote = '`elapsed_ms`: how long the tool took.'
+kind = "architecture"
+scope = "model"
+reason = ""
+python = ["logic.common.execution.ToolExecutor.execute"]
+
+[[claim]]
+id = "DR-037.c5"
+quote = 'On a screen narrower than 1,240 px it is a drawer over the conversation rather than a column.'
+kind = "ux"
+scope = "out-of-scope"
+reason = "Responsive layout of the dashboard page."
+python = []
+
+[[claim]]
+id = "DR-037.c6"
+quote = "A finished turn's steps are not persisted, so a page opened afterwards shows the receipt but no step list."
+kind = "architecture"
+scope = "out-of-scope"
+reason = "Superseded by DR-055: a run's steps are kept with its turn (TurnRecord.trace) and read back by GET /api/steps."
+python = ["logic.persistence.TurnRecord.to_dict", "logic.common.trace.RunTrace"]

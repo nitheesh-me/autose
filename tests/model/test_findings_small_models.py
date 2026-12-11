@@ -1,0 +1,83 @@
+"""Regression tests for the divergences the SmallModels cluster's Lean model found (DR-084).
+
+Each asserts what the Decision Record says. They fail today, so each is a strict xfail: a fix
+turns it into an unexpected pass, which fails the suite until the marker is removed. The
+matching Lean witness is named in each docstring.
+"""
+
+from __future__ import annotations
+
+import io
+import json
+
+import pytest
+
+from logic.common.tools.shell import refuse_escaping_command
+from logic.common.workspace import Workspace
+from logic.errors import MalformedToolCallError
+from logic.inference.ollama_chat import OllamaChatModel
+from logic.inference.openai_compatible import OpenAICompatibleChatModel
+from logic.inference.settings import InferenceSettings
+
+#: Where each finding is reported (an issue, or a private security advisory).
+REPORTS: dict[int, str] = {1: 'nitheesh-me/autose#68', 2: 'nitheesh-me/autose#69', 3: 'nitheesh-me/autose#70'}
+
+
+def finding(n: int):
+    return pytest.mark.xfail(strict=True, reason=f"model finding, SmallModels-{n} ({REPORTS.get(n, 'not filed')})")
+
+
+class _Response(io.BytesIO):
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        self.close()
+        return False
+
+
+#: A reply that writes one line over and over: 3,000 characters compressing far below 12%.
+_RUNAWAY = ["x1 = check(1)\n"] * 220
+
+
+@finding(1)
+def test_rooted_path_with_dots_is_the_workspace_file(tmp_path):
+    """DR-084.c1 — `AutoSE.SmallModels.rooted_path_with_dots_nested`."""
+    root = (tmp_path / "proj").resolve()
+    root.mkdir()
+    parts = str(root).lstrip("/").split("/")
+    written = "/".join(parts[:-1] + ["x", ".."] + parts[-1:] + ["a.py"])
+    assert Workspace(root).resolve(written) == root / "a.py"
+
+
+def test_ollama_stops_a_runaway_reply(monkeypatch):
+    """DR-084.c2, fixed by nitheesh-me/autose#69 — `AutoSE.SmallModels.every_stream_checks_repetition`."""
+    lines = [{"message": {"content": part}, "done": False} for part in _RUNAWAY]
+    lines.append({"message": {}, "done": True})
+    body = "\n".join(json.dumps(line) for line in lines).encode("utf-8")
+    monkeypatch.setattr("urllib.request.urlopen", lambda request, timeout=None: _Response(body))
+    settings = InferenceSettings(base_url="http://localhost:11434/v1", model="m",
+                                 provider="ollama")
+    with pytest.raises(MalformedToolCallError):
+        list(OllamaChatModel(settings).stream([{"role": "user", "content": "x"}]))
+
+
+def test_openai_compatible_stops_the_same_reply(monkeypatch):
+    """The control for SmallModels-2: the OpenAI-compatible reader stops it."""
+    events = [{"choices": [{"delta": {"content": part}}]} for part in _RUNAWAY]
+    body = "".join(f"data: {json.dumps(e)}\n\n" for e in events).encode("utf-8") + b"data: [DONE]\n\n"
+    monkeypatch.setattr("urllib.request.urlopen", lambda request, timeout=None: _Response(body))
+    settings = InferenceSettings(base_url="http://localhost:8000/v1", model="m", provider="vllm")
+    with pytest.raises(MalformedToolCallError):
+        list(OpenAICompatibleChatModel(settings).stream([{"role": "user", "content": "x"}]))
+
+
+@finding(3)
+def test_home_path_into_the_workspace_is_not_refused(tmp_path, monkeypatch):
+    """DR-084.c6 — `AutoSE.SmallModels.home_path_inside_refused`."""
+    home = (tmp_path / "home").resolve()
+    root = home / "proj"
+    root.mkdir(parents=True)
+    (root / "notes.txt").write_text("n")
+    monkeypatch.setenv("HOME", str(home))
+    assert refuse_escaping_command("cat ~/proj/notes.txt", root=root, cwd=root) is None

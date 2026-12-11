@@ -1,0 +1,140 @@
+dr = "DR-026"
+title = "A Session Is Durable and Resumable, Stored as One File Per Session"
+file = "docs/DecisionRecords/DR-026-durable-resumable-sessions.md"
+status = "accepted"
+
+[[claim]]
+id = "DR-026.c1"
+quote = 'A session is written to disk after every turn, and can be picked up again.'
+kind = "liveness"
+scope = "model"
+reason = ""
+python = ["logic.session.Session.persist", "logic.session.Session._record"]
+
+[[claim]]
+id = "DR-026.c2"
+quote = 'One file per session rather than one index, so a corrupt or unreadable session costs that session and nothing else — the listing skips it and reports why, rather than failing wholesale.'
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.persistence.FileSessionStore.list", "logic.persistence.FileSessionStore._read"]
+
+[[claim]]
+id = "DR-026.c3"
+quote = 'Writes go to a temporary file and are renamed into place, so an interrupted save leaves the previous version intact instead of a truncated one.'
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.persistence.FileSessionStore.save"]
+
+[[claim]]
+id = "DR-026.c4"
+quote = 'Ids are `YYYYMMDD-HHMMSS-<random>`: time-ordered so a directory listing is chronological and "the latest session" needs no index'
+kind = "architecture"
+scope = "model"
+reason = ""
+python = ["logic.persistence.new_session_id", "logic.persistence.FileSessionStore.latest"]
+
+[[claim]]
+id = "DR-026.c5"
+quote = 'An id is reduced to alphanumerics, `-` and `_` before it becomes a filename, so nothing derived from one can escape the sessions directory.'
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.persistence._safe_id", "logic.persistence.FileSessionStore._path"]
+
+[[claim]]
+id = "DR-026.c6"
+quote = 'The directory gets a `.gitignore` containing `*` on first write.'
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.persistence.FileSessionStore._write_gitignore"]
+
+[[claim]]
+id = "DR-026.c7"
+quote = 'A record naming a version this build does not understand is **refused with an explanation** rather than parsed optimistically'
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.persistence.SessionRecord.from_dict", "logic.persistence._decode", "logic.persistence.SessionStoreError"]
+
+[[claim]]
+id = "DR-026.c8"
+quote = 'Never a raw tool transcript, never an intermediate stage artifact.'
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.persistence.TurnRecord.to_dict", "logic.persistence.SessionRecord.to_dict"]
+
+[[claim]]
+id = "DR-026.c9"
+quote = '`Session.persist()` catches everything and emits `session_save_failed`.'
+kind = "liveness"
+scope = "model"
+reason = ""
+python = ["logic.session.Session.persist"]
+
+[[claim]]
+id = "DR-026.c10"
+quote = "`restore()` puts the stored tier through DR-003's ratchet rather than assigning it, so resuming a `forge` session cannot silently drop to `spark`, and a session already higher than the record is not pulled down."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.session.Session.restore", "logic.tiers.ratchet"]
+
+[[claim]]
+id = "DR-026.c11"
+quote = '256 KiB per file, 8 MiB per session. A change past a cap keeps its path and its place in the history and loses its content, marked unrestorable with the reason'
+kind = "bound"
+scope = "model"
+reason = ""
+python = ["logic.persistence.SessionRecord.bounded", "logic.persistence._bound_changes"]
+
+[[claim]]
+id = "DR-026.c12"
+quote = 'The session budget is spent newest-turn-first, because the recent turns are the ones anyone would actually undo.'
+kind = "bound"
+scope = "model"
+reason = ""
+python = ["logic.persistence.SessionRecord.bounded"]
+
+[[claim]]
+id = "DR-026.c13"
+quote = '`autose --resume <id>` takes an id or an unambiguous prefix of one.'
+kind = "ux"
+scope = "model"
+reason = ""
+python = ["logic.persistence.FileSessionStore.resolve", "tui.app._resolve_resume"]
+
+[[claim]]
+id = "DR-026.c14"
+quote = 'Sessions are pruned to the most recent 50, so the directory does not grow without limit.'
+kind = "bound"
+scope = "model"
+reason = ""
+python = ["logic.persistence.FileSessionStore._prune"]
+
+[[claim]]
+id = "DR-026.c15"
+quote = '`restore()` re-bounds what it loads, so a record written under a larger cap cannot smuggle a longer history in.'
+kind = "bound"
+scope = "model"
+reason = ""
+python = ["logic.session.Session.restore", "logic.common.memory.SessionMemory.restore"]
+
+[[claim]]
+id = "DR-026.c16"
+quote = "Changes an undo put back (a turn's `undone`) are held to the same two caps. They are charged after every turn's changes, newest turn first, so content kept only for the record never costs a change that can still be undone its content."
+kind = "bound"
+scope = "model"
+reason = ""
+python = ["logic.persistence.SessionRecord.bounded", "logic.persistence._bound_changes"]
+
+[[claim]]
+id = "DR-026.c17"
+quote = 'A change past a cap keeps its path and its place in the history and loses its content, marked unrestorable with the reason — so a resumed session says "this file changed, and I can no longer put it back" rather than either lying about it'
+kind = "ux"
+scope = "model"
+reason = ""
+python = ["logic.persistence._bound_changes", "logic.common.changes.FileChange.kind"]
