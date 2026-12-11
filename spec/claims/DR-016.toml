@@ -66,3 +66,19 @@ kind = "ux"
 scope = "out-of-scope"
 reason = "Terminal rendering: how the activity indicator labels a stage's draft text. Tested in Python (tests/model/test_findings_agentloop.py)."
 python = ["tui.activity.ActivityIndicator._on_stage_output_delta", "tui.activity.ActivityIndicator._on_tool_completed", "tui.activity.ActivityIndicator._on_stage_started", "tui.activity.ActivityIndicator._on_stage_finished", "tui.activity.ActivityIndicator._append_thought"]
+
+[[claim]]
+id = "DR-016.c9"
+quote = "Every reasoning text goes through the filter: Ollama's `thinking`, read by its native `/api/chat` reader, as much as the OpenAI-compatible fields, and the reasoning of a non-streamed reply as much as a streamed one."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.inference.ollama_chat._NativeAccumulator.absorb", "logic.inference.ollama_chat._NativeAccumulator.finish", "logic.inference.openai_compatible.OpenAICompatibleChatModel._normalise", "logic.inference.openai_compatible._strip_markers"]
+
+[[claim]]
+id = "DR-016.c10"
+quote = "An over-long fragment is released only up to its last `<|`, which stays held when what follows it fits the bound, so a marker that opens at the end of a long fragment and closes in the next delta is still caught."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.inference.openai_compatible._ControlTokenFilter.feed", "logic.inference.openai_compatible._ControlTokenFilter._release"]
