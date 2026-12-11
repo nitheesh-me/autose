@@ -19,7 +19,7 @@ Three rules the runner owns, which no stage is trusted to self-enforce:
   own complaint as feedback rather than failed outright. A small local model
   gets a format wrong sometimes, and handing it the exact error is far cheaper
   than failing the request — so by default it is retried for as long as the
-  model's complaint keeps changing, or the user lets it (DR-030). An attempt
+  model's failures keep changing reason, or the user lets it (DR-030). An attempt
   that fails for the same reason `SAME_FAILURE_LIMIT` times in a row ends the
   stage, and every retry after the first waits a moment first (#130).
   A configured `max_format_retries` turns it back into a bounded loop that
@@ -89,7 +89,7 @@ __all__ = ["StagedWorkflow", "WorkflowBounds", "DEFAULT_BOUNDS"]
 #: may fail for the same reason before it fails for good (DR-030, #130). An
 #: attempt fails when `_adopt` refuses its reply, or when it ends incomplete
 #: (an empty turn, a reply cut off), except when a configured `max_tool_rounds`
-#: cut it off, which is not counted. A model whose complaint changes is still
+#: cut it off, which is not counted. A model whose failures change reason is still
 #: retried until it succeeds or is stopped; one that gets the same complaint
 #: this many times is not going to answer differently on the next try, and
 #: retrying it only spends requests.

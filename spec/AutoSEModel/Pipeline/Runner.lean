@@ -547,12 +547,11 @@ def failureReason (s : Str) : Str :=
   | some sec => "missing:".toList ++ sec
   | none => "text:".toList ++ t
 
-/-- DR-030 as amended (#130): "Two failures have the same reason when the complaint is the same
-once case is ignored and runs of whitespace count as one space, or when both name the same
-missing section." Both ways: the
-reason depends only on the folded complaint, two complaints naming the same missing section
-have the same reason whatever else they say, and two complaints with the same reason are one
-or the other. -/
+/-- DR-030 as amended (#130): "Two failures have the same reason when the complaint is the same once
+case is ignored, runs of whitespace count as one space and whitespace at either end is dropped,
+or when both name the same missing section." Both ways: the reason depends only on the folded
+complaint, two complaints naming the same missing section have the same reason whatever else
+they say, and two complaints with the same reason are one or the other. -/
 @[dr_claim "DR-030.c21"]
 theorem same_reason_when (s t : Str)
     (h : fold s = fold t ∨ ∃ sec, missingSection (fold s) = some sec ∧

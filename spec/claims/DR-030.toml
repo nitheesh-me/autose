@@ -144,7 +144,7 @@ id = "DR-030.c18"
 quote = "A genuinely stuck model — one that returns an empty turn or a malformed ledger forever — now loops until someone stops it, where before it failed on its own."
 kind = "liveness"
 scope = "out-of-scope"
-reason = "Superseded by the 2026-12-11 amendment (#130): an empty turn or a malformed ledger five times in a row for the same reason now fails the stage (DR-030.c20), and what still loops is a model whose complaint keeps changing (DR-030.c22). The old behaviour is kept as the untagged AutoSE.Pipeline.Runner.malformed_ledger_loops_until_stopped_before and empty_turns_loop_until_stopped_before."
+reason = "Superseded by the 2026-12-11 amendment (#130): an empty turn or a malformed ledger five times in a row for the same reason now fails the stage (DR-030.c20), and what still loops is a model whose failures keep changing reason (DR-030.c22). The old behaviour is kept as the untagged AutoSE.Pipeline.Runner.malformed_ledger_loops_until_stopped_before and empty_turns_loop_until_stopped_before."
 python = ["logic.workflows.staged.StagedWorkflow._run_stage", "logic.limits.counted"]
 
 [[claim]]
@@ -165,7 +165,7 @@ python = ["logic.workflows.staged.StagedWorkflow._run_stage", "logic.workflows.s
 
 [[claim]]
 id = "DR-030.c21"
-quote = "Two failures have the same reason when the complaint is the same once case is ignored and runs of whitespace count as one space, or when both name the same missing section."
+quote = "Two failures have the same reason when the complaint is the same once case is ignored, runs of whitespace count as one space and whitespace at either end is dropped, or when both name the same missing section."
 kind = "safety"
 scope = "model"
 reason = ""
