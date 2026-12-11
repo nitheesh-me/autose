@@ -109,7 +109,7 @@ python = ["logic.user_config.save_default_inference"]
 
 [[claim]]
 id = "DR-036.c14"
-quote = "The round trip is `yaml.safe_load`/`safe_dump`, so **comments in that file are lost**. It writes only the user file, never a repository's committed `.autose/config.yaml`."
+quote = 'The keys are edited in place (`update_yaml_scalars`, DR-059), so comments in that file are kept; a file the line editor cannot vouch for is rewritten whole, and then its comments are lost.'
 kind = "safety"
 scope = "model"
 reason = ""

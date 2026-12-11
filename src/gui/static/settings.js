@@ -111,6 +111,17 @@ function providerCardMarkup(connection, current) {
         (connection.has_key && connection.key_source === "stored"
           ? `<button type="button" class="ghost-button small" data-provider-action="delete_key" data-provider="${escapeHtml(name)}">Remove</button>`
           : "") +
+        // A saved key that is not the one in use (#183): say so, and keep it removable.
+        (connection.saved_key
+          ? `<div class="provider-saved-key"><span class="provider-hint">${
+              connection.saved_is_shown
+                ? "The same key is also saved in the credentials file."
+                : `A saved key ${escapeHtml(connection.saved_key)} is not in use: ${
+                    connection.key_source === "environment" ? "AUTOSE_API_KEY overrides it" : "the key above is used instead"
+                  }.`
+            }</span>` +
+            `<button type="button" class="ghost-button small" data-provider-action="delete_key" data-provider="${escapeHtml(name)}">Remove</button></div>`
+          : "") +
         (KEY_SOURCES[name] ? `<div class="provider-hint">Create a key at <span class="mono">${escapeHtml(KEY_SOURCES[name])}</span></div>` : "") +
         `</div>`
       : "";
