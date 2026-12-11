@@ -1721,9 +1721,19 @@ class Session:
         prompt.
         """
         self._turns.append(turn)
-        if turn.succeeded:
-            failures = self._memory.compression_failures
-            self._memory.record(turn.prompt, turn.answer)
+        self._usage = Usage(
+            prompt_tokens=self._usage.prompt_tokens + turn.usage.prompt_tokens,
+            completion_tokens=self._usage.completion_tokens
+            + turn.usage.completion_tokens,
+        )
+        failures = self._memory.compression_failures
+        try:
+            if turn.succeeded:
+                self._memory.record(turn.prompt, turn.answer)
+        finally:
+            # Also when a second ctrl-c ends the history summary request
+            # (#129): the turn is already in `self._turns`, so a drop counted
+            # before the interrupt is still reported, and the turn is saved.
             lost = self._memory.compression_failures - failures
             if lost:
                 # DR-004 (#27): a summary that fails drops the oldest exchange
@@ -1737,14 +1747,9 @@ class Session:
                     exchanges=lost,
                     error=error,
                 )
-        self._usage = Usage(
-            prompt_tokens=self._usage.prompt_tokens + turn.usage.prompt_tokens,
-            completion_tokens=self._usage.completion_tokens
-            + turn.usage.completion_tokens,
-        )
-        # After every turn, so an interrupted session loses at most the turn
-        # that was still running (DR-026).
-        self.persist()
+            # After every turn, so an interrupted session loses at most the
+            # turn that was still running (DR-026).
+            self.persist()
 
     def _compress_history(self, existing_summary: str, exchange: str) -> str:
         """Roll an overflowing exchange into the session summary (DR-004).

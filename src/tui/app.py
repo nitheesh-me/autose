@@ -203,6 +203,7 @@ class App:
         self.activity.start("thinking")
         collected: list[str] = []
         stream = None
+        recorded = len(self.session.history)
         try:
             # DR-030: nothing else bounds the run by default, so ctrl-c is the
             # stop. The first press unwinds the turn at its next safe point and
@@ -234,13 +235,16 @@ class App:
         except KeyboardInterrupt:
             self._end_activity()
             self.console.print()
-            self.console.print(
-                Text(
-                "  aborted — this turn was not recorded, so /undo cannot reach "
-                "anything it changed",
-                style=THEME.warning,
-            )
-            )
+            if len(self.session.history) > recorded:
+                # The abort came after the turn was recorded (in the history
+                # summary request, #129), so /undo does reach it.
+                said = "  aborted — this turn was kept, so /undo can revert what it changed"
+            else:
+                said = (
+                    "  aborted — this turn was not recorded, so /undo cannot reach "
+                    "anything it changed"
+                )
+            self.console.print(Text(said, style=THEME.warning))
         except UnavailableTierError as exc:
             self._end_activity()
             self.console.print(error_panel(str(exc), title="Not implemented yet"))

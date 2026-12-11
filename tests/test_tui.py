@@ -1837,3 +1837,45 @@ def test_a_reply_discarded_before_any_text_does_not_repeat_the_kept_answer(tmp_p
     assert shown.count("Let me look at VERSION first.") == 1
     if ending == "stopped":
         assert "Stopped at your request — what is above is as far as it got." in shown
+
+
+def test_an_abort_in_the_history_summary_says_the_turn_was_kept(tmp_path):
+    """#129: a second ctrl-c that lands in the history summary request comes after the turn was
+    recorded, so the terminal says /undo can reach it; an abort before that still says not."""
+    from logic.tuning import SessionTuning, Tuning
+    from tui.app import App
+
+    script = [answer("First."), answer("Second."), KeyboardInterrupt(), KeyboardInterrupt()]
+    register_provider(
+        Provider(
+            name="test-tui-129",
+            chat_model=lambda settings: ScriptedChatModel(script),
+            catalog=lambda settings: SimpleNamespace(list_models=lambda: (_MODEL,)),
+            is_local=True,
+        ),
+        replace=True,
+    )
+    console = _console()
+    activity = ActivityIndicator(console)
+    session = Session(
+        inference=InferenceSettings(
+            base_url="http://test/v1", model=_MODEL.name, provider="test-tui-129"
+        ),
+        workspace=Workspace.at(tmp_path),
+        model_info=_MODEL,
+        auto_classify=False,
+        default_tier=SPARK,
+        events=activity,
+        tuning=Tuning(session=SessionTuning(max_history_exchanges=1)),
+    )
+    app = App(session, console=console, approval_gate=TerminalApprovalGate(console),
+              activity=activity)
+    app._turn("one")
+    app._turn("two")  # its answer streams, then the summary of "one" is interrupted
+    assert len(session.history) == 2
+    said = console.file.getvalue()
+    assert "this turn was kept, so /undo can revert what it changed" in said
+    assert "not recorded" not in said
+    app._turn("three")  # interrupted in its own model call, before it is recorded
+    assert len(session.history) == 2
+    assert "this turn was not recorded" in console.file.getvalue()

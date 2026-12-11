@@ -143,6 +143,77 @@ theorem rebound_counts (cfg : SessionCfg) : ∀ (n : Nat) (outs : List (Option S
           refine ⟨by rw [ha.1, hb.1]; rfl, by omega, by omega⟩
         · simp [rebound, hm, hs, hk]
 
+/-- `SessionMemory.record` when the first summariser call it makes is interrupted: the second
+ctrl-c raises `KeyboardInterrupt`, a `BaseException`, inside the summary request, and `_absorb`
+catches only `Exception`. Since #129 `record` takes the oldest exchange off only once `_absorb`
+returns, so the interrupt leaves `record` with every exchange still held (one over the verbatim
+bound, until the next `record` re-bounds) and neither counter moved. The second component is
+whether the interrupt escaped (no summariser call is made when none is attached or the summary is
+capped at nothing, so there is nothing to interrupt). -/
+@[py_mirror "logic.common.memory.SessionMemory.record"
+  "logic.common.memory.SessionMemory._absorb"]
+def recordInterrupted (cfg : SessionCfg) (prompt answer : String) (s : Session) :
+    Session × Bool :=
+  let s1 := { s with exchanges := s.exchanges ++ [(prompt, answer)] }
+  let over := match cfg.maxVerbatim with
+    | none => false
+    | some k => decide (s1.exchanges.length > k)
+  if !over then (s1, false) else
+  if !cfg.compress || cfg.maxSummary == some 0 then ((record cfg [] prompt answer s).1, false) else
+  (s1, true)
+
+/-- `recordInterrupted` before #129: `record` popped the oldest exchange before `_absorb` called
+the summariser, so the interrupt left with the exchange already gone. -/
+def recordInterruptedBefore (cfg : SessionCfg) (prompt answer : String) (s : Session) :
+    Session × Bool :=
+  let s1 := { s with exchanges := s.exchanges ++ [(prompt, answer)] }
+  let over := match cfg.maxVerbatim with
+    | none => false
+    | some k => decide (s1.exchanges.length > k)
+  if !over then (s1, false) else
+  if !cfg.compress || cfg.maxSummary == some 0 then ((record cfg [] prompt answer s).1, false) else
+  match s1.exchanges with
+  | [] => (s1, false)
+  | _ :: es => ({ s1 with exchanges := es }, true)
+
+/-- DR-004: "if compression fails, the oldest raw exchange is dropped (logged, not silent)". A
+summary request ended by ctrl-c drops nothing: whenever the interrupt escapes `record`, the session
+holds every exchange it held plus the new one, with the summary and both counters as they were, so
+there is no drop to log (#129). -/
+@[dr_claim "DR-004.c4"]
+theorem interrupted_compression_keeps_exchange (cfg : SessionCfg) (prompt answer : String)
+    (s : Session) (h : (recordInterrupted cfg prompt answer s).2 = true) :
+    (recordInterrupted cfg prompt answer s).1 =
+      { s with exchanges := s.exchanges ++ [(prompt, answer)] } := by
+  unfold recordInterrupted at h ⊢
+  cases hm : cfg.maxVerbatim with
+  | none => simp [hm] at h
+  | some k =>
+    simp only [hm] at h ⊢
+    by_cases hl : s.exchanges.length + 1 > k
+    · by_cases hc : cfg.compress = false ∨ cfg.maxSummary = some 0
+      · simp [hl, hc] at h
+      · simp [hl, hc]
+    · simp [hl] at h
+
+/-- Before the fix (#129), untagged: the witness of the refutation. A summary request ended by
+ctrl-c dropped the oldest exchange with nothing logged or emitted and neither `dropped` nor
+`compression_failures` moved. -/
+theorem interrupted_compression_uncounted :
+    let r := recordInterruptedBefore { maxVerbatim := some 1 } "second" "2"
+      { exchanges := [("first", "1")] }
+    r.2 = true ∧ r.1.exchanges = [("second", "2")] ∧ r.1.summary = "" ∧
+      r.1.dropped = 0 ∧ r.1.failures = 0 := by
+  decide +kernel
+
+/-- The same input now: the first exchange is still held. -/
+theorem interrupted_compression_now_kept :
+    let r := recordInterrupted { maxVerbatim := some 1 } "second" "2"
+      { exchanges := [("first", "1")] }
+    r.2 = true ∧ r.1.exchanges = [("first", "1"), ("second", "2")] ∧ r.1.summary = "" ∧
+      r.1.dropped = 0 ∧ r.1.failures = 0 := by
+  decide +kernel
+
 /-! ### What a turn promotes -/
 
 /-- A finished turn, with the intermediate state it carries. -/

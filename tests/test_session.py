@@ -238,6 +238,32 @@ def test_a_drop_the_configuration_asked_for_is_not_reported(scripted, tmp_path):
     assert not [e for e in events.events if e.type == "history_dropped"]
 
 
+def test_a_summary_cut_short_by_ctrl_c_keeps_the_exchange_and_saves_the_turn(scripted, tmp_path):
+    """DR-004.c4 (#129): a second ctrl-c in the summary request loses nothing and skips no save."""
+    events = RecordingEventSink()
+    session = _session(
+        scripted, tmp_path,
+        [answer("a1"), answer("a2"), KeyboardInterrupt(), answer("a3"), answer("summary of p1"),
+         answer("summary of p2")],
+        events=events, tuning=_history_tuning(1),
+    )
+    saved = []
+    session.run("p1")
+    store_save = session._store.save
+    session._store.save = lambda record: (saved.append(record), store_save(record))[1]
+    with pytest.raises(KeyboardInterrupt):
+        session.run("p2")  # p1 overflows; its summary request is interrupted
+    assert [t.prompt for t in session.history] == ["p1", "p2"]
+    assert [e.prompt for e in session.memory.exchanges] == ["p1", "p2"]
+    assert (session.memory.dropped, session.memory.compression_failures) == (0, 0)
+    assert [t.prompt for t in saved[-1].turns] == ["p1", "p2"]
+    assert saved[-1].verbatim == (("p1", "a1"), ("p2", "a2"))
+    assert not events.of_type("history_dropped")
+    session.run("p3")  # re-bounds: p1, then p2, is summarised
+    assert [e.prompt for e in session.memory.exchanges] == ["p3"]
+    assert session.memory.summary == "summary of p2"
+
+
 def test_clearing_history_drops_the_context(scripted, tmp_path):
     session = _session(scripted, tmp_path, [answer("a"), answer("b")])
     session.run("one")

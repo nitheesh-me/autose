@@ -342,10 +342,17 @@ class SessionMemory:
             self.dropped += 1
 
     def record(self, prompt: str, answer: str) -> None:
-        """Promote one completed request's final pair, then re-bound."""
+        """Promote one completed request's final pair, then re-bound.
+
+        The oldest exchange is taken off only once `_absorb` returns. A summary
+        request cut short by a second ctrl-c raises `KeyboardInterrupt`, which
+        `_absorb` does not catch; the exchange is then still held, one over the
+        bound until the next `record` re-bounds (#129).
+        """
         self._exchanges.append(Exchange(prompt=prompt, answer=answer))
         while self._over_verbatim():
-            self._absorb(self._exchanges.pop(0))
+            self._absorb(self._exchanges[0])
+            self._exchanges.pop(0)
 
     def _over_verbatim(self) -> bool:
         """More exchanges are held than the verbatim bound allows (never, when unbounded)."""

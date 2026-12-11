@@ -402,6 +402,35 @@ def test_record_reports_a_dropped_exchange(model, turns, outs, max_verbatim, max
     assert (lean["dropped"], lean["failures"]) == (memory.dropped, memory.compression_failures)
 
 
+@mirrors("logic.common.memory.SessionMemory.record")
+@mirrors("logic.common.memory.SessionMemory._absorb")
+@SETTINGS
+@given(exchanges=st.lists(st.tuples(st.sampled_from(["p", "q"]), st.sampled_from(["a", ""])),
+                          max_size=5),
+       max_verbatim=st.none() | st.integers(-2, 3), max_summary=st.none() | st.integers(-2, 3),
+       compress=st.booleans())
+def test_session_record_interrupted(model, exchanges, max_verbatim, max_summary, compress):
+    def interrupted(_summary, _exchange):
+        raise KeyboardInterrupt
+
+    memory = SessionMemory(max_verbatim=max_verbatim, max_summary_chars=max_summary,
+                           compress=interrupted if compress else None)
+    memory.restore("", exchanges)
+    held = [[e.prompt, e.answer] for e in memory.exchanges]
+    lean = model("agentloop_session_record_interrupted", exchanges=held, dropped=memory.dropped,
+                 prompt="n", answer="x", max_verbatim=max_verbatim, max_summary=max_summary,
+                 compress=compress)
+    escaped = False
+    try:
+        memory.record("n", "x")
+    except KeyboardInterrupt:
+        escaped = True
+    assert lean["exchanges"] == [[e.prompt, e.answer] for e in memory.exchanges]
+    assert lean["summary"] == memory.summary
+    assert (lean["dropped"], lean["failures"]) == (memory.dropped, memory.compression_failures)
+    assert lean["interrupted"] == escaped
+
+
 @mirrors("logic.common.memory.RequestMemory.put")
 @SETTINGS
 @given(content=st.text(alphabet="ab", max_size=6), limit=st.integers(0, 6))

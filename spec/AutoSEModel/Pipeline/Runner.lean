@@ -162,6 +162,22 @@ theorem invalid_ledger_never_canonical (rescope : Bool) (m : Mem) (o : Output)
       exact ih (n + 1) (by omega)
   exact key c 1 (by omega)
 
+/-- DR-030's accepted cost, for a malformed ledger: with the default `stage_attempts` (`none`)
+a stage whose every reply has a ledger that does not parse, and whose format repair fails too,
+never ends on its own. However many such attempts the world supplies, the stage has neither
+adopted nor failed when they run out (`outOfOracle`): only a stop (`stopBefore`) or a valid
+reply ends it. Nothing in the model, or the code, spaces the attempts out (#130). -/
+@[dr_claim "DR-030.c18"]
+theorem malformed_ledger_loops_until_stopped (rescope : Bool) (m : Mem) (o : Output)
+    (ho : o.ledger = none) (k n : Nat) :
+    runStage none rescope m n (List.replicate k ⟨false, .output o none⟩) = .outOfOracle := by
+  induction k generalizing n with
+  | zero => simp [runStage, exceeded]
+  | succ k ih =>
+    simp only [List.replicate_succ, runStage, exceeded, Bool.false_eq_true, ↓reduceIte, adopt, ho,
+      beq_self_eq_true]
+    exact ih (n + 1)
+
 /-- DR-009: a context-budget failure in a stage is a typed stage failure, not a degraded output:
 the stage ends `failed` and adopts nothing. -/
 @[dr_claim "DR-009.c5"]
