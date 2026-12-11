@@ -27,7 +27,7 @@ from typing import Any
 from ..errors import MalformedToolCallError
 from ..inference.base import ChatModel
 from ..inference.types import CompletionResult, ToolCall, Usage
-from ..limits import UNLIMITED, count_limit, counted, describe_limit
+from ..limits import UNLIMITED, count_limit, describe_limit
 from .approval import ApprovalGate, ApprovalPolicy
 from .cancel import CancelToken
 from .changes import DEFAULT_MAX_SNAPSHOT_BYTES
@@ -599,8 +599,14 @@ class BaseAgent:
         evicting_rounds = 0
         last_metrics: ContextMetrics | None = None
         malformed_calls = 0
+        # Rounds counted against `max_tool_rounds`. A round whose reply was
+        # malformed is not one of them: DR-039 runs the next round in the same
+        # call, so the last round a limit allows is not spent on a reply that
+        # was thrown away. Those retries have their own bound (#124).
+        counted_rounds = 0
 
-        for _ in counted(self._max_tool_rounds):
+        while self._max_tool_rounds is None or counted_rounds < self._max_tool_rounds:
+            counted_rounds += 1
             if self._cancel.requested:
                 # Checked before the round rather than after it, so a stop
                 # asked for while a round was running costs no further
@@ -656,6 +662,7 @@ class BaseAgent:
                     # error is all there is (#110).
                     reason=exc.reason,
                 )
+                counted_rounds -= 1
                 continue
             usage = _add_usage(usage, completion.usage)
             # Per-round usage, so an adapter can show tokens and context fill

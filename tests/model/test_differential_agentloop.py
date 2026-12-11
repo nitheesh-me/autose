@@ -155,6 +155,12 @@ def _build(replies):
          requires_changes=False, max_nudges=None, max_rounds=None)
 @example(replies=[("ok", "Let me look.", ["same"], "stop")] * 7 + [("ok", "", [], "length")],
          requires_changes=True, max_nudges=None, max_rounds=None)
+# #124: a malformed reply in the last round a limit allows is asked again.
+@example(replies=[("malformed",), ("ok", "Answer.", [], "stop")],
+         requires_changes=False, max_nudges=None, max_rounds=1)
+@example(replies=[("ok", "", ["read"], "stop"), ("malformed",), ("malformed",),
+                  ("ok", "", ["read"], "stop"), ("ok", "Answer.", [], "stop")],
+         requires_changes=False, max_nudges=None, max_rounds=3)
 # #79: the forced answer's nudge is emitted before its request, so it is counted even when
 # that request fails, comes back malformed, or has no scripted reply.
 @example(replies=[("ok", "", ["same"], "stop")] * 7,

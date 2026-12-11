@@ -4,8 +4,8 @@
     "in_scope": 566,
     "by_status": {
       "out-of-scope": 110,
-      "proved": 489,
-      "refuted": 54,
+      "proved": 490,
+      "refuted": 53,
       "unmodelled": 23
     },
     "settled_pct": 95.9,
@@ -77,9 +77,9 @@
       "tui.interrupt"
     ],
     "functions_in_modelled_modules": 619,
-    "functions_mirrored": 246,
+    "functions_mirrored": 247,
     "mirrors_diff_tested": 272,
-    "mirrors_total": 457,
+    "mirrors_total": 458,
     "lean_theorems": 538,
     "sorry_free": true
   },
@@ -240,9 +240,8 @@
       "out-of-scope": 1
     },
     "DR-039": {
-      "proved": 4,
-      "out-of-scope": 9,
-      "refuted": 1
+      "proved": 5,
+      "out-of-scope": 9
     },
     "DR-040": {
       "proved": 3,
@@ -5368,18 +5367,15 @@
       "id": "DR-039.c14",
       "dr": "DR-039",
       "kind": "liveness",
-      "status": "refuted",
+      "status": "proved",
       "quote": "and runs the next round in the same call — keeping everything the stage has gathered",
       "python": [
         "logic.common.agent.BaseAgent._iterate"
       ],
-      "proved_by": [],
-      "refuted_by": [
-        {
-          "decl": "AutoSE.AgentLoop.malformed_in_last_round_not_asked_again",
-          "issue": 124
-        }
+      "proved_by": [
+        "AutoSE.AgentLoop.malformed_round_not_counted"
       ],
+      "refuted_by": [],
       "reason": ""
     },
     {
@@ -12384,8 +12380,10 @@
     },
     {
       "python": "logic.common.memory.RequestMemory.note_write",
-      "status": "untouched",
-      "lean": []
+      "status": "mirrored",
+      "lean": [
+        "AutoSE.Pipeline.Inputs.afterWrite"
+      ]
     },
     {
       "python": "logic.common.memory.RequestMemory.put",
