@@ -166,7 +166,7 @@ theorem invalid_ledger_never_canonical (rescope : Bool) (m : Mem) (o : Output)
 a stage whose every reply has a ledger that does not parse, and whose format repair fails too,
 never ends on its own. However many such attempts the world supplies, the stage has neither
 adopted nor failed when they run out (`outOfOracle`): only a stop (`stopBefore`) or a valid
-reply ends it. Nothing in the model, or the code, spaces the attempts out. -/
+reply ends it. Nothing in the model, or the code, spaces the attempts out (#130). -/
 @[dr_claim "DR-030.c18"]
 theorem malformed_ledger_loops_until_stopped (rescope : Bool) (m : Mem) (o : Output)
     (ho : o.ledger = none) (k n : Nat) :

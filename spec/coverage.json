@@ -764,7 +764,7 @@
         },
         {
           "decl": "AutoSE.AgentLoop.interrupted_compression_uncounted",
-          "issue": null
+          "issue": 129
         }
       ],
       "reason": ""
