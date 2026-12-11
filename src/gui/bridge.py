@@ -486,9 +486,18 @@ class _Live:
             # The card shows the running stage's output, not the last one's.
             self.narration = ""
         if len(self.timeline) >= _TIMELINE_LIMIT:
-            # Keep the head — `workflow_started` names the stages — and drop
-            # the oldest of the rest.
-            del self.timeline[1]
+            # Keep the head and `workflow_started`, which names the stages and
+            # comes third when the tier was classified first (#32); drop the
+            # oldest of the rest.
+            oldest = next(
+                (
+                    index
+                    for index in range(1, len(self.timeline))
+                    if self.timeline[index].get("event") != "workflow_started"
+                ),
+                1,
+            )
+            del self.timeline[oldest]
         self.timeline.append(payload)
 
     @property

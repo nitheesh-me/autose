@@ -183,8 +183,9 @@ function paletteWaiting(add) {
       id: `plan:${review.id}`,
       icon: PALETTE_ICONS.plan,
       label: after ? "Approve the plan and go on" : "Approve the plan and start",
+      // Like the card and the inbox: a command's files are not in the count (#106).
       hint: changed
-        ? `${changed} file${changed === 1 ? "" : "s"} already changed`
+        ? `${changed} file${changed === 1 ? "" : "s"} already changed, not counting commands`
         : after
         ? "Execute already ran"
         : "nothing has changed yet",
@@ -238,12 +239,23 @@ function paletteWaiting(add) {
   });
 }
 
+/* The edits the focused run has made so far, as the Changes tab counts them:
+ * `state.history` holds only finished runs (#104). */
+function runningEdits() {
+  const run = typeof focusedRun === "function" ? focusedRun() : null;
+  return run
+    ? run.steps.filter((step) => step.type === "tool" && ["write_file", "edit_file"].includes(step.tool) && step.status === "done").length
+    : 0;
+}
+
 /* The session on screen and its latest run. */
 function paletteThisRun(add) {
   const group = "This run";
   const running = Boolean(state.running);
   const changed = new Set();
   (state.history || []).forEach((turn) => (turn.changes || []).forEach((change) => changed.add(change.path)));
+  // The diff and undo open on finished runs; this run's edits wait for its end.
+  const edits = running ? runningEdits() : 0;
   if (running) {
     const stopping = stopPending(focusId());
     add(group, {
@@ -264,7 +276,7 @@ function paletteThisRun(add) {
     label: "Open the diff",
     hint: changed.size ? `${plural(changed.size, "file")} changed` : "",
     keywords: "changes diff files written review",
-    unavailable: changed.size ? "" : "nothing changed yet",
+    unavailable: changed.size ? "" : edits ? "after this run" : "nothing changed yet",
     run: () => openDiff(),
   });
   // DR-024: undo puts back the most recent run that wrote, and asks first.
@@ -276,7 +288,7 @@ function paletteThisRun(add) {
     label: target >= 0 ? `Undo run ${target + 1}'s changes` : "Undo the last run's changes",
     hint: "asks first",
     keywords: "revert restore put back",
-    unavailable: !changed.size ? "nothing to undo" : running ? "after this run" : "",
+    unavailable: running && (changed.size || edits) ? "after this run" : !changed.size ? "nothing to undo" : "",
     run: undoChanges,
   });
   const clear = el("clear-history");

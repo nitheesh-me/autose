@@ -4,7 +4,7 @@ DRs: DR-010, DR-022, DR-034, DR-035, DR-059. Model: `spec/AutoSEModel/Context/` 
 `Advice`, `Window`, `Facts`, `Json`). Differential tests: `tests/model/test_differential_context.py`;
 repros: `tests/model/test_findings_context.py`.
 
-Result: 33 claims proved, 4 refuted (Context-1 since fixed), none newly out of scope (DR-034.c10 and DR-059.c8 were
+Result: 33 claims proved, 4 refuted (Context-1 and Context-5 since fixed), none newly out of scope (DR-034.c10 and DR-059.c8 were
 already out of scope in the register and are unchanged).
 
 ## Context-1: a blocking verdict recommends the window already served, #29 (fixed)
@@ -60,7 +60,7 @@ already out of scope in the register and are unchanged).
   (`_POWERS_OF_TWO`, 2^0 … 2^63) from the `min_usable` it is given to the model's maximum, and
   still stops at 131,072 when no maximum is published. The refutation is now the proof
   `choices_are_the_powers_of_two` (DR-035.c11); the old witness is kept untagged as
-  `choices_stop_at_262144_before`, over `windowChoicesBefore`. Not changed: the dashboard still
+  `choices_stop_at_262144_before`, over `windowChoicesPresets`. Not changed: the dashboard still
   passes `MIN_USABLE_CONTEXT_TOKENS`, not a tuned `min_usable_context_tokens`, because DR-034.c5
   asks every display (terminal, `--doctor`, dashboard) to pass the same floor; using the tuned
   one is a change to all three.
@@ -142,7 +142,15 @@ already out of scope in the register and are unchanged).
 - **Suggested fix:** route the match through `adopt_context_window(…, explicit=tokens)` and then
   restore the measured GPU share, or amend DR-035 to name both places.
 
-## Context-5: a window below the floor is noted "AutoSE's minimum", #122
+## Context-5: a window below the floor is noted "AutoSE's minimum", #122 (fixed)
+
+- Fixed by the PR for #122: `window_choices` notes a window below `min_usable` (only the window in
+  use can be one) "below AutoSE's minimum — too small for AutoSE to work in". DR-035 is amended to
+  say so (DR-035.c15). Lean proves DR-035.c14 (`notes_say_what_the_window_means`: each note
+  against where the window stands) and DR-035.c15 (`below_minimum_offered_and_noted`); the old
+  witness is kept untagged as `below_minimum_labelled_minimum_before`, over
+  `windowChoicesBefore`, and the same input is `below_minimum_noted_after`. The test is kept as a
+  regression test. The record below is as found.
 
 Found while reviewing #114. Lean: `AutoSE.Context.Advice.below_minimum_labelled_minimum`.
 

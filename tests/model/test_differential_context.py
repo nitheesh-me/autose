@@ -268,6 +268,8 @@ def test_advise(model, info, provider, min_usable, adjustable):
 
 
 def _note(text: str) -> str:
+    if text.startswith("below AutoSE's minimum"):
+        return "below_minimum"
     if text.startswith("AutoSE's minimum"):
         return "minimum"
     if text.startswith("tight"):

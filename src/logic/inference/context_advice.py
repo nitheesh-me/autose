@@ -310,7 +310,10 @@ def window_choices(
     )
     choices = []
     for tokens in offered:
-        if tokens < comfortable // 2:
+        if tokens < min_usable:
+            # Only the window in use is offered below the floor (#122).
+            note = "below AutoSE's minimum — too small for AutoSE to work in"
+        elif tokens < comfortable // 2:
             note = "AutoSE's minimum — multi-stage runs will drop earlier reads"
         elif tokens < comfortable:
             note = "tight for craft and forge; fine for quick questions"
