@@ -26,7 +26,7 @@ from ..common.tools.background import stop_process as _stop_process
 from ..common.tools.editing import MAX_EDITS_PER_CALL
 from ..common.tools.editing import edit_file as _edit
 from ..common.tools.filesystem import write_file as _write
-from ..common.tools.shell import COMMAND_TIMEOUT_SECONDS, changes_files
+from ..common.tools.shell import COMMAND_TIMEOUT_SECONDS, changes_files, read_only_refusal
 from ..common.tools.shell import run_command as _run_command
 from ..common.workspace import Workspace
 from ..errors import WorkspaceEscapeError
@@ -185,11 +185,22 @@ def validate_scratch_guard(
     return {"write_file": guarded_write}
 
 
+#: What a read-only stage is told it may run (`read_only_refusal`).
+READ_ONLY_HINT = (
+    "It may run ls, cat, head, tail, wc, grep, rg, find, pwd, tree, file, stat, "
+    "git log/show/ls-files/grep and python --version, joined with |, && or ;, "
+    "with no redirection, wildcard or $. For git status and git diff, use the git_status and git_diff tools."
+)
+
+
 def _reading_shell(run: ToolHandler, stage: str) -> ToolHandler:
-    """*run* for a stage that reads only: a command that writes is refused.
+    """*run* for a stage that reads only: only read-only commands run.
 
     Plan once rewrote agent.py with `cat > agent.py << EOF` and `sed -i`
-    before Execute started, and then stalled on its own edits (DR-085).
+    before Execute started, and then stalled on its own edits (DR-085). A
+    list of commands that write could only catch the writes someone thought
+    of (`python3 tool.py`, `make` and `npm install` were not on it), so the
+    stage runs only what `read_only_refusal` allows (DR-008, #59).
     """
 
     # Design was told to "produce a design note" and kept writing it to
@@ -204,9 +215,15 @@ def _reading_shell(run: ToolHandler, stage: str) -> ToolHandler:
     # executor knows nothing started (#121).
     def guarded(command: str, *args, **kwargs) -> str:
         # Text only: anything else is for `run_command` to refuse (#121).
-        found = changes_files(command) if isinstance(command, str) else None
-        if found:
-            return NothingStarted(f"Refused: {stage} does not change files ({found}). {where}")
+        if isinstance(command, str):
+            found = changes_files(command)
+            if found:
+                return NothingStarted(f"Refused: {stage} does not change files ({found}). {where}")
+            why = read_only_refusal(command)
+            if why:
+                return NothingStarted(
+                    f"Refused: {stage} runs only commands that read ({why}). {READ_ONLY_HINT} {where}"
+                )
         return run(command, *args, **kwargs)
 
     return guarded

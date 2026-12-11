@@ -1747,7 +1747,7 @@ def test_a_run_command_with_arguments_that_do_not_fit_leaves_the_failed_edit_ref
 @pytest.mark.parametrize("stage", ["plain", "read-only"])
 @pytest.mark.parametrize(
     "arguments",
-    [{"command": "echo hi", "cwd": None}, {"command": None}, {"command": 123}],
+    [{"command": "pwd", "cwd": None}, {"command": None}, {"command": 123}],
     ids=["null-cwd", "null-command", "number-command"],
 )
 def test_a_run_command_with_arguments_of_the_wrong_type_leaves_the_failed_edit_refused(

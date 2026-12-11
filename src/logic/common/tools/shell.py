@@ -280,6 +280,143 @@ def changes_files(command: str) -> str | None:
     return None
 
 
+#: What Plan and Design may run (DR-008, DR-085, #59): programs that only read,
+#: each checked for the options that would make it write or run something
+#: else. Everything not named here is refused. `git status` and `git diff` are
+#: left out because they may rewrite `.git/index`; the `git_status` and
+#: `git_diff` tools run them without that.
+READ_ONLY_PROGRAMS = frozenset(
+    {"ls", "cat", "head", "tail", "wc", "grep", "rg", "find", "git", "python", "python3",
+     "pwd", "tree", "file", "stat"}
+)
+READ_ONLY_GIT = frozenset({"log", "show", "ls-files", "grep"})
+#: `find` actions that delete, write a file, or run a program.
+_FIND_WRITES = frozenset(
+    {"-exec", "-execdir", "-ok", "-okdir", "-delete", "-fprint", "-fprint0", "-fprintf", "-fls"}
+)
+#: Options, by their start, that make an allowed program write or run another one.
+_OPTIONS_THAT_WRITE = {
+    "rg": ("--pre",),
+    "git": ("--output", "--ext-diff", "--open-files-in-pager", "--exec"),
+    "tree": ("--output",),
+    "file": ("--compile",),
+}
+#: Short options, by letter, that do the same: `tree -o FILE` and `-R` write
+#: files, `file -C` writes a compiled magic file, `git grep -O` runs a pager.
+_SHORT_OPTIONS_THAT_WRITE = {"tree": "oR", "file": "C", "git": "O"}
+#: Characters the shell gives a meaning outside quotes, other than the
+#: separators handled below: redirection, substitution, globbing, subshells.
+_UNQUOTED_REFUSED = {
+    ">": "a redirection", "<": "a redirection", "`": "a substitution", "$": "a substitution",
+    "*": "a wildcard", "?": "a wildcard", "[": "a wildcard", "]": "a wildcard",
+    "{": "braces", "}": "braces", "(": "a subshell", ")": "a subshell",
+    "\\": "a backslash", "~": "a home path", "#": "a comment", "!": "a history mark",
+    "\n": "more than one line", "\r": "more than one line",
+}
+
+
+def _read_only_segments(command: str) -> list[list[str]] | str:
+    """*command*'s simple commands as words, or why it cannot be read safely.
+
+    Only `|`, `||`, `&&` and `;` may join commands; quotes are honoured, and
+    anything else the shell would expand or redirect is refused rather than
+    interpreted (#59).
+    """
+    segments: list[list[str]] = [[]]
+    word: str | None = None
+    i, n = 0, len(command)
+
+    def end_word() -> None:
+        nonlocal word
+        if word is not None:
+            segments[-1].append(word)
+            word = None
+
+    while i < n:
+        c = command[i]
+        if c == "'":
+            j = command.find("'", i + 1)
+            if j < 0:
+                return "an unclosed quote"
+            word = (word or "") + command[i + 1 : j]
+            i = j + 1
+        elif c == '"':
+            j = i + 1
+            while j < n and command[j] != '"':
+                if command[j] in "$`\\":
+                    return "a substitution or backslash inside double quotes"
+                j += 1
+            if j >= n:
+                return "an unclosed quote"
+            word = (word or "") + command[i + 1 : j]
+            i = j + 1
+        elif c in " \t":
+            end_word()
+            i += 1
+        elif c in "|;&":
+            end_word()
+            if c == "&" and command[i : i + 2] != "&&":
+                return "running in the background (&)"
+            i += 2 if command[i : i + 2] in ("||", "&&") else 1
+            segments.append([])
+        elif c in _UNQUOTED_REFUSED:
+            return _UNQUOTED_REFUSED[c]
+        else:
+            word = (word or "") + c
+            i += 1
+    end_word()
+    if any(not segment for segment in segments):
+        return "an empty command"
+    return segments
+
+
+def _segment_refusal(words: list[str]) -> str | None:
+    """Why one simple command is not read-only, or None."""
+    name, args = words[0], words[1:]
+    if name not in READ_ONLY_PROGRAMS:
+        return f"{name} is not on the read-only list"
+    if name in ("python", "python3"):
+        return None if args in (["--version"], ["-V"]) else f"{name} may run only as --version"
+    if name == "git" and (not args or args[0] not in READ_ONLY_GIT):
+        sub = args[0] if args else ""
+        return f"git {sub} is not on the read-only list" if sub else "git is not on the read-only list"
+    if name == "find":
+        for arg in args:
+            if arg in _FIND_WRITES:
+                return f"find {arg}"
+    for arg in args:
+        # `git` and getopt_long programs accept an unambiguous prefix of a long
+        # option (`--outp=f` is `--output=f`), so a prefix counts too.
+        option = arg.split("=", 1)[0]
+        if any(
+            arg.startswith(bad) or (len(option) > 2 and bad.startswith(option))
+            for bad in _OPTIONS_THAT_WRITE.get(name, ())
+        ):
+            return f"{name} {arg}"
+        letters = _SHORT_OPTIONS_THAT_WRITE.get(name, "")
+        if (letters and arg.startswith("-") and not arg.startswith("--")
+                and any(letter in arg[1:] for letter in letters)):
+            return f"{name} {arg}"
+    return None
+
+
+def read_only_refusal(command: str) -> str | None:
+    """Why *command* may not run in a stage that only reads, or None (#59).
+
+    Plan and Design may run only programs on :data:`READ_ONLY_PROGRAMS`, joined
+    by `|`, `||`, `&&` or `;`, with no option that writes and nothing the
+    shell would redirect, substitute or expand. When in doubt it refuses.
+    """
+    segments = _read_only_segments(command)
+    if isinstance(segments, str):
+        return segments
+    for words in segments:
+        why = _segment_refusal(words)
+        if why:
+            return why
+    return None
+
+
 def _misremembered_root(cwd: str, root: Path) -> bool:
     """Whether *cwd* is an absolute path that ends in the workspace's own name.
 
