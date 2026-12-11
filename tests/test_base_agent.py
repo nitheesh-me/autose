@@ -654,3 +654,34 @@ def test_a_follow_up_with_history_keeps_this_calls_newest_round(workspace):
     assert "current request" in last
     assert "small file body" in last
     assert "old answer" not in last
+
+
+# -- a silent model in a stage that must change files (DR-019, #21) -------------------
+
+
+@pytest.mark.parametrize("requires_changes", [False, True])
+@pytest.mark.parametrize("silent_turns", [3, 4, 8])
+def test_a_silent_model_is_nudged_twice_in_every_stage(workspace, requires_changes,
+                                                       silent_turns):
+    """#21: DR-019's two nudges, then `empty_answer`, in Execute as anywhere else."""
+    events = RecordingEventSink()
+    model = ScriptedChatModel([CompletionResult()] * silent_turns)
+    agent = _Stage(model=model, tools=catalog_subset("read_file"), workspace=workspace,
+                   events=events)
+    agent.requires_changes = requires_changes
+    result = agent.run("q")
+    assert result.stop_reason == "empty_answer"
+    assert len(events.of_type("agent_nudged")) == 2
+    assert len(model.requests) == 3
+
+
+def test_a_text_answer_that_changed_nothing_is_still_asked_to_make_the_changes(workspace):
+    """What #21 keeps: in Execute, an answer in words with no change gets the nudge."""
+    events = RecordingEventSink()
+    model = ScriptedChatModel([CompletionResult(content="Done.")] * 5)
+    agent = _Stage(model=model, tools=catalog_subset("read_file"), workspace=workspace,
+                   events=events)
+    agent.requires_changes = True
+    agent.run("q")
+    causes = [e.data.get("cause") for e in events.of_type("agent_nudged")]
+    assert causes == ["no_changes"] * 3

@@ -318,7 +318,7 @@ def handledEvents : List String :=
    "agent_cancelled", "process_started",
    "classification_finished", "stage_retry", "agent_nudged", "tool_call_repeated",
    "tool_call_malformed", "agent_stalled", "agent_context_thrashing",
-   "agent_round_cap_reached", "stop_requested", "context_truncated_by_runtime"]
+   "agent_round_cap_reached", "stop_requested", "stream_resent", "context_truncated_by_runtime"]
 
 /-- What a note keeps from each event's data (`_NOTE_FIELDS`, plus the `title`, `unmet` or
 `agent` its handler adds), and what a ledger entry keeps from `stage_finished`. -/

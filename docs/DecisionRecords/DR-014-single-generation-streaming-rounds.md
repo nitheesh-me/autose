@@ -3,7 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-08-29
 - **Decision owners:** AutoSE maintainers
-- **Scope:** `src/logic/inference/` `ChatModel` interface and the shared agent loop in `src/logic/common/agent.py`. Amended for the text of a reply DR-039 retries (#110).
+- **Scope:** `src/logic/inference/` `ChatModel` interface and the shared agent loop in `src/logic/common/agent.py`. Amended for the text of a reply DR-039 retries (#110), and for a stream that drops part-way and is sent again (#22, decided in Discussion #145).
 
 ## Context
 
@@ -19,13 +19,15 @@ The two also differ in *content*, not just cost: the discarded and re-generated 
 
 Reassembling that result from SSE deltas — in particular stitching tool-call arguments back together across chunks, which are addressed by `index` rather than by `id` — is the responsibility of the provider implementation, at the DR-006 integration boundary. It is not visible above that boundary.
 
-Consequently the shared agent loop has exactly one shape for both modes. A round issues either `complete()` or `stream()`, obtains one `CompletionResult` either way, and proceeds identically. A streaming round never issues a second request to recover its tool calls, and the text the user sees is the text of the turn the loop acted on.
+Consequently the shared agent loop has exactly one shape for both modes. A round issues either `complete()` or `stream()`, obtains one `CompletionResult` either way, and proceeds identically. A streaming round never issues a second request to recover its tool calls, and the text the user sees is the text of the turn the loop acted on; the one exception is a stream that drops part-way, which is sent again once, with the text already shown marked as cut off and the re-sent answer shown below the mark.
 
 Content deltas from a round that turns out to contain tool calls are forwarded to the Adapter as they arrive, before that is known. In the staged workflows this loop serves, such rounds normally carry no content at all; when they do, it is the model reasoning aloud on the way to a tool call, which is legitimate interim output for an Adapter to render.
 
 **Amended (2026-12-08, #110):** A reply DR-039 retries, such as one stopped for repeating itself (DR-084), may already have streamed text when it is stopped. That text has reached the Adapter and cannot be taken back, so it stays on screen. The `tool_call_malformed` event follows it before any text of the next round, and the terminal prints a line there saying it was discarded (DR-039). For a streamed reply, then, "the text the user sees" above means the text not marked as discarded. When no later reply is malformed, the text streamed after the last such line comes only from the replies that followed it. A malformed reply past the three retries is not asked again: the call fails, and the failure is reported under its text instead (DR-039).
 
 **Amended (2026-12-12, #60):** An empty round is a silent turn: DR-019 nudges it within the call, and the call ends `empty_answer` (DR-016), not `answered`. The sentence above now says so; before, it said the loop treated it as an answered turn with no content (Discussion #140).
+
+**Amended (2026-12-12, #22):** A stream can drop part-way, after some of its text was shown (a dropped connection, a TLS drop: DR-078, DR-082). The provider then sends the round again, once, as a non-streaming request with the same retries as any other, because removing that would bring back failed runs on flaky networks. The re-sent request is a new answer and can say something else, so the text already shown is not the turn the loop acts on. Before the request is sent, the provider's stream yields a chunk marking the re-send (`StreamChunk.resent`); the agent loop turns it into a `stream_resent` event, and then the re-sent answer's reasoning and text follow, as any streamed reasoning and text do. If reasoning had streamed before the drop, a line on the reasoning channel comes first, saying the reasoning above was cut off, so the two chains of thought do not read as one. The terminal prints a line under the cut-off text saying it was cut off and that the answer below replaces it; the dashboard puts the same line into the live text (the answer of a single-pass run, or the running stage's narration in craft and forge) and its activity feed, and keeps it in the run's stored steps; `--json` writes the event with the same words. A stream that drops before any answer text was shown (reasoning alone does not count) is sent again with no mark, since no answer text on screen needs one. Until more answer text follows, the terminal treats the cut-off text as it treats a discarded reply: the stop panel does not call it the answer. Decided in Discussion #145 (option A).
 
 ## Consequences
 

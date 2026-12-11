@@ -789,3 +789,24 @@ def test_a_sigint_as_the_headless_turn_starts_stops_it(endpoint, tmp_path, monke
     code, lines = _run(endpoint, tmp_path, [answer("done")] * 2)
     assert _final(lines)["stop_reason"] == "cancelled", lines
     assert code == EXIT_INCOMPLETE
+
+
+def test_a_resent_stream_is_an_event_line_with_its_words(endpoint, tmp_path):
+    """#22: `--json` writes `stream_resent` as an event line saying the text was cut off."""
+    from logic.inference.types import StreamChunk
+
+    class _Dropped(ScriptedChatModel):
+        def stream(self, messages, **kwargs):
+            self.requests.append({"messages": messages})
+            yield StreamChunk(content="Let me")
+            yield StreamChunk(resent=True)
+            yield StreamChunk(content="done")
+            yield StreamChunk(result=answer("done"))
+
+    endpoint["model"] = _Dropped([])
+    stream = io.StringIO()
+    run_headless("do the thing", workspace=tmp_path, stream=stream, tier="spark")
+    lines = [json.loads(line) for line in stream.getvalue().splitlines() if line.strip()]
+    (resent,) = [line for line in lines if line.get("event") == "stream_resent"]
+    assert "the text above was cut off, and the answer below replaces it" in resent["message"]
+    assert _final(lines)["answer"] == "done"

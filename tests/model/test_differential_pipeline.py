@@ -250,7 +250,35 @@ COMPLAINTS = st.one_of(
         "missing the 'a' section-", "Missing the 'a'b' section.", "Malformed ledger line: '- R1 a'.",
         "Duplicate requirement ID: R1", "The requirements ledger is empty. List at least one.",
         "", " \x0b\x0c\x1c\x1f ", "the 'r1' artifact is 41233 characters",
+        # #161: the model's quoted text, in a malformed line and in a refused status.
+        "Malformed ledger line: '- R1 step 9 has no status'. Expected '- R1 [Status] — description'.",
+        "MALFORMED  LEDGER LINE:", "Malformed ledger line", "Requirement R1 has status 'Done'; "
+        "this stage may only use: Not Started.", "requirement  R2 has status ''; this stage may "
+        "only use: Implemented, Not Started.", "Requirement R1 has status 'x; this stage may only "
+        "use: Done'; this stage may only use: Not Started.", "Requirement R1 has status 'Done'",
+        "Requirement  has status 'a'; this stage may only use: b", "Requirement R1 has status ;"
+        " this stage may only use: ",
+        "Duplicate requirement ID: R9", "duplicate requirement id:", "The requirement IDs changed: "
+        "dropped R1; invented R8. Echo back exactly the IDs you were given.",
+        "the 'plan' artifact is 61234 characters, over the 60000 limit for one stage output.",
+        "the 'plan' artifact is  characters, over the 1 limit", "the '' artifact is 1 characters, "
+        "over the 2 limit", "the 'a'b' artifact is 12 characters, over the",
+        "the 'plan' artifact is 12x characters, over the 1 limit",
     ]),
+    st.builds(
+        lambda req, status, allowed: (f"Requirement {req} has status '{status}'; this stage may "
+                                      f"only use: {allowed}."),
+        st.sampled_from(["R1", "R2", "r1", "R1x"]),
+        st.text(alphabet=st.sampled_from(list("Done'; :ab")), max_size=12),
+        st.sampled_from(["Not Started", "Implemented, Not Started", "Done; this stage may only"
+                         " use: X"]),
+    ),
+    st.builds(lambda line: f"Malformed ledger line: {line!r}. Expected '- R1 [Status] — description'.",
+              st.text(alphabet=st.sampled_from(list("- R1ab'\"")), max_size=12)),
+    st.builds(lambda name, n: f"the '{name}' artifact is {n} characters, over the 60000 limit.",
+              st.sampled_from(["plan", "execution_summary", "a'b", ""]), st.integers(0, 10**6)),
+    st.builds(lambda ids: f"The requirement IDs changed: {ids}. Echo back exactly the IDs.",
+              st.text(alphabet=st.sampled_from(list("dropedinvt R1,;")), max_size=20)),
     st.text(alphabet=st.sampled_from(list("Missing the'#RQUIEMNTS sectoa_-.:1\t\n\r\x0b\x1d")),
             max_size=40),
 )
