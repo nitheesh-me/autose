@@ -1031,7 +1031,9 @@ class BaseAgent:
                 # inference, and not a finished answer (DR-030).
                 holder["result"] = self._cancelled(memory, usage, metrics)
                 return
-            forced, usage, out_of_room = self._answer_without_tools(memory, usage)
+            forced, usage, out_of_room = self._answer_without_tools(
+                memory, usage, cause="context_thrashing" if thrashing else "stalled"
+            )
             if forced is not None:
                 holder["result"] = AgentResult(
                     content=forced.content,
@@ -1363,9 +1365,12 @@ class BaseAgent:
         )
 
     def _answer_without_tools(
-        self, memory: AgentMemory, usage: Usage
+        self, memory: AgentMemory, usage: Usage, *, cause: str = "stalled"
     ) -> tuple[CompletionResult | None, Usage, bool]:
         """One round with no tools offered, for a model that keeps calling them.
+
+        *cause* is what the nudge says it follows: ``stalled``, or
+        ``context_thrashing`` when the window was too small to keep progress.
 
         Returns the completion when it carries an answer, else ``None``; and
         whether the reply was silent because it hit the output cap.
@@ -1383,7 +1388,7 @@ class BaseAgent:
                 "agent_nudged",
                 "asked for the final answer with tools disabled",
                 stage=self.name,
-                cause="stalled",
+                cause=cause,
             )
             completion = self._model.complete(
                 prepared.messages,

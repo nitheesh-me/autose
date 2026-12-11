@@ -1110,6 +1110,10 @@ def test_a_nudge_is_shown_rather_than_a_silent_hang():
         ("asked for the final answer with tools disabled",
          {"stage": "spark", "cause": "stalled"},
          "! stalled — asked for the final answer with tools disabled"),
+        # After context thrashing the notice above says why; it was not a stall.
+        ("asked for the final answer with tools disabled",
+         {"stage": "spark", "cause": "context_thrashing"},
+         "! asked for the final answer with tools disabled"),
         # The model answered, but changed nothing: it did not go quiet either.
         ("asked to make the changes; none were made",
          {"stage": "execute", "attempt": 2, "cause": "no_changes"},

@@ -96,8 +96,9 @@ def _clip_at_word(text: str, width: int) -> str:
 _REASON_ROW_MAX = 200
 
 #: What an ``agent_nudged`` line starts with, by the nudge's ``cause`` (#79).
-#: The stall has its own line just above, and "asked to make the changes"
-#: says it all; an unknown cause gets no words put in its mouth.
+#: "asked to make the changes" says it all; after context thrashing the
+#: notice just above says why (it is not a stall); an unknown cause gets no
+#: words put in its mouth.
 _NUDGE_CAUSES = {"quiet": "model went quiet — ", "stalled": "stalled — "}
 
 
@@ -548,8 +549,9 @@ class ActivityIndicator:
         # DR-019: the model was asked again rather than the stage restarted;
         # without this, the nudge (and its bounded retry) is invisible and
         # looks like a hang. Only a silent turn "went quiet" (#79): the answer
-        # asked for after a stall follows the stall line, and an Execute that
-        # changed nothing did answer. The answer after a stall has no attempt.
+        # asked for without tools follows a stall or context thrashing, and an
+        # Execute that changed nothing did answer. The forced answer has no
+        # attempt.
         cause = _NUDGE_CAUSES.get(str(event.data.get("cause", "")), "")
         attempt = event.data.get("attempt")
         said = f"{cause}{event.message}" + (
