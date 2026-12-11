@@ -868,12 +868,10 @@ class StagedWorkflow:
             emit.add_usage(result.usage)
             if result.stop_reason == "cancelled" and stop.cause == "time_budget":
                 # The time budget ran out in the middle of the stage: it
-                # stopped as it does for a person, and the run ends as the
-                # budget's end does, with the stage's last finished reply
+                # stopped as it does for a person, keeping nothing of the
+                # stopped stage, and the run ends as the budget's end does
                 # (DR-009, #4, Discussion #179).
-                raise self._out_of_time(
-                    bounds, stage.name, attempt, memory, request, last_reply=result.content
-                )
+                raise self._out_of_time(bounds, stage.name, attempt, memory, request)
             if result.stop_reason == "cancelled":
                 # The agent stopped mid-round because the user asked it to.
                 # Retrying would be answering a stop request with more work.
@@ -1238,21 +1236,16 @@ class StagedWorkflow:
         iteration: int,
         memory: RequestMemory,
         request: WorkflowRequest,
-        *,
-        last_reply: str = "",
     ) -> TimeBudgetExhausted:
         """The end of a run whose time budget ran out (DR-009), between stages
         or in the middle of one (#4). Like a stopped run's message (DR-030), it
-        names what was kept and the files already changed; a stage stopped in
-        the middle also gives its last finished reply, never one cut off
-        mid-stream (Discussion #179, 3B)."""
+        names what was kept and the files already changed, and nothing of a
+        stage stopped in the middle, as a person's stop keeps nothing of it."""
         said = (
             f"The time budget ({describe_limit(bounds.time_budget, 'seconds')}) "
             f"ran out during the {stage} stage. The task is not complete. "
             + _what_was_kept(memory, request.review_words())
         )
-        if last_reply.strip():
-            said += f"\n\nThe {stage} stage's last finished reply:\n\n{last_reply.strip()}"
         return TimeBudgetExhausted(said, stage=stage, iterations=iteration)
 
     @staticmethod

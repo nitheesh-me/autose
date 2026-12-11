@@ -1739,9 +1739,10 @@ def test_a_stage_within_the_budget_runs_as_before(tmp_path):
     assert not events.of_type("agent_cancelled")
 
 
-def test_a_stage_the_budget_stopped_gives_its_last_finished_reply(tmp_path):
-    """#4, Discussion #179 (3B): the stage's last finished reply is kept and shown; the reply cut
-    off mid-stream is not."""
+def test_a_stage_the_budget_stopped_keeps_nothing_of_that_stage(tmp_path):
+    """#4, Discussion #179 (3, as decided): like a person's stop in a staged run, the budget's
+    stop keeps nothing of the stopped stage, neither its last finished reply nor the reply cut
+    off mid-stream; the message names the finished stages' artifacts and the changed files."""
     from logic.inference.types import ToolCall
 
     first = CompletionResult(content="Looking at a.py first.", finish_reason="tool_calls",
@@ -1753,10 +1754,15 @@ def test_a_stage_the_budget_stopped_gives_its_last_finished_reply(tmp_path):
         10.0,
     )
     assert outcome.stop_reason == "time_budget_exhausted"
-    assert outcome.answer.endswith("The execute stage's last finished reply:\n\nLooking at a.py first.")
+    assert "Looking at a.py first." not in outcome.answer
     assert "Cut off" not in outcome.answer
+    assert outcome.answer == (
+        "The time budget (10 seconds) ran out during the execute stage. The task is not complete. "
+        "Kept so far: plan. 1 file(s) were already changed: a.py. "
+        "Review them with /diff; /undo puts back what it can."
+    )
     (stopped,) = events.of_type("agent_cancelled")
-    assert stopped.data["kept"] is True
+    assert stopped.data["kept"] is False
 
 
 def test_a_call_that_ends_incomplete_past_the_budget_is_not_retried(tmp_path):

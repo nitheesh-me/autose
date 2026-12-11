@@ -1151,10 +1151,7 @@ class BaseAgent:
             # Whether there is a reply to keep: a round the stop cut short is
             # not, so a one-round reply stopped mid-stream keeps none (#150);
             # nor does a stage, whose runner drops a stopped stage's text.
-            # A stage the time budget stopped keeps its last finished reply
-            # (Discussion #179, 3B).
-            kept=(self.keeps_a_stopped_reply or cause == "time_budget")
-            and bool(memory.last_content.strip()),
+            kept=self.keeps_a_stopped_reply and bool(memory.last_content.strip()),
         )
         return AgentResult(
             content=memory.last_content,
