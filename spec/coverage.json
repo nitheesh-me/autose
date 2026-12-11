@@ -4,8 +4,8 @@
     "in_scope": 567,
     "by_status": {
       "out-of-scope": 110,
-      "proved": 500,
-      "refuted": 44,
+      "proved": 501,
+      "refuted": 43,
       "unmodelled": 23
     },
     "settled_pct": 95.9,
