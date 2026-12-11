@@ -750,3 +750,22 @@ def test_nothing_is_written_after_the_last_line():
     write({"type": "event", "event": "process_ended"})
 
     assert [json.loads(line)["type"] for line in stream.getvalue().splitlines()] == ["result"]
+
+
+def test_a_reply_stopped_for_repeating_itself_ends_with_words_for_the_person():
+    """#123: the `error` line after the fourth stopped reply says why for the person, not the
+    advice the model is given; a malformed call with no such words keeps the runtime's text."""
+    from logic.errors import MalformedToolCallError
+    from tui.headless import _failure
+
+    stopped = MalformedToolCallError(
+        "the reply was stopped because it kept repeating itself (x1 = check(1)). Keep "
+        "commands short: generate many cases with a loop instead of writing each one out",
+        reason="it kept repeating itself",
+    )
+    assert _failure(stopped) == ({
+        "type": "error", "error": "The model's reply was stopped: it kept repeating itself.",
+        "kind": "MalformedToolCallError",
+    }, None)
+    parse = MalformedToolCallError("XML syntax error on line 3")
+    assert _failure(parse)[0]["error"] == "XML syntax error on line 3"
