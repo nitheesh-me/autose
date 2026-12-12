@@ -3,7 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-08-31
 - **Decision owners:** AutoSE maintainers
-- **Scope:** `src/gui/`, `python -m gui`. **Implements DR-013's differentiator; exercises DR-002; inherits DR-012, DR-024, DR-026.**
+- **Scope:** `src/gui/`, `python -m gui`. **Implements DR-013's differentiator; exercises DR-002; inherits DR-012, DR-024, DR-026.** Amended for GHSA-h38m-xqhp-7jx9: `_origin_allowed` compares the whole origin with the request's `Host` (`_port` in `src/gui/server.py`).
 
 ## Context
 
@@ -67,6 +67,17 @@ Concretely:
   (which is what stops DNS rebinding); a cross-origin `Origin` is refused. The
   dashboard drives an agent that writes files and runs approved commands —
   "it's only localhost" is not a security model for that.
+
+  **Amended (2026-12-12, GHSA-h38m-xqhp-7jx9):** "Cross-origin" means the whole
+  origin. `_origin_allowed` compared only the host name, so a page another
+  program serves on this machine (`http://localhost:3000`) passed it against a
+  dashboard on port 8765. Now an `Origin`, when sent, must be http or https, name
+  a host we serve, and be the very host and port the request was sent to (the
+  `Host` header, with the scheme's default port when none is written). Comparing
+  with `Host` rather than the bound port keeps a forwarded port
+  (`ssh -L 9000:localhost:8765`) working. A server bound to every interface
+  still takes any origin, as it takes any `Host`: the token is the control that
+  remains there.
 - **The page fetches nothing.** No CDN script, no Google Fonts, no markdown
   library: the type stack is the system one, and the small markdown renderer
   and diff view are in `gui/static/app.js`. A test asserts no absolute URL

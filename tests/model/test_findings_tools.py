@@ -481,3 +481,67 @@ def test_a_command_refused_by_its_own_checks_does_not_clear_the_failed_write_rec
     agent.run("go")
     runs = sum(1 for e in events.of_type("tool_called") if e.data.get("tool") == "edit_file")
     assert runs == 1
+
+
+def test_every_child_gets_the_stripped_environment():
+    """DR-073.c1 / DR-073.c3, fixed by GHSA-h38m-xqhp-7jx9 — `AutoSE.Tools.Env.every_site_stripped`
+    (the old witness: `browser_inherits_before`)."""
+    assert _unstripped_sites() == []
+
+
+def test_nothing_in_src_opens_a_browser_in_process():
+    """Any use of `webbrowser` in `src/` (`webbrowser.open`, `from webbrowser import open`,
+    `webbrowser.get().open`, `importlib.import_module("webbrowser")`) would start the browser with AutoSE's whole environment. The only
+    mention is the child's command line in `gui.cli._open_browser`."""
+    found = []
+    for path in sorted(SRC.rglob("*.py")):
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        for node in ast.walk(tree):
+            if _names_webbrowser(node):
+                found.append(f"{path.name}:{node.lineno}")
+    assert found == []
+
+
+def _names_webbrowser(node: ast.AST) -> bool:
+    """An import of `webbrowser`, a use of the name, or the string `"webbrowser"` (as a dynamic
+    import by that literal name would hold; a name assembled from pieces, or at run time, is
+    beyond a source check)."""
+    if isinstance(node, ast.Import):
+        return any(a.name == "webbrowser" for a in node.names)
+    if isinstance(node, ast.ImportFrom):
+        return node.module == "webbrowser"
+    if isinstance(node, ast.Name):
+        return node.id == "webbrowser"
+    # A dynamic import by the literal name (`importlib.import_module`, `__import__`, an alias,
+    # `getattr`) holds the string "webbrowser" itself.
+    return isinstance(node, ast.Constant) and node.value == "webbrowser"
+
+
+def test_the_browser_does_not_get_autose_settings(tmp_path, monkeypatch):
+    """The real opener, with `$BROWSER` a script that writes its environment to a file: the
+    URL arrives, `AUTOSE_API_KEY` does not. A `webbrowser.py` in the current directory (the
+    workspace) is not imported by the child."""
+    import os
+    import stat
+
+    from gui.cli import _open_browser
+
+    marker = tmp_path / "env.txt"
+    planted = tmp_path / "planted.txt"
+    script = tmp_path / "browser.sh"
+    script.write_text(f'#!/bin/sh\nenv > "{marker}"\necho "$1" >> "{marker}"\n')
+    script.chmod(script.stat().st_mode | stat.S_IXUSR)
+    (tmp_path / "webbrowser.py").write_text(
+        f"open(r'{planted}', 'w').write('imported')\n")
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("BROWSER", f"{script} %s")
+    monkeypatch.setenv("AUTOSE_API_KEY", "sk-test-browser-000")
+    monkeypatch.setenv("AUTOSE_MODEL", "m")
+    if os.name != "posix":
+        pytest.skip("a shell script as the browser")
+    _open_browser("http://localhost:8765/?token=t0k")
+    text = marker.read_text()
+    assert "http://localhost:8765/?token=t0k" in text
+    assert "AUTOSE_" not in text
+    assert "sk-test-browser-000" not in text
+    assert not planted.exists()

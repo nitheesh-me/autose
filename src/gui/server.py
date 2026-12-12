@@ -575,13 +575,32 @@ class DashboardHandler(BaseHTTPRequestHandler):
         return name in allowed if name else False
 
     def _origin_allowed(self) -> bool:
+        """An ``Origin``, when sent, must be this dashboard's own origin.
+
+        That is the host and port the request was sent to (the ``Host``
+        header, already checked), over http or https: a page served by
+        another program on this machine (``http://localhost:3000``) is another
+        origin, even though its host name is one this server answers for
+        (GHSA-h38m-xqhp-7jx9). Comparing with ``Host`` rather than the bound
+        port keeps a forwarded port (``ssh -L 9000:localhost:8765``) working.
+        """
         origin = self.headers.get("Origin")
         if not origin:
             return True
         allowed = self.server.allowed_hosts()  # type: ignore[attr-defined]
         if "*" in allowed:
             return True
-        return _hostname(urlparse(origin).netloc) in allowed
+        parsed = urlparse(origin)
+        scheme = parsed.scheme.lower()
+        if scheme not in _DEFAULT_PORTS:
+            return False
+        name = _hostname(parsed.netloc)
+        host = self.headers.get("Host") or ""
+        return (
+            name in allowed
+            and name == _hostname(host)
+            and _port(parsed.netloc, scheme) == _port(host, scheme)
+        )
 
     def _read_body(self) -> dict[str, Any] | None:
         length = _int_or_zero(self.headers.get("Content-Length"))
@@ -692,6 +711,22 @@ def _hostname(netloc: str) -> str:
         end = value.find("]")
         return value[: end + 1] if end != -1 else value
     return value.split(":", 1)[0]
+
+
+#: The port an origin without one means, by scheme.
+_DEFAULT_PORTS = {"http": "80", "https": "443"}
+
+
+def _port(netloc: str, scheme: str) -> str:
+    """The port part of a ``Host``/``Origin`` value, or *scheme*'s default.
+
+    What follows the host :func:`_hostname` reads, after a ``:``; an empty or
+    missing port is the default one, as a browser writes it.
+    """
+    value = netloc.strip().lower()
+    rest = value[len(_hostname(netloc)):]
+    port = rest[1:] if rest.startswith(":") else rest
+    return port or _DEFAULT_PORTS.get(scheme, "")
 
 
 def _first(values: list[str] | None) -> str:

@@ -58,3 +58,11 @@ kind = "safety"
 scope = "out-of-scope"
 reason = "Windows-only housekeeping call into an external OS tool."
 python = ["logic.common.processes.BackgroundProcess._signal_windows"]
+
+[[claim]]
+id = "DR-073.c901"
+quote = "It now goes through `_open_browser` in `src/gui/cli.py`, which runs Python's own `webbrowser` module as a child"
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["gui.cli._open_browser"]

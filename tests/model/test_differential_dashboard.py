@@ -243,11 +243,14 @@ def test_hostname(model, netloc):
 
 
 @mirrors("gui.server.DashboardHandler._authorized")
+@mirrors("gui.server.DashboardHandler._origin_allowed")
+@mirrors("gui.server._port")
 @SETTINGS
 @given(bound=st.sampled_from(["127.0.0.1", "localhost", "0.0.0.0", "192.168.1.5", "::"]),
        host=NETLOCS, origin=st.one_of(st.none(), NETLOCS),
+       scheme=st.sampled_from(["http", "https", "HTTP", "ftp", "null"]),
        presented=st.sampled_from(["t0k", "", "t0", "T0K"]))
-def test_authorize(model, bound, host, origin, presented):
+def test_authorize(model, bound, host, origin, scheme, presented):
     from urllib.parse import urlparse
 
     from gui.server import Dashboard, DashboardHandler, _serves_every_interface
@@ -260,12 +263,14 @@ def test_authorize(model, bound, host, origin, presented):
     server.host = bound
     handler = DashboardHandler.__new__(DashboardHandler)
     handler.server = server
-    header = {"Origin": f"http://{origin}"} if origin is not None else {}
+    sent_origin = None if origin is None else ("null" if scheme == "null" else f"{scheme}://{origin}")
+    header = {"Origin": sent_origin} if sent_origin is not None else {}
     handler.headers = {"Host": host, **header}
     sent: list[int] = []
     handler._send_json = lambda payload, status=200: sent.append(int(status))
     try:
-        netloc = urlparse(f"http://{origin}").netloc if origin is not None else None
+        parsed = urlparse(sent_origin) if sent_origin is not None else None
+        netloc = parsed.netloc if parsed is not None else None
         ok = handler._authorized({"token": [presented]} if presented else {})
     except ValueError:
         # `urlparse` raises on an unbalanced `[` in Origin: the request dies unanswered, which
@@ -273,7 +278,8 @@ def test_authorize(model, bound, host, origin, presented):
         assume(False)
     python = "ok" if ok else {421: "misdirected", 403: "forbidden", 401: "unauthorized"}[sent[0]]
     lean = model("dashboard_authorize", bound=bound, every=_serves_every_interface(bound),
-                 token="t0k", port="8765", host=host, origin=netloc, presented=presented)
+                 token="t0k", port="8765", host=host, origin=netloc,
+                 origin_scheme=parsed.scheme if parsed is not None else None, presented=presented)
     assert lean == f"AutoSE.Dashboard.Server.Decision.{python}"
 
 

@@ -13,13 +13,14 @@ import argparse
 import getpass
 import os
 import secrets
+import subprocess
 import sys
 import threading
-import webbrowser
 from dataclasses import replace
 from pathlib import Path
 
 from logic import __version__
+from logic.common.environment import child_environment
 from logic.common.processes import exit_cleanly_on_termination
 from logic.config import AutoSEConfig, load_config
 from logic.errors import ConfigurationError
@@ -236,7 +237,7 @@ def serve(
         print(f"  note       no model yet — {opening['problem']}")
     if open_browser:
         threading.Thread(
-            target=webbrowser.open, args=(dashboard.url,), daemon=True
+            target=_open_browser, args=(dashboard.url,), daemon=True
         ).start()
 
     # Schedules and watchers tick from here on, for as long as it serves.
@@ -260,3 +261,30 @@ def _invoking_user() -> str:
         return f"{getpass.getuser()} (dashboard --yes)"
     except Exception:  # noqa: BLE001 - no controlling user in some environments
         return f"{os.environ.get('USER', 'unknown')} (dashboard --yes)"
+
+
+#: What the child runs: `webbrowser.open` on its one argument, as `serve` did
+#: in-process (not `-m webbrowser`, whose `main()` also rings the terminal bell).
+_OPEN_URL = "import sys, webbrowser; webbrowser.open(sys.argv[1])"
+
+
+def _open_browser(url: str) -> None:
+    """Open *url* in the user's browser, with AutoSE's settings stripped (DR-073).
+
+    ``webbrowser.open`` starts the browser (or ``$BROWSER``) with this
+    process's whole environment, ``AUTOSE_API_KEY`` included
+    (GHSA-h38m-xqhp-7jx9). Python's own ``webbrowser`` module, run as a child
+    with ``env=child_environment()`` and the same standard streams, picks the
+    same browser by the same rules without it. ``-I`` keeps that child from
+    importing a ``webbrowser.py`` from the directory AutoSE was started in, or
+    anything named by ``PYTHON*`` variables. Failing to open one is not an
+    error: the URL is printed.
+    """
+    try:
+        subprocess.run(  # noqa: S603 - this Python, fixed argv, the URL AutoSE built
+            [sys.executable, "-I", "-c", _OPEN_URL, url],
+            env=child_environment(),
+            check=False,
+        )
+    except (OSError, ValueError):
+        pass

@@ -3,7 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-11-15
 - **Decision owners:** AutoSE maintainers
-- **Scope:** a new `src/logic/common/environment.py` (`child_environment`), and its use at every place AutoSE starts a child that does work: `run_command` in `src/logic/common/tools/shell.py`, `_unbuffered_environment` and so both `BackgroundProcess.launch` call sites in `src/logic/common/processes.py`, `run_watch_command` in `src/logic/automation.py`, and `run_git` in `src/logic/common/repository.py`. The test suite's isolation is part of the decision: the autouse fixture in `tests/conftest.py`. Fixes `docs/PROBLEMS.md` P7. DR-064's `PYTHONUNBUFFERED=1` is unchanged.
+- **Scope:** (amended for GHSA-h38m-xqhp-7jx9: also `_open_browser` in `src/gui/cli.py`) a new `src/logic/common/environment.py` (`child_environment`), and its use at every place AutoSE starts a child that does work: `run_command` in `src/logic/common/tools/shell.py`, `_unbuffered_environment` and so both `BackgroundProcess.launch` call sites in `src/logic/common/processes.py`, `run_watch_command` in `src/logic/automation.py`, and `run_git` in `src/logic/common/repository.py`. The test suite's isolation is part of the decision: the autouse fixture in `tests/conftest.py`. Fixes `docs/PROBLEMS.md` P7. DR-064's `PYTHONUNBUFFERED=1` is unchanged.
 
 ## Context
 
@@ -54,6 +54,8 @@ def child_environment(*, unbuffered: bool = False) -> dict[str, str]:
 | `BackgroundProcess.launch` → `subprocess.Popen` (`processes.py`), which serves `ProcessManager.start`, `run_command`'s `&` form and the Terminals panel | servers, watchers, anything that keeps running |
 | `run_watch_command` (`automation.py`) | a probe command the user wrote into a watcher |
 | `run_git` (`repository.py`) | git, and any hook git runs |
+
+**Amended (2026-12-12, GHSA-h38m-xqhp-7jx9):** A fifth site was missed: the dashboard opened the browser with `webbrowser.open`, which starts the browser (or the `$BROWSER` command) with the whole environment, `AUTOSE_API_KEY` included. It now goes through `_open_browser` in `src/gui/cli.py`, which runs Python's own `webbrowser` module as a child, `[sys.executable, "-I", "-c", "import sys, webbrowser; webbrowser.open(sys.argv[1])", url]` with `env=child_environment()` and the same standard streams: the same browser, chosen by the same rules, without AutoSE's settings. `-I` keeps that child from importing a `webbrowser.py` from the directory AutoSE was started in. The sentence above counts four sites; with the browser there are five, and the table is otherwise as it was.
 
 `_unbuffered_environment()` keeps its name and becomes `child_environment(unbuffered=True)`, so both `launch` call sites inherit the fix and DR-064's promise (a Python server's first line arrives when it is printed) still holds — a stripped `AUTOSE_MODEL` does not imply a buffered stdout.
 
