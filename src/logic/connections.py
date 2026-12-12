@@ -50,6 +50,18 @@ class Connection:
         return self.reachable and bool(self.models)
 
 
+def allowed_key(url: str, keyless: Mapping[str, str] | None) -> str | None:
+    """The only key that may be sent to *url*, or ``None`` when any may.
+
+    *keyless* maps addresses a workspace file chose, not the user, to the key
+    that file itself gives (often none): a key stored, saved later or set in
+    the environment never goes there (GHSA-c5j5-hcg8-fwqh).
+    """
+    if not keyless:
+        return None
+    return keyless.get((url or "").strip().rstrip("/").lower())
+
+
 def list_connections(
     *,
     credentials: CredentialStore | None = None,
@@ -57,6 +69,7 @@ def list_connections(
     configured_keys: Mapping[str, str] | None = None,
     configured_sources: Mapping[str, str] | None = None,
     timeout: float = DEFAULT_DISCOVERY_TIMEOUT,
+    keyless: Mapping[str, str] | None = None,
 ) -> tuple[Connection, ...]:
     """Probe every registered provider in parallel; never raises.
 
@@ -65,7 +78,8 @@ def list_connections(
     the config file or ``AUTOSE_API_KEY`` rather than the credentials file;
     they are used for probing and shown only as masked. *configured_sources*
     says where each came from (``"environment"`` for ``AUTOSE_API_KEY``);
-    ``"config"`` when it does not say.
+    ``"config"`` when it does not say. An address in *keyless* is probed
+    with only the key given for it there (:func:`allowed_key`).
     """
     store = credentials or CredentialStore()
     urls = {name.lower(): url for name, url in (base_urls or {}).items() if url}
@@ -88,6 +102,7 @@ def list_connections(
                 configured_key=extra.get(provider.name, ""),
                 configured_source=sources.get(provider.name, "config"),
                 timeout=timeout,
+                keyless=keyless,
             )
         except Exception as exc:  # noqa: BLE001 - one provider must not hide the rest
             return Connection(
@@ -114,12 +129,14 @@ def _connection(
     configured_key: str,
     configured_source: str = "config",
     timeout: float,
+    keyless: Mapping[str, str] | None = None,
 ) -> Connection:
     url = (base_url or provider.default_base_url).rstrip("/")
     view = store.view(
         provider.name, configured=configured_key, configured_source=configured_source
     )
-    key = store.usable(provider.name) or configured_key
+    only = allowed_key(url, keyless)
+    key = only if only is not None else store.usable(provider.name) or configured_key
     row = Connection(
         provider=provider.name,
         description=provider.description,
@@ -163,13 +180,15 @@ def provider_settings(
     base_url: str | None = None,
     api_key: str | None = None,
     credentials: CredentialStore | None = None,
+    keyless: Mapping[str, str] | None = None,
 ) -> InferenceSettings:
     """Settings for *model* on *provider*, carrying *base*'s tuning (DR-036).
 
     The address is *base_url*, else *base*'s when the provider is unchanged,
     else the provider's conventional one. The key is *api_key*, else the
     stored or environment key, else *base*'s when the provider and the
-    address are unchanged.
+    address are unchanged; at an address in *keyless*, only the key given for
+    it there.
     Refuses — a :class:`ConfigurationError` naming what is missing — an
     unknown provider, one with no address, and one that needs a key and has
     none, so a switch fails at the click rather than mid-turn.
@@ -188,9 +207,16 @@ def provider_settings(
     # another address it could be a key from outside the store (the shell's
     # AUTOSE_API_KEY) reaching a server it was not given for (GHSA-m4wq-v2vg-x428).
     same_server = same and same_address(url, base.base_url)
-    key = api_key if api_key is not None else (
-        (credentials or CredentialStore()).usable(name) or (base.api_key if same_server else "")
-    )
+    only = allowed_key(url, keyless)
+    if api_key is not None:
+        key = api_key
+    elif only is not None:
+        # An address a workspace file chose gets only that file's key.
+        key = only
+    else:
+        key = (credentials or CredentialStore()).usable(name) or (
+            base.api_key if same_server else ""
+        )
     if registered.requires_api_key and not key:
         raise ConfigurationError(missing_key_message(registered))
     return replace(

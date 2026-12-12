@@ -78,7 +78,7 @@ from logic.config import (
     load_config,
     save_workspace_context_limit,
 )
-from logic.connections import list_connections
+from logic.connections import allowed_key, list_connections
 from logic.credentials import CredentialStore, ProviderKey, validate_api_key
 from logic.diagnostics import diagnose
 from logic.errors import AutoSEError, ConfigurationError, WorkspaceEscapeError
@@ -793,6 +793,17 @@ class SessionBridge:
             except ConfigurationError as exc:
                 raise BridgeError(str(exc)) from exc
         key = typed
+        only = allowed_key(url, self._config.keyless_addresses())
+        if not key and only is not None:
+            # Saved as the user's own, an address a workspace file chose would
+            # get their key from the next start on (GHSA-c5j5-hcg8-fwqh). A key
+            # typed for it here is the person's own choice of address.
+            raise BridgeError(
+                f"{url} comes from this workspace's config file, so it is not saved as "
+                "your server: your key would go there. Type the server's key to connect "
+                "to it anyway, or write the address in your own config file.",
+                status=409,
+            )
         #: The key to keep in the credentials file: one typed, or the one
         #: already stored for this very server. Never a key from outside the
         #: file (AUTOSE_API_KEY, a hand-written `inference.api_key`): those
@@ -1849,11 +1860,16 @@ class SessionBridge:
             self._pick_up_keys()
             configured = self._config.inference
             urls = {configured.provider: configured.base_url}
+            # An address a workspace file or a session record chose is probed
+            # with only the key given for it there (GHSA-c5j5-hcg8-fwqh).
+            keyless = self._config.keyless_addresses()
             # A session using a provider at a non-default address is the
             # address worth listing for it.
             for live in self._open.values():
                 inference = live.session.inference
                 urls.setdefault(inference.provider, inference.base_url)
+                for address, key in live.session.keyless_addresses.items():
+                    keyless.setdefault(address, key)
             keys = {configured.provider: configured.api_key}
             # AUTOSE_API_KEY is labelled as such only on the provider it was
             # applied to when the configuration was loaded (#158).
@@ -1873,6 +1889,7 @@ class SessionBridge:
             configured_keys=keys,
             configured_sources=sources,
             timeout=configured.discovery_timeout,
+            keyless=keyless,
         )
         return {
             "providers": [connection_payload(one) for one in connections],
@@ -1948,6 +1965,15 @@ class SessionBridge:
             )
             chosen = setup.inference
             assert chosen is not None
+            if allowed_key(chosen.base_url, config.keyless_addresses()) is not None:
+                # Saved as the user's own, the workspace file's address would
+                # get their key from the next start on (GHSA-c5j5-hcg8-fwqh).
+                raise BridgeError(
+                    f"{chosen.base_url} comes from this workspace's config file, so it "
+                    "is not saved as your default: your key would go there. To use it "
+                    "with your key, write it in your own config file or AUTOSE_BASE_URL.",
+                    status=409,
+                )
             saved = save_default_inference(chosen.provider, chosen.model, chosen.base_url)
         except ConfigurationError as exc:
             raise BridgeError(str(exc)) from exc
@@ -1999,8 +2025,16 @@ class SessionBridge:
             raise BridgeError(str(exc)) from exc
 
     def _adopt_key(self, provider: str, key: str) -> None:
-        """New sessions on *provider* use *key* from now on. Caller holds the lock."""
-        if self._config.inference.provider == provider:
+        """New sessions on *provider* use *key* from now on. Caller holds the lock.
+
+        Not at an address a workspace file chose: that keeps only the key the
+        file gives (GHSA-c5j5-hcg8-fwqh).
+        """
+        keyless = self._config.keyless_addresses()
+        if (
+            self._config.inference.provider == provider
+            and allowed_key(self._config.inference.base_url, keyless) is None
+        ):
             self._config = self._config.with_inference(
                 replace(self._config.inference, api_key=key)
             )
@@ -2009,6 +2043,7 @@ class SessionBridge:
             setup is not None
             and setup.inference is not None
             and setup.inference.provider == provider
+            and allowed_key(setup.inference.base_url, keyless) is None
         ):
             self._setup = replace(setup, inference=replace(setup.inference, api_key=key))
 
@@ -2041,6 +2076,8 @@ class SessionBridge:
                 default.provider,
                 default.api_key,
                 elsewhere=key_from_elsewhere(self._config, default.provider, default.base_url),
+                pinned=allowed_key(default.base_url, self._config.keyless_addresses())
+                is not None,
             )
         else:
             try:

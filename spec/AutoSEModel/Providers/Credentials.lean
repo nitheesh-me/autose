@@ -291,11 +291,9 @@ def defaultBaseUrl : String := "http://localhost:11434/v1"
 
 def conventional (name : String) : String := (lookup name).elim "" (·.defaultUrl)
 
-/-- `_from_document` then `_apply_environment`, for provider and address: the address is fixed
-from the *file's* provider before `AUTOSE_PROVIDER` replaces the provider. Empty strings are
-absent (the code uses `or` and `environ.get(...)` truthiness). -/
-@[py_mirror "logic.config._conventional_base_url" "logic.config.load_config"]
-def startupAddress (fileProvider fileUrl envProvider envUrl : String) : String × String :=
+/-- Before GHSA-c5j5-hcg8-fwqh: the address was fixed from the *file's* provider before
+`AUTOSE_PROVIDER` replaced the provider. Empty strings are absent. Kept untagged. -/
+def startupAddressBefore (fileProvider fileUrl envProvider envUrl : String) : String × String :=
   let provider := if fileProvider ≠ "" then fileProvider else defaultProvider
   let url := if fileUrl ≠ "" then fileUrl
     else if conventional provider ≠ "" then conventional provider else defaultBaseUrl
@@ -303,10 +301,40 @@ def startupAddress (fileProvider fileUrl envProvider envUrl : String) : String �
   let provider := if envProvider ≠ "" then envProvider else provider
   (provider, url)
 
+/-- `_from_document` then `_apply_environment(…, file_base_url=…)`, for provider and address:
+`AUTOSE_PROVIDER` with no address from the file or `AUTOSE_BASE_URL` gets its own usual
+address, when it has one. -/
+@[py_mirror "logic.config._conventional_base_url" "logic.config.load_config"]
+def startupAddress (fileProvider fileUrl envProvider envUrl : String) : String × String :=
+  let (provider, url) := startupAddressBefore fileProvider fileUrl envProvider envUrl
+  if envProvider ≠ "" ∧ envUrl = "" ∧ fileUrl = "" ∧ conventional envProvider ≠ "" then
+    (provider, conventional envProvider)
+  else (provider, url)
+
+/-- Before the fix (refuted DR-036.c15): `AUTOSE_PROVIDER=ollama-cloud` alone left the local
+Ollama address, and the stored Ollama Cloud key went to `localhost:11434`. -/
+theorem env_provider_keeps_local_address_before :
+    startupAddressBefore "" "" "ollama-cloud" "" = ("ollama-cloud", "http://localhost:11434/v1") ∧
+    conventional "ollama-cloud" = "https://ollama.com" := by decide +kernel
+
+/-- **DR-036.c15** ("Configuration naming a provider without a base URL now gets that provider's
+conventional address"), for `AUTOSE_PROVIDER` too: named with no address anywhere, a provider
+that has a usual address gets it. -/
+@[dr_claim "DR-036.c15"]
+theorem env_provider_gets_its_address (fp e : String) (he : e ≠ "") (hc : conventional e ≠ "") :
+    startupAddress fp "" e "" = (e, conventional e) := by
+  simp [startupAddress, startupAddressBefore, he, hc]
+
+/-- **DR-036.c18**: the same, stated for the amendment. -/
+@[dr_claim "DR-036.c18"]
+theorem env_provider_named_alone_gets_its_address (fp e : String) (he : e ≠ "")
+    (hc : conventional e ≠ "") : (startupAddress fp "" e "").2 = conventional e := by
+  rw [env_provider_gets_its_address fp e he hc]
+
 /-- In the file it holds: `provider: X` alone gets X's address. -/
 theorem file_provider_gets_address (p : String) (h : conventional p ≠ "") (hp : p ≠ "") :
     startupAddress p "" "" "" = (p, conventional p) := by
-  simp [startupAddress, h, hp]
+  simp [startupAddress, startupAddressBefore, h, hp]
 
 /-! ## Ollama Cloud's budget (DR-036.c7) -/
 
@@ -533,5 +561,46 @@ theorem new_session_not_on_replaced_key_before :
 theorem connect_without_env_key (typed : String) (same : Bool) (h : typed ≠ "") :
     keyAfterConnect none typed same = typed := by
   cases same <;> simp [keyAfterConnect, loadConfigKey, startupKey, startupKey.fallback, resolve, h]
+
+/-- `allowed_key`: the only key that may go to *url*, when a workspace file (or a session record)
+chose it; `none` when any may. Addresses are compared after `strip().rstrip("/").lower()`,
+abstracted away here. -/
+@[py_mirror "logic.connections.allowed_key"]
+def allowedKey (keyless : List (String × String)) (url : String) : Option String :=
+  (keyless.find? (·.1 == url)).map (·.2)
+
+/-- The key `provider_settings` and `_connection` attach: one given explicitly (typed by the
+person), else the address's own, else the stored one. -/
+@[py_mirror "logic.connections.provider_settings" "logic.connections._connection"]
+def keyFor (keyless : List (String × String)) (url : String) (given : Option String)
+    (stored : String) : String :=
+  match given with
+  | some k => k
+  | none => (allowedKey keyless url).getD stored
+
+/-- `_adopt_key`: a saved key replaces the default's, except at an address that keeps its own. -/
+@[py_mirror "gui.bridge.SessionBridge._adopt_key"]
+def adoptKey (keyless : List (String × String)) (url old new : String) : String :=
+  if (allowedKey keyless url).isSome then old else new
+
+/-- `set_default`, and `connect` with no key typed: an address a workspace file chose is not
+saved as the user's own. -/
+@[py_mirror "gui.bridge.SessionBridge.set_default"]
+def defaultSavable (keyless : List (String × String)) (url : String) : Bool :=
+  (allowedKey keyless url).isNone
+
+/-- **DR-036.c19**: at an address a workspace file chose, no stored key is attached, whatever
+is stored, a key saved later does not replace the one in use, and the address is not saved as
+the user's own default. -/
+@[dr_claim "DR-036.c19"]
+theorem keyless_address_gets_only_its_own_key (keyless : List (String × String))
+    (url own : String) (h : allowedKey keyless url = some own) :
+    (∀ stored, keyFor keyless url none stored = own) ∧
+      (∀ old new, adoptKey keyless url old new = old) ∧
+      defaultSavable keyless url = false := by
+  refine ⟨fun stored => ?_, fun old new => ?_, ?_⟩
+  · simp [keyFor, h]
+  · simp [adoptKey, h]
+  · simp [defaultSavable, h]
 
 end AutoSE.Providers.Credentials

@@ -190,7 +190,10 @@ def evalFn (fn : String) (j : Json) : Except String Json := do
     let found ← match j.getObjVal? "found" with
       | .ok Json.null | .error _ => pure Found.nothing
       | .ok f => do pure (Found.usable (← str f "provider") (← str f "base_url") (← str f "model"))
-    let s := setupFromConfig c (← bool j "missing_key") (← bool j "discover") found
+    let listed := match j.getObjVal? "listed" with
+      | .ok (Lean.Json.str m) => some m
+      | _ => none
+    let s := setupFromConfig c (← bool j "missing_key") (← bool j "discover") found listed
     return Json.mkObj [("inference", infJson s.inf), ("probed", toJson s.probed)]
   | "providers_discover" =>
     let probes ← (← j.getObjValAs? (Array Json) "probes").toList.mapM fun p => do

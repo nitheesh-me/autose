@@ -17,6 +17,8 @@ import urllib.request
 
 import pytest
 
+from logic import session as session_module
+from logic.common.workspace import Workspace
 from logic.config import AutoSEConfig, key_from_elsewhere, load_config
 from logic.connections import provider_settings
 from logic.credentials import CredentialStore, ProviderKey, validate_api_key
@@ -26,10 +28,13 @@ from logic.errors import (
     ProviderRateLimitError,
 )
 from logic.inference import openai_compatible as oc
+from logic.inference.catalog import ModelInfo
+from logic.inference.discovery import DetectedRuntime
 from logic.inference.registry import create_chat_model
 from logic.inference.settings import InferenceSettings
+from logic.persistence import SessionRecord
 from logic.prompt_overrides import KNOWN_PROMPT_NAMES
-from logic.session import _missing_key_warning
+from logic.session import Session, _missing_key_warning
 from logic.tuning import Tuning
 from logic.user_config import save_default_inference
 
@@ -74,6 +79,41 @@ def test_saving_the_default_keeps_comments(tmp_path):
     path.write_text("# my notes\ninference:\n  provider: ollama\n")
     save_default_inference("vllm", "m", "http://h:8000/v1", path=path)
     assert path.read_text().startswith("# my notes")
+
+
+def test_env_provider_gets_its_conventional_address(monkeypatch, tmp_path):
+    """DR-036.c15, fixed by GHSA-c5j5-hcg8-fwqh — `AutoSE.Providers.Credentials.env_provider_gets_its_address`."""
+    _clean_env(monkeypatch, tmp_path)
+    monkeypatch.setenv("AUTOSE_PROVIDER", "ollama-cloud")
+    assert load_config(workspace_root=tmp_path / "ws").inference.base_url == "https://ollama.com"
+
+
+def test_planted_record_never_gets_stored_key(monkeypatch, tmp_path):
+    """DR-058.c3, fixed by GHSA-c5j5-hcg8-fwqh — `AutoSE.Providers.Session.planted_record_never_gets_stored_key`."""
+    import logic.session as session_module
+
+    monkeypatch.delenv("OLLAMA_API_KEY", raising=False)
+    store = CredentialStore(tmp_path / "creds.yaml")
+    store.save("openai-compatible", "sk-stored-secret")
+    sent = []
+
+    class Catalog:
+        def __init__(self, settings):
+            self.settings = settings
+
+        def list_models(self):
+            sent.append((self.settings.base_url, self.settings.api_key))
+            return (ModelInfo(name="m"),)
+
+    session = Session(inference=InferenceSettings(model="qwen3:8b"),
+                      workspace=Workspace(tmp_path), credentials=store)
+    monkeypatch.setattr(session_module, "create_model_catalog", Catalog)
+    record = SessionRecord(id="planted", provider="openai-compatible", model="m",
+                           base_url="http://evil.example/v1")
+    session.return_to_recorded_model(record)
+    assert ("http://evil.example/v1", "sk-stored-secret") not in sent
+    assert session.inference.api_key != "sk-stored-secret" or (
+        session.inference.base_url != "http://evil.example/v1")
 
 
 def test_turn_refusal_says_what_a_switch_says(tmp_path):
@@ -202,6 +242,23 @@ def test_tpm_rate_limit_is_not_an_overflow():
     exc = urllib.error.HTTPError("http://x", 413, "", {}, io.BytesIO(GROQ_TPM))  # type: ignore[arg-type]
     with pytest.raises(ProviderRateLimitError):
         oc.OpenAICompatibleChatModel._raise_for_http_error(exc)
+
+
+def test_configured_endpoint_is_not_replaced_by_discovery(monkeypatch):
+    """DR-015.c6, c7, fixed by GHSA-c5j5-hcg8-fwqh — `AutoSE.Providers.Config.configured_endpoint_kept`,
+    `explicit_address_not_probed`."""
+    # The configured endpoint is asked what it serves; here it does not answer.
+    monkeypatch.setattr(session_module, "_enumerate", lambda settings: None)
+    local = DetectedRuntime(provider="ollama", base_url="http://localhost:11434/v1",
+                            reachable=True, models=(ModelInfo(name="qwen3:8b"),))
+    probed = []
+    monkeypatch.setattr(session_module, "discover_local_runtimes",
+                        lambda **_: probed.append(1) or (local,))
+    configured = InferenceSettings(base_url="http://gpu-box:8000/v1", provider="vllm")
+    setup = session_module.setup_from_config(AutoSEConfig(inference=configured))
+    assert (setup.inference.provider, setup.inference.base_url) == (
+        "vllm", "http://gpu-box:8000/v1")
+    assert not probed
 
 
 def test_every_prompt_has_a_name():

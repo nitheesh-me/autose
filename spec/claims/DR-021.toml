@@ -66,3 +66,11 @@ kind = "bound"
 scope = "model"
 reason = ""
 python = ["logic.common.tool_output.BoundedToolOutput.__init__", "logic.tuning.ToolOutputTuning"]
+
+[[claim]]
+id = "DR-021.c9"
+quote = "Now when the address in use comes only from a workspace's own `.autose/config.yaml` and is not the provider's usual address, no key of the user's is sent to it: only a key that file itself gives, and otherwise none, with a warning."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.config._withhold_key_from_workspace_address", "logic.config._workspace_inference", "logic.config.load_config"]

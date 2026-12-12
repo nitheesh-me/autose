@@ -3,7 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-10-17
 - **Decision owners:** AutoSE maintainers
-- **Scope:** new `src/logic/credentials.py`, `src/logic/user_config.py`, `src/logic/connections.py` and `src/logic/inference/ollama_cloud.py`; `Provider.requires_api_key` and `Provider.api_key_env` in `src/logic/inference/registry.py`; key and base-URL resolution in `src/logic/config.py`; `Session.select_model(…, provider=, base_url=)`, `Session.use_provider` and `setup_for_provider` in `src/logic/session.py`; the dashboard's `GET/POST /api/providers` and the extended `POST /api/model`. **Refines DR-006, DR-015 and DR-035; inherits DR-029's local-trust rules.** Supersedes none. Amended for GHSA-m4wq-v2vg-x428: `load_config(environment_key_for=)` and `SessionBridge.reload` apply `AUTOSE_API_KEY` only to the provider and address configured at start-up.
+- **Scope:** new `src/logic/credentials.py`, `src/logic/user_config.py`, `src/logic/connections.py` and `src/logic/inference/ollama_cloud.py`; `Provider.requires_api_key` and `Provider.api_key_env` in `src/logic/inference/registry.py`; key and base-URL resolution in `src/logic/config.py`; `Session.select_model(…, provider=, base_url=)`, `Session.use_provider` and `setup_for_provider` in `src/logic/session.py`; the dashboard's `GET/POST /api/providers` and the extended `POST /api/model`. **Refines DR-006, DR-015 and DR-035; inherits DR-029's local-trust rules.** Supersedes none. Amended for GHSA-m4wq-v2vg-x428: `load_config(environment_key_for=)` and `SessionBridge.reload` apply `AUTOSE_API_KEY` only to the provider and address configured at start-up. Amended for `AUTOSE_PROVIDER` without an address (GHSA-c5j5-hcg8-fwqh). Amended again for the dashboard's own paths (GHSA-c5j5-hcg8-fwqh, review): `allowed_key` in `src/logic/connections.py`, `Session.use_provider`, and `providers`, `_adopt_key`, `_pick_up_keys`, `set_default` and the connect form in `src/gui/bridge.py`.
 
 ## Context
 
@@ -136,6 +136,18 @@ rather than inheriting the local Ollama default.
   session, and `models` lists its current provider's models.
 
 **Amended (2026-12-12, #60):** Since DR-059 the default is saved by editing the keys in place, which keeps comments. The sentence above now says so; before, it said the `safe_load`/`safe_dump` round trip lost them (Discussion #140).
+
+**Amended (2026-12-12, GHSA-c5j5-hcg8-fwqh):** the conventional address was decided from the configuration file's provider before `AUTOSE_PROVIDER` replaced it, so `AUTOSE_PROVIDER=ollama-cloud` alone kept the local Ollama address and the stored Ollama Cloud key went to `localhost:11434`. Now `AUTOSE_PROVIDER` naming a provider, with no address from the file or `AUTOSE_BASE_URL`, gets that provider's conventional address too.
+
+**Amended (2026-12-12, GHSA-c5j5-hcg8-fwqh, review):** withholding the key when the
+configuration was loaded was not enough, since the dashboard attaches a key in other places. An
+address a workspace file chose is decided by the address, not by whether a key was there at
+start-up, and gets only that file's own key, or none, from every path that attaches one: the
+provider list's probe, a switch of provider or model, the connect form, the default's key, and a
+key saved or changed later. An address followed from a session record that is not its provider's
+usual one gets no key, now or later. "Make default" refuses (409) to save an address a workspace file chose as
+the user's own, and so does the connect form unless the person types a key for it: their key
+would go there from the next start on.
 
 ## Consequences
 

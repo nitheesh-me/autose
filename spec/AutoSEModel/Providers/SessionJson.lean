@@ -97,7 +97,8 @@ def evalFn (fn : String) (j : Json) : Except String Json := do
       (← getStr j "configured_provider"))
   | "providers_recorded_address" =>
     return toJson (AutoSE.Providers.Session.recordedAddress (← getStr j "provider")
-      ⟨← getStr j "text", ← getStr j "scheme", ← getStr j "stripped"⟩)
+      ⟨← getStr j "text", ← getStr j "scheme", ← getStr j "stripped"⟩
+      ((j.getObjValAs? Bool "keyed").toOption.getD false))
   | "providers_return_to_recorded" =>
     let cur ← providersSettingsOf (← j.getObjVal? "current")
     let listing ← match j.getObjVal? "listing" with
