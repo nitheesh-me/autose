@@ -1,0 +1,311 @@
+/-
+The reason row under a discarded reply (DR-039): `_clip_at_word` and the row
+`ActivityIndicator._on_tool_call_malformed` prints (`src/tui/activity.py`).
+
+Text is a list of characters. The width of a string in terminal cells (`rich.cells.cell_len`) is
+an oracle `len`; the theorems need only that it is `0` on the empty string, that a longer string
+is never narrower than its prefix (`Mono`), and that appending "…" adds at most one cell (`Ell`).
+`richCells` below is rich's own scan (rich 15: a zero-width joiner hides the next character, and
+VS16 widens a preceding narrow-to-wide character) over a table of the characters the differential
+test draws; it satisfies all three (`richCells_mono`, `richCells_ell`).
+
+The row's text is the reason or the message with whitespace runs already folded to one space
+(`" ".join(...split())`), so the only space is `' '`.
+-/
+import AutoSEModel.Trace
+
+namespace AutoSE.AgentLoop.Clip
+
+/-! ### Cell widths -/
+
+/-- `get_character_cell_size` on the test alphabet: zero-width joiner, VS16 and the combining
+acute accent take no cell; CJK and emoji take two; everything else one. -/
+def charCells (c : Char) : Nat :=
+  if c = '‍' ∨ c = '️' ∨ c = '́' then 0
+  else if c = '中' ∨ c = '文' ∨ c = '👍' ∨ c = '😀' then 2
+  else 1
+
+/-- `cell_table.narrow_to_wide`, on the test alphabet. -/
+def narrowToWide (c : Char) : Bool := c = '❤' || c = '#'
+
+/-- `rich.cells._cell_len`'s scan: `last` is `last_measured_character`. -/
+def scan : List Char → Option Char → Nat
+  | [], _ => 0
+  | ['‍'], _ => 0
+  | '‍' :: _ :: rest, last => scan rest last
+  | '️' :: rest, last =>
+    (match last with | some c => if narrowToWide c then 1 else 0 | none => 0) + scan rest none
+  | c :: rest, last => if charCells c = 0 then scan rest last else charCells c + scan rest (some c)
+
+/-- `rich.cells.cell_len`, on the test alphabet. -/
+def richCells (s : List Char) : Nat := scan s none
+
+theorem scan_mono : ∀ (p q : List Char) (last : Option Char), scan p last ≤ scan (p ++ q) last
+  | [], _, _ => Nat.zero_le _
+  | ['‍'], q, last => Nat.zero_le _
+  | '‍' :: x :: rest, q, last => by
+    simp only [List.cons_append, scan]; exact scan_mono rest q last
+  | '️' :: rest, q, last => by
+    simp only [List.cons_append, scan]; have := scan_mono rest q none; omega
+  | c :: rest, q, last => by
+    by_cases h1 : c = '‍'
+    · subst h1; cases rest with
+      | nil => simp [scan]
+      | cons x rest' => simp only [List.cons_append, scan]; exact scan_mono rest' q last
+    · by_cases h2 : c = '️'
+      · subst h2; simp only [List.cons_append, scan]; have := scan_mono rest q none; omega
+      · have e : ∀ l, scan (c :: l) last =
+            if charCells c = 0 then scan l last else charCells c + scan l (some c) := by
+          intro l; cases l <;> simp [scan, h1, h2]
+        simp only [List.cons_append, e]
+        split
+        · exact scan_mono rest q last
+        · have := scan_mono rest q (some c); omega
+
+theorem scan_ell : ∀ (p : List Char) (last : Option Char), scan (p ++ ['…']) last ≤ scan p last + 1
+  | [], last => by simp [scan, charCells]
+  | ['‍'], last => by simp [scan]
+  | '‍' :: x :: rest, last => by
+    simp only [List.cons_append, scan]; exact scan_ell rest last
+  | '️' :: rest, last => by
+    simp only [List.cons_append, scan]; have := scan_ell rest none; omega
+  | c :: rest, last => by
+    by_cases h1 : c = '‍'
+    · subst h1; cases rest with
+      | nil => simp [scan]
+      | cons x rest' => simp only [List.cons_append, scan]; exact scan_ell rest' last
+    · by_cases h2 : c = '️'
+      · subst h2; simp only [List.cons_append, scan]; have := scan_ell rest none; omega
+      · have e : ∀ l, scan (c :: l) last =
+            if charCells c = 0 then scan l last else charCells c + scan l (some c) := by
+          intro l; cases l <;> simp [scan, h1, h2]
+        simp only [List.cons_append, e]
+        split
+        · exact scan_ell rest last
+        · have := scan_ell rest (some c); omega
+
+/-- A cell width that never shrinks as a string grows. -/
+def Mono (len : List Char → Nat) : Prop := ∀ p q, len p ≤ len (p ++ q)
+
+/-- A cell width under which "…" adds at most one cell. -/
+def Ell (len : List Char → Nat) : Prop := ∀ p, len (p ++ ['…']) ≤ len p + 1
+
+theorem richCells_mono : Mono richCells := fun p q => scan_mono p q none
+theorem richCells_ell : Ell richCells := fun p => scan_ell p none
+theorem richCells_nil : richCells [] = 0 := rfl
+
+/-! ### `_clip_at_word` -/
+
+/-- The `for char in text` loop: add characters while the cut still fits `room`. -/
+def greedy (len : List Char → Nat) (room : Nat) : List Char → List Char → List Char
+  | acc, [] => acc
+  | acc, c :: cs => if len (acc ++ [c]) > room then acc else greedy len room (acc ++ [c]) cs
+
+/-- What `rstrip(" ,;:")` strips. -/
+def stripped (c : Char) : Bool := c == ' ' || c == ',' || c == ';' || c == ':'
+
+/-- `rstrip(" ,;:")`. -/
+def rstripP (cs : List Char) : List Char := (cs.reverse.dropWhile stripped).reverse
+
+/-- Where the word that position `i` falls in starts: after the last space before `i`
+(`cut.rfind(" ") + 1`, for the cut `text[:i]`). -/
+def wordStart (text : List Char) (i : Nat) : Nat :=
+  i - ((text.take i).reverse.takeWhile (· != ' ')).length
+
+/-- The word position `i` falls in: from `wordStart` to the next space. -/
+def wordAt (text : List Char) (i : Nat) : List Char :=
+  (text.drop (wordStart text i)).takeWhile (· != ' ')
+
+/-- `_clip_at_word(text, width)`. -/
+@[py_mirror "tui.activity._clip_at_word"]
+def clip (len : List Char → Nat) (text : List Char) (width : Nat) : List Char :=
+  if len text ≤ width then text else
+  let room := max 1 (width - 1)
+  let cut := greedy len room [] text
+  let cut :=
+    if (text.drop cut.length).head? != some ' ' then
+      let start := cut.length - (cut.reverse.takeWhile (· != ' ')).length
+      let word := (text.drop start).takeWhile (· != ' ')
+      if start > 0 && len word ≤ width / 2 then cut.take (start - 1) else cut
+    else cut
+  rstripP cut ++ ['…']
+
+/-- The reason row: four spaces, then the reason cut to the row's width less four, the row being
+at most 200 cells, one less than the terminal, and at least 8. -/
+@[py_mirror "tui.activity.ActivityIndicator._on_tool_call_malformed"]
+def reasonRow (len : List Char → Nat) (consoleWidth : Nat) (why : List Char) : List Char :=
+  let width := max 8 (min (consoleWidth - 1) 200)
+  "    ".toList ++ clip len why (width - 4)
+
+/-! ### Proofs -/
+
+theorem greedy_spec (len : List Char → Nat) (room : Nat) :
+    ∀ (rest acc : List Char), len acc ≤ room → ∃ k,
+      greedy len room acc rest = acc ++ rest.take k ∧ len (greedy len room acc rest) ≤ room ∧
+      ∀ c, (rest.drop k).head? = some c → len (greedy len room acc rest ++ [c]) > room := by
+  intro rest
+  induction rest with
+  | nil => intro acc h; exact ⟨0, by simp [greedy], by simpa [greedy] using h, by simp⟩
+  | cons c cs ih =>
+    intro acc h
+    by_cases hc : len (acc ++ [c]) > room
+    · refine ⟨0, by simp [greedy, hc], by simpa [greedy, hc] using h, ?_⟩
+      intro c' hc'; simp at hc'; subst hc'; simpa [greedy, hc] using hc
+    · obtain ⟨k, e, hl, hm⟩ := ih (acc ++ [c]) (by omega)
+      have g : greedy len room acc (c :: cs) = greedy len room (acc ++ [c]) cs := by
+        simp [greedy, hc]
+      refine ⟨k + 1, by rw [g, e]; simp, by rw [g]; exact hl, ?_⟩
+      intro c' hc'; rw [g]; exact hm c' (by simpa using hc')
+
+theorem rstripP_prefix (cs : List Char) : rstripP cs <+: cs := by
+  unfold rstripP
+  conv => rhs; rw [← List.reverse_reverse cs, ← List.takeWhile_append_dropWhile (p := stripped)
+    (l := cs.reverse)]
+  rw [List.reverse_append]
+  exact List.prefix_append _ _
+
+theorem len_prefix (len : List Char → Nat) (hm : Mono len) {p q : List Char} (h : p <+: q) :
+    len p ≤ len q := by
+  obtain ⟨t, rfl⟩ := h; exact hm p t
+
+/-- `_clip_at_word` keeps to `width` cells, for a width of at least 2 (the row's call passes at
+least 4). -/
+theorem clip_fits (len : List Char → Nat) (hm : Mono len) (he : Ell len) (h0 : len [] = 0)
+    (text : List Char) (width : Nat) (hw : 2 ≤ width) : len (clip len text width) ≤ width := by
+  unfold clip
+  split
+  · assumption
+  · obtain ⟨k, e, hl, -⟩ := greedy_spec len (max 1 (width - 1)) text [] (by omega)
+    simp only [List.nil_append] at e
+    have hcut : ∀ q, q <+: greedy len (max 1 (width - 1)) [] text →
+        len (rstripP q ++ ['…']) ≤ width := by
+      intro q hq
+      have h1 := len_prefix len hm ((rstripP_prefix q).trans hq)
+      have h2 := he (rstripP q)
+      omega
+    simp only
+    split
+    · split
+      · exact hcut _ (List.take_prefix _ _)
+      · exact hcut _ (List.prefix_refl _)
+    · exact hcut _ (List.prefix_refl _)
+
+theorem takeWhile_reverse_split (l : List Char) (h : (l.reverse.takeWhile (· != ' ')).length < l.length) :
+    ∃ D T, l = D ++ ' ' :: T ∧ (l.reverse.takeWhile (· != ' ')).length = T.length := by
+  have hs := List.takeWhile_append_dropWhile (p := (· != ' ')) (l := l.reverse)
+  cases hd : l.reverse.dropWhile (· != ' ') with
+  | nil =>
+    rw [hd, List.append_nil] at hs
+    have := congrArg List.length hs; simp at this; omega
+  | cons x D =>
+    have hx := List.head_dropWhile_not (· != ' ') l.reverse (by simp [hd])
+    simp only [hd, List.head_cons, bne_iff_ne, ne_eq, Decidable.not_not] at hx
+    subst hx
+    refine ⟨D.reverse, (l.reverse.takeWhile (· != ' ')).reverse, ?_, by simp⟩
+    rw [hd] at hs
+    have := congrArg List.reverse hs
+    simp only [List.reverse_append, List.reverse_cons, List.reverse_reverse] at this
+    rw [← this]; simp
+
+/-- DR-039 `_clip_at_word`: the text is kept whole when it fits, or else it is a prefix `q` of
+it, with trailing " ,;:" stripped and "…" put after, where the cut either falls at a space
+(at a word) or inside a word longer than half the width. -/
+theorem clip_at_word (len : List Char → Nat) (hm : Mono len) (h0 : len [] = 0)
+    (text : List Char) (width : Nat) (hw : 2 ≤ width) :
+    clip len text width = text ∨ ∃ q, q <+: text ∧ clip len text width = rstripP q ++ ['…'] ∧
+      ((text.drop q.length).head? = some ' ' ∨ width / 2 < len (wordAt text q.length)) := by
+  unfold clip
+  split
+  · exact Or.inl rfl
+  · rename_i hlong
+    right
+    obtain ⟨k, e, hl, hmax⟩ := greedy_spec len (max 1 (width - 1)) text [] (by omega)
+    simp only [List.nil_append] at e
+    generalize hg : greedy len (max 1 (width - 1)) [] text = cut at e hl hmax
+    subst e
+    have hk : k < text.length := by
+      by_contra hk'
+      rw [List.take_of_length_le (by omega)] at hl
+      omega
+    have hlen : (text.take k).length = k := by simp; omega
+    simp only [hlen]
+    by_cases hsp : (text.drop k).head? = some ' '
+    · exact ⟨text.take k, List.take_prefix _ _, by simp [hsp], Or.inl hsp⟩
+    · have hne : ((text.drop k).head? != some ' ') = true := by simpa using hsp
+      simp only [hne, ↓reduceIte]
+      have hws : wordStart text k =
+          k - ((text.take k).reverse.takeWhile (· != ' ')).length := by
+        unfold wordStart; rfl
+      by_cases hb : (k - ((text.take k).reverse.takeWhile (· != ' ')).length > 0 &&
+          decide (len ((text.drop (k - ((text.take k).reverse.takeWhile (· != ' ')).length)).takeWhile
+            (· != ' ')) ≤ width / 2)) = true
+      · simp only [hb, ↓reduceIte]
+        refine ⟨(text.take k).take (k - ((text.take k).reverse.takeWhile (· != ' ')).length - 1),
+          (List.take_prefix _ _).trans (List.take_prefix _ _), rfl, Or.inl ?_⟩
+        simp only [Bool.and_eq_true, decide_eq_true_eq] at hb
+        obtain ⟨D, T, hDT, hT⟩ := takeWhile_reverse_split (text.take k) (by rw [hlen]; omega)
+        have hD : D.length = k - ((text.take k).reverse.takeWhile (· != ' ')).length - 1 := by
+          have := congrArg List.length hDT; simp at this; omega
+        have htk : text = text.take k ++ text.drop k := (List.take_append_drop k text).symm
+        rw [← hD]
+        have : (text.take k).take D.length = D := by rw [hDT]; simp
+        rw [this]
+        conv => lhs; rw [htk, hDT]
+        simp
+      · simp only [Bool.not_eq_true] at hb
+        simp only [hb]
+        refine ⟨text.take k, List.take_prefix _ _, rfl, Or.inr ?_⟩
+        rw [hws]
+        simp only [Bool.and_eq_false_iff, decide_eq_false_iff_not, Nat.not_le] at hb
+        rcases hb with hz | hbig
+        · -- no space in the cut: the word runs from the start through the next character
+          have hz' : k - ((text.take k).reverse.takeWhile (· != ' ')).length = 0 := by
+            simpa using hz
+          rw [hz', List.drop_zero]
+          obtain ⟨c, hc⟩ : ∃ c, (text.drop k).head? = some c := by
+            cases h : text.drop k with
+            | nil => have := congrArg List.length h; simp at this; omega
+            | cons c _ => exact ⟨c, rfl⟩
+          have hcne : c ≠ ' ' := fun h => hsp (h ▸ hc)
+          have hall : ∀ x ∈ text.take k, (x != ' ') = true := by
+            have hle := List.length_takeWhile_le (· != ' ') (text.take k).reverse
+            have heq : ((text.take k).reverse.takeWhile (· != ' ')).length =
+                (text.take k).reverse.length := by simp at hle ⊢; omega
+            have := List.takeWhile_eq_self_iff.mp
+              (List.eq_of_prefix_of_length_eq (List.takeWhile_prefix _) heq)
+            intro x hx; exact this x (by simpa using hx)
+          have hpre : text.take k ++ [c] <+: text.takeWhile (· != ' ') := by
+            have htk : text = text.take k ++ text.drop k := (List.take_append_drop k text).symm
+            obtain ⟨rest, hr⟩ : ∃ rest, text.drop k = c :: rest := by
+              cases h : text.drop k with
+              | nil => simp [h] at hc
+              | cons c' r => simp [h] at hc; exact ⟨r, by rw [hc]⟩
+            rw [htk, hr, List.takeWhile_append_of_pos hall]
+            simp [hcne]
+          have := len_prefix len hm hpre
+          have := hmax c hc
+          omega
+        · exact hbig
+
+/-- The reason row keeps to the line, cut at a word or inside a word longer than half the
+line, on a terminal at least 8 cells wide. -/
+theorem reasonRow_fits (len : List Char → Nat) (hm : Mono len) (he : Ell len) (h0 : len [] = 0)
+    (hs : ∀ p, len ("    ".toList ++ p) = 4 + len p)
+    (consoleWidth : Nat) (hc : 8 ≤ consoleWidth) (why : List Char) :
+    len (reasonRow len consoleWidth why) ≤ consoleWidth := by
+  unfold reasonRow
+  simp only [hs]
+  have := clip_fits len hm he h0 why (max 8 (min (consoleWidth - 1) 200) - 4) (by omega)
+  omega
+
+/-- DR-039.c10, on a narrow terminal: "Otherwise it is the runtime's own error, cut at a word to
+fit the line, or inside a word longer than half the line." The row is never narrower than 8
+cells, so on a terminal 7 cells wide the row of the error "unexpected token in the reply" is
+8 cells, `    une…`, and does not fit its line (rich wraps it onto a second one). -/
+@[dr_refutes "DR-039.c10"]
+theorem reason_row_overflows_narrow_terminal :
+    let row := reasonRow richCells 7 "unexpected token in the reply".toList
+    row = "    une…".toList ∧ richCells row > 7 := by
+  decide +kernel
+
+end AutoSE.AgentLoop.Clip
