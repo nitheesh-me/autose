@@ -1,10 +1,10 @@
 {
   "summary": {
-    "claims": 721,
-    "in_scope": 605,
+    "claims": 722,
+    "in_scope": 606,
     "by_status": {
       "out-of-scope": 116,
-      "proved": 580,
+      "proved": 581,
       "refuted": 23,
       "unmodelled": 2
     },
@@ -76,11 +76,11 @@
       "tui.headless",
       "tui.interrupt"
     ],
-    "functions_in_modelled_modules": 642,
-    "functions_mirrored": 263,
+    "functions_in_modelled_modules": 645,
+    "functions_mirrored": 264,
     "mirrors_diff_tested": 318,
-    "mirrors_total": 510,
-    "lean_theorems": 599,
+    "mirrors_total": 512,
+    "lean_theorems": 600,
     "sorry_free": true
   },
   "by_dr": {
@@ -213,7 +213,7 @@
     },
     "DR-036": {
       "out-of-scope": 1,
-      "proved": 16,
+      "proved": 17,
       "refuted": 1
     },
     "DR-037": {
@@ -5478,6 +5478,26 @@
       ],
       "proved_by": [
         "AutoSE.Providers.Credentials.env_provider_named_alone_gets_its_address"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-036.c19",
+      "dr": "DR-036",
+      "kind": "safety",
+      "status": "proved",
+      "quote": "An address a workspace file chose is decided by the address, not by whether a key was there at start-up, and gets only that file's own key, or none, from every path that attaches one: the provider list's probe, a switch of provider or model, the connect form, the default's key, and a key saved or changed later.",
+      "python": [
+        "logic.connections.allowed_key",
+        "logic.connections.provider_settings",
+        "logic.connections._connection",
+        "logic.session.Session.use_provider",
+        "gui.bridge.SessionBridge._adopt_key",
+        "gui.bridge.SessionBridge.providers"
+      ],
+      "proved_by": [
+        "AutoSE.Providers.Credentials.keyless_address_gets_only_its_own_key"
       ],
       "refuted_by": [],
       "reason": ""
@@ -13679,6 +13699,11 @@
       "lean": []
     },
     {
+      "python": "logic.config.AutoSEConfig.keyless_addresses",
+      "status": "untouched",
+      "lean": []
+    },
+    {
       "python": "logic.config.AutoSEConfig.resolve_workspace_root",
       "status": "untouched",
       "lean": []
@@ -13733,6 +13758,13 @@
       "lean": []
     },
     {
+      "python": "logic.connections.allowed_key",
+      "status": "mirrored",
+      "lean": [
+        "AutoSE.Providers.Credentials.allowedKey"
+      ]
+    },
+    {
       "python": "logic.connections.list_connections",
       "status": "mirrored+diff-tested",
       "lean": [
@@ -13750,6 +13782,7 @@
       "python": "logic.connections.provider_settings",
       "status": "mirrored+diff-tested",
       "lean": [
+        "AutoSE.Providers.Credentials.keyFor",
         "AutoSE.Providers.Session.providerSettings"
       ]
     },
@@ -14656,6 +14689,11 @@
       ]
     },
     {
+      "python": "logic.session.Session.keyless_addresses",
+      "status": "untouched",
+      "lean": []
+    },
+    {
       "python": "logic.session.Session.last_changes",
       "status": "untouched",
       "lean": []
@@ -15443,6 +15481,13 @@
       "python": "gui.bridge.SessionBridge._add_workspace_allowance",
       "lean": [
         "AutoSE.Approval.Bridge.addWorkspace"
+      ],
+      "status": "mirrored"
+    },
+    {
+      "python": "gui.bridge.SessionBridge._adopt_key",
+      "lean": [
+        "AutoSE.Providers.Credentials.adoptKey"
       ],
       "status": "mirrored"
     },
@@ -16359,7 +16404,8 @@
     {
       "python": "logic.connections._connection",
       "lean": [
-        "AutoSE.Providers.Connections.connection"
+        "AutoSE.Providers.Connections.connection",
+        "AutoSE.Providers.Credentials.keyFor"
       ],
       "status": "mirrored+diff-tested"
     },
