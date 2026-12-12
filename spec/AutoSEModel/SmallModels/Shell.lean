@@ -518,7 +518,8 @@ def baseName (w : String) : String :=
 
 def shells : List String :=
   ["sh", "bash", "rbash", "dash", "zsh", "ksh", "ksh93", "mksh", "lksh", "oksh", "pdksh", "posh",
-   "yash", "ash", "fish", "csh", "tcsh", "busybox", "eval", "source"]
+   "yash", "ash", "fish", "csh", "tcsh", "busybox", "nu", "elvish", "xonsh", "pwsh",
+   "powershell", "eval", "source"]
 
 def isShell (w : String) : Bool := shells.contains (baseName w)
 

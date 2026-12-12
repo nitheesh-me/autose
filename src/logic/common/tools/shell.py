@@ -560,7 +560,8 @@ _OPERATORS = frozenset({";", "&", "&&", "|", "||", "(", ")", "<", ">", ">>", "<<
 #: directory.
 _SHELLS = frozenset(
     {"sh", "bash", "rbash", "dash", "zsh", "ksh", "ksh93", "mksh", "lksh", "oksh", "pdksh",
-     "posh", "yash", "ash", "fish", "csh", "tcsh", "busybox", "eval", "source"}
+     "posh", "yash", "ash", "fish", "csh", "tcsh", "busybox", "nu", "elvish", "xonsh", "pwsh",
+     "powershell", "eval", "source"}
 )
 #: Programs that only copy a here-document's body to their output or a file.
 _WRITES_ITS_INPUT = frozenset({"cat", "tee"})

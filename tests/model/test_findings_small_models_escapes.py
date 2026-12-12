@@ -199,6 +199,8 @@ REVIEW_10 = [
     "perl -MIPC::Run -e 'run [qw(ksh93 -c), \"ls -d .*\"]'",
     "perl -MIPC::Run -e 'run [qw(tcsh -c), \"ls -d .*\"]'",
     "perl -MIPC::Run -e 'run [qw(yash -c), \"ls -d .*\"]'",
+    "perl -MIPC::Run -e 'run [qw(nu -c), \"ls -d .*\"]'",
+    "printf 'cd /\\n' | xonsh",
 ]
 
 
