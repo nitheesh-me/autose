@@ -44,7 +44,7 @@ from .common.processes import BY_RUN, ProcessManager
 from .common.trace import RunTrace, TraceRecorder
 from .common.workspace import Workspace
 from .config import AutoSEConfig, key_from_elsewhere
-from .connections import missing_key_message, provider_settings
+from .connections import allowed_key, missing_key_message, provider_settings
 from .credentials import CredentialStore, ProviderKey, mask_key
 from .errors import (
     AutoSEError,
@@ -461,6 +461,7 @@ def setup_for_provider(
         model,
         base_url=base_url,
         credentials=credentials,
+        keyless=config.keyless_addresses(),
     )
     runtime = _enumerate(inference)
     info = runtime.model(model) if runtime else None
@@ -533,8 +534,13 @@ class Session:
         configured_window: int | None = None,
         key_elsewhere: str = "",
         key_withheld: bool = False,
+        keyless: Mapping[str, str] | None = None,
     ) -> None:
         self._inference = inference.require_model()
+        #: Addresses a workspace file chose, each with the only key that may
+        #: go to it; an address followed from a session record that is not
+        #: its provider's usual one joins them (GHSA-c5j5-hcg8-fwqh).
+        self._keyless: dict[str, str] = dict(keyless or {})
         #: Where a key for a provider switched to mid-session comes from (DR-036).
         self._credentials = credentials or CredentialStore()
         #: The start-up provider's key from outside the credentials file
@@ -547,7 +553,8 @@ class Session:
             self._inference.provider,
             self._inference.api_key,
             elsewhere=key_elsewhere,
-            pinned=key_withheld,
+            pinned=key_withheld
+            or allowed_key(self._inference.base_url, self._keyless) is not None,
         )
         self._workspace = workspace
         # DR-055: every event of a turn also reaches the turn's trace, so what
@@ -683,6 +690,7 @@ class Session:
             key_withheld=setup.config.key_withheld
             and setup.inference.provider == setup.config.inference.provider
             and setup.inference.base_url == setup.config.inference.base_url,
+            keyless=setup.config.keyless_addresses(),
         )
         if resume is not None:
             session.restore(resume)
@@ -1045,6 +1053,7 @@ class Session:
         *,
         base_url: str | None = None,
         listed: Sequence[ModelInfo] | None = None,
+        recorded: bool = False,
     ) -> None:
         """Run this session's next request on *model* at *provider* (DR-036).
 
@@ -1057,15 +1066,21 @@ class Session:
         Refuses with :class:`ConfigurationError`, changing nothing, when the
         provider is unknown, has no address, or needs a key and has none.
         *listed* is the provider's models when the caller has just listed them,
-        so they are not asked for twice.
+        so they are not asked for twice. *recorded* says *base_url* came from a
+        session record: unless it is the provider's usual address, no key goes
+        to it, now or later (GHSA-c5j5-hcg8-fwqh).
         """
         previous = self._inference
+        keyless = dict(self._keyless)
+        if recorded and base_url and not _usual_address(provider, base_url):
+            keyless.setdefault(base_url.strip().rstrip("/").lower(), "")
         settings = provider_settings(
             previous,
             provider,
             model,
             base_url=base_url,
             credentials=self._credentials,
+            keyless=keyless,
         ).require_model()
         if listed is None:
             try:
@@ -1082,6 +1097,8 @@ class Session:
         )
         self._inference = inference
         self._model_info = info
+        self._keyless = keyless
+        pinned = allowed_key(inference.base_url, keyless) is not None
         self._key = ProviderKey(
             self._credentials,
             inference.provider,
@@ -1090,7 +1107,11 @@ class Session:
             # to the one from elsewhere (DR-058).
             elsewhere=self._key_elsewhere
             if inference.provider.lower() == self._configured_provider.lower()
+            and not pinned
             else "",
+            # At an address a workspace file or record chose, a key saved
+            # later is not picked up either.
+            pinned=pinned,
         )
         self._window_matched = False
         self._rebuild_model()
@@ -1137,6 +1158,7 @@ class Session:
                     keyed=bool(self._credentials.usable(provider)),
                 ),
                 credentials=self._credentials,
+                keyless=self._keyless,
             )
         except ConfigurationError as exc:
             return self._stay(
@@ -1151,7 +1173,9 @@ class Session:
         if same:
             self.select_model(model)
         else:
-            self.use_provider(provider, model, base_url=settings.base_url, listed=listed)
+            self.use_provider(
+                provider, model, base_url=settings.base_url, listed=listed, recorded=True
+            )
         return RecordedModel(provider, model, restored=True, models=listed)
 
     def _stay(self, provider: str, model: str, reason: str) -> RecordedModel:
@@ -1172,6 +1196,12 @@ class Session:
         return RecordedModel(
             provider, model, restored=False, reason=reason, notice=notice
         )
+
+    @property
+    def keyless_addresses(self) -> dict[str, str]:
+        """Addresses no stored key goes to from this session, each with the
+        only key that may (GHSA-c5j5-hcg8-fwqh)."""
+        return dict(self._keyless)
 
     def refresh_api_key(self) -> bool:
         """Use the provider's current key from the next request on (DR-058).
@@ -2063,6 +2093,15 @@ def _no_runtime_message(runtimes: tuple[DetectedRuntime, ...]) -> str:
         f"{probed}. Start one (e.g. `ollama serve`), or configure a different "
         "endpoint with AUTOSE_BASE_URL or a config file."
     )
+
+
+def _usual_address(provider: str, url: str) -> bool:
+    """Whether *url* is *provider*'s conventional address."""
+    try:
+        usual = get_provider(provider).default_base_url
+    except ConfigurationError:
+        return False
+    return bool(usual) and usual.rstrip("/").lower() == url.strip().rstrip("/").lower()
 
 
 def _recorded_address(

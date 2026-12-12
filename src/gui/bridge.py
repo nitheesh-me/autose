@@ -78,7 +78,7 @@ from logic.config import (
     load_config,
     save_workspace_context_limit,
 )
-from logic.connections import list_connections
+from logic.connections import allowed_key, list_connections
 from logic.credentials import CredentialStore, ProviderKey, validate_api_key
 from logic.diagnostics import diagnose
 from logic.errors import AutoSEError, ConfigurationError, WorkspaceEscapeError
@@ -778,7 +778,11 @@ class SessionBridge:
             except ConfigurationError as exc:
                 raise BridgeError(str(exc)) from exc
         key = typed
-        if not key and current.provider == "openai-compatible" and _same_address(
+        only = allowed_key(url, self._config.keyless_addresses())
+        if not key and only is not None:
+            # An address a workspace file chose gets only that file's key.
+            key = only
+        elif not key and current.provider == "openai-compatible" and _same_address(
             current.base_url, url
         ):
             try:
@@ -1797,11 +1801,16 @@ class SessionBridge:
             self._pick_up_keys()
             configured = self._config.inference
             urls = {configured.provider: configured.base_url}
+            # An address a workspace file or a session record chose is probed
+            # with only the key given for it there (GHSA-c5j5-hcg8-fwqh).
+            keyless = self._config.keyless_addresses()
             # A session using a provider at a non-default address is the
             # address worth listing for it.
             for live in self._open.values():
                 inference = live.session.inference
                 urls.setdefault(inference.provider, inference.base_url)
+                for address, key in live.session.keyless_addresses.items():
+                    keyless.setdefault(address, key)
             keys = {configured.provider: configured.api_key}
             # AUTOSE_API_KEY is labelled as such only on the provider it was
             # applied to when the configuration was loaded (#158).
@@ -1820,6 +1829,7 @@ class SessionBridge:
             configured_keys=keys,
             configured_sources=sources,
             timeout=configured.discovery_timeout,
+            keyless=keyless,
         )
         return {
             "providers": [connection_payload(one) for one in connections],
@@ -1936,8 +1946,16 @@ class SessionBridge:
             raise BridgeError(str(exc)) from exc
 
     def _adopt_key(self, provider: str, key: str) -> None:
-        """New sessions on *provider* use *key* from now on. Caller holds the lock."""
-        if self._config.inference.provider == provider:
+        """New sessions on *provider* use *key* from now on. Caller holds the lock.
+
+        Not at an address a workspace file chose: that keeps only the key the
+        file gives (GHSA-c5j5-hcg8-fwqh).
+        """
+        keyless = self._config.keyless_addresses()
+        if (
+            self._config.inference.provider == provider
+            and allowed_key(self._config.inference.base_url, keyless) is None
+        ):
             self._config = self._config.with_inference(
                 replace(self._config.inference, api_key=key)
             )
@@ -1946,6 +1964,7 @@ class SessionBridge:
             setup is not None
             and setup.inference is not None
             and setup.inference.provider == provider
+            and allowed_key(setup.inference.base_url, keyless) is None
         ):
             self._setup = replace(setup, inference=replace(setup.inference, api_key=key))
 
@@ -1976,9 +1995,8 @@ class SessionBridge:
                 default.provider,
                 default.api_key,
                 elsewhere=key_from_elsewhere(self._config, default.provider),
-                pinned=self._config.key_withheld
-                and default.provider == self._config.inference.provider
-                and default.base_url == self._config.inference.base_url,
+                pinned=allowed_key(default.base_url, self._config.keyless_addresses())
+                is not None,
             )
         else:
             try:

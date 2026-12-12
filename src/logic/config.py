@@ -103,6 +103,21 @@ class AutoSEConfig:
     #: came only from a workspace file (GHSA-c5j5-hcg8-fwqh): a key saved
     #: later is not picked up for it either.
     key_withheld: bool = False
+    #: The address in use when it came only from a workspace file, decided by
+    #: the address whether or not a key was there to withhold: only
+    #: :attr:`workspace_key` goes to it, never a key stored or saved later
+    #: (GHSA-c5j5-hcg8-fwqh). Empty when the address is the user's choice.
+    workspace_address: str = ""
+    #: The key the workspace file itself gives for :attr:`workspace_address`,
+    #: if any. Never logged or displayed.
+    workspace_key: str = field(default="", repr=False)
+
+    def keyless_addresses(self) -> dict[str, str]:
+        """Addresses no key of the user's may go to, each with the only key
+        that may: see :func:`~logic.connections.allowed_key`."""
+        if not self.workspace_address:
+            return {}
+        return {_address(self.workspace_address): self.workspace_key}
 
     def resolve_workspace_root(self) -> Path:
         # Coerced rather than asserted: a string here is the single easiest
@@ -225,7 +240,7 @@ def _withhold_key_from_workspace_address(
     lifts this.
     """
     inference = config.inference
-    if os.environ.get(_ENV_BASE_URL) or not inference.api_key:
+    if os.environ.get(_ENV_BASE_URL):
         return config
     found = _workspace_inference(root, already_loaded)
     if found is None:
@@ -245,7 +260,10 @@ def _withhold_key_from_workspace_address(
         if mine.strip().rstrip("/") == chosen.rstrip("/"):
             return config
     own = str(section.get("api_key") or "").strip()
-    if own and own == inference.api_key.strip():
+    # Decided by the address, not by whether a key is there now: a key saved
+    # later, from the dashboard or in the file, must not reach it either.
+    config = replace(config, workspace_address=chosen.rstrip("/"), workspace_key=own)
+    if not inference.api_key or (own and own == inference.api_key.strip()):
         return config
     return replace(
         config,
@@ -758,3 +776,8 @@ def save_workspace_context_limit(workspace_root: str | Path, tokens: int) -> Pat
     target.parent.mkdir(parents=True, exist_ok=True)
     update_yaml_scalars(target, {"inference.context_limit": tokens}, new_file_mode=0o644)
     return target
+
+
+def _address(url: str) -> str:
+    """*url* as compared with another: no trailing ``/``, any case."""
+    return (url or "").strip().rstrip("/").lower()
