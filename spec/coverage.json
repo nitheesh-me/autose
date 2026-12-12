@@ -7971,7 +7971,7 @@
       "dr": "DR-057",
       "kind": "safety",
       "status": "proved",
-      "quote": "Separately, `write_file`, `edit_file`, `read_file` and `search_files` refuse any path in AutoSE's own settings folder (the user's config directory), also when it is spelled in another case or Unicode form or reached by another name, so the agent can neither write the rules, `config.yaml` or the stored keys there nor read the key that seals session rules for every workspace. `git_diff` refuses a path there too, keeps every diff to the workspace even when its repository spans more (a dotfiles repository at the home directory), takes a path literally so pathspec magic cannot reach past it, and leaves the folder out when the workspace holds it.",
+      "quote": "Separately, `write_file`, `edit_file`, `read_file` and `search_files` refuse any path in AutoSE's own settings folder (the user's config directory), also when it is spelled in another case or Unicode form or reached by another name, so the agent can neither write the rules, `config.yaml` or the stored keys there nor read the key that seals session rules for every workspace. `git_diff` refuses a path there too, and leaves the folder's files out of any diff it shows, read from the diff's own file headers, so a repository that tracks the folder (a dotfiles repository at the home directory, the workspace at or below it) cannot show them whatever pathspec reaches git.",
       "python": [
         "logic.common.workspace.Workspace.settings_refusal",
         "logic.common.workspace.Workspace.in_settings",
@@ -7979,7 +7979,8 @@
         "logic.common.tools.editing.edit_file",
         "logic.common.tools.filesystem.read_file",
         "logic.common.tools.filesystem.search_files",
-        "logic.common.tools.git._pathspec"
+        "logic.common.tools.git._pathspec",
+        "logic.common.tools.git._without_settings"
       ],
       "proved_by": [
         "AutoSE.Approval.Saved.settings_folder_not_writable"
