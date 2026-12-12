@@ -374,9 +374,10 @@ def read_inside(
     without waiting on a pipe). What decides is the opened file itself:
     where the system says the descriptor is (`/proc/self/fd`, or
     `F_GETPATH`) must lie inside the workspace, so no link swapped in for
-    the file or a folder above it, at any point, can be read. Where the
-    system cannot say, the path is resolved and checked again and must name
-    the opened file. Newlines are read as `read_text` reads them. With
+    the file or a folder above it, at any point, can be read (tested on
+    Linux; macOS's `F_GETPATH` is not exercised here). Where the system
+    cannot say, the path is resolved and checked again and must name the
+    opened file, which covers one swap. Newlines are read as `read_text` reads them. With
     *limit*, a larger file is not read; with *strict*, text that is not
     UTF-8 is not read either.
     """
@@ -391,7 +392,9 @@ def read_inside(
                 return None
             where = _descriptor_path(handle.fileno())
             if where is not None:
-                if not workspace.contains(where):
+                # Already a real path: compared as text, not resolved again.
+                root = workspace.root.resolve()
+                if Path(where) != root and root not in Path(where).parents:
                     return None
             else:
                 named = os.stat(workspace.resolve(path))

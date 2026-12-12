@@ -294,3 +294,22 @@ def test_read_inside_reads_newlines_as_read_text_does(tmp_path):
     (workspace.root / "crlf.py").write_bytes(b"a = 1\r\nb = 2\r\n")
     assert read_inside(workspace.root / "crlf.py", workspace) == "a = 1\nb = 2\n"
 
+
+def test_read_inside_refuses_a_descriptor_the_system_places_outside(tmp_path, monkeypatch):
+    """Review round 5: the descriptor's own path decides, compared as text."""
+    from logic.common.tools import filesystem
+
+    workspace, outside = _outside_layout(tmp_path)
+    monkeypatch.setattr(filesystem, "_descriptor_path", lambda fd: str(outside / "secret.txt"))
+    assert filesystem.read_inside(workspace.root / "sub" / "a.txt", workspace) is None
+
+
+def test_read_inside_falls_back_to_resolving_again(tmp_path, monkeypatch):
+    """Review round 5: where the system cannot say, the path resolved after the open decides."""
+    from logic.common.tools import filesystem
+
+    workspace, _ = _outside_layout(tmp_path)
+    monkeypatch.setattr(filesystem, "_descriptor_path", lambda fd: None)
+    assert filesystem.read_inside(workspace.root / "sub" / "a.txt", workspace) == "inside secret\n"
+    assert filesystem.read_inside(workspace.root / "leak.txt", workspace) is None
+
