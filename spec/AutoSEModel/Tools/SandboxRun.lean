@@ -375,12 +375,20 @@ def callers : List (String × String) :=
     ("logic.common.processes.BackgroundProcess.launch",
       "logic.common.processes.ProcessManager.start") ]
 
-/-- The entry point each child in `agentRuns` is reached from, by the calls above. -/
-def reachedFrom : List (String × String) :=
-  [ ("logic.common.tools.shell.run_command", "logic.common.tools.shell.run_command"),
-    ("logic.common.processes.BackgroundProcess.launch", "logic.common.tools.shell.run_command"),
-    ("logic.automation.run_watch_command", "logic.automation.run_watch_command"),
-    ("logic.common.repository._invoke", "logic.common.repository.run_git") ]
+/-- An entry point in `guards` that returns the refusal first. -/
+def guarded (f : String) : Bool := guards.any (fun g => g.function == f && g.refusesFirst)
+
+/-- Every way to a child in `agentRuns` passes a guard, read from the checked tables: the child's
+own function is a guard, or every function that calls it (`callers`) is one, or is
+`ProcessManager.start`, whose agent-side caller (`starts`, `agentStarters`) is called only from
+guards (`backgroundCalls`). -/
+def reachedOnlyFromGuards (r : String) : Bool :=
+  guarded r ||
+    (callers.any (·.1 == r) &&
+      callers.all fun c => c.1 != r || guarded c.2 ||
+        (c.2 == "logic.common.processes.ProcessManager.start" &&
+          starts.all (fun st => !agentStarters.contains st.function ||
+            backgroundCalls.all (fun b => guarded b.function))))
 
 /-- **DR-086.c9.** Under `require` with no backend, `refusal` gives its text, with the probe's
 reason; every entry point that starts the agent's commands (`run_command` in the foreground and
@@ -390,14 +398,14 @@ to a start; and in `run_command`, every command the shell check passes is refuse
 theorem require_refuses_every_command (s : Settings) (probe : Bool → Probe) (why : String)
     (hm : s.mode = .require) (hp : probe s.network = .fails why) (check : Option String) :
     refusal s probe = some (refusalText why) ∧
-    (∀ r ∈ agentRuns, ∃ g ∈ guards, (r, g.function) ∈ reachedFrom ∧ g.refusesFirst = true) ∧
+    (∀ r ∈ agentRuns, reachedOnlyFromGuards r = true) ∧
     (∀ b, runCommand check s probe ≠ .ran b) ∧
     (check = none → runCommand check s probe = .refused
       ("Error: commands run only inside the sandbox here (sandbox.mode: require), " ++
         "and there is none: " ++ why ++ ". Nothing ran.")) := by
   have hr : refusal s probe = some (refusalText why) := by
     simp [refusal, status, hm, hp]
-  refine ⟨hr, by decide, fun b => ?_, fun hc => ?_⟩
+  refine ⟨hr, by decide +kernel, fun b => ?_, fun hc => ?_⟩
   · cases check <;> simp [runCommand, hr]
   · subst hc; simp [runCommand, hr, refusalText]
 
