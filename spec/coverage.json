@@ -4,11 +4,11 @@
     "in_scope": 675,
     "by_status": {
       "out-of-scope": 124,
-      "proved": 669,
+      "proved": 671,
       "refuted": 2,
-      "unmodelled": 4
+      "unmodelled": 2
     },
-    "settled_pct": 99.4,
+    "settled_pct": 99.7,
     "modelled_modules": [
       "gui.automation",
       "gui.bridge",
@@ -88,13 +88,13 @@
     ],
     "functions_in_modelled_modules": 716,
     "functions_mirrored": 305,
-    "mirrors_diff_tested": 428,
-    "mirrors_total": 626,
-    "lean_theorems": 737,
+    "mirrors_diff_tested": 429,
+    "mirrors_total": 627,
+    "lean_theorems": 740,
     "sorry_free": true,
     "headlines": {
-      "missing": 8,
-      "proved": 69,
+      "missing": 7,
+      "proved": 70,
       "proved except some rules": 2
     }
   },
@@ -360,8 +360,8 @@
       "status": "proved"
     },
     "DR-068": {
-      "decl": "",
-      "status": "missing"
+      "decl": "AutoSE.DR.DR_068.holds",
+      "status": "proved"
     },
     "DR-069": {
       "decl": "AutoSE.DR.DR_069.holds",
@@ -655,8 +655,7 @@
       "out-of-scope": 1
     },
     "DR-068": {
-      "proved": 4,
-      "unmodelled": 2
+      "proved": 6
     },
     "DR-069": {
       "proved": 5
@@ -10711,16 +10710,18 @@
       "id": "DR-068.c4",
       "dr": "DR-068",
       "kind": "safety",
-      "status": "unmodelled",
+      "status": "proved",
       "quote": "check scripts from an earlier pass are run again by the next pass after a loopback.",
       "python": [
         "logic.workflows.staged.StagedWorkflow.stream",
         "logic.workflows.staged._keep_checks",
         "logic.workflows.staged._restore_checks"
       ],
-      "proved_by": [],
+      "proved_by": [
+        "AutoSE.Staged.earlier_checks_handed_on"
+      ],
       "refuted_by": [],
-      "reason": "Staged.run has no workspace: the check scripts _keep_checks saves and _restore_checks puts back have no counterpart in the model."
+      "reason": ""
     },
     {
       "id": "DR-068.c5",
@@ -10741,7 +10742,7 @@
       "id": "DR-068.c6",
       "dr": "DR-068",
       "kind": "safety",
-      "status": "unmodelled",
+      "status": "proved",
       "quote": "When such a pass wrote `VERDICT: FAIL` with a reason, the pass run again is told that reason along with the requirements it has to check.",
       "python": [
         "logic.workflows.staged.StagedWorkflow.stream",
@@ -10749,9 +10750,11 @@
         "logic.workflows.staged._as_sentence",
         "logic.workflows.verdict.derive_verdict"
       ],
-      "proved_by": [],
+      "proved_by": [
+        "AutoSE.Staged.recheck_handed_reason"
+      ],
       "refuted_by": [],
-      "reason": "Staged.run carries no feedback, so the model cannot follow the reason into the next Validate prompt. Staged.recheck_told_reason proves what _recheck builds; tests/test_staged_workflow.py checks the prompt."
+      "reason": ""
     },
     {
       "id": "DR-069.c1",
@@ -19529,6 +19532,13 @@
       "python": "logic.workflows.staged._remove_scratch",
       "lean": [
         "AutoSE.Tools.Scratch.removeScratch"
+      ],
+      "status": "mirrored+diff-tested"
+    },
+    {
+      "python": "logic.workflows.staged._restore_checks",
+      "lean": [
+        "AutoSE.Staged.restoreChecks"
       ],
       "status": "mirrored+diff-tested"
     },

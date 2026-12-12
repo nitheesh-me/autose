@@ -17,7 +17,15 @@ What the code checks, and where, is modelled exactly:
   may say "requested but not noticed", and the runner sees it at the next check;
 * a failed verdict increments `loopbacks`, raises `attempts_exhausted` when `loopbacks ≥ cap`,
   re-routes an all-`Unverified` failure to Validate once (`rechecked`), else jumps to the target.
-  What the re-routed pass is told (`_recheck`, #7) is modelled on `Verdict`, not on `run`.
+  What the re-routed pass is told (`_recheck`, #7) is `recheck` on `Verdict`, and `run` hands it
+  to the next stage (DR-068.c6);
+* each stage run is logged (`St.handed`) with the feedback it was given and, for Validate, the
+  check scripts earlier passes kept and `_restore_checks` put back, and the ones it wrote, which
+  `_keep_checks` keeps (DR-068.c4). Which scratch files are eligible (no link, a file, not an
+  `earlier_` copy, under the size cap, readable) is the oracle's: `DR_051.keepChecks` is the full
+  mirror, and `DR_051.keepChecks_eq_keepNames` relates the two. The feedback a verdict carries
+  is the oracle's too, except after a pass that checked nothing, where `run` builds it; a plan
+  reviewer's revision request (`Pipeline/Review.lean`) is not modelled here.
 
 Stage retries for malformed output are folded into one oracle step (they only add time).
 -/
@@ -53,7 +61,23 @@ structure Obs where
   stopRequested : Bool := false
   agentNoticedStop : Bool := false
   judged : Judged := ⟨false, .execute, false⟩
+  /-- The check scripts a Validate pass left that `_keep_checks` may keep, in name order. -/
+  wrote : List String := []
+  /-- The rest of the verdict: `Verdict.unmet`, `Verdict.reason`, and `Verdict.feedback` as the
+  runner sends it back when the pass is not a first one that checked nothing. -/
+  unmet : List String := []
+  reason : List Word := []
+  feedback : Feedback := .rejected
   deriving Repr
+
+/-- One stage run as the runner set it up: the stage, the earlier checks restored for it
+(Validate only), the feedback it was given, and the checks it wrote (Validate only). -/
+structure Handed where
+  stage : Stage
+  checks : List String
+  feedback : Option Feedback
+  wrote : List String
+  deriving DecidableEq, Repr
 
 inductive Outcome where
   | completed | cancelled | attemptsExhausted | timeBudgetExhausted | outOfOracle
@@ -67,7 +91,26 @@ structure St where
   cancel : Bool := false
   /-- Stages run so far, for stating route properties. -/
   route : List Stage := []
+  /-- `earlier_checks`: the check scripts kept from earlier Validate passes, in the order kept. -/
+  kept : List String := []
+  /-- `feedback`: what the next stage is told; `none` is `""`. -/
+  feedback : Option Feedback := none
+  /-- Every stage run so far, as `Handed`. -/
+  handed : List Handed := []
   deriving Repr
+
+/-- `_MAX_KEPT_CHECKS`. -/
+def maxKeptChecks : Nat := 40
+
+/-- `_keep_checks` on eligible names: a new name is kept while fewer than `_MAX_KEPT_CHECKS` are;
+a name already kept stays where it is (its text is replaced). -/
+def keepNames (kept : List String) (wrote : List String) : List String :=
+  wrote.foldl (fun acc n => if acc.contains n then acc
+    else if acc.length ≥ maxKeptChecks then acc else acc ++ [n]) kept
+
+/-- `_restore_checks`: the checks put back before a Validate pass, and whether any were. -/
+@[py_mirror "logic.workflows.staged._restore_checks"]
+def restoreChecks (kept : List String) : List String × Bool := (kept, !kept.isEmpty)
 
 /-- `_Clock.exhausted`: `elapsed >= budget`. -/
 def overBudget (b : Bounds) (elapsed : Nat) : Bool :=
@@ -85,6 +128,31 @@ def capReached (b : Bounds) (lb : Nat) : Bool :=
 def indexOf (stages : List Stage) (s : Stage) : Nat :=
   (stages.findIdx? (· == s)).getD 0
 
+/-- The state once `stage` has run as `o` says: its time spent, a stop asked for during it, the
+stage logged with the checks put back for it and the feedback it was given, the checks it wrote
+kept, and the feedback used up. -/
+def St.enter (s : St) (stage : Stage) (o : Obs) : St :=
+  { s with elapsed := s.elapsed + o.duration,
+           cancel := s.cancel || o.stopRequested,
+           route := s.route ++ [stage],
+           handed := s.handed ++ [⟨stage,
+             if stage == .validate then (restoreChecks s.kept).1 else [], s.feedback,
+             if stage == .validate then o.wrote else []⟩],
+           kept := if stage == .validate then keepNames s.kept o.wrote else s.kept,
+           feedback := none }
+
+@[simp] theorem St.enter_index (s : St) (st : Stage) (o : Obs) : (s.enter st o).index = s.index := rfl
+@[simp] theorem St.enter_loopbacks (s : St) (st : Stage) (o : Obs) :
+    (s.enter st o).loopbacks = s.loopbacks := rfl
+@[simp] theorem St.enter_rechecked (s : St) (st : Stage) (o : Obs) :
+    (s.enter st o).rechecked = s.rechecked := rfl
+@[simp] theorem St.enter_elapsed (s : St) (st : Stage) (o : Obs) :
+    (s.enter st o).elapsed = s.elapsed + o.duration := rfl
+@[simp] theorem St.enter_cancel (s : St) (st : Stage) (o : Obs) :
+    (s.enter st o).cancel = (s.cancel || o.stopRequested) := rfl
+@[simp] theorem St.enter_route (s : St) (st : Stage) (o : Obs) :
+    (s.enter st o).route = s.route ++ [st] := rfl
+
 /-- `StagedWorkflow.stream`'s main loop. -/
 @[py_mirror "logic.workflows.staged.StagedWorkflow.stream"
   "logic.workflows.staged.StagedWorkflow._run_stage"]
@@ -97,9 +165,7 @@ def run (stages : List Stage) (b : Bounds) : List Obs → St → Outcome × St
     if overBudget b s.elapsed then (.timeBudgetExhausted, s) else
     if s.cancel then (.cancelled, s) else
     let stage := stages[s.index]!
-    let s := { s with elapsed := s.elapsed + o.duration,
-                      cancel := s.cancel || o.stopRequested,
-                      route := s.route ++ [stage] }
+    let s := s.enter stage o
     if o.stopRequested && o.agentNoticedStop then (.cancelled, s) else
     -- `_check_time` as soon as the stage returns (#4).
     if !b.lateOnly && overBudget b s.elapsed then (.timeBudgetExhausted, s) else
@@ -112,7 +178,10 @@ def run (stages : List Stage) (b : Bounds) : List Obs → St → Outcome × St
       let (target, rc) :=
         if o.judged.uncheckedOnly && !s.rechecked then (Stage.validate, true)
         else (o.judged.target, false)
-      run stages b os { s with index := indexOf stages target, rechecked := rc }
+      -- `_recheck` for a first pass that checked nothing, else the verdict's own feedback.
+      let fb := if o.judged.uncheckedOnly && !s.rechecked then Feedback.recheck o.unmet o.reason
+        else o.feedback
+      run stages b os { s with index := indexOf stages target, rechecked := rc, feedback := some fb }
     else
       run stages b os { s with index := s.index + 1 }
 
@@ -427,15 +496,17 @@ theorem failing_pass_sent_back (st : List Stage) (b : Bounds) (o : Obs) (os : Li
     (hcap : capReached b (s.loopbacks + 1) = false) :
     run st b (o :: os) s =
       run st b os
-        { s with elapsed := s.elapsed + o.duration, route := s.route ++ [.validate],
+        { s.enter .validate o with
                  loopbacks := s.loopbacks + 1,
                  index := indexOf st
                    (if o.judged.uncheckedOnly && !s.rechecked then .validate else o.judged.target),
-                 rechecked := o.judged.uncheckedOnly && !s.rechecked } := by
+                 rechecked := o.judged.uncheckedOnly && !s.rechecked,
+                 feedback := some (if o.judged.uncheckedOnly && !s.rechecked
+                   then .recheck o.unmet o.reason else o.feedback) } := by
   have hi' : ¬ st.length ≤ s.index := Nat.not_le.mpr hi
   simp only [run, hi', hb, hb', hc, hs, hv, hp, hcap, ↓reduceIte, Bool.false_or, Bool.false_and,
     Bool.and_false, Bool.false_eq_true, beq_self_eq_true]
-  cases o.judged.uncheckedOnly <;> cases s.rechecked <;> simp
+  cases hu : o.judged.uncheckedOnly <;> cases hr : s.rechecked <;> simp [hb', hcap, hu, hr] <;> rfl
 
 /-- DR-068.c5: whether a pass checked nothing depends on the ledger alone: at least one
 requirement is unmet, and every unmet requirement is `Unverified`. The verdict line, `FAIL` with a reason included,
@@ -454,12 +525,10 @@ theorem checked_nothing_from_ledger (line : Option (Bool × List Word)) (rs : Li
     rcases (readVerdictLine line) with ⟨c, t, w⟩
     rcases c with _ | _ | _ <;> simp
 
-/-- Part of DR-068.c6, so untagged (c6 is unmodelled): for a `VERDICT: FAIL` line and a ledger
-with something unmet, `_recheck` sends the verdict to Validate with feedback naming the unmet IDs
-and the reason (the words after the stage slot). That such a pass is run again is c2
-(`failing_pass_sent_back`); that `stream` hands this feedback to the next Validate prompt is not
-modelled (`run` carries no feedback) and is covered by
-`test_a_re_check_is_told_the_defect_an_explicit_fail_named`. -/
+/-- Part of DR-068.c6, so untagged (`recheck_handed_reason` carries the tag): for a
+`VERDICT: FAIL` line and a ledger with something unmet, `_recheck` sends the verdict to Validate
+with feedback naming the unmet IDs and the reason (the words after the stage slot);
+`recheck_handed_reason` shows `run` hands that feedback to the pass run next. -/
 theorem recheck_told_reason (ws : List Word) (rs : List Req) (av : List Stage)
     (h : unverifiedIds rs ≠ []) :
     (recheck (deriveVerdict (some (false, ws)) rs av)).target = .validate ∧
@@ -508,5 +577,183 @@ theorem recheck_only_once :
       [{}, {}, { judged := ⟨false, .execute, true⟩ }, { judged := ⟨false, .execute, true⟩ },
        {}, { judged := ⟨true, .execute, false⟩ }] {}).2.route =
       [.plan, .execute, .validate, .validate, .execute, .validate] := by decide +kernel
+
+/-! ### DR-068: earlier checks are run again, and the re-run pass is told the reason -/
+
+/-- Read a log of stage runs from `k` kept checks: each Validate run must have been handed what
+the passes before it kept, and keeps what it wrote. The checks kept at the end, or `none` when
+a Validate run was handed anything else. -/
+def walkKept : List Handed → List String → Option (List String)
+  | [], k => some k
+  | h :: hs, k =>
+    if h.stage == .validate then
+      if h.checks == k then walkKept hs (keepNames k h.wrote) else none
+    else walkKept hs k
+
+theorem walkKept_append : ∀ (l : List Handed) (h : Handed) (k k' : List String),
+    walkKept l k = some k' →
+    walkKept (l ++ [h]) k =
+      if h.stage == .validate then (if h.checks == k' then some (keepNames k' h.wrote) else none)
+      else some k'
+  | [], h, k, k', hw => by
+    simp only [walkKept, Option.some.injEq] at hw; subst hw
+    simp only [List.nil_append, walkKept]
+  | x :: xs, h, k, k', hw => by
+    simp only [List.cons_append, walkKept] at hw ⊢
+    split at hw
+    · split at hw
+      · rename_i h1 h2; simp only [h1, h2, ↓reduceIte]; exact walkKept_append xs h _ _ hw
+      · cases hw
+    · rename_i h1; simp only [h1, Bool.false_eq_true, ↓reduceIte]; exact walkKept_append xs h _ _ hw
+
+/-- Entering a stage keeps the log readable: the Validate run is handed the checks kept so far. -/
+theorem walkKept_enter (s : St) (stage : Stage) (o : Obs)
+    (h : walkKept s.handed [] = some s.kept) :
+    walkKept (s.enter stage o).handed [] = some (s.enter stage o).kept := by
+  simp only [St.enter]
+  rw [walkKept_append _ _ _ _ h]
+  cases stage <;> simp [restoreChecks]
+
+/-- Every state `run` reaches has a readable log, if the one it starts from has. -/
+theorem run_walkKept (st : List Stage) (b : Bounds) :
+    ∀ (os : List Obs) (s : St), walkKept s.handed [] = some s.kept →
+      walkKept (run st b os s).2.handed [] = some (run st b os s).2.kept
+  | [], s, h => by simpa [run] using h
+  | o :: os, s, h => by
+    have he := walkKept_enter s (st[s.index]!) o h
+    simp only [run]
+    split; · exact h
+    split; · exact h
+    split; · exact h
+    split; · exact he
+    split; · exact he
+    split
+    · split; · exact he
+      split; · exact he
+      exact run_walkKept st b os _ he
+    · exact run_walkKept st b os _ he
+
+/-- DR-068.c4: from the start of a run, every Validate pass is handed (`_restore_checks`) exactly
+the check scripts the passes before it kept (`_keep_checks`), so a pass after a loopback runs
+again what the earlier ones wrote; and keeping never drops a check already kept, and keeps every
+new one while fewer than `_MAX_KEPT_CHECKS` are. -/
+@[dr_claim "DR-068.c4"]
+theorem earlier_checks_handed_on (st : List Stage) (b : Bounds) (os : List Obs) :
+    (walkKept (run st b os {}).2.handed []).isSome ∧
+      ∀ (k w : List String) (n : String),
+        (n ∈ k → n ∈ keepNames k w) ∧
+        (n ∈ w → (k ++ w).length ≤ maxKeptChecks → n ∈ keepNames k w) := by
+  refine ⟨by rw [run_walkKept st b os {} rfl]; rfl, fun k w n => ⟨?_, ?_⟩⟩
+  · intro hn
+    unfold keepNames
+    induction w generalizing k with
+    | nil => simpa using hn
+    | cons x xs ih =>
+      simp only [List.foldl_cons]
+      apply ih
+      split; · exact hn
+      split; · exact hn
+      exact List.mem_append_left _ hn
+  · intro hn hl
+    unfold keepNames
+    induction w generalizing k with
+    | nil => cases hn
+    | cons x xs ih =>
+      simp only [List.foldl_cons]
+      have keep_mem : ∀ (k' : List String) (ys : List String) (m : String), m ∈ k' →
+          m ∈ ys.foldl (fun acc n => if acc.contains n then acc
+            else if acc.length ≥ maxKeptChecks then acc else acc ++ [n]) k' := by
+        intro k' ys m hm
+        induction ys generalizing k' with
+        | nil => simpa using hm
+        | cons y ys ihy =>
+          simp only [List.foldl_cons]; apply ihy
+          split; · exact hm
+          split; · exact hm
+          exact List.mem_append_left _ hm
+      rcases List.mem_cons.mp hn with rfl | hn'
+      · apply keep_mem
+        split
+        · rename_i hc; simpa using hc
+        split
+        · rename_i hge; simp at hl; omega
+        · simp
+      · apply ih
+        · exact hn'
+        · split
+          · simp at hl ⊢; omega
+          split
+          · simp at hl ⊢; omega
+          · simp at hl ⊢; omega
+
+/-- Every state `run` reaches logged the stages of the state it started from first. -/
+theorem run_handed_prefix (st : List Stage) (b : Bounds) :
+    ∀ (os : List Obs) (s : St), ∃ r, (run st b os s).2.handed = s.handed ++ r
+  | [], s => ⟨[], by simp [run]⟩
+  | o :: os, s => by
+    have he : ∃ r, (s.enter (st[s.index]!) o).handed = s.handed ++ r := ⟨_, rfl⟩
+    have hrec : ∀ s', s'.handed = (s.enter (st[s.index]!) o).handed →
+        ∃ r, (run st b os s').2.handed = s.handed ++ r := by
+      intro s' hs'
+      obtain ⟨r, hr⟩ := run_handed_prefix st b os s'
+      obtain ⟨r', hr'⟩ := he
+      exact ⟨r' ++ r, by rw [hr, hs', hr', List.append_assoc]⟩
+    simp only [run]
+    split; · exact ⟨[], by simp⟩
+    split; · exact ⟨[], by simp⟩
+    split; · exact ⟨[], by simp⟩
+    split; · exact he
+    split; · exact he
+    split
+    · split; · exact he
+      split; · exact he
+      exact hrec _ rfl
+    · exact hrec _ rfl
+
+/-- A stage that is entered (in range, within the budget, no stop seen) is logged first. -/
+theorem run_step_handed (st : List Stage) (b : Bounds) (o : Obs) (os : List Obs) (s : St)
+    (hi : s.index < st.length) (hb : overBudget b s.elapsed = false) (hc : s.cancel = false) :
+    ∃ r, (run st b (o :: os) s).2.handed = (s.enter (st[s.index]!) o).handed ++ r := by
+  have hi' : ¬ st.length ≤ s.index := Nat.not_le.mpr hi
+  have hrec : ∀ s', s'.handed = (s.enter (st[s.index]!) o).handed →
+      ∃ r, (run st b os s').2.handed = (s.enter (st[s.index]!) o).handed ++ r := by
+    intro s' hs'
+    obtain ⟨r, hr⟩ := run_handed_prefix st b os s'
+    exact ⟨r, by rw [hr, hs']⟩
+  simp only [run, hi', hb, hc, ↓reduceIte, Bool.false_eq_true]
+  split; · exact ⟨[], by simp⟩
+  split; · exact ⟨[], by simp⟩
+  split
+  · split; · exact ⟨[], by simp⟩
+    split; · exact ⟨[], by simp⟩
+    exact hrec _ rfl
+  · exact hrec _ rfl
+
+/-- DR-068.c6: after a first pass that checked nothing (under the cap and the time budget, no
+stop asked for), the pass run next is Validate, handed `_recheck`'s feedback: the requirements
+it has to check and the reason the pass gave. With `recheck_told_reason`, for a `VERDICT: FAIL`
+line those are the unmet IDs and the words after the stage. -/
+@[dr_claim "DR-068.c6"]
+theorem recheck_handed_reason (st : List Stage) (b : Bounds) (o o' : Obs) (os : List Obs)
+    (s : St) (hi : s.index < st.length) (hv : st[s.index]! = .validate)
+    (hb : overBudget b s.elapsed = false) (hc : s.cancel = false)
+    (hb' : overBudget b (s.elapsed + o.duration) = false)
+    (hs : o.stopRequested = false) (hp : o.judged.passed = false)
+    (hcap : capReached b (s.loopbacks + 1) = false)
+    (hu : o.judged.uncheckedOnly = true) (hr : s.rechecked = false)
+    (hvi : indexOf st .validate < st.length) (hvv : st[indexOf st .validate]! = .validate) :
+    ∃ rest, (run st b (o :: o' :: os) s).2.handed =
+      s.handed ++ [⟨.validate, s.kept, s.feedback, o.wrote⟩,
+        ⟨.validate, keepNames s.kept o.wrote, some (.recheck o.unmet o.reason), o'.wrote⟩] ++
+        rest := by
+  rw [failing_pass_sent_back st b o (o' :: os) s hi hv hb hc hb' hs hp hcap]
+  simp only [hu, hr, Bool.not_false, Bool.and_self, ↓reduceIte]
+  obtain ⟨r, hr'⟩ := run_step_handed st b o' os
+    { index := indexOf st .validate, loopbacks := s.loopbacks + 1, rechecked := true,
+      elapsed := (s.enter .validate o).elapsed, cancel := (s.enter .validate o).cancel,
+      route := (s.enter .validate o).route, kept := (s.enter .validate o).kept,
+      feedback := some (.recheck o.unmet o.reason), handed := (s.enter .validate o).handed }
+    hvi (by simpa using hb') (by simp [hc, hs])
+  exact ⟨r, by rw [hr']; simp [St.enter, hvv, restoreChecks]⟩
 
 end AutoSE.Staged

@@ -11,6 +11,7 @@ stated as trade-offs.
 -/
 import AutoSEModel.Dashboard.Facts
 import AutoSEModel.Tools.Listing
+import AutoSEModel.Staged
 
 namespace AutoSE.DR.DR_051
 open AutoSE.Dashboard.Facts
@@ -84,6 +85,44 @@ def keepChecks (scratchLink isDir : Bool) (entries : List Entry) (kept : List St
     else if e.size > maxKeptBytes then acc
     else if !acc.contains e.name && acc.length ≥ maxKept then acc
     else if e.readable then (if acc.contains e.name then acc else acc ++ [e.name]) else acc) kept
+
+/-- An entry `_keep_checks` may keep: not a link, a file, not an `earlier_` copy, under the size
+cap, and readable. -/
+def eligible (e : Entry) : Bool :=
+  !e.link && e.file && !e.name.startsWith earlierPrefix && decide (e.size ≤ maxKeptBytes) &&
+    e.readable
+
+/-- `keepChecks` is `Staged.keepNames` on the eligible entries' names: the run model's oracle
+(`Obs.wrote`) is those names. -/
+theorem keepChecks_step (acc : List String) (e : Entry) :
+    (if (e.link || !e.file || e.name.startsWith earlierPrefix) = true then acc
+     else if e.size > maxKeptBytes then acc
+     else if (!acc.contains e.name && decide (acc.length ≥ maxKept)) = true then acc
+     else if e.readable = true then (if acc.contains e.name = true then acc else acc ++ [e.name])
+     else acc) =
+    (if eligible e then
+      (if acc.contains e.name = true then acc
+       else if acc.length ≥ Staged.maxKeptChecks then acc else acc ++ [e.name])
+     else acc) := by
+  rcases e with ⟨n, l, f, sz, r⟩
+  simp only [eligible, maxKept, Staged.maxKeptChecks]
+  by_cases hp : n.startsWith earlierPrefix = true <;> by_cases hs : sz ≤ maxKeptBytes <;>
+    by_cases hc : acc.contains n = true <;> by_cases h40 : acc.length ≥ 40 <;>
+    cases l <;> cases f <;> cases r <;> simp_all <;> omega
+
+theorem keepChecks_eq_keepNames (entries : List Entry) (kept : List String) :
+    keepChecks false true entries kept =
+      Staged.keepNames kept ((entries.filter eligible).map (·.name)) := by
+  unfold keepChecks Staged.keepNames
+  simp only [Bool.false_or, Bool.not_true, Bool.false_eq_true, ↓reduceIte]
+  induction entries generalizing kept with
+  | nil => rfl
+  | cons e es ih =>
+    simp only [List.foldl_cons, List.filter_cons]
+    rw [keepChecks_step]
+    by_cases he : eligible e = true
+    · simp only [he, ↓reduceIte, List.map_cons, List.foldl_cons]; exact ih _
+    · simp only [he, Bool.false_eq_true, ↓reduceIte]; exact ih _
 
 /-- The amendment: "The Validate stage's kept check scripts (`_keep_checks`) skip a link for the
 same reason." -/

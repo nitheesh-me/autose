@@ -285,6 +285,93 @@ def test_staged_run_time_budget(model, tmp_path_factory, budget, obs):
         assert lean["stages"] == py["stages"]
 
 
+def _staged_checks_run(tmp_path, obs):
+    """craft with Validate, one model call per stage. A Validate reply passes, fails, or checks
+    nothing (R1 `Unverified` under `VERDICT: FAIL execute — returns None`), and writes the named
+    check scripts in the scratch folder. For each Validate call: the earlier checks put back for
+    it, and whether it was told the reason a pass that checked nothing gave."""
+    from logic.common.events import RecordingEventSink
+    from logic.common.workspace import Workspace
+    from logic.inference.types import CompletionResult, Usage
+    from logic.tiers import CRAFT
+    from logic.workflows import WorkflowRequest
+    from logic.workflows.staged import EARLIER_CHECK_PREFIX, StagedWorkflow
+    from logic.workflows.stages import EXECUTE, PLAN, VALIDATE, VALIDATE_SCRATCH_DIRECTORY
+    from tests.support.fakes import RecordingApprovalGate, ScriptedChatModel
+
+    ledger = "\n\n## REQUIREMENTS STATUS\n- R1 [{}] — Requirement R1 — Evidence: src/r1.py"
+    texts = {"PLAN": "The plan." + ledger.format("Not Started").split(" — Evidence")[0],
+             "EXECUTE": "Did it." + ledger.format("Implemented")}
+    verdicts = {"pass": ("Verified", "VERDICT: PASS"), "fail": ("Failed", "VERDICT: FAIL execute — no"),
+                "unchecked": ("Unverified", "VERDICT: FAIL execute — returns None")}
+    replies = list(obs)
+    scratch = tmp_path / VALIDATE_SCRATCH_DIRECTORY
+    seen = []
+
+    class Checking(ScriptedChatModel):
+        def _next(self, messages, tools, max_output_tokens, reasoning_effort=None):
+            if not replies:
+                raise _OutOfScript
+            stage = next(name for name in ("PLAN", "EXECUTE", "VALIDATE")
+                         if f"You are the {name} stage" in str(messages[1]["content"]))
+            if stage == "VALIDATE":
+                kind, wrote = replies.pop(0)
+                put_back = sorted(p.name[len(EARLIER_CHECK_PREFIX):]
+                                  for p in scratch.glob(EARLIER_CHECK_PREFIX + "*"))
+                sent_back = str(messages).split("# Why this was sent back")
+                told = len(sent_back) > 1 and "returns None" in sent_back[1]
+                seen.append({"checks": put_back, "told_reason": told})
+                scratch.mkdir(exist_ok=True)
+                for name in wrote:
+                    (scratch / name).write_text("print(1)\n", encoding="utf-8")
+                status, line = verdicts[kind]
+                text = "Checked." + ledger.format(status) + "\n\n" + line
+            else:
+                text = texts[stage]
+            return CompletionResult(content=text, finish_reason="stop", usage=Usage())
+
+    request = WorkflowRequest(prompt="add a retry helper", workspace=Workspace.at(tmp_path),
+                              model=Checking([]), events=RecordingEventSink(),
+                              approval_gate=RecordingApprovalGate(default=True))
+    try:
+        outcome = StagedWorkflow(CRAFT, (PLAN, EXECUTE, VALIDATE)).run(request)
+    except _OutOfScript:
+        return {"outcome": "out", "validate": seen}
+    return {"outcome": outcome.stop_reason, "validate": seen}
+
+
+@mirrors("logic.workflows.staged.StagedWorkflow.stream")
+@mirrors("logic.workflows.staged._restore_checks")
+@mirrors("logic.workflows.staged._recheck")
+@SETTINGS
+@given(obs=st.lists(st.tuples(st.sampled_from(["pass", "fail", "unchecked"]),
+                              st.lists(st.sampled_from(["check_a.py", "check_b.py", "t.sh"]),
+                                       unique=True, max_size=2).map(sorted)),
+                    min_size=1, max_size=5))
+@example(obs=[("unchecked", ["check_a.py"]), ("fail", ["check_b.py"]), ("pass", [])])
+def test_staged_run_checks_and_recheck(model, tmp_path_factory, obs):
+    """DR-068.c4 and c6: each Validate pass gets back the check scripts earlier passes kept,
+    and a pass run again after one that checked nothing is told that pass's reason."""
+    py = _staged_checks_run(tmp_path_factory.mktemp("ws"), obs)
+    # The model's oracle has a step for every stage: Plan and Execute first, Execute after a
+    # failing pass and after a second pass in a row that checked nothing.
+    steps: list[dict] = [{}, {}]
+    rechecked = False
+    for kind, wrote in obs:
+        steps.append({"passed": kind == "pass", "unchecked": kind == "unchecked", "wrote": wrote})
+        if kind == "pass":
+            break
+        if kind == "unchecked" and not rechecked:
+            rechecked = True
+        else:
+            rechecked = False
+            steps.append({})
+    lean = model("staged_checks_run", obs=steps)
+    assert lean["outcome"] == py["outcome"]
+    assert [{"checks": sorted(v["checks"]), "told_reason": v["told_reason"]}
+            for v in lean["validate"]] == py["validate"]
+
+
 @mirrors("logic.workflows.staged._StageStop.requested")
 @mirrors("logic.workflows.staged._StageStop.cause")
 @SETTINGS

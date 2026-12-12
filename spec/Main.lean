@@ -225,6 +225,30 @@ def eval (j : Json) : Except String Json := do
       | .attemptsExhausted => "attempts_exhausted"
       | .timeBudgetExhausted => "time_budget_exhausted" | .outOfOracle => "out"
     return Json.mkObj [("outcome", toJson outcome), ("stages", toJson r.2.route.length)]
+  | "staged_checks_run" =>
+    -- craft with Validate: a step per stage; a Validate step passes, fails, or checks nothing
+    -- (R1 unmet, reason "returns None"), and leaves the check scripts it wrote.
+    let obs ← j.getObjValAs? (Array Json) "obs"
+    let os ← obs.toList.mapM fun o => do
+      match o.getObjValAs? Bool "passed" with
+      | .error _ => return ({} : Staged.Obs)
+      | .ok passed =>
+        let unchecked ← o.getObjValAs? Bool "unchecked"
+        return ({ judged := ⟨passed, .execute, unchecked⟩,
+                  wrote := (← o.getObjValAs? (Array String) "wrote").toList,
+                  unmet := if passed then [] else ["R1"],
+                  reason := if unchecked then ["returns", "None"] else [] } : Staged.Obs)
+    let r := Staged.run Staged.craft {} os {}
+    let outcome := match r.1 with
+      | .completed => "completed" | .cancelled => "cancelled"
+      | .attemptsExhausted => "attempts_exhausted"
+      | .timeBudgetExhausted => "time_budget_exhausted" | .outOfOracle => "out"
+    let told : Option Feedback → Bool
+      | some (.recheck _ (_ :: _)) => true
+      | _ => false
+    return Json.mkObj [("outcome", toJson outcome),
+      ("validate", toJson ((r.2.handed.filter (·.stage == .validate)).map fun h =>
+        Json.mkObj [("checks", toJson h.checks), ("told_reason", toJson (told h.feedback))]))]
   | "count" =>
     return toJson (Tools.pyCount (← getStr j "content").toList (← getStr j "old").toList)
   | "match_count" =>

@@ -498,36 +498,34 @@ theorem verified_without_running :
 
 def failRound : List Obs := [{}, { judged := ⟨false, .execute, false⟩ }]
 
+/-- One more rejected Execute/Validate round, from Execute. -/
+def round (s : St) : St :=
+  { (s.enter .execute {}).enter .validate { judged := ⟨false, .execute, false⟩ } with
+    index := 1, loopbacks := s.loopbacks + 1, rechecked := false, feedback := some .rejected }
+
 /-- The state after `k` more rejected Execute/Validate rounds. -/
-def after (s : St) (k : Nat) : St :=
-  ⟨1, s.loopbacks + k, false, s.elapsed + 2 * k, false,
-   s.route ++ (List.replicate k [Stage.execute, Stage.validate]).flatten⟩
+def after : St → Nat → St
+  | s, 0 => s
+  | s, k + 1 => after (round s) k
+
+theorem after_loopbacks : ∀ (s : St) (k : Nat), (after s k).loopbacks = s.loopbacks + k
+  | s, 0 => rfl
+  | s, k + 1 => by rw [after, after_loopbacks]; simp [round]; omega
 
 theorem rounds_continue (k : Nat) (os : List Obs) (s : St) (hi : s.index = 1)
     (hc : s.cancel = false) (hr : s.rechecked = false) :
     run craft {} ((List.replicate k failRound).flatten ++ os) s = run craft {} os (after s k) := by
   induction k generalizing s with
-  | zero =>
-    obtain ⟨index, loopbacks, rechecked, elapsed, cancel, route⟩ := s
-    simp only at hi hc hr
-    subst hi hc hr
-    simp [after]
+  | zero => rfl
   | succ k ih =>
-    obtain ⟨index, loopbacks, rechecked, elapsed, cancel, route⟩ := s
-    simp only at hi hc
-    subst hi hc
-    have step : ∀ os', run craft {} (failRound ++ os')
-        ⟨1, loopbacks, rechecked, elapsed, false, route⟩ =
-        run craft {} os' ⟨1, loopbacks + 1, false, elapsed + 2, false,
-          route ++ [Stage.execute, Stage.validate]⟩ := by
+    have step : ∀ os', run craft {} (failRound ++ os') s = run craft {} os' (round s) := by
       intro os'
       have hx : (List.findIdx? (fun x => x == Stage.execute)
           [Stage.plan, Stage.execute, Stage.validate]).getD 0 = 1 := by decide
-      simp [run, failRound, craft, overBudget, capReached, indexOf, hx]
-    rw [List.replicate_succ, List.flatten_cons, List.append_assoc, step, ih _ rfl rfl rfl]
-    simp only [after, List.append_assoc, List.replicate_succ, List.flatten_cons, List.cons_append,
-      List.nil_append]
-    congr 2 <;> omega
+      simp [run, failRound, craft, overBudget, capReached, indexOf, hx, hi, hc, hr, round, St.enter]
+    rw [List.replicate_succ, List.flatten_cons, List.append_assoc, step,
+      ih _ rfl (by simp [round, St.enter, hc]) rfl]
+    rfl
 
 /-- Before #60: DR-003 said Validate's loopbacks are "bounded by an attempt cap and time budget".
 Under the default tuning (DR-030) there is neither: for every `k`, `k` rejected rounds are all
@@ -537,10 +535,11 @@ theorem default_loopbacks_unbounded_before (k : Nat) :
     let r := run craft {} (({} : Obs) :: (List.replicate k failRound).flatten) {}
     r.1 = .outOfOracle ∧ r.2.loopbacks = k := by
   have first : run craft {} (({} : Obs) :: (List.replicate k failRound).flatten) {} =
-      run craft {} ((List.replicate k failRound).flatten ++ []) ⟨1, 0, false, 1, false, [Stage.plan]⟩ := by
+      run craft {} ((List.replicate k failRound).flatten ++ [])
+        { (({} : St).enter .plan {}) with index := 1 } := by
     simp [run, craft, overBudget]
-  rw [first, rounds_continue k [] ⟨1, 0, false, 1, false, [Stage.plan]⟩ rfl rfl rfl]
-  simp [run, after]
+  rw [first, rounds_continue k [] _ rfl rfl rfl]
+  simp [run, after_loopbacks]
 
 /-- DR-003 (amended, #60): loopbacks are bounded by an attempt cap and a time budget when they are
 set, and both are off by default (DR-030). With the defaults, any number of rejected rounds runs;
