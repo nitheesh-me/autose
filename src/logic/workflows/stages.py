@@ -14,9 +14,11 @@ guidance rather than enforcement.
 from __future__ import annotations
 
 import os
+import stat
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from functools import partial
+from pathlib import Path
 
 from ..common.agent import BaseAgent
 from ..common.processes import ProcessManager
@@ -55,6 +57,7 @@ __all__ = [
     "StageAgent",
     "validate_scratch_guard",
     "VALIDATE_SCRATCH_DIRECTORY",
+    "scratch_is_link",
 ]
 
 DESIGN = "design"
@@ -130,6 +133,23 @@ def _read_only() -> tuple[str, ...]:
 #: when the stage ends, so nothing in it reaches the result.
 VALIDATE_SCRATCH_DIRECTORY = ".autose-scratch"
 
+
+
+def scratch_is_link(workspace: Workspace) -> bool:
+    """Whether the workspace's `.autose-scratch` is a link (or a junction).
+
+    A link there is not the validate stage's scratch directory: a repository
+    can commit one, and a command run during Execute can make one
+    (`ln -s src .autose-scratch`). Writing check scripts through it would put
+    them in the target, and removing it as scratch would delete the target,
+    files the change journal never saw (GHSA-5944-p5v6-v4x2). So the scratch
+    directory is used only when it is a real directory or not there yet.
+    """
+    entry = workspace.root / VALIDATE_SCRATCH_DIRECTORY
+    is_junction = getattr(entry, "is_junction", None)
+    return entry.is_symlink() or bool(is_junction and is_junction())
+
+
 #: A rewrite that repeats at least this many characters of the script it
 #: replaces, from its start, is reported as an append sent the expensive way.
 _RESENT_SCRIPT_CHARS = 1500
@@ -155,7 +175,9 @@ def validate_scratch_guard(
     by name keeps that text out of the command. DR-008 still holds: the
     validator cannot touch the code it is judging.
     """
-    root = workspace.resolve(VALIDATE_SCRATCH_DIRECTORY)
+    # Not `workspace.resolve`: that follows a link, and the entry is checked
+    # to be no link before every write instead.
+    root = workspace.root / VALIDATE_SCRATCH_DIRECTORY
 
     def guarded_write(
         path: str, content: str, *, workspace: Workspace, **kwargs
@@ -164,12 +186,23 @@ def validate_scratch_guard(
             resolved = workspace.resolve(path)
         except (WorkspaceEscapeError, OSError, ValueError):
             resolved = None
+        if scratch_is_link(workspace):
+            return (
+                f"Error: {VALIDATE_SCRATCH_DIRECTORY} is a link, not a directory, "
+                "so the validate stage writes nothing through it. Report what "
+                "you would have checked instead."
+            )
         if resolved is None or root not in resolved.parents:
             return (
                 "Error: the validate stage may only write check scripts inside "
                 f"{VALIDATE_SCRATCH_DIRECTORY}/, e.g. "
                 f"{VALIDATE_SCRATCH_DIRECTORY}/check_x.py. '{path}' is outside "
                 "it. Report what is wrong instead of fixing it."
+            )
+        if _shares_its_file(resolved):
+            return (
+                f"Error: '{path}' is a hard link to another file, so writing it "
+                "would change that file too. Write the check under a new name."
             )
         root.mkdir(parents=True, exist_ok=True)
         append = bool(kwargs.get("append"))
@@ -184,6 +217,21 @@ def validate_scratch_guard(
         return result
 
     return {"write_file": guarded_write}
+
+
+def _shares_its_file(path: Path) -> bool:
+    """Whether *path* is a file with another name elsewhere (a hard link).
+
+    `resolve` sees symbolic links but not hard links, and `write_file`
+    rewrites a file in place, so a hard link made in the scratch directory
+    during Execute would let Validate change the file it shares, such as a
+    source file under review (GHSA-5944-p5v6-v4x2).
+    """
+    try:
+        info = os.lstat(path)
+    except OSError:
+        return False
+    return stat.S_ISREG(info.st_mode) and info.st_nlink > 1
 
 
 #: Why a read-only stage runs no command where the shell is not POSIX sh.

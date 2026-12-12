@@ -54,6 +54,7 @@ from logic.common.tools.editing import edit_file  # noqa: E402
 from logic.common.tools.shell import run_command  # noqa: E402
 from logic.common.workspace import Workspace  # noqa: E402
 from logic.inference.types import ToolCall  # noqa: E402
+from logic.workflows.staged import _remove_scratch  # noqa: E402
 from logic.workflows.stages import STAGES  # noqa: E402
 from tests.support.fakes import (  # noqa: E402
     ScriptedChatModel,
@@ -671,3 +672,38 @@ def test_skip_directories_unchanged_since_before_dr_074():
     assert sorted(re.findall(r'"([^"]+)"', m.group(1))) == sorted(filesystem._SKIP_DIRECTORIES)
     now = (SRC / "logic/common/tools/filesystem.py").read_text(encoding="utf-8")
     assert _result_shapes(before) == _result_shapes(now)
+
+
+# -- the validate stage's scratch directory (DR-008.c7) --------------------------------
+
+_SCRATCH_KIND = st.sampled_from(["absent", "dir", "file", "link"])
+_OTHER_KIND = st.sampled_from(["absent", "dir", "file"])
+_LINK_TARGET = st.sampled_from(["src", "app.py", ".", "missing", "../outside"])
+
+
+@mirrors("logic.workflows.staged._remove_scratch")
+@mirrors("logic.workflows.stages.scratch_is_link")
+@pytest.mark.skipif(os.name == "nt", reason="needs POSIX symlinks")
+@settings(max_examples=60, deadline=None)
+@given(scratch=_SCRATCH_KIND, target=_LINK_TARGET, src=_OTHER_KIND, app=_OTHER_KIND)
+def test_remove_scratch(model, tmp_path_factory, scratch, target, src, app):
+    base = tmp_path_factory.mktemp("scratch")
+    root = base / "ws"
+    root.mkdir()
+    (base / "outside").mkdir()
+    entries = []
+    for name, kind in ((".autose-scratch", scratch), ("src", src), ("app.py", app)):
+        path = root / name
+        if kind == "dir":
+            path.mkdir()
+            (path / "inner.txt").write_text("x", encoding="utf-8")
+        elif kind == "file":
+            path.write_text("x", encoding="utf-8")
+        elif kind == "link":
+            path.symlink_to(target)
+        if kind != "absent":
+            entries.append([name, kind, target])
+    _remove_scratch(Workspace.at(root))
+    lean = model("tools_remove_scratch", entries=entries)
+    assert sorted(os.listdir(root)) == sorted(lean)
+    assert (base / "outside").is_dir()

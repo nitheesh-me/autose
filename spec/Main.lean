@@ -258,6 +258,15 @@ def eval (j : Json) : Except String Json := do
   | "agentloop_final_answer" => AgentLoop.Json.finalAnswer j
   | "agentloop_facts" => AgentLoop.Json.facts j
   | "tools_edit_file" => Tools.Diff.eval "tools_edit_file" j
+  | "tools_remove_scratch" =>
+    let entries ← j.getObjValAs? (Array (Array String)) "entries"
+    let fs : Tools.Scratch.Top := entries.toList.map fun e =>
+      let name := e.getD 0 ""
+      match e.getD 1 "" with
+      | "dir" => (name, .dir)
+      | "link" => (name, .link (e.getD 2 ""))
+      | _ => (name, .file)
+    return toJson ((Tools.Scratch.removeScratch fs).map (·.1))
   | "tools_preview" => Tools.Diff.eval "tools_preview" j
   | "tools_floor_cap" => Tools.Diff.eval "tools_floor_cap" j
   | "tools_safe_name" => Tools.Diff.eval "tools_safe_name" j

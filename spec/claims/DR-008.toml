@@ -50,3 +50,11 @@ kind = "safety"
 scope = "model"
 reason = ""
 python = ["logic.workflows.stages.StageSpec.can_write", "logic.workflows.stages.validate_scratch_guard"]
+
+[[claim]]
+id = "DR-008.c7"
+quote = "a `.autose-scratch` that is a link is not the scratch directory: the validation stage writes nothing through it, and the cleanup when the stage ends removes neither the link nor what it points to."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.workflows.staged._remove_scratch", "logic.workflows.stages.validate_scratch_guard", "logic.workflows.stages.scratch_is_link"]
