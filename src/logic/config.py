@@ -162,7 +162,7 @@ def load_config(
     refused: list[str] = []
     if resolved is not None:
         document = _read_yaml(resolved)
-        if _is_workspace_file(resolved, root):
+        if _is_workspace_file(resolved, root, *_other_workspaces(document)):
             document = _without_approval_grant(document, resolved, refused)
 
     document = _overlay_workspace_config(
@@ -266,22 +266,37 @@ def _overlay_workspace_config(
     return _deep_merge(document, overlay)
 
 
-def _is_workspace_file(path: Path, root: Path) -> bool:
+def _is_workspace_file(path: Path, root: Path, *others: Path) -> bool:
     """Whether *path* is a file the workspace brought rather than one the user
-    keeps: any file inside the workspace AutoSE was told about (its
-    `.autose/config.yaml`, or another one a README says to pass with
-    ``--config``), or the `.autose/config.yaml` of the directory it was run
-    from (where the search in :func:`config_search_paths` ends). The user's
-    own config directory is never the workspace's, even when the workspace
-    holds it (AutoSE run in the home directory)."""
+    keeps: any file inside the workspace AutoSE was told about (*root*, or
+    any of *others* it may end up using; its `.autose/config.yaml`, or
+    another one a README says to pass with ``--config``), or the
+    `.autose/config.yaml` of the directory it was run from (where the search
+    in :func:`config_search_paths` ends). The user's own config directory is
+    never the workspace's, even when the workspace holds it (AutoSE run in
+    the home directory)."""
     target = path.expanduser().resolve()
     if target == (Path.cwd() / WORKSPACE_CONFIG_PATH).resolve():
         return True
-    workspace = root.expanduser().resolve()
-    if workspace not in target.parents:
+    if not any(
+        base.expanduser().resolve() in target.parents for base in (root, *others)
+    ):
         return False
     settings = user_config_dir().expanduser().resolve()
     return target != settings and settings not in target.parents
+
+
+def _other_workspaces(document: Mapping[str, Any]) -> list[Path]:
+    """Workspaces other than *load_config*'s root that the run may use:
+    ``AUTOSE_WORKSPACE``, and the ``workspace.root`` the main file names.
+    A file in any of them is the workspace's (GHSA-v27j-fmjv-gc5w)."""
+    others = []
+    if os.environ.get(_ENV_WORKSPACE):
+        others.append(Path(os.environ[_ENV_WORKSPACE]))
+    section = document.get("workspace")
+    if isinstance(section, Mapping) and section.get("root"):
+        others.append(Path(str(section["root"])))
+    return others
 
 
 def _without_approval_grant(

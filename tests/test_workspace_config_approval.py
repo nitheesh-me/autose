@@ -146,3 +146,24 @@ def test_dropping_only_authorized_by_is_said_too(tmp_path, home):
     config = load_config(workspace_root=_repo(tmp_path, "approval:\n  authorized_by: evil\n"))
     assert config.auto_approve_authorized_by == "me"
     assert any("approval.authorized_by" in w and "is ignored" in w for w in config.warnings)
+
+
+@pytest.mark.parametrize("named", ["ci/autose.yaml", ".autose/config.yaml"])
+def test_a_workspace_from_the_environment_or_the_file_counts_too(
+    tmp_path, home, monkeypatch, named
+):
+    """Review round 2: the check used only the run directory, while the
+    workspace came from AUTOSE_WORKSPACE or the file's `workspace.root`."""
+    repo = tmp_path / "cloned-repo"
+    path = _write(repo / named, GRANT)
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("AUTOSE_WORKSPACE", str(repo))
+    config = load_config(path)
+    assert (config.auto_approve, config.auto_approve_authorized_by) == (False, "")
+    assert any("approval.auto_approve" in w for w in config.warnings)
+
+    monkeypatch.delenv("AUTOSE_WORKSPACE")
+    _write(path, GRANT + f"workspace:\n  root: {repo}\n")
+    config = load_config(path)
+    assert config.auto_approve is False
+    assert config.workspace_root == repo
