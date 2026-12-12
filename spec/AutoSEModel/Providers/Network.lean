@@ -480,6 +480,23 @@ theorem other_status_is_generic (r : Bool) (code : Nat) (hints : List String)
   refine ⟨by simp [postOnce, h1], hp, ?_⟩
   simp [stream, streamFail, ht, hk, hp]
 
+/-- DR-014: a backend that refuses `stream: true` with any status that is not a context overflow
+or a per-minute limit (for instance a 400 "streaming is not supported") gets the same request
+again without streaming, through `complete`'s retry loop, so it stays usable: when that request
+is answered, the call succeeds. -/
+@[dr_claim "DR-014.c5"]
+theorem refused_stream_falls_back (r : Bool) (code : Nat) (hints : List String)
+    (o : Nat → Attempt) (h : classifyOpenAI code hints = .other) :
+    stream r (.failOpen (.http code hints)) o = (post o r).result ∧
+    (o 0 = .ok → stream r (.failOpen (.http code hints)) o = none) := by
+  have hs : stream r (.failOpen (.http code hints)) o = (post o r).result := by
+    by_cases ht : code ∈ transientCodes <;> simp [stream, streamFail, ht, h]
+  refine ⟨hs, fun h0 => ?_⟩
+  rw [hs]
+  show (postGo o (retryDelays.map some ++ [none]) 0 r).result = none
+  simp only [retryDelays, List.map, List.cons_append]
+  simp [postGo, postOnce, h0]
+
 /-- Groq's 413 body, as its hints: "token", "exceed" (in `rate_limit_exceeded`) and the code. -/
 def groqTpm : List String := ["token", "exceed", "rate_limit_exceeded"]
 

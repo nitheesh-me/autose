@@ -266,4 +266,39 @@ theorem git_env (upper : String → String) (env : Env) :
       · right; subst h; simp
     · right; subst h; simp
 
+/-! ## Claims over the sites table -/
+
+/-- DR-073: exactly one site starts a child with no `env=`, so it inherits AutoSE's whole
+environment: the Windows `taskkill` in `processes.py`. -/
+@[dr_claim "DR-073.c7"]
+theorem taskkill_only_inherits :
+    sites.filter (·.env == .inherited) = [⟨taskkill, "subprocess.run", .inherited⟩] := by
+  decide
+
+/-- DR-064: background commands (the two `Popen` calls in `BackgroundProcess.launch`, POSIX and
+Windows) get `_unbuffered_environment()`, which holds `PYTHONUNBUFFERED=1`. That a Python child
+then writes each line when it prints it is Python's documented meaning of the variable; the model
+covers AutoSE's half, that the variable is set. -/
+@[dr_claim "DR-064.c3"]
+theorem background_unbuffered (upper : String → String) (env : Env) :
+    (∀ s ∈ sites, s.function = "logic.common.processes.BackgroundProcess.launch" →
+      s.env = .strippedUnbuffered) ∧
+    (sites.filter (·.function == "logic.common.processes.BackgroundProcess.launch")).length = 2 ∧
+    get (unbufferedEnv upper env) "PYTHONUNBUFFERED" = some "1" :=
+  ⟨by decide, by decide, get_setKey _ _ _⟩
+
+/-- DR-025: every git call goes through `run_git` (the one site whose environment is `run_git`'s),
+and that environment holds `GIT_OPTIONAL_LOCKS=0`, `GIT_PAGER=cat` and `GIT_TERMINAL_PROMPT=0`.
+What git does with them is git's documented behaviour; the model covers AutoSE's half, that they
+are set on every call. -/
+@[dr_claim "DR-025.c7"]
+theorem git_hardened_every_call (upper : String → String) (env : Env) :
+    sites.filter (·.env == .strippedGit) =
+      [⟨"logic.common.repository.run_git", "subprocess.run", .strippedGit⟩] ∧
+    get (gitEnv upper env) "GIT_OPTIONAL_LOCKS" = some "0" ∧
+    get (gitEnv upper env) "GIT_PAGER" = some "cat" ∧
+    get (gitEnv upper env) "GIT_TERMINAL_PROMPT" = some "0" :=
+  let h := git_env upper env
+  ⟨by decide, h.1, h.2.1, h.2.2.1⟩
+
 end AutoSE.Tools.Env

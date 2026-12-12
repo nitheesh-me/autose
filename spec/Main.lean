@@ -684,6 +684,13 @@ def eval (j : Json) : Except String Json := do
       proposes := ← t.getObjValAs? Bool "proposes", mentioned := ← pairs "mentioned",
       functions := ← pairs "functions" }
     return Json.arr ((Session.FollowUps.suggest tf).toArray.map fun (l, p) => toJson #[l, p])
+  | "msg_cancellation" => Pipeline.MessagesJson.evalFn "msg_cancellation" j
+  | "msg_out_of_time" => Pipeline.MessagesJson.evalFn "msg_out_of_time" j
+  | "msg_stuck" => Pipeline.MessagesJson.evalFn "msg_stuck" j
+  | "msg_review_words" => Pipeline.MessagesJson.evalFn "msg_review_words" j
+  | "msg_failure" => Pipeline.MessagesJson.evalFn "msg_failure" j
+  | "msg_stage_stop" => Pipeline.MessagesJson.evalFn "msg_stage_stop" j
+  | "msg_bound_reason" => Pipeline.MessagesJson.evalFn "msg_bound_reason" j
   | "web_refuse" =>
     let table ← (← j.getObjValAs? (Array Json) "table").toList.mapM webEntry
     let resolve := fun h => ((table.find? (·.1 == h)).map (·.2)).getD none

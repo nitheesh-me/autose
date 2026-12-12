@@ -55,9 +55,9 @@ python = ["logic.common.tools.git.git_status", "logic.common.tools.git.git_diff"
 id = "DR-025.c7"
 quote = 'Environment hardening on every call: `GIT_OPTIONAL_LOCKS=0` so an inspection never blocks on or takes the index lock, `GIT_PAGER=cat` so a repository that configures a forced pager cannot hang a captured pipe, and `GIT_TERMINAL_PROMPT=0` so nothing can block waiting for credentials.'
 kind = "safety"
-scope = "out-of-scope"
-reason = "Relies on the external git binary honouring environment variables."
-python = []
+scope = "model"
+reason = ""
+python = ["logic.common.repository.run_git"]
 
 [[claim]]
 id = "DR-025.c8"

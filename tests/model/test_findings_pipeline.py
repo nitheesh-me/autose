@@ -362,3 +362,38 @@ def test_spark_refuses_a_second_file_before_asking_to_approve_it(tmp_path):
         journal=ChangeJournal(ws)))
     assert [request.arguments["path"] for request in gate.requests] == ["a.py"]
     assert (tmp_path / "b.py").read_text() == "x = 1\n"
+
+
+@finding(15)
+def test_a_stop_after_a_file_was_written_back_says_how_to_review_what_it_names(tmp_path):
+    """DR-045.c15 — `AutoSE.Pipeline.Messages.edited_back_file_named_without_review`.
+
+    Execute writes a.py and then writes back what it held. The journal drops the change (#50),
+    but the run's memory still lists a.py, so a stop on the dashboard says "1 file(s) were
+    already changed: a.py." and, with no change recorded, gives no way to review or revert it.
+    """
+    from gui.bridge import dashboard_review_changes
+    from logic.common.cancel import CancelToken
+
+    (tmp_path / "a.py").write_text("x = 1\n")
+    cancel = CancelToken()
+
+    class _StopAfterTwoWrites(RecordingEventSink):
+        def emit(self, event):
+            super().emit(event)
+            if event.type == "tool_completed" and len(self.of_type("tool_completed")) == 2:
+                cancel.request("")
+
+    script = [_answer("The plan.\n\n## REQUIREMENTS STATUS\n- R1 [Not Started] — Requirement R1"),
+              _tool("write_file", "c1", path="a.py", content="x = 2\n"),
+              _tool("write_file", "c2", path="a.py", content="x = 1\n"),
+              _answer("never reached")]
+    ws = Workspace.at(tmp_path)
+    journal = ChangeJournal(ws)
+    outcome = CraftWorkflow().run(WorkflowRequest(
+        prompt="change a", workspace=ws, model=ScriptedChatModel(script),
+        events=_StopAfterTwoWrites(), approval_gate=RecordingApprovalGate(default=True),
+        cancel=cancel, journal=journal, review_changes=dashboard_review_changes))
+    assert outcome.stop_reason == "cancelled" and journal.changes == ()
+    named = "already changed: a.py" in outcome.answer
+    assert not named or "Review them" in outcome.answer

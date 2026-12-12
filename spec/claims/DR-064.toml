@@ -23,9 +23,9 @@ python = ["logic.common.processes.BackgroundProcess._append"]
 id = "DR-064.c3"
 quote = "Background commands run with `PYTHONUNBUFFERED=1`, so a Python server's first line arrives when it is printed."
 kind = "architecture"
-scope = "out-of-scope"
-reason = "Buffering behaviour of an external Python runtime."
-python = ["logic.common.processes._unbuffered_environment"]
+scope = "model"
+reason = ""
+python = ["logic.common.processes._unbuffered_environment", "logic.common.processes.BackgroundProcess.launch"]
 
 [[claim]]
 id = "DR-064.c4"

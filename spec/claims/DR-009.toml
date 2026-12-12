@@ -63,9 +63,9 @@ python = ["logic.workflows.staged._StageStop", "logic.common.agent.BaseAgent._it
 id = "DR-009.c8"
 quote = "The stop is reported through `agent_cancelled` with the reason \"the time budget ran out\", and the run ends `time_budget_exhausted`, naming what was kept and the files already changed, as a stopped run does (DR-030), and keeping nothing of the stopped stage, as a person's stop keeps nothing of it."
 kind = "ux"
-scope = "out-of-scope"
-reason = "Event payload and message text (BaseAgent._cancelled, StagedWorkflow._out_of_time), and their wording in the terminal and dashboard; tested in tests/test_staged_workflow.py, tests/test_tui.py and tests/test_trace.py."
-python = ["logic.common.agent.BaseAgent._cancelled", "logic.workflows.staged.StagedWorkflow._out_of_time"]
+scope = "model"
+reason = ""
+python = ["logic.common.agent.BaseAgent._cancelled", "logic.workflows.staged.StagedWorkflow._out_of_time", "logic.workflows.staged._StageStop.reason", "logic.workflows.staged._StageStop.cause", "logic.workflows.staged._bound_reason", "logic.workflows.staged.StagedWorkflow._run_stage"]
 
 [[claim]]
 id = "DR-009.c9"
