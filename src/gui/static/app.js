@@ -3717,7 +3717,11 @@ dom.messages.addEventListener("keydown", (event) => {
 
 async function setYolo(on) {
   if (on && !window.confirm(
-    "Turn on YOLO mode?\n\nEvery shell command, file change, web call and plan, in every open session, will run without asking you. Anything waiting now runs at once.\n\nIt stays on until you turn it off or the dashboard restarts."
+    "Turn on YOLO mode?\n\nEvery shell command, file change, web call and plan, in every open session, will run without asking you. Anything waiting now runs at once.\n\n" +
+    (state && state.commands_confined === false
+      ? "Commands do not run in a sandbox here: a command the shell check does not recognise can reach outside the workspace with nobody reading it first.\n\n"
+      : "") +
+    "It stays on until you turn it off or the dashboard restarts."
   )) return;
   const result = await post("/api/yolo", { enabled: on });
   if (result) {

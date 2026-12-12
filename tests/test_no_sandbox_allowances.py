@@ -241,7 +241,7 @@ def test_a_dashboard_workspace_rule_does_not_run_a_command_unasked(scripted, tmp
 
 
 def test_the_start_up_notice_says_every_command_asks(no_sandbox):
-    assert "no standing allowance covers one" in (sandbox.notice() or "")
+    assert "no standing allowance covers a command" in (sandbox.notice() or "")
 
 
 def test_with_a_sandbox_there_is_no_notice_about_auto_approval():
@@ -281,3 +281,43 @@ def test_headless_yes_warns_without_a_sandbox(machine, without_a_sandbox, monkey
         lines = [json.loads(line) for line in out.getvalue().splitlines() if line.strip()]
         warnings = [line["message"] for line in lines if line.get("type") == "warning"]
         assert any(w.startswith("Auto-approval is on") for w in warnings) is expected, lines
+
+
+def _unconfined(state) -> bool:
+    return any(w.startswith("Auto-approval is on and commands do not run") for w in state["warnings"])
+
+
+def test_the_dashboard_warns_under_yolo_without_a_sandbox(scripted, tmp_path, no_sandbox):  # noqa: F811
+    """YOLO is the dashboard's auto-approval: the warning follows it, on every snapshot."""
+    bridge = _bridge(scripted, tmp_path, [answer("done")])
+    state = bridge.snapshot()
+    assert state["commands_confined"] is False
+    assert not _unconfined(state)
+    assert _unconfined(bridge.set_yolo(True))
+    assert not _unconfined(bridge.set_yolo(False))
+
+
+def test_the_dashboard_warning_survives_a_reload(scripted, tmp_path, without_a_sandbox, monkeypatch):  # noqa: F811
+    """`--yes` carries over a reload, and so does its warning (it is worked out per snapshot)."""
+    from dataclasses import replace
+
+    from gui.bridge import SessionBridge
+    from tests.support.fakes import ScriptedChatModel
+    from tests.test_gui import _config
+
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "cfg"))
+    monkeypatch.delenv("AUTOSE_CONFIG", raising=False)
+    scripted["model"] = ScriptedChatModel([answer("x")])
+    config = replace(_config(tmp_path), auto_approve=True, auto_approve_authorized_by="me (--yes)")
+    bridge = SessionBridge(config, default_tier="spark")
+    assert _unconfined(bridge.snapshot())
+    bridge.reload()
+    assert bridge.snapshot()["auto_approve"] is True
+    assert _unconfined(bridge.snapshot())
+
+
+def test_with_a_sandbox_the_dashboard_has_no_such_warning(scripted, tmp_path):  # noqa: F811
+    bridge = _bridge(scripted, tmp_path, [answer("done")])
+    state = bridge.set_yolo(True)
+    assert state["commands_confined"] is True
+    assert not _unconfined(state)

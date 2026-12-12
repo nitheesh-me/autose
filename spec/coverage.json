@@ -81,7 +81,7 @@
     "functions_mirrored": 276,
     "mirrors_diff_tested": 349,
     "mirrors_total": 557,
-    "lean_theorems": 612,
+    "lean_theorems": 614,
     "sorry_free": true
   },
   "by_dr": {
@@ -12143,6 +12143,8 @@
         "tui.approval.TerminalApprovalGate.request"
       ],
       "proved_by": [
+        "AutoSE.Approval.NoSandbox.Dash.add_allowance_answers_no_command",
+        "AutoSE.Approval.NoSandbox.Dash.resolve_answers_no_other_command",
         "AutoSE.Approval.NoSandbox.every_command_asks"
       ],
       "refuted_by": [],
@@ -12153,13 +12155,14 @@
       "dr": "DR-086",
       "kind": "ux",
       "status": "out-of-scope",
-      "quote": "`--yes` and `approval.auto_approve` are left as they are, because the person chose them explicitly, but the start-up warnings say that commands then run unread and unconfined.",
+      "quote": "`--yes`, `approval.auto_approve` and the dashboard's YOLO mode are left as they are, because the person chose them explicitly, but the start-up warnings, the dashboard's warnings and YOLO's confirmation say that commands then run unread and unconfined.",
       "python": [
-        "logic.common.sandbox.auto_approval_notice"
+        "logic.common.sandbox.auto_approval_notice",
+        "gui.bridge.SessionBridge.snapshot"
       ],
       "proved_by": [],
       "refuted_by": [],
-      "reason": "Start-up output of three front ends; tested by tests/test_no_sandbox_allowances.py."
+      "reason": "Start-up output of three front ends and the dashboard's warnings; tested by tests/test_no_sandbox_allowances.py."
     }
   ],
   "python": [

@@ -157,12 +157,12 @@ def main(argv: list[str] | None = None) -> int:
                 config.auto_approve_authorized_by or _invoking_user()
             ),
         )
-    unconfined = auto_approval_notice() if config.auto_approve else None
-    if unconfined:
-        # Also in the dashboard's own warnings, where the person reads them.
-        config = replace(config, warnings=(*config.warnings, unconfined))
     for message in config.warnings:
         print(f"warning: {message}", file=sys.stderr)
+    # The dashboard shows it too, worked out again on every snapshot (bridge).
+    unconfined = auto_approval_notice() if config.auto_approve else None
+    if unconfined:
+        print(f"warning: {unconfined}", file=sys.stderr)
 
     return serve(
         config,

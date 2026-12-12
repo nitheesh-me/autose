@@ -93,8 +93,8 @@ python = ["logic.common.allowances.offer_for", "logic.common.allowances.standing
 
 [[claim]]
 id = "DR-086.c12"
-quote = "`--yes` and `approval.auto_approve` are left as they are, because the person chose them explicitly, but the start-up warnings say that commands then run unread and unconfined."
+quote = "`--yes`, `approval.auto_approve` and the dashboard's YOLO mode are left as they are, because the person chose them explicitly, but the start-up warnings, the dashboard's warnings and YOLO's confirmation say that commands then run unread and unconfined."
 kind = "ux"
 scope = "out-of-scope"
-reason = "Start-up output of three front ends; tested by tests/test_no_sandbox_allowances.py."
-python = ["logic.common.sandbox.auto_approval_notice"]
+reason = "Start-up output of three front ends and the dashboard's warnings; tested by tests/test_no_sandbox_allowances.py."
+python = ["logic.common.sandbox.auto_approval_notice", "gui.bridge.SessionBridge.snapshot"]

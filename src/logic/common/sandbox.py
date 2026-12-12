@@ -536,8 +536,9 @@ def notice(settings: SandboxSettings | None = None) -> str | None:
     if found.settings.mode == "off":
         return (
             "Commands run without the sandbox (sandbox.mode: off): only the shell "
-            "check stands between a command and the rest of this machine, so every "
-            "command asks you first: no standing allowance covers one."
+            "check stands between a command and the rest of this machine, so no "
+            "standing allowance covers a command: each is put to you unless "
+            "auto-approval is on."
         )
     if found.settings.mode == "require":
         return (
@@ -547,15 +548,16 @@ def notice(settings: SandboxSettings | None = None) -> str | None:
     return (
         f"No sandbox for commands: {found.reason}. They run under the shell check "
         "alone, which cannot recognise every command that reaches outside the "
-        "workspace, so every command asks you first: no standing allowance covers "
-        "one. Install bubblewrap, or set sandbox.mode: require to refuse "
-        "commands instead."
+        "workspace, so no standing allowance covers a command: each is put to "
+        "you unless auto-approval is on. Install bubblewrap, or set "
+        "sandbox.mode: require to refuse commands instead."
     )
 
 
 def auto_approval_notice(settings: SandboxSettings | None = None) -> str | None:
-    """What to say at start-up when ``--yes`` or ``approval.auto_approve`` runs
-    commands unasked and there is no sandbox, or ``None``.
+    """What to say when auto-approval (``--yes``, ``approval.auto_approve``, or
+    the dashboard's YOLO mode) runs commands unasked and there is no sandbox,
+    or ``None``.
 
     Auto-approval is the person's explicit choice and stays as it is; they are
     told that a command the shell check does not recognise then reaches
@@ -566,6 +568,6 @@ def auto_approval_notice(settings: SandboxSettings | None = None) -> str | None:
     return (
         "Auto-approval is on and commands do not run in a sandbox here: a command "
         "the shell check does not recognise can reach outside the workspace with "
-        "nobody reading it first. Drop --yes (or approval.auto_approve) to be "
-        "asked, or install bubblewrap."
+        "nobody reading it first. Turn auto-approval off to be asked, or "
+        "install bubblewrap."
     )
