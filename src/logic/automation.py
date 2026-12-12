@@ -46,6 +46,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any, Protocol
 
+from .common import sandbox
 from .common.environment import child_environment
 from .common.tools.shell import refuse_escaping_command
 from .errors import AutoSEError
@@ -400,10 +401,16 @@ def run_watch_command(
     refusal = refuse_escaping_command(command)
     if refusal:
         raise InvalidAutomationError(refusal.removeprefix("Error: "))
+    # It runs what the agent wrote (a test suite, a build), so it runs in the
+    # agent's sandbox too (DR-086).
+    unconfined = sandbox.refusal()
+    if unconfined:
+        return CommandResult(-1, unconfined.removeprefix("Error: "))
+    boxed = sandbox.shell(command, root=root)
     try:
-        completed = subprocess.run(  # noqa: S602 - the user's own command, by design
-            command,
-            shell=True,
+        completed = subprocess.run(  # noqa: S603 - the user's own command, by design
+            boxed or command,
+            shell=boxed is None,
             cwd=root,
             capture_output=True,
             text=True,
@@ -411,6 +418,7 @@ def run_watch_command(
             # A watcher's probe reads its own configuration, not the shell
             # AutoSE was started from (DR-073).
             env=child_environment(),
+            start_new_session=boxed is not None,
         )
     except subprocess.TimeoutExpired:
         return CommandResult(-1, f"the command timed out after {timeout:g} seconds")

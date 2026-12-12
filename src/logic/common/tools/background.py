@@ -17,6 +17,7 @@ from __future__ import annotations
 import time
 from pathlib import Path
 
+from .. import sandbox
 from ..processes import BackgroundProcess, ProcessError, ProcessManager
 from ..tool import NothingStarted
 from ..workspace import Workspace
@@ -75,14 +76,22 @@ def start_in_background(
     cwd: Path,
     shown_cwd: str = ".",
     settle: float | None = None,
+    root: Path | None = None,
 ) -> str:
     """Start *command* through the manager and report its first moments.
 
-    *settle* defaults to :data:`FIRST_LOOK_SECONDS`, read when called.
+    *settle* defaults to :data:`FIRST_LOOK_SECONDS`, read when called. With the
+    workspace *root*, the command runs in its sandbox when there is one
+    (DR-086).
     """
     settle = FIRST_LOOK_SECONDS if settle is None else settle
+    argv = (
+        sandbox.shell(command, root=root, cwd=cwd, die_with_parent=False)
+        if root is not None
+        else None
+    )
     try:
-        process = processes.start(command, cwd=cwd, shown_cwd=shown_cwd)
+        process = processes.start(command, cwd=cwd, shown_cwd=shown_cwd, argv=argv)
     except ProcessError as exc:
         return NothingStarted(f"Error: {exc}")
     except (OSError, ValueError) as exc:

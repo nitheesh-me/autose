@@ -228,10 +228,15 @@ def test_the_handlers_never_reach_a_shell(repository, monkeypatch):
     monkeypatch.setattr(subprocess, "run", spy)
     git_status(workspace=repository)
 
-    assert seen, "git_status did not invoke subprocess"
-    for call in seen:
-        assert isinstance(call["arguments"], list)
-        assert call["arguments"][0] == "git"
+    # In the sandbox (DR-086), git is what bubblewrap runs, after its `--`;
+    # the sandbox's own one-time check of bubblewrap is not a git call.
+    calls = [call for call in seen if "git" in call["arguments"]]
+    assert calls, "git_status did not invoke subprocess"
+    for call in calls:
+        arguments = call["arguments"]
+        assert isinstance(arguments, list)
+        command = arguments if arguments[0] == "git" else arguments[arguments.index("--") + 1 :]
+        assert command[0] == "git"
         assert not call["kwargs"].get("shell", False)
 
 

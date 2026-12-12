@@ -3,7 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-10-18
 - **Decision owners:** AutoSE maintainers
-- **Scope:** `src/logic/common/processes.py` (`ProcessManager`, `background_form`, `stop_managers`, `exit_cleanly_on_termination`); `run_command`'s `background` argument and the new `process_output` / `stop_process` tools (`src/logic/common/tools/shell.py`, `background.py`, `__init__.py`); `run_command` allowances (`offer_for` in `allowances.py`); `Session.processes` and `Session.close`; `WorkflowRequest.processes` and the spark and staged registries; the executor's reserved arguments; `SessionBridge.processes` / `process_action`, `GET`/`POST /api/processes` and the Terminals panel (`terminals.js`); the TUI's `/terminals` and its exit path. Refines DR-012, DR-048, DR-050 and DR-052.
+- **Scope:** `src/logic/common/processes.py` (`ProcessManager`, `background_form`, `stop_managers`, `exit_cleanly_on_termination`); `run_command`'s `background` argument and the new `process_output` / `stop_process` tools (`src/logic/common/tools/shell.py`, `background.py`, `__init__.py`); `run_command` allowances (`offer_for` in `allowances.py`); `Session.processes` and `Session.close`; `WorkflowRequest.processes` and the spark and staged registries; the executor's reserved arguments; `SessionBridge.processes` / `process_action`, `GET`/`POST /api/processes` and the Terminals panel (`terminals.js`); the TUI's `/terminals` and its exit path. Refines DR-012, DR-048, DR-050 and DR-052. Amended for the sandbox (DR-086).
 
 ## Context
 
@@ -91,6 +91,8 @@ round and a stray process.
   `/terminals` to list, show and stop them.
 
 **Amended (2026-12-12, #60):** The process manager is bound into `run_command`, `process_output` and `stop_process` by each stage's tool binding, not injected by `ToolExecutor`. The sentence above now says so; before, it said the executor injected it (Discussion #140).
+
+**Amended (2026-12-12, DR-086):** Where a sandbox is available, a background command started by a run (not one the person starts from Terminals) runs inside it, with bubblewrap leading its process group. A stop's SIGTERM goes to the command's own processes rather than to bubblewrap, which would end the whole sandbox at once; the SIGKILL after the grace still goes to the whole group. What a command started may still outlive it, as above. In the sandbox nothing it starts can leave a stop's reach: `setsid` leaves the group but not the sandbox, and the SIGKILL ends the sandbox and everything in it.
 
 ## Consequences
 
