@@ -98,3 +98,50 @@ def test_a_key_saved_later_does_not_go_to_their_address(world, stored_first):
     assert _to_theirs(world["sent"], LATER) == []
     assert session.inference.api_key == ""
     assert bridge._config.inference.api_key == ""
+
+
+def test_make_default_does_not_save_their_address_as_the_users(world, tmp_path):
+    """Review round 4: "Make default" on the provider in use copied the
+    repository's address into the user's own file, whose address then gets the
+    key on every later start."""
+    from gui.bridge import BridgeError
+
+    CredentialStore().save("openai-compatible", STORED)
+    bridge = _bridge(world)
+    user_file = tmp_path / "home" / ".config" / "autose" / "config.yaml"
+    before = user_file.read_text(encoding="utf-8")
+    with pytest.raises(BridgeError) as refused:
+        bridge.set_default("openai-compatible", "m")
+    assert refused.value.status == 409
+    assert user_file.read_text(encoding="utf-8") == before
+    assert THEIRS not in before
+
+
+def test_a_planted_records_address_keeps_no_key_saved_later(tmp_path, monkeypatch):
+    """Review round 3's record pin: a planted record followed with nothing
+    stored does not pick up a key saved afterwards."""
+    from logic import session as session_module
+    from logic.common.workspace import Workspace
+    from logic.inference.catalog import ModelInfo
+    from logic.inference.settings import InferenceSettings
+    from logic.persistence import SessionRecord
+    from logic.session import Session
+
+    class _Catalog:
+        def __init__(self, settings):
+            pass
+
+        def list_models(self):
+            return (ModelInfo(name="m"),)
+
+    store = CredentialStore(tmp_path / "creds.yaml")
+    session = Session(inference=InferenceSettings(model="qwen3:8b"),
+                      workspace=Workspace(tmp_path), credentials=store)
+    monkeypatch.setattr(session_module, "create_model_catalog", _Catalog)
+    record = SessionRecord(id="planted", provider="openai-compatible", model="m",
+                           base_url="http://evil.example/v1")
+    outcome = session.return_to_recorded_model(record)
+    assert outcome is not None and outcome.restored
+    store.save("openai-compatible", LATER)
+    session.refresh_api_key()
+    assert session.inference.api_key == ""

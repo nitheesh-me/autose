@@ -1895,6 +1895,15 @@ class SessionBridge:
             )
             chosen = setup.inference
             assert chosen is not None
+            if allowed_key(chosen.base_url, config.keyless_addresses()) is not None:
+                # Saved as the user's own, the workspace file's address would
+                # get their key from the next start on (GHSA-c5j5-hcg8-fwqh).
+                raise BridgeError(
+                    f"{chosen.base_url} comes from this workspace's config file, so it "
+                    "is not saved as your default: your key would go there. To use it "
+                    "with your key, write it in your own config file or AUTOSE_BASE_URL.",
+                    status=409,
+                )
             saved = save_default_inference(chosen.provider, chosen.model, chosen.base_url)
         except ConfigurationError as exc:
             raise BridgeError(str(exc)) from exc
