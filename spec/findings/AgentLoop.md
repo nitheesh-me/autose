@@ -450,12 +450,12 @@ Found by running the terminal (spark, a fake server streaming slowly, ctrl-c mid
 - **Fix** in `outcome_panel`, take `already_shown` alone to pick the "what is above" wording
   when the text is empty; or have the terminal pass what it streamed (`"".join(collected)`).
 
-## AgentLoop-19: on a terminal narrower than 8 cells the reason row does not fit its line
+## AgentLoop-19: on a terminal narrower than 8 cells the reason row does not fit its line, #208
 
 Found while bringing DR-039.c10 into the model. Lean:
 `AutoSE.AgentLoop.Clip.reason_row_overflows_narrow_terminal` (model: `reasonRow`, `clip`;
 differential `test_reason_row` and `test_clip_at_word` in
-`tests/model/test_differential_cheap_loop.py`). Not filed.
+`tests/model/test_differential_cheap_loop.py`). Filed as #208.
 
 - **Claim** DR-039.c10: "Otherwise it is the runtime's own error, cut at a word to fit the line,
   or inside a word longer than half the line."

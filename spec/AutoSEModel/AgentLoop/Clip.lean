@@ -326,7 +326,7 @@ theorem reasonRow_fits (len : List Char → Nat) (hm : Mono len) (he : Ell len) 
 fit the line, or inside a word longer than half the line." The row is never narrower than 8
 cells, so on a terminal 7 cells wide the row of the error "unexpected token in the reply" is
 8 cells, `    une…`, and does not fit its line (rich wraps it onto a second one). -/
-@[dr_refutes "DR-039.c10"]
+@[dr_refutes "DR-039.c10" 208]
 theorem reason_row_overflows_narrow_terminal :
     let row := reasonRow richCells 7 "unexpected token in the reply".toList
     row = "    une…".toList ∧ richCells row > 7 := by

@@ -1,13 +1,14 @@
 {
   "summary": {
     "claims": 755,
-    "in_scope": 616,
+    "in_scope": 632,
     "by_status": {
-      "out-of-scope": 139,
-      "proved": 610,
+      "out-of-scope": 123,
+      "proved": 625,
+      "refuted": 1,
       "unmodelled": 6
     },
-    "settled_pct": 99.0,
+    "settled_pct": 99.1,
     "modelled_modules": [
       "gui.automation",
       "gui.bridge",
@@ -65,6 +66,7 @@
       "logic.tiers",
       "logic.tuning",
       "logic.user_config",
+      "logic.workflows.base",
       "logic.workflows.named_files",
       "logic.workflows.run_changes",
       "logic.workflows.spark",
@@ -77,17 +79,17 @@
       "tui.headless",
       "tui.interrupt"
     ],
-    "functions_in_modelled_modules": 677,
-    "functions_mirrored": 276,
-    "mirrors_diff_tested": 335,
-    "mirrors_total": 541,
-    "lean_theorems": 604,
+    "functions_in_modelled_modules": 686,
+    "functions_mirrored": 282,
+    "mirrors_diff_tested": 349,
+    "mirrors_total": 553,
+    "lean_theorems": 620,
     "sorry_free": true
   },
   "by_dr": {
     "CODE": {
-      "proved": 6,
-      "out-of-scope": 2
+      "proved": 7,
+      "out-of-scope": 1
     },
     "DR-001": {
       "out-of-scope": 1
@@ -117,8 +119,7 @@
       "proved": 7
     },
     "DR-009": {
-      "proved": 8,
-      "out-of-scope": 1
+      "proved": 9
     },
     "DR-010": {
       "proved": 2
@@ -134,8 +135,7 @@
       "out-of-scope": 2
     },
     "DR-014": {
-      "proved": 6,
-      "out-of-scope": 1
+      "proved": 7
     },
     "DR-015": {
       "proved": 7,
@@ -168,8 +168,8 @@
       "proved": 17
     },
     "DR-025": {
-      "proved": 7,
-      "out-of-scope": 2
+      "proved": 8,
+      "out-of-scope": 1
     },
     "DR-026": {
       "proved": 18
@@ -182,8 +182,8 @@
       "proved": 8
     },
     "DR-030": {
-      "proved": 25,
-      "out-of-scope": 6
+      "proved": 26,
+      "out-of-scope": 5
     },
     "DR-031": {
       "proved": 12
@@ -239,8 +239,9 @@
       "out-of-scope": 4
     },
     "DR-045": {
-      "proved": 12,
-      "out-of-scope": 10
+      "proved": 17,
+      "out-of-scope": 4,
+      "refuted": 1
     },
     "DR-047": {
       "proved": 19,
@@ -286,8 +287,7 @@
       "proved": 17
     },
     "DR-059": {
-      "proved": 7,
-      "out-of-scope": 1
+      "proved": 8
     },
     "DR-060": {
       "out-of-scope": 6
@@ -304,8 +304,7 @@
       "out-of-scope": 1
     },
     "DR-064": {
-      "proved": 8,
-      "out-of-scope": 1
+      "proved": 9
     },
     "DR-065": {
       "out-of-scope": 4
@@ -334,8 +333,7 @@
       "proved": 7
     },
     "DR-073": {
-      "proved": 7,
-      "out-of-scope": 1
+      "proved": 8
     },
     "DR-074": {
       "proved": 7
@@ -345,8 +343,8 @@
       "out-of-scope": 1
     },
     "DR-079": {
-      "proved": 9,
-      "out-of-scope": 3
+      "proved": 11,
+      "out-of-scope": 1
     },
     "DR-082": {
       "proved": 10
@@ -458,14 +456,16 @@
       "id": "CODE.failure-message-for-user",
       "dr": "CODE",
       "kind": "ux",
-      "status": "out-of-scope",
+      "status": "proved",
       "quote": "AutoSE's own errors are written for the user",
       "python": [
         "logic.session.failure_message"
       ],
-      "proved_by": [],
+      "proved_by": [
+        "AutoSE.Pipeline.Messages.own_errors_for_user"
+      ],
       "refuted_by": [],
-      "reason": "Terminal rendering of a failed turn's answer (src/tui/render.py outcome_panel); tested in tests/model/test_findings_agentloop.py."
+      "reason": ""
     },
     {
       "id": "CODE.key-header",
@@ -1467,15 +1467,21 @@
       "id": "DR-009.c8",
       "dr": "DR-009",
       "kind": "ux",
-      "status": "out-of-scope",
+      "status": "proved",
       "quote": "The stop is reported through `agent_cancelled` with the reason \"the time budget ran out\", and the run ends `time_budget_exhausted`, naming what was kept and the files already changed, as a stopped run does (DR-030), and keeping nothing of the stopped stage, as a person's stop keeps nothing of it.",
       "python": [
         "logic.common.agent.BaseAgent._cancelled",
-        "logic.workflows.staged.StagedWorkflow._out_of_time"
+        "logic.workflows.staged.StagedWorkflow._out_of_time",
+        "logic.workflows.staged._StageStop.reason",
+        "logic.workflows.staged._StageStop.cause",
+        "logic.workflows.staged._bound_reason",
+        "logic.workflows.staged.StagedWorkflow._run_stage"
       ],
-      "proved_by": [],
+      "proved_by": [
+        "AutoSE.Pipeline.Messages.time_budget_stop"
+      ],
       "refuted_by": [],
-      "reason": "Event payload and message text (BaseAgent._cancelled, StagedWorkflow._out_of_time), and their wording in the terminal and dashboard; tested in tests/test_staged_workflow.py, tests/test_tui.py and tests/test_trace.py."
+      "reason": ""
     },
     {
       "id": "DR-009.c9",
@@ -1845,12 +1851,16 @@
       "id": "DR-014.c5",
       "dr": "DR-014",
       "kind": "liveness",
-      "status": "out-of-scope",
+      "status": "proved",
       "quote": "The reference `openai-compatible` implementation already does exactly this when a backend rejects `stream: true`, so a non-SSE backend remains fully usable.",
-      "python": [],
-      "proved_by": [],
+      "python": [
+        "logic.inference.openai_compatible.OpenAICompatibleChatModel.stream"
+      ],
+      "proved_by": [
+        "AutoSE.Providers.Network.refused_stream_falls_back"
+      ],
       "refuted_by": [],
-      "reason": "Depends on an external backend rejecting streaming; needs a real endpoint."
+      "reason": ""
     },
     {
       "id": "DR-014.c6",
@@ -3318,12 +3328,16 @@
       "id": "DR-025.c7",
       "dr": "DR-025",
       "kind": "safety",
-      "status": "out-of-scope",
+      "status": "proved",
       "quote": "Environment hardening on every call: `GIT_OPTIONAL_LOCKS=0` so an inspection never blocks on or takes the index lock, `GIT_PAGER=cat` so a repository that configures a forced pager cannot hang a captured pipe, and `GIT_TERMINAL_PROMPT=0` so nothing can block waiting for credentials.",
-      "python": [],
-      "proved_by": [],
+      "python": [
+        "logic.common.repository.run_git"
+      ],
+      "proved_by": [
+        "AutoSE.Tools.Env.git_hardened_every_call"
+      ],
       "refuted_by": [],
-      "reason": "Relies on the external git binary honouring environment variables."
+      "reason": ""
     },
     {
       "id": "DR-025.c8",
@@ -4326,14 +4340,16 @@
       "id": "DR-030.c26",
       "dr": "DR-030",
       "kind": "ux",
-      "status": "out-of-scope",
+      "status": "proved",
       "quote": "and the message names the reason",
       "python": [
         "logic.workflows.staged.StagedWorkflow._run_stage"
       ],
-      "proved_by": [],
+      "proved_by": [
+        "AutoSE.Pipeline.Messages.stuck_names_reason"
+      ],
       "refuted_by": [],
-      "reason": "Message text; tests/test_limits.py::test_a_stage_refused_the_same_way_five_times_in_a_row_fails checks it quotes the parser's complaint, and test_an_empty_turn_every_time_stops_after_five_and_is_paced that it names the stop reason of an incomplete attempt."
+      "reason": ""
     },
     {
       "id": "DR-030.c27",
@@ -6631,20 +6647,26 @@
       "id": "DR-045.c15",
       "dr": "DR-045",
       "kind": "safety",
-      "status": "out-of-scope",
+      "status": "refuted",
       "quote": "That message names the files already changed and how to review or revert them.",
       "python": [
-        "logic.workflows.staged._cancellation_message"
+        "logic.workflows.staged._cancellation_message",
+        "logic.workflows.staged._what_was_kept"
       ],
       "proved_by": [],
-      "refuted_by": [],
-      "reason": "Message text: DR-030's `_cancellation_message`, which the model does not render; tested in tests/test_staged_workflow.py."
+      "refuted_by": [
+        {
+          "decl": "AutoSE.Pipeline.Messages.edited_back_file_named_without_review",
+          "issue": 207
+        }
+      ],
+      "reason": ""
     },
     {
       "id": "DR-045.c16",
       "dr": "DR-045",
       "kind": "safety",
-      "status": "out-of-scope",
+      "status": "proved",
       "quote": "How to review or revert them is said in the words of the Adapter that shows the message.",
       "python": [
         "logic.workflows.staged._cancellation_message",
@@ -6655,24 +6677,28 @@
         "logic.session.Session._run",
         "gui.bridge.SessionBridge._open_session"
       ],
-      "proved_by": [],
+      "proved_by": [
+        "AutoSE.Pipeline.Messages.review_in_adapter_words"
+      ],
       "refuted_by": [],
-      "reason": "Message text and Adapter wiring: `_cancellation_message` appends `WorkflowRequest.review_words()`, the request's `review_changes` (fixed words, or a function of the run's recorded changes), which the bridge sets to the dashboard's controls; tested in tests/test_session.py, tests/test_staged_workflow.py, tests/test_gui.py and tests/model/test_findings_dashboard.py."
+      "reason": ""
     },
     {
       "id": "DR-045.c17",
       "dr": "DR-045",
       "kind": "safety",
-      "status": "out-of-scope",
+      "status": "proved",
       "quote": "The terminal names `/diff` and `/undo` (DR-024).",
       "python": [
         "logic.workflows.base.WorkflowRequest",
         "logic.session.Session._run",
         "logic.workflows.staged._cancellation_message"
       ],
-      "proved_by": [],
+      "proved_by": [
+        "AutoSE.Pipeline.Messages.terminal_names_diff_and_undo"
+      ],
       "refuted_by": [],
-      "reason": "Message text: the default `TERMINAL_REVIEW_CHANGES`, which the terminal and the JSON adapter keep; tested in tests/test_session.py and tests/test_staged_workflow.py."
+      "reason": ""
     },
     {
       "id": "DR-045.c18",
@@ -6694,15 +6720,16 @@
       "id": "DR-045.c19",
       "dr": "DR-045",
       "kind": "ux",
-      "status": "out-of-scope",
+      "status": "proved",
       "quote": "It does not name the session bar's Changes button, whose label is hidden on a narrow screen.",
       "python": [
-        "gui.bridge.dashboard_review_changes",
-        "gui.bridge.SessionBridge._open_session"
+        "gui.bridge.dashboard_review_changes"
       ],
-      "proved_by": [],
+      "proved_by": [
+        "AutoSE.Pipeline.Messages.dashboard_never_names_changes_button"
+      ],
       "refuted_by": [],
-      "reason": "Browser layout: `.sb-label` is hidden at max-width 760px in gui/static/app.css, and no wording of the bridge's `dashboard_review_changes` names the button; tested in tests/test_gui.py."
+      "reason": ""
     },
     {
       "id": "DR-045.c20",
@@ -6722,7 +6749,7 @@
       "id": "DR-045.c21",
       "dr": "DR-045",
       "kind": "safety",
-      "status": "out-of-scope",
+      "status": "proved",
       "quote": "\"Undo these changes\" is named only when undo could put back one of the stopped run's changes, which makes that run the one the button reverts (DR-024, #102).",
       "python": [
         "gui.bridge.dashboard_review_changes",
@@ -6731,23 +6758,27 @@
         "logic.session.Session._turn_to_undo",
         "logic.session.Session.undo_turn"
       ],
-      "proved_by": [],
+      "proved_by": [
+        "AutoSE.Pipeline.Messages.undo_named_only_when_restorable"
+      ],
       "refuted_by": [],
-      "reason": "Message text against browser code: `dashboard_review_changes` names the button exactly when one of the stopped run's changes has `never_restorable` None; the stopped run is the newest, so `Session._turn_to_undo` then picks it, and diff.js shows the button only on `undo_turn`; tested one case each in tests/test_gui.py, end to end there and in tests/model/test_findings_dashboard.py against the bridge's `undo_turn`."
+      "reason": ""
     },
     {
       "id": "DR-045.c22",
       "dr": "DR-045",
       "kind": "ux",
-      "status": "out-of-scope",
+      "status": "proved",
       "quote": "When AutoSE kept no copy of any of the run's changes, the message names no control and says why they cannot be reviewed or undone there.",
       "python": [
         "gui.bridge.dashboard_review_changes",
         "logic.common.changes.never_restorable"
       ],
-      "proved_by": [],
+      "proved_by": [
+        "AutoSE.Pipeline.Messages.no_copy_names_no_control"
+      ],
       "refuted_by": [],
-      "reason": "Message text: `dashboard_review_changes` gives each change's `never_restorable` reason; tested in tests/test_gui.py."
+      "reason": ""
     },
     {
       "id": "DR-047.c1",
@@ -8657,14 +8688,17 @@
       "id": "DR-059.c8",
       "dr": "DR-059",
       "kind": "architecture",
-      "status": "out-of-scope",
+      "status": "proved",
       "quote": "Ollama implements it with `/api/ps` alone: one small request, no model call.",
       "python": [
-        "logic.inference.ollama.OllamaCatalog.loaded_window"
+        "logic.inference.ollama.OllamaCatalog.loaded_window",
+        "logic.inference.ollama.OllamaCatalog._loaded"
       ],
-      "proved_by": [],
+      "proved_by": [
+        "AutoSE.Providers.OllamaLoaded.loaded_window_ps_alone"
+      ],
       "refuted_by": [],
-      "reason": "Behaviour of the external Ollama runtime and its HTTP API."
+      "reason": ""
     },
     {
       "id": "DR-060.c1",
@@ -9436,14 +9470,17 @@
       "id": "DR-064.c3",
       "dr": "DR-064",
       "kind": "architecture",
-      "status": "out-of-scope",
+      "status": "proved",
       "quote": "Background commands run with `PYTHONUNBUFFERED=1`, so a Python server's first line arrives when it is printed.",
       "python": [
-        "logic.common.processes._unbuffered_environment"
+        "logic.common.processes._unbuffered_environment",
+        "logic.common.processes.BackgroundProcess.launch"
       ],
-      "proved_by": [],
+      "proved_by": [
+        "AutoSE.Tools.Env.background_unbuffered"
+      ],
       "refuted_by": [],
-      "reason": "Buffering behaviour of an external Python runtime."
+      "reason": ""
     },
     {
       "id": "DR-064.c4",
@@ -10338,14 +10375,16 @@
       "id": "DR-073.c7",
       "dr": "DR-073",
       "kind": "safety",
-      "status": "out-of-scope",
+      "status": "proved",
       "quote": "One `subprocess` site, the Windows `taskkill` in `processes.py`, passes no `env=` and inherits.",
       "python": [
         "logic.common.processes.BackgroundProcess._signal_windows"
       ],
-      "proved_by": [],
+      "proved_by": [
+        "AutoSE.Tools.Env.taskkill_only_inherits"
+      ],
       "refuted_by": [],
-      "reason": "Windows-only housekeeping call into an external OS tool."
+      "reason": ""
     },
     {
       "id": "DR-073.c901",
@@ -10703,12 +10742,19 @@
       "id": "DR-079.c9",
       "dr": "DR-079",
       "kind": "liveness",
-      "status": "out-of-scope",
+      "status": "proved",
       "quote": "Its `stream` handles a failure as the OpenAI-compatible `stream` does: a transient status, a dropped connection or an HTTP protocol error falls back to the retried non-streaming request, and any other network error ends the run with `InferenceTimeoutError`.",
-      "python": [],
-      "proved_by": [],
+      "python": [
+        "logic.inference.ollama_chat.OllamaChatModel.stream",
+        "logic.inference.ollama_chat.OllamaChatModel._raise_for_http_error",
+        "logic.inference.openai_compatible.OpenAICompatibleChatModel.stream",
+        "logic.inference.openai_compatible.OpenAICompatibleChatModel._post"
+      ],
+      "proved_by": [
+        "AutoSE.Providers.OllamaStream.stream_failures_as_openai"
+      ],
       "refuted_by": [],
-      "reason": "Ollama's NDJSON stream is not in the model; tests/test_ollama_chat_errors.py checks each case against the shared handling the model proves for the OpenAI-compatible stream (DR-078, DR-082)."
+      "reason": ""
     },
     {
       "id": "DR-079.c10",
@@ -10732,12 +10778,19 @@
       "id": "DR-079.c11",
       "dr": "DR-079",
       "kind": "liveness",
-      "status": "out-of-scope",
+      "status": "proved",
       "quote": "An error Ollama sends inside a stream whose text holds \"rate limit\" is retried like a 429",
-      "python": [],
-      "proved_by": [],
+      "python": [
+        "logic.inference.ollama_chat.OllamaChatModel.stream",
+        "logic.inference.ollama_chat._RateLimitedInStream",
+        "logic.inference.ollama_chat._NativeAccumulator.absorb",
+        "logic.inference.openai_compatible.OpenAICompatibleChatModel._post"
+      ],
+      "proved_by": [
+        "AutoSE.Providers.OllamaStream.in_stream_rate_limit_like_429"
+      ],
       "refuted_by": [],
-      "reason": "The fallback is in Ollama's NDJSON stream, which is not in the model (as for DR-079.c9); tests/test_rate_limits.py::test_ollama_s_in_stream_rate_limit_is_retried_like_a_429 checks it. The classification is DR-079.c12."
+      "reason": ""
     },
     {
       "id": "DR-079.c12",
@@ -12485,8 +12538,10 @@
     },
     {
       "python": "gui.bridge.dashboard_review_changes",
-      "status": "untouched",
-      "lean": []
+      "status": "mirrored+diff-tested",
+      "lean": [
+        "AutoSE.Pipeline.Messages.dashboardReview"
+      ]
     },
     {
       "python": "gui.cli.main",
@@ -14553,8 +14608,10 @@
     },
     {
       "python": "logic.inference.ollama.OllamaCatalog.loaded_window",
-      "status": "untouched",
-      "lean": []
+      "status": "mirrored+diff-tested",
+      "lean": [
+        "AutoSE.Providers.OllamaLoaded.loadedWindow"
+      ]
     },
     {
       "python": "logic.inference.ollama.OllamaCatalog.root",
@@ -14580,6 +14637,7 @@
       "python": "logic.inference.ollama_chat.OllamaChatModel.stream",
       "status": "mirrored+diff-tested",
       "lean": [
+        "AutoSE.Providers.OllamaStream.ostream",
         "AutoSE.Providers.StreamSetting.ollamaRequest",
         "AutoSE.SmallModels.stopsAt"
       ]
@@ -15359,8 +15417,10 @@
     },
     {
       "python": "logic.session.Session.review_changes_with",
-      "status": "untouched",
-      "lean": []
+      "status": "mirrored+diff-tested",
+      "lean": [
+        "AutoSE.Pipeline.Messages.sessionReview"
+      ]
     },
     {
       "python": "logic.session.Session.review_plans_with",
@@ -15513,8 +15573,10 @@
     },
     {
       "python": "logic.session.failure_message",
-      "status": "untouched",
-      "lean": []
+      "status": "mirrored+diff-tested",
+      "lean": [
+        "AutoSE.Pipeline.Messages.failureMessage"
+      ]
     },
     {
       "python": "logic.session.failure_stop_reason",
@@ -15645,6 +15707,53 @@
       "lean": [
         "AutoSE.Providers.Credentials.userConfigFile"
       ]
+    },
+    {
+      "python": "logic.workflows.base.Workflow.run",
+      "status": "untouched",
+      "lean": []
+    },
+    {
+      "python": "logic.workflows.base.Workflow.stream",
+      "status": "untouched",
+      "lean": []
+    },
+    {
+      "python": "logic.workflows.base.Workflow.tier",
+      "status": "untouched",
+      "lean": []
+    },
+    {
+      "python": "logic.workflows.base.WorkflowOutcome.succeeded",
+      "status": "untouched",
+      "lean": []
+    },
+    {
+      "python": "logic.workflows.base.WorkflowRequest.review_words",
+      "status": "mirrored+diff-tested",
+      "lean": [
+        "AutoSE.Pipeline.Messages.reviewWords"
+      ]
+    },
+    {
+      "python": "logic.workflows.base.available_tiers",
+      "status": "untouched",
+      "lean": []
+    },
+    {
+      "python": "logic.workflows.base.create_workflow",
+      "status": "untouched",
+      "lean": []
+    },
+    {
+      "python": "logic.workflows.base.register_workflow",
+      "status": "untouched",
+      "lean": []
+    },
+    {
+      "python": "logic.workflows.base.supports_tier",
+      "status": "untouched",
+      "lean": []
     },
     {
       "python": "logic.workflows.named_files.named_files",
@@ -15832,6 +15941,7 @@
       "python": "logic.workflows.staged._StageStop.cause",
       "status": "mirrored+diff-tested",
       "lean": [
+        "AutoSE.Pipeline.Messages.stopReasonCause",
         "AutoSE.Staged.stageStop"
       ]
     },
@@ -15842,8 +15952,10 @@
     },
     {
       "python": "logic.workflows.staged._StageStop.reason",
-      "status": "untouched",
-      "lean": []
+      "status": "mirrored+diff-tested",
+      "lean": [
+        "AutoSE.Pipeline.Messages.stopReasonCause"
+      ]
     },
     {
       "python": "logic.workflows.staged._StageStop.request",
@@ -15854,6 +15966,7 @@
       "python": "logic.workflows.staged._StageStop.requested",
       "status": "mirrored+diff-tested",
       "lean": [
+        "AutoSE.Pipeline.Messages.fire",
         "AutoSE.Staged.stageStop"
       ]
     },
@@ -16106,9 +16219,10 @@
     {
       "python": "gui.bridge.SessionBridge._open_session",
       "lean": [
+        "AutoSE.Pipeline.Messages.sessionReview",
         "AutoSE.Session.Queue.reopen"
       ],
-      "status": "mirrored"
+      "status": "mirrored+diff-tested"
     },
     {
       "python": "gui.bridge.SessionBridge._pick_up_keys",
@@ -16355,6 +16469,13 @@
       "lean": [
         "AutoSE.AgentLoop.forced",
         "AutoSE.Tools.FailedWrite.endRound"
+      ],
+      "status": "mirrored+diff-tested"
+    },
+    {
+      "python": "logic.common.agent.BaseAgent._cancelled",
+      "lean": [
+        "AutoSE.Pipeline.Messages.agentCancelled"
       ],
       "status": "mirrored+diff-tested"
     },
@@ -17161,7 +17282,8 @@
     {
       "python": "logic.inference.ollama.OllamaCatalog._loaded",
       "lean": [
-        "AutoSE.Context.Advice.loadedEntry"
+        "AutoSE.Context.Advice.loadedEntry",
+        "AutoSE.Providers.OllamaLoaded.loaded"
       ],
       "status": "mirrored+diff-tested"
     },
@@ -17182,6 +17304,7 @@
     {
       "python": "logic.inference.ollama_chat.OllamaChatModel._raise_for_http_error",
       "lean": [
+        "AutoSE.Providers.OllamaStream.opost",
         "AutoSE.Retry.classifyOllama"
       ],
       "status": "mirrored+diff-tested"
@@ -17190,6 +17313,13 @@
       "python": "logic.inference.ollama_chat.OllamaChatModel._request_body",
       "lean": [
         "AutoSE.Context.Window.requestNumCtx"
+      ],
+      "status": "mirrored+diff-tested"
+    },
+    {
+      "python": "logic.inference.ollama_chat._RateLimitedInStream",
+      "lean": [
+        "AutoSE.Providers.OllamaStream.ostream"
       ],
       "status": "mirrored+diff-tested"
     },
@@ -17684,6 +17814,13 @@
       "status": "mirrored"
     },
     {
+      "python": "logic.workflows.staged.StagedWorkflow._out_of_time",
+      "lean": [
+        "AutoSE.Pipeline.Messages.outOfTime"
+      ],
+      "status": "mirrored+diff-tested"
+    },
+    {
       "python": "logic.workflows.staged.StagedWorkflow._repair_format",
       "lean": [
         "AutoSE.Pipeline.Runner.runStageFrom"
@@ -17701,10 +17838,11 @@
       "python": "logic.workflows.staged.StagedWorkflow._run_stage",
       "lean": [
         "AutoSE.AgentLoop.adoptOutcome",
+        "AutoSE.Pipeline.Messages.stuckMessage",
         "AutoSE.Pipeline.Runner.runStageFrom",
         "AutoSE.Staged.run"
       ],
-      "status": "mirrored"
+      "status": "mirrored+diff-tested"
     },
     {
       "python": "logic.workflows.staged.StagedWorkflow._stage_prompt",
@@ -17735,10 +17873,24 @@
       "status": "mirrored+diff-tested"
     },
     {
+      "python": "logic.workflows.staged._bound_reason",
+      "lean": [
+        "AutoSE.Pipeline.Messages.boundReason"
+      ],
+      "status": "mirrored+diff-tested"
+    },
+    {
       "python": "logic.workflows.staged._bounds_from_tuning",
       "lean": [
         "AutoSE.Providers.Config.boundsFromTuning",
         "AutoSE.Session.Limits.boundsFromTuning"
+      ],
+      "status": "mirrored+diff-tested"
+    },
+    {
+      "python": "logic.workflows.staged._cancellation_message",
+      "lean": [
+        "AutoSE.Pipeline.Messages.cancellationMessage"
       ],
       "status": "mirrored+diff-tested"
     },
@@ -17830,6 +17982,13 @@
       "python": "logic.workflows.staged._text_kept_feedback",
       "lean": [
         "AutoSE.Pipeline.Ledger.textKeptFeedback"
+      ],
+      "status": "mirrored+diff-tested"
+    },
+    {
+      "python": "logic.workflows.staged._what_was_kept",
+      "lean": [
+        "AutoSE.Pipeline.Messages.whatWasKept"
       ],
       "status": "mirrored+diff-tested"
     },
