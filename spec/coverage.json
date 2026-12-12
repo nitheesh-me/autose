@@ -69,6 +69,7 @@
       "logic.user_config",
       "logic.workflows.base",
       "logic.workflows.craft",
+      "logic.workflows.forge",
       "logic.workflows.named_files",
       "logic.workflows.run_changes",
       "logic.workflows.spark",
@@ -80,12 +81,13 @@
       "tui.approval",
       "tui.commands",
       "tui.headless",
-      "tui.interrupt"
+      "tui.interrupt",
+      "tui.keys"
     ],
-    "functions_in_modelled_modules": 705,
-    "functions_mirrored": 282,
-    "mirrors_diff_tested": 369,
-    "mirrors_total": 582,
+    "functions_in_modelled_modules": 711,
+    "functions_mirrored": 283,
+    "mirrors_diff_tested": 372,
+    "mirrors_total": 584,
     "lean_theorems": 636,
     "sorry_free": true
   },
@@ -16423,6 +16425,38 @@
       ]
     },
     {
+      "python": "tui.keys.KeyReader.active",
+      "status": "untouched",
+      "lean": []
+    },
+    {
+      "python": "tui.keys.KeyReader.available",
+      "status": "untouched",
+      "lean": []
+    },
+    {
+      "python": "tui.keys.KeyReader.read",
+      "status": "untouched",
+      "lean": []
+    },
+    {
+      "python": "tui.keys.KeyReader.start",
+      "status": "untouched",
+      "lean": []
+    },
+    {
+      "python": "tui.keys.KeyReader.stop",
+      "status": "untouched",
+      "lean": []
+    },
+    {
+      "python": "tui.keys.strip_escapes",
+      "status": "mirrored+diff-tested",
+      "lean": [
+        "AutoSE.Terminal.Keys.stripEscapes"
+      ]
+    },
+    {
       "python": "gui.automation.AutomationRunner._start_schedule",
       "lean": [
         "AutoSE.Dashboard.Automation.startSchedule"
@@ -17190,9 +17224,9 @@
     {
       "python": "logic.common.tools.catalog_subset",
       "lean": [
-        "AutoSE.Tools.Stages.stageRegistry"
+        "AutoSE.Tools.Stages.catalogSubset"
       ],
-      "status": "mirrored"
+      "status": "mirrored+diff-tested"
     },
     {
       "python": "logic.common.tools.editing._decoded",
@@ -18210,6 +18244,13 @@
       "python": "logic.workflows.craft.CraftWorkflow.__init__",
       "lean": [
         "AutoSE.Pipeline.Facts.craftWorkflow"
+      ],
+      "status": "mirrored+diff-tested"
+    },
+    {
+      "python": "logic.workflows.forge.ForgeWorkflow.__init__",
+      "lean": [
+        "AutoSE.Pipeline.Facts.forgeWorkflow"
       ],
       "status": "mirrored+diff-tested"
     },

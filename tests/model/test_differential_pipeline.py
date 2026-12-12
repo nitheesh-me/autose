@@ -734,6 +734,13 @@ def test_craft_workflow(model):
     assert model("pipeline_craft_workflow") == [workflow.tier, list(workflow.stages)]
 
 
+@mirrors("logic.workflows.forge.ForgeWorkflow.__init__")
+def test_forge_workflow(model):
+    from logic.workflows.forge import ForgeWorkflow
+    workflow = ForgeWorkflow()
+    assert model("pipeline_forge_workflow") == [workflow.tier, list(workflow.stages)]
+
+
 def test_validate_prompt_is_the_one_stage_uses():
     """`StageSpec.system_prompt` for Validate is `VALIDATE_PROMPT` (DR-072.c1's table)."""
     from logic.workflows.prompts import VALIDATE_PROMPT
