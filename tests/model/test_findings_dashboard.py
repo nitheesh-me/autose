@@ -1208,3 +1208,26 @@ def test_a_closed_session_is_still_deleted_by_its_id(scripted, tmp_path):
     bridge.close_session(target)
     bridge.delete_session(target)
     assert not (tmp_path / ".autose" / "sessions" / f"{target}.json").exists()
+
+
+def test_a_case_variant_of_a_closed_session_is_not_redirected_to_an_open_one(scripted, tmp_path):
+    """On a case-sensitive file system `ABCDEF.json` and `abcdef.json` are two files. Renaming the
+    closed `X` while `x` is open renames `X`'s own file and leaves the open session's name alone;
+    deleting it is refused (the guard errs towards refusing)."""
+    bridge = _bridge(scripted, tmp_path, [answer("hi")])
+    subscriber = bridge.subscribe()
+    target = bridge.submit("go")["session"]
+    _drain(subscriber, "turn")
+    sessions = tmp_path / ".autose" / "sessions"
+    variant = target.upper()
+    if (sessions / f"{variant}.json").exists():
+        pytest.skip("a case-insensitive file system: the two ids are one file")
+    data = json.loads((sessions / f"{target}.json").read_text())
+    data["id"] = variant
+    (sessions / f"{variant}.json").write_text(json.dumps(data))
+    bridge.rename_session(variant, "the closed one")
+    assert bridge._open[target].session.name != "the closed one"
+    assert json.loads((sessions / f"{variant}.json").read_text()).get("name") == "the closed one"
+    with pytest.raises(BridgeError) as raised:
+        bridge.delete_session(variant)
+    assert raised.value.status == 409

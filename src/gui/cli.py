@@ -264,7 +264,7 @@ def _invoking_user() -> str:
 
 
 #: What the child runs: `webbrowser.open` on its one argument, as `serve` did
-#: in-process (not `-m webbrowser`, whose command line also rings the bell).
+#: in-process (not `-m webbrowser`, whose `main()` also rings the terminal bell).
 _OPEN_URL = "import sys, webbrowser; webbrowser.open(sys.argv[1])"
 
 

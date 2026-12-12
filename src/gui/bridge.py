@@ -921,16 +921,26 @@ class SessionBridge:
                 self._open_session(None)
         return self._broadcast_state()
 
-    def _open_on_file(self, session_id: str) -> _Live | None:
+    def _open_on_file(self, session_id: str, *, cautious: bool) -> _Live | None:
         """The open session whose file *session_id* names, if any.
 
         Not only ``self._open.get``: ids that differ in characters the store
-        drops (``x`` and ``x.``) name one file (GHSA-h38m-xqhp-7jx9). Caller
+        drops (``x`` and ``x.``), or only in case on a case-insensitive file
+        system, name one file (GHSA-h38m-xqhp-7jx9). The file the id reads is
+        asked first: a record whose own id is open is that session. With
+        *cautious* (a delete), any open id that `same_session_file` matches
+        counts too, so a guard errs towards refusing; a rename does not, so
+        it never redirects to a session the file does not belong to. Caller
         holds the lock.
         """
         live = self._open.get(session_id)
         if live is not None:
             return live
+        record = self._store.load(session_id)
+        if record is not None and record.id in self._open:
+            return self._open[record.id]
+        if not cautious:
+            return None
         return next(
             (one for one in self._open.values() if same_session_file(one.id, session_id)),
             None,
@@ -940,7 +950,7 @@ class SessionBridge:
         """Give a session a name, open or stored; an empty name clears it."""
         name = " ".join(str(name).split())[:80]
         with self._lock:
-            live = self._open_on_file(session_id)
+            live = self._open_on_file(session_id, cautious=False)
             if live is None:
                 record = self._store.load(session_id)
                 if record is None:
@@ -953,7 +963,7 @@ class SessionBridge:
 
     def delete_session(self, session_id: str) -> dict[str, Any]:
         with self._lock:
-            if self._open_on_file(session_id) is not None:
+            if self._open_on_file(session_id, cautious=True) is not None:
                 raise BridgeError(
                     "that session is open — close it first",
                     status=409,

@@ -508,15 +508,29 @@ def test_every_child_gets_the_stripped_environment():
 
 def test_nothing_in_src_opens_a_browser_in_process():
     """Any use of `webbrowser` in `src/` (`webbrowser.open`, `from webbrowser import open`,
-    `webbrowser.get().open`) would start the browser with AutoSE's whole environment. The only
+    `webbrowser.get().open`, `importlib.import_module("webbrowser")`) would start the browser with AutoSE's whole environment. The only
     mention is the child's command line in `gui.cli._open_browser`."""
     found = []
     for path in sorted(SRC.rglob("*.py")):
         tree = ast.parse(path.read_text(encoding="utf-8"))
         for node in ast.walk(tree):
-            if (isinstance(node, ast.Import) and any(a.name == "webbrowser" for a in node.names)) or (isinstance(node, ast.ImportFrom) and node.module == "webbrowser") or (isinstance(node, ast.Name) and node.id == "webbrowser"):
+            if _names_webbrowser(node):
                 found.append(f"{path.name}:{node.lineno}")
     assert found == []
+
+
+def _names_webbrowser(node: ast.AST) -> bool:
+    """An import of `webbrowser`, a use of the name, or a dynamic import of it by name."""
+    if isinstance(node, ast.Import):
+        return any(a.name == "webbrowser" for a in node.names)
+    if isinstance(node, ast.ImportFrom):
+        return node.module == "webbrowser"
+    if isinstance(node, ast.Name):
+        return node.id == "webbrowser"
+    if isinstance(node, ast.Call) and ast.unparse(node.func) in (
+            "importlib.import_module", "import_module", "__import__"):
+        return any(isinstance(a, ast.Constant) and a.value == "webbrowser" for a in node.args)
+    return False
 
 
 def test_the_browser_does_not_get_autose_settings(tmp_path, monkeypatch):
