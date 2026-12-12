@@ -471,7 +471,7 @@ def refuse_escaping_command(
     base = cwd or root
     words = _words(command)
     for index, word in enumerate(words):
-        if index and words[index - 1] == "cd":
+        if _is_cd_target(words, index):
             # `cd` alone goes home; anything else must land in the workspace.
             continue
         for candidate in _candidates(word):
@@ -530,16 +530,35 @@ def _strip_heredocs(command: str) -> str:
     return "\n".join(kept)
 
 
+def _is_cd_target(words: list[str], index: int) -> bool:
+    """Whether *words[index]* is what a `cd` at the start of a command goes to.
+
+    Only that word is left to the `cd` check. The word after a `cd` that is
+    an argument (`grep cd -f/etc/hostname`) is an argument like any other.
+    """
+    return (
+        index >= 1
+        and words[index - 1] == "cd"
+        and (index == 1 or words[index - 2] in _OPERATORS)
+    )
+
+
 def _words(command: str) -> list[str]:
-    """*command* as shell words, quotes removed; whitespace-split if unbalanced."""
-    command = _strip_heredocs(command)
+    """*command* as shell words, quotes removed.
+
+    A backslash before a newline joins the lines, as the shell does
+    (`/e\\` newline `tc/hostname` is `/etc/hostname`). If the quotes do not
+    balance, the words are split at whitespace and at quotes, so a path a
+    quote is glued to (`-f"/etc/x"`) is still a word of its own.
+    """
+    command = _strip_heredocs(command).replace("\\\n", "")
     try:
         lexer = shlex.shlex(command, posix=True, punctuation_chars=True)
         lexer.whitespace_split = True
         lexer.commenters = ""
         return list(lexer)
     except ValueError:
-        return command.split()
+        return re.sub(r"[\'\"]", " ", command).split()
 
 
 def _candidates(word: str) -> list[str]:
@@ -568,7 +587,8 @@ def _glued_value(word: str) -> str | None:
     other character; from there on is the value when it starts a path the
     check reads (``/``, ``~`` or ``.``). A value that starts with a letter is
     relative, and a ``..`` in it is already seen in the whole word, whose
-    first part is one name either way.
+    first part is one name either way. A value of slashes only after a
+    delimiter option (`-d/`, `-F/`, `-t/`) is a delimiter.
     """
     if not word.startswith("-") or word.startswith("--"):
         return None
@@ -577,7 +597,14 @@ def _glued_value(word: str) -> str | None:
         index += 1
     if index < 2 or index >= len(word) or word[index] not in "/~.":
         return None
+    if not word[index:].strip("/") and word[index - 1] in _DELIMITER_OPTIONS:
+        return None  # `cut -d/`, `awk -F/`, `sort -t/`: a delimiter, not a path
     return word[index:]
+
+
+#: Short options whose value is a field delimiter (`cut -d`, `paste -d`,
+#: `awk -F`, `sort -t`, `join -t`): a `/` after them is not the root.
+_DELIMITER_OPTIONS = "dFt"
 
 
 #: Device files a command may name: they read or write nothing of the

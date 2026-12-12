@@ -429,7 +429,10 @@ patient looks can each last 600 s: two and a half hours of a stage counted as pr
 - **Fixed** (GHSA-xh7p-7qm4-2rm3 fork PR): `_candidates` also checks `_glued_value`, the value
   after a short option's letters when it starts with `/`, `~` or `.`. DR-084 amended; the new
   claim DR-084.c910 is proved by `AutoSE.SmallModels.Escapes.glued_option_values_checked`
-  for every such word. DR-084.c7 stays refuted by GHSA-29vr-ww96-qrqg.
+  for every such word. DR-084.c7 stays refuted by GHSA-29vr-ww96-qrqg. The fix's review found
+  that the word after any `cd` word was skipped (`grep cd -f/etc/hostname`, `cat cd /etc/hostname`),
+  that unbalanced quotes fell back to a split that kept them, and that a backslash-newline split a
+  path; all three are fixed in the same PR, and `cut -d/` is not refused.
 - Severity: high. It reads and writes outside the workspace from every stage with `run_command`;
   behind only the approval prompt, which a standing allowance or auto-approval removes.
 - Security: yes (CWE-22).

@@ -71,35 +71,34 @@ theorem firstRefusal_some (f : List Char → Option Refusal) (cs : List (List Ch
       · exact ih hc
 
 /-- The word loop refuses a command when a word not right after `cd` has a refused candidate. -/
-theorem wordsLoop_some (cands : String → List (List Char)) (m : List Char → Bool)
-    (root : Option (List (List Char))) (base : List (List Char)) :
-    ∀ (pre : List String) (prev : Option String) (w : String) (post : List String),
-      (pre.getLast?.or prev) ≠ some "cd" →
+theorem wordsLoop_some (cands : String → List (List Char)) (startOnly : Bool)
+    (m : List Char → Bool) (root : Option (List (List Char))) (base : List (List Char)) :
+    ∀ (pre : List String) (skip start : Bool) (w : String) (post : List String),
+      (pre = [] → skip = false) → pre.getLast? ≠ some "cd" →
       firstRefusal (refuseWord m root base) (cands w) ≠ none →
-      wordsLoop cands m root base prev (pre ++ w :: post) ≠ none := by
+      wordsLoop cands startOnly m root base skip start (pre ++ w :: post) ≠ none := by
   intro pre
   induction pre with
   | nil =>
-    intro prev w post hprev hw
-    simp only [List.getLast?_nil, Option.none_or] at hprev
-    simp only [List.nil_append, wordsLoop, hprev, ↓reduceIte]
+    intro skip start w post hskip _ hw
+    simp only [List.nil_append, wordsLoop, hskip rfl, Bool.false_eq_true, ↓reduceIte]
     revert hw
     cases firstRefusal (refuseWord m root base) (cands w) <;> simp
   | cons p ps ih =>
-    intro prev w post hprev hw
+    intro skip start w post _ hlast hw
     simp only [List.cons_append, wordsLoop]
-    have hlast : (ps.getLast?.or (some p)) ≠ some "cd" := by
-      cases ps with
-      | nil => simpa using hprev
-      | cons q qs =>
-        have h1 : (p :: q :: qs).getLast? = (q :: qs).getLast? := List.getLast?_cons_cons
-        have h2 : ((q :: qs).getLast?).isSome := by simp
-        revert hprev h2
-        rw [h1]
-        cases (q :: qs).getLast? <;> simp
     split
     · simp
-    · exact ih (some p) w post hlast hw
+    · apply ih _ _ w post _ _ hw
+      · intro hps
+        subst hps
+        have hp : p ≠ "cd" := by simpa using hlast
+        simp [hp]
+      · cases ps with
+        | nil => simp
+        | cons q qs =>
+          have h1 : (p :: q :: qs).getLast? = (q :: qs).getLast? := List.getLast?_cons_cons
+          rwa [h1] at hlast
 
 /-- DR-084 (amended, GHSA-xh7p-7qm4-2rm3): "A value glued to a short option is checked as a word
 of its own, as a value after `=` is". For any word `-` + option letters + a value that starts with
@@ -123,17 +122,22 @@ theorem glued_option_values_checked :
     refuse false onMachine (some proj) proj ["tar", "-cf../x.tar", "."] = some .parent ∧
     refuse false onMachine (some proj) proj ["file", "-f~/x"] = some .home ∧
     refuse false onMachine (some proj) proj ["file", "-f", "/etc/hostname"] = some .absolute ∧
-    refuse false onMachine (some proj) proj ["ls", "-la", "-n5", "-I./inc"] = none := by
+    refuse false onMachine (some proj) proj ["ls", "-la", "-n5", "-I./inc"] = none ∧
+    refuse false onMachine (some proj) proj ["grep", "cd", "-f/etc/hostname", "a.txt"] =
+      some .absolute ∧
+    refuse false onMachine (some proj) proj ["cut", "-d/", "-f2", "a.txt"] = none ∧
+    refuse false onMachine (some proj) proj ["tar", "-C/", "-xf", "a.tar"] = some .absolute := by
   refine ⟨?_, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel,
-    by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel⟩
+    by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel,
+    by decide +kernel, by decide +kernel, by decide +kernel⟩
   intro m root base pre post w v hpre hop hg hv
   have hc : v ∈ candidates w := by
     simp only [candidates, hop, ↓reduceIte, hg]
     simp
-  have hw := wordsLoop_some candidates m root base pre none w post
-    (by simpa using hpre) (firstRefusal_some _ _ v hc hv)
+  have hw := wordsLoop_some candidates true m root base pre false true w post
+    (fun _ => rfl) hpre (firstRefusal_some _ _ v hc hv)
   simp only [refuse, Bool.false_eq_true, ↓reduceIte]
   revert hw
-  cases wordsLoop candidates m root base none (pre ++ w :: post) <;> simp
+  cases wordsLoop candidates true m root base false true (pre ++ w :: post) <;> simp
 
 end AutoSE.SmallModels.Escapes

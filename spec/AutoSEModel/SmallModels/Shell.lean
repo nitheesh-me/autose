@@ -85,7 +85,8 @@ def candidatesBefore (w : String) : List (List Char) :=
   | none => [w.toList]
 
 /-- `_glued_value`: after one dash (not two), the ASCII letters and digits of the options, then
-the value, when it starts with `/`, `~` or `.`. -/
+the value, when it starts with `/`, `~` or `.` and is not a delimiter (slashes only after `d`, `F`
+or `t`: `cut -d/`). -/
 @[py_mirror "logic.common.tools.shell._glued_value"]
 def gluedValue (w : List Char) : Option (List Char) :=
   match w with
@@ -95,7 +96,10 @@ def gluedValue (w : List Char) : Option (List Char) :=
     let v := rest.drop letters.length
     if letters = [] then none else
     match v with
-    | c :: _ => if c = '/' || c = '~' || c = '.' then some v else none
+    | c :: _ =>
+      if !(c = '/' || c = '~' || c = '.') then none
+      else if v.all (· = '/') && ['d', 'F', 't'].contains (letters.getLast?.getD ' ') then none
+      else some v
     | [] => none
   | _ => none
 
@@ -130,17 +134,21 @@ def firstRefusal (f : List Char → Option Refusal) : List (List Char) → Optio
     | some r => some r
     | none => firstRefusal f cs
 
-/-- The first loop: every word not right after `cd`, by its candidates. -/
-def wordsLoop (cands : String → List (List Char)) (machine : List Char → Bool)
+/-- The first loop: every word by its candidates, but the one a `cd` goes to. `skip` says this
+word is that one, `start` that it begins a command. With `startOnly` (`_is_cd_target`, after
+GHSA-xh7p-7qm4-2rm3's review) only a `cd` that begins a command has a target; without it (before),
+the word after any `cd` was skipped. -/
+def wordsLoop (cands : String → List (List Char)) (startOnly : Bool) (machine : List Char → Bool)
     (root : Option (List (List Char))) (base : List (List Char)) :
-    Option String → List String → Option Refusal
-  | _, [] => none
-  | prev, w :: ws =>
-    let here := if prev = some "cd" then none
+    Bool → Bool → List String → Option Refusal
+  | _, _, [] => none
+  | skip, start, w :: ws =>
+    let here := if skip then none
       else firstRefusal (refuseWord machine root base) (cands w)
     match here with
     | some r => some r
-    | none => wordsLoop cands machine root base (some w) ws
+    | none => wordsLoop cands startOnly machine root base (w == "cd" && (start || !startOnly))
+        (operators.contains w) ws
 
 /-- The second loop: each `cd` and the word after it. -/
 def cdLoop (root : Option (List (List Char))) (base : List (List Char)) :
@@ -160,20 +168,22 @@ def cdLoop (root : Option (List (List Char))) (base : List (List Char)) :
 `cwd or root`; with no root it is `[]`, which no root-less check can pass anyway. -/
 @[py_mirror "logic.common.tools.shell.refuse_escaping_command"
   "logic.common.tools.shell._refuse_word" "logic.common.tools.shell._candidates"
+  "logic.common.tools.shell._is_cd_target"
   "logic.common.tools.shell._lands_inside" "logic.common.tools.shell._resolve"]
 def refuse (homeVar : Bool) (machine : List Char → Bool) (root : Option (List (List Char)))
     (base : List (List Char)) (words : List String) : Option Refusal :=
   if homeVar then some .home else
-  match wordsLoop candidates machine root base none words with
+  match wordsLoop candidates true machine root base false true words with
   | some r => some r
   | none => cdLoop root base words
 
-/-- `refuse_escaping_command` before GHSA-xh7p-7qm4-2rm3, with `candidatesBefore`. -/
+/-- `refuse_escaping_command` before GHSA-xh7p-7qm4-2rm3, with `candidatesBefore` and the word
+after any `cd` skipped. -/
 def refuseBefore (homeVar : Bool) (machine : List Char → Bool)
     (root : Option (List (List Char))) (base : List (List Char)) (words : List String) :
     Option Refusal :=
   if homeVar then some .home else
-  match wordsLoop candidatesBefore machine root base none words with
+  match wordsLoop candidatesBefore false machine root base false true words with
   | some r => some r
   | none => cdLoop root base words
 

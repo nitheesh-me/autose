@@ -69,7 +69,7 @@ def _word_pool(root: Path) -> list[str]:
             "--file=/etc/x", "OUT=../y", "x=", "---a=/etc", "$HOME", "${HOME}/x",
             "print(10 / 2)", "/", "//", "/e*", "/./etc", "./a", "2>/dev/null", "'/api'",
             "-f/etc/passwd", "-cf/etc/x", "-o../x", "-t~/x", "-la", "-n5", "-f./a", "-I/nonexistent",
-            "-f..", "--o/etc", "-/etc", "-é/etc",
+            "-f..", "--o/etc", "-/etc", "-é/etc", "-d/", "-F//", "-t/x", "-C/", "grep",
             str(root / "a.txt"), str(root) + "/../x", str(root), str(root.parent), "cd"]
 
 
@@ -77,6 +77,7 @@ def _word_pool(root: Path) -> list[str]:
 @mirrors("logic.common.tools.shell._refuse_word")
 @mirrors("logic.common.tools.shell._candidates")
 @mirrors("logic.common.tools.shell._glued_value")
+@mirrors("logic.common.tools.shell._is_cd_target")
 @mirrors("logic.common.tools.shell._lands_inside")
 @mirrors("logic.common.tools.shell._resolve")
 @SETTINGS
