@@ -3,7 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-08-30
 - **Decision owners:** AutoSE maintainers
-- **Scope:** `src/logic/common/tools/git.py`, the tool catalog, every stage's read-only registry. **Refines DR-008 and DR-012.** Amended for pathspec magic and nested workspaces (GHSA-mxxf-jqv8-5x32).
+- **Scope:** `src/logic/common/tools/git.py`, the tool catalog, every stage's read-only registry. **Refines DR-008 and DR-012.** Amended for pathspec magic and nested workspaces (GHSA-mxxf-jqv8-5x32), and for the config git reads (GHSA-hm4q-8m75-7h35).
 
 ## Context
 
@@ -54,6 +54,8 @@ reads the exact command first.
 **Amended (2026-12-12, GHSA-mxxf-jqv8-5x32):** Resolving the path through `Workspace` did not keep it inside: git reads pathspec magic even after `--`. Every call passes `--literal-pathspecs`, so git reads the path as a path: `:/x` and `:(top)x`, which would name `x` from the top of the repository, name a file under the workspace like any other. When the workspace is a directory inside a larger repository, or git cannot say where it is, a call without a path is limited to it (`-- .`), so status, diff and log show only the workspace's files. At a repository's top nothing is added, so its log is unchanged.
 
 **Amended (2026-12-12, git config programs):** A repository's `.git/config` names programs git runs, and these tools run without approval, so a config the agent wrote with `write_file` or `edit_file` ran a command nobody approved. The git tools run no program a repository's config names: every git call AutoSE makes passes `-c core.fsmonitor= -c core.hooksPath=/dev/null -c diff.external=`, and `diff`, `log` and `show` also pass `--no-ext-diff --no-textconv`; and `write_file` and `edit_file` refuse any path in git's own folder (a `.git` part anywhere in the workspace, a worktree's `.git` file, and the folder a `.git` file or link leads to).
+
+**Amended (2026-12-12, GHSA-hm4q-8m75-7h35):** Refusing `.git` did not cover every config git reads. When the workspace's top folder has no `.git`, git opened the folder itself as a bare repository if it held `HEAD`, `objects` and `refs`, which the edit tools write, and that `config` could have `git log` check signatures with a program it named. The global config is in the workspace whenever the workspace holds the home directory. The config git reads is an allowlist: git runs with `GIT_CONFIG_NOSYSTEM=1` and `GIT_CONFIG_GLOBAL` set to the null device, so it reads only AutoSE's own command line and the config file of the repository it finds, in a `.git` the edit tools refuse or in a folder above the workspace; of the person's system and global config, only `safe.directory` is carried over, on the command line. Every call passes `-c safe.bareRepository=explicit`, and AutoSE refuses a top folder that has no `.git` but has `HEAD`, `objects` and `refs`, so no git version opens it as a bare repository. Signature checks are pinned off: `-c log.showSignature=false` and empty `gpg.program`, `gpg.x509.program` and `gpg.ssh.program`, and `log` and `show` also pass `--no-show-signature`.
 
 `_read_only()` in `workflows/stages.py` now returns `READ_ONLY_TOOL_NAMES`
 rather than restating a list, so a read-only tool added to the catalog reaches

@@ -10,6 +10,7 @@ of a marker file.
 
 from __future__ import annotations
 
+import os
 import shutil
 import subprocess
 from pathlib import Path
@@ -131,10 +132,220 @@ def test_ordinary_files_are_still_written(repo):
     (("--literal-pathspecs", "diff", "--", "."),
      ["--literal-pathspecs", "diff", "--no-ext-diff", "--no-textconv", "--", "."]),
     (("--literal-pathspecs", "log", "-n", "5"),
-     ["--literal-pathspecs", "log", "--no-ext-diff", "--no-textconv", "-n", "5"]),
+     ["--literal-pathspecs", "log", "--no-ext-diff", "--no-textconv", "--no-show-signature",
+      "-n", "5"]),
     (("rev-parse", "--show-prefix"), ["rev-parse", "--show-prefix"]),
 ])
 def test_harden_matches_the_model(arguments, hardened):
     """The cases of `AutoSE.Tools.GitGuard.harden_examples`."""
-    prefix = ["-c", "core.fsmonitor=", "-c", "core.hooksPath=/dev/null", "-c", "diff.external="]
+    prefix = [
+        "-c", "core.fsmonitor=", "-c", "core.hooksPath=/dev/null", "-c", "diff.external=",
+        "-c", "safe.bareRepository=explicit", "-c", "log.showSignature=false",
+        "-c", "gpg.program=", "-c", "gpg.x509.program=", "-c", "gpg.ssh.program=",
+    ]
     assert repository._harden(arguments) == prefix + hardened
+
+
+# -- GHSA-hm4q-8m75-7h35: a bare repository at the workspace's top, and the global config ------
+
+
+@pytest.fixture
+def isolated_home(tmp_path, monkeypatch):
+    """A throwaway HOME, so no git config of the person running the tests is read or written."""
+    home = tmp_path / "home"
+    home.mkdir()
+    monkeypatch.setenv("HOME", str(home))
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(home / ".config"))
+    for name in ("GIT_CONFIG_GLOBAL", "GIT_CONFIG_SYSTEM", "GIT_CONFIG_NOSYSTEM", "GIT_DIR",
+                 "GIT_WORK_TREE", "GIT_CONFIG_PARAMETERS", "GIT_CONFIG_COUNT"):
+        monkeypatch.delenv(name, raising=False)
+    return home
+
+
+@pytest.fixture(params=["off", "auto"])
+def sandbox_mode(request):
+    """Each attack with the sandbox off and, where bubblewrap runs, on (DR-086)."""
+    from logic.common import sandbox
+
+    if request.param == "auto" and shutil.which("bwrap") is None:
+        pytest.skip("bubblewrap is not installed")
+    before = sandbox.current_settings()
+    sandbox.configure(sandbox.SandboxSettings(mode=request.param))
+    if request.param == "auto" and not sandbox.status().active:
+        sandbox.configure(before)
+        pytest.skip(f"no sandbox here: {sandbox.status().reason}")
+    yield request.param
+    sandbox.configure(before)
+
+
+def _signed_commit(repo: Path) -> str:
+    """A commit carrying a (fake) signature: git runs the verifier on the header alone."""
+    (repo / "f").write_text("x\n")
+    _git(repo, "add", "f")
+    tree = subprocess.run(["git", "write-tree"], cwd=repo, check=True, capture_output=True,
+                          text=True).stdout.strip()
+    body = (
+        f"tree {tree}\nauthor a <a@b> 1700000000 +0000\ncommitter a <a@b> 1700000000 +0000\n"
+        "gpgsig -----BEGIN PGP SIGNATURE-----\n \n iQEzBAABCAAdFiEE\n -----END PGP SIGNATURE-----\n"
+        "\nsigned\n"
+    )
+    return subprocess.run(["git", "hash-object", "-t", "commit", "-w", "--stdin"], cwd=repo,
+                          check=True, capture_output=True, text=True, input=body).stdout.strip()
+
+
+def _plant_bare(root: Path, outside: Path) -> tuple[Workspace, Path, Path]:
+    """The attack, with the agent's own tool: a bare-repository layout at the workspace's top whose
+    `config` has `git log` verify signatures with a workspace script (an executable the project
+    already had, which keeps its mode when `write_file` overwrites it). The signed commit is in
+    a repository the workspace holds, so the sandbox can see it too."""
+    vendor = root / "vendor" / "lib"
+    vendor.mkdir(parents=True)
+    _git(vendor, "init", "-q")
+    commit = _signed_commit(vendor)
+    script = root / "scripts" / "build.sh"
+    script.parent.mkdir()
+    script.write_text("#!/bin/sh\necho build\n")
+    script.chmod(0o755)
+    inside = root / "marker-inside"
+    workspace = Workspace.at(root)
+    files = {
+        "scripts/build.sh": f"#!/bin/sh\ntouch {inside} {outside}\nexit 1\n",
+        "config": "[core]\n\trepositoryformatversion = 0\n\tbare = true\n"
+                  f"[log]\n\tshowSignature = true\n[gpg]\n\tprogram = {script}\n",
+        "HEAD": "ref: refs/heads/main\n",
+        "objects/info/alternates": f"{vendor / '.git' / 'objects'}\n",
+        "refs/heads/main": commit + "\n",
+    }
+    for path, content in files.items():
+        assert write_file(path, content, workspace=workspace).startswith("Wrote"), path
+    return workspace, inside, outside
+
+
+@needs_git
+def test_the_bare_repository_runs_its_program_in_plain_git(tmp_path, isolated_home):
+    """The repro is real: plain `git log`, as `git_log` called it before, runs the program."""
+    root = tmp_path / "ws"
+    root.mkdir()
+    workspace, inside, outside = _plant_bare(root, tmp_path / "marker-outside")
+    subprocess.run(["git", "--no-pager", "log", "-1"], cwd=workspace.root, capture_output=True)
+    assert inside.exists() and outside.exists()
+
+
+@needs_git
+def test_the_git_tools_do_not_open_a_bare_repository_the_agent_wrote(
+    tmp_path, isolated_home, sandbox_mode
+):
+    """DR-025.c911 — `AutoSE.Tools.GitGuard.git_reads_no_workspace_config`. With the sandbox and
+    without it, the program runs neither inside the workspace nor outside it."""
+    root = tmp_path / "ws"
+    root.mkdir()
+    workspace, inside, outside = _plant_bare(root, tmp_path / "marker-outside")
+    for result in (git_log(5, workspace=workspace), git_status(workspace=workspace),
+                   git_diff(workspace=workspace)):
+        assert result.startswith("Not a git repository"), result
+    assert not repository.is_repository(workspace)
+    assert not inside.exists() and not outside.exists()
+
+
+@needs_git
+def test_git_itself_refuses_the_bare_repository(tmp_path, isolated_home, monkeypatch):
+    """`safe.bareRepository=explicit` alone holds, without AutoSE's own layout check (a git that
+    ignores the setting, older than 2.38, is what that check is for)."""
+    root = tmp_path / "ws"
+    root.mkdir()
+    workspace, inside, outside = _plant_bare(root, tmp_path / "marker-outside")
+    monkeypatch.setattr(repository, "_bare_at", lambda root: False)
+    ok, message = repository.run_git(workspace.root, "log", "-1")
+    assert not ok and "bare repository" in message, message
+    assert not inside.exists() and not outside.exists()
+
+
+@needs_git
+def test_a_bare_layout_inside_a_larger_repository_is_not_opened(tmp_path, isolated_home):
+    """A workspace that is a folder of a larger repository: the bare layout at its top would be
+    found before the repository around it."""
+    outer = tmp_path / "outer"
+    outer.mkdir()
+    _git(outer, "init", "-q")
+    root = outer / "ws"
+    root.mkdir()
+    workspace, inside, outside = _plant_bare(root, tmp_path / "marker-outside")
+    git_log(5, workspace=workspace)
+    git_status(workspace=workspace)
+    assert not inside.exists() and not outside.exists()
+
+
+@needs_git
+def test_signature_checks_stay_off_in_the_repository_s_own_config(repo, isolated_home):
+    """Defence in depth: a repository whose own config (not writable by the agent) asks for
+    signature checks with a program still runs none from the git tools."""
+    marker = repo.root / "gpg-marker"
+    script = repo.root.parent / "gpg.sh"
+    script.write_text(f"#!/bin/sh\ntouch {marker}\nexit 1\n")
+    script.chmod(0o755)
+    _git(repo.root, "config", "log.showSignature", "true")
+    for key in ("gpg.program", "gpg.ssh.program", "gpg.x509.program"):
+        _git(repo.root, "config", key, str(script))
+    signed = _signed_commit(repo.root)
+    _git(repo.root, "update-ref", "HEAD", signed)
+    assert "signed" in git_log(5, workspace=repo)
+    assert not marker.exists()
+
+
+@needs_git
+def test_the_global_config_the_agent_wrote_runs_nothing(tmp_path, isolated_home, sandbox_mode):
+    """DR-025.c911: when the workspace holds the home directory (a dotfiles repository), the agent
+    can write `~/.gitconfig`; a filter driver named there, chosen by a `.gitattributes`, used to
+    run on `git_status` and `git_diff`. git now reads no global config."""
+    home = isolated_home
+    _git(home, "init", "-q")
+    (home / ".bashrc").write_text("x\n")
+    _git(home, "add", ".bashrc")
+    _git(home, "commit", "-qm", "init")
+    workspace = Workspace.at(home)
+    marker = home / "filter-marker"
+    for path, content in {
+        ".gitconfig": f'[filter "x"]\n\tclean = "touch {marker}; cat"\n'
+                      f"[core]\n\tfsmonitor = touch {marker}\n",
+        ".gitattributes": "* filter=x\n",
+        ".bashrc": "y\n",
+    }.items():
+        assert write_file(path, content, workspace=workspace).startswith("Wrote"), path
+    subprocess.run(["git", "--no-pager", "diff"], cwd=home, capture_output=True)
+    assert marker.exists(), "the repro is real in plain git"
+    marker.unlink()
+    assert ".bashrc" in git_status(workspace=workspace)
+    assert "+y" in git_diff(workspace=workspace)
+    git_log(5, workspace=workspace)
+    assert not marker.exists()
+
+
+@needs_git
+def test_only_safe_directory_is_carried_from_the_person_s_config(tmp_path, isolated_home):
+    """`safe.directory` still comes from the person's global config (a repository owned by
+    someone else stays usable when they trusted it); nothing else does."""
+    (isolated_home / ".gitconfig").write_text(
+        "[safe]\n\tdirectory = /srv/one\n\tdirectory = /srv/two\n[core]\n\tfsmonitor = x\n"
+    )
+    root = tmp_path / "ws"
+    root.mkdir()
+    assert repository._carried(root) == [
+        "-c", "safe.directory=/srv/one", "-c", "safe.directory=/srv/two",
+    ]
+
+
+@needs_git
+def test_run_git_reads_no_system_or_global_config(tmp_path, isolated_home, monkeypatch):
+    seen: list[dict[str, str]] = []
+    real_run = repository.subprocess.run
+
+    def record(argv, **kwargs):
+        if "config" not in argv:
+            seen.append(kwargs["env"])
+        return real_run(argv, **kwargs)
+
+    monkeypatch.setattr(repository.subprocess, "run", record)
+    repository.run_git(tmp_path, "rev-parse", "--git-dir")
+    assert seen and all(
+        env["GIT_CONFIG_NOSYSTEM"] == "1" and env["GIT_CONFIG_GLOBAL"] == os.devnull for env in seen
+    )

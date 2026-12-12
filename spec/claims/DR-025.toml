@@ -82,3 +82,11 @@ kind = "safety"
 scope = "model"
 reason = ""
 python = ["logic.common.repository._harden", "logic.common.repository.run_git", "logic.common.workspace.Workspace.git_refusal", "logic.common.tools.filesystem.write_file", "logic.common.tools.editing.edit_file"]
+
+[[claim]]
+id = "DR-025.c911"
+quote = "The config git reads is an allowlist: git runs with `GIT_CONFIG_NOSYSTEM=1` and `GIT_CONFIG_GLOBAL` set to the null device, so it reads only AutoSE's own command line and the config file of the repository it finds, in a `.git` the edit tools refuse or in a folder above the workspace; of the person's system and global config, only `safe.directory` is carried over, on the command line. Every call passes `-c safe.bareRepository=explicit`, and AutoSE refuses a top folder that has no `.git` but has `HEAD`, `objects` and `refs`, so no git version opens it as a bare repository. Signature checks are pinned off: `-c log.showSignature=false` and empty `gpg.program`, `gpg.x509.program` and `gpg.ssh.program`, and `log` and `show` also pass `--no-show-signature`."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.repository._harden", "logic.common.repository.run_git", "logic.common.repository._bare_at", "logic.common.repository._read_carried"]

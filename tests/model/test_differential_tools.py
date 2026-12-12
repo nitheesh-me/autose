@@ -443,7 +443,8 @@ def test_git_environment(model, env):
     argvs, kwargs = [], []
     done = subprocess.CompletedProcess([], 0, stdout="", stderr="")
     with mock.patch.dict(os.environ, env, clear=True), \
-            mock.patch.object(repository.subprocess, "run", _run_git_capture(argvs, kwargs, done)):
+            mock.patch.object(repository.subprocess, "run", _run_git_capture(argvs, kwargs, done)), \
+            mock.patch.object(repository, "_carried", lambda root: []):
         repository.run_git("/tmp", "status")
     assert kwargs[0].get("shell", False) is False
     pairs = [[k, v] for k, v in env.items()]
@@ -480,8 +481,12 @@ def test_git_request(model, tmp_path_factory, kind, path, staged, n, where):
             argv = argv[argv.index("--") + 1 :]
         # `run_git` switches off what a repository's config could run (DR-025.c910,
         # `AutoSE.Tools.GitGuard.harden`); compared here without it.
-        assert argv[2:8] == list(repository._NO_PROGRAMS)
-        argv = [a for a in [*argv[:2], *argv[8:]] if a not in ("--no-ext-diff", "--no-textconv")]
+        pins = len(repository._NO_PROGRAMS)
+        assert argv[2 : 2 + pins] == list(repository._NO_PROGRAMS)
+        argv = [
+            a for a in [*argv[:2], *argv[2 + pins :]]
+            if a not in ("--no-ext-diff", "--no-textconv", "--no-show-signature")
+        ]
         argvs.append(argv)
         kwargs.append(kw)
         if argv[2:] == ["rev-parse", "--show-prefix"]:
@@ -490,7 +495,10 @@ def test_git_request(model, tmp_path_factory, kind, path, staged, n, where):
             return subprocess.CompletedProcess([], 0, stdout="ws/\n" if sub else "\n", stderr="")
         return subprocess.CompletedProcess([], 0, stdout="out", stderr="")
 
-    with mock.patch.object(repository.subprocess, "run", fake):
+    # No setting carried from the person's own git config (`_carried`): its read is not a call
+    # the model describes.
+    with mock.patch.object(repository.subprocess, "run", fake), \
+            mock.patch.object(repository, "_carried", lambda root: []):
         if kind == "status":
             result = git_tools.git_status(workspace=ws)
         elif kind == "diff":
