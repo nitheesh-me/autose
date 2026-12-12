@@ -28,6 +28,8 @@ human reads the exact command first.
 
 from __future__ import annotations
 
+from pathlib import Path
+
 from ...errors import WorkspaceEscapeError
 from ..repository import GIT_TIMEOUT_SECONDS, run_git
 from ..workspace import SettingsFolder, Workspace
@@ -79,6 +81,7 @@ def git_diff(
     ok, output = _git(workspace, *arguments, *pathspec)
     if not ok:
         return output
+    output = _without_settings(output, workspace)
     if not output.strip():
         scope = f" in {path}" if path else ""
         state = "staged" if _truthy(staged) else "unstaged"
@@ -99,9 +102,7 @@ def git_log(
         return f"Error: max_count must be an integer, got {max_count!r}"
     count = max(1, min(count, GIT_LOG_MAX_COUNT))
 
-    # The log shows subjects, not content; a path in the settings folder is
-    # still refused.
-    pathspec = _pathspec(path, workspace, shows_content=False)
+    pathspec = _pathspec(path, workspace)
     if isinstance(pathspec, str):
         return pathspec
     ok, output = _git(
@@ -123,24 +124,17 @@ def git_log(
 # -- internals ---------------------------------------------------------------
 
 
-def _pathspec(path: str, workspace: Workspace, *, shows_content: bool = True) -> list[str] | str:
+def _pathspec(path: str, workspace: Workspace) -> list[str] | str:
     """Render *path* as a ``-- <relative path>`` pathspec, or explain why not.
 
     The separator is what makes this safe: after ``--`` git treats the value
     as a path even when it begins with a dash, so a model-supplied string can
     never become an option. Resolving through the workspace first keeps it
-    from naming a file outside the root.
+    from naming a file outside the root. A path in AutoSE's settings folder
+    is refused (GHSA-j48c-cpmp-pwxc).
     """
-    # AutoSE's settings folder is never shown, even when a repository tracks
-    # it (a dotfiles repository at the home directory, the workspace at or
-    # below it): a diff of `allowances.json` shows the key that seals session
-    # rules (GHSA-j48c-cpmp-pwxc). A diff is kept to the workspace (`.`, git
-    # runs there) whatever the repository spans, the folder is left out when
-    # the workspace holds it, and the path is taken literally, so pathspec
-    # magic (`:(top)…`) cannot reach past either.
-    excluded = _settings_excluded(workspace) if shows_content else []
     if not path:
-        return ["--", ".", *excluded] if shows_content else []
+        return []
     try:
         resolved = workspace.resolve(path)
     except WorkspaceEscapeError as exc:
@@ -148,20 +142,56 @@ def _pathspec(path: str, workspace: Workspace, *, shows_content: bool = True) ->
     refusal = workspace.settings_refusal(resolved, reading=True)
     if refusal:
         return refusal
-    return ["--", f":(literal){workspace.display(resolved)}", *excluded]
+    return ["--", workspace.display(resolved)]
 
 
-def _settings_excluded(workspace: Workspace) -> list[str]:
-    """A pathspec leaving out AutoSE's settings folder when it is inside the
-    workspace, matched as written and across case; else none."""
-    folder = SettingsFolder.find().path
-    if folder is None:
-        return []
+def _without_settings(output: str, workspace: Workspace) -> str:
+    """*output*, a diff, with every file section in AutoSE's settings folder left out.
+
+    A repository that tracks the folder (dotfiles at the home directory, the
+    workspace at or below it) would otherwise show `allowances.json`, the key
+    that seals session rules included (GHSA-j48c-cpmp-pwxc). Filtered on the
+    diff's own file headers, so it holds whatever pathspec reaches git and
+    however git is told to read it.
+    """
+    settings = SettingsFolder.find()
+    if settings.path is None or "diff --git " not in output:
+        return output
+    ok, top = run_git(workspace.root, "rev-parse", "--show-toplevel")
+    if not ok or not top.strip():
+        return output
     try:
-        relative = folder.resolve().relative_to(workspace.root)
-    except (OSError, ValueError):
-        return []
-    return [f":(exclude,literal,icase){relative.as_posix()}"]
+        inside = settings.path.relative_to(Path(top.strip()).resolve()).as_posix()
+    except ValueError:
+        return output  # the folder is not in this repository
+    needle = inside.casefold()
+    kept: list[str] = []
+    dropped = False
+    for section in _file_sections(output):
+        header = section.split("\n@@", 1)[0].casefold()
+        if needle in header:
+            dropped = True
+            continue
+        kept.append(section)
+    if not dropped:
+        return output
+    return "".join(kept) + (
+        "\n(changes in AutoSE's own settings folder are not shown)\n"
+    )
+
+
+def _file_sections(output: str) -> list[str]:
+    """*output* cut before each ``diff --git`` line, keeping every character."""
+    sections: list[str] = []
+    current: list[str] = []
+    for line in output.splitlines(keepends=True):
+        if line.startswith("diff --git ") and current:
+            sections.append("".join(current))
+            current = []
+        current.append(line)
+    if current:
+        sections.append("".join(current))
+    return sections
 
 
 def _git(workspace: Workspace, *arguments: str) -> tuple[bool, str]:
