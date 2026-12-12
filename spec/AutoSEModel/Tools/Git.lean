@@ -172,7 +172,8 @@ placed after a `--` separator". Whatever the request, what follows `--` is the p
 workspace inside a larger repository); the argv has `--literal-pathspecs`, so git reads it as the
 path `ws/` + that text, pathspec magic or not. It stays under `ws` because what `Workspace`
 displays for a resolved path inside the root has no `..` part and does not start with `/`
-(`Workspace.resolve` is not modelled here; `insideShown` states it and the last conjunct uses it).
+(`Workspace.resolve` is not modelled here: the second conjunct takes `insideShown` of every path a
+request holds as its premise, and concludes it of what follows `--`).
 With the advisory's `:/secret.txt` and `:(top)secret.txt`. -/
 @[dr_claim "DR-025.c3"]
 theorem pathspec_stays_inside :
@@ -181,6 +182,10 @@ theorem pathspec_stays_inside :
       ∀ (pre : List String) (s : String), a = pre ++ ["--", s] →
         (s = "." ∨ ∃ st p, (r = .diff st (.inside p) ∨ ∃ n, r = .log n (.inside p)) ∧ s = p) ∧
         gitReads a "ws" s = ("ws/" ++ s).toList) ∧
+    (∀ (sub : Bool) (r : Request) (a : List String), request sub r = .ok a →
+      (∀ st p n, (r = .diff st (.inside p) ∨ r = .log n (.inside p)) → insideShown p = true) →
+      ∀ (pre : List String) (s : String), a = pre ++ ["--", s] →
+        gitReads a "ws" s = ("ws/" ++ s).toList ∧ (s = "." ∨ insideShown s = true)) ∧
     request false (.diff false (.inside ":/secret.txt")) =
       .ok ["git", "--no-pager", "--literal-pathspecs", "diff", "--", ":/secret.txt"] ∧
     gitReads ["git", "--no-pager", "--literal-pathspecs", "diff", "--", ":/secret.txt"] "ws"
@@ -194,8 +199,23 @@ theorem pathspec_stays_inside :
       .ok ["git", "--no-pager", "--literal-pathspecs", "status", "--porcelain=v1", "--branch"] ∧
     insideShown ":/secret.txt" = true ∧ insideShown "secret.txt" = true ∧
     insideShown "../secret.txt" = false ∧ insideShown "/etc/hostname" = false := by
-  refine ⟨?_, rfl, by decide +kernel, by decide +kernel, rfl, rfl, by decide +kernel,
-    by decide +kernel, by decide +kernel, by decide +kernel⟩
+  suffices hmain : ∀ (sub : Bool) (r : Request) (a : List String), request sub r = .ok a →
+      "--literal-pathspecs" ∈ a ∧
+      ∀ (pre : List String) (s : String), a = pre ++ ["--", s] →
+        (s = "." ∨ ∃ st p, (r = .diff st (.inside p) ∨ ∃ n, r = .log n (.inside p)) ∧ s = p) ∧
+        gitReads a "ws" s = ("ws/" ++ s).toList by
+    refine ⟨hmain, ?_, rfl, by decide +kernel, by decide +kernel, rfl, rfl, by decide +kernel,
+      by decide +kernel, by decide +kernel, by decide +kernel⟩
+    intro sub r a h hshown pre s hs
+    obtain ⟨_, hrest⟩ := hmain sub r a h
+    obtain ⟨hwhich, hreads⟩ := hrest pre s hs
+    refine ⟨hreads, ?_⟩
+    rcases hwhich with hdot | ⟨st, p, hr, rfl⟩
+    · exact Or.inl hdot
+    · right
+      rcases hr with hr | ⟨n, hr⟩
+      · exact hshown st s 0 (Or.inl hr)
+      · exact hshown false s n (Or.inr hr)
   intro sub r a h
   have hlit : "--literal-pathspecs" ∈ a := by
     have ht := literal_always sub r a h

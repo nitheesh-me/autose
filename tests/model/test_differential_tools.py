@@ -453,18 +453,22 @@ PATHS = st.text(alphabet="ab./:-", max_size=6)
 @mirrors("logic.common.tools.git._scope")
 @SETTINGS
 @given(kind=st.sampled_from(["status", "diff", "log"]), path=PATHS, staged=st.booleans(),
-       n=st.integers(-5, 300), sub=st.booleans())
-def test_git_request(model, tmp_path_factory, kind, path, staged, n, sub):
+       n=st.integers(-5, 300), where=st.sampled_from(["top", "inside", "fails"]))
+def test_git_request(model, tmp_path_factory, kind, path, staged, n, where):
     root = tmp_path_factory.mktemp("ws")
     ws = Workspace(root)
     argvs, kwargs = [], []
-    prefix = "ws/\n" if sub else "\n"
+    # `sub` (the call is limited) unless git says the workspace is a repository's top.
+    sub = where != "top"
 
     def fake(argv, **kw):
         argvs.append(argv)
         kwargs.append(kw)
-        out = prefix if argv[2:] == ["rev-parse", "--show-prefix"] else "out"
-        return subprocess.CompletedProcess([], 0, stdout=out, stderr="")
+        if argv[2:] == ["rev-parse", "--show-prefix"]:
+            if where == "fails":
+                return subprocess.CompletedProcess([], 128, stdout="", stderr="fatal: boom")
+            return subprocess.CompletedProcess([], 0, stdout="ws/\n" if sub else "\n", stderr="")
+        return subprocess.CompletedProcess([], 0, stdout="out", stderr="")
 
     with mock.patch.object(repository.subprocess, "run", fake):
         if kind == "status":
