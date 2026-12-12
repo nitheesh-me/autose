@@ -33,9 +33,12 @@ human reads the exact command first.
 
 from __future__ import annotations
 
+import os
+from pathlib import Path
+
 from ...errors import WorkspaceEscapeError
 from ..repository import GIT_TIMEOUT_SECONDS, run_git
-from ..workspace import Workspace
+from ..workspace import SettingsFolder, Workspace
 
 __all__ = [
     "git_status",
@@ -84,6 +87,7 @@ def git_diff(
     ok, output = _git(workspace, *arguments, *pathspec)
     if not ok:
         return output
+    output = _without_settings(output, workspace, tuple(arguments), pathspec)
     if not output.strip():
         scope = f" in {path}" if path else ""
         state = "staged" if _truthy(staged) else "unstaged"
@@ -134,7 +138,8 @@ def _pathspec(path: str, workspace: Workspace) -> list[str] | str:
     never become an option. Resolving through the workspace first keeps it
     from naming a file outside the root, and ``_git`` makes git read it
     literally, so pathspec magic (``:/``) cannot name one either. No path is
-    the whole workspace (`_scope`).
+    the whole workspace (`_scope`). A path in AutoSE's settings folder is
+    refused (GHSA-j48c-cpmp-pwxc).
     """
     if not path:
         return _scope(workspace)
@@ -142,6 +147,9 @@ def _pathspec(path: str, workspace: Workspace) -> list[str] | str:
         resolved = workspace.resolve(path)
     except WorkspaceEscapeError as exc:
         return f"Error: {exc}"
+    refusal = workspace.settings_refusal(resolved, reading=True)
+    if refusal:
+        return refusal
     return ["--", workspace.display(resolved)]
 
 
@@ -155,6 +163,92 @@ def _scope(workspace: Workspace) -> list[str]:
     """
     ok, prefix = run_git(workspace.root, "rev-parse", "--show-prefix")
     return [] if ok and not prefix.strip() else ["--", "."]
+
+
+def _without_settings(
+    output: str, workspace: Workspace, arguments: tuple[str, ...], pathspec: list[str]
+) -> str:
+    """*output*, a diff, with no file in AutoSE's settings folder in it.
+
+    A repository that tracks the folder (dotfiles at the home directory, the
+    workspace at or below it) would otherwise show `allowances.json`, the key
+    that seals session rules included (GHSA-j48c-cpmp-pwxc). When such a
+    repository holds the workspace, the files the diff covers are listed
+    (``--name-only -z``: raw paths, whatever their characters) and each is
+    checked with :class:`SettingsFolder` (case, Unicode form, another name);
+    if any is in the folder, the diff is made again over the others only.
+    """
+    settings = SettingsFolder.find()
+    if settings.path is None or not _repository_may_hold(settings.path, workspace.root):
+        return output
+    ok, top_text = run_git(workspace.root, "rev-parse", "--show-toplevel")
+    if not ok or not top_text.strip():
+        return output
+    top = Path(top_text.strip())
+    ok, listed = _git(workspace, *arguments, "--name-only", "-z", *pathspec)
+    if not ok:
+        return "Error: could not check which files the diff covers."
+    names = [name for name in listed.split("\0") if name]
+    # A listed name may be a submodule that holds the folder: with
+    # `diff.submodule=diff` its files are shown inline under that one name.
+    hidden = [
+        name
+        for name in names
+        if settings.holds(top / name) or _within_folded(settings.path, top / name)
+    ]
+    if not hidden:
+        return output
+    shown = [os.path.relpath(top / name, workspace.root) for name in names if name not in hidden]
+    note = "(changes in AutoSE's own settings folder are not shown)\n"
+    if not shown:
+        return note
+    if len(shown) > _MAX_REDONE_PATHS:
+        return (
+            "Error: this diff covers AutoSE's own settings folder and too many other "
+            "files to show without it; name a path."
+        )
+    ok, rest = _git(
+        workspace,
+        *arguments,
+        "--submodule=short",
+        "--no-renames",
+        "--",
+        *shown,
+    )
+    if not ok:
+        return rest
+    return rest.rstrip("\n") + "\n\n" + note
+
+
+#: More paths than this are not passed back to git on one command line.
+_MAX_REDONE_PATHS = 2000
+
+
+def _within_folded(inner: Path, outer: Path) -> bool:
+    """Whether *inner* is *outer* or inside it, compared across case."""
+    a = str(inner).casefold().rstrip("/") + "/"
+    b = str(outer).casefold().rstrip("/") + "/"
+    return a.startswith(b)
+
+
+def _repository_may_hold(folder: Path, root: Path) -> bool:
+    """Whether a repository holding *root* could hold *folder*: some folder
+    above both (matched by device and inode) has a ``.git``."""
+    around: set[tuple[int, int]] = set()
+    for place in (root, *root.parents):
+        try:
+            info = place.stat()
+        except OSError:
+            continue
+        around.add((info.st_dev, info.st_ino))
+    for place in folder.parents:
+        try:
+            info = place.stat()
+        except OSError:
+            continue
+        if (info.st_dev, info.st_ino) in around and (place / ".git").exists():
+            return True
+    return False
 
 
 def _git(workspace: Workspace, *arguments: str) -> tuple[bool, str]:

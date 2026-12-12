@@ -104,10 +104,44 @@ class AllowanceFile:
     def path(self) -> Path:
         return self._path
 
+    @property
+    def inside_workspace(self) -> bool:
+        """Whether the file is inside the workspace it holds rules for.
+
+        It is when the workspace is the home directory, or another folder that
+        holds the user's config directory, or ``XDG_CONFIG_HOME`` points into
+        it. The file is then one the agent can write with `write_file` (not
+        gated by default, DR-024), so it would decide what runs unasked, and
+        the key that seals session rules could be read. DR-057: the rules live
+        "never in the workspace", so in that layout there are none
+        (GHSA-j48c-cpmp-pwxc).
+        """
+        workspace = Path(self._workspace)
+        try:
+            path = self._path.expanduser().resolve()
+        except (OSError, RuntimeError):
+            return True
+        return path == workspace or workspace in path.parents
+
+    def _inside_message(self) -> str:
+        return (
+            f"rules for this workspace are off: the file that would keep them, "
+            f"{self._path}, is inside the workspace, where the agent could write "
+            "it. Run AutoSE on a folder that does not contain "
+            f"{self._path.parent}, or set XDG_CONFIG_HOME outside it."
+        )
+
     # -- rules for every session in the workspace ---------------------------
 
     def rules(self) -> tuple[Allowance, ...]:
         """This workspace's rules that today's rules still allow."""
+        if self.inside_workspace:
+            # Nothing in the file counts. Said only when it names rules here,
+            # so a home-directory session without any is not told every time.
+            with _LOCK:
+                stored = self._read()["workspaces"].get(self._workspace, [])
+            self.problems = [self._inside_message()] if stored else []
+            return ()
         with _LOCK:
             stored = self._read()["workspaces"].get(self._workspace, [])
         kept, dropped = _recheck_all(stored)
@@ -122,6 +156,8 @@ class AllowanceFile:
         ``OSError`` when the file cannot be written.
         """
         recheck_rule(allowance.tool, allowance.pattern)
+        if self.inside_workspace:
+            raise ValueError(self._inside_message())
         with _LOCK:
             document = self._read()
             rules = [
@@ -159,7 +195,7 @@ class AllowanceFile:
         session asks again rather than trusting them.
         """
         keys = [item.key for item in allowances]
-        if not keys:
+        if not keys or self.inside_workspace:
             return ""
         with _LOCK:
             document = self._read()
@@ -183,6 +219,11 @@ class AllowanceFile:
         pairs = [(str(tool), str(pattern)) for tool, pattern in pairs]
         if not pairs:
             return (), ()
+        if self.inside_workspace:
+            # The key is in a file the agent can read, so a seal proves nothing.
+            return (), (
+                f"{len(pairs)} saved rule(s) were not restored: " + self._inside_message(),
+            )
         with _LOCK:
             key = self._read()["key"]
         expected = (
