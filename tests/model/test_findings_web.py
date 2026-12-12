@@ -1,9 +1,9 @@
 """Regression tests for the divergences the Web cluster's Lean model found.
 
-Each asserts what the Decision Record says. They fail today, so each is a strict xfail: a fix
-turns it into an unexpected pass, which fails the suite until the marker is removed. The
-matching Lean witness is named in each docstring. No real network: DNS and connections are
-faked at the socket layer, and urllib's redirect handling runs for real on top.
+Each asserts what the Decision Record says. One that still fails is a strict xfail: a fix turns
+it into an unexpected pass, which fails the suite until the marker is removed. The matching
+Lean theorem is named in each docstring. No real network: DNS and connections are faked at the
+socket layer, and urllib's redirect handling runs for real on top.
 """
 
 from __future__ import annotations
@@ -55,7 +55,9 @@ def _net(dns: dict[str, list[str]], pages: dict[str, bytes]):
         return [(socket.AF_INET, socket.SOCK_STREAM, 6, "", (address, port or 0))]
 
     def create_connection(address, *_a, **_k):
-        ip = getaddrinfo(*address)[0][4][0]
+        # An IP literal is not looked up, as the real resolver does not ask DNS for one.
+        host = address[0]
+        ip = host if host[:1].isdigit() else getaddrinfo(*address)[0][4][0]
         connected.append(ip)
         return _Sock(pages[ip])
 
@@ -71,9 +73,9 @@ def _redirect(location: str) -> bytes:
 SECRET = b"HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: 6\r\n\r\nSECRET"
 
 
-@finding(1)
 def test_redirect_to_a_rebinding_host_does_not_reach_loopback():
-    """DR-023.c6 — `AutoSE.Web.Fetch.public_url_reaches_private` (DNS rebinding)."""
+    """DR-023.c6, fixed by GHSA-p87p-2c7r-f56j — `AutoSE.Web.Fetch.public_url_cannot_reach_private`
+    (DNS rebinding; the old witness is `public_url_reaches_private_before`)."""
     patch, connected = _net(
         {"pub.test": ["93.184.216.34"], "rebind.test": ["93.184.216.35", "127.0.0.1"]},
         {"93.184.216.34": _redirect("http://rebind.test/latest/meta-data/"), "127.0.0.1": SECRET},
@@ -84,10 +86,9 @@ def test_redirect_to_a_rebinding_host_does_not_reach_loopback():
     assert "SECRET" not in result
 
 
-@finding(1)
 def test_redirect_to_a_percent_encoded_host_does_not_reach_loopback():
-    """DR-023.c6 — `AutoSE.Web.Fetch.unquoted_host_reaches_private` (urllib unquotes the
-    host, the guard does not)."""
+    """DR-023.c6, fixed by GHSA-p87p-2c7r-f56j — `AutoSE.Web.Fetch.unquoted_host_refused` (urllib
+    unquotes the host, the guard does not; the connection checks the host urllib reads)."""
     patch, connected = _net(
         {"pub.test": ["93.184.216.34"], "a%2epriv.evil.test": ["93.184.216.36"],
          "a.priv.evil.test": ["127.0.0.1"]},

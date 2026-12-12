@@ -96,10 +96,15 @@ class FakeNet:
         return [(socket.AF_INET, socket.SOCK_STREAM, 6, "", (ADDRESSES[i], port or 0)) for i in answer]
 
     def create_connection(self, address, *_a, **_k):
-        infos = self.getaddrinfo(*address)
-        if not infos:
-            raise OSError("getaddrinfo returns an empty list")
-        index = ADDRESSES.index(infos[0][4][0])
+        # The checked connection hands over an IP literal from the answer it checked; the real
+        # resolver does not ask DNS for one, so neither does this fake.
+        if address[0] in ADDRESSES:
+            index = ADDRESSES.index(address[0])
+        else:
+            infos = self.getaddrinfo(*address)
+            if not infos:
+                raise OSError("getaddrinfo returns an empty list")
+            index = ADDRESSES.index(infos[0][4][0])
         self.connects.append(index)
         resp = self.serve.get(index, ["down"])
         if resp[0] == "down":
@@ -127,6 +132,9 @@ def _classify(msg: str, tool: str) -> list[object]:
     blocked = ("redirected to a non-public address, which was refused. ")
     if blocked in msg:
         return ["blocked", _refusal(msg.split(blocked, 1)[1])]
+    refused = "reached a non-public address when connecting, which was refused. "
+    if refused in msg:
+        return ["connect_refused", _refusal(msg.split(refused, 1)[1])]
     if tool == "fetch":
         if msg.startswith("Error: HTTP "):
             return ["http", int(msg.split()[2])]
@@ -206,6 +214,8 @@ def _world(ans, serve):
 
 @mirrors("logic.common.tools.web.fetch_url")
 @mirrors("logic.common.tools.web._guarded_opener")
+@mirrors("logic.common.tools.web._connect_checked")
+@mirrors("logic.common.tools.web._public_addresses")
 @mirrors("logic.common.tools.web._GuardedRedirectHandler.redirect_request")
 @FAST
 @given(st.sampled_from(LOCATIONS + ["HTTP://A.test/", " http://a.test/ "]), answers, serves)

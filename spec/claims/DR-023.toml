@@ -49,4 +49,12 @@ quote = "A public URL can no longer be used to reach a private address by redire
 kind = "safety"
 scope = "model"
 reason = ""
-python = ["logic.common.tools.web._refuse_non_public_url", "logic.common.tools.web._GuardedRedirectHandler.redirect_request", "logic.common.tools.web.fetch_url"]
+python = ["logic.common.tools.web._refuse_non_public_url", "logic.common.tools.web._GuardedRedirectHandler.redirect_request", "logic.common.tools.web.fetch_url", "logic.common.tools.web._public_addresses", "logic.common.tools.web._connect_checked"]
+
+[[claim]]
+id = "DR-023.c901"
+quote = "whose connections resolve the host they are about to connect to once (`_public_addresses`), refuse with `NonPublicAddressError` if any address is not global, and connect only to the addresses of that one answer"
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.tools.web._public_addresses", "logic.common.tools.web._connect_checked"]

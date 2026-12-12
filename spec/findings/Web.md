@@ -14,7 +14,8 @@ of them. The repro script was run with `python3 -B`; the output shown is what it
 | DR-023.c2 | proved | `AutoSE.Web.Fetch.every_hop_checked` |
 | DR-023.c3 | proved | `AutoSE.Web.Fetch.failing_location_raised` |
 | DR-023.c4 | proved | `AutoSE.Web.Fetch.both_tools_translate` (+ source fact test) |
-| DR-023.c6 (added) | **refuted** | `AutoSE.Web.Fetch.public_url_reaches_private` |
+| DR-023.c6 (added) | **refuted**, then proved by the fix (`ghsa-fix`) | `AutoSE.Web.Fetch.public_url_reaches_private_before`; now `public_url_cannot_reach_private` |
+| DR-023.c901 (the fix's amendment) | proved | `AutoSE.Web.Fetch.connection_uses_its_own_answer` |
 | DR-063.c6 | proved | `AutoSE.Web.Labels.follow_ups_bounded_clean` |
 
 How DR-023 is modelled. DNS is an oracle indexed by *when* it is asked (`dns t host`), because
