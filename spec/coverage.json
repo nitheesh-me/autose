@@ -1,10 +1,10 @@
 {
   "summary": {
-    "claims": 763,
-    "in_scope": 622,
+    "claims": 764,
+    "in_scope": 623,
     "by_status": {
       "out-of-scope": 141,
-      "proved": 618,
+      "proved": 619,
       "unmodelled": 4
     },
     "settled_pct": 99.4,
@@ -81,8 +81,8 @@
     "functions_in_modelled_modules": 679,
     "functions_mirrored": 276,
     "mirrors_diff_tested": 351,
-    "mirrors_total": 559,
-    "lean_theorems": 614,
+    "mirrors_total": 566,
+    "lean_theorems": 615,
     "sorry_free": true
   },
   "by_dr": {
@@ -169,7 +169,7 @@
       "proved": 17
     },
     "DR-025": {
-      "proved": 7,
+      "proved": 8,
       "out-of-scope": 2
     },
     "DR-026": {
@@ -3352,6 +3352,29 @@
       "proved_by": [
         "AutoSE.Tools.Git.literal_and_scoped",
         "AutoSE.Tools.GitGuard.git_runs_no_configured_program"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-025.c911",
+      "dr": "DR-025",
+      "kind": "safety",
+      "status": "proved",
+      "quote": "The config git reads is an allowlist: AutoSE's own command line, and config files outside the workspace or in git's own folder in it. git runs with `GIT_CONFIG_NOSYSTEM=1`, and `GIT_CONFIG_GLOBAL`, `HOME` and `XDG_CONFIG_HOME` set to the null device, so it reads no system or global file; of those, only `safe.directory` is carried over, on the command line, read from no file in the workspace and with no includes or trace output. Before each call git lists the files it would read, with their includes, and a file in the workspace outside git's own folder refuses the call. Every call passes `-c safe.bareRepository=explicit`, and AutoSE refuses a top folder that has no `.git` but has `HEAD` with `refs` or `commondir`, which covers every layout git opens as a bare repository, on a git too old to know that setting as well. Signature checks are pinned off: `-c log.showSignature=false` and empty `gpg.program`, `gpg.x509.program` and `gpg.ssh.program`; `log` and `show` also pass `--no-show-signature`. No git starts inside a submodule: `-c diff.submodule=short -c status.submoduleSummary=false`, and `status` and `diff` pass `--ignore-submodules=dirty`. The git that runs is the first on `PATH` outside the workspace, and the `PATH` git is given keeps only absolute folders outside it. Every filter driver the config names is switched off (empty `clean`, `smudge` and `process`, `required=false`), since the agent chooses which files use a filter and git runs it in the work tree, where a relative script or `python -m` loads code the agent wrote. A filter whose name holds `=` cannot be switched off that way, so it refuses the call; and git runs with `GIT_NO_LAZY_FETCH=1`, so a partial clone fetches nothing through the remote's programs.",
+      "python": [
+        "logic.common.repository._harden",
+        "logic.common.repository.run_git",
+        "logic.common.repository._bare_at",
+        "logic.common.repository._carried",
+        "logic.common.repository._read_carried",
+        "logic.common.repository._workspace_config",
+        "logic.common.repository._git_program",
+        "logic.common.repository._outside_path",
+        "logic.common.repository._filter_pins"
+      ],
+      "proved_by": [
+        "AutoSE.Tools.GitGuard.git_reads_no_workspace_config"
       ],
       "refuted_by": [],
       "reason": ""
@@ -13927,7 +13950,8 @@
       "status": "mirrored+diff-tested",
       "lean": [
         "AutoSE.Tools.Env.gitEnv",
-        "AutoSE.Tools.Git.argv"
+        "AutoSE.Tools.Git.argv",
+        "AutoSE.Tools.GitGuard.runGitSources"
       ]
     },
     {
@@ -16832,9 +16856,58 @@
       "status": "mirrored+diff-tested"
     },
     {
+      "python": "logic.common.repository._bare_at",
+      "lean": [
+        "AutoSE.Tools.GitGuard.bareAt"
+      ],
+      "status": "mirrored"
+    },
+    {
+      "python": "logic.common.repository._carried",
+      "lean": [
+        "AutoSE.Tools.GitGuard.carriedFiles"
+      ],
+      "status": "mirrored"
+    },
+    {
+      "python": "logic.common.repository._filter_pins",
+      "lean": [
+        "AutoSE.Tools.GitGuard.filterPins"
+      ],
+      "status": "mirrored"
+    },
+    {
+      "python": "logic.common.repository._git_environment",
+      "lean": [
+        "AutoSE.Tools.Env.gitEnv"
+      ],
+      "status": "mirrored"
+    },
+    {
       "python": "logic.common.repository._harden",
       "lean": [
         "AutoSE.Tools.GitGuard.harden"
+      ],
+      "status": "mirrored"
+    },
+    {
+      "python": "logic.common.repository._outside_path",
+      "lean": [
+        "AutoSE.Tools.Env.keptPath"
+      ],
+      "status": "mirrored"
+    },
+    {
+      "python": "logic.common.repository._read_carried",
+      "lean": [
+        "AutoSE.Tools.GitGuard.readCarried"
+      ],
+      "status": "mirrored"
+    },
+    {
+      "python": "logic.common.repository._workspace_config",
+      "lean": [
+        "AutoSE.Tools.GitGuard.runGitSources"
       ],
       "status": "mirrored"
     },
