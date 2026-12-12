@@ -1,10 +1,10 @@
 {
   "summary": {
-    "claims": 798,
-    "in_scope": 674,
+    "claims": 799,
+    "in_scope": 675,
     "by_status": {
       "out-of-scope": 124,
-      "proved": 668,
+      "proved": 669,
       "refuted": 2,
       "unmodelled": 4
     },
@@ -90,7 +90,7 @@
     "functions_mirrored": 305,
     "mirrors_diff_tested": 428,
     "mirrors_total": 626,
-    "lean_theorems": 736,
+    "lean_theorems": 737,
     "sorry_free": true,
     "headlines": {
       "missing": 8,
@@ -648,7 +648,7 @@
       "out-of-scope": 3
     },
     "DR-066": {
-      "proved": 6
+      "proved": 7
     },
     "DR-067": {
       "proved": 4,
@@ -10564,7 +10564,22 @@
         "logic.common.tools.editing.edit_file"
       ],
       "proved_by": [
-        "AutoSE.Tools.Edit.absent_noop_unreported"
+        "AutoSE.Tools.Edit.noops_never_checked"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-066.c7",
+      "dr": "DR-066",
+      "kind": "safety",
+      "status": "proved",
+      "quote": "If it is, it tells the model that if this is the result it wants, the edit is already done and it should go on; if it meant to change the text, it must send a `new_str` that differs. If the text is not in the file, the error says so and asks for a `new_str` that differs.",
+      "python": [
+        "logic.common.tools.editing._no_change_message"
+      ],
+      "proved_by": [
+        "AutoSE.Tools.Edit.noop_error_wording"
       ],
       "refuted_by": [],
       "reason": ""

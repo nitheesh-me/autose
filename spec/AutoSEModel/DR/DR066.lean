@@ -1,9 +1,11 @@
 /-
 DR-066: A No-Op Entry in an Edit Batch Is Skipped, Not Fatal.
 
-Every rule the claim register samples, as a named `Prop` (the statement of the theorem that
-proves it), each quoting the sentence it states, and the headline `spec`, their conjunction:
-the rules are independent decisions, each already conditional or universal in its statement.
+Every rule of the decision as a named `Prop` (the statement of the theorem that proves it),
+each quoting the sentence it states. The headline: a batch with no failing entry either applies
+its other entries and names the no-ops (c1, c5, c6) or, when nothing is left, is an error that
+says whether the text is there and what to do (c2, c3, c7); any failing entry rejects it all
+(c4). DR-007's rule this amends, and the conflict, are `DR_007.amended_by_DR_066`.
 
 -/
 import AutoSEModel.Tools.EditClaims
@@ -26,15 +28,24 @@ def c4 : Prop := type_of% @AutoSE.Tools.Edit.other_problem_rejects
 def c5 : Prop := type_of% @AutoSE.Tools.Edit.noop_is_identity
 
 /-- "A no-op entry is no longer checked for matching once. If its `old_str` does not occur in the file, nothing reports it." (DR-066.c6) -/
-def c6 : Prop := type_of% @AutoSE.Tools.Edit.absent_noop_unreported
+def c6 : Prop := type_of% @AutoSE.Tools.Edit.noops_never_checked
 
-/-- DR-066 decides: A No-Op Entry in an Edit Batch Is Skipped, Not Fatal. -/
-def spec : Prop := c1 ∧ c2 ∧ c3 ∧ c4 ∧ c5 ∧ c6
+/-- "If it is, it tells the model that if this is the result it wants, the edit is already done and it should go on; if it meant to change the text, it must send a `new_str` that differs. If the text is not in the file, the error says so and asks for a `new_str` that differs." (DR-066.c7) -/
+def c7 : Prop := type_of% @AutoSE.Tools.Edit.noop_error_wording
+
+/-- DR-066 decides: an entry whose `old_str` equals its `new_str` is skipped and named, not
+fatal; a batch of nothing else is an error that says whether its text is already there; every
+other problem still rejects the whole batch. -/
+def spec : Prop := (c1 ∧ c5 ∧ c6) ∧ (c2 ∧ c3 ∧ c7) ∧ c4
 
 /-- **DR-066**, the headline. -/
 @[dr_claim "DR-066"]
 theorem holds : spec :=
-  ⟨@AutoSE.Tools.Edit.noop_skipped, @AutoSE.Tools.Edit.all_noop_error, @AutoSE.Tools.Edit.noop_error_says_present, @AutoSE.Tools.Edit.other_problem_rejects, @AutoSE.Tools.Edit.noop_is_identity, @AutoSE.Tools.Edit.absent_noop_unreported⟩
+  ⟨⟨@AutoSE.Tools.Edit.noop_skipped, @AutoSE.Tools.Edit.noop_is_identity,
+     @AutoSE.Tools.Edit.noops_never_checked⟩,
+   ⟨@AutoSE.Tools.Edit.all_noop_error, @AutoSE.Tools.Edit.noop_error_says_present,
+     @AutoSE.Tools.Edit.noop_error_wording⟩,
+   @AutoSE.Tools.Edit.other_problem_rejects⟩
 
 end AutoSE.DR.DR_066
 

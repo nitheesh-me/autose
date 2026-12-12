@@ -152,13 +152,16 @@ def shape (cap : Option Nat) : EditsArg → Except Err (List Entry)
     | some n => if (e :: es).length > n then .error (.tooMany n (e :: es).length) else .ok (e :: es)
     | none => .ok (e :: es)
 
+/-- Who `_no_change_message` says changed nothing: the one entry, or every entry. -/
+def noChangeSubject : List Nat → String
+  | [i] => s!"edits[{i}] changes nothing: its old_str and new_str are"
+  | _ => "No edit in this batch changes anything: each old_str and new_str are"
+
 /-- `_no_change_message`: a batch that changed nothing, with whether its text is already in the
 file. -/
 @[py_mirror "logic.common.tools.editing._no_change_message"]
 def noChangeMessage (skipped : List Nat) (path : String) (present : Bool) : String :=
-  let subject := match skipped with
-    | [i] => s!"edits[{i}] changes nothing: its old_str and new_str are"
-    | _ => "No edit in this batch changes anything: each old_str and new_str are"
+  let subject := noChangeSubject skipped
   if !present then
     s!"Error: {subject} identical, and that text is not in {path}. " ++
       "If you meant to change something, send a new_str that differs."

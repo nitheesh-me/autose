@@ -270,11 +270,40 @@ theorem noop_is_identity (c : Text) (crlf : Bool) (es : List Entry) (u : Text) (
         applyOneS s (k, k + old.length, old) = s :=
   ⟨(noop_skipped c crlf es u n sk h).2, fun s old k hk => replace_self s old k hk⟩
 
-/-- DR-066: a no-op entry whose text is not in the file goes unreported. -/
+/-- DR-066, in general: adding no-op entries to a batch that succeeds leaves its result as it
+was, wherever they sit and whether or not their text is in the file; they are only named as
+skipped. The converse of `noop_skipped`. -/
 @[dr_claim "DR-066.c6"]
+theorem noops_never_checked (c : Text) (crlf : Bool) (es : List Entry) (u : Text) (n : Nat)
+    (h : editCore c crlf (es.filter fun e => !isNoop c crlf e) = .ok (u, n, [])) :
+    editCore c crlf es = .ok (u, n, noopIdx c crlf 0 es) := by
+  obtain ⟨_, _, _, _, _, _, hf⟩ := editCore_ok h
+  refine editCore_same_plan h (fun e he => ?_) (filter_noop_plan c crlf es).symm
+  by_cases hn : isNoop c crlf e = true
+  · unfold isNoop at hn; unfold fails
+    split at hn <;> simp_all
+  · exact hf e (List.mem_filter.mpr ⟨he, by simpa using hn⟩)
+
+/-- DR-066: a no-op entry whose text is not in the file goes unreported (an instance of
+`noops_never_checked`). -/
 theorem absent_noop_unreported :
     (editCore "a\n".toList false
       [.pair "zzz".toList "zzz".toList, .pair "a".toList "b".toList]).toOption =
       some ("b\n".toList, 1, [0]) := by decide +kernel
+
+/-- DR-066: what the all-no-op error tells the model. With the text in the file: the edit is
+already done, go on, or send a `new_str` that differs; without it: the text is not there, send
+a `new_str` that differs. -/
+@[dr_claim "DR-066.c7"]
+theorem noop_error_wording (sk : List Nat) (path : String) :
+    ∃ subject : String,
+      noChangeMessage sk path true = "Error: " ++ subject ++
+        " identical, and that text is already in " ++ path ++ ". If that is the result you " ++
+        "want, the edit is already done: do not send it again, and go on to your next step. " ++
+        "If you meant to change it, send a new_str that differs." ∧
+      noChangeMessage sk path false = "Error: " ++ subject ++
+        " identical, and that text is not in " ++ path ++ ". If you meant to change " ++
+        "something, send a new_str that differs." := by
+  refine ⟨noChangeSubject sk, ?_, ?_⟩ <;> simp [noChangeMessage, String.append_assoc, toString]
 
 end AutoSE.Tools.Edit

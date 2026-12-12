@@ -50,3 +50,11 @@ kind = "safety"
 scope = "model"
 reason = ""
 python = ["logic.common.tools.editing.edit_file"]
+
+[[claim]]
+id = "DR-066.c7"
+quote = "If it is, it tells the model that if this is the result it wants, the edit is already done and it should go on; if it meant to change the text, it must send a `new_str` that differs. If the text is not in the file, the error says so and asks for a `new_str` that differs."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.tools.editing._no_change_message"]
