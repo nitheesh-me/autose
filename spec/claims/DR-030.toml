@@ -234,3 +234,12 @@ kind = "liveness"
 scope = "model"
 reason = ""
 python = ["logic.workflows.staged._failure_reason", "logic.requirements.parse_requirements", "logic.common.memory.RequestMemory.put"]
+
+# GHSA-p6jh-83vx-6xxf: search_files was a place the stop could not reach, with no limit.
+[[claim]]
+id = "DR-030.c901"
+quote = "Like the shell's timeout, these limits bound a wait that a stop cannot cut short: a stop asked for while a search matches is seen within 60 s."
+kind = "liveness"
+scope = "model"
+reason = ""
+python = ["logic.common.tools.filesystem.search_files", "logic.common.tools.filesystem._match_in_child"]

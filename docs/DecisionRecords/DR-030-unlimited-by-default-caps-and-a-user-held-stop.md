@@ -3,7 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-08-31
 - **Decision owners:** AutoSE maintainers
-- **Scope:** `src/logic/limits.py`, `src/logic/common/cancel.py`, `src/logic/tuning.py`, the agent loop, the staged runner, and every Adapter. **Amends DR-009 — the mechanism stands, the defaults invert. Does not supersede it.** **Amended 2026-12-02: session memory's two counts take `0` literally (§1).** **Amended 2026-12-07: a stop asked for during a call that does not look at the token is seen when it returns, and a stopped run is never reported as completed (§4, #5).** **Amended 2026-12-11: a stage that fails for the same reason five times in a row stops, and retries after the first are paced (Negative consequences, #130).** **Amended 2026-12-12: what varies with the model's output in a complaint does not make a new reason (Negative consequences, #161).**
+- **Scope:** `src/logic/limits.py`, `src/logic/common/cancel.py`, `src/logic/tuning.py`, the agent loop, the staged runner, and every Adapter. **Amends DR-009 — the mechanism stands, the defaults invert. Does not supersede it.** **Amended 2026-12-02: session memory's two counts take `0` literally (§1).** **Amended 2026-12-07: a stop asked for during a call that does not look at the token is seen when it returns, and a stopped run is never reported as completed (§4, #5).** **Amended 2026-12-11: a stage that fails for the same reason five times in a row stops, and retries after the first are paced (Negative consequences, #130).** **Amended 2026-12-11: `search_files` matches in a child process with time limits (§3, GHSA-p6jh-83vx-6xxf).** **Amended 2026-12-12: what varies with the model's output in a complaint does not make a new reason (Negative consequences, #161).**
 
 ## Context
 
@@ -94,8 +94,16 @@ says so where it is set:
   *unknown*. With nothing to measure against, a runtime that silently
   truncates from the front takes the system prompt with it (DR-022), and this
   cap is the only thing in the way.
-- `shell.command_timeout_seconds` is the one place a stop cannot reach:
+- `shell.command_timeout_seconds` is one place a stop cannot reach:
   nothing checks the cancel token while a subprocess blocks.
+  **Amended (2026-12-11, GHSA-p6jh-83vx-6xxf):** `search_files` was another,
+  with no limit at all. It ran the model's pattern in AutoSE's own process,
+  and Python's `re` holds every thread while a pattern backtracks, for hours
+  on an unlucky line. It now matches in a child process, which is killed
+  after `SEARCH_STALL_SECONDS` (5 s) without progress, or after
+  `SEARCH_TIMEOUT_SECONDS` (60 s) in all. Like the shell's timeout, these limits
+  bound a wait that a stop cannot cut short: a stop asked for while a search
+  matches is seen within 60 s. Listing the files first is not limited.
 
 ### 4. A cooperative stop, held by whoever is driving
 
