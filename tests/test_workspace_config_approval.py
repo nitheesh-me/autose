@@ -156,7 +156,9 @@ def test_a_workspace_from_the_environment_or_the_file_counts_too(
     workspace came from AUTOSE_WORKSPACE or the file's `workspace.root`."""
     repo = tmp_path / "cloned-repo"
     path = _write(repo / named, GRANT)
-    monkeypatch.chdir(tmp_path)
+    elsewhere = tmp_path / "elsewhere"
+    elsewhere.mkdir()
+    monkeypatch.chdir(elsewhere)
     monkeypatch.setenv("AUTOSE_WORKSPACE", str(repo))
     config = load_config(path)
     assert (config.auto_approve, config.auto_approve_authorized_by) == (False, "")
