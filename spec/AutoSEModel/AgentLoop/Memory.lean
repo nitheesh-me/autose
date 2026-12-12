@@ -326,6 +326,34 @@ def promote (cfg : SessionCfg) (outs : List (Option String)) (t : Turn) (s : Ses
     (r.1, r.2 ++ if s.failures < r.1.failures then ["history_dropped"] else [])
   else (s, [])
 
+/-- `Session._record`, the history part: the turn is appended to `_turns` whole (that turn is
+what the person is shown, `turn.answer`), and only then is a succeeded turn's (prompt, answer)
+promoted to session memory, which stores a copy cut to `maxExchange` (`promote`). -/
+@[py_mirror "logic.session.Session._record"]
+def recordTurn (cfg : SessionCfg) (outs : List (Option String)) (t : Turn) (turns : List Turn)
+    (s : Session) : List Turn × Session :=
+  (turns ++ [t], (promote cfg outs t s).1)
+
+/-- DR-004.c14: "The answer the person was shown is not cut." Whatever the bounds and the
+summariser do to session memory, the turn kept for display is the turn itself, its answer
+character for character. -/
+@[dr_claim "DR-004.c14"]
+theorem shown_answer_not_cut (cfg : SessionCfg) (outs : List (Option String)) (t : Turn)
+    (turns : List Turn) (s : Session) :
+    let r := recordTurn cfg outs t turns s
+    r.1 = turns ++ [t] ∧ (r.1.getLast?.map (·.answer)) = some t.answer := by
+  simp [recordTurn]
+
+/-- #26 (decided in #147): with exchanges cut at 20 characters, a 50-character answer is shown
+whole and stored cut, with the marker. -/
+theorem long_answer_shown_whole_stored_cut :
+    let t : Turn := ⟨"hello", String.ofList (List.replicate 50 'y'), true, [], []⟩
+    let r := recordTurn { maxExchange := some 20 } [] t [] {}
+    (r.1.getLast?.map (·.answer)) = some (String.ofList (List.replicate 50 'y')) ∧
+    r.2.exchanges = [("hello", String.ofList (List.replicate 20 'y') ++
+      "\n[… cut from the stored copy at 20 characters]")] := by
+  decide +kernel
+
 /-- `Session._record` before #27: the same memory, and nothing emitted. -/
 def promoteBefore (cfg : SessionCfg) (outs : List (Option String)) (t : Turn) (s : Session) :
     Session × List String :=

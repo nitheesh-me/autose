@@ -111,8 +111,7 @@ python = ["logic.common.memory.SessionMemory.record", "logic.common.memory.Sessi
 id = "DR-004.c14"
 quote = "The answer the person was shown is not cut."
 kind = "ux"
-scope = "out-of-scope"
-reason = "What is shown is the turn's answer, which the session-memory model does not hold; tests/test_session.py::test_the_session_shows_the_whole_answer_and_stores_a_cut_copy checks it."
+scope = "model"
 python = ["logic.session.Session._record"]
 
 [[claim]]
@@ -127,8 +126,7 @@ python = ["logic.common.memory.SessionMemory.__init__", "logic.common.memory._cu
 id = "DR-004.c16"
 quote = "When there was session history and every exchange of it is kept, the request's notice says only that earlier tool exploration was omitted."
 kind = "ux"
-scope = "out-of-scope"
-reason = "The omission notice is not in the context model (AutoSE.Context); tests/test_context_budget.py::test_a_round_too_big_to_keep_leaves_room_for_history, ::test_history_fills_newest_first_and_stops_at_the_first_that_does_not_fit and ::test_without_session_history_the_notice_is_unchanged check it."
+scope = "model"
 python = ["logic.common.context.ContextBudget._fit"]
 
 # GHSA-7gg8-mr46-3jw5: the fence around command output and the diff in Validate's input.

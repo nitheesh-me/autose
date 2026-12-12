@@ -79,9 +79,8 @@ python = []
 id = "DR-039.c10"
 quote = "Otherwise it is the runtime's own error, cut at a word to fit the line, or inside a word longer than half the line."
 kind = "ux"
-scope = "out-of-scope"
-reason = "Terminal rendering (src/tui/activity.py); tested in tests/test_tui.py."
-python = []
+scope = "model"
+python = ["tui.activity._clip_at_word", "tui.activity.ActivityIndicator._on_tool_call_malformed"]
 
 [[claim]]
 id = "DR-039.c11"
@@ -95,8 +94,7 @@ python = []
 id = "DR-039.c12"
 quote = "For that, `tool_call_malformed` also carries `reason`: the error's words for the person, empty when it has none."
 kind = "ux"
-scope = "out-of-scope"
-reason = "Event payload set from MalformedToolCallError.reason; tested in tests/test_base_agent.py and tests/test_inference.py."
+scope = "model"
 python = ["logic.common.agent.BaseAgent._iterate", "logic.errors.MalformedToolCallError"]
 
 [[claim]]
