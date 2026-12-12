@@ -973,8 +973,7 @@
       "quote": "Command output and the run's diff given to Validate are fenced with more backticks than any run of backticks in them, and at least three, so no line of them can close the fence.",
       "python": [
         "logic.workflows.run_changes._fenced",
-        "logic.workflows.run_changes.commands_section",
-        "logic.workflows.run_changes.run_changes"
+        "logic.workflows.run_changes.commands_section"
       ],
       "proved_by": [
         "AutoSE.AgentLoop.fenced_body_cannot_close"

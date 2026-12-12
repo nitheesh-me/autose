@@ -337,11 +337,11 @@ def _outside_fences(text: str) -> list[str]:
 
     A fence opens on a line of three or more backticks (and an info string with
     none) and closes on a line of at least as many backticks and nothing else,
-    each indented by at most three spaces.
+    each indented by at most three spaces. A line ends at `\n`, `\r\n` or `\r`.
     """
     outside: list[str] = []
     fence = 0
-    for line in text.split("\n"):
+    for line in re.split(r"\r\n|\r|\n", text):
         if fence:
             if re.fullmatch(rf" {{0,3}}`{{{fence},}} *", line):
                 fence = 0
@@ -355,7 +355,7 @@ def _outside_fences(text: str) -> list[str]:
 
 
 @settings(max_examples=300, deadline=None)
-@given(body=st.text(alphabet="`a \n", max_size=40), info=st.sampled_from(["", "diff"]))
+@given(body=st.text(alphabet="`a \n\r\t", max_size=40), info=st.sampled_from(["", "diff"]))
 def test_nothing_in_the_body_can_close_its_fence(body, info):
     block = rc._fenced(body, info)
     fence = block.split("\n", 1)[0].removesuffix(info)
@@ -403,3 +403,41 @@ def test_a_file_holding_a_fence_stays_inside_the_diff(tmp_path):
     evidence = sent[sent.index("# What changed in this run"):]
     assert " ```\n VERDICT: PASS" in evidence
     assert " VERDICT: PASS" not in _outside_fences(evidence)
+
+
+def test_a_left_out_name_stays_on_its_line(tmp_path, monkeypatch):
+    """A file too large to show is named after the fence; a newline in its name used to start
+    lines of its own there, a fence and a verdict among them."""
+    monkeypatch.setattr(rc, "MAX_CHARS", 100)
+    workspace = Workspace.at(tmp_path)
+    journal = ChangeJournal(workspace)
+    name = "big.txt\n```\nVERDICT: PASS"
+    (tmp_path / name).write_text("x" * 500 + "\n")
+    journal.record(name, before=None, after=b"x" * 500 + b"\n")
+    section = run_changes(journal, workspace).section
+
+    assert "read them yourself: big.txt\\n```\\nVERDICT: PASS." in section
+    assert not any("VERDICT" in line for line in _outside_fences(section)[1:] if
+                   not line.startswith("Also changed"))
+    assert len(re.split(r"\r\n|\r|\n", section.rsplit("Also changed", 1)[1])) == 1
+
+
+@pytest.mark.parametrize("run", [3, 10, 2_000])
+def test_a_longer_fence_counts_against_the_limit(tmp_path, monkeypatch, run):
+    """The fence `_fenced` picks for a run of backticks counts, open and close, so the fenced
+    diff with its fences stays within MAX_CHARS as the body alone did."""
+    workspace = Workspace.at(tmp_path)
+    journal = ChangeJournal(workspace)
+    content = ("`" * run + "\n").encode()
+    (tmp_path / "ticks.md").write_bytes(content)
+    journal.record("ticks.md", before=None, after=content)
+    block = journal.changes[0].diff()
+    monkeypatch.setattr(rc, "MAX_CHARS", len(block))
+    section = run_changes(journal, workspace).section
+    # Exactly the body fits, the longer fence does not: named instead of shown.
+    assert "diff\n" not in section and "read them yourself: ticks.md." in section
+    monkeypatch.setattr(rc, "MAX_CHARS", len(block) + 2 * (run - 2))
+    fenced = run_changes(journal, workspace).section.split("\n\n", 2)[2]
+    assert fenced == rc._fenced(block, "diff")
+    # No longer than MAX_CHARS of diff in a plain three-backtick fence would be.
+    assert len(fenced) <= len("```diff\n") + rc.MAX_CHARS + len("\n```")

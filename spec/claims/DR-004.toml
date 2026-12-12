@@ -138,4 +138,4 @@ quote = "Command output and the run's diff given to Validate are fenced with mor
 kind = "safety"
 scope = "model"
 reason = ""
-python = ["logic.workflows.run_changes._fenced", "logic.workflows.run_changes.commands_section", "logic.workflows.run_changes.run_changes"]
+python = ["logic.workflows.run_changes._fenced", "logic.workflows.run_changes.commands_section"]
