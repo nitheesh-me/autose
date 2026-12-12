@@ -160,6 +160,7 @@ def webRefusalJson : Option Web.Fetch.Refusal → Json
 def webOutJson : Web.Fetch.Out → Json
   | .refused r => Json.arr #[toJson "refused", webRefusalJson (some r)]
   | .blocked r => Json.arr #[toJson "blocked", webRefusalJson (some r)]
+  | .connectRefused r => Json.arr #[toJson "connect_refused", webRefusalJson (some r)]
   | .httpError c => Json.arr #[toJson "http", toJson c]
   | .unreachable => toJson ["unreachable"]
   | .page => toJson ["page"]

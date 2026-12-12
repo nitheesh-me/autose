@@ -1,13 +1,13 @@
 {
   "summary": {
-    "claims": 715,
-    "in_scope": 599,
+    "claims": 716,
+    "in_scope": 600,
     "by_status": {
       "out-of-scope": 116,
-      "proved": 576,
-      "unmodelled": 23
+      "proved": 578,
+      "unmodelled": 22
     },
-    "settled_pct": 96.2,
+    "settled_pct": 96.3,
     "modelled_modules": [
       "gui.automation",
       "gui.bridge",
@@ -75,11 +75,11 @@
       "tui.headless",
       "tui.interrupt"
     ],
-    "functions_in_modelled_modules": 644,
+    "functions_in_modelled_modules": 646,
     "functions_mirrored": 264,
-    "mirrors_diff_tested": 320,
-    "mirrors_total": 508,
-    "lean_theorems": 569,
+    "mirrors_diff_tested": 322,
+    "mirrors_total": 510,
+    "lean_theorems": 571,
     "sorry_free": true
   },
   "by_dr": {
@@ -162,9 +162,8 @@
       "proved": 6
     },
     "DR-023": {
-      "proved": 4,
-      "out-of-scope": 1,
-      "unmodelled": 1
+      "proved": 6,
+      "out-of-scope": 1
     },
     "DR-024": {
       "proved": 17
@@ -2793,14 +2792,34 @@
       "id": "DR-023.c6",
       "dr": "DR-023",
       "kind": "safety",
-      "status": "unmodelled",
+      "status": "proved",
       "quote": "A public URL can no longer be used to reach a private address by redirection",
       "python": [
         "logic.common.tools.web._refuse_non_public_url",
         "logic.common.tools.web._GuardedRedirectHandler.redirect_request",
-        "logic.common.tools.web.fetch_url"
+        "logic.common.tools.web.fetch_url",
+        "logic.common.tools.web._public_addresses",
+        "logic.common.tools.web._connect_checked"
       ],
-      "proved_by": [],
+      "proved_by": [
+        "AutoSE.Web.Fetch.public_url_cannot_reach_private"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-023.c901",
+      "dr": "DR-023",
+      "kind": "safety",
+      "status": "proved",
+      "quote": "whose connections resolve the host they are about to connect to once (`_public_addresses`), refuse with `NonPublicAddressError` if any address is not global, and connect only to the addresses of that one answer",
+      "python": [
+        "logic.common.tools.web._public_addresses",
+        "logic.common.tools.web._connect_checked"
+      ],
+      "proved_by": [
+        "AutoSE.Web.Fetch.connection_uses_its_own_answer"
+      ],
       "refuted_by": [],
       "reason": ""
     },
@@ -13326,6 +13345,16 @@
       ]
     },
     {
+      "python": "logic.common.tools.web._CheckedHTTPHandler.http_open",
+      "status": "untouched",
+      "lean": []
+    },
+    {
+      "python": "logic.common.tools.web._CheckedHTTPSHandler.https_open",
+      "status": "untouched",
+      "lean": []
+    },
+    {
       "python": "logic.common.tools.web._GuardedRedirectHandler.redirect_request",
       "status": "mirrored+diff-tested",
       "lean": [
@@ -16027,9 +16056,23 @@
       "status": "mirrored+diff-tested"
     },
     {
+      "python": "logic.common.tools.web._connect_checked",
+      "lean": [
+        "AutoSE.Web.Fetch.openChain"
+      ],
+      "status": "mirrored+diff-tested"
+    },
+    {
       "python": "logic.common.tools.web._guarded_opener",
       "lean": [
         "AutoSE.Web.Fetch.openChain"
+      ],
+      "status": "mirrored+diff-tested"
+    },
+    {
+      "python": "logic.common.tools.web._public_addresses",
+      "lean": [
+        "AutoSE.Web.Fetch.publicAddrs"
       ],
       "status": "mirrored+diff-tested"
     },

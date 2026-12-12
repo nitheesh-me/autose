@@ -3,7 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-08-30
 - **Decision owners:** AutoSE maintainers
-- **Scope:** Network tool handlers (`fetch_url`, `web_search`); refines DR-012
+- **Scope:** Network tool handlers (`fetch_url`, `web_search`); refines DR-012. Amended for GHSA-p87p-2c7r-f56j: the opener's connections check the address they connect to (`_public_addresses`, `_connect_checked`, `_CheckedHTTPHandler`, `_CheckedHTTPSHandler` in `src/logic/common/tools/web.py`).
 
 ## Context
 
@@ -43,12 +43,14 @@ deliberate: urllib's own redirect-loop detection and depth limit keep applying,
 and a hand-rolled loop would have to re-implement both correctly to gain
 nothing.
 
+**Amended (2026-12-12, GHSA-p87p-2c7r-f56j):** Checking a name did not check the address that was used. The check resolved the host it parsed and threw the addresses away; urllib then parsed the URL again (it unquotes the host, so `a%2epriv.example` is checked but `a.priv.example` is connected to) and resolved the name again when it connected, so a name server answering the check with a public address and the connection with `127.0.0.1` (DNS rebinding) got past it, on the first URL or on any hop. Now the opener's own connections do the check: `_guarded_opener` also installs `_CheckedHTTPHandler` and `_CheckedHTTPSHandler`, whose connections resolve the host they are about to connect to once (`_public_addresses`), refuse with `NonPublicAddressError` if any address is not global, and connect only to the addresses of that one answer, as IP literals, in order (`_connect_checked`). `Host` and the TLS server name are still the URL's host. Both tools report a refused connection as "reached a non-public address when connecting, which was refused", with the reason. The checks before the request and before each redirect stay, so a refusal there still names the URL or the hop. This is not the pin set aside below, which carried the first hop's address to later hops: each connection checks its own host's answer for the property both checks now share, that every address is public (`_is_public`): global, and for an IPv6 address that wraps an IPv4 one (NAT64's well-known `64:ff9b::/96`, IPv4-mapped `::ffff:0:0/96`, SIIT's `::ffff:0:0:0/96`, the old IPv4-compatible `::/96`), global as IPv4 too, since a NAT64 gateway forwards `64:ff9b::7f00:1` to `127.0.0.1`. A NAT64 prefix an operator chose for their own network cannot be known, and is not decoded. A request sent through a proxy the user configured (`http_proxy`, `https_proxy`) still goes to the proxy, which resolves the host itself; only the checks before the request and each redirect apply to it.
+
 ## Consequences
 
 ### Positive
 
-- A public URL can no longer be used to reach a private address by redirection,
-  which is the realistic shape of this attack — an attacker controls a page,
+- A public URL can no longer be used to reach a private address by redirection
+  (with no proxy configured; see the amendment), which is the realistic shape of this attack — an attacker controls a page,
   not AutoSE's approval prompt.
 - The module's documented guarantee and its behaviour now agree.
 - Both network tools are covered by one mechanism, so a future third network

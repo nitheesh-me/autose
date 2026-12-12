@@ -35,6 +35,15 @@ ROOT = Path(__file__).resolve().parents[2]
 from logic import followups  # noqa: E402
 from logic.common.tools import web  # noqa: E402
 
+
+@pytest.fixture(autouse=True)
+def no_ambient_proxy(monkeypatch):
+    """A proxy in the shell would take these requests; the model is of direct ones."""
+    for name in ("http_proxy", "HTTP_PROXY", "https_proxy", "HTTPS_PROXY", "all_proxy",
+                 "ALL_PROXY", "no_proxy", "NO_PROXY"):
+        monkeypatch.delenv(name, raising=False)
+
+
 FAST = settings(max_examples=150, deadline=None, suppress_health_check=[HealthCheck.too_slow])
 
 #: Address pool: index -> what getaddrinfo returns. The last one does not parse.
@@ -47,7 +56,7 @@ def _addr(i: int) -> list[object]:
         ip = ipaddress.ip_address(text)
     except ValueError:
         return [i, False, False]
-    return [i, True, ip.is_global]
+    return [i, True, web._is_public(ip)]
 
 
 class _FakeSock:
@@ -96,10 +105,15 @@ class FakeNet:
         return [(socket.AF_INET, socket.SOCK_STREAM, 6, "", (ADDRESSES[i], port or 0)) for i in answer]
 
     def create_connection(self, address, *_a, **_k):
-        infos = self.getaddrinfo(*address)
-        if not infos:
-            raise OSError("getaddrinfo returns an empty list")
-        index = ADDRESSES.index(infos[0][4][0])
+        # The checked connection hands over an IP literal from the answer it checked; the real
+        # resolver does not ask DNS for one, so neither does this fake.
+        if address[0] in ADDRESSES:
+            index = ADDRESSES.index(address[0])
+        else:
+            infos = self.getaddrinfo(*address)
+            if not infos:
+                raise OSError("getaddrinfo returns an empty list")
+            index = ADDRESSES.index(infos[0][4][0])
         self.connects.append(index)
         resp = self.serve.get(index, ["down"])
         if resp[0] == "down":
@@ -126,7 +140,10 @@ def _refusal(msg: str) -> list[object]:
 def _classify(msg: str, tool: str) -> list[object]:
     blocked = ("redirected to a non-public address, which was refused. ")
     if blocked in msg:
-        return ["blocked", _refusal(msg.split(blocked, 1)[1])]
+        return ["blocked", _refusal("Error: " + msg.split(blocked, 1)[1])]
+    refused = "reached a non-public address when connecting, which was refused. "
+    if refused in msg:
+        return ["connect_refused", _refusal("Error: " + msg.split(refused, 1)[1])]
     if tool == "fetch":
         if msg.startswith("Error: HTTP "):
             return ["http", int(msg.split()[2])]
@@ -206,6 +223,8 @@ def _world(ans, serve):
 
 @mirrors("logic.common.tools.web.fetch_url")
 @mirrors("logic.common.tools.web._guarded_opener")
+@mirrors("logic.common.tools.web._connect_checked")
+@mirrors("logic.common.tools.web._public_addresses")
 @mirrors("logic.common.tools.web._GuardedRedirectHandler.redirect_request")
 @FAST
 @given(st.sampled_from(LOCATIONS + ["HTTP://A.test/", " http://a.test/ "]), answers, serves)
