@@ -262,3 +262,41 @@ def test_git_diff_in_a_workspace_below_the_repository_never_shows_the_settings_f
     assert "s3cret" not in shown and "s3cret" not in staged
     if path == "":
         assert "notes.txt" in shown
+
+
+@pytest.mark.parametrize("folder", [".config/autose", "конфиг/autose"])
+@pytest.mark.parametrize("colour", [False, True])
+def test_git_diff_filters_by_the_files_it_covers(home, monkeypatch, folder, colour):
+    """Review round 5: git quotes non-ASCII paths in diff headers, so a header
+    check missed a settings folder under `конфиг`; with colour on, no line
+    began `diff --git` and every file was cut. The files are now listed raw
+    and each is checked, and a neighbour with a similar name is still shown."""
+    from logic.common.tools.git import git_diff
+
+    if folder != ".config/autose":
+        monkeypatch.setenv("XDG_CONFIG_HOME", str(home / folder.split("/")[0]))
+    settings = home / folder
+    settings.mkdir(parents=True)
+    (settings / "allowances.json").write_text('{"key": "s3cret-old"}\n', encoding="utf-8")
+    near = home / ".config" / "autose-old"
+    near.mkdir(parents=True)
+    (near / "x.txt").write_text("one\n", encoding="utf-8")
+    project = home / "proj"
+    project.mkdir()
+    (project / "notes.txt").write_text("one\n", encoding="utf-8")
+    _git(home, "init", "-q")
+    if colour:
+        _git(home, "config", "color.diff", "always")
+    _git(home, "add", "-A")
+    _git(home, "commit", "-qm", "dotfiles")
+    (settings / "allowances.json").write_text('{"key": "s3cret-new"}\n', encoding="utf-8")
+    (near / "x.txt").write_text("two\n", encoding="utf-8")
+    (project / "notes.txt").write_text("two\n", encoding="utf-8")
+
+    for workspace in (Workspace.at(home), Workspace.at(project)):
+        shown = git_diff("", workspace=workspace)
+        assert "s3cret" not in shown
+        assert "notes.txt" in shown
+        if workspace.root == home.resolve():
+            assert "autose-old" in shown
+            assert "not shown" in shown

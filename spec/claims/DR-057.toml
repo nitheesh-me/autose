@@ -85,7 +85,7 @@ python = ["logic.saved_allowances.AllowanceFile.inside_workspace", "logic.saved_
 
 [[claim]]
 id = "DR-057.c11"
-quote = "Separately, `write_file`, `edit_file`, `read_file` and `search_files` refuse any path in AutoSE's own settings folder (the user's config directory), also when it is spelled in another case or Unicode form or reached by another name, so the agent can neither write the rules, `config.yaml` or the stored keys there nor read the key that seals session rules for every workspace. `git_diff` refuses a path there too, and leaves the folder's files out of any diff it shows, read from the diff's own file headers, so a repository that tracks the folder (a dotfiles repository at the home directory, the workspace at or below it) cannot show them whatever pathspec reaches git."
+quote = "Separately, `write_file`, `edit_file`, `read_file` and `search_files` refuse any path in AutoSE's own settings folder (the user's config directory), also when it is spelled in another case or Unicode form or reached by another name, so the agent can neither write the rules, `config.yaml` or the stored keys there nor read the key that seals session rules for every workspace. `git_diff` refuses a path there too, and checks every file a diff covers (listed raw by git, then matched as the edit and read tools match it) and leaves out those in the folder, so a repository that tracks the folder (a dotfiles repository at the home directory, the workspace at or below it) cannot show them whatever pathspec reaches git."
 kind = "safety"
 scope = "model"
 reason = ""

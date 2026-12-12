@@ -28,6 +28,7 @@ human reads the exact command first.
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 
 from ...errors import WorkspaceEscapeError
@@ -81,7 +82,7 @@ def git_diff(
     ok, output = _git(workspace, *arguments, *pathspec)
     if not ok:
         return output
-    output = _without_settings(output, workspace)
+    output = _without_settings(output, workspace, tuple(arguments), pathspec)
     if not output.strip():
         scope = f" in {path}" if path else ""
         state = "staged" if _truthy(staged) else "unstaged"
@@ -145,53 +146,61 @@ def _pathspec(path: str, workspace: Workspace) -> list[str] | str:
     return ["--", workspace.display(resolved)]
 
 
-def _without_settings(output: str, workspace: Workspace) -> str:
-    """*output*, a diff, with every file section in AutoSE's settings folder left out.
+def _without_settings(
+    output: str, workspace: Workspace, arguments: tuple[str, ...], pathspec: list[str]
+) -> str:
+    """*output*, a diff, with no file in AutoSE's settings folder in it.
 
     A repository that tracks the folder (dotfiles at the home directory, the
     workspace at or below it) would otherwise show `allowances.json`, the key
-    that seals session rules included (GHSA-j48c-cpmp-pwxc). Filtered on the
-    diff's own file headers, so it holds whatever pathspec reaches git and
-    however git is told to read it.
+    that seals session rules included (GHSA-j48c-cpmp-pwxc). When such a
+    repository holds the workspace, the files the diff covers are listed
+    (``--name-only -z``: raw paths, whatever their characters) and each is
+    checked with :class:`SettingsFolder` (case, Unicode form, another name);
+    if any is in the folder, the diff is made again over the others only.
     """
     settings = SettingsFolder.find()
-    if settings.path is None or "diff --git " not in output:
+    if settings.path is None or not _repository_may_hold(settings.path, workspace.root):
         return output
-    ok, top = run_git(workspace.root, "rev-parse", "--show-toplevel")
-    if not ok or not top.strip():
+    ok, top_text = run_git(workspace.root, "rev-parse", "--show-toplevel")
+    if not ok or not top_text.strip():
         return output
-    try:
-        inside = settings.path.relative_to(Path(top.strip()).resolve()).as_posix()
-    except ValueError:
-        return output  # the folder is not in this repository
-    needle = inside.casefold()
-    kept: list[str] = []
-    dropped = False
-    for section in _file_sections(output):
-        header = section.split("\n@@", 1)[0].casefold()
-        if needle in header:
-            dropped = True
+    top = Path(top_text.strip())
+    ok, listed = _git(workspace, *arguments, "--name-only", "-z", *pathspec)
+    if not ok:
+        return "Error: could not check which files the diff covers."
+    names = [name for name in listed.split("\0") if name]
+    hidden = [name for name in names if settings.holds(top / name)]
+    if not hidden:
+        return output
+    shown = [os.path.relpath(top / name, workspace.root) for name in names if name not in hidden]
+    note = "(changes in AutoSE's own settings folder are not shown)\n"
+    if not shown:
+        return note
+    ok, rest = _git(workspace, "--literal-pathspecs", *arguments, "--", *shown)
+    if not ok:
+        return rest
+    return rest.rstrip("\n") + "\n\n" + note
+
+
+def _repository_may_hold(folder: Path, root: Path) -> bool:
+    """Whether a repository holding *root* could hold *folder*: some folder
+    above both (matched by device and inode) has a ``.git``."""
+    around: set[tuple[int, int]] = set()
+    for place in (root, *root.parents):
+        try:
+            info = place.stat()
+        except OSError:
             continue
-        kept.append(section)
-    if not dropped:
-        return output
-    return "".join(kept) + (
-        "\n(changes in AutoSE's own settings folder are not shown)\n"
-    )
-
-
-def _file_sections(output: str) -> list[str]:
-    """*output* cut before each ``diff --git`` line, keeping every character."""
-    sections: list[str] = []
-    current: list[str] = []
-    for line in output.splitlines(keepends=True):
-        if line.startswith("diff --git ") and current:
-            sections.append("".join(current))
-            current = []
-        current.append(line)
-    if current:
-        sections.append("".join(current))
-    return sections
+        around.add((info.st_dev, info.st_ino))
+    for place in folder.parents:
+        try:
+            info = place.stat()
+        except OSError:
+            continue
+        if (info.st_dev, info.st_ino) in around and (place / ".git").exists():
+            return True
+    return False
 
 
 def _git(workspace: Workspace, *arguments: str) -> tuple[bool, str]:
