@@ -239,12 +239,30 @@ passed on as `name=value`. -/
 def readCarried (name : String) (values : List String) : List String :=
   values.map (fun v => name ++ "=" ++ v)
 
+/-- The settings `_filter_pins` gives each filter driver. -/
+def filterSettings : List String := ["clean=", "smudge=", "process=", "required=false"]
+
+/-- `_filter_pins`, on the filter names the config listing holds (reading them from the listing
+is not modelled). -/
+@[py_mirror "logic.common.repository._filter_pins"]
+def filterPins (names : List String) : List String :=
+  names.flatMap (fun n => filterSettings.flatMap (fun st => ["-c", "filter." ++ n ++ "." ++ st]))
+
+/-- Every filter driver the config names is switched off: its clean, smudge and process commands
+are empty and it is not required, so git runs none of them. -/
+theorem filter_pins_cover (names : List String) (n : String) (hn : n ∈ names) :
+    ∀ st ∈ filterSettings, ("filter." ++ n ++ "." ++ st) ∈ filterPins names := by
+  intro st hst
+  simp only [filterPins, List.mem_flatMap]
+  exact ⟨n, hn, st, hst, by simp⟩
+
 /-- **DR-025.c911.** The config a git call reads is an allowlist: AutoSE's own command line and
 files outside the workspace or in git's own folder in it; never a file the edit tools write, on
 any git version (the bare layout `_bare_at` refuses, `HOME` and `XDG_CONFIG_HOME` point at the
 null device). Signature checks are pinned off and every signing program is empty, `log` and
-`show` get `--no-show-signature`, `status` and `diff` do not look inside submodules, and only
-`safe.directory` is carried over, read from no file in the workspace. -/
+`show` get `--no-show-signature`, `status` and `diff` do not look inside submodules, every filter
+driver the config names is switched off, and only `safe.directory` is carried over, read from no
+file in the workspace. -/
 @[dr_claim "DR-025.c911"]
 theorem git_reads_no_workspace_config :
     (∀ entries objectsFromEnv headValid knowsExplicit knowsGlobalVar includes upper env inside
@@ -264,9 +282,10 @@ theorem git_reads_no_workspace_config :
         (mid ++ "--ignore-submodules=dirty" :: post)) ∧
     (∀ files, ∀ f ∈ carriedFiles files, f.1 ≠ .workspace) ∧
     (∀ name values, name ∈ carried → ∀ v ∈ readCarried name values,
-      ∃ value, v = "safe.directory" ++ "=" ++ value) := by
+      ∃ value, v = "safe.directory" ++ "=" ++ value) ∧
+    (∀ names n, n ∈ names → ∀ st ∈ filterSettings, ("filter." ++ n ++ "." ++ st) ∈ filterPins names) := by
   refine ⟨?_, fun args => ?_, by decide, fun args s hs hd => ?_, fun args s hs hd => ?_,
-    fun files f hf => ?_, fun name values hn v hv => ?_⟩
+    fun files f hf => ?_, fun name values hn v hv => ?_, filter_pins_cover⟩
   · intro entries objectsFromEnv headValid knowsExplicit knowsGlobalVar includes upper env inside
       args srcs h s hs
     unfold runGitSources at h

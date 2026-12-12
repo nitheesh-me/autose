@@ -305,6 +305,30 @@ def _config_files(listing: str) -> list[str]:
     return [origin[len("file:"):] for origin in fields[0::2] if origin.startswith("file:")]
 
 
+def _filter_pins(listing: str) -> list[str]:
+    """``-c`` arguments that switch off every filter driver named in
+    ``git config --list -z`` output.
+
+    A filter is the person's (in the repository's own config), but the agent
+    chooses which files use it (``.gitattributes``) and git runs it in the
+    work tree, where a relative script, or ``python -m`` (`nbstripout`), loads
+    code the agent wrote. With no clean, smudge or process command and
+    ``required=false``, git compares a file's own bytes."""
+    names: list[str] = []
+    for entry in listing.split("\0")[1::2]:
+        key = entry.split("\n", 1)[0]
+        if key.startswith("filter.") and key.count(".") >= 2:
+            name = key[len("filter.") : key.rindex(".")]
+            if name not in names:
+                names.append(name)
+    return [
+        argument
+        for name in names
+        for setting in ("clean=", "smudge=", "process=", "required=false")
+        for argument in ("-c", f"filter.{name}.{setting}")
+    ]
+
+
 def _workspace_config(root: Path, files: list[str]) -> str | None:
     """The first of *files* (as git names them, relative to *root*) that is
     in the workspace but not in git's own folder, which the edit tools could
@@ -370,7 +394,7 @@ def run_git(root, *arguments: str) -> tuple[bool, str]:
             "git's own folder; the git tools do not run with config the agent could have "
             "written. Use run_command, which the person approves.",
         )
-    return _invoke(root, [*prefix, *_harden(arguments)], environment)
+    return _invoke(root, [*prefix, *_filter_pins(listing), *_harden(arguments)], environment)
 
 
 def is_repository(workspace: Workspace) -> bool:

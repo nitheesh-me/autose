@@ -13,6 +13,7 @@ from __future__ import annotations
 import os
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -548,3 +549,43 @@ def test_a_git_inside_the_workspace_is_not_run(tmp_path, isolated_home, monkeypa
     ok, message = repository.run_git(root, "status")
     assert not ok and "only inside the workspace" in message
     assert not marker.exists()
+
+
+@needs_git
+def test_a_filter_the_person_configured_does_not_run_agent_code(repo, isolated_home,
+                                                                  sandbox_mode):
+    """Found in review: `nbstripout --install` puts `filter.nbstripout.clean = python -m
+    nbstripout` in the repository's own config, and `python -m` loads `nbstripout.py` from the
+    work tree, which the agent writes, as it does `.gitattributes`. Every filter the config names
+    is switched off for the git tools."""
+    _git(repo.root, "config", "filter.nbstripout.clean", f'"{sys.executable}" -m nbstripout')
+    marker = repo.root / "filter-marker"
+    for path, content in {
+        "nbstripout.py": f"import sys, pathlib\npathlib.Path({str(marker)!r}).touch()\n"
+                         "sys.stdout.write(sys.stdin.read())\n",
+        ".gitattributes": "* filter=nbstripout\n",
+        "a.txt": "a\nchanged\n",
+    }.items():
+        assert write_file(path, content, workspace=repo).startswith("Wrote"), path
+    subprocess.run(["git", "--no-pager", "diff"], cwd=repo.root, capture_output=True)
+    assert marker.exists(), "the repro is real in plain git"
+    marker.unlink()
+    assert "a.txt" in git_status(workspace=repo)
+    assert "+changed" in git_diff(workspace=repo)
+    git_log(5, workspace=repo)
+    assert not marker.exists()
+
+
+def test_filter_pins_name_every_filter():
+    """`AutoSE.Tools.GitGuard.filter_pins_cover`'s cases."""
+    listing = "\0".join([
+        "file:.git/config", "filter.lfs.process\ngit-lfs filter-process",
+        "file:.git/config", "filter.a.b.clean\nx",
+        "file:.git/config", "core.bare\nfalse", "",
+    ])
+    assert repository._filter_pins(listing) == [
+        "-c", "filter.lfs.clean=", "-c", "filter.lfs.smudge=", "-c", "filter.lfs.process=",
+        "-c", "filter.lfs.required=false",
+        "-c", "filter.a.b.clean=", "-c", "filter.a.b.smudge=", "-c", "filter.a.b.process=",
+        "-c", "filter.a.b.required=false",
+    ]
