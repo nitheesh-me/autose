@@ -62,8 +62,20 @@ called function's name. -/
 @[py_mirror "logic.common.agent.BaseAgent.__init__" "logic.common.tool.clone_tools"]
 def registryAssignments : List String := ["clone_tools", "clone_tools"]
 
+/-- `catalog_subset(*names)` over a catalog holding *builtin*: the names in the order asked, or
+the `KeyError` naming every unknown one, their `repr`s sorted and joined (a name asked twice
+is listed twice). The registry is a dict, so a name asked twice is in it once, where it was
+first asked. `repr` is modelled for
+names with no quote or backslash (`'name'`), the only ones the differential test draws. -/
+@[py_mirror "logic.common.tools.catalog_subset"]
+def catalogSubset (builtin names : List String) : Except String (List String) :=
+  let missing := names.filter (fun n => !builtin.contains n)
+  if missing.isEmpty then .ok names.eraseDups
+  else .error ("unknown built-in tool(s): " ++
+    ", ".intercalate ((missing.map fun n => "'" ++ n ++ "'").mergeSort (fun a b => decide (a ≤ b))))
+
 /-- `StageAgent.__init__` builds the registry it passes from `catalog_subset(*spec.tool_names)`. -/
-@[py_mirror "logic.workflows.stages.StageAgent.__init__" "logic.common.tools.catalog_subset"]
+@[py_mirror "logic.workflows.stages.StageAgent.__init__"]
 def stageRegistry (s : StageFacts) : List String := s.tools
 
 /-- `ToolExecutor.execute`: a name not in the registry is answered with the unknown-tool

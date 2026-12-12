@@ -293,7 +293,8 @@ def main() -> int:
                         help="with --correspondence: fail on any gap in the strict "
                              "Python/Lean contract (see scripts/correspondence.py)")
     parser.add_argument("--module", action="append", default=[],
-                        help="with --strict: gate only this module; repeatable")
+                        help="with --strict: gate only this module (`pkg.*`: the package and every "
+                             "module under it); repeatable")
     parser.add_argument("--full-coverage-data", type=Path,
                         help="with --correspondence: whole-suite .coverage for dead code")
     args = parser.parse_args()
