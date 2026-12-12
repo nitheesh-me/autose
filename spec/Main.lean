@@ -41,6 +41,15 @@ def verdictJson (v : Verdict) : Json :=
     ("overridden", toJson v.overridden), ("unchecked_only", toJson v.uncheckedOnly),
     ("reason", toJson v.reason)]
 
+/-- A tool as the tests send it. -/
+def toolOf (j : Json) : Except String Tools.ToolDef.ToolDef := do
+  let name ← j.getObjValAs? String "name"
+  let description ← j.getObjValAs? String "description"
+  let parameters ← j.getObjVal? "parameters"
+  let required ← j.getObjValAs? (Array String) "required"
+  return Tools.ToolDef.ToolDef.mk name description parameters required.toList
+    ((j.getObjValAs? String "handler").toOption.getD "") (j.getObjValAs? String "precheck").toOption
+
 def getStr (j : Json) (k : String) : Except String String := j.getObjValAs? String k
 
 /-- A session record's `version` as `from_dict` meets it: `float` says the JSON number had a
@@ -319,6 +328,31 @@ def eval (j : Json) : Except String Json := do
   | "tools_git_translate" => Tools.Diff.eval "tools_git_translate" j
   | "tools_matches_name" => Tools.Diff.eval "tools_matches_name" j
   | "tools_facts" => Tools.Diff.eval "tools_facts" j
+  | "run_longest_backticks" =>
+    return toJson (Pipeline.Inputs.longestBacktickRun (← j.getObjValAs? String "text").toList)
+  | "run_one_line" =>
+    let bad := (← j.getObjValAs? String "unprintable").toList
+    return toJson (String.ofList
+      (Pipeline.Inputs.oneLine (fun c => !bad.contains c) (← j.getObjValAs? String "path").toList))
+  | "advice_dict_keys" => return toJson Context.Advice.adviceDictKeys
+  | "choice_dict_keys" => return toJson Context.Advice.choiceDictKeys
+  | "tool_schema" => return (← toolOf (← j.getObjVal? "tool")).schema
+  | "tools_schema" =>
+    return Tools.ToolDef.toolsSchema (← (← j.getObjValAs? (Array Json) "tools").toList.mapM toolOf)
+  | "tool_clone" =>
+    let t ← toolOf (← j.getObjVal? "tool")
+    let r ← match j.getObjVal? "replacement" with
+      | .ok Json.null | .error _ => pure none
+      | .ok r => do
+        let h ← r.getObjValAs? String "handler"
+        let k ← r.getObjValAs? Bool "class_has_precheck"
+        pure (some (Tools.ToolDef.Replacement.mk h k (r.getObjValAs? String "precheck").toOption))
+    let c := t.clone r
+    return Json.mkObj [("handler", toJson c.handler), ("precheck", toJson c.precheck),
+      ("schema", c.schema)]
+  | "tool_call" =>
+    let t ← toolOf (← j.getObjVal? "tool")
+    return toJson (t.call (fun h (_ : Unit) => h) ())
   | "dr051_keep_checks" =>
     let es ← (← j.getObjValAs? (Array Json) "entries").toList.mapM fun e => do
       return ({ name := ← e.getObjValAs? String "name", link := ← e.getObjValAs? Bool "link",
@@ -388,6 +422,7 @@ def eval (j : Json) : Except String Json := do
   | "slips_escape" => Tools.SlipsJson.evalFn "slips_escape" j
   | "slips_note_facts" => Tools.SlipsJson.evalFn "slips_note_facts" j
   | "pipeline_craft_workflow" => Pipeline.JsonIO.evalFn "pipeline_craft_workflow" j
+  | "pipeline_as_on_disk" => Pipeline.JsonIO.evalFn "pipeline_as_on_disk" j
   | "pipeline_forge_workflow" => Pipeline.JsonIO.evalFn "pipeline_forge_workflow" j
   | "pipeline_format_prompt" => Pipeline.JsonIO.evalFn "pipeline_format_prompt" j
   | "terminal_strip_escapes" =>

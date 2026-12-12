@@ -182,6 +182,15 @@ def evalFn (fn : String) (j : Json) : Except String Json := do
         | none => Json.null
         | some s => Json.mkObj [("shown", strs (s.shown.map (·.1))), ("left_out", strs s.leftOut),
             ("fenced_len", toJson (Inputs.fencedLength s))]
+  | "pipeline_as_on_disk" =>
+    let ch : Inputs.Change := {
+      path := (← getStr j "path").toList, before := optNat j "before", after := optNat j "after",
+      restorable := ← j.getObjValAs? Bool "restorable",
+      beforePrint := optPrint j "before_print", afterPrint := optPrint j "after_print" }
+    let c := Inputs.asOnDisk (← disk (← j.getObjVal? "disk")) ch
+    let pr : Json := match c.afterPrint with
+      | none => Json.null | some none => "absent" | some (some n) => toJson n
+    return Json.mkObj [("after", toJson c.after), ("after_print", pr)]
   | "pipeline_finished" =>
     return toJson (Inputs.finished (← getStr j "text").toList)
   | "pipeline_note_commands" =>

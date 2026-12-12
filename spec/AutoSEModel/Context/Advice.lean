@@ -16,7 +16,8 @@ import AutoSEModel.Trace
 
 namespace AutoSE.Context.Advice
 
-/-- `ModelInfo`, the fields the window logic reads. -/
+/-- `ModelInfo`, the fields the window logic reads.
+py_state logic.inference.catalog.ModelInfo: context_length=served, context_length_measured=measured, max_context_length=maximum, gpu_fraction=gpu, supports_tools=tools, name=-(the model's name; the window logic does not read it), parameter_size=-(shown to the person, not decided on), quantization=-(shown to the person, not decided on), size_bytes=-(shown to the person, not decided on), family=-(shown to the person, not decided on) -/
 structure MInfo where
   served : Option Nat := none            -- `context_length`
   measured : Bool := false               -- `context_length_measured`
@@ -164,12 +165,19 @@ inductive Level where
   | ok | info | warning | blocking
   deriving DecidableEq, Repr, Inhabited
 
+/-- `ContextAdvice`, the parts a caller acts on.
+py_state logic.inference.context_advice.ContextAdvice: served=-(advise_context's input, the model's served window, handed back), maximum=-(advise_context's input, the model's largest window, handed back), summary=-(one line of text for a status bar, written from the level and the numbers), detail=-(the reasoning behind the level, as text for whoever asks why) -/
 structure Advice where
   level : Level
   recommended : Option Nat
   remedy : Remedy
   adjustable : Bool
   deriving DecidableEq, Repr, Inhabited
+
+/-- The keys `ContextAdvice.to_dict` writes, in order; each value is the attribute of that name. -/
+@[py_mirror "logic.inference.context_advice.ContextAdvice.to_dict"]
+def adviceDictKeys : List String :=
+  ["level", "served", "maximum", "recommended", "summary", "detail", "remedy", "adjustable"]
 
 /-- `ContextAdvice.needs_attention`. -/
 @[py_mirror "logic.inference.context_advice.ContextAdvice.needs_attention"]
@@ -567,6 +575,10 @@ def windowChoicesBefore (i : MInfo) (minUsable : Nat) (comfortable : Nat := comf
         else if t = comfortable then .room else larger
       current := i.served == some t
       recommended := t == max minUsable (min comfortable ceiling) }
+
+/-- The keys `WindowChoice.to_dict` writes, in order; each value is the attribute of that name. -/
+@[py_mirror "logic.inference.context_advice.WindowChoice.to_dict"]
+def choiceDictKeys : List String := ["tokens", "note", "current", "recommended"]
 
 @[py_mirror "logic.inference.context_advice.window_choices"]
 def windowChoices (i : MInfo) (minUsable : Nat) (comfortable : Nat := comfortableTokens)

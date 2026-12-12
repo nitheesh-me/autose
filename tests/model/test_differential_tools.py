@@ -832,3 +832,54 @@ def test_catalog_subset(model, names):
     else:
         assert lean == {"names": list(got)}
         assert all(got[n] is BUILTIN_TOOLS[n] for n in names)
+
+
+
+def _tool_json(tool) -> dict:
+    return {"name": tool.name, "description": tool.description, "parameters": tool.parameters,
+            "required": tool.required}
+
+
+class _Handler:
+    """A replacement handler whose class defines a `precheck`."""
+
+    def __call__(self, **kwargs):
+        return "replaced"
+
+    def precheck(self, **kwargs):
+        return None
+
+
+@mirrors("logic.common.tool.Tool.to_openai_schema")
+@mirrors("logic.common.tool.tools_schema")
+@mirrors("logic.common.tool.Tool.clone")
+@mirrors("logic.common.tool.Tool.__call__")
+@pytest.mark.parametrize("name", sorted(BUILTIN_TOOLS))
+def test_tool_schema_clone_and_call(model, name):
+    """`ToolDef.schema`, `toolsSchema`, `clone` and `call` on every built-in tool."""
+    from logic.common.tool import tools_schema
+
+    tool = BUILTIN_TOOLS[name]
+    assert model("tool_schema", tool=_tool_json(tool)) == tool.to_openai_schema()
+    others = [BUILTIN_TOOLS[n] for n in sorted(BUILTIN_TOOLS)[:3]]
+    want = [_tool_json(t) for t in others]
+    assert model("tools_schema", tools=want) == tools_schema(others) == tools_schema(
+        {t.name: t for t in others})
+    precheck = "own" if tool.precheck is not None else None
+    base = _tool_json(tool) | {"handler": "fn"} | ({"precheck": precheck} if precheck else {})
+    for replacement, fn in ((None, None), ({"handler": "plain", "class_has_precheck": False},
+                                           lambda **kw: "plain"),
+                            ({"handler": "own_class", "class_has_precheck": True,
+                              "precheck": "class"}, _Handler())):
+        cloned = tool.clone(fn=fn)
+        lean = model("tool_clone", tool=base, replacement=replacement)
+        assert lean["schema"] == cloned.to_openai_schema()
+        assert (cloned.fn is tool.fn) == (lean["handler"] == "fn")
+        assert cloned.parameters is not tool.parameters and cloned.required is not tool.required
+        got_precheck = (None if cloned.precheck is None else
+                        "own" if cloned.precheck is tool.precheck else "class")
+        assert lean["precheck"] == got_precheck
+    calls = []
+    probe = tool.clone(fn=lambda **kw: calls.append(kw) or "ran")
+    assert probe(x=1) == "ran" and calls == [{"x": 1}]
+    assert model("tool_call", tool=base) == "fn"

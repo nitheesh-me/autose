@@ -169,7 +169,7 @@ def _as_on_disk(change: FileChange, workspace: Workspace) -> FileChange:
     if not change.restorable:
         try:
             now = file_fingerprint(workspace.resolve(change.path))
-        except (WorkspaceEscapeError, ValueError):
+        except WorkspaceEscapeError:
             now = ""
         return replace(change, after_print=now)
     try:
@@ -179,7 +179,7 @@ def _as_on_disk(change: FileChange, workspace: Workspace) -> FileChange:
         if target.stat().st_size > DEFAULT_MAX_SNAPSHOT_BYTES:
             return change
         return replace(change, after=target.read_bytes())
-    except (WorkspaceEscapeError, OSError, ValueError):
+    except (WorkspaceEscapeError, OSError):
         return change
 
 

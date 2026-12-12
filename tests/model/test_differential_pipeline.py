@@ -969,3 +969,83 @@ def test_dr049_facts(model):
                    and n.func.attr == "choose_tier" for n in ast.walk(fn)):
                 callers.append(qualname)
     assert sorted(callers) == model("dr_facts")["choose_tier_callers"]
+
+
+# -- run_changes' helpers (batch 5) --------------------------------------------------------
+
+#: The states `_as_on_disk` meets a journalled file in. A directory where the file was reads as
+#: no file for a restorable change and as an unknown fingerprint for one that is not; a path
+#: outside the workspace and an unreadable file leave a restorable change as it was.
+DISK_STATES = ["file", "big", "missing", "unreadable", "directory", "escape"]
+
+
+@mirrors("logic.workflows.run_changes._as_on_disk")
+@pytest.mark.parametrize("state", DISK_STATES)
+@pytest.mark.parametrize("restorable", [True, False])
+def test_as_on_disk(model, tmp_path, state, restorable):
+    import os
+
+    from logic.common.changes import DEFAULT_MAX_SNAPSHOT_BYTES, FileChange
+
+    if state == "unreadable" and os.geteuid() == 0:
+        pytest.skip("root reads a file whatever its mode")
+    ws = Workspace.at(tmp_path)
+    name = "../outside.txt" if state == "escape" else "f.txt"
+    before, after = b"before\n", b"after\n"
+    target = tmp_path / "f.txt"
+    now = b"now\n"
+    if state in ("file", "unreadable"):
+        target.write_bytes(now)
+        if state == "unreadable":
+            target.chmod(0)
+    elif state == "big":
+        now = b"x" * (DEFAULT_MAX_SNAPSHOT_BYTES + 1)
+        target.write_bytes(now)
+    elif state == "directory":
+        target.mkdir()
+    change = (FileChange(name, before=before, after=after) if restorable else
+              FileChange(name, before=None, after=None, restorable=False,
+                         before_print=fingerprint(before), after_print=fingerprint(after)))
+    got = _as_on_disk(change, ws)
+    ids = {before: 0, after: 1, now: 2}
+    prints = {fingerprint(c): n for c, n in ids.items()}
+    disk = {"file": {"kind": "file", "content": 2},
+            "big": {"kind": "file", "content": 2, "big": True},
+            "missing": {"kind": "missing"},
+            "unreadable": {"kind": "unreadable"},
+            "directory": {"kind": "missing"} if restorable else {"kind": "unreadable"},
+            "escape": {"kind": "unreadable"}}[state]
+    args = {"path": name, "restorable": restorable, "disk": disk}
+    if restorable:
+        args |= {"before": 0, "after": 1}
+    else:
+        args |= {"before_print": 0, "after_print": 1}
+    lean = model("pipeline_as_on_disk", **args)
+    if state == "unreadable":
+        target.chmod(0o600)
+    after_print = (None if got.after_print == "" else
+                   "absent" if got.after_print == ABSENT else prints.get(got.after_print))
+    assert lean == {"after": None if got.after is None else ids[got.after],
+                    "after_print": after_print}
+
+
+@mirrors("logic.workflows.run_changes._longest_backtick_run")
+@settings(max_examples=200, deadline=None)
+@given(text=st.text(st.sampled_from(["`", "a", "\n"]), max_size=30))
+def test_longest_backtick_run(model, text):
+    from logic.workflows.run_changes import _longest_backtick_run
+
+    assert model("run_longest_backticks", text=text) == _longest_backtick_run(text)
+
+
+@mirrors("logic.workflows.run_changes._one_line")
+@settings(max_examples=300, deadline=None)
+@given(path=st.text(st.sampled_from(["a", "/", ".", "\n", "\t", "\r", "\x00", "\x7f", "\x85",
+                                     "\u2028", "\U000e0001", "é", "\\", "'", '"']),
+                    max_size=12))
+def test_one_line(model, path):
+    """`_one_line`, with `str.isprintable` as the oracle the model takes."""
+    from logic.workflows.run_changes import _one_line
+
+    unprintable = "".join(sorted({c for c in path if not c.isprintable()}))
+    assert model("run_one_line", path=path, unprintable=unprintable) == _one_line(path)

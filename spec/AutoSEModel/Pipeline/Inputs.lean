@@ -569,6 +569,33 @@ def diskPrint : Disk → Print
   | .missing => some none
   | .unreadable => none
 
+/-- `_longest_backtick_run`: the most backticks in a row anywhere in the text. -/
+@[py_mirror "logic.workflows.run_changes._longest_backtick_run"]
+def longestBacktickRun (s : List Char) : Nat :=
+  (s.foldl (fun (acc : Nat × Nat) c =>
+    let run := if c = '`' then acc.2 + 1 else 0
+    (max acc.1 run, run)) (0, 0)).1
+
+/-- *n* in lowercase hexadecimal, padded with zeros to *width* digits. -/
+def hexPad (n width : Nat) : List Char :=
+  let ds := Nat.toDigits 16 n
+  List.replicate (width - ds.length) '0' ++ ds
+
+/-- `repr(char)[1:-1]` for a character Python does not print: its escape. -/
+def escapeChar (c : Char) : List Char :=
+  if c = '\n' then "\\n".toList
+  else if c = '\t' then "\\t".toList
+  else if c = '\r' then "\\r".toList
+  else if c.toNat < 0x100 then "\\x".toList ++ hexPad c.toNat 2
+  else if c.toNat < 0x10000 then "\\u".toList ++ hexPad c.toNat 4
+  else "\\U".toList ++ hexPad c.toNat 8
+
+/-- `_one_line(path)`: each character `str.isprintable` rejects (*printable*, an oracle: Unicode's
+printable classes are Python's) written as its escape. -/
+@[py_mirror "logic.workflows.run_changes._one_line"]
+def oneLine (printable : Char → Bool) (path : List Char) : List Char :=
+  path.flatMap fun c => if printable c then [c] else escapeChar c
+
 /-- `_as_on_disk`: a restorable change re-read from disk; one that is not restorable only learns
 the fingerprint of the file now (#39). -/
 @[py_mirror "logic.workflows.run_changes._as_on_disk"]

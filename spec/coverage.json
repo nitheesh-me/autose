@@ -85,9 +85,9 @@
       "tui.keys"
     ],
     "functions_in_modelled_modules": 711,
-    "functions_mirrored": 293,
-    "mirrors_diff_tested": 397,
-    "mirrors_total": 598,
+    "functions_mirrored": 298,
+    "mirrors_diff_tested": 406,
+    "mirrors_total": 606,
     "lean_theorems": 724,
     "sorry_free": true,
     "headlines": {
@@ -14815,13 +14815,17 @@
     },
     {
       "python": "logic.common.tool.Tool.clone",
-      "status": "untouched",
-      "lean": []
+      "status": "mirrored+diff-tested",
+      "lean": [
+        "AutoSE.Tools.ToolDef.ToolDef.clone"
+      ]
     },
     {
       "python": "logic.common.tool.Tool.to_openai_schema",
-      "status": "untouched",
-      "lean": []
+      "status": "mirrored+diff-tested",
+      "lean": [
+        "AutoSE.Tools.ToolDef.ToolDef.schema"
+      ]
     },
     {
       "python": "logic.common.tool.clone_tools",
@@ -14832,8 +14836,10 @@
     },
     {
       "python": "logic.common.tool.tools_schema",
-      "status": "untouched",
-      "lean": []
+      "status": "mirrored+diff-tested",
+      "lean": [
+        "AutoSE.Tools.ToolDef.toolsSchema"
+      ]
     },
     {
       "python": "logic.common.tool_output.BoundedToolOutput.apply",
@@ -15454,13 +15460,17 @@
     },
     {
       "python": "logic.inference.context_advice.ContextAdvice.to_dict",
-      "status": "untouched",
-      "lean": []
+      "status": "mirrored+diff-tested",
+      "lean": [
+        "AutoSE.Context.Advice.adviceDictKeys"
+      ]
     },
     {
       "python": "logic.inference.context_advice.WindowChoice.to_dict",
-      "status": "untouched",
-      "lean": []
+      "status": "mirrored+diff-tested",
+      "lean": [
+        "AutoSE.Context.Advice.choiceDictKeys"
+      ]
     },
     {
       "python": "logic.inference.context_advice.advise_context",
@@ -17929,6 +17939,13 @@
       "status": "mirrored"
     },
     {
+      "python": "logic.common.tool.Tool.__call__",
+      "lean": [
+        "AutoSE.Tools.ToolDef.ToolDef.call"
+      ],
+      "status": "mirrored+diff-tested"
+    },
+    {
       "python": "logic.common.tool_output.BoundedToolOutput.__init__",
       "lean": [
         "AutoSE.Tools.Output.floorCap"
@@ -19022,7 +19039,7 @@
       "lean": [
         "AutoSE.Pipeline.Inputs.asOnDisk"
       ],
-      "status": "mirrored"
+      "status": "mirrored+diff-tested"
     },
     {
       "python": "logic.workflows.run_changes._differs",
@@ -19035,6 +19052,20 @@
       "python": "logic.workflows.run_changes._fenced",
       "lean": [
         "AutoSE.AgentLoop.fenced"
+      ],
+      "status": "mirrored+diff-tested"
+    },
+    {
+      "python": "logic.workflows.run_changes._longest_backtick_run",
+      "lean": [
+        "AutoSE.Pipeline.Inputs.longestBacktickRun"
+      ],
+      "status": "mirrored+diff-tested"
+    },
+    {
+      "python": "logic.workflows.run_changes._one_line",
+      "lean": [
+        "AutoSE.Pipeline.Inputs.oneLine"
       ],
       "status": "mirrored+diff-tested"
     },

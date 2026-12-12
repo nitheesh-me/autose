@@ -611,7 +611,9 @@ def match_structures(py: PyClass, module: str, mirror_files: set[str],
             lean_name, py_name = norm(d.name.rsplit(".", 1)[-1]), norm(short)
             named = lean_name in (py_name, "s" + py_name) \
                 or re.search(rf"`{re.escape(short)}[`.(]", d.doc) is not None
-            nearby = path in mirror_files and overlap >= 2
+            # A structure that declares the class it models (`py_state`) is not also guessed
+            # to model another class from the field names they happen to share.
+            nearby = path in mirror_files and overlap >= 2 and not d.py_state
             if overlap >= 1 and (named or nearby):
                 out.append({"lean": d.name, "file": path, "line": d.line, "how": "inferred",
                             "kind": d.kind, "fields": d.fields, "mapping": {}, "reasons": {},

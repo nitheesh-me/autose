@@ -699,3 +699,19 @@ def test_safety_factor_default_and_floor(model, hundredths):
     else:
         with pytest.raises(ValueError, match=r"safety_factor must be >= 1\.0"):
             ContextBudget(context_limit=1000, safety_factor=factor)
+
+
+@mirrors("logic.inference.context_advice.ContextAdvice.to_dict")
+@mirrors("logic.inference.context_advice.WindowChoice.to_dict")
+def test_to_dict_keys(model):
+    """`adviceDictKeys` and `choiceDictKeys`: the keys each `to_dict` writes, in order, each
+    holding the attribute of that name."""
+    from logic.inference.context_advice import ContextAdvice, WindowChoice
+
+    advice = ContextAdvice(level="warning", served=4096, maximum=32768, recommended=16384,
+                           summary="s", detail="d", remedy="r", adjustable=True)
+    choice = WindowChoice(tokens=8192, note="n", current=True, recommended=False)
+    for value, fn in ((advice, "advice_dict_keys"), (choice, "choice_dict_keys")):
+        written = value.to_dict()
+        assert list(written) == model(fn)
+        assert all(written[key] == getattr(value, key) for key in written)
