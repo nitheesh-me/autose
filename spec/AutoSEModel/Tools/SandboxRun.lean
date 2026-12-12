@@ -328,9 +328,15 @@ def agentRuns : List String :=
   [ "logic.common.tools.shell.run_command", "logic.common.processes.BackgroundProcess.launch",
     "logic.automation.run_watch_command", "logic.common.repository._invoke" ]
 
-/-- Who starts background processes for the agent: `start_in_background`. The dashboard's
-`_start_for_person` starts the person's own (DR-064), which DR-086 item 1 leaves out. -/
-def agentStarters : List String := ["logic.common.tools.background.start_in_background"]
+/-- The calls of `ProcessManager.start` that start the person's own commands: the dashboard's
+`_start_for_person` (DR-064), which DR-086 item 1 leaves out. Every other starter in `starts`
+counts as the agent's, so a new one is the agent's until it is listed here. -/
+def personStarters : List String := ["gui.bridge.SessionBridge._start_for_person"]
+
+/-- The one agent-side starter the proofs allow: `start_in_background`. A second agent-side call
+of `ProcessManager.start` breaks `agent_commands_are_boxed` and `require_refuses_every_command`
+until it is modelled. -/
+def backgroundStarter : String := "logic.common.tools.background.start_in_background"
 
 /-- **DR-086.c6.** Every command AutoSE runs for the agent runs in the sandbox where one is
 available: each call that starts one, off Windows (where there is no backend), runs what
@@ -342,7 +348,8 @@ theorem agent_commands_are_boxed :
     (∀ s ∈ boxSites, s.function ∈ agentRuns → s.windows = false →
       s.boxed = .wrapped ∨ s.boxed = .callerArgv) ∧
     (∀ s ∈ boxSites, s.boxed = .callerArgv →
-      ∀ st ∈ starts, st.function ∈ agentStarters → st.sandboxArgv = true) ∧
+      ∀ st ∈ starts, st.function ∉ personStarters →
+        st.function = backgroundStarter ∧ st.sandboxArgv = true) ∧
     (∀ c ∈ backgroundCalls, c.passesRoot = true) ∧
     (∀ s ∈ boxSites, s.boxed = .callerArgv → s.function ∈ agentRuns) ∧
     (let a := boxSites.map (fun s => (s.function, s.call))
@@ -380,14 +387,16 @@ def guarded (f : String) : Bool := guards.any (fun g => g.function == f && g.ref
 
 /-- Every way to a child in `agentRuns` passes a guard, read from the checked tables: the child's
 own function is a guard, or every function that calls it (`callers`) is one, or is
-`ProcessManager.start`, whose agent-side caller (`starts`, `agentStarters`) is called only from
+`ProcessManager.start`, each of whose callers other than the person's (`starts`,
+`personStarters`) is `start_in_background`, which is called only from
 guards (`backgroundCalls`). -/
 def reachedOnlyFromGuards (r : String) : Bool :=
   guarded r ||
     (callers.any (·.1 == r) &&
       callers.all fun c => c.1 != r || guarded c.2 ||
         (c.2 == "logic.common.processes.ProcessManager.start" &&
-          starts.all (fun st => !agentStarters.contains st.function ||
+          starts.all (fun st => personStarters.contains st.function ||
+            st.function == backgroundStarter &&
             backgroundCalls.all (fun b => guarded b.function))))
 
 /-- **DR-086.c9.** Under `require` with no backend, `refusal` gives its text, with the probe's
