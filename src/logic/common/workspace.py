@@ -8,6 +8,7 @@ answered in exactly one place rather than re-implemented per tool.
 from __future__ import annotations
 
 import os
+import unicodedata
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -64,27 +65,50 @@ class Workspace:
             raise WorkspaceEscapeError(WORKSPACE_ESCAPE_MESSAGE) from exc
         return resolved
 
-    def settings_refusal(self, path: Path) -> str:
-        """An error for a write to *path*, a resolved path, when it is in
-        AutoSE's own settings folder (the user's config directory); else "".
+    def in_settings(self, path: Path) -> bool:
+        """Whether *path*, a resolved path, is in AutoSE's own settings folder
+        (the user's config directory).
 
         That folder is inside the workspace when the workspace is the home
         directory or holds ``XDG_CONFIG_HOME``. What is in it decides what runs
-        unasked (``allowances.json``, ``config.yaml``'s ``approval:``) and holds
-        the stored keys, so no edit tool writes there (GHSA-j48c-cpmp-pwxc).
+        unasked (``allowances.json`` and the key that seals session rules,
+        ``config.yaml``'s ``approval:``) and holds the stored keys
+        (GHSA-j48c-cpmp-pwxc). The comparison also folds case and Unicode
+        form, and matches the folder by device and inode, because `resolve`
+        keeps a path's spelling and a case-insensitive disk (macOS) opens
+        ``.Config/AutoSE`` as ``.config/autose``.
         """
-        from ..user_config import user_config_dir
-
+        settings = _settings_folder()
+        if settings is None:
+            return False
+        if _within(path, settings) or _within(_folded(path), _folded(settings)):
+            return True
         try:
-            settings = user_config_dir().expanduser().resolve()
-        except (OSError, RuntimeError):
+            wanted = settings.stat()
+        except OSError:
+            return False
+        for candidate in (path, *path.parents):
+            try:
+                found = candidate.stat()
+            except OSError:
+                continue
+            if (found.st_dev, found.st_ino) == (wanted.st_dev, wanted.st_ino):
+                return True
+        return False
+
+    def settings_refusal(self, path: Path, *, reading: bool = False) -> str:
+        """An error for reading or writing *path*, a resolved path, when it is
+        in AutoSE's own settings folder (:meth:`in_settings`); else "".
+
+        No tool writes there, and none reads it: a key read there seals
+        session rules for any workspace (GHSA-j48c-cpmp-pwxc)."""
+        if not self.in_settings(path):
             return ""
-        if path != settings and settings not in path.parents:
-            return ""
+        verb = "read" if reading else "write"
         return (
             f"Error: {self.display(path)} is in AutoSE's own settings folder "
-            f"({settings}); the agent does not write there. Say what should "
-            "change and the person can make the change."
+            f"({_settings_folder()}); the agent does not {verb} there. Say what "
+            "you need from it and the person can look or make the change."
         )
 
     def display(self, path: Path) -> str:
@@ -104,3 +128,20 @@ class Workspace:
 
     def __str__(self) -> str:  # pragma: no cover - trivial
         return str(self.root)
+
+
+def _settings_folder() -> Path | None:
+    from ..user_config import user_config_dir
+
+    try:
+        return user_config_dir().expanduser().resolve()
+    except (OSError, RuntimeError):
+        return None
+
+
+def _within(path: Path, folder: Path) -> bool:
+    return path == folder or folder in path.parents
+
+
+def _folded(path: Path) -> Path:
+    return Path(unicodedata.normalize("NFC", str(path)).casefold())

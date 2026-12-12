@@ -16,7 +16,7 @@ import pytest
 
 from logic.common.allowances import Allowance
 from logic.common.tools.editing import edit_file
-from logic.common.tools.filesystem import write_file
+from logic.common.tools.filesystem import read_file, search_files, write_file
 from logic.common.workspace import Workspace
 from logic.saved_allowances import AllowanceFile
 
@@ -121,3 +121,46 @@ def test_edit_file_refuses_autose_settings_in_the_workspace(home):
 def test_write_file_elsewhere_in_the_home_workspace_still_works(home):
     result = write_file("notes.txt", "x", workspace=Workspace.at(home))
     assert result.startswith("Wrote")
+
+
+def test_read_and_search_never_show_the_seal_key(home):
+    """Review round 1: the key read from the home workspace sealed rules for
+    any other workspace, which then restored them. No read tool opens the
+    settings folder now."""
+    project = home / "project"
+    project.mkdir()
+    sealed = AllowanceFile.for_workspace(project)
+    assert sealed.seal("s-1", [RULE])  # creates the key, as a past session did
+    key = json.loads(sealed.path.read_text(encoding="utf-8"))["key"]
+    workspace = Workspace.at(home)
+
+    assert read_file(".config/autose/allowances.json", workspace=workspace).startswith("Error")
+    assert search_files("key", directory=".config/autose", workspace=workspace).startswith(
+        "Error"
+    )
+    for directory in (".", ".config"):
+        for pattern in (key, '"key"'):
+            found = search_files(pattern, directory=directory, workspace=workspace)
+            assert found.startswith("No matches"), found
+    (home / "notes.txt").write_text("hello\n", encoding="utf-8")
+    assert "notes.txt:1: hello" in search_files("hello", workspace=workspace)
+    assert "hello" in read_file("notes.txt", workspace=workspace)
+
+
+def test_a_differently_cased_or_aliased_path_is_still_the_settings_folder(home, monkeypatch):
+    """Review round 1: on a case-insensitive disk `.Config/AutoSE` opens the
+    settings folder, and `resolve` keeps the spelling it was given."""
+    settings = home / ".config" / "autose"
+    settings.mkdir(parents=True)
+    workspace = Workspace.at(home)
+    for spelling in (".Config/AutoSE/config.yaml", ".CONFIG/autose", ".config/AUTOSE/x.json"):
+        assert workspace.in_settings(home / spelling), spelling
+    assert write_file(
+        ".Config/AutoSE/config.yaml", "approval: {auto_approve: true}\n", workspace=workspace
+    ).startswith("Error")
+    # The same folder reached by another name (a bind mount, or a disk that
+    # ignores case) is matched by device and inode.
+    alias = home / "alias"
+    alias.symlink_to(settings)
+    assert workspace.in_settings(alias.absolute() / "config.yaml")
+    assert not workspace.in_settings(home / ".config" / "other" / "x")

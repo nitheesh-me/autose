@@ -99,6 +99,9 @@ def read_file(
         target = workspace.resolve(path)
     except WorkspaceEscapeError as exc:
         return f"Error: {exc}"
+    refusal = workspace.settings_refusal(target, reading=True)
+    if refusal:
+        return refusal
     if not target.exists():
         return not_found("file", path, workspace)
     if not target.is_file():
@@ -233,6 +236,9 @@ def search_files(
         root = workspace.resolve(directory)
     except WorkspaceEscapeError as exc:
         return f"Error: {exc}"
+    refusal = workspace.settings_refusal(root, reading=True)
+    if refusal:
+        return refusal
     if not root.exists():
         return not_found("directory", directory, workspace)
     try:
@@ -243,6 +249,9 @@ def search_files(
     cap = max(1, int(max_results))
     results: list[str] = []
     for filepath in _search_candidates(root, file_pattern):
+        if workspace.in_settings(filepath.resolve()):
+            # Never read AutoSE's own settings folder (GHSA-j48c-cpmp-pwxc).
+            continue
         try:
             content = filepath.read_text(encoding="utf-8", errors="replace")
         except OSError:

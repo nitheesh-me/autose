@@ -211,7 +211,7 @@ theorem inside_rules_file_unused :
       rulesInEffect url home xdg ws file key = [] ∧ addAllowed home xdg ws = false :=
   rules_never_from_workspace.1
 
-/-- **DR-057.c11**: every path under the user's config directory is refused to the edit tools,
+/-- **DR-057.c11**: every path under the user's config directory is refused to the edit and read tools,
 whatever it is named, and so are the three files AutoSE keeps there. -/
 @[dr_claim "DR-057.c11"]
 theorem settings_folder_not_writable :
