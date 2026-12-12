@@ -4,7 +4,7 @@
 
 ## Summary
 
-- **27 come in with no new theory.** 22 are mirrors in existing modules. The other 5 (DR-086, the sandbox) wait until `fix/29vr-no-sandbox` lands, because that branch rewrites the same code.
+- **27 come in with no new theory.** 22 are mirrors in existing modules. The other 5 (DR-086, the sandbox) waited for `fix/29vr-no-sandbox`, which has landed.
 - **55 need a new theory:**
   - static code facts (imports, call sites, static assets): 10 (S-M (1-2 days))
   - filesystem with permissions and atomic replace: 3 (M (2-4 days))
@@ -14,14 +14,14 @@
   - dashboard page state and rendering: 28 (L (2 weeks))
 - **57 stay out:** 35 superseded or contradicted by a later DR; 10 about people, process or the history of a change; 4 no code in this tree (Pro edition); 5 measured on a particular machine or run; 3 third-party behaviour that cannot be checked here.
 
-21 of them are now in the model (`scope = "model"`): 19 proved and 2 refuted (#207, #208); their rows say so.
+26 of them are now in the model (`scope = "model"`): 24 proved and 2 refuted (#207, #208); their rows say so.
 
 ## Groups
 
 | Group | Claims | Theory needed | Tie to the Python | Effort | Outcome |
 |---|---|---|---|---|---|
 | No new theory: mirror the code in an existing module (22) | DR-004.c14, DR-004.c16, DR-009.c8, DR-014.c5, DR-025.c7, DR-030.c24, DR-030.c26, DR-039.c10, DR-039.c12, DR-045.c15, DR-045.c16, DR-045.c17, DR-045.c19, DR-045.c20, DR-045.c21, DR-045.c22, DR-059.c8, DR-064.c3, DR-073.c7, DR-079.c9, DR-079.c11, CODE.failure-message-for-user | none, or a few lines added to an existing module | differential test (`autose-model` case + Hypothesis `@mirrors`) | S each (hours) | in |
-| No new theory, but held back: the sandbox (DR-086) (5) | DR-086.c6, DR-086.c7, DR-086.c8, DR-086.c9, DR-086.c10 | small extensions of `Tools/Sandbox`, `Tools/Env` (the `sites` table) and `Providers/Config` | differential test; for c6 the AST scan that already checks `Tools/Env.sites` | S each, after fix/29vr-no-sandbox lands | in (later) |
+| No new theory, once the sandbox landed (DR-086) (5) | DR-086.c6, DR-086.c7, DR-086.c8, DR-086.c9, DR-086.c10 | small extensions of `Tools/Sandbox`, `Tools/Env` (the `sites` table) and `Providers/Config` | differential test; for c6 the AST scan that already checks `Tools/Env.sites` | S each | in |
 | Static code facts (imports, call sites, static assets) (10) | DR-002.c1, DR-002.c2, DR-002.c3, DR-006.c3, DR-029.c1, DR-029.c6, DR-032.c5, DR-041.c3, DR-043.c5, DR-047.c19 | new: a finite relation of facts about `src/` (module imports, calls, literals in static files) as Lean data, with the rule as a decidable property | an `ast`/text extractor writes the facts; a differential test checks the Lean table equals what the extractor finds, as `env_sites` does now | S-M (1-2 days) | in |
 | Filesystem with permissions and atomic replace (3) | DR-011.c4, DR-036.c1, DR-047.c18 | new: an abstract filesystem (path to inode with mode and contents, a directory entry per name) and the operations `mkstemp`, `write`, `fsync`, `chmod`, `replace`; invariants checked at every crash point | trace replay: a test patches `os` to record the operation sequence a real write makes; Lean replays the trace and checks the invariant | M (2-4 days) | in |
 | Processes, signals and time (5) | DR-025.c8, DR-030.c23, DR-062.c2, DR-062.c14, DR-062.c16 | new: a labelled transition system of process groups, signals (TERM, KILL, HUP), exit hooks and a monotonic clock; the runner gains a timed trace of its pauses | trace replay with a fake clock and fake `os.killpg`/`signal`: the recorded events must be a run of the LTS | M-L (1 week) | in |
@@ -178,10 +178,10 @@
 | DR-084.c12 | measured | A measurement on the Pro edition's runs, not a property of the code. | stays out |
 | DR-085.c31 | measured | Measured results of an evaluation run; not a property of the code. | stays out |
 | DR-085.c32 | measured | History of a measurement; not a property of the code. | stays out |
-| DR-086.c6 | no new theory, held | Which call sites wrap their process is wiring, not a function the model mirrors; tests/test_sandbox.py runs each of them (foreground, background, watcher, git) through the real sandbox. | in, after fix/29vr-no-sandbox: Add a `boxed` field to `Tools/Env.sites`; fix/29vr-no-sandbox rewrites the same code. |
-| DR-086.c7 | no new theory, held | Config loading reads files; tests/test_sandbox.py checks a workspace's sandbox section is ignored. | in, after fix/29vr-no-sandbox: `load_config` reads the sandbox section before the workspace overlay; mirror that selection. |
-| DR-086.c8 | no new theory, held | Depends on the machine (whether bubblewrap runs); tests/test_sandbox.py checks the fallback with bubblewrap made unavailable. | in, after fix/29vr-no-sandbox: `sandbox.notice` with the probe as an oracle. |
-| DR-086.c9 | no new theory, held | Depends on the machine; tests/test_sandbox.py checks the refusal with bubblewrap made unavailable. | in, after fix/29vr-no-sandbox: `sandbox.refusal` with the probe as an oracle. |
-| DR-086.c10 | no new theory, held | The approval gate is modelled under DR-012; the sandbox only wraps the process run_command starts after it. | in, after fix/29vr-no-sandbox: Order in `run_command`: the DR-012 gate, then the shell check, then `wrap`. |
+| DR-086.c6 | no new theory, held | Which call sites wrap their process is wiring, not a function the model mirrors; tests/test_sandbox.py runs each of them (foreground, background, watcher, git) through the real sandbox. | **in, proved** (`scope = "model"`): `Tools/SandboxRun.boxSites`, `starts` and `backgroundCalls`, read from the source by an AST scan: each child the agent's commands start runs what `sandbox.shell`/`wrap` returned, or the argv `start_in_background` built with it. |
+| DR-086.c7 | no new theory, held | Config loading reads files; tests/test_sandbox.py checks a workspace's sandbox section is ignored. | **in, proved** (`scope = "model"`): `Tools/SandboxRun.chooseSandbox`, `load_config`'s choice of section, over `Providers/Config`'s documents; differential test through the real `load_config`. |
+| DR-086.c8 | no new theory, held | Depends on the machine (whether bubblewrap runs); tests/test_sandbox.py checks the fallback with bubblewrap made unavailable. | **in, proved** (`scope = "model"`): `status`, `wrap` and `notice` with the probe as an oracle; `run_command` starts the command unwrapped. |
+| DR-086.c9 | no new theory, held | Depends on the machine; tests/test_sandbox.py checks the refusal with bubblewrap made unavailable. | **in, proved** (`scope = "model"`): `refusal` with the probe as an oracle; `run_command` refuses with its text. |
+| DR-086.c10 | no new theory, held | The approval gate is modelled under DR-012; the sandbox only wraps the process run_command starts after it. | **in, proved** (`scope = "model"`): `run_command`'s order, the shell check then `refusal` then `shell`, with DR-012.c3's gate before the handler. |
 | CODE.failure-message-for-user | no new theory | Terminal rendering of a failed turn's answer (src/tui/render.py outcome_panel); tested in tests/model/test_findings_agentloop.py. | **in, proved** (`scope = "model"`): `logic.session.failure_message` over an abstract exception. |
 | CODE.tui-line-above | terminal | Terminal rendering: where the activity indicator's lines land on screen. Tested in Python (tests/model/test_findings_agentloop.py). | in, with the terminal theory |

@@ -10,6 +10,7 @@ import AutoSEModel.Tools.Git
 import AutoSEModel.Tools.Env
 import AutoSEModel.Tools.Names
 import AutoSEModel.Tools.Listing
+import AutoSEModel.Tools.SandboxRun
 
 namespace AutoSE.Tools.Diff
 open Lean
@@ -190,7 +191,59 @@ def facts : Json :=
     ("matcher_calls", toJson Names.matcherCalls),
     ("skip_directories", toJson Names.skipDirectories),
     ("result_shapes", toJson Names.resultShapes),
-    ("path_argument_names", toJson Names.pathArgumentNames) ]
+    ("path_argument_names", toJson Names.pathArgumentNames),
+    ("box_sites", toJson (SandboxRun.boxSites.map fun s => Json.mkObj [
+      ("function", toJson s.function), ("call", toJson s.call),
+      ("boxed", toJson (match s.boxed with
+        | .wrapped => "wrapped" | .callerArgv => "caller_argv" | .plain => "plain")),
+      ("windows", toJson s.windows)])),
+    ("starts", toJson (SandboxRun.starts.map fun s => Json.mkObj [
+      ("function", toJson s.function), ("sandbox_argv", toJson s.sandboxArgv)])),
+    ("background_calls", toJson (SandboxRun.backgroundCalls.map fun c => Json.mkObj [
+      ("function", toJson c.function), ("passes_root", toJson c.passesRoot)])) ]
+
+/-- A loaded YAML value: a string is a leaf, a list of `[key, value]` pairs a mapping. -/
+partial def yOf (j : Json) : Except String Providers.Config.Y := do
+  match j with
+  | Json.str s => return .leaf s
+  | Json.arr kvs => return .map (← kvs.toList.mapM fun kv => do
+      let k ← kv.getArrVal? 0 >>= (·.getStr?)
+      return (k, ← yOf (← kv.getArrVal? 1)))
+  | _ => throw "a leaf or a list of pairs"
+
+def docOf (j : Json) (k : String) : Except String (List (String × Providers.Config.Y)) := do
+  match j.getObjVal? k with
+  | .ok Json.null | .error _ => return []
+  | .ok v => return [("sandbox", ← yOf v)]
+
+def sandboxDecide (j : Json) : Except String Json := do
+  let mode ← match (← str j "mode") with
+    | "auto" => pure SandboxRun.Mode.auto | "require" => pure .require | "off" => pure .off
+    | m => throw s!"mode {m}"
+  let s : SandboxRun.Settings := ⟨mode, ← j.getObjValAs? Bool "network"⟩
+  let probeOf (k : String) : Except String SandboxRun.Probe := do
+    match j.getObjValAs? String k with
+    | .ok why => return .fails why
+    | .error _ => return .works
+  let pOn ← probeOf "why_network"
+  let pOff ← probeOf "why_no_network"
+  let probe : Bool → SandboxRun.Probe := fun n => if n then pOn else pOff
+  let check : Option String := (j.getObjValAs? String "check").toOption
+  let st := SandboxRun.status s probe
+  return Json.mkObj [("active", toJson st.active), ("reason", toJson st.reason),
+    ("wrap", toJson (SandboxRun.wrap s probe)),
+    ("refusal", toJson (SandboxRun.refusal s probe)),
+    ("notice", toJson (SandboxRun.notice s probe)),
+    ("run", match SandboxRun.runCommand check s probe with
+      | .refused m => Json.mkObj [("refused", toJson m)]
+      | .ran b => Json.mkObj [("boxed", toJson b)])]
+
+def sandboxChoose (j : Json) : Except String Json := do
+  let c := SandboxRun.chooseSandbox (← j.getObjValAs? Bool "in_workspace") (← docOf j "own")
+    (← j.getObjValAs? Bool "exists") (← j.getObjValAs? Bool "same") (← docOf j "overlay")
+  return Json.mkObj [("used", toJson c.used.isSome),
+    ("ignored", toJson (match c.ignored with
+      | .none => "" | .found => "found" | .workspace => "workspace"))]
 
 def eval (fn : String) (j : Json) : Except String Json := do
   match fn with
@@ -225,6 +278,8 @@ def eval (fn : String) (j : Json) : Except String Json := do
   | "tools_matches_name" =>
     return toJson (Names.matchesName String.toLower (← str j "name") (← str j "pattern"))
   | "tools_facts" => return facts
+  | "sandbox_decide" => sandboxDecide j
+  | "sandbox_choose" => sandboxChoose j
   | other => throw s!"unknown fn {other}"
 
 end AutoSE.Tools.Diff
