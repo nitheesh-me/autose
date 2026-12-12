@@ -400,7 +400,7 @@ def test_a_stop_after_a_file_was_written_back_says_how_to_review_what_it_names(t
 
 
 def test_a_plan_naming_a_symlink_loop_does_not_crash_execute(tmp_path):
-    """DR-069.c1, fixed by nitheesh-me/autose#PR — `Workspace.resolve` uses `os.path.realpath`.
+    """DR-069.c1, fixed by nitheesh-me/autose#216 — `Workspace.resolve` uses `os.path.realpath`.
 
     On 3.11 and 3.12, `Path.resolve` raised `RuntimeError` for a symlink to itself, which
     `named_files` did not catch, so the Execute stage's prompt could not be built."""
