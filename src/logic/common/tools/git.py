@@ -30,7 +30,7 @@ from __future__ import annotations
 
 from ...errors import WorkspaceEscapeError
 from ..repository import GIT_TIMEOUT_SECONDS, run_git
-from ..workspace import Workspace
+from ..workspace import SettingsFolder, Workspace
 
 __all__ = [
     "git_status",
@@ -99,7 +99,9 @@ def git_log(
         return f"Error: max_count must be an integer, got {max_count!r}"
     count = max(1, min(count, GIT_LOG_MAX_COUNT))
 
-    pathspec = _pathspec(path, workspace)
+    # The log shows subjects, not content; a path in the settings folder is
+    # still refused.
+    pathspec = _pathspec(path, workspace, shows_content=False)
     if isinstance(pathspec, str):
         return pathspec
     ok, output = _git(
@@ -121,7 +123,7 @@ def git_log(
 # -- internals ---------------------------------------------------------------
 
 
-def _pathspec(path: str, workspace: Workspace) -> list[str] | str:
+def _pathspec(path: str, workspace: Workspace, *, shows_content: bool = True) -> list[str] | str:
     """Render *path* as a ``-- <relative path>`` pathspec, or explain why not.
 
     The separator is what makes this safe: after ``--`` git treats the value
@@ -129,13 +131,34 @@ def _pathspec(path: str, workspace: Workspace) -> list[str] | str:
     never become an option. Resolving through the workspace first keeps it
     from naming a file outside the root.
     """
+    # AutoSE's settings folder is never shown, even when the workspace's
+    # repository tracks it (a dotfiles repository at the home directory):
+    # a diff of `allowances.json` shows the key that seals session rules
+    # (GHSA-j48c-cpmp-pwxc).
+    excluded = _settings_excluded(workspace) if shows_content else []
     if not path:
-        return []
+        return ["--", ".", *excluded] if excluded else []
     try:
         resolved = workspace.resolve(path)
     except WorkspaceEscapeError as exc:
         return f"Error: {exc}"
-    return ["--", workspace.display(resolved)]
+    refusal = workspace.settings_refusal(resolved, reading=True)
+    if refusal:
+        return refusal
+    return ["--", workspace.display(resolved), *excluded]
+
+
+def _settings_excluded(workspace: Workspace) -> list[str]:
+    """A pathspec leaving out AutoSE's settings folder when it is inside the
+    workspace, matched as written and across case; else none."""
+    folder = SettingsFolder.find().path
+    if folder is None:
+        return []
+    try:
+        relative = folder.resolve().relative_to(workspace.root)
+    except (OSError, ValueError):
+        return []
+    return [f":(exclude,literal,icase){relative.as_posix()}"]
 
 
 def _git(workspace: Workspace, *arguments: str) -> tuple[bool, str]:

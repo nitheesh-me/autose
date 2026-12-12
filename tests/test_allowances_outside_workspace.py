@@ -181,3 +181,57 @@ def test_search_skips_a_link_into_the_settings_folder_and_survives_a_link_loop(h
 
     found = search_files("s3cret", workspace=workspace)
     assert found == "ok.txt:1: s3cret is a word"
+
+
+def test_search_does_not_resolve_every_file(home, monkeypatch):
+    """Review round 2's speed fix, checked on every Python: plain files are not
+    resolved one by one (only links are), so a search stays as fast as before."""
+    import pathlib
+
+    for n in range(60):
+        (home / f"f{n}.txt").write_text("needle\n", encoding="utf-8")
+    calls = []
+    real = pathlib.Path.resolve
+
+    def counting(self, *args, **kwargs):
+        calls.append(self)
+        return real(self, *args, **kwargs)
+
+    monkeypatch.setattr(pathlib.Path, "resolve", counting)
+    search_files("needle", workspace=Workspace.at(home))
+    assert len(calls) < 20
+
+
+def _git(cwd, *args):
+    import subprocess
+
+    subprocess.run(
+        ["git", "-c", "user.email=t@example.invalid", "-c", "user.name=t", *args],
+        cwd=cwd, check=True, capture_output=True,
+    )
+
+
+@pytest.mark.parametrize("path", ["", ".config", ".config/autose/allowances.json", ".Config/AutoSE"])
+def test_git_diff_never_shows_the_settings_folder(home, path):
+    """Review round 3: a repository at the home directory that tracks the
+    settings folder (dotfiles) let `git_diff` show `allowances.json`, seal key
+    included. A path there is refused; a wider diff leaves the folder out."""
+    from logic.common.tools.git import git_diff
+
+    settings = home / ".config" / "autose"
+    settings.mkdir(parents=True)
+    (settings / "allowances.json").write_text('{"key": "s3cret-old"}\n', encoding="utf-8")
+    (home / "notes.txt").write_text("one\n", encoding="utf-8")
+    _git(home, "init", "-q")
+    _git(home, "add", "-A")
+    _git(home, "commit", "-qm", "dotfiles")
+    (settings / "allowances.json").write_text('{"key": "s3cret-new"}\n', encoding="utf-8")
+    (home / "notes.txt").write_text("two\n", encoding="utf-8")
+
+    shown = git_diff(path, workspace=Workspace.at(home))
+
+    assert "s3cret" not in shown
+    if path in ("", ".config"):
+        assert ("notes.txt" in shown) == (path == "")
+    else:
+        assert shown.startswith("Error")
