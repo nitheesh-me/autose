@@ -1,9 +1,9 @@
 {
   "summary": {
-    "claims": 789,
+    "claims": 790,
     "in_scope": 665,
     "by_status": {
-      "out-of-scope": 124,
+      "out-of-scope": 125,
       "proved": 659,
       "refuted": 2,
       "unmodelled": 4
@@ -461,7 +461,7 @@
       "proved": 8
     },
     "DR-013": {
-      "out-of-scope": 2,
+      "out-of-scope": 3,
       "proved": 1
     },
     "DR-014": {
@@ -2204,6 +2204,17 @@
       ],
       "refuted_by": [],
       "reason": ""
+    },
+    {
+      "id": "DR-013.c4",
+      "dr": "DR-013",
+      "kind": "architecture",
+      "status": "out-of-scope",
+      "quote": "There is no tier restriction, no tool-access restriction, and no model-capability restriction between editions today.",
+      "python": [],
+      "proved_by": [],
+      "refuted_by": [],
+      "reason": "Superseded by DR-032 and DR-054: the knowledge layer and the Design stage's decision record are Pro-only. What still holds, no edition switch in src/, is DR-013.c3."
     },
     {
       "id": "DR-014.c1",

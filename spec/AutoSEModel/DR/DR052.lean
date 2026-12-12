@@ -29,13 +29,14 @@ def partByPart : Prop :=
 
 /-- "Under DR-048's amendment a standing yes covers the exact command it was given for, and a
 chain is one command: \"Always allow\" on `cd app && python gen_docs.py` covers exactly that
-chain, never `python gen_docs.py` alone or a chain that reuses its parts." -/
+chain, never `python gen_docs.py` alone or a chain that reuses its parts.": for every command,
+an allowance that covers it was given for that very text, normalised; and the DR's chain is
+offered as one allowance. -/
 def chainIsOneCommand : Prop :=
-  (offerFor noUrl chain).toOption = some [⟨"run_command", "cd app && python gen_docs.py"⟩] ∧
-  ∀ (url : Url) (r : Req) (a : Allow), r.tool = "run_command" →
-    standingFor url r [⟨"run_command", "cd app && python gen_docs.py"⟩] = some a →
-    ∃ c, r.command = some c ∧
-      String.ofList (normalise c.toList) = "cd app && python gen_docs.py"
+  (∀ (url : Url) (r : Req) (held : List Allow) (a : Allow), r.tool = "run_command" →
+    standingFor url r held = some a →
+    a ∈ held ∧ ∃ c, r.command = some c ∧ a.pattern = String.ofList (normalise c.toList)) ∧
+  (offerFor noUrl chain).toOption = some [⟨"run_command", "cd app && python gen_docs.py"⟩]
 
 /-- DR-052, as amended, decides that a command chain is one command: allowing it allows exactly
 that chain and none of its parts. -/
@@ -43,15 +44,14 @@ def spec : Prop := chainIsOneCommand
 
 /-- The rule as written and the amendment cannot both hold. -/
 theorem superseded_by_amendment : ¬ (partByPart ∧ chainIsOneCommand) := by
-  rintro ⟨h1, h2, -⟩
+  rintro ⟨h1, -, h2⟩
   have := h1 _ h2
   simp at this
 
 theorem chain_is_one_command : chainIsOneCommand := by
-  refine ⟨by decide +kernel, fun url r a ht hs => ?_⟩
-  obtain ⟨hm, c, hc, -, -, hp⟩ := allowance_admits_only_approved url r _ a ht hs
-  simp at hm; subst hm
-  exact ⟨c, hc, hp.symm⟩
+  refine ⟨fun url r held a ht hs => ?_, by decide +kernel⟩
+  obtain ⟨hm, c, hc, -, -, hp⟩ := allowance_admits_only_approved url r held a ht hs
+  exact ⟨hm, c, hc, hp⟩
 
 /-- **DR-052.c7** (the amendment): a chain is one command. -/
 @[dr_claim "DR-052.c7"]

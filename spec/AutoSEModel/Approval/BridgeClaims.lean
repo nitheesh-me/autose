@@ -215,6 +215,43 @@ theorem adding_rule_answers_waiting :
         decisionOf b 1 9 == none
      | .error _ => false) = true := by decide +kernel
 
+/-- Adding a session rule by hand answers every call waiting in that session that the rules
+then cover, whatever the desk: each such call is in the session's list again, allowed. -/
+theorem adding_answers_waiting_general (url : Url) (b b' : Bridge) (lid : Nat) (pattern : String)
+    (h : addAllowance url b lid "run_command" pattern "session" = .ok b') :
+    ∃ rule, allowanceForRule url "run_command" pattern = .ok rule ∧
+      let b1 := keep (updLive b lid (fun l => { l with allowances := putA l.allowances rule })) lid
+      ∀ l1, findLive b1 lid = some l1 → ∀ q ∈ l1.pending, q.decision = none →
+        (standingFor url q.req (rulesFor b1 l1)).isSome = true →
+        ∃ l' ∈ b'.lives, l'.id = lid ∧
+          { q with decision := some (Decision.allow "standing") } ∈ l'.pending := by
+  unfold addAllowance at h
+  have hs : requireScope "session" = true := by decide
+  simp only [hs, Bool.not_true, Bool.false_eq_true, if_false] at h
+  cases hr : allowanceForRule url "run_command" pattern with
+  | error e => rw [hr] at h; cases h
+  | ok rule =>
+    rw [hr] at h
+    refine ⟨rule, rfl, ?_⟩
+    intro b1 l1 hl1 q hq hd hc
+    simp only [b1] at hl1 hc
+    simp only [show ("session" == "workspace") = false from rfl, Bool.false_eq_true, if_false] at h
+    split at h
+    · cases h
+    · next l0 hfl0 =>
+      split at h
+      · cases h
+      · simp only [hl1, Except.ok.injEq] at h
+        subst h
+        have hmem : l1 ∈ (keep (updLive b lid (fun l => { l with allowances := putA l.allowances rule })) lid).lives := by
+          unfold findLive at hl1; exact List.mem_of_find?_eq_some hl1
+        have hid : l1.id = lid := by
+          unfold findLive at hl1
+          have := List.find?_some hl1; simpa using this
+        refine ⟨_, List.mem_map.mpr ⟨l1, hmem, rfl⟩, by simp [hid], ?_⟩
+        simp only [hid, beq_self_eq_true, if_true]
+        exact mem_answerIf _ _ _ q hq (by simp [hd, hc])
+
 /-- **DR-048.c10.** Every allowed call is still an approval event (any gate answer is recorded),
 and revoking a session allowance takes it back: the key is gone and the call asks again. -/
 @[dr_claim "DR-048.c10"]

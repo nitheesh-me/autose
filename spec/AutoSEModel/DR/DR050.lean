@@ -38,20 +38,29 @@ def exactCommandOnly : Prop :=
 
 /-- The amendment: "A command rule written by hand is that exact command (`pytest -q`), not a
 command's leading words; `rm` and `pip install -r x` are no longer refused as rules for that
-reason." -/
+reason.": for any text, the rule it gives is the allowance a card for that command would give,
+the command itself normalised; the DR's three examples are accepted as such. -/
 def handRuleIsExact : Prop :=
+  (∀ url p a, allowanceForRule url "run_command" p = .ok a →
+    a = ⟨"run_command", norm (String.ofList (AutoSE.Allowance.stripEnds p.toList))⟩) ∧
   (allowanceForRule noUrl "run_command" "  pytest   -q ").toOption =
     some ⟨"run_command", "pytest -q"⟩ ∧
   (allowanceForRule noUrl "run_command" "rm").toOption = some ⟨"run_command", "rm"⟩ ∧
   (allowanceForRule noUrl "run_command" "pip install -r x").toOption =
     some ⟨"run_command", "pip install -r x"⟩
 
-/-- "Adding a rule still answers any waiting call it covers." -/
+/-- "Adding a rule still answers any waiting call it covers.": for any desk, any session and any
+rule added there, every waiting call the session's rules then cover is answered yes. -/
 def addingAnswersWaiting : Prop :=
-  (match Bridge.addAllowance noUrl Bridge.desk 1 "run_command" "pytest -q" "session" with
-   | .ok b => Bridge.decisionOf b 1 7 == some true && Bridge.decisionOf b 1 8 == some true &&
-      Bridge.decisionOf b 1 9 == none
-   | .error _ => false) = true
+  ∀ (url : Url) (b b' : Bridge.Bridge) (lid : Nat) (pattern : String),
+    Bridge.addAllowance url b lid "run_command" pattern "session" = .ok b' →
+    ∃ rule, allowanceForRule url "run_command" pattern = .ok rule ∧
+      let b1 := Bridge.keep (Bridge.updLive b lid
+        (fun l => { l with allowances := Bridge.putA l.allowances rule })) lid
+      ∀ l1, Bridge.findLive b1 lid = some l1 → ∀ q ∈ l1.pending, q.decision = none →
+        (standingFor url q.req (Bridge.rulesFor b1 l1)).isSome = true →
+        ∃ l' ∈ b'.lives, l'.id = lid ∧
+          { q with decision := some (Gate.Decision.allow "standing") } ∈ l'.pending
 
 /-- DR-050, as amended, decides that an allowance covers exactly the command it was given for,
 shaped or not, that a rule written by hand is such a command, and that adding one answers the
@@ -72,12 +81,13 @@ theorem exact_command_only_claim : exactCommandOnly := exact_command_only
 
 /-- **DR-050.c10** (the amendment): a hand-written rule is the exact command. -/
 @[dr_claim "DR-050.c10"]
-theorem hand_rule_is_exact : handRuleIsExact := by
-  unfold handRuleIsExact; decide +kernel
+theorem hand_rule_is_exact : handRuleIsExact :=
+  ⟨fun url p a h => (rule_is_the_exact_command.1 url p a h).2, by decide +kernel,
+    by decide +kernel, by decide +kernel⟩
 
 /-- **DR-050**, the headline, as amended. -/
 @[dr_claim "DR-050"]
 theorem holds : spec :=
-  ⟨exact_command_only, hand_rule_is_exact, Bridge.adding_rule_answers_waiting⟩
+  ⟨exact_command_only, hand_rule_is_exact, Bridge.adding_answers_waiting_general⟩
 
 end AutoSE.DR.DR_050

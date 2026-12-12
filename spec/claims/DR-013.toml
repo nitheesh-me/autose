@@ -26,3 +26,11 @@ kind = "architecture"
 scope = "model"
 reason = ""
 python = []
+
+[[claim]]
+id = "DR-013.c4"
+quote = "There is no tier restriction, no tool-access restriction, and no model-capability restriction between editions today."
+kind = "architecture"
+scope = "out-of-scope"
+reason = "Superseded by DR-032 and DR-054: the knowledge layer and the Design stage's decision record are Pro-only. What still holds, no edition switch in src/, is DR-013.c3."
+python = []
