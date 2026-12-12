@@ -71,6 +71,8 @@ model arguments overriding caps) are not repeated here.
 ## Approval-3: "Allow" after "Stop" runs the call in a stopped run
 
 - **Status:** fixed by GHSA-v5qj-6p4g-8jr9's fix PR; the witness is kept untagged as `…_before`.
+  With GHSA-j6r3's fix merged in too, DR-044.c6 is proved by `stop_refuses_late_allow` (the
+  dashboard) and `stop_at_the_prompt_refuses` (the terminal).
 
 - **Claim:** DR-044.c6 — "A run the person asked to stop still refuses every call (DR-030)."
 - **Code:** `src/gui/bridge.py:1293` (`resolve_approval` assigns `pending.decision` without

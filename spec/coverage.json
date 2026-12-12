@@ -4,11 +4,11 @@
     "in_scope": 605,
     "by_status": {
       "out-of-scope": 116,
-      "proved": 577,
+      "proved": 578,
       "refuted": 25,
-      "unmodelled": 3
+      "unmodelled": 2
     },
-    "settled_pct": 99.5,
+    "settled_pct": 99.7,
     "modelled_modules": [
       "gui.automation",
       "gui.bridge",
@@ -244,9 +244,8 @@
       "out-of-scope": 5
     },
     "DR-044": {
-      "proved": 4,
-      "out-of-scope": 4,
-      "unmodelled": 1
+      "proved": 5,
+      "out-of-scope": 4
     },
     "DR-045": {
       "proved": 12,
@@ -6166,13 +6165,16 @@
       "id": "DR-044.c6",
       "dr": "DR-044",
       "kind": "safety",
-      "status": "unmodelled",
+      "status": "proved",
       "quote": "A run the person asked to stop still refuses every call (DR-030).",
       "python": [
         "gui.bridge.SessionBridge._ask",
         "logic.session.Session.stop_requested"
       ],
-      "proved_by": [],
+      "proved_by": [
+        "AutoSE.Approval.Bridge.stop_refuses_late_allow",
+        "AutoSE.Approval.Tui.stop_at_the_prompt_refuses"
+      ],
       "refuted_by": [],
       "reason": ""
     },

@@ -153,7 +153,7 @@ theorem stop_then_allow_runs_before : stopRaceBefore = true := by decide +kernel
 /-- **DR-044.c9.** In the dashboard, a call waiting in a run the person stopped is refused: the
 waiter never reads a yes in a stopped run, whatever was written on the card, and a late Allow
 is itself refused. -/
-@[dr_claim "DR-044.c9"]
+@[dr_claim "DR-044.c9" "DR-044.c6"]
 theorem stop_refuses_late_allow (url : Url) (b : Bridge) (lid pid : Nat) (reason scope : String)
     (h : (findLive b lid).map (·.stopped) = some true) :
     (wake b lid pid).1.approved = false ∧

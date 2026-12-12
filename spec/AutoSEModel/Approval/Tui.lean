@@ -152,7 +152,7 @@ theorem ctrl_c_then_enter_runs_before : ctrlCThenEnterBefore = true := by decide
 /-- **DR-044.c8.** In the terminal, a stop asked while the approval prompt is up refuses the
 call, whatever is typed after it: whenever the person was asked and the stop flag is set when
 the prompt returns, `request` does not approve, for every answer. -/
-@[dr_claim "DR-044.c8"]
+@[dr_claim "DR-044.c8" "DR-044.c6"]
 theorem stop_at_the_prompt_refuses (url : Url) (g : TuiGate) (stopped : Bool)
     (wsNow : List Allow) (r : Req) (ans : Option String)
     (asked : (request url g stopped wsNow r ans true).2.2 = true) :
