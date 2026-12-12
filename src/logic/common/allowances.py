@@ -27,6 +27,15 @@ These are text checks, not a sandbox: a script run again under an exact
 allowance runs whatever the script now says, and reads outside the workspace
 are left to the workspace checks of ``run_command``. Every call is still
 recorded as an event.
+
+Amended 2026-12-12 (GHSA-29vr-ww96-qrqg, DR-086): a standing yes for a command
+holds only while commands run in the sandbox. Where there is none (macOS,
+Windows, a kernel without user namespaces, ``sandbox.mode: off``) the shell
+check is the only confinement, and it cannot recognise every command that
+reaches outside the workspace; so no allowance covers a ``run_command`` call
+there, and none is offered: every command is shown to the person. Rules
+already saved are kept, and apply again once a sandbox is there. ``--yes``
+and ``approval.auto_approve`` are not standing allowances and are unchanged.
 """
 
 from __future__ import annotations
@@ -37,12 +46,14 @@ from dataclasses import dataclass
 from typing import Any
 from urllib.parse import urlparse
 
+from . import sandbox
 from .approval import ApprovalRequest
 
 __all__ = [
     "Allowance",
     "AllowanceOffer",
     "allowance_for_rule",
+    "commands_confined",
     "normalise",
     "offer_for",
     "standing_for",
@@ -70,9 +81,9 @@ class Allowance:
             return f"pages on {self.pattern}"
         return _TOOL_PHRASES.get(self.tool, f"{self.tool.replace('_', ' ')} calls")
 
-    def covers(self, request: ApprovalRequest) -> bool:
+    def covers(self, request: ApprovalRequest, *, confined: bool | None = None) -> bool:
         """Whether this allowance alone covers *request*."""
-        return standing_for(request, (self,)) is self
+        return standing_for(request, (self,), confined=confined) is self
 
     def to_dict(self) -> dict[str, str]:
         return {"id": self.key, "tool": self.tool, "pattern": self.pattern, "label": self.label}
@@ -222,8 +233,34 @@ def normalise(command: str) -> str:
     return "".join(out)
 
 
-def offer_for(request: ApprovalRequest) -> AllowanceOffer:
-    """The standing yes this call could be given, or why it can only be once."""
+def commands_confined() -> bool:
+    """Whether ``run_command`` runs commands in a sandbox here (DR-086): the
+    person's sandbox settings, and a backend that works."""
+    return sandbox.status().active
+
+
+#: Why a command can only be once where there is no sandbox (DR-086, DR-048).
+NO_SANDBOX_REASON = (
+    "commands do not run in a sandbox here, so every command is shown to you"
+)
+
+
+def offer_for(request: ApprovalRequest, *, confined: bool | None = None) -> AllowanceOffer:
+    """The standing yes this call could be given, or why it can only be once.
+
+    *confined* says whether commands run in a sandbox; ``None`` asks
+    :func:`commands_confined`. Without one, a ``run_command`` call is never
+    offered a standing yes (GHSA-29vr-ww96-qrqg)."""
+    if request.tool_name == "run_command":
+        if confined is None:
+            confined = commands_confined()
+        if not confined:
+            return AllowanceOffer(None, NO_SANDBOX_REASON)
+    return _offer(request)
+
+
+def _offer(request: ApprovalRequest) -> AllowanceOffer:
+    """``offer_for`` from the call alone, whether or not there is a sandbox."""
     tool = request.tool_name
     if tool == "run_command":
         command = request.arguments.get("command")
@@ -257,14 +294,17 @@ def _default_cwd(arguments: Mapping[str, Any]) -> bool:
     return cwd is None or cwd in ("", ".")
 
 
-def standing_for(request: ApprovalRequest, allowances: Iterable[Allowance]) -> Allowance | None:
+def standing_for(
+    request: ApprovalRequest, allowances: Iterable[Allowance], *, confined: bool | None = None
+) -> Allowance | None:
     """The allowance that answers *request*, else ``None``.
 
     Derived from the new call by ``offer_for`` and compared as a whole (tool
     and pattern), so a call that could not be offered a standing yes is never
     covered by one, and a command is covered only by an allowance for that
-    same command, normalised."""
-    offered = offer_for(request).allowance
+    same command, normalised. Without a sandbox no allowance covers a
+    ``run_command`` call (*confined* as for ``offer_for``)."""
+    offered = offer_for(request, confined=confined).allowance
     if offered is None:
         return None
     have = {(item.tool, item.pattern): item for item in allowances}
@@ -290,7 +330,9 @@ def allowance_for_rule(tool: str, pattern: str) -> Allowance:
         pattern = pattern.strip(_ENDS)
         if not pattern:
             raise ValueError("name the command, for example: pytest -q")
-        offer = offer_for(ApprovalRequest(tool, {"command": pattern}))
+        # From the text alone: a rule is kept whether or not there is a
+        # sandbox now, and applies only while there is one (`standing_for`).
+        offer = _offer(ApprovalRequest(tool, {"command": pattern}))
         if offer.allowance is None:
             raise ValueError(f"{pattern} can only be allowed one call at a time: {offer.reason}")
         return offer.allowance

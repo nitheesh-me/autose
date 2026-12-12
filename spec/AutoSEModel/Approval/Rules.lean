@@ -9,7 +9,7 @@ namespace AutoSE.Approval
 open AutoSE.Allowance (normalise onceReason)
 
 /-- No URL is ever parsed in these witnesses. -/
-def noUrl : Url := ⟨fun _ => none, fun _ => false⟩
+def noUrl : Url := ⟨fun _ => none, fun _ => false, true⟩
 
 /-- The patterns `offer_for` gives a command, or `none` for "only once". -/
 def runOffer (c : String) : Option (List String) :=
@@ -38,16 +38,16 @@ theorem fetch_covered_by_host (url : Url) (r : Req) (h : String) (ht : r.tool = 
   have off : ∀ r' : Req, r'.tool = "fetch_url" → ∀ h', r'.url.bind url.hostOf = some h' →
       h' ≠ "" → offerFor url r' = .ok [⟨"fetch_url", h'⟩] := by
     intro r' ht' h' hh' hne'
-    simp [offerFor, ht', hh', hne']
+    simp [offerFor, textOffer, ht', hh', hne']
   refine ⟨off r ht h hh hne, fun r' ht' => ⟨fun hc => ?_, fun hc => ?_⟩⟩
   · have hs : standingFor url r' [⟨"fetch_url", h⟩] = some ⟨"fetch_url", h⟩ := by
       simpa [covers] using hc
     obtain ⟨_, rest, hof⟩ := standing_is_held_offer _ _ _ _ hs
     cases hb : r'.url.bind url.hostOf with
-    | none => simp [offerFor, ht', hb] at hof
+    | none => simp [offerFor, textOffer, ht', hb] at hof
     | some h' =>
       by_cases he : h' = ""
-      · simp [offerFor, ht', hb, he] at hof
+      · simp [offerFor, textOffer, ht', hb, he] at hof
       · rw [off r' ht' h' hb he] at hof
         simp at hof
         rw [hof.1]
@@ -61,15 +61,16 @@ theorem other_tools_whole (url : Url) (r : Req) (h1 : r.tool ≠ "run_command")
     ∀ r' : Req, r'.tool = r.tool → covers url ⟨r.tool, ""⟩ r' = true := by
   have off : ∀ r' : Req, r'.tool = r.tool → offerFor url r' = .ok [⟨r.tool, ""⟩] := by
     intro r' h
-    simp [offerFor, h, h1, h2]
+    simp [offerFor, textOffer, h, h1, h2]
   exact ⟨off r rfl, fun r' h => by rw [covers, standingFor, off r' h]; simp⟩
 
 /-! ## Rules written by hand, and rules read back -/
 
-/-- A run_command rule is exactly the one allowance a card for that command would offer. -/
+/-- A run_command rule is exactly the one allowance a card for that command would offer (the
+offer from the call alone, `_offer`: where there is a sandbox, the card's offer itself). -/
 theorem rule_is_an_offer (url : Url) (p : String) (a : Allow)
     (h : allowanceForRule url "run_command" p = .ok a) :
-    offerFor url ⟨"run_command", some (String.ofList (AutoSE.Allowance.stripEnds p.toList)), none, none⟩ = .ok [a] := by
+    textOffer url ⟨"run_command", some (String.ofList (AutoSE.Allowance.stripEnds p.toList)), none, none⟩ = .ok [a] := by
   unfold allowanceForRule at h
   simp only [beq_self_eq_true, if_true] at h
   split at h
@@ -77,7 +78,7 @@ theorem rule_is_an_offer (url : Url) (p : String) (a : Allow)
   · split at h
     · next a' rest ho =>
       cases h
-      obtain ⟨he, _⟩ := offer_run_ok url _ _ ho
+      obtain ⟨he, _⟩ := text_run_ok url _ _ ho
       simp at he; rw [ho, he.1, he.2]
     · cases h
     · cases h
@@ -89,7 +90,7 @@ wider; a command that expands something is refused as a rule. -/
 @[dr_claim "DR-048.c13"]
 theorem rule_is_the_exact_command :
     (∀ url p a, allowanceForRule url "run_command" p = .ok a →
-      offerFor url ⟨"run_command", some (String.ofList (AutoSE.Allowance.stripEnds p.toList)), none, none⟩ = .ok [a] ∧
+      textOffer url ⟨"run_command", some (String.ofList (AutoSE.Allowance.stripEnds p.toList)), none, none⟩ = .ok [a] ∧
       a = ⟨"run_command", norm (String.ofList (AutoSE.Allowance.stripEnds p.toList))⟩) ∧
     (∀ url t p a, t ∈ wholeTools → allowanceForRule url t p = .ok a →
       a = ⟨t, ""⟩ ∧ offerFor url ⟨t, none, none, none⟩ = .ok [a]) ∧
@@ -100,12 +101,12 @@ theorem rule_is_the_exact_command :
       some ⟨"run_command", "rm -rf build\r"⟩ := by
   refine ⟨fun url p a h => ⟨rule_is_an_offer url p a h, ?_⟩, ?_, by decide +kernel,
     by decide +kernel, by decide +kernel⟩
-  · have := (offer_run_ok url _ _ (rule_is_an_offer url p a h)).1
+  · have := (text_run_ok url _ _ (rule_is_an_offer url p a h)).1
     simp at this; exact this
   · intro url t p a ht h
     simp [wholeTools] at ht
     rcases ht with rfl | rfl | rfl <;>
-      (simp [allowanceForRule, wholeTools] at h; subst h; simp [offerFor])
+      (simp [allowanceForRule, wholeTools] at h; subst h; simp [offerFor, textOffer])
 
 /-- A stored rule is kept only when `allowance_for_rule` accepts it as written. -/
 theorem recheck_is_rule (url : Url) (t p : String) (a : Allow) (h : recheckRule url t p = .ok a) :
@@ -138,7 +139,7 @@ theorem saved_rule_means_exactly :
 /-- A URL oracle for the witnesses: one page, on docs.python.org. -/
 def docsUrl : Url :=
   ⟨fun u => if u == "https://docs.python.org/3/" then some "docs.python.org" else none,
-   fun h => h == "docs.python.org"⟩
+   fun h => h == "docs.python.org", true⟩
 
 /-- **DR-057.c12.** A stored rule still goes through `allowance_for_rule` and must come back
 exactly as written; a command rule means exactly that command, and one that expands something

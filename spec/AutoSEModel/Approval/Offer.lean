@@ -32,16 +32,17 @@ structure Req where
   cwd : Option String := none
   deriving DecidableEq, Repr, Inhabited
 
-/-- The URL oracles: `urlparse(u).hostname` (already lower case, `none` for no host) and the
-`_HOST` regex. -/
+/-- The oracles: `urlparse(u).hostname` (already lower case, `none` for no host), the `_HOST`
+regex, and `commands_confined()`, whether commands run in a sandbox here (DR-086). -/
 structure Url where
   hostOf : String → Option String
   hostOk : String → Bool
+  sandboxed : Bool := true
 
 /-- Why a call can only be once: no command, no host, another directory, or what
 `_once_reason` found. -/
 inductive Once where
-  | noCommand | noHost | otherCwd | command (w : Why)
+  | noCommand | noHost | otherCwd | command (w : Why) | noSandbox
   deriving DecidableEq, Repr
 
 /-- `_default_cwd`: no `cwd`, or `""` or `"."`. -/
@@ -53,9 +54,9 @@ def defaultCwd : Option String → Bool
 /-- `normalise` on strings. -/
 def norm (c : String) : String := String.ofList (normalise c.toList)
 
-/-- `offer_for(request).every`, or why it can only be once. -/
-@[py_mirror "logic.common.allowances.offer_for" "logic.common.allowances.AllowanceOffer.every"]
-def offerFor (url : Url) (r : Req) : Except Once (List Allow) :=
+/-- `_offer(request).every`: the offer from the call alone, whether or not there is a sandbox. -/
+@[py_mirror "logic.common.allowances._offer"]
+def textOffer (url : Url) (r : Req) : Except Once (List Allow) :=
   if r.tool == "run_command" then
     match r.command with
     | none => .error .noCommand
@@ -70,6 +71,25 @@ def offerFor (url : Url) (r : Req) : Except Once (List Allow) :=
     | some h => if h = "" then .error .noHost else .ok [⟨"fetch_url", h⟩]
     | none => .error .noHost
   else .ok [⟨r.tool, ""⟩]
+
+/-- `offer_for(request).every`, or why it can only be once. Without a sandbox a command is
+never offered a standing yes (GHSA-29vr-ww96-qrqg). -/
+@[py_mirror "logic.common.allowances.offer_for" "logic.common.allowances.AllowanceOffer.every"]
+def offerFor (url : Url) (r : Req) : Except Once (List Allow) :=
+  if r.tool == "run_command" && !url.sandboxed then .error .noSandbox else textOffer url r
+
+/-- An offer `offer_for` makes is the offer from the call alone. -/
+theorem offerFor_ok_text (url : Url) (r : Req) (e : List Allow) (h : offerFor url r = .ok e) :
+    textOffer url r = .ok e := by
+  unfold offerFor at h
+  split at h
+  · cases h
+  · exact h
+
+/-- With a sandbox, `offer_for` is the offer from the call alone. -/
+theorem offerFor_sandboxed (url : Url) (r : Req) (hs : url.sandboxed = true) :
+    offerFor url r = textOffer url r := by
+  simp [offerFor, hs]
 
 /-- `standing_for(request, allowances)`: the call's own offer, when an equal allowance (same
 tool, same pattern) is held. -/
@@ -103,7 +123,7 @@ def allowanceForRule (url : Url) (tool pattern : String) : Except RuleError Allo
     -- `pattern.strip(_ENDS)`: stripped as `normalise` strips.
     let q := String.ofList (AutoSE.Allowance.stripEnds pattern.toList)
     if q.toList = [] then .error .empty
-    else match offerFor url ⟨tool, some q, none, none⟩ with
+    else match textOffer url ⟨tool, some q, none, none⟩ with
       | .ok (a :: _) => .ok a
       | .ok [] => .error (.once .noCommand)  -- unreachable: an offer is never empty
       | .error o => .error (.once o)

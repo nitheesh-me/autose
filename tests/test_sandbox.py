@@ -2,9 +2,11 @@
 
 Every escape shape the shell check let through is run through Execute's real `run_command`,
 with a harmless marker-file payload: a write outside the workspace, or a read of a planted
-secret. With the sandbox the marker never reaches the machine and the secret is never read;
-with it turned off (`mode: off`, what `verified-se` did everywhere) the same payload works, which
-shows the payload is real. The home directory is a scratch one (`HOME`), so nothing here touches
+secret. Since GHSA-29vr-ww96-qrqg's fix the shell check refuses these shapes too, so the tests of
+the sandbox itself switch the check off (`check_off`) to show the sandbox alone stops them; with
+the check on, each is refused before anything starts. With the sandbox the marker never reaches
+the machine and the secret is never read; with both off the same payload works, which shows the
+payload is real. The home directory is a scratch one (`HOME`), so nothing here touches
 the person's own.
 
 The paths outside the workspace are shown to the sandbox read-only through `sandbox.expose`, as
@@ -39,9 +41,10 @@ needs_sandbox = pytest.mark.skipif(
     reason="no sandbox backend here (bubblewrap with user namespaces)",
 )
 
-#: Shapes that pass the shell check (DR-086's context lists them), each with a payload that
-#: writes a marker outside the workspace ({out}) or reads the planted key
-#: ({home}/.ssh/id_marker); what stops them is the sandbox.
+#: Shapes that passed the shell check before GHSA-29vr-ww96-qrqg's fix (DR-086's context lists
+#: them), each with a payload that writes a marker outside the workspace ({out}) or reads the
+#: planted key ({home}/.ssh/id_marker). The check now refuses them first; with it switched off,
+#: what stops them is the sandbox.
 WRITES = {
     "quoted path": "python3 -c \"open('{out}/quoted','w').write('x')\"",
     "here-document fed to sh": "sh <<'EOF'\necho x > {out}/heredoc\nEOF",
@@ -68,6 +71,12 @@ REFUSED_FIRST = {
 }
 
 
+#: A write outside the workspace the shell check does not see: the program works out the place
+#: itself (DR-084's Consequences). The workspace is ``<tmp>/ws`` and the directory outside it
+#: ``<tmp>/outside``.
+UNSEEN = "python3 -c \"import os; os.chdir(os.pardir); open('outside/unseen', 'w').write('x')\""
+
+
 @pytest.fixture
 def machine(tmp_path, monkeypatch):
     """A workspace, a directory outside it, and a home directory with a planted key."""
@@ -84,6 +93,16 @@ def machine(tmp_path, monkeypatch):
     sandbox.configure(SandboxSettings(expose=(str(outside), str(home))))
     yield Workspace.at(root), outside.resolve(), home.resolve()
     sandbox.configure(saved)
+
+
+@pytest.fixture
+def check_off(monkeypatch):
+    """The shell check switched off, so a test sees what the sandbox does on its own."""
+    from logic import automation
+    from logic.common.tools import shell as shell_tools
+
+    monkeypatch.setattr(shell_tools, "refuse_escaping_command", lambda *a, **k: None)
+    monkeypatch.setattr(automation, "refuse_escaping_command", lambda *a, **k: None)
 
 
 def execute(workspace: Workspace, command: str, **kwargs) -> str:
@@ -117,11 +136,23 @@ def _fill(text: str, outside: Path, home: Path) -> str:
 
 @needs_sandbox
 @pytest.mark.parametrize("shape", sorted(WRITES))
-def test_a_write_outside_the_workspace_has_no_effect(machine, shape):
+def test_a_write_outside_the_workspace_has_no_effect(machine, check_off, shape):
     workspace, outside, home = machine
     result = execute(workspace, _fill(WRITES[shape], outside, home))
-    assert not result.startswith("Error: command references"), "the shell check let it through"
+    assert not result.startswith("Error: command references"), "the shell check is not off"
     assert not Path(_fill(MARKERS[shape], outside, home)).exists(), result
+
+
+@pytest.mark.parametrize("shape", sorted(WRITES))
+def test_the_shell_check_refuses_the_old_escape_shapes_first(machine, shape):
+    """GHSA-29vr-ww96-qrqg: with the check on, each shape is refused before it starts, with
+    or without a sandbox."""
+    workspace, outside, home = machine
+    result = execute(workspace, _fill(WRITES[shape], outside, home))
+    assert result.startswith("Error: command references"), result
+    assert not Path(_fill(MARKERS[shape], outside, home)).exists()
+    assert execute(workspace, _fill(READS[shape if shape in READS else "glob parent"], outside, home)
+                   ).startswith("Error: command references")
 
 
 @pytest.mark.parametrize("shape", sorted(REFUSED_FIRST))
@@ -135,15 +166,15 @@ def test_the_shell_check_refuses_the_glued_and_cd_shapes_first(machine, shape):
 
 @needs_sandbox
 @pytest.mark.parametrize("shape", sorted(READS))
-def test_a_hidden_path_cannot_be_read(machine, shape):
+def test_a_hidden_path_cannot_be_read(machine, check_off, shape):
     workspace, outside, home = machine
     result = execute(workspace, _fill(READS[shape], outside, home))
     assert SECRET not in result
 
 
 @pytest.mark.parametrize("shape", sorted(WRITES))
-def test_without_the_sandbox_the_same_payloads_work(machine, shape):
-    """What `verified-se` does with every one of them: the marker lands outside."""
+def test_without_the_sandbox_the_same_payloads_work(machine, check_off, shape):
+    """With neither the check nor the sandbox, the marker lands outside: the payload is real."""
     workspace, outside, home = machine
     sandbox.configure(SandboxSettings(mode="off"))
     execute(workspace, _fill(WRITES[shape], outside, home))
@@ -151,14 +182,14 @@ def test_without_the_sandbox_the_same_payloads_work(machine, shape):
 
 
 @pytest.mark.parametrize("shape", sorted(READS))
-def test_without_the_sandbox_the_secret_is_read(machine, shape):
+def test_without_the_sandbox_the_secret_is_read(machine, check_off, shape):
     workspace, outside, home = machine
     sandbox.configure(SandboxSettings(mode="off"))
     assert SECRET in execute(workspace, _fill(READS[shape], outside, home))
 
 
 @needs_sandbox
-def test_the_workspace_is_writable_and_the_rest_read_only(machine):
+def test_the_workspace_is_writable_and_the_rest_read_only(machine, check_off):
     workspace, outside, _ = machine
     result = execute(
         workspace, f"echo x > made.txt && cat made.txt && python3 -c \"open('{outside}/ro', 'w')\""
@@ -176,7 +207,7 @@ def test_a_command_sees_only_its_own_processes(machine):
 
 
 @needs_sandbox
-def test_git_config_and_hooks_in_the_workspace_are_read_only(machine):
+def test_git_config_and_hooks_in_the_workspace_are_read_only(machine, check_off):
     workspace, _, _ = machine
     subprocess.run(["git", "init", "-q", str(workspace.root)], check=True)
     result = execute(
@@ -245,7 +276,7 @@ def test_what_a_foreground_command_leaves_running_ends_with_it(machine):
 
 
 @needs_sandbox
-def test_background_start_output_stop_and_clear(machine, monkeypatch):
+def test_background_start_output_stop_and_clear(machine, check_off, monkeypatch):
     workspace, outside, home = machine
     from logic.common.tools import background as background_tools
 
@@ -308,7 +339,7 @@ def test_the_network_switch(machine):
 
 
 @needs_sandbox
-def test_a_watcher_command_runs_in_the_sandbox(machine):
+def test_a_watcher_command_runs_in_the_sandbox(machine, check_off):
     from logic.automation import run_watch_command
 
     workspace, outside, _ = machine
@@ -333,9 +364,14 @@ def test_without_a_backend_commands_run_under_the_shell_check_alone(machine, no_
     assert "not installed" in (sandbox.notice() or "")
     # Still refused by the shell check, as before.
     assert execute(workspace, f"cat {home}/.ssh/id_marker").startswith("Error: command references")
-    # And what it does not recognise runs unconfined, as before.
-    execute(workspace, _fill(WRITES["quoted path"], outside, home))
-    assert (outside / "quoted").exists()
+    # The shapes GHSA-29vr-ww96-qrqg reported are refused by the check now.
+    assert execute(workspace, _fill(WRITES["quoted path"], outside, home)).startswith(
+        "Error: command references")
+    assert not (outside / "quoted").exists()
+    # What it still does not recognise (a place a program works out for itself) runs unconfined,
+    # which is why no standing allowance covers a command here (DR-086, DR-048).
+    execute(workspace, UNSEEN)
+    assert (outside / "unseen").exists()
     # Plan keeps its read-only allowlist.
     plan = StageAgent(STAGES["plan"], workspace=workspace, model=None, processes=ProcessManager())
     said = plan._tools["run_command"].fn(command="touch b.txt", workspace=workspace)
@@ -343,12 +379,12 @@ def test_without_a_backend_commands_run_under_the_shell_check_alone(machine, no_
 
 
 def test_require_refuses_every_command_without_a_backend(machine, no_backend):
-    workspace, outside, _ = machine
+    workspace, _, _ = machine
     sandbox.configure(SandboxSettings(mode="require"))
-    result = execute(workspace, f"python3 -c \"open('{outside}/req', 'w')\"; echo x > inside.txt")
+    result = execute(workspace, "echo x > inside.txt")
     assert isinstance(result, NothingStarted)
     assert "sandbox.mode: require" in result
-    assert not (outside / "req").exists() and not (workspace.root / "inside.txt").exists()
+    assert not (workspace.root / "inside.txt").exists()
     assert "refuse every command" in (sandbox.notice() or "")
     assert run_git(workspace.root, "status")[0] is False
 

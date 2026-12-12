@@ -52,7 +52,13 @@ from logic.automation import (
     UnknownAutomationError,
     run_watch_command,
 )
-from logic.common.allowances import Allowance, allowance_for_rule, offer_for, standing_for
+from logic.common.allowances import (
+    Allowance,
+    allowance_for_rule,
+    commands_confined,
+    offer_for,
+    standing_for,
+)
 from logic.common.approval import (
     APPROVAL_REQUIRED_TOOLS,
     EDIT_APPROVAL_TOOLS,
@@ -71,6 +77,7 @@ from logic.common.processes import (
     background_form,
     stop_managers,
 )
+from logic.common.sandbox import auto_approval_notice
 from logic.common.workspace import Workspace
 from logic.config import (
     AutoSEConfig,
@@ -1050,6 +1057,8 @@ class SessionBridge:
         inference = session.inference if session is not None else (
             setup.inference if setup is not None else None
         )
+        confined = commands_confined()
+        unconfined = None if confined else auto_approval_notice()
         state: dict[str, Any] = {
             "version": __version__,
             "ready": session is not None,
@@ -1071,8 +1080,18 @@ class SessionBridge:
                 APPROVAL_REQUIRED_TOOLS
                 | (EDIT_APPROVAL_TOOLS if self._config.require_edit_approval else frozenset())
             ),
+            # DR-086 (GHSA-29vr-ww96-qrqg): whether commands run in a sandbox,
+            # and, with auto-approval or YOLO on and no sandbox, the warning
+            # that commands run unread and unconfined. Worked out on every
+            # snapshot, so a reload or a YOLO switch keeps it current.
+            "commands_confined": confined,
+            # True when a command may run unconfined: no sandbox, and not
+            # `sandbox.mode: require` (which refuses every command instead).
+            "commands_unconfined": unconfined is not None,
             "warnings": warnings_payload(
-                self._config.warnings, setup.warnings if setup else ()
+                self._config.warnings,
+                setup.warnings if setup else (),
+                (unconfined,) if unconfined and (self._config.auto_approve or self._yolo) else (),
             ),
             "runtimes": [
                 runtime_payload(runtime) for runtime in (setup.runtimes if setup else ())

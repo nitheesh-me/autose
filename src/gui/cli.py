@@ -22,6 +22,7 @@ from pathlib import Path
 from logic import __version__
 from logic.common.environment import child_environment
 from logic.common.processes import exit_cleanly_on_termination
+from logic.common.sandbox import auto_approval_notice
 from logic.config import AutoSEConfig, load_config
 from logic.errors import ConfigurationError
 from logic.tiers import TIERS
@@ -158,6 +159,10 @@ def main(argv: list[str] | None = None) -> int:
         )
     for message in config.warnings:
         print(f"warning: {message}", file=sys.stderr)
+    # The dashboard shows it too, worked out again on every snapshot (bridge).
+    unconfined = auto_approval_notice() if config.auto_approve else None
+    if unconfined:
+        print(f"warning: {unconfined}", file=sys.stderr)
 
     return serve(
         config,

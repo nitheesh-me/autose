@@ -119,14 +119,16 @@ def _run(command: str, cwd: str | None) -> dict:
 
 
 @mirrors("logic.common.allowances.offer_for")
+@mirrors("logic.common.allowances._offer")
 @mirrors("logic.common.allowances.AllowanceOffer.every")
 @mirrors("logic.common.allowances._default_cwd")
 @SETTINGS
-@given(command=COMMANDS, cwd=CWDS)
-def test_offer_for(model, command, cwd):
-    offer = offer_for(ApprovalRequest("run_command", _run(command, cwd)))
+@given(command=COMMANDS, cwd=CWDS, confined=st.booleans())
+def test_offer_for(model, command, cwd, confined):
+    """With and without a sandbox (`commands_confined()`, GHSA-29vr-ww96-qrqg)."""
+    offer = offer_for(ApprovalRequest("run_command", _run(command, cwd)), confined=confined)
     expected = [item.pattern for item in offer.every] or None
-    assert model("approval_offer_for", **_run(command, cwd)) == expected
+    assert model("approval_offer_for", **_run(command, cwd), confined=confined) == expected
 
 
 @mirrors("logic.common.allowances.allowance_for_rule")
@@ -160,18 +162,24 @@ def test_recheck_rule(model, tool, pattern):
 @mirrors("logic.common.allowances.Allowance.covers")
 @SETTINGS
 @given(command=COMMANDS, cwd=CWDS, allowed=st.lists(st.one_of(COMMANDS, st.sampled_from(
-    ["pytest", "git status", "cd", "pytest -q", "x", "rm -rf ."])), max_size=4))
-def test_standing_for(model, command, cwd, allowed):
+    ["pytest", "git status", "cd", "pytest -q", "x", "rm -rf ."])), max_size=4),
+    confined=st.booleans())
+def test_standing_for(model, command, cwd, allowed, confined):
     # Half the time, also hold the command's own text, so both answers are drawn.
-    offered = offer_for(ApprovalRequest("run_command", {"command": command})).allowance
+    offered = offer_for(ApprovalRequest("run_command", {"command": command}), confined=True).allowance
     if offered is not None and len(allowed) % 2:
         allowed = [*allowed, offered.pattern]
     request = ApprovalRequest("run_command", _run(command, cwd))
-    found = standing_for(request, [Allowance("run_command", item) for item in allowed])
+    held = [Allowance("run_command", item) for item in allowed]
+    found = standing_for(request, held, confined=confined)
     expected = found.pattern if found is not None else None
-    assert model("approval_standing_for", **_run(command, cwd), allowed=allowed) == expected
+    assert model(
+        "approval_standing_for", **_run(command, cwd), allowed=allowed, confined=confined
+    ) == expected
     if found is not None:
-        assert found.covers(request)
+        assert found.covers(request, confined=confined)
+    if not confined:
+        assert found is None
 
 
 ARG_VALUES = st.one_of(st.none(), st.integers(), st.sampled_from(["", " ", "  ls -la ", "https://x.org/a", "q"]))

@@ -33,6 +33,7 @@ from rich.text import Text
 from logic import __version__
 from logic.common.events import CompositeEventSink, EventSink
 from logic.common.processes import exit_cleanly_on_termination
+from logic.common.sandbox import auto_approval_notice
 from logic.config import AutoSEConfig, load_config
 from logic.errors import AutoSEError, ConfigurationError
 from logic.followups import FollowUp, suggest_follow_ups
@@ -488,6 +489,9 @@ def run(
                 f"asking (authorized by {setup.config.auto_approve_authorized_by})"
             )
         )
+        unconfined = auto_approval_notice()
+        if unconfined:
+            console.print(warning_text(unconfined))
     if setup.config.require_edit_approval:
         console.print(
             warning_text(
