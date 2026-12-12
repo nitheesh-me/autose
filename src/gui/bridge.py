@@ -1817,7 +1817,8 @@ class SessionBridge:
                 and configured.provider.lower() == self._config.key_elsewhere_for
                 # A key saved from the dashboard since start-up replaces it
                 # (DR-058): then the key in use is the saved one (#183).
-                and configured.api_key == key_from_elsewhere(self._config, configured.provider)
+                and configured.api_key
+                == key_from_elsewhere(self._config, configured.provider, configured.base_url)
             )
             sources = {configured.provider: "environment" if from_environment else "config"}
             default = self._default_payload()
@@ -1863,7 +1864,11 @@ class SessionBridge:
                     # A variable no header can carry is no fallback (#156):
                     # the next turn is refused for want of a key instead.
                     fallback = ""
-                self._adopt_key(name, fallback or key_from_elsewhere(self._config, name))
+                self._adopt_key(
+                    name,
+                    fallback
+                    or key_from_elsewhere(self._config, name, self._config.inference.base_url),
+                )
             self._pick_up_keys()
         self._broadcast_state()
         return self.providers()
@@ -1982,7 +1987,7 @@ class SessionBridge:
                 self._credentials,
                 default.provider,
                 default.api_key,
-                elsewhere=key_from_elsewhere(self._config, default.provider),
+                elsewhere=key_from_elsewhere(self._config, default.provider, default.base_url),
             )
         else:
             try:
@@ -2812,6 +2817,7 @@ def _apply_overrides(fresh: AutoSEConfig, previous: AutoSEConfig) -> AutoSEConfi
     fresh = replace(
         fresh,
         key_elsewhere_for=previous.key_elsewhere_for,
+        key_elsewhere_at=previous.key_elsewhere_at,
         legacy_api_key=(
             fresh.legacy_api_key
             if fresh.key_elsewhere_for == previous.key_elsewhere_for

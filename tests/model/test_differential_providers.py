@@ -502,23 +502,33 @@ def test_providers_connection(model, monkeypatch, default_url, requires, key, pr
                     "error": row.error, "contacted": bool(calls)}
 
 
+ADDRESSES_AT = ["", "http://a:1/v1", "http://A:1/v1/", "http://b:1/v1"]
+
+
 @mirrors("logic.config.key_from_elsewhere")
+@mirrors("logic.config._same_address")
 @PSETTINGS
 @given(elsewhere_for=st.sampled_from(["", "ollama-cloud", "vllm"]),
        provider=st.sampled_from(["", "ollama-cloud", "Ollama-Cloud ", "vllm"]),
        autose=st.sampled_from([None, "", "  ", "A1", " A1 "]),
-       legacy=st.sampled_from(["", "L1"]))
-def test_providers_key_from_elsewhere(model, monkeypatch, elsewhere_for, provider, autose, legacy):
+       legacy=st.sampled_from(["", "L1"]),
+       at=st.sampled_from(ADDRESSES_AT), base_url=st.sampled_from([None, *ADDRESSES_AT]))
+def test_providers_key_from_elsewhere(model, monkeypatch, elsewhere_for, provider, autose, legacy,
+                                      at, base_url):
     if autose is None:
         monkeypatch.delenv("AUTOSE_API_KEY", raising=False)
     else:
         monkeypatch.setenv("AUTOSE_API_KEY", autose)
-    config = config_module.AutoSEConfig(key_elsewhere_for=elsewhere_for, legacy_api_key=legacy)
-    got = config_module.key_from_elsewhere(config, provider)
+    config = config_module.AutoSEConfig(key_elsewhere_for=elsewhere_for, legacy_api_key=legacy,
+                                        key_elsewhere_at=at)
+    got = config_module.key_from_elsewhere(config, provider, base_url)
+    # The address test is an oracle in the model: the same normalisation, written out here.
+    at_ok = base_url is None or not at or (
+        base_url.rstrip("/").lower() == at.rstrip("/").lower())
     # The model takes the provider as `_name` leaves it and the variable after `.strip()`.
     assert model("providers_key_from_elsewhere", elsewhere_for=elsewhere_for,
                  provider=provider.strip().lower(), autose=(autose or "").strip(),
-                 legacy=legacy) == got
+                 legacy=legacy, at_ok=at_ok) == got
 
 
 @mirrors("logic.config.load_config")

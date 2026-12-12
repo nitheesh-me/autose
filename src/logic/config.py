@@ -93,6 +93,10 @@ class AutoSEConfig:
     #: What a removed stored key falls back to is decided for it alone
     #: (DR-058).
     key_elsewhere_for: str = ""
+    #: The address that provider was configured at then, or ``""`` (no
+    #: address known): the key from elsewhere is for that server and no other
+    #: (GHSA-m4wq-v2vg-x428).
+    key_elsewhere_at: str = ""
     #: The config file's legacy ``inference.api_key``, for that provider. Never
     #: logged or displayed.
     legacy_api_key: str = field(default="", repr=False)
@@ -193,6 +197,7 @@ def load_config(
         config = replace(
             config,
             key_elsewhere_for=config.inference.provider.strip().lower(),
+            key_elsewhere_at=config.inference.base_url,
             # A legacy key no header can carry is no fallback for a removed
             # saved key (DR-058): the turn is refused for want of a key instead.
             legacy_api_key=legacy if _usable_key(legacy) else "",
@@ -207,10 +212,15 @@ def load_config(
 def _same_target(inference: InferenceSettings, target: tuple[str, str]) -> bool:
     """Whether *inference* names *target*'s provider at *target*'s address."""
     provider, base_url = target
-    return inference.provider.strip().lower() == provider.strip().lower() and (
-        inference.base_url.strip().rstrip("/").lower()
-        == base_url.strip().rstrip("/").lower()
+    return inference.provider.strip().lower() == provider.strip().lower() and _same_address(
+        inference.base_url, base_url
     )
+
+
+def _same_address(left: str, right: str) -> bool:
+    """Whether two endpoint addresses name the same server: a trailing ``/``
+    and letter case aside."""
+    return left.strip().rstrip("/").lower() == right.strip().rstrip("/").lower()
 
 
 def _with_stored_key(config: AutoSEConfig, override: str | None = None) -> AutoSEConfig:
@@ -252,17 +262,27 @@ def _api_key_override() -> str:
     return os.environ.get(_ENV_API_KEY, "").strip()
 
 
-def key_from_elsewhere(config: AutoSEConfig, provider: str) -> str:
+def key_from_elsewhere(config: AutoSEConfig, provider: str, base_url: str | None = None) -> str:
     """The key *provider* has from outside the credentials file and its own
     variable (DR-036's order): ``AUTOSE_API_KEY``, else a legacy
     ``inference.api_key``, for the provider they were for when *config* was
     loaded, and no other.
+
+    With *base_url*, also only at the address that provider was configured at
+    then (when one is known): a server the user connected to since is not the
+    one the key was given for (GHSA-m4wq-v2vg-x428).
 
     A :class:`~logic.credentials.ProviderKey` falls back to it when the stored
     key is removed (DR-058), even when the two were the same key.
     """
     name = (provider or "").strip().lower()
     if not name or name != config.key_elsewhere_for:
+        return ""
+    if (
+        base_url is not None
+        and config.key_elsewhere_at
+        and not _same_address(base_url, config.key_elsewhere_at)
+    ):
         return ""
     return _api_key_override() or config.legacy_api_key
 

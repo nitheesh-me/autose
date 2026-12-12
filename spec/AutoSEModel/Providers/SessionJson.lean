@@ -139,8 +139,9 @@ def evalFn (fn : String) (j : Json) : Except String Json := do
     return Json.mkObj [("reachable", toJson row.reachable), ("models", toJson row.models),
       ("error", toJson row.error), ("contacted", toJson contacted)]
   | "providers_key_from_elsewhere" =>
-    return toJson (AutoSE.Providers.Session.keyFromElsewhere (← getStr j "elsewhere_for")
-      (← getStr j "provider") (← getStr j "autose") (← getStr j "legacy"))
+    let atOk := match j.getObjValAs? Bool "at_ok" with | .ok b => b | .error _ => true
+    return toJson (AutoSE.Providers.Session.keyFromElsewhereAt (← getStr j "elsewhere_for")
+      (← getStr j "provider") (← getStr j "autose") (← getStr j "legacy") atOk)
   | "providers_startup_elsewhere" =>
     return toJson (AutoSE.Providers.Session.startupElsewhere (← getStr j "provider")
       (← getStr j "autose") (← getStr j "legacy"))

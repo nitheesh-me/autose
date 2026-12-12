@@ -78,8 +78,8 @@
     ],
     "functions_in_modelled_modules": 644,
     "functions_mirrored": 265,
-    "mirrors_diff_tested": 320,
-    "mirrors_total": 511,
+    "mirrors_diff_tested": 321,
+    "mirrors_total": 512,
     "lean_theorems": 596,
     "sorry_free": true
   },
@@ -13674,7 +13674,7 @@
       "python": "logic.config.key_from_elsewhere",
       "status": "mirrored+diff-tested",
       "lean": [
-        "AutoSE.Providers.Session.keyFromElsewhere"
+        "AutoSE.Providers.Session.keyFromElsewhereAt"
       ]
     },
     {
@@ -16318,6 +16318,13 @@
       "lean": [
         "AutoSE.Approval.Config.merge",
         "AutoSE.Providers.Config.overlayWorkspace"
+      ],
+      "status": "mirrored+diff-tested"
+    },
+    {
+      "python": "logic.config._same_address",
+      "lean": [
+        "AutoSE.Providers.Session.keyFromElsewhereAt"
       ],
       "status": "mirrored+diff-tested"
     },

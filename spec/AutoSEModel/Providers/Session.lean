@@ -417,12 +417,24 @@ def PK.initBefore (key : String) (stamp : Option Nat) (resolved : String) : PK :
 def startupElsewhere (provider autose legacy : String) : String :=
   if autose ≠ "" ∨ legacy ≠ "" then provider else ""
 
-/-- `config.key_from_elsewhere`: `AUTOSE_API_KEY` (stripped), else the legacy key, for the
-provider recorded at load (`elsewhereFor`, `AutoSEConfig.key_elsewhere_for`), and `""` for any
-other. -/
-@[py_mirror "logic.config.key_from_elsewhere"]
+/-- `config.key_from_elsewhere` with no address: `AUTOSE_API_KEY` (stripped), else the legacy
+key, for the provider recorded at load (`elsewhereFor`, `AutoSEConfig.key_elsewhere_for`), and
+`""` for any other. -/
 def keyFromElsewhere (elsewhereFor provider autose legacy : String) : String :=
   if provider ≠ "" ∧ provider = elsewhereFor then (if autose ≠ "" then autose else legacy) else ""
+
+/-- `config.key_from_elsewhere(config, provider, base_url)`. `atOk` is the address test: true
+when no `base_url` is given, no start-up address is known (`key_elsewhere_at` empty), or
+`_same_address(base_url, key_elsewhere_at)` (an oracle here: string normalisation). Since
+GHSA-m4wq-v2vg-x428 a server other than the one the key was for gets nothing. -/
+@[py_mirror "logic.config.key_from_elsewhere" "logic.config._same_address"]
+def keyFromElsewhereAt (elsewhereFor provider autose legacy : String) (atOk : Bool) : String :=
+  if atOk then keyFromElsewhere elsewhereFor provider autose legacy else ""
+
+/-- The fallback is never handed to an address other than the one it was given for. -/
+theorem elsewhere_only_at_its_address (e p a l : String) :
+    keyFromElsewhereAt e p a l false = "" ∧
+    keyFromElsewhereAt e p a l true = keyFromElsewhere e p a l := ⟨rfl, rfl⟩
 
 /-- `ProviderKey.check`, given the file's stamp now and what resolves now. -/
 @[py_mirror "logic.credentials.ProviderKey.check"]

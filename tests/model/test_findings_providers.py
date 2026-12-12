@@ -544,3 +544,37 @@ def test_load_config_applies_the_variable_only_to_its_target(monkeypatch, tmp_pa
     config = load_config(path, workspace_root=tmp_path / "ws", environment_key_for=target)
     assert config.inference.api_key == expected
     assert config.key_from_environment == (expected == "sk-test-env-000")
+
+
+def test_removing_the_typed_key_does_not_fall_back_to_the_variable(monkeypatch, tmp_path):
+    """The variable was for OpenAI-compatible server A at start-up; Connect named server B with
+    a typed key. Removing that key in Settings leaves B with no key, not the variable's: the key
+    from elsewhere is for A's address only (DR-058's fallback, GHSA-m4wq-v2vg-x428)."""
+    pytest.importorskip("gui", reason="the GUI adapter is a Pro-edition build")
+    from gui.bridge import SessionBridge
+
+    _clean_env(monkeypatch, tmp_path)
+    monkeypatch.setenv("AUTOSE_API_KEY", "sk-test-env-000")
+    path = tmp_path / "xdg" / "autose" / "config.yaml"
+    path.write_text("inference:\n  provider: openai-compatible\n"
+                    "  base_url: http://127.0.0.1:9/v1\n  model: m\n")
+    start = load_config(path, workspace_root=tmp_path / "ws")
+    assert start.inference.api_key == "sk-test-env-000"
+    httpd, url, seen = _key_logging_server()
+    try:
+        credentials = CredentialStore(tmp_path / "xdg" / "autose" / "credentials.yaml")
+        bridge = SessionBridge(start, default_tier="spark", config_path=path,
+                               credentials=credentials)
+        bridge.connect(url, api_key="sk-test-typed-111")
+        bridge.delete_key("openai-compatible")
+        default = bridge._config.inference.api_key
+        sessions = [live.session.inference.api_key for live in bridge._open.values()]
+    finally:
+        httpd.shutdown()
+        httpd.server_close()
+    assert default != "sk-test-env-000"
+    assert "sk-test-env-000" not in sessions
+    assert "sk-test-env-000" not in seen
+    # The variable is still the fallback for the server it was given for.
+    assert key_from_elsewhere(bridge._config, "openai-compatible",
+                              "http://127.0.0.1:9/v1/") == "sk-test-env-000"

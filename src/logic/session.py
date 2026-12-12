@@ -625,7 +625,9 @@ class Session:
             session_id=resume.id if resume is not None else "",
             credentials=credentials,
             configured_window=_configured_window(setup),
-            key_elsewhere=key_from_elsewhere(setup.config, setup.inference.provider),
+            key_elsewhere=key_from_elsewhere(
+                setup.config, setup.inference.provider, setup.inference.base_url
+            ),
         )
         if resume is not None:
             session.restore(resume)
