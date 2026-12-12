@@ -60,9 +60,10 @@ def splitScheme : List Char → Option (List Char × List Char)
 def lowerAscii (c : Char) : Char := if 'A' ≤ c && c ≤ 'Z' then Char.ofNat (c.toNat + 32) else c
 
 /-- `same_address`: neither empty; scheme and host compared without case, the path as written
-with trailing `/` dropped. Abstraction: URLs here have no query or fragment (`urlsplit`'s
-`query` is compared in Python, the fragment ignored), and an address without `://` is compared
-whole, trailing `/` dropped. -/
+with trailing `/` dropped. Abstraction: addresses have the form `scheme://host/path` with no
+query or fragment (`urlsplit`'s `query` is compared in Python, the fragment ignored); an address
+without `://`, or one `urlsplit` cannot read, is not modelled (the `none` branch is a placeholder,
+and the differential test samples only `scheme://` addresses). -/
 @[py_mirror "logic.inference.settings.same_address"]
 def sameAddress (a b : String) : Bool :=
   let norm (s : String) : List Char × List Char × List Char :=

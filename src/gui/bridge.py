@@ -85,6 +85,7 @@ from logic.errors import AutoSEError, ConfigurationError, WorkspaceEscapeError
 from logic.inference.catalog import ModelInfo
 from logic.inference.context_advice import advise_context, window_choices
 from logic.inference.registry import get_provider
+from logic.inference.settings import same_address
 from logic.persistence import (
     SESSIONS_DIRECTORY,
     FileSessionStore,
@@ -575,6 +576,10 @@ class SessionBridge:
         #: The default's key, followed as the credentials file changes, so a
         #: new session never starts on a key that was replaced (DR-058).
         self._default_key: ProviderKey | None = None
+        #: The address the default's key follower was built for: a move to
+        #: another address rebuilds it, so a fallback key from elsewhere is
+        #: never carried to a server it was not given for (GHSA-m4wq-v2vg-x428).
+        self._default_key_at = ""
         self._resolve(resume=resume)
         self._pick_up_keys()
 
@@ -785,7 +790,7 @@ class SessionBridge:
             except ConfigurationError as exc:
                 raise BridgeError(str(exc)) from exc
         key = typed
-        if not key and current.provider == "openai-compatible" and _same_address(
+        if not key and current.provider == "openai-compatible" and same_address(
             current.base_url, url
         ):
             try:
@@ -1983,12 +1988,14 @@ class SessionBridge:
             else self._config.inference
         )
         follower = self._default_key
-        if follower is None or (follower.provider, follower.key) != (
+        if follower is None or (follower.provider, follower.key, self._default_key_at) != (
             default.provider.lower(),
             default.api_key,
+            default.base_url,
         ):
             # The default changed some other way (set as the default, the
-            # configuration reloaded): follow it from here.
+            # configuration reloaded, another address): follow it from here.
+            self._default_key_at = default.base_url
             self._default_key = ProviderKey(
                 self._credentials,
                 default.provider,
@@ -2797,11 +2804,6 @@ def _remote_host(base_url: str) -> str:
     if not host or host == "localhost" or host.startswith("127.") or host == "::1":
         return ""
     return host
-
-
-def _same_address(left: str, right: str) -> bool:
-    """Whether two endpoint addresses name the same server."""
-    return bool(left) and left.rstrip("/").lower() == right.rstrip("/").lower()
 
 
 def _apply_overrides(fresh: AutoSEConfig, previous: AutoSEConfig) -> AutoSEConfig:

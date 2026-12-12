@@ -661,3 +661,36 @@ def test_a_legacy_file_key_is_not_carried_to_a_new_default(monkeypatch, tmp_path
     assert "api_key: sk-test-legacy-333" in path.read_text()  # DR-036.c13: left as it was
     assert default != "sk-test-legacy-333"
     assert "sk-test-legacy-333" not in seen
+
+
+def test_connect_with_no_key_does_not_reuse_the_variable_at_another_path(monkeypatch, tmp_path):
+    """Connect with no typed key reuses the current key only at the very same address; a path
+    that differs in case (`/V1` for `/v1`) is another address, so the variable is not sent there
+    or saved for it."""
+    pytest.importorskip("gui", reason="the GUI adapter is a Pro-edition build")
+    httpd, url, seen = _key_logging_server()
+    try:
+        from gui.bridge import SessionBridge
+
+        _clean_env(monkeypatch, tmp_path)
+        monkeypatch.setenv("AUTOSE_API_KEY", "sk-test-env-000")
+        path = tmp_path / "xdg" / "autose" / "config.yaml"
+        path.write_text(f"inference:\n  provider: openai-compatible\n  base_url: {url}\n"
+                        "  model: lab-model\n")
+        start = load_config(path, workspace_root=tmp_path / "ws")
+        credentials = CredentialStore(tmp_path / "xdg" / "autose" / "credentials.yaml")
+        bridge = SessionBridge(start, default_tier="spark", config_path=path,
+                               credentials=credentials)
+        seen.clear()
+        bridge.connect(url[:-3] + "/V1")
+    finally:
+        httpd.shutdown()
+        httpd.server_close()
+    assert "sk-test-env-000" not in seen
+    assert credentials.stored("openai-compatible") != "sk-test-env-000"
+
+
+def test_same_address_of_an_unreadable_url_is_false():
+    from logic.inference.settings import same_address
+
+    assert not same_address("http://[::1/v1", "http://[::1/v1")
