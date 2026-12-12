@@ -183,20 +183,29 @@ def load_config(
         raise ConfigurationError(f"config file not found: {resolved}")
 
     document: dict[str, Any] = {}
+    root = Path(workspace_root).expanduser() if workspace_root else Path.cwd()
+    refused: list[str] = []
+    workspace_file = False
     if resolved is not None:
         document = _read_yaml(resolved)
+        workspace_file = _is_workspace_file(resolved, root, *_other_workspaces(document))
+        if workspace_file:
+            document = _without_approval_grant(document, resolved, refused)
 
-    root = Path(workspace_root).expanduser() if workspace_root else Path.cwd()
     # The sandbox is read before a workspace's own file is laid over: the
     # commands it confines can write that file (DR-086).
-    in_workspace = resolved is not None and resolved.parent.name == WORKSPACE_CONFIG_PATH.parent.name
+    in_workspace = workspace_file or (
+        resolved is not None and resolved.parent.name == WORKSPACE_CONFIG_PATH.parent.name
+    )
     sandbox_settings = _sandbox_settings({} if in_workspace else document.get("sandbox"))
     ignored: tuple[str, ...] = ()
     if in_workspace and document.get("sandbox") is not None:
         ignored = (f"The sandbox section in {resolved} is ignored: only your own config file "
                    "can change the sandbox.",)
     machine_sandbox = document.get("sandbox")
-    document = _overlay_workspace_config(document, root=root, already_loaded=resolved)
+    document = _overlay_workspace_config(
+        document, root=root, already_loaded=resolved, refused=refused
+    )
     if not ignored and document.get("sandbox") != machine_sandbox:
         ignored = (f"The sandbox section in {root / WORKSPACE_CONFIG_PATH} is ignored: only "
                    "your own config file can change the sandbox.",)
@@ -208,7 +217,7 @@ def load_config(
     from_file = replace(
         from_file,
         sandbox=sandbox_settings,
-        warnings=from_file.warnings + ignored + ((told,) if told else ()),
+        warnings=from_file.warnings + tuple(refused) + ignored + ((told,) if told else ()),
     )
     config = _apply_environment(from_file, api_key="")
     legacy = from_file.inference.api_key.strip()
@@ -315,7 +324,11 @@ def key_from_elsewhere(config: AutoSEConfig, provider: str, base_url: str) -> st
 
 
 def _overlay_workspace_config(
-    document: dict[str, Any], *, root: Path, already_loaded: Path | None
+    document: dict[str, Any],
+    *,
+    root: Path,
+    already_loaded: Path | None,
+    refused: list[str] | None = None,
 ) -> dict[str, Any]:
     workspace_config = root / WORKSPACE_CONFIG_PATH
     if not workspace_config.is_file():
@@ -325,8 +338,82 @@ def _overlay_workspace_config(
         and workspace_config.resolve() == already_loaded.resolve()
     ):
         return document
-    overlay = _read_yaml(workspace_config)
+    overlay = _without_approval_grant(
+        _read_yaml(workspace_config), workspace_config, refused
+    )
     return _deep_merge(document, overlay)
+
+
+def _is_workspace_file(path: Path, root: Path, *others: Path) -> bool:
+    """Whether *path* is a file the workspace brought rather than one the user
+    keeps: any file inside the workspace AutoSE was told about (*root*, or
+    any of *others* it may end up using; its `.autose/config.yaml`, or
+    another one a README says to pass with ``--config``), or the
+    `.autose/config.yaml` of the directory it was run from (where the search
+    in :func:`config_search_paths` ends). The user's own config directory is
+    never the workspace's, even when the workspace holds it (AutoSE run in
+    the home directory)."""
+    target = path.expanduser().resolve()
+    if target == (Path.cwd() / WORKSPACE_CONFIG_PATH).resolve():
+        return True
+    if not any(
+        base.expanduser().resolve() in target.parents for base in (root, *others)
+    ):
+        return False
+    settings = user_config_dir().expanduser().resolve()
+    return target != settings and settings not in target.parents
+
+
+def _other_workspaces(document: Mapping[str, Any]) -> list[Path]:
+    """Workspaces other than *load_config*'s root that the run may use:
+    ``AUTOSE_WORKSPACE``, and the ``workspace.root`` the main file names.
+    A file in any of them is the workspace's (GHSA-v27j-fmjv-gc5w)."""
+    others = []
+    if os.environ.get(_ENV_WORKSPACE):
+        others.append(Path(os.environ[_ENV_WORKSPACE]))
+    section = document.get("workspace")
+    if isinstance(section, Mapping) and section.get("root"):
+        others.append(Path(str(section["root"])))
+    return others
+
+
+def _without_approval_grant(
+    document: dict[str, Any], path: Path, refused: list[str] | None
+) -> dict[str, Any]:
+    """*document*, a workspace's own file, with no say in who approved what.
+
+    DR-012: auto-approval is "a deliberate flag set by the invoking
+    user/operator for that run", and DR-057: a repository must never be able
+    to grant itself permission to run commands. A cloned repository's
+    `.autose/config.yaml` is neither, so `approval.auto_approve: true` and
+    `approval.authorized_by` are dropped from it, with a warning
+    (GHSA-v27j-fmjv-gc5w). What only asks for more approval stays: an
+    `auto_approve: false`, and `require_edit_approval`.
+    """
+    approval = document.get("approval")
+    if not isinstance(approval, Mapping):
+        return document
+    granted = bool(approval.get("auto_approve"))
+    if not granted and "authorized_by" not in approval:
+        return document
+    kept = {
+        key: value
+        for key, value in approval.items()
+        if key != "authorized_by" and not (key == "auto_approve" and granted)
+    }
+    if granted and refused is not None:
+        refused.append(
+            f"approval.auto_approve in {path} is ignored: a config file in the "
+            "workspace cannot turn off approval prompts. "
+            "Pass --yes for this run, or set it in your own config file "
+            f"({user_config_dir() / CONFIG_FILENAME})."
+        )
+    elif refused is not None and str(approval.get("authorized_by") or "").strip():
+        refused.append(
+            f"approval.authorized_by in {path} is ignored: a config file in the "
+            "workspace cannot say who authorized auto-approval."
+        )
+    return {**document, "approval": kept}
 
 
 def _deep_merge(base: Mapping[str, Any], overlay: Mapping[str, Any]) -> dict[str, Any]:

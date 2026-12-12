@@ -130,11 +130,15 @@ def test_the_workspace_root_can_be_configured_or_overridden(tmp_path, monkeypatc
 
 def test_auto_approval_must_name_who_opted_in(tmp_path):
     """DR-012: an auto-approved call stays attributable."""
+    # The run directory is the workspace here, and a file in the workspace
+    # cannot grant at all (GHSA-v27j-fmjv-gc5w), so the workspace is elsewhere.
+    elsewhere = tmp_path / "workspace"
     with pytest.raises(ConfigurationError, match="authorized_by"):
-        load_config(_write(tmp_path, "approval:\n  auto_approve: true\n"))
+        load_config(_write(tmp_path, "approval:\n  auto_approve: true\n"), workspace_root=elsewhere)
 
     config = load_config(
-        _write(tmp_path, "approval:\n  auto_approve: true\n  authorized_by: ci\n")
+        _write(tmp_path, "approval:\n  auto_approve: true\n  authorized_by: ci\n"),
+        workspace_root=elsewhere,
     )
     assert config.auto_approve
     assert config.auto_approve_authorized_by == "ci"

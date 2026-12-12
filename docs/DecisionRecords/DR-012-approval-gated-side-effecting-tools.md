@@ -3,7 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-08-29
 - **Decision owners:** AutoSE maintainers
-- **Scope:** Tool execution across all clients (TUI, GUI, headless), all tiers
+- **Scope:** Tool execution across all clients (TUI, GUI, headless), all tiers. Amended for where auto-approval may come from (GHSA-v27j-fmjv-gc5w).
 
 ## Context
 
@@ -21,6 +21,8 @@ Before a call to any tool in that set is executed:
 4. The request and its resolution are both recorded as auditable events (e.g. `approval_requested` / `approval_resolved`), so a session's event log shows what was asked and what was decided, independent of whether the session transcript itself is kept.
 
 An **explicit, opt-in** auto-approve mode may exist for unattended use (e.g. headless/CI invocation), but it must be a deliberate flag set by the invoking user/operator for that run — never a default, and never inferred from context. Approval-required status is a property of the tool's identity, enforced in the shared layer every client goes through, the same enforcement posture DR-008 uses for tool ownership — not a convention documented only in a prompt.
+
+**Amended (2026-12-12, GHSA-v27j-fmjv-gc5w):** a workspace's own `.autose/config.yaml` arrives with a clone or a pull, so it is not the invoking user or operator, yet `load_config` layered its `approval:` section over the user's file and an `auto_approve: true` there turned every prompt off. Now a config file in the workspace (its own `.autose/config.yaml`, or any other file in it named with `--config` or `AUTOSE_CONFIG`) cannot turn on auto-approval or say who authorized it: its `approval.auto_approve: true` and `approval.authorized_by` are ignored, with a warning, whether it is layered over another file, is the only file found, or is named explicitly. The user's own config directory is never the workspace's, even when the workspace holds it. Auto-approval comes only from `--yes` or a file outside the workspace that the user keeps. A workspace file may still ask for more approval (`auto_approve: false`, `require_edit_approval: true`).
 
 ## Consequences
 
