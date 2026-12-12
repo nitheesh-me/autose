@@ -304,3 +304,29 @@ def test_stage_stop(model, person, expired, reason):
     py = "" if not stop.requested else (stop.cause or "person")
     assert py == lean
     assert stop.reason == (reason if person else TIME_BUDGET_REASON if expired else "")
+
+
+@mirrors("logic.tiers.is_tier")
+@mirrors("logic.tiers.normalise_tier")
+@mirrors("logic.tiers.describe_tier")
+@SETTINGS
+@given(value=st.one_of(TIER_STRINGS, st.text(st.sampled_from(list("sparkcfoge \tSPARK")),
+                                              max_size=8)))
+def test_tier_strings(model, value):
+    from logic.tiers import describe_tier, is_tier, normalise_tier
+
+    assert model("tier_str", value=value) == {
+        "is_tier": is_tier(value), "normalised": normalise_tier(value),
+        "described": describe_tier(value)}
+
+
+@mirrors("logic.tiers.TierSpec.rank")
+@mirrors("logic.tiers.TierSpec.is_multi_stage")
+@mirrors("logic.tiers.TIER_RANK")
+def test_tier_specs(model):
+    from logic.tiers import TIER_RANK, TIER_SPECS
+
+    assert dict(TIER_RANK) == {s["name"]: s["rank"] for s in model("tier_specs")}
+    assert model("tier_specs") == [{"name": name, "rank": spec.rank,
+                                    "multi": spec.is_multi_stage}
+                                   for name, spec in TIER_SPECS.items()]

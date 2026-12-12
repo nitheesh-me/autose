@@ -36,6 +36,44 @@ def tierNameSitesBefore : List String :=
 def tierSpecStages : List (String × List String) :=
   [("spark", []), ("craft", ["plan", "execute"]), ("forge", ["design", "plan", "execute"])]
 
+/-- `TIER_RANK`'s names. -/
+def tierNamesStr : List String := ["spark", "craft", "forge"]
+
+/-- `is_tier(value)`. -/
+@[py_mirror "logic.tiers.is_tier"]
+def isTierStr (s : String) : Bool := tierNamesStr.contains s
+
+/-- `str.strip().lower()` on ASCII text. -/
+def stripLower (s : String) : String :=
+  let isSp (c : Char) := c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == '\x0b' || c == '\x0c'
+  String.ofList ((((s.toList.dropWhile isSp).reverse.dropWhile isSp).reverse).map Char.toLower)
+
+/-- `normalise_tier(value, fallback=craft)` on text. -/
+@[py_mirror "logic.tiers.normalise_tier"]
+def normaliseTierStr (s : String) (fallback : String := "craft") : String :=
+  let c := stripLower s
+  if tierNamesStr.contains c then c else fallback
+
+/-- `TierSpec.rank`: the tier's place in `TIER_RANK`.
+py_state logic.tiers.TierSpec: stages=-(the table tierSpecStages, every tier's stages, checked by test_tier_specs and the pipeline facts), summary=-(the table tierSummaries, checked through describe_tier), classifier_hint=-(prompt text for the classifier, DR-003; no decision mirrored here reads it), classifier_examples=-(prompt text for the classifier; no decision mirrored here reads it), text_hints=-(prompt text for the classifier; no decision mirrored here reads it) -/
+@[py_mirror "logic.tiers.TierSpec.rank"]
+def tierSpecRank (name : String) : Nat := tierNamesStr.idxOf name
+
+/-- `TierSpec.is_multi_stage`: more than one stage. -/
+@[py_mirror "logic.tiers.TierSpec.is_multi_stage"]
+def tierSpecMultiStage (name : String) : Bool :=
+  ((tierSpecStages.lookup name).getD []).length > 1
+
+/-- `TIER_SPECS[t].summary`. -/
+def tierSummaries : List (String × String) :=
+  [("spark", "A single direct pass — answer a question, or make one small edit."),
+   ("craft", "Plan then Execute — the everyday pipeline."),
+   ("forge", "Design then Plan then Execute.")]
+
+/-- `describe_tier(tier)`: the summary of the tier the text normalises to. -/
+@[py_mirror "logic.tiers.describe_tier"]
+def describeTier (s : String) : String := ((tierSummaries.lookup (normaliseTierStr s))).getD ""
+
 /-- `CRAFT_STAGES`, `FORGE_STAGES`: what the workflows actually run. -/
 def craftStages : List String := ["plan", "execute"]
 def forgeStages : List String := ["design", "plan", "execute"]

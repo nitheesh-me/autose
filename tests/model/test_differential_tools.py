@@ -883,3 +883,34 @@ def test_tool_schema_clone_and_call(model, name):
     probe = tool.clone(fn=lambda **kw: calls.append(kw) or "ran")
     assert probe(x=1) == "ran" and calls == [{"x": 1}]
     assert model("tool_call", tool=base) == "fn"
+
+
+#: Prose a model might write: a call with arguments, commas inside values, a part with no key,
+#: a call to a tool the stage lacks, braces that never close.
+TEXT_CALLS = st.one_of(
+    st.text(st.sampled_from(list("call:{}, ab_x1 \t:/-")), max_size=30),
+    st.builds(lambda pre, name, body, post: f"{pre}call:{name}{{{body}}}{post}",
+              st.sampled_from(["", "I will ", "call:{", "x"]),
+              st.sampled_from(["read_file", "run_command", "nope", ""]),
+              st.text(st.sampled_from(list("ab:, -/x_ \t")), max_size=20),
+              st.sampled_from(["", ".", " then call:read_file{path:z}"])),
+)
+
+
+@mirrors("logic.common.toolcalls.parse_text_tool_call")
+@settings(max_examples=400, deadline=None)
+@given(content=TEXT_CALLS)
+@example(content="call:read_file{abc}")  # a part with no key: no arguments, no call
+@example(content="call:run_command{command:ls -a, b, cwd:.}")  # a comma inside a value
+@example(content="call:read_file{path:a}")
+def test_parse_text_tool_call(model, content):
+    from logic.common.toolcalls import parse_text_tool_call
+
+    known = ["read_file", "run_command"]
+    got = parse_text_tool_call(content, known)
+    lean = model("text_tool_call", content=content, known=known)
+    if got is None:
+        assert lean is None
+    else:
+        assert lean == {"name": got.name,
+                        "arguments": [[k, v] for k, v in got.arguments.items()]}

@@ -15,6 +15,7 @@
       "gui.cli",
       "gui.payloads",
       "gui.server",
+      "gui.service",
       "logic.automation",
       "logic.classifier",
       "logic.common.agent",
@@ -32,6 +33,7 @@
       "logic.common.sandbox",
       "logic.common.tool",
       "logic.common.tool_output",
+      "logic.common.toolcalls",
       "logic.common.tools.background",
       "logic.common.tools.editing",
       "logic.common.tools.filesystem",
@@ -84,10 +86,10 @@
       "tui.interrupt",
       "tui.keys"
     ],
-    "functions_in_modelled_modules": 711,
-    "functions_mirrored": 298,
-    "mirrors_diff_tested": 407,
-    "mirrors_total": 607,
+    "functions_in_modelled_modules": 716,
+    "functions_mirrored": 305,
+    "mirrors_diff_tested": 417,
+    "mirrors_total": 615,
     "lean_theorems": 736,
     "sorry_free": true,
     "headlines": {
@@ -13671,6 +13673,30 @@
       "lean": []
     },
     {
+      "python": "gui.service.install_service",
+      "status": "untouched",
+      "lean": []
+    },
+    {
+      "python": "gui.service.render_unit",
+      "status": "mirrored+diff-tested",
+      "lean": [
+        "AutoSE.Dashboard.Service.renderUnit"
+      ]
+    },
+    {
+      "python": "gui.service.stable_token",
+      "status": "untouched",
+      "lean": []
+    },
+    {
+      "python": "gui.service.unit_path",
+      "status": "mirrored+diff-tested",
+      "lean": [
+        "AutoSE.Dashboard.Service.unitPath"
+      ]
+    },
+    {
       "python": "logic.automation.AutomationStore.add_schedule",
       "status": "untouched",
       "lean": []
@@ -14999,6 +15025,13 @@
       "python": "logic.common.tool_output.ToolOutputStore.save",
       "status": "untouched",
       "lean": []
+    },
+    {
+      "python": "logic.common.toolcalls.parse_text_tool_call",
+      "status": "mirrored+diff-tested",
+      "lean": [
+        "AutoSE.Tools.TextCall.parse"
+      ]
     },
     {
       "python": "logic.common.tools.background.process_output",
@@ -16670,28 +16703,37 @@
     },
     {
       "python": "logic.tiers.TierSpec.is_multi_stage",
-      "status": "untouched",
-      "lean": []
+      "status": "mirrored+diff-tested",
+      "lean": [
+        "AutoSE.Pipeline.Facts.tierSpecMultiStage"
+      ]
     },
     {
       "python": "logic.tiers.TierSpec.rank",
-      "status": "untouched",
-      "lean": []
+      "status": "mirrored+diff-tested",
+      "lean": [
+        "AutoSE.Pipeline.Facts.tierSpecRank"
+      ]
     },
     {
       "python": "logic.tiers.describe_tier",
-      "status": "untouched",
-      "lean": []
+      "status": "mirrored+diff-tested",
+      "lean": [
+        "AutoSE.Pipeline.Facts.describeTier"
+      ]
     },
     {
       "python": "logic.tiers.is_tier",
-      "status": "untouched",
-      "lean": []
+      "status": "mirrored+diff-tested",
+      "lean": [
+        "AutoSE.Pipeline.Facts.isTierStr"
+      ]
     },
     {
       "python": "logic.tiers.normalise_tier",
-      "status": "mirrored",
+      "status": "mirrored+diff-tested",
       "lean": [
+        "AutoSE.Pipeline.Facts.normaliseTierStr",
         "AutoSE.normaliseTier"
       ]
     },
@@ -17562,6 +17604,13 @@
         "AutoSE.Session.Steps.apiSteps"
       ],
       "status": "mirrored"
+    },
+    {
+      "python": "gui.service._quote",
+      "lean": [
+        "AutoSE.Dashboard.Service.quote"
+      ],
+      "status": "mirrored+diff-tested"
     },
     {
       "python": "logic.automation.AutomationStore._load",
@@ -19089,7 +19138,7 @@
       "lean": [
         "AutoSE.Tier.rank"
       ],
-      "status": "mirrored"
+      "status": "mirrored+diff-tested"
     },
     {
       "python": "logic.tuning.ClassifierTuning",

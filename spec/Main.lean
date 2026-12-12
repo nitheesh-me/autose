@@ -328,6 +328,30 @@ def eval (j : Json) : Except String Json := do
   | "tools_git_translate" => Tools.Diff.eval "tools_git_translate" j
   | "tools_matches_name" => Tools.Diff.eval "tools_matches_name" j
   | "tools_facts" => Tools.Diff.eval "tools_facts" j
+  | "text_tool_call" =>
+    let known := (← j.getObjValAs? (Array String) "known").toList
+    return match Tools.TextCall.parse (fun n => known.contains (String.ofList n))
+        (← j.getObjValAs? String "content").toList with
+      | none => Json.null
+      | some (name, args) => Json.mkObj [("name", toJson (String.ofList name)),
+          ("arguments", toJson (args.map fun kv => [String.ofList kv.1, String.ofList kv.2]))]
+  | "service_quote" => return toJson (Dashboard.Service.quote (← j.getObjValAs? String "arg"))
+  | "service_unit" =>
+    return toJson (Dashboard.Service.renderUnit (← j.getObjValAs? String "python")
+      (← j.getObjValAs? String "workspace") (← j.getObjValAs? Nat "port")
+      (← j.getObjValAs? String "host") (← j.getObjValAs? String "pythonpath"))
+  | "service_unit_path" =>
+    return toJson (Dashboard.Service.unitPath (j.getObjValAs? String "xdg").toOption
+      (← j.getObjValAs? String "home"))
+  | "tier_str" =>
+    let s ← j.getObjValAs? String "value"
+    return Json.mkObj [("is_tier", toJson (Pipeline.Facts.isTierStr s)),
+      ("normalised", toJson (Pipeline.Facts.normaliseTierStr s)),
+      ("described", toJson (Pipeline.Facts.describeTier s))]
+  | "tier_specs" =>
+    return toJson (Pipeline.Facts.tierNamesStr.map fun n =>
+      Json.mkObj [("name", toJson n), ("rank", toJson (Pipeline.Facts.tierSpecRank n)),
+        ("multi", toJson (Pipeline.Facts.tierSpecMultiStage n))])
   | "run_longest_backticks" =>
     return toJson (Pipeline.Inputs.longestBacktickRun (← j.getObjValAs? String "text").toList)
   | "run_one_line" =>
