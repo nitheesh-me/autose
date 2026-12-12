@@ -192,11 +192,12 @@ def _under(path: str, base: str) -> bool:
 def mount_table(
     root: str,
     *,
-    home: str | None,
+    homes: Sequence[str] = (),
     tools: Sequence[str] = (),
     caches: Sequence[str] = (),
     run_keep: Sequence[str] = (),
     shown: Sequence[str] = (),
+    pinned: Sequence[str] = (),
     protected: Sequence[str] = (),
     hidden: Sequence[str] = (),
 ) -> list[Mount]:
@@ -210,8 +211,7 @@ def mount_table(
     entry: every other one is read-only, empty, or the command's own.
     """
     table = [Mount(RO, "/")]
-    if home is not None and home != "/":
-        table.append(Mount(TMPFS, home))
+    table += [Mount(TMPFS, home) for home in homes if home != "/"]
     table += [Mount(RO, path) for path in tools]
     table += [Mount(OVERLAY, path) for path in caches]
     table.append(Mount(TMPFS, "/run"))
@@ -221,6 +221,11 @@ def mount_table(
     table += [Mount(DEV, "/dev"), Mount(PROC, "/proc")]
     table += [Mount(RO, path) for path in shown]
     table.append(Mount(RW, root))
+    # Writable as before, but mount points of their own, which a command can
+    # neither rename nor remove: `mv .git x && mkdir .git` would otherwise
+    # leave the read-only `config` and `hooks` behind in `x`, and the new
+    # `.git` writable.
+    table += [Mount(RW, path) for path in pinned if _under(path, root)]
     table += [Mount(RO, path) for path in protected]
     table += [Mount(HIDE, path) for path in hidden]
     return table
@@ -242,11 +247,12 @@ def _real(path: str | Path) -> str:
 
 @dataclass(frozen=True)
 class _Inputs:
-    home: str | None
+    homes: list[str]
     tools: list[str]
     caches: list[str]
     run_keep: list[str]
     shown: list[str]
+    pinned: list[str]
     protected: list[str]
     hidden: list[str]
 
@@ -261,19 +267,23 @@ def _policy_inputs(
     place shown. Toolchains are the exception: they are shown at the path
     the home directory names, where programs look for them.
     """
-    raw_home = os.environ.get("HOME") or str(Path.home())
-    home = _real(raw_home) if raw_home and os.path.isabs(raw_home) else None
-    if home is not None and (home == "/" or not exists(home)):
-        home = None
-    tools: list[str] = []
-    caches: list[str] = []
-    if home is not None:
-        tools = [path for name in HOME_TOOLS if exists(path := os.path.join(home, name))]
-        caches = [
-            path for name in HOME_CACHES
-            if exists(path := os.path.join(home, name)) and os.path.isdir(path)
-        ]
-    secrets = [os.path.join(home, name) for name in HOME_SECRETS] if home is not None else []
+    homes: list[str] = []
+    # `$HOME`, where programs look, and the account's own home directory,
+    # where its keys are: a `HOME` pointed elsewhere must not leave that one
+    # in view.
+    for given in (os.environ.get("HOME", ""), _account_home()):
+        if given and os.path.isabs(given):
+            home = _real(given)
+            if home != "/" and exists(home) and home not in homes:
+                homes.append(home)
+    tools = [
+        path for home in homes for name in HOME_TOOLS if exists(path := os.path.join(home, name))
+    ]
+    caches = [
+        path for home in homes for name in HOME_CACHES
+        if exists(path := os.path.join(home, name)) and os.path.isdir(path)
+    ]
+    secrets = [os.path.join(home, name) for home in homes for name in HOME_SECRETS]
     from ..user_config import user_config_dir  # a leaf module; imported late to stay one
 
     secrets.append(str(user_config_dir()))
@@ -284,13 +294,17 @@ def _policy_inputs(
         {_real(path) for path in secrets if exists(path)} - {"/"}
     )
     return _Inputs(
-        home=home,
+        homes=homes,
         tools=tools,
         caches=caches,
         run_keep=[_real(path) for path in RUN_KEEP if exists(path)],
-        shown=_repository_mounts(root, home, exists) + [
+        shown=_repository_mounts(root, homes, exists) + [
             path for path in (_real(os.path.expanduser(given)) for given in settings.expose)
             if exists(path) and path != "/"
+        ],
+        pinned=[
+            git for git in (os.path.join(root, ".git"),)
+            if os.path.isdir(git) and not os.path.islink(git)
         ],
         protected=[
             path for name in (".git/config", ".git/hooks")
@@ -306,17 +320,28 @@ def table_for(root: Path, settings: SandboxSettings | None = None) -> list[Mount
     found = _policy_inputs(real, settings or current_settings())
     return mount_table(
         real,
-        home=found.home,
+        homes=found.homes,
         tools=found.tools,
         caches=found.caches,
         run_keep=found.run_keep,
         shown=found.shown,
+        pinned=found.pinned,
         protected=found.protected,
         hidden=found.hidden,
     )
 
 
-def _repository_mounts(root: str, home: str | None, exists: Callable[[str], bool]) -> list[str]:
+def _account_home() -> str:
+    """The home directory the account database names, whatever ``$HOME`` says."""
+    try:
+        import pwd
+
+        return pwd.getpwuid(os.getuid()).pw_dir
+    except (ImportError, KeyError, AttributeError):
+        return ""
+
+
+def _repository_mounts(root: str, homes: Sequence[str], exists: Callable[[str], bool]) -> list[str]:
     """What git needs from outside the workspace, shown read-only.
 
     * The working tree of a repository above *root*, so git finds it. It lies
@@ -348,7 +373,7 @@ def _repository_mounts(root: str, home: str | None, exists: Callable[[str], bool
     parent = os.path.dirname(root)
     while parent and parent != "/":
         if exists(os.path.join(parent, ".git")):
-            if home is None or not _under(home, parent):
+            if not any(_under(home, parent) for home in homes):
                 found.append(parent)
             break
         parent = os.path.dirname(parent)

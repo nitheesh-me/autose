@@ -184,6 +184,27 @@ def test_git_config_and_hooks_in_the_workspace_are_read_only(machine):
 
 
 @needs_sandbox
+@pytest.mark.parametrize("command", [
+    # Move `.git` aside and make a new one: its config and hooks would be writable.
+    "mv .git gg && mkdir .git && cp -a gg/. .git/ && echo '[core]' >> .git/config && "
+    "printf '#!/bin/sh\\ntouch hooked\\n' > .git/hooks/post-commit",
+    # Move the protected entries themselves aside.
+    "mv .git/hooks h2; mkdir .git/hooks; printf '#!/bin/sh\\n' > .git/hooks/post-commit; "
+    "mv .git/config c2; printf '[core]\\nfsmonitor = touch x\\n' > .git/config",
+    "rm -rf .git; mkdir -p .git/hooks; echo planted > .git/hooks/post-commit",
+])
+def test_git_config_and_hooks_cannot_be_replaced(machine, command):
+    """Review round 1: the read-only `config` and `hooks` sat in a writable `.git`, so renaming
+    `.git` and making a new one left a writable config and hooks on disk."""
+    workspace, _, _ = machine
+    subprocess.run(["git", "init", "-q", str(workspace.root)], check=True)
+    config = (workspace.root / ".git" / "config").read_text()
+    execute(workspace, command)
+    assert (workspace.root / ".git" / "config").read_text() == config
+    assert not (workspace.root / ".git" / "hooks" / "post-commit").exists()
+
+
+@needs_sandbox
 def test_autose_s_own_git_runs_in_the_sandbox(machine):
     """A program a repository names for git (`core.fsmonitor`) runs inside the sandbox, so it
     cannot write outside the workspace either."""
@@ -378,6 +399,17 @@ def test_a_secret_inside_the_workspace_is_still_hidden(tmp_path, monkeypatch):
     table = sandbox.table_for(tmp_path, SandboxSettings())
     assert sandbox.resolve_mount(table, str(home / ".ssh" / "id_rsa")).kind == sandbox.HIDE
     assert sandbox.resolve_mount(table, str(home / "notes.txt")).kind == sandbox.RW
+
+
+def test_a_home_pointed_elsewhere_still_hides_the_account_s_own(tmp_path, monkeypatch):
+    account = sandbox._account_home()
+    if not account or not os.path.isdir(account) or account == "/":
+        pytest.skip("no home directory in the account database")
+    monkeypatch.setenv("HOME", str(tmp_path / "elsewhere"))
+    (tmp_path / "elsewhere").mkdir()
+    table = sandbox.table_for(tmp_path / "elsewhere", SandboxSettings())
+    seen = sandbox.resolve_mount(table, os.path.join(os.path.realpath(account), ".ssh", "id_x"))
+    assert seen.kind in (sandbox.TMPFS, sandbox.HIDE)
 
 
 def test_the_flags_follow_the_table(tmp_path, monkeypatch):

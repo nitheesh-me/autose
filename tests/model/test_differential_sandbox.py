@@ -44,33 +44,36 @@ def as_json(table: list[Mount]) -> list[dict]:
 @settings(max_examples=300, deadline=None)
 @given(
     root=COMPONENTS,
-    home=st.none() | COMPONENTS,
+    homes=PATHS,
     tools=PATHS,
     caches=PATHS,
     run_keep=PATHS,
     shown=PATHS,
+    pinned=PATHS,
     protected=PATHS,
     hidden=PATHS,
 )
-def test_mount_table(model, root, home, tools, caches, run_keep, shown, protected, hidden):
+def test_mount_table(model, root, homes, tools, caches, run_keep, shown, pinned, protected, hidden):
     python = mount_table(
         text(root),
-        home=None if home is None else text(home),
+        homes=[text(p) for p in homes],
         tools=[text(p) for p in tools],
         caches=[text(p) for p in caches],
         run_keep=[text(p) for p in run_keep],
         shown=[text(p) for p in shown],
+        pinned=[text(p) for p in pinned],
         protected=[text(p) for p in protected],
         hidden=[text(p) for p in hidden],
     )
     lean = model(
         "sandbox_mount_table",
         root=root,
-        home=home,
+        homes=homes,
         tools=tools,
         caches=caches,
         run_keep=run_keep,
         shown=shown,
+        pinned=pinned,
         protected=protected,
         hidden=hidden,
     )

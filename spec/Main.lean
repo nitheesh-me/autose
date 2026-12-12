@@ -228,12 +228,9 @@ def eval (j : Json) : Except String Json := do
     let paths (k : String) : Except String (List (List String)) := do
       let a ← j.getObjValAs? (Array (Array String)) k
       pure (a.toList.map Array.toList)
-    let home : Option (List String) ← match j.getObjVal? "home" with
-      | .ok Json.null | .error _ => pure none
-      | .ok v => do pure (some (← fromJson? (α := Array String) v).toList)
     let root := (← j.getObjValAs? (Array String) "root").toList
-    let t := Tools.Sandbox.mountTable root home (← paths "tools") (← paths "caches")
-      (← paths "run_keep") (← paths "shown") (← paths "protected") (← paths "hidden")
+    let t := Tools.Sandbox.mountTable root (← paths "homes") (← paths "tools") (← paths "caches")
+      (← paths "run_keep") (← paths "shown") (← paths "pinned") (← paths "protected") (← paths "hidden")
     return toJson (t.map sandboxMountJson)
   | "sandbox_resolve" =>
     let entries ← j.getObjValAs? (Array Json) "table"
