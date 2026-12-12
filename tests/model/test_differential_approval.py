@@ -254,7 +254,10 @@ def test_execute(model, name, args, gate, require_edit, parse_error, schema):
     assert bool(ran) == (["handler"] in events)
     assert lean["approved"] == result.approved
     assert lean["events"] == events
-    if lean["denial"] is not None and "{…}" not in lean["denial"]:
+    # The executor's own answers are compared word for word (a denial's summary aside); the
+    # model's "unknown" and "parse" stand for messages other tests pin.
+    if lean["denial"] is not None and "{…}" not in lean["denial"] \
+            and lean["denial"] not in ("unknown", "parse"):
         assert lean["denial"] == result.content
 
 

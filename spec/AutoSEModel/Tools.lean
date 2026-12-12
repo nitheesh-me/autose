@@ -103,10 +103,11 @@ theorem model_overrides_edit_cap_before :
     lookup (dispatchBefore [("max_edits_per_call", 20)] [("max_edits_per_call", -1)])
       "max_edits_per_call" = some (-1) := by decide +kernel
 
-/-- DR-030 (amended, GHSA-r238-5fvh-pr53): "A configured cap holds against the model: the executor
-refuses, before the approval gate, any argument a tool's schema does not offer". A call with any
-non-reserved argument outside the schema is refused; one without reaches the handler with the
-model's arguments over the configured ones, and every name outside the schema as configured. -/
+/-- DR-030 (amended, GHSA-r238-5fvh-pr53): "A configured cap holds against the model's arguments:
+the executor refuses, before the approval gate, any argument a tool's schema does not offer". A
+call with any non-reserved argument outside the schema is refused; one without reaches the handler
+with the model's arguments over the configured ones, and every name outside the schema as
+configured. (A name the schema offers, such as `fetch_url`'s `max_chars`, is the model's.) -/
 @[dr_claim "DR-030.c910"]
 theorem unoffered_arguments_refused (schema : List String) (bound model : Args) :
     ((∃ kv ∈ filterArgs model, kv.1 ∉ schema) → dispatch schema bound model = none) ∧
@@ -126,9 +127,11 @@ def editFileSchema : List String := ["path", "edits"]
 
 /-- DR-030: "The context budget (DR-010/DR-022), tool-output bounding (DR-011), session memory
 (DR-004) and `command_timeout_seconds` are unchanged, and each accepts `-1` for a repo that knows
-better." The timeout `run_command` runs with is the configured one, whatever the model sends:
-`timeout` is not in its schema, so a call that names it is refused, and any call that runs gets
-the configured value (`-1` included, when the repo set it). -/
+better." The timeout `run_command` is called with is the configured one, whatever arguments the
+model sends: `timeout` is not in its schema, so a call that names it is refused, and any call that
+runs gets the configured value (`-1` included, when the repo set it). What the command does with
+it is DR-085's and DR-062's: its own `timeout N` raises the limit up to 600 s
+(`Slips.own_timeout_honoured`), and a background command is not timed. -/
 @[dr_claim "DR-030.c7"]
 theorem configured_timeout_holds :
     (∀ (bound model args : Args), dispatch runCommandSchema bound model = some args →
@@ -143,8 +146,9 @@ theorem configured_timeout_holds :
     by decide +kernel, by decide +kernel, by decide +kernel⟩
 
 /-- DR-007: "a target file path plus an array of one to twenty `{old_str, new_str}` replacement
-pairs in a single call." The batch cap `edit_file` runs with is the configured one: a model's
-`max_edits_per_call` is refused, not applied. -/
+pairs in a single call." Proved here: the batch cap `edit_file` runs with is the configured one (20
+unless the repo sets it), since a model's `max_edits_per_call` is refused, not applied. That the
+handler rejects a batch over the cap is `_validate_batch_shape`'s, tested in `tests/`. -/
 @[dr_claim "DR-007.c1"]
 theorem configured_edit_cap_holds :
     (∀ (bound model args : Args), dispatch editFileSchema bound model = some args →

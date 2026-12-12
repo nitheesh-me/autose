@@ -122,7 +122,8 @@ structure Call where
 structure Result where
   executed : Bool
   approved : Bool
-  /-- The content when the executor itself answered (unknown tool, bad JSON, denial). -/
+  /-- The content when the executor itself answered (unknown tool, bad JSON, denial, an argument
+  the schema does not offer). -/
   denial : Option Str
   deriving DecidableEq, Repr
 

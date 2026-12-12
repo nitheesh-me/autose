@@ -432,7 +432,7 @@ def eval (j : Json) : Except String Json := do
     let (res, evs) := Approval.Gate.execute (← getStrs j "tools") policy gate call schema
     return Json.mkObj [("executed", toJson res.executed), ("approved", toJson res.approved),
       ("denial", match res.denial with
-        | some s => if res.approved then Json.null else toJson (String.ofList s)
+        | some s => toJson (String.ofList s)
         | none => Json.null),
       ("events", toJson (evs.map approvalEvent))]
   | "approval_tui_decide" =>

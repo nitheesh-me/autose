@@ -4248,7 +4248,7 @@
       "dr": "DR-030",
       "kind": "safety",
       "status": "proved",
-      "quote": "A configured cap holds against the model: the executor refuses, before the approval gate, any argument a tool's schema does not offer, so a call cannot set `timeout`, `max_edits_per_call`, `max_chars` or `wait` for itself.",
+      "quote": "A configured cap holds against the model's arguments: the executor refuses, before the approval gate, any argument a tool's schema does not offer, so a call cannot set `run_command`'s `timeout`, `edit_file`'s `max_edits_per_call`, `read_file`'s `max_chars` or `process_output`'s `wait` for itself.",
       "python": [
         "logic.common.execution.ToolExecutor.execute",
         "logic.common.execution._unexpected_arguments"
