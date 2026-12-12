@@ -250,6 +250,7 @@ def eval (j : Json) : Except String Json := do
   | "agentloop_promote_interrupted" => AgentLoop.Json.promoteInterruptedJ j
   | "agentloop_put" => AgentLoop.Json.put j
   | "agentloop_commands_body" => AgentLoop.Json.commandsBody j
+  | "agentloop_fenced" => AgentLoop.Json.fenced j
   | "agentloop_split_prompt" => AgentLoop.Json.splitPrompt j
   | "agentloop_with_stage_rules" => AgentLoop.Json.withStageRules j
   | "agentloop_classifier_read" => AgentLoop.Json.classifierRead j

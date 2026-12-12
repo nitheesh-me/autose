@@ -40,7 +40,7 @@ from logic.inference.types import CompletionResult, StreamChunk, ToolCall, Usage
 from logic.session import Session, Turn  # noqa: E402
 from logic.tuning import ClassifierTuning  # noqa: E402
 from logic.workflows.prompts import SHARED_PROMPT  # noqa: E402
-from logic.workflows.run_changes import commands_section  # noqa: E402
+from logic.workflows.run_changes import _fenced, commands_section  # noqa: E402
 from logic.workflows.staged import StagedWorkflow  # noqa: E402
 from logic.workflows.stages import STAGES, StageAgent  # noqa: E402
 
@@ -604,6 +604,13 @@ def test_commands_body(model, commands):
     section = commands_section(commands)
     body = model("agentloop_commands_body", commands=[list(c) for c in commands])
     assert section.endswith("\n\n" + body)
+
+
+@mirrors("logic.workflows.run_changes._fenced")
+@SETTINGS
+@given(body=st.text(alphabet="a`\n ", max_size=30), info=st.sampled_from(["", "diff"]))
+def test_fenced(model, body, info):
+    assert model("agentloop_fenced", body=body, info=info) == _fenced(body, info)
 
 
 # -- prompts and the classifier --------------------------------------------------------

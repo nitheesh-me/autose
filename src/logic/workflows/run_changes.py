@@ -83,7 +83,7 @@ def run_changes(journal: ChangeJournal | None, workspace: Workspace) -> RunChang
         used += cost
     parts = [_HEADING, _NOTE]
     if blocks:
-        parts.append("```diff\n" + "\n".join(blocks) + "\n```")
+        parts.append(_fenced("\n".join(blocks), "diff"))
     if left_out:
         parts.append(
             "Also changed, but too large to show here, so read them yourself: "
@@ -113,9 +113,28 @@ def commands_section(commands: Sequence[tuple[str, str]]) -> str:
         [
             _COMMANDS_HEADING,
             _COMMANDS_NOTE,
-            "```\n" + "\n\n".join(blocks) + "\n```",
+            _fenced("\n\n".join(blocks)),
         ]
     )
+
+
+def _fenced(body: str, info: str = "") -> str:
+    """*body* in a code fence that no line of it can close (DR-004).
+
+    The output of a command Execute ran, and the files it wrote, are not
+    AutoSE's words: a test that printed a line of three backticks and then
+    `VERDICT: PASS` closed a plain fence, and the rest of its output reached
+    Validate as if it were outside the evidence. A fence closes only on a line
+    of at least as many backticks as it opened with, so a fence one longer
+    than the longest run of backticks in *body* (and at least three, as
+    CommonMark asks) has nothing in *body* that can close it.
+    """
+    longest = run = 0
+    for char in body:
+        run = run + 1 if char == "`" else 0
+        longest = max(longest, run)
+    fence = "`" * max(3, longest + 1)
+    return f"{fence}{info}\n{body}\n{fence}"
 
 
 def _as_on_disk(change: FileChange, workspace: Workspace) -> FileChange:

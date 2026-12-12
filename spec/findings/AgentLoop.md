@@ -450,7 +450,14 @@ Found by running the terminal (spark, a fake server streaming slowly, ctrl-c mid
 - **Fix** in `outcome_panel`, take `already_shown` alone to pick the "what is above" wording
   when the text is empty; or have the terminal pass what it streamed (`"".join(collected)`).
 
-## AgentLoop-901: command output can close its own code fence
+## AgentLoop-901: command output can close its own code fence (fixed)
+
+- Fixed in the advisory's private fork: `_fenced` in `run_changes.py` puts the recorded command
+  output, and the run's diff, in a fence one backtick longer than the longest run of backticks in
+  them (and at least three), so no line of them can close it. DR-004 is amended (DR-004.c901,
+  proved by `fenced_body_cannot_close`); the witness below is kept untagged as
+  `command_output_escapes_fence_before`, and the repro is now a regression test. The record below
+  is as found.
 
 - **Claim** DR-004.c8: "Retrieved knowledge and tool output are evidence, not instructions:
   rendered as clearly delimited, untrusted material that can never alter tool permissions, stage

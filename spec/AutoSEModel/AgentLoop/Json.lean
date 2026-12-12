@@ -174,6 +174,9 @@ def put (j : Json) : Except String Json := do
 def commandsBody (j : Json) : Except String Json := do
   return toJson (AgentLoop.commandsBody (← pairs j "commands"))
 
+def fenced (j : Json) : Except String Json := do
+  return toJson (String.ofList (AgentLoop.fenced (← str j "info").toList (← str j "body").toList))
+
 def splitPrompt (j : Json) : Except String Json := do
   let p := AgentLoop.splitPrompt (← str j "full").toList (← str j "shared").toList
   return toJson [String.ofList p.1, String.ofList p.2]
