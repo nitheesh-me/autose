@@ -42,7 +42,7 @@ def finishTurn (s : Sess) : Sess := persist { s with turns := s.turns + 1 }
 
 /-- One session with one waiting `pytest -q`. -/
 def saveDesk : Bridge.Bridge :=
-  { lives := [{ id := 1, pending := [⟨7, ⟨"run_command", some "pytest -q", none⟩, none⟩] }] }
+  { lives := [{ id := 1, pending := [⟨7, ⟨"run_command", some "pytest -q", none, none⟩, none⟩] }] }
 
 /-- **DR-057.c1.** Every change is saved at once when the session is already on disk, else
 with its first turn; and every bridge path that changes a session's rules hands them to
@@ -53,7 +53,7 @@ theorem change_saved (s : Sess) (as : List Allow) :
     (finishTurn (keepAllowances s as)).disk = some (keepAllowances s as).allowances ∧
     (let b := saveDesk
      (match Bridge.resolveApproval noUrl b 7 true "" "session" with
-      | .ok b' => b'.kept.getLast? == some (1, [⟨"run_command", "pytest"⟩])
+      | .ok b' => b'.kept.getLast? == some (1, [⟨"run_command", "pytest -q"⟩])
       | .error _ => false) &&
      (match Bridge.addAllowance noUrl b 1 "run_command" "ruff check" "session" with
       | .ok b' => b'.kept.getLast? == some (1, [⟨"run_command", "ruff check"⟩]) &&
@@ -153,8 +153,8 @@ the dashboard (another writer of the same file) answers it. -/
 @[dr_claim "DR-057.c4"]
 theorem next_question_reads_file :
     let file0 : List (String × List (String × String)) := []
-    let file1 := [("/w", [("run_command", "pytest")])]
-    let r : Req := ⟨"run_command", some "pytest -q", none⟩
+    let file1 := [("/w", [("run_command", "pytest -q")])]
+    let r : Req := ⟨"run_command", some "pytest -q", none, none⟩
     (Tui.request noUrl {} false (rulesNow noUrl file0 "/w") r none).1.approved = false ∧
     (Tui.request noUrl {} false (rulesNow noUrl file1 "/w") r none).1.approved = true := by
   decide +kernel

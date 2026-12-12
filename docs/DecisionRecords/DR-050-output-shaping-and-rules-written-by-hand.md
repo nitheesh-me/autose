@@ -3,7 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-10-18
 - **Decision owners:** AutoSE maintainers
-- **Scope:** `src/logic/common/allowances.py` (`_without_output_shaping`, `allowance_for_rule`); `Bridge.add_allowance` in `src/gui/bridge.py`; `POST /api/allowances` (`action: "add"`); the allowed-commands panel in `src/gui/static/app.js`. Refines DR-048.
+- **Scope:** `src/logic/common/allowances.py` (`_without_output_shaping`, `allowance_for_rule`); `Bridge.add_allowance` in `src/gui/bridge.py`; `POST /api/allowances` (`action: "add"`); the allowed-commands panel in `src/gui/static/app.js`. Refines DR-048. Amended by DR-048 (2026-12-12): `_without_output_shaping` is removed, and `allowance_for_rule` takes the exact command.
 
 ## Context
 
@@ -32,6 +32,13 @@ could be seen and taken back, but not added to before the first card.
   hand-written rule never covers more than answering a card could
   (`pip install -r x` is refused with "write pip install"; `rm` is refused).
   Adding a rule answers any waiting call it covers.
+
+**Amended (2026-12-12, GHSA-6r79-m84v-487c and GHSA-h364-hrpq-qcrq):** Output shaping is no longer set aside, and the match no
+longer uses a derivation: under DR-048's amendment a standing yes covers the exact command it was
+given for, so `pip install -r requirements.txt 2>&1 | tail -5` is covered only by an allowance
+for that same text. A command rule written by hand is that exact command (`pytest -q`), not a
+command's leading words; `rm` and `pip install -r x` are no longer refused as rules for that
+reason. Adding a rule still answers any waiting call it covers.
 
 ## Consequences
 

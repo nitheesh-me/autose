@@ -2429,8 +2429,8 @@ function approvalNodes() {
       (request.allow ? "" : `<p class="approval-once">Only once: ${escapeHtml(request.allow_note)}.</p>`) +
       `<div class="approval-actions">` +
       `<button type="button" class="primary-button" data-decide="once" data-id="${escapeHtml(request.id)}">Run it</button>` +
-      // DR-048: the standing yes covers calls like this one (the same command
-      // words, the same host), never the whole shell; some calls get none.
+      // DR-048: the standing yes covers this exact command (or this host),
+      // never the whole shell; a command that expands something gets none.
       (request.allow
         ? `<button type="button" class="ghost-button" data-decide="session" data-id="${escapeHtml(request.id)}" title="Run this call, and later ${escapeHtml(request.allow.label)} in this session, without asking">${allowButtonMarkup(request.allow)}</button>`
         : "") +
@@ -2456,11 +2456,8 @@ function approvalNodes() {
  * are what the next command has to start with. */
 function allowButtonMarkup(allow) {
   if (allow.tool === "run_command") {
-    // DR-052: a chain names each of its parts.
-    const parts = (allow.patterns && allow.patterns.length ? allow.patterns : [allow.pattern])
-      .map((pattern) => `<code>${escapeHtml(pattern)} …</code>`);
-    const listed = parts.length > 1 ? `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}` : parts[0];
-    return `Always allow ${listed} here`;
+    // DR-048: exactly this command, and nothing else.
+    return `Always allow exactly <code>${escapeHtml(allow.pattern)}</code> here`;
   }
   return `Always allow ${escapeHtml(allow.label)} here`;
 }
@@ -2592,7 +2589,7 @@ function allowedGroup(title, items, scope, empty) {
     .map(
       (item) =>
         `<div class="allowed-row"><span class="allowed-kind">${escapeHtml(item.tool === "run_command" ? "command" : item.tool === "fetch_url" ? "host" : "tool")}</span>` +
-        `<span class="allowed-what">${item.tool === "run_command" ? `<code>${escapeHtml(item.pattern)} …</code>` : escapeHtml(item.label)}</span>` +
+        `<span class="allowed-what">${item.tool === "run_command" ? `exactly <code>${escapeHtml(item.pattern)}</code>` : escapeHtml(item.label)}</span>` +
         `<span class="allowed-actions">` +
         (scope === "session"
           ? `<button type="button" class="ghost-button small" data-keep-allowed="${escapeHtml(item.id)}" data-tool="${escapeHtml(item.tool)}" data-pattern="${escapeHtml(item.pattern)}" title="Let ${escapeHtml(item.label)} run without asking in every session here">Keep for this workspace</button>`
@@ -2622,7 +2619,7 @@ el("allowed-tool").addEventListener("change", (event) => {
   const tool = event.target.value;
   const input = el("allowed-pattern");
   input.hidden = tool === "web_search";
-  input.placeholder = tool === "fetch_url" ? "docs.python.org" : "pytest, or npm run test";
+  input.placeholder = tool === "fetch_url" ? "docs.python.org" : "pytest -q, or npm run test";
 });
 el("allowed-add").addEventListener("submit", async (event) => {
   event.preventDefault();

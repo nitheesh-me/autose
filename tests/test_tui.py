@@ -265,29 +265,31 @@ def test_free_text_never_grants_a_standing_allowance(monkeypatch):
 
 
 def test_always_allow_covers_calls_like_this_one_only(monkeypatch):
-    """DR-048: "a" on `pytest` allows pytest, not every shell command."""
+    """DR-048 (amended): "a" on `pytest -q` allows exactly `pytest -q`, not other pytest calls
+    and not every shell command."""
     gate = TerminalApprovalGate(_console())
     monkeypatch.setattr("tui.approval.Prompt.ask", lambda *a, **k: "a")
     gate.request(ApprovalRequest("run_command", {"command": "pytest -q"}))
-    assert gate.always_allowed == ("pytest … commands",)
+    assert gate.always_allowed == ("exactly pytest -q",)
 
-    # Another pytest call is not prompted for again.
+    # The same command is not prompted for again.
     monkeypatch.setattr(
         "tui.approval.Prompt.ask", lambda *a, **k: pytest.fail("should not prompt")
     )
-    assert gate.request(ApprovalRequest("run_command", {"command": "pytest tests/x.py"})).approved
+    assert gate.request(ApprovalRequest("run_command", {"command": "pytest  -q"})).approved
 
-    # A different command, and a different approval-required tool, still ask.
+    # Any other command, and a different approval-required tool, still ask.
     monkeypatch.setattr("tui.approval.Prompt.ask", lambda *a, **k: "n")
+    assert not gate.request(ApprovalRequest("run_command", {"command": "pytest tests/x.py"})).approved
     assert not gate.request(ApprovalRequest("run_command", {"command": "ls"})).approved
-    assert not gate.request(ApprovalRequest("run_command", {"command": "pytest; ls"})).approved
+    assert not gate.request(ApprovalRequest("run_command", {"command": "pytest -q; ls"})).approved
     assert not gate.request(ApprovalRequest("fetch_url", {"url": "http://x"})).approved
 
 
 def test_always_allow_on_a_command_that_cannot_stand_runs_it_once(monkeypatch):
     gate = TerminalApprovalGate(_console())
     monkeypatch.setattr("tui.approval.Prompt.ask", lambda *a, **k: "a")
-    assert gate.request(ApprovalRequest("run_command", {"command": "rm -rf build"})).approved
+    assert gate.request(ApprovalRequest("run_command", {"command": "rm -rf build/*"})).approved
     assert gate.always_allowed == ()
 
 
@@ -324,11 +326,11 @@ def test_a_workspace_rule_answers_the_terminal_gate_without_asking(monkeypatch, 
         "tui.approval.Prompt.ask", lambda *a, **k: pytest.fail("should not prompt")
     )
 
-    decision = gate.request(ApprovalRequest("run_command", {"command": "pytest -q"}))
+    decision = gate.request(ApprovalRequest("run_command", {"command": "pytest"}))
 
     assert decision.approved
     assert "every session in this workspace" in decision.reason
-    assert gate.workspace_allowed == ("pytest … commands",)
+    assert gate.workspace_allowed == ("exactly pytest",)
     # It is not a rule of this session's, so it is not saved with it.
     assert gate.always_allowed == ()
 
@@ -345,17 +347,22 @@ def test_a_workspace_rule_added_elsewhere_applies_at_the_next_question(monkeypat
     assert gate.request(ApprovalRequest("run_command", {"command": "pytest"})).approved
 
 
-def test_a_workspace_rule_and_a_session_rule_together_cover_a_chain(monkeypatch, tmp_path):
+def test_a_workspace_rule_and_a_session_rule_do_not_add_up_to_a_chain(monkeypatch, tmp_path):
+    """DR-048 (amended): a chain is one command. Rules for its parts, from wherever, do not
+    cover it; each part on its own is covered by its own rule."""
     from logic.saved_allowances import AllowanceFile
 
     rules = AllowanceFile.for_workspace(tmp_path)
-    rules.add(Allowance("run_command", "pip install"))
+    rules.add(Allowance("run_command", "pip install -e ."))
     gate = TerminalApprovalGate(_console(), workspace_rules=rules)
-    gate.adopt([Allowance("run_command", "pytest")])
+    gate.adopt([Allowance("run_command", "pytest -q")])
     monkeypatch.setattr(
         "tui.approval.Prompt.ask", lambda *a, **k: pytest.fail("should not prompt")
     )
-    assert gate.request(
+    assert gate.request(ApprovalRequest("run_command", {"command": "pip install -e ."})).approved
+    assert gate.request(ApprovalRequest("run_command", {"command": "pytest -q"})).approved
+    monkeypatch.setattr("tui.approval.Prompt.ask", lambda *a, **k: "n")
+    assert not gate.request(
         ApprovalRequest("run_command", {"command": "pip install -e . && pytest -q"})
     ).approved
 
@@ -364,7 +371,7 @@ def test_the_gate_starts_from_saved_rules_and_saves_every_change(monkeypatch):
     kept: list[tuple[Allowance, ...]] = []
     gate = TerminalApprovalGate(_console())
     gate.adopt([Allowance("run_command", "pytest")], keep=kept.append)
-    assert gate.always_allowed == ("pytest … commands",)
+    assert gate.always_allowed == ("exactly pytest",)
 
     monkeypatch.setattr("tui.approval.Prompt.ask", lambda *a, **k: "a")
     gate.request(ApprovalRequest("run_command", {"command": "git status"}))
@@ -405,8 +412,8 @@ def test_a_resumed_terminal_session_comes_back_with_its_rules(monkeypatch, sessi
     tui_app.run(resume=earlier.session_id, console=console)
 
     gate = seen["app"].approval_gate
-    assert gate.always_allowed == ("pytest … commands",)
-    assert "still allowed: pytest … commands" in console.file.getvalue()
+    assert gate.always_allowed == ("exactly pytest",)
+    assert "still allowed: exactly pytest" in console.file.getvalue()
     # And a new "always allow" is saved with the resumed session.
     monkeypatch.setattr("tui.approval.Prompt.ask", lambda *a, **k: "a")
     gate.request(ApprovalRequest("run_command", {"command": "git status"}))
@@ -433,7 +440,7 @@ def test_tools_says_which_workspace_rules_will_ask_again(app, tmp_path):
     rules = AllowanceFile.for_workspace(tmp_path)
     rules.add(Allowance("fetch_url", "docs.python.org"))
     document = json.loads(rules.path.read_text(encoding="utf-8"))
-    document["workspaces"][str(tmp_path.resolve())].append({"tool": "run_command", "pattern": "rm"})
+    document["workspaces"][str(tmp_path.resolve())].append({"tool": "run_command", "pattern": "rm *"})
     rules.path.write_text(json.dumps(document), encoding="utf-8")
     app.approval_gate = TerminalApprovalGate(app.console, workspace_rules=rules)
 
@@ -441,7 +448,7 @@ def test_tools_says_which_workspace_rules_will_ask_again(app, tmp_path):
 
     output = app.console.file.getvalue()
     assert "every session in this workspace: pages on docs.python.org" in output
-    assert "will ask again: rm … commands" in output
+    assert "will ask again: exactly rm *" in output
 
 
 # -- commands ------------------------------------------------------------------

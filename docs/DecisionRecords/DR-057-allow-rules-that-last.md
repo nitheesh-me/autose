@@ -3,7 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-10-18
 - **Decision owners:** AutoSE maintainers
-- **Scope:** new `src/logic/saved_allowances.py` (`AllowanceFile`, `recheck_rule`); `SessionRecord.allowances` and `allowances_seal` in `src/logic/persistence.py`; `Session.allowances`, `dropped_allowances`, `keep_allowances`, `snapshot` and `restore` in `src/logic/session.py`; the bridge's `_Live.allowances`, `_ask`, `resolve_approval`, `add_allowance`, `revoke_allowance` and the state payload (`workspace_allowances`, `dropped_allowances`) in `src/gui/bridge.py`; `POST /api/allowances` (`scope`); the Allowed page in `app.js` and `index.html`; `TerminalApprovalGate` (`workspace_rules`, `adopt`) and `/tools` in `src/tui`. Refines DR-044, DR-048, DR-050 and DR-052; DR-047's rule for unattended runs is unchanged.
+- **Scope:** new `src/logic/saved_allowances.py` (`AllowanceFile`, `recheck_rule`); `SessionRecord.allowances` and `allowances_seal` in `src/logic/persistence.py`; `Session.allowances`, `dropped_allowances`, `keep_allowances`, `snapshot` and `restore` in `src/logic/session.py`; the bridge's `_Live.allowances`, `_ask`, `resolve_approval`, `add_allowance`, `revoke_allowance` and the state payload (`workspace_allowances`, `dropped_allowances`) in `src/gui/bridge.py`; `POST /api/allowances` (`scope`); the Allowed page in `app.js` and `index.html`; `TerminalApprovalGate` (`workspace_rules`, `adopt`) and `/tools` in `src/tui`. Refines DR-044, DR-048, DR-050 and DR-052; DR-047's rule for unattended runs is unchanged. Amended by DR-048 (2026-12-12): a stored command rule means exactly that command.
 
 ## Context
 
@@ -54,6 +54,11 @@ able to grant itself permission to run commands.
   session; the session bar's count covers both.
 - The terminal has no command to add a workspace rule; it honours them and
   lists them in `/tools`.
+
+**Amended (2026-12-12, GHSA-6r79-m84v-487c and GHSA-h364-hrpq-qcrq):** A stored rule still goes through `allowance_for_rule` and must come back exactly as written; under DR-048's amended rule a command rule means exactly that command, and one that expands something (`rm *`) is dropped with its reason.
+The file's format is unchanged. A rule saved before, such as `pytest`, now covers only the
+command `pytest`; `rm` and `sudo pytest` are no longer dropped for what they run, since each
+covers only itself.
 
 ## Consequences
 

@@ -1,19 +1,19 @@
 /-
-DR-048 (what a standing yes covers), DR-050 (output shaping, rules by hand), the rest of
-DR-052, and DR-057's re-check, on the character-level model of `offer_for`.
+DR-048's page and whole-tool rules, rules written by hand and saved rules (DR-048 as amended on
+2026-12-12, DR-057), on the model of `offer_for`.
 -/
 import AutoSEModel.Approval.OfferClaims
 
 namespace AutoSE.Approval
 
-open AutoSE.Allowance (Pattern patternFrom patternFromAux)
+open AutoSE.Allowance (normalise onceReason)
 
 /-- No URL is ever parsed in these witnesses. -/
 def noUrl : Url := ⟨fun _ => none, fun _ => false⟩
 
 /-- The patterns `offer_for` gives a command, or `none` for "only once". -/
 def runOffer (c : String) : Option (List String) :=
-  match offerFor noUrl ⟨"run_command", some c, none⟩ with
+  match offerFor noUrl ⟨"run_command", some c, none, none⟩ with
   | .ok every => some (every.map (·.pattern))
   | .error _ => none
 
@@ -24,72 +24,8 @@ def ruleError : Except RuleError Allow → Option RuleError
 
 /-- Whether allowances for `allowed` answer the command `c` (`standing_for`). -/
 def runCovered (allowed : List String) (c : String) : Bool :=
-  (standingFor noUrl ⟨"run_command", some c, none⟩
+  (standingFor noUrl ⟨"run_command", some c, none, none⟩
     (allowed.map (fun p => ⟨"run_command", p⟩))).isSome
-
-theorem patternFromAux_prefix : ∀ (fuel : Nat) (ws p : AutoSE.Allowance.Words),
-    patternFromAux fuel ws = some p → p <+: ws := by
-  intro fuel
-  induction fuel with
-  | zero => intro ws p h; simp [patternFromAux] at h
-  | succ n ih =>
-    intro ws p h
-    match ws with
-    | [] => simp [patternFromAux] at h
-    | program :: rest =>
-      simp only [patternFromAux] at h
-      repeat' split at h
-      all_goals first
-        | (simp at h; done)
-        | (simp at h; subst h; simp; done)
-        | (simp only [Option.map_eq_some_iff] at h; obtain ⟨inner, hi, rfl⟩ := h
-           have := ih _ _ hi; simp_all [List.cons_prefix_cons]; done)
-
-theorem commandPattern_ok (part : Str) (p : Pattern) (h : commandPattern part = .ok p) :
-    hasSyntax (withoutOutputShaping part) = false ∧
-    ∃ ws, shlexSplit (withoutOutputShaping part) = some ws ∧ patternFrom ws = some p := by
-  unfold commandPattern at h
-  simp only at h
-  split at h
-  · cases h
-  · next hs =>
-    refine ⟨by simpa using hs, ?_⟩
-    split at h
-    · cases h
-    · cases h
-    · next w ws hw =>
-      split at h
-      · cases h
-      · split at h
-        · cases h
-        · split at h
-          · next q hq => cases h; exact ⟨w :: ws, hw, hq⟩
-          · cases h
-
-/-- **DR-048.c2.** A command is covered by its leading words: the pattern is always a prefix of
-the command's words, and the DR's examples come out as it says. -/
-@[dr_claim "DR-048.c2"]
-theorem commands_covered_by_leading_words :
-    (∀ part p, commandPattern part = .ok p →
-      ∃ ws, shlexSplit (withoutOutputShaping part) = some ws ∧ p <+: ws) ∧
-    runOffer "git status --short" = some ["git status"] ∧
-    runOffer "npm run test -- -u" = some ["npm run test"] ∧
-    runOffer "node manage.js migrate" = some ["node manage.js"] ∧
-    runOffer "node -m pytest -q tests" = some ["node -m pytest"] ∧
-    runOffer "uv run pytest -x" = some ["uv run pytest"] ∧
-    runCovered ["git status"] "git push" = false := by
-  refine ⟨?_, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel,
-    by decide +kernel, by decide +kernel⟩
-  intro part p h
-  obtain ⟨_, ws, hw, hp⟩ := commandPattern_ok part p h
-  exact ⟨ws, hw, patternFromAux_prefix _ _ _ hp⟩
-
-theorem key_pattern_inj (t p q : String) (h : (Allow.mk t p).key = (Allow.mk t q).key) :
-    p = q := by
-  simp only [Allow.key] at h
-  have := congrArg String.toList h
-  simp [String.toList_append] at this
-  exact String.toList_inj.mp this
 
 /-- **DR-048.c6.** A page fetch is offered "pages on <host>", and that allowance covers exactly
 the fetches whose URL has that host. -/
@@ -104,25 +40,17 @@ theorem fetch_covered_by_host (url : Url) (r : Req) (h : String) (ht : r.tool = 
     intro r' ht' h' hh' hne'
     simp [offerFor, ht', hh', hne']
   refine ⟨off r ht h hh hne, fun r' ht' => ⟨fun hc => ?_, fun hc => ?_⟩⟩
-  · simp only [covers, standingFor] at hc
-    split at hc
-    · next first rest hof =>
-      simp only [offerFor, ht'] at hof
-      simp at hof
-      split at hof
-      · next h' hh' =>
-        split at hof
-        · cases hof
-        · simp at hof; obtain ⟨rfl, rfl⟩ := hof
-          by_cases hk : h' = h
-          · subst hk; exact hh'
-          · exfalso
-            have hne' : ((Allow.mk "fetch_url" h).key == (Allow.mk "fetch_url" h').key) = false := by
-              simp only [beq_eq_false_iff_ne]
-              exact fun e => hk (key_pattern_inj _ _ _ e).symm
-            simp [List.all, List.any, hne'] at hc
-      · cases hof
-    · simp at hc
+  · have hs : standingFor url r' [⟨"fetch_url", h⟩] = some ⟨"fetch_url", h⟩ := by
+      simpa [covers] using hc
+    obtain ⟨_, rest, hof⟩ := standing_is_held_offer _ _ _ _ hs
+    cases hb : r'.url.bind url.hostOf with
+    | none => simp [offerFor, ht', hb] at hof
+    | some h' =>
+      by_cases he : h' = ""
+      · simp [offerFor, ht', hb, he] at hof
+      · rw [off r' ht' h' hb he] at hof
+        simp at hof
+        rw [hof.1]
   · rw [covers, standingFor, off r' ht' h hc hne]; simp
 
 /-- **DR-048.c7.** Any other gated tool is offered, and covered, as a whole. -/
@@ -136,168 +64,52 @@ theorem other_tools_whole (url : Url) (r : Req) (h1 : r.tool ≠ "run_command")
     simp [offerFor, h, h1, h2]
   exact ⟨off r rfl, fun r' h => by rw [covers, standingFor, off r' h]; simp⟩
 
-/-! ## DR-050: output shaping, and rules written by hand -/
-
-/-- The verdict on a part depends only on the part with its shaping set aside. -/
-theorem judged_after_shaping (a b : Str) (h : withoutOutputShaping a = withoutOutputShaping b) :
-    commandPattern a = commandPattern b := by
-  simp only [commandPattern, h]
-
-/-- **DR-050.c1.** A trailing pipe into each read-only filter, and each form of output sent to
-`/dev/null` or `2>&1`, is removed; what remains is judged by DR-048's rules unchanged. -/
-@[dr_claim "DR-050.c1"]
-theorem output_shaping_removed :
-    filterNames = ["tail".toList, "head".toList, "grep".toList, "egrep".toList,
-      "fgrep".toList, "wc".toList, "cat".toList] ∧
-    filterNames.all (fun n =>
-      withoutOutputShaping ("pytest -q | ".toList ++ n ++ " -n 3".toList) == "pytest -q".toList &&
-      withoutOutputShaping ("pytest -q|".toList ++ n) == "pytest -q".toList) ∧
-    ["2>&1", ">/dev/null", "> /dev/null", "1>/dev/null", "2>/dev/null", "2> /dev/null",
-      "&>/dev/null"].all (fun d =>
-      withoutOutputShaping ("pytest -q ".toList ++ d.toList) == "pytest -q".toList) ∧
-    withoutOutputShaping "pip install -r requirements.txt 2>&1 | tail -5".toList =
-      "pip install -r requirements.txt".toList ∧
-    (∀ a b, withoutOutputShaping a = withoutOutputShaping b →
-      commandPattern a = commandPattern b) := by
-  exact ⟨rfl, by decide +kernel, by decide +kernel, by decide +kernel, judged_after_shaping⟩
-
-/-- Whatever shell syntax is left once shaping is set aside means "only once". -/
-theorem syntax_left_means_once (part : Str) (h : hasSyntax (withoutOutputShaping part) = true) :
-    commandPattern part = .error .it := by
-  simp [commandPattern, h]
-
-/-- **DR-050.c7.** `sort`, `uniq` and `tee` are not filters: a pipe into them stays. -/
-@[dr_claim "DR-050.c7"]
-theorem sort_uniq_tee_not_filters :
-    ["sort".toList, "uniq".toList, "tee".toList].all (· ∉ filterNames) ∧
-    runOffer "pytest | sort" = none ∧ runOffer "pytest | uniq" = none ∧
-    runOffer "pytest | tee out.txt" = none ∧ runOffer "pytest | sort -o out.txt" = none := by
-  decide +kernel
-
-/-- **DR-050.c8.** A pipe into anything else, or a redirect into a file, still means "only
-once": any syntax left after shaping refuses the part, and the DR's shapes are refused. -/
-@[dr_claim "DR-050.c8"]
-theorem other_pipes_and_redirects_once :
-    (∀ part, hasSyntax (withoutOutputShaping part) = true → commandPattern part = .error .it) ∧
-    runOffer "pytest | xargs rm" = none ∧ runOffer "pytest > out.txt" = none ∧
-    runOffer "pytest >> log.txt" = none ∧ runOffer "pytest 2> err.txt" = none ∧
-    runOffer "pytest | grep x > out.txt" = none ∧ runOffer "pytest > /dev/null.txt" = none := by
-  exact ⟨syntax_left_means_once, by decide +kernel, by decide +kernel, by decide +kernel,
-    by decide +kernel, by decide +kernel, by decide +kernel⟩
-
-/-- `standing_for` needs every allowance `offer_for` would give the call. -/
-theorem standing_needs_offer (url : Url) (r : Req) (held : List Allow) (a : Allow)
-    (h : standingFor url r held = some a) :
-    ∃ every, offerFor url r = .ok every ∧ ∀ n ∈ every, held.any (·.key == n.key) = true := by
-  unfold standingFor at h
-  split at h
-  · next first rest hof =>
-    split at h
-    · next hall => exact ⟨_, hof, by simpa using hall⟩
-    · cases h
-  · cases h
-
-/-- **DR-050.c3.** The match uses the same derivation: `standing_for` re-derives the call's
-allowances with `offer_for`, so an allowance for `pip install` covers
-`pip install fastapi 2>&1 | tail -3`. -/
-@[dr_claim "DR-050.c3"]
-theorem match_uses_same_derivation :
-    (∀ url r held a, standingFor url r held = some a →
-      ∃ every, offerFor url r = .ok every ∧ ∀ n ∈ every, held.any (·.key == n.key) = true) ∧
-    runCovered ["pip install"] "pip install fastapi 2>&1 | tail -3" = true := by
-  exact ⟨standing_needs_offer, by decide +kernel⟩
+/-! ## Rules written by hand, and rules read back -/
 
 /-- A run_command rule is exactly the one allowance a card for that command would offer. -/
 theorem rule_is_an_offer (url : Url) (p : String) (a : Allow)
     (h : allowanceForRule url "run_command" p = .ok a) :
-    offerFor url ⟨"run_command", some (String.ofList (strip p.toList)), none⟩ = .ok [a] := by
+    offerFor url ⟨"run_command", some (String.ofList (AutoSE.Allowance.stripEnds p.toList)), none, none⟩ = .ok [a] := by
   unfold allowanceForRule at h
   simp only [beq_self_eq_true, if_true] at h
   split at h
   · cases h
   · split at h
+    · next a' rest ho =>
+      cases h
+      obtain ⟨he, _⟩ := offer_run_ok url _ _ ho
+      simp at he; rw [ho, he.1, he.2]
     · cases h
     · cases h
-    · cases h
-    · next a' ho =>
-      split at h
-      · cases h
-      · split at h
-        · cases h; exact ho
-        · cases h
 
-/-- **DR-050.c4.** A hand-written command rule never covers more than answering a card could:
-it is the allowance the card for that very command offers. A whole-tool rule is the tool's own
-offer. `pip install -r x` is refused with "write pip install"; `rm` is refused. -/
-@[dr_claim "DR-050.c4"]
-theorem rule_never_wider_than_a_card :
+/-- **DR-048.c13.** A rule written by hand is held to the same rule: a command rule is the
+allowance a card for that command (stripped as `normalise` strips, so `rm -rf build\r` stays
+itself) would give, the normalised command and nothing
+wider; a command that expands something is refused as a rule. -/
+@[dr_claim "DR-048.c13"]
+theorem rule_is_the_exact_command :
     (∀ url p a, allowanceForRule url "run_command" p = .ok a →
-      offerFor url ⟨"run_command", some (String.ofList (strip p.toList)), none⟩ = .ok [a]) ∧
+      offerFor url ⟨"run_command", some (String.ofList (AutoSE.Allowance.stripEnds p.toList)), none, none⟩ = .ok [a] ∧
+      a = ⟨"run_command", norm (String.ofList (AutoSE.Allowance.stripEnds p.toList))⟩) ∧
     (∀ url t p a, t ∈ wholeTools → allowanceForRule url t p = .ok a →
-      a = ⟨t, ""⟩ ∧ offerFor url ⟨t, none, none⟩ = .ok [a]) ∧
-    ruleError (allowanceForRule noUrl "run_command" "pip install -r x") =
-      some (.writeThat "pip install") ∧
-    (allowanceForRule noUrl "run_command" "rm").toOption = none := by
-  refine ⟨rule_is_an_offer, ?_, by decide +kernel, by decide +kernel⟩
-  intro url t p a ht h
-  simp [wholeTools] at ht
-  rcases ht with rfl | rfl | rfl <;>
-    (simp [allowanceForRule, wholeTools] at h; subst h; simp [offerFor])
-
-/-! ## DR-052: chains, continued -/
-
-/-- **DR-052.c3.** "Always allow" grants one allowance per distinct part: the offer is the
-distinct patterns of the chain's parts, one allowance each. -/
-@[dr_claim "DR-052.c3"]
-theorem one_allowance_per_distinct_part (c : Str) (ps : List Pattern)
-    (h : chainPatterns c = .ok ps) :
-    ps.Nodup ∧ (∀ part ∈ splitChain c, neutralPart part = true ∨
-      ∃ q, commandPattern part = .ok q ∧ q ∈ ps) ∧
-    runOffer "pip install x && pytest" = some ["pip install", "pytest"] ∧
-    runOffer "pytest && cd app && pytest" = some ["pytest"] := by
-  exact ⟨chainGo_nodup _ _ _ _ List.nodup_nil h, (chainGo_ok _ _ _ _ h).2, by decide +kernel,
-    by decide +kernel⟩
-
-/-- **DR-052.c5.** A rule written by hand stays one command; a chain is refused as a rule. -/
-@[dr_claim "DR-052.c5"]
-theorem rule_is_one_command :
-    (∀ url p a, allowanceForRule url "run_command" p = .ok a →
-      ∃ every, offerFor url ⟨"run_command", some (String.ofList (strip p.toList)), none⟩ =
-        .ok every ∧ every.length = 1) ∧
-    ruleError (allowanceForRule noUrl "run_command" "pip install x && pytest") = some .chain := by
-  exact ⟨fun url p a h => ⟨[a], rule_is_an_offer url p a h, rfl⟩, by decide +kernel⟩
-
-/-- **DR-052.c6.** Quoted text that contains shell syntax stays once-only. -/
-@[dr_claim "DR-052.c6"]
-theorem quoted_syntax_once :
-    runOffer "echo 'a && b'" = none ∧ runOffer "echo \"a; b\"" = none ∧
-    runOffer "pytest -k 'a | b'" = none ∧ runOffer "python x.py '$(id)'" = none := by
-  decide +kernel
-
-/-! ## DR-057: rules read back are checked again -/
-
-/-- A URL oracle for the witnesses: one page, on docs.python.org. -/
-def docsUrl : Url :=
-  ⟨fun u => if u == "https://docs.python.org/3/" then some "docs.python.org" else none,
-   fun h => h == "docs.python.org"⟩
-
-/-- **DR-057.c5.** A stored rule is kept only when `allowance_for_rule` accepts it and gives it
-back exactly as written; `rm`, a wrapper and a tidied URL are dropped. -/
-@[dr_claim "DR-057.c5"]
-theorem stored_rules_rechecked :
-    (∀ url t p a, recheckRule url t p = .ok a →
-      allowanceForRule url t p = .ok a ∧ a.pattern = p) ∧
-    (recheckRule noUrl "run_command" "rm").toOption = none ∧
-    (recheckRule noUrl "run_command" "sudo pytest").toOption = none ∧
-    (recheckRule docsUrl "fetch_url" "https://docs.python.org/3/").toOption = none ∧
-    (recheckRule docsUrl "fetch_url" "docs.python.org").toOption =
-      some ⟨"fetch_url", "docs.python.org"⟩ ∧
-    (allowanceForRule noUrl "run_command" "node 'my script.js'").toOption =
-      some ⟨"run_command", "node my script.js"⟩ ∧
-    (recheckRule noUrl "run_command" "node my script.js").toOption = none := by
-  refine ⟨?_, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel,
+      a = ⟨t, ""⟩ ∧ offerFor url ⟨t, none, none, none⟩ = .ok [a]) ∧
+    (allowanceForRule noUrl "run_command" "  pytest   -q ").toOption =
+      some ⟨"run_command", "pytest -q"⟩ ∧
+    (allowanceForRule noUrl "run_command" "rm *").toOption = none ∧
+    (allowanceForRule noUrl "run_command" "rm -rf build\r").toOption =
+      some ⟨"run_command", "rm -rf build\r"⟩ := by
+  refine ⟨fun url p a h => ⟨rule_is_an_offer url p a h, ?_⟩, ?_, by decide +kernel,
     by decide +kernel, by decide +kernel⟩
-  intro url t p a h
+  · have := (offer_run_ok url _ _ (rule_is_an_offer url p a h)).1
+    simp at this; exact this
+  · intro url t p a ht h
+    simp [wholeTools] at ht
+    rcases ht with rfl | rfl | rfl <;>
+      (simp [allowanceForRule, wholeTools] at h; subst h; simp [offerFor])
+
+/-- A stored rule is kept only when `allowance_for_rule` accepts it as written. -/
+theorem recheck_is_rule (url : Url) (t p : String) (a : Allow) (h : recheckRule url t p = .ok a) :
+    allowanceForRule url t p = .ok a ∧ a.pattern = p := by
   unfold recheckRule at h
   split at h
   · next a' ha =>
@@ -305,5 +117,45 @@ theorem stored_rules_rechecked :
     · next he => cases h; exact ⟨ha, by simpa using he⟩
     · cases h
   · cases h
+
+/-- **DR-048.c14.** A saved command rule keeps its format and now means exactly that command: a
+stored `run_command` rule that is kept covers only a call whose command normalises to the rule,
+so `pytest` covers `pytest`, not `pytest -q`. -/
+@[dr_claim "DR-048.c14"]
+theorem saved_rule_means_exactly :
+    (∀ url p a, recheckRule url "run_command" p = .ok a → ∀ r held,
+      a ∈ held → r.tool = "run_command" → standingFor url r held = some a →
+      ∃ c, r.command = some c ∧ norm c = p) ∧
+    (recheckRule noUrl "run_command" "pytest").toOption = some ⟨"run_command", "pytest"⟩ ∧
+    runCovered ["pytest"] "pytest" = true ∧ runCovered ["pytest"] "pytest -q" = false ∧
+    runCovered ["pytest"] "pytest tests/" = false := by
+  refine ⟨?_, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel⟩
+  intro url p a hr r held _ ht hs
+  obtain ⟨_, hp⟩ := recheck_is_rule url _ p a hr
+  obtain ⟨_, c, hc, _, _, hpat⟩ := allowance_admits_only_approved url r held a ht hs
+  exact ⟨c, hc, by rw [← hp, hpat]; rfl⟩
+
+/-- A URL oracle for the witnesses: one page, on docs.python.org. -/
+def docsUrl : Url :=
+  ⟨fun u => if u == "https://docs.python.org/3/" then some "docs.python.org" else none,
+   fun h => h == "docs.python.org"⟩
+
+/-- **DR-057.c10.** A stored rule still goes through `allowance_for_rule` and must come back
+exactly as written; a command rule means exactly that command, and one that expands something
+(`rm *`) is dropped. `rm` and `sudo pytest` are kept, each covering only itself. -/
+@[dr_claim "DR-057.c10"]
+theorem stored_rules_rechecked :
+    (∀ url t p a, recheckRule url t p = .ok a →
+      allowanceForRule url t p = .ok a ∧ a.pattern = p) ∧
+    (recheckRule noUrl "run_command" "rm *").toOption = none ∧
+    (recheckRule noUrl "run_command" "cat $HOME/x").toOption = none ∧
+    (recheckRule noUrl "run_command" "rm").toOption = some ⟨"run_command", "rm"⟩ ∧
+    runCovered ["rm"] "rm -rf ." = false ∧
+    (recheckRule noUrl "run_command" "pytest  -q").toOption = none ∧
+    (recheckRule docsUrl "fetch_url" "https://docs.python.org/3/").toOption = none ∧
+    (recheckRule docsUrl "fetch_url" "docs.python.org").toOption =
+      some ⟨"fetch_url", "docs.python.org"⟩ := by
+  exact ⟨recheck_is_rule, by decide +kernel, by decide +kernel, by decide +kernel,
+    by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel⟩
 
 end AutoSE.Approval
