@@ -246,11 +246,11 @@ DEFAULT_BOUNDS = WorkflowBounds()
 def _bounds_from_tuning(tier: str, tuning: Tuning) -> WorkflowBounds:
     """A repo's configured tuning for *tier*, in `WorkflowBounds` shape (DR-021).
 
-    Each staged tier has its own `Tuning` section (`tier` names it directly),
-    so a repo can bound one tier without bounding another. A default
-    `Tuning()` leaves every field unlimited (DR-030).
+    Each tier in `TIERS` has its own `Tuning` section (`tier` names it), so a
+    repo can bound one tier without bounding another. A default `Tuning()`
+    leaves every field unlimited (DR-030).
     """
-    bounds = getattr(tuning, tier)
+    bounds = tuning.bounds(tier)
     return WorkflowBounds(
         max_validation_iterations=bounds.max_validation_iterations,
         time_budget_seconds=bounds.time_budget_seconds,

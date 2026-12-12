@@ -13,6 +13,7 @@ import AutoSEModel.Tier
 import AutoSEModel.Verdict
 import AutoSEModel.Staged
 import AutoSEModel.Pipeline.Ledger
+import AutoSEModel.Providers.Config
 
 namespace AutoSE.Pipeline.Facts
 
@@ -21,8 +22,14 @@ open AutoSE
 /-! ## The tables -/
 
 /-- Files under `src/` other than `logic/tiers.py` that spell a tier name (`spark`, `craft`,
-`forge`) as a string constant, an attribute, a name, or a keyword argument. -/
-def tierNameSites : List String :=
+`forge`) as a whole string constant, an attribute, a name, or a keyword argument. None since
+#35: `Tuning`'s sections, the classifier's prose hints and guidance, and spark's round cap,
+prompt and refusal take the names from `tiers.py`. Prose that mentions a tier inside a longer
+string (docstrings, stage prompts, the window notes) is not counted. -/
+def tierNameSites : List String := []
+
+/-- `tierNameSites` before #35. -/
+def tierNameSitesBefore : List String :=
   ["logic/classifier.py", "logic/tuning.py", "logic/workflows/spark.py"]
 
 /-- `TIER_SPECS[t].stages`. -/
@@ -213,13 +220,26 @@ theorem defaults_unlimited :
 
 /-! ## DR-003 -/
 
-/-- DR-003: one tier list "that all routing, CLI options, and session-state code derive from
-rather than re-hardcoding". The config sections (`Tuning.spark/craft/forge`, read by name in
-`Tuning.from_dict`), the classifier's prose hints and the spark workflow's tuning lookup spell the
-tier names themselves; a tier added to `TIERS` would not reach them. -/
-@[dr_refutes "DR-003.c1" 35]
-theorem tier_names_rehardcoded : tierNameSites ≠ [] ∧ "logic/tuning.py" ∈ tierNameSites := by
+/-- DR-003, before #35: one tier list "that all routing, CLI options, and session-state code
+derive from rather than re-hardcoding". The config sections (`Tuning.spark/craft/forge`, read by
+name in `Tuning.from_mapping`), the classifier's prose hints and the spark workflow's tuning
+lookup spelled the tier names themselves; a tier added to `TIERS` would not reach them. -/
+theorem tier_names_rehardcoded_before :
+    tierNameSitesBefore ≠ [] ∧ "logic/tuning.py" ∈ tierNameSitesBefore := by
   decide
+
+/-- DR-003 (#35): no file under `src/` but `tiers.py` spells a tier name as code (`tierNameSites`
+says what is counted), and `Tuning`'s
+per-tier sections are built from the tier list, so every tier in it, the shipped three or one
+added later, has bounds: the ones its `tuning.<tier>` section configures, or the defaults. -/
+@[dr_claim "DR-003.c1"]
+theorem tiers_single_source :
+    tierNameSites = [] ∧
+    (∀ (tiers : List String) (given : String → Option Providers.Config.Bounds) (t : String),
+      t ∈ tiers → Providers.Config.boundsFromTuning t (Providers.Config.tierTuning tiers given) =
+        some ((given t).getD Providers.Config.defaultBounds)) ∧
+    Providers.Config.tierNames = tierSpecStages.map (·.1) :=
+  ⟨rfl, Providers.Config.every_tier_has_bounds, rfl⟩
 
 /-- DR-003 (the structural half of the `spark` sentence, added as c8): no planning stage, no
 ledger, no multi-stage flow. -/

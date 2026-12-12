@@ -842,7 +842,7 @@ def test_fact_defaults():
 
     tuning = Tuning()
     for tier in ("spark", "craft", "forge"):
-        bounds = getattr(tuning, tier)
+        bounds = tuning.bounds(tier)
         assert (bounds.max_tool_rounds, bounds.max_validation_iterations,
                 bounds.max_format_retries, bounds.time_budget_seconds) == (-1, -1, -1, -1)
     assert tuning.editing.max_edits_per_call == 20

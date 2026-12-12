@@ -102,8 +102,8 @@ def test_every_work_stopping_cap_is_unlimited_by_default():
         max_format_retries=UNLIMITED,
     )
     assert DEFAULT_BOUNDS.unlimited
-    for tier in ("spark", "craft"):
-        assert getattr(Tuning(), tier) == TierBounds()
+    for tier in ("spark", "craft", "forge"):
+        assert Tuning().bounds(tier) == TierBounds()
 
 
 def test_the_caps_that_shape_one_request_keep_real_defaults():
@@ -130,8 +130,8 @@ def test_a_config_file_turns_any_cap_off_with_minus_one():
     assert tuning.tool_output.max_chars == UNLIMITED
     assert tuning.editing.max_edits_per_call == UNLIMITED
     # And a repo that wants a bound back gets exactly the one it asked for.
-    assert tuning.spark.max_tool_rounds == 12
-    assert tuning.craft.max_tool_rounds == UNLIMITED
+    assert tuning.bounds("spark").max_tool_rounds == 12
+    assert tuning.bounds("craft").max_tool_rounds == UNLIMITED
 
 
 # -- unlimited rounds -----------------------------------------------------------

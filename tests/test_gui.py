@@ -2281,7 +2281,7 @@ def test_a_turn_that_ends_failed_without_raising_holds_the_queue(scripted, tmp_p
     )
     scripted["model"] = model
     config = dataclasses.replace(
-        _config(tmp_path), tuning=Tuning(spark=TierBounds(max_tool_rounds=1))
+        _config(tmp_path), tuning=Tuning(tiers={"spark": TierBounds(max_tool_rounds=1)})
     )
     bridge = SessionBridge(config, default_tier="spark")
     subscriber = bridge.subscribe()

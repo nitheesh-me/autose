@@ -48,11 +48,7 @@ Tiers, from least to most effort:
 
 Guidance:
 - Judge the work the request implies, not how politely or briefly it is worded.
-- "How does X work?", "what does this file do?", "fix this typo" -> spark.
-- "Add feature X", "fix this bug", "write tests for Y" -> craft.
-- "Restructure X", "design Y", "change how the system does Z", anything
-  spanning many files or requiring you to make significant design decisions
-  yourself -> forge.
+{guidance}
 - A short follow-up inside an ongoing task ("yes, do that", "use the other
   approach") is part of that task. Judge it by the work it continues.
 
@@ -71,14 +67,14 @@ Reply with {{"tier": "..."}} and nothing else.
 
 #: Words that, when a model writes prose instead of JSON, point at a tier.
 #: Ordered most-specific first so "not a simple change" does not read as spark.
-_TEXT_HINTS: tuple[tuple[str, str], ...] = (
-    (r"\bforge\b", "forge"),
-    (r"\bcraft\b", "craft"),
-    (r"\bspark\b", "spark"),
-    (r"\barchitect\w*\b", "forge"),
-    (r"\bredesign\b|\brefactor\b|\brestructure\b", "forge"),
-    (r"\bimplement\b|\bfeature\b|\bbug\b", "craft"),
-    (r"\btrivial\b|\bsimple question\b|\bone[- ]line\b", "spark"),
+#: The tier names come first, then each tier's own `TierSpec.text_hints`; both
+#: run from the last tier in `TIERS` to the first (DR-003).
+_TEXT_HINTS: tuple[tuple[str, str], ...] = tuple(
+    (rf"\b{re.escape(tier)}\b", tier) for tier in reversed(TIERS)
+) + tuple(
+    (pattern, tier)
+    for tier in reversed(TIERS)
+    for pattern in TIER_SPECS[tier].text_hints
 )
 
 
@@ -165,10 +161,15 @@ class TaskClassifier:
         tiers = "\n".join(
             f"- {name}: {TIER_SPECS[name].classifier_hint}" for name in TIERS
         )
+        guidance = "\n".join(
+            f"- {TIER_SPECS[name].classifier_examples} -> {name}."
+            for name in TIERS
+            if TIER_SPECS[name].classifier_examples
+        )
         template = resolve_prompt(
             "classifier_system", _SYSTEM_PROMPT, self._prompt_overrides
         )
-        return format_prompt(template, tiers=tiers)
+        return format_prompt(template, tiers=tiers, guidance=guidance)
 
     def _user_prompt(self) -> str:
         return resolve_prompt("classifier_user", _USER_PROMPT, self._prompt_overrides)

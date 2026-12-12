@@ -840,13 +840,13 @@ def test_every_tier_is_unbounded_by_default_and_bounded_per_tier(tmp_path):
     from logic.tuning import TierBounds, Tuning
 
     assert DEFAULT_BOUNDS.unlimited
-    for tier in ("spark", "craft"):
-        assert getattr(Tuning(), tier) == TierBounds()
+    for tier in ("spark", "craft", "forge"):
+        assert Tuning().bounds(tier) == TierBounds()
 
     # And a repo can still bound one tier without touching the other.
     tuning = Tuning.from_mapping({"craft": {"max_tool_rounds": 7}})
-    assert tuning.craft.max_tool_rounds == 7
-    assert tuning.spark.max_tool_rounds == UNLIMITED
+    assert tuning.bounds("craft").max_tool_rounds == 7
+    assert tuning.bounds("spark").max_tool_rounds == UNLIMITED
 
 
 def test_forge_has_no_validation_stage_either(tmp_path):
