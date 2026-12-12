@@ -234,3 +234,11 @@ kind = "liveness"
 scope = "model"
 reason = ""
 python = ["logic.workflows.staged._failure_reason", "logic.requirements.parse_requirements", "logic.common.memory.RequestMemory.put"]
+
+[[claim]]
+id = "DR-030.c910"
+quote = "A configured cap holds against the model's arguments: the executor refuses, before the approval gate, any argument a tool's schema does not offer, so a call cannot set `run_command`'s `timeout`, `edit_file`'s `max_edits_per_call`, `read_file`'s `max_chars` or `process_output`'s `wait` for itself."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.execution.ToolExecutor.execute", "logic.common.execution._unexpected_arguments"]

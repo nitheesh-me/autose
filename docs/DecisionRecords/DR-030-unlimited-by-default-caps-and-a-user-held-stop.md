@@ -3,7 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-08-31
 - **Decision owners:** AutoSE maintainers
-- **Scope:** `src/logic/limits.py`, `src/logic/common/cancel.py`, `src/logic/tuning.py`, the agent loop, the staged runner, and every Adapter. **Amends DR-009 — the mechanism stands, the defaults invert. Does not supersede it.** **Amended 2026-12-02: session memory's two counts take `0` literally (§1).** **Amended 2026-12-07: a stop asked for during a call that does not look at the token is seen when it returns, and a stopped run is never reported as completed (§4, #5).** **Amended 2026-12-11: a stage that fails for the same reason five times in a row stops, and retries after the first are paced (Negative consequences, #130).** **Amended 2026-12-12: what varies with the model's output in a complaint does not make a new reason (Negative consequences, #161).**
+- **Scope:** `src/logic/limits.py`, `src/logic/common/cancel.py`, `src/logic/tuning.py`, the agent loop, the staged runner, and every Adapter. **Amends DR-009 — the mechanism stands, the defaults invert. Does not supersede it.** **Amended 2026-12-02: session memory's two counts take `0` literally (§1).** **Amended 2026-12-07: a stop asked for during a call that does not look at the token is seen when it returns, and a stopped run is never reported as completed (§4, #5).** **Amended 2026-12-11: a stage that fails for the same reason five times in a row stops, and retries after the first are paced (Negative consequences, #130).** **Amended 2026-12-12: what varies with the model's output in a complaint does not make a new reason (Negative consequences, #161).** **Amended 2026-12-12: a model argument cannot set a configured cap (§3, GHSA-r238-5fvh-pr53); scope adds `src/logic/common/execution.py`.**
 
 ## Context
 
@@ -96,6 +96,8 @@ says so where it is set:
   cap is the only thing in the way.
 - `shell.command_timeout_seconds` is the one place a stop cannot reach:
   nothing checks the cancel token while a subprocess blocks.
+
+**Amended (2026-12-12, GHSA-r238-5fvh-pr53):** The caps were bound to the handlers with `functools.partial`, whose keywords a call's own override, and the executor passed every argument the model sent but `workspace` and `processes`: `run_command{"timeout": -1}` lifted the timeout and `edit_file{"max_edits_per_call": -1}` the batch limit, and the approval prompt did not show either. A configured cap holds against the model's arguments: the executor refuses, before the approval gate, any argument a tool's schema does not offer, so a call cannot set `run_command`'s `timeout`, `edit_file`'s `max_edits_per_call`, `read_file`'s `max_chars` or `process_output`'s `wait` for itself. A bound a tool's schema does offer (`fetch_url`'s `max_chars`) stays the model's to choose, within the output bound (DR-011). A command's own `timeout N` (up to 600 s) is DR-085's decision, unchanged, and a command run in the background (DR-062) has no time limit, as before (`start_in_background` is given none).
 
 ### 4. A cooperative stop, held by whoever is driving
 

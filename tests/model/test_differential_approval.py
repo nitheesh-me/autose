@@ -36,7 +36,7 @@ from logic.common.approval import (  # noqa: E402
     ApprovalRequest,
     denial_result,
 )
-from logic.common.events import RecordingEventSink  # noqa: E402
+from logic.common.events import Event, RecordingEventSink  # noqa: E402
 from logic.common.execution import ToolExecutor  # noqa: E402
 from logic.common.processes import background_form  # noqa: E402
 from logic.common.tool import Tool  # noqa: E402
@@ -218,16 +218,20 @@ class _Gate:
 @given(
     name=st.sampled_from(["run_command", "web_search", "fetch_url", "write_file", "read_file", "nope"]),
     args=ARGS, gate=GATES, require_edit=st.booleans(), parse_error=st.booleans(),
+    schema=st.lists(st.sampled_from(["command", "url", "query", "path", "cwd"]), unique=True),
 )
-def test_execute(model, name, args, gate, require_edit, parse_error):
+def test_execute(model, name, args, gate, require_edit, parse_error, schema):
     ran: list[str] = []
     registered = ["run_command", "web_search", "fetch_url", "write_file", "read_file"]
 
     def handler(**kwargs):
         ran.append("handler")
+        # Recorded where it runs: between `tool_called` and `tool_completed`, when it runs.
+        sink.events.append(Event(type="handler", message="", data={}))
         return "ok"
 
-    tools = {n: Tool(n, "", {}, [], handler) for n in registered}
+    tools = {n: Tool(n, "", {k: {"type": "string"} for k in schema}, [], handler)
+             for n in registered}
     sink = RecordingEventSink()
     executor = ToolExecutor(
         tools, workspace=_WORKSPACE,
@@ -237,14 +241,6 @@ def test_execute(model, name, args, gate, require_edit, parse_error):
     )
     call = ToolCall(id="c1", name=name, arguments=dict(args),
                     parse_error="bad json" if parse_error else "")
-    # The handler call happens between tool_called and tool_completed.
-    original = sink.emit
-
-    def emit(event):
-        original(event)
-        if event.type == "tool_called":
-            sink.events.append(type(event)(type="handler", message="", data={}))
-    sink.emit = emit  # type: ignore[method-assign]
     result = executor.execute(call)
     events = []
     for event in sink.events:
@@ -253,11 +249,15 @@ def test_execute(model, name, args, gate, require_edit, parse_error):
         elif event.type in ("approval_requested", "tool_called", "handler", "tool_completed"):
             events.append([event.type])
     lean = model("approval_execute", name=name, args=_args(args), tools=registered,
-                 parse_error=parse_error, require_edit=require_edit, gate=gate)
-    assert lean["executed"] == result.executed == bool(ran)
+                 parse_error=parse_error, require_edit=require_edit, gate=gate, schema=schema)
+    assert lean["executed"] == result.executed
+    assert bool(ran) == (["handler"] in events)
     assert lean["approved"] == result.approved
     assert lean["events"] == events
-    if lean["denial"] is not None and "{…}" not in lean["denial"]:
+    # The executor's own answers are compared word for word (a denial's summary aside); the
+    # model's "unknown" and "parse" stand for messages other tests pin.
+    if lean["denial"] is not None and "{…}" not in lean["denial"] \
+            and lean["denial"] not in ("unknown", "parse"):
         assert lean["denial"] == result.content
 
 

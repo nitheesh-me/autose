@@ -1566,13 +1566,16 @@ def test_a_command_that_timed_out_lets_the_failed_edit_run_again(workspace):
 
 
 def test_a_command_that_failed_after_its_process_started_lets_the_failed_edit_run_again(
-    workspace,
+    workspace, monkeypatch,
 ):
-    """A timeout `communicate` cannot use (NaN, off the schema) fails only after the
-    shell was started, so the call counts as started and clears the record (#121)."""
+    """A timeout `communicate` cannot use (NaN) fails only after the shell was started,
+    so the call counts as started and clears the record (#121). The model cannot send a
+    timeout any more (GHSA-r238-5fvh-pr53), so the limit itself is made NaN here."""
+    from logic.common.tools import shell as shell_module
+
+    monkeypatch.setattr(shell_module, "duration_limit", lambda _timeout: float("nan"))
     events = _between_two_failed_edits(
-        workspace, tool_call("run_command", command="true", timeout=float("nan")),
-        approve=True,
+        workspace, tool_call("run_command", command="true"), approve=True,
     )
 
     (done,) = [e for e in events.of_type("tool_completed") if e.data["tool"] == "run_command"]
