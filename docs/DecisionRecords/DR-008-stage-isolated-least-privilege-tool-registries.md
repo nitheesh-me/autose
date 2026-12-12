@@ -3,7 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-08-29
 - **Decision owners:** AutoSE maintainers
-- **Scope:** Tool ownership and filesystem mutation boundaries across agent stages. Amended for the commands Plan and Design may run (#59).
+- **Scope:** Tool ownership and filesystem mutation boundaries across agent stages. Amended for the commands Plan and Design may run (#59), and for a `.autose-scratch` that is a link (GHSA-5944-p5v6-v4x2).
 
 ## Context
 
@@ -25,6 +25,8 @@ No new tool types or a general plugin mechanism are introduced by this decision 
 **Amended (2026-12-11, #16):** the validation stage was given `write_file`, confined by `validate_scratch_guard` to `.autose-scratch/`, so it can run an independent check as a script (DR-072). The decision above now says so; before, it said the stage had no write tool at all. Whether the commands a read-only or validating stage runs may write is a separate question (#59).
 
 **Amended (2026-12-12, #59):** Plan and Design hold `run_command`, and before #59 a command they ran once it was approved could write any file in the workspace. Their `run_command` now runs only read-only commands from an allowlist (DR-085, as amended), so "read-only" above holds for the commands these stages run as well as for their tools. In this edition Design writes no decision record (DR-054 is Pro's), so it creates or edits no file at all.
+
+**Amended (2026-12-12, GHSA-5944-p5v6-v4x2):** the scratch directory was found by following `.autose-scratch` wherever it led. A link committed in a repository, or made by a command during Execute (`ln -s src .autose-scratch`), moved Validate's writes into the link's target, and the cleanup when Validate ends deleted that target: files no change journal recorded, so `/undo` could not restore them. Now a `.autose-scratch` that is a link is not the scratch directory: the validation stage writes nothing through it, and the cleanup when the stage ends removes neither the link nor what it points to. A link inside a real scratch directory is removed as a link; its target stays. Inside a real scratch directory the validation stage never writes through an entry that is a link or a hard link to another file: `write_file` refuses a hard link, and earlier passes' checks are restored as new files, replacing whatever entry had their name. A real `.autose-scratch` directory is still removed whole when the stage ends, whatever it holds: the name is reserved for the validation stage (DR-072), so files a repository commits there are not kept and are not journalled.
 
 ## Consequences
 

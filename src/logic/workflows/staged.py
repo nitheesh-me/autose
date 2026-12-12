@@ -28,6 +28,7 @@ Three rules the runner owns, which no stage is trusted to self-enforce:
 
 from __future__ import annotations
 
+import os
 import re
 import shutil
 import time
@@ -83,6 +84,7 @@ from .stages import (
     VALIDATE_SCRATCH_DIRECTORY,
     StageAgent,
     StageSpec,
+    scratch_is_link,
 )
 from .verdict import Verdict, derive_verdict
 
@@ -1448,13 +1450,19 @@ def _as_sentence(text: str) -> str:
 def _keep_checks(workspace, kept: dict[str, str]) -> None:
     """Remember the check scripts this validation pass wrote."""
     try:
-        root = workspace.resolve(VALIDATE_SCRATCH_DIRECTORY)
+        if scratch_is_link(workspace):
+            return
+        root = workspace.root / VALIDATE_SCRATCH_DIRECTORY
         if not root.is_dir():
             return
-        for path in sorted(root.rglob("*")):
+        for path in sorted(root.iterdir()):
             # A link is not a check this pass wrote, and may point outside the
             # workspace (GHSA-3pfj-322f-pvrm).
-            if path.is_symlink() or not path.is_file() or path.name.startswith(EARLIER_CHECK_PREFIX):
+            if (
+                path.is_symlink()
+                or not path.is_file()
+                or path.name.startswith(EARLIER_CHECK_PREFIX)
+            ):
                 continue
             relative = path.relative_to(root).as_posix()
             if "/" in relative or path.stat().st_size > _MAX_KEPT_CHECK_BYTES:
@@ -1474,19 +1482,49 @@ def _restore_checks(workspace, kept: dict[str, str]) -> bool:
     if not kept:
         return False
     try:
-        root = workspace.resolve(VALIDATE_SCRATCH_DIRECTORY)
+        if scratch_is_link(workspace):
+            return False
+        root = workspace.root / VALIDATE_SCRATCH_DIRECTORY
         root.mkdir(parents=True, exist_ok=True)
+        if scratch_is_link(workspace):
+            return False
         for name, content in kept.items():
-            (root / f"{EARLIER_CHECK_PREFIX}{name}").write_text(content, encoding="utf-8")
+            _write_fresh(root / f"{EARLIER_CHECK_PREFIX}{name}", content)
     except Exception:  # noqa: BLE001 - restoring checks must never fail the run
         return False
     return True
 
 
-def _remove_scratch(workspace) -> None:
-    """Delete the validate stage's scratch scripts so they never ship."""
+def _write_fresh(path, content: str) -> None:
+    """Write *content* to a new file at *path*, never through what is there.
+
+    An entry already at *path* (a link a command made, or a hard link to a
+    source file) is removed first, and the file is created exclusively and
+    without following a link, so a restored check never lands in another
+    file (GHSA-5944-p5v6-v4x2).
+    """
     try:
-        shutil.rmtree(workspace.resolve(VALIDATE_SCRATCH_DIRECTORY), ignore_errors=True)
+        path.unlink()
+    except FileNotFoundError:
+        pass
+    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0)
+    with os.fdopen(os.open(path, flags, 0o644), "w", encoding="utf-8") as handle:
+        handle.write(content)
+
+
+def _remove_scratch(workspace) -> None:
+    """Delete the validate stage's scratch scripts so they never ship.
+
+    Only a real directory is removed. A `.autose-scratch` that is a link is
+    left alone, and so is what it points to: `resolve` would follow it, and
+    the removal would delete the target, files no journal recorded
+    (GHSA-5944-p5v6-v4x2). The validate stage writes nothing through a link
+    (`validate_scratch_guard`), so nothing of its own is left behind there.
+    """
+    try:
+        if scratch_is_link(workspace):
+            return
+        shutil.rmtree(workspace.root / VALIDATE_SCRATCH_DIRECTORY, ignore_errors=True)
     except Exception:  # noqa: BLE001, S110 - cleanup must never fail the run
         pass
 

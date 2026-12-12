@@ -23,6 +23,7 @@ import AutoSEModel.Tools.EditClaims
 import AutoSEModel.Tools.Output
 import AutoSEModel.Tools.FailedWrite
 import AutoSEModel.Tools.Stages
+import AutoSEModel.Tools.Scratch
 import AutoSEModel.Tools.Git
 import AutoSEModel.Tools.Env
 import AutoSEModel.Tools.Names
