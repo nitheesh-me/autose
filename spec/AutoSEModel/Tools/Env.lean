@@ -61,7 +61,7 @@ structure Site where
 
 /-- Every call in `src/` that starts a child process. -/
 @[py_mirror "logic.common.tools.shell.run_command" "logic.common.processes.BackgroundProcess.launch"
-  "logic.automation.run_watch_command"]
+  "logic.automation.run_watch_command" "gui.cli._open_browser"]
 def sites : List Site :=
   [ ⟨"logic.automation.run_watch_command", "subprocess.run", .stripped⟩,
     ⟨"logic.common.processes.BackgroundProcess.launch", "subprocess.Popen", .strippedUnbuffered⟩,
@@ -69,12 +69,45 @@ def sites : List Site :=
     ⟨"logic.common.processes.BackgroundProcess._signal_windows", "subprocess.run", .inherited⟩,
     ⟨"logic.common.repository.run_git", "subprocess.run", .strippedGit⟩,
     ⟨"logic.common.tools.shell.run_command", "subprocess.run", .stripped⟩,
-    ⟨"gui.cli.serve", "webbrowser.open", .inherited⟩ ]
+    ⟨"gui.cli._open_browser", "subprocess.run", .stripped⟩ ]
+
+/-- The table before GHSA-h38m-xqhp-7jx9: `serve` opened the browser with `webbrowser.open`. -/
+def sitesBefore : List Site :=
+  (sites.filter (·.function != "gui.cli._open_browser")) ++
+    [⟨"gui.cli.serve", "webbrowser.open", .inherited⟩]
 
 /-- DR-073.c7's one stated exception. -/
 def taskkill : String := "logic.common.processes.BackgroundProcess._signal_windows"
 
 /-! ## Claims -/
+
+/-- Before GHSA-h38m-xqhp-7jx9 (untagged since the fix): `gui.cli.serve` opened the dashboard
+with `webbrowser.open`, which starts the browser (or `$BROWSER`) with AutoSE's whole
+environment, `AUTOSE_API_KEY` included. -/
+theorem browser_inherits_before :
+    ∃ s ∈ sitesBefore, s.function ≠ taskkill ∧ s.env = .inherited := by
+  exact ⟨⟨"gui.cli.serve", "webbrowser.open", .inherited⟩, by decide, by decide, rfl⟩
+
+/-- DR-073: every child AutoSE starts gets the environment with the `AUTOSE_` prefix removed, at
+every site, `taskkill` the one named exception. The browser is now opened by `_open_browser`,
+which runs Python's `webbrowser` as a child with `env=child_environment()`. -/
+@[dr_claim "DR-073.c1"]
+theorem every_site_stripped : ∀ s ∈ sites, s.function ≠ taskkill → s.env ≠ .inherited := by
+  decide
+
+/-- DR-073.c901 (the GHSA-h38m-xqhp-7jx9 amendment): the browser is opened by `_open_browser`, a
+`subprocess.run` with `env=child_environment()`, and `webbrowser.open` is no longer called. -/
+@[dr_claim "DR-073.c901"]
+theorem browser_opened_stripped :
+    ⟨"gui.cli._open_browser", "subprocess.run", .stripped⟩ ∈ sites ∧
+    sites.all (·.call != "webbrowser.open") = true := by decide
+
+/-- DR-073: "Every site, no exceptions" (but `taskkill`): the same table, read as the list of
+sites, includes the browser's. -/
+@[dr_claim "DR-073.c3"]
+theorem every_site_no_exceptions :
+    (∀ s ∈ sites, s.function ≠ taskkill → s.env ≠ .inherited) ∧
+    sites.any (·.function == "gui.cli._open_browser") = true := ⟨every_site_stripped, by decide⟩
 
 theorem mem_setKey {e : Env} {k v : String} {kv : String × String} (h : kv ∈ setKey e k v) :
     kv ∈ e ∨ kv = (k, v) := by

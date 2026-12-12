@@ -62,6 +62,7 @@ __all__ = [
     "NullSessionStore",
     "SESSIONS_DIRECTORY",
     "new_session_id",
+    "same_session_file",
 ]
 
 #: Bumped whenever the stored shape changes incompatibly. A record naming a
@@ -793,6 +794,20 @@ _SESSION_NAME = re.compile(r"[0-9]{8}-[0-9]{6}-[0-9a-f]{6}")
 def _is_session_name(stem: str) -> bool:
     """Whether *stem* is shaped like an id AutoSE makes, so pruning counts it (#176)."""
     return _SESSION_NAME.fullmatch(stem) is not None
+
+
+def same_session_file(left: str, right: str, *, fold_case: bool = True) -> bool:
+    """Whether two session ids may name one file in the sessions directory.
+
+    `_safe_id` drops characters, so `x`, `x.` and `x/` are one file
+    (GHSA-h38m-xqhp-7jx9), and on a case-insensitive file system (macOS,
+    Windows) so are `x` and `X`: a check on an id must use this, not `==`.
+    Compared case-folded unless *fold_case* is false (then: one file on
+    every file system), so a guard errs towards refusing.
+    """
+    if not fold_case:
+        return _safe_id(left) == _safe_id(right)
+    return _safe_id(left).casefold() == _safe_id(right).casefold()
 
 
 def _safe_id(session_id: str) -> str:

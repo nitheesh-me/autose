@@ -525,13 +525,13 @@ def test_the_terminal_cli_hands_service_flags_to_the_dashboard(monkeypatch):
 def test_service_mode_never_opens_a_browser_and_uses_the_stable_token(
     scripted, tmp_path, monkeypatch
 ):
-    import webbrowser
-
     import gui.cli as gui_cli
     from gui import server
 
     opened: list[str] = []
-    monkeypatch.setattr(webbrowser, "open", lambda url: opened.append(url))
+    # The browser is opened through `_open_browser` (a child with the stripped
+    # environment, GHSA-h38m-xqhp-7jx9), so that is what is replaced.
+    monkeypatch.setattr(gui_cli, "_open_browser", lambda url: opened.append(url))
     captured = {}
 
     real = server.create_dashboard
