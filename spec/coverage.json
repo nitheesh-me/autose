@@ -14431,7 +14431,7 @@
       "python": "logic.persistence.same_session_file",
       "status": "mirrored",
       "lean": [
-        "AutoSE.Session.Queue.deleteGuarded"
+        "AutoSE.Session.Queue.sameFile"
       ]
     },
     {

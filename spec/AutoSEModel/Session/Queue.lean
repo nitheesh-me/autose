@@ -249,19 +249,29 @@ the raw id, so an id naming the same file (`x.` for open `x`) passed it. -/
 def deleteBefore (openIds : List String) (fs : Files) (id : String) : Except Nat Files :=
   if openIds.contains id then .error 409 else .ok (delete fs id)
 
-/-- `SessionBridge.delete_session` (with `_open_on_file` and `same_session_file`): refused with
-409 when any open session's id names the same file as `id`, else the store's delete. -/
-@[py_mirror "gui.bridge.SessionBridge._open_on_file" "logic.persistence.same_session_file"]
+/-- ASCII case folding (`str.casefold` on what `_safe_id` leaves, in the ASCII model). -/
+def foldS (s : String) : String := String.ofList (s.toList.map Char.toLower)
+
+/-- `same_session_file`: `_safe_id` of both, compared case-folded (one file on a
+case-insensitive file system). -/
+@[py_mirror "logic.persistence.same_session_file"]
+def sameFile (a b : String) : Bool := foldS (Store.safeId a) == foldS (Store.safeId b)
+
+/-- `SessionBridge.delete_session` (with `_open_on_file`): refused with 409 when any open
+session's id may name the same file as `id`, else the store's delete. -/
+@[py_mirror "gui.bridge.SessionBridge._open_on_file"]
 def deleteGuarded (openIds : List String) (fs : Files) (id : String) : Except Nat Files :=
-  if openIds.any (fun o => Store.safeId o == Store.safeId id) then .error 409 else .ok (delete fs id)
+  if openIds.any (fun o => sameFile o id) then .error 409 else .ok (delete fs id)
 
 /-- Before the fix (untagged): deleting `x.` while `x` is open removed `x`'s file. -/
 theorem lookalike_deletes_open_file_before :
     (deleteBefore ["20261202-101010-abcdef"] [("20261202-101010-abcdef", [])]
       "20261202-101010-abcdef.").toOption = some [] := by decide +kernel
 
-/-- A delete that is not refused leaves every open session's file as it was: whatever the id,
-what each open session would load is unchanged (GHSA-h38m-xqhp-7jx9). -/
+/-- A delete that is not refused leaves every open session's stored entry as it was: whatever the
+id, what each open session would load (its queue, in this model of the store) is unchanged
+(GHSA-h38m-xqhp-7jx9). The store here is case-sensitive; the guard compares case-folded, so it
+refuses at least as often as a case-insensitive file system needs. -/
 theorem delete_keeps_open_files (openIds : List String) (fs fs' : Files) (id : String)
     (h : deleteGuarded openIds fs id = .ok fs') :
     ∀ o ∈ openIds, loadQueue fs' o = loadQueue fs o := by
@@ -274,7 +284,7 @@ theorem delete_keeps_open_files (openIds : List String) (fs fs' : Files) (id : S
     have hne : Store.safeId o ≠ Store.safeId id := by
       intro heq
       apply hany
-      exact List.any_eq_true.mpr ⟨o, ho, by simp [heq]⟩
+      exact List.any_eq_true.mpr ⟨o, ho, by simp [sameFile, heq]⟩
     unfold loadQueue delete
     congr 1
     induction fs with
@@ -292,5 +302,8 @@ theorem delete_keeps_open_files (openIds : List String) (fs fs' : Files) (id : S
 
 example : (deleteGuarded ["20261202-101010-abcdef"] [("20261202-101010-abcdef", [])]
     "20261202-101010-abcdef.").toOption = none := by decide +kernel
+
+example : (deleteGuarded ["20261202-101010-abcdef"] [("20261202-101010-abcdef", [])]
+    "20261202-101010-ABCDEF").toOption = none := by decide +kernel
 
 end AutoSE.Session.Queue

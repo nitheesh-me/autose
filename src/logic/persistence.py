@@ -797,12 +797,14 @@ def _is_session_name(stem: str) -> bool:
 
 
 def same_session_file(left: str, right: str) -> bool:
-    """Whether two session ids name one file in the sessions directory.
+    """Whether two session ids may name one file in the sessions directory.
 
     `_safe_id` drops characters, so `x`, `x.` and `x/` are one file
-    (GHSA-h38m-xqhp-7jx9): a check on an id must use this, not `==`.
+    (GHSA-h38m-xqhp-7jx9), and on a case-insensitive file system (macOS,
+    Windows) so are `x` and `X`: a check on an id must use this, not `==`.
+    Compared case-folded everywhere, so a guard errs towards refusing.
     """
-    return _safe_id(left) == _safe_id(right)
+    return _safe_id(left).casefold() == _safe_id(right).casefold()
 
 
 def _safe_id(session_id: str) -> str:

@@ -1145,6 +1145,9 @@ def test_the_steps_tab_shows_a_list_argument():
     ("localhost:8765", "file://", False),
     ("localhost:8765", "chrome-extension://abc", False),
     ("localhost:8765", "http://evil.example:8765", False),
+    # A dev proxy or TLS front that rewrites Host: the page is another origin, and is refused.
+    ("localhost:8765", "http://localhost:5173", False),
+    ("localhost:8765", "https://localhost:9443", False),
 ])
 def test_the_origin_must_be_the_dashboard_s_own(host, origin, allowed):
     """GHSA-h38m-xqhp-7jx9: scheme http(s), and the host and port the request was sent to."""
@@ -1177,7 +1180,7 @@ def test_an_open_session_s_file_cannot_be_deleted_by_a_lookalike_id(scripted, tm
     _drain(subscriber, "turn")
     stored = tmp_path / ".autose" / "sessions" / f"{target}.json"
     assert stored.is_file()
-    for lookalike in (f"{target}.", f"{target}/", f".{target}", f"{target}..."):
+    for lookalike in (f"{target}.", f"{target}/", f".{target}", f"{target}...", target.upper()):
         with pytest.raises(BridgeError) as raised:
             bridge.delete_session(lookalike)
         assert raised.value.status == 409

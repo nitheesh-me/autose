@@ -506,6 +506,19 @@ def test_every_child_gets_the_stripped_environment():
     assert _unstripped_sites() == []
 
 
+def test_nothing_in_src_opens_a_browser_in_process():
+    """Any use of `webbrowser` in `src/` (`webbrowser.open`, `from webbrowser import open`,
+    `webbrowser.get().open`) would start the browser with AutoSE's whole environment. The only
+    mention is the child's command line in `gui.cli._open_browser`."""
+    found = []
+    for path in sorted(SRC.rglob("*.py")):
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        for node in ast.walk(tree):
+            if (isinstance(node, ast.Import) and any(a.name == "webbrowser" for a in node.names)) or (isinstance(node, ast.ImportFrom) and node.module == "webbrowser") or (isinstance(node, ast.Name) and node.id == "webbrowser"):
+                found.append(f"{path.name}:{node.lineno}")
+    assert found == []
+
+
 def test_the_browser_does_not_get_autose_settings(tmp_path, monkeypatch):
     """The real opener, with `$BROWSER` a script that writes its environment to a file: the
     URL arrives, `AUTOSE_API_KEY` does not. A `webbrowser.py` in the current directory (the
