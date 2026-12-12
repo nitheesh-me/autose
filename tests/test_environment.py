@@ -190,6 +190,10 @@ def test_git_and_its_hooks_do_not_inherit_autose_s_settings(tmp_path):
     assert run_git(tmp_path, "add", "a.txt")[0]
     ok, message = run_git(
         tmp_path,
+        # run_git switches hooks off (DR-025.c910); a later -c wins, so this one call turns
+        # them back on to see what a hook would be given.
+        "-c",
+        f"core.hooksPath={tmp_path / '.git' / 'hooks'}",
         "-c",
         "user.name=Test",
         "-c",
