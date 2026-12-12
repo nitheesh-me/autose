@@ -1521,14 +1521,16 @@ class SessionBridge:
                 ),
                 None,
             )
-        if pending is None:
-            raise BridgeError("that plan is no longer waiting for a review", status=409)
-        pending.decision = PlanDecision(
-            action=action,  # type: ignore[arg-type]
-            feedback=feedback.strip(),
-            plan=plan,
-        )
-        pending.answered.set()
+            # Written under the lock, and only if nothing answered first: a
+            # stop's refusal, or another tab's answer, stands (GHSA-v5qj-6p4g-8jr9).
+            if pending is None or pending.decision is not None:
+                raise BridgeError("that plan is no longer waiting for a review", status=409)
+            pending.decision = PlanDecision(
+                action=action,  # type: ignore[arg-type]
+                feedback=feedback.strip(),
+                plan=plan,
+            )
+            pending.answered.set()
         return {"resolved": plan_id, "action": action}
 
     def set_yolo(self, enabled: bool) -> dict[str, Any]:
@@ -1540,21 +1542,22 @@ class SessionBridge:
         """
         with self._lock:
             self._yolo = bool(enabled)
-            waiting: list[_Pending] = []
-            plans: list[_PlanPending] = []
             if self._yolo:
+                # Answered under the lock, and only what nobody answered
+                # first: a Deny from another tab stands (GHSA-v5qj-6p4g-8jr9).
                 for live in self._open.values():
                     if live.unattended:
                         continue
-                    waiting.extend(item for item in live.pending.values() if item.decision is None)
-                    if live.plan_pending is not None and live.plan_pending.decision is None:
-                        plans.append(live.plan_pending)
-        for item in waiting:
-            item.decision = ApprovalDecision.allow("YOLO mode: the user lets every call run without asking")
-            item.answered.set()
-        for plan in plans:
-            plan.decision = PlanDecision.approve()
-            plan.answered.set()
+                    for item in live.pending.values():
+                        if item.decision is None:
+                            item.decision = ApprovalDecision.allow(
+                                "YOLO mode: the user lets every call run without asking"
+                            )
+                            item.answered.set()
+                    plan = live.plan_pending
+                    if plan is not None and plan.decision is None:
+                        plan.decision = PlanDecision.approve()
+                        plan.answered.set()
         return self._broadcast_state()
 
     def _review_plan(self, live: _Live, review: PlanReview) -> PlanDecision:
@@ -1610,7 +1613,7 @@ class SessionBridge:
             return self._add_workspace_allowance(standing, session_id=session_id)
         with self._lock:
             live = self._target(session_id)
-            if live.unattended:
+            if live.unattended and live.running:
                 # DR-047, DR-057: nobody watches a scheduled or watched run, and
                 # a rule is not consent for one; only `--yes` lets its calls run
                 # (GHSA-v5qj-6p4g-8jr9).
@@ -1715,19 +1718,20 @@ class SessionBridge:
             if live is not None and live.allowances.pop(standing.key, None) is not None:
                 moved = True
                 self._keep_allowances(live)
-            covered = [
-                pending
-                for one in self._open.values()
-                for pending in one.pending.values()
-                if pending.decision is None
-                and standing_for(pending.request, self._rules_for(one, workspace)) is not None
-            ]
+            for one in self._open.values():
+                for pending in one.pending.values():
+                    # Under the lock, and only what nobody answered first: a
+                    # Deny from another tab stands (GHSA-v5qj-6p4g-8jr9).
+                    if (
+                        pending.decision is None
+                        and standing_for(pending.request, self._rules_for(one, workspace))
+                        is not None
+                    ):
+                        pending.decision = ApprovalDecision.allow(
+                            f"{standing.label} were allowed for every session in this workspace"
+                        )
+                        pending.answered.set()
             allowances = _allowances_payload(live) if live is not None else []
-        for pending in covered:
-            pending.decision = ApprovalDecision.allow(
-                f"{standing.label} were allowed for every session in this workspace"
-            )
-            pending.answered.set()
         if moved and live is not None:
             self._publish_for(live, {"kind": "allowances", "allowances": allowances})
         rules = self._workspace_allowances_payload()

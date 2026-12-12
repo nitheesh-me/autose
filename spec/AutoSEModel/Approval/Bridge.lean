@@ -279,7 +279,9 @@ def addAllowance (url : Url) (b : Bridge) (lid : Nat) (tool pattern scope : Stri
       if scope == "workspace" then addWorkspace url b (some lid) rule
       else match findLive b lid with
         | none => .error "not open"
-        | some _ =>
+        | some l0 =>
+          -- GHSA-v5qj-6p4g-8jr9: a rule is not consent for a scheduled or watched run.
+          if l0.unattended && l0.running then .error "unattended" else
           let b1 := keep (updLive b lid (fun l => { l with allowances := putA l.allowances rule })) lid
           match findLive b1 lid with
           | none => .ok b1
@@ -289,6 +291,21 @@ def addAllowance (url : Url) (b : Bridge) (lid : Nat) (tool pattern scope : Stri
               q.decision == none && (standingFor url q.req rules).isSome
             .ok (updLive b1 lid (fun l =>
               { l with pending := answerIf covered (Decision.allow "standing") l.pending }))
+
+/-- **DR-047.c21.** The dashboard refuses to add a session rule to a scheduled or watched
+run while it runs (409); once it has finished, the person's own next prompt is attended and a
+rule may be added again. -/
+@[dr_claim "DR-047.c21"]
+theorem no_rule_for_an_unattended_run (url : Url) (b : Bridge) (lid : Nat) (tool pattern : String)
+    (l : Live) (hl : findLive b lid = some l) (hu : l.unattended = true) (hr : l.running = true) :
+    ∃ e, addAllowance url b lid tool pattern "session" = .error e := by
+  unfold addAllowance
+  by_cases hs : requireScope "session" = true
+  · simp only [hs, Bool.not_true, Bool.false_eq_true, if_false]
+    cases allowanceForRule url tool pattern with
+    | error _ => exact ⟨_, rfl⟩
+    | ok rule => simp [hl, hu, hr]
+  · simp [hs]
 
 /-- `revoke_allowance(allowance_id, session_id, scope)`. -/
 @[py_mirror "gui.bridge.SessionBridge.revoke_allowance"]

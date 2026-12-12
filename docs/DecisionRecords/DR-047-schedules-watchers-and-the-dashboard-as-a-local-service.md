@@ -178,7 +178,9 @@ in `automation.js`, shared by both editions.
 
 **Amended (2026-12-12, GHSA-v5qj-6p4g-8jr9):** No rule answers a call in an unattended run,
 not even one the session holds itself: `_ask` refuses before it reads any rule, and the
-dashboard refuses to add a rule to such a session (409). Only `--yes` lets its calls run.
+dashboard refuses to add a rule to such a session while its run is going (409). Only `--yes`
+lets its calls run. Once the run has finished, the person's next prompt is attended, and a rule
+may be added again.
 
 ## Consequences
 
