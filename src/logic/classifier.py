@@ -222,13 +222,43 @@ class TaskClassifier:
         return None
 
 
+_SPACES = re.compile(r"\s*")
+
+
+def _fenced(text: str) -> str | None:
+    """What ``re.search(r"```(?:json)?\\s*(.+?)```", text, re.DOTALL)`` captured.
+
+    Found with `str.find` in linear time: the pattern, tried at every fence,
+    backed off one space at a time from a long run of spaces with no closing
+    fence after it, quadratic in the run (GHSA-8jv9-hgv7-c8wm). The lazy
+    `(.+?)` ends at the first fence at least one character after where the
+    spaces stop; the only shorter way out is a fence right after the spaces,
+    which leaves the last space as the capture.
+    """
+    fence = text.find("```")
+    while fence != -1:
+        after = fence + 3
+        for start in (after + 4, after) if text.startswith("json", after) else (after,):
+            end = _SPACES.match(text, start).end()  # type: ignore[union-attr]
+            close = text.find("```", end + 1)
+            if close != -1:
+                return text[end:close]
+            if end > start and text.startswith("```", end):
+                return text[end - 1 : end]
+        fence = text.find("```", fence + 1)
+    return None
+
+
 def _json_candidates(text: str) -> list[str]:
     """Every plausible JSON object in *text*, outermost first."""
     candidates = [text]
-    fenced = re.search(r"```(?:json)?\s*(.+?)```", text, re.DOTALL)
-    if fenced:
-        candidates.append(fenced.group(1).strip())
-    brace = re.search(r"\{.*\}", text, re.DOTALL)
-    if brace:
-        candidates.append(brace.group(0))
+    fenced = _fenced(text)
+    if fenced is not None:
+        candidates.append(fenced.strip())
+    # From the first "{" to the last "}" after it: what `\{.*\}` with DOTALL
+    # matched, found in one pass. The pattern tried every "{" against the
+    # rest of the text, quadratic on a reply with many "{" and no "}".
+    first, last = text.find("{"), text.rfind("}")
+    if first != -1 and last > first:
+        candidates.append(text[first : last + 1])
     return candidates
