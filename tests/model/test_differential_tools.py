@@ -494,6 +494,15 @@ def test_git_translate(model, tmp_path_factory, ok, output):
     assert (lean["ok"], lean["output"]) == py
 
 
+@mirrors("logic.common.tools.filesystem._pattern_escapes")
+@SETTINGS
+@given(pattern=st.text(alphabet="ab./\\~$*-", max_size=8))
+def test_pattern_escapes(model, pattern):
+    from logic.common.tools.filesystem import _pattern_escapes
+
+    assert model("tools_pattern_escapes", pattern=pattern) == _pattern_escapes(pattern)
+
+
 # -- name matching -----------------------------------------------------------------
 
 LIT = st.sampled_from(list("aAbB.x"))

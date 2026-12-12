@@ -42,3 +42,11 @@ kind = "ux"
 scope = "out-of-scope"
 reason = "Polling and highlighting happen in files.js in the browser."
 python = []
+
+[[claim]]
+id = "DR-051.c910"
+quote = "`list_files` now refuses a `pattern` that is absolute (`/…`, `\\…`) or holds a `..` part, and lists an entry only when the folder it is in lands inside the workspace; `search_files` does not read a symlinked file whose target is outside it."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.tools.filesystem.list_files", "logic.common.tools.filesystem._pattern_escapes", "logic.common.tools.filesystem._folder_inside", "logic.common.tools.filesystem.search_files"]

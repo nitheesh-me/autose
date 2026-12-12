@@ -268,6 +268,7 @@ def eval (j : Json) : Except String Json := do
   | "tools_child_env" => Tools.Diff.eval "tools_child_env" j
   | "tools_git_env" => Tools.Diff.eval "tools_git_env" j
   | "tools_git_request" => Tools.Diff.eval "tools_git_request" j
+  | "tools_pattern_escapes" => Tools.Diff.eval "tools_pattern_escapes" j
   | "tools_git_translate" => Tools.Diff.eval "tools_git_translate" j
   | "tools_matches_name" => Tools.Diff.eval "tools_matches_name" j
   | "tools_facts" => Tools.Diff.eval "tools_facts" j
