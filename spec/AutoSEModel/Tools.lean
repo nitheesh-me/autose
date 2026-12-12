@@ -130,8 +130,9 @@ def editFileSchema : List String := ["path", "edits"]
 better." The timeout `run_command` is called with is the configured one, whatever arguments the
 model sends: `timeout` is not in its schema, so a call that names it is refused, and any call that
 runs gets the configured value (`-1` included, when the repo set it). What the command does with
-it is DR-085's and DR-062's: its own `timeout N` raises the limit up to 600 s
-(`Slips.own_timeout_honoured`), and a background command is not timed. -/
+it is not this claim's: its own `timeout N` raises the limit up to 600 s (DR-085,
+`Slips.own_timeout_honoured`), and a command run in the background has no time limit, as before
+(`start_in_background` is given none). -/
 @[dr_claim "DR-030.c7"]
 theorem configured_timeout_holds :
     (∀ (bound model args : Args), dispatch runCommandSchema bound model = some args →

@@ -123,7 +123,9 @@ structure Result where
   executed : Bool
   approved : Bool
   /-- The content when the executor itself answered (unknown tool, bad JSON, denial, an argument
-  the schema does not offer). -/
+  the schema does not offer). The unknown-tool and bad-JSON texts are the placeholders `unknown`
+  and `parse` here (other tests pin them), and a denial's summary is `{…}` when it cannot be
+  rendered; the refusal text is exact. -/
   denial : Option Str
   deriving DecidableEq, Repr
 
