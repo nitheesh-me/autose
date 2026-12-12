@@ -1,11 +1,10 @@
 {
   "summary": {
-    "claims": 714,
-    "in_scope": 598,
+    "claims": 715,
+    "in_scope": 599,
     "by_status": {
       "out-of-scope": 116,
-      "proved": 574,
-      "refuted": 1,
+      "proved": 576,
       "unmodelled": 23
     },
     "settled_pct": 96.2,
@@ -76,10 +75,10 @@
       "tui.headless",
       "tui.interrupt"
     ],
-    "functions_in_modelled_modules": 643,
-    "functions_mirrored": 263,
-    "mirrors_diff_tested": 318,
-    "mirrors_total": 506,
+    "functions_in_modelled_modules": 644,
+    "functions_mirrored": 264,
+    "mirrors_diff_tested": 320,
+    "mirrors_total": 508,
     "lean_theorems": 569,
     "sorry_free": true
   },
@@ -104,8 +103,7 @@
       "unmodelled": 1
     },
     "DR-005": {
-      "proved": 4,
-      "refuted": 1
+      "proved": 6
     },
     "DR-006": {
       "out-of-scope": 3
@@ -1035,18 +1033,34 @@
       "id": "DR-005.c5",
       "dr": "DR-005",
       "kind": "safety",
-      "status": "refuted",
+      "status": "proved",
       "quote": "updating only the status value and, for the implementation stage, attaching evidence (files/tests touched) per requirement.",
       "python": [
-        "logic.requirements.require_same_ids"
+        "logic.requirements.require_same_ids",
+        "logic.requirements.keep_planned_text",
+        "logic.workflows.staged.StagedWorkflow._adopt"
       ],
-      "proved_by": [],
-      "refuted_by": [
-        {
-          "decl": "AutoSE.description_rewrite_accepted",
-          "issue": 6
-        }
+      "proved_by": [
+        "AutoSE.Pipeline.Ledger.downstream_updates_status_only"
       ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-005.c6",
+      "dr": "DR-005",
+      "kind": "safety",
+      "status": "proved",
+      "quote": "A downstream ledger that gives a requirement other text does not change it: the run keeps the text the plan wrote and takes only the stage's status and evidence. The difference is noted in that stage's feedback (\"requirement text is fixed by the plan\"); the stage is not refused over it.",
+      "python": [
+        "logic.requirements.keep_planned_text",
+        "logic.workflows.staged.StagedWorkflow._adopt",
+        "logic.workflows.staged._text_kept_feedback"
+      ],
+      "proved_by": [
+        "AutoSE.Pipeline.Ledger.downstream_updates_status_only"
+      ],
+      "refuted_by": [],
       "reason": ""
     },
     {
@@ -14225,6 +14239,13 @@
       "lean": []
     },
     {
+      "python": "logic.requirements.keep_planned_text",
+      "status": "mirrored+diff-tested",
+      "lean": [
+        "AutoSE.Pipeline.Ledger.keepPlannedText"
+      ]
+    },
+    {
       "python": "logic.requirements.parse_requirements",
       "status": "mirrored+diff-tested",
       "lean": [
@@ -16823,6 +16844,13 @@
       "python": "logic.workflows.staged._skip",
       "lean": [
         "AutoSE.Tools.Slips.dropBreaks"
+      ],
+      "status": "mirrored+diff-tested"
+    },
+    {
+      "python": "logic.workflows.staged._text_kept_feedback",
+      "lean": [
+        "AutoSE.Pipeline.Ledger.textKeptFeedback"
       ],
       "status": "mirrored+diff-tested"
     },

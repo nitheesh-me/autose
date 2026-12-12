@@ -206,10 +206,12 @@ theorem missing_stage_goes_to_execute (s : Stage) (av : List Stage) (h : s ∉ a
     resolveTarget (some s) av = if Stage.execute ∈ av then .execute else av.headD .execute := by
   simp [resolveTarget, h]
 
-/-- DR-005: downstream stages update "only the status value". `require_same_ids` compares IDs
-only, so Execute can weaken what R1 promises and the weaker text becomes canonical. -/
-@[dr_refutes "DR-005.c5" 6]
-theorem description_rewrite_accepted :
+/-- Before #6: DR-005 says downstream stages update "only the status value". `require_same_ids`
+compares IDs only, and the stage's ledger was adopted whole, so Execute could weaken what R1
+promises and the weaker text became canonical. The ID check still accepts this ledger (a changed
+text is not a refusal); since #6 the plan's text is what is kept
+(`AutoSE.Pipeline.Ledger.downstream_updates_status_only`). Kept as the record of the finding. -/
+theorem description_rewrite_accepted_before :
     sameIds [⟨"R1", "divide() raises ValueError on zero", .notStarted⟩]
             [⟨"R1", "documented that divide() may fail", .implemented⟩] = true := by decide +kernel
 

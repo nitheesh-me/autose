@@ -117,6 +117,16 @@ def evalFn (fn : String) (j : Json) : Except String Json := do
     return match Ledger.requireSameIds e a with
       | none => Json.null
       | some (m, ad) => Json.mkObj [("missing", strs m), ("added", strs ad)]
+  | "pipeline_keep_text" =>
+    let ledger := fun (k : String) => do
+      let items ← j.getObjValAs? (Array Json) k
+      items.toList.mapM fun (r : Json) => do
+        return ({ id := (← getStr r "id").toList, description := (← getStr r "description").toList,
+                  status := (← getStr r "status").toList,
+                  evidence := (← getStr r "evidence").toList } : Ledger.LReq)
+    let (kept, changed) := Ledger.keepPlannedText (← ledger "planned") (← ledger "actual")
+    return Json.mkObj [("kept", Json.arr (kept.map reqJson).toArray), ("changed", strs changed),
+      ("feedback", str (Ledger.textKeptFeedback changed))]
   | "pipeline_spark_stop_reason" =>
     return toJson (Staged.sparkStopReason (← getStr j "reason")
       (← j.getObjValAs? Bool "cancel"))

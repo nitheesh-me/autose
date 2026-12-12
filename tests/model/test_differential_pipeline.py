@@ -38,6 +38,7 @@ from logic.requirements import (  # noqa: E402
     VALIDATE_STATUSES,
     Requirement,
     RequirementsFormatError,
+    keep_planned_text,
     parse_requirements,
     require_same_ids,
 )
@@ -52,6 +53,7 @@ from logic.workflows.staged import (  # noqa: E402
     _FINISHED,
     _failure_reason,
     _retry_pause,
+    _text_kept_feedback,
 )
 
 from .conftest import mirrors  # noqa: E402
@@ -159,6 +161,33 @@ def test_require_same_ids(model, expected, actual):
         assert ("invented" in message) == bool(lean["added"])
         assert set(lean["missing"]) == set(expected) - set(actual)
         assert set(lean["added"]) == set(actual) - set(expected)
+
+
+_TEXT = st.text(alphabet="ab \t\n\r\x0b\x0c\x1c\x1d\x1e\x1f", max_size=6)
+
+
+@mirrors("logic.requirements.keep_planned_text")
+@mirrors("logic.workflows.staged._text_kept_feedback")
+@SETTINGS
+@given(planned=st.lists(st.tuples(st.sampled_from(["R1", "R2", "R3"]), _TEXT), max_size=3,
+                        unique_by=lambda item: item[0]),
+       actual=st.lists(st.tuples(st.sampled_from(["R1", "R2", "R3", "R4"]), _TEXT,
+                                 st.sampled_from(["Implemented", "Verified"]),
+                                 st.sampled_from(["", "a.py"])), max_size=4))
+def test_keep_planned_text(model, planned, actual):
+    """#6: the plan's text is kept, the stage's status and evidence taken, differences noted."""
+    plan_reqs = [Requirement(i, d, "Not Started") for i, d in planned]
+    stage_reqs = [Requirement(i, d, s, e) for i, d, s, e in actual]
+    kept, changed = keep_planned_text(plan_reqs, stage_reqs)
+    lean = model("pipeline_keep_text",
+                 planned=[{"id": r.id, "description": r.description, "status": r.status,
+                           "evidence": r.evidence} for r in plan_reqs],
+                 actual=[{"id": r.id, "description": r.description, "status": r.status,
+                          "evidence": r.evidence} for r in stage_reqs])
+    assert lean["kept"] == [{"id": r.id, "description": r.description, "status": r.status,
+                             "evidence": r.evidence} for r in kept]
+    assert lean["changed"] == changed
+    assert lean["feedback"] == _text_kept_feedback(changed)
 
 
 # -- the classifier ----------------------------------------------------------------

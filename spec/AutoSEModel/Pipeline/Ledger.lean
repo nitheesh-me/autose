@@ -441,4 +441,137 @@ theorem malformed_r2_surfaces_as_dropped :
     requireSameIds [['R', '1'], ['R', '2']] [['R', '1']] = some ([['R', '2']], []) := by
   decide +kernel
 
+/-! ## A later stage keeps the plan's requirement text (#6) -/
+
+/-- The ASCII characters `str.split()` splits on: the six whitespace characters and the four
+separators `\x1c`–`\x1f`. (`str.split()` also splits on non-ASCII separators such as U+00A0;
+the model leaves them out.) -/
+def isSpace (c : Char) : Bool :=
+  c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == '\x0b' || c == '\x0c' ||
+  c == '\x1c' || c == '\x1d' || c == '\x1e' || c == '\x1f'
+
+def wordsAux : Str → Str → List Str
+  | [], cur => if cur.isEmpty then [] else [cur.reverse]
+  | c :: cs, cur =>
+    if isSpace c then (if cur.isEmpty then wordsAux cs [] else cur.reverse :: wordsAux cs [])
+    else wordsAux cs (c :: cur)
+
+/-- `str.split()`: the words of a text, whatever whitespace is between them. -/
+def words (s : Str) : List Str := wordsAux s []
+
+/-- The planned requirement with this ID. (Python's `dict` keeps the last of a repeated ID and
+`find?` the first; a parsed ledger never repeats one, `parsed_ids_distinct`.) -/
+def plannedFor (planned : List LReq) (i : Str) : Option LReq := planned.find? (·.id == i)
+
+/-- What a later stage's requirement becomes: the plan's text, with its own status and
+evidence. -/
+def keepOne (planned : List LReq) (a : LReq) : LReq :=
+  match plannedFor planned a.id with
+  | some p => { a with description := p.description }
+  | none => a
+
+/-- Whether the stage gave this requirement other text than the plan, beyond whitespace. -/
+def textDiffers (planned : List LReq) (a : LReq) : Bool :=
+  match plannedFor planned a.id with
+  | some p => words p.description != words a.description
+  | none => false
+
+/-- `keep_planned_text`: the ledger, and the IDs whose text differed. -/
+@[py_mirror "logic.requirements.keep_planned_text"]
+def keepPlannedText (planned actual : List LReq) : List LReq × List Str :=
+  (actual.map (keepOne planned), (actual.filter (textDiffers planned)).map (·.id))
+
+/-- `REQUIREMENT_TEXT_FIXED`. -/
+def textFixed : Str := "requirement text is fixed by the plan".toList
+
+/-- `_text_kept_feedback`: the stage's feedback when its ledger gave requirements other text. -/
+@[py_mirror "logic.workflows.staged._text_kept_feedback"]
+def textKeptFeedback (ids : List Str) : Str :=
+  if ids.isEmpty then [] else textFixed ++ ": kept the planned text of ".toList ++ ", ".toList.intercalate ids
+
+/-- The feedback says "requirement text is fixed by the plan" exactly when some text differed. -/
+theorem feedback_notes_text (ids : List Str) : textFixed <+: textKeptFeedback ids ↔ ids ≠ [] := by
+  cases ids with
+  | nil => simp [textKeptFeedback, textFixed]
+  | cons i rest =>
+    simp only [textKeptFeedback, List.isEmpty_cons, Bool.false_eq_true, ↓reduceIte, ne_eq,
+      reduceCtorEq, not_false_eq_true, iff_true, List.append_assoc]
+    exact List.prefix_append _ _
+
+theorem keepOne_id (planned : List LReq) (a : LReq) : (keepOne planned a).id = a.id := by
+  unfold keepOne; split <;> rfl
+
+theorem keepOne_status (planned : List LReq) (a : LReq) :
+    (keepOne planned a).status = a.status := by
+  unfold keepOne; split <;> rfl
+
+theorem keepOne_evidence (planned : List LReq) (a : LReq) :
+    (keepOne planned a).evidence = a.evidence := by
+  unfold keepOne; split <;> rfl
+
+theorem plannedFor_some (planned : List LReq) (i : Str) (h : i ∈ planned.map (·.id)) :
+    ∃ p, plannedFor planned i = some p := by
+  simp only [List.mem_map] at h
+  obtain ⟨q, hq, rfl⟩ := h
+  cases hf : plannedFor planned q.id with
+  | some p => exact ⟨p, rfl⟩
+  | none =>
+    simp only [plannedFor, List.find?_eq_none] at hf
+    exact absurd (by simp) (hf q hq)
+
+/-- DR-005 (#6): a later stage updates only the status and evidence. Whenever its ledger
+passes the ID check (DR-005.c1), what is kept has the stage's IDs, statuses and evidence, in its
+order, and every requirement's text is the plan's. A text that differs, beyond whitespace, is
+noted by ID, and the stage's feedback then says "requirement text is fixed by the plan"; it is not
+a refusal: the result is defined for every ledger the ID check accepts. -/
+@[dr_claim "DR-005.c5" "DR-005.c6"]
+theorem downstream_updates_status_only (planned actual : List LReq)
+    (h : requireSameIds (planned.map (·.id)) (actual.map (·.id)) = none) :
+    (keepPlannedText planned actual).1.map (·.id) = actual.map (·.id) ∧
+    (keepPlannedText planned actual).1.map (·.status) = actual.map (·.status) ∧
+    (keepPlannedText planned actual).1.map (·.evidence) = actual.map (·.evidence) ∧
+    (∀ r ∈ (keepPlannedText planned actual).1,
+      (plannedFor planned r.id).map (·.description) = some r.description) ∧
+    (∀ a ∈ actual, (∃ p, plannedFor planned a.id = some p ∧
+        words p.description ≠ words a.description) → a.id ∈ (keepPlannedText planned actual).2) ∧
+    (∀ i ∈ (keepPlannedText planned actual).2, ∃ a ∈ actual, a.id = i ∧
+      ∃ p, plannedFor planned a.id = some p ∧ words p.description ≠ words a.description) ∧
+    (textFixed <+: textKeptFeedback (keepPlannedText planned actual).2 ↔
+      (keepPlannedText planned actual).2 ≠ []) := by
+  have hall := ((same_ids_iff _ _).mp h).2
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, feedback_notes_text _⟩
+  · simp [keepPlannedText, keepOne_id]
+  · simp [keepPlannedText, keepOne_status]
+  · simp [keepPlannedText, keepOne_evidence]
+  · intro r hr
+    simp only [keepPlannedText, List.mem_map] at hr
+    obtain ⟨a, ha, rfl⟩ := hr
+    obtain ⟨p, hp⟩ := plannedFor_some planned a.id (hall _ (List.mem_map_of_mem ha))
+    simp [keepOne, hp]
+  · intro a ha ⟨p, hp, hne⟩
+    simp only [keepPlannedText, List.mem_map, List.mem_filter]
+    exact ⟨a, ⟨ha, by simp [textDiffers, hp, hne]⟩, rfl⟩
+  · intro i hi
+    simp only [keepPlannedText, List.mem_map, List.mem_filter] at hi
+    obtain ⟨a, ⟨ha, hd⟩, rfl⟩ := hi
+    refine ⟨a, ha, rfl, ?_⟩
+    unfold textDiffers at hd
+    split at hd
+    · rename_i p hp
+      exact ⟨p, hp, by simpa using hd⟩
+    · cases hd
+
+/-- The #6 witness, now: Execute's R1 keeps the plan's text, takes `Implemented`, and is noted. -/
+theorem description_rewrite_kept :
+    keepPlannedText
+      [⟨"R1".toList, "divide() raises ValueError on zero".toList, "Not Started".toList, []⟩]
+      [⟨"R1".toList, "documented that divide() may fail".toList, "Implemented".toList, []⟩] =
+    ([⟨"R1".toList, "divide() raises ValueError on zero".toList, "Implemented".toList, []⟩],
+     ["R1".toList]) := by decide +kernel
+
+/-- Whitespace alone is not other text. -/
+theorem whitespace_is_not_a_rewrite :
+    (keepPlannedText [⟨"R1".toList, "a  b".toList, [], []⟩] [⟨"R1".toList, " a\tb ".toList, [], []⟩]).2
+      = [] := by decide +kernel
+
 end AutoSE.Pipeline.Ledger

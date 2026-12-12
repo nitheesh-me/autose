@@ -355,6 +355,12 @@ class ActivityIndicator:
         requirements = event.data.get("requirements") or []
         if requirements:
             self._print_above(requirements_table(requirements))
+        feedback = event.data.get("feedback") or ""
+        if feedback:
+            # The stage gave a requirement other text; the plan's is kept (#6).
+            self._print_above(
+                Text(f"  {THEME.warn_glyph} {feedback}", style=THEME.warning)
+            )
         self._stage_label = ""
         self._state = "thinking"
         self._refresh()

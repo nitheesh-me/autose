@@ -452,6 +452,7 @@ def eval (j : Json) : Except String Json := do
       ("rule_writers", toJson (Approval.Facts.ruleWriters.map (fun (m, v) => [toJson m, toJson v])))]
   | "pipeline_parse" => Pipeline.JsonIO.evalFn "pipeline_parse" j
   | "pipeline_same_ids" => Pipeline.JsonIO.evalFn "pipeline_same_ids" j
+  | "pipeline_keep_text" => Pipeline.JsonIO.evalFn "pipeline_keep_text" j
   | "pipeline_scan" => Pipeline.JsonIO.evalFn "pipeline_scan" j
   | "pipeline_spark_stop_reason" => Pipeline.JsonIO.evalFn "pipeline_spark_stop_reason" j
   | "pipeline_spark_edits" => Pipeline.JsonIO.evalFn "pipeline_spark_edits" j

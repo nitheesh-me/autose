@@ -161,8 +161,12 @@ class RequestMemory:
         # How many times each stage was sent back, all told. The digest keeps
         # only the last few attempts, so it cannot count them itself (#28).
         self._attempt_counts: dict[str, int] = {}
-        #: The canonical ledger. Replaced wholesale by each stage that owns it.
+        #: The canonical ledger. Replaced wholesale by each stage that owns it,
+        #: except for the requirements' text, which stays the plan's (#6).
         self.requirements: tuple = ()
+        #: IDs whose text the last adopted ledger gave differently from the
+        #: plan's; kept as planned, and noted in that stage's feedback (#6).
+        self.requirement_text_kept: tuple[str, ...] = ()
         #: Files this request changed, in the order they were first touched.
         self._files_changed: list[str] = []
         #: Commands run since the last accepted write, with their output.
