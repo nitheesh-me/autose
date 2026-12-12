@@ -29,7 +29,7 @@ python = ["logic.session.Session.request_tier", "logic.session.Session.choose_ti
 
 [[claim]]
 id = "DR-049.c4"
-quote = "That only happens on an explicit choice, which is shown in the picker and announced as a tier change."
+quote = "That only happens on an explicit choice"
 kind = "safety"
 scope = "model"
 reason = ""
@@ -57,4 +57,12 @@ quote = "Rejected. The picker is already a deliberate act; a second question for
 kind = "ux"
 scope = "out-of-scope"
 reason = "An alternative considered and rejected: a statement about the design, not about the code."
+python = []
+
+[[claim]]
+id = "DR-049.c8"
+quote = "which is shown in the picker and announced as a tier change."
+kind = "ux"
+scope = "out-of-scope"
+reason = "What the dashboard's picker and the terminal print on a tier change: page rendering (dashboard page model, SCOPE.md) and terminal output (terminal screen model)."
 python = []

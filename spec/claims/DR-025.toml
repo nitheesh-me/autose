@@ -76,7 +76,7 @@ reason = ""
 python = ["logic.common.tools.git._git", "logic.common.tools.git._scope", "logic.common.tools.git._pathspec"]
 
 [[claim]]
-id = "DR-025.c910"
+id = "DR-025.c912"
 quote = "The git tools run no program a repository's config names: every git call AutoSE makes passes `-c core.fsmonitor= -c core.hooksPath=/dev/null -c diff.external=`, and `diff`, `log` and `show` also pass `--no-ext-diff --no-textconv`; and `write_file` and `edit_file` refuse any path in git's own folder"
 kind = "safety"
 scope = "model"

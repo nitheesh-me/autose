@@ -488,7 +488,7 @@ def test_git_request(model, tmp_path_factory, kind, path, staged, n, where):
         if git is None:
             return _REAL_RUN(argv, **kw)
         argv = git
-        # `run_git` switches off what a repository's config could run (DR-025.c910,
+        # `run_git` switches off what a repository's config could run (DR-025.c912,
         # `AutoSE.Tools.GitGuard.harden`); compared here without it.
         pins = len(repository._NO_PROGRAMS)
         assert argv[2 : 2 + pins] == list(repository._NO_PROGRAMS)

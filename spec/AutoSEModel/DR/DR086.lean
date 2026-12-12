@@ -1,0 +1,59 @@
+/-
+DR-086: Commands Run in a Sandbox.
+
+Every rule the claim register samples, as a named `Prop` (the statement of the theorem that
+proves it), each quoting the sentence it states, and the headline `spec`, their conjunction:
+the rules are independent decisions, each already conditional or universal in its statement.
+
+Registered out of scope in `spec/claims/DR-086.toml`, with their reasons:
+* DR-086.c12: Start-up output of three front ends and the dashboard's warnings; tested by tests/test_no_sandbox_allowances.py.
+-/
+import AutoSEModel.Approval.NoSandbox
+import AutoSEModel.Tools.Sandbox
+import AutoSEModel.Tools.SandboxRun
+
+namespace AutoSE.DR.DR_086
+
+/-- "The workspace read-write. It is the only read-write entry." (DR-086.c1) -/
+def c1 : Prop := type_of% @AutoSE.Tools.Sandbox.write_persists_only_in_workspace
+
+/-- "A later entry covers an earlier one on its own path and below, so what a path is, is decided by the last entry at it or above it" (DR-086.c2) -/
+def c2 : Prop := type_of% @AutoSE.Tools.Sandbox.later_entry_decides
+
+/-- "Secrets hidden, wherever they are and last, so no entry above can show them again" (DR-086.c3) -/
+def c3 : Prop := type_of% @AutoSE.Tools.Sandbox.hidden_stays_hidden
+
+/-- "The home directory replaced by an empty directory in memory." (DR-086.c4) -/
+def c4 : Prop := type_of% @AutoSE.Tools.Sandbox.home_is_a_stand_in
+
+/-- "The shapes the shell check missed have no effect outside the workspace any more where the sandbox runs" (DR-086.c5) -/
+def c5 : Prop := type_of% @AutoSE.Tools.Sandbox.confined_whatever_the_command
+
+/-- "Every command AutoSE runs for the agent runs in a bubblewrap sandbox where one is available." (DR-086.c6) -/
+def c6 : Prop := type_of% @AutoSE.Tools.SandboxRun.agent_commands_are_boxed
+
+/-- "never from a workspace's `.autose/config.yaml`: the commands being confined can write that file." (DR-086.c7) -/
+def c7 : Prop := type_of% @AutoSE.Tools.SandboxRun.workspace_file_never_sets_sandbox
+
+/-- "commands run as before, under the shell check alone. The start-up warnings say so once, with the reason." (DR-086.c8) -/
+def c8 : Prop := type_of% @AutoSE.Tools.SandboxRun.without_backend_runs_as_before
+
+/-- "`sandbox: {mode: require}` refuses every command instead, saying why" (DR-086.c9) -/
+def c9 : Prop := type_of% @AutoSE.Tools.SandboxRun.require_refuses_every_command
+
+/-- "a command is approved, then checked, then run in the sandbox." (DR-086.c10) -/
+def c10 : Prop := type_of% @AutoSE.Tools.SandboxRun.approved_then_checked_then_boxed
+
+/-- "Without a sandbox, no standing allowance covers a command: every `run_command` call is put to the person." (DR-086.c11) -/
+def c11 : Prop := type_of% @AutoSE.Approval.NoSandbox.every_command_asks
+
+/-- DR-086 decides: Commands Run in a Sandbox. -/
+def spec : Prop := c1 ∧ c2 ∧ c3 ∧ c4 ∧ c5 ∧ c6 ∧ c7 ∧ c8 ∧ c9 ∧ c10 ∧ c11
+
+/-- **DR-086**, the headline. -/
+@[dr_claim "DR-086"]
+theorem holds : spec :=
+  ⟨@AutoSE.Tools.Sandbox.write_persists_only_in_workspace, @AutoSE.Tools.Sandbox.later_entry_decides, @AutoSE.Tools.Sandbox.hidden_stays_hidden, @AutoSE.Tools.Sandbox.home_is_a_stand_in, @AutoSE.Tools.Sandbox.confined_whatever_the_command, @AutoSE.Tools.SandboxRun.agent_commands_are_boxed, @AutoSE.Tools.SandboxRun.workspace_file_never_sets_sandbox, @AutoSE.Tools.SandboxRun.without_backend_runs_as_before, @AutoSE.Tools.SandboxRun.require_refuses_every_command, @AutoSE.Tools.SandboxRun.approved_then_checked_then_boxed, @AutoSE.Approval.NoSandbox.every_command_asks⟩
+
+end AutoSE.DR.DR_086
+

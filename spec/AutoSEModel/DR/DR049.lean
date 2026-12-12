@@ -13,20 +13,33 @@ import AutoSEModel.Pipeline.Facts
 namespace AutoSE.DR.DR_049
 open AutoSE
 
+/-- The functions under `src/` that call `Session.choose_tier`: the dashboard's picker
+(`SessionBridge.request_tier`), a tier named with a request (`Session.stream`) and the terminal's
+`/tier` (`tui.commands._tier`). Read from the source by `test_dr049_facts`. -/
+def chooseTierCallers : List String :=
+  ["gui.bridge.SessionBridge.request_tier", "logic.session.Session.stream", "tui.commands._tier"]
+
 /-- "`request_tier` keeps the ratchet and is used only for classification." -/
 def ratchetForClassification : Prop :=
   Pipeline.Facts.requestTierCallers.all (·.2) = true ∧
   ∀ c p, stepTier c (.classified p) = ratchet (some c) p
 
-/-- "`choose_tier` sets the tier the person picked, higher or lower." -/
-def choiceUsedAsChosen : Prop := ∀ c t, stepTier c (.chosen (.known t)) = t
+/-- "`choose_tier` sets the tier the person picked, higher or lower. The dashboard's picker, the
+terminal's `/tier` and a tier named with a request all use it." The callers of
+`Session.choose_tier` are those three (`chooseTierCallers`, read from the source). -/
+def choiceUsedAsChosen : Prop :=
+  (∀ c t, stepTier c (.chosen (.known t)) = t) ∧
+  chooseTierCallers =
+    ["gui.bridge.SessionBridge.request_tier", "logic.session.Session.stream", "tui.commands._tier"]
 
 /-- "Auto classification after a manual choice still ratchets from the chosen tier." -/
 def classifyFromChoice : Prop :=
   ∀ c t p, stepTier (stepTier c (.chosen (.known t))) (.classified p) = ratchet (some t) p
 
 /-- "That only happens on an explicit choice": the tier goes down only when a person chooses
-one; classification and a restored record never lower it. -/
+one; classification and a restored record never lower it. (The rest of that sentence, "which is
+shown in the picker and announced as a tier change", is what the page and the terminal print,
+registered out of scope as DR-049.c8.) -/
 def lowerOnlyByChoice : Prop :=
   ∀ c e, (stepTier c e).rank < c.rank → ∃ x, e = .chosen x
 
@@ -49,7 +62,7 @@ theorem lowered_only_by_choice : lowerOnlyByChoice := lower_only_by_choice
 /-- **DR-049**, the headline: every rule above holds of the model. -/
 @[dr_claim "DR-049"]
 theorem holds : spec :=
-  ⟨Pipeline.Facts.request_tier_for_classification, chosen_is_used,
+  ⟨Pipeline.Facts.request_tier_for_classification, ⟨chosen_is_used, rfl⟩,
     fun c t p => (Pipeline.Facts.classify_after_choice c t p).1, lower_only_by_choice⟩
 
 end AutoSE.DR.DR_049

@@ -100,6 +100,8 @@ def load_claims() -> tuple[dict[str, dict], list[str]]:
                 problems.append(f"{claim['id']}: quote not found in {source}")
             if claim["scope"] == "out-of-scope" and not claim.get("reason"):
                 problems.append(f"{claim['id']}: out-of-scope without a reason")
+            if claim["id"] in claims:
+                problems.append(f"{claim['id']}: registered twice")
             claims[claim["id"]] = {**claim, "dr": doc["dr"], "title": doc.get("title", ""),
                                    "dr_status": doc.get("status", ""), "source": source}
     return claims, problems

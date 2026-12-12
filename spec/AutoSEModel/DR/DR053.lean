@@ -49,6 +49,8 @@ calls are still refused." -/
 def unattendedNotCovered : Prop :=
   ∀ (url : Url) (b : Bridge) (live : Live) (r : Req), live.unattended = true →
     askDecide url { b with yolo := true } live r = askDecide url { b with yolo := false } live r ∧
+    (live.stopped = false →
+      askDecide url { b with yolo := true } live r = some (Decision.deny unattendedReason)) ∧
     reviewDecide { b with yolo := true } live = none ∧
     (∀ e, ∀ l ∈ b.lives, l.unattended = true → l ∈ (setYolo b e).lives)
 
@@ -94,7 +96,8 @@ theorem unasked_when_on_claim : unaskedWhenOn := unasked_when_on
 theorem holds : spec :=
   ⟨yolo_answers_everything, yolo_leaves_allowances,
    ⟨yolo_starts_off, Facts.yolo_only_in_memory⟩,
-   fun url b live r hu => yolo_skips_unattended url b live r hu,
+   fun url b live r hu => ⟨(yolo_skips_unattended url b live r hu).1,
+     fun hs => by simp [askDecide, hs, hu], (yolo_skips_unattended url b live r hu).2⟩,
    ⟨rfl, fun url b live r tools policy call hy hu hs hg ht hp gate hgate =>
      yolo_recorded url b live r tools policy call hy hu hs hg ht hp gate hgate⟩,
    unasked_when_on⟩

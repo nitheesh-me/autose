@@ -3,7 +3,10 @@ DR-065: Count Installs in the Installers, Not in AutoSE.
 
 The one rule about this repository's code is that AutoSE itself counts nothing: the counting is
 the installers', which live with the website, not in `src/`. That rule is stated as a fact about
-the source, checked by `tests/model/test_differential_pipeline.py::test_autose_counts_nothing`.
+the source, checked by `tests/model/test_differential_pipeline.py::test_autose_counts_nothing`
+through `autose-model`'s `dr_facts`. The check is a search of `src/` for the counter's two names
+(`install-counter`, `AUTOSE_NO_COUNT`), not a proof that no request AutoSE makes counts anything;
+what AutoSE contacts at all is its providers and the web tools (DR-006, DR-023).
 
 Not about this code (out of scope in `spec/claims/DR-065.toml`): what the installers send and
 when (`install.sh`, `install.ps1` are not in this repository), and the maintainers' handling of

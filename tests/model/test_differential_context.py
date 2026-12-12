@@ -684,14 +684,17 @@ def test_fit(model, case):
 
 @mirrors("logic.common.context.DEFAULT_SAFETY_FACTOR")
 @pytest.mark.parametrize("hundredths", [0, 50, 99, 100, 101, 110, 250])
-def test_safety_factor_default_and_floor(hundredths):
+def test_safety_factor_default_and_floor(model, hundredths):
     """`AutoSE.DR.DR_010.defaultSafety` and `acceptsFactor`: the default is 1.10, and a factor
     below 1 is refused (DR-010.c3)."""
     from logic.common.context import DEFAULT_SAFETY_FACTOR
 
-    assert DEFAULT_SAFETY_FACTOR == 110 / 100
+    facts = model("dr_facts")
+    num, den = facts["default_safety"]
+    assert num / den == DEFAULT_SAFETY_FACTOR
+    accepted = dict(zip([0, 50, 99, 100, 101, 110, 250], facts["accepts_factor"]))
     factor = hundredths / 100
-    if hundredths >= 100:
+    if accepted[hundredths]:
         ContextBudget(context_limit=1000, safety_factor=factor)
     else:
         with pytest.raises(ValueError, match=r"safety_factor must be >= 1\.0"):

@@ -326,10 +326,20 @@ def eval (j : Json) : Except String Json := do
         DR.DR_051.Entry)
     return toJson (DR.DR_051.keepChecks (← j.getObjValAs? Bool "scratch_link")
       (← j.getObjValAs? Bool "is_dir") es ((← j.getObjValAs? (Array String) "kept").toList))
+  | "dr_facts" =>
+    return Json.mkObj [("choose_tier_callers", toJson DR.DR_049.chooseTierCallers),
+      ("counter_mentions", toJson DR.DR_065.counterMentions),
+      ("edition_flags", toJson DR.DR_013.editionFlags),
+      ("gui_in_public_tree", toJson DR.DR_013.guiInPublicTree),
+      ("default_safety", toJson [DR.DR_010.defaultSafety.1, DR.DR_010.defaultSafety.2]),
+      ("accepts_factor", toJson ([0, 50, 99, 100, 101, 110, 250].map fun n =>
+        DR.DR_010.acceptsFactor n 100))]
   | "dr006_facts" =>
     return Json.mkObj [("vendor_imports", toJson DR.DR_006.vendorImports),
       ("provider_models", toJson (DR.DR_006.providerModels.map fun pm => [pm.1, pm.2])),
-      ("quirk_leaks", toJson DR.DR_006.quirkLeaks)]
+      ("quirk_leaks", toJson DR.DR_006.quirkLeaks),
+      ("any_endpoint", toJson [toJson DR.DR_006.anyEndpointProvider.1,
+        toJson DR.DR_006.anyEndpointProvider.2.1, toJson DR.DR_006.anyEndpointProvider.2.2])]
   | "sandbox_decide" => Tools.Diff.eval "sandbox_decide" j
   | "sandbox_choose" => Tools.Diff.eval "sandbox_choose" j
   | "slips_wait_seconds" => Tools.SlipsJson.evalFn "slips_wait_seconds" j

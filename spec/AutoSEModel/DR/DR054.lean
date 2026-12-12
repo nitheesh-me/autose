@@ -14,6 +14,7 @@ this tree), and DR-032's packaging rule.
 -/
 import AutoSEModel.Dashboard.Facts
 import AutoSEModel.Pipeline.Facts
+import AutoSEModel.Tools.ReadOnly
 
 namespace AutoSE.DR.DR_054
 open AutoSE
@@ -33,19 +34,33 @@ def forgeStartsWithDesign : Prop :=
   Pipeline.Facts.forgeStages.head? = some "design" ∧
   resolveTarget (some .design) [.design, .plan, .execute] = .design
 
-/-- "The free Design stage is **read-only**." -/
+/-- "The free Design stage is **read-only**.": it has no file-writing tool, and its `run_command`
+runs only DR-085's read-only programs (`Tools.ReadOnly.ReadsOnly`), so `echo x > a.py` is
+refused. -/
 def designReadOnly : Prop :=
-  "write_file" ∉ Dashboard.Facts.designTools ∧ "edit_file" ∉ Dashboard.Facts.designTools
+  "write_file" ∉ Dashboard.Facts.designTools ∧ "edit_file" ∉ Dashboard.Facts.designTools ∧
+  Tools.ReadOnly.ReadsOnly "design"
 
 /-- "The note is the `design_doc` artifact, handed to Plan, Execute and Validate as the approach
 already decided. It writes no file, so there is no decision-records directory, no write guard,
-and no ADR in the repository." -/
+and no ADR in the repository." As amended by DR-083 there is no Validate: the note is handed to
+every stage after Design, which are Plan and Execute; and Design writes no file
+(`designReadOnly`). -/
 def noteHandedOn : Prop :=
   Dashboard.Facts.designArtifact = ["design_doc"] ∧
   (Dashboard.Facts.forgeStages.tail.all fun s =>
     (Dashboard.Facts.handed Dashboard.Facts.forgeStages Dashboard.Facts.forgeArtifact s
       (fun _ => true)).contains "design_doc") = true ∧
-  "write_file" ∉ Dashboard.Facts.designTools
+  Dashboard.Facts.forgeStages.tail = ["plan", "execute"] ∧
+  "write_file" ∉ Dashboard.Facts.designTools ∧ Tools.ReadOnly.ReadsOnly "design"
+
+/-- The note's recipients as written: Plan, Execute and Validate (superseded by DR-083). -/
+def noteToValidate : Prop := Dashboard.Facts.forgeStages.tail = ["plan", "execute", "validate"]
+
+/-- The recipients as written and DR-083's stage list cannot both hold. -/
+theorem note_recipients_superseded : ¬ (noteToValidate ∧ noteHandedOn) := by
+  rintro ⟨h1, -, -, h2, -⟩
+  rw [h1] at h2; exact absurd h2 (by decide)
 
 /-- "`tuning.forge` and the `prompts.design` override are honoured in the free edition." -/
 def forgeConfigHonoured : Prop :=
@@ -81,7 +96,10 @@ theorem classified_to_forge_claim : classifiedToForge := classified_to_forge
 @[dr_claim "DR-054"]
 theorem holds : spec :=
   ⟨⟨by decide, by decide, by decide⟩, Pipeline.Facts.no_validate_stage.2.1,
-   Dashboard.Facts.design_read_only, Dashboard.Facts.design_note_handed_on,
+   ⟨Dashboard.Facts.design_read_only.1, Dashboard.Facts.design_read_only.2,
+     Tools.ReadOnly.design_stage_writes_nothing⟩,
+   ⟨Dashboard.Facts.design_note_handed_on.1, Dashboard.Facts.design_note_handed_on.2.1, by decide,
+     Dashboard.Facts.design_note_handed_on.2.2, Tools.ReadOnly.design_stage_writes_nothing⟩,
    Dashboard.Facts.forge_tuning_and_prompt, classified_to_forge⟩
 
 end AutoSE.DR.DR_054

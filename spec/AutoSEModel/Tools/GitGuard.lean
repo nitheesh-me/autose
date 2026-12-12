@@ -24,7 +24,7 @@ import AutoSEModel.Tools.Env
 
 namespace AutoSE.Tools.GitGuard
 
-/-- The first three pins of `_NO_PROGRAMS` (DR-025.c910). -/
+/-- The first three pins of `_NO_PROGRAMS` (DR-025.c912). -/
 def programPins : List String :=
   ["-c", "core.fsmonitor=", "-c", "core.hooksPath=/dev/null", "-c", "diff.external="]
 
@@ -97,10 +97,10 @@ part is refused. -/
 @[py_mirror "logic.common.workspace.Workspace.git_refusal"]
 def gitRefused (parts : List String) : Bool := parts.any (· == ".git")
 
-/-- **DR-025.c910.** Every git call AutoSE makes starts by switching off `core.fsmonitor`, hooks
+/-- **DR-025.c912.** Every git call AutoSE makes starts by switching off `core.fsmonitor`, hooks
 and `diff.external`, a diffing subcommand also gets `--no-ext-diff --no-textconv`, and the edit
 tools refuse any path with a `.git` part: `.git/config`, `.git/hooks/…`, a nested repository's. -/
-@[dr_claim "DR-025.c910"]
+@[dr_claim "DR-025.c912"]
 theorem git_runs_no_configured_program :
     (∀ args, (harden args).take 6 = programPins) ∧
     (∀ args s, subOf args = some s → s ∈ diffing →

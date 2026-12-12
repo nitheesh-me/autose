@@ -1,10 +1,10 @@
 {
   "summary": {
-    "claims": 786,
-    "in_scope": 663,
+    "claims": 789,
+    "in_scope": 665,
     "by_status": {
-      "out-of-scope": 123,
-      "proved": 657,
+      "out-of-scope": 124,
+      "proved": 659,
       "refuted": 2,
       "unmodelled": 4
     },
@@ -88,11 +88,11 @@
     "functions_mirrored": 293,
     "mirrors_diff_tested": 397,
     "mirrors_total": 598,
-    "lean_theorems": 666,
+    "lean_theorems": 724,
     "sorry_free": true,
     "headlines": {
-      "missing": 68,
-      "proved": 11
+      "missing": 11,
+      "proved": 68
     }
   },
   "headlines": {
@@ -109,176 +109,176 @@
       "status": "missing"
     },
     "DR-003": {
-      "decl": "",
-      "status": "missing"
+      "decl": "AutoSE.DR.DR_003.holds",
+      "status": "proved"
     },
     "DR-004": {
       "decl": "",
       "status": "missing"
     },
     "DR-005": {
-      "decl": "",
-      "status": "missing"
+      "decl": "AutoSE.DR.DR_005.holds",
+      "status": "proved"
     },
     "DR-006": {
       "decl": "AutoSE.DR.DR_006.holds",
       "status": "proved"
     },
     "DR-007": {
-      "decl": "",
-      "status": "missing"
+      "decl": "AutoSE.DR.DR_007.holds",
+      "status": "proved"
     },
     "DR-008": {
-      "decl": "",
-      "status": "missing"
+      "decl": "AutoSE.DR.DR_008.holds",
+      "status": "proved"
     },
     "DR-009": {
-      "decl": "",
-      "status": "missing"
+      "decl": "AutoSE.DR.DR_009.holds",
+      "status": "proved"
     },
     "DR-010": {
       "decl": "AutoSE.DR.DR_010.holds",
       "status": "proved"
     },
     "DR-011": {
-      "decl": "",
-      "status": "missing"
+      "decl": "AutoSE.DR.DR_011.holds",
+      "status": "proved"
     },
     "DR-012": {
-      "decl": "",
-      "status": "missing"
+      "decl": "AutoSE.DR.DR_012.holds",
+      "status": "proved"
     },
     "DR-013": {
       "decl": "AutoSE.DR.DR_013.holds",
       "status": "proved"
     },
     "DR-014": {
-      "decl": "",
-      "status": "missing"
+      "decl": "AutoSE.DR.DR_014.holds",
+      "status": "proved"
     },
     "DR-015": {
-      "decl": "",
-      "status": "missing"
+      "decl": "AutoSE.DR.DR_015.holds",
+      "status": "proved"
     },
     "DR-016": {
-      "decl": "",
-      "status": "missing"
+      "decl": "AutoSE.DR.DR_016.holds",
+      "status": "proved"
     },
     "DR-017": {
-      "decl": "",
-      "status": "missing"
+      "decl": "AutoSE.DR.DR_017.holds",
+      "status": "proved"
     },
     "DR-019": {
-      "decl": "",
-      "status": "missing"
+      "decl": "AutoSE.DR.DR_019.holds",
+      "status": "proved"
     },
     "DR-020": {
-      "decl": "",
-      "status": "missing"
+      "decl": "AutoSE.DR.DR_020.holds",
+      "status": "proved"
     },
     "DR-021": {
-      "decl": "",
-      "status": "missing"
+      "decl": "AutoSE.DR.DR_021.holds",
+      "status": "proved"
     },
     "DR-022": {
-      "decl": "",
-      "status": "missing"
+      "decl": "AutoSE.DR.DR_022.holds",
+      "status": "proved"
     },
     "DR-023": {
-      "decl": "",
-      "status": "missing"
+      "decl": "AutoSE.DR.DR_023.holds",
+      "status": "proved"
     },
     "DR-024": {
-      "decl": "",
-      "status": "missing"
+      "decl": "AutoSE.DR.DR_024.holds",
+      "status": "proved"
     },
     "DR-025": {
-      "decl": "",
-      "status": "missing"
+      "decl": "AutoSE.DR.DR_025.holds",
+      "status": "proved"
     },
     "DR-026": {
-      "decl": "",
-      "status": "missing"
+      "decl": "AutoSE.DR.DR_026.holds",
+      "status": "proved"
     },
     "DR-027": {
-      "decl": "",
-      "status": "missing"
+      "decl": "AutoSE.DR.DR_027.holds",
+      "status": "proved"
     },
     "DR-029": {
-      "decl": "",
-      "status": "missing"
+      "decl": "AutoSE.DR.DR_029.holds",
+      "status": "proved"
     },
     "DR-030": {
-      "decl": "",
-      "status": "missing"
+      "decl": "AutoSE.DR.DR_030.holds",
+      "status": "proved"
     },
     "DR-031": {
-      "decl": "",
-      "status": "missing"
+      "decl": "AutoSE.DR.DR_031.holds",
+      "status": "proved"
     },
     "DR-032": {
-      "decl": "",
-      "status": "missing"
+      "decl": "AutoSE.DR.DR_032.holds",
+      "status": "proved"
     },
     "DR-033": {
-      "decl": "",
-      "status": "missing"
+      "decl": "AutoSE.DR.DR_033.holds",
+      "status": "proved"
     },
     "DR-034": {
-      "decl": "",
-      "status": "missing"
+      "decl": "AutoSE.DR.DR_034.holds",
+      "status": "proved"
     },
     "DR-035": {
-      "decl": "",
-      "status": "missing"
+      "decl": "AutoSE.DR.DR_035.holds",
+      "status": "proved"
     },
     "DR-036": {
-      "decl": "",
-      "status": "missing"
+      "decl": "AutoSE.DR.DR_036.holds",
+      "status": "proved"
     },
     "DR-037": {
-      "decl": "",
-      "status": "missing"
+      "decl": "AutoSE.DR.DR_037.holds",
+      "status": "proved"
     },
     "DR-038": {
-      "decl": "",
-      "status": "missing"
+      "decl": "AutoSE.DR.DR_038.holds",
+      "status": "proved"
     },
     "DR-039": {
       "decl": "",
       "status": "missing"
     },
     "DR-040": {
-      "decl": "",
-      "status": "missing"
+      "decl": "AutoSE.DR.DR_040.holds",
+      "status": "proved"
     },
     "DR-041": {
       "decl": "",
       "status": "missing"
     },
     "DR-042": {
-      "decl": "",
-      "status": "missing"
+      "decl": "AutoSE.DR.DR_042.holds",
+      "status": "proved"
     },
     "DR-043": {
       "decl": "",
       "status": "missing"
     },
     "DR-044": {
-      "decl": "",
-      "status": "missing"
+      "decl": "AutoSE.DR.DR_044.holds",
+      "status": "proved"
     },
     "DR-045": {
       "decl": "",
       "status": "missing"
     },
     "DR-047": {
-      "decl": "",
-      "status": "missing"
+      "decl": "AutoSE.DR.DR_047.holds",
+      "status": "proved"
     },
     "DR-048": {
-      "decl": "",
-      "status": "missing"
+      "decl": "AutoSE.DR.DR_048.holds",
+      "status": "proved"
     },
     "DR-049": {
       "decl": "AutoSE.DR.DR_049.holds",
@@ -305,112 +305,112 @@
       "status": "proved"
     },
     "DR-055": {
-      "decl": "",
-      "status": "missing"
+      "decl": "AutoSE.DR.DR_055.holds",
+      "status": "proved"
     },
     "DR-056": {
-      "decl": "",
-      "status": "missing"
+      "decl": "AutoSE.DR.DR_056.holds",
+      "status": "proved"
     },
     "DR-057": {
-      "decl": "",
-      "status": "missing"
+      "decl": "AutoSE.DR.DR_057.holds",
+      "status": "proved"
     },
     "DR-058": {
-      "decl": "",
-      "status": "missing"
+      "decl": "AutoSE.DR.DR_058.holds",
+      "status": "proved"
     },
     "DR-059": {
-      "decl": "",
-      "status": "missing"
+      "decl": "AutoSE.DR.DR_059.holds",
+      "status": "proved"
     },
     "DR-060": {
       "decl": "",
       "status": "missing"
     },
     "DR-061": {
-      "decl": "",
-      "status": "missing"
+      "decl": "AutoSE.DR.DR_061.holds",
+      "status": "proved"
     },
     "DR-062": {
-      "decl": "",
-      "status": "missing"
+      "decl": "AutoSE.DR.DR_062.holds",
+      "status": "proved"
     },
     "DR-063": {
-      "decl": "",
-      "status": "missing"
+      "decl": "AutoSE.DR.DR_063.holds",
+      "status": "proved"
     },
     "DR-064": {
-      "decl": "",
-      "status": "missing"
+      "decl": "AutoSE.DR.DR_064.holds",
+      "status": "proved"
     },
     "DR-065": {
       "decl": "AutoSE.DR.DR_065.holds",
       "status": "proved"
     },
     "DR-066": {
-      "decl": "",
-      "status": "missing"
+      "decl": "AutoSE.DR.DR_066.holds",
+      "status": "proved"
     },
     "DR-067": {
-      "decl": "",
-      "status": "missing"
+      "decl": "AutoSE.DR.DR_067.holds",
+      "status": "proved"
     },
     "DR-068": {
       "decl": "",
       "status": "missing"
     },
     "DR-069": {
-      "decl": "",
-      "status": "missing"
+      "decl": "AutoSE.DR.DR_069.holds",
+      "status": "proved"
     },
     "DR-070": {
-      "decl": "",
-      "status": "missing"
+      "decl": "AutoSE.DR.DR_070.holds",
+      "status": "proved"
     },
     "DR-071": {
       "decl": "AutoSE.DR.DR_071.holds",
       "status": "proved"
     },
     "DR-072": {
-      "decl": "",
-      "status": "missing"
+      "decl": "AutoSE.DR.DR_072.holds",
+      "status": "proved"
     },
     "DR-073": {
-      "decl": "",
-      "status": "missing"
+      "decl": "AutoSE.DR.DR_073.holds",
+      "status": "proved"
     },
     "DR-074": {
-      "decl": "",
-      "status": "missing"
+      "decl": "AutoSE.DR.DR_074.holds",
+      "status": "proved"
     },
     "DR-078": {
-      "decl": "",
-      "status": "missing"
+      "decl": "AutoSE.DR.DR_078.holds",
+      "status": "proved"
     },
     "DR-079": {
-      "decl": "",
-      "status": "missing"
+      "decl": "AutoSE.DR.DR_079.holds",
+      "status": "proved"
     },
     "DR-082": {
-      "decl": "",
-      "status": "missing"
+      "decl": "AutoSE.DR.DR_082.holds",
+      "status": "proved"
     },
     "DR-083": {
-      "decl": "",
-      "status": "missing"
+      "decl": "AutoSE.DR.DR_083.holds",
+      "status": "proved"
     },
     "DR-084": {
-      "decl": "",
-      "status": "missing"
+      "decl": "AutoSE.DR.DR_084.holds",
+      "status": "proved"
     },
     "DR-085": {
       "decl": "",
       "status": "missing"
     },
     "DR-086": {
-      "decl": "",
-      "status": "missing"
+      "decl": "AutoSE.DR.DR_086.holds",
+      "status": "proved"
     }
   },
   "by_dr": {
@@ -438,7 +438,7 @@
     },
     "DR-006": {
       "out-of-scope": 2,
-      "proved": 2
+      "proved": 3
     },
     "DR-007": {
       "proved": 7
@@ -498,7 +498,7 @@
       "proved": 17
     },
     "DR-025": {
-      "proved": 9,
+      "proved": 10,
       "out-of-scope": 1
     },
     "DR-026": {
@@ -584,7 +584,7 @@
     },
     "DR-049": {
       "proved": 4,
-      "out-of-scope": 3
+      "out-of-scope": 4
     },
     "DR-050": {
       "out-of-scope": 7,
@@ -1460,6 +1460,22 @@
       ],
       "proved_by": [
         "AutoSE.DR.DR_006.openai_shape_elsewhere"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-006.c5",
+      "dr": "DR-006",
+      "kind": "architecture",
+      "status": "proved",
+      "quote": "it targets **any OpenAI-compatible chat-completions endpoint** — self-hosted runtimes (e.g. Ollama, vLLM, LM Studio) and hosted providers (e.g. OpenAI-compatible commercial APIs) alike — configured via a base URL, optional API key, and model name.",
+      "python": [
+        "logic.inference.registry.available_providers",
+        "logic.inference.settings.InferenceSettings"
+      ],
+      "proved_by": [
+        "AutoSE.DR.DR_006.any_endpoint"
       ],
       "refuted_by": [],
       "reason": ""
@@ -3765,6 +3781,23 @@
       "dr": "DR-025",
       "kind": "safety",
       "status": "proved",
+      "quote": "Every call passes `--literal-pathspecs`, so git reads the path as a path: `:/x` and `:(top)x`, which would name `x` from the top of the repository, name a file under the workspace like any other. When the workspace is a directory inside a larger repository, or git cannot say where it is, a call without a path is limited to it (`-- .`), so status, diff and log show only the workspace's files.",
+      "python": [
+        "logic.common.tools.git._git",
+        "logic.common.tools.git._scope",
+        "logic.common.tools.git._pathspec"
+      ],
+      "proved_by": [
+        "AutoSE.Tools.Git.literal_and_scoped"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-025.c912",
+      "dr": "DR-025",
+      "kind": "safety",
+      "status": "proved",
       "quote": "The git tools run no program a repository's config names: every git call AutoSE makes passes `-c core.fsmonitor= -c core.hooksPath=/dev/null -c diff.external=`, and `diff`, `log` and `show` also pass `--no-ext-diff --no-textconv`; and `write_file` and `edit_file` refuse any path in git's own folder",
       "python": [
         "logic.common.repository._harden",
@@ -3774,7 +3807,6 @@
         "logic.common.tools.editing.edit_file"
       ],
       "proved_by": [
-        "AutoSE.Tools.Git.literal_and_scoped",
         "AutoSE.Tools.GitGuard.git_runs_no_configured_program"
       ],
       "refuted_by": [],
@@ -7861,7 +7893,7 @@
       "dr": "DR-049",
       "kind": "safety",
       "status": "proved",
-      "quote": "That only happens on an explicit choice, which is shown in the picker and announced as a tier change.",
+      "quote": "That only happens on an explicit choice",
       "python": [
         "logic.session.Session.request_tier",
         "logic.session.Session.choose_tier",
@@ -7905,6 +7937,17 @@
       "proved_by": [],
       "refuted_by": [],
       "reason": "An alternative considered and rejected: a statement about the design, not about the code."
+    },
+    {
+      "id": "DR-049.c8",
+      "dr": "DR-049",
+      "kind": "ux",
+      "status": "out-of-scope",
+      "quote": "which is shown in the picker and announced as a tier change.",
+      "python": [],
+      "proved_by": [],
+      "refuted_by": [],
+      "reason": "What the dashboard's picker and the terminal print on a tier change: page rendering (dashboard page model, SCOPE.md) and terminal output (terminal screen model)."
     },
     {
       "id": "DR-050.c1",
@@ -10287,7 +10330,7 @@
       "python": [],
       "proved_by": [],
       "refuted_by": [],
-      "reason": "Install counting via GitHub release downloads; needs real network."
+      "reason": "What the installers send; install.sh and install.ps1 live with the website, not in this repository."
     },
     {
       "id": "DR-065.c3",

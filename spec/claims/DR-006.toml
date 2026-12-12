@@ -34,3 +34,11 @@ kind = "architecture"
 scope = "model"
 reason = ""
 python = ["logic.inference.registry.available_providers", "logic.inference.openai_compatible.OpenAICompatibleChatModel"]
+
+[[claim]]
+id = "DR-006.c5"
+quote = "it targets **any OpenAI-compatible chat-completions endpoint** — self-hosted runtimes (e.g. Ollama, vLLM, LM Studio) and hosted providers (e.g. OpenAI-compatible commercial APIs) alike — configured via a base URL, optional API key, and model name."
+kind = "architecture"
+scope = "model"
+reason = ""
+python = ["logic.inference.registry.available_providers", "logic.inference.settings.InferenceSettings"]

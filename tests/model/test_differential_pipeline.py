@@ -835,14 +835,14 @@ def test_spark_edits(model, tmp_path_factory, edits):
     assert got == {"ran": ran, "changed": capped.changed}
 
 
-def test_autose_counts_nothing():
+def test_autose_counts_nothing(model):
     """`AutoSE.DR.DR_065.counterMentions` (DR-065.c1): nothing under `src/` mentions the
     install counter, so AutoSE itself counts nothing."""
     mentions = sorted(str(p.relative_to(SRC)) for p in SRC.rglob("*")
                       if p.is_file() and p.suffix in (".py", ".js", ".html", ".css")
                       and re.search(r"install-counter|AUTOSE_NO_COUNT",
                                     p.read_text(encoding="utf-8", errors="replace")))
-    assert mentions == []
+    assert mentions == model("dr_facts")["counter_mentions"]
 
 
 #: A vendor's SDK, by top-level package (DR-006).
@@ -885,6 +885,9 @@ def test_dr006_facts(model):
     assert facts["quirk_leaks"] == sorted(set(leaks))
     assert sorted(map(tuple, facts["provider_models"])) == sorted(
         (name, provider.chat_model.__name__) for name, provider in available_providers().items())
+    name, address, needs_key = facts["any_endpoint"]
+    provider = available_providers()[name]
+    assert (provider.default_base_url, provider.requires_api_key) == (address, needs_key)
 
 
 @mirrors("logic.workflows.staged._keep_checks")
@@ -930,7 +933,7 @@ def test_keep_checks(model, tmp_path_factory, names, kept, scratch):
     assert lean == list(have)
 
 
-def test_dr013_facts():
+def test_dr013_facts(model):
     """`AutoSE.DR.DR_013.editionFlags` and `guiInPublicTree` (DR-013.c3): no identifier under
     `src/` names an edition, and this tree ships `src/gui/`."""
     word = re.compile(r"(?i)(^|_)(edition|pro)(_|$)")
@@ -948,5 +951,21 @@ def test_dr013_facts():
                 node.name if isinstance(node, (ast.FunctionDef, ast.ClassDef)) else None)
             if isinstance(name, str) and word.search(name):
                 flags.append(f"{path.name}: {name}")
-    assert flags == []
-    assert (SRC / "gui" / "__init__.py").is_file()
+    facts = model("dr_facts")
+    assert flags == facts["edition_flags"]
+    assert (SRC / "gui" / "__init__.py").is_file() == facts["gui_in_public_tree"]
+
+
+def test_dr049_facts(model):
+    """`AutoSE.DR.DR_049.chooseTierCallers` (DR-049.c2): the functions that call
+    `Session.choose_tier`."""
+    from tests.model.test_differential_tools import _functions
+
+    callers = []
+    for path in sorted(SRC.rglob("*.py")):
+        module = ".".join(path.relative_to(SRC).with_suffix("").parts)
+        for qualname, fn in _functions(ast.parse(path.read_text(encoding="utf-8")), module):
+            if any(isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute)
+                   and n.func.attr == "choose_tier" for n in ast.walk(fn)):
+                callers.append(qualname)
+    assert sorted(callers) == model("dr_facts")["choose_tier_callers"]

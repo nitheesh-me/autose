@@ -481,6 +481,10 @@ def load_coverage(data_file: Path) -> dict[str, FileCoverage]:
         result[rel] = found
     _refuse_mismatched_data(result, data_file)
     caught = caught_file(data_file)
+    if not caught.exists():
+        print(f"correspondence: no {caught.name} beside the coverage data (Python without "
+              "sys.monitoring, or data recorded elsewhere): an `except (A, B)` arm counts as "
+              "taken once any of its types is caught", file=sys.stderr)
     if caught.exists():
         recorded = json.loads(caught.read_text(encoding="utf-8"))
         by_rel: dict[str, dict[int, list[list[str]]]] = {}
@@ -562,8 +566,8 @@ def _caught_by_arm(fn: PyFunction,
 
     An exception is dispatched from a `try`'s first `except` line and taken by the first
     handler one of whose names is a class in its MRO (compared by the name's last part, as
-    `urllib.error.HTTPError` is `HTTPError`). Each name of that handler that matches is
-    counted as caught."""
+    `urllib.error.HTTPError` is `HTTPError`). The most specific name of that handler the
+    exception matches is counted as caught."""
     found: dict[int, set[str]] = {}
     for dispatch, arms in fn.tries:
         for mro in caught.get(dispatch, []):
@@ -571,7 +575,12 @@ def _caught_by_arm(fn: PyFunction,
             for body, names in arms:
                 hits = [n for n in names if n.rsplit(".", 1)[-1] in classes]
                 if hits:
-                    found.setdefault(body, set()).update(hits)
+                    # Only the most specific name the exception matches counts: catching a
+                    # `WorkspaceEscapeError` is no evidence for a `ValueError` beside it.
+                    rank = {cls: i for i, cls in enumerate(mro)}
+                    best = min(rank[n.rsplit(".", 1)[-1]] for n in hits)
+                    found.setdefault(body, set()).update(
+                        n for n in hits if rank[n.rsplit(".", 1)[-1]] == best)
                     break
     return found
 

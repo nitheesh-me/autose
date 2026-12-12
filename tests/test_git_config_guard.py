@@ -1,4 +1,4 @@
-"""The agent cannot make AutoSE's own git calls run a program (DR-025.c910).
+"""The agent cannot make AutoSE's own git calls run a program (DR-025.c912).
 
 A repository's `.git/config` names programs git runs: `core.fsmonitor` on `status` and `diff`,
 `diff.external` and a textconv driver on `diff` and `log -p`, hooks on some subcommands. The git
@@ -68,7 +68,7 @@ def test_the_planted_config_runs_programs_in_plain_git(repo):
 
 @needs_git
 def test_the_git_tools_run_no_program_the_config_names(repo):
-    """DR-025.c910 — `AutoSE.Tools.GitGuard.git_runs_no_configured_program`."""
+    """DR-025.c912 — `AutoSE.Tools.GitGuard.git_runs_no_configured_program`."""
     markers = _plant(repo.root)
     assert "a.txt" in git_status(workspace=repo)
     diff = git_diff(workspace=repo)
@@ -84,7 +84,7 @@ def test_the_git_tools_run_no_program_the_config_names(repo):
     ".git/info/attributes",
 ])
 def test_write_file_refuses_git_s_own_folder(repo, path):
-    """DR-025.c910 — `AutoSE.Tools.GitGuard.git_folder_refused`."""
+    """DR-025.c912 — `AutoSE.Tools.GitGuard.git_folder_refused`."""
     before = (repo.root / ".git" / "config").read_text()
     result = write_file(path, "[core]\n\tfsmonitor = touch marker\n", workspace=repo)
     assert result.startswith("Error:") and "git's own folder" in result, result

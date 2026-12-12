@@ -16,7 +16,7 @@ id = "DR-065.c2"
 quote = "The file name is all that is sent."
 kind = "process"
 scope = "out-of-scope"
-reason = "Install counting via GitHub release downloads; needs real network."
+reason = "What the installers send; install.sh and install.ps1 live with the website, not in this repository."
 python = []
 
 [[claim]]

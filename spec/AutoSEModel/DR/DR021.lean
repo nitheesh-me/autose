@@ -1,0 +1,50 @@
+/-
+DR-021: Tuning Knobs and Prompts Live in One Repo-Local `.autose/config.yaml`.
+
+Every rule the claim register samples, as a named `Prop` (the statement of the theorem that
+proves it), each quoting the sentence it states, and the headline `spec`, their conjunction:
+the rules are independent decisions, each already conditional or universal in its statement.
+
+-/
+import AutoSEModel.Providers.Config
+import AutoSEModel.Tools.Output
+
+namespace AutoSE.DR.DR_021
+
+/-- "Every prompt gains a name and can be replaced via a `prompts:` mapping, resolved through `logic.prompt_overrides.resolve_prompt()`." (DR-021.c1) -/
+def c1 : Prop := type_of% @AutoSE.Providers.Config.every_prompt_has_a_name
+
+/-- "Every field's default is exactly the value that used to be hardcoded, so an absent or partial config changes nothing." (DR-021.c2) -/
+def c2 : Prop := type_of% @AutoSE.Providers.Config.absent_or_partial_changes_nothing
+
+/-- "Loading now always additionally layers the current directory's `.autose/config.yaml` on top of whatever the existing search found (if it is a different file), with the repo-local file's values winning on any key both set." (DR-021.c3) -/
+def c3 : Prop := type_of% @AutoSE.Providers.Config.workspace_value_wins
+
+/-- "Network-tool bounds (`web_search`/`fetch_url`'s timeouts, byte caps, and SSRF-relevant address checks) are deliberately **not** exposed here" (DR-021.c4) -/
+def c4 : Prop := type_of% @AutoSE.Providers.Config.network_bounds_not_tunable
+
+/-- "`craft` and `forge` keep their intentionally different bounds (30 vs 40 tool rounds, 3600s vs 7200s, etc.) as separate config sections" (DR-021.c5) -/
+def c5 : Prop := type_of% @AutoSE.Providers.Config.craft_and_forge_separate
+
+/-- "a badly-typed override fails with a `ConfigurationError` naming the section and key" (DR-021.c6) -/
+def c6 : Prop := type_of% @AutoSE.Providers.Config.badly_typed_override_refused
+
+/-- "The `session` section gains `max_exchange_chars` (default 100,000), the size each stored prompt and answer in session memory is cut to (DR-004)." (DR-021.c7) -/
+def c7 : Prop := type_of% @AutoSE.Providers.Config.session_section_has_exchange_cap
+
+/-- "`tuning.tool_output.max_chars` has a floor of 300 characters (DR-011): a smaller value is raised to it, as a count below 1 is raised to 1." (DR-021.c8) -/
+def c8 : Prop := type_of% @AutoSE.Tools.Output.limit_at_least_floor
+
+/-- "Now when the address in use comes only from a workspace's own `.autose/config.yaml` and is not the provider's usual address, no key of the user's is sent to it: only a key that file itself gives, and otherwise none, with a warning." (DR-021.c9) -/
+def c9 : Prop := type_of% @AutoSE.Providers.Config.workspace_address_gets_no_user_key
+
+/-- DR-021 decides: Tuning Knobs and Prompts Live in One Repo-Local `.autose/config.yaml`. -/
+def spec : Prop := c1 ∧ c2 ∧ c3 ∧ c4 ∧ c5 ∧ c6 ∧ c7 ∧ c8 ∧ c9
+
+/-- **DR-021**, the headline. -/
+@[dr_claim "DR-021"]
+theorem holds : spec :=
+  ⟨@AutoSE.Providers.Config.every_prompt_has_a_name, @AutoSE.Providers.Config.absent_or_partial_changes_nothing, @AutoSE.Providers.Config.workspace_value_wins, @AutoSE.Providers.Config.network_bounds_not_tunable, @AutoSE.Providers.Config.craft_and_forge_separate, @AutoSE.Providers.Config.badly_typed_override_refused, @AutoSE.Providers.Config.session_section_has_exchange_cap, @AutoSE.Tools.Output.limit_at_least_floor, @AutoSE.Providers.Config.workspace_address_gets_no_user_key⟩
+
+end AutoSE.DR.DR_021
+
