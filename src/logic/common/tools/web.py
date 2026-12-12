@@ -93,21 +93,24 @@ class _TextExtractor(HTMLParser):
         return re.sub(r"[ \t]+", " ", re.sub(r"\n\s*", "\n", joined)).strip()
 
 
-#: NAT64's well-known prefix (RFC 6052): `ipaddress` calls these addresses
-#: global, but a NAT64 gateway forwards one to the IPv4 address in its last
-#: 32 bits, which may be loopback or private.
-_NAT64 = ipaddress.ip_network("64:ff9b::/96")
+#: IPv6 prefixes whose last 32 bits are an IPv4 address that a translator
+#: (NAT64, SIIT) or a dual-stack host may deliver to. `ipaddress` calls
+#: `64:ff9b::7f00:1` global, but a NAT64 gateway forwards it to 127.0.0.1.
+#: The well-known NAT64 prefix (RFC 6052), IPv4-mapped, SIIT's IPv4-translated
+#: and the old IPv4-compatible form. A NAT64 prefix an operator chose for their
+#: own network cannot be known here.
+_WRAPS_IPV4 = tuple(
+    ipaddress.ip_network(prefix)
+    for prefix in ("64:ff9b::/96", "::ffff:0:0/96", "::ffff:0:0:0/96", "::/96")
+)
 
 
 def _is_public(ip: ipaddress.IPv4Address | ipaddress.IPv6Address) -> bool:
     """Whether *ip* is global, and so is any IPv4 address it stands for."""
     if not ip.is_global:
         return False
-    if isinstance(ip, ipaddress.IPv6Address):
-        if ip in _NAT64:
-            return ipaddress.IPv4Address(int(ip) & 0xFFFFFFFF).is_global
-        if ip.ipv4_mapped is not None:
-            return ip.ipv4_mapped.is_global
+    if isinstance(ip, ipaddress.IPv6Address) and any(ip in net for net in _WRAPS_IPV4):
+        return ipaddress.IPv4Address(int(ip) & 0xFFFFFFFF).is_global
     return True
 
 
@@ -259,7 +262,7 @@ class _GuardedRedirectHandler(urllib.request.HTTPRedirectHandler):
     def redirect_request(self, req, fp, code, msg, headers, newurl):  # Protocol implementation.
         refusal = _refuse_non_public_url(newurl)
         if refusal:
-            raise BlockedRedirectError(newurl, refusal)
+            raise BlockedRedirectError(newurl, refusal.removeprefix("Error: "))
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 
@@ -312,9 +315,10 @@ def fetch_url(
         )
     except urllib.error.HTTPError as exc:
         return f"Error: HTTP {exc.code} fetching {url}"
-    except (urllib.error.URLError, TimeoutError, ValueError) as exc:
-        # ValueError: a host http.client or IDNA cannot use (`InvalidURL`,
-        # `UnicodeError`), on the first URL or a redirect's.
+    except (urllib.error.URLError, TimeoutError, ValueError, http.client.HTTPException) as exc:
+        # ValueError: a label IDNA cannot encode (`UnicodeError`).
+        # HTTPException: a host http.client refuses (`InvalidURL`, on the
+        # first URL or a redirect's), or a malformed or cut-off response.
         refused = _refused_connection(exc)
         if refused:
             return (
@@ -379,7 +383,7 @@ def web_search(
         )
     except urllib.error.HTTPError as exc:
         return f"Error: search backend returned HTTP {exc.code}"
-    except (urllib.error.URLError, TimeoutError, ValueError) as exc:
+    except (urllib.error.URLError, TimeoutError, ValueError, http.client.HTTPException) as exc:
         refused = _refused_connection(exc)
         if refused:
             return (

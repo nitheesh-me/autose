@@ -7,7 +7,9 @@ Abstractions.
 * Text is ASCII. `url.strip()` strips the ASCII characters `str.isspace` accepts; `re.IGNORECASE`
   is ASCII case folding (Python's also lets `ſ` match `s`, which only widens what is refused).
 * An address is what `getaddrinfo` returned: whether `ipaddress.ip_address` parses it and, if so,
-  whether it `is_global`. `name` only tells witnesses apart.
+  whether it is public (`_is_public`: `is_global`, and for an IPv6 address that wraps an IPv4 one
+  (NAT64 `64:ff9b::/96`, IPv4-mapped, SIIT `::ffff:0:0/96`, IPv4-compatible `::/96`) the IPv4
+  address is global too; the field keeps its name `isGlobal`). `name` only tells witnesses apart.
 * DNS is an oracle indexed by *when* it is asked: `dns t host` is the answer to the `t`-th lookup
   of the whole fetch (`none` for `gaierror`). The check's lookup and the connection's lookup
   are separate calls, so they are separate indices. A world whose answers do not depend on `t`

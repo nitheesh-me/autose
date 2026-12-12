@@ -35,6 +35,15 @@ ROOT = Path(__file__).resolve().parents[2]
 from logic import followups  # noqa: E402
 from logic.common.tools import web  # noqa: E402
 
+
+@pytest.fixture(autouse=True)
+def no_ambient_proxy(monkeypatch):
+    """A proxy in the shell would take these requests; the model is of direct ones."""
+    for name in ("http_proxy", "HTTP_PROXY", "https_proxy", "HTTPS_PROXY", "all_proxy",
+                 "ALL_PROXY", "no_proxy", "NO_PROXY"):
+        monkeypatch.delenv(name, raising=False)
+
+
 FAST = settings(max_examples=150, deadline=None, suppress_health_check=[HealthCheck.too_slow])
 
 #: Address pool: index -> what getaddrinfo returns. The last one does not parse.
@@ -131,7 +140,7 @@ def _refusal(msg: str) -> list[object]:
 def _classify(msg: str, tool: str) -> list[object]:
     blocked = ("redirected to a non-public address, which was refused. ")
     if blocked in msg:
-        return ["blocked", _refusal(msg.split(blocked, 1)[1])]
+        return ["blocked", _refusal("Error: " + msg.split(blocked, 1)[1])]
     refused = "reached a non-public address when connecting, which was refused. "
     if refused in msg:
         return ["connect_refused", _refusal("Error: " + msg.split(refused, 1)[1])]

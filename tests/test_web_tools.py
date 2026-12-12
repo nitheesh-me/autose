@@ -301,7 +301,8 @@ def test_https_keeps_the_url_host_for_tls(monkeypatch):
                     "check_hostname": True}
 
 
-@pytest.mark.parametrize("address", ["64:ff9b::7f00:1", "64:ff9b::a00:1", "::ffff:127.0.0.1"])
+@pytest.mark.parametrize("address", ["64:ff9b::7f00:1", "64:ff9b::a00:1", "::ffff:127.0.0.1",
+                                     "::ffff:0:7f00:1", "::7f00:1"])
 def test_an_ipv6_address_wrapping_a_private_ipv4_is_refused(monkeypatch, address):
     """`ipaddress` calls NAT64's `64:ff9b::7f00:1` global, but a NAT64 gateway
     forwards it to 127.0.0.1. Both checks refuse it."""
@@ -324,10 +325,36 @@ def test_a_nat64_address_of_a_public_ipv4_is_allowed(monkeypatch):
 
 
 @pytest.mark.parametrize("url", ["http://" + "a" * 70 + ".test/", "http://pub.test:80@127.0.0.1/"])
-def test_a_host_urllib_cannot_use_is_an_error_string(url, first_hop_on_loopback):
-    """A label IDNA cannot encode, or a host `http.client` refuses, ends as an
-    `Error:` string from the tool, not an exception out of it."""
+def test_a_host_urllib_cannot_use_is_an_error_string(url, monkeypatch):
+    """A label IDNA cannot encode, or a host `http.client` refuses (`InvalidURL`
+    for `pub.test:80@127.0.0.1`), ends as an `Error:` string from the tool, not
+    an exception out of it. Every name resolves public here, and nothing is
+    connected to."""
+    def getaddrinfo(host, port, *args, **kwargs):
+        host.encode("idna")  # what the real resolver does first, and fails on
+        return [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("93.184.216.34", port or 0))]
+
+    monkeypatch.setattr(socket, "getaddrinfo", getaddrinfo)
+    monkeypatch.setattr(socket, "create_connection",
+                        lambda *a, **k: pytest.fail("nothing should be connected to"))
     result = fetch_url(url)
+    assert result.startswith("Error:")
+
+
+def test_a_malformed_response_is_an_error_string(first_hop_on_loopback):
+    """A server that answers with no status line (any public server can) gives
+    an `Error:` string, not `BadStatusLine` out of the tool."""
+
+    class Handler(socketserver.BaseRequestHandler):
+        def handle(self):
+            self.request.recv(4096)
+            self.request.sendall(b"garbage no status line\r\n\r\n")
+
+    url, server = _serve(Handler)
+    try:
+        result = fetch_url(f"{url}/")
+    finally:
+        server.shutdown()
     assert result.startswith("Error:")
 
 
