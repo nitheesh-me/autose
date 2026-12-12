@@ -504,4 +504,36 @@ theorem connect_without_env_key (typed : String) (h : typed ≠ "") :
     keyAfterConnect none typed = typed := by
   simp [keyAfterConnect, startupKey, startupKey.fallback, resolve, h]
 
+/-- `allowed_key`: the only key that may go to *url*, when a workspace file (or a session record)
+chose it; `none` when any may. Addresses are compared after `strip().rstrip("/").lower()`,
+abstracted away here. -/
+@[py_mirror "logic.connections.allowed_key"]
+def allowedKey (keyless : List (String × String)) (url : String) : Option String :=
+  (keyless.find? (·.1 == url)).map (·.2)
+
+/-- The key `provider_settings` and `_connection` attach: one given explicitly (typed by the
+person), else the address's own, else the stored one. -/
+@[py_mirror "logic.connections.provider_settings" "logic.connections._connection"]
+def keyFor (keyless : List (String × String)) (url : String) (given : Option String)
+    (stored : String) : String :=
+  match given with
+  | some k => k
+  | none => (allowedKey keyless url).getD stored
+
+/-- `_adopt_key`: a saved key replaces the default's, except at an address that keeps its own. -/
+@[py_mirror "gui.bridge.SessionBridge._adopt_key"]
+def adoptKey (keyless : List (String × String)) (url old new : String) : String :=
+  if (allowedKey keyless url).isSome then old else new
+
+/-- **DR-036.c19**: at an address a workspace file chose, no stored key is attached, whatever
+is stored, and a key saved later does not replace the one in use. -/
+@[dr_claim "DR-036.c19"]
+theorem keyless_address_gets_only_its_own_key (keyless : List (String × String))
+    (url own : String) (h : allowedKey keyless url = some own) :
+    (∀ stored, keyFor keyless url none stored = own) ∧
+      (∀ old new, adoptKey keyless url old new = old) := by
+  refine ⟨fun stored => ?_, fun old new => ?_⟩
+  · simp [keyFor, h]
+  · simp [adoptKey, h]
+
 end AutoSE.Providers.Credentials

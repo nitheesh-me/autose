@@ -137,6 +137,14 @@ rather than inheriting the local Ollama default.
 
 **Amended (2026-12-12, GHSA-c5j5-hcg8-fwqh):** the conventional address was decided from the configuration file's provider before `AUTOSE_PROVIDER` replaced it, so `AUTOSE_PROVIDER=ollama-cloud` alone kept the local Ollama address and the stored Ollama Cloud key went to `localhost:11434`. Now `AUTOSE_PROVIDER` naming a provider, with no address from the file or `AUTOSE_BASE_URL`, gets that provider's conventional address too.
 
+**Amended (2026-12-12, GHSA-c5j5-hcg8-fwqh, review):** withholding the key when the
+configuration was loaded was not enough, since the dashboard attaches a key in other places. An
+address a workspace file chose is decided by the address, not by whether a key was there at
+start-up, and gets only that file's own key, or none, from every path that attaches one: the
+provider list's probe, a switch of provider or model, the connect form, the default's key, and a
+key saved or changed later. An address followed from a session record that is not its provider's
+usual one gets no key, now or later.
+
 ## Consequences
 
 ### Positive
