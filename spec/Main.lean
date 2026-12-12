@@ -362,6 +362,9 @@ def eval (j : Json) : Except String Json := do
       (← j.getObjValAs? Bool "is_dir") es ((← j.getObjValAs? (Array String) "kept").toList))
   | "dr_facts" =>
     return Json.mkObj [("choose_tier_callers", toJson DR.DR_049.chooseTierCallers),
+      ("bounded_for_every_tool", toJson DR.DR_011.boundedForEveryTool),
+      ("batch_edit_tools", toJson DR.DR_007.batchEditTools),
+      ("write_file_steers_to_edit", toJson DR.DR_007.writeFileSteersToEdit),
       ("counter_mentions", toJson DR.DR_065.counterMentions),
       ("edition_flags", toJson DR.DR_013.editionFlags),
       ("gui_in_public_tree", toJson DR.DR_013.guiInPublicTree),

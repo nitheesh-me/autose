@@ -50,3 +50,35 @@ kind = "bound"
 scope = "model"
 reason = ""
 python = ["logic.common.tool_output.BoundedToolOutput.__init__", "logic.common.tool_output.BoundedToolOutput.clamped"]
+
+[[claim]]
+id = "DR-011.c7"
+quote = "At 300 and above, every notice leaves room (about 200 characters at most: 181 for `run_command`'s saved path and a three-digit total, a few more for a longer tool name or total), so the preview holds the beginning, the end, the notice and the path, and is exactly the limit long."
+kind = "bound"
+scope = "model"
+reason = ""
+python = ["logic.common.tool_output.BoundedToolOutput._preview", "logic.common.tool_output.BoundedToolOutput.apply"]
+
+[[claim]]
+id = "DR-011.c8"
+quote = "Should a notice ever leave no room, the preview still keeps the first and the last character of the result and goes past the limit by what the notice takes."
+kind = "bound"
+scope = "model"
+reason = ""
+python = ["logic.common.tool_output.BoundedToolOutput._preview"]
+
+[[claim]]
+id = "DR-011.c9"
+quote = "This applies uniformly across all complexity tiers and does not add or change any model-facing tool schema."
+kind = "architecture"
+scope = "model"
+reason = ""
+python = ["logic.common.execution.ToolExecutor.execute"]
+
+[[claim]]
+id = "DR-011.c10"
+quote = "Saved output may contain sensitive command output and remains locally readable until retention rotates it out."
+kind = "safety"
+scope = "out-of-scope"
+reason = "A consequence accepted, not a rule; the rotation it relies on is DR-011.c3, the permissions DR-011.c4."
+python = []

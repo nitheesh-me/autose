@@ -1,9 +1,10 @@
 /-
 DR-011: Preserve Oversized Tool Output as Recoverable Artifacts.
 
-Every rule the claim register samples, as a named `Prop` (the statement of the theorem that
-proves it), each quoting the sentence it states, and the headline `spec`, their conjunction:
-the rules are independent decisions, each already conditional or universal in its statement.
+Every rule of the DR as a named `Prop`, each quoting the sentence it states, and the headline
+`spec`, their conjunction: the rules are independent decisions, each already conditional or
+universal in its statement. c1 to c6 are the statements of the theorems that prove those claims;
+c7 to c9 state the amendment's two cases and the DR's scope.
 
 Registered out of scope in `spec/claims/DR-011.toml`, with their reasons:
 * DR-011.c4: OS file-permission behaviour; depends on the host filesystem.
@@ -11,6 +12,7 @@ Registered out of scope in `spec/claims/DR-011.toml`, with their reasons:
 import AutoSEModel.Tools.Output
 
 namespace AutoSE.DR.DR_011
+open AutoSE.Tools.Output (Text)
 
 /-- "Save the complete result to a content-addressed file under a workspace-local, git-ignored tool-output directory (derived from the tool name, arguments, and result, so identical calls deduplicate)." (DR-011.c1) -/
 def c1 : Prop := type_of% @AutoSE.Tools.Output.content_addressed
@@ -27,13 +29,72 @@ def c5 : Prop := type_of% @AutoSE.Tools.Output.save_failure_still_previews
 /-- "The configured limit is at least 300 characters: a smaller `tuning.tool_output.max_chars` is raised to 300, as `count_limit` raises other counts below 1 to 1." (DR-011.c6) -/
 def c6 : Prop := type_of% @AutoSE.Tools.Output.limit_at_least_floor
 
+/-- "At 300 and above, every notice leaves room (about 200 characters at most: 181 for
+`run_command`'s saved path and a three-digit total, a few more for a longer tool name or total),
+so the preview holds the beginning, the end, the notice and the path, and is exactly the limit
+long." For a limit of at least 300, a result past it, a total of at most 20 digits and a saved
+path of at most 100 characters. -/
+def c7 : Prop :=
+  ∀ (m : Nat) (result : Text) (loc : Option Text), Tools.Output.minCap ≤ m →
+    m < result.length → (toString result.length).length ≤ 20 →
+    (∀ l, loc = some l → l.length ≤ 100) →
+    (Tools.Output.preview m result loc).head? = result.head? ∧
+    (Tools.Output.preview m result loc).getLast? = result.getLast? ∧
+    Tools.Output.markerText result.length loc <:+: Tools.Output.preview m result loc ∧
+    (Tools.Output.preview m result loc).length = m
+
+/-- "Should a notice ever leave no room, the preview still keeps the first and the last
+character of the result and goes past the limit by what the notice takes." -/
+def c8 : Prop :=
+  ∀ (m : Nat) (result : Text) (loc : Option Text), m < result.length → 2 ≤ result.length →
+    (Tools.Output.preview m result loc).head? = result.head? ∧
+    (Tools.Output.preview m result loc).getLast? = result.getLast? ∧
+    (Tools.Output.preview m result loc).length ≤
+      max m ((Tools.Output.markerText result.length loc).length + 6)
+
+/-- Where a tool's result is bounded: `ToolExecutor.execute` passes every call's text through
+`BoundedToolOutput.apply`, for every tool and every tier, and no tool's schema changes for it.
+Read from the source by `test_dr011_facts`. -/
+def boundedForEveryTool : Bool := true
+
+/-- "This applies uniformly across all complexity tiers and does not add or change any
+model-facing tool schema." -/
+def c9 : Prop := boundedForEveryTool = true
+
+theorem c7_holds : c7 := by
+  intro m result loc hm hover hn hl
+  obtain ⟨h1, h2, h3, h4⟩ := Tools.Output.preview_has_both_ends m result loc hover
+  refine ⟨h1, h2, h3, h4 ?_⟩
+  have := Tools.Output.notice_fits_floor result.length loc hn hl
+  omega
+
+theorem c8_holds : c8 := by
+  intro m result loc hover h2
+  obtain ⟨h1, h2', -, -⟩ := Tools.Output.preview_has_both_ends m result loc hover
+  refine ⟨h1, h2', ?_⟩
+  unfold Tools.Output.preview
+  simp only [List.length_append, List.length_take]
+  split <;> simp_all <;> omega
+
+/-- **DR-011.c7.** -/
+@[dr_claim "DR-011.c7"]
+theorem c7_claim : c7 := c7_holds
+
+/-- **DR-011.c8.** -/
+@[dr_claim "DR-011.c8"]
+theorem c8_claim : c8 := c8_holds
+
+/-- **DR-011.c9.** -/
+@[dr_claim "DR-011.c9"]
+theorem c9_claim : c9 := rfl
+
 /-- DR-011 decides: Preserve Oversized Tool Output as Recoverable Artifacts. -/
-def spec : Prop := c1 ∧ c2 ∧ c3 ∧ c5 ∧ c6
+def spec : Prop := c1 ∧ c2 ∧ c3 ∧ c5 ∧ c6 ∧ c7 ∧ c8 ∧ c9
 
 /-- **DR-011**, the headline. -/
 @[dr_claim "DR-011"]
 theorem holds : spec :=
-  ⟨@AutoSE.Tools.Output.content_addressed, @AutoSE.Tools.Output.preview_has_both_ends, @AutoSE.Tools.Output.rotation_bounded, @AutoSE.Tools.Output.save_failure_still_previews, @AutoSE.Tools.Output.limit_at_least_floor⟩
+  ⟨@AutoSE.Tools.Output.content_addressed, @AutoSE.Tools.Output.preview_has_both_ends, @AutoSE.Tools.Output.rotation_bounded, @AutoSE.Tools.Output.save_failure_still_previews, @AutoSE.Tools.Output.limit_at_least_floor, c7_holds, c8_holds, rfl⟩
 
 end AutoSE.DR.DR_011
 

@@ -1,10 +1,10 @@
 {
   "summary": {
-    "claims": 790,
-    "in_scope": 665,
+    "claims": 796,
+    "in_scope": 670,
     "by_status": {
-      "out-of-scope": 125,
-      "proved": 659,
+      "out-of-scope": 126,
+      "proved": 664,
       "refuted": 2,
       "unmodelled": 4
     },
@@ -88,7 +88,7 @@
     "functions_mirrored": 298,
     "mirrors_diff_tested": 406,
     "mirrors_total": 606,
-    "lean_theorems": 724,
+    "lean_theorems": 729,
     "sorry_free": true,
     "headlines": {
       "missing": 11,
@@ -441,7 +441,7 @@
       "proved": 3
     },
     "DR-007": {
-      "proved": 7
+      "proved": 9
     },
     "DR-008": {
       "proved": 7
@@ -454,8 +454,8 @@
       "out-of-scope": 2
     },
     "DR-011": {
-      "proved": 5,
-      "out-of-scope": 1
+      "proved": 8,
+      "out-of-scope": 2
     },
     "DR-012": {
       "proved": 8
@@ -1594,6 +1594,36 @@
       "reason": ""
     },
     {
+      "id": "DR-007.c8",
+      "dr": "DR-007",
+      "kind": "architecture",
+      "status": "proved",
+      "quote": "Keep one edit tool, and give it a bounded batch schema",
+      "python": [
+        "logic.common.tools.BUILTIN_TOOLS"
+      ],
+      "proved_by": [
+        "AutoSE.DR.DR_007.c8_claim"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-007.c9",
+      "dr": "DR-007",
+      "kind": "ux",
+      "status": "proved",
+      "quote": "A full-file write tool remains available separately for new files and intentional complete rewrites, with its own description explicitly steering targeted modifications toward the batch edit tool instead.",
+      "python": [
+        "logic.common.tools.filesystem.write_file"
+      ],
+      "proved_by": [
+        "AutoSE.DR.DR_007.c9_claim"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
       "id": "DR-008.c1",
       "dr": "DR-008",
       "kind": "architecture",
@@ -2034,6 +2064,63 @@
       ],
       "refuted_by": [],
       "reason": ""
+    },
+    {
+      "id": "DR-011.c7",
+      "dr": "DR-011",
+      "kind": "bound",
+      "status": "proved",
+      "quote": "At 300 and above, every notice leaves room (about 200 characters at most: 181 for `run_command`'s saved path and a three-digit total, a few more for a longer tool name or total), so the preview holds the beginning, the end, the notice and the path, and is exactly the limit long.",
+      "python": [
+        "logic.common.tool_output.BoundedToolOutput._preview",
+        "logic.common.tool_output.BoundedToolOutput.apply"
+      ],
+      "proved_by": [
+        "AutoSE.DR.DR_011.c7_claim"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-011.c8",
+      "dr": "DR-011",
+      "kind": "bound",
+      "status": "proved",
+      "quote": "Should a notice ever leave no room, the preview still keeps the first and the last character of the result and goes past the limit by what the notice takes.",
+      "python": [
+        "logic.common.tool_output.BoundedToolOutput._preview"
+      ],
+      "proved_by": [
+        "AutoSE.DR.DR_011.c8_claim"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-011.c9",
+      "dr": "DR-011",
+      "kind": "architecture",
+      "status": "proved",
+      "quote": "This applies uniformly across all complexity tiers and does not add or change any model-facing tool schema.",
+      "python": [
+        "logic.common.execution.ToolExecutor.execute"
+      ],
+      "proved_by": [
+        "AutoSE.DR.DR_011.c9_claim"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-011.c10",
+      "dr": "DR-011",
+      "kind": "safety",
+      "status": "out-of-scope",
+      "quote": "Saved output may contain sensitive command output and remains locally readable until retention rotates it out.",
+      "python": [],
+      "proved_by": [],
+      "refuted_by": [],
+      "reason": "A consequence accepted, not a rule; the rotation it relies on is DR-011.c3, the permissions DR-011.c4."
     },
     {
       "id": "DR-012.c1",

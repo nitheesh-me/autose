@@ -1049,3 +1049,32 @@ def test_one_line(model, path):
 
     unprintable = "".join(sorted({c for c in path if not c.isprintable()}))
     assert model("run_one_line", path=path, unprintable=unprintable) == _one_line(path)
+
+
+def test_dr011_facts(model):
+    """`AutoSE.DR.DR_011.boundedForEveryTool` (DR-011.c9): `ToolExecutor.execute` passes every
+    call's text through `self._output.apply` as a statement of its own body, under no condition,
+    and no built-in tool's schema names the tool-output store."""
+    from logic.common.tools import BUILTIN_TOOLS
+
+    tree = ast.parse((SRC / "logic/common/execution.py").read_text(encoding="utf-8"))
+    execute = next(f for c in ast.walk(tree) if isinstance(c, ast.ClassDef)
+                   and c.name == "ToolExecutor" for f in c.body
+                   if isinstance(f, ast.FunctionDef) and f.name == "execute")
+    direct = any("self._output.apply(" in ast.unparse(statement) for statement in execute.body)
+    schemas = str([tool.to_openai_schema() for tool in BUILTIN_TOOLS.values()])
+    assert (direct and "tool-output" not in schemas and "tool_output" not in schemas) == \
+        model("dr_facts")["bounded_for_every_tool"]
+
+
+def test_dr007_facts(model):
+    """`AutoSE.DR.DR_007.batchEditTools`, `writeFileSteersToEdit` (DR-007.c8, c9)."""
+    from logic.common.tools import BUILTIN_TOOLS
+
+    facts = model("dr_facts")
+    batch = sorted(name for name, tool in BUILTIN_TOOLS.items() if "edits" in tool.parameters)
+    assert batch == facts["batch_edit_tools"]
+    write = BUILTIN_TOOLS.get("write_file")
+    steers = write is not None and "only for new files and intentional full rewrites" in \
+        write.description and "use edit_file instead" in write.description
+    assert steers == facts["write_file_steers_to_edit"]

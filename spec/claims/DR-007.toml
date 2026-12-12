@@ -58,3 +58,19 @@ kind = "safety"
 scope = "model"
 reason = ""
 python = ["logic.common.tools.editing._write_once", "logic.common.tools.editing.edit_file"]
+
+[[claim]]
+id = "DR-007.c8"
+quote = "Keep one edit tool, and give it a bounded batch schema"
+kind = "architecture"
+scope = "model"
+reason = ""
+python = ["logic.common.tools.BUILTIN_TOOLS"]
+
+[[claim]]
+id = "DR-007.c9"
+quote = "A full-file write tool remains available separately for new files and intentional complete rewrites, with its own description explicitly steering targeted modifications toward the batch edit tool instead."
+kind = "ux"
+scope = "model"
+reason = ""
+python = ["logic.common.tools.filesystem.write_file"]
