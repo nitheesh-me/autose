@@ -78,8 +78,8 @@
     ],
     "functions_in_modelled_modules": 642,
     "functions_mirrored": 263,
-    "mirrors_diff_tested": 327,
-    "mirrors_total": 517,
+    "mirrors_diff_tested": 328,
+    "mirrors_total": 518,
     "lean_theorems": 598,
     "sorry_free": true
   },
@@ -10825,7 +10825,7 @@
       "dr": "DR-084",
       "kind": "safety",
       "status": "proved",
-      "quote": "it still refuses paths outside the workspace, but like before, a subshell or an expanded variable reaches the shell unexamined.",
+      "quote": "it still refuses paths outside the workspace, but like before, a subshell or an expanded variable reaches the shell unexamined, and so do a script one command writes and a later one runs, and a place a program works out for itself",
       "python": [
         "logic.common.tools.shell.refuse_escaping_command",
         "logic.common.tools.shell._words",
@@ -10991,13 +10991,13 @@
       "dr": "DR-084",
       "kind": "safety",
       "status": "proved",
-      "quote": "A here-document is found as the shell finds it, not inside quotes, a comment or a here-string (`<<<`); its body is read as commands when a shell in the same command can run it (`sh <<EOF`, `cat <<EOF | sh`), and not at all when `cat` or `tee` only writes it.",
+      "quote": "A here-document is found by following the shell's quotes, comments and here-strings (`<<<`), and a delimiter the check does not take apart exactly as every shell would (one with a backslash, `$` or a backtick) sets nothing aside; a body is read as commands when a shell in the same command can run it (`sh <<EOF`, `cat <<EOF | sh`), and not at all when `cat` or `tee` only writes it to a file.",
       "python": [
         "logic.common.tools.shell.refuse_escaping_command",
         "logic.common.tools.shell._refuse_command"
       ],
       "proved_by": [
-        "AutoSE.SmallModels.Escapes.heredocs_found_as_the_shell_does"
+        "AutoSE.SmallModels.Escapes.heredocs_found_by_following_quotes"
       ],
       "refuted_by": [],
       "reason": ""
@@ -11007,7 +11007,7 @@
       "dr": "DR-084",
       "kind": "safety",
       "status": "proved",
-      "quote": "A shell's `-c` script and what `eval` runs are read as commands; a newline ends a command as `;` does; `cd` is judged by the word after its options and refused when that word starts with `~`; and a glob part that can match `..` (`.?`, `.*`, `.[.]`) counts as `..`.",
+      "quote": "A shell's `-c` script and what `eval` runs are read as commands, and so is any word that holds a command when a shell is in the command (`echo 'cd ~' | sh`); a newline ends a command as `;` does; `cd` is judged by the word after its options and refused when that word starts with `~`; and a glob part that can match `..` (`.?`, `.*`, `.[.]`) counts as `..` when more of the path follows it, or when `cd` goes to it.",
       "python": [
         "logic.common.tools.shell.refuse_escaping_command",
         "logic.common.tools.shell._refuse_command"
@@ -16285,6 +16285,13 @@
       "python": "logic.common.tools.shell._resolve",
       "lean": [
         "AutoSE.SmallModels.Shell.refuse"
+      ],
+      "status": "mirrored+diff-tested"
+    },
+    {
+      "python": "logic.common.tools.shell._runs_a_shell",
+      "lean": [
+        "AutoSE.SmallModels.Shell.runsAShell"
       ],
       "status": "mirrored+diff-tested"
     },

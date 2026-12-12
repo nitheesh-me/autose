@@ -109,7 +109,12 @@ normalised path; a symbolic link before a `..` makes no difference. A path insid
   (`_as_parents`), and brace lists are expanded (`_brace_alternatives`). DR-084.c7 is proved by
   `AutoSE.SmallModels.Escapes.outside_paths_refused`, with the amendment's claims c911-c913. Also
   found while fixing: `cd` and a newline (`cd\ncat .bashrc`) passed, as did `<<<X`, `# <<X`,
-  `$'\' <<X'` and `<<X'Y'` shapes of item 4; all are refused now.
+  `$'\' <<X'` and `<<X'Y'` shapes of item 4; all are refused now. The fix's first review round found more of the same kinds, fixed in the same PR: a `cat`
+  body piped on (`| xargs cat`), a quoted delimiter with a trailing space or a backslash (the body
+  end is now an exact match, and a delimiter with `\`, `$` or a backtick sets nothing aside), a
+  backslash-newline before a comment, `shlex` failing on an apostrophe and losing `;`, text handed
+  to a shell (`echo 'cd ~' | sh`), `$'…'` pieces, `.` and more shells, and a quadratic scan of
+  `sh sh sh …`; `.*` as a last part (`find -name '.*'`) is no longer refused.
 - Severity: high for 1–4 (regressions in the confinement layer that DR-084 says is kept), medium
   for 5. Commands still need approval unless a standing allowance or `--yes` covers them.
 - Security: yes (path confinement). Not for the public branch.
