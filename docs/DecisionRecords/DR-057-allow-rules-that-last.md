@@ -3,7 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-10-18
 - **Decision owners:** AutoSE maintainers
-- **Scope:** new `src/logic/saved_allowances.py` (`AllowanceFile`, `recheck_rule`); `SessionRecord.allowances` and `allowances_seal` in `src/logic/persistence.py`; `Session.allowances`, `dropped_allowances`, `keep_allowances`, `snapshot` and `restore` in `src/logic/session.py`; the bridge's `_Live.allowances`, `_ask`, `resolve_approval`, `add_allowance`, `revoke_allowance` and the state payload (`workspace_allowances`, `dropped_allowances`) in `src/gui/bridge.py`; `POST /api/allowances` (`scope`); the Allowed page in `app.js` and `index.html`; `TerminalApprovalGate` (`workspace_rules`, `adopt`) and `/tools` in `src/tui`. Refines DR-044, DR-048, DR-050 and DR-052; DR-047's rule for unattended runs is unchanged. Amended for a config directory inside the workspace (GHSA-j48c-cpmp-pwxc): `AllowanceFile.inside_workspace`, and `Workspace.settings_refusal` in `write_file`, `edit_file`, `read_file` and `search_files`.
+- **Scope:** new `src/logic/saved_allowances.py` (`AllowanceFile`, `recheck_rule`); `SessionRecord.allowances` and `allowances_seal` in `src/logic/persistence.py`; `Session.allowances`, `dropped_allowances`, `keep_allowances`, `snapshot` and `restore` in `src/logic/session.py`; the bridge's `_Live.allowances`, `_ask`, `resolve_approval`, `add_allowance`, `revoke_allowance` and the state payload (`workspace_allowances`, `dropped_allowances`) in `src/gui/bridge.py`; `POST /api/allowances` (`scope`); the Allowed page in `app.js` and `index.html`; `TerminalApprovalGate` (`workspace_rules`, `adopt`) and `/tools` in `src/tui`. Refines DR-044, DR-048, DR-050 and DR-052; DR-047's rule for unattended runs is unchanged. Amended for a config directory inside the workspace (GHSA-j48c-cpmp-pwxc): `AllowanceFile.inside_workspace`, and `Workspace.settings_refusal` in `write_file`, `edit_file`, `read_file` and `search_files`. Amended by DR-048 (2026-12-12): a stored command rule means exactly that command.
 
 ## Context
 
@@ -56,6 +56,11 @@ able to grant itself permission to run commands.
   lists them in `/tools`.
 
 **Amended (2026-12-12, GHSA-j48c-cpmp-pwxc):** nothing checked "never in the workspace". When the workspace is the home directory, or another folder that holds the user's config directory, or `XDG_CONFIG_HOME` points into it, `allowances.json` is a workspace file: `write_file`, not gated by default (DR-024), could add a rule for the agent itself, and the key that seals session rules could be read. Now a rules file that resolves inside the workspace is never used: no workspace rule is read from it or saved to it, and session rules are neither sealed nor restored, with a note saying why. Separately, `write_file`, `edit_file`, `read_file` and `search_files` refuse any path in AutoSE's own settings folder (the user's config directory), also when it is spelled in another case or Unicode form or reached by another name, so the agent can neither write the rules, `config.yaml` or the stored keys there nor read the key that seals session rules for every workspace. `git_diff` refuses a path there too, and checks every file a diff covers (listed raw by git, then matched as the edit and read tools match it) and leaves out those in the folder, so a repository that tracks the folder (a dotfiles repository at the home directory, the workspace at or below it) cannot show them whatever pathspec reaches git.
+
+**Amended (2026-12-12, GHSA-6r79-m84v-487c and GHSA-h364-hrpq-qcrq):** A stored rule still goes through `allowance_for_rule` and must come back exactly as written; under DR-048's amended rule a command rule means exactly that command, and one that expands something (`rm *`) is dropped with its reason.
+The file's format is unchanged. A rule saved before, such as `pytest`, now covers only the
+command `pytest`; `rm` and `sudo pytest` are no longer dropped for what they run, since each
+covers only itself.
 
 ## Consequences
 

@@ -39,8 +39,8 @@ python = ["logic.saved_allowances.AllowanceFile.rules", "logic.saved_allowances.
 id = "DR-057.c5"
 quote = "Each stored rule, from either place, goes through `allowance_for_rule` (and so `offer_for`) as a rule typed by hand would, and must come back exactly as written. A rule today's rules would refuse (`rm`, a wrapper, a tidied URL) is dropped with its reason, not trusted."
 kind = "safety"
-scope = "model"
-reason = ""
+scope = "out-of-scope"
+reason = "Superseded by DR-048's amendment of 2026-12-12 (GHSA-6r79-m84v-487c, GHSA-h364-hrpq-qcrq): a standing yes covers the exact command it was given for (DR-048.c11-c14), so this rule of matching no longer applies."
 python = ["logic.saved_allowances.recheck_rule", "logic.saved_allowances._recheck_all", "logic.common.allowances.allowance_for_rule"]
 
 [[claim]]
@@ -90,3 +90,11 @@ kind = "safety"
 scope = "model"
 reason = ""
 python = ["logic.common.workspace.Workspace.settings_refusal", "logic.common.workspace.Workspace.in_settings", "logic.common.tools.filesystem.write_file", "logic.common.tools.editing.edit_file", "logic.common.tools.filesystem.read_file", "logic.common.tools.filesystem.search_files", "logic.common.tools.git._pathspec", "logic.common.tools.git._without_settings"]
+
+[[claim]]
+id = "DR-057.c12"
+quote = "A stored rule still goes through `allowance_for_rule` and must come back exactly as written; under DR-048's amended rule a command rule means exactly that command, and one that expands something (`rm *`) is dropped with its reason."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.saved_allowances.recheck_rule", "logic.saved_allowances._recheck_all", "logic.common.allowances.allowance_for_rule"]

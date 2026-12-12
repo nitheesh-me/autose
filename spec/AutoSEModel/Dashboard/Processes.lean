@@ -1,6 +1,6 @@
 /-
 Background commands (`src/logic/common/processes.py`, `tools/shell.py`, `tools/background.py`,
-`allowances.offer_for`, the bridge's Terminals actions; DR-062, DR-064).
+the bridge's Terminals actions; DR-062, DR-064).
 
 * `background_form` on characters (the trailing-`&` regex and the leading `nohup`);
 * `run_command`'s dispatch, with the workspace check and the manager as inputs;
@@ -94,52 +94,15 @@ theorem checks_first (cmd : List Char) (c b m : Bool) :
   · intro h; unfold runCommand; cases hk : bgForm cmd <;> simp_all
   · intro h; simp [runCommand, h]
 
-/-! ### What an allowance judges (DR-048 rules, via `Allowance.patternFrom`) -/
+/-! ### What an allowance covers
 
-/-- `_SHELL_SYNTAX`: chaining, piping, redirecting, substituting, backgrounding. -/
-def hasSyntax : List Char → Bool
-  | [] => false
-  | '$' :: c :: rest => c == '(' || c == '{' || hasSyntax (c :: rest)
-  | c :: rest => ";&|<>`\n\r".toList.contains c || hasSyntax rest
+Until 2026-12-12 an allowance judged a command without its trailing `&` and leading `nohup`
+(DR-062.c10, c11). DR-048's amendment (GHSA-6r79-m84v-487c, GHSA-h364-hrpq-qcrq) made a standing
+yes cover the exact command it was given for, so the `&` is part of the text like any other
+word: the allowance for `npm run dev` and the one for `npm run dev &` are different. -/
 
-def wordsOf (cs : List Char) : List String :=
-  ((cs.splitOn ' ').filter (!·.isEmpty)).map String.ofList
-
-/-- `offer_for` for `run_command`, on a single command (no chain): the pattern a standing yes
-would cover, judged on `background_form(command) or command`. -/
-@[py_mirror "logic.common.allowances.offer_for"]
-def offer (cmd : List Char) : Option (List String) :=
-  let judged := (bgForm cmd).getD cmd
-  if hasSyntax judged then none else Allowance.patternFrom (wordsOf judged)
-
-/-- `allowance_for_rule("run_command", pattern)`: accepted only when the rule is exactly the
-words a card would offer. -/
-@[py_mirror "logic.common.allowances.allowance_for_rule"]
-def ruleAccepted (rule : List Char) : Bool :=
-  match offer rule with
-  | some p => p == wordsOf rule
-  | none => false
-
-/-- What actually runs for an approved `run_command` that goes to the background. -/
-def runs (cmd : List Char) : List Char := (bgForm cmd).getD (strip cmd)
-
-/-- DR-062: an allowance judges the command without its trailing `&` and leading `nohup` —
-exactly what the manager runs — so `npm run dev &` is covered by `npm run dev`. -/
-@[dr_claim "DR-062.c10"]
-theorem judged_as_run (cmd : List Char) (k : List Char) (h : bgForm cmd = some k) :
-    runs cmd = k ∧ offer cmd = (if hasSyntax k then none else Allowance.patternFrom (wordsOf k)) := by
-  simp [runs, offer, h]
-
-theorem npm_dev_covered : offer "npm run dev &".toList = offer "npm run dev".toList ∧
-    offer "npm run dev".toList ≠ none := by decide +kernel
-
-/-- DR-062: what DR-048/050/052 refuse is still refused (`rm … &`, a redirect, a `&` in the
-middle), and a hand-written rule names the command without the `&`. -/
-@[dr_claim "DR-062.c11"]
-theorem still_refused :
-    offer "rm -rf build &".toList = none ∧ offer "make > log &".toList = none ∧
-    offer "a & b".toList = none ∧
-    ruleAccepted "npm run dev &".toList = false ∧ ruleAccepted "npm run dev".toList = true := by
+example : Allowance.normalise "npm run dev &".toList ≠ Allowance.normalise "npm run dev".toList ∧
+    Allowance.normalise "nohup npm run dev &".toList ≠ Allowance.normalise "npm run dev &".toList := by
   decide +kernel
 
 /-! ### One process's output -/

@@ -1,189 +1,191 @@
 /-
-DR-048, DR-050, DR-052 and DR-057's re-check, proved on the character-level model of
-`offer_for` (`AutoSEModel.Approval.Offer`).
+DR-048 as amended on 2026-12-12 (GHSA-6r79-m84v-487c, GHSA-h364-hrpq-qcrq), proved on the model
+of `offer_for`, `standing_for` and `allowance_for_rule` (`AutoSEModel.Approval.Offer`): a standing
+yes for a command covers that exact command, and a command the shell expands something in is
+only once.
 -/
 import AutoSEModel.Approval.Offer
 
 namespace AutoSE.Approval
 
-open AutoSE.Allowance (Pattern patternFrom patternFromAux)
+open AutoSE.Allowance (normalise onceReason onceGo contexts Ctx Why expands expandsQuoted doubled
+  beforeParen)
 
-/-! ## The chain loop -/
+/-! ## The approved command, and nothing else -/
 
-theorem chainGo_ok (ch : Bool) (parts : List Str) (acc ps : List Pattern)
-    (h : chainGo ch parts acc = .ok ps) :
-    (∀ p ∈ acc, p ∈ ps) ∧
-    ∀ part ∈ parts, neutralPart part = true ∨ ∃ q, commandPattern part = .ok q ∧ q ∈ ps := by
-  induction parts generalizing acc with
-  | nil =>
-    simp [chainGo] at h
-    subst h
-    refine ⟨fun p hp => ?_, by simp⟩
-    by_cases ha : acc = [] <;> simp_all
-  | cons part rest ih =>
-    simp only [chainGo] at h
-    by_cases hn : neutralPart part = true
-    · simp [hn] at h
-      obtain ⟨h1, h2⟩ := ih acc h
-      exact ⟨h1, by simp; exact ⟨Or.inl hn, h2⟩⟩
-    · simp [hn] at h
-      split at h
-      · cases h
-      · next q hq =>
-        obtain ⟨h1, h2⟩ := ih _ h
-        refine ⟨fun p hp => h1 p (by split <;> simp_all), ?_⟩
-        simp only [List.mem_cons, forall_eq_or_imp]
-        refine ⟨Or.inr ⟨q, hq, h1 q (by split <;> simp_all)⟩, h2⟩
-
-theorem chainGo_ok_from (ch : Bool) (parts : List Str) (acc ps : List Pattern)
-    (h : chainGo ch parts acc = .ok ps) :
-    ∀ q ∈ ps, q ∈ acc ∨ q = ["cd"] ∨
-      ∃ part ∈ parts, neutralPart part = false ∧ commandPattern part = .ok q := by
-  induction parts generalizing acc with
-  | nil =>
-    simp [chainGo] at h; subst h
-    intro q hq
-    by_cases ha : acc = [] <;> simp_all
-  | cons part rest ih =>
-    simp only [chainGo] at h
-    by_cases hn : neutralPart part = true
-    · simp [hn] at h
-      intro q hq
-      rcases ih acc h q hq with h1 | h1 | ⟨p, hp, h3⟩
-      · exact Or.inl h1
-      · exact Or.inr (Or.inl h1)
-      · exact Or.inr (Or.inr ⟨p, by simp [hp], h3⟩)
-    · simp [hn] at h
-      split at h
-      · cases h
-      · next found hq =>
-        intro q hq'
-        rcases ih _ h q hq' with h1 | h1 | ⟨p, hp, h3⟩
-        · split at h1
-          · exact Or.inl h1
-          · simp at h1
-            rcases h1 with h1 | h1
-            · exact Or.inl h1
-            · subst h1; exact Or.inr (Or.inr ⟨part, by simp, by simpa using hn, hq⟩)
-        · exact Or.inr (Or.inl h1)
-        · exact Or.inr (Or.inr ⟨p, by simp [hp], h3⟩)
-
-theorem chainGo_err (ch : Bool) (parts : List Str) (acc : List Pattern) (n : Note)
-    (h : chainGo ch parts acc = .error n) :
-    n.part ∈ parts ∧ neutralPart n.part = false ∧ commandPattern n.part = .error n.why ∧
-    n.name = partName n.part ∧ n.chained = ch := by
-  induction parts generalizing acc with
-  | nil => simp [chainGo] at h
-  | cons part rest ih =>
-    simp only [chainGo] at h
-    by_cases hn : neutralPart part = true
-    · simp [hn] at h
-      obtain ⟨h1, h2⟩ := ih acc h
-      exact ⟨by simp [h1], h2⟩
-    · simp [hn] at h
-      split at h
-      · next why hw =>
-        cases h
-        exact ⟨by simp, by simpa using hn, hw, rfl, rfl⟩
-      · next q hq =>
-        obtain ⟨h1, h2⟩ := ih _ h
-        exact ⟨by simp [h1], h2⟩
-
-theorem chainGo_fails (ch : Bool) (parts : List Str) (acc : List Pattern) (part : Str) (w : Why)
-    (hp : part ∈ parts) (hn : neutralPart part = false) (hc : commandPattern part = .error w) :
-    ∃ n, chainGo ch parts acc = .error n := by
-  induction parts generalizing acc with
-  | nil => simp at hp
-  | cons p rest ih =>
-    simp only [chainGo]
-    simp at hp
-    rcases hp with rfl | hp
-    · simp [hn, hc]
-    · by_cases hpn : neutralPart p = true
-      · simp [hpn]; exact ih acc hp
-      · simp [hpn]
-        split
-        · exact ⟨_, rfl⟩
-        · exact ih _ hp
-
-theorem chainGo_nodup (ch : Bool) (parts : List Str) (acc ps : List Pattern) (ha : acc.Nodup)
-    (h : chainGo ch parts acc = .ok ps) : ps.Nodup := by
-  induction parts generalizing acc with
-  | nil =>
-    simp [chainGo] at h; subst h
-    by_cases he : acc = [] <;> simp_all
-  | cons part rest ih =>
-    simp only [chainGo] at h
-    by_cases hn : neutralPart part = true
-    · simp [hn] at h; exact ih acc ha h
-    · simp [hn] at h
-      split at h
-      · cases h
-      · next q _ =>
-        refine ih _ ?_ h
-        split
-        · exact ha
-        · next hq => exact List.nodup_append.mpr ⟨ha, by simp, by simp; intro a ha' he; subst he; exact hq ha'⟩
-
-/-! ## DR-052: a chain is judged part by part -/
-
-/-- **DR-052.c1.** The command is cut at `&&`, `||`, `;` and newlines outside quotes; `cd`
-with at most one argument is neutral; every other part has its own pattern, and the chain's
-patterns are exactly those. (The cutting itself is checked against Python by the differential
-test; here are the DR's own shapes.) -/
-@[dr_claim "DR-052.c1"]
-theorem chain_judged_part_by_part (c : Str) (ps : List Pattern)
-    (h : chainPatterns c = .ok ps) :
-    (∀ part ∈ splitChain c, neutralPart part = true ∨
-      ∃ q, commandPattern part = .ok q ∧ q ∈ ps) ∧
-    (∀ q ∈ ps, q = ["cd"] ∨
-      ∃ part ∈ splitChain c, neutralPart part = false ∧ commandPattern part = .ok q) ∧
-    splitChain "cd app && python gen_docs.py".toList =
-      ["cd app".toList, "python gen_docs.py".toList] ∧
-    splitChain "a || b; c\nd".toList = ["a".toList, "b".toList, "c".toList, "d".toList] ∧
-    splitChain "echo 'a && b' && echo \"c; d\"".toList =
-      ["echo 'a && b'".toList, "echo \"c; d\"".toList] := by
-  refine ⟨(chainGo_ok _ _ _ _ h).2, ?_, by decide +kernel, by decide +kernel, by decide +kernel⟩
-  intro q hq
-  rcases chainGo_ok_from _ _ _ _ h q hq with h1 | h1 | h1
-  · simp at h1
-  · exact Or.inl h1
-  · exact Or.inr h1
-
-/-- `offer_for` on a non-blank command is its chain's patterns, one allowance each. -/
-theorem offer_run (url : Url) (c : String) (hs : strip c.toList ≠ []) :
-    offerFor url ⟨"run_command", some c, none⟩ =
-      match chainPatterns ((backgroundForm c.toList).getD c.toList) with
-      | .error n => .error (.chain n)
-      | .ok ps => .ok (ps.map (fun p => ⟨"run_command", joinWords p⟩)) := by
-  simp only [offerFor, hs, if_true, if_false]
-  simp [hs]
-  cases chainPatterns ((backgroundForm c.toList).getD c.toList) <;> rfl
-
-/-- **DR-052.c2.** If any part can only be once, the chain can only be once, and the note is
-built from a failing part: the part itself, the word it is known by, and why. -/
-@[dr_claim "DR-052.c2"]
-theorem one_once_part_makes_chain_once (url : Url) (c : String) (hs : strip c.toList ≠ []) :
-    let x := (backgroundForm c.toList).getD c.toList
-    (∀ part ∈ splitChain x, neutralPart part = false → ∀ w, commandPattern part = .error w →
-      ∃ n, offerFor url ⟨"run_command", some c, none⟩ = .error (.chain n)) ∧
-    (∀ n, offerFor url ⟨"run_command", some c, none⟩ = .error (.chain n) →
-      n.part ∈ splitChain x ∧ neutralPart n.part = false ∧
-      commandPattern n.part = .error n.why ∧ n.name = partName n.part) := by
-  intro x
-  rw [offer_run url c hs]
-  constructor
-  · intro part hp hn w hw
-    obtain ⟨n, hn'⟩ := chainGo_fails (decide ((splitChain x).length > 1)) _ [] part w hp hn hw
-    refine ⟨n, ?_⟩
-    simp only [chainPatterns]; rw [hn']
-  · intro n h
-    simp only [chainPatterns] at h
+/-- `standing_for` gives back only an allowance it was handed, and only the call's own offer. -/
+theorem standing_is_held_offer (url : Url) (r : Req) (held : List Allow) (a : Allow)
+    (h : standingFor url r held = some a) :
+    a ∈ held ∧ ∃ rest, offerFor url r = .ok (a :: rest) := by
+  unfold standingFor at h
+  split at h
+  · next a' rest hof =>
     split at h
-    · next n' hn' =>
-      cases h
-      obtain ⟨a, b, c, d, _⟩ := chainGo_err _ _ _ _ hn'
-      exact ⟨a, b, c, d⟩
+    · next hc => cases h; exact ⟨List.contains_iff_mem.mp hc, rest, hof⟩
     · cases h
+  · cases h
+
+/-- What `offer_for` gives a `run_command` call it can offer: one allowance, for the normalised
+text, and only for a call that runs in the workspace root. -/
+theorem offer_run_ok' (url : Url) (r : Req) (every : List Allow) (ht : r.tool = "run_command")
+    (h : offerFor url r = .ok every) :
+    ∃ c, r.command = some c ∧ defaultCwd r.cwd = true ∧ every = [⟨"run_command", norm c⟩] ∧
+      onceReason c.toList = none := by
+  obtain ⟨t, cmd, u, cwd⟩ := r
+  simp only at ht; subst ht
+  cases cmd with
+  | none => simp [offerFor] at h
+  | some c =>
+    refine ⟨c, rfl, ?_⟩
+    by_cases hs : strip c.toList = []
+    · simp [offerFor, hs] at h
+    by_cases hd : defaultCwd cwd = true
+    · cases hw : onceReason c.toList with
+      | some w => simp [offerFor, hs, hd, hw] at h
+      | none => simp [offerFor, hs, hd, hw] at h; exact ⟨hd, h.symm, rfl⟩
+    · simp [offerFor, hs, hd] at h
+
+theorem offer_run_ok (url : Url) (c : String) (every : List Allow)
+    (h : offerFor url ⟨"run_command", some c, none, none⟩ = .ok every) :
+    every = [⟨"run_command", norm c⟩] ∧ onceReason c.toList = none := by
+  obtain ⟨c', hc, _, he, hw⟩ := offer_run_ok' url _ every rfl h
+  simp at hc; subst hc; exact ⟨he, hw⟩
+
+/-- **DR-048.c11.** An allowance only admits the approved command: when `standing_for` answers
+a `run_command` call, it answers with an allowance it was given, that allowance's pattern is the
+call's command, normalised, and the call runs in the workspace root (no other `cwd`), as every
+call an allowance was offered for does. Nothing else about the call may differ. -/
+@[dr_claim "DR-048.c11"]
+theorem allowance_admits_only_approved (url : Url) (r : Req) (held : List Allow) (a : Allow)
+    (ht : r.tool = "run_command") (h : standingFor url r held = some a) :
+    a ∈ held ∧ ∃ c, r.command = some c ∧ defaultCwd r.cwd = true ∧ a.tool = "run_command" ∧
+      a.pattern = String.ofList (normalise c.toList) := by
+  obtain ⟨hm, rest, hof⟩ := standing_is_held_offer url r held a h
+  obtain ⟨c, hc, hd, he, _⟩ := offer_run_ok' url r _ ht hof
+  simp at he
+  exact ⟨hm, c, hc, hd, by rw [he.1], by rw [he.1]; rfl⟩
+
+/-- A call in another directory is never offered, so never covered (`find . -delete` with
+`cwd: build` is not the allowance for `find . -delete` in the root, nor is one given for it). -/
+theorem other_cwd_no_offer (url : Url) (c d : String) (hd : defaultCwd (some d) = false)
+    (hs : strip c.toList ≠ []) (held : List Allow) :
+    offerFor url ⟨"run_command", some c, none, some d⟩ = .error .otherCwd ∧
+    standingFor url ⟨"run_command", some c, none, some d⟩ held = none := by
+  have : offerFor url ⟨"run_command", some c, none, some d⟩ = .error .otherCwd := by
+    simp only [offerFor]; simp [hs, hd]
+  exact ⟨this, by simp [standingFor, this]⟩
+
+/-- The converse: an allowance for the normalised command covers it. -/
+theorem approved_is_admitted (url : Url) (c : String) (hs : strip c.toList ≠ [])
+    (hw : onceReason c.toList = none) :
+    covers url ⟨"run_command", norm c⟩ ⟨"run_command", some c, none, none⟩ = true := by
+  simp [covers, standingFor, offerFor, hs, hw, defaultCwd]
+
+/-- The reviewers' commands, under an allowance for a shorter command that shares their first
+words: none is covered. -/
+example :
+    let cov (allowed c : String) : Bool :=
+      (standingFor ⟨fun _ => none, fun _ => false⟩ ⟨"run_command", some c, none, none⟩
+        [⟨"run_command", allowed⟩]).isSome
+    cov "sort" "sort --out=f a.txt" = false ∧
+    cov "git grep" "git grep --open-files='touch m' x" = false ∧
+    cov "git fetch" "git fetch --upload-pack='touch m' ." = false ∧
+    cov "git clone" "git clone -c core.fsmonitor='touch m' a c" = false ∧
+    cov "gh repo view" "gh repo delete x --yes" = false ∧
+    cov "! true" "! rm -rf ." = false ∧
+    cov "cd" "cd -L && ls -d ." = false ∧
+    cov "pytest" "pytest -q" = false ∧
+    cov "npm run dev" "npm run dev &" = false ∧
+    cov "pip install x" "pip install x 2>&1 | tail -3" = false ∧
+    cov "cd app && pytest" "pytest" = false ∧
+    cov "pytest -q" "  pytest   -q " = true := by decide +kernel
+
+/-! ## A command that expands something is only once -/
+
+/-- The first expansion `onceGo` finds is real, and when it finds none there is none: no
+character in a context where the shell expands it. -/
+theorem onceGo_none : ∀ (s : List Char) (ks : List Ctx), onceGo s ks = none →
+    ∀ i c k, s[i]? = some c → ks[i]? = some k →
+      ¬ ((k = .plain ∧ c ∈ expands) ∨ (k = .dquote ∧ c ∈ expandsQuoted) ∨
+         (k = .plain ∧ c ∈ beforeParen ∧ s[i+1]? = some '(') ∨
+         (k = .plain ∧ c ∈ doubled ∧ s[i+1]? = some c))
+  | [], _, _, i, c, k, hs, _ => by simp at hs
+  | _ :: _, [], _, i, c, k, _, hk => by simp at hk
+  | d :: ds, k' :: ks, h, i, c, k, hs, hk => by
+    simp only [onceGo] at h
+    split at h
+    · cases h
+    · split at h
+      · cases h
+      · split at h
+        · cases h
+        · split at h
+          · cases h
+          · next h1 h2 h4 h3 =>
+            cases i with
+            | zero =>
+              simp at hs hk; subst hs; subst hk
+              simp only [Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at h1 h2 h3 h4
+              intro hx
+              rcases hx with ⟨hp, hc⟩ | ⟨hp, hc⟩ | ⟨hp, hc, hn⟩ | ⟨hp, hc, hn⟩
+              · exact h1 ⟨hp, hc⟩
+              · exact h3 ⟨hp, hc⟩
+              · apply h2; refine ⟨⟨hp, hc⟩, ?_⟩; cases ds <;> simp_all
+              · apply h4; refine ⟨⟨hp, hc⟩, ?_⟩; cases ds <;> simp_all
+            | succ j =>
+              simp at hs hk
+              exact onceGo_none ds ks h j c k hs hk
+
+/-- `offer_for` refuses a command `_once_reason` finds a reason in. -/
+theorem once_no_offer (url : Url) (r : Req) (c : String) (w : Why) (ht : r.tool = "run_command")
+    (hc : r.command = some c) (hw : onceReason c.toList = some w) :
+    ∃ o, offerFor url r = .error o := by
+  obtain ⟨t, cmd, u, cwd⟩ := r
+  simp only at ht hc; subst ht; subst hc
+  by_cases hs : strip c.toList = []
+  · exact ⟨.noCommand, by simp [offerFor, hs]⟩
+  · by_cases hd : defaultCwd cwd = true
+    · exact ⟨.command w, by simp [offerFor, hs, hw, hd]⟩
+    · exact ⟨.otherCwd, by simp [offerFor, hs, hd]⟩
+
+/-- **DR-048.c12.** A command with a shell expansion whose result is not in its text is only
+once, and no allowance covers it: when the command has, outside quotes and comments, a character
+of `_EXPANDS`, one of `_BEFORE_PAREN` before `(`, a here-document's `<<` or arithmetic's `((`
+(`_DOUBLED`), or inside double quotes one of
+`_EXPANDS_QUOTED`, `offer_for` gives no allowance and `standing_for` none, whatever allowances
+are held. -/
+@[dr_claim "DR-048.c12"]
+theorem expansion_is_only_once (url : Url) (r : Req) (c : String) (ht : r.tool = "run_command")
+    (hc : r.command = some c) (i : Nat) (x : Char) (k : Ctx)
+    (hx : c.toList[i]? = some x) (hk : (contexts c.toList).1[i]? = some k)
+    (he : (k = .plain ∧ x ∈ expands) ∨ (k = .dquote ∧ x ∈ expandsQuoted) ∨
+      (k = .plain ∧ x ∈ beforeParen ∧ c.toList[i+1]? = some '(') ∨
+      (k = .plain ∧ x ∈ doubled ∧ c.toList[i+1]? = some x)) :
+    (∃ o, offerFor url r = .error o) ∧ ∀ held, standingFor url r held = none := by
+  have hw : ∃ w, onceReason c.toList = some w := by
+    unfold onceReason
+    cases hg : onceGo c.toList (contexts c.toList).1 with
+    | some w => exact ⟨w, rfl⟩
+    | none => exact absurd he (onceGo_none _ _ hg i x k hx hk)
+  obtain ⟨w, hw⟩ := hw
+  obtain ⟨o, ho⟩ := once_no_offer url r c w ht hc hw
+  exact ⟨⟨o, ho⟩, fun held => by simp [standingFor, ho]⟩
+
+/-- An unclosed quote is only once too, and every refusal of an offer is a refusal of a match. -/
+theorem no_offer_no_match (url : Url) (r : Req) (o : Once) (h : offerFor url r = .error o)
+    (held : List Allow) : standingFor url r held = none := by
+  simp [standingFor, h]
+
+/-- The reviewers' expansions, each found: none can be allowed for the session. -/
+example :
+    [ "git diff $'--output=f'", "git diff {--output=f,HEAD}", "sort {-o,f} a.txt",
+      "find . -name z {-fprint,f}", "find . -name z $'-delete'", "cat .[[:punct:]]/secret.txt",
+      "cat .[![:alnum:]]/secret.txt", "cat .[[:print:]]/secret.txt",
+      "cd .[[:punct:]] && cat secret.txt", "cat {../,}secret.txt", "cat {src/../..,x}/secret.txt",
+      "cat $PWD/../secret.txt", "cat \"$PWD\"/../x", "cat .[.]/x", "ls .?", "cat ~/.ssh/id_rsa",
+      "cat a\\ b", "cat <(cat ../x)", "trap 'cmd' EXIT; ls *",
+      "cat <<EOF\n# $(touch m1)\nEOF", "cat <<EOF\nit's $(touch m2) '\nEOF",
+      "(( 0 #$(touch m3) ))" ].all
+      (fun c => (onceReason c.toList).isSome) = true := by decide +kernel
 
 end AutoSE.Approval

@@ -211,10 +211,6 @@ def eval (j : Json) : Except String Json := do
       | .attemptsExhausted => "attempts_exhausted"
       | .timeBudgetExhausted => "time_budget_exhausted" | .outOfOracle => "out"
     return Json.mkObj [("outcome", toJson outcome), ("stages", toJson r.2.route.length)]
-  | "pattern_from" =>
-    return match Allowance.patternFrom (← getStrs j "words") with
-      | some p => toJson p
-      | none => Json.null
   | "count" =>
     return toJson (Tools.pyCount (← getStr j "content").toList (← getStr j "old").toList)
   | "match_count" =>
@@ -415,20 +411,28 @@ def eval (j : Json) : Except String Json := do
   | "providers_turn_gate" => Providers.SessionJson.evalFn "providers_turn_gate" j
   | "providers_status" => Providers.SessionJson.evalFn "providers_status" j
   | "providers_tables" => Providers.SessionJson.evalFn "providers_tables" j
-  | "approval_split_chain" =>
-    return toJson ((Approval.splitChain (← getStr j "command").toList).map String.ofList)
-  | "approval_without_output_shaping" =>
-    return toJson (String.ofList (Approval.withoutOutputShaping (← getStr j "command").toList))
-  | "approval_shlex_split" =>
-    return match Approval.shlexSplit (← getStr j "text").toList with
-      | some ws => toJson ws
+  | "approval_normalise" =>
+    return toJson (String.ofList (Allowance.normalise (← getStr j "command").toList))
+  | "approval_contexts" =>
+    let r := Allowance.contexts (← getStr j "command").toList
+    return Json.mkObj [("contexts", toJson (r.1.map fun
+        | .plain => "" | .squote => "'" | .dquote => "\"" | .comment => "#")),
+      ("open", toJson r.2)]
+  | "approval_once_reason" =>
+    return match Allowance.onceReason (← getStr j "command").toList with
+      | some (.expands c) => Json.mkObj [("kind", "expands"), ("char", toJson c.toString)]
+      | some (.paren c) => Json.mkObj [("kind", "paren"), ("char", toJson c.toString)]
+      | some (.doubled c) => Json.mkObj [("kind", "doubled"), ("char", toJson c.toString)]
+      | some .unclosed => Json.mkObj [("kind", "unclosed")]
       | none => Json.null
   | "approval_background_form" =>
     return match Approval.backgroundForm (← getStr j "command").toList with
       | some s => toJson (String.ofList s)
       | none => Json.null
   | "approval_offer_for" =>
-    let r : Approval.Req := { tool := "run_command", command := some (← getStr j "command") }
+    let cmd ← getStr j "command"
+    let cwd : Option String := (j.getObjValAs? String "cwd").toOption
+    let r : Approval.Req := { tool := "run_command", command := some cmd, cwd := cwd }
     return match Approval.offerFor approvalUrl r with
       | .ok every => toJson (every.map (·.pattern))
       | .error _ => Json.null
@@ -437,7 +441,9 @@ def eval (j : Json) : Except String Json := do
       | .ok a => toJson a.pattern
       | .error _ => Json.null
   | "approval_standing_for" =>
-    let r : Approval.Req := { tool := "run_command", command := some (← getStr j "command") }
+    let cmd ← getStr j "command"
+    let cwd : Option String := (j.getObjValAs? String "cwd").toOption
+    let r : Approval.Req := { tool := "run_command", command := some cmd, cwd := cwd }
     let held := (← getStrs j "allowed").map (fun p => ({ tool := "run_command", pattern := p } : Approval.Allow))
     return match Approval.standingFor approvalUrl r held with
       | some a => toJson a.pattern

@@ -134,7 +134,7 @@ theorem stopped_refuses (url : Url) (b : Bridge) (live : Live) (r : Req)
 woken), the person stops the run, which refuses the call; an "Allow" for the same card that
 arrived before the waiter popped it overwrote that refusal, and the stopped run executed it. -/
 def stopRaceBefore : Bool :=
-  let req : Req := ⟨"run_command", some "rm -rf build", none⟩
+  let req : Req := ⟨"run_command", some "rm -rf build", none, none⟩
   let b0 : Bridge := { lives := [{ id := 1 }] }
   let b1 := park b0 1 7 req
   match interrupt b1 1 with
@@ -186,12 +186,13 @@ example :
 
 /-! ## DR-048 / DR-050: answering what is waiting, and revoking -/
 
-def req (c : String) : Req := ⟨"run_command", some c, none⟩
+def req (c : String) : Req := ⟨"run_command", some c, none, none⟩
 
-/-- A desk with one session and three waiting calls. -/
+/-- A desk with one session and three waiting calls: two are the same command (they differ only
+in spaces), the third is that command with its output shaped. -/
 def desk : Bridge :=
-  { lives := [{ id := 1, pending := [⟨7, req "pytest -q", none⟩, ⟨8, req "pytest -x 2>&1 | tail -3", none⟩,
-      ⟨9, req "ls", none⟩] }] }
+  { lives := [{ id := 1, pending := [⟨7, req "pytest -q", none⟩, ⟨8, req "pytest   -q", none⟩,
+      ⟨9, req "pytest -q 2>&1 | tail -3", none⟩] }] }
 
 def decisionOf (b : Bridge) (lid pid : Nat) : Option Bool :=
   ((findLive b lid).bind (fun l => l.pending.find? (·.id == pid))).bind (·.decision.map (·.approved))
@@ -203,13 +204,13 @@ theorem allowing_answers_waiting :
     (match resolveApproval noUrl desk 7 true "" "session" with
      | .ok b => decisionOf b 1 7 == some true && decisionOf b 1 8 == some true &&
         decisionOf b 1 9 == none &&
-        (findLive b 1).map (·.allowances) == some [⟨"run_command", "pytest"⟩]
+        (findLive b 1).map (·.allowances) == some [⟨"run_command", "pytest -q"⟩]
      | .error _ => false) = true := by decide +kernel
 
 /-- **DR-050.c5.** Adding a rule by hand answers every waiting call it covers. -/
 @[dr_claim "DR-050.c5"]
 theorem adding_rule_answers_waiting :
-    (match addAllowance noUrl desk 1 "run_command" "pytest" "session" with
+    (match addAllowance noUrl desk 1 "run_command" "pytest -q" "session" with
      | .ok b => decisionOf b 1 7 == some true && decisionOf b 1 8 == some true &&
         decisionOf b 1 9 == none
      | .error _ => false) = true := by decide +kernel
@@ -249,17 +250,19 @@ theorem allowed_recorded_and_revocable (b : Bridge) (lid : Nat) (key : String) (
 /-! ## DR-057: rules from the session and the workspace -/
 
 /-- **DR-057.c6.** A call runs unasked when `standing_for(request, session rules + workspace
-rules)` covers it; a chain may be covered by parts from both. -/
+rules)` covers it: here `pytest` by the workspace's rule, `pip install x` by the session's own.
+A chain of the two is a third command, which neither covers (DR-048's amendment). -/
 @[dr_claim "DR-057.c6"]
 theorem session_plus_workspace (url : Url) (b : Bridge) (live : Live) (r : Req) (a : Allow)
     (hs : live.stopped = false) (hy : b.yolo = false) (hu : live.unattended = false)
     (hc : standingFor url r (live.allowances ++ b.ws) = some a) :
     askDecide url b live r = some (Decision.allow "standing") ∧
     let both : Bridge := { ws := [⟨"run_command", "pytest"⟩] }
-    let own : Live := { id := 1, allowances := [⟨"run_command", "pip install"⟩] }
-    askDecide noUrl both own (req "pip install x && pytest") = some (Decision.allow "standing") ∧
-    askDecide noUrl {} own (req "pip install x && pytest") = none := by
-  refine ⟨?_, by decide +kernel, by decide +kernel⟩
+    let own : Live := { id := 1, allowances := [⟨"run_command", "pip install x"⟩] }
+    askDecide noUrl both own (req "pytest") = some (Decision.allow "standing") ∧
+    askDecide noUrl both own (req "pip install x") = some (Decision.allow "standing") ∧
+    askDecide noUrl both own (req "pip install x && pytest") = none := by
+  refine ⟨?_, by decide +kernel, by decide +kernel, by decide +kernel⟩
   simp [askDecide, hs, hy, hu, rulesFor, hc]
 
 /-- **DR-057.c7.** Scheduled and watched runs do not use workspace rules: their decision does

@@ -11,7 +11,6 @@ from __future__ import annotations
 
 import ast
 import io
-import shlex
 import tempfile
 from pathlib import Path
 
@@ -23,10 +22,14 @@ from hypothesis import strategies as st  # noqa: E402
 from rich.console import Console  # noqa: E402
 
 from logic.common.allowances import (  # noqa: E402
+    _BEFORE_PAREN,
+    _DOUBLED,
+    _EXPANDS,
     Allowance,
-    _split_chain,
-    _without_output_shaping,
+    _contexts,
+    _once_reason,
     allowance_for_rule,
+    normalise,
     offer_for,
     standing_for,
 )
@@ -50,47 +53,54 @@ from .conftest import mirrors  # noqa: E402
 SETTINGS = settings(max_examples=600, deadline=None)
 SRC = Path(__file__).resolve().parents[2] / "src"
 
-#: Pieces commands are made of: words the rules know, shell syntax, quotes, escapes and
-#: output shaping, so the generated strings hit every branch of the splitting and shaping.
+#: Pieces commands are made of: words, every character the shell expands (outside quotes and
+#: inside double quotes), quotes, comments, blanks of every kind and newlines, so the generated
+#: strings hit every branch of the reading of quotes, the expansion check and `normalise`.
 TOKENS = [
-    "git", "status", "push", "pytest", "python", "-m", "-c", "x.py", "rm", "-rf", ".", "cd",
-    "app", "&&", "||", ";", "|", "tail", "-3", "grep", "egrep", "x", "2>&1", ">/dev/null",
-    "> /dev/null", "&>/dev/null", "1>/dev/null", "&", ">", ">>", "<", "out", "'", '"', "\\",
-    "$(", "${", "`", ")", "\n", "\r", "\t", "nohup", "uv", "run", "npm", "test", "sort", "wc",
-    "-l", "FOO=1", "find", "-delete", "-exec", "cat", "'a b'", '"q\\"x"', "sudo", "/dev/null",
-    "a", "#", "node", "-e", "pip", "install", "gh", "-C",
+    "git", "status", "pytest", "-q", "rm", "-rf", ".", "cd", "app", "&&", "||", ";", "|",
+    "tail", "x", "2>&1", ">", "<", "&", "'", '"', "\\", "$", "$(", "${", "$HOME", "$'", "`",
+    "(", ")", "*", "?", "[", "]", "{", "}", "{a,b}", "~", "!", "<(", ">(", "@(", "+(", "@", "+",
+    "#", "a#b", "# c", "\n", "\r", "\t", " ", "  ", "nohup", "npm", "run", "dev", "'a  b'",
+    '"q  r"', '"$x"', "'$x'", "=", "a=b", "^", "%", ",", "é", "<<", "<<EOF", "<<'EOF'", "EOF",
+    "((", "))", "(( 0 #", "it's",
 ]
 COMMANDS = st.lists(
-    st.tuples(st.sampled_from(TOKENS), st.sampled_from(["", " ", " ", "  "])), min_size=1, max_size=9
+    st.tuples(st.sampled_from(TOKENS), st.sampled_from(["", " ", " ", "  ", "\t"])), min_size=1,
+    max_size=9,
 ).map(lambda items: "".join(token + gap for token, gap in items))
 
 
-def _shlex(text: str) -> list[str] | None:
-    try:
-        return shlex.split(text)
-    except ValueError:
-        return None
-
-
-@mirrors("logic.common.allowances._split_chain")
+@mirrors("logic.common.allowances._contexts")
 @SETTINGS
 @given(command=COMMANDS)
-def test_split_chain(model, command):
-    assert model("approval_split_chain", command=command) == _split_chain(command)
+def test_contexts(model, command):
+    contexts, still_open = _contexts(command)
+    assert model("approval_contexts", command=command) == {
+        "contexts": contexts, "open": bool(still_open)}
 
 
-@mirrors("logic.common.allowances._without_output_shaping")
+@mirrors("logic.common.allowances._once_reason")
 @SETTINGS
 @given(command=COMMANDS)
-def test_without_output_shaping(model, command):
-    assert model("approval_without_output_shaping", command=command) == _without_output_shaping(command)
+def test_once_reason(model, command):
+    lean = model("approval_once_reason", command=command)
+    if lean is None:
+        expected = ""
+    elif lean["kind"] == "unclosed":
+        expected = "a quote in it is not closed"
+    else:
+        table = {"expands": _EXPANDS, "paren": _BEFORE_PAREN, "doubled": _DOUBLED}[lean["kind"]]
+        what = table[lean["char"]]
+        expected = (f"it expands {what}, whose result is not in the command's text "
+                    "and can change from one run to the next")
+    assert _once_reason(command) == expected
 
 
+@mirrors("logic.common.allowances.normalise")
 @SETTINGS
-@given(text=COMMANDS)
-def test_shlex_split(model, text):
-    # Not AutoSE code, but every mirror above rests on this one.
-    assert model("approval_shlex_split", text=text) == _shlex(text)
+@given(command=COMMANDS)
+def test_normalise(model, command):
+    assert model("approval_normalise", command=command) == normalise(command)
 
 
 @mirrors("logic.common.processes.background_form")
@@ -100,16 +110,23 @@ def test_background_form(model, command):
     assert model("approval_background_form", command=command) == background_form(command)
 
 
+#: `cwd` as a model sends it: absent, the default, or another directory.
+CWDS = st.sampled_from([None, "", ".", "build", "./", " .", ".."])
+
+
+def _run(command: str, cwd: str | None) -> dict:
+    return {"command": command} if cwd is None else {"command": command, "cwd": cwd}
+
+
 @mirrors("logic.common.allowances.offer_for")
 @mirrors("logic.common.allowances.AllowanceOffer.every")
-@mirrors("logic.common.allowances._chain_patterns")
-@mirrors("logic.common.allowances._command_pattern")
+@mirrors("logic.common.allowances._default_cwd")
 @SETTINGS
-@given(command=COMMANDS)
-def test_offer_for(model, command):
-    offer = offer_for(ApprovalRequest("run_command", {"command": command}))
+@given(command=COMMANDS, cwd=CWDS)
+def test_offer_for(model, command, cwd):
+    offer = offer_for(ApprovalRequest("run_command", _run(command, cwd)))
     expected = [item.pattern for item in offer.every] or None
-    assert model("approval_offer_for", command=command) == expected
+    assert model("approval_offer_for", **_run(command, cwd)) == expected
 
 
 @mirrors("logic.common.allowances.allowance_for_rule")
@@ -142,16 +159,19 @@ def test_recheck_rule(model, tool, pattern):
 @mirrors("logic.common.allowances.standing_for")
 @mirrors("logic.common.allowances.Allowance.covers")
 @SETTINGS
-@given(command=COMMANDS, allowed=st.lists(st.sampled_from(
-    ["pytest", "git status", "cd", "python x.py", "node -e", "uv run pytest", "pip install", "x"]),
-    max_size=4))
-def test_standing_for(model, command, allowed):
-    found = standing_for(
-        ApprovalRequest("run_command", {"command": command}),
-        [Allowance("run_command", item) for item in allowed],
-    )
+@given(command=COMMANDS, cwd=CWDS, allowed=st.lists(st.one_of(COMMANDS, st.sampled_from(
+    ["pytest", "git status", "cd", "pytest -q", "x", "rm -rf ."])), max_size=4))
+def test_standing_for(model, command, cwd, allowed):
+    # Half the time, also hold the command's own text, so both answers are drawn.
+    offered = offer_for(ApprovalRequest("run_command", {"command": command})).allowance
+    if offered is not None and len(allowed) % 2:
+        allowed = [*allowed, offered.pattern]
+    request = ApprovalRequest("run_command", _run(command, cwd))
+    found = standing_for(request, [Allowance("run_command", item) for item in allowed])
     expected = found.pattern if found is not None else None
-    assert model("approval_standing_for", command=command, allowed=allowed) == expected
+    assert model("approval_standing_for", **_run(command, cwd), allowed=allowed) == expected
+    if found is not None:
+        assert found.covers(request)
 
 
 ARG_VALUES = st.one_of(st.none(), st.integers(), st.sampled_from(["", " ", "  ls -la ", "https://x.org/a", "q"]))
