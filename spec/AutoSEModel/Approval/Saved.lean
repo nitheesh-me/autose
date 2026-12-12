@@ -141,6 +141,15 @@ def userConfigDir (home : Path) (xdg : Option Path) : Path :=
   "logic.saved_allowances.AllowanceFile.path"]
 def rulesPath (home : Path) (xdg : Option Path) : Path := userConfigDir home xdg ++ ["allowances.json"]
 
+/-- Before GHSA-j48c-cpmp-pwxc (refuted DR-057.c3, "never in the workspace"): with the workspace
+at (or above) the home directory, the rules file is inside it, where the ungated `write_file`
+could add rules. The file is still there in that layout; what changed is below. Kept untagged as
+the record of the finding. -/
+theorem rules_file_in_workspace_before :
+    let home : Path := ["home", "u"]
+    (home <+: rulesPath home none) ∧ rulesPath home none = ["home", "u", ".config", "autose", "allowances.json"] := by
+  decide
+
 /-! ## Every read goes back to the file -/
 
 /-- `AllowanceFile.rules()`: re-checked from what the file holds now for this workspace. -/
@@ -158,5 +167,56 @@ theorem next_question_reads_file :
     (Tui.request noUrl {} false (rulesNow noUrl file0 "/w") r none).1.approved = false ∧
     (Tui.request noUrl {} false (rulesNow noUrl file1 "/w") r none).1.approved = true := by
   decide +kernel
+
+/-! ## A rules file inside the workspace is never used (GHSA-j48c-cpmp-pwxc) -/
+
+/-- `AllowanceFile.inside_workspace`: the resolved file is under the resolved workspace. -/
+@[py_mirror "logic.saved_allowances.AllowanceFile.inside_workspace"]
+def insideWorkspace (home : Path) (xdg : Option Path) (ws : Path) : Bool :=
+  ws.isPrefixOf (rulesPath home xdg)
+
+/-- `AllowanceFile.rules()` after the fix: nothing when the file is inside the workspace. -/
+def rulesInEffect (url : Url) (home : Path) (xdg : Option Path) (ws : Path)
+    (file : List (String × List (String × String))) (key : String) : List Allow :=
+  if insideWorkspace home xdg ws then [] else rulesNow url file key
+
+/-- `AllowanceFile.add` / `seal` / `restore` after the fix: refused, no seal, nothing restored. -/
+def addAllowed (home : Path) (xdg : Option Path) (ws : Path) : Bool := !insideWorkspace home xdg ws
+
+/-- `Workspace.settings_refusal`: a write to a path under the user's config directory. -/
+@[py_mirror "logic.common.workspace.Workspace.settings_refusal"]
+def writeRefused (home : Path) (xdg : Option Path) (target : Path) : Bool :=
+  (userConfigDir home xdg).isPrefixOf target
+
+/-- **DR-057.c3** ("live in `<user config dir>/allowances.json`, keyed by the workspace's resolved
+path, never in the workspace"), as amended: whatever a rules file inside the workspace says, no
+rule from it is in effect, none is saved to it, and no edit tool can write it. The home-directory
+layout of the finding is one such case. -/
+@[dr_claim "DR-057.c3"]
+theorem rules_never_from_workspace :
+    (∀ url home xdg ws file key, insideWorkspace home xdg ws = true →
+      rulesInEffect url home xdg ws file key = [] ∧ addAllowed home xdg ws = false) ∧
+    (∀ home xdg, writeRefused home xdg (rulesPath home xdg) = true) ∧
+    insideWorkspace ["home", "u"] none ["home", "u"] = true := by
+  refine ⟨?_, ?_, by decide⟩
+  · intro url home xdg ws file key h
+    simp [rulesInEffect, addAllowed, h]
+  · intro home xdg
+    simp [writeRefused, rulesPath, List.isPrefixOf_iff_prefix]
+
+/-- **DR-057.c10**: inside the workspace, no rule is read or saved, and no seal is made. -/
+@[dr_claim "DR-057.c10"]
+theorem inside_rules_file_unused :
+    ∀ url home xdg ws file key, insideWorkspace home xdg ws = true →
+      rulesInEffect url home xdg ws file key = [] ∧ addAllowed home xdg ws = false :=
+  rules_never_from_workspace.1
+
+/-- **DR-057.c11**: every path under the user's config directory is refused to the edit and read tools and `git_diff`,
+whatever it is named, and so are the three files AutoSE keeps there. -/
+@[dr_claim "DR-057.c11"]
+theorem settings_folder_not_writable :
+    ∀ home xdg rest, writeRefused home xdg (userConfigDir home xdg ++ rest) = true := by
+  intro home xdg rest
+  simp [writeRefused, List.isPrefixOf_iff_prefix]
 
 end AutoSE.Approval.Saved

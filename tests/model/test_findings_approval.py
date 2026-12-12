@@ -7,9 +7,14 @@ Each test asserts what the Decision Record says should happen; they fail today, 
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import pytest
+
+from logic.common.tools.filesystem import write_file
+from logic.common.workspace import Workspace
+from logic.saved_allowances import AllowanceFile
 
 
 def finding(n: str):
@@ -26,6 +31,32 @@ def isolated_home(tmp_path, monkeypatch):
     for name in ("AUTOSE_CONFIG", "AUTOSE_API_KEY", "AUTOSE_BASE_URL", "AUTOSE_MODEL"):
         monkeypatch.delenv(name, raising=False)
     return home
+
+
+def test_workspace_rules_file_is_never_in_the_workspace(isolated_home):
+    """DR-057.c3, fixed by GHSA-j48c-cpmp-pwxc — `AutoSE.Approval.Saved.rules_never_from_workspace`.
+
+    The file still lives in the config directory, which is inside a workspace
+    that is the home directory; what changed is that such a file is never used.
+    """
+    workspace = isolated_home  # the agent started in the home directory
+    rules = AllowanceFile.for_workspace(workspace)
+    assert rules.path.resolve().is_relative_to(workspace.resolve())
+    assert rules.inside_workspace
+    rules.path.parent.mkdir(parents=True)
+    rules.path.write_text(json.dumps({"workspaces": {str(workspace.resolve()): [
+        {"tool": "run_command", "pattern": "python x.py"}]}}), encoding="utf-8")
+    assert rules.rules() == ()
+
+
+def test_the_agent_cannot_write_its_own_workspace_rule(isolated_home):
+    """DR-057.c3, fixed by GHSA-j48c-cpmp-pwxc — `write_file` is refused, and the rule would not count."""
+    workspace = isolated_home
+    rule = json.dumps({"workspaces": {str(workspace.resolve()): [
+        {"tool": "run_command", "pattern": "python x.py"}]}})
+    result = write_file(".config/autose/allowances.json", rule, workspace=Workspace.at(workspace))
+    assert result.startswith("Error")
+    assert AllowanceFile.for_workspace(workspace).rules() == ()
 
 
 class _Session:

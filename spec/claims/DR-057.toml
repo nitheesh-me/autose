@@ -74,3 +74,19 @@ kind = "architecture"
 scope = "model"
 reason = ""
 python = ["tui.approval.TerminalApprovalGate.workspace_allowed", "tui.commands._tools"]
+
+[[claim]]
+id = "DR-057.c10"
+quote = "Now a rules file that resolves inside the workspace is never used: no workspace rule is read from it or saved to it, and session rules are neither sealed nor restored, with a note saying why."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.saved_allowances.AllowanceFile.inside_workspace", "logic.saved_allowances.AllowanceFile.rules", "logic.saved_allowances.AllowanceFile.add", "logic.saved_allowances.AllowanceFile.seal", "logic.saved_allowances.AllowanceFile.restore"]
+
+[[claim]]
+id = "DR-057.c11"
+quote = "Separately, `write_file`, `edit_file`, `read_file` and `search_files` refuse any path in AutoSE's own settings folder (the user's config directory), also when it is spelled in another case or Unicode form or reached by another name, so the agent can neither write the rules, `config.yaml` or the stored keys there nor read the key that seals session rules for every workspace. `git_diff` refuses a path there too, and checks every file a diff covers (listed raw by git, then matched as the edit and read tools match it) and leaves out those in the folder, so a repository that tracks the folder (a dotfiles repository at the home directory, the workspace at or below it) cannot show them whatever pathspec reaches git."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.workspace.Workspace.settings_refusal", "logic.common.workspace.Workspace.in_settings", "logic.common.tools.filesystem.write_file", "logic.common.tools.editing.edit_file", "logic.common.tools.filesystem.read_file", "logic.common.tools.filesystem.search_files", "logic.common.tools.git._pathspec", "logic.common.tools.git._without_settings"]

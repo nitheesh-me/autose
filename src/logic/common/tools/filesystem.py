@@ -17,7 +17,7 @@ from pathlib import Path
 
 from ...errors import WorkspaceEscapeError
 from ...limits import count_limit
-from ..workspace import Workspace
+from ..workspace import SettingsFolder, Workspace
 from .invisible import invisible_note
 from .syntax import python_problem
 
@@ -99,6 +99,9 @@ def read_file(
         target = workspace.resolve(path)
     except WorkspaceEscapeError as exc:
         return f"Error: {exc}"
+    refusal = workspace.settings_refusal(target, reading=True)
+    if refusal:
+        return refusal
     if not target.exists():
         return not_found("file", path, workspace)
     if not target.is_file():
@@ -233,6 +236,9 @@ def search_files(
         root = workspace.resolve(directory)
     except WorkspaceEscapeError as exc:
         return f"Error: {exc}"
+    refusal = workspace.settings_refusal(root, reading=True)
+    if refusal:
+        return refusal
     if not root.exists():
         return not_found("directory", directory, workspace)
     try:
@@ -242,7 +248,8 @@ def search_files(
 
     cap = max(1, int(max_results))
     results: list[str] = []
-    for filepath in _search_candidates(root, file_pattern):
+    settings = SettingsFolder.find()
+    for filepath in _search_candidates(root, file_pattern, settings):
         try:
             content = filepath.read_text(encoding="utf-8", errors="replace")
         except OSError:
@@ -259,7 +266,9 @@ def search_files(
     return "\n".join(results) if results else f"No matches for '{text}' in {directory}"
 
 
-def _search_candidates(root: Path, file_pattern: str) -> Iterator[Path]:
+def _search_candidates(
+    root: Path, file_pattern: str, settings: SettingsFolder | None = None
+) -> Iterator[Path]:
     """Files search_files reads: the file itself when given one, else a walk.
 
     Models often name the file they want searched as the directory. Walking a
@@ -270,10 +279,35 @@ def _search_candidates(root: Path, file_pattern: str) -> Iterator[Path]:
         yield root
         return
     for dirpath, dirnames, filenames in os.walk(root):
-        dirnames[:] = [name for name in dirnames if name not in _SKIP_DIRECTORIES]
+        dirnames[:] = [
+            name
+            for name in dirnames
+            if name not in _SKIP_DIRECTORIES
+            and not (settings and settings.is_folder(Path(dirpath) / name))
+        ]
         for filename in sorted(filenames):
-            if _matches_name(filename, file_pattern):
-                yield Path(dirpath) / filename
+            if not _matches_name(filename, file_pattern):
+                continue
+            path = Path(dirpath) / filename
+            if settings and _links_into(path, settings):
+                continue
+            yield path
+
+
+def _links_into(path: Path, settings: SettingsFolder) -> bool:
+    """Whether *path* is a link to a file in AutoSE's settings folder.
+
+    The walk does not enter linked folders and skips the settings folder
+    itself, so only a file that is a link can lead there
+    (GHSA-j48c-cpmp-pwxc). A link that cannot be resolved (a loop) is left to
+    the read, which skips it as before.
+    """
+    if not path.is_symlink():
+        return False
+    try:
+        return settings.holds(path.resolve())
+    except (OSError, RuntimeError):
+        return False
 
 
 def find_files(
@@ -313,6 +347,9 @@ def write_file(
         target = workspace.resolve(path)
     except WorkspaceEscapeError as exc:
         return f"Error: {exc}"
+    refusal = workspace.settings_refusal(target)
+    if refusal:
+        return refusal
     if target.exists() and not target.is_file():
         return f"Error: not a file: {path}"
     target.parent.mkdir(parents=True, exist_ok=True)
