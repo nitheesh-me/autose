@@ -27,6 +27,7 @@ from .inference.settings import (
     DEFAULT_PROVIDER,
     DEFAULT_REQUEST_TIMEOUT,
     InferenceSettings,
+    same_address,
 )
 from .prompt_overrides import KNOWN_PROMPT_NAMES, PromptOverrides
 from .tuning import Tuning
@@ -182,12 +183,15 @@ def load_config(
     config = _apply_environment(from_file, api_key="")
     legacy = from_file.inference.api_key.strip()
     override = _api_key_override()
-    if override and environment_key_for is not None and not _same_target(
+    if environment_key_for is not None and not _same_target(
         config.inference, environment_key_for
     ):
-        # Not the provider and address the variable was given for: the key
-        # the file and the credentials store hold for this one is used.
+        # Not the provider and address configured at start-up: neither the
+        # variable nor a key written into the file by hand was given for this
+        # one; the credentials store's key for it is used, or none.
         override = ""
+        legacy = ""
+        config = config.with_inference(replace(config.inference, api_key=""))
     if override:
         config = config.with_inference(replace(config.inference, api_key=override))
     # A key that was never saved through the dashboard is checked when it is
@@ -212,15 +216,12 @@ def load_config(
 def _same_target(inference: InferenceSettings, target: tuple[str, str]) -> bool:
     """Whether *inference* names *target*'s provider at *target*'s address."""
     provider, base_url = target
-    return inference.provider.strip().lower() == provider.strip().lower() and _same_address(
+    return inference.provider.strip().lower() == provider.strip().lower() and same_address(
         inference.base_url, base_url
     )
 
 
-def _same_address(left: str, right: str) -> bool:
-    """Whether two endpoint addresses name the same server: a trailing ``/``
-    and letter case aside."""
-    return left.strip().rstrip("/").lower() == right.strip().rstrip("/").lower()
+
 
 
 def _with_stored_key(config: AutoSEConfig, override: str | None = None) -> AutoSEConfig:
@@ -262,15 +263,15 @@ def _api_key_override() -> str:
     return os.environ.get(_ENV_API_KEY, "").strip()
 
 
-def key_from_elsewhere(config: AutoSEConfig, provider: str, base_url: str | None = None) -> str:
+def key_from_elsewhere(config: AutoSEConfig, provider: str, base_url: str) -> str:
     """The key *provider* has from outside the credentials file and its own
     variable (DR-036's order): ``AUTOSE_API_KEY``, else a legacy
     ``inference.api_key``, for the provider they were for when *config* was
     loaded, and no other.
 
-    With *base_url*, also only at the address that provider was configured at
-    then (when one is known): a server the user connected to since is not the
-    one the key was given for (GHSA-m4wq-v2vg-x428).
+    And only at *base_url* when that is the address the provider was configured
+    at then (when one is known): a server the user connected to since is not
+    the one the key was given for (GHSA-m4wq-v2vg-x428).
 
     A :class:`~logic.credentials.ProviderKey` falls back to it when the stored
     key is removed (DR-058), even when the two were the same key.
@@ -278,11 +279,7 @@ def key_from_elsewhere(config: AutoSEConfig, provider: str, base_url: str | None
     name = (provider or "").strip().lower()
     if not name or name != config.key_elsewhere_for:
         return ""
-    if (
-        base_url is not None
-        and config.key_elsewhere_at
-        and not _same_address(base_url, config.key_elsewhere_at)
-    ):
+    if config.key_elsewhere_at and not same_address(base_url, config.key_elsewhere_at):
         return ""
     return _api_key_override() or config.legacy_api_key
 

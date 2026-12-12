@@ -76,8 +76,8 @@
       "tui.headless",
       "tui.interrupt"
     ],
-    "functions_in_modelled_modules": 644,
-    "functions_mirrored": 265,
+    "functions_in_modelled_modules": 645,
+    "functions_mirrored": 266,
     "mirrors_diff_tested": 321,
     "mirrors_total": 512,
     "lean_theorems": 596,
@@ -14141,6 +14141,13 @@
       "lean": []
     },
     {
+      "python": "logic.inference.settings.same_address",
+      "status": "mirrored+diff-tested",
+      "lean": [
+        "AutoSE.Providers.Session.sameAddress"
+      ]
+    },
+    {
       "python": "logic.inference.types.CompletionResult.has_tool_calls",
       "status": "untouched",
       "lean": []
@@ -16318,13 +16325,6 @@
       "lean": [
         "AutoSE.Approval.Config.merge",
         "AutoSE.Providers.Config.overlayWorkspace"
-      ],
-      "status": "mirrored+diff-tested"
-    },
-    {
-      "python": "logic.config._same_address",
-      "lean": [
-        "AutoSE.Providers.Session.keyFromElsewhereAt"
       ],
       "status": "mirrored+diff-tested"
     },

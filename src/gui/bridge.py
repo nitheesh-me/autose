@@ -1867,7 +1867,13 @@ class SessionBridge:
                 self._adopt_key(
                     name,
                     fallback
-                    or key_from_elsewhere(self._config, name, self._config.inference.base_url),
+                    or key_from_elsewhere(
+                        self._config,
+                        name,
+                        self._config.inference.base_url
+                        if name == self._config.inference.provider.strip().lower()
+                        else "",
+                    ),
                 )
             self._pick_up_keys()
         self._broadcast_state()

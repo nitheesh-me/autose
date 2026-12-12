@@ -429,15 +429,16 @@ inductive LoadMoment where
   deriving DecidableEq, Repr
 
 /-- `load_config(..., environment_key_for=target)`, for the key. `target` is `none` at start-up;
-on a reload it is whether the configuration now names the provider and address the variable was
-for at start-up (`_same_target`). The variable is applied only then; otherwise `override` is
-`""` and `_with_stored_key` reads the stored key. -/
+on a reload it is whether the configuration now names the provider and address configured at
+start-up (`_same_target`). The variable and a legacy `inference.api_key` are applied only then;
+otherwise both are dropped and `_with_stored_key` reads the stored key. -/
 @[py_mirror "logic.config.load_config" "logic.config._same_target"]
 def loadConfigKey (target : Option Bool) (autose : Option String) (fileKey stored envKey : String) :
     String :=
   match target with
   | none => startupKey autose fileKey stored envKey
-  | some same => startupKey (if same then autose else none) fileKey stored envKey
+  | some same =>
+    startupKey (if same then autose else none) (if same then fileKey else "") stored envKey
 
 /-- `SessionBridge.connect`: the typed key is saved for `openai-compatible`, `config.yaml` is
 rewritten to `provider: openai-compatible` at the server's address (its `api_key` popped), and
@@ -453,11 +454,12 @@ def keyAfterConnectBefore (autose : Option String) (typed : String) : String :=
   startupKey autose "" typed ""
 
 /-- DR-036's order, with `AUTOSE_API_KEY` taken "for the configured provider, at start-up" only:
-on a later load, only while that provider (at that address) is still the one configured. -/
+on a later load, only while that provider (at that address) is still the one configured; a key
+written into the file by hand likewise. -/
 def drKeyAt : LoadMoment → Bool → Option String → String → String → String → String
   | .startup, _, autose, fileKey, stored, envKey => drOrder autose fileKey stored envKey
   | .reload, same, autose, fileKey, stored, envKey =>
-    drOrder (if same then autose else none) fileKey stored envKey
+    drOrder (if same then autose else none) (if same then fileKey else "") stored envKey
 
 /-- The target `load_config` is given at each moment. -/
 def targetAt : LoadMoment → Bool → Option Bool
@@ -487,7 +489,7 @@ the key is what the credentials file and the rest of the order give, as if it we
 theorem reload_applies_variable_only_to_its_target (autose : Option String)
     (fileKey stored envKey : String) :
     loadConfigKey (some false) autose fileKey stored envKey =
-      loadConfigKey none none fileKey stored envKey ∧
+      loadConfigKey none none "" stored envKey ∧
     loadConfigKey (some true) autose fileKey stored envKey =
       loadConfigKey none autose fileKey stored envKey := by
   simp [loadConfigKey]
@@ -513,9 +515,10 @@ def defaultAfterConnectBefore (autose : Option String) (typed : String) (fileCha
     : String :=
   if fileChangedAgain then typed else keyAfterConnectBefore autose typed
 
-/-- DR-058.c901 (GHSA-m4wq-v2vg-x428): the stored key Connect saved replaced what was there at
-start-up, and the dashboard's default, which new sessions start on, holds it, whatever the shell's
-`AUTOSE_API_KEY` is, unless the server is the one that variable was given for at start-up. -/
+/-- DR-058.c901 (GHSA-m4wq-v2vg-x428): when Connect names a server other than the one configured
+at start-up, the stored key it saved replaced what was there, and the dashboard's default, which
+new sessions start on, holds it, whatever the shell's `AUTOSE_API_KEY` is. (Connect to the
+start-up server itself keeps DR-036's start-up order, the variable first; not covered here.) -/
 @[dr_claim "DR-058.c901"]
 theorem new_session_on_replaced_key (autose : Option String) (typed : String) (changed : Bool)
     (h : typed ≠ "") : defaultAfterConnect autose typed false changed = typed := by

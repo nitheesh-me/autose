@@ -22,7 +22,7 @@ from .errors import ConfigurationError
 from .inference.catalog import ModelInfo
 from .inference.discovery import probe_runtime
 from .inference.registry import Provider, available_providers, get_provider
-from .inference.settings import DEFAULT_DISCOVERY_TIMEOUT, InferenceSettings
+from .inference.settings import DEFAULT_DISCOVERY_TIMEOUT, InferenceSettings, same_address
 
 __all__ = ["Connection", "list_connections", "missing_key_message", "provider_settings"]
 
@@ -168,7 +168,8 @@ def provider_settings(
 
     The address is *base_url*, else *base*'s when the provider is unchanged,
     else the provider's conventional one. The key is *api_key*, else the
-    stored or environment key, else *base*'s when the provider is unchanged.
+    stored or environment key, else *base*'s when the provider and the
+    address are unchanged.
     Refuses — a :class:`ConfigurationError` naming what is missing — an
     unknown provider, one with no address, and one that needs a key and has
     none, so a switch fails at the click rather than mid-turn.
@@ -183,8 +184,12 @@ def provider_settings(
         raise ConfigurationError(
             f"{name} has no conventional address; give a base_url to use it"
         )
+    # *base*'s key is for *base*'s server: carried to the same provider at
+    # another address it could be a key from outside the store (the shell's
+    # AUTOSE_API_KEY) reaching a server it was not given for (GHSA-m4wq-v2vg-x428).
+    same_server = same and same_address(url, base.base_url)
     key = api_key if api_key is not None else (
-        (credentials or CredentialStore()).usable(name) or (base.api_key if same else "")
+        (credentials or CredentialStore()).usable(name) or (base.api_key if same_server else "")
     )
     if registered.requires_api_key and not key:
         raise ConfigurationError(missing_key_message(registered))
