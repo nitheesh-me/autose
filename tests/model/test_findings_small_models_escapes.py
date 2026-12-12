@@ -137,6 +137,8 @@ ORDINARY = [
     "grep -rn 'cd ~' . src/",
     "ls . foo",
     "cp -r . dst",
+    "git -c user.name='A B' commit -m 'fix it'",
+    "git config user.email a@b.c",
     "grep -rn x . 2>&1",
     "command -v python3",
     "echo hi >&2",
@@ -203,9 +205,17 @@ REVIEW_10 = [
     "printf 'cd /\\n' | xonsh",
 ]
 
+#: Found by the thirteenth review round: git configuration run through a shell.
+REVIEW_13 = [
+    "git -c alias.x='!ls -d .*' x",
+    "git -c core.pager='ls -d .*' log",
+    "git -c core.sshCommand='ls -d .*' fetch",
+    "git config alias.x '!ls -d .*'",
+]
+
 
 @pytest.mark.parametrize(
-    "command", COMMANDS + MORE + REVIEW_1 + REVIEW_2 + REVIEW_4 + REVIEW_5 + REVIEW_6 + REVIEW_7 + REVIEW_8 + REVIEW_9 + REVIEW_10
+    "command", COMMANDS + MORE + REVIEW_1 + REVIEW_2 + REVIEW_4 + REVIEW_5 + REVIEW_6 + REVIEW_7 + REVIEW_8 + REVIEW_9 + REVIEW_10 + REVIEW_13
 )
 def test_outside_path_is_refused(tmp_path, command):
     """DR-084.c7, fixed by GHSA-29vr-ww96-qrqg — `AutoSE.SmallModels.Escapes.outside_paths_refused`."""

@@ -543,6 +543,12 @@ def isRedirection (w : String) : Bool :=
     (w ≠ "" && w.toList.all (fun c => c = '<' || c = '>' || c = '&' || c = '|') &&
       (w.toList.contains '<' || w.toList.contains '>'))
 
+/-- `_git_runs_a_shell`: a git command that sets configuration, whose values git may run through a
+shell (`alias.x=!…`, `core.pager`). -/
+@[py_mirror "logic.common.tools.shell._git_runs_a_shell"]
+def gitRunsAShell (words : List String) : Bool :=
+  words.contains "git" && (words.contains "-c" || words.contains "config")
+
 /-- `_runs_a_shell`: a shell among the words, or `.` where a command name goes (after an operator
 or reserved word that starts a command, an assignment, `command`, `builtin`, `exec`, a file
 descriptor number or a redirection there). `skip`: this word is a redirection's target. -/
@@ -639,7 +645,7 @@ def refuseCommand (wordsOf : List Char → List String) (homeVar : List Char →
           (scripts words) with
       | some r => some r
       | none =>
-        let shell := runsAShell true false false words
+        let shell := runsAShell true false false words || gitRunsAShell words
         let handed : Option Refusal :=
           if shell then
             firstSome (fun (w : String) =>

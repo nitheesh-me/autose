@@ -510,7 +510,7 @@ def _refuse_command(
         refusal = _refuse_command(script, root, base, depth + 1)
         if refusal:
             return refusal
-    runs_a_shell = _runs_a_shell(words)
+    runs_a_shell = _runs_a_shell(words) or _git_runs_a_shell(words)
     if runs_a_shell:
         # Text a shell in the command may be handed (`echo 'cd ~' | sh`) is
         # read as commands too.
@@ -642,6 +642,12 @@ def _refuse_handed_strings(
         if refusal:
             return refusal
     return _refuse_command(_PROGRAM_TEXT_BREAKS.sub("\n", plain), root, base, depth + 1)
+
+
+def _git_runs_a_shell(words: list[str]) -> bool:
+    """Whether a git command sets configuration, whose values git may run
+    through a shell (`alias.x=!…`, `core.pager`, `core.sshCommand`)."""
+    return "git" in words and ("-c" in words or "config" in words)
 
 
 def _runs_a_shell(words: list[str]) -> bool:
