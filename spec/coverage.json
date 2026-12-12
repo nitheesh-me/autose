@@ -5232,7 +5232,7 @@
       "python": [],
       "proved_by": [],
       "refuted_by": [],
-      "reason": "Superseded by DR-054: forge ships in the free edition, so forge is a tier in this tree."
+      "reason": "Superseded by DR-054: forge ships in the free edition, so forge is a tier in this tree. Stated as written in DR_032.forgeNotATier; the conflict is DR_032.forge_tier_superseded."
     },
     {
       "id": "DR-032.c3",
@@ -5262,7 +5262,7 @@
       ],
       "proved_by": [],
       "refuted_by": [],
-      "reason": "Superseded by DR-054: forge ships in the free edition, and tuning.forge and prompts.design are honoured (DR-054.c5, proved)."
+      "reason": "Superseded by DR-054: forge ships in the free edition, and tuning.forge and prompts.design are honoured (DR-054.c5, proved). Stated as written in DR_032.forgeConfigIgnored; the conflict is DR_032.forge_config_superseded."
     },
     {
       "id": "DR-032.c5",
@@ -6324,7 +6324,7 @@
       ],
       "proved_by": [],
       "refuted_by": [],
-      "reason": "Superseded by DR-055: a run's steps are kept with its turn (TurnRecord.trace) and read back by GET /api/steps."
+      "reason": "Superseded by DR-055: a run's steps are kept with its turn (TurnRecord.trace) and read back by GET /api/steps. Stated as written in DR_037.stepsNotPersisted; the conflict is DR_037.superseded_by_DR_055."
     },
     {
       "id": "DR-038.c1",

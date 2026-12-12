@@ -24,7 +24,9 @@ def c3 : Prop := type_of% @AutoSE.Pipeline.Facts.ledger_travels
 /-- "The field is optional on read: a session written before it existed has none, which is not a format change and needs no version bump." (DR-038.c4) -/
 def c4 : Prop := type_of% @AutoSE.Pipeline.Facts.ledger_optional_on_read
 
-/-- DR-038 decides: Each Turn Keeps Its Final Requirements Ledger, and the Dashboard Shows the Ledger as a Board. -/
+/-- DR-038 decides: every outcome, however the run ended, carries its final requirements ledger as
+plain data, made in one place (`as_payload`), which the turn and the session file keep and the
+turn payload sends; a session written before has none, and that is no format change. -/
 def spec : Prop := c1 ∧ c2 ∧ c3 ∧ c4
 
 /-- **DR-038**, the headline. -/

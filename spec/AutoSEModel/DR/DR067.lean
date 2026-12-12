@@ -24,7 +24,9 @@ def c3 : Prop := type_of% @AutoSE.AgentLoop.configured_prompt_split
 /-- "No stage is told anything different, sees anything more, or gets a different tool." (DR-067.c4) -/
 def c4 : Prop := type_of% @AutoSE.AgentLoop.split_loses_nothing
 
-/-- DR-067 decides: Stages Share One System Message; Each Stage's Rules Lead Its First User Message. -/
+/-- DR-067 decides: every stage's system message is the shared opening alone, and the stage's own
+rules lead its first user message, for the repair call and a configured prompt that begins with
+the shared opening too; no stage is told, shown or given anything different. -/
 def spec : Prop := c1 ∧ c2 ∧ c3 ∧ c4
 
 /-- **DR-067**, the headline. -/

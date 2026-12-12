@@ -23,7 +23,9 @@ def c2 : Prop := type_of% @AutoSE.Dashboard.Facts.bad_turns
 /-- "Diffs stay out of the state snapshot" (DR-040.c3) -/
 def c3 : Prop := type_of% @AutoSE.Dashboard.Facts.no_diffs_in_state
 
-/-- DR-040 decides: The Inspector's Changes Tab Lists Every Turn's Writes and Reads Any Turn's Diff on Demand. -/
+/-- DR-040 decides: the dashboard fetches any turn's changes, with diffs, on demand from
+`GET /api/changes`, refusing an index outside the history or not a number, and keeps diffs out
+of the state snapshot. -/
 def spec : Prop := c1 ∧ c2 ∧ c3
 
 /-- **DR-040**, the headline. -/

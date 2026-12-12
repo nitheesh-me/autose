@@ -16,7 +16,7 @@ id = "DR-032.c2"
 quote = '`forge` is not a tier, so a `forge` name read from elsewhere normalises to the default tier: a Pro session file, a stale `--tier`, or a model that answers `forge` all land on `craft`, never on an error.'
 kind = "safety"
 scope = "out-of-scope"
-reason = "Superseded by DR-054: forge ships in the free edition, so forge is a tier in this tree."
+reason = "Superseded by DR-054: forge ships in the free edition, so forge is a tier in this tree. Stated as written in DR_032.forgeNotATier; the conflict is DR_032.forge_tier_superseded."
 python = []
 
 [[claim]]
@@ -32,7 +32,7 @@ id = "DR-032.c4"
 quote = "A Pro config's `tuning.forge` section and `prompts.design` override are ignored. The prompt override produces the usual unknown-name warning. Neither is an error, so one config file works in both editions."
 kind = "safety"
 scope = "out-of-scope"
-reason = "Superseded by DR-054: forge ships in the free edition, and tuning.forge and prompts.design are honoured (DR-054.c5, proved)."
+reason = "Superseded by DR-054: forge ships in the free edition, and tuning.forge and prompts.design are honoured (DR-054.c5, proved). Stated as written in DR_032.forgeConfigIgnored; the conflict is DR_032.forge_config_superseded."
 python = ["logic.config._prompt_override_warnings", "logic.prompt_overrides._known", "logic.tuning.Tuning.from_mapping"]
 
 [[claim]]

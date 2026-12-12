@@ -20,7 +20,9 @@ def c2 : Prop := type_of% @AutoSE.AgentLoop.only_classifier_sets_effort
 /-- "The reasoning-channel scan added to `TaskClassifier._read()` stays as a second line of defence for providers that do not honour `reasoning_effort`" (DR-020.c3) -/
 def c3 : Prop := type_of% @AutoSE.AgentLoop.reasoning_scan_second
 
-/-- DR-020 decides: Request Minimal Reasoning Effort for the Classification Call. -/
+/-- DR-020 decides: the classification call, and only it, asks for no reasoning, through an optional
+`reasoning_effort` field that is sent only when set; the reasoning-channel scan stays as the
+fallback for providers that ignore it. -/
 def spec : Prop := c1 ∧ c2 ∧ c3
 
 /-- **DR-020**, the headline. -/
