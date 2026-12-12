@@ -71,26 +71,37 @@ def updLive (b : Bridge) (lid : Nat) (f : Live → Live) : Bridge :=
 
 /-! ## Rules and `_ask` -/
 
-/-- `_rules_for(live, workspace)`: its own rules, and the workspace's unless unattended. -/
+/-- `_rules_for(live, workspace)`: its own rules and the workspace's; none at all when nobody
+watches the run (GHSA-v5qj-6p4g-8jr9). -/
 @[py_mirror "gui.bridge.SessionBridge._rules_for"]
 def rulesFor (b : Bridge) (live : Live) (ws : Option (List Allow) := none) : List Allow :=
-  live.allowances ++ (if live.unattended then [] else ws.getD b.ws)
+  if live.unattended then [] else live.allowances ++ ws.getD b.ws
 
 /-- The decision `_ask` reaches before parking, or `none` when it parks the call. -/
 @[py_mirror "gui.bridge.SessionBridge._ask"]
 def askDecide (url : Url) (b : Bridge) (live : Live) (r : Req) : Option Decision :=
   if live.stopped then some (Decision.deny stopReason)
   else if b.yolo && !live.unattended then some (Decision.allow yoloReason)
+  else if live.unattended then some (Decision.deny unattendedReason)
   else match standingFor url r (rulesFor b live) with
     | some _ => some (Decision.allow "standing")
-    | none => if live.unattended then some (Decision.deny unattendedReason) else none
+    | none => none
 
 /-- `_ask` parks the call: `live.pending[pending.id] = pending`. -/
 def park (b : Bridge) (lid pid : Nat) (r : Req) : Bridge :=
   updLive b lid (fun l => { l with pending := l.pending ++ [⟨pid, r, none⟩] })
 
-/-- The waiter wakes: pops the call and reads its decision (none = timed out). -/
+/-- The waiter wakes: pops the call and reads its decision (none = timed out). A yes read in
+a run the person asked to stop is a refusal (GHSA-v5qj-6p4g-8jr9). -/
 def wake (b : Bridge) (lid pid : Nat) : Decision × Bridge :=
+  let d := ((findLive b lid).bind (fun l => l.pending.find? (·.id == pid))).bind (·.decision)
+  let d := d.getD (Decision.deny timeoutReason)
+  let stopped := ((findLive b lid).map (·.stopped)).getD false
+  (if d.approved && stopped then Decision.deny stopReason else d,
+   updLive b lid (fun l => { l with pending := l.pending.filter (·.id != pid) }))
+
+/-- `wake` before the fix: the decision as written. -/
+def wakeBefore (b : Bridge) (lid pid : Nat) : Decision × Bridge :=
   let d := ((findLive b lid).bind (fun l => l.pending.find? (·.id == pid))).bind (·.decision)
   (d.getD (Decision.deny timeoutReason),
    updLive b lid (fun l => { l with pending := l.pending.filter (·.id != pid) }))
@@ -118,6 +129,52 @@ def stripS (s : String) : String := String.ofList (strip s.toList)
 /-- `resolve_approval(approval_id, approved, reason, scope)`. -/
 @[py_mirror "gui.bridge.SessionBridge.resolve_approval"]
 def resolveApproval (url : Url) (b : Bridge) (pid : Nat) (approved : Bool) (reason : String)
+    (scope : String) : Except String Bridge :=
+  if scope != "once" && scope != "session" then .error "bad scope"
+  else match holderOf b pid with
+    | none => .error "that approval is no longer waiting for an answer"
+    | some holder =>
+      -- The first answer stands: a stop's refusal, a timeout or another tab (GHSA-v5qj).
+      if ((holder.pending.find? (·.id == pid)).bind (·.decision)).isSome then
+        .error "that approval is no longer waiting for an answer"
+      else if approved && holder.stopped then .error "this run was stopped, so the call is refused"
+      else
+      let standing : Except String (Option (List Allow)) :=
+        if approved && scope == "session" then
+          match offerFor url ((holder.pending.find? (·.id == pid)).map (·.req) |>.getD default) with
+          | .error _ => .error "this call can only be allowed once"
+          | .ok every => .ok (some every)
+        else .ok none
+      match standing with
+      | .error e => .error e
+      | .ok std =>
+        let b1 := match std with
+          | some every =>
+            keep (updLive b holder.id (fun l =>
+              { l with allowances := every.foldl putA l.allowances })) holder.id
+          | none => b
+        let d := if approved then
+            Decision.allow (if stripS reason = "" then "the user approved this call" else stripS reason)
+          else
+            Decision.deny (if stripS reason = "" then "the user declined this call in the dashboard"
+              else stripS reason)
+        -- `pending.decision = …`: only while it is still unanswered.
+        let b2 := updLive b1 holder.id (fun l =>
+          { l with pending := answerIf (·.id == pid) d l.pending })
+        match std with
+        | none => .ok b2
+        | some _ =>
+          match findLive b2 holder.id with
+          | none => .ok b2
+          | some h2 =>
+            let rules := rulesFor b2 h2
+            let covered (q : Pending) : Bool :=
+              q.id != pid && q.decision == none && (standingFor url q.req rules).isSome
+            .ok (updLive b2 holder.id (fun l =>
+              { l with pending := answerIf covered (Decision.allow "standing") l.pending }))
+
+/-- `resolve_approval` before GHSA-v5qj-6p4g-8jr9: it wrote the decision whatever it held. -/
+def resolveApprovalBefore (url : Url) (b : Bridge) (pid : Nat) (approved : Bool) (reason : String)
     (scope : String) : Except String Bridge :=
   if scope != "once" && scope != "session" then .error "bad scope"
   else match holderOf b pid with
@@ -222,7 +279,9 @@ def addAllowance (url : Url) (b : Bridge) (lid : Nat) (tool pattern scope : Stri
       if scope == "workspace" then addWorkspace url b (some lid) rule
       else match findLive b lid with
         | none => .error "not open"
-        | some _ =>
+        | some l0 =>
+          -- GHSA-v5qj-6p4g-8jr9: a rule is not consent for a scheduled or watched run.
+          if l0.unattended && l0.running then .error "unattended" else
           let b1 := keep (updLive b lid (fun l => { l with allowances := putA l.allowances rule })) lid
           match findLive b1 lid with
           | none => .ok b1
@@ -232,6 +291,21 @@ def addAllowance (url : Url) (b : Bridge) (lid : Nat) (tool pattern scope : Stri
               q.decision == none && (standingFor url q.req rules).isSome
             .ok (updLive b1 lid (fun l =>
               { l with pending := answerIf covered (Decision.allow "standing") l.pending }))
+
+/-- **DR-047.c21.** The dashboard refuses to add a session rule to a scheduled or watched
+run while it runs (409); once it has finished, the person's own next prompt is attended and a
+rule may be added again. -/
+@[dr_claim "DR-047.c21"]
+theorem no_rule_for_an_unattended_run (url : Url) (b : Bridge) (lid : Nat) (tool pattern : String)
+    (l : Live) (hl : findLive b lid = some l) (hu : l.unattended = true) (hr : l.running = true) :
+    ∃ e, addAllowance url b lid tool pattern "session" = .error e := by
+  unfold addAllowance
+  by_cases hs : requireScope "session" = true
+  · simp only [hs, Bool.not_true, Bool.false_eq_true, if_false]
+    cases allowanceForRule url tool pattern with
+    | error _ => exact ⟨_, rfl⟩
+    | ok rule => simp [hl, hu, hr]
+  · simp [hs]
 
 /-- `revoke_allowance(allowance_id, session_id, scope)`. -/
 @[py_mirror "gui.bridge.SessionBridge.revoke_allowance"]

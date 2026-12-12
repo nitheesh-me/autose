@@ -239,8 +239,8 @@ inductive Answer where
 def ask (unattended : Bool) (w : AskWorld) : Answer :=
   if w.stopRequested then .denyStopped
   else if w.yolo && !unattended then .allow
-  else if w.ownCovered || (!unattended && w.workspaceCovered) then .allow
   else if unattended then .denyUnattended
+  else if w.ownCovered || w.workspaceCovered then .allow
   else match w.answer with
     | some true => .allow
     | some false => .denyPerson
@@ -262,6 +262,31 @@ theorem unanswered_denied_per_session (u : Bool) (w : AskWorld) (h : w.answer = 
     (hy : w.yolo = false) (ho : w.ownCovered = false) (hw : w.workspaceCovered = false) :
     (ask u w).approved = false := by
   unfold ask; simp only [h, hy, ho, hw]; cases w.stopRequested <;> cases u <;> rfl
+
+/-- `_ask` before GHSA-v5qj-6p4g-8jr9: the session's own rules were consulted before the
+unattended rule. -/
+def askBefore (unattended : Bool) (w : AskWorld) : Answer :=
+  if w.stopRequested then .denyStopped
+  else if w.yolo && !unattended then .allow
+  else if w.ownCovered || (!unattended && w.workspaceCovered) then .allow
+  else if unattended then .denyUnattended
+  else match w.answer with
+    | some true => .allow
+    | some false => .denyPerson
+    | none => .denyTimeout
+
+/-- What the advisory found: a rule added to an unattended session let its call go ahead
+without `--yes` and without anyone answering. -/
+theorem unattended_own_rule_allows_before :
+    askBefore true { ownCovered := true } = .allow := by decide
+
+/-- **DR-047.c13.** An approval-required call in an unattended session is denied at once (or
+refused because the run was stopped): no rule, YOLO switch or answer lets it through; only
+`--yes`, which never consults this gate, does. -/
+@[dr_claim "DR-047.c13"]
+theorem unattended_never_asks (w : AskWorld) :
+    ask true w = (if w.stopRequested then .denyStopped else .denyUnattended) := by
+  unfold ask; cases w.stopRequested <;> simp
 
 /-- DR-047: a prompt a person sends into such a session is attended: its calls reach the person
 and their answer decides. -/

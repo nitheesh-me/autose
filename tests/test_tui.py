@@ -224,12 +224,15 @@ def test_denying_returns_a_denial(monkeypatch):
     assert not gate.request(ApprovalRequest("run_command", {"command": "ls"})).approved
 
 
-def test_the_default_answer_approves_once(monkeypatch):
-    """Enter at the prompt means yes — the panel says so, so it is informed."""
+def test_a_bare_enter_refuses(monkeypatch):
+    """Enter alone is no answer (GHSA-v5qj-6p4g-8jr9): pressed by habit or typed ahead, it
+    must not run the call shown. `y` still runs it once."""
     gate = TerminalApprovalGate(_console())
     monkeypatch.setattr("tui.approval.Prompt.ask", lambda *a, **k: "")
     decision = gate.request(ApprovalRequest("run_command", {"command": "ls"}))
-    assert decision.approved and gate.always_allowed == ()
+    assert not decision.approved and gate.always_allowed == ()
+    monkeypatch.setattr("tui.approval.Prompt.ask", lambda *a, **k: "y")
+    assert gate.request(ApprovalRequest("run_command", {"command": "ls"})).approved
 
 
 @pytest.mark.parametrize(

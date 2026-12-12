@@ -109,7 +109,8 @@ reason, and `denial_result` hands it to the model. -/
 @[dr_claim "DR-044.c1"]
 theorem refusal_reason_reaches_model (url : Url) (b : Bridge) (pid : Nat) (reason scope : String)
     (holder : Live) (hh : holderOf b pid = some holder) (hs : scope = "once" ∨ scope = "session")
-    (hr : stripS reason ≠ "") :
+    (hr : stripS reason ≠ "")
+    (hp : ((holder.pending.find? (·.id == pid)).bind (·.decision)).isSome = false) :
     resolveApproval url b pid false reason scope =
       .ok (updLive b holder.id (fun l => { l with
         pending := answerIf (·.id == pid) (Decision.deny (stripS reason)) l.pending })) ∧
@@ -121,7 +122,7 @@ theorem refusal_reason_reaches_model (url : Url) (b : Bridge) (pid : Nat) (reaso
     rcases hs with rfl | rfl <;> decide
   unfold resolveApproval
   rw [hsc]
-  simp only [Bool.false_eq_true, if_false, hh, Bool.false_and]
+  simp only [Bool.false_eq_true, if_false, hh, Bool.false_and, hp]
   simp only [hr, if_false]
 
 /-- `_ask` on a run the person asked to stop refuses at once. -/
@@ -129,23 +130,59 @@ theorem stopped_refuses (url : Url) (b : Bridge) (live : Live) (r : Req)
     (h : live.stopped = true) : askDecide url b live r = some (Decision.deny stopReason) := by
   simp [askDecide, h]
 
-/-- The stop race. A call is parked (the waiter thread has not yet woken), the person stops the
-run, which refuses the call; an "Allow" for the same card that arrives before the waiter pops
-it overwrites that refusal, and the stopped run executes the call. -/
-def stopRace : Bool :=
+/-- The stop race, before GHSA-v5qj-6p4g-8jr9. A call is parked (the waiter thread has not yet
+woken), the person stops the run, which refuses the call; an "Allow" for the same card that
+arrived before the waiter popped it overwrote that refusal, and the stopped run executed it. -/
+def stopRaceBefore : Bool :=
   let req : Req := ⟨"run_command", some "rm -rf build", none⟩
   let b0 : Bridge := { lives := [{ id := 1 }] }
   let b1 := park b0 1 7 req
   match interrupt b1 1 with
   | .error _ => false
   | .ok b2 =>
-    -- after the stop, the call is refused …
-    (wake b2 1 7).1.approved == false &&
-    match resolveApproval noUrl b2 7 true "" "once" with
+    (wakeBefore b2 1 7).1.approved == false &&
+    match resolveApprovalBefore noUrl b2 7 true "" "once" with
     | .error _ => false
     | .ok b3 =>
-      -- … and after the late "Allow", the waiter reads a yes in a stopped run.
-      ((findLive b3 1).map (·.stopped) == some true) && (wake b3 1 7).1.approved
+      ((findLive b3 1).map (·.stopped) == some true) && (wakeBefore b3 1 7).1.approved
+
+/-- What the advisory found: `resolve_approval` wrote `pending.decision` without checking that a
+stop already answered it. -/
+theorem stop_then_allow_runs_before : stopRaceBefore = true := by decide +kernel
+
+/-- **DR-044.c9.** In the dashboard, a call waiting in a run the person stopped is refused: the
+waiter never reads a yes in a stopped run, whatever was written on the card, and a late Allow
+is itself refused. -/
+@[dr_claim "DR-044.c9" "DR-044.c6"]
+theorem stop_refuses_late_allow (url : Url) (b : Bridge) (lid pid : Nat) (reason scope : String)
+    (h : (findLive b lid).map (·.stopped) = some true) :
+    (wake b lid pid).1.approved = false ∧
+    (∀ holder, holderOf b pid = some holder → holder.stopped = true →
+      ∃ e, resolveApproval url b pid true reason scope = .error e) := by
+  refine ⟨?_, ?_⟩
+  · simp only [Option.map_eq_some_iff] at h
+    obtain ⟨l, hl, hs⟩ := h
+    simp only [wake, hl, hs, Option.map_some, Option.getD_some]
+    split <;> simp_all [Decision.deny]
+  · intro holder hh hs
+    unfold resolveApproval
+    split
+    · exact ⟨_, rfl⟩
+    · simp only [hh]
+      split
+      · exact ⟨_, rfl⟩
+      · simp [hs]
+
+/-- The advisory's race, now: the stop refuses the call, the late Allow is refused, and the
+waiter reads no. -/
+example :
+    let req : Req := ⟨"run_command", some "rm -rf build", none⟩
+    let b1 := park { lives := [{ id := 1 }] } 1 7 req
+    (match interrupt b1 1 with
+     | .error _ => false
+     | .ok b2 => (wake b2 1 7).1.approved == false &&
+        (match resolveApproval noUrl b2 7 true "" "once" with
+         | .error _ => true | .ok _ => false)) = true := by decide +kernel
 
 /-! ## DR-048 / DR-050: answering what is waiting, and revoking -/
 
@@ -215,15 +252,15 @@ theorem allowed_recorded_and_revocable (b : Bridge) (lid : Nat) (key : String) (
 rules)` covers it; a chain may be covered by parts from both. -/
 @[dr_claim "DR-057.c6"]
 theorem session_plus_workspace (url : Url) (b : Bridge) (live : Live) (r : Req) (a : Allow)
-    (hs : live.stopped = false) (hy : b.yolo = false)
-    (hc : standingFor url r (live.allowances ++ (if live.unattended then [] else b.ws)) = some a) :
+    (hs : live.stopped = false) (hy : b.yolo = false) (hu : live.unattended = false)
+    (hc : standingFor url r (live.allowances ++ b.ws) = some a) :
     askDecide url b live r = some (Decision.allow "standing") ∧
     let both : Bridge := { ws := [⟨"run_command", "pytest"⟩] }
     let own : Live := { id := 1, allowances := [⟨"run_command", "pip install"⟩] }
     askDecide noUrl both own (req "pip install x && pytest") = some (Decision.allow "standing") ∧
     askDecide noUrl {} own (req "pip install x && pytest") = none := by
   refine ⟨?_, by decide +kernel, by decide +kernel⟩
-  simp [askDecide, hs, hy, rulesFor, hc]
+  simp [askDecide, hs, hy, hu, rulesFor, hc]
 
 /-- **DR-057.c7.** Scheduled and watched runs do not use workspace rules: their decision does
 not depend on them, and with no rule of their own their gated calls are refused. -/

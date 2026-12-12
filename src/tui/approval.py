@@ -29,8 +29,9 @@ from .theme import THEME
 
 __all__ = ["TerminalApprovalGate"]
 
-#: Answers taken as "run this one call". Empty input means the same: the
-#: prompt's default is shown on the panel, so a bare Enter is an informed yes.
+#: Answers taken as "run this one call". An empty line is not one of them: a
+#: bare Enter, or a newline typed ahead while the model was still streaming,
+#: refuses the call (GHSA-v5qj-6p4g-8jr9).
 _ALLOW_ONCE: frozenset[str] = frozenset({"y", "yes", "ok", "okay", "sure", "run", "allow"})
 
 #: Answers taken as "run calls like this unasked for the rest of the session":
@@ -124,8 +125,6 @@ class TerminalApprovalGate:
         try:
             answer = Prompt.ask(
                 f"  [{THEME.warning}]allow?[/] [{THEME.muted}](y/n/a or a reason)[/]",
-                default="y",
-                show_default=False,
                 console=self._console,
             )
         except (EOFError, KeyboardInterrupt):
@@ -157,7 +156,14 @@ class TerminalApprovalGate:
         reply = (answer or "").strip()
         keyword = reply.lower().rstrip(".!,")
 
-        if not reply or keyword in _ALLOW_ONCE:
+        if not reply:
+            # No answer is not a yes: Enter pressed by habit, or typed ahead
+            # before the panel appeared, must not run the call shown.
+            self._console.print(
+                Text(f"  {THEME.bullet} no answer given, so it was not run", style=THEME.muted)
+            )
+            return ApprovalDecision.deny("the user pressed Enter without answering")
+        if keyword in _ALLOW_ONCE:
             return ApprovalDecision.allow("the user approved this call")
         if keyword in _ALLOW_ALWAYS:
             offer = offer_for(request)

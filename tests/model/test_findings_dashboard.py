@@ -15,13 +15,14 @@ import threading
 
 import pytest
 
+from logic.common.approval import ApprovalRequest
 from logic.common.events import Event
 from logic.inference.registry import Provider, register_provider
 from tests.support.fakes import ScriptedChatModel, answer, calls, tool_call
 
 gui = pytest.importorskip("gui", reason="the GUI adapter is a Pro-edition build")
 
-from gui.bridge import BridgeError, SessionBridge  # noqa: E402
+from gui.bridge import BridgeError, SessionBridge, _Live  # noqa: E402
 from gui.server import STATIC_ROOT, Dashboard, DashboardHandler  # noqa: E402
 from tests.test_gui import _MODEL, _config, _drain, _Gated, _run_palette  # noqa: E402
 
@@ -126,6 +127,125 @@ def test_workflow_started_survives_a_full_timeline(scripted, tmp_path):
     for kind in events:
         bridge._on_event(live, Event(type=kind, message="", data={}))
     assert "workflow_started" in [entry["event"] for entry in live.timeline]
+
+
+def test_an_unattended_run_never_runs_a_gated_call_without_yes(scripted, tmp_path):
+    """DR-047.c13, fixed by GHSA-v5qj-6p4g-8jr9 — `AutoSE.Dashboard.Queue.unattended_never_asks`.
+
+    A rule cannot be added to the session a schedule opened, and a rule the session already
+    holds (saved with it, or added before it was handed to a schedule) does not let its
+    `run_command` through: without `--yes`, nobody answered, so it is refused.
+    """
+    from gui.bridge import BridgeError
+
+    bridge = _bridge(scripted, tmp_path)
+    live = next(iter(bridge._open.values()))
+    assert isinstance(live, _Live)
+    live.unattended = True
+    live.running = True
+    with pytest.raises(BridgeError) as refused:
+        bridge.add_allowance("run_command", "pytest", session_id=live.id)
+    assert refused.value.status == 409
+    assert live.allowances == {}
+    from logic.common.allowances import allowance_for_rule
+
+    rule = allowance_for_rule("run_command", "pytest")
+    live.allowances[rule.key] = rule
+    decision = bridge._ask(live, ApprovalRequest("run_command", {"command": "pytest -q"}))
+    assert decision.approved is False
+    assert decision.reason.startswith("unattended run: run_command needs a person")
+
+
+def test_a_rule_can_be_added_once_a_scheduled_run_has_finished(scripted, tmp_path):
+    """DR-047.c21, c14 — `AutoSE.Approval.Bridge.no_rule_for_an_unattended_run`: the 409 is
+    for a run that is going; the person's own next prompt in that session is attended."""
+    bridge = _bridge(scripted, tmp_path)
+    live = next(iter(bridge._open.values()))
+    live.unattended = True
+    live.running = False
+    added = bridge.add_allowance("run_command", "pytest", session_id=live.id)
+    assert added["added"]["pattern"] == "pytest"
+
+
+class _HookedLock:
+    """The bridge's lock, with *hook* run once just after a release: another tab's request
+    landing between two critical sections."""
+
+    def __init__(self, lock, *, after: int = 1):
+        self._lock = lock
+        self.hook = None
+        self._after = after
+
+    def __enter__(self):
+        return self._lock.__enter__()
+
+    def __exit__(self, *exc):
+        self._lock.__exit__(*exc)
+        if self.hook is not None:
+            self._after -= 1
+            if self._after == 0:
+                hook, self.hook = self.hook, None
+                hook()
+        return False
+
+
+def _parked(bridge, command="pytest -q"):
+    from gui.bridge import _Pending
+
+    live = next(iter(bridge._open.values()))
+    pending = _Pending(ApprovalRequest("run_command", {"command": command}))
+    live.pending[pending.id] = pending
+    return live, pending
+
+
+@pytest.mark.parametrize("how", ["yolo", "workspace rule"])
+def test_a_deny_from_another_tab_is_not_overwritten_by_an_allow(scripted, tmp_path, how):
+    """GHSA-v5qj-6p4g-8jr9, review round 1: YOLO and a workspace rule answered waiting cards
+    after releasing the lock, so a Deny written in between was replaced by an allow and the
+    call the person denied ran. The first answer stands."""
+    bridge = _bridge(scripted, tmp_path)
+    _, pending = _parked(bridge)
+    # The workspace path looks up the asking session in a first critical section.
+    hooked = _HookedLock(bridge._lock, after=1 if how == "yolo" else 2)
+    bridge._lock = hooked
+    denied: list = []
+
+    def deny():
+        try:
+            bridge.resolve_approval(pending.id, approved=False, reason="no")
+            denied.append(True)
+        except BridgeError:
+            denied.append(False)
+
+    hooked.hook = deny
+    if how == "yolo":
+        bridge.set_yolo(True)
+    else:
+        from logic.common.allowances import allowance_for_rule
+
+        bridge._add_workspace_allowance(
+            allowance_for_rule("run_command", "pytest"), session_id=None
+        )
+    first_was_deny = denied == [True]
+    assert pending.decision is not None
+    assert pending.decision.approved is not first_was_deny
+
+
+def test_a_plan_approve_after_stop_is_refused(scripted, tmp_path):
+    """GHSA-v5qj-6p4g-8jr9, review round 1: a plan answer is written under the lock, and only
+    if nothing (a stop, another tab) answered it first."""
+    from gui.bridge import _PlanPending
+    from logic.workflows.review import PlanDecision, PlanReview
+
+    bridge = _bridge(scripted, tmp_path)
+    live = next(iter(bridge._open.values()))
+    plan = _PlanPending(PlanReview(plan="1. do it", requirements=()))
+    plan.decision = PlanDecision.stop("the run was stopped at plan review")
+    live.plan_pending = plan
+    with pytest.raises(BridgeError) as refused:
+        bridge.resolve_plan(plan.id, action="approve")
+    assert refused.value.status == 409
+    assert plan.decision.action == "stop"
 
 
 def test_an_unreadable_automation_file_is_never_lost(tmp_path):
