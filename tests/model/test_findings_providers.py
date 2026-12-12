@@ -575,6 +575,8 @@ def test_removing_the_typed_key_does_not_fall_back_to_the_variable(monkeypatch, 
     assert default != "sk-test-env-000"
     assert "sk-test-env-000" not in sessions
     assert "sk-test-env-000" not in seen
+    # The fallback is bound to A's address: B gets none.
+    assert key_from_elsewhere(bridge._config, "openai-compatible", url) == ""
     # The variable is still the fallback for the server it was given for.
     assert key_from_elsewhere(bridge._config, "openai-compatible",
                               "http://127.0.0.1:9/v1/") == "sk-test-env-000"
@@ -694,3 +696,51 @@ def test_same_address_of_an_unreadable_url_is_false():
     from logic.inference.settings import same_address
 
     assert not same_address("http://[::1/v1", "http://[::1/v1")
+
+
+def test_connect_again_to_the_start_up_server_saves_no_outside_key(monkeypatch, tmp_path):
+    """Connect with no key typed to the server the variable (or a hand-written file key) was
+    given for may use it to reach that server, but never writes it into the credentials file,
+    and keeps the file's key where it was."""
+    pytest.importorskip("gui", reason="the GUI adapter is a Pro-edition build")
+    from gui.bridge import SessionBridge
+
+    httpd, url, _ = _key_logging_server()
+    try:
+        _clean_env(monkeypatch, tmp_path)
+        monkeypatch.setenv("AUTOSE_API_KEY", "sk-test-env-000")
+        path = tmp_path / "xdg" / "autose" / "config.yaml"
+        path.write_text(f"inference:\n  provider: openai-compatible\n  base_url: {url}\n"
+                        "  model: lab-model\n  api_key: sk-test-legacy-333\n")
+        start = load_config(path, workspace_root=tmp_path / "ws")
+        credentials = CredentialStore(tmp_path / "xdg" / "autose" / "credentials.yaml")
+        bridge = SessionBridge(start, default_tier="spark", config_path=path,
+                               credentials=credentials)
+        bridge.connect(url)
+        default = bridge._config.inference.api_key
+    finally:
+        httpd.shutdown()
+        httpd.server_close()
+    assert not credentials.stored("openai-compatible")
+    assert "sk-test-legacy-333" in path.read_text()
+    assert default == "sk-test-env-000"  # the start-up server: DR-036's start-up order
+
+
+def test_the_default_s_fallback_follows_an_address_change(monkeypatch, tmp_path):
+    """The stored key happens to equal the variable's. "Set as default" moves the provider to
+    another address (the stored key goes there, as stored keys do); when that stored key is
+    removed by hand, the default there falls back to nothing, not to the variable."""
+    pytest.importorskip("gui", reason="the GUI adapter is a Pro-edition build")
+    httpd, url, _ = _key_logging_server()
+    try:
+        bridge, credentials = _start_on_server_a(monkeypatch, tmp_path)
+        bridge.save_key("openai-compatible", "sk-test-env-000")
+        bridge.set_default("openai-compatible", "lab-model", base_url=url)
+        credentials.delete("openai-compatible")  # an edit to the credentials file
+        bridge.providers()  # reads the file again, as the Settings page does
+        setup = bridge._setup
+        default = setup.inference.api_key if setup and setup.inference else ""
+    finally:
+        httpd.shutdown()
+        httpd.server_close()
+    assert default != "sk-test-env-000"

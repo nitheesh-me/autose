@@ -767,7 +767,9 @@ class SessionBridge:
         It is stored like any provider's key: in the owner-only credentials
         file, never in ``config.yaml``. With none typed, a stored key is
         reused only to reach the address it was saved with, so one server's
-        key is never sent to another.
+        key is never sent to another. A key from outside the credentials file
+        (``AUTOSE_API_KEY``, a hand-written ``inference.api_key``) may reach
+        that same server, but is never saved into the file.
         """
         from logic.config import config_search_paths, find_config_file
         from logic.inference.discovery import probe_runtime
@@ -790,13 +792,20 @@ class SessionBridge:
             except ConfigurationError as exc:
                 raise BridgeError(str(exc)) from exc
         key = typed
-        if not key and current.provider == "openai-compatible" and same_address(
+        #: The key to keep in the credentials file: one typed, or the one
+        #: already stored for this very server. Never a key from outside the
+        #: file (AUTOSE_API_KEY, a hand-written `inference.api_key`): those
+        #: stay where they came from (GHSA-m4wq-v2vg-x428).
+        keep = typed
+        same_server = current.provider == "openai-compatible" and same_address(
             current.base_url, url
-        ):
+        )
+        if not key and same_server:
             try:
-                key = self._credentials.usable("openai-compatible") or current.api_key
+                keep = self._credentials.usable("openai-compatible")
             except ConfigurationError as exc:
                 raise BridgeError(str(exc)) from exc
+            key = keep or current.api_key
         runtime = probe_runtime(get_provider("openai-compatible"), base_url=url, api_key=key)
         if not runtime.reachable:
             error = runtime.error or ""
@@ -832,13 +841,14 @@ class SessionBridge:
             document = yaml.safe_load(target.read_text(encoding="utf-8")) or {}
         inference = dict(document.get("inference") or {})
         inference.update(provider="openai-compatible", base_url=runtime.base_url, model=chosen)
-        # A key written into the file by hand was for the old server.
-        inference.pop("api_key", None)
+        if not same_server:
+            # A key written into the file by hand was for the old server.
+            inference.pop("api_key", None)
         document["inference"] = inference
         try:
-            if key:
-                self._credentials.save("openai-compatible", key)
-            else:
+            if keep:
+                self._credentials.save("openai-compatible", keep)
+            elif not same_server:
                 self._credentials.delete("openai-compatible")
         except ConfigurationError as exc:
             raise BridgeError(str(exc)) from exc
