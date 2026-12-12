@@ -88,17 +88,18 @@ theorem always_without_offer_runs_once (url : Url) (g : TuiGate) (r : Req) (why 
   simp [allowOnce, allowAlways, h]
 
 /-- **DR-057.c6 (terminal).** The terminal gate asks nothing when the session's rules plus the
-workspace's rules, as read at this question, cover the call; a chain may be covered by parts
-from both. -/
+workspace's rules, as read at this question, cover the call. -/
 theorem terminal_uses_both (url : Url) (g : TuiGate) (wsNow : List Allow) (r : Req) (a : Allow)
     (h : standingFor url r (g.always ++ wsNow) = some a) (ans : Option String) :
     request url g false wsNow r ans = (Decision.allow "standing", g, false) := by
   simp [request, h]
 
-theorem terminal_chain_from_both :
-    (request noUrl { always := [⟨"run_command", "pip install"⟩] } false
-      [⟨"run_command", "pytest"⟩] ⟨"run_command", some "pip install x && pytest", none⟩ none).2.2
-      = false := by decide +kernel
+theorem terminal_uses_both_example :
+    (request noUrl { always := [⟨"run_command", "pip install x"⟩] } false
+      [⟨"run_command", "pytest"⟩] ⟨"run_command", some "pytest", none, none⟩ none).2.2 = false ∧
+    (request noUrl { always := [⟨"run_command", "pip install x"⟩] } false
+      [⟨"run_command", "pytest"⟩] ⟨"run_command", some "pip install x && pytest", none, none⟩ none).2.2
+      = true := by decide +kernel
 
 /-- `_decide` before GHSA-v5qj-6p4g-8jr9: only its first line differs, an empty reply approving. -/
 def decideBeforeApproves (answer : String) : Bool :=
@@ -140,7 +141,7 @@ def promptUnderStop (stopped asked : Bool) : List Key → Bool × Option String
 stop flag (false) before it showed the prompt; the prompt returned `"y"` with the stop flag now
 true, and the call was approved. -/
 def ctrlCThenEnterBefore : Bool :=
-  let r : Req := ⟨"run_command", some "touch made.txt", none⟩
+  let r : Req := ⟨"run_command", some "touch made.txt", none, none⟩
   let (stoppedAfter, ans) := promptUnderStop false false [.ctrlC, .line ""]
   let (d, _, asked) := requestBefore noUrl {} false [] r ans
   asked && stoppedAfter && d.approved
@@ -167,7 +168,7 @@ theorem stop_at_the_prompt_refuses (url : Url) (g : TuiGate) (stopped : Bool)
 
 /-- The advisory's keys, now: ctrl-c, then Enter (or `y`), and the call is refused. -/
 example :
-    let r : Req := ⟨"run_command", some "touch made.txt", none⟩
+    let r : Req := ⟨"run_command", some "touch made.txt", none, none⟩
     (List.all [[Key.ctrlC, .line ""], [.ctrlC, .line "y"], [.ctrlC, .line "a"]] fun keys =>
       let (stoppedAfter, ans) := promptUnderStop false false keys
       !(request noUrl {} false [] r ans stoppedAfter).1.approved) = true := by decide +kernel

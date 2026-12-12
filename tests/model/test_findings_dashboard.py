@@ -149,7 +149,7 @@ def test_an_unattended_run_never_runs_a_gated_call_without_yes(scripted, tmp_pat
     assert live.allowances == {}
     from logic.common.allowances import allowance_for_rule
 
-    rule = allowance_for_rule("run_command", "pytest")
+    rule = allowance_for_rule("run_command", "pytest -q")  # covers exactly the call (DR-048)
     live.allowances[rule.key] = rule
     decision = bridge._ask(live, ApprovalRequest("run_command", {"command": "pytest -q"}))
     assert decision.approved is False

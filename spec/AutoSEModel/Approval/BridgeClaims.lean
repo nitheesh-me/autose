@@ -176,7 +176,7 @@ theorem stop_refuses_late_allow (url : Url) (b : Bridge) (lid pid : Nat) (reason
 /-- The advisory's race, now: the stop refuses the call, the late Allow is refused, and the
 waiter reads no. -/
 example :
-    let req : Req := ⟨"run_command", some "rm -rf build", none⟩
+    let req : Req := ⟨"run_command", some "rm -rf build", none, none⟩
     let b1 := park { lives := [{ id := 1 }] } 1 7 req
     (match interrupt b1 1 with
      | .error _ => false
