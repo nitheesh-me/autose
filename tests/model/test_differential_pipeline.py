@@ -1085,4 +1085,4 @@ def test_dr069_heading(model):
     """`AutoSE.DR.DR_069.heading` (DR-069.c5)."""
     from logic.workflows import named_files
 
-    assert named_files._HEADING == model("dr_facts")["named_files_heading"]
+    assert model("dr_facts")["named_files_heading"] == named_files._HEADING
