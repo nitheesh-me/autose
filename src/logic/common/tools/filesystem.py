@@ -249,6 +249,10 @@ SEARCH_TIMEOUT_SECONDS = 60.0
 SEARCH_START_SECONDS = 30.0
 #: None is a tool argument, so a model cannot lift them.
 _PROGRESS_LINES = 1000
+#: Seconds of CPU the child may use, enforced by the kernel where it can be
+#: (`RLIMIT_CPU`): when AutoSE itself is killed outright, its own kill never
+#: comes, and the child would otherwise run its match to the end.
+_CHILD_CPU_SECONDS = int(SEARCH_TIMEOUT_SECONDS) + 5
 
 #: The child: reads the job from stdin, prints a bare "." line once it is
 #: ready and then as progress, and one JSON line per match. Files are read as
@@ -257,6 +261,11 @@ _PROGRESS_LINES = 1000
 _MATCHER = """
 import json, os, re, stat, sys
 job = json.load(sys.stdin)
+try:
+    import resource
+    resource.setrlimit(resource.RLIMIT_CPU, (job["cpu"], job["cpu"] + 5))
+except (ImportError, OSError, ValueError):
+    pass  # no such limit here (Windows); the parent's kill is all there is
 regex = re.compile(job["pattern"], re.IGNORECASE)
 sys.stdout.write(".\\n")
 sys.stdout.flush()
@@ -343,7 +352,8 @@ def _match_in_child(
     out, a ctrl-c included.
     """
     job = json.dumps(
-        {"pattern": pattern, "paths": [str(p) for p in paths], "cap": cap, "every": _PROGRESS_LINES}
+        {"pattern": pattern, "paths": [str(p) for p in paths], "cap": cap,
+         "every": _PROGRESS_LINES, "cpu": _CHILD_CPU_SECONDS}
     )
     try:
         # -I: the child ignores PYTHON* variables, the user's site and the
@@ -352,7 +362,7 @@ def _match_in_child(
         # then encoded as this process encodes them.
         utf8 = ["-X", "utf8"] if sys.flags.utf8_mode else []
         child = subprocess.Popen(  # noqa: S603 - our own interpreter and code
-            [sys.executable, "-I", *utf8, "-c", _MATCHER],
+            [_interpreter(), "-I", *utf8, "-c", _MATCHER],
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
             stderr=subprocess.DEVNULL,
@@ -370,14 +380,18 @@ def _match_in_child(
     def pump() -> None:
         assert child.stdout is not None
         source = child.stdout.fileno()
-        pending = b""
+        # The part of a line not ended yet, as the reads brought it: joined
+        # only once its newline comes, so a long line costs what it holds.
+        pending: list[bytes] = []
         while True:
             data = os.read(source, 65536)  # what is there, up to 64 KiB
             if not data:
                 break
-            pending += data
-            *lines, pending = pending.split(b"\n")
-            if lines:
+            if b"\n" not in data:
+                pending.append(data)
+            else:
+                *lines, rest = b"".join([*pending, data]).split(b"\n")
+                pending = [rest] if rest else []
                 received.put(lines)
             if time.monotonic() >= deadline:
                 # The limit holds here too, however busy the caller is.
@@ -400,11 +414,13 @@ def _match_in_child(
             pass
 
     reader = threading.Thread(target=pump, name="search_files", daemon=True)
-    reader.start()
     writer = threading.Thread(target=feed, name="search_files_job", daemon=True)
     hits: list[tuple[int, int, str]] = []
     outcome = "done"
     try:
+        # Inside the `try`: a thread that cannot start still has the child
+        # killed and waited for.
+        reader.start()
         writer.start()
         started = False
         while outcome == "done":
@@ -438,13 +454,28 @@ def _match_in_child(
         if child.poll() is None:
             child.kill()
         child.wait()
-        reader.join(timeout=5)
-        writer.join(timeout=5)
+        if reader.ident is not None:
+            reader.join(timeout=5)
+        if writer.ident is not None:
+            writer.join(timeout=5)
         if child.stdout is not None and not reader.is_alive():
             child.stdout.close()
     if outcome == "done" and child.returncode != 0:
         outcome = "failed"
     return hits[:cap], outcome
+
+
+def _interpreter() -> str:
+    """The Python to run the matcher with.
+
+    On Windows a virtual environment's `python.exe` is a launcher that starts
+    the real interpreter as its own child, so killing it could leave the
+    match running; the matcher uses the standard library only, so it runs on
+    the base interpreter directly.
+    """
+    if os.name == "nt":
+        return getattr(sys, "_base_executable", "") or sys.executable
+    return sys.executable
 
 
 def _search_candidates(root: Path, file_pattern: str) -> Iterator[Path]:

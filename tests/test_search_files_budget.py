@@ -212,3 +212,46 @@ def test_a_search_finds_what_it_found_in_process(
         pattern, directory=directory, file_pattern=file_pattern, max_results=max_results,
         workspace=workspace,
     ) == _old_search(pattern, directory, file_pattern, max_results, workspace)
+
+
+@pytest.mark.skipif(os.name != "posix", reason="RLIMIT_CPU is POSIX only")
+def test_the_kernel_ends_a_child_its_parent_can_no_longer_kill(tmp_path, monkeypatch):
+    """When AutoSE is killed outright its own kill never comes; the child's CPU limit ends the
+    match anyway. Here the parent waits far longer than the limit, so only the limit ends it."""
+    monkeypatch.setattr(filesystem, "_CHILD_CPU_SECONDS", 1)
+    monkeypatch.setattr(filesystem, "SEARCH_STALL_SECONDS", 60.0)
+    (tmp_path / "notes.txt").write_text(_HOPELESS)
+    start = time.perf_counter()
+    result = search_files("(a+)+$", workspace=Workspace(tmp_path))
+    assert time.perf_counter() - start < 20
+    assert result.startswith("Error: the search could not run")
+
+
+def test_a_long_matching_line_costs_what_it_holds(tmp_path, monkeypatch):
+    """The reader joins a line's pieces once its newline comes; it used to re-split everything
+    read so far on every 64 KiB, so a 50 MB line passed the stall limit."""
+    monkeypatch.setattr(filesystem, "SEARCH_STALL_SECONDS", 3.0)
+    (tmp_path / "big.txt").write_text("x" * 40_000_000 + "\n")
+    result = search_files("x", workspace=Workspace(tmp_path))
+    assert result.startswith("big.txt:1: xxx")
+    assert "search stopped" not in result
+
+
+def test_a_thread_that_cannot_start_still_has_the_child_killed(tmp_path, monkeypatch):
+    (tmp_path / "notes.txt").write_text(_HOPELESS)
+    started: list[subprocess.Popen] = []
+    real_popen = subprocess.Popen
+
+    def popen(*args, **kwargs):
+        child = real_popen(*args, **kwargs)
+        started.append(child)
+        return child
+
+    def refuse(self):
+        raise RuntimeError("can't start new thread")
+
+    monkeypatch.setattr(filesystem.subprocess, "Popen", popen)
+    monkeypatch.setattr(threading.Thread, "start", refuse)
+    with pytest.raises(RuntimeError):
+        search_files("(a+)+$", workspace=Workspace(tmp_path))
+    assert started and started[0].poll() is not None

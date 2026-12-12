@@ -242,4 +242,4 @@ quote = "Like the shell's timeout, these limits bound a wait that a stop cannot 
 kind = "liveness"
 scope = "model"
 reason = ""
-python = ["logic.common.tools.filesystem.search_files", "logic.common.tools.shell.run_command"]
+python = ["logic.common.tools.filesystem.search_files", "logic.common.tools.filesystem._match_in_child"]
