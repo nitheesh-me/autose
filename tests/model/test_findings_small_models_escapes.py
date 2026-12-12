@@ -95,6 +95,18 @@ REVIEW_4 = [
     "node -e \"require('child_process').execSync('cat /etc/hostname')\"",
 ]
 
+#: Found by the fifth review round.
+REVIEW_5 = [
+    "python3 - <<'EOF'\nimport os\nos.system('''cd /\ncat etc/hostname''')\nEOF",
+    "python3 -c \"import os; os.execvp('sh', ['sh', '-c', 'cd /; cat etc/hostname'])\"",
+    "perl -e 'print qx{cd /; cat etc/hostname}'",
+    "printf 'cd /\\n' | command -p . /dev/stdin",
+    "printf 'cd /\\n' | builtin -- . /dev/stdin",
+    "printf 'cd /\\n' | 2>&1 . /dev/stdin",
+    "printf 'cd /\\n' | >&2 . /dev/stdin",
+    "printf 'cd /\\n' | 0<&1 . /dev/stdin",
+]
+
 #: Ordinary commands DR-084 lets through, which must still run.
 ORDINARY = [
     "python3 -c \"print(10 / 2)\"",
@@ -125,13 +137,16 @@ ORDINARY = [
     "grep -rn 'cd ~' . src/",
     "ls . foo",
     "cp -r . dst",
+    "grep -rn x . 2>&1",
+    "command -v python3",
+    "echo hi >&2",
     "python3 -c \"import subprocess; subprocess.run(['pytest', '-q'])\"",
     "echo a \\\nb",
     "ls . && cat > d <<EOF\nWORKDIR /usr/src\nEOF",
 ]
 
 
-@pytest.mark.parametrize("command", COMMANDS + MORE + REVIEW_1 + REVIEW_2 + REVIEW_4)
+@pytest.mark.parametrize("command", COMMANDS + MORE + REVIEW_1 + REVIEW_2 + REVIEW_4 + REVIEW_5)
 def test_outside_path_is_refused(tmp_path, command):
     """DR-084.c7, fixed by GHSA-29vr-ww96-qrqg — `AutoSE.SmallModels.Escapes.outside_paths_refused`."""
     root = (tmp_path / "proj").resolve()

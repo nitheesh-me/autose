@@ -582,10 +582,16 @@ def _is_shell(word: str) -> bool:
 #: `subprocess` (with `shell=True` or not), `popen`, Node's `child_process`,
 #: `exec(…)`, Perl and Ruby backticks.
 _SHELL_HANDOFF = re.compile(
-    r"system\s*\(|popen|subprocess|shell\s*=\s*True|child_process|\bexec(?:Sync)?\s*\(|spawn|`"
+    r"system\s*\(|popen|subprocess|shell\s*=\s*True|child_process|\bexec\w*\s*\(|spawn|`"
+    r"|\bqx\s*\W|%x\s*\W|Open3"
 )
-#: A string literal in program text, single- or double-quoted.
-_STRING_LITERAL = re.compile(r"'((?:[^'\\\n]|\\.)*)'|\"((?:[^\"\\\n]|\\.)*)\"")
+#: A string literal in program text: triple-quoted, single- or double-quoted
+#: (across lines too), or Perl's and Ruby's `qx{...}` / `%x{...}`.
+_STRING_LITERAL = re.compile(
+    r"'''(.*?)'''|\"\"\"(.*?)\"\"\"|'((?:[^'\\]|\\.)*)'|\"((?:[^\"\\]|\\.)*)\""
+    r"|(?:qx|%x)\s*[{(\[]([^})\]]*)[})\]]",
+    re.DOTALL,
+)
 
 
 def _refuse_handed_strings(
@@ -595,12 +601,14 @@ def _refuse_handed_strings(
 
     Where program text shows a hand-off to a shell (:data:`_SHELL_HANDOFF`),
     each of its string literals is read as a command, with its glob
-    characters as the shell will see them (`os.system('ls .*')`).
+    characters as the shell will see them (`os.system('ls .*')`). Literals
+    are read as written: a string the program builds (`'/et' + 'c'`,
+    `'\\x2f'`) is not followed, as DR-084 leaves string building out.
     """
     if not _SHELL_HANDOFF.search(_unmask(text)):
         return None
     for match in _STRING_LITERAL.finditer(_unmask(text)):
-        literal = match.group(1) if match.group(1) is not None else match.group(2)
+        literal = next(group for group in match.groups() if group is not None)
         refusal = _refuse_command(literal, root, base, depth + 1)
         if refusal:
             return refusal
@@ -618,6 +626,7 @@ def _runs_a_shell(words: list[str]) -> bool:
     """
     start = True
     skip_target = False
+    wrapped = False
     for word in words:
         if _is_shell(word) or (word == "." and start):
             return True
@@ -626,9 +635,12 @@ def _runs_a_shell(words: list[str]) -> bool:
             continue  # a redirection's target: the command name may still follow
         if start and word.isascii() and word.isdigit():
             continue  # a file descriptor before its redirection (`2` of `2>/dev/null`)
-        if start and (word in _REDIRECTS or word in ("<", "<<", "<<<") or word.endswith((">", "<"))):
+        if start and _is_redirection(word):
             skip_target = True
             continue
+        if wrapped and word.startswith("-"):
+            continue  # an option of `command`, `builtin` or `exec` (`command -p`, `--`)
+        wrapped = start and word in ("command", "builtin", "exec")
         start = (
             word in _COMMAND_STARTS
             or word in _RESERVED_STARTS
@@ -636,6 +648,16 @@ def _runs_a_shell(words: list[str]) -> bool:
             or (start and bool(_ASSIGNMENT.match(word)) and not word.startswith("-"))
         )
     return False
+
+
+def _is_redirection(word: str) -> bool:
+    """A redirection operator: `>`, `>>`, `2>`, `<`, `<<<`, `>&`, `<&`, `&>`, `<>`."""
+    return (
+        word in _REDIRECTS
+        or word in ("<", "<<", "<<<")
+        or word.endswith((">", "<"))
+        or (bool(word) and not word.strip("<>&|") and ("<" in word or ">" in word))
+    )
 
 
 #: Reserved words after which a command name follows.

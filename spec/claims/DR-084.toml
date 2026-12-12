@@ -157,7 +157,7 @@ python = ["logic.common.tools.shell.refuse_escaping_command", "logic.common.tool
 
 [[claim]]
 id = "DR-084.c914"
-quote = "Program text that hands a string to a shell (`os.system`, `subprocess`, `child_process`, Perl and Ruby backticks) has its string literals read as commands."
+quote = "Program text that hands a string to a shell (`os.system`, `os.exec…`, `subprocess`, `child_process`, Perl and Ruby backticks, `qx{…}`, `%x{…}`) has its string literals, triple-quoted and multi-line ones too, read as commands; a string the program builds (`'/et' + 'c'`, an escape such as `\\x2f`) is not followed."
 kind = "safety"
 scope = "out-of-scope"
 reason = "A text heuristic in Python (`_refuse_handed_strings`); the shell model takes words from an oracle and does not read program text. Tested by tests/model/test_findings_small_models_escapes.py."

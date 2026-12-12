@@ -538,22 +538,26 @@ def reservedStarts : List String := ["then", "do", "else", "elif", "if", "while"
 /-- A redirection word, after which its target comes (`2>`, `<`, `>|`). -/
 def isRedirection (w : String) : Bool :=
   redirects.contains w || ["<", "<<", "<<<"].contains w ||
-    w.toList.getLast? = some '>' || w.toList.getLast? = some '<'
+    w.toList.getLast? = some '>' || w.toList.getLast? = some '<' ||
+    (w ≠ "" && w.toList.all (fun c => c = '<' || c = '>' || c = '&' || c = '|') &&
+      (w.toList.contains '<' || w.toList.contains '>'))
 
 /-- `_runs_a_shell`: a shell among the words, or `.` where a command name goes (after an operator
 or reserved word that starts a command, an assignment, `command`, `builtin`, `exec`, a file
 descriptor number or a redirection there). `skip`: this word is a redirection's target. -/
-@[py_mirror "logic.common.tools.shell._runs_a_shell"]
-def runsAShell : Bool → Bool → List String → Bool
-  | _, _, [] => false
-  | start, skip, w :: ws =>
+@[py_mirror "logic.common.tools.shell._runs_a_shell" "logic.common.tools.shell._is_redirection"]
+def runsAShell : Bool → Bool → Bool → List String → Bool
+  | _, _, _, [] => false
+  | start, skip, wrapped, w :: ws =>
     if isShell w || (w = "." && start) then true
-    else if skip then runsAShell start false ws
-    else if start && w ≠ "" && w.toList.all Char.isDigit then runsAShell start false ws
-    else if start && isRedirection w then runsAShell start true ws
+    else if skip then runsAShell start false wrapped ws
+    else if start && w ≠ "" && w.toList.all Char.isDigit then runsAShell start false wrapped ws
+    else if start && isRedirection w then runsAShell start true wrapped ws
+    else if wrapped && w.toList.head? = some '-' then runsAShell start false wrapped ws
     else runsAShell (commandStarts.contains w || reservedStarts.contains w ||
         (start && ["command", "builtin", "exec"].contains w) ||
-        (start && (assignmentValue w.toList).isSome && w.toList.head? ≠ some '-')) false ws
+        (start && (assignmentValue w.toList).isSome && w.toList.head? ≠ some '-')) false
+        (start && ["command", "builtin", "exec"].contains w) ws
 
 /-- `_LITERAL_GLOB`. -/
 def literalGlob (c : Char) : Char :=
@@ -634,7 +638,7 @@ def refuseCommand (wordsOf : List Char → List String) (homeVar : List Char →
           (scripts words) with
       | some r => some r
       | none =>
-        let shell := runsAShell true false words
+        let shell := runsAShell true false false words
         let handed : Option Refusal :=
           if shell then
             firstSome (fun (w : String) =>

@@ -123,7 +123,8 @@ normalised path; a symbolic link before a `..` makes no difference. A path insid
   as globs (bodies are masked like words now). The fourth round found a program handing a quoted string to a shell
   (`os.system('ls .*')`, `os.system('cd ~')`): program text that shows such a hand-off has its
   string literals read as commands (DR-084.c914, not modelled); and `.` followed by an argument no
-  longer counts as running a file (`grep -rn x . src/`).
+  longer counts as running a file (`grep -rn x . src/`). The fifth round found multi-line literals, `os.exec…` and `qx{…}`, options
+  after `command`/`builtin`, and `>&`/`<&`; all handled. Strings a program builds are not followed.
 - Severity: high for 1–4 (regressions in the confinement layer that DR-084 says is kept), medium
   for 5. Commands still need approval unless a standing allowance or `--yes` covers them.
 - Security: yes (path confinement). Not for the public branch.
