@@ -1104,7 +1104,8 @@ def strict_gaps(tags: list[dict], index: LeanIndex, tests: dict[str, list[str]],
                 modules: dict[str, Path] | None = None) -> dict[str, Any]:
     """Every gap between src/ and the Lean model under the strict contract (see above).
 
-    *only* limits the gate to modules equal to, or under, one of the given prefixes.
+    *only* limits the gate to the modules it names: `pkg` is that module alone, `pkg.*` the
+    package and every module under it.
     *modules* (dotted name -> file) defaults to every module under src/.
     """
     if modules is None:

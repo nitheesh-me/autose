@@ -5,8 +5,8 @@ next prompt.
 
 What is modelled exactly: `_ESCAPE_SEQUENCE.sub("", text)`, the regular expression's three
 alternatives tried in order at each position, scanning left to right as `re.sub` does. The
-character classes are disjoint (the parameter class is 0x30 to 0x3F, the intermediate class (space to slash) 0x20 to 0x2F, the final class 0x40
-to 0x7E), so the greedy loops never backtrack into a match: a CSI sequence either ends at the
+character classes are disjoint (the parameter class is 0x30 to 0x39, `;` (0x3B) and `?` (0x3F);
+the intermediate class (space to slash) is 0x20 to 0x2F; the final class is 0x40 to 0x7E), so the greedy loops never backtrack into a match: a CSI sequence either ends at the
 first character after its loops, or that alternative fails.
 
 `KeyReader` (cbreak mode, non-blocking reads) is out of scope, listed in `scope/functions.toml`.
