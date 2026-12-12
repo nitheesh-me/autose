@@ -62,6 +62,10 @@ def getStrs (j : Json) (k : String) : Except String (List String) :=
 /-- The differential tests only send `run_command` requests; URLs are never parsed. -/
 def approvalUrl : Approval.Url := { hostOf := fun _ => none, hostOk := fun _ => false }
 
+/-- `approvalUrl` with `commands_confined()` read from the request's `confined` (default true). -/
+def approvalUrlFor (j : Json) : Approval.Url :=
+  { approvalUrl with sandboxed := ((j.getObjValAs? Bool "confined").toOption).getD true }
+
 /-- `args`: a list of `[name, value]`, a value being a string or `null` for anything else. -/
 def approvalArgs (j : Json) : Except String Approval.Gate.Args := do
   let items ← j.getObjValAs? (Array (Array Json)) "args"
@@ -435,7 +439,7 @@ def eval (j : Json) : Except String Json := do
     let cmd ← getStr j "command"
     let cwd : Option String := (j.getObjValAs? String "cwd").toOption
     let r : Approval.Req := { tool := "run_command", command := some cmd, cwd := cwd }
-    return match Approval.offerFor approvalUrl r with
+    return match Approval.offerFor (approvalUrlFor j) r with
       | .ok every => toJson (every.map (·.pattern))
       | .error _ => Json.null
   | "approval_allowance_for_rule" =>
@@ -447,7 +451,7 @@ def eval (j : Json) : Except String Json := do
     let cwd : Option String := (j.getObjValAs? String "cwd").toOption
     let r : Approval.Req := { tool := "run_command", command := some cmd, cwd := cwd }
     let held := (← getStrs j "allowed").map (fun p => ({ tool := "run_command", pattern := p } : Approval.Allow))
-    return match Approval.standingFor approvalUrl r held with
+    return match Approval.standingFor (approvalUrlFor j) r held with
       | some a => toJson a.pattern
       | none => Json.null
   | "approval_recheck_rule" =>

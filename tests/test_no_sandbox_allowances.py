@@ -218,7 +218,7 @@ def test_a_dashboard_rule_answers_no_waiting_command(scripted, tmp_path, no_sand
     bridge.submit("run it")
     request = _drain(subscriber, "approval")["request"]
     bridge.add_allowance("run_command", "echo one", scope=scope)
-    pending = bridge.snapshot()["pending"]
+    pending = bridge.snapshot()["pending_approvals"]
     assert [item["id"] for item in pending] == [request["id"]]
     bridge.resolve_approval(request["id"], approved=False)
     _drain(subscriber, "turn")
@@ -231,7 +231,7 @@ def test_a_dashboard_workspace_rule_does_not_run_a_command_unasked(scripted, tmp
     subscriber = bridge.subscribe()
     bridge.submit("run it")
     request = _drain(subscriber, "approval")["request"]
-    assert request["command"] if "command" in request else request["arguments"]["command"] == "echo one"
+    assert request["arguments"]["command"] == "echo one"
     assert _asked(bridge) == 1
     bridge.resolve_approval(request["id"], approved=False)
     _drain(subscriber, "turn")
@@ -264,14 +264,20 @@ def test_require_has_no_auto_approval_warning(without_a_sandbox):
         sandbox.configure(saved)
 
 
-def test_headless_yes_warns_without_a_sandbox(machine, without_a_sandbox):
-    from tui.headless import run_headless
+def test_headless_yes_warns_without_a_sandbox(machine, without_a_sandbox, monkeypatch):
+    """`--json --yes`: the warning is in the stream, before anything runs."""
+    from types import SimpleNamespace
+
+    import tui.headless as headless
 
     workspace, _ = machine
-    out = io.StringIO()
-    run_headless("", workspace=workspace.root, auto_approve=True, stream=out)
-    run_headless("hi", workspace=workspace.root, auto_approve=True, stream=out,
-                 config_path=workspace.root / "missing.yaml")
-    lines = [json.loads(line) for line in out.getvalue().splitlines() if line.strip()]
-    warnings = [line["message"] for line in lines if line.get("type") == "warning"]
-    assert any(w.startswith("Auto-approval is on") for w in warnings), lines
+    monkeypatch.setattr(
+        headless, "setup_from_config",
+        lambda config: SimpleNamespace(is_ready=False, warnings=("no runtime here",)),
+    )
+    for auto_approve, expected in ((True, True), (False, False)):
+        out = io.StringIO()
+        headless.run_headless("hi", workspace=workspace.root, auto_approve=auto_approve, stream=out)
+        lines = [json.loads(line) for line in out.getvalue().splitlines() if line.strip()]
+        warnings = [line["message"] for line in lines if line.get("type") == "warning"]
+        assert any(w.startswith("Auto-approval is on") for w in warnings) is expected, lines

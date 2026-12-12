@@ -124,7 +124,6 @@ reason = ""
 python = ["logic.inference.openai_compatible._RepetitionCheck", "logic.inference.openai_compatible._stop_if_repeating", "logic.inference.openai_compatible.OpenAICompatibleChatModel.stream", "logic.inference.ollama_chat.OllamaChatModel.stream"]
 
 [[claim]]
-[[claim]]
 id = "DR-084.c911"
 quote = "A path inside a quoted argument, or in a here-document that a program other than a shell reads, is checked too, piece by piece, as a word is: `python3 -c \"print(open('/etc/hostname').read())\"` is refused again, as it was before this decision; a piece of slashes only (`10 / 2`) and a `~` that is neither a quoted `'~'` nor the start of `~/` are not paths."
 kind = "safety"
