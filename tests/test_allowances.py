@@ -44,7 +44,7 @@ def _covered(allowed: str, command: str) -> bool:
         ("cd app && python gen_docs.py", "cd app && python gen_docs.py"),
         ("npm run dev &", "npm run dev &"),
         ("rm -rf build", "rm -rf build"),
-        ("cat <<EOF\na   b\nEOF\n", "cat <<EOF\na   b\nEOF"),
+        ("pytest -q\necho   done\n", "pytest -q\necho   done"),
         ("echo '$HOME *'", "echo '$HOME *'"),
     ],
 )
@@ -139,6 +139,84 @@ def test_the_once_reason_names_what_expands():
     assert _command("cat <(ls)").reason.startswith("it expands <(…)")
 
 
+@pytest.mark.parametrize(
+    "command",
+    [
+        "cat <<EOF\n# $(touch m1)\nEOF",
+        "cat <<EOF\nit's $(touch m2) '\nEOF",
+        "cat <<'EOF'\nplain\nEOF",
+        "cat <<< hello",
+        "(( 0 #$(touch m3) ))",
+        "(( x = 1 ))",
+    ],
+)
+def test_a_here_document_or_arithmetic_is_only_once(command):
+    """DR-048.c12, review of 9231cdb: a here-document's body expands `$(…)`, and `#` in `((`
+    is no comment, so neither is read as quotes and comments; both are only once."""
+    offer = _command(command)
+    assert offer.allowance is None
+    assert offer.reason.startswith(("it expands << (a here-document", "it expands (( (arithmetic"))
+    held = (Allowance("run_command", command), Allowance("run_command", normalise(command)))
+    assert standing_for(ApprovalRequest("run_command", {"command": command}), held) is None
+
+
+def test_a_here_document_runs_nothing_unasked(tmp_path, monkeypatch):
+    """End to end: even holding an allowance for the exact text, a command whose here-document
+    runs `touch` is put to the person and makes no file."""
+    import io
+
+    from rich.console import Console
+
+    from logic.common.execution import ToolExecutor
+    from logic.common.tool import clone_tools
+    from logic.common.tools import catalog_subset
+    from logic.common.workspace import Workspace
+    from logic.inference.types import ToolCall
+    from tui.approval import TerminalApprovalGate
+
+    asked: list[str] = []
+
+    def nobody(*_args, **_kwargs):
+        asked.append("asked")
+        raise EOFError
+
+    monkeypatch.setattr("builtins.input", nobody)
+    command = "cat <<EOF\n# $(touch m1)\nEOF"
+    gate = TerminalApprovalGate(Console(file=io.StringIO()))
+    gate.adopt([Allowance("run_command", command)])
+    executor = ToolExecutor(
+        clone_tools(catalog_subset("run_command")), workspace=Workspace.at(tmp_path), approval_gate=gate
+    )
+    result = executor.execute(
+        ToolCall(id="c", name="run_command", arguments={"command": command}, raw_arguments="{}")
+    )
+    assert asked and not result.executed
+    assert not (tmp_path / "m1").exists()
+
+
+# -- DR-048.c11: an allowance holds no directory ---------------------------------------
+
+
+@pytest.mark.parametrize("cwd", ["build", "./", "..", " .", "src/app"])
+def test_a_call_in_another_directory_gets_no_standing_yes(cwd):
+    """Review of 9231cdb: allowing `find . -delete` in `build` must not allow it in the root.
+    An allowance holds the command's text only, so a call with another `cwd` is only once."""
+    request = ApprovalRequest("run_command", {"command": "find . -delete", "cwd": cwd})
+    offer = offer_for(request)
+    assert offer.allowance is None
+    assert "another directory" in offer.reason
+    assert standing_for(request, (Allowance("run_command", "find . -delete"),)) is None
+
+
+@pytest.mark.parametrize("cwd", [None, "", "."])
+def test_a_call_in_the_workspace_root_keeps_its_offer(cwd):
+    arguments = {"command": "find . -name x"} if cwd is None else {"command": "find . -name x", "cwd": cwd}
+    request = ApprovalRequest("run_command", arguments)
+    allowance = offer_for(request).allowance
+    assert allowance == Allowance("run_command", "find . -name x")
+    assert standing_for(request, (allowance,)) is allowance
+
+
 # -- Unchanged: pages by host, other tools as a whole --------------------------------
 
 
@@ -167,6 +245,10 @@ def test_a_rule_written_by_hand_is_the_exact_command():
     assert rule == Allowance("run_command", "pip install -r requirements.txt")
     assert rule.label == "exactly pip install -r requirements.txt"
     assert allowance_for_rule("run_command", "rm").pattern == "rm"
+    # Stripped as `normalise` strips: a `\r` is part of the command, not dropped (review of
+    # 9231cdb: "Keep for this workspace" saved `rm -rf build` for `rm -rf build\r`).
+    assert allowance_for_rule("run_command", "rm -rf build\r").pattern == "rm -rf build\r"
+    assert allowance_for_rule("run_command", "rm -rf build\r") == _command("rm -rf build\r").allowance
     assert allowance_for_rule("run_command", "pip install x && pytest").pattern == (
         "pip install x && pytest"
     )

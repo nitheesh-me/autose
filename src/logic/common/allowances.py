@@ -32,8 +32,9 @@ recorded as an event.
 from __future__ import annotations
 
 import re
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
+from typing import Any
 from urllib.parse import urlparse
 
 from .approval import ApprovalRequest
@@ -133,6 +134,14 @@ _BEFORE_PAREN = {
     "@": "@(…) (a file-name pattern)",
     "+": "+(…) (a file-name pattern)",
 }
+#: Characters that, doubled outside quotes, start something whose text the
+#: shell expands or evaluates: a here-document (`<<`, whose body expands `$`,
+#: `$(…)` and backticks unless its delimiter is quoted) and arithmetic (`((`,
+#: in which `#` is not a comment). Both are only once, whatever follows.
+_DOUBLED = {
+    "<": "<< (a here-document, whose body the shell expands)",
+    "(": "(( (arithmetic, which the shell evaluates)",
+}
 #: Characters after which a `#` starts a comment, as at the start of a word.
 _WORD_BREAK = frozenset(" \t\n;&|()<>")
 #: What `normalise` strips from both ends, and collapses on a single line.
@@ -166,7 +175,8 @@ def _contexts(command: str) -> tuple[list[str], str]:
 
 def _once_reason(command: str) -> str:
     """Why *command* can only be allowed one call at a time, or ``""``: it
-    expands something, or a quote in it is not closed."""
+    expands something (a here-document and arithmetic count), or a quote in it
+    is not closed."""
     contexts, still_open = _contexts(command)
     for index, (char, where) in enumerate(zip(command, contexts, strict=True)):
         what = ""
@@ -174,6 +184,8 @@ def _once_reason(command: str) -> str:
             what = _EXPANDS[char]
         elif where == "" and char in _BEFORE_PAREN and command[index + 1 : index + 2] == "(":
             what = _BEFORE_PAREN[char]
+        elif where == "" and char in _DOUBLED and command[index + 1 : index + 2] == char:
+            what = _DOUBLED[char]
         elif where == '"' and char in _EXPANDS_QUOTED:
             what = _EXPANDS[char]
         if what:
@@ -190,8 +202,8 @@ def normalise(command: str) -> str:
     """*command* as an allowance holds it: the ends stripped, and on a single
     line each run of spaces and tabs outside quotes and comments made one space.
 
-    A command over several lines is kept as written: a here-document's body is
-    data, where spaces can matter.
+    A command over several lines is kept as written: a newline separates
+    commands, and spaces on a later line can be data.
     """
     text = command.strip(_ENDS)
     if "\n" in text:
@@ -217,6 +229,14 @@ def offer_for(request: ApprovalRequest) -> AllowanceOffer:
         command = request.arguments.get("command")
         if not isinstance(command, str) or not command.strip():
             return AllowanceOffer(None, "there is no command to describe")
+        if not _default_cwd(request.arguments):
+            # The allowance holds the command's text only, so it is given only
+            # for a call that runs where every covered call will: the
+            # workspace root. `find . -delete` in `build` is not the same
+            # command as in the root.
+            return AllowanceOffer(
+                None, "it runs in another directory (cwd), which an allowance does not hold"
+            )
         reason = _once_reason(command)
         if reason:
             return AllowanceOffer(None, reason)
@@ -228,6 +248,13 @@ def offer_for(request: ApprovalRequest) -> AllowanceOffer:
             return AllowanceOffer(None, "the address has no host")
         return AllowanceOffer(Allowance(tool, host.lower()))
     return AllowanceOffer(Allowance(tool))
+
+
+def _default_cwd(arguments: Mapping[str, Any]) -> bool:
+    """Whether a `run_command` call runs in the workspace root: no `cwd`, or
+    `cwd` given as the tool's own default (`"."`) or empty."""
+    cwd = arguments.get("cwd")
+    return cwd is None or cwd in ("", ".")
 
 
 def standing_for(request: ApprovalRequest, allowances: Iterable[Allowance]) -> Allowance | None:
@@ -256,14 +283,18 @@ def allowance_for_rule(tool: str, pattern: str) -> Allowance:
     hand-written rule never covers more than answering a card for that
     command would. Raises ``ValueError`` with the reason otherwise.
     """
-    pattern = pattern.strip()
     if tool == "run_command":
+        # Stripped as `normalise` strips, so the rule is the command the
+        # person named: `rm -rf build\r` stays itself rather than becoming
+        # `rm -rf build`.
+        pattern = pattern.strip(_ENDS)
         if not pattern:
             raise ValueError("name the command, for example: pytest -q")
         offer = offer_for(ApprovalRequest(tool, {"command": pattern}))
         if offer.allowance is None:
             raise ValueError(f"{pattern} can only be allowed one call at a time: {offer.reason}")
         return offer.allowance
+    pattern = pattern.strip()
     if tool == "fetch_url":
         host = pattern.lower()
         if "://" in host:

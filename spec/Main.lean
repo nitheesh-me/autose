@@ -382,6 +382,7 @@ def eval (j : Json) : Except String Json := do
     return match Allowance.onceReason (← getStr j "command").toList with
       | some (.expands c) => Json.mkObj [("kind", "expands"), ("char", toJson c.toString)]
       | some (.paren c) => Json.mkObj [("kind", "paren"), ("char", toJson c.toString)]
+      | some (.doubled c) => Json.mkObj [("kind", "doubled"), ("char", toJson c.toString)]
       | some .unclosed => Json.mkObj [("kind", "unclosed")]
       | none => Json.null
   | "approval_background_form" =>
@@ -389,7 +390,9 @@ def eval (j : Json) : Except String Json := do
       | some s => toJson (String.ofList s)
       | none => Json.null
   | "approval_offer_for" =>
-    let r : Approval.Req := { tool := "run_command", command := some (← getStr j "command") }
+    let cmd ← getStr j "command"
+    let cwd : Option String := (j.getObjValAs? String "cwd").toOption
+    let r : Approval.Req := { tool := "run_command", command := some cmd, cwd := cwd }
     return match Approval.offerFor approvalUrl r with
       | .ok every => toJson (every.map (·.pattern))
       | .error _ => Json.null
@@ -398,7 +401,9 @@ def eval (j : Json) : Except String Json := do
       | .ok a => toJson a.pattern
       | .error _ => Json.null
   | "approval_standing_for" =>
-    let r : Approval.Req := { tool := "run_command", command := some (← getStr j "command") }
+    let cmd ← getStr j "command"
+    let cwd : Option String := (j.getObjValAs? String "cwd").toOption
+    let r : Approval.Req := { tool := "run_command", command := some cmd, cwd := cwd }
     let held := (← getStrs j "allowed").map (fun p => ({ tool := "run_command", pattern := p } : Approval.Allow))
     return match Approval.standingFor approvalUrl r held with
       | some a => toJson a.pattern

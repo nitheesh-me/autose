@@ -13,7 +13,7 @@ def noUrl : Url := ⟨fun _ => none, fun _ => false⟩
 
 /-- The patterns `offer_for` gives a command, or `none` for "only once". -/
 def runOffer (c : String) : Option (List String) :=
-  match offerFor noUrl ⟨"run_command", some c, none⟩ with
+  match offerFor noUrl ⟨"run_command", some c, none, none⟩ with
   | .ok every => some (every.map (·.pattern))
   | .error _ => none
 
@@ -24,7 +24,7 @@ def ruleError : Except RuleError Allow → Option RuleError
 
 /-- Whether allowances for `allowed` answer the command `c` (`standing_for`). -/
 def runCovered (allowed : List String) (c : String) : Bool :=
-  (standingFor noUrl ⟨"run_command", some c, none⟩
+  (standingFor noUrl ⟨"run_command", some c, none, none⟩
     (allowed.map (fun p => ⟨"run_command", p⟩))).isSome
 
 /-- **DR-048.c6.** A page fetch is offered "pages on <host>", and that allowance covers exactly
@@ -69,7 +69,7 @@ theorem other_tools_whole (url : Url) (r : Req) (h1 : r.tool ≠ "run_command")
 /-- A run_command rule is exactly the one allowance a card for that command would offer. -/
 theorem rule_is_an_offer (url : Url) (p : String) (a : Allow)
     (h : allowanceForRule url "run_command" p = .ok a) :
-    offerFor url ⟨"run_command", some (String.ofList (strip p.toList)), none⟩ = .ok [a] := by
+    offerFor url ⟨"run_command", some (String.ofList (AutoSE.Allowance.stripEnds p.toList)), none, none⟩ = .ok [a] := by
   unfold allowanceForRule at h
   simp only [beq_self_eq_true, if_true] at h
   split at h
@@ -83,20 +83,23 @@ theorem rule_is_an_offer (url : Url) (p : String) (a : Allow)
     · cases h
 
 /-- **DR-048.c13.** A rule written by hand is held to the same rule: a command rule is the
-allowance a card for that (stripped) command would give, the normalised command and nothing
+allowance a card for that command (stripped as `normalise` strips, so `rm -rf build\r` stays
+itself) would give, the normalised command and nothing
 wider; a command that expands something is refused as a rule. -/
 @[dr_claim "DR-048.c13"]
 theorem rule_is_the_exact_command :
     (∀ url p a, allowanceForRule url "run_command" p = .ok a →
-      offerFor url ⟨"run_command", some (String.ofList (strip p.toList)), none⟩ = .ok [a] ∧
-      a = ⟨"run_command", norm (String.ofList (strip p.toList))⟩) ∧
+      offerFor url ⟨"run_command", some (String.ofList (AutoSE.Allowance.stripEnds p.toList)), none, none⟩ = .ok [a] ∧
+      a = ⟨"run_command", norm (String.ofList (AutoSE.Allowance.stripEnds p.toList))⟩) ∧
     (∀ url t p a, t ∈ wholeTools → allowanceForRule url t p = .ok a →
-      a = ⟨t, ""⟩ ∧ offerFor url ⟨t, none, none⟩ = .ok [a]) ∧
+      a = ⟨t, ""⟩ ∧ offerFor url ⟨t, none, none, none⟩ = .ok [a]) ∧
     (allowanceForRule noUrl "run_command" "  pytest   -q ").toOption =
       some ⟨"run_command", "pytest -q"⟩ ∧
-    (allowanceForRule noUrl "run_command" "rm *").toOption = none := by
+    (allowanceForRule noUrl "run_command" "rm *").toOption = none ∧
+    (allowanceForRule noUrl "run_command" "rm -rf build\r").toOption =
+      some ⟨"run_command", "rm -rf build\r"⟩ := by
   refine ⟨fun url p a h => ⟨rule_is_an_offer url p a h, ?_⟩, ?_, by decide +kernel,
-    by decide +kernel⟩
+    by decide +kernel, by decide +kernel⟩
   · have := (offer_run_ok url _ _ (rule_is_an_offer url p a h)).1
     simp at this; exact this
   · intro url t p a ht h
@@ -129,7 +132,7 @@ theorem saved_rule_means_exactly :
   refine ⟨?_, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel⟩
   intro url p a hr r held _ ht hs
   obtain ⟨_, hp⟩ := recheck_is_rule url _ p a hr
-  obtain ⟨_, c, hc, _, hpat⟩ := allowance_admits_only_approved url r held a ht hs
+  obtain ⟨_, c, hc, _, _, hpat⟩ := allowance_admits_only_approved url r held a ht hs
   exact ⟨c, hc, by rw [← hp, hpat]; rfl⟩
 
 /-- A URL oracle for the witnesses: one page, on docs.python.org. -/

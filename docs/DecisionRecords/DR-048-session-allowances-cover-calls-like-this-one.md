@@ -51,13 +51,14 @@ destructive commands, writing options and subcommand actions found more (an abbr
 that runs a program, `git fetch --upload-pack=…`; a glob that becomes `..`, `cat .[[:punct:]]/x`).
 That approach is given up.
 
-An allowance only admits the approved command: a later command is covered only when its text, normalised, is the text that was approved (the ends stripped and, on a single line, each run of spaces and tabs outside quotes and comments made one space).
+An allowance only admits the approved command: a later command is covered only when its text, normalised, is the text that was approved (the ends stripped and, on a single line, each run of spaces and tabs outside quotes and comments made one space). A call with a `cwd` other than the workspace root (absent, empty or `.`) gets no standing yes, since an allowance holds only the command's text.
 Nothing else may differ: not an argument, a redirect, output shaping, a trailing `&` or leading
 `nohup`, or one part of a chain. A chain is one command. A command over several lines is
-compared as written, since a here-document's body is data.
+compared as written.
 
-A command with a shell expansion whose result is not in its text is only once, and no allowance covers it: outside quotes `$`, a backtick, `*`, `?`, `[`, `{`, `~`, `\`, `!`, `<(`, `>(`, `@(` or `+(`; inside double quotes `$`, a backtick or `\`.
-Single-quoted text and comments are literal. This is the shell's own fixed list of expansions,
+A command with a shell expansion whose result is not in its text is only once, and no allowance covers it: outside quotes `$`, a backtick, `*`, `?`, `[`, `{`, `~`, `\`, `!`, `<(`, `>(`, `@(`, `+(`, `<<` (a here-document) or `((` (arithmetic); inside double quotes `$`, a backtick or `\`.
+Single-quoted text and comments are literal, but a here-document's body expands and `#` in
+arithmetic is no comment, so both are only once whatever follows. This is the shell's own fixed list of expansions,
 not a list of programs or options: such a command can mean something else on the next run, and
 the workspace checks of `run_command` read only the words as written, so a person reads every
 run of it. The once-only note says so ("it expands * (a file-name pattern), whose result is not
@@ -71,11 +72,13 @@ gated tools (as a whole) are unchanged.
 The derivation above (leading words, subcommands, scripts, runners) and the "only once" list
 no longer apply, nor do the parts of DR-050 (output shaping set aside, rules as leading words),
 DR-052 (chains judged part by part) and DR-062 (the trailing `&` set aside) about how
-allowances match. Two cases are outside what an allowance can decide, and are left to the
-sandbox of nitheesh-me/autose-ghsa-29vr-ww96-qrqg#2, which hides the home directory's secrets
-and blocks writes outside the workspace: a read outside the workspace by a command written out
-in full (a person read it when it was approved), and a covered command whose files the agent
-later edits (`python gen.py` run again after `gen.py` changed runs the new script).
+allowances match. Two cases are outside what an allowance can decide: a read outside the
+workspace by a command written out in full (a person read it when it was approved), and a
+covered command whose files the agent later edits (`python gen.py` run again after `gen.py`
+changed runs the new script). The sandbox of nitheesh-me/autose-ghsa-29vr-ww96-qrqg#2 contains
+part of them, and only where bubblewrap is available (Linux with user namespaces; not macOS,
+not Windows): it hides the home directory's secrets and blocks writes outside the workspace. It
+does nothing about a re-run script that deletes or rewrites files inside the workspace.
 
 ## Consequences
 

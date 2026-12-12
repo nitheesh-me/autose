@@ -28,6 +28,8 @@ structure Req where
   tool : String
   command : Option String := none
   url : Option String := none
+  /-- `cwd` when it is a string or absent (`none`). -/
+  cwd : Option String := none
   deriving DecidableEq, Repr, Inhabited
 
 /-- The URL oracles: `urlparse(u).hostname` (already lower case, `none` for no host) and the
@@ -36,10 +38,17 @@ structure Url where
   hostOf : String → Option String
   hostOk : String → Bool
 
-/-- Why a call can only be once: no command, no host, or what `_once_reason` found. -/
+/-- Why a call can only be once: no command, no host, another directory, or what
+`_once_reason` found. -/
 inductive Once where
-  | noCommand | noHost | command (w : Why)
+  | noCommand | noHost | otherCwd | command (w : Why)
   deriving DecidableEq, Repr
+
+/-- `_default_cwd`: no `cwd`, or `""` or `"."`. -/
+@[py_mirror "logic.common.allowances._default_cwd"]
+def defaultCwd : Option String → Bool
+  | none => true
+  | some s => s == "" || s == "."
 
 /-- `normalise` on strings. -/
 def norm (c : String) : String := String.ofList (normalise c.toList)
@@ -52,6 +61,7 @@ def offerFor (url : Url) (r : Req) : Except Once (List Allow) :=
     | none => .error .noCommand
     | some c =>
       if strip c.toList = [] then .error .noCommand
+      else if !defaultCwd r.cwd then .error .otherCwd
       else match onceReason c.toList with
         | some w => .error (.command w)
         | none => .ok [⟨"run_command", norm c⟩]
@@ -90,8 +100,10 @@ inductive RuleError where
 def allowanceForRule (url : Url) (tool pattern : String) : Except RuleError Allow :=
   let p := String.ofList (strip pattern.toList)
   if tool == "run_command" then
-    if p.toList = [] then .error .empty
-    else match offerFor url ⟨tool, some p, none⟩ with
+    -- `pattern.strip(_ENDS)`: stripped as `normalise` strips.
+    let q := String.ofList (AutoSE.Allowance.stripEnds pattern.toList)
+    if q.toList = [] then .error .empty
+    else match offerFor url ⟨tool, some q, none, none⟩ with
       | .ok (a :: _) => .ok a
       | .ok [] => .error (.once .noCommand)  -- unreachable: an offer is never empty
       | .error o => .error (.once o)

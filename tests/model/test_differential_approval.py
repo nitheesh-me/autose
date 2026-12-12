@@ -23,6 +23,7 @@ from rich.console import Console  # noqa: E402
 
 from logic.common.allowances import (  # noqa: E402
     _BEFORE_PAREN,
+    _DOUBLED,
     _EXPANDS,
     Allowance,
     _contexts,
@@ -60,7 +61,8 @@ TOKENS = [
     "tail", "x", "2>&1", ">", "<", "&", "'", '"', "\\", "$", "$(", "${", "$HOME", "$'", "`",
     "(", ")", "*", "?", "[", "]", "{", "}", "{a,b}", "~", "!", "<(", ">(", "@(", "+(", "@", "+",
     "#", "a#b", "# c", "\n", "\r", "\t", " ", "  ", "nohup", "npm", "run", "dev", "'a  b'",
-    '"q  r"', '"$x"', "'$x'", "=", "a=b", "^", "%", ",", "é",
+    '"q  r"', '"$x"', "'$x'", "=", "a=b", "^", "%", ",", "é", "<<", "<<EOF", "<<'EOF'", "EOF",
+    "((", "))", "(( 0 #", "it's",
 ]
 COMMANDS = st.lists(
     st.tuples(st.sampled_from(TOKENS), st.sampled_from(["", " ", " ", "  ", "\t"])), min_size=1,
@@ -87,7 +89,8 @@ def test_once_reason(model, command):
     elif lean["kind"] == "unclosed":
         expected = "a quote in it is not closed"
     else:
-        what = (_EXPANDS if lean["kind"] == "expands" else _BEFORE_PAREN)[lean["char"]]
+        table = {"expands": _EXPANDS, "paren": _BEFORE_PAREN, "doubled": _DOUBLED}[lean["kind"]]
+        what = table[lean["char"]]
         expected = (f"it expands {what}, whose result is not in the command's text "
                     "and can change from one run to the next")
     assert _once_reason(command) == expected
@@ -107,14 +110,23 @@ def test_background_form(model, command):
     assert model("approval_background_form", command=command) == background_form(command)
 
 
+#: `cwd` as a model sends it: absent, the default, or another directory.
+CWDS = st.sampled_from([None, "", ".", "build", "./", " .", ".."])
+
+
+def _run(command: str, cwd: str | None) -> dict:
+    return {"command": command} if cwd is None else {"command": command, "cwd": cwd}
+
+
 @mirrors("logic.common.allowances.offer_for")
 @mirrors("logic.common.allowances.AllowanceOffer.every")
+@mirrors("logic.common.allowances._default_cwd")
 @SETTINGS
-@given(command=COMMANDS)
-def test_offer_for(model, command):
-    offer = offer_for(ApprovalRequest("run_command", {"command": command}))
+@given(command=COMMANDS, cwd=CWDS)
+def test_offer_for(model, command, cwd):
+    offer = offer_for(ApprovalRequest("run_command", _run(command, cwd)))
     expected = [item.pattern for item in offer.every] or None
-    assert model("approval_offer_for", command=command) == expected
+    assert model("approval_offer_for", **_run(command, cwd)) == expected
 
 
 @mirrors("logic.common.allowances.allowance_for_rule")
@@ -147,21 +159,19 @@ def test_recheck_rule(model, tool, pattern):
 @mirrors("logic.common.allowances.standing_for")
 @mirrors("logic.common.allowances.Allowance.covers")
 @SETTINGS
-@given(command=COMMANDS, allowed=st.lists(st.one_of(COMMANDS, st.sampled_from(
+@given(command=COMMANDS, cwd=CWDS, allowed=st.lists(st.one_of(COMMANDS, st.sampled_from(
     ["pytest", "git status", "cd", "pytest -q", "x", "rm -rf ."])), max_size=4))
-def test_standing_for(model, command, allowed):
-    # Half the time, also hold the command's own allowance, so both answers are drawn.
+def test_standing_for(model, command, cwd, allowed):
+    # Half the time, also hold the command's own text, so both answers are drawn.
     offered = offer_for(ApprovalRequest("run_command", {"command": command})).allowance
     if offered is not None and len(allowed) % 2:
         allowed = [*allowed, offered.pattern]
-    found = standing_for(
-        ApprovalRequest("run_command", {"command": command}),
-        [Allowance("run_command", item) for item in allowed],
-    )
+    request = ApprovalRequest("run_command", _run(command, cwd))
+    found = standing_for(request, [Allowance("run_command", item) for item in allowed])
     expected = found.pattern if found is not None else None
-    assert model("approval_standing_for", command=command, allowed=allowed) == expected
+    assert model("approval_standing_for", **_run(command, cwd), allowed=allowed) == expected
     if found is not None:
-        assert found.covers(ApprovalRequest("run_command", {"command": command}))
+        assert found.covers(request)
 
 
 ARG_VALUES = st.one_of(st.none(), st.integers(), st.sampled_from(["", " ", "  ls -la ", "https://x.org/a", "q"]))
