@@ -7,8 +7,8 @@ status = "accepted"
 id = "DR-065.c1"
 quote = "**The installers count, AutoSE does not.**"
 kind = "process"
-scope = "out-of-scope"
-reason = "Install counting in shell installers on the website; not AutoSE code."
+scope = "model"
+reason = ""
 python = []
 
 [[claim]]

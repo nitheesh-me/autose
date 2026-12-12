@@ -1,10 +1,10 @@
 {
   "summary": {
-    "claims": 774,
-    "in_scope": 653,
+    "claims": 775,
+    "in_scope": 655,
     "by_status": {
-      "out-of-scope": 121,
-      "proved": 647,
+      "out-of-scope": 120,
+      "proved": 649,
       "refuted": 2,
       "unmodelled": 4
     },
@@ -88,11 +88,11 @@
     "functions_mirrored": 291,
     "mirrors_diff_tested": 391,
     "mirrors_total": 594,
-    "lean_theorems": 648,
+    "lean_theorems": 652,
     "sorry_free": true,
     "headlines": {
-      "missing": 76,
-      "proved": 3
+      "missing": 74,
+      "proved": 5
     }
   },
   "headlines": {
@@ -301,8 +301,8 @@
       "status": "proved"
     },
     "DR-054": {
-      "decl": "",
-      "status": "missing"
+      "decl": "AutoSE.DR.DR_054.holds",
+      "status": "proved"
     },
     "DR-055": {
       "decl": "",
@@ -345,8 +345,8 @@
       "status": "missing"
     },
     "DR-065": {
-      "decl": "",
-      "status": "missing"
+      "decl": "AutoSE.DR.DR_065.holds",
+      "status": "proved"
     },
     "DR-066": {
       "decl": "",
@@ -601,7 +601,7 @@
     },
     "DR-054": {
       "out-of-scope": 2,
-      "proved": 3
+      "proved": 4
     },
     "DR-055": {
       "proved": 8
@@ -637,7 +637,8 @@
       "proved": 9
     },
     "DR-065": {
-      "out-of-scope": 4
+      "proved": 1,
+      "out-of-scope": 3
     },
     "DR-066": {
       "proved": 6
@@ -8344,6 +8345,22 @@
       "reason": ""
     },
     {
+      "id": "DR-054.c6",
+      "dr": "DR-054",
+      "kind": "architecture",
+      "status": "proved",
+      "quote": "Classification can answer `forge`, so architecture-level requests get a design pass in both editions.",
+      "python": [
+        "logic.tiers.ratchet",
+        "logic.session.Session.request_tier"
+      ],
+      "proved_by": [
+        "AutoSE.DR.DR_054.classified_to_forge_claim"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
       "id": "DR-055.c1",
       "dr": "DR-055",
       "kind": "liveness",
@@ -10116,12 +10133,14 @@
       "id": "DR-065.c1",
       "dr": "DR-065",
       "kind": "process",
-      "status": "out-of-scope",
+      "status": "proved",
       "quote": "**The installers count, AutoSE does not.**",
       "python": [],
-      "proved_by": [],
+      "proved_by": [
+        "AutoSE.DR.DR_065.autose_does_not_count"
+      ],
       "refuted_by": [],
-      "reason": "Install counting in shell installers on the website; not AutoSE code."
+      "reason": ""
     },
     {
       "id": "DR-065.c2",

@@ -42,3 +42,11 @@ kind = "architecture"
 scope = "model"
 reason = ""
 python = ["logic.workflows.staged._bounds_from_tuning", "logic.prompt_overrides.resolve_prompt"]
+
+[[claim]]
+id = "DR-054.c6"
+quote = "Classification can answer `forge`, so architecture-level requests get a design pass in both editions."
+kind = "architecture"
+scope = "model"
+reason = ""
+python = ["logic.tiers.ratchet", "logic.session.Session.request_tier"]

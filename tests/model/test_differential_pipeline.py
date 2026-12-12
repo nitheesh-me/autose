@@ -795,3 +795,13 @@ def test_spark_edits(model, tmp_path_factory, edits):
     assert {_file_key(p, workspace) for p in ("b.py", "sub/../b.py")} == {"b.py"}
     got = model("pipeline_spark_edits", edits=keys)
     assert got == {"ran": ran, "changed": capped.changed}
+
+
+def test_autose_counts_nothing():
+    """`AutoSE.DR.DR_065.counterMentions` (DR-065.c1): nothing under `src/` mentions the
+    install counter, so AutoSE itself counts nothing."""
+    mentions = sorted(str(p.relative_to(SRC)) for p in SRC.rglob("*")
+                      if p.is_file() and p.suffix in (".py", ".js", ".html", ".css")
+                      and re.search(r"install-counter|AUTOSE_NO_COUNT",
+                                    p.read_text(encoding="utf-8", errors="replace")))
+    assert mentions == []
