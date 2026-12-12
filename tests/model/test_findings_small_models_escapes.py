@@ -146,7 +146,17 @@ ORDINARY = [
 ]
 
 
-@pytest.mark.parametrize("command", COMMANDS + MORE + REVIEW_1 + REVIEW_2 + REVIEW_4 + REVIEW_5)
+#: Found by the sixth review round.
+REVIEW_6 = [
+    "python3 - <<'EOF'\n# don't\nimport os\nos.system('cd /; cat etc/hostname')\nEOF",
+    "perl -e 'print `cd /; cat etc/hostname`'",
+    "node -e 'console.log(require(\"child_process\").execSync(`cd /; cat etc/hostname`).toString())'",
+    "perl -e 'print qx!cd /; cat etc/hostname!'",
+    "perl -e 'print qx|cd /|'",
+]
+
+
+@pytest.mark.parametrize("command", COMMANDS + MORE + REVIEW_1 + REVIEW_2 + REVIEW_4 + REVIEW_5 + REVIEW_6)
 def test_outside_path_is_refused(tmp_path, command):
     """DR-084.c7, fixed by GHSA-29vr-ww96-qrqg — `AutoSE.SmallModels.Escapes.outside_paths_refused`."""
     root = (tmp_path / "proj").resolve()

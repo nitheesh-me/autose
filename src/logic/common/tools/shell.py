@@ -585,13 +585,28 @@ _SHELL_HANDOFF = re.compile(
     r"system\s*\(|popen|subprocess|shell\s*=\s*True|child_process|\bexec\w*\s*\(|spawn|`"
     r"|\bqx\s*\W|%x\s*\W|Open3"
 )
-#: A string literal in program text: triple-quoted, single- or double-quoted
-#: (across lines too), or Perl's and Ruby's `qx{...}` / `%x{...}`.
+#: A string literal in program text: triple-quoted (across lines), single- or
+#: double-quoted (on one line, so an apostrophe in a comment pairs with
+#: nothing), or in backticks (Perl, Ruby, a JavaScript template).
 _STRING_LITERAL = re.compile(
-    r"'''(.*?)'''|\"\"\"(.*?)\"\"\"|'((?:[^'\\]|\\.)*)'|\"((?:[^\"\\]|\\.)*)\""
-    r"|(?:qx|%x)\s*[{(\[]([^})\]]*)[})\]]",
+    r"'''(.*?)'''|\"\"\"(.*?)\"\"\"|'((?:[^'\\\n]|\\.)*)'|\"((?:[^\"\\\n]|\\.)*)\""
+    r"|`((?:[^`\\]|\\.)*)`",
     re.DOTALL,
 )
+#: Perl's and Ruby's `qx` / `%x` quoting, with any delimiter.
+_QX = re.compile(r"(?:\bqx|%x)\s*([^\w\s])")
+_CLOSING = {"{": "}", "(": ")", "[": "]", "<": ">"}
+
+
+def _handed_literals(text: str):
+    """The strings in program text a shell may be handed."""
+    for match in _STRING_LITERAL.finditer(text):
+        yield next(group for group in match.groups() if group is not None)
+    for match in _QX.finditer(text):
+        opening = match.group(1)
+        closing = _CLOSING.get(opening, opening)
+        end = text.find(closing, match.end())
+        yield text[match.end() : len(text) if end < 0 else end]
 
 
 def _refuse_handed_strings(
@@ -607,8 +622,7 @@ def _refuse_handed_strings(
     """
     if not _SHELL_HANDOFF.search(_unmask(text)):
         return None
-    for match in _STRING_LITERAL.finditer(_unmask(text)):
-        literal = next(group for group in match.groups() if group is not None)
+    for literal in _handed_literals(_unmask(text)):
         refusal = _refuse_command(literal, root, base, depth + 1)
         if refusal:
             return refusal
