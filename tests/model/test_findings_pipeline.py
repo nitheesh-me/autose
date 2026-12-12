@@ -8,6 +8,7 @@ in each docstring (`spec/AutoSEModel/Pipeline/`), and `spec/findings/Pipeline.md
 from __future__ import annotations
 
 import ast
+import sys
 from pathlib import Path
 
 import pytest
@@ -32,7 +33,7 @@ SRC = Path(__file__).resolve().parents[2] / "src"
 
 
 #: Where each finding is reported (an issue, or a private security advisory).
-REPORTS = {1: 'nitheesh-me/autose#35', 2: 'nitheesh-me/autose#36', 3: 'nitheesh-me/autose#60', 4: 'nitheesh-me/autose#37', 5: 'nitheesh-me/autose#38', 6: 'nitheesh-me/autose#39', 7: 'nitheesh-me/autose#40', 8: 'nitheesh-me/autose#75', 9: 'nitheesh-me/autose#76', 10: 'nitheesh-me/autose#77', 11: 'nitheesh-me/autose#130', 12: 'nitheesh-me/autose#159', 13: 'nitheesh-me/autose#160', 14: 'nitheesh-me/autose#200', 15: 'nitheesh-me/autose#207'}
+REPORTS = {1: 'nitheesh-me/autose#35', 2: 'nitheesh-me/autose#36', 3: 'nitheesh-me/autose#60', 4: 'nitheesh-me/autose#37', 5: 'nitheesh-me/autose#38', 6: 'nitheesh-me/autose#39', 7: 'nitheesh-me/autose#40', 8: 'nitheesh-me/autose#75', 9: 'nitheesh-me/autose#76', 10: 'nitheesh-me/autose#77', 11: 'nitheesh-me/autose#130', 12: 'nitheesh-me/autose#159', 13: 'nitheesh-me/autose#160', 14: 'nitheesh-me/autose#200', 15: 'nitheesh-me/autose#207', 16: 'nitheesh-me/autose#NNN'}
 
 
 def finding(n: int):
@@ -397,3 +398,14 @@ def test_a_stop_after_a_file_was_written_back_says_how_to_review_what_it_names(t
     assert outcome.stop_reason == "cancelled" and journal.changes == ()
     named = "already changed: a.py" in outcome.answer
     assert not named or "Review them" in outcome.answer
+
+
+@seen_in_a_run(16)
+@pytest.mark.skipif(sys.version_info >= (3, 13),
+                    reason="from 3.13, resolve(strict=False) follows a symlink loop without raising")
+def test_a_plan_naming_a_symlink_loop_does_not_crash_execute(tmp_path):
+    """DR-069.c1: the files a plan names are those that are files inside the workspace. On 3.11
+    and 3.12, a name that is a symlink to itself makes `Path.resolve` raise `RuntimeError`, which
+    `named_files` does not catch: the Execute stage's prompt cannot be built."""
+    (tmp_path / "loop.py").symlink_to("loop.py")
+    assert named_files("Change loop.py", Workspace.at(tmp_path)) == []
