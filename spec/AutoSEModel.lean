@@ -81,3 +81,4 @@ import AutoSEModel.Web.Labels
 import AutoSEModel.Web.Fetch
 import AutoSEModel.Web.FetchClaims
 import AutoSEModel.Decisions
+import AutoSEModel.SmallModels.GluedOptions
