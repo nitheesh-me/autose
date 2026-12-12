@@ -780,9 +780,16 @@ class SessionBridge:
         key = typed
         only = allowed_key(url, self._config.keyless_addresses())
         if not key and only is not None:
-            # An address a workspace file chose gets only that file's key.
-            key = only
-        elif not key and current.provider == "openai-compatible" and _same_address(
+            # Saved as the user's own, an address a workspace file chose would
+            # get their key from the next start on (GHSA-c5j5-hcg8-fwqh). A key
+            # typed for it here is the person's own choice of address.
+            raise BridgeError(
+                f"{url} comes from this workspace's config file, so it is not saved as "
+                "your server: your key would go there. Type the server's key to connect "
+                "to it anyway, or write the address in your own config file.",
+                status=409,
+            )
+        if not key and current.provider == "openai-compatible" and _same_address(
             current.base_url, url
         ):
             try:

@@ -525,7 +525,8 @@ def keyFor (keyless : List (String × String)) (url : String) (given : Option St
 def adoptKey (keyless : List (String × String)) (url old new : String) : String :=
   if (allowedKey keyless url).isSome then old else new
 
-/-- `set_default`: an address a workspace file chose is not saved as the user's own. -/
+/-- `set_default`, and `connect` with no key typed: an address a workspace file chose is not
+saved as the user's own. -/
 @[py_mirror "gui.bridge.SessionBridge.set_default"]
 def defaultSavable (keyless : List (String × String)) (url : String) : Bool :=
   (allowedKey keyless url).isNone

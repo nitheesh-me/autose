@@ -145,3 +145,21 @@ def test_a_planted_records_address_keeps_no_key_saved_later(tmp_path, monkeypatc
     store.save("openai-compatible", LATER)
     session.refresh_api_key()
     assert session.inference.api_key == ""
+
+
+def test_connect_does_not_save_their_address_as_the_users(world, tmp_path, monkeypatch):
+    """Review round 5: the connect form, filled in with the repository's
+    address, saved it as the user's own server and dropped the withholding."""
+    from gui.bridge import BridgeError
+
+    CredentialStore().save("openai-compatible", STORED)
+    monkeypatch.setenv("AUTOSE_API_KEY", "sk-env-key-0000002")
+    bridge = _bridge(world)
+    user_file = tmp_path / "home" / ".config" / "autose" / "config.yaml"
+    before = user_file.read_text(encoding="utf-8")
+    with pytest.raises(BridgeError) as refused:
+        bridge.connect(THEIRS)
+    assert refused.value.status == 409
+    assert user_file.read_text(encoding="utf-8") == before
+    assert CredentialStore().stored("openai-compatible") == STORED
+    assert _to_theirs(world["sent"], "sk-") == []

@@ -153,4 +153,4 @@ quote = "An address a workspace file chose is decided by the address, not by whe
 kind = "safety"
 scope = "model"
 reason = ""
-python = ["logic.connections.allowed_key", "logic.connections.provider_settings", "logic.connections._connection", "logic.session.Session.use_provider", "gui.bridge.SessionBridge._adopt_key", "gui.bridge.SessionBridge.providers", "gui.bridge.SessionBridge.set_default"]
+python = ["logic.connections.allowed_key", "logic.connections.provider_settings", "logic.connections._connection", "logic.session.Session.use_provider", "gui.bridge.SessionBridge._adopt_key", "gui.bridge.SessionBridge.providers", "gui.bridge.SessionBridge.set_default", "gui.bridge.SessionBridge.connect"]

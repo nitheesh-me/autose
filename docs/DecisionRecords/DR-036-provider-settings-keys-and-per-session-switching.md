@@ -144,7 +144,8 @@ start-up, and gets only that file's own key, or none, from every path that attac
 provider list's probe, a switch of provider or model, the connect form, the default's key, and a
 key saved or changed later. An address followed from a session record that is not its provider's
 usual one gets no key, now or later. "Make default" refuses (409) to save an address a workspace file chose as
-the user's own: their key would go there from the next start on.
+the user's own, and so does the connect form unless the person types a key for it: their key
+would go there from the next start on.
 
 ## Consequences
 
