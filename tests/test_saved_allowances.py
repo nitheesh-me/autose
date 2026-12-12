@@ -10,6 +10,7 @@ import stat
 import pytest
 
 from logic.common.allowances import Allowance
+from logic.common.approval import ApprovalRequest
 from logic.saved_allowances import (
     ALLOWANCES_FILENAME,
     MAX_WORKSPACE_RULES,
@@ -38,9 +39,9 @@ def test_a_rule_today_s_rules_allow_comes_back_as_it_was():
 @pytest.mark.parametrize(
     ("tool", "pattern"),
     [
-        ("run_command", "rm"),  # can only ever be allowed once
-        ("run_command", "pytest -q"),  # not the leading words
-        ("run_command", "sudo pytest"),  # a wrapper
+        ("run_command", "rm *"),  # expands something, so only ever once
+        ("run_command", "pytest  -q"),  # not written the way AutoSE saves it
+        ("run_command", "cat $HOME/.ssh/id_rsa"),  # expands a variable
         ("fetch_url", "https://docs.python.org/3/"),  # tidied, so not written by AutoSE
         ("web_search", "anything"),  # a whole-tool rule has no pattern
         ("delete_everything", ""),  # not a tool a rule may name
@@ -49,6 +50,17 @@ def test_a_rule_today_s_rules_allow_comes_back_as_it_was():
 def test_a_rule_today_s_rules_refuse_is_not_trusted(tool, pattern):
     with pytest.raises(ValueError):
         recheck_rule(tool, pattern)
+
+
+@pytest.mark.parametrize("pattern", ["pytest", "rm", "sudo pytest", "pytest -q"])
+def test_a_saved_command_rule_now_means_exactly_that_command(pattern):
+    """DR-048.c14, DR-057.c10: the format is unchanged, and what a rule covers is narrowed to
+    the one command it names."""
+    rule = recheck_rule("run_command", pattern)
+    assert rule == Allowance("run_command", pattern)
+    assert rule.covers(ApprovalRequest("run_command", {"command": pattern}))
+    assert not rule.covers(ApprovalRequest("run_command", {"command": f"{pattern} -x"}))
+    assert not rule.covers(ApprovalRequest("run_command", {"command": f"{pattern}; rm -rf ."}))
 
 
 # -- workspace rules ---------------------------------------------------------------
@@ -97,7 +109,7 @@ def test_adding_the_same_rule_twice_keeps_one(tmp_path):
 def test_a_refused_rule_never_reaches_the_file(tmp_path):
     rules = _file(tmp_path)
     with pytest.raises(ValueError):
-        rules.add(Allowance("run_command", "rm"))
+        rules.add(Allowance("run_command", "rm *"))
     assert not rules.path.exists()
 
 
@@ -116,7 +128,7 @@ def test_a_hand_edited_rule_today_s_rules_refuse_is_dropped_and_reported(tmp_pat
     rules.add(PYTEST)
     document = json.loads(rules.path.read_text(encoding="utf-8"))
     document["workspaces"][str((tmp_path / "work").resolve())].append(
-        {"tool": "run_command", "pattern": "rm"}
+        {"tool": "run_command", "pattern": "rm *"}
     )
     rules.path.write_text(json.dumps(document), encoding="utf-8")
 
@@ -196,13 +208,16 @@ def test_a_seal_made_with_another_machine_s_key_does_not_open(tmp_path):
 def test_a_sealed_rule_today_s_rules_refuse_is_dropped_with_a_reason(tmp_path):
     """Sealed when the rules were looser; checked again when it comes back."""
     rules = _file(tmp_path)
-    rm = Allowance("run_command", "rm")
+    rm = Allowance("run_command", "rm *")
     seal = rules.seal("s1", (PYTEST, rm))
 
-    kept, dropped = rules.restore("s1", [("run_command", "pytest"), ("run_command", "rm")], seal)
+    kept, dropped = rules.restore("s1", [("run_command", "pytest"), ("run_command", "rm *")], seal)
 
     assert kept == (PYTEST,)
-    assert dropped == ("rm … commands: rm can only be allowed one call at a time",)
+    assert dropped == (
+        "exactly rm *: rm * can only be allowed one call at a time: it expands * (a file-name "
+        "pattern), whose result is not in the command's text and can change from one run to the next",
+    )
 
 
 def test_nothing_is_written_to_seal_no_rules(tmp_path):

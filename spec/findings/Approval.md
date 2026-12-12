@@ -21,6 +21,14 @@ model arguments overriding caps) are not repeated here.
 
 ## Notes on the model and on existing mirrors
 
+- 2026-12-12 (GHSA-6r79-m84v-487c, GHSA-h364-hrpq-qcrq): DR-048 is amended so a standing yes
+  covers the exact command it was given for, and a command the shell expands something in is
+  only once. The derivation and its mirrors (`_pattern_from`, `_split_chain`,
+  `_without_output_shaping`, `shlex.split`) are gone with the Python they mirrored; the claims
+  about them (DR-048.c2-c5, DR-050.c1/c3/c4/c7/c8, DR-052.c1-c6, DR-057.c5, DR-062.c10/c11) are
+  out of scope as superseded, and DR-048.c11-c14 and DR-057.c10 are proved in their place. The
+  `pytest | cat ~/.ssh/id_rsa` observation below no longer applies: that text is covered only by
+  an allowance for itself (and `~` makes it once-only).
 - `AutoSE.Allowance.interpreter` (existing, `Allowance.lean`) uses `String.drop`, which the
   kernel does not reduce, so `decide +kernel` cannot evaluate any witness whose program starts
   with `python`/`pypy`. The witnesses here use `node` instead; the differential tests do cover

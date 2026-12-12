@@ -1,172 +1,147 @@
 /-
-Standing allowances for `run_command` (DR-048, DR-052): `_pattern_from`, `_chain_patterns`
-and `standing_for` in `src/logic/common/allowances.py`.
+Standing allowances for `run_command` (DR-048, amended 2026-12-12 for GHSA-6r79-m84v-487c and
+GHSA-h364-hrpq-qcrq): `_contexts`, `_once_reason` and `normalise` in
+`src/logic/common/allowances.py`.
 
-The model starts after `shlex.split`: a command part is its list of words, and a chain is a
-list of parts. Shell-syntax rejection (`_SHELL_SYNTAX`) and output shaping are not modelled;
-they act before the words exist. The tables are copied in full from the Python.
-
-`interpreter` stands for the `_INTERPRETERS` regex; it is given as the explicit list of names
-the regex accepts without a version suffix, plus `python*`/`pypy*` handled by prefix.
+A standing yes for a command covers exactly that command, compared after `normalise`. A command
+with a shell expansion whose result is not in its text gets no standing yes. Both rest on one
+reading of the text: where each character stands (outside quotes, in single or double quotes,
+or in a comment). The model works on characters, as the Python does; the tables are copied in
+full from the Python.
 -/
 import AutoSEModel.Trace
 
 namespace AutoSE.Allowance
 
-abbrev Words := List String
-abbrev Pattern := List String
+abbrev Str := List Char
 
-def wrappers : List String :=
-  ["sudo", "doas", "su", "env", "xargs", "nohup", "timeout", "watch", "nice", "ionice", "time",
-   "exec", "eval", "command", "builtin", "source", ".", "sh", "bash", "zsh", "dash", "fish",
-   "ksh", "ssh", "parallel", "script", "busybox", "chroot", "unshare", "flock", "stdbuf",
-   "setsid", "strace"]
+/-- Where a character stands: `""`, `"'"`, `'"'` or `"#"` in `_contexts`. -/
+inductive Ctx where
+  | plain | squote | dquote | comment
+  deriving DecidableEq, Repr, Inhabited
 
-def destructive : List String :=
-  ["rm", "rmdir", "dd", "shred", "mkfs", "chmod", "chown", "chgrp", "kill", "pkill", "killall",
-   "shutdown", "reboot", "truncate", "curl", "wget"]
+/-- `_WORD_BREAK`: after these, a `#` starts a comment. -/
+def wordBreak (c : Char) : Bool :=
+  c == ' ' || c == '\t' || c == '\n' || c == ';' || c == '&' || c == '|' || c == '(' ||
+  c == ')' || c == '<' || c == '>'
 
-def subcommands : List String :=
-  ["git", "npm", "pnpm", "yarn", "uv", "cargo", "go", "pip", "pip3", "poetry", "pipenv", "hatch",
-   "pdm", "conda", "mamba", "make", "just", "gh", "docker", "podman", "kubectl", "helm",
-   "terraform", "mvn", "gradle", "rustup", "brew", "apt", "apt-get", "dnf", "pacman",
-   "systemctl", "journalctl", "nix", "mix", "bundle", "rake", "composer", "swift", "zig", "tox",
-   "nox", "ruff", "mypy"]
+/-- The loop of `_contexts`: the context of each character, and the state at the end. `start`
+is `at_start`: whether a `#` here would begin a word. -/
+def ctxGo : Str → Ctx → Bool → List Ctx × Ctx
+  | [], s, _ => ([], s)
+  | c :: cs, .plain, start =>
+    if c == '\'' then let r := ctxGo cs .squote false; (.squote :: r.1, r.2)
+    else if c == '"' then let r := ctxGo cs .dquote false; (.dquote :: r.1, r.2)
+    else if c == '#' && start then let r := ctxGo cs .comment false; (.comment :: r.1, r.2)
+    else let r := ctxGo cs .plain (wordBreak c); (.plain :: r.1, r.2)
+  | c :: cs, .squote, _ =>
+    let r := ctxGo cs (if c == '\'' then .plain else .squote) false; (.squote :: r.1, r.2)
+  | c :: cs, .dquote, _ =>
+    let r := ctxGo cs (if c == '"' then .plain else .dquote) false; (.dquote :: r.1, r.2)
+  | c :: cs, .comment, _ =>
+    let r := if c == '\n' then ctxGo cs .plain true else ctxGo cs .comment false
+    (.comment :: r.1, r.2)
 
-def runners : List (String × String) :=
-  [("uv", "run"), ("uv", "tool"), ("npm", "run"), ("npm", "exec"), ("pnpm", "run"),
-   ("pnpm", "exec"), ("pnpm", "dlx"), ("yarn", "run"), ("yarn", "exec"), ("yarn", "dlx"),
-   ("poetry", "run"), ("pipenv", "run"), ("hatch", "run"), ("pdm", "run"), ("conda", "run"),
-   ("mamba", "run"), ("nix", "run"), ("nix", "shell"), ("bundle", "exec")]
+/-- `_contexts(command)`: each character's context, and whether a quote is still open. -/
+@[py_mirror "logic.common.allowances._contexts"]
+def contexts (s : Str) : List Ctx × Bool :=
+  let r := ctxGo s .plain true
+  (r.1, r.2 == .squote || r.2 == .dquote)
 
-def projectRunners : List (String × String) :=
-  [("go", "run"), ("cargo", "run"), ("cargo", "test"), ("go", "test")]
+theorem ctxGo_length (s : Str) (k : Ctx) (b : Bool) : (ctxGo s k b).1.length = s.length := by
+  induction s generalizing k b with
+  | nil => rfl
+  | cons c cs ih =>
+    cases k <;> simp only [ctxGo] <;> (try split) <;> (try split) <;> (try split) <;>
+      simp [ih]
 
-def arbitrary : List (String × String) :=
-  [("docker", "run"), ("docker", "exec"), ("podman", "run"), ("podman", "exec"),
-   ("kubectl", "exec"), ("kubectl", "run"), ("gh", "api"), ("git", "config")]
+/-- `_EXPANDS`: what the shell expands outside quotes. -/
+def expands : List Char := ['$', '`', '*', '?', '[', '{', '~', '\\', '!']
 
-def destructiveSub : List (String × String) :=
-  [("git", "push"), ("git", "reset"), ("git", "clean"), ("git", "rebase"), ("git", "checkout"),
-   ("git", "restore"), ("git", "rm"), ("git", "branch"), ("git", "tag"), ("git", "stash"),
-   ("git", "filter-branch"), ("npm", "publish"), ("pnpm", "publish"), ("yarn", "publish"),
-   ("cargo", "publish"), ("uv", "publish"), ("poetry", "publish"), ("gh", "release"),
-   ("gh", "pr"), ("docker", "push"), ("docker", "rm"), ("docker", "rmi"), ("kubectl", "delete"),
-   ("terraform", "apply"), ("terraform", "destroy"), ("pip", "uninstall"),
-   ("pip3", "uninstall"), ("systemctl", "stop"), ("systemctl", "disable")]
+/-- `_EXPANDS_QUOTED`: what it still expands inside double quotes. -/
+def expandsQuoted : List Char := ['$', '`', '\\']
 
-def infoFlags : List String := ["--version", "-V", "-VV", "--help", "-h"]
+/-- `_BEFORE_PAREN`: these, followed by `(`, expand outside quotes. -/
+def beforeParen : List Char := ['<', '>', '@', '+']
 
-/-- `rest` after `pre` when `pre` is a prefix of `cs`, over characters so the kernel reduces it. -/
-def afterPrefix : List Char → List Char → Option (List Char)
-  | [], rest => some rest
-  | _ :: _, [] => none
-  | p :: ps, c :: cs => if p == c then afterPrefix ps cs else none
+/-- `_DOUBLED`: these, doubled outside quotes, start a here-document (`<<`) or arithmetic
+(`((`), whose text the shell expands or evaluates. -/
+def doubled : List Char := ['<', '(']
 
-/-- `python[0-9.]*` / `pypy[0-9.]*`: the prefix, then only digits and dots. -/
-def versionedName (pre : String) (name : String) : Bool :=
-  match afterPrefix pre.toList name.toList with
-  | some rest => rest.all (fun c => c.isDigit || c == '.')
-  | none => false
+/-- Why a command can only be once: it expands `c` (from `_EXPANDS`), it expands `c(…)` (from
+`_BEFORE_PAREN`), it holds `cc` (from `_DOUBLED`), or a quote in it is not closed. The Python's
+sentence is built from these. -/
+inductive Why where
+  | expands (c : Char) | paren (c : Char) | doubled (c : Char) | unclosed
+  deriving DecidableEq, Repr
 
-def interpreter (name : String) : Bool :=
-  name ∈ ["node", "nodejs", "deno", "bun", "ruby", "perl", "php", "lua", "Rscript", "npx",
-          "bunx", "uvx", "pipx", "java", "dotnet"] ||
-  versionedName "python" name || versionedName "pypy" name
+/-- The loop of `_once_reason`: the first character that expands, by its context. -/
+def onceGo : Str → List Ctx → Option Why
+  | c :: cs, k :: ks =>
+    if k == .plain && c ∈ expands then some (.expands c)
+    else if k == .plain && c ∈ beforeParen && cs.head? == some '(' then some (.paren c)
+    else if k == .plain && c ∈ doubled && cs.head? == some c then some (.doubled c)
+    else if k == .dquote && c ∈ expandsQuoted then some (.expands c)
+    else onceGo cs ks
+  | _, _ => none
 
-/-- The kernel can now evaluate `python` witnesses. -/
-example : interpreter "python3.12" = true ∧ interpreter "pythonx" = false ∧
-    interpreter "pypy" = true := by decide +kernel
+/-- `_once_reason(command)`: why it can only be allowed one call at a time, or `none`. -/
+@[py_mirror "logic.common.allowances._once_reason"]
+def onceReason (s : Str) : Option Why :=
+  match onceGo s (contexts s).1 with
+  | some w => some w
+  | none => if (contexts s).2 then some .unclosed else none
 
-/-- `program.rsplit("/", 1)[-1]`. -/
-def basename (p : String) : String :=
-  String.ofList ((p.toList.reverse.takeWhile (· != '/')).reverse)
+/-- `_ENDS`: what `normalise` strips. -/
+def isEnd (c : Char) : Bool := c == ' ' || c == '\t' || c == '\n'
 
-/-- `_pattern_from(words)`: the leading words that name what runs, or `none` (once only).
-Recursive like the Python (`python -m <tool> …` and runner subcommands re-enter it on the rest);
-`fuel` is the word count, which bounds the recursion. -/
-def patternFromAux : Nat → Words → Option Pattern
-  | 0, _ => none
-  | _, [] => none
-  | fuel + 1, program :: rest =>
-    let name := basename program
-    if name ∈ wrappers then none
-    else if name ∈ destructive then none
-    else if interpreter name then
-      match rest with
-      | [] => none
-      | "-m" :: m :: tail =>
-        if m.startsWith "-" then
-          -- `rest[0] == "-m"` but `rest[1]` is a flag: falls to the flag rule below.
-          none
-        else if m ∈ subcommands then
-          (patternFromAux fuel (m :: tail)).map (fun inner => program :: "-m" :: inner)
-        else some [program, "-m", m]
-      | r :: _ =>
-        if r ∈ infoFlags then some [program, r]
-        else if r.startsWith "-" then none
-        else some [program, r]
-    else if name ∈ subcommands then
-      match rest with
-      | [] => some [program]
-      | sub :: more =>
-        if sub.startsWith "-" then none
-        else if (name, sub) ∈ arbitrary then none
-        else if (name, sub) ∈ destructiveSub then none
-        else if (name, sub) ∈ projectRunners then some [program, sub]
-        else if (name, sub) ∈ runners then
-          match more with
-          | [] => some [program, sub]
-          | m :: _ =>
-            if m.startsWith "-" then none
-            else (patternFromAux fuel more).map (fun inner => program :: sub :: inner)
-        else some [program, sub]
-    else some [program]
+/-- `_BLANKS`: what `normalise` collapses. -/
+def isBlank (c : Char) : Bool := c == ' ' || c == '\t'
 
-@[py_mirror "logic.common.allowances._pattern_from"]
-def patternFrom (ws : Words) : Option Pattern := patternFromAux ws.length ws
+/-- `command.strip(_ENDS)`. -/
+def stripEnds (s : Str) : Str := ((s.dropWhile isEnd).reverse.dropWhile isEnd).reverse
 
-/-- `cd` with at most one argument decides nothing on its own (DR-052). -/
-def neutral (ws : Words) : Bool := ws.head? == some "cd" && ws.length ≤ 2
+/-- The loop of `normalise`: `blank` is whether the last character kept was a collapsed run. -/
+def collapse : Str → List Ctx → Bool → Str
+  | c :: cs, k :: ks, blank =>
+    if k == .plain && isBlank c then
+      if blank then collapse cs ks true else ' ' :: collapse cs ks true
+    else c :: collapse cs ks false
+  | _, _, _ => []
 
-/-- `_chain_patterns` over already-split parts. -/
-@[py_mirror "logic.common.allowances._chain_patterns"]
-def chainPatterns (parts : List Words) : Option (List Pattern) :=
-  let relevant := parts.filter (fun p => !neutral p)
-  match relevant.mapM patternFrom with
-  | none => none
-  | some [] => some [["cd"]]
-  | some ps => some ps.eraseDups
+/-- `normalise(command)`: the ends stripped; on a single line, each run of spaces and tabs
+outside quotes and comments made one space; over several lines, kept as written. -/
+@[py_mirror "logic.common.allowances.normalise"]
+def normalise (s : Str) : Str :=
+  let t := stripEnds s
+  if t.contains '\n' then t else collapse t (contexts t).1 false
 
-/-- `standing_for`: covered iff every part's pattern is already allowed. -/
-@[py_mirror "logic.common.allowances.standing_for"]
-def covered (allowed : List Pattern) (parts : List Words) : Bool :=
-  match chainPatterns parts with
-  | none => false
-  | some ps => ps.all (· ∈ allowed)
+/-! ### What the reading gives -/
 
-/-! ### Proved claims -/
+/-- Single-quoted text is literal: nothing in it expands. -/
+example : onceReason "echo '$HOME *'".toList = none := by decide +kernel
 
-/-- DR-048: "every rule that refused to offer a standing yes also refuses to match one". -/
-@[dr_claim "DR-048.c3"]
-theorem no_offer_no_match (allowed : List Pattern) (parts : List Words)
-    (h : chainPatterns parts = none) : covered allowed parts = false := by
-  simp [covered, h]
+/-- In double quotes `$`, backticks and `\` still expand; outside quotes the whole list does. -/
+example : onceReason "cat \"$HOME\"".toList = some (.expands '$') ∧
+    onceReason "cat .[[:punct:]]/secret.txt".toList = some (.expands '[') ∧
+    onceReason "cat {../,}secret.txt".toList = some (.expands '{') ∧
+    onceReason "cat <(ls)".toList = some (.paren '<') ∧
+    onceReason "cd ~".toList = some (.expands '~') ∧
+    onceReason "cat <<EOF\n# $(touch m1)\nEOF".toList = some (.doubled '<') ∧
+    onceReason "cat <<EOF\nit's $(touch m2) '\nEOF".toList = some (.doubled '<') ∧
+    onceReason "(( 0 #$(touch m3) ))".toList = some (.doubled '(') := by decide +kernel
 
-/-- DR-052: a chain is covered only when every part is (each part's pattern is allowed). -/
-@[dr_claim "DR-052.c4"]
-theorem covered_needs_every_part (allowed : List Pattern) (parts : List Words) (ps : List Pattern)
-    (h : chainPatterns parts = some ps) (hc : covered allowed parts = true) :
-    ∀ p ∈ ps, p ∈ allowed := by
-  simp [covered, h] at hc; exact hc
+/-- A comment expands nothing, and a quote in it opens nothing; a `#` inside a word is not a
+comment. -/
+example : onceReason "ls # it's $HOME".toList = none ∧
+    onceReason "echo a#$b".toList = some (.expands '$') ∧
+    onceReason "ls #'\nrm -rf $PWD/x #'".toList = some (.expands '$') := by decide +kernel
 
-/-- A wrapper or destructive program on its own is never offered. -/
-theorem destructive_never_offered (p : String) (rest : Words) (h : basename p ∈ destructive) :
-    patternFrom (p :: rest) = none := by
-  have hw : basename p ∉ wrappers := by
-    intro hw; simp [destructive, wrappers] at h hw; rcases h with h|h|h|h|h|h|h|h|h|h|h|h|h|h|h|h <;> simp [h] at hw
-  simp [patternFrom, patternFromAux, hw, h]
-
-/-! ### Refuted claims -/
+/-- Blanks outside quotes collapse; inside quotes they are kept; over several lines nothing
+changes but the ends. -/
+example : normalise "  pytest \t -q  ".toList = "pytest -q".toList ∧
+    normalise "echo 'a   b'   x".toList = "echo 'a   b' x".toList ∧
+    normalise "cat <<EOF\na   b\nEOF\n".toList = "cat <<EOF\na   b\nEOF".toList := by
+  decide +kernel
 
 end AutoSE.Allowance
