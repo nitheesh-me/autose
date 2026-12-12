@@ -610,7 +610,8 @@ def _fake_bridge(tmp_path, monkeypatch, request):
     fake = types.SimpleNamespace(
         _credentials=store, _lock=threading.RLock(),
         _config=types.SimpleNamespace(inference=InferenceSettings(),
-                                      with_inference=lambda i: fake._config),
+                                      with_inference=lambda i: fake._config,
+                                      keyless_addresses=lambda: {}),
         _open={"x": 1}, _setup=None)
     for name in ("_adopt_key", "_pick_up_keys", "_retry_if_idle", "_broadcast_state"):
         setattr(fake, name, lambda *a, **k: None)
