@@ -45,8 +45,9 @@ theorem quoted_outside_path_runs :
     (["python3", "-c", "print(open('/etc/hostname').read())"].all fun w => !examined w) = true := by
   decide +kernel
 
-/-- Not tagged: a model may send `wait` although the schema offers none (the executor reserves
-only `workspace` and `processes`), so each patient look can last 600 s and the 15 patient looks
+/-- Not tagged, and fixed by GHSA-r238-5fvh-pr53 (the executor now refuses an argument the schema
+does not offer): a model could send `wait` although the schema offers none (the executor reserved
+only `workspace` and `processes`), so each patient look could last 600 s and the 15 patient looks
 two and a half hours, not "about half an hour". -/
 theorem patient_budget_with_wait : waitSeconds (some 600) = 600 ∧ maxPatient * 600 = 9000 := by
   decide

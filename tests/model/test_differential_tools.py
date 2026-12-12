@@ -620,6 +620,41 @@ def test_executor_refuses_names_outside_the_registry(tmp_path):
             assert result.executed is False
 
 
+@mirrors("logic.common.execution.ToolExecutor.execute")
+@mirrors("logic.common.execution.ToolExecutor._invoke")
+@mirrors("logic.common.execution._unexpected_arguments")
+@SETTINGS
+@given(schema=st.lists(st.sampled_from(["a", "b", "cap"]), unique=True),
+       bound=st.dictionaries(st.sampled_from(["cap", "b"]), st.integers(-1, 3), max_size=2),
+       model_args=st.dictionaries(st.sampled_from(["a", "b", "cap", "workspace", "processes"]),
+                                  st.integers(-1, 3), max_size=4))
+def test_dispatch(model, tmp_path_factory, schema, bound, model_args):
+    """`Tools.dispatch`: what a handler bound with `partial` receives, or the refusal."""
+    from functools import partial
+
+    from logic.common.tool import Tool
+
+    received: list[dict] = []
+
+    def handler(*, workspace, processes=None, **kwargs):
+        received.append(kwargs)
+        return "ok"
+
+    ws = Workspace(tmp_path_factory.mktemp("ws"))
+    tool = Tool("t", "d", {name: {"type": "integer"} for name in schema}, [],
+                partial(handler, **bound))
+    result = ToolExecutor({"t": tool}, workspace=ws).execute(
+        ToolCall(id="c", name="t", arguments=dict(model_args)))
+    lean = model("tools_dispatch", schema=schema, bound=[[k, v] for k, v in bound.items()],
+                 model=[[k, v] for k, v in model_args.items()])
+    if "refused" in lean:
+        assert received == []
+        assert result.started is False
+        assert result.content.startswith("Error: invalid arguments for tool 't'")
+    else:
+        assert received == [dict(lean["args"])]
+
+
 @mirrors("logic.workflows.stages.validate_scratch_guard")
 @pytest.mark.parametrize(("path", "allowed"), [
     (".autose-scratch/check.py", True), (".autose-scratch", False), ("src/app.py", False),

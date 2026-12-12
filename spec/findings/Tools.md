@@ -380,7 +380,34 @@ Also withheld: a model may send `wait` to `process_output` although the schema h
 (the executor reserves only `workspace` and `processes`: the already-reported "model
 arguments override caps" finding), so the 15
 patient looks can each last 600 s: two and a half hours of a stage counted as progress, not
-"about half an hour" (`AutoSE.Tools.SlipsWitness.patient_budget_with_wait`, untagged).
+"about half an hour" (`AutoSE.Tools.SlipsWitness.patient_budget_with_wait`, untagged). Fixed with
+Tools-906: `wait` is not in the schema, so a call that sends it is refused.
+
+## Tools-906: model arguments set the configured caps (DR-030, DR-007), GHSA-r238-5fvh-pr53
+
+- Claims: DR-030.c7 ("`command_timeout_seconds` [is] unchanged, and … accepts `-1` for a repo
+  that knows better") and DR-007.c1 ("one to twenty `{old_str, new_str}` replacement pairs").
+- Code: `src/logic/workflows/stages.py` binds the caps with `functools.partial(handler,
+  timeout=…)` and `partial(_edit, max_edits_per_call=…)`, `src/logic/common/agent.py` binds
+  `read_file`'s `max_chars`; `ToolExecutor.execute` passed every model argument but `workspace`
+  and `processes`, and a partial's keywords are overridden by the call's.
+- Trigger: `run_command{"command": …, "timeout": -1}` (no timeout), `edit_file{…,
+  "max_edits_per_call": -1}`, `read_file{…, "max_chars": -1}`, `process_output{…, "wait": 600}`.
+  The approval prompt showed none of them as a cap.
+- Repro: through Execute's tools behind the real executor on `verified-se` `4aa654b`, with a
+  configured timeout of 1 s, `sleep 3` with `timeout: -1` ran 3 s, and 30 edits went in with
+  `max_edits_per_call: -1`.
+- Lean: `AutoSE.Tools.model_overrides_timeout` and `model_overrides_edit_cap` (now untagged as
+  `…_before`, over `dispatchBefore`).
+- Severity: low. It needs the model to send the argument; the timeout is the one cap DR-030
+  keeps so that a stop can reach a command.
+- Security: yes (a model-controlled bypass of a configured limit).
+- **Fixed** (GHSA-r238-5fvh-pr53 fork PR): `ToolExecutor.execute` refuses, before the gate, a
+  call that names an argument its tool's schema does not offer (`_unexpected_arguments`).
+  DR-030 amended (claim c910, `AutoSE.Tools.unoffered_arguments_refused`); DR-030.c7 and DR-007.c1
+  are proved by `configured_timeout_holds` and `configured_edit_cap_holds`; the approval model
+  (`AutoSE.Approval.Gate.execute`) refuses the call the same way. Tests:
+  `tests/model/test_findings_tools_withheld.py::test_a_model_argument_cannot_set_a_configured_cap`.
 
 ## Tools-903: `search_files` runs a backtracking pattern with no bound, and holds the process, GHSA-p6jh-83vx-6xxf
 

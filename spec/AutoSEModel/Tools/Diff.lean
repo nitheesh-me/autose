@@ -208,6 +208,14 @@ def eval (fn : String) (j : Json) : Except String Json := do
     return envJson (Env.childEnv String.toUpper (← envOf j "env") (← j.getObjValAs? Bool "unbuffered"))
   | "tools_git_env" => return envJson (Env.gitEnv String.toUpper (← envOf j "env"))
   | "tools_git_request" => gitRequest j
+  | "tools_dispatch" =>
+    let pairs (k : String) : Except String Tools.Args := do
+      let a ← j.getObjValAs? (Array (String × Int)) k
+      return a.toList
+    let schema ← (j.getObjValAs? (Array String) "schema").map Array.toList
+    return match Tools.dispatch schema (← pairs "bound") (← pairs "model") with
+      | some args => Json.mkObj [("args", toJson (args.map fun kv => (kv.1, kv.2)).toArray)]
+      | none => Json.mkObj [("refused", toJson true)]
   | "tools_git_translate" =>
     let r := Git.translate String.toLower (← j.getObjValAs? Bool "ok") (← str j "output")
     return Json.mkObj [("ok", toJson r.1), ("output", toJson r.2)]

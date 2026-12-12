@@ -151,16 +151,38 @@ def filtered (args : Args) : Args := args.filter (fun kv => !reserved.contains k
 def runEvents (name : String) (args : Args) : List Ev :=
   [.toolCalled name args, .handlerRan name args, .toolCompleted name]
 
-/-- `ToolExecutor.execute` for a registry `tools`, a policy and a gate (`None` = no gate). -/
+/-- `_unexpected_arguments`: the refusal of a call naming arguments (`names`, sorted) the schema
+(`offered`, in its order) does not offer. -/
+def unexpectedText (tool : String) (offered names : List String) : Str :=
+  let listed := ", ".intercalate (names.map fun n => "'" ++ n ++ "'")
+  let off := if offered = [] then "none" else ", ".intercalate offered
+  ("Error: invalid arguments for tool '" ++ tool ++ "': it takes no argument " ++ listed ++
+    ". Its arguments are: " ++ off ++ ". Nothing was run; call it again without " ++ listed ++
+    ".").toList
+
+/-- `ToolExecutor.execute` for a registry `tools`, a policy and a gate (`None` = no gate). With
+`schema = some offered`, a call naming an argument (after the reserved ones are dropped) that
+`offered` does not hold is refused before the gate as a precheck refuses (#200, `tool_called` and
+`tool_completed` around the refusal, the handler not run; GHSA-r238-5fvh-pr53); `none` leaves the
+schema out, as for a call whose arguments all fit it. -/
 @[py_mirror "logic.common.execution.ToolExecutor.execute"
   "logic.common.execution.ToolExecutor.__init__"]
-def execute (tools : List String) (policy : Policy) (gate : Option Gate) (call : Call) :
-    Result × List Ev :=
+def execute (tools : List String) (policy : Policy) (gate : Option Gate) (call : Call)
+    (schema : Option (List String) := none) : Result × List Ev :=
   if !tools.contains call.name then (⟨false, true, some "unknown".toList⟩, [])
   else if call.parseError then (⟨false, true, some "parse".toList⟩, [])
   else
     let args := filtered call.args
-    if policy.requires call.name then
+    let unexpected : List String := match schema with
+      | some offered => (args.map (fun kv : String × Val => kv.1)).filter (fun n => !offered.contains n)
+      | none => []
+    if !unexpected.isEmpty then
+      -- Answered as a precheck's refusal is (#200): no approval, the handler not run.
+      let offered := schema.getD []
+      (⟨true, true, some (unexpectedText call.name offered
+        (unexpected.mergeSort fun a b => decide (a ≤ b)))⟩,
+        [.toolCalled call.name args, .toolCompleted call.name])
+    else if policy.requires call.name then
       let r : Request := ⟨call.name, args⟩
       let d := decisionOf gate r
       let evs := (resolveApproval gate r).2

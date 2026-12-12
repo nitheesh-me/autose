@@ -45,6 +45,12 @@ __all__ = ["ToolExecutor", "ToolResult"]
 #: ``workspace`` argument can never redirect a tool outside its sandbox. The
 #: same goes for ``processes``, the session's background commands (DR-062).
 _RESERVED_ARGUMENT_NAMES = frozenset({"workspace", "processes"})
+#: Every other argument must be one the tool's schema offers. A handler's own
+#: keywords that the schema does not list are configuration the stage binds
+#: (``timeout``, ``max_edits_per_call``, ``max_chars``, ``wait``): a call that
+#: names one is refused before it reaches the gate, as a precheck refuses
+#: (#200), so a model cannot lift the caps a person configured
+#: (GHSA-r238-5fvh-pr53).
 
 
 class ToolResult:
@@ -142,7 +148,15 @@ class ToolExecutor:
         }
         # A call its tool refuses whatever the answer is not put to the person
         # first (#200): the refusal is the result, as if the handler gave it.
-        refusal = self._precheck(tool, arguments)
+        # So is a call naming an argument the schema does not offer: a cap the
+        # stage binds is not the model's to set (GHSA-r238-5fvh-pr53), and the
+        # handler is never entered, so nothing started (#121).
+        unexpected = sorted(name for name in arguments if name not in tool.parameters)
+        refusal = (
+            NothingStarted(_unexpected_arguments(tool, unexpected))
+            if unexpected
+            else self._precheck(tool, arguments)
+        )
         if refusal is None and self._approval_policy.requires(call.name):
             request = ApprovalRequest(tool_name=call.name, arguments=arguments)
             decision = self._resolve_approval(request)
@@ -258,6 +272,16 @@ class ToolExecutor:
 #: to see what came back; the full result went to the model, and an oversized
 #: one is on disk as its artifact (DR-011).
 TOOL_PREVIEW_CHARS = 1_200
+
+
+def _unexpected_arguments(tool: Tool, names: list[str]) -> str:
+    """The refusal of a call that names arguments *tool*'s schema does not offer."""
+    offered = ", ".join(tool.parameters) or "none"
+    listed = ", ".join(f"'{name}'" for name in names)
+    return (
+        f"Error: invalid arguments for tool '{tool.name}': it takes no argument {listed}. "
+        f"Its arguments are: {offered}. Nothing was run; call it again without {listed}."
+    )
 
 
 def _binds(tool: Tool, workspace: Workspace, arguments: dict[str, Any]) -> bool:
