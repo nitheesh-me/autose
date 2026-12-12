@@ -14,9 +14,11 @@ guidance rather than enforcement.
 from __future__ import annotations
 
 import os
+import stat
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from functools import partial
+from pathlib import Path
 
 from ..common.agent import BaseAgent
 from ..common.processes import ProcessManager
@@ -197,6 +199,11 @@ def validate_scratch_guard(
                 f"{VALIDATE_SCRATCH_DIRECTORY}/check_x.py. '{path}' is outside "
                 "it. Report what is wrong instead of fixing it."
             )
+        if _shares_its_file(resolved):
+            return (
+                f"Error: '{path}' is a hard link to another file, so writing it "
+                "would change that file too. Write the check under a new name."
+            )
         root.mkdir(parents=True, exist_ok=True)
         append = bool(kwargs.get("append"))
         try:
@@ -210,6 +217,21 @@ def validate_scratch_guard(
         return result
 
     return {"write_file": guarded_write}
+
+
+def _shares_its_file(path: Path) -> bool:
+    """Whether *path* is a file with another name elsewhere (a hard link).
+
+    `resolve` sees symbolic links but not hard links, and `write_file`
+    rewrites a file in place, so a hard link made in the scratch directory
+    during Execute would let Validate change the file it shares, such as a
+    source file under review (GHSA-5944-p5v6-v4x2).
+    """
+    try:
+        info = os.lstat(path)
+    except OSError:
+        return False
+    return stat.S_ISREG(info.st_mode) and info.st_nlink > 1
 
 
 #: Why a read-only stage runs no command where the shell is not POSIX sh.

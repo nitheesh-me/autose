@@ -169,3 +169,53 @@ def test_scratch_is_link_is_false_for_a_directory_and_for_nothing(tmp_path):
     assert scratch_is_link(workspace) is False
     (tmp_path / VALIDATE_SCRATCH_DIRECTORY).mkdir()
     assert scratch_is_link(workspace) is False
+
+
+@needs_symlinks
+def test_restored_checks_never_write_through_links_inside_scratch(tmp_path):
+    """Review round 1: a command during Execute can plant links named after the
+    previous pass's checks inside a real scratch directory; the restore used to
+    write through them, outside the workspace too."""
+    root, victim = _workspace_with_victim(tmp_path)
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (outside / "marker.txt").write_text("keep\n", encoding="utf-8")
+    scratch = root / VALIDATE_SCRATCH_DIRECTORY
+    scratch.mkdir()
+    (scratch / "earlier_check.py").symlink_to(outside / "marker.txt")
+    (scratch / "earlier_new.py").symlink_to(outside / "created.txt")
+    os.link(victim / "app.py", scratch / "earlier_hard.py")
+
+    assert _restore_checks(
+        Workspace.at(root), {"check.py": "A\n", "new.py": "B\n", "hard.py": "C\n"}
+    )
+
+    assert (outside / "marker.txt").read_text(encoding="utf-8") == "keep\n"
+    assert not (outside / "created.txt").exists()
+    assert (victim / "app.py").read_text(encoding="utf-8") == "x = 1\n"
+    for name, text in (("check.py", "A\n"), ("new.py", "B\n"), ("hard.py", "C\n")):
+        entry = scratch / f"earlier_{name}"
+        assert not entry.is_symlink()
+        assert entry.read_text(encoding="utf-8") == text
+
+
+@needs_symlinks
+def test_validate_never_writes_through_a_hard_link_in_scratch(tmp_path):
+    """Review round 1: `resolve` cannot see a hard link, and write_file rewrites
+    in place, so the shared source file changed."""
+    root, victim = _workspace_with_victim(tmp_path)
+    scratch = root / VALIDATE_SCRATCH_DIRECTORY
+    scratch.mkdir()
+    os.link(victim / "app.py", scratch / "check.py")
+    workspace = Workspace.at(root)
+    write = validate_scratch_guard(workspace)["write_file"]
+
+    for append in (False, True):
+        result = write(
+            f"{VALIDATE_SCRATCH_DIRECTORY}/check.py", "x = 2\n", workspace=workspace, append=append
+        )
+        assert result.startswith("Error")
+    assert (victim / "app.py").read_text(encoding="utf-8") == "x = 1\n"
+    assert write(f"{VALIDATE_SCRATCH_DIRECTORY}/other.py", "y\n", workspace=workspace).startswith(
+        "Wrote"
+    )

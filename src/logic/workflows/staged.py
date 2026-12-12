@@ -28,6 +28,7 @@ Three rules the runner owns, which no stage is trusted to self-enforce:
 
 from __future__ import annotations
 
+import os
 import re
 import shutil
 import time
@@ -1470,11 +1471,30 @@ def _restore_checks(workspace, kept: dict[str, str]) -> bool:
             return False
         root = workspace.root / VALIDATE_SCRATCH_DIRECTORY
         root.mkdir(parents=True, exist_ok=True)
+        if scratch_is_link(workspace):
+            return False
         for name, content in kept.items():
-            (root / f"{EARLIER_CHECK_PREFIX}{name}").write_text(content, encoding="utf-8")
+            _write_fresh(root / f"{EARLIER_CHECK_PREFIX}{name}", content)
     except Exception:  # noqa: BLE001 - restoring checks must never fail the run
         return False
     return True
+
+
+def _write_fresh(path, content: str) -> None:
+    """Write *content* to a new file at *path*, never through what is there.
+
+    An entry already at *path* (a link a command made, or a hard link to a
+    source file) is removed first, and the file is created exclusively and
+    without following a link, so a restored check never lands in another
+    file (GHSA-5944-p5v6-v4x2).
+    """
+    try:
+        path.unlink()
+    except FileNotFoundError:
+        pass
+    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0)
+    with os.fdopen(os.open(path, flags, 0o644), "w", encoding="utf-8") as handle:
+        handle.write(content)
 
 
 def _remove_scratch(workspace) -> None:
