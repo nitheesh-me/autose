@@ -358,29 +358,36 @@ def _pattern_escapes(pattern: str) -> bool:
     return text.startswith(("/", "\\")) or Path(text).is_absolute() or ".." in re.split(r"[/\\]", text)
 
 
-def read_inside(path: Path, workspace: Workspace, limit: int | None = None) -> str | None:
-    """*path*'s text, or None when it is not a file inside the workspace.
+def read_inside(
+    path: Path, workspace: Workspace, limit: int | None = None, *, strict: bool = False
+) -> str | None:
+    """*path*'s text, or None when it is not a regular file inside the workspace.
 
     A walk does not enter a linked folder, but it does list a linked file:
     one whose target is outside is not read (GHSA-3pfj-322f-pvrm). The path
-    is resolved and checked, its file noted, and then opened without
-    following a link; the file opened must be the one noted, so a link
-    swapped in after the check, for the file or a folder above it, is not
-    read either. With *limit*, a larger file is not read.
+    is resolved and checked, opened without following a link (and without
+    waiting on a pipe), and then resolved and checked again: the file opened
+    must be the file the path names inside the workspace after the open, so
+    a link swapped in for the file or a folder above it, at any point, is not
+    read. With *limit*, a larger file is not read; with *strict*, text that
+    is not UTF-8 is not read either.
     """
+    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
     try:
-        target = workspace.resolve(path)
-        noted = os.stat(target)
-        descriptor = os.open(target, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
-        with open(descriptor, encoding="utf-8", errors="replace") as handle:
+        if not stat.S_ISREG(os.stat(workspace.resolve(path)).st_mode):
+            return None
+        descriptor = os.open(workspace.resolve(path), flags)
+        with open(descriptor, "rb") as handle:
             opened = os.fstat(handle.fileno())
-            if (opened.st_dev, opened.st_ino) != (noted.st_dev, noted.st_ino):
+            named = os.stat(workspace.resolve(path))
+            if (opened.st_dev, opened.st_ino) != (named.st_dev, named.st_ino):
                 return None
             if not stat.S_ISREG(opened.st_mode):
                 return None
             if limit is not None and opened.st_size > limit:
                 return None
-            return handle.read()
+            data = handle.read()
+        return data.decode("utf-8", errors="strict" if strict else "replace")
     except (OSError, WorkspaceEscapeError, ValueError):
         return None
 

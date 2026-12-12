@@ -214,3 +214,50 @@ def test_a_folder_swapped_for_a_link_after_the_check_is_not_read(tmp_path, monke
     monkeypatch.setattr(filesystem.os, "open", swapping_open)
     assert filesystem.read_inside(workspace.root / "sub" / "a.txt", workspace) is None
 
+
+def test_a_folder_swapped_right_after_the_first_check_is_not_read(tmp_path, monkeypatch):
+    """Review round 3: the swap happens just after the path is first resolved, before the open."""
+    from logic.common.tools import filesystem
+
+    workspace, outside = _outside_layout(tmp_path)
+    (outside / "a.txt").write_text("MARKER-OUTSIDE\n")
+    real_resolve = type(workspace).resolve
+    calls = []
+
+    def swapping_resolve(self, path):
+        result = real_resolve(self, path)
+        calls.append(path)
+        sub = self.root / "sub"
+        if len(calls) == 1 and not sub.is_symlink():
+            sub.rename(self.root / "sub-was")
+            sub.symlink_to(outside, target_is_directory=True)
+        return result
+
+    monkeypatch.setattr(type(workspace), "resolve", swapping_resolve)
+    assert filesystem.read_inside(workspace.root / "sub" / "a.txt", workspace) is None
+
+
+def test_a_pipe_is_not_opened(tmp_path):
+    """Review round 3: a FIFO in the workspace is skipped, not waited on."""
+    import os as os_module
+
+    from logic.common.tools.filesystem import read_inside, search_files
+
+    workspace, _ = _outside_layout(tmp_path)
+    os_module.mkfifo(workspace.root / "pipe")
+    assert read_inside(workspace.root / "pipe", workspace) is None
+    assert "sub/a.txt:1: inside secret" in search_files("secret", workspace=workspace)
+
+
+def test_a_kept_check_that_is_not_utf8_is_not_kept(tmp_path):
+    """Review round 3: as before the fix, a check script that is not UTF-8 is skipped."""
+    from logic.workflows.staged import VALIDATE_SCRATCH_DIRECTORY, _keep_checks
+
+    workspace, _ = _outside_layout(tmp_path)
+    scratch = workspace.root / VALIDATE_SCRATCH_DIRECTORY
+    scratch.mkdir()
+    (scratch / "bad.py").write_bytes(b"\xff\xfe x = 1\n")
+    kept: dict[str, str] = {}
+    _keep_checks(workspace, kept)
+    assert kept == {}
+

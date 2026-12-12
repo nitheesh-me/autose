@@ -1450,7 +1450,7 @@ def _keep_checks(workspace, kept: dict[str, str]) -> None:
             if relative not in kept and len(kept) >= _MAX_KEPT_CHECKS:
                 continue
             # Read so that a link swapped in after the check is not followed.
-            text = read_inside(path, workspace, _MAX_KEPT_CHECK_BYTES)
+            text = read_inside(path, workspace, _MAX_KEPT_CHECK_BYTES, strict=True)
             if text is not None:
                 kept[relative] = text
     except Exception:  # noqa: BLE001, S110 - keeping checks must never fail the run
