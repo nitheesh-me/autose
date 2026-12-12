@@ -1,10 +1,10 @@
 {
   "summary": {
-    "claims": 715,
-    "in_scope": 599,
+    "claims": 716,
+    "in_scope": 600,
     "by_status": {
       "out-of-scope": 116,
-      "proved": 576,
+      "proved": 577,
       "unmodelled": 23
     },
     "settled_pct": 96.2,
@@ -77,9 +77,9 @@
     ],
     "functions_in_modelled_modules": 644,
     "functions_mirrored": 264,
-    "mirrors_diff_tested": 320,
-    "mirrors_total": 508,
-    "lean_theorems": 569,
+    "mirrors_diff_tested": 321,
+    "mirrors_total": 509,
+    "lean_theorems": 570,
     "sorry_free": true
   },
   "by_dr": {
@@ -98,7 +98,7 @@
       "out-of-scope": 1
     },
     "DR-004": {
-      "proved": 11,
+      "proved": 12,
       "out-of-scope": 4,
       "unmodelled": 1
     },
@@ -963,6 +963,22 @@
       "proved_by": [],
       "refuted_by": [],
       "reason": "The omission notice is not in the context model (AutoSE.Context); tests/test_context_budget.py::test_a_round_too_big_to_keep_leaves_room_for_history, ::test_history_fills_newest_first_and_stops_at_the_first_that_does_not_fit and ::test_without_session_history_the_notice_is_unchanged check it."
+    },
+    {
+      "id": "DR-004.c901",
+      "dr": "DR-004",
+      "kind": "safety",
+      "status": "proved",
+      "quote": "Command output and the run's diff given to Validate are fenced with more backticks than any run of backticks in them, and at least three, so no line of them can close the fence.",
+      "python": [
+        "logic.workflows.run_changes._fenced",
+        "logic.workflows.run_changes.commands_section"
+      ],
+      "proved_by": [
+        "AutoSE.AgentLoop.fenced_body_cannot_close"
+      ],
+      "refuted_by": [],
+      "reason": ""
     },
     {
       "id": "DR-005.c1",
@@ -16673,6 +16689,13 @@
       "python": "logic.workflows.run_changes._differs",
       "lean": [
         "AutoSE.Pipeline.Inputs.differs"
+      ],
+      "status": "mirrored+diff-tested"
+    },
+    {
+      "python": "logic.workflows.run_changes._fenced",
+      "lean": [
+        "AutoSE.AgentLoop.fenced"
       ],
       "status": "mirrored+diff-tested"
     },

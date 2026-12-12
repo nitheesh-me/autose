@@ -130,3 +130,12 @@ kind = "ux"
 scope = "out-of-scope"
 reason = "The omission notice is not in the context model (AutoSE.Context); tests/test_context_budget.py::test_a_round_too_big_to_keep_leaves_room_for_history, ::test_history_fills_newest_first_and_stops_at_the_first_that_does_not_fit and ::test_without_session_history_the_notice_is_unchanged check it."
 python = ["logic.common.context.ContextBudget._fit"]
+
+# GHSA-7gg8-mr46-3jw5: the fence around command output and the diff in Validate's input.
+[[claim]]
+id = "DR-004.c901"
+quote = "Command output and the run's diff given to Validate are fenced with more backticks than any run of backticks in them, and at least three, so no line of them can close the fence."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.workflows.run_changes._fenced", "logic.workflows.run_changes.commands_section"]
