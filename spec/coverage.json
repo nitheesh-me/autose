@@ -1,10 +1,10 @@
 {
   "summary": {
-    "claims": 726,
-    "in_scope": 610,
+    "claims": 727,
+    "in_scope": 611,
     "by_status": {
       "out-of-scope": 116,
-      "proved": 594,
+      "proved": 595,
       "unmodelled": 16
     },
     "settled_pct": 97.4,
@@ -78,9 +78,9 @@
     ],
     "functions_in_modelled_modules": 654,
     "functions_mirrored": 268,
-    "mirrors_diff_tested": 329,
-    "mirrors_total": 525,
-    "lean_theorems": 588,
+    "mirrors_diff_tested": 330,
+    "mirrors_total": 526,
+    "lean_theorems": 589,
     "sorry_free": true
   },
   "by_dr": {
@@ -360,7 +360,7 @@
       "proved": 9
     },
     "DR-084": {
-      "proved": 12,
+      "proved": 13,
       "unmodelled": 1,
       "out-of-scope": 3
     },
@@ -11022,6 +11022,23 @@
       "reason": ""
     },
     {
+      "id": "DR-084.c910",
+      "dr": "DR-084",
+      "kind": "safety",
+      "status": "proved",
+      "quote": "A value glued to a short option is checked as a word of its own, as a value after `=` is: `file -f/etc/hostname`, `sort -o/abs/x` and `cp -t/abs/dir` are refused like `file -f /etc/hostname`.",
+      "python": [
+        "logic.common.tools.shell._candidates",
+        "logic.common.tools.shell._glued_value",
+        "logic.common.tools.shell.refuse_escaping_command"
+      ],
+      "proved_by": [
+        "AutoSE.SmallModels.GluedOptions.glued_option_values_checked"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
       "id": "DR-085.c1",
       "dr": "DR-085",
       "kind": "bound",
@@ -16292,6 +16309,13 @@
       "python": "logic.common.tools.shell._candidates",
       "lean": [
         "AutoSE.SmallModels.Shell.refuse"
+      ],
+      "status": "mirrored+diff-tested"
+    },
+    {
+      "python": "logic.common.tools.shell._glued_value",
+      "lean": [
+        "AutoSE.SmallModels.Shell.gluedValue"
       ],
       "status": "mirrored+diff-tested"
     },

@@ -130,3 +130,11 @@ kind = "bound"
 scope = "model"
 reason = ""
 python = ["logic.inference.openai_compatible._RepetitionCheck.repeating", "logic.inference.openai_compatible._stop_if_repeating", "logic.inference.openai_compatible.OpenAICompatibleChatModel.stream", "logic.inference.ollama_chat.OllamaChatModel.stream"]
+
+[[claim]]
+id = "DR-084.c910"
+quote = "A value glued to a short option is checked as a word of its own, as a value after `=` is: `file -f/etc/hostname`, `sort -o/abs/x` and `cp -t/abs/dir` are refused like `file -f /etc/hostname`."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.tools.shell._candidates", "logic.common.tools.shell._glued_value", "logic.common.tools.shell.refuse_escaping_command"]

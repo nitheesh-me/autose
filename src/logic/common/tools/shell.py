@@ -470,10 +470,9 @@ def refuse_escaping_command(
         return _HOME_REFUSAL
     base = cwd or root
     words = _words(command)
-    for index, word in enumerate(words):
-        if index and words[index - 1] == "cd":
-            # `cd` alone goes home; anything else must land in the workspace.
-            continue
+    # Every word is checked, a `cd`'s target too: the `cd` check below judges
+    # where it goes, and a target that lands inside is no outside path either.
+    for word in words:
         for candidate in _candidates(word):
             refusal = _refuse_word(candidate, root, base)
             if refusal:
@@ -531,26 +530,85 @@ def _strip_heredocs(command: str) -> str:
 
 
 def _words(command: str) -> list[str]:
-    """*command* as shell words, quotes removed; whitespace-split if unbalanced."""
-    command = _strip_heredocs(command)
+    """*command* as shell words, quotes removed.
+
+    A backslash before a newline joins the lines, as the shell does
+    (`/e\\` newline `tc/hostname` is `/etc/hostname`). If the quotes do not
+    balance, the command is read with its quotes as spaces and with them
+    removed, and the words of both readings are checked.
+    """
+    command = _strip_heredocs(command).replace("\\\n", "")
+    for attempt in (command, _without_trailing_backslash(command)):
+        try:
+            return _lex(attempt)
+        except ValueError:
+            continue
+    # Read it twice: quotes as spaces (`-f"/etc/x"` is `-f` and a path) and
+    # quotes removed (`"/e"tc/x` is `/etc/x`), and check both.
+    return [
+        *_lex_loosely(re.sub(r"['\"]", " ", command)),
+        ";",
+        *_lex_loosely(re.sub(r"['\"]", "", command)),
+    ]
+
+
+def _lex(text: str) -> list[str]:
+    lexer = shlex.shlex(text, posix=True, punctuation_chars=True)
+    lexer.whitespace_split = True
+    lexer.commenters = ""
+    return list(lexer)
+
+
+def _lex_loosely(text: str) -> list[str]:
+    """*text*, which has no quotes left, as words; a trailing backslash is dropped."""
     try:
-        lexer = shlex.shlex(command, posix=True, punctuation_chars=True)
-        lexer.whitespace_split = True
-        lexer.commenters = ""
-        return list(lexer)
+        return _lex(_without_trailing_backslash(text))
     except ValueError:
-        return command.split()
+        return _lex(text.replace("\\", " "))
+
+
+def _without_trailing_backslash(text: str) -> str:
+    """*text* without a backslash it ends in (the shell reads it as nothing to escape)."""
+    stripped = text.rstrip()
+    return stripped[:-1] if stripped.endswith("\\") else text
 
 
 def _candidates(word: str) -> list[str]:
-    """The word itself, plus an option's or assignment's value."""
+    """The word itself, plus an option's or assignment's value.
+
+    A value can follow `=` (``--file=/etc/passwd``) or be glued to a short
+    option (``-f/etc/passwd``, ``-cf/etc/passwd``, ``-o../x``): `file`,
+    `grep`, `sort`, `cp` and most programs read ``-fVALUE`` as ``-f VALUE``.
+    """
     if word in _OPERATORS:
         return []
     found = [word]
     match = _ASSIGNMENT.match(word)
     if match and match.group("value"):
         found.append(match.group("value"))
+    glued = _glued_value(word)
+    if glued:
+        found.append(glued)
     return found
+
+
+def _glued_value(word: str) -> str | None:
+    """The path a short option's glued value starts, or None.
+
+    After the dash, option letters and digits (``-cf``) run up to the first
+    other character; from there on is the value when it starts a path the
+    check reads (``/``, ``~`` or ``.``). A value that starts with a letter is
+    relative, and a ``..`` in it is already seen in the whole word, whose
+    first part is one name either way.
+    """
+    if not word.startswith("-") or word.startswith("--"):
+        return None
+    index = 1
+    while index < len(word) and word[index].isascii() and word[index].isalnum():
+        index += 1
+    if index < 2 or index >= len(word) or word[index] not in "/~.":
+        return None
+    return word[index:]
 
 
 #: Device files a command may name: they read or write nothing of the

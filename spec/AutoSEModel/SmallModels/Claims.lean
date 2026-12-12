@@ -311,18 +311,19 @@ theorem home_path_always_refused :
     refuse false onMachine (some proj) proj ["cat", "~/other/notes.txt"] = some .home := by
   decide +kernel
 
-/-- `cd` into any directory that lands inside the workspace is not refused: neither by the word
-check (the `cd` word itself is no path and the target right after it is skipped) nor by the `cd`
-check. -/
+/-- `cd` into any directory that lands inside the workspace, and whose name is not itself refused
+as a word (`firstRefusal … (candidates t) = none`: true of every relative name without `..` and of
+every absolute path into the workspace), is not refused. -/
 theorem cd_inside_allowed (m : List Char → Bool) (root : List (List Char))
     (base : List (List Char)) (t : String) (hop : t ∉ operators)
     (hne : t ≠ "" ∧ t ≠ "-" ∧ t ≠ "~") (hcd' : t ≠ "cd")
+    (hword : firstRefusal (refuseWord m (some root) base) (candidates t) = none)
     (hin : landsInside (some root) (resolve t.toList base) = true) :
     refuse false m (some root) base ["cd", t] = none := by
   have hcd : candidates "cd" = ["cd".toList] := by decide
   have hw : refuseWord m (some root) base "cd".toList = none := by
     simp (config := { decide := true }) [refuseWord, splitSlash]
-  simp only [refuse, Bool.false_eq_true, ↓reduceIte, wordsLoop, hcd, firstRefusal, hw]
+  simp only [refuse, Bool.false_eq_true, ↓reduceIte, wordsLoop, hcd, firstRefusal, hw, hword]
   simp [cdLoop, hop, hne.1, hne.2.1, hne.2.2, hin, hcd']
 
 /-- DR-084 (consequence): "Execute can check its work with ordinary commands (`cd`, inline
@@ -332,6 +333,7 @@ Python, here-documents) without being refused." A `cd` that stays inside, inline
 theorem ordinary_checks_allowed :
     (∀ (m : List Char → Bool) (root base : List (List Char)) (t : String), t ∉ operators →
       (t ≠ "" ∧ t ≠ "-" ∧ t ≠ "~") → t ≠ "cd" →
+      firstRefusal (refuseWord m (some root) base) (candidates t) = none →
       landsInside (some root) (resolve t.toList base) = true →
       refuse false m (some root) base ["cd", t] = none) ∧
     refuse false onMachine (some proj) proj ["python3", "-c", "print(10 / 2)"] = none ∧
@@ -339,7 +341,7 @@ theorem ordinary_checks_allowed :
     stripHeredocs ["python3 - <<'EOF'".toList, "print(open('/etc/x').read())".toList,
       "EOF".toList] 3 = ["python3 - <<'EOF'".toList] ∧
     refuse false onMachine (some proj) proj ["python3", "-", "<<", "EOF"] = none := by
-  refine ⟨fun m root base t h1 h2 h4 h3 => cd_inside_allowed m root base t h1 h2 h4 h3,
+  refine ⟨fun m root base t h1 h2 h4 h5 h3 => cd_inside_allowed m root base t h1 h2 h4 h5 h3,
     ?_, ?_, ?_, ?_⟩ <;>
     decide +kernel
 
@@ -348,8 +350,8 @@ workspace, and the home directory. -/
 example :
     refuse false onMachine (some proj) proj ["cat", "/etc/passwd"] = some .absolute ∧
     refuse false onMachine (some proj) proj ["cat", "a/../../x"] = some .parent ∧
-    refuse false onMachine (some proj) proj ["cd", ".."] = some .cd ∧
-    refuse false onMachine (some proj) proj ["cd", "/tmp"] = some .cd ∧
+    refuse false onMachine (some proj) proj ["cd", ".."] = some .parent ∧
+    refuse false onMachine (some proj) proj ["cd", "/tmp"] = some .absolute ∧
     refuse false onMachine (some proj) proj ["cd", "-"] = some .cd ∧
     refuse true onMachine (some proj) proj ["ls"] = some .home := by
   decide +kernel

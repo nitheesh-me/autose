@@ -3,7 +3,7 @@
 - **Status:** Proposed — measured on the Pro edition with qwen3.5-9b; to be confirmed on this edition with DR-083
 - **Date:** 2026-12-03
 - **Decision owners:** AutoSE maintainers
-- **Scope:** `Workspace.resolve` (`src/logic/common/workspace.py`), `BaseAgent._is_new_evidence` (`src/logic/common/agent.py`), the streaming readers (`src/logic/inference/openai_compatible.py`, and Ollama's in `src/logic/inference/ollama_chat.py`), and `run_command` and `refuse_escaping_command` (`src/logic/common/tools/shell.py`). Amended for Ollama's reader (#69).
+- **Scope:** `Workspace.resolve` (`src/logic/common/workspace.py`), `BaseAgent._is_new_evidence` (`src/logic/common/agent.py`), the streaming readers (`src/logic/inference/openai_compatible.py`, and Ollama's in `src/logic/inference/ollama_chat.py`), and `run_command` and `refuse_escaping_command` (`src/logic/common/tools/shell.py`). Amended for Ollama's reader (#69), and for values glued to short options (GHSA-xh7p-7qm4-2rm3).
 
 ## Context
 
@@ -20,6 +20,8 @@ With Validate gone (DR-083), Execute checks its own work by running it, so the s
 **Amended (2026-12-08, #69):** Ollama's own reader now runs the same check. `ollama`, the default provider, and `ollama-cloud` stream through `OllamaChatModel.stream` (`src/logic/inference/ollama_chat.py`), Ollama's native `/api/chat` reader, which had no such check, so on them a runaway reply ran to the output cap. Both readers now share one check (`_RepetitionCheck` and `_stop_if_repeating` in `openai_compatible.py`). A tool call Ollama sends whole is counted by its arguments' JSON text.
 
 **Amended (2026-12-12, #70):** The check never resolves `~`: any word that starts with it is refused, even one that would land inside the workspace. Item 4 above now says so; before, it said `~` paths were resolved like the others (Discussion #149).
+
+**Amended (2026-12-12, GHSA-xh7p-7qm4-2rm3):** A value glued to a short option is checked as a word of its own, as a value after `=` is: `file -f/etc/hostname`, `sort -o/abs/x` and `cp -t/abs/dir` are refused like `file -f /etc/hostname`. The letters after one dash are read as options up to the first other character, and what follows is the value when it starts with `/`, `~` or `.` (so `cut -d/` is refused, as `cut -d /` is). Every word is checked, a `cd`'s target too (the word after `cd` was skipped, so `grep cd -f/etc/hostname` passed); the `cd` check still judges where a `cd` goes. A backslash before a newline joins the lines before the words are read; a backslash a command ends in is dropped; and a command whose quotes do not balance is read both with its quotes as spaces and with them removed.
 
 ## Not carried over
 
