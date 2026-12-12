@@ -138,7 +138,10 @@ WORKSPACE_CONFIG_PATH = Path(".autose") / CONFIG_FILENAME
 
 
 def load_config(
-    path: str | Path | None = None, *, workspace_root: str | Path | None = None
+    path: str | Path | None = None,
+    *,
+    workspace_root: str | Path | None = None,
+    environment_key_for: tuple[str, str] | None = None,
 ) -> AutoSEConfig:
     """Load configuration: defaults, then a file if present, then environment.
 
@@ -152,6 +155,13 @@ def load_config(
     no other config is found. It defaults to the invoking directory, but a
     caller told to operate on a *different* workspace (e.g. `--workspace`)
     must pass that path here, or the wrong repo's file would apply.
+
+    ``AUTOSE_API_KEY`` is for the provider configured at start-up (DR-036).
+    A caller loading the configuration again later (the dashboard's Reload,
+    and Connect, which reloads) passes *environment_key_for*, the provider
+    and address it was for then: the variable is applied only when the
+    configuration still names that provider at that address, so it is never
+    sent to a server the user connected to since (GHSA-m4wq-v2vg-x428).
     """
     resolved = Path(path).expanduser() if path else find_config_file()
     if resolved is not None and not resolved.is_file():
@@ -165,9 +175,17 @@ def load_config(
     document = _overlay_workspace_config(document, root=root, already_loaded=resolved)
 
     from_file = _from_document(document, source=resolved)
-    config = _apply_environment(from_file)
+    config = _apply_environment(from_file, api_key="")
     legacy = from_file.inference.api_key.strip()
     override = _api_key_override()
+    if override and environment_key_for is not None and not _same_target(
+        config.inference, environment_key_for
+    ):
+        # Not the provider and address the variable was given for: the key
+        # the file and the credentials store hold for this one is used.
+        override = ""
+    if override:
+        config = config.with_inference(replace(config.inference, api_key=override))
     # A key that was never saved through the dashboard is checked when it is
     # the key in use, as a saved one is when it is saved (#156).
     _check_key(override, _ENV_API_KEY)
@@ -180,19 +198,30 @@ def load_config(
             legacy_api_key=legacy if _usable_key(legacy) else "",
             key_from_environment=bool(override),
         )
-    config = _with_stored_key(config)
+    config = _with_stored_key(config, override)
     if not override and legacy and config.inference.api_key.strip() == legacy:
         _check_key(legacy, "inference.api_key")
     return config
 
 
-def _with_stored_key(config: AutoSEConfig) -> AutoSEConfig:
+def _same_target(inference: InferenceSettings, target: tuple[str, str]) -> bool:
+    """Whether *inference* names *target*'s provider at *target*'s address."""
+    provider, base_url = target
+    return inference.provider.strip().lower() == provider.strip().lower() and (
+        inference.base_url.strip().rstrip("/").lower()
+        == base_url.strip().rstrip("/").lower()
+    )
+
+
+def _with_stored_key(config: AutoSEConfig, override: str | None = None) -> AutoSEConfig:
     """Give the configured provider its key from the credentials file (DR-036).
 
-    ``AUTOSE_API_KEY`` still wins — it is the explicit, per-shell override — and
-    a legacy ``inference.api_key`` is used only when nothing else supplies one.
+    *override*, ``AUTOSE_API_KEY`` when it applies to this load (by default,
+    whenever it is set), still wins — it is the explicit, per-shell override —
+    and a legacy ``inference.api_key`` is used only when nothing else supplies
+    one.
     """
-    if _api_key_override():
+    if _api_key_override() if override is None else override:
         return config
     key = CredentialStore().usable(config.inference.provider)
     if not key:
@@ -386,7 +415,11 @@ def _prompt_override_warnings(overrides: PromptOverrides) -> tuple[str, ...]:
     )
 
 
-def _apply_environment(config: AutoSEConfig) -> AutoSEConfig:
+def _apply_environment(config: AutoSEConfig, api_key: str | None = None) -> AutoSEConfig:
+    """The ``AUTOSE_*`` overrides. *api_key* is the key to apply, ``""`` for
+    none; by default ``AUTOSE_API_KEY``. `load_config` passes ``""`` and applies
+    the variable itself, once it knows whether it is for the provider and
+    address configured now (DR-036, GHSA-m4wq-v2vg-x428)."""
     inference = config.inference
     environment = os.environ
 
@@ -394,7 +427,7 @@ def _apply_environment(config: AutoSEConfig) -> AutoSEConfig:
         inference = replace(inference, base_url=environment[_ENV_BASE_URL])
     if environment.get(_ENV_MODEL):
         inference = replace(inference, model=environment[_ENV_MODEL])
-    override_key = _api_key_override()
+    override_key = _api_key_override() if api_key is None else api_key
     if override_key:
         inference = replace(inference, api_key=override_key)
     if environment.get(_ENV_PROVIDER):

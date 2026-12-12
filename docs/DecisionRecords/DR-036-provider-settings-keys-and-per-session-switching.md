@@ -3,7 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-10-17
 - **Decision owners:** AutoSE maintainers
-- **Scope:** new `src/logic/credentials.py`, `src/logic/user_config.py`, `src/logic/connections.py` and `src/logic/inference/ollama_cloud.py`; `Provider.requires_api_key` and `Provider.api_key_env` in `src/logic/inference/registry.py`; key and base-URL resolution in `src/logic/config.py`; `Session.select_model(…, provider=, base_url=)`, `Session.use_provider` and `setup_for_provider` in `src/logic/session.py`; the dashboard's `GET/POST /api/providers` and the extended `POST /api/model`. **Refines DR-006, DR-015 and DR-035; inherits DR-029's local-trust rules.** Supersedes none.
+- **Scope:** new `src/logic/credentials.py`, `src/logic/user_config.py`, `src/logic/connections.py` and `src/logic/inference/ollama_cloud.py`; `Provider.requires_api_key` and `Provider.api_key_env` in `src/logic/inference/registry.py`; key and base-URL resolution in `src/logic/config.py`; `Session.select_model(…, provider=, base_url=)`, `Session.use_provider` and `setup_for_provider` in `src/logic/session.py`; the dashboard's `GET/POST /api/providers` and the extended `POST /api/model`. **Refines DR-006, DR-015 and DR-035; inherits DR-029's local-trust rules.** Supersedes none. Amended for GHSA-m4wq-v2vg-x428: `load_config(environment_key_for=)` and `SessionBridge.reload` apply `AUTOSE_API_KEY` only to the provider and address configured at start-up.
 
 ## Context
 
@@ -55,6 +55,8 @@ provider's own conventional variable, declared as `Provider.api_key_env`
 (`OLLAMA_API_KEY` for Ollama Cloud); a legacy `inference.api_key`. No generic
 variable such as `OPENAI_API_KEY` is assumed for an arbitrary endpoint, since
 that would send one service's key to another.
+
+**Amended (2026-12-12, GHSA-m4wq-v2vg-x428):** "At start-up" now holds for the dashboard's later loads too. Its Reload, and Connect, which ends in a reload, called `load_config` again, and that gave `AUTOSE_API_KEY` to whatever provider the file named by then: connecting to your own server sent it the variable's key, meant for another provider, instead of the key typed for it. Now `SessionBridge` keeps the provider and address configured at start-up and passes them to `load_config` as `environment_key_for`; a reload applies the variable only while the configuration still names that provider at that address (`_same_target`: the provider's name, and the address with a trailing `/` dropped, both compared without case), and otherwise the key comes from the credentials file and the rest of the order above.
 
 ### Ollama Cloud is a registered provider
 

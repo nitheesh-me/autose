@@ -534,6 +534,9 @@ class SessionBridge:
         command_runner: CommandRunner = run_watch_command,
     ) -> None:
         self._config = config
+        #: The provider and address configured at start-up: the only ones a
+        #: reload gives ``AUTOSE_API_KEY`` to (DR-036, GHSA-m4wq-v2vg-x428).
+        self._environment_key_for = (config.inference.provider, config.inference.base_url)
         #: API keys (DR-036). Written from the settings page, read when a
         #: session switches provider; never put into a payload.
         self._credentials = credentials or CredentialStore()
@@ -725,7 +728,11 @@ class SessionBridge:
             self._require_nothing_running("reload the configuration")
             try:
                 self._config = _apply_overrides(
-                    load_config(self._config_path, workspace_root=self._config.workspace_root),
+                    load_config(
+                        self._config_path,
+                        workspace_root=self._config.workspace_root,
+                        environment_key_for=self._environment_key_for,
+                    ),
                     self._config,
                 )
             except ConfigurationError as exc:

@@ -1,11 +1,11 @@
 {
   "summary": {
-    "claims": 718,
-    "in_scope": 602,
+    "claims": 719,
+    "in_scope": 603,
     "by_status": {
       "out-of-scope": 116,
-      "proved": 575,
-      "refuted": 25,
+      "proved": 578,
+      "refuted": 23,
       "unmodelled": 2
     },
     "settled_pct": 99.7,
@@ -79,8 +79,8 @@
     "functions_in_modelled_modules": 644,
     "functions_mirrored": 265,
     "mirrors_diff_tested": 320,
-    "mirrors_total": 510,
-    "lean_theorems": 595,
+    "mirrors_total": 511,
+    "lean_theorems": 596,
     "sorry_free": true
   },
   "by_dr": {
@@ -212,8 +212,8 @@
     },
     "DR-036": {
       "out-of-scope": 1,
-      "proved": 14,
-      "refuted": 2
+      "proved": 16,
+      "refuted": 1
     },
     "DR-037": {
       "proved": 4,
@@ -292,8 +292,8 @@
       "refuted": 1
     },
     "DR-058": {
-      "proved": 14,
-      "refuted": 2
+      "proved": 15,
+      "refuted": 1
     },
     "DR-059": {
       "proved": 7,
@@ -5241,7 +5241,7 @@
       "id": "DR-036.c5",
       "dr": "DR-036",
       "kind": "architecture",
-      "status": "refuted",
+      "status": "proved",
       "quote": "Where a provider's key comes from, in order: `AUTOSE_API_KEY` (for the configured provider, at start-up, as before); the credentials file; the provider's own conventional variable, declared as `Provider.api_key_env` (`OLLAMA_API_KEY` for Ollama Cloud); a legacy `inference.api_key`.",
       "python": [
         "logic.credentials.CredentialStore.resolve",
@@ -5249,14 +5249,10 @@
         "logic.config._apply_environment"
       ],
       "proved_by": [
+        "AutoSE.Providers.Credentials.reload_keeps_env_key_to_its_target",
         "AutoSE.Providers.Credentials.startup_key_follows_dr_order"
       ],
-      "refuted_by": [
-        {
-          "decl": "AutoSE.Providers.Credentials.connect_sends_env_key",
-          "issue": "GHSA-m4wq-v2vg-x428"
-        }
-      ],
+      "refuted_by": [],
       "reason": ""
     },
     {
@@ -5452,6 +5448,24 @@
       ],
       "proved_by": [
         "AutoSE.Providers.Credentials.default_goes_to_user_file"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-036.c901",
+      "dr": "DR-036",
+      "kind": "safety",
+      "status": "proved",
+      "quote": "a reload applies the variable only while the configuration still names that provider at that address",
+      "python": [
+        "logic.config.load_config",
+        "logic.config._same_target",
+        "gui.bridge.SessionBridge.reload",
+        "gui.bridge.SessionBridge.connect"
+      ],
+      "proved_by": [
+        "AutoSE.Providers.Credentials.reload_applies_variable_only_to_its_target"
       ],
       "refuted_by": [],
       "reason": ""
@@ -8209,7 +8223,7 @@
       "id": "DR-058.c901",
       "dr": "DR-058",
       "kind": "safety",
-      "status": "refuted",
+      "status": "proved",
       "quote": "The dashboard's default follows the same way, so a new session never starts on a key that was replaced since the dashboard started.",
       "python": [
         "gui.bridge.SessionBridge._pick_up_keys",
@@ -8217,13 +8231,10 @@
         "gui.bridge.SessionBridge.reload",
         "logic.credentials.ProviderKey"
       ],
-      "proved_by": [],
-      "refuted_by": [
-        {
-          "decl": "AutoSE.Providers.Credentials.new_session_not_on_replaced_key",
-          "issue": "GHSA-m4wq-v2vg-x428"
-        }
+      "proved_by": [
+        "AutoSE.Providers.Credentials.new_session_on_replaced_key"
       ],
+      "refuted_by": [],
       "reason": ""
     },
     {
@@ -13672,6 +13683,7 @@
       "lean": [
         "AutoSE.Approval.Config.autoApprove",
         "AutoSE.Providers.Config.loadInference",
+        "AutoSE.Providers.Credentials.loadConfigKey",
         "AutoSE.Providers.Credentials.startupAddress",
         "AutoSE.Providers.Session.startupElsewhere"
       ]
@@ -16308,6 +16320,13 @@
         "AutoSE.Providers.Config.overlayWorkspace"
       ],
       "status": "mirrored+diff-tested"
+    },
+    {
+      "python": "logic.config._same_target",
+      "lean": [
+        "AutoSE.Providers.Credentials.loadConfigKey"
+      ],
+      "status": "mirrored"
     },
     {
       "python": "logic.config._with_stored_key",

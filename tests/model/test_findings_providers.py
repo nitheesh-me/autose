@@ -409,10 +409,11 @@ def _key_logging_server():
     return httpd, f"http://127.0.0.1:{httpd.server_address[1]}/v1", seen
 
 
-@providers_finding(903)
 def test_connect_keeps_the_typed_key_with_autose_api_key_set(monkeypatch, tmp_path):
-    """DR-036.c5, DR-058.c901 — `AutoSE.Providers.Credentials.connect_sends_env_key`,
-    `new_session_not_on_replaced_key`.
+    """DR-036.c5, DR-058.c901, fixed by GHSA-m4wq-v2vg-x428 —
+    `AutoSE.Providers.Credentials.reload_keeps_env_key_to_its_target`,
+    `new_session_on_replaced_key` (the old witnesses: `connect_sends_env_key_before`,
+    `new_session_not_on_replaced_key_before`).
 
     `AUTOSE_API_KEY` is set for another provider (Ollama Cloud). The dashboard's Connect saves
     the server's own key, then reloads the configuration, and `load_config` gives the server the
@@ -445,3 +446,101 @@ def test_connect_keeps_the_typed_key_with_autose_api_key_set(monkeypatch, tmp_pa
     assert bridge._config.inference.provider == "openai-compatible"
     assert sessions and all(key == "sk-test-typed-111" for key in sessions), "a session holds another key"
     assert "sk-test-env-000" not in seen, "the server was sent AUTOSE_API_KEY"
+
+
+def _bridge(tmp_path, provider="ollama-cloud", base_url="http://127.0.0.1:9"):
+    from gui.bridge import SessionBridge
+
+    credentials = CredentialStore(tmp_path / "xdg" / "autose" / "credentials.yaml")
+    bridge = SessionBridge(
+        AutoSEConfig(inference=InferenceSettings(provider=provider, base_url=base_url, model="m"),
+                     workspace_root=tmp_path / "ws"),
+        default_tier="spark",
+        config_path=tmp_path / "xdg" / "autose" / "config.yaml",
+        credentials=credentials,
+    )
+    return bridge, credentials
+
+
+def test_reload_after_connect_still_sends_the_typed_key(monkeypatch, tmp_path):
+    """GHSA-m4wq-v2vg-x428: a later Reload of the dashboard does not bring the variable back
+    to the server Connect named, and the server never sees it."""
+    pytest.importorskip("gui", reason="the GUI adapter is a Pro-edition build")
+    _clean_env(monkeypatch, tmp_path)
+    monkeypatch.setenv("AUTOSE_API_KEY", "sk-test-env-000")
+    httpd, url, seen = _key_logging_server()
+    try:
+        bridge, _ = _bridge(tmp_path)
+        bridge.connect(url, api_key="sk-test-typed-111")
+        bridge.reload()
+        default = bridge._config.inference.api_key
+        sessions = [live.session.inference.api_key for live in bridge._open.values()]
+        providers = {p["provider"]: p for p in bridge.providers()["providers"]}
+    finally:
+        httpd.shutdown()
+        httpd.server_close()
+    assert default == "sk-test-typed-111"
+    assert sessions and all(key == "sk-test-typed-111" for key in sessions)
+    assert "sk-test-env-000" not in seen
+    assert providers["openai-compatible"]["masked_key"].endswith("111")
+    assert providers["openai-compatible"]["key_source"] != "environment"
+
+
+def test_connect_to_another_server_of_the_start_up_provider(monkeypatch, tmp_path):
+    """The variable was for one `openai-compatible` server; Connect names another. The new
+    server is not the one it was given for, so it gets the key typed for it."""
+    pytest.importorskip("gui", reason="the GUI adapter is a Pro-edition build")
+    _clean_env(monkeypatch, tmp_path)
+    monkeypatch.setenv("AUTOSE_API_KEY", "sk-test-env-000")
+    httpd, url, seen = _key_logging_server()
+    try:
+        bridge, _ = _bridge(tmp_path, provider="openai-compatible",
+                            base_url="http://127.0.0.1:9/v1")
+        bridge.connect(url, api_key="sk-test-typed-111")
+        default = bridge._config.inference.api_key
+    finally:
+        httpd.shutdown()
+        httpd.server_close()
+    assert default == "sk-test-typed-111"
+    assert "sk-test-env-000" not in seen
+
+
+def test_reload_of_the_start_up_provider_keeps_the_variable(monkeypatch, tmp_path):
+    """Unchanged: while the configuration names the provider and address the variable was for
+    at start-up, a reload applies it as start-up did (DR-036's order)."""
+    pytest.importorskip("gui", reason="the GUI adapter is a Pro-edition build")
+    _clean_env(monkeypatch, tmp_path)
+    monkeypatch.setenv("AUTOSE_API_KEY", "sk-test-env-000")
+    (tmp_path / "xdg" / "autose" / "config.yaml").write_text(
+        "inference:\n  provider: ollama-cloud\n  base_url: http://127.0.0.1:9\n  model: m\n")
+    CredentialStore(tmp_path / "xdg" / "autose" / "credentials.yaml").save(
+        "ollama-cloud", "sk-test-stored-222")
+    start = load_config(tmp_path / "xdg" / "autose" / "config.yaml", workspace_root=tmp_path / "ws")
+    assert start.inference.api_key == "sk-test-env-000"
+    bridge, _ = _bridge(tmp_path)
+    bridge.reload()
+    assert bridge._config.inference.api_key == "sk-test-env-000"
+    assert bridge._config.key_from_environment
+
+
+@pytest.mark.parametrize("target, expected", [
+    (None, "sk-test-env-000"),
+    (("ollama-cloud", "https://ollama.com"), "sk-test-stored-222"),
+    (("openai-compatible", "http://lab:8000/v1"), "sk-test-env-000"),
+    (("OpenAI-Compatible", "http://LAB:8000/v1/"), "sk-test-env-000"),
+    (("openai-compatible", "http://other:8000/v1"), "sk-test-stored-222"),
+])
+def test_load_config_applies_the_variable_only_to_its_target(monkeypatch, tmp_path, target,
+                                                             expected):
+    """`load_config(environment_key_for=...)`: the variable goes to the provider and address it
+    was for at start-up and no other; with no target (start-up itself) it applies as before."""
+    _clean_env(monkeypatch, tmp_path)
+    monkeypatch.setenv("AUTOSE_API_KEY", "sk-test-env-000")
+    path = tmp_path / "xdg" / "autose" / "config.yaml"
+    path.write_text("inference:\n  provider: openai-compatible\n"
+                    "  base_url: http://lab:8000/v1\n  model: m\n")
+    CredentialStore(tmp_path / "xdg" / "autose" / "credentials.yaml").save(
+        "openai-compatible", "sk-test-stored-222")
+    config = load_config(path, workspace_root=tmp_path / "ws", environment_key_for=target)
+    assert config.inference.api_key == expected
+    assert config.key_from_environment == (expected == "sk-test-env-000")

@@ -285,6 +285,8 @@ Seen while checking #46's fix (the PR for #46–#49), which still accepts these 
 
 ## Providers-903: Connect hands the user's server the `AUTOSE_API_KEY` meant for another provider, GHSA-m4wq-v2vg-x428
 
+**Fixed on the advisory's `ghsa-fix` branch:** `load_config(environment_key_for=)` applies the variable on a reload only to the provider and address configured at start-up. DR-036.c5 and DR-058.c901 are proved (`reload_keeps_env_key_to_its_target`, `new_session_on_replaced_key`); the witnesses below are kept untagged with a `_before` suffix.
+
 - Claims: DR-036.c5, "Where a provider's key comes from, in order: `AUTOSE_API_KEY` (for the
   configured provider, at start-up, as before); the credentials file; …"; DR-058.c901 (added),
   "The dashboard's default follows the same way, so a new session never starts on a key that was
