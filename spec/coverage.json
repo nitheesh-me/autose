@@ -1,10 +1,10 @@
 {
   "summary": {
-    "claims": 717,
-    "in_scope": 601,
+    "claims": 718,
+    "in_scope": 602,
     "by_status": {
       "out-of-scope": 116,
-      "proved": 572,
+      "proved": 573,
       "refuted": 27,
       "unmodelled": 2
     },
@@ -78,8 +78,8 @@
     ],
     "functions_in_modelled_modules": 642,
     "functions_mirrored": 263,
-    "mirrors_diff_tested": 316,
-    "mirrors_total": 506,
+    "mirrors_diff_tested": 317,
+    "mirrors_total": 507,
     "lean_theorems": 595,
     "sorry_free": true
   },
@@ -368,7 +368,7 @@
       "proved": 9
     },
     "DR-084": {
-      "proved": 11,
+      "proved": 12,
       "refuted": 2,
       "out-of-scope": 3
     },
@@ -10836,10 +10836,6 @@
         {
           "decl": "AutoSE.SmallModels.Escapes.outside_paths_pass",
           "issue": "GHSA-29vr-ww96-qrqg"
-        },
-        {
-          "decl": "AutoSE.SmallModels.Escapes.attached_option_values_pass",
-          "issue": "GHSA-xh7p-7qm4-2rm3"
         }
       ],
       "reason": ""
@@ -10956,6 +10952,23 @@
       ],
       "proved_by": [
         "AutoSE.SmallModels.readers_share_one_check"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-084.c910",
+      "dr": "DR-084",
+      "kind": "safety",
+      "status": "proved",
+      "quote": "A value glued to a short option is checked as a word of its own, as a value after `=` is: `file -f/etc/hostname`, `sort -o/abs/x` and `cp -t/abs/dir` are refused like `file -f /etc/hostname`.",
+      "python": [
+        "logic.common.tools.shell._candidates",
+        "logic.common.tools.shell._glued_value",
+        "logic.common.tools.shell.refuse_escaping_command"
+      ],
+      "proved_by": [
+        "AutoSE.SmallModels.Escapes.glued_option_values_checked"
       ],
       "refuted_by": [],
       "reason": ""
@@ -16132,6 +16145,13 @@
       "python": "logic.common.tools.shell._candidates",
       "lean": [
         "AutoSE.SmallModels.Shell.refuse"
+      ],
+      "status": "mirrored+diff-tested"
+    },
+    {
+      "python": "logic.common.tools.shell._glued_value",
+      "lean": [
+        "AutoSE.SmallModels.Shell.gluedValue"
       ],
       "status": "mirrored+diff-tested"
     },

@@ -38,22 +38,102 @@ theorem outside_paths_pass :
       none := by
   decide +kernel
 
-/-- DR-084: "it still refuses paths outside the workspace, but like before, a subshell or an
-expanded variable reaches the shell unexamined." (Tools-904.) A value glued to a short option is
-neither, and it is never examined: `_candidates` splits off an option's value only at `=`, and
-`_refuse_word` looks only at words that start with `/` or `~` or hold a `..` part. So
-`file -f/etc/hostname` (prints each line of the file), `sort -o/etc/x a.txt` and
-`cp -t/tmp a.txt` (write outside) pass the check, while the same paths as their own word, or
-after `--files-from=`, are refused. -/
-@[dr_refutes "DR-084.c7" "GHSA-xh7p-7qm4-2rm3"]
-theorem attached_option_values_pass :
-    refuse false onMachine (some proj) proj ["file", "-f/etc/hostname"] = none ∧
-    refuse false onMachine (some proj) proj ["grep", "-f/etc/hostname", "x", "a.txt"] = none ∧
-    refuse false onMachine (some proj) proj ["sort", "-o/tmp/out.txt", "a.txt"] = none ∧
-    refuse false onMachine (some proj) proj ["cp", "-t/tmp", "a.txt"] = none ∧
-    refuse false onMachine (some proj) proj ["file", "-f", "/etc/hostname"] = some .absolute ∧
-    refuse false onMachine (some proj) proj ["file", "--files-from=/etc/hostname"] =
+/-- Before the fix (Tools-904, GHSA-xh7p-7qm4-2rm3), kept as the record of the finding. DR-084:
+"it still refuses paths outside the workspace, but like before, a subshell or an expanded variable
+reaches the shell unexamined." A value glued to a short option is neither, and it was never
+examined: `_candidates` split off an option's value only at `=`, and `_refuse_word` looks only at
+words that start with `/` or `~` or hold a `..` part. So `file -f/etc/hostname` (prints each line
+of the file), `sort -o/etc/x a.txt` and `cp -t/tmp a.txt` (write outside) passed the check, while
+the same paths as their own word, or after `--files-from=`, were refused. -/
+theorem attached_option_values_pass_before :
+    refuseBefore false onMachine (some proj) proj ["file", "-f/etc/hostname"] = none ∧
+    refuseBefore false onMachine (some proj) proj ["grep", "-f/etc/hostname", "x", "a.txt"] = none ∧
+    refuseBefore false onMachine (some proj) proj ["sort", "-o/tmp/out.txt", "a.txt"] = none ∧
+    refuseBefore false onMachine (some proj) proj ["cp", "-t/tmp", "a.txt"] = none ∧
+    refuseBefore false onMachine (some proj) proj ["file", "-f", "/etc/hostname"] = some .absolute ∧
+    refuseBefore false onMachine (some proj) proj ["file", "--files-from=/etc/hostname"] =
       some .absolute := by
   decide +kernel
+
+/-- `firstRefusal` finds a refusal whenever one candidate has one. -/
+theorem firstRefusal_some (f : List Char → Option Refusal) (cs : List (List Char)) (c : List Char)
+    (hc : c ∈ cs) (hf : f c ≠ none) : firstRefusal f cs ≠ none := by
+  induction cs with
+  | nil => cases hc
+  | cons d ds ih =>
+    simp only [firstRefusal]
+    cases hd : f d with
+    | some r => simp
+    | none =>
+      simp only
+      rcases List.mem_cons.mp hc with rfl | hc
+      · exact absurd hd hf
+      · exact ih hc
+
+/-- The word loop refuses a command when a word not right after `cd` has a refused candidate. -/
+theorem wordsLoop_some (cands : String → List (List Char)) (m : List Char → Bool)
+    (root : Option (List (List Char))) (base : List (List Char)) :
+    ∀ (pre : List String) (prev : Option String) (w : String) (post : List String),
+      (pre.getLast?.or prev) ≠ some "cd" →
+      firstRefusal (refuseWord m root base) (cands w) ≠ none →
+      wordsLoop cands m root base prev (pre ++ w :: post) ≠ none := by
+  intro pre
+  induction pre with
+  | nil =>
+    intro prev w post hprev hw
+    simp only [List.getLast?_nil, Option.none_or] at hprev
+    simp only [List.nil_append, wordsLoop, hprev, ↓reduceIte]
+    revert hw
+    cases firstRefusal (refuseWord m root base) (cands w) <;> simp
+  | cons p ps ih =>
+    intro prev w post hprev hw
+    simp only [List.cons_append, wordsLoop]
+    have hlast : (ps.getLast?.or (some p)) ≠ some "cd" := by
+      cases ps with
+      | nil => simpa using hprev
+      | cons q qs =>
+        have h1 : (p :: q :: qs).getLast? = (q :: qs).getLast? := List.getLast?_cons_cons
+        have h2 : ((q :: qs).getLast?).isSome := by simp
+        revert hprev h2
+        rw [h1]
+        cases (q :: qs).getLast? <;> simp
+    split
+    · simp
+    · exact ih (some p) w post hlast hw
+
+/-- DR-084 (amended, GHSA-xh7p-7qm4-2rm3): "A value glued to a short option is checked as a word
+of its own, as a value after `=` is". For any word `-` + option letters + a value that starts with
+`/`, `~` or `.`, anywhere in a command but right after `cd`: when the value alone would be
+refused, so is the command. With the four commands of the finding, and the forms that already
+were refused. -/
+@[dr_claim "DR-084.c910"]
+theorem glued_option_values_checked :
+    (∀ (m : List Char → Bool) (root : Option (List (List Char))) (base : List (List Char))
+        (pre post : List String) (w : String) (v : List Char),
+        pre.getLast? ≠ some "cd" → w ∉ operators → gluedValue w.toList = some v →
+        refuseWord m root base v ≠ none →
+        refuse false m root base (pre ++ w :: post) ≠ none) ∧
+    refuse false onMachine (some proj) proj ["file", "-f/etc/hostname"] = some .absolute ∧
+    refuse false onMachine (some proj) proj ["grep", "-f/etc/hostname", "x", "a.txt"] =
+      some .absolute ∧
+    refuse false onMachine (some proj) proj ["sort", "-o/tmp/out.txt", "a.txt"] = some .absolute ∧
+    refuse false onMachine (some proj) proj ["cp", "-t/tmp", "a.txt"] = some .absolute ∧
+    refuse false onMachine (some proj) proj ["grep", "-cf/etc/hostname", "a.txt"] =
+      some .absolute ∧
+    refuse false onMachine (some proj) proj ["tar", "-cf../x.tar", "."] = some .parent ∧
+    refuse false onMachine (some proj) proj ["file", "-f~/x"] = some .home ∧
+    refuse false onMachine (some proj) proj ["file", "-f", "/etc/hostname"] = some .absolute ∧
+    refuse false onMachine (some proj) proj ["ls", "-la", "-n5", "-I./inc"] = none := by
+  refine ⟨?_, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel,
+    by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel⟩
+  intro m root base pre post w v hpre hop hg hv
+  have hc : v ∈ candidates w := by
+    simp only [candidates, hop, ↓reduceIte, hg]
+    simp
+  have hw := wordsLoop_some candidates m root base pre none w post
+    (by simpa using hpre) (firstRefusal_some _ _ v hc hv)
+  simp only [refuse, Bool.false_eq_true, ↓reduceIte]
+  revert hw
+  cases wordsLoop candidates m root base none (pre ++ w :: post) <;> simp
 
 end AutoSE.SmallModels.Escapes

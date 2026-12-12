@@ -543,14 +543,41 @@ def _words(command: str) -> list[str]:
 
 
 def _candidates(word: str) -> list[str]:
-    """The word itself, plus an option's or assignment's value."""
+    """The word itself, plus an option's or assignment's value.
+
+    A value can follow `=` (``--file=/etc/passwd``) or be glued to a short
+    option (``-f/etc/passwd``, ``-cf/etc/passwd``, ``-o../x``): `file`,
+    `grep`, `sort`, `cp` and most programs read ``-fVALUE`` as ``-f VALUE``.
+    """
     if word in _OPERATORS:
         return []
     found = [word]
     match = _ASSIGNMENT.match(word)
     if match and match.group("value"):
         found.append(match.group("value"))
+    glued = _glued_value(word)
+    if glued:
+        found.append(glued)
     return found
+
+
+def _glued_value(word: str) -> str | None:
+    """The path a short option's glued value starts, or None.
+
+    After the dash, option letters and digits (``-cf``) run up to the first
+    other character; from there on is the value when it starts a path the
+    check reads (``/``, ``~`` or ``.``). A value that starts with a letter is
+    relative, and a ``..`` in it is already seen in the whole word, whose
+    first part is one name either way.
+    """
+    if not word.startswith("-") or word.startswith("--"):
+        return None
+    index = 1
+    while index < len(word) and word[index].isascii() and word[index].isalnum():
+        index += 1
+    if index < 2 or index >= len(word) or word[index] not in "/~.":
+        return None
+    return word[index:]
 
 
 #: Device files a command may name: they read or write nothing of the

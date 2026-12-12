@@ -6,8 +6,8 @@ What is modelled exactly:
 * `_strip_heredocs`: a line holding `<<TAG` (the regex `<<-?[ \t]*(['"]?)(\w+)\1`, found
   anywhere in the line, quotes included) hides every following line up to a line that is `TAG`
   once stripped;
-* `_candidates`, `_refuse_word`, `_resolve`, `_lands_inside` and the two loops of
-  `refuse_escaping_command`, over the shell words;
+* `_candidates` (with `_glued_value`), `_refuse_word`, `_resolve`, `_lands_inside` and the two
+  loops of `refuse_escaping_command`, over the shell words;
 * `os.path.normpath` on an absolute path, as components.
 
 What is abstracted:
@@ -77,12 +77,32 @@ def assignmentValue (w : List Char) : Option (List Char) :=
     else none
   | [] => none
 
-/-- `_candidates`. -/
-def candidates (w : String) : List (List Char) :=
+/-- `_candidates` before GHSA-xh7p-7qm4-2rm3: the word and an assignment's value only. -/
+def candidatesBefore (w : String) : List (List Char) :=
   if w ∈ operators then [] else
   match assignmentValue w.toList with
   | some v => if v = [] then [w.toList] else [w.toList, v]
   | none => [w.toList]
+
+/-- `_glued_value`: after one dash (not two), the ASCII letters and digits of the options, then
+the value, when it starts with `/`, `~` or `.`. -/
+@[py_mirror "logic.common.tools.shell._glued_value"]
+def gluedValue (w : List Char) : Option (List Char) :=
+  match w with
+  | '-' :: rest =>
+    if rest.head? = some '-' then none else
+    let letters := rest.takeWhile Char.isAlphanum
+    let v := rest.drop letters.length
+    if letters = [] then none else
+    match v with
+    | c :: _ => if c = '/' || c = '~' || c = '.' then some v else none
+    | [] => none
+  | _ => none
+
+/-- `_candidates`: the word, an assignment's value, and a short option's glued value. -/
+def candidates (w : String) : List (List Char) :=
+  if w ∈ operators then [] else
+  candidatesBefore w ++ (match gluedValue w.toList with | some v => [v] | none => [])
 
 inductive Refusal where
   | home | absolute | parent | cd
@@ -111,15 +131,16 @@ def firstRefusal (f : List Char → Option Refusal) : List (List Char) → Optio
     | none => firstRefusal f cs
 
 /-- The first loop: every word not right after `cd`, by its candidates. -/
-def wordsLoop (machine : List Char → Bool) (root : Option (List (List Char)))
-    (base : List (List Char)) : Option String → List String → Option Refusal
+def wordsLoop (cands : String → List (List Char)) (machine : List Char → Bool)
+    (root : Option (List (List Char))) (base : List (List Char)) :
+    Option String → List String → Option Refusal
   | _, [] => none
   | prev, w :: ws =>
     let here := if prev = some "cd" then none
-      else firstRefusal (refuseWord machine root base) (candidates w)
+      else firstRefusal (refuseWord machine root base) (cands w)
     match here with
     | some r => some r
-    | none => wordsLoop machine root base (some w) ws
+    | none => wordsLoop cands machine root base (some w) ws
 
 /-- The second loop: each `cd` and the word after it. -/
 def cdLoop (root : Option (List (List Char))) (base : List (List Char)) :
@@ -143,7 +164,16 @@ def cdLoop (root : Option (List (List Char))) (base : List (List Char)) :
 def refuse (homeVar : Bool) (machine : List Char → Bool) (root : Option (List (List Char)))
     (base : List (List Char)) (words : List String) : Option Refusal :=
   if homeVar then some .home else
-  match wordsLoop machine root base none words with
+  match wordsLoop candidates machine root base none words with
+  | some r => some r
+  | none => cdLoop root base words
+
+/-- `refuse_escaping_command` before GHSA-xh7p-7qm4-2rm3, with `candidatesBefore`. -/
+def refuseBefore (homeVar : Bool) (machine : List Char → Bool)
+    (root : Option (List (List Char))) (base : List (List Char)) (words : List String) :
+    Option Refusal :=
+  if homeVar then some .home else
+  match wordsLoop candidatesBefore machine root base none words with
   | some r => some r
   | none => cdLoop root base words
 

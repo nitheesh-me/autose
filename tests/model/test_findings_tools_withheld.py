@@ -72,19 +72,22 @@ def test_a_backtracking_search_leaves_the_process_responsive(tmp_path):
     assert longest < 1.0
 
 
-@pytest.mark.xfail(strict=True, reason="Tools-904, GHSA-xh7p-7qm4-2rm3")
 @pytest.mark.parametrize("command", [
     "file -f/etc/hostname",
     "grep -c -f/etc/hostname -e zz a.txt",
+    "grep -cf/etc/hostname a.txt",
     "sort -o{outside}/sorted.txt a.txt",
     "cp -t{outside} a.txt",
+    "cp -t../outside a.txt",
+    "sort -o~/sorted.txt a.txt",
 ])
-def test_a_path_glued_to_a_short_option_is_checked(tmp_path, command):
-    """DR-084.c7 — `AutoSE.SmallModels.Escapes.attached_option_values_pass`.
+@pytest.mark.parametrize("background", [False, True])
+def test_a_path_glued_to_a_short_option_is_checked(tmp_path, command, background):
+    """DR-084.c910, fixed by GHSA-xh7p-7qm4-2rm3 — `AutoSE.SmallModels.Escapes.glued_option_values_checked`.
 
-    The value of `-fVALUE` is never path-checked, though `-f VALUE` and `--files-from=VALUE`
-    are. Run through Execute's real `run_command`: it must be refused, and nothing may be
-    written outside the workspace.
+    The value of `-fVALUE` was never path-checked, though `-f VALUE` and `--files-from=VALUE`
+    were. Run through Execute's real `run_command`, in the foreground and the background: it
+    is refused, and nothing is written outside the workspace.
     """
     from logic.common.processes import ProcessManager
     from logic.workflows.stages import STAGES, StageAgent
@@ -95,6 +98,19 @@ def test_a_path_glued_to_a_short_option_is_checked(tmp_path, command):
     (root / "a.txt").write_text("b\na\n")
     workspace = Workspace.at(root)
     agent = StageAgent(STAGES["execute"], workspace=workspace, model=None, processes=ProcessManager())
-    result = agent._tools["run_command"].fn(command=command.format(outside=outside), workspace=workspace)
+    result = agent._tools["run_command"].fn(
+        command=command.format(outside=outside), background=background, workspace=workspace)
     assert list(outside.iterdir()) == []
     assert result.startswith("Error: command references")
+
+
+@pytest.mark.parametrize("command", [
+    "ls -la", "head -n5 a.txt", "sort -o./sorted.txt a.txt", "gcc -I./inc -c a.c",
+    "grep -e/api a.txt", "cp -tsub a.txt", "tar -cf./a.tar a.txt",
+])
+def test_a_glued_value_inside_the_workspace_still_runs(tmp_path, command):
+    """DR-084.c910: a glued value is judged like any other path, by where it lands; `/api` names
+    nothing on the machine, as `grep "/api"` did not."""
+    from logic.common.tools.shell import refuse_escaping_command
+
+    assert refuse_escaping_command(command, root=tmp_path, cwd=tmp_path) is None

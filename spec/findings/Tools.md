@@ -423,8 +423,13 @@ patient looks can each last 600 s: two and a half hours of a stage counted as pr
   files outside the workspace. A `grep` or `sort` standing allowance (offered after one approval
   of `grep -rn x .` or `sort a.txt`) covers these commands. The regex check before DR-084
   (`54c8e04`) missed them too.
-- Lean: `AutoSE.SmallModels.Escapes.attached_option_values_pass`.
-- Test: `test_a_path_glued_to_a_short_option_is_checked` (4 strict xfails).
+- Lean: `AutoSE.SmallModels.Escapes.attached_option_values_pass` (now untagged as
+  `attached_option_values_pass_before`).
+- Test: `test_a_path_glued_to_a_short_option_is_checked` (was 4 strict xfails).
+- **Fixed** (GHSA-xh7p-7qm4-2rm3 fork PR): `_candidates` also checks `_glued_value`, the value
+  after a short option's letters when it starts with `/`, `~` or `.`. DR-084 amended; the new
+  claim DR-084.c910 is proved by `AutoSE.SmallModels.Escapes.glued_option_values_checked`
+  for every such word. DR-084.c7 stays refuted by GHSA-29vr-ww96-qrqg.
 - Severity: high. It reads and writes outside the workspace from every stage with `run_command`;
   behind only the approval prompt, which a standing allowance or auto-approval removes.
 - Security: yes (CWE-22).
