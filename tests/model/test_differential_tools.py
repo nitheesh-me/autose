@@ -422,14 +422,24 @@ def test_child_environment(model, env, unbuffered):
 _REAL_RUN = subprocess.run
 
 
+def _as_git(argv):
+    """*argv* as git's, its program named plain `git` (run_git runs git by its absolute path,
+    found outside the workspace), or None when it does not run git. In the sandbox (DR-086),
+    git is what bubblewrap runs after its `--`; the sandbox's own one-time check of bubblewrap
+    is not git."""
+    if os.path.basename(argv[0]) != "git":
+        if "--" not in argv or os.path.basename(argv[argv.index("--") + 1]) != "git":
+            return None
+        argv = argv[argv.index("--") + 1 :]
+    return ["git", *argv[1:]]
+
+
 def _run_git_capture(argv_out, kwargs_out, completed):
     def fake(argv, **kwargs):
-        if argv[0] != "git":
-            # In the sandbox (DR-086), git is what bubblewrap runs after its `--`; the
-            # sandbox's own one-time check of bubblewrap is not git, and really runs.
-            if "git" not in argv:
-                return _REAL_RUN(argv, **kwargs)
-            argv = argv[argv.index("--") + 1 :]
+        git = _as_git(argv)
+        if git is None:
+            return _REAL_RUN(argv, **kwargs)
+        argv = git
         argv_out.append(argv)
         kwargs_out.append(kwargs)
         return completed
@@ -443,7 +453,9 @@ def test_git_environment(model, env):
     argvs, kwargs = [], []
     done = subprocess.CompletedProcess([], 0, stdout="", stderr="")
     with mock.patch.dict(os.environ, env, clear=True), \
-            mock.patch.object(repository.subprocess, "run", _run_git_capture(argvs, kwargs, done)):
+            mock.patch.object(repository.subprocess, "run", _run_git_capture(argvs, kwargs, done)), \
+            mock.patch.object(repository, "_carried", lambda root, git: []), \
+            mock.patch.object(repository, "_git_program", lambda root: "git"):
         repository.run_git("/tmp", "status")
     assert kwargs[0].get("shell", False) is False
     pairs = [[k, v] for k, v in env.items()]
@@ -472,16 +484,23 @@ def test_git_request(model, tmp_path_factory, kind, path, staged, n, where):
     sub = where != "top"
 
     def fake(argv, **kw):
-        if argv[0] != "git":
-            # In the sandbox (DR-086), git is what bubblewrap runs after its `--`; the
-            # sandbox's own one-time check of bubblewrap is not git, and really runs.
-            if "git" not in argv:
-                return _REAL_RUN(argv, **kw)
-            argv = argv[argv.index("--") + 1 :]
+        git = _as_git(argv)
+        if git is None:
+            return _REAL_RUN(argv, **kw)
+        argv = git
         # `run_git` switches off what a repository's config could run (DR-025.c910,
         # `AutoSE.Tools.GitGuard.harden`); compared here without it.
-        assert argv[2:8] == list(repository._NO_PROGRAMS)
-        argv = [a for a in [*argv[:2], *argv[8:]] if a not in ("--no-ext-diff", "--no-textconv")]
+        pins = len(repository._NO_PROGRAMS)
+        assert argv[2 : 2 + pins] == list(repository._NO_PROGRAMS)
+        argv = [
+            a for a in [*argv[:2], *argv[2 + pins :]]
+            if a not in ("--no-ext-diff", "--no-textconv", "--no-show-signature",
+                         "--ignore-submodules=dirty")
+        ]
+        # Before each call, `run_git` lists the config files git reads (DR-025.c911): a
+        # check of its own, not a call the model describes. Here it names none.
+        if argv[2:3] == ["config"]:
+            return subprocess.CompletedProcess([], 0, stdout="", stderr="")
         argvs.append(argv)
         kwargs.append(kw)
         if argv[2:] == ["rev-parse", "--show-prefix"]:
@@ -490,7 +509,11 @@ def test_git_request(model, tmp_path_factory, kind, path, staged, n, where):
             return subprocess.CompletedProcess([], 0, stdout="ws/\n" if sub else "\n", stderr="")
         return subprocess.CompletedProcess([], 0, stdout="out", stderr="")
 
-    with mock.patch.object(repository.subprocess, "run", fake):
+    # No setting carried from the person's own git config (`_carried`): its read is not a call
+    # the model describes.
+    with mock.patch.object(repository.subprocess, "run", fake), \
+            mock.patch.object(repository, "_carried", lambda root, git: []), \
+            mock.patch.object(repository, "_git_program", lambda root: "git"):
         if kind == "status":
             result = git_tools.git_status(workspace=ws)
         elif kind == "diff":

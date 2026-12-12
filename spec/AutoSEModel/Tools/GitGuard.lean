@@ -10,26 +10,55 @@ every call (`_harden`).
 Modelled: the argument list `_harden` builds, and the `.git`-part check on the path relative to
 the workspace (case is folded in Python; here names are compared as given, and the folder a
 `.git` file or link leads to is not modelled).
+
+DR-025.c911 (GHSA-hm4q-8m75-7h35) adds where git's config comes from: the files git reads are
+an allowlist, AutoSE's own command line and config files outside the workspace or in git's own
+folder there. git's own rules (which files it reads under which variables, which folder it takes
+as a repository) are stated as definitions, from git's documentation and source
+(`setup.c: is_git_directory`), with the version differences the review found (`GIT_CONFIG_GLOBAL`
+since 2.32, `safe.bareRepository` since 2.38) as inputs. Which files git lists as read
+(`--show-origin --includes`) is an input too: `run_git` checks that list, it does not compute it.
 -/
 import AutoSEModel.Trace
+import AutoSEModel.Tools.Env
 
 namespace AutoSE.Tools.GitGuard
 
-/-- `_NO_PROGRAMS`. -/
-def noPrograms : List String :=
+/-- The first three pins of `_NO_PROGRAMS` (DR-025.c910). -/
+def programPins : List String :=
   ["-c", "core.fsmonitor=", "-c", "core.hooksPath=/dev/null", "-c", "diff.external="]
+
+/-- The rest (DR-025.c911): no bare repository found by discovery, no signature check, no
+signing program, and no git started inside a submodule. -/
+def discoveryAndSigningPins : List String :=
+  ["-c", "safe.bareRepository=explicit", "-c", "log.showSignature=false",
+   "-c", "gpg.program=", "-c", "gpg.x509.program=", "-c", "gpg.ssh.program=",
+   "-c", "diff.submodule=short", "-c", "status.submoduleSummary=false"]
+
+/-- `_NO_PROGRAMS`. -/
+def noPrograms : List String := programPins ++ discoveryAndSigningPins
 
 /-- `_DIFFING`. -/
 def diffing : List String := ["diff", "log", "show"]
 
-/-- Insert the diff switches right after the first argument that is not an option, when it is a
-diffing subcommand. -/
+/-- `_SIGNED`. -/
+def signed : List String := ["log", "show"]
+
+/-- `_SUBMODULES`. -/
+def submodules : List String := ["status", "diff"]
+
+/-- The switches that follow subcommand `s`. -/
+def switchesFor (s : String) : List String :=
+  (if s ∈ diffing then ["--no-ext-diff", "--no-textconv"] else []) ++
+  (if s ∈ signed then ["--no-show-signature"] else []) ++
+  (if s ∈ submodules then ["--ignore-submodules=dirty"] else [])
+
+/-- Insert the switches right after the first argument that is not an option. -/
 def insertAfterSub : List String → List String
   | [] => []
   | a :: rest =>
     if a.startsWith "-" then a :: insertAfterSub rest
-    else if a ∈ diffing then a :: "--no-ext-diff" :: "--no-textconv" :: rest
-    else a :: rest
+    else a :: (switchesFor a ++ rest)
 
 /-- `_harden`. -/
 @[py_mirror "logic.common.repository._harden"]
@@ -40,10 +69,9 @@ def subOf : List String → Option String
   | [] => none
   | a :: rest => if a.startsWith "-" then subOf rest else some a
 
-/-- After a diffing subcommand, the two switches come next. -/
-theorem switches_follow_diffing (args : List String) (s : String) (hs : subOf args = some s)
-    (hd : s ∈ diffing) :
-    ∃ pre post, insertAfterSub args = pre ++ s :: "--no-ext-diff" :: "--no-textconv" :: post := by
+/-- After the subcommand, its switches come next. -/
+theorem switches_follow (args : List String) (s : String) (hs : subOf args = some s) :
+    ∃ pre post, insertAfterSub args = pre ++ s :: (switchesFor s ++ post) := by
   induction args with
   | nil => simp [subOf] at hs
   | cons a rest ih =>
@@ -53,7 +81,16 @@ theorem switches_follow_diffing (args : List String) (s : String) (hs : subOf ar
       exact ⟨a :: pre, post, by simp [insertAfterSub, ha, h]⟩
     · simp only [subOf, ha, Bool.false_eq_true, ↓reduceIte, Option.some.injEq] at hs
       subst hs
-      exact ⟨[], rest, by simp [insertAfterSub, ha, hd]⟩
+      exact ⟨[], rest, by simp [insertAfterSub, ha]⟩
+
+/-- After a diffing subcommand, the two switches come next. -/
+theorem switches_follow_diffing (args : List String) (s : String) (hs : subOf args = some s)
+    (hd : s ∈ diffing) :
+    ∃ pre post, insertAfterSub args = pre ++ s :: "--no-ext-diff" :: "--no-textconv" :: post := by
+  obtain ⟨pre, post, h⟩ := switches_follow args s hs
+  refine ⟨pre, ((if s ∈ signed then ["--no-show-signature"] else []) ++
+    (if s ∈ submodules then ["--ignore-submodules=dirty"] else [])) ++ post, ?_⟩
+  rw [h]; simp [switchesFor, hd]
 
 /-- `Workspace.git_refusal`'s part check: a path (as its parts under the workspace) with a `.git`
 part is refused. -/
@@ -65,23 +102,26 @@ and `diff.external`, a diffing subcommand also gets `--no-ext-diff --no-textconv
 tools refuse any path with a `.git` part: `.git/config`, `.git/hooks/…`, a nested repository's. -/
 @[dr_claim "DR-025.c910"]
 theorem git_runs_no_configured_program :
-    (∀ args, (harden args).take 6 = noPrograms) ∧
+    (∀ args, (harden args).take 6 = programPins) ∧
     (∀ args s, subOf args = some s → s ∈ diffing →
       ∃ pre post, harden args = noPrograms ++ pre ++ s :: "--no-ext-diff" :: "--no-textconv" :: post) ∧
     (∀ pre post : List String, gitRefused (pre ++ ".git" :: post) = true) := by
   refine ⟨fun args => ?_, fun args s hs hd => ?_, fun pre post => ?_⟩
-  · simp [harden, noPrograms]
+  · simp [harden, noPrograms, programPins]
   · obtain ⟨pre, post, h⟩ := switches_follow_diffing args s hs hd
     exact ⟨pre, post, by simp [harden, h]⟩
   · simp [gitRefused]
 
 /-- The cases `tests/test_git_config_guard.py::test_harden_matches_the_model` checks. -/
 theorem harden_examples :
-    harden ["status", "--porcelain"] = noPrograms ++ ["status", "--porcelain"] ∧
+    harden ["status", "--porcelain"] =
+      noPrograms ++ ["status", "--ignore-submodules=dirty", "--porcelain"] ∧
     harden ["--literal-pathspecs", "diff", "--", "."] =
-      noPrograms ++ ["--literal-pathspecs", "diff", "--no-ext-diff", "--no-textconv", "--", "."] ∧
+      noPrograms ++ ["--literal-pathspecs", "diff", "--no-ext-diff", "--no-textconv",
+        "--ignore-submodules=dirty", "--", "."] ∧
     harden ["--literal-pathspecs", "log", "-n", "5"] =
-      noPrograms ++ ["--literal-pathspecs", "log", "--no-ext-diff", "--no-textconv", "-n", "5"] ∧
+      noPrograms ++ ["--literal-pathspecs", "log", "--no-ext-diff", "--no-textconv",
+        "--no-show-signature", "-n", "5"] ∧
     harden ["rev-parse", "--show-prefix"] = noPrograms ++ ["rev-parse", "--show-prefix"] := by
   decide +kernel
 
@@ -90,5 +130,228 @@ theorem git_folder_refused :
     gitRefused [".git", "config"] = true ∧ gitRefused ["sub", ".git", "config"] = true ∧
     gitRefused [".git", "hooks", "pre-commit"] = true ∧ gitRefused ["notes", ".gitignore"] = false := by
   decide
+
+/-! ## Where git's config comes from (DR-025.c911) -/
+
+/-- Where a config file is, for the edit tools. -/
+inductive Place where
+  /-- In git's own folder in the workspace (`git_refusal` refuses it). -/
+  | gitFolder
+  /-- Anywhere else in the workspace: the edit tools write it. -/
+  | workspace
+  /-- Outside the workspace, where the edit tools cannot write. -/
+  | outside
+  deriving DecidableEq, Repr
+
+/-- What git reads: a config file, or AutoSE's own command line. -/
+inductive Source where
+  | file (place : Place)
+  | commandLine
+  deriving DecidableEq, Repr
+
+/-- git's test for a folder it opens as a repository (`setup.c: is_git_directory`), on the top
+folder's entries: `HEAD`, and `objects` (or `GIT_OBJECT_DIRECTORY`) and `refs` either here or in
+the folder `commondir` names. Discovery takes it only when there is no `.git`. -/
+def gitTakesBare (entries : List String) (objectsFromEnv headValid : Bool) : Bool :=
+  !(entries.contains ".git") && headValid && entries.contains "HEAD" &&
+    (entries.contains "commondir" ||
+      ((entries.contains "objects" || objectsFromEnv) && entries.contains "refs"))
+
+/-- `_bare_at`: no `.git`, and `HEAD` with `refs` or `commondir`. -/
+@[py_mirror "logic.common.repository._bare_at"]
+def bareAt (entries : List String) : Bool :=
+  !(entries.contains ".git") && entries.contains "HEAD" &&
+    (entries.contains "refs" || entries.contains "commondir")
+
+/-- Every top folder git would open as a bare repository, `_bare_at` refuses: whatever the
+environment says about `objects`, and whether or not `HEAD` is valid. -/
+theorem gitTakesBare_bareAt (entries : List String) (objectsFromEnv headValid : Bool)
+    (h : gitTakesBare entries objectsFromEnv headValid = true) : bareAt entries = true := by
+  simp only [gitTakesBare, bareAt, Bool.and_eq_true, Bool.or_eq_true] at h ⊢
+  obtain ⟨⟨⟨hg, _⟩, hh⟩, hc | ⟨_, hr⟩⟩ := h
+  · exact ⟨⟨hg, hh⟩, Or.inr hc⟩
+  · exact ⟨⟨hg, hh⟩, Or.inl hr⟩
+
+/-- Where discovery from the workspace's top folder finds the repository. -/
+inductive Found where
+  /-- A `.git` at the top folder. -/
+  | dotGit
+  /-- The top folder itself, as a bare repository. -/
+  | top
+  /-- A folder above the workspace. -/
+  | above
+  deriving DecidableEq, Repr
+
+/-- Where the found repository's own config file is. -/
+def Found.place : Found → Place
+  | .dotGit => .gitFolder
+  | .top => .workspace
+  | .above => .outside
+
+/-- git's discovery at the top folder: a `.git` first; else the folder itself when git takes it
+as a bare repository, unless `safe.bareRepository=explicit` was given to a git that knows the
+setting (2.38+), when git stops (`none`); else the folders above. -/
+def discover (hasDotGit takesBare knowsExplicit : Bool) (args : List String) : Option Found :=
+  if hasDotGit then some .dotGit
+  else if takesBare then
+    (if knowsExplicit && decide ("safe.bareRepository=explicit" ∈ args) then none else some .top)
+  else some .above
+
+/-- git's rule for the system and global files it reads (git-config(1)): none of the system's
+under `GIT_CONFIG_NOSYSTEM=1`; for the global one, the file `GIT_CONFIG_GLOBAL` names when git
+knows that variable (2.32+), else the files under `HOME` and `XDG_CONFIG_HOME`; the null device
+holds none. -/
+def outsideFiles (env : Env.Env) (knowsGlobalVar : Bool) : List Source :=
+  (if Env.get env "GIT_CONFIG_NOSYSTEM" = some "1" then [] else [.file .outside]) ++
+  (if knowsGlobalVar && Env.get env "GIT_CONFIG_GLOBAL" = some "/dev/null" then []
+   else if Env.get env "HOME" = some "/dev/null" ∧ Env.get env "XDG_CONFIG_HOME" = some "/dev/null"
+   then [] else [.file .workspace])
+
+/-- `run_git`, as config read: `none` when no git subcommand runs. First `_bare_at`; then git
+lists the files it reads (`listed`: the found repository's own file and its includes, as places);
+any in the workspace outside git's folder refuses the call (`_workspace_config`); else git runs
+and reads those, the system and global ones `outsideFiles` allows, and the command line. -/
+@[py_mirror "logic.common.repository.run_git" "logic.common.repository._workspace_config"]
+def runGitSources (entries : List String) (objectsFromEnv headValid knowsExplicit
+    knowsGlobalVar : Bool) (includes : List Place) (upper : String → String) (env : Env.Env)
+    (inside : String → Bool) (args : List String) : Option (List Source) :=
+  if bareAt entries then none
+  else match discover (entries.contains ".git") (gitTakesBare entries objectsFromEnv headValid)
+      knowsExplicit (harden args) with
+    | none => none
+    | some f =>
+      if Place.workspace ∈ f.place :: includes then none
+      else some (outsideFiles (Env.gitEnv upper env inside) knowsGlobalVar ++
+        (f.place :: includes).map Source.file ++ [Source.commandLine])
+
+/-- `_CARRIED`. -/
+def carried : List String := ["safe.directory"]
+
+/-- `_carried`: of the system and global files (with where each is), those read for
+`safe.directory`: none in the workspace. -/
+@[py_mirror "logic.common.repository._carried"]
+def carriedFiles (files : List (Place × String)) : List (Place × String) :=
+  files.filter (·.1 != .workspace)
+
+/-- `_read_carried`: `git config --get-all` on one file prints the values, one a line; each is
+passed on as `name=value`. -/
+@[py_mirror "logic.common.repository._read_carried"]
+def readCarried (name : String) (values : List String) : List String :=
+  values.map (fun v => name ++ "=" ++ v)
+
+/-- The settings `_filter_pins` gives each filter driver. -/
+def filterSettings : List String := ["clean=", "smudge=", "process=", "required=false"]
+
+/-- `_filter_pins`, on the filter names the config listing holds (reading them from the listing
+is not modelled). -/
+@[py_mirror "logic.common.repository._filter_pins"]
+def filterPins (names : List String) : List String :=
+  names.flatMap (fun n => filterSettings.flatMap (fun st => ["-c", "filter." ++ n ++ "." ++ st]))
+
+/-- Every filter driver the config names is switched off: its clean, smudge and process commands
+are empty and it is not required, so git runs none of them. -/
+theorem filter_pins_cover (names : List String) (n : String) (hn : n ∈ names) :
+    ∀ st ∈ filterSettings, ("filter." ++ n ++ "." ++ st) ∈ filterPins names := by
+  intro st hst
+  simp only [filterPins, List.mem_flatMap]
+  exact ⟨n, hn, st, hst, by simp⟩
+
+/-- `run_git` refuses a call when a filter's name holds `=`: `-c filter.a=b.clean=` would set
+`filter.a` instead, so such a filter cannot be switched off on the command line. -/
+def filterNamesPinnable (names : List String) : Bool := names.all (fun n => !(n.toList.contains '='))
+
+/-- When the call goes ahead, no filter name holds `=`, so each pin's first `=` is the one
+before its value. -/
+theorem pinned_names_have_no_eq (names : List String) (h : filterNamesPinnable names = true)
+    (n : String) (hn : n ∈ names) : n.toList.contains '=' = false := by
+  simp only [filterNamesPinnable, List.all_eq_true, Bool.not_eq_true'] at h
+  exact h n hn
+
+/-- **DR-025.c911.** The config a git call reads is an allowlist: AutoSE's own command line and
+files outside the workspace or in git's own folder in it; never a file the edit tools write, on
+any git version (the bare layout `_bare_at` refuses, `HOME` and `XDG_CONFIG_HOME` point at the
+null device). Signature checks are pinned off and every signing program is empty, `log` and
+`show` get `--no-show-signature`, `status` and `diff` do not look inside submodules, every filter
+driver the config names is switched off, and only `safe.directory` is carried over, read from no
+file in the workspace. -/
+@[dr_claim "DR-025.c911"]
+theorem git_reads_no_workspace_config :
+    (∀ entries objectsFromEnv headValid knowsExplicit knowsGlobalVar includes upper env inside
+      args srcs,
+      runGitSources entries objectsFromEnv headValid knowsExplicit knowsGlobalVar includes upper
+        env inside args = some srcs →
+      ∀ s ∈ srcs, s ≠ Source.file .workspace) ∧
+    (∀ args, (harden args).take noPrograms.length = noPrograms) ∧
+    ["safe.bareRepository=explicit", "log.showSignature=false", "gpg.program=",
+      "gpg.x509.program=", "gpg.ssh.program=", "diff.submodule=short",
+      "status.submoduleSummary=false"].all (noPrograms.contains ·) = true ∧
+    (∀ args s, subOf args = some s → s ∈ signed →
+      ∃ pre post, harden args = noPrograms ++ pre ++ s ::
+        "--no-ext-diff" :: "--no-textconv" :: "--no-show-signature" :: post) ∧
+    (∀ args s, subOf args = some s → s ∈ submodules →
+      ∃ pre mid post, harden args = noPrograms ++ pre ++ s ::
+        (mid ++ "--ignore-submodules=dirty" :: post)) ∧
+    (∀ files, ∀ f ∈ carriedFiles files, f.1 ≠ .workspace) ∧
+    (∀ name values, name ∈ carried → ∀ v ∈ readCarried name values,
+      ∃ value, v = "safe.directory" ++ "=" ++ value) ∧
+    (∀ names n, n ∈ names → ∀ st ∈ filterSettings, ("filter." ++ n ++ "." ++ st) ∈ filterPins names) := by
+  refine ⟨?_, fun args => ?_, by decide, fun args s hs hd => ?_, fun args s hs hd => ?_,
+    fun files f hf => ?_, fun name values hn v hv => ?_, filter_pins_cover⟩
+  · intro entries objectsFromEnv headValid knowsExplicit knowsGlobalVar includes upper env inside
+      args srcs h s hs
+    obtain ⟨hno, hgl⟩ := Env.git_env_no_outside_config upper env inside
+    obtain ⟨hh, hx⟩ := Env.git_env_home upper env inside
+    unfold runGitSources at h
+    generalize Env.gitEnv upper env inside = E at h hno hgl hh hx
+    split at h
+    · cases h
+    · split at h
+      · cases h
+      · rename_i f _
+        split at h
+        · cases h
+        · rename_i hw
+          cases h
+          simp only [outsideFiles, hno, hgl, hh, hx, and_self, ↓reduceIte,
+            List.nil_append, List.mem_append, List.mem_map, List.mem_cons, List.not_mem_nil,
+            or_false] at hs
+          intro e
+          subst e
+          rcases hs with hs | hs
+          · split at hs <;> simp_all
+          · simp_all
+  · simp [harden]
+  · obtain ⟨pre, post, h⟩ := switches_follow args s hs
+    have hsw : switchesFor s = ["--no-ext-diff", "--no-textconv", "--no-show-signature"] := by
+      simp only [signed, List.mem_cons, List.not_mem_nil, or_false] at hd
+      rcases hd with rfl | rfl <;> decide
+    exact ⟨pre, post, by simp [harden, h, hsw]⟩
+  · obtain ⟨pre, post, h⟩ := switches_follow args s hs
+    refine ⟨pre, (switchesFor s).dropLast, post, ?_⟩
+    have hsw : switchesFor s = (switchesFor s).dropLast ++ ["--ignore-submodules=dirty"] := by
+      simp only [submodules, List.mem_cons, List.not_mem_nil, or_false] at hd
+      rcases hd with rfl | rfl <;> decide
+    rw [harden, h, hsw]
+    simp
+  · exact fun e => by simpa [carriedFiles, e] using (List.mem_filter.mp hf).2
+  · simp only [carried, List.mem_cons, List.not_mem_nil, or_false] at hn
+    subst hn
+    obtain ⟨l, _, rfl⟩ := List.mem_map.mp hv
+    exact ⟨l, rfl⟩
+
+/-- Not vacuous: an ordinary repository (a `.git`, no includes in the workspace) still runs, and
+reads its own config. -/
+theorem ordinary_repository_runs :
+    runGitSources [".git", "src"] false true true true [.outside] id [] (fun _ => false)
+      ["status"] =
+      some [.file .gitFolder, .file .outside, .commandLine] := by decide +kernel
+
+/-- What `_bare_at` is for: a git that ignores `safe.bareRepository` (older than 2.38) opens a
+top folder laid out with `HEAD` and `commondir` as a repository whose config is in the
+workspace. -/
+theorem old_git_opens_the_top (args : List String) :
+    discover false (gitTakesBare ["HEAD", "commondir"] false true) false args = some .top := by
+  have h : gitTakesBare ["HEAD", "commondir"] false true = true := by decide
+  simp [discover, h]
 
 end AutoSE.Tools.GitGuard

@@ -21,6 +21,10 @@ Three properties make that claim hold rather than merely sound plausible:
 * **Only the workspace.** When the workspace is a directory inside a larger
   repository, a call without a path is limited to it (``-- .``), so status,
   diff and log do not show the files around it.
+* **No config from the workspace.** git reads only AutoSE's own command line
+  and the config of a repository whose git folder the edit tools refuse, and
+  every program that config could name is switched off
+  (:mod:`logic.common.repository`, DR-025 amended).
 * **No revisions.** None of these handlers accepts a revision or a range.
   A revision is a place an option can hide (``--output=…`` behind a ``git
   log`` alias), and the questions the tier actually needs answered — what
