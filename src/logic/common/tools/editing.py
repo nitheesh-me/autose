@@ -72,6 +72,9 @@ def edit_file(
     refusal = workspace.settings_refusal(target)
     if refusal:
         return refusal
+    refusal = workspace.git_refusal(target)
+    if refusal:
+        return refusal
     if not target.exists():
         from .filesystem import not_found
 

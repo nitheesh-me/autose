@@ -478,6 +478,10 @@ def test_git_request(model, tmp_path_factory, kind, path, staged, n, where):
             if "git" not in argv:
                 return _REAL_RUN(argv, **kw)
             argv = argv[argv.index("--") + 1 :]
+        # `run_git` switches off what a repository's config could run (DR-025.c910,
+        # `AutoSE.Tools.GitGuard.harden`); compared here without it.
+        assert argv[2:8] == list(repository._NO_PROGRAMS)
+        argv = [a for a in [*argv[:2], *argv[8:]] if a not in ("--no-ext-diff", "--no-textconv")]
         argvs.append(argv)
         kwargs.append(kw)
         if argv[2:] == ["rev-parse", "--show-prefix"]:

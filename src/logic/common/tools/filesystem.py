@@ -615,6 +615,9 @@ def write_file(
     refusal = workspace.settings_refusal(target)
     if refusal:
         return refusal
+    refusal = workspace.git_refusal(target)
+    if refusal:
+        return refusal
     if target.exists() and not target.is_file():
         return f"Error: not a file: {path}"
     target.parent.mkdir(parents=True, exist_ok=True)

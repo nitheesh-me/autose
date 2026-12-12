@@ -53,6 +53,8 @@ reads the exact command first.
 
 **Amended (2026-12-12, GHSA-mxxf-jqv8-5x32):** Resolving the path through `Workspace` did not keep it inside: git reads pathspec magic even after `--`. Every call passes `--literal-pathspecs`, so git reads the path as a path: `:/x` and `:(top)x`, which would name `x` from the top of the repository, name a file under the workspace like any other. When the workspace is a directory inside a larger repository, or git cannot say where it is, a call without a path is limited to it (`-- .`), so status, diff and log show only the workspace's files. At a repository's top nothing is added, so its log is unchanged.
 
+**Amended (2026-12-12, git config programs):** A repository's `.git/config` names programs git runs, and these tools run without approval, so a config the agent wrote with `write_file` or `edit_file` ran a command nobody approved. The git tools run no program a repository's config names: every git call AutoSE makes passes `-c core.fsmonitor= -c core.hooksPath=/dev/null -c diff.external=`, and `diff`, `log` and `show` also pass `--no-ext-diff --no-textconv`; and `write_file` and `edit_file` refuse any path in git's own folder (a `.git` part anywhere in the workspace, a worktree's `.git` file, and the folder a `.git` file or link leads to).
+
 `_read_only()` in `workflows/stages.py` now returns `READ_ONLY_TOOL_NAMES`
 rather than restating a list, so a read-only tool added to the catalog reaches
 every entitled stage instead of whichever stage remembered to list it.

@@ -38,6 +38,29 @@ __all__ = [
 #: repository's diff, short enough that a hung git does not hang a stage.
 GIT_TIMEOUT_SECONDS = 30.0
 
+#: Configuration that would make a read-only git call run a program, switched
+#: off on every call AutoSE makes: `core.fsmonitor` runs on `status` and
+#: `diff`, a hook on some subcommands, `diff.external` on `diff` and `log -p`.
+#: A repository's `.git/config` names them, and nothing the agent did may
+#: decide what runs (DR-025, amended).
+_NO_PROGRAMS = ("-c", "core.fsmonitor=", "-c", "core.hooksPath=/dev/null", "-c", "diff.external=")
+
+#: Subcommands that also take ``--no-ext-diff`` and ``--no-textconv``: a diff
+#: driver or a textconv filter named in the config runs a program too.
+_DIFFING = frozenset({"diff", "log", "show"})
+
+
+def _harden(arguments: tuple[str, ...] | list[str]) -> list[str]:
+    """*arguments* (git's, after ``git --no-pager``) with every program a
+    repository's config could have git run switched off: ``-c`` settings
+    first, and ``--no-ext-diff --no-textconv`` right after a diffing
+    subcommand (the first argument that is not an option)."""
+    args = list(arguments)
+    at = next((k for k, value in enumerate(args) if not value.startswith("-")), len(args))
+    if at < len(args) and args[at] in _DIFFING:
+        args[at + 1 : at + 1] = ["--no-ext-diff", "--no-textconv"]
+    return [*_NO_PROGRAMS, *args]
+
 
 def run_git(root, *arguments: str) -> tuple[bool, str]:
     """Run one git subcommand under *root*. Returns ``(ok, output_or_message)``.
@@ -63,7 +86,7 @@ def run_git(root, *arguments: str) -> tuple[bool, str]:
     # the same git the user does — their version, their config, their
     # credential helpers — and pinning an absolute path would break
     # every environment that installs it somewhere else.
-    argv = ["git", "--no-pager", *arguments]
+    argv = ["git", "--no-pager", *_harden(arguments)]
     # In the sandbox too (DR-086): a repository's own config and hooks can
     # name a program git runs (`core.fsmonitor`), and the workspace's `.git`
     # is where a sandboxed command can write.

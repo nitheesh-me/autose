@@ -74,3 +74,11 @@ kind = "safety"
 scope = "model"
 reason = ""
 python = ["logic.common.tools.git._git", "logic.common.tools.git._scope", "logic.common.tools.git._pathspec"]
+
+[[claim]]
+id = "DR-025.c910"
+quote = "The git tools run no program a repository's config names: every git call AutoSE makes passes `-c core.fsmonitor= -c core.hooksPath=/dev/null -c diff.external=`, and `diff`, `log` and `show` also pass `--no-ext-diff --no-textconv`; and `write_file` and `edit_file` refuse any path in git's own folder"
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.repository._harden", "logic.common.repository.run_git", "logic.common.workspace.Workspace.git_refusal", "logic.common.tools.filesystem.write_file", "logic.common.tools.editing.edit_file"]

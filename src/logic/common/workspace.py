@@ -95,6 +95,50 @@ class Workspace:
             "you need from it and the person can look or make the change."
         )
 
+    def git_refusal(self, path: Path) -> str:
+        """An error for writing *path*, a resolved path, when it is in git's
+        own folder: a ``.git`` part anywhere under the workspace (a nested
+        repository's too), the folder the workspace's ``.git`` links to, or a
+        worktree's ``.git`` file and the folder it names; else "".
+
+        A repository's config names programs git runs (`core.fsmonitor`,
+        `diff.external`, a textconv driver, hooks), and the git tools run
+        without approval, so a file written there would run a command nobody
+        approved."""
+        if not self._in_git_folder(path):
+            return ""
+        return (
+            f"Error: {self.display(path)} is in git's own folder; the agent does not "
+            "write there, since git runs programs its config names. Say what you "
+            "need and the person can make the change."
+        )
+
+    def _in_git_folder(self, path: Path) -> bool:
+        try:
+            relative = path.relative_to(self.root)
+        except ValueError:
+            return False
+        if any(part.casefold() == ".git" for part in relative.parts):
+            return True
+        return any(path == folder or folder in path.parents for folder in self._git_folders())
+
+    def _git_folders(self) -> list[Path]:
+        """Where the workspace's ``.git`` leads: the folder it is or links to,
+        or the one a ``gitdir:`` line in a ``.git`` file names."""
+        dot = self.root / ".git"
+        folders: list[Path] = []
+        try:
+            if dot.is_file():
+                for line in dot.read_text(encoding="utf-8", errors="replace").splitlines():
+                    if line.startswith("gitdir:"):
+                        named = Path(line[len("gitdir:"):].strip())
+                        folders.append((named if named.is_absolute() else self.root / named).resolve())
+            elif dot.exists():
+                folders.append(dot.resolve())
+        except OSError:
+            pass
+        return folders
+
     def display(self, path: Path) -> str:
         """Render *path* relative to the root for model- and user-facing text."""
         try:
