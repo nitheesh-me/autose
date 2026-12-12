@@ -13,6 +13,11 @@ import fnmatch
 import os
 import re
 import stat
+
+try:  # not on Windows
+    import fcntl
+except ImportError:  # pragma: no cover
+    fcntl = None  # type: ignore[assignment]
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -365,12 +370,15 @@ def read_inside(
 
     A walk does not enter a linked folder, but it does list a linked file:
     one whose target is outside is not read (GHSA-3pfj-322f-pvrm). The path
-    is resolved and checked, opened without following a link (and without
-    waiting on a pipe), and then resolved and checked again: the file opened
-    must be the file the path names inside the workspace after the open, so
-    a link swapped in for the file or a folder above it, at any point, is not
-    read. With *limit*, a larger file is not read; with *strict*, text that
-    is not UTF-8 is not read either.
+    is resolved and checked, then opened without following a link (and
+    without waiting on a pipe). What decides is the opened file itself:
+    where the system says the descriptor is (`/proc/self/fd`, or
+    `F_GETPATH`) must lie inside the workspace, so no link swapped in for
+    the file or a folder above it, at any point, can be read. Where the
+    system cannot say, the path is resolved and checked again and must name
+    the opened file. Newlines are read as `read_text` reads them. With
+    *limit*, a larger file is not read; with *strict*, text that is not
+    UTF-8 is not read either.
     """
     flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
     try:
@@ -379,17 +387,35 @@ def read_inside(
         descriptor = os.open(workspace.resolve(path), flags)
         with open(descriptor, "rb") as handle:
             opened = os.fstat(handle.fileno())
-            named = os.stat(workspace.resolve(path))
-            if (opened.st_dev, opened.st_ino) != (named.st_dev, named.st_ino):
-                return None
             if not stat.S_ISREG(opened.st_mode):
                 return None
+            where = _descriptor_path(handle.fileno())
+            if where is not None:
+                if not workspace.contains(where):
+                    return None
+            else:
+                named = os.stat(workspace.resolve(path))
+                if (opened.st_dev, opened.st_ino) != (named.st_dev, named.st_ino):
+                    return None
             if limit is not None and opened.st_size > limit:
                 return None
             data = handle.read()
-        return data.decode("utf-8", errors="strict" if strict else "replace")
+        text = data.decode("utf-8", errors="strict" if strict else "replace")
+        return text.replace("\r\n", "\n").replace("\r", "\n")
     except (OSError, WorkspaceEscapeError, ValueError):
         return None
+
+
+def _descriptor_path(descriptor: int) -> str | None:
+    """Where the system says an open file is, or None if it cannot say."""
+    proc = Path(f"/proc/self/fd/{descriptor}")
+    if proc.is_symlink():
+        return os.readlink(proc)
+    getpath = getattr(fcntl, "F_GETPATH", None) if fcntl is not None else None
+    if getpath is not None:
+        raw = fcntl.fcntl(descriptor, getpath, bytes(1024))
+        return os.fsdecode(raw.split(b"\0", 1)[0])
+    return None
 
 
 def _folder_inside(path: Path, workspace: Workspace, seen: dict[Path, bool]) -> bool:

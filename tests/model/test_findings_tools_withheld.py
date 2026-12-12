@@ -261,3 +261,36 @@ def test_a_kept_check_that_is_not_utf8_is_not_kept(tmp_path):
     _keep_checks(workspace, kept)
     assert kept == {}
 
+
+def test_a_link_present_only_while_opening_is_not_read(tmp_path, monkeypatch):
+    """Review round 4: `sub` is a link outside only while the file is opened, and the real
+    folder is back for every later check; the opened file itself decides."""
+    import os as os_module
+
+    from logic.common.tools import filesystem
+
+    workspace, outside = _outside_layout(tmp_path)
+    (outside / "a.txt").write_text("MARKER-OUTSIDE\n")
+    sub, kept = workspace.root / "sub", workspace.root / "sub-real"
+    real_open = os_module.open
+
+    def open_through_a_link(path, flags, *args, **kwargs):
+        sub.rename(kept)
+        sub.symlink_to(outside, target_is_directory=True)
+        try:
+            return real_open(path, flags, *args, **kwargs)
+        finally:
+            sub.unlink()
+            kept.rename(sub)
+
+    monkeypatch.setattr(filesystem.os, "open", open_through_a_link)
+    assert filesystem.read_inside(sub / "a.txt", workspace) is None
+
+
+def test_read_inside_reads_newlines_as_read_text_does(tmp_path):
+    from logic.common.tools.filesystem import read_inside
+
+    workspace, _ = _outside_layout(tmp_path)
+    (workspace.root / "crlf.py").write_bytes(b"a = 1\r\nb = 2\r\n")
+    assert read_inside(workspace.root / "crlf.py", workspace) == "a = 1\nb = 2\n"
+
