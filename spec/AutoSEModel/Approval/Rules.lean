@@ -44,6 +44,8 @@ theorem patternFromAux_prefix : ∀ (fuel : Nat) (ws p : AutoSE.Allowance.Words)
         | (simp at h; subst h; simp; done)
         | (simp only [Option.map_eq_some_iff] at h; obtain ⟨inner, hi, rfl⟩ := h
            have := ih _ _ hi; simp_all [List.cons_prefix_cons]; done)
+        | (have := AutoSE.Allowance.groupPattern_prefix _ _ _ _ _ h
+           exact this.trans (List.prefix_refl _); done)
 
 theorem commandPattern_ok (part : Str) (p : Pattern) (h : commandPattern part = .ok p) :
     hasSyntax (withoutOutputShaping part) = false ∧

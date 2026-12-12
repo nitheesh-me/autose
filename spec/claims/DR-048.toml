@@ -82,3 +82,51 @@ kind = "safety"
 scope = "model"
 reason = ""
 python = ["logic.common.execution.ToolExecutor._resolve_approval", "gui.bridge.SessionBridge.revoke_allowance"]
+
+[[claim]]
+id = "DR-048.c11"
+quote = "A shell reserved word (`!`, `coproc`, `if`, `while`, …) or a word that opens a subshell or group (`(`, `{`) is only once, as a wrapper is."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.allowances._pattern_from"]
+
+[[claim]]
+id = "DR-048.c12"
+quote = "`sed` and `awk` take a program in their own language, which can write files and run commands, so they are inline code and only once."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.allowances._pattern_from"]
+
+[[claim]]
+id = "DR-048.c13"
+quote = "For a subcommand that groups actions of its own (every `gh` subcommand, `git submodule`, `git remote`, `git worktree`, `docker compose`, `uv pip`, …) the action is part of the pattern: `gh repo view` does not cover `gh repo delete`, nor `git submodule status` `git submodule foreach`."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.allowances._pattern_from", "logic.common.allowances._group_pattern"]
+
+[[claim]]
+id = "DR-048.c14"
+quote = "In such a group, options before the action are only once, a destructive action (`delete`, `remove`, `prune`, `foreach`, `run`, `set`, …) is only once, and of `gh`'s actions only those that read (`view`, `list`, `status`, `diff`, `checks`, `search`) are offered."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.allowances._group_pattern"]
+
+[[claim]]
+id = "DR-048.c15"
+quote = "Commands that overwrite files (`mv`, `cp`, `tee`, `ln`, `install`, `rsync`, `patch`, `tar`, `zip`, …), and options that make a command write a file or run a program (`git diff --output=…`, `git grep -O…`, `sort -o`), are only once: a shell command's writes are not journalled, so `/undo` cannot revert them."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.allowances._pattern_from", "logic.common.allowances._writing_option"]
+
+[[claim]]
+id = "DR-048.c16"
+quote = "`find` with `-fprint`, `-fprint0`, `-fprintf` or `-fls` writes a file, and is only once like `find -exec` and `find -delete`."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.allowances._command_pattern"]

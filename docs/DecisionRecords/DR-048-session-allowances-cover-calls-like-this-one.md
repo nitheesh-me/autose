@@ -3,7 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-10-18
 - **Decision owners:** AutoSE maintainers
-- **Scope:** new `src/logic/common/allowances.py` (`Allowance`, `AllowanceOffer`, `offer_for`); the bridge's `_Live.allowances`, `resolve_approval`, `revoke_allowance` and the approval payload in `src/gui/bridge.py`; `POST /api/allowances` (`id`); the approval card and allowance chips in `src/gui/static/app.js`; `TerminalApprovalGate` in `src/tui/approval.py`. Refines DR-044 and the terminal's "always allow"; DR-012's gate is unchanged.
+- **Scope:** new `src/logic/common/allowances.py` (`Allowance`, `AllowanceOffer`, `offer_for`); the bridge's `_Live.allowances`, `resolve_approval`, `revoke_allowance` and the approval payload in `src/gui/bridge.py`; `POST /api/allowances` (`id`); the approval card and allowance chips in `src/gui/static/app.js`; `TerminalApprovalGate` in `src/tui/approval.py`. Refines DR-044 and the terminal's "always allow"; DR-012's gate is unchanged. Amended for commands whose first word is not what runs, actions inside a subcommand, and commands that overwrite files (GHSA-6r79-m84v-487c): `_SHELL_KEYWORDS`, `_INLINE_PROGRAMS`, `_GROUPS`, `_DESTRUCTIVE_ACTIONS`, `_GH_READ_ACTIONS`, `_WRITING_OPTIONS`, `_group_pattern` and `_writing_option` in `allowances.py`.
 
 ## Context
 
@@ -42,6 +42,15 @@ with no offer shows "Only once:" and the reason instead of the button. Allowing
 answers any waiting call the new allowance covers. Chips under "Needs you" name
 what is allowed and revoke one allowance each. In the terminal, `a` on a
 call with no offer runs it once and says why the next one will still ask.
+
+**Amended (2026-12-12, GHSA-6r79-m84v-487c):** The first word is not always what runs, and the
+leading words did not always say what a command does. A shell reserved word (`!`, `coproc`,
+`if`, `while`, …) or a word that opens a subshell or group (`(`, `{`) is only once, as a wrapper is.
+`sed` and `awk` take a program in their own language, which can write files and run commands, so they are inline code and only once.
+For a subcommand that groups actions of its own (every `gh` subcommand, `git submodule`, `git remote`, `git worktree`, `docker compose`, `uv pip`, …) the action is part of the pattern: `gh repo view` does not cover `gh repo delete`, nor `git submodule status` `git submodule foreach`.
+In such a group, options before the action are only once, a destructive action (`delete`, `remove`, `prune`, `foreach`, `run`, `set`, …) is only once, and of `gh`'s actions only those that read (`view`, `list`, `status`, `diff`, `checks`, `search`) are offered.
+Commands that overwrite files (`mv`, `cp`, `tee`, `ln`, `install`, `rsync`, `patch`, `tar`, `zip`, …), and options that make a command write a file or run a program (`git diff --output=…`, `git grep -O…`, `sort -o`), are only once: a shell command's writes are not journalled, so `/undo` cannot revert them.
+`find` with `-fprint`, `-fprint0`, `-fprintf` or `-fls` writes a file, and is only once like `find -exec` and `find -delete`.
 
 ## Consequences
 

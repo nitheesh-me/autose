@@ -143,6 +143,22 @@ _WRAPPERS = frozenset(
     }
 )
 
+#: Shell reserved words. Each runs, tests or loops over the words after it,
+#: so the program named first is not what runs: allowing `! true` must not
+#: allow `! rm -rf .` (GHSA-6r79-m84v-487c).
+_SHELL_KEYWORDS = frozenset(
+    {
+        "!", "coproc", "{", "}", "(", ")", "[[", "]]", "if", "then", "elif", "else",
+        "fi", "while", "until", "for", "in", "do", "done", "case", "esac", "select",
+        "function",
+    }
+)
+
+#: Programs whose first argument is a program in their own language: a
+#: `sed` script can run commands (`e`) and write files (`w`, `-i`), an `awk`
+#: one can call `system()`. Like `python -c`, they are inline code.
+_INLINE_PROGRAMS = frozenset({"sed", "gsed", "awk", "gawk", "mawk", "nawk"})
+
 #: Commands whose next word is the program they run: the script or module is
 #: part of what was allowed, and an inline program (`-c`, `-e`) never is.
 _INTERPRETERS = re.compile(
@@ -164,6 +180,56 @@ _SUBCOMMANDS = frozenset(
     }
 )
 
+#: Subcommands that group actions of their own: the action is part of what was
+#: allowed, so allowing `git submodule status` does not allow `git submodule
+#: foreach …`, nor `gh repo view` `gh repo delete` (GHSA-6r79-m84v-487c). Every
+#: `gh` subcommand is such a group.
+_GROUPS = frozenset(
+    {
+        *(("git", sub) for sub in (
+            "submodule", "remote", "worktree", "notes", "bisect", "lfs", "sparse-checkout",
+            "reflog", "maintenance", "bundle", "replace", "hook", "range-diff",
+        )),
+        *((tool, sub) for tool in ("docker", "podman") for sub in (
+            "compose", "volume", "system", "image", "container", "network", "builder",
+            "buildx", "context", "plugin", "secret", "config", "swarm", "node", "service",
+            "stack", "manifest", "trust", "machine", "pod",
+        )),
+        ("uv", "pip"), ("uv", "python"), ("uv", "cache"), ("uv", "self"),
+        *(("npm", sub) for sub in (
+            "cache", "config", "owner", "dist-tag", "team", "access", "token", "org",
+            "profile", "hook",
+        )),
+        ("pnpm", "store"), ("yarn", "cache"), ("yarn", "config"),
+        ("pip", "cache"), ("pip", "config"), ("pip3", "cache"), ("pip3", "config"),
+        ("poetry", "env"), ("poetry", "cache"), ("poetry", "self"), ("poetry", "source"),
+        ("poetry", "config"), ("conda", "env"), ("conda", "config"), ("mamba", "env"),
+        ("kubectl", "config"), ("kubectl", "rollout"), ("helm", "repo"), ("helm", "plugin"),
+        ("helm", "registry"), ("terraform", "state"), ("terraform", "workspace"),
+        ("rustup", "toolchain"), ("rustup", "component"), ("rustup", "target"),
+        ("rustup", "self"), ("rustup", "override"), ("brew", "services"),
+        ("nix", "profile"), ("nix", "store"),
+    }
+)
+
+#: A group's actions that delete, stop, overwrite, publish, change settings
+#: or run an arbitrary command: one call at a time, always.
+_DESTRUCTIVE_ACTIONS = frozenset(
+    {
+        "delete", "remove", "rm", "rmi", "prune", "purge", "clean", "clear", "drop",
+        "uninstall", "destroy", "kill", "stop", "down", "archive", "unarchive", "rename",
+        "transfer", "sync", "set", "set-url", "set-head", "set-branches", "unset", "reset",
+        "edit", "push", "publish", "deploy", "lock", "revoke", "logout", "foreach", "run",
+        "exec", "up", "start", "restart", "create", "expire", "close", "merge", "comment",
+        "cancel", "rerun", "disable", "enable", "fork", "clone", "import", "move", "mv",
+        "use", "use-context", "set-context",
+        "set-credentials", "undo", "rollback", "pull", "migrate", "copy", "cp", "replace",
+    }
+)
+
+#: `gh` changes things on GitHub with almost every action; these only read.
+_GH_READ_ACTIONS = frozenset({"view", "list", "ls", "status", "diff", "checks", "search"})
+
 #: Subcommands that run the command after them; that command is part of the
 #: pattern in turn (`uv run pytest`, `npm run test`).
 _RUNNERS = frozenset(
@@ -184,6 +250,7 @@ _ARBITRARY = frozenset(
     {
         ("docker", "run"), ("docker", "exec"), ("podman", "run"), ("podman", "exec"),
         ("kubectl", "exec"), ("kubectl", "run"), ("gh", "api"), ("git", "config"),
+        ("git", "difftool"), ("git", "mergetool"), ("gh", "extension"), ("gh", "alias"),
     }
 )
 
@@ -193,8 +260,21 @@ _DESTRUCTIVE = frozenset(
     {
         "rm", "rmdir", "dd", "shred", "mkfs", "chmod", "chown", "chgrp", "kill",
         "pkill", "killall", "shutdown", "reboot", "truncate", "curl", "wget",
+        # Commands that overwrite files: a shell command's writes are not
+        # journalled, so `/undo` cannot put the old contents back. `tar` and
+        # `zip` also run a program an option names (`--to-command`, `-TT`).
+        "mv", "cp", "tee", "ln", "install", "rsync", "unlink", "sponge", "patch",
+        "tar", "zip", "unzip",
     }
 )
+
+#: Options that make an otherwise read-only command write a file or run a
+#: program: `git diff --output=src/main.py`, `git grep -O<program>`,
+#: `sort -o file`. Matched as the whole word or its `=`/attached form.
+_WRITING_OPTIONS = {
+    "git": ("--output", "-O", "--open-files-in-pager", "--ext-diff"),
+    "sort": ("-o", "--output"),
+}
 _DESTRUCTIVE_SUBCOMMANDS = frozenset(
     {
         ("git", "push"), ("git", "reset"), ("git", "clean"), ("git", "rebase"),
@@ -209,7 +289,9 @@ _DESTRUCTIVE_SUBCOMMANDS = frozenset(
 )
 
 #: `find` actions that run or delete.
-_FIND_ACTIONS = frozenset({"-exec", "-execdir", "-ok", "-okdir", "-delete"})
+_FIND_ACTIONS = frozenset(
+    {"-exec", "-execdir", "-ok", "-okdir", "-delete", "-fprint", "-fprint0", "-fprintf", "-fls"}
+)
 
 
 def offer_for(request: ApprovalRequest) -> AllowanceOffer:
@@ -352,18 +434,45 @@ def _command_pattern(command: str) -> tuple[list[str] | None, str]:
     if "=" in words[0] and not words[0].startswith("="):
         return None, "it sets environment variables first"
     if words[0] == "find" and _FIND_ACTIONS & set(words):
-        return None, "find with -exec or -delete runs or deletes things"
+        return None, "find with -exec, -delete or -fprint runs, deletes or writes things"
     return _pattern_from(words)
+
+
+def _writing_option(name: str, rest: list[str]) -> str | None:
+    """The option in *rest* that makes *name* write a file or run a program.
+
+    A long option counts alone or with `=value`; a short one anywhere in a
+    cluster (`sort -no out` is `-n -o out`), since what follows it is its value.
+    """
+    for word in rest:
+        if word == "--":
+            break
+        for option in _WRITING_OPTIONS.get(name, ()):
+            if option.startswith("--"):
+                if word == option or word.startswith(f"{option}="):
+                    return option
+            elif word.startswith("-") and not word.startswith("--") and option[1] in word[1:]:
+                return option
+    return None
 
 
 def _pattern_from(words: list[str]) -> tuple[list[str] | None, str]:
     program = words[0]
     name = program.rsplit("/", 1)[-1]
     rest = words[1:]
+    if program in _SHELL_KEYWORDS or program.startswith(("(", "{")):
+        # `! rm -rf .`, `coproc rm …`, `(rm …)`, `{rm,-rf,.}`: what runs is
+        # inside, not the first word.
+        return None, f"{program} runs the command after it as part of the shell's own syntax"
     if name in _WRAPPERS:
         return None, f"{name} runs whatever command it is given"
     if name in _DESTRUCTIVE:
         return None, f"{name} can only be allowed one call at a time"
+    if name in _INLINE_PROGRAMS:
+        return None, f"{name} runs the script it is given, which can write files or run commands"
+    option = _writing_option(name, rest)
+    if option is not None:
+        return None, f"{option} makes {name} write a file or run a program"
     if _INTERPRETERS.match(name):
         if not rest:
             return None, f"{name} with no script runs whatever it reads"
@@ -402,8 +511,29 @@ def _pattern_from(words: list[str]) -> tuple[list[str] | None, str]:
             if inner is None:
                 return None, reason
             return [program, sub, *inner], ""
+        if name == "gh" or (name, sub) in _GROUPS:
+            return _group_pattern(program, name, sub, rest[1:])
         return [program, sub], ""
     return [program], ""
+
+
+def _group_pattern(
+    program: str, name: str, sub: str, rest: list[str]
+) -> tuple[list[str] | None, str]:
+    """The pattern for `name sub …` when *sub* is a group of actions: the
+    action is part of it, and a destructive action is never offered."""
+    action = next((index for index, word in enumerate(rest) if not word.startswith("-")), None)
+    if action is None:
+        # Options only (`git remote -v`, `gh status`): exactly these words.
+        return [program, sub, *rest], ""
+    if action > 0:
+        # `gh repo -R owner/x delete`: an option before the action may take the
+        # next word as its value, so the action cannot be told apart.
+        return None, f"options before the {name} {sub} action change what it acts on"
+    verb = rest[0]
+    if verb in _DESTRUCTIVE_ACTIONS or (name == "gh" and verb not in _GH_READ_ACTIONS):
+        return None, f"{name} {sub} {verb} can only be allowed one call at a time"
+    return [program, sub, verb], ""
 
 
 #: What a rule written by hand may name, besides commands and hosts.

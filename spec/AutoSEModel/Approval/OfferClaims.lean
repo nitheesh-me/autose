@@ -186,4 +186,17 @@ theorem one_once_part_makes_chain_once (url : Url) (c : String) (hs : strip c.to
       exact ⟨a, b, c, d⟩
     · cases h
 
+/-- DR-048.c16: `find` with an action that writes a file (`-fprint`, `-fprint0`, `-fprintf`,
+`-fls`), runs or deletes is only once. -/
+@[dr_claim "DR-048.c16"]
+theorem find_writing_is_once (part : Str) (ws : List String)
+    (hs : hasSyntax (withoutOutputShaping part) = false)
+    (hw : shlexSplit (withoutOutputShaping part) = some ("find" :: ws))
+    (ha : ("find" :: ws).any (· ∈ findActions) = true) :
+    commandPattern part = .error .named := by
+  have hc : ("find".toList.contains '=' && !"find".startsWith "=") = false := by decide +kernel
+  have hf : ("find" == "find" && ("find" :: ws).any (· ∈ findActions)) = true := by
+    simpa using ha
+  simp only [commandPattern, hs, hw, hc, hf, Bool.false_eq_true, if_false, if_true]
+
 end AutoSE.Approval

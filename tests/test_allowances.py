@@ -198,3 +198,138 @@ def test_a_later_chain_runs_unasked_only_when_every_part_is_allowed():
 def test_a_rule_written_by_hand_is_one_command():
     with pytest.raises(ValueError, match="one command"):
         allowance_for_rule("run_command", "pip install && pytest")
+
+
+# -- GHSA-6r79-m84v-487c: the leading words must say what runs ---------------------
+
+
+@pytest.mark.parametrize(
+    "command",
+    ["! true", "! rm -rf .", "coproc rm -rf src", "(rm -rf .)", "( true )", "{rm,-rf,.}",
+     "{ rm -rf .; }", "if true", "while true", "uv run ! rm -rf .", "time rm -rf ."],
+)
+def test_a_shell_keyword_or_group_is_only_once(command):
+    """DR-048.c11 — `AutoSE.Allowance.syntax_wrappers_and_inline_code_never_offered`."""
+    assert _command(command).allowance is None
+
+
+def test_no_allowance_covers_what_a_shell_keyword_runs():
+    """GHSA-6r79-m84v-487c: allowing `! true` used to cover `! rm -rf .`."""
+    from logic.common.allowances import Allowance
+
+    for pattern in ("!", "coproc", "(", "{"):
+        for command in (f"{pattern} rm -rf .", f"{pattern} true"):
+            request = ApprovalRequest("run_command", {"command": command})
+            assert standing_for(request, (Allowance("run_command", pattern),)) is None
+
+
+@pytest.mark.parametrize(
+    ("allowed", "pattern", "other"),
+    [
+        ("gh repo view", "gh repo view", "gh repo delete x --yes"),
+        ("gh issue list", "gh issue list", "gh issue close 3"),
+        ("git submodule status", "git submodule status", "git submodule foreach rm -rf ."),
+        ("git remote -v", "git remote -v", "git remote -v add origin https://x"),
+        ("git worktree list", "git worktree list", "git worktree remove ../w"),
+        ("docker compose ps", "docker compose ps", "docker compose down -v"),
+        ("uv pip list", "uv pip list", "uv pip uninstall x"),
+    ],
+)
+def test_a_group_action_is_part_of_what_was_allowed(allowed, pattern, other):
+    """DR-048.c13 — `AutoSE.Allowance.group_pattern_names_the_action`."""
+    offer = _command(allowed)
+    assert offer.allowance is not None and offer.allowance.pattern == pattern
+    assert not offer.allowance.covers(ApprovalRequest("run_command", {"command": other}))
+
+
+@pytest.mark.parametrize(
+    ("command", "why"),
+    [
+        ("gh repo delete x --yes", "gh repo delete can only be allowed one call at a time"),
+        ("gh repo create x", "one call at a time"),
+        ("gh secret set TOKEN", "one call at a time"),
+        ("git submodule foreach rm -rf .", "git submodule foreach"),
+        ("docker compose up", "one call at a time"),
+        ("gh repo -R owner/x delete", "options before the gh repo action"),
+        ("git remote -v add origin u", "options before the git remote action"),
+        ("gh extension install x", "arbitrary"),
+    ],
+)
+def test_a_destructive_group_action_is_only_once(command, why):
+    """DR-048.c14 — `AutoSE.Allowance.destructive_subcommands_never_offered`."""
+    offer = _command(command)
+    assert offer.allowance is None
+    assert why in offer.reason
+
+
+@pytest.mark.parametrize(
+    "command",
+    ["mv a b", "cp a b", "tee out.txt", "ln -sf a b", "install a b", "rsync -a src/ dst/",
+     "patch -p1", "tar xf a.tar", "zip -r a.zip src", "/bin/cp a b", "sed -n 1p f",
+     "sed -i s/a/b/ f", "awk 1 f", "sort -o out in", "sort -no out in", "sort --output=out in",
+     "git diff --output=src/main.py", "git log --output=x", "git grep -Oless x",
+     "git grep --open-files-in-pager=vi x", "git diff --ext-diff", "find . -fprint out",
+     "find . -fls out"],
+)
+def test_a_command_that_overwrites_files_or_runs_a_program_is_only_once(command):
+    """DR-048.c12, c15, c16 — `AutoSE.Allowance.destructive_never_offered`."""
+    assert _command(command).allowance is None
+
+
+@pytest.mark.parametrize(
+    ("command", "pattern"),
+    [("git diff --stat", "git diff"), ("git log --oneline -- --output", "git log"),
+     ("sort -n data.txt", "sort"), ("gh status", "gh status"), ("uv pip install x", "uv pip install"),
+     ("git grep -n TODO", "git grep"), ("find . -name '*.py'", "find")],
+)
+def test_reading_forms_are_still_offered(command, pattern):
+    """The same commands without the writing option keep their standing yes."""
+    offer = _command(command)
+    assert offer.allowance is not None and offer.allowance.pattern == pattern
+
+
+def test_a_harmless_allowance_never_runs_a_destructive_command_unasked(tmp_path, monkeypatch):
+    """GHSA-6r79-m84v-487c, end to end: the terminal gate holds a standing yes for `! true`,
+    `sed -n`, `cp` and `git diff`, and the model then asks for a command none of them was given
+    for. Each must be put to the person (here nobody answers, which refuses), and the file
+    must be untouched."""
+    import io
+
+    from rich.console import Console
+
+    from logic.common.execution import ToolExecutor
+    from logic.common.tool import clone_tools
+    from logic.common.tools import catalog_subset
+    from logic.common.workspace import Workspace
+    from logic.inference.types import ToolCall
+    from tui.approval import TerminalApprovalGate
+
+    asked: list[str] = []
+
+    def nobody(*_args, **_kwargs):
+        asked.append("asked")
+        raise EOFError
+
+    monkeypatch.setattr("builtins.input", nobody)
+    keep = tmp_path / "keep.txt"
+    for allowed, command in [
+        ("! true", "! rm -f keep.txt"),
+        ("sed -n 1p keep.txt", "sed -i s/KEEP/GONE/ keep.txt"),
+        ("cp keep.txt copy.txt", "cp /dev/null keep.txt"),
+        ("git diff", "git diff --output=keep.txt"),
+    ]:
+        keep.write_text("KEEP\n")
+        asked.clear()
+        gate = TerminalApprovalGate(Console(file=io.StringIO()))
+        gate.adopt(_command(allowed).every)
+        executor = ToolExecutor(
+            clone_tools(catalog_subset("run_command")),
+            workspace=Workspace.at(tmp_path),
+            approval_gate=gate,
+        )
+        result = executor.execute(
+            ToolCall(id="c", name="run_command", arguments={"command": command}, raw_arguments="{}")
+        )
+        assert asked, f"{command} ran under the allowance for {allowed}"
+        assert not result.executed
+        assert keep.read_text() == "KEEP\n"

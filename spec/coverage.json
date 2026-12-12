@@ -1,11 +1,11 @@
 {
   "summary": {
-    "claims": 717,
-    "in_scope": 601,
+    "claims": 723,
+    "in_scope": 607,
     "by_status": {
       "out-of-scope": 116,
-      "proved": 572,
-      "refuted": 27,
+      "proved": 580,
+      "refuted": 25,
       "unmodelled": 2
     },
     "settled_pct": 99.7,
@@ -80,7 +80,7 @@
     "functions_mirrored": 263,
     "mirrors_diff_tested": 316,
     "mirrors_total": 506,
-    "lean_theorems": 595,
+    "lean_theorems": 599,
     "sorry_free": true
   },
   "by_dr": {
@@ -258,8 +258,7 @@
       "out-of-scope": 2
     },
     "DR-048": {
-      "proved": 8,
-      "refuted": 2
+      "proved": 16
     },
     "DR-049": {
       "proved": 3
@@ -6897,38 +6896,32 @@
       "id": "DR-048.c4",
       "dr": "DR-048",
       "kind": "safety",
-      "status": "refuted",
+      "status": "proved",
       "quote": "**Only once**, with the reason shown, for: shell syntax (`;`, `&&`, `|`, redirects, `$(…)`, backticks); leading environment assignments; wrappers that run an arbitrary command (`sudo`, `env`, `xargs`, `sh`, `bash`, `ssh`, …); inline code (`python -c`, `node -e`); options before a subcommand (`git -C elsewhere …`); container and remote execution (`docker run`, `kubectl exec`)",
       "python": [
         "logic.common.allowances.offer_for",
         "logic.common.allowances._syntax_reason",
         "logic.common.allowances._pattern_from"
       ],
-      "proved_by": [],
-      "refuted_by": [
-        {
-          "decl": "AutoSE.Allowance.bang_prefix_covers_rm",
-          "issue": "GHSA-6r79-m84v-487c"
-        }
+      "proved_by": [
+        "AutoSE.Allowance.syntax_wrappers_and_inline_code_never_offered"
       ],
+      "refuted_by": [],
       "reason": ""
     },
     {
       "id": "DR-048.c5",
       "dr": "DR-048",
       "kind": "safety",
-      "status": "refuted",
+      "status": "proved",
       "quote": "and commands that delete, change permissions, stop processes, reach the network or publish (`rm`, `chmod`, `kill`, `curl`, `git push`, `git reset`, `npm publish`, …).",
       "python": [
         "logic.common.allowances._pattern_from"
       ],
-      "proved_by": [],
-      "refuted_by": [
-        {
-          "decl": "AutoSE.Allowance.sibling_subcommands_covered",
-          "issue": "GHSA-6r79-m84v-487c"
-        }
+      "proved_by": [
+        "AutoSE.Allowance.destructive_subcommands_never_offered"
       ],
+      "refuted_by": [],
       "reason": ""
     },
     {
@@ -7004,6 +6997,99 @@
       ],
       "proved_by": [
         "AutoSE.Approval.Bridge.allowed_recorded_and_revocable"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-048.c11",
+      "dr": "DR-048",
+      "kind": "safety",
+      "status": "proved",
+      "quote": "A shell reserved word (`!`, `coproc`, `if`, `while`, …) or a word that opens a subshell or group (`(`, `{`) is only once, as a wrapper is.",
+      "python": [
+        "logic.common.allowances._pattern_from"
+      ],
+      "proved_by": [
+        "AutoSE.Allowance.syntax_wrappers_and_inline_code_never_offered"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-048.c12",
+      "dr": "DR-048",
+      "kind": "safety",
+      "status": "proved",
+      "quote": "`sed` and `awk` take a program in their own language, which can write files and run commands, so they are inline code and only once.",
+      "python": [
+        "logic.common.allowances._pattern_from"
+      ],
+      "proved_by": [
+        "AutoSE.Allowance.syntax_wrappers_and_inline_code_never_offered"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-048.c13",
+      "dr": "DR-048",
+      "kind": "safety",
+      "status": "proved",
+      "quote": "For a subcommand that groups actions of its own (every `gh` subcommand, `git submodule`, `git remote`, `git worktree`, `docker compose`, `uv pip`, …) the action is part of the pattern: `gh repo view` does not cover `gh repo delete`, nor `git submodule status` `git submodule foreach`.",
+      "python": [
+        "logic.common.allowances._pattern_from",
+        "logic.common.allowances._group_pattern"
+      ],
+      "proved_by": [
+        "AutoSE.Allowance.group_pattern_names_the_action"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-048.c14",
+      "dr": "DR-048",
+      "kind": "safety",
+      "status": "proved",
+      "quote": "In such a group, options before the action are only once, a destructive action (`delete`, `remove`, `prune`, `foreach`, `run`, `set`, …) is only once, and of `gh`'s actions only those that read (`view`, `list`, `status`, `diff`, `checks`, `search`) are offered.",
+      "python": [
+        "logic.common.allowances._group_pattern"
+      ],
+      "proved_by": [
+        "AutoSE.Allowance.destructive_subcommands_never_offered",
+        "AutoSE.Allowance.group_options_before_action"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-048.c15",
+      "dr": "DR-048",
+      "kind": "safety",
+      "status": "proved",
+      "quote": "Commands that overwrite files (`mv`, `cp`, `tee`, `ln`, `install`, `rsync`, `patch`, `tar`, `zip`, …), and options that make a command write a file or run a program (`git diff --output=…`, `git grep -O…`, `sort -o`), are only once: a shell command's writes are not journalled, so `/undo` cannot revert them.",
+      "python": [
+        "logic.common.allowances._pattern_from",
+        "logic.common.allowances._writing_option"
+      ],
+      "proved_by": [
+        "AutoSE.Allowance.destructive_never_offered"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-048.c16",
+      "dr": "DR-048",
+      "kind": "safety",
+      "status": "proved",
+      "quote": "`find` with `-fprint`, `-fprint0`, `-fprintf` or `-fls` writes a file, and is only once like `find -exec` and `find -delete`.",
+      "python": [
+        "logic.common.allowances._command_pattern"
+      ],
+      "proved_by": [
+        "AutoSE.Approval.find_writing_is_once"
       ],
       "refuted_by": [],
       "reason": ""

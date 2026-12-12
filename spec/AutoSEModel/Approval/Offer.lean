@@ -57,7 +57,8 @@ inductive Once where
   | noCommand | noHost | chain (n : Note)
   deriving DecidableEq, Repr
 
-def findActions : List String := ["-exec", "-execdir", "-ok", "-okdir", "-delete"]
+def findActions : List String :=
+  ["-exec", "-execdir", "-ok", "-okdir", "-delete", "-fprint", "-fprint0", "-fprintf", "-fls"]
 
 /-- `_command_pattern(part)`. -/
 @[py_mirror "logic.common.allowances._command_pattern"]

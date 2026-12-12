@@ -129,10 +129,13 @@ def test_recheck(model, ledger, line, available):
 
 PROGRAMS = st.sampled_from(["git", "gh", "npm", "uv", "python", "python3.12", "/usr/bin/python3",
                             "node", "rm", "sudo", "!", "coproc", "(git", "pytest", "ls", "make",
-                            "docker", "cargo", "go", "nix", "poetry"])
+                            "docker", "cargo", "go", "nix", "poetry", "sed", "awk", "mv", "tee",
+                            "sort", "{rm,-rf,.}", "if", "/bin/cp"])
 ARGS = st.sampled_from(["status", "push", "run", "repo", "view", "delete", "-m", "pip",
                         "install", "pytest", "test", "-c", "--version", "rm", "-rf", ".", "exec",
-                        "api", "foreach", "submodule", "tool", "shell", "x"])
+                        "api", "foreach", "submodule", "tool", "shell", "x", "compose", "up",
+                        "ps", "-v", "list", "--output", "--output=f", "-o", "-no", "-O", "--",
+                        "diff", "remote", "-i", "issue", "--outputs"])
 
 
 @mirrors("logic.common.allowances._pattern_from")
