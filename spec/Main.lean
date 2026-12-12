@@ -268,6 +268,7 @@ def eval (j : Json) : Except String Json := do
   | "tools_child_env" => Tools.Diff.eval "tools_child_env" j
   | "tools_git_env" => Tools.Diff.eval "tools_git_env" j
   | "tools_git_request" => Tools.Diff.eval "tools_git_request" j
+  | "tools_dispatch" => Tools.Diff.eval "tools_dispatch" j
   | "tools_git_translate" => Tools.Diff.eval "tools_git_translate" j
   | "tools_matches_name" => Tools.Diff.eval "tools_matches_name" j
   | "tools_facts" => Tools.Diff.eval "tools_facts" j
@@ -427,10 +428,11 @@ def eval (j : Json) : Except String Json := do
         pure (some fun _ => .decides d)
       | "raises" => let m ← getStr g "message"; pure (some fun _ => .raises m)
       | k => throw s!"unknown gate {k}"
-    let (res, evs) := Approval.Gate.execute (← getStrs j "tools") policy gate call
+    let schema := (j.getObjValAs? (Array String) "schema").toOption.map Array.toList
+    let (res, evs) := Approval.Gate.execute (← getStrs j "tools") policy gate call schema
     return Json.mkObj [("executed", toJson res.executed), ("approved", toJson res.approved),
       ("denial", match res.denial with
-        | some s => if res.approved then Json.null else toJson (String.ofList s)
+        | some s => toJson (String.ofList s)
         | none => Json.null),
       ("events", toJson (evs.map approvalEvent))]
   | "approval_tui_decide" =>
