@@ -485,8 +485,13 @@ def test_git_request(model, tmp_path_factory, kind, path, staged, n, where):
         assert argv[2 : 2 + pins] == list(repository._NO_PROGRAMS)
         argv = [
             a for a in [*argv[:2], *argv[2 + pins :]]
-            if a not in ("--no-ext-diff", "--no-textconv", "--no-show-signature")
+            if a not in ("--no-ext-diff", "--no-textconv", "--no-show-signature",
+                         "--ignore-submodules=dirty")
         ]
+        # Before each call, `run_git` lists the config files git reads (DR-025.c911): a
+        # check of its own, not a call the model describes. Here it names none.
+        if argv[2:3] == ["config"]:
+            return subprocess.CompletedProcess([], 0, stdout="", stderr="")
         argvs.append(argv)
         kwargs.append(kw)
         if argv[2:] == ["rev-parse", "--show-prefix"]:

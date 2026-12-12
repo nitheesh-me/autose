@@ -33,12 +33,14 @@ def childEnv (upper : String → String) (env : Env) (unbuffered : Bool) : Env :
 def unbufferedEnv (upper : String → String) (env : Env) : Env := childEnv upper env true
 
 /-- The environment `run_git` passes: the three hardening values, then no system and no global
-git config (`GIT_CONFIG_GLOBAL` is `os.devnull`, `/dev/null` where this runs; DR-025.c911). -/
+git config (`GIT_CONFIG_GLOBAL`, `HOME` and `XDG_CONFIG_HOME` are `os.devnull`, `/dev/null` where
+this runs; DR-025.c911). -/
 @[py_mirror "logic.common.repository.run_git"]
 def gitEnv (upper : String → String) (env : Env) : Env :=
-  setKey (setKey (setKey (setKey (setKey (childEnv upper env false) "GIT_OPTIONAL_LOCKS" "0")
-    "GIT_PAGER" "cat") "GIT_TERMINAL_PROMPT" "0") "GIT_CONFIG_NOSYSTEM" "1")
-    "GIT_CONFIG_GLOBAL" "/dev/null"
+  setKey (setKey (setKey (setKey (setKey (setKey (setKey (childEnv upper env false)
+    "GIT_OPTIONAL_LOCKS" "0") "GIT_PAGER" "cat") "GIT_TERMINAL_PROMPT" "0")
+    "GIT_CONFIG_NOSYSTEM" "1") "GIT_CONFIG_GLOBAL" "/dev/null") "HOME" "/dev/null")
+    "XDG_CONFIG_HOME" "/dev/null"
 
 /-! ## Where children start -/
 
@@ -247,7 +249,7 @@ theorem unbuffered_is_child_env (upper : String → String) (env : Env) :
   ⟨rfl, get_setKey _ _ _⟩
 
 /-- DR-073: `run_git` sets the three `GIT_*` values on top of the stripped copy (and, since
-DR-025.c911, the two that turn off the system and global git config). -/
+DR-025.c911, the four that keep git from reading any system or global config). -/
 @[dr_claim "DR-073.c5"]
 theorem git_env (upper : String → String) (env : Env) :
     get (gitEnv upper env) "GIT_OPTIONAL_LOCKS" = some "0" ∧
@@ -255,34 +257,58 @@ theorem git_env (upper : String → String) (env : Env) :
       get (gitEnv upper env) "GIT_TERMINAL_PROMPT" = some "0" ∧
       ∀ kv ∈ gitEnv upper env, kv ∈ childEnv upper env false ∨
         kv.1 ∈ ["GIT_OPTIONAL_LOCKS", "GIT_PAGER", "GIT_TERMINAL_PROMPT", "GIT_CONFIG_NOSYSTEM",
-          "GIT_CONFIG_GLOBAL"] := by
+          "GIT_CONFIG_GLOBAL", "HOME", "XDG_CONFIG_HOME"] := by
   refine ⟨?_, ?_, ?_, ?_⟩
   · unfold gitEnv
     rw [get_setKey_ne _ _ _ _ (by decide), get_setKey_ne _ _ _ _ (by decide),
+      get_setKey_ne _ _ _ _ (by decide), get_setKey_ne _ _ _ _ (by decide),
       get_setKey_ne _ _ _ _ (by decide), get_setKey_ne _ _ _ _ (by decide), get_setKey]
   · unfold gitEnv
     rw [get_setKey_ne _ _ _ _ (by decide), get_setKey_ne _ _ _ _ (by decide),
+      get_setKey_ne _ _ _ _ (by decide), get_setKey_ne _ _ _ _ (by decide),
       get_setKey_ne _ _ _ _ (by decide), get_setKey]
   · unfold gitEnv
-    rw [get_setKey_ne _ _ _ _ (by decide), get_setKey_ne _ _ _ _ (by decide), get_setKey]
+    rw [get_setKey_ne _ _ _ _ (by decide), get_setKey_ne _ _ _ _ (by decide),
+      get_setKey_ne _ _ _ _ (by decide), get_setKey_ne _ _ _ _ (by decide), get_setKey]
   · intro kv hkv
     unfold gitEnv at hkv
-    rcases mem_setKey hkv with h | h
-    · rcases mem_setKey h with h | h
-      · rcases mem_setKey h with h | h
-        · rcases mem_setKey h with h | h
-          · rcases mem_setKey h with h | h
-            · exact Or.inl h
-            · right; subst h; simp
-          · right; subst h; simp
-        · right; subst h; simp
-      · right; subst h; simp
-    · right; subst h; simp
+    rcases mem_setKey hkv with hkv | hkv
+    rotate_left
+    · right; subst hkv; simp
+    rcases mem_setKey hkv with hkv | hkv
+    rotate_left
+    · right; subst hkv; simp
+    rcases mem_setKey hkv with hkv | hkv
+    rotate_left
+    · right; subst hkv; simp
+    rcases mem_setKey hkv with hkv | hkv
+    rotate_left
+    · right; subst hkv; simp
+    rcases mem_setKey hkv with hkv | hkv
+    rotate_left
+    · right; subst hkv; simp
+    rcases mem_setKey hkv with hkv | hkv
+    rotate_left
+    · right; subst hkv; simp
+    rcases mem_setKey hkv with hkv | hkv
+    rotate_left
+    · right; subst hkv; simp
+    exact Or.inl hkv
 
 /-- DR-025.c911: git reads no system and no global config file from `run_git`'s calls. -/
 theorem git_env_no_outside_config (upper : String → String) (env : Env) :
     get (gitEnv upper env) "GIT_CONFIG_NOSYSTEM" = some "1" ∧
       get (gitEnv upper env) "GIT_CONFIG_GLOBAL" = some "/dev/null" := by
+  refine ⟨?_, ?_⟩ <;> unfold gitEnv
+  · rw [get_setKey_ne _ _ _ _ (by decide), get_setKey_ne _ _ _ _ (by decide),
+      get_setKey_ne _ _ _ _ (by decide), get_setKey]
+  · rw [get_setKey_ne _ _ _ _ (by decide), get_setKey_ne _ _ _ _ (by decide), get_setKey]
+
+/-- DR-025.c911: for a git that ignores `GIT_CONFIG_GLOBAL`, `HOME` and `XDG_CONFIG_HOME` name the
+null device too. -/
+theorem git_env_home (upper : String → String) (env : Env) :
+    get (gitEnv upper env) "HOME" = some "/dev/null" ∧
+      get (gitEnv upper env) "XDG_CONFIG_HOME" = some "/dev/null" := by
   refine ⟨?_, get_setKey _ _ _⟩
   unfold gitEnv
   rw [get_setKey_ne _ _ _ _ (by decide), get_setKey]

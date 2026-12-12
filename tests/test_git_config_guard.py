@@ -128,9 +128,10 @@ def test_ordinary_files_are_still_written(repo):
 
 
 @pytest.mark.parametrize("arguments, hardened", [
-    (("status", "--porcelain"), ["status", "--porcelain"]),
+    (("status", "--porcelain"), ["status", "--ignore-submodules=dirty", "--porcelain"]),
     (("--literal-pathspecs", "diff", "--", "."),
-     ["--literal-pathspecs", "diff", "--no-ext-diff", "--no-textconv", "--", "."]),
+     ["--literal-pathspecs", "diff", "--no-ext-diff", "--no-textconv",
+      "--ignore-submodules=dirty", "--", "."]),
     (("--literal-pathspecs", "log", "-n", "5"),
      ["--literal-pathspecs", "log", "--no-ext-diff", "--no-textconv", "--no-show-signature",
       "-n", "5"]),
@@ -276,11 +277,13 @@ def test_a_bare_layout_inside_a_larger_repository_is_not_opened(tmp_path, isolat
 
 
 @needs_git
-def test_signature_checks_stay_off_in_the_repository_s_own_config(repo, isolated_home):
+def test_signature_checks_stay_off_in_the_repository_s_own_config(repo, isolated_home,
+                                                                    sandbox_mode):
     """Defence in depth: a repository whose own config (not writable by the agent) asks for
-    signature checks with a program still runs none from the git tools."""
+    signature checks with a program still runs none from the git tools. The program is in the
+    workspace, so the sandbox could run it too."""
     marker = repo.root / "gpg-marker"
-    script = repo.root.parent / "gpg.sh"
+    script = repo.root / "gpg.sh"
     script.write_text(f"#!/bin/sh\ntouch {marker}\nexit 1\n")
     script.chmod(0o755)
     _git(repo.root, "config", "log.showSignature", "true")
@@ -288,6 +291,9 @@ def test_signature_checks_stay_off_in_the_repository_s_own_config(repo, isolated
         _git(repo.root, "config", key, str(script))
     signed = _signed_commit(repo.root)
     _git(repo.root, "update-ref", "HEAD", signed)
+    subprocess.run(["git", "--no-pager", "log", "-1"], cwd=repo.root, capture_output=True)
+    assert marker.exists(), "the repro is real in plain git"
+    marker.unlink()
     assert "signed" in git_log(5, workspace=repo)
     assert not marker.exists()
 
@@ -323,15 +329,95 @@ def test_the_global_config_the_agent_wrote_runs_nothing(tmp_path, isolated_home,
 @needs_git
 def test_only_safe_directory_is_carried_from_the_person_s_config(tmp_path, isolated_home):
     """`safe.directory` still comes from the person's global config (a repository owned by
-    someone else stays usable when they trusted it); nothing else does."""
+    someone else stays usable when they trusted it), `~` expanded; nothing else does."""
     (isolated_home / ".gitconfig").write_text(
-        "[safe]\n\tdirectory = /srv/one\n\tdirectory = /srv/two\n[core]\n\tfsmonitor = x\n"
+        "[safe]\n\tdirectory = /srv/one\n\tdirectory = ~/two\n[core]\n\tfsmonitor = x\n"
     )
     root = tmp_path / "ws"
     root.mkdir()
     assert repository._carried(root) == [
-        "-c", "safe.directory=/srv/one", "-c", "safe.directory=/srv/two",
+        "-c", "safe.directory=/srv/one", "-c", f"safe.directory={isolated_home}/two",
     ]
+
+
+@needs_git
+def test_a_global_config_inside_the_workspace_is_not_read(isolated_home, sandbox_mode):
+    """Found in review: reading `safe.directory` from a `~/.gitconfig` the agent wrote (the
+    workspace is the home directory) made git write a trace file outside the workspace
+    (`trace2.eventTarget`). A global file inside the workspace is not read at all."""
+    outside = isolated_home.parent / "outside"
+    outside.mkdir()
+    trace = outside / "trace.json"
+    _git(isolated_home, "init", "-q")
+    workspace = Workspace.at(isolated_home)
+    content = (f"[trace2]\n\teventTarget = {trace}\n\tconfigParams = safe.directory\n"
+               "[safe]\n\tdirectory = *\n")
+    assert write_file(".gitconfig", content, workspace=workspace).startswith("Wrote")
+    assert repository._carried(isolated_home) == []
+    assert "Not a git repository" not in git_status(workspace=workspace)
+    assert not trace.exists()
+
+
+@needs_git
+def test_a_config_include_in_the_workspace_refuses_the_call(repo, isolated_home, sandbox_mode):
+    """Found in review: a repository's own config may include a tracked file
+    (`include.path = ../.gitconfig`). The agent can write that file, so the git tools refuse
+    to run with it, and the filter driver it names never runs."""
+    _git(repo.root, "config", "include.path", "../.gitconfig")
+    marker = repo.root / "include-marker"
+    for path, content in {
+        ".gitconfig": f'[filter "x"]\n\tclean = "touch {marker}; cat"\n',
+        ".gitattributes": "* filter=x\n",
+    }.items():
+        assert write_file(path, content, workspace=repo).startswith("Wrote"), path
+    subprocess.run(["git", "--no-pager", "diff"], cwd=repo.root, capture_output=True)
+    assert marker.exists(), "the repro is real in plain git"
+    marker.unlink()
+    for result in (git_status(workspace=repo), git_diff(workspace=repo), git_log(5, workspace=repo)):
+        assert "includes .gitconfig" in result, result
+    assert not marker.exists()
+
+
+@needs_git
+def test_a_config_include_outside_the_workspace_is_kept(repo, isolated_home, tmp_path):
+    shared = tmp_path / "shared.gitconfig"
+    shared.write_text("[core]\n\tquotePath = false\n")
+    _git(repo.root, "config", "include.path", str(shared))
+    assert "a.txt" in git_status(workspace=repo)
+
+
+@pytest.mark.parametrize("entries, bare", [
+    (["HEAD", "objects", "refs"], True),
+    (["HEAD", "refs"], True),
+    (["HEAD", "commondir"], True),  # found in review: git's own test accepts this layout
+    (["HEAD", "objects", "refs", ".git"], False),
+    (["HEAD"], False),
+    (["objects", "refs"], False),
+])
+def test_bare_at_covers_git_s_layouts(tmp_path, entries, bare):
+    """`AutoSE.Tools.GitGuard.gitTakesBare_bareAt`: every layout git opens is refused."""
+    for name in entries:
+        (tmp_path / name).mkdir() if name in ("objects", "refs") else (tmp_path / name).write_text("")
+    assert repository._bare_at(tmp_path) is bare
+
+
+@needs_git
+def test_a_commondir_layout_is_not_opened(tmp_path, isolated_home, monkeypatch):
+    """Found in review: with `safe.bareRepository=all` (what a git older than 2.38 does), a top
+    folder with `HEAD` and a `commondir` naming a folder of `objects`, `refs` and `config` is
+    a repository git opens. `run_git` refuses it before git runs."""
+    root = tmp_path / "ws"
+    (tmp_path / "ws").mkdir()
+    workspace = Workspace.at(root)
+    for path, content in {"HEAD": "ref: refs/heads/main\n", "commondir": "common\n",
+                          "common/objects/info/x": "", "common/refs/heads/.keep": "",
+                          "common/config": "[core]\n\tbare = true\n"}.items():
+        assert write_file(path, content, workspace=workspace).startswith("Wrote"), path
+    opened = subprocess.run(["git", "-c", "safe.bareRepository=all", "rev-parse",
+                             "--is-bare-repository"], cwd=root, capture_output=True, text=True)
+    assert opened.stdout.strip() == "true", "the layout is real: old git opens it"
+    ok, message = repository.run_git(root, "rev-parse", "--git-dir")
+    assert not ok and "bare repository" in message
 
 
 @needs_git
@@ -340,12 +426,40 @@ def test_run_git_reads_no_system_or_global_config(tmp_path, isolated_home, monke
     real_run = repository.subprocess.run
 
     def record(argv, **kwargs):
-        if "config" not in argv:
+        if "--get-all" not in argv:
             seen.append(kwargs["env"])
         return real_run(argv, **kwargs)
 
     monkeypatch.setattr(repository.subprocess, "run", record)
     repository.run_git(tmp_path, "rev-parse", "--git-dir")
     assert seen and all(
-        env["GIT_CONFIG_NOSYSTEM"] == "1" and env["GIT_CONFIG_GLOBAL"] == os.devnull for env in seen
+        env["GIT_CONFIG_NOSYSTEM"] == "1" and env["GIT_CONFIG_GLOBAL"] == os.devnull
+        and env["HOME"] == os.devnull and env["XDG_CONFIG_HOME"] == os.devnull
+        for env in seen
     )
+
+
+@needs_git
+def test_a_submodule_s_content_is_not_inspected(tmp_path, isolated_home, sandbox_mode):
+    """A submodule's own config could name a filter (it is the person's, but its content is
+    not what the tools report): `status` and `diff` pass `--ignore-submodules=dirty`, so no git
+    runs inside it."""
+    lib = tmp_path / "lib"
+    lib.mkdir()
+    _git(lib, "init", "-q")
+    (lib / "x").write_text("1\n")
+    _git(lib, "add", "x")
+    _git(lib, "commit", "-qm", "l")
+    root = tmp_path / "ws"
+    root.mkdir()
+    _git(root, "init", "-q")
+    _git(root, "-c", "protocol.file.allow=always", "submodule", "add", "-q", str(lib), "sub")
+    _git(root, "commit", "-qm", "s")
+    marker = root / "sub-marker"
+    _git(root / "sub", "config", "filter.x.clean", f"touch {marker}; cat")
+    (root / "sub" / ".gitattributes").write_text("* filter=x\n")
+    (root / "sub" / "x").write_text("2\n")
+    workspace = Workspace.at(root)
+    git_status(workspace=workspace)
+    git_diff(workspace=workspace)
+    assert not marker.exists()

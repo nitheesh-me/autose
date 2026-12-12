@@ -66,105 +66,151 @@ _DIFFING = frozenset({"diff", "log", "show"})
 #: Subcommands that also take ``--no-show-signature``.
 _SIGNED = frozenset({"log", "show"})
 
+#: Subcommands that also take ``--ignore-submodules=dirty``: a submodule's
+#: content is not inspected, so no git runs in it with its own config.
+_SUBMODULES = frozenset({"status", "diff"})
+
 #: The only settings taken from the person's own git config (system and
 #: global scopes), passed on the command line. Every other setting git reads
-#: comes from that command line or the repository's own config file: git is
-#: run with ``GIT_CONFIG_NOSYSTEM=1`` and ``GIT_CONFIG_GLOBAL`` set to the null
-#: device, because the global file is inside the workspace whenever the
-#: workspace holds the home directory, and a filter driver or a signing
-#: program named there would run. `safe.directory` (which repositories owned by
-#: someone else git may open) names no program.
+#: comes from that command line or the repository's own config: git is run
+#: with ``GIT_CONFIG_NOSYSTEM=1``, ``GIT_CONFIG_GLOBAL`` set to the null
+#: device and, for a git older than 2.32 that ignores that variable, ``HOME``
+#: and ``XDG_CONFIG_HOME`` set to it as well. The global file is inside the
+#: workspace whenever the workspace holds the home directory, and a filter
+#: driver or a signing program named there would run. `safe.directory`
+#: (which repositories owned by someone else git may open) names no program.
 _CARRIED = ("safe.directory",)
 
-#: What the top folder of a bare repository holds; git opens a folder with all
-#: three as a repository when it has no `.git` of its own.
-_BARE_LAYOUT = ("HEAD", "objects", "refs")
+#: Variables that switch git's trace output off: its targets can be named in
+#: a config file, and a trace is a file git writes.
+_NO_TRACE = {"GIT_TRACE2": "0", "GIT_TRACE2_EVENT": "0", "GIT_TRACE2_PERF": "0"}
 
 
 def _harden(arguments: tuple[str, ...] | list[str]) -> list[str]:
     """*arguments* (git's, after ``git --no-pager``) with every program a
     repository's config could have git run switched off: ``-c`` settings
-    first, and ``--no-ext-diff --no-textconv`` right after a diffing
-    subcommand (the first argument that is not an option), then
-    ``--no-show-signature`` after ``log`` and ``show``."""
+    first, and after the subcommand (the first argument that is not an
+    option) ``--no-ext-diff --no-textconv`` for a diffing one,
+    ``--no-show-signature`` for ``log`` and ``show``, and
+    ``--ignore-submodules=dirty`` for ``status`` and ``diff``."""
     args = list(arguments)
     at = next((k for k, value in enumerate(args) if not value.startswith("-")), len(args))
-    if at < len(args) and args[at] in _DIFFING:
-        switches = ["--no-ext-diff", "--no-textconv"]
-        if args[at] in _SIGNED:
+    if at < len(args):
+        sub = args[at]
+        switches: list[str] = []
+        if sub in _DIFFING:
+            switches += ["--no-ext-diff", "--no-textconv"]
+        if sub in _SIGNED:
             switches.append("--no-show-signature")
+        if sub in _SUBMODULES:
+            switches.append("--ignore-submodules=dirty")
         args[at + 1 : at + 1] = switches
     return [*_NO_PROGRAMS, *args]
 
 
 def _bare_at(root: Path) -> bool:
-    """Whether git could open *root* itself as a bare repository: it has no
-    ``.git`` and does have ``HEAD``, ``objects`` and ``refs``.
+    """Whether git could open *root* itself as a repository: it has no
+    ``.git``, and has ``HEAD`` and either ``refs`` or ``commondir``.
 
-    Those are files the edit tools can write, so their ``config`` would be
-    one the agent wrote. ``safe.bareRepository=explicit`` stops git from
-    opening it; this check stops it on a git older than 2.38 too, which
-    ignores that setting. Broader than git's own test, so a folder git would
-    not open may be refused as well."""
+    git's own test (``is_git_directory``) asks for ``HEAD``, and ``objects``
+    and ``refs`` either here or in the folder ``commondir`` names; ``objects``
+    can also come from ``GIT_OBJECT_DIRECTORY``. Those are files the edit
+    tools can write, so their ``config`` would be one the agent wrote.
+    ``safe.bareRepository=explicit`` stops git from opening it; this check
+    stops it on a git older than 2.38 too, which ignores that setting. It is
+    broader than git's test, so a folder git would not open may be refused
+    as well."""
     try:
         if os.path.lexists(root / ".git"):
             return False
-        return all(os.path.lexists(root / name) for name in _BARE_LAYOUT)
+        return os.path.lexists(root / "HEAD") and (
+            os.path.lexists(root / "refs") or os.path.lexists(root / "commondir")
+        )
     except OSError:
         return True
 
 
+def _inside(path: Path, root: Path) -> bool:
+    return path == root or root in path.parents
+
+
 def _carried(root: Path) -> list[str]:
     """``-c`` arguments for the :data:`_CARRIED` settings in the person's
-    system and global git config, read once for each set of the variables
-    that decide which files those are."""
+    system and global git config files, leaving out any file inside the
+    workspace (the agent could have written it). A leading ``~`` is
+    expanded here, since git runs with ``HOME`` unset to a real folder."""
     environment = child_environment()
-    key = tuple(
-        (name, environment.get(name))
-        for name in ("HOME", "XDG_CONFIG_HOME", "GIT_CONFIG_GLOBAL", "GIT_CONFIG_SYSTEM",
-                     "GIT_CONFIG_NOSYSTEM", "PATH")
-    )
-    return [argument for value in _read_carried(key, str(root)) for argument in ("-c", value)]
+    real_root = Path(os.path.realpath(root))
+    files: list[tuple[str, str]] = []
+    if environment.get("GIT_CONFIG_NOSYSTEM", "") in ("", "0", "false"):
+        files.append(("--system", environment.get("GIT_CONFIG_SYSTEM", "")))
+    home = environment.get("HOME") or os.path.expanduser("~")
+    if environment.get("GIT_CONFIG_GLOBAL"):
+        globals_ = [environment["GIT_CONFIG_GLOBAL"]]
+    else:
+        xdg = environment.get("XDG_CONFIG_HOME") or os.path.join(home, ".config")
+        globals_ = [os.path.join(xdg, "git", "config"), os.path.join(home, ".gitconfig")]
+    files += [("--file", name) for name in globals_]
+    readable: list[tuple[str, str, tuple[int, int] | None]] = []
+    for option, name in files:
+        if name:
+            real = Path(os.path.realpath(name))
+            if _inside(real, real_root):
+                continue
+            try:
+                info = real.stat()
+            except OSError:
+                continue
+            readable.append((option, str(real), (info.st_mtime_ns, info.st_size)))
+        else:
+            readable.append((option, "", None))
+    values = _read_carried(tuple(readable))
+    out: list[str] = []
+    for value in values:
+        name, _, setting = value.partition("=")
+        if setting == "~" or setting.startswith("~/"):
+            setting = home + setting[1:]
+        out += ["-c", f"{name}={setting}"]
+    return out
 
 
 @lru_cache(maxsize=16)
-def _read_carried(key: tuple[tuple[str, str | None], ...], root: str) -> tuple[str, ...]:
-    """``name=value`` for each :data:`_CARRIED` value set in the system or
-    global scope, in git's order (*key* only names the cache entry). Reading
-    config runs no program."""
+def _read_carried(files: tuple[tuple[str, str, tuple[int, int] | None], ...]) -> tuple[str, ...]:
+    """``name=value`` for each :data:`_CARRIED` value in *files* (``--system``,
+    or ``--file`` and a path), in git's order; the stat in each entry only
+    names the cache entry. Only those files are read, with no includes, no
+    trace output, and from the file system's root rather than the workspace."""
+    environment = {
+        **child_environment(),
+        **_NO_TRACE,
+        "GIT_CONFIG_GLOBAL": os.devnull,
+        "HOME": os.devnull,
+        "XDG_CONFIG_HOME": os.devnull,
+    }
+    environment.pop("GIT_CONFIG_NOSYSTEM", None)
     found: list[str] = []
-    for name in _CARRIED:
-        try:
-            completed = subprocess.run(  # noqa: S603 - fixed argv, shell=False
-                ["git", "config", "--show-scope", "--get-all", name],  # noqa: S607
-                cwd=root,
-                capture_output=True,
-                text=True,
-                timeout=GIT_TIMEOUT_SECONDS,
-                env=child_environment(),
-                check=False,
-            )
-        except (OSError, subprocess.TimeoutExpired):
-            continue
-        if completed.returncode != 0:
-            continue
-        for line in completed.stdout.splitlines():
-            scope, _, value = line.partition("\t")
-            if scope in ("system", "global"):
-                found.append(f"{name}={value}")
+    for option, path, _stat in files:
+        for name in _CARRIED:
+            source = [option, path] if option == "--file" else [option]
+            try:
+                completed = subprocess.run(  # noqa: S603 - fixed argv, shell=False
+                    ["git", "config", "--no-includes", *source, "--get-all", name],  # noqa: S607
+                    cwd=os.path.abspath(os.sep),
+                    capture_output=True,
+                    text=True,
+                    timeout=GIT_TIMEOUT_SECONDS,
+                    env=environment,
+                    check=False,
+                )
+            except (OSError, subprocess.TimeoutExpired):
+                continue
+            if completed.returncode == 0:
+                found += [f"{name}={value}" for value in completed.stdout.splitlines()]
     return tuple(found)
 
 
-def run_git(root, *arguments: str) -> tuple[bool, str]:
-    """Run one git subcommand under *root*. Returns ``(ok, output_or_message)``.
-
-    An argv list with ``shell=False``, always — every caller in this codebase
-    passes at least one value that ultimately came from a model, and a shell
-    would make that a command-injection surface rather than an argument.
-
-    A tuple rather than a raised exception because a git failure is usually
-    information: "this is not a repository" is an answer.
-    """
+def _git_environment() -> dict[str, str]:
+    """The environment every git call gets (DR-073, DR-025)."""
     # AutoSE's own settings are not git's, and a hook git runs is a child too
     # (DR-073). GIT_* below is added on top of that stripped copy.
     environment = child_environment()
@@ -175,31 +221,19 @@ def run_git(root, *arguments: str) -> tuple[bool, str]:
     # enough when a repository configures `core.pager` with a forced flag.
     environment["GIT_PAGER"] = "cat"
     environment["GIT_TERMINAL_PROMPT"] = "0"
-    # S607: `git` is resolved from PATH deliberately. AutoSE must use
-    # the same git the user does — their version — and pinning an absolute
-    # path would break every environment that installs it somewhere else.
-    # The config it reads is not all theirs, though: only the repository's
-    # own file and the command line below (`_CARRIED`).
-    unconfined = sandbox.refusal()
-    if unconfined:
-        return (False, unconfined)
-    if _bare_at(Path(root)):
-        return (
-            False,
-            "fatal: not a git repository: the workspace's top folder is laid out as a "
-            "bare repository (HEAD, objects, refs), which AutoSE does not open",
-        )
-    carried = _carried(Path(root))
+    # No system and no global config (`_CARRIED`).
     environment["GIT_CONFIG_NOSYSTEM"] = "1"
     environment["GIT_CONFIG_GLOBAL"] = os.devnull
-    # The carried settings first: they name no program, and none is one of
-    # the settings `_harden` pins.
-    argv = ["git", "--no-pager", *carried, *_harden(arguments)]
+    environment["HOME"] = os.devnull
+    environment["XDG_CONFIG_HOME"] = os.devnull
+    return environment
+
+
+def _invoke(root, argv: list[str], environment: dict[str, str]) -> tuple[bool, str]:
     # In the sandbox too (DR-086): a repository's own config and hooks can
     # name a program git runs (`core.fsmonitor`), and the workspace's `.git`
     # is where a sandboxed command can write.
     boxed = sandbox.wrap(argv, root=Path(root))
-
     try:
         completed = subprocess.run(  # noqa: S603 - fixed argv, shell=False
             boxed or argv,
@@ -222,6 +256,74 @@ def run_git(root, *arguments: str) -> tuple[bool, str]:
         stderr = (completed.stderr or "").strip()
         return (False, stderr or f"git exited {completed.returncode}")
     return (True, completed.stdout)
+
+
+def _config_files(listing: str) -> list[str]:
+    """The files named in ``git config --list --show-origin -z`` output."""
+    fields = listing.split("\0")
+    return [origin[len("file:"):] for origin in fields[0::2] if origin.startswith("file:")]
+
+
+def _workspace_config(root: Path, files: list[str]) -> str | None:
+    """The first of *files* (as git names them, relative to *root*) that is
+    in the workspace but not in git's own folder, which the edit tools could
+    have written: an ``include.path`` that names a tracked file, say."""
+    real_root = Path(os.path.realpath(root))
+    workspace = Workspace(real_root)
+    for name in files:
+        path = Path(os.path.realpath(Path(root) / name))
+        if _inside(path, real_root) and not workspace.git_refusal(path):
+            return workspace.display(path)
+    return None
+
+
+def run_git(root, *arguments: str) -> tuple[bool, str]:
+    """Run one git subcommand under *root*. Returns ``(ok, output_or_message)``.
+
+    An argv list with ``shell=False``, always — every caller in this codebase
+    passes at least one value that ultimately came from a model, and a shell
+    would make that a command-injection surface rather than an argument.
+
+    A tuple rather than a raised exception because a git failure is usually
+    information: "this is not a repository" is an answer.
+
+    Before the call, git lists the config files it would read (with their
+    includes); if one is a file in the workspace outside git's own folder,
+    the call is refused (DR-025, amended).
+    """
+    environment = _git_environment()
+    # S607: `git` is resolved from PATH deliberately. AutoSE must use
+    # the same git the user does — their version — and pinning an absolute
+    # path would break every environment that installs it somewhere else.
+    # The config it reads is not all theirs, though: only the repository's
+    # own and the command line below (`_CARRIED`).
+    unconfined = sandbox.refusal()
+    if unconfined:
+        return (False, unconfined)
+    if _bare_at(Path(root)):
+        return (
+            False,
+            "fatal: not a git repository: the workspace's top folder is laid out as a "
+            "bare repository (HEAD, refs), which AutoSE does not open",
+        )
+    # The carried settings first: they name no program, and none is one of
+    # the settings `_harden` pins.
+    prefix = ["git", "--no-pager", *_carried(Path(root))]
+    ok, listing = _invoke(
+        root, [*prefix, *_harden(("config", "--list", "--show-origin", "--includes", "-z"))],
+        environment,
+    )
+    if not ok:
+        return (False, listing)
+    written = _workspace_config(Path(root), _config_files(listing))
+    if written:
+        return (
+            False,
+            f"Error: git's config here includes {written}, a file in the workspace outside "
+            "git's own folder; the git tools do not run with config the agent could have "
+            "written. Use run_command, which the person approves.",
+        )
+    return _invoke(root, [*prefix, *_harden(arguments)], environment)
 
 
 def is_repository(workspace: Workspace) -> bool:
