@@ -102,11 +102,16 @@ def _recording(call):
         table[text] = real_words(text)
         return table[text]
 
+    real_handed = shell._refuse_handed_strings
     shell._shell_words, shell._HOME_VAR = words, Home()
+    # The hand-off heuristic (DR-084.c914) reads program text, which the model does not:
+    # it is out of the model's scope and tested on its own.
+    shell._refuse_handed_strings = lambda *args, **kwargs: None
     try:
         result = call()
     finally:
         shell._shell_words, shell._HOME_VAR = real_words, real_home
+        shell._refuse_handed_strings = real_handed
     return result, [[text, ws] for text, ws in table.items()], sorted(homes)
 
 

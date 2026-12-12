@@ -166,9 +166,20 @@ REVIEW_7 = [
     "perl -e 'print qx{ {x} ; cd /; cat etc/hostname }'",
 ]
 
+#: Found by the eighth review round.
+REVIEW_8 = [
+    "perl -e 'print qx#cd /; cat etc/hostname#'",
+    "perl -e 'system qq#cd /; cat etc/hostname#'",
+    "perl -e 'print qx~cd /; cat etc/hostname~'",
+    "ruby -e 'system %q:cd /; cat etc/hostname:'",
+    "perl -e 'print readpipe(\"cd /; cat etc/hostname\")'",
+    "perl -e 'open(F, \"cd /; cat etc/hostname |\"); print <F>'",
+    "php -r 'echo shell_exec(\"cd /; cat etc/hostname\");'",
+]
+
 
 @pytest.mark.parametrize(
-    "command", COMMANDS + MORE + REVIEW_1 + REVIEW_2 + REVIEW_4 + REVIEW_5 + REVIEW_6 + REVIEW_7
+    "command", COMMANDS + MORE + REVIEW_1 + REVIEW_2 + REVIEW_4 + REVIEW_5 + REVIEW_6 + REVIEW_7 + REVIEW_8
 )
 def test_outside_path_is_refused(tmp_path, command):
     """DR-084.c7, fixed by GHSA-29vr-ww96-qrqg — `AutoSE.SmallModels.Escapes.outside_paths_refused`."""

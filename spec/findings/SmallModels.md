@@ -129,7 +129,9 @@ normalised path; a symbolic link before a `..` makes no difference. A path insid
   (only triple quotes span lines now), and that backtick and `qx!…!` contents were not read. The seventh
   round found Perl and Ruby quoting forms (`system q{…}`, `%q{…}`, no parentheses, nested
   brackets); rather than follow each language's quoting, a program that hands text to a shell now
-  has its whole text read as shell text too, split at every quote and bracket.
+  has its whole text read as shell text too, split at every character that is not part of a word,
+  a path or a variable (round 8 found `qx#…#`, `%q:…:`, `readpipe`, Perl's pipe-open and PHP's
+  `shell_exec`; the signs and the split were widened).
 - Severity: high for 1–4 (regressions in the confinement layer that DR-084 says is kept), medium
   for 5. Commands still need approval unless a standing allowance or `--yes` covers them.
 - Security: yes (path confinement). Not for the public branch.

@@ -582,13 +582,15 @@ def _is_shell(word: str) -> bool:
 #: `subprocess` (with `shell=True` or not), `popen`, Node's `child_process`,
 #: `exec(…)`, Perl and Ruby backticks.
 _SHELL_HANDOFF = re.compile(
-    r"\bsystem\b|popen|subprocess|shell\s*=\s*True|child_process|\bexec\w*\b|spawn|`"
-    r"|\bqx\b|%x|Open3"
+    r"\bsystem\b|popen|subprocess|shell\s*=\s*True|child_process|exec\w*\b|spawn|`"
+    r"|\bqx\b|%x|Open3|readpipe|shell_exec|passthru|proc_open"
+    r"|[\"']\s*\||\|\s*[\"']"
 )
 #: Where program text is split into the commands a shell might be handed:
-#: every quote and bracket, whatever the language's quoting (`q{…}`,
-#: `%q(…)`, `qx!…!`, a call with no parentheses).
-_PROGRAM_TEXT_BREAKS = re.compile(r"[\'\"`(){}\[\]<>!|]")
+#: at every character that is not part of a word, a path or a variable, so
+#: no quoting form (`q{…}`, `qx#…#`, `%q:…:`) or call without parentheses
+#: hides a command.
+_PROGRAM_TEXT_BREAKS = re.compile(r"[^\w\s./~$-]")
 #: A string literal in program text: triple-quoted (across lines), single- or
 #: double-quoted (on one line, so an apostrophe in a comment pairs with
 #: nothing), or in backticks (Perl, Ruby, a JavaScript template).
@@ -621,8 +623,9 @@ def _refuse_handed_strings(
     Where program text shows a hand-off to a shell (:data:`_SHELL_HANDOFF`),
     each of its string literals is read as a command, with its glob
     characters as the shell will see them (`os.system('ls .*')`), and so is
-    the whole text split at every quote and bracket, so no quoting form
-    (`system q{cd /}`) hides a command. Literals
+    the whole text split at every character that is not part of a word, a
+    path or a variable, so no quoting form (`system q{cd /}`, `qx#…#`) hides
+    a command. Literals
     are read as written: a string the program builds (`'/et' + 'c'`,
     `'\\x2f'`) is not followed, as DR-084 leaves string building out.
     """
