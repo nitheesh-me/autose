@@ -39,6 +39,7 @@ from __future__ import annotations
 import ast
 import importlib.util
 import json
+import os
 import re
 import subprocess
 import sys
@@ -89,6 +90,9 @@ class PyFunction:
     cls: str | None
     raises: list[int] = field(default_factory=list)
     excepts: list[tuple[int, str]] = field(default_factory=list)  # (first body line, type)
+    #: Each `try` with handlers: the line an exception is dispatched from (its first `except`
+    #: line) and, in order, each handler's first body line and the names it catches.
+    tries: list[tuple[int, list[tuple[int, list[str]]]]] = field(default_factory=list)
     self_reads: set[str] = field(default_factory=set)
 
 
@@ -127,6 +131,12 @@ def _scan_function(fn: PyFunction, node: ast.AST, self_name: str | None) -> None
         elif isinstance(sub, ast.ExceptHandler):
             kind = ast.unparse(sub.type) if sub.type is not None else "BaseException"
             fn.excepts.append((sub.body[0].lineno, kind))
+        elif isinstance(sub, ast.Try) and sub.handlers:
+            fn.tries.append((sub.handlers[0].lineno, [
+                (h.body[0].lineno,
+                 [ast.unparse(e) for e in h.type.elts] if isinstance(h.type, ast.Tuple)
+                 else [ast.unparse(h.type) if h.type is not None else "BaseException"])
+                for h in sub.handlers]))
         elif (self_name and isinstance(sub, ast.Attribute) and isinstance(sub.ctx, ast.Load)
               and isinstance(sub.value, ast.Name) and sub.value.id == self_name):
             fn.self_reads.add(sub.attr)
@@ -371,11 +381,19 @@ def run_coverage(data_file: Path) -> None:
     tests = [str(p.relative_to(ROOT)) for p in sorted(TESTS.glob("test_differential*.py"))]
     # A fixed Hypothesis seed: the same code and tests take the same paths on every run, so
     # the strict gate does not pass or fail by the luck of the examples drawn.
+    # `tests/model/conftest.py` records, in this file, the exceptions each `try` dispatched:
+    # an `except (A, B)` arm counts as taken only once each of A and B was caught there.
+    caught = caught_file(data_file)
     subprocess.run(  # noqa: S603 - our own interpreter, fixed arguments
         [sys.executable, "-m", "coverage", "run", f"--rcfile={rc}", "-m", "pytest", "-q",
          "-p", "no:cacheprovider", "--hypothesis-seed=0", *tests],
-        cwd=ROOT, check=False,
+        cwd=ROOT, check=False, env={**os.environ, "AUTOSE_CAUGHT": str(caught)},
     )
+
+
+def caught_file(data_file: Path) -> Path:
+    """Where a coverage run's dispatched exceptions are kept, beside its data file."""
+    return data_file.with_name(data_file.name + ".caught.json")
 
 
 @dataclass
@@ -385,6 +403,10 @@ class FileCoverage:
     branches_hit: set[tuple[int, int]]
     branches_missed: set[tuple[int, int]]
     contexts: dict[int, set[str]]
+    #: From the run's `caught.json`: for each line an exception was dispatched to a `try`'s
+    #: handlers from, the class names (the whole MRO) of each exception seen there. `None`
+    #: when the data has no such file (coverage recorded elsewhere).
+    caught: dict[int, list[list[str]]] | None = None
 
 
 def load_coverage(data_file: Path) -> dict[str, FileCoverage]:
@@ -433,6 +455,18 @@ def load_coverage(data_file: Path) -> dict[str, FileCoverage]:
                 found.contexts.setdefault(ln, set()).update(cs)
         result[rel] = found
     _refuse_mismatched_data(result, data_file)
+    caught = caught_file(data_file)
+    if caught.exists():
+        recorded = json.loads(caught.read_text(encoding="utf-8"))
+        by_rel: dict[str, dict[int, list[list[str]]]] = {}
+        for name, lines in recorded.items():
+            path = Path(name).resolve()
+            rel = str(path.relative_to(ROOT)) if path.is_relative_to(ROOT) else name
+            into = by_rel.setdefault(rel, {})
+            for ln, seen in lines.items():
+                into.setdefault(int(ln), []).extend(seen)
+        for rel, found in result.items():
+            found.caught = by_rel.get(rel, {})
     return result
 
 
@@ -474,16 +508,47 @@ def function_coverage(fn: PyFunction, cov: FileCoverage | None,
     hit = sorted(a for a in cov.branches_hit if own(a[0]))
     missed = sorted(a for a in cov.branches_missed if own(a[0]))
     tests = sorted({c for ln in executed for c in cov.contexts.get(ln, ())})
+    caught = _caught_by_arm(fn, cov.caught) if cov.caught is not None else None
+
+    def except_entry(ln: int, t: str) -> dict[str, Any]:
+        entry: dict[str, Any] = {"line": ln, "type": t, "taken": ln in cov.executed}
+        names = next((ns for _, arms in fn.tries for body, ns in arms if body == ln), [])
+        if caught is not None and len(names) > 1:
+            missing = [n for n in names if n not in caught.get(ln, set())]
+            if missing:
+                entry["taken"] = False
+                entry["not_caught"] = missing
+        return entry
+
     return {
         "measured": True,
         "lines": {"hit": len(executed), "total": len(executed) + len(missing)},
         "branches": {"hit": len(hit), "total": len(hit) + len(missed),
                      "missed": [_arc(a) for a in missed]},
         "raises": [{"line": ln, "taken": ln in cov.executed} for ln in fn.raises if own(ln)],
-        "excepts": [{"line": ln, "type": t, "taken": ln in cov.executed}
-                    for ln, t in fn.excepts if own(ln)],
+        "excepts": [except_entry(ln, t) for ln, t in fn.excepts if own(ln)],
         "exercised_by": len(tests),
     }
+
+
+def _caught_by_arm(fn: PyFunction,
+                   caught: dict[int, list[list[str]]]) -> dict[int, set[str]]:
+    """For each handler (by its first body line), which of its named types caught something.
+
+    An exception is dispatched from a `try`'s first `except` line and taken by the first
+    handler one of whose names is a class in its MRO (compared by the name's last part, as
+    `urllib.error.HTTPError` is `HTTPError`). Each name of that handler that matches is
+    counted as caught."""
+    found: dict[int, set[str]] = {}
+    for dispatch, arms in fn.tries:
+        for mro in caught.get(dispatch, []):
+            classes = set(mro)
+            for body, names in arms:
+                hits = [n for n in names if n.rsplit(".", 1)[-1] in classes]
+                if hits:
+                    found.setdefault(body, set()).update(hits)
+                    break
+    return found
 
 
 # --------------------------------------------------------------------------------------------
@@ -1087,7 +1152,9 @@ def _path_gaps(cov: dict[str, Any], missed_lines: list[int]) -> dict[str, Any]:
     if cov["branches"]["missed"]:
         out["branches"] = cov["branches"]["missed"]
     raises = [r["line"] for r in cov["raises"] if not r["taken"]]
-    excepts = [f"{e['type']} L{e['line']}" for e in cov["excepts"] if not e["taken"]]
+    excepts = [f"{e['type']} L{e['line']}"
+               + (f" (never caught: {', '.join(e['not_caught'])})" if e.get("not_caught") else "")
+               for e in cov["excepts"] if not e["taken"]]
     if raises:
         out["raises"] = raises
     if excepts:

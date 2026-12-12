@@ -13,11 +13,17 @@ inductive Probe where
   | raised (message : String)
   deriving DecidableEq, Repr
 
+/-- A provider's row, as far as the probe decides it.
+py_state logic.connections.Connection: provider=-(one row per provider; the model takes one provider at a time), description=-(the registry's text, copied as it is), is_local=-(the registry's flag, copied as it is), requires_api_key=-(an input of `connection`, `requiresKey`, copied as it is), key=-(the masked view of the stored key, which the page shows; `connection` takes the key itself), base_url=-(an input of `connection`, `url`, copied as it is), serves_requested_window=-(the registry's flag, copied as it is) -/
 structure Row where
   reachable : Bool
   models : List String
   error : String
   deriving DecidableEq, Repr
+
+/-- `Connection.usable`: a listing was attempted and answered, and it holds a model. -/
+@[py_mirror "logic.connections.Connection.usable"]
+def Row.usable (r : Row) : Bool := r.reachable && !r.models.isEmpty
 
 /-- One provider's row and whether it was contacted. `url` is the address after
 `rstrip("/")`, `key` the resolved key (stored, environment, or configured). -/

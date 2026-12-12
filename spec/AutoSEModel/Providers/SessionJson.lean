@@ -47,6 +47,13 @@ def providersAction : String → AutoSE.Providers.Gui.Action
   | "save_key" => .saveKey | "delete_key" => .deleteKey | "set_default" => .setDefault
   | _ => .other
 
+/-- A `keyless` mapping: absent or `null` is `None`, else a list of `[address, key]` pairs. -/
+def keylessOf (j : Json) : Except String (Option (List (String × String))) := do
+  match j.getObjVal? "keyless" with
+  | .error _ | .ok Json.null => return none
+  | .ok v => return some (← (← v.getArr?).toList.mapM fun kv => do
+      return ((← kv.getArrVal? 0 >>= (·.getStr?)), (← kv.getArrVal? 1 >>= (·.getStr?))))
+
 def evalFn (fn : String) (j : Json) : Except String Json := do
   match fn with
 
@@ -88,7 +95,7 @@ def evalFn (fn : String) (j : Json) : Except String Json := do
   | "providers_settings" =>
     let base ← providersSettingsOf (← j.getObjVal? "base")
     return match AutoSE.Providers.Session.providerSettings base (← getStr j "provider")
-        (← getStr j "model") (← getStr j "given") (← getStr j "resolved") with
+        (← getStr j "model") (← getStr j "given") (← getStr j "resolved") (← keylessOf j) with
       | .ok s => Json.mkObj [("ok", providersSettingsJson s)]
       | .error e => Json.mkObj [("error", toJson e)]
   | "providers_explicit_window" =>
@@ -138,7 +145,9 @@ def evalFn (fn : String) (j : Json) : Except String Json := do
     let (row, contacted) := AutoSE.Providers.Connections.connection (← getStr j "url")
       (← j.getObjValAs? Bool "requires") (← getStr j "key") probe
     return Json.mkObj [("reachable", toJson row.reachable), ("models", toJson row.models),
-      ("error", toJson row.error), ("contacted", toJson contacted)]
+      ("error", toJson row.error), ("contacted", toJson contacted), ("usable", toJson row.usable)]
+  | "providers_allowed_key" =>
+    return toJson (AutoSE.Providers.Credentials.allowedKeyAt (← keylessOf j) (← getStr j "url"))
   | "providers_key_from_elsewhere" =>
     let atOk := match j.getObjValAs? Bool "at_ok" with | .ok b => b | .error _ => true
     return toJson (AutoSE.Providers.Session.keyFromElsewhereAt (← getStr j "elsewhere_for")

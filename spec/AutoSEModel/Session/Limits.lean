@@ -219,6 +219,44 @@ def presses : Bool → Nat → List Press
   | false, n + 1 => .askedToStop :: presses true n
   | true, _ + 1 => [.aborted]
 
+/-- What the handler `stop_on_interrupt` installs does on one ctrl-c, step by step. -/
+inductive PressStep where
+  /-- `request_stop()` was called. -/
+  | requested
+  /-- `announce(first)` was called with `request_stop()`'s answer. -/
+  | announced (first : Bool)
+  /-- The previous handler was put back. -/
+  | restored
+  /-- `KeyboardInterrupt` was raised. -/
+  | raised
+  deriving DecidableEq, Repr
+
+/-- The handler's steps over *n* presses: the first asks to stop (and announces, when there is
+an `announce`), the second restores the previous handler and raises, which ends the block. -/
+def pressSteps (announce : Bool) (first : Bool) : Bool → Nat → List PressStep
+  | _, 0 => []
+  | false, n + 1 => .requested :: (if announce then [.announced first] else []) ++
+      pressSteps announce first true n
+  | true, _ + 1 => [.restored, .raised]
+
+/-- `stop_on_interrupt(request_stop, announce=…)` around a block in which ctrl-c is pressed *n*
+times: whether a handler is installed (only on the main thread), its steps, and whether the
+previous handler is back once the block is left. *first* is what `request_stop()` answers. -/
+@[py_mirror "tui.interrupt.stop_on_interrupt"]
+def stopOnInterrupt (mainThread announce first : Bool) (n : Nat) :
+    Bool × List PressStep × Bool :=
+  if mainThread then (true, pressSteps announce first false n, true) else (false, [], true)
+
+/-- The steps, read as `presses` reads them. -/
+theorem pressSteps_presses (announce first : Bool) (n : Nat) :
+    ((pressSteps announce first false n).filter
+      (fun s => s == .requested || s == .raised)).map
+        (fun s => if s == .requested then Press.askedToStop else Press.aborted) =
+      presses false n := by
+  cases n with
+  | zero => rfl
+  | succ n => cases n <;> cases announce <;> simp [pressSteps, presses]
+
 /-- DR-030.c12: the first ctrl-c asks the session to stop; the second aborts (and nothing is
 handled after it, the default handler being back). -/
 @[dr_claim "DR-030.c12"]

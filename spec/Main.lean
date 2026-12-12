@@ -424,6 +424,7 @@ def eval (j : Json) : Except String Json := do
   | "providers_return_to_recorded" => Providers.SessionJson.evalFn "providers_return_to_recorded" j
   | "providers_key_check" => Providers.SessionJson.evalFn "providers_key_check" j
   | "providers_connection" => Providers.SessionJson.evalFn "providers_connection" j
+  | "providers_allowed_key" => Providers.SessionJson.evalFn "providers_allowed_key" j
   | "providers_key_from_elsewhere" =>
     Providers.SessionJson.evalFn "providers_key_from_elsewhere" j
   | "providers_startup_elsewhere" =>
@@ -535,6 +536,14 @@ def eval (j : Json) : Except String Json := do
   | "pipeline_from_dict" => Pipeline.JsonIO.evalFn "pipeline_from_dict" j
   | "pipeline_resolve_prompt" => Pipeline.JsonIO.evalFn "pipeline_resolve_prompt" j
   | "pipeline_facts" => Pipeline.JsonIO.evalFn "pipeline_facts" j
+  | "session_stop_on_interrupt" =>
+    let (installed, steps, restored) := Session.Limits.stopOnInterrupt
+      (← j.getObjValAs? Bool "main") (← j.getObjValAs? Bool "announce")
+      (← j.getObjValAs? Bool "first") (← j.getObjValAs? Nat "presses")
+    return Json.mkObj [("installed", toJson installed), ("restored", toJson restored),
+      ("steps", toJson (steps.map fun
+        | .requested => Json.str "requested" | .announced b => Json.mkObj [("announced", toJson b)]
+        | .restored => Json.str "restored" | .raised => Json.str "raised"))]
   | "session_record" =>
     let steps ← j.getObjValAs? (Array Json) "steps"
     let mut jr : Session.Journal.Journal := { maxFiles := ← j.getObjValAs? Nat "max_files" }

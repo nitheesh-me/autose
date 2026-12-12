@@ -49,9 +49,9 @@ def stop_on_interrupt(
     ("stopping after this step; ctrl-c again to abort") instead of leaving a
     keypress looking ignored.
 
-    A no-op where signal handling is unavailable — off the main thread, or on a
-    platform that refuses the handler — rather than a failure: the caller's
-    plain ``KeyboardInterrupt`` path is still there underneath.
+    A no-op off the main thread, where a signal handler cannot be set, rather
+    than a failure: the caller's plain ``KeyboardInterrupt`` path is still
+    there underneath.
     """
     if threading.current_thread() is not threading.main_thread():
         yield
@@ -71,12 +71,8 @@ def stop_on_interrupt(
         if announce is not None:
             announce(first)
 
-    try:
-        previous = signal.signal(signal.SIGINT, handler)
-    except (ValueError, OSError):  # pragma: no cover - platform dependent
-        yield
-        return
-
+    # On the main thread, SIGINT's handler can be set on every platform Python runs on.
+    previous = signal.signal(signal.SIGINT, handler)
     try:
         yield
     finally:

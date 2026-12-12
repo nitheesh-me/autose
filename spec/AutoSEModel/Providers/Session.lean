@@ -77,24 +77,29 @@ def sameAddress (a b : String) : Bool :=
 /-- The key: stored or environment, else the session's own on the same provider at the same
 address (GHSA-m4wq-v2vg-x428: at another address it could be a key from outside the store
 reaching a server it was not given for). -/
-def keyOf (p : ProviderRow) (base : Settings) (url resolved : String) : String :=
-  if resolved ≠ "" then resolved
-  else if p.name = base.provider ∧ sameAddress url base.url = true then base.key else ""
+def keyOf (p : ProviderRow) (base : Settings) (url resolved : String)
+    (keyless : Option (List (String × String)) := none) : String :=
+  match Credentials.allowedKeyAt keyless url with
+  | some own => own
+  | none =>
+    if resolved ≠ "" then resolved
+    else if p.name = base.provider ∧ sameAddress url base.url = true then base.key else ""
 
 /-- `provider_settings(base, provider, model, base_url=given, credentials=…)`. `resolved` is
 `CredentialStore.resolve(provider)`. -/
 @[py_mirror "logic.connections.provider_settings"]
 def providerSettings (base : Settings) (provider model : String) (given : String)
-    (resolved : String) : Except String Settings :=
+    (resolved : String) (keyless : Option (List (String × String)) := none) :
+    Except String Settings :=
   match lookup provider with
   | none => .error ("unknown inference provider '" ++ provider ++ "'")
   | some p =>
     if urlOf p base given = "" then
       .error (p.name ++ " has no conventional address; give a base_url to use it")
-    else if p.requiresKey = true ∧ keyOf p base (urlOf p base given) resolved = "" then
+    else if p.requiresKey = true ∧ keyOf p base (urlOf p base given) resolved keyless = "" then
       .error (switchNeedsKey p)
-    else .ok ⟨p.name, rstripSlash (urlOf p base given), keyOf p base (urlOf p base given) resolved,
-      model⟩
+    else .ok ⟨p.name, rstripSlash (urlOf p base given),
+      keyOf p base (urlOf p base given) resolved keyless, model⟩
 
 /-- `setup_from_config`'s gate: a configured provider that needs a key and has none gives a setup
 with no model (never ready) and this warning, before anything is contacted. -/
@@ -125,6 +130,7 @@ theorem no_key_refused_up_front (base : Settings) (model given : String)
       · simp [cloudRow]
   have hkey : keyOf cloudRow base (urlOf cloudRow base given) "" = "" := by
     unfold keyOf
+    simp only [Credentials.allowedKeyAt]
     rcases hb with hb | hb
     · have : ¬ cloudRow.name = base.provider := fun h => hb (by rw [← h]; rfl)
       simp [this]

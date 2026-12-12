@@ -90,9 +90,6 @@ def list_connections(
         # Local first (DR-015), then by name.
         key=lambda provider: (not provider.is_local, provider.name),
     )
-    if not providers:
-        return ()
-
     def one(provider: Provider) -> Connection:
         try:
             return _connection(
@@ -178,17 +175,15 @@ def provider_settings(
     model: str,
     *,
     base_url: str | None = None,
-    api_key: str | None = None,
     credentials: CredentialStore | None = None,
     keyless: Mapping[str, str] | None = None,
 ) -> InferenceSettings:
     """Settings for *model* on *provider*, carrying *base*'s tuning (DR-036).
 
     The address is *base_url*, else *base*'s when the provider is unchanged,
-    else the provider's conventional one. The key is *api_key*, else the
-    stored or environment key, else *base*'s when the provider and the
-    address are unchanged; at an address in *keyless*, only the key given for
-    it there.
+    else the provider's conventional one. The key is the stored or environment
+    key, else *base*'s when the provider and the address are unchanged; at an
+    address in *keyless*, only the key given for it there.
     Refuses — a :class:`ConfigurationError` naming what is missing — an
     unknown provider, one with no address, and one that needs a key and has
     none, so a switch fails at the click rather than mid-turn.
@@ -208,9 +203,7 @@ def provider_settings(
     # AUTOSE_API_KEY) reaching a server it was not given for (GHSA-m4wq-v2vg-x428).
     same_server = same and same_address(url, base.base_url)
     only = allowed_key(url, keyless)
-    if api_key is not None:
-        key = api_key
-    elif only is not None:
+    if only is not None:
         # An address a workspace file chose gets only that file's key.
         key = only
     else:

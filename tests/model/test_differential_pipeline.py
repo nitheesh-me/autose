@@ -28,7 +28,7 @@ from hypothesis import strategies as st  # noqa: E402
 from logic.classifier import TaskClassifier  # noqa: E402
 from logic.common.changes import ABSENT, ChangeJournal, fingerprint  # noqa: E402
 from logic.common.memory import RequestMemory  # noqa: E402
-from logic.common.workspace import Workspace  # noqa: E402
+from logic.common.workspace import Workspace, WorkspaceEscapeError  # noqa: E402
 from logic.limits import count_limit, duration_limit, is_unlimited  # noqa: E402
 from logic.persistence import TurnRecord  # noqa: E402
 from logic.prompt_overrides import resolve_prompt  # noqa: E402
@@ -332,25 +332,40 @@ FILES = {"calc.py": 10, "src/app/main.ts": 5000, "a.py.bak": 7000, "util.py": 30
          ".env": 5, "config/.env": 5}
 
 
+#: A name that escapes the workspace (`WorkspaceEscapeError`), and one too long for the file
+#: system (`is_file` raises `OSError`): `named_files` skips both.
+ESCAPING = "../calc.py"
+TOO_LONG = "a" * 300 + ".py"
+
+
+@mirrors("logic.workflows.named_files.named_files")
 @mirrors("logic.workflows.named_files.named_files_section")
 @settings(max_examples=60, deadline=None)
 @given(text=PATH_TEXT, present=st.sets(st.sampled_from(sorted(FILES))))
+@example(text="calc.py util.py bin/run scripts/deploy a.py.bak",
+         present={"calc.py", "util.py", "bin/run", "scripts/deploy", "a.py.bak"})  # a fifth file
+@example(text="v1.2.3 util.py a.py.bak src/app/main.ts calc.py",
+         present={"v1.2.3", "util.py", "a.py.bak", "src/app/main.ts", "calc.py"})  # over budget
+@example(text=f"{ESCAPING} {TOO_LONG} calc.py", present={"calc.py"})
 def test_named_files_section(model, tmp_path_factory, text, present):
     root = tmp_path_factory.mktemp("named")
     ws = Workspace.at(root)
     for name in present:
         path = root / name
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text("x" * FILES[name] + "\n")
+        # Lines of 50 characters: `read_file` cuts a line past 3000, so one long line would
+        # never reach the 12,000-character budget.
+        path.write_text(("x" * 49 + "\n") * (FILES[name] // 50 + 1))
     tokens = path_tokens(text)
     files = []
     for token in tokens:
         try:
             target = ws.resolve(token)
-        except Exception:  # the oracle mirrors named_files' own except clause
+            if not target.is_file():
+                continue
+        except (WorkspaceEscapeError, OSError):  # the oracle is named_files' own clause
             continue
-        if target.is_file():
-            files.append([token, ws.display(target)])
+        files.append([token, ws.display(target)])
     from logic.common.tools.filesystem import read_file
     views = [{"path": shown, "length": len(read_file(shown, workspace=ws))} for _, shown in files]
     lean = model("pipeline_named_section", text=text, files=files, views=views)

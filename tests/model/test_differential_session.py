@@ -872,3 +872,55 @@ def test_fact_edit_approval():
     assert strict.gates_edits and not default.gates_edits
     session_src = (SRC / "logic" / "session.py").read_text(encoding="utf-8")
     assert session_src.count("self._approval_policy = ") == 1
+
+
+# -- DR-030.c12: the two-press ctrl-c ----------------------------------------------------
+
+@mirrors("tui.interrupt.stop_on_interrupt")
+@pytest.mark.parametrize("presses", [0, 1, 2, 3])
+@pytest.mark.parametrize("first", [True, False])
+@pytest.mark.parametrize("announce", [True, False])
+@pytest.mark.parametrize("main", [True, False])
+def test_stop_on_interrupt(model, main, announce, first, presses):
+    """The handler `stop_on_interrupt` installs, called as a ctrl-c calls it, *presses* times:
+    what it called, whether it put the previous handler back and raised, and that the previous
+    handler is back after the block. Off the main thread nothing is installed."""
+    import signal
+    import threading
+
+    from tui.interrupt import stop_on_interrupt
+
+    steps: list = []
+    seen: dict = {}
+
+    def request_stop() -> bool:
+        steps.append("requested")
+        return first
+
+    def told(answer: bool) -> None:
+        steps.append({"announced": answer})
+
+    def run() -> None:
+        before = signal.getsignal(signal.SIGINT)
+        with stop_on_interrupt(request_stop, announce=told if announce else None):
+            handler = signal.getsignal(signal.SIGINT)
+            seen["installed"] = handler is not before
+            for _ in range(presses if seen["installed"] else 0):
+                try:
+                    handler(signal.SIGINT, None)
+                except KeyboardInterrupt:
+                    if signal.getsignal(signal.SIGINT) is before:
+                        steps.append("restored")
+                    steps.append("raised")
+                    break
+        seen["restored"] = signal.getsignal(signal.SIGINT) is before
+
+    if main:
+        run()
+    else:
+        worker = threading.Thread(target=run)
+        worker.start()
+        worker.join()
+    lean = model("session_stop_on_interrupt", main=main, announce=announce, first=first,
+                 presses=presses)
+    assert lean == {"installed": seen["installed"], "steps": steps, "restored": seen["restored"]}

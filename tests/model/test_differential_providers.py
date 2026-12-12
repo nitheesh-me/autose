@@ -309,22 +309,33 @@ class _FakeStore:
 SETTING_URLS = st.sampled_from(["http://localhost:11434/v1", "https://ollama.com", "http://t:1"])
 
 
+#: A `keyless` mapping: none, empty, or an address a workspace file chose with its own key.
+KEYLESS = st.sampled_from([None, {}, {"http://g:9": ""}, {"http://g:9": "W"},
+                           {"https://ollama.com": "W"}])
+
+
+def _keyless_json(keyless) -> dict:
+    return {} if keyless is None else {"keyless": [[k, v] for k, v in keyless.items()]}
+
+
 @mirrors("logic.connections.provider_settings")
 @PSETTINGS
 @given(base_provider=st.sampled_from(PROVIDER_NAMES), base_url=SETTING_URLS,
        base_key=st.sampled_from(["", "B"]), provider=st.sampled_from([*PROVIDER_NAMES, "nope"]),
-       given_url=st.sampled_from(["", "http://g:9"]), resolved=st.sampled_from(["", "R"]))
+       given_url=st.sampled_from(["", "http://g:9"]), resolved=st.sampled_from(["", "R"]),
+       keyless=KEYLESS)
 def test_providers_provider_settings(model, base_provider, base_url, base_key, provider,
-                                     given_url, resolved):
+                                     given_url, resolved, keyless):
     base = InferenceSettings(provider=base_provider, base_url=base_url, api_key=base_key,
                              model="old")
     lean = model("providers_settings",
                  base={"provider": base_provider, "url": base_url, "key": base_key,
                        "model": "old"},
-                 provider=provider, model="m", given=given_url, resolved=resolved)
+                 provider=provider, model="m", given=given_url, resolved=resolved,
+                 **_keyless_json(keyless))
     try:
         s = provider_settings(base, provider, "m", base_url=given_url or None,
-                              credentials=_FakeStore(resolved))
+                              credentials=_FakeStore(resolved), keyless=keyless)
     except ConfigurationError as exc:
         assert "error" in lean
         if provider != "nope":
@@ -472,11 +483,12 @@ class _ViewStore:
 
 @mirrors("logic.connections._connection")
 @mirrors("logic.connections.list_connections")
+@mirrors("logic.connections.Connection.usable")
 @PSETTINGS
 @given(default_url=st.sampled_from(["", "http://h:1/v1/"]), requires=st.booleans(),
        key=st.sampled_from(["", "K"]),
-       probe=st.sampled_from([("answered", True, ["m"], ""), ("answered", False, [], "refused"),
-                              ("raised", "boom")]))
+       probe=st.sampled_from([("answered", True, ["m"], ""), ("answered", True, [], ""),
+                              ("answered", False, [], "refused"), ("raised", "boom")]))
 def test_providers_connection(model, monkeypatch, default_url, requires, key, probe):
     provider = Provider(name="p", chat_model=lambda s: None, default_base_url=default_url,
                         requires_api_key=requires)
@@ -499,7 +511,21 @@ def test_providers_connection(model, monkeypatch, default_url, requires, key, pr
     lean = model("providers_connection", url=default_url.rstrip("/"), requires=requires, key=key,
                  **args)
     assert lean == {"reachable": row.reachable, "models": [m.name for m in row.models],
-                    "error": row.error, "contacted": bool(calls)}
+                    "error": row.error, "contacted": bool(calls), "usable": row.usable}
+
+
+@mirrors("logic.connections.allowed_key")
+@PSETTINGS
+@given(url=st.sampled_from(["", "http://a:1/v1", " http://A:1/V1/ ", "http://a:1/v1//",
+                            "http://b:1"]),
+       keyless=st.one_of(st.none(), st.dictionaries(
+           st.sampled_from(["http://a:1/v1", "http://b:1", "http://A:1/v1"]),
+           st.sampled_from(["", "W"]), max_size=2)))
+def test_allowed_key(model, url, keyless):
+    """The only key that may go to *url*: none without a mapping, else the one the mapping gives
+    the address after `strip().rstrip("/").lower()`."""
+    assert model("providers_allowed_key", url=url, **_keyless_json(keyless)) == \
+        connections_module.allowed_key(url, keyless)
 
 
 ADDRESSES_AT = ["", "http://a:1/v1", "http://A:1/v1/", "http://a:1/V1", "http://b:1/v1"]

@@ -88,7 +88,7 @@ def named_files(text: str, workspace: Workspace) -> list[str]:
             # A name too long for the file system raises here, not in resolve.
             if not target.is_file():
                 continue
-        except (WorkspaceEscapeError, OSError, ValueError):
+        except (WorkspaceEscapeError, OSError):
             continue
         shown = workspace.display(target)
         if shown not in found:

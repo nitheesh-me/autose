@@ -562,21 +562,38 @@ theorem connect_without_env_key (typed : String) (same : Bool) (h : typed ≠ ""
     keyAfterConnect none typed same = typed := by
   cases same <;> simp [keyAfterConnect, loadConfigKey, startupKey, startupKey.fallback, resolve, h]
 
-/-- `allowed_key`: the only key that may go to *url*, when a workspace file (or a session record)
-chose it; `none` when any may. Addresses are compared after `strip().rstrip("/").lower()`,
-abstracted away here. -/
-@[py_mirror "logic.connections.allowed_key"]
+/-- `allowed_key` on addresses already normalised: the only key that may go to *url*, when a
+workspace file (or a session record) chose it; `none` when any may. `allowedKeyAt` is the mirror,
+with the normalisation. -/
 def allowedKey (keyless : List (String × String)) (url : String) : Option String :=
   (keyless.find? (·.1 == url)).map (·.2)
 
-/-- The key `provider_settings` and `_connection` attach: one given explicitly (typed by the
-person), else the address's own, else the stored one. -/
+def lowerAsciiC (c : Char) : Char := if 'A' ≤ c && c ≤ 'Z' then Char.ofNat (c.toNat + 32) else c
+
+/-- `(url or "").strip().rstrip("/").lower()`, on ASCII addresses (`str.lower` and `str.strip`
+are Unicode-wide; the differential test draws ASCII). -/
+def keylessKey (url : String) : String :=
+  String.ofList ((url.trimAscii.toString.toList.reverse.dropWhile (· == '/')).reverse.map lowerAsciiC)
+
+/-- `allowed_key(url, keyless)`: `none` for no mapping or an empty one, else the key the mapping
+gives the normalised address. -/
+@[py_mirror "logic.connections.allowed_key"]
+def allowedKeyAt (keyless : Option (List (String × String))) (url : String) : Option String :=
+  match keyless with
+  | none | some [] => none
+  | some kvs => allowedKey kvs (keylessKey url)
+
+theorem allowedKeyAt_some (kvs : List (String × String)) (url : String) (h : kvs ≠ []) :
+    allowedKeyAt (some kvs) url = allowedKey kvs (keylessKey url) := by
+  cases kvs with
+  | nil => exact absurd rfl h
+  | cons _ _ => rfl
+
+/-- The key `provider_settings` and `_connection` attach: the address's own, else the stored
+one. -/
 @[py_mirror "logic.connections.provider_settings" "logic.connections._connection"]
-def keyFor (keyless : List (String × String)) (url : String) (given : Option String)
-    (stored : String) : String :=
-  match given with
-  | some k => k
-  | none => (allowedKey keyless url).getD stored
+def keyFor (keyless : List (String × String)) (url : String) (stored : String) : String :=
+  (allowedKey keyless url).getD stored
 
 /-- `_adopt_key`: a saved key replaces the default's, except at an address that keeps its own. -/
 @[py_mirror "gui.bridge.SessionBridge._adopt_key"]
@@ -595,7 +612,7 @@ the user's own default. -/
 @[dr_claim "DR-036.c19"]
 theorem keyless_address_gets_only_its_own_key (keyless : List (String × String))
     (url own : String) (h : allowedKey keyless url = some own) :
-    (∀ stored, keyFor keyless url none stored = own) ∧
+    (∀ stored, keyFor keyless url stored = own) ∧
       (∀ old new, adoptKey keyless url old new = old) ∧
       defaultSavable keyless url = false := by
   refine ⟨fun stored => ?_, fun old new => ?_, ?_⟩
