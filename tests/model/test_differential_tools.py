@@ -813,3 +813,22 @@ def test_remove_scratch(model, tmp_path_factory, scratch, target, src, app):
     lean = model("tools_remove_scratch", entries=entries)
     assert sorted(os.listdir(root)) == sorted(lean)
     assert (base / "outside").is_dir()
+
+
+@mirrors("logic.common.tools.catalog_subset")
+@settings(max_examples=200, deadline=None)
+@given(names=st.lists(st.one_of(st.sampled_from(sorted(BUILTIN_TOOLS)),
+                                st.from_regex(r"[a-z_]{1,8}", fullmatch=True)), max_size=5))
+@example(names=["read_file", "nope", "also_not", "nope"])
+@example(names=["edit_file", "read_file", "edit_file"])
+@example(names=[])
+def test_catalog_subset(model, names):
+    """The names asked, in order, or the `KeyError` naming every unknown one."""
+    lean = model("tools_catalog_subset", builtin=list(BUILTIN_TOOLS), names=names)
+    try:
+        got = catalog_subset(*names)
+    except KeyError as exc:
+        assert lean == {"error": exc.args[0]}
+    else:
+        assert lean == {"names": list(got)}
+        assert all(got[n] is BUILTIN_TOOLS[n] for n in names)

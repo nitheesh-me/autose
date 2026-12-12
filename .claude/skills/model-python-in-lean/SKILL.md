@@ -117,7 +117,9 @@ It fails (exit 1) and lists every gap per module and function, and it is not par
   reach; never add it to the scope file. An annotation that lies (a tool argument typed `str`
   that arrives from JSON) is fixed, not the check.
 
-`--module` gates one batch; `spec/CORRESPONDENCE-PLAN.md` orders the batches.
+`--module` gates one batch: `--module logic.common.tools` is that module alone (a package is its
+`__init__`), `--module logic.common.tools.*` the package and every module under it.
+`spec/CORRESPONDENCE-PLAN.md` orders the batches.
 
 ## The report
 

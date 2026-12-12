@@ -1104,7 +1104,8 @@ def strict_gaps(tags: list[dict], index: LeanIndex, tests: dict[str, list[str]],
                 modules: dict[str, Path] | None = None) -> dict[str, Any]:
     """Every gap between src/ and the Lean model under the strict contract (see above).
 
-    *only* limits the gate to modules equal to, or under, one of the given prefixes.
+    *only* limits the gate to the modules it names: `pkg` is that module alone, `pkg.*` the
+    package and every module under it.
     *modules* (dotted name -> file) defaults to every module under src/.
     """
     if modules is None:
@@ -1123,7 +1124,11 @@ def strict_gaps(tags: list[dict], index: LeanIndex, tests: dict[str, list[str]],
             mirrors[t["tag"]["python"]].append(t)
 
     def selected(module: str) -> bool:
-        return not only or any(module == o or module.startswith(o + ".") for o in only)
+        # `--module pkg` is that module alone (a package is its `__init__`), as the plan's
+        # batches name them; `--module pkg.*` is the package and every module below it.
+        return not only or any(
+            module == o.removesuffix(".*")
+            or (o.endswith(".*") and module.startswith(o.removesuffix("*"))) for o in only)
 
     def module_of(python: str) -> str | None:
         return max((m for m in modules if python == m or python.startswith(m + ".")),
@@ -1650,8 +1655,8 @@ def main(argv: list[str] | None = None) -> int:
                         help="fail (exit 1) on any gap in the strict contract, and print "
                              "them per module and function")
     parser.add_argument("--module", action="append", default=[],
-                        help="with --strict: gate only this module (and modules under it); "
-                             "repeatable")
+                        help="with --strict: gate only this module (`pkg.*`: the package and "
+                             "every module under it); repeatable")
     parser.add_argument("--full-coverage-data", type=Path,
                         help="a .coverage file of the whole test suite (branch coverage): "
                              "branches it never takes become dead-code candidates")

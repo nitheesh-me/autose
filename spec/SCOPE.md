@@ -14,7 +14,7 @@
   - dashboard page state and rendering: 28 (L (2 weeks))
 - **57 stay out:** 35 superseded or contradicted by a later DR; 10 about people, process or the history of a change; 4 no code in this tree (Pro edition); 5 measured on a particular machine or run; 3 third-party behaviour that cannot be checked here.
 
-26 of them are now in the model (`scope = "model"`): 24 proved and 2 refuted (#207, #208); their rows say so.
+27 of them are now in the model (`scope = "model"`): 25 proved and 2 refuted (#207, #208); their rows say so.
 
 ## Groups
 
@@ -121,7 +121,7 @@
 | DR-045.c17 | no new theory | Message text: the default `TERMINAL_REVIEW_CHANGES`, which the terminal and the JSON adapter keep; tested in tests/test_session.py and tests/test_staged_workflow.py. | **in, proved** (`scope = "model"`): `TERMINAL_REVIEW_CHANGES`. |
 | DR-045.c18 | dashboard | Browser labels and message text: the bridge's `dashboard_review_changes` against gui/static (index.html, app.js, diff.js); tested in tests/test_gui.py and tests/model/test_findings_dashboard.py. | in, with the dashboard theory |
 | DR-045.c19 | no new theory | Browser layout: `.sb-label` is hidden at max-width 760px in gui/static/app.css, and no wording of the bridge's `dashboard_review_changes` names the button; tested in tests/test_gui.py. | **in, proved** (`scope = "model"`): The claim is about the message's words, which the bridge decides: `dashboard_review_changes` never names the Changes button. |
-| DR-045.c20 | no new theory | Message text. The JSON half is the default `TERMINAL_REVIEW_CHANGES`, tested in tests/test_session.py and tests/test_staged_workflow.py. The stored-run half rests on the answer being stored as text with the turn (DR-026); no test reopens a terminal run on the dashboard. | in, no new theory: Not done yet: the JSON half is `sessionReview false` in `Pipeline/Messages`, but the stored-run half needs `TurnRecord`'s answer round trip mirrored in `Session/Store`. |
+| DR-045.c20 | no new theory | Message text. The JSON half is the default `TERMINAL_REVIEW_CHANGES`, tested in tests/test_session.py and tests/test_staged_workflow.py. The stored-run half rests on the answer being stored as text with the turn (DR-026); no test reopens a terminal run on the dashboard. | **in, proved** (`scope = "model"`): `Session/Store.reopenedAnswer`, the answer through `snapshot`, `to_dict`, `from_dict` (`answerOf`), `restore` and `turn_payload`; `stop_keeps_its_adapter_words` in `Pipeline/Messages`. |
 | DR-045.c21 | no new theory | Message text against browser code: `dashboard_review_changes` names the button exactly when one of the stopped run's changes has `never_restorable` None; the stopped run is the newest, so `Session._turn_to_undo` then picks it, and diff.js shows the button only on `undo_turn`; tested one case each in tests/test_gui.py, end to end there and in tests/model/test_findings_dashboard.py against the bridge's `undo_turn`. | **in, proved** (`scope = "model"`): `dashboard_review_changes` against `never_restorable`. |
 | DR-045.c22 | no new theory | Message text: `dashboard_review_changes` gives each change's `never_restorable` reason; tested in tests/test_gui.py. | **in, proved** (`scope = "model"`): `dashboard_review_changes` when no change is restorable. |
 | DR-047.c18 | filesystem | File-permission and service packaging behaviour of the host OS. | in, with the filesystem theory |

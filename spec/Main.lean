@@ -366,6 +366,15 @@ def eval (j : Json) : Except String Json := do
   | "slips_escape" => Tools.SlipsJson.evalFn "slips_escape" j
   | "slips_note_facts" => Tools.SlipsJson.evalFn "slips_note_facts" j
   | "pipeline_craft_workflow" => Pipeline.JsonIO.evalFn "pipeline_craft_workflow" j
+  | "pipeline_forge_workflow" => Pipeline.JsonIO.evalFn "pipeline_forge_workflow" j
+  | "terminal_strip_escapes" =>
+    return toJson (String.ofList (Terminal.Keys.stripEscapes (← j.getObjValAs? String "text").toList))
+  | "tools_catalog_subset" =>
+    let builtin ← (j.getObjValAs? (Array String) "builtin").map Array.toList
+    let names ← (j.getObjValAs? (Array String) "names").map Array.toList
+    return match Tools.Stages.catalogSubset builtin names with
+      | .ok ns => Json.mkObj [("names", toJson ns)]
+      | .error e => Json.mkObj [("error", toJson e)]
   | "slips_write_checked" => Tools.SlipsJson.evalFn "slips_write_checked" j
   | "slips_suggestions" => Tools.SlipsJson.evalFn "slips_suggestions" j
   | "slips_facts" => Tools.SlipsJson.evalFn "slips_facts" j
@@ -658,6 +667,10 @@ def eval (j : Json) : Except String Json := do
     return Json.mkObj [("items", toJson k.items), ("dropped", toJson k.dropped)]
   | "session_version_refused" =>
     return toJson (Session.Store.refusal (← sessJVal j) "x").isSome
+  | "session_answer_of" =>
+    return toJson (Session.Store.answerOf (← sessJVal j))
+  | "session_reopened_answer" =>
+    return toJson (Session.Store.reopenedAnswer (← j.getObjValAs? String "answer"))
   | "session_int" =>
     return toJson (Session.Store.pyInt (← sessJVal j))
   | "session_list" =>
