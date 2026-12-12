@@ -47,6 +47,45 @@ uv run --with hypothesis --with pytest python -m pytest tests/model -q
 python scripts/trace.py && python scripts/trace.py --check
 ```
 
+## Measuring the correspondence
+
+`python scripts/trace.py --check` stays fast: it never runs coverage. The full report is a
+separate mode, run after a batch of mirrors or differential tests lands:
+
+```sh
+cd spec && lake build && cd ..
+uv run --with hypothesis --with pytest --with coverage python scripts/trace.py --correspondence
+```
+
+It runs only `tests/model/test_differential*.py` under coverage.py (`--branch`, one dynamic
+context per test) and writes `spec/CORRESPONDENCE.md` and `spec/correspondence.json`: per DR,
+each claim's status and theorem permalinks; per mirrored module, each function's mirrors, its
+`@mirrors` tests, lines and branches hit, `raise`/`except` paths taken, and missed branches by
+line; per mirrored class, its state against the Lean structure. Permalinks name the commit at
+`HEAD`, so commit the code first, then regenerate and commit the report. Run it through the
+`heavy` wrapper. `python scripts/correspondence.py --coverage-data FILE --trace-json FILE`
+reuses a saved `.coverage` file and `lake exe trace` output.
+
+To use the report: a missed branch `L120->L131` in a mirrored function is a Hypothesis case
+to add, or a path the mirror does not model. An attribute under "Abstracted away" is state
+the model does not see.
+
+**State correspondence.** The report infers which Lean structure models a Python class from
+the names: a structure named like the class (`Journal`, or `SJournal` for `Journal`), or one
+that backticks the class name in its docstring, or one that shares two field names with it
+in a file holding the class's mirrors. Fields match after lower-casing and removing
+underscores. A parameter of a mirror `def` also counts. When the inference is wrong or
+incomplete, declare the mapping in the structure's (or mirror's) docstring:
+
+```lean
+/-- The change journal.
+py_state logic.common.changes.ChangeJournal: _changes=changes, _lock=-, _clock=- -/
+structure Journal where
+```
+
+`attr=leanField` maps a renamed field; `attr=-` says the attribute is abstracted away on
+purpose (reported as "declared"). Unlisted attributes still match by name.
+
 ## Gotchas
 
 - `decide` stalls on `String` operations: use `decide +kernel`.
