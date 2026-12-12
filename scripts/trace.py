@@ -16,6 +16,12 @@ Writes spec/coverage.json and spec/COVERAGE.md. Each status is derived, never wr
                                      (runs the differential tests under coverage.py; slow,
                                      needs coverage, pytest and hypothesis; see
                                      scripts/correspondence.py)
+  python scripts/trace.py --correspondence --strict [--module M ...]
+                                     also fail on any gap in the strict contract (every
+                                     function mirrored with every path exercised, or out of
+                                     scope in spec/scope/functions.toml; all state mapped;
+                                     no orphan mirrors), printed per module and function.
+                                     Not part of --check yet.
 
 Checks (any failure exits 1 under --check):
   * a claim's quote is not in its DR (or source file) any more;
@@ -283,7 +289,16 @@ def main() -> int:
                         help="also regenerate spec/CORRESPONDENCE.md (runs coverage.py; slow)")
     parser.add_argument("--coverage-data", type=Path,
                         help="with --correspondence: reuse this .coverage file")
+    parser.add_argument("--strict", action="store_true",
+                        help="with --correspondence: fail on any gap in the strict "
+                             "Python/Lean contract (see scripts/correspondence.py)")
+    parser.add_argument("--module", action="append", default=[],
+                        help="with --strict: gate only this module; repeatable")
+    parser.add_argument("--full-coverage-data", type=Path,
+                        help="with --correspondence: whole-suite .coverage for dead code")
     args = parser.parse_args()
+    if args.strict and not args.correspondence:
+        parser.error("--strict needs --correspondence")
 
     report, problems = build(args.allow_unfiled)
     rendered_json = json.dumps(report, indent=2, ensure_ascii=False) + "\n"
@@ -308,7 +323,14 @@ def main() -> int:
         import correspondence  # scripts/ is on sys.path when this file runs as a script
 
         extra = ["--coverage-data", str(args.coverage_data)] if args.coverage_data else []
-        correspondence.main(extra)
+        if args.full_coverage_data:
+            extra += ["--full-coverage-data", str(args.full_coverage_data)]
+        if args.strict:
+            extra.append("--strict")
+            for module in args.module:
+                extra += ["--module", module]
+        if correspondence.main(extra) != 0:
+            return 1
     return 1 if (problems and args.check) else 0
 
 
