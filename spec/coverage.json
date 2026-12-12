@@ -1,13 +1,13 @@
 {
   "summary": {
-    "claims": 738,
-    "in_scope": 617,
+    "claims": 755,
+    "in_scope": 616,
     "by_status": {
-      "out-of-scope": 121,
-      "proved": 602,
-      "unmodelled": 15
+      "out-of-scope": 139,
+      "proved": 610,
+      "unmodelled": 6
     },
-    "settled_pct": 97.6,
+    "settled_pct": 99.0,
     "modelled_modules": [
       "gui.automation",
       "gui.bridge",
@@ -77,11 +77,11 @@
       "tui.headless",
       "tui.interrupt"
     ],
-    "functions_in_modelled_modules": 665,
-    "functions_mirrored": 270,
-    "mirrors_diff_tested": 332,
-    "mirrors_total": 529,
-    "lean_theorems": 596,
+    "functions_in_modelled_modules": 677,
+    "functions_mirrored": 276,
+    "mirrors_diff_tested": 335,
+    "mirrors_total": 541,
+    "lean_theorems": 604,
     "sorry_free": true
   },
   "by_dr": {
@@ -114,7 +114,7 @@
       "proved": 7
     },
     "DR-008": {
-      "proved": 6
+      "proved": 7
     },
     "DR-009": {
       "proved": 8,
@@ -128,7 +128,7 @@
       "out-of-scope": 1
     },
     "DR-012": {
-      "proved": 7
+      "proved": 8
     },
     "DR-013": {
       "out-of-scope": 2
@@ -138,9 +138,8 @@
       "out-of-scope": 1
     },
     "DR-015": {
-      "proved": 4,
-      "out-of-scope": 2,
-      "unmodelled": 2
+      "proved": 7,
+      "out-of-scope": 2
     },
     "DR-016": {
       "proved": 10,
@@ -156,7 +155,7 @@
       "proved": 3
     },
     "DR-021": {
-      "proved": 8
+      "proved": 9
     },
     "DR-022": {
       "proved": 6
@@ -207,8 +206,7 @@
     },
     "DR-036": {
       "out-of-scope": 1,
-      "proved": 16,
-      "unmodelled": 1
+      "proved": 19
     },
     "DR-037": {
       "proved": 4,
@@ -237,36 +235,34 @@
       "out-of-scope": 5
     },
     "DR-044": {
-      "proved": 2,
-      "out-of-scope": 4,
-      "unmodelled": 1
+      "proved": 5,
+      "out-of-scope": 4
     },
     "DR-045": {
       "proved": 12,
       "out-of-scope": 10
     },
     "DR-047": {
-      "proved": 17,
-      "unmodelled": 1,
+      "proved": 19,
       "out-of-scope": 2
     },
     "DR-048": {
-      "proved": 8,
-      "unmodelled": 2
+      "proved": 10,
+      "out-of-scope": 4
     },
     "DR-049": {
       "proved": 3
     },
     "DR-050": {
-      "proved": 6,
-      "out-of-scope": 2
+      "out-of-scope": 7,
+      "proved": 1
     },
     "DR-051": {
       "proved": 5,
       "out-of-scope": 1
     },
     "DR-052": {
-      "proved": 6
+      "out-of-scope": 6
     },
     "DR-053": {
       "proved": 5,
@@ -283,12 +279,11 @@
       "proved": 9
     },
     "DR-057": {
-      "proved": 8,
-      "unmodelled": 1
+      "proved": 11,
+      "out-of-scope": 1
     },
     "DR-058": {
-      "proved": 15,
-      "unmodelled": 1
+      "proved": 17
     },
     "DR-059": {
       "proved": 7,
@@ -301,8 +296,8 @@
       "proved": 12
     },
     "DR-062": {
-      "proved": 14,
-      "out-of-scope": 4
+      "proved": 12,
+      "out-of-scope": 6
     },
     "DR-063": {
       "proved": 11,
@@ -1331,6 +1326,23 @@
       "reason": ""
     },
     {
+      "id": "DR-008.c7",
+      "dr": "DR-008",
+      "kind": "safety",
+      "status": "proved",
+      "quote": "a `.autose-scratch` that is a link is not the scratch directory: the validation stage writes nothing through it, and the cleanup when the stage ends removes neither the link nor what it points to.",
+      "python": [
+        "logic.workflows.staged._remove_scratch",
+        "logic.workflows.stages.validate_scratch_guard",
+        "logic.workflows.stages.scratch_is_link"
+      ],
+      "proved_by": [
+        "AutoSE.Tools.Scratch.scratch_link_is_not_scratch"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
       "id": "DR-009.c1",
       "dr": "DR-009",
       "kind": "bound",
@@ -1725,6 +1737,22 @@
       "reason": ""
     },
     {
+      "id": "DR-012.c12",
+      "dr": "DR-012",
+      "kind": "safety",
+      "status": "proved",
+      "quote": "In the terminal, an empty answer refuses the call: a bare Enter, or a newline typed ahead while the model was still streaming, never approves it.",
+      "python": [
+        "tui.approval.TerminalApprovalGate._decide",
+        "tui.approval.TerminalApprovalGate.request"
+      ],
+      "proved_by": [
+        "AutoSE.Approval.Tui.empty_line_refuses"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
       "id": "DR-013.c1",
       "dr": "DR-013",
       "kind": "architecture",
@@ -1931,13 +1959,15 @@
       "id": "DR-015.c6",
       "dr": "DR-015",
       "kind": "architecture",
-      "status": "unmodelled",
+      "status": "proved",
       "quote": "Every discovered value remains overridable by explicit configuration, so a misreporting runtime is a configuration fix, not a wall.",
       "python": [
         "logic.session.setup_from_config",
         "logic.session._configured_window"
       ],
-      "proved_by": [],
+      "proved_by": [
+        "AutoSE.Providers.Config.configured_endpoint_kept"
+      ],
       "refuted_by": [],
       "reason": ""
     },
@@ -1945,14 +1975,16 @@
       "id": "DR-015.c7",
       "dr": "DR-015",
       "kind": "liveness",
-      "status": "unmodelled",
+      "status": "proved",
       "quote": "Discovery failures are never fatal: an unreachable probe is reported and skipped, and explicit configuration bypasses probing entirely.",
       "python": [
         "logic.inference.discovery.discover_local_runtimes",
         "logic.inference.discovery.probe_runtime",
         "logic.session.setup_from_config"
       ],
-      "proved_by": [],
+      "proved_by": [
+        "AutoSE.Providers.Config.explicit_address_not_probed"
+      ],
       "refuted_by": [],
       "reason": ""
     },
@@ -1968,6 +2000,23 @@
       ],
       "proved_by": [
         "AutoSE.Providers.Config.unreachable_probe_reported_and_skipped"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-015.c9",
+      "dr": "DR-015",
+      "kind": "safety",
+      "status": "proved",
+      "quote": "Now configuration that names a provider or an address of its own is not probed: that endpoint is asked what it serves and its first model is used, or, if it lists none, the session starts with no model and a warning naming the endpoint.",
+      "python": [
+        "logic.session.setup_from_config",
+        "logic.session._names_an_endpoint",
+        "logic.session._setup_on_named_endpoint"
+      ],
+      "proved_by": [
+        "AutoSE.Providers.Config.named_endpoint_asked_not_probed"
       ],
       "refuted_by": [],
       "reason": ""
@@ -2657,6 +2706,23 @@
       "reason": ""
     },
     {
+      "id": "DR-021.c9",
+      "dr": "DR-021",
+      "kind": "safety",
+      "status": "proved",
+      "quote": "Now when the address in use comes only from a workspace's own `.autose/config.yaml` and is not the provider's usual address, no key of the user's is sent to it: only a key that file itself gives, and otherwise none, with a warning.",
+      "python": [
+        "logic.config._withhold_key_from_workspace_address",
+        "logic.config._workspace_inference",
+        "logic.config.load_config"
+      ],
+      "proved_by": [
+        "AutoSE.Providers.Config.workspace_address_gets_no_user_key"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
       "id": "DR-022.c1",
       "dr": "DR-022",
       "kind": "safety",
@@ -3275,14 +3341,17 @@
       "dr": "DR-025",
       "kind": "safety",
       "status": "proved",
-      "quote": "Every call passes `--literal-pathspecs`, so git reads the path as a path: `:/x` and `:(top)x`, which would name `x` from the top of the repository, name a file under the workspace like any other. When the workspace is a directory inside a larger repository, or git cannot say where it is, a call without a path is limited to it (`-- .`), so status, diff and log show only the workspace's files.",
+      "quote": "The git tools run no program a repository's config names: every git call AutoSE makes passes `-c core.fsmonitor= -c core.hooksPath=/dev/null -c diff.external=`, and `diff`, `log` and `show` also pass `--no-ext-diff --no-textconv`; and `write_file` and `edit_file` refuse any path in git's own folder",
       "python": [
-        "logic.common.tools.git._git",
-        "logic.common.tools.git._scope",
-        "logic.common.tools.git._pathspec"
+        "logic.common.repository._harden",
+        "logic.common.repository.run_git",
+        "logic.common.workspace.Workspace.git_refusal",
+        "logic.common.tools.filesystem.write_file",
+        "logic.common.tools.editing.edit_file"
       ],
       "proved_by": [
-        "AutoSE.Tools.Git.literal_and_scoped"
+        "AutoSE.Tools.Git.literal_and_scoped",
+        "AutoSE.Tools.GitGuard.git_runs_no_configured_program"
       ],
       "refuted_by": [],
       "reason": ""
@@ -5467,13 +5536,15 @@
       "id": "DR-036.c15",
       "dr": "DR-036",
       "kind": "architecture",
-      "status": "unmodelled",
+      "status": "proved",
       "quote": "Configuration naming a provider without a base URL now gets that provider's conventional address",
       "python": [
         "logic.config._conventional_base_url",
         "logic.config.load_config"
       ],
-      "proved_by": [],
+      "proved_by": [
+        "AutoSE.Providers.Credentials.env_provider_gets_its_address"
+      ],
       "refuted_by": [],
       "reason": ""
     },
@@ -5524,6 +5595,44 @@
       ],
       "proved_by": [
         "AutoSE.Providers.Credentials.reload_applies_variable_only_to_its_target"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-036.c18",
+      "dr": "DR-036",
+      "kind": "safety",
+      "status": "proved",
+      "quote": "Now `AUTOSE_PROVIDER` naming a provider, with no address from the file or `AUTOSE_BASE_URL`, gets that provider's conventional address too.",
+      "python": [
+        "logic.config._apply_environment",
+        "logic.config.load_config"
+      ],
+      "proved_by": [
+        "AutoSE.Providers.Credentials.env_provider_named_alone_gets_its_address"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-036.c19",
+      "dr": "DR-036",
+      "kind": "safety",
+      "status": "proved",
+      "quote": "An address a workspace file chose is decided by the address, not by whether a key was there at start-up, and gets only that file's own key, or none, from every path that attaches one: the provider list's probe, a switch of provider or model, the connect form, the default's key, and a key saved or changed later.",
+      "python": [
+        "logic.connections.allowed_key",
+        "logic.connections.provider_settings",
+        "logic.connections._connection",
+        "logic.session.Session.use_provider",
+        "gui.bridge.SessionBridge._adopt_key",
+        "gui.bridge.SessionBridge.providers",
+        "gui.bridge.SessionBridge.set_default",
+        "gui.bridge.SessionBridge.connect"
+      ],
+      "proved_by": [
+        "AutoSE.Providers.Credentials.keyless_address_gets_only_its_own_key"
       ],
       "refuted_by": [],
       "reason": ""
@@ -6237,13 +6346,16 @@
       "id": "DR-044.c6",
       "dr": "DR-044",
       "kind": "safety",
-      "status": "unmodelled",
+      "status": "proved",
       "quote": "A run the person asked to stop still refuses every call (DR-030).",
       "python": [
         "gui.bridge.SessionBridge._ask",
         "logic.session.Session.stop_requested"
       ],
-      "proved_by": [],
+      "proved_by": [
+        "AutoSE.Approval.Bridge.stop_refuses_late_allow",
+        "AutoSE.Approval.Tui.stop_at_the_prompt_refuses"
+      ],
       "refuted_by": [],
       "reason": ""
     },
@@ -6260,6 +6372,39 @@
       "proved_by": [],
       "refuted_by": [],
       "reason": "Superseded by DR-057: a session's rules are saved with it (sealed) and restored on resume; see DR-057.c1, DR-057.c2."
+    },
+    {
+      "id": "DR-044.c9",
+      "dr": "DR-044",
+      "kind": "safety",
+      "status": "proved",
+      "quote": "In the dashboard, a call waiting in a run the person stopped is refused, and an Allow that reaches its card after the stop is refused too (409): the first answer stands.",
+      "python": [
+        "gui.bridge.SessionBridge.resolve_approval",
+        "gui.bridge.SessionBridge._ask",
+        "gui.bridge.SessionBridge._deny_pending"
+      ],
+      "proved_by": [
+        "AutoSE.Approval.Bridge.stop_refuses_late_allow"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-044.c8",
+      "dr": "DR-044",
+      "kind": "safety",
+      "status": "proved",
+      "quote": "In the terminal, a stop asked while the approval prompt is up refuses the call, whatever is typed after it: a bare Enter, `y` or `a`.",
+      "python": [
+        "tui.approval.TerminalApprovalGate.request",
+        "tui.approval.TerminalApprovalGate._refuse_stopped"
+      ],
+      "proved_by": [
+        "AutoSE.Approval.Tui.stop_at_the_prompt_refuses"
+      ],
+      "refuted_by": [],
+      "reason": ""
     },
     {
       "id": "DR-045.c1",
@@ -6803,12 +6948,14 @@
       "id": "DR-047.c13",
       "dr": "DR-047",
       "kind": "safety",
-      "status": "unmodelled",
+      "status": "proved",
       "quote": "An approval-required call in it is denied immediately, with the reason \"unattended run: `<tool>` needs a person; run it from the dashboard to approve it\", instead of being parked for the usual fifteen minutes. The only exception is a dashboard started with `--yes`",
       "python": [
         "gui.bridge.SessionBridge._ask"
       ],
-      "proved_by": [],
+      "proved_by": [
+        "AutoSE.Dashboard.Queue.unattended_never_asks"
+      ],
       "refuted_by": [],
       "reason": ""
     },
@@ -6917,6 +7064,21 @@
       "reason": ""
     },
     {
+      "id": "DR-047.c21",
+      "dr": "DR-047",
+      "kind": "safety",
+      "status": "proved",
+      "quote": "No rule answers a call in an unattended run, not even one the session holds itself: `_ask` refuses before it reads any rule, and the dashboard refuses to add a rule to such a session while its run is going (409).",
+      "python": [
+        "gui.bridge.SessionBridge.add_allowance"
+      ],
+      "proved_by": [
+        "AutoSE.Approval.Bridge.no_rule_for_an_unattended_run"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
       "id": "DR-048.c1",
       "dr": "DR-048",
       "kind": "architecture",
@@ -6937,61 +7099,50 @@
       "id": "DR-048.c2",
       "dr": "DR-048",
       "kind": "safety",
-      "status": "proved",
+      "status": "out-of-scope",
       "quote": "**Commands** are covered by their leading words: the program, plus its subcommand for tools that have them (`git status`, `npm run test`), plus the script or module for interpreters (`python manage.py`, `python -m pytest`), recursively through runners (`uv run pytest`).",
-      "python": [
-        "logic.common.allowances._command_pattern",
-        "logic.common.allowances._pattern_from"
-      ],
-      "proved_by": [
-        "AutoSE.Approval.commands_covered_by_leading_words"
-      ],
+      "python": [],
+      "proved_by": [],
       "refuted_by": [],
-      "reason": ""
+      "reason": "Superseded by DR-048's amendment of 2026-12-12 (GHSA-6r79-m84v-487c, GHSA-h364-hrpq-qcrq): a standing yes covers the exact command it was given for (DR-048.c11-c14), so this rule of matching no longer applies."
     },
     {
       "id": "DR-048.c3",
       "dr": "DR-048",
       "kind": "safety",
-      "status": "proved",
+      "status": "out-of-scope",
       "quote": "A later command is covered only when the same derivation gives the same words, so `git status` does not cover `git push`, and every rule that refuses an offer also refuses a match.",
       "python": [
         "logic.common.allowances.Allowance.covers",
         "logic.common.allowances.offer_for"
       ],
-      "proved_by": [
-        "AutoSE.Allowance.no_offer_no_match"
-      ],
+      "proved_by": [],
       "refuted_by": [],
-      "reason": ""
+      "reason": "Superseded by DR-048's amendment of 2026-12-12 (GHSA-6r79-m84v-487c, GHSA-h364-hrpq-qcrq): a standing yes covers the exact command it was given for (DR-048.c11-c14), so this rule of matching no longer applies."
     },
     {
       "id": "DR-048.c4",
       "dr": "DR-048",
       "kind": "safety",
-      "status": "unmodelled",
+      "status": "out-of-scope",
       "quote": "**Only once**, with the reason shown, for: shell syntax (`;`, `&&`, `|`, redirects, `$(…)`, backticks); leading environment assignments; wrappers that run an arbitrary command (`sudo`, `env`, `xargs`, `sh`, `bash`, `ssh`, …); inline code (`python -c`, `node -e`); options before a subcommand (`git -C elsewhere …`); container and remote execution (`docker run`, `kubectl exec`)",
       "python": [
-        "logic.common.allowances.offer_for",
-        "logic.common.allowances._syntax_reason",
-        "logic.common.allowances._pattern_from"
+        "logic.common.allowances.offer_for"
       ],
       "proved_by": [],
       "refuted_by": [],
-      "reason": ""
+      "reason": "Superseded by DR-048's amendment of 2026-12-12 (GHSA-6r79-m84v-487c, GHSA-h364-hrpq-qcrq): a standing yes covers the exact command it was given for (DR-048.c11-c14), so this rule of matching no longer applies."
     },
     {
       "id": "DR-048.c5",
       "dr": "DR-048",
       "kind": "safety",
-      "status": "unmodelled",
+      "status": "out-of-scope",
       "quote": "and commands that delete, change permissions, stop processes, reach the network or publish (`rm`, `chmod`, `kill`, `curl`, `git push`, `git reset`, `npm publish`, …).",
-      "python": [
-        "logic.common.allowances._pattern_from"
-      ],
+      "python": [],
       "proved_by": [],
       "refuted_by": [],
-      "reason": ""
+      "reason": "Superseded by DR-048's amendment of 2026-12-12 (GHSA-6r79-m84v-487c, GHSA-h364-hrpq-qcrq): a standing yes covers the exact command it was given for (DR-048.c11-c14), so this rule of matching no longer applies."
     },
     {
       "id": "DR-048.c6",
@@ -7071,6 +7222,76 @@
       "reason": ""
     },
     {
+      "id": "DR-048.c11",
+      "dr": "DR-048",
+      "kind": "safety",
+      "status": "proved",
+      "quote": "An allowance only admits the approved command: a later command is covered only when its text, normalised, is the text that was approved (the ends stripped and, on a single line, each run of spaces and tabs outside quotes and comments made one space). A call with a `cwd` other than the workspace root (absent, empty or `.`) gets no standing yes, since an allowance holds only the command's text.",
+      "python": [
+        "logic.common.allowances.standing_for",
+        "logic.common.allowances.offer_for",
+        "logic.common.allowances.normalise",
+        "logic.common.allowances._default_cwd",
+        "logic.common.allowances.Allowance.covers"
+      ],
+      "proved_by": [
+        "AutoSE.Approval.allowance_admits_only_approved"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-048.c12",
+      "dr": "DR-048",
+      "kind": "safety",
+      "status": "proved",
+      "quote": "A command with a shell expansion whose result is not in its text is only once, and no allowance covers it: outside quotes `$`, a backtick, `*`, `?`, `[`, `{`, `~`, `\\`, `!`, `<(`, `>(`, `@(`, `+(`, `<<` (a here-document) or `((` (arithmetic); inside double quotes `$`, a backtick or `\\`.",
+      "python": [
+        "logic.common.allowances._once_reason",
+        "logic.common.allowances._contexts",
+        "logic.common.allowances.offer_for",
+        "logic.common.allowances.standing_for"
+      ],
+      "proved_by": [
+        "AutoSE.Approval.expansion_is_only_once"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-048.c13",
+      "dr": "DR-048",
+      "kind": "safety",
+      "status": "proved",
+      "quote": "A rule written by hand is held to the same rule: it is the allowance a card for that command would give, so it covers exactly the command it names.",
+      "python": [
+        "logic.common.allowances.allowance_for_rule",
+        "gui.bridge.SessionBridge.add_allowance"
+      ],
+      "proved_by": [
+        "AutoSE.Approval.rule_is_the_exact_command"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-048.c14",
+      "dr": "DR-048",
+      "kind": "safety",
+      "status": "proved",
+      "quote": "A saved command rule keeps its format and now means exactly that command: a rule `pytest` covers `pytest`, not `pytest -q`.",
+      "python": [
+        "logic.saved_allowances.recheck_rule",
+        "logic.common.allowances.allowance_for_rule",
+        "logic.common.allowances.standing_for"
+      ],
+      "proved_by": [
+        "AutoSE.Approval.saved_rule_means_exactly"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
       "id": "DR-049.c1",
       "dr": "DR-049",
       "kind": "safety",
@@ -7124,17 +7345,14 @@
       "id": "DR-050.c1",
       "dr": "DR-050",
       "kind": "safety",
-      "status": "proved",
+      "status": "out-of-scope",
       "quote": "A trailing pipe into a filter that only reads (`tail`, `head`, `grep`, `egrep`, `fgrep`, `wc`, `cat`) whose arguments hold no further shell syntax, and output redirected to `/dev/null` or stderr merged into stdout (`2>&1`), are removed; what remains goes through DR-048's rules unchanged.",
       "python": [
-        "logic.common.allowances._without_output_shaping",
         "logic.common.allowances.offer_for"
       ],
-      "proved_by": [
-        "AutoSE.Approval.output_shaping_removed"
-      ],
+      "proved_by": [],
       "refuted_by": [],
-      "reason": ""
+      "reason": "Superseded by DR-048's amendment of 2026-12-12 (GHSA-6r79-m84v-487c, GHSA-h364-hrpq-qcrq): a standing yes covers the exact command it was given for (DR-048.c11-c14), so this rule of matching no longer applies."
     },
     {
       "id": "DR-050.c2",
@@ -7143,8 +7361,7 @@
       "status": "out-of-scope",
       "quote": "`sort` and `uniq` are not filters here, since both can write files; nor is `tee`. A pipe into anything else, a redirect into a file, `;`, `&&`, `$(…)` and backticks still mean \"only once\".",
       "python": [
-        "logic.common.allowances._without_output_shaping",
-        "logic.common.allowances._syntax_reason"
+        "logic.common.allowances.offer_for"
       ],
       "proved_by": [],
       "refuted_by": [],
@@ -7154,33 +7371,29 @@
       "id": "DR-050.c3",
       "dr": "DR-050",
       "kind": "safety",
-      "status": "proved",
+      "status": "out-of-scope",
       "quote": "**The match uses the same derivation**, so an allowance for `pip install` covers `pip install fastapi 2>&1 | tail -3`.",
       "python": [
         "logic.common.allowances.Allowance.covers",
         "logic.common.allowances.standing_for"
       ],
-      "proved_by": [
-        "AutoSE.Approval.match_uses_same_derivation"
-      ],
+      "proved_by": [],
       "refuted_by": [],
-      "reason": ""
+      "reason": "Superseded by DR-048's amendment of 2026-12-12 (GHSA-6r79-m84v-487c, GHSA-h364-hrpq-qcrq): a standing yes covers the exact command it was given for (DR-048.c11-c14), so this rule of matching no longer applies."
     },
     {
       "id": "DR-050.c4",
       "dr": "DR-050",
       "kind": "safety",
-      "status": "proved",
+      "status": "out-of-scope",
       "quote": "A command rule must be exactly the words DR-048 would derive from it, so a hand-written rule never covers more than answering a card could (`pip install -r x` is refused with \"write pip install\"; `rm` is refused).",
       "python": [
         "logic.common.allowances.allowance_for_rule",
         "gui.bridge.SessionBridge.add_allowance"
       ],
-      "proved_by": [
-        "AutoSE.Approval.rule_never_wider_than_a_card"
-      ],
+      "proved_by": [],
       "refuted_by": [],
-      "reason": ""
+      "reason": "Superseded by DR-048's amendment of 2026-12-12 (GHSA-6r79-m84v-487c, GHSA-h364-hrpq-qcrq): a standing yes covers the exact command it was given for (DR-048.c11-c14), so this rule of matching no longer applies."
     },
     {
       "id": "DR-050.c5",
@@ -7214,32 +7427,23 @@
       "id": "DR-050.c7",
       "dr": "DR-050",
       "kind": "safety",
-      "status": "proved",
+      "status": "out-of-scope",
       "quote": "`sort` and `uniq` are not filters here, since both can write files; nor is `tee`.",
-      "python": [
-        "logic.common.allowances._without_output_shaping"
-      ],
-      "proved_by": [
-        "AutoSE.Approval.sort_uniq_tee_not_filters"
-      ],
+      "python": [],
+      "proved_by": [],
       "refuted_by": [],
-      "reason": ""
+      "reason": "Superseded by DR-048's amendment of 2026-12-12 (GHSA-6r79-m84v-487c, GHSA-h364-hrpq-qcrq): a standing yes covers the exact command it was given for (DR-048.c11-c14), so this rule of matching no longer applies."
     },
     {
       "id": "DR-050.c8",
       "dr": "DR-050",
       "kind": "safety",
-      "status": "proved",
+      "status": "out-of-scope",
       "quote": "A pipe into anything else, a redirect into a file",
-      "python": [
-        "logic.common.allowances._command_pattern",
-        "logic.common.allowances._without_output_shaping"
-      ],
-      "proved_by": [
-        "AutoSE.Approval.other_pipes_and_redirects_once"
-      ],
+      "python": [],
+      "proved_by": [],
       "refuted_by": [],
-      "reason": ""
+      "reason": "Superseded by DR-048's amendment of 2026-12-12 (GHSA-6r79-m84v-487c, GHSA-h364-hrpq-qcrq): a standing yes covers the exact command it was given for (DR-048.c11-c14), so this rule of matching no longer applies."
     },
     {
       "id": "DR-051.c1",
@@ -7340,96 +7544,77 @@
       "id": "DR-052.c1",
       "dr": "DR-052",
       "kind": "safety",
-      "status": "proved",
+      "status": "out-of-scope",
       "quote": "A command is cut at `&&`, `||`, `;` and newlines outside quotes. `cd` with at most one argument is neutral. Every other part is judged by DR-048 and DR-050 on its own",
-      "python": [
-        "logic.common.allowances._split_chain",
-        "logic.common.allowances._chain_patterns"
-      ],
-      "proved_by": [
-        "AutoSE.Approval.chain_judged_part_by_part"
-      ],
+      "python": [],
+      "proved_by": [],
       "refuted_by": [],
-      "reason": ""
+      "reason": "Superseded by DR-048's amendment of 2026-12-12 (GHSA-6r79-m84v-487c, GHSA-h364-hrpq-qcrq): a standing yes covers the exact command it was given for (DR-048.c11-c14), so this rule of matching no longer applies."
     },
     {
       "id": "DR-052.c2",
       "dr": "DR-052",
       "kind": "safety",
-      "status": "proved",
+      "status": "out-of-scope",
       "quote": "If any part can only be allowed once, the whole chain can only be allowed once, and the note names that part",
       "python": [
-        "logic.common.allowances.offer_for",
-        "logic.common.allowances._chain_patterns"
+        "logic.common.allowances.offer_for"
       ],
-      "proved_by": [
-        "AutoSE.Approval.one_once_part_makes_chain_once"
-      ],
+      "proved_by": [],
       "refuted_by": [],
-      "reason": ""
+      "reason": "Superseded by DR-048's amendment of 2026-12-12 (GHSA-6r79-m84v-487c, GHSA-h364-hrpq-qcrq): a standing yes covers the exact command it was given for (DR-048.c11-c14), so this rule of matching no longer applies."
     },
     {
       "id": "DR-052.c3",
       "dr": "DR-052",
       "kind": "safety",
-      "status": "proved",
+      "status": "out-of-scope",
       "quote": "Otherwise \"Always allow\" grants one allowance per distinct part",
       "python": [
         "logic.common.allowances.AllowanceOffer.every",
         "gui.bridge.SessionBridge.resolve_approval"
       ],
-      "proved_by": [
-        "AutoSE.Approval.one_allowance_per_distinct_part"
-      ],
+      "proved_by": [],
       "refuted_by": [],
-      "reason": ""
+      "reason": "Superseded by DR-048's amendment of 2026-12-12 (GHSA-6r79-m84v-487c, GHSA-h364-hrpq-qcrq): a standing yes covers the exact command it was given for (DR-048.c11-c14), so this rule of matching no longer applies."
     },
     {
       "id": "DR-052.c4",
       "dr": "DR-052",
       "kind": "safety",
-      "status": "proved",
+      "status": "out-of-scope",
       "quote": "a later call runs unasked only when **every** part of it is already allowed (`standing_for`).",
       "python": [
         "logic.common.allowances.standing_for"
       ],
-      "proved_by": [
-        "AutoSE.Allowance.covered_needs_every_part"
-      ],
+      "proved_by": [],
       "refuted_by": [],
-      "reason": ""
+      "reason": "Superseded by DR-048's amendment of 2026-12-12 (GHSA-6r79-m84v-487c, GHSA-h364-hrpq-qcrq): a standing yes covers the exact command it was given for (DR-048.c11-c14), so this rule of matching no longer applies."
     },
     {
       "id": "DR-052.c5",
       "dr": "DR-052",
       "kind": "safety",
-      "status": "proved",
+      "status": "out-of-scope",
       "quote": "A rule written by hand stays one command; a chain is added part by part.",
       "python": [
         "logic.common.allowances.allowance_for_rule",
         "gui.bridge.SessionBridge.add_allowance"
       ],
-      "proved_by": [
-        "AutoSE.Approval.rule_is_one_command"
-      ],
+      "proved_by": [],
       "refuted_by": [],
-      "reason": ""
+      "reason": "Superseded by DR-048's amendment of 2026-12-12 (GHSA-6r79-m84v-487c, GHSA-h364-hrpq-qcrq): a standing yes covers the exact command it was given for (DR-048.c11-c14), so this rule of matching no longer applies."
     },
     {
       "id": "DR-052.c6",
       "dr": "DR-052",
       "kind": "safety",
-      "status": "proved",
+      "status": "out-of-scope",
       "quote": "Quoted text that contains shell syntax (`echo 'a && b'`) is still treated as syntax and stays once-only: a conservative miss, not a hole.",
-      "python": [
-        "logic.common.allowances._split_chain",
-        "logic.common.allowances._syntax_reason"
-      ],
-      "proved_by": [
-        "AutoSE.Approval.quoted_syntax_once"
-      ],
+      "python": [],
+      "proved_by": [],
       "refuted_by": [],
-      "reason": ""
+      "reason": "Superseded by DR-048's amendment of 2026-12-12 (GHSA-6r79-m84v-487c, GHSA-h364-hrpq-qcrq): a standing yes covers the exact command it was given for (DR-048.c11-c14), so this rule of matching no longer applies."
     },
     {
       "id": "DR-053.c1",
@@ -7911,13 +8096,15 @@
       "id": "DR-057.c3",
       "dr": "DR-057",
       "kind": "safety",
-      "status": "unmodelled",
+      "status": "proved",
       "quote": "They live in `<user config dir>/allowances.json`, keyed by the workspace's resolved path, never in the workspace",
       "python": [
         "logic.saved_allowances.AllowanceFile.for_workspace",
         "logic.saved_allowances.AllowanceFile.path"
       ],
-      "proved_by": [],
+      "proved_by": [
+        "AutoSE.Approval.Saved.rules_never_from_workspace"
+      ],
       "refuted_by": [],
       "reason": ""
     },
@@ -7943,18 +8130,16 @@
       "id": "DR-057.c5",
       "dr": "DR-057",
       "kind": "safety",
-      "status": "proved",
+      "status": "out-of-scope",
       "quote": "Each stored rule, from either place, goes through `allowance_for_rule` (and so `offer_for`) as a rule typed by hand would, and must come back exactly as written. A rule today's rules would refuse (`rm`, a wrapper, a tidied URL) is dropped with its reason, not trusted.",
       "python": [
         "logic.saved_allowances.recheck_rule",
         "logic.saved_allowances._recheck_all",
         "logic.common.allowances.allowance_for_rule"
       ],
-      "proved_by": [
-        "AutoSE.Approval.stored_rules_rechecked"
-      ],
+      "proved_by": [],
       "refuted_by": [],
-      "reason": ""
+      "reason": "Superseded by DR-048's amendment of 2026-12-12 (GHSA-6r79-m84v-487c, GHSA-h364-hrpq-qcrq): a standing yes covers the exact command it was given for (DR-048.c11-c14), so this rule of matching no longer applies."
     },
     {
       "id": "DR-057.c6",
@@ -8027,6 +8212,64 @@
       "reason": ""
     },
     {
+      "id": "DR-057.c10",
+      "dr": "DR-057",
+      "kind": "safety",
+      "status": "proved",
+      "quote": "Now a rules file that resolves inside the workspace is never used: no workspace rule is read from it or saved to it, and session rules are neither sealed nor restored, with a note saying why.",
+      "python": [
+        "logic.saved_allowances.AllowanceFile.inside_workspace",
+        "logic.saved_allowances.AllowanceFile.rules",
+        "logic.saved_allowances.AllowanceFile.add",
+        "logic.saved_allowances.AllowanceFile.seal",
+        "logic.saved_allowances.AllowanceFile.restore"
+      ],
+      "proved_by": [
+        "AutoSE.Approval.Saved.inside_rules_file_unused"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-057.c11",
+      "dr": "DR-057",
+      "kind": "safety",
+      "status": "proved",
+      "quote": "Separately, `write_file`, `edit_file`, `read_file` and `search_files` refuse any path in AutoSE's own settings folder (the user's config directory), also when it is spelled in another case or Unicode form or reached by another name, so the agent can neither write the rules, `config.yaml` or the stored keys there nor read the key that seals session rules for every workspace. `git_diff` refuses a path there too, and checks every file a diff covers (listed raw by git, then matched as the edit and read tools match it) and leaves out those in the folder, so a repository that tracks the folder (a dotfiles repository at the home directory, the workspace at or below it) cannot show them whatever pathspec reaches git.",
+      "python": [
+        "logic.common.workspace.Workspace.settings_refusal",
+        "logic.common.workspace.Workspace.in_settings",
+        "logic.common.tools.filesystem.write_file",
+        "logic.common.tools.editing.edit_file",
+        "logic.common.tools.filesystem.read_file",
+        "logic.common.tools.filesystem.search_files",
+        "logic.common.tools.git._pathspec",
+        "logic.common.tools.git._without_settings"
+      ],
+      "proved_by": [
+        "AutoSE.Approval.Saved.settings_folder_not_writable"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-057.c12",
+      "dr": "DR-057",
+      "kind": "safety",
+      "status": "proved",
+      "quote": "A stored rule still goes through `allowance_for_rule` and must come back exactly as written; under DR-048's amended rule a command rule means exactly that command, and one that expands something (`rm *`) is dropped with its reason.",
+      "python": [
+        "logic.saved_allowances.recheck_rule",
+        "logic.saved_allowances._recheck_all",
+        "logic.common.allowances.allowance_for_rule"
+      ],
+      "proved_by": [
+        "AutoSE.Approval.stored_rules_rechecked"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
       "id": "DR-058.c1",
       "dr": "DR-058",
       "kind": "safety",
@@ -8061,13 +8304,15 @@
       "id": "DR-058.c3",
       "dr": "DR-058",
       "kind": "safety",
-      "status": "unmodelled",
+      "status": "proved",
       "quote": "the record's address is followed only when it is http(s), and for a provider that needs a key only when it is that provider's usual address. Otherwise the usual address is used, so a stored key never goes to an address that only a session file named.",
       "python": [
         "logic.session._recorded_address",
         "logic.session.Session.return_to_recorded_model"
       ],
-      "proved_by": [],
+      "proved_by": [
+        "AutoSE.Providers.Session.planted_record_never_gets_stored_key"
+      ],
       "refuted_by": [],
       "reason": ""
     },
@@ -8275,6 +8520,22 @@
       ],
       "proved_by": [
         "AutoSE.Providers.Credentials.new_session_on_replaced_key"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-058.c16",
+      "dr": "DR-058",
+      "kind": "safety",
+      "status": "proved",
+      "quote": "Now a record's address is followed with a stored key only when it is the provider's usual address: a provider that needs a key or has a stored one is held to its usual address, and one with no usual address then stays where it is, saying why.",
+      "python": [
+        "logic.session._recorded_address",
+        "logic.session.Session.return_to_recorded_model"
+      ],
+      "proved_by": [
+        "AutoSE.Providers.Session.stored_key_holds_record_to_usual_address"
       ],
       "refuted_by": [],
       "reason": ""
@@ -8820,34 +9081,30 @@
       "id": "DR-062.c10",
       "dr": "DR-062",
       "kind": "safety",
-      "status": "proved",
+      "status": "out-of-scope",
       "quote": "An allowance judges the command without its trailing `&` and leading `nohup` — exactly what the manager runs — so `npm run dev &` is no longer once-only, but is covered only by `npm run dev`.",
       "python": [
         "logic.common.allowances.offer_for",
         "logic.common.allowances.Allowance.covers",
         "logic.common.processes.background_form"
       ],
-      "proved_by": [
-        "AutoSE.Dashboard.Processes.judged_as_run"
-      ],
+      "proved_by": [],
       "refuted_by": [],
-      "reason": ""
+      "reason": "Superseded by DR-048's amendment of 2026-12-12 (GHSA-6r79-m84v-487c, GHSA-h364-hrpq-qcrq): a standing yes covers the exact command it was given for (DR-048.c11-c14), so this rule of matching no longer applies."
     },
     {
       "id": "DR-062.c11",
       "dr": "DR-062",
       "kind": "safety",
-      "status": "proved",
+      "status": "out-of-scope",
       "quote": "Everything else DR-048, DR-050 and DR-052 refuse is still refused (`rm … &`, a redirect, a `&` in the middle), and a rule written by hand names the command without the `&`.",
       "python": [
         "logic.common.allowances.offer_for",
         "logic.common.allowances.allowance_for_rule"
       ],
-      "proved_by": [
-        "AutoSE.Dashboard.Processes.still_refused"
-      ],
+      "proved_by": [],
       "refuted_by": [],
-      "reason": ""
+      "reason": "Superseded by DR-048's amendment of 2026-12-12 (GHSA-6r79-m84v-487c, GHSA-h364-hrpq-qcrq): a standing yes covers the exact command it was given for (DR-048.c11-c14), so this rule of matching no longer applies."
     },
     {
       "id": "DR-062.c12",
@@ -12065,6 +12322,7 @@
       "python": "gui.bridge.SessionBridge.set_default",
       "status": "mirrored+diff-tested",
       "lean": [
+        "AutoSE.Providers.Credentials.defaultSavable",
         "AutoSE.Providers.Gui.providersStatus"
       ]
     },
@@ -12771,23 +13029,27 @@
       "python": "logic.common.allowances.allowance_for_rule",
       "status": "mirrored+diff-tested",
       "lean": [
-        "AutoSE.Approval.allowanceForRule",
-        "AutoSE.Dashboard.Processes.ruleAccepted"
+        "AutoSE.Approval.allowanceForRule"
+      ]
+    },
+    {
+      "python": "logic.common.allowances.normalise",
+      "status": "mirrored+diff-tested",
+      "lean": [
+        "AutoSE.Allowance.normalise"
       ]
     },
     {
       "python": "logic.common.allowances.offer_for",
       "status": "mirrored+diff-tested",
       "lean": [
-        "AutoSE.Approval.offerFor",
-        "AutoSE.Dashboard.Processes.offer"
+        "AutoSE.Approval.offerFor"
       ]
     },
     {
       "python": "logic.common.allowances.standing_for",
       "status": "mirrored+diff-tested",
       "lean": [
-        "AutoSE.Allowance.covered",
         "AutoSE.Approval.standingFor"
       ]
     },
@@ -13911,6 +14173,21 @@
       "lean": []
     },
     {
+      "python": "logic.common.workspace.SettingsFolder.find",
+      "status": "untouched",
+      "lean": []
+    },
+    {
+      "python": "logic.common.workspace.SettingsFolder.holds",
+      "status": "untouched",
+      "lean": []
+    },
+    {
+      "python": "logic.common.workspace.SettingsFolder.is_folder",
+      "status": "untouched",
+      "lean": []
+    },
+    {
       "python": "logic.common.workspace.Workspace.at",
       "status": "untouched",
       "lean": []
@@ -13926,6 +14203,18 @@
       "lean": []
     },
     {
+      "python": "logic.common.workspace.Workspace.git_refusal",
+      "status": "mirrored",
+      "lean": [
+        "AutoSE.Tools.GitGuard.gitRefused"
+      ]
+    },
+    {
+      "python": "logic.common.workspace.Workspace.in_settings",
+      "status": "untouched",
+      "lean": []
+    },
+    {
       "python": "logic.common.workspace.Workspace.resolve",
       "status": "mirrored+diff-tested",
       "lean": [
@@ -13933,7 +14222,19 @@
       ]
     },
     {
+      "python": "logic.common.workspace.Workspace.settings_refusal",
+      "status": "mirrored",
+      "lean": [
+        "AutoSE.Approval.Saved.writeRefused"
+      ]
+    },
+    {
       "python": "logic.config.AutoSEConfig.describe_source",
+      "status": "untouched",
+      "lean": []
+    },
+    {
+      "python": "logic.config.AutoSEConfig.keyless_addresses",
       "status": "untouched",
       "lean": []
     },
@@ -13993,6 +14294,13 @@
       "lean": []
     },
     {
+      "python": "logic.connections.allowed_key",
+      "status": "mirrored",
+      "lean": [
+        "AutoSE.Providers.Credentials.allowedKey"
+      ]
+    },
+    {
       "python": "logic.connections.list_connections",
       "status": "mirrored+diff-tested",
       "lean": [
@@ -14010,6 +14318,7 @@
       "python": "logic.connections.provider_settings",
       "status": "mirrored+diff-tested",
       "lean": [
+        "AutoSE.Providers.Credentials.keyFor",
         "AutoSE.Providers.Session.providerSettings"
       ]
     },
@@ -14801,6 +15110,13 @@
       ]
     },
     {
+      "python": "logic.saved_allowances.AllowanceFile.inside_workspace",
+      "status": "mirrored",
+      "lean": [
+        "AutoSE.Approval.Saved.insideWorkspace"
+      ]
+    },
+    {
       "python": "logic.saved_allowances.AllowanceFile.path",
       "status": "mirrored",
       "lean": [
@@ -14946,6 +15262,11 @@
       "lean": [
         "AutoSE.Session.Queue.keepQueue"
       ]
+    },
+    {
+      "python": "logic.session.Session.keyless_addresses",
+      "status": "untouched",
+      "lean": []
     },
     {
       "python": "logic.session.Session.last_changes",
@@ -15575,9 +15896,17 @@
       "lean": []
     },
     {
+      "python": "logic.workflows.stages.scratch_is_link",
+      "status": "mirrored+diff-tested",
+      "lean": [
+        "AutoSE.Tools.Scratch.scratchIsLink"
+      ]
+    },
+    {
       "python": "logic.workflows.stages.validate_scratch_guard",
       "status": "mirrored+diff-tested",
       "lean": [
+        "AutoSE.Tools.Scratch.guardAllowsAny",
         "AutoSE.Tools.Stages.validateWriteAllowed"
       ]
     },
@@ -15742,6 +16071,13 @@
       "python": "gui.bridge.SessionBridge._add_workspace_allowance",
       "lean": [
         "AutoSE.Approval.Bridge.addWorkspace"
+      ],
+      "status": "mirrored"
+    },
+    {
+      "python": "gui.bridge.SessionBridge._adopt_key",
+      "lean": [
+        "AutoSE.Providers.Credentials.adoptKey"
       ],
       "status": "mirrored"
     },
@@ -16112,38 +16448,23 @@
       "status": "mirrored+diff-tested"
     },
     {
-      "python": "logic.common.allowances._chain_patterns",
+      "python": "logic.common.allowances._contexts",
       "lean": [
-        "AutoSE.Allowance.chainPatterns",
-        "AutoSE.Approval.chainPatterns"
+        "AutoSE.Allowance.contexts"
       ],
       "status": "mirrored+diff-tested"
     },
     {
-      "python": "logic.common.allowances._command_pattern",
+      "python": "logic.common.allowances._default_cwd",
       "lean": [
-        "AutoSE.Approval.commandPattern"
+        "AutoSE.Approval.defaultCwd"
       ],
       "status": "mirrored+diff-tested"
     },
     {
-      "python": "logic.common.allowances._pattern_from",
+      "python": "logic.common.allowances._once_reason",
       "lean": [
-        "AutoSE.Allowance.patternFrom"
-      ],
-      "status": "mirrored+diff-tested"
-    },
-    {
-      "python": "logic.common.allowances._split_chain",
-      "lean": [
-        "AutoSE.Approval.splitChain"
-      ],
-      "status": "mirrored+diff-tested"
-    },
-    {
-      "python": "logic.common.allowances._without_output_shaping",
-      "lean": [
-        "AutoSE.Approval.withoutOutputShaping"
+        "AutoSE.Allowance.onceReason"
       ],
       "status": "mirrored+diff-tested"
     },
@@ -16359,6 +16680,13 @@
         "AutoSE.Tools.Env.unbufferedEnv"
       ],
       "status": "mirrored+diff-tested"
+    },
+    {
+      "python": "logic.common.repository._harden",
+      "lean": [
+        "AutoSE.Tools.GitGuard.harden"
+      ],
+      "status": "mirrored"
     },
     {
       "python": "logic.common.tool_output.BoundedToolOutput.__init__",
@@ -16725,6 +17053,13 @@
       "status": "mirrored+diff-tested"
     },
     {
+      "python": "logic.config._withhold_key_from_workspace_address",
+      "lean": [
+        "AutoSE.Providers.Config.withholdKey"
+      ],
+      "status": "mirrored"
+    },
+    {
       "python": "logic.config._without_approval_grant",
       "lean": [
         "AutoSE.Approval.Config.withoutGrant"
@@ -16732,9 +17067,17 @@
       "status": "mirrored"
     },
     {
+      "python": "logic.config._workspace_inference",
+      "lean": [
+        "AutoSE.Providers.Config.withholdKey"
+      ],
+      "status": "mirrored"
+    },
+    {
       "python": "logic.connections._connection",
       "lean": [
-        "AutoSE.Providers.Connections.connection"
+        "AutoSE.Providers.Connections.connection",
+        "AutoSE.Providers.Credentials.keyFor"
       ],
       "status": "mirrored+diff-tested"
     },
@@ -17200,9 +17543,23 @@
       "status": "mirrored+diff-tested"
     },
     {
+      "python": "logic.session._names_an_endpoint",
+      "lean": [
+        "AutoSE.Providers.Config.namesEndpoint"
+      ],
+      "status": "mirrored+diff-tested"
+    },
+    {
       "python": "logic.session._recorded_address",
       "lean": [
         "AutoSE.Providers.Session.recordedAddress"
+      ],
+      "status": "mirrored+diff-tested"
+    },
+    {
+      "python": "logic.session._setup_on_named_endpoint",
+      "lean": [
+        "AutoSE.Providers.Config.setupFromConfig"
       ],
       "status": "mirrored+diff-tested"
     },
@@ -17449,6 +17806,13 @@
       "status": "mirrored+diff-tested"
     },
     {
+      "python": "logic.workflows.staged._remove_scratch",
+      "lean": [
+        "AutoSE.Tools.Scratch.removeScratch"
+      ],
+      "status": "mirrored+diff-tested"
+    },
+    {
       "python": "logic.workflows.staged._retry_pause",
       "lean": [
         "AutoSE.Pipeline.Runner.retryPause"
@@ -17532,6 +17896,13 @@
         "AutoSE.Approval.Tui.decide"
       ],
       "status": "mirrored+diff-tested"
+    },
+    {
+      "python": "tui.approval.TerminalApprovalGate._refuse_stopped",
+      "lean": [
+        "AutoSE.Approval.Tui.request"
+      ],
+      "status": "mirrored"
     },
     {
       "python": "tui.approval.TerminalApprovalGate._workspace",
