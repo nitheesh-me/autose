@@ -66,3 +66,11 @@ kind = "safety"
 scope = "model"
 reason = ""
 python = ["gui.bridge.SessionBridge.resolve_approval", "gui.bridge.SessionBridge._ask", "gui.bridge.SessionBridge._deny_pending"]
+
+[[claim]]
+id = "DR-044.c8"
+quote = "In the terminal, a stop asked while the approval prompt is up refuses the call, whatever is typed after it: a bare Enter, `y` or `a`."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["tui.approval.TerminalApprovalGate.request", "tui.approval.TerminalApprovalGate._refuse_stopped"]

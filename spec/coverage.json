@@ -1,14 +1,14 @@
 {
   "summary": {
-    "claims": 719,
-    "in_scope": 603,
+    "claims": 721,
+    "in_scope": 605,
     "by_status": {
       "out-of-scope": 116,
-      "proved": 575,
-      "refuted": 26,
-      "unmodelled": 2
+      "proved": 577,
+      "refuted": 25,
+      "unmodelled": 3
     },
-    "settled_pct": 99.7,
+    "settled_pct": 99.5,
     "modelled_modules": [
       "gui.automation",
       "gui.bridge",
@@ -79,8 +79,8 @@
     "functions_in_modelled_modules": 642,
     "functions_mirrored": 263,
     "mirrors_diff_tested": 316,
-    "mirrors_total": 506,
-    "lean_theorems": 596,
+    "mirrors_total": 507,
+    "lean_theorems": 597,
     "sorry_free": true
   },
   "by_dr": {
@@ -244,16 +244,16 @@
       "out-of-scope": 5
     },
     "DR-044": {
-      "proved": 3,
+      "proved": 4,
       "out-of-scope": 4,
-      "refuted": 1
+      "unmodelled": 1
     },
     "DR-045": {
       "proved": 12,
       "out-of-scope": 10
     },
     "DR-047": {
-      "proved": 18,
+      "proved": 19,
       "out-of-scope": 2
     },
     "DR-048": {
@@ -6166,19 +6166,14 @@
       "id": "DR-044.c6",
       "dr": "DR-044",
       "kind": "safety",
-      "status": "refuted",
+      "status": "unmodelled",
       "quote": "A run the person asked to stop still refuses every call (DR-030).",
       "python": [
         "gui.bridge.SessionBridge._ask",
         "logic.session.Session.stop_requested"
       ],
       "proved_by": [],
-      "refuted_by": [
-        {
-          "decl": "AutoSE.Approval.Tui.ctrl_c_then_enter_runs",
-          "issue": "GHSA-j6r3-9hgm-fmq4"
-        }
-      ],
+      "refuted_by": [],
       "reason": ""
     },
     {
@@ -6208,6 +6203,22 @@
       ],
       "proved_by": [
         "AutoSE.Approval.Bridge.stop_refuses_late_allow"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-044.c8",
+      "dr": "DR-044",
+      "kind": "safety",
+      "status": "proved",
+      "quote": "In the terminal, a stop asked while the approval prompt is up refuses the call, whatever is typed after it: a bare Enter, `y` or `a`.",
+      "python": [
+        "tui.approval.TerminalApprovalGate.request",
+        "tui.approval.TerminalApprovalGate._refuse_stopped"
+      ],
+      "proved_by": [
+        "AutoSE.Approval.Tui.stop_at_the_prompt_refuses"
       ],
       "refuted_by": [],
       "reason": ""
@@ -6865,6 +6876,21 @@
       ],
       "proved_by": [
         "AutoSE.Dashboard.Automation.kept_copy_never_replaced"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-047.c21",
+      "dr": "DR-047",
+      "kind": "safety",
+      "status": "proved",
+      "quote": "No rule answers a call in an unattended run, not even one the session holds itself: `_ask` refuses before it reads any rule, and the dashboard refuses to add a rule to such a session while its run is going (409).",
+      "python": [
+        "gui.bridge.SessionBridge.add_allowance"
+      ],
+      "proved_by": [
+        "AutoSE.Approval.Bridge.no_rule_for_an_unattended_run"
       ],
       "refuted_by": [],
       "reason": ""
@@ -17094,6 +17120,13 @@
         "AutoSE.Approval.Tui.decide"
       ],
       "status": "mirrored+diff-tested"
+    },
+    {
+      "python": "tui.approval.TerminalApprovalGate._refuse_stopped",
+      "lean": [
+        "AutoSE.Approval.Tui.request"
+      ],
+      "status": "mirrored"
     },
     {
       "python": "tui.approval.TerminalApprovalGate._workspace",

@@ -166,15 +166,14 @@ def test_a_bare_enter_at_the_real_prompt_runs_nothing(tmp_path, monkeypatch):
     assert not (tmp_path / "made.txt").exists()
 
 
-@finding("901")
-def test_ctrl_c_at_the_prompt_then_enter_runs_nothing(tmp_path, monkeypatch):
-    """DR-044.c6 — `AutoSE.Approval.Tui.ctrl_c_then_enter_runs`.
+@pytest.mark.parametrize("typed", ["", "y", "a"])
+def test_ctrl_c_at_the_prompt_then_enter_runs_nothing(tmp_path, monkeypatch, typed):
+    """DR-044.c8, fixed by GHSA-j6r3-9hgm-fmq4 — `AutoSE.Approval.Tui.stop_at_the_prompt_refuses`.
 
     The terminal app wraps the turn in `stop_on_interrupt`, and the gate reads the session's
     stop flag. The person presses ctrl-c while the approval prompt is up (the first press only
-    asks the run to stop and prints a note; `Prompt.ask` keeps waiting), then Enter. `request`
-    read the stop flag before showing the prompt, and the prompt's default is "y", so the
-    command runs in a stopped run."""
+    asks the run to stop and prints a note; `Prompt.ask` keeps waiting), then Enter, `y` or
+    `a`. The gate reads the stop flag again once the prompt returns, so nothing runs."""
     stopped = []
 
     def request_stop():
@@ -183,15 +182,17 @@ def test_ctrl_c_at_the_prompt_then_enter_runs_nothing(tmp_path, monkeypatch):
 
     def ctrl_c_then_enter(*_args):
         signal.raise_signal(signal.SIGINT)  # first ctrl-c: the handler asks the run to stop
-        # then `y`: since GHSA-v5qj a bare Enter no longer approves, but `y` still did here.
-        return "y"
+        return typed  # then a bare Enter, `y` or `a`
 
     monkeypatch.setattr(builtins, "input", ctrl_c_then_enter)
-    gate = TerminalApprovalGate(Console(file=io.StringIO()), stop_requested=lambda: bool(stopped))
+    out = io.StringIO()
+    gate = TerminalApprovalGate(Console(file=out), stop_requested=lambda: bool(stopped))
     executor = ToolExecutor(clone_tools(catalog_subset("run_command")),
                             workspace=Workspace.at(tmp_path), approval_gate=gate)
     with stop_on_interrupt(request_stop):
         result = executor.execute(tool_call("run_command", command="touch made.txt"))
     assert stopped, "the ctrl-c reached the run"
-    assert not result.executed
+    assert not result.executed and not result.approved
     assert not (tmp_path / "made.txt").exists()
+    assert "you asked this run to stop" in out.getvalue()
+    assert gate.always_allowed == ()
