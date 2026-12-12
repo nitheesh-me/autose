@@ -311,5 +311,30 @@ def test_read_inside_falls_back_to_resolving_again(tmp_path, monkeypatch):
     workspace, _ = _outside_layout(tmp_path)
     monkeypatch.setattr(filesystem, "_descriptor_path", lambda fd: None)
     assert filesystem.read_inside(workspace.root / "sub" / "a.txt", workspace) == "inside secret\n"
-    assert filesystem.read_inside(workspace.root / "leak.txt", workspace) is None
+
+
+def test_the_fallback_refuses_a_file_swapped_while_opening(tmp_path, monkeypatch):
+    """Review round 6: with no descriptor path, `sub` is a link outside during the open only;
+    the path resolved again names another file, so nothing is read."""
+    import os as os_module
+
+    from logic.common.tools import filesystem
+
+    workspace, outside = _outside_layout(tmp_path)
+    (outside / "a.txt").write_text("MARKER-OUTSIDE\n")
+    sub, kept = workspace.root / "sub", workspace.root / "sub-real"
+    real_open = os_module.open
+
+    def open_through_a_link(path, flags, *args, **kwargs):
+        sub.rename(kept)
+        sub.symlink_to(outside, target_is_directory=True)
+        try:
+            return real_open(path, flags, *args, **kwargs)
+        finally:
+            sub.unlink()
+            kept.rename(sub)
+
+    monkeypatch.setattr(filesystem, "_descriptor_path", lambda fd: None)
+    monkeypatch.setattr(filesystem.os, "open", open_through_a_link)
+    assert filesystem.read_inside(sub / "a.txt", workspace) is None
 

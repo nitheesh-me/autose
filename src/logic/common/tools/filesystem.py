@@ -393,7 +393,7 @@ def read_inside(
             where = _descriptor_path(handle.fileno())
             if where is not None:
                 # Already a real path: compared as text, not resolved again.
-                root = workspace.root.resolve()
+                root = workspace.root
                 if Path(where) != root and root not in Path(where).parents:
                     return None
             else:
