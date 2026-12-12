@@ -437,6 +437,7 @@ def test_run_git_reads_no_system_or_global_config(tmp_path, isolated_home, monke
     assert seen and all(
         env["GIT_CONFIG_NOSYSTEM"] == "1" and env["GIT_CONFIG_GLOBAL"] == os.devnull
         and env["HOME"] == os.devnull and env["XDG_CONFIG_HOME"] == os.devnull
+        and env["GIT_NO_LAZY_FETCH"] == "1"
         for env in seen
     )
 
@@ -589,3 +590,12 @@ def test_filter_pins_name_every_filter():
         "-c", "filter.a.b.clean=", "-c", "filter.a.b.smudge=", "-c", "filter.a.b.process=",
         "-c", "filter.a.b.required=false",
     ]
+
+
+@needs_git
+def test_a_filter_with_eq_in_its_name_refuses_the_call(repo, isolated_home):
+    """Found in review: `-c filter.nb=x.clean=` sets `filter.nb` to `x.clean=`, so a filter named
+    `nb=x` cannot be switched off on the command line; the git tools refuse instead."""
+    _git(repo.root, "config", "filter.nb=x.clean", "cat")
+    result = git_status(workspace=repo)
+    assert "filter driver with '='" in result, result

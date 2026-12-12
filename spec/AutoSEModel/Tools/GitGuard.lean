@@ -256,6 +256,17 @@ theorem filter_pins_cover (names : List String) (n : String) (hn : n ∈ names) 
   simp only [filterPins, List.mem_flatMap]
   exact ⟨n, hn, st, hst, by simp⟩
 
+/-- `run_git` refuses a call when a filter's name holds `=`: `-c filter.a=b.clean=` would set
+`filter.a` instead, so such a filter cannot be switched off on the command line. -/
+def filterNamesPinnable (names : List String) : Bool := names.all (fun n => !(n.toList.contains '='))
+
+/-- When the call goes ahead, no filter name holds `=`, so each pin's first `=` is the one
+before its value. -/
+theorem pinned_names_have_no_eq (names : List String) (h : filterNamesPinnable names = true)
+    (n : String) (hn : n ∈ names) : n.toList.contains '=' = false := by
+  simp only [filterNamesPinnable, List.all_eq_true, Bool.not_eq_true'] at h
+  exact h n hn
+
 /-- **DR-025.c911.** The config a git call reads is an allowlist: AutoSE's own command line and
 files outside the workspace or in git's own folder in it; never a file the edit tools write, on
 any git version (the bare layout `_bare_at` refuses, `HOME` and `XDG_CONFIG_HOME` point at the
@@ -288,7 +299,10 @@ theorem git_reads_no_workspace_config :
     fun files f hf => ?_, fun name values hn v hv => ?_, filter_pins_cover⟩
   · intro entries objectsFromEnv headValid knowsExplicit knowsGlobalVar includes upper env inside
       args srcs h s hs
+    obtain ⟨hno, hgl⟩ := Env.git_env_no_outside_config upper env inside
+    obtain ⟨hh, hx⟩ := Env.git_env_home upper env inside
     unfold runGitSources at h
+    generalize Env.gitEnv upper env inside = E at h hno hgl hh hx
     split at h
     · cases h
     · split at h
@@ -298,9 +312,7 @@ theorem git_reads_no_workspace_config :
         · cases h
         · rename_i hw
           cases h
-          obtain ⟨hno, hgl⟩ := Env.git_env_no_outside_config upper env inside
-          have hhome := Env.git_env_home upper env inside
-          simp only [outsideFiles, hno, hgl, hhome.1, hhome.2, and_self, ↓reduceIte,
+          simp only [outsideFiles, hno, hgl, hh, hx, and_self, ↓reduceIte,
             List.nil_append, List.mem_append, List.mem_map, List.mem_cons, List.not_mem_nil,
             or_false] at hs
           intro e

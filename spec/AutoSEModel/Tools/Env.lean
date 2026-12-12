@@ -51,13 +51,14 @@ def pathStep (inside : String → Bool) (e : Env) : Env :=
 
 /-- The environment `run_git` passes: the three hardening values, then no system and no global
 git config (`GIT_CONFIG_GLOBAL`, `HOME` and `XDG_CONFIG_HOME` are `os.devnull`, `/dev/null` where
-this runs; DR-025.c911), and a `PATH` with nothing in the workspace. -/
+this runs; DR-025.c911), no fetch on demand, and a `PATH` with nothing in the workspace. -/
 @[py_mirror "logic.common.repository.run_git" "logic.common.repository._git_environment"]
 def gitEnv (upper : String → String) (env : Env) (inside : String → Bool := fun _ => false) : Env :=
-  pathStep inside (setKey (setKey (setKey (setKey (setKey (setKey (setKey (childEnv upper env false)
+  pathStep inside (setKey (setKey (setKey (setKey (setKey (setKey (setKey (setKey
+    (childEnv upper env false)
     "GIT_OPTIONAL_LOCKS" "0") "GIT_PAGER" "cat") "GIT_TERMINAL_PROMPT" "0")
     "GIT_CONFIG_NOSYSTEM" "1") "GIT_CONFIG_GLOBAL" "/dev/null") "HOME" "/dev/null")
-    "XDG_CONFIG_HOME" "/dev/null")
+    "XDG_CONFIG_HOME" "/dev/null") "GIT_NO_LAZY_FETCH" "1")
 
 /-! ## Where children start -/
 
@@ -292,27 +293,30 @@ theorem git_env (upper : String → String) (env : Env) (inside : String → Boo
       get (gitEnv upper env inside) "GIT_TERMINAL_PROMPT" = some "0" ∧
       ∀ kv ∈ gitEnv upper env inside, kv ∈ childEnv upper env false ∨
         kv.1 ∈ ["GIT_OPTIONAL_LOCKS", "GIT_PAGER", "GIT_TERMINAL_PROMPT", "GIT_CONFIG_NOSYSTEM",
-          "GIT_CONFIG_GLOBAL", "HOME", "XDG_CONFIG_HOME", "PATH"] := by
+          "GIT_CONFIG_GLOBAL", "HOME", "XDG_CONFIG_HOME", "GIT_NO_LAZY_FETCH", "PATH"] := by
   refine ⟨?_, ?_, ?_, ?_⟩
   · unfold gitEnv
     rw [get_pathStep_ne _ _ _ (by decide)]
-    rw [get_setKey_ne _ _ _ _ (by decide), get_setKey_ne _ _ _ _ (by decide),
+    rw [get_setKey_ne _ _ _ _ (by decide), get_setKey_ne _ _ _ _ (by decide), get_setKey_ne _ _ _ _ (by decide),
       get_setKey_ne _ _ _ _ (by decide), get_setKey_ne _ _ _ _ (by decide),
       get_setKey_ne _ _ _ _ (by decide), get_setKey_ne _ _ _ _ (by decide), get_setKey]
   · unfold gitEnv
     rw [get_pathStep_ne _ _ _ (by decide)]
-    rw [get_setKey_ne _ _ _ _ (by decide), get_setKey_ne _ _ _ _ (by decide),
+    rw [get_setKey_ne _ _ _ _ (by decide), get_setKey_ne _ _ _ _ (by decide), get_setKey_ne _ _ _ _ (by decide),
       get_setKey_ne _ _ _ _ (by decide), get_setKey_ne _ _ _ _ (by decide),
       get_setKey_ne _ _ _ _ (by decide), get_setKey]
   · unfold gitEnv
     rw [get_pathStep_ne _ _ _ (by decide)]
-    rw [get_setKey_ne _ _ _ _ (by decide), get_setKey_ne _ _ _ _ (by decide),
+    rw [get_setKey_ne _ _ _ _ (by decide), get_setKey_ne _ _ _ _ (by decide), get_setKey_ne _ _ _ _ (by decide),
       get_setKey_ne _ _ _ _ (by decide), get_setKey_ne _ _ _ _ (by decide), get_setKey]
   · intro kv hkv
     unfold gitEnv at hkv
     rcases mem_pathStep hkv with hkv | hkv
     rotate_left
     · right; simp [hkv]
+    rcases mem_setKey hkv with hkv | hkv
+    rotate_left
+    · right; subst hkv; simp
     rcases mem_setKey hkv with hkv | hkv
     rotate_left
     · right; subst hkv; simp
@@ -343,8 +347,9 @@ theorem git_env_no_outside_config (upper : String → String) (env : Env)
       get (gitEnv upper env inside) "GIT_CONFIG_GLOBAL" = some "/dev/null" := by
   refine ⟨?_, ?_⟩ <;> unfold gitEnv <;> rw [get_pathStep_ne _ _ _ (by decide)]
   · rw [get_setKey_ne _ _ _ _ (by decide), get_setKey_ne _ _ _ _ (by decide),
+      get_setKey_ne _ _ _ _ (by decide), get_setKey_ne _ _ _ _ (by decide), get_setKey]
+  · rw [get_setKey_ne _ _ _ _ (by decide), get_setKey_ne _ _ _ _ (by decide),
       get_setKey_ne _ _ _ _ (by decide), get_setKey]
-  · rw [get_setKey_ne _ _ _ _ (by decide), get_setKey_ne _ _ _ _ (by decide), get_setKey]
 
 /-- DR-025.c911: for a git that ignores `GIT_CONFIG_GLOBAL`, `HOME` and `XDG_CONFIG_HOME` name the
 null device too. -/
@@ -353,8 +358,14 @@ theorem git_env_home (upper : String → String) (env : Env)
     get (gitEnv upper env inside) "HOME" = some "/dev/null" ∧
       get (gitEnv upper env inside) "XDG_CONFIG_HOME" = some "/dev/null" := by
   refine ⟨?_, ?_⟩ <;> unfold gitEnv <;> rw [get_pathStep_ne _ _ _ (by decide)]
+  · rw [get_setKey_ne _ _ _ _ (by decide), get_setKey_ne _ _ _ _ (by decide), get_setKey]
   · rw [get_setKey_ne _ _ _ _ (by decide), get_setKey]
-  · exact get_setKey _ _ _
+
+/-- DR-025.c911: a partial clone fetches nothing on demand from these calls. -/
+theorem git_env_no_lazy_fetch (upper : String → String) (env : Env)
+    (inside : String → Bool := fun _ => false) :
+    get (gitEnv upper env inside) "GIT_NO_LAZY_FETCH" = some "1" := by
+  unfold gitEnv; rw [get_pathStep_ne _ _ _ (by decide), get_setKey]
 
 /-- DR-025.c911: every `PATH` entry git is given is absolute and not in the workspace. -/
 theorem kept_path_outside (inside : String → Bool) (path : String) :

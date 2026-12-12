@@ -261,6 +261,9 @@ def _git_environment(root: Path) -> dict[str, str]:
     environment["GIT_CONFIG_GLOBAL"] = os.devnull
     environment["HOME"] = os.devnull
     environment["XDG_CONFIG_HOME"] = os.devnull
+    # A partial clone fetches a missing object on demand, through the
+    # remote's transport programs; an inspection fetches nothing (git 2.44+).
+    environment["GIT_NO_LAZY_FETCH"] = "1"
     # A program git starts by name (a filter the person configured) is not
     # looked up in the workspace either (`_git_program`).
     if "PATH" in environment:
@@ -314,6 +317,16 @@ def _filter_pins(listing: str) -> list[str]:
     work tree, where a relative script, or ``python -m`` (`nbstripout`), loads
     code the agent wrote. With no clean, smudge or process command and
     ``required=false``, git compares a file's own bytes."""
+    return [
+        argument
+        for name in _filter_names(listing)
+        for setting in ("clean=", "smudge=", "process=", "required=false")
+        for argument in ("-c", f"filter.{name}.{setting}")
+    ]
+
+
+def _filter_names(listing: str) -> list[str]:
+    """The filter drivers named in ``git config --list -z`` output."""
     names: list[str] = []
     for entry in listing.split("\0")[1::2]:
         key = entry.split("\n", 1)[0]
@@ -321,12 +334,7 @@ def _filter_pins(listing: str) -> list[str]:
             name = key[len("filter.") : key.rindex(".")]
             if name not in names:
                 names.append(name)
-    return [
-        argument
-        for name in names
-        for setting in ("clean=", "smudge=", "process=", "required=false")
-        for argument in ("-c", f"filter.{name}.{setting}")
-    ]
+    return names
 
 
 def _workspace_config(root: Path, files: list[str]) -> str | None:
@@ -393,6 +401,14 @@ def run_git(root, *arguments: str) -> tuple[bool, str]:
             f"Error: git's config here includes {written}, a file in the workspace outside "
             "git's own folder; the git tools do not run with config the agent could have "
             "written. Use run_command, which the person approves.",
+        )
+    if any("=" in name for name in _filter_names(listing)):
+        # `-c filter.a=b.clean=` would set `filter.a` to `b.clean=`: such a
+        # filter cannot be switched off on the command line.
+        return (
+            False,
+            "Error: git's config here names a filter driver with '=' in its name, which "
+            "the git tools cannot switch off. Use run_command, which the person approves.",
         )
     return _invoke(root, [*prefix, *_filter_pins(listing), *_harden(arguments)], environment)
 
