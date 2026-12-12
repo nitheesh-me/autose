@@ -320,7 +320,7 @@ theorem cd_inside_allowed (m : List Char → Bool) (root : List (List Char))
     (hcd' : t ≠ "cd")
     (hword : firstRefusal (refuseWord m (some root) base) (candidates t) = none)
     (hinner : refuseInner m (some root) base t.toList = none)
-    (hin : landsInside (some root) (resolve (asParents t.toList true) base) = true) :
+    (hin : landsInside (some root) (resolve (asParents t.toList) base) = true) :
     refuse false m (some root) base ["cd", t] = none := by
   have hcd : candidates "cd" = ["cd".toList] := by decide
   have hw : refuseWord m (some root) base "cd".toList = none := by
@@ -345,7 +345,7 @@ theorem ordinary_checks_allowed :
       t ≠ "" → t.toList.head? ≠ some '-' → t.toList.head? ≠ some '~' → t ≠ "cd" →
       firstRefusal (refuseWord m (some root) base) (candidates t) = none →
       refuseInner m (some root) base t.toList = none →
-      landsInside (some root) (resolve (asParents t.toList true) base) = true →
+      landsInside (some root) (resolve (asParents t.toList) base) = true →
       refuse false m (some root) base ["cd", t] = none) ∧
     refuse false onMachine (some proj) proj ["python3", "-c", "print(10 / 2)"] = none ∧
     refuse false onMachine (some proj) proj ["grep", "/api", "app.py"] = none ∧

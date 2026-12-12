@@ -70,6 +70,18 @@ REVIEW_1 = [
     "cat cd /etc/hostname",
 ]
 
+#: Found by the second review round.
+REVIEW_2 = [
+    "echo x\\\\\ncd .?\npwd",
+    "ls .*",
+    "grep -r x .*",
+    "cat <<'EOF' > >(xargs cat)\n/etc/hostname\nEOF",
+    "if true; then . ./x.sh; fi\ncat <<'EOF' > x.sh\ncat /etc/hostname\nEOF",
+    "x=1 . ./x.sh; cat <<'EOF' > x.sh\ncat /etc/hostname\nEOF",
+    "sh -c 'ls .*'",
+    "eval 'cat .?/x'",
+]
+
 #: Ordinary commands DR-084 lets through, which must still run.
 ORDINARY = [
     "python3 -c \"print(10 / 2)\"",
@@ -94,11 +106,13 @@ ORDINARY = [
     "bash -c 'cd sub && ls'",
     "find . -name '.*' -prune -o -name '*.py' -print",
     "grep -r --exclude='.*' x .",
+    "grep '.*' f",
+    "echo a \\\nb",
     "ls . && cat > d <<EOF\nWORKDIR /usr/src\nEOF",
 ]
 
 
-@pytest.mark.parametrize("command", COMMANDS + MORE + REVIEW_1)
+@pytest.mark.parametrize("command", COMMANDS + MORE + REVIEW_1 + REVIEW_2)
 def test_outside_path_is_refused(tmp_path, command):
     """DR-084.c7, fixed by GHSA-29vr-ww96-qrqg — `AutoSE.SmallModels.Escapes.outside_paths_refused`."""
     root = (tmp_path / "proj").resolve()

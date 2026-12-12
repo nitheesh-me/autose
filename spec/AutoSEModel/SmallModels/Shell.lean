@@ -15,8 +15,9 @@ What is modelled exactly:
 * `os.path.normpath` on an absolute path, as components; `Path(word).name` (`baseName`).
 
 What is abstracted:
-* the shell words of a text (`_shell_words`: `shlex` with `punctuation_chars`) are an oracle
-  `wordsOf`, as is whether `$HOME`/`${HOME}` occurs in it (`_HOME_VAR`);
+* the shell words of a text (`_shell_words`: `_join_continuations`, `_mask_quoted_globs`, then
+  `shlex` with `punctuation_chars`) are an oracle `wordsOf`, as is whether `$HOME`/`${HOME}`
+  occurs in it (`_HOME_VAR`);
 * `Path("/", first).exists()` is the oracle `machine`;
 * the file system has no symbolic links, so `_lands_inside`'s `resolve()` is the identity on a
   normalised path (the differential tests run in a fresh directory without links);
@@ -170,17 +171,10 @@ def joinSlash : List (List Char) → List Char
   | [p] => p
   | p :: ps => p ++ '/' :: joinSlash ps
 
-/-- Each part with whether it is the last one. -/
-def withLast : List (List Char) → List (List Char × Bool)
-  | [] => []
-  | [p] => [(p, true)]
-  | p :: ps => (p, false) :: withLast ps
-
-/-- `_as_parents(word, last)`: the last part counts only with `last` (a `cd` target). -/
-def asParents (w : List Char) (last : Bool := false) : List Char :=
-  if w.any isGlob then
-    joinSlash ((withLast (splitSlash w)).map fun (p, isLast) =>
-      if (last || !isLast) && mayBeParent p then ['.', '.'] else p)
+/-- `_as_parents`: every glob part that can match `..` (quoted glob characters reach the model
+made literal by `_mask_quoted_globs`, inside the `wordsOf` oracle). -/
+def asParents (w : List Char) : List Char :=
+  if w.any isGlob then joinSlash ((splitSlash w).map fun p => if mayBeParent p then ['.', '.'] else p)
   else w
 
 /-! ## `_brace_alternatives` -/
@@ -335,7 +329,7 @@ def cdLoop (root : Option (List (List Char))) (base : List (List Char)) :
     if w = "cd" then
       let target := cdTarget ws
       if target = "" || target = "-" || target.toList.head? = some '~' ||
-          !landsInside root (resolve (asParents target.toList true) base) then some .cd
+          !landsInside root (resolve (asParents target.toList) base) then some .cd
       else cdLoop root base ws
     else cdLoop root base ws
 
@@ -536,19 +530,33 @@ def scriptAfter : List String → Option String
   | a :: b :: rest => if scriptOption a then some b else scriptAfter (b :: rest)
   | _ => none
 
-/-- `_runs_a_shell`: a shell among the words, or `.` where a command starts. -/
+/-- `_RESERVED_STARTS`. -/
+def reservedStarts : List String := ["then", "do", "else", "elif", "if", "while", "until", "!", "{", "time"]
+
+/-- `_runs_a_shell`: a shell among the words, or `.` where a command name goes (after an operator
+that starts a command, a reserved word that does, or an assignment there). -/
 @[py_mirror "logic.common.tools.shell._runs_a_shell"]
 def runsAShell : Bool → List String → Bool
   | _, [] => false
-  | start, w :: ws => isShell w || (w = "." && start) || runsAShell (commandStarts.contains w) ws
+  | start, w :: ws => isShell w || (w = "." && start) ||
+      runsAShell (commandStarts.contains w || reservedStarts.contains w ||
+        (start && (assignmentValue w.toList).isSome && w.toList.head? ≠ some '-')) ws
 
-/-- The script of one simple command's first shell. -/
+/-- `_unmask`: literal glob characters (`_LITERAL_GLOB`) shown as themselves again. -/
+@[py_mirror "logic.common.tools.shell._unmask"]
+def unmask (w : String) : String :=
+  String.ofList (w.toList.map fun c =>
+    if c = '\uE000' then '*' else if c = '\uE001' then '?' else if c = '\uE002' then '['
+    else if c = '\uE003' then '{' else c)
+
+/-- The script of one simple command's first shell, unmasked: the inner shell expands what the
+outer one quoted. -/
 def scriptOf (command : List String) : List String :=
   match command.dropWhile (fun w => !isShell w) with
   | [] => []
   | w :: rest =>
-    if baseName w = "eval" then (if rest = [] then [] else [" ".intercalate rest])
-    else (scriptAfter rest).toList
+    if baseName w = "eval" then (if rest = [] then [] else [unmask (" ".intercalate rest)])
+    else ((scriptAfter rest).map unmask).toList
 
 /-- `_scripts_run_by_a_shell`: the first shell's script in each simple command. -/
 @[py_mirror "logic.common.tools.shell._scripts_run_by_a_shell"
@@ -594,13 +602,14 @@ def refuseCommand (wordsOf : List Char → List String) (homeVar : List Char →
           if shell then
             firstSome (fun (w : String) =>
                 if w ∉ operators && w.toList.any (fun c => [' ', '\t', '\n', ';', '&', '|'].contains c)
-                then refuseCommand wordsOf homeVar machine root base n w.toList else none)
+                then refuseCommand wordsOf homeVar machine root base n (unmask w).toList else none)
               words
           else none
         match handed with
         | some r => some r
         | none =>
-          let piped := words.any (fun w => w = "|" || w = "|&")
+          let piped := words.any (fun w => w = "|" || w = "|&" ||
+            (w.toList.getLast? = some '(' && w.toList.all (fun c => c = '<' || c = '>' || c = '(')))
           firstSome (fun (pb : String × List Char) =>
               if shell then refuseCommand wordsOf homeVar machine root base n pb.2
               else if writesItsInput.contains (baseName pb.1) && !piped then none

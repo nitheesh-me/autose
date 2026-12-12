@@ -129,6 +129,7 @@ def _check_command(model, command, root, cwd, rooted):
 @mirrors("logic.common.tools.shell._candidates")
 @mirrors("logic.common.tools.shell._glued_value")
 @mirrors("logic.common.tools.shell._runs_a_shell")
+@mirrors("logic.common.tools.shell._unmask")
 @mirrors("logic.common.tools.shell._lands_inside")
 @mirrors("logic.common.tools.shell._resolve")
 @mirrors("logic.common.tools.shell._refuse_inner_text")
@@ -185,7 +186,9 @@ LINES = st.lists(st.sampled_from([
     "cat ../x", "ls .?/x", "node -e \"require('../x')\"", "x \\", "tee f <<E",
     "cat <<'E '", "E ", "cat <<E\\", 'cat <<"A\\"B"', 'A"B', "echo a \\", "# <<X",
     "echo hi # don't", "echo 'cd ~; pwd' | sh", "cat <<'E' | xargs cat", ". ./x.sh",
-    "cat <<$'E'", "find . -name '.*'", "grep cd /etc/passwd", "x;cd /;cat etc/passwd"]), max_size=8)
+    "cat <<$'E'", "find . -name '.*'", "grep cd /etc/passwd", "x;cd /;cat etc/passwd",
+    "echo x\\\\", "ls .*", "ls '.*'", "cat <<'E' > >(xargs cat)", "if true; then . ./x.sh; fi",
+    "x=1 . ./x.sh", "sh -c 'ls .*'"]), max_size=8)
 
 
 @mirrors("logic.common.tools.shell._split_heredocs")

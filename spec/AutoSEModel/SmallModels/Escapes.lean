@@ -258,7 +258,8 @@ theorem heredocs_found_by_following_quotes :
 as commands, and so is any word that holds a command when a shell is in the command (`echo 'cd ~'
 | sh`); a newline ends a command as `;` does; `cd` is judged by the word after its options and
 refused when that word starts with `~`; and a glob part that can match `..` (`.?`, `.*`, `.[.]`)
-counts as `..` when more of the path follows it, or when `cd` goes to it." -/
+counts as `..` when the shell expands it (unquoted)." A quoted glob (`find -name '.*'`) reaches
+the words with its glob characters made literal (`_mask_quoted_globs`; `.\uE000` here). -/
 @[dr_claim "DR-084.c913"]
 theorem scripts_cd_and_globs :
     check [("bash -c 'cd; cat .bashrc'", ["bash", "-c", "cd; cat .bashrc"]),
@@ -279,14 +280,15 @@ theorem scripts_cd_and_globs :
     check [("echo 'cd ~; pwd' | sh", ["echo", "cd ~; pwd", "|", "sh"]),
         ("cd ~; pwd", ["cd", "~", ";", "pwd"])]
       "echo 'cd ~; pwd' | sh" = some .home ∧
-    refuse false onMachine (some proj) proj ["cd", ".?"] = some .cd ∧
-    refuse false onMachine (some proj) proj ["find", ".", "-name", ".*", "-prune"] = none := by
+    refuse false onMachine (some proj) proj ["cd", ".?"] = some .parent ∧
+    refuse false onMachine (some proj) proj ["ls", ".*"] = some .parent ∧
+    refuse false onMachine (some proj) proj ["find", ".", "-name", ".\uE000", "-prune"] = none := by
   and_intros <;> decide +kernel
 
 /-- DR-084 (Consequences, amended for GHSA-29vr-ww96-qrqg): "it still refuses paths outside the
 workspace, but like before, a subshell or an expanded variable reaches the shell unexamined, and
-so do a script one command writes and a later one runs, and a place a program works out for
-itself". What is proved: every word that is not the target of a `cd` starting a command is
+so do a file a command writes and a program other than a shell then reads or runs, and a place a
+program works out for itself". What is proved: every word that is not the target of a `cd` starting a command is
 checked by its candidates and by the pieces inside it (`refuse_some`; c911 for pieces), and the
 five commands of GHSA-29vr-ww96-qrqg, run from the workspace `/home/me/proj` with the words
 `shlex` gives them, are refused: a quoted read, `cd ~/`, a here-document fed to `sh`, a

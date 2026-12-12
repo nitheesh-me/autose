@@ -78,8 +78,8 @@
     ],
     "functions_in_modelled_modules": 642,
     "functions_mirrored": 263,
-    "mirrors_diff_tested": 328,
-    "mirrors_total": 518,
+    "mirrors_diff_tested": 329,
+    "mirrors_total": 519,
     "lean_theorems": 598,
     "sorry_free": true
   },
@@ -10825,7 +10825,7 @@
       "dr": "DR-084",
       "kind": "safety",
       "status": "proved",
-      "quote": "it still refuses paths outside the workspace, but like before, a subshell or an expanded variable reaches the shell unexamined, and so do a script one command writes and a later one runs, and a place a program works out for itself",
+      "quote": "it still refuses paths outside the workspace, but like before, a subshell or an expanded variable reaches the shell unexamined, and so do a file a command writes and a program other than a shell then reads or runs, and a place a program works out for itself",
       "python": [
         "logic.common.tools.shell.refuse_escaping_command",
         "logic.common.tools.shell._words",
@@ -11007,7 +11007,7 @@
       "dr": "DR-084",
       "kind": "safety",
       "status": "proved",
-      "quote": "A shell's `-c` script and what `eval` runs are read as commands, and so is any word that holds a command when a shell is in the command (`echo 'cd ~' | sh`); a newline ends a command as `;` does; `cd` is judged by the word after its options and refused when that word starts with `~`; and a glob part that can match `..` (`.?`, `.*`, `.[.]`) counts as `..` when more of the path follows it, or when `cd` goes to it.",
+      "quote": "A shell's `-c` script and what `eval` runs are read as commands, and so is any word that holds a command when a shell is in the command (`echo 'cd ~' | sh`); a newline ends a command as `;` does; `cd` is judged by the word after its options and refused when that word starts with `~`; and a glob part that can match `..` (`.?`, `.*`, `.[.]`) counts as `..` wherever the shell expands it (a quoted glob, as in `find -name '.*'`, is not expanded).",
       "python": [
         "logic.common.tools.shell.refuse_escaping_command",
         "logic.common.tools.shell._refuse_command"
@@ -16327,6 +16327,13 @@
       "python": "logic.common.tools.shell._tool_typed_as_command",
       "lean": [
         "AutoSE.Tools.Slips.toolTyped"
+      ],
+      "status": "mirrored+diff-tested"
+    },
+    {
+      "python": "logic.common.tools.shell._unmask",
+      "lean": [
+        "AutoSE.SmallModels.Shell.unmask"
       ],
       "status": "mirrored+diff-tested"
     },

@@ -114,7 +114,10 @@ normalised path; a symbolic link before a `..` makes no difference. A path insid
   end is now an exact match, and a delimiter with `\`, `$` or a backtick sets nothing aside), a
   backslash-newline before a comment, `shlex` failing on an apostrophe and losing `;`, text handed
   to a shell (`echo 'cd ~' | sh`), `$'…'` pieces, `.` and more shells, and a quadratic scan of
-  `sh sh sh …`; `.*` as a last part (`find -name '.*'`) is no longer refused.
+  `sh sh sh …`. The second round found an escaped backslash before a newline joined as a
+  continuation, `ls .*`/`grep -r x .*` reaching the parent (globs are now judged by whether the
+  shell expands them: quoted glob characters are made literal before the words are read), a
+  here-document into `>(…)`, and `.` after `then` or an assignment; all fixed.
 - Severity: high for 1–4 (regressions in the confinement layer that DR-084 says is kept), medium
   for 5. Commands still need approval unless a standing allowance or `--yes` covers them.
 - Security: yes (path confinement). Not for the public branch.

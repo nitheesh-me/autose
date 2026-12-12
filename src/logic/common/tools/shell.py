@@ -498,7 +498,7 @@ def _refuse_command(
             not target
             or target == "-"
             or target.startswith("~")
-            or not _lands_inside(_resolve(_as_parents(target, last=True), base), root)
+            or not _lands_inside(_resolve(_as_parents(target), base), root)
         ):
             return (
                 "Error: command changes to a directory outside the workspace; "
@@ -514,10 +514,11 @@ def _refuse_command(
         # read as commands too.
         for word in words:
             if word not in _OPERATORS and any(c in word for c in " \t\n;&|"):
-                refusal = _refuse_command(word, root, base, depth + 1)
+                refusal = _refuse_command(_unmask(word), root, base, depth + 1)
                 if refusal:
                     return refusal
-    piped = any(word in ("|", "|&") for word in words)
+    # A pipe, or a process substitution (`> >(xargs cat)`), hands the output on.
+    piped = any(word in ("|", "|&") or (word.endswith("(") and not word.strip("<>(")) for word in words)
     for program, body in bodies:
         # A body is shell when a shell in the same command can run it: fed to
         # `sh`, piped into one, or written to a file one runs. What `cat` or
@@ -574,11 +575,26 @@ def _is_shell(word: str) -> bool:
 
 
 def _runs_a_shell(words: list[str]) -> bool:
-    """Whether a shell is among *words*, or `.` starts one of their commands."""
-    return any(
-        _is_shell(word) or (word == "." and (index == 0 or words[index - 1] in _COMMAND_STARTS))
-        for index, word in enumerate(words)
-    )
+    """Whether a shell is among *words*, or `.` is where a command name goes.
+
+    That is at the start, after an operator that starts a command, after a
+    reserved word that does (`then . ./x.sh`), or after an assignment
+    there (`x=1 . ./x.sh`).
+    """
+    start = True
+    for word in words:
+        if _is_shell(word) or (word == "." and start):
+            return True
+        start = (
+            word in _COMMAND_STARTS
+            or word in _RESERVED_STARTS
+            or (start and bool(_ASSIGNMENT.match(word)) and not word.startswith("-"))
+        )
+    return False
+
+
+#: Reserved words after which a command name follows.
+_RESERVED_STARTS = frozenset({"then", "do", "else", "elif", "if", "while", "until", "!", "{", "time"})
 
 
 def _scripts_run_by_a_shell(words: list[str]) -> list[str]:
@@ -597,13 +613,14 @@ def _scripts_run_by_a_shell(words: list[str]) -> list[str]:
         first = next((at for at, word in enumerate(command) if _is_shell(word)), None)
         if first is not None:
             rest = command[first + 1 :]
+            # Unmasked: the inner shell expands what the outer one quoted.
             if Path(command[first]).name == "eval":
                 if rest:
-                    scripts.append(" ".join(rest))
+                    scripts.append(_unmask(" ".join(rest)))
             else:
                 for position, option in enumerate(rest[:-1]):
                     if _SCRIPT_OPTION.match(option):
-                        scripts.append(rest[position + 1])
+                        scripts.append(_unmask(rest[position + 1]))
                         break
         index = end + 1
     return scripts
@@ -783,7 +800,7 @@ def _shell_words(text: str) -> list[str]:
     with them removed (`"/e"tc/x` is `/etc/x`), and the words of both
     readings are checked; operators still split both.
     """
-    text = text.replace("\\\n", "")
+    text = _mask_quoted_globs(_join_continuations(text))
     try:
         words = _lex(_without_trailing_backslash(text))
     except ValueError:
@@ -802,6 +819,77 @@ def _shell_words(text: str) -> list[str]:
         )
         if part
     ]
+
+
+def _join_continuations(text: str) -> str:
+    """*text* with each backslash-newline the shell reads as a line continuation removed.
+
+    Only an unescaped backslash outside single quotes continues a line:
+    `x\\\\` before a newline is an escaped backslash, and the newline ends the
+    command.
+    """
+    out: list[str] = []
+    quote = ""
+    index, length = 0, len(text)
+    while index < length:
+        char = text[index]
+        if quote == "'":
+            out.append(char)
+            if char == "'":
+                quote = ""
+            index += 1
+            continue
+        if char == "\\" and index + 1 < length:
+            if text[index + 1] != "\n":
+                out.append(text[index : index + 2])
+            index += 2
+            continue
+        if char in "'\"" and (not quote or quote == char):
+            quote = "" if quote else char
+        out.append(char)
+        index += 1
+    return "".join(out)
+
+
+#: What a glob character the shell does not expand (quoted or escaped) is
+#: read as: a letter of the word, so `find -name '.*'` is no path that can
+#: be `..`, while an unquoted `.*` is.
+_LITERAL_GLOB = {"*": "\ue000", "?": "\ue001", "[": "\ue002", "{": "\ue003"}
+
+
+def _unmask(text: str) -> str:
+    """*text* with literal glob characters shown as themselves again."""
+    for char, literal in _LITERAL_GLOB.items():
+        text = text.replace(literal, char)
+    return text
+
+
+def _mask_quoted_globs(text: str) -> str:
+    """*text* with the glob characters inside quotes, or after a backslash, made literal."""
+    out: list[str] = []
+    quote = ""
+    index, length = 0, len(text)
+    while index < length:
+        char = text[index]
+        if quote:
+            if quote != "'" and char == "\\" and index + 1 < length:
+                out.append(char + _LITERAL_GLOB.get(text[index + 1], text[index + 1]))
+                index += 2
+                continue
+            if char == quote:
+                quote = ""
+            out.append(_LITERAL_GLOB.get(char, char) if quote else char)
+            index += 1
+            continue
+        if char == "\\" and index + 1 < length:
+            out.append(char + _LITERAL_GLOB.get(text[index + 1], text[index + 1]))
+            index += 2
+            continue
+        if char in "'\"":
+            quote = char
+        out.append(char)
+        index += 1
+    return "".join(out)
 
 
 def _lex_loosely(text: str) -> list[str]:
@@ -938,22 +1026,17 @@ def _brace_alternatives(word: str) -> list[str] | None:
     return done
 
 
-def _as_parents(word: str, last: bool = False) -> str:
+def _as_parents(word: str) -> str:
     """*word* with each part a glob could expand to `..` written as `..`.
 
     `.?`, `.*` and `.[.]` match `..` (a leading dot is matched only by a dot,
-    so `*` and `?.` do not). The last part is left as it is unless *last*
-    (a `cd` target): `find . -name '.*'` and `grep --exclude='.*'` name the
-    dot files, and only a glob followed by more of the path goes through
-    the folder it matches.
+    so `*` and `?.` do not). Only an unquoted glob is one: a quoted one
+    (`find . -name '.*'`) reaches here with its glob characters made literal
+    (`_mask_quoted_globs`).
     """
     if not _GLOB.search(word):
         return word
-    parts = word.split("/")
-    return "/".join(
-        ".." if (last or at < len(parts) - 1) and _may_be_parent(part) else part
-        for at, part in enumerate(parts)
-    )
+    return "/".join(".." if _may_be_parent(part) else part for part in word.split("/"))
 
 
 def _may_be_parent(part: str) -> bool:
@@ -968,7 +1051,7 @@ def _refuse_word(word: str, root: Path | None, base: Path | None) -> str | None:
     if "{" in word:
         alternatives = _brace_alternatives(word)
         if alternatives is None:
-            return f"Error: command has too many brace alternatives to check ({word[:80]})."
+            return f"Error: command has too many brace alternatives to check ({_unmask(word)[:80]})."
         for alternative in alternatives:
             if alternative != word:
                 refusal = _refuse_word(alternative, root, base)
@@ -983,13 +1066,13 @@ def _refuse_word(word: str, root: Path | None, base: Path | None) -> str | None:
         if names_machine and not _lands_inside(Path(view), root):
             return (
                 f"Error: command references an absolute path outside the "
-                f"workspace ({word}). Use paths relative to the workspace root."
+                f"workspace ({_unmask(word)}). Use paths relative to the workspace root."
             )
         return None
     if ".." in view.split("/") and not _lands_inside(_resolve(view, base), root):
         return (
             f"Error: command references a parent path outside the workspace "
-            f"({word}). Use paths relative to the workspace root."
+            f"({_unmask(word)}). Use paths relative to the workspace root."
         )
     return None
 
