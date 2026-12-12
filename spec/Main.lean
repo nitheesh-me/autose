@@ -346,6 +346,10 @@ def eval (j : Json) : Except String Json := do
         (String.singleton c, (Tools.ReadOnly.unquotedRefused c).getD "")))]
   | "slips_reading_refusal" => Tools.SlipsJson.evalFn "slips_reading_refusal" j
   | "slips_warns" => Tools.SlipsJson.evalFn "slips_warns" j
+  | "slips_problem" => Tools.SlipsJson.evalFn "slips_problem" j
+  | "slips_escape" => Tools.SlipsJson.evalFn "slips_escape" j
+  | "slips_note_facts" => Tools.SlipsJson.evalFn "slips_note_facts" j
+  | "pipeline_craft_workflow" => Pipeline.JsonIO.evalFn "pipeline_craft_workflow" j
   | "slips_write_checked" => Tools.SlipsJson.evalFn "slips_write_checked" j
   | "slips_suggestions" => Tools.SlipsJson.evalFn "slips_suggestions" j
   | "slips_facts" => Tools.SlipsJson.evalFn "slips_facts" j

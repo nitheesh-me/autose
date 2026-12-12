@@ -65,6 +65,7 @@
       "logic.tiers",
       "logic.tuning",
       "logic.user_config",
+      "logic.workflows.craft",
       "logic.workflows.named_files",
       "logic.workflows.run_changes",
       "logic.workflows.spark",
@@ -79,8 +80,8 @@
     ],
     "functions_in_modelled_modules": 677,
     "functions_mirrored": 276,
-    "mirrors_diff_tested": 335,
-    "mirrors_total": 541,
+    "mirrors_diff_tested": 337,
+    "mirrors_total": 543,
     "lean_theorems": 604,
     "sorry_free": true
   },
@@ -14010,7 +14011,8 @@
       "python": "logic.common.tools.invisible.invisible_note",
       "status": "mirrored+diff-tested",
       "lean": [
-        "AutoSE.Tools.Slips.named"
+        "AutoSE.Tools.Slips.named",
+        "AutoSE.Tools.Slips.noteFacts"
       ]
     },
     {
@@ -14056,6 +14058,7 @@
       "python": "logic.common.tools.syntax.python_problem",
       "status": "mirrored+diff-tested",
       "lean": [
+        "AutoSE.Tools.Slips.problem",
         "AutoSE.Tools.Slips.warns"
       ]
     },
@@ -16858,6 +16861,13 @@
       "status": "mirrored+diff-tested"
     },
     {
+      "python": "logic.common.tools.invisible._escape",
+      "lean": [
+        "AutoSE.Tools.Slips.escapeU"
+      ],
+      "status": "mirrored+diff-tested"
+    },
+    {
       "python": "logic.common.tools.invisible._is_invisible",
       "lean": [
         "AutoSE.Tools.Slips.isInvisible"
@@ -17624,6 +17634,13 @@
       "python": "logic.user_config._with_updates",
       "lean": [
         "AutoSE.Providers.Credentials.saveDefault"
+      ],
+      "status": "mirrored+diff-tested"
+    },
+    {
+      "python": "logic.workflows.craft.CraftWorkflow.__init__",
+      "lean": [
+        "AutoSE.Pipeline.Facts.craftWorkflow"
       ],
       "status": "mirrored+diff-tested"
     },

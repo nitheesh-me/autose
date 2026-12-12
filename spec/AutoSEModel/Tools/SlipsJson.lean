@@ -81,6 +81,21 @@ def evalFn (fn : String) (j : Json) : Except String Json := do
   | "slips_changes_files" => return toJson (changesFiles (← strs j "words"))
   | "slips_reading_refusal" =>
     return toJson (readingRefusal (← j.getObjValAs? String "stage") (← j.getObjValAs? String "found"))
+  | "slips_problem" =>
+    let compiled ← match ← j.getObjValAs? String "compiled" with
+      | "parses" => pure Compiled.parses
+      | "syntax_error" => pure (Compiled.syntaxError (← j.getObjValAs? Nat "line"))
+      | "gave_up" => pure Compiled.gaveUp
+      | other => throw s!"unknown compile outcome {other}"
+    return toJson (problem (← j.getObjValAs? String "suffix") compiled)
+  | "slips_escape" => return toJson (escapeU (← j.getObjValAs? Nat "cp"))
+  | "slips_note_facts" =>
+    let text ← j.getObjValAs? (Array (Nat × String)) "text"
+    return match noteFacts (← j.getObjValAs? Nat "first_line") text.toList with
+      | none => Json.null
+      | some (kinds, line, before, esc) =>
+        Json.mkObj [("kinds", toJson kinds), ("line", toJson line),
+          ("before", toJson before), ("escape", toJson esc)]
   | "slips_warns" =>
     return toJson (warns (← j.getObjValAs? String "suffix") (← j.getObjValAs? Bool "parses"))
   | "slips_write_checked" =>

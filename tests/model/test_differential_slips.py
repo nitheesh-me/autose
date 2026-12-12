@@ -233,6 +233,42 @@ def test_write_warning(model, tmp_path, suffix, parses, append, exists):
         "slips_warns", suffix=suffix, parses=parses)
 
 
+#: Texts for each way `compile` can end, as `python_problem` meets them: it parses; a
+#: `SyntaxError` with a line, and one with none (a null byte, from 3.12 on); and the three it
+#: gives up on (a null byte is `ValueError` on 3.11, a run of unary minus overflows the
+#: parser's stack, a long chain of `+` the compiler's recursion limit).
+COMPILE_TEXTS = ["y = 2\n", "def f(\n", "x = 1\n\n)\n", "x = 1\n\0", "\ufeffx = 1\n",
+                 "-" * 200_000 + "1", "1" + "+1" * 100_000]
+
+
+def _compiled(text: str) -> dict:
+    """The oracle the model takes: what `compile` itself does with *text*."""
+    try:
+        compile(text, "f.py", "exec", dont_inherit=True)
+    except SyntaxError as exc:
+        return {"compiled": "syntax_error", "line": exc.lineno or 0}
+    except (ValueError, MemoryError, RecursionError):
+        return {"compiled": "gave_up"}
+    return {"compiled": "parses"}
+
+
+@mirrors("logic.common.tools.syntax.python_problem")
+@settings(max_examples=60, deadline=None)
+@given(suffix=st.sampled_from([".py", ".txt", ".pyi", ""]), text=st.sampled_from(COMPILE_TEXTS))
+@example(suffix=".py", text="x = 1\n\0")
+@example(suffix=".py", text="-" * 200_000 + "1")
+@example(suffix=".py", text="1" + "+1" * 100_000)
+def test_python_problem_paths(model, suffix, text):
+    oracle = _compiled(text)
+    out = syntax.python_problem(Path(f"f{suffix}"), text)
+    line = model("slips_problem", suffix=suffix, **oracle)
+    if line is None:
+        assert out == ""
+    else:
+        where = f" at line {line}" if line else ""
+        assert out.startswith(f". Warning: f{suffix} no longer parses as Python (SyntaxError{where}: ")
+
+
 # -- DR-085.7 and 16: edits as JSON text -----------------------------------------
 
 PREFIXES = {
@@ -327,6 +363,41 @@ def test_named(model, text):
     lean = model("slips_named",
                  text=[[ord(c), unicodedata.category(c)] for c in text])
     assert lean == note.count("U+")
+
+
+@mirrors("logic.common.tools.invisible._escape")
+@SETTINGS
+@given(cp=st.integers(min_value=0, max_value=0x10FFFF).filter(lambda n: not 0xD800 <= n < 0xE000))
+@example(cp=0x7F)
+@example(cp=0x1F600)
+def test_escape(model, cp):
+    assert model("slips_escape", cp=cp) == invisible._escape(chr(cp))
+
+
+_NOTE = re.compile(r"The first is on line (\d+), right after (.*)\. A pattern .*"
+                   r"e\.g\. (\\u[0-9a-f]+)\? in a regex\.\]$", re.S)
+
+
+@mirrors("logic.common.tools.invisible.invisible_note")
+@SETTINGS
+@given(text=st.lists(st.sampled_from(CHARS + ["b"] * 4), max_size=40).map("".join),
+       first_line=st.integers(min_value=1, max_value=500))
+@example(text="", first_line=1)
+@example(text="abcdefghijklmnop\u00a0", first_line=3)
+@example(text="\u200b\u00a0\u00a0\u200b", first_line=1)
+def test_note_facts(model, text, first_line):
+    import ast
+    note = invisible.invisible_note(text, first_line)
+    lean = model("slips_note_facts", first_line=first_line,
+                 text=[[ord(c), unicodedata.category(c)] for c in text])
+    if not note:
+        assert lean is None
+        return
+    found = _NOTE.search(note)
+    assert found, note
+    before = ast.literal_eval(found.group(2))
+    assert lean == {"kinds": note.count("U+"), "line": int(found.group(1)),
+                    "before": [ord(c) for c in before], "escape": found.group(3)}
 
 
 # -- DR-085.11: a tool typed as a command ----------------------------------------
