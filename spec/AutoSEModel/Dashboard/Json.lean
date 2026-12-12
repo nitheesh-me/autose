@@ -97,8 +97,9 @@ def evalFn (fn : String) (j : Json) : Except String Json := do
   | "dashboard_authorize" =>
     let c : Server.Config := { bound := ← str j "bound", every := ← bool j "every",
                                token := ← str j "token", port := ← str j "port" }
+    let scheme := (optStr j "origin_scheme").getD "http"
     let r : Server.Request := { host := ← str j "host", origin := optStr j "origin",
-                                token := ← str j "presented" }
+                                scheme := scheme, token := ← str j "presented" }
     return toJson (reprStr (Server.authorize c r))
   | "dashboard_cron_field" =>
     return match Automation.parseField (← str j "text").toList (← nat j "low") (← nat j "high") with

@@ -244,4 +244,53 @@ theorem delete_takes_queue (fs : Files) (id : String) : loadQueue (delete fs id)
   simp only [loadQueue, delete, Option.map_eq_none_iff, List.find?_eq_none]
   intro x hx; simp at hx; simp [hx.2]
 
+/-- `SessionBridge.delete_session` before GHSA-h38m-xqhp-7jx9: the open-session guard compared
+the raw id, so an id naming the same file (`x.` for open `x`) passed it. -/
+def deleteBefore (openIds : List String) (fs : Files) (id : String) : Except Nat Files :=
+  if openIds.contains id then .error 409 else .ok (delete fs id)
+
+/-- `SessionBridge.delete_session` (with `_open_on_file` and `same_session_file`): refused with
+409 when any open session's id names the same file as `id`, else the store's delete. -/
+@[py_mirror "gui.bridge.SessionBridge._open_on_file" "logic.persistence.same_session_file"]
+def deleteGuarded (openIds : List String) (fs : Files) (id : String) : Except Nat Files :=
+  if openIds.any (fun o => Store.safeId o == Store.safeId id) then .error 409 else .ok (delete fs id)
+
+/-- Before the fix (untagged): deleting `x.` while `x` is open removed `x`'s file. -/
+theorem lookalike_deletes_open_file_before :
+    (deleteBefore ["20261202-101010-abcdef"] [("20261202-101010-abcdef", [])]
+      "20261202-101010-abcdef.").toOption = some [] := by decide +kernel
+
+/-- A delete that is not refused leaves every open session's file as it was: whatever the id,
+what each open session would load is unchanged (GHSA-h38m-xqhp-7jx9). -/
+theorem delete_keeps_open_files (openIds : List String) (fs fs' : Files) (id : String)
+    (h : deleteGuarded openIds fs id = .ok fs') :
+    ∀ o ∈ openIds, loadQueue fs' o = loadQueue fs o := by
+  unfold deleteGuarded at h
+  split at h
+  · cases h
+  · rename_i hany
+    cases h
+    intro o ho
+    have hne : Store.safeId o ≠ Store.safeId id := by
+      intro heq
+      apply hany
+      exact List.any_eq_true.mpr ⟨o, ho, by simp [heq]⟩
+    unfold loadQueue delete
+    congr 1
+    induction fs with
+    | nil => rfl
+    | cons f rest ih =>
+      by_cases hf : Store.safeId f.1 = Store.safeId id
+      · have hq : (Store.safeId f.1 == Store.safeId o) = false := by
+          simp only [beq_eq_false_iff_ne]; rw [hf]; exact fun e => hne e.symm
+        rw [List.filter_cons, List.find?_cons, hq]
+        simp only [hf, bne_self_eq_false, Bool.false_eq_true, ↓reduceIte]
+        exact ih
+      · simp only [List.filter_cons, bne_iff_ne, ne_eq, hf, not_false_eq_true, ↓reduceIte,
+          List.find?_cons]
+        split <;> simp_all
+
+example : (deleteGuarded ["20261202-101010-abcdef"] [("20261202-101010-abcdef", [])]
+    "20261202-101010-abcdef.").toOption = none := by decide +kernel
+
 end AutoSE.Session.Queue

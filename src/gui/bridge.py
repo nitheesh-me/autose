@@ -90,6 +90,7 @@ from logic.persistence import (
     FileSessionStore,
     QueuedRequest,
     SessionRecord,
+    same_session_file,
 )
 from logic.saved_allowances import AllowanceFile
 from logic.session import (
@@ -920,11 +921,26 @@ class SessionBridge:
                 self._open_session(None)
         return self._broadcast_state()
 
+    def _open_on_file(self, session_id: str) -> _Live | None:
+        """The open session whose file *session_id* names, if any.
+
+        Not only ``self._open.get``: ids that differ in characters the store
+        drops (``x`` and ``x.``) name one file (GHSA-h38m-xqhp-7jx9). Caller
+        holds the lock.
+        """
+        live = self._open.get(session_id)
+        if live is not None:
+            return live
+        return next(
+            (one for one in self._open.values() if same_session_file(one.id, session_id)),
+            None,
+        )
+
     def rename_session(self, session_id: str, name: str) -> dict[str, Any]:
         """Give a session a name, open or stored; an empty name clears it."""
         name = " ".join(str(name).split())[:80]
         with self._lock:
-            live = self._open.get(session_id)
+            live = self._open_on_file(session_id)
             if live is None:
                 record = self._store.load(session_id)
                 if record is None:
@@ -937,7 +953,7 @@ class SessionBridge:
 
     def delete_session(self, session_id: str) -> dict[str, Any]:
         with self._lock:
-            if session_id in self._open:
+            if self._open_on_file(session_id) is not None:
                 raise BridgeError(
                     "that session is open — close it first",
                     status=409,

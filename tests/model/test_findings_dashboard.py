@@ -84,9 +84,9 @@ def _authorized(headers: dict[str, str], query: dict[str, list[str]]) -> tuple[b
     return handler._authorized(query), sent
 
 
-@finding(1)
 def test_a_cross_origin_origin_is_refused():
-    """DR-029.c5 — `AutoSE.Dashboard.Server.other_port_origin_passes`.
+    """DR-029.c5, fixed by GHSA-h38m-xqhp-7jx9 — `AutoSE.Dashboard.Server.cross_origin_refused`
+    (the old witness: `other_port_origin_passes_before`).
 
     A page served by another program on this machine (`http://localhost:3000`) is another origin
     than the dashboard on port 8765; its `Origin` should be refused before the token is looked at.
@@ -1124,3 +1124,84 @@ def test_the_steps_tab_shows_a_list_argument():
     html = json.loads(result.stdout)["html"]
     assert "[object Object]" not in html
     assert "x = 1" in html and "x = 2" in html
+
+
+@pytest.mark.parametrize("host, origin, allowed", [
+    ("localhost:8765", "http://localhost:8765", True),
+    ("localhost:8765", None, True),
+    ("localhost:9000", "http://localhost:9000", True),    # ssh -L 9000:localhost:8765
+    ("LOCALHOST:8765", "http://localhost:8765", True),
+    ("localhost", "http://localhost", True),
+    ("localhost", "http://localhost:80", True),
+    ("localhost:443", "https://localhost", True),
+    ("localhost:8765", "http://localhost:3000", False),
+    ("localhost:8765", "http://localhost", False),
+    ("localhost:8765", "https://localhost:8765", True),
+    ("localhost:8765", "http://127.0.0.1:8765", False),   # another origin, though the same server
+    ("127.0.0.1:8765", "http://127.0.0.1:8765", True),
+    ("[::1]:8765", "http://[::1]:8765", True),
+    ("[::1]:8765", "http://[::1]:3000", False),
+    ("localhost:8765", "null", False),
+    ("localhost:8765", "file://", False),
+    ("localhost:8765", "chrome-extension://abc", False),
+    ("localhost:8765", "http://evil.example:8765", False),
+])
+def test_the_origin_must_be_the_dashboard_s_own(host, origin, allowed):
+    """GHSA-h38m-xqhp-7jx9: scheme http(s), and the host and port the request was sent to."""
+    headers = {"Host": host} if origin is None else {"Host": host, "Origin": origin}
+    ok, sent = _authorized(headers, {"token": ["t0k"]})
+    assert ok == allowed
+    assert sent == ([] if allowed else [403])
+
+
+def test_every_interface_still_takes_any_origin():
+    """Unchanged: bound to every interface, the token is the control that remains."""
+
+    class _Every(_Server):
+        host = "0.0.0.0"
+
+    handler = DashboardHandler.__new__(DashboardHandler)
+    handler.server = _Every()
+    handler.headers = {"Host": "box.lan:8765", "Origin": "http://other.lan:3000"}
+    sent: list[int] = []
+    handler._send_json = lambda payload, status=200: sent.append(int(status))
+    assert handler._authorized({"token": ["t0k"]}) and sent == []
+
+
+def test_an_open_session_s_file_cannot_be_deleted_by_a_lookalike_id(scripted, tmp_path):
+    """GHSA-h38m-xqhp-7jx9: `x.` names the file of open session `x`; deleting it is refused like
+    deleting `x`, and the file stays."""
+    bridge = _bridge(scripted, tmp_path, [answer("hi")])
+    subscriber = bridge.subscribe()
+    target = bridge.submit("go")["session"]
+    _drain(subscriber, "turn")
+    stored = tmp_path / ".autose" / "sessions" / f"{target}.json"
+    assert stored.is_file()
+    for lookalike in (f"{target}.", f"{target}/", f".{target}", f"{target}..."):
+        with pytest.raises(BridgeError) as raised:
+            bridge.delete_session(lookalike)
+        assert raised.value.status == 409
+    assert stored.is_file()
+
+
+def test_a_lookalike_id_renames_the_open_session(scripted, tmp_path):
+    """Renaming `x.` while `x` is open renames the open session, so its next save keeps the name
+    rather than writing the old one back over the file."""
+    bridge = _bridge(scripted, tmp_path, [answer("hi")])
+    subscriber = bridge.subscribe()
+    target = bridge.submit("go")["session"]
+    _drain(subscriber, "turn")
+    bridge.rename_session(f"{target}.", "renamed")
+    assert bridge._open[target].session.name == "renamed"
+
+
+def test_a_closed_session_is_still_deleted_by_its_id(scripted, tmp_path):
+    """Unchanged: a stored session that is not open is deleted."""
+    bridge = _bridge(scripted, tmp_path, [answer("hi")])
+    subscriber = bridge.subscribe()
+    target = bridge.submit("go")["session"]
+    _drain(subscriber, "turn")
+    bridge.new_session()
+    bridge.close_session(target)
+    bridge.delete_session(target)
+    assert not (tmp_path / ".autose" / "sessions" / f"{target}.json").exists()

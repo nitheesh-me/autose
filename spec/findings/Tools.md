@@ -306,6 +306,8 @@ Found while reviewing #113 (its `_may_have_changed_files` kept this case). Lean:
 
 ## Tools-6: the browser AutoSE opens inherits AutoSE's settings
 
+**Fixed on the advisory's `ghsa-fix` branch (GHSA-h38m-xqhp-7jx9):** the browser is opened by `_open_browser`, a child with `env=child_environment()`; DR-073.c1 and c3 are proved (`every_site_stripped`, `every_site_no_exceptions`), the witness kept untagged as `browser_inherits_before`.
+
 - Claims: DR-073.c1, "**Every child AutoSE starts gets this process's environment with the
   `AUTOSE_` prefix removed.**", and DR-073.c3, "**Every site, no exceptions.** Four places in
   `src/` start a child that does work:".

@@ -1,17 +1,18 @@
 {
   "summary": {
-    "claims": 718,
-    "in_scope": 602,
+    "claims": 720,
+    "in_scope": 604,
     "by_status": {
       "out-of-scope": 116,
-      "proved": 575,
-      "refuted": 25,
+      "proved": 580,
+      "refuted": 22,
       "unmodelled": 2
     },
     "settled_pct": 99.7,
     "modelled_modules": [
       "gui.automation",
       "gui.bridge",
+      "gui.cli",
       "gui.payloads",
       "gui.server",
       "logic.automation",
@@ -76,11 +77,11 @@
       "tui.headless",
       "tui.interrupt"
     ],
-    "functions_in_modelled_modules": 644,
-    "functions_mirrored": 265,
-    "mirrors_diff_tested": 320,
-    "mirrors_total": 510,
-    "lean_theorems": 595,
+    "functions_in_modelled_modules": 648,
+    "functions_mirrored": 266,
+    "mirrors_diff_tested": 322,
+    "mirrors_total": 514,
+    "lean_theorems": 598,
     "sorry_free": true
   },
   "by_dr": {
@@ -183,8 +184,7 @@
     },
     "DR-029": {
       "out-of-scope": 2,
-      "proved": 6,
-      "refuted": 1
+      "proved": 8
     },
     "DR-030": {
       "proved": 22,
@@ -344,8 +344,7 @@
       "proved": 7
     },
     "DR-073": {
-      "refuted": 2,
-      "proved": 4,
+      "proved": 7,
       "out-of-scope": 1
     },
     "DR-074": {
@@ -3728,7 +3727,7 @@
       "id": "DR-029.c5",
       "dr": "DR-029",
       "kind": "safety",
-      "status": "refuted",
+      "status": "proved",
       "quote": "Loopback by default; a per-run token the browser must present; the `Host` header must name a host we serve (which is what stops DNS rebinding); a cross-origin `Origin` is refused.",
       "python": [
         "gui.server.DashboardHandler._authorized",
@@ -3736,13 +3735,10 @@
         "gui.server.DashboardHandler._origin_allowed",
         "gui.server.Dashboard.allowed_hosts"
       ],
-      "proved_by": [],
-      "refuted_by": [
-        {
-          "decl": "AutoSE.Dashboard.Server.other_port_origin_passes",
-          "issue": "GHSA-h38m-xqhp-7jx9"
-        }
+      "proved_by": [
+        "AutoSE.Dashboard.Server.cross_origin_refused"
       ],
+      "refuted_by": [],
       "reason": ""
     },
     {
@@ -3800,6 +3796,22 @@
       ],
       "proved_by": [
         "AutoSE.Dashboard.Server.host_must_be_served"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-029.c901",
+      "dr": "DR-029",
+      "kind": "safety",
+      "status": "proved",
+      "quote": "Now an `Origin`, when sent, must be http or https, name a host we serve, and be the very host and port the request was sent to",
+      "python": [
+        "gui.server.DashboardHandler._origin_allowed",
+        "gui.server._port"
+      ],
+      "proved_by": [
+        "AutoSE.Dashboard.Server.origin_is_the_request_s_own"
       ],
       "refuted_by": [],
       "reason": ""
@@ -9934,18 +9946,15 @@
       "id": "DR-073.c1",
       "dr": "DR-073",
       "kind": "safety",
-      "status": "refuted",
+      "status": "proved",
       "quote": "**Every child AutoSE starts gets this process's environment with the `AUTOSE_` prefix removed.**",
       "python": [
         "logic.common.environment.child_environment"
       ],
-      "proved_by": [],
-      "refuted_by": [
-        {
-          "decl": "AutoSE.Tools.Env.browser_inherits",
-          "issue": "GHSA-h38m-xqhp-7jx9"
-        }
+      "proved_by": [
+        "AutoSE.Tools.Env.every_site_stripped"
       ],
+      "refuted_by": [],
       "reason": ""
     },
     {
@@ -9967,7 +9976,7 @@
       "id": "DR-073.c3",
       "dr": "DR-073",
       "kind": "safety",
-      "status": "refuted",
+      "status": "proved",
       "quote": "**Every site, no exceptions.** Four places in `src/` start a child that does work:",
       "python": [
         "logic.common.tools.shell.run_command",
@@ -9975,13 +9984,10 @@
         "logic.automation.run_watch_command",
         "logic.common.repository.run_git"
       ],
-      "proved_by": [],
-      "refuted_by": [
-        {
-          "decl": "AutoSE.Tools.Env.browser_inherits",
-          "issue": "GHSA-h38m-xqhp-7jx9"
-        }
+      "proved_by": [
+        "AutoSE.Tools.Env.every_site_no_exceptions"
       ],
+      "refuted_by": [],
       "reason": ""
     },
     {
@@ -10042,6 +10048,21 @@
       "proved_by": [],
       "refuted_by": [],
       "reason": "Windows-only housekeeping call into an external OS tool."
+    },
+    {
+      "id": "DR-073.c901",
+      "dr": "DR-073",
+      "kind": "safety",
+      "status": "proved",
+      "quote": "It now goes through `_open_browser` in `src/gui/cli.py`, which runs Python's own `webbrowser` module as a child",
+      "python": [
+        "gui.cli._open_browser"
+      ],
+      "proved_by": [
+        "AutoSE.Tools.Env.browser_opened_stripped"
+      ],
+      "refuted_by": [],
+      "reason": ""
     },
     {
       "id": "DR-074.c1",
@@ -12022,6 +12043,21 @@
     },
     {
       "python": "gui.bridge.dashboard_review_changes",
+      "status": "untouched",
+      "lean": []
+    },
+    {
+      "python": "gui.cli.main",
+      "status": "untouched",
+      "lean": []
+    },
+    {
+      "python": "gui.cli.parse_args",
+      "status": "untouched",
+      "lean": []
+    },
+    {
+      "python": "gui.cli.serve",
       "status": "untouched",
       "lean": []
     },
@@ -14392,6 +14428,13 @@
       ]
     },
     {
+      "python": "logic.persistence.same_session_file",
+      "status": "mirrored",
+      "lean": [
+        "AutoSE.Session.Queue.deleteGuarded"
+      ]
+    },
+    {
       "python": "logic.prompt_overrides.format_prompt",
       "status": "untouched",
       "lean": []
@@ -15437,6 +15480,13 @@
       "status": "mirrored"
     },
     {
+      "python": "gui.bridge.SessionBridge._open_on_file",
+      "lean": [
+        "AutoSE.Session.Queue.deleteGuarded"
+      ],
+      "status": "mirrored"
+    },
+    {
       "python": "gui.bridge.SessionBridge._open_session",
       "lean": [
         "AutoSE.Session.Queue.reopen"
@@ -15542,6 +15592,13 @@
       "status": "mirrored"
     },
     {
+      "python": "gui.cli._open_browser",
+      "lean": [
+        "AutoSE.Tools.Env.sites"
+      ],
+      "status": "mirrored"
+    },
+    {
       "python": "gui.server.DashboardHandler._authorized",
       "lean": [
         "AutoSE.Dashboard.Server.authorize"
@@ -15560,7 +15617,7 @@
       "lean": [
         "AutoSE.Dashboard.Server.originAllowed"
       ],
-      "status": "mirrored"
+      "status": "mirrored+diff-tested"
     },
     {
       "python": "gui.server.DashboardHandler._providers",
@@ -15580,6 +15637,13 @@
       "python": "gui.server._hostname",
       "lean": [
         "AutoSE.Dashboard.Server.hostname"
+      ],
+      "status": "mirrored+diff-tested"
+    },
+    {
+      "python": "gui.server._port",
+      "lean": [
+        "AutoSE.Dashboard.Server.portOf"
       ],
       "status": "mirrored+diff-tested"
     },

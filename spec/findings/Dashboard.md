@@ -10,6 +10,8 @@ so they have no Lean witness.
 
 ## Dashboard-1: a cross-origin `Origin` on the same host is not refused
 
+**Fixed on the advisory's `ghsa-fix` branch (GHSA-h38m-xqhp-7jx9):** `_origin_allowed` compares the whole origin with the request's `Host`; DR-029.c5 is proved (`cross_origin_refused`), the witness kept untagged as `other_port_origin_passes_before`.
+
 - **Claim:** DR-029.c5, "Loopback by default; a per-run token the browser must present; the `Host`
   header must name a host we serve (which is what stops DNS rebinding); a cross-origin `Origin` is
   refused."

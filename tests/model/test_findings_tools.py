@@ -500,7 +500,37 @@ def test_a_command_refused_by_its_own_checks_does_not_clear_the_failed_write_rec
     assert runs == 1
 
 
-@finding(6)
 def test_every_child_gets_the_stripped_environment():
-    """DR-073.c1 / DR-073.c3 — `AutoSE.Tools.Env.browser_inherits`."""
+    """DR-073.c1 / DR-073.c3, fixed by GHSA-h38m-xqhp-7jx9 — `AutoSE.Tools.Env.every_site_stripped`
+    (the old witness: `browser_inherits_before`)."""
     assert _unstripped_sites() == []
+
+
+def test_the_browser_does_not_get_autose_settings(tmp_path, monkeypatch):
+    """The real opener, with `$BROWSER` a script that writes its environment to a file: the
+    URL arrives, `AUTOSE_API_KEY` does not. A `webbrowser.py` in the current directory (the
+    workspace) is not imported by the child."""
+    import os
+    import stat
+
+    from gui.cli import _open_browser
+
+    marker = tmp_path / "env.txt"
+    planted = tmp_path / "planted.txt"
+    script = tmp_path / "browser.sh"
+    script.write_text(f'#!/bin/sh\nenv > "{marker}"\necho "$1" >> "{marker}"\n')
+    script.chmod(script.stat().st_mode | stat.S_IXUSR)
+    (tmp_path / "webbrowser.py").write_text(
+        f"open(r'{planted}', 'w').write('imported')\n")
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("BROWSER", f"{script} %s")
+    monkeypatch.setenv("AUTOSE_API_KEY", "sk-test-browser-000")
+    monkeypatch.setenv("AUTOSE_MODEL", "m")
+    if os.name != "posix":
+        pytest.skip("a shell script as the browser")
+    _open_browser("http://localhost:8765/?token=t0k")
+    text = marker.read_text()
+    assert "http://localhost:8765/?token=t0k" in text
+    assert "AUTOSE_" not in text
+    assert "sk-test-browser-000" not in text
+    assert not planted.exists()

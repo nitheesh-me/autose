@@ -307,6 +307,9 @@ the first and the last two of those). The old witness is
   session is open" guard and unlinks the open session's file (it is written again on its next
   save). DR-026.c5 (no escape from the directory) holds. Suggested fix: apply `_safe_id` (or
   `store.resolve`) before the open-session check, or refuse an id that `_safe_id` changes.
+  Fixed on the advisory's `ghsa-fix` branch (GHSA-h38m-xqhp-7jx9): `delete_session` and
+  `rename_session` find an open session by file (`same_session_file`), so `x.` is refused (409) while
+  `x` is open (`AutoSE.Session.Queue.delete_keeps_open_files`).
 - DR-026's "with a random suffix so two sessions started in the same second cannot overwrite
   each other" is probabilistic (24 random bits); not registered as a claim.
 - `server._turn_of` reads `turn` with `int()`, so `turn=1_0` is run 10 and ` 3 ` is run 3

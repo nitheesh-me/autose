@@ -74,3 +74,11 @@ kind = "safety"
 scope = "model"
 reason = ""
 python = ["gui.server.DashboardHandler._host_allowed", "gui.server.Dashboard.allowed_hosts"]
+
+[[claim]]
+id = "DR-029.c901"
+quote = "Now an `Origin`, when sent, must be http or https, name a host we serve, and be the very host and port the request was sent to"
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["gui.server.DashboardHandler._origin_allowed", "gui.server._port"]
