@@ -1,10 +1,10 @@
 {
   "summary": {
-    "claims": 775,
-    "in_scope": 655,
+    "claims": 776,
+    "in_scope": 657,
     "by_status": {
-      "out-of-scope": 120,
-      "proved": 649,
+      "out-of-scope": 119,
+      "proved": 651,
       "refuted": 2,
       "unmodelled": 4
     },
@@ -88,11 +88,11 @@
     "functions_mirrored": 293,
     "mirrors_diff_tested": 396,
     "mirrors_total": 597,
-    "lean_theorems": 652,
+    "lean_theorems": 655,
     "sorry_free": true,
     "headlines": {
-      "missing": 74,
-      "proved": 5
+      "missing": 73,
+      "proved": 6
     }
   },
   "headlines": {
@@ -121,8 +121,8 @@
       "status": "missing"
     },
     "DR-006": {
-      "decl": "",
-      "status": "missing"
+      "decl": "AutoSE.DR.DR_006.holds",
+      "status": "proved"
     },
     "DR-007": {
       "decl": "",
@@ -437,7 +437,8 @@
       "proved": 6
     },
     "DR-006": {
-      "out-of-scope": 3
+      "out-of-scope": 2,
+      "proved": 2
     },
     "DR-007": {
       "proved": 7
@@ -1427,18 +1428,38 @@
       "python": [],
       "proved_by": [],
       "refuted_by": [],
-      "reason": "Wire-protocol choice against external runtimes; needs a real provider to check."
+      "reason": "Amended by DR-035 (#17 pair 13): Ollama's providers speak its native /api/chat. The rule as written is AutoSE.DR.DR_006.allOpenAICompatible; its conflict with the amendment is AutoSE.DR.DR_006.amended_by_DR_035, and the rule as amended is DR-006.c4."
     },
     {
       "id": "DR-006.c3",
       "dr": "DR-006",
       "kind": "architecture",
-      "status": "out-of-scope",
+      "status": "proved",
       "quote": "Any provider-specific quirks (e.g. differing tool-call formats) are handled at the integration boundary, not allowed to leak into `src/logic/`'s core agent/workflow code.",
-      "python": [],
-      "proved_by": [],
+      "python": [
+        "logic.inference.registry.available_providers"
+      ],
+      "proved_by": [
+        "AutoSE.DR.DR_006.quirks_at_boundary"
+      ],
       "refuted_by": [],
-      "reason": "Structural code-placement rule over external provider formats; not a state-machine property."
+      "reason": ""
+    },
+    {
+      "id": "DR-006.c4",
+      "dr": "DR-006",
+      "kind": "architecture",
+      "status": "proved",
+      "quote": "Every other provider still uses the OpenAI-compatible chat-completions shape.",
+      "python": [
+        "logic.inference.registry.available_providers",
+        "logic.inference.openai_compatible.OpenAICompatibleChatModel"
+      ],
+      "proved_by": [
+        "AutoSE.DR.DR_006.openai_shape_elsewhere"
+      ],
+      "refuted_by": [],
+      "reason": ""
     },
     {
       "id": "DR-007.c1",

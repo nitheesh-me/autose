@@ -16,13 +16,21 @@ id = "DR-006.c2"
 quote = 'All provider-facing code (classifier calls, agent calls, knowledge retrieval calls) is written against the OpenAI-compatible chat-completions request/response shape only, with no vendor-specific SDK or feature dependency assumed to be available.'
 kind = "architecture"
 scope = "out-of-scope"
-reason = "Wire-protocol choice against external runtimes; needs a real provider to check."
+reason = "Amended by DR-035 (#17 pair 13): Ollama's providers speak its native /api/chat. The rule as written is AutoSE.DR.DR_006.allOpenAICompatible; its conflict with the amendment is AutoSE.DR.DR_006.amended_by_DR_035, and the rule as amended is DR-006.c4."
 python = []
 
 [[claim]]
 id = "DR-006.c3"
 quote = "Any provider-specific quirks (e.g. differing tool-call formats) are handled at the integration boundary, not allowed to leak into `src/logic/`'s core agent/workflow code."
 kind = "architecture"
-scope = "out-of-scope"
-reason = "Structural code-placement rule over external provider formats; not a state-machine property."
-python = []
+scope = "model"
+reason = ""
+python = ["logic.inference.registry.available_providers"]
+
+[[claim]]
+id = "DR-006.c4"
+quote = "Every other provider still uses the OpenAI-compatible chat-completions shape."
+kind = "architecture"
+scope = "model"
+reason = ""
+python = ["logic.inference.registry.available_providers", "logic.inference.openai_compatible.OpenAICompatibleChatModel"]

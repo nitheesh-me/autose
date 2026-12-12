@@ -843,3 +843,45 @@ def test_autose_counts_nothing():
                       and re.search(r"install-counter|AUTOSE_NO_COUNT",
                                     p.read_text(encoding="utf-8", errors="replace")))
     assert mentions == []
+
+
+#: A vendor's SDK, by top-level package (DR-006).
+_VENDOR_PACKAGES = {"openai", "anthropic", "google", "ollama", "mistralai", "cohere", "litellm",
+                    "tiktoken", "transformers"}
+
+
+def _imported(path: Path) -> list[str]:
+    """Every module *path* imports, relative imports resolved to dotted names under `src/`."""
+    module = ".".join(path.relative_to(SRC).with_suffix("").parts)
+    package = module.split(".") if path.name == "__init__.py" else module.split(".")[:-1]
+    found = []
+    for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+        if isinstance(node, ast.Import):
+            found += [alias.name for alias in node.names]
+        elif isinstance(node, ast.ImportFrom):
+            base = package[: len(package) - node.level + 1] if node.level else []
+            stem = ".".join(base + ([node.module] if node.module else []))
+            found += [stem] + [f"{stem}.{alias.name}" for alias in node.names]
+    return found
+
+
+def test_dr006_facts(model):
+    """`AutoSE.DR.DR_006`'s tables are what the source holds: no vendor SDK imported, the chat
+    model each registered provider uses, and no provider-specific module imported outside
+    `logic.inference` (DR-006.c3, c4)."""
+    from logic.inference.registry import available_providers
+
+    vendor, leaks = [], []
+    for path in sorted(SRC.rglob("*.py")):
+        module = ".".join(path.relative_to(SRC).with_suffix("").parts)
+        for name in _imported(path):
+            if name.split(".")[0] in _VENDOR_PACKAGES:
+                vendor.append(f"{module}: {name}")
+            if not module.startswith("logic.inference") and re.search(
+                    r"ollama_chat|openai_compatible|logic\.inference\.ollama", name):
+                leaks.append(f"{module}: {name}")
+    facts = model("dr006_facts")
+    assert facts["vendor_imports"] == sorted(set(vendor))
+    assert facts["quirk_leaks"] == sorted(set(leaks))
+    assert sorted(map(tuple, facts["provider_models"])) == sorted(
+        (name, provider.chat_model.__name__) for name, provider in available_providers().items())

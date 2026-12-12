@@ -319,6 +319,10 @@ def eval (j : Json) : Except String Json := do
   | "tools_git_translate" => Tools.Diff.eval "tools_git_translate" j
   | "tools_matches_name" => Tools.Diff.eval "tools_matches_name" j
   | "tools_facts" => Tools.Diff.eval "tools_facts" j
+  | "dr006_facts" =>
+    return Json.mkObj [("vendor_imports", toJson DR.DR_006.vendorImports),
+      ("provider_models", toJson (DR.DR_006.providerModels.map fun pm => [pm.1, pm.2])),
+      ("quirk_leaks", toJson DR.DR_006.quirkLeaks)]
   | "sandbox_decide" => Tools.Diff.eval "sandbox_decide" j
   | "sandbox_choose" => Tools.Diff.eval "sandbox_choose" j
   | "slips_wait_seconds" => Tools.SlipsJson.evalFn "slips_wait_seconds" j
