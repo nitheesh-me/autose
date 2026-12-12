@@ -29,6 +29,8 @@ Network-tool bounds (`web_search`/`fetch_url`'s timeouts, byte caps, and SSRF-re
 
 **Amended (2026-12-12, #57, decision #170):** `tuning.tool_output.max_chars` has a floor of 300 characters (DR-011): a smaller value is raised to it, as a count below 1 is raised to 1. `-1` still sends every result whole.
 
+**Amended (2026-12-12, GHSA-v27j-fmjv-gc5w):** one exception to "the repo-local file's values winning on any key": a workspace's own `.autose/config.yaml` cannot turn on auto-approval or name who authorized it (DR-012, as amended). Its `approval.auto_approve: true` and `approval.authorized_by` are ignored, with a warning.
+
 ## Consequences
 
 ### Positive

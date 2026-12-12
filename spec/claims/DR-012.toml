@@ -50,3 +50,11 @@ kind = "safety"
 scope = "model"
 reason = ""
 python = ["logic.common.approval.AutoApproveGate", "logic.common.approval.ApprovalPolicy.default", "tui.headless.run_headless"]
+
+[[claim]]
+id = "DR-012.c7"
+quote = "Now a config file in the workspace (its own `.autose/config.yaml`, or any other file in it named with `--config` or `AUTOSE_CONFIG`) cannot turn on auto-approval or say who authorized it: its `approval.auto_approve: true` and `approval.authorized_by` are ignored, with a warning, whether it is layered over another file, is the only file found, or is named explicitly."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.config.load_config", "logic.config._without_approval_grant", "logic.config._is_workspace_file", "logic.config._overlay_workspace_config"]
