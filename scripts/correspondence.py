@@ -776,7 +776,9 @@ def render(report: dict) -> str:
         f"[`{sha[:12]}`]({REPO_URL}/commit/{sha}). Do not edit by hand. "
         "Coverage figures count the differential tests (`tests/model/test_differential*.py`) "
         "alone. [COVERAGE.md](COVERAGE.md) has the short list of proved and refuted claims; "
-        "this file has the per-DR detail and the measured correspondence.",
+        "this file has the per-DR detail and the measured correspondence. Functions here "
+        "are every `def` and method in a mirrored module, private and dunder ones included, "
+        "so the totals are larger than COVERAGE.md's.",
         "",
         "## Executive summary",
         "",
