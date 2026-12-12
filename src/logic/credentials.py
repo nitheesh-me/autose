@@ -290,7 +290,13 @@ class ProviderKey:
     """
 
     def __init__(
-        self, store: CredentialStore, provider: str, key: str, *, elsewhere: str = ""
+        self,
+        store: CredentialStore,
+        provider: str,
+        key: str,
+        *,
+        elsewhere: str = "",
+        pinned: bool = False,
     ) -> None:
         """*elsewhere* is the key this provider has from outside the file and
         its variable (``AUTOSE_API_KEY``), given by whoever knows where *key*
@@ -305,9 +311,14 @@ class ProviderKey:
         self._seen = store.resolve(self.provider)
         #: A key that did not come from the file or the provider's variable.
         self._elsewhere = elsewhere or (key if key != self._seen else "")
+        #: The key stays as given whatever the file says: it was withheld
+        #: from an address the user did not choose (GHSA-c5j5-hcg8-fwqh).
+        self._pinned = pinned
 
     def check(self) -> bool:
         """Whether the key changed since the last check; :attr:`key` is the new one."""
+        if self._pinned:
+            return False
         stamp = self._store.stamp()
         if stamp == self._stamp:
             return False

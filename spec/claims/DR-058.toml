@@ -122,3 +122,10 @@ kind = "safety"
 scope = "model"
 reason = ""
 python = ["logic.session.Session.stream", "logic.session._missing_key_warning"]
+[[claim]]
+id = "DR-058.c16"
+quote = "Now a record's address is followed with a stored key only when it is the provider's usual address: a provider that needs a key or has a stored one is held to its usual address, and one with no usual address then stays where it is, saying why."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.session._recorded_address", "logic.session.Session.return_to_recorded_model"]

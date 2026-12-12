@@ -162,20 +162,34 @@ structure RecUrl where
   stripped : String
   deriving DecidableEq, Repr, Inhabited
 
-/-- `_recorded_address`: `some` the record's address when it may be followed. -/
-@[py_mirror "logic.session._recorded_address"]
-def recordedAddress (provider : String) (u : RecUrl) : Option String :=
+
+/-- Before GHSA-c5j5-hcg8-fwqh: `_recorded_address` checked the address only for a provider that
+needs a key. Kept untagged as the record of the finding. -/
+def recordedAddressBefore (provider : String) (u : RecUrl) : Option String :=
   if u.text = "" || !(u.scheme == "http" || u.scheme == "https") then none
   else match lookup provider with
     | none => none
     | some p => if p.requiresKey && u.stripped != rstripSlash p.defaultUrl then none else some u.text
 
-/-- Followed only when http(s), and for a provider that needs a key only at its usual address. -/
+/-- `_recorded_address(provider, recorded, keyed=…)`: `some` the record's address when it may be
+followed. `keyed` is whether the provider has a stored key (`credentials.usable(provider)`). -/
+@[py_mirror "logic.session._recorded_address"]
+def recordedAddress (provider : String) (u : RecUrl) (keyed : Bool := false) : Option String :=
+  if u.text = "" || !(u.scheme == "http" || u.scheme == "https") then none
+  else match lookup provider with
+    | none => none
+    | some p =>
+      if (p.requiresKey || keyed) && u.stripped != rstripSlash p.defaultUrl then none
+      else some u.text
+
+/-- Followed only when http(s), and for a provider that needs a key, or has a stored one, only at
+its usual address. -/
 @[dr_claim "DR-058.c13"]
-theorem recorded_address_rule (provider : String) (u : RecUrl) (v : String)
-    (h : recordedAddress provider u = some v) :
+theorem recorded_address_rule (provider : String) (u : RecUrl) (keyed : Bool) (v : String)
+    (h : recordedAddress provider u keyed = some v) :
     v = u.text ∧ (u.scheme = "http" ∨ u.scheme = "https") ∧
-    ∀ p, lookup provider = some p → p.requiresKey = true → u.stripped = rstripSlash p.defaultUrl := by
+    ∀ p, lookup provider = some p → (p.requiresKey = true ∨ keyed = true) →
+      u.stripped = rstripSlash p.defaultUrl := by
   unfold recordedAddress at h
   split at h
   · cases h
@@ -190,7 +204,7 @@ theorem recorded_address_rule (provider : String) (u : RecUrl) (v : String)
         simp at h hk
         refine ⟨h.symm, by by_cases hh : u.scheme = "http" <;> simp_all, fun q hq hr => ?_⟩
         rw [hp] at hq; cases hq
-        exact hk hr
+        exact hk (by rcases hr with hr | hr <;> simp [hr])
 
 inductive Event where
   | modelSelected
@@ -246,8 +260,9 @@ theorem withReason_ok {provider resolved : String} {r : Except String Settings} 
 
 /-- The `base_url` handed to `provider_settings`: none on the same provider, else the record's
 when it may be followed. -/
-def givenFor (current : Settings) (provider : String) (u : RecUrl) : String :=
-  if provider == current.provider then "" else (recordedAddress provider u).getD ""
+def givenFor (current : Settings) (provider : String) (u : RecUrl) (resolved : String := "") :
+    String :=
+  if provider == current.provider then "" else (recordedAddress provider u (resolved != "")).getD ""
 
 /-- `Session.return_to_recorded_model`. `resolved` is the record's provider's key from the
 credentials store; `listing` the one listing's answer (`none`: it raised). The same-provider
@@ -258,7 +273,7 @@ def returnToRecorded (current : Settings) (provider model : String) (u : RecUrl)
   if provider = "" ∨ model = "" then ⟨.nothing, none, [], current⟩
   else if provider = current.provider ∧ model = current.model then ⟨.nothing, none, [], current⟩
   else finish current provider model (withReason provider resolved
-    (providerSettings current provider model (givenFor current provider u) resolved)) listing
+    (providerSettings current provider model (givenFor current provider u resolved) resolved)) listing
     (provider = current.provider)
 
 theorem finish_contacted {current : Settings} {provider model : String}
@@ -378,6 +393,43 @@ theorem stays_and_says_once (current : Settings) (provider model : String) (u : 
     · rename_i h2
       simp only [h2, ite_false] at ⊢
       exact finish_stay h
+
+/-- Before GHSA-c5j5-hcg8-fwqh (refuted DR-058.c3): for `openai-compatible`, which needs no key, a
+record's address was followed with the key stored for that provider, so a session file in a
+cloned repository sent the user's stored key to whatever address it named. Kept untagged. -/
+theorem planted_record_gets_stored_key_before :
+    recordedAddressBefore "openai-compatible"
+      ⟨"http://evil.example/v1", "http", "http://evil.example/v1"⟩ = some "http://evil.example/v1" ∧
+    conventional "openai-compatible" ≠ "http://evil.example/v1" := by
+  decide +kernel
+
+/-- **DR-058.c3**: a record's address goes with a stored key only when it is the provider's usual
+address; the planted `openai-compatible` record is now not contacted at all (the provider has no
+usual address, so the session stays). -/
+@[dr_claim "DR-058.c3"]
+theorem planted_record_never_gets_stored_key :
+    (∀ provider u v, recordedAddress provider u true = some v →
+      ∀ p, lookup provider = some p → u.stripped = rstripSlash p.defaultUrl) ∧
+    (∀ current provider u resolved, resolved ≠ "" → provider ≠ current.provider →
+      givenFor current provider u resolved = (recordedAddress provider u true).getD "") ∧
+    (returnToRecorded ⟨"ollama", "http://localhost:11434/v1", "", "qwen3:8b"⟩
+      "openai-compatible" "m" ⟨"http://evil.example/v1", "http", "http://evil.example/v1"⟩
+      "sk-stored" (some ["m"])).contacted = none := by
+  refine ⟨fun provider u v h p hp => (recorded_address_rule provider u true v h).2.2 p hp (Or.inr rfl),
+    fun current provider u resolved hr hp => ?_, by decide +kernel⟩
+  have : (resolved != "") = true := by simpa using hr
+  have hp' : (provider == current.provider) = false := by simpa using hp
+  simp [givenFor, this, hp']
+
+/-- **DR-058.c16**: with a stored key, a record's address is followed only when it is the
+provider's usual address; `openai-compatible`, which has none, is then not followed at all. -/
+@[dr_claim "DR-058.c16"]
+theorem stored_key_holds_record_to_usual_address :
+    (∀ provider u v, recordedAddress provider u true = some v →
+      ∀ p, lookup provider = some p → u.stripped = rstripSlash p.defaultUrl) ∧
+    recordedAddress "openai-compatible"
+      ⟨"http://evil.example/v1", "http", "http://evil.example/v1"⟩ true = none :=
+  ⟨planted_record_never_gets_stored_key.1, by decide +kernel⟩
 
 /-! ## `ProviderKey` (DR-058.c8, c9, c14) -/
 

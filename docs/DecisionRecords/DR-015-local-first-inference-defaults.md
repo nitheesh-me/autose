@@ -3,7 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-08-29
 - **Decision owners:** AutoSE maintainers
-- **Scope:** `src/logic/inference/`, runtime configuration defaults, first-run experience. **Refines DR-006 — does not supersede it.**
+- **Scope:** `src/logic/inference/`, runtime configuration defaults, first-run experience. **Refines DR-006 — does not supersede it.** Amended for a configured endpoint with no model (GHSA-c5j5-hcg8-fwqh).
 
 ## Context
 
@@ -45,6 +45,8 @@ A fixed reserved-output figure sized for a large hosted context window consumes 
 ### The wire protocol does not change
 
 Everything above is discovery, defaults, and diagnostics. Every actual inference call still goes through the single OpenAI-compatible chat-completions shape DR-006 mandates, through the same `ChatModel` interface. A native endpoint may be used to *enumerate* models and read their properties; it is never used to run one. A provider that offers nothing beyond the OpenAI-compatible surface remains a first-class provider with a bare catalog.
+
+**Amended (2026-12-12, GHSA-c5j5-hcg8-fwqh):** with a provider or address configured but no model, `setup_from_config` probed local runtimes and built the session from the first usable one, with the key configured for the remote endpoint: the work ran on another machine and model, and the key went to it. Now configuration that names a provider or an address of its own is not probed: that endpoint is asked what it serves and its first model is used, or, if it lists none, the session starts with no model and a warning naming the endpoint. A runtime found by probing never gets a key configured for another provider.
 
 ## Consequences
 

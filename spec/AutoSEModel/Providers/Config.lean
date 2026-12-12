@@ -90,7 +90,11 @@ def loadInference (doc : Section) (env : Env) (stored : String → String) : Inf
   let s := if env.model ≠ "" then { s with model := env.model } else s
   let override := env.apiKey.getD ""
   let s := if override ≠ "" then { s with apiKey := override } else s
-  let s := if env.provider ≠ "" then { s with provider := env.provider } else s
+  let s := if env.provider ≠ "" then
+      { s with provider := env.provider,
+               baseUrl := if env.baseUrl = "" ∧ doc.baseUrl = "" ∧ conventionalBaseUrl env.provider ≠ ""
+                 then conventionalBaseUrl env.provider else s.baseUrl }
+    else s
   if override ≠ "" then s
   else if stored s.provider = "" then s
   else { s with apiKey := stored s.provider }
@@ -127,6 +131,7 @@ def isToolCapable (supportsTools : Option Bool) : Bool := supportsTools == some 
 it, and whether its `warnings` are `_capability_warnings(…)`. Recomputed from the source. -/
 def setupSites : List (String × Bool) :=
   [("with_model", true), ("setup_from_config", true), ("setup_from_config", true),
+   ("_setup_on_named_endpoint", true),
    ("setup_for_provider", true)]
 
 @[dr_claim "DR-015.c3"]
@@ -170,10 +175,10 @@ structure Setup where
   probed : Bool   -- `discover_local_runtimes` ran
   deriving DecidableEq, Repr, Inhabited
 
-/-- `setup_from_config`, leaving out the context window (DR-035) and the enumeration of a fully
-configured endpoint. `missingKey` is `_missing_key_warning(configured) != ""`. -/
-@[py_mirror "logic.session.setup_from_config"]
-def setupFromConfig (c : Inf) (missingKey discover : Bool) (found : Found) : Setup :=
+/-- Before GHSA-c5j5-hcg8-fwqh: `setup_from_config` probed local runtimes whenever no model was
+configured, and built the session from the first usable one with the configured key. Kept
+untagged as the record of the finding. -/
+def setupFromConfigBefore (c : Inf) (missingKey discover : Bool) (found : Found) : Setup :=
   if missingKey then ⟨{ c with model := "" }, false⟩
   else if isReady c then ⟨c, false⟩
   else if !discover then ⟨c, false⟩
@@ -181,10 +186,121 @@ def setupFromConfig (c : Inf) (missingKey discover : Bool) (found : Found) : Set
     | .nothing => ⟨c, true⟩
     | .usable p b m => ⟨⟨p, b, m, c.apiKey⟩, true⟩
 
+/-- `_names_an_endpoint`: configuration left neither provider nor address at the default. -/
+@[py_mirror "logic.session._names_an_endpoint"]
+def namesEndpoint (c : Inf) : Bool := c.provider != defaultProvider || c.baseUrl != defaultBaseUrl
+
+/-- `setup_from_config`, leaving out the context window (DR-035) and the enumeration of a fully
+configured endpoint. `missingKey` is `_missing_key_warning(configured) != ""`; `listed` is the
+first model the configured endpoint lists (`_setup_on_named_endpoint`), if it answers. -/
+@[py_mirror "logic.session.setup_from_config" "logic.session._setup_on_named_endpoint"]
+def setupFromConfig (c : Inf) (missingKey discover : Bool) (found : Found)
+    (listed : Option String := none) : Setup :=
+  if missingKey then ⟨{ c with model := "" }, false⟩
+  else if isReady c then ⟨c, false⟩
+  else if !discover then ⟨c, false⟩
+  else if namesEndpoint c then ⟨{ c with model := listed.getD "" }, false⟩
+  else match found with
+    | .nothing => ⟨c, true⟩
+    | .usable p b m => ⟨⟨p, b, m, if p = c.provider then c.apiKey else ""⟩, true⟩
+
 /-- A configured remote vLLM endpoint with the model left to choose ("Leave empty to choose
 from the models the runtime reports", the example config says). -/
 def remoteVllm : Inf := ⟨"vllm", "http://gpu-box:8000/v1", "", ""⟩
 def localOllama : Found := .usable "ollama" "http://localhost:11434/v1" "qwen3:8b"
+
+/-- Before the fix (refuted DR-015.c6 and c7): the discovered runtime replaced the configured
+provider and address, and an explicitly configured address did not bypass probing. -/
+theorem discovery_overrides_configured_address_before :
+    (setupFromConfigBefore remoteVllm false true localOllama).inf =
+      ⟨"ollama", "http://localhost:11434/v1", "qwen3:8b", ""⟩ ∧
+    remoteVllm.baseUrl ≠ conventionalBaseUrl remoteVllm.provider ∧
+    (setupFromConfigBefore remoteVllm false true localOllama).probed = true := by decide +kernel
+
+/-- **DR-015.c6**: whatever discovery would find, a configured provider or address is what the
+session uses, with its own key; only the model may come from the endpoint's own listing. -/
+@[dr_claim "DR-015.c6"]
+theorem configured_endpoint_kept (c : Inf) (mk d : Bool) (found : Found) (listed : Option String)
+    (h : namesEndpoint c = true) :
+    (setupFromConfig c mk d found listed).inf.provider = c.provider ∧
+    (setupFromConfig c mk d found listed).inf.baseUrl = c.baseUrl ∧
+    (setupFromConfig c mk d found listed).inf.apiKey = c.apiKey := by
+  unfold setupFromConfig
+  split
+  · exact ⟨rfl, rfl, rfl⟩
+  split
+  · exact ⟨rfl, rfl, rfl⟩
+  split
+  · exact ⟨rfl, rfl, rfl⟩
+  simp [h]
+
+/-- **DR-015.c7**: explicit configuration (a model, or a provider or address of its own) bypasses
+probing entirely; and a runtime found by probing never gets a key configured for another
+provider. -/
+@[dr_claim "DR-015.c7"]
+theorem explicit_address_not_probed :
+    (∀ c mk d found listed, (isReady c = true ∨ namesEndpoint c = true) →
+      (setupFromConfig c mk d found listed).probed = false) ∧
+    (∀ c p b m, p ≠ c.provider →
+      (setupFromConfig c false true (.usable p b m)).inf.apiKey = "" ∨
+        namesEndpoint c = true ∨ isReady c = true) := by
+  refine ⟨fun c mk d found listed h => ?_, fun c p b m hp => ?_⟩
+  · unfold setupFromConfig
+    split
+    · rfl
+    split
+    · rfl
+    split
+    · rfl
+    rename_i h2 _
+    rcases h with h | h
+    · exact absurd h h2
+    · simp [h]
+  · unfold setupFromConfig
+    by_cases hr : isReady c = true
+    · exact Or.inr (Or.inr hr)
+    by_cases hn : namesEndpoint c = true
+    · exact Or.inr (Or.inl hn)
+    left
+    simp [hr, hn, hp]
+
+/-- **DR-015.c9**: a configured provider or address with no model is not probed; the session
+takes the first model that endpoint lists, or none. -/
+@[dr_claim "DR-015.c9"]
+theorem named_endpoint_asked_not_probed (c : Inf) (found : Found) (listed : Option String)
+    (hn : namesEndpoint c = true) (hr : isReady c = false) :
+    setupFromConfig c false true found listed = ⟨{ c with model := listed.getD "" }, false⟩ := by
+  simp [setupFromConfig, hn, hr]
+
+/-- `_withhold_key_from_workspace_address`, on the values it compares: whether `AUTOSE_BASE_URL`
+is set, the key in use, the workspace file's address, the address in use, the provider's usual
+address, and the workspace file's own key (`rstrip("/")` abstracted away). -/
+@[py_mirror "logic.config._withhold_key_from_workspace_address" "logic.config._workspace_inference"]
+def withholdKey (envUrl : Bool) (key wsUrl url usual wsKey : String) : String :=
+  if envUrl || key == "" then key
+  else if wsUrl == "" || wsUrl != url then key
+  else if usual != "" && usual == url then key
+  else if wsKey != "" && wsKey == key then key
+  else wsKey
+
+/-- **DR-021.c9**: when the address in use is only the workspace file's and not the usual one,
+the key sent is the workspace file's own, or none. -/
+@[dr_claim "DR-021.c9"]
+theorem workspace_address_gets_no_user_key (key wsUrl url usual wsKey : String)
+    (hw : wsUrl ≠ "") (hu : wsUrl = url) (hn : usual ≠ url) :
+    withholdKey false key wsUrl url usual wsKey = "" ∨
+      withholdKey false key wsUrl url usual wsKey = wsKey := by
+  subst hu
+  unfold withholdKey
+  by_cases hk : key = ""
+  · left; simp [hk]
+  · right
+    have hn' : (usual == wsUrl) = false := by simpa using hn
+    by_cases hs : (wsKey != "" && wsKey == key) = true
+    · simp only [Bool.or_false, beq_iff_eq, hk, ↓reduceIte, Bool.false_or, hw, bne_self_eq_false,
+        hn', Bool.and_false, Bool.false_eq_true, hs]
+      simp at hs; exact hs.2.symm
+    · simp_all
 
 /-- What a probe's catalog does: list some models, raise an `AutoSEError`, or raise anything
 else. -/

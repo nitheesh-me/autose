@@ -138,3 +138,19 @@ kind = "safety"
 scope = "model"
 reason = ""
 python = ["logic.user_config.save_default_inference", "logic.user_config.user_config_file"]
+
+[[claim]]
+id = "DR-036.c18"
+quote = "Now `AUTOSE_PROVIDER` naming a provider, with no address from the file or `AUTOSE_BASE_URL`, gets that provider's conventional address too."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.config._apply_environment", "logic.config.load_config"]
+
+[[claim]]
+id = "DR-036.c19"
+quote = "An address a workspace file chose is decided by the address, not by whether a key was there at start-up, and gets only that file's own key, or none, from every path that attaches one: the provider list's probe, a switch of provider or model, the connect form, the default's key, and a key saved or changed later."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.connections.allowed_key", "logic.connections.provider_settings", "logic.connections._connection", "logic.session.Session.use_provider", "gui.bridge.SessionBridge._adopt_key", "gui.bridge.SessionBridge.providers", "gui.bridge.SessionBridge.set_default", "gui.bridge.SessionBridge.connect"]

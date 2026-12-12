@@ -361,10 +361,10 @@ def _url_parts(text):
 
 @mirrors("logic.session._recorded_address")
 @PSETTINGS
-@given(provider=st.sampled_from([*PROVIDER_NAMES, "nope"]), url=RECORD_URLS)
-def test_providers_recorded_address(model, provider, url):
-    assert model("providers_recorded_address", provider=provider,
-                 **_url_parts(url)) == _recorded_address(provider, url)
+@given(provider=st.sampled_from([*PROVIDER_NAMES, "nope"]), url=RECORD_URLS, keyed=st.booleans())
+def test_providers_recorded_address(model, provider, url, keyed):
+    assert model("providers_recorded_address", provider=provider, keyed=keyed,
+                 **_url_parts(url)) == _recorded_address(provider, url, keyed=keyed)
 
 
 @mirrors("logic.session.Session.return_to_recorded_model")
@@ -611,7 +611,8 @@ def _fake_bridge(tmp_path, monkeypatch, request):
     fake = types.SimpleNamespace(
         _credentials=store, _lock=threading.RLock(),
         _config=types.SimpleNamespace(inference=InferenceSettings(),
-                                      with_inference=lambda i: fake._config),
+                                      with_inference=lambda i: fake._config,
+                                      keyless_addresses=lambda: {}),
         _open={"x": 1}, _setup=None)
     for name in ("_adopt_key", "_pick_up_keys", "_retry_if_idle", "_broadcast_state"):
         setattr(fake, name, lambda *a, **k: None)
@@ -1108,7 +1109,9 @@ def test_providers_load_inference(model, doc, env, stored):
         with mock.patch.object(config_module, "CredentialStore", _Store):
             document = {"inference": {k: v for k, v in doc.items() if v}}
             got = config_module._with_stored_key(
-                config_module._apply_environment(_from_document(document, source=None))).inference
+                config_module._apply_environment(
+                    _from_document(document, source=None), file_base_url=doc["base_url"]
+                )).inference
     lean = model("providers_load_inference", doc=doc, env=env, stored=[list(p) for p in stored.items()])
     assert lean == {"provider": got.provider, "base_url": got.base_url, "model": got.model,
                     "api_key": got.api_key}
@@ -1166,13 +1169,23 @@ INF = st.fixed_dictionaries({
 
 
 @mirrors("logic.session.setup_from_config")
+@mirrors("logic.session._names_an_endpoint")
+@mirrors("logic.session._setup_on_named_endpoint")
 @PSETTINGS
 @given(configured=INF, discover=st.booleans(),
        found=st.one_of(st.none(), st.fixed_dictionaries({
-           "provider": st.just("ollama"), "base_url": st.just("http://localhost:11434/v1"),
-           "model": st.sampled_from(["qwen3:8b", "llama3"])})))
-def test_providers_setup(model, configured, discover, found):
+           "provider": st.sampled_from(["ollama", "lm-studio"]),
+           "base_url": st.just("http://localhost:11434/v1"),
+           "model": st.sampled_from(["qwen3:8b", "llama3"])})),
+       listed=st.sampled_from([None, "big"]))
+def test_providers_setup(model, configured, discover, found, listed):
     probed: list[int] = []
+
+    def fake_enumerate(settings):
+        if listed is None:
+            return None
+        return DetectedRuntime(provider=settings.provider, base_url=settings.base_url,
+                               reachable=True, models=(ModelInfo(name=listed),))
 
     def fake_discover(**_):
         probed.append(1)
@@ -1183,12 +1196,12 @@ def test_providers_setup(model, configured, discover, found):
 
     settings_ = InferenceSettings(**configured)
     with mock.patch.object(session_module, "discover_local_runtimes", fake_discover), \
-            mock.patch.object(session_module, "_enumerate", lambda s: None):
+            mock.patch.object(session_module, "_enumerate", fake_enumerate):
         setup = session_module.setup_from_config(
             config_module.AutoSEConfig(inference=settings_), discover=discover)
     missing = _missing_key_warning(settings_) != ""  # DR-036's mirror decides this input
     lean = model("providers_setup", configured=configured, missing_key=missing,
-                 discover=discover, found=found)
+                 discover=discover, found=found, listed=listed)
     got = setup.inference
     assert lean == {"inference": {"provider": got.provider, "base_url": got.base_url,
                                   "model": got.model, "api_key": got.api_key},
