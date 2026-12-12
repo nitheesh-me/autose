@@ -163,7 +163,7 @@ def test_require_same_ids(model, expected, actual):
         assert set(lean["added"]) == set(actual) - set(expected)
 
 
-_TEXT = st.text(alphabet="ab \t\n\r\x0b\x0c", max_size=6)
+_TEXT = st.text(alphabet="ab \t\n\r\x0b\x0c\x1c\x1d\x1e\x1f", max_size=6)
 
 
 @mirrors("logic.requirements.keep_planned_text")

@@ -443,10 +443,12 @@ theorem malformed_r2_surfaces_as_dropped :
 
 /-! ## A later stage keeps the plan's requirement text (#6) -/
 
-/-- ASCII whitespace, as `str.split()` reads it. (`str.split()` also splits on non-ASCII
-separators such as U+00A0; the model leaves them out.) -/
+/-- The ASCII characters `str.split()` splits on: the six whitespace characters and the four
+separators `\x1c`–`\x1f`. (`str.split()` also splits on non-ASCII separators such as U+00A0;
+the model leaves them out.) -/
 def isSpace (c : Char) : Bool :=
-  c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == '\x0b' || c == '\x0c'
+  c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == '\x0b' || c == '\x0c' ||
+  c == '\x1c' || c == '\x1d' || c == '\x1e' || c == '\x1f'
 
 def wordsAux : Str → Str → List Str
   | [], cur => if cur.isEmpty then [] else [cur.reverse]
