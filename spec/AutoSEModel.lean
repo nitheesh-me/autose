@@ -148,6 +148,8 @@ import AutoSEModel.DR.DR082
 import AutoSEModel.DR.DR083
 import AutoSEModel.DR.DR084
 import AutoSEModel.DR.DR086
+import AutoSEModel.DR.DR045
+import AutoSEModel.DR.DR039
 import AutoSEModel.Pipeline.SparkGate
 import AutoSEModel.Pipeline.Messages
 import AutoSEModel.Pipeline.MessagesJson

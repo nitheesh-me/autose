@@ -88,11 +88,12 @@
     "functions_mirrored": 298,
     "mirrors_diff_tested": 407,
     "mirrors_total": 607,
-    "lean_theorems": 730,
+    "lean_theorems": 732,
     "sorry_free": true,
     "headlines": {
-      "missing": 11,
-      "proved": 68
+      "missing": 9,
+      "proved": 68,
+      "proved except some rules": 2
     }
   },
   "headlines": {
@@ -245,8 +246,8 @@
       "status": "proved"
     },
     "DR-039": {
-      "decl": "",
-      "status": "missing"
+      "decl": "AutoSE.DR.DR_039.holds_except",
+      "status": "proved except some rules"
     },
     "DR-040": {
       "decl": "AutoSE.DR.DR_040.holds",
@@ -269,8 +270,8 @@
       "status": "proved"
     },
     "DR-045": {
-      "decl": "",
-      "status": "missing"
+      "decl": "AutoSE.DR.DR_045.holds_except",
+      "status": "proved except some rules"
     },
     "DR-047": {
       "decl": "AutoSE.DR.DR_047.holds",
