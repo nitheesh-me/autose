@@ -24,6 +24,21 @@ RULE = Allowance("run_command", "python x.py")
 
 
 @pytest.fixture
+def no_sandbox():
+    """These git cases put the repository at the home directory and the workspace inside it.
+    In the sandbox (DR-086) the home directory is an empty stand-in, so git there sees no
+    repository at all; the settings-folder filtering is what is tested here, so it runs
+    without the sandbox, as it does where none is available."""
+    from logic.common import sandbox
+    from logic.common.sandbox import SandboxSettings
+
+    saved = sandbox.current_settings()
+    sandbox.configure(SandboxSettings(mode="off"))
+    yield
+    sandbox.configure(saved)
+
+
+@pytest.fixture
 def home(tmp_path, monkeypatch):
     home = tmp_path / "home"
     home.mkdir()
@@ -187,6 +202,7 @@ def test_search_does_not_resolve_every_file(home, monkeypatch):
     """Review round 2's speed fix, checked on every Python: plain files are not
     resolved one by one (only links are), so a search stays as fast as before."""
     import pathlib
+    import traceback
 
     for n in range(60):
         (home / f"f{n}.txt").write_text("needle\n", encoding="utf-8")
@@ -194,7 +210,10 @@ def test_search_does_not_resolve_every_file(home, monkeypatch):
     real = pathlib.Path.resolve
 
     def counting(self, *args, **kwargs):
-        calls.append(self)
+        # `read_inside` (GHSA-3pfj-322f-pvrm) resolves the file it opens, by design; what
+        # is counted here is the settings-folder check.
+        if not any(frame.name == "read_inside" for frame in traceback.extract_stack()):
+            calls.append(self)
         return real(self, *args, **kwargs)
 
     monkeypatch.setattr(pathlib.Path, "resolve", counting)
@@ -238,7 +257,9 @@ def test_git_diff_never_shows_the_settings_folder(home, path):
 
 
 @pytest.mark.parametrize("path", ["", ":(top)", ":(top).config/autose/allowances.json"])
-def test_git_diff_in_a_workspace_below_the_repository_never_shows_the_settings_folder(home, path):
+def test_git_diff_in_a_workspace_below_the_repository_never_shows_the_settings_folder(
+    home, path, no_sandbox
+):
     """Review round 4: with the repository at the home directory and the
     workspace a folder inside it, a diff with no path covered the whole
     repository, and `:(top)` magic reached past the workspace."""
@@ -266,7 +287,7 @@ def test_git_diff_in_a_workspace_below_the_repository_never_shows_the_settings_f
 
 @pytest.mark.parametrize("folder", [".config/autose", "конфиг/autose"])
 @pytest.mark.parametrize("colour", [False, True])
-def test_git_diff_filters_by_the_files_it_covers(home, monkeypatch, folder, colour):
+def test_git_diff_filters_by_the_files_it_covers(home, monkeypatch, folder, colour, no_sandbox):
     """Review round 5: git quotes non-ASCII paths in diff headers, so a header
     check missed a settings folder under `конфиг`; with colour on, no line
     began `diff --git` and every file was cut. The files are now listed raw
