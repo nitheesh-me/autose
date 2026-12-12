@@ -9,7 +9,7 @@ quote = 'will define an ordered list of complexity tiers (e.g. `spark`, `craft`,
 kind = "architecture"
 scope = "model"
 reason = ""
-python = ["logic.tiers.TierSpec", "logic.tiers.TierSpec.rank", "logic.tiers.normalise_tier"]
+python = ["logic.tiers.TierSpec", "logic.tiers.TierSpec.rank", "logic.tiers.normalise_tier", "logic.tuning.Tuning.from_mapping", "logic.tuning.Tuning.bounds", "logic.workflows.staged._bounds_from_tuning"]
 
 [[claim]]
 id = "DR-003.c2"

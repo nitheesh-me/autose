@@ -298,5 +298,6 @@ def test_a_well_typed_tuning_value_is_kept(section, key, value, expected):
     from logic.tuning import Tuning
 
     tuning = Tuning.from_mapping({section: {key: value}})
-    got = getattr(getattr(tuning, section), key)
+    group = tuning.bounds(section) if section in tuning.tiers else getattr(tuning, section)
+    got = getattr(group, key)
     assert got == expected and type(got) is type(expected)
