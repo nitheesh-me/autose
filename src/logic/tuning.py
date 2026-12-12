@@ -212,7 +212,8 @@ class Tuning:
             raise ValueError(
                 f"unknown tier(s) in Tuning.tiers: {', '.join(sorted(unknown))}"
             )
-        # A plain dict, so `Tuning` still copies, pickles and `asdict`s.
+        # A plain dict, so `Tuning` still copies, pickles and `asdict`s. The
+        # dataclass being frozen does not freeze it: treat it as read-only.
         object.__setattr__(
             self,
             "tiers",

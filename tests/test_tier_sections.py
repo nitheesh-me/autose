@@ -21,7 +21,7 @@ from logic.common.events import RecordingEventSink
 from logic.common.workspace import Workspace
 from logic.errors import ConfigurationError
 from logic.limits import count_limit
-from logic.tiers import TIERS
+from logic.tiers import TIER_SPECS, TIERS
 from logic.tuning import TierBounds, Tuning, _merged
 from logic.workflows import WorkflowRequest
 from logic.workflows.spark import SparkWorkflow
@@ -183,29 +183,37 @@ def test_tuning_still_copies_pickles_and_converts():
 
 
 def test_the_classifier_and_spark_prompts_are_the_same_as_before(tmp_path):
-    """The guidance lines and spark's prompt and refusal now take the names from `tiers.py`."""
-    from logic.classifier import _SYSTEM_PROMPT
-    from logic.workflows.spark import MORE_THAN_ONE_FILE, SparkAgent
+    """The classifier's prompt, spark's prompt and spark's one-file refusal render exactly as
+    the templates on `verified-se` before #35 did; only the tier names now come from
+    `tiers.py`."""
+    from logic.common.tool import NothingStarted
+    from logic.workflows.spark import MORE_THAN_ONE_FILE, OneFileEdits, SparkAgent
 
-    classifier = TaskClassifier(ScriptedChatModel([]))
-    prompt = classifier._system_prompt()
-    assert "{guidance}" in _SYSTEM_PROMPT
-    assert OLD_GUIDANCE in prompt
-    assert MORE_THAN_ONE_FILE == "this needs more than one file; switch to craft"
+    tiers = "\n".join(f"- {name}: {spec.classifier_hint}" for name, spec in TIER_SPECS.items())
+    assert TaskClassifier(ScriptedChatModel([]))._system_prompt() == OLD_CLASSIFIER_SYSTEM.format(
+        tiers=tiers)
+
     ws = Workspace.at(tmp_path)
     agent = SparkAgent(model=ScriptedChatModel([]), tools={}, workspace=ws,
                        events=RecordingEventSink(),
                        approval_gate=RecordingApprovalGate(default=True))
-    spark_prompt = agent.system_prompt()
-    assert spark_prompt.startswith("You are AutoSE running in `spark` mode: the fast")
-    assert "Say plainly that it needs the `craft` tier and why" in spark_prompt
+    assert agent.system_prompt() == OLD_SPARK_SYSTEM.format(workspace=ws.root)
+
+    assert MORE_THAN_ONE_FILE == "this needs more than one file; switch to craft"
+    (tmp_path / "a.py").write_text("x = 1\n")
+    capped = OneFileEdits(lambda *a, **k: "ok")
+    capped.changed.append("a.py")
+    refusal = capped.precheck("b.py", workspace=ws)
+    assert isinstance(refusal, NothingStarted)
+    assert str(refusal) == (
+        "Error: this needs more than one file; switch to craft. This spark turn has already "
+        "changed a.py, and a spark turn changes one file. Say in your answer that the request "
+        "needs the craft tier, and stop."
+    )
 
 
-#: The classifier's guidance lines before #35.
-OLD_GUIDANCE = """\
-- "How does X work?", "what does this file do?", "fix this typo" -> spark.
-- "Add feature X", "fix this bug", "write tests for Y" -> craft.
-- "Restructure X", "design Y", "change how the system does Z", anything
-  spanning many files or requiring you to make significant design decisions
-  yourself -> forge.
-"""
+#: `classifier._SYSTEM_PROMPT` before #35, verbatim.
+OLD_CLASSIFIER_SYSTEM = 'You classify a software engineering request by how much work it needs.\n\nAnswer with JSON and nothing else: {{"tier": "<name>"}}\n\nTiers, from least to most effort:\n{tiers}\n\nGuidance:\n- Judge the work the request implies, not how politely or briefly it is worded.\n- "How does X work?", "what does this file do?", "fix this typo" -> spark.\n- "Add feature X", "fix this bug", "write tests for Y" -> craft.\n- "Restructure X", "design Y", "change how the system does Z", anything\n  spanning many files or requiring you to make significant design decisions\n  yourself -> forge.\n- A short follow-up inside an ongoing task ("yes, do that", "use the other\n  approach") is part of that task. Judge it by the work it continues.\n\nAnswer with the JSON object only.\n'
+
+#: `workflows.spark._SYSTEM_PROMPT` before #35, verbatim.
+OLD_SPARK_SYSTEM = 'You are AutoSE running in `spark` mode: the fast, lightweight tier.\n\nYou are working inside this workspace:\n  {workspace}\n\nUse it for the smallest kind of request — answering a question about the code,\nor making one small, self-contained change (a single line, one value or config\nsetting, a comment).\n\nHow to work:\n- Look before you answer. Use `search_files` and `find_files` to locate things,\n  and `read_file` to read them. Never describe code you have not read.\n- Prefer the file and git tools over `run_command`. Running a command\n  interrupts the user for approval, so reserve it for what nothing else can\n  tell you — a test run, an installed version. Repository state has its own\n  tools: `git_status`, `git_diff`, `git_log`.\n- If you change something, use `edit_file` with the exact text as it appears on\n  disk right now. Make the change in one call.\n- Answer in plain prose. Be specific and brief: name files as `path:line` so\n  they can be opened directly. Do not pad the answer with a summary of what you\n  are about to say, or a restatement of the question.\n- If you do not know, say so and say what you would need to find out.\n\nIf the request turns out to need real planning — several files, a new module,\na design decision, anything you cannot finish in one pass — do not attempt it.\nSay plainly that it needs the `craft` tier and why, in one or two\nsentences, and stop.\n'
