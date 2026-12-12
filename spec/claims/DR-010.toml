@@ -18,3 +18,27 @@ kind = "bound"
 scope = "model"
 reason = ""
 python = ["logic.common.context.reserved_output_for", "logic.common.context.ContextBudget.max_output_tokens", "logic.common.context.ContextBudget._message_budget"]
+
+[[claim]]
+id = "DR-010.c3"
+quote = "Rejected. This is the status quo problem being fixed — it treats an approximate count as exact and increases the chance of overflow exactly when a request is already near the limit."
+kind = "bound"
+scope = "model"
+reason = ""
+python = ["logic.common.context.DEFAULT_SAFETY_FACTOR", "logic.common.context.ContextBudget.__init__"]
+
+[[claim]]
+id = "DR-010.c4"
+quote = "Exact provider-specific tokenizers are explicitly deferred rather than adopted immediately"
+kind = "architecture"
+scope = "out-of-scope"
+reason = "A decision to defer a dependency until a need justifies it, revisited by people; the code it leaves is the margin-adjusted estimate of DR-010.c1."
+python = []
+
+[[claim]]
+id = "DR-010.c5"
+quote = "A calibrated margin is inherently a heuristic; it trades away some usable input budget for headroom against estimate error."
+kind = "bound"
+scope = "out-of-scope"
+reason = "A trade-off accepted, not a rule; the margin it describes is DR-010.c1's."
+python = []

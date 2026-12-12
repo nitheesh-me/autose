@@ -1,10 +1,10 @@
 {
   "summary": {
-    "claims": 771,
-    "in_scope": 652,
+    "claims": 774,
+    "in_scope": 653,
     "by_status": {
-      "out-of-scope": 119,
-      "proved": 646,
+      "out-of-scope": 121,
+      "proved": 647,
       "refuted": 2,
       "unmodelled": 4
     },
@@ -86,13 +86,13 @@
     ],
     "functions_in_modelled_modules": 711,
     "functions_mirrored": 291,
-    "mirrors_diff_tested": 390,
-    "mirrors_total": 593,
-    "lean_theorems": 646,
+    "mirrors_diff_tested": 391,
+    "mirrors_total": 594,
+    "lean_theorems": 648,
     "sorry_free": true,
     "headlines": {
-      "missing": 77,
-      "proved": 2
+      "missing": 76,
+      "proved": 3
     }
   },
   "headlines": {
@@ -137,8 +137,8 @@
       "status": "missing"
     },
     "DR-010": {
-      "decl": "",
-      "status": "missing"
+      "decl": "AutoSE.DR.DR_010.holds",
+      "status": "proved"
     },
     "DR-011": {
       "decl": "",
@@ -449,7 +449,8 @@
       "proved": 9
     },
     "DR-010": {
-      "proved": 2
+      "proved": 3,
+      "out-of-scope": 2
     },
     "DR-011": {
       "proved": 5,
@@ -1863,6 +1864,44 @@
       ],
       "refuted_by": [],
       "reason": ""
+    },
+    {
+      "id": "DR-010.c3",
+      "dr": "DR-010",
+      "kind": "bound",
+      "status": "proved",
+      "quote": "Rejected. This is the status quo problem being fixed — it treats an approximate count as exact and increases the chance of overflow exactly when a request is already near the limit.",
+      "python": [
+        "logic.common.context.DEFAULT_SAFETY_FACTOR",
+        "logic.common.context.ContextBudget.__init__"
+      ],
+      "proved_by": [
+        "AutoSE.DR.DR_010.no_raw_estimate_claim"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-010.c4",
+      "dr": "DR-010",
+      "kind": "architecture",
+      "status": "out-of-scope",
+      "quote": "Exact provider-specific tokenizers are explicitly deferred rather than adopted immediately",
+      "python": [],
+      "proved_by": [],
+      "refuted_by": [],
+      "reason": "A decision to defer a dependency until a need justifies it, revisited by people; the code it leaves is the margin-adjusted estimate of DR-010.c1."
+    },
+    {
+      "id": "DR-010.c5",
+      "dr": "DR-010",
+      "kind": "bound",
+      "status": "out-of-scope",
+      "quote": "A calibrated margin is inherently a heuristic; it trades away some usable input budget for headroom against estimate error.",
+      "python": [],
+      "proved_by": [],
+      "refuted_by": [],
+      "reason": "A trade-off accepted, not a rule; the margin it describes is DR-010.c1's."
     },
     {
       "id": "DR-011.c1",
@@ -17459,6 +17498,13 @@
       "python": "logic.common.context.ContextBudget._message_budget",
       "lean": [
         "AutoSE.Context.Budget.messageBudget"
+      ],
+      "status": "mirrored+diff-tested"
+    },
+    {
+      "python": "logic.common.context.DEFAULT_SAFETY_FACTOR",
+      "lean": [
+        "AutoSE.DR.DR_010.defaultSafety"
       ],
       "status": "mirrored+diff-tested"
     },
