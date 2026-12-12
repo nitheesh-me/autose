@@ -606,6 +606,7 @@ class Site:
     <label>Start from <input id="g-focus" list="g-names" placeholder="DR-024, a claim, a function…" autocomplete="off"></label>
     <datalist id="g-names"></datalist>
     <label>Steps <select id="g-depth"><option>1</option><option selected>2</option><option>3</option></select></label>
+    <label>Layout <select id="g-layout"><option value="lanes" selected>Lanes</option><option value="web">Web</option></select></label>
     <button type="submit">Show</button>
     <button type="button" id="g-all-drs">Issues and PRs</button>
     <fieldset class="types"><legend class="lbl">Show</legend>{boxes}</fieldset>

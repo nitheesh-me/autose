@@ -316,7 +316,8 @@ fieldset.types legend { float: left; margin-right: 8px; }
 .t-dr { --c: var(--pen); } .t-claim { --c: var(--go); } .t-theorem { --c: var(--go-text); } .t-function { --c: var(--text); }
 .t-mirror { --c: var(--pen-deep); } .t-test { --c: var(--tok-call); } .t-issue { --c: var(--red); } .t-pr { --c: var(--tok-number); }
 .graph-wrap { display: grid; grid-template-columns: minmax(0, 1fr) 320px; min-height: 620px; padding: 0; overflow: hidden; }
-#cy { min-height: 620px; background: var(--sheet); }
+#cy { min-height: 720px; height: 76vh; background: var(--sheet) linear-gradient(90deg, transparent 0 calc(100% - 1px), var(--grid) 0) 0 0 / 40px 40px; }
+.g-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 0.85rem; color: var(--text-2); margin: 6px 0 0; }
 #g-side { border-left: 1px solid var(--edge); padding: 12px 14px; overflow: auto; max-height: 720px; background: var(--sheet); }
 #g-side h3 { margin: 0.2em 0 0.4em; overflow-wrap: anywhere; }
 #g-side ul { list-style: none; padding: 0; margin: 4px 0 10px; }

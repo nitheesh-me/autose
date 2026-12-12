@@ -41,9 +41,13 @@
       text2 = css("--text-2"), sheet = css("--sheet"), pencil = css("--pencil"), call = css("--tok-call"),
       num = css("--tok-number");
     return [
-      { selector: "node", style: { "label": "data(label)", "font-family": "IBM Plex Mono, monospace", "font-size": 10, "min-zoomed-font-size": 5,
-        "color": text, "text-valign": "bottom", "text-margin-y": 3, "width": 16, "height": 16,
-        "background-color": pen, "border-width": 1.5, "border-color": sheet, "text-wrap": "ellipsis", "text-max-width": 120 } },
+      { selector: "node", style: { "label": "data(label)", "font-family": "IBM Plex Mono, monospace", "font-size": 12, "min-zoomed-font-size": 7,
+        "color": text, "text-valign": "bottom", "text-margin-y": 4, "width": "data(size)", "height": "data(size)",
+        "background-color": pen, "border-width": 1.5, "border-color": sheet, "text-wrap": "ellipsis", "text-max-width": 150 } },
+      { selector: "node.lane", style: { "text-valign": "center", "text-halign": "right", "text-margin-x": 7, "text-margin-y": 0, "text-max-width": 190, "font-size": 15 } },
+      { selector: "node.head", style: { "shape": "round-rectangle", "width": 210, "height": 34, "background-color": css("--pen-soft"),
+        "border-color": css("--frame"), "border-width": 1, "label": "data(label)", "text-valign": "center", "text-halign": "center",
+        "text-margin-x": 0, "text-max-width": 260, "text-wrap": "none", "font-family": "Atkinson, system-ui, sans-serif", "font-size": 17, "min-zoomed-font-size": 0, "font-weight": "bold", "color": deep, "events": "no" } },
       { selector: "node[type='dr']", style: { "shape": "round-rectangle", "width": 34, "height": 20, "background-color": pen,
         "label": "data(label)", "font-size": 10, "font-weight": "bold" } },
       { selector: "node[type='claim']", style: { "shape": "ellipse", "background-color": go } },
@@ -60,13 +64,16 @@
       { selector: "node[type='pr']", style: { "shape": "vee", "background-color": num, "width": 16, "height": 16 } },
       { selector: "node.focus", style: { "border-color": red, "border-width": 3, "width": 26, "height": 26, "font-size": 11, "font-weight": "bold" } },
       { selector: "node:selected", style: { "border-color": pen, "border-width": 3 } },
-      { selector: "edge", style: { "width": 1, "line-color": pencil, "curve-style": "bezier", "target-arrow-shape": "triangle",
-        "target-arrow-color": pencil, "arrow-scale": 0.6, "opacity": 0.85 } },
+      { selector: "edge", style: { "width": 1.2, "line-color": pencil, "curve-style": "bezier", "target-arrow-shape": "triangle",
+        "target-arrow-color": pencil, "arrow-scale": 0.7, "opacity": 0.8 } },
+      { selector: "edge.lane", style: { "curve-style": "unbundled-bezier", "control-point-distances": 0, "control-point-weights": 0.5,
+        "target-arrow-shape": "none" } },
       { selector: "edge[type='refutes']", style: { "line-color": red, "target-arrow-color": red } },
       { selector: "edge[type='mirrored by']", style: { "line-style": "dashed", "line-color": deep, "target-arrow-color": deep } },
       { selector: "edge[type='checks']", style: { "line-color": call, "target-arrow-color": call } },
       { selector: "edge[type='fixes'], edge[type='about']", style: { "line-color": num, "target-arrow-color": num, "line-style": "dotted" } },
-      { selector: ".faded", style: { "opacity": 0.15 } },
+      { selector: ".faded", style: { "opacity": 0.12 } },
+      { selector: "node.hl", style: { "border-color": pen, "border-width": 3, "font-weight": "bold" } },
       { selector: "node", style: { "text-outline-color": sheet, "text-outline-width": 2 } },
       { selector: "edge.hl", style: { "width": 2.5, "opacity": 1 } }
     ];
@@ -103,6 +110,92 @@
     return { dist: dist, truncated: truncated };
   }
 
+
+  /* Lanes: one column per kind, in the order a claim travels from its DR to the code and its
+   * tests; issues and PRs last. Within a column, nodes are ordered by the mean position of their
+   * neighbours in the columns already placed (two sweeps, left to right then back), which keeps
+   * most links short and uncrossed. */
+  var ORDER = ["dr", "claim", "theorem", "mirror", "function", "test", "issue", "pr"];
+  var LANE_TITLE = { dr: "Decision Records", claim: "Claims", theorem: "Lean theorems", mirror: "Lean mirrors",
+    "function": "Python functions", test: "Differential tests", issue: "Issues", pr: "Pull requests" };
+  function layoutMode() { var el = document.getElementById("g-layout"); return el ? el.value : "lanes"; }
+  function sizeByDegree() {
+    cy.nodes().forEach(function (n) {
+      var d = n.degree(false);
+      var base = n.data("type") === "dr" ? 22 : 12;
+      n.data("size", Math.min(base + Math.sqrt(d) * 3.2, 40));
+    });
+  }
+  function lanes() {
+    var cols = {};
+    cy.nodes().forEach(function (n) {
+      var t = n.data("type"); var c = t === "pr" ? "issue" : t;   // issues and PRs share the last lane
+      (cols[c] = cols[c] || []).push(n);
+    });
+    var used = ORDER.filter(function (t) { return cols[t] && cols[t].length; });
+    var GAP_X = 260, GAP_Y = 34, pos = {};
+    used.forEach(function (t, i) { cols[t].sort(function (a, b) { return a.data("label") < b.data("label") ? -1 : 1; });
+      cols[t].forEach(function (n, j) { pos[n.id()] = { x: i * GAP_X, y: j * GAP_Y }; }); });
+    function sweep(seq) {
+      seq.forEach(function (t, i) {
+        if (i === 0) return;
+        var prev = {}; seq.slice(0, i).forEach(function (p) { cols[p].forEach(function (n) { prev[n.id()] = true; }); });
+        cols[t].forEach(function (n) {
+          var ys = n.neighborhood("node").filter(function (m) { return prev[m.id()]; }).map(function (m) { return pos[m.id()].y; });
+          n.scratch("_bc", ys.length ? ys.reduce(function (a, b) { return a + b; }, 0) / ys.length : pos[n.id()].y);
+        });
+        cols[t].sort(function (a, b) { return a.scratch("_bc") - b.scratch("_bc"); });
+        cols[t].forEach(function (n, j) { pos[n.id()].y = j * GAP_Y; });
+      });
+    }
+    sweep(used); sweep(used.slice().reverse()); sweep(used);
+    // centre each column on the tallest one
+    var tall = Math.max.apply(null, used.map(function (t) { return cols[t].length; })) * GAP_Y;
+    used.forEach(function (t) { var off = (tall - cols[t].length * GAP_Y) / 2;
+      cols[t].forEach(function (n) { pos[n.id()].y += off; }); });
+    cy.nodes().addClass("lane"); cy.edges().addClass("lane");
+    // column headings
+    used.forEach(function (t, i) {
+      cy.add({ group: "nodes", data: { id: "head:" + t, label: LANE_TITLE[t] + " · " + cols[t].length, type: "head", size: 1 },
+        classes: "head", position: { x: i * GAP_X + 60, y: -50 }, locked: true, selectable: false, grabbable: false });
+    });
+    cy.layout({ name: "preset", positions: function (n) { return pos[n.id()] || n.position(); }, fit: true, padding: 40, animate: false }).run();
+    // Keep labels readable: never zoom out past the point where rows are about 20 px apart.
+    // A tall column then scrolls (drag or wheel) instead of shrinking to dots.
+    var floor = 0.62;
+    if (cy.zoom() < floor) {
+      cy.zoom(floor);
+      var bb = cy.elements().boundingBox();
+      var focusNode = cy.$(".focus");
+      var fy = focusNode.length ? focusNode.position("y") : bb.y1;
+      cy.pan({ x: 40 - bb.x1 * floor, y: cy.height() / 2 - fy * floor });
+    }
+    pinHeads();
+  }
+  // The lane headings ride along the top of the view, so a tall column never hides them.
+  function pinHeads() {
+    var heads = cy.nodes(".head");
+    if (!heads.length) return;
+    var top = (-cy.pan().y + 26) / cy.zoom();
+    heads.forEach(function (h) { h.unlock(); h.position("y", top); h.lock(); });
+  }
+  cy.on("viewport", pinHeads);
+  function web(depth) {
+    cy.nodes(".head").remove();
+    cy.nodes().removeClass("lane"); cy.edges().removeClass("lane");
+    var n = cy.nodes().length;
+    cy.layout({ name: n > 260 ? "concentric" : "cose", animate: false, nodeDimensionsIncludeLabels: true,
+      concentric: function (x) { return depth - x.data("d"); }, levelWidth: function () { return 1; },
+      minNodeSpacing: 18, spacingFactor: 1.2, idealEdgeLength: function () { return 70; }, nodeRepulsion: function () { return 9000; },
+      gravity: 0.5, numIter: 1500, componentSpacing: 60, randomize: false, fit: true, padding: 30 }).run();
+  }
+  // hover: light the node's links and neighbours, fade the rest
+  function hover(on, node) {
+    if (!on) { cy.elements().removeClass("faded hl"); return; }
+    var keep = node.closedNeighborhood();
+    cy.elements().not(keep).not(".head").addClass("faded");
+    keep.edges().addClass("hl"); node.addClass("hl");
+  }
   var side = document.getElementById("g-side");
   var focusId = null;
 
@@ -121,15 +214,11 @@
     cy.elements().remove();
     cy.add(elements);
     cy.getElementById(start).addClass("focus");
-    var maxD = depth;
-    cy.layout({ name: ids.length > 260 ? "concentric" : "cose", animate: false, nodeDimensionsIncludeLabels: true,
-      concentric: function (n) { return maxD - n.data("d"); }, levelWidth: function () { return 1; },
-      minNodeSpacing: 14, spacingFactor: 1.1, idealEdgeLength: function () { return 45; }, nodeRepulsion: function () { return 6000; },
-      gravity: 0.6, numIter: 1500, componentSpacing: 40,
-      randomize: false, fit: true, padding: 30 }).run();
+    sizeByDegree();
+    if (layoutMode() === "lanes") lanes(); else web(depth);
     focusId = start;
     describe(start, hood.truncated, ids.length);
-    if (history.replaceState) history.replaceState(null, "", "#focus=" + encodeURIComponent(start) + "&depth=" + depth);
+    if (history.replaceState) history.replaceState(null, "", "#focus=" + encodeURIComponent(start) + "&depth=" + depth + "&layout=" + layoutMode());
   }
 
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
@@ -175,6 +264,8 @@
     ev.target.connectedEdges().addClass("hl");
     describe(id, false, cy.nodes().length);
   });
+  cy.on("mouseover", "node", function (ev) { if (!ev.target.hasClass("head")) hover(true, ev.target); });
+  cy.on("mouseout", "node", function () { hover(false); });
   cy.on("dbltap", "node", function (ev) {
     var id = ev.target.id();
     document.getElementById("g-focus").value = key(nodes[id]);
@@ -203,9 +294,12 @@
     var els = Object.keys(dist).map(function (id) { var n = nodes[id]; return { group: "nodes", data: { id: id, label: n.label, type: n.type, status: n.status || "", d: dist[id] } }; });
     G.edges.forEach(function (e, i) { if (e[0] in dist && e[1] in dist) els.push({ group: "edges", data: { id: "e" + i, source: e[0], target: e[1], type: e[2] } }); });
     cy.elements().remove(); cy.add(els);
-    cy.layout({ name: "cose", animate: false, nodeDimensionsIncludeLabels: true, fit: true, padding: 30 }).run();
+    sizeByDegree();
+    if (layoutMode() === "lanes") lanes(); else web(1);
     side.innerHTML = '<p class="lbl">Issues and PRs</p><p>' + ids.length + " issues and PRs, and the claims and other nodes they link to. Select a node for its links.</p>";
   });
+  var lsel = document.getElementById("g-layout");
+  if (lsel) lsel.addEventListener("change", function () { if (focusId) show(focusId, +document.getElementById("g-depth").value); });
   document.querySelectorAll(".types input").forEach(function (c) {
     c.addEventListener("change", function () { if (focusId) show(focusId, +document.getElementById("g-depth").value); });
   });
@@ -219,6 +313,7 @@
     Object.keys(nodes).forEach(function (id) { if (nodes[id].type === "dr" && adj[id].length > bestN) { best = id; bestN = adj[id].length; } });
     start = best;
   }
-  if (params.depth) document.getElementById("g-depth").value = params.depth;
+  document.getElementById("g-depth").value = params.depth || "2";
+  if (params.layout && lsel) lsel.value = params.layout;
   if (start) { document.getElementById("g-focus").value = key(nodes[start]); show(start, +document.getElementById("g-depth").value); }
 })();
