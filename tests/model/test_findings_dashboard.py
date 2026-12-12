@@ -494,7 +494,7 @@ def test_a_reply_stopped_for_repeating_itself_is_not_called_a_parse_failure():
     says the reply was stopped because it kept repeating itself, not that a tool call could not
     be parsed, and leaves out the advice written for the model.
     """
-    from logic.inference.openai_compatible import _StreamAccumulator, _stop_if_repeating
+    from logic.inference.openai_compatible import _stop_if_repeating, _StreamAccumulator
 
     # The reader counts what it writes (GHSA-8jv9-hgv7-c8wm): fed the same line, chunk by
     # chunk, as `stream()` does, it is stopped once the window repeats.
