@@ -89,7 +89,7 @@ def gitRequest (j : Json) : Except String Json := do
     | "diff" => do pure (.diff (← j.getObjValAs? Bool "staged") (pathArg j))
     | "log" => do pure (.log (← j.getObjValAs? Int "n") (pathArg j))
     | k => throw s!"bad kind {k}"
-  return match Git.request r with
+  return match Git.request (← j.getObjValAs? Bool "sub") r with
     | .ok a => Json.mkObj [("argv", toJson a)]
     | .error e => Json.mkObj [("error", toJson e)]
 

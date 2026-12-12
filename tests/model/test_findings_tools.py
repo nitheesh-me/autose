@@ -8,6 +8,7 @@ marker is removed. The matching Lean witness is named in each docstring.
 from __future__ import annotations
 
 import ast
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -18,6 +19,7 @@ from logic.common.events import RecordingEventSink
 from logic.common.execution import ToolExecutor
 from logic.common.tool_output import BoundedToolOutput
 from logic.common.tools import catalog_subset
+from logic.common.tools.git import git_diff, git_log, git_status
 from logic.common.workspace import Workspace
 from logic.inference.types import ToolCall
 from logic.workflows.stages import STAGES, validate_scratch_guard
@@ -144,6 +146,61 @@ def test_validate_stage_writes_only_scratch():
     assert "edit_file" not in tools
     assert [t for t in tools if t in ("write_file", "edit_file")] == ["write_file"]
     assert STAGES["validate"].guard is validate_scratch_guard
+
+
+def _nested_repository(tmp_path):
+    """A repository `repo` whose top-level `secret.txt` has staged and unstaged changes, and the
+    workspace `repo/ws` with an unstaged change of its own."""
+    repo = tmp_path / "repo"
+    (repo / "ws").mkdir(parents=True)
+    git = ["git", "-c", "user.email=a@b", "-c", "user.name=a"]
+    subprocess.run(["git", "init", "-q"], cwd=repo, check=True)
+    (repo / "secret.txt").write_text("secret\n")
+    (repo / "ws" / "a.txt").write_text("a\n")
+    subprocess.run(["git", "add", "."], cwd=repo, check=True)
+    subprocess.run([*git, "commit", "-qm", "init"], cwd=repo, check=True)
+    (repo / "secret.txt").write_text("changed\n")
+    subprocess.run(["git", "add", "secret.txt"], cwd=repo, check=True)
+    (repo / "secret.txt").write_text("changed again\n")
+    (repo / "ws" / "a.txt").write_text("a\nb\n")
+    return repo
+
+
+@pytest.mark.parametrize("call", [
+    lambda ws: git_diff(":/secret.txt", workspace=ws),
+    lambda ws: git_diff(":(top)secret.txt", staged=True, workspace=ws),
+    lambda ws: git_diff(":(top,icase)SECRET.TXT", workspace=ws),
+    lambda ws: git_log(5, ":(top)secret.txt", workspace=ws),
+    lambda ws: git_diff(workspace=ws),
+    lambda ws: git_diff(staged=True, workspace=ws),
+    lambda ws: git_status(workspace=ws),
+], ids=["magic-top", "magic-top-staged", "magic-icase", "log-magic", "no-path", "no-path-staged",
+        "status"])
+def test_git_pathspec_cannot_name_a_file_outside_the_workspace(tmp_path, call):
+    """DR-025.c3, fixed by GHSA-mxxf-jqv8-5x32 — `AutoSE.Tools.Git.pathspec_stays_inside`.
+
+    Pathspec magic is read literally, and a call without a path stays in the workspace when it
+    is a directory inside a larger repository.
+    """
+    repo = _nested_repository(tmp_path)
+    result = call(Workspace(repo / "ws"))
+    # Nothing of `secret.txt` comes back: not its diff, not its commit, not its status line.
+    assert "changed" not in result
+    assert "  init" not in result
+    assert "M  secret.txt" not in result
+
+
+def test_git_in_a_nested_workspace_still_shows_its_own_files(tmp_path):
+    """The workspace's own change is still shown, and at a repository's top nothing changes."""
+    repo = _nested_repository(tmp_path)
+    ws = Workspace(repo / "ws")
+    assert "+b" in git_diff(workspace=ws)
+    assert "+b" in git_diff("a.txt", workspace=ws)
+    assert "ws/a.txt" in git_status(workspace=ws)
+    assert "init" in git_log(workspace=ws)
+    top = Workspace(repo)
+    assert "secret.txt" in git_status(workspace=top)
+    assert "+changed again" in git_diff(workspace=top)
 
 
 def _unstripped_sites() -> list[str]:
@@ -545,3 +602,33 @@ def test_the_browser_does_not_get_autose_settings(tmp_path, monkeypatch):
     assert "AUTOSE_" not in text
     assert "sk-test-browser-000" not in text
     assert not planted.exists()
+
+
+def test_git_in_a_workspace_that_is_no_repository(tmp_path):
+    """With nothing to inspect, each tool still answers with the not-a-repository text."""
+    from logic.common.tools.git import _NOT_A_REPOSITORY
+
+    ws = Workspace(tmp_path)
+    assert git_status(workspace=ws) == _NOT_A_REPOSITORY
+    assert git_diff(workspace=ws) == _NOT_A_REPOSITORY
+    assert git_log(workspace=ws) == _NOT_A_REPOSITORY
+
+
+def test_git_scope_holds_when_git_cannot_say_where_the_workspace_is(tmp_path, monkeypatch):
+    """GHSA-mxxf-jqv8-5x32, review: `_scope` fails closed. If `rev-parse --show-prefix` fails,
+    a path-less call is limited to the workspace all the same."""
+    from logic.common.tools import git as git_tools
+
+    calls = []
+
+    def fake(root, *arguments):
+        calls.append(arguments)
+        if arguments[:2] == ("rev-parse", "--show-prefix"):
+            return (False, "Error: git timed out after 10 seconds.")
+        return (True, "")
+
+    monkeypatch.setattr(git_tools, "run_git", fake)
+    git_tools.git_diff(workspace=Workspace(tmp_path))
+    git_tools.git_status(workspace=Workspace(tmp_path))
+    assert calls[1][-2:] == ("--", ".")
+    assert calls[3][-2:] == ("--", ".")
