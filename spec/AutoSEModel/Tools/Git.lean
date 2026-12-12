@@ -4,8 +4,8 @@ The read-only git handlers (`src/logic/common/tools/git.py`) and the argv `run_g
 
 The path argument is abstracted to what `Workspace.resolve` and `Workspace.display` make of it:
 empty, refused as an escape, or a workspace-relative display string. `run_git`'s answer is an
-oracle `(ok, output)`, and so is whether the workspace is a directory inside a larger repository
-(`sub`: `git rev-parse --show-prefix` printed a prefix).
+oracle `(ok, output)`, and so is whether a path-less call is limited to the workspace (`sub`:
+`git rev-parse --show-prefix` printed a prefix, or failed).
 -/
 import AutoSEModel.Tools.Stages
 import AutoSEModel.Tools.FailedWrite
@@ -22,7 +22,7 @@ inductive PathArg where
 def escapeError : String :=
   "Error: path escapes the workspace root; use a path relative to the workspace."
 
-/-- `_scope`: `-- .` when the workspace is a directory inside a larger repository. -/
+/-- `_scope`: `-- .` unless git said the workspace is a repository's top. -/
 @[py_mirror "logic.common.tools.git._scope"]
 def scope (sub : Bool) : List String := if sub then ["--", "."] else []
 
@@ -116,6 +116,11 @@ def gitReads (a : List String) (wsPrefix spec : String) : List Char :=
 
 /-! ## Claims -/
 
+/-- What `Workspace.display` gives for a path `Workspace.resolve` accepted: relative, with no `..`
+part. -/
+def insideShown (s : String) : Bool :=
+  s.toList.head? ≠ some '/' && !((s.toList.splitOn '/').contains ['.', '.'])
+
 def fixedOption (a : String) : Prop :=
   a ∈ ["--literal-pathspecs", "status", "--porcelain=v1", "--branch", "diff", "--staged", "log",
        "--date=short", prettyFormat] ∨ ∃ k, 1 ≤ k ∧ k ≤ 100 ∧ a = "--max-count=" ++ toString k
@@ -164,16 +169,18 @@ theorem literal_always (sub : Bool) (r : Request) (a : List String) (h : request
 /-- DR-025: "It is resolved through `Workspace` — so it cannot name a file outside the root — and
 placed after a `--` separator". Whatever the request, what follows `--` is the path as
 `Workspace` resolved and displayed it, or `.` (the workspace itself, when no path was given in a
-workspace inside a larger repository); the argv has `--literal-pathspecs`, so git reads it as a
-path under the workspace's own directory (`ws`), pathspec magic or not. With the advisory's
-`:/secret.txt` and `:(top)secret.txt`. -/
+workspace inside a larger repository); the argv has `--literal-pathspecs`, so git reads it as the
+path `ws/` + that text, pathspec magic or not. It stays under `ws` because what `Workspace`
+displays for a resolved path inside the root has no `..` part and does not start with `/`
+(`Workspace.resolve` is not modelled here; `insideShown` states it and the last conjunct uses it).
+With the advisory's `:/secret.txt` and `:(top)secret.txt`. -/
 @[dr_claim "DR-025.c3"]
 theorem pathspec_stays_inside :
     (∀ (sub : Bool) (r : Request) (a : List String), request sub r = .ok a →
       "--literal-pathspecs" ∈ a ∧
       ∀ (pre : List String) (s : String), a = pre ++ ["--", s] →
         (s = "." ∨ ∃ st p, (r = .diff st (.inside p) ∨ ∃ n, r = .log n (.inside p)) ∧ s = p) ∧
-        "ws/".toList.isPrefixOf (gitReads a "ws" s) = true) ∧
+        gitReads a "ws" s = ("ws/" ++ s).toList) ∧
     request false (.diff false (.inside ":/secret.txt")) =
       .ok ["git", "--no-pager", "--literal-pathspecs", "diff", "--", ":/secret.txt"] ∧
     gitReads ["git", "--no-pager", "--literal-pathspecs", "diff", "--", ":/secret.txt"] "ws"
@@ -184,8 +191,11 @@ theorem pathspec_stays_inside :
       .ok ["git", "--no-pager", "--literal-pathspecs", "status", "--porcelain=v1", "--branch", "--",
         "."] ∧
     request false .status =
-      .ok ["git", "--no-pager", "--literal-pathspecs", "status", "--porcelain=v1", "--branch"] := by
-  refine ⟨?_, rfl, by decide +kernel, by decide +kernel, rfl, rfl⟩
+      .ok ["git", "--no-pager", "--literal-pathspecs", "status", "--porcelain=v1", "--branch"] ∧
+    insideShown ":/secret.txt" = true ∧ insideShown "secret.txt" = true ∧
+    insideShown "../secret.txt" = false ∧ insideShown "/etc/hostname" = false := by
+  refine ⟨?_, rfl, by decide +kernel, by decide +kernel, rfl, rfl, by decide +kernel,
+    by decide +kernel, by decide +kernel, by decide +kernel⟩
   intro sub r a h
   have hlit : "--literal-pathspecs" ∈ a := by
     have ht := literal_always sub r a h
@@ -236,9 +246,9 @@ theorem literal_and_scoped :
           "--", "."]) ∧
       request false (.log n .empty) =
         .ok (argv ["log", "--max-count=" ++ toString (logCount n), "--date=short",
-          prettyFormat])) := by
-  refine ⟨literal_always, fun s n => ⟨rfl, ?_, rfl, rfl⟩⟩
-  cases s <;> rfl
+          prettyFormat]) ∧
+      request false (.diff s .empty) = .ok (argv (["diff"] ++ (if s then ["--staged"] else [])))) := by
+  refine ⟨literal_always, fun s n => ⟨rfl, ?_, rfl, rfl, ?_⟩⟩ <;> cases s <;> rfl
 
 /-- DR-025: no handler takes a revision or a range: everything before `--` is a fixed word or a
 clamped count, and after it there is at most the one path. -/

@@ -543,3 +543,33 @@ def test_a_command_refused_by_its_own_checks_does_not_clear_the_failed_write_rec
 def test_every_child_gets_the_stripped_environment():
     """DR-073.c1 / DR-073.c3 — `AutoSE.Tools.Env.browser_inherits`."""
     assert _unstripped_sites() == []
+
+
+def test_git_in_a_workspace_that_is_no_repository(tmp_path):
+    """With nothing to inspect, each tool still answers with the not-a-repository text."""
+    from logic.common.tools.git import _NOT_A_REPOSITORY
+
+    ws = Workspace(tmp_path)
+    assert git_status(workspace=ws) == _NOT_A_REPOSITORY
+    assert git_diff(workspace=ws) == _NOT_A_REPOSITORY
+    assert git_log(workspace=ws) == _NOT_A_REPOSITORY
+
+
+def test_git_scope_holds_when_git_cannot_say_where_the_workspace_is(tmp_path, monkeypatch):
+    """GHSA-mxxf-jqv8-5x32, review: `_scope` fails closed. If `rev-parse --show-prefix` fails,
+    a path-less call is limited to the workspace all the same."""
+    from logic.common.tools import git as git_tools
+
+    calls = []
+
+    def fake(root, *arguments):
+        calls.append(arguments)
+        if arguments[:2] == ("rev-parse", "--show-prefix"):
+            return (False, "Error: git timed out after 10 seconds.")
+        return (True, "")
+
+    monkeypatch.setattr(git_tools, "run_git", fake)
+    git_tools.git_diff(workspace=Workspace(tmp_path))
+    git_tools.git_status(workspace=Workspace(tmp_path))
+    assert calls[1][-2:] == ("--", ".")
+    assert calls[3][-2:] == ("--", ".")

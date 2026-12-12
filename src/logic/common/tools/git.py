@@ -146,13 +146,15 @@ def _pathspec(path: str, workspace: Workspace) -> list[str] | str:
 
 
 def _scope(workspace: Workspace) -> list[str]:
-    """``-- .`` when the workspace is a directory inside a larger repository, else nothing.
+    """Nothing at a repository's top, else ``-- .`` (the workspace only).
 
     At a repository's top nothing is added, so its log keeps the commits a
-    pathspec would simplify away (merges, commits that change no file).
+    pathspec would simplify away (merges, commits that change no file). If
+    git cannot say where the workspace is, the call is limited to it anyway:
+    a workspace that is no repository gets its own message from the call.
     """
     ok, prefix = run_git(workspace.root, "rev-parse", "--show-prefix")
-    return ["--", "."] if ok and prefix.strip() else []
+    return [] if ok and not prefix.strip() else ["--", "."]
 
 
 def _git(workspace: Workspace, *arguments: str) -> tuple[bool, str]:
