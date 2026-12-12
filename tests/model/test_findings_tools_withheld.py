@@ -37,9 +37,8 @@ def test_plan_refuses_a_command_that_writes(tmp_path, command):
     assert (tmp_path / "agent.py").read_text() == "a = 1\n"
 
 
-@pytest.mark.xfail(strict=True, reason="Tools-902, GHSA-29vr-ww96-qrqg")
 def test_a_quoted_outside_path_is_refused_as_before(tmp_path):
-    """DR-085.c30 — `AutoSE.Tools.SlipsWitness.quoted_outside_path_runs`."""
+    """DR-085.c30, fixed by GHSA-29vr-ww96-qrqg — `AutoSE.Tools.SlipsWitness.quoted_outside_path_refused`."""
     from logic.common.tools.shell import refuse_escaping_command
 
     assert refuse_escaping_command(

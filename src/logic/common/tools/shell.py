@@ -9,9 +9,12 @@ checks answer "can it reach past the workspace even so".
 The checks read the command as shell words and judge a path by where it
 lands, not by how the text looks (DR-084): a word that starts with ``/``,
 ``~``, ``..`` or follows ``cd`` is resolved, and refused only when it reaches
-outside the workspace. Text inside a quoted argument — ``print(10 / 2)``, a
-``sed`` address, a grep pattern for ``"/api"`` — is one word that does not
-start with a path, so it is not a path.
+outside the workspace. A path inside a quoted argument or a program's
+here-document (``open('/etc/x')``) is judged the same way, piece by piece;
+``print(10 / 2)``, a ``sed`` address and a grep pattern for ``"/api"`` name
+nothing outside, so they pass. A here-document fed to a shell, a shell's
+``-c`` script and what ``eval`` runs are read as commands of their own, and
+a glob part that can match ``..`` (``.?``) counts as ``..``.
 
 **These checks are not a sandbox, and must not be described as one.** They
 read the command string, so they catch the mistake a model
@@ -30,6 +33,7 @@ same confinement checks apply to it first, to the command as written.
 
 from __future__ import annotations
 
+import fnmatch
 import os
 import re
 import shlex
@@ -83,9 +87,6 @@ def own_timeout(command: str) -> float | None:
 #: ``$HOME``/``${HOME}`` resolves outside the workspace root the way an
 #: absolute path does, wherever it appears in the command.
 _HOME_VAR = re.compile(r"\$\{?HOME\}?\b")
-#: Characters a shell expands in a path: ``rm -rf /*`` names every top-level
-#: directory even though no directory is called ``*``.
-_GLOB = re.compile(r"[*?\[{]")
 #: An option or assignment whose value is checked as a word of its own:
 #: ``--file=/etc/passwd``, ``OUT=../x``.
 _ASSIGNMENT = re.compile(r"\A-{0,2}[A-Za-z_][\w.-]*=(?P<value>.*)\Z", re.DOTALL)
@@ -241,7 +242,7 @@ _WRITING_GIT = frozenset(
     {"add", "am", "apply", "checkout", "cherry-pick", "clean", "commit", "merge",
      "mv", "pull", "rebase", "reset", "restore", "revert", "rm", "stash", "switch"}
 )
-_COMMAND_BREAKS = frozenset({";", "&", "&&", "|", "||", "(", ")"})
+_COMMAND_BREAKS = frozenset({";", "&", "&&", "|", "||", "(", ")", "\n"})
 _REDIRECTS = frozenset({">", ">>", ">|", "&>", "&>>"})
 
 
@@ -466,10 +467,19 @@ def refuse_escaping_command(
     Public so the one other place AutoSE runs a shell command — a watcher the
     user defined (DR-047) — applies the same confinement rather than a copy.
     """
-    if _HOME_VAR.search(_strip_heredocs(command)):
+    return _refuse_command(command, root, cwd or root, 0)
+
+
+def _refuse_command(
+    command: str, root: Path | None, base: Path | None, depth: int
+) -> str | None:
+    """`refuse_escaping_command` for *command*, run *depth* shells deep."""
+    if depth > _MAX_DEPTH:
+        return _NESTED_REFUSAL
+    text, bodies = _split_heredocs(command)
+    if _HOME_VAR.search(text):
         return _HOME_REFUSAL
-    base = cwd or root
-    words = _words(command)
+    words = _shell_words(text)
     # Every word is checked, a `cd`'s target too: the `cd` check below judges
     # where it goes, and a target that lands inside is no outside path either.
     for word in words:
@@ -477,19 +487,50 @@ def refuse_escaping_command(
             refusal = _refuse_word(candidate, root, base)
             if refusal:
                 return refusal
+        refusal = _refuse_inner_text(word, root, base)
+        if refusal:
+            return refusal
     for index, word in enumerate(words):
         if word != "cd":
             continue
-        target = words[index + 1] if index + 1 < len(words) else ""
-        if target in _OPERATORS:
-            target = ""
-        if not target or target in {"-", "~"} or not _lands_inside(
-            _resolve(target, base), root
+        target = _cd_target(words[index + 1 :])
+        if (
+            not target
+            or target == "-"
+            or target.startswith("~")
+            or not _lands_inside(_resolve(_as_parents(target, last=True), base), root)
         ):
             return (
                 "Error: command changes to a directory outside the workspace; "
                 "use the 'cwd' argument or a path inside the workspace instead."
             )
+    for script in _scripts_run_by_a_shell(words):
+        refusal = _refuse_command(script, root, base, depth + 1)
+        if refusal:
+            return refusal
+    runs_a_shell = _runs_a_shell(words)
+    if runs_a_shell:
+        # Text a shell in the command may be handed (`echo 'cd ~' | sh`) is
+        # read as commands too.
+        for word in words:
+            if word not in _OPERATORS and any(c in word for c in " \t\n;&|"):
+                refusal = _refuse_command(word, root, base, depth + 1)
+                if refusal:
+                    return refusal
+    piped = any(word in ("|", "|&") for word in words)
+    for program, body in bodies:
+        # A body is shell when a shell in the same command can run it: fed to
+        # `sh`, piped into one, or written to a file one runs. What `cat` or
+        # `tee` only writes is data, unless their output is piped on; what
+        # any other program reads (Python, Node) is read as quoted text is.
+        if runs_a_shell:
+            refusal = _refuse_command(body, root, base, depth + 1)
+        elif Path(program).name in _WRITES_ITS_INPUT and not piped:
+            continue
+        else:
+            refusal = _refuse_inner_text(body, root, base, word=False)
+        if refusal:
+            return refusal
     return None
 
 
@@ -497,66 +538,270 @@ _HOME_REFUSAL = (
     "Error: command references the home directory. "
     "Use paths relative to the workspace root."
 )
+_NESTED_REFUSAL = (
+    "Error: command runs shells nested too deeply to check. "
+    "Run the inner command directly."
+)
+#: How many shells deep (`sh -c`, `eval`, a here-document fed to `sh`) a
+#: command is read before it is refused rather than read further.
+_MAX_DEPTH = 4
 
 #: Shell operators split into words of their own, so `cat</etc/passwd` and
 #: `ls;cd ..` are read as the separate commands a shell would run.
-_OPERATORS = frozenset({";", "&", "&&", "|", "||", "(", ")", "<", ">", ">>", "<<"})
+_OPERATORS = frozenset({";", "&", "&&", "|", "||", "(", ")", "<", ">", ">>", "<<", "\n"})
+
+#: Programs that run their input, or a `-c` argument, as shell commands. `.`
+#: counts too, but only where a command starts: elsewhere it is the current
+#: directory.
+_SHELLS = frozenset(
+    {"sh", "bash", "rbash", "dash", "zsh", "ksh", "ksh93", "mksh", "lksh", "oksh", "pdksh",
+     "posh", "yash", "ash", "fish", "csh", "tcsh", "busybox", "eval", "source"}
+)
+#: Programs that only copy a here-document's body to their output or a file.
+_WRITES_ITS_INPUT = frozenset({"cat", "tee"})
+#: A shell's option bundle that takes the script from the next word: `-c`, `-ec`, `-xc`.
+_SCRIPT_OPTION = re.compile(r"\A-[A-Za-z]*c[A-Za-z]*\Z")
+#: Text that can hide a here-document marker from a reader that follows only
+#: quotes: a command or arithmetic substitution, a parameter expansion, an
+#: arithmetic or test command. Where one appears, no body is set aside.
+_NESTED_SYNTAX = ("$(", "`", "((", "[[", "${", "$[")
+#: More here-documents than this in one command and none is set aside.
+_MAX_HEREDOCS = 32
 
 
-#: The start of a here-document: `<<EOF`, `<<-'EOF'`, `<< "END"`.
-_HEREDOC = re.compile(r"<<-?[ \t]*(['\"]?)(?P<tag>\w+)\1")
+def _is_shell(word: str) -> bool:
+    return Path(word).name in _SHELLS
+
+
+def _runs_a_shell(words: list[str]) -> bool:
+    """Whether a shell is among *words*, or `.` starts one of their commands."""
+    return any(
+        _is_shell(word) or (word == "." and (index == 0 or words[index - 1] in _COMMAND_STARTS))
+        for index, word in enumerate(words)
+    )
+
+
+def _scripts_run_by_a_shell(words: list[str]) -> list[str]:
+    """The `-c` script, or what `eval` runs, of the first shell in each simple command.
+
+    One shell per command is enough (`sh sh -c x` runs the file `sh`; `eval
+    eval 'cd'` runs `eval cd`, read in turn), and keeps the scan linear.
+    """
+    scripts: list[str] = []
+    index = 0
+    while index < len(words):
+        end = index
+        while end < len(words) and words[end] not in _OPERATORS:
+            end += 1
+        command = words[index:end]
+        first = next((at for at, word in enumerate(command) if _is_shell(word)), None)
+        if first is not None:
+            rest = command[first + 1 :]
+            if Path(command[first]).name == "eval":
+                if rest:
+                    scripts.append(" ".join(rest))
+            else:
+                for position, option in enumerate(rest[:-1]):
+                    if _SCRIPT_OPTION.match(option):
+                        scripts.append(rest[position + 1])
+                        break
+        index = end + 1
+    return scripts
+
+
+#: The operators after which a new command starts (a redirection is followed
+#: by a file name, not a command).
+_COMMAND_STARTS = frozenset({";", "&", "&&", "|", "||", "(", ")", "\n"})
+
+
+def _cd_target(rest: list[str]) -> str:
+    """The directory `cd` goes to, after its options; "" when it goes home."""
+    index = 0
+    while index < len(rest) and rest[index].startswith("-") and rest[index] != "-":
+        index += 1  # -P, -L, -e, -@, and `--`
+    target = rest[index] if index < len(rest) else ""
+    return "" if target in _OPERATORS else target
+
+
+def _split_heredocs(command: str) -> tuple[str, list[tuple[str, str]]]:
+    """*command* with its here-document bodies taken out, and each body with its program.
+
+    Read as the shell reads it: a `<<` inside quotes, a comment or a
+    here-string (`<<<`) starts no here-document, and the delimiter is the
+    next word with its quotes removed. Where the command holds syntax that
+    can hide a marker from this reading (:data:`_NESTED_SYNTAX`), nothing is
+    taken out, so every line is read as shell words.
+    """
+    if any(mark in command for mark in _NESTED_SYNTAX):
+        return command, []
+    kept: list[str] = []
+    found: list[tuple[int, str]] = []
+    pending: list[tuple[str, bool, int]] = []
+    index, length = 0, len(command)
+    quote = ""
+    word_start = True
+    while index < length:
+        char = command[index]
+        if quote:
+            kept.append(char)
+            index += 1
+            if quote != "'" and char == "\\" and index < length:
+                kept.append(command[index])  # `\"` in "…", `\'` in $'…'
+                index += 1
+            elif char == quote[-1]:
+                quote = ""
+            continue
+        if char == "\\" and index + 1 < length:
+            # A backslash-newline joins the lines: the word goes on as it was.
+            if command[index + 1] != "\n":
+                word_start = False
+            kept.append(command[index : index + 2])
+            index += 2
+            continue
+        if char in "'\"":
+            ansi = char == "'" and index > 0 and command[index - 1] == "$"
+            quote = "$'" if ansi else char
+            kept.append(char)
+            index += 1
+            word_start = False
+            continue
+        if char == "#" and word_start:
+            end = command.find("\n", index)
+            end = length if end < 0 else end
+            kept.append(command[index:end])
+            index = end
+            continue
+        if command.startswith("<<<", index):
+            kept.append("<<<")
+            index += 3
+            word_start = True
+            continue
+        if command.startswith("<<", index):
+            start = index + 2
+            strip_tabs = command.startswith("-", start)
+            if strip_tabs:
+                start += 1
+            while start < length and command[start] in " \t":
+                start += 1
+            delimiter, end = _delimiter(command, start)
+            if delimiter is None:
+                kept.append("<<")
+                index += 2
+                word_start = True
+                continue
+            if len(found) + len(pending) >= _MAX_HEREDOCS:
+                return command, []
+            pending.append((delimiter, strip_tabs, sum(map(len, kept))))
+            kept.append(command[index:end])
+            index = end
+            word_start = False
+            continue
+        if char == "\n":
+            kept.append(char)
+            index += 1
+            word_start = True
+            for delimiter, strip_tabs, offset in pending:
+                lines: list[str] = []
+                while index < length:
+                    end = command.find("\n", index)
+                    line = command[index : length if end < 0 else end]
+                    index = length if end < 0 else end + 1
+                    if (line.lstrip("\t") if strip_tabs else line) == delimiter:
+                        break
+                    lines.append(line)
+                found.append((offset, "\n".join(lines)))
+            pending = []
+            continue
+        word_start = char in " \t;&|()<>"
+        kept.append(char)
+        index += 1
+    text = "".join(kept)
+    return text, [(_heredoc_program(text, offset), body) for offset, body in found]
+
+
+def _heredoc_program(text: str, offset: int) -> str:
+    """The program of the simple command whose `<<` starts at *offset* in *text*."""
+    start = max(text.rfind(mark, 0, offset) for mark in "\n;&|()") + 1
+    ends = [end for mark in "\n;&|()" if (end := text.find(mark, offset)) >= 0]
+    words = _shell_words(text[start : min(ends, default=len(text))])
+    index = 0
+    while index < len(words):
+        word = words[index]
+        if word in _OPERATORS or word in _REDIRECTS:
+            index += 2  # a redirection and its target or delimiter
+        elif word.startswith(("<", ">")) or (_ASSIGNMENT.match(word) and not word.startswith("-")):
+            index += 1
+        else:
+            return word
+    return ""
+
+
+def _delimiter(command: str, index: int) -> tuple[str | None, int]:
+    """The here-document delimiter word at *index*, quotes removed, and its end.
+
+    None for a word this reader does not take apart exactly as every shell
+    would (one with a backslash, `$` or a backtick): its lines are then read
+    as shell words, which can only refuse more.
+    """
+    parts: list[str] = []
+    length = len(command)
+    while index < length and command[index] not in " \t\n;&|<>()":
+        char = command[index]
+        if char in "\\$`":
+            return None, index
+        if char in "'\"":
+            end = command.find(char, index + 1)
+            if end < 0 or (char == '"' and any(c in command[index + 1 : end] for c in "\\$`")):
+                return None, index
+            parts.append(command[index + 1 : end])
+            index = end + 1
+        else:
+            parts.append(char)
+            index += 1
+    delimiter = "".join(parts)
+    return (delimiter or None), index
 
 
 def _strip_heredocs(command: str) -> str:
-    """*command* with every here-document's body removed.
-
-    A body is the input of the program it is fed to — Python the model
-    wrote to check something (DR-084) — not shell words: `print(10 / 2)` in
-    one is arithmetic, not a path.
-    """
-    lines = command.split("\n")
-    kept: list[str] = []
-    index = 0
-    while index < len(lines):
-        line = lines[index]
-        kept.append(line)
-        index += 1
-        tags = [match.group("tag") for match in _HEREDOC.finditer(line)]
-        for tag in tags:
-            while index < len(lines) and lines[index].strip() != tag:
-                index += 1
-            index += 1  # the closing tag
-    return "\n".join(kept)
+    """*command* with every here-document's body removed (see `_split_heredocs`)."""
+    return _split_heredocs(command)[0]
 
 
 def _words(command: str) -> list[str]:
-    """*command* as shell words, quotes removed.
+    """*command* as shell words, here-document bodies removed."""
+    return _shell_words(_strip_heredocs(command))
 
-    A backslash before a newline joins the lines, as the shell does
-    (`/e\\` newline `tc/hostname` is `/etc/hostname`). If the quotes do not
-    balance, the command is read with its quotes as spaces and with them
-    removed, and the words of both readings are checked.
+
+def _shell_words(text: str) -> list[str]:
+    """*text* as shell words, quotes removed.
+
+    A newline outside quotes ends a command as `;` does, so it is a word of
+    its own: `cd` on one line and `cat .bashrc` on the next is a `cd` home.
+    A backslash before a newline joins the lines, as the shell does. If the
+    quotes do not balance (an apostrophe in a comment), the text is read
+    twice, with its quotes as spaces (`-f"/etc/x"` is `-f` and a path) and
+    with them removed (`"/e"tc/x` is `/etc/x`), and the words of both
+    readings are checked; operators still split both.
     """
-    command = _strip_heredocs(command).replace("\\\n", "")
-    for attempt in (command, _without_trailing_backslash(command)):
-        try:
-            return _lex(attempt)
-        except ValueError:
-            continue
-    # Read it twice: quotes as spaces (`-f"/etc/x"` is `-f` and a path) and
-    # quotes removed (`"/e"tc/x` is `/etc/x`), and check both.
+    text = text.replace("\\\n", "")
+    try:
+        words = _lex(_without_trailing_backslash(text))
+    except ValueError:
+        words = [
+            *_lex_loosely(re.sub(r"['\"]", " ", text)),
+            ";",
+            *_lex_loosely(re.sub(r"['\"]", "", text)),
+        ]
+    # `shlex` joins a run of punctuation (`&&` and a newline) into one word;
+    # each newline in a run of operators is a word of its own.
     return [
-        *_lex_loosely(re.sub(r"['\"]", " ", command)),
-        ";",
-        *_lex_loosely(re.sub(r"['\"]", "", command)),
+        part
+        for word in words
+        for part in (
+            re.split(r"(\n)", word) if "\n" in word and not word.strip("();<>|&\n") else [word]
+        )
+        if part
     ]
-
-
-def _lex(text: str) -> list[str]:
-    lexer = shlex.shlex(text, posix=True, punctuation_chars=True)
-    lexer.whitespace_split = True
-    lexer.commenters = ""
-    return list(lexer)
 
 
 def _lex_loosely(text: str) -> list[str]:
@@ -571,6 +816,53 @@ def _without_trailing_backslash(text: str) -> str:
     """*text* without a backslash it ends in (the shell reads it as nothing to escape)."""
     stripped = text.rstrip()
     return stripped[:-1] if stripped.endswith("\\") else text
+
+
+def _lex(text: str) -> list[str]:
+    lexer = shlex.shlex(text, posix=True, punctuation_chars="();<>|&\n")
+    lexer.whitespace = " \t\r"
+    lexer.whitespace_split = True
+    lexer.commenters = ""
+    return list(lexer)
+
+
+#: A path-like run of characters inside a larger word or text: what is left
+#: between quotes, brackets, separators and operators. `open('/etc/x')`
+#: holds `/etc/x`; `print(10 / 2)` holds only `/`.
+_INNER_TOKEN = re.compile(r"[^\s'\"`(),;:=<>|&{}\[\]!\\$]+")
+
+
+def _refuse_inner_text(
+    text: str, root: Path | None, base: Path | None, *, word: bool = True
+) -> str | None:
+    """Why a path inside *text* (a quoted argument, a program's input) is outside.
+
+    Each path-like piece in it is judged as a word is, with two exceptions
+    that are not paths in code: a piece of slashes only (`10 / 2`, `//`) and
+    a `~` that is not a quoted `'~'` or the start of `~/`. When *text* is a
+    shell word, a piece that is the whole word was already checked as one.
+    """
+    for match in _INNER_TOKEN.finditer(text):
+        piece = match.group()
+        if word and piece == text:
+            continue  # the word itself, already checked
+        if piece.startswith("~"):
+            quoted = (
+                match.start() > 0
+                and match.end() < len(text)
+                and text[match.start() - 1] in "'\""
+                and text[match.end()] in "'\""
+            )
+            if piece.startswith("~/") or (piece == "~" and quoted):
+                return _HOME_REFUSAL
+            continue
+        if not piece.strip("/"):
+            continue
+        for candidate in _candidates(piece):
+            refusal = _refuse_word(candidate, root, base)
+            if refusal:
+                return refusal
+    return None
 
 
 def _candidates(word: str) -> list[str]:
@@ -619,23 +911,82 @@ _HARMLESS_DEVICES = frozenset(
 )
 
 
+#: Characters a shell expands in a path: ``rm -rf /*`` names every top-level
+#: directory even though no directory is called ``*``.
+_GLOB = re.compile(r"[*?\[{]")
+#: The innermost brace list in a word: `{a,b}`.
+_BRACES = re.compile(r"\{([^{}]*,[^{}]*)\}")
+#: The most words one word's brace lists are expanded to before it is refused.
+_MAX_ALTERNATIVES = 64
+
+
+def _brace_alternatives(word: str) -> list[str] | None:
+    """The words *word*'s brace lists expand to (bash does; dash does not), or None if too many."""
+    pending, done = [word], []
+    while pending:
+        current = pending.pop()
+        match = _BRACES.search(current)
+        if match is None:
+            done.append(current)
+        else:
+            pending.extend(
+                current[: match.start()] + choice + current[match.end() :]
+                for choice in match.group(1).split(",")
+            )
+        if len(pending) + len(done) > _MAX_ALTERNATIVES:
+            return None
+    return done
+
+
+def _as_parents(word: str, last: bool = False) -> str:
+    """*word* with each part a glob could expand to `..` written as `..`.
+
+    `.?`, `.*` and `.[.]` match `..` (a leading dot is matched only by a dot,
+    so `*` and `?.` do not). The last part is left as it is unless *last*
+    (a `cd` target): `find . -name '.*'` and `grep --exclude='.*'` name the
+    dot files, and only a glob followed by more of the path goes through
+    the folder it matches.
+    """
+    if not _GLOB.search(word):
+        return word
+    parts = word.split("/")
+    return "/".join(
+        ".." if (last or at < len(parts) - 1) and _may_be_parent(part) else part
+        for at, part in enumerate(parts)
+    )
+
+
+def _may_be_parent(part: str) -> bool:
+    return bool(_GLOB.search(part)) and not part.startswith(("*", "?")) and fnmatch.fnmatchcase("..", part)
+
+
 def _refuse_word(word: str, root: Path | None, base: Path | None) -> str | None:
     if word.startswith("~"):
         return _HOME_REFUSAL
     if word in _HARMLESS_DEVICES:
         return None
+    if "{" in word:
+        alternatives = _brace_alternatives(word)
+        if alternatives is None:
+            return f"Error: command has too many brace alternatives to check ({word[:80]})."
+        for alternative in alternatives:
+            if alternative != word:
+                refusal = _refuse_word(alternative, root, base)
+                if refusal:
+                    return refusal
+    view = _as_parents(word)
     if word.startswith("/"):
         first = word.lstrip("/").split("/", 1)[0]
         names_machine = (
             not first or bool(_GLOB.search(first)) or Path("/", first).exists()
         )
-        if names_machine and not _lands_inside(Path(word), root):
+        if names_machine and not _lands_inside(Path(view), root):
             return (
                 f"Error: command references an absolute path outside the "
                 f"workspace ({word}). Use paths relative to the workspace root."
             )
         return None
-    if ".." in word.split("/") and not _lands_inside(_resolve(word, base), root):
+    if ".." in view.split("/") and not _lands_inside(_resolve(view, base), root):
         return (
             f"Error: command references a parent path outside the workspace "
             f"({word}). Use paths relative to the workspace root."

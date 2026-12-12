@@ -3,7 +3,7 @@
 - **Status:** Proposed — measured on the Pro edition with qwen3.5-9b; to be confirmed on this edition with DR-083
 - **Date:** 2026-12-03
 - **Decision owners:** AutoSE maintainers
-- **Scope:** `Workspace.resolve` (`src/logic/common/workspace.py`), `BaseAgent._is_new_evidence` (`src/logic/common/agent.py`), the streaming readers (`src/logic/inference/openai_compatible.py`, and Ollama's in `src/logic/inference/ollama_chat.py`), and `run_command` and `refuse_escaping_command` (`src/logic/common/tools/shell.py`). Amended for Ollama's reader (#69), and for values glued to short options (GHSA-xh7p-7qm4-2rm3).
+- **Scope:** `Workspace.resolve` (`src/logic/common/workspace.py`), `BaseAgent._is_new_evidence` (`src/logic/common/agent.py`), the streaming readers (`src/logic/inference/openai_compatible.py`, and Ollama's in `src/logic/inference/ollama_chat.py`), and `run_command` and `refuse_escaping_command` (`src/logic/common/tools/shell.py`). Amended for Ollama's reader (#69), for values glued to short options (GHSA-xh7p-7qm4-2rm3), and for quoted paths, here-documents, `cd` and globs (GHSA-29vr-ww96-qrqg).
 
 ## Context
 
@@ -23,6 +23,8 @@ With Validate gone (DR-083), Execute checks its own work by running it, so the s
 
 **Amended (2026-12-12, GHSA-xh7p-7qm4-2rm3):** A value glued to a short option is checked as a word of its own, as a value after `=` is: `file -f/etc/hostname`, `sort -o/abs/x` and `cp -t/abs/dir` are refused like `file -f /etc/hostname`. The letters after one dash are read as options up to the first other character, and what follows is the value when it starts with `/`, `~` or `.` (so `cut -d/` is refused, as `cut -d /` is). Every word is checked, a `cd`'s target too (the word after `cd` was skipped, so `grep cd -f/etc/hostname` passed); the `cd` check still judges where a `cd` goes. A backslash before a newline joins the lines before the words are read; a backslash a command ends in is dropped; and a command whose quotes do not balance is read both with its quotes as spaces and with them removed.
 
+**Amended (2026-12-12, GHSA-29vr-ww96-qrqg):** Item 4 let five kinds of command reach outside the workspace although none is a subshell or an expanded variable; the check now reads them. A path inside a quoted argument, or in a here-document that a program other than a shell reads, is checked too, piece by piece, as a word is: `python3 -c "print(open('/etc/hostname').read())"` is refused again, as it was before this decision; a piece of slashes only (`10 / 2`) and a `~` that is neither a quoted `'~'` nor the start of `~/` are not paths. A here-document is found by following the shell's quotes, comments and here-strings (`<<<`), and a delimiter the check does not take apart exactly as every shell would (one with a backslash, `$` or a backtick) sets nothing aside; a body is read as commands when a shell in the same command can run it (`sh <<EOF`, `cat <<EOF | sh`), and not at all when `cat` or `tee` only writes it to a file. A shell's `-c` script and what `eval` runs are read as commands, and so is any word that holds a command when a shell is in the command (`echo 'cd ~' | sh`); a newline ends a command as `;` does; `cd` is judged by the word after its options and refused when that word starts with `~`; and a glob part that can match `..` (`.?`, `.*`, `.[.]`) counts as `..` when more of the path follows it, or when `cd` goes to it. A script written to a file by one command and run by a later one (`python3 x.py`), and a place a program works out for itself (`os.chdir('/')` and then a relative path), are still not read; the Consequences now say so.
+
 ## Not carried over
 
 - Spark as the default tier, escalating to craft: a product change, not a fix; to be decided on its own.
@@ -35,4 +37,4 @@ With Validate gone (DR-083), Execute checks its own work by running it, so the s
 
 - Fewer wasted rounds on the three failures qwen hits most (lost paths, runaway replies, number-only errors).
 - Execute can check its work with ordinary commands (`cd`, inline Python, here-documents) without being refused.
-- The shell check now accepts some text it refused before; it still refuses paths outside the workspace, but like before, a subshell or an expanded variable reaches the shell unexamined.
+- The shell check now accepts some text it refused before; it still refuses paths outside the workspace, but like before, a subshell or an expanded variable reaches the shell unexamined, and so do a script one command writes and a later one runs, and a place a program works out for itself (amended for GHSA-29vr-ww96-qrqg).

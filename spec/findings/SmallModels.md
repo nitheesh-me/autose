@@ -98,8 +98,18 @@ normalised path; a symbolic link before a `..` makes no difference. A path insid
      line can be hidden from the check. Refused before DR-084.
   5. `cat .?/.?/…/etc/hostname`: `.?` matches `..`; globs are checked only in absolute words.
      Passed before DR-084 too.
-- Lean: `AutoSE.SmallModels.Escapes.outside_paths_pass`. Repro:
-  `tests/model/test_findings_small_models_escapes.py` (strict xfail, 5 cases).
+- Lean: `AutoSE.SmallModels.Escapes.outside_paths_pass` (now untagged as
+  `outside_paths_pass_before`, over the old model kept in `SmallModels/ShellBefore.lean`). Repro:
+  `tests/model/test_findings_small_models_escapes.py` (was 5 strict xfails).
+- **Fixed** (GHSA-29vr-ww96-qrqg fork PR): pieces inside a word or a program's here-document are
+  checked (`_refuse_inner_text`); here-documents are found by a reader that follows quotes,
+  comments and `<<<` (`_split_heredocs`), and a body a shell can run is checked as commands; a
+  shell's `-c` script and `eval` are checked as commands; a newline ends a command; `cd` skips
+  its options and refuses `~` targets; a glob part that can match `..` counts as `..`
+  (`_as_parents`), and brace lists are expanded (`_brace_alternatives`). DR-084.c7 is proved by
+  `AutoSE.SmallModels.Escapes.outside_paths_refused`, with the amendment's claims c911-c913. Also
+  found while fixing: `cd` and a newline (`cd\ncat .bashrc`) passed, as did `<<<X`, `# <<X`,
+  `$'\' <<X'` and `<<X'Y'` shapes of item 4; all are refused now.
 - Severity: high for 1–4 (regressions in the confinement layer that DR-084 says is kept), medium
   for 5. Commands still need approval unless a standing allowance or `--yes` covers them.
 - Security: yes (path confinement). Not for the public branch.

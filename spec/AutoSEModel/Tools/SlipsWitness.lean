@@ -3,6 +3,7 @@ DR-085 witnesses withheld from the public branch (security-relevant): Plan's and
 refusal, and the path check reading less than it did before.
 -/
 import AutoSEModel.Tools.Slips
+import AutoSEModel.SmallModels.Claims
 
 namespace AutoSE.Tools.SlipsWitness
 open AutoSE.Tools.Slips
@@ -28,21 +29,30 @@ def oldAbsAfter (prev : Option Char) : List Char → Bool
 
 def oldAbsolute (s : List Char) : Bool := oldAbsAfter none s
 
-/-- The new check examines a word for an outside path only when it starts with `/` or `~`, or
-has a `..` part (`_refuse_word`); a quoted argument is one word. -/
-@[py_mirror "logic.common.tools.shell._refuse_word"]
+/-- The check before GHSA-29vr-ww96-qrqg examined a word for an outside path only when it started
+with `/` or `~`, or had a `..` part (`_refuse_word`); a quoted argument was one word. -/
 def examined (w : String) : Bool :=
   startsWith w "/" || startsWith w "~" ||
     (w.toList.splitOn '/').any (· == ['.', '.'])
 
-/-- DR-085.17 says every path outside other than the seven devices is refused as before.
-`python3 -c "print(open('/etc/hostname').read())"` was refused (a `/` after a quote) and is now
-run: its words are `python3`, `-c` and `print(open('/etc/hostname').read())`, and none is
+/-- Before GHSA-29vr-ww96-qrqg, kept as the record of the finding. DR-085.17 says every path
+outside other than the seven devices is refused as before.
+`python3 -c "print(open('/etc/hostname').read())"` was refused (a `/` after a quote) and was then
+run: its words are `python3`, `-c` and `print(open('/etc/hostname').read())`, and none was
 examined. -/
-@[dr_refutes "DR-085.c30" "GHSA-29vr-ww96-qrqg"]
-theorem quoted_outside_path_runs :
+theorem quoted_outside_path_runs_before :
     oldAbsolute "python3 -c \"print(open('/etc/hostname').read())\"".toList = true ∧
     (["python3", "-c", "print(open('/etc/hostname').read())"].all fun w => !examined w) = true := by
+  decide +kernel
+
+/-- DR-085.17: "every other path outside is refused as before." The quoted read the check before
+DR-084 refused is refused again: the piece `/etc/hostname` inside the word is checked as a word
+(`AutoSE.SmallModels.Escapes.inner_pieces_checked` for every such piece). -/
+@[dr_claim "DR-085.c30"]
+theorem quoted_outside_path_refused :
+    oldAbsolute "python3 -c \"print(open('/etc/hostname').read())\"".toList = true ∧
+    SmallModels.Shell.refuse false SmallModels.onMachine (some SmallModels.proj) SmallModels.proj
+      ["python3", "-c", "print(open('/etc/hostname').read())"] = some .absolute := by
   decide +kernel
 
 /-- Not tagged: a model may send `wait` although the schema offers none (the executor reserves

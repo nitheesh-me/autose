@@ -508,7 +508,7 @@ def writingPrograms : List String :=
 def writingGit : List String :=
   ["add", "am", "apply", "checkout", "cherry-pick", "clean", "commit", "merge", "mv", "pull",
    "rebase", "reset", "restore", "revert", "rm", "stash", "switch"]
-def commandBreaks : List String := [";", "&", "&&", "|", "||", "(", ")"]
+def commandBreaks : List String := [";", "&", "&&", "|", "||", "(", ")", "\n"]
 def redirects : List String := [">", ">>", ">|", "&>", "&>>"]
 
 /-- `Path(word).name`: the last non-empty `/`-separated part. -/

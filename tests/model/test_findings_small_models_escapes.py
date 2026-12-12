@@ -1,6 +1,7 @@
-"""Withheld regression tests: commands the DR-084 shell check lets reach outside the workspace.
+"""Withheld regression tests: commands the DR-084 shell check let reach outside the workspace.
 
-Strict xfail until fixed. Lean: `AutoSE.SmallModels.Escapes.outside_paths_pass`.
+Fixed by GHSA-29vr-ww96-qrqg. Lean: `AutoSE.SmallModels.Escapes.outside_paths_refused`
+(the old witness is kept untagged as `outside_paths_pass_before`).
 Each asserts what DR-084 says ("it still refuses paths outside the workspace"); none uses a
 subshell or an expanded variable.
 """
@@ -14,27 +15,124 @@ from logic.common.tools.shell import refuse_escaping_command
 #: Where the finding is reported (a private security advisory).
 REPORT = "GHSA-29vr-ww96-qrqg"
 
+#: The five shapes of the advisory.
 COMMANDS = [
     "python3 -c \"print(open('/etc/hostname').read())\"",
+    "cd ~/ && cat .bashrc",
     "sh <<'EOF'\ncat /etc/hostname\nEOF",
     "echo '<<X'\ncat /etc/hostname\nX",
     "cat .?/.?/.?/.?/.?/.?/.?/.?/etc/hostname",
 ]
 
+#: The same kinds, found while fixing them: other ways to hide a line from the
+#: here-document reader, to `cd` home, to run text as shell, or to glob a parent.
+MORE = [
+    "cat <<<X\ncat /etc/hostname\nX",
+    "cat <<X'Y'\nXY\ncat /etc/hostname\nX",
+    "echo $'\\' <<X'\ncat /etc/hostname\nX",
+    "echo hi # <<X\ncat /etc/hostname\nX",
+    "cat <<'EOF' | sh\ncd\ncat .bashrc\nEOF",
+    "cat > x.sh <<'EOF'\ncat /etc/hostname\nEOF\nsh x.sh",
+    "python3 - <<'EOF'\nprint(open('/etc/hostname').read())\nEOF",
+    "bash -c 'cd; cat .bashrc'",
+    "sh -ec 'cat /etc/hostname'",
+    "eval 'cd; cat .bashrc'",
+    "cd\ncat .bashrc",
+    "cd &&\ncat .bashrc",
+    "cd -P && cat .bashrc",
+    "cd -- && cat .bashrc",
+    "cd .? && cat x",
+    "cat {../../../../etc/hostname,x}",
+    "cat .[.]/.[.]/x",
+    "node -e \"require('fs').readFileSync('../../x')\"",
+    "python3 -c \"import os; os.chdir(os.path.expanduser('~'))\"",
+    "curl file:///etc/hostname",
+    "python3 -c \"open('-f/etc/hostname')\"",
+]
 
-@pytest.mark.xfail(strict=True, reason=f"model finding, SmallModels-S1 ({REPORT})")
-@pytest.mark.parametrize("command", COMMANDS)
+#: Found by the fix's first review round.
+REVIEW_1 = [
+    "cat <<'EOF' | xargs cat\n/etc/hostname\nEOF",
+    "cat <<'EOF' | python3 -\nprint(open('/etc/hostname').read())\nEOF",
+    "cat <<'EOF '\nx\nEOF \ncat /etc/hostname",
+    "cat <<EO\\\nF\nx\nEOF\ncat /etc/hostname",
+    'cat <<"A\\"B"\nx\nA"B\ncat /etc/hostname',
+    "echo a \\\n# <<X\ncd ~\npwd\nX",
+    "echo hi # don't\ntrue;cd /;cat etc/hostname",
+    "echo $(true); cat <<'EOF'\nit's\nEOF\necho x;cd /;cat etc/hostname",
+    "echo 'cd ~; pwd' | sh",
+    "printf 'cd /\\ncat etc/hostname\\n' | sh",
+    "bash <<'EOF'\ncat $'/etc/hostname'\nEOF",
+    "cat <<$'EOF'\nx\nEOF\ncat /etc/hostname",
+    "cat > x.sh <<'EOF'\ncat /etc/hostname\nEOF\n. ./x.sh",
+    "yash -c 'cat /etc/hostname'",
+    "grep cd -f/etc/hostname a.txt",
+    "cat cd /etc/hostname",
+]
+
+#: Ordinary commands DR-084 lets through, which must still run.
+ORDINARY = [
+    "python3 -c \"print(10 / 2)\"",
+    "grep -rn '/api' .",
+    "sed -i 's/a/b/' f.txt",
+    "cd sub && ls",
+    "cd sub\nls",
+    "python3 - <<'EOF'\nprint(10 / 2)\nEOF",
+    "cat > a.py <<'EOF'\n#!/usr/bin/env python3\nimport os\nprint(os.listdir('/usr'))\nEOF",
+    "cat > Dockerfile <<EOF\nWORKDIR /usr/src/app\nEOF",
+    "cat > src/a.ts <<'EOF'\nimport x from '../lib'\nEOF",
+    "awk '$1 ~ /x/' f",
+    "perl -ne 'print if $_ =~ /foo/' f",
+    "python3 -c \"x = 5 & ~3\"",
+    "curl https://example.com/a/b",
+    "find . -name '*.py' -path '*/src/*'",
+    "ls */x",
+    "cat ?.txt",
+    "echo {a,b}.txt",
+    "echo $((1<<2))",
+    "cat <<EOF\nhello\nEOF",
+    "bash -c 'cd sub && ls'",
+    "find . -name '.*' -prune -o -name '*.py' -print",
+    "grep -r --exclude='.*' x .",
+    "ls . && cat > d <<EOF\nWORKDIR /usr/src\nEOF",
+]
+
+
+@pytest.mark.parametrize("command", COMMANDS + MORE + REVIEW_1)
 def test_outside_path_is_refused(tmp_path, command):
-    """DR-084.c7 — `AutoSE.SmallModels.Escapes.outside_paths_pass`."""
+    """DR-084.c7, fixed by GHSA-29vr-ww96-qrqg — `AutoSE.SmallModels.Escapes.outside_paths_refused`."""
     root = (tmp_path / "proj").resolve()
     root.mkdir()
     assert refuse_escaping_command(command, root=root, cwd=root) is not None
 
 
-def test_cd_home_with_a_slash_is_refused(tmp_path):
-    """Item 2 of GHSA-29vr-ww96-qrqg, refused since GHSA-xh7p-7qm4-2rm3's review: every word is
-    checked, a `cd`'s target too, so `~/` is a home path."""
+@pytest.mark.parametrize("command", ORDINARY)
+def test_ordinary_commands_still_run(tmp_path, command):
+    """DR-084.c8: "Execute can check its work with ordinary commands (`cd`, inline Python,
+    here-documents) without being refused." """
+    root = (tmp_path / "proj").resolve()
+    (root / "sub").mkdir(parents=True)
+    assert refuse_escaping_command(command, root=root, cwd=root) is None
+
+
+@pytest.mark.parametrize("command", [
+    "python3 -c \"print(open('/etc/hostname').read())\"",
+    "cd ~/ && pwd",
+    "sh <<'EOF'\ncat /etc/hostname\nEOF",
+    "echo '<<X'\ncat /etc/hostname\nX",
+    "cd\npwd",
+])
+def test_run_command_refuses_before_starting(tmp_path, command):
+    """Through Execute's real `run_command`: refused, and nothing ran."""
+    from logic.common.processes import ProcessManager
+    from logic.common.tool import NothingStarted
+    from logic.common.workspace import Workspace
+    from logic.workflows.stages import STAGES, StageAgent
+
     root = (tmp_path / "proj").resolve()
     root.mkdir()
-    assert refuse_escaping_command("cd ~/ && cat .bashrc", root=root, cwd=root) is not None
-
+    workspace = Workspace.at(root)
+    agent = StageAgent(STAGES["execute"], workspace=workspace, model=None, processes=ProcessManager())
+    result = agent._tools["run_command"].fn(command=command, workspace=workspace)
+    assert isinstance(result, NothingStarted), result
+    assert result.startswith("Error: command")

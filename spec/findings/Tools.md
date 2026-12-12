@@ -366,7 +366,10 @@ Found while reviewing #113 (its `_may_have_changed_files` kept this case). Lean:
   DR-084 (`_ABSOLUTE_PATH = (^|[\s'"=])/` at `54c8e04`) refused it.
 - Repro: `refuse_escaping_command("python3 -c \"print(open('/etc/hostname').read())\"",
   root=ws)` is `None`, and `run_command` prints the host name; the old function refuses it.
-- Lean: `AutoSE.Tools.SlipsWitness.quoted_outside_path_runs`.
+- Lean: `AutoSE.Tools.SlipsWitness.quoted_outside_path_runs` (now untagged as
+  `quoted_outside_path_runs_before`).
+- **Fixed** with SmallModels-S1 (GHSA-29vr-ww96-qrqg fork PR): DR-085.c30 is proved by
+  `AutoSE.Tools.SlipsWitness.quoted_outside_path_refused`.
 - Severity: medium. DR-084 accepts that "a subshell or an expanded variable reaches the shell
   unexamined" and reads quoted text as not a path on purpose (`print(10 / 2)`), so this is a
   conflict between DR-084.4 and DR-085.17's "as before" as much as a code defect; still, any

@@ -53,7 +53,7 @@ python = ["logic.common.tools.shell.refuse_escaping_command", "logic.common.tool
 
 [[claim]]
 id = "DR-084.c7"
-quote = "it still refuses paths outside the workspace, but like before, a subshell or an expanded variable reaches the shell unexamined."
+quote = "it still refuses paths outside the workspace, but like before, a subshell or an expanded variable reaches the shell unexamined, and so do a script one command writes and a later one runs, and a place a program works out for itself"
 kind = "safety"
 scope = "model"
 reason = ""
@@ -130,6 +130,30 @@ kind = "safety"
 scope = "model"
 reason = ""
 python = ["logic.common.tools.shell._candidates", "logic.common.tools.shell._glued_value", "logic.common.tools.shell.refuse_escaping_command"]
+
+[[claim]]
+id = "DR-084.c911"
+quote = "A path inside a quoted argument, or in a here-document that a program other than a shell reads, is checked too, piece by piece, as a word is: `python3 -c \"print(open('/etc/hostname').read())\"` is refused again, as it was before this decision; a piece of slashes only (`10 / 2`) and a `~` that is neither a quoted `'~'` nor the start of `~/` are not paths."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.tools.shell.refuse_escaping_command", "logic.common.tools.shell._refuse_command"]
+
+[[claim]]
+id = "DR-084.c912"
+quote = "A here-document is found by following the shell's quotes, comments and here-strings (`<<<`), and a delimiter the check does not take apart exactly as every shell would (one with a backslash, `$` or a backtick) sets nothing aside; a body is read as commands when a shell in the same command can run it (`sh <<EOF`, `cat <<EOF | sh`), and not at all when `cat` or `tee` only writes it to a file."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.tools.shell.refuse_escaping_command", "logic.common.tools.shell._refuse_command"]
+
+[[claim]]
+id = "DR-084.c913"
+quote = "A shell's `-c` script and what `eval` runs are read as commands, and so is any word that holds a command when a shell is in the command (`echo 'cd ~' | sh`); a newline ends a command as `;` does; `cd` is judged by the word after its options and refused when that word starts with `~`; and a glob part that can match `..` (`.?`, `.*`, `.[.]`) counts as `..` when more of the path follows it, or when `cd` goes to it."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.tools.shell.refuse_escaping_command", "logic.common.tools.shell._refuse_command"]
 
 # Withheld (GHSA-8jv9-hgv7-c8wm): the check's cost, read from "the latest 1,500 characters".
 [[claim]]

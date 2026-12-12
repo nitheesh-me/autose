@@ -65,6 +65,7 @@ import AutoSEModel.Pipeline.Ledger
 import AutoSEModel.Pipeline.Classifier
 import AutoSEModel.Pipeline.Runner
 import AutoSEModel.SmallModels.Shell
+import AutoSEModel.SmallModels.ShellBefore
 import AutoSEModel.SmallModels.Claims
 import AutoSEModel.SmallModels.Json
 import AutoSEModel.SmallModels.Escapes
