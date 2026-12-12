@@ -228,7 +228,7 @@ def compute_facts() -> dict:
         },
         "native_args": {
             "written_parts_reads_raw_arguments":
-                "call.raw_arguments" in inspect.getsource(_NativeAccumulator._written_parts),
+                "parsed.raw_arguments" in inspect.getsource(_NativeAccumulator.absorb),
             "object_arguments_dumped_as_json":
                 "raw_arguments=json.dumps(raw" in _flat(inspect.getsource(ToolCall.from_payload)),
         },
@@ -257,7 +257,7 @@ def compute_facts() -> dict:
 
 
 @mirrors("logic.inference.ollama_chat.OllamaChatModel.stream")
-@mirrors("logic.inference.ollama_chat._NativeAccumulator._written_parts")
+@mirrors("logic.inference.ollama_chat._NativeAccumulator.absorb")
 @mirrors("logic.common.tools.shell.run_command")
 def test_facts_match_source(model):
     facts = model("small_facts")

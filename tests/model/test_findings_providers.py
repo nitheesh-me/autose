@@ -264,3 +264,59 @@ def test_a_key_that_cannot_be_a_header_is_refused(key):
     """
     with pytest.raises(ConfigurationError):
         validate_api_key(key)
+
+
+# -- Fixed: quadratic scans of model output (GHSA-8jv9-hgv7-c8wm) ---------------------------------
+#
+# Timed, with budgets far above the fixed code's time and far below the old code's: 16,000
+# one-character chunks took about 4 s, and take about 0.05 s now that the check keeps a running
+# count. Kept as regression tests; `tests/test_stream_check_cost.py` has the rest.
+
+
+def _varied_text(n: int) -> str:
+    """`n` characters that do not repeat (hex digests), so the runaway check never fires."""
+    import hashlib
+
+    return "".join(hashlib.sha256(str(i).encode()).hexdigest() + " " for i in range(n // 65 + 1))[:n]
+
+
+def test_the_repetition_check_costs_the_same_per_chunk_however_long_the_reply():
+    """DR-084.c901, fixed (GHSA-8jv9-hgv7-c8wm) — `AutoSE.Providers.StreamCheck.repeat_check_linear`."""
+    import time
+
+    reply = _varied_text(16_000)
+    accumulator = oc._StreamAccumulator()
+    start = time.perf_counter()
+    for ch in reply:
+        accumulator.absorb({"choices": [{"delta": {"content": ch}}]})
+        oc._stop_if_repeating(accumulator)
+    assert time.perf_counter() - start < 1.5
+    assert accumulator.finish().content == reply
+
+
+def test_ollama_s_reader_checks_in_constant_time_per_chunk_too():
+    """DR-084.c901, fixed (GHSA-8jv9-hgv7-c8wm) — the same check in Ollama's own reader (#69)."""
+    import time
+
+    from logic.inference.ollama_chat import _NativeAccumulator
+
+    reply = _varied_text(16_000)
+    accumulator = _NativeAccumulator()
+    start = time.perf_counter()
+    for ch in reply:
+        accumulator.absorb({"message": {"content": ch}})
+        oc._stop_if_repeating(accumulator)
+    assert time.perf_counter() - start < 1.5
+    assert accumulator.finish().content == reply
+
+
+def test_the_classifier_s_brace_scan_is_linear():
+    """Providers-902, fixed (GHSA-8jv9-hgv7-c8wm): `_json_candidates` finds the braces in one pass."""
+    import time
+
+    from logic.classifier import _json_candidates
+
+    start = time.perf_counter()
+    _json_candidates("{" * 80_000)
+    assert time.perf_counter() - start < 0.5
+

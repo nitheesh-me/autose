@@ -35,6 +35,7 @@ from .openai_compatible import (
     _raise_for_per_minute_limit,
     _RepetitionCheck,
     _stop_if_repeating,
+    _Tail,
 )
 from .types import CompletionResult, StreamChunk, ToolCall, Usage
 
@@ -261,18 +262,18 @@ class _NativeAccumulator(_RepetitionCheck):
     def __init__(self) -> None:
         super().__init__()
         self._content: list[str] = []
+        self._content_tail = _Tail(0)
         self._reasoning: list[str] = []
         # Template markers are stripped from `thinking` as from the
         # OpenAI-compatible reasoning fields (DR-016, #24).
         self._reasoning_filter = _ControlTokenFilter()
         self._calls: list[ToolCall] = []
+        # Native tool calls arrive whole, their arguments an object; the
+        # check reads them as JSON text (`ToolCall.raw_arguments`), one call
+        # after another, after all of the text.
+        self._calls_tail = _Tail(1)
         self._usage = Usage()
         self._done_reason = ""
-
-    def _written_parts(self) -> list[str]:
-        # Native tool calls arrive whole, their arguments an object; the
-        # check reads them as JSON text (`ToolCall.raw_arguments`).
-        return self._content + [call.raw_arguments for call in self._calls]
 
     def absorb(self, payload: dict) -> tuple[str, str]:
         if payload.get("error"):
@@ -289,17 +290,16 @@ class _NativeAccumulator(_RepetitionCheck):
         )
         if content:
             self._content.append(content)
+            self._wrote(self._content_tail, content)
         if reasoning:
             self._reasoning.append(reasoning)
         for call in message.get("tool_calls") or []:
             if isinstance(call, dict):
                 # Native calls carry no id; a stable per-turn index pairs each
                 # with its result exactly as the OpenAI shape does.
-                self._calls.append(
-                    ToolCall.from_payload(
-                        call, fallback_index=len(self._calls)
-                    )
-                )
+                parsed = ToolCall.from_payload(call, fallback_index=len(self._calls))
+                self._calls.append(parsed)
+                self._wrote(self._calls_tail, parsed.raw_arguments)
         if payload.get("done"):
             self._done_reason = str(payload.get("done_reason") or "")
             self._usage = Usage(

@@ -8,6 +8,7 @@ opinion about which vendor's client library is present.
 
 from __future__ import annotations
 
+import bisect
 import errno
 import http.client
 import json
@@ -70,30 +71,37 @@ class _ControlTokenFilter:
         buffer = self._held + text
         self._held = ""
         emitted: list[str] = []
-        while buffer:
-            start = buffer.find("<|")
+        # Indexes into one buffer, never its rest copied: a delta with many
+        # `<|` in it cost time quadratic in its length (GHSA-8jv9-hgv7-c8wm).
+        # Whether any `>` follows is known from the last one; where a marker
+        # ends is looked for only as far as a marker can reach.
+        last_close = buffer.rfind(">")
+        position = 0
+        while position < len(buffer):
+            start = buffer.find("<|", position)
             if start < 0:
                 # A trailing lone "<" could begin a marker in the next delta.
                 if buffer.endswith("<"):
                     self._held = "<"
-                    buffer = buffer[:-1]
-                emitted.append(buffer)
+                    emitted.append(buffer[position:-1])
+                else:
+                    emitted.append(buffer[position:])
                 break
-            emitted.append(buffer[:start])
-            remainder = buffer[start:]
-            end = remainder.find(">")
-            if end < 0:
+            emitted.append(buffer[position:start])
+            if last_close < start:
+                remainder = buffer[start:]
                 if len(remainder) <= self._MAX_HELD:
                     self._held = remainder
                 else:
                     self._release(remainder, emitted)
                 break
-            if end >= self._MAX_HELD:
+            end = buffer.find(">", start, start + self._MAX_HELD)
+            if end < 0:
                 # Longer than any marker: the `<|` is prose ("x <|y ... a > b").
-                emitted.append(remainder[:2])
-                buffer = remainder[2:]
+                emitted.append("<|")
+                position = start + 2
                 continue
-            buffer = remainder[end + 1 :]
+            position = end + 1
         return "".join(emitted)
 
     def _release(self, remainder: str, emitted: list[str]) -> None:
@@ -634,20 +642,107 @@ _REPEAT_CHECK_EVERY = 300
 _REPEAT_RATIO = 0.12
 
 
+class _Tail:
+    """How much of one part of a reply has been written, and its last characters.
+
+    Holds at least the last `_REPEAT_WINDOW` characters (all of them while
+    the part is shorter) and at most twice that, so adding a piece costs the
+    piece and a bounded copy, never the whole part. *order* is the part's
+    place in the reply as the check reads it: the text first, then each tool
+    call's arguments in the order the calls appeared.
+    """
+
+    __slots__ = ("length", "text", "order", "state")
+
+    #: `state`: not yet written to, among the recent tails, or left behind
+    #: (later parts already hold a whole window, so it is never read again).
+    NEW, RECENT, PAST = 0, 1, 2
+
+    def __init__(self, order: int) -> None:
+        self.length = 0
+        self.text = ""
+        self.order = order
+        self.state = _Tail.NEW
+
+    def add(self, piece: str) -> None:
+        self.length += len(piece)
+        text = self.text + piece
+        self.text = text[-_REPEAT_WINDOW:] if len(text) > 2 * _REPEAT_WINDOW else text
+
+    def held(self) -> int:
+        """How much of the window this part can give: at most a whole window."""
+        return min(self.length, _REPEAT_WINDOW)
+
+
+def _last_chars(tails: list[_Tail], count: int) -> str:
+    """The last *count* characters of the parts *tails* end, joined in order.
+
+    Each tail holds at least the last *count* characters of its part, which
+    is all that the end of the joined text can need from it. Walked from the
+    end, it stops as soon as it has enough.
+    """
+    picked: list[str] = []
+    have = 0
+    for tail in reversed(tails):
+        if have >= count:
+            break
+        picked.append(tail.text)
+        have += len(tail.text)
+    return "".join(reversed(picked))[-count:]
+
+
 class _RepetitionCheck:
     """DR-084's runaway check, shared by both streaming readers.
 
     `_StreamAccumulator` (SSE) and Ollama's `_NativeAccumulator` (NDJSON)
     each say what the reply has written so far; the check itself, and the
     error that stops the reply, are the same for both (#69).
+
+    It runs after every chunk, so it must not read the whole reply: the
+    readers count what they write as they go (`_wrote`) and keep the end of
+    each part (`_Tail`). Only the parts that can still reach the window are
+    kept in order (`_recent`): the last ones that have been written to, until
+    they hold a whole window between them. A part before those is never read
+    again, since the parts after it only grow. So a chunk costs at most a
+    window's worth of work, however long the reply and however many tool calls
+    it opens (GHSA-8jv9-hgv7-c8wm).
     """
 
     def __init__(self) -> None:
         self._checked_at = 0
+        self._written = 0
+        self._recent: list[_Tail] = []
+        self._recent_held = 0
 
-    def _written_parts(self) -> list[str]:
-        """The reply's text, then its tool arguments, as received so far."""
-        raise NotImplementedError
+    def _wrote(self, tail: _Tail, piece: str) -> None:
+        """Add *piece* to the part *tail* ends, and to the running count."""
+        if not piece:
+            return
+        held = tail.held()
+        tail.add(piece)
+        self._written += len(piece)
+        if tail.state == _Tail.RECENT:
+            self._recent_held += tail.held() - held
+        elif tail.state == _Tail.NEW:
+            recent = self._recent
+            if (
+                recent
+                and tail.order < recent[0].order
+                and self._recent_held >= _REPEAT_WINDOW
+            ):
+                tail.state = _Tail.PAST
+                return
+            # At most a window's worth of tails (each holds a character).
+            bisect.insort(recent, tail, key=lambda t: t.order)
+            tail.state = _Tail.RECENT
+            self._recent_held += tail.held()
+        else:
+            return
+        recent = self._recent
+        while len(recent) > 1 and self._recent_held - recent[0].held() >= _REPEAT_WINDOW:
+            past = recent.pop(0)
+            past.state = _Tail.PAST
+            self._recent_held -= past.held()
 
     def repeating(self) -> str:
         """A short sample of the reply when it has started repeating itself.
@@ -655,12 +750,11 @@ class _RepetitionCheck:
         Returns "" when it has not, or when it is too soon to tell. Reasoning
         is left out: it is not run, and the cap still bounds it.
         """
-        parts = self._written_parts()
-        written = sum(len(part) for part in parts)
+        written = self._written
         if written < _REPEAT_WINDOW or written - self._checked_at < _REPEAT_CHECK_EVERY:
             return ""
         self._checked_at = written
-        recent = "".join(parts)[-_REPEAT_WINDOW:].encode("utf-8", "replace")
+        recent = _last_chars(self._recent, _REPEAT_WINDOW).encode("utf-8", "replace")
         if len(zlib.compress(recent, 6)) >= _REPEAT_RATIO * len(recent):
             return ""
         return " ".join(recent[-120:].decode("utf-8", "replace").split())
@@ -683,6 +777,18 @@ def _stop_if_repeating(accumulator: _RepetitionCheck) -> None:
         )
 
 
+class _CallSlot:
+    """One streamed tool call as its deltas arrive: id, name and argument pieces."""
+
+    __slots__ = ("id", "name", "arguments", "tail")
+
+    def __init__(self, order: int) -> None:
+        self.id = ""
+        self.name = ""
+        self.arguments: list[str] = []
+        self.tail = _Tail(order)
+
+
 class _StreamAccumulator(_RepetitionCheck):
     """Reassembles a streamed turn — content and tool calls — from SSE deltas.
 
@@ -695,14 +801,12 @@ class _StreamAccumulator(_RepetitionCheck):
     def __init__(self) -> None:
         super().__init__()
         self._content: list[str] = []
+        self._content_tail = _Tail(-1)
         self._reasoning: list[str] = []
         self._reasoning_filter = _ControlTokenFilter()
-        self._calls: dict[int, dict[str, str]] = {}
+        self._calls: dict[int, _CallSlot] = {}
         self._finish_reason = ""
         self._usage = Usage()
-
-    def _written_parts(self) -> list[str]:
-        return self._content + [slot["arguments"] for slot in self._calls.values()]
 
     def absorb(self, payload: dict) -> tuple[str, str]:
         """Fold one chunk in, returning its ``(content, reasoning)`` deltas."""
@@ -729,6 +833,7 @@ class _StreamAccumulator(_RepetitionCheck):
         content = content if isinstance(content, str) else ""
         if content:
             self._content.append(content)
+            self._wrote(self._content_tail, content)
 
         reasoning = self._reasoning_filter.feed(_reasoning_of(delta))
         if reasoning:
@@ -738,20 +843,24 @@ class _StreamAccumulator(_RepetitionCheck):
 
     def _absorb_tool_call(self, entry: dict) -> None:
         index = entry.get("index")
-        slot = self._calls.setdefault(
-            int(index) if isinstance(index, int) else len(self._calls),
-            {"id": "", "name": "", "arguments": ""},
-        )
+        key = int(index) if isinstance(index, int) else len(self._calls)
+        slot = self._calls.get(key)
+        if slot is None:
+            # Ordered as the calls appeared, as the check has always read them.
+            slot = self._calls[key] = _CallSlot(len(self._calls))
         if entry.get("id"):
-            slot["id"] = str(entry["id"])
+            slot.id = str(entry["id"])
         function = entry.get("function") or {}
         if not isinstance(function, dict):
             return
         if function.get("name"):
-            slot["name"] = str(function["name"])
+            slot.name = str(function["name"])
         arguments = function.get("arguments")
-        if isinstance(arguments, str):
-            slot["arguments"] += arguments
+        if isinstance(arguments, str) and arguments:
+            # Kept as pieces and joined once: `+=` on a string held in a
+            # container copies it every time.
+            slot.arguments.append(arguments)
+            self._wrote(slot.tail, arguments)
 
     def finish(self) -> CompletionResult:
         trailing = self._reasoning_filter.flush()
@@ -760,10 +869,10 @@ class _StreamAccumulator(_RepetitionCheck):
         calls = tuple(
             ToolCall.from_payload(
                 {
-                    "id": slot["id"],
+                    "id": slot.id,
                     "function": {
-                        "name": slot["name"],
-                        "arguments": slot["arguments"],
+                        "name": slot.name,
+                        "arguments": "".join(slot.arguments),
                     },
                 },
                 fallback_index=index,
