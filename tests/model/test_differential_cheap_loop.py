@@ -161,14 +161,15 @@ class _Clock:
 
     def __init__(self, start: int, checks: list[tuple[bool, int]]) -> None:
         self.start, self.checks = start, checks
-        self.started, self.at = False, 0
+        self.started, self.at, self.saw_stop = False, 0, False
         self.sleeps: list[int] = []
 
     @property
     def requested(self) -> bool:
         if self.at >= len(self.checks):
             raise _OutOfOracle
-        return self.checks[self.at][0]
+        self.saw_stop = self.checks[self.at][0]
+        return self.saw_stop
 
     def monotonic(self) -> int:
         if not self.started:
@@ -196,7 +197,7 @@ def test_wait(model, start, seconds, checks):
         patch.setattr(staged, "_WAIT_SLICE_SECONDS", 50)
         try:
             staged._wait(clock, seconds)  # type: ignore[arg-type]
-            end = "stopped" if clock.at < len(checks) and checks[clock.at][0] else "elapsed"
+            end = "stopped" if clock.saw_stop else "elapsed"
         except _OutOfOracle:
             end = "unknown"
     lean = model("cheap_wait", slice=50, start=start, seconds=seconds,

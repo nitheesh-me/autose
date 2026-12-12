@@ -191,8 +191,7 @@ python = ["logic.workflows.staged._retry_pause", "logic.workflows.staged.RETRY_P
 id = "DR-030.c24"
 quote = "a stop during the wait ends the run without waiting it out"
 kind = "liveness"
-scope = "out-of-scope"
-reason = "The wait is _wait, short sleeps that read the cancel token, which the model does not have; tests/test_limits.py::test_the_real_pause_is_cut_short_by_a_stop presses Stop 0.2 s into a minute's pause and checks the run ends at once, and test_the_wait_ends_soon_after_a_stop_from_another_thread checks _wait itself. In the model, a stop during the wait is the next attempt's stopBefore."
+scope = "model"
 python = ["logic.workflows.staged._wait"]
 
 [[claim]]

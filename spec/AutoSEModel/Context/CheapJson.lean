@@ -69,9 +69,10 @@ def evalFn (fn : String) (j : Json) : Except String Json := do
     return toJson (String.ofList (AgentLoop.Clip.reasonRow AgentLoop.Clip.richCells
       (← j.getObjValAs? Nat "console_width") (← j.getObjValAs? String "why").toList))
   | "cheap_malformed" =>
+    let message ← j.getObjValAs? String "message"
     let exc := match j.getObjValAs? String "reason" with
-      | .ok r => AgentLoop.Malformed.MalformedError.make (← j.getObjValAs? String "message") r
-      | .error _ => AgentLoop.Malformed.MalformedError.make (← j.getObjValAs? String "message")
+      | .ok r => AgentLoop.Malformed.MalformedError.make message r
+      | .error _ => AgentLoop.Malformed.MalformedError.make message
     let p := AgentLoop.Malformed.emitted (← j.getObjValAs? String "stage")
       (← j.getObjValAs? Nat "round") (← j.getObjValAs? Nat "attempt") exc
     return Json.mkObj [("message", toJson p.message), ("stage", toJson p.stage),

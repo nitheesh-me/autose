@@ -28,61 +28,66 @@ def charCells (c : Char) : Nat :=
 /-- `cell_table.narrow_to_wide`, on the test alphabet. -/
 def narrowToWide (c : Char) : Bool := c = '❤' || c = '#'
 
-/-- `rich.cells._cell_len`'s scan: `last` is `last_measured_character`. -/
-def scan : List Char → Option Char → Nat
-  | [], _ => 0
-  | ['‍'], _ => 0
-  | '‍' :: _ :: rest, last => scan rest last
-  | '️' :: rest, last =>
-    (match last with | some c => if narrowToWide c then 1 else 0 | none => 0) + scan rest none
-  | c :: rest, last => if charCells c = 0 then scan rest last else charCells c + scan rest (some c)
+/-- What VS16 adds: one cell when the last measured character is narrow-to-wide. -/
+def vs16 : Option Char → Nat
+  | some c => if narrowToWide c then 1 else 0
+  | none => 0
+
+/-- `rich.cells._cell_len`'s scan: `last` is `last_measured_character`, and `skip` says a
+zero-width joiner just came, so this character is skipped (`index += 1` twice). VS16 adds
+`vs16 last` and forgets `last`; a character of non-zero width is counted and remembered. -/
+def scan : List Char → Option Char → Bool → Nat
+  | [], _, _ => 0
+  | _ :: rest, last, true => scan rest last false
+  | c :: rest, last, false =>
+    if c = '‍' then scan rest last true
+    else if c = '️' then vs16 last + scan rest none false
+    else if charCells c = 0 then scan rest last false else charCells c + scan rest (some c) false
 
 /-- `rich.cells.cell_len`, on the test alphabet. -/
-def richCells (s : List Char) : Nat := scan s none
+def richCells (s : List Char) : Nat := scan s none false
 
-theorem scan_mono : ∀ (p q : List Char) (last : Option Char), scan p last ≤ scan (p ++ q) last
-  | [], _, _ => Nat.zero_le _
-  | ['‍'], q, last => Nat.zero_le _
-  | '‍' :: x :: rest, q, last => by
-    simp only [List.cons_append, scan]; exact scan_mono rest q last
-  | '️' :: rest, q, last => by
-    simp only [List.cons_append, scan]; have := scan_mono rest q none; omega
-  | c :: rest, q, last => by
-    by_cases h1 : c = '‍'
-    · subst h1; cases rest with
-      | nil => simp [scan]
-      | cons x rest' => simp only [List.cons_append, scan]; exact scan_mono rest' q last
-    · by_cases h2 : c = '️'
-      · subst h2; simp only [List.cons_append, scan]; have := scan_mono rest q none; omega
-      · have e : ∀ l, scan (c :: l) last =
-            if charCells c = 0 then scan l last else charCells c + scan l (some c) := by
-          intro l; cases l <;> simp [scan, h1, h2]
-        simp only [List.cons_append, e]
-        split
-        · exact scan_mono rest q last
-        · have := scan_mono rest q (some c); omega
+theorem vs_ne_zwj : ('\uFE0F' : Char) = '\u200D' ↔ False := by decide
 
-theorem scan_ell : ∀ (p : List Char) (last : Option Char), scan (p ++ ['…']) last ≤ scan p last + 1
-  | [], last => by simp [scan, charCells]
-  | ['‍'], last => by simp [scan]
-  | '‍' :: x :: rest, last => by
-    simp only [List.cons_append, scan]; exact scan_ell rest last
-  | '️' :: rest, last => by
-    simp only [List.cons_append, scan]; have := scan_ell rest none; omega
-  | c :: rest, last => by
-    by_cases h1 : c = '‍'
-    · subst h1; cases rest with
-      | nil => simp [scan]
-      | cons x rest' => simp only [List.cons_append, scan]; exact scan_ell rest' last
-    · by_cases h2 : c = '️'
-      · subst h2; simp only [List.cons_append, scan]; have := scan_ell rest none; omega
-      · have e : ∀ l, scan (c :: l) last =
-            if charCells c = 0 then scan l last else charCells c + scan l (some c) := by
-          intro l; cases l <;> simp [scan, h1, h2]
-        simp only [List.cons_append, e]
-        split
-        · exact scan_ell rest last
-        · have := scan_ell rest (some c); omega
+theorem scan_mono : ∀ (p q : List Char) (last : Option Char) (skip : Bool),
+    scan p last skip ≤ scan (p ++ q) last skip := by
+  intro p
+  induction p with
+  | nil => intro q last skip; simp [scan]
+  | cons c rest ih =>
+    intro q last skip
+    cases skip with
+    | true => simp only [List.cons_append, scan]; exact ih q last false
+    | false =>
+      simp only [List.cons_append, scan]
+      by_cases h1 : c = '‍'
+      · simp only [h1, ↓reduceIte]; exact ih q last true
+      · by_cases h2 : c = '️'
+        · simp only [h2, vs_ne_zwj, ↓reduceIte]; have := ih q none false; omega
+        · simp only [h1, h2, ↓reduceIte]
+          split
+          · exact ih q last false
+          · have := ih q (some c) false; omega
+
+theorem scan_ell : ∀ (p : List Char) (last : Option Char) (skip : Bool),
+    scan (p ++ ['…']) last skip ≤ scan p last skip + 1 := by
+  intro p
+  induction p with
+  | nil => intro last skip; cases skip <;> simp [scan, charCells]
+  | cons c rest ih =>
+    intro last skip
+    cases skip with
+    | true => simp only [List.cons_append, scan]; exact ih last false
+    | false =>
+      simp only [List.cons_append, scan]
+      by_cases h1 : c = '‍'
+      · simp only [h1, ↓reduceIte]; exact ih last true
+      · by_cases h2 : c = '️'
+        · simp only [h2, vs_ne_zwj, ↓reduceIte]; have := ih none false; omega
+        · simp only [h1, h2, ↓reduceIte]
+          split
+          · exact ih last false
+          · have := ih (some c) false; omega
 
 /-- A cell width that never shrinks as a string grows. -/
 def Mono (len : List Char → Nat) : Prop := ∀ p q, len p ≤ len (p ++ q)
@@ -90,8 +95,8 @@ def Mono (len : List Char → Nat) : Prop := ∀ p q, len p ≤ len (p ++ q)
 /-- A cell width under which "…" adds at most one cell. -/
 def Ell (len : List Char → Nat) : Prop := ∀ p, len (p ++ ['…']) ≤ len p + 1
 
-theorem richCells_mono : Mono richCells := fun p q => scan_mono p q none
-theorem richCells_ell : Ell richCells := fun p => scan_ell p none
+theorem richCells_mono : Mono richCells := fun p q => scan_mono p q none false
+theorem richCells_ell : Ell richCells := fun p => scan_ell p none false
 theorem richCells_nil : richCells [] = 0 := rfl
 
 /-! ### `_clip_at_word` -/
@@ -150,7 +155,7 @@ theorem greedy_spec (len : List Char → Nat) (room : Nat) :
     intro acc h
     by_cases hc : len (acc ++ [c]) > room
     · refine ⟨0, by simp [greedy, hc], by simpa [greedy, hc] using h, ?_⟩
-      intro c' hc'; simp at hc'; subst hc'; simpa [greedy, hc] using hc
+      intro c' hc'; simp at hc'; subst hc'; simp [greedy, hc]
     · obtain ⟨k, e, hl, hm⟩ := ih (acc ++ [c]) (by omega)
       have g : greedy len room acc (c :: cs) = greedy len room (acc ++ [c]) cs := by
         simp [greedy, hc]
@@ -198,14 +203,30 @@ theorem takeWhile_reverse_split (l : List Char) (h : (l.reverse.takeWhile (· !=
     rw [hd, List.append_nil] at hs
     have := congrArg List.length hs; simp at this; omega
   | cons x D =>
-    have hx := List.head_dropWhile_not (· != ' ') l.reverse (by simp [hd])
-    simp only [hd, List.head_cons, bne_iff_ne, ne_eq, Decidable.not_not] at hx
-    subst hx
+    have hx := List.head_dropWhile_not (· != ' ') (l := l.reverse) (by simp [hd])
+    simp only [hd, List.head_cons] at hx
+    have hx' : x = ' ' := by simpa using hx
+    subst hx'
     refine ⟨D.reverse, (l.reverse.takeWhile (· != ' ')).reverse, ?_, by simp⟩
     rw [hd] at hs
     have := congrArg List.reverse hs
     simp only [List.reverse_append, List.reverse_cons, List.reverse_reverse] at this
-    rw [← this]; simp
+    rw [List.append_assoc, List.singleton_append] at this
+    exact this.symm
+
+theorem all_of_takeWhile_full (p : Char → Bool) :
+    ∀ l : List Char, l.length ≤ (l.takeWhile p).length → ∀ x ∈ l, p x = true
+  | [] => by simp
+  | a :: l => by
+    rw [List.takeWhile_cons]
+    split
+    · rename_i ha
+      intro h x hx
+      simp only [List.length_cons] at h
+      rcases List.mem_cons.mp hx with rfl | hx
+      · exact ha
+      · exact all_of_takeWhile_full p l (by omega) x hx
+    · intro h; simp at h
 
 /-- DR-039 `_clip_at_word`: the text is kept whole when it fits, or else it is a prefix `q` of
 it, with trailing " ,;:" stripped and "…" put after, where the cut either falls at a space
@@ -224,13 +245,16 @@ theorem clip_at_word (len : List Char → Nat) (hm : Mono len) (h0 : len [] = 0)
     generalize hg : greedy len (max 1 (width - 1)) [] text = cut at e hl hmax
     subst e
     have hk : k < text.length := by
-      by_contra hk'
-      rw [List.take_of_length_le (by omega)] at hl
+      apply Nat.lt_of_not_le
+      intro hk'
+      rw [List.take_of_length_le hk'] at hl
       omega
     have hlen : (text.take k).length = k := by simp; omega
-    simp only [hlen]
+    simp only [hg, hlen]
     by_cases hsp : (text.drop k).head? = some ' '
-    · exact ⟨text.take k, List.take_prefix _ _, by simp [hsp], Or.inl hsp⟩
+    · refine ⟨text.take k, List.take_prefix _ _, ?_, Or.inl (by rw [hlen]; exact hsp)⟩
+      have : ((text.drop k).head? != some ' ') = false := by simp [hsp]
+      simp only [this]; rfl
     · have hne : ((text.drop k).head? != some ' ') = true := by simpa using hsp
       simp only [hne, ↓reduceIte]
       have hws : wordStart text k =
@@ -255,12 +279,14 @@ theorem clip_at_word (len : List Char → Nat) (hm : Mono len) (h0 : len [] = 0)
       · simp only [Bool.not_eq_true] at hb
         simp only [hb]
         refine ⟨text.take k, List.take_prefix _ _, rfl, Or.inr ?_⟩
+        rw [hlen]
+        unfold wordAt
         rw [hws]
         simp only [Bool.and_eq_false_iff, decide_eq_false_iff_not, Nat.not_le] at hb
         rcases hb with hz | hbig
         · -- no space in the cut: the word runs from the start through the next character
           have hz' : k - ((text.take k).reverse.takeWhile (· != ' ')).length = 0 := by
-            simpa using hz
+            omega
           rw [hz', List.drop_zero]
           obtain ⟨c, hc⟩ : ∃ c, (text.drop k).head? = some c := by
             cases h : text.drop k with
@@ -268,19 +294,17 @@ theorem clip_at_word (len : List Char → Nat) (hm : Mono len) (h0 : len [] = 0)
             | cons c _ => exact ⟨c, rfl⟩
           have hcne : c ≠ ' ' := fun h => hsp (h ▸ hc)
           have hall : ∀ x ∈ text.take k, (x != ' ') = true := by
-            have hle := List.length_takeWhile_le (· != ' ') (text.take k).reverse
-            have heq : ((text.take k).reverse.takeWhile (· != ' ')).length =
-                (text.take k).reverse.length := by simp at hle ⊢; omega
-            have := List.takeWhile_eq_self_iff.mp
-              (List.eq_of_prefix_of_length_eq (List.takeWhile_prefix _) heq)
-            intro x hx; exact this x (by simpa using hx)
+            have := all_of_takeWhile_full (· != ' ') (text.take k).reverse (by
+              rw [List.length_reverse, hlen]; omega)
+            intro x hx; exact this x (List.mem_reverse.mpr hx)
           have hpre : text.take k ++ [c] <+: text.takeWhile (· != ' ') := by
             have htk : text = text.take k ++ text.drop k := (List.take_append_drop k text).symm
             obtain ⟨rest, hr⟩ : ∃ rest, text.drop k = c :: rest := by
               cases h : text.drop k with
               | nil => simp [h] at hc
               | cons c' r => simp [h] at hc; exact ⟨r, by rw [hc]⟩
-            rw [htk, hr, List.takeWhile_append_of_pos hall]
+            conv => rhs; rw [htk, hr]
+            rw [List.takeWhile_append_of_pos hall]
             simp [hcne]
           have := len_prefix len hm hpre
           have := hmax c hc
