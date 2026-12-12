@@ -235,3 +235,30 @@ def test_git_diff_never_shows_the_settings_folder(home, path):
         assert ("notes.txt" in shown) == (path == "")
     else:
         assert shown.startswith("Error")
+
+
+@pytest.mark.parametrize("path", ["", ":(top)", ":(top).config/autose/allowances.json"])
+def test_git_diff_in_a_workspace_below_the_repository_never_shows_the_settings_folder(home, path):
+    """Review round 4: with the repository at the home directory and the
+    workspace a folder inside it, a diff with no path covered the whole
+    repository, and `:(top)` magic reached past the workspace."""
+    from logic.common.tools.git import git_diff
+
+    settings = home / ".config" / "autose"
+    settings.mkdir(parents=True)
+    (settings / "allowances.json").write_text('{"key": "s3cret-old"}\n', encoding="utf-8")
+    project = home / "proj"
+    project.mkdir()
+    (project / "notes.txt").write_text("one\n", encoding="utf-8")
+    _git(home, "init", "-q")
+    _git(home, "add", "-A")
+    _git(home, "commit", "-qm", "dotfiles")
+    (settings / "allowances.json").write_text('{"key": "s3cret-new"}\n', encoding="utf-8")
+    (project / "notes.txt").write_text("two\n", encoding="utf-8")
+
+    shown = git_diff(path, workspace=Workspace.at(project))
+    staged = git_diff(path, staged=True, workspace=Workspace.at(project))
+
+    assert "s3cret" not in shown and "s3cret" not in staged
+    if path == "":
+        assert "notes.txt" in shown

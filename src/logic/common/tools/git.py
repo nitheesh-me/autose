@@ -131,13 +131,16 @@ def _pathspec(path: str, workspace: Workspace, *, shows_content: bool = True) ->
     never become an option. Resolving through the workspace first keeps it
     from naming a file outside the root.
     """
-    # AutoSE's settings folder is never shown, even when the workspace's
-    # repository tracks it (a dotfiles repository at the home directory):
-    # a diff of `allowances.json` shows the key that seals session rules
-    # (GHSA-j48c-cpmp-pwxc).
+    # AutoSE's settings folder is never shown, even when a repository tracks
+    # it (a dotfiles repository at the home directory, the workspace at or
+    # below it): a diff of `allowances.json` shows the key that seals session
+    # rules (GHSA-j48c-cpmp-pwxc). A diff is kept to the workspace (`.`, git
+    # runs there) whatever the repository spans, the folder is left out when
+    # the workspace holds it, and the path is taken literally, so pathspec
+    # magic (`:(top)…`) cannot reach past either.
     excluded = _settings_excluded(workspace) if shows_content else []
     if not path:
-        return ["--", ".", *excluded] if excluded else []
+        return ["--", ".", *excluded] if shows_content else []
     try:
         resolved = workspace.resolve(path)
     except WorkspaceEscapeError as exc:
@@ -145,7 +148,7 @@ def _pathspec(path: str, workspace: Workspace, *, shows_content: bool = True) ->
     refusal = workspace.settings_refusal(resolved, reading=True)
     if refusal:
         return refusal
-    return ["--", workspace.display(resolved), *excluded]
+    return ["--", f":(literal){workspace.display(resolved)}", *excluded]
 
 
 def _settings_excluded(workspace: Workspace) -> list[str]:
