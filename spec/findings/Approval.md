@@ -60,7 +60,7 @@ model arguments overriding caps) are not repeated here.
   ```
   Output: `<home>/.config/autose/allowances.json`, `Wrote 1 line(s) …`,
   `(Allowance(tool='run_command', pattern='python x.py'),) Allowance(tool='run_command', pattern='python x.py')`.
-- **Lean:** `AutoSE.Approval.Saved.rules_file_in_workspace_before` (the layout). **Fixed** (GHSA-j48c-cpmp-pwxc fix PR): a rules file inside the workspace is never used, and the edit tools refuse AutoSE's settings folder; DR-057.c3 is proved by `AutoSE.Approval.Saved.rules_never_from_workspace`.
+- **Lean:** `AutoSE.Approval.Saved.rules_file_in_workspace_before` (the layout). **Fixed** (GHSA-j48c-cpmp-pwxc fix PR): a rules file inside the workspace is never used, and the edit tools, `read_file`, `search_files` and `git_diff` refuse AutoSE's settings folder; DR-057.c3 is proved by `AutoSE.Approval.Saved.rules_never_from_workspace`.
 - **Severity:** medium — needs a workspace at or above the config directory, but then the
   model can grant itself shell access with an ungated edit.
 - **security: yes**

@@ -76,7 +76,7 @@
       "tui.headless",
       "tui.interrupt"
     ],
-    "functions_in_modelled_modules": 644,
+    "functions_in_modelled_modules": 648,
     "functions_mirrored": 265,
     "mirrors_diff_tested": 316,
     "mirrors_total": 508,
@@ -7971,11 +7971,15 @@
       "dr": "DR-057",
       "kind": "safety",
       "status": "proved",
-      "quote": "Separately, `write_file` and `edit_file` refuse any path in AutoSE's own settings folder (the user's config directory), so the agent cannot write the rules, `config.yaml` or the stored keys there.",
+      "quote": "Separately, `write_file`, `edit_file`, `read_file` and `search_files` refuse any path in AutoSE's own settings folder (the user's config directory), also when it is spelled in another case or Unicode form or reached by another name, so the agent can neither write the rules, `config.yaml` or the stored keys there nor read the key that seals session rules for every workspace. `git_diff` refuses a path there too, and a wider diff leaves the folder out, in case the workspace's repository tracks it.",
       "python": [
         "logic.common.workspace.Workspace.settings_refusal",
+        "logic.common.workspace.Workspace.in_settings",
         "logic.common.tools.filesystem.write_file",
-        "logic.common.tools.editing.edit_file"
+        "logic.common.tools.editing.edit_file",
+        "logic.common.tools.filesystem.read_file",
+        "logic.common.tools.filesystem.search_files",
+        "logic.common.tools.git._pathspec"
       ],
       "proved_by": [
         "AutoSE.Approval.Saved.settings_folder_not_writable"
@@ -13631,6 +13635,21 @@
       "lean": []
     },
     {
+      "python": "logic.common.workspace.SettingsFolder.find",
+      "status": "untouched",
+      "lean": []
+    },
+    {
+      "python": "logic.common.workspace.SettingsFolder.holds",
+      "status": "untouched",
+      "lean": []
+    },
+    {
+      "python": "logic.common.workspace.SettingsFolder.is_folder",
+      "status": "untouched",
+      "lean": []
+    },
+    {
       "python": "logic.common.workspace.Workspace.at",
       "status": "untouched",
       "lean": []
@@ -13642,6 +13661,11 @@
     },
     {
       "python": "logic.common.workspace.Workspace.display",
+      "status": "untouched",
+      "lean": []
+    },
+    {
+      "python": "logic.common.workspace.Workspace.in_settings",
       "status": "untouched",
       "lean": []
     },
