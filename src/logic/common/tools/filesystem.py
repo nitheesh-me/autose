@@ -257,13 +257,8 @@ def search_files(
     cap = max(1, int(max_results))
     results: list[str] = []
     for filepath in _search_candidates(root, file_pattern):
-        if filepath.is_symlink() and not workspace.contains(filepath):
-            # The walk does not enter a linked folder, but it does list a
-            # linked file; one that points outside is not read (GHSA-3pfj).
-            continue
-        try:
-            content = filepath.read_text(encoding="utf-8", errors="replace")
-        except OSError:
+        content = _read_inside(filepath, workspace)
+        if content is None:
             continue
         for number, line in enumerate(content.splitlines(), start=1):
             if not regex.search(line):
@@ -352,9 +347,34 @@ def write_file(
 
 
 def _pattern_escapes(pattern: str) -> bool:
-    """Whether a `list_files` glob is absolute or climbs out of its folder with ``..``."""
+    """Whether a `list_files` glob is absolute (`/…`, `\\…`) or has a ``..`` part.
+
+    A ``..`` part is refused even where it would land inside again
+    (`src/../tests/*`): name the folder with *directory* instead. `glob`
+    does not expand `~`, so `~$report.docx` is an ordinary name.
+    """
     text = str(pattern)
-    return text.startswith(("/", "\\", "~")) or Path(text).is_absolute() or ".." in re.split(r"[/\\]", text)
+    return text.startswith(("/", "\\")) or Path(text).is_absolute() or ".." in re.split(r"[/\\]", text)
+
+
+def _read_inside(path: Path, workspace: Workspace) -> str | None:
+    """*path*'s text for `search_files`, or None when it cannot be read inside.
+
+    The walk does not enter a linked folder, but it does list a linked file:
+    one whose target is outside is not read (GHSA-3pfj-322f-pvrm). A link
+    inside is read through the path that was checked; any other file is
+    opened without following a link, so one swapped in after the walk is
+    not followed either.
+    """
+    try:
+        if path.is_symlink():
+            target = workspace.resolve(path)
+            return target.read_text(encoding="utf-8", errors="replace")
+        descriptor = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+        with open(descriptor, encoding="utf-8", errors="replace") as handle:
+            return handle.read()
+    except (OSError, WorkspaceEscapeError, ValueError):
+        return None
 
 
 def _folder_inside(path: Path, workspace: Workspace, seen: dict[Path, bool]) -> bool:

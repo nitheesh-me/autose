@@ -1439,7 +1439,9 @@ def _keep_checks(workspace, kept: dict[str, str]) -> None:
         if not root.is_dir():
             return
         for path in sorted(root.rglob("*")):
-            if not path.is_file() or path.name.startswith(EARLIER_CHECK_PREFIX):
+            # A link is not a check this pass wrote, and may point outside the
+            # workspace (GHSA-3pfj-322f-pvrm).
+            if path.is_symlink() or not path.is_file() or path.name.startswith(EARLIER_CHECK_PREFIX):
                 continue
             relative = path.relative_to(root).as_posix()
             if "/" in relative or path.stat().st_size > _MAX_KEPT_CHECK_BYTES:

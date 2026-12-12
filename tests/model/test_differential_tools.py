@@ -496,7 +496,7 @@ def test_git_translate(model, tmp_path_factory, ok, output):
 
 @mirrors("logic.common.tools.filesystem._pattern_escapes")
 @SETTINGS
-@given(pattern=st.text(alphabet="ab./\\~*-", max_size=8))
+@given(pattern=st.text(alphabet="ab./\\~$*-", max_size=8))
 def test_pattern_escapes(model, pattern):
     from logic.common.tools.filesystem import _pattern_escapes
 

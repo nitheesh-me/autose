@@ -450,6 +450,9 @@ patient looks can each last 600 s: two and a half hours of a stage counted as pr
   proved by `AutoSE.Tools.Listing.listing_stays_inside`). Tests:
   `tests/model/test_findings_tools_withheld.py::test_list_files_stays_inside`,
   `test_search_files_skips_a_link_to_outside`, `test_list_files_inside_is_unchanged`.
+  The fix's review found the same read through a link in Validate's kept checks
+  (`staged._keep_checks`), fixed too; `search_files` now opens other files without following a
+  link, and a `~`-led pattern is an ordinary name again.
 
 ## Out-of-scope reclassifications
 

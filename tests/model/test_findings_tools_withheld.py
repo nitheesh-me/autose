@@ -160,3 +160,35 @@ def test_list_files_inside_is_unchanged(tmp_path, pattern, recursive, shown):
     workspace, _ = _outside_layout(tmp_path)
     assert list_files(".", pattern, recursive, workspace=workspace) == shown
 
+
+def test_a_pattern_led_by_a_tilde_is_an_ordinary_name(tmp_path):
+    """`glob` does not expand `~`: `~$report.docx` (a Word lock file) is listed."""
+    from logic.common.tools.filesystem import list_files
+
+    workspace, _ = _outside_layout(tmp_path)
+    (workspace.root / "~$report.docx").write_text("x")
+    assert list_files(".", "~$*", workspace=workspace) == "~$report.docx"
+
+
+def test_kept_check_scripts_skip_a_link_to_outside(tmp_path):
+    """GHSA-3pfj-322f-pvrm, review: Validate's kept checks do not read through a link."""
+    from logic.workflows.staged import VALIDATE_SCRATCH_DIRECTORY, _keep_checks
+
+    workspace, outside = _outside_layout(tmp_path)
+    scratch = workspace.root / VALIDATE_SCRATCH_DIRECTORY
+    scratch.mkdir()
+    (scratch / "check.py").write_text("print(1)\n")
+    (scratch / "leak.py").symlink_to(outside / "secret.txt")
+    kept: dict[str, str] = {}
+    _keep_checks(workspace, kept)
+    assert kept == {"check.py": "print(1)\n"}
+
+
+def test_search_files_reads_a_link_inside(tmp_path):
+    """A link whose target is inside is still searched."""
+    from logic.common.tools.filesystem import search_files
+
+    workspace, _ = _outside_layout(tmp_path)
+    (workspace.root / "inner.txt").symlink_to(workspace.root / "sub" / "a.txt")
+    assert "inner.txt:1: inside secret" in search_files("secret", workspace=workspace)
+

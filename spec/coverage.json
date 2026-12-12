@@ -79,7 +79,7 @@
     "functions_in_modelled_modules": 642,
     "functions_mirrored": 263,
     "mirrors_diff_tested": 317,
-    "mirrors_total": 508,
+    "mirrors_total": 509,
     "lean_theorems": 596,
     "sorry_free": true
   },
@@ -7261,7 +7261,7 @@
       "dr": "DR-051",
       "kind": "safety",
       "status": "proved",
-      "quote": "`list_files` now refuses a `pattern` that is absolute or holds a `..` part, and lists an entry only when the folder it is in lands inside the workspace; `search_files` does not read a symlinked file whose target is outside it.",
+      "quote": "`list_files` now refuses a `pattern` that is absolute (`/…`, `\\…`) or holds a `..` part, and lists an entry only when the folder it is in lands inside the workspace; `search_files` does not read a symlinked file whose target is outside it.",
       "python": [
         "logic.common.tools.filesystem.list_files",
         "logic.common.tools.filesystem._pattern_escapes",
@@ -16133,6 +16133,13 @@
         "AutoSE.Tools.Listing.patternEscapes"
       ],
       "status": "mirrored+diff-tested"
+    },
+    {
+      "python": "logic.common.tools.filesystem._read_inside",
+      "lean": [
+        "AutoSE.Tools.Listing.searched"
+      ],
+      "status": "mirrored"
     },
     {
       "python": "logic.common.tools.filesystem._search_candidates",

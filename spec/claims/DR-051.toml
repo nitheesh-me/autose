@@ -45,7 +45,7 @@ python = []
 
 [[claim]]
 id = "DR-051.c910"
-quote = "`list_files` now refuses a `pattern` that is absolute or holds a `..` part, and lists an entry only when the folder it is in lands inside the workspace; `search_files` does not read a symlinked file whose target is outside it."
+quote = "`list_files` now refuses a `pattern` that is absolute (`/…`, `\\…`) or holds a `..` part, and lists an entry only when the folder it is in lands inside the workspace; `search_files` does not read a symlinked file whose target is outside it."
 kind = "safety"
 scope = "model"
 reason = ""

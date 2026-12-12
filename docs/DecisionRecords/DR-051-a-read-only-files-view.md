@@ -27,7 +27,7 @@ while a run writes it.
 - A file name that exists in the workspace becomes a link wherever the page
   shows a command or a step, and opens in the view.
 
-**Amended (2026-12-12, GHSA-3pfj-322f-pvrm):** Two of the model's tools reached past that boundary: `list_files` passed its `pattern` to `glob` unchecked, so `../*` listed the workspace's parent and `link/*` a folder a symlink points to, and `search_files` read every file its walk listed, a symlink to `~/.aws/credentials` included. `list_files` now refuses a `pattern` that is absolute or holds a `..` part, and lists an entry only when the folder it is in lands inside the workspace; `search_files` does not read a symlinked file whose target is outside it. A link is still listed by name.
+**Amended (2026-12-12, GHSA-3pfj-322f-pvrm):** Two of the model's tools reached past that boundary: `list_files` passed its `pattern` to `glob` unchecked, so `../*` listed the workspace's parent and `link/*` a folder a symlink points to, and `search_files` read every file its walk listed, a symlink to `~/.aws/credentials` included. `list_files` now refuses a `pattern` that is absolute (`/…`, `\…`) or holds a `..` part, and lists an entry only when the folder it is in lands inside the workspace; `search_files` does not read a symlinked file whose target is outside it. A link is still listed by name, and a `..` part is refused even where it would land inside again. The Validate stage's kept check scripts (`_keep_checks`) skip a link for the same reason.
 
 ## Consequences
 
