@@ -3,7 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-10-18
 - **Decision owners:** AutoSE maintainers
-- **Scope:** new `src/logic/common/browse.py` (`list_workspace`, `read_workspace_file`); `Bridge.files` and `Bridge.file_text` in `src/gui/bridge.py`; `GET /api/files` and `GET /api/file?path=`; new `src/gui/static/files.js` and the file links it puts on commands, steps and Needs you.
+- **Scope:** new `src/logic/common/browse.py` (`list_workspace`, `read_workspace_file`); `Bridge.files` and `Bridge.file_text` in `src/gui/bridge.py`; `GET /api/files` and `GET /api/file?path=`; new `src/gui/static/files.js` and the file links it puts on commands, steps and Needs you. Amended for `list_files` and `search_files` in `src/logic/common/tools/filesystem.py` (GHSA-3pfj-322f-pvrm).
 
 ## Context
 
@@ -26,6 +26,8 @@ while a run writes it.
   file is reported, not shown. A listing stops at 5,000 files.
 - A file name that exists in the workspace becomes a link wherever the page
   shows a command or a step, and opens in the view.
+
+**Amended (2026-12-12, GHSA-3pfj-322f-pvrm):** Two of the model's tools reached past that boundary: `list_files` passed its `pattern` to `glob` unchecked, so `../*` listed the workspace's parent and `link/*` a folder a symlink points to, and `search_files` read every file its walk listed, a symlink to `~/.aws/credentials` included. `list_files` now refuses a `pattern` that is absolute (`/…`, `\…`) or holds a `..` part, and lists an entry only when the folder it is in lands inside the workspace; `search_files` does not read a symlinked file whose target is outside it. A link is still listed by name, and a `..` part is refused even where it would land inside again. The Validate stage's kept check scripts (`_keep_checks`) skip a link for the same reason.
 
 ## Consequences
 

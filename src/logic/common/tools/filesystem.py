@@ -14,11 +14,17 @@ import json
 import os
 import queue
 import re
+import stat
 import subprocess
 import sys
 import threading
 import time
-from collections.abc import Iterator
+
+try:  # not on Windows
+    import fcntl
+except ImportError:  # pragma: no cover
+    fcntl = None  # type: ignore[assignment]
+from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any
 
@@ -200,7 +206,13 @@ def list_files(
     *,
     workspace: Workspace,
 ) -> str:
-    """List entries in a directory, optionally recursing."""
+    """List entries in a directory, optionally recursing.
+
+    The *pattern* is a glob under *directory*: one that is absolute or climbs
+    with ``..`` is refused, and an entry is listed only when the folder it is
+    in lands inside the workspace, so a pattern through a symlinked folder
+    (``link/*``) lists nothing outside either.
+    """
     try:
         root = workspace.resolve(directory)
     except WorkspaceEscapeError as exc:
@@ -209,12 +221,20 @@ def list_files(
         return not_found("directory", directory, workspace)
     if not root.is_dir():
         return f"Error: not a directory: {directory}"
+    if _pattern_escapes(pattern):
+        return (
+            f"Error: pattern must stay inside the directory: {pattern}. "
+            "Give a glob such as '*.py' or 'src/*', and name another folder with directory."
+        )
 
+    folders: dict[Path, bool] = {}
     if recursive:
         matches = sorted(
             path
             for path in root.rglob(pattern)
-            if path.is_file() and not _is_skipped(path, root)
+            if path.is_file()
+            and not _is_skipped(path, root)
+            and _folder_inside(path, workspace, folders)
         )
     else:
         # Skipped directories are filtered here as well as in the recursive
@@ -224,7 +244,7 @@ def list_files(
         matches = sorted(
             path
             for path in root.glob(pattern)
-            if path.name not in _SKIP_DIRECTORIES
+            if path.name not in _SKIP_DIRECTORIES and _folder_inside(path, workspace, folders)
         )
     if not matches:
         return f"No files matching '{pattern}' in {directory}"
@@ -263,8 +283,8 @@ _CHILD_CPU_SECONDS = int(SEARCH_TIMEOUT_SECONDS) + 5
 #: `search_files` always read them; one that is not a regular file (a named
 #: pipe, say) is skipped, since reading it could block for ever.
 _MATCHER = """
-import json, os, re, stat, sys
-job = json.load(sys.stdin)
+import json, re, sys
+job = json.loads(sys.stdin.readline())
 try:
     import resource
     resource.setrlimit(resource.RLIMIT_CPU, (job["cpu"], job["cpu"] + 5))
@@ -275,14 +295,8 @@ regex = re.compile(job["pattern"], re.IGNORECASE)
 sys.stdout.write(".\\n")
 sys.stdout.flush()
 found = 0
-for index, path in enumerate(job["paths"]):
-    try:
-        if not stat.S_ISREG(os.stat(path).st_mode):
-            continue
-        with open(path, encoding="utf-8", errors="replace") as handle:
-            content = handle.read()
-    except OSError:
-        continue
+for entry in sys.stdin:
+    index, content = json.loads(entry)
     for number, line in enumerate(content.splitlines(), start=1):
         if regex.search(line):
             sys.stdout.write(json.dumps([index, number, line]) + "\\n")
@@ -322,7 +336,9 @@ def search_files(
 
     cap = max(1, int(max_results))
     paths = list(_search_candidates(root, file_pattern))
-    hits, outcome = _match_in_child(text, paths, cap)
+    hits, outcome = _match_in_child(
+        text, paths, cap, lambda path: read_inside(path, workspace)
+    )
     results: list[str] = []
     for index, number, line in hits:
         filepath = paths[index]
@@ -345,9 +361,14 @@ def search_files(
 
 
 def _match_in_child(
-    pattern: str, paths: list[Path], cap: int
+    pattern: str, paths: list[Path], cap: int, read: Callable[[Path], str | None]
 ) -> tuple[list[tuple[int, int, str]], str]:
     """Match *pattern* against the lines of *paths* in a child process.
+
+    The files are read here, with *read* (`read_inside`, which keeps the
+    reading inside the workspace, GHSA-3pfj-322f-pvrm), and their text is
+    handed to the child one file per line: the child opens nothing itself.
+    A file *read* refuses is skipped.
 
     Returns the matches found, as ``(path index, line number, line)``, and
     how the search ended: ``"done"``, ``"timeout"`` (silent for
@@ -357,14 +378,14 @@ def _match_in_child(
     out, a ctrl-c included.
     """
     job = json.dumps(
-        {"pattern": pattern, "paths": [str(p) for p in paths], "cap": cap,
+        {"pattern": pattern, "cap": cap,
          "every": _PROGRESS_LINES, "cpu": _CHILD_CPU_SECONDS}
     )
     try:
         # -I: the child ignores PYTHON* variables, the user's site and the
         # current directory, so nothing in the workspace is imported. It also
-        # ignores PYTHONUTF8, so UTF-8 mode is passed on as a flag: paths are
-        # then encoded as this process encodes them.
+        # ignores PYTHONUTF8, so UTF-8 mode is passed on as a flag. The job is
+        # ASCII (`json.dumps` escapes the rest), whatever the child's encoding.
         utf8 = ["-X", "utf8"] if sys.flags.utf8_mode else []
         # On Windows the child starts suspended and is put in a job object
         # set to end what it holds when its handle closes, as background
@@ -421,9 +442,16 @@ def _match_in_child(
         # caller past the limits on a job larger than the pipe holds.
         assert child.stdin is not None
         try:
-            child.stdin.write(job.encode("utf-8"))
-        except OSError:
-            pass  # it exited already; its return code says how
+            child.stdin.write(job.encode("utf-8") + b"\n")
+            for index, path in enumerate(paths):
+                if overran.is_set() or child.poll() is not None:
+                    break
+                content = read(path)
+                if content is None:
+                    continue
+                child.stdin.write(json.dumps([index, content]).encode("utf-8") + b"\n")
+        except (OSError, ValueError):
+            pass  # it exited, or was killed; its return code says how
         try:
             child.stdin.close()
         except OSError:
@@ -568,6 +596,83 @@ def write_file(
     target.write_text(content, encoding="utf-8", newline="")
     wrote = f"Wrote {len(content.splitlines())} line(s) to {workspace.display(target)}"
     return wrote + python_problem(target, content)
+
+
+def _pattern_escapes(pattern: str) -> bool:
+    """Whether a `list_files` glob is absolute (`/…`, `\\…`) or has a ``..`` part.
+
+    A ``..`` part is refused even where it would land inside again
+    (`src/../tests/*`): name the folder with *directory* instead. `glob`
+    does not expand `~`, so `~$report.docx` is an ordinary name.
+    """
+    text = str(pattern)
+    return text.startswith(("/", "\\")) or Path(text).is_absolute() or ".." in re.split(r"[/\\]", text)
+
+
+def read_inside(
+    path: Path, workspace: Workspace, limit: int | None = None, *, strict: bool = False
+) -> str | None:
+    """*path*'s text, or None when it is not a regular file inside the workspace.
+
+    A walk does not enter a linked folder, but it does list a linked file:
+    one whose target is outside is not read (GHSA-3pfj-322f-pvrm). The path
+    is resolved and checked, then opened without following a link (and
+    without waiting on a pipe). What decides is the opened file itself:
+    where the system says the descriptor is (`/proc/self/fd`, or
+    `F_GETPATH`) must lie inside the workspace, so no link swapped in for
+    the file or a folder above it, at any point, can be read (tested on
+    Linux; macOS's `F_GETPATH` is not exercised here). Where the system
+    cannot say, the path is resolved and checked again and must name the
+    opened file, which covers one swap. Newlines are read as `read_text` reads them. With
+    *limit*, a larger file is not read; with *strict*, text that is not
+    UTF-8 is not read either.
+    """
+    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
+    try:
+        if not stat.S_ISREG(os.stat(workspace.resolve(path)).st_mode):
+            return None
+        descriptor = os.open(workspace.resolve(path), flags)
+        with open(descriptor, "rb") as handle:
+            opened = os.fstat(handle.fileno())
+            if not stat.S_ISREG(opened.st_mode):
+                return None
+            where = _descriptor_path(handle.fileno())
+            if where is not None:
+                # Already a real path: compared as text, not resolved again.
+                root = workspace.root
+                if Path(where) != root and root not in Path(where).parents:
+                    return None
+            else:
+                named = os.stat(workspace.resolve(path))
+                if (opened.st_dev, opened.st_ino) != (named.st_dev, named.st_ino):
+                    return None
+            if limit is not None and opened.st_size > limit:
+                return None
+            data = handle.read()
+        text = data.decode("utf-8", errors="strict" if strict else "replace")
+        return text.replace("\r\n", "\n").replace("\r", "\n")
+    except (OSError, WorkspaceEscapeError, ValueError):
+        return None
+
+
+def _descriptor_path(descriptor: int) -> str | None:
+    """Where the system says an open file is, or None if it cannot say."""
+    proc = Path(f"/proc/self/fd/{descriptor}")
+    if proc.is_symlink():
+        return os.readlink(proc)
+    getpath = getattr(fcntl, "F_GETPATH", None) if fcntl is not None else None
+    if getpath is not None:
+        raw = fcntl.fcntl(descriptor, getpath, bytes(1024))
+        return os.fsdecode(raw.split(b"\0", 1)[0])
+    return None
+
+
+def _folder_inside(path: Path, workspace: Workspace, seen: dict[Path, bool]) -> bool:
+    """Whether the folder *path* is listed from lands inside the workspace (*seen* caches it)."""
+    folder = path.parent
+    if folder not in seen:
+        seen[folder] = workspace.contains(folder)
+    return seen[folder]
 
 
 def _matches_name(name: str, pattern: str) -> bool:

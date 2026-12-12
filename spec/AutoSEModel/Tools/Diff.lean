@@ -9,6 +9,7 @@ import AutoSEModel.Tools.Stages
 import AutoSEModel.Tools.Git
 import AutoSEModel.Tools.Env
 import AutoSEModel.Tools.Names
+import AutoSEModel.Tools.Listing
 
 namespace AutoSE.Tools.Diff
 open Lean
@@ -216,6 +217,7 @@ def eval (fn : String) (j : Json) : Except String Json := do
     return match Tools.dispatch schema (← pairs "bound") (← pairs "model") with
       | some args => Json.mkObj [("args", toJson (args.map fun kv => (kv.1, kv.2)).toArray)]
       | none => Json.mkObj [("refused", toJson true)]
+  | "tools_pattern_escapes" => return toJson (Listing.patternEscapes (← str j "pattern").toList)
   | "tools_git_translate" =>
     let r := Git.translate String.toLower (← j.getObjValAs? Bool "ok") (← str j "output")
     return Json.mkObj [("ok", toJson r.1), ("output", toJson r.2)]

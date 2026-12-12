@@ -41,6 +41,7 @@ from ..common.context import ContextBudget
 from ..common.events import Event, EventSink
 from ..common.memory import ArtifactTooLargeError, RequestMemory
 from ..common.tool_output import BoundedToolOutput, FileToolOutputStore
+from ..common.tools.filesystem import read_inside
 from ..errors import (
     ContextBudgetError,
     IterationBudgetExhausted,
@@ -1451,17 +1452,19 @@ def _keep_checks(workspace, kept: dict[str, str]) -> None:
         if not root.is_dir():
             return
         for path in sorted(root.rglob("*")):
-            if not path.is_file() or path.name.startswith(EARLIER_CHECK_PREFIX):
+            # A link is not a check this pass wrote, and may point outside the
+            # workspace (GHSA-3pfj-322f-pvrm).
+            if path.is_symlink() or not path.is_file() or path.name.startswith(EARLIER_CHECK_PREFIX):
                 continue
             relative = path.relative_to(root).as_posix()
             if "/" in relative or path.stat().st_size > _MAX_KEPT_CHECK_BYTES:
                 continue
             if relative not in kept and len(kept) >= _MAX_KEPT_CHECKS:
                 continue
-            try:
-                kept[relative] = path.read_text(encoding="utf-8")
-            except (OSError, UnicodeDecodeError):
-                continue
+            # Read so that a link swapped in after the check is not followed.
+            text = read_inside(path, workspace, _MAX_KEPT_CHECK_BYTES, strict=True)
+            if text is not None:
+                kept[relative] = text
     except Exception:  # noqa: BLE001, S110 - keeping checks must never fail the run
         pass
 
