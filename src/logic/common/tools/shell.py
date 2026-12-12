@@ -17,10 +17,12 @@ start with a path, so it is not a path.
 read the command string, so they catch the mistake a model
 actually makes — reaching for ``/etc/...`` or ``~/`` out of habit — and they
 do not survive deliberate evasion: a subshell, an expanded variable, or a
-base64-decoded path all reach the shell unexamined. That is acceptable only
-because approval is the real gate and a human has read the command. Anything
-stronger needs OS-level confinement, which is a separate decision from this
-one.
+base64-decoded path all reach the shell unexamined, and so did shapes nobody
+listed (a quoted path, a here-document fed to ``sh``, ``-f/etc/hostname``).
+The confinement is the sandbox (DR-086, :mod:`logic.common.sandbox`): where
+one is available every command, in the foreground and in the background, runs
+inside it, with the workspace the only place it can write. These checks stay
+in front of it as a second layer, and are all there is where no sandbox is.
 
 A command meant to keep running — one ending in ``&``, or called with
 ``background`` — is not run here to completion: it is handed to the session's
@@ -38,6 +40,7 @@ from pathlib import Path
 
 from ...errors import WorkspaceEscapeError
 from ...limits import describe_limit, duration_limit
+from .. import sandbox
 from ..environment import child_environment
 from ..processes import ProcessManager, background_form
 from ..tool import NothingStarted
@@ -143,6 +146,10 @@ def run_command(
         # knows no command ran (DR-070, #121).
         if refusal:
             return NothingStarted(refusal)
+        # `sandbox.mode: require` with no sandbox here: nothing runs (DR-086).
+        unconfined = sandbox.refusal()
+        if unconfined:
+            return NothingStarted(unconfined)
         if not resolved_cwd.is_dir():
             return NothingStarted(f"Error: working directory not found: {cwd}")
     except (OSError, ValueError, RuntimeError) as exc:
@@ -161,6 +168,7 @@ def run_command(
             processes=processes,
             cwd=resolved_cwd,
             shown_cwd="." if moved else cwd,
+            root=workspace.root,
         )
         # Said here too, or a model that keeps sending the wrong cwd with
         # background=true is never told (DR-085, #74).
@@ -170,10 +178,12 @@ def run_command(
         result = moved + started
         return result + invisible_note(result)
 
+    # In the sandbox when there is one (DR-086); as before when there is not.
+    boxed = sandbox.shell(command, root=workspace.root, cwd=resolved_cwd)
     try:
-        completed = subprocess.run(  # noqa: S602 - shell is the point of this tool
-            command,
-            shell=True,
+        completed = subprocess.run(  # noqa: S603 - shell is the point of this tool
+            boxed or command,
+            shell=boxed is None,
             cwd=resolved_cwd,
             capture_output=True,
             # As background processes do: the command never reads the
@@ -188,6 +198,10 @@ def run_command(
             # must read its own configuration, not the shell AutoSE started in
             # (DR-073).
             env=child_environment(),
+            # Sandboxed, in a session of its own: no controlling terminal to
+            # type into, and a timeout's kill of bubblewrap ends everything
+            # inside with it.
+            start_new_session=boxed is not None,
         )
     except subprocess.TimeoutExpired:
         return (

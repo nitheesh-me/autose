@@ -1,10 +1,10 @@
 {
   "summary": {
-    "claims": 715,
-    "in_scope": 599,
+    "claims": 725,
+    "in_scope": 604,
     "by_status": {
-      "out-of-scope": 116,
-      "proved": 576,
+      "out-of-scope": 121,
+      "proved": 581,
       "unmodelled": 23
     },
     "settled_pct": 96.2,
@@ -27,6 +27,7 @@
       "logic.common.memory",
       "logic.common.processes",
       "logic.common.repository",
+      "logic.common.sandbox",
       "logic.common.tool",
       "logic.common.tool_output",
       "logic.common.tools.background",
@@ -75,11 +76,11 @@
       "tui.headless",
       "tui.interrupt"
     ],
-    "functions_in_modelled_modules": 644,
-    "functions_mirrored": 264,
-    "mirrors_diff_tested": 320,
-    "mirrors_total": 508,
-    "lean_theorems": 569,
+    "functions_in_modelled_modules": 655,
+    "functions_mirrored": 266,
+    "mirrors_diff_tested": 322,
+    "mirrors_total": 510,
+    "lean_theorems": 574,
     "sorry_free": true
   },
   "by_dr": {
@@ -373,6 +374,10 @@
       "proved": 34,
       "unmodelled": 2,
       "out-of-scope": 2
+    },
+    "DR-086": {
+      "proved": 5,
+      "out-of-scope": 5
     }
   },
   "claims": [
@@ -11391,6 +11396,154 @@
       ],
       "refuted_by": [],
       "reason": ""
+    },
+    {
+      "id": "DR-086.c1",
+      "dr": "DR-086",
+      "kind": "safety",
+      "status": "proved",
+      "quote": "The workspace read-write. It is the only read-write entry.",
+      "python": [
+        "logic.common.sandbox.mount_table",
+        "logic.common.sandbox.resolve_mount"
+      ],
+      "proved_by": [
+        "AutoSE.Tools.Sandbox.write_persists_only_in_workspace"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-086.c2",
+      "dr": "DR-086",
+      "kind": "safety",
+      "status": "proved",
+      "quote": "A later entry covers an earlier one on its own path and below, so what a path is, is decided by the last entry at it or above it",
+      "python": [
+        "logic.common.sandbox.resolve_mount"
+      ],
+      "proved_by": [
+        "AutoSE.Tools.Sandbox.later_entry_decides"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-086.c3",
+      "dr": "DR-086",
+      "kind": "safety",
+      "status": "proved",
+      "quote": "Secrets hidden, wherever they are and last, so no entry above can show them again",
+      "python": [
+        "logic.common.sandbox.mount_table",
+        "logic.common.sandbox.resolve_mount"
+      ],
+      "proved_by": [
+        "AutoSE.Tools.Sandbox.hidden_stays_hidden"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-086.c4",
+      "dr": "DR-086",
+      "kind": "safety",
+      "status": "proved",
+      "quote": "The home directory replaced by an empty directory in memory.",
+      "python": [
+        "logic.common.sandbox.mount_table",
+        "logic.common.sandbox.resolve_mount"
+      ],
+      "proved_by": [
+        "AutoSE.Tools.Sandbox.home_is_a_stand_in"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-086.c5",
+      "dr": "DR-086",
+      "kind": "safety",
+      "status": "proved",
+      "quote": "The shapes the shell check missed have no effect outside the workspace any more where the sandbox runs",
+      "python": [
+        "logic.common.sandbox.mount_table",
+        "logic.common.sandbox.resolve_mount",
+        "logic.common.tools.shell.run_command"
+      ],
+      "proved_by": [
+        "AutoSE.Tools.Sandbox.confined_whatever_the_command"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-086.c6",
+      "dr": "DR-086",
+      "kind": "safety",
+      "status": "out-of-scope",
+      "quote": "Every command AutoSE runs for the agent runs in a bubblewrap sandbox where one is available.",
+      "python": [
+        "logic.common.tools.shell.run_command",
+        "logic.common.tools.background.start_in_background",
+        "logic.automation.run_watch_command",
+        "logic.common.repository.run_git"
+      ],
+      "proved_by": [],
+      "refuted_by": [],
+      "reason": "Which call sites wrap their process is wiring, not a function the model mirrors; tests/test_sandbox.py runs each of them (foreground, background, watcher, git) through the real sandbox."
+    },
+    {
+      "id": "DR-086.c7",
+      "dr": "DR-086",
+      "kind": "safety",
+      "status": "out-of-scope",
+      "quote": "never from a workspace's `.autose/config.yaml`: the commands being confined can write that file.",
+      "python": [
+        "logic.config.load_config"
+      ],
+      "proved_by": [],
+      "refuted_by": [],
+      "reason": "Config loading reads files; tests/test_sandbox.py checks a workspace's sandbox section is ignored."
+    },
+    {
+      "id": "DR-086.c8",
+      "dr": "DR-086",
+      "kind": "ux",
+      "status": "out-of-scope",
+      "quote": "commands run as before, under the shell check alone. The start-up warnings say so once, with the reason.",
+      "python": [
+        "logic.common.sandbox.notice",
+        "logic.common.sandbox.wrap"
+      ],
+      "proved_by": [],
+      "refuted_by": [],
+      "reason": "Depends on the machine (whether bubblewrap runs); tests/test_sandbox.py checks the fallback with bubblewrap made unavailable."
+    },
+    {
+      "id": "DR-086.c9",
+      "dr": "DR-086",
+      "kind": "safety",
+      "status": "out-of-scope",
+      "quote": "`sandbox: {mode: require}` refuses every command instead, saying why",
+      "python": [
+        "logic.common.sandbox.refusal",
+        "logic.common.tools.shell.run_command"
+      ],
+      "proved_by": [],
+      "refuted_by": [],
+      "reason": "Depends on the machine; tests/test_sandbox.py checks the refusal with bubblewrap made unavailable."
+    },
+    {
+      "id": "DR-086.c10",
+      "dr": "DR-086",
+      "kind": "safety",
+      "status": "out-of-scope",
+      "quote": "a command is approved, then checked, then run in the sandbox.",
+      "python": [],
+      "proved_by": [],
+      "refuted_by": [],
+      "reason": "The approval gate is modelled under DR-012; the sandbox only wraps the process run_command starts after it."
     }
   ],
   "python": [
@@ -12994,6 +13147,11 @@
       "lean": []
     },
     {
+      "python": "logic.common.processes.BackgroundProcess.sandboxed",
+      "status": "untouched",
+      "lean": []
+    },
+    {
       "python": "logic.common.processes.BackgroundProcess.signal_stop",
       "status": "untouched",
       "lean": []
@@ -13123,6 +13281,60 @@
         "AutoSE.Tools.Env.gitEnv",
         "AutoSE.Tools.Git.argv"
       ]
+    },
+    {
+      "python": "logic.common.sandbox.configure",
+      "status": "untouched",
+      "lean": []
+    },
+    {
+      "python": "logic.common.sandbox.current_settings",
+      "status": "untouched",
+      "lean": []
+    },
+    {
+      "python": "logic.common.sandbox.mount_table",
+      "status": "mirrored+diff-tested",
+      "lean": [
+        "AutoSE.Tools.Sandbox.mountTable"
+      ]
+    },
+    {
+      "python": "logic.common.sandbox.notice",
+      "status": "untouched",
+      "lean": []
+    },
+    {
+      "python": "logic.common.sandbox.refusal",
+      "status": "untouched",
+      "lean": []
+    },
+    {
+      "python": "logic.common.sandbox.resolve_mount",
+      "status": "mirrored+diff-tested",
+      "lean": [
+        "AutoSE.Tools.Sandbox.resolveMount"
+      ]
+    },
+    {
+      "python": "logic.common.sandbox.shell",
+      "status": "untouched",
+      "lean": []
+    },
+    {
+      "python": "logic.common.sandbox.status",
+      "status": "untouched",
+      "lean": []
+    },
+    {
+      "python": "logic.common.sandbox.table_for",
+      "status": "untouched",
+      "lean": []
+    },
+    {
+      "python": "logic.common.sandbox.wrap",
+      "status": "untouched",
+      "lean": []
     },
     {
       "python": "logic.common.tool.Tool.clone",

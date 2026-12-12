@@ -165,6 +165,13 @@ def webOutJson : Web.Fetch.Out → Json
   | .page => toJson ["page"]
   | .emptyQuery => toJson ["empty_query"]
 
+def sandboxKindName : Tools.Sandbox.Kind → String
+  | .ro => "ro" | .rw => "rw" | .tmpfs => "tmpfs" | .dev => "dev" | .proc => "proc"
+  | .hide => "hide" | .overlay => "overlay"
+
+def sandboxMountJson (m : Tools.Sandbox.Mount) : Json :=
+  Json.mkObj [("kind", toJson (sandboxKindName m.kind)), ("path", toJson m.path)]
+
 def eval (j : Json) : Except String Json := do
   match ← getStr j "fn" with
   | "ratchet" =>
@@ -217,6 +224,29 @@ def eval (j : Json) : Except String Json := do
     return toJson (reprStr (Retry.classifyOpenAI (← j.getObjValAs? Nat "code") (← getStrs j "hints")))
   | "classify_in_stream" =>
     return toJson (reprStr (Retry.classifyInStream (← getStrs j "hints")))
+  | "sandbox_mount_table" =>
+    let paths (k : String) : Except String (List (List String)) := do
+      let a ← j.getObjValAs? (Array (Array String)) k
+      pure (a.toList.map Array.toList)
+    let home : Option (List String) ← match j.getObjVal? "home" with
+      | .ok Json.null | .error _ => pure none
+      | .ok v => do pure (some (← fromJson? (α := Array String) v).toList)
+    let root := (← j.getObjValAs? (Array String) "root").toList
+    let t := Tools.Sandbox.mountTable root home (← paths "tools") (← paths "caches")
+      (← paths "run_keep") (← paths "shown") (← paths "protected") (← paths "hidden")
+    return toJson (t.map sandboxMountJson)
+  | "sandbox_resolve" =>
+    let entries ← j.getObjValAs? (Array Json) "table"
+    let t ← entries.toList.mapM fun e => do
+      let kind ← match ← e.getObjValAs? String "kind" with
+        | "ro" => pure Tools.Sandbox.Kind.ro | "rw" => pure .rw | "tmpfs" => pure .tmpfs
+        | "dev" => pure .dev | "proc" => pure .proc | "hide" => pure .hide
+        | "overlay" => pure .overlay | other => throw s!"unknown kind {other}"
+      pure ({ kind, path := (← e.getObjValAs? (Array String) "path").toList } : Tools.Sandbox.Mount)
+    let p := (← j.getObjValAs? (Array String) "path").toList
+    return match Tools.Sandbox.resolveMount t p with
+      | some m => sandboxMountJson m
+      | none => Json.null
   | "context_reserved_output" => Context.Json.evalFn "context_reserved_output" j
   | "context_message_budget" => Context.Json.evalFn "context_message_budget" j
   | "context_max_output" => Context.Json.evalFn "context_max_output" j

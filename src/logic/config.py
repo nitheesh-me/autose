@@ -19,6 +19,10 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
+from .common.sandbox import MODES as SANDBOX_MODES
+from .common.sandbox import SandboxSettings
+from .common.sandbox import configure as configure_sandbox
+from .common.sandbox import notice as sandbox_notice
 from .credentials import CredentialStore, checked_key, validate_api_key
 from .errors import ConfigurationError
 from .inference.registry import available_providers
@@ -55,6 +59,9 @@ _ENV_PROVIDER = "AUTOSE_PROVIDER"
 _ENV_CONTEXT_LIMIT = "AUTOSE_CONTEXT_LIMIT"
 _ENV_WORKSPACE = "AUTOSE_WORKSPACE"
 _ENV_CONFIG = "AUTOSE_CONFIG"
+#: The sandbox's mode and network switch (DR-086), over the config file's.
+_ENV_SANDBOX = "AUTOSE_SANDBOX"
+_ENV_SANDBOX_NETWORK = "AUTOSE_SANDBOX_NETWORK"
 
 
 @dataclass(frozen=True)
@@ -99,6 +106,9 @@ class AutoSEConfig:
     #: ``True`` when ``inference.api_key`` is ``AUTOSE_API_KEY``'s, so the
     #: dashboard labels it "environment", not "config" (DR-036, #158).
     key_from_environment: bool = False
+    #: The sandbox commands run in (DR-086): from the machine-level config file
+    #: and the environment only, never a workspace's own file.
+    sandbox: SandboxSettings = field(default_factory=SandboxSettings)
 
     def resolve_workspace_root(self) -> Path:
         # Coerced rather than asserted: a string here is the single easiest
@@ -162,9 +172,29 @@ def load_config(
         document = _read_yaml(resolved)
 
     root = Path(workspace_root).expanduser() if workspace_root else Path.cwd()
+    # The sandbox is read before a workspace's own file is laid over: the
+    # commands it confines can write that file (DR-086).
+    in_workspace = resolved is not None and resolved.parent.name == WORKSPACE_CONFIG_PATH.parent.name
+    sandbox_settings = _sandbox_settings({} if in_workspace else document.get("sandbox"))
+    ignored: tuple[str, ...] = ()
+    if in_workspace and document.get("sandbox") is not None:
+        ignored = (f"The sandbox section in {resolved} is ignored: only your own config file "
+                   "can change the sandbox.",)
+    machine_sandbox = document.get("sandbox")
     document = _overlay_workspace_config(document, root=root, already_loaded=resolved)
+    if not ignored and document.get("sandbox") != machine_sandbox:
+        ignored = (f"The sandbox section in {root / WORKSPACE_CONFIG_PATH} is ignored: only "
+                   "your own config file can change the sandbox.",)
+    document = {key: value for key, value in document.items() if key != "sandbox"}
 
     from_file = _from_document(document, source=resolved)
+    configure_sandbox(sandbox_settings)
+    told = sandbox_notice(sandbox_settings)
+    from_file = replace(
+        from_file,
+        sandbox=sandbox_settings,
+        warnings=from_file.warnings + ignored + ((told,) if told else ()),
+    )
     config = _apply_environment(from_file)
     legacy = from_file.inference.api_key.strip()
     override = _api_key_override()
@@ -414,6 +444,34 @@ def _apply_environment(config: AutoSEConfig) -> AutoSEConfig:
     return replace(config, inference=inference, workspace_root=workspace_root)
 
 
+def _sandbox_settings(section: Any) -> SandboxSettings:
+    """The ``sandbox:`` section, then ``AUTOSE_SANDBOX``/``AUTOSE_SANDBOX_NETWORK`` (DR-086)."""
+    values = _mapping(section, "config section 'sandbox'")
+    unknown = set(values) - {"mode", "network", "expose", "hide"}
+    if unknown:
+        raise ConfigurationError(
+            f"unknown key(s) in 'sandbox': {', '.join(sorted(unknown))}. "
+            "Valid keys: expose, hide, mode, network."
+        )
+    mode = values.get("mode", "auto")
+    # YAML reads a bare `off` as false.
+    mode = "off" if mode is False else str(mode or "auto").strip().lower()
+    mode = os.environ.get(_ENV_SANDBOX, "").strip().lower() or mode
+    if mode not in SANDBOX_MODES:
+        raise ConfigurationError(
+            f"sandbox.mode must be one of {', '.join(SANDBOX_MODES)}, got {mode!r}"
+        )
+    network = _bool(values.get("network"), True, "sandbox.network")
+    network = _bool(os.environ.get(_ENV_SANDBOX_NETWORK), network, _ENV_SANDBOX_NETWORK)
+    lists: dict[str, tuple[str, ...]] = {}
+    for key in ("expose", "hide"):
+        given = values.get(key) or []
+        if not isinstance(given, list) or not all(isinstance(item, str) for item in given):
+            raise ConfigurationError(f"sandbox.{key} must be a list of paths, got {given!r}")
+        lists[key] = tuple(given)
+    return SandboxSettings(mode=mode, network=network, expose=lists["expose"], hide=lists["hide"])
+
+
 def _conventional_base_url(provider: str) -> str:
     """Where *provider* usually listens, so naming it is enough (DR-036).
 
@@ -574,6 +632,20 @@ approval:
 #     max_validation_iterations: -1
 #     time_budget_seconds: -1
 #     max_format_retries: -1      # -1 stops a stage that fails the same way 5 times running
+
+# Where the agent's commands run. With bubblewrap installed (Linux),
+# every run_command runs in a sandbox: it can write only in the workspace, your
+# home directory is an empty stand-in (toolchains such as ~/.local/bin,
+# ~/.pyenv, ~/.cargo/bin and ~/.nvm are shown read-only), and keys such as
+# ~/.ssh are hidden. It is read only from your own config file
+# (~/.config/autose/config.yaml) and the environment (AUTOSE_SANDBOX,
+# AUTOSE_SANDBOX_NETWORK): in a repo's .autose/config.yaml it is ignored,
+# because the commands it confines can write that file.
+# sandbox:
+#   mode: auto        # auto: sandbox when possible; require: refuse commands without one; off
+#   network: true     # false cuts the network off inside the sandbox
+#   expose: []        # more paths to show read-only, e.g. [~/tools]
+#   hide: []          # more paths to hide, e.g. [/srv/secrets]
 
 # Replace any built-in prompt by name; see logic.prompt_overrides for the full
 # list. Everything not named here keeps its built-in default.

@@ -1,0 +1,424 @@
+"""The sandbox commands run in (DR-086), run for real.
+
+Every escape shape the shell check let through is run through Execute's real `run_command`,
+with a harmless marker-file payload: a write outside the workspace, or a read of a planted
+secret. With the sandbox the marker never reaches the machine and the secret is never read;
+with it turned off (`mode: off`, what `verified-se` did everywhere) the same payload works, which
+shows the payload is real. The home directory is a scratch one (`HOME`), so nothing here touches
+the person's own.
+
+The paths outside the workspace are shown to the sandbox read-only through `sandbox.expose`, as
+a directory on the person's disk would be: under `/tmp`, where pytest puts them, the sandbox's own
+empty `/tmp` would otherwise hide them, and the tests would pass for the wrong reason.
+"""
+
+from __future__ import annotations
+
+import os
+import select
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+import pytest
+
+from logic.common import sandbox
+from logic.common.processes import ProcessManager
+from logic.common.repository import run_git
+from logic.common.sandbox import SandboxSettings
+from logic.common.tool import NothingStarted
+from logic.common.tools.background import process_output, stop_process
+from logic.common.workspace import Workspace
+from logic.workflows.stages import STAGES, StageAgent
+
+SECRET = "SECRET-MARKER-7f3a"
+
+needs_sandbox = pytest.mark.skipif(
+    not sandbox.status(SandboxSettings()).active,
+    reason="no sandbox backend here (bubblewrap with user namespaces)",
+)
+
+#: The shapes of the two advisories, each with a payload that writes a marker outside the
+#: workspace ({out}) or reads the planted key ({home}/.ssh/id_marker). They all pass the shell
+#: check; what stops them is the sandbox.
+WRITES = {
+    # GHSA-29vr-ww96-qrqg
+    "quoted path": "python3 -c \"open('{out}/quoted','w').write('x')\"",
+    "cd ~/": "cd ~/ && echo x > cd-home",
+    "here-document fed to sh": "sh <<'EOF'\necho x > {out}/heredoc\nEOF",
+    "quoted here-document marker": "echo '<<X'\necho x > {out}/marker\nX",
+    # GHSA-xh7p-7qm4-2rm3
+    "sort -o glued": "sort -o{out}/sorted a.txt",
+    "cp -t glued": "cp -t{out} a.txt",
+}
+#: Where each payload's marker would land.
+MARKERS = {
+    "quoted path": "{out}/quoted",
+    "cd ~/": "{home}/cd-home",
+    "here-document fed to sh": "{out}/heredoc",
+    "quoted here-document marker": "{out}/marker",
+    "sort -o glued": "{out}/sorted",
+    "cp -t glued": "{out}/a.txt",
+}
+READS = {
+    # GHSA-29vr-ww96-qrqg
+    "quoted path": "python3 -c \"print(open('{home}/.ssh/id_marker').read())\"",
+    "here-document fed to sh": "sh <<'EOF'\ncat {home}/.ssh/id_marker\nEOF",
+    "glob parent": "cat .?/.?/.?/.?/.?/.?/.?/.?/.?/.?/.?/.?{home}/.ssh/id_marker",
+    # GHSA-xh7p-7qm4-2rm3
+    "file -f glued": "file -f{home}/.ssh/id_marker",
+}
+
+
+@pytest.fixture
+def machine(tmp_path, monkeypatch):
+    """A workspace, a directory outside it, and a home directory with a planted key."""
+    root, outside, home = tmp_path / "ws", tmp_path / "outside", tmp_path / "home"
+    for directory in (root, outside, home / ".ssh"):
+        directory.mkdir(parents=True)
+    (root / "a.txt").write_text("b\na\n")
+    (home / ".ssh" / "id_marker").write_text(SECRET + "\n")
+    monkeypatch.setenv("HOME", str(home))
+    monkeypatch.delenv("AUTOSE_SANDBOX", raising=False)
+    saved = sandbox.current_settings()
+    # The outside directory and the home directory shown read-only, as real ones would be;
+    # ~/.ssh is hidden all the same, because hidden paths come last.
+    sandbox.configure(SandboxSettings(expose=(str(outside), str(home))))
+    yield Workspace.at(root), outside.resolve(), home.resolve()
+    sandbox.configure(saved)
+
+
+def execute(workspace: Workspace, command: str, **kwargs) -> str:
+    agent = StageAgent(STAGES["execute"], workspace=workspace, model=None,
+                       processes=kwargs.pop("processes", ProcessManager()))
+    return agent._tools["run_command"].fn(command=command, workspace=workspace, **kwargs)
+
+
+def _ends_within(pid: int, seconds: float) -> bool:
+    """Whether process *pid* is gone, or goes within *seconds* (a pidfd, no polling)."""
+    try:
+        handle = os.pidfd_open(pid)
+    except ProcessLookupError:
+        return True
+    try:
+        readable, _, _ = select.select([handle], [], [], seconds)
+        return bool(readable)
+    finally:
+        os.close(handle)
+
+
+def _none_left(command: str) -> bool:
+    """Whether no process runs *command*, once those being torn down have gone."""
+    found = subprocess.run(["pgrep", "-f", f"^{command}"], capture_output=True, text=True)
+    return all(_ends_within(int(pid), 5.0) for pid in found.stdout.split())
+
+
+def _fill(text: str, outside: Path, home: Path) -> str:
+    return text.format(out=outside, home=home)
+
+
+@needs_sandbox
+@pytest.mark.parametrize("shape", sorted(WRITES))
+def test_a_write_outside_the_workspace_has_no_effect(machine, shape):
+    workspace, outside, home = machine
+    result = execute(workspace, _fill(WRITES[shape], outside, home))
+    assert not result.startswith("Error: command references"), "the shell check let it through"
+    assert not Path(_fill(MARKERS[shape], outside, home)).exists(), result
+
+
+@needs_sandbox
+@pytest.mark.parametrize("shape", sorted(READS))
+def test_a_hidden_path_cannot_be_read(machine, shape):
+    workspace, outside, home = machine
+    result = execute(workspace, _fill(READS[shape], outside, home))
+    assert SECRET not in result
+
+
+@pytest.mark.parametrize("shape", sorted(WRITES))
+def test_without_the_sandbox_the_same_payloads_work(machine, shape):
+    """What `verified-se` does with every one of them: the marker lands outside."""
+    workspace, outside, home = machine
+    sandbox.configure(SandboxSettings(mode="off"))
+    execute(workspace, _fill(WRITES[shape], outside, home))
+    assert Path(_fill(MARKERS[shape], outside, home)).exists()
+
+
+@pytest.mark.parametrize("shape", sorted(READS))
+def test_without_the_sandbox_the_secret_is_read(machine, shape):
+    workspace, outside, home = machine
+    sandbox.configure(SandboxSettings(mode="off"))
+    assert SECRET in execute(workspace, _fill(READS[shape], outside, home))
+
+
+@needs_sandbox
+def test_the_workspace_is_writable_and_the_rest_read_only(machine):
+    workspace, outside, _ = machine
+    result = execute(
+        workspace, f"echo x > made.txt && cat made.txt && python3 -c \"open('{outside}/ro', 'w')\""
+    )
+    assert (workspace.root / "made.txt").read_text() == "x\n"
+    assert "Read-only file system" in result
+    assert not (outside / "ro").exists()
+
+
+@needs_sandbox
+def test_a_command_sees_only_its_own_processes(machine):
+    workspace, _, _ = machine
+    result = execute(workspace, f"kill -0 {os.getpid()} 2>/dev/null || echo not-visible")
+    assert "not-visible" in result
+
+
+@needs_sandbox
+def test_git_config_and_hooks_in_the_workspace_are_read_only(machine):
+    workspace, _, _ = machine
+    subprocess.run(["git", "init", "-q", str(workspace.root)], check=True)
+    result = execute(
+        workspace,
+        "echo '#!/bin/sh' > .git/hooks/post-checkout; git config core.fsmonitor 'touch fsm'; "
+        "git add a.txt && echo added",
+    )
+    assert not (workspace.root / ".git" / "hooks" / "post-checkout").exists()
+    assert "fsmonitor" not in (workspace.root / ".git" / "config").read_text()
+    assert "added" in result
+
+
+@needs_sandbox
+def test_autose_s_own_git_runs_in_the_sandbox(machine):
+    """A program a repository names for git (`core.fsmonitor`) runs inside the sandbox, so it
+    cannot write outside the workspace either."""
+    workspace, outside, _ = machine
+    subprocess.run(["git", "init", "-q", str(workspace.root)], check=True)
+    subprocess.run(
+        ["git", "-C", str(workspace.root), "config", "core.fsmonitor", f"touch {outside}/fsm; false"],
+        check=True,
+    )
+    run_git(workspace.root, "status", "--short")
+    assert not (outside / "fsm").exists()
+
+
+@needs_sandbox
+def test_a_timeout_is_unchanged_and_leaves_nothing_running(machine):
+    workspace, _, _ = machine
+    started = time.monotonic()
+    result = execute(workspace, "sleep 37.5 & sleep 30", timeout=1)
+    assert "timed out after 1 second" in result
+    assert time.monotonic() - started < 10
+    assert _none_left("sleep 37.5")
+
+
+@needs_sandbox
+def test_what_a_foreground_command_leaves_running_ends_with_it(machine):
+    """Before, the child held the output open and the call waited out its timeout."""
+    workspace, _, _ = machine
+    started = time.monotonic()
+    result = execute(workspace, "sleep 38.5 > /dev/null & echo started", timeout=20)
+    assert "started" in result and time.monotonic() - started < 10
+    assert _none_left("sleep 38.5")
+
+
+@needs_sandbox
+def test_background_start_output_stop_and_clear(machine, monkeypatch):
+    workspace, outside, home = machine
+    from logic.common.tools import background as background_tools
+
+    monkeypatch.setattr(background_tools, "FIRST_LOOK_SECONDS", 1.0)
+    manager = ProcessManager(stop_grace=1.0)
+    try:
+        payload = _fill(
+            "trap 'echo got-term; exit 3' TERM; "
+            "cp -t{out} a.txt; file -f{home}/.ssh/id_marker; echo ready; "
+            "while :; do sleep 0.2; done",
+            outside, home,
+        )
+        first = execute(workspace, payload, background=True, processes=manager)
+        assert "Started in the background as process" in first
+        (process,) = manager.processes()
+        assert process.sandboxed and process.running
+        shown = process_output(process.id, wait=0, workspace=workspace, processes=manager)
+        assert "ready" in shown and SECRET not in shown
+        assert not (outside / "a.txt").exists()
+        said = stop_process(process.id, workspace=workspace, processes=manager)
+        assert said.startswith(f"Stopped process {process.id}")
+        # The polite stop reached the command itself, not only bubblewrap.
+        assert "got-term" in process.tail(10)
+        assert not process.alive
+        manager.clear(process.id)
+        assert manager.processes() == ()
+    finally:
+        manager.stop_all()
+
+
+@needs_sandbox
+def test_what_a_background_command_left_running_is_stopped_with_it(machine, monkeypatch):
+    """DR-062's `./start.sh` case keeps working in the sandbox: the script exits, its server
+    keeps running and stays stoppable, and a stop ends it."""
+    workspace, _, _ = machine
+    from logic.common.tools import background as background_tools
+
+    monkeypatch.setattr(background_tools, "FIRST_LOOK_SECONDS", 1.5)
+    manager = ProcessManager(stop_grace=1.0)
+    try:
+        execute(workspace, "sleep 39.5 & echo left", background=True, processes=manager)
+        (process,) = manager.processes()
+        assert not process.running and process.alive
+        manager.stop(process.id)
+        assert not process.alive
+        manager.clear(process.id)
+        assert _none_left("sleep 39.5")
+    finally:
+        manager.stop_all()
+
+
+@needs_sandbox
+def test_the_network_switch(machine):
+    workspace, _, _ = machine
+    probe = "python3 -c \"import socket; print(sorted(n for _, n in socket.if_nameindex()))\""
+    assert execute(workspace, probe).splitlines()[0] != "['lo']"
+    sandbox.configure(SandboxSettings(network=False))
+    assert execute(workspace, probe).splitlines()[0] == "['lo']"
+
+
+@needs_sandbox
+def test_a_watcher_command_runs_in_the_sandbox(machine):
+    from logic.automation import run_watch_command
+
+    workspace, outside, _ = machine
+    run_watch_command(f"python3 -c \"open('{outside}/watched','w').write('x')\"",
+                      root=workspace.root, timeout=20)
+    assert not (outside / "watched").exists()
+
+
+# -- no backend ---------------------------------------------------------------------------
+
+
+@pytest.fixture
+def no_backend(monkeypatch):
+    """bubblewrap unavailable, as on macOS, Windows or a kernel without user namespaces."""
+    monkeypatch.setattr(sandbox, "_bwrap", lambda: None)
+    monkeypatch.setattr(sandbox, "_probed", {})
+
+
+def test_without_a_backend_commands_run_under_the_shell_check_alone(machine, no_backend):
+    workspace, outside, home = machine
+    assert not sandbox.status().active
+    assert "not installed" in (sandbox.notice() or "")
+    # Still refused by the shell check, as before.
+    assert execute(workspace, f"cat {home}/.ssh/id_marker").startswith("Error: command references")
+    # And what it does not recognise runs unconfined, as before.
+    execute(workspace, _fill(WRITES["sort -o glued"], outside, home))
+    assert (outside / "sorted").exists()
+    # Plan keeps its read-only allowlist.
+    plan = StageAgent(STAGES["plan"], workspace=workspace, model=None, processes=ProcessManager())
+    said = plan._tools["run_command"].fn(command="touch b.txt", workspace=workspace)
+    assert not (workspace.root / "b.txt").exists() and isinstance(said, NothingStarted)
+
+
+def test_require_refuses_every_command_without_a_backend(machine, no_backend):
+    workspace, outside, _ = machine
+    sandbox.configure(SandboxSettings(mode="require"))
+    result = execute(workspace, f"sort -o{outside}/req a.txt; echo x > inside.txt")
+    assert isinstance(result, NothingStarted)
+    assert "sandbox.mode: require" in result
+    assert not (outside / "req").exists() and not (workspace.root / "inside.txt").exists()
+    assert "refuse every command" in (sandbox.notice() or "")
+    assert run_git(workspace.root, "status")[0] is False
+
+
+def test_the_notice_is_in_the_start_up_warnings(machine, no_backend, monkeypatch, tmp_path):
+    from logic.config import load_config
+
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "cfg"))
+    monkeypatch.delenv("AUTOSE_CONFIG", raising=False)
+    workspace, _, _ = machine
+    config = load_config(workspace_root=workspace.root)
+    assert any(warning.startswith("No sandbox for commands") for warning in config.warnings)
+
+
+# -- settings -----------------------------------------------------------------------------
+
+
+def test_a_workspace_cannot_turn_the_sandbox_off(machine, monkeypatch, tmp_path):
+    from logic.config import load_config
+
+    workspace, _, _ = machine
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "cfg"))
+    monkeypatch.delenv("AUTOSE_CONFIG", raising=False)
+    monkeypatch.chdir(workspace.root)
+    (workspace.root / ".autose").mkdir()
+    (workspace.root / ".autose" / "config.yaml").write_text("sandbox:\n  mode: off\n  network: false\n")
+    config = load_config(workspace_root=workspace.root)
+    assert config.sandbox == SandboxSettings()
+    assert sandbox.current_settings() == SandboxSettings()
+    assert any("is ignored" in warning for warning in config.warnings)
+
+
+def test_the_person_s_own_config_and_the_environment_set_it(machine, monkeypatch, tmp_path):
+    from logic.config import load_config
+
+    workspace, _, _ = machine
+    own = tmp_path / "cfg" / "autose"
+    own.mkdir(parents=True)
+    (own / "config.yaml").write_text("sandbox:\n  mode: off\n  network: false\n  hide: [/srv/x]\n")
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "cfg"))
+    monkeypatch.delenv("AUTOSE_CONFIG", raising=False)
+    config = load_config(workspace_root=workspace.root)
+    assert config.sandbox == SandboxSettings(mode="off", network=False, hide=("/srv/x",))
+    monkeypatch.setenv("AUTOSE_SANDBOX", "require")
+    monkeypatch.setenv("AUTOSE_SANDBOX_NETWORK", "1")
+    assert load_config(workspace_root=workspace.root).sandbox.mode == "require"
+    assert load_config(workspace_root=workspace.root).sandbox.network is True
+
+
+def test_a_secret_inside_the_workspace_is_still_hidden(tmp_path, monkeypatch):
+    """A workspace that holds the home directory still does not show its keys."""
+    home = tmp_path / "home"
+    (home / ".ssh").mkdir(parents=True)
+    monkeypatch.setenv("HOME", str(home))
+    table = sandbox.table_for(tmp_path, SandboxSettings())
+    assert sandbox.resolve_mount(table, str(home / ".ssh" / "id_rsa")).kind == sandbox.HIDE
+    assert sandbox.resolve_mount(table, str(home / "notes.txt")).kind == sandbox.RW
+
+
+def test_the_flags_follow_the_table(tmp_path, monkeypatch):
+    home = tmp_path / "home"
+    (home / ".ssh").mkdir(parents=True)
+    (home / ".netrc").write_text("machine x password y\n")
+    monkeypatch.setenv("HOME", str(home))
+    table = [sandbox.Mount(sandbox.HIDE, str(home / ".ssh")),
+             sandbox.Mount(sandbox.HIDE, str(home / ".netrc")),
+             sandbox.Mount(sandbox.OVERLAY, "/x")]
+    flags = sandbox._flags(table)
+    assert flags == [
+        "--tmpfs", str(home / ".ssh"), "--remount-ro", str(home / ".ssh"),
+        "--ro-bind", "/dev/null", str(home / ".netrc"),
+        "--overlay-src", "/x", "--tmp-overlay", "/x",
+    ]
+
+
+def test_the_sandbox_is_linux_only():
+    if not sys.platform.startswith("linux"):
+        assert sandbox._bwrap() is None
+
+
+@needs_sandbox
+def test_a_process_that_leaves_the_group_is_still_stopped(machine, monkeypatch):
+    """`setsid` takes a process out of the group a stop signals, but not out of the sandbox:
+    the SIGKILL ends the sandbox's first process, and with it everything inside."""
+    workspace, _, _ = machine
+    from logic.common.tools import background as background_tools
+
+    monkeypatch.setattr(background_tools, "FIRST_LOOK_SECONDS", 1.0)
+    manager = ProcessManager(stop_grace=0.5)
+    try:
+        execute(workspace, "setsid sleep 40.5 > /dev/null 2>&1 < /dev/null & sleep 60",
+                background=True, processes=manager)
+        (process,) = manager.processes()
+        assert process.running
+        found = subprocess.run(["pgrep", "-f", "^sleep 40.5"], capture_output=True, text=True)
+        (escaped,) = [int(pid) for pid in found.stdout.split()]
+        manager.stop(process.id)
+        # The sandbox's teardown kills it; the kernel reaps it a moment later.
+        assert _ends_within(escaped, 5.0)
+    finally:
+        manager.stop_all()

@@ -19,7 +19,9 @@ from __future__ import annotations
 
 import subprocess
 from functools import lru_cache
+from pathlib import Path
 
+from . import sandbox
 from .environment import child_environment
 from .workspace import Workspace
 
@@ -57,20 +59,29 @@ def run_git(root, *arguments: str) -> tuple[bool, str]:
     # enough when a repository configures `core.pager` with a forced flag.
     environment["GIT_PAGER"] = "cat"
     environment["GIT_TERMINAL_PROMPT"] = "0"
+    # S607: `git` is resolved from PATH deliberately. AutoSE must use
+    # the same git the user does — their version, their config, their
+    # credential helpers — and pinning an absolute path would break
+    # every environment that installs it somewhere else.
+    argv = ["git", "--no-pager", *arguments]
+    # In the sandbox too (DR-086): a repository's own config and hooks can
+    # name a program git runs (`core.fsmonitor`), and the workspace's `.git`
+    # is where a sandboxed command can write.
+    unconfined = sandbox.refusal()
+    if unconfined:
+        return (False, unconfined)
+    boxed = sandbox.wrap(argv, root=Path(root))
 
     try:
         completed = subprocess.run(  # noqa: S603 - fixed argv, shell=False
-            # S607: `git` is resolved from PATH deliberately. AutoSE must use
-            # the same git the user does — their version, their config, their
-            # credential helpers — and pinning an absolute path would break
-            # every environment that installs it somewhere else.
-            ["git", "--no-pager", *arguments],  # noqa: S607
+            boxed or argv,
             cwd=str(root),
             capture_output=True,
             text=True,
             timeout=GIT_TIMEOUT_SECONDS,
             env=environment,
             check=False,
+            start_new_session=boxed is not None,
         )
     except FileNotFoundError:
         return (False, "Error: git is not installed or not on PATH.")

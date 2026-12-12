@@ -192,8 +192,12 @@ class BackgroundProcess:
         shown_cwd: str = ".",
         max_lines: int = MAX_OUTPUT_LINES,
         origin: dict[str, Any] | None = None,
+        argv: list[str] | None = None,
     ) -> None:
         self.id = _next_id()
+        #: What actually runs, when it is not *command* through a shell: the
+        #: command inside its sandbox (DR-086).
+        self._argv = list(argv) if argv else None
         #: Who started it, for the Terminals panel: ``{"by": "run", "run": 2,
         #: "request": ...}`` or ``{"by": "person"}``; empty when unknown.
         self.origin: dict[str, Any] = dict(origin or {})
@@ -372,9 +376,9 @@ class BackgroundProcess:
             )
             self._job = _Job.around(self._popen)
             return
-        self._popen = subprocess.Popen(  # noqa: S602 - a shell is what was approved
-            self.command,
-            shell=True,
+        self._popen = subprocess.Popen(  # noqa: S603 - a shell is what was approved
+            self._argv or self.command,
+            shell=self._argv is None,
             cwd=self.cwd,
             stdin=subprocess.DEVNULL,
             stdout=subprocess.PIPE,
@@ -385,6 +389,11 @@ class BackgroundProcess:
             # does not reach the command.
             start_new_session=True,
         )
+
+    @property
+    def sandboxed(self) -> bool:
+        """Whether it runs inside the sandbox (DR-086)."""
+        return self._argv is not None
 
     def watch(self, on_exit, on_end=None) -> None:
         """Start reading its output and waiting for it, on two threads.
@@ -444,6 +453,18 @@ class BackgroundProcess:
         # session). It is signalled only while the group may still have a
         # member — the leader running, or something still holding the pipe —
         # so a reused id is never hit.
+        if not hard and self._argv is not None and (inside := _sandboxed_members(pid)):
+            # Sandboxed: bubblewrap leads the group, and a SIGTERM would end
+            # it, and with it everything in the sandbox at once, before the
+            # command could finish what it was doing. The polite ask goes to
+            # the command's own processes instead (DR-086); the SIGKILL after
+            # the grace still goes to the whole group.
+            reached = False
+            for member in inside:
+                with contextlib.suppress(ProcessLookupError, PermissionError):
+                    os.kill(member, signal.SIGTERM)
+                    reached = True
+            return reached
         try:
             os.killpg(pid, signal.SIGKILL if hard else signal.SIGTERM)
         except (ProcessLookupError, PermissionError):
@@ -732,6 +753,34 @@ if sys.platform == "win32":
             self.close()
 
 
+def _sandboxed_members(leader: int) -> list[int]:
+    """The processes in *leader*'s group, but for bubblewrap's own two (DR-086).
+
+    A sandboxed command's group is led by bubblewrap, whose child is the
+    sandbox's first process (its PID 1); the command and what it starts are
+    the rest. Linux only, as the sandbox is; empty where ``/proc`` cannot say.
+    """
+    groups: dict[int, tuple[int, int]] = {}
+    try:
+        entries = [entry.name for entry in os.scandir("/proc") if entry.name.isdigit()]
+    except OSError:
+        return []
+    for name in entries:
+        try:
+            with open(f"/proc/{name}/stat", encoding="ascii", errors="replace") as file:
+                stat = file.read()
+        except OSError:
+            continue
+        # "pid (comm) state ppid pgrp ...": the name may hold spaces and ")".
+        fields = stat.rpartition(")")[2].split()
+        if len(fields) >= 3 and fields[2].isdigit() and fields[1].isdigit():
+            groups[int(name)] = (int(fields[1]), int(fields[2]))
+    return [
+        pid for pid, (parent, group) in groups.items()
+        if group == leader and pid != leader and parent != leader
+    ]
+
+
 def _unfinished(raw: str) -> str:
     """The text after the last newline, kept raw but bounded.
 
@@ -828,10 +877,13 @@ class ProcessManager:
         cwd: Path,
         shown_cwd: str = ".",
         origin: dict[str, Any] | None = None,
+        argv: list[str] | None = None,
     ) -> BackgroundProcess:
         """Start *command* in the background. ``OSError`` if it cannot start.
 
-        *origin* says who started it; by default, the run in progress.
+        *origin* says who started it; by default, the run in progress. *argv*,
+        when given, is what runs in its place: *command* inside the sandbox
+        (DR-086). *command* is still what is shown.
         """
         if not SUPPORTED:
             raise ProcessError(
@@ -847,6 +899,7 @@ class ProcessManager:
             shown_cwd=shown_cwd,
             max_lines=self._max_lines,
             origin=chosen,
+            argv=argv,
         )
         # Checked, started and listed under one lock, so a close that comes
         # at the same moment either finds it on the list or refuses it.

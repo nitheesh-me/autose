@@ -68,6 +68,7 @@ def sites : List Site :=
     ⟨"logic.common.processes.BackgroundProcess.launch", "subprocess.Popen", .strippedUnbuffered⟩,
     ⟨"logic.common.processes.BackgroundProcess._signal_windows", "subprocess.run", .inherited⟩,
     ⟨"logic.common.repository.run_git", "subprocess.run", .strippedGit⟩,
+    ⟨"logic.common.sandbox._probe", "subprocess.run", .stripped⟩,
     ⟨"logic.common.tools.shell.run_command", "subprocess.run", .stripped⟩,
     ⟨"gui.cli.serve", "webbrowser.open", .inherited⟩ ]
 

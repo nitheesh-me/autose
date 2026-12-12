@@ -418,8 +418,17 @@ def test_child_environment(model, env, unbuffered):
     assert dict(model("tools_child_env", env=pairs, unbuffered=True)) == py_unbuffered
 
 
+_REAL_RUN = subprocess.run
+
+
 def _run_git_capture(argv_out, kwargs_out, completed):
     def fake(argv, **kwargs):
+        if argv[0] != "git":
+            # In the sandbox (DR-086), git is what bubblewrap runs after its `--`; the
+            # sandbox's own one-time check of bubblewrap is not git, and really runs.
+            if "git" not in argv:
+                return _REAL_RUN(argv, **kwargs)
+            argv = argv[argv.index("--") + 1 :]
         argv_out.append(argv)
         kwargs_out.append(kwargs)
         return completed
@@ -587,7 +596,10 @@ def test_fact_tables(model, tmp_path):
                cloned[n].parameters is not BUILTIN_TOOLS[n].parameters for n in cloned)
 
     shell_src = (SRC / "logic/common/tools/shell.py").read_text(encoding="utf-8")
-    assert "shell=True" in shell_src  # `writesWorkspace` holds run_command for this reason
+    # `writesWorkspace` holds run_command for this reason: a shell, as itself or in the
+    # sandbox (DR-086).
+    sandbox_src = (SRC / "logic/common/sandbox.py").read_text(encoding="utf-8")
+    assert "shell=boxed is None" in shell_src and '["/bin/sh", "-c", command]' in sandbox_src
 
     want_sites = sorted(facts["env_sites"], key=lambda s: (s["function"], s["call"]))
     assert _child_sites() == want_sites
