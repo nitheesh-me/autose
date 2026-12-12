@@ -11023,7 +11023,7 @@
       "dr": "DR-084",
       "kind": "safety",
       "status": "out-of-scope",
-      "quote": "Program text that hands a string to a shell (`os.system`, `os.exec…`, `subprocess`, `child_process`, Perl and Ruby backticks, `qx{…}`, `%x{…}`) has its string literals, triple-quoted and multi-line ones too, read as commands; a string the program builds (`'/et' + 'c'`, an escape such as `\\x2f`) is not followed.",
+      "quote": "Program text that hands a string to a shell (`system`, `exec`, `popen`, `subprocess`, `spawn`, `child_process`, backticks, `qx`, `%x`) has its string literals read as commands, and its whole text too, split into commands at every quote and bracket, so no quoting form hides one (such a program is refused if any fragment of it reaches outside, ` / ` included); a string the program builds (`'/et' + 'c'`, an escape such as `\\x2f`) is not followed.",
       "python": [
         "logic.common.tools.shell._refuse_handed_strings"
       ],

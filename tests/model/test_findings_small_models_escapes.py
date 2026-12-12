@@ -156,7 +156,20 @@ REVIEW_6 = [
 ]
 
 
-@pytest.mark.parametrize("command", COMMANDS + MORE + REVIEW_1 + REVIEW_2 + REVIEW_4 + REVIEW_5 + REVIEW_6)
+#: Found by the seventh review round: quoting forms of Perl and Ruby.
+REVIEW_7 = [
+    "perl -e 'system \"cd /; cat etc/hostname\"'",
+    "perl -e 'system q{cd /; cat etc/hostname}'",
+    "ruby -e 'system %q{cd /; cat etc/hostname}'",
+    "perl -e 'system qq{cd /; cat etc/hostname}'",
+    "perl -e 'system(q{cd /; cat etc/hostname})'",
+    "perl -e 'print qx{ {x} ; cd /; cat etc/hostname }'",
+]
+
+
+@pytest.mark.parametrize(
+    "command", COMMANDS + MORE + REVIEW_1 + REVIEW_2 + REVIEW_4 + REVIEW_5 + REVIEW_6 + REVIEW_7
+)
 def test_outside_path_is_refused(tmp_path, command):
     """DR-084.c7, fixed by GHSA-29vr-ww96-qrqg — `AutoSE.SmallModels.Escapes.outside_paths_refused`."""
     root = (tmp_path / "proj").resolve()

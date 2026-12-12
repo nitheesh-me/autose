@@ -582,9 +582,13 @@ def _is_shell(word: str) -> bool:
 #: `subprocess` (with `shell=True` or not), `popen`, Node's `child_process`,
 #: `exec(…)`, Perl and Ruby backticks.
 _SHELL_HANDOFF = re.compile(
-    r"system\s*\(|popen|subprocess|shell\s*=\s*True|child_process|\bexec\w*\s*\(|spawn|`"
-    r"|\bqx\s*\W|%x\s*\W|Open3"
+    r"\bsystem\b|popen|subprocess|shell\s*=\s*True|child_process|\bexec\w*\b|spawn|`"
+    r"|\bqx\b|%x|Open3"
 )
+#: Where program text is split into the commands a shell might be handed:
+#: every quote and bracket, whatever the language's quoting (`q{…}`,
+#: `%q(…)`, `qx!…!`, a call with no parentheses).
+_PROGRAM_TEXT_BREAKS = re.compile(r"[\'\"`(){}\[\]<>!|]")
 #: A string literal in program text: triple-quoted (across lines), single- or
 #: double-quoted (on one line, so an apostrophe in a comment pairs with
 #: nothing), or in backticks (Perl, Ruby, a JavaScript template).
@@ -616,17 +620,20 @@ def _refuse_handed_strings(
 
     Where program text shows a hand-off to a shell (:data:`_SHELL_HANDOFF`),
     each of its string literals is read as a command, with its glob
-    characters as the shell will see them (`os.system('ls .*')`). Literals
+    characters as the shell will see them (`os.system('ls .*')`), and so is
+    the whole text split at every quote and bracket, so no quoting form
+    (`system q{cd /}`) hides a command. Literals
     are read as written: a string the program builds (`'/et' + 'c'`,
     `'\\x2f'`) is not followed, as DR-084 leaves string building out.
     """
-    if not _SHELL_HANDOFF.search(_unmask(text)):
-        return None
-    for literal in _handed_literals(_unmask(text)):
+    if not _SHELL_HANDOFF.search(_unmask(text)) or not _PROGRAM_TEXT_BREAKS.search(_unmask(text)):
+        return None  # no hand-off, or nothing quoted or bracketed to hand
+    plain = _unmask(text)
+    for literal in _handed_literals(plain):
         refusal = _refuse_command(literal, root, base, depth + 1)
         if refusal:
             return refusal
-    return None
+    return _refuse_command(_PROGRAM_TEXT_BREAKS.sub("\n", plain), root, base, depth + 1)
 
 
 def _runs_a_shell(words: list[str]) -> bool:
