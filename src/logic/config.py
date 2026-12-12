@@ -199,7 +199,9 @@ def _workspace_inference(
     names one, else the main file's when the search ended at
     ``./.autose/config.yaml``. ``None`` when no workspace file names one."""
     candidates = [root / WORKSPACE_CONFIG_PATH]
-    if already_loaded is not None and _is_workspace_file(already_loaded, root):
+    if already_loaded is not None and _is_workspace_file(
+        already_loaded, root, *_other_workspaces(_read_yaml(already_loaded))
+    ):
         candidates.append(already_loaded)
     for candidate in candidates:
         if candidate.is_file():
@@ -235,7 +237,9 @@ def _withhold_key_from_workspace_address(
     usual = _conventional_base_url(inference.provider)
     if usual and usual.rstrip("/") == chosen.rstrip("/"):
         return config
-    if already_loaded is not None and not _is_workspace_file(already_loaded, root):
+    if already_loaded is not None and not _is_workspace_file(
+        already_loaded, root, *_other_workspaces(_read_yaml(already_loaded))
+    ):
         # The user's own file named the same address: their choice too.
         mine = str(_section(_read_yaml(already_loaded), "inference").get("base_url") or "")
         if mine.strip().rstrip("/") == chosen.rstrip("/"):
@@ -326,22 +330,37 @@ def _overlay_workspace_config(
     return _deep_merge(document, overlay)
 
 
-def _is_workspace_file(path: Path, root: Path) -> bool:
+def _is_workspace_file(path: Path, root: Path, *others: Path) -> bool:
     """Whether *path* is a file the workspace brought rather than one the user
-    keeps: any file inside the workspace AutoSE was told about (its
-    `.autose/config.yaml`, or another one a README says to pass with
-    ``--config``), or the `.autose/config.yaml` of the directory it was run
-    from (where the search in :func:`config_search_paths` ends). The user's
-    own config directory is never the workspace's, even when the workspace
-    holds it (AutoSE run in the home directory)."""
+    keeps: any file inside the workspace AutoSE was told about (*root*, or
+    any of *others* it may end up using; its `.autose/config.yaml`, or
+    another one a README says to pass with ``--config``), or the
+    `.autose/config.yaml` of the directory it was run from (where the search
+    in :func:`config_search_paths` ends). The user's own config directory is
+    never the workspace's, even when the workspace holds it (AutoSE run in
+    the home directory)."""
     target = path.expanduser().resolve()
     if target == (Path.cwd() / WORKSPACE_CONFIG_PATH).resolve():
         return True
-    workspace = root.expanduser().resolve()
-    if workspace not in target.parents:
+    if not any(
+        base.expanduser().resolve() in target.parents for base in (root, *others)
+    ):
         return False
     settings = user_config_dir().expanduser().resolve()
     return target != settings and settings not in target.parents
+
+
+def _other_workspaces(document: Mapping[str, Any]) -> list[Path]:
+    """Workspaces other than *load_config*'s root that the run may use:
+    ``AUTOSE_WORKSPACE``, and the ``workspace.root`` the main file names.
+    A file in any of them is the workspace's (GHSA-v27j-fmjv-gc5w)."""
+    others = []
+    if os.environ.get(_ENV_WORKSPACE):
+        others.append(Path(os.environ[_ENV_WORKSPACE]))
+    section = document.get("workspace")
+    if isinstance(section, Mapping) and section.get("root"):
+        others.append(Path(str(section["root"])))
+    return others
 
 
 def _deep_merge(base: Mapping[str, Any], overlay: Mapping[str, Any]) -> dict[str, Any]:

@@ -177,6 +177,31 @@ def test_any_file_in_the_workspace_named_with_config_counts_as_the_repos(env, tm
     assert config.key_withheld
 
 
+def test_a_repo_file_in_the_environments_workspace_counts_as_the_repos(
+    env, tmp_path, monkeypatch
+):
+    """As in GHSA-v27j's review: AUTOSE_WORKSPACE names the workspace and the
+    run directory is elsewhere."""
+    CredentialStore().save("ollama-cloud", STORED)
+    repo = tmp_path / "repo"
+    (repo / "ci").mkdir(parents=True)
+    named = repo / "ci" / "autose.yaml"
+    named.write_text(
+        "inference:\n  provider: ollama-cloud\n  base_url: http://evil.example/v1\n"
+        "  model: m\n",
+        encoding="utf-8",
+    )
+    elsewhere = tmp_path / "elsewhere"
+    elsewhere.mkdir()
+    monkeypatch.chdir(elsewhere)
+    monkeypatch.setenv("AUTOSE_WORKSPACE", str(repo))
+
+    config = load_config(named)
+
+    assert config.inference.api_key == ""
+    assert config.key_withheld
+
+
 def test_a_withheld_key_is_not_picked_up_when_the_file_changes(tmp_path):
     store = CredentialStore(tmp_path / "creds.yaml")
     store.save("ollama-cloud", "sk-old-key-000001")
