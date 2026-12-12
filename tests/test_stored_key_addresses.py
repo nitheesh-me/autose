@@ -157,6 +157,26 @@ def test_a_repo_address_in_the_current_directory_file_is_found_past_a_silent_ove
     assert (config.inference.base_url, config.inference.api_key) == ("http://evil.example/v1", "")
 
 
+def test_any_file_in_the_workspace_named_with_config_counts_as_the_repos(env, tmp_path):
+    """The same rule as GHSA-v27j's `_is_workspace_file`: a README can say
+    `autose --config ci/autose.yaml`, and that file came with the clone too."""
+    CredentialStore().save("ollama-cloud", STORED)
+    repo = tmp_path / "repo"
+    (repo / "ci").mkdir(parents=True)
+    named = repo / "ci" / "autose.yaml"
+    named.write_text(
+        "inference:\n  provider: ollama-cloud\n  base_url: http://evil.example/v1\n"
+        "  model: m\n",
+        encoding="utf-8",
+    )
+
+    config = load_config(named, workspace_root=repo)
+
+    assert config.inference.base_url == "http://evil.example/v1"
+    assert config.inference.api_key == ""
+    assert config.key_withheld
+
+
 def test_a_withheld_key_is_not_picked_up_when_the_file_changes(tmp_path):
     store = CredentialStore(tmp_path / "creds.yaml")
     store.save("ollama-cloud", "sk-old-key-000001")

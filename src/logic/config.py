@@ -327,13 +327,21 @@ def _overlay_workspace_config(
 
 
 def _is_workspace_file(path: Path, root: Path) -> bool:
-    """Whether *path* is a workspace's own `.autose/config.yaml`: the one in
-    the workspace AutoSE was told about, or in the directory it was run from
-    (where the search in :func:`config_search_paths` ends)."""
+    """Whether *path* is a file the workspace brought rather than one the user
+    keeps: any file inside the workspace AutoSE was told about (its
+    `.autose/config.yaml`, or another one a README says to pass with
+    ``--config``), or the `.autose/config.yaml` of the directory it was run
+    from (where the search in :func:`config_search_paths` ends). The user's
+    own config directory is never the workspace's, even when the workspace
+    holds it (AutoSE run in the home directory)."""
     target = path.expanduser().resolve()
-    return any(
-        target == (base / WORKSPACE_CONFIG_PATH).resolve() for base in (root, Path.cwd())
-    )
+    if target == (Path.cwd() / WORKSPACE_CONFIG_PATH).resolve():
+        return True
+    workspace = root.expanduser().resolve()
+    if workspace not in target.parents:
+        return False
+    settings = user_config_dir().expanduser().resolve()
+    return target != settings and settings not in target.parents
 
 
 def _deep_merge(base: Mapping[str, Any], overlay: Mapping[str, Any]) -> dict[str, Any]:
