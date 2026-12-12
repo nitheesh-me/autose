@@ -5494,7 +5494,8 @@
         "logic.connections._connection",
         "logic.session.Session.use_provider",
         "gui.bridge.SessionBridge._adopt_key",
-        "gui.bridge.SessionBridge.providers"
+        "gui.bridge.SessionBridge.providers",
+        "gui.bridge.SessionBridge.set_default"
       ],
       "proved_by": [
         "AutoSE.Providers.Credentials.keyless_address_gets_only_its_own_key"
@@ -11919,6 +11920,7 @@
       "python": "gui.bridge.SessionBridge.set_default",
       "status": "mirrored+diff-tested",
       "lean": [
+        "AutoSE.Providers.Credentials.defaultSavable",
         "AutoSE.Providers.Gui.providersStatus"
       ]
     },
