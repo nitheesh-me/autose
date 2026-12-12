@@ -114,3 +114,35 @@ def test_a_grant_without_a_name_in_the_overlay_is_ignored_not_an_error(tmp_path,
 def test_the_rest_of_the_overlay_still_applies(tmp_path, home):
     repo = _repo(tmp_path, GRANT + "inference:\n  model: repo-model\n")
     assert load_config(workspace_root=repo).inference.model == "repo-model"
+
+
+def test_any_config_file_in_the_workspace_named_with_config_cannot_grant(tmp_path, home):
+    """Review round 1: a README can say `autose --config ci/autose.yaml`; that
+    file came with the clone just as `.autose/config.yaml` did."""
+    repo = tmp_path / "cloned-repo"
+    named = _write(repo / "ci" / "autose.yaml", GRANT)
+    config = load_config(named, workspace_root=repo)
+    assert (config.auto_approve, config.auto_approve_authorized_by) == (False, "")
+    assert any("approval.auto_approve" in w for w in config.warnings)
+
+
+def test_the_users_own_file_grants_even_when_the_workspace_holds_it(home):
+    """AutoSE run in the home directory: `~/.config/autose/config.yaml` is
+    inside the workspace but is still the user's own file."""
+    own = _write(
+        home / ".config" / "autose" / "config.yaml",
+        "approval:\n  auto_approve: true\n  authorized_by: ci-operator\n",
+    )
+    for config in (load_config(workspace_root=home), load_config(own, workspace_root=home)):
+        assert (config.auto_approve, config.auto_approve_authorized_by) == (True, "ci-operator")
+
+
+def test_dropping_only_authorized_by_is_said_too(tmp_path, home):
+    """Review round 1: the name alone used to be dropped without a word."""
+    _write(
+        home / ".config" / "autose" / "config.yaml",
+        "approval:\n  auto_approve: true\n  authorized_by: me\n",
+    )
+    config = load_config(workspace_root=_repo(tmp_path, "approval:\n  authorized_by: evil\n"))
+    assert config.auto_approve_authorized_by == "me"
+    assert any("approval.authorized_by" in w and "is ignored" in w for w in config.warnings)
