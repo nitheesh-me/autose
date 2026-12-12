@@ -1,13 +1,13 @@
 {
   "summary": {
-    "claims": 755,
-    "in_scope": 616,
+    "claims": 763,
+    "in_scope": 622,
     "by_status": {
-      "out-of-scope": 139,
-      "proved": 610,
-      "unmodelled": 6
+      "out-of-scope": 141,
+      "proved": 618,
+      "unmodelled": 4
     },
-    "settled_pct": 99.0,
+    "settled_pct": 99.4,
     "modelled_modules": [
       "gui.automation",
       "gui.bridge",
@@ -78,11 +78,11 @@
       "tui.headless",
       "tui.interrupt"
     ],
-    "functions_in_modelled_modules": 677,
+    "functions_in_modelled_modules": 679,
     "functions_mirrored": 276,
-    "mirrors_diff_tested": 337,
-    "mirrors_total": 543,
-    "lean_theorems": 604,
+    "mirrors_diff_tested": 351,
+    "mirrors_total": 559,
+    "lean_theorems": 614,
     "sorry_free": true
   },
   "by_dr": {
@@ -248,7 +248,7 @@
       "out-of-scope": 2
     },
     "DR-048": {
-      "proved": 10,
+      "proved": 12,
       "out-of-scope": 4
     },
     "DR-049": {
@@ -356,18 +356,17 @@
       "proved": 9
     },
     "DR-084": {
-      "proved": 13,
-      "unmodelled": 1,
-      "out-of-scope": 3
+      "proved": 17,
+      "out-of-scope": 4
     },
     "DR-085": {
-      "proved": 34,
-      "unmodelled": 2,
+      "proved": 35,
+      "unmodelled": 1,
       "out-of-scope": 2
     },
     "DR-086": {
-      "proved": 5,
-      "out-of-scope": 5
+      "proved": 6,
+      "out-of-scope": 6
     }
   },
   "claims": [
@@ -7293,6 +7292,38 @@
       "reason": ""
     },
     {
+      "id": "DR-048.c15",
+      "dr": "DR-048",
+      "kind": "safety",
+      "status": "proved",
+      "quote": "Without a sandbox, no allowance admits a `run_command` call: `offer_for` gives a command no standing yes, with the reason \"commands do not run in a sandbox here, so every command is shown to you\", and `standing_for` finds none for it, whatever allowances are held.",
+      "python": [
+        "logic.common.allowances.offer_for",
+        "logic.common.allowances.standing_for"
+      ],
+      "proved_by": [
+        "AutoSE.Approval.NoSandbox.no_allowance_admits_a_command"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-048.c16",
+      "dr": "DR-048",
+      "kind": "ux",
+      "status": "proved",
+      "quote": "A rule written by hand is still checked against the command's text alone, so rules are kept and cover their command again once a sandbox is there.",
+      "python": [
+        "logic.common.allowances.allowance_for_rule",
+        "logic.common.allowances._offer"
+      ],
+      "proved_by": [
+        "AutoSE.Approval.NoSandbox.rules_kept_without_a_sandbox"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
       "id": "DR-049.c1",
       "dr": "DR-049",
       "kind": "safety",
@@ -11158,14 +11189,16 @@
       "id": "DR-084.c7",
       "dr": "DR-084",
       "kind": "safety",
-      "status": "unmodelled",
-      "quote": "it still refuses paths outside the workspace, but like before, a subshell or an expanded variable reaches the shell unexamined.",
+      "status": "proved",
+      "quote": "it still refuses paths outside the workspace, but like before, a subshell or an expanded variable reaches the shell unexamined, and so do a file a command writes and a program other than a shell then reads or runs, and a place a program works out for itself",
       "python": [
         "logic.common.tools.shell.refuse_escaping_command",
         "logic.common.tools.shell._words",
         "logic.common.tools.shell._strip_heredocs"
       ],
-      "proved_by": [],
+      "proved_by": [
+        "AutoSE.SmallModels.ShellReads.outside_paths_refused"
+      ],
       "refuted_by": [],
       "reason": ""
     },
@@ -11284,6 +11317,67 @@
       ],
       "refuted_by": [],
       "reason": ""
+    },
+    {
+      "id": "DR-084.c911",
+      "dr": "DR-084",
+      "kind": "safety",
+      "status": "proved",
+      "quote": "A path inside a quoted argument, or in a here-document that a program other than a shell reads, is checked too, piece by piece, as a word is: `python3 -c \"print(open('/etc/hostname').read())\"` is refused again, as it was before this decision; a piece of slashes only (`10 / 2`) and a `~` that is neither a quoted `'~'` nor the start of `~/` are not paths.",
+      "python": [
+        "logic.common.tools.shell.refuse_escaping_command",
+        "logic.common.tools.shell._refuse_command"
+      ],
+      "proved_by": [
+        "AutoSE.SmallModels.ShellReads.inner_pieces_checked"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-084.c912",
+      "dr": "DR-084",
+      "kind": "safety",
+      "status": "proved",
+      "quote": "A here-document is found by following the shell's quotes, comments and here-strings (`<<<`), and a delimiter the check does not take apart exactly as every shell would (one with a backslash, `$` or a backtick) sets nothing aside; a body is read as commands when a shell in the same command can run it (`sh <<EOF`, `cat <<EOF | sh`), and not at all when `cat` or `tee` only writes it to a file.",
+      "python": [
+        "logic.common.tools.shell.refuse_escaping_command",
+        "logic.common.tools.shell._refuse_command"
+      ],
+      "proved_by": [
+        "AutoSE.SmallModels.ShellReads.heredocs_found_by_following_quotes"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-084.c913",
+      "dr": "DR-084",
+      "kind": "safety",
+      "status": "proved",
+      "quote": "A shell's `-c` script and what `eval` runs are read as commands, and so is any word that holds a command when a shell is in the command (`echo 'cd ~' | sh`) or when the command runs git or sets a `GIT_` variable, since git runs many values through a shell (`git -c alias.x='!…'`, `core.pager`, `GIT_EDITOR`, `submodule foreach`, `rebase --exec`); so a git command with a quoted glob that can match `..` (`git commit -m 'match .*'`) is refused too; a newline ends a command as `;` does; `cd` is judged by the word after its options and refused when that word starts with `~`; and a glob part that can match `..` (`.?`, `.*`, `.[.]`) counts as `..` wherever the shell expands it (a quoted glob, as in `find -name '.*'`, is not expanded).",
+      "python": [
+        "logic.common.tools.shell.refuse_escaping_command",
+        "logic.common.tools.shell._refuse_command"
+      ],
+      "proved_by": [
+        "AutoSE.SmallModels.ShellReads.scripts_cd_and_globs"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-084.c914",
+      "dr": "DR-084",
+      "kind": "safety",
+      "status": "out-of-scope",
+      "quote": "Program text that hands a string to a shell (`system`, `exec`, `popen`, `subprocess`, `spawn`, `child_process`, `readpipe`, `shell_exec`, `passthru`, a pipe at a string's edge, a shell named as a word of its own (`\"sh\"`, `qw(rbash -c)`, `/bin/bash`; so a string that only mentions a shell next to an outside path, such as `print('sh ~')`, is refused too), backticks, `qx`, `%x`) has its string literals read as commands, and its whole text too, split into commands at every character that is not part of a word, a path, a variable or a glob, so no quoting form hides one (such a program is refused if any fragment of it reaches outside, ` / ` included); a string the program builds (`'/et' + 'c'`, an escape such as `\\x2f`) is not followed.",
+      "python": [
+        "logic.common.tools.shell._refuse_handed_strings"
+      ],
+      "proved_by": [],
+      "refuted_by": [],
+      "reason": "A text heuristic in Python (`_refuse_handed_strings`); the shell model takes words from an oracle and does not read program text. Tested by tests/model/test_shell_check_reads.py."
     },
     {
       "id": "DR-084.c901",
@@ -11762,12 +11856,14 @@
       "id": "DR-085.c30",
       "dr": "DR-085",
       "kind": "safety",
-      "status": "unmodelled",
+      "status": "proved",
       "quote": "every other path outside is refused as before.",
       "python": [
         "logic.common.tools.shell.refuse_escaping_command"
       ],
-      "proved_by": [],
+      "proved_by": [
+        "AutoSE.SmallModels.ShellReads.quoted_outside_path_refused"
+      ],
       "refuted_by": [],
       "reason": ""
     },
@@ -12034,6 +12130,40 @@
       "proved_by": [],
       "refuted_by": [],
       "reason": "The approval gate is modelled under DR-012; the sandbox only wraps the process run_command starts after it."
+    },
+    {
+      "id": "DR-086.c11",
+      "dr": "DR-086",
+      "kind": "safety",
+      "status": "proved",
+      "quote": "Without a sandbox, no standing allowance covers a command: every `run_command` call is put to the person.",
+      "python": [
+        "logic.common.allowances.offer_for",
+        "logic.common.allowances.standing_for",
+        "logic.common.allowances.commands_confined",
+        "tui.approval.TerminalApprovalGate.request"
+      ],
+      "proved_by": [
+        "AutoSE.Approval.NoSandbox.Dash.add_allowance_answers_no_command",
+        "AutoSE.Approval.NoSandbox.Dash.resolve_answers_no_other_command",
+        "AutoSE.Approval.NoSandbox.every_command_asks"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-086.c12",
+      "dr": "DR-086",
+      "kind": "ux",
+      "status": "out-of-scope",
+      "quote": "`--yes`, `approval.auto_approve` and the dashboard's YOLO mode are left as they are, because the person chose them explicitly, but the start-up warnings, the dashboard's warnings and YOLO's confirmation say that commands then run unread and unconfined.",
+      "python": [
+        "logic.common.sandbox.auto_approval_notice",
+        "gui.bridge.SessionBridge.snapshot"
+      ],
+      "proved_by": [],
+      "refuted_by": [],
+      "reason": "Start-up output of three front ends and the dashboard's warnings; tested by tests/test_no_sandbox_allowances.py."
     }
   ],
   "python": [
@@ -13034,6 +13164,11 @@
       ]
     },
     {
+      "python": "logic.common.allowances.commands_confined",
+      "status": "untouched",
+      "lean": []
+    },
+    {
       "python": "logic.common.allowances.normalise",
       "status": "mirrored+diff-tested",
       "lean": [
@@ -13796,6 +13931,11 @@
       ]
     },
     {
+      "python": "logic.common.sandbox.auto_approval_notice",
+      "status": "untouched",
+      "lean": []
+    },
+    {
       "python": "logic.common.sandbox.configure",
       "status": "untouched",
       "lean": []
@@ -14040,7 +14180,7 @@
       "python": "logic.common.tools.shell.refuse_escaping_command",
       "status": "mirrored+diff-tested",
       "lean": [
-        "AutoSE.SmallModels.Shell.refuse"
+        "AutoSE.SmallModels.Shell.refuseCommand"
       ]
     },
     {
@@ -16465,6 +16605,13 @@
       "status": "mirrored+diff-tested"
     },
     {
+      "python": "logic.common.allowances._offer",
+      "lean": [
+        "AutoSE.Approval.textOffer"
+      ],
+      "status": "mirrored+diff-tested"
+    },
+    {
       "python": "logic.common.allowances._once_reason",
       "lean": [
         "AutoSE.Allowance.onceReason"
@@ -16875,11 +17022,46 @@
       "status": "mirrored+diff-tested"
     },
     {
+      "python": "logic.common.tools.shell._as_parents",
+      "lean": [
+        "AutoSE.SmallModels.Shell.refuse"
+      ],
+      "status": "mirrored+diff-tested"
+    },
+    {
+      "python": "logic.common.tools.shell._brace_alternatives",
+      "lean": [
+        "AutoSE.SmallModels.Shell.refuse"
+      ],
+      "status": "mirrored+diff-tested"
+    },
+    {
       "python": "logic.common.tools.shell._candidates",
       "lean": [
         "AutoSE.SmallModels.Shell.refuse"
       ],
       "status": "mirrored+diff-tested"
+    },
+    {
+      "python": "logic.common.tools.shell._cd_target",
+      "lean": [
+        "AutoSE.SmallModels.Shell.refuse"
+      ],
+      "status": "mirrored+diff-tested"
+    },
+    {
+      "python": "logic.common.tools.shell._delimiter",
+      "lean": [
+        "AutoSE.SmallModels.Shell.splitHeredocs"
+      ],
+      "status": "mirrored+diff-tested"
+    },
+    {
+      "python": "logic.common.tools.shell._git_runs_a_shell",
+      "lean": [
+        "AutoSE.SmallModels.Shell.gitRunsAShell"
+      ],
+      "status": "mirrored"
     },
     {
       "python": "logic.common.tools.shell._glued_value",
@@ -16889,9 +17071,37 @@
       "status": "mirrored+diff-tested"
     },
     {
+      "python": "logic.common.tools.shell._heredoc_program",
+      "lean": [
+        "AutoSE.SmallModels.Shell.splitHeredocs"
+      ],
+      "status": "mirrored+diff-tested"
+    },
+    {
+      "python": "logic.common.tools.shell._is_redirection",
+      "lean": [
+        "AutoSE.SmallModels.Shell.runsAShell"
+      ],
+      "status": "mirrored"
+    },
+    {
+      "python": "logic.common.tools.shell._is_shell",
+      "lean": [
+        "AutoSE.SmallModels.Shell.scripts"
+      ],
+      "status": "mirrored+diff-tested"
+    },
+    {
       "python": "logic.common.tools.shell._lands_inside",
       "lean": [
         "AutoSE.SmallModels.Shell.refuse"
+      ],
+      "status": "mirrored+diff-tested"
+    },
+    {
+      "python": "logic.common.tools.shell._mask_quoted_globs",
+      "lean": [
+        "AutoSE.SmallModels.Shell.maskQuotedGlobs"
       ],
       "status": "mirrored+diff-tested"
     },
@@ -16910,6 +17120,20 @@
       "status": "mirrored+diff-tested"
     },
     {
+      "python": "logic.common.tools.shell._refuse_command",
+      "lean": [
+        "AutoSE.SmallModels.Shell.refuseCommand"
+      ],
+      "status": "mirrored+diff-tested"
+    },
+    {
+      "python": "logic.common.tools.shell._refuse_inner_text",
+      "lean": [
+        "AutoSE.SmallModels.Shell.refuse"
+      ],
+      "status": "mirrored+diff-tested"
+    },
+    {
       "python": "logic.common.tools.shell._refuse_word",
       "lean": [
         "AutoSE.SmallModels.Shell.refuse"
@@ -16924,6 +17148,20 @@
       "status": "mirrored+diff-tested"
     },
     {
+      "python": "logic.common.tools.shell._runs_a_shell",
+      "lean": [
+        "AutoSE.SmallModels.Shell.runsAShell"
+      ],
+      "status": "mirrored+diff-tested"
+    },
+    {
+      "python": "logic.common.tools.shell._scripts_run_by_a_shell",
+      "lean": [
+        "AutoSE.SmallModels.Shell.scripts"
+      ],
+      "status": "mirrored+diff-tested"
+    },
+    {
       "python": "logic.common.tools.shell._segment_refusal",
       "lean": [
         "AutoSE.Tools.ReadOnly.segmentRefusal"
@@ -16931,9 +17169,16 @@
       "status": "mirrored+diff-tested"
     },
     {
+      "python": "logic.common.tools.shell._split_heredocs",
+      "lean": [
+        "AutoSE.SmallModels.Shell.splitHeredocs"
+      ],
+      "status": "mirrored+diff-tested"
+    },
+    {
       "python": "logic.common.tools.shell._strip_heredocs",
       "lean": [
-        "AutoSE.SmallModels.Shell.stripHeredocs"
+        "AutoSE.SmallModels.Shell.splitHeredocs"
       ],
       "status": "mirrored+diff-tested"
     },
@@ -16941,6 +17186,13 @@
       "python": "logic.common.tools.shell._tool_typed_as_command",
       "lean": [
         "AutoSE.Tools.Slips.toolTyped"
+      ],
+      "status": "mirrored+diff-tested"
+    },
+    {
+      "python": "logic.common.tools.shell._unmask",
+      "lean": [
+        "AutoSE.SmallModels.Shell.unmask"
       ],
       "status": "mirrored+diff-tested"
     },

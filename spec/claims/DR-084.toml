@@ -53,7 +53,7 @@ python = ["logic.common.tools.shell.refuse_escaping_command", "logic.common.tool
 
 [[claim]]
 id = "DR-084.c7"
-quote = "it still refuses paths outside the workspace, but like before, a subshell or an expanded variable reaches the shell unexamined."
+quote = "it still refuses paths outside the workspace, but like before, a subshell or an expanded variable reaches the shell unexamined, and so do a file a command writes and a program other than a shell then reads or runs, and a place a program works out for itself"
 kind = "safety"
 scope = "model"
 reason = ""
@@ -122,6 +122,38 @@ kind = "bound"
 scope = "model"
 reason = ""
 python = ["logic.inference.openai_compatible._RepetitionCheck", "logic.inference.openai_compatible._stop_if_repeating", "logic.inference.openai_compatible.OpenAICompatibleChatModel.stream", "logic.inference.ollama_chat.OllamaChatModel.stream"]
+
+[[claim]]
+id = "DR-084.c911"
+quote = "A path inside a quoted argument, or in a here-document that a program other than a shell reads, is checked too, piece by piece, as a word is: `python3 -c \"print(open('/etc/hostname').read())\"` is refused again, as it was before this decision; a piece of slashes only (`10 / 2`) and a `~` that is neither a quoted `'~'` nor the start of `~/` are not paths."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.tools.shell.refuse_escaping_command", "logic.common.tools.shell._refuse_command"]
+
+[[claim]]
+id = "DR-084.c912"
+quote = "A here-document is found by following the shell's quotes, comments and here-strings (`<<<`), and a delimiter the check does not take apart exactly as every shell would (one with a backslash, `$` or a backtick) sets nothing aside; a body is read as commands when a shell in the same command can run it (`sh <<EOF`, `cat <<EOF | sh`), and not at all when `cat` or `tee` only writes it to a file."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.tools.shell.refuse_escaping_command", "logic.common.tools.shell._refuse_command"]
+
+[[claim]]
+id = "DR-084.c913"
+quote = "A shell's `-c` script and what `eval` runs are read as commands, and so is any word that holds a command when a shell is in the command (`echo 'cd ~' | sh`) or when the command runs git or sets a `GIT_` variable, since git runs many values through a shell (`git -c alias.x='!…'`, `core.pager`, `GIT_EDITOR`, `submodule foreach`, `rebase --exec`); so a git command with a quoted glob that can match `..` (`git commit -m 'match .*'`) is refused too; a newline ends a command as `;` does; `cd` is judged by the word after its options and refused when that word starts with `~`; and a glob part that can match `..` (`.?`, `.*`, `.[.]`) counts as `..` wherever the shell expands it (a quoted glob, as in `find -name '.*'`, is not expanded)."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.tools.shell.refuse_escaping_command", "logic.common.tools.shell._refuse_command"]
+
+[[claim]]
+id = "DR-084.c914"
+quote = "Program text that hands a string to a shell (`system`, `exec`, `popen`, `subprocess`, `spawn`, `child_process`, `readpipe`, `shell_exec`, `passthru`, a pipe at a string's edge, a shell named as a word of its own (`\"sh\"`, `qw(rbash -c)`, `/bin/bash`; so a string that only mentions a shell next to an outside path, such as `print('sh ~')`, is refused too), backticks, `qx`, `%x`) has its string literals read as commands, and its whole text too, split into commands at every character that is not part of a word, a path, a variable or a glob, so no quoting form hides one (such a program is refused if any fragment of it reaches outside, ` / ` included); a string the program builds (`'/et' + 'c'`, an escape such as `\\x2f`) is not followed."
+kind = "safety"
+scope = "out-of-scope"
+reason = "A text heuristic in Python (`_refuse_handed_strings`); the shell model takes words from an oracle and does not read program text. Tested by tests/model/test_shell_check_reads.py."
+python = ["logic.common.tools.shell._refuse_handed_strings"]
 
 [[claim]]
 id = "DR-084.c901"

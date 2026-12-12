@@ -31,6 +31,7 @@ from typing import Any, TextIO
 from logic import __version__
 from logic.common.events import CallbackEventSink, Event, EventSink
 from logic.common.processes import exit_cleanly_on_termination
+from logic.common.sandbox import auto_approval_notice
 from logic.config import load_config
 from logic.errors import AutoSEError, ConfigurationError, MalformedToolCallError
 from logic.persistence import SESSIONS_DIRECTORY, FileSessionStore, SessionRecord
@@ -98,6 +99,9 @@ def run_headless(
     )
     for message in config.warnings:
         write({"type": "warning", "message": message})
+    unconfined = auto_approval_notice() if config.auto_approve else None
+    if unconfined:
+        write({"type": "warning", "message": unconfined})
 
     def open_session() -> Session | int:
         """The session, or the exit code once the stream has its error line."""

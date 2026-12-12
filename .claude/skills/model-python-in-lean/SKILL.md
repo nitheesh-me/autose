@@ -119,6 +119,15 @@ It fails (exit 1) and lists every gap per module and function, and it is not par
 
 `--module` gates one batch; `spec/CORRESPONDENCE-PLAN.md` orders the batches.
 
+## The report
+
+`python3 scripts/report.py --out build/report [--models] [--open]` turns the files above into
+static HTML (open `build/report/index.html` from disk; `build/` is git-ignored): DR pages with
+each claim's theorem statement, functions, tests, issues and PRs; module and function pages with
+every line marked hit, partial or missed beside the Lean mirror; a link graph, a DR x module
+matrix, and the missing links. It reads `build/report-cache/.coverage` for the line marks; make
+it with `--run-coverage` through the `heavy` wrapper. See `scripts/report/README.md`.
+
 ## Gotchas
 
 - `decide` stalls on `String` operations: use `decide +kernel`.
