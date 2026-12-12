@@ -54,11 +54,12 @@ class Workspace:
                 if path == self.root or self.root in path.parents:
                     candidate = path
                     break
-        resolved = (
-            candidate.resolve(strict=False)
-            if candidate.is_absolute()
-            else (self.root / candidate).resolve(strict=False)
-        )
+        # `os.path.realpath`, not `Path.resolve`: on 3.11 and 3.12 `resolve`
+        # raises `RuntimeError` for a symlink loop, where `realpath` (and
+        # `resolve` from 3.13 on) returns the path, which is then no file (#214).
+        resolved = Path(os.path.realpath(
+            candidate if candidate.is_absolute() else self.root / candidate
+        ))
         try:
             resolved.relative_to(self.root)
         except ValueError as exc:
