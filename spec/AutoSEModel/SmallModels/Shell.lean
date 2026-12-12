@@ -55,6 +55,9 @@ def resolve (w : List Char) (base : List (List Char)) : List (List Char) :=
 
 def operators : List String := [";", "&", "&&", "|", "||", "(", ")", "<", ">", ">>", "<<"]
 
+/-- `_COMMAND_STARTS`: the operators after which a command starts (not the redirections). -/
+def commandStarts : List String := [";", "&", "&&", "|", "||", "(", ")"]
+
 def harmlessDevices : List String :=
   ["/dev/null", "/dev/stdin", "/dev/stdout", "/dev/stderr", "/dev/zero", "/dev/random",
    "/dev/urandom"]
@@ -85,8 +88,7 @@ def candidatesBefore (w : String) : List (List Char) :=
   | none => [w.toList]
 
 /-- `_glued_value`: after one dash (not two), the ASCII letters and digits of the options, then
-the value, when it starts with `/`, `~` or `.` and is not a delimiter (slashes only after `d`, `F`
-or `t`: `cut -d/`). -/
+the value, when it starts with `/`, `~` or `.`. -/
 @[py_mirror "logic.common.tools.shell._glued_value"]
 def gluedValue (w : List Char) : Option (List Char) :=
   match w with
@@ -97,9 +99,7 @@ def gluedValue (w : List Char) : Option (List Char) :=
     if letters = [] then none else
     match v with
     | c :: _ =>
-      if !(c = '/' || c = '~' || c = '.') then none
-      else if v.all (· = '/') && ['d', 'F', 't'].contains (letters.getLast?.getD ' ') then none
-      else some v
+      if c = '/' || c = '~' || c = '.' then some v else none
     | [] => none
   | _ => none
 
@@ -148,7 +148,7 @@ def wordsLoop (cands : String → List (List Char)) (startOnly : Bool) (machine 
     match here with
     | some r => some r
     | none => wordsLoop cands startOnly machine root base (w == "cd" && (start || !startOnly))
-        (operators.contains w) ws
+        (commandStarts.contains w) ws
 
 /-- The second loop: each `cd` and the word after it. -/
 def cdLoop (root : Option (List (List Char))) (base : List (List Char)) :

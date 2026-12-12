@@ -69,7 +69,7 @@ def _word_pool(root: Path) -> list[str]:
             "--file=/etc/x", "OUT=../y", "x=", "---a=/etc", "$HOME", "${HOME}/x",
             "print(10 / 2)", "/", "//", "/e*", "/./etc", "./a", "2>/dev/null", "'/api'",
             "-f/etc/passwd", "-cf/etc/x", "-o../x", "-t~/x", "-la", "-n5", "-f./a", "-I/nonexistent",
-            "-f..", "--o/etc", "-/etc", "-é/etc", "-d/", "-F//", "-t/x", "-C/", "grep",
+            "-f..", "--o/etc", "-/etc", "-é/etc", "-d/", "-F//", "-t/x", "-C/", "grep", "<", ">",
             str(root / "a.txt"), str(root) + "/../x", str(root), str(root.parent), "cd"]
 
 

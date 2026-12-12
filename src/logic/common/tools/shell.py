@@ -539,8 +539,13 @@ def _is_cd_target(words: list[str], index: int) -> bool:
     return (
         index >= 1
         and words[index - 1] == "cd"
-        and (index == 1 or words[index - 2] in _OPERATORS)
+        and (index == 1 or words[index - 2] in _COMMAND_STARTS)
     )
+
+
+#: The operators after which a new command starts (a redirection is followed
+#: by a file name, not a command).
+_COMMAND_STARTS = frozenset({";", "&", "&&", "|", "||", "(", ")"})
 
 
 def _words(command: str) -> list[str]:
@@ -548,17 +553,35 @@ def _words(command: str) -> list[str]:
 
     A backslash before a newline joins the lines, as the shell does
     (`/e\\` newline `tc/hostname` is `/etc/hostname`). If the quotes do not
-    balance, the words are split at whitespace and at quotes, so a path a
-    quote is glued to (`-f"/etc/x"`) is still a word of its own.
+    balance, the command is read with its quotes as spaces and with them
+    removed, and the words of both readings are checked.
     """
     command = _strip_heredocs(command).replace("\\\n", "")
     try:
-        lexer = shlex.shlex(command, posix=True, punctuation_chars=True)
-        lexer.whitespace_split = True
-        lexer.commenters = ""
-        return list(lexer)
+        return _lex(command)
     except ValueError:
-        return re.sub(r"[\'\"]", " ", command).split()
+        # Read it twice: quotes as spaces (`-f"/etc/x"` is `-f` and a path)
+        # and quotes removed (`"/e"tc/x` is `/etc/x`), and check both.
+        return [
+            *_lex_loosely(re.sub(r"['\"]", " ", command)),
+            ";",
+            *_lex_loosely(re.sub(r"['\"]", "", command)),
+        ]
+
+
+def _lex(text: str) -> list[str]:
+    lexer = shlex.shlex(text, posix=True, punctuation_chars=True)
+    lexer.whitespace_split = True
+    lexer.commenters = ""
+    return list(lexer)
+
+
+def _lex_loosely(text: str) -> list[str]:
+    """*text*, which has no quotes left, as words; a trailing backslash is dropped."""
+    try:
+        return _lex(text)
+    except ValueError:
+        return _lex(text.replace("\\", " "))
 
 
 def _candidates(word: str) -> list[str]:
@@ -587,8 +610,7 @@ def _glued_value(word: str) -> str | None:
     other character; from there on is the value when it starts a path the
     check reads (``/``, ``~`` or ``.``). A value that starts with a letter is
     relative, and a ``..`` in it is already seen in the whole word, whose
-    first part is one name either way. A value of slashes only after a
-    delimiter option (`-d/`, `-F/`, `-t/`) is a delimiter.
+    first part is one name either way.
     """
     if not word.startswith("-") or word.startswith("--"):
         return None
@@ -597,14 +619,7 @@ def _glued_value(word: str) -> str | None:
         index += 1
     if index < 2 or index >= len(word) or word[index] not in "/~.":
         return None
-    if not word[index:].strip("/") and word[index - 1] in _DELIMITER_OPTIONS:
-        return None  # `cut -d/`, `awk -F/`, `sort -t/`: a delimiter, not a path
     return word[index:]
-
-
-#: Short options whose value is a field delimiter (`cut -d`, `paste -d`,
-#: `awk -F`, `sort -t`, `join -t`): a `/` after them is not the root.
-_DELIMITER_OPTIONS = "dFt"
 
 
 #: Device files a command may name: they read or write nothing of the

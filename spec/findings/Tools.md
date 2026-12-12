@@ -432,7 +432,10 @@ patient looks can each last 600 s: two and a half hours of a stage counted as pr
   for every such word. DR-084.c7 stays refuted by GHSA-29vr-ww96-qrqg. The fix's review found
   that the word after any `cd` word was skipped (`grep cd -f/etc/hostname`, `cat cd /etc/hostname`),
   that unbalanced quotes fell back to a split that kept them, and that a backslash-newline split a
-  path; all three are fixed in the same PR, and `cut -d/` is not refused.
+  path; all three are fixed in the same PR. Round 2 found that a `cd` after a redirection was
+  taken for a command and that a per-letter `-d/`/`-t/` exemption let `cp -t/` through; the
+  exemption is gone (`cut -d/` is refused, as `cut -d /` is) and only `;`, `&`, `&&`, `|`, `||`,
+  `(`, `)` start a command.
 - Severity: high. It reads and writes outside the workspace from every stage with `run_command`;
   behind only the approval prompt, which a standing allowance or auto-approval removes.
 - Security: yes (CWE-22).

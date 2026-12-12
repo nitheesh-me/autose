@@ -112,10 +112,14 @@ def test_a_path_glued_to_a_short_option_is_checked(tmp_path, command, background
     'cat "/etc/hostname" \\',
     "file -f/e\\\ntc/hostname",
     "tar -C/ -xf a.tar",
+    "cp -t/ a.txt", "mv -t/ a.txt", "unzip -d/ a.zip", "cut -d/ -f2 a.txt",
+    "file < cd -f/etc/hostname", "echo x > cd -f/etc/hostname", "sort <cd -o/tmp/x a.txt",
+    'file -f"/e"tc/hostname \\', 'cat "/e"tc/hostname \\',
 ])
 def test_review_round_1_forms_are_refused(tmp_path, command):
-    """DR-084.c910, found by the fix's review: a word after a `cd` that is only an argument, a
-    command whose quotes do not balance, and a path split by a backslash-newline."""
+    """DR-084.c910, found by the fix's review: a word after a `cd` that is only an argument or a
+    file name, a command whose quotes do not balance, a path split by a backslash-newline, and a
+    glued `/` after any option."""
     from logic.common.tools.shell import refuse_escaping_command
 
     assert refuse_escaping_command(command, root=tmp_path, cwd=tmp_path) is not None
@@ -124,13 +128,11 @@ def test_review_round_1_forms_are_refused(tmp_path, command):
 @pytest.mark.parametrize("command", [
     "ls -la", "head -n5 a.txt", "sort -o./sorted.txt a.txt", "gcc -I./inc -c a.c",
     "grep -e/api a.txt", "cp -tsub a.txt", "tar -cf./a.tar a.txt",
-    "cut -d/ -f2 a.txt", "awk -F/ '{print $1}' a.txt", "sort -t/ -k2 a.txt",
-    "cd sub && ls", "ls && cd sub",
+    "cd sub && ls", "ls && cd sub", "echo hi # don't",
 ])
 def test_a_glued_value_inside_the_workspace_is_not_refused(tmp_path, command):
     """DR-084.c910: a glued value is judged like any other path, by where it lands; `/api` names
-    nothing on the machine, as `grep "/api"` did not; a `/` after `-d`, `-F` or `-t` is a
-    delimiter."""
+    nothing on the machine, as `grep "/api"` did not."""
     from logic.common.tools.shell import refuse_escaping_command
 
     (tmp_path / "sub").mkdir()

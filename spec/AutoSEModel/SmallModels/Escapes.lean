@@ -102,8 +102,10 @@ theorem wordsLoop_some (cands : String → List (List Char)) (startOnly : Bool)
 
 /-- DR-084 (amended, GHSA-xh7p-7qm4-2rm3): "A value glued to a short option is checked as a word
 of its own, as a value after `=` is". For any word `-` + option letters + a value that starts with
-`/`, `~` or `.`, anywhere in a command but right after `cd`: when the value alone would be
-refused, so is the command. With the four commands of the finding, and the forms that already
+`/`, `~` or `.`, whose word before is not `cd`: when the value alone would be refused, so is the
+command. (After a `cd` word the general statement is not made: only a `cd` that starts a command
+leaves its target to the `cd` check, and the cases where `cd` is an argument or follows a
+redirection are the examples below.) With the four commands of the finding, and the forms that already
 were refused. -/
 @[dr_claim "DR-084.c910"]
 theorem glued_option_values_checked :
@@ -125,11 +127,14 @@ theorem glued_option_values_checked :
     refuse false onMachine (some proj) proj ["ls", "-la", "-n5", "-I./inc"] = none ∧
     refuse false onMachine (some proj) proj ["grep", "cd", "-f/etc/hostname", "a.txt"] =
       some .absolute ∧
-    refuse false onMachine (some proj) proj ["cut", "-d/", "-f2", "a.txt"] = none ∧
+    refuse false onMachine (some proj) proj ["cut", "-d/", "-f2", "a.txt"] = some .absolute ∧
+    refuse false onMachine (some proj) proj ["cp", "-t/", "a.txt"] = some .absolute ∧
+    refuse false onMachine (some proj) proj ["sort", "<", "cd", "-o/tmp/x", "a.txt"] =
+      some .absolute ∧
     refuse false onMachine (some proj) proj ["tar", "-C/", "-xf", "a.tar"] = some .absolute := by
   refine ⟨?_, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel,
     by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel,
-    by decide +kernel, by decide +kernel, by decide +kernel⟩
+    by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel⟩
   intro m root base pre post w v hpre hop hg hv
   have hc : v ∈ candidates w := by
     simp only [candidates, hop, ↓reduceIte, hg]
