@@ -482,3 +482,17 @@ def test_the_control_token_filter_is_linear_in_one_delta(delta):
     start = time.perf_counter()
     oc._ControlTokenFilter().feed(delta)
     assert time.perf_counter() - start < 1.0
+
+
+@pytest.mark.parametrize("gap", [61, 62, 63, 64, 65])
+@pytest.mark.parametrize("split", [None, 1, 30, 64])
+def test_a_marker_is_at_most_64_characters_as_before(gap, split):
+    """`<|`, then `gap` letters, then `>`: the `>` at 63 or less from the `<|` ends a marker,
+    at 64 or more it is prose, whole or split across two deltas."""
+    text = "a <|" + "x" * gap + "> b"
+    deltas = [text] if split is None else [text[:split], text[split:]]
+    new, old = oc._ControlTokenFilter(), _OldControlTokenFilter()
+    out_new = "".join(new.feed(d) for d in deltas) + new.flush()
+    out_old = "".join(old.feed(d) for d in deltas) + old.flush()
+    assert out_new == out_old
+    assert out_new == ("a  b" if gap + 2 < 64 else text)
