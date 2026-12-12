@@ -154,3 +154,224 @@ def test_links_are_defined_once():
     first = links("`x`", "spec/A.lean", 3)
     assert links("`y`", "spec/A.lean", 3) == "[`y`][1]" and first == "[`x`][1]"
     assert links.definitions() == [f"[1]: {corr.REPO_URL}/blob/abc/spec/A.lean#L3"]
+
+
+# -- the strict gate (`trace.py --correspondence --strict`) -----------------------------------
+
+SAMPLE = {MODULE: FIXTURES / "sample.py"}
+
+
+def _functions_by_module():
+    return {MODULE: {f.qualname for f in _python()[0]}}
+
+
+def _scope(tmp_path, text):
+    path = tmp_path / "functions.toml"
+    path.write_text(text, encoding="utf-8")
+    return corr.load_scope(path, _functions_by_module())
+
+
+def test_py_state_reasons_and_model_only_fields():
+    decls = {d.name: d for d in corr.parse_lean(
+        f"/-- py_state {MODULE}.Counter: _count=count, history=-(a log, not state)\n"
+        f"py_state {MODULE}.Counter: extra=-\n"
+        "py_model_only fuel steps: the model's own termination measure -/\n"
+        "structure C where\n  count : Nat\n  fuel : Nat\n  steps : Nat\n")}
+    c = decls["C"]
+    assert c.py_state == [(f"{MODULE}.Counter",
+                           {"_count": "count", "history": "-", "extra": "-"})]
+    assert c.abstracted == {f"{MODULE}.Counter": {"history": "a log, not state", "extra": ""}}
+    assert c.model_only == {"fuel": "the model's own termination measure",
+                            "steps": "the model's own termination measure"}
+    counter = {k.qualname: k for k in _python()[1]}["Counter"]
+    index = corr.LeanIndex({"x.lean": [c]})
+    state = corr.class_state(counter, corr.match_structures(counter, MODULE, set(), index), {})
+    assert state["abstracted"] == [
+        {"python": "history", "declared": True, "reason": "a log, not state"}]
+    assert state["lean_only"] == []  # fuel and steps are declared model-only
+
+
+def test_scope_file_accepts_whole_functions_and_modules(tmp_path):
+    scope = _scope(tmp_path, f'''
+[[module]]
+name = "{MODULE}"
+kind = "ui-layout"
+reason = "Rich layout only: arranges text the logic layer already decided"
+
+[[function]]
+names = ["{MODULE}.Counter.zero"]
+kind = "io-glue"
+reason = "returns a constant read from nowhere; nothing to decide"
+''')
+    assert scope.problems == [f"{scope_rel(tmp_path)}: [[function]] #1: {MODULE}.Counter.zero "
+                              f"is already out of scope with its module {MODULE}"]
+    assert scope.entry(MODULE, "clamp") == scope.modules[MODULE]
+    assert scope.covers_name(f"{MODULE}.clamp", [MODULE]) is not None
+
+
+def scope_rel(tmp_path):
+    return tmp_path / "functions.toml"
+
+
+def test_scope_file_refuses_parts_of_functions_and_bad_entries(tmp_path):
+    scope = _scope(tmp_path, f'''
+[[function]]
+names = ["{MODULE}.clamp"]
+lines = "10-12"
+kind = "io-glue"
+reason = "a branch range is never allowed in the scope file"
+
+[[function]]
+names = ["{MODULE}.Counter", "{MODULE}.nothing"]
+kind = "logic"
+reason = "short"
+
+[[branch]]
+name = "x"
+''')
+    text = "\n".join(scope.problems)
+    assert "keys ['lines'] not allowed; a scope entry is a whole function or module" in text
+    assert "unknown table [[branch]]" in text
+    assert "kind 'logic' is not one of" in text and "needs a reason stated plainly" in text
+    assert f"{MODULE}.Counter is not a function or method in src/ (a class is listed by its " \
+        "methods)" in text
+    assert f"{MODULE}.nothing is not a function or method" in text
+
+
+def test_static_dead_code_candidates():
+    source = '''
+def f(x: str, y: int | None, z: dict[str, int], w) -> int:
+    if False:
+        return 0
+    if isinstance(x, str):
+        pass
+    if isinstance(z, (dict, list)):
+        pass
+    if isinstance(y, int):  # may be None: not a candidate
+        pass
+    if x is None:
+        pass
+    if w is None:  # unannotated: not a candidate
+        pass
+    while True:
+        break
+    return 1
+    print("never")
+
+
+def g(x: str) -> str:
+    x = x.strip()
+    return "" if isinstance(x, str) else x  # reassigned: not a candidate
+
+
+def h() -> int:
+    return 2  # pragma: no cover
+'''
+    found = [(d["line"], d["why"].split(":")[0]) for d in corr.static_dead_code(source)]
+    assert found == [
+        (3, "constant condition `False`"),
+        (5, "`isinstance(x, str)` cannot fail"),
+        (7, "`isinstance(z, (dict, list))` cannot fail"),
+        (11, "`x is None` is decided"),
+        (18, "follows a `return` in the same block"),
+        (27, "excluded from coverage by a pragma"),
+    ]
+
+
+def _sample_coverage(full: bool):
+    """Coverage of sample.py: every line and arc of `clamp`, and `Budget.spend` without its
+    `raise` unless *full*."""
+    functions = {f.qualname: f for f in _python()[0]}
+    spend, clamp = functions["Budget.spend"], functions["clamp"]
+    raise_line = spend.raises[0]
+    executed = set(range(clamp.body_start, clamp.end + 1)) | {
+        raise_line - 1, raise_line + 1, raise_line + 2}
+    hit = {(raise_line - 1, raise_line + 1)}
+    missed = set() if full else {(raise_line - 1, raise_line)}
+    if full:
+        executed.add(raise_line)
+        hit.add((raise_line - 1, raise_line))
+    rel = str((FIXTURES / "sample.py").relative_to(ROOT))
+    return {rel: corr.FileCoverage(executed, set() if full else {raise_line}, hit, missed,
+                                   {})}
+
+
+def _sample_tags(*pythons):
+    return [{"tag": {"kind": "mirror", "python": p}, "decl": f"Fixture.m{i}",
+             "module": "Fixture.Sample", "theorem": False, "axioms": []}
+            for i, p in enumerate(pythons)]
+
+
+def _gate(tmp_path, scope_text, tags, tests, full=False, lean=""):
+    scope = _scope(tmp_path, scope_text)
+    index = corr.LeanIndex({"spec/Fixture/Sample.lean": corr.parse_lean(lean)})
+    return corr.strict_gaps(tags, index, tests, _sample_coverage(full), scope,
+                            modules=SAMPLE)
+
+
+def test_strict_gate_lists_each_gap_by_module_and_function(tmp_path):
+    tags = _sample_tags(f"{MODULE}.clamp", f"{MODULE}.Budget.spend", f"{MODULE}.Counter.bump",
+                        f"{MODULE}.gone", f"{MODULE}.Counter.zero")
+    tests = {f"{MODULE}.clamp": ["t::a"], f"{MODULE}.Budget.spend": ["t::b"],
+             f"{MODULE}.Counter.__init__": ["t::c"]}
+    result = _gate(tmp_path, f'''
+[[function]]
+names = ["{MODULE}.Counter.zero"]
+kind = "io-glue"
+reason = "returns a constant; listed here to exercise the conflict check"
+''', tags, tests)
+    assert not result["ok"]
+    assert result["functions"] == {"complete": 1, "paths": 1, "untested": 1,
+                                   "unmirrored": 1, "out-of-scope": 1}
+    gaps = result["gaps"][MODULE]
+    spend = next(v for k, v in gaps.items() if k.startswith("Budget.spend"))
+    raise_line = {f.qualname: f for f in _python()[0]}["Budget.spend"].raises[0]
+    assert spend == [{"direction": "python->lean", "kind": "paths",
+                      "branches": [f"L{raise_line - 1}->L{raise_line}"],
+                      "raises": [raise_line], "lines": [raise_line]}]
+    kinds = sorted((g["direction"], g["kind"]) for ws in result["gaps"].values()
+                   for gs in ws.values() for g in gs)
+    assert kinds == [
+        ("lean->python", "mirror-of-out-of-scope"),
+        ("lean->python", "orphan-mirror"),
+        ("lean->python", "orphan-test-marker"),
+        ("python->lean", "out-of-scope-but-mirrored"),
+        ("python->lean", "paths"),
+        ("python->lean", "unmirrored"),
+        ("python->lean", "untested"),
+        # Budget (via spend) and Counter (via bump): two attributes each, none mapped.
+        *[("state", "unmapped-field")] * 4,
+    ]
+    assert result["totals"]["python->lean"]["total"] == 4
+    assert result["out_of_scope"] == {"total": 1, "by_kind": {"io-glue": 1}, "modules": []}
+    text = corr.render_gaps(result)
+    assert text.startswith("strict: FAIL")
+    assert f"  Budget.spend L{_python()[0][0].lineno}: paths; branches: " in text
+    assert "Counter.__init__ L" in text and "unmirrored" in text
+
+
+def test_strict_gate_passes_when_everything_corresponds(tmp_path):
+    lean = (f"/-- py_state {MODULE}.Budget: used=spent\n"
+            "py_model_only fuel: recursion fuel for decide -/\n"
+            "structure BudgetSt where\n  limit : Nat\n  spent : Nat\n  fuel : Nat\n")
+    tags = _sample_tags(f"{MODULE}.clamp", f"{MODULE}.Budget.spend")
+    tests = {f"{MODULE}.clamp": ["t::a"], f"{MODULE}.Budget.spend": ["t::b"]}
+    result = _gate(tmp_path, f'''
+[[function]]
+names = ["{MODULE}.Counter.__init__", "{MODULE}.Counter.bump", "{MODULE}.Counter.zero"]
+kind = "io-glue"
+reason = "a fixture: these stand for functions with nothing to decide"
+''', tags, tests, full=True, lean=lean)
+    assert result["ok"], corr.render_gaps(result)
+    assert result["functions"] == {"complete": 2, "out-of-scope": 3}
+    assert corr.render_gaps(result).startswith("strict: OK")
+
+
+def test_strict_gate_module_filter(tmp_path):
+    result = _gate(tmp_path, "", [], {})
+    assert result["functions"]["unmirrored"] == 5
+    scope = _scope(tmp_path, "")
+    index = corr.LeanIndex({})
+    other = corr.strict_gaps([], index, {}, _sample_coverage(False), scope,
+                             only=["logic.elsewhere"], modules=SAMPLE)
+    assert other["ok"] and other["functions"] == {}
