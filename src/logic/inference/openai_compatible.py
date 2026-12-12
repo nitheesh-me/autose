@@ -71,30 +71,37 @@ class _ControlTokenFilter:
         buffer = self._held + text
         self._held = ""
         emitted: list[str] = []
-        while buffer:
-            start = buffer.find("<|")
+        # Indexes into one buffer, never its rest copied: a delta with many
+        # `<|` in it cost time quadratic in its length (GHSA-8jv9-hgv7-c8wm).
+        # Whether any `>` follows is known from the last one; where a marker
+        # ends is looked for only as far as a marker can reach.
+        last_close = buffer.rfind(">")
+        position = 0
+        while position < len(buffer):
+            start = buffer.find("<|", position)
             if start < 0:
                 # A trailing lone "<" could begin a marker in the next delta.
                 if buffer.endswith("<"):
                     self._held = "<"
-                    buffer = buffer[:-1]
-                emitted.append(buffer)
+                    emitted.append(buffer[position:-1])
+                else:
+                    emitted.append(buffer[position:])
                 break
-            emitted.append(buffer[:start])
-            remainder = buffer[start:]
-            end = remainder.find(">")
-            if end < 0:
+            emitted.append(buffer[position:start])
+            if last_close < start:
+                remainder = buffer[start:]
                 if len(remainder) <= self._MAX_HELD:
                     self._held = remainder
                 else:
                     self._release(remainder, emitted)
                 break
-            if end >= self._MAX_HELD:
+            end = buffer.find(">", start, start + self._MAX_HELD)
+            if end < 0:
                 # Longer than any marker: the `<|` is prose ("x <|y ... a > b").
-                emitted.append(remainder[:2])
-                buffer = remainder[2:]
+                emitted.append("<|")
+                position = start + 2
                 continue
-            buffer = remainder[end + 1 :]
+            position = end + 1
         return "".join(emitted)
 
     def _release(self, remainder: str, emitted: list[str]) -> None:

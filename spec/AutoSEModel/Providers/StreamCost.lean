@@ -149,7 +149,7 @@ theorem stream_new_le :
 /-- **Proves DR-084.c901** ("the latest 1,500 characters of text and tool arguments", read as a
 bound) after the fix: a reply written as `n` pieces (content deltas and call argument deltas)
 and `m` characters costs at most `perChunk * n + m`
-steps (`perChunk` is about 9,000), however long the reply and however many tool calls it opens.
+steps (`perChunk` is about 13,500), however long the reply and however many tool calls it opens.
 The bound holds of the costs written into `wroteNewC` and `repeatingNewC`, which are read off
 the code; it is the code's tests (`tests/test_stream_check_cost.py`) that check the code keeps
 to them. -/

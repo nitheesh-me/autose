@@ -412,3 +412,73 @@ def test_the_brace_scan_finds_what_the_pattern_found(text):
         + ([old.group(0)] if old else [])
     )
     assert candidates == expected
+
+
+# -- The control-token filter (#24), as it was before: it copied the rest of the delta per marker --
+
+
+class _OldControlTokenFilter:
+    _MAX_HELD = 64
+
+    def __init__(self) -> None:
+        self._held = ""
+
+    def feed(self, text: str) -> str:
+        buffer = self._held + text
+        self._held = ""
+        emitted: list[str] = []
+        while buffer:
+            start = buffer.find("<|")
+            if start < 0:
+                if buffer.endswith("<"):
+                    self._held = "<"
+                    buffer = buffer[:-1]
+                emitted.append(buffer)
+                break
+            emitted.append(buffer[:start])
+            remainder = buffer[start:]
+            end = remainder.find(">")
+            if end < 0:
+                if len(remainder) <= self._MAX_HELD:
+                    self._held = remainder
+                else:
+                    oc._ControlTokenFilter._release(self, remainder, emitted)  # type: ignore[arg-type]
+                break
+            if end >= self._MAX_HELD:
+                emitted.append(remainder[:2])
+                buffer = remainder[2:]
+                continue
+            buffer = remainder[end + 1 :]
+        return "".join(emitted)
+
+    def flush(self) -> str:
+        held, self._held = self._held, ""
+        return held
+
+
+_MARKER_TEXT = st.lists(
+    st.one_of(st.sampled_from(["<|", "<", "|", ">", "<|end|>", "<|channel>", "a", " "]),
+              st.text(alphabet="ab<|> ", max_size=70)),
+    max_size=12,
+).map("".join)
+
+
+@settings(max_examples=1500, deadline=None)
+@given(deltas=st.lists(_MARKER_TEXT, max_size=6))
+def test_the_control_token_filter_lets_out_what_it_did(deltas):
+    new, old = oc._ControlTokenFilter(), _OldControlTokenFilter()
+    for delta in deltas:
+        assert new.feed(delta) == old.feed(delta)
+        assert new._held == old._held
+    assert new.flush() == old.flush()
+
+
+@pytest.mark.parametrize("delta", [
+    "<|a>" * 200_000,                       # many markers, each closed
+    "<|" + "a" * 100 + ">" * 1 + "<|x" * 200_000 + ">",   # many `<|`, the `>` far away
+    ("<|" + "b" * 100 + ">") * 40_000,      # markers too long to be markers
+])
+def test_the_control_token_filter_is_linear_in_one_delta(delta):
+    start = time.perf_counter()
+    oc._ControlTokenFilter().feed(delta)
+    assert time.perf_counter() - start < 1.0
