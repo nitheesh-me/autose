@@ -55,8 +55,8 @@ python = ["logic.common.environment.child_environment"]
 id = "DR-073.c7"
 quote = "One `subprocess` site, the Windows `taskkill` in `processes.py`, passes no `env=` and inherits."
 kind = "safety"
-scope = "out-of-scope"
-reason = "Windows-only housekeeping call into an external OS tool."
+scope = "model"
+reason = ""
 python = ["logic.common.processes.BackgroundProcess._signal_windows"]
 
 [[claim]]

@@ -438,6 +438,20 @@ the tool is not modelled.
 - **Fix** check the one-file rule before the gate (a pre-check the executor runs before asking,
   or the refusal in spark's `ToolExecutor` wrapper), so b.py is refused without a question.
 
+## Pipeline-15: a stop names a file that was written back, with no way to review it, #207
+
+- **Claim** DR-045.c15: "That message names the files already changed and how to review or
+  revert them."
+- **Code** `_what_was_kept` lists `RequestMemory.files_changed`, which `track_changes` fills on
+  every accepted write that changed the file, and adds the review words, which come from the
+  journal. The journal drops a change once the file is written back to what it held (#50).
+- **Trigger** Execute writes a.py, then writes back what it held, then the run is stopped.
+- **Repro** `test_a_stop_after_a_file_was_written_back_says_how_to_review_what_it_names`: on the
+  dashboard the message says "1 file(s) were already changed: a.py." with no review words; in
+  the terminal it says "Review them with /diff", and `/diff` finds nothing.
+- **Lean** `AutoSE.Pipeline.Messages.edited_back_file_named_without_review`.
+- **Severity** low. **Security** no.
+
 ## #7: an explicit `FAIL` with a reason is re-checked without the reason
 
 Found with the first cluster (`AutoSE.Staged`), before these Pipeline-<n> entries; recorded here

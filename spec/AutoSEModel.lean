@@ -12,6 +12,10 @@ import AutoSEModel.Context.Advice
 import AutoSEModel.Context.Window
 import AutoSEModel.Context.Facts
 import AutoSEModel.Context.Json
+import AutoSEModel.Pipeline.Wait
+import AutoSEModel.AgentLoop.Clip
+import AutoSEModel.AgentLoop.Malformed
+import AutoSEModel.Context.CheapJson
 import AutoSEModel.AgentLoop.Loop
 import AutoSEModel.AgentLoop.Stream
 import AutoSEModel.AgentLoop.StoppedReply
@@ -74,6 +78,8 @@ import AutoSEModel.Pipeline.Review
 import AutoSEModel.Pipeline.Inputs
 import AutoSEModel.Pipeline.Facts
 import AutoSEModel.Pipeline.SparkGate
+import AutoSEModel.Pipeline.Messages
+import AutoSEModel.Pipeline.MessagesJson
 import AutoSEModel.Pipeline.Json
 import AutoSEModel.Session.Journal
 import AutoSEModel.Session.Store
@@ -89,4 +95,7 @@ import AutoSEModel.Tools.GitGuard
 import AutoSEModel.Providers.StreamCheck
 import AutoSEModel.Tools.SearchBound
 import AutoSEModel.SmallModels.GluedOptions
+import AutoSEModel.Providers.OllamaStream
+import AutoSEModel.Providers.OllamaLoaded
+import AutoSEModel.Providers.OllamaJson
 import AutoSEModel.SmallModels.ShellReads

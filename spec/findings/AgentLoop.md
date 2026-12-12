@@ -450,6 +450,28 @@ Found by running the terminal (spark, a fake server streaming slowly, ctrl-c mid
 - **Fix** in `outcome_panel`, take `already_shown` alone to pick the "what is above" wording
   when the text is empty; or have the terminal pass what it streamed (`"".join(collected)`).
 
+## AgentLoop-19: on a terminal narrower than 8 cells the reason row does not fit its line, #208
+
+Found while bringing DR-039.c10 into the model. Lean:
+`AutoSE.AgentLoop.Clip.reason_row_overflows_narrow_terminal` (model: `reasonRow`, `clip`;
+differential `test_reason_row` and `test_clip_at_word` in
+`tests/model/test_differential_cheap_loop.py`). Filed as #208.
+
+- **Claim** DR-039.c10: "Otherwise it is the runtime's own error, cut at a word to fit the line,
+  or inside a word longer than half the line."
+- **Code** `_on_tool_call_malformed` cuts the reason to `width - 4` with
+  `width = max(8, min(console.width - 1, 200))`, so the row is up to 8 cells even when the
+  terminal is narrower. `_clip_at_word` itself keeps to its width for any width of 2 or more
+  (`clip_fits`, `clip_at_word`), and the row fits on any terminal at least 8 cells wide
+  (`reasonRow_fits`).
+- **Trigger** a terminal 7 cells wide or less, and a runtime error with no reason:
+  "unexpected token in the reply" prints as "    une" and "…" on two rows.
+- **Repro** `test_the_runtime_s_error_fits_the_line_on_a_narrow_terminal`.
+- **Severity** very low (the rest of the screen wraps too at that width). **Security** no.
+- **Fix** take `min(8, console.width)` as the floor, or let the row be the terminal's width.
+  (Separately, `_clip_at_word(text, 0)` raises `IndexError` on a one-cell text; the call never
+  passes less than 4.)
+
 ## Reclassifications
 
 None. The five claims already out of scope (DR-004.c6, c7, DR-014.c5, DR-039.c5, DR-067.c5) were

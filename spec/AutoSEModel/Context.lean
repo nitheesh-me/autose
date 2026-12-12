@@ -5,7 +5,10 @@ Fitting a request into the context budget: `ContextBudget._fit`, `_history_group
 `AgentMemory` records), or else the first user message.
 
 A message is its role, a size in tokens (the estimator is additive here), and a label so
-witnesses can say which message survived. The omission notice is not modelled.
+witnesses can say which message survived. The omission notice (`noticed` in `_fit`) is modelled
+at the end (`fitNoticed`): which of the two notices is chosen, and what it adds to the estimate
+as an oracle per notice. The window-cache branch (`_window_start`) is not mirrored; for it, only
+the notice it would choose is (`cached_cut_notice_general`).
 -/
 import AutoSEModel.Trace
 
@@ -381,5 +384,191 @@ theorem follow_up_without_index_keeps_newest_round :
     (fit followUp none 4000 3600).map (·.map (·.label)) =
       some ["sys", "old question", "current request", "call 2", "small result"] := by
   decide +kernel
+
+/-! ### The omission notice (DR-004.c16) -/
+
+/-- The notice `_fit` prepends to the request when it leaves something out:
+`_OMISSION_NOTICE` ("Earlier session context and tool exploration were omitted", `general`) or
+`_ROUNDS_OMISSION_NOTICE` ("Earlier tool exploration in this request was omitted", `rounds`). -/
+inductive Notice where
+  | general | rounds
+  deriving DecidableEq, Repr
+
+/-- How many optional groups are session history (tag 0). -/
+def histCount (gs : List Tagged) : Nat := (gs.filter (·.1 == 0)).length
+
+/-- `noticed` in `_fit`: the rounds-only notice when there was session history and every
+exchange of it is kept (`bool(history_count) and kept_history == history_count`). -/
+@[py_mirror "logic.common.context.ContextBudget._fit"]
+def noticeFor (gs kept : List Tagged) : Notice :=
+  if histCount gs != 0 && histCount kept == histCount gs then .rounds else .general
+
+/-- What the first fit decides: the mandatory messages, the optional groups and those kept. -/
+structure Cut where
+  system : List Msg
+  request : Msg
+  latest : List Msg
+  groups : List Tagged
+  kept : List Tagged
+
+/-- `fit`, stopped before assembling: the same choices, with the kept groups exposed. -/
+def fitCut (ms : List Msg) (req : Option Nat) (budget target : Nat) : Option Cut :=
+  let system := sysOf ms
+  match resolveReq ms req, (userIdx ms).getLast? with
+  | some r, some l =>
+    let request := ms[r]!
+    let latest := if l != r then [ms[l]!] else []
+    if est (system ++ [request] ++ latest) > budget then none else
+    let gs := optionalGroups ms r l
+    let target := if est (system ++ [request] ++ latest) > target then budget else target
+    some ⟨system, request, latest, gs, keepFill system request latest target gs⟩
+  | _, _ => none
+
+/-- `_fit` (first call), with the notice: the messages sent (by label the same as `fit`'s) and
+the notice put in front of the request, `none` when there is none. `cost n` is what notice `n`
+adds to the estimate. As in the code, a notice is added only when some group was dropped, and
+only when the request with it still fits the budget. -/
+@[py_mirror "logic.common.context.ContextBudget._fit"]
+def fitNoticed (ms : List Msg) (req : Option Nat) (budget target : Nat) (cost : Notice → Nat) :
+    Option (List Msg × Option Notice) :=
+  (fitCut ms req budget target).map fun c =>
+    let out := assemble c.system c.request c.latest c.kept
+    if c.kept.length < c.groups.length then
+      let n := noticeFor c.groups c.kept
+      if est out + cost n ≤ budget then (out, some n) else (out, none)
+    else (out, none)
+
+/-- `fit` is `fitCut`, assembled. -/
+theorem fit_eq_fitCut (ms : List Msg) (req : Option Nat) (budget target : Nat) :
+    fit ms req budget target =
+      (fitCut ms req budget target).map fun c => assemble c.system c.request c.latest c.kept := by
+  unfold fit fitCut
+  rcases resolveReq ms req with _ | r <;> rcases (userIdx ms).getLast? with _ | l <;> simp only
+    [Option.map]
+  generalize (if l != r then [ms[l]!] else []) = latest
+  by_cases hb : est (sysOf ms ++ [ms[r]!] ++ latest) > budget <;>
+    simp only [hb, ↓reduceIte]
+
+/-- The messages `fitNoticed` sends are `fit`'s. -/
+theorem fitNoticed_messages (ms : List Msg) (req : Option Nat) (budget target : Nat)
+    (cost : Notice → Nat) :
+    (fitNoticed ms req budget target cost).map (·.1) = fit ms req budget target := by
+  rw [fit_eq_fitCut]
+  unfold fitNoticed
+  cases fitCut ms req budget target with
+  | none => rfl
+  | some c =>
+    simp only [Option.map]
+    split
+    · split <;> rfl
+    · rfl
+
+/-- Of a kept list made of a newest run of the history and of the rounds, the history part is
+the history's newest run. -/
+theorem histCount_kept (hist rounds : List Tagged) (hh : ∀ g ∈ hist, g.1 = 0)
+    (hr : ∀ g ∈ rounds, g.1 ≠ 0) (a b : Nat) :
+    (hist.drop a ++ rounds.drop b).filter (·.1 == 0) = hist.drop a := by
+  rw [List.filter_append,
+    List.filter_eq_self.mpr (fun g hg => by simpa using hh g (List.mem_of_mem_drop hg)),
+    List.filter_eq_nil_iff.mpr (fun g hg => by simpa using hr g (List.mem_of_mem_drop hg)),
+    List.append_nil]
+
+/-- What `fitCut` keeps is a newest run of the history and a newest run of this call's
+rounds, and the groups are the history followed by the rounds. -/
+theorem fitCut_kept (ms : List Msg) (req : Option Nat) (budget target : Nat) (c : Cut)
+    (h : fitCut ms req budget target = some c) :
+    (∀ g ∈ c.groups.filter (·.1 == 0), g.1 = 0) ∧ (∀ g ∈ c.groups.filter (·.1 != 0), g.1 ≠ 0) ∧
+    c.groups = c.groups.filter (·.1 == 0) ++ c.groups.filter (·.1 != 0) ∧
+    ∃ a b, c.kept = (c.groups.filter (·.1 == 0)).drop a ++ (c.groups.filter (·.1 != 0)).drop b := by
+  unfold fitCut at h
+  cases hr : resolveReq ms req with
+  | none => simp [hr] at h
+  | some r =>
+    cases hl : (userIdx ms).getLast? with
+    | none => simp [hr, hl] at h
+    | some l =>
+      simp only [hr, hl] at h
+      generalize (if l != r then [ms[l]!] else []) = latest at h
+      by_cases hb : est (sysOf ms ++ [ms[r]!] ++ latest) > budget
+      · simp only [hb, ↓reduceIte] at h; cases h
+      · simp only [hb, ↓reduceIte, Option.some.injEq] at h
+        subst h
+        obtain ⟨hsplit, hh, hrr⟩ := optionalGroups_split ms r l
+        refine ⟨hh, hrr, hsplit, ?_⟩
+        obtain ⟨a, b, hk, -, -⟩ := keepFill_spec (sysOf ms) ms[r]! latest
+          (if est (sysOf ms ++ [ms[r]!] ++ latest) > target then budget else target) _ _ hh hrr
+        refine ⟨a, b, ?_⟩
+        simp only
+        rw [← hk, ← hsplit]
+
+/-- DR-004.c16: "When there was session history and every exchange of it is kept, the request's
+notice says only that earlier tool exploration was omitted." On a first fit: when the request
+carries a notice, it is the rounds-only notice exactly when there was session history and every
+exchange of it is kept; and a notice is there only when something was dropped. -/
+@[dr_claim "DR-004.c16"]
+theorem fit_notice_rounds_when_history_kept (ms : List Msg) (req : Option Nat)
+    (budget target : Nat) (cost : Notice → Nat) (out : List Msg) (n : Notice) (c : Cut)
+    (hc : fitCut ms req budget target = some c)
+    (h : fitNoticed ms req budget target cost = some (out, some n)) :
+    c.kept.length < c.groups.length ∧
+    (n = .rounds ↔ (c.groups.filter (·.1 == 0) ≠ [] ∧
+      c.kept.filter (·.1 == 0) = c.groups.filter (·.1 == 0))) := by
+  have hn : c.kept.length < c.groups.length ∧ n = noticeFor c.groups c.kept := by
+    unfold fitNoticed at h
+    rw [hc] at h
+    simp only [Option.map] at h
+    split at h
+    · split at h
+      · simp only [Option.some.injEq, Prod.mk.injEq, Option.some.injEq] at h
+        exact ⟨by assumption, h.2.symm⟩
+      · simp at h
+    · simp at h
+  refine ⟨hn.1, ?_⟩
+  obtain ⟨hh, hrr, -, a, b, hk⟩ := fitCut_kept ms req budget target c hc
+  rw [hn.2, hk, histCount_kept _ _ hh hrr]
+  unfold noticeFor histCount
+  rw [histCount_kept _ _ hh hrr]
+  generalize c.groups.filter (·.1 == 0) = H
+  constructor
+  · intro e
+    split at e
+    · rename_i hc'
+      simp only [Bool.and_eq_true, bne_iff_ne, ne_eq, beq_iff_eq, List.length_drop] at hc'
+      refine ⟨fun h0 => by simp [h0] at hc', ?_⟩
+      have : a = 0 := by
+        have := hc'.1; have := hc'.2
+        omega
+      simp [this]
+    · cases e
+  · rintro ⟨hne, heq⟩
+    have hl : H.length ≠ 0 := by simpa [List.length_eq_zero_iff] using hne
+    rw [heq]
+    simp [hl]
+
+/-- The window-cache branch (`group[0] is self._window_start`, not otherwise mirrored here) keeps
+`groups[index:]` for an `index` of at least 1. Since the history comes first, that never keeps
+every exchange of it, so its notice is always the general one. -/
+theorem cached_cut_notice_general (ms : List Msg) (r l i : Nat) (hi : 1 ≤ i) :
+    noticeFor (optionalGroups ms r l) ((optionalGroups ms r l).drop i) = .general := by
+  obtain ⟨hsplit, hh, -⟩ := optionalGroups_split ms r l
+  generalize optionalGroups ms r l = gs at hsplit hh
+  unfold noticeFor histCount
+  cases hH : gs.filter (·.1 == 0) with
+  | nil => simp
+  | cons g H =>
+    have hg : g.1 = 0 := hh g (by simp [hH])
+    have hlt : ((gs.drop i).filter (·.1 == 0)).length < (gs.filter (·.1 == 0)).length := by
+      rw [hsplit, hH]
+      cases i with
+      | zero => omega
+      | succ i =>
+        simp only [List.cons_append, List.drop_succ_cons, List.filter_cons, hg, beq_self_eq_true,
+          ite_true, List.length_cons]
+        have := ((List.drop_sublist i (H ++ gs.filter (·.1 != 0))).filter (·.1 == 0)).length_le
+        omega
+    rw [hH] at hlt
+    have hne : ¬ ((gs.drop i).filter (·.1 == 0)).length = H.length + 1 := by
+      simp only [List.length_cons] at hlt; omega
+    simp [hne]
 
 end AutoSE.Context

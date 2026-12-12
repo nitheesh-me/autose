@@ -39,9 +39,9 @@ python = ["logic.common.agent.BaseAgent._stream_round", "logic.common.agent.Base
 id = "DR-014.c5"
 quote = 'The reference `openai-compatible` implementation already does exactly this when a backend rejects `stream: true`, so a non-SSE backend remains fully usable.'
 kind = "liveness"
-scope = "out-of-scope"
-reason = "Depends on an external backend rejecting streaming; needs a real endpoint."
-python = []
+scope = "model"
+reason = ""
+python = ["logic.inference.openai_compatible.OpenAICompatibleChatModel.stream"]
 
 [[claim]]
 id = "DR-014.c6"
