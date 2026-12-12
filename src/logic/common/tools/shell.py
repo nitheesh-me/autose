@@ -645,9 +645,12 @@ def _refuse_handed_strings(
 
 
 def _git_runs_a_shell(words: list[str]) -> bool:
-    """Whether a git command sets configuration, whose values git may run
-    through a shell (`alias.x=!…`, `core.pager`, `core.sshCommand`)."""
-    return "git" in words and ("-c" in words or "config" in words)
+    """Whether the command runs git, or sets one of git's variables: git runs
+    many values through a shell (`alias.x=!…`, `core.pager`, `GIT_EDITOR`,
+    `submodule foreach`, `rebase --exec`, `filter-branch`)."""
+    return any(
+        word == "git" or word.endswith("/git") or word.startswith("GIT_") for word in words
+    )
 
 
 def _runs_a_shell(words: list[str]) -> bool:

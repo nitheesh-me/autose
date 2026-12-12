@@ -149,7 +149,7 @@ python = ["logic.common.tools.shell.refuse_escaping_command", "logic.common.tool
 
 [[claim]]
 id = "DR-084.c913"
-quote = "A shell's `-c` script and what `eval` runs are read as commands, and so is any word that holds a command when a shell is in the command (`echo 'cd ~' | sh`) or when git sets configuration it may run through a shell (`git -c alias.x='!…'`, `core.pager`, `git config`); a newline ends a command as `;` does; `cd` is judged by the word after its options and refused when that word starts with `~`; and a glob part that can match `..` (`.?`, `.*`, `.[.]`) counts as `..` wherever the shell expands it (a quoted glob, as in `find -name '.*'`, is not expanded)."
+quote = "A shell's `-c` script and what `eval` runs are read as commands, and so is any word that holds a command when a shell is in the command (`echo 'cd ~' | sh`) or when the command runs git or sets a `GIT_` variable, since git runs many values through a shell (`git -c alias.x='!…'`, `core.pager`, `GIT_EDITOR`, `submodule foreach`, `rebase --exec`); so a git command with a quoted glob that can match `..` (`git commit -m 'match .*'`) is refused too; a newline ends a command as `;` does; `cd` is judged by the word after its options and refused when that word starts with `~`; and a glob part that can match `..` (`.?`, `.*`, `.[.]`) counts as `..` wherever the shell expands it (a quoted glob, as in `find -name '.*'`, is not expanded)."
 kind = "safety"
 scope = "model"
 reason = ""

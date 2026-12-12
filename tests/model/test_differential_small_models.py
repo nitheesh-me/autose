@@ -195,7 +195,7 @@ LINES = st.lists(st.sampled_from([
     "echo x\\\\", "ls .*", "ls '.*'", "cat <<'E' > >(xargs cat)", "if true; then . ./x.sh; fi",
     "x=1 . ./x.sh", "sh -c 'ls .*'", "print(glob.glob('.*'))", "python3 - <<'E'",
     "printf 'cd ~' | command . /dev/stdin", "2>/dev/null . /dev/stdin", "grep -rn x .", "grep -rn x . src/", "ls . foo", "2>&1 . /dev/stdin", "command -p . x", ">&2 . x",
-    "echo hi >&2", "git -c a.b='x y' log", "git config a.b"]), max_size=8)
+    "echo hi >&2", "git -c a.b='x y' log", "git config a.b", "GIT_PAGER='x y' git log", "/usr/bin/git log"]), max_size=8)
 
 
 @mirrors("logic.common.tools.shell._mask_quoted_globs")

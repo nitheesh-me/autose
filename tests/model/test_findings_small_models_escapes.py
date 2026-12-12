@@ -211,6 +211,12 @@ REVIEW_13 = [
     "git -c core.pager='ls -d .*' log",
     "git -c core.sshCommand='ls -d .*' fetch",
     "git config alias.x '!ls -d .*'",
+    "GIT_PAGER='ls -d .*' git log",
+    "GIT_EDITOR='ls -d .*' git commit",
+    "GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.pager GIT_CONFIG_VALUE_0='ls -d .*' git log",
+    "git submodule foreach 'ls -d .*'",
+    "git rebase --exec 'ls -d .*' HEAD~1",
+    "git filter-branch --tree-filter 'ls -d .*' HEAD",
 ]
 
 

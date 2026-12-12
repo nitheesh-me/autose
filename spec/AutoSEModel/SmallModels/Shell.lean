@@ -543,11 +543,11 @@ def isRedirection (w : String) : Bool :=
     (w ≠ "" && w.toList.all (fun c => c = '<' || c = '>' || c = '&' || c = '|') &&
       (w.toList.contains '<' || w.toList.contains '>'))
 
-/-- `_git_runs_a_shell`: a git command that sets configuration, whose values git may run through a
-shell (`alias.x=!…`, `core.pager`). -/
+/-- `_git_runs_a_shell`: the command runs git or sets one of git's variables; git runs many values
+through a shell (`alias.x=!…`, `core.pager`, `GIT_EDITOR`, `submodule foreach`). -/
 @[py_mirror "logic.common.tools.shell._git_runs_a_shell"]
 def gitRunsAShell (words : List String) : Bool :=
-  words.contains "git" && (words.contains "-c" || words.contains "config")
+  words.any (fun w => w = "git" || w.endsWith "/git" || w.startsWith "GIT_")
 
 /-- `_runs_a_shell`: a shell among the words, or `.` where a command name goes (after an operator
 or reserved word that starts a command, an assignment, `command`, `builtin`, `exec`, a file
