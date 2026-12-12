@@ -116,6 +116,48 @@ def gitReads (a : List String) (wsPrefix spec : String) : List Char :=
 
 /-! ## Claims -/
 
+/-- Normalise path parts as the OS does (`""` and `.` dropped, `..` goes up); `none` once `..`
+goes above the first part. `acc` is reversed. -/
+def normParts : List (List Char) → List (List Char) → Option (List (List Char))
+  | acc, [] => some acc.reverse
+  | acc, p :: ps =>
+    if p = [] ∨ p = ['.'] then normParts acc ps
+    else if p = ['.', '.'] then
+      match acc with
+      | [] => none
+      | _ :: a => normParts a ps
+    else normParts (p :: acc) ps
+
+/-- Whether the path `ws` followed by the parts `ps` stays under `ws` once normalised. -/
+def underWs (ps : List (List Char)) : Bool :=
+  match normParts [['w', 's']] ps with
+  | some (w :: _) => w == ['w', 's']
+  | _ => false
+
+theorem normParts_keeps_bottom (ps : List (List Char)) (h : ∀ p ∈ ps, p ≠ ['.', '.']) :
+    ∀ acc : List (List Char), ∃ l, normParts acc ps = some (acc.reverse ++ l) := by
+  induction ps with
+  | nil => intro acc; exact ⟨[], by simp [normParts]⟩
+  | cons p ps ih =>
+    intro acc
+    have hp : p ≠ ['.', '.'] := h p (by simp)
+    have hps : ∀ q ∈ ps, q ≠ ['.', '.'] := fun q hq => h q (by simp [hq])
+    by_cases hd : p = [] ∨ p = ['.']
+    · obtain ⟨l, hl⟩ := ih hps acc
+      exact ⟨l, by simp [normParts, hd, hl]⟩
+    · obtain ⟨l, hl⟩ := ih hps (p :: acc)
+      refine ⟨p :: l, ?_⟩
+      simp [normParts, hd, hp, hl]
+
+/-- A path with no `..` part stays under `ws`: git reads `ws/` + it, whose parts are `ws` and its
+own. -/
+theorem shown_path_stays_under_ws (ps : List (List Char)) (h : ¬ (ps.contains ['.', '.'] = true)) :
+    underWs ps = true := by
+  have hall : ∀ p ∈ ps, p ≠ ['.', '.'] := by
+    intro p hp heq; subst heq; exact h (by simpa using hp)
+  obtain ⟨l, hl⟩ := normParts_keeps_bottom ps hall [['w', 's']]
+  simp [underWs, hl]
+
 /-- What `Workspace.display` gives for a path `Workspace.resolve` accepted: relative, with no `..`
 part. -/
 def insideShown (s : String) : Bool :=
@@ -173,7 +215,8 @@ workspace inside a larger repository); the argv has `--literal-pathspecs`, so gi
 path `ws/` + that text, pathspec magic or not. It stays under `ws` because what `Workspace`
 displays for a resolved path inside the root has no `..` part and does not start with `/`
 (`Workspace.resolve` is not modelled here: the second conjunct takes `insideShown` of every path a
-request holds as its premise, and concludes it of what follows `--`).
+request holds as its premise, and concludes that what follows `--` stays under `ws` once
+normalised, `underWs`, which `../secret.txt` would not).
 With the advisory's `:/secret.txt` and `:(top)secret.txt`. -/
 @[dr_claim "DR-025.c3"]
 theorem pathspec_stays_inside :
@@ -185,7 +228,9 @@ theorem pathspec_stays_inside :
     (∀ (sub : Bool) (r : Request) (a : List String), request sub r = .ok a →
       (∀ st p n, (r = .diff st (.inside p) ∨ r = .log n (.inside p)) → insideShown p = true) →
       ∀ (pre : List String) (s : String), a = pre ++ ["--", s] →
-        gitReads a "ws" s = ("ws/" ++ s).toList ∧ (s = "." ∨ insideShown s = true)) ∧
+        gitReads a "ws" s = ("ws/" ++ s).toList ∧ (s = "." ∨ insideShown s = true) ∧
+        underWs (s.toList.splitOn '/') = true) ∧
+    underWs ("../secret.txt".toList.splitOn '/') = false ∧
     request false (.diff false (.inside ":/secret.txt")) =
       .ok ["git", "--no-pager", "--literal-pathspecs", "diff", "--", ":/secret.txt"] ∧
     gitReads ["git", "--no-pager", "--literal-pathspecs", "diff", "--", ":/secret.txt"] "ws"
@@ -204,18 +249,24 @@ theorem pathspec_stays_inside :
       ∀ (pre : List String) (s : String), a = pre ++ ["--", s] →
         (s = "." ∨ ∃ st p, (r = .diff st (.inside p) ∨ ∃ n, r = .log n (.inside p)) ∧ s = p) ∧
         gitReads a "ws" s = ("ws/" ++ s).toList by
-    refine ⟨hmain, ?_, rfl, by decide +kernel, by decide +kernel, rfl, rfl, by decide +kernel,
-      by decide +kernel, by decide +kernel, by decide +kernel⟩
+    refine ⟨hmain, ?_, by decide +kernel, rfl, by decide +kernel, by decide +kernel, rfl, rfl,
+      by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel⟩
     intro sub r a h hshown pre s hs
     obtain ⟨_, hrest⟩ := hmain sub r a h
     obtain ⟨hwhich, hreads⟩ := hrest pre s hs
-    refine ⟨hreads, ?_⟩
-    rcases hwhich with hdot | ⟨st, p, hr, rfl⟩
-    · exact Or.inl hdot
-    · right
-      rcases hr with hr | ⟨n, hr⟩
-      · exact hshown st s 0 (Or.inl hr)
-      · exact hshown false s n (Or.inr hr)
+    have hin : s = "." ∨ insideShown s = true := by
+      rcases hwhich with hdot | ⟨st, p, hr, rfl⟩
+      · exact Or.inl hdot
+      · right
+        rcases hr with hr | ⟨n, hr⟩
+        · exact hshown st s 0 (Or.inl hr)
+        · exact hshown false s n (Or.inr hr)
+    refine ⟨hreads, hin, ?_⟩
+    apply shown_path_stays_under_ws
+    rcases hin with rfl | hin
+    · decide
+    · simp only [insideShown, Bool.and_eq_true, Bool.not_eq_true'] at hin
+      rw [hin.2]; simp
   intro sub r a h
   have hlit : "--literal-pathspecs" ∈ a := by
     have ht := literal_always sub r a h
@@ -250,8 +301,8 @@ theorem pathspec_stays_inside :
       exact Or.inr ⟨false, t, Or.inr ⟨n, rfl⟩, h2.symm⟩
 
 /-- DR-025 (amended, GHSA-mxxf-jqv8-5x32): "Every call passes `--literal-pathspecs`, so git reads
-the path as a path … When the workspace is a directory inside a larger repository, a call without
-a path is limited to it (`-- .`)". Every argv has the flag; a call without a path ends in `-- .`
+the path as a path … When the workspace is a directory inside a larger repository, or git cannot
+say where it is, a call without a path is limited to it (`-- .`)". Every argv has the flag; a call without a path ends in `-- .`
 inside a larger repository and has no pathspec at a repository's top. -/
 @[dr_claim "DR-025.c910"]
 theorem literal_and_scoped :
