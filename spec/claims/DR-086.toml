@@ -73,7 +73,7 @@ quote = "`sandbox: {mode: require}` refuses every command instead, saying why"
 kind = "safety"
 scope = "model"
 reason = ""
-python = ["logic.common.sandbox.refusal", "logic.common.sandbox.status", "logic.common.tools.shell.run_command"]
+python = ["logic.common.sandbox.refusal", "logic.common.sandbox.status", "logic.common.tools.shell.run_command", "logic.automation.run_watch_command", "logic.common.repository.run_git"]
 
 [[claim]]
 id = "DR-086.c10"

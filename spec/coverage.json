@@ -12220,7 +12220,9 @@
       "python": [
         "logic.common.sandbox.refusal",
         "logic.common.sandbox.status",
-        "logic.common.tools.shell.run_command"
+        "logic.common.tools.shell.run_command",
+        "logic.automation.run_watch_command",
+        "logic.common.repository.run_git"
       ],
       "proved_by": [
         "AutoSE.Tools.SandboxRun.require_refuses_every_command"
@@ -13139,7 +13141,8 @@
       "status": "mirrored+diff-tested",
       "lean": [
         "AutoSE.Tools.Env.sites",
-        "AutoSE.Tools.SandboxRun.boxSites"
+        "AutoSE.Tools.SandboxRun.boxSites",
+        "AutoSE.Tools.SandboxRun.guards"
       ]
     },
     {
@@ -14046,7 +14049,8 @@
       "lean": [
         "AutoSE.Tools.Env.gitEnv",
         "AutoSE.Tools.Git.argv",
-        "AutoSE.Tools.GitGuard.runGitSources"
+        "AutoSE.Tools.GitGuard.runGitSources",
+        "AutoSE.Tools.SandboxRun.guards"
       ]
     },
     {
@@ -14323,6 +14327,7 @@
         "AutoSE.Tools.Env.sites",
         "AutoSE.Tools.SandboxRun.backgroundCalls",
         "AutoSE.Tools.SandboxRun.boxSites",
+        "AutoSE.Tools.SandboxRun.guards",
         "AutoSE.Tools.SandboxRun.runCommand",
         "AutoSE.Tools.Slips.effectiveLimit",
         "AutoSE.Tools.Slips.runsIn"

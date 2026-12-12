@@ -148,6 +148,16 @@ def yEq : Nat → Y → Y → Bool
         | none => false
   | _, _, _ => false
 
+/-- A YAML null (`sandbox:` with nothing after it), as the documents here hold it. Python's
+`document.get("sandbox")` gives `None` for it and for a missing key alike. -/
+def nullY : Y := .leaf "\x00null"
+
+/-- `document.get(key)`: a null value reads as a missing one. -/
+def pyGet (doc : List (String × Y)) (k : String) : Option Y :=
+  match lookupY doc k with
+  | some (.leaf s) => if s = "\x00null" then none else some (.leaf s)
+  | v => v
+
 def oyEq : Option Y → Option Y → Bool
   | none, none => true
   | some a, some b => yEq 8 a b
@@ -173,11 +183,11 @@ workspace's (or sits in a `.autose` folder); *doc* is that file; *exists_*, *sam
 @[py_mirror "logic.config.load_config"]
 def chooseSandbox (inWorkspace : Bool) (doc : List (String × Y)) (exists_ sameFile : Bool)
     (overlay : List (String × Y)) : Chosen :=
-  let own := lookupY doc "sandbox"
+  let own := pyGet doc "sandbox"
   let used := if inWorkspace then none else own
   let ignored :=
     if inWorkspace && own.isSome then Ignored.found
-    else if !oyEq (lookupY (overlayWorkspace doc exists_ sameFile overlay) "sandbox") own then
+    else if !oyEq (pyGet (overlayWorkspace doc exists_ sameFile overlay) "sandbox") own then
       Ignored.workspace
     else Ignored.none
   ⟨used, ignored⟩
@@ -211,21 +221,6 @@ theorem without_backend_runs_as_before (s : Settings) (probe : Bool → Probe) (
   refine ⟨?_, ?_⟩
   · cases check <;> simp [runCommand, hr, hw]
   · simp [notice, status, hm, hp, autoText]
-
-/-- **DR-086.c9.** Under `require` with no backend, every command the shell check passes is
-refused with `refusal`'s text, which gives the probe's reason; nothing starts. -/
-@[dr_claim "DR-086.c9"]
-theorem require_refuses_every_command (s : Settings) (probe : Bool → Probe) (why : String)
-    (hm : s.mode = .require) (hp : probe s.network = .fails why) (check : Option String) :
-    (∀ b, runCommand check s probe ≠ .ran b) ∧
-    (check = none → runCommand check s probe = .refused
-      ("Error: commands run only inside the sandbox here (sandbox.mode: require), " ++
-        "and there is none: " ++ why ++ ". Nothing ran.")) := by
-  have hr : refusal s probe = some (refusalText why) := by
-    simp [refusal, status, hm, hp]
-  refine ⟨fun b => ?_, fun hc => ?_⟩
-  · cases check <;> simp [runCommand, hr]
-  · subst hc; simp [runCommand, hr, refusalText]
 
 /-- **DR-086.c10.** A command is approved, then checked, then run in the sandbox. Approved:
 `run_command` is gated by every policy (`ApprovalPolicy.default`, and `resolve` either way), so
@@ -355,5 +350,55 @@ theorem agent_commands_are_boxed :
      a.length = b.length ∧ a.all (fun x => a.count x == b.count x) = true) := by
   decide +kernel
 
+
+/-- An entry point that starts the agent's commands, and whether it asks `sandbox.refusal()`
+and returns that refusal before any call that leads to a wrap (`sandbox.shell`, `sandbox.wrap`,
+`start_in_background`, `_invoke`). -/
+structure Guard where
+  function : String
+  refusesFirst : Bool
+  deriving DecidableEq, Repr
+
+@[py_mirror "logic.common.tools.shell.run_command" "logic.automation.run_watch_command"
+  "logic.common.repository.run_git"]
+def guards : List Guard :=
+  [ ⟨"logic.automation.run_watch_command", true⟩,
+    ⟨"logic.common.repository.run_git", true⟩,
+    ⟨"logic.common.tools.shell.run_command", true⟩ ]
+
+/-- Who calls what, on the way from an entry point to a child the agent's commands start:
+`_invoke` is called only by `run_git`; `launch` only by `ProcessManager.start`, which the agent's
+side calls only from `start_in_background` (`starts`), which only `run_command` calls
+(`backgroundCalls`). Checked against the source. -/
+def callers : List (String × String) :=
+  [ ("logic.common.repository._invoke", "logic.common.repository.run_git"),
+    ("logic.common.processes.BackgroundProcess.launch",
+      "logic.common.processes.ProcessManager.start") ]
+
+/-- The entry point each child in `agentRuns` is reached from, by the calls above. -/
+def reachedFrom : List (String × String) :=
+  [ ("logic.common.tools.shell.run_command", "logic.common.tools.shell.run_command"),
+    ("logic.common.processes.BackgroundProcess.launch", "logic.common.tools.shell.run_command"),
+    ("logic.automation.run_watch_command", "logic.automation.run_watch_command"),
+    ("logic.common.repository._invoke", "logic.common.repository.run_git") ]
+
+/-- **DR-086.c9.** Under `require` with no backend, `refusal` gives its text, with the probe's
+reason; every entry point that starts the agent's commands (`run_command` in the foreground and
+the background, a watcher's command, `run_git`) returns that refusal before anything that leads
+to a start; and in `run_command`, every command the shell check passes is refused with it. -/
+@[dr_claim "DR-086.c9"]
+theorem require_refuses_every_command (s : Settings) (probe : Bool → Probe) (why : String)
+    (hm : s.mode = .require) (hp : probe s.network = .fails why) (check : Option String) :
+    refusal s probe = some (refusalText why) ∧
+    (∀ r ∈ agentRuns, ∃ g ∈ guards, (r, g.function) ∈ reachedFrom ∧ g.refusesFirst = true) ∧
+    (∀ b, runCommand check s probe ≠ .ran b) ∧
+    (check = none → runCommand check s probe = .refused
+      ("Error: commands run only inside the sandbox here (sandbox.mode: require), " ++
+        "and there is none: " ++ why ++ ". Nothing ran.")) := by
+  have hr : refusal s probe = some (refusalText why) := by
+    simp [refusal, status, hm, hp]
+  refine ⟨hr, by decide, fun b => ?_, fun hc => ?_⟩
+  · cases check <;> simp [runCommand, hr]
+  · subst hc; simp [runCommand, hr, refusalText]
 
 end AutoSE.Tools.SandboxRun

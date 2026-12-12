@@ -200,11 +200,15 @@ def facts : Json :=
     ("starts", toJson (SandboxRun.starts.map fun s => Json.mkObj [
       ("function", toJson s.function), ("sandbox_argv", toJson s.sandboxArgv)])),
     ("background_calls", toJson (SandboxRun.backgroundCalls.map fun c => Json.mkObj [
-      ("function", toJson c.function), ("passes_root", toJson c.passesRoot)])) ]
+      ("function", toJson c.function), ("passes_root", toJson c.passesRoot)])),
+    ("guards", toJson (SandboxRun.guards.map fun g => Json.mkObj [
+      ("function", toJson g.function), ("refuses_first", toJson g.refusesFirst)])),
+    ("callers", toJson (SandboxRun.callers.map fun c => [c.1, c.2])) ]
 
 /-- A loaded YAML value: a string is a leaf, a list of `[key, value]` pairs a mapping. -/
 partial def yOf (j : Json) : Except String Providers.Config.Y := do
   match j with
+  | Json.null => return SandboxRun.nullY
   | Json.str s => return .leaf s
   | Json.arr kvs => return .map (← kvs.toList.mapM fun kv => do
       let k ← kv.getArrVal? 0 >>= (·.getStr?)
@@ -213,7 +217,7 @@ partial def yOf (j : Json) : Except String Providers.Config.Y := do
 
 def docOf (j : Json) (k : String) : Except String (List (String × Providers.Config.Y)) := do
   match j.getObjVal? k with
-  | .ok Json.null | .error _ => return []
+  | .error _ => return []
   | .ok v => return [("sandbox", ← yOf v)]
 
 def sandboxDecide (j : Json) : Except String Json := do

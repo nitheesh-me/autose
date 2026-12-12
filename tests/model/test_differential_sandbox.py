@@ -185,8 +185,23 @@ def test_sandbox_decisions(model, monkeypatch, tmp_path, mode, network, why_netw
         "refusal": sandbox.refusal(), "notice": sandbox.notice(), "run": run_json}
 
 
-SECTIONS = st.one_of(st.none(), st.fixed_dictionaries(
+#: A file's `sandbox:` section: absent (`None`), null (`sandbox:` with nothing after it), or a
+#: mapping.
+SECTIONS = st.one_of(st.none(), st.just("null"), st.fixed_dictionaries(
     {}, optional={"mode": st.sampled_from(sandbox.MODES), "network": st.booleans()}))
+
+
+def _file(section) -> str:
+    if section is None:
+        return yaml.safe_dump({})
+    return yaml.safe_dump({"sandbox": None if section == "null" else section})
+
+
+def _section_arguments(key: str, section) -> dict:
+    """The `sandbox_choose` argument for a section: left out when absent, JSON null when null."""
+    if section is None:
+        return {}
+    return {key: None if section == "null" else _y(section)}
 
 
 def _y(section: dict) -> list:
@@ -197,19 +212,25 @@ def _y(section: dict) -> list:
 @mirrors("logic.config.load_config")
 @FIXTURES
 @given(found=st.sampled_from(["person", "workspace", "dotautose"]), own=SECTIONS,
-       overlay=SECTIONS, workspace_file=st.booleans())
-@example(found="person", own={"mode": "off"}, overlay={"mode": "off"}, workspace_file=True)
+       overlay=SECTIONS, workspace_file=st.booleans(), why_network=REASONS,
+       why_no_network=REASONS)
+@example(found="person", own={"mode": "off"}, overlay={"mode": "off"}, workspace_file=True, why_network=None, why_no_network=None)
 @example(found="person", own={"mode": "off", "network": False},
-         overlay={"network": False, "mode": "off"}, workspace_file=True)
-@example(found="person", own={"mode": "require"}, overlay={"mode": "off"}, workspace_file=True)
-@example(found="workspace", own={"mode": "off"}, overlay=None, workspace_file=True)
-@example(found="dotautose", own={"mode": "off"}, overlay={"mode": "off"}, workspace_file=True)
-def test_load_config_sandbox_section(model, monkeypatch, found, own, overlay, workspace_file):
+         overlay={"network": False, "mode": "off"}, workspace_file=True, why_network=None, why_no_network=None)
+@example(found="person", own={"mode": "require"}, overlay={"mode": "off"}, workspace_file=True, why_network=None, why_no_network=None)
+@example(found="workspace", own={"mode": "off"}, overlay=None, workspace_file=True, why_network=None, why_no_network=None)
+@example(found="dotautose", own={"mode": "off"}, overlay={"mode": "off"}, workspace_file=True, why_network=None, why_no_network=None)
+@example(found="person", own={"mode": "off"}, overlay="null", workspace_file=True, why_network=None, why_no_network=None)
+@example(found="person", own="null", overlay="null", workspace_file=True, why_network=None, why_no_network=None)
+@example(found="person", own={"mode": "auto"}, overlay=None, workspace_file=False,
+         why_network="no bwrap", why_no_network="no bwrap")
+def test_load_config_sandbox_section(model, monkeypatch, found, own, overlay, workspace_file,
+                                     why_network, why_no_network):
     """Which `sandbox:` section `load_config` sets the sandbox from, and which file's section
     the warnings say is ignored: never a workspace's (DR-086.c7)."""
     monkeypatch.delenv("AUTOSE_SANDBOX", raising=False)
     monkeypatch.delenv("AUTOSE_SANDBOX_NETWORK", raising=False)
-    monkeypatch.setattr(sandbox, "_probe", _probing(None, None))
+    monkeypatch.setattr(sandbox, "_probe", _probing(why_network, why_no_network))
     monkeypatch.setattr(sandbox, "_settings", sandbox._settings)
     with tempfile.TemporaryDirectory() as scratch:
         base = Path(scratch)
@@ -223,15 +244,15 @@ def test_load_config_sandbox_section(model, monkeypatch, found, own, overlay, wo
             path = base / "other" / ".autose" / "config.yaml"
         else:
             path = base / "config.yaml"
-        path.write_text(yaml.safe_dump({} if own is None else {"sandbox": own}))
+        path.write_text(_file(own))
         if workspace_file and found != "workspace":
-            ws_file.write_text(yaml.safe_dump({} if overlay is None else {"sandbox": overlay}))
+            ws_file.write_text(_file(overlay))
         loaded = config_module.load_config(path, workspace_root=root)
-        want = model("sandbox_choose", in_workspace=found != "person",
-                     own=None if own is None else _y(own), exists=workspace_file,
-                     same=found == "workspace",
-                     overlay=None if overlay is None or found == "workspace" else _y(overlay))
-        assert loaded.sandbox == config_module._sandbox_settings(own if want["used"] else {})
+        want = model("sandbox_choose", in_workspace=found != "person", exists=workspace_file,
+                     same=found == "workspace", **_section_arguments("own", own),
+                     **({} if found == "workspace" else _section_arguments("overlay", overlay)))
+        assert loaded.sandbox == config_module._sandbox_settings(
+            own if want["used"] and own != "null" else {})
         ignored = [w for w in loaded.warnings if w.startswith("The sandbox section in ")]
         assert ignored == {
             "": [],
@@ -260,9 +281,12 @@ def _with_platform(node: ast.AST, windows: bool = False):
             yield from _with_platform(child, windows)
 
 
-def _assigned_from(fn: ast.AST, name: str) -> str:
-    return " ".join(ast.unparse(n.value) for n in ast.walk(fn) if isinstance(n, ast.Assign)
-                    and any(ast.unparse(t) == name for t in n.targets))
+def _assigned_from(fn: ast.AST, name: str) -> list[str]:
+    """Every value assigned to *name* in *fn*."""
+    return [ast.unparse(n.value) for n in ast.walk(fn)
+            if isinstance(n, (ast.Assign, ast.AnnAssign, ast.AugAssign)) and n.value is not None
+            and any(ast.unparse(t) == name
+                    for t in (n.targets if isinstance(n, ast.Assign) else [n.target]))]
 
 
 def _sandbox_facts() -> dict:
@@ -287,21 +311,71 @@ def _sandbox_facts() -> dict:
                         boxed = "caller_argv"
                     elif isinstance(first, ast.BoolOp) and isinstance(first.op, ast.Or) and \
                             isinstance(first.values[0], ast.Name):
-                        source = _assigned_from(fn, first.values[0].id)
-                        if source.startswith(("sandbox.shell(", "sandbox.wrap(")):
+                        sources = _assigned_from(fn, first.values[0].id)
+                        if sources and all(source.startswith(("sandbox.shell(", "sandbox.wrap("))
+                                           for source in sources):
                             boxed = "wrapped"
                     boxes.append({"function": qualname, "call": func, "boxed": boxed,
                                   "windows": windows})
                 elif func.endswith("processes.start"):
                     argv = next((k.value for k in node.keywords if k.arg == "argv"), None)
                     starts.append({"function": qualname, "sandbox_argv": isinstance(argv, ast.Name)
-                                   and "sandbox.shell(" in _assigned_from(fn, argv.id)})
+                                   and all("sandbox.shell(" in value
+                                           for value in _assigned_from(fn, argv.id))})
                 elif func == "start_in_background":
                     calls.append({"function": qualname,
                                   "passes_root": any(k.arg == "root" for k in node.keywords)})
     order = lambda s: (s["function"], s.get("call", ""), s.get("windows", False))  # noqa: E731
     return {"box_sites": sorted(boxes, key=order), "starts": sorted(starts, key=order),
-            "background_calls": sorted(calls, key=order)}
+            "background_calls": sorted(calls, key=order), "guards": _guards(),
+            "callers": _callers()}
+
+
+#: Calls that lead to a wrapped start.
+_LEADS_TO_START = ("sandbox.shell", "sandbox.wrap", "start_in_background", "_invoke")
+
+
+def _guards() -> list[dict]:
+    """For each function that calls `sandbox.refusal()`: whether it assigns it to a name, returns
+    from an `if <name>:` right after, and calls nothing that leads to a start before that."""
+    from tests.model.test_differential_tools import _functions
+
+    found = []
+    for path in sorted(SRC.rglob("*.py")):
+        module = ".".join(path.relative_to(SRC).with_suffix("").parts)
+        for qualname, fn in _functions(ast.parse(path.read_text(encoding="utf-8")), module):
+            asked = [n for n in ast.walk(fn) if isinstance(n, ast.Assign)
+                     and ast.unparse(n.value) == "sandbox.refusal()"]
+            if not asked or qualname.startswith("logic.common.sandbox."):
+                continue
+            name = ast.unparse(asked[0].targets[0])
+            checks = [n for n in ast.walk(fn) if isinstance(n, ast.If)
+                      and ast.unparse(n.test) == name and isinstance(n.body[-1], ast.Return)]
+            starts = [n.lineno for n in ast.walk(fn) if isinstance(n, ast.Call)
+                      and ast.unparse(n.func) in _LEADS_TO_START]
+            first = len(asked) == 1 and len(checks) == 1 and \
+                checks[0].lineno == asked[0].end_lineno + 1 and \
+                all(line > checks[0].end_lineno for line in starts)
+            found.append({"function": qualname, "refuses_first": first})
+    return sorted(found, key=lambda g: g["function"])
+
+
+def _callers() -> list[list[str]]:
+    """Who calls `_invoke` (by name) and `launch` (as a method)."""
+    from tests.model.test_differential_tools import _functions
+
+    found = []
+    for path in sorted(SRC.rglob("*.py")):
+        module = ".".join(path.relative_to(SRC).with_suffix("").parts)
+        for qualname, fn in _functions(ast.parse(path.read_text(encoding="utf-8")), module):
+            for node in ast.walk(fn):
+                if isinstance(node, ast.Call):
+                    func = ast.unparse(node.func)
+                    if func == "_invoke":
+                        found.append(["logic.common.repository._invoke", qualname])
+                    elif func.endswith(".launch"):
+                        found.append(["logic.common.processes.BackgroundProcess.launch", qualname])
+    return sorted(map(list, {tuple(pair) for pair in found}))
 
 
 @mirrors("logic.common.tools.shell.run_command")
@@ -310,9 +384,13 @@ def _sandbox_facts() -> dict:
 @mirrors("logic.common.repository._invoke")
 @mirrors("logic.common.tools.background.start_in_background")
 @mirrors("gui.bridge.SessionBridge._start_for_person")
+@mirrors("logic.common.repository.run_git")
 def test_sandbox_sites(model):
-    """DR-086.c6's tables (`boxSites`, `starts`, `backgroundCalls`) are what the source holds."""
+    """DR-086.c6's and c9's tables (`boxSites`, `starts`, `backgroundCalls`, `guards`,
+    `callers`) are what the source holds."""
     facts = model("tools_facts")
     order = lambda s: (s["function"], s.get("call", ""), s.get("windows", False))  # noqa: E731
-    assert _sandbox_facts() == {key: sorted(facts[key], key=order)
-                                for key in ("box_sites", "starts", "background_calls")}
+    want = {key: sorted(facts[key], key=order)
+            for key in ("box_sites", "starts", "background_calls", "guards")}
+    want["callers"] = sorted(facts["callers"])
+    assert _sandbox_facts() == want
