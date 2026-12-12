@@ -211,6 +211,7 @@ def evalFn (fn : String) (j : Json) : Except String Json := do
     let o := match j.getObjValAs? String "override" with | .ok s => some s | .error _ => none
     return toJson (Facts.resolvePrompt (← getStr j "default") o)
   | "pipeline_facts" => return factsJson
+  | "pipeline_craft_workflow" => return toJson Facts.craftWorkflow
   | other => throw s!"unknown fn {other}"
 
 end AutoSE.Pipeline.JsonIO

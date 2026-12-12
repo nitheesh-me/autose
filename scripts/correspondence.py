@@ -432,7 +432,27 @@ def load_coverage(data_file: Path) -> dict[str, FileCoverage]:
             for ln, cs in seen.contexts.items():
                 found.contexts.setdefault(ln, set()).update(cs)
         result[rel] = found
+    _refuse_mismatched_data(result, data_file)
     return result
+
+
+class CoverageMismatch(RuntimeError):
+    """The coverage data does not describe this checkout's `src/`."""
+
+
+def _refuse_mismatched_data(result: dict[str, FileCoverage], data_file: Path) -> None:
+    """Fail loudly when the data covers almost none of this checkout's `src/`.
+
+    Data recorded in another worktree, or against another commit, otherwise drops out
+    file by file and the report shows near-zero coverage as if it were true (a run at
+    886abe4 published 3/3822 branches this way)."""
+    ours = [rel for rel in result if rel.startswith("src/")]
+    executed = sum(len(result[rel].executed) for rel in ours)
+    if not ours or executed < 50:
+        raise CoverageMismatch(
+            f"{data_file}: the coverage data matches {len(ours)} files under src/ with "
+            f"{executed} executed lines; it was probably recorded in another checkout or "
+            "commit. Rerun `trace.py --correspondence` here to record fresh data.")
 
 
 def _arc(a: tuple[int, int]) -> str:
