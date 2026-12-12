@@ -1,10 +1,10 @@
 {
   "summary": {
-    "claims": 723,
-    "in_scope": 607,
+    "claims": 722,
+    "in_scope": 588,
     "by_status": {
-      "out-of-scope": 116,
-      "proved": 580,
+      "out-of-scope": 134,
+      "proved": 561,
       "refuted": 25,
       "unmodelled": 2
     },
@@ -76,11 +76,11 @@
       "tui.headless",
       "tui.interrupt"
     ],
-    "functions_in_modelled_modules": 642,
-    "functions_mirrored": 263,
-    "mirrors_diff_tested": 316,
-    "mirrors_total": 506,
-    "lean_theorems": 599,
+    "functions_in_modelled_modules": 643,
+    "functions_mirrored": 264,
+    "mirrors_diff_tested": 314,
+    "mirrors_total": 504,
+    "lean_theorems": 582,
     "sorry_free": true
   },
   "by_dr": {
@@ -258,21 +258,22 @@
       "out-of-scope": 2
     },
     "DR-048": {
-      "proved": 16
+      "proved": 10,
+      "out-of-scope": 4
     },
     "DR-049": {
       "proved": 3
     },
     "DR-050": {
-      "proved": 6,
-      "out-of-scope": 2
+      "out-of-scope": 7,
+      "proved": 1
     },
     "DR-051": {
       "proved": 4,
       "out-of-scope": 1
     },
     "DR-052": {
-      "proved": 6
+      "out-of-scope": 6
     },
     "DR-053": {
       "proved": 5,
@@ -290,7 +291,8 @@
     },
     "DR-057": {
       "proved": 8,
-      "refuted": 1
+      "refuted": 1,
+      "out-of-scope": 1
     },
     "DR-058": {
       "proved": 14,
@@ -307,8 +309,8 @@
       "proved": 12
     },
     "DR-062": {
-      "proved": 14,
-      "out-of-scope": 4
+      "proved": 12,
+      "out-of-scope": 6
     },
     "DR-063": {
       "proved": 11,
@@ -6864,65 +6866,50 @@
       "id": "DR-048.c2",
       "dr": "DR-048",
       "kind": "safety",
-      "status": "proved",
+      "status": "out-of-scope",
       "quote": "**Commands** are covered by their leading words: the program, plus its subcommand for tools that have them (`git status`, `npm run test`), plus the script or module for interpreters (`python manage.py`, `python -m pytest`), recursively through runners (`uv run pytest`).",
-      "python": [
-        "logic.common.allowances._command_pattern",
-        "logic.common.allowances._pattern_from"
-      ],
-      "proved_by": [
-        "AutoSE.Approval.commands_covered_by_leading_words"
-      ],
+      "python": [],
+      "proved_by": [],
       "refuted_by": [],
-      "reason": ""
+      "reason": "Superseded by DR-048's amendment of 2026-12-12 (GHSA-6r79-m84v-487c, GHSA-h364-hrpq-qcrq): a standing yes covers the exact command it was given for (DR-048.c11-c14), so this rule of matching no longer applies."
     },
     {
       "id": "DR-048.c3",
       "dr": "DR-048",
       "kind": "safety",
-      "status": "proved",
+      "status": "out-of-scope",
       "quote": "A later command is covered only when the same derivation gives the same words, so `git status` does not cover `git push`, and every rule that refuses an offer also refuses a match.",
       "python": [
         "logic.common.allowances.Allowance.covers",
         "logic.common.allowances.offer_for"
       ],
-      "proved_by": [
-        "AutoSE.Allowance.no_offer_no_match"
-      ],
+      "proved_by": [],
       "refuted_by": [],
-      "reason": ""
+      "reason": "Superseded by DR-048's amendment of 2026-12-12 (GHSA-6r79-m84v-487c, GHSA-h364-hrpq-qcrq): a standing yes covers the exact command it was given for (DR-048.c11-c14), so this rule of matching no longer applies."
     },
     {
       "id": "DR-048.c4",
       "dr": "DR-048",
       "kind": "safety",
-      "status": "proved",
+      "status": "out-of-scope",
       "quote": "**Only once**, with the reason shown, for: shell syntax (`;`, `&&`, `|`, redirects, `$(…)`, backticks); leading environment assignments; wrappers that run an arbitrary command (`sudo`, `env`, `xargs`, `sh`, `bash`, `ssh`, …); inline code (`python -c`, `node -e`); options before a subcommand (`git -C elsewhere …`); container and remote execution (`docker run`, `kubectl exec`)",
       "python": [
-        "logic.common.allowances.offer_for",
-        "logic.common.allowances._syntax_reason",
-        "logic.common.allowances._pattern_from"
+        "logic.common.allowances.offer_for"
       ],
-      "proved_by": [
-        "AutoSE.Allowance.syntax_wrappers_and_inline_code_never_offered"
-      ],
+      "proved_by": [],
       "refuted_by": [],
-      "reason": ""
+      "reason": "Superseded by DR-048's amendment of 2026-12-12 (GHSA-6r79-m84v-487c, GHSA-h364-hrpq-qcrq): a standing yes covers the exact command it was given for (DR-048.c11-c14), so this rule of matching no longer applies."
     },
     {
       "id": "DR-048.c5",
       "dr": "DR-048",
       "kind": "safety",
-      "status": "proved",
+      "status": "out-of-scope",
       "quote": "and commands that delete, change permissions, stop processes, reach the network or publish (`rm`, `chmod`, `kill`, `curl`, `git push`, `git reset`, `npm publish`, …).",
-      "python": [
-        "logic.common.allowances._pattern_from"
-      ],
-      "proved_by": [
-        "AutoSE.Allowance.destructive_subcommands_never_offered"
-      ],
+      "python": [],
+      "proved_by": [],
       "refuted_by": [],
-      "reason": ""
+      "reason": "Superseded by DR-048's amendment of 2026-12-12 (GHSA-6r79-m84v-487c, GHSA-h364-hrpq-qcrq): a standing yes covers the exact command it was given for (DR-048.c11-c14), so this rule of matching no longer applies."
     },
     {
       "id": "DR-048.c6",
@@ -7006,12 +6993,15 @@
       "dr": "DR-048",
       "kind": "safety",
       "status": "proved",
-      "quote": "A shell reserved word (`!`, `coproc`, `if`, `while`, …) or a word that opens a subshell or group (`(`, `{`) is only once, as a wrapper is.",
+      "quote": "An allowance only admits the approved command: a later command is covered only when its text, normalised, is the text that was approved (the ends stripped and, on a single line, each run of spaces and tabs outside quotes and comments made one space).",
       "python": [
-        "logic.common.allowances._pattern_from"
+        "logic.common.allowances.standing_for",
+        "logic.common.allowances.offer_for",
+        "logic.common.allowances.normalise",
+        "logic.common.allowances.Allowance.covers"
       ],
       "proved_by": [
-        "AutoSE.Allowance.syntax_wrappers_and_inline_code_never_offered"
+        "AutoSE.Approval.allowance_admits_only_approved"
       ],
       "refuted_by": [],
       "reason": ""
@@ -7021,12 +7011,15 @@
       "dr": "DR-048",
       "kind": "safety",
       "status": "proved",
-      "quote": "`sed` and `awk` take a program in their own language, which can write files and run commands, so they are inline code and only once.",
+      "quote": "A command with a shell expansion whose result is not in its text is only once, and no allowance covers it: outside quotes `$`, a backtick, `*`, `?`, `[`, `{`, `~`, `\\`, `!`, `<(`, `>(`, `@(` or `+(`; inside double quotes `$`, a backtick or `\\`.",
       "python": [
-        "logic.common.allowances._pattern_from"
+        "logic.common.allowances._once_reason",
+        "logic.common.allowances._contexts",
+        "logic.common.allowances.offer_for",
+        "logic.common.allowances.standing_for"
       ],
       "proved_by": [
-        "AutoSE.Allowance.syntax_wrappers_and_inline_code_never_offered"
+        "AutoSE.Approval.expansion_is_only_once"
       ],
       "refuted_by": [],
       "reason": ""
@@ -7036,13 +7029,13 @@
       "dr": "DR-048",
       "kind": "safety",
       "status": "proved",
-      "quote": "For a subcommand that groups actions of its own (every `gh` subcommand, `git submodule`, `git remote`, `git worktree`, `docker compose`, `uv pip`, …) the action is part of the pattern: `gh repo view` does not cover `gh repo delete`, nor `git submodule status` `git submodule foreach`.",
+      "quote": "A rule written by hand is held to the same rule: it is the allowance a card for that command would give, so it covers exactly the command it names.",
       "python": [
-        "logic.common.allowances._pattern_from",
-        "logic.common.allowances._group_pattern"
+        "logic.common.allowances.allowance_for_rule",
+        "gui.bridge.SessionBridge.add_allowance"
       ],
       "proved_by": [
-        "AutoSE.Allowance.group_pattern_names_the_action"
+        "AutoSE.Approval.rule_is_the_exact_command"
       ],
       "refuted_by": [],
       "reason": ""
@@ -7052,44 +7045,14 @@
       "dr": "DR-048",
       "kind": "safety",
       "status": "proved",
-      "quote": "In such a group, options before the action are only once, a destructive action (`delete`, `remove`, `prune`, `foreach`, `run`, `set`, …) is only once, and of `gh`'s actions only those that read (`view`, `list`, `status`, `diff`, `checks`, `search`) are offered.",
+      "quote": "A saved command rule keeps its format and now means exactly that command: a rule `pytest` covers `pytest`, not `pytest -q`.",
       "python": [
-        "logic.common.allowances._group_pattern"
+        "logic.saved_allowances.recheck_rule",
+        "logic.common.allowances.allowance_for_rule",
+        "logic.common.allowances.standing_for"
       ],
       "proved_by": [
-        "AutoSE.Allowance.destructive_subcommands_never_offered",
-        "AutoSE.Allowance.group_options_before_action"
-      ],
-      "refuted_by": [],
-      "reason": ""
-    },
-    {
-      "id": "DR-048.c15",
-      "dr": "DR-048",
-      "kind": "safety",
-      "status": "proved",
-      "quote": "Commands that overwrite files (`mv`, `cp`, `tee`, `ln`, `install`, `rsync`, `patch`, `tar`, `zip`, …), and options that make a command write a file or run a program (`git diff --output=…`, `git grep -O…`, `sort -o`), are only once: a shell command's writes are not journalled, so `/undo` cannot revert them.",
-      "python": [
-        "logic.common.allowances._pattern_from",
-        "logic.common.allowances._writing_option"
-      ],
-      "proved_by": [
-        "AutoSE.Allowance.destructive_never_offered"
-      ],
-      "refuted_by": [],
-      "reason": ""
-    },
-    {
-      "id": "DR-048.c16",
-      "dr": "DR-048",
-      "kind": "safety",
-      "status": "proved",
-      "quote": "`find` with `-fprint`, `-fprint0`, `-fprintf` or `-fls` writes a file, and is only once like `find -exec` and `find -delete`.",
-      "python": [
-        "logic.common.allowances._command_pattern"
-      ],
-      "proved_by": [
-        "AutoSE.Approval.find_writing_is_once"
+        "AutoSE.Approval.saved_rule_means_exactly"
       ],
       "refuted_by": [],
       "reason": ""
@@ -7148,17 +7111,14 @@
       "id": "DR-050.c1",
       "dr": "DR-050",
       "kind": "safety",
-      "status": "proved",
+      "status": "out-of-scope",
       "quote": "A trailing pipe into a filter that only reads (`tail`, `head`, `grep`, `egrep`, `fgrep`, `wc`, `cat`) whose arguments hold no further shell syntax, and output redirected to `/dev/null` or stderr merged into stdout (`2>&1`), are removed; what remains goes through DR-048's rules unchanged.",
       "python": [
-        "logic.common.allowances._without_output_shaping",
         "logic.common.allowances.offer_for"
       ],
-      "proved_by": [
-        "AutoSE.Approval.output_shaping_removed"
-      ],
+      "proved_by": [],
       "refuted_by": [],
-      "reason": ""
+      "reason": "Superseded by DR-048's amendment of 2026-12-12 (GHSA-6r79-m84v-487c, GHSA-h364-hrpq-qcrq): a standing yes covers the exact command it was given for (DR-048.c11-c14), so this rule of matching no longer applies."
     },
     {
       "id": "DR-050.c2",
@@ -7167,8 +7127,7 @@
       "status": "out-of-scope",
       "quote": "`sort` and `uniq` are not filters here, since both can write files; nor is `tee`. A pipe into anything else, a redirect into a file, `;`, `&&`, `$(…)` and backticks still mean \"only once\".",
       "python": [
-        "logic.common.allowances._without_output_shaping",
-        "logic.common.allowances._syntax_reason"
+        "logic.common.allowances.offer_for"
       ],
       "proved_by": [],
       "refuted_by": [],
@@ -7178,33 +7137,29 @@
       "id": "DR-050.c3",
       "dr": "DR-050",
       "kind": "safety",
-      "status": "proved",
+      "status": "out-of-scope",
       "quote": "**The match uses the same derivation**, so an allowance for `pip install` covers `pip install fastapi 2>&1 | tail -3`.",
       "python": [
         "logic.common.allowances.Allowance.covers",
         "logic.common.allowances.standing_for"
       ],
-      "proved_by": [
-        "AutoSE.Approval.match_uses_same_derivation"
-      ],
+      "proved_by": [],
       "refuted_by": [],
-      "reason": ""
+      "reason": "Superseded by DR-048's amendment of 2026-12-12 (GHSA-6r79-m84v-487c, GHSA-h364-hrpq-qcrq): a standing yes covers the exact command it was given for (DR-048.c11-c14), so this rule of matching no longer applies."
     },
     {
       "id": "DR-050.c4",
       "dr": "DR-050",
       "kind": "safety",
-      "status": "proved",
+      "status": "out-of-scope",
       "quote": "A command rule must be exactly the words DR-048 would derive from it, so a hand-written rule never covers more than answering a card could (`pip install -r x` is refused with \"write pip install\"; `rm` is refused).",
       "python": [
         "logic.common.allowances.allowance_for_rule",
         "gui.bridge.SessionBridge.add_allowance"
       ],
-      "proved_by": [
-        "AutoSE.Approval.rule_never_wider_than_a_card"
-      ],
+      "proved_by": [],
       "refuted_by": [],
-      "reason": ""
+      "reason": "Superseded by DR-048's amendment of 2026-12-12 (GHSA-6r79-m84v-487c, GHSA-h364-hrpq-qcrq): a standing yes covers the exact command it was given for (DR-048.c11-c14), so this rule of matching no longer applies."
     },
     {
       "id": "DR-050.c5",
@@ -7238,32 +7193,23 @@
       "id": "DR-050.c7",
       "dr": "DR-050",
       "kind": "safety",
-      "status": "proved",
+      "status": "out-of-scope",
       "quote": "`sort` and `uniq` are not filters here, since both can write files; nor is `tee`.",
-      "python": [
-        "logic.common.allowances._without_output_shaping"
-      ],
-      "proved_by": [
-        "AutoSE.Approval.sort_uniq_tee_not_filters"
-      ],
+      "python": [],
+      "proved_by": [],
       "refuted_by": [],
-      "reason": ""
+      "reason": "Superseded by DR-048's amendment of 2026-12-12 (GHSA-6r79-m84v-487c, GHSA-h364-hrpq-qcrq): a standing yes covers the exact command it was given for (DR-048.c11-c14), so this rule of matching no longer applies."
     },
     {
       "id": "DR-050.c8",
       "dr": "DR-050",
       "kind": "safety",
-      "status": "proved",
+      "status": "out-of-scope",
       "quote": "A pipe into anything else, a redirect into a file",
-      "python": [
-        "logic.common.allowances._command_pattern",
-        "logic.common.allowances._without_output_shaping"
-      ],
-      "proved_by": [
-        "AutoSE.Approval.other_pipes_and_redirects_once"
-      ],
+      "python": [],
+      "proved_by": [],
       "refuted_by": [],
-      "reason": ""
+      "reason": "Superseded by DR-048's amendment of 2026-12-12 (GHSA-6r79-m84v-487c, GHSA-h364-hrpq-qcrq): a standing yes covers the exact command it was given for (DR-048.c11-c14), so this rule of matching no longer applies."
     },
     {
       "id": "DR-051.c1",
@@ -7346,96 +7292,77 @@
       "id": "DR-052.c1",
       "dr": "DR-052",
       "kind": "safety",
-      "status": "proved",
+      "status": "out-of-scope",
       "quote": "A command is cut at `&&`, `||`, `;` and newlines outside quotes. `cd` with at most one argument is neutral. Every other part is judged by DR-048 and DR-050 on its own",
-      "python": [
-        "logic.common.allowances._split_chain",
-        "logic.common.allowances._chain_patterns"
-      ],
-      "proved_by": [
-        "AutoSE.Approval.chain_judged_part_by_part"
-      ],
+      "python": [],
+      "proved_by": [],
       "refuted_by": [],
-      "reason": ""
+      "reason": "Superseded by DR-048's amendment of 2026-12-12 (GHSA-6r79-m84v-487c, GHSA-h364-hrpq-qcrq): a standing yes covers the exact command it was given for (DR-048.c11-c14), so this rule of matching no longer applies."
     },
     {
       "id": "DR-052.c2",
       "dr": "DR-052",
       "kind": "safety",
-      "status": "proved",
+      "status": "out-of-scope",
       "quote": "If any part can only be allowed once, the whole chain can only be allowed once, and the note names that part",
       "python": [
-        "logic.common.allowances.offer_for",
-        "logic.common.allowances._chain_patterns"
+        "logic.common.allowances.offer_for"
       ],
-      "proved_by": [
-        "AutoSE.Approval.one_once_part_makes_chain_once"
-      ],
+      "proved_by": [],
       "refuted_by": [],
-      "reason": ""
+      "reason": "Superseded by DR-048's amendment of 2026-12-12 (GHSA-6r79-m84v-487c, GHSA-h364-hrpq-qcrq): a standing yes covers the exact command it was given for (DR-048.c11-c14), so this rule of matching no longer applies."
     },
     {
       "id": "DR-052.c3",
       "dr": "DR-052",
       "kind": "safety",
-      "status": "proved",
+      "status": "out-of-scope",
       "quote": "Otherwise \"Always allow\" grants one allowance per distinct part",
       "python": [
         "logic.common.allowances.AllowanceOffer.every",
         "gui.bridge.SessionBridge.resolve_approval"
       ],
-      "proved_by": [
-        "AutoSE.Approval.one_allowance_per_distinct_part"
-      ],
+      "proved_by": [],
       "refuted_by": [],
-      "reason": ""
+      "reason": "Superseded by DR-048's amendment of 2026-12-12 (GHSA-6r79-m84v-487c, GHSA-h364-hrpq-qcrq): a standing yes covers the exact command it was given for (DR-048.c11-c14), so this rule of matching no longer applies."
     },
     {
       "id": "DR-052.c4",
       "dr": "DR-052",
       "kind": "safety",
-      "status": "proved",
+      "status": "out-of-scope",
       "quote": "a later call runs unasked only when **every** part of it is already allowed (`standing_for`).",
       "python": [
         "logic.common.allowances.standing_for"
       ],
-      "proved_by": [
-        "AutoSE.Allowance.covered_needs_every_part"
-      ],
+      "proved_by": [],
       "refuted_by": [],
-      "reason": ""
+      "reason": "Superseded by DR-048's amendment of 2026-12-12 (GHSA-6r79-m84v-487c, GHSA-h364-hrpq-qcrq): a standing yes covers the exact command it was given for (DR-048.c11-c14), so this rule of matching no longer applies."
     },
     {
       "id": "DR-052.c5",
       "dr": "DR-052",
       "kind": "safety",
-      "status": "proved",
+      "status": "out-of-scope",
       "quote": "A rule written by hand stays one command; a chain is added part by part.",
       "python": [
         "logic.common.allowances.allowance_for_rule",
         "gui.bridge.SessionBridge.add_allowance"
       ],
-      "proved_by": [
-        "AutoSE.Approval.rule_is_one_command"
-      ],
+      "proved_by": [],
       "refuted_by": [],
-      "reason": ""
+      "reason": "Superseded by DR-048's amendment of 2026-12-12 (GHSA-6r79-m84v-487c, GHSA-h364-hrpq-qcrq): a standing yes covers the exact command it was given for (DR-048.c11-c14), so this rule of matching no longer applies."
     },
     {
       "id": "DR-052.c6",
       "dr": "DR-052",
       "kind": "safety",
-      "status": "proved",
+      "status": "out-of-scope",
       "quote": "Quoted text that contains shell syntax (`echo 'a && b'`) is still treated as syntax and stays once-only: a conservative miss, not a hole.",
-      "python": [
-        "logic.common.allowances._split_chain",
-        "logic.common.allowances._syntax_reason"
-      ],
-      "proved_by": [
-        "AutoSE.Approval.quoted_syntax_once"
-      ],
+      "python": [],
+      "proved_by": [],
       "refuted_by": [],
-      "reason": ""
+      "reason": "Superseded by DR-048's amendment of 2026-12-12 (GHSA-6r79-m84v-487c, GHSA-h364-hrpq-qcrq): a standing yes covers the exact command it was given for (DR-048.c11-c14), so this rule of matching no longer applies."
     },
     {
       "id": "DR-053.c1",
@@ -7954,18 +7881,16 @@
       "id": "DR-057.c5",
       "dr": "DR-057",
       "kind": "safety",
-      "status": "proved",
+      "status": "out-of-scope",
       "quote": "Each stored rule, from either place, goes through `allowance_for_rule` (and so `offer_for`) as a rule typed by hand would, and must come back exactly as written. A rule today's rules would refuse (`rm`, a wrapper, a tidied URL) is dropped with its reason, not trusted.",
       "python": [
         "logic.saved_allowances.recheck_rule",
         "logic.saved_allowances._recheck_all",
         "logic.common.allowances.allowance_for_rule"
       ],
-      "proved_by": [
-        "AutoSE.Approval.stored_rules_rechecked"
-      ],
+      "proved_by": [],
       "refuted_by": [],
-      "reason": ""
+      "reason": "Superseded by DR-048's amendment of 2026-12-12 (GHSA-6r79-m84v-487c, GHSA-h364-hrpq-qcrq): a standing yes covers the exact command it was given for (DR-048.c11-c14), so this rule of matching no longer applies."
     },
     {
       "id": "DR-057.c6",
@@ -8033,6 +7958,23 @@
       ],
       "proved_by": [
         "AutoSE.Approval.Facts.terminal_reads_workspace_rules"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-057.c10",
+      "dr": "DR-057",
+      "kind": "safety",
+      "status": "proved",
+      "quote": "A stored rule still goes through `allowance_for_rule` and must come back exactly as written; under DR-048's amended rule a command rule means exactly that command, and one that expands something (`rm *`) is dropped with its reason.",
+      "python": [
+        "logic.saved_allowances.recheck_rule",
+        "logic.saved_allowances._recheck_all",
+        "logic.common.allowances.allowance_for_rule"
+      ],
+      "proved_by": [
+        "AutoSE.Approval.stored_rules_rechecked"
       ],
       "refuted_by": [],
       "reason": ""
@@ -8839,34 +8781,30 @@
       "id": "DR-062.c10",
       "dr": "DR-062",
       "kind": "safety",
-      "status": "proved",
+      "status": "out-of-scope",
       "quote": "An allowance judges the command without its trailing `&` and leading `nohup` — exactly what the manager runs — so `npm run dev &` is no longer once-only, but is covered only by `npm run dev`.",
       "python": [
         "logic.common.allowances.offer_for",
         "logic.common.allowances.Allowance.covers",
         "logic.common.processes.background_form"
       ],
-      "proved_by": [
-        "AutoSE.Dashboard.Processes.judged_as_run"
-      ],
+      "proved_by": [],
       "refuted_by": [],
-      "reason": ""
+      "reason": "Superseded by DR-048's amendment of 2026-12-12 (GHSA-6r79-m84v-487c, GHSA-h364-hrpq-qcrq): a standing yes covers the exact command it was given for (DR-048.c11-c14), so this rule of matching no longer applies."
     },
     {
       "id": "DR-062.c11",
       "dr": "DR-062",
       "kind": "safety",
-      "status": "proved",
+      "status": "out-of-scope",
       "quote": "Everything else DR-048, DR-050 and DR-052 refuse is still refused (`rm … &`, a redirect, a `&` in the middle), and a rule written by hand names the command without the `&`.",
       "python": [
         "logic.common.allowances.offer_for",
         "logic.common.allowances.allowance_for_rule"
       ],
-      "proved_by": [
-        "AutoSE.Dashboard.Processes.still_refused"
-      ],
+      "proved_by": [],
       "refuted_by": [],
-      "reason": ""
+      "reason": "Superseded by DR-048's amendment of 2026-12-12 (GHSA-6r79-m84v-487c, GHSA-h364-hrpq-qcrq): a standing yes covers the exact command it was given for (DR-048.c11-c14), so this rule of matching no longer applies."
     },
     {
       "id": "DR-062.c12",
@@ -12623,23 +12561,27 @@
       "python": "logic.common.allowances.allowance_for_rule",
       "status": "mirrored+diff-tested",
       "lean": [
-        "AutoSE.Approval.allowanceForRule",
-        "AutoSE.Dashboard.Processes.ruleAccepted"
+        "AutoSE.Approval.allowanceForRule"
+      ]
+    },
+    {
+      "python": "logic.common.allowances.normalise",
+      "status": "mirrored+diff-tested",
+      "lean": [
+        "AutoSE.Allowance.normalise"
       ]
     },
     {
       "python": "logic.common.allowances.offer_for",
       "status": "mirrored+diff-tested",
       "lean": [
-        "AutoSE.Approval.offerFor",
-        "AutoSE.Dashboard.Processes.offer"
+        "AutoSE.Approval.offerFor"
       ]
     },
     {
       "python": "logic.common.allowances.standing_for",
       "status": "mirrored+diff-tested",
       "lean": [
-        "AutoSE.Allowance.covered",
         "AutoSE.Approval.standingFor"
       ]
     },
@@ -15825,38 +15767,16 @@
       "status": "mirrored+diff-tested"
     },
     {
-      "python": "logic.common.allowances._chain_patterns",
+      "python": "logic.common.allowances._contexts",
       "lean": [
-        "AutoSE.Allowance.chainPatterns",
-        "AutoSE.Approval.chainPatterns"
+        "AutoSE.Allowance.contexts"
       ],
       "status": "mirrored+diff-tested"
     },
     {
-      "python": "logic.common.allowances._command_pattern",
+      "python": "logic.common.allowances._once_reason",
       "lean": [
-        "AutoSE.Approval.commandPattern"
-      ],
-      "status": "mirrored+diff-tested"
-    },
-    {
-      "python": "logic.common.allowances._pattern_from",
-      "lean": [
-        "AutoSE.Allowance.patternFrom"
-      ],
-      "status": "mirrored+diff-tested"
-    },
-    {
-      "python": "logic.common.allowances._split_chain",
-      "lean": [
-        "AutoSE.Approval.splitChain"
-      ],
-      "status": "mirrored+diff-tested"
-    },
-    {
-      "python": "logic.common.allowances._without_output_shaping",
-      "lean": [
-        "AutoSE.Approval.withoutOutputShaping"
+        "AutoSE.Allowance.onceReason"
       ],
       "status": "mirrored+diff-tested"
     },

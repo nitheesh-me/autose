@@ -34,7 +34,7 @@ __all__ = ["TerminalApprovalGate"]
 _ALLOW_ONCE: frozenset[str] = frozenset({"y", "yes", "ok", "okay", "sure", "run", "allow"})
 
 #: Answers taken as "run calls like this unasked for the rest of the session":
-#: the same command words, the same host, or the same tool (DR-048).
+#: exactly the same command, the same host, or the same tool (DR-048).
 _ALLOW_ALWAYS: frozenset[str] = frozenset({"a", "always", "all"})
 
 #: Answers taken as a bare refusal, with nothing to pass back to the model.
@@ -67,7 +67,7 @@ class TerminalApprovalGate:
 
     @property
     def always_allowed(self) -> tuple[str, ...]:
-        """What runs unasked, as phrases: "pytest … commands"."""
+        """What runs unasked, as phrases: "exactly pytest -q"."""
         return tuple(item.label for item in self._always_allow.values())
 
     @property
@@ -127,7 +127,7 @@ class TerminalApprovalGate:
                 if standing.key in self._always_allow
                 else "for every session in this workspace"
             )
-            return ApprovalDecision.allow(f"{standing.label} were allowed {where}")
+            return ApprovalDecision.allow(f"the user allowed {standing.label} {where}")
 
         self._console.print()
         self._console.print(approval_panel(request))
@@ -164,9 +164,7 @@ class TerminalApprovalGate:
                     )
                 )
                 return ApprovalDecision.allow("the user approved this call")
-            # DR-052: a chain's yes is a yes for each of its parts.
-            for part in offer.every:
-                self._always_allow[part.key] = part
+            self._always_allow[offer.allowance.key] = offer.allowance
             self._save()
             self._console.print(
                 Text(
@@ -201,6 +199,6 @@ class TerminalApprovalGate:
     @staticmethod
     def prompt_hint() -> str:
         return (
-            "y = run once   n = skip   a = allow calls like this all session   "
+            "y = run once   n = skip   a = allow this again all session   "
             "anything else = decline with a reason the model will see"
         )

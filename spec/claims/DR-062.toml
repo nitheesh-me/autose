@@ -79,16 +79,16 @@ python = ["logic.common.execution.ToolExecutor.execute"]
 id = "DR-062.c10"
 quote = "An allowance judges the command without its trailing `&` and leading `nohup` — exactly what the manager runs — so `npm run dev &` is no longer once-only, but is covered only by `npm run dev`."
 kind = "safety"
-scope = "model"
-reason = ""
+scope = "out-of-scope"
+reason = "Superseded by DR-048's amendment of 2026-12-12 (GHSA-6r79-m84v-487c, GHSA-h364-hrpq-qcrq): a standing yes covers the exact command it was given for (DR-048.c11-c14), so this rule of matching no longer applies."
 python = ["logic.common.allowances.offer_for", "logic.common.allowances.Allowance.covers", "logic.common.processes.background_form"]
 
 [[claim]]
 id = "DR-062.c11"
 quote = "Everything else DR-048, DR-050 and DR-052 refuse is still refused (`rm … &`, a redirect, a `&` in the middle), and a rule written by hand names the command without the `&`."
 kind = "safety"
-scope = "model"
-reason = ""
+scope = "out-of-scope"
+reason = "Superseded by DR-048's amendment of 2026-12-12 (GHSA-6r79-m84v-487c, GHSA-h364-hrpq-qcrq): a standing yes covers the exact command it was given for (DR-048.c11-c14), so this rule of matching no longer applies."
 python = ["logic.common.allowances.offer_for", "logic.common.allowances.allowance_for_rule"]
 
 [[claim]]

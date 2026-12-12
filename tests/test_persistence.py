@@ -1014,7 +1014,7 @@ def test_a_session_s_rules_are_saved_and_restored_on_reopening(make_session, sto
 
     second = make_session([answer("later")], store=store)
     second.restore(saved)
-    assert [item.label for item in second.allowances] == ["pytest … commands", "pages on docs.python.org"]
+    assert [item.label for item in second.allowances] == ["exactly pytest", "pages on docs.python.org"]
     assert second.dropped_allowances == ()
 
 
@@ -1033,15 +1033,18 @@ def test_a_saved_rule_today_s_rules_refuse_is_dropped_on_reopening(make_session,
     from logic.saved_allowances import AllowanceFile
 
     # Saved when the rules were looser: sealed by this machine, refused today.
-    rm = Allowance("run_command", "rm")
+    rm = Allowance("run_command", "rm *")
     seal = AllowanceFile.for_workspace(tmp_path).seal("s1", (Allowance("run_command", "pytest"), rm))
-    record = _record("s1", allowances=(("run_command", "pytest"), ("run_command", "rm")), allowances_seal=seal)
+    record = _record("s1", allowances=(("run_command", "pytest"), ("run_command", "rm *")), allowances_seal=seal)
 
     session = make_session([answer("x")], store=store)
     session.restore(record)
 
     assert [item.pattern for item in session.allowances] == ["pytest"]
-    assert session.dropped_allowances == ("rm … commands: rm can only be allowed one call at a time",)
+    assert session.dropped_allowances == (
+        "exactly rm *: rm * can only be allowed one call at a time: it expands * (a file-name "
+        "pattern), whose result is not in the command's text and can change from one run to the next",
+    )
 
 
 def test_rules_in_a_session_file_this_machine_did_not_seal_are_dropped(make_session, store):
