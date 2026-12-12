@@ -85,6 +85,7 @@ from logic.errors import AutoSEError, ConfigurationError, WorkspaceEscapeError
 from logic.inference.catalog import ModelInfo
 from logic.inference.context_advice import advise_context, window_choices
 from logic.inference.registry import get_provider
+from logic.inference.settings import same_address
 from logic.persistence import (
     SESSIONS_DIRECTORY,
     FileSessionStore,
@@ -534,6 +535,9 @@ class SessionBridge:
         command_runner: CommandRunner = run_watch_command,
     ) -> None:
         self._config = config
+        #: The provider and address configured at start-up: the only ones a
+        #: reload gives ``AUTOSE_API_KEY`` to (DR-036, GHSA-m4wq-v2vg-x428).
+        self._environment_key_for = (config.inference.provider, config.inference.base_url)
         #: API keys (DR-036). Written from the settings page, read when a
         #: session switches provider; never put into a payload.
         self._credentials = credentials or CredentialStore()
@@ -572,6 +576,10 @@ class SessionBridge:
         #: The default's key, followed as the credentials file changes, so a
         #: new session never starts on a key that was replaced (DR-058).
         self._default_key: ProviderKey | None = None
+        #: The address the default's key follower was built for: a move to
+        #: another address rebuilds it, so a fallback key from elsewhere is
+        #: never carried to a server it was not given for (GHSA-m4wq-v2vg-x428).
+        self._default_key_at = ""
         self._resolve(resume=resume)
         self._pick_up_keys()
 
@@ -725,7 +733,11 @@ class SessionBridge:
             self._require_nothing_running("reload the configuration")
             try:
                 self._config = _apply_overrides(
-                    load_config(self._config_path, workspace_root=self._config.workspace_root),
+                    load_config(
+                        self._config_path,
+                        workspace_root=self._config.workspace_root,
+                        environment_key_for=self._environment_key_for,
+                    ),
                     self._config,
                 )
             except ConfigurationError as exc:
@@ -755,7 +767,9 @@ class SessionBridge:
         It is stored like any provider's key: in the owner-only credentials
         file, never in ``config.yaml``. With none typed, a stored key is
         reused only to reach the address it was saved with, so one server's
-        key is never sent to another.
+        key is never sent to another. A key from outside the credentials file
+        (``AUTOSE_API_KEY``, a hand-written ``inference.api_key``) may reach
+        that same server, but is never saved into the file.
         """
         from logic.config import config_search_paths, find_config_file
         from logic.inference.discovery import probe_runtime
@@ -778,13 +792,20 @@ class SessionBridge:
             except ConfigurationError as exc:
                 raise BridgeError(str(exc)) from exc
         key = typed
-        if not key and current.provider == "openai-compatible" and _same_address(
+        #: The key to keep in the credentials file: one typed, or the one
+        #: already stored for this very server. Never a key from outside the
+        #: file (AUTOSE_API_KEY, a hand-written `inference.api_key`): those
+        #: stay where they came from (GHSA-m4wq-v2vg-x428).
+        keep = typed
+        same_server = current.provider == "openai-compatible" and same_address(
             current.base_url, url
-        ):
+        )
+        if not key and same_server:
             try:
-                key = self._credentials.usable("openai-compatible") or current.api_key
+                keep = self._credentials.usable("openai-compatible")
             except ConfigurationError as exc:
                 raise BridgeError(str(exc)) from exc
+            key = keep or current.api_key
         runtime = probe_runtime(get_provider("openai-compatible"), base_url=url, api_key=key)
         if not runtime.reachable:
             error = runtime.error or ""
@@ -820,13 +841,14 @@ class SessionBridge:
             document = yaml.safe_load(target.read_text(encoding="utf-8")) or {}
         inference = dict(document.get("inference") or {})
         inference.update(provider="openai-compatible", base_url=runtime.base_url, model=chosen)
-        # A key written into the file by hand was for the old server.
-        inference.pop("api_key", None)
+        if not same_server:
+            # A key written into the file by hand was for the old server.
+            inference.pop("api_key", None)
         document["inference"] = inference
         try:
-            if key:
-                self._credentials.save("openai-compatible", key)
-            else:
+            if keep:
+                self._credentials.save("openai-compatible", keep)
+            elif not same_server:
                 self._credentials.delete("openai-compatible")
         except ConfigurationError as exc:
             raise BridgeError(str(exc)) from exc
@@ -1810,7 +1832,8 @@ class SessionBridge:
                 and configured.provider.lower() == self._config.key_elsewhere_for
                 # A key saved from the dashboard since start-up replaces it
                 # (DR-058): then the key in use is the saved one (#183).
-                and configured.api_key == key_from_elsewhere(self._config, configured.provider)
+                and configured.api_key
+                == key_from_elsewhere(self._config, configured.provider, configured.base_url)
             )
             sources = {configured.provider: "environment" if from_environment else "config"}
             default = self._default_payload()
@@ -1856,7 +1879,17 @@ class SessionBridge:
                     # A variable no header can carry is no fallback (#156):
                     # the next turn is refused for want of a key instead.
                     fallback = ""
-                self._adopt_key(name, fallback or key_from_elsewhere(self._config, name))
+                self._adopt_key(
+                    name,
+                    fallback
+                    or key_from_elsewhere(
+                        self._config,
+                        name,
+                        self._config.inference.base_url
+                        if name == self._config.inference.provider.strip().lower()
+                        else "",
+                    ),
+                )
             self._pick_up_keys()
         self._broadcast_state()
         return self.providers()
@@ -1965,17 +1998,19 @@ class SessionBridge:
             else self._config.inference
         )
         follower = self._default_key
-        if follower is None or (follower.provider, follower.key) != (
+        if follower is None or (follower.provider, follower.key, self._default_key_at) != (
             default.provider.lower(),
             default.api_key,
+            default.base_url,
         ):
             # The default changed some other way (set as the default, the
-            # configuration reloaded): follow it from here.
+            # configuration reloaded, another address): follow it from here.
+            self._default_key_at = default.base_url
             self._default_key = ProviderKey(
                 self._credentials,
                 default.provider,
                 default.api_key,
-                elsewhere=key_from_elsewhere(self._config, default.provider),
+                elsewhere=key_from_elsewhere(self._config, default.provider, default.base_url),
             )
         else:
             try:
@@ -2781,11 +2816,6 @@ def _remote_host(base_url: str) -> str:
     return host
 
 
-def _same_address(left: str, right: str) -> bool:
-    """Whether two endpoint addresses name the same server."""
-    return bool(left) and left.rstrip("/").lower() == right.rstrip("/").lower()
-
-
 def _apply_overrides(fresh: AutoSEConfig, previous: AutoSEConfig) -> AutoSEConfig:
     """Carry command-line choices across a config reload.
 
@@ -2805,6 +2835,7 @@ def _apply_overrides(fresh: AutoSEConfig, previous: AutoSEConfig) -> AutoSEConfi
     fresh = replace(
         fresh,
         key_elsewhere_for=previous.key_elsewhere_for,
+        key_elsewhere_at=previous.key_elsewhere_at,
         legacy_api_key=(
             fresh.legacy_api_key
             if fresh.key_elsewhere_for == previous.key_elsewhere_for

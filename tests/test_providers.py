@@ -241,7 +241,7 @@ def test_a_legacy_key_that_is_not_in_use_does_not_stop_start_up(tmp_path, monkey
     _write_config(path, {"provider": "ollama-cloud", "model": "m", "api_key": "sk-test-000\u200bold"})
     config = load_config(path, workspace_root=tmp_path)
     assert config.inference.api_key == "sk-test-000-stored"
-    assert key_from_elsewhere(config, "ollama-cloud") == ""
+    assert key_from_elsewhere(config, "ollama-cloud", config.inference.base_url) == ""
 
     monkeypatch.setenv("AUTOSE_API_KEY", "sk-test-000-env")
     assert load_config(path, workspace_root=tmp_path).inference.api_key == "sk-test-000-env"
@@ -287,7 +287,7 @@ def test_autose_api_key_still_wins_over_an_unusable_ollama_api_key(tmp_path, mon
     config = load_config(path, workspace_root=tmp_path)
     holder = ProviderKey(
         CredentialStore(), "ollama-cloud", config.inference.api_key,
-        elsewhere=key_from_elsewhere(config, "ollama-cloud"),
+        elsewhere=key_from_elsewhere(config, "ollama-cloud", config.inference.base_url),
     )
     assert holder.key == "sk-test-000-env"
     assert not holder.check()

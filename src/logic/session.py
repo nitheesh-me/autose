@@ -67,7 +67,7 @@ from .inference.registry import (
     get_provider,
     local_providers,
 )
-from .inference.settings import InferenceSettings
+from .inference.settings import InferenceSettings, same_address
 from .inference.types import Usage
 from .limits import count_limit
 from .persistence import (
@@ -522,6 +522,8 @@ class Session:
         #: The provider that window was configured for: the one this session
         #: starts on. Another provider switched to starts from its own window.
         self._configured_provider = inference.provider
+        #: Its address: the server the key from elsewhere was given for.
+        self._configured_base_url = inference.base_url
         #: Whether the window in use was matched to the one the runtime already
         #: had the model loaded with, rather than chosen (DR-059).
         self._window_matched = False
@@ -625,7 +627,9 @@ class Session:
             session_id=resume.id if resume is not None else "",
             credentials=credentials,
             configured_window=_configured_window(setup),
-            key_elsewhere=key_from_elsewhere(setup.config, setup.inference.provider),
+            key_elsewhere=key_from_elsewhere(
+                setup.config, setup.inference.provider, setup.inference.base_url
+            ),
         )
         if resume is not None:
             session.restore(resume)
@@ -1029,10 +1033,12 @@ class Session:
             self._credentials,
             inference.provider,
             inference.api_key,
-            # Back on the start-up provider, a removed key still falls back
-            # to the one from elsewhere (DR-058).
+            # Back on the start-up provider at its address, a removed key
+            # still falls back to the one from elsewhere (DR-058); at another
+            # address it is not that server's (GHSA-m4wq-v2vg-x428).
             elsewhere=self._key_elsewhere
             if inference.provider.lower() == self._configured_provider.lower()
+            and same_address(inference.base_url, self._configured_base_url)
             else "",
         )
         self._window_matched = False

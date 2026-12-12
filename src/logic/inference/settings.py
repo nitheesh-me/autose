@@ -9,10 +9,12 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field, replace
 from typing import Any
+from urllib.parse import urlsplit
 
 from ..errors import ConfigurationError
 
 __all__ = [
+    "same_address",
     "InferenceSettings",
     "DEFAULT_PROVIDER",
     "DEFAULT_BASE_URL",
@@ -96,3 +98,25 @@ class InferenceSettings:
 
     def with_context_limit(self, context_limit: int | None) -> InferenceSettings:
         return replace(self, context_limit=context_limit)
+
+
+def same_address(left: str, right: str) -> bool:
+    """Whether two endpoint addresses name the same server and path.
+
+    The scheme and host are compared without case, as URLs define them; the
+    path is compared as written, a trailing ``/`` aside. An empty address, or
+    one ``urlsplit`` cannot read, is the same as no other. Used to decide which server a key from outside the
+    credentials file was given for (DR-036, GHSA-m4wq-v2vg-x428).
+    """
+    if not (left or "").strip() or not (right or "").strip():
+        return False
+
+    def parts(url: str) -> tuple[str, str, str, str]:
+        split = urlsplit(url.strip())
+        return (split.scheme.lower(), split.netloc.lower(), split.path.rstrip("/"), split.query)
+
+    try:
+        return parts(left) == parts(right)
+    except ValueError:
+        # Not a URL `urlsplit` can read (an unclosed `[`): the same as no other.
+        return False

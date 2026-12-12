@@ -122,3 +122,12 @@ kind = "safety"
 scope = "model"
 reason = ""
 python = ["logic.session.Session.stream", "logic.session._missing_key_warning"]
+
+# GHSA-m4wq-v2vg-x428: after Connect, the default held AUTOSE_API_KEY, not the key just saved.
+[[claim]]
+id = "DR-058.c901"
+quote = "The dashboard's default follows the same way, so a new session never starts on a key that was replaced since the dashboard started."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["gui.bridge.SessionBridge._pick_up_keys", "gui.bridge.SessionBridge.connect", "gui.bridge.SessionBridge.reload", "logic.credentials.ProviderKey"]

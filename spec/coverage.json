@@ -1,10 +1,10 @@
 {
   "summary": {
-    "claims": 715,
-    "in_scope": 599,
+    "claims": 717,
+    "in_scope": 601,
     "by_status": {
       "out-of-scope": 116,
-      "proved": 576,
+      "proved": 578,
       "unmodelled": 23
     },
     "settled_pct": 96.2,
@@ -75,11 +75,11 @@
       "tui.headless",
       "tui.interrupt"
     ],
-    "functions_in_modelled_modules": 644,
-    "functions_mirrored": 264,
-    "mirrors_diff_tested": 320,
-    "mirrors_total": 508,
-    "lean_theorems": 569,
+    "functions_in_modelled_modules": 645,
+    "functions_mirrored": 266,
+    "mirrors_diff_tested": 321,
+    "mirrors_total": 512,
+    "lean_theorems": 572,
     "sorry_free": true
   },
   "by_dr": {
@@ -211,7 +211,7 @@
     },
     "DR-036": {
       "out-of-scope": 1,
-      "proved": 15,
+      "proved": 16,
       "unmodelled": 1
     },
     "DR-037": {
@@ -291,7 +291,7 @@
       "unmodelled": 1
     },
     "DR-058": {
-      "proved": 14,
+      "proved": 15,
       "unmodelled": 1
     },
     "DR-059": {
@@ -5184,6 +5184,7 @@
         "logic.config._apply_environment"
       ],
       "proved_by": [
+        "AutoSE.Providers.Credentials.reload_keeps_env_key_to_its_target",
         "AutoSE.Providers.Credentials.startup_key_follows_dr_order"
       ],
       "refuted_by": [],
@@ -5377,6 +5378,24 @@
       ],
       "proved_by": [
         "AutoSE.Providers.Credentials.default_goes_to_user_file"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-036.c901",
+      "dr": "DR-036",
+      "kind": "safety",
+      "status": "proved",
+      "quote": "a reload applies the variable only while the configuration still names that provider at that address",
+      "python": [
+        "logic.config.load_config",
+        "logic.config._same_target",
+        "gui.bridge.SessionBridge.reload",
+        "gui.bridge.SessionBridge.connect"
+      ],
+      "proved_by": [
+        "AutoSE.Providers.Credentials.reload_applies_variable_only_to_its_target"
       ],
       "refuted_by": [],
       "reason": ""
@@ -8092,6 +8111,24 @@
       ],
       "proved_by": [
         "AutoSE.Providers.Session.removed_key_refuses_turn"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-058.c901",
+      "dr": "DR-058",
+      "kind": "safety",
+      "status": "proved",
+      "quote": "The dashboard's default follows the same way, so a new session never starts on a key that was replaced since the dashboard started.",
+      "python": [
+        "gui.bridge.SessionBridge._pick_up_keys",
+        "gui.bridge.SessionBridge.connect",
+        "gui.bridge.SessionBridge.reload",
+        "logic.credentials.ProviderKey"
+      ],
+      "proved_by": [
+        "AutoSE.Providers.Credentials.new_session_on_replaced_key"
       ],
       "refuted_by": [],
       "reason": ""
@@ -11499,8 +11536,10 @@
     },
     {
       "python": "gui.bridge.SessionBridge.connect",
-      "status": "untouched",
-      "lean": []
+      "status": "mirrored",
+      "lean": [
+        "AutoSE.Providers.Credentials.keyAfterConnect"
+      ]
     },
     {
       "python": "gui.bridge.SessionBridge.delete_key",
@@ -11597,7 +11636,8 @@
       "python": "gui.bridge.SessionBridge.reload",
       "status": "mirrored",
       "lean": [
-        "AutoSE.Dashboard.Desk.reload"
+        "AutoSE.Dashboard.Desk.reload",
+        "AutoSE.Providers.Credentials.keyAfterConnect"
       ]
     },
     {
@@ -13479,7 +13519,7 @@
       "python": "logic.config.key_from_elsewhere",
       "status": "mirrored+diff-tested",
       "lean": [
-        "AutoSE.Providers.Session.keyFromElsewhere"
+        "AutoSE.Providers.Session.keyFromElsewhereAt"
       ]
     },
     {
@@ -13488,6 +13528,7 @@
       "lean": [
         "AutoSE.Approval.Config.autoApprove",
         "AutoSE.Providers.Config.loadInference",
+        "AutoSE.Providers.Credentials.loadConfigKey",
         "AutoSE.Providers.Credentials.startupAddress",
         "AutoSE.Providers.Session.startupElsewhere"
       ]
@@ -13588,6 +13629,7 @@
       "python": "logic.credentials.ProviderKey.check",
       "status": "mirrored+diff-tested",
       "lean": [
+        "AutoSE.Providers.Credentials.defaultAfterConnect",
         "AutoSE.Providers.Session.PK.check"
       ]
     },
@@ -13941,6 +13983,13 @@
       "python": "logic.inference.settings.InferenceSettings.with_model",
       "status": "untouched",
       "lean": []
+    },
+    {
+      "python": "logic.inference.settings.same_address",
+      "status": "mirrored+diff-tested",
+      "lean": [
+        "AutoSE.Providers.Session.sameAddress"
+      ]
     },
     {
       "python": "logic.inference.types.CompletionResult.has_tool_calls",
@@ -15258,6 +15307,13 @@
       "status": "mirrored"
     },
     {
+      "python": "gui.bridge.SessionBridge._pick_up_keys",
+      "lean": [
+        "AutoSE.Providers.Credentials.defaultAfterConnect"
+      ],
+      "status": "mirrored"
+    },
+    {
       "python": "gui.bridge.SessionBridge._require_desk_room",
       "lean": [
         "AutoSE.Dashboard.Desk.newSession"
@@ -16114,6 +16170,13 @@
         "AutoSE.Providers.Config.overlayWorkspace"
       ],
       "status": "mirrored+diff-tested"
+    },
+    {
+      "python": "logic.config._same_target",
+      "lean": [
+        "AutoSE.Providers.Credentials.loadConfigKey"
+      ],
+      "status": "mirrored"
     },
     {
       "python": "logic.config._with_stored_key",
