@@ -1,10 +1,10 @@
 {
   "summary": {
-    "claims": 717,
-    "in_scope": 601,
+    "claims": 718,
+    "in_scope": 602,
     "by_status": {
       "out-of-scope": 116,
-      "proved": 572,
+      "proved": 573,
       "refuted": 27,
       "unmodelled": 2
     },
@@ -78,9 +78,9 @@
     ],
     "functions_in_modelled_modules": 642,
     "functions_mirrored": 263,
-    "mirrors_diff_tested": 316,
-    "mirrors_total": 506,
-    "lean_theorems": 595,
+    "mirrors_diff_tested": 317,
+    "mirrors_total": 508,
+    "lean_theorems": 596,
     "sorry_free": true
   },
   "by_dr": {
@@ -269,7 +269,7 @@
       "out-of-scope": 2
     },
     "DR-051": {
-      "proved": 4,
+      "proved": 5,
       "out-of-scope": 1
     },
     "DR-052": {
@@ -7257,6 +7257,24 @@
       "reason": "Polling and highlighting happen in files.js in the browser."
     },
     {
+      "id": "DR-051.c910",
+      "dr": "DR-051",
+      "kind": "safety",
+      "status": "proved",
+      "quote": "`list_files` now refuses a `pattern` that is absolute or holds a `..` part, and lists an entry only when the folder it is in lands inside the workspace; `search_files` does not read a symlinked file whose target is outside it.",
+      "python": [
+        "logic.common.tools.filesystem.list_files",
+        "logic.common.tools.filesystem._pattern_escapes",
+        "logic.common.tools.filesystem._folder_inside",
+        "logic.common.tools.filesystem.search_files"
+      ],
+      "proved_by": [
+        "AutoSE.Tools.Listing.listing_stays_inside"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
       "id": "DR-052.c1",
       "dr": "DR-052",
       "kind": "safety",
@@ -13390,6 +13408,7 @@
       "python": "logic.common.tools.filesystem.list_files",
       "status": "mirrored+diff-tested",
       "lean": [
+        "AutoSE.Tools.Listing.listed",
         "AutoSE.Tools.Names.matchesNameCallers"
       ]
     },
@@ -13409,6 +13428,7 @@
       "python": "logic.common.tools.filesystem.search_files",
       "status": "mirrored",
       "lean": [
+        "AutoSE.Tools.Listing.searched",
         "AutoSE.Tools.Names.skipDirectories",
         "AutoSE.Tools.SearchCost.searchFilesC"
       ]
@@ -16087,6 +16107,13 @@
       "status": "mirrored+diff-tested"
     },
     {
+      "python": "logic.common.tools.filesystem._folder_inside",
+      "lean": [
+        "AutoSE.Tools.Listing.listed"
+      ],
+      "status": "mirrored"
+    },
+    {
       "python": "logic.common.tools.filesystem._is_skipped",
       "lean": [
         "AutoSE.Tools.Names.skipDirectories"
@@ -16097,6 +16124,13 @@
       "python": "logic.common.tools.filesystem._matches_name",
       "lean": [
         "AutoSE.Tools.Names.matchesName"
+      ],
+      "status": "mirrored+diff-tested"
+    },
+    {
+      "python": "logic.common.tools.filesystem._pattern_escapes",
+      "lean": [
+        "AutoSE.Tools.Listing.patternEscapes"
       ],
       "status": "mirrored+diff-tested"
     },

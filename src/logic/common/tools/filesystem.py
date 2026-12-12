@@ -189,7 +189,13 @@ def list_files(
     *,
     workspace: Workspace,
 ) -> str:
-    """List entries in a directory, optionally recursing."""
+    """List entries in a directory, optionally recursing.
+
+    The *pattern* is a glob under *directory*: one that is absolute or climbs
+    with ``..`` is refused, and an entry is listed only when the folder it is
+    in lands inside the workspace, so a pattern through a symlinked folder
+    (``link/*``) lists nothing outside either.
+    """
     try:
         root = workspace.resolve(directory)
     except WorkspaceEscapeError as exc:
@@ -198,12 +204,20 @@ def list_files(
         return not_found("directory", directory, workspace)
     if not root.is_dir():
         return f"Error: not a directory: {directory}"
+    if _pattern_escapes(pattern):
+        return (
+            f"Error: pattern must stay inside the directory: {pattern}. "
+            "Give a glob such as '*.py' or 'src/*', and name another folder with directory."
+        )
 
+    folders: dict[Path, bool] = {}
     if recursive:
         matches = sorted(
             path
             for path in root.rglob(pattern)
-            if path.is_file() and not _is_skipped(path, root)
+            if path.is_file()
+            and not _is_skipped(path, root)
+            and _folder_inside(path, workspace, folders)
         )
     else:
         # Skipped directories are filtered here as well as in the recursive
@@ -213,7 +227,7 @@ def list_files(
         matches = sorted(
             path
             for path in root.glob(pattern)
-            if path.name not in _SKIP_DIRECTORIES
+            if path.name not in _SKIP_DIRECTORIES and _folder_inside(path, workspace, folders)
         )
     if not matches:
         return f"No files matching '{pattern}' in {directory}"
@@ -243,6 +257,10 @@ def search_files(
     cap = max(1, int(max_results))
     results: list[str] = []
     for filepath in _search_candidates(root, file_pattern):
+        if filepath.is_symlink() and not workspace.contains(filepath):
+            # The walk does not enter a linked folder, but it does list a
+            # linked file; one that points outside is not read (GHSA-3pfj).
+            continue
         try:
             content = filepath.read_text(encoding="utf-8", errors="replace")
         except OSError:
@@ -331,6 +349,20 @@ def write_file(
     target.write_text(content, encoding="utf-8", newline="")
     wrote = f"Wrote {len(content.splitlines())} line(s) to {workspace.display(target)}"
     return wrote + python_problem(target, content)
+
+
+def _pattern_escapes(pattern: str) -> bool:
+    """Whether a `list_files` glob is absolute or climbs out of its folder with ``..``."""
+    text = str(pattern)
+    return text.startswith(("/", "\\", "~")) or Path(text).is_absolute() or ".." in re.split(r"[/\\]", text)
+
+
+def _folder_inside(path: Path, workspace: Workspace, seen: dict[Path, bool]) -> bool:
+    """Whether the folder *path* is listed from lands inside the workspace (*seen* caches it)."""
+    folder = path.parent
+    if folder not in seen:
+        seen[folder] = workspace.contains(folder)
+    return seen[folder]
 
 
 def _matches_name(name: str, pattern: str) -> bool:

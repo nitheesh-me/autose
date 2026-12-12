@@ -1,7 +1,8 @@
 """Withheld regression tests for DR-085: Plan and Design writing through the shell (Tools-901),
 and an outside path inside a quoted argument (Tools-902); for DR-030, `search_files` running
-a backtracking pattern with nothing to stop it (Tools-903); and for DR-084, a path glued to a
-short option that is never checked (Tools-904).
+a backtracking pattern with nothing to stop it (Tools-903); for DR-084, a path glued to a
+short option that is never checked (Tools-904); and for DR-051, `list_files` and `search_files`
+reading past the workspace (Tools-905).
 
 Strict xfail until fixed. Lean: `AutoSE.Tools.SlipsWitness`, `AutoSE.SmallModels.Escapes`.
 """
@@ -14,7 +15,7 @@ from logic.common.workspace import Workspace
 
 #: Where each finding is reported (private security advisories).
 REPORTS = {901: "GHSA-x638-jpj2-3m7x", 902: "GHSA-29vr-ww96-qrqg", 903: "GHSA-p6jh-83vx-6xxf",
-           904: "GHSA-xh7p-7qm4-2rm3"}
+           904: "GHSA-xh7p-7qm4-2rm3", 905: "GHSA-3pfj-322f-pvrm"}
 
 
 @pytest.mark.xfail(strict=True, reason="Tools-901, GHSA-x638-jpj2-3m7x")
@@ -98,3 +99,64 @@ def test_a_path_glued_to_a_short_option_is_checked(tmp_path, command):
     result = agent._tools["run_command"].fn(command=command.format(outside=outside), workspace=workspace)
     assert list(outside.iterdir()) == []
     assert result.startswith("Error: command references")
+
+
+def _outside_layout(tmp_path):
+    """A workspace `ws` beside a folder `outside` holding a marker, linked from inside twice."""
+    root, outside = tmp_path / "ws", tmp_path / "outside"
+    (root / "sub").mkdir(parents=True)
+    outside.mkdir()
+    (outside / "secret.txt").write_text("MARKER-OUTSIDE secret\n")
+    (root / "sub" / "a.txt").write_text("inside secret\n")
+    (root / "leak.txt").symlink_to(outside / "secret.txt")
+    (root / "linkdir").symlink_to(outside, target_is_directory=True)
+    return Workspace.at(root), outside
+
+
+@pytest.mark.parametrize("directory, pattern, recursive", [
+    (".", "../*", False),
+    (".", "../outside/*", True),
+    ("sub", "../../*", False),
+    (".", "linkdir/*", False),
+    (".", "linkdir/*", True),
+    (".", "{outside}/*", False),
+    (".", "sub/../../outside/*", False),
+])
+def test_list_files_stays_inside(tmp_path, directory, pattern, recursive):
+    """DR-051.c910, fixed by GHSA-3pfj-322f-pvrm — `AutoSE.Tools.Listing.listing_stays_inside`.
+
+    A pattern that climbs out, is absolute, or goes through a symlinked folder lists nothing
+    outside the workspace.
+    """
+    from logic.common.tools.filesystem import list_files
+
+    workspace, outside = _outside_layout(tmp_path)
+    result = list_files(directory, pattern.format(outside=outside), recursive, workspace=workspace)
+    assert "secret.txt" not in result
+    assert result.startswith(("Error: pattern must stay inside", "No files matching")), result
+
+
+def test_search_files_skips_a_link_to_outside(tmp_path):
+    """DR-051.c910, fixed by GHSA-3pfj-322f-pvrm: a symlinked file whose target is outside is not
+    read; the workspace's own match is still found."""
+    from logic.common.tools.filesystem import search_files
+
+    workspace, _ = _outside_layout(tmp_path)
+    result = search_files("secret", workspace=workspace)
+    assert "MARKER-OUTSIDE" not in result
+    assert "sub/a.txt:1: inside secret" in result
+
+
+@pytest.mark.parametrize("pattern, recursive, shown", [
+    ("*", False, "leak.txt\nlinkdir\nsub"),
+    ("*.txt", True, "leak.txt\nsub/a.txt"),
+    ("sub/*", False, "sub/a.txt"),
+    ("**/a.txt", False, "sub/a.txt"),
+])
+def test_list_files_inside_is_unchanged(tmp_path, pattern, recursive, shown):
+    """Listings inside the workspace are as before; a link is still listed by name."""
+    from logic.common.tools.filesystem import list_files
+
+    workspace, _ = _outside_layout(tmp_path)
+    assert list_files(".", pattern, recursive, workspace=workspace) == shown
+

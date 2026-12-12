@@ -431,6 +431,26 @@ patient looks can each last 600 s: two and a half hours of a stage counted as pr
 - Fix: in `_candidates`, also check the value glued to a short option (`-xVALUE`, and every tail
   of a bundle such as `-rf/etc`), as `--opt=VALUE` already is.
 
+## Tools-905: `list_files`' pattern and `search_files`' symlinked files read past the workspace (DR-051), GHSA-3pfj-322f-pvrm
+
+- Claim: DR-051.c2, "Reads go through `Workspace.resolve`, the boundary every tool uses".
+- Code: `src/logic/common/tools/filesystem.py`. `list_files` checks `directory` but passes
+  `pattern` straight to `Path.glob`/`rglob`; `search_files` reads every file `os.walk` lists,
+  and the walk lists a symlinked file wherever it points.
+- Trigger: `list_files(".", "../*")` lists the workspace's parent; `list_files(".", "link/*")`
+  lists a folder a symlink in the workspace points to; a committed `leak -> ~/.aws/credentials`
+  is searched and its matching lines returned by `search_files`.
+- Repro: Python, in a scratch directory (no Lean witness).
+- Severity: medium. Read-only tools, so no approval stands in front of them; the text that
+  asks for it can come from the repository or a fetched page.
+- Security: yes (CWE-22, CWE-59).
+- **Fixed** (GHSA-3pfj-322f-pvrm fork PR): `_pattern_escapes` refuses an absolute pattern or one
+  with a `..` part; `_folder_inside` lists an entry only when its folder lands inside; and
+  `search_files` skips a symlinked file whose target is outside. DR-051 amended (claim c910,
+  proved by `AutoSE.Tools.Listing.listing_stays_inside`). Tests:
+  `tests/model/test_findings_tools_withheld.py::test_list_files_stays_inside`,
+  `test_search_files_skips_a_link_to_outside`, `test_list_files_inside_is_unchanged`.
+
 ## Out-of-scope reclassifications
 
 None. Every unmodelled claim in these DRs is now proved or refuted.
