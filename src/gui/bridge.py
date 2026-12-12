@@ -1085,6 +1085,9 @@ class SessionBridge:
             # that commands run unread and unconfined. Worked out on every
             # snapshot, so a reload or a YOLO switch keeps it current.
             "commands_confined": confined,
+            # True when a command may run unconfined: no sandbox, and not
+            # `sandbox.mode: require` (which refuses every command instead).
+            "commands_unconfined": unconfined is not None,
             "warnings": warnings_payload(
                 self._config.warnings,
                 setup.warnings if setup else (),

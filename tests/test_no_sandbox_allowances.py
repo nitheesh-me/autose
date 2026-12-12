@@ -292,6 +292,7 @@ def test_the_dashboard_warns_under_yolo_without_a_sandbox(scripted, tmp_path, no
     bridge = _bridge(scripted, tmp_path, [answer("done")])
     state = bridge.snapshot()
     assert state["commands_confined"] is False
+    assert state["commands_unconfined"] is True
     assert not _unconfined(state)
     assert _unconfined(bridge.set_yolo(True))
     assert not _unconfined(bridge.set_yolo(False))
@@ -320,4 +321,19 @@ def test_with_a_sandbox_the_dashboard_has_no_such_warning(scripted, tmp_path):  
     bridge = _bridge(scripted, tmp_path, [answer("done")])
     state = bridge.set_yolo(True)
     assert state["commands_confined"] is True
+    assert state["commands_unconfined"] is False
     assert not _unconfined(state)
+
+
+def test_under_require_yolo_says_nothing_of_unconfined_commands(scripted, tmp_path, without_a_sandbox):  # noqa: F811
+    """`sandbox.mode: require` refuses every command, so nothing runs unconfined."""
+    saved = sandbox.current_settings()
+    try:
+        sandbox.configure(SandboxSettings(mode="require"))
+        bridge = _bridge(scripted, tmp_path, [answer("done")])
+        state = bridge.set_yolo(True)
+        assert state["commands_confined"] is False
+        assert state["commands_unconfined"] is False
+        assert not _unconfined(state)
+    finally:
+        sandbox.configure(saved)
