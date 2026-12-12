@@ -19,6 +19,8 @@ What is abstracted:
   `shlex` with `punctuation_chars`) are an oracle `wordsOf`, as is whether `$HOME`/`${HOME}`
   occurs in it (`_HOME_VAR`);
 * `Path("/", first).exists()` is the oracle `machine`;
+* `_refuse_handed_strings` (string literals of program text that shows a hand-off to a shell,
+  checked as commands) is not modelled; the differential tests' text has no such hand-off;
 * the file system has no symbolic links, so `_lands_inside`'s `resolve()` is the identity on a
   normalised path (the differential tests run in a fresh directory without links);
 * character classes are ASCII (`\w` is `[A-Za-z0-9_]`, `\s` and `strip()` are ASCII
@@ -539,17 +541,15 @@ def isRedirection (w : String) : Bool :=
     w.toList.getLast? = some '>' || w.toList.getLast? = some '<'
 
 /-- `_runs_a_shell`: a shell among the words, or `.` where a command name goes (after an operator
-or reserved word that starts a command, an assignment, `command`, `builtin`, `exec` or a
-redirection there), or `.` followed by an argument that is not an option. `skip`: this word is a
-redirection's target. -/
+or reserved word that starts a command, an assignment, `command`, `builtin`, `exec`, a file
+descriptor number or a redirection there). `skip`: this word is a redirection's target. -/
 @[py_mirror "logic.common.tools.shell._runs_a_shell"]
 def runsAShell : Bool → Bool → List String → Bool
   | _, _, [] => false
   | start, skip, w :: ws =>
-    let following := ws.head?.getD ""
-    if isShell w || (w = "." && (start || (following ≠ "" && following ∉ operators &&
-        following.toList.head? ≠ some '-'))) then true
+    if isShell w || (w = "." && start) then true
     else if skip then runsAShell start false ws
+    else if start && w ≠ "" && w.toList.all Char.isDigit then runsAShell start false ws
     else if start && isRedirection w then runsAShell start true ws
     else runsAShell (commandStarts.contains w || reservedStarts.contains w ||
         (start && ["command", "builtin", "exec"].contains w) ||

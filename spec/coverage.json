@@ -1,9 +1,9 @@
 {
   "summary": {
-    "claims": 721,
+    "claims": 722,
     "in_scope": 605,
     "by_status": {
-      "out-of-scope": 116,
+      "out-of-scope": 117,
       "proved": 578,
       "refuted": 25,
       "unmodelled": 2
@@ -369,7 +369,7 @@
     },
     "DR-084": {
       "proved": 16,
-      "out-of-scope": 3,
+      "out-of-scope": 4,
       "refuted": 1
     },
     "DR-085": {
@@ -11017,6 +11017,19 @@
       ],
       "refuted_by": [],
       "reason": ""
+    },
+    {
+      "id": "DR-084.c914",
+      "dr": "DR-084",
+      "kind": "safety",
+      "status": "out-of-scope",
+      "quote": "Program text that hands a string to a shell (`os.system`, `subprocess`, `child_process`, Perl and Ruby backticks) has its string literals read as commands.",
+      "python": [
+        "logic.common.tools.shell._refuse_handed_strings"
+      ],
+      "proved_by": [],
+      "refuted_by": [],
+      "reason": "A text heuristic in Python (`_refuse_handed_strings`); the shell model takes words from an oracle and does not read program text. Tested by tests/model/test_findings_small_models_escapes.py."
     },
     {
       "id": "DR-084.c901",

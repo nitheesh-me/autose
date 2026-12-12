@@ -487,7 +487,9 @@ def _refuse_command(
             refusal = _refuse_word(candidate, root, base)
             if refusal:
                 return refusal
-        refusal = _refuse_inner_text(word, root, base)
+        refusal = _refuse_inner_text(word, root, base) or _refuse_handed_strings(
+            word, root, base, depth
+        )
         if refusal:
             return refusal
     for index, word in enumerate(words):
@@ -529,7 +531,9 @@ def _refuse_command(
         elif Path(program).name in _WRITES_ITS_INPUT and not piped:
             continue
         else:
-            refusal = _refuse_inner_text(_mask_quoted_globs(body), root, base, word=False)
+            refusal = _refuse_inner_text(
+                _mask_quoted_globs(body), root, base, word=False
+            ) or _refuse_handed_strings(body, root, base, depth)
         if refusal:
             return refusal
     return None
@@ -574,28 +578,54 @@ def _is_shell(word: str) -> bool:
     return Path(word).name in _SHELLS
 
 
+#: Signs that program text hands a string to a shell: `os.system(…)`,
+#: `subprocess` (with `shell=True` or not), `popen`, Node's `child_process`,
+#: `exec(…)`, Perl and Ruby backticks.
+_SHELL_HANDOFF = re.compile(
+    r"system\s*\(|popen|subprocess|shell\s*=\s*True|child_process|\bexec(?:Sync)?\s*\(|spawn|`"
+)
+#: A string literal in program text, single- or double-quoted.
+_STRING_LITERAL = re.compile(r"'((?:[^'\\\n]|\\.)*)'|\"((?:[^\"\\\n]|\\.)*)\"")
+
+
+def _refuse_handed_strings(
+    text: str, root: Path | None, base: Path | None, depth: int
+) -> str | None:
+    """Why a string a program may hand to a shell reaches outside, or None.
+
+    Where program text shows a hand-off to a shell (:data:`_SHELL_HANDOFF`),
+    each of its string literals is read as a command, with its glob
+    characters as the shell will see them (`os.system('ls .*')`).
+    """
+    if not _SHELL_HANDOFF.search(_unmask(text)):
+        return None
+    for match in _STRING_LITERAL.finditer(_unmask(text)):
+        literal = match.group(1) if match.group(1) is not None else match.group(2)
+        refusal = _refuse_command(literal, root, base, depth + 1)
+        if refusal:
+            return refusal
+    return None
+
+
 def _runs_a_shell(words: list[str]) -> bool:
     """Whether a shell is among *words*, or `.` runs a file.
 
-    `.` counts where a command name goes (at the start, after an operator or
-    a reserved word that starts a command, after an assignment, `command`,
-    `builtin` or a redirection there), and wherever an argument that is not
-    an option follows it (`2>/dev/null . /dev/stdin`). A `.` that ends a
-    command (`grep -rn x .`) or is followed by an option (`find . -name`) is
+    `.` counts where a command name goes: at the start, after an operator or
+    a reserved word that starts a command, or after an assignment,
+    `command`, `builtin`, `exec` or a redirection there
+    (`2>/dev/null . /dev/stdin`). Anywhere else (`grep -rn x . src/`) it is
     the current directory.
     """
     start = True
     skip_target = False
-    for index, word in enumerate(words):
-        following = words[index + 1] if index + 1 < len(words) else ""
-        if _is_shell(word) or (
-            word == "."
-            and (start or (following and following not in _OPERATORS and not following.startswith("-")))
-        ):
+    for word in words:
+        if _is_shell(word) or (word == "." and start):
             return True
         if skip_target:
             skip_target = False
             continue  # a redirection's target: the command name may still follow
+        if start and word.isascii() and word.isdigit():
+            continue  # a file descriptor before its redirection (`2` of `2>/dev/null`)
         if start and (word in _REDIRECTS or word in ("<", "<<", "<<<") or word.endswith((">", "<"))):
             skip_target = True
             continue

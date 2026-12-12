@@ -86,6 +86,15 @@ REVIEW_2 = [
     "printf 'cd /\\n' | builtin . /dev/stdin",
 ]
 
+#: Found by the fourth review round: a program handing a string to a shell.
+REVIEW_4 = [
+    "python3 -c \"import os; os.system('ls .*')\"",
+    "python3 -c \"import subprocess; subprocess.run('ls .*', shell=True)\"",
+    "python3 - <<'EOF'\nimport os\nos.system('ls .*')\nEOF",
+    "python3 -c \"import os; os.system('cd ~; pwd')\"",
+    "node -e \"require('child_process').execSync('cat /etc/hostname')\"",
+]
+
 #: Ordinary commands DR-084 lets through, which must still run.
 ORDINARY = [
     "python3 -c \"print(10 / 2)\"",
@@ -113,12 +122,16 @@ ORDINARY = [
     "grep '.*' f",
     "python3 - <<'EOF'\nimport glob\nprint(glob.glob('.*'))\nEOF",
     "git add . && git status",
+    "grep -rn 'cd ~' . src/",
+    "ls . foo",
+    "cp -r . dst",
+    "python3 -c \"import subprocess; subprocess.run(['pytest', '-q'])\"",
     "echo a \\\nb",
     "ls . && cat > d <<EOF\nWORKDIR /usr/src\nEOF",
 ]
 
 
-@pytest.mark.parametrize("command", COMMANDS + MORE + REVIEW_1 + REVIEW_2)
+@pytest.mark.parametrize("command", COMMANDS + MORE + REVIEW_1 + REVIEW_2 + REVIEW_4)
 def test_outside_path_is_refused(tmp_path, command):
     """DR-084.c7, fixed by GHSA-29vr-ww96-qrqg — `AutoSE.SmallModels.Escapes.outside_paths_refused`."""
     root = (tmp_path / "proj").resolve()

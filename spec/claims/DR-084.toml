@@ -155,6 +155,14 @@ scope = "model"
 reason = ""
 python = ["logic.common.tools.shell.refuse_escaping_command", "logic.common.tools.shell._refuse_command"]
 
+[[claim]]
+id = "DR-084.c914"
+quote = "Program text that hands a string to a shell (`os.system`, `subprocess`, `child_process`, Perl and Ruby backticks) has its string literals read as commands."
+kind = "safety"
+scope = "out-of-scope"
+reason = "A text heuristic in Python (`_refuse_handed_strings`); the shell model takes words from an oracle and does not read program text. Tested by tests/model/test_findings_small_models_escapes.py."
+python = ["logic.common.tools.shell._refuse_handed_strings"]
+
 # Withheld (GHSA-8jv9-hgv7-c8wm): the check's cost, read from "the latest 1,500 characters".
 [[claim]]
 id = "DR-084.c901"

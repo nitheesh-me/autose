@@ -189,7 +189,7 @@ LINES = st.lists(st.sampled_from([
     "cat <<$'E'", "find . -name '.*'", "grep cd /etc/passwd", "x;cd /;cat etc/passwd",
     "echo x\\\\", "ls .*", "ls '.*'", "cat <<'E' > >(xargs cat)", "if true; then . ./x.sh; fi",
     "x=1 . ./x.sh", "sh -c 'ls .*'", "print(glob.glob('.*'))", "python3 - <<'E'",
-    "printf 'cd ~' | command . /dev/stdin", "2>/dev/null . /dev/stdin", "grep -rn x ."]), max_size=8)
+    "printf 'cd ~' | command . /dev/stdin", "2>/dev/null . /dev/stdin", "grep -rn x .", "grep -rn x . src/", "ls . foo"]), max_size=8)
 
 
 @mirrors("logic.common.tools.shell._mask_quoted_globs")
