@@ -197,6 +197,19 @@ def test_keeping_a_session_rule_for_the_workspace_moves_it(scripted, tmp_path):
     assert [item["id"] for item in moved["workspace_allowances"]] == ["run_command:echo one"]
 
 
+def test_keeping_a_session_rule_for_the_workspace_keeps_the_same_command(scripted, tmp_path):
+    """Review of 9231cdb: a session rule whose command ends in `\r` was saved for the
+    workspace without it, as a different command."""
+    bridge = _bridge(scripted, tmp_path, [answer("x")])
+    bridge.add_allowance("run_command", "rm -rf build\r")
+    [held] = bridge.snapshot()["allowances"]
+    assert held["pattern"] == "rm -rf build\r"
+
+    moved = bridge.add_allowance("run_command", held["pattern"], scope="workspace")
+
+    assert [item["pattern"] for item in moved["workspace_allowances"]] == ["rm -rf build\r"]
+
+
 def test_a_workspace_rule_can_be_taken_back(scripted, tmp_path):
     bridge = _bridge(scripted, tmp_path, [answer("x")])
     bridge.add_allowance("fetch_url", "docs.python.org", scope="workspace")

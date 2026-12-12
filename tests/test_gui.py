@@ -2745,6 +2745,28 @@ def test_allowing_for_the_session_answers_matching_calls_already_waiting(scripte
     assert not other.answered.is_set()
 
 
+def test_a_call_in_another_directory_is_never_allowed_or_answered_by_an_allowance(scripted, tmp_path):
+    """Review of 9231cdb: an allowance holds the command's text, not its `cwd`. A card for
+    `find . -delete` in `build` offers no standing yes, and allowing the same text in the root
+    does not answer a waiting call of it in `build`, nor the other way round."""
+    bridge = _bridge(scripted, tmp_path, [answer("x")])
+    live = bridge._target(None)
+    from gui.bridge import _Pending
+
+    in_build = _Pending(ApprovalRequest("run_command", {"command": "find . -delete", "cwd": "build"}))
+    in_root = _Pending(ApprovalRequest("run_command", {"command": "find . -delete", "cwd": "."}))
+    for item in (in_build, in_root):
+        live.pending[item.id] = item
+    assert in_build.payload()["allow"] is None
+    with pytest.raises(BridgeError):
+        bridge.resolve_approval(in_build.id, approved=True, scope="session")
+    assert not in_root.answered.is_set()
+
+    bridge.resolve_approval(in_root.id, approved=True, scope="session")
+    assert in_root.decision.approved
+    assert not in_build.answered.is_set()
+
+
 def test_an_unknown_approval_scope_is_refused(scripted, tmp_path):
     bridge = _bridge(scripted, tmp_path, [answer("x")])
     with pytest.raises(BridgeError):

@@ -8,7 +8,7 @@ import AutoSEModel.Approval.Offer
 
 namespace AutoSE.Approval
 
-open AutoSE.Allowance (normalise onceReason onceGo contexts Ctx Why expands expandsQuoted
+open AutoSE.Allowance (normalise onceReason onceGo contexts Ctx Why expands expandsQuoted doubled
   beforeParen)
 
 /-! ## The approved command, and nothing else -/
@@ -25,53 +25,67 @@ theorem standing_is_held_offer (url : Url) (r : Req) (held : List Allow) (a : Al
     · cases h
   · cases h
 
-/-- What `offer_for` gives a command it can offer: one allowance, for the normalised text. -/
-theorem offer_run_ok (url : Url) (c : String) (every : List Allow)
-    (h : offerFor url ⟨"run_command", some c, none⟩ = .ok every) :
-    every = [⟨"run_command", norm c⟩] ∧ onceReason c.toList = none := by
-  simp only [offerFor, beq_self_eq_true, if_true] at h
-  split at h
-  · cases h
-  · split at h
-    · cases h
-    · next hw => cases h; exact ⟨rfl, hw⟩
-
+/-- What `offer_for` gives a `run_command` call it can offer: one allowance, for the normalised
+text, and only for a call that runs in the workspace root. -/
 theorem offer_run_ok' (url : Url) (r : Req) (every : List Allow) (ht : r.tool = "run_command")
     (h : offerFor url r = .ok every) :
-    ∃ c, r.command = some c ∧ every = [⟨"run_command", norm c⟩] ∧ onceReason c.toList = none := by
-  obtain ⟨t, cmd, u⟩ := r
+    ∃ c, r.command = some c ∧ defaultCwd r.cwd = true ∧ every = [⟨"run_command", norm c⟩] ∧
+      onceReason c.toList = none := by
+  obtain ⟨t, cmd, u, cwd⟩ := r
   simp only at ht; subst ht
   cases cmd with
   | none => simp [offerFor] at h
   | some c =>
-    have : offerFor url ⟨"run_command", some c, none⟩ = .ok every := by
-      simpa [offerFor] using h
-    exact ⟨c, rfl, offer_run_ok url c every this⟩
+    refine ⟨c, rfl, ?_⟩
+    by_cases hs : strip c.toList = []
+    · simp [offerFor, hs] at h
+    by_cases hd : defaultCwd cwd = true
+    · cases hw : onceReason c.toList with
+      | some w => simp [offerFor, hs, hd, hw] at h
+      | none => simp [offerFor, hs, hd, hw] at h; exact ⟨hd, h.symm, rfl⟩
+    · simp [offerFor, hs, hd] at h
+
+theorem offer_run_ok (url : Url) (c : String) (every : List Allow)
+    (h : offerFor url ⟨"run_command", some c, none, none⟩ = .ok every) :
+    every = [⟨"run_command", norm c⟩] ∧ onceReason c.toList = none := by
+  obtain ⟨c', hc, _, he, hw⟩ := offer_run_ok' url _ every rfl h
+  simp at hc; subst hc; exact ⟨he, hw⟩
 
 /-- **DR-048.c11.** An allowance only admits the approved command: when `standing_for` answers
-a `run_command` call, it answers with an allowance it was given, and that allowance's pattern is
-the call's command, normalised. Nothing else about the command may differ. -/
+a `run_command` call, it answers with an allowance it was given, that allowance's pattern is the
+call's command, normalised, and the call runs in the workspace root (no other `cwd`), as every
+call an allowance was offered for does. Nothing else about the call may differ. -/
 @[dr_claim "DR-048.c11"]
 theorem allowance_admits_only_approved (url : Url) (r : Req) (held : List Allow) (a : Allow)
     (ht : r.tool = "run_command") (h : standingFor url r held = some a) :
-    a ∈ held ∧ ∃ c, r.command = some c ∧ a.tool = "run_command" ∧
+    a ∈ held ∧ ∃ c, r.command = some c ∧ defaultCwd r.cwd = true ∧ a.tool = "run_command" ∧
       a.pattern = String.ofList (normalise c.toList) := by
   obtain ⟨hm, rest, hof⟩ := standing_is_held_offer url r held a h
-  obtain ⟨c, hc, he, _⟩ := offer_run_ok' url r _ ht hof
+  obtain ⟨c, hc, hd, he, _⟩ := offer_run_ok' url r _ ht hof
   simp at he
-  exact ⟨hm, c, hc, by rw [he.1], by rw [he.1]; rfl⟩
+  exact ⟨hm, c, hc, hd, by rw [he.1], by rw [he.1]; rfl⟩
+
+/-- A call in another directory is never offered, so never covered (`find . -delete` with
+`cwd: build` is not the allowance for `find . -delete` in the root, nor is one given for it). -/
+theorem other_cwd_no_offer (url : Url) (c d : String) (hd : defaultCwd (some d) = false)
+    (hs : strip c.toList ≠ []) (held : List Allow) :
+    offerFor url ⟨"run_command", some c, none, some d⟩ = .error .otherCwd ∧
+    standingFor url ⟨"run_command", some c, none, some d⟩ held = none := by
+  have : offerFor url ⟨"run_command", some c, none, some d⟩ = .error .otherCwd := by
+    simp only [offerFor]; simp [hs, hd]
+  exact ⟨this, by simp [standingFor, this]⟩
 
 /-- The converse: an allowance for the normalised command covers it. -/
 theorem approved_is_admitted (url : Url) (c : String) (hs : strip c.toList ≠ [])
     (hw : onceReason c.toList = none) :
-    covers url ⟨"run_command", norm c⟩ ⟨"run_command", some c, none⟩ = true := by
-  simp [covers, standingFor, offerFor, hs, hw]
+    covers url ⟨"run_command", norm c⟩ ⟨"run_command", some c, none, none⟩ = true := by
+  simp [covers, standingFor, offerFor, hs, hw, defaultCwd]
 
 /-- The reviewers' commands, under an allowance for a shorter command that shares their first
 words: none is covered. -/
 example :
     let cov (allowed c : String) : Bool :=
-      (standingFor ⟨fun _ => none, fun _ => false⟩ ⟨"run_command", some c, none⟩
+      (standingFor ⟨fun _ => none, fun _ => false⟩ ⟨"run_command", some c, none, none⟩
         [⟨"run_command", allowed⟩]).isSome
     cov "sort" "sort --out=f a.txt" = false ∧
     cov "git grep" "git grep --open-files='touch m' x" = false ∧
@@ -93,7 +107,8 @@ character in a context where the shell expands it. -/
 theorem onceGo_none : ∀ (s : List Char) (ks : List Ctx), onceGo s ks = none →
     ∀ i c k, s[i]? = some c → ks[i]? = some k →
       ¬ ((k = .plain ∧ c ∈ expands) ∨ (k = .dquote ∧ c ∈ expandsQuoted) ∨
-         (k = .plain ∧ c ∈ beforeParen ∧ s[i+1]? = some '('))
+         (k = .plain ∧ c ∈ beforeParen ∧ s[i+1]? = some '(') ∨
+         (k = .plain ∧ c ∈ doubled ∧ s[i+1]? = some c))
   | [], _, _, i, c, k, hs, _ => by simp at hs
   | _ :: _, [], _, i, c, k, _, hk => by simp at hk
   | d :: ds, k' :: ks, h, i, c, k, hs, hk => by
@@ -104,33 +119,39 @@ theorem onceGo_none : ∀ (s : List Char) (ks : List Ctx), onceGo s ks = none �
       · cases h
       · split at h
         · cases h
-        · next h1 h2 h3 =>
-          cases i with
-          | zero =>
-            simp at hs hk; subst hs; subst hk
-            simp only [Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at h1 h2 h3
-            intro hx
-            rcases hx with ⟨hp, hc⟩ | ⟨hp, hc⟩ | ⟨hp, hc, hn⟩
-            · exact h1 ⟨hp, hc⟩
-            · exact h3 ⟨hp, hc⟩
-            · apply h2; refine ⟨⟨hp, hc⟩, ?_⟩; cases ds <;> simp_all
-          | succ j =>
-            simp at hs hk
-            exact onceGo_none ds ks h j c k hs hk
+        · split at h
+          · cases h
+          · next h1 h2 h4 h3 =>
+            cases i with
+            | zero =>
+              simp at hs hk; subst hs; subst hk
+              simp only [Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at h1 h2 h3 h4
+              intro hx
+              rcases hx with ⟨hp, hc⟩ | ⟨hp, hc⟩ | ⟨hp, hc, hn⟩ | ⟨hp, hc, hn⟩
+              · exact h1 ⟨hp, hc⟩
+              · exact h3 ⟨hp, hc⟩
+              · apply h2; refine ⟨⟨hp, hc⟩, ?_⟩; cases ds <;> simp_all
+              · apply h4; refine ⟨⟨hp, hc⟩, ?_⟩; cases ds <;> simp_all
+            | succ j =>
+              simp at hs hk
+              exact onceGo_none ds ks h j c k hs hk
 
 /-- `offer_for` refuses a command `_once_reason` finds a reason in. -/
 theorem once_no_offer (url : Url) (r : Req) (c : String) (w : Why) (ht : r.tool = "run_command")
     (hc : r.command = some c) (hw : onceReason c.toList = some w) :
     ∃ o, offerFor url r = .error o := by
-  obtain ⟨t, cmd, u⟩ := r
+  obtain ⟨t, cmd, u, cwd⟩ := r
   simp only at ht hc; subst ht; subst hc
   by_cases hs : strip c.toList = []
   · exact ⟨.noCommand, by simp [offerFor, hs]⟩
-  · exact ⟨.command w, by simp [offerFor, hs, hw]⟩
+  · by_cases hd : defaultCwd cwd = true
+    · exact ⟨.command w, by simp [offerFor, hs, hw, hd]⟩
+    · exact ⟨.otherCwd, by simp [offerFor, hs, hd]⟩
 
 /-- **DR-048.c12.** A command with a shell expansion whose result is not in its text is only
 once, and no allowance covers it: when the command has, outside quotes and comments, a character
-of `_EXPANDS` or one of `_BEFORE_PAREN` before `(`, or inside double quotes one of
+of `_EXPANDS`, one of `_BEFORE_PAREN` before `(`, a here-document's `<<` or arithmetic's `((`
+(`_DOUBLED`), or inside double quotes one of
 `_EXPANDS_QUOTED`, `offer_for` gives no allowance and `standing_for` none, whatever allowances
 are held. -/
 @[dr_claim "DR-048.c12"]
@@ -138,7 +159,8 @@ theorem expansion_is_only_once (url : Url) (r : Req) (c : String) (ht : r.tool =
     (hc : r.command = some c) (i : Nat) (x : Char) (k : Ctx)
     (hx : c.toList[i]? = some x) (hk : (contexts c.toList).1[i]? = some k)
     (he : (k = .plain ∧ x ∈ expands) ∨ (k = .dquote ∧ x ∈ expandsQuoted) ∨
-      (k = .plain ∧ x ∈ beforeParen ∧ c.toList[i+1]? = some '(')) :
+      (k = .plain ∧ x ∈ beforeParen ∧ c.toList[i+1]? = some '(') ∨
+      (k = .plain ∧ x ∈ doubled ∧ c.toList[i+1]? = some x)) :
     (∃ o, offerFor url r = .error o) ∧ ∀ held, standingFor url r held = none := by
   have hw : ∃ w, onceReason c.toList = some w := by
     unfold onceReason
@@ -161,7 +183,9 @@ example :
       "cat .[![:alnum:]]/secret.txt", "cat .[[:print:]]/secret.txt",
       "cd .[[:punct:]] && cat secret.txt", "cat {../,}secret.txt", "cat {src/../..,x}/secret.txt",
       "cat $PWD/../secret.txt", "cat \"$PWD\"/../x", "cat .[.]/x", "ls .?", "cat ~/.ssh/id_rsa",
-      "cat a\\ b", "cat <(cat ../x)", "trap 'cmd' EXIT; ls *" ].all
+      "cat a\\ b", "cat <(cat ../x)", "trap 'cmd' EXIT; ls *",
+      "cat <<EOF\n# $(touch m1)\nEOF", "cat <<EOF\nit's $(touch m2) '\nEOF",
+      "(( 0 #$(touch m3) ))" ].all
       (fun c => (onceReason c.toList).isSome) = true := by decide +kernel
 
 end AutoSE.Approval

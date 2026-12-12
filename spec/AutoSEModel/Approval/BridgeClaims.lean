@@ -133,7 +133,7 @@ theorem stopped_refuses (url : Url) (b : Bridge) (live : Live) (r : Req)
 run, which refuses the call; an "Allow" for the same card that arrives before the waiter pops
 it overwrites that refusal, and the stopped run executes the call. -/
 def stopRace : Bool :=
-  let req : Req := ⟨"run_command", some "rm -rf build", none⟩
+  let req : Req := ⟨"run_command", some "rm -rf build", none, none⟩
   let b0 : Bridge := { lives := [{ id := 1 }] }
   let b1 := park b0 1 7 req
   match interrupt b1 1 with
@@ -154,7 +154,7 @@ theorem stop_then_allow_runs : stopRace = true := by decide +kernel
 
 /-! ## DR-048 / DR-050: answering what is waiting, and revoking -/
 
-def req (c : String) : Req := ⟨"run_command", some c, none⟩
+def req (c : String) : Req := ⟨"run_command", some c, none, none⟩
 
 /-- A desk with one session and three waiting calls: two are the same command (they differ only
 in spaces), the third is that command with its output shaped. -/

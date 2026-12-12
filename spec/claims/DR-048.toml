@@ -85,15 +85,15 @@ python = ["logic.common.execution.ToolExecutor._resolve_approval", "gui.bridge.S
 
 [[claim]]
 id = "DR-048.c11"
-quote = "An allowance only admits the approved command: a later command is covered only when its text, normalised, is the text that was approved (the ends stripped and, on a single line, each run of spaces and tabs outside quotes and comments made one space)."
+quote = "An allowance only admits the approved command: a later command is covered only when its text, normalised, is the text that was approved (the ends stripped and, on a single line, each run of spaces and tabs outside quotes and comments made one space). A call with a `cwd` other than the workspace root (absent, empty or `.`) gets no standing yes, since an allowance holds only the command's text."
 kind = "safety"
 scope = "model"
 reason = ""
-python = ["logic.common.allowances.standing_for", "logic.common.allowances.offer_for", "logic.common.allowances.normalise", "logic.common.allowances.Allowance.covers"]
+python = ["logic.common.allowances.standing_for", "logic.common.allowances.offer_for", "logic.common.allowances.normalise", "logic.common.allowances._default_cwd", "logic.common.allowances.Allowance.covers"]
 
 [[claim]]
 id = "DR-048.c12"
-quote = 'A command with a shell expansion whose result is not in its text is only once, and no allowance covers it: outside quotes `$`, a backtick, `*`, `?`, `[`, `{`, `~`, `\`, `!`, `<(`, `>(`, `@(` or `+(`; inside double quotes `$`, a backtick or `\`.'
+quote = 'A command with a shell expansion whose result is not in its text is only once, and no allowance covers it: outside quotes `$`, a backtick, `*`, `?`, `[`, `{`, `~`, `\`, `!`, `<(`, `>(`, `@(`, `+(`, `<<` (a here-document) or `((` (arithmetic); inside double quotes `$`, a backtick or `\`.'
 kind = "safety"
 scope = "model"
 reason = ""

@@ -64,10 +64,15 @@ def expandsQuoted : List Char := ['$', '`', '\\']
 /-- `_BEFORE_PAREN`: these, followed by `(`, expand outside quotes. -/
 def beforeParen : List Char := ['<', '>', '@', '+']
 
+/-- `_DOUBLED`: these, doubled outside quotes, start a here-document (`<<`) or arithmetic
+(`((`), whose text the shell expands or evaluates. -/
+def doubled : List Char := ['<', '(']
+
 /-- Why a command can only be once: it expands `c` (from `_EXPANDS`), it expands `c(…)` (from
-`_BEFORE_PAREN`), or a quote in it is not closed. The Python's sentence is built from these. -/
+`_BEFORE_PAREN`), it holds `cc` (from `_DOUBLED`), or a quote in it is not closed. The Python's
+sentence is built from these. -/
 inductive Why where
-  | expands (c : Char) | paren (c : Char) | unclosed
+  | expands (c : Char) | paren (c : Char) | doubled (c : Char) | unclosed
   deriving DecidableEq, Repr
 
 /-- The loop of `_once_reason`: the first character that expands, by its context. -/
@@ -75,6 +80,7 @@ def onceGo : Str → List Ctx → Option Why
   | c :: cs, k :: ks =>
     if k == .plain && c ∈ expands then some (.expands c)
     else if k == .plain && c ∈ beforeParen && cs.head? == some '(' then some (.paren c)
+    else if k == .plain && c ∈ doubled && cs.head? == some c then some (.doubled c)
     else if k == .dquote && c ∈ expandsQuoted then some (.expands c)
     else onceGo cs ks
   | _, _ => none
@@ -120,7 +126,10 @@ example : onceReason "cat \"$HOME\"".toList = some (.expands '$') ∧
     onceReason "cat .[[:punct:]]/secret.txt".toList = some (.expands '[') ∧
     onceReason "cat {../,}secret.txt".toList = some (.expands '{') ∧
     onceReason "cat <(ls)".toList = some (.paren '<') ∧
-    onceReason "cd ~".toList = some (.expands '~') := by decide +kernel
+    onceReason "cd ~".toList = some (.expands '~') ∧
+    onceReason "cat <<EOF\n# $(touch m1)\nEOF".toList = some (.doubled '<') ∧
+    onceReason "cat <<EOF\nit's $(touch m2) '\nEOF".toList = some (.doubled '<') ∧
+    onceReason "(( 0 #$(touch m3) ))".toList = some (.doubled '(') := by decide +kernel
 
 /-- A comment expands nothing, and a quote in it opens nothing; a `#` inside a word is not a
 comment. -/

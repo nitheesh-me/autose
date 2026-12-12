@@ -80,9 +80,9 @@ theorem terminal_uses_both (url : Url) (g : TuiGate) (wsNow : List Allow) (r : R
 
 theorem terminal_uses_both_example :
     (request noUrl { always := [⟨"run_command", "pip install x"⟩] } false
-      [⟨"run_command", "pytest"⟩] ⟨"run_command", some "pytest", none⟩ none).2.2 = false ∧
+      [⟨"run_command", "pytest"⟩] ⟨"run_command", some "pytest", none, none⟩ none).2.2 = false ∧
     (request noUrl { always := [⟨"run_command", "pip install x"⟩] } false
-      [⟨"run_command", "pytest"⟩] ⟨"run_command", some "pip install x && pytest", none⟩ none).2.2
+      [⟨"run_command", "pytest"⟩] ⟨"run_command", some "pip install x && pytest", none, none⟩ none).2.2
       = true := by decide +kernel
 
 /-- G1: an empty line (a bare Enter, or a newline typed ahead before the panel appeared) is a
@@ -114,7 +114,7 @@ def promptUnderStop (stopped asked : Bool) : List Key → Bool × Option String
 /-- ctrl-c at the prompt, then Enter, on `run_command`: `request` read the stop flag (false)
 before it showed the prompt; the prompt returns `"y"` with the stop flag now true. -/
 def ctrlCThenEnter : Bool :=
-  let r : Req := ⟨"run_command", some "touch made.txt", none⟩
+  let r : Req := ⟨"run_command", some "touch made.txt", none, none⟩
   let (stoppedAfter, ans) := promptUnderStop false false [.ctrlC, .line ""]
   let (d, _, asked) := request noUrl {} false [] r ans
   asked && stoppedAfter && d.approved
