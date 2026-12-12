@@ -18,7 +18,7 @@ from pathlib import Path
 import pytest
 from rich.console import Console
 
-from gui.bridge import SessionBridge, _Bus, _Live
+from gui.bridge import BridgeError, SessionBridge, _Bus, _Live
 from logic.common.approval import ApprovalRequest
 from logic.common.events import NullEventSink
 from logic.common.execution import ToolExecutor
@@ -106,12 +106,13 @@ class _Config:
         return self._root
 
 
-@finding("3")
-def test_a_stopped_run_refuses_a_call_answered_late(tmp_path, isolated_home):
-    """DR-044.c6 — `AutoSE.Approval.Bridge.stop_then_allow_runs`.
+@pytest.mark.parametrize("scope", ["once", "session"])
+def test_a_stopped_run_refuses_a_call_answered_late(tmp_path, isolated_home, scope):
+    """DR-044.c9, fixed by GHSA-v5qj-6p4g-8jr9 — `AutoSE.Approval.Bridge.stop_refuses_late_allow`.
 
     The call is parked; the person presses Stop and, a moment later, Allow on the same card.
     Holding the bridge's lock stands in for the waiter thread not having been scheduled yet.
+    The late Allow is refused (409), adds no allowance, and the call is not run.
     """
     bridge = SessionBridge.__new__(SessionBridge)
     bridge._lock = threading.RLock()
@@ -135,19 +136,34 @@ def test_a_stopped_run_refuses_a_call_answered_late(tmp_path, isolated_home):
         time.sleep(0.01)
     with bridge._lock:
         bridge.interrupt(live.id)
-        bridge.resolve_approval(next(iter(live.pending)), approved=True)
+        with pytest.raises(BridgeError) as late:
+            bridge.resolve_approval(next(iter(live.pending)), approved=True, scope=scope)
     waiter.join(5)
+    assert late.value.status == 409
     assert live.session.stop_requested
     assert answer["decision"].approved is False
+    assert live.allowances == {}
 
 
-@finding("G1")
-def test_an_empty_line_is_not_a_yes():
-    """G1 — `AutoSE.Approval.Tui.empty_enter_approves`: a bare Enter (or a newline typed
-    ahead) approves the call shown."""
+@pytest.mark.parametrize("line", ["", "  ", "\t"])
+def test_an_empty_line_is_not_a_yes(line):
+    """DR-012.c12, fixed by GHSA-v5qj-6p4g-8jr9 — `AutoSE.Approval.Tui.empty_line_refuses`:
+    a bare Enter (or a newline typed ahead) refused the call shown, never approves it."""
     gate = TerminalApprovalGate(Console(file=io.StringIO()))
-    decision = gate._decide(ApprovalRequest("run_command", {"command": "rm -rf ."}), "")
+    decision = gate._decide(ApprovalRequest("run_command", {"command": "rm -rf ."}), line)
     assert decision.approved is False
+
+
+def test_a_bare_enter_at_the_real_prompt_runs_nothing(tmp_path, monkeypatch):
+    """GHSA-v5qj-6p4g-8jr9, end to end: the prompt reads an empty line (Enter, or a newline
+    typed ahead while the model streamed); the executor does not run the command."""
+    monkeypatch.setattr(builtins, "input", lambda *_args: "")
+    gate = TerminalApprovalGate(Console(file=io.StringIO()))
+    executor = ToolExecutor(clone_tools(catalog_subset("run_command")),
+                            workspace=Workspace.at(tmp_path), approval_gate=gate)
+    result = executor.execute(tool_call("run_command", command="touch made.txt"))
+    assert not result.approved and not result.executed
+    assert not (tmp_path / "made.txt").exists()
 
 
 @finding("901")
@@ -167,7 +183,8 @@ def test_ctrl_c_at_the_prompt_then_enter_runs_nothing(tmp_path, monkeypatch):
 
     def ctrl_c_then_enter(*_args):
         signal.raise_signal(signal.SIGINT)  # first ctrl-c: the handler asks the run to stop
-        return ""  # then a bare Enter
+        # then `y`: since GHSA-v5qj a bare Enter no longer approves, but `y` still did here.
+        return "y"
 
     monkeypatch.setattr(builtins, "input", ctrl_c_then_enter)
     gate = TerminalApprovalGate(Console(file=io.StringIO()), stop_requested=lambda: bool(stopped))

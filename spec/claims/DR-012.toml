@@ -50,3 +50,11 @@ kind = "safety"
 scope = "model"
 reason = ""
 python = ["logic.common.approval.AutoApproveGate", "logic.common.approval.ApprovalPolicy.default", "tui.headless.run_headless"]
+
+[[claim]]
+id = "DR-012.c12"
+quote = "In the terminal, an empty answer refuses the call: a bare Enter, or a newline typed ahead while the model was still streaming, never approves it."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["tui.approval.TerminalApprovalGate._decide", "tui.approval.TerminalApprovalGate.request"]

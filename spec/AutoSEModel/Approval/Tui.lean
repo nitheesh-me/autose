@@ -32,12 +32,13 @@ inductive Said where
   | nothing | onceNote (why : Once) | willRunUnasked | sentToModel
   deriving DecidableEq, Repr
 
-/-- `_decide(request, answer)`. -/
+/-- `_decide(request, answer)`. An empty line refuses (GHSA-v5qj-6p4g-8jr9). -/
 @[py_mirror "tui.approval.TerminalApprovalGate._decide"]
 def decide (url : Url) (g : TuiGate) (r : Req) (answer : String) : Decision × TuiGate × Said :=
   let reply := String.ofList (strip answer.toList)
   let keyword := keywordOf reply
-  if reply = "" || keyword ∈ allowOnce then (Decision.allow "the user approved this call", g, .nothing)
+  if reply = "" then (Decision.deny "the user pressed Enter without answering", g, .nothing)
+  else if keyword ∈ allowOnce then (Decision.allow "the user approved this call", g, .nothing)
   else if keyword ∈ allowAlways then
     match offerFor url r with
     | .error why => (Decision.allow "the user approved this call", g, .onceNote why)
@@ -84,13 +85,23 @@ theorem terminal_chain_from_both :
       [⟨"run_command", "pytest"⟩] ⟨"run_command", some "pip install x && pytest", none⟩ none).2.2
       = false := by decide +kernel
 
-/-- G1: an empty line (a bare Enter, or a newline typed ahead before the panel appeared) is a
-yes; the prompt's default is "y". -/
-theorem empty_enter_approves (url : Url) (g : TuiGate) (r : Req) :
-    (decide url g r "").1.approved = true ∧ (decide url g r "  ").1.approved = true := by
-  have e1 : strip ([] : Str) = [] := by decide +kernel
-  have e2 : strip [' ', ' '] = [] := by decide +kernel
-  simp [decide, e1, e2, Decision.allow]
+/-- `_decide` before GHSA-v5qj-6p4g-8jr9: only its first line differs, an empty reply approving. -/
+def decideBeforeApproves (answer : String) : Bool :=
+  let reply := String.ofList (strip answer.toList)
+  reply = "" || keywordOf reply ∈ allowOnce
+
+/-- G1, before the fix: an empty line (a bare Enter, or a newline typed ahead before the panel
+appeared) was a yes; the prompt's default was "y". -/
+theorem empty_enter_approves_before :
+    decideBeforeApproves "" = true ∧ decideBeforeApproves "  " = true := by decide +kernel
+
+/-- **DR-012.c12.** In the terminal, an empty answer refuses the call: a bare Enter, or a
+newline typed ahead, never approves it, and adds no allowance. -/
+@[dr_claim "DR-012.c12"]
+theorem empty_line_refuses (url : Url) (g : TuiGate) (r : Req) (answer : String)
+    (h : String.ofList (strip answer.toList) = "") :
+    (decide url g r answer).1.approved = false ∧ (decide url g r answer).2.1 = g := by
+  simp [decide, h, Decision.deny]
 
 /-! ### ctrl-c while the prompt is up -/
 

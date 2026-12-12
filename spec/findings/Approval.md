@@ -70,6 +70,8 @@ model arguments overriding caps) are not repeated here.
 
 ## Approval-3: "Allow" after "Stop" runs the call in a stopped run
 
+- **Status:** fixed by GHSA-v5qj-6p4g-8jr9's fix PR; the witness is kept untagged as `…_before`.
+
 - **Claim:** DR-044.c6 — "A run the person asked to stop still refuses every call (DR-030)."
 - **Code:** `src/gui/bridge.py:1293` (`resolve_approval` assigns `pending.decision` without
   checking that it is still `None`); `src/gui/bridge.py:2446` (`_deny_pending`, called by
@@ -91,6 +93,8 @@ model arguments overriding caps) are not repeated here.
   None` or `pending.answered.is_set()`; or have `_ask` re-check `stop_requested` after waking.
 
 ## Approval-G1: a bare Enter approves in the terminal
+
+- **Status:** fixed by GHSA-v5qj-6p4g-8jr9's fix PR; the witness is kept untagged as `…_before`.
 
 - **Claim:** none states the empty answer; DR-012.c3 ("Execution blocks until the user
   approves or denies that specific call") is the closest. Confirmed, not tagged as a

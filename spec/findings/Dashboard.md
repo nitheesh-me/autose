@@ -92,6 +92,8 @@ ordinary regression test. The record below is as found.
 
 ## Dashboard-4: an unattended run's gated call can go ahead without `--yes`
 
+- **Status:** fixed by GHSA-v5qj-6p4g-8jr9's fix PR (DR-047.c13, `unattended_never_asks`); the witness is kept untagged as `unattended_own_rule_allows_before`.
+
 - **Claim:** DR-047.c13, "An approval-required call in it is denied immediately … The only
   exception is a dashboard started with `--yes`"
 - **Code:** `src/gui/bridge.py:2401`. `_ask` checks `standing_for(request, self._rules_for(live))`

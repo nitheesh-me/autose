@@ -1,11 +1,11 @@
 {
   "summary": {
-    "claims": 717,
-    "in_scope": 601,
+    "claims": 719,
+    "in_scope": 603,
     "by_status": {
       "out-of-scope": 116,
-      "proved": 572,
-      "refuted": 27,
+      "proved": 575,
+      "refuted": 26,
       "unmodelled": 2
     },
     "settled_pct": 99.7,
@@ -80,7 +80,7 @@
     "functions_mirrored": 263,
     "mirrors_diff_tested": 316,
     "mirrors_total": 506,
-    "lean_theorems": 595,
+    "lean_theorems": 596,
     "sorry_free": true
   },
   "by_dr": {
@@ -130,7 +130,7 @@
       "out-of-scope": 1
     },
     "DR-012": {
-      "proved": 5,
+      "proved": 6,
       "refuted": 1
     },
     "DR-013": {
@@ -244,7 +244,7 @@
       "out-of-scope": 5
     },
     "DR-044": {
-      "proved": 2,
+      "proved": 3,
       "out-of-scope": 4,
       "refuted": 1
     },
@@ -253,8 +253,7 @@
       "out-of-scope": 10
     },
     "DR-047": {
-      "proved": 17,
-      "refuted": 1,
+      "proved": 18,
       "out-of-scope": 2
     },
     "DR-048": {
@@ -1687,6 +1686,22 @@
           "issue": "GHSA-v27j-fmjv-gc5w"
         }
       ],
+      "reason": ""
+    },
+    {
+      "id": "DR-012.c12",
+      "dr": "DR-012",
+      "kind": "safety",
+      "status": "proved",
+      "quote": "In the terminal, an empty answer refuses the call: a bare Enter, or a newline typed ahead while the model was still streaming, never approves it.",
+      "python": [
+        "tui.approval.TerminalApprovalGate._decide",
+        "tui.approval.TerminalApprovalGate.request"
+      ],
+      "proved_by": [
+        "AutoSE.Approval.Tui.empty_line_refuses"
+      ],
+      "refuted_by": [],
       "reason": ""
     },
     {
@@ -6160,10 +6175,6 @@
       "proved_by": [],
       "refuted_by": [
         {
-          "decl": "AutoSE.Approval.Bridge.stop_then_allow_runs",
-          "issue": "GHSA-v5qj-6p4g-8jr9"
-        },
-        {
           "decl": "AutoSE.Approval.Tui.ctrl_c_then_enter_runs",
           "issue": "GHSA-j6r3-9hgm-fmq4"
         }
@@ -6183,6 +6194,23 @@
       "proved_by": [],
       "refuted_by": [],
       "reason": "Superseded by DR-057: a session's rules are saved with it (sealed) and restored on resume; see DR-057.c1, DR-057.c2."
+    },
+    {
+      "id": "DR-044.c9",
+      "dr": "DR-044",
+      "kind": "safety",
+      "status": "proved",
+      "quote": "In the dashboard, a call waiting in a run the person stopped is refused, and an Allow that reaches its card after the stop is refused too (409): the first answer stands.",
+      "python": [
+        "gui.bridge.SessionBridge.resolve_approval",
+        "gui.bridge.SessionBridge._ask",
+        "gui.bridge.SessionBridge._deny_pending"
+      ],
+      "proved_by": [
+        "AutoSE.Approval.Bridge.stop_refuses_late_allow"
+      ],
+      "refuted_by": [],
+      "reason": ""
     },
     {
       "id": "DR-045.c1",
@@ -6726,18 +6754,15 @@
       "id": "DR-047.c13",
       "dr": "DR-047",
       "kind": "safety",
-      "status": "refuted",
+      "status": "proved",
       "quote": "An approval-required call in it is denied immediately, with the reason \"unattended run: `<tool>` needs a person; run it from the dashboard to approve it\", instead of being parked for the usual fifteen minutes. The only exception is a dashboard started with `--yes`",
       "python": [
         "gui.bridge.SessionBridge._ask"
       ],
-      "proved_by": [],
-      "refuted_by": [
-        {
-          "decl": "AutoSE.Dashboard.Queue.unattended_own_rule_allows",
-          "issue": "GHSA-v5qj-6p4g-8jr9"
-        }
+      "proved_by": [
+        "AutoSE.Dashboard.Queue.unattended_never_asks"
       ],
+      "refuted_by": [],
       "reason": ""
     },
     {

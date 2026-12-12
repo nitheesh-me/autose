@@ -129,20 +129,30 @@ def test_workflow_started_survives_a_full_timeline(scripted, tmp_path):
     assert "workflow_started" in [entry["event"] for entry in live.timeline]
 
 
-@finding(4)
 def test_an_unattended_run_never_runs_a_gated_call_without_yes(scripted, tmp_path):
-    """DR-047.c13 — `AutoSE.Dashboard.Queue.unattended_own_rule_allows`.
+    """DR-047.c13, fixed by GHSA-v5qj-6p4g-8jr9 — `AutoSE.Dashboard.Queue.unattended_never_asks`.
 
-    A rule added to the session a schedule opened lets its `run_command` through, though the
-    dashboard was not started with `--yes` and nobody answered the call.
+    A rule cannot be added to the session a schedule opened, and a rule the session already
+    holds (saved with it, or added before it was handed to a schedule) does not let its
+    `run_command` through: without `--yes`, nobody answered, so it is refused.
     """
+    from gui.bridge import BridgeError
+
     bridge = _bridge(scripted, tmp_path)
     live = next(iter(bridge._open.values()))
     assert isinstance(live, _Live)
     live.unattended = True
-    bridge.add_allowance("run_command", "pytest", session_id=live.id)
+    with pytest.raises(BridgeError) as refused:
+        bridge.add_allowance("run_command", "pytest", session_id=live.id)
+    assert refused.value.status == 409
+    assert live.allowances == {}
+    from logic.common.allowances import allowance_for_rule
+
+    rule = allowance_for_rule("run_command", "pytest")
+    live.allowances[rule.key] = rule
     decision = bridge._ask(live, ApprovalRequest("run_command", {"command": "pytest -q"}))
     assert decision.approved is False
+    assert decision.reason.startswith("unattended run: run_command needs a person")
 
 
 def test_an_unreadable_automation_file_is_never_lost(tmp_path):

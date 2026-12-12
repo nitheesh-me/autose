@@ -3,7 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-08-29
 - **Decision owners:** AutoSE maintainers
-- **Scope:** Tool execution across all clients (TUI, GUI, headless), all tiers
+- **Scope:** Tool execution across all clients (TUI, GUI, headless), all tiers Amended for the terminal's empty answer (GHSA-v5qj-6p4g-8jr9): `TerminalApprovalGate.request` and `_decide` in `src/tui/approval.py`.
 
 ## Context
 
@@ -21,6 +21,10 @@ Before a call to any tool in that set is executed:
 4. The request and its resolution are both recorded as auditable events (e.g. `approval_requested` / `approval_resolved`), so a session's event log shows what was asked and what was decided, independent of whether the session transcript itself is kept.
 
 An **explicit, opt-in** auto-approve mode may exist for unattended use (e.g. headless/CI invocation), but it must be a deliberate flag set by the invoking user/operator for that run — never a default, and never inferred from context. Approval-required status is a property of the tool's identity, enforced in the shared layer every client goes through, the same enforcement posture DR-008 uses for tool ownership — not a convention documented only in a prompt.
+
+**Amended (2026-12-12, GHSA-v5qj-6p4g-8jr9):** The terminal's prompt has no default answer.
+In the terminal, an empty answer refuses the call: a bare Enter, or a newline typed ahead while the model was still streaming, never approves it.
+The person is told "no answer given, so it was not run"; `y` runs the call once, as before.
 
 ## Consequences
 
