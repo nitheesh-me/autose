@@ -33,7 +33,8 @@ def c6 : Prop := type_of% @AutoSE.Tools.Output.limit_at_least_floor
 `run_command`'s saved path and a three-digit total, a few more for a longer tool name or total),
 so the preview holds the beginning, the end, the notice and the path, and is exactly the limit
 long." For a limit of at least 300, a result past it, a total of at most 20 digits and a saved
-path of at most 100 characters. -/
+path of at most 100 characters, which every built-in tool's is (`saved_path_fits`); a tool with
+a name past 59 characters would need a longer budget. -/
 def c7 : Prop :=
   ∀ (m : Nat) (result : Text) (loc : Option Text), Tools.Output.minCap ≤ m →
     m < result.length → (toString result.length).length ≤ 20 →
@@ -56,6 +57,19 @@ def c8 : Prop :=
 `BoundedToolOutput.apply`, for every tool and every tier, and no tool's schema changes for it.
 Read from the source by `test_dr011_facts`. -/
 def boundedForEveryTool : Bool := true
+
+/-- The `return`s `ToolExecutor.execute` makes before it bounds the text: the unknown tool, the
+bad JSON and the denial, each a `ToolResult` with `executed=False` and AutoSE's own short text.
+Read from the source by `test_dr011_facts`. -/
+def returnsBeforeBounding : Nat := 3
+
+/-- The longest built-in tool name. Read from the catalog by `test_dr011_facts`. -/
+def longestToolName : Nat := 14
+
+/-- A saved artifact's path, `.autose/tool-output/{safe}-{16 hex}.txt`, is at most 100
+characters for every built-in tool: 20 for the folder, the safe name (no longer than the tool's
+name, or `tool`), 1, 16 and 4. This is what c7's bound on the path rests on. -/
+theorem saved_path_fits : 20 + max longestToolName 4 + 1 + 16 + 4 ≤ 100 := by decide
 
 /-- "This applies uniformly across all complexity tiers and does not add or change any
 model-facing tool schema." -/

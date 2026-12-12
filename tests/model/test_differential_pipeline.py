@@ -1052,19 +1052,28 @@ def test_one_line(model, path):
 
 
 def test_dr011_facts(model):
-    """`AutoSE.DR.DR_011.boundedForEveryTool` (DR-011.c9): `ToolExecutor.execute` passes every
-    call's text through `self._output.apply` as a statement of its own body, under no condition,
-    and no built-in tool's schema names the tool-output store."""
+    """`AutoSE.DR.DR_011.boundedForEveryTool`, `returnsBeforeBounding`, `longestToolName`
+    (DR-011.c7, c9): `ToolExecutor.execute` bounds every call's text in an assignment of its
+    own body, under no condition; the only `return`s before it are AutoSE's three refusals; no
+    built-in tool's schema names the tool-output store; and the longest tool name."""
     from logic.common.tools import BUILTIN_TOOLS
 
     tree = ast.parse((SRC / "logic/common/execution.py").read_text(encoding="utf-8"))
     execute = next(f for c in ast.walk(tree) if isinstance(c, ast.ClassDef)
                    and c.name == "ToolExecutor" for f in c.body
                    if isinstance(f, ast.FunctionDef) and f.name == "execute")
-    direct = any("self._output.apply(" in ast.unparse(statement) for statement in execute.body)
+    applies = [s for s in execute.body if isinstance(s, ast.Assign)
+               and isinstance(s.value, ast.Call)
+               and ast.unparse(s.value.func) == "self._output.apply"]
+    facts = model("dr_facts")
+    returns = [n for n in ast.walk(execute) if isinstance(n, ast.Return)
+               and applies and n.lineno < applies[0].lineno]
+    assert all("executed=False" in ast.unparse(r) for r in returns)
+    assert len(returns) == facts["returns_before_bounding"]
     schemas = str([tool.to_openai_schema() for tool in BUILTIN_TOOLS.values()])
-    assert (direct and "tool-output" not in schemas and "tool_output" not in schemas) == \
-        model("dr_facts")["bounded_for_every_tool"]
+    assert (len(applies) == 1 and "tool-output" not in schemas
+            and "tool_output" not in schemas) == facts["bounded_for_every_tool"]
+    assert max(len(name) for name in BUILTIN_TOOLS) == facts["longest_tool_name"]
 
 
 def test_dr007_facts(model):
@@ -1086,3 +1095,22 @@ def test_dr069_heading(model):
     from logic.workflows import named_files
 
     assert model("dr_facts")["named_files_heading"] == named_files._HEADING
+
+
+def test_dr002_facts(model):
+    """`AutoSE.DR.DR_002.packageEdges`, `privateReaches` (DR-002.c1 to c3)."""
+    edges, private = set(), []
+    for path in sorted(SRC.rglob("*.py")):
+        module = ".".join(path.relative_to(SRC).with_suffix("").parts)
+        top = module.split(".")[0]
+        for name in _imported(path):
+            target = name.split(".")[0]
+            if target in ("logic", "tui", "gui") and target != top:
+                edges.add((top, target))
+            if top in ("tui", "gui") and target == "logic" and any(
+                    part.startswith("_") and not part.startswith("__")
+                    for part in name.split(".")):
+                private.append(f"{module}: {name}")
+    facts = model("dr_facts")
+    assert sorted(map(list, edges)) == facts["package_edges"]
+    assert private == facts["private_reaches"]

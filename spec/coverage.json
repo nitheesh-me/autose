@@ -1,10 +1,10 @@
 {
   "summary": {
-    "claims": 797,
-    "in_scope": 671,
+    "claims": 798,
+    "in_scope": 674,
     "by_status": {
-      "out-of-scope": 126,
-      "proved": 665,
+      "out-of-scope": 124,
+      "proved": 668,
       "refuted": 2,
       "unmodelled": 4
     },
@@ -88,11 +88,11 @@
     "functions_mirrored": 298,
     "mirrors_diff_tested": 407,
     "mirrors_total": 607,
-    "lean_theorems": 732,
+    "lean_theorems": 736,
     "sorry_free": true,
     "headlines": {
-      "missing": 9,
-      "proved": 68,
+      "missing": 8,
+      "proved": 69,
       "proved except some rules": 2
     }
   },
@@ -106,8 +106,8 @@
       "status": "missing"
     },
     "DR-002": {
-      "decl": "",
-      "status": "missing"
+      "decl": "AutoSE.DR.DR_002.holds",
+      "status": "proved"
     },
     "DR-003": {
       "decl": "AutoSE.DR.DR_003.holds",
@@ -423,7 +423,8 @@
       "out-of-scope": 1
     },
     "DR-002": {
-      "out-of-scope": 3
+      "proved": 3,
+      "out-of-scope": 1
     },
     "DR-003": {
       "proved": 9,
@@ -849,34 +850,51 @@
       "id": "DR-002.c1",
       "dr": "DR-002",
       "kind": "architecture",
-      "status": "out-of-scope",
+      "status": "proved",
       "quote": "This is the only place decisions get made and work gets done; it must be fully usable with no UI attached.",
       "python": [],
-      "proved_by": [],
+      "proved_by": [
+        "AutoSE.DR.DR_002.usable_without_ui"
+      ],
       "refuted_by": [],
-      "reason": "Module-boundary rule checked by static import analysis, not by a behavioural model."
+      "reason": ""
     },
     {
       "id": "DR-002.c2",
       "dr": "DR-002",
       "kind": "architecture",
-      "status": "out-of-scope",
+      "status": "proved",
       "quote": "Neither may import from the other, and neither may bypass `logic/`'s public interface to reach internal modules directly.",
       "python": [],
-      "proved_by": [],
+      "proved_by": [
+        "AutoSE.DR.DR_002.frontends_independent"
+      ],
       "refuted_by": [],
-      "reason": "Import-graph constraint; checked by static analysis of src/, not by a state-machine model."
+      "reason": ""
     },
     {
       "id": "DR-002.c3",
       "dr": "DR-002",
       "kind": "architecture",
-      "status": "out-of-scope",
+      "status": "proved",
       "quote": "Dependencies point one way only: `tui/` and `gui/` depend on `logic/`; `logic/` never imports from `tui/` or `gui/`.",
+      "python": [],
+      "proved_by": [
+        "AutoSE.DR.DR_002.one_way"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-002.c4",
+      "dr": "DR-002",
+      "kind": "architecture",
+      "status": "out-of-scope",
+      "quote": "Two patterns are the mandated mechanism for keeping the codebase plug-and-play, and are to be used from the first code written in each layer, not retrofitted once a second case appears",
       "python": [],
       "proved_by": [],
       "refuted_by": [],
-      "reason": "Import-graph constraint; checked by static analysis of src/, not by a state-machine model."
+      "reason": "A design rule for authors: whether a seam is an Adapter or a Strategy is a judgement about code to be written, not a property a table of the current source settles."
     },
     {
       "id": "DR-003.c1",
