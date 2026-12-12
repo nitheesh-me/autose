@@ -138,3 +138,11 @@ kind = "safety"
 scope = "model"
 reason = ""
 python = ["logic.user_config.save_default_inference", "logic.user_config.user_config_file"]
+
+[[claim]]
+id = "DR-036.c901"
+quote = "a reload applies the variable only while the configuration still names that provider at that address"
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.config.load_config", "logic.config._same_target", "gui.bridge.SessionBridge.reload", "gui.bridge.SessionBridge.connect"]

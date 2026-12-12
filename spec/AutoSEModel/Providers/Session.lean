@@ -51,9 +51,35 @@ def urlOf (p : ProviderRow) (base : Settings) (given : String) : String :=
   if given ≠ "" then given
   else if p.name = base.provider ∧ base.url ≠ "" then base.url else p.defaultUrl
 
-/-- The key: stored or environment, else the session's own on the same provider. -/
-def keyOf (p : ProviderRow) (base : Settings) (resolved : String) : String :=
-  if resolved ≠ "" then resolved else if p.name = base.provider then base.key else ""
+/-- Split `scheme://rest` (none without `://`). -/
+def splitScheme : List Char → Option (List Char × List Char)
+  | ':' :: '/' :: '/' :: rest => some ([], rest)
+  | c :: rest => (splitScheme rest).map fun (a, b) => (c :: a, b)
+  | [] => none
+
+def lowerAscii (c : Char) : Char := if 'A' ≤ c && c ≤ 'Z' then Char.ofNat (c.toNat + 32) else c
+
+/-- `same_address`: neither empty; scheme and host compared without case, the path as written
+with trailing `/` dropped. Abstraction: addresses have the form `scheme://host/path` with no
+query or fragment (`urlsplit`'s `query` is compared in Python, the fragment ignored); an address
+without `://`, or one `urlsplit` cannot read, is not modelled (the `none` branch is a placeholder,
+and the differential test samples `scheme://` addresses and the empty one). -/
+@[py_mirror "logic.inference.settings.same_address"]
+def sameAddress (a b : String) : Bool :=
+  let norm (s : String) : List Char × List Char × List Char :=
+    match splitScheme s.toList with
+    | some (scheme, rest) =>
+      (scheme.map lowerAscii, (rest.takeWhile (· != '/')).map lowerAscii,
+        ((rest.dropWhile (· != '/')).reverse.dropWhile (· == '/')).reverse)
+    | none => ([], [], (s.toList.reverse.dropWhile (· == '/')).reverse)
+  a != "" && b != "" && norm a == norm b
+
+/-- The key: stored or environment, else the session's own on the same provider at the same
+address (GHSA-m4wq-v2vg-x428: at another address it could be a key from outside the store
+reaching a server it was not given for). -/
+def keyOf (p : ProviderRow) (base : Settings) (url resolved : String) : String :=
+  if resolved ≠ "" then resolved
+  else if p.name = base.provider ∧ sameAddress url base.url = true then base.key else ""
 
 /-- `provider_settings(base, provider, model, base_url=given, credentials=…)`. `resolved` is
 `CredentialStore.resolve(provider)`. -/
@@ -65,8 +91,10 @@ def providerSettings (base : Settings) (provider model : String) (given : String
   | some p =>
     if urlOf p base given = "" then
       .error (p.name ++ " has no conventional address; give a base_url to use it")
-    else if p.requiresKey = true ∧ keyOf p base resolved = "" then .error (switchNeedsKey p)
-    else .ok ⟨p.name, rstripSlash (urlOf p base given), keyOf p base resolved, model⟩
+    else if p.requiresKey = true ∧ keyOf p base (urlOf p base given) resolved = "" then
+      .error (switchNeedsKey p)
+    else .ok ⟨p.name, rstripSlash (urlOf p base given), keyOf p base (urlOf p base given) resolved,
+      model⟩
 
 /-- `setup_from_config`'s gate: a configured provider that needs a key and has none gives a setup
 with no model (never ready) and this warning, before anything is contacted. -/
@@ -95,7 +123,7 @@ theorem no_key_refused_up_front (base : Settings) (model given : String)
     · split
       · simp_all
       · simp [cloudRow]
-  have hkey : keyOf cloudRow base "" = "" := by
+  have hkey : keyOf cloudRow base (urlOf cloudRow base given) "" = "" := by
     unfold keyOf
     rcases hb with hb | hb
     · have : ¬ cloudRow.name = base.provider := fun h => hb (by rw [← h]; rfl)
@@ -286,7 +314,7 @@ theorem providerSettings_ok {base : Settings} {provider model given resolved : S
     simp only at h
     by_cases hu : urlOf p base given = ""
     · simp [hu] at h
-    · by_cases hk : p.requiresKey = true ∧ keyOf p base resolved = ""
+    · by_cases hk : p.requiresKey = true ∧ keyOf p base (urlOf p base given) resolved = ""
       · simp only [hu, hk, ite_false, ite_true] at h; simp at h
       · simp only [hu, hk, ite_false] at h
         cases h
@@ -405,12 +433,24 @@ def PK.initBefore (key : String) (stamp : Option Nat) (resolved : String) : PK :
 def startupElsewhere (provider autose legacy : String) : String :=
   if autose ≠ "" ∨ legacy ≠ "" then provider else ""
 
-/-- `config.key_from_elsewhere`: `AUTOSE_API_KEY` (stripped), else the legacy key, for the
-provider recorded at load (`elsewhereFor`, `AutoSEConfig.key_elsewhere_for`), and `""` for any
-other. -/
-@[py_mirror "logic.config.key_from_elsewhere"]
+/-- `config.key_from_elsewhere` with no address: `AUTOSE_API_KEY` (stripped), else the legacy
+key, for the provider recorded at load (`elsewhereFor`, `AutoSEConfig.key_elsewhere_for`), and
+`""` for any other. -/
 def keyFromElsewhere (elsewhereFor provider autose legacy : String) : String :=
   if provider ≠ "" ∧ provider = elsewhereFor then (if autose ≠ "" then autose else legacy) else ""
+
+/-- `config.key_from_elsewhere(config, provider, base_url)`. `atOk` is the address test: true
+when no start-up address is known (`key_elsewhere_at` empty), or
+`same_address(base_url, key_elsewhere_at)` (an oracle here; `sameAddress` mirrors it). Since
+GHSA-m4wq-v2vg-x428 a server other than the one the key was for gets nothing. -/
+@[py_mirror "logic.config.key_from_elsewhere"]
+def keyFromElsewhereAt (elsewhereFor provider autose legacy : String) (atOk : Bool) : String :=
+  if atOk then keyFromElsewhere elsewhereFor provider autose legacy else ""
+
+/-- The fallback is never handed to an address other than the one it was given for. -/
+theorem elsewhere_only_at_its_address (e p a l : String) :
+    keyFromElsewhereAt e p a l false = "" ∧
+    keyFromElsewhereAt e p a l true = keyFromElsewhere e p a l := ⟨rfl, rfl⟩
 
 /-- `ProviderKey.check`, given the file's stamp now and what resolves now. -/
 @[py_mirror "logic.credentials.ProviderKey.check"]
@@ -529,7 +569,8 @@ theorem removed_key_refuses_turn (current : Settings) (p : ProviderRow)
 @[dr_claim "DR-058.c11"]
 theorem turn_refusal_is_switch_refusal (current base : Settings) (p : ProviderRow)
     (model given : String) (hp : lookup current.provider = some p) (hr : p.requiresKey = true)
-    (hk : current.key = "") (hu : urlOf p base given ≠ "") (hb : keyOf p base "" = "") :
+    (hk : current.key = "") (hu : urlOf p base given ≠ "")
+    (hb : keyOf p base (urlOf p base given) "" = "") :
     streamGate current = .error (needsKey p) ∧
       providerSettings base current.provider model given "" = .error (needsKey p) := by
   refine ⟨by simp [streamGate, hp, hr, hk, turnNeedsKey], ?_⟩
