@@ -140,7 +140,7 @@ def test_an_unattended_run_never_runs_a_gated_call_without_yes(scripted, tmp_pat
     live = next(iter(bridge._open.values()))
     assert isinstance(live, _Live)
     live.unattended = True
-    bridge.add_allowance("run_command", "pytest", session_id=live.id)
+    bridge.add_allowance("run_command", "pytest -q", session_id=live.id)
     decision = bridge._ask(live, ApprovalRequest("run_command", {"command": "pytest -q"}))
     assert decision.approved is False
 
