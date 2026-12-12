@@ -1,11 +1,11 @@
 {
   "summary": {
-    "claims": 717,
-    "in_scope": 601,
+    "claims": 718,
+    "in_scope": 602,
     "by_status": {
       "out-of-scope": 116,
-      "proved": 572,
-      "refuted": 27,
+      "proved": 574,
+      "refuted": 26,
       "unmodelled": 2
     },
     "settled_pct": 99.7,
@@ -78,9 +78,9 @@
     ],
     "functions_in_modelled_modules": 642,
     "functions_mirrored": 263,
-    "mirrors_diff_tested": 316,
-    "mirrors_total": 506,
-    "lean_theorems": 595,
+    "mirrors_diff_tested": 317,
+    "mirrors_total": 507,
+    "lean_theorems": 596,
     "sorry_free": true
   },
   "by_dr": {
@@ -173,8 +173,7 @@
       "proved": 17
     },
     "DR-025": {
-      "proved": 5,
-      "refuted": 1,
+      "proved": 7,
       "out-of-scope": 2
     },
     "DR-026": {
@@ -3146,19 +3145,16 @@
       "id": "DR-025.c3",
       "dr": "DR-025",
       "kind": "safety",
-      "status": "refuted",
+      "status": "proved",
       "quote": "It is resolved through `Workspace` — so it cannot name a file outside the root — and placed after a `--` separator",
       "python": [
         "logic.common.tools.git._pathspec",
         "logic.common.workspace.Workspace.resolve"
       ],
-      "proved_by": [],
-      "refuted_by": [
-        {
-          "decl": "AutoSE.Tools.Git.pathspec_magic_escapes",
-          "issue": "GHSA-mxxf-jqv8-5x32"
-        }
+      "proved_by": [
+        "AutoSE.Tools.Git.pathspec_stays_inside"
       ],
+      "refuted_by": [],
       "reason": ""
     },
     {
@@ -3232,6 +3228,23 @@
       "proved_by": [],
       "refuted_by": [],
       "reason": "Wall-clock subprocess timeout against an external process."
+    },
+    {
+      "id": "DR-025.c910",
+      "dr": "DR-025",
+      "kind": "safety",
+      "status": "proved",
+      "quote": "Every call passes `--literal-pathspecs`, so git reads the path as a path: `:/x` and `:(top)x`, which would name `x` from the top of the repository, name a file under the workspace like any other. When the workspace is a directory inside a larger repository, a call without a path is limited to it (`-- .`), so status, diff and log show only the workspace's files.",
+      "python": [
+        "logic.common.tools.git._git",
+        "logic.common.tools.git._scope",
+        "logic.common.tools.git._pathspec"
+      ],
+      "proved_by": [
+        "AutoSE.Tools.Git.literal_and_scoped"
+      ],
+      "refuted_by": [],
+      "reason": ""
     },
     {
       "id": "DR-026.c1",
@@ -16118,6 +16131,13 @@
       "python": "logic.common.tools.git._pathspec",
       "lean": [
         "AutoSE.Tools.Git.pathspec"
+      ],
+      "status": "mirrored+diff-tested"
+    },
+    {
+      "python": "logic.common.tools.git._scope",
+      "lean": [
+        "AutoSE.Tools.Git.scope"
       ],
       "status": "mirrored+diff-tested"
     },

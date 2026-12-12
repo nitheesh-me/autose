@@ -296,7 +296,12 @@ Found while reviewing #113 (its `_may_have_changed_files` kept this case). Lean:
   git_diff("../secret.txt", workspace=ws)         # 'Error: path escapes the workspace root; ...'
   ```
 - Lean: `AutoSE.Tools.Git.pathspec_magic_escapes` (git's reading of `:/` is modelled as
-  `gitTarget`, documented as git's behaviour, not AutoSE's).
+  `gitTarget`, documented as git's behaviour, not AutoSE's); now untagged as
+  `pathspec_magic_escapes_before`.
+- **Fixed** (GHSA-mxxf-jqv8-5x32 fork PR): `_git` passes `--literal-pathspecs`, and `_scope`
+  limits a call without a path to the workspace (`-- .`) when it is a directory inside a larger
+  repository (`git_diff()` and `git_status()` showed the files around it too). DR-025 amended
+  (claim c910); DR-025.c3 is proved by `AutoSE.Tools.Git.pathspec_stays_inside`.
 - Severity: medium. Read-only disclosure of other files' diffs and history in the same
   repository, with no approval prompt (the git tools are ungated by design).
 - Security: yes (path handling).

@@ -19,7 +19,7 @@ from logic.common.events import RecordingEventSink
 from logic.common.execution import ToolExecutor
 from logic.common.tool_output import BoundedToolOutput
 from logic.common.tools import catalog_subset
-from logic.common.tools.git import git_diff
+from logic.common.tools.git import git_diff, git_log, git_status
 from logic.common.workspace import Workspace
 from logic.inference.types import ToolCall
 from logic.workflows.stages import STAGES, validate_scratch_guard
@@ -147,9 +147,9 @@ def test_validate_stage_writes_only_scratch():
     assert STAGES["validate"].guard is validate_scratch_guard
 
 
-@finding(5)
-def test_git_pathspec_cannot_name_a_file_outside_the_workspace(tmp_path):
-    """DR-025.c3 — `AutoSE.Tools.Git.pathspec_magic_escapes`."""
+def _nested_repository(tmp_path):
+    """A repository `repo` whose top-level `secret.txt` has staged and unstaged changes, and the
+    workspace `repo/ws` with an unstaged change of its own."""
     repo = tmp_path / "repo"
     (repo / "ws").mkdir(parents=True)
     git = ["git", "-c", "user.email=a@b", "-c", "user.name=a"]
@@ -159,8 +159,47 @@ def test_git_pathspec_cannot_name_a_file_outside_the_workspace(tmp_path):
     subprocess.run(["git", "add", "."], cwd=repo, check=True)
     subprocess.run([*git, "commit", "-qm", "init"], cwd=repo, check=True)
     (repo / "secret.txt").write_text("changed\n")
-    result = git_diff(":/secret.txt", workspace=Workspace(repo / "ws"))
-    assert "secret" not in result
+    subprocess.run(["git", "add", "secret.txt"], cwd=repo, check=True)
+    (repo / "secret.txt").write_text("changed again\n")
+    (repo / "ws" / "a.txt").write_text("a\nb\n")
+    return repo
+
+
+@pytest.mark.parametrize("call", [
+    lambda ws: git_diff(":/secret.txt", workspace=ws),
+    lambda ws: git_diff(":(top)secret.txt", staged=True, workspace=ws),
+    lambda ws: git_diff(":(top,icase)SECRET.TXT", workspace=ws),
+    lambda ws: git_log(5, ":(top)secret.txt", workspace=ws),
+    lambda ws: git_diff(workspace=ws),
+    lambda ws: git_diff(staged=True, workspace=ws),
+    lambda ws: git_status(workspace=ws),
+], ids=["magic-top", "magic-top-staged", "magic-icase", "log-magic", "no-path", "no-path-staged",
+        "status"])
+def test_git_pathspec_cannot_name_a_file_outside_the_workspace(tmp_path, call):
+    """DR-025.c3, fixed by GHSA-mxxf-jqv8-5x32 — `AutoSE.Tools.Git.pathspec_stays_inside`.
+
+    Pathspec magic is read literally, and a call without a path stays in the workspace when it
+    is a directory inside a larger repository.
+    """
+    repo = _nested_repository(tmp_path)
+    result = call(Workspace(repo / "ws"))
+    # Nothing of `secret.txt` comes back: not its diff, not its commit, not its status line.
+    assert "changed" not in result
+    assert "  init" not in result
+    assert "M  secret.txt" not in result
+
+
+def test_git_in_a_nested_workspace_still_shows_its_own_files(tmp_path):
+    """The workspace's own change is still shown, and at a repository's top nothing changes."""
+    repo = _nested_repository(tmp_path)
+    ws = Workspace(repo / "ws")
+    assert "+b" in git_diff(workspace=ws)
+    assert "+b" in git_diff("a.txt", workspace=ws)
+    assert "ws/a.txt" in git_status(workspace=ws)
+    assert "init" in git_log(workspace=ws)
+    top = Workspace(repo)
+    assert "secret.txt" in git_status(workspace=top)
+    assert "+changed again" in git_diff(workspace=top)
 
 
 def _unstripped_sites() -> list[str]:

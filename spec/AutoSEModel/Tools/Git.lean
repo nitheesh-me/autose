@@ -4,7 +4,8 @@ The read-only git handlers (`src/logic/common/tools/git.py`) and the argv `run_g
 
 The path argument is abstracted to what `Workspace.resolve` and `Workspace.display` make of it:
 empty, refused as an escape, or a workspace-relative display string. `run_git`'s answer is an
-oracle `(ok, output)`.
+oracle `(ok, output)`, and so is whether the workspace is a directory inside a larger repository
+(`sub`: `git rev-parse --show-prefix` printed a prefix).
 -/
 import AutoSEModel.Tools.Stages
 import AutoSEModel.Tools.FailedWrite
@@ -18,29 +19,37 @@ inductive PathArg where
   | inside (shown : String)
   deriving DecidableEq, Repr
 
+def escapeError : String :=
+  "Error: path escapes the workspace root; use a path relative to the workspace."
+
+/-- `_scope`: `-- .` when the workspace is a directory inside a larger repository. -/
+@[py_mirror "logic.common.tools.git._scope"]
+def scope (sub : Bool) : List String := if sub then ["--", "."] else []
+
 /-- `_pathspec`. -/
 @[py_mirror "logic.common.tools.git._pathspec"]
-def pathspec : PathArg → Except String (List String)
-  | .empty => .ok []
-  | .escape => .error "Error: path escapes the workspace root; use a path relative to the workspace."
+def pathspec (sub : Bool) : PathArg → Except String (List String)
+  | .empty => .ok (scope sub)
+  | .escape => .error escapeError
   | .inside s => .ok ["--", s]
 
-/-- The argv `run_git` hands to `subprocess.run` (`shell` is not passed, so it is `False`). -/
+/-- The argv `run_git` hands to `subprocess.run` (`shell` is not passed, so it is `False`), for
+the arguments `_git` passes it: `--literal-pathspecs` first. -/
 @[py_mirror "logic.common.repository.run_git" "logic.common.tools.git._git"]
-def argv (args : List String) : List String := ["git", "--no-pager"] ++ args
+def argv (args : List String) : List String := ["git", "--no-pager", "--literal-pathspecs"] ++ args
 
-def statusArgs : List String := ["status", "--porcelain=v1", "--branch"]
+def statusArgs (sub : Bool) : List String := ["status", "--porcelain=v1", "--branch"] ++ scope sub
 
-def diffArgs (staged : Bool) (p : PathArg) : Except String (List String) :=
-  (pathspec p).map fun ps => ["diff"] ++ (if staged then ["--staged"] else []) ++ ps
+def diffArgs (sub staged : Bool) (p : PathArg) : Except String (List String) :=
+  (pathspec sub p).map fun ps => ["diff"] ++ (if staged then ["--staged"] else []) ++ ps
 
 /-- `max(1, min(count, GIT_LOG_MAX_COUNT))`. -/
 def logCount (n : Int) : Nat := (max 1 (min n 100)).toNat
 
 def prettyFormat : String := "--pretty=format:%h  %ad  %an  %s"
 
-def logArgs (n : Int) (p : PathArg) : Except String (List String) :=
-  (pathspec p).map fun ps =>
+def logArgs (sub : Bool) (n : Int) (p : PathArg) : Except String (List String) :=
+  (pathspec sub p).map fun ps =>
     ["log", "--max-count=" ++ toString (logCount n), "--date=short", prettyFormat] ++ ps
 
 /-- Every git invocation a model can cause: `git_status`, `git_diff(path, staged)` and
@@ -53,10 +62,20 @@ inductive Request where
 
 @[py_mirror "logic.common.tools.git.git_status" "logic.common.tools.git.git_diff"
   "logic.common.tools.git.git_log"]
-def request : Request → Except String (List String)
-  | .status => .ok (argv statusArgs)
-  | .diff s p => (diffArgs s p).map argv
-  | .log n p => (logArgs n p).map argv
+def request (sub : Bool) : Request → Except String (List String)
+  | .status => .ok (argv (statusArgs sub))
+  | .diff s p => (diffArgs sub s p).map argv
+  | .log n p => (logArgs sub n p).map argv
+
+/-- The argv before GHSA-mxxf-jqv8-5x32: no `--literal-pathspecs`, and no path meant no pathspec,
+even in a workspace inside a larger repository. -/
+def requestBefore : Request → Except String (List String)
+  | .status => .ok (["git", "--no-pager"] ++ ["status", "--porcelain=v1", "--branch"])
+  | .diff s p => (pathspec false p).map fun ps =>
+      ["git", "--no-pager", "diff"] ++ (if s then ["--staged"] else []) ++ ps
+  | .log n p => (pathspec false p).map fun ps =>
+      ["git", "--no-pager", "log", "--max-count=" ++ toString (logCount n), "--date=short",
+        prettyFormat] ++ ps
 
 /-! ## Not-a-repository -/
 
@@ -86,18 +105,27 @@ def gitTarget (wsPrefix : String) (spec : String) : List Char :=
   else if ":(top)".toList.isPrefixOf spec.toList then spec.toList.drop 6
   else (wsPrefix ++ "/" ++ spec).toList
 
+/-- How `git --literal-pathspecs` reads a pathspec after `--`: as a path relative to `cwd`, magic
+or not. -/
+def gitTargetLiteral (wsPrefix : String) (spec : String) : List Char :=
+  (wsPrefix ++ "/" ++ spec).toList
+
+/-- What git reads a pathspec as, given the argv: literally when `--literal-pathspecs` is there. -/
+def gitReads (a : List String) (wsPrefix spec : String) : List Char :=
+  if "--literal-pathspecs" ∈ a then gitTargetLiteral wsPrefix spec else gitTarget wsPrefix spec
+
 /-! ## Claims -/
 
 def fixedOption (a : String) : Prop :=
-  a ∈ ["status", "--porcelain=v1", "--branch", "diff", "--staged", "log", "--date=short",
-       prettyFormat] ∨ ∃ k, 1 ≤ k ∧ k ≤ 100 ∧ a = "--max-count=" ++ toString k
+  a ∈ ["--literal-pathspecs", "status", "--porcelain=v1", "--branch", "diff", "--staged", "log",
+       "--date=short", prettyFormat] ∨ ∃ k, 1 ≤ k ∧ k ≤ 100 ∧ a = "--max-count=" ++ toString k
 
 theorem logCount_bounds (n : Int) : 1 ≤ logCount n ∧ logCount n ≤ 100 := by
   unfold logCount; omega
 
 /-- DR-025: every invocation is a fixed argv list starting with the `git` program. -/
 @[dr_claim "DR-025.c2"]
-theorem argv_list (r : Request) (a : List String) (h : request r = .ok a) :
+theorem argv_list (sub : Bool) (r : Request) (a : List String) (h : request sub r = .ok a) :
     ∃ rest, a = "git" :: "--no-pager" :: rest := by
   cases r with
   | status => cases h; exact ⟨_, rfl⟩
@@ -108,51 +136,153 @@ theorem argv_list (r : Request) (a : List String) (h : request r = .ok a) :
     simp only [request, logArgs] at h
     cases p <;> simp [pathspec, Except.map] at h <;> (subst h; exact ⟨_, rfl⟩)
 
-/-- DR-025 says the path cannot name a file outside the workspace root. `Workspace.resolve`
-accepts `:/secret.txt` (it is the relative path `:` / `secret.txt`) and `_pathspec` passes it
-after `--`, where git reads `:/` as "from the top of the repository": in a workspace that is the
-`ws` directory of a larger repository, `git_diff(":/secret.txt")` shows `secret.txt`, outside
-the workspace. -/
-@[dr_refutes "DR-025.c3" "GHSA-mxxf-jqv8-5x32"]
-theorem pathspec_magic_escapes :
-    request (.diff false (.inside ":/secret.txt")) =
+/-- Before GHSA-mxxf-jqv8-5x32, kept as the record of the finding. DR-025 says the path cannot
+name a file outside the workspace root. `Workspace.resolve` accepts `:/secret.txt` (it is the
+relative path `:` / `secret.txt`) and `_pathspec` passed it after `--`, where git reads `:/` as
+"from the top of the repository": in a workspace that is the `ws` directory of a larger
+repository, `git_diff(":/secret.txt")` showed `secret.txt`, outside the workspace. -/
+theorem pathspec_magic_escapes_before :
+    requestBefore (.diff false (.inside ":/secret.txt")) =
         .ok ["git", "--no-pager", "diff", "--", ":/secret.txt"] ∧
-      gitTarget "ws" ":/secret.txt" = "secret.txt".toList ∧
+      gitReads ["git", "--no-pager", "diff", "--", ":/secret.txt"] "ws" ":/secret.txt" =
+        "secret.txt".toList ∧
       "ws/".toList.isPrefixOf (gitTarget "ws" ":/secret.txt") = false := by
   refine ⟨rfl, by decide +kernel, by decide +kernel⟩
+
+/-- Every argv a handler builds has `--literal-pathspecs` before its subcommand. -/
+theorem literal_always (sub : Bool) (r : Request) (a : List String) (h : request sub r = .ok a) :
+    a.take 3 = ["git", "--no-pager", "--literal-pathspecs"] := by
+  cases r with
+  | status => cases h; rfl
+  | diff s p =>
+    simp only [request, diffArgs] at h
+    cases p <;> simp [pathspec, Except.map] at h <;> (subst h; rfl)
+  | log n p =>
+    simp only [request, logArgs] at h
+    cases p <;> simp [pathspec, Except.map] at h <;> (subst h; rfl)
+
+/-- DR-025: "It is resolved through `Workspace` — so it cannot name a file outside the root — and
+placed after a `--` separator". Whatever the request, what follows `--` is the path as
+`Workspace` resolved and displayed it, or `.` (the workspace itself, when no path was given in a
+workspace inside a larger repository); the argv has `--literal-pathspecs`, so git reads it as a
+path under the workspace's own directory (`ws`), pathspec magic or not. With the advisory's
+`:/secret.txt` and `:(top)secret.txt`. -/
+@[dr_claim "DR-025.c3"]
+theorem pathspec_stays_inside :
+    (∀ (sub : Bool) (r : Request) (a : List String), request sub r = .ok a →
+      "--literal-pathspecs" ∈ a ∧
+      ∀ (pre : List String) (s : String), a = pre ++ ["--", s] →
+        (s = "." ∨ ∃ st p, (r = .diff st (.inside p) ∨ ∃ n, r = .log n (.inside p)) ∧ s = p) ∧
+        "ws/".toList.isPrefixOf (gitReads a "ws" s) = true) ∧
+    request false (.diff false (.inside ":/secret.txt")) =
+      .ok ["git", "--no-pager", "--literal-pathspecs", "diff", "--", ":/secret.txt"] ∧
+    gitReads ["git", "--no-pager", "--literal-pathspecs", "diff", "--", ":/secret.txt"] "ws"
+      ":/secret.txt" = "ws/:/secret.txt".toList ∧
+    gitReads ["git", "--no-pager", "--literal-pathspecs", "log", "--", ":(top)secret.txt"] "ws"
+      ":(top)secret.txt" = "ws/:(top)secret.txt".toList ∧
+    request true .status =
+      .ok ["git", "--no-pager", "--literal-pathspecs", "status", "--porcelain=v1", "--branch", "--",
+        "."] ∧
+    request false .status =
+      .ok ["git", "--no-pager", "--literal-pathspecs", "status", "--porcelain=v1", "--branch"] := by
+  refine ⟨?_, rfl, by decide +kernel, by decide +kernel, rfl, rfl⟩
+  intro sub r a h
+  have hlit : "--literal-pathspecs" ∈ a := by
+    have ht := literal_always sub r a h
+    have : "--literal-pathspecs" ∈ a.take 3 := by rw [ht]; simp
+    exact List.mem_of_mem_take this
+  refine ⟨hlit, ?_⟩
+  intro pre s hs
+  refine ⟨?_, by simp [gitReads, hlit, gitTargetLiteral]⟩
+  have h2 : a.getLast? = some s ∧ a.dropLast.getLast? = some "--" := by subst hs; simp
+  cases r with
+  | status =>
+    cases sub <;> simp [request, argv, statusArgs, scope] at h <;> subst h <;> simp at h2
+    exact Or.inl h2.symm
+  | diff st p =>
+    cases p with
+    | escape => simp [request, diffArgs, pathspec, Except.map] at h
+    | empty =>
+      cases sub <;> cases st <;> simp [request, diffArgs, pathspec, scope, argv, Except.map] at h <;>
+        subst h <;> simp at h2 <;> exact Or.inl h2.symm
+    | inside t =>
+      cases st <;> simp [request, diffArgs, pathspec, argv, Except.map] at h <;> subst h <;>
+        simp at h2 <;> exact Or.inr ⟨_, t, Or.inl rfl, h2.symm⟩
+  | log n p =>
+    cases p with
+    | escape => simp [request, logArgs, pathspec, Except.map] at h
+    | empty =>
+      cases sub <;> simp [request, logArgs, pathspec, scope, argv, Except.map] at h <;>
+        subst h <;> simp [prettyFormat] at h2 <;> exact Or.inl h2.symm
+    | inside t =>
+      simp [request, logArgs, pathspec, argv, Except.map] at h; subst h
+      simp at h2
+      exact Or.inr ⟨false, t, Or.inr ⟨n, rfl⟩, h2.symm⟩
+
+/-- DR-025 (amended, GHSA-mxxf-jqv8-5x32): "Every call passes `--literal-pathspecs`, so git reads
+the path as a path … When the workspace is a directory inside a larger repository, a call without
+a path is limited to it (`-- .`)". Every argv has the flag; a call without a path ends in `-- .`
+inside a larger repository and has no pathspec at a repository's top. -/
+@[dr_claim "DR-025.c910"]
+theorem literal_and_scoped :
+    (∀ (sub : Bool) (r : Request) (a : List String), request sub r = .ok a →
+      a.take 3 = ["git", "--no-pager", "--literal-pathspecs"]) ∧
+    (∀ (s : Bool) (n : Int),
+      request true .status = .ok (argv ["status", "--porcelain=v1", "--branch", "--", "."]) ∧
+      request true (.diff s .empty) =
+        .ok (argv (["diff"] ++ (if s then ["--staged"] else []) ++ ["--", "."])) ∧
+      request true (.log n .empty) =
+        .ok (argv ["log", "--max-count=" ++ toString (logCount n), "--date=short", prettyFormat,
+          "--", "."]) ∧
+      request false (.log n .empty) =
+        .ok (argv ["log", "--max-count=" ++ toString (logCount n), "--date=short",
+          prettyFormat])) := by
+  refine ⟨literal_always, fun s n => ⟨rfl, ?_, rfl, rfl⟩⟩
+  cases s <;> rfl
 
 /-- DR-025: no handler takes a revision or a range: everything before `--` is a fixed word or a
 clamped count, and after it there is at most the one path. -/
 @[dr_claim "DR-025.c4"]
-theorem no_revision (r : Request) (a : List String) (h : request r = .ok a) :
+theorem no_revision (sub : Bool) (r : Request) (a : List String) (h : request sub r = .ok a) :
     ∃ pre post, a = "git" :: "--no-pager" :: (pre ++ post) ∧ (∀ x ∈ pre, fixedOption x) ∧
       (post = [] ∨ ∃ s, post = ["--", s]) := by
   have hc := fun n => logCount_bounds n
+  have hpost : ∃ ps, pathspec sub .empty = .ok ps ∧ (ps = [] ∨ ∃ s, ps = ["--", s]) := by
+    cases sub
+    · exact ⟨[], rfl, Or.inl rfl⟩
+    · exact ⟨["--", "."], rfl, Or.inr ⟨".", rfl⟩⟩
   cases r with
   | status =>
     cases h
-    refine ⟨statusArgs, [], by simp [argv], ?_, Or.inl rfl⟩
-    intro x hx; left; simp [statusArgs] at hx; rcases hx with rfl | rfl | rfl <;> simp
+    refine ⟨["--literal-pathspecs", "status", "--porcelain=v1", "--branch"], scope sub,
+      by simp [argv, statusArgs], ?_, ?_⟩
+    · intro x hx; left; simp at hx; rcases hx with rfl | rfl | rfl | rfl <;> simp
+    · cases sub
+      · exact Or.inl rfl
+      · exact Or.inr ⟨".", rfl⟩
   | diff s p =>
+    have hpre : ∀ x ∈ ["--literal-pathspecs", "diff"] ++ (if s then ["--staged"] else []),
+        fixedOption x := by
+      intro x hx; left; cases s <;> simp at hx <;> (try rcases hx with rfl | rfl | rfl) <;>
+        simp_all
     simp only [request, diffArgs] at h
     cases p with
     | escape => simp [pathspec, Except.map] at h
     | empty =>
-      simp [pathspec, Except.map] at h; subst h
-      refine ⟨["diff"] ++ (if s then ["--staged"] else []), [], by simp [argv], ?_, Or.inl rfl⟩
-      intro x hx; left; cases s <;> simp at hx <;> (try rcases hx with rfl | rfl) <;> simp_all
+      obtain ⟨ps, hps, hform⟩ := hpost
+      simp [hps, Except.map] at h; subst h
+      exact ⟨_, ps, by simp [argv], hpre, hform⟩
     | inside t =>
       simp [pathspec, Except.map] at h; subst h
-      refine ⟨["diff"] ++ (if s then ["--staged"] else []), ["--", t], by simp [argv], ?_,
-        Or.inr ⟨t, rfl⟩⟩
-      intro x hx; left; cases s <;> simp at hx <;> (try rcases hx with rfl | rfl) <;> simp_all
+      exact ⟨_, ["--", t], by simp [argv], hpre, Or.inr ⟨t, rfl⟩⟩
   | log n p =>
     simp only [request, logArgs] at h
-    have hpre : ∀ x ∈ ["log", "--max-count=" ++ toString (logCount n), "--date=short",
-        prettyFormat], fixedOption x := by
+    have hpre : ∀ x ∈ ["--literal-pathspecs", "log", "--max-count=" ++ toString (logCount n),
+        "--date=short", prettyFormat], fixedOption x := by
       intro x hx
       simp at hx
-      rcases hx with rfl | rfl | rfl | rfl
+      rcases hx with rfl | rfl | rfl | rfl | rfl
+      · left; simp
       · left; simp
       · right; exact ⟨logCount n, (hc n).1, (hc n).2, rfl⟩
       · left; simp
@@ -160,8 +290,9 @@ theorem no_revision (r : Request) (a : List String) (h : request r = .ok a) :
     cases p with
     | escape => simp [pathspec, Except.map] at h
     | empty =>
-      simp [pathspec, Except.map] at h; subst h
-      exact ⟨_, [], by simp [argv], hpre, Or.inl rfl⟩
+      obtain ⟨ps, hps, hform⟩ := hpost
+      simp [hps, Except.map] at h; subst h
+      exact ⟨_, ps, by simp [argv], hpre, hform⟩
     | inside t =>
       simp [pathspec, Except.map] at h; subst h
       exact ⟨_, ["--", t], by simp [argv], hpre, Or.inr ⟨t, rfl⟩⟩
@@ -169,8 +300,9 @@ theorem no_revision (r : Request) (a : List String) (h : request r = .ok a) :
 /-- DR-025: the only subcommands the handlers run are `status`, `diff` and `log`; any other git
 command goes through `run_command`, which needs approval. -/
 @[dr_claim "DR-025.c5"]
-theorem only_three_subcommands (r : Request) (a : List String) (h : request r = .ok a) :
-    a[2]? ∈ [some "status", some "diff", some "log"] ∧
+theorem only_three_subcommands (sub : Bool) (r : Request) (a : List String)
+    (h : request sub r = .ok a) :
+    a[3]? ∈ [some "status", some "diff", some "log"] ∧
       "run_command" ∈ Stages.approvalRequired := by
   refine ⟨?_, by decide⟩
   cases r with
@@ -191,6 +323,6 @@ theorem not_a_repository_is_information (lower : String → String) (output : St
     handlerResult (translate lower false output) onSuccess = notRepository ∧
       FailedWrite.isErrorResult notRepository = false := by
   refine ⟨?_, by decide⟩
-  simp only [handlerResult, translate, h, if_true, Bool.false_eq_true, if_false]
+  simp only [handlerResult, translate, h, ite_true, Bool.false_eq_true, ite_false]
 
 end AutoSE.Tools.Git
