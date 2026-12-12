@@ -341,21 +341,37 @@ def test_a_host_urllib_cannot_use_is_an_error_string(url, monkeypatch):
     assert result.startswith("Error:")
 
 
-def test_a_malformed_response_is_an_error_string(first_hop_on_loopback):
-    """A server that answers with no status line (any public server can) gives
-    an `Error:` string, not `BadStatusLine` out of the tool."""
+def _raw_server(reply):
+    """A loopback server that reads the request and answers with *reply(sock)*."""
 
     class Handler(socketserver.BaseRequestHandler):
         def handle(self):
             self.request.recv(4096)
-            self.request.sendall(b"garbage no status line\r\n\r\n")
+            reply(self.request)
 
-    url, server = _serve(Handler)
+    return _serve(Handler)
+
+
+def test_a_broken_response_is_an_error_string(monkeypatch, first_hop_on_loopback):
+    """A server that answers with no status line (any public server can) gives
+    an `Error:` string, not `BadStatusLine` out of the tool. (A reset while the
+    body is read is caught as `OSError` the same way; when the reset lands
+    depends on timing, so it has no test here.)"""
+
+    def garbage(sock):
+        sock.sendall(b"garbage no status line\r\n\r\n")
+
+    url, server = _raw_server(garbage)
+    real = web._refuse_non_public_url
+    # The entry check would refuse the loopback test server before it is read.
+    monkeypatch.setattr(web, "_refuse_non_public_url",
+                        lambda u: None if u == f"{url}/" else real(u))
     try:
         result = fetch_url(f"{url}/")
     finally:
         server.shutdown()
-    assert result.startswith("Error:")
+    assert result.startswith(f"Error: could not fetch {url}/")
+    assert "garbage" in result
 
 
 def test_web_search_reports_a_refused_connection(monkeypatch):

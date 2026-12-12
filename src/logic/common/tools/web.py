@@ -315,7 +315,8 @@ def fetch_url(
         )
     except urllib.error.HTTPError as exc:
         return f"Error: HTTP {exc.code} fetching {url}"
-    except (urllib.error.URLError, TimeoutError, ValueError, http.client.HTTPException) as exc:
+    except (urllib.error.URLError, OSError, ValueError, http.client.HTTPException) as exc:
+        # OSError: a timeout, or the connection reset while the body is read.
         # ValueError: a label IDNA cannot encode (`UnicodeError`).
         # HTTPException: a host http.client refuses (`InvalidURL`, on the
         # first URL or a redirect's), or a malformed or cut-off response.
@@ -383,7 +384,7 @@ def web_search(
         )
     except urllib.error.HTTPError as exc:
         return f"Error: search backend returned HTTP {exc.code}"
-    except (urllib.error.URLError, TimeoutError, ValueError, http.client.HTTPException) as exc:
+    except (urllib.error.URLError, OSError, ValueError, http.client.HTTPException) as exc:
         refused = _refused_connection(exc)
         if refused:
             return (
