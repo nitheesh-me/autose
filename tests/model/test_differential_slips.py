@@ -233,12 +233,25 @@ def test_write_warning(model, tmp_path, suffix, parses, append, exists):
         "slips_warns", suffix=suffix, parses=parses)
 
 
-#: Texts for each way `compile` can end, as `python_problem` meets them: it parses; a
-#: `SyntaxError` with a line, and one with none (a null byte, from 3.12 on); and the three it
-#: gives up on (a null byte is `ValueError` on 3.11, a run of unary minus overflows the
-#: parser's stack, a long chain of `+` the compiler's recursion limit).
+#: The three texts `compile` gives up on, one per exception `python_problem` catches: a lone
+#: surrogate (`UnicodeEncodeError`, a `ValueError`; JSON carries one in a tool argument), a run
+#: of unary minus (the parser's stack overflows: `MemoryError`) and a long chain of `+` (the
+#: compiler's recursion limit: `RecursionError`).
+GAVE_UP = {ValueError: "x = '\ud800'\n", MemoryError: "-" * 200_000 + "1",
+           RecursionError: "1" + "+1" * 100_000}
+
+#: Texts for each way `compile` can end: it parses; a `SyntaxError` with a line, and one with
+#: none (a null byte, on every supported version); and the three it gives up on.
 COMPILE_TEXTS = ["y = 2\n", "def f(\n", "x = 1\n\n)\n", "x = 1\n\0", "\ufeffx = 1\n",
-                 "-" * 200_000 + "1", "1" + "+1" * 100_000]
+                 *GAVE_UP.values()]
+
+
+@pytest.mark.parametrize("kind", list(GAVE_UP))
+def test_gave_up_texts_raise_each_caught_exception(kind):
+    """Coverage counts the `except` arm taken once any of its three types is caught; this
+    pins each type to its text, so every one of them reaches the arm."""
+    with pytest.raises(kind):
+        compile(GAVE_UP[kind], "f.py", "exec", dont_inherit=True)
 
 
 def _compiled(text: str) -> dict:
@@ -256,8 +269,9 @@ def _compiled(text: str) -> dict:
 @settings(max_examples=60, deadline=None)
 @given(suffix=st.sampled_from([".py", ".txt", ".pyi", ""]), text=st.sampled_from(COMPILE_TEXTS))
 @example(suffix=".py", text="x = 1\n\0")
-@example(suffix=".py", text="-" * 200_000 + "1")
-@example(suffix=".py", text="1" + "+1" * 100_000)
+@example(suffix=".py", text=GAVE_UP[ValueError])
+@example(suffix=".py", text=GAVE_UP[MemoryError])
+@example(suffix=".py", text=GAVE_UP[RecursionError])
 def test_python_problem_paths(model, suffix, text):
     oracle = _compiled(text)
     out = syntax.python_problem(Path(f"f{suffix}"), text)

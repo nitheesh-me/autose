@@ -173,9 +173,10 @@ def keepLedger (allowed : List String) (reqs changed : List String) : Option (Li
 def warns (suffix : String) (parses : Bool) : Bool := suffix == ".py" && !parses
 
 /-- What `compile` does with the text: it parses, it raises `SyntaxError` (with the line it
-names, `0` when `lineno` is `None`), or it gives up on the text (`ValueError` for a null byte
-on 3.11, `MemoryError` when the parser's stack overflows, `RecursionError` when the compiler's
-does). An oracle input: the model does not parse Python. -/
+names, `0` when `lineno` is `None`), or it gives up on the text (`ValueError`, as the
+`UnicodeEncodeError` of a lone surrogate, which a tool argument can carry from JSON;
+`MemoryError` when the parser's stack overflows; `RecursionError` when the compiler's does).
+An oracle input: the model does not parse Python. -/
 inductive Compiled where
   | parses
   | syntaxError (line : Nat)
@@ -190,9 +191,12 @@ def problem (suffix : String) : Compiled → Option Nat
   | .syntaxError line => if suffix == ".py" then some line else none
   | _ => none
 
-/-- `warns` is `problem` with the line forgotten, for the texts the write tool is checked on. -/
-theorem warns_is_problem (suffix : String) (parses : Bool) :
-    warns suffix parses = (problem suffix (if parses then .parses else .syntaxError 1)).isSome := by
+/-- `warns` is `problem` with the line forgotten, on texts that parse or raise `SyntaxError`
+(whatever the line). It is not faithful on a text `compile` gives up on: there `warns ".py"
+false` warns and `python_problem` does not, which only `problem` models. -/
+theorem warns_is_problem (suffix : String) (parses : Bool) (line : Nat) :
+    warns suffix parses =
+      (problem suffix (if parses then .parses else .syntaxError line)).isSome := by
   cases parses <;> simp [warns, problem] <;> split <;> simp_all
 
 /-- `write_file`: is the written text checked? An append is not, whether or not the file
