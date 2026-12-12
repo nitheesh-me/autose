@@ -192,12 +192,15 @@ inductive Exc where
   | foreign (typeName message : String)
   deriving DecidableEq, Repr
 
+/-- `str.strip()`, on the ASCII whitespace the differential tests draw from. -/
+def strip (r : String) : String := r.trimAscii.toString
+
 /-- `logic.session.failure_message`. `str.strip()` is `String.trim` on the ASCII whitespace the
 differential tests draw from. -/
 @[py_mirror "logic.session.failure_message"]
 def failureMessage : Exc → String
   | .malformed m r =>
-    if r.trim.isEmpty then m else "The model's reply was stopped: " ++ r.trim ++ "."
+    if (strip r).isEmpty then m else "The model's reply was stopped: " ++ strip r ++ "."
   | .autose m => m
   | .foreign t m => t ++ ": " ++ m
 
@@ -227,7 +230,8 @@ theorem stop_names_files_and_review (stage reason review : String) (arts files :
 first write and drops the change at the second (#50), while `RequestMemory.note_file_changed`,
 which `track_changes` calls for every accepted write that changed the file, keeps the path. -/
 def editedBack : Session.Journal.Journal :=
-  (({} : Session.Journal.Journal).recordP "a.py" (some [1]) (some [2]) true none none).recordP
+  Session.Journal.recordP
+    (Session.Journal.recordP {} "a.py" (some [1]) (some [2]) true none none)
     "a.py" (some [2]) (some [1]) true none none
 
 /-- The files the run's memory lists after `editedBack`'s two writes. -/
@@ -318,7 +322,7 @@ theorem undo_named_only_when_restorable (cs : List FileChange) (earlier : List T
       unfold Session.Journal.blocker
       rw [hlen]
       simp only [Session.Journal.scanDown]
-      simp only [Nat.le_refl, if_true]
+      simp
       intro h; exact absurd h (by omega)
     have hcan : Session.Journal.canUndo (earlier ++ [{ changes := cs }]) earlier.length c = true := by
       simp [Session.Journal.canUndo, hn, hb]
@@ -384,9 +388,9 @@ for the person when it has them; anything else is a bug, shown with its type nam
 @[dr_claim "CODE.failure-message-for-user"]
 theorem own_errors_for_user (m r t : String) :
     failureMessage (.autose m) = m ∧
-    (r.trim.isEmpty = false →
-      failureMessage (.malformed m r) = "The model's reply was stopped: " ++ r.trim ++ ".") ∧
-    (r.trim.isEmpty = true → failureMessage (.malformed m r) = m) ∧
+    ((strip r).isEmpty = false →
+      failureMessage (.malformed m r) = "The model's reply was stopped: " ++ strip r ++ ".") ∧
+    ((strip r).isEmpty = true → failureMessage (.malformed m r) = m) ∧
     failureMessage (.foreign t m) = t ++ ": " ++ m := by
   refine ⟨rfl, fun h => ?_, fun h => ?_, rfl⟩ <;> simp [failureMessage, h]
 

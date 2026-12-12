@@ -35,10 +35,10 @@ from logic.errors import (
     ConfigurationError,
     InferenceError,
     MalformedToolCallError,
-    RequirementsFormatError,
     TimeBudgetExhausted,
 )
 from logic.limits import describe_limit
+from logic.requirements import RequirementsFormatError
 from logic.session import failure_message
 from logic.workflows import staged as staged_module
 from logic.workflows.base import TERMINAL_REVIEW_CHANGES, WorkflowRequest
@@ -65,7 +65,7 @@ NAMES = st.lists(st.text(alphabet="abcxyz_.", min_size=1, max_size=6), max_size=
 
 
 def _memory(artifacts: list[str], files: list[str]) -> RequestMemory:
-    memory = RequestMemory()
+    memory = RequestMemory("the request")
     for name in artifacts:
         memory.put(name, "x")
     for path in files:
