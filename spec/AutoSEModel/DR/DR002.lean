@@ -17,8 +17,9 @@ namespace AutoSE.DR.DR_002
 /-- Every import from one of the three top-level packages into another, as `(from, to)`. -/
 def packageEdges : List (String × String) := [("gui", "logic"), ("tui", "logic")]
 
-/-- Imports in `tui` or `gui` of a `logic` name or module that starts with `_` (dunders such as
-`__version__` excepted). None. -/
+/-- Reaches in `tui` or `gui` past `logic`'s public interface: an import of a `logic` name or
+module that starts with `_` (dunders such as `__version__` excepted), or a private attribute
+read on any object that is not the frontend's own (`self`, `cls`). None. -/
 def privateReaches : List String := []
 
 /-- "This is the only place decisions get made and work gets done; it must be fully usable with no

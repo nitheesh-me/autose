@@ -1111,6 +1111,15 @@ def test_dr002_facts(model):
                     part.startswith("_") and not part.startswith("__")
                     for part in name.split(".")):
                 private.append(f"{module}: {name}")
+        if top in ("tui", "gui"):
+            # A private attribute reached on an object that is not the frontend's own
+            # (`session._turn_to_undo(...)`), a way past `logic`'s public interface.
+            for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+                if isinstance(node, ast.Attribute) and node.attr.startswith("_") \
+                        and not node.attr.startswith("__"):
+                    receiver = ast.unparse(node.value)
+                    if receiver.split(".")[0] not in ("self", "cls"):
+                        private.append(f"{module}: {receiver}.{node.attr}")
     facts = model("dr_facts")
     assert sorted(map(list, edges)) == facts["package_edges"]
     assert private == facts["private_reaches"]
