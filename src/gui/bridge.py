@@ -927,11 +927,12 @@ class SessionBridge:
         Not only ``self._open.get``: ids that differ in characters the store
         drops (``x`` and ``x.``), or only in case on a case-insensitive file
         system, name one file (GHSA-h38m-xqhp-7jx9). The file the id reads is
-        asked first: a record whose own id is open is that session. With
-        *cautious* (a delete), any open id that `same_session_file` matches
-        counts too, so a guard errs towards refusing; a rename does not, so
-        it never redirects to a session the file does not belong to. Caller
-        holds the lock.
+        asked first: a record whose own id is open is that session. Then any
+        open id that names the same file (`same_session_file`), whether or not
+        it has been saved yet: compared case-folded with *cautious* (a
+        delete), so a guard errs towards refusing; as written otherwise (a
+        rename), so it never redirects to a session the file does not belong
+        to. Caller holds the lock.
         """
         live = self._open.get(session_id)
         if live is not None:
@@ -939,10 +940,13 @@ class SessionBridge:
         record = self._store.load(session_id)
         if record is not None and record.id in self._open:
             return self._open[record.id]
-        if not cautious:
-            return None
+        # One file on every file system (`x.` for `x`), saved yet or not.
         return next(
-            (one for one in self._open.values() if same_session_file(one.id, session_id)),
+            (
+                one
+                for one in self._open.values()
+                if same_session_file(one.id, session_id, fold_case=cautious)
+            ),
             None,
         )
 

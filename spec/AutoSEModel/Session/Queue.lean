@@ -257,8 +257,10 @@ case-insensitive file system). -/
 @[py_mirror "logic.persistence.same_session_file"]
 def sameFile (a b : String) : Bool := foldS (Store.safeId a) == foldS (Store.safeId b)
 
-/-- `SessionBridge.delete_session` (with `_open_on_file`): refused with 409 when any open
-session's id may name the same file as `id`, else the store's delete. -/
+/-- `SessionBridge.delete_session` (with `_open_on_file(cautious=True)`): refused with 409 when
+any open session's id may name the same file as `id`, else the store's delete. The Python guard
+also refuses when the file's own record names an open session, which only refuses more; that
+clause is not modelled, so what is proved of this guard holds of the Python one. -/
 @[py_mirror "gui.bridge.SessionBridge._open_on_file"]
 def deleteGuarded (openIds : List String) (fs : Files) (id : String) : Except Nat Files :=
   if openIds.any (fun o => sameFile o id) then .error 409 else .ok (delete fs id)

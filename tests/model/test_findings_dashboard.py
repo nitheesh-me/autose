@@ -1187,6 +1187,16 @@ def test_an_open_session_s_file_cannot_be_deleted_by_a_lookalike_id(scripted, tm
     assert stored.is_file()
 
 
+def test_a_lookalike_id_renames_an_open_session_not_saved_yet(scripted, tmp_path):
+    """A session that has not run is not on disk yet; `x.` still names its file."""
+    bridge = _bridge(scripted, tmp_path, [answer("hi")])
+    bridge.new_session()
+    fresh = bridge._focus
+    assert not (tmp_path / ".autose" / "sessions" / f"{fresh}.json").exists()
+    bridge.rename_session(f"{fresh}.", "renamed")
+    assert bridge._open[fresh].session.name == "renamed"
+
+
 def test_a_lookalike_id_renames_the_open_session(scripted, tmp_path):
     """Renaming `x.` while `x` is open renames the open session, so its next save keeps the name
     rather than writing the old one back over the file."""
