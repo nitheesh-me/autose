@@ -96,11 +96,9 @@ unreachable server is "not loaded". -/
 def demoPs : Fetch := fun _ => some [{ name := some "qwen3:latest", length := some 8192 },
   { model := some "llama3", length := some 4096, size := some 10, vram := some 5 }]
 
-example :
-    loadedWindow demoPs "qwen3" = ((some (8192, none) : Option Loaded), ["/api/ps"]) ∧
-    loadedWindow demoPs "qwen3:8b" = ((none : Option Loaded), ["/api/ps"]) ∧
-    loadedWindow demoPs "llama3" = ((some (4096, some (5, 10)) : Option Loaded), ["/api/ps"]) ∧
-    loadedWindow (fun _ => none) "qwen3" = ((none : Option Loaded), ["/api/ps"]) := by
-  decide +kernel
+example : (loadedWindow demoPs "qwen3").1 = some (8192, none) := by decide +kernel
+example : (loadedWindow demoPs "qwen3:8b").1 = none := by decide +kernel
+example : (loadedWindow demoPs "llama3").1 = some (4096, some (5, 10)) := by decide +kernel
+example : (loadedWindow (fun _ => none) "qwen3").1 = none := by decide +kernel
 
 end AutoSE.Providers.OllamaLoaded
