@@ -31,7 +31,7 @@ theorem gated_set_defined_once :
 /-- The adapters that answer approvals, and the names each imports from
 `logic.common.allowances`. -/
 def offerReaders : List (String × List String) :=
-  [("gui.bridge", ["Allowance", "allowance_for_rule", "offer_for", "standing_for"]),
+  [("gui.bridge", ["Allowance", "allowance_for_rule", "commands_confined", "offer_for", "standing_for"]),
    ("tui.approval", ["Allowance", "offer_for", "standing_for"])]
 
 /-- Adapter modules that split or pattern commands themselves (import `shlex`, or use a private

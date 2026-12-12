@@ -172,6 +172,33 @@ def keepLedger (allowed : List String) (reqs changed : List String) : Option (Li
 @[py_mirror "logic.common.tools.syntax.python_problem"]
 def warns (suffix : String) (parses : Bool) : Bool := suffix == ".py" && !parses
 
+/-- What `compile` does with the text: it parses, it raises `SyntaxError` (with the line it
+names, `0` when `lineno` is `None`), or it gives up on the text (`ValueError`, as the
+`UnicodeEncodeError` of a lone surrogate, which a tool argument can carry from JSON;
+`MemoryError` when the parser's stack overflows; `RecursionError` when the compiler's does).
+An oracle input: the model does not parse Python. -/
+inductive Compiled where
+  | parses
+  | syntaxError (line : Nat)
+  | gaveUp
+  deriving DecidableEq, Repr
+
+/-- `python_problem`, path by path: no warning (`none`) for a file that is not `.py`, for text
+that parses, and for text `compile` gives up on; otherwise the line the warning names (`0`:
+the warning names no line). -/
+@[py_mirror "logic.common.tools.syntax.python_problem"]
+def problem (suffix : String) : Compiled → Option Nat
+  | .syntaxError line => if suffix == ".py" then some line else none
+  | _ => none
+
+/-- `warns` is `problem` with the line forgotten, on texts that parse or raise `SyntaxError`
+(whatever the line). It is not faithful on a text `compile` gives up on: there `warns ".py"
+false` warns and `python_problem` does not, which only `problem` models. -/
+theorem warns_is_problem (suffix : String) (parses : Bool) (line : Nat) :
+    warns suffix parses =
+      (problem suffix (if parses then .parses else .syntaxError line)).isSome := by
+  cases parses <;> simp [warns, problem] <;> split <;> simp_all
+
 /-- `write_file`: is the written text checked? An append is not, whether or not the file
 exists (#72); `present` is kept for the test's inputs. -/
 @[py_mirror "logic.common.tools.filesystem.write_file"]
@@ -444,6 +471,33 @@ with their Unicode category. Every kind is named (#71). -/
 @[py_mirror "logic.common.tools.invisible.invisible_note"]
 def named (text : List (Nat × String)) : Nat := (invisibleKinds text).length
 
+/-- `_escape`: `\u` and the code point in lower-case hex, at least four digits. -/
+@[py_mirror "logic.common.tools.invisible._escape"]
+def escapeU (cp : Nat) : String :=
+  let digits := Nat.toDigits 16 cp
+  "\\u" ++ String.ofList (List.replicate (4 - digits.length) '0' ++ digits)
+
+/-- What `invisible_note` says, beyond how many kinds it names: `none` when the text holds no
+invisible character; otherwise the kinds named, the line of the first one (counted from
+`firstLine`), the at most 12 code points before it on its line, and the escape it suggests,
+for the most frequent kind (on a tie the one seen first, as `Counter.most_common` keeps
+insertion order). -/
+@[py_mirror "logic.common.tools.invisible.invisible_note"]
+def noteFacts (firstLine : Nat) (text : List (Nat × String)) :
+    Option (Nat × Nat × List Nat × String) :=
+  match invisibleKinds text with
+  | [] => none
+  | k :: ks =>
+    let count (c : Nat) := (text.filter (·.1 == c)).length
+    let best := ks.foldl (fun b c => if count c > count b then c else b) k
+    let cps := text.map (·.1)
+    let first := (cps.zip (text.map fun (c, cat) => isInvisible c cat)).findIdx (·.2)
+    let upto := cps.take first
+    let line := firstLine + (upto.filter (· == 10)).length
+    let lineStart := upto.length - ((upto.reverse.findIdx? (· == 10)).getD upto.length)
+    let before := upto.drop (max lineStart (first - 12))
+    some ((k :: ks).length, line, before, escapeU best)
+
 /-- `_LOOKALIKE_SPACES` before #71. -/
 def lookalikeSpacesBefore : List Nat := [0xA0, 0x2007, 0x202F, 0x3000]
 
@@ -508,7 +562,7 @@ def writingPrograms : List String :=
 def writingGit : List String :=
   ["add", "am", "apply", "checkout", "cherry-pick", "clean", "commit", "merge", "mv", "pull",
    "rebase", "reset", "restore", "revert", "rm", "stash", "switch"]
-def commandBreaks : List String := [";", "&", "&&", "|", "||", "(", ")"]
+def commandBreaks : List String := [";", "&", "&&", "|", "||", "(", ")", "\n"]
 def redirects : List String := [">", ">>", ">|", "&>", "&>>"]
 
 /-- `Path(word).name`: the last non-empty `/`-separated part. -/

@@ -69,16 +69,80 @@ def _word_pool(root: Path) -> list[str]:
             "--file=/etc/x", "OUT=../y", "x=", "---a=/etc", "$HOME", "${HOME}/x",
             "print(10 / 2)", "/", "//", "/e*", "/./etc", "./a", "2>/dev/null", "'/api'",
             "-f/etc/passwd", "-cf/etc/x", "-o../x", "-t~/x", "-la", "-n5", "-f./a", "-I/nonexistent",
-            "-f..", "--o/etc", "-/etc", "-é/etc", "-d/", "-F//", "-t/x", "-C/", "grep", "<", ">",
+            "-f..", "--o/etc", "-/etc", "-é/etc", "-d/", "-F//", "-t/x", "-C/", "grep", "<", ">", "yash",
+            ".", "sh", "bash", "-c", "-ec", "eval", "source",
+            "cd; cat x", "cd ~/", "cat /etc/passwd", "open('/etc/passwd')", "a ~ b", "'~'",
+            "~/x y", ".?", ".?/.?/etc", ".*", "*", "?.", ".[.]", "{..,a}", "{a,b}/x", "{/etc,x}",
+            "file:///etc/passwd", "a:/etc/x", "x = 5 & ~3", "-P", "--", "\n",
             str(root / "a.txt"), str(root) + "/../x", str(root), str(root.parent), "cd"]
 
 
+def _kind_of(message: str | None) -> str:
+    if message is not None and "nested too deeply" in message:
+        return "nested"
+    if message is not None and "brace alternatives" in message:
+        return "braces"
+    return _kind(message)
+
+
+def _recording(call):
+    """Run *call* with `_shell_words` and `_HOME_VAR` recorded: the oracles the model takes."""
+    table: dict[str, list[str]] = {}
+    homes: set[str] = set()
+    real_words, real_home = shell._shell_words, shell._HOME_VAR
+
+    class Home:
+        def search(self, text):
+            found = real_home.search(text)
+            if found:
+                homes.add(text)
+            return found
+
+    def words(text):
+        table[text] = real_words(text)
+        return table[text]
+
+    real_handed = shell._refuse_handed_strings
+    shell._shell_words, shell._HOME_VAR = words, Home()
+    # The hand-off heuristic (DR-084.c914) reads program text, which the model does not:
+    # it is out of the model's scope and tested on its own.
+    shell._refuse_handed_strings = lambda *args, **kwargs: None
+    try:
+        result = call()
+    finally:
+        shell._shell_words, shell._HOME_VAR = real_words, real_home
+        shell._refuse_handed_strings = real_handed
+    return result, [[text, ws] for text, ws in table.items()], sorted(homes)
+
+
+def _check_command(model, command, root, cwd, rooted):
+    if rooted:
+        want, table, homes = _recording(
+            lambda: shell.refuse_escaping_command(command, root=root, cwd=cwd))
+        lean_root, lean_base = _parts(root), _parts(cwd)
+    else:
+        want, table, homes = _recording(lambda: shell.refuse_escaping_command(command))
+        lean_root, lean_base = None, []
+    got = model("small_refuse_command", command=command, words_of=table, home_in=homes,
+                machine=MACHINE, root=lean_root, base=lean_base)
+    assert got == _kind_of(want), (command, table)
+
+
 @mirrors("logic.common.tools.shell.refuse_escaping_command")
+@mirrors("logic.common.tools.shell._refuse_command")
 @mirrors("logic.common.tools.shell._refuse_word")
 @mirrors("logic.common.tools.shell._candidates")
 @mirrors("logic.common.tools.shell._glued_value")
+@mirrors("logic.common.tools.shell._runs_a_shell")
+@mirrors("logic.common.tools.shell._unmask")
 @mirrors("logic.common.tools.shell._lands_inside")
 @mirrors("logic.common.tools.shell._resolve")
+@mirrors("logic.common.tools.shell._refuse_inner_text")
+@mirrors("logic.common.tools.shell._cd_target")
+@mirrors("logic.common.tools.shell._as_parents")
+@mirrors("logic.common.tools.shell._brace_alternatives")
+@mirrors("logic.common.tools.shell._scripts_run_by_a_shell")
+@mirrors("logic.common.tools.shell._is_shell")
 @SETTINGS
 @given(data=st.data(), rooted=st.booleans(), in_sub=st.booleans())
 def test_refuse_escaping_command(model, tmp_path, data, rooted, in_sub):
@@ -89,32 +153,78 @@ def test_refuse_escaping_command(model, tmp_path, data, rooted, in_sub):
                                min_size=1, max_size=6))
     command = " ".join(w if w in OPERATORS else shlex.quote(w) for w in items)
     cwd = (root / "sub") if in_sub else root
-    if rooted:
-        want = shell.refuse_escaping_command(command, root=root, cwd=cwd)
-        lean_root, lean_base = _parts(root), _parts(cwd)
-    else:
-        want = shell.refuse_escaping_command(command)
-        lean_root, lean_base = None, []
-    words = shell._words(command)
-    home_var = bool(shell._HOME_VAR.search(shell._strip_heredocs(command)))
+    _check_command(model, command, root, cwd, rooted)
+
+
+@mirrors("logic.common.tools.shell.refuse_escaping_command")
+@SETTINGS
+@given(words=st.lists(st.sampled_from([
+    "cat", "cd", "ls", "-c", "~", "/etc/passwd", "..", "a/..", "sub", "-P", "$HOME", "x=1",
+    "print(10 / 2)", "-f/etc/x", ".?", ".?/x", "{..,a}", "{a,b}", "-", "--"]), max_size=6),
+    home_var=st.booleans())
+def test_refuse_over_words(model, tmp_path, words, home_var):
+    """The words-level check (`refuse`) against `_refuse_command`'s two loops."""
+    root = (tmp_path / "ws").resolve()
+    (root / "sub").mkdir(parents=True, exist_ok=True)
+    real_words, real_home = shell._shell_words, shell._HOME_VAR
+
+    class Home:
+        def search(self, text):
+            return home_var
+
+    shell._shell_words, shell._HOME_VAR = (lambda text: list(words)), Home()
+    try:
+        want = shell._refuse_command("x", root, root, 4)
+    finally:
+        shell._shell_words, shell._HOME_VAR = real_words, real_home
     got = model("small_refuse", words=words, home_var=home_var, machine=MACHINE,
-                root=lean_root, base=lean_base)
-    assert got == _kind(want), (command, words)
+                root=_parts(root), base=_parts(root))
+    assert got == _kind_of(want), words
 
 
 LINES = st.lists(st.sampled_from([
     "cat <<EOF", "cat <<-EOF", "python3 - <<'EOF'", 'sh << "END"', "echo '<<X'", "cat <<<word",
-    "x=$((1<<2))", "EOF", "  EOF  ", "END", "X", "word", "2", "cat /etc/passwd", "print(1)",
-    "a <<A <<B", "A", "B", "<<", "<<-", "<<'Q", "Q'"]), max_size=8)
+    "x=$((1<<2))", "EOF", "  EOF  ", "\tEOF", "END", "X", "XY", "word", "2", "cat /etc/passwd",
+    "print(1)", "print(open('/etc/passwd'))", "a <<A <<B", "A", "B", "<<", "<<-", "<<'Q", "Q'",
+    "cat <<X'Y'", "echo $'\\' <<X'", "echo hi # <<X", "cat <<'E' | sh", "E", "cd", "cd sub",
+    "cat > a.sh <<E", "sh a.sh", "bash -c 'cd; ls'", "eval 'cat /etc/passwd'", 'echo "<<X"',
+    "cat ../x", "ls .?/x", "node -e \"require('../x')\"", "x \\", "tee f <<E",
+    "cat <<'E '", "E ", "cat <<E\\", 'cat <<"A\\"B"', 'A"B', "echo a \\", "# <<X",
+    "echo hi # don't", "echo 'cd ~; pwd' | sh", "cat <<'E' | xargs cat", ". ./x.sh",
+    "cat <<$'E'", "find . -name '.*'", "grep cd /etc/passwd", "x;cd /;cat etc/passwd",
+    "echo x\\\\", "ls .*", "ls '.*'", "cat <<'E' > >(xargs cat)", "if true; then . ./x.sh; fi",
+    "x=1 . ./x.sh", "sh -c 'ls .*'", "print(glob.glob('.*'))", "python3 - <<'E'",
+    "printf 'cd ~' | command . /dev/stdin", "2>/dev/null . /dev/stdin", "grep -rn x .", "grep -rn x . src/", "ls . foo", "2>&1 . /dev/stdin", "command -p . x", ">&2 . x",
+    "echo hi >&2", "git -c a.b='x y' log", "git config a.b", "GIT_PAGER='x y' git log", "/usr/bin/git log"]), max_size=8)
 
 
+@mirrors("logic.common.tools.shell._mask_quoted_globs")
+@SETTINGS
+@given(text=st.text(alphabet="a.*?[{'\"\\ /", max_size=12))
+def test_mask_quoted_globs(model, text):
+    assert model("small_mask_globs", text=text) == shell._mask_quoted_globs(text)
+
+
+@mirrors("logic.common.tools.shell._split_heredocs")
+@mirrors("logic.common.tools.shell._delimiter")
+@mirrors("logic.common.tools.shell._heredoc_program")
 @mirrors("logic.common.tools.shell._strip_heredocs")
 @SETTINGS
 @given(lines=LINES)
-def test_strip_heredocs(model, lines):
-    want = shell._strip_heredocs("\n".join(lines))
-    got = model("small_strip_heredocs", lines=lines)
-    assert "\n".join(got) == want
+def test_split_heredocs(model, lines):
+    command = "\n".join(lines)
+    (text, bodies), table, _ = _recording(lambda: shell._split_heredocs(command))
+    got = model("small_split_heredocs", command=command, words_of=table)
+    assert got == {"text": text, "bodies": [list(b) for b in bodies]}, command
+
+
+@mirrors("logic.common.tools.shell.refuse_escaping_command")
+@SETTINGS
+@given(lines=LINES, rooted=st.booleans())
+def test_refuse_command_with_heredocs(model, tmp_path, lines, rooted):
+    root = (tmp_path / "ws").resolve()
+    (root / "sub").mkdir(parents=True, exist_ok=True)
+    _check_command(model, "\n".join(lines), root, root, rooted)
 
 
 # -- Workspace.resolve -------------------------------------------------------------

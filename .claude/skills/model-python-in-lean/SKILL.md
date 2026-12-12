@@ -84,7 +84,49 @@ structure Journal where
 ```
 
 `attr=leanField` maps a renamed field; `attr=-` says the attribute is abstracted away on
-purpose (reported as "declared"). Unlisted attributes still match by name.
+purpose (reported as "declared"). Unlisted attributes still match by name. Several `py_state`
+lines for one class merge.
+
+## The strict gate
+
+```sh
+uv run --with hypothesis --with pytest --with coverage \
+  python scripts/trace.py --correspondence --strict [--module logic.tiers ...]
+```
+
+It fails (exit 1) and lists every gap per module and function, and it is not part of
+`--check` yet. The contract:
+
+- **Python → Lean.** Every function and method in `src/` is either listed, as a whole function
+  or a whole module, in `spec/scope/functions.toml` with a `kind` (`io-glue`, `ui-layout`,
+  `third-party-adapter`) and a plain `reason`, or it has an `@[py_mirror]` and an `@mirrors`
+  differential test, and the differential tests take every line, branch arc, `raise` and
+  `except` arm of it. Never list a line or a branch: model the path, or delete it if no input
+  reaches it. `# pragma: no cover` is ignored. If a function both decides and does I/O, split
+  it and list only the I/O half.
+- **State.** Every attribute of a mirrored class maps to a Lean field, or is declared
+  abstracted with a reason: `py_state logic.x.C: _lock=-(the model is sequential)`.
+- **Lean → Python.** Every Lean field of a structure that models a class maps to an
+  attribute, or is declared in the structure's docstring:
+  `py_model_only fuel steps: recursion fuel for decide`. Every `@[py_mirror]` names an
+  existing, in-scope Python name, and a mirror of a constant or class has an `@mirrors` test.
+  Every `@mirrors` marker names a mirrored function.
+- **Dead code.** The gate lists candidates (constant conditions, `isinstance`/`is None` tests
+  the annotations decide, code after `return`, pragma lines, and with
+  `--full-coverage-data FILE` branches the whole suite never takes). Delete what no input can
+  reach; never add it to the scope file. An annotation that lies (a tool argument typed `str`
+  that arrives from JSON) is fixed, not the check.
+
+`--module` gates one batch; `spec/CORRESPONDENCE-PLAN.md` orders the batches.
+
+## The report
+
+`python3 scripts/report.py --out build/report [--models] [--open]` turns the files above into
+static HTML (open `build/report/index.html` from disk; `build/` is git-ignored): DR pages with
+each claim's theorem statement, functions, tests, issues and PRs; module and function pages with
+every line marked hit, partial or missed beside the Lean mirror; a link graph, a DR x module
+matrix, and the missing links. It reads `build/report-cache/.coverage` for the line marks; make
+it with `--run-coverage` through the `heavy` wrapper. See `scripts/report/README.md`.
 
 ## Gotchas
 

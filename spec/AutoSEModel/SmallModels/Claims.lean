@@ -311,38 +311,57 @@ theorem home_path_always_refused :
     refuse false onMachine (some proj) proj ["cat", "~/other/notes.txt"] = some .home := by
   decide +kernel
 
-/-- `cd` into any directory that lands inside the workspace, and whose name is not itself refused
-as a word (`firstRefusal … (candidates t) = none`: true of every relative name without `..` and of
-every absolute path into the workspace), is not refused. -/
+/-- `cd` into any directory that lands inside the workspace, whose name is not itself refused as
+a word (its candidates and inner pieces), is not refused. The target is a directory, not an
+option (`-P`) or a `~` path. -/
 theorem cd_inside_allowed (m : List Char → Bool) (root : List (List Char))
     (base : List (List Char)) (t : String) (hop : t ∉ operators)
-    (hne : t ≠ "" ∧ t ≠ "-" ∧ t ≠ "~") (hcd' : t ≠ "cd")
+    (hne : t ≠ "") (hdash : t.toList.head? ≠ some '-') (htilde : t.toList.head? ≠ some '~')
+    (hcd' : t ≠ "cd")
     (hword : firstRefusal (refuseWord m (some root) base) (candidates t) = none)
-    (hin : landsInside (some root) (resolve t.toList base) = true) :
+    (hinner : refuseInner m (some root) base t.toList = none)
+    (hin : landsInside (some root) (resolve (asParents t.toList) base) = true) :
     refuse false m (some root) base ["cd", t] = none := by
   have hcd : candidates "cd" = ["cd".toList] := by decide
   have hw : refuseWord m (some root) base "cd".toList = none := by
-    simp (config := { decide := true }) [refuseWord, splitSlash]
-  simp only [refuse, Bool.false_eq_true, ↓reduceIte, wordsLoop, hcd, firstRefusal, hw, hword]
-  simp [cdLoop, hop, hne.1, hne.2.1, hne.2.2, hin, hcd']
+    simp (config := { decide := true }) [refuseWord, refuseView, asParents, splitSlash]
+  have hi : refuseInner m (some root) base "cd".toList = none := by
+    simp (config := { decide := true }) [refuseInner, refuseInner.go, pieces]
+  have hm : t ≠ "-" := by
+    intro h; apply hdash; rw [h]; decide
+  have ht : cdTarget [t] = t := by
+    simp [cdTarget, hop, hdash]
+  simp only [refuse, Bool.false_eq_true, ↓reduceIte, wordsLoop, hcd, firstRefusal, hw, hi, hword,
+    hinner]
+  simp [cdLoop, ht, hne, hm, htilde, hin, hcd']
 
 /-- DR-084 (consequence): "Execute can check its work with ordinary commands (`cd`, inline
 Python, here-documents) without being refused." A `cd` that stays inside, inline Python with a
-`/` in it, and Python fed through a here-document whose body has absolute-looking text. -/
+`/` in it, a grep for `/api`, Python fed through a here-document, and a file written through
+`cat` whose text names `/usr/bin/env` (shlex words as Python gives them). -/
 @[dr_claim "DR-084.c8"]
 theorem ordinary_checks_allowed :
     (∀ (m : List Char → Bool) (root base : List (List Char)) (t : String), t ∉ operators →
-      (t ≠ "" ∧ t ≠ "-" ∧ t ≠ "~") → t ≠ "cd" →
+      t ≠ "" → t.toList.head? ≠ some '-' → t.toList.head? ≠ some '~' → t ≠ "cd" →
       firstRefusal (refuseWord m (some root) base) (candidates t) = none →
-      landsInside (some root) (resolve t.toList base) = true →
+      refuseInner m (some root) base t.toList = none →
+      landsInside (some root) (resolve (asParents t.toList) base) = true →
       refuse false m (some root) base ["cd", t] = none) ∧
     refuse false onMachine (some proj) proj ["python3", "-c", "print(10 / 2)"] = none ∧
     refuse false onMachine (some proj) proj ["grep", "/api", "app.py"] = none ∧
-    stripHeredocs ["python3 - <<'EOF'".toList, "print(open('/etc/x').read())".toList,
-      "EOF".toList] 3 = ["python3 - <<'EOF'".toList] ∧
-    refuse false onMachine (some proj) proj ["python3", "-", "<<", "EOF"] = none := by
-  refine ⟨fun m root base t h1 h2 h4 h5 h3 => cd_inside_allowed m root base t h1 h2 h4 h5 h3,
-    ?_, ?_, ?_, ?_⟩ <;>
+    splitHeredocs (fun t => if t = "python3 - <<'EOF'".toList then ["python3", "-", "<<", "EOF"]
+        else ["python3", "-", "<<", "EOF", "\n"])
+      "python3 - <<'EOF'\nprint(10 / 2)\nEOF".toList =
+      ("python3 - <<'EOF'\n".toList, [("python3", "print(10 / 2)".toList)]) ∧
+    refuseCommand (fun t => if t = "python3 - <<'EOF'".toList then ["python3", "-", "<<", "EOF"]
+        else ["python3", "-", "<<", "EOF", "\n"]) (fun _ => false) onMachine (some proj) proj 5
+      "python3 - <<'EOF'\nprint(10 / 2)\nEOF".toList = none ∧
+    refuseCommand (fun t => if t = "cat > a.py <<'EOF'".toList then ["cat", ">", "a.py", "<<", "EOF"]
+        else ["cat", ">", "a.py", "<<", "EOF", "\n"]) (fun _ => false) onMachine (some proj) proj 5
+      "cat > a.py <<'EOF'\n#!/usr/bin/env python3\nEOF".toList = none := by
+  refine ⟨fun m root base t h1 h2 h3 h4 h5 h6 h7 h8 =>
+    cd_inside_allowed m root base t h1 h2 h3 h4 h5 h6 h7 h8,
+    ?_, ?_, ?_, ?_, ?_⟩ <;>
     decide +kernel
 
 /-- What the check still refuses: an absolute path, a parent path and a `cd` out of the

@@ -727,6 +727,13 @@ def test_facts_match_source(model):
     assert model("pipeline_facts") == compute_facts()
 
 
+@mirrors("logic.workflows.craft.CraftWorkflow.__init__")
+def test_craft_workflow(model):
+    from logic.workflows.craft import CraftWorkflow
+    workflow = CraftWorkflow()
+    assert model("pipeline_craft_workflow") == [workflow.tier, list(workflow.stages)]
+
+
 def test_validate_prompt_is_the_one_stage_uses():
     """`StageSpec.system_prompt` for Validate is `VALIDATE_PROMPT` (DR-072.c1's table)."""
     from logic.workflows.prompts import VALIDATE_PROMPT

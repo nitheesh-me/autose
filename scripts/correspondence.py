@@ -20,9 +20,11 @@ the report was made from (`git rev-parse HEAD`), so the files are not part of
 
 State correspondence. A Lean structure models a Python class when one of these holds:
 
-  * declared: a line `py_state <python.Class>[: py_attr=leanField, other=-, ...]` in the
-    docstring of the structure (or of a mirror `def`, whose parameters then count as fields).
-    `attr=-` says the attribute is abstracted away on purpose;
+  * declared: a line `py_state <python.Class>[: py_attr=leanField, other=-(reason), ...]` in
+    the docstring of the structure (or of a mirror `def`, whose parameters then count as
+    fields). `attr=-(reason)` says the attribute is abstracted away on purpose, and why;
+    several `py_state` lines for one class merge. A line `py_model_only field ...: reason`
+    in a structure's docstring says those Lean fields have no Python counterpart on purpose;
   * inferred: the structure's name, or a backticked name in its docstring, is the class's
     name, or the structure sits in a module holding the class's mirrors and shares at least
     two field names with it; and at least one field name matches.
@@ -206,6 +208,10 @@ class LeanDecl:
     doc: str
     fields: list[str] = field(default_factory=list)  # structures: fields; defs: parameters
     py_state: list[tuple[str, dict[str, str]]] = field(default_factory=list)
+    #: python class -> attribute -> why it is abstracted (`attr=-(reason)`; "" if no reason)
+    abstracted: dict[str, dict[str, str]] = field(default_factory=dict)
+    #: Lean field -> why it has no Python counterpart (`py_model_only f g: reason`)
+    model_only: dict[str, str] = field(default_factory=dict)
 
 
 def _docstring_before(lines: list[str], index: int) -> str:
@@ -223,18 +229,46 @@ def _docstring_before(lines: list[str], index: int) -> str:
     return "\n".join(lines[j:end + 1])
 
 
+PAIR = re.compile(r"([A-Za-z_]\w*)\s*=\s*(?:-\s*(?:\(([^()]*)\))?|([\w'.?!]+))")
+MODEL_ONLY = re.compile(r"^\s*py_model_only\s+([\w'?!\s]+?)\s*:\s*(.*)$")
+
+
+def _doc_lines(doc: str) -> list[str]:
+    return [raw.replace("/--", "").replace("-/", "") for raw in doc.splitlines()]
+
+
 def _py_state(doc: str) -> list[tuple[str, dict[str, str]]]:
-    found = []
-    for raw in doc.splitlines():
-        m = STATE.match(raw.replace("/--", "").replace("-/", ""))
+    """`py_state` declarations, one entry per class (several lines for a class merge)."""
+    merged: dict[str, dict[str, str]] = {}
+    for raw in _doc_lines(doc):
+        m = STATE.match(raw)
         if m:
-            mapping = {}
-            for pair in (m.group(2) or "").split(","):
-                if "=" in pair:
-                    py, lean = (p.strip() for p in pair.split("=", 1))
-                    mapping[py] = lean
-            found.append((m.group(1), mapping))
-    return found
+            mapping = merged.setdefault(m.group(1), {})
+            for attr, _reason, lean in PAIR.findall(m.group(2) or ""):
+                mapping[attr] = lean or "-"
+    return list(merged.items())
+
+
+def _abstracted(doc: str) -> dict[str, dict[str, str]]:
+    """python class -> abstracted attribute -> its stated reason ("" when none is given)."""
+    out: dict[str, dict[str, str]] = {}
+    for raw in _doc_lines(doc):
+        m = STATE.match(raw)
+        if m:
+            for attr, reason, lean in PAIR.findall(m.group(2) or ""):
+                if not lean:
+                    out.setdefault(m.group(1), {})[attr] = " ".join(reason.split())
+    return out
+
+
+def _model_only(doc: str) -> dict[str, str]:
+    out: dict[str, str] = {}
+    for raw in _doc_lines(doc):
+        m = MODEL_ONLY.match(raw)
+        if m:
+            for name in m.group(1).split():
+                out[name] = " ".join(m.group(2).split())
+    return out
 
 
 def parse_lean(text: str) -> list[LeanDecl]:
@@ -248,7 +282,8 @@ def parse_lean(text: str) -> list[LeanDecl]:
             continue
         kind, name = m.group(1), m.group(2)
         doc = _docstring_before(lines, i)
-        decl = LeanDecl(name, kind, i + 1, doc, py_state=_py_state(doc))
+        decl = LeanDecl(name, kind, i + 1, doc, py_state=_py_state(doc),
+                        abstracted=_abstracted(doc), model_only=_model_only(doc))
         decls.append(decl)
         if kind in ("structure", "class"):
             j = i + 1
@@ -334,9 +369,11 @@ def run_coverage(data_file: Path) -> None:
     rc.write_text(f"[run]\nbranch = True\nsource = src\ndynamic_context = test_function\n"
                   f"data_file = {data_file}\n", encoding="utf-8")
     tests = [str(p.relative_to(ROOT)) for p in sorted(TESTS.glob("test_differential*.py"))]
+    # A fixed Hypothesis seed: the same code and tests take the same paths on every run, so
+    # the strict gate does not pass or fail by the luck of the examples drawn.
     subprocess.run(  # noqa: S603 - our own interpreter, fixed arguments
         [sys.executable, "-m", "coverage", "run", f"--rcfile={rc}", "-m", "pytest", "-q",
-         "-p", "no:cacheprovider", *tests],
+         "-p", "no:cacheprovider", "--hypothesis-seed=0", *tests],
         cwd=ROOT, check=False,
     )
 
@@ -359,6 +396,9 @@ def load_coverage(data_file: Path) -> dict[str, FileCoverage]:
         rc.write_text(f"[run]\nbranch = True\nsource = src\ndata_file = {data_file}\n",
                       encoding="utf-8")
     cov = coverage.Coverage(data_file=str(data_file), config_file=str(rc))
+    # Nothing inside a function may be left out: `# pragma: no cover` is measured like any
+    # other line (the strict gate reports it as a dead-code candidate instead).
+    cov.set_option("report:exclude_lines", [r"(?!x)x"])
     cov.load()
     data = cov.get_data()
     with tempfile.TemporaryDirectory() as tmp:
@@ -368,19 +408,51 @@ def load_coverage(data_file: Path) -> dict[str, FileCoverage]:
     result: dict[str, FileCoverage] = {}
     measured = {Path(f).resolve(): f for f in data.measured_files()}
     for name, info in report["files"].items():
-        path = (ROOT / name).resolve() if not Path(name).is_absolute() else Path(name)
+        path = (ROOT / name).resolve()  # an absolute name stays absolute; links resolve
         contexts: dict[int, set[str]] = {}
         raw = measured.get(path)
         if raw is not None:
             contexts = {ln: {c for c in cs if c}
                         for ln, cs in data.contexts_by_lineno(raw).items()}
         rel = str(path.relative_to(ROOT)) if path.is_relative_to(ROOT) else name
-        result[rel] = FileCoverage(
+        found = FileCoverage(
             set(info["executed_lines"]), set(info["missing_lines"]),
             {(a[0], a[1]) for a in info.get("executed_branches", [])},
             {(a[0], a[1]) for a in info.get("missing_branches", [])},
             contexts)
+        seen = result.get(rel)
+        if seen is not None:
+            # One file under two names (a linked checkout, or the data was recorded in
+            # another worktree): what either name executed counts.
+            found.executed |= seen.executed
+            found.branches_hit |= seen.branches_hit
+            found.missing = (found.missing | seen.missing) - found.executed
+            found.branches_missed = (found.branches_missed | seen.branches_missed) \
+                - found.branches_hit
+            for ln, cs in seen.contexts.items():
+                found.contexts.setdefault(ln, set()).update(cs)
+        result[rel] = found
+    _refuse_mismatched_data(result, data_file)
     return result
+
+
+class CoverageMismatch(RuntimeError):
+    """The coverage data does not describe this checkout's `src/`."""
+
+
+def _refuse_mismatched_data(result: dict[str, FileCoverage], data_file: Path) -> None:
+    """Fail loudly when the data covers almost none of this checkout's `src/`.
+
+    Data recorded in another worktree, or against another commit, otherwise drops out
+    file by file and the report shows near-zero coverage as if it were true (a run at
+    886abe4 published 3/3822 branches this way)."""
+    ours = [rel for rel in result if rel.startswith("src/")]
+    executed = sum(len(result[rel].executed) for rel in ours)
+    if not ours or executed < 50:
+        raise CoverageMismatch(
+            f"{data_file}: the coverage data matches {len(ours)} files under src/ with "
+            f"{executed} executed lines; it was probably recorded in another checkout or "
+            "commit. Rerun `trace.py --correspondence` here to record fresh data.")
 
 
 def _arc(a: tuple[int, int]) -> str:
@@ -430,7 +502,9 @@ def match_structures(py: PyClass, module: str, mirror_files: set[str],
             declared = next((m for c, m in d.py_state if c == full), None)
             if declared is not None:
                 out.append({"lean": d.name, "file": path, "line": d.line, "how": "declared",
-                            "fields": d.fields, "mapping": declared})
+                        "kind": d.kind, "fields": d.fields, "mapping": declared,
+                        "reasons": d.abstracted.get(full, {}),
+                        "model_only": d.model_only})
                 continue
             if d.kind not in ("structure", "class") or not d.fields:
                 continue
@@ -441,7 +515,8 @@ def match_structures(py: PyClass, module: str, mirror_files: set[str],
             nearby = path in mirror_files and overlap >= 2
             if overlap >= 1 and (named or nearby):
                 out.append({"lean": d.name, "file": path, "line": d.line, "how": "inferred",
-                            "fields": d.fields, "mapping": {}})
+                            "kind": d.kind, "fields": d.fields, "mapping": {}, "reasons": {},
+                            "model_only": d.model_only})
     return out
 
 
@@ -454,15 +529,25 @@ def class_state(py: PyClass, structures: list[dict[str, Any]],
     """
     lean_fields: dict[str, str] = {}  # norm -> "Struct.field"
     explicit: dict[str, str] = {}
+    reasons: dict[str, str] = {}
+    model_only: set[str] = set()
+    structure_keys: set[str] = set()  # a def's parameters are never "Lean-only"
     for s in structures:
         for f in s["fields"]:
             lean_fields.setdefault(norm(f), f"{s['lean']}.{f}")
+            if s.get("kind", "structure") in ("structure", "class"):
+                structure_keys.add(norm(f))
         explicit.update(s["mapping"])
+        reasons.update(s.get("reasons", {}))
+        model_only |= {norm(f) for f in s.get("model_only", {})}
     modelled, abstracted, used = [], [], set()
     for attr in sorted(py.fields):
         target = explicit.get(attr)
         if target == "-":
-            abstracted.append({"python": attr, "declared": True})
+            entry = {"python": attr, "declared": True}
+            if reasons.get(attr):
+                entry["reason"] = reasons[attr]
+            abstracted.append(entry)
             continue
         key = norm(target) if target else norm(attr)
         if key in lean_fields:
@@ -472,7 +557,8 @@ def class_state(py: PyClass, structures: list[dict[str, Any]],
             modelled.append({"python": attr, "lean": mirror_params[key]})
         else:
             abstracted.append({"python": attr, "declared": False})
-    lean_only = sorted(v for k, v in lean_fields.items() if k not in used)
+    lean_only = sorted(v for k, v in lean_fields.items()
+                       if k in structure_keys and k not in used and k not in model_only)
     return {"modelled": modelled, "abstracted": abstracted, "lean_only": lean_only}
 
 
@@ -705,7 +791,9 @@ def weakest(p2: dict, n: int = 5) -> list[dict[str, Any]]:
 
 
 def build(coverage_by_file: dict[str, FileCoverage] | None,
-          tags: list[dict] | None = None) -> dict[str, Any]:
+          tags: list[dict] | None = None,
+          full_coverage: dict[str, FileCoverage] | None = None,
+          only: list[str] | None = None) -> dict[str, Any]:
     trace = load_trace()
     if tags is None:
         tags = trace.lean_tags()
@@ -717,7 +805,562 @@ def build(coverage_by_file: dict[str, FileCoverage] | None,
     visible = [t for t in tags if not (t["tag"]["kind"] == "refutes"
                                        and t["tag"]["claim"].startswith("GHSA-"))]
     p2 = part2(visible, index, tests, coverage_by_file)
-    return {"commit": sha, "part1": p1, "part2": p2, "weakest": weakest(p2)}
+    scope = load_scope(functions_by_module={
+        m: {f.qualname for f in parse_python(p.read_text(encoding="utf-8"))[0]}
+        for m, p in all_modules().items()})
+    gate = strict_gaps(visible, index, tests, coverage_by_file, scope, full_coverage, only)
+    return {"commit": sha, "part1": p1, "part2": p2, "weakest": weakest(p2), "strict": gate}
+
+
+# --------------------------------------------------------------------------------------------
+# The strict gate: `trace.py --correspondence --strict`
+#
+# Python -> Lean (completeness). Every function and method in src/ is exactly one of:
+#   * out of scope: listed, as a whole function or a whole module, in spec/scope/functions.toml
+#     with a kind (io-glue, ui-layout, third-party-adapter) and a reason;
+#   * mirrored and exercised: it has an @[py_mirror], an @mirrors differential test, and the
+#     differential tests execute every line, every branch arc, every `raise` and every
+#     `except` arm of it. Nothing inside a function can be excluded: `# pragma: no cover` is
+#     ignored, and reported as a dead-code candidate.
+# State. Every attribute of a mirrored class maps to a Lean field (declared or inferred) or is
+#   declared abstracted with a reason (`py_state C: attr=-(reason)`).
+# Lean -> Python (soundness). Every @[py_mirror] names an existing Python name that is not out
+#   of scope; a mirror of a constant or class has a differential test; every @mirrors marker
+#   names a mirrored function; every field of a Lean structure that models a Python class maps
+#   to an attribute or is declared `py_model_only` with a reason.
+# Dead code. Branches no input can reach are candidates to delete, never to exclude: a short
+#   static pass (constant conditions, `isinstance` / `is None` tests the annotations decide,
+#   statements after a `return`/`raise`), `# pragma: no cover` lines, and, given a coverage
+#   file of the whole test suite (`--full-coverage-data`), branches in in-scope functions
+#   that no test reaches. Candidates are reported, never deleted, and do not fail the gate.
+
+SCOPE_PATH = SPEC / "scope" / "functions.toml"
+SCOPE_KINDS = {
+    "io-glue": "pure I/O glue",
+    "ui-layout": "UI layout",
+    "third-party-adapter": "third-party adapter",
+}
+_SCOPE_KEYS = {"module": {"name", "kind", "reason"},
+               "function": {"names", "kind", "reason"}}
+
+
+@dataclass
+class Scope:
+    """spec/scope/functions.toml: whole modules and whole functions out of scope, with why."""
+
+    modules: dict[str, dict[str, str]] = field(default_factory=dict)
+    functions: dict[str, dict[str, str]] = field(default_factory=dict)
+    problems: list[str] = field(default_factory=list)
+
+    def entry(self, module: str, qualname: str | None = None) -> dict[str, str] | None:
+        """The entry that puts *module* (or its function *qualname*) out of scope."""
+        if module in self.modules:
+            return self.modules[module]
+        if qualname is None:
+            return None
+        return self.functions.get(f"{module}.{qualname}")
+
+    def covers_name(self, python: str, modules: Iterable[str]) -> dict[str, str] | None:
+        """The entry, if any, covering the dotted Python name *python*."""
+        if python in self.functions:
+            return self.functions[python]
+        for m in modules:
+            if (python == m or python.startswith(m + ".")) and m in self.modules:
+                return self.modules[m]
+        return None
+
+
+def load_scope(path: Path = SCOPE_PATH,
+               functions_by_module: dict[str, set[str]] | None = None) -> Scope:
+    """Read and validate the scope file. *functions_by_module* (module -> qualnames) checks
+    that each listed name is a whole function or a whole module that exists."""
+    scope = Scope()
+    if not path.exists():
+        return scope
+    rel = path.relative_to(ROOT) if path.is_relative_to(ROOT) else path
+    try:
+        doc = tomllib.loads(path.read_text(encoding="utf-8"))
+    except tomllib.TOMLDecodeError as exc:
+        scope.problems.append(f"{rel}: {exc}")
+        return scope
+    for key in set(doc) - set(_SCOPE_KEYS):
+        scope.problems.append(f"{rel}: unknown table [[{key}]]: only whole modules "
+                              "([[module]]) and whole functions ([[function]]) may be listed")
+    for table, allowed in _SCOPE_KEYS.items():
+        for n, entry in enumerate(doc.get(table, []), 1):
+            where = f"{rel}: [[{table}]] #{n}"
+            extra = set(entry) - allowed
+            if extra:
+                scope.problems.append(
+                    f"{where}: keys {sorted(extra)} not allowed; a scope entry is a whole "
+                    "function or module, never a line or branch range")
+            kind, reason = entry.get("kind", ""), " ".join(str(entry.get("reason", "")).split())
+            if kind not in SCOPE_KINDS:
+                scope.problems.append(f"{where}: kind {kind!r} is not one of "
+                                      f"{', '.join(sorted(SCOPE_KINDS))}")
+            if len(reason) < 20:
+                scope.problems.append(f"{where}: needs a reason stated plainly")
+            info = {"kind": kind, "reason": reason}
+            names = [entry.get("name", "")] if table == "module" else entry.get("names", [])
+            if not names or not all(isinstance(x, str) and x for x in names):
+                scope.problems.append(f"{where}: no name")
+                continue
+            for name in names:
+                target = scope.modules if table == "module" else scope.functions
+                if name in scope.modules or name in scope.functions:
+                    scope.problems.append(f"{where}: {name} is listed twice")
+                target[name] = info
+                if functions_by_module is None:
+                    continue
+                if table == "module":
+                    if name not in functions_by_module:
+                        scope.problems.append(f"{where}: no module {name} in src/")
+                    continue
+                module = max((m for m in functions_by_module if name.startswith(m + ".")),
+                             key=len, default=None)
+                if module is None or \
+                        name[len(module) + 1:] not in functions_by_module[module]:
+                    scope.problems.append(f"{where}: {name} is not a function or method in "
+                                          "src/ (a class is listed by its methods)")
+                elif module in scope.modules:
+                    scope.problems.append(f"{where}: {name} is already out of scope with "
+                                          f"its module {module}")
+    return scope
+
+
+# -- the static dead-code pass ----------------------------------------------------------------
+
+_PRAGMA = re.compile(r"#\s*pragma:\s*no\s*(?:cover|branch)")
+_ANY = {"Any", "object", "None", "typing.Any"}
+
+
+def _annotation_bases(node: ast.expr | None) -> set[str] | None:
+    """The runtime classes an annotation admits (`dict[str, Any]` -> {dict}; `X | None` ->
+    {X, None}); None when it cannot tell (a string, a TypeVar, a Protocol...)."""
+    if node is None:
+        return None
+    if isinstance(node, ast.Constant) and node.value is None:
+        return {"None"}
+    if isinstance(node, ast.BinOp) and isinstance(node.op, ast.BitOr):
+        left, right = _annotation_bases(node.left), _annotation_bases(node.right)
+        return None if left is None or right is None else left | right
+    if isinstance(node, ast.Subscript):
+        head = ast.unparse(node.value)
+        if head in ("Optional", "typing.Optional"):
+            inner = _annotation_bases(node.slice)
+            return None if inner is None else inner | {"None"}
+        if head in ("Union", "typing.Union") and isinstance(node.slice, ast.Tuple):
+            union: set[str] = set()
+            for e in node.slice.elts:
+                part = _annotation_bases(e)
+                if part is None:
+                    return None
+                union |= part
+            return union
+        return _annotation_bases(node.value)
+    if isinstance(node, (ast.Name, ast.Attribute)):
+        name = ast.unparse(node)
+        builtins = {"str", "int", "float", "bool", "bytes", "list", "dict", "tuple", "set",
+                    "frozenset"}
+        return {name} if name in builtins else None
+    return None
+
+
+def _checked_types(node: ast.expr) -> set[str]:
+    elts = node.elts if isinstance(node, ast.Tuple) else [node]
+    return {ast.unparse(e) for e in elts}
+
+
+def _own_nodes(fn: ast.AST) -> Iterable[ast.AST]:
+    """Nodes of *fn*'s body, not descending into nested functions, classes or lambdas."""
+    stack = list(ast.iter_child_nodes(fn))
+    while stack:
+        node = stack.pop()
+        yield node
+        if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef,
+                                 ast.Lambda)):
+            stack.extend(ast.iter_child_nodes(node))
+
+
+def static_dead_code(source: str) -> list[dict[str, Any]]:
+    """Candidate unreachable code found without running anything: `{"line", "why"}`."""
+    tree = ast.parse(source)
+    found: list[dict[str, Any]] = []
+    for n, text in enumerate(source.splitlines(), 1):
+        if _PRAGMA.search(text):
+            found.append({"line": n, "why": "excluded from coverage by a pragma"})
+    for fn in ast.walk(tree):
+        if isinstance(fn, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            _static_function(fn, found)
+    for node in ast.walk(tree):
+        for body_name in ("body", "orelse", "finalbody"):
+            body = getattr(node, body_name, None)
+            if not isinstance(body, list):
+                continue
+            for i, stmt in enumerate(body[:-1]):
+                if isinstance(stmt, (ast.Return, ast.Raise, ast.Continue, ast.Break)):
+                    found.append({"line": body[i + 1].lineno,
+                                  "why": f"follows a `{type(stmt).__name__.lower()}` in the "
+                                         "same block"})
+                    break
+    found.sort(key=lambda f: (f["line"], f["why"]))
+    return found
+
+
+def _static_function(fn: ast.FunctionDef | ast.AsyncFunctionDef,
+                     found: list[dict[str, Any]]) -> None:
+    args = fn.args
+    params = args.posonlyargs + args.args + args.kwonlyargs
+    defaults: dict[str, ast.expr] = {}
+    for a, default in zip(reversed(args.posonlyargs + args.args), reversed(args.defaults),
+                          strict=False):
+        defaults[a.arg] = default
+    for a, kw_default in zip(args.kwonlyargs, args.kw_defaults, strict=True):
+        if kw_default is not None:
+            defaults[a.arg] = kw_default
+    stored = {n.id for n in _own_nodes(fn) if isinstance(n, ast.Name)
+              and isinstance(n.ctx, (ast.Store, ast.Del))}
+    bases: dict[str, set[str]] = {}
+    for a in params:
+        b = _annotation_bases(a.annotation)
+        if b is not None and a.arg not in stored and not b & _ANY - {"None"}:
+            d = defaults.get(a.arg)
+            if isinstance(d, ast.Constant) and d.value is None:
+                b = b | {"None"}
+            bases[a.arg] = b
+    for node in _own_nodes(fn):
+        test = getattr(node, "test", None) if isinstance(
+            node, (ast.If, ast.While, ast.IfExp, ast.Assert)) else None
+        if test is None:
+            continue
+        inner = test.operand if isinstance(test, ast.UnaryOp) and isinstance(
+            test.op, ast.Not) else test
+        if isinstance(inner, ast.Constant) and not (
+                isinstance(node, ast.While) and inner.value is True):
+            found.append({"line": getattr(node, "lineno", 0),
+                          "why": f"constant condition `{ast.unparse(test)}`"})
+            continue
+        for cond in ast.walk(test):
+            if (isinstance(cond, ast.Call) and isinstance(cond.func, ast.Name)
+                    and cond.func.id == "isinstance" and len(cond.args) == 2
+                    and isinstance(cond.args[0], ast.Name) and cond.args[0].id in bases):
+                have = bases[cond.args[0].id]
+                if have <= _checked_types(cond.args[1]):
+                    found.append({"line": cond.lineno,
+                                  "why": f"`{ast.unparse(cond)}` cannot fail: "
+                                         f"{cond.args[0].id} is annotated "
+                                         f"{' | '.join(sorted(have))}"})
+            elif (isinstance(cond, ast.Compare) and isinstance(cond.left, ast.Name)
+                  and cond.left.id in bases and "None" not in bases[cond.left.id]
+                  and len(cond.ops) == 1 and isinstance(cond.ops[0], (ast.Is, ast.IsNot))
+                  and isinstance(cond.comparators[0], ast.Constant)
+                  and cond.comparators[0].value is None):
+                found.append({"line": cond.lineno,
+                              "why": f"`{ast.unparse(cond)}` is decided: {cond.left.id} is "
+                                     f"annotated {' | '.join(sorted(bases[cond.left.id]))}"})
+
+
+# -- the gate ----------------------------------------------------------------------------------
+
+
+def module_constants(source: str) -> set[str]:
+    """Names a module assigns at top level (a mirror may name a constant)."""
+    out: set[str] = set()
+    for node in ast.parse(source).body:
+        targets = node.targets if isinstance(node, ast.Assign) else \
+            [node.target] if isinstance(node, ast.AnnAssign) else []
+        out |= {t.id for t in targets if isinstance(t, ast.Name)}
+    return out
+
+
+def _owner(functions: list[PyFunction], line: int) -> PyFunction | None:
+    """The innermost reported function whose `def` .. end range holds *line*."""
+    best = None
+    for f in functions:
+        if f.lineno <= line <= f.end and (best is None or f.lineno >= best.lineno):
+            best = f
+    return best
+
+
+def _path_gaps(cov: dict[str, Any], missed_lines: list[int]) -> dict[str, Any]:
+    out: dict[str, Any] = {}
+    if cov["branches"]["missed"]:
+        out["branches"] = cov["branches"]["missed"]
+    raises = [r["line"] for r in cov["raises"] if not r["taken"]]
+    excepts = [f"{e['type']} L{e['line']}" for e in cov["excepts"] if not e["taken"]]
+    if raises:
+        out["raises"] = raises
+    if excepts:
+        out["excepts"] = excepts
+    if missed_lines:
+        out["lines"] = missed_lines
+    return out
+
+
+def strict_gaps(tags: list[dict], index: LeanIndex, tests: dict[str, list[str]],
+                coverage_by_file: dict[str, FileCoverage] | None, scope: Scope,
+                full_coverage: dict[str, FileCoverage] | None = None,
+                only: list[str] | None = None,
+                modules: dict[str, Path] | None = None) -> dict[str, Any]:
+    """Every gap between src/ and the Lean model under the strict contract (see above).
+
+    *only* limits the gate to modules equal to, or under, one of the given prefixes.
+    *modules* (dotted name -> file) defaults to every module under src/.
+    """
+    if modules is None:
+        modules = all_modules()
+    sources = {m: p.read_text(encoding="utf-8") for m, p in modules.items()}
+    parsed = {m: parse_python(text) for m, text in sources.items()}
+    function_names = {m: {f.qualname for f in fs} for m, (fs, _) in parsed.items()}
+    names = {f"{m}.{q}" for m, qs in function_names.items() for q in qs}
+    for m, text in sources.items():
+        names.add(m)
+        names |= {f"{m}.{c.qualname}" for c in parsed[m][1]}
+        names |= {f"{m}.{n}" for n in module_constants(text)}
+    mirrors: dict[str, list[dict]] = defaultdict(list)
+    for t in tags:
+        if t["tag"]["kind"] == "mirror":
+            mirrors[t["tag"]["python"]].append(t)
+
+    def selected(module: str) -> bool:
+        return not only or any(module == o or module.startswith(o + ".") for o in only)
+
+    def module_of(python: str) -> str | None:
+        return max((m for m in modules if python == m or python.startswith(m + ".")),
+                   key=len, default=None)
+
+    gaps: dict[str, dict[str, list[dict[str, Any]]]] = defaultdict(lambda: defaultdict(list))
+    status_counts: dict[str, int] = defaultdict(int)
+    out_of_scope: list[dict[str, Any]] = []
+    dead: list[dict[str, Any]] = []
+    # Lean structures met while checking state, gathered across the classes they model
+    # (one can model several), then checked once for Lean-only fields.
+    structs: dict[tuple[str, int, str], dict[str, Any]] = {}
+
+    def gap(direction: str, kind: str, module: str, where: str, **detail: Any) -> None:
+        gaps[module][where].append({"direction": direction, "kind": kind, **detail})
+
+    for problem in scope.problems:
+        gap("python->lean", "scope-file", "spec/scope", "functions.toml", detail=problem)
+
+    for module, path in modules.items():
+        if not selected(module):
+            continue
+        rel = str(path.relative_to(ROOT))
+        source = sources[module]
+        functions, classes = parsed[module]
+        cov = None if coverage_by_file is None else coverage_by_file.get(rel)
+        full = None if full_coverage is None else full_coverage.get(rel)
+        in_scope_fns: set[str] = set()
+        for fn in functions:
+            name = f"{module}.{fn.qualname}"
+            where = f"{fn.qualname} L{fn.lineno}"
+            entry = scope.entry(module, fn.qualname)
+            mirrored, tested = bool(mirrors.get(name)), bool(tests.get(name))
+            if entry is not None:
+                if mirrored or tested:
+                    gap("python->lean", "out-of-scope-but-mirrored", module, where,
+                        detail="listed out of scope, yet it has a mirror or a differential "
+                               "test: remove one or the other")
+                status_counts["out-of-scope"] += 1
+                out_of_scope.append({"python": name, **entry})
+                continue
+            in_scope_fns.add(fn.qualname)
+            if not mirrored:
+                status_counts["unmirrored"] += 1
+                gap("python->lean", "unmirrored", module, where,
+                    detail="no @[py_mirror], and not listed out of scope")
+                continue
+            if not tested:
+                status_counts["untested"] += 1
+                gap("python->lean", "untested", module, where,
+                    detail="mirrored, but no @mirrors differential test")
+                continue
+            if coverage_by_file is None:
+                status_counts["unmeasured"] += 1
+                continue
+            inner = [(o.lineno, o.end) for o in functions
+                     if o is not fn and fn.lineno < o.lineno <= fn.end]
+            fc = function_coverage(fn, cov, inner)
+            if not fc.get("measured"):
+                status_counts["paths"] += 1
+                gap("python->lean", "paths", module, where, detail="never imported by the "
+                    "differential tests")
+                continue
+            own_missing = sorted(ln for ln in (cov.missing if cov else set())
+                                 if fn.body_start <= ln <= fn.end
+                                 and not any(a <= ln <= b for a, b in inner))
+            paths = _path_gaps(fc, own_missing)
+            if paths:
+                status_counts["paths"] += 1
+                gap("python->lean", "paths", module, where, **paths)
+            else:
+                status_counts["complete"] += 1
+        # Dead-code candidates in in-scope functions.
+        for cand in static_dead_code(source):
+            owner = _owner(functions, cand["line"])
+            if owner is not None and owner.qualname in in_scope_fns:
+                dead.append({"module": module, "function": owner.qualname,
+                             "line": cand["line"], "why": cand["why"], "source": "static"})
+        if full is not None:
+            for fn in functions:
+                if fn.qualname not in in_scope_fns:
+                    continue
+                inner = [(o.lineno, o.end) for o in functions
+                         if o is not fn and fn.lineno < o.lineno <= fn.end]
+                fc = function_coverage(fn, full, inner)
+                for arc in fc.get("branches", {}).get("missed", []):
+                    dead.append({"module": module, "function": fn.qualname,
+                                 "line": int(arc.split("->")[0][1:]), "arc": arc,
+                                 "why": "no test in the whole suite takes this branch",
+                                 "source": "coverage"})
+        # State of each mirrored class.
+        for c in classes:
+            full_name = f"{module}.{c.qualname}"
+            own = [t for n, ts in mirrors.items()
+                   if n == full_name or n.startswith(full_name + ".") for t in ts]
+            declared = any(cls == full_name for decls in index.files.values()
+                           for d in decls for cls, _ in d.py_state)
+            if not (own or declared) or not c.fields:
+                continue
+            if scope.entry(module) is not None:
+                continue
+            mirror_files = {index.locate(t["decl"], t["module"])[0] for t in own}
+            structures = match_structures(c, module, mirror_files, index)
+            params: dict[str, str] = {}
+            for t in own:
+                d = index.find(t["decl"], t["module"])
+                if d is not None and d.kind in ("def", "abbrev"):
+                    for p in d.fields:
+                        params.setdefault(norm(p), f"{t['decl']}({p})")
+            state = class_state(c, structures, params)
+            where = f"{c.qualname} L{c.lineno} (class)"
+            for a in state["abstracted"]:
+                if not a["declared"]:
+                    gap("state", "unmapped-field", module, where, field=a["python"],
+                        detail="maps to no Lean field and is not declared abstracted")
+                elif not a.get("reason"):
+                    gap("state", "abstracted-without-reason", module, where,
+                        field=a["python"], detail="declared `attr=-` with no `(reason)`")
+            for s in structures:
+                if s.get("kind") not in ("structure", "class"):
+                    continue
+                key = (s["file"], s["line"], s["lean"])
+                rec = structs.setdefault(key, {"fields": set(s["fields"]), "used": set(),
+                                                "model_only": dict(s.get("model_only", {})),
+                                                "classes": set()})
+                rec["classes"].add(full_name)
+                rec["used"] |= {m["lean"].rsplit(".", 1)[-1] for m in state["modelled"]
+                                if m["lean"].startswith(s["lean"] + ".")}
+
+    # Lean -> Python.
+    for (lean_file, lean_line, lean), rec in sorted(structs.items()):
+        for f in sorted(rec["fields"] - rec["used"]):
+            reason = rec["model_only"].get(f)
+            if reason is None:
+                gap("lean->python", "lean-only-field", lean_file, f"{lean} L{lean_line}", field=f,
+                    detail=f"maps to no attribute of {', '.join(sorted(rec['classes']))} "
+                           "and is not declared py_model_only")
+            elif not reason:
+                gap("lean->python", "model-only-without-reason", lean_file, f"{lean} L{lean_line}",
+                    field=f, detail="py_model_only with no reason")
+        for f in sorted(set(rec["model_only"]) - rec["fields"]):
+            gap("lean->python", "model-only-names-no-field", lean_file, f"{lean} L{lean_line}",
+                field=f, detail="py_model_only names a field the structure does not have")
+    for python, ts in sorted(mirrors.items()):
+        target_module = module_of(python)
+        if target_module is None or not selected(target_module):
+            if target_module is None and not only:
+                for t in ts:
+                    lean_path, decl_line = index.locate(t["decl"], t["module"])
+                    gap("lean->python", "orphan-mirror", lean_path, f"{t['decl']} L{decl_line}",
+                        python=python, detail="names no Python module")
+            continue
+        for t in ts:
+            lean_path, decl_line = index.locate(t["decl"], t["module"])
+            where = f"{t['decl']} L{decl_line}"
+            if python not in names:
+                gap("lean->python", "orphan-mirror", lean_path, where, python=python,
+                    detail="names no function, class or constant in src/")
+            elif scope.covers_name(python, [target_module]) is not None:
+                gap("lean->python", "mirror-of-out-of-scope", lean_path, where, python=python,
+                    detail="its Python target is listed out of scope")
+            elif python[len(target_module) + 1:] not in function_names.get(target_module, set()) \
+                    and not tests.get(python):
+                gap("lean->python", "untested-mirror", lean_path, where, python=python,
+                    detail="mirrors a constant or class with no @mirrors differential test")
+    for python, markers in sorted(tests.items()):
+        target_module = module_of(python)
+        if target_module is not None and not selected(target_module):
+            continue
+        if python not in mirrors:
+            for marker in markers:
+                gap("lean->python", "orphan-test-marker", "tests/model", marker, python=python,
+                    detail="@mirrors names a Python name no @[py_mirror] mirrors")
+
+    flat = [g for m in gaps.values() for w in m.values() for g in w]
+    totals: dict[str, dict[str, int]] = {}
+    for g in flat:
+        counts = totals.setdefault(g["direction"], {})
+        counts[g["kind"]] = counts.get(g["kind"], 0) + 1
+    by_kind: dict[str, int] = defaultdict(int)
+    for x in out_of_scope:
+        by_kind[x["kind"]] += 1
+    return {
+        "ok": not flat,
+        "modules": only or [],
+        "functions": dict(status_counts),
+        "totals": {d: {"total": sum(k.values()), **k} for d, k in sorted(totals.items())},
+        "out_of_scope": {"total": len(out_of_scope), "by_kind": dict(by_kind),
+                         "modules": sorted(scope.modules)},
+        "gaps": {m: dict(sorted(ws.items())) for m, ws in sorted(gaps.items())},
+        "dead_code": sorted(dead, key=lambda d: (d["module"], d["line"])),
+    }
+
+
+def render_gaps(result: dict[str, Any], limit: int = 0) -> str:
+    """The gate's failure output: per module, per function, every gap on one line."""
+    lines: list[str] = []
+    t, fns = result["totals"], result["functions"]
+    head = "strict: OK" if result["ok"] else "strict: FAIL"
+    lines.append(f"{head}: functions " + ", ".join(f"{k} {v}" for k, v in sorted(fns.items()))
+                 + f"; out of scope {result['out_of_scope']['total']}")
+    for direction in ("python->lean", "state", "lean->python"):
+        k = t.get(direction, {"total": 0})
+        lines.append(f"  {direction}: {k['total']} gaps"
+                     + ("" if k["total"] == 0 else " (" + ", ".join(
+                         f"{kind} {n}" for kind, n in sorted(k.items()) if kind != "total")
+                        + ")"))
+    lines.append(f"  dead-code candidates: {len(result['dead_code'])} (not a failure)")
+    shown = 0
+    for module, wheres in result["gaps"].items():
+        lines.append(module)
+        for where, gs in wheres.items():
+            for g in gs:
+                bits = [g["kind"]]
+                for key in ("field", "python"):
+                    if key in g:
+                        bits.append(f"{key} {g[key]}")
+                for key in ("branches", "raises", "excepts", "lines"):
+                    if key in g:
+                        vals = g[key]
+                        txt = ", ".join(f"L{v}" if isinstance(v, int) else str(v)
+                                        for v in vals)
+                        bits.append(f"{key}: {txt}")
+                if "detail" in g and len(bits) == 1 + sum(k in g for k in ("field", "python")):
+                    bits.append(g["detail"])
+                lines.append(f"  {where}: " + "; ".join(bits))
+                shown += 1
+                if limit and shown >= limit:
+                    lines.append(f"  ... (first {limit} gaps; the rest are in "
+                                 f"{JSON_PATH.relative_to(ROOT)})")
+                    return "\n".join(lines) + "\n"
+    if result["dead_code"]:
+        lines.append("dead-code candidates")
+        for d in result["dead_code"]:
+            lines.append(f"  {d['module']}.{d['function']} L{d['line']}: {d['why']}"
+                         + (f" ({d['arc']})" if "arc" in d else ""))
+    return "\n".join(lines) + "\n"
 
 
 # --------------------------------------------------------------------------------------------
@@ -809,6 +1452,7 @@ def render(report: dict) -> str:
         f"{len(f['out_of_scope_without_reason'])} out-of-scope claims without a reason; "
         f"{len(f['nonstandard_axioms'])} theorems on non-standard axioms; "
         f"{len(f['untagged_before_witnesses'])} untagged `_before` witnesses |",
+        *strict_summary(report.get("strict")),
         "",
         "### Five weakest spots",
         "",
@@ -889,6 +1533,33 @@ def render(report: dict) -> str:
           for m in p2["unmirrored_modules"]]
     L += ["", *links.definitions()]
     return "\n".join(L) + "\n"
+
+
+def strict_summary(gate: dict[str, Any] | None) -> list[str]:
+    """The strict gate's totals, as rows of the executive summary table."""
+    if not gate:
+        return []
+    t = gate["totals"]
+    fns = gate["functions"]
+
+    def kinds(direction: str) -> str:
+        k = t.get(direction, {"total": 0})
+        return f"{k['total']}" + ("" if not k["total"] else " (" + ", ".join(
+            f"{kind} {n}" for kind, n in sorted(k.items()) if kind != "total") + ")")
+
+    oos = gate["out_of_scope"]
+    return [
+        f"| Strict gate (`trace.py --correspondence --strict`) | "
+        f"{'passes' if gate['ok'] else 'fails'}: functions "
+        + ", ".join(f"{k} {v}" for k, v in sorted(fns.items())) + " |",
+        f"| Strict gaps, Python → Lean | {kinds('python->lean')} |",
+        f"| Strict gaps, state | {kinds('state')} |",
+        f"| Strict gaps, Lean → Python | {kinds('lean->python')} |",
+        f"| Out of scope ([functions.toml](scope/functions.toml)) | {oos['total']} functions: "
+        + ", ".join(f"{k} {v}" for k, v in sorted(oos["by_kind"].items()))
+        + f"; whole modules: {len(oos['modules'])} |",
+        f"| Dead-code candidates | {len(gate['dead_code'])} (listed in correspondence.json) |",
+    ]
 
 
 def anchor(text: str) -> str:
@@ -975,6 +1646,17 @@ def main(argv: list[str] | None = None) -> int:
                         help="reuse saved `lake exe trace` output instead of running it")
     parser.add_argument("--no-coverage", action="store_true",
                         help="skip coverage.py: mirrors, tests and state only")
+    parser.add_argument("--strict", action="store_true",
+                        help="fail (exit 1) on any gap in the strict contract, and print "
+                             "them per module and function")
+    parser.add_argument("--module", action="append", default=[],
+                        help="with --strict: gate only this module (and modules under it); "
+                             "repeatable")
+    parser.add_argument("--full-coverage-data", type=Path,
+                        help="a .coverage file of the whole test suite (branch coverage): "
+                             "branches it never takes become dead-code candidates")
+    parser.add_argument("--limit", type=int, default=0,
+                        help="with --strict: print at most this many gaps")
     args = parser.parse_args(argv)
 
     coverage_by_file = None
@@ -986,16 +1668,25 @@ def main(argv: list[str] | None = None) -> int:
                 data = Path(tmp) / ".coverage"
                 run_coverage(data)
                 coverage_by_file = load_coverage(data)
+    full = load_coverage(args.full_coverage_data.resolve()) if args.full_coverage_data else None
     tags = json.loads(args.trace_json.read_text(encoding="utf-8")) if args.trace_json else None
-    report = build(coverage_by_file, tags)
-    JSON_PATH.write_text(dump_json(report) + "\n", encoding="utf-8")
-    MD_PATH.write_text(render(report), encoding="utf-8")
+    report = build(coverage_by_file, tags, full, args.module or None)
+    if not args.module:
+        JSON_PATH.write_text(dump_json(report) + "\n", encoding="utf-8")
+        MD_PATH.write_text(render(report), encoding="utf-8")
     t = report["part2"]["totals"]
     b = t["branches"] or {"hit": 0, "total": 0}
     print(f"correspondence: {t['functions_mirrored']}/{t['functions']} functions mirrored, "
           f"{t['mirrors_diff_tested']} diff-tested, branches {b['hit']}/{b['total']}, state "
-          f"{t['state_fields_modelled']}/{t['state_fields']}; wrote "
-          f"{MD_PATH.relative_to(ROOT)} and {JSON_PATH.relative_to(ROOT)}")
+          f"{t['state_fields_modelled']}/{t['state_fields']}"
+          + ("" if args.module else f"; wrote {MD_PATH.relative_to(ROOT)} and "
+             f"{JSON_PATH.relative_to(ROOT)}"))
+    if args.strict:
+        if args.no_coverage:
+            print("strict: --no-coverage cannot check paths; run with coverage", file=sys.stderr)
+            return 2
+        sys.stdout.write(render_gaps(report["strict"], args.limit))
+        return 0 if report["strict"]["ok"] else 1
     return 0
 
 

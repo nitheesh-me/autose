@@ -1,0 +1,203 @@
+# Python functions the Lean model does not mirror, and why.
+#
+# Read by `python scripts/trace.py --correspondence --strict` (scripts/correspondence.py).
+# Every function and method in src/ is either listed here or mirrored with an
+# @[py_mirror] whose differential test takes every line, branch, raise and except arm.
+#
+# Rules:
+#   * Only a whole module ([[module]], `name`) or whole functions ([[function]], `names`)
+#     may be listed. Never a line, a branch or a range: a path inside an in-scope
+#     function is modelled, or it is dead code and is deleted.
+#   * `kind` is one of io-glue (moves bytes between the program and the OS: files,
+#     terminals, sockets, signals, threads), ui-layout (arranges text and styles that
+#     a mirrored function already decided) or third-party-adapter (declares a table
+#     for a library, such as argparse, and lets it do the work).
+#   * `reason` says plainly what the function does and why nothing in it decides
+#     anything the model should see. If a function both decides and does I/O, split
+#     it: the deciding half comes into the model, the I/O half may be listed here.
+#   * A listed function must not also have a mirror or a differential test.
+#
+# The list is short on purpose. Logic in the terminal and dashboard adapters (what
+# a panel says, which flag wins, which line is printed) is in scope.
+
+# -- terminal adapter: key reading and terminal state ------------------------------------
+
+[[function]]
+names = [
+  "tui.keys.KeyReader.__init__",
+  "tui.keys.KeyReader.available",
+  "tui.keys.KeyReader.active",
+  "tui.keys.KeyReader.start",
+  "tui.keys.KeyReader.stop",
+  "tui.keys.KeyReader.read",
+  "tui.keys.KeyReader._fd",
+]
+kind = "io-glue"
+reason = """Puts the terminal into cbreak mode with termios, reads pending bytes from \
+stdin without blocking, and restores the terminal. What the bytes mean is decided by \
+strip_escapes and ActivityIndicator.pump_keys, which stay in scope."""
+
+[[function]]
+names = [
+  "tui.interrupt.release_input_on_termination",
+  "tui.interrupt._hung_up",
+  "tui.interrupt._unstick",
+]
+kind = "io-glue"
+reason = """Installs SIGHUP/SIGTERM handlers and unblocks a pending read on a closed \
+terminal. stop_on_interrupt, which decides what a ctrl-c means for a run, stays in \
+scope (it is mirrored)."""
+
+[[function]]
+names = [
+  "tui.activity._TickingStatus.__init__",
+  "tui.activity._TickingStatus.__rich_console__",
+  "tui.activity.ActivityIndicator._show",
+  "tui.activity.ActivityIndicator._refresh",
+  "tui.activity.ActivityIndicator.stop",
+  "tui.activity.ActivityIndicator.keys_captured",
+  "tui.activity._is_tty",
+]
+kind = "io-glue"
+reason = """Starts, repaints and stops Rich's Live display and the key reader, and \
+asks the OS whether stdout is a tty. The indicator's state machine (which line is \
+printed for which event, the thought segments, the open-row bookkeeping, the \
+type-ahead buffer) stays in scope."""
+
+[[function]]
+names = ["tui.app.App._input", "tui.app.App.print_status", "tui.app.print_sessions"]
+kind = "io-glue"
+reason = """Reads one line through readline with a prefill, prints the status footer, \
+and prints the stored-session table for --sessions. The text of each is decided by \
+mirrored or in-scope functions (App._read, render.status_line, render.session_table)."""
+
+[[function]]
+names = [
+  "tui.app._invoking_user",
+  "tui.cli._invoking_user",
+  "gui.cli._invoking_user",
+]
+kind = "io-glue"
+reason = """Asks getpass (or $USER) for the login name to attribute an unattended \
+approval to. The attribution rule itself is in the approval gate, which is mirrored."""
+
+[[function]]
+names = ["tui.cli.parse_args", "gui.cli.parse_args"]
+kind = "third-party-adapter"
+reason = """Declares the command-line options as an argparse table and returns \
+argparse's parse. Which option wins, and what is forwarded where, is decided in \
+tui.cli.main, tui.cli._run_dashboard and gui.cli.main, which stay in scope."""
+
+[[function]]
+names = ["tui.doctor.print_report"]
+kind = "ui-layout"
+reason = """Prints logic.diagnostics' Diagnosis line by line. The diagnosis (healthy, \
+advisories, problems, usable runtimes) is computed and mirrored in logic.diagnostics."""
+
+# -- terminal rendering: pure layout -----------------------------------------------------
+# The rest of tui.render decides text (truncation, relative times, which arguments an
+# approval shows, the outcome and undo notes, the ratchet note) and stays in scope.
+
+[[function]]
+names = [
+  "tui.render.banner",
+  "tui.render.runtime_table",
+  "tui.render.model_table",
+  "tui.render.tier_table",
+  "tui.render.tool_table",
+  "tui.render.requirements_table",
+  "tui.render._status_text",
+  "tui.render._diff_style",
+  "tui.render._diff_text",
+  "tui.render.diff_panel",
+  "tui.render.approval_panel",
+  "tui.render.approval_choices_line",
+  "tui.render.help_table",
+  "tui.render.error_panel",
+  "tui.render.answer_markdown",
+  "tui.render.warning_text",
+  "tui.render.thinking_hidden_line",
+  "tui.render.queued_input_line",
+  "tui.render.thinking_block",
+  "tui.render.thinking_summary",
+  "tui.activity.ActivityIndicator._frame",
+]
+kind = "ui-layout"
+reason = """Arranges text that is given to them into Rich tables, panels and styled \
+lines: column widths, colours, glyphs and fixed legends. Their only branches choose a \
+style or skip an empty cell. Every piece of text they show comes from a mirrored or \
+in-scope function (format_tokens, _tail_lines, _truncate, _diff_title, \
+_proposed_edit, _argument_details, FileChange.diff)."""
+
+# -- dashboard adapter: server lifecycle ---------------------------------------------------
+
+[[function]]
+names = [
+  "gui.server.Dashboard.stop",
+  "gui.server.create_dashboard",
+  "gui.server.DashboardHandler.log_message",
+  "gui.server.DashboardHandler._send_asset",
+]
+kind = "io-glue"
+reason = """Shuts the HTTP server down on a helper thread, binds a socket, forwards \
+the stdlib's access log when verbose, and reads a static asset from the package. \
+Routing, guards, response headers and the event stream stay in scope."""
+
+[[function]]
+names = ["gui.service.stable_token", "gui.service.install_service"]
+kind = "io-glue"
+reason = """Read or create the 0600 token file, and write the systemd unit file and \
+print how to enable it. The unit's text and its quoting (render_unit, _quote, \
+unit_path) stay in scope."""
+
+# -- logic layer: files, processes, threads, HTTP -----------------------------------------
+
+[[function]]
+names = [
+  "logic.user_config.ensure_private_dir",
+  "logic.user_config.atomic_write_text",
+  "logic.user_config._read_text",
+  "logic.common.tool_output.FileToolOutputStore._prepare_directory",
+  "logic.common.tool_output.FileToolOutputStore._write_new",
+  "logic.config.write_example_config",
+]
+kind = "io-glue"
+reason = """Create a 0700 directory, write a file atomically (temp file, fsync, \
+rename) with a mode, read a file's text, and write the example config. They decide \
+nothing about content: what is written, and what a missing or unreadable file means, \
+is decided by their callers, which stay in scope."""
+
+[[function]]
+names = [
+  "logic.common.processes.BackgroundProcess._read",
+  "logic.common.processes.BackgroundProcess.wait",
+  "logic.common.processes.BackgroundProcess.watch",
+  "logic.common.processes.BackgroundProcess._signal_windows",
+  "logic.common.processes.exit_cleanly_on_termination",
+  "logic.common.processes._exit_on_signal",
+  "logic.common.sandbox._probe",
+  "logic.common.sandbox._bwrap",
+]
+kind = "io-glue"
+reason = """Pump a child's stdout pipe into the decoder, block on its exit event, \
+start the reader and waiter threads, send CTRL_BREAK/TerminateJobObject on Windows, \
+install SIGTERM/SIGHUP handlers that raise SystemExit, run bwrap once to see whether \
+it works, and find bwrap on PATH. What the output, the exit and the probe result mean \
+(_feed, _wait, status, refusal, notice) stays in scope."""
+
+[[function]]
+names = [
+  "logic.workflows.staged._wait",
+  "logic.workflows.staged._StageStop.wait",
+  "logic.common.cancel.CancelToken.wait",
+]
+kind = "io-glue"
+reason = """Block the calling thread on a threading.Event with a timeout. When to \
+wait and what a set flag means is decided by the callers, which stay in scope."""
+
+[[function]]
+names = ["logic.inference.catalog.fetch_json"]
+kind = "third-party-adapter"
+reason = """One urllib GET with a timeout that returns the decoded JSON body or \
+raises. How each runtime's listing is read (list_models, _openai_model, the Ollama \
+catalogs) stays in scope and is fed recorded bodies in the differential tests."""

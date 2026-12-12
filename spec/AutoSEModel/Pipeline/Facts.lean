@@ -40,6 +40,13 @@ def tierSpecStages : List (String × List String) :=
 def craftStages : List String := ["plan", "execute"]
 def forgeStages : List String := ["design", "plan", "execute"]
 
+/-- `CraftWorkflow.__init__`: the staged runner for the `craft` tier over `CRAFT_STAGES`, as its
+`tier` and `stages` read back. `bounds` and the other keyword arguments pass through to
+`StagedWorkflow.__init__` unchanged; their state (`_explicit_bounds`, `_clock_source`,
+`_pause`) is modelled with `StagedWorkflow`, in its own batch. -/
+@[py_mirror "logic.workflows.craft.CraftWorkflow.__init__"]
+def craftWorkflow : String × List String := ("craft", craftStages)
+
 /-- `STAGES[s].allowed_statuses`, sorted. -/
 def stageStatuses : List (String × List String) :=
   [("design", []), ("plan", ["Not Started"]),
