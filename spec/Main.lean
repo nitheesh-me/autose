@@ -656,6 +656,10 @@ def eval (j : Json) : Except String Json := do
     return Json.mkObj [("items", toJson k.items), ("dropped", toJson k.dropped)]
   | "session_version_refused" =>
     return toJson (Session.Store.refusal (← sessJVal j) "x").isSome
+  | "session_answer_of" =>
+    return toJson (Session.Store.answerOf (← sessJVal j))
+  | "session_reopened_answer" =>
+    return toJson (Session.Store.reopenedAnswer (← j.getObjValAs? String "answer"))
   | "session_int" =>
     return toJson (Session.Store.pyInt (← sessJVal j))
   | "session_list" =>
