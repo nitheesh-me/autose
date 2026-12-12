@@ -199,7 +199,7 @@ def _workspace_inference(
     names one, else the main file's when the search ended at
     ``./.autose/config.yaml``. ``None`` when no workspace file names one."""
     candidates = [root / WORKSPACE_CONFIG_PATH]
-    if already_loaded is not None and _is_a_workspace_file(already_loaded, root):
+    if already_loaded is not None and _is_workspace_file(already_loaded, root):
         candidates.append(already_loaded)
     for candidate in candidates:
         if candidate.is_file():
@@ -207,11 +207,6 @@ def _workspace_inference(
             if str(section.get("base_url") or "").strip():
                 return candidate, section
     return None
-
-
-def _is_a_workspace_file(path: Path, root: Path) -> bool:
-    loaded = path.expanduser().resolve()
-    return any(loaded == (base / WORKSPACE_CONFIG_PATH).resolve() for base in (root, Path.cwd()))
 
 
 def _withhold_key_from_workspace_address(
@@ -240,7 +235,7 @@ def _withhold_key_from_workspace_address(
     usual = _conventional_base_url(inference.provider)
     if usual and usual.rstrip("/") == chosen.rstrip("/"):
         return config
-    if already_loaded is not None and not _is_a_workspace_file(already_loaded, root):
+    if already_loaded is not None and not _is_workspace_file(already_loaded, root):
         # The user's own file named the same address: their choice too.
         mine = str(_section(_read_yaml(already_loaded), "inference").get("base_url") or "")
         if mine.strip().rstrip("/") == chosen.rstrip("/"):
@@ -329,6 +324,16 @@ def _overlay_workspace_config(
         return document
     overlay = _read_yaml(workspace_config)
     return _deep_merge(document, overlay)
+
+
+def _is_workspace_file(path: Path, root: Path) -> bool:
+    """Whether *path* is a workspace's own `.autose/config.yaml`: the one in
+    the workspace AutoSE was told about, or in the directory it was run from
+    (where the search in :func:`config_search_paths` ends)."""
+    target = path.expanduser().resolve()
+    return any(
+        target == (base / WORKSPACE_CONFIG_PATH).resolve() for base in (root, Path.cwd())
+    )
 
 
 def _deep_merge(base: Mapping[str, Any], overlay: Mapping[str, Any]) -> dict[str, Any]:
