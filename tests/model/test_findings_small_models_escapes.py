@@ -195,6 +195,10 @@ REVIEW_10 = [
     "perl -MIPC::Run -e 'run [q(sh), q(-c), q{ls -d .*}]'",
     "perl -MIPC::Run -e 'run %w(sh -c), \"ls -d .*\"'",
     "perl -MIPC::Run -e 'run(qw(sh -c), \"cd ~\")'",
+    "perl -MIPC::Run -e 'run [qw(rbash -c), \"ls -d .*\"]'",
+    "perl -MIPC::Run -e 'run [qw(ksh93 -c), \"ls -d .*\"]'",
+    "perl -MIPC::Run -e 'run [qw(tcsh -c), \"ls -d .*\"]'",
+    "perl -MIPC::Run -e 'run [qw(yash -c), \"ls -d .*\"]'",
 ]
 
 

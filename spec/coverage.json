@@ -11023,7 +11023,7 @@
       "dr": "DR-084",
       "kind": "safety",
       "status": "out-of-scope",
-      "quote": "Program text that hands a string to a shell (`system`, `exec`, `popen`, `subprocess`, `spawn`, `child_process`, `readpipe`, `shell_exec`, `passthru`, a pipe at a string's edge, a shell named as a word of its own (`\"sh\"`, `qw(sh -c)`, `/bin/bash`), backticks, `qx`, `%x`) has its string literals read as commands, and its whole text too, split into commands at every character that is not part of a word, a path, a variable or a glob, so no quoting form hides one (such a program is refused if any fragment of it reaches outside, ` / ` included); a string the program builds (`'/et' + 'c'`, an escape such as `\\x2f`) is not followed.",
+      "quote": "Program text that hands a string to a shell (`system`, `exec`, `popen`, `subprocess`, `spawn`, `child_process`, `readpipe`, `shell_exec`, `passthru`, a pipe at a string's edge, a shell named as a word of its own (`\"sh\"`, `qw(rbash -c)`, `/bin/bash`; so a string that only mentions a shell next to an outside path, such as `print('sh ~')`, is refused too), backticks, `qx`, `%x`) has its string literals read as commands, and its whole text too, split into commands at every character that is not part of a word, a path, a variable or a glob, so no quoting form hides one (such a program is refused if any fragment of it reaches outside, ` / ` included); a string the program builds (`'/et' + 'c'`, an escape such as `\\x2f`) is not followed.",
       "python": [
         "logic.common.tools.shell._refuse_handed_strings"
       ],
