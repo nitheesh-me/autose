@@ -66,3 +66,11 @@ kind = "bound"
 scope = "out-of-scope"
 reason = "Wall-clock subprocess timeout against an external process."
 python = []
+
+[[claim]]
+id = "DR-025.c910"
+quote = "Every call passes `--literal-pathspecs`, so git reads the path as a path: `:/x` and `:(top)x`, which would name `x` from the top of the repository, name a file under the workspace like any other. When the workspace is a directory inside a larger repository, or git cannot say where it is, a call without a path is limited to it (`-- .`), so status, diff and log show only the workspace's files."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.tools.git._git", "logic.common.tools.git._scope", "logic.common.tools.git._pathspec"]

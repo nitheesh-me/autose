@@ -3,7 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-08-30
 - **Decision owners:** AutoSE maintainers
-- **Scope:** `src/logic/common/tools/git.py`, the tool catalog, every stage's read-only registry. **Refines DR-008 and DR-012.**
+- **Scope:** `src/logic/common/tools/git.py`, the tool catalog, every stage's read-only registry. **Refines DR-008 and DR-012.** Amended for pathspec magic and nested workspaces (GHSA-mxxf-jqv8-5x32).
 
 ## Context
 
@@ -50,6 +50,8 @@ asserted in a docstring:
 
 Anything past those three subcommands stays with `run_command`, where a human
 reads the exact command first.
+
+**Amended (2026-12-12, GHSA-mxxf-jqv8-5x32):** Resolving the path through `Workspace` did not keep it inside: git reads pathspec magic even after `--`. Every call passes `--literal-pathspecs`, so git reads the path as a path: `:/x` and `:(top)x`, which would name `x` from the top of the repository, name a file under the workspace like any other. When the workspace is a directory inside a larger repository, or git cannot say where it is, a call without a path is limited to it (`-- .`), so status, diff and log show only the workspace's files. At a repository's top nothing is added, so its log is unchanged.
 
 `_read_only()` in `workflows/stages.py` now returns `READ_ONLY_TOOL_NAMES`
 rather than restating a list, so a read-only tool added to the catalog reaches

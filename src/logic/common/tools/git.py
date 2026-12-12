@@ -15,7 +15,12 @@ Three properties make that claim hold rather than merely sound plausible:
 * **No model-supplied flags.** The only free-text argument any handler takes
   is a path, and it is resolved through :class:`Workspace` and placed after a
   ``--`` separator, so ``--upload-pack=…`` reaches git as a pathspec that does
-  not match rather than as an option.
+  not match rather than as an option. Every pathspec is literal
+  (``--literal-pathspecs``): ``:/x`` and ``:(top)x`` would otherwise name a
+  file from the top of a repository the workspace is only a part of.
+* **Only the workspace.** When the workspace is a directory inside a larger
+  repository, a call without a path is limited to it (``-- .``), so status,
+  diff and log do not show the files around it.
 * **No revisions.** None of these handlers accepts a revision or a range.
   A revision is a place an option can hide (``--output=…`` behind a ``git
   log`` alias), and the questions the tier actually needs answered — what
@@ -55,7 +60,7 @@ _NOT_A_REPOSITORY = (
 
 def git_status(*, workspace: Workspace) -> str:
     """Report the branch and every uncommitted change, porcelain-formatted."""
-    ok, output = _git(workspace, "status", "--porcelain=v1", "--branch")
+    ok, output = _git(workspace, "status", "--porcelain=v1", "--branch", *_scope(workspace))
     if not ok:
         return output
     if not output.strip():
@@ -127,15 +132,29 @@ def _pathspec(path: str, workspace: Workspace) -> list[str] | str:
     The separator is what makes this safe: after ``--`` git treats the value
     as a path even when it begins with a dash, so a model-supplied string can
     never become an option. Resolving through the workspace first keeps it
-    from naming a file outside the root.
+    from naming a file outside the root, and ``_git`` makes git read it
+    literally, so pathspec magic (``:/``) cannot name one either. No path is
+    the whole workspace (`_scope`).
     """
     if not path:
-        return []
+        return _scope(workspace)
     try:
         resolved = workspace.resolve(path)
     except WorkspaceEscapeError as exc:
         return f"Error: {exc}"
     return ["--", workspace.display(resolved)]
+
+
+def _scope(workspace: Workspace) -> list[str]:
+    """Nothing at a repository's top, else ``-- .`` (the workspace only).
+
+    At a repository's top nothing is added, so its log keeps the commits a
+    pathspec would simplify away (merges, commits that change no file). If
+    git cannot say where the workspace is, the call is limited to it anyway:
+    a workspace that is no repository gets its own message from the call.
+    """
+    ok, prefix = run_git(workspace.root, "rev-parse", "--show-prefix")
+    return [] if ok and not prefix.strip() else ["--", "."]
 
 
 def _git(workspace: Workspace, *arguments: str) -> tuple[bool, str]:
@@ -145,7 +164,7 @@ def _git(workspace: Workspace, *arguments: str) -> tuple[bool, str]:
     no shell, no index lock, no pager, no credential prompt — is defined once
     and cannot drift between AutoSE's own git calls and the model-facing ones.
     """
-    ok, output = run_git(workspace.root, *arguments)
+    ok, output = run_git(workspace.root, "--literal-pathspecs", *arguments)
     if ok:
         return (True, output)
     if "not a git repository" in output.lower():

@@ -450,15 +450,27 @@ PATHS = st.text(alphabet="ab./:-", max_size=6)
 @mirrors("logic.common.tools.git.git_log")
 @mirrors("logic.common.tools.git._pathspec")
 @mirrors("logic.common.tools.git._git")
+@mirrors("logic.common.tools.git._scope")
 @SETTINGS
 @given(kind=st.sampled_from(["status", "diff", "log"]), path=PATHS, staged=st.booleans(),
-       n=st.integers(-5, 300))
-def test_git_request(model, tmp_path_factory, kind, path, staged, n):
+       n=st.integers(-5, 300), where=st.sampled_from(["top", "inside", "fails"]))
+def test_git_request(model, tmp_path_factory, kind, path, staged, n, where):
     root = tmp_path_factory.mktemp("ws")
     ws = Workspace(root)
     argvs, kwargs = [], []
-    done = subprocess.CompletedProcess([], 0, stdout="out", stderr="")
-    with mock.patch.object(repository.subprocess, "run", _run_git_capture(argvs, kwargs, done)):
+    # `sub` (the call is limited) unless git says the workspace is a repository's top.
+    sub = where != "top"
+
+    def fake(argv, **kw):
+        argvs.append(argv)
+        kwargs.append(kw)
+        if argv[2:] == ["rev-parse", "--show-prefix"]:
+            if where == "fails":
+                return subprocess.CompletedProcess([], 128, stdout="", stderr="fatal: boom")
+            return subprocess.CompletedProcess([], 0, stdout="ws/\n" if sub else "\n", stderr="")
+        return subprocess.CompletedProcess([], 0, stdout="out", stderr="")
+
+    with mock.patch.object(repository.subprocess, "run", fake):
         if kind == "status":
             result = git_tools.git_status(workspace=ws)
         elif kind == "diff":
@@ -472,11 +484,16 @@ def test_git_request(model, tmp_path_factory, kind, path, staged, n):
             lean_path = ws.display(ws.resolve(path))
         except Exception:
             lean_path = None
-    lean = model("tools_git_request", kind=kind, staged=staged, n=n, path=lean_path)
+    lean = model("tools_git_request", kind=kind, staged=staged, n=n, path=lean_path, sub=sub)
+    # `_scope` asks git for the workspace's prefix when there is no path.
+    scoped = [a for a in argvs if a[2:] == ["rev-parse", "--show-prefix"]]
+    asked = [a for a in argvs if a[2:] != ["rev-parse", "--show-prefix"]]
+    assert scoped == ([["git", "--no-pager", "rev-parse", "--show-prefix"]]
+                      if kind == "status" or not path else [])
     if "argv" in lean:
-        assert argvs == [lean["argv"]]
+        assert asked == [lean["argv"]]
     else:
-        assert argvs == []
+        assert asked == []
         assert result == lean["error"]
 
 
