@@ -26,3 +26,35 @@ kind = "safety"
 scope = "model"
 reason = ""
 python = ["logic.session.Session.request_tier", "logic.session.Session.choose_tier", "logic.tiers.ratchet"]
+
+[[claim]]
+id = "DR-049.c4"
+quote = "That only happens on an explicit choice, which is shown in the picker and announced as a tier change."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.session.Session.request_tier", "logic.session.Session.choose_tier", "logic.session.Session.restore"]
+
+[[claim]]
+id = "DR-049.c5"
+quote = "The tier picker always does what it shows."
+kind = "ux"
+scope = "out-of-scope"
+reason = "A consequence stated as a value; what it rests on is DR-049.c2, choose_tier sets the tier picked."
+python = []
+
+[[claim]]
+id = "DR-049.c6"
+quote = "A person can drop a complex task to spark mid-way and lose its pipeline."
+kind = "ux"
+scope = "out-of-scope"
+reason = "A trade-off accepted, not a rule; DR-049.c2 already states that a lower choice is used."
+python = []
+
+[[claim]]
+id = "DR-049.c7"
+quote = "Rejected. The picker is already a deliberate act; a second question for it is the kind of prompt people click through."
+kind = "ux"
+scope = "out-of-scope"
+reason = "An alternative considered and rejected: a statement about the design, not about the code."
+python = []

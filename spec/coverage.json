@@ -1,10 +1,10 @@
 {
   "summary": {
-    "claims": 764,
-    "in_scope": 650,
+    "claims": 771,
+    "in_scope": 652,
     "by_status": {
-      "out-of-scope": 114,
-      "proved": 644,
+      "out-of-scope": 119,
+      "proved": 646,
       "refuted": 2,
       "unmodelled": 4
     },
@@ -88,8 +88,330 @@
     "functions_mirrored": 291,
     "mirrors_diff_tested": 390,
     "mirrors_total": 593,
-    "lean_theorems": 642,
-    "sorry_free": true
+    "lean_theorems": 646,
+    "sorry_free": true,
+    "headlines": {
+      "missing": 77,
+      "proved": 2
+    }
+  },
+  "headlines": {
+    "CODE": {
+      "decl": "",
+      "status": "missing"
+    },
+    "DR-001": {
+      "decl": "",
+      "status": "missing"
+    },
+    "DR-002": {
+      "decl": "",
+      "status": "missing"
+    },
+    "DR-003": {
+      "decl": "",
+      "status": "missing"
+    },
+    "DR-004": {
+      "decl": "",
+      "status": "missing"
+    },
+    "DR-005": {
+      "decl": "",
+      "status": "missing"
+    },
+    "DR-006": {
+      "decl": "",
+      "status": "missing"
+    },
+    "DR-007": {
+      "decl": "",
+      "status": "missing"
+    },
+    "DR-008": {
+      "decl": "",
+      "status": "missing"
+    },
+    "DR-009": {
+      "decl": "",
+      "status": "missing"
+    },
+    "DR-010": {
+      "decl": "",
+      "status": "missing"
+    },
+    "DR-011": {
+      "decl": "",
+      "status": "missing"
+    },
+    "DR-012": {
+      "decl": "",
+      "status": "missing"
+    },
+    "DR-013": {
+      "decl": "",
+      "status": "missing"
+    },
+    "DR-014": {
+      "decl": "",
+      "status": "missing"
+    },
+    "DR-015": {
+      "decl": "",
+      "status": "missing"
+    },
+    "DR-016": {
+      "decl": "",
+      "status": "missing"
+    },
+    "DR-017": {
+      "decl": "",
+      "status": "missing"
+    },
+    "DR-019": {
+      "decl": "",
+      "status": "missing"
+    },
+    "DR-020": {
+      "decl": "",
+      "status": "missing"
+    },
+    "DR-021": {
+      "decl": "",
+      "status": "missing"
+    },
+    "DR-022": {
+      "decl": "",
+      "status": "missing"
+    },
+    "DR-023": {
+      "decl": "",
+      "status": "missing"
+    },
+    "DR-024": {
+      "decl": "",
+      "status": "missing"
+    },
+    "DR-025": {
+      "decl": "",
+      "status": "missing"
+    },
+    "DR-026": {
+      "decl": "",
+      "status": "missing"
+    },
+    "DR-027": {
+      "decl": "",
+      "status": "missing"
+    },
+    "DR-029": {
+      "decl": "",
+      "status": "missing"
+    },
+    "DR-030": {
+      "decl": "",
+      "status": "missing"
+    },
+    "DR-031": {
+      "decl": "",
+      "status": "missing"
+    },
+    "DR-032": {
+      "decl": "",
+      "status": "missing"
+    },
+    "DR-033": {
+      "decl": "",
+      "status": "missing"
+    },
+    "DR-034": {
+      "decl": "",
+      "status": "missing"
+    },
+    "DR-035": {
+      "decl": "",
+      "status": "missing"
+    },
+    "DR-036": {
+      "decl": "",
+      "status": "missing"
+    },
+    "DR-037": {
+      "decl": "",
+      "status": "missing"
+    },
+    "DR-038": {
+      "decl": "",
+      "status": "missing"
+    },
+    "DR-039": {
+      "decl": "",
+      "status": "missing"
+    },
+    "DR-040": {
+      "decl": "",
+      "status": "missing"
+    },
+    "DR-041": {
+      "decl": "",
+      "status": "missing"
+    },
+    "DR-042": {
+      "decl": "",
+      "status": "missing"
+    },
+    "DR-043": {
+      "decl": "",
+      "status": "missing"
+    },
+    "DR-044": {
+      "decl": "",
+      "status": "missing"
+    },
+    "DR-045": {
+      "decl": "",
+      "status": "missing"
+    },
+    "DR-047": {
+      "decl": "",
+      "status": "missing"
+    },
+    "DR-048": {
+      "decl": "",
+      "status": "missing"
+    },
+    "DR-049": {
+      "decl": "AutoSE.DR.DR_049.holds",
+      "status": "proved"
+    },
+    "DR-050": {
+      "decl": "",
+      "status": "missing"
+    },
+    "DR-051": {
+      "decl": "",
+      "status": "missing"
+    },
+    "DR-052": {
+      "decl": "",
+      "status": "missing"
+    },
+    "DR-053": {
+      "decl": "AutoSE.DR.DR_053.holds",
+      "status": "proved"
+    },
+    "DR-054": {
+      "decl": "",
+      "status": "missing"
+    },
+    "DR-055": {
+      "decl": "",
+      "status": "missing"
+    },
+    "DR-056": {
+      "decl": "",
+      "status": "missing"
+    },
+    "DR-057": {
+      "decl": "",
+      "status": "missing"
+    },
+    "DR-058": {
+      "decl": "",
+      "status": "missing"
+    },
+    "DR-059": {
+      "decl": "",
+      "status": "missing"
+    },
+    "DR-060": {
+      "decl": "",
+      "status": "missing"
+    },
+    "DR-061": {
+      "decl": "",
+      "status": "missing"
+    },
+    "DR-062": {
+      "decl": "",
+      "status": "missing"
+    },
+    "DR-063": {
+      "decl": "",
+      "status": "missing"
+    },
+    "DR-064": {
+      "decl": "",
+      "status": "missing"
+    },
+    "DR-065": {
+      "decl": "",
+      "status": "missing"
+    },
+    "DR-066": {
+      "decl": "",
+      "status": "missing"
+    },
+    "DR-067": {
+      "decl": "",
+      "status": "missing"
+    },
+    "DR-068": {
+      "decl": "",
+      "status": "missing"
+    },
+    "DR-069": {
+      "decl": "",
+      "status": "missing"
+    },
+    "DR-070": {
+      "decl": "",
+      "status": "missing"
+    },
+    "DR-071": {
+      "decl": "",
+      "status": "missing"
+    },
+    "DR-072": {
+      "decl": "",
+      "status": "missing"
+    },
+    "DR-073": {
+      "decl": "",
+      "status": "missing"
+    },
+    "DR-074": {
+      "decl": "",
+      "status": "missing"
+    },
+    "DR-078": {
+      "decl": "",
+      "status": "missing"
+    },
+    "DR-079": {
+      "decl": "",
+      "status": "missing"
+    },
+    "DR-082": {
+      "decl": "",
+      "status": "missing"
+    },
+    "DR-083": {
+      "decl": "",
+      "status": "missing"
+    },
+    "DR-084": {
+      "decl": "",
+      "status": "missing"
+    },
+    "DR-085": {
+      "decl": "",
+      "status": "missing"
+    },
+    "DR-086": {
+      "decl": "",
+      "status": "missing"
+    }
   },
   "by_dr": {
     "CODE": {
@@ -258,7 +580,8 @@
       "out-of-scope": 4
     },
     "DR-049": {
-      "proved": 3
+      "proved": 4,
+      "out-of-scope": 3
     },
     "DR-050": {
       "out-of-scope": 7,
@@ -272,8 +595,8 @@
       "out-of-scope": 6
     },
     "DR-053": {
-      "proved": 5,
-      "out-of-scope": 1
+      "proved": 6,
+      "out-of-scope": 3
     },
     "DR-054": {
       "out-of-scope": 2,
@@ -7457,6 +7780,56 @@
       "reason": ""
     },
     {
+      "id": "DR-049.c4",
+      "dr": "DR-049",
+      "kind": "safety",
+      "status": "proved",
+      "quote": "That only happens on an explicit choice, which is shown in the picker and announced as a tier change.",
+      "python": [
+        "logic.session.Session.request_tier",
+        "logic.session.Session.choose_tier",
+        "logic.session.Session.restore"
+      ],
+      "proved_by": [
+        "AutoSE.DR.DR_049.lowered_only_by_choice"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-049.c5",
+      "dr": "DR-049",
+      "kind": "ux",
+      "status": "out-of-scope",
+      "quote": "The tier picker always does what it shows.",
+      "python": [],
+      "proved_by": [],
+      "refuted_by": [],
+      "reason": "A consequence stated as a value; what it rests on is DR-049.c2, choose_tier sets the tier picked."
+    },
+    {
+      "id": "DR-049.c6",
+      "dr": "DR-049",
+      "kind": "ux",
+      "status": "out-of-scope",
+      "quote": "A person can drop a complex task to spark mid-way and lose its pipeline.",
+      "python": [],
+      "proved_by": [],
+      "refuted_by": [],
+      "reason": "A trade-off accepted, not a rule; DR-049.c2 already states that a lower choice is used."
+    },
+    {
+      "id": "DR-049.c7",
+      "dr": "DR-049",
+      "kind": "ux",
+      "status": "out-of-scope",
+      "quote": "Rejected. The picker is already a deliberate act; a second question for it is the kind of prompt people click through.",
+      "python": [],
+      "proved_by": [],
+      "refuted_by": [],
+      "reason": "An alternative considered and rejected: a statement about the design, not about the code."
+    },
+    {
       "id": "DR-050.c1",
       "dr": "DR-050",
       "kind": "safety",
@@ -7820,6 +8193,43 @@
       ],
       "refuted_by": [],
       "reason": ""
+    },
+    {
+      "id": "DR-053.c7",
+      "dr": "DR-053",
+      "kind": "safety",
+      "status": "proved",
+      "quote": "With it on, a model can delete files, push, or reach the network unasked.",
+      "python": [
+        "gui.bridge.SessionBridge._ask"
+      ],
+      "proved_by": [
+        "AutoSE.DR.DR_053.unasked_when_on_claim"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-053.c8",
+      "dr": "DR-053",
+      "kind": "ux",
+      "status": "out-of-scope",
+      "quote": "While it is on the page cannot be mistaken for normal: a red banner with hazard tape across the top (\"YOLO mode is on … Turn off\"), a red frame round the whole window, a pulsing red switch, and \"Nothing asks\" where the page normally says where it runs.",
+      "python": [],
+      "proved_by": [],
+      "refuted_by": [],
+      "reason": "Browser rendering in gui/static (app.js, app.css); waits for the dashboard page model (SCOPE.md, dashboard group)."
+    },
+    {
+      "id": "DR-053.c9",
+      "dr": "DR-053",
+      "kind": "ux",
+      "status": "out-of-scope",
+      "quote": "Long autonomous runs no longer stall on questions the person would answer yes.",
+      "python": [],
+      "proved_by": [],
+      "refuted_by": [],
+      "reason": "A consequence stated as a value; what it rests on is DR-053.c1."
     },
     {
       "id": "DR-054.c1",

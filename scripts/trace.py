@@ -146,6 +146,9 @@ def build(allow_unfiled: bool, tags: list[dict] | None = None) -> tuple[dict, li
     refuted: dict[str, list[dict]] = defaultdict(list)
     unproven: dict[str, list[str]] = defaultdict(list)
     mirrors: dict[str, list[str]] = defaultdict(list)
+    # A DR's headline (`DR_NNN.holds : DR_NNN.spec`, or `holds_except` when some of its rules
+    # are refuted) is tagged with the bare DR id: `@[dr_claim "DR-NNN"]`.
+    headlines: dict[str, dict[str, str]] = {}
     for t in tags:
         tag = t["tag"]
         if tag["kind"] == "mirror":
@@ -154,6 +157,14 @@ def build(allow_unfiled: bool, tags: list[dict] | None = None) -> tuple[dict, li
                 problems.append(f"{t['decl']}: mirrors {tag['python']}, which does not exist")
             continue
         cid = tag["claim"]
+        if re.fullmatch(r"DR-\d{3}", cid) and tag["kind"] == "claim":
+            if t["sorry"]:
+                problems.append(f"{t['decl']}: the {cid} headline depends on sorryAx")
+            else:
+                headlines[cid] = {"decl": t["decl"], "status": (
+                    "proved except some rules" if t["decl"].endswith("holds_except")
+                    else "proved")}
+            continue
         if cid not in claims:
             problems.append(f"{t['decl']}: tags unregistered claim {cid}")
             continue
@@ -227,7 +238,9 @@ def build(allow_unfiled: bool, tags: list[dict] | None = None) -> tuple[dict, li
     by_dr: defaultdict[str, Counter[str]] = defaultdict(Counter)
     for r in rows:
         by_dr[r["dr"]][r["status"]] += 1
-    report = {"summary": summary,
+    heads = {dr: headlines.get(dr, {"decl": "", "status": "missing"}) for dr in sorted(by_dr)}
+    summary["headlines"] = dict(sorted(Counter(h["status"] for h in heads.values()).items()))
+    report = {"summary": summary, "headlines": heads,
               "by_dr": {dr: dict(c) for dr, c in sorted(by_dr.items())},
               "claims": rows, "python": fn_rows}
     return report, problems
@@ -251,6 +264,8 @@ def markdown(report: dict) -> str:
         f"{s['mirrors_total']} mirrors are checked by differential tests.",
         f"- **Lean:** {s['lean_theorems']} tagged theorems; "
         + ("none depends on `sorry`." if s["sorry_free"] else "**some depend on `sorry`.**"),
+        "- **DR headlines** (`DR_NNN.holds : DR_NNN.spec`): "
+        + ", ".join(f"{k} {v}" for k, v in s["headlines"].items()) + ".",
         "",
         "## Refuted claims",
         "",
@@ -268,9 +283,12 @@ def markdown(report: dict) -> str:
         if r["status"] == "proved":
             lines.append(f"| {r['id']} | `{', '.join(r['proved_by'])}` | {r['quote'][:110]} |")
     lines += ["", "## By Decision Record", "",
-              "| DR | proved | refuted | unmodelled | out of scope |", "|---|---|---|---|---|"]
+              "| DR | headline | proved | refuted | unmodelled | out of scope |",
+              "|---|---|---|---|---|---|"]
     for dr, c in report["by_dr"].items():
-        lines.append(f"| {dr} | {c.get('proved', 0)} | {c.get('refuted', 0)} | "
+        h = report["headlines"][dr]
+        head = h["status"] + (f" (`{h['decl']}`)" if h["decl"] else "")
+        lines.append(f"| {dr} | {head} | {c.get('proved', 0)} | {c.get('refuted', 0)} | "
                      f"{c.get('unmodelled', 0) + c.get('modelled-unproven', 0)} | "
                      f"{c.get('out-of-scope', 0)} |")
     lines += ["", "## Python mirrored in Lean", "", "| Python | Lean | Status |", "|---|---|---|"]

@@ -50,3 +50,27 @@ kind = "safety"
 scope = "model"
 reason = ""
 python = ["gui.bridge.SessionBridge._ask", "logic.common.execution.ToolExecutor._resolve_approval"]
+
+[[claim]]
+id = "DR-053.c7"
+quote = "With it on, a model can delete files, push, or reach the network unasked."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["gui.bridge.SessionBridge._ask"]
+
+[[claim]]
+id = "DR-053.c8"
+quote = "While it is on the page cannot be mistaken for normal: a red banner with hazard tape across the top (\"YOLO mode is on … Turn off\"), a red frame round the whole window, a pulsing red switch, and \"Nothing asks\" where the page normally says where it runs."
+kind = "ux"
+scope = "out-of-scope"
+reason = "Browser rendering in gui/static (app.js, app.css); waits for the dashboard page model (SCOPE.md, dashboard group)."
+python = []
+
+[[claim]]
+id = "DR-053.c9"
+quote = "Long autonomous runs no longer stall on questions the person would answer yes."
+kind = "ux"
+scope = "out-of-scope"
+reason = "A consequence stated as a value; what it rests on is DR-053.c1."
+python = []

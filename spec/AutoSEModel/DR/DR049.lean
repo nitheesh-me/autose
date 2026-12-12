@@ -1,0 +1,55 @@
+/-
+DR-049: A Tier a Person Chooses Is Used as Chosen; the Ratchet Is for Classification.
+
+Every rule of the DR as a named `Prop` over the tier model (`AutoSEModel.Tier`), each quoting
+the sentence it states, and the DR's headline `spec`, proved as `holds`.
+
+Not about code: the Context, the "Positive"/"Negative" consequences as statements of value, and
+"Alternatives considered" (registered as out of scope in `spec/claims/DR-049.toml`).
+-/
+import AutoSEModel.Tier
+import AutoSEModel.Pipeline.Facts
+
+namespace AutoSE.DR.DR_049
+open AutoSE
+
+/-- "`request_tier` keeps the ratchet and is used only for classification." -/
+def ratchetForClassification : Prop :=
+  Pipeline.Facts.requestTierCallers.all (·.2) = true ∧
+  ∀ c p, stepTier c (.classified p) = ratchet (some c) p
+
+/-- "`choose_tier` sets the tier the person picked, higher or lower." -/
+def choiceUsedAsChosen : Prop := ∀ c t, stepTier c (.chosen (.known t)) = t
+
+/-- "Auto classification after a manual choice still ratchets from the chosen tier." -/
+def classifyFromChoice : Prop :=
+  ∀ c t p, stepTier (stepTier c (.chosen (.known t))) (.classified p) = ratchet (some t) p
+
+/-- "That only happens on an explicit choice": the tier goes down only when a person chooses
+one; classification and a restored record never lower it. -/
+def lowerOnlyByChoice : Prop :=
+  ∀ c e, (stepTier c e).rank < c.rank → ∃ x, e = .chosen x
+
+/-- DR-049 decides that a person's tier choice is applied as made, up or down, while the
+classifier keeps DR-003's ratchet, starting from the chosen tier. -/
+def spec : Prop :=
+  ratchetForClassification ∧ choiceUsedAsChosen ∧ classifyFromChoice ∧ lowerOnlyByChoice
+
+theorem lower_only_by_choice : lowerOnlyByChoice := by
+  intro c e h
+  cases e with
+  | classified p => exact absurd (ratchet_ge_current c p) (Nat.not_le.mpr h)
+  | chosen x => exact ⟨x, rfl⟩
+  | restored s => exact absurd (ratchet_ge_current c s) (Nat.not_le.mpr h)
+
+/-- **DR-049.c4.** A tier is lowered only by an explicit choice. -/
+@[dr_claim "DR-049.c4"]
+theorem lowered_only_by_choice : lowerOnlyByChoice := lower_only_by_choice
+
+/-- **DR-049**, the headline: every rule above holds of the model. -/
+@[dr_claim "DR-049"]
+theorem holds : spec :=
+  ⟨Pipeline.Facts.request_tier_for_classification, chosen_is_used,
+    fun c t p => (Pipeline.Facts.classify_after_choice c t p).1, lower_only_by_choice⟩
+
+end AutoSE.DR.DR_049
