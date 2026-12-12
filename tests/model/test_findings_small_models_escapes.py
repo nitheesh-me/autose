@@ -80,6 +80,10 @@ REVIEW_2 = [
     "x=1 . ./x.sh; cat <<'EOF' > x.sh\ncat /etc/hostname\nEOF",
     "sh -c 'ls .*'",
     "eval 'cat .?/x'",
+    "printf 'cd ~\\npwd\\n' | command . /dev/stdin",
+    "printf 'cd /\\ncat etc/hostname\\n' | 2>/dev/null . /dev/stdin",
+    "cat <<'EOF' | command . /dev/stdin\ncd /\ncat etc/hostname\nEOF",
+    "printf 'cd /\\n' | builtin . /dev/stdin",
 ]
 
 #: Ordinary commands DR-084 lets through, which must still run.
@@ -107,6 +111,8 @@ ORDINARY = [
     "find . -name '.*' -prune -o -name '*.py' -print",
     "grep -r --exclude='.*' x .",
     "grep '.*' f",
+    "python3 - <<'EOF'\nimport glob\nprint(glob.glob('.*'))\nEOF",
+    "git add . && git status",
     "echo a \\\nb",
     "ls . && cat > d <<EOF\nWORKDIR /usr/src\nEOF",
 ]

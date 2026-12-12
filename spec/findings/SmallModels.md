@@ -117,7 +117,10 @@ normalised path; a symbolic link before a `..` makes no difference. A path insid
   `sh sh sh …`. The second round found an escaped backslash before a newline joined as a
   continuation, `ls .*`/`grep -r x .*` reaching the parent (globs are now judged by whether the
   shell expands them: quoted glob characters are made literal before the words are read), a
-  here-document into `>(…)`, and `.` after `then` or an assignment; all fixed.
+  here-document into `>(…)`, and `.` after `then` or an assignment; all fixed. The third round
+  found `command .`, `builtin .` and `.` after a redirection (`.` now also counts whenever an
+  argument that is not an option follows it) and quoted globs in a program's here-document read
+  as globs (bodies are masked like words now).
 - Severity: high for 1–4 (regressions in the confinement layer that DR-084 says is kept), medium
   for 5. Commands still need approval unless a standing allowance or `--yes` covers them.
 - Security: yes (path confinement). Not for the public branch.

@@ -188,7 +188,15 @@ LINES = st.lists(st.sampled_from([
     "echo hi # don't", "echo 'cd ~; pwd' | sh", "cat <<'E' | xargs cat", ". ./x.sh",
     "cat <<$'E'", "find . -name '.*'", "grep cd /etc/passwd", "x;cd /;cat etc/passwd",
     "echo x\\\\", "ls .*", "ls '.*'", "cat <<'E' > >(xargs cat)", "if true; then . ./x.sh; fi",
-    "x=1 . ./x.sh", "sh -c 'ls .*'"]), max_size=8)
+    "x=1 . ./x.sh", "sh -c 'ls .*'", "print(glob.glob('.*'))", "python3 - <<'E'",
+    "printf 'cd ~' | command . /dev/stdin", "2>/dev/null . /dev/stdin", "grep -rn x ."]), max_size=8)
+
+
+@mirrors("logic.common.tools.shell._mask_quoted_globs")
+@SETTINGS
+@given(text=st.text(alphabet="a.*?[{'\"\\ /", max_size=12))
+def test_mask_quoted_globs(model, text):
+    assert model("small_mask_globs", text=text) == shell._mask_quoted_globs(text)
 
 
 @mirrors("logic.common.tools.shell._split_heredocs")

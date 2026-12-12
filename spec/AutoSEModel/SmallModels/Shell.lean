@@ -533,14 +533,51 @@ def scriptAfter : List String → Option String
 /-- `_RESERVED_STARTS`. -/
 def reservedStarts : List String := ["then", "do", "else", "elif", "if", "while", "until", "!", "{", "time"]
 
+/-- A redirection word, after which its target comes (`2>`, `<`, `>|`). -/
+def isRedirection (w : String) : Bool :=
+  redirects.contains w || ["<", "<<", "<<<"].contains w ||
+    w.toList.getLast? = some '>' || w.toList.getLast? = some '<'
+
 /-- `_runs_a_shell`: a shell among the words, or `.` where a command name goes (after an operator
-that starts a command, a reserved word that does, or an assignment there). -/
+or reserved word that starts a command, an assignment, `command`, `builtin`, `exec` or a
+redirection there), or `.` followed by an argument that is not an option. `skip`: this word is a
+redirection's target. -/
 @[py_mirror "logic.common.tools.shell._runs_a_shell"]
-def runsAShell : Bool → List String → Bool
-  | _, [] => false
-  | start, w :: ws => isShell w || (w = "." && start) ||
-      runsAShell (commandStarts.contains w || reservedStarts.contains w ||
-        (start && (assignmentValue w.toList).isSome && w.toList.head? ≠ some '-')) ws
+def runsAShell : Bool → Bool → List String → Bool
+  | _, _, [] => false
+  | start, skip, w :: ws =>
+    let following := ws.head?.getD ""
+    if isShell w || (w = "." && (start || (following ≠ "" && following ∉ operators &&
+        following.toList.head? ≠ some '-'))) then true
+    else if skip then runsAShell start false ws
+    else if start && isRedirection w then runsAShell start true ws
+    else runsAShell (commandStarts.contains w || reservedStarts.contains w ||
+        (start && ["command", "builtin", "exec"].contains w) ||
+        (start && (assignmentValue w.toList).isSome && w.toList.head? ≠ some '-')) false ws
+
+/-- `_LITERAL_GLOB`. -/
+def literalGlob (c : Char) : Char :=
+  if c = '*' then '\uE000' else if c = '?' then '\uE001' else if c = '[' then '\uE002'
+  else if c = '{' then '\uE003' else c
+
+/-- `_mask_quoted_globs`: glob characters inside quotes or after a backslash made literal. -/
+@[py_mirror "logic.common.tools.shell._mask_quoted_globs"]
+def maskQuotedGlobs : Option Char → List Char → List Char
+  | _, [] => []
+  | some q, c :: cs =>
+    if c = '\\' && q ≠ '\'' then
+      match cs with
+      | d :: rest => c :: literalGlob d :: maskQuotedGlobs (some q) rest
+      | [] => [literalGlob c]
+    else if c = q then c :: maskQuotedGlobs none cs
+    else literalGlob c :: maskQuotedGlobs (some q) cs
+  | none, c :: cs =>
+    if c = '\\' then
+      match cs with
+      | d :: rest => c :: literalGlob d :: maskQuotedGlobs none rest
+      | [] => [c]
+    else if c = '\'' || c = '"' then c :: maskQuotedGlobs (some c) cs
+    else c :: maskQuotedGlobs none cs
 
 /-- `_unmask`: literal glob characters (`_LITERAL_GLOB`) shown as themselves again. -/
 @[py_mirror "logic.common.tools.shell._unmask"]
@@ -597,7 +634,7 @@ def refuseCommand (wordsOf : List Char → List String) (homeVar : List Char →
           (scripts words) with
       | some r => some r
       | none =>
-        let shell := runsAShell true words
+        let shell := runsAShell true false words
         let handed : Option Refusal :=
           if shell then
             firstSome (fun (w : String) =>
@@ -613,7 +650,7 @@ def refuseCommand (wordsOf : List Char → List String) (homeVar : List Char →
           firstSome (fun (pb : String × List Char) =>
               if shell then refuseCommand wordsOf homeVar machine root base n pb.2
               else if writesItsInput.contains (baseName pb.1) && !piped then none
-              else refuseInner machine root base pb.2 false)
+              else refuseInner machine root base (maskQuotedGlobs none pb.2) false)
             bodies
 
 end AutoSE.SmallModels.Shell

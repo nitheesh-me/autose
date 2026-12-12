@@ -529,7 +529,7 @@ def _refuse_command(
         elif Path(program).name in _WRITES_ITS_INPUT and not piped:
             continue
         else:
-            refusal = _refuse_inner_text(body, root, base, word=False)
+            refusal = _refuse_inner_text(_mask_quoted_globs(body), root, base, word=False)
         if refusal:
             return refusal
     return None
@@ -575,19 +575,34 @@ def _is_shell(word: str) -> bool:
 
 
 def _runs_a_shell(words: list[str]) -> bool:
-    """Whether a shell is among *words*, or `.` is where a command name goes.
+    """Whether a shell is among *words*, or `.` runs a file.
 
-    That is at the start, after an operator that starts a command, after a
-    reserved word that does (`then . ./x.sh`), or after an assignment
-    there (`x=1 . ./x.sh`).
+    `.` counts where a command name goes (at the start, after an operator or
+    a reserved word that starts a command, after an assignment, `command`,
+    `builtin` or a redirection there), and wherever an argument that is not
+    an option follows it (`2>/dev/null . /dev/stdin`). A `.` that ends a
+    command (`grep -rn x .`) or is followed by an option (`find . -name`) is
+    the current directory.
     """
     start = True
-    for word in words:
-        if _is_shell(word) or (word == "." and start):
+    skip_target = False
+    for index, word in enumerate(words):
+        following = words[index + 1] if index + 1 < len(words) else ""
+        if _is_shell(word) or (
+            word == "."
+            and (start or (following and following not in _OPERATORS and not following.startswith("-")))
+        ):
             return True
+        if skip_target:
+            skip_target = False
+            continue  # a redirection's target: the command name may still follow
+        if start and (word in _REDIRECTS or word in ("<", "<<", "<<<") or word.endswith((">", "<"))):
+            skip_target = True
+            continue
         start = (
             word in _COMMAND_STARTS
             or word in _RESERVED_STARTS
+            or (start and word in ("command", "builtin", "exec"))
             or (start and bool(_ASSIGNMENT.match(word)) and not word.startswith("-"))
         )
     return False

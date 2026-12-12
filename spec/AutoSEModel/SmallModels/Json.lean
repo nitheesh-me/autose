@@ -66,6 +66,8 @@ def eval (fn : String) (j : Json) : Except String Json := do
     let r := refuse (← bool j "home_var") (fun f => machine.contains (String.ofList f))
       (root.map fun a => compsOf a.toList) (compsOf base) (← strs j "words")
     return toJson (refusalName r)
+  | "small_mask_globs" =>
+    return toJson (String.ofList (maskQuotedGlobs none (← str j "text").toList))
   | "small_split_heredocs" =>
     let (text, bodies) := splitHeredocs (← wordsTable j) (← str j "command").toList
     return Json.mkObj [("text", toJson (String.ofList text)),
