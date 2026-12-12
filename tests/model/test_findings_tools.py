@@ -520,17 +520,17 @@ def test_nothing_in_src_opens_a_browser_in_process():
 
 
 def _names_webbrowser(node: ast.AST) -> bool:
-    """An import of `webbrowser`, a use of the name, or the string `"webbrowser"` (which any
-    dynamic import of it by literal name needs; a name built at run time is beyond a source
-    check)."""
+    """An import of `webbrowser`, a use of the name, or the string `"webbrowser"` (as a dynamic
+    import by that literal name would hold; a name assembled from pieces, or at run time, is
+    beyond a source check)."""
     if isinstance(node, ast.Import):
         return any(a.name == "webbrowser" for a in node.names)
     if isinstance(node, ast.ImportFrom):
         return node.module == "webbrowser"
     if isinstance(node, ast.Name):
         return node.id == "webbrowser"
-    # Any dynamic import by name (`importlib.import_module`, `__import__`, an alias, `getattr`)
-    # needs the string "webbrowser" itself.
+    # A dynamic import by the literal name (`importlib.import_module`, `__import__`, an alias,
+    # `getattr`) holds the string "webbrowser" itself.
     return isinstance(node, ast.Constant) and node.value == "webbrowser"
 
 
