@@ -108,17 +108,7 @@ class TerminalApprovalGate:
             # Deny rather than prompt, and say why: a standing "always allow"
             # must not run a command either, since the user has asked the run
             # to stop and this call has not started yet.
-            self._console.print()
-            self._console.print(
-                Text(
-                    f"  {THEME.warn_glyph} not running {request.tool_name} — "
-                    "you asked this run to stop",
-                    style=THEME.warning,
-                )
-            )
-            return ApprovalDecision.deny(
-                "the user stopped this run before the call was made"
-            )
+            return self._refuse_stopped(request)
 
         standing = standing_for(request, [*self._always_allow.values(), *self._workspace()])
         if standing is not None:
@@ -143,7 +133,25 @@ class TerminalApprovalGate:
             self._console.print()
             return ApprovalDecision.deny("the user interrupted the approval prompt")
 
+        if self._stop_requested():
+            # A ctrl-c while the prompt was up asks the run to stop and leaves
+            # the prompt reading (`stop_on_interrupt`): whatever is typed after
+            # it, a bare Enter or a `y`, must not run the call (DR-044, DR-030,
+            # GHSA-j6r3-9hgm-fmq4).
+            return self._refuse_stopped(request)
         return self._decide(request, answer)
+
+    def _refuse_stopped(self, request: ApprovalRequest) -> ApprovalDecision:
+        """Refuse *request* because the person asked the run to stop, and say so."""
+        self._console.print()
+        self._console.print(
+            Text(
+                f"  {THEME.warn_glyph} not running {request.tool_name} — "
+                "you asked this run to stop",
+                style=THEME.warning,
+            )
+        )
+        return ApprovalDecision.deny("the user stopped this run before the call was made")
 
     def _decide(self, request: ApprovalRequest, answer: str | None) -> ApprovalDecision:
         reply = (answer or "").strip()
