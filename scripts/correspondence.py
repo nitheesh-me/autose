@@ -369,9 +369,11 @@ def run_coverage(data_file: Path) -> None:
     rc.write_text(f"[run]\nbranch = True\nsource = src\ndynamic_context = test_function\n"
                   f"data_file = {data_file}\n", encoding="utf-8")
     tests = [str(p.relative_to(ROOT)) for p in sorted(TESTS.glob("test_differential*.py"))]
+    # A fixed Hypothesis seed: the same code and tests take the same paths on every run, so
+    # the strict gate does not pass or fail by the luck of the examples drawn.
     subprocess.run(  # noqa: S603 - our own interpreter, fixed arguments
         [sys.executable, "-m", "coverage", "run", f"--rcfile={rc}", "-m", "pytest", "-q",
-         "-p", "no:cacheprovider", *tests],
+         "-p", "no:cacheprovider", "--hypothesis-seed=0", *tests],
         cwd=ROOT, check=False,
     )
 
