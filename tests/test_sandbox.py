@@ -411,6 +411,16 @@ def test_a_worktree_s_git_file_cannot_be_repointed(machine):
     assert marker.read_text() == "gitdir: /nowhere/.git/worktrees/ws\n"
 
 
+@needs_sandbox
+def test_a_linked_git_directory_still_lets_commands_run(machine, tmp_path):
+    """Review round 3: a mount under a `.git` that is a link failed, and nothing ran."""
+    workspace, _, _ = machine
+    main = tmp_path / "main"
+    subprocess.run(["git", "init", "-q", str(main)], check=True)
+    (workspace.root / ".git").symlink_to(main / ".git")
+    assert "ran" in execute(workspace, "echo ran")
+
+
 def test_a_home_pointed_elsewhere_still_hides_the_account_s_own(tmp_path, monkeypatch):
     account = sandbox._account_home()
     if not account or not os.path.isdir(account) or account == "/":

@@ -308,9 +308,12 @@ def _policy_inputs(
         ],
         # A linked worktree's or submodule's `.git` is a file naming its
         # git directory: read-only, or a command could point it at one it made.
+        # A `.git` that is a link gets nothing: a mount under it would be
+        # made through the link, and bubblewrap refuses to.
         protected=[
             path for name in (".git", ".git/config", ".git/hooks")
-            if exists(path := os.path.join(root, name)) and not os.path.islink(path)
+            if not os.path.islink(os.path.join(root, ".git"))
+            and exists(path := os.path.join(root, name)) and not os.path.islink(path)
             and (name != ".git" or os.path.isfile(path))
         ],
         hidden=[path for path in hidden if not _under(root, path)],
