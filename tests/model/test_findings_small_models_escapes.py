@@ -189,9 +189,17 @@ REVIEW_9 = [
     "node -e 'require(\"x\").run(\"/bin/bash\", [\"-c\", \"cat ../../etc/hostname\"])'",
 ]
 
+#: Found by the tenth review round: a shell named without quotes.
+REVIEW_10 = [
+    "perl -MIPC::Run -e 'run [qw(sh -c), \"ls -d .*\"]'",
+    "perl -MIPC::Run -e 'run [q(sh), q(-c), q{ls -d .*}]'",
+    "perl -MIPC::Run -e 'run %w(sh -c), \"ls -d .*\"'",
+    "perl -MIPC::Run -e 'run(qw(sh -c), \"cd ~\")'",
+]
+
 
 @pytest.mark.parametrize(
-    "command", COMMANDS + MORE + REVIEW_1 + REVIEW_2 + REVIEW_4 + REVIEW_5 + REVIEW_6 + REVIEW_7 + REVIEW_8 + REVIEW_9
+    "command", COMMANDS + MORE + REVIEW_1 + REVIEW_2 + REVIEW_4 + REVIEW_5 + REVIEW_6 + REVIEW_7 + REVIEW_8 + REVIEW_9 + REVIEW_10
 )
 def test_outside_path_is_refused(tmp_path, command):
     """DR-084.c7, fixed by GHSA-29vr-ww96-qrqg — `AutoSE.SmallModels.Escapes.outside_paths_refused`."""

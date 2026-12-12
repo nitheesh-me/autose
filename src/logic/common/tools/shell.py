@@ -585,7 +585,7 @@ _SHELL_HANDOFF = re.compile(
     r"\bsystem\b|popen|subprocess|shell\s*=\s*True|child_process|exec\w*\b|spawn|`"
     r"|\bqx\b|%x|Open3|readpipe|shell_exec|passthru|proc_open"
     r"|[\"']\s*\||\|\s*[\"']"
-    r"|[\"'](?:[\w./]*/)?(?:sh|bash|dash|zsh|ksh|mksh|ash|fish)[\"']"
+    r"|(?<![\w.-])(?:sh|bash|dash|zsh|ksh|mksh|ash|fish)(?![\w.-])"
 )
 #: Where program text is split into the commands a shell might be handed:
 #: at every character that is not part of a word, a path, a variable or a
