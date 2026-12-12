@@ -77,7 +77,6 @@ def _word_pool(root: Path) -> list[str]:
 @mirrors("logic.common.tools.shell._refuse_word")
 @mirrors("logic.common.tools.shell._candidates")
 @mirrors("logic.common.tools.shell._glued_value")
-@mirrors("logic.common.tools.shell._is_cd_target")
 @mirrors("logic.common.tools.shell._lands_inside")
 @mirrors("logic.common.tools.shell._resolve")
 @SETTINGS

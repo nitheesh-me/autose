@@ -115,6 +115,9 @@ def test_a_path_glued_to_a_short_option_is_checked(tmp_path, command, background
     "cp -t/ a.txt", "mv -t/ a.txt", "unzip -d/ a.zip", "cut -d/ -f2 a.txt",
     "file < cd -f/etc/hostname", "echo x > cd -f/etc/hostname", "sort <cd -o/tmp/x a.txt",
     'file -f"/e"tc/hostname \\', 'cat "/e"tc/hostname \\',
+    'grep "(" cd -f/etc/hostname a.txt', 'grep ";" cd -f/etc/hostname a.txt',
+    'grep "|" cd -f/etc/hostname a.txt', 'grep "&&" cd -f/etc/hostname a.txt',
+    "cat /e\\tc/hostname \\", 'cat "x" /e\\tc/hostname \\',
 ])
 def test_review_round_1_forms_are_refused(tmp_path, command):
     """DR-084.c910, found by the fix's review: a word after a `cd` that is only an argument or a

@@ -22,12 +22,14 @@ subshell or a variable. The first three were refused before DR-084:
 4. a here-document marker inside quotes (`echo '<<X'`) hides the next lines up to `X` from the
    check, and the shell runs them;
 5. a glob that matches `..` (`.?/.?/…/etc/hostname`): only absolute words are checked for
-   globs. This one passed the old check too. -/
+   globs. This one passed the old check too.
+
+Item 2 is refused since GHSA-xh7p-7qm4-2rm3's review (every word is checked, a `cd`'s target
+too, so `~/` is refused as a home path); the other four still pass here. -/
 @[dr_refutes "DR-084.c7" "GHSA-29vr-ww96-qrqg"]
 theorem outside_paths_pass :
     refuse false onMachine (some proj) proj
       ["python3", "-c", "print(open('/etc/hostname').read())"] = none ∧
-    refuse false onMachine (some proj) proj ["cd", "~/", "&&", "cat", ".bashrc"] = none ∧
     (stripHeredocs ["sh <<'EOF'".toList, "cat /etc/hostname".toList, "EOF".toList] 4 =
         ["sh <<'EOF'".toList] ∧
       refuse false onMachine (some proj) proj ["sh", "<<", "EOF"] = none) ∧
@@ -70,48 +72,36 @@ theorem firstRefusal_some (f : List Char → Option Refusal) (cs : List (List Ch
       · exact absurd hd hf
       · exact ih hc
 
-/-- The word loop refuses a command when a word not right after `cd` has a refused candidate. -/
-theorem wordsLoop_some (cands : String → List (List Char)) (startOnly : Bool)
-    (m : List Char → Bool) (root : Option (List (List Char))) (base : List (List Char)) :
-    ∀ (pre : List String) (skip start : Bool) (w : String) (post : List String),
-      (pre = [] → skip = false) → pre.getLast? ≠ some "cd" →
+/-- The word loop refuses a command when one of its words has a refused candidate. -/
+theorem wordsLoop_some (cands : String → List (List Char)) (m : List Char → Bool)
+    (root : Option (List (List Char))) (base : List (List Char)) :
+    ∀ (pre : List String) (w : String) (post : List String),
       firstRefusal (refuseWord m root base) (cands w) ≠ none →
-      wordsLoop cands startOnly m root base skip start (pre ++ w :: post) ≠ none := by
+      wordsLoop cands m root base (pre ++ w :: post) ≠ none := by
   intro pre
   induction pre with
   | nil =>
-    intro skip start w post hskip _ hw
-    simp only [List.nil_append, wordsLoop, hskip rfl, Bool.false_eq_true, ↓reduceIte]
+    intro w post hw
+    simp only [List.nil_append, wordsLoop]
     revert hw
     cases firstRefusal (refuseWord m root base) (cands w) <;> simp
   | cons p ps ih =>
-    intro skip start w post _ hlast hw
+    intro w post hw
     simp only [List.cons_append, wordsLoop]
     split
     · simp
-    · apply ih _ _ w post _ _ hw
-      · intro hps
-        subst hps
-        have hp : p ≠ "cd" := by simpa using hlast
-        simp [hp]
-      · cases ps with
-        | nil => simp
-        | cons q qs =>
-          have h1 : (p :: q :: qs).getLast? = (q :: qs).getLast? := List.getLast?_cons_cons
-          rwa [h1] at hlast
+    · exact ih w post hw
 
 /-- DR-084 (amended, GHSA-xh7p-7qm4-2rm3): "A value glued to a short option is checked as a word
 of its own, as a value after `=` is". For any word `-` + option letters + a value that starts with
-`/`, `~` or `.`, whose word before is not `cd`: when the value alone would be refused, so is the
-command. (After a `cd` word the general statement is not made: only a `cd` that starts a command
-leaves its target to the `cd` check, and the cases where `cd` is an argument or follows a
-redirection are the examples below.) With the four commands of the finding, and the forms that already
+`/`, `~` or `.`, anywhere in a command (a `cd`'s target included): when the value alone would be
+refused, so is the command. With the four commands of the finding, and the forms that already
 were refused. -/
 @[dr_claim "DR-084.c910"]
 theorem glued_option_values_checked :
     (∀ (m : List Char → Bool) (root : Option (List (List Char))) (base : List (List Char))
         (pre post : List String) (w : String) (v : List Char),
-        pre.getLast? ≠ some "cd" → w ∉ operators → gluedValue w.toList = some v →
+        w ∉ operators → gluedValue w.toList = some v →
         refuseWord m root base v ≠ none →
         refuse false m root base (pre ++ w :: post) ≠ none) ∧
     refuse false onMachine (some proj) proj ["file", "-f/etc/hostname"] = some .absolute ∧
@@ -131,18 +121,20 @@ theorem glued_option_values_checked :
     refuse false onMachine (some proj) proj ["cp", "-t/", "a.txt"] = some .absolute ∧
     refuse false onMachine (some proj) proj ["sort", "<", "cd", "-o/tmp/x", "a.txt"] =
       some .absolute ∧
-    refuse false onMachine (some proj) proj ["tar", "-C/", "-xf", "a.tar"] = some .absolute := by
+    refuse false onMachine (some proj) proj ["tar", "-C/", "-xf", "a.tar"] = some .absolute ∧
+    refuse false onMachine (some proj) proj ["grep", "(", "cd", "-f/etc/hostname", "a.txt"] =
+      some .absolute := by
   refine ⟨?_, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel,
     by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel,
-    by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel⟩
-  intro m root base pre post w v hpre hop hg hv
+    by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel,
+    by decide +kernel⟩
+  intro m root base pre post w v hop hg hv
   have hc : v ∈ candidates w := by
     simp only [candidates, hop, ↓reduceIte, hg]
     simp
-  have hw := wordsLoop_some candidates true m root base pre false true w post
-    (fun _ => rfl) hpre (firstRefusal_some _ _ v hc hv)
+  have hw := wordsLoop_some candidates m root base pre w post (firstRefusal_some _ _ v hc hv)
   simp only [refuse, Bool.false_eq_true, ↓reduceIte]
   revert hw
-  cases wordsLoop candidates true m root base false true (pre ++ w :: post) <;> simp
+  cases wordsLoop candidates m root base (pre ++ w :: post) <;> simp
 
 end AutoSE.SmallModels.Escapes

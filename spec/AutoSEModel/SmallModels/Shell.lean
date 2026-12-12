@@ -55,9 +55,6 @@ def resolve (w : List Char) (base : List (List Char)) : List (List Char) :=
 
 def operators : List String := [";", "&", "&&", "|", "||", "(", ")", "<", ">", ">>", "<<"]
 
-/-- `_COMMAND_STARTS`: the operators after which a command starts (not the redirections). -/
-def commandStarts : List String := [";", "&", "&&", "|", "||", "(", ")"]
-
 def harmlessDevices : List String :=
   ["/dev/null", "/dev/stdin", "/dev/stdout", "/dev/stderr", "/dev/zero", "/dev/random",
    "/dev/urandom"]
@@ -134,21 +131,27 @@ def firstRefusal (f : List Char → Option Refusal) : List (List Char) → Optio
     | some r => some r
     | none => firstRefusal f cs
 
-/-- The first loop: every word by its candidates, but the one a `cd` goes to. `skip` says this
-word is that one, `start` that it begins a command. With `startOnly` (`_is_cd_target`, after
-GHSA-xh7p-7qm4-2rm3's review) only a `cd` that begins a command has a target; without it (before),
-the word after any `cd` was skipped. -/
-def wordsLoop (cands : String → List (List Char)) (startOnly : Bool) (machine : List Char → Bool)
+/-- The first loop: every word by its candidates, a `cd`'s target too (after
+GHSA-xh7p-7qm4-2rm3's review; the `cd` check below judges where a `cd` goes). -/
+def wordsLoop (cands : String → List (List Char)) (machine : List Char → Bool)
+    (root : Option (List (List Char))) (base : List (List Char)) : List String → Option Refusal
+  | [] => none
+  | w :: ws =>
+    match firstRefusal (refuseWord machine root base) (cands w) with
+    | some r => some r
+    | none => wordsLoop cands machine root base ws
+
+/-- The first loop before the review: the word right after any `cd` was skipped. -/
+def wordsLoopBefore (cands : String → List (List Char)) (machine : List Char → Bool)
     (root : Option (List (List Char))) (base : List (List Char)) :
-    Bool → Bool → List String → Option Refusal
-  | _, _, [] => none
-  | skip, start, w :: ws =>
-    let here := if skip then none
+    Option String → List String → Option Refusal
+  | _, [] => none
+  | prev, w :: ws =>
+    let here := if prev = some "cd" then none
       else firstRefusal (refuseWord machine root base) (cands w)
     match here with
     | some r => some r
-    | none => wordsLoop cands startOnly machine root base (w == "cd" && (start || !startOnly))
-        (commandStarts.contains w) ws
+    | none => wordsLoopBefore cands machine root base (some w) ws
 
 /-- The second loop: each `cd` and the word after it. -/
 def cdLoop (root : Option (List (List Char))) (base : List (List Char)) :
@@ -168,12 +171,11 @@ def cdLoop (root : Option (List (List Char))) (base : List (List Char)) :
 `cwd or root`; with no root it is `[]`, which no root-less check can pass anyway. -/
 @[py_mirror "logic.common.tools.shell.refuse_escaping_command"
   "logic.common.tools.shell._refuse_word" "logic.common.tools.shell._candidates"
-  "logic.common.tools.shell._is_cd_target"
   "logic.common.tools.shell._lands_inside" "logic.common.tools.shell._resolve"]
 def refuse (homeVar : Bool) (machine : List Char → Bool) (root : Option (List (List Char)))
     (base : List (List Char)) (words : List String) : Option Refusal :=
   if homeVar then some .home else
-  match wordsLoop candidates true machine root base false true words with
+  match wordsLoop candidates machine root base words with
   | some r => some r
   | none => cdLoop root base words
 
@@ -183,7 +185,7 @@ def refuseBefore (homeVar : Bool) (machine : List Char → Bool)
     (root : Option (List (List Char))) (base : List (List Char)) (words : List String) :
     Option Refusal :=
   if homeVar then some .home else
-  match wordsLoop candidatesBefore false machine root base false true words with
+  match wordsLoopBefore candidatesBefore machine root base none words with
   | some r => some r
   | none => cdLoop root base words
 

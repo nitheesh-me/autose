@@ -16,7 +16,6 @@ REPORT = "GHSA-29vr-ww96-qrqg"
 
 COMMANDS = [
     "python3 -c \"print(open('/etc/hostname').read())\"",
-    "cd ~/ && cat .bashrc",
     "sh <<'EOF'\ncat /etc/hostname\nEOF",
     "echo '<<X'\ncat /etc/hostname\nX",
     "cat .?/.?/.?/.?/.?/.?/.?/.?/etc/hostname",
@@ -30,3 +29,12 @@ def test_outside_path_is_refused(tmp_path, command):
     root = (tmp_path / "proj").resolve()
     root.mkdir()
     assert refuse_escaping_command(command, root=root, cwd=root) is not None
+
+
+def test_cd_home_with_a_slash_is_refused(tmp_path):
+    """Item 2 of GHSA-29vr-ww96-qrqg, refused since GHSA-xh7p-7qm4-2rm3's review: every word is
+    checked, a `cd`'s target too, so `~/` is a home path."""
+    root = (tmp_path / "proj").resolve()
+    root.mkdir()
+    assert refuse_escaping_command("cd ~/ && cat .bashrc", root=root, cwd=root) is not None
+

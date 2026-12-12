@@ -434,8 +434,10 @@ patient looks can each last 600 s: two and a half hours of a stage counted as pr
   that unbalanced quotes fell back to a split that kept them, and that a backslash-newline split a
   path; all three are fixed in the same PR. Round 2 found that a `cd` after a redirection was
   taken for a command and that a per-letter `-d/`/`-t/` exemption let `cp -t/` through; the
-  exemption is gone (`cut -d/` is refused, as `cut -d /` is) and only `;`, `&`, `&&`, `|`, `||`,
-  `(`, `)` start a command.
+  exemption is gone (`cut -d/` is refused, as `cut -d /` is). Round 3 found that a quoted
+  operator (`grep "(" cd -f…`) still looked like a command start, and that a trailing backslash
+  made the fallback drop every escape; now no word is skipped (a `cd`'s target is checked too) and
+  only the trailing backslash is dropped.
 - Severity: high. It reads and writes outside the workspace from every stage with `run_command`;
   behind only the approval prompt, which a standing allowance or auto-approval removes.
 - Security: yes (CWE-22).

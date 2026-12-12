@@ -470,10 +470,9 @@ def refuse_escaping_command(
         return _HOME_REFUSAL
     base = cwd or root
     words = _words(command)
-    for index, word in enumerate(words):
-        if _is_cd_target(words, index):
-            # `cd` alone goes home; anything else must land in the workspace.
-            continue
+    # Every word is checked, a `cd`'s target too: the `cd` check below judges
+    # where it goes, and a target that lands inside is no outside path either.
+    for word in words:
         for candidate in _candidates(word):
             refusal = _refuse_word(candidate, root, base)
             if refusal:
@@ -530,24 +529,6 @@ def _strip_heredocs(command: str) -> str:
     return "\n".join(kept)
 
 
-def _is_cd_target(words: list[str], index: int) -> bool:
-    """Whether *words[index]* is what a `cd` at the start of a command goes to.
-
-    Only that word is left to the `cd` check. The word after a `cd` that is
-    an argument (`grep cd -f/etc/hostname`) is an argument like any other.
-    """
-    return (
-        index >= 1
-        and words[index - 1] == "cd"
-        and (index == 1 or words[index - 2] in _COMMAND_STARTS)
-    )
-
-
-#: The operators after which a new command starts (a redirection is followed
-#: by a file name, not a command).
-_COMMAND_STARTS = frozenset({";", "&", "&&", "|", "||", "(", ")"})
-
-
 def _words(command: str) -> list[str]:
     """*command* as shell words, quotes removed.
 
@@ -557,16 +538,18 @@ def _words(command: str) -> list[str]:
     removed, and the words of both readings are checked.
     """
     command = _strip_heredocs(command).replace("\\\n", "")
-    try:
-        return _lex(command)
-    except ValueError:
-        # Read it twice: quotes as spaces (`-f"/etc/x"` is `-f` and a path)
-        # and quotes removed (`"/e"tc/x` is `/etc/x`), and check both.
-        return [
-            *_lex_loosely(re.sub(r"['\"]", " ", command)),
-            ";",
-            *_lex_loosely(re.sub(r"['\"]", "", command)),
-        ]
+    for attempt in (command, _without_trailing_backslash(command)):
+        try:
+            return _lex(attempt)
+        except ValueError:
+            continue
+    # Read it twice: quotes as spaces (`-f"/etc/x"` is `-f` and a path) and
+    # quotes removed (`"/e"tc/x` is `/etc/x`), and check both.
+    return [
+        *_lex_loosely(re.sub(r"['\"]", " ", command)),
+        ";",
+        *_lex_loosely(re.sub(r"['\"]", "", command)),
+    ]
 
 
 def _lex(text: str) -> list[str]:
@@ -579,9 +562,15 @@ def _lex(text: str) -> list[str]:
 def _lex_loosely(text: str) -> list[str]:
     """*text*, which has no quotes left, as words; a trailing backslash is dropped."""
     try:
-        return _lex(text)
+        return _lex(_without_trailing_backslash(text))
     except ValueError:
         return _lex(text.replace("\\", " "))
+
+
+def _without_trailing_backslash(text: str) -> str:
+    """*text* without a backslash it ends in (the shell reads it as nothing to escape)."""
+    stripped = text.rstrip()
+    return stripped[:-1] if stripped.endswith("\\") else text
 
 
 def _candidates(word: str) -> list[str]:

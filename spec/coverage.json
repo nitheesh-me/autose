@@ -78,8 +78,8 @@
     ],
     "functions_in_modelled_modules": 642,
     "functions_mirrored": 263,
-    "mirrors_diff_tested": 318,
-    "mirrors_total": 508,
+    "mirrors_diff_tested": 317,
+    "mirrors_total": 507,
     "lean_theorems": 595,
     "sorry_free": true
   },
@@ -16152,13 +16152,6 @@
       "python": "logic.common.tools.shell._glued_value",
       "lean": [
         "AutoSE.SmallModels.Shell.gluedValue"
-      ],
-      "status": "mirrored+diff-tested"
-    },
-    {
-      "python": "logic.common.tools.shell._is_cd_target",
-      "lean": [
-        "AutoSE.SmallModels.Shell.refuse"
       ],
       "status": "mirrored+diff-tested"
     },
