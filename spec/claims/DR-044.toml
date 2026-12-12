@@ -58,3 +58,19 @@ kind = "safety"
 scope = "out-of-scope"
 reason = "Superseded by DR-057: a session's rules are saved with it (sealed) and restored on resume; see DR-057.c1, DR-057.c2."
 python = ["logic.session.Session.keep_allowances", "logic.session.Session.allowances"]
+
+[[claim]]
+id = "DR-044.c9"
+quote = "In the dashboard, a call waiting in a run the person stopped is refused, and an Allow that reaches its card after the stop is refused too (409): the first answer stands."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["gui.bridge.SessionBridge.resolve_approval", "gui.bridge.SessionBridge._ask", "gui.bridge.SessionBridge._deny_pending"]
+
+[[claim]]
+id = "DR-044.c8"
+quote = "In the terminal, a stop asked while the approval prompt is up refuses the call, whatever is typed after it: a bare Enter, `y` or `a`."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["tui.approval.TerminalApprovalGate.request", "tui.approval.TerminalApprovalGate._refuse_stopped"]

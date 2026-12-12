@@ -162,3 +162,11 @@ kind = "safety"
 scope = "model"
 reason = ""
 python = ["logic.automation.AutomationStore._save"]
+
+[[claim]]
+id = "DR-047.c21"
+quote = "No rule answers a call in an unattended run, not even one the session holds itself: `_ask` refuses before it reads any rule, and the dashboard refuses to add a rule to such a session while its run is going (409)."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["gui.bridge.SessionBridge.add_allowance"]

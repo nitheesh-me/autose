@@ -3,7 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-10-18
 - **Decision owners:** AutoSE maintainers
-- **Scope:** new `src/logic/automation.py` (cadences, cron parser, watcher triggers, command trust, the store); new `src/gui/automation.py` (the ticking runner); new `src/gui/service.py` (stable token, systemd unit writer); unattended sessions, `automation()` / `automation_action()` and the `automation` snapshot summary in `src/gui/bridge.py`; `GET`/`POST /api/automation` in `src/gui/server.py`; `--service` and `--install-service` in `src/gui/cli.py` and `src/tui/cli.py`; `refuse_escaping_command` made public in `src/logic/common/tools/shell.py`. Builds on DR-012 (approvals), DR-026 (durable sessions), DR-029 (local dashboard and its trust model), DR-030 (the user holds the stop), DR-031 (concurrent sessions), DR-036 (the user config directory), DR-042 (the bridge owns per-session scheduling of turns) and DR-043 (notifications). Amended for a second unreadable file (#33): `AutomationStore._save`.
+- **Scope:** new `src/logic/automation.py` (cadences, cron parser, watcher triggers, command trust, the store); new `src/gui/automation.py` (the ticking runner); new `src/gui/service.py` (stable token, systemd unit writer); unattended sessions, `automation()` / `automation_action()` and the `automation` snapshot summary in `src/gui/bridge.py`; `GET`/`POST /api/automation` in `src/gui/server.py`; `--service` and `--install-service` in `src/gui/cli.py` and `src/tui/cli.py`; `refuse_escaping_command` made public in `src/logic/common/tools/shell.py`. Builds on DR-012 (approvals), DR-026 (durable sessions), DR-029 (local dashboard and its trust model), DR-030 (the user holds the stop), DR-031 (concurrent sessions), DR-036 (the user config directory), DR-042 (the bridge owns per-session scheduling of turns) and DR-043 (notifications). Amended for a second unreadable file (#33): `AutomationStore._save`. Amended for rules in unattended runs (GHSA-v5qj-6p4g-8jr9): `_ask`, `_rules_for` and `add_allowance` in `src/gui/bridge.py`.
 
 ## Context
 
@@ -175,6 +175,12 @@ runner opened is tagged "scheduled" or "watcher" in the rail and never takes
 the focus. An `automation` frame becomes a toast, and a desktop notification
 (DR-043) for each run started while the person is elsewhere. The renderers are
 in `automation.js`, shared by both editions.
+
+**Amended (2026-12-12, GHSA-v5qj-6p4g-8jr9):** No rule answers a call in an unattended run,
+not even one the session holds itself: `_ask` refuses before it reads any rule, and the
+dashboard refuses to add a rule to such a session while its run is going (409). Only `--yes`
+lets its calls run. Once the run has finished, the person's next prompt is attended, and a rule
+may be added again.
 
 ## Consequences
 
