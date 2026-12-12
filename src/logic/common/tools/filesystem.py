@@ -10,16 +10,27 @@ raising would abort a stage over a typo.
 from __future__ import annotations
 
 import fnmatch
+import json
 import os
+import queue
 import re
+import subprocess
+import sys
+import threading
+import time
 from collections.abc import Iterator
 from pathlib import Path
+from typing import Any
 
 from ...errors import WorkspaceEscapeError
 from ...limits import count_limit
+from ..environment import child_environment
 from ..workspace import Workspace
 from .invisible import invisible_note
 from .syntax import python_problem
+
+if sys.platform == "win32":
+    from ..processes import _Job
 
 __all__ = [
     "read_file",
@@ -220,6 +231,75 @@ def list_files(
     return "\n".join(workspace.display(path) for path in matches)
 
 
+#: Seconds ``search_files`` waits for its matcher to make progress.
+#:
+#: The pattern is the model's own and Python's ``re`` backtracks: ``(a+)+$``
+#: on a line of letters that ends in anything else takes time that doubles
+#: with each letter, and ``re`` holds the GIL while it runs. Run in the
+#: agent's process, one such line froze every thread (the dashboard's server,
+#: and with it its Stop button, included) until the match ended, hours later
+#: (GHSA-p6jh-83vx-6xxf). So the lines are matched in a child process, which
+#: reports after every file and every `_PROGRESS_LINES` lines, and is killed
+#: when it has been silent this long: a line, or a run of `_PROGRESS_LINES`
+#: lines, taking seconds to match is a pattern that backtracks, while a large
+#: repository keeps making progress.
+SEARCH_STALL_SECONDS = 5.0
+#: The longest one search may take however it progresses: a pattern that
+#: takes just under the stall limit on a line in each of many files.
+SEARCH_TIMEOUT_SECONDS = 60.0
+#: How long the child may take to start before the stall limit applies: on a
+#: busy machine (or one whose virus scanner checks each new process) starting
+#: Python can take a good part of a second.
+SEARCH_START_SECONDS = 30.0
+#: None is a tool argument, so a model cannot lift them.
+_PROGRESS_LINES = 1000
+#: Seconds of CPU the child may use, enforced by the kernel where it can be
+#: (`RLIMIT_CPU`): when AutoSE itself is killed outright, its own kill never
+#: comes, and the child would otherwise run its match to the end.
+_CHILD_CPU_SECONDS = int(SEARCH_TIMEOUT_SECONDS) + 5
+
+#: The child: reads the job from stdin, prints a bare "." line once it is
+#: ready and then as progress, and one JSON line per match. Files are read as
+#: `search_files` always read them; one that is not a regular file (a named
+#: pipe, say) is skipped, since reading it could block for ever.
+_MATCHER = """
+import json, os, re, stat, sys
+job = json.load(sys.stdin)
+try:
+    import resource
+    resource.setrlimit(resource.RLIMIT_CPU, (job["cpu"], job["cpu"] + 5))
+    resource.setrlimit(resource.RLIMIT_CORE, (0, 0))  # SIGXCPU dumps no core
+except (ImportError, OSError, ValueError):
+    pass  # no such limit here (Windows); the parent's kill is all there is
+regex = re.compile(job["pattern"], re.IGNORECASE)
+sys.stdout.write(".\\n")
+sys.stdout.flush()
+found = 0
+for index, path in enumerate(job["paths"]):
+    try:
+        if not stat.S_ISREG(os.stat(path).st_mode):
+            continue
+        with open(path, encoding="utf-8", errors="replace") as handle:
+            content = handle.read()
+    except OSError:
+        continue
+    for number, line in enumerate(content.splitlines(), start=1):
+        if regex.search(line):
+            sys.stdout.write(json.dumps([index, number, line]) + "\\n")
+            found += 1
+            if found >= job["cap"]:
+                sys.stdout.flush()
+                sys.exit(0)
+        elif number % job["every"] == 0:
+            sys.stdout.write(".\\n")
+        else:
+            continue
+        sys.stdout.flush()
+    sys.stdout.write(".\\n")
+    sys.stdout.flush()
+"""
+
+
 def search_files(
     text: str,
     directory: str = ".",
@@ -236,27 +316,184 @@ def search_files(
     if not root.exists():
         return not_found("directory", directory, workspace)
     try:
-        regex = re.compile(text, re.IGNORECASE)
+        re.compile(text, re.IGNORECASE)
     except re.error as exc:
         return f"Error: invalid pattern: {exc}"
 
     cap = max(1, int(max_results))
+    paths = list(_search_candidates(root, file_pattern))
+    hits, outcome = _match_in_child(text, paths, cap)
     results: list[str] = []
-    for filepath in _search_candidates(root, file_pattern):
-        try:
-            content = filepath.read_text(encoding="utf-8", errors="replace")
-        except OSError:
-            continue
-        for number, line in enumerate(content.splitlines(), start=1):
-            if not regex.search(line):
-                continue
-            results.append(
-                f"{workspace.display(filepath)}:{number}: {line.rstrip()}"
-            )
-            if len(results) >= cap:
-                results.append(f"... (results capped at {cap})")
-                return "\n".join(results)
+    for index, number, line in hits:
+        filepath = paths[index]
+        results.append(
+            f"{workspace.display(filepath)}:{number}: {line.rstrip()}"
+        )
+    if outcome == "failed":
+        return "Error: the search could not run (its matching process failed)"
+    if outcome == "timeout":
+        results.append(
+            "... (search stopped: the pattern took too long on some line, as nested "
+            "repetition like (a+)+ does, or the search ran past "
+            f"{SEARCH_TIMEOUT_SECONDS:g} s. Simplify the pattern, or narrow directory or "
+            "file_pattern.)"
+        )
+        return "\n".join(results)
+    if len(results) >= cap:
+        results.append(f"... (results capped at {cap})")
     return "\n".join(results) if results else f"No matches for '{text}' in {directory}"
+
+
+def _match_in_child(
+    pattern: str, paths: list[Path], cap: int
+) -> tuple[list[tuple[int, int, str]], str]:
+    """Match *pattern* against the lines of *paths* in a child process.
+
+    Returns the matches found, as ``(path index, line number, line)``, and
+    how the search ended: ``"done"``, ``"timeout"`` (silent for
+    `SEARCH_STALL_SECONDS` once started, or past `SEARCH_TIMEOUT_SECONDS`) or
+    ``"failed"``.
+    Matches found before a timeout are kept. The child is killed on every way
+    out, a ctrl-c included.
+    """
+    job = json.dumps(
+        {"pattern": pattern, "paths": [str(p) for p in paths], "cap": cap,
+         "every": _PROGRESS_LINES, "cpu": _CHILD_CPU_SECONDS}
+    )
+    try:
+        # -I: the child ignores PYTHON* variables, the user's site and the
+        # current directory, so nothing in the workspace is imported. It also
+        # ignores PYTHONUTF8, so UTF-8 mode is passed on as a flag: paths are
+        # then encoded as this process encodes them.
+        utf8 = ["-X", "utf8"] if sys.flags.utf8_mode else []
+        # On Windows the child starts suspended and is put in a job object
+        # set to end what it holds when its handle closes, as background
+        # commands are: AutoSE killed outright then takes the match with it,
+        # which `RLIMIT_CPU` does on POSIX.
+        flags = 0
+        if sys.platform == "win32":
+            flags = _Job.creation_flags()
+        child = subprocess.Popen(  # noqa: S603 - our own interpreter and code
+            [_interpreter(), "-I", *utf8, "-c", _MATCHER],
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            env=child_environment(),  # DR-073: no AutoSE settings, no keys
+            creationflags=flags,
+        )
+        held: Any = None
+        if sys.platform == "win32":
+            held = _Job.around(child)
+    except OSError:
+        return [], "failed"
+    deadline = time.monotonic() + SEARCH_TIMEOUT_SECONDS
+    # Whole batches of lines, not one line each: a child that writes faster
+    # than they are handed over would otherwise keep this thread so busy that
+    # the caller hardly ran, and never got to its own check of the limit.
+    received: queue.SimpleQueue[list[bytes] | None] = queue.SimpleQueue()
+    overran = threading.Event()
+
+    def pump() -> None:
+        assert child.stdout is not None
+        source = child.stdout.fileno()
+        # The part of a line not ended yet, as the reads brought it: joined
+        # only once its newline comes, so a long line costs what it holds.
+        pending: list[bytes] = []
+        while True:
+            data = os.read(source, 65536)  # what is there, up to 64 KiB
+            if not data:
+                break
+            if b"\n" not in data:
+                pending.append(data)
+            else:
+                *lines, rest = b"".join([*pending, data]).split(b"\n")
+                pending = [rest] if rest else []
+                received.put(lines)
+            if time.monotonic() >= deadline:
+                # The limit holds here too, however busy the caller is.
+                overran.set()
+                child.kill()
+                break
+        received.put(None)
+
+    def feed() -> None:
+        # In its own thread, so a child that never reads cannot hold the
+        # caller past the limits on a job larger than the pipe holds.
+        assert child.stdin is not None
+        try:
+            child.stdin.write(job.encode("utf-8"))
+        except OSError:
+            pass  # it exited already; its return code says how
+        try:
+            child.stdin.close()
+        except OSError:
+            pass
+
+    reader = threading.Thread(target=pump, name="search_files", daemon=True)
+    writer = threading.Thread(target=feed, name="search_files_job", daemon=True)
+    hits: list[tuple[int, int, str]] = []
+    outcome = "done"
+    try:
+        # Inside the `try`: a thread that cannot start still has the child
+        # killed and waited for.
+        reader.start()
+        writer.start()
+        started = False
+        while outcome == "done":
+            silence = SEARCH_STALL_SECONDS if started else SEARCH_START_SECONDS
+            left = deadline - time.monotonic()
+            if left <= 0:
+                outcome = "timeout"
+                break
+            try:
+                batch = received.get(timeout=min(silence, left))
+            except queue.Empty:
+                outcome = "timeout"
+                break
+            if batch is None:
+                if overran.is_set():
+                    outcome = "timeout"
+                break
+            started = True
+            for raw in batch:
+                if raw.strip() == b".":
+                    continue
+                try:
+                    index, number, line = json.loads(raw)
+                except ValueError:
+                    continue  # not a line the matcher writes; nothing to report
+                hits.append((index, number, line))
+                if time.monotonic() >= deadline:
+                    outcome = "timeout"
+                    break
+    finally:
+        if child.poll() is None:
+            child.kill()
+        child.wait()
+        if held is not None:
+            held.close()  # ends whatever is still in the job
+        if reader.ident is not None:
+            reader.join(timeout=5)
+        if writer.ident is not None:
+            writer.join(timeout=5)
+        if child.stdout is not None and not reader.is_alive():
+            child.stdout.close()
+    if outcome == "done" and child.returncode != 0:
+        outcome = "failed"
+    return hits[:cap], outcome
+
+
+def _interpreter() -> str:
+    """The Python to run the matcher with.
+
+    On Windows a virtual environment's `python.exe` is a launcher that starts
+    the real interpreter as its own child, so killing it could leave the
+    match running; the matcher uses the standard library only, so it runs on
+    the base interpreter directly.
+    """
+    if os.name == "nt":
+        return getattr(sys, "_base_executable", "") or sys.executable
+    return sys.executable
 
 
 def _search_candidates(root: Path, file_pattern: str) -> Iterator[Path]:

@@ -1,10 +1,10 @@
 {
   "summary": {
-    "claims": 715,
-    "in_scope": 599,
+    "claims": 716,
+    "in_scope": 600,
     "by_status": {
       "out-of-scope": 116,
-      "proved": 576,
+      "proved": 577,
       "unmodelled": 23
     },
     "settled_pct": 96.2,
@@ -78,8 +78,8 @@
     "functions_in_modelled_modules": 644,
     "functions_mirrored": 264,
     "mirrors_diff_tested": 320,
-    "mirrors_total": 508,
-    "lean_theorems": 569,
+    "mirrors_total": 509,
+    "lean_theorems": 570,
     "sorry_free": true
   },
   "by_dr": {
@@ -186,7 +186,7 @@
       "unmodelled": 1
     },
     "DR-030": {
-      "proved": 22,
+      "proved": 23,
       "unmodelled": 1,
       "out-of-scope": 6
     },
@@ -4214,6 +4214,22 @@
       ],
       "proved_by": [
         "AutoSE.Pipeline.Runner.quoted_text_does_not_count"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-030.c901",
+      "dr": "DR-030",
+      "kind": "liveness",
+      "status": "proved",
+      "quote": "Like the shell's timeout, these limits bound a wait that a stop cannot cut short: a stop asked for while a search matches is seen within 60 s.",
+      "python": [
+        "logic.common.tools.filesystem.search_files",
+        "logic.common.tools.filesystem._match_in_child"
+      ],
+      "proved_by": [
+        "AutoSE.Tools.SearchBound.search_bounded"
       ],
       "refuted_by": [],
       "reason": ""
@@ -13240,7 +13256,8 @@
       "python": "logic.common.tools.filesystem.search_files",
       "status": "mirrored",
       "lean": [
-        "AutoSE.Tools.Names.skipDirectories"
+        "AutoSE.Tools.Names.skipDirectories",
+        "AutoSE.Tools.SearchBound.searchFilesNewC"
       ]
     },
     {
@@ -15925,6 +15942,13 @@
       "python": "logic.common.tools.filesystem._is_skipped",
       "lean": [
         "AutoSE.Tools.Names.skipDirectories"
+      ],
+      "status": "mirrored"
+    },
+    {
+      "python": "logic.common.tools.filesystem._match_in_child",
+      "lean": [
+        "AutoSE.Tools.SearchBound.searchFilesNewC"
       ],
       "status": "mirrored"
     },
