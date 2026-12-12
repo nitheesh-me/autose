@@ -289,8 +289,10 @@ def storedTurnKeys : List String :=
    "files_changed", "changes", "undone", "requirements", "route", "trace"]
 
 /-- `str(document.get("answer", ""))` in `TurnRecord.from_dict`, on the JSON values a stored
-answer can hold. A float is not modelled: `JVal.float` keeps only its integer part, and Python's
-`str` of a float is its shortest decimal form, so the differential test draws no float. -/
+answer can hold. Not modelled: a float (`JVal.float` keeps only its integer part, and Python's
+`str` of a float is its shortest decimal form) and a JSON list or object (Python's `str` gives
+`"[1]"`; `JVal` has no such value). No AutoSE code writes either, and the differential test draws
+neither. -/
 @[py_mirror "logic.persistence.TurnRecord.from_dict"]
 def answerOf : JVal → String
   | .missing => ""

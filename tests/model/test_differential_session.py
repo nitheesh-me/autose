@@ -876,9 +876,11 @@ def test_fact_edit_approval():
 
 # -- DR-045.c20: a stored answer reopens as the same text ----------------------------------
 
+#: Stands for "no `answer` key", distinct from any value a stored answer can hold.
+MISSING = object()
 ANSWERS = st.one_of(st.text(st.characters(blacklist_categories=("Cs",)), max_size=40),
                     st.integers(min_value=-10**6, max_value=10**6), st.booleans(), st.none(),
-                    st.just("missing"))
+                    st.just(MISSING))
 
 
 @mirrors("logic.persistence.TurnRecord.from_dict")
@@ -886,9 +888,9 @@ ANSWERS = st.one_of(st.text(st.characters(blacklist_categories=("Cs",)), max_siz
 @given(value=ANSWERS)
 def test_answer_of(model, value):
     """`str(document.get("answer", ""))`, on the JSON values a stored answer can hold."""
-    document = {} if value == "missing" else {"answer": value}
-    lean = model("session_answer_of", **({} if value == "missing" else {"v": value,
-                                                                        "float": False}))
+    document = {} if value is MISSING else {"answer": value}
+    lean = model("session_answer_of", **({} if value is MISSING else {"v": value,
+                                                                       "float": False}))
     assert lean == TurnRecord.from_dict(document).answer
 
 
