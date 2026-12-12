@@ -401,6 +401,16 @@ def test_a_secret_inside_the_workspace_is_still_hidden(tmp_path, monkeypatch):
     assert sandbox.resolve_mount(table, str(home / "notes.txt")).kind == sandbox.RW
 
 
+@needs_sandbox
+def test_a_worktree_s_git_file_cannot_be_repointed(machine):
+    """Review round 2: in a linked worktree `.git` is a file naming the git directory."""
+    workspace, _, _ = machine
+    marker = workspace.root / ".git"
+    marker.write_text("gitdir: /nowhere/.git/worktrees/ws\n")
+    execute(workspace, "mkdir -p evil/hooks; echo 'gitdir: ./evil' > .git; mv .git g2; rm -f .git")
+    assert marker.read_text() == "gitdir: /nowhere/.git/worktrees/ws\n"
+
+
 def test_a_home_pointed_elsewhere_still_hides_the_account_s_own(tmp_path, monkeypatch):
     account = sandbox._account_home()
     if not account or not os.path.isdir(account) or account == "/":

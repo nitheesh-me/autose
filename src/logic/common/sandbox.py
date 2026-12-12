@@ -306,9 +306,12 @@ def _policy_inputs(
             git for git in (os.path.join(root, ".git"),)
             if os.path.isdir(git) and not os.path.islink(git)
         ],
+        # A linked worktree's or submodule's `.git` is a file naming its
+        # git directory: read-only, or a command could point it at one it made.
         protected=[
-            path for name in (".git/config", ".git/hooks")
+            path for name in (".git", ".git/config", ".git/hooks")
             if exists(path := os.path.join(root, name)) and not os.path.islink(path)
+            and (name != ".git" or os.path.isfile(path))
         ],
         hidden=[path for path in hidden if not _under(root, path)],
     )
