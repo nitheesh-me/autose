@@ -93,6 +93,24 @@ class _TextExtractor(HTMLParser):
         return re.sub(r"[ \t]+", " ", re.sub(r"\n\s*", "\n", joined)).strip()
 
 
+#: NAT64's well-known prefix (RFC 6052): `ipaddress` calls these addresses
+#: global, but a NAT64 gateway forwards one to the IPv4 address in its last
+#: 32 bits, which may be loopback or private.
+_NAT64 = ipaddress.ip_network("64:ff9b::/96")
+
+
+def _is_public(ip: ipaddress.IPv4Address | ipaddress.IPv6Address) -> bool:
+    """Whether *ip* is global, and so is any IPv4 address it stands for."""
+    if not ip.is_global:
+        return False
+    if isinstance(ip, ipaddress.IPv6Address):
+        if ip in _NAT64:
+            return ipaddress.IPv4Address(int(ip) & 0xFFFFFFFF).is_global
+        if ip.ipv4_mapped is not None:
+            return ip.ipv4_mapped.is_global
+    return True
+
+
 def _refuse_non_public_url(url: str) -> str | None:
     """Return an error string unless *url* is an http(s) URL on a global address."""
     match = _URL_PREFIX.match(url.strip())
@@ -101,19 +119,24 @@ def _refuse_non_public_url(url: str) -> str | None:
     host = match.group(2)
     try:
         addresses = {info[4][0] for info in socket.getaddrinfo(host, None)}
-    except socket.gaierror as exc:
+    except (socket.gaierror, UnicodeError) as exc:
+        # UnicodeError: a label IDNA cannot encode (longer than 63 characters, say).
         return f"Error: could not resolve host '{host}': {exc}"
     for address in addresses:
         try:
             ip = ipaddress.ip_address(address)
         except ValueError:
             continue
-        if not ip.is_global:
-            return (
-                f"Error: '{host}' resolves to a non-public address ({address}); "
-                "fetching internal or private network locations is not allowed."
-            )
+        if not _is_public(ip):
+            return "Error: " + _non_public_reason(host, str(address))
     return None
+
+
+def _non_public_reason(host: str, address: str) -> str:
+    return (
+        f"'{host}' resolves to a non-public address ({address}); "
+        "fetching internal or private network locations is not allowed."
+    )
 
 
 class NonPublicAddressError(OSError):
@@ -127,9 +150,9 @@ class NonPublicAddressError(OSError):
 def _public_addresses(host: str, port: int) -> list[tuple[str, int]]:
     """Resolve *host* once and return where to connect, all of it checked.
 
-    Raises :class:`NonPublicAddressError` if any address is not global, the
-    same rule as :func:`_refuse_non_public_url`. An answer that is not an IP
-    address is never connected to.
+    Raises :class:`NonPublicAddressError` if any address is not public
+    (:func:`_is_public`), the same rule as :func:`_refuse_non_public_url`. An
+    answer that is not an IP address is never connected to.
     """
     infos = socket.getaddrinfo(host, port, 0, socket.SOCK_STREAM)
     targets: list[tuple[str, int]] = []
@@ -139,11 +162,8 @@ def _public_addresses(host: str, port: int) -> list[tuple[str, int]]:
             ip = ipaddress.ip_address(address)
         except ValueError:
             continue
-        if not ip.is_global:
-            raise NonPublicAddressError(
-                f"Error: '{host}' resolves to a non-public address ({address}); "
-                "fetching internal or private network locations is not allowed."
-            )
+        if not _is_public(ip):
+            raise NonPublicAddressError(_non_public_reason(host, address))
         targets.append((address, port))
     if not targets:
         raise OSError(f"getaddrinfo returned no usable address for '{host}'")
@@ -292,7 +312,9 @@ def fetch_url(
         )
     except urllib.error.HTTPError as exc:
         return f"Error: HTTP {exc.code} fetching {url}"
-    except (urllib.error.URLError, TimeoutError) as exc:
+    except (urllib.error.URLError, TimeoutError, ValueError) as exc:
+        # ValueError: a host http.client or IDNA cannot use (`InvalidURL`,
+        # `UnicodeError`), on the first URL or a redirect's.
         refused = _refused_connection(exc)
         if refused:
             return (
@@ -357,7 +379,7 @@ def web_search(
         )
     except urllib.error.HTTPError as exc:
         return f"Error: search backend returned HTTP {exc.code}"
-    except (urllib.error.URLError, TimeoutError) as exc:
+    except (urllib.error.URLError, TimeoutError, ValueError) as exc:
         refused = _refused_connection(exc)
         if refused:
             return (

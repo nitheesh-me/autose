@@ -31,6 +31,17 @@ from logic.common.tools.web import (
     web_search,
 )
 
+_PROXY_VARIABLES = ("http_proxy", "HTTP_PROXY", "https_proxy", "HTTPS_PROXY", "all_proxy",
+                    "ALL_PROXY", "no_proxy", "NO_PROXY")
+
+
+@pytest.fixture(autouse=True)
+def no_ambient_proxy(monkeypatch):
+    """A proxy in the shell that runs the tests would take every request: these tests are
+    about direct connections, so they run without one (a test that wants one sets it)."""
+    for name in _PROXY_VARIABLES:
+        monkeypatch.delenv(name, raising=False)
+
 
 def _serve(handler) -> tuple[str, socketserver.TCPServer]:
     server = socketserver.TCPServer(("127.0.0.1", 0), handler)
@@ -243,6 +254,83 @@ def test_a_percent_encoded_host_is_checked_as_urllib_reads_it(monkeypatch, inter
     assert "'a.priv.test' resolves to a non-public address (127.0.0.1)" in result
 
 
+def test_an_https_rebinding_name_is_refused_before_tls(internal_target, rebinding_name):
+    """The HTTPS handler's connections are checked too: the refusal comes when
+    connecting, before any TLS (the loopback server does not speak it)."""
+    port = internal_target.rsplit(":", 1)[1]
+    result = fetch_url(f"https://rebind.test:{port}/latest/meta-data/")
+    assert "SECRET-INTERNAL-METADATA" not in result
+    assert "non-public address when connecting" in result
+
+
+def test_https_keeps_the_url_host_for_tls(monkeypatch):
+    """Only the lookup is replaced: TLS is still asked for the URL's host name
+    (SNI and certificate check), not the address connected to."""
+    import ssl
+
+    seen: dict[str, object] = {}
+
+    class Stop(Exception):
+        pass
+
+    class Sock:
+        def setsockopt(self, *args):
+            pass
+
+        def close(self):
+            pass
+
+    def create_connection(address, *args, **kwargs):
+        seen["address"] = address
+        return Sock()
+
+    def getaddrinfo(host, port, *args, **kwargs):
+        return [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("93.184.216.34", port))]
+
+    def wrap_socket(self, sock, server_hostname=None, **kwargs):
+        seen["server_hostname"] = server_hostname
+        seen["check_hostname"] = self.check_hostname
+        raise Stop
+
+    monkeypatch.setattr(socket, "getaddrinfo", getaddrinfo)
+    monkeypatch.setattr(socket, "create_connection", create_connection)
+    monkeypatch.setattr(ssl.SSLContext, "wrap_socket", wrap_socket)
+    with pytest.raises(Stop):
+        _guarded_opener().open("https://pub.test/", timeout=5)
+    assert seen == {"address": ("93.184.216.34", 443), "server_hostname": "pub.test",
+                    "check_hostname": True}
+
+
+@pytest.mark.parametrize("address", ["64:ff9b::7f00:1", "64:ff9b::a00:1", "::ffff:127.0.0.1"])
+def test_an_ipv6_address_wrapping_a_private_ipv4_is_refused(monkeypatch, address):
+    """`ipaddress` calls NAT64's `64:ff9b::7f00:1` global, but a NAT64 gateway
+    forwards it to 127.0.0.1. Both checks refuse it."""
+    def getaddrinfo(host, port, *args, **kwargs):
+        return [(socket.AF_INET6, socket.SOCK_STREAM, 6, "", (address, port or 0, 0, 0))]
+
+    monkeypatch.setattr(socket, "getaddrinfo", getaddrinfo)
+    assert "non-public address" in (_refuse_non_public_url("http://nat64.test/") or "")
+    with pytest.raises(NonPublicAddressError):
+        web._public_addresses("nat64.test", 80)
+
+
+def test_a_nat64_address_of_a_public_ipv4_is_allowed(monkeypatch):
+    def getaddrinfo(host, port, *args, **kwargs):
+        return [(socket.AF_INET6, socket.SOCK_STREAM, 6, "", ("64:ff9b::808:808", port or 0, 0, 0))]
+
+    monkeypatch.setattr(socket, "getaddrinfo", getaddrinfo)
+    assert _refuse_non_public_url("http://nat64.test/") is None
+    assert web._public_addresses("nat64.test", 80) == [("64:ff9b::808:808", 80)]
+
+
+@pytest.mark.parametrize("url", ["http://" + "a" * 70 + ".test/", "http://pub.test:80@127.0.0.1/"])
+def test_a_host_urllib_cannot_use_is_an_error_string(url, first_hop_on_loopback):
+    """A label IDNA cannot encode, or a host `http.client` refuses, ends as an
+    `Error:` string from the tool, not an exception out of it."""
+    result = fetch_url(url)
+    assert result.startswith("Error:")
+
+
 def test_web_search_reports_a_refused_connection(monkeypatch):
     """The search tool translates the same refusal into its own message."""
 
@@ -278,8 +366,6 @@ def test_a_proxied_request_connects_to_the_proxy(monkeypatch, internal_target):
     refused for being on loopback. The URL's own host is still checked first."""
     port = internal_target.rsplit(":", 1)[1]
     monkeypatch.setenv("http_proxy", internal_target)
-    monkeypatch.delenv("no_proxy", raising=False)
-    monkeypatch.delenv("NO_PROXY", raising=False)
     real = socket.getaddrinfo
 
     def getaddrinfo(host, port_, *args, **kwargs):

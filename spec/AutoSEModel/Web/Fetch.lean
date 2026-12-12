@@ -17,7 +17,8 @@ Abstractions.
   that parses is not global, and tries the addresses that parse, in order, connecting to IP
   literals only (`_connect_checked`), so nothing is looked up again. The model before that fix
   is kept as `openChainBefore` and `fetchUrlBefore`, for the witnesses it refutes. Requests sent
-  through a proxy the user configured are not modelled (the proxy resolves the host).
+  through a proxy the user configured (`http_proxy`, `https_proxy`) are not modelled: they go to
+  the proxy, which resolves the host, so every result below is for a fetch with no proxy.
 * urllib is an oracle where AutoSE does not decide: `connHost url` is the host `http.client`
   connects to (urllib's `_splithost` + `unquote`, then the port split), `serve addr url` what the
   server at that address answers, a redirect's `Location` already made absolute by urllib

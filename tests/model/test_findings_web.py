@@ -16,6 +16,15 @@ import pytest
 
 from logic.common.tools import web
 
+
+@pytest.fixture(autouse=True)
+def no_ambient_proxy(monkeypatch):
+    """A proxy in the shell would take these requests; the repros are about direct ones."""
+    for name in ("http_proxy", "HTTP_PROXY", "https_proxy", "HTTPS_PROXY", "all_proxy",
+                 "ALL_PROXY", "no_proxy", "NO_PROXY"):
+        monkeypatch.delenv(name, raising=False)
+
+
 #: Where each finding is reported (an issue, or a private security advisory).
 REPORTS = {1: 'GHSA-p87p-2c7r-f56j'}
 

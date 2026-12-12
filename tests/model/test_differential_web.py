@@ -47,7 +47,7 @@ def _addr(i: int) -> list[object]:
         ip = ipaddress.ip_address(text)
     except ValueError:
         return [i, False, False]
-    return [i, True, ip.is_global]
+    return [i, True, web._is_public(ip)]
 
 
 class _FakeSock:
@@ -134,7 +134,7 @@ def _classify(msg: str, tool: str) -> list[object]:
         return ["blocked", _refusal(msg.split(blocked, 1)[1])]
     refused = "reached a non-public address when connecting, which was refused. "
     if refused in msg:
-        return ["connect_refused", _refusal(msg.split(refused, 1)[1])]
+        return ["connect_refused", _refusal("Error: " + msg.split(refused, 1)[1])]
     if tool == "fetch":
         if msg.startswith("Error: HTTP "):
             return ["http", int(msg.split()[2])]

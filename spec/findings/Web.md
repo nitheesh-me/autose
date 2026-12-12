@@ -2,7 +2,7 @@
 
 Lean: `spec/AutoSEModel/Web/` (`Fetch`, `FetchClaims` for DR-023; `Labels` for the open clause
 of DR-063.c6). Repros: `tests/model/test_findings_web.py` (strict xfail, reason
-`model finding, Web-<n>`). No real network was used: `socket.getaddrinfo` and
+`model finding, Web-<n>`, until fixed; Web-1's are ordinary regression tests since the fix). No real network was used: `socket.getaddrinfo` and
 `socket.create_connection` were replaced by fakes, and urllib's own redirect handling ran on top
 of them. The repro script was run with `python3 -B`; the output shown is what it printed.
 
@@ -39,7 +39,8 @@ Is any of c1–c4, as written, refuted by the separate lookup or the different p
 The gap is between "the check ran" and "the connection went where the check looked". The DR
 promises that too, in its Consequences: "A public URL can no longer be used to reach a private
 address by redirection". I added that sentence as DR-023.c6 and refuted it below. The model also
-proves the positive side (`stable_world_connects_only_global`, untagged): with a resolver whose
+proves the positive side (`stable_world_connects_only_global_before`, untagged, on the model
+before the fix): with a resolver whose
 answers do not change, and urllib connecting to the host the guard parsed, no connection reaches
 a non-global address. So the two gaps below are the only way in.
 

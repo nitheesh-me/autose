@@ -7,7 +7,8 @@ whose `Location` fails is raised as `BlockedRedirectError` with no connection to
 tools open through the guarded opener and turn that error into their own outcome (c4); and,
 since GHSA-p87p-2c7r-f56j, no connection reaches an address that is not global, whatever DNS
 answers and however urllib reads the host (c6), because the connection checks the one answer it
-connects with.
+connects with. All of this is for a fetch with no proxy configured: a request urllib sends to a
+proxy goes to the proxy, which resolves the host itself, and is not modelled.
 
 Before that fix the check and the connection each asked DNS, and urllib parsed the host again,
 so the address checked need not be the address connected to: `public_url_reaches_private_before`
@@ -243,7 +244,7 @@ theorem openChain_safe (w : World) : ∀ (fuel t : Nat) (visited : List (List Ch
               exact openChain_safe w _ _ _ _
 
 /-- DR-023.c6: a public URL can no longer be used to reach a private address by redirection,
-nor without one. For every world (DNS answers that change between lookups included, and any
+nor without one, when no proxy is configured. For every world (DNS answers that change between lookups included, and any
 host urllib reads from a URL) and every URL, no connection `fetch_url` or `web_search` makes
 goes to an address that parses and is not global. -/
 @[dr_claim "DR-023.c6"]
