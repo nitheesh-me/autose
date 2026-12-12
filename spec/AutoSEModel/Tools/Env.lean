@@ -67,9 +67,11 @@ inductive EnvArg where
   | stripped
   /-- `env=_unbuffered_environment()`. -/
   | strippedUnbuffered
-  /-- `env=environment`, built from `child_environment()` (`run_git`'s `_git_environment`, and
-  `_read_carried`'s copy with no trace output and no global config). -/
+  /-- `env=environment`, built from `child_environment()` in `run_git` (`_git_environment`). -/
   | strippedGit
+  /-- `env=_reading_environment()`: `child_environment()` with no trace output and no global
+  config, for `_read_carried`'s config reads (DR-025.c911). -/
+  | strippedReading
   /-- No `env=`: the child inherits `os.environ` whole. -/
   | inherited
   deriving DecidableEq, Repr
@@ -91,7 +93,7 @@ def sites : List Site :=
     ⟨"logic.common.processes.BackgroundProcess.launch", "subprocess.Popen", .strippedUnbuffered⟩,
     ⟨"logic.common.processes.BackgroundProcess._signal_windows", "subprocess.run", .inherited⟩,
     ⟨"logic.common.repository._invoke", "subprocess.run", .strippedGit⟩,
-    ⟨"logic.common.repository._read_carried", "subprocess.run", .strippedGit⟩,
+    ⟨"logic.common.repository._read_carried", "subprocess.run", .strippedReading⟩,
     ⟨"logic.common.sandbox._probe", "subprocess.run", .stripped⟩,
     ⟨"logic.common.tools.filesystem._match_in_child", "subprocess.Popen", .stripped⟩,
     ⟨"logic.common.tools.shell.run_command", "subprocess.run", .stripped⟩,
@@ -375,5 +377,41 @@ theorem kept_path_outside (inside : String → Bool) (path : String) :
   have := (List.mem_filter.mp he).2
   simp only [Bool.and_eq_true, Bool.not_eq_true'] at this
   exact this
+
+/-! ## Claims over the sites table -/
+
+/-- DR-073: exactly one site starts a child with no `env=`, so it inherits AutoSE's whole
+environment: the Windows `taskkill` in `processes.py`. -/
+@[dr_claim "DR-073.c7"]
+theorem taskkill_only_inherits :
+    sites.filter (·.env == .inherited) = [⟨taskkill, "subprocess.run", .inherited⟩] := by
+  decide
+
+/-- DR-064: background commands (the two `Popen` calls in `BackgroundProcess.launch`, POSIX and
+Windows) get `_unbuffered_environment()`, which holds `PYTHONUNBUFFERED=1`. That a Python child
+then writes each line when it prints it is Python's documented meaning of the variable; the model
+covers AutoSE's half, that the variable is set. -/
+@[dr_claim "DR-064.c3"]
+theorem background_unbuffered (upper : String → String) (env : Env) :
+    (∀ s ∈ sites, s.function = "logic.common.processes.BackgroundProcess.launch" →
+      s.env = .strippedUnbuffered) ∧
+    (sites.filter (·.function == "logic.common.processes.BackgroundProcess.launch")).length = 2 ∧
+    get (unbufferedEnv upper env) "PYTHONUNBUFFERED" = some "1" :=
+  ⟨by decide, by decide, get_setKey _ _ _⟩
+
+/-- DR-025: every git subcommand goes through `run_git`'s `_invoke` (the one site whose
+environment is `run_git`'s; `_read_carried` only reads a config file, in its own environment),
+and that environment holds `GIT_OPTIONAL_LOCKS=0`, `GIT_PAGER=cat` and `GIT_TERMINAL_PROMPT=0`.
+What git does with them is git's documented behaviour; the model covers AutoSE's half, that they
+are set on every call. -/
+@[dr_claim "DR-025.c7"]
+theorem git_hardened_every_call (upper : String → String) (env : Env) :
+    sites.filter (·.env == .strippedGit) =
+      [⟨"logic.common.repository._invoke", "subprocess.run", .strippedGit⟩] ∧
+    get (gitEnv upper env) "GIT_OPTIONAL_LOCKS" = some "0" ∧
+    get (gitEnv upper env) "GIT_PAGER" = some "cat" ∧
+    get (gitEnv upper env) "GIT_TERMINAL_PROMPT" = some "0" :=
+  let h := git_env upper env
+  ⟨by decide, h.1, h.2.1, h.2.2.1⟩
 
 end AutoSE.Tools.Env

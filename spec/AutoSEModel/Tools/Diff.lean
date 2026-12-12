@@ -184,7 +184,8 @@ def facts : Json :=
     ("env_sites", toJson (Env.sites.map fun s => Json.mkObj [("function", toJson s.function),
       ("call", toJson s.call), ("env", toJson (match s.env with
         | .stripped => "child_environment()" | .strippedUnbuffered => "_unbuffered_environment()"
-        | .strippedGit => "environment" | .inherited => "none"))])),
+        | .strippedGit => "environment" | .strippedReading => "_reading_environment()"
+        | .inherited => "none"))])),
     ("matches_name_callers", toJson Names.matchesNameCallers),
     ("matcher_calls", toJson Names.matcherCalls),
     ("skip_directories", toJson Names.skipDirectories),

@@ -55,8 +55,8 @@ id = "CODE.failure-message-for-user"
 file = "src/logic/session.py"
 quote = "AutoSE's own errors are written for the user"
 kind = "ux"
-scope = "out-of-scope"
-reason = "Terminal rendering of a failed turn's answer (src/tui/render.py outcome_panel); tested in tests/model/test_findings_agentloop.py."
+scope = "model"
+reason = ""
 python = ["logic.session.failure_message"]
 
 [[claim]]

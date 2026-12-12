@@ -71,9 +71,9 @@ python = ["logic.inference.ollama_chat.OllamaChatModel._raise_for_http_error", "
 id = "DR-079.c9"
 quote = "Its `stream` handles a failure as the OpenAI-compatible `stream` does: a transient status, a dropped connection or an HTTP protocol error falls back to the retried non-streaming request, and any other network error ends the run with `InferenceTimeoutError`."
 kind = "liveness"
-scope = "out-of-scope"
-reason = "Ollama's NDJSON stream is not in the model; tests/test_ollama_chat_errors.py checks each case against the shared handling the model proves for the OpenAI-compatible stream (DR-078, DR-082)."
-python = []
+scope = "model"
+reason = ""
+python = ["logic.inference.ollama_chat.OllamaChatModel.stream", "logic.inference.ollama_chat.OllamaChatModel._raise_for_http_error", "logic.inference.openai_compatible.OpenAICompatibleChatModel.stream", "logic.inference.openai_compatible.OpenAICompatibleChatModel._post"]
 
 [[claim]]
 id = "DR-079.c10"
@@ -87,9 +87,9 @@ python = ["logic.inference.openai_compatible._raise_for_per_minute_limit", "logi
 id = "DR-079.c11"
 quote = "An error Ollama sends inside a stream whose text holds \"rate limit\" is retried like a 429"
 kind = "liveness"
-scope = "out-of-scope"
-reason = "The fallback is in Ollama's NDJSON stream, which is not in the model (as for DR-079.c9); tests/test_rate_limits.py::test_ollama_s_in_stream_rate_limit_is_retried_like_a_429 checks it. The classification is DR-079.c12."
-python = []
+scope = "model"
+reason = ""
+python = ["logic.inference.ollama_chat.OllamaChatModel.stream", "logic.inference.ollama_chat._RateLimitedInStream", "logic.inference.ollama_chat._NativeAccumulator.absorb", "logic.inference.openai_compatible.OpenAICompatibleChatModel._post"]
 
 [[claim]]
 id = "DR-079.c12"

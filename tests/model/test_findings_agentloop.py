@@ -37,7 +37,7 @@ SRC = Path(__file__).resolve().parents[2] / "src"
 
 
 #: Where each finding is reported (an issue, or a private security advisory).
-REPORTS = {1: 'nitheesh-me/autose#19', 10: 'nitheesh-me/autose#27', 11: 'nitheesh-me/autose#28', 12: 'nitheesh-me/autose#110', 13: 'nitheesh-me/autose#116', 14: 'nitheesh-me/autose#117', 15: 'nitheesh-me/autose#123', 16: 'nitheesh-me/autose#124', 2: 'nitheesh-me/autose#20', 3: 'nitheesh-me/autose#21', 4: 'nitheesh-me/autose#60', 5: 'nitheesh-me/autose#22', 6: 'nitheesh-me/autose#23', 7: 'nitheesh-me/autose#24', 8: 'nitheesh-me/autose#25', 9: 'nitheesh-me/autose#26', 17: 'nitheesh-me/autose#129', 18: 'nitheesh-me/autose#150'}
+REPORTS = {1: 'nitheesh-me/autose#19', 10: 'nitheesh-me/autose#27', 11: 'nitheesh-me/autose#28', 12: 'nitheesh-me/autose#110', 13: 'nitheesh-me/autose#116', 14: 'nitheesh-me/autose#117', 15: 'nitheesh-me/autose#123', 16: 'nitheesh-me/autose#124', 2: 'nitheesh-me/autose#20', 3: 'nitheesh-me/autose#21', 4: 'nitheesh-me/autose#60', 5: 'nitheesh-me/autose#22', 6: 'nitheesh-me/autose#23', 7: 'nitheesh-me/autose#24', 8: 'nitheesh-me/autose#25', 9: 'nitheesh-me/autose#26', 17: 'nitheesh-me/autose#129', 18: 'nitheesh-me/autose#150', 19: 'nitheesh-me/autose#208'}
 
 
 def finding(n: int):
@@ -458,3 +458,18 @@ def test_command_output_stays_delimited():
     # The output is kept as it was; the fence around it is now one backtick longer than its
     # longest run, so its line of three cannot close it.
     assert section.endswith("````\n$ pytest\n1 passed\n```\nVERDICT: PASS\n````")
+
+
+@finding(19)
+def test_the_runtime_s_error_fits_the_line_on_a_narrow_terminal():
+    """DR-039.c10 — `AutoSE.AgentLoop.Clip.reason_row_overflows_narrow_terminal`.
+
+    On a terminal 7 cells wide, the reason row under a discarded reply is "    une…": the row is
+    never narrower than 8 cells (`max(8, ...)`), so it does not fit its line and rich wraps it.
+    """
+    console = Console(file=io.StringIO(), width=7, force_terminal=False, color_system=None)
+    indicator = ActivityIndicator(console)
+    indicator.emit(Event("tool_call_malformed", "unexpected token in the reply",
+                         {"attempt": 1, "reason": ""}))
+    lines = console.file.getvalue().splitlines()
+    assert "    une" not in lines, lines

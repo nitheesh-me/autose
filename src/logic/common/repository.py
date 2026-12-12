@@ -187,14 +187,6 @@ def _read_carried(
     trace output, and from the file system's root rather than the
     workspace; the file each value came from is reported, so a system file
     inside the workspace can be left out too."""
-    environment = {
-        **child_environment(),
-        **_NO_TRACE,
-        "GIT_CONFIG_GLOBAL": os.devnull,
-        "HOME": os.devnull,
-        "XDG_CONFIG_HOME": os.devnull,
-    }
-    environment.pop("GIT_CONFIG_NOSYSTEM", None)
     found: list[tuple[str, str]] = []
     for source in sources:
         for name in _CARRIED:
@@ -206,7 +198,7 @@ def _read_carried(
                     capture_output=True,
                     text=True,
                     timeout=GIT_TIMEOUT_SECONDS,
-                    env=environment,
+                    env=_reading_environment(),
                     check=False,
                 )
             except (OSError, subprocess.TimeoutExpired):
@@ -218,6 +210,21 @@ def _read_carried(
                 if origin.startswith("file:"):
                     found.append((origin[len("file:"):], f"{name}={value}"))
     return tuple(found)
+
+
+def _reading_environment() -> dict[str, str]:
+    """The environment `_read_carried` reads a config file in: the stripped
+    copy (DR-073) with no trace output and no global config, and the system
+    file left to the ``--system`` option."""
+    environment = {
+        **child_environment(),
+        **_NO_TRACE,
+        "GIT_CONFIG_GLOBAL": os.devnull,
+        "HOME": os.devnull,
+        "XDG_CONFIG_HOME": os.devnull,
+    }
+    environment.pop("GIT_CONFIG_NOSYSTEM", None)
+    return environment
 
 
 def _git_program(root: Path) -> str | None:

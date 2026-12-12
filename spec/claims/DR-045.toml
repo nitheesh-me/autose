@@ -119,24 +119,24 @@ python = ["logic.workflows.staged.StagedWorkflow.stream", "logic.workflows.stage
 id = "DR-045.c15"
 quote = "That message names the files already changed and how to review or revert them."
 kind = "safety"
-scope = "out-of-scope"
-reason = "Message text: DR-030's `_cancellation_message`, which the model does not render; tested in tests/test_staged_workflow.py."
-python = ["logic.workflows.staged._cancellation_message"]
+scope = "model"
+reason = ""
+python = ["logic.workflows.staged._cancellation_message", "logic.workflows.staged._what_was_kept"]
 
 [[claim]]
 id = "DR-045.c16"
 quote = "How to review or revert them is said in the words of the Adapter that shows the message."
 kind = "safety"
-scope = "out-of-scope"
-reason = "Message text and Adapter wiring: `_cancellation_message` appends `WorkflowRequest.review_words()`, the request's `review_changes` (fixed words, or a function of the run's recorded changes), which the bridge sets to the dashboard's controls; tested in tests/test_session.py, tests/test_staged_workflow.py, tests/test_gui.py and tests/model/test_findings_dashboard.py."
+scope = "model"
+reason = ""
 python = ["logic.workflows.staged._cancellation_message", "logic.workflows.staged.StagedWorkflow._check_cancelled", "logic.workflows.base.WorkflowRequest", "logic.workflows.base.WorkflowRequest.review_words", "logic.session.Session.review_changes_with", "logic.session.Session._run", "gui.bridge.SessionBridge._open_session"]
 
 [[claim]]
 id = "DR-045.c17"
 quote = "The terminal names `/diff` and `/undo` (DR-024)."
 kind = "safety"
-scope = "out-of-scope"
-reason = "Message text: the default `TERMINAL_REVIEW_CHANGES`, which the terminal and the JSON adapter keep; tested in tests/test_session.py and tests/test_staged_workflow.py."
+scope = "model"
+reason = ""
 python = ["logic.workflows.base.WorkflowRequest", "logic.session.Session._run", "logic.workflows.staged._cancellation_message"]
 
 [[claim]]
@@ -151,9 +151,9 @@ python = ["gui.bridge.dashboard_review_changes", "gui.bridge.SessionBridge._open
 id = "DR-045.c19"
 quote = "It does not name the session bar's Changes button, whose label is hidden on a narrow screen."
 kind = "ux"
-scope = "out-of-scope"
-reason = "Browser layout: `.sb-label` is hidden at max-width 760px in gui/static/app.css, and no wording of the bridge's `dashboard_review_changes` names the button; tested in tests/test_gui.py."
-python = ["gui.bridge.dashboard_review_changes", "gui.bridge.SessionBridge._open_session"]
+scope = "model"
+reason = ""
+python = ["gui.bridge.dashboard_review_changes"]
 
 [[claim]]
 id = "DR-045.c20"
@@ -167,14 +167,14 @@ python = ["logic.workflows.base.WorkflowRequest", "logic.session.Session._run"]
 id = "DR-045.c21"
 quote = "\"Undo these changes\" is named only when undo could put back one of the stopped run's changes, which makes that run the one the button reverts (DR-024, #102)."
 kind = "safety"
-scope = "out-of-scope"
-reason = "Message text against browser code: `dashboard_review_changes` names the button exactly when one of the stopped run's changes has `never_restorable` None; the stopped run is the newest, so `Session._turn_to_undo` then picks it, and diff.js shows the button only on `undo_turn`; tested one case each in tests/test_gui.py, end to end there and in tests/model/test_findings_dashboard.py against the bridge's `undo_turn`."
+scope = "model"
+reason = ""
 python = ["gui.bridge.dashboard_review_changes", "logic.workflows.base.WorkflowRequest.review_words", "logic.common.changes.never_restorable", "logic.session.Session._turn_to_undo", "logic.session.Session.undo_turn"]
 
 [[claim]]
 id = "DR-045.c22"
 quote = "When AutoSE kept no copy of any of the run's changes, the message names no control and says why they cannot be reviewed or undone there."
 kind = "ux"
-scope = "out-of-scope"
-reason = "Message text: `dashboard_review_changes` gives each change's `never_restorable` reason; tested in tests/test_gui.py."
+scope = "model"
+reason = ""
 python = ["gui.bridge.dashboard_review_changes", "logic.common.changes.never_restorable"]
