@@ -1,5 +1,5 @@
 {
- "commit": "1bee27af72bf81854927478ae18123216e2f5668",
+ "commit": "719711a1785d6b7966c0911a73fbf718bdc9a061",
  "part1": {
   "drs": [
    {
@@ -420,9 +420,11 @@
      },
      {"id": "DR-007.c5", "kind": "safety", "quote": "Applies all validated replacements in one pass, from the end of the file toward the beginning, so replacement order in the request cannot affect the result.", "scope": "model", "status": "proved", "reason": "", "theorems": [{"decl": "AutoSE.Tools.Edit.order_independent", "file": "spec/AutoSEModel/Tools/EditClaims.lean", "line": 166, "axioms": ["propext", "Quot.sound"]}], "python": ["logic.common.tools.editing.edit_file"], "differential_tests": ["test_differential_tools.py::test_edit_file"]},
      {"id": "DR-007.c6", "kind": "safety", "quote": "Preserves file encoding characteristics (UTF-8 BOM, consistent CRLF line endings) through a successful edit.", "scope": "model", "status": "proved", "reason": "", "theorems": [{"decl": "AutoSE.Tools.Edit.encoding_preserved", "file": "spec/AutoSEModel/Tools/EditClaims.lean", "line": 187, "axioms": ["propext", "Quot.sound"]}], "python": ["logic.common.tools.editing._text_of", "logic.common.tools.editing._is_consistently_crlf", "logic.common.tools.editing._write_once"], "differential_tests": ["test_differential_tools.py::test_edit_file"]},
-     {"id": "DR-007.c7", "kind": "safety", "quote": "Writes the file once per successful call and reports a concise changed-block count.", "scope": "model", "status": "proved", "reason": "", "theorems": [{"decl": "AutoSE.Tools.Edit.writes_once_and_counts", "file": "spec/AutoSEModel/Tools/EditClaims.lean", "line": 198, "axioms": ["propext", "Quot.sound"]}], "python": ["logic.common.tools.editing._write_once", "logic.common.tools.editing.edit_file"], "differential_tests": ["test_differential_tools.py::test_edit_file"]}
+     {"id": "DR-007.c7", "kind": "safety", "quote": "Writes the file once per successful call and reports a concise changed-block count.", "scope": "model", "status": "proved", "reason": "", "theorems": [{"decl": "AutoSE.Tools.Edit.writes_once_and_counts", "file": "spec/AutoSEModel/Tools/EditClaims.lean", "line": 198, "axioms": ["propext", "Quot.sound"]}], "python": ["logic.common.tools.editing._write_once", "logic.common.tools.editing.edit_file"], "differential_tests": ["test_differential_tools.py::test_edit_file"]},
+     {"id": "DR-007.c8", "kind": "architecture", "quote": "Keep one edit tool, and give it a bounded batch schema", "scope": "model", "status": "proved", "reason": "", "theorems": [{"decl": "AutoSE.DR.DR_007.c8_claim", "file": "spec/AutoSEModel/DR/DR007.lean", "line": 85, "axioms": []}], "python": ["logic.common.tools.BUILTIN_TOOLS"], "differential_tests": []},
+     {"id": "DR-007.c9", "kind": "ux", "quote": "A full-file write tool remains available separately for new files and intentional complete rewrites, with its own description explicitly steering targeted modifications toward the batch edit tool instead.", "scope": "model", "status": "proved", "reason": "", "theorems": [{"decl": "AutoSE.DR.DR_007.c9_claim", "file": "spec/AutoSEModel/DR/DR007.lean", "line": 89, "axioms": []}], "python": ["logic.common.tools.filesystem.write_file"], "differential_tests": ["test_differential_slips.py::test_write_warning"]}
     ],
-    "counts": {"proved": 7, "refuted": 0, "unmodelled": 0, "out-of-scope": 0},
+    "counts": {"proved": 9, "refuted": 0, "unmodelled": 0, "out-of-scope": 0},
     "settled_pct": 100.0
    },
    {
@@ -689,9 +691,23 @@
       "theorems": [{"decl": "AutoSE.Tools.Output.limit_at_least_floor", "file": "spec/AutoSEModel/Tools/Output.lean", "line": 246, "axioms": ["propext", "Classical.choice", "Quot.sound"]}],
       "python": ["logic.common.tool_output.BoundedToolOutput.__init__", "logic.common.tool_output.BoundedToolOutput.clamped"],
       "differential_tests": ["test_differential_tools.py::test_floor_cap"]
-     }
+     },
+     {
+      "id": "DR-011.c7",
+      "kind": "bound",
+      "quote": "At 300 and above, every notice leaves room (about 200 characters at most: 181 for `run_command`'s saved path and a three-digit total, a few more for a longer tool name or total), so the preview holds the beginning, the end, the notice and the path, and is exactly the limit long.",
+      "scope": "model",
+      "status": "proved",
+      "reason": "",
+      "theorems": [{"decl": "AutoSE.DR.DR_011.c7_claim", "file": "spec/AutoSEModel/DR/DR011.lean", "line": 81, "axioms": ["propext", "Classical.choice", "Quot.sound"]}],
+      "python": ["logic.common.tool_output.BoundedToolOutput._preview", "logic.common.tool_output.BoundedToolOutput.apply"],
+      "differential_tests": ["test_differential_tools.py::test_preview"]
+     },
+     {"id": "DR-011.c8", "kind": "bound", "quote": "Should a notice ever leave no room, the preview still keeps the first and the last character of the result and goes past the limit by what the notice takes.", "scope": "model", "status": "proved", "reason": "", "theorems": [{"decl": "AutoSE.DR.DR_011.c8_claim", "file": "spec/AutoSEModel/DR/DR011.lean", "line": 85, "axioms": ["propext", "Classical.choice", "Quot.sound"]}], "python": ["logic.common.tool_output.BoundedToolOutput._preview"], "differential_tests": ["test_differential_tools.py::test_preview"]},
+     {"id": "DR-011.c9", "kind": "architecture", "quote": "This applies uniformly across all complexity tiers and does not add or change any model-facing tool schema.", "scope": "model", "status": "proved", "reason": "", "theorems": [{"decl": "AutoSE.DR.DR_011.c9_claim", "file": "spec/AutoSEModel/DR/DR011.lean", "line": 89, "axioms": []}], "python": ["logic.common.execution.ToolExecutor.execute"], "differential_tests": ["test_differential_approval.py::test_execute", "test_differential_tools.py::test_dispatch", "test_differential_tools.py::test_executor_refuses_names_outside_the_registry"]},
+     {"id": "DR-011.c10", "kind": "safety", "quote": "Saved output may contain sensitive command output and remains locally readable until retention rotates it out.", "scope": "out-of-scope", "status": "out-of-scope", "reason": "A consequence accepted, not a rule; the rotation it relies on is DR-011.c3, the permissions DR-011.c4.", "theorems": [], "python": [], "differential_tests": []}
     ],
-    "counts": {"proved": 5, "refuted": 0, "unmodelled": 0, "out-of-scope": 1},
+    "counts": {"proved": 8, "refuted": 0, "unmodelled": 0, "out-of-scope": 2},
     "settled_pct": 100.0
    },
    {
@@ -796,9 +812,10 @@
     "claims": [
      {"id": "DR-013.c1", "kind": "architecture", "quote": "the **only** edition differentiator is the desktop GUI: `src/gui/` ships in the Pro edition only.", "scope": "out-of-scope", "status": "out-of-scope", "reason": "Superseded by DR-032: the web dashboard ships in both editions. The rule as written is AutoSE.DR.DR_013.guiProOnly; its conflict with DR-032 is AutoSE.DR.DR_013.superseded_by_DR_032.", "theorems": [], "python": [], "differential_tests": []},
      {"id": "DR-013.c2", "kind": "process", "quote": "no such restriction may be introduced through an unrelated code change — a future capability-tiering decision must supersede this DR, not quietly narrow it in passing.", "scope": "out-of-scope", "status": "out-of-scope", "reason": "Documentation/process rule about edition changes.", "theorems": [], "python": [], "differential_tests": []},
-     {"id": "DR-013.c3", "kind": "architecture", "quote": "Because `src/logic/` and `src/tui/` are edition-agnostic by construction (per DR-002), packaging the two editions is a build-time inclusion/exclusion of the `src/gui` adapter against one shared codebase", "scope": "model", "status": "proved", "reason": "", "theorems": [{"decl": "AutoSE.DR.DR_013.edition_agnostic", "file": "spec/AutoSEModel/DR/DR013.lean", "line": 46, "axioms": []}], "python": [], "differential_tests": []}
+     {"id": "DR-013.c3", "kind": "architecture", "quote": "Because `src/logic/` and `src/tui/` are edition-agnostic by construction (per DR-002), packaging the two editions is a build-time inclusion/exclusion of the `src/gui` adapter against one shared codebase", "scope": "model", "status": "proved", "reason": "", "theorems": [{"decl": "AutoSE.DR.DR_013.edition_agnostic", "file": "spec/AutoSEModel/DR/DR013.lean", "line": 46, "axioms": []}], "python": [], "differential_tests": []},
+     {"id": "DR-013.c4", "kind": "architecture", "quote": "There is no tier restriction, no tool-access restriction, and no model-capability restriction between editions today.", "scope": "out-of-scope", "status": "out-of-scope", "reason": "Superseded by DR-032 and DR-054: the knowledge layer and the Design stage's decision record are Pro-only. What still holds, no edition switch in src/, is DR-013.c3.", "theorems": [], "python": [], "differential_tests": []}
     ],
-    "counts": {"proved": 1, "refuted": 0, "unmodelled": 0, "out-of-scope": 2},
+    "counts": {"proved": 1, "refuted": 0, "unmodelled": 0, "out-of-scope": 3},
     "settled_pct": 100.0
    },
    {
@@ -1282,8 +1299,8 @@
     "title": "Budget Against the Window the Runtime Actually Serves",
     "claims": [
      {"id": "DR-022.c1", "kind": "safety", "quote": "The model's architectural maximum moves to a separate `max_context_length` field, which is diagnostic only and must never be used as a budget.", "scope": "model", "status": "proved", "reason": "", "theorems": [{"decl": "AutoSE.Context.Window.maximum_not_a_budget", "file": "spec/AutoSEModel/Context/Window.lean", "line": 134, "axioms": ["propext"]}], "python": ["logic.inference.catalog.ModelInfo", "logic.common.context.ContextBudget.from_tuning", "logic.session.Session.context_limit"], "differential_tests": []},
-     {"id": "DR-022.c2", "kind": "bound", "quote": "`/api/ps`, when the model is loaded — the measured, authoritative value.", "scope": "model", "status": "proved", "reason": "", "theorems": [{"decl": "AutoSE.Context.Advice.served_from_ps", "file": "spec/AutoSEModel/Context/Advice.lean", "line": 84, "axioms": ["propext", "Quot.sound"]}], "python": ["logic.inference.ollama.OllamaCatalog.served_context_lengths", "logic.inference.ollama.OllamaCatalog._to_model_info"], "differential_tests": ["test_differential_context.py::test_to_model_info"]},
-     {"id": "DR-022.c3", "kind": "bound", "quote": "Otherwise `min(OLLAMA_DEFAULT_SERVED_CONTEXT, max_context_length)`, where the constant is Ollama's own documented default of 4096.", "scope": "model", "status": "proved", "reason": "", "theorems": [{"decl": "AutoSE.Context.Advice.served_default", "file": "spec/AutoSEModel/Context/Advice.lean", "line": 102, "axioms": ["propext", "Quot.sound"]}], "python": ["logic.inference.ollama.OllamaCatalog._to_model_info"], "differential_tests": ["test_differential_context.py::test_to_model_info"]},
+     {"id": "DR-022.c2", "kind": "bound", "quote": "`/api/ps`, when the model is loaded — the measured, authoritative value.", "scope": "model", "status": "proved", "reason": "", "theorems": [{"decl": "AutoSE.Context.Advice.served_from_ps", "file": "spec/AutoSEModel/Context/Advice.lean", "line": 85, "axioms": ["propext", "Quot.sound"]}], "python": ["logic.inference.ollama.OllamaCatalog.served_context_lengths", "logic.inference.ollama.OllamaCatalog._to_model_info"], "differential_tests": ["test_differential_context.py::test_to_model_info"]},
+     {"id": "DR-022.c3", "kind": "bound", "quote": "Otherwise `min(OLLAMA_DEFAULT_SERVED_CONTEXT, max_context_length)`, where the constant is Ollama's own documented default of 4096.", "scope": "model", "status": "proved", "reason": "", "theorems": [{"decl": "AutoSE.Context.Advice.served_default", "file": "spec/AutoSEModel/Context/Advice.lean", "line": 103, "axioms": ["propext", "Quot.sound"]}], "python": ["logic.inference.ollama.OllamaCatalog._to_model_info"], "differential_tests": ["test_differential_context.py::test_to_model_info"]},
      {
       "id": "DR-022.c4",
       "kind": "ux",
@@ -1291,7 +1308,7 @@
       "scope": "model",
       "status": "proved",
       "reason": "",
-      "theorems": [{"decl": "AutoSE.Context.Advice.too_small_window_warns", "file": "spec/AutoSEModel/Context/Advice.lean", "line": 935, "axioms": ["propext"]}],
+      "theorems": [{"decl": "AutoSE.Context.Advice.too_small_window_warns", "file": "spec/AutoSEModel/Context/Advice.lean", "line": 947, "axioms": ["propext"]}],
       "python": ["logic.inference.catalog.ModelInfo.is_context_capped", "logic.session._capability_warnings"],
       "differential_tests": ["test_differential_context.py::test_capability_warnings", "test_differential_providers.py::test_providers_capability"]
      },
@@ -2167,13 +2184,13 @@
     "dr": "DR-034",
     "title": "A Served Context Window Gets a Verdict and a Computed Remedy, Not a Fixed Warning",
     "claims": [
-     {"id": "DR-034.c1", "kind": "safety", "quote": "served < `min_usable`", "scope": "model", "status": "proved", "reason": "", "theorems": [{"decl": "AutoSE.Context.Advice.blocking_row", "file": "spec/AutoSEModel/Context/Advice.lean", "line": 229, "axioms": ["propext", "Quot.sound"]}], "python": ["logic.inference.context_advice.advise_context"], "differential_tests": ["test_differential_context.py::test_advise", "test_differential_context.py::test_fact_tables_match_source"]},
-     {"id": "DR-034.c2", "kind": "ux", "quote": "served < 32k, and the model supports more", "scope": "model", "status": "proved", "reason": "", "theorems": [{"decl": "AutoSE.Context.Advice.warning_row", "file": "spec/AutoSEModel/Context/Advice.lean", "line": 264, "axioms": ["propext", "Quot.sound"]}], "python": ["logic.inference.context_advice.advise_context"], "differential_tests": ["test_differential_context.py::test_advise", "test_differential_context.py::test_fact_tables_match_source"]},
-     {"id": "DR-034.c3", "kind": "ux", "quote": "served ≥ 32k but < model max, model partly on CPU", "scope": "model", "status": "proved", "reason": "", "theorems": [{"decl": "AutoSE.Context.Advice.info_partly_on_cpu", "file": "spec/AutoSEModel/Context/Advice.lean", "line": 283, "axioms": ["propext", "Quot.sound"]}], "python": ["logic.inference.context_advice.advise_context"], "differential_tests": ["test_differential_context.py::test_advise", "test_differential_context.py::test_fact_tables_match_source"]},
-     {"id": "DR-034.c4", "kind": "ux", "quote": "served ≥ 32k but < model max, model fully on GPU", "scope": "model", "status": "proved", "reason": "", "theorems": [{"decl": "AutoSE.Context.Advice.info_fully_on_gpu", "file": "spec/AutoSEModel/Context/Advice.lean", "line": 303, "axioms": ["propext", "Quot.sound"]}], "python": ["logic.inference.context_advice.advise_context"], "differential_tests": ["test_differential_context.py::test_advise", "test_differential_context.py::test_fact_tables_match_source"]},
+     {"id": "DR-034.c1", "kind": "safety", "quote": "served < `min_usable`", "scope": "model", "status": "proved", "reason": "", "theorems": [{"decl": "AutoSE.Context.Advice.blocking_row", "file": "spec/AutoSEModel/Context/Advice.lean", "line": 237, "axioms": ["propext", "Quot.sound"]}], "python": ["logic.inference.context_advice.advise_context"], "differential_tests": ["test_differential_context.py::test_advise", "test_differential_context.py::test_fact_tables_match_source"]},
+     {"id": "DR-034.c2", "kind": "ux", "quote": "served < 32k, and the model supports more", "scope": "model", "status": "proved", "reason": "", "theorems": [{"decl": "AutoSE.Context.Advice.warning_row", "file": "spec/AutoSEModel/Context/Advice.lean", "line": 272, "axioms": ["propext", "Quot.sound"]}], "python": ["logic.inference.context_advice.advise_context"], "differential_tests": ["test_differential_context.py::test_advise", "test_differential_context.py::test_fact_tables_match_source"]},
+     {"id": "DR-034.c3", "kind": "ux", "quote": "served ≥ 32k but < model max, model partly on CPU", "scope": "model", "status": "proved", "reason": "", "theorems": [{"decl": "AutoSE.Context.Advice.info_partly_on_cpu", "file": "spec/AutoSEModel/Context/Advice.lean", "line": 291, "axioms": ["propext", "Quot.sound"]}], "python": ["logic.inference.context_advice.advise_context"], "differential_tests": ["test_differential_context.py::test_advise", "test_differential_context.py::test_fact_tables_match_source"]},
+     {"id": "DR-034.c4", "kind": "ux", "quote": "served ≥ 32k but < model max, model fully on GPU", "scope": "model", "status": "proved", "reason": "", "theorems": [{"decl": "AutoSE.Context.Advice.info_fully_on_gpu", "file": "spec/AutoSEModel/Context/Advice.lean", "line": 311, "axioms": ["propext", "Quot.sound"]}], "python": ["logic.inference.context_advice.advise_context"], "differential_tests": ["test_differential_context.py::test_advise", "test_differential_context.py::test_fact_tables_match_source"]},
      {"id": "DR-034.c5", "kind": "architecture", "quote": "It does no I/O, so the terminal, `--doctor` and the dashboard show the same verdict", "scope": "model", "status": "proved", "reason": "", "theorems": [{"decl": "AutoSE.Context.Facts.one_pure_verdict", "file": "spec/AutoSEModel/Context/Facts.lean", "line": 69, "axioms": ["propext"]}], "python": ["logic.inference.context_advice.advise_context", "logic.inference.context_advice.ContextAdvice"], "differential_tests": ["test_differential_context.py::test_advise", "test_differential_context.py::test_fact_tables_match_source"]},
-     {"id": "DR-034.c6", "kind": "safety", "quote": "The remedy is computed, and never the value already in use", "scope": "model", "status": "proved", "reason": "", "theorems": [{"decl": "AutoSE.Context.Advice.remedy_never_current", "file": "spec/AutoSEModel/Context/Advice.lean", "line": 332, "axioms": ["propext", "Classical.choice", "Quot.sound"]}], "python": ["logic.inference.context_advice.context_remedy", "logic.inference.context_advice.advise_context"], "differential_tests": ["test_differential_context.py::test_advise", "test_differential_context.py::test_fact_tables_match_source"]},
-     {"id": "DR-034.c7", "kind": "safety", "quote": "A runtime with no template gets the target size and no command, rather than an Ollama variable on a server that is not Ollama.", "scope": "model", "status": "proved", "reason": "", "theorems": [{"decl": "AutoSE.Context.Advice.no_template_no_command", "file": "spec/AutoSEModel/Context/Advice.lean", "line": 458, "axioms": ["propext", "Quot.sound"]}], "python": ["logic.inference.context_advice.context_remedy"], "differential_tests": ["test_differential_context.py::test_advise"]},
+     {"id": "DR-034.c6", "kind": "safety", "quote": "The remedy is computed, and never the value already in use", "scope": "model", "status": "proved", "reason": "", "theorems": [{"decl": "AutoSE.Context.Advice.remedy_never_current", "file": "spec/AutoSEModel/Context/Advice.lean", "line": 340, "axioms": ["propext", "Classical.choice", "Quot.sound"]}], "python": ["logic.inference.context_advice.context_remedy", "logic.inference.context_advice.advise_context"], "differential_tests": ["test_differential_context.py::test_advise", "test_differential_context.py::test_fact_tables_match_source"]},
+     {"id": "DR-034.c7", "kind": "safety", "quote": "A runtime with no template gets the target size and no command, rather than an Ollama variable on a server that is not Ollama.", "scope": "model", "status": "proved", "reason": "", "theorems": [{"decl": "AutoSE.Context.Advice.no_template_no_command", "file": "spec/AutoSEModel/Context/Advice.lean", "line": 466, "axioms": ["propext", "Quot.sound"]}], "python": ["logic.inference.context_advice.context_remedy"], "differential_tests": ["test_differential_context.py::test_advise"]},
      {
       "id": "DR-034.c8",
       "kind": "ux",
@@ -2181,7 +2198,7 @@
       "scope": "model",
       "status": "proved",
       "reason": "",
-      "theorems": [{"decl": "AutoSE.Context.Advice.only_attention_is_reported", "file": "spec/AutoSEModel/Context/Advice.lean", "line": 861, "axioms": ["propext", "Quot.sound"]}],
+      "theorems": [{"decl": "AutoSE.Context.Advice.only_attention_is_reported", "file": "spec/AutoSEModel/Context/Advice.lean", "line": 873, "axioms": ["propext", "Quot.sound"]}],
       "python": ["logic.session._capability_warnings", "logic.diagnostics._context_advisories", "logic.inference.context_advice.ContextAdvice.needs_attention"],
       "differential_tests": ["test_differential_context.py::test_advise", "test_differential_context.py::test_capability_warnings", "test_differential_context.py::test_doctor", "test_differential_providers.py::test_providers_capability"]
      },
@@ -2192,7 +2209,7 @@
       "scope": "model",
       "status": "proved",
       "reason": "",
-      "theorems": [{"decl": "AutoSE.Context.Advice.gpu_fraction_source", "file": "spec/AutoSEModel/Context/Advice.lean", "line": 119, "axioms": ["propext", "Quot.sound"]}],
+      "theorems": [{"decl": "AutoSE.Context.Advice.gpu_fraction_source", "file": "spec/AutoSEModel/Context/Advice.lean", "line": 120, "axioms": ["propext", "Quot.sound"]}],
       "python": ["logic.inference.ollama.OllamaCatalog._loaded", "logic.inference.ollama.OllamaCatalog._to_model_info"],
       "differential_tests": ["test_differential_context.py::test_loaded_entry", "test_differential_context.py::test_to_model_info", "test_differential_ollama.py::test_ollama_loaded_window"]
      },
@@ -2204,7 +2221,7 @@
       "scope": "model",
       "status": "proved",
       "reason": "",
-      "theorems": [{"decl": "AutoSE.Context.Advice.blocking_target_clears_floor", "file": "spec/AutoSEModel/Context/Advice.lean", "line": 405, "axioms": ["propext", "Classical.choice", "Quot.sound"]}],
+      "theorems": [{"decl": "AutoSE.Context.Advice.blocking_target_clears_floor", "file": "spec/AutoSEModel/Context/Advice.lean", "line": 413, "axioms": ["propext", "Classical.choice", "Quot.sound"]}],
       "python": ["logic.inference.context_advice.advise_context"],
       "differential_tests": ["test_differential_context.py::test_advise", "test_differential_context.py::test_fact_tables_match_source"]
      },
@@ -2215,7 +2232,7 @@
       "scope": "model",
       "status": "proved",
       "reason": "",
-      "theorems": [{"decl": "AutoSE.Context.Advice.blocking_unreachable_no_remedy", "file": "spec/AutoSEModel/Context/Advice.lean", "line": 422, "axioms": ["propext", "Quot.sound"]}],
+      "theorems": [{"decl": "AutoSE.Context.Advice.blocking_unreachable_no_remedy", "file": "spec/AutoSEModel/Context/Advice.lean", "line": 430, "axioms": ["propext", "Quot.sound"]}],
       "python": ["logic.inference.context_advice.advise_context"],
       "differential_tests": ["test_differential_context.py::test_advise", "test_differential_context.py::test_fact_tables_match_source"]
      }
@@ -2257,9 +2274,9 @@
      {"id": "DR-035.c8", "kind": "safety", "quote": "A GPU share measured at a different window is dropped: it says nothing about the new one.", "scope": "model", "status": "proved", "reason": "", "theorems": [{"decl": "AutoSE.Context.Window.gpu_share_dropped", "file": "spec/AutoSEModel/Context/Window.lean", "line": 105, "axioms": ["propext", "Quot.sound"]}], "python": ["logic.session.adopt_context_window"], "differential_tests": ["test_differential_context.py::test_adopt", "test_differential_context.py::test_fact_tables_match_source"]},
      {"id": "DR-035.c9", "kind": "bound", "quote": "For any other runtime the old rule stands: the configured limit, else the reported window.", "scope": "model", "status": "proved", "reason": "", "theorems": [{"decl": "AutoSE.Context.Window.other_runtime_old_rule", "file": "spec/AutoSEModel/Context/Window.lean", "line": 116, "axioms": ["propext"]}], "python": ["logic.session.adopt_context_window"], "differential_tests": ["test_differential_context.py::test_adopt", "test_differential_context.py::test_fact_tables_match_source"]},
      {"id": "DR-035.c10", "kind": "safety", "quote": "It refuses a runtime that cannot honour it (rather than pretending, DR-022), a size below `min_usable_context_tokens`, and a size above the model's maximum. It emits `context_window_changed`.", "scope": "model", "status": "proved", "reason": "", "theorems": [{"decl": "AutoSE.Context.Window.set_window_refusals", "file": "spec/AutoSEModel/Context/Window.lean", "line": 384, "axioms": ["propext", "Quot.sound"]}], "python": ["logic.session.Session.set_context_window"], "differential_tests": ["test_differential_context.py::test_set_window"]},
-     {"id": "DR-035.c11", "kind": "bound", "quote": "`window_choices()` offers the powers of two from AutoSE's minimum to the model's maximum", "scope": "model", "status": "proved", "reason": "", "theorems": [{"decl": "AutoSE.Context.Advice.choices_are_the_powers_of_two", "file": "spec/AutoSEModel/Context/Advice.lean", "line": 718, "axioms": ["propext", "Classical.choice", "Quot.sound"]}], "python": ["logic.inference.context_advice.window_choices"], "differential_tests": ["test_differential_context.py::test_window_choices"]},
+     {"id": "DR-035.c11", "kind": "bound", "quote": "`window_choices()` offers the powers of two from AutoSE's minimum to the model's maximum", "scope": "model", "status": "proved", "reason": "", "theorems": [{"decl": "AutoSE.Context.Advice.choices_are_the_powers_of_two", "file": "spec/AutoSEModel/Context/Advice.lean", "line": 730, "axioms": ["propext", "Classical.choice", "Quot.sound"]}], "python": ["logic.inference.context_advice.window_choices"], "differential_tests": ["test_differential_context.py::test_window_choices"]},
      {"id": "DR-035.c12", "kind": "safety", "quote": "It is refused while that session is running a turn.", "scope": "model", "status": "proved", "reason": "", "theorems": [{"decl": "AutoSE.Context.Window.set_window_refused_while_running", "file": "spec/AutoSEModel/Context/Window.lean", "line": 517, "axioms": ["propext"]}], "python": ["gui.bridge.SessionBridge.set_context_window", "gui.bridge.SessionBridge._require_idle"], "differential_tests": ["test_differential_providers.py::test_providers_select_model_requires_idle"]},
-     {"id": "DR-035.c13", "kind": "ux", "quote": "Where AutoSE chooses the window, DR-034's remedy is AutoSE's own setting, as a YAML snippet for `.autose/config.yaml`, never a server restart that would change nothing AutoSE sends.", "scope": "model", "status": "proved", "reason": "", "theorems": [{"decl": "AutoSE.Context.Advice.adjustable_remedy_is_yaml", "file": "spec/AutoSEModel/Context/Advice.lean", "line": 486, "axioms": ["propext", "Quot.sound"]}], "python": ["logic.inference.context_advice.context_remedy"], "differential_tests": ["test_differential_context.py::test_advise"]},
+     {"id": "DR-035.c13", "kind": "ux", "quote": "Where AutoSE chooses the window, DR-034's remedy is AutoSE's own setting, as a YAML snippet for `.autose/config.yaml`, never a server restart that would change nothing AutoSE sends.", "scope": "model", "status": "proved", "reason": "", "theorems": [{"decl": "AutoSE.Context.Advice.adjustable_remedy_is_yaml", "file": "spec/AutoSEModel/Context/Advice.lean", "line": 494, "axioms": ["propext", "Quot.sound"]}], "python": ["logic.inference.context_advice.context_remedy"], "differential_tests": ["test_differential_context.py::test_advise"]},
      {
       "id": "DR-035.c14",
       "kind": "ux",
@@ -2267,7 +2284,7 @@
       "scope": "model",
       "status": "proved",
       "reason": "",
-      "theorems": [{"decl": "AutoSE.Context.Advice.notes_say_what_the_window_means", "file": "spec/AutoSEModel/Context/Advice.lean", "line": 964, "axioms": ["propext", "Classical.choice", "Quot.sound"]}],
+      "theorems": [{"decl": "AutoSE.Context.Advice.notes_say_what_the_window_means", "file": "spec/AutoSEModel/Context/Advice.lean", "line": 976, "axioms": ["propext", "Classical.choice", "Quot.sound"]}],
       "python": ["logic.inference.context_advice.window_choices"],
       "differential_tests": ["test_differential_context.py::test_window_choices"]
      },
@@ -2278,7 +2295,7 @@
       "scope": "model",
       "status": "proved",
       "reason": "",
-      "theorems": [{"decl": "AutoSE.Context.Advice.below_minimum_offered_and_noted", "file": "spec/AutoSEModel/Context/Advice.lean", "line": 1058, "axioms": ["propext", "Classical.choice", "Quot.sound"]}],
+      "theorems": [{"decl": "AutoSE.Context.Advice.below_minimum_offered_and_noted", "file": "spec/AutoSEModel/Context/Advice.lean", "line": 1070, "axioms": ["propext", "Classical.choice", "Quot.sound"]}],
       "python": ["logic.inference.context_advice.window_choices"],
       "differential_tests": ["test_differential_context.py::test_window_choices"]
      },
@@ -2289,7 +2306,7 @@
       "scope": "model",
       "status": "proved",
       "reason": "",
-      "theorems": [{"decl": "AutoSE.Context.Advice.suggested_is_always_a_row", "file": "spec/AutoSEModel/Context/Advice.lean", "line": 692, "axioms": ["propext", "Classical.choice", "Quot.sound"]}],
+      "theorems": [{"decl": "AutoSE.Context.Advice.suggested_is_always_a_row", "file": "spec/AutoSEModel/Context/Advice.lean", "line": 704, "axioms": ["propext", "Classical.choice", "Quot.sound"]}],
       "python": ["logic.inference.context_advice.window_choices"],
       "differential_tests": ["test_differential_context.py::test_window_choices"]
      },
@@ -2311,7 +2328,7 @@
       "scope": "model",
       "status": "proved",
       "reason": "",
-      "theorems": [{"decl": "AutoSE.Context.Advice.floor_row_is_the_minimum", "file": "spec/AutoSEModel/Context/Advice.lean", "line": 1031, "axioms": ["propext", "Classical.choice", "Quot.sound"]}],
+      "theorems": [{"decl": "AutoSE.Context.Advice.floor_row_is_the_minimum", "file": "spec/AutoSEModel/Context/Advice.lean", "line": 1043, "axioms": ["propext", "Classical.choice", "Quot.sound"]}],
       "python": ["logic.inference.context_advice.window_choices"],
       "differential_tests": ["test_differential_context.py::test_window_choices"]
      },
@@ -3007,7 +3024,7 @@
       "scope": "model",
       "status": "proved",
       "reason": "",
-      "theorems": [{"decl": "AutoSE.Approval.Bridge.allowed_recorded_and_revocable", "file": "spec/AutoSEModel/Approval/BridgeClaims.lean", "line": 221, "axioms": ["propext", "Classical.choice", "Quot.sound"]}],
+      "theorems": [{"decl": "AutoSE.Approval.Bridge.allowed_recorded_and_revocable", "file": "spec/AutoSEModel/Approval/BridgeClaims.lean", "line": 258, "axioms": ["propext", "Classical.choice", "Quot.sound"]}],
       "python": ["logic.common.execution.ToolExecutor._resolve_approval", "gui.bridge.SessionBridge.revoke_allowance"],
       "differential_tests": ["test_differential_approval.py::test_execute"]
      },
@@ -3146,11 +3163,11 @@
       "scope": "model",
       "status": "proved",
       "reason": "",
-      "theorems": [{"decl": "AutoSE.DR.DR_050.exact_command_only_claim", "file": "spec/AutoSEModel/DR/DR050.lean", "line": 71, "axioms": ["propext", "Classical.choice", "Quot.sound"]}],
+      "theorems": [{"decl": "AutoSE.DR.DR_050.exact_command_only_claim", "file": "spec/AutoSEModel/DR/DR050.lean", "line": 80, "axioms": ["propext", "Classical.choice", "Quot.sound"]}],
       "python": ["logic.common.allowances.standing_for", "logic.common.allowances.offer_for"],
       "differential_tests": ["test_differential_approval.py::test_offer_for", "test_differential_approval.py::test_standing_for"]
      },
-     {"id": "DR-050.c10", "kind": "safety", "quote": "A command rule written by hand is that exact command (`pytest -q`), not a command's leading words; `rm` and `pip install -r x` are no longer refused as rules for that reason.", "scope": "model", "status": "proved", "reason": "", "theorems": [{"decl": "AutoSE.DR.DR_050.hand_rule_is_exact", "file": "spec/AutoSEModel/DR/DR050.lean", "line": 75, "axioms": ["propext", "Classical.choice", "Quot.sound"]}], "python": ["logic.common.allowances.allowance_for_rule"], "differential_tests": ["test_differential_approval.py::test_allowance_for_rule"]}
+     {"id": "DR-050.c10", "kind": "safety", "quote": "A command rule written by hand is that exact command (`pytest -q`), not a command's leading words; `rm` and `pip install -r x` are no longer refused as rules for that reason.", "scope": "model", "status": "proved", "reason": "", "theorems": [{"decl": "AutoSE.DR.DR_050.hand_rule_is_exact", "file": "spec/AutoSEModel/DR/DR050.lean", "line": 84, "axioms": ["propext", "Classical.choice", "Quot.sound"]}], "python": ["logic.common.allowances.allowance_for_rule"], "differential_tests": ["test_differential_approval.py::test_allowance_for_rule"]}
     ],
     "counts": {"proved": 3, "refuted": 0, "unmodelled": 0, "out-of-scope": 7},
     "settled_pct": 100.0
@@ -3398,11 +3415,11 @@
       "scope": "model",
       "status": "proved",
       "reason": "",
-      "theorems": [{"decl": "AutoSE.Approval.Bridge.session_plus_workspace", "file": "spec/AutoSEModel/Approval/BridgeClaims.lean", "line": 256, "axioms": ["propext", "Classical.choice", "Quot.sound"]}],
+      "theorems": [{"decl": "AutoSE.Approval.Bridge.session_plus_workspace", "file": "spec/AutoSEModel/Approval/BridgeClaims.lean", "line": 293, "axioms": ["propext", "Classical.choice", "Quot.sound"]}],
       "python": ["logic.common.allowances.standing_for", "gui.bridge.SessionBridge._ask", "gui.bridge.SessionBridge._rules_for", "gui.bridge.SessionBridge.add_allowance", "tui.approval.TerminalApprovalGate._decide"],
       "differential_tests": ["test_differential_approval.py::test_standing_for", "test_differential_approval.py::test_tui_decide"]
      },
-     {"id": "DR-057.c7", "kind": "safety", "quote": "Scheduled and watched runs (DR-047) do not use workspace rules: their gated calls are still refused unless the dashboard was started with `--yes`.", "scope": "model", "status": "proved", "reason": "", "theorems": [{"decl": "AutoSE.Approval.Bridge.unattended_ignore_workspace", "file": "spec/AutoSEModel/Approval/BridgeClaims.lean", "line": 271, "axioms": ["propext", "Classical.choice", "Quot.sound"]}], "python": ["gui.bridge.SessionBridge._rules_for", "gui.bridge.SessionBridge._ask"], "differential_tests": []},
+     {"id": "DR-057.c7", "kind": "safety", "quote": "Scheduled and watched runs (DR-047) do not use workspace rules: their gated calls are still refused unless the dashboard was started with `--yes`.", "scope": "model", "status": "proved", "reason": "", "theorems": [{"decl": "AutoSE.Approval.Bridge.unattended_ignore_workspace", "file": "spec/AutoSEModel/Approval/BridgeClaims.lean", "line": 308, "axioms": ["propext", "Classical.choice", "Quot.sound"]}], "python": ["gui.bridge.SessionBridge._rules_for", "gui.bridge.SessionBridge._ask"], "differential_tests": []},
      {
       "id": "DR-057.c8",
       "kind": "architecture",
@@ -3410,7 +3427,7 @@
       "scope": "model",
       "status": "proved",
       "reason": "",
-      "theorems": [{"decl": "AutoSE.Approval.Bridge.workspace_scope_moves_rule", "file": "spec/AutoSEModel/Approval/BridgeClaims.lean", "line": 289, "axioms": ["propext", "Classical.choice", "Quot.sound"]}],
+      "theorems": [{"decl": "AutoSE.Approval.Bridge.workspace_scope_moves_rule", "file": "spec/AutoSEModel/Approval/BridgeClaims.lean", "line": 326, "axioms": ["propext", "Classical.choice", "Quot.sound"]}],
       "python": ["gui.bridge.SessionBridge.add_allowance", "gui.bridge.SessionBridge.revoke_allowance", "gui.bridge.SessionBridge._add_workspace_allowance", "gui.bridge.SessionBridge._revoke_workspace_allowance", "gui.bridge._require_scope"],
       "differential_tests": []
      },
@@ -4100,9 +4117,10 @@
       "python": ["logic.workflows.named_files.named_files", "logic.workflows.named_files.named_files_section"],
       "differential_tests": ["test_differential_pipeline.py::test_named_files_section"]
      },
-     {"id": "DR-069.c4", "kind": "architecture", "quote": "DR-004's clean memory per stage is unchanged.", "scope": "model", "status": "proved", "reason": "", "theorems": [{"decl": "AutoSE.Pipeline.Facts.execute_memory_clean", "file": "spec/AutoSEModel/Pipeline/Facts.lean", "line": 453, "axioms": []}], "python": ["logic.workflows.staged.StagedWorkflow._build_agent"], "differential_tests": []}
+     {"id": "DR-069.c4", "kind": "architecture", "quote": "DR-004's clean memory per stage is unchanged.", "scope": "model", "status": "proved", "reason": "", "theorems": [{"decl": "AutoSE.Pipeline.Facts.execute_memory_clean", "file": "spec/AutoSEModel/Pipeline/Facts.lean", "line": 453, "axioms": []}], "python": ["logic.workflows.staged.StagedWorkflow._build_agent"], "differential_tests": []},
+     {"id": "DR-069.c5", "kind": "ux", "quote": "under the heading \"Current contents of the files the plan names\".", "scope": "model", "status": "proved", "reason": "", "theorems": [{"decl": "AutoSE.DR.DR_069.c5_claim", "file": "spec/AutoSEModel/DR/DR069.lean", "line": 37, "axioms": []}], "python": ["logic.workflows.named_files._HEADING"], "differential_tests": ["test_differential_pipeline.py::test_dr069_heading"]}
     ],
-    "counts": {"proved": 4, "refuted": 0, "unmodelled": 0, "out-of-scope": 0},
+    "counts": {"proved": 5, "refuted": 0, "unmodelled": 0, "out-of-scope": 0},
     "settled_pct": 100.0
    },
    {
@@ -4234,12 +4252,12 @@
       "scope": "model",
       "status": "proved",
       "reason": "",
-      "theorems": [{"decl": "AutoSE.Pipeline.Inputs.put_back_large_file_not_shown", "file": "spec/AutoSEModel/Pipeline/Inputs.lean", "line": 680, "axioms": ["propext", "Classical.choice", "Quot.sound"]}],
+      "theorems": [{"decl": "AutoSE.Pipeline.Inputs.put_back_large_file_not_shown", "file": "spec/AutoSEModel/Pipeline/Inputs.lean", "line": 707, "axioms": ["propext", "Classical.choice", "Quot.sound"]}],
       "python": ["logic.workflows.run_changes.run_changes", "logic.workflows.run_changes._as_on_disk", "logic.workflows.run_changes._differs"],
-      "differential_tests": ["test_differential_pipeline.py::test_run_changes"]
+      "differential_tests": ["test_differential_pipeline.py::test_as_on_disk", "test_differential_pipeline.py::test_run_changes"]
      },
-     {"id": "DR-071.c3", "kind": "bound", "quote": "At most 12,000 characters of diff are included; a file whose diff would go over is named, and Validate reads it itself.", "scope": "model", "status": "proved", "reason": "", "theorems": [{"decl": "AutoSE.Pipeline.Inputs.diff_within_budget", "file": "spec/AutoSEModel/Pipeline/Inputs.lean", "line": 766, "axioms": ["propext", "Classical.choice", "Quot.sound"]}], "python": ["logic.workflows.run_changes.run_changes"], "differential_tests": ["test_differential_pipeline.py::test_run_changes"]},
-     {"id": "DR-071.c4", "kind": "safety", "quote": "Files changed only by a shell command are not journalled, so they are not shown, and the section says so. Without a journal, Validate's input is as before.", "scope": "model", "status": "proved", "reason": "", "theorems": [{"decl": "AutoSE.Pipeline.Inputs.no_journal_no_section", "file": "spec/AutoSEModel/Pipeline/Inputs.lean", "line": 786, "axioms": ["propext"]}], "python": ["logic.workflows.run_changes.run_changes", "logic.workflows.staged.StagedWorkflow._stage_prompt"], "differential_tests": ["test_differential_pipeline.py::test_run_changes"]},
+     {"id": "DR-071.c3", "kind": "bound", "quote": "At most 12,000 characters of diff are included; a file whose diff would go over is named, and Validate reads it itself.", "scope": "model", "status": "proved", "reason": "", "theorems": [{"decl": "AutoSE.Pipeline.Inputs.diff_within_budget", "file": "spec/AutoSEModel/Pipeline/Inputs.lean", "line": 793, "axioms": ["propext", "Classical.choice", "Quot.sound"]}], "python": ["logic.workflows.run_changes.run_changes"], "differential_tests": ["test_differential_pipeline.py::test_run_changes"]},
+     {"id": "DR-071.c4", "kind": "safety", "quote": "Files changed only by a shell command are not journalled, so they are not shown, and the section says so. Without a journal, Validate's input is as before.", "scope": "model", "status": "proved", "reason": "", "theorems": [{"decl": "AutoSE.Pipeline.Inputs.no_journal_no_section", "file": "spec/AutoSEModel/Pipeline/Inputs.lean", "line": 813, "axioms": ["propext"]}], "python": ["logic.workflows.run_changes.run_changes", "logic.workflows.staged.StagedWorkflow._stage_prompt"], "differential_tests": ["test_differential_pipeline.py::test_run_changes"]},
      {"id": "DR-071.c5", "kind": "bound", "quote": "Validate's input is longer by the size of the diff, up to 12,000 characters.", "scope": "out-of-scope", "status": "out-of-scope", "reason": "A consequence restating DR-071.c3's bound as a cost.", "theorems": [], "python": [], "differential_tests": []},
      {"id": "DR-071.c6", "kind": "architecture", "quote": "**Use `git diff`.** It shows changes made before the run as well, and nothing in a workspace that is not a git repository. The journal holds exactly what this run changed.", "scope": "out-of-scope", "status": "out-of-scope", "reason": "An alternative considered and rejected; the rule it leaves is DR-071.c2 (the journal, against the disk).", "theorems": [], "python": [], "differential_tests": []}
     ],
@@ -4268,7 +4286,7 @@
       "scope": "model",
       "status": "proved",
       "reason": "",
-      "theorems": [{"decl": "AutoSE.Pipeline.Inputs.kept_iff_finished", "file": "spec/AutoSEModel/Pipeline/Inputs.lean", "line": 1034, "axioms": ["propext", "Classical.choice", "Quot.sound"]}],
+      "theorems": [{"decl": "AutoSE.Pipeline.Inputs.kept_iff_finished", "file": "spec/AutoSEModel/Pipeline/Inputs.lean", "line": 1061, "axioms": ["propext", "Classical.choice", "Quot.sound"]}],
       "python": ["logic.workflows.staged._track_commands", "logic.common.agent.BaseAgent.instrument", "logic.common.memory.RequestMemory.note_command"],
       "differential_tests": ["test_differential_pipeline.py::test_note_commands"]
      },
@@ -4279,14 +4297,14 @@
       "scope": "model",
       "status": "proved",
       "reason": "",
-      "theorems": [{"decl": "AutoSE.Pipeline.Inputs.accepted_write_clears", "file": "spec/AutoSEModel/Pipeline/Inputs.lean", "line": 1079, "axioms": ["propext", "Classical.choice", "Quot.sound"]}],
+      "theorems": [{"decl": "AutoSE.Pipeline.Inputs.accepted_write_clears", "file": "spec/AutoSEModel/Pipeline/Inputs.lean", "line": 1106, "axioms": ["propext", "Classical.choice", "Quot.sound"]}],
       "python": ["logic.common.memory.RequestMemory.note_file_changed", "logic.common.memory.RequestMemory.note_write", "logic.common.memory.RequestMemory.commands_since_change", "logic.workflows.staged._track_changes"],
       "differential_tests": []
      },
-     {"id": "DR-072.c4", "kind": "bound", "quote": "At most the last 3 commands are kept, with the last 2,000 characters of each", "scope": "model", "status": "proved", "reason": "", "theorems": [{"decl": "AutoSE.Pipeline.Inputs.kept_bounded", "file": "spec/AutoSEModel/Pipeline/Inputs.lean", "line": 1087, "axioms": ["propext", "Quot.sound"]}], "python": ["logic.common.memory.RequestMemory.note_command"], "differential_tests": ["test_differential_pipeline.py::test_note_commands"]},
+     {"id": "DR-072.c4", "kind": "bound", "quote": "At most the last 3 commands are kept, with the last 2,000 characters of each", "scope": "model", "status": "proved", "reason": "", "theorems": [{"decl": "AutoSE.Pipeline.Inputs.kept_bounded", "file": "spec/AutoSEModel/Pipeline/Inputs.lean", "line": 1114, "axioms": ["propext", "Quot.sound"]}], "python": ["logic.common.memory.RequestMemory.note_command"], "differential_tests": ["test_differential_pipeline.py::test_note_commands"]},
      {"id": "DR-072.c5", "kind": "architecture", "quote": "**Validate gets them under \"Commands run after the last edit\".**", "scope": "model", "status": "proved", "reason": "", "theorems": [{"decl": "AutoSE.Pipeline.Facts.commands_to_validate", "file": "spec/AutoSEModel/Pipeline/Facts.lean", "line": 511, "axioms": []}], "python": ["logic.workflows.run_changes.commands_section", "logic.workflows.staged.StagedWorkflow._stage_prompt"], "differential_tests": ["test_differential_agentloop.py::test_commands_body"]},
      {"id": "DR-072.c6", "kind": "safety", "quote": "The ledger rule now allows `Verified` from \"the diff or command output AutoSE put in your input\".", "scope": "model", "status": "proved", "reason": "", "theorems": [{"decl": "AutoSE.Pipeline.Facts.verified_from_input", "file": "spec/AutoSEModel/Pipeline/Facts.lean", "line": 518, "axioms": ["propext", "Classical.choice", "Quot.sound"]}], "python": ["logic.workflows.verdict.derive_verdict"], "differential_tests": ["test_differential.py::test_derive_verdict"]},
-     {"id": "DR-072.c7", "kind": "safety", "quote": "A shell command can change files without a write tool, and such a change does not clear the kept output.", "scope": "model", "status": "proved", "reason": "", "theorems": [{"decl": "AutoSE.Pipeline.Inputs.command_does_not_clear", "file": "spec/AutoSEModel/Pipeline/Inputs.lean", "line": 1106, "axioms": ["propext", "Quot.sound"]}], "python": ["logic.common.memory.RequestMemory.note_command", "logic.common.memory.RequestMemory.note_file_changed"], "differential_tests": ["test_differential_pipeline.py::test_note_commands"]}
+     {"id": "DR-072.c7", "kind": "safety", "quote": "A shell command can change files without a write tool, and such a change does not clear the kept output.", "scope": "model", "status": "proved", "reason": "", "theorems": [{"decl": "AutoSE.Pipeline.Inputs.command_does_not_clear", "file": "spec/AutoSEModel/Pipeline/Inputs.lean", "line": 1133, "axioms": ["propext", "Quot.sound"]}], "python": ["logic.common.memory.RequestMemory.note_command", "logic.common.memory.RequestMemory.note_file_changed"], "differential_tests": ["test_differential_pipeline.py::test_note_commands"]}
     ],
     "counts": {"proved": 7, "refuted": 0, "unmodelled": 0, "out-of-scope": 0},
     "settled_pct": 100.0
@@ -5188,11 +5206,11 @@
     {"decl": "empty_enter_approves_before", "file": "spec/AutoSEModel/Approval/Tui.lean", "line": 111},
     {"decl": "ctrl_c_then_enter_runs_before", "file": "spec/AutoSEModel/Approval/Tui.lean", "line": 151},
     {"decl": "follow_up_keeps_newest_round_before", "file": "spec/AutoSEModel/Context.lean", "line": 370},
-    {"decl": "floor_noted_more_room_before", "file": "spec/AutoSEModel/Context/Advice.lean", "line": 767},
-    {"decl": "suggested_not_offered_before", "file": "spec/AutoSEModel/Context/Advice.lean", "line": 782},
-    {"decl": "choices_stop_at_262144_before", "file": "spec/AutoSEModel/Context/Advice.lean", "line": 809},
-    {"decl": "capped_window_no_warning_before", "file": "spec/AutoSEModel/Context/Advice.lean", "line": 920},
-    {"decl": "below_minimum_labelled_minimum_before", "file": "spec/AutoSEModel/Context/Advice.lean", "line": 947},
+    {"decl": "floor_noted_more_room_before", "file": "spec/AutoSEModel/Context/Advice.lean", "line": 779},
+    {"decl": "suggested_not_offered_before", "file": "spec/AutoSEModel/Context/Advice.lean", "line": 794},
+    {"decl": "choices_stop_at_262144_before", "file": "spec/AutoSEModel/Context/Advice.lean", "line": 821},
+    {"decl": "capped_window_no_warning_before", "file": "spec/AutoSEModel/Context/Advice.lean", "line": 932},
+    {"decl": "below_minimum_labelled_minimum_before", "file": "spec/AutoSEModel/Context/Advice.lean", "line": 959},
     {"decl": "two_places_decide_the_window_before", "file": "spec/AutoSEModel/Context/Facts.lean", "line": 121},
     {"decl": "shown_verdict_ignores_configured_floor_before", "file": "spec/AutoSEModel/Context/Facts.lean", "line": 159},
     {"decl": "second_unreadable_overwrites_first_before", "file": "spec/AutoSEModel/Dashboard/Automation.lean", "line": 417},
@@ -5203,8 +5221,8 @@
     {"decl": "other_port_origin_passes_before", "file": "spec/AutoSEModel/Dashboard/Server.lean", "line": 150},
     {"decl": "today_disagree_before", "file": "spec/AutoSEModel/Decisions/D162.lean", "line": 83},
     {"decl": "tier_names_rehardcoded_before", "file": "spec/AutoSEModel/Pipeline/Facts.lean", "line": 240},
-    {"decl": "put_back_large_file_shown_before", "file": "spec/AutoSEModel/Pipeline/Inputs.lean", "line": 660},
-    {"decl": "joined_diff_over_budget_before", "file": "spec/AutoSEModel/Pipeline/Inputs.lean", "line": 725},
+    {"decl": "put_back_large_file_shown_before", "file": "spec/AutoSEModel/Pipeline/Inputs.lean", "line": 687},
+    {"decl": "joined_diff_over_budget_before", "file": "spec/AutoSEModel/Pipeline/Inputs.lean", "line": 752},
     {"decl": "default_loopbacks_unbounded_before", "file": "spec/AutoSEModel/Pipeline/Review.lean", "line": 536},
     {"decl": "capped_from_eq_before", "file": "spec/AutoSEModel/Pipeline/Runner.lean", "line": 214},
     {"decl": "malformed_ledger_loops_until_stopped_before", "file": "spec/AutoSEModel/Pipeline/Runner.lean", "line": 281},
@@ -5256,7 +5274,7 @@
     {"decl": "stable_world_connects_only_global_before", "file": "spec/AutoSEModel/Web/FetchClaims.lean", "line": 413}
    ]
   },
-  "totals": {"proved": 659, "refuted": 2, "unmodelled": 4, "out-of-scope": 124}
+  "totals": {"proved": 665, "refuted": 2, "unmodelled": 4, "out-of-scope": 126}
  },
  "part2": {
   "modules": [
@@ -6500,8 +6518,8 @@
     "file": "src/logic/common/changes.py",
     "loc": 693,
     "functions": [
-     {"python": "logic.common.changes.fingerprint", "line": 108, "class": null, "mirrored_by": [{"decl": "AutoSE.Session.Journal.snapshot", "file": "spec/AutoSEModel/Session/Journal.lean", "line": 188}], "differential_tests": [], "coverage": {"measured": true, "lines": {"hit": 3, "total": 3}, "branches": {"hit": 2, "total": 2, "missed": []}, "raises": [], "excepts": [], "exercised_by": 5}},
-     {"python": "logic.common.changes.file_fingerprint", "line": 120, "class": null, "mirrored_by": [{"decl": "AutoSE.Pipeline.Inputs.diskPrint", "file": "spec/AutoSEModel/Pipeline/Inputs.lean", "line": 567}, {"decl": "AutoSE.Session.Journal.snapshot", "file": "spec/AutoSEModel/Session/Journal.lean", "line": 188}], "differential_tests": ["test_differential_pipeline.py::test_run_changes"], "coverage": {"measured": true, "lines": {"hit": 12, "total": 14}, "branches": {"hit": 6, "total": 6, "missed": []}, "raises": [], "excepts": [{"line": 138, "type": "OSError", "taken": false}], "exercised_by": 4}},
+     {"python": "logic.common.changes.fingerprint", "line": 108, "class": null, "mirrored_by": [{"decl": "AutoSE.Session.Journal.snapshot", "file": "spec/AutoSEModel/Session/Journal.lean", "line": 188}], "differential_tests": [], "coverage": {"measured": true, "lines": {"hit": 3, "total": 3}, "branches": {"hit": 2, "total": 2, "missed": []}, "raises": [], "excepts": [], "exercised_by": 6}},
+     {"python": "logic.common.changes.file_fingerprint", "line": 120, "class": null, "mirrored_by": [{"decl": "AutoSE.Pipeline.Inputs.diskPrint", "file": "spec/AutoSEModel/Pipeline/Inputs.lean", "line": 567}, {"decl": "AutoSE.Session.Journal.snapshot", "file": "spec/AutoSEModel/Session/Journal.lean", "line": 188}], "differential_tests": ["test_differential_pipeline.py::test_run_changes"], "coverage": {"measured": true, "lines": {"hit": 14, "total": 14}, "branches": {"hit": 6, "total": 6, "missed": []}, "raises": [], "excepts": [{"line": 138, "type": "OSError", "taken": true}], "exercised_by": 5}},
      {"python": "logic.common.changes._existed", "line": 141, "class": null, "mirrored_by": [{"decl": "AutoSE.Session.Store.SChange.kind", "file": "spec/AutoSEModel/Session/Store.lean", "line": 426}], "differential_tests": ["test_differential_session.py::test_bounded"], "coverage": {"measured": true, "lines": {"hit": 1, "total": 1}, "branches": {"hit": 0, "total": 0, "missed": []}, "raises": [], "excepts": [], "exercised_by": 2}},
      {"python": "logic.common.changes._side_print", "line": 145, "class": null, "mirrored_by": [{"decl": "AutoSE.Session.Journal.orKnown", "file": "spec/AutoSEModel/Session/Journal.lean", "line": 55}], "differential_tests": ["test_differential_session.py::test_record"], "coverage": {"measured": true, "lines": {"hit": 3, "total": 3}, "branches": {"hit": 2, "total": 2, "missed": []}, "raises": [], "excepts": [], "exercised_by": 5}},
      {
@@ -6570,7 +6588,7 @@
       "python": "logic.common.changes.track_changes",
       "line": 607,
       "class": null,
-      "mirrored_by": [{"decl": "AutoSE.Tools.Slips.recorded", "file": "spec/AutoSEModel/Tools/Slips.lean", "line": 158}, {"decl": "AutoSE.Pipeline.Inputs.afterWrite", "file": "spec/AutoSEModel/Pipeline/Inputs.lean", "line": 1074}, {"decl": "AutoSE.Session.Journal.trackedTools", "file": "spec/AutoSEModel/Session/Journal.lean", "line": 871}],
+      "mirrored_by": [{"decl": "AutoSE.Tools.Slips.recorded", "file": "spec/AutoSEModel/Tools/Slips.lean", "line": 158}, {"decl": "AutoSE.Pipeline.Inputs.afterWrite", "file": "spec/AutoSEModel/Pipeline/Inputs.lean", "line": 1101}, {"decl": "AutoSE.Session.Journal.trackedTools", "file": "spec/AutoSEModel/Session/Journal.lean", "line": 871}],
       "differential_tests": ["test_differential_slips.py::test_recorded"],
       "coverage": {"measured": true, "lines": {"hit": 18, "total": 21}, "branches": {"hit": 12, "total": 16, "missed": ["L624->L625", "L635->L636", "L648->L652", "L650->L651"]}, "raises": [], "excepts": [], "exercised_by": 4}
      },
@@ -6601,7 +6619,7 @@
       "lean_only": ["Journal.maxFiles"]
      }
     ],
-    "totals": {"functions": 40, "functions_mirrored": 18, "mirrors_diff_tested": 14, "branches": {"hit": 72, "total": 96}, "branches_in_mirrored": {"hit": 66, "total": 78}, "lines": {"hit": 161, "total": 215}, "raises": {"taken": 0, "total": 0}, "excepts": {"taken": 0, "total": 8}, "classes_mirrored": 2, "state_fields": 14, "state_fields_modelled": 10, "lean_only_fields": 4}
+    "totals": {"functions": 40, "functions_mirrored": 18, "mirrors_diff_tested": 14, "branches": {"hit": 72, "total": 96}, "branches_in_mirrored": {"hit": 66, "total": 78}, "lines": {"hit": 163, "total": 215}, "raises": {"taken": 0, "total": 0}, "excepts": {"taken": 1, "total": 8}, "classes_mirrored": 2, "state_fields": 14, "state_fields_modelled": 10, "lean_only_fields": 4}
    },
    {
     "module": "logic.common.context",
@@ -6761,10 +6779,10 @@
      {"python": "logic.common.memory.RequestMemory.record_attempt", "line": 204, "class": "RequestMemory", "mirrored_by": [{"decl": "AutoSE.AgentLoop.recordAttempt", "file": "spec/AutoSEModel/AgentLoop/Memory.lean", "line": 610}], "differential_tests": ["test_differential_agentloop.py::test_record_attempts"], "coverage": {"measured": true, "lines": {"hit": 4, "total": 4}, "branches": {"hit": 0, "total": 0, "missed": []}, "raises": [], "excepts": [], "exercised_by": 1}, "state_reads": ["_attempt_counts", "_attempts"], "state_modelled": [], "state_abstracted": ["_attempt_counts", "_attempts"]},
      {"python": "logic.common.memory.RequestMemory.attempts_for", "line": 217, "class": "RequestMemory", "mirrored_by": [], "differential_tests": [], "coverage": {"measured": true, "lines": {"hit": 1, "total": 1}, "branches": {"hit": 0, "total": 0, "missed": []}, "raises": [], "excepts": [], "exercised_by": 5}, "state_reads": ["_attempts"], "state_modelled": [], "state_abstracted": ["_attempts"]},
      {"python": "logic.common.memory.RequestMemory.retry_digest", "line": 220, "class": "RequestMemory", "mirrored_by": [{"decl": "AutoSE.AgentLoop.recordAttempt", "file": "spec/AutoSEModel/AgentLoop/Memory.lean", "line": 610}], "differential_tests": ["test_differential_agentloop.py::test_record_attempts"], "coverage": {"measured": true, "lines": {"hit": 5, "total": 5}, "branches": {"hit": 2, "total": 2, "missed": []}, "raises": [], "excepts": [], "exercised_by": 5}},
-     {"python": "logic.common.memory.RequestMemory.note_write", "line": 233, "class": "RequestMemory", "mirrored_by": [{"decl": "AutoSE.Pipeline.Inputs.afterWrite", "file": "spec/AutoSEModel/Pipeline/Inputs.lean", "line": 1074}], "differential_tests": [], "coverage": {"measured": true, "lines": {"hit": 1, "total": 1}, "branches": {"hit": 0, "total": 0, "missed": []}, "raises": [], "excepts": [], "exercised_by": 2}, "state_reads": ["_commands"], "state_modelled": [], "state_abstracted": ["_commands"]},
-     {"python": "logic.common.memory.RequestMemory.note_file_changed", "line": 237, "class": "RequestMemory", "mirrored_by": [{"decl": "AutoSE.Pipeline.Inputs.noteFileChanged", "file": "spec/AutoSEModel/Pipeline/Inputs.lean", "line": 1068}], "differential_tests": [], "coverage": {"measured": true, "lines": {"hit": 3, "total": 3}, "branches": {"hit": 2, "total": 2, "missed": []}, "raises": [], "excepts": [], "exercised_by": 2}, "state_reads": ["_files_changed"], "state_modelled": [], "state_abstracted": ["_files_changed"]},
+     {"python": "logic.common.memory.RequestMemory.note_write", "line": 233, "class": "RequestMemory", "mirrored_by": [{"decl": "AutoSE.Pipeline.Inputs.afterWrite", "file": "spec/AutoSEModel/Pipeline/Inputs.lean", "line": 1101}], "differential_tests": [], "coverage": {"measured": true, "lines": {"hit": 1, "total": 1}, "branches": {"hit": 0, "total": 0, "missed": []}, "raises": [], "excepts": [], "exercised_by": 2}, "state_reads": ["_commands"], "state_modelled": [], "state_abstracted": ["_commands"]},
+     {"python": "logic.common.memory.RequestMemory.note_file_changed", "line": 237, "class": "RequestMemory", "mirrored_by": [{"decl": "AutoSE.Pipeline.Inputs.noteFileChanged", "file": "spec/AutoSEModel/Pipeline/Inputs.lean", "line": 1095}], "differential_tests": [], "coverage": {"measured": true, "lines": {"hit": 3, "total": 3}, "branches": {"hit": 2, "total": 2, "missed": []}, "raises": [], "excepts": [], "exercised_by": 2}, "state_reads": ["_files_changed"], "state_modelled": [], "state_abstracted": ["_files_changed"]},
      {"python": "logic.common.memory.RequestMemory.files_changed", "line": 243, "class": "RequestMemory", "mirrored_by": [], "differential_tests": [], "coverage": {"measured": true, "lines": {"hit": 1, "total": 1}, "branches": {"hit": 0, "total": 0, "missed": []}, "raises": [], "excepts": [], "exercised_by": 5}, "state_reads": ["_files_changed"], "state_modelled": [], "state_abstracted": ["_files_changed"]},
-     {"python": "logic.common.memory.RequestMemory.note_command", "line": 248, "class": "RequestMemory", "mirrored_by": [{"decl": "AutoSE.Pipeline.Inputs.noteCommand", "file": "spec/AutoSEModel/Pipeline/Inputs.lean", "line": 1065}], "differential_tests": ["test_differential_pipeline.py::test_note_commands"], "coverage": {"measured": true, "lines": {"hit": 4, "total": 4}, "branches": {"hit": 2, "total": 2, "missed": []}, "raises": [], "excepts": [], "exercised_by": 1}, "state_reads": ["_commands"], "state_modelled": [], "state_abstracted": ["_commands"]},
+     {"python": "logic.common.memory.RequestMemory.note_command", "line": 248, "class": "RequestMemory", "mirrored_by": [{"decl": "AutoSE.Pipeline.Inputs.noteCommand", "file": "spec/AutoSEModel/Pipeline/Inputs.lean", "line": 1092}], "differential_tests": ["test_differential_pipeline.py::test_note_commands"], "coverage": {"measured": true, "lines": {"hit": 4, "total": 4}, "branches": {"hit": 2, "total": 2, "missed": []}, "raises": [], "excepts": [], "exercised_by": 1}, "state_reads": ["_commands"], "state_modelled": [], "state_abstracted": ["_commands"]},
      {"python": "logic.common.memory.RequestMemory.commands_since_change", "line": 256, "class": "RequestMemory", "mirrored_by": [], "differential_tests": [], "coverage": {"measured": true, "lines": {"hit": 1, "total": 1}, "branches": {"hit": 0, "total": 0, "missed": []}, "raises": [], "excepts": [], "exercised_by": 2}, "state_reads": ["_commands"], "state_modelled": [], "state_abstracted": ["_commands"]},
      {"python": "logic.common.memory.SessionMemory.__init__", "line": 291, "class": "SessionMemory", "mirrored_by": [{"decl": "AutoSE.Session.Store.effective", "file": "spec/AutoSEModel/Session/Store.lean", "line": 1154}], "differential_tests": ["test_differential_session.py::test_memory_restore"], "coverage": {"measured": true, "lines": {"hit": 9, "total": 9}, "branches": {"hit": 0, "total": 0, "missed": []}, "raises": [], "excepts": [], "exercised_by": 3}},
      {"python": "logic.common.memory.SessionMemory.exchanges", "line": 332, "class": "SessionMemory", "mirrored_by": [], "differential_tests": [], "coverage": {"measured": true, "lines": {"hit": 1, "total": 1}, "branches": {"hit": 0, "total": 0, "missed": []}, "raises": [], "excepts": [], "exercised_by": 1}, "state_reads": ["_exchanges"], "state_modelled": ["_exchanges"], "state_abstracted": []},
@@ -6902,7 +6920,7 @@
      {"python": "logic.common.processes.BackgroundProcess.signal_stop", "line": 413, "class": "BackgroundProcess", "mirrored_by": [], "differential_tests": [], "coverage": {"measured": true, "lines": {"hit": 6, "total": 6}, "branches": {"hit": 3, "total": 4, "missed": ["L418->L420"]}, "raises": [], "excepts": [], "exercised_by": 3}, "state_reads": ["_drained", "_lock", "_status"], "state_modelled": ["_drained"], "state_abstracted": ["_lock", "_status"]},
      {"python": "logic.common.processes.BackgroundProcess.finish_stop", "line": 422, "class": "BackgroundProcess", "mirrored_by": [], "differential_tests": [], "coverage": {"measured": true, "lines": {"hit": 4, "total": 6}, "branches": {"hit": 1, "total": 2, "missed": ["L429->L433"]}, "raises": [], "excepts": [], "exercised_by": 1}, "state_reads": ["_drained", "_exited"], "state_modelled": ["_drained", "_exited"], "state_abstracted": []},
      {"python": "logic.common.processes.BackgroundProcess.await_end", "line": 436, "class": "BackgroundProcess", "mirrored_by": [], "differential_tests": [], "coverage": {"measured": true, "lines": {"hit": 0, "total": 3}, "branches": {"hit": 0, "total": 2, "missed": ["L443->exit", "L443->L444"]}, "raises": [], "excepts": [], "exercised_by": 0}, "state_reads": ["_drained", "_exited", "_pipe_may_close"], "state_modelled": ["_drained", "_exited"], "state_abstracted": ["_pipe_may_close"]},
-     {"python": "logic.common.processes.BackgroundProcess._signal", "line": 446, "class": "BackgroundProcess", "mirrored_by": [], "differential_tests": [], "coverage": {"measured": true, "lines": {"hit": 14, "total": 17}, "branches": {"hit": 6, "total": 8, "missed": ["L449->L450", "L451->L452"]}, "raises": [], "excepts": [{"line": 472, "type": "(ProcessLookupError, PermissionError)", "taken": false, "not_caught": ["PermissionError"]}], "exercised_by": 3}, "state_reads": ["_argv"], "state_modelled": [], "state_abstracted": ["_argv"]},
+     {"python": "logic.common.processes.BackgroundProcess._signal", "line": 446, "class": "BackgroundProcess", "mirrored_by": [], "differential_tests": [], "coverage": {"measured": true, "lines": {"hit": 14, "total": 17}, "branches": {"hit": 6, "total": 8, "missed": ["L449->L450", "L451->L452"]}, "raises": [], "excepts": [{"line": 472, "type": "(ProcessLookupError, PermissionError)", "taken": false, "not_caught": ["PermissionError"]}], "exercised_by": 2}, "state_reads": ["_argv"], "state_modelled": [], "state_abstracted": ["_argv"]},
      {
       "python": "logic.common.processes.BackgroundProcess._signal_windows",
       "line": 475,
@@ -7121,14 +7139,36 @@
     "file": "src/logic/common/tool.py",
     "loc": 139,
     "functions": [
-     {"python": "logic.common.tool.Tool.__call__", "line": 76, "class": "Tool", "mirrored_by": [], "differential_tests": [], "coverage": {"measured": true, "lines": {"hit": 1, "total": 1}, "branches": {"hit": 0, "total": 0, "missed": []}, "raises": [], "excepts": [], "exercised_by": 5}, "state_reads": ["fn"]},
-     {"python": "logic.common.tool.Tool.clone", "line": 79, "class": "Tool", "mirrored_by": [], "differential_tests": [], "coverage": {"measured": true, "lines": {"hit": 1, "total": 1}, "branches": {"hit": 0, "total": 0, "missed": []}, "raises": [], "excepts": [], "exercised_by": 11}, "state_reads": ["fn", "parameters", "precheck", "required"]},
-     {"python": "logic.common.tool.Tool.to_openai_schema", "line": 104, "class": "Tool", "mirrored_by": [], "differential_tests": [], "coverage": {"measured": true, "lines": {"hit": 1, "total": 1}, "branches": {"hit": 0, "total": 0, "missed": []}, "raises": [], "excepts": [], "exercised_by": 10}, "state_reads": ["description", "name", "parameters", "required"]},
+     {"python": "logic.common.tool.Tool.__call__", "line": 76, "class": "Tool", "mirrored_by": [{"decl": "AutoSE.Tools.ToolDef.ToolDef.call", "file": "spec/AutoSEModel/Tools/ToolDef.lean", "line": 32}], "differential_tests": ["test_differential_tools.py::test_tool_schema_clone_and_call"], "coverage": {"measured": true, "lines": {"hit": 1, "total": 1}, "branches": {"hit": 0, "total": 0, "missed": []}, "raises": [], "excepts": [], "exercised_by": 6}, "state_reads": ["fn"], "state_modelled": ["fn"], "state_abstracted": []},
+     {"python": "logic.common.tool.Tool.clone", "line": 79, "class": "Tool", "mirrored_by": [{"decl": "AutoSE.Tools.ToolDef.ToolDef.clone", "file": "spec/AutoSEModel/Tools/ToolDef.lean", "line": 45}], "differential_tests": ["test_differential_tools.py::test_tool_schema_clone_and_call"], "coverage": {"measured": true, "lines": {"hit": 1, "total": 1}, "branches": {"hit": 0, "total": 0, "missed": []}, "raises": [], "excepts": [], "exercised_by": 12}, "state_reads": ["fn", "parameters", "precheck", "required"], "state_modelled": ["fn", "parameters", "precheck", "required"], "state_abstracted": []},
+     {
+      "python": "logic.common.tool.Tool.to_openai_schema",
+      "line": 104,
+      "class": "Tool",
+      "mirrored_by": [{"decl": "AutoSE.Tools.ToolDef.ToolDef.schema", "file": "spec/AutoSEModel/Tools/ToolDef.lean", "line": 52}],
+      "differential_tests": ["test_differential_tools.py::test_tool_schema_clone_and_call"],
+      "coverage": {"measured": true, "lines": {"hit": 1, "total": 1}, "branches": {"hit": 0, "total": 0, "missed": []}, "raises": [], "excepts": [], "exercised_by": 12},
+      "state_reads": ["description", "name", "parameters", "required"],
+      "state_modelled": ["description", "name", "parameters", "required"],
+      "state_abstracted": []
+     },
      {"python": "logic.common.tool.clone_tools", "line": 120, "class": null, "mirrored_by": [{"decl": "AutoSE.Tools.Stages.registryAssignments", "file": "spec/AutoSEModel/Tools/Stages.lean", "line": 63}], "differential_tests": ["test_differential_tools.py::test_fact_tables"], "coverage": {"measured": true, "lines": {"hit": 2, "total": 2}, "branches": {"hit": 0, "total": 0, "missed": []}, "raises": [], "excepts": [], "exercised_by": 10}},
-     {"python": "logic.common.tool.tools_schema", "line": 136, "class": null, "mirrored_by": [], "differential_tests": [], "coverage": {"measured": true, "lines": {"hit": 2, "total": 2}, "branches": {"hit": 0, "total": 0, "missed": []}, "raises": [], "excepts": [], "exercised_by": 10}}
+     {"python": "logic.common.tool.tools_schema", "line": 136, "class": null, "mirrored_by": [{"decl": "AutoSE.Tools.ToolDef.toolsSchema", "file": "spec/AutoSEModel/Tools/ToolDef.lean", "line": 60}], "differential_tests": ["test_differential_tools.py::test_tool_schema_clone_and_call"], "coverage": {"measured": true, "lines": {"hit": 2, "total": 2}, "branches": {"hit": 0, "total": 0, "missed": []}, "raises": [], "excepts": [], "exercised_by": 11}}
     ],
-    "classes": [{"python": "logic.common.tool.NothingStarted", "line": 39, "mirrored": false, "fields": []}, {"python": "logic.common.tool.Tool", "line": 61, "mirrored": false, "fields": ["description", "fn", "name", "parameters", "precheck", "required"]}],
-    "totals": {"functions": 5, "functions_mirrored": 1, "mirrors_diff_tested": 1, "branches": {"hit": 0, "total": 0}, "branches_in_mirrored": {"hit": 0, "total": 0}, "lines": {"hit": 7, "total": 7}, "raises": {"taken": 0, "total": 0}, "excepts": {"taken": 0, "total": 0}, "classes_mirrored": 0, "state_fields": 0, "state_fields_modelled": 0, "lean_only_fields": 0}
+    "classes": [
+     {"python": "logic.common.tool.NothingStarted", "line": 39, "mirrored": false, "fields": []},
+     {
+      "python": "logic.common.tool.Tool",
+      "line": 61,
+      "mirrored": true,
+      "fields": ["description", "fn", "name", "parameters", "precheck", "required"],
+      "lean_structures": [{"lean": "ToolDef", "file": "spec/AutoSEModel/Tools/ToolDef.lean", "line": 18, "how": "declared"}],
+      "modelled": [{"python": "description", "lean": "ToolDef.description"}, {"python": "fn", "lean": "ToolDef.handler"}, {"python": "name", "lean": "ToolDef.name"}, {"python": "parameters", "lean": "ToolDef.parameters"}, {"python": "precheck", "lean": "ToolDef.precheck"}, {"python": "required", "lean": "ToolDef.required"}],
+      "abstracted": [],
+      "lean_only": []
+     }
+    ],
+    "totals": {"functions": 5, "functions_mirrored": 5, "mirrors_diff_tested": 5, "branches": {"hit": 0, "total": 0}, "branches_in_mirrored": {"hit": 0, "total": 0}, "lines": {"hit": 7, "total": 7}, "raises": {"taken": 0, "total": 0}, "excepts": {"taken": 0, "total": 0}, "classes_mirrored": 1, "state_fields": 6, "state_fields_modelled": 6, "lean_only_fields": 0}
    },
    {
     "module": "logic.common.tool_output",
@@ -7358,7 +7398,7 @@
        {"decl": "AutoSE.Tools.SandboxRun.backgroundCalls", "file": "spec/AutoSEModel/Tools/SandboxRun.lean", "line": 319},
        {"decl": "AutoSE.Tools.SandboxRun.guards", "file": "spec/AutoSEModel/Tools/SandboxRun.lean", "line": 371},
        {"decl": "AutoSE.Dashboard.Processes.runCommand", "file": "spec/AutoSEModel/Dashboard/Processes.lean", "line": 62},
-       {"decl": "AutoSE.Pipeline.Inputs.render", "file": "spec/AutoSEModel/Pipeline/Inputs.lean", "line": 855}
+       {"decl": "AutoSE.Pipeline.Inputs.render", "file": "spec/AutoSEModel/Pipeline/Inputs.lean", "line": 882}
       ],
       "differential_tests": ["test_differential_pipeline.py::test_run_command_finished_is_kept", "test_differential_sandbox.py::test_sandbox_decisions", "test_differential_sandbox.py::test_sandbox_sites", "test_differential_slips.py::test_effective_limit", "test_differential_small_models.py::test_facts_match_source"],
       "coverage": {
@@ -7627,14 +7667,14 @@
     "file": "src/logic/common/workspace.py",
     "loc": 216,
     "functions": [
-     {"python": "logic.common.workspace.Workspace.at", "line": 31, "class": "Workspace", "mirrored_by": [], "differential_tests": [], "coverage": {"measured": true, "lines": {"hit": 2, "total": 2}, "branches": {"hit": 0, "total": 0, "missed": []}, "raises": [], "excepts": [], "exercised_by": 10}},
+     {"python": "logic.common.workspace.Workspace.at", "line": 31, "class": "Workspace", "mirrored_by": [], "differential_tests": [], "coverage": {"measured": true, "lines": {"hit": 2, "total": 2}, "branches": {"hit": 0, "total": 0, "missed": []}, "raises": [], "excepts": [], "exercised_by": 11}},
      {
       "python": "logic.common.workspace.Workspace.resolve",
       "line": 36,
       "class": "Workspace",
       "mirrored_by": [{"decl": "AutoSE.SmallModels.wsResolve", "file": "spec/AutoSEModel/SmallModels/Claims.lean", "line": 37}],
       "differential_tests": ["test_differential_small_models.py::test_workspace_resolve"],
-      "coverage": {"measured": true, "lines": {"hit": 14, "total": 14}, "branches": {"hit": 6, "total": 6, "missed": []}, "raises": [{"line": 66, "taken": true}], "excepts": [{"line": 66, "type": "ValueError", "taken": true}], "exercised_by": 12},
+      "coverage": {"measured": true, "lines": {"hit": 14, "total": 14}, "branches": {"hit": 6, "total": 6, "missed": []}, "raises": [{"line": 66, "taken": true}], "excepts": [{"line": 66, "type": "ValueError", "taken": true}], "exercised_by": 13},
       "state_reads": ["root"],
       "state_modelled": ["root"],
       "state_abstracted": []
@@ -7849,7 +7889,7 @@
      {"python": "logic.diagnostics.diagnose", "line": 52, "class": null, "mirrored_by": [], "differential_tests": [], "coverage": {"measured": true, "lines": {"hit": 0, "total": 17}, "branches": {"hit": 0, "total": 8, "missed": ["L55->L56", "L55->L62", "L68->L69", "L68->L72", "L72->L73", "L72->L79", "L85->L86", "L85->L91"]}, "raises": [], "excepts": [{"line": 59, "type": "AutoSEError", "taken": false}], "exercised_by": 0}},
      {"python": "logic.diagnostics._same_url", "line": 101, "class": null, "mirrored_by": [], "differential_tests": [], "coverage": {"measured": true, "lines": {"hit": 0, "total": 1}, "branches": {"hit": 0, "total": 0, "missed": []}, "raises": [], "excepts": [], "exercised_by": 0}},
      {"python": "logic.diagnostics._probe_configured", "line": 105, "class": null, "mirrored_by": [], "differential_tests": [], "coverage": {"measured": true, "lines": {"hit": 0, "total": 8}, "branches": {"hit": 0, "total": 2, "missed": ["L109->L110", "L109->L111"]}, "raises": [], "excepts": [{"line": 114, "type": "Exception", "taken": false}], "exercised_by": 0}},
-     {"python": "logic.diagnostics._context_advisories", "line": 128, "class": null, "mirrored_by": [{"decl": "AutoSE.Context.Advice.doctorAdvisories", "file": "spec/AutoSEModel/Context/Advice.lean", "line": 840}], "differential_tests": ["test_differential_context.py::test_doctor"], "coverage": {"measured": true, "lines": {"hit": 18, "total": 18}, "branches": {"hit": 8, "total": 8, "missed": []}, "raises": [], "excepts": [], "exercised_by": 1}},
+     {"python": "logic.diagnostics._context_advisories", "line": 128, "class": null, "mirrored_by": [{"decl": "AutoSE.Context.Advice.doctorAdvisories", "file": "spec/AutoSEModel/Context/Advice.lean", "line": 852}], "differential_tests": ["test_differential_context.py::test_doctor"], "coverage": {"measured": true, "lines": {"hit": 18, "total": 18}, "branches": {"hit": 8, "total": 8, "missed": []}, "raises": [], "excepts": [], "exercised_by": 1}},
      {"python": "logic.diagnostics._any_tool_capable", "line": 215, "class": null, "mirrored_by": [], "differential_tests": [], "coverage": {"measured": true, "lines": {"hit": 0, "total": 1}, "branches": {"hit": 0, "total": 0, "missed": []}, "raises": [], "excepts": [], "exercised_by": 0}}
     ],
     "classes": [{"python": "logic.diagnostics.Diagnosis", "line": 23, "mirrored": false, "fields": ["advisories", "config", "configured_url", "implemented_tiers", "problems", "runtimes"]}],
@@ -7913,8 +7953,8 @@
     "loc": 226,
     "functions": [
      {"python": "logic.inference.catalog.ModelInfo.is_tool_capable", "line": 84, "class": "ModelInfo", "mirrored_by": [{"decl": "AutoSE.Providers.Config.isToolCapable", "file": "spec/AutoSEModel/Providers/Config.lean", "line": 128}], "differential_tests": ["test_differential_providers.py::test_providers_capability"], "coverage": {"measured": true, "lines": {"hit": 1, "total": 1}, "branches": {"hit": 0, "total": 0, "missed": []}, "raises": [], "excepts": [], "exercised_by": 1}, "state_reads": ["supports_tools"], "state_modelled": ["supports_tools"], "state_abstracted": []},
-     {"python": "logic.inference.catalog.ModelInfo.is_context_capped", "line": 93, "class": "ModelInfo", "mirrored_by": [{"decl": "AutoSE.Context.Advice.isContextCapped", "file": "spec/AutoSEModel/Context/Advice.lean", "line": 132}], "differential_tests": [], "coverage": {"measured": true, "lines": {"hit": 1, "total": 1}, "branches": {"hit": 0, "total": 0, "missed": []}, "raises": [], "excepts": [], "exercised_by": 1}, "state_reads": ["context_length", "max_context_length"], "state_modelled": [], "state_abstracted": ["context_length", "max_context_length"]},
-     {"python": "logic.inference.catalog.ModelInfo.describe", "line": 106, "class": "ModelInfo", "mirrored_by": [], "differential_tests": [], "coverage": {"measured": true, "lines": {"hit": 0, "total": 7}, "branches": {"hit": 0, "total": 4, "missed": ["L118->L119", "L118->L120", "L120->L121", "L120->L122"]}, "raises": [], "excepts": [], "exercised_by": 0}, "state_reads": ["context_length", "name", "parameter_size", "quantization", "supports_tools"], "state_modelled": ["supports_tools"], "state_abstracted": ["context_length", "name", "parameter_size", "quantization"]},
+     {"python": "logic.inference.catalog.ModelInfo.is_context_capped", "line": 93, "class": "ModelInfo", "mirrored_by": [{"decl": "AutoSE.Context.Advice.isContextCapped", "file": "spec/AutoSEModel/Context/Advice.lean", "line": 133}], "differential_tests": [], "coverage": {"measured": true, "lines": {"hit": 1, "total": 1}, "branches": {"hit": 0, "total": 0, "missed": []}, "raises": [], "excepts": [], "exercised_by": 1}, "state_reads": ["context_length", "max_context_length"], "state_modelled": ["context_length", "max_context_length"], "state_abstracted": []},
+     {"python": "logic.inference.catalog.ModelInfo.describe", "line": 106, "class": "ModelInfo", "mirrored_by": [], "differential_tests": [], "coverage": {"measured": true, "lines": {"hit": 0, "total": 7}, "branches": {"hit": 0, "total": 4, "missed": ["L118->L119", "L118->L120", "L120->L121", "L120->L122"]}, "raises": [], "excepts": [], "exercised_by": 0}, "state_reads": ["context_length", "name", "parameter_size", "quantization", "supports_tools"], "state_modelled": ["context_length", "supports_tools"], "state_abstracted": ["name", "parameter_size", "quantization"]},
      {"python": "logic.inference.catalog.OpenAICompatibleCatalog.__init__", "line": 165, "class": "OpenAICompatibleCatalog", "mirrored_by": [], "differential_tests": [], "coverage": {"measured": true, "lines": {"hit": 0, "total": 1}, "branches": {"hit": 0, "total": 0, "missed": []}, "raises": [], "excepts": [], "exercised_by": 0}},
      {"python": "logic.inference.catalog.OpenAICompatibleCatalog.list_models", "line": 168, "class": "OpenAICompatibleCatalog", "mirrored_by": [], "differential_tests": [], "coverage": {"measured": true, "lines": {"hit": 0, "total": 9}, "branches": {"hit": 0, "total": 4, "missed": ["L170->L171", "L170->L172", "L178->L179", "L178->L180"]}, "raises": [], "excepts": [], "exercised_by": 0}, "state_reads": ["_settings"]},
      {"python": "logic.inference.catalog._openai_model", "line": 188, "class": null, "mirrored_by": [], "differential_tests": [], "coverage": {"measured": true, "lines": {"hit": 0, "total": 4}, "branches": {"hit": 0, "total": 2, "missed": ["L190->L191", "L190->L194"]}, "raises": [], "excepts": [], "exercised_by": 0}},
@@ -7926,9 +7966,9 @@
       "line": 36,
       "mirrored": true,
       "fields": ["context_length", "context_length_measured", "family", "gpu_fraction", "max_context_length", "name", "parameter_size", "quantization", "size_bytes", "supports_tools"],
-      "lean_structures": [],
-      "modelled": [{"python": "supports_tools", "lean": "AutoSE.Providers.Config.isToolCapable(supportsTools)"}],
-      "abstracted": [{"python": "context_length", "declared": false}, {"python": "context_length_measured", "declared": false}, {"python": "family", "declared": false}, {"python": "gpu_fraction", "declared": false}, {"python": "max_context_length", "declared": false}, {"python": "name", "declared": false}, {"python": "parameter_size", "declared": false}, {"python": "quantization", "declared": false}, {"python": "size_bytes", "declared": false}],
+      "lean_structures": [{"lean": "MInfo", "file": "spec/AutoSEModel/Context/Advice.lean", "line": 21, "how": "declared"}],
+      "modelled": [{"python": "context_length", "lean": "MInfo.served"}, {"python": "context_length_measured", "lean": "MInfo.measured"}, {"python": "gpu_fraction", "lean": "MInfo.gpu"}, {"python": "max_context_length", "lean": "MInfo.maximum"}, {"python": "supports_tools", "lean": "MInfo.tools"}],
+      "abstracted": [{"python": "family", "declared": true, "reason": "shown to the person, not decided on"}, {"python": "name", "declared": true, "reason": "the model's name; the window logic does not read it"}, {"python": "parameter_size", "declared": true, "reason": "shown to the person, not decided on"}, {"python": "quantization", "declared": true, "reason": "shown to the person, not decided on"}, {"python": "size_bytes", "declared": true, "reason": "shown to the person, not decided on"}],
       "lean_only": []
      },
      {"python": "logic.inference.catalog.ModelCatalog", "line": 126, "mirrored": false, "fields": []},
@@ -7936,19 +7976,39 @@
      {"python": "logic.inference.catalog.LoadedWindowReader", "line": 142, "mirrored": false, "fields": []},
      {"python": "logic.inference.catalog.OpenAICompatibleCatalog", "line": 154, "mirrored": false, "fields": ["_settings"]}
     ],
-    "totals": {"functions": 7, "functions_mirrored": 2, "mirrors_diff_tested": 1, "branches": {"hit": 0, "total": 10}, "branches_in_mirrored": {"hit": 0, "total": 0}, "lines": {"hit": 9, "total": 32}, "raises": {"taken": 1, "total": 2}, "excepts": {"taken": 0, "total": 2}, "classes_mirrored": 1, "state_fields": 10, "state_fields_modelled": 1, "lean_only_fields": 0}
+    "totals": {"functions": 7, "functions_mirrored": 2, "mirrors_diff_tested": 1, "branches": {"hit": 0, "total": 10}, "branches_in_mirrored": {"hit": 0, "total": 0}, "lines": {"hit": 9, "total": 32}, "raises": {"taken": 1, "total": 2}, "excepts": {"taken": 0, "total": 2}, "classes_mirrored": 1, "state_fields": 10, "state_fields_modelled": 5, "lean_only_fields": 0}
    },
    {
     "module": "logic.inference.context_advice",
     "file": "src/logic/inference/context_advice.py",
     "loc": 379,
     "functions": [
-     {"python": "logic.inference.context_advice.ContextAdvice.needs_attention", "line": 72, "class": "ContextAdvice", "mirrored_by": [{"decl": "AutoSE.Context.Advice.Advice.needsAttention", "file": "spec/AutoSEModel/Context/Advice.lean", "line": 176}], "differential_tests": ["test_differential_context.py::test_advise"], "coverage": {"measured": true, "lines": {"hit": 1, "total": 1}, "branches": {"hit": 0, "total": 0, "missed": []}, "raises": [], "excepts": [], "exercised_by": 1}, "state_reads": ["level"], "state_modelled": ["level"], "state_abstracted": []},
-     {"python": "logic.inference.context_advice.ContextAdvice.to_dict", "line": 76, "class": "ContextAdvice", "mirrored_by": [], "differential_tests": [], "coverage": {"measured": true, "lines": {"hit": 0, "total": 1}, "branches": {"hit": 0, "total": 0, "missed": []}, "raises": [], "excepts": [], "exercised_by": 0}, "state_reads": ["adjustable", "detail", "level", "maximum", "recommended", "remedy", "served", "summary"], "state_modelled": ["adjustable", "level", "maximum", "recommended", "remedy", "served"], "state_abstracted": ["detail", "summary"]},
-     {"python": "logic.inference.context_advice.context_remedy", "line": 89, "class": null, "mirrored_by": [{"decl": "AutoSE.Context.Advice.contextRemedy", "file": "spec/AutoSEModel/Context/Advice.lean", "line": 149}], "differential_tests": ["test_differential_context.py::test_advise"], "coverage": {"measured": true, "lines": {"hit": 4, "total": 4}, "branches": {"hit": 2, "total": 2, "missed": []}, "raises": [], "excepts": [], "exercised_by": 2}},
-     {"python": "logic.inference.context_advice.advise_context", "line": 102, "class": null, "mirrored_by": [{"decl": "AutoSE.Context.Advice.advise", "file": "spec/AutoSEModel/Context/Advice.lean", "line": 192}], "differential_tests": ["test_differential_context.py::test_advise", "test_differential_context.py::test_fact_tables_match_source"], "coverage": {"measured": true, "lines": {"hit": 27, "total": 27}, "branches": {"hit": 12, "total": 12, "missed": []}, "raises": [], "excepts": [], "exercised_by": 2}},
-     {"python": "logic.inference.context_advice.WindowChoice.to_dict", "line": 286, "class": "WindowChoice", "mirrored_by": [], "differential_tests": [], "coverage": {"measured": true, "lines": {"hit": 0, "total": 1}, "branches": {"hit": 0, "total": 0, "missed": []}, "raises": [], "excepts": [], "exercised_by": 0}, "state_reads": ["current", "note", "recommended", "tokens"]},
-     {"python": "logic.inference.context_advice.window_choices", "line": 295, "class": null, "mirrored_by": [{"decl": "AutoSE.Context.Advice.windowChoices", "file": "spec/AutoSEModel/Context/Advice.lean", "line": 572}], "differential_tests": ["test_differential_context.py::test_window_choices"], "coverage": {"measured": true, "lines": {"hit": 21, "total": 21}, "branches": {"hit": 12, "total": 12, "missed": []}, "raises": [], "excepts": [], "exercised_by": 1}}
+     {"python": "logic.inference.context_advice.ContextAdvice.needs_attention", "line": 72, "class": "ContextAdvice", "mirrored_by": [{"decl": "AutoSE.Context.Advice.Advice.needsAttention", "file": "spec/AutoSEModel/Context/Advice.lean", "line": 184}], "differential_tests": ["test_differential_context.py::test_advise"], "coverage": {"measured": true, "lines": {"hit": 1, "total": 1}, "branches": {"hit": 0, "total": 0, "missed": []}, "raises": [], "excepts": [], "exercised_by": 1}, "state_reads": ["level"], "state_modelled": ["level"], "state_abstracted": []},
+     {
+      "python": "logic.inference.context_advice.ContextAdvice.to_dict",
+      "line": 76,
+      "class": "ContextAdvice",
+      "mirrored_by": [{"decl": "AutoSE.Context.Advice.adviceDictKeys", "file": "spec/AutoSEModel/Context/Advice.lean", "line": 179}],
+      "differential_tests": ["test_differential_context.py::test_to_dict_keys"],
+      "coverage": {"measured": true, "lines": {"hit": 1, "total": 1}, "branches": {"hit": 0, "total": 0, "missed": []}, "raises": [], "excepts": [], "exercised_by": 1},
+      "state_reads": ["adjustable", "detail", "level", "maximum", "recommended", "remedy", "served", "summary"],
+      "state_modelled": ["adjustable", "level", "recommended", "remedy"],
+      "state_abstracted": ["detail", "maximum", "served", "summary"]
+     },
+     {"python": "logic.inference.context_advice.context_remedy", "line": 89, "class": null, "mirrored_by": [{"decl": "AutoSE.Context.Advice.contextRemedy", "file": "spec/AutoSEModel/Context/Advice.lean", "line": 150}], "differential_tests": ["test_differential_context.py::test_advise"], "coverage": {"measured": true, "lines": {"hit": 4, "total": 4}, "branches": {"hit": 2, "total": 2, "missed": []}, "raises": [], "excepts": [], "exercised_by": 2}},
+     {"python": "logic.inference.context_advice.advise_context", "line": 102, "class": null, "mirrored_by": [{"decl": "AutoSE.Context.Advice.advise", "file": "spec/AutoSEModel/Context/Advice.lean", "line": 200}], "differential_tests": ["test_differential_context.py::test_advise", "test_differential_context.py::test_fact_tables_match_source"], "coverage": {"measured": true, "lines": {"hit": 27, "total": 27}, "branches": {"hit": 12, "total": 12, "missed": []}, "raises": [], "excepts": [], "exercised_by": 2}},
+     {
+      "python": "logic.inference.context_advice.WindowChoice.to_dict",
+      "line": 286,
+      "class": "WindowChoice",
+      "mirrored_by": [{"decl": "AutoSE.Context.Advice.choiceDictKeys", "file": "spec/AutoSEModel/Context/Advice.lean", "line": 581}],
+      "differential_tests": ["test_differential_context.py::test_to_dict_keys"],
+      "coverage": {"measured": true, "lines": {"hit": 1, "total": 1}, "branches": {"hit": 0, "total": 0, "missed": []}, "raises": [], "excepts": [], "exercised_by": 1},
+      "state_reads": ["current", "note", "recommended", "tokens"],
+      "state_modelled": ["current", "note", "recommended", "tokens"],
+      "state_abstracted": []
+     },
+     {"python": "logic.inference.context_advice.window_choices", "line": 295, "class": null, "mirrored_by": [{"decl": "AutoSE.Context.Advice.windowChoices", "file": "spec/AutoSEModel/Context/Advice.lean", "line": 584}], "differential_tests": ["test_differential_context.py::test_window_choices"], "coverage": {"measured": true, "lines": {"hit": 21, "total": 21}, "branches": {"hit": 12, "total": 12, "missed": []}, "raises": [], "excepts": [], "exercised_by": 1}}
     ],
     "classes": [
      {
@@ -7956,14 +8016,14 @@
       "line": 53,
       "mirrored": true,
       "fields": ["adjustable", "detail", "level", "maximum", "recommended", "remedy", "served", "summary"],
-      "lean_structures": [{"lean": "MInfo", "file": "spec/AutoSEModel/Context/Advice.lean", "line": 20, "how": "inferred"}, {"lean": "Advice", "file": "spec/AutoSEModel/Context/Advice.lean", "line": 167, "how": "inferred"}],
-      "modelled": [{"python": "adjustable", "lean": "Advice.adjustable"}, {"python": "level", "lean": "Advice.level"}, {"python": "maximum", "lean": "MInfo.maximum"}, {"python": "recommended", "lean": "Advice.recommended"}, {"python": "remedy", "lean": "Advice.remedy"}, {"python": "served", "lean": "MInfo.served"}],
-      "abstracted": [{"python": "detail", "declared": false}, {"python": "summary", "declared": false}],
-      "lean_only": ["MInfo.gpu", "MInfo.measured", "MInfo.tools"]
+      "lean_structures": [{"lean": "Advice", "file": "spec/AutoSEModel/Context/Advice.lean", "line": 170, "how": "declared"}],
+      "modelled": [{"python": "adjustable", "lean": "Advice.adjustable"}, {"python": "level", "lean": "Advice.level"}, {"python": "recommended", "lean": "Advice.recommended"}, {"python": "remedy", "lean": "Advice.remedy"}],
+      "abstracted": [{"python": "detail", "declared": true, "reason": "the reasoning behind the level, as text for whoever asks why"}, {"python": "maximum", "declared": true, "reason": "advise_context's input, the model's largest window, handed back"}, {"python": "served", "declared": true, "reason": "advise_context's input, the model's served window, handed back"}, {"python": "summary", "declared": true, "reason": "one line of text for a status bar, written from the level and the numbers"}],
+      "lean_only": []
      },
-     {"python": "logic.inference.context_advice.WindowChoice", "line": 278, "mirrored": false, "fields": ["current", "note", "recommended", "tokens"]}
+     {"python": "logic.inference.context_advice.WindowChoice", "line": 278, "mirrored": true, "fields": ["current", "note", "recommended", "tokens"], "lean_structures": [{"lean": "Choice", "file": "spec/AutoSEModel/Context/Advice.lean", "line": 520, "how": "inferred"}], "modelled": [{"python": "current", "lean": "Choice.current"}, {"python": "note", "lean": "Choice.note"}, {"python": "recommended", "lean": "Choice.recommended"}, {"python": "tokens", "lean": "Choice.tokens"}], "abstracted": [], "lean_only": []}
     ],
-    "totals": {"functions": 6, "functions_mirrored": 4, "mirrors_diff_tested": 4, "branches": {"hit": 26, "total": 26}, "branches_in_mirrored": {"hit": 26, "total": 26}, "lines": {"hit": 53, "total": 55}, "raises": {"taken": 0, "total": 0}, "excepts": {"taken": 0, "total": 0}, "classes_mirrored": 1, "state_fields": 8, "state_fields_modelled": 6, "lean_only_fields": 3}
+    "totals": {"functions": 6, "functions_mirrored": 6, "mirrors_diff_tested": 6, "branches": {"hit": 26, "total": 26}, "branches_in_mirrored": {"hit": 26, "total": 26}, "lines": {"hit": 55, "total": 55}, "raises": {"taken": 0, "total": 0}, "excepts": {"taken": 0, "total": 0}, "classes_mirrored": 2, "state_fields": 12, "state_fields_modelled": 8, "lean_only_fields": 0}
    },
    {
     "module": "logic.inference.discovery",
@@ -7996,7 +8056,7 @@
       "python": "logic.inference.ollama.OllamaCatalog._loaded",
       "line": 108,
       "class": "OllamaCatalog",
-      "mirrored_by": [{"decl": "AutoSE.Context.Advice.loadedEntry", "file": "spec/AutoSEModel/Context/Advice.lean", "line": 52}, {"decl": "AutoSE.Providers.OllamaLoaded.loaded", "file": "spec/AutoSEModel/Providers/OllamaLoaded.lean", "line": 56}],
+      "mirrored_by": [{"decl": "AutoSE.Context.Advice.loadedEntry", "file": "spec/AutoSEModel/Context/Advice.lean", "line": 53}, {"decl": "AutoSE.Providers.OllamaLoaded.loaded", "file": "spec/AutoSEModel/Providers/OllamaLoaded.lean", "line": 56}],
       "differential_tests": ["test_differential_context.py::test_loaded_entry", "test_differential_ollama.py::test_ollama_loaded_window"],
       "coverage": {"measured": true, "lines": {"hit": 18, "total": 19}, "branches": {"hit": 7, "total": 8, "missed": ["L121->L122"]}, "raises": [], "excepts": [{"line": 115, "type": "Exception", "taken": true}], "exercised_by": 1},
       "state_reads": ["_settings"],
@@ -8004,8 +8064,8 @@
       "state_abstracted": ["_settings"]
      },
      {"python": "logic.inference.ollama.OllamaCatalog.list_models", "line": 136, "class": "OllamaCatalog", "mirrored_by": [], "differential_tests": [], "coverage": {"measured": true, "lines": {"hit": 0, "total": 7}, "branches": {"hit": 0, "total": 2, "missed": ["L141->L142", "L141->L143"]}, "raises": [], "excepts": [], "exercised_by": 0}, "state_reads": ["_settings"], "state_modelled": [], "state_abstracted": ["_settings"]},
-     {"python": "logic.inference.ollama.OllamaCatalog._to_model_info", "line": 157, "class": "OllamaCatalog", "mirrored_by": [{"decl": "AutoSE.Context.Advice.toModelInfo", "file": "spec/AutoSEModel/Context/Advice.lean", "line": 63}], "differential_tests": ["test_differential_context.py::test_to_model_info"], "coverage": {"measured": true, "lines": {"hit": 10, "total": 11}, "branches": {"hit": 1, "total": 2, "missed": ["L161->L162"]}, "raises": [], "excepts": [], "exercised_by": 1}},
-     {"python": "logic.inference.ollama._positive_int", "line": 201, "class": null, "mirrored_by": [{"decl": "AutoSE.Context.Advice.positiveInt", "file": "spec/AutoSEModel/Context/Advice.lean", "line": 42}], "differential_tests": ["test_differential_context.py::test_loaded_entry"], "coverage": {"measured": true, "lines": {"hit": 5, "total": 5}, "branches": {"hit": 0, "total": 0, "missed": []}, "raises": [], "excepts": [{"line": 205, "type": "(TypeError, ValueError)", "taken": false, "not_caught": ["ValueError"]}], "exercised_by": 1}}
+     {"python": "logic.inference.ollama.OllamaCatalog._to_model_info", "line": 157, "class": "OllamaCatalog", "mirrored_by": [{"decl": "AutoSE.Context.Advice.toModelInfo", "file": "spec/AutoSEModel/Context/Advice.lean", "line": 64}], "differential_tests": ["test_differential_context.py::test_to_model_info"], "coverage": {"measured": true, "lines": {"hit": 10, "total": 11}, "branches": {"hit": 1, "total": 2, "missed": ["L161->L162"]}, "raises": [], "excepts": [], "exercised_by": 1}},
+     {"python": "logic.inference.ollama._positive_int", "line": 201, "class": null, "mirrored_by": [{"decl": "AutoSE.Context.Advice.positiveInt", "file": "spec/AutoSEModel/Context/Advice.lean", "line": 43}], "differential_tests": ["test_differential_context.py::test_loaded_entry"], "coverage": {"measured": true, "lines": {"hit": 5, "total": 5}, "branches": {"hit": 0, "total": 0, "missed": []}, "raises": [], "excepts": [{"line": 205, "type": "(TypeError, ValueError)", "taken": false, "not_caught": ["ValueError"]}], "exercised_by": 1}}
     ],
     "classes": [{"python": "logic.inference.ollama._Loaded", "line": 39, "mirrored": false, "fields": ["context_length", "gpu_fraction"]}, {"python": "logic.inference.ollama.OllamaCatalog", "line": 66, "mirrored": true, "fields": ["_settings"], "lean_structures": [], "modelled": [], "abstracted": [{"python": "_settings", "declared": false}], "lean_only": []}],
     "totals": {"functions": 10, "functions_mirrored": 4, "mirrors_diff_tested": 4, "branches": {"hit": 12, "total": 16}, "branches_in_mirrored": {"hit": 12, "total": 14}, "lines": {"hit": 44, "total": 56}, "raises": {"taken": 0, "total": 0}, "excepts": {"taken": 1, "total": 2}, "classes_mirrored": 1, "state_fields": 1, "state_fields_modelled": 0, "lean_only_fields": 0}
@@ -8839,7 +8899,7 @@
       "python": "logic.session._capability_warnings",
       "line": 1993,
       "class": null,
-      "mirrored_by": [{"decl": "AutoSE.Context.Advice.capabilityWarnings", "file": "spec/AutoSEModel/Context/Advice.lean", "line": 825}, {"decl": "AutoSE.Providers.Config.capabilityWarnings", "file": "spec/AutoSEModel/Providers/Config.lean", "line": 122}],
+      "mirrored_by": [{"decl": "AutoSE.Context.Advice.capabilityWarnings", "file": "spec/AutoSEModel/Context/Advice.lean", "line": 837}, {"decl": "AutoSE.Providers.Config.capabilityWarnings", "file": "spec/AutoSEModel/Providers/Config.lean", "line": 122}],
       "differential_tests": ["test_differential_context.py::test_capability_warnings", "test_differential_providers.py::test_providers_capability"],
       "coverage": {"measured": true, "lines": {"hit": 11, "total": 11}, "branches": {"hit": 8, "total": 8, "missed": []}, "raises": [], "excepts": [], "exercised_by": 2}
      },
@@ -9067,23 +9127,16 @@
     "file": "src/logic/workflows/run_changes.py",
     "loc": 194,
     "functions": [
-     {"python": "logic.workflows.run_changes.run_changes", "line": 59, "class": null, "mirrored_by": [{"decl": "AutoSE.Pipeline.Inputs.runChanges", "file": "spec/AutoSEModel/Pipeline/Inputs.lean", "line": 626}], "differential_tests": ["test_differential_pipeline.py::test_run_changes"], "coverage": {"measured": true, "lines": {"hit": 25, "total": 25}, "branches": {"hit": 12, "total": 12, "missed": []}, "raises": [], "excepts": [], "exercised_by": 4}},
+     {"python": "logic.workflows.run_changes.run_changes", "line": 59, "class": null, "mirrored_by": [{"decl": "AutoSE.Pipeline.Inputs.runChanges", "file": "spec/AutoSEModel/Pipeline/Inputs.lean", "line": 653}], "differential_tests": ["test_differential_pipeline.py::test_run_changes"], "coverage": {"measured": true, "lines": {"hit": 25, "total": 25}, "branches": {"hit": 12, "total": 12, "missed": []}, "raises": [], "excepts": [], "exercised_by": 4}},
      {"python": "logic.workflows.run_changes.commands_section", "line": 103, "class": null, "mirrored_by": [{"decl": "AutoSE.AgentLoop.commandsBody", "file": "spec/AutoSEModel/AgentLoop/Memory.lean", "line": 707}], "differential_tests": ["test_differential_agentloop.py::test_commands_body"], "coverage": {"measured": true, "lines": {"hit": 4, "total": 4}, "branches": {"hit": 2, "total": 2, "missed": []}, "raises": [], "excepts": [], "exercised_by": 2}},
      {"python": "logic.workflows.run_changes._fenced", "line": 126, "class": null, "mirrored_by": [{"decl": "AutoSE.AgentLoop.fenced", "file": "spec/AutoSEModel/AgentLoop/Memory.lean", "line": 702}], "differential_tests": ["test_differential_agentloop.py::test_fenced"], "coverage": {"measured": true, "lines": {"hit": 2, "total": 2}, "branches": {"hit": 0, "total": 0, "missed": []}, "raises": [], "excepts": [], "exercised_by": 1}},
-     {"python": "logic.workflows.run_changes._longest_backtick_run", "line": 141, "class": null, "mirrored_by": [], "differential_tests": [], "coverage": {"measured": true, "lines": {"hit": 5, "total": 5}, "branches": {"hit": 2, "total": 2, "missed": []}, "raises": [], "excepts": [], "exercised_by": 1}},
-     {"python": "logic.workflows.run_changes._one_line", "line": 150, "class": null, "mirrored_by": [], "differential_tests": [], "coverage": {"measured": true, "lines": {"hit": 1, "total": 1}, "branches": {"hit": 0, "total": 0, "missed": []}, "raises": [], "excepts": [], "exercised_by": 1}},
-     {
-      "python": "logic.workflows.run_changes._as_on_disk",
-      "line": 160,
-      "class": null,
-      "mirrored_by": [{"decl": "AutoSE.Pipeline.Inputs.asOnDisk", "file": "spec/AutoSEModel/Pipeline/Inputs.lean", "line": 575}],
-      "differential_tests": [],
-      "coverage": {"measured": true, "lines": {"hit": 10, "total": 15}, "branches": {"hit": 5, "total": 6, "missed": ["L179->L180"]}, "raises": [], "excepts": [{"line": 173, "type": "(WorkspaceEscapeError, ValueError)", "taken": false, "not_caught": ["WorkspaceEscapeError", "ValueError"]}, {"line": 183, "type": "(WorkspaceEscapeError, OSError, ValueError)", "taken": false, "not_caught": ["WorkspaceEscapeError", "OSError", "ValueError"]}], "exercised_by": 2}
-     },
-     {"python": "logic.workflows.run_changes._differs", "line": 186, "class": null, "mirrored_by": [{"decl": "AutoSE.Pipeline.Inputs.differs", "file": "spec/AutoSEModel/Pipeline/Inputs.lean", "line": 585}], "differential_tests": ["test_differential_pipeline.py::test_run_changes"], "coverage": {"measured": true, "lines": {"hit": 3, "total": 3}, "branches": {"hit": 2, "total": 2, "missed": []}, "raises": [], "excepts": [], "exercised_by": 2}}
+     {"python": "logic.workflows.run_changes._longest_backtick_run", "line": 141, "class": null, "mirrored_by": [{"decl": "AutoSE.Pipeline.Inputs.longestBacktickRun", "file": "spec/AutoSEModel/Pipeline/Inputs.lean", "line": 574}], "differential_tests": ["test_differential_pipeline.py::test_longest_backtick_run"], "coverage": {"measured": true, "lines": {"hit": 5, "total": 5}, "branches": {"hit": 2, "total": 2, "missed": []}, "raises": [], "excepts": [], "exercised_by": 1}},
+     {"python": "logic.workflows.run_changes._one_line", "line": 150, "class": null, "mirrored_by": [{"decl": "AutoSE.Pipeline.Inputs.oneLine", "file": "spec/AutoSEModel/Pipeline/Inputs.lean", "line": 596}], "differential_tests": ["test_differential_pipeline.py::test_one_line"], "coverage": {"measured": true, "lines": {"hit": 1, "total": 1}, "branches": {"hit": 0, "total": 0, "missed": []}, "raises": [], "excepts": [], "exercised_by": 1}},
+     {"python": "logic.workflows.run_changes._as_on_disk", "line": 160, "class": null, "mirrored_by": [{"decl": "AutoSE.Pipeline.Inputs.asOnDisk", "file": "spec/AutoSEModel/Pipeline/Inputs.lean", "line": 602}], "differential_tests": ["test_differential_pipeline.py::test_as_on_disk"], "coverage": {"measured": true, "lines": {"hit": 15, "total": 15}, "branches": {"hit": 6, "total": 6, "missed": []}, "raises": [], "excepts": [{"line": 173, "type": "WorkspaceEscapeError", "taken": true}, {"line": 183, "type": "(WorkspaceEscapeError, OSError)", "taken": true}], "exercised_by": 3}},
+     {"python": "logic.workflows.run_changes._differs", "line": 186, "class": null, "mirrored_by": [{"decl": "AutoSE.Pipeline.Inputs.differs", "file": "spec/AutoSEModel/Pipeline/Inputs.lean", "line": 612}], "differential_tests": ["test_differential_pipeline.py::test_run_changes"], "coverage": {"measured": true, "lines": {"hit": 3, "total": 3}, "branches": {"hit": 2, "total": 2, "missed": []}, "raises": [], "excepts": [], "exercised_by": 2}}
     ],
     "classes": [{"python": "logic.workflows.run_changes.RunChanges", "line": 53, "mirrored": false, "fields": ["section"]}],
-    "totals": {"functions": 7, "functions_mirrored": 5, "mirrors_diff_tested": 4, "branches": {"hit": 23, "total": 24}, "branches_in_mirrored": {"hit": 21, "total": 22}, "lines": {"hit": 50, "total": 55}, "raises": {"taken": 0, "total": 0}, "excepts": {"taken": 0, "total": 2}, "classes_mirrored": 0, "state_fields": 0, "state_fields_modelled": 0, "lean_only_fields": 0}
+    "totals": {"functions": 7, "functions_mirrored": 7, "mirrors_diff_tested": 7, "branches": {"hit": 24, "total": 24}, "branches_in_mirrored": {"hit": 24, "total": 24}, "lines": {"hit": 55, "total": 55}, "raises": {"taken": 0, "total": 0}, "excepts": {"taken": 2, "total": 2}, "classes_mirrored": 0, "state_fields": 0, "state_fields_modelled": 0, "lean_only_fields": 0}
    },
    {
     "module": "logic.workflows.spark",
@@ -9626,7 +9679,7 @@
    {"module": "logic", "file": "src/logic/__init__.py", "loc": 16, "functions": 0, "classes": 0},
    {"module": "tui", "file": "src/tui/__init__.py", "loc": 11, "functions": 0, "classes": 0}
   ],
-  "totals": {"functions": 1445, "functions_mirrored": 576, "mirrors_diff_tested": 389, "branches": {"hit": 2159, "total": 3996}, "branches_in_mirrored": {"hit": 1781, "total": 2618}, "lines": {"hit": 5389, "total": 10045}, "raises": {"taken": 86, "total": 285}, "excepts": {"taken": 58, "total": 311}, "classes_mirrored": 84, "state_fields": 532, "state_fields_modelled": 143, "lean_only_fields": 73}
+  "totals": {"functions": 1445, "functions_mirrored": 584, "mirrors_diff_tested": 398, "branches": {"hit": 2160, "total": 3996}, "branches_in_mirrored": {"hit": 1784, "total": 2620}, "lines": {"hit": 5398, "total": 10045}, "raises": {"taken": 86, "total": 285}, "excepts": {"taken": 61, "total": 311}, "classes_mirrored": 86, "state_fields": 542, "state_fields_modelled": 155, "lean_only_fields": 70}
  },
  "weakest": [
   {"module": "gui.bridge", "score": 475.2, "functions": "58/124", "branches": "37/414", "state": "12/55", "missed_branches": 377},
@@ -9638,8 +9691,8 @@
  "strict": {
   "ok": false,
   "modules": [],
-  "functions": {"unmirrored": 886, "untested": 187, "complete": 261, "paths": 127, "out-of-scope": 71},
-  "totals": {"lean->python": {"total": 79, "lean-only-field": 63, "untested-mirror": 14, "mirror-of-out-of-scope": 1, "orphan-test-marker": 1}, "python->lean": {"total": 1201, "unmirrored": 886, "untested": 187, "paths": 127, "out-of-scope-but-mirrored": 1}, "state": {"total": 382, "unmapped-field": 382}},
+  "functions": {"unmirrored": 878, "untested": 186, "complete": 271, "paths": 126, "out-of-scope": 71},
+  "totals": {"lean->python": {"total": 76, "lean-only-field": 60, "untested-mirror": 14, "mirror-of-out-of-scope": 1, "orphan-test-marker": 1}, "python->lean": {"total": 1191, "unmirrored": 878, "untested": 186, "paths": 126, "out-of-scope-but-mirrored": 1}, "state": {"total": 371, "unmapped-field": 371}},
   "out_of_scope": {"total": 71, "by_kind": {"third-party-adapter": 3, "io-glue": 46, "ui-layout": 22}, "modules": []},
   "gaps": {
    "gui.automation": {
@@ -10144,7 +10197,6 @@
     "_decode L680": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
     "_file_digest L662": [{"direction": "python->lean", "kind": "paths", "branches": ["L671->L672"], "excepts": ["Exception L676"], "lines": [672, 675, 676]}],
     "_is_text L684": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
-    "file_fingerprint L120": [{"direction": "python->lean", "kind": "paths", "excepts": ["OSError L138"], "lines": [137, 138]}],
     "fingerprint L108": [{"direction": "python->lean", "kind": "untested", "detail": "mirrored, but no @mirrors differential test"}],
     "track_changes L607": [{"direction": "python->lean", "kind": "paths", "branches": ["L624->L625", "L635->L636", "L648->L652", "L650->L651"], "lines": [625, 636, 651]}]
    },
@@ -10351,7 +10403,6 @@
     "current_settings L178": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
     "table_for L324": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}]
    },
-   "logic.common.tool": {"Tool.__call__ L76": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}], "Tool.clone L79": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}], "Tool.to_openai_schema L104": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}], "tools_schema L136": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}]},
    "logic.common.tool_output": {
     "BoundedToolOutput L188 (class)": [{"direction": "state", "kind": "unmapped-field", "field": "_store", "detail": "maps to no Lean field and is not declared abstracted"}],
     "BoundedToolOutput._preview L235": [{"direction": "python->lean", "kind": "paths", "branches": ["L237->L238", "L237->L244"], "lines": [236, 237, 238, 244, 248, 252, 253, 254, 255, 256, 257]}],
@@ -10609,24 +10660,12 @@
     "_shorten L364": [{"direction": "python->lean", "kind": "paths", "branches": ["L370->L372"]}]
    },
    "logic.inference.catalog": {
-    "ModelInfo L36 (class)": [
-     {"direction": "state", "kind": "unmapped-field", "field": "context_length", "detail": "maps to no Lean field and is not declared abstracted"},
-     {"direction": "state", "kind": "unmapped-field", "field": "context_length_measured", "detail": "maps to no Lean field and is not declared abstracted"},
-     {"direction": "state", "kind": "unmapped-field", "field": "family", "detail": "maps to no Lean field and is not declared abstracted"},
-     {"direction": "state", "kind": "unmapped-field", "field": "gpu_fraction", "detail": "maps to no Lean field and is not declared abstracted"},
-     {"direction": "state", "kind": "unmapped-field", "field": "max_context_length", "detail": "maps to no Lean field and is not declared abstracted"},
-     {"direction": "state", "kind": "unmapped-field", "field": "name", "detail": "maps to no Lean field and is not declared abstracted"},
-     {"direction": "state", "kind": "unmapped-field", "field": "parameter_size", "detail": "maps to no Lean field and is not declared abstracted"},
-     {"direction": "state", "kind": "unmapped-field", "field": "quantization", "detail": "maps to no Lean field and is not declared abstracted"},
-     {"direction": "state", "kind": "unmapped-field", "field": "size_bytes", "detail": "maps to no Lean field and is not declared abstracted"}
-    ],
     "ModelInfo.describe L106": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
     "ModelInfo.is_context_capped L93": [{"direction": "python->lean", "kind": "untested", "detail": "mirrored, but no @mirrors differential test"}],
     "OpenAICompatibleCatalog.__init__ L165": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
     "OpenAICompatibleCatalog.list_models L168": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
     "_openai_model L188": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}]
    },
-   "logic.inference.context_advice": {"ContextAdvice L53 (class)": [{"direction": "state", "kind": "unmapped-field", "field": "detail", "detail": "maps to no Lean field and is not declared abstracted"}, {"direction": "state", "kind": "unmapped-field", "field": "summary", "detail": "maps to no Lean field and is not declared abstracted"}], "ContextAdvice.to_dict L76": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}], "WindowChoice.to_dict L286": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}]},
    "logic.inference.discovery": {
     "DetectedRuntime.has_models L42": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
     "DetectedRuntime.model L65": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
@@ -11022,7 +11061,6 @@
     "supports_tier L215": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}]
    },
    "logic.workflows.review": {"PlanDecision.approve L53": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}], "PlanDecision.edit L61": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}], "PlanDecision.revise L57": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}], "PlanDecision.stop L65": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}]},
-   "logic.workflows.run_changes": {"_as_on_disk L160": [{"direction": "python->lean", "kind": "untested", "detail": "mirrored, but no @mirrors differential test"}], "_longest_backtick_run L141": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}], "_one_line L150": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}]},
    "logic.workflows.spark": {
     "OneFileEdits L100 (class)": [{"direction": "state", "kind": "unmapped-field", "field": "_edit", "detail": "maps to no Lean field and is not declared abstracted"}],
     "OneFileEdits.__init__ L115": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
@@ -11177,7 +11215,6 @@
    },
    "spec/AutoSEModel/Approval/Config.lean": {"AutoSE.Approval.Config.autoGate L55": [{"direction": "lean->python", "kind": "untested-mirror", "python": "logic.common.approval.AutoApproveGate", "detail": "mirrors a constant or class with no @mirrors differential test"}]},
    "spec/AutoSEModel/Approval/Saved.lean": {"Sess L21": [{"direction": "lean->python", "kind": "lean-only-field", "field": "disk", "detail": "maps to no attribute of logic.session.Session and is not declared py_model_only"}, {"direction": "lean->python", "kind": "lean-only-field", "field": "named", "detail": "maps to no attribute of logic.session.Session and is not declared py_model_only"}]},
-   "spec/AutoSEModel/Context/Advice.lean": {"MInfo L20": [{"direction": "lean->python", "kind": "lean-only-field", "field": "gpu", "detail": "maps to no attribute of logic.inference.context_advice.ContextAdvice and is not declared py_model_only"}, {"direction": "lean->python", "kind": "lean-only-field", "field": "measured", "detail": "maps to no attribute of logic.inference.context_advice.ContextAdvice and is not declared py_model_only"}, {"direction": "lean->python", "kind": "lean-only-field", "field": "tools", "detail": "maps to no attribute of logic.inference.context_advice.ContextAdvice and is not declared py_model_only"}]},
    "spec/AutoSEModel/Context/Window.lean": {"Live L498": [{"direction": "lean->python", "kind": "lean-only-field", "field": "sess", "detail": "maps to no attribute of gui.bridge._Live and is not declared py_model_only"}]},
    "spec/AutoSEModel/Dashboard/Automation.lean": {
     "AutoSE.Dashboard.Automation.outputLimit L350": [{"direction": "lean->python", "kind": "untested-mirror", "python": "logic.automation.OUTPUT_LIMIT", "detail": "mirrors a constant or class with no @mirrors differential test"}],
