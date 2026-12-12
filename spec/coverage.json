@@ -85,9 +85,9 @@
       "tui.keys"
     ],
     "functions_in_modelled_modules": 711,
-    "functions_mirrored": 290,
-    "mirrors_diff_tested": 386,
-    "mirrors_total": 592,
+    "functions_mirrored": 291,
+    "mirrors_diff_tested": 390,
+    "mirrors_total": 593,
     "lean_theorems": 642,
     "sorry_free": true
   },
@@ -14584,14 +14584,16 @@
     },
     {
       "python": "logic.connections.Connection.usable",
-      "status": "untouched",
-      "lean": []
+      "status": "mirrored+diff-tested",
+      "lean": [
+        "AutoSE.Providers.Connections.Row.usable"
+      ]
     },
     {
       "python": "logic.connections.allowed_key",
-      "status": "mirrored",
+      "status": "mirrored+diff-tested",
       "lean": [
-        "AutoSE.Providers.Credentials.allowedKey"
+        "AutoSE.Providers.Credentials.allowedKeyAt"
       ]
     },
     {
@@ -16000,7 +16002,7 @@
     },
     {
       "python": "logic.workflows.named_files.named_files",
-      "status": "mirrored",
+      "status": "mirrored+diff-tested",
       "lean": [
         "AutoSE.Pipeline.Inputs.namedFiles"
       ]
@@ -16473,9 +16475,10 @@
     },
     {
       "python": "tui.interrupt.stop_on_interrupt",
-      "status": "mirrored",
+      "status": "mirrored+diff-tested",
       "lean": [
-        "AutoSE.Session.Limits.presses"
+        "AutoSE.Session.Limits.presses",
+        "AutoSE.Session.Limits.stopOnInterrupt"
       ]
     },
     {
