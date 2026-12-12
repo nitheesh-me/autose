@@ -20,6 +20,7 @@ import threading
 import time
 from collections.abc import Iterator
 from pathlib import Path
+from typing import Any
 
 from ...errors import WorkspaceEscapeError
 from ...limits import count_limit
@@ -27,6 +28,9 @@ from ..environment import child_environment
 from ..workspace import Workspace
 from .invisible import invisible_note
 from .syntax import python_problem
+
+if sys.platform == "win32":
+    from ..processes import _Job
 
 __all__ = [
     "read_file",
@@ -264,6 +268,7 @@ job = json.load(sys.stdin)
 try:
     import resource
     resource.setrlimit(resource.RLIMIT_CPU, (job["cpu"], job["cpu"] + 5))
+    resource.setrlimit(resource.RLIMIT_CORE, (0, 0))  # SIGXCPU dumps no core
 except (ImportError, OSError, ValueError):
     pass  # no such limit here (Windows); the parent's kill is all there is
 regex = re.compile(job["pattern"], re.IGNORECASE)
@@ -361,13 +366,24 @@ def _match_in_child(
         # ignores PYTHONUTF8, so UTF-8 mode is passed on as a flag: paths are
         # then encoded as this process encodes them.
         utf8 = ["-X", "utf8"] if sys.flags.utf8_mode else []
+        # On Windows the child starts suspended and is put in a job object
+        # set to end what it holds when its handle closes, as background
+        # commands are: AutoSE killed outright then takes the match with it,
+        # which `RLIMIT_CPU` does on POSIX.
+        flags = 0
+        if sys.platform == "win32":
+            flags = _Job.creation_flags()
         child = subprocess.Popen(  # noqa: S603 - our own interpreter and code
             [_interpreter(), "-I", *utf8, "-c", _MATCHER],
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
             stderr=subprocess.DEVNULL,
             env=child_environment(),  # DR-073: no AutoSE settings, no keys
+            creationflags=flags,
         )
+        held: Any = None
+        if sys.platform == "win32":
+            held = _Job.around(child)
     except OSError:
         return [], "failed"
     deadline = time.monotonic() + SEARCH_TIMEOUT_SECONDS
@@ -454,6 +470,8 @@ def _match_in_child(
         if child.poll() is None:
             child.kill()
         child.wait()
+        if held is not None:
+            held.close()  # ends whatever is still in the job
         if reader.ident is not None:
             reader.join(timeout=5)
         if writer.ident is not None:
