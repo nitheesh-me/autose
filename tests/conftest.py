@@ -4,6 +4,7 @@ import os
 
 import pytest
 
+from logic.common.allowances import commands_confined as _REAL_COMMANDS_CONFINED
 from logic.common.environment import AUTOSE_PREFIX
 from logic.common.workspace import Workspace
 from logic.inference import registry
@@ -13,6 +14,32 @@ from logic.inference import registry
 def workspace(tmp_path) -> Workspace:
     """An isolated workspace root for tools that touch the filesystem."""
     return Workspace.at(tmp_path)
+
+
+@pytest.fixture(autouse=True)
+def commands_run_in_a_sandbox(monkeypatch):
+    """Standing allowances as on a machine with a working sandbox (DR-086).
+
+    Without one, no allowance covers a ``run_command`` call (DR-048, amended for
+    GHSA-29vr-ww96-qrqg), so every test of what an allowance covers would pass
+    or fail by whether bubblewrap works where the suite runs (CI runs macOS and
+    Windows too). The tests of the case without a sandbox take the
+    ``without_a_sandbox`` fixture, which makes the real check see none.
+    """
+    from logic.common import allowances
+
+    monkeypatch.setattr(allowances, "commands_confined", lambda: True)
+
+
+@pytest.fixture
+def without_a_sandbox(monkeypatch):
+    """No sandbox backend, as on macOS, Windows or a kernel without user
+    namespaces, seen through the real ``commands_confined``."""
+    from logic.common import allowances, sandbox
+
+    monkeypatch.setattr(allowances, "commands_confined", _REAL_COMMANDS_CONFINED)
+    monkeypatch.setattr(sandbox, "_bwrap", lambda: None)
+    monkeypatch.setattr(sandbox, "_probed", {})
 
 
 @pytest.fixture(autouse=True)

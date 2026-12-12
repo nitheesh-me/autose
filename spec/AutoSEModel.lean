@@ -88,3 +88,4 @@ import AutoSEModel.Tools.GitGuard
 import AutoSEModel.Providers.StreamCheck
 import AutoSEModel.Tools.SearchBound
 import AutoSEModel.SmallModels.GluedOptions
+import AutoSEModel.SmallModels.ShellReads

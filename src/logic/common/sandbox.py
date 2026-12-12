@@ -71,6 +71,7 @@ __all__ = [
     "wrap",
     "refusal",
     "notice",
+    "auto_approval_notice",
 ]
 
 #: ``auto`` sandboxes when a backend works and falls back to the shell check
@@ -535,7 +536,8 @@ def notice(settings: SandboxSettings | None = None) -> str | None:
     if found.settings.mode == "off":
         return (
             "Commands run without the sandbox (sandbox.mode: off): only the shell "
-            "check stands between a command and the rest of this machine."
+            "check stands between a command and the rest of this machine, so every "
+            "command asks you first: no standing allowance covers one."
         )
     if found.settings.mode == "require":
         return (
@@ -545,6 +547,25 @@ def notice(settings: SandboxSettings | None = None) -> str | None:
     return (
         f"No sandbox for commands: {found.reason}. They run under the shell check "
         "alone, which cannot recognise every command that reaches outside the "
-        "workspace. Install bubblewrap, or set sandbox.mode: require to refuse "
+        "workspace, so every command asks you first: no standing allowance covers "
+        "one. Install bubblewrap, or set sandbox.mode: require to refuse "
         "commands instead."
+    )
+
+
+def auto_approval_notice(settings: SandboxSettings | None = None) -> str | None:
+    """What to say at start-up when ``--yes`` or ``approval.auto_approve`` runs
+    commands unasked and there is no sandbox, or ``None``.
+
+    Auto-approval is the person's explicit choice and stays as it is; they are
+    told that a command the shell check does not recognise then reaches
+    outside the workspace with nobody reading it (GHSA-29vr-ww96-qrqg)."""
+    found = status(settings)
+    if found.active or found.settings.mode == "require":
+        return None
+    return (
+        "Auto-approval is on and commands do not run in a sandbox here: a command "
+        "the shell check does not recognise can reach outside the workspace with "
+        "nobody reading it first. Drop --yes (or approval.auto_approve) to be "
+        "asked, or install bubblewrap."
     )

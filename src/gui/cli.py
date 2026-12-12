@@ -22,6 +22,7 @@ from pathlib import Path
 from logic import __version__
 from logic.common.environment import child_environment
 from logic.common.processes import exit_cleanly_on_termination
+from logic.common.sandbox import auto_approval_notice
 from logic.config import AutoSEConfig, load_config
 from logic.errors import ConfigurationError
 from logic.tiers import TIERS
@@ -156,6 +157,10 @@ def main(argv: list[str] | None = None) -> int:
                 config.auto_approve_authorized_by or _invoking_user()
             ),
         )
+    unconfined = auto_approval_notice() if config.auto_approve else None
+    if unconfined:
+        # Also in the dashboard's own warnings, where the person reads them.
+        config = replace(config, warnings=(*config.warnings, unconfined))
     for message in config.warnings:
         print(f"warning: {message}", file=sys.stderr)
 
