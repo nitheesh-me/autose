@@ -300,3 +300,30 @@ def test_git_diff_filters_by_the_files_it_covers(home, monkeypatch, folder, colo
         if workspace.root == home.resolve():
             assert "autose-old" in shown
             assert "not shown" in shown
+
+
+def test_git_diff_hides_a_submodule_that_holds_the_settings_folder(home):
+    """Review round 6: `~/.config` as its own repository, a submodule of one at
+    `~`; with `diff.submodule=diff` its files are shown inline under the one
+    name `.config`, which the file check did not hold."""
+    from logic.common.tools.git import git_diff
+
+    config = home / ".config"
+    settings = config / "autose"
+    settings.mkdir(parents=True)
+    (settings / "allowances.json").write_text('{"key": "s3cret-old"}\n', encoding="utf-8")
+    _git(config, "init", "-q")
+    _git(config, "add", "-A")
+    _git(config, "commit", "-qm", "config")
+    (home / "notes.txt").write_text("one\n", encoding="utf-8")
+    _git(home, "init", "-q")
+    _git(home, "-c", "protocol.file.allow=always", "submodule", "add", "-q", "./.config", ".config")
+    _git(home, "add", "-A")
+    _git(home, "commit", "-qm", "dotfiles")
+    _git(home, "config", "diff.submodule", "diff")
+    (settings / "allowances.json").write_text('{"key": "s3cret-new"}\n', encoding="utf-8")
+    (home / "notes.txt").write_text("two\n", encoding="utf-8")
+
+    shown = git_diff("", workspace=Workspace.at(home))
+    assert "s3cret" not in shown
+    assert "notes.txt" in shown

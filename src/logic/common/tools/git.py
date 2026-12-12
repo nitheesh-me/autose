@@ -170,17 +170,47 @@ def _without_settings(
     if not ok:
         return "Error: could not check which files the diff covers."
     names = [name for name in listed.split("\0") if name]
-    hidden = [name for name in names if settings.holds(top / name)]
+    # A listed name may be a submodule that holds the folder: with
+    # `diff.submodule=diff` its files are shown inline under that one name.
+    hidden = [
+        name
+        for name in names
+        if settings.holds(top / name) or _within_folded(settings.path, top / name)
+    ]
     if not hidden:
         return output
     shown = [os.path.relpath(top / name, workspace.root) for name in names if name not in hidden]
     note = "(changes in AutoSE's own settings folder are not shown)\n"
     if not shown:
         return note
-    ok, rest = _git(workspace, "--literal-pathspecs", *arguments, "--", *shown)
+    if len(shown) > _MAX_REDONE_PATHS:
+        return (
+            "Error: this diff covers AutoSE's own settings folder and too many other "
+            "files to show without it; name a path."
+        )
+    ok, rest = _git(
+        workspace,
+        "--literal-pathspecs",
+        *arguments,
+        "--submodule=short",
+        "--no-renames",
+        "--",
+        *shown,
+    )
     if not ok:
         return rest
     return rest.rstrip("\n") + "\n\n" + note
+
+
+#: More paths than this are not passed back to git on one command line.
+_MAX_REDONE_PATHS = 2000
+
+
+def _within_folded(inner: Path, outer: Path) -> bool:
+    """Whether *inner* is *outer* or inside it, compared across case."""
+    a = str(inner).casefold().rstrip("/") + "/"
+    b = str(outer).casefold().rstrip("/") + "/"
+    return a.startswith(b)
 
 
 def _repository_may_hold(folder: Path, root: Path) -> bool:
