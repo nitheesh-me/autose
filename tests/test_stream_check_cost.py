@@ -49,7 +49,6 @@ class _OldSse:
     def __init__(self) -> None:
         self.content: list[str] = []
         self.calls: dict[int, str] = {}
-        self.named: set[int] = set()
         self.checked_at = 0
 
     def absorb(self, payload: dict) -> str:
@@ -58,8 +57,6 @@ class _OldSse:
             index = entry.get("index")
             slot = int(index) if isinstance(index, int) else len(self.calls)
             self.calls.setdefault(slot, "")
-            if (entry.get("function") or {}).get("name"):
-                self.named.add(slot)
             arguments = (entry.get("function") or {}).get("arguments")
             if isinstance(arguments, str):
                 self.calls[slot] += arguments
@@ -223,7 +220,8 @@ def test_the_native_check_stops_where_the_old_one_did(chunks):
 @_SIZE
 @given(_sse_chunks())
 def test_the_assembled_reply_is_unchanged(chunks):
-    """Content and each call's arguments, joined once at the end, are what was sent."""
+    """Content and each call's arguments, joined once at the end, are what was sent. Every
+    call is kept, one with no name too (#23)."""
     accumulator = oc._StreamAccumulator()
     old = _OldSse()
     for chunk in chunks:
@@ -232,7 +230,7 @@ def test_the_assembled_reply_is_unchanged(chunks):
     result = accumulator.finish()
     assert result.content == "".join(old.content)
     assert [call.raw_arguments for call in result.tool_calls] == [
-        old.calls[index] for index in sorted(old.named)
+        old.calls[index] for index in sorted(old.calls)
     ]
 
 
