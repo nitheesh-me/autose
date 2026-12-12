@@ -692,7 +692,7 @@ def test_safety_factor_default_and_floor(model, hundredths):
     facts = model("dr_facts")
     num, den = facts["default_safety"]
     assert num / den == DEFAULT_SAFETY_FACTOR
-    accepted = dict(zip([0, 50, 99, 100, 101, 110, 250], facts["accepts_factor"]))
+    accepted = dict(zip([0, 50, 99, 100, 101, 110, 250], facts["accepts_factor"], strict=True))
     factor = hundredths / 100
     if accepted[hundredths]:
         ContextBudget(context_limit=1000, safety_factor=factor)
