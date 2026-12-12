@@ -58,3 +58,11 @@ kind = "safety"
 scope = "out-of-scope"
 reason = "Superseded by DR-057: a session's rules are saved with it (sealed) and restored on resume; see DR-057.c1, DR-057.c2."
 python = ["logic.session.Session.keep_allowances", "logic.session.Session.allowances"]
+
+[[claim]]
+id = "DR-044.c8"
+quote = "In the terminal, a stop asked while the approval prompt is up refuses the call, whatever is typed after it: a bare Enter, `y` or `a`."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["tui.approval.TerminalApprovalGate.request", "tui.approval.TerminalApprovalGate._refuse_stopped"]

@@ -110,6 +110,10 @@ model arguments overriding caps) are not repeated here.
 
 ## Approval-901: ctrl-c at the terminal prompt, then Enter, runs the call
 
+- **Status:** fixed by GHSA-j6r3-9hgm-fmq4's fix PR: `request` reads the stop flag again once the
+  prompt returns (DR-044.c8, `AutoSE.Approval.Tui.stop_at_the_prompt_refuses`). The witness is
+  kept untagged as `ctrl_c_then_enter_runs_before`.
+
 - **Claim:** DR-044.c6 — "A run the person asked to stop still refuses every call (DR-030)."
   `TerminalApprovalGate.request` says the same in its own comment: once the user has asked the
   run to stop, "a standing 'always allow' must not run a command either".

@@ -1,10 +1,10 @@
 {
   "summary": {
-    "claims": 717,
-    "in_scope": 601,
+    "claims": 718,
+    "in_scope": 602,
     "by_status": {
       "out-of-scope": 116,
-      "proved": 572,
+      "proved": 573,
       "refuted": 27,
       "unmodelled": 2
     },
@@ -79,7 +79,7 @@
     "functions_in_modelled_modules": 642,
     "functions_mirrored": 263,
     "mirrors_diff_tested": 316,
-    "mirrors_total": 506,
+    "mirrors_total": 507,
     "lean_theorems": 595,
     "sorry_free": true
   },
@@ -244,7 +244,7 @@
       "out-of-scope": 5
     },
     "DR-044": {
-      "proved": 2,
+      "proved": 3,
       "out-of-scope": 4,
       "refuted": 1
     },
@@ -6162,10 +6162,6 @@
         {
           "decl": "AutoSE.Approval.Bridge.stop_then_allow_runs",
           "issue": "GHSA-v5qj-6p4g-8jr9"
-        },
-        {
-          "decl": "AutoSE.Approval.Tui.ctrl_c_then_enter_runs",
-          "issue": "GHSA-j6r3-9hgm-fmq4"
         }
       ],
       "reason": ""
@@ -6183,6 +6179,22 @@
       "proved_by": [],
       "refuted_by": [],
       "reason": "Superseded by DR-057: a session's rules are saved with it (sealed) and restored on resume; see DR-057.c1, DR-057.c2."
+    },
+    {
+      "id": "DR-044.c8",
+      "dr": "DR-044",
+      "kind": "safety",
+      "status": "proved",
+      "quote": "In the terminal, a stop asked while the approval prompt is up refuses the call, whatever is typed after it: a bare Enter, `y` or `a`.",
+      "python": [
+        "tui.approval.TerminalApprovalGate.request",
+        "tui.approval.TerminalApprovalGate._refuse_stopped"
+      ],
+      "proved_by": [
+        "AutoSE.Approval.Tui.stop_at_the_prompt_refuses"
+      ],
+      "refuted_by": [],
+      "reason": ""
     },
     {
       "id": "DR-045.c1",
@@ -17069,6 +17081,13 @@
         "AutoSE.Approval.Tui.decide"
       ],
       "status": "mirrored+diff-tested"
+    },
+    {
+      "python": "tui.approval.TerminalApprovalGate._refuse_stopped",
+      "lean": [
+        "AutoSE.Approval.Tui.request"
+      ],
+      "status": "mirrored"
     },
     {
       "python": "tui.approval.TerminalApprovalGate._workspace",
