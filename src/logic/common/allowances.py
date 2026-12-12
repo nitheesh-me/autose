@@ -120,7 +120,10 @@ _TOOL_PHRASES = {
 #: Shell syntax that chains, pipes, redirects, substitutes or backgrounds. A
 #: command using any of it is several things at once, and the leading words
 #: no longer describe what it does.
-_SHELL_SYNTAX = re.compile(r"[;&|<>`\n\r]|\$[({]")
+#: Every `$` the shell expands is here too: `$HOME`, `$PWD/..`, `$1`, `$'\x2e'`.
+#: A variable can name any directory, and the escape checks of `run_command`
+#: read only the words as written (GHSA-h364-hrpq-qcrq).
+_SHELL_SYNTAX = re.compile(r"[;&|<>`\n\r]|\$[({A-Za-z0-9_@*#?$!'\"-]")
 
 #: Output shaping that does not change what a command does (DR-050): stderr
 #: merged into stdout, or output thrown away.
@@ -256,6 +259,7 @@ _SYNTAX_WORDS = (
     (re.compile(r"\$\(|`|\$\{"), "runs a command inside it ($(…))"),
     (re.compile(r"<"), "reads input from a file (<)"),
     (re.compile(r"(?<![&>])&(?![&>])"), "runs something in the background (&)"),
+    (re.compile(r"\$[A-Za-z0-9_@*#?$!'\"-]"), "expands a variable, which can name any path ($PWD)"),
 )
 
 

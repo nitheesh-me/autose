@@ -3,7 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-10-18
 - **Decision owners:** AutoSE maintainers
-- **Scope:** new `src/logic/common/allowances.py` (`Allowance`, `AllowanceOffer`, `offer_for`); the bridge's `_Live.allowances`, `resolve_approval`, `revoke_allowance` and the approval payload in `src/gui/bridge.py`; `POST /api/allowances` (`id`); the approval card and allowance chips in `src/gui/static/app.js`; `TerminalApprovalGate` in `src/tui/approval.py`. Refines DR-044 and the terminal's "always allow"; DR-012's gate is unchanged.
+- **Scope:** new `src/logic/common/allowances.py` (`Allowance`, `AllowanceOffer`, `offer_for`); the bridge's `_Live.allowances`, `resolve_approval`, `revoke_allowance` and the approval payload in `src/gui/bridge.py`; `POST /api/allowances` (`id`); the approval card and allowance chips in `src/gui/static/app.js`; `TerminalApprovalGate` in `src/tui/approval.py`. Refines DR-044 and the terminal's "always allow"; DR-012's gate is unchanged. Amended for variables, which the escape checks cannot read (GHSA-h364-hrpq-qcrq): `_SHELL_SYNTAX` and `_SYNTAX_WORDS` in `allowances.py`.
 
 ## Context
 
@@ -42,6 +42,11 @@ with no offer shows "Only once:" and the reason instead of the button. Allowing
 answers any waiting call the new allowance covers. Chips under "Needs you" name
 what is allowed and revoke one allowance each. In the terminal, `a` on a
 call with no offer runs it once and says why the next one will still ask.
+
+**Amended (2026-12-12, GHSA-h364-hrpq-qcrq):** `run_command`'s workspace checks read the words as
+written, and leave some things to the person who reads the command; with a standing yes nobody
+does.
+A command that expands a variable (`$HOME`, `$PWD`, `$1`, `$'…'`) is only once: a variable can name any path, and the workspace checks of `run_command` read only the words as written, so a person reads it.
 
 ## Consequences
 

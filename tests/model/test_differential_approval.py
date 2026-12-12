@@ -58,7 +58,8 @@ TOKENS = [
     "> /dev/null", "&>/dev/null", "1>/dev/null", "&", ">", ">>", "<", "out", "'", '"', "\\",
     "$(", "${", "`", ")", "\n", "\r", "\t", "nohup", "uv", "run", "npm", "test", "sort", "wc",
     "-l", "FOO=1", "find", "-delete", "-exec", "cat", "'a b'", '"q\\"x"', "sudo", "/dev/null",
-    "a", "#", "node", "-e", "pip", "install", "gh", "-C",
+    "a", "#", "node", "-e", "pip", "install", "gh", "-C", "$", "$PWD", "$1", "$'", '$"', "$-",
+    "$$", "$?", "x$", "é", "$é",
 ]
 COMMANDS = st.lists(
     st.tuples(st.sampled_from(TOKENS), st.sampled_from(["", " ", " ", "  "])), min_size=1, max_size=9

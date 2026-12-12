@@ -1,10 +1,10 @@
 {
   "summary": {
-    "claims": 717,
-    "in_scope": 601,
+    "claims": 719,
+    "in_scope": 603,
     "by_status": {
       "out-of-scope": 116,
-      "proved": 572,
+      "proved": 574,
       "refuted": 27,
       "unmodelled": 2
     },
@@ -79,8 +79,8 @@
     "functions_in_modelled_modules": 642,
     "functions_mirrored": 263,
     "mirrors_diff_tested": 316,
-    "mirrors_total": 506,
-    "lean_theorems": 595,
+    "mirrors_total": 507,
+    "lean_theorems": 597,
     "sorry_free": true
   },
   "by_dr": {
@@ -258,7 +258,7 @@
       "out-of-scope": 2
     },
     "DR-048": {
-      "proved": 8,
+      "proved": 9,
       "refuted": 2
     },
     "DR-049": {
@@ -368,7 +368,7 @@
       "proved": 9
     },
     "DR-084": {
-      "proved": 11,
+      "proved": 12,
       "refuted": 2,
       "out-of-scope": 3
     },
@@ -7009,6 +7009,22 @@
       "reason": ""
     },
     {
+      "id": "DR-048.c17",
+      "dr": "DR-048",
+      "kind": "safety",
+      "status": "proved",
+      "quote": "A command that expands a variable (`$HOME`, `$PWD`, `$1`, `$'…'`) is only once: a variable can name any path, and the workspace checks of `run_command` read only the words as written, so a person reads it.",
+      "python": [
+        "logic.common.allowances._command_pattern",
+        "logic.common.allowances._chain_patterns"
+      ],
+      "proved_by": [
+        "AutoSE.Approval.variable_means_once"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
       "id": "DR-049.c1",
       "dr": "DR-049",
       "kind": "safety",
@@ -10979,6 +10995,24 @@
           "issue": "GHSA-8jv9-hgv7-c8wm"
         }
       ],
+      "reason": ""
+    },
+    {
+      "id": "DR-084.c16",
+      "dr": "DR-084",
+      "kind": "safety",
+      "status": "proved",
+      "quote": "A path segment the shell could expand to `..` (`.[.]`, `.*`, `.?`, or bash's `.{.,}`) counts as `..`: the word, or the directory after `cd`, is read with it as `..` and refused when that lands outside the workspace.",
+      "python": [
+        "logic.common.tools.shell._refuse_word",
+        "logic.common.tools.shell._could_be_parent",
+        "logic.common.tools.shell._as_parents",
+        "logic.common.tools.shell.refuse_escaping_command"
+      ],
+      "proved_by": [
+        "AutoSE.SmallModels.Shell.could_be_parent_refused"
+      ],
+      "refuted_by": [],
       "reason": ""
     },
     {
@@ -16127,6 +16161,13 @@
         "AutoSE.Tools.Slips.isInvisible"
       ],
       "status": "mirrored+diff-tested"
+    },
+    {
+      "python": "logic.common.tools.shell._as_parents",
+      "lean": [
+        "AutoSE.SmallModels.Shell.refuse"
+      ],
+      "status": "mirrored"
     },
     {
       "python": "logic.common.tools.shell._candidates",

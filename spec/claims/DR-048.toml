@@ -82,3 +82,11 @@ kind = "safety"
 scope = "model"
 reason = ""
 python = ["logic.common.execution.ToolExecutor._resolve_approval", "gui.bridge.SessionBridge.revoke_allowance"]
+
+[[claim]]
+id = "DR-048.c17"
+quote = "A command that expands a variable (`$HOME`, `$PWD`, `$1`, `$'…'`) is only once: a variable can name any path, and the workspace checks of `run_command` read only the words as written, so a person reads it."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.allowances._command_pattern", "logic.common.allowances._chain_patterns"]

@@ -30,6 +30,7 @@ same confinement checks apply to it first, to the command as written.
 
 from __future__ import annotations
 
+import fnmatch
 import os
 import re
 import shlex
@@ -485,7 +486,7 @@ def refuse_escaping_command(
         if target in _OPERATORS:
             target = ""
         if not target or target in {"-", "~"} or not _lands_inside(
-            _resolve(target, base), root
+            _resolve(_as_parents(target), base), root
         ):
             return (
                 "Error: command changes to a directory outside the workspace; "
@@ -577,11 +578,94 @@ def _refuse_word(word: str, root: Path | None, base: Path | None) -> str | None:
                 f"workspace ({word}). Use paths relative to the workspace root."
             )
         return None
-    if ".." in word.split("/") and not _lands_inside(_resolve(word, base), root):
+    parts = word.split("/")
+    if any(_could_be_parent(part) for part in parts) and not _lands_inside(
+        _resolve(_as_parents(word), base), root
+    ):
         return (
             f"Error: command references a parent path outside the workspace "
             f"({word}). Use paths relative to the workspace root."
         )
+    return None
+
+
+def _could_be_parent(segment: str) -> bool:
+    """Whether the shell could turn one path *segment* into `..`.
+
+    `..` itself, or a pattern the shell expands to it (GHSA-h364-hrpq-qcrq):
+    `.[.]`, `.?`, `.*` and `.[!a]` match `..` in `sh`, and bash's brace
+    expansion makes `..` of `.{.,}`. A pattern matches a leading `.` only with
+    a literal `.`, so `*`, `?.` and `[.].` never do.
+    """
+    if segment == "..":
+        return True
+    if not _GLOB.search(segment):
+        return False
+    alternatives = _brace_alternatives(segment)
+    if alternatives is None:
+        return True  # too many to look at: assume the worst
+    return any(
+        alternative == ".."
+        or (alternative.startswith(".") and fnmatch.fnmatchcase(".", alternative[1:]))
+        for alternative in alternatives
+    )
+
+
+def _as_parents(word: str) -> str:
+    """*word* with every segment that could be `..` written as `..`."""
+    return "/".join(".." if _could_be_parent(part) else part for part in word.split("/"))
+
+
+#: How many brace alternatives `_brace_alternatives` looks at before giving up.
+_BRACE_LIMIT = 256
+
+
+def _brace_alternatives(text: str) -> list[str] | None:
+    """Every word bash's brace expansion makes of *text* (`a{b,c}` gives `ab`,
+    `ac`), or ``None`` when there would be more than `_BRACE_LIMIT`."""
+    found = [text]
+    for _ in range(_BRACE_LIMIT):
+        expanded: list[str] = []
+        changed = False
+        for item in found:
+            group = _first_brace_group(item)
+            if group is None:
+                expanded.append(item)
+                continue
+            start, end, choices = group
+            changed = True
+            expanded.extend(item[:start] + choice + item[end + 1 :] for choice in choices)
+        if len(expanded) > _BRACE_LIMIT:
+            return None
+        found = expanded
+        if not changed:
+            return found
+    return None
+
+
+def _first_brace_group(text: str) -> tuple[int, int, list[str]] | None:
+    """The first `{…,…}` in *text*: where it opens and closes, and its choices
+    split at top-level commas."""
+    for start, char in enumerate(text):
+        if char != "{":
+            continue
+        depth, current = 0, ""
+        choices: list[str] = []
+        for index in range(start + 1, len(text)):
+            inner = text[index]
+            if inner == "{":
+                depth += 1
+            elif inner == "}" and depth:
+                depth -= 1
+            elif inner == "}":
+                if choices:
+                    return start, index, [*choices, current]
+                break
+            elif inner == "," and not depth:
+                choices.append(current)
+                current = ""
+                continue
+            current += inner
     return None
 
 

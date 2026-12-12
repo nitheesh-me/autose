@@ -198,3 +198,32 @@ def test_a_later_chain_runs_unasked_only_when_every_part_is_allowed():
 def test_a_rule_written_by_hand_is_one_command():
     with pytest.raises(ValueError, match="one command"):
         allowance_for_rule("run_command", "pip install && pytest")
+
+
+# -- GHSA-h364-hrpq-qcrq: what the escape checks cannot read, a person must ---------
+
+
+@pytest.mark.parametrize(
+    "command",
+    ["cat $PWD/../secret.txt", 'cat "$PWD"/../secret.txt', "cd $OLDPWD && ls", "cd $OLDPWD&&cat x",
+     "ls $1", "cat $'\\x2e\\x2e/x'", "echo $HOME", "cat ${PWD}/x", "ls $-", "cat x$?"],
+)
+def test_a_command_that_expands_a_variable_is_only_once(command):
+    """DR-048.c17 — `AutoSE.Approval.variable_means_once`."""
+    offer = _command(command)
+    assert offer.allowance is None
+    from logic.common.allowances import Allowance
+
+    held = (Allowance("run_command", "cat"), Allowance("run_command", "ls"),
+            Allowance("run_command", "echo"))
+    assert standing_for(ApprovalRequest("run_command", {"command": command}), held) is None
+
+
+def test_the_once_reason_names_the_variable():
+    assert "expands a variable" in _command("cat $PWD/x").reason
+
+
+@pytest.mark.parametrize("command", ["cat '5 $ off'", "grep -c x file", "echo $", "cat a$"])
+def test_a_dollar_that_expands_nothing_keeps_its_offer(command):
+    """A `$` at the end of a word, or before a space, is not expanded by the shell."""
+    assert _command(command).allowance is not None

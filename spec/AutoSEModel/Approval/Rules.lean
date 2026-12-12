@@ -166,6 +166,31 @@ theorem syntax_left_means_once (part : Str) (h : hasSyntax (withoutOutputShaping
     commandPattern part = .error .it := by
   simp [commandPattern, h]
 
+theorem hasSyntax_append (pre post : Str) (h : hasSyntax post = true) :
+    hasSyntax (pre ++ post) = true := by
+  induction pre with
+  | nil => simpa using h
+  | cons c cs ih => simp [hasSyntax, ih]
+
+/-- **DR-048.c17.** A command that expands a variable is only once: wherever a `$` the shell
+expands (`$HOME`, `$PWD`, `$1`, `$'…'`) is left once output shaping is set aside, no standing
+yes is offered, so a person reads it. -/
+@[dr_claim "DR-048.c17"]
+theorem variable_means_once (part pre post : Str) (x : Char) (hx : expands x = true)
+    (h : withoutOutputShaping part = pre ++ '$' :: x :: post) :
+    commandPattern part = .error .it := by
+  apply syntax_left_means_once
+  rw [h]
+  apply hasSyntax_append
+  simp [hasSyntax, hx]
+
+/-- The advisory's commands under an allowance for `cat`, `ls`: none is covered now. -/
+example :
+    runCovered ["cat", "ls"] "cat $PWD/../secret.txt" = false ∧
+    runCovered ["cat", "ls"] "cd $OLDPWD&&ls" = false ∧
+    runCovered ["cat"] "cat \"$PWD\"/../x" = false ∧
+    runCovered ["cat"] "cat src/main.py" = true := by decide +kernel
+
 /-- **DR-050.c7.** `sort`, `uniq` and `tee` are not filters: a pipe into them stays. -/
 @[dr_claim "DR-050.c7"]
 theorem sort_uniq_tee_not_filters :

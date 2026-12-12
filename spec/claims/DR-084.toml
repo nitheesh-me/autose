@@ -131,3 +131,11 @@ kind = "bound"
 scope = "model"
 reason = ""
 python = ["logic.inference.openai_compatible._RepetitionCheck.repeating", "logic.inference.openai_compatible._stop_if_repeating", "logic.inference.openai_compatible.OpenAICompatibleChatModel.stream", "logic.inference.ollama_chat.OllamaChatModel.stream"]
+
+[[claim]]
+id = "DR-084.c16"
+quote = "A path segment the shell could expand to `..` (`.[.]`, `.*`, `.?`, or bash's `.{.,}`) counts as `..`: the word, or the directory after `cd`, is read with it as `..` and refused when that lands outside the workspace."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.tools.shell._refuse_word", "logic.common.tools.shell._could_be_parent", "logic.common.tools.shell._as_parents", "logic.common.tools.shell.refuse_escaping_command"]

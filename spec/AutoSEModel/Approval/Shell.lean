@@ -53,15 +53,20 @@ def splitGo : Nat → Str → Option Char → Str → List Str → List Str
 def splitChain (command : Str) : List Str :=
   ((splitGo (command.length + 1) command none [] []).map strip).filter (· ≠ [])
 
-/-! ## `_SHELL_SYNTAX = [;&|<>`\n\r]|\$[({]` -/
+/-! ## `_SHELL_SYNTAX = [;&|<>`\n\r]|\$[({A-Za-z0-9_@*#?$!'"-]` -/
 
 def syntaxChar (c : Char) : Bool :=
   c == ';' || c == '&' || c == '|' || c == '<' || c == '>' || c == '`' || c == '\n' || c == '\r'
 
+/-- What may follow a `$` the shell expands: a substitution, a name, a positional or special
+parameter, or a quote (`$'…'`, `$"…"`) (GHSA-h364-hrpq-qcrq). -/
+def expands (c : Char) : Bool :=
+  (c.isAlphanum && c.toNat < 128) || "({_@*#?$!'\"-".toList.contains c
+
 def hasSyntax : Str → Bool
   | [] => false
   | c :: rest =>
-    syntaxChar c || (c == '$' && (rest.head? == some '(' || rest.head? == some '{')) ||
+    syntaxChar c || (c == '$' && (rest.head?.map expands).getD false) ||
       hasSyntax rest
 
 /-! ## `_without_output_shaping` -/

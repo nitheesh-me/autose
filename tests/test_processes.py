@@ -931,3 +931,38 @@ def test_other_device_paths_are_still_refused(tmp_path):
 
     assert refuse_escaping_command("cat /dev/sda", root=tmp_path) is not None
     assert refuse_escaping_command("cat /dev/null/../etc/passwd", root=tmp_path) is not None
+
+
+
+# -- GHSA-h364-hrpq-qcrq: a pattern that names the parent directory ------------------
+
+
+@pytest.mark.parametrize(
+    "command",
+    ["cat .[.]/secret.txt", "cat .?/secret.txt", "ls .*", "cat src/.[.]/.[.]/secret.txt",
+     "cat .{.,}/secret.txt", "cat .[!a]/secret.txt", "cd .[.] && cat secret.txt",
+     "cd .? ; cat secret.txt"],
+)
+def test_a_pattern_the_shell_expands_to_the_parent_is_refused(tmp_path, command):
+    """DR-084.c16 — `AutoSE.SmallModels.Shell.could_be_parent_refused`. Run for real: the
+    shell would expand the pattern to `..` and read the file next to the workspace."""
+    root = tmp_path / "ws"
+    (root / "src").mkdir(parents=True)
+    (tmp_path / "secret.txt").write_text("OUTSIDE\n")
+    result = str(run_command(command, workspace=Workspace(root)))
+    assert result.startswith("Error: command"), result
+    assert "OUTSIDE" not in result
+
+
+@pytest.mark.parametrize(
+    "command",
+    ["cat *", "ls *.py", "cat src/*.py", "ls -a .*rc", "ls ?.", "cat main.{py,txt}",
+     "cat src/.[.]/main.py", "cd src/.? && ls", "ls src/{..,x}"],
+)
+def test_ordinary_patterns_are_still_run(tmp_path, command):
+    """`*` never matches a leading `.`, and a pattern that stays inside is fine."""
+    from logic.common.tools.shell import refuse_escaping_command
+
+    root = tmp_path / "ws"
+    (root / "src").mkdir(parents=True)
+    assert refuse_escaping_command(command, root=root) is None

@@ -96,10 +96,14 @@ theorem checks_first (cmd : List Char) (c b m : Bool) :
 
 /-! ### What an allowance judges (DR-048 rules, via `Allowance.patternFrom`) -/
 
-/-- `_SHELL_SYNTAX`: chaining, piping, redirecting, substituting, backgrounding. -/
+/-- What may follow a `$` the shell expands (GHSA-h364-hrpq-qcrq). -/
+def expands (c : Char) : Bool :=
+  (c.isAlphanum && c.toNat < 128) || "({_@*#?$!'\"-".toList.contains c
+
+/-- `_SHELL_SYNTAX`: chaining, piping, redirecting, substituting, backgrounding, expanding. -/
 def hasSyntax : List Char → Bool
   | [] => false
-  | '$' :: c :: rest => c == '(' || c == '{' || hasSyntax (c :: rest)
+  | '$' :: c :: rest => expands c || hasSyntax (c :: rest)
   | c :: rest => ";&|<>`\n\r".toList.contains c || hasSyntax rest
 
 def wordsOf (cs : List Char) : List String :=
