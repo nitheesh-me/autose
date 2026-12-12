@@ -1,0 +1,49 @@
+Third-party code bundled with the verified-SE report (scripts/report/vendor/), copied
+unchanged into every generated report under assets/vendor/. Versions are pinned: replace
+a file only together with this notice.
+
+1. cytoscape.js 3.35.1  (cytoscape-3.35.1.min.js)
+   Source:  https://registry.npmjs.org/cytoscape/-/cytoscape-3.35.1.tgz  (dist/cytoscape.min.js)
+   SHA-256: 01f8eb13651e2ab576d59b3757006707a916e460828707de37a34b40b7a0ff06
+   Licence: MIT
+
+Copyright (c) 2016-2026, The Cytoscape Consortium.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of
+this software and associated documentation files (the “Software”), to deal in
+the Software without restriction, including without limitation the rights to
+use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies
+of the Software, and to permit persons to whom the Software is furnished to do
+so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED “AS IS”, WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+2. MiniSearch 7.2.0  (minisearch-7.2.0.js)
+   Source:  https://registry.npmjs.org/minisearch/-/minisearch-7.2.0.tgz  (dist/umd/index.js)
+   SHA-256: 03c27931eb603af1d3358579e9885eafdb6a2f5fa9929557b3e77d7e99d06d03
+   Licence: MIT
+
+Copyright 2022 Luca Ongaro
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+3. Fonts, copied at build time from src/gui/static/fonts/ (the dashboard's own), each
+   under the SIL Open Font License 1.1; the licence texts are copied beside them
+   (assets/fonts/OFL-*.txt): Atkinson Hyperlegible, IBM Plex Mono, Architects Daughter
+   ("Hand").
+
+No syntax highlighter is bundled: neither highlight.js nor Prism has a Lean grammar, so
+scripts/report/highlight.py colours Python and Lean with a small tokenizer at build time.
