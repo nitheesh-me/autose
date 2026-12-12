@@ -14,6 +14,7 @@ about a segment is a claim about the text.
 import AutoSEModel.Trace
 import AutoSEModel.Session.Journal
 import AutoSEModel.Pipeline.Runner
+import AutoSEModel.Session.Store
 
 namespace AutoSE.Pipeline.Messages
 
@@ -278,6 +279,24 @@ theorem terminal_names_diff_and_undo (changes : List FileChange) :
     hasInfix "/diff".toList terminalReview.toList = true ∧
     hasInfix "/undo".toList terminalReview.toList = true := by
   refine ⟨rfl, ?_, ?_⟩ <;> decide +kernel
+
+/-- **DR-045.c20.** A stop's message keeps the words of the Adapter it ran under. The message
+is the turn's answer, made with `review_words()` of the session it ran in (the dashboard's words
+when the bridge opened the session, the terminal's otherwise: `sessionReview`); stored and
+opened again, by the same Adapter or another, the answer is the same text, so the review words
+in it are still the ones it was made with. The JSON adapter (`tui.headless`) never calls
+`review_changes_with` (only the bridge does, checked against the source by
+`test_sessions_start_with_the_terminal_words_and_the_dashboard_sets_its_own`), so its runs keep
+the terminal's words. -/
+@[dr_claim "DR-045.c20"]
+theorem stop_keeps_its_adapter_words (dashboard : Bool) (changes : List FileChange)
+    (stage reason : String) (arts files : List String) (h : files ≠ [])
+    (hr : reviewWords (sessionReview dashboard) changes ≠ "") :
+    let msg := cancellationMessage stage arts files reason (reviewWords (sessionReview dashboard) changes)
+    Session.Store.reopenedAnswer (render msg) = render msg ∧
+    Seg.review (reviewWords (sessionReview dashboard) changes) ∈ msg ∧
+    reviewWords (sessionReview false) changes = terminalReview := by
+  exact ⟨rfl, (stop_names_files_and_review _ _ _ _ _ h hr).2, rfl⟩
 
 /-- DR-045: the dashboard's words never name the session bar's Changes button: no text AutoSE
 itself writes into `dashboard_review_changes`'s message holds "Changes" — its fixed wording, and

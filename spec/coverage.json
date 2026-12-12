@@ -1,10 +1,10 @@
 {
   "summary": {
     "claims": 764,
-    "in_scope": 644,
+    "in_scope": 645,
     "by_status": {
-      "out-of-scope": 120,
-      "proved": 638,
+      "out-of-scope": 119,
+      "proved": 639,
       "refuted": 2,
       "unmodelled": 4
     },
@@ -83,10 +83,10 @@
       "tui.interrupt"
     ],
     "functions_in_modelled_modules": 705,
-    "functions_mirrored": 282,
-    "mirrors_diff_tested": 369,
-    "mirrors_total": 582,
-    "lean_theorems": 636,
+    "functions_mirrored": 283,
+    "mirrors_diff_tested": 373,
+    "mirrors_total": 583,
+    "lean_theorems": 637,
     "sorry_free": true
   },
   "by_dr": {
@@ -243,8 +243,8 @@
       "out-of-scope": 4
     },
     "DR-045": {
-      "proved": 17,
-      "out-of-scope": 4,
+      "proved": 18,
+      "out-of-scope": 3,
       "refuted": 1
     },
     "DR-047": {
@@ -6778,15 +6778,22 @@
       "id": "DR-045.c20",
       "dr": "DR-045",
       "kind": "ux",
-      "status": "out-of-scope",
+      "status": "proved",
       "quote": "A stop's message keeps the words of the Adapter it ran under, even when another Adapter shows the stored run later, and the JSON adapter keeps the terminal's words.",
       "python": [
         "logic.workflows.base.WorkflowRequest",
-        "logic.session.Session._run"
+        "logic.session.Session._run",
+        "logic.session.Session.snapshot",
+        "logic.session.Session.restore",
+        "logic.persistence.TurnRecord.to_dict",
+        "logic.persistence.TurnRecord.from_dict",
+        "gui.payloads.turn_payload"
       ],
-      "proved_by": [],
+      "proved_by": [
+        "AutoSE.Pipeline.Messages.stop_keeps_its_adapter_words"
+      ],
       "refuted_by": [],
-      "reason": "Message text. The JSON half is the default `TERMINAL_REVIEW_CHANGES`, tested in tests/test_session.py and tests/test_staged_workflow.py. The stored-run half rests on the answer being stored as text with the turn (DR-026); no test reopens a terminal run on the dashboard."
+      "reason": ""
     },
     {
       "id": "DR-045.c21",
@@ -12793,8 +12800,10 @@
     },
     {
       "python": "gui.payloads.turn_payload",
-      "status": "untouched",
-      "lean": []
+      "status": "mirrored+diff-tested",
+      "lean": [
+        "AutoSE.Session.Store.reopenedAnswer"
+      ]
     },
     {
       "python": "gui.payloads.warnings_payload",
@@ -15232,7 +15241,8 @@
       "status": "mirrored+diff-tested",
       "lean": [
         "AutoSE.Pipeline.Facts.fromDictReqs",
-        "AutoSE.Session.Steps.traceRead"
+        "AutoSE.Session.Steps.traceRead",
+        "AutoSE.Session.Store.answerOf"
       ]
     },
     {
@@ -15242,9 +15252,10 @@
     },
     {
       "python": "logic.persistence.TurnRecord.to_dict",
-      "status": "mirrored",
+      "status": "mirrored+diff-tested",
       "lean": [
         "AutoSE.Session.Steps.turnKeys",
+        "AutoSE.Session.Store.reopenedAnswer",
         "AutoSE.Session.Store.storedTurnKeys"
       ]
     },
@@ -15587,11 +15598,12 @@
     },
     {
       "python": "logic.session.Session.restore",
-      "status": "mirrored",
+      "status": "mirrored+diff-tested",
       "lean": [
         "AutoSE.Approval.Saved.restore",
         "AutoSE.Session.Queue.restore",
         "AutoSE.Session.Steps.restoreInputs",
+        "AutoSE.Session.Store.reopenedAnswer",
         "AutoSE.stepTier"
       ]
     },
@@ -15645,9 +15657,10 @@
     },
     {
       "python": "logic.session.Session.snapshot",
-      "status": "mirrored",
+      "status": "mirrored+diff-tested",
       "lean": [
-        "AutoSE.Session.Queue.persist"
+        "AutoSE.Session.Queue.persist",
+        "AutoSE.Session.Store.reopenedAnswer"
       ]
     },
     {

@@ -288,6 +288,30 @@ def storedTurnKeys : List String :=
   ["prompt", "answer", "tier", "stop_reason", "prompt_tokens", "completion_tokens",
    "files_changed", "changes", "undone", "requirements", "route", "trace"]
 
+/-- `str(document.get("answer", ""))` in `TurnRecord.from_dict`, on the JSON values a stored
+answer can hold. A float is not modelled: `JVal.float` keeps only its integer part, and Python's
+`str` of a float is its shortest decimal form, so the differential test draws no float. -/
+@[py_mirror "logic.persistence.TurnRecord.from_dict"]
+def answerOf : JVal → String
+  | .missing => ""
+  | .null => "None"
+  | .bool b => if b then "True" else "False"
+  | .str s => s
+  | .int n => toString n
+  | .float t => toString t
+
+/-- A turn's answer as a session shows it after it was stored and opened again, by whichever
+Adapter: `Session.snapshot` (which `persist` saves) copies `Turn.answer` into the `TurnRecord`, `to_dict` writes it as a
+JSON string (`"answer": self.answer`), `from_dict` reads it back (`answerOf`), `Session.restore`
+copies it into the `Turn`, and `turn_payload` shows it. No step reads which Adapter wrote it or
+which one reads it. -/
+@[py_mirror "logic.persistence.TurnRecord.to_dict" "logic.session.Session.snapshot"
+  "logic.session.Session.restore"
+  "gui.payloads.turn_payload"]
+def reopenedAnswer (answer : String) : String := answerOf (.str answer)
+
+theorem reopened_answer (answer : String) : reopenedAnswer answer = answer := rfl
+
 /-- `_ROUTE_KEYS`: what a stored route step keeps. -/
 def routeKeys : List String := ["kind", "stage", "title", "unmet"]
 

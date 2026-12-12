@@ -159,9 +159,9 @@ python = ["gui.bridge.dashboard_review_changes"]
 id = "DR-045.c20"
 quote = "A stop's message keeps the words of the Adapter it ran under, even when another Adapter shows the stored run later, and the JSON adapter keeps the terminal's words."
 kind = "ux"
-scope = "out-of-scope"
-reason = "Message text. The JSON half is the default `TERMINAL_REVIEW_CHANGES`, tested in tests/test_session.py and tests/test_staged_workflow.py. The stored-run half rests on the answer being stored as text with the turn (DR-026); no test reopens a terminal run on the dashboard."
-python = ["logic.workflows.base.WorkflowRequest", "logic.session.Session._run"]
+scope = "model"
+reason = ""
+python = ["logic.workflows.base.WorkflowRequest", "logic.session.Session._run", "logic.session.Session.snapshot", "logic.session.Session.restore", "logic.persistence.TurnRecord.to_dict", "logic.persistence.TurnRecord.from_dict", "gui.payloads.turn_payload"]
 
 [[claim]]
 id = "DR-045.c21"
