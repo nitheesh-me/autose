@@ -585,12 +585,14 @@ _SHELL_HANDOFF = re.compile(
     r"\bsystem\b|popen|subprocess|shell\s*=\s*True|child_process|exec\w*\b|spawn|`"
     r"|\bqx\b|%x|Open3|readpipe|shell_exec|passthru|proc_open"
     r"|[\"']\s*\||\|\s*[\"']"
+    r"|[\"'](?:[\w./]*/)?(?:sh|bash|dash|zsh|ksh|mksh|ash|fish)[\"']"
 )
 #: Where program text is split into the commands a shell might be handed:
-#: at every character that is not part of a word, a path or a variable, so
+#: at every character that is not part of a word, a path, a variable or a
+#: glob (`*?[]{},!` stay, so `.*` and `.{.,x}` reach the check whole), so
 #: no quoting form (`q{…}`, `qx#…#`, `%q:…:`) or call without parentheses
 #: hides a command.
-_PROGRAM_TEXT_BREAKS = re.compile(r"[^\w\s./~$-]")
+_PROGRAM_TEXT_BREAKS = re.compile(r"[^\w\s./~$*?\[\]{},!-]")
 #: A string literal in program text: triple-quoted (across lines), single- or
 #: double-quoted (on one line, so an apostrophe in a comment pairs with
 #: nothing), or in backticks (Perl, Ruby, a JavaScript template).
@@ -599,8 +601,8 @@ _STRING_LITERAL = re.compile(
     r"|`((?:[^`\\]|\\.)*)`",
     re.DOTALL,
 )
-#: Perl's and Ruby's `qx` / `%x` quoting, with any delimiter.
-_QX = re.compile(r"(?:\bqx|%x)\s*([^\w\s])")
+#: Perl's and Ruby's `q`, `qq`, `qx`, `%q`, `%Q`, `%x` quoting, with any delimiter.
+_QX = re.compile(r"(?:\bq[qx]?|%[xqQ])\s*([^\w\s])")
 _CLOSING = {"{": "}", "(": ")", "[": "]", "<": ">"}
 
 

@@ -177,9 +177,21 @@ REVIEW_8 = [
     "php -r 'echo shell_exec(\"cd /; cat etc/hostname\");'",
 ]
 
+#: Found by the ninth review round.
+REVIEW_9 = [
+    "perl -e 'system q#ls -d .*#'",
+    "perl -e 'system qq:ls -d .[.]:'",
+    "perl -e 'system qq#ls -d .{.,x}#'",
+    "ruby -e 'system %q:ls .?:'",
+    "perl -e 'system q{cd; cat .bashrc}'",
+    "perl -MIPC::Run -e 'run [\"sh\", \"-c\", \"ls -d .*\"]'",
+    "perl -MIPC::Run -e 'run [\"sh\", \"-c\", \"cd ~; cat .bashrc\"]'",
+    "node -e 'require(\"x\").run(\"/bin/bash\", [\"-c\", \"cat ../../etc/hostname\"])'",
+]
+
 
 @pytest.mark.parametrize(
-    "command", COMMANDS + MORE + REVIEW_1 + REVIEW_2 + REVIEW_4 + REVIEW_5 + REVIEW_6 + REVIEW_7 + REVIEW_8
+    "command", COMMANDS + MORE + REVIEW_1 + REVIEW_2 + REVIEW_4 + REVIEW_5 + REVIEW_6 + REVIEW_7 + REVIEW_8 + REVIEW_9
 )
 def test_outside_path_is_refused(tmp_path, command):
     """DR-084.c7, fixed by GHSA-29vr-ww96-qrqg — `AutoSE.SmallModels.Escapes.outside_paths_refused`."""

@@ -131,7 +131,8 @@ normalised path; a symbolic link before a `..` makes no difference. A path insid
   brackets); rather than follow each language's quoting, a program that hands text to a shell now
   has its whole text read as shell text too, split at every character that is not part of a word,
   a path or a variable (round 8 found `qx#…#`, `%q:…:`, `readpipe`, Perl's pipe-open and PHP's
-  `shell_exec`; the signs and the split were widened).
+  `shell_exec`; the signs and the split were widened). Round 9: glob characters stay whole in the
+  split, `q`/`qq`/`%q` literals are read, and a shell named as a string (`"sh"`) is a sign.
 - Severity: high for 1–4 (regressions in the confinement layer that DR-084 says is kept), medium
   for 5. Commands still need approval unless a standing allowance or `--yes` covers them.
 - Security: yes (path confinement). Not for the public branch.
