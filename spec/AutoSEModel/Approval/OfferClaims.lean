@@ -25,25 +25,38 @@ theorem standing_is_held_offer (url : Url) (r : Req) (held : List Allow) (a : Al
     · cases h
   · cases h
 
-/-- What `offer_for` gives a `run_command` call it can offer: one allowance, for the normalised
+/-- What `_offer` gives a `run_command` call it can offer: one allowance, for the normalised
 text, and only for a call that runs in the workspace root. -/
-theorem offer_run_ok' (url : Url) (r : Req) (every : List Allow) (ht : r.tool = "run_command")
-    (h : offerFor url r = .ok every) :
+theorem text_run_ok' (url : Url) (r : Req) (every : List Allow) (ht : r.tool = "run_command")
+    (h : textOffer url r = .ok every) :
     ∃ c, r.command = some c ∧ defaultCwd r.cwd = true ∧ every = [⟨"run_command", norm c⟩] ∧
       onceReason c.toList = none := by
   obtain ⟨t, cmd, u, cwd⟩ := r
   simp only at ht; subst ht
   cases cmd with
-  | none => simp [offerFor] at h
+  | none => simp [textOffer] at h
   | some c =>
     refine ⟨c, rfl, ?_⟩
     by_cases hs : strip c.toList = []
-    · simp [offerFor, hs] at h
+    · simp [textOffer, hs] at h
     by_cases hd : defaultCwd cwd = true
     · cases hw : onceReason c.toList with
-      | some w => simp [offerFor, hs, hd, hw] at h
-      | none => simp [offerFor, hs, hd, hw] at h; exact ⟨hd, h.symm, rfl⟩
-    · simp [offerFor, hs, hd] at h
+      | some w => simp [textOffer, hs, hd, hw] at h
+      | none => simp [textOffer, hs, hd, hw] at h; exact ⟨hd, h.symm, rfl⟩
+    · simp [textOffer, hs, hd] at h
+
+/-- The same for `offer_for`, whose offers are `_offer`'s. -/
+theorem offer_run_ok' (url : Url) (r : Req) (every : List Allow) (ht : r.tool = "run_command")
+    (h : offerFor url r = .ok every) :
+    ∃ c, r.command = some c ∧ defaultCwd r.cwd = true ∧ every = [⟨"run_command", norm c⟩] ∧
+      onceReason c.toList = none :=
+  text_run_ok' url r every ht (offerFor_ok_text url r every h)
+
+theorem text_run_ok (url : Url) (c : String) (every : List Allow)
+    (h : textOffer url ⟨"run_command", some c, none, none⟩ = .ok every) :
+    every = [⟨"run_command", norm c⟩] ∧ onceReason c.toList = none := by
+  obtain ⟨c', hc, _, he, hw⟩ := text_run_ok' url _ every rfl h
+  simp at hc; subst hc; exact ⟨he, hw⟩
 
 theorem offer_run_ok (url : Url) (c : String) (every : List Allow)
     (h : offerFor url ⟨"run_command", some c, none, none⟩ = .ok every) :
@@ -68,24 +81,24 @@ theorem allowance_admits_only_approved (url : Url) (r : Req) (held : List Allow)
 /-- A call in another directory is never offered, so never covered (`find . -delete` with
 `cwd: build` is not the allowance for `find . -delete` in the root, nor is one given for it). -/
 theorem other_cwd_no_offer (url : Url) (c d : String) (hd : defaultCwd (some d) = false)
-    (hs : strip c.toList ≠ []) (held : List Allow) :
+    (hs : strip c.toList ≠ []) (held : List Allow) (hsb : url.sandboxed = true) :
     offerFor url ⟨"run_command", some c, none, some d⟩ = .error .otherCwd ∧
     standingFor url ⟨"run_command", some c, none, some d⟩ held = none := by
   have : offerFor url ⟨"run_command", some c, none, some d⟩ = .error .otherCwd := by
-    simp only [offerFor]; simp [hs, hd]
+    simp only [offerFor, textOffer]; simp [hs, hd, hsb]
   exact ⟨this, by simp [standingFor, this]⟩
 
 /-- The converse: an allowance for the normalised command covers it. -/
 theorem approved_is_admitted (url : Url) (c : String) (hs : strip c.toList ≠ [])
-    (hw : onceReason c.toList = none) :
+    (hw : onceReason c.toList = none) (hsb : url.sandboxed = true) :
     covers url ⟨"run_command", norm c⟩ ⟨"run_command", some c, none, none⟩ = true := by
-  simp [covers, standingFor, offerFor, hs, hw, defaultCwd]
+  simp [covers, standingFor, offerFor, textOffer, hs, hw, defaultCwd, hsb]
 
 /-- The reviewers' commands, under an allowance for a shorter command that shares their first
 words: none is covered. -/
 example :
     let cov (allowed c : String) : Bool :=
-      (standingFor ⟨fun _ => none, fun _ => false⟩ ⟨"run_command", some c, none, none⟩
+      (standingFor ⟨fun _ => none, fun _ => false, true⟩ ⟨"run_command", some c, none, none⟩
         [⟨"run_command", allowed⟩]).isSome
     cov "sort" "sort --out=f a.txt" = false ∧
     cov "git grep" "git grep --open-files='touch m' x" = false ∧
@@ -142,11 +155,13 @@ theorem once_no_offer (url : Url) (r : Req) (c : String) (w : Why) (ht : r.tool 
     ∃ o, offerFor url r = .error o := by
   obtain ⟨t, cmd, u, cwd⟩ := r
   simp only at ht hc; subst ht; subst hc
+  cases hsb : url.sandboxed
+  · exact ⟨.noSandbox, by simp [offerFor, hsb]⟩
   by_cases hs : strip c.toList = []
-  · exact ⟨.noCommand, by simp [offerFor, hs]⟩
+  · exact ⟨.noCommand, by simp [offerFor, textOffer, hs, hsb]⟩
   · by_cases hd : defaultCwd cwd = true
-    · exact ⟨.command w, by simp [offerFor, hs, hw, hd]⟩
-    · exact ⟨.otherCwd, by simp [offerFor, hs, hd]⟩
+    · exact ⟨.command w, by simp [offerFor, textOffer, hs, hw, hd, hsb]⟩
+    · exact ⟨.otherCwd, by simp [offerFor, textOffer, hs, hd, hsb]⟩
 
 /-- **DR-048.c12.** A command with a shell expansion whose result is not in its text is only
 once, and no allowance covers it: when the command has, outside quotes and comments, a character

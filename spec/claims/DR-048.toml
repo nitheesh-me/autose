@@ -114,3 +114,19 @@ kind = "safety"
 scope = "model"
 reason = ""
 python = ["logic.saved_allowances.recheck_rule", "logic.common.allowances.allowance_for_rule", "logic.common.allowances.standing_for"]
+
+[[claim]]
+id = "DR-048.c15"
+quote = "Without a sandbox, no allowance admits a `run_command` call: `offer_for` gives a command no standing yes, with the reason \"commands do not run in a sandbox here, so every command is shown to you\", and `standing_for` finds none for it, whatever allowances are held."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.allowances.offer_for", "logic.common.allowances.standing_for"]
+
+[[claim]]
+id = "DR-048.c16"
+quote = "A rule written by hand is still checked against the command's text alone, so rules are kept and cover their command again once a sandbox is there."
+kind = "ux"
+scope = "model"
+reason = ""
+python = ["logic.common.allowances.allowance_for_rule", "logic.common.allowances._offer"]

@@ -17,7 +17,18 @@ def compsOf (xs : List String) : List (List Char) := xs.map String.toList
 
 def refusalName : Option Refusal → String
   | none => "none" | some .home => "home" | some .absolute => "absolute"
-  | some .parent => "parent" | some .cd => "cd"
+  | some .parent => "parent" | some .cd => "cd" | some .nested => "nested"
+  | some .braces => "braces"
+
+/-- The `_shell_words` oracle from a table of `[text, words]` the test recorded. -/
+def wordsTable (j : Json) : Except String (List Char → List String) := do
+  let rows ← j.getObjValAs? (Array (String × Array String)) "words_of"
+  return fun t => ((rows.toList.find? (·.1 == String.ofList t)).map (·.2.toList)).getD []
+
+/-- The `_HOME_VAR` oracle: the texts it matched. -/
+def homeTable (j : Json) : Except String (List Char → Bool) := do
+  let rows ← strs j "home_in"
+  return fun t => rows.contains (String.ofList t)
 
 def facts : Json :=
   Json.mkObj [
@@ -55,9 +66,20 @@ def eval (fn : String) (j : Json) : Except String Json := do
     let r := refuse (← bool j "home_var") (fun f => machine.contains (String.ofList f))
       (root.map fun a => compsOf a.toList) (compsOf base) (← strs j "words")
     return toJson (refusalName r)
-  | "small_strip_heredocs" =>
-    let lines := (← strs j "lines").map String.toList
-    return toJson ((stripHeredocs lines (lines.length + 1)).map String.ofList)
+  | "small_mask_globs" =>
+    return toJson (String.ofList (maskQuotedGlobs none (← str j "text").toList))
+  | "small_split_heredocs" =>
+    let (text, bodies) := splitHeredocs (← wordsTable j) (← str j "command").toList
+    return Json.mkObj [("text", toJson (String.ofList text)),
+      ("bodies", toJson (bodies.map fun (p, b) => #[p, String.ofList b]))]
+  | "small_refuse_command" =>
+    let machine ← strs j "machine"
+    let root ← (j.getObjValAs? (Option (Array String)) "root")
+    let base ← strs j "base"
+    let r := refuseCommand (← wordsTable j) (← homeTable j)
+      (fun f => machine.contains (String.ofList f)) (root.map fun a => compsOf a.toList)
+      (compsOf base) 5 (← str j "command").toList
+    return toJson (refusalName r)
   | "small_ws_resolve" =>
     let r := wsResolve (compsOf (← strs j "root")) (← bool j "exists") (← str j "path").toList
     return match r with | some cs => compsJson cs | none => Json.null

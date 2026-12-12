@@ -82,3 +82,19 @@ kind = "safety"
 scope = "out-of-scope"
 reason = "The approval gate is modelled under DR-012; the sandbox only wraps the process run_command starts after it."
 python = []
+
+[[claim]]
+id = "DR-086.c11"
+quote = "Without a sandbox, no standing allowance covers a command: every `run_command` call is put to the person."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.allowances.offer_for", "logic.common.allowances.standing_for", "logic.common.allowances.commands_confined", "tui.approval.TerminalApprovalGate.request"]
+
+[[claim]]
+id = "DR-086.c12"
+quote = "`--yes`, `approval.auto_approve` and the dashboard's YOLO mode are left as they are, because the person chose them explicitly, but the start-up warnings, the dashboard's warnings and YOLO's confirmation say that commands then run unread and unconfined."
+kind = "ux"
+scope = "out-of-scope"
+reason = "Start-up output of three front ends and the dashboard's warnings; tested by tests/test_no_sandbox_allowances.py."
+python = ["logic.common.sandbox.auto_approval_notice", "gui.bridge.SessionBridge.snapshot"]

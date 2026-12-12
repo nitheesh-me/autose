@@ -3,7 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-10-18
 - **Decision owners:** AutoSE maintainers
-- **Scope:** new `src/logic/common/allowances.py` (`Allowance`, `AllowanceOffer`, `offer_for`); the bridge's `_Live.allowances`, `resolve_approval`, `revoke_allowance` and the approval payload in `src/gui/bridge.py`; `POST /api/allowances` (`id`); the approval card and allowance chips in `src/gui/static/app.js`; `TerminalApprovalGate` in `src/tui/approval.py`. Refines DR-044 and the terminal's "always allow"; DR-012's gate is unchanged. Amended so a standing yes for a command covers that exact command (GHSA-6r79-m84v-487c, GHSA-h364-hrpq-qcrq): `normalise`, `_contexts`, `_once_reason`, `offer_for`, `standing_for` and `allowance_for_rule` in `allowances.py`; the "Always allow" button, the Allowed page and its help text in `app.js` and `index.html`.
+- **Scope:** new `src/logic/common/allowances.py` (`Allowance`, `AllowanceOffer`, `offer_for`); the bridge's `_Live.allowances`, `resolve_approval`, `revoke_allowance` and the approval payload in `src/gui/bridge.py`; `POST /api/allowances` (`id`); the approval card and allowance chips in `src/gui/static/app.js`; `TerminalApprovalGate` in `src/tui/approval.py`. Refines DR-044 and the terminal's "always allow"; DR-012's gate is unchanged. Amended so a standing yes for a command covers that exact command (GHSA-6r79-m84v-487c, GHSA-h364-hrpq-qcrq): `normalise`, `_contexts`, `_once_reason`, `offer_for`, `standing_for` and `allowance_for_rule` in `allowances.py`; the "Always allow" button, the Allowed page and its help text in `app.js` and `index.html`. Amended so that without a sandbox no allowance covers a command (GHSA-29vr-ww96-qrqg, DR-086): `commands_confined`, `offer_for` and `standing_for`.
 
 ## Context
 
@@ -79,6 +79,8 @@ changed runs the new script). The sandbox of nitheesh-me/autose-ghsa-29vr-ww96-q
 part of them, and only where bubblewrap is available (Linux with user namespaces; not macOS,
 not Windows): it hides the home directory's secrets and blocks writes outside the workspace. It
 does nothing about a re-run script that deletes or rewrites files inside the workspace.
+
+**Amended (2026-12-12, GHSA-29vr-ww96-qrqg, DR-086):** Without a sandbox, no allowance admits a `run_command` call: `offer_for` gives a command no standing yes, with the reason "commands do not run in a sandbox here, so every command is shown to you", and `standing_for` finds none for it, whatever allowances are held. A rule written by hand is still checked against the command's text alone, so rules are kept and cover their command again once a sandbox is there. Page fetches and the other gated tools are unchanged.
 
 ## Consequences
 
