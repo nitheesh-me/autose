@@ -1,10 +1,10 @@
 {
   "summary": {
-    "claims": 755,
-    "in_scope": 616,
+    "claims": 756,
+    "in_scope": 617,
     "by_status": {
       "out-of-scope": 139,
-      "proved": 610,
+      "proved": 611,
       "unmodelled": 6
     },
     "settled_pct": 99.0,
@@ -80,8 +80,8 @@
     "functions_in_modelled_modules": 677,
     "functions_mirrored": 276,
     "mirrors_diff_tested": 335,
-    "mirrors_total": 541,
-    "lean_theorems": 604,
+    "mirrors_total": 543,
+    "lean_theorems": 605,
     "sorry_free": true
   },
   "by_dr": {
@@ -168,7 +168,7 @@
       "proved": 17
     },
     "DR-025": {
-      "proved": 7,
+      "proved": 8,
       "out-of-scope": 2
     },
     "DR-026": {
@@ -3352,6 +3352,24 @@
       "proved_by": [
         "AutoSE.Tools.Git.literal_and_scoped",
         "AutoSE.Tools.GitGuard.git_runs_no_configured_program"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-025.c911",
+      "dr": "DR-025",
+      "kind": "safety",
+      "status": "proved",
+      "quote": "The config git reads is an allowlist: git runs with `GIT_CONFIG_NOSYSTEM=1` and `GIT_CONFIG_GLOBAL` set to the null device, so it reads only AutoSE's own command line and the config file of the repository it finds, in a `.git` the edit tools refuse or in a folder above the workspace; of the person's system and global config, only `safe.directory` is carried over, on the command line. Every call passes `-c safe.bareRepository=explicit`, and AutoSE refuses a top folder that has no `.git` but has `HEAD`, `objects` and `refs`, so no git version opens it as a bare repository. Signature checks are pinned off: `-c log.showSignature=false` and empty `gpg.program`, `gpg.x509.program` and `gpg.ssh.program`, and `log` and `show` also pass `--no-show-signature`.",
+      "python": [
+        "logic.common.repository._harden",
+        "logic.common.repository.run_git",
+        "logic.common.repository._bare_at",
+        "logic.common.repository._read_carried"
+      ],
+      "proved_by": [
+        "AutoSE.Tools.GitGuard.git_reads_no_workspace_config"
       ],
       "refuted_by": [],
       "reason": ""
@@ -13791,7 +13809,8 @@
       "status": "mirrored+diff-tested",
       "lean": [
         "AutoSE.Tools.Env.gitEnv",
-        "AutoSE.Tools.Git.argv"
+        "AutoSE.Tools.Git.argv",
+        "AutoSE.Tools.GitGuard.runGitSources"
       ]
     },
     {
@@ -16682,9 +16701,23 @@
       "status": "mirrored+diff-tested"
     },
     {
+      "python": "logic.common.repository._bare_at",
+      "lean": [
+        "AutoSE.Tools.GitGuard.bareAt"
+      ],
+      "status": "mirrored"
+    },
+    {
       "python": "logic.common.repository._harden",
       "lean": [
         "AutoSE.Tools.GitGuard.harden"
+      ],
+      "status": "mirrored"
+    },
+    {
+      "python": "logic.common.repository._read_carried",
+      "lean": [
+        "AutoSE.Tools.GitGuard.readCarried"
       ],
       "status": "mirrored"
     },
