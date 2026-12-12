@@ -6,6 +6,11 @@ Every rule of the DR as a named `Prop`, each quoting the sentence it states, and
 universal in its statement. c1 to c7 are the statements of the theorems that prove those claims;
 c8 and c9, one edit tool and the write tool beside it, are facts about the catalog.
 
+Amended by DR-066: a no-op entry beside real edits is skipped, not a reason to reject the batch.
+c4 is proved as amended (`Edit.rejects_whole_batch` rejects a batch made only of no-ops); the
+rule as written (`noopRejectsBatch`) is stated beside DR-066's (`noopSkipped`), and
+`amended_by_DR_066` proves they cannot both hold.
+
 -/
 import AutoSEModel.Tools
 import AutoSEModel.Tools.EditClaims
@@ -48,6 +53,32 @@ def c8 : Prop := batchEditTools = ["edit_file"]
 rewrites, with its own description explicitly steering targeted modifications toward the batch
 edit tool instead." -/
 def c9 : Prop := writeFileSteersToEdit = true
+
+/-- DR-007.c4 as written: "Rejects the entire batch … on any … no-op replacement": a batch
+with a no-op entry beside a real edit is an error. -/
+def noopRejectsBatch : Prop :=
+  ∀ (bom : Bool) (o : AutoSE.Tools.Edit.Text) (cap : Option Nat) (es : List AutoSE.Tools.Edit.Entry),
+    (∃ e ∈ es, AutoSE.Tools.Edit.isNoop (AutoSE.Tools.Edit.norm (AutoSE.Tools.Edit.isConsistentlyCrlf o) o) (AutoSE.Tools.Edit.isConsistentlyCrlf o) e
+      = true) → ∃ x, AutoSE.Tools.Edit.editFile (.file bom (some o)) cap (.array es) = .error x
+
+/-- DR-066, which amends it: "An entry whose `old_str` equals its `new_str` is skipped. The other
+entries are validated and applied exactly as DR-007 describes": a no-op beside a real edit is
+skipped and the edit made. -/
+def noopSkipped : Prop :=
+  (AutoSE.Tools.Edit.editFile (.file false (some "ab".toList)) none
+    (.array [.pair "a".toList "x".toList, .pair "b".toList "b".toList])).toOption.isSome = true
+
+/-- The rule as written and DR-066's cannot both hold. -/
+theorem amended_by_DR_066 : ¬ (noopRejectsBatch ∧ noopSkipped) := by
+  rintro ⟨h1, h2⟩
+  unfold noopRejectsBatch at h1
+  obtain ⟨x, hx⟩ := h1 false "ab".toList none [.pair "a".toList "x".toList, .pair "b".toList "b".toList]
+    ⟨.pair "b".toList "b".toList, by simp, by decide +kernel⟩
+  unfold noopSkipped at h2
+  rw [hx] at h2
+  simp [Except.toOption] at h2
+
+theorem noop_skipped : noopSkipped := by unfold noopSkipped; decide +kernel
 
 /-- **DR-007.c8.** -/
 @[dr_claim "DR-007.c8"]

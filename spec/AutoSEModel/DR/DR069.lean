@@ -23,13 +23,26 @@ def c3 : Prop := type_of% @AutoSE.Pipeline.Inputs.named_section_bounded
 /-- "DR-004's clean memory per stage is unchanged." (DR-069.c4) -/
 def c4 : Prop := type_of% @AutoSE.Pipeline.Facts.execute_memory_clean
 
+/-- `_HEADING`: the heading the named files go under. -/
+@[py_mirror "logic.workflows.named_files._HEADING"]
+def heading : String := "# Current contents of the files the plan names"
+
+/-- "Execute's input includes the current contents of the files the plan names. … under the
+heading \"Current contents of the files the plan names\"": the section's heading. That the section
+is part of Execute's input is c4's `_stage_prompt` fact. -/
+def c5 : Prop := heading = "# Current contents of the files the plan names"
+
+/-- **DR-069.c5.** -/
+@[dr_claim "DR-069.c5"]
+theorem c5_claim : c5 := rfl
+
 /-- DR-069 decides: Execute Starts With the Files the Plan Names. -/
-def spec : Prop := c1 ∧ c2 ∧ c3 ∧ c4
+def spec : Prop := c1 ∧ c2 ∧ c3 ∧ c4 ∧ c5
 
 /-- **DR-069**, the headline. -/
 @[dr_claim "DR-069"]
 theorem holds : spec :=
-  ⟨@AutoSE.Pipeline.Inputs.every_path_like_token_found, @AutoSE.Pipeline.Inputs.section_reads_current_disk, @AutoSE.Pipeline.Inputs.named_section_bounded, @AutoSE.Pipeline.Facts.execute_memory_clean⟩
+  ⟨@AutoSE.Pipeline.Inputs.every_path_like_token_found, @AutoSE.Pipeline.Inputs.section_reads_current_disk, @AutoSE.Pipeline.Inputs.named_section_bounded, @AutoSE.Pipeline.Facts.execute_memory_clean, rfl⟩
 
 end AutoSE.DR.DR_069
 

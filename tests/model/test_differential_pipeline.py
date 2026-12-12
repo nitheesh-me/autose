@@ -1078,3 +1078,11 @@ def test_dr007_facts(model):
     steers = write is not None and "only for new files and intentional full rewrites" in \
         write.description and "use edit_file instead" in write.description
     assert steers == facts["write_file_steers_to_edit"]
+
+
+@mirrors("logic.workflows.named_files._HEADING")
+def test_dr069_heading(model):
+    """`AutoSE.DR.DR_069.heading` (DR-069.c5)."""
+    from logic.workflows import named_files
+
+    assert named_files._HEADING == model("dr_facts")["named_files_heading"]

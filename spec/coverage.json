@@ -1,10 +1,10 @@
 {
   "summary": {
-    "claims": 796,
-    "in_scope": 670,
+    "claims": 797,
+    "in_scope": 671,
     "by_status": {
       "out-of-scope": 126,
-      "proved": 664,
+      "proved": 665,
       "refuted": 2,
       "unmodelled": 4
     },
@@ -86,9 +86,9 @@
     ],
     "functions_in_modelled_modules": 711,
     "functions_mirrored": 298,
-    "mirrors_diff_tested": 406,
-    "mirrors_total": 606,
-    "lean_theorems": 729,
+    "mirrors_diff_tested": 407,
+    "mirrors_total": 607,
+    "lean_theorems": 730,
     "sorry_free": true,
     "headlines": {
       "missing": 11,
@@ -655,7 +655,7 @@
       "unmodelled": 2
     },
     "DR-069": {
-      "proved": 4
+      "proved": 5
     },
     "DR-070": {
       "proved": 9
@@ -10782,6 +10782,21 @@
       "reason": ""
     },
     {
+      "id": "DR-069.c5",
+      "dr": "DR-069",
+      "kind": "ux",
+      "status": "proved",
+      "quote": "under the heading \"Current contents of the files the plan names\".",
+      "python": [
+        "logic.workflows.named_files._HEADING"
+      ],
+      "proved_by": [
+        "AutoSE.DR.DR_069.c5_claim"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
       "id": "DR-070.c1",
       "dr": "DR-070",
       "kind": "safety",
@@ -19118,6 +19133,13 @@
       "python": "logic.workflows.forge.ForgeWorkflow.__init__",
       "lean": [
         "AutoSE.Pipeline.Facts.forgeWorkflow"
+      ],
+      "status": "mirrored+diff-tested"
+    },
+    {
+      "python": "logic.workflows.named_files._HEADING",
+      "lean": [
+        "AutoSE.DR.DR_069.heading"
       ],
       "status": "mirrored+diff-tested"
     },

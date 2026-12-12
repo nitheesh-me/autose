@@ -364,6 +364,7 @@ def eval (j : Json) : Except String Json := do
     return Json.mkObj [("choose_tier_callers", toJson DR.DR_049.chooseTierCallers),
       ("bounded_for_every_tool", toJson DR.DR_011.boundedForEveryTool),
       ("batch_edit_tools", toJson DR.DR_007.batchEditTools),
+      ("named_files_heading", toJson DR.DR_069.heading),
       ("write_file_steers_to_edit", toJson DR.DR_007.writeFileSteersToEdit),
       ("counter_mentions", toJson DR.DR_065.counterMentions),
       ("edition_flags", toJson DR.DR_013.editionFlags),

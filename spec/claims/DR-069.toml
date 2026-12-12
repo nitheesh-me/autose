@@ -34,3 +34,11 @@ kind = "architecture"
 scope = "model"
 reason = ""
 python = ["logic.workflows.staged.StagedWorkflow._build_agent"]
+
+[[claim]]
+id = "DR-069.c5"
+quote = "under the heading \"Current contents of the files the plan names\"."
+kind = "ux"
+scope = "model"
+reason = ""
+python = ["logic.workflows.named_files._HEADING"]
