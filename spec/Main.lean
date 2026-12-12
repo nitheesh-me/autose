@@ -707,6 +707,7 @@ def eval (j : Json) : Except String Json := do
   | "msg_failure" => Pipeline.MessagesJson.evalFn "msg_failure" j
   | "msg_stage_stop" => Pipeline.MessagesJson.evalFn "msg_stage_stop" j
   | "msg_bound_reason" => Pipeline.MessagesJson.evalFn "msg_bound_reason" j
+  | "msg_stopped_stage" => Pipeline.MessagesJson.evalFn "msg_stopped_stage" j
   | "web_refuse" =>
     let table ← (← j.getObjValAs? (Array Json) "table").toList.mapM webEntry
     let resolve := fun h => ((table.find? (·.1 == h)).map (·.2)).getD none

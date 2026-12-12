@@ -78,31 +78,34 @@ def outOfTime (limit stage : String) (artifacts files : List String) (review : S
 def boundReason (timeBudget : Bool) : String :=
   if timeBudget then "time_budget_exhausted" else "attempts_exhausted"
 
-/-! ## A stage's stop: the person's or the budget's (`_StageStop`) -/
+/-! ## A stage's stop: the person's or the budget's (`_StageStop`)
 
-inductive Fired where
-  | none | person | timeBudget
-  deriving DecidableEq, Repr
+Whose stop it is, is `Staged.stageStop`. -/
 
-/-- `_StageStop.requested`, read for the first time: the person's stop wins when they had asked
-by then; otherwise the budget's, once it has run out. -/
-@[py_mirror "logic.workflows.staged._StageStop.requested"]
-def fire (personAsked expired : Bool) : Fired :=
-  if personAsked then .person else if expired then .timeBudget else .none
-
-/-- `_StageStop.reason` and `.cause`. -/
-@[py_mirror "logic.workflows.staged._StageStop.reason" "logic.workflows.staged._StageStop.cause"]
-def stopReasonCause (f : Fired) (personReason : String) : String × String :=
+/-- `_StageStop.reason` and `.cause`, given whose stop it is. -/
+@[py_mirror "logic.workflows.staged._StageStop.reason"]
+def stopReasonCause (f : Option Staged.StopCause) (personReason : String) : String × String :=
   match f with
-  | .none => ("", "")
-  | .person => (personReason, "")
-  | .timeBudget => (timeBudgetReason, "time_budget")
+  | none => ("", "")
+  | some .person => (personReason, "")
+  | some .budget => (timeBudgetReason, "time_budget")
 
 /-- The `agent_cancelled` event `BaseAgent._cancelled` emits: its message, `reason` and `cause`,
 read once from the stop. -/
 @[py_mirror "logic.common.agent.BaseAgent._cancelled"]
 def agentCancelled (agentName : String) (rc : String × String) : String × String × String :=
   (if rc.1 == "" then agentName ++ " stopped at your request" else rc.1, rc.1, rc.2)
+
+/-- `_run_stage` on an attempt its stop cut short (`stop_reason == "cancelled"`): the budget's
+stop raises `_out_of_time`, recorded as `_bound_reason`'s `time_budget_exhausted`; anyone
+else's raises `RunCancelled` with the stop's message, recorded as `cancelled`. The run's stop
+reason and its answer. -/
+@[py_mirror "logic.workflows.staged.StagedWorkflow._run_stage"]
+def stoppedStage (cause : Option Staged.StopCause) (limit stage personReason review : String)
+    (arts files : List String) : String × List Seg :=
+  match cause with
+  | some .budget => (boundReason true, outOfTime limit stage arts files review)
+  | _ => ("cancelled", cancellationMessage stage arts files personReason review)
 
 /-! ## A stage stuck on one failure -/
 
@@ -276,11 +279,16 @@ theorem terminal_names_diff_and_undo (changes : List FileChange) :
     hasInfix "/undo".toList terminalReview.toList = true := by
   refine ⟨rfl, ?_, ?_⟩ <;> decide +kernel
 
-/-- DR-045: the dashboard's words never name the session bar's Changes button: no fixed text
-`dashboard_review_changes` writes holds "Changes" (only a file's own path or reason could). -/
+/-- DR-045: the dashboard's words never name the session bar's Changes button: no text AutoSE
+itself writes into `dashboard_review_changes`'s message holds "Changes" — its fixed wording, and
+the reasons `never_restorable` gives (`CHANGED_DURING_RUN`, the default too-large reason, the
+journal's too-large reason and its past-the-cap reason for the shipped 500-file cap). Only a
+file's own path could. -/
 @[dr_claim "DR-045.c19"]
 theorem dashboard_never_names_changes_button :
-    [seeDiffAndUndo, seeDiff, noCopyHead, ": ", "; ", ")."].all
+    [seeDiffAndUndo, seeDiff, noCopyHead, ": ", "; ", ").",
+     Session.Journal.changedDuringRun, Session.Journal.defaultTooLarge,
+     Session.Journal.tooLargeReason, Session.Journal.pastCapReason 500].all
       (fun s => !hasInfix "Changes".toList s.toList) = true := by
   decide +kernel
 
@@ -357,17 +365,19 @@ theorem no_copy_names_no_control (cs : List FileChange) (hne : cs ≠ [])
 /-- DR-009: a stage stopped by the budget (the person had not asked) reports `agent_cancelled`
 with the reason "the time budget ran out"; the runner keeps nothing of the stopped stage (a
 cancelled attempt is `.cancelled`, which holds no memory) and ends the run
-`time_budget_exhausted`, with a message naming what was kept and the files already changed. -/
+`time_budget_exhausted`, not `cancelled`, with the out-of-time message, which names what was
+kept and the files already changed. -/
 @[dr_claim "DR-009.c8"]
 theorem time_budget_stop (agentName personReason limit stage review : String)
     (arts files : List String) (cap : Option Nat) (rescope : Bool) (m : Runner.Mem)
     (last : Option Runner.Reason) (run n : Nat) (rest : List Runner.AttemptObs)
     (hcap : Runner.exceeded cap n = false) (hf : files ≠ []) :
-    (agentCancelled agentName (stopReasonCause (fire false true) personReason)).2.1 =
-      timeBudgetReason ∧
-    (agentCancelled agentName (stopReasonCause (fire false true) personReason)).2.2 = "time_budget" ∧
+    let cause := Staged.stageStop false true
+    (agentCancelled agentName (stopReasonCause cause personReason)).2.1 = timeBudgetReason ∧
+    (agentCancelled agentName (stopReasonCause cause personReason)).2.2 = "time_budget" ∧
     Runner.runStageFrom cap rescope m last run n (⟨false, .cancelled⟩ :: rest) = .cancelled ∧
-    boundReason true = "time_budget_exhausted" ∧
+    stoppedStage cause limit stage personReason review arts files =
+      ("time_budget_exhausted", outOfTime limit stage arts files review) ∧
     Seg.kept arts ∈ outOfTime limit stage arts files review ∧
     Seg.files files ∈ outOfTime limit stage arts files review := by
   refine ⟨rfl, rfl, ?_, rfl, ?_, ?_⟩

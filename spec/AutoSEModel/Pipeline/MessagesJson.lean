@@ -43,9 +43,14 @@ def evalFn (fn : String) (j : Json) : Except String Json := do
     return toJson (reviewWords (sessionReview (← j.getObjValAs? Bool "dashboard")) (← changes j))
   | "msg_failure" => return toJson (failureMessage (← exc j))
   | "msg_stage_stop" =>
-    let f := fire (← j.getObjValAs? Bool "person_asked") (← j.getObjValAs? Bool "expired")
+    let f := Staged.stageStop (← j.getObjValAs? Bool "person_asked") (← j.getObjValAs? Bool "expired")
     let (m, r, c) := agentCancelled (← str j "agent") (stopReasonCause f (← str j "person_reason"))
     return toJson [m, r, c]
+  | "msg_stopped_stage" =>
+    let f := Staged.stageStop (← j.getObjValAs? Bool "person_asked") (← j.getObjValAs? Bool "expired")
+    let (r, m) := stoppedStage f (← str j "limit") (← str j "stage") (← str j "person_reason")
+      (← str j "review") (← strs j "artifacts") (← strs j "files")
+    return toJson [r, render m]
   | "msg_bound_reason" => return toJson (boundReason (← j.getObjValAs? Bool "time_budget"))
   | other => throw s!"unknown fn {other}"
 

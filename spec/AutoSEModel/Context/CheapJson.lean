@@ -67,7 +67,9 @@ def evalFn (fn : String) (j : Json) : Except String Json := do
       (← j.getObjValAs? String "text").toList (← j.getObjValAs? Nat "width")))
   | "cheap_reason_row" =>
     return toJson (String.ofList (AgentLoop.Clip.reasonRow AgentLoop.Clip.richCells
-      (← j.getObjValAs? Nat "console_width") (← j.getObjValAs? String "why").toList))
+      (← j.getObjValAs? Nat "console_width")
+      (AgentLoop.Clip.pickWhy (← j.getObjValAs? String "reason").toList
+        (← j.getObjValAs? String "message").toList)))
   | "cheap_malformed" =>
     let message ← j.getObjValAs? String "message"
     let exc := match j.getObjValAs? String "reason" with

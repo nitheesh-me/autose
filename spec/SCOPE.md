@@ -1,6 +1,6 @@
 # Scope of the out-of-scope claims
 
-139 claims (Decision Record claims and one docstring contract) are marked `scope = "out-of-scope"`. This file sorts them by what the Lean model would need to state and prove them (Lean 4.34, Batteries and Plausible, no Mathlib), and says which stay out and why. `scripts/trace.py` does not read it; the claim files stay the register.
+139 claims (Decision Record claims and one docstring contract) were marked `scope = "out-of-scope"` at 16f22c8. This file sorts them by what the Lean model would need to state and prove them (Lean 4.34, Batteries and Plausible, no Mathlib), and says which stay out and why. `scripts/trace.py` does not read it; the claim files stay the register.
 
 ## Summary
 
@@ -54,7 +54,7 @@
 | DR-004.c6 | Pro edition | RepositoryKnowledgeBase is Pro-edition only (DR-032) and has no implementation in this source tree. | stays out |
 | DR-004.c7 | Pro edition | Knowledge-store promotion is Pro-edition only (DR-032); not present in this source tree. | stays out |
 | DR-004.c14 | no new theory | What is shown is the turn's answer, which the session-memory model does not hold; tests/test_session.py::test_the_session_shows_the_whole_answer_and_stores_a_cut_copy checks it. | **in, proved** (`scope = "model"`): Session._record: the turn keeps the whole answer, memory a cut copy; extend the session-memory mirror. |
-| DR-004.c16 | no new theory | The omission notice is not in the context model (AutoSE.Context); tests/test_context_budget.py::test_a_round_too_big_to_keep_leaves_room_for_history, ::test_history_fills_newest_first_and_stops_at_the_first_that_does_not_fit and ::test_without_session_history_the_notice_is_unchanged check it. | **in, proved** (`scope = "model"`): ContextBudget._fit's notice: add the notice choice to `Context/Budget`. |
+| DR-004.c16 | no new theory | The omission notice is not in the context model (AutoSE.Context); tests/test_context_budget.py::test_a_round_too_big_to_keep_leaves_room_for_history, ::test_history_fills_newest_first_and_stops_at_the_first_that_does_not_fit and ::test_without_session_history_the_notice_is_unchanged check it. | **in, proved** (`scope = "model"`): ContextBudget._fit's notice: add the notice choice to `Context.lean`'s `fit`. |
 | DR-006.c1 | people and process | Product/packaging positioning, not deterministic logic. | stays out: A product intention (never bundle a model), not behaviour. |
 | DR-006.c2 | superseded | Wire-protocol choice against external runtimes; needs a real provider to check. | stays out: Contradicted: `ollama_chat.py` speaks Ollama's native `/api/chat` (DR-035). |
 | DR-006.c3 | static facts | Structural code-placement rule over external provider formats; not a state-machine property. | in, with the static facts theory |
@@ -171,7 +171,7 @@
 | DR-073.c7 | no new theory | Windows-only housekeeping call into an external OS tool. | **in, proved** (`scope = "model"`): The `Tools/Env.sites` table already lists `taskkill` as the one inheriting site. |
 | DR-078.c7 | people and process | A statement about which files a change touched, not about behaviour. | stays out |
 | DR-079.c6 | people and process | A statement about which files a change touched, not about behaviour. | stays out |
-| DR-079.c9 | no new theory | Ollama's NDJSON stream is not in the model; tests/test_ollama_chat_errors.py checks each case against the shared handling the model proves for the OpenAI-compatible stream (DR-078, DR-082). | **in, proved** (`scope = "model"`): Mirror Ollama's `stream` handlers in `Providers/Network`, beside the OpenAI-compatible one. |
+| DR-079.c9 | no new theory | Ollama's NDJSON stream is not in the model; tests/test_ollama_chat_errors.py checks each case against the shared handling the model proves for the OpenAI-compatible stream (DR-078, DR-082). | **in, proved** (`scope = "model"`): Mirror Ollama's `stream` handlers (`Providers/OllamaStream`), reusing `Providers/Network`'s types. |
 | DR-079.c11 | no new theory | The fallback is in Ollama's NDJSON stream, which is not in the model (as for DR-079.c9); tests/test_rate_limits.py::test_ollama_s_in_stream_rate_limit_is_retried_like_a_429 checks it. The classification is DR-079.c12. | **in, proved** (`scope = "model"`): The `_RateLimitedInStream` path of Ollama's `stream` falls back to the retried request. |
 | DR-084.c9 | people and process | A disclaimer about what the check is, not a property of the code. | stays out: A disclaimer about what the check is. |
 | DR-084.c11 | measured | A measurement on the Pro edition's runs, not a property of the code. | stays out |

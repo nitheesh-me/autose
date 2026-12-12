@@ -231,14 +231,19 @@ def test_clip_at_word(model, text, width):
 
 @mirrors("tui.activity.ActivityIndicator._on_tool_call_malformed")
 @SETTINGS
-@given(why=_WORDS, console_width=st.integers(1, 60))
-@example(why="unexpected token in the reply", console_width=7)
-def test_reason_row(model, why, console_width):
+@given(why=_WORDS, in_reason=st.booleans(), pad=st.sampled_from(["", " ", "\t ", "\n"]),
+       console_width=st.integers(1, 60))
+@example(why="unexpected token in the reply", in_reason=False, pad="", console_width=7)
+def test_reason_row(model, why, in_reason, pad, console_width):
+    """The row shows the event's reason when it has one, otherwise the runtime's error (the
+    event's message), whitespace folded, cut to the row."""
+    reason, message = (pad + why + pad, "the runtime's error") if in_reason else (pad, pad + why)
     indicator = ActivityIndicator(Console(width=console_width, color_system=None))
     printed = []
     indicator._print_above = printed.append  # type: ignore[method-assign]
-    indicator.emit(Event("tool_call_malformed", "the runtime's error", {"attempt": 1, "reason": why}))
-    assert model("cheap_reason_row", console_width=console_width, why=why) == printed[-1].plain
+    indicator.emit(Event("tool_call_malformed", message, {"attempt": 1, "reason": reason}))
+    lean = model("cheap_reason_row", console_width=console_width, reason=reason, message=message)
+    assert lean == printed[-1].plain
 
 
 # -- DR-039.c12: the event carries the reason ----------------------------------------------

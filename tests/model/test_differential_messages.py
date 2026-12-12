@@ -40,6 +40,7 @@ from logic.errors import (
 from logic.limits import describe_limit
 from logic.requirements import RequirementsFormatError
 from logic.session import failure_message
+from logic.tiers import CRAFT as CRAFT_TIER
 from logic.workflows import staged as staged_module
 from logic.workflows.base import TERMINAL_REVIEW_CHANGES, WorkflowRequest
 from logic.workflows.craft import CraftWorkflow
@@ -168,9 +169,7 @@ def test_failure_message(model, kind, message, reason):
     assert lean == failure_message(exc)
 
 
-@mirrors("logic.workflows.staged._StageStop.requested")
 @mirrors("logic.workflows.staged._StageStop.reason")
-@mirrors("logic.workflows.staged._StageStop.cause")
 @mirrors("logic.common.agent.BaseAgent._cancelled")
 @pytest.mark.parametrize("person_asked", [True, False])
 @pytest.mark.parametrize("expired", [True, False])
@@ -231,3 +230,49 @@ def test_stuck_message_names_the_stop_reason(model, tmp_path):
     lean = model("msg_stuck", n=staged_module.SAME_FAILURE_LIMIT,
                  said=f"each stopped before finishing ({stop}).", tier="craft")
     assert lean in said
+
+
+@mirrors("logic.workflows.staged.StagedWorkflow._run_stage")
+@pytest.mark.parametrize("who", ["budget", "person"])
+def test_a_stage_stopped_mid_way_ends_by_whose_stop_it_was(model, tmp_path, who):
+    """`stoppedStage`: Execute writes a file, then its next model call takes 1000 s of a 600 s
+    budget (or the person asks to stop during it). The stage sees its stop before the next round: the
+    budget's ends the run `time_budget_exhausted` with the out-of-time message, the person's
+    `cancelled` with the stop's message."""
+    from logic.common.changes import ChangeJournal
+    from logic.inference.types import CompletionResult, ToolCall, Usage
+    from logic.workflows.stages import EXECUTE, PLAN
+    from tests.support.fakes import RecordingApprovalGate
+    from tests.test_staged_workflow import plan
+
+    now = [0.0]
+    cancel = CancelToken()
+    write = CompletionResult(content="", finish_reason="tool_calls", usage=Usage(), tool_calls=(
+        ToolCall(id="w1", name="write_file", arguments={"path": "a.py", "content": "x = 2\n"}),))
+    look = CompletionResult(content="", finish_reason="tool_calls", usage=Usage(), tool_calls=(
+        ToolCall(id="r1", name="read_file", arguments={"path": "a.py"}),))
+    replies = [(_answer(plan("R1")), 10.0), (write, 10.0),
+               (look, 1000.0 if who == "budget" else 10.0)]
+
+    class Timed(ScriptedChatModel):
+        def _next(self, messages, tools, max_output_tokens, reasoning_effort=None):
+            self.requests.append({})
+            reply, duration = replies.pop(0)
+            now[0] += duration
+            if who == "person" and reply is look:
+                cancel.request("ctrl-c")
+            return reply
+
+    workspace = Workspace.at(tmp_path)
+    request = WorkflowRequest(prompt="set x", workspace=workspace, model=Timed([]),
+                              events=RecordingEventSink(),
+                              approval_gate=RecordingApprovalGate(default=True), cancel=cancel,
+                              journal=ChangeJournal(workspace))
+    bounds = WorkflowBounds(time_budget_seconds=600.0)
+    outcome = StagedWorkflow(CRAFT_TIER, (PLAN, EXECUTE), bounds=bounds,
+                             clock=lambda: now[0]).run(request)
+    lean = model("msg_stopped_stage", person_asked=who == "person", expired=who == "budget",
+                 limit=describe_limit(bounds.time_budget, "seconds"), stage="execute",
+                 person_reason="ctrl-c", review=TERMINAL_REVIEW_CHANGES,
+                 artifacts=["plan"], files=["a.py"])
+    assert [outcome.stop_reason, outcome.answer] == lean

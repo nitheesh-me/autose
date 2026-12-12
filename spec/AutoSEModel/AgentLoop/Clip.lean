@@ -135,6 +135,17 @@ def clip (len : List Char → Nat) (text : List Char) (width : Nat) : List Char 
     else cut
   rstripP cut ++ ['…']
 
+/-- `" ".join(s.split())`, on the ASCII whitespace the differential tests draw from. -/
+def fold (s : List Char) : List Char :=
+  " ".toList.intercalate ((s.splitOn ' ').flatMap (·.splitOn '\t') |>.flatMap (·.splitOn '\n')
+    |>.filter (· ≠ []))
+
+/-- Which text the reason row shows: the event's `reason` (words for the person) when it has
+any, otherwise the runtime's own error, the event's message. -/
+@[py_mirror "tui.activity.ActivityIndicator._on_tool_call_malformed"]
+def pickWhy (reason message : List Char) : List Char :=
+  if (fold reason).isEmpty then fold message else fold reason
+
 /-- The reason row: four spaces, then the reason cut to the row's width less four, the row being
 at most 200 cells, one less than the terminal, and at least 8. -/
 @[py_mirror "tui.activity.ActivityIndicator._on_tool_call_malformed"]
@@ -328,7 +339,7 @@ cells, so on a terminal 7 cells wide the row of the error "unexpected token in t
 8 cells, `    une…`, and does not fit its line (rich wraps it onto a second one). -/
 @[dr_refutes "DR-039.c10" 208]
 theorem reason_row_overflows_narrow_terminal :
-    let row := reasonRow richCells 7 "unexpected token in the reply".toList
+    let row := reasonRow richCells 7 (pickWhy [] "unexpected token in the reply".toList)
     row = "    une…".toList ∧ richCells row > 7 := by
   decide +kernel
 
