@@ -391,7 +391,7 @@ class _Live:
         # rather than because a run stopped; the page says which.
         self.queue_reopened = False
         # DR-044, DR-048: what the person said may run unasked for the rest of
-        # this session, by key: a command's leading words, a host, or a tool.
+        # this session, by key: an exact command, a host, or a tool.
         # DR-057: saved with the session, so a reopened one starts from the
         # rules it had; the workspace's rules are kept apart, outside it.
         self.allowances: dict[str, Allowance] = {item.key: item for item in session.allowances}
@@ -1423,15 +1423,13 @@ class SessionBridge:
             offer_label = ""
             if pending is not None and holder is not None and approved and scope == "session":
                 # DR-048: the answer covers this call and every later one like
-                # it: the same command words, the same host, or the same tool.
+                # it: exactly the same command, the same host, or the same tool.
                 offer = offer_for(pending.request)
                 if offer.allowance is None:
                     raise BridgeError(f"this call can only be allowed once: {offer.reason}")
-                # DR-052: a chain's yes is a yes for each of its parts.
-                for part in offer.every:
-                    holder.allowances[part.key] = part
                 standing = offer.allowance
-                offer_label = offer.label
+                holder.allowances[standing.key] = standing
+                offer_label = standing.label
                 self._keep_allowances(holder)
         if pending is None:
             # Already resolved, or timed out while the browser was deciding.
@@ -1467,7 +1465,7 @@ class SessionBridge:
                 ]
             for other in covered:
                 other.decision = ApprovalDecision.allow(
-                    f"{standing.label} were allowed for the rest of this session"
+                    f"the user allowed {standing.label} for the rest of this session"
                 )
                 other.answered.set()
             self._publish_for(
@@ -1612,7 +1610,7 @@ class SessionBridge:
             allowances = _allowances_payload(live)
         for pending in covered:
             pending.decision = ApprovalDecision.allow(
-                f"{standing.label} were allowed for the rest of this session"
+                f"the user allowed {standing.label} for the rest of this session"
             )
             pending.answered.set()
         self._publish_for(live, {"kind": "allowances", "allowances": allowances})
@@ -1704,7 +1702,7 @@ class SessionBridge:
             allowances = _allowances_payload(live) if live is not None else []
         for pending in covered:
             pending.decision = ApprovalDecision.allow(
-                f"{standing.label} were allowed for every session in this workspace"
+                f"the user allowed {standing.label} for every session in this workspace"
             )
             pending.answered.set()
         if moved and live is not None:
@@ -2624,12 +2622,13 @@ class SessionBridge:
             standing = standing_for(request, self._rules_for(live))
             own = standing is not None and standing.key in live.allowances
         if standing is not None:
-            # DR-044, DR-048: the person already said yes to calls like this
-            # for the rest of the session, or (DR-057) for every session here.
+            # DR-044, DR-048: the person already said yes to this call (this
+            # exact command, this host, or this tool) for the rest of the
+            # session, or (DR-057) for every session here.
             # The executor still records the request and the answer as events,
             # so the call is never invisible.
             where = "for the rest of this session" if own else "for every session in this workspace"
-            return ApprovalDecision.allow(f"{standing.label} were allowed {where}")
+            return ApprovalDecision.allow(f"the user allowed {standing.label} {where}")
         if live.unattended:
             # DR-047: a scheduled run is unattended by definition. Parking the
             # call for fifteen minutes would only hold the run hostage to a

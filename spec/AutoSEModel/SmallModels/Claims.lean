@@ -323,7 +323,7 @@ theorem cd_inside_allowed (m : List Char → Bool) (root : List (List Char))
   have hw : refuseWord m (some root) base "cd".toList = none := by
     simp (config := { decide := true }) [refuseWord, splitSlash]
   simp only [refuse, Bool.false_eq_true, ↓reduceIte, wordsLoop, hcd, firstRefusal, hw]
-  simp [cdLoop, hop, hne.1, hne.2.1, hne.2.2, hin, hcd', asParents_none]
+  simp [cdLoop, hop, hne.1, hne.2.1, hne.2.2, hin, hcd']
 
 /-- DR-084 (consequence): "Execute can check its work with ordinary commands (`cd`, inline
 Python, here-documents) without being refused." A `cd` that stays inside, inline Python with a

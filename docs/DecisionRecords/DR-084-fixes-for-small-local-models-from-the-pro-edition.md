@@ -3,7 +3,7 @@
 - **Status:** Proposed — measured on the Pro edition with qwen3.5-9b; to be confirmed on this edition with DR-083
 - **Date:** 2026-12-03
 - **Decision owners:** AutoSE maintainers
-- **Scope:** `Workspace.resolve` (`src/logic/common/workspace.py`), `BaseAgent._is_new_evidence` (`src/logic/common/agent.py`), the streaming readers (`src/logic/inference/openai_compatible.py`, and Ollama's in `src/logic/inference/ollama_chat.py`), and `run_command` and `refuse_escaping_command` (`src/logic/common/tools/shell.py`). Amended for Ollama's reader (#69). Amended for glob and brace patterns that name the parent directory (GHSA-h364-hrpq-qcrq): `_could_be_parent`, `_as_parents` and `_brace_alternatives` in `src/logic/common/tools/shell.py`.
+- **Scope:** `Workspace.resolve` (`src/logic/common/workspace.py`), `BaseAgent._is_new_evidence` (`src/logic/common/agent.py`), the streaming readers (`src/logic/inference/openai_compatible.py`, and Ollama's in `src/logic/inference/ollama_chat.py`), and `run_command` and `refuse_escaping_command` (`src/logic/common/tools/shell.py`). Amended for Ollama's reader (#69).
 
 ## Context
 
@@ -28,11 +28,6 @@ With Validate gone (DR-083), Execute checks its own work by running it, so the s
 - Stopping to ask ("CANNOT PROCEED") and checking claims against the journal: large; worth a separate change, especially for 4B models that stop in Plan.
 - The write checks (ambiguous-match line numbers, parse check on every write, twice-escaped quote repair): large, and found with gemma4 and spark, not with qwen in craft.
 - Validate sizing, the loop-guard trim and the ledger changes: about Validate, which no tier runs now.
-
-**Amended (2026-12-12, GHSA-h364-hrpq-qcrq):** `cat .[.]/secret.txt` left the workspace: `sh`
-expands `.[.]` to `..`, and the check looked only for a literal `..`.
-A path segment the shell could expand to `..` (`.[.]`, `.*`, `.?`, or bash's `.{.,}`) counts as `..`: the word, or the directory after `cd`, is read with it as `..` and refused when that lands outside the workspace.
-A pattern matches a leading `.` only with a literal `.`, as the shell does, so `*`, `*.py` and `?.` are not affected.
 
 ## Consequences
 

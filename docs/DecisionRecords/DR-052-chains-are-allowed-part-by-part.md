@@ -3,7 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-10-18
 - **Decision owners:** AutoSE maintainers
-- **Scope:** `src/logic/common/allowances.py` (`_split_chain`, `_chain_patterns`, `AllowanceOffer.also`/`every`/`label`, `standing_for`); the bridge's approval payload, `resolve_approval`, `add_allowance` and `_ask`; `TerminalApprovalGate`; the "Always allow" button in `app.js`. Refines DR-048 and DR-050.
+- **Scope:** `src/logic/common/allowances.py` (`_split_chain`, `_chain_patterns`, `AllowanceOffer.also`/`every`/`label`, `standing_for`); the bridge's approval payload, `resolve_approval`, `add_allowance` and `_ask`; `TerminalApprovalGate`; the "Always allow" button in `app.js`. Refines DR-048 and DR-050. Amended by DR-048 (2026-12-12): `_split_chain` and `_chain_patterns` are removed; a chain is one command.
 
 ## Context
 
@@ -26,6 +26,12 @@ missing exactly where it was wanted.
 - A rule written by hand stays one command; a chain is added part by part.
 - The once-only note names what the syntax does (writes to a file, pipes into
   another program, runs a command inside it) instead of listing every symbol.
+
+**Amended (2026-12-12, GHSA-6r79-m84v-487c and GHSA-h364-hrpq-qcrq):** Chains are no longer judged part by part. Under DR-048's
+amendment a standing yes covers the exact command it was given for, and a chain is one command:
+"Always allow" on `cd app && python gen_docs.py` covers exactly that chain, never
+`python gen_docs.py` alone or a chain that reuses its parts. The rest of this record no longer
+applies.
 
 ## Consequences
 

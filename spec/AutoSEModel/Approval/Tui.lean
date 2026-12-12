@@ -72,17 +72,18 @@ theorem always_without_offer_runs_once (url : Url) (g : TuiGate) (r : Req) (why 
   simp [allowOnce, allowAlways, h]
 
 /-- **DR-057.c6 (terminal).** The terminal gate asks nothing when the session's rules plus the
-workspace's rules, as read at this question, cover the call; a chain may be covered by parts
-from both. -/
+workspace's rules, as read at this question, cover the call. -/
 theorem terminal_uses_both (url : Url) (g : TuiGate) (wsNow : List Allow) (r : Req) (a : Allow)
     (h : standingFor url r (g.always ++ wsNow) = some a) (ans : Option String) :
     request url g false wsNow r ans = (Decision.allow "standing", g, false) := by
   simp [request, h]
 
-theorem terminal_chain_from_both :
-    (request noUrl { always := [⟨"run_command", "pip install"⟩] } false
+theorem terminal_uses_both_example :
+    (request noUrl { always := [⟨"run_command", "pip install x"⟩] } false
+      [⟨"run_command", "pytest"⟩] ⟨"run_command", some "pytest", none⟩ none).2.2 = false ∧
+    (request noUrl { always := [⟨"run_command", "pip install x"⟩] } false
       [⟨"run_command", "pytest"⟩] ⟨"run_command", some "pip install x && pytest", none⟩ none).2.2
-      = false := by decide +kernel
+      = true := by decide +kernel
 
 /-- G1: an empty line (a bare Enter, or a newline typed ahead before the panel appeared) is a
 yes; the prompt's default is "y". -/

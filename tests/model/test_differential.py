@@ -16,7 +16,6 @@ hypothesis = pytest.importorskip("hypothesis")
 from hypothesis import example, given, settings  # noqa: E402
 from hypothesis import strategies as st  # noqa: E402
 
-from logic.common.allowances import _pattern_from  # noqa: E402
 from logic.errors import (  # noqa: E402
     InferenceError,
     MalformedToolCallError,
@@ -125,22 +124,6 @@ def test_recheck(model, ledger, line, available):
                      + ". If that describes a defect in the work, check whether the work"
                      " really has it, and fail the round on that ground only if it does.")
     assert py.feedback == expected
-
-
-PROGRAMS = st.sampled_from(["git", "gh", "npm", "uv", "python", "python3.12", "/usr/bin/python3",
-                            "node", "rm", "sudo", "!", "coproc", "(git", "pytest", "ls", "make",
-                            "docker", "cargo", "go", "nix", "poetry"])
-ARGS = st.sampled_from(["status", "push", "run", "repo", "view", "delete", "-m", "pip",
-                        "install", "pytest", "test", "-c", "--version", "rm", "-rf", ".", "exec",
-                        "api", "foreach", "submodule", "tool", "shell", "x"])
-
-
-@mirrors("logic.common.allowances._pattern_from")
-@SETTINGS
-@given(words=st.tuples(PROGRAMS, st.lists(ARGS, max_size=5)).map(lambda t: [t[0], *t[1]]))
-def test_pattern_from(model, words):
-    py, _reason = _pattern_from(words)
-    assert model("pattern_from", words=words) == py
 
 
 @mirrors("logic.common.tools.editing._plan_replacement")

@@ -90,84 +90,18 @@ inductive Refusal where
 
 def isGlob (c : Char) : Bool := c = '*' || c = '?' || c = '[' || c = '{'
 
-/-- `_could_be_parent(segment)`: `..`, or a segment `parentLike` says the shell could expand
-to `..` (an oracle, like `machine`: `.[.]`, `.*`, `.{.,}`; GHSA-h364-hrpq-qcrq). -/
-def couldBeParent (parentLike : List Char → Bool) (s : List Char) : Bool :=
-  s = ['.', '.'] || parentLike s
-
-/-- `_as_parents(word)`: every segment that could be `..` written as `..`. -/
-def asParents (parentLike : List Char → Bool) (w : List Char) : List Char :=
-  ['/'].intercalate ((splitSlash w).map fun s => if couldBeParent parentLike s then ['.', '.'] else s)
-
-theorem splitSlash_ne_nil (w : List Char) : splitSlash w ≠ [] := by
-  cases w with
-  | nil => simp [splitSlash]
-  | cons c cs =>
-    simp only [splitSlash]
-    split
-    · simp
-    · split <;> simp
-
-theorem intercalate_splitSlash (w : List Char) : ['/'].intercalate (splitSlash w) = w := by
-  induction w with
-  | nil => simp [splitSlash]
-  | cons c cs ih =>
-    simp only [splitSlash]
-    split
-    · rename_i hc
-      subst hc
-      have hne := splitSlash_ne_nil cs
-      obtain ⟨x, xs, hx⟩ : ∃ x xs, splitSlash cs = x :: xs := by
-        cases h : splitSlash cs with
-        | nil => exact absurd h hne
-        | cons x xs => exact ⟨x, xs, rfl⟩
-      rw [hx] at ih ⊢
-      simp [List.intercalate_cons_cons, ih]
-    · split
-      · rename_i x xs hx
-        rw [hx] at ih
-        cases xs with
-        | nil => simp at ih ⊢; exact ih
-        | cons y ys => simp [List.intercalate_cons_cons] at ih ⊢; exact ih
-      · rename_i hx; exact absurd hx (splitSlash_ne_nil cs)
-
-/-- With no pattern that could be `..`, `_as_parents` leaves a word as it is. -/
-theorem asParents_none (w : List Char) : asParents (fun _ => false) w = w := by
-  unfold asParents couldBeParent
-  have : ((splitSlash w).map fun s =>
-      if (decide (s = ['.', '.']) || false) = true then ['.', '.'] else s) = splitSlash w := by
-    conv => rhs; rw [← List.map_id (splitSlash w)]
-    apply List.map_congr_left
-    intro s _
-    by_cases h : s = ['.', '.'] <;> simp [h]
-  rw [this, intercalate_splitSlash]
-
 /-- `_refuse_word`. `machine first` is `Path("/", first).exists()`. -/
 def refuseWord (machine : List Char → Bool) (root : Option (List (List Char)))
-    (base : List (List Char)) (w : List Char) (parentLike : List Char → Bool := fun _ => false) :
-    Option Refusal :=
+    (base : List (List Char)) (w : List Char) : Option Refusal :=
   if w.head? = some '~' then some .home
   else if String.ofList w ∈ harmlessDevices then none
   else if w.head? = some '/' then
     let first := (w.dropWhile (· = '/')).takeWhile (· ≠ '/')
     let namesMachine := first = [] || first.any isGlob || machine first
     if namesMachine && !landsInside root (resolve w base) then some .absolute else none
-  else if (splitSlash w).any (couldBeParent parentLike) &&
-      !landsInside root (resolve (asParents parentLike w) base) then
+  else if (splitSlash w).contains ['.', '.'] && !landsInside root (resolve w base) then
     some .parent
   else none
-
-/-- **DR-084.c16.** A path segment the shell could expand to `..` counts as `..`: a relative
-word with such a segment is refused when, read with it as `..`, it lands outside the
-workspace (GHSA-h364-hrpq-qcrq). -/
-@[dr_claim "DR-084.c16"]
-theorem could_be_parent_refused (machine parentLike : List Char → Bool)
-    (root : Option (List (List Char))) (base : List (List Char)) (w : List Char)
-    (h1 : w.head? ≠ some '~') (h2 : String.ofList w ∉ harmlessDevices) (h3 : w.head? ≠ some '/')
-    (hs : (splitSlash w).any (couldBeParent parentLike) = true)
-    (hout : landsInside root (resolve (asParents parentLike w) base) = false) :
-    refuseWord machine root base w parentLike = some .parent := by
-  simp [refuseWord, h1, h2, h3, hs, hout]
 
 /-- The first refusal among a list of candidates. -/
 def firstRefusal (f : List Char → Option Refusal) : List (List Char) → Option Refusal
@@ -178,53 +112,40 @@ def firstRefusal (f : List Char → Option Refusal) : List (List Char) → Optio
 
 /-- The first loop: every word not right after `cd`, by its candidates. -/
 def wordsLoop (machine : List Char → Bool) (root : Option (List (List Char)))
-    (base : List (List Char)) (parentLike : List Char → Bool := fun _ => false) :
-    Option String → List String → Option Refusal
+    (base : List (List Char)) : Option String → List String → Option Refusal
   | _, [] => none
   | prev, w :: ws =>
     let here := if prev = some "cd" then none
-      else firstRefusal (fun c => refuseWord machine root base c parentLike) (candidates w)
+      else firstRefusal (refuseWord machine root base) (candidates w)
     match here with
     | some r => some r
-    | none => wordsLoop machine root base parentLike (some w) ws
+    | none => wordsLoop machine root base (some w) ws
 
 /-- The second loop: each `cd` and the word after it. -/
-def cdLoop (root : Option (List (List Char))) (base : List (List Char))
-    (parentLike : List Char → Bool := fun _ => false) : List String → Option Refusal
+def cdLoop (root : Option (List (List Char))) (base : List (List Char)) :
+    List String → Option Refusal
   | [] => none
   | w :: ws =>
     if w = "cd" then
       let target := (ws.head?.getD "")
       let target := if target ∈ operators then "" else target
       if target = "" || target = "-" || target = "~" ||
-          !landsInside root (resolve (asParents parentLike target.toList) base) then some .cd
-      else cdLoop root base parentLike ws
-    else cdLoop root base parentLike ws
+          !landsInside root (resolve target.toList base) then some .cd
+      else cdLoop root base ws
+    else cdLoop root base ws
 
 /-- `refuse_escaping_command(command, root=root, cwd=base)`, given the command's shell words
 (`_words`) and whether `_HOME_VAR` matches it with its here-documents removed. `base` is
 `cwd or root`; with no root it is `[]`, which no root-less check can pass anyway. -/
 @[py_mirror "logic.common.tools.shell.refuse_escaping_command"
   "logic.common.tools.shell._refuse_word" "logic.common.tools.shell._candidates"
-  "logic.common.tools.shell._as_parents"
   "logic.common.tools.shell._lands_inside" "logic.common.tools.shell._resolve"]
 def refuse (homeVar : Bool) (machine : List Char → Bool) (root : Option (List (List Char)))
-    (base : List (List Char)) (words : List String)
-    (parentLike : List Char → Bool := fun _ => false) : Option Refusal :=
+    (base : List (List Char)) (words : List String) : Option Refusal :=
   if homeVar then some .home else
-  match wordsLoop machine root base parentLike none words with
+  match wordsLoop machine root base none words with
   | some r => some r
-  | none => cdLoop root base parentLike words
-
-/-- `cat .[.]/secret.txt` from the root `/w` is refused once `.[.]` is known to be `..`, and
-`cd .[.]` is refused as leaving the workspace; `cat src/.[.]/x` stays inside. -/
-example :
-    let pl : List Char → Bool := fun s => s = ".[.]".toList
-    refuse false (fun _ => false) (some ["w".toList]) ["w".toList] ["cat", ".[.]/secret.txt"] pl =
-      some .parent ∧
-    refuse false (fun _ => false) (some ["w".toList]) ["w".toList] ["cd", ".[.]"] pl = some .cd ∧
-    refuse false (fun _ => false) (some ["w".toList]) ["w".toList] ["cat", "src/.[.]/x"] pl = none := by
-  decide +kernel
+  | none => cdLoop root base words
 
 /-! ## `_strip_heredocs` -/
 

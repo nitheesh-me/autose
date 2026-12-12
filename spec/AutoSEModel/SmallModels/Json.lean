@@ -52,10 +52,8 @@ def eval (fn : String) (j : Json) : Except String Json := do
     let machine ← strs j "machine"
     let root ← (j.getObjValAs? (Option (Array String)) "root")
     let base ← strs j "base"
-    let parentLike := (j.getObjValAs? (Array String) "parent_like").toOption.getD #[]
     let r := refuse (← bool j "home_var") (fun f => machine.contains (String.ofList f))
       (root.map fun a => compsOf a.toList) (compsOf base) (← strs j "words")
-      (fun s => parentLike.contains (String.ofList s))
     return toJson (refusalName r)
   | "small_strip_heredocs" =>
     let lines := (← strs j "lines").map String.toList

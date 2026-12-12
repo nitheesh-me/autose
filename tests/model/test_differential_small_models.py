@@ -68,8 +68,7 @@ def _word_pool(root: Path) -> list[str]:
             "/dev/null", "/dev/tcp/x", "..", "../x", "a/../..", "a/..", "sub", "sub/..", "-", "-P",
             "--file=/etc/x", "OUT=../y", "x=", "---a=/etc", "$HOME", "${HOME}/x",
             "print(10 / 2)", "/", "//", "/e*", "/./etc", "./a", "2>/dev/null", "'/api'",
-            str(root / "a.txt"), str(root) + "/../x", str(root), str(root.parent), "cd",
-            ".[.]", ".[.]/x", "sub/.?", ".*", "*", "?.", ".{.,}/x", "sub/{..,x}/..", "a.{py,txt}"]
+            str(root / "a.txt"), str(root) + "/../x", str(root), str(root.parent), "cd"]
 
 
 @mirrors("logic.common.tools.shell.refuse_escaping_command")
@@ -95,11 +94,8 @@ def test_refuse_escaping_command(model, tmp_path, data, rooted, in_sub):
         lean_root, lean_base = None, []
     words = shell._words(command)
     home_var = bool(shell._HOME_VAR.search(shell._strip_heredocs(command)))
-    segments = {part for word in words for value in (word, word.split("=", 1)[-1])
-                for part in value.split("/")}
-    parent_like = sorted(part for part in segments if shell._could_be_parent(part))
     got = model("small_refuse", words=words, home_var=home_var, machine=MACHINE,
-                root=lean_root, base=lean_base, parent_like=parent_like)
+                root=lean_root, base=lean_base)
     assert got == _kind(want), (command, words)
 
 

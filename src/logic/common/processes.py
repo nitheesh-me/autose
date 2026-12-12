@@ -146,10 +146,11 @@ def background_form(command: str) -> str | None:
 
     That is a command ending in a lone ``&``, optionally started with
     ``nohup``. The manager provides both of those itself — its own process
-    group, output captured instead of a terminal — so what it runs, and what
-    an allowance judges (DR-048), is the command without them. ``None`` when
+    group, output captured instead of a terminal — so what it runs is the
+    command without them. (An allowance does not use this: since DR-048's
+    amendment it covers the exact command, ``&`` included.) ``None`` when
     *command* is an ordinary one. Only the *trailing* ``&`` goes: ``a & b``
-    is still two commands, and stays once-only.
+    is still two commands.
     """
     if not _TRAILING_AMPERSAND.search(command):
         return None

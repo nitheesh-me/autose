@@ -184,7 +184,7 @@ def status_line(session: Session) -> RenderableType:
 APPROVAL_CHOICES: tuple[tuple[str, str], ...] = (
     ("y", "run it, once"),
     ("n", "skip it"),
-    ("a", "allow calls like this for the session"),
+    ("a", "allow this again for the session"),
 )
 
 #: Argument names already carried by ``ApprovalRequest.summary``; showing them
