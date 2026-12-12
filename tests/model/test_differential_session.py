@@ -924,3 +924,51 @@ def test_stop_on_interrupt(model, main, announce, first, presses):
     lean = model("session_stop_on_interrupt", main=main, announce=announce, first=first,
                  presses=presses)
     assert lean == {"installed": seen["installed"], "steps": steps, "restored": seen["restored"]}
+# -- DR-045.c20: a stored answer reopens as the same text ----------------------------------
+
+#: Stands for "no `answer` key", distinct from any value a stored answer can hold.
+MISSING = object()
+ANSWERS = st.one_of(st.text(st.characters(blacklist_categories=("Cs",)), max_size=40),
+                    st.integers(min_value=-10**6, max_value=10**6), st.booleans(), st.none(),
+                    st.just(MISSING))
+
+
+@mirrors("logic.persistence.TurnRecord.from_dict")
+@SETTINGS
+@given(value=ANSWERS)
+def test_answer_of(model, value):
+    """`str(document.get("answer", ""))`, on the JSON values a stored answer can hold."""
+    document = {} if value is MISSING else {"answer": value}
+    lean = model("session_answer_of", **({} if value is MISSING else {"v": value,
+                                                                       "float": False}))
+    assert lean == TurnRecord.from_dict(document).answer
+
+
+@mirrors("logic.persistence.TurnRecord.to_dict")
+@mirrors("logic.session.Session.snapshot")
+@mirrors("logic.session.Session.restore")
+@mirrors("gui.payloads.turn_payload")
+@settings(max_examples=60, deadline=None)
+@given(answer=st.text(st.characters(blacklist_categories=("Cs",)), max_size=60),
+       dashboard=st.booleans())
+def test_reopened_answer(model, tmp_path_factory, answer, dashboard):
+    """A turn's answer (a stop's message in either Adapter's words) written by
+    `FileSessionStore.save` and read back by `load` is the same text, and the steps around it
+    copy it as it is: `snapshot` into the record, `restore` into the turn, `turn_payload` to the
+    page."""
+    from logic.workflows.base import TERMINAL_REVIEW_CHANGES
+
+    words = "Review them with \"See the diff\" below." if dashboard else TERMINAL_REVIEW_CHANGES
+    said = f"{answer}\n\n{words}"
+    store = FileSessionStore(tmp_path_factory.mktemp("answers"))
+    store.save(SessionRecord(id="s1", turns=(TurnRecord(prompt="p", answer=said, tier="spark"),)))
+    loaded = store.load("s1")
+    assert loaded is not None
+    assert model("session_reopened_answer", answer=said) == loaded.turns[0].answer == said
+    snapshot = inspect.getsource(Session.snapshot)
+    restore = inspect.getsource(Session.restore)
+    from gui import payloads
+
+    shown = inspect.getsource(payloads.turn_payload)
+    assert "answer=turn.answer," in snapshot and "answer=item.answer," in restore
+    assert '"answer": turn.answer,' in shown
