@@ -525,15 +525,23 @@ def keyFor (keyless : List (String × String)) (url : String) (given : Option St
 def adoptKey (keyless : List (String × String)) (url old new : String) : String :=
   if (allowedKey keyless url).isSome then old else new
 
+/-- `set_default`: an address a workspace file chose is not saved as the user's own. -/
+@[py_mirror "gui.bridge.SessionBridge.set_default"]
+def defaultSavable (keyless : List (String × String)) (url : String) : Bool :=
+  (allowedKey keyless url).isNone
+
 /-- **DR-036.c19**: at an address a workspace file chose, no stored key is attached, whatever
-is stored, and a key saved later does not replace the one in use. -/
+is stored, a key saved later does not replace the one in use, and the address is not saved as
+the user's own default. -/
 @[dr_claim "DR-036.c19"]
 theorem keyless_address_gets_only_its_own_key (keyless : List (String × String))
     (url own : String) (h : allowedKey keyless url = some own) :
     (∀ stored, keyFor keyless url none stored = own) ∧
-      (∀ old new, adoptKey keyless url old new = old) := by
-  refine ⟨fun stored => ?_, fun old new => ?_⟩
+      (∀ old new, adoptKey keyless url old new = old) ∧
+      defaultSavable keyless url = false := by
+  refine ⟨fun stored => ?_, fun old new => ?_, ?_⟩
   · simp [keyFor, h]
   · simp [adoptKey, h]
+  · simp [defaultSavable, h]
 
 end AutoSE.Providers.Credentials
