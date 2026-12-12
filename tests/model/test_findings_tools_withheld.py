@@ -192,3 +192,25 @@ def test_search_files_reads_a_link_inside(tmp_path):
     (workspace.root / "inner.txt").symlink_to(workspace.root / "sub" / "a.txt")
     assert "inner.txt:1: inside secret" in search_files("secret", workspace=workspace)
 
+
+def test_a_folder_swapped_for_a_link_after_the_check_is_not_read(tmp_path, monkeypatch):
+    """GHSA-3pfj-322f-pvrm, review: the file opened must be the one that was checked. Here the
+    folder `sub` becomes a link to the outside folder between the check and the open."""
+    import os as os_module
+
+    from logic.common.tools import filesystem
+
+    workspace, outside = _outside_layout(tmp_path)
+    (outside / "a.txt").write_text("MARKER-OUTSIDE\n")
+    real_open = os_module.open
+
+    def swapping_open(path, flags, *args, **kwargs):
+        sub = workspace.root / "sub"
+        if not sub.is_symlink():
+            sub.rename(workspace.root / "sub-was")
+            sub.symlink_to(outside, target_is_directory=True)
+        return real_open(path, flags, *args, **kwargs)
+
+    monkeypatch.setattr(filesystem.os, "open", swapping_open)
+    assert filesystem.read_inside(workspace.root / "sub" / "a.txt", workspace) is None
+

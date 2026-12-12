@@ -76,8 +76,8 @@
       "tui.headless",
       "tui.interrupt"
     ],
-    "functions_in_modelled_modules": 642,
-    "functions_mirrored": 263,
+    "functions_in_modelled_modules": 643,
+    "functions_mirrored": 264,
     "mirrors_diff_tested": 317,
     "mirrors_total": 509,
     "lean_theorems": 596,
@@ -13425,6 +13425,13 @@
       "lean": []
     },
     {
+      "python": "logic.common.tools.filesystem.read_inside",
+      "status": "mirrored",
+      "lean": [
+        "AutoSE.Tools.Listing.searched"
+      ]
+    },
+    {
       "python": "logic.common.tools.filesystem.search_files",
       "status": "mirrored",
       "lean": [
@@ -16133,13 +16140,6 @@
         "AutoSE.Tools.Listing.patternEscapes"
       ],
       "status": "mirrored+diff-tested"
-    },
-    {
-      "python": "logic.common.tools.filesystem._read_inside",
-      "lean": [
-        "AutoSE.Tools.Listing.searched"
-      ],
-      "status": "mirrored"
     },
     {
       "python": "logic.common.tools.filesystem._search_candidates",

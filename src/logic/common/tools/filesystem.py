@@ -12,6 +12,7 @@ from __future__ import annotations
 import fnmatch
 import os
 import re
+import stat
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -257,7 +258,7 @@ def search_files(
     cap = max(1, int(max_results))
     results: list[str] = []
     for filepath in _search_candidates(root, file_pattern):
-        content = _read_inside(filepath, workspace)
+        content = read_inside(filepath, workspace)
         if content is None:
             continue
         for number, line in enumerate(content.splitlines(), start=1):
@@ -357,21 +358,28 @@ def _pattern_escapes(pattern: str) -> bool:
     return text.startswith(("/", "\\")) or Path(text).is_absolute() or ".." in re.split(r"[/\\]", text)
 
 
-def _read_inside(path: Path, workspace: Workspace) -> str | None:
-    """*path*'s text for `search_files`, or None when it cannot be read inside.
+def read_inside(path: Path, workspace: Workspace, limit: int | None = None) -> str | None:
+    """*path*'s text, or None when it is not a file inside the workspace.
 
-    The walk does not enter a linked folder, but it does list a linked file:
-    one whose target is outside is not read (GHSA-3pfj-322f-pvrm). A link
-    inside is read through the path that was checked; any other file is
-    opened without following a link, so one swapped in after the walk is
-    not followed either.
+    A walk does not enter a linked folder, but it does list a linked file:
+    one whose target is outside is not read (GHSA-3pfj-322f-pvrm). The path
+    is resolved and checked, its file noted, and then opened without
+    following a link; the file opened must be the one noted, so a link
+    swapped in after the check, for the file or a folder above it, is not
+    read either. With *limit*, a larger file is not read.
     """
     try:
-        if path.is_symlink():
-            target = workspace.resolve(path)
-            return target.read_text(encoding="utf-8", errors="replace")
-        descriptor = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+        target = workspace.resolve(path)
+        noted = os.stat(target)
+        descriptor = os.open(target, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
         with open(descriptor, encoding="utf-8", errors="replace") as handle:
+            opened = os.fstat(handle.fileno())
+            if (opened.st_dev, opened.st_ino) != (noted.st_dev, noted.st_ino):
+                return None
+            if not stat.S_ISREG(opened.st_mode):
+                return None
+            if limit is not None and opened.st_size > limit:
+                return None
             return handle.read()
     except (OSError, WorkspaceEscapeError, ValueError):
         return None

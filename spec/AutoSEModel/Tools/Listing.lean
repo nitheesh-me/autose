@@ -36,7 +36,7 @@ def listed {α β : Type} (folderOf : α → β) (inside : β → Bool) (pattern
 
 /-- The files `search_files` reads from its walk. -/
 @[py_mirror "logic.common.tools.filesystem.search_files"
-  "logic.common.tools.filesystem._read_inside"]
+  "logic.common.tools.filesystem.read_inside"]
 def searched {α : Type} (isLink : α → Bool) (contains : α → Bool) (files : List α) : List α :=
   files.filter fun f => !(isLink f && !contains f)
 
