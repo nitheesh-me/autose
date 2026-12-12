@@ -550,6 +550,44 @@ def test_resolve_prompt(model, override):
     assert model("pipeline_resolve_prompt", **args) == py
 
 
+#: Template text with the characters `str.format` reads: braces, a field name, attribute and
+#: index access, a conversion and a format spec.
+TEMPLATES = st.text(st.sampled_from(list("{}xnz0.[]!r:>5 a")), max_size=12)
+#: The placeholders given: a string, and an int (so `{n[0]}` is a `TypeError`).
+PLACEHOLDERS = st.sampled_from([{}, {"x": "v"}, {"x": "v", "n": 7}])
+
+
+def _formatted(template: str, values: dict) -> dict:
+    """What `str.format` does with *template*, in the form the model's oracle takes."""
+    try:
+        return {"outcome": "ok", "text": template.format(**values)}
+    except KeyError as exc:
+        return {"outcome": "key", "text": str(exc.args[0])}
+    except (ValueError, IndexError, AttributeError, TypeError) as exc:
+        return {"outcome": "other", "text": str(exc)}
+
+
+@mirrors("logic.prompt_overrides.format_prompt")
+@mirrors("logic.prompt_overrides._known")
+@SETTINGS
+@given(template=TEMPLATES, values=PLACEHOLDERS)
+@example(template="{x}!", values={"x": "v"})
+@example(template="{zz}", values={})  # KeyError
+@example(template="{", values={"x": "v"})  # ValueError
+@example(template="{0}", values={"x": "v"})  # IndexError
+@example(template="{x.y}", values={"x": "v"})  # AttributeError
+@example(template="{n[0]}", values={"x": "v", "n": 7})  # TypeError
+def test_format_prompt(model, template, values):
+    from logic.errors import ConfigurationError
+    from logic.prompt_overrides import format_prompt
+
+    lean = model("pipeline_format_prompt", names=sorted(values), **_formatted(template, values))
+    try:
+        assert lean == {"ok": format_prompt(template, **values)}
+    except ConfigurationError as exc:
+        assert lean == {"error": str(exc)}
+
+
 # -- the fact table -------------------------------------------------------------------------
 
 TIER_NAMES = {"spark", "craft", "forge"}

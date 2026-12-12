@@ -18,7 +18,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 
 from ..requirements import Requirement, unverified_ids
 
@@ -69,7 +69,6 @@ class Verdict:
     #: True when the stage claimed a pass and the runner refused it. Surfaced
     #: so a user can see the gate did something, not just that it failed.
     overridden: bool = False
-    issues: tuple[str, ...] = field(default_factory=tuple)
     #: True when something is unmet and every unmet requirement is
     #: `Unverified`: the validator did not get to check them, whatever its
     #: verdict line says (DR-068, #7).
@@ -122,7 +121,6 @@ def derive_verdict(
             feedback=feedback,
             unmet=unmet,
             overridden=claimed_pass is True,
-            issues=(f"unverified requirement(s): {', '.join(unmet)}",),
             unchecked_only=all(
                 item.status == "Unverified"
                 for item in requirements
@@ -136,7 +134,6 @@ def derive_verdict(
             passed=False,
             target=target,
             feedback=stated_feedback or "The validator rejected this attempt.",
-            issues=(stated_feedback,) if stated_feedback else (),
         )
 
     if claimed_pass is None:
@@ -149,7 +146,6 @@ def derive_verdict(
                 "The validation report had no readable 'VERDICT: PASS' or "
                 "'VERDICT: FAIL <stage>' line. End the report with exactly one."
             ),
-            issues=("missing verdict line",),
         )
 
     return Verdict(passed=True)

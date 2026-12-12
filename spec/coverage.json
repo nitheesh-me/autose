@@ -85,9 +85,9 @@
       "tui.keys"
     ],
     "functions_in_modelled_modules": 711,
-    "functions_mirrored": 291,
-    "mirrors_diff_tested": 391,
-    "mirrors_total": 594,
+    "functions_mirrored": 293,
+    "mirrors_diff_tested": 396,
+    "mirrors_total": 597,
     "lean_theorems": 652,
     "sorry_free": true,
     "headlines": {
@@ -15795,8 +15795,10 @@
     },
     {
       "python": "logic.prompt_overrides.format_prompt",
-      "status": "untouched",
-      "lean": []
+      "status": "mirrored+diff-tested",
+      "lean": [
+        "AutoSE.Pipeline.Facts.formatPrompt"
+      ]
     },
     {
       "python": "logic.prompt_overrides.resolve_prompt",
@@ -16736,8 +16738,10 @@
     },
     {
       "python": "logic.workflows.verdict.Verdict.describe",
-      "status": "untouched",
-      "lean": []
+      "status": "mirrored+diff-tested",
+      "lean": [
+        "AutoSE.Verdict.describe"
+      ]
     },
     {
       "python": "logic.workflows.verdict.derive_verdict",
@@ -18578,6 +18582,13 @@
       "status": "mirrored+diff-tested"
     },
     {
+      "python": "logic.prompt_overrides._known",
+      "lean": [
+        "AutoSE.Pipeline.Facts.knownPlaceholders"
+      ],
+      "status": "mirrored+diff-tested"
+    },
+    {
       "python": "logic.saved_allowances.AllowanceFile._read",
       "lean": [
         "AutoSE.Approval.Saved.rulesNow"
@@ -19085,14 +19096,14 @@
       "lean": [
         "AutoSE.readVerdictLine"
       ],
-      "status": "mirrored"
+      "status": "mirrored+diff-tested"
     },
     {
       "python": "logic.workflows.verdict._resolve_target",
       "lean": [
         "AutoSE.resolveTarget"
       ],
-      "status": "mirrored"
+      "status": "mirrored+diff-tested"
     },
     {
       "python": "tui.activity.ActivityIndicator._on_tool_call_malformed",

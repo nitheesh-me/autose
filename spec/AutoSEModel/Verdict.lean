@@ -87,6 +87,8 @@ inductive Feedback where
   | recheck (ids : List String) (reason : List Word)
   deriving DecidableEq, Repr
 
+/-- The runner's decision about a validation round (`Verdict`).
+py_state logic.workflows.verdict.Verdict: passed=passed, target=target, unchecked_only=uncheckedOnly -/
 structure Verdict where
   passed : Bool
   target : Stage
@@ -98,6 +100,17 @@ structure Verdict where
   were unmet (#7); empty otherwise. -/
   reason : List Word := []
   deriving DecidableEq, Repr
+
+/-- A stage's name, as the runner writes it. -/
+def Stage.name : Stage → String
+  | .design => "design" | .plan => "plan" | .execute => "execute" | .validate => "validate"
+
+/-- `Verdict.describe`: the one-line summary the trace and the terminal show. -/
+@[py_mirror "logic.workflows.verdict.Verdict.describe"]
+def Verdict.describe (v : Verdict) : String :=
+  if v.passed then "passed"
+  else if v.overridden then "claimed pass overridden — unverified: " ++ ", ".intercalate v.unmet
+  else "sent back to " ++ v.target.name
 
 /-- `derive_verdict`. -/
 @[py_mirror "logic.workflows.verdict.derive_verdict"]

@@ -472,6 +472,32 @@ def resolvePrompt (default : String) (override : Option String) : String :=
   | some o => if o.trimAscii.isEmpty then default else o
   | none => default
 
+/-- `_known`: the placeholders a prompt may use, braced and sorted, or `(none)`. -/
+@[py_mirror "logic.prompt_overrides._known"]
+def knownPlaceholders (names : List String) : String :=
+  if names.isEmpty then "(none)"
+  else ", ".intercalate ((names.mergeSort (fun a b => decide (a ≤ b))).map fun n => "{" ++ n ++ "}")
+
+/-- What `str.format` did with a template, the oracle `format_prompt` reads: the text, a
+`KeyError` naming a field, or one of the other errors it catches, with its message. -/
+inductive Formatted where
+  | ok (text : String)
+  | keyError (field : String)
+  | otherError (message : String)
+  deriving DecidableEq, Repr
+
+/-- `format_prompt(template, **values)`: the text, or the `ConfigurationError` message. *names*
+are the placeholders given. -/
+@[py_mirror "logic.prompt_overrides.format_prompt"]
+def formatPrompt (names : List String) : Formatted → Except String String
+  | .ok text => .ok text
+  | .keyError field => .error ("prompt has an unresolvable placeholder: {" ++ field ++
+      "}. Known placeholders here: " ++ knownPlaceholders names ++
+      ". Double a literal brace to escape it: {{ }}.")
+  | .otherError message => .error ("prompt is not a valid template: " ++ message ++
+      ". Known placeholders here: " ++ knownPlaceholders names ++
+      ". Double a literal brace to escape it: {{ }}.")
+
 /-- DR-072: there is one Validate prompt, used for every change; a configured `validate` prompt
 replaces it. -/
 @[dr_claim "DR-072.c1"]

@@ -57,10 +57,16 @@ LEDGER = st.lists(
     st.tuples(st.sampled_from(STATUSES), st.sampled_from(["a", "b"])), min_size=1, max_size=4
 ).map(lambda items: [Requirement(f"R{i + 1}", d, s) for i, (s, d) in enumerate(items)])
 LINE = st.one_of(st.none(), st.tuples(st.booleans(), st.lists(WORDS, max_size=6)))
-AVAILABLE = st.sampled_from([["plan", "execute"], ["design", "plan", "execute"]])
+#: The stages a workflow can send work back to. A list without Execute (a `StagedWorkflow`
+#: built with other stages) sends a request for a missing stage to the first one there is.
+AVAILABLE = st.sampled_from([["plan", "execute"], ["design", "plan", "execute"],
+                             ["design", "plan"], ["plan"]])
 
 
 @mirrors("logic.workflows.verdict.derive_verdict")
+@mirrors("logic.workflows.verdict._read_verdict_line")
+@mirrors("logic.workflows.verdict._resolve_target")
+@mirrors("logic.workflows.verdict.Verdict.describe")
 @SETTINGS
 @given(ledger=LEDGER, line=LINE, available=AVAILABLE)
 def test_derive_verdict(model, ledger, line, available):
@@ -75,6 +81,7 @@ def test_derive_verdict(model, ledger, line, available):
         available=available,
     )
     assert lean["passed"] == py.passed
+    assert lean["describe"] == py.describe()
     assert lean["overridden"] == py.overridden
     assert lean["unmet"] == list(py.unmet)
     assert " ".join(lean["reason"]) == py.reason

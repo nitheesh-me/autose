@@ -196,7 +196,8 @@ def eval (j : Json) : Except String Json := do
       match stage? s with | some st => pure st | none => throw s!"unknown stage {s}"
     let v := deriveVerdict line rs av
     -- `recheck`: `_recheck` applied to the verdict `derive_verdict` returns.
-    return verdictJson (if (← getStr j "fn") == "recheck" then Staged.recheck v else v)
+    let v := if (← getStr j "fn") == "recheck" then Staged.recheck v else v
+    return (verdictJson v).mergeObj (Json.mkObj [("describe", toJson v.describe)])
   | "stage_stop" =>
     -- `_StageStop`: whose stop it is, if any (`Staged.stageStop`).
     let c := Staged.stageStop (← j.getObjValAs? Bool "person") (← j.getObjValAs? Bool "expired")
@@ -367,6 +368,7 @@ def eval (j : Json) : Except String Json := do
   | "slips_note_facts" => Tools.SlipsJson.evalFn "slips_note_facts" j
   | "pipeline_craft_workflow" => Pipeline.JsonIO.evalFn "pipeline_craft_workflow" j
   | "pipeline_forge_workflow" => Pipeline.JsonIO.evalFn "pipeline_forge_workflow" j
+  | "pipeline_format_prompt" => Pipeline.JsonIO.evalFn "pipeline_format_prompt" j
   | "terminal_strip_escapes" =>
     return toJson (String.ofList (Terminal.Keys.stripEscapes (← j.getObjValAs? String "text").toList))
   | "tools_catalog_subset" =>

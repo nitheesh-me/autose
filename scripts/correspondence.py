@@ -144,6 +144,24 @@ def _scan_function(fn: PyFunction, node: ast.AST, self_name: str | None) -> None
     fn.excepts.sort()
 
 
+def _is_protocol(node: ast.ClassDef) -> bool:
+    """Whether *node* is a `typing.Protocol` class (it names `Protocol` among its bases)."""
+    return any(ast.unparse(base).split(".")[-1].split("[")[0] == "Protocol"
+               for base in node.bases)
+
+
+def _declaration_only(node: ast.FunctionDef | ast.AsyncFunctionDef) -> bool:
+    """Whether *node*'s body is only a docstring and `...` (or `pass`): nothing runs."""
+    for stmt in node.body:
+        if isinstance(stmt, ast.Pass):
+            continue
+        if isinstance(stmt, ast.Expr) and isinstance(stmt.value, ast.Constant) and (
+                isinstance(stmt.value.value, str) or stmt.value.value is Ellipsis):
+            continue
+        return False
+    return True
+
+
 def parse_python(source: str) -> tuple[list[PyFunction], list[PyClass]]:
     """Top-level functions and (nested) class methods, and each class's instance state.
 
@@ -155,8 +173,15 @@ def parse_python(source: str) -> tuple[list[PyFunction], list[PyClass]]:
     functions: list[PyFunction] = []
     classes: list[PyClass] = []
 
-    def visit(body: Iterable[ast.stmt], prefix: str, cls: PyClass | None) -> None:
+    def visit(body: Iterable[ast.stmt], prefix: str, cls: PyClass | None,
+              protocol: bool = False) -> None:
         for node in body:
+            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and protocol \
+                    and _declaration_only(node):
+                # A `Protocol`'s method with no body is a declaration: nothing runs, and its
+                # implementations are counted where they are (discussion #215).
+                cls.methods.add(node.name)  # type: ignore[union-attr]
+                continue
             if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
                 self_name = None
                 if cls is not None and node.args.args and not any(
@@ -190,7 +215,7 @@ def parse_python(source: str) -> tuple[list[PyFunction], list[PyClass]]:
                             and "ClassVar" not in ast.unparse(item.annotation)):
                         inner.fields.setdefault(item.target.id, item.lineno)
                 classes.append(inner)
-                visit(node.body, inner.qualname + ".", inner)
+                visit(node.body, inner.qualname + ".", inner, _is_protocol(node))
                 for name in list(inner.fields):
                     if name in inner.methods:
                         del inner.fields[name]
@@ -597,6 +622,10 @@ def class_state(py: PyClass, structures: list[dict[str, Any]],
     reasons: dict[str, str] = {}
     model_only: set[str] = set()
     structure_keys: set[str] = set()  # a def's parameters are never "Lean-only"
+    # The structure named like the class (`Journal`, `SJournal` for `Journal`) claims a shared
+    # field name before any other structure the class was matched with.
+    own = py.qualname.rsplit(".", 1)[-1]
+    structures = sorted(structures, key=lambda s: s["lean"].rsplit(".", 1)[-1] not in (own, "S" + own))
     for s in structures:
         for f in s["fields"]:
             lean_fields.setdefault(norm(f), f"{s['lean']}.{f}")
@@ -1322,8 +1351,12 @@ def strict_gaps(tags: list[dict], index: LeanIndex, tests: dict[str, list[str]],
                                                 "model_only": dict(s.get("model_only", {})),
                                                 "classes": set()})
                 rec["classes"].add(full_name)
-                rec["used"] |= {m["lean"].rsplit(".", 1)[-1] for m in state["modelled"]
-                                if m["lean"].startswith(s["lean"] + ".")}
+                # A field counts as used when it models an attribute of the class, whichever
+                # of the matched structures the attribute was mapped to first (`Judged` and
+                # `Verdict` both model `Verdict.passed`).
+                modelled_keys = {norm(m["lean"].rsplit(".", 1)[-1]) for m in state["modelled"]}
+                modelled_keys |= {norm(m["python"]) for m in state["modelled"]}
+                rec["used"] |= {f for f in s["fields"] if norm(f) in modelled_keys}
 
     # Lean -> Python.
     for (lean_file, lean_line, lean), rec in sorted(structs.items()):

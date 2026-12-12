@@ -218,7 +218,6 @@ def test_only_punctuation_after_the_stage_is_no_reason():
     verdict = derive_verdict("VERDICT: FAIL plan.", _reqs("Verified"))
     assert verdict.target == "plan"
     assert verdict.feedback == "The validator rejected this attempt."
-    assert verdict.issues == ()
 
 
 def test_a_long_label_line_is_read_in_linear_time():

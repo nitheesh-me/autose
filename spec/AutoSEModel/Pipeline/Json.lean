@@ -213,6 +213,15 @@ def evalFn (fn : String) (j : Json) : Except String Json := do
   | "pipeline_facts" => return factsJson
   | "pipeline_craft_workflow" => return toJson Facts.craftWorkflow
   | "pipeline_forge_workflow" => return toJson Facts.forgeWorkflow
+  | "pipeline_format_prompt" =>
+    let names ← getStrs j "names"
+    let got ← match (← getStr j "outcome") with
+      | "ok" => pure (Facts.Formatted.ok (← getStr j "text"))
+      | "key" => pure (Facts.Formatted.keyError (← getStr j "text"))
+      | _ => pure (Facts.Formatted.otherError (← getStr j "text"))
+    return match Facts.formatPrompt names got with
+      | .ok t => Json.mkObj [("ok", toJson t)]
+      | .error e => Json.mkObj [("error", toJson e)]
   | other => throw s!"unknown fn {other}"
 
 end AutoSE.Pipeline.JsonIO
