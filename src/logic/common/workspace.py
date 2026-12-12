@@ -14,7 +14,7 @@ from pathlib import Path
 
 from ..errors import WorkspaceEscapeError
 
-__all__ = ["Workspace", "WORKSPACE_ESCAPE_MESSAGE"]
+__all__ = ["SettingsFolder", "Workspace", "WORKSPACE_ESCAPE_MESSAGE"]
 
 WORKSPACE_ESCAPE_MESSAGE = (
     "path escapes the workspace root; use a path relative to the workspace."
@@ -78,23 +78,7 @@ class Workspace:
         keeps a path's spelling and a case-insensitive disk (macOS) opens
         ``.Config/AutoSE`` as ``.config/autose``.
         """
-        settings = _settings_folder()
-        if settings is None:
-            return False
-        if _within(path, settings) or _within(_folded(path), _folded(settings)):
-            return True
-        try:
-            wanted = settings.stat()
-        except OSError:
-            return False
-        for candidate in (path, *path.parents):
-            try:
-                found = candidate.stat()
-            except OSError:
-                continue
-            if (found.st_dev, found.st_ino) == (wanted.st_dev, wanted.st_ino):
-                return True
-        return False
+        return SettingsFolder.find().holds(path)
 
     def settings_refusal(self, path: Path, *, reading: bool = False) -> str:
         """An error for reading or writing *path*, a resolved path, when it is
@@ -128,6 +112,46 @@ class Workspace:
 
     def __str__(self) -> str:  # pragma: no cover - trivial
         return str(self.root)
+
+
+@dataclass(frozen=True)
+class SettingsFolder:
+    """AutoSE's own settings folder, found once, for checking many paths
+    (`search_files` checks every file it walks)."""
+
+    path: Path | None
+    folded: Path | None
+    identity: tuple[int, int] | None
+
+    @classmethod
+    def find(cls) -> SettingsFolder:
+        settings = _settings_folder()
+        if settings is None:
+            return cls(None, None, None)
+        try:
+            info = settings.stat()
+            identity: tuple[int, int] | None = (info.st_dev, info.st_ino)
+        except OSError:
+            identity = None
+        return cls(settings, _folded(settings), identity)
+
+    def is_folder(self, path: Path) -> bool:
+        """Whether *path* names the folder itself, by device and inode."""
+        if self.identity is None:
+            return False
+        try:
+            info = path.stat()
+        except OSError:
+            return False
+        return (info.st_dev, info.st_ino) == self.identity
+
+    def holds(self, path: Path) -> bool:
+        """Whether *path*, a resolved path, is the folder or inside it."""
+        if self.path is None or self.folded is None:
+            return False
+        if _within(path, self.path) or _within(_folded(path), self.folded):
+            return True
+        return any(self.is_folder(candidate) for candidate in (path, *path.parents))
 
 
 def _settings_folder() -> Path | None:

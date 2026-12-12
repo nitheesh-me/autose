@@ -164,3 +164,20 @@ def test_a_differently_cased_or_aliased_path_is_still_the_settings_folder(home, 
     alias.symlink_to(settings)
     assert workspace.in_settings(alias.absolute() / "config.yaml")
     assert not workspace.in_settings(home / ".config" / "other" / "x")
+
+
+def test_search_skips_a_link_into_the_settings_folder_and_survives_a_link_loop(home):
+    """Review round 2: the per-file check resolved every file, which raised on
+    a link loop (Python 3.11 and 3.12) and slowed every search. The settings
+    folder is now pruned from the walk, and only links are resolved."""
+    settings = home / ".config" / "autose"
+    settings.mkdir(parents=True)
+    (settings / "allowances.json").write_text('{"key": "s3cret"}\n', encoding="utf-8")
+    (home / "peek.json").symlink_to(settings / "allowances.json")
+    (home / "loop-a").symlink_to(home / "loop-b")
+    (home / "loop-b").symlink_to(home / "loop-a")
+    (home / "ok.txt").write_text("s3cret is a word\n", encoding="utf-8")
+    workspace = Workspace.at(home)
+
+    found = search_files("s3cret", workspace=workspace)
+    assert found == "ok.txt:1: s3cret is a word"
