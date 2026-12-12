@@ -47,41 +47,41 @@ python = ["logic.common.sandbox.mount_table", "logic.common.sandbox.resolve_moun
 id = "DR-086.c6"
 quote = "Every command AutoSE runs for the agent runs in a bubblewrap sandbox where one is available."
 kind = "safety"
-scope = "out-of-scope"
-reason = "Which call sites wrap their process is wiring, not a function the model mirrors; tests/test_sandbox.py runs each of them (foreground, background, watcher, git) through the real sandbox."
-python = ["logic.common.tools.shell.run_command", "logic.common.tools.background.start_in_background", "logic.automation.run_watch_command", "logic.common.repository.run_git"]
+scope = "model"
+reason = ""
+python = ["logic.common.tools.shell.run_command", "logic.common.tools.background.start_in_background", "logic.common.processes.BackgroundProcess.launch", "logic.automation.run_watch_command", "logic.common.repository._invoke"]
 
 [[claim]]
 id = "DR-086.c7"
 quote = "never from a workspace's `.autose/config.yaml`: the commands being confined can write that file."
 kind = "safety"
-scope = "out-of-scope"
-reason = "Config loading reads files; tests/test_sandbox.py checks a workspace's sandbox section is ignored."
+scope = "model"
+reason = ""
 python = ["logic.config.load_config"]
 
 [[claim]]
 id = "DR-086.c8"
 quote = "commands run as before, under the shell check alone. The start-up warnings say so once, with the reason."
 kind = "ux"
-scope = "out-of-scope"
-reason = "Depends on the machine (whether bubblewrap runs); tests/test_sandbox.py checks the fallback with bubblewrap made unavailable."
-python = ["logic.common.sandbox.notice", "logic.common.sandbox.wrap"]
+scope = "model"
+reason = ""
+python = ["logic.common.sandbox.notice", "logic.common.sandbox.wrap", "logic.common.sandbox.status", "logic.common.tools.shell.run_command"]
 
 [[claim]]
 id = "DR-086.c9"
 quote = "`sandbox: {mode: require}` refuses every command instead, saying why"
 kind = "safety"
-scope = "out-of-scope"
-reason = "Depends on the machine; tests/test_sandbox.py checks the refusal with bubblewrap made unavailable."
-python = ["logic.common.sandbox.refusal", "logic.common.tools.shell.run_command"]
+scope = "model"
+reason = ""
+python = ["logic.common.sandbox.refusal", "logic.common.sandbox.status", "logic.common.tools.shell.run_command", "logic.automation.run_watch_command", "logic.common.repository.run_git"]
 
 [[claim]]
 id = "DR-086.c10"
 quote = "a command is approved, then checked, then run in the sandbox."
 kind = "safety"
-scope = "out-of-scope"
-reason = "The approval gate is modelled under DR-012; the sandbox only wraps the process run_command starts after it."
-python = []
+scope = "model"
+reason = ""
+python = ["logic.common.execution.ToolExecutor.execute", "logic.common.tools.shell.run_command", "logic.common.sandbox.wrap"]
 
 [[claim]]
 id = "DR-086.c11"

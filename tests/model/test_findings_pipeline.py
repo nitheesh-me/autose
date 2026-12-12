@@ -8,7 +8,6 @@ in each docstring (`spec/AutoSEModel/Pipeline/`), and `spec/findings/Pipeline.md
 from __future__ import annotations
 
 import ast
-import sys
 from pathlib import Path
 
 import pytest
@@ -400,12 +399,10 @@ def test_a_stop_after_a_file_was_written_back_says_how_to_review_what_it_names(t
     assert not named or "Review them" in outcome.answer
 
 
-@seen_in_a_run(16)
-@pytest.mark.skipif(sys.version_info >= (3, 13),
-                    reason="from 3.13, resolve(strict=False) follows a symlink loop without raising")
 def test_a_plan_naming_a_symlink_loop_does_not_crash_execute(tmp_path):
-    """DR-069.c1: the files a plan names are those that are files inside the workspace. On 3.11
-    and 3.12, a name that is a symlink to itself makes `Path.resolve` raise `RuntimeError`, which
-    `named_files` does not catch: the Execute stage's prompt cannot be built."""
+    """DR-069.c1, fixed by nitheesh-me/autose#216 — `Workspace.resolve` uses `os.path.realpath`.
+
+    On 3.11 and 3.12, `Path.resolve` raised `RuntimeError` for a symlink to itself, which
+    `named_files` did not catch, so the Execute stage's prompt could not be built."""
     (tmp_path / "loop.py").symlink_to("loop.py")
     assert named_files("Change loop.py", Workspace.at(tmp_path)) == []

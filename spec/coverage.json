@@ -1,10 +1,10 @@
 {
   "summary": {
     "claims": 764,
-    "in_scope": 645,
+    "in_scope": 650,
     "by_status": {
-      "out-of-scope": 119,
-      "proved": 639,
+      "out-of-scope": 114,
+      "proved": 644,
       "refuted": 2,
       "unmodelled": 4
     },
@@ -85,10 +85,10 @@
       "tui.keys"
     ],
     "functions_in_modelled_modules": 711,
-    "functions_mirrored": 285,
-    "mirrors_diff_tested": 380,
-    "mirrors_total": 586,
-    "lean_theorems": 637,
+    "functions_mirrored": 290,
+    "mirrors_diff_tested": 386,
+    "mirrors_total": 592,
+    "lean_theorems": 642,
     "sorry_free": true
   },
   "by_dr": {
@@ -368,8 +368,8 @@
       "out-of-scope": 2
     },
     "DR-086": {
-      "proved": 6,
-      "out-of-scope": 6
+      "proved": 11,
+      "out-of-scope": 1
     }
   },
   "claims": [
@@ -12172,69 +12172,89 @@
       "id": "DR-086.c6",
       "dr": "DR-086",
       "kind": "safety",
-      "status": "out-of-scope",
+      "status": "proved",
       "quote": "Every command AutoSE runs for the agent runs in a bubblewrap sandbox where one is available.",
       "python": [
         "logic.common.tools.shell.run_command",
         "logic.common.tools.background.start_in_background",
+        "logic.common.processes.BackgroundProcess.launch",
         "logic.automation.run_watch_command",
-        "logic.common.repository.run_git"
+        "logic.common.repository._invoke"
       ],
-      "proved_by": [],
+      "proved_by": [
+        "AutoSE.Tools.SandboxRun.agent_commands_are_boxed"
+      ],
       "refuted_by": [],
-      "reason": "Which call sites wrap their process is wiring, not a function the model mirrors; tests/test_sandbox.py runs each of them (foreground, background, watcher, git) through the real sandbox."
+      "reason": ""
     },
     {
       "id": "DR-086.c7",
       "dr": "DR-086",
       "kind": "safety",
-      "status": "out-of-scope",
+      "status": "proved",
       "quote": "never from a workspace's `.autose/config.yaml`: the commands being confined can write that file.",
       "python": [
         "logic.config.load_config"
       ],
-      "proved_by": [],
+      "proved_by": [
+        "AutoSE.Tools.SandboxRun.workspace_file_never_sets_sandbox"
+      ],
       "refuted_by": [],
-      "reason": "Config loading reads files; tests/test_sandbox.py checks a workspace's sandbox section is ignored."
+      "reason": ""
     },
     {
       "id": "DR-086.c8",
       "dr": "DR-086",
       "kind": "ux",
-      "status": "out-of-scope",
+      "status": "proved",
       "quote": "commands run as before, under the shell check alone. The start-up warnings say so once, with the reason.",
       "python": [
         "logic.common.sandbox.notice",
-        "logic.common.sandbox.wrap"
+        "logic.common.sandbox.wrap",
+        "logic.common.sandbox.status",
+        "logic.common.tools.shell.run_command"
       ],
-      "proved_by": [],
+      "proved_by": [
+        "AutoSE.Tools.SandboxRun.without_backend_runs_as_before"
+      ],
       "refuted_by": [],
-      "reason": "Depends on the machine (whether bubblewrap runs); tests/test_sandbox.py checks the fallback with bubblewrap made unavailable."
+      "reason": ""
     },
     {
       "id": "DR-086.c9",
       "dr": "DR-086",
       "kind": "safety",
-      "status": "out-of-scope",
+      "status": "proved",
       "quote": "`sandbox: {mode: require}` refuses every command instead, saying why",
       "python": [
         "logic.common.sandbox.refusal",
-        "logic.common.tools.shell.run_command"
+        "logic.common.sandbox.status",
+        "logic.common.tools.shell.run_command",
+        "logic.automation.run_watch_command",
+        "logic.common.repository.run_git"
       ],
-      "proved_by": [],
+      "proved_by": [
+        "AutoSE.Tools.SandboxRun.require_refuses_every_command"
+      ],
       "refuted_by": [],
-      "reason": "Depends on the machine; tests/test_sandbox.py checks the refusal with bubblewrap made unavailable."
+      "reason": ""
     },
     {
       "id": "DR-086.c10",
       "dr": "DR-086",
       "kind": "safety",
-      "status": "out-of-scope",
+      "status": "proved",
       "quote": "a command is approved, then checked, then run in the sandbox.",
-      "python": [],
-      "proved_by": [],
+      "python": [
+        "logic.common.execution.ToolExecutor.execute",
+        "logic.common.tools.shell.run_command",
+        "logic.common.sandbox.wrap"
+      ],
+      "proved_by": [
+        "AutoSE.Tools.SandboxRun.approved_then_checked_then_boxed"
+      ],
       "refuted_by": [],
-      "reason": "The approval gate is modelled under DR-012; the sandbox only wraps the process run_command starts after it."
+      "reason": ""
     },
     {
       "id": "DR-086.c11",
@@ -13129,9 +13149,11 @@
     },
     {
       "python": "logic.automation.run_watch_command",
-      "status": "mirrored",
+      "status": "mirrored+diff-tested",
       "lean": [
-        "AutoSE.Tools.Env.sites"
+        "AutoSE.Tools.Env.sites",
+        "AutoSE.Tools.SandboxRun.boxSites",
+        "AutoSE.Tools.SandboxRun.guards"
       ]
     },
     {
@@ -13876,9 +13898,10 @@
     },
     {
       "python": "logic.common.processes.BackgroundProcess.launch",
-      "status": "mirrored",
+      "status": "mirrored+diff-tested",
       "lean": [
-        "AutoSE.Tools.Env.sites"
+        "AutoSE.Tools.Env.sites",
+        "AutoSE.Tools.SandboxRun.boxSites"
       ]
     },
     {
@@ -14037,7 +14060,8 @@
       "lean": [
         "AutoSE.Tools.Env.gitEnv",
         "AutoSE.Tools.Git.argv",
-        "AutoSE.Tools.GitGuard.runGitSources"
+        "AutoSE.Tools.GitGuard.runGitSources",
+        "AutoSE.Tools.SandboxRun.guards"
       ]
     },
     {
@@ -14064,13 +14088,17 @@
     },
     {
       "python": "logic.common.sandbox.notice",
-      "status": "untouched",
-      "lean": []
+      "status": "mirrored+diff-tested",
+      "lean": [
+        "AutoSE.Tools.SandboxRun.notice"
+      ]
     },
     {
       "python": "logic.common.sandbox.refusal",
-      "status": "untouched",
-      "lean": []
+      "status": "mirrored+diff-tested",
+      "lean": [
+        "AutoSE.Tools.SandboxRun.refusal"
+      ]
     },
     {
       "python": "logic.common.sandbox.resolve_mount",
@@ -14081,13 +14109,17 @@
     },
     {
       "python": "logic.common.sandbox.shell",
-      "status": "untouched",
-      "lean": []
+      "status": "mirrored+diff-tested",
+      "lean": [
+        "AutoSE.Tools.SandboxRun.wrap"
+      ]
     },
     {
       "python": "logic.common.sandbox.status",
-      "status": "untouched",
-      "lean": []
+      "status": "mirrored+diff-tested",
+      "lean": [
+        "AutoSE.Tools.SandboxRun.status"
+      ]
     },
     {
       "python": "logic.common.sandbox.table_for",
@@ -14096,8 +14128,10 @@
     },
     {
       "python": "logic.common.sandbox.wrap",
-      "status": "untouched",
-      "lean": []
+      "status": "mirrored+diff-tested",
+      "lean": [
+        "AutoSE.Tools.SandboxRun.wrap"
+      ]
     },
     {
       "python": "logic.common.tool.Tool.clone",
@@ -14168,8 +14202,10 @@
     },
     {
       "python": "logic.common.tools.background.start_in_background",
-      "status": "untouched",
-      "lean": []
+      "status": "mirrored+diff-tested",
+      "lean": [
+        "AutoSE.Tools.SandboxRun.starts"
+      ]
     },
     {
       "python": "logic.common.tools.background.stop_process",
@@ -14300,6 +14336,10 @@
         "AutoSE.Dashboard.Processes.runCommand",
         "AutoSE.Pipeline.Inputs.render",
         "AutoSE.Tools.Env.sites",
+        "AutoSE.Tools.SandboxRun.backgroundCalls",
+        "AutoSE.Tools.SandboxRun.boxSites",
+        "AutoSE.Tools.SandboxRun.guards",
+        "AutoSE.Tools.SandboxRun.runCommand",
         "AutoSE.Tools.Slips.effectiveLimit",
         "AutoSE.Tools.Slips.runsIn"
       ]
@@ -14526,7 +14566,8 @@
         "AutoSE.Providers.Config.loadInference",
         "AutoSE.Providers.Credentials.loadConfigKey",
         "AutoSE.Providers.Credentials.startupAddress",
-        "AutoSE.Providers.Session.startupElsewhere"
+        "AutoSE.Providers.Session.startupElsewhere",
+        "AutoSE.Tools.SandboxRun.chooseSandbox"
       ]
     },
     {
@@ -14543,16 +14584,14 @@
     },
     {
       "python": "logic.connections.Connection.usable",
-      "status": "mirrored+diff-tested",
-      "lean": [
-        "AutoSE.Providers.Connections.Row.usable"
-      ]
+      "status": "untouched",
+      "lean": []
     },
     {
       "python": "logic.connections.allowed_key",
-      "status": "mirrored+diff-tested",
+      "status": "mirrored",
       "lean": [
-        "AutoSE.Providers.Credentials.allowedKeyAt"
+        "AutoSE.Providers.Credentials.allowedKey"
       ]
     },
     {
@@ -15961,7 +16000,7 @@
     },
     {
       "python": "logic.workflows.named_files.named_files",
-      "status": "mirrored+diff-tested",
+      "status": "mirrored",
       "lean": [
         "AutoSE.Pipeline.Inputs.namedFiles"
       ]
@@ -16434,10 +16473,9 @@
     },
     {
       "python": "tui.interrupt.stop_on_interrupt",
-      "status": "mirrored+diff-tested",
+      "status": "mirrored",
       "lean": [
-        "AutoSE.Session.Limits.presses",
-        "AutoSE.Session.Limits.stopOnInterrupt"
+        "AutoSE.Session.Limits.presses"
       ]
     },
     {
@@ -16594,9 +16632,10 @@
     {
       "python": "gui.bridge.SessionBridge._start_for_person",
       "lean": [
-        "AutoSE.Dashboard.Processes.startForPerson"
+        "AutoSE.Dashboard.Processes.startForPerson",
+        "AutoSE.Tools.SandboxRun.starts"
       ],
-      "status": "mirrored"
+      "status": "mirrored+diff-tested"
     },
     {
       "python": "gui.bridge.SessionBridge._start_queued",
@@ -17166,6 +17205,13 @@
         "AutoSE.Tools.GitGuard.harden"
       ],
       "status": "mirrored"
+    },
+    {
+      "python": "logic.common.repository._invoke",
+      "lean": [
+        "AutoSE.Tools.SandboxRun.boxSites"
+      ],
+      "status": "mirrored+diff-tested"
     },
     {
       "python": "logic.common.repository._outside_path",
