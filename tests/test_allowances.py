@@ -407,3 +407,91 @@ def test_the_approved_command_itself_still_runs_unasked(tmp_path, monkeypatch):
     )
     assert result.executed
     assert "KEEP" in str(result.content)
+
+
+# -- GHSA-h364-hrpq-qcrq: what the escape checks cannot read, a person reads ---------
+
+
+@pytest.mark.parametrize(
+    ("allowed", "command"),
+    [
+        # The advisory: an allowance for `cat` covered both.
+        ("cat", "cd&&cat .ssh/id_rsa"),
+        ("cat", "cat src/../../../etc/passwd"),
+        ("cat README.md", "cd&&cat .ssh/id_rsa"),
+        # Review round 1: `cd` options, and a `cd` the environment points elsewhere.
+        ("ls -d .", "cd -L && ls -d ."),
+        ("cd src && ls -d .", "cd -L && ls -d ."),
+        ("cd src && ls", "cd -P && ls"),
+        ("cd src && ls", "cd -- && ls"),
+        ("cd etc && cat hostname", "CDPATH=:/ cd etc && cat hostname"),
+    ],
+)
+def test_an_allowance_does_not_cover_a_command_that_leaves_the_workspace(allowed, command):
+    """GHSA-h364-hrpq-qcrq: each command once ran under the allowance next to it with nobody
+    reading it. Now only the approved command itself is covered."""
+    assert not _covered(allowed, command)
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        # The first fix's cases: a variable, and a glob the shell expands to `..`.
+        "cat $PWD/../secret.txt", 'cat "$PWD"/../secret.txt', "cd $OLDPWD && ls",
+        "cd $OLDPWD&&cat x", "cat .[.]/secret.txt", "ls .?", "cat .*/secret.txt",
+        # Review round 1: POSIX classes and braces that make `..`.
+        "cat .[[:punct:]]/secret.txt", "cat .[![:alnum:]]/secret.txt",
+        "cat .[[:print:]]/secret.txt", "cd .[[:punct:]] && cat secret.txt",
+        "cat {../,}secret.txt", "cat {src/../..,x}/secret.txt",
+    ],
+)
+def test_a_command_the_escape_checks_cannot_read_is_only_once(command):
+    """GHSA-h364-hrpq-qcrq — `AutoSE.Approval.expansion_is_only_once`: the shell expands these
+    after the workspace checks have read the words, so a person reads every run of them."""
+    assert _command(command).allowance is None
+    held = tuple(Allowance("run_command", text) for text in ("cat", "ls", "cd", "cat secret.txt", command))
+    assert standing_for(ApprovalRequest("run_command", {"command": command}), held) is None
+
+
+def test_a_pattern_that_reads_outside_the_workspace_is_put_to_the_person(tmp_path, monkeypatch):
+    """GHSA-h364-hrpq-qcrq, end to end: the terminal gate holds a standing yes for reading a
+    file in the workspace, and the model asks for one the shell would read next to it. It is put
+    to the person (nobody answers, which refuses) and the secret is never read."""
+    import io
+
+    from rich.console import Console
+
+    from logic.common.execution import ToolExecutor
+    from logic.common.tool import clone_tools
+    from logic.common.tools import catalog_subset
+    from logic.common.workspace import Workspace
+    from logic.inference.types import ToolCall
+    from tui.approval import TerminalApprovalGate
+
+    asked: list[str] = []
+
+    def nobody(*_args, **_kwargs):
+        asked.append("asked")
+        raise EOFError
+
+    monkeypatch.setattr("builtins.input", nobody)
+    root = tmp_path / "ws"
+    (root / "src").mkdir(parents=True)
+    (root / "secret.txt").write_text("INSIDE\n")
+    (tmp_path / "secret.txt").write_text("OUTSIDE\n")
+    for command in ("cat .[[:punct:]]/secret.txt", "cat {../,}secret.txt",
+                    "cat .[.]/secret.txt", "cat $PWD/../secret.txt"):
+        asked.clear()
+        gate = TerminalApprovalGate(Console(file=io.StringIO()))
+        gate.adopt(_command("cat secret.txt").every)
+        executor = ToolExecutor(
+            clone_tools(catalog_subset("run_command")),
+            workspace=Workspace.at(root),
+            approval_gate=gate,
+        )
+        result = executor.execute(
+            ToolCall(id="c", name="run_command", arguments={"command": command}, raw_arguments="{}")
+        )
+        assert asked, f"{command} ran under the allowance for `cat secret.txt`"
+        assert not result.executed
+        assert "OUTSIDE" not in str(result.content)
