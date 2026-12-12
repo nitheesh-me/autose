@@ -600,7 +600,9 @@ structure DiffSection where
   deriving DecidableEq, Repr
 
 /-- The `run_changes` loop: a block costs its length, plus the newline that joins it to the one
-before (#40). -/
+before (#40). A file's content is a number here, so a diff holds no backticks, and the cost of a
+fence longer than three (GHSA-7gg8-mr46-3jw5), which only a run of backticks adds, is always 0:
+this mirrors the Python for diffs with no run of three or more backticks. -/
 def costOf (acc : DiffSection) (c : Change) : Nat :=
   c.diffLen + (if acc.shown.isEmpty then 0 else 1)
 
@@ -757,8 +759,8 @@ theorem diffBudget_inv (cs : List Change) (used : Nat) (acc : DiffSection)
       omega
 
 /-- DR-071.c3: "At most 12,000 characters of diff are included; a file whose diff would go over
-is named, and Validate reads it itself." The fenced diff, newlines included, is never longer
-than 12,000 characters, and every file that differs is either shown or named; the #40 input now
+is named, and Validate reads it itself." The diff between the fences, newlines included, is
+never longer than 12,000 characters, and every file that differs is either shown or named; the #40 input now
 shows one file and names the other. -/
 @[dr_claim "DR-071.c3"]
 theorem diff_within_budget :

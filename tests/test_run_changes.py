@@ -441,3 +441,22 @@ def test_a_longer_fence_counts_against_the_limit(tmp_path, monkeypatch, run):
     assert fenced == rc._fenced(block, "diff")
     # No longer than MAX_CHARS of diff in a plain three-backtick fence would be.
     assert len(fenced) <= len("```diff\n") + rc.MAX_CHARS + len("\n```")
+
+
+def test_a_longer_fence_shown_first_counts_for_the_files_after_it(tmp_path, monkeypatch):
+    """The fence is as long as the longest run in every block shown, so a plain file after one
+    with backticks pays for the longer fence too, and is named when that does not fit."""
+    workspace = Workspace.at(tmp_path)
+    journal = ChangeJournal(workspace)
+    for name, content in (("a.md", b"`" * 10 + b"\n"), ("b.txt", b"y" * 300 + b"\n")):
+        (tmp_path / name).write_bytes(content)
+        journal.record(name, before=None, after=content)
+    first, second = (change.diff() for change in journal.changes)
+    extra = 2 * (10 - 2)
+    monkeypatch.setattr(rc, "MAX_CHARS", len(first) + 1 + len(second) + extra - 1)
+    section = run_changes(journal, workspace).section
+
+    assert "+++ b/a.md" in section and "+++ b/b.txt" not in section
+    assert section.endswith("read them yourself: b.txt.")
+    monkeypatch.setattr(rc, "MAX_CHARS", len(first) + 1 + len(second) + extra)
+    assert "+++ b/b.txt" in run_changes(journal, workspace).section

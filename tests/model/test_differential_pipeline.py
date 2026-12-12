@@ -380,6 +380,8 @@ SIZES = st.sampled_from([0, 1, 3, 4000, 6000, 9000])
                                                                   "restored"]), st.booleans()),
                         max_size=4))
 def test_run_changes(model, tmp_path_factory, changes):
+    # Contents with no backticks: the model has none, so its fence is always three backticks
+    # (GHSA-7gg8-mr46-3jw5); a longer fence's cost is checked in tests/test_run_changes.py.
     root = tmp_path_factory.mktemp("diff")
     ws = Workspace.at(root)
     journal = ChangeJournal(ws)
