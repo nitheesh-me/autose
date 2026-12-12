@@ -18,6 +18,7 @@ a caller nothing more than a ``None``.
 from __future__ import annotations
 
 import os
+import shutil
 import subprocess
 from functools import lru_cache
 from pathlib import Path
@@ -47,7 +48,9 @@ GIT_TIMEOUT_SECONDS = 30.0
 #: workspace's top folder as a bare repository, whose `config` the edit tools
 #: could write: only a `.git` the edit tools refuse is found. A repository's
 #: config names these programs, and nothing the agent did may decide what
-#: runs (DR-025, amended).
+#: runs (DR-025, amended). `diff.submodule=short` and
+#: `status.submoduleSummary=false` keep git from starting a git inside a
+#: submodule, where its own config (and its diff drivers) would apply.
 _NO_PROGRAMS = (
     "-c", "core.fsmonitor=",
     "-c", "core.hooksPath=/dev/null",
@@ -57,6 +60,8 @@ _NO_PROGRAMS = (
     "-c", "gpg.program=",
     "-c", "gpg.x509.program=",
     "-c", "gpg.ssh.program=",
+    "-c", "diff.submodule=short",
+    "-c", "status.submoduleSummary=false",
 )
 
 #: Subcommands that also take ``--no-ext-diff`` and ``--no-textconv``: a diff
@@ -134,39 +139,37 @@ def _inside(path: Path, root: Path) -> bool:
     return path == root or root in path.parents
 
 
-def _carried(root: Path) -> list[str]:
+def _carried(root: Path, git: str) -> list[str]:
     """``-c`` arguments for the :data:`_CARRIED` settings in the person's
     system and global git config files, leaving out any file inside the
     workspace (the agent could have written it). A leading ``~`` is
     expanded here, since git runs with ``HOME`` unset to a real folder."""
     environment = child_environment()
     real_root = Path(os.path.realpath(root))
-    files: list[tuple[str, str]] = []
+    sources: list[tuple[str, ...]] = []
     if environment.get("GIT_CONFIG_NOSYSTEM", "") in ("", "0", "false"):
-        files.append(("--system", environment.get("GIT_CONFIG_SYSTEM", "")))
+        sources.append(("--system",))
     home = environment.get("HOME") or os.path.expanduser("~")
     if environment.get("GIT_CONFIG_GLOBAL"):
         globals_ = [environment["GIT_CONFIG_GLOBAL"]]
     else:
         xdg = environment.get("XDG_CONFIG_HOME") or os.path.join(home, ".config")
         globals_ = [os.path.join(xdg, "git", "config"), os.path.join(home, ".gitconfig")]
-    files += [("--file", name) for name in globals_]
-    readable: list[tuple[str, str, tuple[int, int] | None]] = []
-    for option, name in files:
-        if name:
-            real = Path(os.path.realpath(name))
-            if _inside(real, real_root):
-                continue
-            try:
-                info = real.stat()
-            except OSError:
-                continue
-            readable.append((option, str(real), (info.st_mtime_ns, info.st_size)))
-        else:
-            readable.append((option, "", None))
-    values = _read_carried(tuple(readable))
+    for name in globals_:
+        real = Path(os.path.realpath(name))
+        if not _inside(real, real_root) and real.is_file():
+            sources.append(("--file", str(real)))
+    stamp = []
+    for source in sources:
+        try:
+            info = os.stat(source[1]) if len(source) > 1 else None
+        except OSError:
+            info = None
+        stamp.append((info.st_mtime_ns, info.st_size) if info else None)
     out: list[str] = []
-    for value in values:
+    for origin, value in _read_carried(git, tuple(sources), tuple(stamp)):
+        if _inside(Path(os.path.realpath(origin)), real_root):
+            continue
         name, _, setting = value.partition("=")
         if setting == "~" or setting.startswith("~/"):
             setting = home + setting[1:]
@@ -175,11 +178,15 @@ def _carried(root: Path) -> list[str]:
 
 
 @lru_cache(maxsize=16)
-def _read_carried(files: tuple[tuple[str, str, tuple[int, int] | None], ...]) -> tuple[str, ...]:
-    """``name=value`` for each :data:`_CARRIED` value in *files* (``--system``,
-    or ``--file`` and a path), in git's order; the stat in each entry only
+def _read_carried(
+    git: str, sources: tuple[tuple[str, ...], ...], stamp: tuple[object, ...]
+) -> tuple[tuple[str, str], ...]:
+    """``(file, name=value)`` for each :data:`_CARRIED` value in *sources*
+    (``--system``, or ``--file`` and a path), in git's order; *stamp* only
     names the cache entry. Only those files are read, with no includes, no
-    trace output, and from the file system's root rather than the workspace."""
+    trace output, and from the file system's root rather than the
+    workspace; the file each value came from is reported, so a system file
+    inside the workspace can be left out too."""
     environment = {
         **child_environment(),
         **_NO_TRACE,
@@ -188,13 +195,13 @@ def _read_carried(files: tuple[tuple[str, str, tuple[int, int] | None], ...]) ->
         "XDG_CONFIG_HOME": os.devnull,
     }
     environment.pop("GIT_CONFIG_NOSYSTEM", None)
-    found: list[str] = []
-    for option, path, _stat in files:
+    found: list[tuple[str, str]] = []
+    for source in sources:
         for name in _CARRIED:
-            source = [option, path] if option == "--file" else [option]
             try:
                 completed = subprocess.run(  # noqa: S603 - fixed argv, shell=False
-                    ["git", "config", "--no-includes", *source, "--get-all", name],  # noqa: S607
+                    [git, "config", "--no-includes", "--show-origin", "-z", *source,
+                     "--get-all", name],
                     cwd=os.path.abspath(os.sep),
                     capture_output=True,
                     text=True,
@@ -204,12 +211,40 @@ def _read_carried(files: tuple[tuple[str, str, tuple[int, int] | None], ...]) ->
                 )
             except (OSError, subprocess.TimeoutExpired):
                 continue
-            if completed.returncode == 0:
-                found += [f"{name}={value}" for value in completed.stdout.splitlines()]
+            if completed.returncode != 0:
+                continue
+            fields = completed.stdout.split("\0")
+            for origin, value in zip(fields[0::2], fields[1::2], strict=False):
+                if origin.startswith("file:"):
+                    found.append((origin[len("file:"):], f"{name}={value}"))
     return tuple(found)
 
 
-def _git_environment() -> dict[str, str]:
+def _git_program(root: Path) -> str | None:
+    """The git to run: the first on ``PATH`` outside the workspace.
+
+    ``PATH`` can lead into the workspace (a project environment's ``bin``,
+    ``~/.local/bin`` when the workspace holds the home directory), where the
+    agent could overwrite a ``git`` that keeps its mode. Relative entries are
+    skipped too: git would resolve them against the workspace."""
+    real_root = Path(os.path.realpath(root))
+    for folder in _outside_path(child_environment().get("PATH", os.defpath), real_root):
+        candidate = shutil.which("git", path=folder)
+        if candidate and not _inside(Path(os.path.realpath(candidate)), real_root):
+            return candidate
+    return None
+
+
+def _outside_path(path: str, real_root: Path) -> list[str]:
+    """The absolute entries of *path* that are not inside *real_root*."""
+    return [
+        entry
+        for entry in path.split(os.pathsep)
+        if os.path.isabs(entry) and not _inside(Path(os.path.realpath(entry)), real_root)
+    ]
+
+
+def _git_environment(root: Path) -> dict[str, str]:
     """The environment every git call gets (DR-073, DR-025)."""
     # AutoSE's own settings are not git's, and a hook git runs is a child too
     # (DR-073). GIT_* below is added on top of that stripped copy.
@@ -226,6 +261,12 @@ def _git_environment() -> dict[str, str]:
     environment["GIT_CONFIG_GLOBAL"] = os.devnull
     environment["HOME"] = os.devnull
     environment["XDG_CONFIG_HOME"] = os.devnull
+    # A program git starts by name (a filter the person configured) is not
+    # looked up in the workspace either (`_git_program`).
+    if "PATH" in environment:
+        environment["PATH"] = os.pathsep.join(
+            _outside_path(environment["PATH"], Path(os.path.realpath(root)))
+        )
     return environment
 
 
@@ -291,10 +332,9 @@ def run_git(root, *arguments: str) -> tuple[bool, str]:
     includes); if one is a file in the workspace outside git's own folder,
     the call is refused (DR-025, amended).
     """
-    environment = _git_environment()
-    # S607: `git` is resolved from PATH deliberately. AutoSE must use
-    # the same git the user does — their version — and pinning an absolute
-    # path would break every environment that installs it somewhere else.
+    environment = _git_environment(Path(root))
+    # `git` is resolved from PATH, so AutoSE uses the same git the user does
+    # (their version), but never one inside the workspace (`_git_program`).
     # The config it reads is not all theirs, though: only the repository's
     # own and the command line below (`_CARRIED`).
     unconfined = sandbox.refusal()
@@ -306,9 +346,16 @@ def run_git(root, *arguments: str) -> tuple[bool, str]:
             "fatal: not a git repository: the workspace's top folder is laid out as a "
             "bare repository (HEAD, refs), which AutoSE does not open",
         )
+    git = _git_program(Path(root))
+    if git is None:
+        return (
+            False,
+            "Error: git is not installed, or is found only inside the workspace, which "
+            "AutoSE does not run it from.",
+        )
     # The carried settings first: they name no program, and none is one of
     # the settings `_harden` pins.
-    prefix = ["git", "--no-pager", *_carried(Path(root))]
+    prefix = [git, "--no-pager", *_carried(Path(root), git)]
     ok, listing = _invoke(
         root, [*prefix, *_harden(("config", "--list", "--show-origin", "--includes", "-z"))],
         environment,

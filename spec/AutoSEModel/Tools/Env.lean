@@ -32,15 +32,32 @@ def childEnv (upper : String → String) (env : Env) (unbuffered : Bool) : Env :
 @[py_mirror "logic.common.processes._unbuffered_environment"]
 def unbufferedEnv (upper : String → String) (env : Env) : Env := childEnv upper env true
 
+/-- `path.split(os.pathsep)`, on `:`. -/
+def splitColonAux : List Char → List Char → List String
+  | [], cur => [String.ofList cur.reverse]
+  | c :: cs, cur => if c = ':' then String.ofList cur.reverse :: splitColonAux cs [] else splitColonAux cs (c :: cur)
+
+def splitColon (s : String) : List String := splitColonAux s.toList []
+
+/-- `repository._outside_path`, joined again: the absolute entries of `PATH` not inside the
+workspace (`inside`, the realpath check, is an input). -/
+@[py_mirror "logic.common.repository._outside_path"]
+def keptPath (inside : String → Bool) (path : String) : String :=
+  ":".intercalate ((splitColon path).filter (fun e => e.startsWith "/" && !inside e))
+
+/-- `PATH` replaced by `keptPath` when it is set. -/
+def pathStep (inside : String → Bool) (e : Env) : Env :=
+  if e.any (·.1 == "PATH") then setKey e "PATH" (keptPath inside ((get e "PATH").getD "")) else e
+
 /-- The environment `run_git` passes: the three hardening values, then no system and no global
 git config (`GIT_CONFIG_GLOBAL`, `HOME` and `XDG_CONFIG_HOME` are `os.devnull`, `/dev/null` where
-this runs; DR-025.c911). -/
-@[py_mirror "logic.common.repository.run_git"]
-def gitEnv (upper : String → String) (env : Env) : Env :=
-  setKey (setKey (setKey (setKey (setKey (setKey (setKey (childEnv upper env false)
+this runs; DR-025.c911), and a `PATH` with nothing in the workspace. -/
+@[py_mirror "logic.common.repository.run_git" "logic.common.repository._git_environment"]
+def gitEnv (upper : String → String) (env : Env) (inside : String → Bool := fun _ => false) : Env :=
+  pathStep inside (setKey (setKey (setKey (setKey (setKey (setKey (setKey (childEnv upper env false)
     "GIT_OPTIONAL_LOCKS" "0") "GIT_PAGER" "cat") "GIT_TERMINAL_PROMPT" "0")
     "GIT_CONFIG_NOSYSTEM" "1") "GIT_CONFIG_GLOBAL" "/dev/null") "HOME" "/dev/null")
-    "XDG_CONFIG_HOME" "/dev/null"
+    "XDG_CONFIG_HOME" "/dev/null")
 
 /-! ## Where children start -/
 
@@ -49,7 +66,8 @@ inductive EnvArg where
   | stripped
   /-- `env=_unbuffered_environment()`. -/
   | strippedUnbuffered
-  /-- `env=environment`, built from `child_environment()` in `run_git`. -/
+  /-- `env=environment`, built from `child_environment()` (`run_git`'s `_git_environment`, and
+  `_read_carried`'s copy with no trace output and no global config). -/
   | strippedGit
   /-- No `env=`: the child inherits `os.environ` whole. -/
   | inherited
@@ -71,8 +89,8 @@ def sites : List Site :=
     ⟨"logic.common.processes.BackgroundProcess.launch", "subprocess.Popen", .strippedUnbuffered⟩,
     ⟨"logic.common.processes.BackgroundProcess.launch", "subprocess.Popen", .strippedUnbuffered⟩,
     ⟨"logic.common.processes.BackgroundProcess._signal_windows", "subprocess.run", .inherited⟩,
-    ⟨"logic.common.repository.run_git", "subprocess.run", .strippedGit⟩,
-    ⟨"logic.common.repository._read_carried", "subprocess.run", .stripped⟩,
+    ⟨"logic.common.repository._invoke", "subprocess.run", .strippedGit⟩,
+    ⟨"logic.common.repository._read_carried", "subprocess.run", .strippedGit⟩,
     ⟨"logic.common.sandbox._probe", "subprocess.run", .stripped⟩,
     ⟨"logic.common.tools.filesystem._match_in_child", "subprocess.Popen", .stripped⟩,
     ⟨"logic.common.tools.shell.run_command", "subprocess.run", .stripped⟩,
@@ -248,30 +266,53 @@ theorem unbuffered_is_child_env (upper : String → String) (env : Env) :
       get (unbufferedEnv upper env) "PYTHONUNBUFFERED" = some "1" :=
   ⟨rfl, get_setKey _ _ _⟩
 
+theorem get_pathStep_ne (inside : String → Bool) (e : Env) (k : String) (h : k ≠ "PATH") :
+    get (pathStep inside e) k = get e k := by
+  unfold pathStep
+  split
+  · exact get_setKey_ne _ _ _ _ h
+  · rfl
+
+theorem mem_pathStep {inside : String → Bool} {e : Env} {kv : String × String}
+    (h : kv ∈ pathStep inside e) : kv ∈ e ∨ kv.1 = "PATH" := by
+  unfold pathStep at h
+  split at h
+  · rcases mem_setKey h with h | h
+    · exact Or.inl h
+    · right; subst h; rfl
+  · exact Or.inl h
+
 /-- DR-073: `run_git` sets the three `GIT_*` values on top of the stripped copy (and, since
-DR-025.c911, the four that keep git from reading any system or global config). -/
+DR-025.c911, the four that keep git from reading any system or global config, and `PATH` with
+the workspace's folders removed). -/
 @[dr_claim "DR-073.c5"]
-theorem git_env (upper : String → String) (env : Env) :
-    get (gitEnv upper env) "GIT_OPTIONAL_LOCKS" = some "0" ∧
-      get (gitEnv upper env) "GIT_PAGER" = some "cat" ∧
-      get (gitEnv upper env) "GIT_TERMINAL_PROMPT" = some "0" ∧
-      ∀ kv ∈ gitEnv upper env, kv ∈ childEnv upper env false ∨
+theorem git_env (upper : String → String) (env : Env) (inside : String → Bool := fun _ => false) :
+    get (gitEnv upper env inside) "GIT_OPTIONAL_LOCKS" = some "0" ∧
+      get (gitEnv upper env inside) "GIT_PAGER" = some "cat" ∧
+      get (gitEnv upper env inside) "GIT_TERMINAL_PROMPT" = some "0" ∧
+      ∀ kv ∈ gitEnv upper env inside, kv ∈ childEnv upper env false ∨
         kv.1 ∈ ["GIT_OPTIONAL_LOCKS", "GIT_PAGER", "GIT_TERMINAL_PROMPT", "GIT_CONFIG_NOSYSTEM",
-          "GIT_CONFIG_GLOBAL", "HOME", "XDG_CONFIG_HOME"] := by
+          "GIT_CONFIG_GLOBAL", "HOME", "XDG_CONFIG_HOME", "PATH"] := by
   refine ⟨?_, ?_, ?_, ?_⟩
   · unfold gitEnv
+    rw [get_pathStep_ne _ _ _ (by decide)]
     rw [get_setKey_ne _ _ _ _ (by decide), get_setKey_ne _ _ _ _ (by decide),
       get_setKey_ne _ _ _ _ (by decide), get_setKey_ne _ _ _ _ (by decide),
       get_setKey_ne _ _ _ _ (by decide), get_setKey_ne _ _ _ _ (by decide), get_setKey]
   · unfold gitEnv
+    rw [get_pathStep_ne _ _ _ (by decide)]
     rw [get_setKey_ne _ _ _ _ (by decide), get_setKey_ne _ _ _ _ (by decide),
       get_setKey_ne _ _ _ _ (by decide), get_setKey_ne _ _ _ _ (by decide),
       get_setKey_ne _ _ _ _ (by decide), get_setKey]
   · unfold gitEnv
+    rw [get_pathStep_ne _ _ _ (by decide)]
     rw [get_setKey_ne _ _ _ _ (by decide), get_setKey_ne _ _ _ _ (by decide),
       get_setKey_ne _ _ _ _ (by decide), get_setKey_ne _ _ _ _ (by decide), get_setKey]
   · intro kv hkv
     unfold gitEnv at hkv
+    rcases mem_pathStep hkv with hkv | hkv
+    rotate_left
+    · right; simp [hkv]
     rcases mem_setKey hkv with hkv | hkv
     rotate_left
     · right; subst hkv; simp
@@ -296,21 +337,32 @@ theorem git_env (upper : String → String) (env : Env) :
     exact Or.inl hkv
 
 /-- DR-025.c911: git reads no system and no global config file from `run_git`'s calls. -/
-theorem git_env_no_outside_config (upper : String → String) (env : Env) :
-    get (gitEnv upper env) "GIT_CONFIG_NOSYSTEM" = some "1" ∧
-      get (gitEnv upper env) "GIT_CONFIG_GLOBAL" = some "/dev/null" := by
-  refine ⟨?_, ?_⟩ <;> unfold gitEnv
+theorem git_env_no_outside_config (upper : String → String) (env : Env)
+    (inside : String → Bool := fun _ => false) :
+    get (gitEnv upper env inside) "GIT_CONFIG_NOSYSTEM" = some "1" ∧
+      get (gitEnv upper env inside) "GIT_CONFIG_GLOBAL" = some "/dev/null" := by
+  refine ⟨?_, ?_⟩ <;> unfold gitEnv <;> rw [get_pathStep_ne _ _ _ (by decide)]
   · rw [get_setKey_ne _ _ _ _ (by decide), get_setKey_ne _ _ _ _ (by decide),
       get_setKey_ne _ _ _ _ (by decide), get_setKey]
   · rw [get_setKey_ne _ _ _ _ (by decide), get_setKey_ne _ _ _ _ (by decide), get_setKey]
 
 /-- DR-025.c911: for a git that ignores `GIT_CONFIG_GLOBAL`, `HOME` and `XDG_CONFIG_HOME` name the
 null device too. -/
-theorem git_env_home (upper : String → String) (env : Env) :
-    get (gitEnv upper env) "HOME" = some "/dev/null" ∧
-      get (gitEnv upper env) "XDG_CONFIG_HOME" = some "/dev/null" := by
-  refine ⟨?_, get_setKey _ _ _⟩
-  unfold gitEnv
-  rw [get_setKey_ne _ _ _ _ (by decide), get_setKey]
+theorem git_env_home (upper : String → String) (env : Env)
+    (inside : String → Bool := fun _ => false) :
+    get (gitEnv upper env inside) "HOME" = some "/dev/null" ∧
+      get (gitEnv upper env inside) "XDG_CONFIG_HOME" = some "/dev/null" := by
+  refine ⟨?_, ?_⟩ <;> unfold gitEnv <;> rw [get_pathStep_ne _ _ _ (by decide)]
+  · rw [get_setKey_ne _ _ _ _ (by decide), get_setKey]
+  · exact get_setKey _ _ _
+
+/-- DR-025.c911: every `PATH` entry git is given is absolute and not in the workspace. -/
+theorem kept_path_outside (inside : String → Bool) (path : String) :
+    ∀ e ∈ (splitColon path).filter (fun e => e.startsWith "/" && !inside e),
+      e.startsWith "/" = true ∧ inside e = false := by
+  intro e he
+  have := (List.mem_filter.mp he).2
+  simp only [Bool.and_eq_true, Bool.not_eq_true'] at this
+  exact this
 
 end AutoSE.Tools.Env

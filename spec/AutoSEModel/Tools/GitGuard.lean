@@ -28,11 +28,12 @@ namespace AutoSE.Tools.GitGuard
 def programPins : List String :=
   ["-c", "core.fsmonitor=", "-c", "core.hooksPath=/dev/null", "-c", "diff.external="]
 
-/-- The rest (DR-025.c911): no bare repository found by discovery, no signature check, and no
-signing program. -/
+/-- The rest (DR-025.c911): no bare repository found by discovery, no signature check, no
+signing program, and no git started inside a submodule. -/
 def discoveryAndSigningPins : List String :=
   ["-c", "safe.bareRepository=explicit", "-c", "log.showSignature=false",
-   "-c", "gpg.program=", "-c", "gpg.x509.program=", "-c", "gpg.ssh.program="]
+   "-c", "gpg.program=", "-c", "gpg.x509.program=", "-c", "gpg.ssh.program=",
+   "-c", "diff.submodule=short", "-c", "status.submoduleSummary=false"]
 
 /-- `_NO_PROGRAMS`. -/
 def noPrograms : List String := programPins ++ discoveryAndSigningPins
@@ -213,14 +214,14 @@ and reads those, the system and global ones `outsideFiles` allows, and the comma
 @[py_mirror "logic.common.repository.run_git" "logic.common.repository._workspace_config"]
 def runGitSources (entries : List String) (objectsFromEnv headValid knowsExplicit
     knowsGlobalVar : Bool) (includes : List Place) (upper : String → String) (env : Env.Env)
-    (args : List String) : Option (List Source) :=
+    (inside : String → Bool) (args : List String) : Option (List Source) :=
   if bareAt entries then none
   else match discover (entries.contains ".git") (gitTakesBare entries objectsFromEnv headValid)
       knowsExplicit (harden args) with
     | none => none
     | some f =>
       if Place.workspace ∈ f.place :: includes then none
-      else some (outsideFiles (Env.gitEnv upper env) knowsGlobalVar ++
+      else some (outsideFiles (Env.gitEnv upper env inside) knowsGlobalVar ++
         (f.place :: includes).map Source.file ++ [Source.commandLine])
 
 /-- `_CARRIED`. -/
@@ -246,13 +247,15 @@ null device). Signature checks are pinned off and every signing program is empty
 `safe.directory` is carried over, read from no file in the workspace. -/
 @[dr_claim "DR-025.c911"]
 theorem git_reads_no_workspace_config :
-    (∀ entries objectsFromEnv headValid knowsExplicit knowsGlobalVar includes upper env args srcs,
+    (∀ entries objectsFromEnv headValid knowsExplicit knowsGlobalVar includes upper env inside
+      args srcs,
       runGitSources entries objectsFromEnv headValid knowsExplicit knowsGlobalVar includes upper
-        env args = some srcs →
+        env inside args = some srcs →
       ∀ s ∈ srcs, s ≠ Source.file .workspace) ∧
     (∀ args, (harden args).take noPrograms.length = noPrograms) ∧
     ["safe.bareRepository=explicit", "log.showSignature=false", "gpg.program=",
-      "gpg.x509.program=", "gpg.ssh.program="].all (noPrograms.contains ·) = true ∧
+      "gpg.x509.program=", "gpg.ssh.program=", "diff.submodule=short",
+      "status.submoduleSummary=false"].all (noPrograms.contains ·) = true ∧
     (∀ args s, subOf args = some s → s ∈ signed →
       ∃ pre post, harden args = noPrograms ++ pre ++ s ::
         "--no-ext-diff" :: "--no-textconv" :: "--no-show-signature" :: post) ∧
@@ -264,8 +267,8 @@ theorem git_reads_no_workspace_config :
       ∃ value, v = "safe.directory" ++ "=" ++ value) := by
   refine ⟨?_, fun args => ?_, by decide, fun args s hs hd => ?_, fun args s hs hd => ?_,
     fun files f hf => ?_, fun name values hn v hv => ?_⟩
-  · intro entries objectsFromEnv headValid knowsExplicit knowsGlobalVar includes upper env args
-      srcs h s hs
+  · intro entries objectsFromEnv headValid knowsExplicit knowsGlobalVar includes upper env inside
+      args srcs h s hs
     unfold runGitSources at h
     split at h
     · cases h
@@ -276,8 +279,8 @@ theorem git_reads_no_workspace_config :
         · cases h
         · rename_i hw
           cases h
-          obtain ⟨hno, hgl⟩ := Env.git_env_no_outside_config upper env
-          have hhome := Env.git_env_home upper env
+          obtain ⟨hno, hgl⟩ := Env.git_env_no_outside_config upper env inside
+          have hhome := Env.git_env_home upper env inside
           simp only [outsideFiles, hno, hgl, hhome.1, hhome.2, and_self, ↓reduceIte,
             List.nil_append, List.mem_append, List.mem_map, List.mem_cons, List.not_mem_nil,
             or_false] at hs
@@ -308,7 +311,8 @@ theorem git_reads_no_workspace_config :
 /-- Not vacuous: an ordinary repository (a `.git`, no includes in the workspace) still runs, and
 reads its own config. -/
 theorem ordinary_repository_runs :
-    runGitSources [".git", "src"] false true true true [.outside] id [] ["status"] =
+    runGitSources [".git", "src"] false true true true [.outside] id [] (fun _ => false)
+      ["status"] =
       some [.file .gitFolder, .file .outside, .commandLine] := by decide +kernel
 
 /-- What `_bare_at` is for: a git that ignores `safe.bareRepository` (older than 2.38) opens a

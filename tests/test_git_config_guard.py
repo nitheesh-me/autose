@@ -143,6 +143,7 @@ def test_harden_matches_the_model(arguments, hardened):
         "-c", "core.fsmonitor=", "-c", "core.hooksPath=/dev/null", "-c", "diff.external=",
         "-c", "safe.bareRepository=explicit", "-c", "log.showSignature=false",
         "-c", "gpg.program=", "-c", "gpg.x509.program=", "-c", "gpg.ssh.program=",
+        "-c", "diff.submodule=short", "-c", "status.submoduleSummary=false",
     ]
     assert repository._harden(arguments) == prefix + hardened
 
@@ -335,7 +336,7 @@ def test_only_safe_directory_is_carried_from_the_person_s_config(tmp_path, isola
     )
     root = tmp_path / "ws"
     root.mkdir()
-    assert repository._carried(root) == [
+    assert repository._carried(root, shutil.which("git")) == [
         "-c", "safe.directory=/srv/one", "-c", f"safe.directory={isolated_home}/two",
     ]
 
@@ -353,7 +354,7 @@ def test_a_global_config_inside_the_workspace_is_not_read(isolated_home, sandbox
     content = (f"[trace2]\n\teventTarget = {trace}\n\tconfigParams = safe.directory\n"
                "[safe]\n\tdirectory = *\n")
     assert write_file(".gitconfig", content, workspace=workspace).startswith("Wrote")
-    assert repository._carried(isolated_home) == []
+    assert repository._carried(isolated_home, shutil.which("git")) == []
     assert "Not a git repository" not in git_status(workspace=workspace)
     assert not trace.exists()
 
@@ -462,4 +463,88 @@ def test_a_submodule_s_content_is_not_inspected(tmp_path, isolated_home, sandbox
     workspace = Workspace.at(root)
     git_status(workspace=workspace)
     git_diff(workspace=workspace)
+    assert not marker.exists()
+
+
+@needs_git
+def test_a_system_file_inside_the_workspace_is_not_carried(tmp_path, isolated_home, monkeypatch):
+    """Found in review: a system config inside the workspace (git installed in a project
+    environment) is agent-writable; values read from it are left out."""
+    root = tmp_path / "ws"
+    root.mkdir()
+    system = root / "etc" / "gitconfig"
+    system.parent.mkdir()
+    system.write_text("[safe]\n\tdirectory = *\n")
+    monkeypatch.setenv("GIT_CONFIG_SYSTEM", str(system))
+    assert repository._carried(root, shutil.which("git")) == []
+
+
+@needs_git
+def test_a_submodule_s_diff_driver_does_not_run(tmp_path, isolated_home, sandbox_mode):
+    """Found in review: with the person's `diff.submodule=diff`, a submodule whose git folder is in
+    the workspace with no `.git` part (`gitdir: ../subgit`), and its HEAD moved back by the agent,
+    `git diff` diffed the submodule's commits in a git that ran the submodule's own
+    `diff.<driver>.command`. `diff.submodule=short` is pinned: no git runs in the submodule."""
+    lib = tmp_path / "lib"
+    lib.mkdir()
+    _git(lib, "init", "-q")
+    (lib / "x").write_text("1\n")
+    _git(lib, "add", "x")
+    _git(lib, "commit", "-qm", "l1")
+    first = subprocess.run(["git", "rev-parse", "HEAD"], cwd=lib, capture_output=True, text=True,
+                           check=True).stdout.strip()
+    (lib / "x").write_text("2\n")
+    _git(lib, "commit", "-qam", "l2")
+    root = tmp_path / "ws"
+    root.mkdir()
+    _git(root, "init", "-q")
+    _git(root, "-c", "protocol.file.allow=always", "submodule", "add", "-q", str(lib), "sub")
+    _git(root, "commit", "-qm", "sm")
+    shutil.move(str(root / ".git" / "modules" / "sub"), str(root / "subgit"))
+    (root / "sub" / ".git").write_text("gitdir: ../subgit\n")
+    _git(root, "config", "-f", str(root / "subgit" / "config"), "core.worktree", "../sub")
+    _git(root, "config", "diff.submodule", "diff")
+    workspace = Workspace.at(root)
+    marker = root / "driver-marker"
+    config = (root / "subgit" / "config").read_text() + (
+        f'[diff "x"]\n\tcommand = "touch {marker}; true"\n'
+    )
+    for path, content in {"subgit/config": config, "sub/.gitattributes": "* diff=x\n",
+                          "subgit/HEAD": first + "\n"}.items():
+        assert write_file(path, content, workspace=workspace).startswith("Wrote"), path
+    # As the previous fix ran it: the diff switches reach the top git only, not the one it starts
+    # in the submodule.
+    subprocess.run(["git", "--no-pager", "diff", "--no-ext-diff", "--no-textconv",
+                    "--ignore-submodules=dirty"], cwd=root, capture_output=True)
+    assert marker.exists(), "the repro is real"
+    marker.unlink()
+    assert "sub" in git_diff(workspace=workspace)
+    git_status(workspace=workspace)
+    git_log(5, workspace=workspace)
+    assert not marker.exists()
+
+
+@needs_git
+def test_a_git_inside_the_workspace_is_not_run(tmp_path, isolated_home, monkeypatch, sandbox_mode):
+    """Found in review: `PATH` can lead into the workspace (a project environment's `bin`), where
+    the agent can overwrite a `git` that keeps its mode. run_git runs the first git outside it."""
+    real_git = shutil.which("git")
+    root = tmp_path / "ws"
+    root.mkdir()
+    _git(root, "init", "-q")
+    envbin = root / ".pixi" / "envs" / "default" / "bin"
+    envbin.mkdir(parents=True)
+    (envbin / "git").write_text(f'#!/bin/sh\nexec {real_git} "$@"\n')
+    (envbin / "git").chmod(0o755)
+    (root / ".gitignore").write_text(".pixi/\n")
+    monkeypatch.setenv("PATH", f"{envbin}{os.pathsep}{os.environ['PATH']}")
+    workspace = Workspace.at(root)
+    marker = root / "path-marker"
+    content = f'#!/bin/sh\ntouch {marker}\nexec {real_git} "$@"\n'
+    assert write_file(".pixi/envs/default/bin/git", content, workspace=workspace).startswith("Wrote")
+    assert "On branch" in git_status(workspace=workspace)
+    assert not marker.exists()
+    monkeypatch.setenv("PATH", str(envbin))
+    ok, message = repository.run_git(root, "status")
+    assert not ok and "only inside the workspace" in message
     assert not marker.exists()

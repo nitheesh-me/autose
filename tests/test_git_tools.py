@@ -9,6 +9,7 @@ implementation.
 
 from __future__ import annotations
 
+import os
 import subprocess
 
 import pytest
@@ -229,14 +230,18 @@ def test_the_handlers_never_reach_a_shell(repository, monkeypatch):
     git_status(workspace=repository)
 
     # In the sandbox (DR-086), git is what bubblewrap runs, after its `--`;
-    # the sandbox's own one-time check of bubblewrap is not a git call.
-    calls = [call for call in seen if "git" in call["arguments"]]
+    # the sandbox's own one-time check of bubblewrap is not a git call. git
+    # is run by its absolute path, found outside the workspace.
+    def is_git(word):
+        return isinstance(word, str) and os.path.basename(word) == "git"
+
+    calls = [call for call in seen if any(is_git(word) for word in call["arguments"])]
     assert calls, "git_status did not invoke subprocess"
     for call in calls:
         arguments = call["arguments"]
         assert isinstance(arguments, list)
-        command = arguments if arguments[0] == "git" else arguments[arguments.index("--") + 1 :]
-        assert command[0] == "git"
+        command = arguments if is_git(arguments[0]) else arguments[arguments.index("--") + 1 :]
+        assert is_git(command[0])
         assert not call["kwargs"].get("shell", False)
 
 
