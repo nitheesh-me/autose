@@ -643,7 +643,9 @@ REQUIREMENT = st.fixed_dictionaries({
     "status": st.sampled_from(["Failed", "Verified", "Implemented", "Not Started", "Unverified"]),
     "description": st.sampled_from(["", "parse dates", "handle DR-12 and `x`", "a  b",
                                     "a very long requirement description that goes on and on past "
-                                    "the label limit for sure"]),
+                                    "the label limit for sure",
+                                    # no space in the second half of the cut
+                                    "a " + "x" * 70]),
     "evidence": st.sampled_from(["", "test fails", " two  words "]),
 })
 ROUTE = st.fixed_dictionaries({"kind": st.sampled_from(["stage", "loopback"]),
@@ -662,6 +664,7 @@ PATHS = st.sampled_from(["src/a.py", "tests/test_a.py", "README.md", "", "docs/D
 @mirrors("logic.followups._after_changes")
 @mirrors("logic.followups._after_an_answer")
 @mirrors("logic.followups._what_failed")
+@mirrors("logic.followups._last_stage")
 @settings(max_examples=800, deadline=None)
 @given(prompt=PROMPTS, answer=ANSWERS, stop=STOPS,
        requirements=st.lists(REQUIREMENT, max_size=4), route=st.lists(ROUTE, max_size=3),
@@ -686,6 +689,50 @@ def test_follow_ups(model, prompt, answer, stop, requirements, route, paths, und
                       for f in followups._MENTIONED_FUNCTION.findall(answer)],
     })
     assert lean == expected
+
+
+PATH_PART = st.sampled_from(["src", "tests", "Spec", "__tests__", "a", ".", "", "..", "lib",
+                             "test_a.py", "a_test.go", "a.spec.ts", "conftest.py", "FooTests.java",
+                             "README.md", "x.PY", "a.", ".py", "a..rs", "b.test.js", "DR-3.py",
+                             "c_spec", "Make", "t.tsx"])
+
+
+@mirrors("logic.followups._is_test")
+@mirrors("logic.followups._is_code")
+@mirrors("logic.followups._name")
+@settings(max_examples=500, deadline=None)
+@given(parts=st.lists(PATH_PART, max_size=4), lead=st.sampled_from(["", "/", "//", "./"]),
+       trail=st.sampled_from(["", "/"]))
+def test_follow_up_paths(model, parts, lead, trail):
+    path = lead + "/".join(parts) + trail
+    assert model("followups_path", path=path) == {
+        "name": followups._name(path), "is_test": followups._is_test(path),
+        "is_code": followups._is_code(path)}
+
+
+ANSWER_PIECE = st.sampled_from([
+    " ", "`", ".", "?", "\n", "would you like me to", "Would You Like", "do you want", "shall I",
+    "should i", "want me to", "change", "fix", "rewrite", "apply", "I'd suggest", "i\u2019d",
+    "I would recommend", "i propose", "you could", "you might want to", "rename", "replace",
+    "to fix it", "to fix them", "change `x` to", "replace `a b` with", "here's a fix",
+    "here is the patch", "heres a fix", "src/a.py", "a.py", "`tiers.py`", "lib/util.ts",
+    "node.js", "x/y.cc", "a.c", "/abs/b.py", "b.py/", "http://h/x.py", "a-b.go", "```diff",
+    "`x`", "-a.py", ".a.py", "a.pyc", "a.py-", "word", "x" * 30])
+
+
+@mirrors("logic.followups._proposes_a_change")
+@mirrors("logic.followups._mentioned_paths")
+@settings(max_examples=1500, deadline=None)
+@given(pieces=st.lists(ANSWER_PIECE, max_size=8))
+def test_follow_up_answer(model, pieces):
+    answer = "".join(pieces)
+    assert model("followups_answer", answer=answer) == {
+        "proposes": followups._proposes_a_change(answer),
+        "mentioned": list(followups._mentioned_paths(answer))}
+
+
+def test_follow_up_code_suffixes(model):
+    assert model("followups_code_suffixes") == sorted(followups._CODE_SUFFIXES)
 
 
 # -- fact tables, recomputed from the source ----------------------------------------

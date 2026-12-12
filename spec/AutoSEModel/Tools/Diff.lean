@@ -19,6 +19,8 @@ def str (j : Json) (k : String) : Except String String := j.getObjValAs? String 
 
 def errJson : Edit.Err → Json
   | .escape => Json.mkObj [("kind", "escape")]
+  | .refused => Json.mkObj [("kind", "refused")]
+  | .undecodable => Json.mkObj [("kind", "undecodable")]
   | .fileNotFound => Json.mkObj [("kind", "file_not_found")]
   | .notFile => Json.mkObj [("kind", "not_file")]
   | .missingEdits => Json.mkObj [("kind", "missing_edits")]
@@ -50,9 +52,17 @@ def editFile (j : Json) : Except String Json := do
   let edits ← match j.getObjVal? "edits" with
     | .ok (.str "missing") => pure Edit.EditsArg.missing
     | .ok (.str "not_array") => pure .notArray
+    | .ok (.str "undecodable") => pure .undecodable
     | .ok (.arr es) => do pure (.array (← es.toList.mapM entry))
     | _ => throw "bad edits"
-  return match Edit.editFile (.file bom (some text.toList)) cap edits with
+  let target : Edit.Target := match str j "target" with
+    | .ok "escape" => .escape
+    | .ok "refused" => .refused
+    | .ok "missing" => .missing
+    | .ok "not_file" => .notFile
+    | .ok "not_utf8" => .file bom none
+    | _ => .file bom (some text.toList)
+  return match Edit.editFile target cap edits with
     | .error e => Json.mkObj [("error", errJson e)]
     | .ok (w, n, sk) => Json.mkObj [("bom", toJson w.bom), ("text", toJson (String.ofList w.text)),
         ("blocks", toJson n), ("skipped", toJson sk)]
@@ -252,6 +262,9 @@ def sandboxChoose (j : Json) : Except String Json := do
 def eval (fn : String) (j : Json) : Except String Json := do
   match fn with
   | "tools_edit_file" => editFile j
+  | "tools_no_change_message" =>
+    return toJson (Edit.noChangeMessage (← j.getObjValAs? (List Nat) "skipped") (← str j "path")
+      (← j.getObjValAs? Bool "present"))
   | "tools_preview" => preview j
   | "tools_floor_cap" => return toJson (Output.floorCap (← j.getObjValAs? Nat "max_chars"))
   | "tools_safe_name" => return toJson (String.ofList (Output.safeName (← str j "tool").toList))

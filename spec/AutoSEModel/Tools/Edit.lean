@@ -25,11 +25,13 @@ inductive Entry where
 inductive EditsArg where
   | missing
   | notArray
+  /-- Text that starts like a JSON array or object but that `_decoded` could not read. -/
+  | undecodable
   | array (es : List Entry)
   deriving DecidableEq, Repr
 
 inductive Err where
-  | escape | fileNotFound | notFile | missingEdits | notArray | emptyBatch
+  | escape | refused | fileNotFound | notFile | missingEdits | notArray | undecodable | emptyBatch
   | tooMany (limit got : Nat) | notUtf8
   | notObject (i : Nat) | notStrings (i : Nat) | emptyOld (i : Nat)
   | oldNotFound (i : Nat) | ambiguous (i count : Nat) | overlap (i j : Nat)
@@ -143,15 +145,35 @@ def editCore (content : Text) (crlf : Bool) (es : List Entry) : Except Err (Text
 def shape (cap : Option Nat) : EditsArg → Except Err (List Entry)
   | .missing => .error .missingEdits
   | .notArray => .error .notArray
+  | .undecodable => .error .undecodable
   | .array [] => .error .emptyBatch
   | .array (e :: es) =>
     match cap with
     | some n => if (e :: es).length > n then .error (.tooMany n (e :: es).length) else .ok (e :: es)
     | none => .ok (e :: es)
 
+/-- `_no_change_message`: a batch that changed nothing, with whether its text is already in the
+file. -/
+@[py_mirror "logic.common.tools.editing._no_change_message"]
+def noChangeMessage (skipped : List Nat) (path : String) (present : Bool) : String :=
+  let subject := match skipped with
+    | [i] => s!"edits[{i}] changes nothing: its old_str and new_str are"
+    | _ => "No edit in this batch changes anything: each old_str and new_str are"
+  if !present then
+    s!"Error: {subject} identical, and that text is not in {path}. " ++
+      "If you meant to change something, send a new_str that differs."
+  else
+    s!"Error: {subject} identical, and that text is already in {path}. If " ++
+      "that is the result you want, the edit is already done: do not send it " ++
+      "again, and go on to your next step. If you meant to change it, send a " ++
+      "new_str that differs."
+
 /-- The file as `edit_file` finds it. -/
 inductive Target where
   | escape
+  /-- In AutoSE's settings folder or in git's own folder: `Workspace.settings_refusal` or
+  `Workspace.git_refusal` answers. -/
+  | refused
   | missing
   | notFile
   | file (bom : Bool) (decoded : Option Text)
@@ -168,6 +190,7 @@ def editFile (t : Target) (cap : Option Nat) (edits : EditsArg) :
     Except Err (Written × Nat × List Nat) :=
   match t with
   | .escape => .error .escape
+  | .refused => .error .refused
   | .missing => .error .fileNotFound
   | .notFile => .error .notFile
   | .file bom decoded =>

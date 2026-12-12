@@ -88,8 +88,8 @@
     ],
     "functions_in_modelled_modules": 716,
     "functions_mirrored": 305,
-    "mirrors_diff_tested": 417,
-    "mirrors_total": 615,
+    "mirrors_diff_tested": 428,
+    "mirrors_total": 626,
     "lean_theorems": 736,
     "sorry_free": true,
     "headlines": {
@@ -18186,6 +18186,13 @@
       "status": "mirrored+diff-tested"
     },
     {
+      "python": "logic.common.tools.editing._no_change_message",
+      "lean": [
+        "AutoSE.Tools.Edit.noChangeMessage"
+      ],
+      "status": "mirrored+diff-tested"
+    },
+    {
       "python": "logic.common.tools.editing._plan_replacement",
       "lean": [
         "AutoSE.Tools.Edit.step",
@@ -18649,6 +18656,34 @@
       "status": "mirrored+diff-tested"
     },
     {
+      "python": "logic.errors.MalformedToolCallError.__init__",
+      "lean": [
+        "AutoSE.AgentLoop.Malformed.MalformedError.make"
+      ],
+      "status": "mirrored+diff-tested"
+    },
+    {
+      "python": "logic.errors.RunCancelled.__init__",
+      "lean": [
+        "AutoSE.Errors.Cancelled.make"
+      ],
+      "status": "mirrored+diff-tested"
+    },
+    {
+      "python": "logic.errors.StageExecutionError.__init__",
+      "lean": [
+        "AutoSE.Errors.StageError.make"
+      ],
+      "status": "mirrored+diff-tested"
+    },
+    {
+      "python": "logic.errors.WorkflowBoundExhausted.__init__",
+      "lean": [
+        "AutoSE.Errors.BoundExhausted.make"
+      ],
+      "status": "mirrored+diff-tested"
+    },
+    {
       "python": "logic.followups._after_a_stop",
       "lean": [
         "AutoSE.Session.FollowUps.afterAStop"
@@ -18670,9 +18705,51 @@
       "status": "mirrored+diff-tested"
     },
     {
+      "python": "logic.followups._is_code",
+      "lean": [
+        "AutoSE.Session.FollowUps.isCodePath"
+      ],
+      "status": "mirrored+diff-tested"
+    },
+    {
+      "python": "logic.followups._is_test",
+      "lean": [
+        "AutoSE.Session.FollowUps.isTestPath"
+      ],
+      "status": "mirrored+diff-tested"
+    },
+    {
+      "python": "logic.followups._last_stage",
+      "lean": [
+        "AutoSE.Session.FollowUps.lastStage"
+      ],
+      "status": "mirrored+diff-tested"
+    },
+    {
+      "python": "logic.followups._mentioned_paths",
+      "lean": [
+        "AutoSE.Session.FollowUps.mentionedPaths"
+      ],
+      "status": "mirrored+diff-tested"
+    },
+    {
+      "python": "logic.followups._name",
+      "lean": [
+        "AutoSE.Session.FollowUps.nameOf"
+      ],
+      "status": "mirrored+diff-tested"
+    },
+    {
       "python": "logic.followups._pick",
       "lean": [
         "AutoSE.Session.FollowUps.pick"
+      ],
+      "status": "mirrored+diff-tested"
+    },
+    {
+      "python": "logic.followups._proposes_a_change",
+      "lean": [
+        "AutoSE.Session.FollowUps.proposesAChange"
       ],
       "status": "mirrored+diff-tested"
     },

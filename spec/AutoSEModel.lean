@@ -1,4 +1,6 @@
 import AutoSEModel.Trace
+import AutoSEModel.Regex
+import AutoSEModel.Errors
 import AutoSEModel.Tier
 import AutoSEModel.Verdict
 import AutoSEModel.Staged

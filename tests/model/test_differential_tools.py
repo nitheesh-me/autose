@@ -78,7 +78,7 @@ ENTRY = st.one_of(
 )
 EDITS = st.one_of(
     st.lists(ENTRY, min_size=0, max_size=4),
-    st.sampled_from(["missing", "not_array"]),
+    st.sampled_from(["missing", "not_array", "undecodable"]),
 )
 
 
@@ -97,6 +97,8 @@ def _classify(message: str) -> dict:
         return {"kind": "missing_edits"}
     if "'edits' must be an array" in message:
         return {"kind": "not_array"}
+    if "'edits' was sent as text" in message:
+        return {"kind": "undecodable"}
     if "must contain at least one" in message:
         return {"kind": "empty_batch"}
     m = re.search(r"at most (\d+) replacements; got (\d+)", message)
@@ -129,8 +131,13 @@ def _classify(message: str) -> dict:
 @mirrors("logic.common.tools.editing._is_consistently_crlf")
 @mirrors("logic.common.tools.editing._write_once")
 @mirrors("logic.common.tools.editing._text_of")
+@mirrors("logic.common.tools.editing._no_change_message")
+@mirrors("logic.common.tools.editing._undecodable")
 @SETTINGS
 @given(text=TEXT, bom=st.booleans(), edits=EDITS, cap=st.sampled_from([None, 1, 2, 20]))
+# Three edits that do not overlap, and one that changes nothing, in CRLF text.
+@example(text="aab\r\nbba\r\nabb\r\n", bom=False, cap=None,
+         edits=[("aab", "x"), ("bba", "y"), ("abb", "z"), ("a", "a")])
 def test_edit_file(model, tmp_path_factory, text, bom, edits, cap):
     root = tmp_path_factory.mktemp("ws")
     target = root / "f.txt"
@@ -140,6 +147,8 @@ def test_edit_file(model, tmp_path_factory, text, bom, edits, cap):
         py_edits = None
     elif edits == "not_array":
         py_edits = "abc"
+    elif edits == "undecodable":
+        py_edits = '[{"old_str": "a\\q", "new_str": "b"}]'
     else:
         py_edits = [_py_entry(e) for e in edits]
     result = edit_file("f.txt", py_edits, workspace=Workspace(root),
@@ -160,6 +169,8 @@ def test_edit_file(model, tmp_path_factory, text, bom, edits, cap):
         want = lean["error"]
         if got["kind"] == "no_change":
             assert want["kind"] == "no_change"
+            assert result == model("tools_no_change_message", skipped=want["skipped"],
+                                   path="f.txt", present=want["present"])
             assert got["present"] == want["present"]
             if got["single"] is not None:
                 assert want["skipped"] == [got["single"]]
@@ -167,6 +178,45 @@ def test_edit_file(model, tmp_path_factory, text, bom, edits, cap):
                 assert len(want["skipped"]) > 1
         else:
             assert got == want
+
+
+TARGETS = {
+    "escape": "../outside.txt",
+    "refused": ".git/config",
+    "settings": "cfg/autose/config.yaml",
+    "missing": "absent.txt",
+    "not_file": "folder",
+    "not_utf8": "latin.txt",
+}
+
+
+@mirrors("logic.common.tools.editing.edit_file")
+@pytest.mark.parametrize("target", sorted(TARGETS))
+def test_edit_file_target(model, tmp_path, monkeypatch, target):
+    """The checks `edit_file` makes on the path before it reads the edits: outside the
+    workspace, in git's folder or AutoSE's settings folder, absent, not a file, not UTF-8."""
+    root = tmp_path / "ws"
+    (root / ".git").mkdir(parents=True)
+    (root / ".git" / "config").write_text("a", encoding="utf-8")
+    (root / "cfg" / "autose").mkdir(parents=True)
+    (root / "cfg" / "autose" / "config.yaml").write_text("a", encoding="utf-8")
+    (root / "folder").mkdir()
+    (root / "latin.txt").write_bytes(b"caf\xe9")
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(root / "cfg"))
+    result = edit_file(TARGETS[target], [{"old_str": "a", "new_str": "b"}],
+                       workspace=Workspace.at(root))
+    assert result.startswith("Error")
+    kinds = {"escape": "escape", "refused": "refused", "settings": "refused",
+             "missing": "missing", "not_file": "not_file", "not_utf8": "not_utf8"}
+    lean = model("tools_edit_file", bom=False, text="a", cap=None, edits=[["a", "b"]],
+                 target=kinds[target])
+    want = {"escape": "escape", "refused": "refused", "missing": "file_not_found",
+            "not_file": "not_file", "not_utf8": "not_utf8"}[kinds[target]]
+    assert lean == {"error": {"kind": want}}
+    if target == "settings":
+        assert "settings folder" in result
+    elif target == "refused":
+        assert ".git" in result
 
 
 # -- bounded output -------------------------------------------------------------

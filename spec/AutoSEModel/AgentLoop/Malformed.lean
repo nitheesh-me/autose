@@ -9,14 +9,15 @@ import AutoSEModel.Trace
 namespace AutoSE.AgentLoop.Malformed
 
 /-- `MalformedToolCallError(message, reason=reason)`: the message is what the model is told; the
-reason, when given, is the same in a few words for the person. -/
+reason, when given, is the same in a few words for the person.
+py_model_only message: `str(exc)`, the message `Exception.__init__` keeps, not an attribute -/
 structure MalformedError where
   message : String
   reason : String
   deriving DecidableEq, Repr
 
 /-- `MalformedToolCallError.__init__`: `reason` defaults to `""`. -/
-@[py_mirror "logic.errors.MalformedToolCallError"]
+@[py_mirror "logic.errors.MalformedToolCallError" "logic.errors.MalformedToolCallError.__init__"]
 def MalformedError.make (message : String) (reason : String := "") : MalformedError :=
   ⟨message, reason⟩
 

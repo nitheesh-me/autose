@@ -4,13 +4,15 @@ Suggested follow-ups (DR-063): `suggest_follow_ups` and its rules (`src/logic/fo
 (`src/gui/payloads.py`).
 
 Abstractions. Text is ASCII: Python's `str.split`/`strip`, `\w`, `\d` and `casefold` are their
-ASCII cases here. The regex heuristics on the *answer* and the path predicates are oracles, as
-the code computes them: `_proposes_a_change(answer)`, `_mentioned_paths(answer)` with each
-path's `_name`, `_MENTIONED_FUNCTION.findall(answer)`, and per changed path `_is_test`,
-`_is_code` and `_name`. A route step is `(kind, title, stage.title())`. Everything else —
+ASCII cases here. A turn carries what the code computes from its answer and its changed paths:
+`_proposes_a_change(answer)`, `_mentioned_paths(answer)` with each path's `_name`,
+`_MENTIONED_FUNCTION.findall(answer)`, and per changed path `_is_test`, `_is_code` and `_name`.
+All but `findall` are mirrored on their own below, the patterns on `AutoSE.Regex`, and the tests
+check each against the code. A route step is `(kind, title, stage.title())`. Everything else —
 `_RECORD_NUMBER` (`\bDR-\d+`), `_shorten`, the carry-on preamble, the picking — is mirrored.
 -/
 import AutoSEModel.Trace
+import AutoSEModel.Regex
 import AutoSEModel.Session.Store
 import AutoSEModel.Session.Steps
 
@@ -139,6 +141,8 @@ def stripLead : Nat → List Char → List Char
   | 0, s => s
   | f + 1, s => if lead.toList.isPrefixOf s then stripLead f (lstrip (s.drop lead.length)) else s
 
+/-- `_last_stage`: the last stage the route started, by its title or else its name. -/
+@[py_mirror "logic.followups._last_stage"]
 def lastStage (route : List RouteStep) : String :=
   match route.reverse.find? (·.kind == "stage") with
   | some r => if r.title == "" then r.stageTitle else r.title
@@ -306,6 +310,115 @@ def pick : List FollowUp → List (List Char) → Nat → List FollowUp
 @[py_mirror "logic.followups.suggest_follow_ups"]
 def suggest (t : TurnF) : List FollowUp :=
   pick (afterAStop t ++ unmetRequirements t ++ afterChanges t ++ afterAnAnswer t) [] 0
+
+/-! ### The path predicates and the answer heuristics
+
+`_is_test`, `_is_code` and `_name` read a path as `PurePosixPath` does: the parts between `/`,
+without empty and `.` parts; `stem` and `suffix` split the name at its last dot when that dot
+is neither its first nor its last character (Python 3.11 to 3.13). `_proposes_a_change` and
+`_mentioned_paths` run their patterns on `AutoSE.Regex`. -/
+
+/-- The parts of a path, as `PurePosixPath(path).parts` without the root. -/
+def pathParts (p : String) : List String := (p.splitOn "/").filter fun c => c != "" && c != "."
+
+/-- `PurePosixPath(path).name`. -/
+def pathName (p : String) : String := (pathParts p).getLast?.getD ""
+
+/-- `(stem, suffix)` of a name. -/
+def splitExt (name : String) : String × String :=
+  let cs := name.toList
+  match cs.reverse.findIdx? (· == '.') with
+  | some k =>
+    let i := cs.length - 1 - k
+    if 0 < i && i + 1 < cs.length then (String.ofList (cs.take i), String.ofList (cs.drop i))
+    else (name, "")
+  | none => (name, "")
+
+/-- `_TEST_DIRECTORIES`. -/
+def testDirectories : List String := ["test", "tests", "testing", "spec", "specs", "__tests__"]
+
+/-- `_CODE_SUFFIXES`, sorted. -/
+def codeSuffixes : List String :=
+  [".c", ".cc", ".cjs", ".cpp", ".cs", ".dart", ".ex", ".exs", ".go", ".h", ".hpp", ".java",
+   ".js", ".jsx", ".kt", ".lua", ".mjs", ".php", ".py", ".pyi", ".rb", ".rs", ".scala", ".sh",
+   ".swift", ".ts", ".tsx"]
+
+/-- `_is_test`: in a test folder, or named as a test is. -/
+@[py_mirror "logic.followups._is_test"]
+def isTestPath (p : String) : Bool :=
+  let name := lower (pathName p).toList
+  let stem := name.takeWhile (· != '.')
+  let pureStem := (splitExt (pathName p)).1
+  (pathParts p).dropLast.any (fun d => testDirectories.contains (String.ofList (lower d.toList)))
+    || "test_".toList.isPrefixOf stem || "_test".toList.isSuffixOf stem
+    || "_spec".toList.isSuffixOf stem
+    || isInfix ".test.".toList name || isInfix ".spec.".toList name
+    || name == "conftest.py".toList
+    || pureStem.endsWith "Test" || pureStem.endsWith "Tests"
+
+/-- `_is_code`: a suffix a test could be written for. -/
+@[py_mirror "logic.followups._is_code"]
+def isCodePath (p : String) : Bool :=
+  codeSuffixes.contains (String.ofList (lower (splitExt (pathName p)).2.toList))
+
+/-- `_name`: the file's name, or the path when it has none. -/
+@[py_mirror "logic.followups._name"]
+def nameOf (p : String) : String :=
+  let n := pathName p
+  if n == "" then p else n
+
+/-- A changed path as `_after_changes` sees it. -/
+def changedOf (p : String) : Changed := ⟨p, nameOf p, isTestPath p, isCodePath p⟩
+
+open AutoSE.Regex in
+/-- `_MENTIONED_PATH`. -/
+def mentionedPathRe : Re :=
+  let wdd := fun c => isWord c || c == '.' || c == '-'
+  .cat [.notBehind (fun c => isWord c || c == '/' || c == '.' || c == '-'),
+        .star (.cat [.plus (.cls wdd), .lit ['/']]),
+        .cls (fun c => isWord c || c == '-'),
+        .star (.cls wdd),
+        .lit ['.'],
+        .words (codeSuffixes.map fun s => String.ofList (s.toList.drop 1)),
+        .notAhead (fun c => isWord c || c == '/' || c == '-')]
+
+/-- `_mentioned_paths`: each match in code formatting, or with a folder in it. -/
+@[py_mirror "logic.followups._mentioned_paths"]
+def mentionedPaths (text : String) : List String :=
+  let s := text.toList.toArray
+  (Regex.findAll mentionedPathRe s).filterMap fun (a, b) =>
+    let found := (s.extract a b).toList
+    let quoted := a != 0 && s[a - 1]? == some '`' && s[b]? == some '`'
+    if quoted || found.contains '/' then some (String.ofList found) else none
+
+open AutoSE.Regex in
+/-- `_PROPOSES_A_CHANGE`, in lower case (it is matched with `re.IGNORECASE`). -/
+def proposesRe : Re :=
+  let w := fun (ws : List String) => Re.cat [.wordB, .words ws, .wordB]
+  .alts [
+    .cat [.wordB, .words ["would you like", "do you want", "shall i", "should i", "want me to"],
+          .wordB, .rep (.cls fun c => c != '.' && c != '?' && c != '\n') 0 (some 80) false,
+          w ["change", "fix", "apply", "update", "add", "make", "implement", "edit", "rename",
+             "remove", "refactor", "write"]],
+    .cat [.wordB, .lit ['i'], .opt (.alts [.lit " would".toList,
+            .seq (.cls fun c => c == '\'' || c == '’') (.lit ['d'])]),
+          .lit [' '], .words ["suggest", "recommend", "propose"], .wordB],
+    .cat [.wordB, .lit "you ".toList,
+          .words ["could", "should", "can", "might want to", "may want to"], .lit [' '],
+          .words ["change", "replace", "add", "update", "rename", "remove", "move", "wrap",
+                  "guard", "fix", "edit", "refactor", "switch"], .wordB],
+    .cat [.wordB, .lit "to fix ".toList, .words ["this", "it", "that"], .wordB],
+    .cat [.wordB, .words ["change", "replace"], .lit " `".toList,
+          .plus (.cls fun c => c != '`' && c != '\n'), .lit "` ".toList, .words ["to", "with"],
+          .wordB],
+    .cat [.wordB, .lit "here".toList, .words ["'s", " is"], .lit [' '], .words ["a", "the"],
+          .lit [' '], .words ["fix", "patch", "change"], .wordB]]
+
+/-- `_proposes_a_change`: a diff, or an offer to change code in an answer that names some. -/
+@[py_mirror "logic.followups._proposes_a_change"]
+def proposesAChange (answer : String) : Bool :=
+  isInfix "```diff".toList answer.toList ||
+    (answer.toList.contains '`' && Regex.foundIgnoringCase proposesRe answer)
 
 /-! ### DR-063 -/
 

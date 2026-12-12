@@ -304,6 +304,7 @@ def eval (j : Json) : Except String Json := do
   | "agentloop_final_answer" => AgentLoop.Json.finalAnswer j
   | "agentloop_facts" => AgentLoop.Json.facts j
   | "tools_edit_file" => Tools.Diff.eval "tools_edit_file" j
+  | "tools_no_change_message" => Tools.Diff.eval "tools_no_change_message" j
   | "tools_remove_scratch" =>
     let entries ← j.getObjValAs? (Array (Array String)) "entries"
     let fs : Tools.Scratch.Top := entries.toList.map fun e =>
@@ -343,6 +344,48 @@ def eval (j : Json) : Except String Json := do
   | "service_unit_path" =>
     return toJson (Dashboard.Service.unitPath (j.getObjValAs? String "xdg").toOption
       (← j.getObjValAs? String "home"))
+  | "errors_make" =>
+    let msg ← j.getObjValAs? String "message"
+    let opt (k : String) : Option String := (j.getObjValAs? String k).toOption
+    match ← j.getObjValAs? String "kind" with
+    | "stage" =>
+      let st ← j.getObjValAs? String "stage"
+      let e := match (j.getObjValAs? Bool "recoverable").toOption with
+        | some r => Errors.StageError.make st msg r
+        | none => Errors.StageError.make st msg
+      return Json.mkObj [("text", toJson e.text), ("stage", toJson e.stage),
+        ("detail", toJson e.detail), ("recoverable", toJson e.recoverable)]
+    | "bound" =>
+      let e := match opt "stage", (j.getObjValAs? Nat "iterations").toOption with
+        | some st, some n => Errors.BoundExhausted.make msg st n
+        | some st, none => Errors.BoundExhausted.make msg st
+        | none, some n => Errors.BoundExhausted.make msg (iterations := n)
+        | none, none => Errors.BoundExhausted.make msg
+      return Json.mkObj [("text", toJson e.text), ("stage", toJson e.stage),
+        ("iterations", toJson e.iterations)]
+    | "cancelled" =>
+      let e := match opt "stage", opt "reason" with
+        | some st, some r => Errors.Cancelled.make msg st r
+        | some st, none => Errors.Cancelled.make msg st
+        | none, some r => Errors.Cancelled.make msg (reason := r)
+        | none, none => Errors.Cancelled.make msg
+      return Json.mkObj [("text", toJson e.text), ("stage", toJson e.stage),
+        ("reason", toJson e.reason)]
+    | _ =>
+      let e := match opt "reason" with
+        | some r => AgentLoop.Malformed.MalformedError.make msg r
+        | none => AgentLoop.Malformed.MalformedError.make msg
+      return Json.mkObj [("text", toJson e.message), ("reason", toJson e.reason)]
+  | "followups_path" =>
+    let p ← j.getObjValAs? String "path"
+    return Json.mkObj [("name", toJson (Session.FollowUps.nameOf p)),
+      ("is_test", toJson (Session.FollowUps.isTestPath p)),
+      ("is_code", toJson (Session.FollowUps.isCodePath p))]
+  | "followups_answer" =>
+    let a ← j.getObjValAs? String "answer"
+    return Json.mkObj [("proposes", toJson (Session.FollowUps.proposesAChange a)),
+      ("mentioned", toJson (Session.FollowUps.mentionedPaths a))]
+  | "followups_code_suffixes" => return toJson Session.FollowUps.codeSuffixes
   | "tier_str" =>
     let s ← j.getObjValAs? String "value"
     return Json.mkObj [("is_tier", toJson (Pipeline.Facts.isTierStr s)),
