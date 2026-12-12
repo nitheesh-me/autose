@@ -50,3 +50,11 @@ kind = "safety"
 scope = "out-of-scope"
 reason = "Superseded by DR-048's amendment of 2026-12-12 (GHSA-6r79-m84v-487c, GHSA-h364-hrpq-qcrq): a standing yes covers the exact command it was given for (DR-048.c11-c14), so this rule of matching no longer applies."
 python = []
+
+[[claim]]
+id = "DR-052.c7"
+quote = "Under DR-048's amendment a standing yes covers the exact command it was given for, and a chain is one command: \"Always allow\" on `cd app && python gen_docs.py` covers exactly that chain, never `python gen_docs.py` alone or a chain that reuses its parts."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.allowances.offer_for", "logic.common.allowances.standing_for"]

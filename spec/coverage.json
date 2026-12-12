@@ -1,10 +1,10 @@
 {
   "summary": {
-    "claims": 776,
-    "in_scope": 657,
+    "claims": 786,
+    "in_scope": 663,
     "by_status": {
-      "out-of-scope": 119,
-      "proved": 651,
+      "out-of-scope": 123,
+      "proved": 657,
       "refuted": 2,
       "unmodelled": 4
     },
@@ -86,13 +86,13 @@
     ],
     "functions_in_modelled_modules": 711,
     "functions_mirrored": 293,
-    "mirrors_diff_tested": 396,
-    "mirrors_total": 597,
-    "lean_theorems": 655,
+    "mirrors_diff_tested": 397,
+    "mirrors_total": 598,
+    "lean_theorems": 666,
     "sorry_free": true,
     "headlines": {
-      "missing": 73,
-      "proved": 6
+      "missing": 68,
+      "proved": 11
     }
   },
   "headlines": {
@@ -149,8 +149,8 @@
       "status": "missing"
     },
     "DR-013": {
-      "decl": "",
-      "status": "missing"
+      "decl": "AutoSE.DR.DR_013.holds",
+      "status": "proved"
     },
     "DR-014": {
       "decl": "",
@@ -285,16 +285,16 @@
       "status": "proved"
     },
     "DR-050": {
-      "decl": "",
-      "status": "missing"
+      "decl": "AutoSE.DR.DR_050.holds",
+      "status": "proved"
     },
     "DR-051": {
-      "decl": "",
-      "status": "missing"
+      "decl": "AutoSE.DR.DR_051.holds",
+      "status": "proved"
     },
     "DR-052": {
-      "decl": "",
-      "status": "missing"
+      "decl": "AutoSE.DR.DR_052.holds",
+      "status": "proved"
     },
     "DR-053": {
       "decl": "AutoSE.DR.DR_053.holds",
@@ -369,8 +369,8 @@
       "status": "missing"
     },
     "DR-071": {
-      "decl": "",
-      "status": "missing"
+      "decl": "AutoSE.DR.DR_071.holds",
+      "status": "proved"
     },
     "DR-072": {
       "decl": "",
@@ -461,7 +461,8 @@
       "proved": 8
     },
     "DR-013": {
-      "out-of-scope": 2
+      "out-of-scope": 2,
+      "proved": 1
     },
     "DR-014": {
       "proved": 7
@@ -587,14 +588,15 @@
     },
     "DR-050": {
       "out-of-scope": 7,
-      "proved": 1
+      "proved": 3
     },
     "DR-051": {
-      "proved": 5,
-      "out-of-scope": 1
+      "proved": 7,
+      "out-of-scope": 3
     },
     "DR-052": {
-      "out-of-scope": 6
+      "out-of-scope": 6,
+      "proved": 1
     },
     "DR-053": {
       "proved": 6,
@@ -659,7 +661,8 @@
       "proved": 9
     },
     "DR-071": {
-      "proved": 4
+      "proved": 4,
+      "out-of-scope": 2
     },
     "DR-072": {
       "proved": 7
@@ -2160,7 +2163,7 @@
       "python": [],
       "proved_by": [],
       "refuted_by": [],
-      "reason": "Product edition/packaging decision; superseded by DR-032."
+      "reason": "Superseded by DR-032: the web dashboard ships in both editions. The rule as written is AutoSE.DR.DR_013.guiProOnly; its conflict with DR-032 is AutoSE.DR.DR_013.superseded_by_DR_032."
     },
     {
       "id": "DR-013.c2",
@@ -2172,6 +2175,19 @@
       "proved_by": [],
       "refuted_by": [],
       "reason": "Documentation/process rule about edition changes."
+    },
+    {
+      "id": "DR-013.c3",
+      "dr": "DR-013",
+      "kind": "architecture",
+      "status": "proved",
+      "quote": "Because `src/logic/` and `src/tui/` are edition-agnostic by construction (per DR-002), packaging the two editions is a build-time inclusion/exclusion of the `src/gui` adapter against one shared codebase",
+      "python": [],
+      "proved_by": [
+        "AutoSE.DR.DR_013.edition_agnostic"
+      ],
+      "refuted_by": [],
+      "reason": ""
     },
     {
       "id": "DR-014.c1",
@@ -7995,6 +8011,37 @@
       "reason": "Superseded by DR-048's amendment of 2026-12-12 (GHSA-6r79-m84v-487c, GHSA-h364-hrpq-qcrq): a standing yes covers the exact command it was given for (DR-048.c11-c14), so this rule of matching no longer applies."
     },
     {
+      "id": "DR-050.c9",
+      "dr": "DR-050",
+      "kind": "safety",
+      "status": "proved",
+      "quote": "under DR-048's amendment a standing yes covers the exact command it was given for, so `pip install -r requirements.txt 2>&1 | tail -5` is covered only by an allowance for that same text.",
+      "python": [
+        "logic.common.allowances.standing_for",
+        "logic.common.allowances.offer_for"
+      ],
+      "proved_by": [
+        "AutoSE.DR.DR_050.exact_command_only_claim"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-050.c10",
+      "dr": "DR-050",
+      "kind": "safety",
+      "status": "proved",
+      "quote": "A command rule written by hand is that exact command (`pytest -q`), not a command's leading words; `rm` and `pip install -r x` are no longer refused as rules for that reason.",
+      "python": [
+        "logic.common.allowances.allowance_for_rule"
+      ],
+      "proved_by": [
+        "AutoSE.DR.DR_050.hand_rule_is_exact"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
       "id": "DR-051.c1",
       "dr": "DR-051",
       "kind": "safety",
@@ -8090,6 +8137,58 @@
       "reason": ""
     },
     {
+      "id": "DR-051.c911",
+      "dr": "DR-051",
+      "kind": "safety",
+      "status": "proved",
+      "quote": "A link is still listed by name, and a `..` part is refused even where it would land inside again.",
+      "python": [
+        "logic.common.tools.filesystem.list_files"
+      ],
+      "proved_by": [
+        "AutoSE.DR.DR_051.links_listed_dotdot_refused"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-051.c912",
+      "dr": "DR-051",
+      "kind": "safety",
+      "status": "proved",
+      "quote": "The Validate stage's kept check scripts (`_keep_checks`) skip a link for the same reason.",
+      "python": [
+        "logic.workflows.staged._keep_checks"
+      ],
+      "proved_by": [
+        "AutoSE.DR.DR_051.kept_checks_skip_links_claim"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-051.c6",
+      "dr": "DR-051",
+      "kind": "ux",
+      "status": "out-of-scope",
+      "quote": "A file name that exists in the workspace becomes a link wherever the page shows a command or a step, and opens in the view.",
+      "python": [],
+      "proved_by": [],
+      "refuted_by": [],
+      "reason": "Browser rendering in gui/static (app.js, files.js); waits for the dashboard page model (SCOPE.md, dashboard group)."
+    },
+    {
+      "id": "DR-051.c7",
+      "dr": "DR-051",
+      "kind": "safety",
+      "status": "out-of-scope",
+      "quote": "Anything in the workspace is readable by whoever holds the dashboard's token, `.env` files included.",
+      "python": [],
+      "proved_by": [],
+      "refuted_by": [],
+      "reason": "A consequence accepted, not a rule: the token is DR-029's, and what is readable is DR-051.c2's boundary."
+    },
+    {
       "id": "DR-052.c1",
       "dr": "DR-052",
       "kind": "safety",
@@ -8164,6 +8263,22 @@
       "proved_by": [],
       "refuted_by": [],
       "reason": "Superseded by DR-048's amendment of 2026-12-12 (GHSA-6r79-m84v-487c, GHSA-h364-hrpq-qcrq): a standing yes covers the exact command it was given for (DR-048.c11-c14), so this rule of matching no longer applies."
+    },
+    {
+      "id": "DR-052.c7",
+      "dr": "DR-052",
+      "kind": "safety",
+      "status": "proved",
+      "quote": "Under DR-048's amendment a standing yes covers the exact command it was given for, and a chain is one command: \"Always allow\" on `cd app && python gen_docs.py` covers exactly that chain, never `python gen_docs.py` alone or a chain that reuses its parts.",
+      "python": [
+        "logic.common.allowances.offer_for",
+        "logic.common.allowances.standing_for"
+      ],
+      "proved_by": [
+        "AutoSE.DR.DR_052.chain_is_one_command_claim"
+      ],
+      "refuted_by": [],
+      "reason": ""
     },
     {
       "id": "DR-053.c1",
@@ -10736,6 +10851,28 @@
       ],
       "refuted_by": [],
       "reason": ""
+    },
+    {
+      "id": "DR-071.c5",
+      "dr": "DR-071",
+      "kind": "bound",
+      "status": "out-of-scope",
+      "quote": "Validate's input is longer by the size of the diff, up to 12,000 characters.",
+      "python": [],
+      "proved_by": [],
+      "refuted_by": [],
+      "reason": "A consequence restating DR-071.c3's bound as a cost."
+    },
+    {
+      "id": "DR-071.c6",
+      "dr": "DR-071",
+      "kind": "architecture",
+      "status": "out-of-scope",
+      "quote": "**Use `git diff`.** It shows changes made before the run as well, and nothing in a workspace that is not a git repository. The journal holds exactly what this run changed.",
+      "python": [],
+      "proved_by": [],
+      "refuted_by": [],
+      "reason": "An alternative considered and rejected; the rule it leaves is DR-071.c2 (the journal, against the disk)."
     },
     {
       "id": "DR-072.c1",
@@ -19003,6 +19140,13 @@
       "python": "logic.workflows.staged._is_word",
       "lean": [
         "AutoSE.Tools.Slips.isWordToken"
+      ],
+      "status": "mirrored+diff-tested"
+    },
+    {
+      "python": "logic.workflows.staged._keep_checks",
+      "lean": [
+        "AutoSE.DR.DR_051.keepChecks"
       ],
       "status": "mirrored+diff-tested"
     },

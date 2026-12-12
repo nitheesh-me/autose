@@ -319,6 +319,13 @@ def eval (j : Json) : Except String Json := do
   | "tools_git_translate" => Tools.Diff.eval "tools_git_translate" j
   | "tools_matches_name" => Tools.Diff.eval "tools_matches_name" j
   | "tools_facts" => Tools.Diff.eval "tools_facts" j
+  | "dr051_keep_checks" =>
+    let es ← (← j.getObjValAs? (Array Json) "entries").toList.mapM fun e => do
+      return ({ name := ← e.getObjValAs? String "name", link := ← e.getObjValAs? Bool "link",
+                file := ← e.getObjValAs? Bool "file", size := ← e.getObjValAs? Nat "size" } :
+        DR.DR_051.Entry)
+    return toJson (DR.DR_051.keepChecks (← j.getObjValAs? Bool "scratch_link")
+      (← j.getObjValAs? Bool "is_dir") es ((← j.getObjValAs? (Array String) "kept").toList))
   | "dr006_facts" =>
     return Json.mkObj [("vendor_imports", toJson DR.DR_006.vendorImports),
       ("provider_models", toJson (DR.DR_006.providerModels.map fun pm => [pm.1, pm.2])),

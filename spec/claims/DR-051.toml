@@ -50,3 +50,35 @@ kind = "safety"
 scope = "model"
 reason = ""
 python = ["logic.common.tools.filesystem.list_files", "logic.common.tools.filesystem._pattern_escapes", "logic.common.tools.filesystem._folder_inside", "logic.common.tools.filesystem.search_files"]
+
+[[claim]]
+id = "DR-051.c911"
+quote = "A link is still listed by name, and a `..` part is refused even where it would land inside again."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.tools.filesystem.list_files"]
+
+[[claim]]
+id = "DR-051.c912"
+quote = "The Validate stage's kept check scripts (`_keep_checks`) skip a link for the same reason."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.workflows.staged._keep_checks"]
+
+[[claim]]
+id = "DR-051.c6"
+quote = "A file name that exists in the workspace becomes a link wherever the page shows a command or a step, and opens in the view."
+kind = "ux"
+scope = "out-of-scope"
+reason = "Browser rendering in gui/static (app.js, files.js); waits for the dashboard page model (SCOPE.md, dashboard group)."
+python = []
+
+[[claim]]
+id = "DR-051.c7"
+quote = "Anything in the workspace is readable by whoever holds the dashboard's token, `.env` files included."
+kind = "safety"
+scope = "out-of-scope"
+reason = "A consequence accepted, not a rule: the token is DR-029's, and what is readable is DR-051.c2's boundary."
+python = []

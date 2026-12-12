@@ -66,3 +66,19 @@ kind = "safety"
 scope = "out-of-scope"
 reason = "Superseded by DR-048's amendment of 2026-12-12 (GHSA-6r79-m84v-487c, GHSA-h364-hrpq-qcrq): a standing yes covers the exact command it was given for (DR-048.c11-c14), so this rule of matching no longer applies."
 python = []
+
+[[claim]]
+id = "DR-050.c9"
+quote = "under DR-048's amendment a standing yes covers the exact command it was given for, so `pip install -r requirements.txt 2>&1 | tail -5` is covered only by an allowance for that same text."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.allowances.standing_for", "logic.common.allowances.offer_for"]
+
+[[claim]]
+id = "DR-050.c10"
+quote = "A command rule written by hand is that exact command (`pytest -q`), not a command's leading words; `rm` and `pip install -r x` are no longer refused as rules for that reason."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.allowances.allowance_for_rule"]

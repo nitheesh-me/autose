@@ -34,3 +34,19 @@ kind = "safety"
 scope = "model"
 reason = ""
 python = ["logic.workflows.run_changes.run_changes", "logic.workflows.staged.StagedWorkflow._stage_prompt"]
+
+[[claim]]
+id = "DR-071.c5"
+quote = "Validate's input is longer by the size of the diff, up to 12,000 characters."
+kind = "bound"
+scope = "out-of-scope"
+reason = "A consequence restating DR-071.c3's bound as a cost."
+python = []
+
+[[claim]]
+id = "DR-071.c6"
+quote = "**Use `git diff`.** It shows changes made before the run as well, and nothing in a workspace that is not a git repository. The journal holds exactly what this run changed."
+kind = "architecture"
+scope = "out-of-scope"
+reason = "An alternative considered and rejected; the rule it leaves is DR-071.c2 (the journal, against the disk)."
+python = []

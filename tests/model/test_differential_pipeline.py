@@ -885,3 +885,68 @@ def test_dr006_facts(model):
     assert facts["quirk_leaks"] == sorted(set(leaks))
     assert sorted(map(tuple, facts["provider_models"])) == sorted(
         (name, provider.chat_model.__name__) for name, provider in available_providers().items())
+
+
+@mirrors("logic.workflows.staged._keep_checks")
+@settings(max_examples=60, deadline=None)
+@given(names=st.lists(st.sampled_from(["a.py", "b.sh", "earlier_c.py", "big.py", "ln.py",
+                                       "dir", "z.py"]), unique=True, max_size=6),
+       kept=st.lists(st.sampled_from(["a.py", "old.py"]), unique=True, max_size=2),
+       scratch=st.sampled_from(["dir", "link", "absent"]))
+def test_keep_checks(model, tmp_path_factory, names, kept, scratch):
+    """`AutoSE.DR.DR_051.keepChecks` (DR-051.c912): which check scripts `_keep_checks` keeps; a
+    link (here to a file outside the workspace) never."""
+    from logic.workflows.staged import _keep_checks
+
+    base = tmp_path_factory.mktemp("checks")
+    outside = base / "outside.txt"
+    outside.write_text("secret\n")
+    root = base / "ws"
+    root.mkdir()
+    scratch_dir = root / ".autose-scratch"
+    if scratch == "link":
+        (base / "elsewhere").mkdir()
+        scratch_dir.symlink_to(base / "elsewhere")
+    elif scratch == "dir":
+        scratch_dir.mkdir()
+    entries = []
+    for name in sorted(names):
+        if scratch != "dir":
+            break
+        path = scratch_dir / name
+        if name == "ln.py":
+            path.symlink_to(outside)
+        elif name == "dir":
+            path.mkdir()
+        else:
+            path.write_text("x" * (70_000 if name == "big.py" else 10))
+        entries.append({"name": name, "link": path.is_symlink(),
+                        "file": path.is_file() and not path.is_symlink(),
+                        "size": 0 if path.is_symlink() or path.is_dir() else path.stat().st_size})
+    have = dict.fromkeys(kept, "t")
+    _keep_checks(Workspace.at(root), have)
+    lean = model("dr051_keep_checks", scratch_link=scratch == "link", is_dir=scratch != "absent",
+                 entries=entries, kept=kept)
+    assert lean == list(have)
+
+
+def test_dr013_facts():
+    """`AutoSE.DR.DR_013.editionFlags` and `guiInPublicTree` (DR-013.c3): no identifier under
+    `src/` names an edition, and this tree ships `src/gui/`."""
+    word = re.compile(r"(?i)(^|_)(edition|pro)(_|$)")
+    flags = []
+    for path in sorted(SRC.rglob("*.py")):
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        docs = {id(n.value) for n in ast.walk(tree)
+                if isinstance(n, ast.Expr) and isinstance(n.value, ast.Constant)}
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Constant) and isinstance(node.value, str):
+                if id(node) not in docs and re.search(r"AUTOSE_EDITION", node.value):
+                    flags.append(f"{path.name}: {node.value[:40]}")
+                continue
+            name = getattr(node, "id", None) or getattr(node, "attr", None) or (
+                node.name if isinstance(node, (ast.FunctionDef, ast.ClassDef)) else None)
+            if isinstance(name, str) and word.search(name):
+                flags.append(f"{path.name}: {name}")
+    assert flags == []
+    assert (SRC / "gui" / "__init__.py").is_file()

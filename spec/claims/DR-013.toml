@@ -8,7 +8,7 @@ id = "DR-013.c1"
 quote = 'the **only** edition differentiator is the desktop GUI: `src/gui/` ships in the Pro edition only.'
 kind = "architecture"
 scope = "out-of-scope"
-reason = "Product edition/packaging decision; superseded by DR-032."
+reason = "Superseded by DR-032: the web dashboard ships in both editions. The rule as written is AutoSE.DR.DR_013.guiProOnly; its conflict with DR-032 is AutoSE.DR.DR_013.superseded_by_DR_032."
 python = []
 
 [[claim]]
@@ -17,4 +17,12 @@ quote = 'no such restriction may be introduced through an unrelated code change 
 kind = "process"
 scope = "out-of-scope"
 reason = "Documentation/process rule about edition changes."
+python = []
+
+[[claim]]
+id = "DR-013.c3"
+quote = "Because `src/logic/` and `src/tui/` are edition-agnostic by construction (per DR-002), packaging the two editions is a build-time inclusion/exclusion of the `src/gui` adapter against one shared codebase"
+kind = "architecture"
+scope = "model"
+reason = ""
 python = []
