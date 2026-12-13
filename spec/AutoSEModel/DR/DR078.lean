@@ -30,7 +30,9 @@ def c5 : Prop := type_of% @AutoSE.Providers.Network.name_lookup_retried_only_onc
 /-- "`_is_transient` is the one place both paths ask "is this worth retrying?"." (DR-078.c6) -/
 def c6 : Prop := type_of% @AutoSE.Providers.Network.one_place_decides
 
-/-- DR-078 decides: A Dropped TLS Connection Is Retried, and So Is a Lost Name Lookup Once the Host Has Answered. -/
+/-- DR-078 decides: a dropped TLS connection, raw or wrapped, and a lost name lookup once the host
+has answered are retried with the unchanged backoff, through the one `_is_transient` both paths
+ask; a failed certificate check and a name that never resolved fail at once. -/
 def spec : Prop := c1 ∧ c2 ∧ c3 ∧ c4 ∧ c5 ∧ c6
 
 /-- **DR-078**, the headline. -/

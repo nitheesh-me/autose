@@ -30,7 +30,10 @@ def c5 : Prop := type_of% @AutoSE.Context.Budget.truncation_once_per_call
 /-- "the local estimator deliberately runs high (three characters per token against a real ~four)" (DR-022.c6) -/
 def c6 : Prop := type_of% @AutoSE.Context.Budget.estimate_runs_high
 
-/-- DR-022 decides: Budget Against the Window the Runtime Actually Serves. -/
+/-- DR-022 decides: the context budget is the window the runtime serves: measured from `/api/ps`
+when the model is loaded, else Ollama's documented default capped by the model's maximum, which
+is kept apart and never used as a budget; a window too small for AutoSE warns how to raise it,
+a runtime that truncates the prompt is flagged once per call, and the local estimate runs high. -/
 def spec : Prop := c1 ∧ c2 ∧ c3 ∧ c4 ∧ c5 ∧ c6
 
 /-- **DR-022**, the headline. -/
