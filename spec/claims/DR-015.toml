@@ -40,7 +40,7 @@ id = "DR-015.c5"
 quote = 'A native endpoint may be used to *enumerate* models and read their properties; it is never used to run one.'
 kind = "architecture"
 scope = "out-of-scope"
-reason = "Wire-protocol choice towards external runtimes; contradicted by DR-035's native Ollama chat model."
+reason = "Superseded by DR-035: Ollama runs on its native /api/chat (OllamaChatModel). Stated as written in DR_015.nativeNeverRuns; the conflict is DR_015.native_run_superseded."
 python = []
 
 [[claim]]

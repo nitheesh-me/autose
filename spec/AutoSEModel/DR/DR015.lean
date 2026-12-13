@@ -7,9 +7,11 @@ the rules are independent decisions, each already conditional or universal in it
 
 Registered out of scope in `spec/claims/DR-015.toml`, with their reasons:
 * DR-015.c2: Network probing of real local runtimes; needs live endpoints.
-* DR-015.c5: Wire-protocol choice towards external runtimes; contradicted by DR-035's native Ollama chat model.
+* DR-015.c5: Superseded by DR-035, stated as written (`nativeNeverRuns`) and refuted by its
+  successor (`native_run_superseded`).
 -/
 import AutoSEModel.Providers.Config
+import AutoSEModel.DR.DR006
 
 namespace AutoSE.DR.DR_015
 
@@ -34,7 +36,22 @@ def c8 : Prop := type_of% @AutoSE.Providers.Config.unreachable_probe_reported_an
 /-- "Now configuration that names a provider or an address of its own is not probed: that endpoint is asked what it serves and its first model is used, or, if it lists none, the session starts with no model and a warning naming the endpoint." (DR-015.c9) -/
 def c9 : Prop := type_of% @AutoSE.Providers.Config.named_endpoint_asked_not_probed
 
-/-- DR-015 decides: Local Inference Is the Default Target; Hosted APIs Are Optional. -/
+/-- "A native endpoint may be used to *enumerate* models and read their properties; it is never
+used to run one." (DR-015.c5, as written; superseded by DR-035): no provider runs its models
+through Ollama's native chat model. -/
+def nativeNeverRuns : Prop := ∀ pm ∈ DR_006.providerModels, pm.2 ≠ "OllamaChatModel"
+
+/-- DR-015.c5 as written and DR-035's native Ollama chat (`DR_006.ollamaNative`) cannot both
+hold. -/
+theorem native_run_superseded : ¬ (nativeNeverRuns ∧ DR_006.ollamaNative) := by
+  rintro ⟨h, -, -⟩
+  have hm : ("ollama", "OllamaChatModel") ∈ DR_006.providerModels := by decide
+  exact h _ hm rfl
+
+/-- DR-015 decides: with nothing configured AutoSE finds the local runtime itself and needs no
+key; what it discovers (models, tool use, the window, the output reserve) is reported before
+work starts and stays overridable; a probe that fails is reported and skipped, and an endpoint
+the configuration names is asked, not probed. -/
 def spec : Prop := c1 ∧ c3 ∧ c4 ∧ c6 ∧ c7 ∧ c8 ∧ c9
 
 /-- **DR-015**, the headline. -/
