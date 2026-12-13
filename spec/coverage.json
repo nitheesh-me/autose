@@ -89,12 +89,12 @@
     "functions_mirrored": 305,
     "mirrors_diff_tested": 429,
     "mirrors_total": 627,
-    "lean_theorems": 764,
+    "lean_theorems": 765,
     "sorry_free": true,
     "headlines": {
-      "missing": 2,
+      "missing": 1,
       "proved": 75,
-      "proved except some rules": 2
+      "proved except some rules": 3
     }
   },
   "headlines": {
@@ -103,8 +103,8 @@
       "status": "missing"
     },
     "DR-001": {
-      "decl": "",
-      "status": "missing"
+      "decl": "AutoSE.DR.DR_001.holds_except",
+      "status": "proved except some rules"
     },
     "DR-002": {
       "decl": "AutoSE.DR.DR_002.holds",
@@ -871,7 +871,7 @@
       "refuted_by": [
         {
           "decl": "AutoSE.Records.records_lack_alternatives",
-          "issue": null
+          "issue": 217
         }
       ],
       "reason": ""

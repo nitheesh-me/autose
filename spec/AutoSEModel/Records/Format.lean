@@ -46,8 +46,8 @@ theorem records_named_titled_with_metadata :
 /-- Each record has the four sections DR-001 lists. -/
 def everyRecordHasItsSections : Prop := missingSections = []
 
-/-- DR-001.c3 refuted: eighteen records, from DR-050 on, have no "Alternatives considered". -/
-@[dr_refutes "DR-001.c3"]
+/-- DR-001.c3 refuted (#217): eighteen records, from DR-050 on, have no "Alternatives considered". -/
+@[dr_refutes "DR-001.c3" 217]
 theorem records_lack_alternatives : ¬ everyRecordHasItsSections ∧
     ("DR-050", ["Alternatives considered"]) ∈ missingSections := by
   refine ⟨fun h => ?_, by decide⟩
