@@ -89,7 +89,7 @@
     "functions_mirrored": 326,
     "mirrors_diff_tested": 470,
     "mirrors_total": 654,
-    "lean_theorems": 816,
+    "lean_theorems": 817,
     "sorry_free": true,
     "headlines": {
       "missing": 1,
@@ -9203,6 +9203,7 @@
         "logic.common.trace._preview"
       ],
       "proved_by": [
+        "AutoSE.DR.DR_055.extracted_compact_bounded",
         "AutoSE.Session.Steps.arguments_and_previews_bounded"
       ],
       "refuted_by": [],

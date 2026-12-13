@@ -487,4 +487,45 @@ theorem triple_forIn_prefix {α β} {G : List (String × Value) → Prop} {P : C
     | done b' => exact triple_pure b' hs
     | yield b' => exact ih (done ++ [a]) b' (by simp [← h]) hs
 
+theorem quiet_bool : Quiet Bool := fun v _ _ => by
+  cases v <;> first | exact triple_pure _ trivial | exact triple_castError _ _
+theorem quiet_float : Quiet Float := fun v _ _ => by
+  cases v <;> first | exact triple_pure _ trivial | exact triple_castError _ _
+theorem quiet_option {α} [FromValue α] (h : Quiet α) : Quiet (Option α) := fun v G P => by
+  cases v
+  case none => exact triple_pure _ trivial
+  all_goals exact triple_map _ (h _ G P)
+
+/-- `mapM` with a result condition on each element. -/
+theorem triple_mapM_all {α β} {G : List (String × Value) → Prop} {P : Call → Prop} (f : α → M β)
+    (R : β → Prop) : ∀ l : List α, (∀ a ∈ l, Triple G (f a) R P) →
+      Triple G (l.mapM f) (fun bs => bs.length = l.length ∧ ∀ b ∈ bs, R b) P
+  | [], _ => triple_pure [] ⟨rfl, by simp⟩
+  | a :: rest, hf => by
+    simp only [List.mapM_cons]
+    exact triple_bind (hf a List.mem_cons_self) fun b hb =>
+      triple_bind (triple_mapM_all f R rest fun x hx => hf x (List.mem_cons_of_mem a hx))
+        fun bs ⟨hl, hbs⟩ => triple_pure _ ⟨by simp [hl], by
+          intro x hx; rcases List.mem_cons.mp hx with rfl | hx
+          · exact hb
+          · exact hbs x hx⟩
+
+/-- `str(v)`: an outside object's `__str__` is one call; anything else none. -/
+theorem triple_strM {G : List (String × Value) → Prop} (v : Value) :
+    Triple G (Py.Value.strM v) (fun _ => True) (fun _ => True) := by
+  unfold Py.Value.strM
+  split
+  · refine triple_bind (triple_ext _ _ trivial) fun r _ => ?_
+    split
+    · exact triple_pure _ trivial
+    · unfold Py.Value.typeError Py.builtinRaise Py.raise; exact triple_throw _
+  · exact triple_pure _ trivial
+
+/-- `iter(v)` on a value: its items, or a `TypeError`; no outside call. -/
+theorem triple_iter {G : List (String × Value) → Prop} {P : Call → Prop} (v : Value) :
+    Triple G (Py.Value.iter v) (fun _ => True) P := by
+  unfold Py.Value.iter
+  split <;> first | exact triple_pure _ trivial |
+    (unfold Py.Value.typeError Py.builtinRaise Py.raise; exact triple_throw _)
+
 end Py.Effects

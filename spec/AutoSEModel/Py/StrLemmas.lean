@@ -59,4 +59,21 @@ theorem join_eq_intercalate (sep : String) (xs : List String) :
     Str.join sep xs = sep.intercalate xs := by
   rw [Str.join, ← String.toList_intercalate, String.ofList_toList]
 
+/-- `s[:n]` has at most `n` characters. -/
+theorem slice_prefix_length (s : String) (n : Nat) :
+    (slice s none (some (n : Int))).length ≤ n := by
+  simp only [slice, Py.sliceBounds, String.length_ofList, List.length_take, List.length_drop]
+  split <;> simp <;> omega
+
+/-- `rstrip` never lengthens. -/
+theorem rstrip_length (s : String) : (rstrip s).length ≤ s.length := by
+  simp only [rstrip, String.length_ofList, List.length_reverse]
+  have : ∀ l : List Char, (l.dropWhile isSpaceChar).length ≤ l.length := by
+    intro l; induction l with
+    | nil => simp
+    | cons c r ih => simp only [List.dropWhile_cons]; split <;> simp <;> omega
+  have h := this s.toList.reverse
+  rw [List.length_reverse, String.length_toList] at h
+  exact h
+
 end Py.Str

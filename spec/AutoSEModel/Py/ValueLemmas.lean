@@ -171,4 +171,66 @@ theorem Dict.get?_set_other {κ ν} [BEq κ] [LawfulBEq κ] (d : Dict κ ν) (k 
   · rw [List.find?_append]
     cases d.entries.find? (·.1 == k') <;> simp [Ne.symm hne]
 
+theorem Dict.set_mem {κ ν} [BEq κ] (d : Py.Dict κ ν) (k : κ) (v : ν) :
+    ∀ e ∈ (d.set k v).entries, e ∈ d.entries ∨ e = (k, v) := by
+  intro e he
+  unfold Py.Dict.set at he
+  split at he
+  · obtain ⟨y, hy, rfl⟩ := List.mem_map.mp he
+    split
+    · exact Or.inr rfl
+    · exact Or.inl hy
+  · rcases List.mem_append.mp he with h | h
+    · exact Or.inl h
+    · simp at h; exact Or.inr h
+
+theorem Dict.set_length {κ ν} [BEq κ] (d : Py.Dict κ ν) (k : κ) (v : ν) :
+    (d.set k v).entries.length ≤ d.entries.length + 1 := by
+  unfold Py.Dict.set; split <;> simp
+
+theorem Dict.foldl_set_mem {κ ν} [BEq κ] (es : List (κ × ν)) :
+    ∀ (d : Py.Dict κ ν), ∀ e ∈ (es.foldl (fun d e => d.set e.1 e.2) d).entries,
+      e ∈ d.entries ∨ e ∈ es := by
+  induction es with
+  | nil => intro d e he; exact Or.inl he
+  | cons x rest ih =>
+    intro d e he
+    rcases ih (d.set x.1 x.2) e he with h | h
+    · rcases Dict.set_mem d x.1 x.2 e h with h | h
+      · exact Or.inl h
+      · exact Or.inr (by simp [h])
+    · exact Or.inr (List.mem_cons_of_mem x h)
+
+/-- Every entry of `dict(pairs)` is one of the pairs. -/
+theorem Dict.ofList_mem {κ ν} [BEq κ] (es : List (κ × ν)) :
+    ∀ e ∈ (Py.Dict.ofList es).entries, e ∈ es := by
+  intro e he
+  rcases Dict.foldl_set_mem es _ e he with h | h
+  · simp [Py.Dict.empty] at h
+  · exact h
+
+theorem Dict.foldl_set_length {κ ν} [BEq κ] (es : List (κ × ν)) :
+    ∀ (d : Py.Dict κ ν), (es.foldl (fun d e => d.set e.1 e.2) d).entries.length ≤
+      d.entries.length + es.length := by
+  induction es with
+  | nil => intro d; simp
+  | cons x rest ih =>
+    intro d
+    have := ih (d.set x.1 x.2)
+    have := Dict.set_length d x.1 x.2
+    simp; omega
+
+/-- `dict(pairs)` has at most as many entries as pairs. -/
+theorem Dict.ofList_length {κ ν} [BEq κ] (es : List (κ × ν)) :
+    (Py.Dict.ofList es).entries.length ≤ es.length := by
+  have := Dict.foldl_set_length es Py.Dict.empty
+  simpa [Py.Dict.ofList, Py.Dict.empty] using this
+
+/-- `xs[:n]` has at most `n` items. -/
+theorem List.slice_length {α} (xs : List α) (n : Nat) :
+    (Py.List.slice xs none (some (n : Int))).length ≤ n := by
+  simp only [Py.List.slice, Py.sliceBounds, List.length_take, List.length_drop]
+  split <;> simp <;> omega
+
+
 end Py
