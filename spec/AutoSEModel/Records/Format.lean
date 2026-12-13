@@ -12,7 +12,8 @@ whether the successor's record names the replaced one)`: a record's `Status` "Su
 DR-Y" (or "partly superseded by"), a record's `Scope` "Supersedes DR-X", and a claim whose
 register entry is "Superseded by DR-Y". -/
 def supersessions : List (String × String × Bool) :=
-  [("DR-003", "DR-083", true), ("DR-013", "DR-032", true), ("DR-032", "DR-054", true),
+  [("DR-003", "DR-083", true), ("DR-013", "DR-032", true), ("DR-015", "DR-035", true),
+   ("DR-032", "DR-054", true),
    ("DR-037", "DR-055", true), ("DR-040", "DR-061", true), ("DR-044", "DR-048", true),
    ("DR-044", "DR-057", true), ("DR-050", "DR-048", true), ("DR-050", "DR-057", true),
    ("DR-052", "DR-048", true), ("DR-054", "DR-083", false), ("DR-057", "DR-048", true),
