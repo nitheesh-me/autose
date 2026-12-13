@@ -480,6 +480,7 @@ def eval (j : Json) : Except String Json := do
     return Json.mkObj [("supersessions", toJson (Records.supersessions.map fun (x, y, b) =>
         Json.arr #[toJson x, toJson y, toJson b])), ("misnamed", toJson Records.misnamed),
       ("bad_titles", toJson Records.badTitles), ("missing_metadata", toJson Records.missingMetadata),
+      ("bad_statuses", toJson Records.badStatuses),
       ("required_sections", toJson Records.requiredSections),
       ("missing_sections", toJson Records.missingSections)]
   | "discovery_runtime" =>

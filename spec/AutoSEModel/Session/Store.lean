@@ -1299,7 +1299,7 @@ theorem minus_one_session_memory_kept :
 default. Unset gives the defaults (4 exchanges, 2,000 characters). With both set to `0`, `record`
 keeps no exchange and calls no summariser (the summary is left as it was), and `restore` loads
 nothing. Before #55's fix, `0` meant the defaults, as unset does. -/
-@[dr_claim "DR-030.c15"]
+@[dr_claim "DR-030.c15" "DR-004.c18"]
 theorem zero_session_memory_keeps_nothing (compress : Bool) (outs : List (Option String))
     (s : AutoSE.AgentLoop.Session) (prompt answer : String) (summary : List Char)
     (exchanges : List (String × String)) :

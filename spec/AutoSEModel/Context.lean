@@ -320,7 +320,7 @@ the rounds older than the one that did not fit left out." What is sent is the ma
 plus `hist.drop a ++ rounds.drop b`; against the target `_fit` keeps to, `t`: if a round was
 dropped, the newest dropped round did not fit beside the rounds kept; and the newest dropped
 history exchange, if any, did not fit beside everything kept. -/
-@[dr_claim "DR-004.c12"]
+@[dr_claim "DR-004.c12" "DR-004.c17"]
 theorem fit_history_fills (ms : List Msg) (req : Option Nat) (budget target : Nat)
     (out : List Msg) (h : fit ms req budget target = some out) :
     ∃ r l a b, resolveReq ms req = some r ∧ (userIdx ms).getLast? = some l ∧

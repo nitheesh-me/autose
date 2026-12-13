@@ -62,16 +62,25 @@ def c16 : Prop := type_of% @AutoSE.Context.fit_notice_rounds_when_history_kept
 /-- "Command output and the run's diff given to Validate are fenced with more backticks than any run of backticks in them, and at least three, so no line of them can close the fence." (DR-004.c901) -/
 def c901 : Prop := type_of% @AutoSE.AgentLoop.fenced_body_cannot_close
 
+/-- "The system prompt, the request being answered and the latest user turn are always kept, and so
+are the newest rounds that fit, including rounds after a follow-up turn such as a nudge."
+(DR-004.c17) -/
+def c17 : Prop := type_of% @AutoSE.Context.fit_history_fills
+
+/-- "Per DR-030 §1, `0` is taken literally: history `0` keeps no exchange verbatim (each is folded
+into the summary at once), summary `0` keeps no summary, and both at `0` keep nothing." (DR-004.c18) -/
+def c18 : Prop := type_of% @AutoSE.Session.Store.zero_session_memory_keeps_nothing
+
 /-- DR-004 decides: memory is bounded in every scope (session history of prompts and shown
 answers, per-call memory made fresh each run, each with a hard cap and an explicit failure or
 logged drop), and tool output and retrieved text are fenced evidence that cannot change a
 stage's tools, routing or approvals. -/
-def spec : Prop := c1 ∧ c2 ∧ c3 ∧ c4 ∧ c5 ∧ c9 ∧ c10 ∧ c11 ∧ c12 ∧ c13 ∧ c14 ∧ c15 ∧ c16 ∧ (c8 ∧ c901)
+def spec : Prop := c1 ∧ c2 ∧ c3 ∧ c4 ∧ c5 ∧ c9 ∧ c10 ∧ c11 ∧ c12 ∧ c13 ∧ c14 ∧ c15 ∧ c16 ∧ (c8 ∧ c901) ∧ c17 ∧ c18
 
 /-- **DR-004**, the headline. -/
 @[dr_claim "DR-004"]
 theorem holds : spec :=
-  ⟨@AutoSE.AgentLoop.session_records_the_answer_shown, @AutoSE.AgentLoop.fresh_memory_per_call, @AutoSE.Session.Store.session_memory_hard_cap, @AutoSE.AgentLoop.failed_compression_logged, @AutoSE.AgentLoop.oversized_artifact_fails, @AutoSE.AgentLoop.attempt_numbered_by_count, @AutoSE.AgentLoop.promotes_final_pair_only, @AutoSE.AgentLoop.digest_bounded, @AutoSE.Context.fit_history_fills, @AutoSE.Session.Store.stored_cut_on_record_and_restore, @AutoSE.AgentLoop.shown_answer_not_cut, @AutoSE.Session.Store.exchange_cap_minus_one_and_zero, @AutoSE.Context.fit_notice_rounds_when_history_kept, ⟨@AutoSE.AgentLoop.tool_output_is_evidence, @AutoSE.AgentLoop.fenced_body_cannot_close⟩⟩
+  ⟨@AutoSE.AgentLoop.session_records_the_answer_shown, @AutoSE.AgentLoop.fresh_memory_per_call, @AutoSE.Session.Store.session_memory_hard_cap, @AutoSE.AgentLoop.failed_compression_logged, @AutoSE.AgentLoop.oversized_artifact_fails, @AutoSE.AgentLoop.attempt_numbered_by_count, @AutoSE.AgentLoop.promotes_final_pair_only, @AutoSE.AgentLoop.digest_bounded, @AutoSE.Context.fit_history_fills, @AutoSE.Session.Store.stored_cut_on_record_and_restore, @AutoSE.AgentLoop.shown_answer_not_cut, @AutoSE.Session.Store.exchange_cap_minus_one_and_zero, @AutoSE.Context.fit_notice_rounds_when_history_kept, ⟨@AutoSE.AgentLoop.tool_output_is_evidence, @AutoSE.AgentLoop.fenced_body_cannot_close⟩, @AutoSE.Context.fit_history_fills, @AutoSE.Session.Store.zero_session_memory_keeps_nothing⟩
 
 end AutoSE.DR.DR_004
 

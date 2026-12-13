@@ -26,3 +26,11 @@ kind = "process"
 scope = "model"
 reason = ""
 python = []
+
+[[claim]]
+id = "DR-001.c4"
+quote = '`Status` follows a simple lifecycle: `Proposed` → `Accepted` → optionally `Superseded by DR-NNN` or `Deprecated`.'
+kind = "process"
+scope = "model"
+reason = ""
+python = []

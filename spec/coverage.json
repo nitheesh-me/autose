@@ -1,10 +1,10 @@
 {
   "summary": {
-    "claims": 837,
-    "in_scope": 728,
+    "claims": 840,
+    "in_scope": 731,
     "by_status": {
       "out-of-scope": 109,
-      "proved": 724,
+      "proved": 727,
       "refuted": 4
     },
     "settled_pct": 100.0,
@@ -90,7 +90,7 @@
     "functions_mirrored": 325,
     "mirrors_diff_tested": 470,
     "mirrors_total": 653,
-    "lean_theorems": 789,
+    "lean_theorems": 790,
     "sorry_free": true,
     "headlines": {
       "missing": 1,
@@ -423,7 +423,7 @@
     },
     "DR-001": {
       "refuted": 2,
-      "proved": 1
+      "proved": 2
     },
     "DR-002": {
       "proved": 3,
@@ -434,7 +434,7 @@
       "out-of-scope": 1
     },
     "DR-004": {
-      "proved": 15,
+      "proved": 17,
       "out-of-scope": 2
     },
     "DR-005": {
@@ -878,6 +878,19 @@
           "issue": 217
         }
       ],
+      "reason": ""
+    },
+    {
+      "id": "DR-001.c4",
+      "dr": "DR-001",
+      "kind": "process",
+      "status": "proved",
+      "quote": "`Status` follows a simple lifecycle: `Proposed` → `Accepted` → optionally `Superseded by DR-NNN` or `Deprecated`.",
+      "python": [],
+      "proved_by": [
+        "AutoSE.Records.statuses_follow_the_lifecycle"
+      ],
+      "refuted_by": [],
       "reason": ""
     },
     {
@@ -1410,6 +1423,40 @@
       ],
       "proved_by": [
         "AutoSE.AgentLoop.fenced_body_cannot_close"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-004.c17",
+      "dr": "DR-004",
+      "kind": "safety",
+      "status": "proved",
+      "quote": "The system prompt, the request being answered and the latest user turn are always kept, and so are the newest rounds that fit, including rounds after a follow-up turn such as a nudge.",
+      "python": [
+        "logic.common.context.ContextBudget._fit",
+        "logic.common.context.ContextBudget._history_groups",
+        "logic.common.memory.AgentMemory.add_user"
+      ],
+      "proved_by": [
+        "AutoSE.Context.fit_history_fills"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-004.c18",
+      "dr": "DR-004",
+      "kind": "bound",
+      "status": "proved",
+      "quote": "Per DR-030 §1, `0` is taken literally: history `0` keeps no exchange verbatim (each is folded into the summary at once), summary `0` keeps no summary, and both at `0` keep nothing.",
+      "python": [
+        "logic.common.memory.SessionMemory.__init__",
+        "logic.common.memory.SessionMemory.record",
+        "logic.common.memory.SessionMemory.restore"
+      ],
+      "proved_by": [
+        "AutoSE.Session.Store.zero_session_memory_keeps_nothing"
       ],
       "refuted_by": [],
       "reason": ""

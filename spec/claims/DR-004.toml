@@ -137,3 +137,19 @@ kind = "safety"
 scope = "model"
 reason = ""
 python = ["logic.workflows.run_changes._fenced", "logic.workflows.run_changes.commands_section"]
+
+[[claim]]
+id = "DR-004.c17"
+quote = 'The system prompt, the request being answered and the latest user turn are always kept, and so are the newest rounds that fit, including rounds after a follow-up turn such as a nudge.'
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.context.ContextBudget._fit", "logic.common.context.ContextBudget._history_groups", "logic.common.memory.AgentMemory.add_user"]
+
+[[claim]]
+id = "DR-004.c18"
+quote = 'Per DR-030 §1, `0` is taken literally: history `0` keeps no exchange verbatim (each is folded into the summary at once), summary `0` keeps no summary, and both at `0` keep nothing.'
+kind = "bound"
+scope = "model"
+reason = ""
+python = ["logic.common.memory.SessionMemory.__init__", "logic.common.memory.SessionMemory.record", "logic.common.memory.SessionMemory.restore"]

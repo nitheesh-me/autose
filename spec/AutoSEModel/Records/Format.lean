@@ -25,6 +25,15 @@ def misnamed : List String := []
 def badTitles : List String := []
 def missingMetadata : List String := []
 
+/-- Records whose `Status` does not start with a stage of DR-001's lifecycle: `Proposed`,
+`Accepted`, `Superseded by DR-NNN` or `Deprecated`. -/
+def badStatuses : List String := []
+
+/-- DR-001.c4: "`Status` follows a simple lifecycle: `Proposed` → `Accepted` → optionally
+`Superseded by DR-NNN` or `Deprecated`." Every record's status is one of them. -/
+@[dr_claim "DR-001.c4"]
+theorem statuses_follow_the_lifecycle : badStatuses = [] := rfl
+
 /-- `## Context`, `## Decision`, `## Consequences`, `## Alternatives considered`. -/
 def requiredSections : List String :=
   ["Context", "Decision", "Consequences", "Alternatives considered"]

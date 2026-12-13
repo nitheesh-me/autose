@@ -24,18 +24,24 @@ def c2 : Prop := type_of% @AutoSE.Records.records_named_titled_with_metadata
 sections. -/
 def c3 : Prop := AutoSE.Records.everyRecordHasItsSections
 
+/-- "`Status` follows a simple lifecycle: `Proposed` → `Accepted` → optionally `Superseded by
+DR-NNN` or `Deprecated`." (DR-001.c4) -/
+def c4 : Prop := type_of% @AutoSE.Records.statuses_follow_the_lifecycle
+
 /-- DR-001 decides: notable decisions are kept as records in one folder, each named, titled and
-dated the same way with its four sections, and a record that supersedes another names it. -/
-def spec : Prop := (c2 ∧ c3) ∧ c1
+dated the same way with its four sections, and a record that supersedes another names it, and every status is a stage of the
+lifecycle. -/
+def spec : Prop := (c2 ∧ c3 ∧ c4) ∧ c1
 
 /-- `spec` without c1 and c3. -/
-def specExcept : Prop := c2
+def specExcept : Prop := c2 ∧ c4
 
 /-- The headline cannot hold: c1 and c3 are refuted. -/
-theorem not_spec : ¬ spec := fun h => AutoSE.Records.records_lack_alternatives.1 h.1.2
+theorem not_spec : ¬ spec := fun h => AutoSE.Records.records_lack_alternatives.1 h.1.2.1
 
 /-- **DR-001**, the headline except the refuted rules c1 (#218) and c3 (#217). -/
 @[dr_claim "DR-001"]
-theorem holds_except : specExcept := AutoSE.Records.records_named_titled_with_metadata
+theorem holds_except : specExcept :=
+  ⟨AutoSE.Records.records_named_titled_with_metadata, AutoSE.Records.statuses_follow_the_lifecycle⟩
 
 end AutoSE.DR.DR_001

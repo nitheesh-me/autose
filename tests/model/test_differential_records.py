@@ -40,6 +40,9 @@ def facts(required: list[str]) -> dict:
         "bad_titles": [n for n, t in records.items() if not t.startswith(f"# {n}: ")],
         "missing_metadata": [n for n, t in records.items()
                              if any(not re.search(rf"^- \*\*{k}:\*\*", t, re.M) for k in _METADATA)],
+        "bad_statuses": [n for n, t in records.items()
+                         if not re.search(r"^- \*\*Status:\*\* (Proposed|Accepted|Superseded by \[?DR-\d{3}|Deprecated)",
+                                          t, re.M)],
         "missing_sections": [[n, missing] for n, t in records.items()
                              if (missing := [s for s in required
                                              if not re.search(rf"^## {s}\b", t, re.M)])],
@@ -47,7 +50,7 @@ def facts(required: list[str]) -> dict:
 
 
 def test_records_facts(model):
-    """DR-001.c1-c3: the facts the model states about the records are the records'."""
+    """DR-001.c1-c4: the facts the model states about the records are the records'."""
     lean = model("records_facts")
     seen = facts(lean["required_sections"])
     for key, value in seen.items():
