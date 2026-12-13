@@ -14,6 +14,7 @@ space. Shortening keeps a prefix and adds `…`, and a prefix of a match-free te
 -/
 import AutoSEModel.Trace
 import AutoSEModel.Session.FollowUps
+import AutoSEModel.Py.AsciiLemmas
 
 namespace AutoSE.Web.Labels
 
@@ -22,7 +23,7 @@ open AutoSE.Session.FollowUps
 /-! ### `recLen`: when a match starts here -/
 
 theorem recLen_some {p : Bool} {s : List Char} {n : Nat} (h : recLen p s = some n) :
-    ∃ d rest, s = 'D' :: 'R' :: '-' :: d :: rest ∧ p = false ∧ d.isDigit = true ∧ n ≥ 1 := by
+    ∃ d rest, s = 'D' :: 'R' :: '-' :: d :: rest ∧ p = false ∧ isDecimal d = true ∧ n ≥ 1 := by
   unfold recLen at h
   split at h
   · rename_i d rest
@@ -35,14 +36,14 @@ theorem recLen_some {p : Bool} {s : List Char} {n : Nat} (h : recLen p s = some 
   · simp at h
 
 theorem recLen_isSome {p : Bool} {s : List Char} (h : (recLen p s).isSome = true) :
-    ∃ d rest, s = 'D' :: 'R' :: '-' :: d :: rest ∧ p = false ∧ d.isDigit = true := by
+    ∃ d rest, s = 'D' :: 'R' :: '-' :: d :: rest ∧ p = false ∧ isDecimal d = true := by
   cases e : recLen p s with
   | none => simp [e] at h
   | some n =>
     obtain ⟨d, rest, hs, hp, hd, _⟩ := recLen_some e
     exact ⟨d, rest, hs, hp, hd⟩
 
-theorem recLen_match (d : Char) (rest : List Char) (hd : d.isDigit = true) :
+theorem recLen_match (d : Char) (rest : List Char) (hd : isDecimal d = true) :
     (recLen false ('D' :: 'R' :: '-' :: d :: rest)).isSome = true := by
   simp [recLen, hd]
 
@@ -69,7 +70,7 @@ theorem recLen_true (s : List Char) : recLen true s = none := by
 /-- A match is four characters `D`, `R`, `-`, digit; a character that is none of those cannot
 be inside one, so the text splits there. -/
 theorem hasRec_split (w : Char) (h1 : w ≠ 'D') (h2 : w ≠ 'R') (h3 : w ≠ '-')
-    (h4 : w.isDigit = false) :
+    (h4 : isDecimal w = false) :
     ∀ (p : Bool) (a b : List Char), hasRec p (a ++ w :: b) = (hasRec p a || hasRec (isWord w) b)
   | p, [], b => by simp [hasRec_cons_ne h1, hasRec]
   | p, c :: a, b => by
@@ -198,7 +199,7 @@ theorem hasRec_subRec : ∀ (f : Nat) (p : Bool) (s : List Char), s.length < f �
                 simp [hn] at this
             · simp only [List.head?_cons, Option.some.injEq] at hh
               subst hh
-              simp at hd
+              revert hd; decide +kernel
 
 theorem hasRec_withoutRecordNumbers (s : List Char) :
     hasRec false (withoutRecordNumbers s) = false :=
@@ -207,9 +208,9 @@ theorem hasRec_withoutRecordNumbers (s : List Char) :
 /-! ### Collapsing whitespace makes no match -/
 
 theorem isWs_blocks {c : Char} (h : isWs c = true) :
-    c ≠ 'D' ∧ c ≠ 'R' ∧ c ≠ '-' ∧ c.isDigit = false ∧ isWord c = false := by
-  simp only [isWs, Bool.or_eq_true, beq_iff_eq] at h
-  rcases h with ((h | h) | h) | h <;> subst h <;> decide +kernel
+    c ≠ 'D' ∧ c ≠ 'R' ∧ c ≠ '-' ∧ isDecimal c = false ∧ isWord c = false := by
+  obtain ⟨h1, h2, _, h4, h5, h6⟩ := Py.Str.space_blocks c h
+  exact ⟨h4, h5, h6, h2, by simp [isWord, h1]; exact fun e => by subst e; revert h; decide⟩
 
 theorem words_clean : ∀ (s cur : List Char), hasRec false (cur.reverse ++ s) = false →
     ∀ w ∈ words s cur, hasRec false w = false

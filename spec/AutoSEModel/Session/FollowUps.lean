@@ -21,9 +21,12 @@ namespace AutoSE.Session.FollowUps
 
 /-! ### Text helpers -/
 
-def isWs (c : Char) : Bool := c == ' ' || c == '\t' || c == '\n' || c == '\r'
+/-- Python's whitespace (`str.isspace`, what `str.split()` and `\s` read): Unicode. -/
+def isWs (c : Char) : Bool := Py.Str.isSpaceChar c
 /-- `\w` in a `str` pattern: Unicode. -/
 def isWord (c : Char) : Bool := Py.Str.isalnumChar c || c == '_'
+/-- `\d` in a `str` pattern: a Unicode decimal digit. -/
+def isDecimal (c : Char) : Bool := Py.Str.inRanges Py.Unicode.decimalRanges c
 
 def lstrip (s : List Char) : List Char := s.dropWhile isWs
 def strip (s : List Char) : List Char := (lstrip (lstrip s).reverse).reverse
@@ -48,7 +51,7 @@ def isInfix (needle hay : List Char) : Bool :=
 character). -/
 def recLen (prev : Bool) : List Char → Option Nat
   | 'D' :: 'R' :: '-' :: d :: rest =>
-    if !prev && d.isDigit then some (4 + (rest.takeWhile Char.isDigit).length) else none
+    if !prev && isDecimal d then some (4 + (rest.takeWhile isDecimal).length) else none
   | _ => none
 
 /-- `_RECORD_NUMBER.search(s) is not None`. -/

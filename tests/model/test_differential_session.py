@@ -641,6 +641,9 @@ PROMPTS = st.sampled_from([
     "fix the parser", "", "   ", followups._CARRY_ON + "fix the parser",
     LEAD + " " + LEAD + " fix it", "explain ratchet in tiers.py", "Add tests for src/a.py.",
     "walk me through classifier.py please",
+    # Unicode: whitespace `str.split()` reads, a decimal digit `\d` reads, `str.lower()`.
+    "fix\xa0the\u3000parser\x1c now", "see DR-\u0663 and DR-١٢ first", "explain ÄRGER in İndex.py",
+    "Add tests for src/日本.py.",
 ])
 ANSWERS = st.sampled_from([
     "", "Done.", "You could change `x` to `y` here.", "See `src/classifier.py` and `ratchet()`.",
@@ -728,7 +731,7 @@ ANSWER_PIECE = st.sampled_from([
     "I would recommend", "i propose", "you could", "you might want to", "rename", "replace",
     "to fix it", "to fix them", "change `x` to", "replace `a b` with", "here's a fix",
     "here is the patch", "heres a fix", "src/a.py", "a.py", "`tiers.py`", "lib/util.ts",
-    "café.py", "src/日本.py", "`dé.py`",
+    "café.py", "src/日本.py", "`dé.py`", "\xa0", "\u3000", "DR-\u0663", "WOULD YOU LİKE",
     "node.js", "x/y.cc", "a.c", "/abs/b.py", "b.py/", "http://h/x.py", "a-b.go", "```diff",
     "`x`", "-a.py", ".a.py", "a.pyc", "a.py-", "word", "x" * 30])
 
