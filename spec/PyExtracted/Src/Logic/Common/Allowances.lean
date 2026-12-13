@@ -54,6 +54,11 @@ instance : Py.FromValue Py.«logic».«common».«allowances».«AllowanceOffer�
 def Py.«logic».«common».«allowances».«AllowanceOffer».«label» («self» : Py.«logic».«common».«allowances».«AllowanceOffer») : Py.M String := do
   return (← (do if «self».«allowance».isNone then pure "" else Py.«logic».«common».«allowances».«Allowance».«label» (Py.narrow «self».«allowance»)))
 
+def Py.«logic».«common».«allowances».«AllowanceOffer».«to_dict» («self» : Py.«logic».«common».«allowances».«AllowanceOffer») : Py.M (Option (Py.Dict String Py.Value)) := do
+  if «self».«allowance».isNone then
+    return none
+  return (← (do let __v3 ← (do let __v2 ← (do let __v1 ← Py.«logic».«common».«allowances».«Allowance».«to_dict» (Py.narrow «self».«allowance»); (Py.fromValue (Py.toValue (__v1 : (Py.Dict String String))) : Py.M (Py.Dict String Py.Value))); pure ((Py.Dict.ofList ((__v2.entries))))); pure ((some __v3))))
+
 def Py.«logic».«common».«allowances».«NO_SANDBOX_REASON» : String :=
   "commands do not run in a sandbox here, so every command is shown to you"
 

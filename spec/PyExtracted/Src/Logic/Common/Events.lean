@@ -28,6 +28,9 @@ instance : Py.FromValue Py.«logic».«common».«events».«Event» where
   | .record _ fs => do pure { «type» := (← Py.fieldOf "logic.common.events.Event" fs "type"), «message» := (← Py.fieldOf "logic.common.events.Event" fs "message"), «data» := (← Py.fieldOf "logic.common.events.Event" fs "data"), «timestamp» := (← Py.fieldOf "logic.common.events.Event" fs "timestamp") }
   | v => v.typeError "expected logic.common.events.Event, got"
 
+def Py.«logic».«common».«events».«Event».«to_dict» («self» : Py.«logic».«common».«events».«Event») : Py.M (Py.Dict String Py.Value) := do
+  return (← (do let __v3 ← (do let __v2 ← (do let __v1 ← (Py.fromValue (Py.toValue («self».«data» : (Py.Dict String Py.Value))) : Py.M (Py.Dict Py.Value Py.Value)); pure ((Py.Dict.ofList ((__v1.entries))))); pure ((Py.toValue (__v2 : (Py.Dict Py.Value Py.Value))))); pure ((Py.Dict.ofList [("type", (Py.toValue («self».«type» : String))), ("message", (Py.toValue («self».«message» : String))), ("data", __v3), ("timestamp", (Py.toValue («self».«timestamp» : Float)))]))))
+
 
 def Py.«logic».«common».«events».«NullEventSink».«emit» («self» : Py.Value) («event» : Py.«logic».«common».«events».«Event») : Py.M Unit := do
   return ()
@@ -44,6 +47,9 @@ def Py.«logic».«common».«events».«RecordingEventSink».«emit» («self»
 
 def Py.«logic».«common».«events».«RecordingEventSink».«of_type» («self» : Py.Value) («event_type» : String) : Py.M (List Py.«logic».«common».«events».«Event») := do
   return (← (List.flatten <$> ((← (do let __v1 ← Py.getAttr «self» "events"; (Py.fromValue __v1 : Py.M (List Py.«logic».«common».«events».«Event»))))).mapM (fun «event» => (do if («event».«type» == «event_type») then pure [«event»] else pure []))))
+
+def Py.«logic».«common».«events».«RecordingEventSink».«to_dicts» («self» : Py.Value) : Py.M (List (Py.Dict String Py.Value)) := do
+  return (← (List.flatten <$> ((← (do let __v1 ← Py.getAttr «self» "events"; (Py.fromValue __v1 : Py.M (List Py.«logic».«common».«events».«Event»))))).mapM (fun «event» => ((fun __x => [__x]) <$> Py.«logic».«common».«events».«Event».«to_dict» «event»))))
 
 def Py.«logic».«common».«events».«__all__» : (List String) :=
   ["Event", "EventSink", "NullEventSink", "RecordingEventSink", "CallbackEventSink", "CompositeEventSink"]

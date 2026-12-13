@@ -159,6 +159,22 @@ def Py.«logic».«workflows».«staged».«_bounds_from_tuning» («tier» : St
   «bounds» := (← Py.«logic».«tuning».«Tuning».«bounds» «tuning» «tier»)
   return ({ «max_validation_iterations» := «bounds».«max_validation_iterations», «time_budget_seconds» := «bounds».«time_budget_seconds», «max_format_retries» := «bounds».«max_format_retries», «max_tool_rounds» := «bounds».«max_tool_rounds» } : Py.«logic».«workflows».«staged».«WorkflowBounds»)
 
+def Py.«logic».«workflows».«staged».«_what_was_kept» («memory» : Py.Value) («review» : String) : Py.M String := do
+  let mut «parts» : (List String) := default
+  let mut «files» : (List String) := default
+  «parts» := (← (do let __v8 ← (do let __v7 ← (do let __b6 ← (do let __v5 ← (do let __v4 ← (do let __v3 ← Py.«logic».«common».«memory».«RequestMemory».«artifacts» «memory»; pure (__v3.keys)); pure ((Py.sorted __v4))); pure ((Py.Str.join ", " __v5))); pure (if Py.truthy __b6 then __b6 else "nothing yet")); pure (("Kept so far: " ++ __v7 ++ "."))); pure ([__v8])))
+  «files» := (← Py.«logic».«common».«memory».«RequestMemory».«files_changed» «memory»)
+  if Py.truthy «files» then
+    «parts» := «parts» ++ [(Py.PyStr.str (Py.List.len «files») ++ " file(s) were already changed: " ++ (Py.Str.join ", " «files») ++ ".")]
+    if Py.truthy «review» then
+      «parts» := «parts» ++ [«review»]
+  return (Py.Str.join " " «parts»)
+
+def Py.«logic».«workflows».«staged».«_cancellation_message» («stage» : String) («memory» : Py.Value) («reason» : String) («review» : String) : Py.M String := do
+  let mut «why» : String := default
+  «why» := (if Py.truthy «reason» then (" (" ++ «reason» ++ ")") else "")
+  return (← (do let __v1 ← Py.«logic».«workflows».«staged».«_what_was_kept» «memory» «review»; pure ((("Stopped at your request during the " ++ «stage» ++ " stage" ++ «why» ++ ". The task is NOT complete. ") ++ __v1))))
+
 def Py.«logic».«workflows».«staged».«_is_word» («word» : String) : Py.M Bool := do
   return (← (do if (← (do let __v1 ← Py.Str.getItem «word» 0; pure ((Py.Str.isalnum __v1)))) then pure true else (do let __v2 ← Py.Str.getItem «word» 0; pure ((__v2 == "_")))))
 

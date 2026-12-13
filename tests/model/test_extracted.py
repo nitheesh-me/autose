@@ -536,12 +536,26 @@ def outside_world(functions: list[str]) -> Any:
 
 
 def normalise(ty: dict | None, j: Any) -> Any:
-    """Drop ``null`` object members (Lean omits ``none`` fields) and order set results."""
+    """Compare up to what Python leaves unordered: sets anywhere inside (by the declared type),
+    and ``null`` object members (Lean omits ``none`` fields)."""
+    k = (ty or {}).get("kind")
+    if k == "set" and isinstance(j, list):
+        return sorted((normalise(ty["args"][0], x) for x in j), key=json.dumps)
+    if k in ("list", "opt") and isinstance(j, list):
+        return [normalise(ty["args"][0], x) for x in j]
+    if k == "opt":
+        return normalise(ty["args"][0], j)
+    if k == "dict" and isinstance(j, list) and all(isinstance(p, list) and len(p) == 2 for p in j):
+        return [[normalise(ty["args"][0], a), normalise(ty["args"][1], b)] for a, b in j]
+    if k == "tuple" and isinstance(j, list) and len(j) == 2 and len(ty["args"]) >= 2:
+        return [normalise(ty["args"][0], j[0]),
+                normalise({"kind": "tuple", "args": ty["args"][1:]} if len(ty["args"]) > 2 else ty["args"][1], j[1])]
+    if k == "user" and isinstance(j, dict):
+        fields = {f: t for f, t in MAN["types"].get(ty["name"], {}).get("fields", [])}
+        return {a: normalise(fields.get(a), b) for a, b in j.items() if b is not None}
     if isinstance(j, dict):
         return {a: normalise(None, b) for a, b in j.items() if b is not None}
     if isinstance(j, list):
-        if ty is not None and ty.get("kind") == "set":
-            return sorted((normalise(None, x) for x in j), key=json.dumps)
         return [normalise(None, x) for x in j]
     return j
 
@@ -556,6 +570,8 @@ def call_python(full: str, entry: dict, args: list[Any]) -> Any:
         return getattr(resolve(owner), name).fget(args[0])
     if kind == "method":
         return resolve(owner).__dict__[name](*pos, **kw)
+    if kind == "classmethod":
+        return getattr(resolve(owner), name)(*pos, **kw)
     if kind == "staticmethod":
         return resolve(owner).__dict__[name].__func__(*pos, **kw)
     return resolve(full)(*pos, **kw)

@@ -694,7 +694,10 @@ class FnTranslator:
         self_type = None
         if _owner(f) is not None and f.info.fullname != "builtins.object" and not f.is_static:
             if f.is_class:
-                raise Unsupported("classmethod", f.fullname)
+                # A classmethod: `cls` is the class it is defined on (subclass calls are refused at
+                # the call site when a subclass overrides it).
+                self.cls_param = f.arguments[0].variable.name
+                self.cls_info = f.info
             info = f.info
             tres = self.tr.translate_type(info.fullname)
             if not tres.ok:
@@ -703,6 +706,10 @@ class FnTranslator:
                 LTy("user", name=lean_name(info.fullname), pyname=info.fullname)
             res.uses_types.add(info.fullname)
             res.is_method_of = info.fullname
+        if getattr(self, "cls_param", None):
+            self_type = None
+            res.kind = "classmethod"
+            res.is_method_of = f.info.fullname
         if self_type is not None:
             res.kind = "property" if f.is_property else "method"
         elif _owner(f) is not None and f.is_static:
@@ -711,6 +718,8 @@ class FnTranslator:
             if arg.kind in (N.ARG_STAR, N.ARG_STAR2):
                 raise Unsupported("varargs", f.fullname)
             name = arg.variable.name
+            if i == 0 and getattr(self, "cls_param", None) == name:
+                continue
             if i == 0 and self_type is not None:
                 lt = self_type
             else:
@@ -1511,6 +1520,9 @@ class FnTranslator:
                 t = self.mtype(e)
                 if t.kind == "ext":
                     return self.ext_global(glob, path + [e.name], t.name)
+                # `sys.platform`, `os.name`: values of the running interpreter, an input.
+                self.res.globals_read.add(f"{modname}.{e.name}")
+                return self.coerce(Tm(f"(Py.readGlobal {lean_str(modname + '.' + e.name)})", True, ANY), t)
             raise Unsupported("module-attr", e.fullname)
         base = self.expr(e.expr)
         if base.ty.kind == "ext":
@@ -1896,6 +1908,8 @@ class FnTranslator:
                 if fmt == "" and isinstance(arg, N.ListExpr):
                     parts = [self.to_str(self.expr(a)) for a in arg.items]
                     return bind(parts, lambda cs: "(" + " ++ ".join(cs) + ")" if cs else '""', STR)
+        if isinstance(callee, N.NameExpr) and callee.name == getattr(self, "cls_param", None):
+            return self.construct(self.cls_info, e)
         if isinstance(callee, (N.NameExpr, N.MemberExpr)) and callee.fullname == "dataclasses.replace":
             return self.dataclass_replace(e)
         if isinstance(callee, N.NameExpr):
@@ -1943,8 +1957,19 @@ class FnTranslator:
                 sym = info.get(callee.name)
                 if sym is not None and isinstance(sym.node, (N.FuncDef, N.Decorator)):
                     f = sym.node.func if isinstance(sym.node, N.Decorator) else sym.node
-                    if f.is_static:
-                        return self.call_function(f.fullname, [], e.args, e, kinds=e.arg_kinds, names=e.arg_names)
+                    if f.is_static or f.is_class:
+                        if f.is_class and self.tr.overridden(info, callee.name):
+                            raise Unsupported("virtual-call", f"{info.fullname}.{callee.name}")
+                        return self.call_function(f.fullname, [], e.args, e, kinds=e.arg_kinds, names=e.arg_names,
+                                                  skip_first=f.is_class)
+                if info.fullname.startswith("builtins."):
+                    # `object.__setattr__(self, ...)` in a frozen record's `__post_init__` and the
+                    # like: not an outside call, and not expressible on immutable records.
+                    raise Unsupported("builtin-class-attr", f"{info.fullname}.{callee.name}")
+                if info.fullname not in self.tr.classes:
+                    # A method or constructor on an outside class: `Path.cwd()`.
+                    return self.ext_call_expr(f"{info.fullname}.{callee.name}", e,
+                                              self.target(callee.expr.name, [callee.name]))
                 raise Unsupported("call-class-attr", f"{info.fullname}.{callee.name}")
             recv = self.expr(callee.expr)
             if recv.ty.kind == "ref":
@@ -2049,14 +2074,14 @@ class FnTranslator:
 
     def call_function(self, full: str, pre: list[Tm], args: list[N.Expression], e: N.Expression,
                       kinds: list[N.ArgKind] | None = None, names: list[str | None] | None = None,
-                      bound: bool = False, coerce_result: bool = True) -> Tm:
+                      bound: bool = False, coerce_result: bool = True, skip_first: bool = False) -> Tm:
         if full not in self.tr.funcs:
             raise Unsupported("call:" + full)
         f = self.tr.funcs[full]
         if not isinstance(f.type, T.CallableType):
             raise Unsupported("call-unannotated", full)
         self.res.calls.add(full)
-        params = f.arguments
+        params = f.arguments[1:] if skip_first else f.arguments
         offset = 1 if bound or (_owner(f) is not None and f.info.fullname != "builtins.object"
                                  and not f.is_static and pre) else 0
         slots: list[N.Expression | Tm | None] = [None] * len(params)
@@ -2079,9 +2104,10 @@ class FnTranslator:
             else:
                 raise Unsupported("call-star-args")
         ct = f.type
+        arg_types = ct.arg_types[1:] if skip_first else ct.arg_types
         tms: list[Tm] = []
         for i, (p, s) in enumerate(zip(params, slots, strict=False)):
-            want = self.tr.ty(ct.arg_types[i], full) if not (i == 0 and offset and pre) else pre[0].ty
+            want = self.tr.ty(arg_types[i], full) if not (i == 0 and offset and pre) else pre[0].ty
             if s is None:
                 if p.initializer is None:
                     raise Unsupported("call-missing-arg", f"{full}({p.variable.name})")
@@ -2209,7 +2235,8 @@ class FnTranslator:
 
     # ---------------------------------------------------------------- builtins
     def builtin_call(self, name: str, e: N.CallExpr) -> Tm:
-        if any(k not in (N.ARG_POS,) for k in e.arg_kinds) and name not in ("sorted", "enumerate", "max", "min"):
+        if any(k not in (N.ARG_POS,) for k in e.arg_kinds) and name not in ("sorted", "enumerate", "max", "min",
+                                                                             "dict"):
             raise Unsupported("builtin-kwargs:" + name)
         if name == "isinstance" and len(e.args) == 2 and all(k == N.ARG_POS for k in e.arg_kinds):
             subject = e.args[0]
@@ -2285,6 +2312,8 @@ class FnTranslator:
             return Tm("[]", False, want_())
         if name == "dict" and not args:
             return Tm("Py.Dict.empty", False, want_())
+        if name == "dict":
+            return self.dict_call(e)
         if name == "sorted" and len(args) == 1:
             if any(n not in (None,) for n in e.arg_names):
                 if e.arg_names[1:] and all(nm == "key" for nm in e.arg_names[1:]):
@@ -2338,6 +2367,36 @@ class FnTranslator:
         if name == "isinstance" and len(args) == 2:
             return self.isinstance(args[0], e.args[1])
         raise Unsupported("builtin:" + name)
+
+    def dict_call(self, e: N.CallExpr) -> Tm:
+        """``dict(mapping)``, ``dict(pairs)``, ``dict(k=v, ...)`` and ``dict(mapping, k=v)``: a fresh
+        dict; later keys overwrite earlier ones in place, as Python's do."""
+        want = self.mtype(e)
+        if want.kind != "dict":
+            raise Unsupported("builtin:dict", want.lean())
+        kt, vt = want.args
+        parts: list[Tm] = []
+        codes: list[Callable[[str], str]] = []
+        for a, k, nm in zip(e.args, e.arg_kinds, e.arg_names, strict=True):
+            if k == N.ARG_POS:
+                t = self.expr(a)
+                if t.ty.kind == "dict":
+                    parts.append(self.coerce(t, want))
+                    codes.append(lambda c: f"({par(c)}.entries)")
+                else:
+                    it = self.iterable(a)
+                    parts.append(self.coerce(it, lst(LTy("tuple", (kt, vt)))))
+                    codes.append(lambda c: par(c))
+            elif k == N.ARG_NAMED:
+                if kt.kind != "str":
+                    raise Unsupported("builtin:dict", "keywords into non-str keys")
+                v = self.expr_as(a, vt)
+                parts.append(v)
+                codes.append(lambda c, nm=nm: f"[({lean_str(nm)}, {c})]")
+            else:
+                raise Unsupported("builtin:dict", "star args")
+        return bind(parts, lambda cs: "(Py.Dict.ofList (" + " ++ ".join(
+            f(c) for f, c in zip(codes, cs, strict=True)) + "))", want)
 
     def isinstance(self, x: Tm, cls_e: N.Expression) -> Tm:
         names = cls_e.items if isinstance(cls_e, N.TupleExpr) else [cls_e]

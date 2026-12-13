@@ -161,6 +161,25 @@ def Py.«logic».«persistence».«QueuedRequest».«to_dict» («self» : Py.«
 def Py.«logic».«persistence».«SESSION_FORMAT_VERSION» : Int :=
   1
 
+def Py.«logic».«persistence».«_ROUTE_KEYS» : (String × String × String × String) :=
+  ("kind", "stage", "title", "unmet")
+
+def Py.«logic».«persistence».«_encode» («content» : Py.Value) : Py.M (Option String) := do
+  return (← (do if «content».isNone then pure none else (do let __v3 ← (do let __v2 ← (do let __v1 ← Py.ext "base64.b64encode" [«content»]; Py.ext "builtins.bytes.decode" [__v1, (Py.toValue ("ascii" : String))]); (Py.fromValue __v2 : Py.M String)); pure ((some __v3)))))
+
+def Py.«logic».«persistence».«_change_to_dict» («change» : Py.«logic».«common».«changes».«FileChange») : Py.M (Py.Dict String Py.Value) := do
+  return (← (do let __v3 ← (do let __v1 ← Py.«logic».«persistence».«_encode» «change».«before»; pure ((Py.toValue (__v1 : (Option String))))); let __v4 ← (do let __v2 ← Py.«logic».«persistence».«_encode» «change».«after»; pure ((Py.toValue (__v2 : (Option String))))); pure ((Py.Dict.ofList [("path", (Py.toValue («change».«path» : String))), ("before", __v3), ("after", __v4), ("tool", (Py.toValue («change».«tool» : String))), ("restorable", (Py.toValue («change».«restorable» : Bool))), ("reason", (Py.toValue («change».«reason» : String))), ("edited_outside", (Py.toValue («change».«edited_outside» : Bool))), ("before_print", (Py.toValue («change».«before_print» : String))), ("after_print", (Py.toValue («change».«after_print» : String)))]))))
+
+def Py.«logic».«persistence».«TurnRecord».«to_dict» («self» : Py.«logic».«persistence».«TurnRecord») : Py.M (Py.Dict String Py.Value) := do
+  let mut «document» : (Py.Dict String Py.Value) := default
+  «document» := (← (do let __v6 ← (do let __v1 ← (List.flatten <$> («self».«changes»).mapM (fun «change» => ((fun __x => [__x]) <$> Py.«logic».«persistence».«_change_to_dict» «change»))); pure ((Py.toValue (__v1 : (List (Py.Dict String Py.Value)))))); let __v7 ← (do let __v2 ← (List.flatten <$> («self».«undone»).mapM (fun «change» => ((fun __x => [__x]) <$> Py.«logic».«persistence».«_change_to_dict» «change»))); pure ((Py.toValue (__v2 : (List (Py.Dict String Py.Value)))))); let __v8 ← (do let __v5 ← (List.flatten <$> («self».«route»).mapM (fun «item» => ((fun __x => [__x]) <$> (do let __v4 ← (List.flatten <$> ([Py.«logic».«persistence».«_ROUTE_KEYS».1, Py.«logic».«persistence».«_ROUTE_KEYS».2.1, Py.«logic».«persistence».«_ROUTE_KEYS».2.2.1, Py.«logic».«persistence».«_ROUTE_KEYS».2.2.2]).mapM (fun «key» => (do if («item».contains «key») then ((fun __x => [__x]) <$> (do let __v3 ← Py.Dict.getItem «item» «key»; pure ((«key», __v3)))) else pure []))); pure ((Py.Dict.ofList __v4)))))); pure ((Py.toValue (__v5 : (List (Py.Dict String String)))))); pure ((Py.Dict.ofList [("prompt", (Py.toValue («self».«prompt» : String))), ("answer", (Py.toValue («self».«answer» : String))), ("tier", (Py.toValue («self».«tier» : String))), ("stop_reason", (Py.toValue («self».«stop_reason» : String))), ("prompt_tokens", (Py.toValue («self».«prompt_tokens» : Int))), ("completion_tokens", (Py.toValue («self».«completion_tokens» : Int))), ("files_changed", (Py.toValue («self».«files_changed» : (List String)))), ("changes", __v6), ("undone", __v7), ("requirements", (Py.toValue ((«self».«requirements».map (fun «item» => (Py.Dict.ofList ((«item».entries))))) : (List (Py.Dict String String))))), ("route", __v8)]))))
+  if «self».«trace».isSome then
+    «document» := (← (do let __v10 ← (do let __v9 ← Py.«logic».«common».«trace».«RunTrace».«to_dict» (Py.narrow «self».«trace»); pure ((Py.toValue (__v9 : (Py.Dict String Py.Value))))); pure («document».set "trace" __v10)))
+  return «document»
+
+def Py.«logic».«persistence».«SessionRecord».«to_dict» («self» : Py.«logic».«persistence».«SessionRecord») : Py.M (Py.Dict String Py.Value) := do
+  return (← (do let __v7 ← (do let __v2 ← (List.flatten <$> («self».«queue»).mapM (fun «item» => ((fun __x => [__x]) <$> (do let __v1 ← Py.«logic».«persistence».«QueuedRequest».«to_dict» «item»; pure ((Py.toValue (__v1 : (Py.Dict String Py.Value)))))))); pure ((Py.toValue (__v2 : (List Py.Value))))); let __v8 ← (do let __v4 ← (List.flatten <$> («self».«verbatim»).mapM (fun «pair» => ((fun __x => [__x]) <$> (do let __v3 ← (Py.fromValue (Py.toValue ([«pair».1, «pair».2] : (List String))) : Py.M (List Py.Value)); pure ((Py.toValue (__v3 : (List Py.Value)))))))); pure ((Py.toValue (__v4 : (List Py.Value))))); let __v9 ← (do let __v6 ← (List.flatten <$> («self».«turns»).mapM (fun «turn» => ((fun __x => [__x]) <$> (do let __v5 ← Py.«logic».«persistence».«TurnRecord».«to_dict» «turn»; pure ((Py.toValue (__v5 : (Py.Dict String Py.Value)))))))); pure ((Py.toValue (__v6 : (List Py.Value))))); pure ((Py.Dict.ofList [("version", (Py.toValue (Py.«logic».«persistence».«SESSION_FORMAT_VERSION» : Int))), ("id", (Py.toValue («self».«id» : String))), ("workspace", (Py.toValue («self».«workspace» : String))), ("created_at", (Py.toValue («self».«created_at» : Float))), ("updated_at", (Py.toValue («self».«updated_at» : Float))), ("provider", (Py.toValue («self».«provider» : String))), ("base_url", (Py.toValue («self».«base_url» : String))), ("model", (Py.toValue («self».«model» : String))), ("tier", (Py.toValue («self».«tier» : String))), ("name", (Py.toValue («self».«name» : String))), ("queue", __v7), ("summary", (Py.toValue («self».«summary» : String))), ("verbatim", __v8), ("prompt_tokens", (Py.toValue («self».«prompt_tokens» : Int))), ("completion_tokens", (Py.toValue («self».«completion_tokens» : Int))), ("turns", __v9), ("allowances", (Py.toValue ((«self».«allowances».map (fun («tool», «pattern») => (Py.toValue ((Py.Dict.ofList [((Py.toValue ("tool" : String)), (Py.toValue («tool» : String))), ((Py.toValue ("pattern" : String)), (Py.toValue («pattern» : String)))]) : (Py.Dict Py.Value Py.Value))))) : (List Py.Value)))), ("allowances_seal", (Py.toValue («self».«allowances_seal» : String)))]))))
+
 def Py.«logic».«persistence».«SessionRecord».«total_tokens» («self» : Py.«logic».«persistence».«SessionRecord») : Py.M Int := do
   return («self».«prompt_tokens» + «self».«completion_tokens»)
 
@@ -184,21 +203,12 @@ def Py.«logic».«persistence».«TurnRecord».«succeeded» («self» : Py.«l
 def Py.«logic».«persistence».«_REQUIREMENT_KEYS» : (String × String × String × String) :=
   ("id", "status", "description", "evidence")
 
-def Py.«logic».«persistence».«_ROUTE_KEYS» : (String × String × String × String) :=
-  ("kind", "stage", "title", "unmet")
-
 
 def Py.«logic».«persistence».«_TRACE_DEPTH» : Int :=
   3
 
 def Py.«logic».«persistence».«__all__» : (List String) :=
   ["SESSION_FORMAT_VERSION", "SessionRecord", "TurnRecord", "SessionStore", "SessionStoreError", "QueuedRequest", "FileSessionStore", "NullSessionStore", "SESSIONS_DIRECTORY", "new_session_id", "same_session_file"]
-
-def Py.«logic».«persistence».«_encode» («content» : Py.Value) : Py.M (Option String) := do
-  return (← (do if «content».isNone then pure none else (do let __v3 ← (do let __v2 ← (do let __v1 ← Py.ext "base64.b64encode" [«content»]; Py.ext "builtins.bytes.decode" [__v1, (Py.toValue ("ascii" : String))]); (Py.fromValue __v2 : Py.M String)); pure ((some __v3)))))
-
-def Py.«logic».«persistence».«_change_to_dict» («change» : Py.«logic».«common».«changes».«FileChange») : Py.M (Py.Dict String Py.Value) := do
-  return (← (do let __v3 ← (do let __v1 ← Py.«logic».«persistence».«_encode» «change».«before»; pure ((Py.toValue (__v1 : (Option String))))); let __v4 ← (do let __v2 ← Py.«logic».«persistence».«_encode» «change».«after»; pure ((Py.toValue (__v2 : (Option String))))); pure ((Py.Dict.ofList [("path", (Py.toValue («change».«path» : String))), ("before", __v3), ("after", __v4), ("tool", (Py.toValue («change».«tool» : String))), ("restorable", (Py.toValue («change».«restorable» : Bool))), ("reason", (Py.toValue («change».«reason» : String))), ("edited_outside", (Py.toValue («change».«edited_outside» : Bool))), ("before_print", (Py.toValue («change».«before_print» : String))), ("after_print", (Py.toValue («change».«after_print» : String)))]))))
 
 def Py.«logic».«persistence».«_is_format» («version» : Py.Value) : Py.M Bool := do
   return (← (do if (Py.Value.isa «version» "int") then (do if !(Py.Value.isa «version» "bool") then (do let __v1 ← (Py.fromValue «version» : Py.M Int); pure ((__v1 == Py.«logic».«persistence».«SESSION_FORMAT_VERSION»))) else pure false) else pure false))

@@ -77,5 +77,8 @@ def Py.«logic».«workflows».«stages».«_common_prefix» («first» : String
     «index» := («index» + 1)
   return (Py.Str.slice «first» none (some «index»))
 
+def Py.«logic».«workflows».«stages».«_posix_shell»  : Py.M Bool := do
+  return (← (do let __v2 ← (do let __v1 ← (Py.readGlobal "os.name"); (Py.fromValue __v1 : Py.M String)); pure ((__v2 != "nt"))))
+
 def Py.«logic».«workflows».«stages».«_read_only»  : Py.M (List String) := do
   return Py.«logic».«common».«tools».«READ_ONLY_TOOL_NAMES»

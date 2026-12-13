@@ -122,6 +122,9 @@ def Py.«logic».«common».«memory».«RequestMemory».«__init__» («self» 
   Py.setAttr «self» "_commands" (Py.toValue ([] : (List (String × String))))
   return ()
 
+def Py.«logic».«common».«memory».«RequestMemory».«artifacts» («self» : Py.Value) : Py.M (Py.Dict String String) := do
+  return (← (do let __v3 ← (do let __v2 ← Py.getAttr «self» "_artifacts"; (Py.fromValue __v2 : Py.M (Py.Dict String String))); pure ((Py.Dict.ofList ((__v3.entries))))))
+
 def Py.«logic».«common».«memory».«RequestMemory».«attempts_for» («self» : Py.Value) («stage» : String) : Py.M (List Py.«logic».«common».«memory».«Attempt») := do
   return (← (List.flatten <$> ((← (do let __v2 ← Py.getAttr «self» "_attempts"; (Py.fromValue __v2 : Py.M (List Py.«logic».«common».«memory».«Attempt»))))).mapM (fun «item» => (do if («item».«stage» == «stage») then pure [«item»] else pure []))))
 

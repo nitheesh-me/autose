@@ -21,6 +21,18 @@ instance : Py.FromValue Py.«logic».«workflows».«review».«PlanDecision» w
   | .record _ fs => do pure { «action» := (← Py.fieldOf "logic.workflows.review.PlanDecision" fs "action"), «feedback» := (← Py.fieldOf "logic.workflows.review.PlanDecision" fs "feedback"), «plan» := (← Py.fieldOf "logic.workflows.review.PlanDecision" fs "plan") }
   | v => v.typeError "expected logic.workflows.review.PlanDecision, got"
 
+def Py.«logic».«workflows».«review».«PlanDecision».«approve»  : Py.M Py.«logic».«workflows».«review».«PlanDecision» := do
+  return ({ «action» := "approve", «feedback» := "", «plan» := "" } : Py.«logic».«workflows».«review».«PlanDecision»)
+
+def Py.«logic».«workflows».«review».«PlanDecision».«edit» («plan» : String) : Py.M Py.«logic».«workflows».«review».«PlanDecision» := do
+  return ({ «action» := "edit", «feedback» := "", «plan» := «plan» } : Py.«logic».«workflows».«review».«PlanDecision»)
+
+def Py.«logic».«workflows».«review».«PlanDecision».«revise» («feedback» : String) : Py.M Py.«logic».«workflows».«review».«PlanDecision» := do
+  return ({ «action» := "revise", «feedback» := «feedback», «plan» := "" } : Py.«logic».«workflows».«review».«PlanDecision»)
+
+def Py.«logic».«workflows».«review».«PlanDecision».«stop» («reason» : String) : Py.M Py.«logic».«workflows».«review».«PlanDecision» := do
+  return ({ «action» := "stop", «feedback» := «reason», «plan» := "" } : Py.«logic».«workflows».«review».«PlanDecision»)
+
 structure Py.«logic».«workflows».«review».«PlanReview» where
   «plan» : String
   «requirements» : (List (Py.Dict String String))

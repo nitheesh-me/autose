@@ -23,6 +23,12 @@ instance : Py.FromValue Py.«logic».«common».«approval».«ApprovalDecision�
   | .record _ fs => do pure { «approved» := (← Py.fieldOf "logic.common.approval.ApprovalDecision" fs "approved"), «reason» := (← Py.fieldOf "logic.common.approval.ApprovalDecision" fs "reason") }
   | v => v.typeError "expected logic.common.approval.ApprovalDecision, got"
 
+def Py.«logic».«common».«approval».«ApprovalDecision».«allow» («reason» : String) : Py.M Py.«logic».«common».«approval».«ApprovalDecision» := do
+  return ({ «approved» := true, «reason» := «reason» } : Py.«logic».«common».«approval».«ApprovalDecision»)
+
+def Py.«logic».«common».«approval».«ApprovalDecision».«deny» («reason» : String) : Py.M Py.«logic».«common».«approval».«ApprovalDecision» := do
+  return ({ «approved» := false, «reason» := «reason» } : Py.«logic».«common».«approval».«ApprovalDecision»)
+
 structure Py.«logic».«common».«approval».«ApprovalPolicy» where
   «tools» : (List String)
   deriving Repr, DecidableEq, BEq, Inhabited, Lean.ToJson, Lean.FromJson
@@ -36,6 +42,15 @@ instance : Py.FromValue Py.«logic».«common».«approval».«ApprovalPolicy» 
   fromValue
   | .record _ fs => do pure { «tools» := (← Py.fieldOf "logic.common.approval.ApprovalPolicy" fs "tools") }
   | v => v.typeError "expected logic.common.approval.ApprovalPolicy, got"
+
+def Py.«logic».«common».«approval».«ApprovalPolicy».«default»  : Py.M Py.«logic».«common».«approval».«ApprovalPolicy» := do
+  return ({ «tools» := Py.«logic».«common».«approval».«APPROVAL_REQUIRED_TOOLS» } : Py.«logic».«common».«approval».«ApprovalPolicy»)
+
+def Py.«logic».«common».«approval».«EDIT_APPROVAL_TOOLS» : (List String) :=
+  (Py.dedup (Py.dedup ["write_file", "edit_file"]))
+
+def Py.«logic».«common».«approval».«ApprovalPolicy».«including_edits»  : Py.M Py.«logic».«common».«approval».«ApprovalPolicy» := do
+  return ({ «tools» := (Py.dedup (Py.«logic».«common».«approval».«APPROVAL_REQUIRED_TOOLS» ++ Py.«logic».«common».«approval».«EDIT_APPROVAL_TOOLS»)) } : Py.«logic».«common».«approval».«ApprovalPolicy»)
 
 def Py.«logic».«common».«approval».«ApprovalPolicy».«requires» («self» : Py.«logic».«common».«approval».«ApprovalPolicy») («tool_name» : String) : Py.M Bool := do
   return («self».«tools».contains «tool_name»)
@@ -66,9 +81,9 @@ def Py.«logic».«common».«approval».«AutoApproveGate».«__init__» («sel
 def Py.«logic».«common».«approval».«AutoApproveGate».«authorized_by» («self» : Py.Value) : Py.M String := do
   return (← (do let __v1 ← Py.getAttr «self» "_authorized_by"; (Py.fromValue __v1 : Py.M String)))
 
+def Py.«logic».«common».«approval».«AutoApproveGate».«request» («self» : Py.Value) («request» : Py.«logic».«common».«approval».«ApprovalRequest») : Py.M Py.«logic».«common».«approval».«ApprovalDecision» := do
+  return (← (do let __v3 ← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "_authorized_by"; (Py.fromValue __v1 : Py.M String)); pure (("auto-approved for this run by " ++ __v2))); Py.«logic».«common».«approval».«ApprovalDecision».«allow» __v3))
 
-def Py.«logic».«common».«approval».«EDIT_APPROVAL_TOOLS» : (List String) :=
-  (Py.dedup (Py.dedup ["write_file", "edit_file"]))
 
 def Py.«logic».«common».«approval».«_SUMMARY_KEYS» : (List String) :=
   ["command", "url", "query", "path"]
