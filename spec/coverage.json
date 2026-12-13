@@ -90,7 +90,7 @@
     "functions_mirrored": 325,
     "mirrors_diff_tested": 470,
     "mirrors_total": 653,
-    "lean_theorems": 798,
+    "lean_theorems": 802,
     "sorry_free": true,
     "headlines": {
       "missing": 1,
@@ -1506,6 +1506,7 @@
         "logic.requirements.unverified_ids"
       ],
       "proved_by": [
+        "AutoSE.DR.DR_005.extracted_unverified_ids",
         "AutoSE.unmet_feedback_names_ids"
       ],
       "refuted_by": [],
@@ -2331,7 +2332,8 @@
         "logic.common.approval.ApprovalPolicy.default"
       ],
       "proved_by": [
-        "AutoSE.Approval.Facts.gated_set_defined_once"
+        "AutoSE.Approval.Facts.gated_set_defined_once",
+        "AutoSE.DR.DR_012.extracted_requires_approval"
       ],
       "refuted_by": [],
       "reason": ""
@@ -7912,6 +7914,7 @@
         "logic.automation.OnChange.fires"
       ],
       "proved_by": [
+        "AutoSE.DR.DR_047.extracted_change_fires",
         "AutoSE.Dashboard.Automation.change_trigger"
       ],
       "refuted_by": [],
@@ -7927,6 +7930,7 @@
         "logic.automation.OnFailure.fires"
       ],
       "proved_by": [
+        "AutoSE.DR.DR_047.extracted_failure_fires",
         "AutoSE.Dashboard.Automation.failure_trigger"
       ],
       "refuted_by": [],

@@ -14,6 +14,7 @@ import AutoSEModel.Dashboard.Automation
 import AutoSEModel.Dashboard.Desk
 import AutoSEModel.Dashboard.Facts
 import AutoSEModel.Dashboard.Queue
+import AutoSEModel.DR.DR047Py
 
 namespace AutoSE.DR.DR_047
 

@@ -10,6 +10,7 @@ import AutoSEModel.Approval.Config
 import AutoSEModel.Approval.Facts
 import AutoSEModel.Approval.GateClaims
 import AutoSEModel.Approval.Tui
+import AutoSEModel.DR.DR012Py
 
 namespace AutoSE.DR.DR_012
 
