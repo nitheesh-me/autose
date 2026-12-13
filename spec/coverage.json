@@ -6973,7 +6973,7 @@
       ],
       "proved_by": [],
       "refuted_by": [],
-      "reason": "Superseded by DR-048: a session yes now covers calls like the one answered (same command words, host), not the whole tool; see DR-048.c2-c8."
+      "reason": "Superseded by DR-048: a session yes now covers calls like the one answered (same command words, host), not the whole tool; see DR-048.c2-c8. Stated as written in DR_044.sessionYesCoversTool; the conflict is DR_044.whole_tool_superseded."
     },
     {
       "id": "DR-044.c4",
@@ -7002,7 +7002,7 @@
       ],
       "proved_by": [],
       "refuted_by": [],
-      "reason": "Superseded by DR-057: allowances are saved with the session and can be workspace-wide; the per-session dict, revoke and scope are DR-048.c10 and DR-057.c8."
+      "reason": "Superseded by DR-057: allowances are saved with the session and can be workspace-wide; the per-session dict, revoke and scope are DR-048.c10 and DR-057.c8. Stated as written in DR_044.allowancesNeverGlobal; the conflict is DR_044.never_global_superseded."
     },
     {
       "id": "DR-044.c6",
@@ -7033,7 +7033,7 @@
       ],
       "proved_by": [],
       "refuted_by": [],
-      "reason": "Superseded by DR-057: a session's rules are saved with it (sealed) and restored on resume; see DR-057.c1, DR-057.c2."
+      "reason": "Superseded by DR-057: a session's rules are saved with it (sealed) and restored on resume; see DR-057.c1, DR-057.c2. Stated as written in DR_044.allowancesNotStored; the conflict is DR_044.not_stored_superseded."
     },
     {
       "id": "DR-044.c9",
