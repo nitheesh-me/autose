@@ -1,5 +1,5 @@
 {
- "commit": "dd02f13ef7985528836625d61bfc0b20109f4691",
+ "commit": "682c94ede947f7d32ba9c45cb87f95c1d239e349",
  "part1": {
   "drs": [
    {
@@ -7439,7 +7439,7 @@
      {"python": "logic.common.processes.BackgroundProcess.signal_stop", "line": 413, "class": "BackgroundProcess", "mirrored_by": [], "differential_tests": [], "coverage": {"measured": true, "lines": {"hit": 6, "total": 6}, "branches": {"hit": 3, "total": 4, "missed": ["L418->L420"]}, "raises": [], "excepts": [], "exercised_by": 3}, "state_reads": ["_drained", "_lock", "_status"], "state_modelled": ["_drained"], "state_abstracted": ["_lock", "_status"]},
      {"python": "logic.common.processes.BackgroundProcess.finish_stop", "line": 422, "class": "BackgroundProcess", "mirrored_by": [], "differential_tests": [], "coverage": {"measured": true, "lines": {"hit": 4, "total": 6}, "branches": {"hit": 1, "total": 2, "missed": ["L429->L433"]}, "raises": [], "excepts": [], "exercised_by": 1}, "state_reads": ["_drained", "_exited"], "state_modelled": ["_drained", "_exited"], "state_abstracted": []},
      {"python": "logic.common.processes.BackgroundProcess.await_end", "line": 436, "class": "BackgroundProcess", "mirrored_by": [], "differential_tests": [], "coverage": {"measured": true, "lines": {"hit": 0, "total": 3}, "branches": {"hit": 0, "total": 2, "missed": ["L443->exit", "L443->L444"]}, "raises": [], "excepts": [], "exercised_by": 0}, "state_reads": ["_drained", "_exited", "_pipe_may_close"], "state_modelled": ["_drained", "_exited"], "state_abstracted": ["_pipe_may_close"]},
-     {"python": "logic.common.processes.BackgroundProcess._signal", "line": 446, "class": "BackgroundProcess", "mirrored_by": [], "differential_tests": [], "coverage": {"measured": true, "lines": {"hit": 14, "total": 17}, "branches": {"hit": 6, "total": 8, "missed": ["L449->L450", "L451->L452"]}, "raises": [], "excepts": [{"line": 472, "type": "(ProcessLookupError, PermissionError)", "taken": true}], "exercised_by": 3}, "state_reads": ["_argv"], "state_modelled": [], "state_abstracted": ["_argv"]},
+     {"python": "logic.common.processes.BackgroundProcess._signal", "line": 446, "class": "BackgroundProcess", "mirrored_by": [], "differential_tests": [], "coverage": {"measured": true, "lines": {"hit": 14, "total": 17}, "branches": {"hit": 6, "total": 8, "missed": ["L449->L450", "L451->L452"]}, "raises": [], "excepts": [{"line": 472, "type": "(ProcessLookupError, PermissionError)", "taken": true}], "exercised_by": 2}, "state_reads": ["_argv"], "state_modelled": [], "state_abstracted": ["_argv"]},
      {
       "python": "logic.common.processes.BackgroundProcess._signal_windows",
       "line": 475,
