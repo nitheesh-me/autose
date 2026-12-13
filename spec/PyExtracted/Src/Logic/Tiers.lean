@@ -20,9 +20,6 @@ def Py.«logic».«tiers».«SPARK» : String :=
 def Py.«logic».«tiers».«TIERS» : (List String) :=
   [Py.«logic».«tiers».«SPARK», Py.«logic».«tiers».«CRAFT», Py.«logic».«tiers».«FORGE»]
 
-def Py.«logic».«tiers».«TIER_RANK» : (Py.Dict String Int) :=
-  (Py.Dict.ofList ((Py.List.enumerate Py.«logic».«tiers».«TIERS»).map (fun («index», «tier») => («tier», «index»))))
-
 structure Py.«logic».«tiers».«TierSpec» where
   «name» : String
   «summary» : String
@@ -40,28 +37,5 @@ def Py.«logic».«tiers».«TIER_SPECS» : (Py.Dict String Py.«logic».«tiers
 def Py.«logic».«tiers».«TierSpec».«is_multi_stage» («self» : Py.«logic».«tiers».«TierSpec») : Py.M Bool := do
   return (decide ((Py.List.len «self».«stages») > 1))
 
-def Py.«logic».«tiers».«TierSpec».«rank» («self» : Py.«logic».«tiers».«TierSpec») : Py.M Int := do
-  return (← Py.Dict.getItem Py.«logic».«tiers».«TIER_RANK» «self».«name»)
-
 def Py.«logic».«tiers».«__all__» : (List String) :=
   ["SPARK", "CRAFT", "FORGE", "TIERS", "TIER_RANK", "DEFAULT_TIER", "TierSpec", "TIER_SPECS", "is_tier", "normalise_tier", "ratchet", "describe_tier"]
-
-def Py.«logic».«tiers».«normalise_tier» («value» : String) («fallback» : String) : Py.M String := do
-  let mut «candidate» : String := default
-  «candidate» := (Py.Str.lower (Py.Str.strip (if Py.truthy «value» then «value» else "")))
-  return (if (Py.«logic».«tiers».«TIER_RANK».contains «candidate») then «candidate» else «fallback»)
-
-def Py.«logic».«tiers».«describe_tier» («tier» : String) : Py.M String := do
-  let mut «spec» : (Option Py.«logic».«tiers».«TierSpec») := default
-  «spec» := (← (do let __v1 ← Py.«logic».«tiers».«normalise_tier» «tier» Py.«logic».«tiers».«DEFAULT_TIER»; pure ((Py.«logic».«tiers».«TIER_SPECS».get? __v1))))
-  return (if Py.truthy «spec» then (Py.narrow «spec»).«summary» else "")
-
-def Py.«logic».«tiers».«is_tier» («value» : String) : Py.M Bool := do
-  return (Py.«logic».«tiers».«TIER_RANK».contains «value»)
-
-def Py.«logic».«tiers».«ratchet» («current» : (Option String)) («proposed» : String) : Py.M String := do
-  let mut «proposed» := «proposed»
-  «proposed» := (← Py.«logic».«tiers».«normalise_tier» «proposed» Py.«logic».«tiers».«DEFAULT_TIER»)
-  if («current».isNone || !(Py.«logic».«tiers».«TIER_RANK».contains (Py.narrow «current»))) then
-    return «proposed»
-  return (← (do let __v3 ← (do let __v1 ← Py.Dict.getItem Py.«logic».«tiers».«TIER_RANK» (Py.narrow «current»); let __v2 ← Py.Dict.getItem Py.«logic».«tiers».«TIER_RANK» «proposed»; pure (decide (__v1 ≥ __v2))); pure ((if __v3 then (Py.narrow «current») else «proposed»))))

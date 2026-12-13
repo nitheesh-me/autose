@@ -8,6 +8,33 @@ set_option maxRecDepth 4096
 def Py.«logic».«saved_allowances».«ALLOWANCES_FILENAME» : String :=
   "allowances.json"
 
+structure Py.«logic».«saved_allowances».«AllowanceFile» where
+  «_path» : Py.Value
+  «_workspace» : String
+  «problems» : (List String)
+  deriving Repr, BEq, Inhabited, Lean.ToJson, Lean.FromJson
+
+instance : Py.Opaque Py.«logic».«saved_allowances».«AllowanceFile» := ⟨⟩
+
+def Py.«logic».«saved_allowances».«AllowanceFile».«_inside_message» («self» : Py.«logic».«saved_allowances».«AllowanceFile») : Py.M String := do
+  return (← (do let __v4 ← (do let __v1 ← Py.ext "pathlib.Path.__str__" [«self».«_path»]; (Py.fromValue __v1 : Py.M String)); let __v5 ← (do let __v3 ← (do let __v2 ← Py.ext "pathlib.Path.parent" [«self».«_path»]; Py.ext "pathlib.Path.__str__" [__v2]); (Py.fromValue __v3 : Py.M String)); pure (("rules for this workspace are off: the file that would keep them, " ++ __v4 ++ ", is inside the workspace, where the agent could write it. Run AutoSE on a folder that does not contain " ++ __v5 ++ ", or set XDG_CONFIG_HOME outside it."))))
+
+def Py.«logic».«saved_allowances».«AllowanceFile».«inside_workspace» («self» : Py.«logic».«saved_allowances».«AllowanceFile») : Py.M Bool := do
+  let mut «workspace» : Py.Value := default
+  let mut «path» : Py.Value := default
+  «workspace» := (← Py.ext "pathlib.Path" [(Py.toValue («self».«_workspace» : String))])
+  try
+    «path» := (← (do let __v2 ← Py.ext "pathlib.Path.expanduser" [«self».«_path»]; Py.ext "pathlib.Path.resolve" [__v2]))
+  catch __e1 =>
+    if __e1.isa "OSError" || __e1.isa "RuntimeError" then
+      return true
+    else
+      throw __e1
+  return (← (do if («path» == «workspace») then pure true else (do let __v4 ← (do let __v3 ← Py.ext "pathlib.Path.parents" [«path»]; (Py.fromValue __v3 : Py.M (List Py.Value))); pure ((__v4.contains «workspace»)))))
+
+def Py.«logic».«saved_allowances».«AllowanceFile».«path» («self» : Py.«logic».«saved_allowances».«AllowanceFile») : Py.M Py.Value := do
+  return «self».«_path»
+
 def Py.«logic».«saved_allowances».«MAX_WORKSPACE_RULES» : Int :=
   200
 

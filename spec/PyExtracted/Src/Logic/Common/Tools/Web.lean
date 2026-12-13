@@ -17,11 +17,23 @@ structure Py.«logic».«common».«tools».«web».«NonPublicAddressError» wh
 
 instance : Py.Opaque Py.«logic».«common».«tools».«web».«NonPublicAddressError» := ⟨⟩
 
+structure Py.«logic».«common».«tools».«web».«_CheckedHTTPConnection» where
+  «_create_connection» : Py.Value
+  deriving Repr, BEq, Inhabited, Lean.ToJson, Lean.FromJson
+
+instance : Py.Opaque Py.«logic».«common».«tools».«web».«_CheckedHTTPConnection» := ⟨⟩
+
 structure Py.«logic».«common».«tools».«web».«_CheckedHTTPHandler» where
 
   deriving Repr, DecidableEq, BEq, Inhabited, Lean.ToJson, Lean.FromJson
 
 instance : Py.Opaque Py.«logic».«common».«tools».«web».«_CheckedHTTPHandler» := ⟨⟩
+
+structure Py.«logic».«common».«tools».«web».«_CheckedHTTPSConnection» where
+  «_create_connection» : Py.Value
+  deriving Repr, BEq, Inhabited, Lean.ToJson, Lean.FromJson
+
+instance : Py.Opaque Py.«logic».«common».«tools».«web».«_CheckedHTTPSConnection» := ⟨⟩
 
 structure Py.«logic».«common».«tools».«web».«_CheckedHTTPSHandler» where
 
@@ -56,6 +68,11 @@ structure Py.«logic».«common».«tools».«web».«_TextExtractor» where
   deriving Repr, DecidableEq, BEq, Inhabited, Lean.ToJson, Lean.FromJson
 
 instance : Py.Opaque Py.«logic».«common».«tools».«web».«_TextExtractor» := ⟨⟩
+
+def Py.«logic».«common».«tools».«web».«_TextExtractor».«text» («self» : Py.«logic».«common».«tools».«web».«_TextExtractor») : Py.M String := do
+  let mut «joined» : String := default
+  «joined» := (Py.Str.join " " «self».«chunks»)
+  return (← (do let __v5 ← (do let __v4 ← (do let __v3 ← (do let __v2 ← (do let __v1 ← Py.ext "re.sub" [(Py.toValue ("\\n\\s*" : String)), (Py.toValue ("\n" : String)), (Py.toValue («joined» : String))]; (Py.fromValue __v1 : Py.M String)); pure ((Py.toValue (__v2 : String)))); Py.ext "re.sub" [(Py.toValue ("[ \\t]+" : String)), (Py.toValue (" " : String)), __v3]); (Py.fromValue __v4 : Py.M String)); pure ((Py.Str.strip __v5))))
 
 def Py.«logic».«common».«tools».«web».«_USER_AGENT» : String :=
   "AutoSE-Agent/1.0 (+tool-call; https://github.com/AutoSE-Labs)"

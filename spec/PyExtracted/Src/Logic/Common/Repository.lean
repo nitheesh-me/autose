@@ -28,3 +28,18 @@ def Py.«logic».«common».«repository».«_SUBMODULES» : (List String) :=
 
 def Py.«logic».«common».«repository».«__all__» : (List String) :=
   ["run_git", "GIT_TIMEOUT_SECONDS"]
+
+def Py.«logic».«common».«repository».«_bare_at» («root» : Py.Value) : Py.M Bool := do
+  try
+    if (← (do let __v3 ← (do let __v2 ← Py.ext "pathlib.Path.__truediv__" [«root», (Py.toValue (".git" : String))]; Py.ext "os.path.lexists" [__v2]); (Py.fromValue __v3 : Py.M Bool))) then
+      return false
+    return (← (do if (← (do let __v5 ← (do let __v4 ← Py.ext "pathlib.Path.__truediv__" [«root», (Py.toValue ("HEAD" : String))]; Py.ext "os.path.lexists" [__v4]); (Py.fromValue __v5 : Py.M Bool))) then (do if (← (do let __v7 ← (do let __v6 ← Py.ext "pathlib.Path.__truediv__" [«root», (Py.toValue ("refs" : String))]; Py.ext "os.path.lexists" [__v6]); (Py.fromValue __v7 : Py.M Bool))) then pure true else (do let __v9 ← (do let __v8 ← Py.ext "pathlib.Path.__truediv__" [«root», (Py.toValue ("commondir" : String))]; Py.ext "os.path.lexists" [__v8]); (Py.fromValue __v9 : Py.M Bool))) else pure false))
+  catch __e1 =>
+    if __e1.isa "OSError" then
+      return true
+    else
+      throw __e1
+  Py.builtinRaise "RuntimeError" "fell off the end"
+
+def Py.«logic».«common».«repository».«_inside» («path» : Py.Value) («root» : Py.Value) : Py.M Bool := do
+  return (← (do if («path» == «root») then pure true else (do let __v2 ← (do let __v1 ← Py.ext "pathlib.Path.parents" [«path»]; (Py.fromValue __v1 : Py.M (List Py.Value))); pure ((__v2.contains «root»)))))

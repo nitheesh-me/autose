@@ -11,5 +11,16 @@ structure Py.«logic».«common».«tool».«NothingStarted» where
 
 instance : Py.Opaque Py.«logic».«common».«tool».«NothingStarted» := ⟨⟩
 
+structure Py.«logic».«common».«tool».«Tool» where
+  «name» : String
+  «description» : String
+  «parameters» : (Py.Dict String (Py.Dict Py.Value Py.Value))
+  «required» : (List String)
+  «fn» : Py.Value
+  «precheck» : (Option Py.Value)
+  deriving Repr, BEq, Inhabited, Lean.ToJson, Lean.FromJson
+
+instance : Py.Opaque Py.«logic».«common».«tool».«Tool» := ⟨⟩
+
 def Py.«logic».«common».«tool».«__all__» : (List String) :=
   ["NothingStarted", "Tool", "ToolHandler", "ToolPrecheck", "clone_tools", "tools_schema"]

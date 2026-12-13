@@ -55,5 +55,21 @@ def Py.«logic».«requirements».«_SEPARATOR» : String :=
 def Py.«logic».«requirements».«__all__» : (List String) :=
   ["Requirement", "RequirementsFormatError", "PLAN_STATUSES", "EXECUTE_STATUSES", "VALIDATE_STATUSES", "PLAN_LEDGER_INSTRUCTION", "EXECUTE_LEDGER_INSTRUCTION", "VALIDATE_LEDGER_INSTRUCTION", "parse_requirements", "require_same_ids", "keep_planned_text", "REQUIREMENT_TEXT_FIXED", "as_payload", "format_requirements", "strip_requirements_section", "unverified_ids", "summarise"]
 
+def Py.«logic».«requirements».«as_payload» («requirements» : (List Py.«logic».«requirements».«Requirement»)) : Py.M (List (Py.Dict String String)) := do
+  return («requirements».map (fun «item» => (Py.Dict.ofList [("id", «item».«id»), ("status", «item».«status»), ("description", «item».«description»), ("evidence", «item».«evidence»)])))
+
+def Py.«logic».«requirements».«strip_requirements_section» («text» : String) : Py.M String := do
+  let mut «headings» : (List Py.Value) := default
+  let mut «heading» : Py.Value := default
+  let mut «next_heading» : (Option Py.Value) := default
+  «headings» := (← (do let __v2 ← Py.ext "re.Pattern.finditer" [(Py.Value.handle "re.Pattern" 1091344188), (Py.toValue ((if Py.truthy «text» then «text» else "") : String))]; (Py.fromValue __v2 : Py.M (List Py.Value))))
+  if !(Py.truthy «headings») then
+    return «text»
+  «heading» := (← Py.List.getItem «headings» (-1))
+  «next_heading» := (← (do let __v6 ← (do let __v5 ← (do let __v4 ← (do let __v3 ← Py.ext "re.Match.end" [«heading»]; (Py.fromValue __v3 : Py.M Int)); pure ((Py.toValue (__v4 : Int)))); Py.ext "re.Pattern.search" [(Py.Value.handle "re.Pattern" 3866797037), (Py.toValue («text» : String)), __v5]); pure ((Py.Value.toOption __v6))))
+  if Py.truthy «next_heading» then
+    return (← (do let __v13 ← (do let __v11 ← (do let __v8 ← (do let __v7 ← Py.ext "re.Match.start" [«heading»]; (Py.fromValue __v7 : Py.M Int)); pure ((Py.Str.slice «text» none (some __v8)))); let __v12 ← (do let __v10 ← (do let __v9 ← Py.ext "re.Match.start" [(Py.narrow «next_heading»)]; (Py.fromValue __v9 : Py.M Int)); pure ((Py.Str.slice «text» (some __v10) none))); pure ((__v11 ++ __v12))); pure ((Py.Str.strip __v13))))
+  return (← (do let __v16 ← (do let __v15 ← (do let __v14 ← Py.ext "re.Match.start" [«heading»]; (Py.fromValue __v14 : Py.M Int)); pure ((Py.Str.slice «text» none (some __v15)))); pure ((Py.Str.rstrip __v16))))
+
 def Py.«logic».«requirements».«unverified_ids» («requirements» : (List Py.«logic».«requirements».«Requirement»)) : Py.M (List String) := do
   return (← («requirements».filterMapM (fun «item» => (do if (← (do let __v1 ← Py.«logic».«requirements».«Requirement».«is_verified» «item»; pure (!__v1))) then pure (some «item».«id») else pure none))))

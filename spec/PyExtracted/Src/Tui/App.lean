@@ -8,6 +8,16 @@ set_option maxRecDepth 4096
 def Py.«tui».«app».«__all__» : (List String) :=
   ["App", "run", "print_sessions"]
 
+def Py.«tui».«app».«_invoking_user»  : Py.M String := do
+  try
+    return (← (do let __v3 ← (do let __v2 ← Py.ext "getpass.getuser" []; (Py.fromValue __v2 : Py.M String)); pure ((__v3 ++ " (--yes)"))))
+  catch __e1 =>
+    if __e1.isa "Exception" then
+      return (← (do let __v5 ← (do let __v4 ← Py.ext "os._Environ.get" [(Py.Value.handle "os._Environ" 806124791), (Py.toValue ("USER" : String)), (Py.toValue ("unknown" : String))]; (Py.fromValue __v4 : Py.M String)); pure ((__v5 ++ " (--yes)"))))
+    else
+      throw __e1
+  Py.builtinRaise "RuntimeError" "fell off the end"
+
 def Py.«tui».«app».«abort_note» («kept» : Bool) : Py.M String := do
   if «kept» then
     return "  aborted — this turn was kept, so /undo can revert what it changed"

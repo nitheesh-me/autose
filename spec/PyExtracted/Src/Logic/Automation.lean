@@ -31,11 +31,65 @@ structure Py.«logic».«automation».«CronCadence» where
 
 instance : Py.Opaque Py.«logic».«automation».«CronCadence» := ⟨⟩
 
+def Py.«logic».«automation».«CronCadence».«_day_matches» («self» : Py.«logic».«automation».«CronCadence») («day» : Py.Value) : Py.M Bool := do
+  let mut «in_month» : Bool := default
+  let mut «in_week» : Bool := default
+  «in_month» := (← (do let __v2 ← (do let __v1 ← Py.ext "datetime.datetime.day" [«day»]; (Py.fromValue __v1 : Py.M Int)); pure ((«self».«days».contains __v2))))
+  «in_week» := (← (do let __v6 ← (do let __v5 ← (do let __v4 ← (do let __v3 ← Py.ext "datetime.datetime.weekday" [«day»]; (Py.fromValue __v3 : Py.M Int)); pure ((__v4 + 1))); Py.mod __v5 7); pure ((«self».«weekdays».contains __v6))))
+  if («self».«days_restricted» && «self».«weekdays_restricted») then
+    return («in_month» || «in_week»)
+  return («in_month» && «in_week»)
+
 def Py.«logic».«automation».«CronCadence».«describe» («self» : Py.«logic».«automation».«CronCadence») : Py.M String := do
   return ("cron " ++ «self».«expression»)
 
 def Py.«logic».«automation».«CronCadence».«spec» («self» : Py.«logic».«automation».«CronCadence») : Py.M String := do
   return «self».«expression»
+
+structure Py.«logic».«automation».«Schedule» where
+  «id» : String
+  «name» : String
+  «prompt» : String
+  «every» : Py.Value
+  «tier» : String
+  «enabled» : Bool
+  «created_at» : Float
+  «last_run_at» : (Option Float)
+  «last_session» : String
+  «next_run_at» : (Option Float)
+  «last_outcome» : String
+  deriving Repr, BEq, Inhabited, Lean.ToJson, Lean.FromJson
+
+instance : Py.Opaque Py.«logic».«automation».«Schedule» := ⟨⟩
+
+structure Py.«logic».«automation».«Watcher» where
+  «id» : String
+  «name» : String
+  «command» : String
+  «every_minutes» : Int
+  «trigger» : String
+  «prompt_template» : String
+  «tier» : String
+  «enabled» : Bool
+  «created_at» : Float
+  «last_checked_at» : (Option Float)
+  «last_output_digest» : String
+  «last_exit_code» : (Option Int)
+  «last_triggered_at» : (Option Float)
+  «last_session» : String
+  «last_outcome» : String
+  «pending_prompt» : String
+  deriving Repr, BEq, Inhabited, Lean.ToJson, Lean.FromJson
+
+instance : Py.Opaque Py.«logic».«automation».«Watcher» := ⟨⟩
+
+structure Py.«logic».«automation».«Due» where
+  «schedules» : (List Py.«logic».«automation».«Schedule»)
+  «checks» : (List Py.«logic».«automation».«Watcher»)
+  «pending» : (List Py.«logic».«automation».«Watcher»)
+  deriving Repr, BEq, Inhabited, Lean.ToJson, Lean.FromJson
+
+instance : Py.Opaque Py.«logic».«automation».«Due» := ⟨⟩
 
 structure Py.«logic».«automation».«IntervalCadence» where
   «minutes» : Int
@@ -94,6 +148,14 @@ structure Py.«logic».«automation».«RememberedTrust» where
 
 instance : Py.Opaque Py.«logic».«automation».«RememberedTrust» := ⟨⟩
 
+structure Py.«logic».«automation».«TrustFile» where
+  «_path» : Py.Value
+  «_key» : String
+  «_lock» : Py.Value
+  deriving Repr, BEq, Inhabited, Lean.ToJson, Lean.FromJson
+
+instance : Py.Opaque Py.«logic».«automation».«TrustFile» := ⟨⟩
+
 structure Py.«logic».«automation».«UnknownAutomationError» where
 
   deriving Repr, DecidableEq, BEq, Inhabited, Lean.ToJson, Lean.FromJson
@@ -125,28 +187,7 @@ def Py.«logic».«automation».«bound_output» («output» : String) («limit�
   return ("[… " ++ Py.PyStr.str «cut» ++ " earlier characters cut]\n" ++ (Py.Str.slice «text» (some (-«limit»)) none))
 
 def Py.«logic».«automation».«WatchOutcome».«to_dict» («self» : Py.«logic».«automation».«WatchOutcome») : Py.M (Py.Dict String Py.Value) := do
-  return (← (do let __v2 ← (do let __v1 ← Py.«logic».«automation».«bound_output» «self».«output» Py.«logic».«automation».«OUTPUT_LIMIT»; pure ((Py.toValue __v1))); pure ((Py.Dict.ofList [("id", (Py.toValue «self».«watcher_id»)), ("triggered", (Py.toValue «self».«triggered»)), ("baseline", (Py.toValue «self».«baseline»)), ("exit_code", (Py.toValue «self».«exit_code»)), ("output", __v2), ("refused", (Py.toValue «self».«refused»))]))))
-
-structure Py.«logic».«automation».«Watcher» where
-  «id» : String
-  «name» : String
-  «command» : String
-  «every_minutes» : Int
-  «trigger» : String
-  «prompt_template» : String
-  «tier» : String
-  «enabled» : Bool
-  «created_at» : Float
-  «last_checked_at» : (Option Float)
-  «last_output_digest» : String
-  «last_exit_code» : (Option Int)
-  «last_triggered_at» : (Option Float)
-  «last_session» : String
-  «last_outcome» : String
-  «pending_prompt» : String
-  deriving Repr, BEq, Inhabited, Lean.ToJson, Lean.FromJson
-
-instance : Py.Opaque Py.«logic».«automation».«Watcher» := ⟨⟩
+  return (← (do let __v2 ← (do let __v1 ← Py.«logic».«automation».«bound_output» «self».«output» Py.«logic».«automation».«OUTPUT_LIMIT»; pure ((Py.toValue (__v1 : String)))); pure ((Py.Dict.ofList [("id", (Py.toValue («self».«watcher_id» : String))), ("triggered", (Py.toValue («self».«triggered» : Bool))), ("baseline", (Py.toValue («self».«baseline» : Bool))), ("exit_code", (Py.toValue («self».«exit_code» : (Option Int)))), ("output", __v2), ("refused", (Py.toValue («self».«refused» : String)))]))))
 
 def Py.«logic».«automation».«Watcher».«has_baseline» («self» : Py.«logic».«automation».«Watcher») : Py.M Bool := do
   return (Py.truthy «self».«last_output_digest» || «self».«last_exit_code».isSome)
@@ -159,7 +200,7 @@ def Py.«logic».«automation».«Watcher».«next_check_at» («self» : Py.«l
   return (some ((Py.narrow «self».«last_checked_at») + ((Float.ofInt «self».«every_minutes») * (60.0 : Float))))
 
 def Py.«logic».«automation».«Watcher».«to_dict» («self» : Py.«logic».«automation».«Watcher») («trusted» : Bool) : Py.M (Py.Dict String Py.Value) := do
-  return (← (do let __v2 ← (do let __v1 ← Py.«logic».«automation».«Watcher».«next_check_at» «self»; pure ((Py.toValue __v1))); pure ((Py.Dict.ofList [("id", (Py.toValue «self».«id»)), ("name", (Py.toValue «self».«name»)), ("command", (Py.toValue «self».«command»)), ("every_minutes", (Py.toValue «self».«every_minutes»)), ("trigger", (Py.toValue «self».«trigger»)), ("prompt_template", (Py.toValue «self».«prompt_template»)), ("tier", (Py.toValue «self».«tier»)), ("enabled", (Py.toValue «self».«enabled»)), ("trusted", (Py.toValue «trusted»)), ("created_at", (Py.toValue «self».«created_at»)), ("last_checked_at", (Py.toValue «self».«last_checked_at»)), ("last_output_digest", (Py.toValue «self».«last_output_digest»)), ("last_exit_code", (Py.toValue «self».«last_exit_code»)), ("last_triggered_at", (Py.toValue «self».«last_triggered_at»)), ("last_session", (Py.toValue «self».«last_session»)), ("last_outcome", (Py.toValue «self».«last_outcome»)), ("next_check_at", __v2), ("pending", (Py.toValue (Py.truthy «self».«pending_prompt»)))]))))
+  return (← (do let __v2 ← (do let __v1 ← Py.«logic».«automation».«Watcher».«next_check_at» «self»; pure ((Py.toValue (__v1 : (Option Float))))); pure ((Py.Dict.ofList [("id", (Py.toValue («self».«id» : String))), ("name", (Py.toValue («self».«name» : String))), ("command", (Py.toValue («self».«command» : String))), ("every_minutes", (Py.toValue («self».«every_minutes» : Int))), ("trigger", (Py.toValue («self».«trigger» : String))), ("prompt_template", (Py.toValue («self».«prompt_template» : String))), ("tier", (Py.toValue («self».«tier» : String))), ("enabled", (Py.toValue («self».«enabled» : Bool))), ("trusted", (Py.toValue («trusted» : Bool))), ("created_at", (Py.toValue («self».«created_at» : Float))), ("last_checked_at", (Py.toValue («self».«last_checked_at» : (Option Float)))), ("last_output_digest", (Py.toValue («self».«last_output_digest» : String))), ("last_exit_code", (Py.toValue («self».«last_exit_code» : (Option Int)))), ("last_triggered_at", (Py.toValue («self».«last_triggered_at» : (Option Float)))), ("last_session", (Py.toValue («self».«last_session» : String))), ("last_outcome", (Py.toValue («self».«last_outcome» : String))), ("next_check_at", __v2), ("pending", (Py.toValue (Py.truthy «self».«pending_prompt» : Bool)))]))))
 
 def Py.«logic».«automation».«_COMMAND_LIMIT» : Int :=
   2000
@@ -196,8 +237,14 @@ def Py.«logic».«automation».«_interval» («minutes» : Int) : Py.M Py.«lo
     Py.raise "InvalidAutomationError" ["InvalidAutomationError", "AutomationError", "AutoSEError", "Exception", "BaseException"] "an interval must be at least 1 minute"
   return ({ «minutes» := «minutes» } : Py.«logic».«automation».«IntervalCadence»)
 
+def Py.«logic».«automation».«_new_id»  : Py.M String := do
+  return (← (do let __v1 ← Py.ext "secrets.token_hex" [(Py.toValue (6 : Int))]; (Py.fromValue __v1 : Py.M String)))
+
+def Py.«logic».«automation».«_schedule_record» («item» : Py.«logic».«automation».«Schedule») : Py.M (Py.Dict String Py.Value) := do
+  return (Py.Dict.ofList [("id", (Py.toValue («item».«id» : String))), ("name", (Py.toValue («item».«name» : String))), ("prompt", (Py.toValue («item».«prompt» : String))), ("every", «item».«every»), ("tier", (Py.toValue («item».«tier» : String))), ("enabled", (Py.toValue («item».«enabled» : Bool))), ("created_at", (Py.toValue («item».«created_at» : Float))), ("last_run_at", (Py.toValue («item».«last_run_at» : (Option Float)))), ("last_session", (Py.toValue («item».«last_session» : String))), ("next_run_at", (Py.toValue («item».«next_run_at» : (Option Float)))), ("last_outcome", (Py.toValue («item».«last_outcome» : String)))])
+
 def Py.«logic».«automation».«_watcher_record» («item» : Py.«logic».«automation».«Watcher») : Py.M (Py.Dict String Py.Value) := do
-  return (Py.Dict.ofList [("id", (Py.toValue «item».«id»)), ("name", (Py.toValue «item».«name»)), ("command", (Py.toValue «item».«command»)), ("every_minutes", (Py.toValue «item».«every_minutes»)), ("trigger", (Py.toValue «item».«trigger»)), ("prompt_template", (Py.toValue «item».«prompt_template»)), ("tier", (Py.toValue «item».«tier»)), ("enabled", (Py.toValue «item».«enabled»)), ("created_at", (Py.toValue «item».«created_at»)), ("last_checked_at", (Py.toValue «item».«last_checked_at»)), ("last_output_digest", (Py.toValue «item».«last_output_digest»)), ("last_exit_code", (Py.toValue «item».«last_exit_code»)), ("last_triggered_at", (Py.toValue «item».«last_triggered_at»)), ("last_session", (Py.toValue «item».«last_session»)), ("last_outcome", (Py.toValue «item».«last_outcome»)), ("pending_prompt", (Py.toValue «item».«pending_prompt»))])
+  return (Py.Dict.ofList [("id", (Py.toValue («item».«id» : String))), ("name", (Py.toValue («item».«name» : String))), ("command", (Py.toValue («item».«command» : String))), ("every_minutes", (Py.toValue («item».«every_minutes» : Int))), ("trigger", (Py.toValue («item».«trigger» : String))), ("prompt_template", (Py.toValue («item».«prompt_template» : String))), ("tier", (Py.toValue («item».«tier» : String))), ("enabled", (Py.toValue («item».«enabled» : Bool))), ("created_at", (Py.toValue («item».«created_at» : Float))), ("last_checked_at", (Py.toValue («item».«last_checked_at» : (Option Float)))), ("last_output_digest", (Py.toValue («item».«last_output_digest» : String))), ("last_exit_code", (Py.toValue («item».«last_exit_code» : (Option Int)))), ("last_triggered_at", (Py.toValue («item».«last_triggered_at» : (Option Float)))), ("last_session", (Py.toValue («item».«last_session» : String))), ("last_outcome", (Py.toValue («item».«last_outcome» : String))), ("pending_prompt", (Py.toValue («item».«pending_prompt» : String)))])
 
 def Py.«logic».«automation».«render_prompt» («template» : String) («output» : String) («exit_code» : Int) : Py.M String := do
   return (← (do let __v1 ← Py.«logic».«automation».«bound_output» «output» Py.«logic».«automation».«OUTPUT_LIMIT»; pure ((Py.Str.replace (Py.Str.replace «template» "{exit_code}" (Py.PyStr.str «exit_code»)) "{output}" __v1))))

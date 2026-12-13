@@ -157,3 +157,10 @@ def Py.«logic».«common».«agent».«_may_have_changed_files» («call» : Py
   if («call».«name» == "run_command") then
     return true
   return (← (do if (Py.«logic».«common».«tools».«BACKGROUND_TOOL_NAMES».contains «call».«name») then (do let __v2 ← (do let __v1 ← Py.«logic».«common».«agent».«_is_error_result» «result».«content»; pure (!__v1)); pure ((__v2 && («result».«content» != Py.«logic».«common».«tools».«background».«NO_BACKGROUND_PROCESSES»)))) else pure false))
+
+def Py.«logic».«common».«agent».«_normalise_path» («value» : String) : Py.M String := do
+  let mut «text» : String := default
+  «text» := (Py.Str.replace (Py.Str.strip «value») "\\" "/")
+  if !(Py.truthy «text») then
+    return "."
+  return (← (do let __v2 ← (do let __v1 ← Py.ext "posixpath.normpath" [(Py.toValue («text» : String))]; (Py.fromValue __v1 : Py.M String)); pure ((if Py.truthy __v2 then __v2 else "."))))

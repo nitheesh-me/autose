@@ -6,6 +6,14 @@ set_option linter.unusedVariables false
 set_option maxRecDepth 4096
 
 -- tui.commands
+structure Py.«tui».«commands».«Command» where
+  «name» : String
+  «description» : String
+  «handler» : Py.Value
+  deriving Repr, BEq, Inhabited, Lean.ToJson, Lean.FromJson
+
+instance : Py.Opaque Py.«tui».«commands».«Command» := ⟨⟩
+
 def Py.«tui».«commands».«_EDITED_SINCE» : (String × String × String × String) :=
   (Py.«logic».«common».«changes».«CHANGED_SINCE», Py.«logic».«common».«changes».«CHANGED_DURING_RUN», Py.«logic».«common».«changes».«NO_LONGER_INSIDE», Py.«logic».«common».«changes».«NO_LONGER_READABLE»)
 

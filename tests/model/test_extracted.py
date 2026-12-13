@@ -12,6 +12,8 @@ the Lean result, and requires the two to agree: the same value, or the same exce
 from __future__ import annotations
 
 import ast
+import builtins
+import contextlib
 import enum
 import functools
 import importlib
@@ -20,6 +22,7 @@ import os
 import struct
 import subprocess
 import sys
+import zlib
 from pathlib import Path
 from typing import Any
 
@@ -46,9 +49,9 @@ class Lean:
     def __init__(self) -> None:
         self.proc = subprocess.Popen([str(BINARY)], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
 
-    def __call__(self, fn: str, args: list[Any]) -> dict:
+    def __call__(self, fn: str, args: list[Any], oracle: list[dict] | None = None) -> dict:
         assert self.proc.stdin and self.proc.stdout
-        self.proc.stdin.write(json.dumps({"fn": fn, "args": args}) + "\n")
+        self.proc.stdin.write(json.dumps({"fn": fn, "args": args, "oracle": oracle or []}) + "\n")
         self.proc.stdin.flush()
         return json.loads(self.proc.stdout.readline())
 
@@ -129,6 +132,8 @@ def strategy(ty: dict, module: str, depth: int = 0) -> st.SearchStrategy:
         return st.recursive(scalar, lambda inner: st.one_of(
             st.lists(inner, max_size=3),
             st.dictionaries(st.sampled_from(lits) if lits else TEXT, inner, max_size=3)), max_leaves=6)
+    if k == "ext":
+        return st.just(None).map(lambda _: World.current.new_handle(ty))
     if k == "unit":
         return st.none()
     if k == "opt":
@@ -173,7 +178,7 @@ def encode(ty: dict, v: Any) -> Any:
         return v
     if k == "float":
         return {"f64": struct.unpack("<Q", struct.pack("<d", float(v)))[0]}
-    if k == "any":
+    if k in ("any", "ext"):
         return encode_any(v)
     if k == "unit":
         return None
@@ -216,7 +221,217 @@ def encode_any(v: Any) -> Any:
         return {"tuple": [encode_any(x) for x in v]}
     if isinstance(v, dict):
         return {"dict": [[encode_any(a), encode_any(b)] for a, b in v.items()]}
+    if isinstance(v, Handle):
+        return {"handle": [v.cls, v.id]}
     raise TypeError(f"not a Py.Value: {type(v).__name__}")
+
+
+# --------------------------------------------------------------------------- the outside world
+#
+# A translated function's calls out of src/ are `Py.ext` sites in Lean. Here each one is a
+# stand-in: it logs the call, answers with a value Hypothesis draws from the declared return type
+# (or raises one of the exceptions the surrounding `except` clauses catch), and the same answers
+# are replayed to Lean, which must make the same calls in the same order.
+
+EXT_SITES: dict[str, dict] = {}
+for _entry in FUNCS.values():
+    for _name, _site in _entry.get("ext", {}).items():
+        merged = EXT_SITES.setdefault(_name, {"kind": _site["kind"], "ret": _site["ret"], "raises": [], "targets": []})
+        for key in ("raises", "targets"):
+            for item in _site[key]:
+                if item not in merged[key]:
+                    merged[key].append(item)
+
+
+def closure(full: str) -> list[str]:
+    """``full`` and every extracted function it calls, transitively."""
+    seen: list[str] = []
+    todo = [full]
+    while todo:
+        f = todo.pop()
+        if f in seen or f not in FUNCS:
+            continue
+        seen.append(f)
+        todo.extend(FUNCS[f].get("calls", []))
+    return seen
+
+
+def exception_class(fullname: str) -> type | None:
+    short = fullname.rpartition(".")[2]
+    cls = getattr(builtins, short, None) if fullname.startswith("builtins.") else None
+    if cls is None:
+        try:
+            cls = resolve(fullname)
+        except Exception:
+            return None
+    try:
+        cls("x")
+    except Exception:
+        return None
+    return cls
+
+
+class World:
+    current: World | None = None
+
+    def __init__(self, data: st.DataObject, module: str) -> None:
+        self.data = data
+        self.module = module
+        self.calls: list[list] = []
+        self.answers: list[dict] = []
+        self.next_id = 1
+
+    def new_handle(self, ty: dict) -> Handle:
+        h = Handle(ty["name"], self.next_id, ty.get("ret"))
+        self.next_id += 1
+        return h
+
+    def call(self, name: str, args: list[Any], kwargs: dict[str, Any] | None = None) -> Any:
+        # ``str()`` of a dynamic value reaches ``__str__`` without a site the translator saw.
+        site = EXT_SITES.get(name) or {"kind": "method", "raises": [], "targets": [],
+                                       "ret": {"kind": "str"} if name.endswith(".__str__") else None}
+        if site["ret"] is None:
+            raise AssertionError(f"outside call {name} has no site")
+        enc = [encode_any(a) for a in args]
+        if kwargs:
+            enc.append({"dict": [[k, encode_any(v)] for k, v in kwargs.items()]})
+        self.calls.append([name, enc])
+        raises = [r for r in site["raises"] if exception_class(r[0]) is not None]
+        if raises and self.data.draw(st.integers(0, 3), label=f"{name} raises?") == 0:
+            fullname, mro = self.data.draw(st.sampled_from(raises), label=f"{name} raises")
+            exc = exception_class(fullname)(self.data.draw(TEXT, label="message"))
+            self.answers.append({"raise": [type(exc).__name__, mro, str(exc)]})
+            raise exc
+        ret = site["ret"]
+        if name == "callable.__call__" and args and isinstance(args[0], Handle) and args[0].ret:
+            ret = args[0].ret
+        # Python itself checks some answers: a length is never negative.
+        answer = st.integers(0, 40) if name.endswith(".__len__") else strategy(ret, self.module)
+        value = self.data.draw(answer, label=f"{name} returns")
+        self.answers.append({"ret": encode_any(value)})
+        return value
+
+
+def _world() -> World:
+    assert World.current is not None, "an outside call outside a test"
+    return World.current
+
+
+class Handle:
+    """A stand-in for an object from outside src/: every use is an outside call."""
+
+    __slots__ = ("cls", "id", "ret")
+
+    def __init__(self, cls: str, hid: int, ret: dict | None = None) -> None:
+        self.cls, self.id, self.ret = cls, hid, ret
+
+    def __getattr__(self, attr: str) -> Any:
+        if attr.startswith("__"):
+            raise AttributeError(attr)
+        name = f"{self.cls}.{attr}"
+        site = EXT_SITES.get(name)
+        if site is None:
+            raise AttributeError(name)
+        if site["kind"] == "attr":
+            return _world().call(name, [self])
+        return lambda *a, **k: _world().call(name, [self, *a], k)
+
+    def __call__(self, *a: Any, **k: Any) -> Any:
+        return _world().call("callable.__call__", [self, *a], k)
+
+    def __str__(self) -> str:
+        return _world().call(f"{self.cls}.__str__", [self])
+
+    def __format__(self, spec: str) -> str:
+        return str(self)
+
+    def __iter__(self) -> Any:
+        return iter(_world().call(f"{self.cls}.__iter__", [self]))
+
+    def __len__(self) -> int:
+        return _world().call(f"{self.cls}.__len__", [self])
+
+    def __eq__(self, other: object) -> bool:
+        return isinstance(other, Handle) and (other.cls, other.id) == (self.cls, self.id)
+
+    def __hash__(self) -> int:
+        return hash((self.cls, self.id))
+
+    def __bool__(self) -> bool:
+        return True
+
+    def __repr__(self) -> str:
+        return f"<{self.cls} #{self.id}>"
+
+
+def _binary(op: str) -> Any:
+    def forward(self: Handle, other: Any) -> Any:
+        return _world().call(f"{self.cls}.__{op}__", [self, other])
+
+    def backward(self: Handle, other: Any) -> Any:
+        return _world().call(f"{self.cls}.__r{op}__", [self, other])
+    return forward, backward
+
+
+for _op in ("add", "sub", "mul", "truediv", "floordiv", "mod", "or", "and"):
+    _f, _b = _binary(_op)
+    setattr(Handle, f"__{_op}__", _f)
+    setattr(Handle, f"__r{_op}__", _b)
+
+
+class FuncProxy:
+    """A module-level function or class from outside src/, as the code under test sees it."""
+
+    def __init__(self, name: str) -> None:
+        self.name = name
+
+    def __call__(self, *a: Any, **k: Any) -> Any:
+        return _world().call(self.name, list(a), k)
+
+
+class ModuleProxy:
+    """A module global (``os``, ``time``) whose listed attributes are stand-ins."""
+
+    def __init__(self, real: Any, routes: dict[tuple[str, ...], Any], prefix: tuple[str, ...] = ()) -> None:
+        self._real, self._routes, self._prefix = real, routes, prefix
+
+    def __getattr__(self, attr: str) -> Any:
+        path = self._prefix + (attr,)
+        if path in self._routes:
+            return self._routes[path]
+        if any(r[: len(path)] == path for r in self._routes):
+            return ModuleProxy(getattr(self._real, attr), self._routes, path)
+        return getattr(self._real, attr)
+
+
+@contextlib.contextmanager
+def outside_world(functions: list[str]) -> Any:
+    """Install the stand-ins every function in ``functions`` reaches, in their modules' globals."""
+    routes: dict[tuple[str, str], dict[tuple[str, ...], Any]] = {}
+    for f in functions:
+        for name, site in FUNCS[f].get("ext", {}).items():
+            for t in site["targets"]:
+                routes.setdefault((t["module"], t["global"]), {})[tuple(t["path"])] = FuncProxy(name)
+        for key, cls in FUNCS[f].get("ext_globals", {}).items():
+            module, _, dotted = key.partition(":")
+            glob, *path = dotted.split(".")
+            routes.setdefault((module, glob), {})[tuple(path)] = Handle(cls, zlib.crc32(key.encode()))
+    saved = []
+    try:
+        for (module, glob), table in routes.items():
+            mod = importlib.import_module(module)
+            missing = glob not in mod.__dict__
+            old = mod.__dict__.get(glob)
+            saved.append((mod, glob, missing, old))
+            setattr(mod, glob, table[()] if () in table else ModuleProxy(old if old is not None
+                                                                          else getattr(builtins, glob), table))
+        yield
+    finally:
+        for mod, glob, missing, old in reversed(saved):
+            if missing:
+                delattr(mod, glob)
+            else:
+                setattr(mod, glob, old)
 
 
 def normalise(ty: dict | None, j: Any) -> Any:
@@ -270,14 +485,21 @@ def test_extracted_agrees_with_python(full: str, lean: Lean) -> None:
               suppress_health_check=list(HealthCheck), derandomize=True)
     @given(st.data())
     def check(data: st.DataObject) -> None:
-        args = [data.draw(strategy(t, module), label=n) for n, t in params]
+        world = World(data, module)
+        World.current = world
         try:
-            want = ("ok", encode(entry["ret"], call_python(full, entry, list(args))))
-        except Exception as e:
-            want = ("raise", type(e).__name__)
-        reply = lean(full, [encode(t, a) for (_, t), a in zip(params, args, strict=False)])
+            args = [data.draw(strategy(t, module), label=n) for n, t in params]
+            with outside_world(closure(full)):
+                try:
+                    want = ("ok", encode(entry["ret"], call_python(full, entry, list(args))))
+                except Exception as e:
+                    want = ("raise", type(e).__name__)
+        finally:
+            World.current = None
+        reply = lean(full, [encode(t, a) for (_, t), a in zip(params, args, strict=False)], world.answers)
         assert "error" not in reply, reply
         got = ("ok", reply["ok"]) if "ok" in reply else ("raise", reply.get("raise"))
+        assert reply.get("trace", []) == world.calls, ("outside calls differ", full, args)
         if want[0] == "ok" and got[0] == "ok":
             assert normalise(entry["ret"], got[1]) == normalise(entry["ret"], want[1]), (full, args)
         else:

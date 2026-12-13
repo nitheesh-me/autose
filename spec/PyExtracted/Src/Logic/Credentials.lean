@@ -8,6 +8,13 @@ set_option maxRecDepth 4096
 def Py.«logic».«credentials».«CREDENTIALS_FILENAME» : String :=
   "credentials.yaml"
 
+structure Py.«logic».«credentials».«CredentialStore» where
+  «_path» : (Option Py.Value)
+  «_lock» : Py.Value
+  deriving Repr, BEq, Inhabited, Lean.ToJson, Lean.FromJson
+
+instance : Py.Opaque Py.«logic».«credentials».«CredentialStore» := ⟨⟩
+
 structure Py.«logic».«credentials».«KeyView» where
   «has_key» : Bool
   «masked» : String
@@ -17,6 +24,18 @@ structure Py.«logic».«credentials».«KeyView» where
   deriving Repr, DecidableEq, BEq, Inhabited, Lean.ToJson, Lean.FromJson
 
 instance : Py.Opaque Py.«logic».«credentials».«KeyView» := ⟨⟩
+
+structure Py.«logic».«credentials».«ProviderKey» where
+  «_store» : Py.«logic».«credentials».«CredentialStore»
+  «provider» : String
+  «key» : String
+  «_stamp» : (Option (Int × Int × Int))
+  «_seen» : String
+  «_elsewhere» : String
+  «_pinned» : Bool
+  deriving Repr, BEq, Inhabited, Lean.ToJson, Lean.FromJson
+
+instance : Py.Opaque Py.«logic».«credentials».«ProviderKey» := ⟨⟩
 
 def Py.«logic».«credentials».«_HEADER» : String :=
   "# AutoSE API keys. Written by AutoSE; readable by you alone (0600).\n# Never commit or share this file. Delete a key from the dashboard's settings,\n# or remove its entry here.\n"

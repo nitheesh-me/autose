@@ -31,3 +31,19 @@ def Py.«logic».«common».«tools».«filesystem».«_SKIP_DIRECTORIES» : (Li
 
 def Py.«logic».«common».«tools».«filesystem».«__all__» : (List String) :=
   ["read_file", "list_files", "search_files", "find_files", "write_file", "READ_FILE_DEFAULT_MAX_LINES", "READ_FILE_DEFAULT_MAX_CHARS"]
+
+def Py.«logic».«common».«tools».«filesystem».«_is_skipped» («path» : Py.Value) («root» : Py.Value) : Py.M Bool := do
+  let mut «parts» : (List String) := default
+  try
+    «parts» := (← (do let __v4 ← (do let __v3 ← (do let __v2 ← Py.ext "pathlib.Path.relative_to" [«path», «root»]; Py.ext "pathlib.Path.parts" [__v2]); (Py.fromValue __v3 : Py.M (List String))); pure ((Py.List.slice __v4 none (some (-1))))))
+  catch __e1 =>
+    if __e1.isa "ValueError" then
+      return false
+    else
+      throw __e1
+  return ((«parts».map (fun «part» => (Py.toValue ((Py.«logic».«common».«tools».«filesystem».«_SKIP_DIRECTORIES».contains «part») : Bool)))).any Py.truthy)
+
+def Py.«logic».«common».«tools».«filesystem».«_pattern_escapes» («pattern» : String) : Py.M Bool := do
+  let mut «text» : String := default
+  «text» := «pattern»
+  return (← (do if (Py.Str.startswithAny «text» [("/", "\\").1, ("/", "\\").2]) then pure true else (do if (← (do let __v2 ← (do let __v1 ← Py.ext "pathlib.Path" [(Py.toValue («text» : String))]; Py.ext "pathlib.Path.is_absolute" [__v1]); (Py.fromValue __v2 : Py.M Bool))) then pure true else (do let __v4 ← (do let __v3 ← Py.ext "re.split" [(Py.toValue ("[/\\\\]" : String)), (Py.toValue («text» : String))]; (Py.fromValue __v3 : Py.M (List Py.Value))); pure ((__v4.contains (Py.toValue (".." : String))))))))

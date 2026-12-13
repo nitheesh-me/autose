@@ -37,3 +37,12 @@ def Py.«logic».«common».«tools».«background».«_WAIT_STEP_SECONDS» : Fl
 
 def Py.«logic».«common».«tools».«background».«__all__» : (List String) :=
   ["start_in_background", "process_output", "stop_process", "FIRST_LOOK_SECONDS", "OUTPUT_DEFAULT_LINES", "OUTPUT_MAX_LINES", "WAIT_DEFAULT_SECONDS", "WAIT_MAX_SECONDS", "STILL_WORKING", "NO_BACKGROUND_PROCESSES"]
+
+def Py.«logic».«common».«tools».«background».«_ago» («started_at» : Float) : Py.M String := do
+  let mut «seconds» : Int := default
+  «seconds» := (← (do let __v4 ← (do let __v3 ← (do let __v2 ← (do let __v1 ← Py.ext "time.time" []; (Py.fromValue __v1 : Py.M Float)); pure ((__v2 - «started_at»))); Py.floatToInt __v3); pure ((max 0 __v4))))
+  if decide («seconds» < 60) then
+    return (Py.PyStr.str «seconds» ++ " s ago")
+  if decide («seconds» < 3600) then
+    return (← (do let __v6 ← (do let __v5 ← Py.floordiv «seconds» 60; pure (Py.PyStr.str __v5)); pure ((__v6 ++ " min ago"))))
+  return (← (do let __v10 ← (do let __v7 ← Py.floordiv «seconds» 3600; pure (Py.PyStr.str __v7)); let __v11 ← (do let __v9 ← (do let __v8 ← Py.mod «seconds» 3600; Py.floordiv __v8 60); pure (Py.PyStr.str __v9)); pure ((__v10 ++ " h " ++ __v11 ++ " min ago"))))

@@ -24,6 +24,23 @@ def Py.«logic».«workflows».«stages».«PLAN» : String :=
 def Py.«logic».«workflows».«stages».«READ_ONLY_HINT» : String :=
   "It may run ls, cat, head, tail, wc, grep, find, pwd, tree, file, stat, git log/show/ls-files/grep and python --version, joined with |, ||, && or ;, with no redirection, wildcard or $. For git status and git diff, use the git_status and git_diff tools."
 
+structure Py.«logic».«workflows».«stages».«StageSpec» where
+  «name» : String
+  «title» : String
+  «system_prompt» : String
+  «tool_names» : (List String)
+  «allowed_statuses» : (List String)
+  «guard» : (Option Py.Value)
+  «artifact» : String
+  «label» : String
+  «reads_only» : Bool
+  deriving Repr, BEq, Inhabited, Lean.ToJson, Lean.FromJson
+
+instance : Py.Opaque Py.«logic».«workflows».«stages».«StageSpec» := ⟨⟩
+
+def Py.«logic».«workflows».«stages».«StageSpec».«owns_ledger» («self» : Py.«logic».«workflows».«stages».«StageSpec») : Py.M Bool := do
+  return (Py.truthy «self».«allowed_statuses»)
+
 def Py.«logic».«workflows».«stages».«VALIDATE» : String :=
   "validate"
 

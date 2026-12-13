@@ -18,6 +18,24 @@ namespace Py
 
 open Lean
 
+/-- A Python value whose type the translation does not fix: `Any`, a union of builtins, or an
+object from outside `src/` (`handle`), or an object of a mutable class on the heap (`ref`). -/
+inductive Value where
+  | none
+  | bool (b : Bool)
+  | int (i : Int)
+  | float (f : Float)
+  | str (s : String)
+  | list (xs : List Value)
+  | tuple (xs : List Value)
+  | dict (es : List (Value × Value))
+  /-- An object from outside `src/` (a `Path`, a `Console`, a process result, a callback),
+  known only by its class and identity. -/
+  | handle (cls : String) (id : Nat)
+  /-- An object of a mutable `src/` class: an address in `World.heap`. -/
+  | ref (cls : String) (addr : Nat)
+  deriving Inhabited, Repr
+
 /-- A raised Python exception: its class, the class's MRO by name, and `str(exc)`. -/
 structure Exc where
   cls : String
@@ -25,7 +43,39 @@ structure Exc where
   msg : String
   deriving Repr, DecidableEq, Inhabited
 
-abbrev M := ExceptT Exc Option
+/-- A call out of the translated code, as made: what was called and with what. -/
+structure Call where
+  name : String
+  args : List Value
+  deriving Inhabited, Repr
+
+/-- The outside world's answer to a call, replayed in order. -/
+inductive Answer where
+  | ret (v : Value)
+  | raise (e : Exc)
+  deriving Inhabited, Repr
+
+/-- A heap object: its class and its attributes. -/
+structure Obj where
+  cls : String
+  attrs : List (String × Value)
+  deriving Inhabited, Repr
+
+/-- Everything a translated function can affect or observe beyond its arguments. -/
+structure World where
+  /-- Answers for the external calls still to come. -/
+  oracle : List Answer := []
+  /-- The external calls made so far. -/
+  trace : Array Call := #[]
+  heap : Array Obj := #[]
+  deriving Inhabited
+
+/-- Exceptions over world state: a `raise` keeps the calls made and heap writes done before it,
+as Python does. The `Option` at the bottom is for `partial_fixpoint` only. -/
+abbrev M := ExceptT Exc (StateT World Option)
+
+/-- Run a translated computation from a world. -/
+def run {α} (m : M α) (w : World) : Option (Except Exc α × World) := (m.run).run w
 
 instance {ε α} [DecidableEq ε] [DecidableEq α] : DecidableEq (Except ε α) := fun a b =>
   match a, b with
@@ -51,6 +101,18 @@ def builtinMro : String → List String
   | c => [c, "Exception", "BaseException"]
 
 def builtinRaise {α} (cls : String) (msg : String := "") : M α := raise cls (builtinMro cls) msg
+
+/-- A call out of the translated code: logged, then answered from the oracle. -/
+def ext (name : String) (args : List Value) : M Value := do
+  let w ← get
+  set { w with trace := w.trace.push ⟨name, args⟩ }
+  match w.oracle with
+  | [] => throw ⟨"OracleExhausted", ["OracleExhausted"], name⟩
+  | a :: rest =>
+    modify fun w => { w with oracle := rest }
+    match a with
+    | .ret v => pure v
+    | .raise e => throw e
 
 /-! ### Truthiness -/
 
@@ -418,9 +480,13 @@ def repr (s : String) : String :=
     if c == q then "\\" ++ String.singleton c
     else if c == '\\' then "\\\\"
     else if c == '\n' then "\\n" else if c == '\r' then "\\r" else if c == '\t' then "\\t"
-    else if c.toNat < 0x20 || c.toNat == 0x7f then
-      "\\x" ++ String.ofList (Nat.toDigits 16 c.toNat |>.reverse.take 2 |>.reverse |> fun d =>
-        if d.length < 2 then '0' :: d else d)
+    else if !inRanges Unicode.printableRanges c then
+      let hex (w : Nat) : String :=
+        let d := Nat.toDigits 16 c.toNat
+        String.ofList (List.replicate (w - d.length) '0' ++ d)
+      if c.toNat < 0x100 then "\\x" ++ hex 2
+      else if c.toNat < 0x10000 then "\\u" ++ hex 4
+      else "\\U" ++ hex 8
     else String.singleton c
   String.singleton q ++ String.join (s.toList.map esc) ++ String.singleton q
 
@@ -458,22 +524,12 @@ namespace Py
 
 open Lean
 
-inductive Value where
-  | none
-  | bool (b : Bool)
-  | int (i : Int)
-  | float (f : Float)
-  | str (s : String)
-  | list (xs : List Value)
-  | tuple (xs : List Value)
-  | dict (es : List (Value × Value))
-  deriving Inhabited, Repr
-
 namespace Value
 
 def typeName : Value → String
   | none => "NoneType" | bool _ => "bool" | int _ => "int" | float _ => "float" | str _ => "str"
   | list _ => "list" | tuple _ => "tuple" | dict _ => "dict"
+  | handle cls _ => cls | ref cls _ => cls
 
 /-- `isinstance(v, cls)` for the builtin classes a `Value` can be (`bool` is an `int`). -/
 def isa (v : Value) (cls : String) : Bool :=
@@ -497,6 +553,8 @@ partial def pyEq : Value → Value → Bool
       match bs.find? (fun (k', _) => pyEq k k') with
       | some (_, v') => pyEq v v'
       | Option.none => false
+  | handle c i, handle d j => c == d && i == j
+  | ref c i, ref d j => c == d && i == j
   | a, b =>
     match a.num?, b.num? with
     | some (.inl x), some (.inl y) => x == y
@@ -508,6 +566,7 @@ instance : BEq Value := ⟨pyEq⟩
 def truthy : Value → Bool
   | none => false | bool b => b | int i => i != 0 | float f => f != 0 | str s => s != ""
   | list xs => !xs.isEmpty | tuple xs => !xs.isEmpty | dict es => !es.isEmpty
+  | handle _ _ | ref _ _ => true
 
 /-- `repr(v)`, as CPython writes these builtin values. -/
 partial def pyRepr : Value → String
@@ -518,6 +577,8 @@ partial def pyRepr : Value → String
   | tuple [x] => "(" ++ pyRepr x ++ ",)"
   | tuple xs => "(" ++ ", ".intercalate (xs.map pyRepr) ++ ")"
   | dict es => "{" ++ ", ".intercalate (es.map fun (k, v) => pyRepr k ++ ": " ++ pyRepr v) ++ "}"
+  | handle cls id => s!"<{cls} #{id}>"
+  | ref cls a => s!"<{cls} @{a}>"
 
 /-- `str(v)`. -/
 def pyStr : Value → String
@@ -575,6 +636,19 @@ def items : Value → M (List (Value × Value))
 end Value
 
 instance : Truthy Value := ⟨Value.truthy⟩
+
+/-- `None` as `none`, anything else as `some`. -/
+def Value.toOption : Value → Option Value
+  | .none => Option.none  -- a bare `none` here would be `Value.none`, coerced to `some`
+  | v => some v
+
+/-- `str(v)`: an outside object answers through its `__str__`. -/
+def Value.strM : Value → M String
+  | .handle cls id => do
+    match ← ext (cls ++ ".__str__") [.handle cls id] with
+    | .str s => pure s
+    | v => v.typeError "__str__ returned non-string"
+  | v => pure v.pyStr
 instance : PyStr Value := ⟨Value.pyStr⟩
 
 /-- A typed value flowing into `Any`. -/
@@ -600,7 +674,13 @@ instance {α} [ToValue α] : ToValue (Option α) := ⟨fun | some a => toValue a
 instance {α} [ToValue α] : ToValue (List α) := ⟨fun xs => .list (xs.map toValue)⟩
 instance {κ ν} [ToValue κ] [ToValue ν] : ToValue (Dict κ ν) :=
   ⟨fun d => .dict (d.entries.map fun (k, v) => (toValue k, toValue v))⟩
-instance {α β} [ToValue α] [ToValue β] : ToValue (α × β) := ⟨fun (a, b) => .tuple [toValue a, toValue b]⟩
+/-- A Python tuple: `(a, (b, c))` in Lean is the flat `(a, b, c)` it stands for. -/
+class ToValueTuple (α : Type) where
+  items : α → List Value
+
+instance (priority := low) {α} [ToValue α] : ToValueTuple α := ⟨fun a => [toValue a]⟩
+instance {α β} [ToValue α] [ToValueTuple β] : ToValueTuple (α × β) := ⟨fun (a, b) => toValue a :: ToValueTuple.items b⟩
+instance {α β} [ToValue α] [ToValueTuple β] : ToValue (α × β) := ⟨fun p => .tuple (ToValueTuple.items p)⟩
 
 instance : FromValue String := ⟨fun | .str s => pure s | v => v.typeError "expected str, got"⟩
 instance : FromValue Int := ⟨fun | .int i => pure i | .bool b => pure (if b then 1 else 0)
@@ -613,6 +693,11 @@ instance {α} [FromValue α] : FromValue (Option α) :=
   ⟨fun | .none => pure none | v => some <$> fromValue v⟩
 instance {α} [FromValue α] : FromValue (List α) :=
   ⟨fun | .list xs | .tuple xs => xs.mapM fromValue | v => v.typeError "expected list, got"⟩
+instance {α β} [FromValue α] [FromValue β] : FromValue (α × β) :=
+  ⟨fun | .tuple [a, b] | .list [a, b] => do pure (← fromValue a, ← fromValue b)
+       | .tuple (a :: rest) | .list (a :: rest) => do pure (← fromValue a, ← fromValue (.tuple rest))
+       | v => v.typeError "expected a tuple, got"⟩
+
 instance {κ ν} [FromValue κ] [FromValue ν] : FromValue (Dict κ ν) :=
   ⟨fun | .dict es => do pure ⟨← es.mapM fun (k, v) => do pure (← fromValue k, ← fromValue v)⟩
        | v => v.typeError "expected dict, got"⟩
@@ -624,6 +709,8 @@ partial def Value.toJson : Value → Json
   | .tuple xs => Json.mkObj [("tuple", Json.arr (xs.map Value.toJson).toArray)]
   | .dict es => Json.mkObj [("dict", Json.arr (es.map fun (k, v) =>
       Json.arr #[k.toJson, v.toJson]).toArray)]
+  | .handle cls id => Json.mkObj [("handle", Json.arr #[cls, id])]
+  | .ref cls a => Json.mkObj [("ref", Json.arr #[cls, a])]
 
 partial def Value.fromJson? (j : Json) : Except String Value :=
   match j with
@@ -638,6 +725,10 @@ partial def Value.fromJson? (j : Json) : Except String Value :=
       return .list (← xs.toList.mapM Value.fromJson?)
     if let .ok xs := j.getObjValAs? (Array Json) "tuple" then
       return .tuple (← xs.toList.mapM Value.fromJson?)
+    if let .ok h := j.getObjValAs? (Array Json) "handle" then
+      return .handle (← (h.getD 0 .null).getStr?) (← (h.getD 1 .null).getNat?)
+    if let .ok h := j.getObjValAs? (Array Json) "ref" then
+      return .ref (← (h.getD 0 .null).getStr?) (← (h.getD 1 .null).getNat?)
     if let .ok es := j.getObjValAs? (Array (Array Json)) "dict" then
       return .dict (← es.toList.mapM fun e => do
         pure (← Value.fromJson? (e.getD 0 .null), ← Value.fromJson? (e.getD 1 .null)))
@@ -645,5 +736,19 @@ partial def Value.fromJson? (j : Json) : Except String Value :=
 
 instance : ToJson Value := ⟨Value.toJson⟩
 instance : FromJson Value := ⟨Value.fromJson?⟩
+
+end Py
+
+namespace Py
+
+open Lean
+
+/-- `{"ret": v}` or `{"raise": [cls, mro, msg]}`, as the tests record the outside world's answers. -/
+instance : FromJson Answer := ⟨fun j => do
+  if let .ok v := j.getObjVal? "ret" then return .ret (← fromJson? v)
+  let r ← j.getObjValAs? (Array Json) "raise"
+  return .raise ⟨← (r.getD 0 .null).getStr?, ← fromJson? (r.getD 1 .null), ← (r.getD 2 .null).getStr?⟩⟩
+
+instance : ToJson Call := ⟨fun c => Json.arr #[c.name, Json.arr (c.args.map toJson).toArray]⟩
 
 end Py

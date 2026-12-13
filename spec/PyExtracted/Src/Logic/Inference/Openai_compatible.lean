@@ -14,6 +14,9 @@ structure Py.«logic».«inference».«openai_compatible».«OpenAICompatibleCha
 
 instance : Py.Opaque Py.«logic».«inference».«openai_compatible».«OpenAICompatibleChatModel» := ⟨⟩
 
+def Py.«logic».«inference».«openai_compatible».«OpenAICompatibleChatModel».«_unreachable_message» («self» : Py.«logic».«inference».«openai_compatible».«OpenAICompatibleChatModel») («exc» : Py.Value) : Py.M String := do
+  return (← (do let __v2 ← (do let __v1 ← Py.ext "builtins.Exception.__str__" [«exc»]; (Py.fromValue __v1 : Py.M String)); pure (("could not reach the inference backend at " ++ «self».«_settings».«base_url» ++ ": " ++ __v2))))
+
 def Py.«logic».«inference».«openai_compatible».«OpenAICompatibleChatModel».«model» («self» : Py.«logic».«inference».«openai_compatible».«OpenAICompatibleChatModel») : Py.M String := do
   return «self».«_settings».«model»
 
@@ -101,6 +104,12 @@ def Py.«logic».«inference».«openai_compatible».«_TRANSIENT_RETRY_DELAYS»
 
 def Py.«logic».«inference».«openai_compatible».«_Tail».«held» («self» : Py.«logic».«inference».«openai_compatible».«_Tail») : Py.M Int := do
   return (min «self».«length» Py.«logic».«inference».«openai_compatible».«_REPEAT_WINDOW»)
+
+structure Py.«logic».«inference».«openai_compatible».«_TransientInferenceError» where
+  «final» : Py.Value
+  deriving Repr, BEq, Inhabited, Lean.ToJson, Lean.FromJson
+
+instance : Py.Opaque Py.«logic».«inference».«openai_compatible».«_TransientInferenceError» := ⟨⟩
 
 def Py.«logic».«inference».«openai_compatible».«__all__» : (List String) :=
   ["OpenAICompatibleChatModel"]

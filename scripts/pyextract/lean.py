@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import hashlib
 import re
+import zlib
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
@@ -60,7 +61,7 @@ class LTy:
             return "Unit"
         if k == "float":
             return "Float"
-        if k == "any":
+        if k in ("any", "ext"):
             return "Py.Value"
         if k == "opt":
             return f"(Option {self.args[0].lean()})"
@@ -83,11 +84,20 @@ class LTy:
             return {"kind": "set", "args": [self.args[0].json()]}
         if self.kind == "user":
             return {"kind": "user", "name": self.pyname}
+        if self.kind == "ext":
+            out: dict = {"kind": "ext", "name": self.name}
+            if self.args:
+                out["ret"] = self.args[0].json()
+            return out
         if self.args:
             return {"kind": self.kind, "args": [a.json() for a in self.args]}
         return {"kind": self.kind}
 
 
+SRC_PACKAGES = {"logic", "tui", "gui"}
+#: Builtins that reach outside the program; the rest are modelled in the prelude or refused.
+EFFECTFUL_BUILTINS = {"builtins.print", "builtins.open", "builtins.input", "builtins.id",
+                      "builtins.exit", "builtins.quit"}
 STR, INT, BOOL, UNIT, FLOAT = LTy("str"), LTy("int"), LTy("bool"), LTy("unit"), LTy("float")
 ANY = LTy("any")
 BUILTIN_CLASSES = {"builtins.str": "str", "builtins.int": "int", "builtins.bool": "bool",
@@ -99,7 +109,13 @@ STR_METHODS = {"lower", "upper", "strip", "lstrip", "rstrip", "startswith", "end
 
 
 def _has_float(t: LTy) -> bool:
-    return t.kind in ("float", "any") or any(_has_float(a) for a in t.args)
+    """No ``DecidableEq`` (``Float``, ``Py.Value``) anywhere inside."""
+    return t.kind in ("float", "any", "ext") or any(_has_float(a) for a in t.args)
+
+
+def ext_ty(name: str) -> LTy:
+    """An object from outside ``src/``: a handle, known by class and identity."""
+    return LTy("ext", name=name)
 
 
 def opt(t: LTy) -> LTy:
@@ -181,6 +197,10 @@ class FnResult:
     is_method_of: str = ""
     kind: str = "function"  # function method staticmethod property const
     kwonly: list[str] = field(default_factory=list)
+    #: Calls out of ``src/``: name -> {"kind", "ret", "raises", "target"} (see ``FnTranslator.ext``).
+    ext: dict[str, dict] = field(default_factory=dict)
+    #: Outside objects held in module globals: "module.name" -> class.
+    ext_globals: dict[str, str] = field(default_factory=dict)
 
 
 @dataclass
@@ -269,6 +289,7 @@ class Translator:
             if fn in ("builtins.list", "typing.Sequence", "collections.abc.Sequence",
                       "typing.Iterable", "collections.abc.Iterable", "builtins.tuple",
                       "typing.Iterator", "collections.abc.Iterator", "typing.MutableSequence",
+                      "typing.Generator", "collections.abc.Generator",
                       "collections.abc.MutableSequence", "collections.abc.Collection",
                       "typing.Collection"):
                 return lst(self.ty(p.args[0], where) if p.args else UNIT)
@@ -285,7 +306,9 @@ class Translator:
                         raise Unsupported("generic-class", fn)
                     return LTy("user", name=lean_name(fn), pyname=fn)
                 return LTy("user", name=lean_name(fn), pyname=fn)
-            raise Unsupported("type:" + fn, where)
+            if fn.split(".")[0] in SRC_PACKAGES:
+                raise Unsupported("type:" + fn, where)
+            return ext_ty(fn)
         if isinstance(p, T.TupleType):
             if p.partial_fallback.type.fullname != "builtins.tuple":
                 fn = p.partial_fallback.type.fullname
@@ -301,11 +324,14 @@ class Translator:
             if len(rtys) == 1:
                 (only,) = rtys
                 return opt(only) if nones else only
+            if not any(_user_types(t) for t in rtys):
+                return ANY  # a union of builtins and outside objects: dynamic, narrowed by isinstance
             raise Unsupported("union", str(p))
         if isinstance(p, T.AnyType):
             return ANY
         if isinstance(p, T.CallableType):
-            raise Unsupported("callable-value", where)
+            # The return type rides along, so the tests' stand-in knows what to answer.
+            return LTy("ext", (self._ty(p.ret_type, where),), name="callable")
         if isinstance(p, T.TypedDictType):
             raise Unsupported("TypedDict", where)
         if isinstance(p, T.TypeVarType):
@@ -498,6 +524,57 @@ class FnTranslator:
     def any_method(self, recv: Tm, m: str, e: N.CallExpr) -> Tm:
         return _any_method(self, recv, m, e)
 
+    # ---------------------------------------------------------------- the outside world
+    def ext(self, name: str, kind: str, args: list[Tm], ret: LTy, target: dict | None = None,
+            kwargs: list[tuple[str, Tm]] | None = None) -> Tm:
+        """A call out of ``src/``: ``Py.ext name args``, answered by the replayed oracle.
+
+        The site is recorded for the tests: what Python must patch (``target``), what the call
+        returns, and which exceptions the enclosing ``except`` clauses would catch from it.
+        """
+        kwargs = kwargs or []
+        if _user_types(ret) or any(_user_types(a.ty) for a in args) or any(_user_types(v.ty) for _, v in kwargs):
+            raise Unsupported("src-object-across-boundary", name)
+        vals = [self.coerce(a, ANY) for a in args] + [self.coerce(v, ANY) for _, v in kwargs]
+        names = [k for k, _ in kwargs]
+        npos = len(args)
+
+        def build(cs: list[str]) -> str:
+            items = list(cs[:npos])
+            if names:
+                items.append("(Py.Value.dict [" + ", ".join(
+                    f"(Py.Value.str {lean_str(k)}, {c})" for k, c in zip(names, cs[npos:], strict=True)) + "])")
+            return f"Py.ext {lean_str(name)} [" + ", ".join(items) + "]"
+        r = bind(vals, build, ANY)
+        code = _flatten_mon(r) if r.mon else r.code
+        site = self.res.ext.setdefault(name, {"kind": kind, "ret": ret.json(), "raises": [], "targets": []})
+        for cls, mro in (c for frame in self.handlers for c in frame):
+            if [cls, mro] not in site["raises"]:
+                site["raises"].append([cls, mro])
+        if target is not None and target not in site["targets"]:
+            site["targets"].append(target)
+        return self.coerce(Tm(code, True, ANY), ret)
+
+    def module_path(self, e: N.Expression) -> tuple[str, list[str], str] | None:
+        """``os.path`` as written in this module: (global name, attribute path, module fullname)."""
+        if isinstance(e, N.NameExpr) and isinstance(e.node, N.MypyFile):
+            return e.name, [], e.node.fullname
+        if isinstance(e, N.MemberExpr) and isinstance(e.node, N.MypyFile):
+            inner = self.module_path(e.expr)
+            if inner is not None:
+                return inner[0], inner[1] + [e.name], e.node.fullname
+        return None
+
+    def target(self, glob: str, path: list[str]) -> dict:
+        return {"module": self.res.module, "global": glob, "path": path}
+
+    def ext_global(self, glob: str, path: list[str], cls: str) -> Tm:
+        """An outside object held in a module global (``os.environ``, a compiled pattern):
+        a fixed handle, which the tests install in place of the real object."""
+        key = f"{self.res.module}:{glob}" + "".join("." + p for p in path)
+        self.res.ext_globals[key] = cls
+        return Tm(f"(Py.Value.handle {lean_str(cls)} {handle_id(key)})", False, ext_ty(cls))
+
     def __init__(self, tr: Translator, f: N.FuncDef, res: FnResult) -> None:
         self.tr = tr
         self.f = f
@@ -506,6 +583,8 @@ class FnTranslator:
         self.fresh_locals: set[str] = set()
         self.exc_var: list[str] = []
         self.ret: LTy = UNIT
+        #: The exception classes each enclosing ``try`` catches, innermost last.
+        self.handlers: list[list[tuple[str, list[str]]]] = []
 
     # ---------------------------------------------------------------- driver
     def run(self) -> None:
@@ -860,7 +939,19 @@ class FnTranslator:
             raise Unsupported("try-else")
         ev = f"__e{_fresh()}"
         out = [ind + "try"]
-        out += self.block(s.body.body, d + 1)
+        frame: list[tuple[str, list[str]]] = []
+        for typ in s.types:
+            names = [] if typ is None else typ.items if isinstance(typ, N.TupleExpr) else [typ]
+            if typ is None:
+                frame.append(("Exception", ["Exception", "BaseException"]))
+            for nm in names:
+                if isinstance(nm, (N.NameExpr, N.MemberExpr)) and isinstance(nm.node, N.TypeInfo):
+                    frame.append((nm.node.fullname, [b.name for b in nm.node.mro if b.fullname != "builtins.object"]))
+        self.handlers.append(frame)
+        try:
+            out += self.block(s.body.body, d + 1)
+        finally:
+            self.handlers.pop()
         out.append(ind + f"catch {ev} =>")
         first = True
         for typ, var, body in zip(s.types, s.vars, s.handlers, strict=False):
@@ -940,7 +1031,10 @@ class FnTranslator:
         if t.ty.kind == "str":
             return t
         if t.ty.kind == "any":
-            return bind([t], lambda cs: f"(Py.Value.pyStr {par(cs[0])})", STR)
+            # A dynamic value may be an outside object, whose ``str`` is its own ``__str__``.
+            return Tm(_flatten_mon(bind([t], lambda cs: f"Py.Value.strM {par(cs[0])}", STR)), True, STR)
+        if t.ty.kind == "ext":
+            return self.ext(f"{t.ty.name}.__str__", "method", [t], STR)
         if t.ty.kind in ("int", "bool", "unit") or (t.ty.kind == "opt" and t.ty.args[0].kind in ("str", "int", "bool")):
             return bind([t], lambda cs: f"Py.PyStr.str {par(cs[0])}", STR)
         if t.ty.kind == "user":
@@ -959,6 +1053,9 @@ class FnTranslator:
             return bind([t], lambda cs: f"({par(cs[0])}.toList.map String.singleton)", lst(STR))
         if t.ty.kind == "any":
             return Tm(_flatten_mon(bind([t], lambda cs: f"Py.Value.iter {par(cs[0])}", lst(ANY))), True, lst(ANY))
+        if t.ty.kind == "ext":
+            elem = self.iter_elem(e)
+            return self.ext(f"{t.ty.name}.__iter__", "method", [t], lst(elem))
         if t.ty.kind == "tuple" and len(set(t.ty.args)) == 1:
             n = len(t.ty.args)
             return bind([t], lambda cs: _tuple_to_list(cs[0], n), lst(t.ty.args[0]))
@@ -970,6 +1067,18 @@ class FnTranslator:
             items = [self.expr_as(i, want.args[0]) for i in e.items]
             return bind(items, lambda cs: "[" + ", ".join(cs) + "]", want)
         return self.coerce(self.expr(e), want)
+
+    def iter_elem(self, e: N.Expression) -> LTy:
+        """What iterating an outside object yields, from mypy's view of ``iter(e)``."""
+        p = get_proper_type(self.tr.types.get(e))
+        if isinstance(p, T.Instance):
+            for base in p.type.mro:
+                if base.fullname in ("typing.Iterable", "collections.abc.Iterable", "typing.Iterator",
+                                     "collections.abc.Iterator"):
+                    from mypy.maptype import map_instance_to_supertype
+                    sup = map_instance_to_supertype(p, base)
+                    return self.tr.ty(sup.args[0]) if sup.args else ANY
+        return ANY
 
     def mtype(self, e: N.Expression) -> LTy:
         return self.tr.ty(self.tr.types.get(e), f"expr line {e.line}")
@@ -1135,12 +1244,27 @@ class FnTranslator:
         if e.name in self.exc_var:
             raise Unsupported("exception-object")
         node = e.node
+        if isinstance(node, N.Var) and node.fullname in self.tr.consts and self.is_ext_const(node):
+            return self.ext_global(e.name, [], self.tr.ty(node.type).name)
         if isinstance(node, N.Var) and node.fullname in self.tr.consts:
             return self.const_ref(node)
+        if isinstance(node, N.Var) and e.kind == N.GDEF and node.type is not None and \
+                node.fullname.split(".")[0] not in SRC_PACKAGES:
+            t = self.mtype(e)
+            if t.kind == "ext":
+                return self.ext_global(e.name, [], t.name)
         if isinstance(node, N.Var) and e.name in self.locals:
             t = Tm(ident(e.name), False, self.locals[e.name])
             return self.coerce(t, self.mtype(e))
         raise Unsupported("name", e.fullname or e.name)
+
+    def is_ext_const(self, node: N.Var) -> bool:
+        """A module constant holding an outside object (``re.compile(...)``): not translated as a
+        constant; read as a fixed handle."""
+        try:
+            return node.type is not None and self.tr.ty(node.type).kind == "ext"
+        except Unsupported:
+            return False
 
     def const_ref(self, node: N.Var) -> Tm:
         self.res.calls.add(node.fullname)
@@ -1154,12 +1278,20 @@ class FnTranslator:
             self.res.uses_types.add(info.fullname)
             return Tm(f"{lean_name(info.fullname)}.{ident(e.name)}", False,
                       LTy("user", name=lean_name(info.fullname), pyname=info.fullname))
-        if isinstance(e.expr, N.NameExpr) and isinstance(e.expr.node, N.MypyFile):
+        mp = self.module_path(e.expr)
+        if mp is not None:
+            glob, path, modname = mp
             node = e.node
-            if isinstance(node, N.Var) and node.fullname in self.tr.consts:
+            if isinstance(node, N.Var) and node.fullname in self.tr.consts and not self.is_ext_const(node):
                 return self.const_ref(node)
+            if modname.split(".")[0] not in SRC_PACKAGES and isinstance(node, N.Var):
+                t = self.mtype(e)
+                if t.kind == "ext":
+                    return self.ext_global(glob, path + [e.name], t.name)
             raise Unsupported("module-attr", e.fullname)
         base = self.expr(e.expr)
+        if base.ty.kind == "ext":
+            return self.ext(f"{base.ty.name}.{e.name}", "attr", [base], self.mtype(e))
         if base.ty.kind == "user":
             info = self.tr.classes.get(base.ty.pyname)
             if info is not None and info.is_enum and e.name == "value":
@@ -1350,6 +1482,12 @@ class FnTranslator:
 
     def binop(self, op: str, a: Tm, b: Tm, want: LTy) -> Tm:
         k = (a.ty.kind, b.ty.kind)
+        dunder = {"+": "add", "-": "sub", "*": "mul", "/": "truediv", "//": "floordiv", "%": "mod",
+                  "|": "or", "&": "and"}.get(op)
+        if dunder and k[0] == "ext":
+            return self.ext(f"{a.ty.name}.__{dunder}__", "method", [a, b], want)
+        if dunder and k[1] == "ext":
+            return self.ext(f"{b.ty.name}.__r{dunder}__", "method", [b, a], want)
         if ("float" in k and set(k) <= {"float", "int", "bool"}) or (k == ("int", "int") and op == "/"):
             fa = self.coerce(a, FLOAT)
             fb = self.coerce(b, FLOAT)
@@ -1389,14 +1527,23 @@ class FnTranslator:
             return Tm(t.code, t.mon, want)
         if want.kind == "opt" and have.kind == "unit":
             return bind([t], lambda cs: "none", want) if t.mon else Tm("none", False, want)
+        if want.kind == "opt" and have.kind in ("any", "ext") and want.args[0].kind in ("any", "ext"):
+            # ``re.Match | None`` arrives as a Value: its None is Lean's ``none``.
+            return bind([t], lambda cs: f"(Py.Value.toOption {par(cs[0])})", want)
         if want.kind == "opt" and (have == want.args[0] or _same_shape(have, want.args[0])):
             return bind([t], lambda cs: f"(some {cs[0]})", want)
         if have.kind == "opt" and (have.args[0] == want or _same_shape(have.args[0], want)):
             return bind([t], lambda cs: f"(Py.narrow {par(cs[0])})", want)
+        if want.kind in ("any", "ext") and have.kind in ("any", "ext"):
+            return Tm(t.code, t.mon, want)
+        if want.kind == "ext":
+            raise Unsupported("coerce", f"{have.lean()} → outside object {want.name}")
+        if have.kind == "ext":
+            raise Unsupported("coerce", f"outside object {have.name} → {want.lean()}")
         if want.kind == "any" and have.kind != "any":
             if _user_types(have):
                 raise Unsupported("object-into-Any", have.lean())
-            return bind([t], lambda cs: f"(Py.toValue {par(cs[0])})", ANY)
+            return bind([t], lambda cs: f"(Py.toValue ({cs[0]} : {have.lean()}))", ANY)
         if have.kind == "any" and want.kind != "any":
             if _user_types(want):
                 raise Unsupported("Any-into-object", want.lean())
@@ -1445,10 +1592,26 @@ class FnTranslator:
         if isinstance(callee, N.NameExpr):
             node = callee.node
             fn = callee.fullname
-            if fn and fn.startswith("builtins."):
-                return self.builtin_call(fn[len("builtins."):], e)
+            if (fn and fn.startswith("builtins.") and not isinstance(node, N.TypeInfo)) or \
+                    fn in ("builtins.str", "builtins.int", "builtins.bool", "builtins.float", "builtins.list",
+                           "builtins.dict", "builtins.set", "builtins.frozenset", "builtins.tuple"):
+                try:
+                    return self.builtin_call(fn[len("builtins."):], e)
+                except Unsupported as ex:
+                    if not ex.key.startswith(("builtin:", "builtin-kwargs:")) or fn not in EFFECTFUL_BUILTINS:
+                        raise
+                    return self.ext_call_expr(fn, e, self.target(callee.name, []))
+            if isinstance(node, N.TypeInfo) and node.fullname not in self.tr.classes:
+                return self.ext_call_expr(node.fullname, e, self.target(callee.name, []), kind="new")
             if isinstance(node, N.TypeInfo):
                 return self.construct(node, e)
+            if isinstance(node, (N.FuncDef, N.Decorator, N.OverloadedFuncDef)) and fn and \
+                    fn.split(".")[0] not in SRC_PACKAGES:
+                return self.ext_call_expr(fn, e, self.target(callee.name, []))
+            if isinstance(node, N.Var) and node.type is not None and \
+                    isinstance(get_proper_type(node.type), T.CallableType):
+                f = self.expr(callee)
+                return self.ext_call_expr("callable.__call__", e, None, recv=f)
             if isinstance(node, (N.FuncDef, N.Decorator, N.OverloadedFuncDef)):
                 f = node.func if isinstance(node, N.Decorator) else node
                 full = f.fullname if not isinstance(node, N.OverloadedFuncDef) else node.fullname
@@ -1456,8 +1619,14 @@ class FnTranslator:
             raise Unsupported("call-name", fn or callee.name)
         if isinstance(callee, N.MemberExpr):
             # module.function(...)
-            if isinstance(callee.expr, N.NameExpr) and isinstance(callee.expr.node, N.MypyFile):
+            mp = self.module_path(callee.expr)
+            if mp is not None:
+                glob, path, modname = mp
                 node = callee.node
+                if modname.split(".")[0] not in SRC_PACKAGES:
+                    full = f"{modname}.{callee.name}"
+                    kind = "new" if isinstance(node, N.TypeInfo) else "call"
+                    return self.ext_call_expr(full, e, self.target(glob, path + [callee.name]), kind=kind)
                 if isinstance(node, (N.FuncDef, N.Decorator)):
                     f = node.func if isinstance(node, N.Decorator) else node
                     return self.call_function(f.fullname, [], e.args, e, kinds=e.arg_kinds, names=e.arg_names)
@@ -1480,9 +1649,32 @@ class FnTranslator:
                         return self.call_function(f.fullname, [], e.args, e, kinds=e.arg_kinds, names=e.arg_names)
                     return self.call_function(f.fullname, [recv], e.args, e, kinds=e.arg_kinds,
                                               names=e.arg_names, bound=True)
+                tres = self.tr.translate_type(recv.ty.pyname)
+                ft = dict(tres.fields).get(callee.name) if tres.ok else None
+                if ft is not None and ft.kind == "ext" and ft.name == "callable":
+                    f = bind([recv], lambda cs: f"{par(cs[0])}.{ident(callee.name)}", ft)
+                    return self.ext_call_expr("callable.__call__", e, None, recv=f)
                 raise Unsupported("method", f"{recv.ty.pyname}.{callee.name}")
+            if recv.ty.kind == "ext":
+                name = "callable.__call__" if recv.ty.name == "callable" else f"{recv.ty.name}.{callee.name}"
+                if recv.ty.name == "callable":
+                    raise Unsupported("method-of-callable", callee.name)
+                return self.ext_call_expr(name, e, None, recv=recv, kind="method")
             return self.method_call(recv, callee.name, e)
         raise Unsupported("call-expr", type(callee).__name__)
+
+    def ext_call_expr(self, name: str, e: N.CallExpr, target: dict | None, recv: Tm | None = None,
+                      kind: str = "call") -> Tm:
+        pos: list[Tm] = [] if recv is None else [recv]
+        kw: list[tuple[str, Tm]] = []
+        for a, k, nm in zip(e.args, e.arg_kinds, e.arg_names, strict=True):
+            if k == N.ARG_POS:
+                pos.append(self.expr(a))
+            elif k == N.ARG_NAMED:
+                kw.append((nm, self.expr(a)))
+            else:
+                raise Unsupported("ext-star-args", name)
+        return self.ext(name, kind, pos, self.mtype(e), target, kw)
 
     def call_function(self, full: str, pre: list[Tm], args: list[N.Expression], e: N.Expression,
                       kinds: list[N.ArgKind] | None = None, names: list[str | None] | None = None,
@@ -1502,13 +1694,17 @@ class FnTranslator:
         kinds = kinds or [N.ARG_POS] * len(args)
         names = names or [None] * len(args)
         pos = len(pre)
+        pnames = [p.variable.name for p in params]
         for a, k, nm in zip(args, kinds, names, strict=False):
             if k == N.ARG_POS:
+                if pos >= len(slots):
+                    raise Unsupported("call-extra-args", full)
                 slots[pos] = a
                 pos += 1
             elif k == N.ARG_NAMED:
-                idx = [p.variable.name for p in params].index(nm)
-                slots[idx] = a
+                if nm not in pnames:
+                    raise Unsupported("call-kwargs-into-**", full)
+                slots[pnames.index(nm)] = a
             else:
                 raise Unsupported("call-star-args")
         ct = f.type
@@ -1617,6 +1813,8 @@ class FnTranslator:
                 return Tm(str(len(args[0].ty.args)), False, INT)
             if k == "any":
                 return Tm(_flatten_mon(bind(args, lambda cs: f"Py.Value.len {par(cs[0])}", INT)), True, INT)
+            if k == "ext":
+                return self.ext(f"{args[0].ty.name}.__len__", "method", args, INT)
             if fn is None:
                 raise Unsupported("len-of", args[0].ty.lean())
             return bind(args, lambda cs: f"({fn} {par(cs[0])})", INT)
@@ -1842,6 +2040,11 @@ def _any_method(self: FnTranslator, recv: Tm, m: str, e: N.CallExpr) -> Tm:
     raise Unsupported(f"method:any.{m}")
 
 
+def handle_id(key: str) -> int:
+    """A stable identity for an outside object in a global (the tests compute the same)."""
+    return zlib.crc32(key.encode())
+
+
 def _raise(e: Exception) -> list[str]:
     raise e
 
@@ -1888,6 +2091,8 @@ def _tuple_to_list(v: str, n: int) -> str:
 
 
 def _same_shape(a: LTy, b: LTy) -> bool:
+    if a.kind in ("any", "ext") and b.kind in ("any", "ext"):
+        return True
     if a.kind != b.kind:
         return False
     if a.kind == "user":

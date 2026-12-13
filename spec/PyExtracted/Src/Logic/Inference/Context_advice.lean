@@ -25,7 +25,7 @@ def Py.«logic».«inference».«context_advice».«ContextAdvice».«needs_atte
   return ([("warning", "blocking").1, ("warning", "blocking").2].contains «self».«level»)
 
 def Py.«logic».«inference».«context_advice».«ContextAdvice».«to_dict» («self» : Py.«logic».«inference».«context_advice».«ContextAdvice») : Py.M (Py.Dict String Py.Value) := do
-  return (Py.Dict.ofList [("level", (Py.toValue «self».«level»)), ("served", (Py.toValue «self».«served»)), ("maximum", (Py.toValue «self».«maximum»)), ("recommended", (Py.toValue «self».«recommended»)), ("summary", (Py.toValue «self».«summary»)), ("detail", (Py.toValue «self».«detail»)), ("remedy", (Py.toValue «self».«remedy»)), ("adjustable", (Py.toValue «self».«adjustable»))])
+  return (Py.Dict.ofList [("level", (Py.toValue («self».«level» : String))), ("served", (Py.toValue («self».«served» : (Option Int)))), ("maximum", (Py.toValue («self».«maximum» : (Option Int)))), ("recommended", (Py.toValue («self».«recommended» : (Option Int)))), ("summary", (Py.toValue («self».«summary» : String))), ("detail", (Py.toValue («self».«detail» : String))), ("remedy", (Py.toValue («self».«remedy» : String))), ("adjustable", (Py.toValue («self».«adjustable» : Bool)))])
 
 structure Py.«logic».«inference».«context_advice».«WindowChoice» where
   «tokens» : Int
@@ -37,7 +37,7 @@ structure Py.«logic».«inference».«context_advice».«WindowChoice» where
 instance : Py.Opaque Py.«logic».«inference».«context_advice».«WindowChoice» := ⟨⟩
 
 def Py.«logic».«inference».«context_advice».«WindowChoice».«to_dict» («self» : Py.«logic».«inference».«context_advice».«WindowChoice») : Py.M (Py.Dict String Py.Value) := do
-  return (Py.Dict.ofList [("tokens", (Py.toValue «self».«tokens»)), ("note", (Py.toValue «self».«note»)), ("current", (Py.toValue «self».«current»)), ("recommended", (Py.toValue «self».«recommended»))])
+  return (Py.Dict.ofList [("tokens", (Py.toValue («self».«tokens» : Int))), ("note", (Py.toValue («self».«note» : String))), ("current", (Py.toValue («self».«current» : Bool))), ("recommended", (Py.toValue («self».«recommended» : Bool)))])
 
 def Py.«logic».«inference».«context_advice».«_FULLY_ON_GPU» : Float :=
   (Float.ofScientific 99899999999999999911182158029987476766109466552734375 true 53)

@@ -8,5 +8,18 @@ set_option maxRecDepth 4096
 def Py.«tui».«keys».«CTRL_O» : String :=
   "\x0f"
 
+structure Py.«tui».«keys».«KeyReader» where
+  «_stream» : Py.Value
+  «_saved» : (Option (List Py.Value))
+  deriving Repr, BEq, Inhabited, Lean.ToJson, Lean.FromJson
+
+instance : Py.Opaque Py.«tui».«keys».«KeyReader» := ⟨⟩
+
+def Py.«tui».«keys».«KeyReader».«active» («self» : Py.«tui».«keys».«KeyReader») : Py.M Bool := do
+  return «self».«_saved».isSome
+
 def Py.«tui».«keys».«__all__» : (List String) :=
   ["KeyReader", "CTRL_O", "strip_escapes"]
+
+def Py.«tui».«keys».«strip_escapes» («text» : String) : Py.M String := do
+  return (← (do let __v1 ← Py.ext "re.Pattern.sub" [(Py.Value.handle "re.Pattern" 1970220912), (Py.toValue ("" : String)), (Py.toValue («text» : String))]; (Py.fromValue __v1 : Py.M String)))

@@ -26,7 +26,7 @@ structure Py.«gui».«automation».«_Report» where
 instance : Py.Opaque Py.«gui».«automation».«_Report» := ⟨⟩
 
 def Py.«gui».«automation».«_Report».«frame» («self» : Py.«gui».«automation».«_Report») : Py.M (Py.Dict String Py.Value) := do
-  return (Py.Dict.ofList [("kind", (Py.toValue "automation")), ("at", (Py.toValue «self».«now»)), ("manual", (Py.toValue «self».«manual»)), ("ran", (Py.toValue «self».«ran»)), ("skipped", (Py.toValue «self».«skipped»)), ("checked", (Py.toValue «self».«checked»))])
+  return (Py.Dict.ofList [("kind", (Py.toValue ("automation" : String))), ("at", (Py.toValue («self».«now» : Float))), ("manual", (Py.toValue («self».«manual» : Bool))), ("ran", (Py.toValue («self».«ran» : (List (Py.Dict String Py.Value))))), ("skipped", (Py.toValue («self».«skipped» : (List (Py.Dict String Py.Value))))), ("checked", (Py.toValue («self».«checked» : (List (Py.Dict String Py.Value)))))])
 
 def Py.«gui».«automation».«__all__» : (List String) :=
   ["TICK_SECONDS", "Desk", "AutomationRunner", "SkippedRun"]
@@ -43,4 +43,4 @@ def Py.«gui».«automation».«_check_item» («watcher» : Py.«logic».«auto
         «label» := "triggered"
       else
         «label» := "no change"
-  return (Py.Dict.ofList [("type", (Py.toValue "watcher")), ("id", (Py.toValue «watcher».«id»)), ("name", (Py.toValue «watcher».«name»)), ("outcome", (Py.toValue «label»)), ("exit_code", (Py.toValue «outcome».«exit_code»))])
+  return (Py.Dict.ofList [("type", (Py.toValue ("watcher" : String))), ("id", (Py.toValue («watcher».«id» : String))), ("name", (Py.toValue («watcher».«name» : String))), ("outcome", (Py.toValue («label» : String))), ("exit_code", (Py.toValue («outcome».«exit_code» : (Option Int))))])

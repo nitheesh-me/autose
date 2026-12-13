@@ -51,7 +51,7 @@ def Py.«logic».«inference».«types».«StreamChunk».«is_final» («self» 
   return «self».«result».isSome
 
 def Py.«logic».«inference».«types».«ToolCall».«to_payload» («self» : Py.«logic».«inference».«types».«ToolCall») : Py.M (Py.Dict Py.Value Py.Value) := do
-  return (Py.Dict.ofList [((Py.toValue "id"), (Py.toValue «self».«id»)), ((Py.toValue "type"), (Py.toValue "function")), ((Py.toValue "function"), (Py.toValue (Py.Dict.ofList [((Py.toValue "name"), (Py.toValue «self».«name»)), ((Py.toValue "arguments"), (Py.toValue (if Py.truthy «self».«raw_arguments» then «self».«raw_arguments» else "{}")))])))])
+  return (Py.Dict.ofList [((Py.toValue ("id" : String)), (Py.toValue («self».«id» : String))), ((Py.toValue ("type" : String)), (Py.toValue ("function" : String))), ((Py.toValue ("function" : String)), (Py.toValue ((Py.Dict.ofList [((Py.toValue ("name" : String)), (Py.toValue («self».«name» : String))), ((Py.toValue ("arguments" : String)), (Py.toValue ((if Py.truthy «self».«raw_arguments» then «self».«raw_arguments» else "{}") : String)))]) : (Py.Dict Py.Value Py.Value))))])
 
 def Py.«logic».«inference».«types».«Usage».«total_tokens» («self» : Py.«logic».«inference».«types».«Usage») : Py.M Int := do
   return («self».«prompt_tokens» + «self».«completion_tokens»)

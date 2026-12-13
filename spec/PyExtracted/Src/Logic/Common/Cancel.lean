@@ -11,5 +11,18 @@ structure Py.«logic».«common».«cancel».«_Request» where
 
 instance : Py.Opaque Py.«logic».«common».«cancel».«_Request» := ⟨⟩
 
+structure Py.«logic».«common».«cancel».«CancelToken» where
+  «_event» : Py.«logic».«common».«cancel».«_Request»
+  «_lock» : Py.Value
+  deriving Repr, BEq, Inhabited, Lean.ToJson, Lean.FromJson
+
+instance : Py.Opaque Py.«logic».«common».«cancel».«CancelToken» := ⟨⟩
+
+def Py.«logic».«common».«cancel».«CancelToken».«cause» («self» : Py.«logic».«common».«cancel».«CancelToken») : Py.M String := do
+  return ""
+
+def Py.«logic».«common».«cancel».«CancelToken».«reason» («self» : Py.«logic».«common».«cancel».«CancelToken») : Py.M String := do
+  return «self».«_event».«reason»
+
 def Py.«logic».«common».«cancel».«__all__» : (List String) :=
   ["CancelToken"]

@@ -24,9 +24,17 @@ uv run --with hypothesis pytest tests/model/test_extracted.py -q   # translation
   `dict`/`Mapping` → `Py.Dict` (an insertion-ordered association list, as Python's dict is),
   `set` → a duplicate-free `List`. Enums become inductive types with a `.value`; dataclasses,
   NamedTuples and plain classes become structures of their attributes.
-* **Effects.** Every function returns `Py.M α = ExceptT Py.Exc Option α`. A `raise` is `throw`
-  with the class name and MRO, so `except (A, B)` tests membership by name. The `Option` layer
-  exists only so that `partial_fixpoint` can define recursion; terminating code never meets it.
+* **Effects.** Every function returns `Py.M α = ExceptT Py.Exc (StateT Py.World Option) α`.
+  A `raise` is `throw` with the class name and MRO, so `except (A, B)` tests membership by name.
+  The state sits *under* the exceptions, as in Python: a `raise` keeps the calls made and heap
+  writes done before it. The `Option` layer exists only so that `partial_fixpoint` can define
+  recursion; terminating code never meets it.
+* **The outside world.** A call that leaves `src/` (`time.time()`, `subprocess.run`,
+  `Path.read_text`, a callback field, `hashlib.sha256`) is `Py.ext name args`: logged in
+  `World.trace` and answered from `World.oracle`. Objects from outside `src/` are `Py.Value.handle`s
+  known by class and identity; using one (a method, an attribute, `str`, `len`, iteration, an
+  operator) is again an outside call. Unions of builtins and outside objects are `Py.Value`s,
+  narrowed by `isinstance`.
 * **Statements.** Python's imperative bodies map onto `do` notation: locals are `let mut`
   (hoisted to the top, as Python's function scope is), `for`/`while`/`break`/`continue`/`return`
   are Lean's, and `try`/`except` is `try … catch`. Expressions with effects are sequenced left to
@@ -50,13 +58,28 @@ The translator is not verified, so its output is checked, not believed:
 
 * `tests/model/test_extracted.py` runs every extracted function against CPython on generated
   inputs (strings seeded with the module's own literals) and requires the same value or the same
-  exception class.
+  exception class. Outside calls are replayed: on the Python side each one is a stand-in that
+  logs it and answers with a value drawn from the declared return type (or raises an exception
+  the surrounding `except` would catch); Lean gets the same answers and must make the same calls,
+  in the same order, with the same arguments.
 * `--check` fails when `src/` changes without the Lean being regenerated; each function's source
   hash is in `manifest.json`.
 
 Known approximations of the prelude, each one caught by the differential tests when inputs reach
 it: case mapping (`lower`/`upper`) is ASCII only, and `repr` follows CPython's rules for
 printable ASCII and the common escapes only.
+
+## Making the prelude fast without losing the trust chain
+
+Proofs reason about the prelude's definitions; `py-extracted` runs them compiled; the
+differential tests tie that compiled code to CPython. A faster runtime implementation must not
+break that chain:
+
+1. Prefer `@[csimp]`: the replacement comes with a proof that it equals the definition.
+2. Where a proof is not worth it, `@[implemented_by]` is allowed only in the prelude (never in
+   generated code), with the logical definition kept compiled under its own name and a
+   Plausible test that the two agree.
+3. `native_decide` stays out of tagged theorems, for the same reason.
 
 ## Relation to the hand-written model
 

@@ -35,5 +35,5 @@ def Py.«logic».«common».«tools».«editing».«_no_change_message» («skip
 
 def Py.«logic».«common».«tools».«editing».«_text_of» («edit» : (Py.Dict Py.Value Py.Value)) («crlf_only» : Bool) : Py.M String := do
   let mut «text» : String := default
-  «text» := (← (do let __v1 ← Py.Dict.getItem «edit» (Py.toValue "old_str"); pure ((Py.Value.pyStr __v1))))
+  «text» := (← (do let __v1 ← Py.Dict.getItem «edit» (Py.toValue ("old_str" : String)); Py.Value.strM __v1))
   return (if «crlf_only» then (Py.Str.replace «text» "\r\n" "\n") else «text»)

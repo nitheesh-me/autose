@@ -59,6 +59,9 @@ structure Py.«logic».«common».«memory».«RequestMemory» where
 
 instance : Py.Opaque Py.«logic».«common».«memory».«RequestMemory» := ⟨⟩
 
+def Py.«logic».«common».«memory».«RequestMemory».«attempts_for» («self» : Py.«logic».«common».«memory».«RequestMemory») («stage» : String) : Py.M (List Py.«logic».«common».«memory».«Attempt») := do
+  return ((«self».«_attempts».filter (fun «item» => («item».«stage» == «stage»))).map (fun «item» => «item»))
+
 def Py.«logic».«common».«memory».«RequestMemory».«commands_since_change» («self» : Py.«logic».«common».«memory».«RequestMemory») : Py.M (List (String × String)) := do
   return «self».«_commands»
 
@@ -70,6 +73,38 @@ def Py.«logic».«common».«memory».«RequestMemory».«get» («self» : Py.
 
 def Py.«logic».«common».«memory».«RequestMemory».«has» («self» : Py.«logic».«common».«memory».«RequestMemory») («name» : String) : Py.M Bool := do
   return («self».«_artifacts».contains «name»)
+
+def Py.«logic».«common».«memory».«RequestMemory».«retry_digest» («self» : Py.«logic».«common».«memory».«RequestMemory») («stage» : String) : Py.M String := do
+  let mut «attempts» : (List Py.«logic».«common».«memory».«Attempt») := default
+  let mut «lines» : String := default
+  «attempts» := (← Py.«logic».«common».«memory».«RequestMemory».«attempts_for» «self» «stage»)
+  if !(Py.truthy «attempts») then
+    return ""
+  «lines» := (← (do let __v1 ← («attempts».filterMapM (fun «item» => (some <$> Py.«logic».«common».«memory».«Attempt».«render» «item»))); pure ((Py.Str.join "\n" __v1))))
+  return ("You have already attempted this stage. Do not repeat these approaches:\n" ++ «lines»)
+
+structure Py.«logic».«common».«memory».«SessionMemory» where
+  «_max_verbatim» : (Option Int)
+  «_max_summary_chars» : (Option Int)
+  «_max_exchange_chars» : (Option Int)
+  «_compress» : (Option Py.Value)
+  «_exchanges» : (List Py.«logic».«common».«memory».«Exchange»)
+  «_summary» : String
+  «dropped» : Int
+  «compression_failures» : Int
+  «last_compression_error» : String
+  deriving Repr, BEq, Inhabited, Lean.ToJson, Lean.FromJson
+
+instance : Py.Opaque Py.«logic».«common».«memory».«SessionMemory» := ⟨⟩
+
+def Py.«logic».«common».«memory».«SessionMemory».«_over_verbatim» («self» : Py.«logic».«common».«memory».«SessionMemory») : Py.M Bool := do
+  return («self».«_max_verbatim».isSome && decide ((Py.List.len «self».«_exchanges») > (Py.narrow «self».«_max_verbatim»)))
+
+def Py.«logic».«common».«memory».«SessionMemory».«exchanges» («self» : Py.«logic».«common».«memory».«SessionMemory») : Py.M (List Py.«logic».«common».«memory».«Exchange») := do
+  return «self».«_exchanges»
+
+def Py.«logic».«common».«memory».«SessionMemory».«summary» («self» : Py.«logic».«common».«memory».«SessionMemory») : Py.M String := do
+  return «self».«_summary»
 
 def Py.«logic».«common».«memory».«_MAX_COMMANDS_KEPT» : Int :=
   3

@@ -55,7 +55,18 @@ def Py.«tui».«render».«_short_path» («path» : String) («limit» : Int) 
   «parts» := (← Py.Str.split «path» "/")
   return (if decide ((Py.List.len «parts») > 2) then (".../" ++ (Py.Str.join "/" (Py.List.slice «parts» (some (-2)) none))) else (Py.Str.slice «path» (some (-«limit»)) none))
 
+def Py.«tui».«render».«_status_text» («status» : String) : Py.M Py.Value := do
+  let mut «style» : String := default
+  «style» := ((Py.Dict.ofList [("Verified", Py.«tui».«theme».«THEME».«success»), ("Implemented", Py.«tui».«theme».«THEME».«accent_dim»), ("In Progress", Py.«tui».«theme».«THEME».«warning»), ("Blocked", Py.«tui».«theme».«THEME».«danger»), ("Failed", Py.«tui».«theme».«THEME».«danger»), ("Not Started", Py.«tui».«theme».«THEME».«muted»)]).getD «status» Py.«tui».«theme».«THEME».«muted»)
+  return (← Py.ext "rich.text.Text" [(Py.toValue («status» : String)), (Py.Value.dict [(Py.Value.str "style", (Py.toValue («style» : String)))])])
+
 def Py.«tui».«render».«_truncate» («text» : String) («limit» : Int) : Py.M String := do
   let mut «flattened» : String := default
   «flattened» := (Py.Str.join " " (Py.Str.splitWs «text»))
   return (if decide ((Py.Str.len «flattened») ≤ «limit») then «flattened» else ((Py.Str.slice «flattened» none (some («limit» - 1))) ++ "…"))
+
+def Py.«tui».«render».«answer_markdown» («text» : String) : Py.M Py.Value := do
+  return (← Py.ext "rich.markdown.Markdown" [(Py.toValue ((if Py.truthy «text» then «text» else "_(no answer)_") : String))])
+
+def Py.«tui».«render».«error_panel» («message» : String) («title» : String) : Py.M Py.Value := do
+  return (← (do let __v1 ← Py.ext "rich.text.Text" [(Py.toValue («message» : String)), (Py.Value.dict [(Py.Value.str "style", (Py.toValue (Py.«tui».«theme».«THEME».«danger» : String)))])]; Py.ext "rich.panel.Panel" [__v1, (Py.Value.dict [(Py.Value.str "title", (Py.toValue («title» : String))), (Py.Value.str "border_style", (Py.toValue (Py.«tui».«theme».«THEME».«danger» : String)))])]))

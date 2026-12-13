@@ -20,6 +20,13 @@ instance : Py.Opaque Py.«logic».«inference».«discovery».«DetectedRuntime�
 def Py.«logic».«inference».«discovery».«DetectedRuntime».«has_models» («self» : Py.«logic».«inference».«discovery».«DetectedRuntime») : Py.M Bool := do
   return (Py.truthy «self».«models»)
 
+def Py.«logic».«inference».«discovery».«DetectedRuntime».«summary» («self» : Py.«logic».«inference».«discovery».«DetectedRuntime») : Py.M String := do
+  if !«self».«reachable» then
+    return («self».«provider» ++ " at " ++ «self».«base_url» ++ ": not reachable")
+  if !(Py.truthy «self».«models») then
+    return («self».«provider» ++ " at " ++ «self».«base_url» ++ ": running, but no models available")
+  return ((«self».«provider» ++ " at " ++ «self».«base_url» ++ ": " ++ Py.PyStr.str (Py.List.len «self».«models») ++ " model(s) — " ++ (Py.Str.join ", " ((Py.List.slice «self».«models» none (some 3)).map (fun «m» => «m».«name»)))) ++ (if decide ((Py.List.len «self».«models») > 3) then " …" else ""))
+
 def Py.«logic».«inference».«discovery».«DetectedRuntime».«usable» («self» : Py.«logic».«inference».«discovery».«DetectedRuntime») : Py.M Bool := do
   return (← (do if «self».«reachable» then Py.«logic».«inference».«discovery».«DetectedRuntime».«has_models» «self» else pure false))
 

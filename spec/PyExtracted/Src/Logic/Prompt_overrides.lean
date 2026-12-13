@@ -10,3 +10,6 @@ def Py.«logic».«prompt_overrides».«KNOWN_PROMPT_NAMES» : (List String) :=
 
 def Py.«logic».«prompt_overrides».«__all__» : (List String) :=
   ["PromptOverrides", "KNOWN_PROMPT_NAMES", "resolve_prompt", "format_prompt"]
+
+def Py.«logic».«prompt_overrides».«_known» («values» : (Py.Dict String Py.Value)) : Py.M String := do
+  return (if Py.truthy (Py.Str.join ", " ((Py.sorted «values».keys).map (fun «name» => ("{" ++ «name» ++ "}")))) then (Py.Str.join ", " ((Py.sorted «values».keys).map (fun «name» => ("{" ++ «name» ++ "}")))) else "(none)")

@@ -99,6 +99,9 @@ def Py.«logic».«common».«sandbox».«_command_flags» («network» : Bool) 
 def Py.«logic».«common».«sandbox».«_probed» : (Py.Dict Bool ((Option String) × String)) :=
   (Py.Dict.ofList [])
 
+def Py.«logic».«common».«sandbox».«_real» («path» : Py.Value) : Py.M String := do
+  return (← (do let __v6 ← (do let __v5 ← (do let __v4 ← (do let __v3 ← (do let __v2 ← (do let __v1 ← Py.Value.strM «path»; pure ((Py.toValue (__v1 : String)))); Py.ext "os.path.abspath" [__v2]); (Py.fromValue __v3 : Py.M String)); pure ((Py.toValue (__v4 : String)))); Py.ext "os.path.realpath" [__v5]); (Py.fromValue __v6 : Py.M String)))
+
 def Py.«logic».«common».«sandbox».«_under» («path» : String) («base» : String) : Py.M Bool := do
   if («base» == "/") then
     return (Py.Str.startswith «path» "/")
