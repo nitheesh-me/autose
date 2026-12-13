@@ -121,6 +121,14 @@ def reversed (seq : Value) : M Value := do
     pure r
   | none => builtinRaise "TypeError" s!"'{seq.typeName}' object is not reversible"
 
+/-- `xs.pop(i)` (`i` defaulting to -1) on a list held by value (in an attribute): the item and
+the rest; CPython's `IndexError`s, as `Py.cPop` has them for a list on the heap. -/
+def List.popAt {α : Type} [Inhabited α] (xs : List α) (k : Option Int) : M (α × List α) :=
+  if xs.isEmpty then builtinRaise "IndexError" "pop from empty list" else
+  match normIdx xs.length (k.getD (-1)) with
+  | some j => pure (xs.getD j default, xs.eraseIdx j)
+  | Option.none => builtinRaise "IndexError" "pop index out of range"
+
 /-! ## any and all over a generator
 
 `any(e for x in xs if c)` stops at the first true element and `all(…)` at the first false one: the

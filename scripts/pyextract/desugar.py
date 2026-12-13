@@ -22,6 +22,8 @@ Rewrites so far:
 * ``next(<generator expression>[, default])`` (6.2.8, ``next``), as the whole value of an assignment
   or ``return`` or an expression statement: a loop that stops at the first item, the default (or
   ``StopIteration``) when there is none;
+* ``try``/``else`` (8.4): a flag set at the end of the ``try`` block, the ``else`` block after the
+  handlers when it is set, any ``finally`` around both;
 * a comprehension containing an assignment expression (PEP 572, which binds the name in the
   enclosing function): loops that build the result, as the comprehension's definition gives.
 
@@ -329,6 +331,24 @@ class Desugar(ast.NodeTransformer):
                 node.value = v
                 return [ast.copy_location(ast.fix_missing_locations(x), node) for x in [*stmts, node]]
         return node
+
+    # -------------------------------------------------- try/else (8.4)
+    def visit_Try(self, node: ast.Try) -> ast.AST | list[ast.stmt]:
+        """`try: A except…: H else: E [finally: F]`: E runs only when A finished with no exception
+        and no return, break or continue (Reference 8.4), and E's exceptions are not H's: a flag set
+        at the end of A, E after the handlers, the finally (if any) around both."""
+        self.generic_visit(node)
+        if not node.orelse:
+            return node
+        self.changed = True
+        ok = self.tmp()
+        inner = ast.Try(node.body + [ast.Assign([ast.Name(ok, ast.Store())], ast.Constant(True))],
+                        node.handlers, [], [])
+        stmts: list[ast.stmt] = [ast.Assign([ast.Name(ok, ast.Store())], ast.Constant(False)), inner,
+                                 ast.If(ast.Name(ok, ast.Load()), node.orelse, [])]
+        if node.finalbody:
+            stmts = [ast.Try(stmts, [], [], node.finalbody)]
+        return [ast.copy_location(ast.fix_missing_locations(x), node) for x in stmts]
 
     # -------------------------------------------------- assignment expressions in conditions (PEP 572)
     @staticmethod

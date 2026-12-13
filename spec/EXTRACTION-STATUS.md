@@ -11,11 +11,11 @@ Each untranslated definition is charged to the root construct that keeps it out 
 | Blocker | Definitions kept out | Directly |
 |---|---:|---:|
 | `type:type-blocked` | 88 | 0 |
-| `mutates-shared-container` | 67 | 44 |
+| `mutates-shared-container` | 68 | 44 |
 | `untyped` | 53 | 28 |
+| `coerce` | 48 | 20 |
 | `name` | 46 | 35 |
 | `protocol-stub` | 46 | 28 |
-| `coerce` | 45 | 19 |
 | `method-of-unsupported-class` | 45 | 45 |
 | `is-compare` | 37 | 16 |
 | `local-import` | 32 | 26 |
@@ -36,17 +36,16 @@ Each untranslated definition is charged to the root construct that keeps it out 
 | `type:protocol` | 14 | 0 |
 | `builtin-class-attr` | 14 | 1 |
 | `method:append` | 14 | 6 |
+| `attr` | 14 | 13 |
 | `attr-of` | 14 | 12 |
 | `call:pathlib.Path.home` | 14 | 2 |
-| `attr` | 13 | 12 |
 | `builtin:float` | 12 | 6 |
 | `isinstance-class` | 12 | 11 |
 | `loop-variable-also-assigned` | 12 | 2 |
-| `builtin:getattr` | 10 | 9 |
+| `builtin:getattr` | 11 | 10 |
 | `ext-star-args` | 10 | 6 |
 | `type:urllib.parse.ParseResult` | 9 | 3 |
 | `method-kwargs:str.format` | 9 | 2 |
-| `try-finally` | 8 | 8 |
 | `method-kwargs:str.splitlines` | 8 | 1 |
 | `method:str.split` | 8 | 5 |
 | `method:str.isascii` | 8 | 3 |
@@ -56,13 +55,13 @@ Each untranslated definition is charged to the root construct that keeps it out 
 | `del` | 7 | 6 |
 | `method:setdefault` | 7 | 5 |
 | `class:logic.common.cancel._Request` | 7 | 3 |
+| `call-name` | 7 | 4 |
 | `method:str.rfind` | 7 | 5 |
 | `call:builtins.bytes.fromhex` | 7 | 2 |
 | `construct-star` | 6 | 4 |
-| `mutating-method-value:pop` | 6 | 5 |
 | `expr:BytesExpr` | 6 | 5 |
 | `builtin:ord` | 5 | 2 |
-| `method:pop` | 4 | 4 |
+| `mutating-method-value:pop` | 4 | 3 |
 | `inout-arg` | 4 | 3 |
 | `method` | 4 | 3 |
 | `class:logic.common.tool.NothingStarted` | 4 | 4 |
@@ -70,6 +69,7 @@ Each untranslated definition is charged to the root construct that keeps it out 
 | `walrus` | 4 | 3 |
 | `in` | 4 | 4 |
 | `unannotated-function` | 4 | 4 |
+| `slice-of` | 4 | 3 |
 
 ## By module
 

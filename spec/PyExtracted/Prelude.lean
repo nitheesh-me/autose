@@ -1155,7 +1155,7 @@ def contents (v : Value) : M Value :=
 /-- Replace a heap container's contents. -/
 def setContents (r v : Value) : M Unit := setAttr r "__items__" v
 
-private def normIdx (n i : Int) : Option Nat :=
+def normIdx (n i : Int) : Option Nat :=
   let j := if i < 0 then i + n else i
   if 0 ≤ j && j < n then some j.toNat else Option.none
 

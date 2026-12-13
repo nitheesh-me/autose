@@ -758,8 +758,8 @@
    "line": 2597,
    "module": "gui.bridge",
    "ok": false,
-   "reason": "try-finally (line 2605)",
-   "reason_key": "try-finally"
+   "reason": "iterate: Py.Value (line 2608)",
+   "reason_key": "iterate"
   },
   "gui.bridge.SessionBridge._workspace_allowances_payload": {
    "blocked_by": "gui.bridge.SessionBridge._workspace_rules",
@@ -967,8 +967,8 @@
    "line": 2704,
    "module": "gui.bridge",
    "ok": false,
-   "reason": "mutating-method-value:pop (line 2729)",
-   "reason_key": "mutating-method-value:pop"
+   "reason": "method:insert: list (line 2730)",
+   "reason_key": "method:insert"
   },
   "gui.bridge.SessionBridge.reload": {
    "blocked_by": "gui.bridge.SessionBridge._automation_store",
@@ -10480,12 +10480,13 @@
    "source_sha": "c6f658660d2dacf0"
   },
   "logic.common.memory.SessionMemory.record": {
+   "blocked_by": "logic.common.memory.SessionMemory._absorb",
    "end_line": 375,
    "line": 366,
    "module": "logic.common.memory",
    "ok": false,
-   "reason": "mutating-method-value:pop (line 375)",
-   "reason_key": "mutating-method-value:pop"
+   "reason": "calls logic.common.memory.SessionMemory._absorb (coerce)",
+   "reason_key": "calls-blocked"
   },
   "logic.common.memory.SessionMemory.restore": {
    "end_line": 364,
@@ -10725,8 +10726,8 @@
    "line": 553,
    "module": "logic.common.processes",
    "ok": false,
-   "reason": "try-finally (line 563)",
-   "reason_key": "try-finally"
+   "reason": "call-name: on_exit (line 564)",
+   "reason_key": "call-name"
   },
   "logic.common.processes.BackgroundProcess.alive": {
    "blocked_by": "logic.common.processes.BackgroundProcess._alive",
@@ -12386,8 +12387,8 @@
    "line": 207,
    "module": "logic.common.repository",
    "ok": false,
-   "reason": "method:pop: dict (line 218)",
-   "reason_key": "method:pop"
+   "reason": "coerce: Unit \u2192 String (line 218)",
+   "reason_key": "coerce"
   },
   "logic.common.repository._workspace_config": {
    "calls": [
@@ -14889,8 +14890,8 @@
    "line": 202,
    "module": "logic.common.tools.editing",
    "ok": false,
-   "reason": "try-else (line 210)",
-   "reason_key": "try-else"
+   "reason": "builtin:getattr (line 213)",
+   "reason_key": "builtin:getattr"
   },
   "logic.common.tools.editing._validate_batch_shape": {
    "end_line": 250,
@@ -17908,12 +17909,13 @@
    "reason_key": "calls-blocked"
   },
   "logic.common.trace.TraceRecorder._drain": {
+   "blocked_by": "logic.common.trace.TraceRecorder._record",
    "end_line": 405,
    "line": 391,
    "module": "logic.common.trace",
    "ok": false,
-   "reason": "try-finally (line 398)",
-   "reason_key": "try-finally"
+   "reason": "calls logic.common.trace.TraceRecorder._record (call-name)",
+   "reason_key": "calls-blocked"
   },
   "logic.common.trace.TraceRecorder._finish": {
    "end_line": 373,
@@ -18071,28 +18073,31 @@
    "source_sha": "2f1691bd71471c56"
   },
   "logic.common.trace.TraceRecorder.emit": {
+   "blocked_by": "logic.common.trace.TraceRecorder._drain",
    "end_line": 389,
    "line": 377,
    "module": "logic.common.trace",
    "ok": false,
-   "reason": "try-finally (line 386)",
-   "reason_key": "try-finally"
+   "reason": "calls logic.common.trace.TraceRecorder._drain (calls-blocked)",
+   "reason_key": "calls-blocked"
   },
   "logic.common.trace.TraceRecorder.finish": {
+   "blocked_by": "logic.common.trace.TraceRecorder._finish",
    "end_line": 343,
    "line": 334,
    "module": "logic.common.trace",
    "ok": false,
-   "reason": "try-finally (line 338)",
-   "reason_key": "try-finally"
+   "reason": "calls logic.common.trace.TraceRecorder._finish (mutates-shared-container)",
+   "reason_key": "calls-blocked"
   },
   "logic.common.trace.TraceRecorder.start": {
+   "blocked_by": "logic.common.trace.TraceRecorder._drain",
    "end_line": 332,
    "line": 324,
    "module": "logic.common.trace",
    "ok": false,
-   "reason": "try-finally (line 328)",
-   "reason_key": "try-finally"
+   "reason": "calls logic.common.trace.TraceRecorder._drain (calls-blocked)",
+   "reason_key": "calls-blocked"
   },
   "logic.common.trace._FLAG_KEYS": {
    "end_line": 123,
@@ -18617,8 +18622,8 @@
    "line": 643,
    "module": "logic.common.trace",
    "ok": false,
-   "reason": "method:pop: dict (line 655)",
-   "reason_key": "method:pop"
+   "reason": "unpack-target (line 662)",
+   "reason_key": "unpack-target"
   },
   "logic.common.trace._text": {
    "end_line": 640,
@@ -27028,12 +27033,13 @@
    "reason_key": "calls-blocked"
   },
   "logic.session.Session._record": {
+   "blocked_by": "logic.common.memory.SessionMemory.record",
    "end_line": 1919,
    "line": 1871,
    "module": "logic.session",
    "ok": false,
-   "reason": "try-finally (line 1897)",
-   "reason_key": "try-finally"
+   "reason": "calls logic.common.memory.SessionMemory.record (calls-blocked)",
+   "reason_key": "calls-blocked"
   },
   "logic.session.Session._require_usable_context": {
    "end_line": 1869,
@@ -34577,8 +34583,8 @@
    "line": 212,
    "module": "tui.app",
    "ok": false,
-   "reason": "try-finally (line 219)",
-   "reason_key": "try-finally"
+   "reason": "attr: logic.session.Session.request_stop (line 228)",
+   "reason_key": "attr"
   },
   "tui.app.App._undo_note": {
    "blocked_by": "logic.session.Session.undo_turn",

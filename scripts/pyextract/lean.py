@@ -1028,8 +1028,20 @@ class FnTranslator:
                         return True
             return False
 
+        def popped(e: N.Expression) -> None:
+            """A local list or dict popped (`xs.pop(...)`): on the heap, where pop gives the item
+            and changes the container in place, in any expression (Py.cPop)."""
+            for sub in _walk_expr(e):
+                if isinstance(sub, N.CallExpr) and isinstance(sub.callee, N.MemberExpr) and \
+                        sub.callee.name == "pop" and isinstance(sub.callee.expr, N.NameExpr) and \
+                        sub.callee.expr.name in self.locals and sub.callee.expr.name not in params and \
+                        self.locals[sub.callee.expr.name].kind in ("list", "dict"):
+                    want.add(sub.callee.expr.name)
+
         def walk(ss: list[N.Statement]) -> None:
             for st_ in ss:
+                for e_ in _stmt_exprs(st_):
+                    popped(e_)
                 # A list a `for` iterates while its body changes it: the loop reads it live through
                 # its iterator (Builtins.lean), as CPython's list iterator does, so it is on the heap.
                 if isinstance(st_, N.ForStmt) and isinstance(st_.expr, N.NameExpr) and \
@@ -1549,10 +1561,26 @@ class FnTranslator:
 
     def try_stmt(self, s: N.TryStmt, d: int) -> list[str]:
         ind = "  " * d
-        if s.finally_body is not None:
-            raise Unsupported("try-finally")
         if s.else_body is not None:
-            raise Unsupported("try-else")
+            raise Unsupported("try-else")  # desugared before translation (desugar.py)
+        if s.finally_body is not None:
+            # try/finally (Reference 8.4): the finally block runs however the try block is left
+            # (normally, by an exception, or by return/break/continue) and an exception it raises
+            # replaces the pending one: Lean's tryFinally, the same rule. A finally block that
+            # itself returns, breaks or continues would discard a pending exception: refused.
+            fin_block = s.finally_body
+            fin = fin_block.body
+            if any(isinstance(x, (N.ReturnStmt, N.BreakStmt, N.ContinueStmt)) for x in _all_stmts(fin)):
+                raise Unsupported("finally-jumps")
+            if s.types:
+                s.finally_body = None
+                try:
+                    inner = self.try_stmt(s, d + 1)
+                finally:
+                    s.finally_body = fin_block
+            else:
+                inner = self.block(s.body.body, d + 1)
+            return [ind + "try"] + inner + [ind + "finally"] + self.block(fin, d + 1)
         ev = f"__e{_fresh()}"
         out = [ind + "try"]
         frame: list[tuple[str, list[str]]] = []
@@ -3331,6 +3359,23 @@ class FnTranslator:
                 return pure_(lambda cs: f"(({par(cs[0])}.filter (· == {par(cs[1])})).length : Int)", INT)
             if m == "copy" and not args:
                 return recv
+        if m == "pop" and k == "list" and len(args) <= 1 and isinstance(e.callee, N.MemberExpr) and \
+                isinstance(e.callee.expr, N.MemberExpr):
+            # `obj.items.pop(i)`: the list lives in a heap attribute; the item, and the rest written
+            # back (Py.List.popAt: CPython's IndexErrors).
+            holder = e.callee.expr
+            base = self.expr(holder.expr)
+            if base.ty.kind != "ref" or self.heap_field(base.ty.pyname, holder.name) is None:
+                raise Unsupported("mutating-method-value:pop")
+            idx = [self.coerce(a, INT) for a in args]
+            elem = recv.ty.args[0]
+
+            def build(cs: list[str]) -> str:
+                o, cur = cs[0], cs[1]
+                i = f"(some {par(cs[2])})" if idx else "none"
+                return (f"(do let __r ← Py.List.popAt {par(cur)} {i}; "
+                        f"Py.setAttr {par(o)} {lean_str(holder.name)} (Py.toValue __r.2); pure __r.1)")
+            return Tm(_flatten_mon(bind([base, recv] + idx, build, elem)), True, elem)
         if m in MUTATING_METHODS:
             raise Unsupported("mutating-method-value:" + m)
         raise Unsupported(f"method:{k}.{m}")

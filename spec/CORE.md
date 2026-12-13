@@ -30,6 +30,35 @@ comprehensions alike, and a lemma about core `try` covers `with` and `contextlib
 | `C(args)` | allocation then `__init__` |
 | `lambda`, `def` | closures (capture by reference where the desugaring proves it is needed) |
 
+## Iteration and generators
+
+Iteration is calls into the builtins library (`spec/PyExtracted/Builtins.lean`): `iter`, `next`
+and the iterator objects (`enumerate`, `zip`, `reversed`, a list iterator that reads its list live),
+with loops as `ForIn` instances whose `forIn` is a `partial_fixpoint` (`Py.iterLoop`;
+`Py.foreverLoop` for `while`). `any`/`all` over a generator with effects stop at the deciding
+element (`Py.anyM`, `Py.allM`).
+
+A generator function is modelled by how `src/` consumes its generators: from start to end, in one
+place (25 `with` over `@contextmanager`, 8 `yield from`, the rest `for`, `[*g()]`, comprehensions,
+`list()`); nothing steps one with `next`/`send` across statements. So:
+
+* calling a generator function builds a value and runs nothing (its body runs when it is
+  iterated, as in Python);
+* iterating it runs the body, each `yield v` handing `v` to the consumer (the loop body, the `with`
+  body) right there, so the effects of the two interleave as in Python; `yield from g` is iterating
+  `g` and yielding each item;
+* where the consumer's exceptions go follows CPython by consumer:
+  * `with` over a `@contextmanager` generator: an exception in the `with` body is thrown into the
+    generator at its `yield` (`gen.throw`), so its `except` clauses see it, and finishing without
+    re-raising suppresses it (`contextlib`'s rule);
+  * `for` (and the other consumers): leaving the loop early (`break`, `return`, an exception)
+    closes the generator, which is `GeneratorExit` raised at the `yield` (`gen.close()`, at once
+    under CPython's reference counting): its `finally` blocks run and `except Exception` does not
+    catch it, then the consumer's own exception (if any) goes on.
+
+A generator stepped by hand, sent values, or kept after an early exit and resumed is refused, not
+approximated.
+
 ## Desugarings (each from its specification)
 
 | Surface | Core | Source |
