@@ -48,13 +48,20 @@ def c11 : Prop := type_of% @AutoSE.Dashboard.Desk.delete_open_refused
 /-- "DR-012 is unchanged and still decides the outcome: unanswered is denied, at the same timeout, per session." (DR-031.c12) -/
 def c12 : Prop := type_of% @AutoSE.Dashboard.Queue.unanswered_denied_per_session
 
-/-- DR-031 decides: The Dashboard Holds Several Sessions at Once, Each With Its Own Turn. -/
-def spec : Prop := c1 ∧ c2 ∧ c3 ∧ c4 ∧ c5 ∧ c6 ∧ c7 ∧ c8 ∧ c9 ∧ c10 ∧ c11 ∧ c12
+/-- DR-031 decides: the dashboard holds up to six sessions, each with one turn of its own, all
+generating at once; gating is per session: reading, opening, focusing and answering an approval
+are never refused, a second prompt or a tier, model or history change is refused only for the
+session that is running, and undo and a config reload only while any session runs, a reload then
+closing every session and opening one fresh; a running session cannot be closed, nor an open one
+deleted, and closing the last opens a new one; frames name their session, or carry an empty one
+when they are about the dashboard; a second run in the same workspace is announced; and approvals
+keep DR-012's outcome, per session. -/
+def spec : Prop := (c1 ∧ c2) ∧ (c4 ∧ c5 ∧ c6 ∧ c7) ∧ (c9 ∧ c10 ∧ c11) ∧ (c3 ∧ c8 ∧ c12)
 
 /-- **DR-031**, the headline. -/
 @[dr_claim "DR-031"]
 theorem holds : spec :=
-  ⟨@AutoSE.Dashboard.Desk.sessions_run_independently, @AutoSE.Dashboard.Desk.desk_never_exceeds_six, @AutoSE.Dashboard.Facts.dashboard_frames_name_no_session, @AutoSE.Dashboard.Desk.never_refused_for_running, @AutoSE.Dashboard.Desk.busy_session_refuses_changes, @AutoSE.Dashboard.Desk.undo_reload_need_quiet_desk, @AutoSE.Dashboard.Desk.reload_rebuilds_desk, @AutoSE.Dashboard.Desk.concurrent_frame, @AutoSE.Dashboard.Desk.close_running_refused, @AutoSE.Dashboard.Desk.close_last_opens_fresh, @AutoSE.Dashboard.Desk.delete_open_refused, @AutoSE.Dashboard.Queue.unanswered_denied_per_session⟩
+  ⟨⟨@AutoSE.Dashboard.Desk.sessions_run_independently, @AutoSE.Dashboard.Desk.desk_never_exceeds_six⟩, ⟨@AutoSE.Dashboard.Desk.never_refused_for_running, @AutoSE.Dashboard.Desk.busy_session_refuses_changes, @AutoSE.Dashboard.Desk.undo_reload_need_quiet_desk, @AutoSE.Dashboard.Desk.reload_rebuilds_desk⟩, ⟨@AutoSE.Dashboard.Desk.close_running_refused, @AutoSE.Dashboard.Desk.close_last_opens_fresh, @AutoSE.Dashboard.Desk.delete_open_refused⟩, ⟨@AutoSE.Dashboard.Facts.dashboard_frames_name_no_session, @AutoSE.Dashboard.Desk.concurrent_frame, @AutoSE.Dashboard.Queue.unanswered_denied_per_session⟩⟩
 
 end AutoSE.DR.DR_031
 

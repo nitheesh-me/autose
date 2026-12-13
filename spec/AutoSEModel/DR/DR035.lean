@@ -68,13 +68,21 @@ def c18 : Prop := type_of% @AutoSE.Context.Advice.floor_row_is_the_minimum
 /-- "With the floor off, the choices start at the default minimum as before, and the suggested window is offered too: for a model whose maximum is below 8,192, that maximum, noted as below the default minimum." (DR-035.c19) -/
 def c19 : Prop := type_of% @AutoSE.Context.Facts.floor_off_panel
 
-/-- DR-035 decides: AutoSE Chooses the Context Window Where the Runtime Allows It, and the User Can Change It. -/
-def spec : Prop := c1 ∧ c2 ∧ c3 ∧ c4 ∧ c5 ∧ c6 ∧ c7 ∧ c8 ∧ c9 ∧ c10 ∧ c11 ∧ c12 ∧ c13 ∧ c14 ∧ c15 ∧ c16 ∧ c18 ∧ c19
+/-- DR-035 decides: on a runtime that serves the window it is asked for (Ollama, found by asking
+the registry, never by name), every request carries `num_ctx` equal to the window AutoSE budgets
+against, and `reasoning_effort: none` becomes `think: false`; AutoSE chooses that window when a
+session starts (a configured limit, else the reported window when at least 32k, else 32k, capped
+at the model maximum, a GPU share measured at another window dropped), other runtimes keep the
+configured-or-reported rule; the dashboard can change it per session, refused for a runtime that
+cannot honour it, outside the floor and the maximum, or while the session runs, choosing from
+powers of two plus the floor, the suggested window and the one in use, each with a note; and the
+DR-034 remedy is then a config snippet, never a server restart. -/
+def spec : Prop := (c3 ∧ c1 ∧ c2) ∧ (c4 ∧ c5 ∧ c6 ∧ c7 ∧ c8 ∧ c9) ∧ (c10 ∧ c12 ∧ c11 ∧ c14 ∧ c15 ∧ c16 ∧ c18 ∧ c19) ∧ c13
 
 /-- **DR-035**, the headline. -/
 @[dr_claim "DR-035"]
 theorem holds : spec :=
-  ⟨@AutoSE.Context.Window.num_ctx_is_budget, @AutoSE.Context.Window.none_effort_is_think_false, @AutoSE.Context.Facts.asks_the_registry, @AutoSE.Context.Facts.window_decided_in_two_named_places, @AutoSE.Context.Window.configured_wins, @AutoSE.Context.Window.reported_when_comfortable, @AutoSE.Context.Window.capped_at_maximum, @AutoSE.Context.Window.gpu_share_dropped, @AutoSE.Context.Window.other_runtime_old_rule, @AutoSE.Context.Window.set_window_refusals, @AutoSE.Context.Advice.choices_are_the_powers_of_two, @AutoSE.Context.Window.set_window_refused_while_running, @AutoSE.Context.Advice.adjustable_remedy_is_yaml, @AutoSE.Context.Advice.notes_say_what_the_window_means, @AutoSE.Context.Advice.below_minimum_offered_and_noted, @AutoSE.Context.Advice.suggested_is_always_a_row, @AutoSE.Context.Advice.floor_row_is_the_minimum, @AutoSE.Context.Facts.floor_off_panel⟩
+  ⟨⟨@AutoSE.Context.Facts.asks_the_registry, @AutoSE.Context.Window.num_ctx_is_budget, @AutoSE.Context.Window.none_effort_is_think_false⟩, ⟨@AutoSE.Context.Facts.window_decided_in_two_named_places, @AutoSE.Context.Window.configured_wins, @AutoSE.Context.Window.reported_when_comfortable, @AutoSE.Context.Window.capped_at_maximum, @AutoSE.Context.Window.gpu_share_dropped, @AutoSE.Context.Window.other_runtime_old_rule⟩, ⟨@AutoSE.Context.Window.set_window_refusals, @AutoSE.Context.Window.set_window_refused_while_running, @AutoSE.Context.Advice.choices_are_the_powers_of_two, @AutoSE.Context.Advice.notes_say_what_the_window_means, @AutoSE.Context.Advice.below_minimum_offered_and_noted, @AutoSE.Context.Advice.suggested_is_always_a_row, @AutoSE.Context.Advice.floor_row_is_the_minimum, @AutoSE.Context.Facts.floor_off_panel⟩, @AutoSE.Context.Advice.adjustable_remedy_is_yaml⟩
 
 end AutoSE.DR.DR_035
 

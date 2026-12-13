@@ -72,13 +72,19 @@ theorem drop_rule_superseded : ¬ (dropsOldestNotWorkflowStarted ∧ c10) := by
     List.getElem?_cons_zero, Option.some.injEq] at h2
   cases h2
 
-/-- DR-033 decides: The Dashboard's Live View Survives a Reload, and Shows Usage as It Is Spent. -/
-def spec : Prop := c1 ∧ c2 ∧ c3 ∧ c4 ∧ c5 ∧ c7 ∧ c9 ∧ c10 ∧ c11
+/-- DR-033 decides: the bridge keeps each open session's timeline: every event but the two
+streaming deltas, bounded at 400 entries, dropping the oldest that is not the first,
+`workflow_started` or a `stage_started` (and the oldest `stage_started` only when nothing else can
+go), plus a 6,000-character tail of the stage output and the reasoning, reset each turn; the
+rail's summaries carry no timeline; recording and publishing happen under one lock, so a snapshot
+replayed then streamed shows each event exactly once, and a reload, a second tab or a switch mid-
+run shows the stages; and every completion reports its round's token use. -/
+def spec : Prop := (c1 ∧ c10 ∧ c11 ∧ c2 ∧ c3) ∧ (c4 ∧ c5 ∧ c9) ∧ c7
 
 /-- **DR-033**, the headline. -/
 @[dr_claim "DR-033"]
 theorem holds : spec :=
-  ⟨@AutoSE.Dashboard.Live.workflow_started_survives, @AutoSE.Dashboard.Live.stream_tails_bounded, @AutoSE.Dashboard.Facts.rail_rows_stay_small, @AutoSE.Dashboard.Live.snapshot_consistent, @AutoSE.Dashboard.Live.each_event_once, @AutoSE.Dashboard.Facts.round_usage_fields, @AutoSE.Dashboard.Live.stages_survive, @AutoSE.Dashboard.Live.full_timeline_drops_oldest_unpinned, @AutoSE.Dashboard.Live.all_pinned_drops_oldest_stage_started⟩
+  ⟨⟨@AutoSE.Dashboard.Live.workflow_started_survives, @AutoSE.Dashboard.Live.full_timeline_drops_oldest_unpinned, @AutoSE.Dashboard.Live.all_pinned_drops_oldest_stage_started, @AutoSE.Dashboard.Live.stream_tails_bounded, @AutoSE.Dashboard.Facts.rail_rows_stay_small⟩, ⟨@AutoSE.Dashboard.Live.snapshot_consistent, @AutoSE.Dashboard.Live.each_event_once, @AutoSE.Dashboard.Live.stages_survive⟩, @AutoSE.Dashboard.Facts.round_usage_fields⟩
 
 end AutoSE.DR.DR_033
 

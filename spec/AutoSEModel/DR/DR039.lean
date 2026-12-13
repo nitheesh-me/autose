@@ -58,19 +58,23 @@ theorem c10_refuted : ¬ c10 := by
   have h2 := AgentLoop.Clip.reason_row_overflows_narrow_terminal.2
   exact absurd h1 (Nat.not_le.mpr h2)
 
-/-- DR-039 decides: A Tool Call the Runtime Cannot Parse Is Retried, Not Fatal. -/
-def spec : Prop := c1 ∧ c2 ∧ c3 ∧ c4 ∧ c10 ∧ c12 ∧ c14
+/-- DR-039 decides: a tool call the runtime cannot parse is recognised as its own error and
+retried in the same stage call, keeping what the stage gathered and not counting the round, with a
+message to the model and a `tool_call_malformed` event carrying the reason for the person (the
+runtime's own words, cut at a word to fit the line), up to three times; any other inference error,
+such as an unreachable server or a rejected key, is not retried. -/
+def spec : Prop := (c1 ∧ c2 ∧ c3 ∧ c14) ∧ c4 ∧ (c12 ∧ c10)
 
 /-- `spec` without c10. -/
-def specExcept : Prop := c1 ∧ c2 ∧ c3 ∧ c4 ∧ c12 ∧ c14
+def specExcept : Prop := (c1 ∧ c2 ∧ c3 ∧ c14) ∧ c4 ∧ c12
 
 /-- The headline cannot hold: c10 is refuted. -/
-theorem not_spec : ¬ spec := fun h => c10_refuted h.2.2.2.2.1
+theorem not_spec : ¬ spec := fun h => c10_refuted h.2.2.2
 
 /-- **DR-039**, the headline except the refuted rule c10 (#208). -/
 @[dr_claim "DR-039"]
 theorem holds_except : specExcept :=
-  ⟨@AutoSE.AgentLoop.parse_error_recognised, @AutoSE.AgentLoop.malformed_retried, @AutoSE.AgentLoop.malformed_bounded, @AutoSE.AgentLoop.other_error_not_retried, @AutoSE.AgentLoop.Malformed.malformed_event_carries_reason, @AutoSE.AgentLoop.malformed_round_not_counted⟩
+  ⟨⟨@AutoSE.AgentLoop.parse_error_recognised, @AutoSE.AgentLoop.malformed_retried, @AutoSE.AgentLoop.malformed_bounded, @AutoSE.AgentLoop.malformed_round_not_counted⟩, @AutoSE.AgentLoop.other_error_not_retried, @AutoSE.AgentLoop.Malformed.malformed_event_carries_reason⟩
 
 end AutoSE.DR.DR_039
 
