@@ -89,7 +89,7 @@
     "functions_mirrored": 326,
     "mirrors_diff_tested": 470,
     "mirrors_total": 654,
-    "lean_theorems": 825,
+    "lean_theorems": 826,
     "sorry_free": true,
     "headlines": {
       "missing": 1,
@@ -4742,6 +4742,7 @@
         "gui.bridge._Bus.sequence"
       ],
       "proved_by": [
+        "AutoSE.DR.DR_033.subscribe_all_newer",
         "AutoSE.Dashboard.Live.reload_replays_missed"
       ],
       "refuted_by": [],
@@ -5749,6 +5750,7 @@
         "gui.bridge._Bus.subscribe"
       ],
       "proved_by": [
+        "AutoSE.DR.DR_033.subscribe_all_newer",
         "AutoSE.DR.DR_033.subscribe_replays_newer",
         "AutoSE.Dashboard.Live.each_event_once"
       ],
