@@ -9,12 +9,14 @@ appends exactly its one call, whatever the oracle answers), `readGlobal`, `getAt
 (`Silent`: they change neither the constants nor the trace), the `FromValue` casts (`Quiet`:
 `Value`, `String`, lists and pairs; a failed cast is a `TypeError` and no call), `mapM`,
 `forIn` over a list (with an invariant: `triple_forIn_inv`), `tryCatch` and `tryFinally`.
-Core-shaped (`spec/CORE.md`): `coreLoop`, one loop with `break`/`continue` as `ForInStep`, and its
-rule `triple_coreLoop` (an invariant, partial correctness); `triple_admissible`, so the
-`fixpoint_induct` of any `partial_fixpoint` function proves triples about it. Lean's `repeat`/
-`while` (`Loop.forIn`) are opaque (`partial`): loops emitted that way cannot be reasoned about.
+Core-shaped (`spec/CORE.md`): the loops of `PyExtracted/Builtins.lean`, `while` as
+`Py.foreverLoop` (`triple_foreverLoop`) and `for` over the iterator protocol as `Py.iterLoop`
+(`triple_iterLoop`), each with an invariant, partial correctness; `triple_admissible`, so the
+`fixpoint_induct` of any `partial_fixpoint` function proves triples about it. `Py.nextOpt` is a
+`partial def`, so `triple_iterLoop` takes what it does as a hypothesis.
 -/
 import PyExtracted.Prelude
+import PyExtracted.Builtins
 
 namespace Py.Effects
 
@@ -371,23 +373,16 @@ theorem triple_admissible {α} (G : List (String × Value) → Prop) (Q : α →
       o = some (r, w') → G w'.globals ∧ (∀ a, r = .ok a → Q a) ∧ Appended w w' P) w
     (Lean.Order.Option.admissible_eq_some _ _)
 
-/-- The core loop (`loop: …` with `break`/`continue`, CORE.md): run `body` on the state until it
-says `done`. -/
-def coreLoop {β} (body : β → M (ForInStep β)) (b : β) : M β := do
-  match ← body b with
-  | .done b' => pure b'
-  | .yield b' => coreLoop body b'
-partial_fixpoint
-
-/-- The loop rule: an invariant `Inv` on the loop's state that every step keeps (a `yield` state
-satisfies it) and whose `done` state satisfies `Q`, with each step's calls satisfying `P`. Partial
-correctness: a loop that does not end has no result to speak of. -/
-theorem triple_coreLoop {β} {G : List (String × Value) → Prop} {P : Call → Prop}
-    (body : β → M (ForInStep β)) (Inv Q : β → Prop)
-    (hstep : ∀ b, Inv b → Triple G (body b)
+/-- The loop rule for `while` (`for _ in Py.forever`, `Py.foreverLoop`, a `partial_fixpoint`): an
+invariant `Inv` on the loop's state that every pass keeps (a `yield` state satisfies it) and whose
+`done` state (a `break`, or an early `return` carried in the state) satisfies `Q`, with each pass's
+calls satisfying `P`. Partial correctness: a loop that does not end has no result to speak of. -/
+theorem triple_foreverLoop {β} {G : List (String × Value) → Prop} {P : Call → Prop}
+    (body : Unit → β → M (ForInStep β)) (Inv Q : β → Prop)
+    (hstep : ∀ b, Inv b → Triple G (body () b)
       (fun s => match s with | .done b' => Q b' | .yield b' => Inv b') P) :
-    ∀ b, Inv b → Triple G (coreLoop body b) Q P := by
-  refine coreLoop.fixpoint_induct body (fun f => ∀ b, Inv b → Triple G (f b) Q P) ?_ ?_
+    ∀ b, Inv b → Triple G (Py.foreverLoop body b) Q P := by
+  refine Py.foreverLoop.fixpoint_induct body (fun f => ∀ b, Inv b → Triple G (f b) Q P) ?_ ?_
   · apply Lean.Order.admissible_pi; intro b
     apply Lean.Order.admissible_pi; intro _
     exact Lean.Order.admissible_apply (fun b (m : M β) => Triple G m Q P) b (triple_admissible G Q P)
@@ -396,6 +391,37 @@ theorem triple_coreLoop {β} {G : List (String × Value) → Prop} {P : Call →
     cases s with
     | done b' => exact triple_pure b' hs
     | yield b' => exact ih b' hs
+
+/-- `for _ in Py.forever` is `Py.foreverLoop`, so `triple_foreverLoop` applies to every `while`. -/
+theorem forIn_forever {β} (b : β) (f : Unit → β → M (ForInStep β)) :
+    forIn Py.forever b f = Py.foreverLoop f b := rfl
+
+/-- The loop rule for `for x in it` over Python's iterator protocol (`Py.iterLoop`, a
+`partial_fixpoint`). `Py.nextOpt` is a `partial def`, so what it does is a hypothesis: here, that it
+keeps the invariant and its calls satisfy `P`, whatever it returns. -/
+theorem triple_iterLoop {β} {G : List (String × Value) → Prop} {P : Call → Prop} (it : Value)
+    (f : Value → β → M (ForInStep β)) (Inv Q : β → Prop) (hQ : ∀ b, Inv b → Q b)
+    (hnext : Triple G (Py.nextOpt it) (fun _ => True) P)
+    (hstep : ∀ x b, Inv b → Triple G (f x b)
+      (fun s => match s with | .done b' => Q b' | .yield b' => Inv b') P) :
+    ∀ b, Inv b → Triple G (Py.iterLoop it f b) Q P := by
+  refine Py.iterLoop.fixpoint_induct it f (fun g => ∀ b, Inv b → Triple G (g b) Q P) ?_ ?_
+  · apply Lean.Order.admissible_pi; intro b
+    apply Lean.Order.admissible_pi; intro _
+    exact Lean.Order.admissible_apply (fun b (m : M β) => Triple G m Q P) b (triple_admissible G Q P)
+  · intro g ih b hb
+    refine triple_bind hnext fun o _ => ?_
+    cases o with
+    | none => exact triple_pure b (hQ b hb)
+    | some x =>
+      refine triple_bind (hstep x b hb) fun s hs => ?_
+      cases s with
+      | done b' => exact triple_pure b' hs
+      | yield b' => exact ih b' hs
+
+/-- `for x in Py.PyIter.mk it` is `Py.iterLoop`. -/
+theorem forIn_pyIter {β} (it : Value) (b : β) (f : Value → β → M (ForInStep β)) :
+    forIn (Py.PyIter.mk it) b f = Py.iterLoop it f b := rfl
 
 set_option linter.unusedSimpArgs false in
 /-- `try: m finally: f` (`tryFinally`): `f` runs after `m` whatever `m` gave; an exception from
