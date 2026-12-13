@@ -46,6 +46,7 @@ import AutoSEModel.Tools.TextCall
 import AutoSEModel.Dashboard.Service
 import AutoSEModel.Dashboard.Notify
 import AutoSEModel.Dashboard.Usage
+import AutoSEModel.Dashboard.Palette
 import AutoSEModel.Terminal.Keys
 import AutoSEModel.Dashboard.Server
 import AutoSEModel.Dashboard.Queue
@@ -149,6 +150,7 @@ import AutoSEModel.DR.DR085
 import AutoSEModel.DR.DR004
 import AutoSEModel.DR.DR043
 import AutoSEModel.DR.DR041
+import AutoSEModel.DR.DR060
 import AutoSEModel.DR.DR069
 import AutoSEModel.DR.DR070
 import AutoSEModel.DR.DR072

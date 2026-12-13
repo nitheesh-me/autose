@@ -437,6 +437,29 @@ def eval (j : Json) : Except String Json := do
         (← b "loaded") (← j.getObjValAs? Nat "rounds"))),
       ("bars", toJson (Dashboard.Usage.turnBars (← j.getObjValAs? (List Nat) "totals")))]
   | "usage_inline_styles" => return toJson Dashboard.Usage.inlineStyleScripts
+  | "palette_ask_rows" =>
+    let rows := Dashboard.Palette.askRows (← j.getObjValAs? String "subject")
+      (← j.getObjValAs? Bool "allow")
+    return toJson (rows.map fun
+      | .runOnce => "once" | .alwaysAllow => "session" | .readFull => "look" | .deny => "deny")
+  | "palette_plan_rows" =>
+    return toJson (Dashboard.Palette.planRows (← j.getObjValAs? Bool "on_screen")
+      (← j.getObjValAs? Nat "elsewhere"))
+  | "palette_default_row" =>
+    let rows ← (← j.getObjValAs? (Array (Array Bool)) "rows").toList.mapM fun r =>
+      return (r.getD 0 false, r.getD 1 false)
+    return toJson (Dashboard.Palette.defaultRow rows (← j.getObjValAs? Bool "typed"))
+  | "palette_remember" =>
+    let steps ← (← j.getObjValAs? (Array Json) "steps").toList.mapM fun st => do
+      return ((← st.getObjValAs? String "id"), (← st.getObjValAs? Bool "remember"))
+    return toJson (steps.foldl (fun r (id, b) => Dashboard.Palette.remember r id b) [])
+  | "palette_this_run" =>
+    let running ← j.getObjValAs? Bool "running"
+    let changed ← j.getObjValAs? Nat "changed"
+    let edits ← j.getObjValAs? Nat "edits"
+    return Json.mkObj [("diff", toJson (Dashboard.Palette.diffUnavailable running changed edits)),
+      ("undo", toJson (Dashboard.Palette.undoUnavailable running changed edits))]
+  | "palette_calls" => return toJson Dashboard.Palette.paletteCalls
   | "tier_str" =>
     let s ← j.getObjValAs? String "value"
     return Json.mkObj [("is_tier", toJson (Pipeline.Facts.isTierStr s)),

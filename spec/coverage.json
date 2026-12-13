@@ -1,10 +1,10 @@
 {
   "summary": {
     "claims": 799,
-    "in_scope": 683,
+    "in_scope": 689,
     "by_status": {
-      "out-of-scope": 116,
-      "proved": 681,
+      "out-of-scope": 110,
+      "proved": 687,
       "refuted": 2
     },
     "settled_pct": 100.0,
@@ -89,11 +89,11 @@
     "functions_mirrored": 305,
     "mirrors_diff_tested": 429,
     "mirrors_total": 627,
-    "lean_theorems": 754,
+    "lean_theorems": 761,
     "sorry_free": true,
     "headlines": {
-      "missing": 3,
-      "proved": 74,
+      "missing": 2,
+      "proved": 75,
       "proved except some rules": 2
     }
   },
@@ -327,8 +327,8 @@
       "status": "proved"
     },
     "DR-060": {
-      "decl": "",
-      "status": "missing"
+      "decl": "AutoSE.DR.DR_060.holds",
+      "status": "proved"
     },
     "DR-061": {
       "decl": "AutoSE.DR.DR_061.holds",
@@ -625,7 +625,7 @@
       "proved": 8
     },
     "DR-060": {
-      "out-of-scope": 6
+      "proved": 6
     },
     "DR-061": {
       "proved": 12
@@ -9566,67 +9566,79 @@
       "id": "DR-060.c1",
       "dr": "DR-060",
       "kind": "architecture",
-      "status": "out-of-scope",
+      "status": "proved",
       "quote": "**It has no behaviour of its own.** Each command calls what the page's own control calls (`decide`, `openDiff`, `setYolo`, …) or presses the control.",
       "python": [],
-      "proved_by": [],
+      "proved_by": [
+        "AutoSE.Dashboard.Palette.no_behaviour_of_its_own"
+      ],
       "refuted_by": [],
-      "reason": "Browser-side command palette (palette.js); no logic or bridge decision."
+      "reason": ""
     },
     {
       "id": "DR-060.c2",
       "dr": "DR-060",
       "kind": "safety",
-      "status": "out-of-scope",
+      "status": "proved",
       "quote": "\"Run it\" and \"Always allow\" are offered only for a one-line call of at most 160 characters, shown whole on a row that wraps and keeps its spaces.",
       "python": [],
-      "proved_by": [],
+      "proved_by": [
+        "AutoSE.Dashboard.Palette.answers_only_what_is_shown_whole"
+      ],
       "refuted_by": [],
-      "reason": "Offer rule implemented in palette.js in the browser."
+      "reason": ""
     },
     {
       "id": "DR-060.c3",
       "dr": "DR-060",
       "kind": "safety",
-      "status": "out-of-scope",
+      "status": "proved",
       "quote": "\"Don't run\" is always offered. A plan is approved from the menu only when it is the one on screen (DR-045).",
       "python": [],
-      "proved_by": [],
+      "proved_by": [
+        "AutoSE.Dashboard.Palette.deny_always_plan_on_screen"
+      ],
       "refuted_by": [],
-      "reason": "Offer rule implemented in palette.js in the browser."
+      "reason": ""
     },
     {
       "id": "DR-060.c4",
       "dr": "DR-060",
       "kind": "safety",
-      "status": "out-of-scope",
+      "status": "proved",
       "quote": "Before anything is typed, the row Enter runs is never one that answers a call, approves a plan, resumes a held queue or stops a run",
       "python": [],
-      "proved_by": [],
+      "proved_by": [
+        "AutoSE.Dashboard.Palette.enter_by_reflex_answers_nothing"
+      ],
       "refuted_by": [],
-      "reason": "Keyboard default-selection rule in palette.js."
+      "reason": ""
     },
     {
       "id": "DR-060.c5",
       "dr": "DR-060",
       "kind": "ux",
-      "status": "out-of-scope",
+      "status": "proved",
       "quote": "The five commands used last come first next time, kept in this browser's `localStorage`. One-off answers are never remembered.",
       "python": [],
-      "proved_by": [],
+      "proved_by": [
+        "AutoSE.Dashboard.Palette.five_recent"
+      ],
       "refuted_by": [],
-      "reason": "Browser localStorage behaviour."
+      "reason": ""
     },
     {
       "id": "DR-060.c6",
       "dr": "DR-060",
       "kind": "ux",
-      "status": "out-of-scope",
+      "status": "proved",
       "quote": "what it refuses during a run is shown as unavailable with the reason.",
       "python": [],
-      "proved_by": [],
+      "proved_by": [
+        "AutoSE.Dashboard.Palette.refused_shown_unavailable"
+      ],
       "refuted_by": [],
-      "reason": "Browser-side rendering in gui/static/palette.js (`paletteThisRun`); tested in node by tests/model/test_findings_dashboard.py."
+      "reason": ""
     },
     {
       "id": "DR-061.c1",
