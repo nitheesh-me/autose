@@ -10,6 +10,7 @@ import AutoSEModel.Pipeline.Facts
 import AutoSEModel.Pipeline.Messages
 import AutoSEModel.Pipeline.Runner
 import AutoSEModel.Staged
+import AutoSEModel.DR.DR009Py
 
 namespace AutoSE.DR.DR_009
 

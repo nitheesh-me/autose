@@ -5,6 +5,7 @@ DR-024 rules tied to the extracted Python (`spec/PyExtracted`, `scripts/pyextrac
 -/
 import AutoSEModel.Trace
 import AutoSEModel.Py.Effects
+import PyExtracted.Src.Tui.App
 import AutoSEModel.Session.Journal
 import PyExtracted.Src.Logic.Common.Changes
 open Py Py.Effects
@@ -78,5 +79,14 @@ theorem extracted_partial_revert_report (j : Journal) (fs : FS) :
       pure (revert j fs).1.complete ∧
     (∀ c ∈ (revert j fs).2.2.changes, c.path ∈ (revert j fs).1.skipped.map Prod.fst) :=
   ⟨complete_refines _, (partial_revert_keeps_only_skipped j fs).2.2.2⟩
+
+/-- DR-024.c17 on the extracted `abort_note`: when the aborted turn was kept, the TUI says `/undo`
+can revert what it changed, and says it was not recorded only when it was not. -/
+@[dr_claim "DR-024.c17"]
+theorem extracted_abort_note (kept : Bool) :
+    Py.«tui».«app».«abort_note» kept = pure (if kept then
+      "  aborted — this turn was kept, so /undo can revert what it changed"
+    else "  aborted — this turn was not recorded, so /undo cannot reach anything it changed") := by
+  cases kept <;> rfl
 
 end AutoSE.DR.DR_024

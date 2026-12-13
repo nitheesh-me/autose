@@ -89,7 +89,7 @@
     "functions_mirrored": 326,
     "mirrors_diff_tested": 470,
     "mirrors_total": 654,
-    "lean_theorems": 837,
+    "lean_theorems": 839,
     "sorry_free": true,
     "headlines": {
       "missing": 1,
@@ -2004,6 +2004,7 @@
         "logic.workflows.staged.StagedWorkflow.stream"
       ],
       "proved_by": [
+        "AutoSE.DR.DR_009.extracted_success_only_completed",
         "AutoSE.Staged.completed_within_bounds"
       ],
       "refuted_by": [],
@@ -4069,6 +4070,7 @@
         "tui.app.App._turn"
       ],
       "proved_by": [
+        "AutoSE.DR.DR_024.extracted_abort_note",
         "AutoSE.Session.Store.summary_abort_keeps_turn"
       ],
       "refuted_by": [],
@@ -5091,6 +5093,7 @@
         "tui.headless.run_headless"
       ],
       "proved_by": [
+        "AutoSE.DR.DR_009.extracted_success_only_completed",
         "AutoSE.Staged.stopped_run_never_completes"
       ],
       "refuted_by": [],
