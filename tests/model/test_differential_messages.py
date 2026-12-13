@@ -91,7 +91,7 @@ def test_cancellation_message(model, stage, artifacts, files, reason, review):
        artifacts=NAMES, files=NAMES, review=st.sampled_from(["", TERMINAL_REVIEW_CHANGES]))
 def test_out_of_time(model, budget, stage, artifacts, files, review):
     bounds = WorkflowBounds() if budget is None else WorkflowBounds(time_budget_seconds=budget)
-    request = SimpleNamespace(review_words=lambda: review)
+    request = SimpleNamespace(review_words=lambda: review, journal=None)
     raised = StagedWorkflow._out_of_time(bounds, stage, 1, _memory(artifacts, files), request)
     assert isinstance(raised, TimeBudgetExhausted)
     limit = describe_limit(bounds.time_budget, "seconds")

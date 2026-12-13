@@ -364,13 +364,13 @@ def test_spark_refuses_a_second_file_before_asking_to_approve_it(tmp_path):
     assert (tmp_path / "b.py").read_text() == "x = 1\n"
 
 
-@finding(15)
 def test_a_stop_after_a_file_was_written_back_says_how_to_review_what_it_names(tmp_path):
-    """DR-045.c15 — `AutoSE.Pipeline.Messages.edited_back_file_named_without_review`.
+    """DR-045.c15, fixed by nitheesh-me/autose#207 — `AutoSE.Pipeline.Messages.stop_names_held_files_and_review`.
 
-    Execute writes a.py and then writes back what it held. The journal drops the change (#50),
-    but the run's memory still lists a.py, so a stop on the dashboard says "1 file(s) were
-    already changed: a.py." and, with no change recorded, gives no way to review or revert it.
+    Execute writes a.py and then writes back what it held. The journal drops the change (#50).
+    Before the fix the run's memory still listed a.py, so a stop on the dashboard said "1 file(s)
+    were already changed: a.py." with no way to review or revert it. Now a stop names only the
+    files the journal still holds a change to, so a.py is not named.
     """
     from gui.bridge import dashboard_review_changes
     from logic.common.cancel import CancelToken
@@ -395,8 +395,8 @@ def test_a_stop_after_a_file_was_written_back_says_how_to_review_what_it_names(t
         events=_StopAfterTwoWrites(), approval_gate=RecordingApprovalGate(default=True),
         cancel=cancel, journal=journal, review_changes=dashboard_review_changes))
     assert outcome.stop_reason == "cancelled" and journal.changes == ()
-    named = "already changed: a.py" in outcome.answer
-    assert not named or "Review them" in outcome.answer
+    assert "a.py" not in outcome.answer
+    assert outcome.answer.endswith("Kept so far: plan.")
 
 
 def test_a_plan_naming_a_symlink_loop_does_not_crash_execute(tmp_path):

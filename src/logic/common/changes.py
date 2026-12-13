@@ -558,6 +558,12 @@ class ChangeJournal:
 
     # -- internals ------------------------------------------------------------
 
+    def holds(self, path: str) -> bool:
+        """Whether the journal still holds a change to *path*: a file written back
+        to what it held when the turn started holds none (#50, #207)."""
+        display = self._display(path)
+        return display is not None and display in self._changes
+
     def _display(self, path: str) -> str | None:
         try:
             return self._workspace.display(self._workspace.resolve(path))

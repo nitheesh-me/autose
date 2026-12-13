@@ -220,8 +220,7 @@ theorem mem_whatWasKept_review {arts files : List String} {review : String}
   have : files.isEmpty = false := by cases files <;> simp_all
   simp [whatWasKept, this, hr]
 
-/-- A stop's message names the files it is given and the review words it is given (untagged:
-DR-045.c15 is refuted below, because the two come from different records). -/
+/-- A stop's message names the files it is given and the review words it is given. -/
 theorem stop_names_files_and_review (stage reason review : String) (arts files : List String)
     (h : files ≠ []) (hr : review ≠ "") :
     Seg.files files ∈ cancellationMessage stage arts files reason review ∧
@@ -241,17 +240,73 @@ def editedBack : Session.Journal.Journal :=
 /-- The files the run's memory lists after `editedBack`'s two writes. -/
 def editedBackFiles : List String := ["a.py"]
 
-/-- DR-045.c15 refuted: stopped on the dashboard after a file was written and written back, the
-message says `a.py` was already changed, but the dashboard's review words for a run whose
-journal holds no change are empty, so it says nothing of how to review or revert it (and in the
-terminal it sends the person to a `/diff` that shows nothing). -/
-@[dr_refutes "DR-045.c15" 207]
+/-- `ChangeJournal.holds(path)` (#207): the journal still holds a change to the path (paths as the
+journal displays them). A file written back to what it held holds none (#50). -/
+@[py_mirror "logic.common.changes.ChangeJournal.holds"]
+def holds (j : Session.Journal.Journal) (p : String) : Bool := j.changes.any (·.path == p)
+
+/-- The files `_what_was_kept` names since #207: those the run's memory lists that the journal
+still holds a change to. -/
+@[py_mirror "logic.workflows.staged._what_was_kept" "logic.workflows.staged._cancellation_message"]
+def keptFiles (files : List String) (j : Session.Journal.Journal) : List String :=
+  files.filter (holds j)
+
+/-- Before #207: stopped on the dashboard after a file was written and written back, the message
+said `a.py` was already changed, but the dashboard's review words for a run whose journal holds no
+change are empty, so it said nothing of how to review or revert it. Untagged: the record of the
+finding (DR-045.c15, nitheesh-me/autose#207). -/
 theorem edited_back_file_named_without_review :
     let msg := cancellationMessage "execute" ["plan"] editedBackFiles ""
       (reviewWords (sessionReview true) editedBack.changes)
     editedBack.changes = [] ∧ Seg.files ["a.py"] ∈ msg ∧
       msg.all (fun s => match s with | .review _ => false | _ => true) = true := by
   decide +kernel
+
+/-- Since #207 the written-back file is not named: the journal holds no change to it. -/
+example : keptFiles editedBackFiles editedBack = [] ∧
+    (cancellationMessage "execute" ["plan"] (keptFiles editedBackFiles editedBack) ""
+      (reviewWords (sessionReview true) editedBack.changes)).all
+      (fun s => match s with | .files _ => false | _ => true) = true := by
+  decide +kernel
+
+/-- Review words for a journal holding a change are never empty, on either Adapter. -/
+theorem review_words_nonempty (dashboard : Bool) (cs : List FileChange) (h : cs ≠ []) :
+    reviewWords (sessionReview dashboard) cs ≠ "" := by
+  cases dashboard
+  · simp [sessionReview, reviewWords, terminalReview]
+  · simp only [sessionReview, reviewWords, ↓reduceIte, dashboardReview]
+    split
+    · simp [DashReview.render, seeDiffAndUndo]
+    · split
+      · simp [DashReview.render, seeDiff]
+      · have : cs.isEmpty = false := by simpa using h
+        simp only [this, Bool.false_eq_true, ↓reduceIte, DashReview.render]
+        intro e
+        have := congrArg String.length e
+        simp [noCopyHead] at this
+
+/-- **DR-045.c15** (fixed by #207): "That message names the files already changed and how to review
+or revert them." The files a stop's message names are those the journal still holds a change to,
+and when it names any, it also says how to review or revert them, in either Adapter's words. -/
+@[dr_claim "DR-045.c15"]
+theorem stop_names_held_files_and_review (dashboard : Bool) (stage reason : String)
+    (arts files : List String) (j : Session.Journal.Journal) :
+    (∀ p ∈ keptFiles files j, holds j p = true) ∧
+    (keptFiles files j ≠ [] →
+      Seg.files (keptFiles files j) ∈ cancellationMessage stage arts (keptFiles files j) reason
+        (reviewWords (sessionReview dashboard) j.changes) ∧
+      ∃ w, w ≠ "" ∧ Seg.review w ∈ cancellationMessage stage arts (keptFiles files j) reason
+        (reviewWords (sessionReview dashboard) j.changes)) := by
+  refine ⟨fun p hp => (List.mem_filter.mp hp).2, fun hk => ?_⟩
+  have hc : j.changes ≠ [] := by
+    obtain ⟨p, hp⟩ := List.exists_mem_of_ne_nil _ hk
+    have := (List.mem_filter.mp hp).2
+    simp only [holds, List.any_eq_true] at this
+    obtain ⟨c, hc, _⟩ := this
+    exact List.ne_nil_of_mem hc
+  have hr := review_words_nonempty dashboard _ hc
+  have := stop_names_files_and_review stage reason _ arts _ hk hr
+  exact ⟨this.1, _, hr, this.2⟩
 
 /-- DR-045: how to review or revert is said in the Adapter's words: the message carries exactly
 `review_words()` of the request, which is the session's words, terminal or dashboard. -/
