@@ -1,10 +1,10 @@
 {
   "summary": {
-    "claims": 832,
-    "in_scope": 723,
+    "claims": 837,
+    "in_scope": 728,
     "by_status": {
       "out-of-scope": 109,
-      "proved": 719,
+      "proved": 724,
       "refuted": 4
     },
     "settled_pct": 100.0,
@@ -90,7 +90,7 @@
     "functions_mirrored": 325,
     "mirrors_diff_tested": 470,
     "mirrors_total": 653,
-    "lean_theorems": 784,
+    "lean_theorems": 789,
     "sorry_free": true,
     "headlines": {
       "missing": 1,
@@ -699,7 +699,7 @@
       "out-of-scope": 2
     },
     "DR-086": {
-      "proved": 11,
+      "proved": 16,
       "out-of-scope": 1
     }
   },
@@ -13653,6 +13653,83 @@
       "proved_by": [],
       "refuted_by": [],
       "reason": "Start-up output of three front ends and the dashboard's warnings; tested by tests/test_no_sandbox_allowances.py."
+    },
+    {
+      "id": "DR-086.c13",
+      "dr": "DR-086",
+      "kind": "safety",
+      "status": "proved",
+      "quote": "Toolchains under it shown again read-only, when they exist",
+      "python": [
+        "logic.common.sandbox.HOME_TOOLS",
+        "logic.common.sandbox.mount_table"
+      ],
+      "proved_by": [
+        "AutoSE.DR.DR_086.toolchains_are_the_listed"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-086.c14",
+      "dr": "DR-086",
+      "kind": "safety",
+      "status": "proved",
+      "quote": "Package caches under it shown with a throwaway layer on top",
+      "python": [
+        "logic.common.sandbox.HOME_CACHES",
+        "logic.common.sandbox.mount_table"
+      ],
+      "proved_by": [
+        "AutoSE.DR.DR_086.caches_are_the_listed"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-086.c15",
+      "dr": "DR-086",
+      "kind": "safety",
+      "status": "proved",
+      "quote": "Each command gets its own PID, IPC and UTS namespaces, and dies with AutoSE",
+      "python": [
+        "logic.common.sandbox._command_flags"
+      ],
+      "proved_by": [
+        "AutoSE.DR.DR_086.own_namespaces_and_dies_with_autose"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-086.c16",
+      "dr": "DR-086",
+      "kind": "liveness",
+      "status": "proved",
+      "quote": "A background command goes without `--die-with-parent`",
+      "python": [
+        "logic.common.sandbox._command_flags"
+      ],
+      "proved_by": [
+        "AutoSE.DR.DR_086.background_outlives"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-086.c17",
+      "dr": "DR-086",
+      "kind": "safety",
+      "status": "proved",
+      "quote": "The network is kept by default",
+      "python": [
+        "logic.common.sandbox._command_flags"
+      ],
+      "proved_by": [
+        "AutoSE.DR.DR_086.network_kept_unless_cut"
+      ],
+      "refuted_by": [],
+      "reason": ""
     }
   ],
   "python": [

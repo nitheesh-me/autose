@@ -98,3 +98,43 @@ kind = "ux"
 scope = "out-of-scope"
 reason = "Start-up output of three front ends and the dashboard's warnings; tested by tests/test_no_sandbox_allowances.py."
 python = ["logic.common.sandbox.auto_approval_notice", "gui.bridge.SessionBridge.snapshot"]
+
+[[claim]]
+id = "DR-086.c13"
+quote = 'Toolchains under it shown again read-only, when they exist'
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.sandbox.HOME_TOOLS", "logic.common.sandbox.mount_table"]
+
+[[claim]]
+id = "DR-086.c14"
+quote = 'Package caches under it shown with a throwaway layer on top'
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.sandbox.HOME_CACHES", "logic.common.sandbox.mount_table"]
+
+[[claim]]
+id = "DR-086.c15"
+quote = 'Each command gets its own PID, IPC and UTS namespaces, and dies with AutoSE'
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.sandbox._command_flags"]
+
+[[claim]]
+id = "DR-086.c16"
+quote = 'A background command goes without `--die-with-parent`'
+kind = "liveness"
+scope = "model"
+reason = ""
+python = ["logic.common.sandbox._command_flags"]
+
+[[claim]]
+id = "DR-086.c17"
+quote = 'The network is kept by default'
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.sandbox._command_flags"]

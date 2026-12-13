@@ -15,6 +15,7 @@ the conflict.
 import AutoSEModel.Approval.NoSandbox
 import AutoSEModel.Tools.Sandbox
 import AutoSEModel.Tools.SandboxRun
+import AutoSEModel.DR.DR086Py
 
 namespace AutoSE.DR.DR_086
 
@@ -66,6 +67,21 @@ theorem no_sandbox_allowance_superseded : ¬ (allowanceRunsUnsandboxed ∧ c11) 
   rintro ⟨⟨url, b, live, r, hs, ht, h1, h2, h3, hn⟩, h11⟩
   exact hn ((h11 url hs).2.2 b live r ht h1 h2 h3)
 
+/-- "Toolchains under it shown again read-only, when they exist" (DR-086.c13) -/
+def c13 : Prop := type_of% @toolchains_are_the_listed
+
+/-- "Package caches under it shown with a throwaway layer on top" (DR-086.c14) -/
+def c14 : Prop := type_of% @caches_are_the_listed
+
+/-- "Each command gets its own PID, IPC and UTS namespaces, and dies with AutoSE" (DR-086.c15) -/
+def c15 : Prop := type_of% @own_namespaces_and_dies_with_autose
+
+/-- "A background command goes without `--die-with-parent`" (DR-086.c16) -/
+def c16 : Prop := type_of% @background_outlives
+
+/-- "The network is kept by default" (DR-086.c17) -/
+def c17 : Prop := type_of% @network_kept_unless_cut
+
 /-- DR-086 decides: every command AutoSE runs for the agent runs in a bubblewrap sandbox where one
 is available: the workspace its only read-write entry, the last entry at or above a path deciding
 it, secrets hidden last and the home directory an empty stand-in, so the shapes the shell check
@@ -73,12 +89,12 @@ misses no longer reach outside the workspace; the setting is never read from a w
 without a sandbox commands run under the shell check alone, said once at start-up, or are all
 refused under `mode: require`; and approval is unchanged (approved, checked, then run), except
 that without a sandbox no standing allowance covers a command. -/
-def spec : Prop := c6 ∧ (c1 ∧ c2 ∧ c3 ∧ c4) ∧ c5 ∧ c7 ∧ (c8 ∧ c9) ∧ (c10 ∧ c11)
+def spec : Prop := c6 ∧ (c1 ∧ c2 ∧ c3 ∧ c4) ∧ c5 ∧ c7 ∧ (c8 ∧ c9) ∧ (c10 ∧ c11) ∧ c13 ∧ c14 ∧ c15 ∧ c16 ∧ c17
 
 /-- **DR-086**, the headline. -/
 @[dr_claim "DR-086"]
 theorem holds : spec :=
-  ⟨@AutoSE.Tools.SandboxRun.agent_commands_are_boxed, ⟨@AutoSE.Tools.Sandbox.write_persists_only_in_workspace, @AutoSE.Tools.Sandbox.later_entry_decides, @AutoSE.Tools.Sandbox.hidden_stays_hidden, @AutoSE.Tools.Sandbox.home_is_a_stand_in⟩, @AutoSE.Tools.Sandbox.confined_whatever_the_command, @AutoSE.Tools.SandboxRun.workspace_file_never_sets_sandbox, ⟨@AutoSE.Tools.SandboxRun.without_backend_runs_as_before, @AutoSE.Tools.SandboxRun.require_refuses_every_command⟩, ⟨@AutoSE.Tools.SandboxRun.approved_then_checked_then_boxed, @AutoSE.Approval.NoSandbox.every_command_asks⟩⟩
+  ⟨@AutoSE.Tools.SandboxRun.agent_commands_are_boxed, ⟨@AutoSE.Tools.Sandbox.write_persists_only_in_workspace, @AutoSE.Tools.Sandbox.later_entry_decides, @AutoSE.Tools.Sandbox.hidden_stays_hidden, @AutoSE.Tools.Sandbox.home_is_a_stand_in⟩, @AutoSE.Tools.Sandbox.confined_whatever_the_command, @AutoSE.Tools.SandboxRun.workspace_file_never_sets_sandbox, ⟨@AutoSE.Tools.SandboxRun.without_backend_runs_as_before, @AutoSE.Tools.SandboxRun.require_refuses_every_command⟩, ⟨@AutoSE.Tools.SandboxRun.approved_then_checked_then_boxed, @AutoSE.Approval.NoSandbox.every_command_asks⟩, toolchains_are_the_listed, caches_are_the_listed, own_namespaces_and_dies_with_autose, background_outlives, network_kept_unless_cut⟩
 
 end AutoSE.DR.DR_086
 
