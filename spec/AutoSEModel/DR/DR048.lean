@@ -98,6 +98,20 @@ theorem matching_rules_superseded :
   · unfold syntaxOnlyOnce; decide +kernel
   · unfold riskyOnlyOnce; decide +kernel
 
+/-- "Nothing else may differ: not an argument, a redirect, output shaping, a trailing `&` or
+leading `nohup`, or one part of a chain." (DR-048.c17) -/
+def c17 : Prop := type_of% @AutoSE.Approval.allowance_admits_only_approved
+
+open AutoSE.Allowance in
+/-- "A command over several lines is compared as written." (DR-048.c18): only the ends are
+stripped. -/
+@[dr_claim "DR-048.c18"]
+theorem multiline_compared_as_written (s : List Char) (h : (stripEnds s).contains '\n' = true) :
+    normalise s = stripEnds s := by
+  unfold normalise; simp only [h, ↓reduceIte]
+
+def c18 : Prop := type_of% @multiline_compared_as_written
+
 /-- DR-048 decides: one rule in `logic/`, `offer_for`, tells every adapter what a standing yes for
 a call would cover or why it can only be answered once: a command allowance covers exactly the
 approved command text, normalised, never a command with a shell expansion, a hand-written rule
@@ -105,12 +119,12 @@ likewise, and without a sandbox no command at all (rules are kept for when one i
 fetch is covered by host and other gated tools as a whole; allowing answers the waiting calls it
 covers, `a` on a call with no offer runs it once and says why, and every allowed call is still
 recorded and shown with a revoke. -/
-def spec : Prop := c1 ∧ (c11 ∧ c12 ∧ c13 ∧ c14 ∧ c15 ∧ c16) ∧ (c6 ∧ c7) ∧ (c8 ∧ c9 ∧ c10)
+def spec : Prop := c1 ∧ (c11 ∧ c12 ∧ c13 ∧ c14 ∧ c15 ∧ c16) ∧ (c6 ∧ c7) ∧ (c8 ∧ c9 ∧ c10) ∧ c17 ∧ c18
 
 /-- **DR-048**, the headline. -/
 @[dr_claim "DR-048"]
 theorem holds : spec :=
-  ⟨@AutoSE.Approval.Facts.one_offer_rule, ⟨@AutoSE.Approval.allowance_admits_only_approved, @AutoSE.Approval.expansion_is_only_once, @AutoSE.Approval.rule_is_the_exact_command, @AutoSE.Approval.saved_rule_means_exactly, @AutoSE.Approval.NoSandbox.no_allowance_admits_a_command, @AutoSE.Approval.NoSandbox.rules_kept_without_a_sandbox⟩, ⟨@AutoSE.Approval.fetch_covered_by_host, @AutoSE.Approval.other_tools_whole⟩, ⟨@AutoSE.Approval.Bridge.allowing_answers_waiting, @AutoSE.Approval.Tui.always_without_offer_runs_once, @AutoSE.Approval.Bridge.allowed_recorded_and_revocable⟩⟩
+  ⟨@AutoSE.Approval.Facts.one_offer_rule, ⟨@AutoSE.Approval.allowance_admits_only_approved, @AutoSE.Approval.expansion_is_only_once, @AutoSE.Approval.rule_is_the_exact_command, @AutoSE.Approval.saved_rule_means_exactly, @AutoSE.Approval.NoSandbox.no_allowance_admits_a_command, @AutoSE.Approval.NoSandbox.rules_kept_without_a_sandbox⟩, ⟨@AutoSE.Approval.fetch_covered_by_host, @AutoSE.Approval.other_tools_whole⟩, ⟨@AutoSE.Approval.Bridge.allowing_answers_waiting, @AutoSE.Approval.Tui.always_without_offer_runs_once, @AutoSE.Approval.Bridge.allowed_recorded_and_revocable⟩, @AutoSE.Approval.allowance_admits_only_approved, multiline_compared_as_written⟩
 
 end AutoSE.DR.DR_048
 

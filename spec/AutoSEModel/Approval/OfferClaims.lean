@@ -68,7 +68,7 @@ theorem offer_run_ok (url : Url) (c : String) (every : List Allow)
 a `run_command` call, it answers with an allowance it was given, that allowance's pattern is the
 call's command, normalised, and the call runs in the workspace root (no other `cwd`), as every
 call an allowance was offered for does. Nothing else about the call may differ. -/
-@[dr_claim "DR-048.c11"]
+@[dr_claim "DR-048.c11" "DR-048.c17"]
 theorem allowance_admits_only_approved (url : Url) (r : Req) (held : List Allow) (a : Allow)
     (ht : r.tool = "run_command") (h : standingFor url r held = some a) :
     a ∈ held ∧ ∃ c, r.command = some c ∧ defaultCwd r.cwd = true ∧ a.tool = "run_command" ∧

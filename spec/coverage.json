@@ -1,10 +1,10 @@
 {
   "summary": {
-    "claims": 822,
-    "in_scope": 713,
+    "claims": 824,
+    "in_scope": 715,
     "by_status": {
       "out-of-scope": 109,
-      "proved": 709,
+      "proved": 711,
       "refuted": 4
     },
     "settled_pct": 100.0,
@@ -90,7 +90,7 @@
     "functions_mirrored": 325,
     "mirrors_diff_tested": 470,
     "mirrors_total": 653,
-    "lean_theorems": 777,
+    "lean_theorems": 778,
     "sorry_free": true,
     "headlines": {
       "missing": 1,
@@ -583,7 +583,7 @@
       "out-of-scope": 2
     },
     "DR-048": {
-      "proved": 12,
+      "proved": 14,
       "out-of-scope": 4
     },
     "DR-049": {
@@ -8325,6 +8325,37 @@
       ],
       "proved_by": [
         "AutoSE.Approval.NoSandbox.rules_kept_without_a_sandbox"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-048.c17",
+      "dr": "DR-048",
+      "kind": "safety",
+      "status": "proved",
+      "quote": "Nothing else may differ: not an argument, a redirect, output shaping, a trailing `&` or leading `nohup`, or one part of a chain.",
+      "python": [
+        "logic.common.allowances.standing_for",
+        "logic.common.allowances.normalise"
+      ],
+      "proved_by": [
+        "AutoSE.Approval.allowance_admits_only_approved"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-048.c18",
+      "dr": "DR-048",
+      "kind": "safety",
+      "status": "proved",
+      "quote": "A command over several lines is compared as written.",
+      "python": [
+        "logic.common.allowances.normalise"
+      ],
+      "proved_by": [
+        "AutoSE.DR.DR_048.multiline_compared_as_written"
       ],
       "refuted_by": [],
       "reason": ""

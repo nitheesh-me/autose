@@ -130,3 +130,19 @@ kind = "ux"
 scope = "model"
 reason = ""
 python = ["logic.common.allowances.allowance_for_rule", "logic.common.allowances._offer"]
+
+[[claim]]
+id = "DR-048.c17"
+quote = 'Nothing else may differ: not an argument, a redirect, output shaping, a trailing `&` or leading `nohup`, or one part of a chain.'
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.allowances.standing_for", "logic.common.allowances.normalise"]
+
+[[claim]]
+id = "DR-048.c18"
+quote = 'A command over several lines is compared as written.'
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.allowances.normalise"]
