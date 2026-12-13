@@ -41,3 +41,9 @@ while a run writes it.
   token, `.env` files included. That was already true of the model's tools,
   and the dashboard serves only localhost; it is still a wider reader.
 - Watch compares line by line, so an inserted line marks every line after it.
+
+## Alternatives considered
+
+None were recorded: the record describes the view it adds and names no other design it weighed.
+The GHSA-3pfj-322f-pvrm amendment closes gaps in two of the model's tools and replaces none of this
+record's choices.

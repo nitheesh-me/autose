@@ -16,7 +16,7 @@ def supersessions : List (String × String × Bool) :=
    ("DR-032", "DR-054", true),
    ("DR-037", "DR-055", true), ("DR-040", "DR-061", true), ("DR-044", "DR-048", true),
    ("DR-044", "DR-057", true), ("DR-050", "DR-048", true), ("DR-050", "DR-057", true),
-   ("DR-052", "DR-048", true), ("DR-054", "DR-083", false), ("DR-057", "DR-048", true),
+   ("DR-052", "DR-048", true), ("DR-054", "DR-083", true), ("DR-057", "DR-048", true),
    ("DR-062", "DR-048", true)]
 
 /-- Files in the folder not named `DR-NNN-short-slug.md`, records whose first line is not
@@ -38,27 +38,17 @@ theorem statuses_follow_the_lifecycle : badStatuses = [] := rfl
 def requiredSections : List String :=
   ["Context", "Decision", "Consequences", "Alternatives considered"]
 
-/-- Records missing a required section, with the sections they lack. -/
-def missingSections : List (String × List String) :=
-  ["DR-050", "DR-051", "DR-052", "DR-053", "DR-054", "DR-055", "DR-057", "DR-058", "DR-059",
-   "DR-061", "DR-062", "DR-063", "DR-064", "DR-065", "DR-083", "DR-084", "DR-085", "DR-086"].map
-    fun n => (n, ["Alternatives considered"])
+/-- Records missing a required section, with the sections they lack: none since #217. -/
+def missingSections : List (String × List String) := []
 
 /-- Every superseding record names each record it supersedes. -/
 def supersedingNamesReplaced : Prop := ∀ p ∈ supersessions, p.2.2 = true
 
-/-- DR-001.c1 refuted (#218): DR-083 replaces DR-054's stage list (`DR_054.superseded_by_DR_083`), and
-its record never names DR-054. -/
-@[dr_refutes "DR-001.c1" 218]
-theorem dr083_does_not_name_dr054 :
-    ¬ supersedingNamesReplaced ∧ ("DR-054", "DR-083", false) ∈ supersessions := by
-  refine ⟨fun h => ?_, by decide⟩
-  have := h _ (by decide : ("DR-054", "DR-083", false) ∈ supersessions)
-  cases this
-
-/-- Every other supersession is named by its successor. -/
-theorem others_named :
-    ∀ p ∈ supersessions, p ≠ ("DR-054", "DR-083", false) → p.2.2 = true := by decide
+/-- **DR-001.c1** (fixed by #218): every superseding record names each record it supersedes,
+DR-083 naming DR-054's `forge` stage list among them. -/
+@[dr_claim "DR-001.c1"]
+theorem superseding_records_name_what_they_replace : supersedingNamesReplaced := by
+  unfold supersedingNamesReplaced; decide
 
 /-- DR-001.c2: every record is a file named `DR-NNN-short-slug.md`, titled `DR-NNN: <title>`,
 with `Status`, `Date`, `Decision owners` and `Scope`. -/
@@ -69,12 +59,9 @@ theorem records_named_titled_with_metadata :
 /-- Each record has the four sections DR-001 lists. -/
 def everyRecordHasItsSections : Prop := missingSections = []
 
-/-- DR-001.c3 refuted (#217): eighteen records, from DR-050 on, have no "Alternatives considered". -/
-@[dr_refutes "DR-001.c3" 217]
-theorem records_lack_alternatives : ¬ everyRecordHasItsSections ∧
-    ("DR-050", ["Alternatives considered"]) ∈ missingSections := by
-  refine ⟨fun h => ?_, by decide⟩
-  unfold everyRecordHasItsSections missingSections at h
-  simp at h
+/-- **DR-001.c3** (fixed by #217): every record has its four sections, "Alternatives considered"
+among them. -/
+@[dr_claim "DR-001.c3"]
+theorem records_have_their_sections : everyRecordHasItsSections := rfl
 
 end AutoSE.Records

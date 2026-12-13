@@ -40,3 +40,11 @@ With Validate gone (DR-083), Execute checks its own work by running it, so the s
 - Fewer wasted rounds on the three failures qwen hits most (lost paths, runaway replies, number-only errors).
 - Execute can check its work with ordinary commands (`cd`, inline Python, here-documents) without being refused.
 - The shell check now accepts some text it refused before; it still refuses paths outside the workspace, but like before, a subshell or an expanded variable reaches the shell unexamined, and so do a file a command writes and a program other than a shell then reads or runs, and a place a program works out for itself (amended for GHSA-29vr-ww96-qrqg).
+
+## Alternatives considered
+
+The "Not carried over" section above lists the Pro edition's other fixes this record did not carry
+over, each with its reason. Of this record's own choices, three were replaced by amendments: `~`
+paths were resolved like the others before #70 and are now refused; item 4's relaxation for quoted
+arguments was partly reversed by GHSA-29vr-ww96-qrqg; and where a sandbox runs (DR-086) it, not this
+check, keeps a command in the workspace.

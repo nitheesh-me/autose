@@ -73,3 +73,13 @@ The numbers confirm the expectation the maintainers started from. bubblewrap wit
 - The shapes the shell check missed have no effect outside the workspace any more where the sandbox runs: a read of a secret finds an empty stand-in, a write outside the workspace fails or vanishes with the command.
 - The shell check is no longer the only confinement, so a gap in it is a usability matter (a refusal a model can act on) on machines with bubblewrap, and still a security one without.
 - Plan and Design's allowlist is still needed: the sandbox lets a command write the workspace, and those stages must not.
+
+## Alternatives considered
+
+The "Options" section above weighs bubblewrap against a container (Docker or Podman), a qemu
+microvm and Landlock, with measured costs: a container costs 5 to 15 times as much per command, a
+microvm about 100 times as much, and Landlock cannot hide `~/.ssh` under a readable home, so it is
+at most a second layer. Bubblewrap is chosen. The record also rejects a read-only home directory
+(every key on the machine would stay readable with the network on), turning the network off by
+default (tests, installs and a model checking a server it started need it), and reading sandbox
+settings from the workspace's config (the commands being confined can write that file).

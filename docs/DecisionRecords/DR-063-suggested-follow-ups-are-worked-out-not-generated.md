@@ -85,3 +85,20 @@ can differ between the dashboard and the terminal.
   offered.
 - Test files are recognised by their usual names and folders. A project with
   another convention gets "Add tests for" when it already has some.
+
+## Alternatives considered
+
+### Have a model write the suggestions
+
+Rejected: that is a second generation after every run. It holds the GPU the person is about to
+need, arrives seconds after they have started typing, and can differ between the dashboard and the
+terminal.
+
+### Offer a suggestion even when nothing specific can be said
+
+Rejected: nothing at all is better than a vague suggestion.
+
+### Suggest requirements a completed run never verified
+
+This record's rule until the #66 amendment above, which replaced it: with no check since DR-083, a
+completed run suggests only requirements left unfinished.

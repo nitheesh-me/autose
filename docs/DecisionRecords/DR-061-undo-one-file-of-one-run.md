@@ -87,3 +87,15 @@ earlier one.
 - The terminal UI still offers only `/undo` of the last run that wrote.
   (Amended 2026-12-08, #102: past a run whose changes can never be undone; see
   DR-024.)
+
+## Alternatives considered
+
+### Undo a whole run only
+
+What there was before (the Context): a run's changes were kept or discarded whole, or a file was put
+back by hand. This record adds putting back one file of any run.
+
+### Ask the person to undo a later change that can never be undone
+
+This record's wording until the #102 amendment above, which replaced it: the reason now says the
+change cannot be undone, instead of asking for a step that could never succeed.
