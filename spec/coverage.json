@@ -89,7 +89,7 @@
     "functions_mirrored": 326,
     "mirrors_diff_tested": 470,
     "mirrors_total": 654,
-    "lean_theorems": 835,
+    "lean_theorems": 837,
     "sorry_free": true,
     "headlines": {
       "missing": 1,
@@ -11078,6 +11078,7 @@
         "logic.common.tools.editing._no_change_message"
       ],
       "proved_by": [
+        "AutoSE.DR.DR_066.no_change_message_eq",
         "AutoSE.Tools.Edit.all_noop_error"
       ],
       "refuted_by": [],
@@ -11093,6 +11094,7 @@
         "logic.common.tools.editing._no_change_message"
       ],
       "proved_by": [
+        "AutoSE.DR.DR_066.no_change_message_eq",
         "AutoSE.Tools.Edit.noop_error_says_present"
       ],
       "refuted_by": [],
@@ -11156,6 +11158,7 @@
         "logic.common.tools.editing._no_change_message"
       ],
       "proved_by": [
+        "AutoSE.DR.DR_066.no_change_message_eq",
         "AutoSE.Tools.Edit.noop_error_wording"
       ],
       "refuted_by": [],
@@ -11491,6 +11494,7 @@
         "logic.common.tools.shell.run_command"
       ],
       "proved_by": [
+        "AutoSE.DR.DR_070.may_have_changed_only_shell",
         "AutoSE.Tools.FailedWrite.record_cleared_only_by_what_can_change_files"
       ],
       "refuted_by": [],

@@ -7,6 +7,7 @@ the rules are independent decisions, each already conditional or universal in it
 
 -/
 import AutoSEModel.Tools.FailedWrite
+import AutoSEModel.DR.DR070Py
 
 namespace AutoSE.DR.DR_070
 

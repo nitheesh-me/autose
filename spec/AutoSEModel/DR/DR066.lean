@@ -9,6 +9,7 @@ says whether the text is there and what to do (c2, c3, c7); any failing entry re
 
 -/
 import AutoSEModel.Tools.EditClaims
+import AutoSEModel.DR.DR066Py
 
 namespace AutoSE.DR.DR_066
 
