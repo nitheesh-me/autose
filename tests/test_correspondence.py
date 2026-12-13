@@ -375,3 +375,22 @@ def test_strict_gate_module_filter(tmp_path):
     other = corr.strict_gaps([], index, {}, _sample_coverage(False), scope,
                              only=["logic.elsewhere"], modules=SAMPLE)
     assert other["ok"] and other["functions"] == {}
+
+
+def test_extracted_functions_counts_only_translated_code(tmp_path):
+    """Extracted functions count as complete; constants and import-time inputs are not functions,
+    and refused ones are not extracted."""
+    import json as _json
+
+    from scripts import correspondence as c
+
+    manifest = tmp_path / "manifest.json"
+    manifest.write_text(_json.dumps({"functions": {
+        "m.f": {"ok": True, "kind": "function"},
+        "m.C.g": {"ok": True, "kind": "method"},
+        "m.X": {"ok": True, "kind": "const"},
+        "m.Y": {"ok": True, "kind": "global"},
+        "m.h": {"ok": False, "reason_key": "with"},
+    }}))
+    assert c.extracted_functions(manifest) == {"m.f", "m.C.g"}
+    assert c.extracted_functions(tmp_path / "missing.json") == set()

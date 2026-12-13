@@ -565,7 +565,7 @@ def normalise(ty: dict | None, j: Any) -> Any:
         return [normalise(ty["args"][0], j[0]),
                 normalise({"kind": "tuple", "args": ty["args"][1:]} if len(ty["args"]) > 2 else ty["args"][1], j[1])]
     if k == "user" and isinstance(j, dict):
-        fields = {f: t for f, t in MAN["types"].get(ty["name"], {}).get("fields", [])}
+        fields = dict(MAN["types"].get(ty["name"], {}).get("fields", []))
         return {a: normalise(fields.get(a), b) for a, b in j.items() if b is not None}
     if isinstance(j, dict):
         return {a: normalise(None, b) for a, b in j.items() if b is not None}

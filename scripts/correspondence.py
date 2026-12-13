@@ -1187,6 +1187,19 @@ def _owner(functions: list[PyFunction], line: int) -> PyFunction | None:
     return best
 
 
+EXTRACTION_MANIFEST = ROOT / "spec" / "PyExtracted" / "manifest.json"
+
+
+def extracted_functions(path: Path = EXTRACTION_MANIFEST) -> set[str]:
+    """Functions and methods scripts/pyextract translated (``ok``); each one has a differential
+    test in tests/model/test_extracted.py. Empty when there is no extraction yet."""
+    if not path.exists():
+        return set()
+    fns = json.loads(path.read_text(encoding="utf-8"))["functions"]
+    return {name for name, f in fns.items()
+            if f.get("ok") and f.get("kind") not in ("const", "global", "outside-global")}
+
+
 def _path_gaps(cov: dict[str, Any], missed_lines: list[int]) -> dict[str, Any]:
     out: dict[str, Any] = {}
     if cov["branches"]["missed"]:
@@ -1243,6 +1256,8 @@ def strict_gaps(tags: list[dict], index: LeanIndex, tests: dict[str, list[str]],
 
     gaps: dict[str, dict[str, list[dict[str, Any]]]] = defaultdict(lambda: defaultdict(list))
     status_counts: dict[str, int] = defaultdict(int)
+    extracted = extracted_functions()
+    by_extraction: list[str] = []
     out_of_scope: list[dict[str, Any]] = []
     dead: list[dict[str, Any]] = []
     # Lean structures met while checking state, gathered across the classes they model
@@ -1278,6 +1293,12 @@ def strict_gaps(tags: list[dict], index: LeanIndex, tests: dict[str, list[str]],
                 out_of_scope.append({"python": name, **entry})
                 continue
             in_scope_fns.add(fn.qualname)
+            if name in extracted:
+                # Translated mechanically (scripts/pyextract): every path of the Python has its
+                # Lean counterpart by construction, and test_extracted checks it against CPython.
+                status_counts["complete"] += 1
+                by_extraction.append(name)
+                continue
             if not mirrored:
                 status_counts["unmirrored"] += 1
                 gap("python->lean", "unmirrored", module, where,
@@ -1426,6 +1447,7 @@ def strict_gaps(tags: list[dict], index: LeanIndex, tests: dict[str, list[str]],
         "ok": not flat,
         "modules": only or [],
         "functions": dict(status_counts),
+        "complete_by_extraction": len(by_extraction),
         "totals": {d: {"total": sum(k.values()), **k} for d, k in sorted(totals.items())},
         "out_of_scope": {"total": len(out_of_scope), "by_kind": dict(by_kind),
                          "modules": sorted(scope.modules)},
