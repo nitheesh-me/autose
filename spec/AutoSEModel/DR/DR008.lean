@@ -33,7 +33,10 @@ def c6 : Prop := type_of% @AutoSE.Tools.Stages.validate_writes_only_scratch
 /-- "a `.autose-scratch` that is a link is not the scratch directory: the validation stage writes nothing through it, and the cleanup when the stage ends removes neither the link nor what it points to." (DR-008.c7) -/
 def c7 : Prop := type_of% @AutoSE.Tools.Scratch.scratch_link_is_not_scratch
 
-/-- DR-008 decides: Stage-Isolated, Least-Privilege Tool Registries. -/
+/-- DR-008 decides: each agent owns a cloned tool registry holding only what its stage may use,
+enforced in the handlers: the design stage writes only decision records, planning and review
+read only, implementation writes inside the workspace, and validation writes only its own
+scratch scripts, never through a link. -/
 def spec : Prop := c1 ∧ c2 ∧ c3 ∧ c4 ∧ c5 ∧ c6 ∧ c7
 
 /-- **DR-008**, the headline. -/

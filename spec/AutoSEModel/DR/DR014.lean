@@ -33,7 +33,10 @@ def c6 : Prop := type_of% @AutoSE.AgentLoop.StoppedReply.retried_round_marked
 /-- "When no later reply is malformed, the text streamed after the last such line comes only from the replies that followed it." (DR-014.c7) -/
 def c7 : Prop := type_of% @AutoSE.AgentLoop.StoppedReply.after_last_mark_from_later_rounds
 
-/-- DR-014 decides: Streaming Rounds Carry Their Own Tool Calls (One Generation per Round). -/
+/-- DR-014 decides: one streamed generation per round: its final chunk carries the assembled result,
+the provider stitching tool calls by index, so no second request recovers them; a stream that
+ends unusably is an empty round, not resent, a non-streaming backend still works, and the text
+shown after a malformed reply comes only from the replies that followed it. -/
 def spec : Prop := c1 ∧ c2 ∧ c3 ∧ c4 ∧ c5 ∧ c6 ∧ c7
 
 /-- **DR-014**, the headline. -/

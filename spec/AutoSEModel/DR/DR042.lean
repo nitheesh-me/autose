@@ -34,7 +34,9 @@ def c6 : Prop := type_of% @AutoSE.Dashboard.Queue.refused_next_goes_back
 /-- "A queued prompt is run with the tier it was queued with, chosen before the previous turn's outcome was known." (DR-042.c7) -/
 def c7 : Prop := type_of% @AutoSE.Dashboard.Queue.queued_tier_kept
 
-/-- DR-042 decides: Open Sessions Are Tabs, and Each Session Queues Prompts Sent While It Works. -/
+/-- DR-042 decides: each open session queues prompts sent while it works and starts the next one
+itself when a turn ends, one turn at a time, each with the tier it was queued with; the queue can
+be edited and resumed, and after a stop, a failure or a refused start it is held, not advanced. -/
 def spec : Prop := c1 ∧ c2 ∧ c3 ∧ c4 ∧ c5 ∧ c6 ∧ c7
 
 /-- **DR-042**, the headline. -/

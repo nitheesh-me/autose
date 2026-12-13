@@ -4,6 +4,8 @@ DR-072: One Short Validate Prompt, and the Output of Commands Run After the Last
 Every rule the claim register samples, as a named `Prop` (the statement of the theorem that
 proves it), each quoting the sentence it states, and the headline `spec`, their conjunction:
 the rules are independent decisions, each already conditional or universal in its statement.
+DR-083 stopped running Validate in craft and forge; `compatible_with_DR_083` shows this DR's
+rules, which describe Validate's input, hold beside it.
 
 -/
 import AutoSEModel.Pipeline.Facts
@@ -32,13 +34,23 @@ def c6 : Prop := type_of% @AutoSE.Pipeline.Facts.verified_from_input
 /-- "A shell command can change files without a write tool, and such a change does not clear the kept output." (DR-072.c7) -/
 def c7 : Prop := type_of% @AutoSE.Pipeline.Inputs.command_does_not_clear
 
-/-- DR-072 decides: One Short Validate Prompt, and the Output of Commands Run After the Last Edit. -/
+/-- DR-072 decides: every change gets the one Validate prompt, and Validate is given the output of
+the last few commands run after the last edit, cut to their ends; any accepted write clears it,
+a shell command that changes files does not, and a requirement may be verified from that output. -/
 def spec : Prop := c1 ∧ c2 ∧ c3 ∧ c4 ∧ c5 ∧ c6 ∧ c7
 
 /-- **DR-072**, the headline. -/
 @[dr_claim "DR-072"]
 theorem holds : spec :=
   ⟨@AutoSE.Pipeline.Facts.one_validate_prompt, @AutoSE.Pipeline.Inputs.kept_iff_finished, @AutoSE.Pipeline.Inputs.accepted_write_clears, @AutoSE.Pipeline.Inputs.kept_bounded, @AutoSE.Pipeline.Facts.commands_to_validate, @AutoSE.Pipeline.Facts.verified_from_input, @AutoSE.Pipeline.Inputs.command_does_not_clear⟩
+
+/-- DR-072 and DR-083 hold together: no tier runs Validate now, so what DR-072 decides about
+Validate's input is dormant, and it still holds of the code that builds that input, which DR-083
+leaves in place. -/
+theorem compatible_with_DR_083 :
+    spec ∧ Pipeline.Facts.craftStages = ["plan", "execute"] ∧
+      Pipeline.Facts.forgeStages = ["design", "plan", "execute"] :=
+  ⟨holds, Pipeline.Facts.no_validate_stage.1, Pipeline.Facts.no_validate_stage.2.1⟩
 
 end AutoSE.DR.DR_072
 

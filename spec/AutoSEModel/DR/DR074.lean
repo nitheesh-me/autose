@@ -31,7 +31,9 @@ def c6 : Prop := type_of% @AutoSE.Tools.Names.unchanged_shapes
 /-- "`_PATH_ARGUMENT_NAMES` in `src/logic/common/agent.py` deliberately excludes `name_pattern` and `file_pattern` from its normalisation, so `find_files("PROBLEMS.md")` after `find_files("problems.md")` is a new call." (DR-074.c7) -/
 def c7 : Prop := type_of% @AutoSE.Tools.Names.pattern_case_is_a_new_call
 
-/-- DR-074 decides: File Names Match Ignoring Case, on Every Platform. -/
+/-- DR-074 decides: `find_files` and `search_files` match file names through one helper that
+folds case on both sides on every platform and keeps the exact match, so folding only adds
+matches; `list_files` and everything else about those tools is unchanged. -/
 def spec : Prop := c1 ∧ c2 ∧ c3 ∧ c4 ∧ c5 ∧ c6 ∧ c7
 
 /-- **DR-074**, the headline. -/
