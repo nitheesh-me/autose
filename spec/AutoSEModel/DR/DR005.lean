@@ -2,8 +2,12 @@
 DR-005: Canonical Requirements Ledger and Fail-Closed Validation.
 
 Every rule the claim register samples, as a named `Prop` (the statement of the theorem that
-proves it), each quoting the sentence it states, and the headline `spec`, their conjunction:
-the rules are independent decisions, each already conditional or universal in its statement.
+proves it), each quoting the sentence it states, and the headline `spec`.
+
+DR-083 stopped running Validate in `craft` and `forge`, so the rule about the verifying stage's
+ledger (c3) is dormant, not false: it describes what the runner does whenever a Validate stage
+runs, and that code is left in place (DR-083.c8). `compatible_with_DR_083` shows the headline
+holds beside DR-083's stage lists.
 
 -/
 import AutoSEModel.Pipeline.Facts
@@ -31,13 +35,27 @@ def c5 : Prop := type_of% @AutoSE.Pipeline.Ledger.downstream_updates_status_only
 /-- "A downstream ledger that gives a requirement other text does not change it: the run keeps the text the plan wrote and takes only the stage's status and evidence. The difference is noted in that stage's feedback ("requirement text is fixed by the plan"); the stage is not refused over it." (DR-005.c6) -/
 def c6 : Prop := type_of% @AutoSE.Pipeline.Ledger.downstream_updates_status_only
 
-/-- DR-005 decides: Canonical Requirements Ledger and Fail-Closed Validation. -/
-def spec : Prop := c1 ∧ c2 ∧ c3 ∧ c4 ∧ c5 ∧ c6
+/-- DR-005 decides: the plan's requirements ledger is the canonical record of the work, parsed by
+code and refused when malformed; later stages echo exactly its IDs and change only status and
+evidence, never the text; and a claimed pass with anything not verified is overridden into a
+loopback naming what is unmet. -/
+def spec : Prop := (c2 ∧ c4) ∧ (c1 ∧ c5 ∧ c6) ∧ c3
 
 /-- **DR-005**, the headline. -/
 @[dr_claim "DR-005"]
 theorem holds : spec :=
-  ⟨@AutoSE.Pipeline.Ledger.same_ids_iff, @AutoSE.Pipeline.Facts.parse_is_deterministic, @AutoSE.unmet_feedback_names_ids, @AutoSE.Pipeline.Runner.invalid_ledger_never_canonical, @AutoSE.Pipeline.Ledger.downstream_updates_status_only, @AutoSE.Pipeline.Ledger.downstream_updates_status_only⟩
+  ⟨⟨@AutoSE.Pipeline.Facts.parse_is_deterministic,
+     @AutoSE.Pipeline.Runner.invalid_ledger_never_canonical⟩,
+   ⟨@AutoSE.Pipeline.Ledger.same_ids_iff, @AutoSE.Pipeline.Ledger.downstream_updates_status_only,
+     @AutoSE.Pipeline.Ledger.downstream_updates_status_only⟩,
+   @AutoSE.unmet_feedback_names_ids⟩
+
+/-- DR-005 and DR-083 hold together: no tier runs Validate now, and what DR-005 says of a
+verifying stage still holds of the code that runs one. -/
+theorem compatible_with_DR_083 :
+    spec ∧ Pipeline.Facts.craftStages = ["plan", "execute"] ∧
+      Pipeline.Facts.forgeStages = ["design", "plan", "execute"] :=
+  ⟨holds, Pipeline.Facts.no_validate_stage.1, Pipeline.Facts.no_validate_stage.2.1⟩
 
 end AutoSE.DR.DR_005
 
