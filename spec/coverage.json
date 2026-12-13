@@ -4,8 +4,7 @@
     "in_scope": 736,
     "by_status": {
       "out-of-scope": 109,
-      "proved": 732,
-      "refuted": 4
+      "proved": 736
     },
     "settled_pct": 100.0,
     "modelled_modules": [
@@ -86,16 +85,15 @@
       "tui.interrupt",
       "tui.keys"
     ],
-    "functions_in_modelled_modules": 717,
-    "functions_mirrored": 325,
+    "functions_in_modelled_modules": 718,
+    "functions_mirrored": 326,
     "mirrors_diff_tested": 470,
-    "mirrors_total": 653,
+    "mirrors_total": 654,
     "lean_theorems": 803,
     "sorry_free": true,
     "headlines": {
       "missing": 1,
-      "proved": 75,
-      "proved except some rules": 3
+      "proved": 78
     }
   },
   "headlines": {
@@ -104,8 +102,8 @@
       "status": "missing"
     },
     "DR-001": {
-      "decl": "AutoSE.DR.DR_001.holds_except",
-      "status": "proved except some rules"
+      "decl": "AutoSE.DR.DR_001.holds",
+      "status": "proved"
     },
     "DR-002": {
       "decl": "AutoSE.DR.DR_002.holds",
@@ -248,8 +246,8 @@
       "status": "proved"
     },
     "DR-039": {
-      "decl": "AutoSE.DR.DR_039.holds_except",
-      "status": "proved except some rules"
+      "decl": "AutoSE.DR.DR_039.holds",
+      "status": "proved"
     },
     "DR-040": {
       "decl": "AutoSE.DR.DR_040.holds",
@@ -272,8 +270,8 @@
       "status": "proved"
     },
     "DR-045": {
-      "decl": "AutoSE.DR.DR_045.holds_except",
-      "status": "proved except some rules"
+      "decl": "AutoSE.DR.DR_045.holds",
+      "status": "proved"
     },
     "DR-047": {
       "decl": "AutoSE.DR.DR_047.holds",
@@ -422,8 +420,7 @@
       "out-of-scope": 1
     },
     "DR-001": {
-      "refuted": 2,
-      "proved": 2
+      "proved": 4
     },
     "DR-002": {
       "proved": 3,
@@ -551,9 +548,8 @@
       "out-of-scope": 1
     },
     "DR-039": {
-      "proved": 6,
-      "out-of-scope": 7,
-      "refuted": 1
+      "proved": 7,
+      "out-of-scope": 7
     },
     "DR-040": {
       "proved": 3,
@@ -574,9 +570,8 @@
       "out-of-scope": 4
     },
     "DR-045": {
-      "proved": 18,
-      "out-of-scope": 3,
-      "refuted": 1
+      "proved": 19,
+      "out-of-scope": 3
     },
     "DR-047": {
       "proved": 19,
@@ -839,16 +834,13 @@
       "id": "DR-001.c1",
       "dr": "DR-001",
       "kind": "process",
-      "status": "refuted",
+      "status": "proved",
       "quote": "Superseding decisions must reference the DR(s) they replace instead of silently contradicting them.",
       "python": [],
-      "proved_by": [],
-      "refuted_by": [
-        {
-          "decl": "AutoSE.Records.dr083_does_not_name_dr054",
-          "issue": 218
-        }
+      "proved_by": [
+        "AutoSE.Records.superseding_records_name_what_they_replace"
       ],
+      "refuted_by": [],
       "reason": ""
     },
     {
@@ -868,16 +860,13 @@
       "id": "DR-001.c3",
       "dr": "DR-001",
       "kind": "process",
-      "status": "refuted",
+      "status": "proved",
       "quote": "**Alternatives considered** — options rejected and why",
       "python": [],
-      "proved_by": [],
-      "refuted_by": [
-        {
-          "decl": "AutoSE.Records.records_lack_alternatives",
-          "issue": 217
-        }
+      "proved_by": [
+        "AutoSE.Records.records_have_their_sections"
       ],
+      "refuted_by": [],
       "reason": ""
     },
     {
@@ -6965,19 +6954,16 @@
       "id": "DR-039.c10",
       "dr": "DR-039",
       "kind": "ux",
-      "status": "refuted",
+      "status": "proved",
       "quote": "Otherwise it is the runtime's own error, cut at a word to fit the line, or inside a word longer than half the line.",
       "python": [
         "tui.activity._clip_at_word",
         "tui.activity.ActivityIndicator._on_tool_call_malformed"
       ],
-      "proved_by": [],
-      "refuted_by": [
-        {
-          "decl": "AutoSE.AgentLoop.Clip.reason_row_overflows_narrow_terminal",
-          "issue": 208
-        }
+      "proved_by": [
+        "AutoSE.AgentLoop.Clip.reasonRow_fits"
       ],
+      "refuted_by": [],
       "reason": ""
     },
     {
@@ -7701,19 +7687,16 @@
       "id": "DR-045.c15",
       "dr": "DR-045",
       "kind": "safety",
-      "status": "refuted",
+      "status": "proved",
       "quote": "That message names the files already changed and how to review or revert them.",
       "python": [
         "logic.workflows.staged._cancellation_message",
         "logic.workflows.staged._what_was_kept"
       ],
-      "proved_by": [],
-      "refuted_by": [
-        {
-          "decl": "AutoSE.Pipeline.Messages.edited_back_file_named_without_review",
-          "issue": 207
-        }
+      "proved_by": [
+        "AutoSE.Pipeline.Messages.stop_names_held_files_and_review"
       ],
+      "refuted_by": [],
       "reason": ""
     },
     {
@@ -15104,6 +15087,13 @@
       ]
     },
     {
+      "python": "logic.common.changes.ChangeJournal.holds",
+      "status": "mirrored",
+      "lean": [
+        "AutoSE.Pipeline.Messages.holds"
+      ]
+    },
+    {
       "python": "logic.common.changes.ChangeJournal.observe",
       "status": "mirrored",
       "lean": [
@@ -20303,7 +20293,8 @@
     {
       "python": "logic.workflows.staged._cancellation_message",
       "lean": [
-        "AutoSE.Pipeline.Messages.cancellationMessage"
+        "AutoSE.Pipeline.Messages.cancellationMessage",
+        "AutoSE.Pipeline.Messages.keptFiles"
       ],
       "status": "mirrored+diff-tested"
     },
@@ -20422,6 +20413,7 @@
     {
       "python": "logic.workflows.staged._what_was_kept",
       "lean": [
+        "AutoSE.Pipeline.Messages.keptFiles",
         "AutoSE.Pipeline.Messages.whatWasKept"
       ],
       "status": "mirrored+diff-tested"
