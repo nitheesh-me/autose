@@ -940,11 +940,11 @@ def test_tool_schema_clone_and_call(model, name):
 #: Prose a model might write: a call with arguments, commas inside values, a part with no key,
 #: a call to a tool the stage lacks, braces that never close.
 TEXT_CALLS = st.one_of(
-    st.text(st.sampled_from(list("call:{}, ab_x1 \t:/-")), max_size=30),
+    st.text(st.sampled_from(list("call:{}, ab_x1 \t:/-é日\xa0\u3000")), max_size=30),
     st.builds(lambda pre, name, body, post: f"{pre}call:{name}{{{body}}}{post}",
               st.sampled_from(["", "I will ", "call:{", "x"]),
-              st.sampled_from(["read_file", "run_command", "nope", ""]),
-              st.text(st.sampled_from(list("ab:, -/x_ \t")), max_size=20),
+              st.sampled_from(["read_file", "run_command", "nope", "", "réad_file"]),
+              st.text(st.sampled_from(list("ab:, -/x_ \té\xa0")), max_size=20),
               st.sampled_from(["", ".", " then call:read_file{path:z}"])),
 )
 

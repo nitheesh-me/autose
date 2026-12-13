@@ -141,7 +141,8 @@ theorem subRec_head : ∀ (f : Nat) (p : Bool) (s : List Char),
 
 theorem hasRec_recordWords (p : Bool) (x : List Char) :
     hasRec p (recordWords ++ x) = hasRec true x := by
-  simp [recordWords, hasRec_cons_ne, isWord]
+  have hd : Py.Str.isalnumChar 'd' = true := by decide +kernel
+  simp [recordWords, hasRec_cons_ne, isWord, hd]
 
 theorem hasRec_subRec : ∀ (f : Nat) (p : Bool) (s : List Char), s.length < f →
     hasRec p (subRec f p s) = false
@@ -166,7 +167,7 @@ theorem hasRec_subRec : ∀ (f : Nat) (p : Bool) (s : List Char), s.length < f �
         simp only [List.cons.injEq] at hs
         obtain ⟨rfl, hs⟩ := hs
         subst hp
-        have hw : isWord 'D' = true := by decide
+        have hw : isWord 'D' = true := by decide +kernel
         rw [hw] at hs
         match cs, hs with
         | [], hs => rw [subRec_nil] at hs; cases hs
@@ -175,7 +176,7 @@ theorem hasRec_subRec : ∀ (f : Nat) (p : Bool) (s : List Char), s.length < f �
           rw [hg] at hs
           simp only [List.cons.injEq] at hs
           obtain ⟨rfl, hs⟩ := hs
-          have hw' : isWord 'R' = true := by decide
+          have hw' : isWord 'R' = true := by decide +kernel
           rw [hw'] at hs
           match xs, hs with
           | [], hs => rw [subRec_nil] at hs; cases hs
@@ -184,7 +185,7 @@ theorem hasRec_subRec : ∀ (f : Nat) (p : Bool) (s : List Char), s.length < f �
             rw [hg'] at hs
             simp only [List.cons.injEq] at hs
             obtain ⟨rfl, hs⟩ := hs
-            have hw'' : isWord '-' = false := by decide
+            have hw'' : isWord '-' = false := by decide +kernel
             rw [hw''] at hs
             have hh := subRec_head g' false ys
             rw [hs] at hh
@@ -208,7 +209,7 @@ theorem hasRec_withoutRecordNumbers (s : List Char) :
 theorem isWs_blocks {c : Char} (h : isWs c = true) :
     c ≠ 'D' ∧ c ≠ 'R' ∧ c ≠ '-' ∧ c.isDigit = false ∧ isWord c = false := by
   simp only [isWs, Bool.or_eq_true, beq_iff_eq] at h
-  rcases h with ((h | h) | h) | h <;> subst h <;> decide
+  rcases h with ((h | h) | h) | h <;> subst h <;> decide +kernel
 
 theorem words_clean : ∀ (s cur : List Char), hasRec false (cur.reverse ++ s) = false →
     ∀ w ∈ words s cur, hasRec false w = false
@@ -242,7 +243,8 @@ theorem intercalate_clean : ∀ (ws : List (List Char)), (∀ w ∈ ws, hasRec f
     rw [List.intercalate_cons_cons, List.append_assoc, List.singleton_append,
       hasRec_split ' ' (by decide) (by decide) (by decide) (by decide)]
     have ih := intercalate_clean (v :: rest) (fun x hx => h x (List.mem_cons_of_mem _ hx))
-    simp [h w (by simp), ih, isWord]
+    have hs : Py.Str.isalnumChar ' ' = false := by decide +kernel
+    simp [h w (by simp), ih, isWord, hs]
 
 theorem hasRec_joinWords (s : List Char) (h : hasRec false s = false) :
     hasRec false (joinWords s) = false :=

@@ -27,4 +27,31 @@ theorem slice_neg_tail (k : List Char) (n : Nat) (hn : 0 < n) (h : n ≤ k.lengt
 theorem truthy_ofList (k : List Char) : Py.truthy (String.ofList k) = !k.isEmpty := by
   cases k <;> simp [Py.truthy, Truthy.truthy]
 
+theorem toList_singleton (c : Char) : (String.singleton c).toList = [c] := by simp
+
+/-- `str.isalnum` of one character is `isalnumChar`. -/
+theorem isalnum_singleton (c : Char) :
+    Py.Str.isalnum (String.singleton c) = Py.Str.isalnumChar c := by
+  simp [Py.Str.isalnum]
+
+/-- `c in "-_"`, for one character `c`. -/
+theorem contains_dash_underscore (c : Char) :
+    Py.Str.contains "-_" (String.singleton c) = (c == '-' || c == '_') := by
+  have h : (String.singleton c).isEmpty = false := by
+    simp [String.ext_iff]
+  simp [Py.Str.contains, Py.Str.contains.go, Py.Str.isPrefixOfList, h]
+
+/-- `"".join(...)` of single characters is the string of those characters. -/
+theorem join_empty_singletons (l : List Char) :
+    Py.Str.join "" (l.map String.singleton) = String.ofList l := by
+  have h : (String.toList ∘ String.singleton) = fun c => [c] := by funext c; simp
+  simp only [Py.Str.join, String.toList_empty, List.map_map, h]
+  congr 1
+  induction l with
+  | nil => rfl
+  | cons a rest ih =>
+    cases rest with
+    | nil => rfl
+    | cons b rest' => simp_all [List.intercalate]
+
 end Py.Str

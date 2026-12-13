@@ -8,17 +8,18 @@ tries one more round before stopping, a lazy one stops first. So where a pattern
 in more than one way, the span found here is the one `re` finds, which `finditer` depends on.
 
 Where it differs from `re`, none of which today's two patterns or tests reach:
-* `\w` is ASCII here (`isWord`); Python's is Unicode, so `café.py` is a word to `re` and not here;
 * `foundIgnoringCase` lower-cases ASCII letters; `re.IGNORECASE` uses Unicode simple case folding
   (`İ` matches `i`, the Kelvin sign matches `k`);
 * a repetition whose body can match the empty string, with a minimum above 0 (`(?:a|){2}`),
   fails here where `re` matches: a round that consumes nothing is refused.
 The differential tests draw ASCII text, plus the non-ASCII characters a pattern names itself.
 -/
+import PyExtracted.Prelude
 namespace AutoSE.Regex
 
-/-- `\w` on ASCII text. -/
-def isWord (c : Char) : Bool := c.isAlphanum || c == '_'
+/-- `\w`: Python's is Unicode, a character `str.isalnum` accepts, or `_` (so `café.py` is a
+word). -/
+def isWord (c : Char) : Bool := Py.Str.isalnumChar c || c == '_'
 
 inductive Re where
   /-- One character in the class. -/

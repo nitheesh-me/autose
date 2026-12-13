@@ -11,6 +11,7 @@ differential tests in `tests/model/test_differential_slips.py` run the Python on
 inputs.
 -/
 import AutoSEModel.Trace
+import PyExtracted.Prelude
 import AutoSEModel.Pipeline.Facts
 
 namespace AutoSE.Tools.Slips
@@ -275,7 +276,8 @@ def leadsIn : List String :=
   ["make", "please", "want", "like", "but", "and", "just", "so", "sure", "ensure", "absolutely",
    "strictly"]
 
-def isWordChar (c : Char) : Bool := c.isAlphanum || c == '_'
+/-- `c.isalnum() or c == "_"`: Unicode. -/
+def isWordChar (c : Char) : Bool := Py.Str.isalnumChar c || c == '_'
 
 @[py_mirror "logic.workflows.staged._is_change_verb"]
 def isVerb (w : String) : Bool :=
@@ -913,42 +915,42 @@ theorem narrow_object_not_matched (n : List String) (v : String) (d : List Strin
 
 theorem ends_change (t : List String) : ends ("change" :: t) = false := by
   have h0 : ("change" : String) ≠ "\n" := by decide
-  have h1 : isMark "change" = false := by decide
+  have h1 : isMark "change" = false := by decide +kernel
   have h2 : "change" ∉ goesOn := by decide
   have h3 : "change" ∉ thenEnd := by decide
   simp [ends, plainEnds, h0, h1, h2, h3]
 
 theorem ends_changes (t : List String) : ends ("changes" :: t) = false := by
   have h0 : ("changes" : String) ≠ "\n" := by decide
-  have h1 : isMark "changes" = false := by decide
+  have h1 : isMark "changes" = false := by decide +kernel
   have h2 : "changes" ∉ goesOn := by decide
   have h3 : "changes" ∉ thenEnd := by decide
   simp [ends, plainEnds, h0, h1, h2, h3]
 
 theorem ends_edit (t : List String) : ends ("edit" :: t) = false := by
   have h0 : ("edit" : String) ≠ "\n" := by decide
-  have h1 : isMark "edit" = false := by decide
+  have h1 : isMark "edit" = false := by decide +kernel
   have h2 : "edit" ∉ goesOn := by decide
   have h3 : "edit" ∉ thenEnd := by decide
   simp [ends, plainEnds, h0, h1, h2, h3]
 
 theorem ends_edits (t : List String) : ends ("edits" :: t) = false := by
   have h0 : ("edits" : String) ≠ "\n" := by decide
-  have h1 : isMark "edits" = false := by decide
+  have h1 : isMark "edits" = false := by decide +kernel
   have h2 : "edits" ∉ goesOn := by decide
   have h3 : "edits" ∉ thenEnd := by decide
   simp [ends, plainEnds, h0, h1, h2, h3]
 
 theorem ends_modification (t : List String) : ends ("modification" :: t) = false := by
   have h0 : ("modification" : String) ≠ "\n" := by decide
-  have h1 : isMark "modification" = false := by decide
+  have h1 : isMark "modification" = false := by decide +kernel
   have h2 : "modification" ∉ goesOn := by decide
   have h3 : "modification" ∉ thenEnd := by decide
   simp [ends, plainEnds, h0, h1, h2, h3]
 
 theorem ends_modifications (t : List String) : ends ("modifications" :: t) = false := by
   have h0 : ("modifications" : String) ≠ "\n" := by decide
-  have h1 : isMark "modifications" = false := by decide
+  have h1 : isMark "modifications" = false := by decide +kernel
   have h2 : "modifications" ∉ goesOn := by decide
   have h3 : "modifications" ∉ thenEnd := by decide
   simp [ends, plainEnds, h0, h1, h2, h3]

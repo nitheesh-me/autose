@@ -11,6 +11,7 @@ generates prose from a vocabulary joined by single spaces, which is where this w
 the `\b` regexes agree.
 -/
 import AutoSEModel.Trace
+import PyExtracted.Prelude
 import AutoSEModel.Tier
 
 namespace AutoSE.Pipeline.Classifier
@@ -19,9 +20,11 @@ open AutoSE
 
 abbrev Word := String
 
-def lowerW (w : Word) : Word := String.ofList (w.toList.map Char.toLower)
+/-- `str.lower()`: Unicode. -/
+def lowerW (w : Word) : Word := Py.Str.lower w
 
-def isWordChar (c : Char) : Bool := c.isAlphanum || c == '_'
+/-- `\w` in a `str` pattern: Unicode. -/
+def isWordChar (c : Char) : Bool := Py.Str.isalnumChar c || c == '_'
 
 /-- `\barchitect\w*\b` on one word. -/
 def architectWord (w : Word) : Bool :=

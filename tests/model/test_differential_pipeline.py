@@ -256,7 +256,9 @@ def test_keep_planned_text(model, planned, actual):
 VOCAB = st.sampled_from(["forge", "Craft", "SPARK", "architecture", "architects", "redesign",
                          "refactor", "restructure", "implement", "feature", "bug", "trivial",
                          "simple", "question", "one", "line", "one-line", "this", "is", "a",
-                         "change", "crafted", "sparkle", "bugfix"])
+                         "change", "crafted", "sparkle", "bugfix",
+                         # Unicode: `\w` and `str.lower` are Python's, not ASCII.
+                         "forgeé", "spark日", "architecté", "SPAR\u212a", "ARCH\u0130TECT"])
 
 
 @mirrors("logic.workflows.spark.SparkWorkflow._outcome")

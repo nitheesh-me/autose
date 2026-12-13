@@ -331,7 +331,9 @@ VOCAB = ["do", "not", "don't", "dont", "never", "without", "change", "changes", 
          "making", "doing", "modifications", "any", "the", "my", "a", "file", "files", "code",
          "anything", "to", "in", "under", "/", "'", "outside", "but", "no", "style", "fix", "please", "and",
          "just", "at", "want", "with", "are", "harness/", "income", ".", ",", "?", "-", "\n", "*", "`", '"', "…", "for", "now",
-         "until", "needed", "is", "like", "should", "be", "made", "sure", "source", "directly", "on"]
+         "until", "needed", "is", "like", "should", "be", "made", "sure", "source", "directly", "on",
+         # `str.isalnum` is Unicode: these are words to Python.
+         "changeé", "édit", "日本", "٣"]
 
 #: Whole phrases, so that most examples come near a match and the word after it varies.
 PHRASES = ["do not change any files", "don't modify the code", "never touch anything",

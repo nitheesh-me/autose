@@ -89,7 +89,7 @@
     "functions_mirrored": 326,
     "mirrors_diff_tested": 470,
     "mirrors_total": 654,
-    "lean_theorems": 803,
+    "lean_theorems": 804,
     "sorry_free": true,
     "headlines": {
       "missing": 1,
@@ -4364,6 +4364,7 @@
         "logic.persistence.FileSessionStore._path"
       ],
       "proved_by": [
+        "AutoSE.DR.DR_026.extracted_safe_id_cannot_escape",
         "AutoSE.Session.Store.safe_id_cannot_escape"
       ],
       "refuted_by": [],

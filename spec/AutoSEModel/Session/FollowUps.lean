@@ -12,6 +12,7 @@ check each against the code. A route step is `(kind, title, stage.title())`. Eve
 `_RECORD_NUMBER` (`\bDR-\d+`), `_shorten`, the carry-on preamble, the picking — is mirrored.
 -/
 import AutoSEModel.Trace
+import PyExtracted.Prelude
 import AutoSEModel.Regex
 import AutoSEModel.Session.Store
 import AutoSEModel.Session.Steps
@@ -21,7 +22,8 @@ namespace AutoSE.Session.FollowUps
 /-! ### Text helpers -/
 
 def isWs (c : Char) : Bool := c == ' ' || c == '\t' || c == '\n' || c == '\r'
-def isWord (c : Char) : Bool := c.isAlphanum || c == '_'
+/-- `\w` in a `str` pattern: Unicode. -/
+def isWord (c : Char) : Bool := Py.Str.isalnumChar c || c == '_'
 
 def lstrip (s : List Char) : List Char := s.dropWhile isWs
 def strip (s : List Char) : List Char := (lstrip (lstrip s).reverse).reverse
@@ -36,7 +38,8 @@ def words : List Char → List Char → List (List Char)
 /-- `" ".join(s.split())`. -/
 def joinWords (s : List Char) : List Char := List.intercalate [' '] (words s [])
 
-def lower (s : List Char) : List Char := s.map Char.toLower
+/-- `str.lower()`: Unicode. -/
+def lower (s : List Char) : List Char := (Py.Str.lower (String.ofList s)).toList
 
 def isInfix (needle hay : List Char) : Bool :=
   (List.range (hay.length + 1)).any (fun i => needle.isPrefixOf (hay.drop i))

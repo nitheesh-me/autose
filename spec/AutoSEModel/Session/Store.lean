@@ -23,10 +23,7 @@ namespace AutoSE.Session.Store
 
 /-- `character.isalnum() or character in "-_"`: Python's `str.isalnum` is Unicode (letters and
 digits of every script), as `Py.Str.isalnum` is. -/
-def safeChar (c : Char) : Bool :=
-  Py.Str.inRanges Py.Unicode.alphaRanges c || Py.Str.inRanges Py.Unicode.decimalRanges c ||
-    Py.Str.inRanges Py.Unicode.digitRanges c || Py.Str.inRanges Py.Unicode.numericRanges c ||
-    c == '-' || c == '_'
+def safeChar (c : Char) : Bool := Py.Str.isalnumChar c || c == '-' || c == '_'
 
 /-- `_safe_id`. -/
 @[py_mirror "logic.persistence._safe_id"]

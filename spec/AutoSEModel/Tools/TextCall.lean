@@ -8,12 +8,13 @@ spaces after it, where what follows is a word character, then word characters an
 what the differential test draws.
 -/
 import AutoSEModel.Trace
+import PyExtracted.Prelude
 
 namespace AutoSE.Tools.TextCall
 
-def isWord (c : Char) : Bool := c.isAlphanum || c == '_'
-def isSpace (c : Char) : Bool := c == ' ' || c == '\t' || c == '\n' || c == '\r' ||
-  c == '\x0b' || c == '\x0c'
+/-- `\w` and `\s`, as Python's `re` reads them in a `str` pattern: Unicode. -/
+def isWord (c : Char) : Bool := Py.Str.isalnumChar c || c == '_'
+def isSpace (c : Char) : Bool := Py.Str.isSpaceChar c
 
 def strip (s : List Char) : List Char := ((s.dropWhile isSpace).reverse.dropWhile isSpace).reverse
 

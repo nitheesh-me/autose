@@ -28,6 +28,7 @@ import ast
 import inspect
 import json
 import os
+import unicodedata
 from pathlib import Path
 
 import pytest
@@ -288,10 +289,19 @@ def test_undo_last_change(model, tmp_path_factory, turns, fs):
 # -- the store ---------------------------------------------------------------------
 
 
+_UNICODE = (Path(__file__).resolve().parents[2] / "spec" / "PyExtracted" / "Unicode.lean").read_text()
+#: The Unicode version the Lean character tables follow. CPython 3.11 to 3.13 disagree with each
+#: other outside the BMP, so astral characters are drawn only from an interpreter with this version.
+TABLES_UNICODE = _UNICODE.split('def version : String := "', 1)[1].split('"', 1)[0] \
+    if 'def version : String := "' in _UNICODE else ""
+
+
 @mirrors("logic.persistence._safe_id")
 @SETTINGS
-@given(s=st.text(alphabet=st.one_of(st.sampled_from("ab9-_./\\ :.é日٣Ⅳ²"),
-                                    st.characters(codec="utf-8", max_codepoint=0xFFFF)), max_size=8))
+@given(s=st.text(alphabet=st.one_of(
+    st.sampled_from("ab9-_./\\ :.é日٣Ⅳ²"),
+    st.characters(codec="utf-8", max_codepoint=None
+                  if unicodedata.unidata_version == TABLES_UNICODE else 0xFFFF)), max_size=8))
 @example(s="é日٣Ⅳ²/..")
 def test_safe_id(model, s):
     assert model("session_safe_id", s=s) == _safe_id(s)
@@ -718,6 +728,7 @@ ANSWER_PIECE = st.sampled_from([
     "I would recommend", "i propose", "you could", "you might want to", "rename", "replace",
     "to fix it", "to fix them", "change `x` to", "replace `a b` with", "here's a fix",
     "here is the patch", "heres a fix", "src/a.py", "a.py", "`tiers.py`", "lib/util.ts",
+    "café.py", "src/日本.py", "`dé.py`",
     "node.js", "x/y.cc", "a.c", "/abs/b.py", "b.py/", "http://h/x.py", "a-b.go", "```diff",
     "`x`", "-a.py", ".a.py", "a.pyc", "a.py-", "word", "x" * 30])
 
