@@ -410,6 +410,21 @@ def eval (j : Json) : Except String Json := do
     return Json.mkObj [("proposes", toJson (Session.FollowUps.proposesAChange a)),
       ("mentioned", toJson (Session.FollowUps.mentionedPaths a))]
   | "followups_code_suffixes" => return toJson Session.FollowUps.codeSuffixes
+  | "notify_raises" =>
+    let perm : Dashboard.Notify.Permission := match ← j.getObjValAs? String "perm" with
+      | "granted" => .granted | "denied" => .denied | _ => .default
+    let b (k : String) : Except String Bool := j.getObjValAs? Bool k
+    return toJson (Dashboard.Notify.raises (← b "supported") (← b "wanted") perm (← b "hidden")
+      (← b "focused_here") (← b "always") (← b "has_focus"))
+  | "notify_title" =>
+    let n := Dashboard.Notify.waitingCount (← j.getObjValAs? Nat "approvals")
+      (← j.getObjValAs? Nat "held") (← j.getObjValAs? Nat "plans")
+    return toJson (Dashboard.Notify.titleFor n)
+  | "notify_facts" =>
+    return Json.mkObj [
+      ("frames", toJson (Dashboard.Notify.notifyFrames.map fun (n, u, a) => (n, u, a))),
+      ("routes", toJson Dashboard.Notify.apiRoutes),
+      ("network", toJson Dashboard.Notify.notifyNetworkCalls)]
   | "tier_str" =>
     let s ← j.getObjValAs? String "value"
     return Json.mkObj [("is_tier", toJson (Pipeline.Facts.isTierStr s)),

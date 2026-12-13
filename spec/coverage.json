@@ -1,10 +1,10 @@
 {
   "summary": {
     "claims": 799,
-    "in_scope": 675,
+    "in_scope": 680,
     "by_status": {
-      "out-of-scope": 124,
-      "proved": 673,
+      "out-of-scope": 119,
+      "proved": 678,
       "refuted": 2
     },
     "settled_pct": 100.0,
@@ -89,11 +89,11 @@
     "functions_mirrored": 305,
     "mirrors_diff_tested": 429,
     "mirrors_total": 627,
-    "lean_theorems": 744,
+    "lean_theorems": 750,
     "sorry_free": true,
     "headlines": {
-      "missing": 5,
-      "proved": 72,
+      "missing": 4,
+      "proved": 73,
       "proved except some rules": 2
     }
   },
@@ -263,8 +263,8 @@
       "status": "proved"
     },
     "DR-043": {
-      "decl": "",
-      "status": "missing"
+      "decl": "AutoSE.DR.DR_043.holds",
+      "status": "proved"
     },
     "DR-044": {
       "decl": "AutoSE.DR.DR_044.holds",
@@ -565,7 +565,7 @@
       "out-of-scope": 1
     },
     "DR-043": {
-      "out-of-scope": 5
+      "proved": 5
     },
     "DR-044": {
       "proved": 5,
@@ -6829,56 +6829,66 @@
       "id": "DR-043.c1",
       "dr": "DR-043",
       "kind": "ux",
-      "status": "out-of-scope",
+      "status": "proved",
       "quote": "nothing is raised before the person turns it on and the browser grants it.",
       "python": [],
-      "proved_by": [],
+      "proved_by": [
+        "AutoSE.Dashboard.Notify.raised_only_when_on_and_granted"
+      ],
       "refuted_by": [],
-      "reason": "Browser Notification API behaviour in page script."
+      "reason": ""
     },
     {
       "id": "DR-043.c2",
       "dr": "DR-043",
       "kind": "ux",
-      "status": "out-of-scope",
+      "status": "proved",
       "quote": "an approval waiting (marked to stay until dismissed); a task finished, or ended without finishing; a task stopped by an error; a queue held.",
       "python": [],
-      "proved_by": [],
+      "proved_by": [
+        "AutoSE.Dashboard.Notify.raised_for"
+      ],
       "refuted_by": [],
-      "reason": "Which events raise notifications is decided in notify.js/app.js."
+      "reason": ""
     },
     {
       "id": "DR-043.c3",
       "dr": "DR-043",
       "kind": "ux",
-      "status": "out-of-scope",
+      "status": "proved",
       "quote": "the page is hidden or the event is in a session other than the one on screen. An approval is also raised when the page is visible but the window does not have focus",
       "python": [],
-      "proved_by": [],
+      "proved_by": [
+        "AutoSE.Dashboard.Notify.raised_only_when_news"
+      ],
       "refuted_by": [],
-      "reason": "Depends on browser visibility and focus state."
+      "reason": ""
     },
     {
       "id": "DR-043.c4",
       "dr": "DR-043",
       "kind": "ux",
-      "status": "out-of-scope",
+      "status": "proved",
       "quote": "**The tab title counts what waits** — pending approvals plus held queues — as \"(2) AutoSE\", with notifications on or off.",
       "python": [],
-      "proved_by": [],
+      "proved_by": [
+        "AutoSE.Dashboard.Notify.title_counts_what_waits"
+      ],
       "refuted_by": [],
-      "reason": "Tab title rendering in page script."
+      "reason": ""
     },
     {
       "id": "DR-043.c5",
       "dr": "DR-043",
       "kind": "architecture",
-      "status": "out-of-scope",
+      "status": "proved",
       "quote": "The server gains nothing: no endpoint, no push service, nothing leaves the machine (DR-029).",
       "python": [],
-      "proved_by": [],
+      "proved_by": [
+        "AutoSE.Dashboard.Notify.server_gains_nothing"
+      ],
       "refuted_by": [],
-      "reason": "Absence of server endpoints and network egress is not a state-machine property of src/logic."
+      "reason": ""
     },
     {
       "id": "DR-044.c1",
