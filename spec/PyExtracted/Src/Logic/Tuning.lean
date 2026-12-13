@@ -13,6 +13,17 @@ structure Py.«logic».«tuning».«ClassifierTuning» where
 
 instance : Py.Opaque Py.«logic».«tuning».«ClassifierTuning» := ⟨⟩
 
+structure Py.«logic».«tuning».«ContextTuning» where
+  «safety_factor» : Float
+  «reserved_output_fraction» : Float
+  «reserved_output_min» : Int
+  «reserved_output_max» : Int
+  «max_history_rounds» : Int
+  «min_usable_context_tokens» : Int
+  deriving Repr, BEq, Inhabited, Lean.ToJson, Lean.FromJson
+
+instance : Py.Opaque Py.«logic».«tuning».«ContextTuning» := ⟨⟩
+
 structure Py.«logic».«tuning».«EditingTuning» where
   «max_edits_per_call» : Int
   deriving Repr, DecidableEq, BEq, Inhabited, Lean.ToJson, Lean.FromJson
@@ -27,12 +38,50 @@ structure Py.«logic».«tuning».«SessionTuning» where
 
 instance : Py.Opaque Py.«logic».«tuning».«SessionTuning» := ⟨⟩
 
+structure Py.«logic».«tuning».«ShellTuning» where
+  «command_timeout_seconds» : Float
+  deriving Repr, BEq, Inhabited, Lean.ToJson, Lean.FromJson
+
+instance : Py.Opaque Py.«logic».«tuning».«ShellTuning» := ⟨⟩
+
+structure Py.«logic».«tuning».«TierBounds» where
+  «max_tool_rounds» : Int
+  «max_validation_iterations» : Int
+  «time_budget_seconds» : Float
+  «max_format_retries» : Int
+  deriving Repr, BEq, Inhabited, Lean.ToJson, Lean.FromJson
+
+instance : Py.Opaque Py.«logic».«tuning».«TierBounds» := ⟨⟩
+
 structure Py.«logic».«tuning».«ToolOutputTuning» where
   «max_chars» : Int
   «max_artifacts» : Int
   deriving Repr, DecidableEq, BEq, Inhabited, Lean.ToJson, Lean.FromJson
 
 instance : Py.Opaque Py.«logic».«tuning».«ToolOutputTuning» := ⟨⟩
+
+structure Py.«logic».«tuning».«Tuning» where
+  «context» : Py.«logic».«tuning».«ContextTuning»
+  «tool_output» : Py.«logic».«tuning».«ToolOutputTuning»
+  «shell» : Py.«logic».«tuning».«ShellTuning»
+  «editing» : Py.«logic».«tuning».«EditingTuning»
+  «classifier» : Py.«logic».«tuning».«ClassifierTuning»
+  «session» : Py.«logic».«tuning».«SessionTuning»
+  «tiers» : (Py.Dict String Py.«logic».«tuning».«TierBounds»)
+  deriving Repr, BEq, Inhabited, Lean.ToJson, Lean.FromJson
+
+instance : Py.Opaque Py.«logic».«tuning».«Tuning» := ⟨⟩
+
+def Py.«logic».«tuning».«Tuning».«bounds» («self» : Py.«logic».«tuning».«Tuning») («tier» : String) : Py.M Py.«logic».«tuning».«TierBounds» := do
+  return (← Py.Dict.getItem «self».«tiers» «tier»)
+
+structure Py.«logic».«tuning».«WorkflowTuning» where
+  «max_validation_iterations» : Int
+  «time_budget_seconds» : Float
+  «max_format_retries» : Int
+  deriving Repr, BEq, Inhabited, Lean.ToJson, Lean.FromJson
+
+instance : Py.Opaque Py.«logic».«tuning».«WorkflowTuning» := ⟨⟩
 
 def Py.«logic».«tuning».«__all__» : (List String) :=
   ["ContextTuning", "ToolOutputTuning", "TierBounds", "ShellTuning", "EditingTuning", "ClassifierTuning", "SessionTuning", "Tuning"]

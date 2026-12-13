@@ -26,6 +26,15 @@ instance : Py.Opaque Py.«logic».«persistence».«NullSessionStore» := ⟨⟩
 def Py.«logic».«persistence».«NullSessionStore».«delete» («self» : Py.«logic».«persistence».«NullSessionStore») («session_id» : String) : Py.M Bool := do
   return false
 
+structure Py.«logic».«persistence».«QueuedRequest» where
+  «id» : String
+  «prompt» : String
+  «tier» : String
+  «queued_at» : Float
+  deriving Repr, BEq, Inhabited, Lean.ToJson, Lean.FromJson
+
+instance : Py.Opaque Py.«logic».«persistence».«QueuedRequest» := ⟨⟩
+
 def Py.«logic».«persistence».«SESSION_FORMAT_VERSION» : Int :=
   1
 

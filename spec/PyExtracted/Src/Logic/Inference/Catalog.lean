@@ -5,5 +5,30 @@ set_option linter.unusedVariables false
 set_option maxRecDepth 4096
 
 -- logic.inference.catalog
+structure Py.«logic».«inference».«catalog».«LoadedWindow» where
+  «context_length» : Int
+  «gpu_fraction» : (Option Float)
+  deriving Repr, BEq, Inhabited, Lean.ToJson, Lean.FromJson
+
+instance : Py.Opaque Py.«logic».«inference».«catalog».«LoadedWindow» := ⟨⟩
+
+structure Py.«logic».«inference».«catalog».«ModelInfo» where
+  «name» : String
+  «context_length» : (Option Int)
+  «context_length_measured» : Bool
+  «max_context_length» : (Option Int)
+  «supports_tools» : (Option Bool)
+  «parameter_size» : String
+  «quantization» : String
+  «size_bytes» : (Option Int)
+  «family» : String
+  «gpu_fraction» : (Option Float)
+  deriving Repr, BEq, Inhabited, Lean.ToJson, Lean.FromJson
+
+instance : Py.Opaque Py.«logic».«inference».«catalog».«ModelInfo» := ⟨⟩
+
+def Py.«logic».«inference».«catalog».«ModelInfo».«is_context_capped» («self» : Py.«logic».«inference».«catalog».«ModelInfo») : Py.M Bool := do
+  return («self».«context_length».isSome && («self».«max_context_length».isSome && decide ((Py.narrow «self».«max_context_length») > (Py.narrow «self».«context_length»))))
+
 def Py.«logic».«inference».«catalog».«__all__» : (List String) :=
   ["ModelInfo", "ModelCatalog", "LoadedWindow", "LoadedWindowReader", "OpenAICompatibleCatalog", "fetch_json"]

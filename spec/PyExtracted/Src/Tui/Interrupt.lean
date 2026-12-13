@@ -5,5 +5,8 @@ set_option linter.unusedVariables false
 set_option maxRecDepth 4096
 
 -- tui.interrupt
+def Py.«tui».«interrupt».«STUCK_AFTER_SECONDS» : Float :=
+  (Float.ofScientific 5 true 1)
+
 def Py.«tui».«interrupt».«__all__» : (List String) :=
   ["release_input_on_termination", "stop_on_interrupt"]

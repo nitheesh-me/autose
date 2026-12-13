@@ -11,6 +11,15 @@ def Py.«logic».«common».«tools».«filesystem».«READ_FILE_DEFAULT_MAX_CHA
 def Py.«logic».«common».«tools».«filesystem».«READ_FILE_DEFAULT_MAX_LINES» : Int :=
   150
 
+def Py.«logic».«common».«tools».«filesystem».«SEARCH_STALL_SECONDS» : Float :=
+  (5.0 : Float)
+
+def Py.«logic».«common».«tools».«filesystem».«SEARCH_START_SECONDS» : Float :=
+  (30.0 : Float)
+
+def Py.«logic».«common».«tools».«filesystem».«SEARCH_TIMEOUT_SECONDS» : Float :=
+  (60.0 : Float)
+
 def Py.«logic».«common».«tools».«filesystem».«_MATCHER» : String :=
   "\nimport json, re, sys\njob = json.loads(sys.stdin.readline())\ntry:\n    import resource\n    resource.setrlimit(resource.RLIMIT_CPU, (job[\"cpu\"], job[\"cpu\"] + 5))\n    resource.setrlimit(resource.RLIMIT_CORE, (0, 0))  # SIGXCPU dumps no core\nexcept (ImportError, OSError, ValueError):\n    pass  # no such limit here (Windows); the parent's kill is all there is\nregex = re.compile(job[\"pattern\"], re.IGNORECASE)\nsys.stdout.write(\".\\n\")\nsys.stdout.flush()\nfound = 0\nfor entry in sys.stdin:\n    index, content = json.loads(entry)\n    for number, line in enumerate(content.splitlines(), start=1):\n        if regex.search(line):\n            sys.stdout.write(json.dumps([index, number, line]) + \"\\n\")\n            found += 1\n            if found >= job[\"cap\"]:\n                sys.stdout.flush()\n                sys.exit(0)\n        elif number % job[\"every\"] == 0:\n            sys.stdout.write(\".\\n\")\n        else:\n            continue\n        sys.stdout.flush()\n    sys.stdout.write(\".\\n\")\n    sys.stdout.flush()\n"
 

@@ -150,18 +150,23 @@
   },
   "gui.automation.TICK_SECONDS": {
    "end_line": 41,
+   "kind": "const",
+   "lean": "Py.\u00abgui\u00bb.\u00abautomation\u00bb.\u00abTICK_SECONDS\u00bb",
    "line": 41,
    "module": "gui.automation",
-   "ok": false,
-   "reason": "float: gui.automation.TICK_SECONDS",
-   "reason_key": "float"
+   "ok": true,
+   "params": [],
+   "ret": {
+    "kind": "float"
+   },
+   "source_sha": ""
   },
   "gui.automation._Report.__init__": {
    "end_line": 241,
    "line": 236,
    "module": "gui.automation",
    "ok": false,
-   "reason": "method-of-unsupported-class: gui.automation._Report: float: gui.automation._Report.now",
+   "reason": "method-of-unsupported-class: gui.automation._Report: Any: gui.automation._Report.ran",
    "reason_key": "method-of-unsupported-class"
   },
   "gui.automation._Report.frame": {
@@ -169,7 +174,7 @@
    "line": 243,
    "module": "gui.automation",
    "ok": false,
-   "reason": "method-of-unsupported-class: gui.automation._Report: float: gui.automation._Report.now",
+   "reason": "method-of-unsupported-class: gui.automation._Report: Any: gui.automation._Report.ran",
    "reason_key": "method-of-unsupported-class"
   },
   "gui.automation._Report.publish": {
@@ -177,7 +182,7 @@
    "line": 253,
    "module": "gui.automation",
    "ok": false,
-   "reason": "method-of-unsupported-class: gui.automation._Report: float: gui.automation._Report.now",
+   "reason": "method-of-unsupported-class: gui.automation._Report: Any: gui.automation._Report.ran",
    "reason_key": "method-of-unsupported-class"
   },
   "gui.automation.__all__": {
@@ -208,11 +213,16 @@
   },
   "gui.bridge.APPROVAL_TIMEOUT_SECONDS": {
    "end_line": 146,
+   "kind": "const",
+   "lean": "Py.\u00abgui\u00bb.\u00abbridge\u00bb.\u00abAPPROVAL_TIMEOUT_SECONDS\u00bb",
    "line": 146,
    "module": "gui.bridge",
-   "ok": false,
-   "reason": "float: gui.bridge.APPROVAL_TIMEOUT_SECONDS",
-   "reason_key": "float"
+   "ok": true,
+   "params": [],
+   "ret": {
+    "kind": "float"
+   },
+   "source_sha": ""
   },
   "gui.bridge.BridgeError.__init__": {
    "end_line": 242,
@@ -1174,7 +1184,7 @@
    "line": 314,
    "module": "gui.bridge",
    "ok": false,
-   "reason": "method-of-unsupported-class: gui.bridge._Pending: float: gui.bridge._Pending.created_at",
+   "reason": "method-of-unsupported-class: gui.bridge._Pending: type:threading.Event: gui.bridge._Pending.answered",
    "reason_key": "method-of-unsupported-class"
   },
   "gui.bridge._Pending.payload": {
@@ -1182,7 +1192,7 @@
    "line": 321,
    "module": "gui.bridge",
    "ok": false,
-   "reason": "method-of-unsupported-class: gui.bridge._Pending: float: gui.bridge._Pending.created_at",
+   "reason": "method-of-unsupported-class: gui.bridge._Pending: type:threading.Event: gui.bridge._Pending.answered",
    "reason_key": "method-of-unsupported-class"
   },
   "gui.bridge._PlanPending.__init__": {
@@ -1366,7 +1376,7 @@
    "line": 3014,
    "module": "gui.bridge",
    "ok": false,
-   "reason": "class:logic.inference.settings.InferenceSettings: float: logic.inference.settings.InferenceSettings.temperature (line 3023)",
+   "reason": "class:logic.inference.settings.InferenceSettings: Any: logic.inference.settings.InferenceSettings.request_extras (line 3023)",
    "reason_key": "class:logic.inference.settings.InferenceSettings"
   },
   "gui.bridge.dashboard_review_changes": {
@@ -1983,11 +1993,16 @@
   },
   "gui.server._STREAM_PING_SECONDS": {
    "end_line": 91,
+   "kind": "const",
+   "lean": "Py.\u00abgui\u00bb.\u00abserver\u00bb.\u00ab_STREAM_PING_SECONDS\u00bb",
    "line": 91,
    "module": "gui.server",
-   "ok": false,
-   "reason": "float: gui.server._STREAM_PING_SECONDS",
-   "reason_key": "float"
+   "ok": true,
+   "params": [],
+   "ret": {
+    "kind": "float"
+   },
+   "source_sha": ""
   },
   "gui.server.__all__": {
    "end_line": 44,
@@ -2554,8 +2569,8 @@
    "line": 232,
    "module": "logic.automation",
    "ok": false,
-   "reason": "float: logic.automation.CronCadence._search(moment)",
-   "reason_key": "float"
+   "reason": "type:datetime.datetime: local start",
+   "reason_key": "type:datetime.datetime"
   },
   "logic.automation.CronCadence.describe": {
    "end_line": 224,
@@ -2584,8 +2599,8 @@
    "line": 226,
    "module": "logic.automation",
    "ok": false,
-   "reason": "float: logic.automation.CronCadence.next_after(moment)",
-   "reason_key": "float"
+   "reason": "calls logic.automation.CronCadence._search (type:datetime.datetime)",
+   "reason_key": "calls-blocked"
   },
   "logic.automation.CronCadence.parse": {
    "end_line": 217,
@@ -2649,11 +2664,31 @@
   },
   "logic.automation.IntervalCadence.next_after": {
    "end_line": 153,
+   "kind": "method",
+   "lean": "Py.\u00ablogic\u00bb.\u00abautomation\u00bb.\u00abIntervalCadence\u00bb.\u00abnext_after\u00bb",
    "line": 152,
+   "method_of": "logic.automation.IntervalCadence",
    "module": "logic.automation",
-   "ok": false,
-   "reason": "float: logic.automation.IntervalCadence.next_after(moment)",
-   "reason_key": "float"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "user",
+      "name": "logic.automation.IntervalCadence"
+     }
+    ],
+    [
+     "moment",
+     {
+      "kind": "float"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "float"
+   },
+   "source_sha": "fb9da02aaba671e5"
   },
   "logic.automation.IntervalCadence.spec": {
    "end_line": 150,
@@ -2852,11 +2887,16 @@
   },
   "logic.automation.WATCH_TIMEOUT_SECONDS": {
    "end_line": 96,
+   "kind": "const",
+   "lean": "Py.\u00ablogic\u00bb.\u00abautomation\u00bb.\u00abWATCH_TIMEOUT_SECONDS\u00bb",
    "line": 96,
    "module": "logic.automation",
-   "ok": false,
-   "reason": "float: logic.automation.WATCH_TIMEOUT_SECONDS",
-   "reason_key": "float"
+   "ok": true,
+   "params": [],
+   "ret": {
+    "kind": "float"
+   },
+   "source_sha": ""
   },
   "logic.automation.WatchOutcome.to_dict": {
    "end_line": 670,
@@ -2876,27 +2916,60 @@
   },
   "logic.automation.Watcher.has_baseline": {
    "end_line": 610,
+   "kind": "property",
+   "lean": "Py.\u00ablogic\u00bb.\u00abautomation\u00bb.\u00abWatcher\u00bb.\u00abhas_baseline\u00bb",
    "line": 609,
+   "method_of": "logic.automation.Watcher",
    "module": "logic.automation",
-   "ok": false,
-   "reason": "method-of-unsupported-class: logic.automation.Watcher: float: logic.automation.Watcher.created_at",
-   "reason_key": "method-of-unsupported-class"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "user",
+      "name": "logic.automation.Watcher"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "bool"
+   },
+   "source_sha": "5d1c94db9662331b"
   },
   "logic.automation.Watcher.next_check_at": {
    "end_line": 606,
+   "kind": "property",
+   "lean": "Py.\u00ablogic\u00bb.\u00abautomation\u00bb.\u00abWatcher\u00bb.\u00abnext_check_at\u00bb",
    "line": 601,
+   "method_of": "logic.automation.Watcher",
    "module": "logic.automation",
-   "ok": false,
-   "reason": "method-of-unsupported-class: logic.automation.Watcher: float: logic.automation.Watcher.created_at",
-   "reason_key": "method-of-unsupported-class"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "user",
+      "name": "logic.automation.Watcher"
+     }
+    ]
+   ],
+   "ret": {
+    "args": [
+     {
+      "kind": "float"
+     }
+    ],
+    "kind": "opt"
+   },
+   "source_sha": "ca8a19beb70ea2fe"
   },
   "logic.automation.Watcher.to_dict": {
    "end_line": 632,
    "line": 612,
    "module": "logic.automation",
    "ok": false,
-   "reason": "method-of-unsupported-class: logic.automation.Watcher: float: logic.automation.Watcher.created_at",
-   "reason_key": "method-of-unsupported-class"
+   "reason": "Any: logic.automation.Watcher.to_dict -> ",
+   "reason_key": "Any"
   },
   "logic.automation._COMMAND_LIMIT": {
    "end_line": 105,
@@ -3514,11 +3587,25 @@
   },
   "logic.common.agent.AgentResult.complete": {
    "end_line": 344,
+   "kind": "property",
+   "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00abagent\u00bb.\u00abAgentResult\u00bb.\u00abcomplete\u00bb",
    "line": 343,
+   "method_of": "logic.common.agent.AgentResult",
    "module": "logic.common.agent",
-   "ok": false,
-   "reason": "uses type logic.common.agent.AgentResult",
-   "reason_key": "type-blocked"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "user",
+      "name": "logic.common.agent.AgentResult"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "bool"
+   },
+   "source_sha": "b89e007b8bc8aece"
   },
   "logic.common.agent.AgentStream.__init__": {
    "end_line": 356,
@@ -3538,19 +3625,54 @@
   },
   "logic.common.agent.AgentStream.collect": {
    "end_line": 372,
+   "kind": "method",
+   "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00abagent\u00bb.\u00abAgentStream\u00bb.\u00abcollect\u00bb",
    "line": 366,
+   "method_of": "logic.common.agent.AgentStream",
    "module": "logic.common.agent",
-   "ok": false,
-   "reason": "uses type logic.common.agent.AgentResult",
-   "reason_key": "type-blocked"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "user",
+      "name": "logic.common.agent.AgentStream"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "user",
+    "name": "logic.common.agent.AgentResult"
+   },
+   "source_sha": "85412496f0ede84b"
   },
   "logic.common.agent.AgentStream.result": {
    "end_line": 364,
+   "kind": "property",
+   "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00abagent\u00bb.\u00abAgentStream\u00bb.\u00abresult\u00bb",
    "line": 362,
+   "method_of": "logic.common.agent.AgentStream",
    "module": "logic.common.agent",
-   "ok": false,
-   "reason": "uses type logic.common.agent.AgentResult",
-   "reason_key": "type-blocked"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "user",
+      "name": "logic.common.agent.AgentStream"
+     }
+    ]
+   ],
+   "ret": {
+    "args": [
+     {
+      "kind": "user",
+      "name": "logic.common.agent.AgentResult"
+     }
+    ],
+    "kind": "opt"
+   },
+   "source_sha": "3f83aceca7181029"
   },
   "logic.common.agent.BaseAgent.__init__": {
    "end_line": 448,
@@ -3812,11 +3934,16 @@
   },
   "logic.common.agent.TRUNCATION_WARNING_RATIO": {
    "end_line": 74,
+   "kind": "const",
+   "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00abagent\u00bb.\u00abTRUNCATION_WARNING_RATIO\u00bb",
    "line": 74,
    "module": "logic.common.agent",
-   "ok": false,
-   "reason": "float: logic.common.agent.TRUNCATION_WARNING_RATIO",
-   "reason_key": "float"
+   "ok": true,
+   "params": [],
+   "ret": {
+    "kind": "float"
+   },
+   "source_sha": ""
   },
   "logic.common.agent._ANY_NUMBER": {
    "end_line": 225,
@@ -4197,11 +4324,36 @@
   },
   "logic.common.agent._looks_truncated": {
    "end_line": 1551,
+   "kind": "function",
+   "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00abagent\u00bb.\u00ab_looks_truncated\u00bb",
    "line": 1538,
    "module": "logic.common.agent",
-   "ok": false,
-   "reason": "class:logic.common.context.ContextMetrics: float: logic.common.context.ContextMetrics.context_safety_factor (line 1548)",
-   "reason_key": "class:logic.common.context.ContextMetrics"
+   "ok": true,
+   "params": [
+    [
+     "metrics",
+     {
+      "args": [
+       {
+        "kind": "user",
+        "name": "logic.common.context.ContextMetrics"
+       }
+      ],
+      "kind": "opt"
+     }
+    ],
+    [
+     "usage",
+     {
+      "kind": "user",
+      "name": "logic.inference.types.Usage"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "bool"
+   },
+   "source_sha": "55b40b70a4fde3c9"
   },
   "logic.common.agent._may_have_changed_files": {
    "end_line": 265,
@@ -5525,7 +5677,7 @@
    "line": 245,
    "module": "logic.common.context",
    "ok": false,
-   "reason": "method-of-unsupported-class: logic.common.context.ContextBudget: float: logic.common.context.ContextBudget.safety_factor",
+   "reason": "method-of-unsupported-class: logic.common.context.ContextBudget: Any: logic.common.context.ContextBudget._window_start",
    "reason_key": "method-of-unsupported-class"
   },
   "logic.common.context.ContextBudget._anchored_groups": {
@@ -5533,7 +5685,7 @@
    "line": 539,
    "module": "logic.common.context",
    "ok": false,
-   "reason": "method-of-unsupported-class: logic.common.context.ContextBudget: float: logic.common.context.ContextBudget.safety_factor",
+   "reason": "method-of-unsupported-class: logic.common.context.ContextBudget: Any: logic.common.context.ContextBudget._window_start",
    "reason_key": "method-of-unsupported-class"
   },
   "logic.common.context.ContextBudget._assemble": {
@@ -5557,7 +5709,7 @@
    "line": 433,
    "module": "logic.common.context",
    "ok": false,
-   "reason": "method-of-unsupported-class: logic.common.context.ContextBudget: float: logic.common.context.ContextBudget.safety_factor",
+   "reason": "method-of-unsupported-class: logic.common.context.ContextBudget: Any: logic.common.context.ContextBudget._window_start",
    "reason_key": "method-of-unsupported-class"
   },
   "logic.common.context.ContextBudget._history_groups": {
@@ -5573,7 +5725,7 @@
    "line": 411,
    "module": "logic.common.context",
    "ok": false,
-   "reason": "method-of-unsupported-class: logic.common.context.ContextBudget: float: logic.common.context.ContextBudget.safety_factor",
+   "reason": "method-of-unsupported-class: logic.common.context.ContextBudget: Any: logic.common.context.ContextBudget._window_start",
    "reason_key": "method-of-unsupported-class"
   },
   "logic.common.context.ContextBudget._metrics": {
@@ -5581,7 +5733,7 @@
    "line": 675,
    "module": "logic.common.context",
    "ok": false,
-   "reason": "method-of-unsupported-class: logic.common.context.ContextBudget: float: logic.common.context.ContextBudget.safety_factor",
+   "reason": "method-of-unsupported-class: logic.common.context.ContextBudget: Any: logic.common.context.ContextBudget._window_start",
    "reason_key": "method-of-unsupported-class"
   },
   "logic.common.context.ContextBudget._prune_rounds": {
@@ -5589,7 +5741,7 @@
    "line": 628,
    "module": "logic.common.context",
    "ok": false,
-   "reason": "method-of-unsupported-class: logic.common.context.ContextBudget: float: logic.common.context.ContextBudget.safety_factor",
+   "reason": "method-of-unsupported-class: logic.common.context.ContextBudget: Any: logic.common.context.ContextBudget._window_start",
    "reason_key": "method-of-unsupported-class"
   },
   "logic.common.context.ContextBudget.estimate": {
@@ -5597,7 +5749,7 @@
    "line": 310,
    "module": "logic.common.context",
    "ok": false,
-   "reason": "method-of-unsupported-class: logic.common.context.ContextBudget: float: logic.common.context.ContextBudget.safety_factor",
+   "reason": "method-of-unsupported-class: logic.common.context.ContextBudget: Any: logic.common.context.ContextBudget._window_start",
    "reason_key": "method-of-unsupported-class"
   },
   "logic.common.context.ContextBudget.estimator_chars_per_token": {
@@ -5605,7 +5757,7 @@
    "line": 345,
    "module": "logic.common.context",
    "ok": false,
-   "reason": "method-of-unsupported-class: logic.common.context.ContextBudget: float: logic.common.context.ContextBudget.safety_factor",
+   "reason": "method-of-unsupported-class: logic.common.context.ContextBudget: Any: logic.common.context.ContextBudget._window_start",
    "reason_key": "method-of-unsupported-class"
   },
   "logic.common.context.ContextBudget.from_tuning": {
@@ -5621,7 +5773,7 @@
    "line": 304,
    "module": "logic.common.context",
    "ok": false,
-   "reason": "method-of-unsupported-class: logic.common.context.ContextBudget: float: logic.common.context.ContextBudget.safety_factor",
+   "reason": "method-of-unsupported-class: logic.common.context.ContextBudget: Any: logic.common.context.ContextBudget._window_start",
    "reason_key": "method-of-unsupported-class"
   },
   "logic.common.context.ContextBudget.prepare": {
@@ -5629,7 +5781,7 @@
    "line": 354,
    "module": "logic.common.context",
    "ok": false,
-   "reason": "method-of-unsupported-class: logic.common.context.ContextBudget: float: logic.common.context.ContextBudget.safety_factor",
+   "reason": "method-of-unsupported-class: logic.common.context.ContextBudget: Any: logic.common.context.ContextBudget._window_start",
    "reason_key": "method-of-unsupported-class"
   },
   "logic.common.context.ContextBudget.tool_result_char_allowance": {
@@ -5637,24 +5789,38 @@
    "line": 313,
    "module": "logic.common.context",
    "ok": false,
-   "reason": "method-of-unsupported-class: logic.common.context.ContextBudget: float: logic.common.context.ContextBudget.safety_factor",
+   "reason": "method-of-unsupported-class: logic.common.context.ContextBudget: Any: logic.common.context.ContextBudget._window_start",
    "reason_key": "method-of-unsupported-class"
   },
   "logic.common.context.ContextMetrics.dropped_message_count": {
    "end_line": 216,
+   "kind": "property",
+   "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00abcontext\u00bb.\u00abContextMetrics\u00bb.\u00abdropped_message_count\u00bb",
    "line": 215,
+   "method_of": "logic.common.context.ContextMetrics",
    "module": "logic.common.context",
-   "ok": false,
-   "reason": "method-of-unsupported-class: logic.common.context.ContextMetrics: float: logic.common.context.ContextMetrics.context_safety_factor",
-   "reason_key": "method-of-unsupported-class"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "user",
+      "name": "logic.common.context.ContextMetrics"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "int"
+   },
+   "source_sha": "13b3304ae88d26d1"
   },
   "logic.common.context.ContextMetrics.to_dict": {
    "end_line": 231,
    "line": 218,
    "module": "logic.common.context",
    "ok": false,
-   "reason": "method-of-unsupported-class: logic.common.context.ContextMetrics: float: logic.common.context.ContextMetrics.context_safety_factor",
-   "reason_key": "method-of-unsupported-class"
+   "reason": "Any: logic.common.context.ContextMetrics.to_dict -> ",
+   "reason_key": "Any"
   },
   "logic.common.context.DEFAULT_MAX_HISTORY_ROUNDS": {
    "end_line": 84,
@@ -5684,19 +5850,29 @@
   },
   "logic.common.context.DEFAULT_SAFETY_FACTOR": {
    "end_line": 53,
+   "kind": "const",
+   "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00abcontext\u00bb.\u00abDEFAULT_SAFETY_FACTOR\u00bb",
    "line": 53,
    "module": "logic.common.context",
-   "ok": false,
-   "reason": "float: logic.common.context.DEFAULT_SAFETY_FACTOR",
-   "reason_key": "float"
+   "ok": true,
+   "params": [],
+   "ret": {
+    "kind": "float"
+   },
+   "source_sha": ""
   },
   "logic.common.context.EVICTION_REFILL_FRACTION": {
    "end_line": 61,
+   "kind": "const",
+   "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00abcontext\u00bb.\u00abEVICTION_REFILL_FRACTION\u00bb",
    "line": 61,
    "module": "logic.common.context",
-   "ok": false,
-   "reason": "float: logic.common.context.EVICTION_REFILL_FRACTION",
-   "reason_key": "float"
+   "ok": true,
+   "params": [],
+   "ret": {
+    "kind": "float"
+   },
+   "source_sha": ""
   },
   "logic.common.context.HeuristicTokenEstimator.estimate": {
    "end_line": 196,
@@ -5747,19 +5923,29 @@
   },
   "logic.common.context.RESERVED_OUTPUT_FRACTION": {
    "end_line": 75,
+   "kind": "const",
+   "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00abcontext\u00bb.\u00abRESERVED_OUTPUT_FRACTION\u00bb",
    "line": 75,
    "module": "logic.common.context",
-   "ok": false,
-   "reason": "float: logic.common.context.RESERVED_OUTPUT_FRACTION",
-   "reason_key": "float"
+   "ok": true,
+   "params": [],
+   "ret": {
+    "kind": "float"
+   },
+   "source_sha": ""
   },
   "logic.common.context.TOOL_RESULT_BUDGET_FRACTION": {
    "end_line": 106,
+   "kind": "const",
+   "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00abcontext\u00bb.\u00abTOOL_RESULT_BUDGET_FRACTION\u00bb",
    "line": 106,
    "module": "logic.common.context",
-   "ok": false,
-   "reason": "float: logic.common.context.TOOL_RESULT_BUDGET_FRACTION",
-   "reason_key": "float"
+   "ok": true,
+   "params": [],
+   "ret": {
+    "kind": "float"
+   },
+   "source_sha": ""
   },
   "logic.common.context.TokenEstimator.estimate": {
    "end_line": 175,
@@ -5823,11 +6009,51 @@
   },
   "logic.common.context.reserved_output_for": {
    "end_line": 162,
+   "kind": "function",
+   "kwonly": [
+    "fraction",
+    "minimum",
+    "maximum"
+   ],
+   "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00abcontext\u00bb.\u00abreserved_output_for\u00bb",
    "line": 146,
    "module": "logic.common.context",
-   "ok": false,
-   "reason": "float: logic.common.context.reserved_output_for(fraction)",
-   "reason_key": "float"
+   "ok": true,
+   "params": [
+    [
+     "context_limit",
+     {
+      "args": [
+       {
+        "kind": "int"
+       }
+      ],
+      "kind": "opt"
+     }
+    ],
+    [
+     "fraction",
+     {
+      "kind": "float"
+     }
+    ],
+    [
+     "minimum",
+     {
+      "kind": "int"
+     }
+    ],
+    [
+     "maximum",
+     {
+      "kind": "int"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "int"
+   },
+   "source_sha": "51af51875baa3954"
   },
   "logic.common.environment.AUTOSE_PREFIX": {
    "end_line": 30,
@@ -6837,7 +7063,7 @@
    "line": 824,
    "module": "logic.common.processes",
    "ok": false,
-   "reason": "method-of-unsupported-class: logic.common.processes.ProcessManager: float: logic.common.processes.ProcessManager._stop_grace",
+   "reason": "method-of-unsupported-class: logic.common.processes.ProcessManager: type:_thread.LockType: logic.common.processes.ProcessManager._lock",
    "reason_key": "method-of-unsupported-class"
   },
   "logic.common.processes.ProcessManager._close": {
@@ -6845,7 +7071,7 @@
    "line": 952,
    "module": "logic.common.processes",
    "ok": false,
-   "reason": "method-of-unsupported-class: logic.common.processes.ProcessManager: float: logic.common.processes.ProcessManager._stop_grace",
+   "reason": "method-of-unsupported-class: logic.common.processes.ProcessManager: type:_thread.LockType: logic.common.processes.ProcessManager._lock",
    "reason_key": "method-of-unsupported-class"
   },
   "logic.common.processes.ProcessManager._emit": {
@@ -6853,7 +7079,7 @@
    "line": 1003,
    "module": "logic.common.processes",
    "ok": false,
-   "reason": "method-of-unsupported-class: logic.common.processes.ProcessManager: float: logic.common.processes.ProcessManager._stop_grace",
+   "reason": "method-of-unsupported-class: logic.common.processes.ProcessManager: type:_thread.LockType: logic.common.processes.ProcessManager._lock",
    "reason_key": "method-of-unsupported-class"
   },
   "logic.common.processes.ProcessManager._on_end": {
@@ -6861,7 +7087,7 @@
    "line": 994,
    "module": "logic.common.processes",
    "ok": false,
-   "reason": "method-of-unsupported-class: logic.common.processes.ProcessManager: float: logic.common.processes.ProcessManager._stop_grace",
+   "reason": "method-of-unsupported-class: logic.common.processes.ProcessManager: type:_thread.LockType: logic.common.processes.ProcessManager._lock",
    "reason_key": "method-of-unsupported-class"
   },
   "logic.common.processes.ProcessManager._on_exit": {
@@ -6869,7 +7095,7 @@
    "line": 975,
    "module": "logic.common.processes",
    "ok": false,
-   "reason": "method-of-unsupported-class: logic.common.processes.ProcessManager: float: logic.common.processes.ProcessManager._stop_grace",
+   "reason": "method-of-unsupported-class: logic.common.processes.ProcessManager: type:_thread.LockType: logic.common.processes.ProcessManager._lock",
    "reason_key": "method-of-unsupported-class"
   },
   "logic.common.processes.ProcessManager.clear": {
@@ -6877,7 +7103,7 @@
    "line": 958,
    "module": "logic.common.processes",
    "ok": false,
-   "reason": "method-of-unsupported-class: logic.common.processes.ProcessManager: float: logic.common.processes.ProcessManager._stop_grace",
+   "reason": "method-of-unsupported-class: logic.common.processes.ProcessManager: type:_thread.LockType: logic.common.processes.ProcessManager._lock",
    "reason_key": "method-of-unsupported-class"
   },
   "logic.common.processes.ProcessManager.get": {
@@ -6885,7 +7111,7 @@
    "line": 856,
    "module": "logic.common.processes",
    "ok": false,
-   "reason": "method-of-unsupported-class: logic.common.processes.ProcessManager: float: logic.common.processes.ProcessManager._stop_grace",
+   "reason": "method-of-unsupported-class: logic.common.processes.ProcessManager: type:_thread.LockType: logic.common.processes.ProcessManager._lock",
    "reason_key": "method-of-unsupported-class"
   },
   "logic.common.processes.ProcessManager.processes": {
@@ -6893,7 +7119,7 @@
    "line": 848,
    "module": "logic.common.processes",
    "ok": false,
-   "reason": "method-of-unsupported-class: logic.common.processes.ProcessManager: float: logic.common.processes.ProcessManager._stop_grace",
+   "reason": "method-of-unsupported-class: logic.common.processes.ProcessManager: type:_thread.LockType: logic.common.processes.ProcessManager._lock",
    "reason_key": "method-of-unsupported-class"
   },
   "logic.common.processes.ProcessManager.running": {
@@ -6901,7 +7127,7 @@
    "line": 853,
    "module": "logic.common.processes",
    "ok": false,
-   "reason": "method-of-unsupported-class: logic.common.processes.ProcessManager: float: logic.common.processes.ProcessManager._stop_grace",
+   "reason": "method-of-unsupported-class: logic.common.processes.ProcessManager: type:_thread.LockType: logic.common.processes.ProcessManager._lock",
    "reason_key": "method-of-unsupported-class"
   },
   "logic.common.processes.ProcessManager.start": {
@@ -6909,7 +7135,7 @@
    "line": 874,
    "module": "logic.common.processes",
    "ok": false,
-   "reason": "method-of-unsupported-class: logic.common.processes.ProcessManager: float: logic.common.processes.ProcessManager._stop_grace",
+   "reason": "method-of-unsupported-class: logic.common.processes.ProcessManager: type:_thread.LockType: logic.common.processes.ProcessManager._lock",
    "reason_key": "method-of-unsupported-class"
   },
   "logic.common.processes.ProcessManager.started_by": {
@@ -6917,7 +7143,7 @@
    "line": 866,
    "module": "logic.common.processes",
    "ok": false,
-   "reason": "method-of-unsupported-class: logic.common.processes.ProcessManager: float: logic.common.processes.ProcessManager._stop_grace",
+   "reason": "method-of-unsupported-class: logic.common.processes.ProcessManager: type:_thread.LockType: logic.common.processes.ProcessManager._lock",
    "reason_key": "method-of-unsupported-class"
   },
   "logic.common.processes.ProcessManager.stop": {
@@ -6925,7 +7151,7 @@
    "line": 937,
    "module": "logic.common.processes",
    "ok": false,
-   "reason": "method-of-unsupported-class: logic.common.processes.ProcessManager: float: logic.common.processes.ProcessManager._stop_grace",
+   "reason": "method-of-unsupported-class: logic.common.processes.ProcessManager: type:_thread.LockType: logic.common.processes.ProcessManager._lock",
    "reason_key": "method-of-unsupported-class"
   },
   "logic.common.processes.ProcessManager.stop_all": {
@@ -6933,7 +7159,7 @@
    "line": 947,
    "module": "logic.common.processes",
    "ok": false,
-   "reason": "method-of-unsupported-class: logic.common.processes.ProcessManager: float: logic.common.processes.ProcessManager._stop_grace",
+   "reason": "method-of-unsupported-class: logic.common.processes.ProcessManager: type:_thread.LockType: logic.common.processes.ProcessManager._lock",
    "reason_key": "method-of-unsupported-class"
   },
   "logic.common.processes.RUNNING": {
@@ -6964,11 +7190,16 @@
   },
   "logic.common.processes.STOP_GRACE_SECONDS": {
    "end_line": 77,
+   "kind": "const",
+   "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00abprocesses\u00bb.\u00abSTOP_GRACE_SECONDS\u00bb",
    "line": 77,
    "module": "logic.common.processes",
-   "ok": false,
-   "reason": "float: logic.common.processes.STOP_GRACE_SECONDS",
-   "reason_key": "float"
+   "ok": true,
+   "params": [],
+   "ret": {
+    "kind": "float"
+   },
+   "source_sha": ""
   },
   "logic.common.processes.SUPPORTED": {
    "end_line": 89,
@@ -6988,19 +7219,29 @@
   },
   "logic.common.processes._DRAIN_SECONDS": {
    "end_line": 99,
+   "kind": "const",
+   "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00abprocesses\u00bb.\u00ab_DRAIN_SECONDS\u00bb",
    "line": 99,
    "module": "logic.common.processes",
-   "ok": false,
-   "reason": "float: logic.common.processes._DRAIN_SECONDS",
-   "reason_key": "float"
+   "ok": true,
+   "params": [],
+   "ret": {
+    "kind": "float"
+   },
+   "source_sha": ""
   },
   "logic.common.processes._KILL_WAIT_SECONDS": {
    "end_line": 105,
+   "kind": "const",
+   "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00abprocesses\u00bb.\u00ab_KILL_WAIT_SECONDS\u00bb",
    "line": 105,
    "module": "logic.common.processes",
-   "ok": false,
-   "reason": "float: logic.common.processes._KILL_WAIT_SECONDS",
-   "reason_key": "float"
+   "ok": true,
+   "params": [],
+   "ret": {
+    "kind": "float"
+   },
+   "source_sha": ""
   },
   "logic.common.processes._LEADING_NOHUP": {
    "end_line": 130,
@@ -7143,8 +7384,8 @@
    "line": 1007,
    "module": "logic.common.processes",
    "ok": false,
-   "reason": "float: logic.common.processes._stop_together(grace)",
-   "reason_key": "float"
+   "reason": "call:time.monotonic (line 1018)",
+   "reason_key": "call:time.monotonic"
   },
   "logic.common.processes._unbuffered_environment": {
    "end_line": 810,
@@ -7196,11 +7437,16 @@
   },
   "logic.common.repository.GIT_TIMEOUT_SECONDS": {
    "end_line": 33,
+   "kind": "const",
+   "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00abrepository\u00bb.\u00abGIT_TIMEOUT_SECONDS\u00bb",
    "line": 33,
    "module": "logic.common.repository",
-   "ok": false,
-   "reason": "float: logic.common.repository.GIT_TIMEOUT_SECONDS",
-   "reason_key": "float"
+   "ok": true,
+   "params": [],
+   "ret": {
+    "kind": "float"
+   },
+   "source_sha": ""
   },
   "logic.common.repository._CARRIED": {
    "end_line": 79,
@@ -8777,11 +9023,16 @@
   },
   "logic.common.tools.background.FIRST_LOOK_SECONDS": {
    "end_line": 41,
+   "kind": "const",
+   "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00abtools\u00bb.\u00abbackground\u00bb.\u00abFIRST_LOOK_SECONDS\u00bb",
    "line": 41,
    "module": "logic.common.tools.background",
-   "ok": false,
-   "reason": "float: logic.common.tools.background.FIRST_LOOK_SECONDS",
-   "reason_key": "float"
+   "ok": true,
+   "params": [],
+   "ret": {
+    "kind": "float"
+   },
+   "source_sha": ""
   },
   "logic.common.tools.background.NO_BACKGROUND_PROCESSES": {
    "end_line": 64,
@@ -8837,19 +9088,29 @@
   },
   "logic.common.tools.background.WAIT_DEFAULT_SECONDS": {
    "end_line": 53,
+   "kind": "const",
+   "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00abtools\u00bb.\u00abbackground\u00bb.\u00abWAIT_DEFAULT_SECONDS\u00bb",
    "line": 53,
    "module": "logic.common.tools.background",
-   "ok": false,
-   "reason": "float: logic.common.tools.background.WAIT_DEFAULT_SECONDS",
-   "reason_key": "float"
+   "ok": true,
+   "params": [],
+   "ret": {
+    "kind": "float"
+   },
+   "source_sha": ""
   },
   "logic.common.tools.background.WAIT_MAX_SECONDS": {
    "end_line": 57,
+   "kind": "const",
+   "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00abtools\u00bb.\u00abbackground\u00bb.\u00abWAIT_MAX_SECONDS\u00bb",
    "line": 57,
    "module": "logic.common.tools.background",
-   "ok": false,
-   "reason": "float: logic.common.tools.background.WAIT_MAX_SECONDS",
-   "reason_key": "float"
+   "ok": true,
+   "params": [],
+   "ret": {
+    "kind": "float"
+   },
+   "source_sha": ""
   },
   "logic.common.tools.background._FIRST_LOOK_LINES": {
    "end_line": 44,
@@ -8879,11 +9140,16 @@
   },
   "logic.common.tools.background._WAIT_STEP_SECONDS": {
    "end_line": 59,
+   "kind": "const",
+   "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00abtools\u00bb.\u00abbackground\u00bb.\u00ab_WAIT_STEP_SECONDS\u00bb",
    "line": 59,
    "module": "logic.common.tools.background",
-   "ok": false,
-   "reason": "float: logic.common.tools.background._WAIT_STEP_SECONDS",
-   "reason_key": "float"
+   "ok": true,
+   "params": [],
+   "ret": {
+    "kind": "float"
+   },
+   "source_sha": ""
   },
   "logic.common.tools.background.__all__": {
    "end_line": 36,
@@ -8908,8 +9174,8 @@
    "line": 237,
    "module": "logic.common.tools.background",
    "ok": false,
-   "reason": "float: logic.common.tools.background._ago(started_at)",
-   "reason_key": "float"
+   "reason": "call:time.time (line 238)",
+   "reason_key": "call:time.time"
   },
   "logic.common.tools.background._clamp": {
    "end_line": 234,
@@ -8940,8 +9206,8 @@
    "line": 170,
    "module": "logic.common.tools.background",
    "ok": false,
-   "reason": "float: logic.common.tools.background._wait_for_news(seconds)",
-   "reason_key": "float"
+   "reason": "class:logic.common.processes.BackgroundProcess: Any: logic.common.processes.BackgroundProcess.origin (line 176)",
+   "reason_key": "class:logic.common.processes.BackgroundProcess"
   },
   "logic.common.tools.background._wait_seconds": {
    "end_line": 167,
@@ -8956,8 +9222,8 @@
    "line": 119,
    "module": "logic.common.tools.background",
    "ok": false,
-   "reason": "float: logic.common.tools.background.process_output(wait)",
-   "reason_key": "float"
+   "reason": "exception-object (line 135)",
+   "reason_key": "exception-object"
   },
   "logic.common.tools.background.start_in_background": {
    "end_line": 116,
@@ -9166,35 +9432,50 @@
   },
   "logic.common.tools.filesystem.SEARCH_STALL_SECONDS": {
    "end_line": 269,
+   "kind": "const",
+   "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00abtools\u00bb.\u00abfilesystem\u00bb.\u00abSEARCH_STALL_SECONDS\u00bb",
    "line": 269,
    "module": "logic.common.tools.filesystem",
-   "ok": false,
-   "reason": "float: logic.common.tools.filesystem.SEARCH_STALL_SECONDS",
-   "reason_key": "float"
+   "ok": true,
+   "params": [],
+   "ret": {
+    "kind": "float"
+   },
+   "source_sha": ""
   },
   "logic.common.tools.filesystem.SEARCH_START_SECONDS": {
    "end_line": 276,
+   "kind": "const",
+   "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00abtools\u00bb.\u00abfilesystem\u00bb.\u00abSEARCH_START_SECONDS\u00bb",
    "line": 276,
    "module": "logic.common.tools.filesystem",
-   "ok": false,
-   "reason": "float: logic.common.tools.filesystem.SEARCH_START_SECONDS",
-   "reason_key": "float"
+   "ok": true,
+   "params": [],
+   "ret": {
+    "kind": "float"
+   },
+   "source_sha": ""
   },
   "logic.common.tools.filesystem.SEARCH_TIMEOUT_SECONDS": {
    "end_line": 272,
+   "kind": "const",
+   "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00abtools\u00bb.\u00abfilesystem\u00bb.\u00abSEARCH_TIMEOUT_SECONDS\u00bb",
    "line": 272,
    "module": "logic.common.tools.filesystem",
-   "ok": false,
-   "reason": "float: logic.common.tools.filesystem.SEARCH_TIMEOUT_SECONDS",
-   "reason_key": "float"
+   "ok": true,
+   "params": [],
+   "ret": {
+    "kind": "float"
+   },
+   "source_sha": ""
   },
   "logic.common.tools.filesystem._CHILD_CPU_SECONDS": {
    "end_line": 282,
    "line": 282,
    "module": "logic.common.tools.filesystem",
    "ok": false,
-   "reason": "float: logic.common.tools.filesystem.SEARCH_TIMEOUT_SECONDS",
-   "reason_key": "float"
+   "reason": "effectful-const: logic.common.tools.filesystem._CHILD_CPU_SECONDS",
+   "reason_key": "effectful-const"
   },
   "logic.common.tools.filesystem._MATCHER": {
    "end_line": 317,
@@ -9617,19 +9898,29 @@
   },
   "logic.common.tools.shell.COMMAND_MAX_TIMEOUT_SECONDS": {
    "end_line": 70,
+   "kind": "const",
+   "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00abtools\u00bb.\u00abshell\u00bb.\u00abCOMMAND_MAX_TIMEOUT_SECONDS\u00bb",
    "line": 70,
    "module": "logic.common.tools.shell",
-   "ok": false,
-   "reason": "float: logic.common.tools.shell.COMMAND_MAX_TIMEOUT_SECONDS",
-   "reason_key": "float"
+   "ok": true,
+   "params": [],
+   "ret": {
+    "kind": "float"
+   },
+   "source_sha": ""
   },
   "logic.common.tools.shell.COMMAND_TIMEOUT_SECONDS": {
    "end_line": 64,
+   "kind": "const",
+   "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00abtools\u00bb.\u00abshell\u00bb.\u00abCOMMAND_TIMEOUT_SECONDS\u00bb",
    "line": 64,
    "module": "logic.common.tools.shell",
-   "ok": false,
-   "reason": "float: logic.common.tools.shell.COMMAND_TIMEOUT_SECONDS",
-   "reason_key": "float"
+   "ok": true,
+   "params": [],
+   "ret": {
+    "kind": "float"
+   },
+   "source_sha": ""
   },
   "logic.common.tools.shell.READ_ONLY_GIT": {
    "end_line": 308,
@@ -10543,8 +10834,8 @@
    "line": 82,
    "module": "logic.common.tools.shell",
    "ok": false,
-   "reason": "float: logic.common.tools.shell.own_timeout -> ",
-   "reason_key": "float"
+   "reason": "type:re.Pattern: logic.common.tools.shell._OWN_TIMEOUT (line 86)",
+   "reason_key": "type:re.Pattern"
   },
   "logic.common.tools.shell.read_only_refusal": {
    "end_line": 444,
@@ -10815,8 +11106,8 @@
    "line": 176,
    "module": "logic.common.tools.web",
    "ok": false,
-   "reason": "float: logic.common.tools.web._connect_checked(timeout)",
-   "reason_key": "float"
+   "reason": "type:socket.socket: logic.common.tools.web._connect_checked -> ",
+   "reason_key": "type:socket.socket"
   },
   "logic.common.tools.web._guarded_opener": {
    "end_line": 273,
@@ -10968,7 +11259,7 @@
    "line": 153,
    "module": "logic.common.trace",
    "ok": false,
-   "reason": "method-of-unsupported-class: logic.common.trace.RunTrace: float: logic.common.trace.RunTrace.started_at",
+   "reason": "method-of-unsupported-class: logic.common.trace.RunTrace: Any: logic.common.trace.RunTrace.stage_times",
    "reason_key": "method-of-unsupported-class"
   },
   "logic.common.trace.RunTrace.to_dict": {
@@ -10976,7 +11267,7 @@
    "line": 157,
    "module": "logic.common.trace",
    "ok": false,
-   "reason": "method-of-unsupported-class: logic.common.trace.RunTrace: float: logic.common.trace.RunTrace.started_at",
+   "reason": "method-of-unsupported-class: logic.common.trace.RunTrace: Any: logic.common.trace.RunTrace.stage_times",
    "reason_key": "method-of-unsupported-class"
   },
   "logic.common.trace.RunTrace.without_detail": {
@@ -10984,7 +11275,7 @@
    "line": 225,
    "module": "logic.common.trace",
    "ok": false,
-   "reason": "method-of-unsupported-class: logic.common.trace.RunTrace: float: logic.common.trace.RunTrace.started_at",
+   "reason": "method-of-unsupported-class: logic.common.trace.RunTrace: Any: logic.common.trace.RunTrace.stage_times",
    "reason_key": "method-of-unsupported-class"
   },
   "logic.common.trace.TRACE_ARGUMENT_CHARS": {
@@ -12018,7 +12309,7 @@
    "line": 350,
    "module": "logic.config",
    "ok": false,
-   "reason": "class:logic.inference.settings.InferenceSettings: float: logic.inference.settings.InferenceSettings.temperature (line 353)",
+   "reason": "class:logic.inference.settings.InferenceSettings: Any: logic.inference.settings.InferenceSettings.request_extras (line 353)",
    "reason_key": "class:logic.inference.settings.InferenceSettings"
   },
   "logic.config._sandbox_settings": {
@@ -12127,11 +12418,25 @@
   },
   "logic.connections.Connection.usable": {
    "end_line": 50,
+   "kind": "property",
+   "lean": "Py.\u00ablogic\u00bb.\u00abconnections\u00bb.\u00abConnection\u00bb.\u00abusable\u00bb",
    "line": 49,
+   "method_of": "logic.connections.Connection",
    "module": "logic.connections",
-   "ok": false,
-   "reason": "uses type logic.inference.catalog.ModelInfo",
-   "reason_key": "type-blocked"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "user",
+      "name": "logic.connections.Connection"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "bool"
+   },
+   "source_sha": "f659a91b924823ac"
   },
   "logic.connections.__all__": {
    "end_line": 27,
@@ -12156,8 +12461,8 @@
    "line": 121,
    "module": "logic.connections",
    "ok": false,
-   "reason": "float: logic.connections._connection(timeout)",
-   "reason_key": "float"
+   "reason": "class:logic.inference.registry.Provider: callable-value: logic.inference.registry.Provider.chat_model (line 131)",
+   "reason_key": "class:logic.inference.registry.Provider"
   },
   "logic.connections.allowed_key": {
    "end_line": 62,
@@ -12208,8 +12513,8 @@
    "line": 65,
    "module": "logic.connections",
    "ok": false,
-   "reason": "float: logic.connections.list_connections(timeout)",
-   "reason_key": "float"
+   "reason": "class:logic.credentials.CredentialStore: type:pathlib.Path: logic.credentials.CredentialStore._path (line 84)",
+   "reason_key": "class:logic.credentials.CredentialStore"
   },
   "logic.connections.missing_key_message": {
    "end_line": 169,
@@ -13022,24 +13327,38 @@
    "line": 106,
    "module": "logic.inference.catalog",
    "ok": false,
-   "reason": "method-of-unsupported-class: logic.inference.catalog.ModelInfo: float: logic.inference.catalog.ModelInfo.gpu_fraction",
-   "reason_key": "method-of-unsupported-class"
+   "reason": "is-compare: (Option Bool) is Bool (line 120)",
+   "reason_key": "is-compare"
   },
   "logic.inference.catalog.ModelInfo.is_context_capped": {
    "end_line": 104,
+   "kind": "property",
+   "lean": "Py.\u00ablogic\u00bb.\u00abinference\u00bb.\u00abcatalog\u00bb.\u00abModelInfo\u00bb.\u00abis_context_capped\u00bb",
    "line": 93,
+   "method_of": "logic.inference.catalog.ModelInfo",
    "module": "logic.inference.catalog",
-   "ok": false,
-   "reason": "method-of-unsupported-class: logic.inference.catalog.ModelInfo: float: logic.inference.catalog.ModelInfo.gpu_fraction",
-   "reason_key": "method-of-unsupported-class"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "user",
+      "name": "logic.inference.catalog.ModelInfo"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "bool"
+   },
+   "source_sha": "facf49c20701da78"
   },
   "logic.inference.catalog.ModelInfo.is_tool_capable": {
    "end_line": 90,
    "line": 84,
    "module": "logic.inference.catalog",
    "ok": false,
-   "reason": "method-of-unsupported-class: logic.inference.catalog.ModelInfo: float: logic.inference.catalog.ModelInfo.gpu_fraction",
-   "reason_key": "method-of-unsupported-class"
+   "reason": "is-compare: (Option Bool) is Bool (line 90)",
+   "reason_key": "is-compare"
   },
   "logic.inference.catalog.OpenAICompatibleCatalog.__init__": {
    "end_line": 166,
@@ -13144,11 +13463,16 @@
   },
   "logic.inference.context_advice._FULLY_ON_GPU": {
    "end_line": 38,
+   "kind": "const",
+   "lean": "Py.\u00ablogic\u00bb.\u00abinference\u00bb.\u00abcontext_advice\u00bb.\u00ab_FULLY_ON_GPU\u00bb",
    "line": 38,
    "module": "logic.inference.context_advice",
-   "ok": false,
-   "reason": "float: logic.inference.context_advice._FULLY_ON_GPU",
-   "reason_key": "float"
+   "ok": true,
+   "params": [],
+   "ret": {
+    "kind": "float"
+   },
+   "source_sha": ""
   },
   "logic.inference.context_advice._POWERS_OF_TWO": {
    "end_line": 271,
@@ -13215,8 +13539,8 @@
    "line": 102,
    "module": "logic.inference.context_advice",
    "ok": false,
-   "reason": "float: local gpu",
-   "reason_key": "float"
+   "reason": "union: Literal[0] | None | bool (line 148)",
+   "reason_key": "union"
   },
   "logic.inference.context_advice.context_remedy": {
    "end_line": 99,
@@ -13231,16 +13555,30 @@
    "line": 295,
    "module": "logic.inference.context_advice",
    "ok": false,
-   "reason": "float: local gpu",
-   "reason_key": "float"
+   "reason": "Any: local offered",
+   "reason_key": "Any"
   },
   "logic.inference.discovery.DetectedRuntime.has_models": {
    "end_line": 43,
+   "kind": "property",
+   "lean": "Py.\u00ablogic\u00bb.\u00abinference\u00bb.\u00abdiscovery\u00bb.\u00abDetectedRuntime\u00bb.\u00abhas_models\u00bb",
    "line": 42,
+   "method_of": "logic.inference.discovery.DetectedRuntime",
    "module": "logic.inference.discovery",
-   "ok": false,
-   "reason": "uses type logic.inference.catalog.ModelInfo",
-   "reason_key": "type-blocked"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "user",
+      "name": "logic.inference.discovery.DetectedRuntime"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "bool"
+   },
+   "source_sha": "6c04b909c0480e96"
   },
   "logic.inference.discovery.DetectedRuntime.model": {
    "end_line": 66,
@@ -13255,8 +13593,8 @@
    "line": 50,
    "module": "logic.inference.discovery",
    "ok": false,
-   "reason": "class:logic.inference.catalog.ModelInfo: float: logic.inference.catalog.ModelInfo.gpu_fraction (line 56)",
-   "reason_key": "class:logic.inference.catalog.ModelInfo"
+   "reason": "boolop-effect (line 56)",
+   "reason_key": "boolop-effect"
   },
   "logic.inference.discovery.DetectedRuntime.summary": {
    "end_line": 77,
@@ -13268,11 +13606,25 @@
   },
   "logic.inference.discovery.DetectedRuntime.usable": {
    "end_line": 48,
+   "kind": "property",
+   "lean": "Py.\u00ablogic\u00bb.\u00abinference\u00bb.\u00abdiscovery\u00bb.\u00abDetectedRuntime\u00bb.\u00abusable\u00bb",
    "line": 46,
+   "method_of": "logic.inference.discovery.DetectedRuntime",
    "module": "logic.inference.discovery",
-   "ok": false,
-   "reason": "calls logic.inference.discovery.DetectedRuntime.has_models (type-blocked)",
-   "reason_key": "calls-blocked"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "user",
+      "name": "logic.inference.discovery.DetectedRuntime"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "bool"
+   },
+   "source_sha": "74483668a5c85cb9"
   },
   "logic.inference.discovery.__all__": {
    "end_line": 24,
@@ -13297,16 +13649,16 @@
    "line": 134,
    "module": "logic.inference.discovery",
    "ok": false,
-   "reason": "float: logic.inference.discovery.discover_local_runtimes(timeout)",
-   "reason_key": "float"
+   "reason": "with (line 146)",
+   "reason_key": "with"
   },
   "logic.inference.discovery.probe_runtime": {
    "end_line": 131,
    "line": 80,
    "module": "logic.inference.discovery",
    "ok": false,
-   "reason": "float: logic.inference.discovery.probe_runtime(timeout)",
-   "reason_key": "float"
+   "reason": "class:logic.inference.registry.Provider: callable-value: logic.inference.registry.Provider.chat_model (line 92)",
+   "reason_key": "class:logic.inference.registry.Provider"
   },
   "logic.inference.ollama.OLLAMA_CONTEXT_ENV": {
    "end_line": 52,
@@ -13384,15 +13736,15 @@
    "line": 92,
    "module": "logic.inference.ollama",
    "ok": false,
-   "reason": "class:logic.inference.catalog.LoadedWindow: float: logic.inference.catalog.LoadedWindow.gpu_fraction (line 106)",
-   "reason_key": "class:logic.inference.catalog.LoadedWindow"
+   "reason": "calls logic.inference.ollama.OllamaCatalog._loaded (Any)",
+   "reason_key": "calls-blocked"
   },
   "logic.inference.ollama.OllamaCatalog.root": {
    "end_line": 74,
    "line": 73,
    "module": "logic.inference.ollama",
    "ok": false,
-   "reason": "class:logic.inference.settings.InferenceSettings: float: logic.inference.settings.InferenceSettings.temperature (line 74)",
+   "reason": "class:logic.inference.settings.InferenceSettings: Any: logic.inference.settings.InferenceSettings.request_extras (line 74)",
    "reason_key": "class:logic.inference.settings.InferenceSettings"
   },
   "logic.inference.ollama.OllamaCatalog.served_context_lengths": {
@@ -13711,7 +14063,7 @@
    "line": 73,
    "module": "logic.inference.ollama_cloud",
    "ok": false,
-   "reason": "class:logic.inference.settings.InferenceSettings: float: logic.inference.settings.InferenceSettings.temperature (line 75)",
+   "reason": "class:logic.inference.settings.InferenceSettings: Any: logic.inference.settings.InferenceSettings.request_extras (line 75)",
    "reason_key": "class:logic.inference.settings.InferenceSettings"
   },
   "logic.inference.ollama_cloud.OllamaCloudCatalog._show": {
@@ -13743,7 +14095,7 @@
    "line": 70,
    "module": "logic.inference.ollama_cloud",
    "ok": false,
-   "reason": "class:logic.inference.settings.InferenceSettings: float: logic.inference.settings.InferenceSettings.temperature (line 71)",
+   "reason": "class:logic.inference.settings.InferenceSettings: Any: logic.inference.settings.InferenceSettings.request_extras (line 71)",
    "reason_key": "class:logic.inference.settings.InferenceSettings"
   },
   "logic.inference.ollama_cloud._SHOW_WORKERS": {
@@ -13978,7 +14330,7 @@
    "line": 303,
    "module": "logic.inference.openai_compatible",
    "ok": false,
-   "reason": "class:logic.inference.settings.InferenceSettings: float: logic.inference.settings.InferenceSettings.temperature (line 304)",
+   "reason": "class:logic.inference.settings.InferenceSettings: Any: logic.inference.settings.InferenceSettings.request_extras (line 304)",
    "reason_key": "class:logic.inference.settings.InferenceSettings"
   },
   "logic.inference.openai_compatible.OpenAICompatibleChatModel.settings": {
@@ -14145,11 +14497,16 @@
   },
   "logic.inference.openai_compatible._REPEAT_RATIO": {
    "end_line": 642,
+   "kind": "const",
+   "lean": "Py.\u00ablogic\u00bb.\u00abinference\u00bb.\u00abopenai_compatible\u00bb.\u00ab_REPEAT_RATIO\u00bb",
    "line": 642,
    "module": "logic.inference.openai_compatible",
-   "ok": false,
-   "reason": "float: logic.inference.openai_compatible._REPEAT_RATIO",
-   "reason_key": "float"
+   "ok": true,
+   "params": [],
+   "ret": {
+    "kind": "float"
+   },
+   "source_sha": ""
   },
   "logic.inference.openai_compatible._REPEAT_WINDOW": {
    "end_line": 637,
@@ -14514,7 +14871,7 @@
    "line": 135,
    "module": "logic.inference.registry",
    "ok": false,
-   "reason": "class:logic.inference.settings.InferenceSettings: float: logic.inference.settings.InferenceSettings.temperature (line 137)",
+   "reason": "class:logic.inference.settings.InferenceSettings: Any: logic.inference.settings.InferenceSettings.request_extras (line 137)",
    "reason_key": "class:logic.inference.settings.InferenceSettings"
   },
   "logic.inference.registry.create_model_catalog": {
@@ -14522,7 +14879,7 @@
    "line": 140,
    "module": "logic.inference.registry",
    "ok": false,
-   "reason": "class:logic.inference.settings.InferenceSettings: float: logic.inference.settings.InferenceSettings.temperature (line 142)",
+   "reason": "class:logic.inference.settings.InferenceSettings: Any: logic.inference.settings.InferenceSettings.request_extras (line 142)",
    "reason_key": "class:logic.inference.settings.InferenceSettings"
   },
   "logic.inference.registry.discoverable_providers": {
@@ -14572,11 +14929,16 @@
   },
   "logic.inference.settings.DEFAULT_DISCOVERY_TIMEOUT": {
    "end_line": 40,
+   "kind": "const",
+   "lean": "Py.\u00ablogic\u00bb.\u00abinference\u00bb.\u00absettings\u00bb.\u00abDEFAULT_DISCOVERY_TIMEOUT\u00bb",
    "line": 40,
    "module": "logic.inference.settings",
-   "ok": false,
-   "reason": "float: logic.inference.settings.DEFAULT_DISCOVERY_TIMEOUT",
-   "reason_key": "float"
+   "ok": true,
+   "params": [],
+   "ret": {
+    "kind": "float"
+   },
+   "source_sha": ""
   },
   "logic.inference.settings.DEFAULT_PROVIDER": {
    "end_line": 27,
@@ -14593,18 +14955,23 @@
   },
   "logic.inference.settings.DEFAULT_REQUEST_TIMEOUT": {
    "end_line": 36,
+   "kind": "const",
+   "lean": "Py.\u00ablogic\u00bb.\u00abinference\u00bb.\u00absettings\u00bb.\u00abDEFAULT_REQUEST_TIMEOUT\u00bb",
    "line": 36,
    "module": "logic.inference.settings",
-   "ok": false,
-   "reason": "float: logic.inference.settings.DEFAULT_REQUEST_TIMEOUT",
-   "reason_key": "float"
+   "ok": true,
+   "params": [],
+   "ret": {
+    "kind": "float"
+   },
+   "source_sha": ""
   },
   "logic.inference.settings.InferenceSettings.__post_init__": {
    "end_line": 80,
    "line": 75,
    "module": "logic.inference.settings",
    "ok": false,
-   "reason": "method-of-unsupported-class: logic.inference.settings.InferenceSettings: float: logic.inference.settings.InferenceSettings.temperature",
+   "reason": "method-of-unsupported-class: logic.inference.settings.InferenceSettings: Any: logic.inference.settings.InferenceSettings.request_extras",
    "reason_key": "method-of-unsupported-class"
   },
   "logic.inference.settings.InferenceSettings.is_ready": {
@@ -14612,7 +14979,7 @@
    "line": 83,
    "module": "logic.inference.settings",
    "ok": false,
-   "reason": "method-of-unsupported-class: logic.inference.settings.InferenceSettings: float: logic.inference.settings.InferenceSettings.temperature",
+   "reason": "method-of-unsupported-class: logic.inference.settings.InferenceSettings: Any: logic.inference.settings.InferenceSettings.request_extras",
    "reason_key": "method-of-unsupported-class"
   },
   "logic.inference.settings.InferenceSettings.require_model": {
@@ -14620,7 +14987,7 @@
    "line": 87,
    "module": "logic.inference.settings",
    "ok": false,
-   "reason": "method-of-unsupported-class: logic.inference.settings.InferenceSettings: float: logic.inference.settings.InferenceSettings.temperature",
+   "reason": "method-of-unsupported-class: logic.inference.settings.InferenceSettings: Any: logic.inference.settings.InferenceSettings.request_extras",
    "reason_key": "method-of-unsupported-class"
   },
   "logic.inference.settings.InferenceSettings.with_context_limit": {
@@ -14628,7 +14995,7 @@
    "line": 99,
    "module": "logic.inference.settings",
    "ok": false,
-   "reason": "method-of-unsupported-class: logic.inference.settings.InferenceSettings: float: logic.inference.settings.InferenceSettings.temperature",
+   "reason": "method-of-unsupported-class: logic.inference.settings.InferenceSettings: Any: logic.inference.settings.InferenceSettings.request_extras",
    "reason_key": "method-of-unsupported-class"
   },
   "logic.inference.settings.InferenceSettings.with_model": {
@@ -14636,7 +15003,7 @@
    "line": 96,
    "module": "logic.inference.settings",
    "ok": false,
-   "reason": "method-of-unsupported-class: logic.inference.settings.InferenceSettings: float: logic.inference.settings.InferenceSettings.temperature",
+   "reason": "method-of-unsupported-class: logic.inference.settings.InferenceSettings: Any: logic.inference.settings.InferenceSettings.request_extras",
    "reason_key": "method-of-unsupported-class"
   },
   "logic.inference.settings.__all__": {
@@ -14827,8 +15194,8 @@
    "line": 46,
    "module": "logic.limits",
    "ok": false,
-   "reason": "float: logic.limits.is_unlimited (line 50)",
-   "reason_key": "float"
+   "reason": "coerce: Int \u2192 (Option Float) (line 50)",
+   "reason_key": "coerce"
   },
   "logic.limits.counted": {
    "end_line": 69,
@@ -14843,24 +15210,63 @@
    "line": 72,
    "module": "logic.limits",
    "ok": false,
-   "reason": "float: logic.limits.describe_limit(value)",
-   "reason_key": "float"
+   "reason": "format-spec (line 76)",
+   "reason_key": "format-spec"
   },
   "logic.limits.duration_limit": {
    "end_line": 59,
+   "kind": "function",
+   "lean": "Py.\u00ablogic\u00bb.\u00ablimits\u00bb.\u00abduration_limit\u00bb",
    "line": 55,
    "module": "logic.limits",
-   "ok": false,
-   "reason": "float: logic.limits.duration_limit(value)",
-   "reason_key": "float"
+   "ok": true,
+   "params": [
+    [
+     "value",
+     {
+      "args": [
+       {
+        "kind": "float"
+       }
+      ],
+      "kind": "opt"
+     }
+    ]
+   ],
+   "ret": {
+    "args": [
+     {
+      "kind": "float"
+     }
+    ],
+    "kind": "opt"
+   },
+   "source_sha": "93bbc4a4c59ba7de"
   },
   "logic.limits.is_unlimited": {
    "end_line": 43,
+   "kind": "function",
+   "lean": "Py.\u00ablogic\u00bb.\u00ablimits\u00bb.\u00abis_unlimited\u00bb",
    "line": 41,
    "module": "logic.limits",
-   "ok": false,
-   "reason": "float: logic.limits.is_unlimited(value)",
-   "reason_key": "float"
+   "ok": true,
+   "params": [
+    [
+     "value",
+     {
+      "args": [
+       {
+        "kind": "float"
+       }
+      ],
+      "kind": "opt"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "bool"
+   },
+   "source_sha": "ff007b4166996cf6"
   },
   "logic.persistence.DEFAULT_MAX_SESSIONS": {
    "end_line": 92,
@@ -15099,8 +15505,8 @@
    "line": 217,
    "module": "logic.persistence",
    "ok": false,
-   "reason": "method-of-unsupported-class: logic.persistence.QueuedRequest: float: logic.persistence.QueuedRequest.queued_at",
-   "reason_key": "method-of-unsupported-class"
+   "reason": "Any: logic.persistence.QueuedRequest.to_dict -> ",
+   "reason_key": "Any"
   },
   "logic.persistence.SESSIONS_DIRECTORY": {
    "end_line": 74,
@@ -15128,16 +15534,16 @@
    "line": 373,
    "module": "logic.persistence",
    "ok": false,
-   "reason": "method-of-unsupported-class: logic.persistence.SessionRecord: float: logic.persistence.SessionRecord.created_at",
-   "reason_key": "method-of-unsupported-class"
+   "reason": "name: turn (line 401)",
+   "reason_key": "name"
   },
   "logic.persistence.SessionRecord.files_changed": {
    "end_line": 299,
    "line": 294,
    "module": "logic.persistence",
    "ok": false,
-   "reason": "method-of-unsupported-class: logic.persistence.SessionRecord: float: logic.persistence.SessionRecord.created_at",
-   "reason_key": "method-of-unsupported-class"
+   "reason": "name: turn (line 297)",
+   "reason_key": "name"
   },
   "logic.persistence.SessionRecord.from_dict": {
    "end_line": 371,
@@ -15152,24 +15558,24 @@
    "line": 279,
    "module": "logic.persistence",
    "ok": false,
-   "reason": "method-of-unsupported-class: logic.persistence.SessionRecord: float: logic.persistence.SessionRecord.created_at",
-   "reason_key": "method-of-unsupported-class"
+   "reason": "name: turn (line 284)",
+   "reason_key": "name"
   },
   "logic.persistence.SessionRecord.to_dict": {
    "end_line": 323,
    "line": 301,
    "module": "logic.persistence",
    "ok": false,
-   "reason": "method-of-unsupported-class: logic.persistence.SessionRecord: float: logic.persistence.SessionRecord.created_at",
-   "reason_key": "method-of-unsupported-class"
+   "reason": "Any: logic.persistence.SessionRecord.to_dict -> ",
+   "reason_key": "Any"
   },
   "logic.persistence.SessionRecord.total_tokens": {
    "end_line": 291,
    "line": 290,
    "module": "logic.persistence",
    "ok": false,
-   "reason": "method-of-unsupported-class: logic.persistence.SessionRecord: float: logic.persistence.SessionRecord.created_at",
-   "reason_key": "method-of-unsupported-class"
+   "reason": "uses type logic.persistence.SessionRecord",
+   "reason_key": "type-blocked"
   },
   "logic.persistence.SessionStore.delete": {
    "end_line": 436,
@@ -16598,7 +17004,7 @@
    "line": 201,
    "module": "logic.session",
    "ok": false,
-   "reason": "class:logic.inference.settings.InferenceSettings: float: logic.inference.settings.InferenceSettings.temperature (line 204)",
+   "reason": "class:logic.inference.settings.InferenceSettings: Any: logic.inference.settings.InferenceSettings.request_extras (line 204)",
    "reason_key": "class:logic.inference.settings.InferenceSettings"
   },
   "logic.session.SessionSetup.is_ready": {
@@ -16606,7 +17012,7 @@
    "line": 197,
    "module": "logic.session",
    "ok": false,
-   "reason": "class:logic.inference.settings.InferenceSettings: float: logic.inference.settings.InferenceSettings.temperature (line 198)",
+   "reason": "class:logic.inference.settings.InferenceSettings: Any: logic.inference.settings.InferenceSettings.request_extras (line 198)",
    "reason_key": "class:logic.inference.settings.InferenceSettings"
   },
   "logic.session.SessionSetup.runtime_for": {
@@ -16714,8 +17120,8 @@
    "line": 1993,
    "module": "logic.session",
    "ok": false,
-   "reason": "class:logic.inference.catalog.ModelInfo: float: logic.inference.catalog.ModelInfo.gpu_fraction (line 2004)",
-   "reason_key": "class:logic.inference.catalog.ModelInfo"
+   "reason": "is-compare: (Option Bool) is Bool (line 2004)",
+   "reason_key": "is-compare"
   },
   "logic.session._configured_window": {
    "end_line": 2151,
@@ -16730,7 +17136,7 @@
    "line": 1979,
    "module": "logic.session",
    "ok": false,
-   "reason": "class:logic.inference.settings.InferenceSettings: float: logic.inference.settings.InferenceSettings.temperature (line 1986)",
+   "reason": "class:logic.inference.settings.InferenceSettings: Any: logic.inference.settings.InferenceSettings.request_extras (line 1986)",
    "reason_key": "class:logic.inference.settings.InferenceSettings"
   },
   "logic.session._missing_key_warning": {
@@ -16738,7 +17144,7 @@
    "line": 2047,
    "module": "logic.session",
    "ok": false,
-   "reason": "class:logic.inference.settings.InferenceSettings: float: logic.inference.settings.InferenceSettings.temperature (line 2048)",
+   "reason": "class:logic.inference.settings.InferenceSettings: Any: logic.inference.settings.InferenceSettings.request_extras (line 2048)",
    "reason_key": "class:logic.inference.settings.InferenceSettings"
   },
   "logic.session._names_an_endpoint": {
@@ -16746,7 +17152,7 @@
    "line": 402,
    "module": "logic.session",
    "ok": false,
-   "reason": "class:logic.inference.settings.InferenceSettings: float: logic.inference.settings.InferenceSettings.temperature (line 405)",
+   "reason": "class:logic.inference.settings.InferenceSettings: Any: logic.inference.settings.InferenceSettings.request_extras (line 405)",
    "reason_key": "class:logic.inference.settings.InferenceSettings"
   },
   "logic.session._no_runtime_message": {
@@ -16791,11 +17197,24 @@
   },
   "logic.session._shared_offer_message": {
    "end_line": 2081,
+   "kind": "function",
+   "lean": "Py.\u00ablogic\u00bb.\u00absession\u00bb.\u00ab_shared_offer_message\u00bb",
    "line": 2074,
    "module": "logic.session",
-   "ok": false,
-   "reason": "class:logic.inference.catalog.ModelInfo: float: logic.inference.catalog.ModelInfo.gpu_fraction (line 2075)",
-   "reason_key": "class:logic.inference.catalog.ModelInfo"
+   "ok": true,
+   "params": [
+    [
+     "offer",
+     {
+      "kind": "user",
+      "name": "logic.inference.discovery.DetectedRuntime"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "str"
+   },
+   "source_sha": "f8ebf45235428006"
   },
   "logic.session._unusable_reason": {
    "end_line": 2064,
@@ -16818,7 +17237,7 @@
    "line": 259,
    "module": "logic.session",
    "ok": false,
-   "reason": "class:logic.inference.settings.InferenceSettings: float: logic.inference.settings.InferenceSettings.temperature (line 275)",
+   "reason": "class:logic.inference.settings.InferenceSettings: Any: logic.inference.settings.InferenceSettings.request_extras (line 275)",
    "reason_key": "class:logic.inference.settings.InferenceSettings"
   },
   "logic.session.failure_message": {
@@ -17149,8 +17568,8 @@
    "line": 76,
    "module": "logic.tuning",
    "ok": false,
-   "reason": "method-of-unsupported-class: logic.tuning.ContextTuning: float: logic.tuning.ContextTuning.safety_factor",
-   "reason_key": "method-of-unsupported-class"
+   "reason": "calls logic.limits.count_limit (coerce)",
+   "reason_key": "calls-blocked"
   },
   "logic.tuning.Tuning.__post_init__": {
    "end_line": 221,
@@ -17162,11 +17581,32 @@
   },
   "logic.tuning.Tuning.bounds": {
    "end_line": 225,
+   "kind": "method",
+   "lean": "Py.\u00ablogic\u00bb.\u00abtuning\u00bb.\u00abTuning\u00bb.\u00abbounds\u00bb",
    "line": 223,
+   "method_of": "logic.tuning.Tuning",
    "module": "logic.tuning",
-   "ok": false,
-   "reason": "uses type logic.tuning.TierBounds",
-   "reason_key": "type-blocked"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "user",
+      "name": "logic.tuning.Tuning"
+     }
+    ],
+    [
+     "tier",
+     {
+      "kind": "str"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "user",
+    "name": "logic.tuning.TierBounds"
+   },
+   "source_sha": "d14c83e17108534f"
   },
   "logic.tuning.Tuning.from_mapping": {
    "end_line": 257,
@@ -18185,11 +18625,17 @@
   },
   "logic.workflows.staged.DEFAULT_BOUNDS": {
    "end_line": 246,
+   "kind": "const",
+   "lean": "Py.\u00ablogic\u00bb.\u00abworkflows\u00bb.\u00abstaged\u00bb.\u00abDEFAULT_BOUNDS\u00bb",
    "line": 246,
    "module": "logic.workflows.staged",
-   "ok": false,
-   "reason": "class:logic.workflows.staged.WorkflowBounds: float: logic.workflows.staged.WorkflowBounds.time_budget_seconds",
-   "reason_key": "class:logic.workflows.staged.WorkflowBounds"
+   "ok": true,
+   "params": [],
+   "ret": {
+    "kind": "user",
+    "name": "logic.workflows.staged.WorkflowBounds"
+   },
+   "source_sha": ""
   },
   "logic.workflows.staged.EARLIER_CHECKS_NOTICE": {
    "end_line": 1351,
@@ -18232,11 +18678,16 @@
   },
   "logic.workflows.staged.RETRY_PAUSE_SECONDS": {
    "end_line": 108,
+   "kind": "const",
+   "lean": "Py.\u00ablogic\u00bb.\u00abworkflows\u00bb.\u00abstaged\u00bb.\u00abRETRY_PAUSE_SECONDS\u00bb",
    "line": 108,
    "module": "logic.workflows.staged",
-   "ok": false,
-   "reason": "float: logic.workflows.staged.RETRY_PAUSE_SECONDS",
-   "reason_key": "float"
+   "ok": true,
+   "params": [],
+   "ret": {
+    "kind": "float"
+   },
+   "source_sha": ""
   },
   "logic.workflows.staged.SAME_FAILURE_LIMIT": {
    "end_line": 101,
@@ -18344,8 +18795,8 @@
    "line": 1281,
    "module": "logic.workflows.staged",
    "ok": false,
-   "reason": "float: logic.limits.describe_limit (line 1293)",
-   "reason_key": "float"
+   "reason": "construct-plain-class: logic.errors.TimeBudgetExhausted (line 1297)",
+   "reason_key": "construct-plain-class"
   },
   "logic.workflows.staged.StagedWorkflow._precedes": {
    "end_line": 1255,
@@ -18437,32 +18888,51 @@
    "line": 225,
    "module": "logic.workflows.staged",
    "ok": false,
-   "reason": "method-of-unsupported-class: logic.workflows.staged.WorkflowBounds: float: logic.workflows.staged.WorkflowBounds.time_budget_seconds",
-   "reason_key": "method-of-unsupported-class"
+   "reason": "calls logic.limits.count_limit (coerce)",
+   "reason_key": "calls-blocked"
   },
   "logic.workflows.staged.WorkflowBounds.time_budget": {
    "end_line": 222,
+   "kind": "property",
+   "lean": "Py.\u00ablogic\u00bb.\u00abworkflows\u00bb.\u00abstaged\u00bb.\u00abWorkflowBounds\u00bb.\u00abtime_budget\u00bb",
    "line": 220,
+   "method_of": "logic.workflows.staged.WorkflowBounds",
    "module": "logic.workflows.staged",
-   "ok": false,
-   "reason": "method-of-unsupported-class: logic.workflows.staged.WorkflowBounds: float: logic.workflows.staged.WorkflowBounds.time_budget_seconds",
-   "reason_key": "method-of-unsupported-class"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "user",
+      "name": "logic.workflows.staged.WorkflowBounds"
+     }
+    ]
+   ],
+   "ret": {
+    "args": [
+     {
+      "kind": "float"
+     }
+    ],
+    "kind": "opt"
+   },
+   "source_sha": "ba70192994e6fa27"
   },
   "logic.workflows.staged.WorkflowBounds.unlimited": {
    "end_line": 243,
    "line": 236,
    "module": "logic.workflows.staged",
    "ok": false,
-   "reason": "method-of-unsupported-class: logic.workflows.staged.WorkflowBounds: float: logic.workflows.staged.WorkflowBounds.time_budget_seconds",
-   "reason_key": "method-of-unsupported-class"
+   "reason": "calls logic.limits.count_limit (coerce)",
+   "reason_key": "calls-blocked"
   },
   "logic.workflows.staged.WorkflowBounds.validation_iterations": {
    "end_line": 217,
    "line": 215,
    "module": "logic.workflows.staged",
    "ok": false,
-   "reason": "method-of-unsupported-class: logic.workflows.staged.WorkflowBounds: float: logic.workflows.staged.WorkflowBounds.time_budget_seconds",
-   "reason_key": "method-of-unsupported-class"
+   "reason": "calls logic.limits.count_limit (coerce)",
+   "reason_key": "calls-blocked"
   },
   "logic.workflows.staged._CHANGE_NOUNS": {
    "end_line": 373,
@@ -18690,8 +19160,8 @@
    "line": 1785,
    "module": "logic.workflows.staged",
    "ok": false,
-   "reason": "float: logic.workflows.staged._Emitter.workflow_finished(elapsed)",
-   "reason_key": "float"
+   "reason": "translator-error: ValueError: 'tier' is not in list",
+   "reason_key": "translator-error"
   },
   "logic.workflows.staged._Emitter.workflow_started": {
    "end_line": 1681,
@@ -19314,11 +19784,16 @@
   },
   "logic.workflows.staged._WAIT_SLICE_SECONDS": {
    "end_line": 169,
+   "kind": "const",
+   "lean": "Py.\u00ablogic\u00bb.\u00abworkflows\u00bb.\u00abstaged\u00bb.\u00ab_WAIT_SLICE_SECONDS\u00bb",
    "line": 169,
    "module": "logic.workflows.staged",
-   "ok": false,
-   "reason": "float: logic.workflows.staged._WAIT_SLICE_SECONDS",
-   "reason_key": "float"
+   "ok": true,
+   "params": [],
+   "ret": {
+    "kind": "float"
+   },
+   "source_sha": ""
   },
   "logic.workflows.staged._WORDS": {
    "end_line": 367,
@@ -19392,11 +19867,31 @@
   },
   "logic.workflows.staged._bounds_from_tuning": {
    "end_line": 262,
+   "kind": "function",
+   "lean": "Py.\u00ablogic\u00bb.\u00abworkflows\u00bb.\u00abstaged\u00bb.\u00ab_bounds_from_tuning\u00bb",
    "line": 249,
    "module": "logic.workflows.staged",
-   "ok": false,
-   "reason": "class:logic.workflows.staged.WorkflowBounds: float: logic.workflows.staged.WorkflowBounds.time_budget_seconds (line 257)",
-   "reason_key": "class:logic.workflows.staged.WorkflowBounds"
+   "ok": true,
+   "params": [
+    [
+     "tier",
+     {
+      "kind": "str"
+     }
+    ],
+    [
+     "tuning",
+     {
+      "kind": "user",
+      "name": "logic.tuning.Tuning"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "user",
+    "name": "logic.workflows.staged.WorkflowBounds"
+   },
+   "source_sha": "ad085a91bf13277d"
   },
   "logic.workflows.staged._cancellation_message": {
    "end_line": 1621,
@@ -19605,11 +20100,23 @@
   },
   "logic.workflows.staged._retry_pause": {
    "end_line": 165,
+   "kind": "function",
+   "lean": "Py.\u00ablogic\u00bb.\u00abworkflows\u00bb.\u00abstaged\u00bb.\u00ab_retry_pause\u00bb",
    "line": 159,
    "module": "logic.workflows.staged",
-   "ok": false,
-   "reason": "float: logic.workflows.staged._retry_pause -> ",
-   "reason_key": "float"
+   "ok": true,
+   "params": [
+    [
+     "attempt",
+     {
+      "kind": "int"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "float"
+   },
+   "source_sha": "64f20fdc0c17d6bb"
   },
   "logic.workflows.staged._revision_feedback": {
    "end_line": 1603,
@@ -19717,8 +20224,8 @@
    "line": 172,
    "module": "logic.workflows.staged",
    "ok": false,
-   "reason": "float: logic.workflows.staged._wait(seconds)",
-   "reason_key": "float"
+   "reason": "call:time.monotonic (line 180)",
+   "reason_key": "call:time.monotonic"
   },
   "logic.workflows.staged._what_was_kept": {
    "end_line": 1633,
@@ -20398,8 +20905,8 @@
    "line": 340,
    "module": "logic.yaml_edit",
    "ok": false,
-   "reason": "float: logic.yaml_edit._render(value)",
-   "reason_key": "float"
+   "reason": "union: str | int | float | bool | None",
+   "reason_key": "union"
   },
   "logic.yaml_edit._replace_value": {
    "end_line": 282,
@@ -20414,8 +20921,8 @@
    "line": 164,
    "module": "logic.yaml_edit",
    "ok": false,
-   "reason": "float: logic.yaml_edit._set(value)",
-   "reason_key": "float"
+   "reason": "union: str | int | float | bool | None",
+   "reason_key": "union"
   },
   "logic.yaml_edit._split": {
    "end_line": 126,
@@ -20464,8 +20971,8 @@
    "line": 77,
    "module": "logic.yaml_edit",
    "ok": false,
-   "reason": "float: logic.yaml_edit.set_scalars(updates)",
-   "reason_key": "float"
+   "reason": "union: str | int | float | bool | None",
+   "reason_key": "union"
   },
   "tui.__all__": {
    "end_line": 11,
@@ -21976,11 +22483,16 @@
   },
   "tui.interrupt.STUCK_AFTER_SECONDS": {
    "end_line": 35,
+   "kind": "const",
+   "lean": "Py.\u00abtui\u00bb.\u00abinterrupt\u00bb.\u00abSTUCK_AFTER_SECONDS\u00bb",
    "line": 35,
    "module": "tui.interrupt",
-   "ok": false,
-   "reason": "float: tui.interrupt.STUCK_AFTER_SECONDS",
-   "reason_key": "float"
+   "ok": true,
+   "params": [],
+   "ret": {
+    "kind": "float"
+   },
+   "source_sha": ""
   },
   "tui.interrupt.__all__": {
    "end_line": 31,
@@ -22315,8 +22827,8 @@
    "line": 785,
    "module": "tui.render",
    "ok": false,
-   "reason": "float: tui.render._ago(timestamp)",
-   "reason_key": "float"
+   "reason": "local-import (line 787)",
+   "reason_key": "local-import"
   },
   "tui.render._append_block": {
    "end_line": 276,
@@ -22676,8 +23188,8 @@
    "line": 393,
    "module": "tui.render",
    "ok": false,
-   "reason": "float: tui.render.thinking_summary(seconds)",
-   "reason_key": "float"
+   "reason": "type:rich.console.ConsoleRenderable: tui.render.thinking_summary -> ",
+   "reason_key": "type:rich.console.ConsoleRenderable"
   },
   "tui.render.tier_table": {
    "end_line": 149,
@@ -22784,7 +23296,7 @@
    "kind": "",
    "module": "gui.automation",
    "ok": false,
-   "reason": "float: gui.automation._Report.now"
+   "reason": "Any: gui.automation._Report.ran"
   },
   "gui.bridge.BridgeError": {
    "fields": [
@@ -22828,7 +23340,7 @@
    "kind": "",
    "module": "gui.bridge",
    "ok": false,
-   "reason": "float: gui.bridge._Pending.created_at"
+   "reason": "type:threading.Event: gui.bridge._Pending.answered"
   },
   "gui.bridge._PlanPending": {
    "kind": "",
@@ -22991,7 +23503,7 @@
    "kind": "record",
    "module": "logic.automation",
    "ok": false,
-   "reason": "field type logic.automation.Watcher"
+   "reason": "field type logic.automation.Schedule"
   },
   "logic.automation.IntervalCadence": {
    "fields": [
@@ -23148,10 +23660,123 @@
    "reason": "protocol: logic.automation.WatchTrigger"
   },
   "logic.automation.Watcher": {
-   "kind": "",
+   "fields": [
+    [
+     "id",
+     {
+      "kind": "str"
+     }
+    ],
+    [
+     "name",
+     {
+      "kind": "str"
+     }
+    ],
+    [
+     "command",
+     {
+      "kind": "str"
+     }
+    ],
+    [
+     "every_minutes",
+     {
+      "kind": "int"
+     }
+    ],
+    [
+     "trigger",
+     {
+      "kind": "str"
+     }
+    ],
+    [
+     "prompt_template",
+     {
+      "kind": "str"
+     }
+    ],
+    [
+     "tier",
+     {
+      "kind": "str"
+     }
+    ],
+    [
+     "enabled",
+     {
+      "kind": "bool"
+     }
+    ],
+    [
+     "created_at",
+     {
+      "kind": "float"
+     }
+    ],
+    [
+     "last_checked_at",
+     {
+      "args": [
+       {
+        "kind": "float"
+       }
+      ],
+      "kind": "opt"
+     }
+    ],
+    [
+     "last_output_digest",
+     {
+      "kind": "str"
+     }
+    ],
+    [
+     "last_exit_code",
+     {
+      "args": [
+       {
+        "kind": "int"
+       }
+      ],
+      "kind": "opt"
+     }
+    ],
+    [
+     "last_triggered_at",
+     {
+      "args": [
+       {
+        "kind": "float"
+       }
+      ],
+      "kind": "opt"
+     }
+    ],
+    [
+     "last_session",
+     {
+      "kind": "str"
+     }
+    ],
+    [
+     "last_outcome",
+     {
+      "kind": "str"
+     }
+    ],
+    [
+     "pending_prompt",
+     {
+      "kind": "str"
+     }
+    ]
+   ],
+   "kind": "record",
+   "lean": "Py.\u00ablogic\u00bb.\u00abautomation\u00bb.\u00abWatcher\u00bb",
    "module": "logic.automation",
-   "ok": false,
-   "reason": "float: logic.automation.Watcher.created_at"
+   "ok": true
   },
   "logic.classifier.Classification": {
    "fields": [
@@ -23186,16 +23811,89 @@
    "reason": "field type logic.inference.base.ChatModel"
   },
   "logic.common.agent.AgentResult": {
+   "fields": [
+    [
+     "content",
+     {
+      "kind": "str"
+     }
+    ],
+    [
+     "stop_reason",
+     {
+      "kind": "str"
+     }
+    ],
+    [
+     "rounds",
+     {
+      "kind": "int"
+     }
+    ],
+    [
+     "tool_calls",
+     {
+      "kind": "int"
+     }
+    ],
+    [
+     "usage",
+     {
+      "kind": "user",
+      "name": "logic.inference.types.Usage"
+     }
+    ],
+    [
+     "context_metrics",
+     {
+      "args": [
+       {
+        "kind": "user",
+        "name": "logic.common.context.ContextMetrics"
+       }
+      ],
+      "kind": "list"
+     }
+    ]
+   ],
    "kind": "record",
+   "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00abagent\u00bb.\u00abAgentResult\u00bb",
    "module": "logic.common.agent",
-   "ok": false,
-   "reason": "field type logic.common.context.ContextMetrics"
+   "ok": true
   },
   "logic.common.agent.AgentStream": {
+   "fields": [
+    [
+     "_chunks",
+     {
+      "args": [
+       {
+        "kind": "str"
+       }
+      ],
+      "kind": "list"
+     }
+    ],
+    [
+     "_holder",
+     {
+      "args": [
+       {
+        "kind": "str"
+       },
+       {
+        "kind": "user",
+        "name": "logic.common.agent.AgentResult"
+       }
+      ],
+      "kind": "dict"
+     }
+    ]
+   ],
    "kind": "record",
+   "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00abagent\u00bb.\u00abAgentStream\u00bb",
    "module": "logic.common.agent",
-   "ok": false,
-   "reason": "field type logic.common.agent.AgentResult"
+   "ok": true
   },
   "logic.common.agent.BaseAgent": {
    "kind": "",
@@ -23476,13 +24174,90 @@
    "kind": "",
    "module": "logic.common.context",
    "ok": false,
-   "reason": "float: logic.common.context.ContextBudget.safety_factor"
+   "reason": "Any: logic.common.context.ContextBudget._window_start"
   },
   "logic.common.context.ContextMetrics": {
-   "kind": "",
+   "fields": [
+    [
+     "estimated_input_tokens",
+     {
+      "kind": "int"
+     }
+    ],
+    [
+     "safety_adjusted_input_tokens",
+     {
+      "kind": "int"
+     }
+    ],
+    [
+     "context_safety_factor",
+     {
+      "kind": "float"
+     }
+    ],
+    [
+     "context_limit",
+     {
+      "args": [
+       {
+        "kind": "int"
+       }
+      ],
+      "kind": "opt"
+     }
+    ],
+    [
+     "input_token_budget",
+     {
+      "args": [
+       {
+        "kind": "int"
+       }
+      ],
+      "kind": "opt"
+     }
+    ],
+    [
+     "message_budget",
+     {
+      "args": [
+       {
+        "kind": "int"
+       }
+      ],
+      "kind": "opt"
+     }
+    ],
+    [
+     "reserved_output_tokens",
+     {
+      "kind": "int"
+     }
+    ],
+    [
+     "estimated_tool_schema_tokens",
+     {
+      "kind": "int"
+     }
+    ],
+    [
+     "original_message_count",
+     {
+      "kind": "int"
+     }
+    ],
+    [
+     "sent_message_count",
+     {
+      "kind": "int"
+     }
+    ]
+   ],
+   "kind": "record",
+   "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00abcontext\u00bb.\u00abContextMetrics\u00bb",
    "module": "logic.common.context",
-   "ok": false,
-   "reason": "float: logic.common.context.ContextMetrics.context_safety_factor"
+   "ok": true
   },
   "logic.common.context.HeuristicTokenEstimator": {
    "fields": [],
@@ -23726,7 +24501,7 @@
    "kind": "",
    "module": "logic.common.processes",
    "ok": false,
-   "reason": "float: logic.common.processes.ProcessManager._stop_grace"
+   "reason": "type:_thread.LockType: logic.common.processes.ProcessManager._lock"
   },
   "logic.common.processes.UnknownProcessError": {
    "fields": [],
@@ -24086,7 +24861,7 @@
    "kind": "",
    "module": "logic.common.trace",
    "ok": false,
-   "reason": "float: logic.common.trace.RunTrace.started_at"
+   "reason": "Any: logic.common.trace.RunTrace.stage_times"
   },
   "logic.common.trace.TraceRecorder": {
    "kind": "",
@@ -24119,10 +24894,79 @@
    "reason": "type:pathlib.Path: logic.config.AutoSEConfig.workspace_root"
   },
   "logic.connections.Connection": {
+   "fields": [
+    [
+     "provider",
+     {
+      "kind": "str"
+     }
+    ],
+    [
+     "description",
+     {
+      "kind": "str"
+     }
+    ],
+    [
+     "is_local",
+     {
+      "kind": "bool"
+     }
+    ],
+    [
+     "requires_api_key",
+     {
+      "kind": "bool"
+     }
+    ],
+    [
+     "key",
+     {
+      "kind": "user",
+      "name": "logic.credentials.KeyView"
+     }
+    ],
+    [
+     "base_url",
+     {
+      "kind": "str"
+     }
+    ],
+    [
+     "reachable",
+     {
+      "kind": "bool"
+     }
+    ],
+    [
+     "models",
+     {
+      "args": [
+       {
+        "kind": "user",
+        "name": "logic.inference.catalog.ModelInfo"
+       }
+      ],
+      "kind": "list"
+     }
+    ],
+    [
+     "error",
+     {
+      "kind": "str"
+     }
+    ],
+    [
+     "serves_requested_window",
+     {
+      "kind": "bool"
+     }
+    ]
+   ],
    "kind": "record",
+   "lean": "Py.\u00ablogic\u00bb.\u00abconnections\u00bb.\u00abConnection\u00bb",
    "module": "logic.connections",
-   "ok": false,
-   "reason": "field type logic.inference.catalog.ModelInfo"
+   "ok": true
   },
   "logic.credentials.CredentialStore": {
    "kind": "",
@@ -24383,10 +25227,29 @@
    "reason": "protocol: logic.inference.base.ChatModel"
   },
   "logic.inference.catalog.LoadedWindow": {
-   "kind": "",
+   "fields": [
+    [
+     "context_length",
+     {
+      "kind": "int"
+     }
+    ],
+    [
+     "gpu_fraction",
+     {
+      "args": [
+       {
+        "kind": "float"
+       }
+      ],
+      "kind": "opt"
+     }
+    ]
+   ],
+   "kind": "record",
+   "lean": "Py.\u00ablogic\u00bb.\u00abinference\u00bb.\u00abcatalog\u00bb.\u00abLoadedWindow\u00bb",
    "module": "logic.inference.catalog",
-   "ok": false,
-   "reason": "float: logic.inference.catalog.LoadedWindow.gpu_fraction"
+   "ok": true
   },
   "logic.inference.catalog.LoadedWindowReader": {
    "kind": "",
@@ -24401,10 +25264,97 @@
    "reason": "protocol: logic.inference.catalog.ModelCatalog"
   },
   "logic.inference.catalog.ModelInfo": {
-   "kind": "",
+   "fields": [
+    [
+     "name",
+     {
+      "kind": "str"
+     }
+    ],
+    [
+     "context_length",
+     {
+      "args": [
+       {
+        "kind": "int"
+       }
+      ],
+      "kind": "opt"
+     }
+    ],
+    [
+     "context_length_measured",
+     {
+      "kind": "bool"
+     }
+    ],
+    [
+     "max_context_length",
+     {
+      "args": [
+       {
+        "kind": "int"
+       }
+      ],
+      "kind": "opt"
+     }
+    ],
+    [
+     "supports_tools",
+     {
+      "args": [
+       {
+        "kind": "bool"
+       }
+      ],
+      "kind": "opt"
+     }
+    ],
+    [
+     "parameter_size",
+     {
+      "kind": "str"
+     }
+    ],
+    [
+     "quantization",
+     {
+      "kind": "str"
+     }
+    ],
+    [
+     "size_bytes",
+     {
+      "args": [
+       {
+        "kind": "int"
+       }
+      ],
+      "kind": "opt"
+     }
+    ],
+    [
+     "family",
+     {
+      "kind": "str"
+     }
+    ],
+    [
+     "gpu_fraction",
+     {
+      "args": [
+       {
+        "kind": "float"
+       }
+      ],
+      "kind": "opt"
+     }
+    ]
+   ],
+   "kind": "record",
+   "lean": "Py.\u00ablogic\u00bb.\u00abinference\u00bb.\u00abcatalog\u00bb.\u00abModelInfo\u00bb",
    "module": "logic.inference.catalog",
-   "ok": false,
-   "reason": "float: logic.inference.catalog.ModelInfo.gpu_fraction"
+   "ok": true
   },
   "logic.inference.catalog.OpenAICompatibleCatalog": {
    "kind": "record",
@@ -24516,10 +25466,54 @@
    "ok": true
   },
   "logic.inference.discovery.DetectedRuntime": {
+   "fields": [
+    [
+     "provider",
+     {
+      "kind": "str"
+     }
+    ],
+    [
+     "base_url",
+     {
+      "kind": "str"
+     }
+    ],
+    [
+     "reachable",
+     {
+      "kind": "bool"
+     }
+    ],
+    [
+     "models",
+     {
+      "args": [
+       {
+        "kind": "user",
+        "name": "logic.inference.catalog.ModelInfo"
+       }
+      ],
+      "kind": "list"
+     }
+    ],
+    [
+     "error",
+     {
+      "kind": "str"
+     }
+    ],
+    [
+     "description",
+     {
+      "kind": "str"
+     }
+    ]
+   ],
    "kind": "record",
+   "lean": "Py.\u00ablogic\u00bb.\u00abinference\u00bb.\u00abdiscovery\u00bb.\u00abDetectedRuntime\u00bb",
    "module": "logic.inference.discovery",
-   "ok": false,
-   "reason": "field type logic.inference.catalog.ModelInfo"
+   "ok": true
   },
   "logic.inference.ollama.OllamaCatalog": {
    "kind": "record",
@@ -24528,10 +25522,29 @@
    "reason": "field type logic.inference.settings.InferenceSettings"
   },
   "logic.inference.ollama._Loaded": {
-   "kind": "",
+   "fields": [
+    [
+     "context_length",
+     {
+      "kind": "int"
+     }
+    ],
+    [
+     "gpu_fraction",
+     {
+      "args": [
+       {
+        "kind": "float"
+       }
+      ],
+      "kind": "opt"
+     }
+    ]
+   ],
+   "kind": "record",
+   "lean": "Py.\u00ablogic\u00bb.\u00abinference\u00bb.\u00abollama\u00bb.\u00ab_Loaded\u00bb",
    "module": "logic.inference.ollama",
-   "ok": false,
-   "reason": "float: logic.inference.ollama._Loaded.gpu_fraction"
+   "ok": true
   },
   "logic.inference.ollama_chat.OllamaChatModel": {
    "kind": "record",
@@ -24804,7 +25817,7 @@
    "kind": "",
    "module": "logic.inference.settings",
    "ok": false,
-   "reason": "float: logic.inference.settings.InferenceSettings.temperature"
+   "reason": "Any: logic.inference.settings.InferenceSettings.request_extras"
   },
   "logic.inference.types.CompletionResult": {
    "kind": "record",
@@ -24858,16 +25871,42 @@
    "ok": true
   },
   "logic.persistence.QueuedRequest": {
-   "kind": "",
+   "fields": [
+    [
+     "id",
+     {
+      "kind": "str"
+     }
+    ],
+    [
+     "prompt",
+     {
+      "kind": "str"
+     }
+    ],
+    [
+     "tier",
+     {
+      "kind": "str"
+     }
+    ],
+    [
+     "queued_at",
+     {
+      "kind": "float"
+     }
+    ]
+   ],
+   "kind": "record",
+   "lean": "Py.\u00ablogic\u00bb.\u00abpersistence\u00bb.\u00abQueuedRequest\u00bb",
    "module": "logic.persistence",
-   "ok": false,
-   "reason": "float: logic.persistence.QueuedRequest.queued_at"
+   "ok": true
   },
   "logic.persistence.SessionRecord": {
-   "kind": "",
+   "kind": "record",
    "module": "logic.persistence",
    "ok": false,
-   "reason": "float: logic.persistence.SessionRecord.created_at"
+   "reason": "field type logic.persistence.TurnRecord"
   },
   "logic.persistence.SessionStore": {
    "kind": "",
@@ -24934,10 +25973,54 @@
    "reason": "type:pathlib.Path: logic.saved_allowances.AllowanceFile._path"
   },
   "logic.session.RecordedModel": {
+   "fields": [
+    [
+     "provider",
+     {
+      "kind": "str"
+     }
+    ],
+    [
+     "model",
+     {
+      "kind": "str"
+     }
+    ],
+    [
+     "restored",
+     {
+      "kind": "bool"
+     }
+    ],
+    [
+     "reason",
+     {
+      "kind": "str"
+     }
+    ],
+    [
+     "models",
+     {
+      "args": [
+       {
+        "kind": "user",
+        "name": "logic.inference.catalog.ModelInfo"
+       }
+      ],
+      "kind": "list"
+     }
+    ],
+    [
+     "notice",
+     {
+      "kind": "str"
+     }
+    ]
+   ],
    "kind": "record",
+   "lean": "Py.\u00ablogic\u00bb.\u00absession\u00bb.\u00abRecordedModel\u00bb",
    "module": "logic.session",
-   "ok": false,
-   "reason": "field type logic.inference.catalog.ModelInfo"
+   "ok": true
   },
   "logic.session.Session": {
    "kind": "",
@@ -25044,10 +26127,48 @@
    "ok": true
   },
   "logic.tuning.ContextTuning": {
-   "kind": "",
+   "fields": [
+    [
+     "safety_factor",
+     {
+      "kind": "float"
+     }
+    ],
+    [
+     "reserved_output_fraction",
+     {
+      "kind": "float"
+     }
+    ],
+    [
+     "reserved_output_min",
+     {
+      "kind": "int"
+     }
+    ],
+    [
+     "reserved_output_max",
+     {
+      "kind": "int"
+     }
+    ],
+    [
+     "max_history_rounds",
+     {
+      "kind": "int"
+     }
+    ],
+    [
+     "min_usable_context_tokens",
+     {
+      "kind": "int"
+     }
+    ]
+   ],
+   "kind": "record",
+   "lean": "Py.\u00ablogic\u00bb.\u00abtuning\u00bb.\u00abContextTuning\u00bb",
    "module": "logic.tuning",
-   "ok": false,
-   "reason": "float: logic.tuning.ContextTuning.safety_factor"
+   "ok": true
   },
   "logic.tuning.EditingTuning": {
    "fields": [
@@ -25090,16 +26211,50 @@
    "ok": true
   },
   "logic.tuning.ShellTuning": {
-   "kind": "",
+   "fields": [
+    [
+     "command_timeout_seconds",
+     {
+      "kind": "float"
+     }
+    ]
+   ],
+   "kind": "record",
+   "lean": "Py.\u00ablogic\u00bb.\u00abtuning\u00bb.\u00abShellTuning\u00bb",
    "module": "logic.tuning",
-   "ok": false,
-   "reason": "float: logic.tuning.ShellTuning.command_timeout_seconds"
+   "ok": true
   },
   "logic.tuning.TierBounds": {
-   "kind": "",
+   "fields": [
+    [
+     "max_tool_rounds",
+     {
+      "kind": "int"
+     }
+    ],
+    [
+     "max_validation_iterations",
+     {
+      "kind": "int"
+     }
+    ],
+    [
+     "time_budget_seconds",
+     {
+      "kind": "float"
+     }
+    ],
+    [
+     "max_format_retries",
+     {
+      "kind": "int"
+     }
+    ]
+   ],
+   "kind": "record",
+   "lean": "Py.\u00ablogic\u00bb.\u00abtuning\u00bb.\u00abTierBounds\u00bb",
    "module": "logic.tuning",
-   "ok": false,
-   "reason": "float: logic.tuning.TierBounds.time_budget_seconds"
+   "ok": true
   },
   "logic.tuning.ToolOutputTuning": {
    "fields": [
@@ -25122,16 +26277,95 @@
    "ok": true
   },
   "logic.tuning.Tuning": {
+   "fields": [
+    [
+     "context",
+     {
+      "kind": "user",
+      "name": "logic.tuning.ContextTuning"
+     }
+    ],
+    [
+     "tool_output",
+     {
+      "kind": "user",
+      "name": "logic.tuning.ToolOutputTuning"
+     }
+    ],
+    [
+     "shell",
+     {
+      "kind": "user",
+      "name": "logic.tuning.ShellTuning"
+     }
+    ],
+    [
+     "editing",
+     {
+      "kind": "user",
+      "name": "logic.tuning.EditingTuning"
+     }
+    ],
+    [
+     "classifier",
+     {
+      "kind": "user",
+      "name": "logic.tuning.ClassifierTuning"
+     }
+    ],
+    [
+     "session",
+     {
+      "kind": "user",
+      "name": "logic.tuning.SessionTuning"
+     }
+    ],
+    [
+     "tiers",
+     {
+      "args": [
+       {
+        "kind": "str"
+       },
+       {
+        "kind": "user",
+        "name": "logic.tuning.TierBounds"
+       }
+      ],
+      "kind": "dict"
+     }
+    ]
+   ],
    "kind": "record",
+   "lean": "Py.\u00ablogic\u00bb.\u00abtuning\u00bb.\u00abTuning\u00bb",
    "module": "logic.tuning",
-   "ok": false,
-   "reason": "field type logic.tuning.TierBounds"
+   "ok": true
   },
   "logic.tuning.WorkflowTuning": {
-   "kind": "",
+   "fields": [
+    [
+     "max_validation_iterations",
+     {
+      "kind": "int"
+     }
+    ],
+    [
+     "time_budget_seconds",
+     {
+      "kind": "float"
+     }
+    ],
+    [
+     "max_format_retries",
+     {
+      "kind": "int"
+     }
+    ]
+   ],
+   "kind": "record",
+   "lean": "Py.\u00ablogic\u00bb.\u00abtuning\u00bb.\u00abWorkflowTuning\u00bb",
    "module": "logic.tuning",
-   "ok": false,
-   "reason": "float: logic.tuning.WorkflowTuning.time_budget_seconds"
+   "ok": true
   },
   "logic.workflows.base.UnavailableTierError": {
    "fields": [],
@@ -25304,10 +26538,36 @@
    "reason": "callable-value: logic.workflows.staged.StagedWorkflow._clock_source"
   },
   "logic.workflows.staged.WorkflowBounds": {
-   "kind": "",
+   "fields": [
+    [
+     "max_validation_iterations",
+     {
+      "kind": "int"
+     }
+    ],
+    [
+     "time_budget_seconds",
+     {
+      "kind": "float"
+     }
+    ],
+    [
+     "max_format_retries",
+     {
+      "kind": "int"
+     }
+    ],
+    [
+     "max_tool_rounds",
+     {
+      "kind": "int"
+     }
+    ]
+   ],
+   "kind": "record",
+   "lean": "Py.\u00ablogic\u00bb.\u00abworkflows\u00bb.\u00abstaged\u00bb.\u00abWorkflowBounds\u00bb",
    "module": "logic.workflows.staged",
-   "ok": false,
-   "reason": "float: logic.workflows.staged.WorkflowBounds.time_budget_seconds"
+   "ok": true
   },
   "logic.workflows.staged._Clock": {
    "kind": "",

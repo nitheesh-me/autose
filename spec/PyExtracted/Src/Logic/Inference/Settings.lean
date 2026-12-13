@@ -8,8 +8,14 @@ set_option maxRecDepth 4096
 def Py.«logic».«inference».«settings».«DEFAULT_BASE_URL» : String :=
   "http://localhost:11434/v1"
 
+def Py.«logic».«inference».«settings».«DEFAULT_DISCOVERY_TIMEOUT» : Float :=
+  (2.0 : Float)
+
 def Py.«logic».«inference».«settings».«DEFAULT_PROVIDER» : String :=
   "ollama"
+
+def Py.«logic».«inference».«settings».«DEFAULT_REQUEST_TIMEOUT» : Float :=
+  (900.0 : Float)
 
 def Py.«logic».«inference».«settings».«__all__» : (List String) :=
   ["same_address", "InferenceSettings", "DEFAULT_PROVIDER", "DEFAULT_BASE_URL", "DEFAULT_REQUEST_TIMEOUT", "DEFAULT_DISCOVERY_TIMEOUT"]

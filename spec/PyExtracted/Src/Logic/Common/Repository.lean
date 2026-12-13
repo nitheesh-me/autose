@@ -5,6 +5,9 @@ set_option linter.unusedVariables false
 set_option maxRecDepth 4096
 
 -- logic.common.repository
+def Py.«logic».«common».«repository».«GIT_TIMEOUT_SECONDS» : Float :=
+  (30.0 : Float)
+
 def Py.«logic».«common».«repository».«_CARRIED» : String :=
   ("safe.directory")
 

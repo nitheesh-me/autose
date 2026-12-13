@@ -5,6 +5,9 @@ set_option linter.unusedVariables false
 set_option maxRecDepth 4096
 
 -- logic.common.tools.background
+def Py.«logic».«common».«tools».«background».«FIRST_LOOK_SECONDS» : Float :=
+  (2.0 : Float)
+
 def Py.«logic».«common».«tools».«background».«NO_BACKGROUND_PROCESSES» : String :=
   "No command has been started in the background in this session."
 
@@ -17,11 +20,20 @@ def Py.«logic».«common».«tools».«background».«OUTPUT_MAX_LINES» : Int 
 def Py.«logic».«common».«tools».«background».«STILL_WORKING» : String :=
   "it is still working."
 
+def Py.«logic».«common».«tools».«background».«WAIT_DEFAULT_SECONDS» : Float :=
+  (120.0 : Float)
+
+def Py.«logic».«common».«tools».«background».«WAIT_MAX_SECONDS» : Float :=
+  (600.0 : Float)
+
 def Py.«logic».«common».«tools».«background».«_FIRST_LOOK_LINES» : Int :=
   40
 
 def Py.«logic».«common».«tools».«background».«_NO_MANAGER» : String :=
   "Error: nothing in this run can keep a command running in the background, so there is no background process to read or stop."
+
+def Py.«logic».«common».«tools».«background».«_WAIT_STEP_SECONDS» : Float :=
+  (Float.ofScientific 5 true 1)
 
 def Py.«logic».«common».«tools».«background».«__all__» : (List String) :=
   ["start_in_background", "process_output", "stop_process", "FIRST_LOOK_SECONDS", "OUTPUT_DEFAULT_LINES", "OUTPUT_MAX_LINES", "WAIT_DEFAULT_SECONDS", "WAIT_MAX_SECONDS", "STILL_WORKING", "NO_BACKGROUND_PROCESSES"]

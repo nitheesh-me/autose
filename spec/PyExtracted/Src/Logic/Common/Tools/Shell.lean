@@ -5,6 +5,12 @@ set_option linter.unusedVariables false
 set_option maxRecDepth 4096
 
 -- logic.common.tools.shell
+def Py.«logic».«common».«tools».«shell».«COMMAND_MAX_TIMEOUT_SECONDS» : Float :=
+  (600.0 : Float)
+
+def Py.«logic».«common».«tools».«shell».«COMMAND_TIMEOUT_SECONDS» : Float :=
+  (120.0 : Float)
+
 def Py.«logic».«common».«tools».«shell».«READ_ONLY_GIT» : (List String) :=
   (Py.dedup (Py.dedup ["log", "show", "ls-files", "grep"]))
 

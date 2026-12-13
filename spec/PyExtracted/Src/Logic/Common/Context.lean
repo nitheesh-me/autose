@@ -5,11 +5,35 @@ set_option linter.unusedVariables false
 set_option maxRecDepth 4096
 
 -- logic.common.context
+structure Py.«logic».«common».«context».«ContextMetrics» where
+  «estimated_input_tokens» : Int
+  «safety_adjusted_input_tokens» : Int
+  «context_safety_factor» : Float
+  «context_limit» : (Option Int)
+  «input_token_budget» : (Option Int)
+  «message_budget» : (Option Int)
+  «reserved_output_tokens» : Int
+  «estimated_tool_schema_tokens» : Int
+  «original_message_count» : Int
+  «sent_message_count» : Int
+  deriving Repr, BEq, Inhabited, Lean.ToJson, Lean.FromJson
+
+instance : Py.Opaque Py.«logic».«common».«context».«ContextMetrics» := ⟨⟩
+
+def Py.«logic».«common».«context».«ContextMetrics».«dropped_message_count» («self» : Py.«logic».«common».«context».«ContextMetrics») : Py.M Int := do
+  return (max 0 («self».«original_message_count» - «self».«sent_message_count»))
+
 def Py.«logic».«common».«context».«DEFAULT_MAX_HISTORY_ROUNDS» : Int :=
   20
 
 def Py.«logic».«common».«context».«DEFAULT_RESERVED_OUTPUT_TOKENS» : Int :=
   8192
+
+def Py.«logic».«common».«context».«DEFAULT_SAFETY_FACTOR» : Float :=
+  (Float.ofScientific 1100000000000000088817841970012523233890533447265625 true 51)
+
+def Py.«logic».«common».«context».«EVICTION_REFILL_FRACTION» : Float :=
+  (Float.ofScientific 75 true 2)
 
 structure Py.«logic».«common».«context».«HeuristicTokenEstimator» where
 
@@ -26,6 +50,12 @@ def Py.«logic».«common».«context».«MIN_TOOL_RESULT_CHARS» : Int :=
 def Py.«logic».«common».«context».«MIN_USABLE_CONTEXT_TOKENS» : Int :=
   8192
 
+def Py.«logic».«common».«context».«RESERVED_OUTPUT_FRACTION» : Float :=
+  (Float.ofScientific 25 true 2)
+
+def Py.«logic».«common».«context».«TOOL_RESULT_BUDGET_FRACTION» : Float :=
+  (Float.ofScientific 340000000000000024424906541753443889319896697998046875 true 54)
+
 def Py.«logic».«common».«context».«_OMISSION_NOTICE» : String :=
   "[Earlier session context and tool exploration were omitted to fit the configured context window. The canonical stage inputs below remain authoritative.]"
 
@@ -34,3 +64,10 @@ def Py.«logic».«common».«context».«_ROUNDS_OMISSION_NOTICE» : String :=
 
 def Py.«logic».«common».«context».«__all__» : (List String) :=
   ["TokenEstimator", "HeuristicTokenEstimator", "ContextMetrics", "PreparedRequest", "ContextBudget", "DEFAULT_SAFETY_FACTOR", "DEFAULT_RESERVED_OUTPUT_TOKENS", "DEFAULT_MAX_HISTORY_ROUNDS", "MIN_RESERVED_OUTPUT_TOKENS", "RESERVED_OUTPUT_FRACTION", "MIN_USABLE_CONTEXT_TOKENS", "TOOL_RESULT_BUDGET_FRACTION", "MIN_TOOL_RESULT_CHARS", "reserved_output_for"]
+
+def Py.«logic».«common».«context».«reserved_output_for» («context_limit» : (Option Int)) («fraction» : Float) («minimum» : Int) («maximum» : Int) : Py.M Int := do
+  let mut «scaled» : Int := default
+  if («context_limit».isNone || decide ((Py.narrow «context_limit») ≤ 0)) then
+    return «maximum»
+  «scaled» := (← Py.floatToInt ((Float.ofInt (Py.narrow «context_limit»)) * «fraction»))
+  return (max «minimum» (min «scaled» «maximum»))

@@ -46,6 +46,9 @@ instance : Py.Opaque Py.«logic».«automation».«IntervalCadence» := ⟨⟩
 def Py.«logic».«automation».«IntervalCadence».«describe» («self» : Py.«logic».«automation».«IntervalCadence») : Py.M String := do
   return (if («self».«minutes» == 1) then "every minute" else ("every " ++ Py.PyStr.str «self».«minutes» ++ " minutes"))
 
+def Py.«logic».«automation».«IntervalCadence».«next_after» («self» : Py.«logic».«automation».«IntervalCadence») («moment» : Float) : Py.M Float := do
+  return («moment» + ((Float.ofInt «self».«minutes») * (60.0 : Float)))
+
 def Py.«logic».«automation».«IntervalCadence».«spec» («self» : Py.«logic».«automation».«IntervalCadence») : Py.M Int := do
   return «self».«minutes»
 
@@ -97,6 +100,9 @@ structure Py.«logic».«automation».«UnknownAutomationError» where
 
 instance : Py.Opaque Py.«logic».«automation».«UnknownAutomationError» := ⟨⟩
 
+def Py.«logic».«automation».«WATCH_TIMEOUT_SECONDS» : Float :=
+  (60.0 : Float)
+
 structure Py.«logic».«automation».«WatchOutcome» where
   «watcher_id» : String
   «triggered» : Bool
@@ -108,6 +114,37 @@ structure Py.«logic».«automation».«WatchOutcome» where
   deriving Repr, DecidableEq, BEq, Inhabited, Lean.ToJson, Lean.FromJson
 
 instance : Py.Opaque Py.«logic».«automation».«WatchOutcome» := ⟨⟩
+
+structure Py.«logic».«automation».«Watcher» where
+  «id» : String
+  «name» : String
+  «command» : String
+  «every_minutes» : Int
+  «trigger» : String
+  «prompt_template» : String
+  «tier» : String
+  «enabled» : Bool
+  «created_at» : Float
+  «last_checked_at» : (Option Float)
+  «last_output_digest» : String
+  «last_exit_code» : (Option Int)
+  «last_triggered_at» : (Option Float)
+  «last_session» : String
+  «last_outcome» : String
+  «pending_prompt» : String
+  deriving Repr, BEq, Inhabited, Lean.ToJson, Lean.FromJson
+
+instance : Py.Opaque Py.«logic».«automation».«Watcher» := ⟨⟩
+
+def Py.«logic».«automation».«Watcher».«has_baseline» («self» : Py.«logic».«automation».«Watcher») : Py.M Bool := do
+  return (Py.truthy «self».«last_output_digest» || «self».«last_exit_code».isSome)
+
+def Py.«logic».«automation».«Watcher».«next_check_at» («self» : Py.«logic».«automation».«Watcher») : Py.M (Option Float) := do
+  if !«self».«enabled» then
+    return none
+  if «self».«last_checked_at».isNone then
+    return (some «self».«created_at»)
+  return (some ((Py.narrow «self».«last_checked_at») + ((Float.ofInt «self».«every_minutes») * (60.0 : Float))))
 
 def Py.«logic».«automation».«_COMMAND_LIMIT» : Int :=
   2000

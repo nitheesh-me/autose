@@ -5,6 +5,9 @@ set_option linter.unusedVariables false
 set_option maxRecDepth 4096
 
 -- gui.bridge
+def Py.«gui».«bridge».«APPROVAL_TIMEOUT_SECONDS» : Float :=
+  (900.0 : Float)
+
 structure Py.«gui».«bridge».«BridgeError» where
   «status» : Int
   deriving Repr, DecidableEq, BEq, Inhabited, Lean.ToJson, Lean.FromJson

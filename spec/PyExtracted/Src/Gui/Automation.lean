@@ -11,5 +11,8 @@ structure Py.«gui».«automation».«SkippedRun» where
 
 instance : Py.Opaque Py.«gui».«automation».«SkippedRun» := ⟨⟩
 
+def Py.«gui».«automation».«TICK_SECONDS» : Float :=
+  (30.0 : Float)
+
 def Py.«gui».«automation».«__all__» : (List String) :=
   ["TICK_SECONDS", "Desk", "AutomationRunner", "SkippedRun"]

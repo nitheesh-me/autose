@@ -10,3 +10,11 @@ def Py.«logic».«limits».«UNLIMITED» : Int :=
 
 def Py.«logic».«limits».«__all__» : (List String) :=
   ["UNLIMITED", "count_limit", "counted", "describe_limit", "duration_limit", "is_unlimited"]
+
+def Py.«logic».«limits».«is_unlimited» («value» : (Option Float)) : Py.M Bool := do
+  return («value».isNone || decide ((Py.narrow «value») < (Float.ofInt 0)))
+
+def Py.«logic».«limits».«duration_limit» («value» : (Option Float)) : Py.M (Option Float) := do
+  if (← (do let __v1 ← Py.«logic».«limits».«is_unlimited» «value»; pure ((__v1 || !(Py.truthy «value»))))) then
+    return none
+  return (some (Py.narrow «value»))

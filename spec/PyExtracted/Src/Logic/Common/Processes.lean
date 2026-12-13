@@ -45,11 +45,20 @@ def Py.«logic».«common».«processes».«RUNNING» : String :=
 def Py.«logic».«common».«processes».«STOPPED» : String :=
   "stopped"
 
+def Py.«logic».«common».«processes».«STOP_GRACE_SECONDS» : Float :=
+  (2.0 : Float)
+
 structure Py.«logic».«common».«processes».«UnknownProcessError» where
 
   deriving Repr, DecidableEq, BEq, Inhabited, Lean.ToJson, Lean.FromJson
 
 instance : Py.Opaque Py.«logic».«common».«processes».«UnknownProcessError» := ⟨⟩
+
+def Py.«logic».«common».«processes».«_DRAIN_SECONDS» : Float :=
+  (Float.ofScientific 5 true 1)
+
+def Py.«logic».«common».«processes».«_KILL_WAIT_SECONDS» : Float :=
+  (1.0 : Float)
 
 def Py.«logic».«common».«processes».«_MAX_LINE_CHARS» : Int :=
   4000

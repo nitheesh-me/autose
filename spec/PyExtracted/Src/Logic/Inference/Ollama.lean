@@ -14,6 +14,13 @@ def Py.«logic».«inference».«ollama».«OLLAMA_DEFAULT_BASE_URL» : String :
 def Py.«logic».«inference».«ollama».«OLLAMA_DEFAULT_SERVED_CONTEXT» : Int :=
   4096
 
+structure Py.«logic».«inference».«ollama».«_Loaded» where
+  «context_length» : Int
+  «gpu_fraction» : (Option Float)
+  deriving Repr, BEq, Inhabited, Lean.ToJson, Lean.FromJson
+
+instance : Py.Opaque Py.«logic».«inference».«ollama».«_Loaded» := ⟨⟩
+
 def Py.«logic».«inference».«ollama».«_TOOLS_CAPABILITY» : String :=
   "tools"
 

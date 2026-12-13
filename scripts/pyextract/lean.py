@@ -86,7 +86,11 @@ class LTy:
         return {"kind": self.kind}
 
 
-STR, INT, BOOL, UNIT = LTy("str"), LTy("int"), LTy("bool"), LTy("unit")
+STR, INT, BOOL, UNIT, FLOAT = LTy("str"), LTy("int"), LTy("bool"), LTy("unit"), LTy("float")
+
+
+def _has_float(t: LTy) -> bool:
+    return t.kind == "float" or any(_has_float(a) for a in t.args)
 
 
 def opt(t: LTy) -> LTy:
@@ -182,6 +186,7 @@ class TypeResult:
     fields: list[tuple[str, LTy]] = field(default_factory=list)
     enum_members: list[tuple[str, object]] = field(default_factory=list)
     kind: str = ""
+    deq: bool = True  # derives DecidableEq (no Float anywhere inside)
 
 
 class Translator:
@@ -249,7 +254,7 @@ class Translator:
             if fn == "builtins.bool":
                 return BOOL
             if fn == "builtins.float":
-                raise Unsupported("float", where)
+                return FLOAT
             if fn in ("builtins.list", "typing.Sequence", "collections.abc.Sequence",
                       "typing.Iterable", "collections.abc.Iterable", "builtins.tuple",
                       "typing.Iterator", "collections.abc.Iterator", "typing.MutableSequence",
@@ -377,7 +382,11 @@ class Translator:
                 res.fields = fields
                 ln = lean_name(fullname)
                 body = "\n".join(f"  {ident(k)} : {t.lean()}" for k, t in fields) or ""
-                res.lean = (f"structure {ln} where\n{body}\n  deriving Repr, DecidableEq, BEq, "
+                res.deq = not any(_has_float(t) for _, t in fields) and all(
+                    self.translate_type(u).deq for _, t in fields for u in _user_types(t)
+                    if u in self.classes and u != fullname)
+                deq = "DecidableEq, " if res.deq else ""
+                res.lean = (f"structure {ln} where\n{body}\n  deriving Repr, {deq}BEq, "
                             f"Inhabited, Lean.ToJson, Lean.FromJson\n\n"
                             f"instance : Py.Opaque {ln} := ⟨⟩\n")
                 res.kind = "exception" if self.is_exception(info) else "record"
@@ -418,6 +427,19 @@ def _user_types(t: LTy) -> set[str]:
     for a in t.args:
         out |= _user_types(a)
     return out
+
+
+def _float_lit(v: float) -> str:
+    """A float literal exactly: the double's own decimal expansion via ``Float.ofScientific``."""
+    import math
+    if math.isinf(v) or math.isnan(v):
+        raise Unsupported("float-literal", repr(v))
+    m, e = v.as_integer_ratio()
+    # m / e with e a power of two: write it as mantissa * 2^-k via OfScientific on the exact decimal.
+    k = e.bit_length() - 1
+    digits = m * 5 ** k
+    return f"(Float.ofScientific {abs(digits)} true {k}{' |>.neg' if digits < 0 else ''})" if k else \
+        (f"({m}.0 : Float)" if m >= 0 else f"(-({-m}.0 : Float))")
 
 
 def lean_lit(v: object) -> str:
@@ -948,7 +970,7 @@ class FnTranslator:
         if isinstance(e, N.IntExpr):
             return Tm(lean_lit(e.value), False, INT)
         if isinstance(e, N.FloatExpr):
-            raise Unsupported("float")
+            return Tm(_float_lit(e.value), False, FLOAT)
         if isinstance(e, N.NameExpr):
             return self.name(e)
         if isinstance(e, N.MemberExpr):
@@ -967,8 +989,8 @@ class FnTranslator:
             if e.op == "not":
                 c = t if t.ty.kind == "bool" else bind([t], lambda cs: f"Py.truthy {par(cs[0])}", BOOL)
                 return bind([c], lambda cs: f"!{par(cs[0])}", BOOL)
-            if e.op == "-" and t.ty.kind == "int":
-                return bind([t], lambda cs: f"(-{par(cs[0])})", INT)
+            if e.op == "-" and t.ty.kind in ("int", "float"):
+                return bind([t], lambda cs: f"(-{par(cs[0])})", t.ty)
             raise Unsupported("unary:" + e.op)
         if isinstance(e, N.ConditionalExpr):
             want = self.mtype(e)
@@ -1214,6 +1236,10 @@ class FnTranslator:
                     return f"{neg}({_tuple_to_list(b, len(bt.args))}.contains {par(aa)})"
                 raise Unsupported("in", bt.lean())
             lop = {"==": "==", "!=": "!=", "<": "<", "<=": "≤", ">": ">", ">=": "≥"}[op]
+            if {at.kind, bt.kind} == {"int", "float"}:
+                a = a if at.kind == "float" else f"(Float.ofInt {par(a)})"
+                b = b if bt.kind == "float" else f"(Float.ofInt {par(b)})"
+                at = bt = FLOAT
             if at != bt:
                 if at.kind == "opt" and at.args[0] == bt:
                     b = f"(some {par(b)})"
@@ -1227,7 +1253,7 @@ class FnTranslator:
                     pass
                 else:
                     raise Unsupported("compare-types", f"{at.lean()} {op} {bt.lean()}")
-            if lop in ("<", "≤", ">", "≥") and at.kind not in ("int", "str"):
+            if lop in ("<", "≤", ">", "≥") and at.kind not in ("int", "str", "float"):
                 raise Unsupported("order-compare", at.lean())
             if lop in ("<", "≤", ">", "≥"):
                 return f"decide ({a} {lop} {b})"
@@ -1274,6 +1300,15 @@ class FnTranslator:
 
     def binop(self, op: str, a: Tm, b: Tm, want: LTy) -> Tm:
         k = (a.ty.kind, b.ty.kind)
+        if "float" in k and set(k) <= {"float", "int", "bool"} or (k == ("int", "int") and op == "/"):
+            fa = self.coerce(a, FLOAT)
+            fb = self.coerce(b, FLOAT)
+            if op in ("+", "-", "*"):
+                return bind([fa, fb], lambda cs: f"({cs[0]} {op} {cs[1]})", FLOAT)
+            fn = {"/": "Py.fdiv", "//": "Py.ffloordiv", "%": "Py.fmod"}.get(op)
+            if fn:
+                return Tm(_flatten_mon(bind([fa, fb], lambda cs: f"{fn} {par(cs[0])} {par(cs[1])}", FLOAT)),
+                          True, FLOAT)
         if k == ("int", "int"):
             if op in ("+", "-", "*"):
                 return bind([a, b], lambda cs: f"({cs[0]} {op} {cs[1]})", INT)
@@ -1308,6 +1343,9 @@ class FnTranslator:
             return bind([t], lambda cs: f"(some {cs[0]})", want)
         if have.kind == "opt" and (have.args[0] == want or _same_shape(have.args[0], want)):
             return bind([t], lambda cs: f"(Py.narrow {par(cs[0])})", want)
+        if want.kind == "float" and have.kind in ("int", "bool"):
+            ii = self.coerce(t, INT) if have.kind == "bool" else t
+            return bind([ii], lambda cs: f"(Float.ofInt {par(cs[0])})", FLOAT)
         if want.kind == "int" and have.kind == "bool":
             return bind([t], lambda cs: f"(if {cs[0]} then 1 else 0)", INT)
         if want.kind == "list" and have.kind == "list" and have.args[0].kind == "unit":
@@ -1532,6 +1570,18 @@ class FnTranslator:
                 return args[0]
             if args[0].ty.kind == "bool":
                 return self.coerce(args[0], INT)
+        if name == "float" and len(args) == 1 and args[0].ty.kind in ("int", "bool", "float"):
+            return self.coerce(args[0], FLOAT)
+        if name == "int" and len(args) == 1 and args[0].ty.kind == "float":
+            return Tm(_flatten_mon(bind(args, lambda cs: f"Py.floatToInt {par(cs[0])}", INT)), True, INT)
+        if name == "round" and len(args) == 1 and args[0].ty.kind == "float":
+            return Tm(_flatten_mon(bind(args, lambda cs: f"Py.roundHalfEven {par(cs[0])}", INT)), True, INT)
+        if name == "abs" and len(args) == 1 and args[0].ty.kind == "float":
+            return bind(args, lambda cs: f"(Float.abs {par(cs[0])})", FLOAT)
+        if name in ("min", "max") and len(args) == 2 and {a.ty.kind for a in args} <= {"int", "float"} \
+                and "float" in {a.ty.kind for a in args} and all(k == N.ARG_POS for k in e.arg_kinds):
+            fs = [self.coerce(a, FLOAT) for a in args]
+            return bind(fs, lambda cs: f"(Py.f{name} {par(cs[0])} {par(cs[1])})", FLOAT)
         if name == "bool" and len(args) == 1:
             return self.cond(e.args[0])
         if name in ("list", "tuple") and len(args) == 1:

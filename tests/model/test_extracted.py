@@ -17,6 +17,7 @@ import functools
 import importlib
 import json
 import os
+import struct
 import subprocess
 import sys
 from pathlib import Path
@@ -118,6 +119,9 @@ def strategy(ty: dict, module: str, depth: int = 0) -> st.SearchStrategy:
         return st.one_of(st.integers(-3, 12), st.integers(-(2**40), 2**40))
     if k == "bool":
         return st.booleans()
+    if k == "float":
+        return st.one_of(st.floats(-1e6, 1e6), st.floats(allow_nan=False, allow_infinity=False),
+                         st.sampled_from([0.0, -0.0, 0.5, 1.5, 2.5, -2.5]))
     if k == "unit":
         return st.none()
     if k == "opt":
@@ -157,6 +161,8 @@ def encode(ty: dict, v: Any) -> Any:
     k = ty["kind"]
     if k in ("str", "int", "bool"):
         return v
+    if k == "float":
+        return {"f64": struct.unpack("<Q", struct.pack("<d", float(v)))[0]}
     if k == "unit":
         return None
     if k == "opt":

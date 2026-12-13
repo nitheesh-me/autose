@@ -45,6 +45,9 @@ def Py.«logic».«inference».«openai_compatible».«_REASONING_FIELDS» : (St
 def Py.«logic».«inference».«openai_compatible».«_REPEAT_CHECK_EVERY» : Int :=
   300
 
+def Py.«logic».«inference».«openai_compatible».«_REPEAT_RATIO» : Float :=
+  (Float.ofScientific 11999999999999999555910790149937383830547332763671875 true 53)
+
 def Py.«logic».«inference».«openai_compatible».«_REPEAT_WINDOW» : Int :=
   1500
 

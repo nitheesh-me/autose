@@ -136,6 +136,49 @@ instance {κ ν} [FromJson κ] [FromJson ν] : FromJson (Dict κ ν) :=
 instance : ToJson Unit := ⟨fun _ => Json.null⟩
 instance : FromJson Unit := ⟨fun _ => pure ()⟩
 
+/-! ### Floats: IEEE binary64, as CPython's. -/
+
+instance : Truthy Float := ⟨(· != 0)⟩
+
+/-- Floats cross the JSON boundary as their exact IEEE bits (Lean's own `ToJson Float` rounds). -/
+instance (priority := high) : ToJson Float := ⟨fun x => Json.mkObj [("f64", toJson x.toBits.toNat)]⟩
+instance (priority := high) : FromJson Float :=
+  ⟨fun j => do let n : Nat ← j.getObjValAs? Nat "f64"; pure (Float.ofBits n.toUInt64)⟩
+
+def fdiv (a b : Float) : M Float :=
+  if b == 0 then builtinRaise "ZeroDivisionError" "float division by zero" else pure (a / b)
+
+def ffloordiv (a b : Float) : M Float :=
+  if b == 0 then builtinRaise "ZeroDivisionError" "float floor division by zero" else pure (a / b).floor
+
+/-- `a % b` for floats: the result takes the sign of `b`, as Python's does. -/
+def fmod (a b : Float) : M Float :=
+  if b == 0 then builtinRaise "ZeroDivisionError" "float modulo" else
+    let r := a - b * (a / b).floor
+    pure r
+
+/-- Python's `min`/`max` on two numbers: the first argument wins ties and NaN comparisons. -/
+def fmin (a b : Float) : Float := if b < a then b else a
+def fmax (a b : Float) : Float := if b > a then b else a
+
+/-- `int(x)` for a float: truncation toward zero. -/
+def floatToInt (x : Float) : M Int :=
+  if x.isNaN then builtinRaise "ValueError" "cannot convert float NaN to integer"
+  else if x.isInf then builtinRaise "OverflowError" "cannot convert float infinity to integer"
+  else
+    let t := if x < 0 then (-x).floor else x.floor
+    let n : Int := t.toUInt64.toNat
+    pure (if x < 0 then -n else n)
+
+/-- `round(x)`: to the nearest integer, ties to even. -/
+def roundHalfEven (x : Float) : M Int := do
+  let f := x.floor
+  let d := x - f
+  let fi ← floatToInt f
+  if d < 0.5 then pure fi
+  else if d > 0.5 then pure (fi + 1)
+  else pure (if fi % 2 == 0 then fi else fi + 1)
+
 /-! ### Integers: Python floors. -/
 
 def floordiv (a b : Int) : M Int :=

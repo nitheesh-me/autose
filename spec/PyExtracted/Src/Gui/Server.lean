@@ -20,6 +20,9 @@ def Py.«gui».«server».«_DEFAULT_PORTS» : (Py.Dict String String) :=
 def Py.«gui».«server».«_LOOPBACK_NAMES» : (List String) :=
   (Py.dedup (Py.dedup ["localhost", "127.0.0.1", "::1", "[::1]"]))
 
+def Py.«gui».«server».«_STREAM_PING_SECONDS» : Float :=
+  (15.0 : Float)
+
 def Py.«gui».«server».«__all__» : (List String) :=
   ["Dashboard", "create_dashboard", "STATIC_ROOT"]
 
