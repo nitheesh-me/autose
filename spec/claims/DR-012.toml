@@ -66,3 +66,19 @@ kind = "safety"
 scope = "model"
 reason = ""
 python = ["tui.approval.TerminalApprovalGate._decide", "tui.approval.TerminalApprovalGate.request"]
+
+[[claim]]
+id = "DR-012.c9"
+quote = 'Auto-approval comes only from `--yes` or a file outside the workspace that the user keeps.'
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.config.load_config", "logic.config._without_approval_grant"]
+
+[[claim]]
+id = "DR-012.c10"
+quote = '`y` runs the call once, as before.'
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["tui.approval.TerminalApprovalGate._decide"]

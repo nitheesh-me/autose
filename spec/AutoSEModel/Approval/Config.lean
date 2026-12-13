@@ -79,7 +79,7 @@ default, and never inferred from context"): whatever a workspace's `.autose/conf
 auto-approval is on only if `--yes` was passed or the user's own file turns it on; with neither,
 the result is the one an empty workspace file gives, and it is never on. Who authorized it is
 never the workspace file's to say either. -/
-@[dr_claim "DR-012.c6"]
+@[dr_claim "DR-012.c6" "DR-012.c9"]
 theorem workspace_file_never_grants :
     (∀ user ws : ApprovalSection, autoApprove false user ws = some true →
       user.autoApprove = some true) ∧
@@ -104,7 +104,7 @@ theorem workspace_file_never_grants :
 the result, both when it is layered over the user's file (`merge user ws`) and when it is the only
 file found (`merge {} ws`, the same function in the model: the user's side is empty); an
 `auto_approve: false` in it is kept. The warning is not modelled. -/
-@[dr_claim "DR-012.c7"]
+@[dr_claim "DR-012.c7" "DR-021.c10"]
 theorem workspace_grant_ignored :
     (∀ ws : ApprovalSection, (withoutGrant ws).autoApprove ≠ some true ∧
       (withoutGrant ws).authorizedBy = none) ∧

@@ -58,3 +58,19 @@ kind = "safety"
 scope = "model"
 reason = ""
 python = ["logic.common.agent.BaseAgent._stream_round", "logic.common.agent.BaseAgent._iterate"]
+
+[[claim]]
+id = "DR-014.c8"
+quote = 'The provider then sends the round again, once, as a non-streaming request'
+kind = "liveness"
+scope = "model"
+reason = ""
+python = ["logic.inference.openai_compatible.OpenAICompatibleChatModel.stream"]
+
+[[claim]]
+id = "DR-014.c9"
+quote = 'A stream that drops before any answer text was shown (reasoning alone does not count) is sent again with no mark, since no answer text on screen needs one.'
+kind = "ux"
+scope = "model"
+reason = ""
+python = ["logic.inference.openai_compatible.OpenAICompatibleChatModel.stream"]

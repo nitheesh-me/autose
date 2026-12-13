@@ -74,3 +74,11 @@ kind = "safety"
 scope = "model"
 reason = ""
 python = ["logic.session.setup_from_config", "logic.session._names_an_endpoint", "logic.session._setup_on_named_endpoint"]
+
+[[claim]]
+id = "DR-015.c10"
+quote = 'A runtime found by probing never gets a key configured for another provider.'
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.session.setup_from_config"]

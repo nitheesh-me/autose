@@ -33,16 +33,23 @@ def c6 : Prop := type_of% @AutoSE.AgentLoop.StoppedReply.retried_round_marked
 /-- "When no later reply is malformed, the text streamed after the last such line comes only from the replies that followed it." (DR-014.c7) -/
 def c7 : Prop := type_of% @AutoSE.AgentLoop.StoppedReply.after_last_mark_from_later_rounds
 
+/-- "The provider then sends the round again, once, as a non-streaming request" (DR-014.c8) -/
+def c8 : Prop := type_of% @AutoSE.AgentLoop.resent_once_and_marked
+
+/-- "A stream that drops before any answer text was shown (reasoning alone does not count) is sent
+again with no mark, since no answer text on screen needs one." (DR-014.c9) -/
+def c9 : Prop := type_of% @AutoSE.AgentLoop.resent_once_and_marked
+
 /-- DR-014 decides: one streamed generation per round: its final chunk carries the assembled result,
 the provider stitching tool calls by index, so no second request recovers them; a stream that
 ends unusably is an empty round, not resent, a non-streaming backend still works, and the text
 shown after a malformed reply comes only from the replies that followed it. -/
-def spec : Prop := c1 ∧ c2 ∧ c3 ∧ c4 ∧ c5 ∧ c6 ∧ c7
+def spec : Prop := c1 ∧ c2 ∧ c3 ∧ c4 ∧ c5 ∧ c6 ∧ c7 ∧ c8 ∧ c9
 
 /-- **DR-014**, the headline. -/
 @[dr_claim "DR-014"]
 theorem holds : spec :=
-  ⟨@AutoSE.AgentLoop.stream_calls_equal_complete, @AutoSE.AgentLoop.stitched_by_index, @AutoSE.AgentLoop.resent_once_and_marked, @AutoSE.AgentLoop.empty_stream_is_a_silent_turn, @AutoSE.Providers.Network.refused_stream_falls_back, @AutoSE.AgentLoop.StoppedReply.retried_round_marked, @AutoSE.AgentLoop.StoppedReply.after_last_mark_from_later_rounds⟩
+  ⟨@AutoSE.AgentLoop.stream_calls_equal_complete, @AutoSE.AgentLoop.stitched_by_index, @AutoSE.AgentLoop.resent_once_and_marked, @AutoSE.AgentLoop.empty_stream_is_a_silent_turn, @AutoSE.Providers.Network.refused_stream_falls_back, @AutoSE.AgentLoop.StoppedReply.retried_round_marked, @AutoSE.AgentLoop.StoppedReply.after_last_mark_from_later_rounds, @AutoSE.AgentLoop.resent_once_and_marked, @AutoSE.AgentLoop.resent_once_and_marked⟩
 
 end AutoSE.DR.DR_014
 

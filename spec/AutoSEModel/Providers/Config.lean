@@ -284,7 +284,7 @@ theorem configured_endpoint_kept (c : Inf) (mk d : Bool) (found : Found) (listed
 /-- **DR-015.c7**: explicit configuration (a model, or a provider or address of its own) bypasses
 probing entirely; and a runtime found by probing never gets a key configured for another
 provider. -/
-@[dr_claim "DR-015.c7"]
+@[dr_claim "DR-015.c7" "DR-015.c10"]
 theorem explicit_address_not_probed :
     (∀ c mk d found listed, (isReady c = true ∨ namesEndpoint c = true) →
       (setupFromConfig c mk d found listed).probed = false) ∧

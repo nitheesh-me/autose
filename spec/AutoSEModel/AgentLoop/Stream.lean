@@ -230,7 +230,7 @@ theorem any_resent_plain (xs : List Chunk) (h : ∀ ch ∈ xs, ch.resent = false
 stream dropped; the stream is marked as resent exactly when it dropped after showing text; and
 the text shown after the last mark is the answer the loop acts on. (The hypothesis says the
 endpoint's final result carries the text it streamed, as `_StreamAccumulator` assembles it.) -/
-@[dr_claim "DR-014.c3"]
+@[dr_claim "DR-014.c3" "DR-014.c8" "DR-014.c9"]
 theorem resent_once_and_marked (w : Wire)
     (hf : w.final.content = String.join (w.deltas.filter (· ≠ ""))) :
     (openaiStream w).2 ≤ 2 ∧ ((openaiStream w).2 = 2 ↔ w.dropped = true) ∧

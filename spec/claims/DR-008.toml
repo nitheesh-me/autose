@@ -58,3 +58,19 @@ kind = "safety"
 scope = "model"
 reason = ""
 python = ["logic.workflows.staged._remove_scratch", "logic.workflows.stages.validate_scratch_guard", "logic.workflows.stages.scratch_is_link"]
+
+[[claim]]
+id = "DR-008.c8"
+quote = 'A real `.autose-scratch` directory is still removed whole when the stage ends, whatever it holds'
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.workflows.staged._remove_scratch"]
+
+[[claim]]
+id = "DR-008.c9"
+quote = 'A link inside a real scratch directory is removed as a link; its target stays.'
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.workflows.staged._remove_scratch"]

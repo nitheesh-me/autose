@@ -48,16 +48,19 @@ theorem native_run_superseded : ¬ (nativeNeverRuns ∧ DR_006.ollamaNative) := 
   have hm : ("ollama", "OllamaChatModel") ∈ DR_006.providerModels := by decide
   exact h _ hm rfl
 
+/-- "A runtime found by probing never gets a key configured for another provider." (DR-015.c10) -/
+def c10 : Prop := type_of% @AutoSE.Providers.Config.explicit_address_not_probed
+
 /-- DR-015 decides: with nothing configured AutoSE finds the local runtime itself and needs no
 key; what it discovers (models, tool use, the window, the output reserve) is reported before
 work starts and stays overridable; a probe that fails is reported and skipped, and an endpoint
 the configuration names is asked, not probed. -/
-def spec : Prop := c1 ∧ c3 ∧ c4 ∧ c6 ∧ c7 ∧ c8 ∧ c9
+def spec : Prop := c1 ∧ c3 ∧ c4 ∧ c6 ∧ c7 ∧ c8 ∧ c9 ∧ c10
 
 /-- **DR-015**, the headline. -/
 @[dr_claim "DR-015"]
 theorem holds : spec :=
-  ⟨@AutoSE.Providers.Config.nothing_configured_is_local_and_keyless, @AutoSE.Providers.Config.no_tools_reported_before_work, @AutoSE.Providers.Config.reserved_output_within_bounds, @AutoSE.Providers.Config.configured_endpoint_kept, @AutoSE.Providers.Config.explicit_address_not_probed, @AutoSE.Providers.Config.unreachable_probe_reported_and_skipped, @AutoSE.Providers.Config.named_endpoint_asked_not_probed⟩
+  ⟨@AutoSE.Providers.Config.nothing_configured_is_local_and_keyless, @AutoSE.Providers.Config.no_tools_reported_before_work, @AutoSE.Providers.Config.reserved_output_within_bounds, @AutoSE.Providers.Config.configured_endpoint_kept, @AutoSE.Providers.Config.explicit_address_not_probed, @AutoSE.Providers.Config.unreachable_probe_reported_and_skipped, @AutoSE.Providers.Config.named_endpoint_asked_not_probed, @AutoSE.Providers.Config.explicit_address_not_probed⟩
 
 end AutoSE.DR.DR_015
 

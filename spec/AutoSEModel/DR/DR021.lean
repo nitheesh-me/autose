@@ -9,6 +9,7 @@ made every bound unlimited: `different_defaults_superseded`.
 
 -/
 import AutoSEModel.Providers.Config
+import AutoSEModel.Approval.Config
 import AutoSEModel.Tools.Output
 import AutoSEModel.Session.Limits
 
@@ -52,17 +53,39 @@ to `-1` (unlimited) for every bound. -/
 theorem different_defaults_superseded : ¬ defaultsDiffer := by
   unfold defaultsDiffer; decide
 
+/-- "Its `approval.auto_approve: true` and `approval.authorized_by` are ignored" (DR-021.c10) -/
+def c10 : Prop := type_of% @AutoSE.Approval.Config.workspace_grant_ignored
+
+open AutoSE.Providers.Config in
+/-- "An address from the user's own config file or `AUTOSE_BASE_URL` gets the key as before."
+(DR-021.c11): with `AUTOSE_BASE_URL` set, or when the address in use is not the one the workspace
+file named, the key in use is sent unchanged. -/
+@[dr_claim "DR-021.c11"]
+theorem user_address_keeps_key (key wsUrl url usual wsKey : String) :
+    withholdKey true key wsUrl url usual wsKey = key ∧
+    ((wsUrl = "" ∨ wsUrl ≠ url) → withholdKey false key wsUrl url usual wsKey = key) := by
+  refine ⟨by simp [withholdKey], fun h => ?_⟩
+  unfold withholdKey
+  by_cases hk : key = ""
+  · simp [hk]
+  · rcases h with h | h
+    · simp [hk, h]
+    · have : (wsUrl != url) = true := by simpa using h
+      simp [hk, this]
+
+def c11 : Prop := type_of% @user_address_keeps_key
+
 /-- DR-021 decides: every tuning knob and prompt lives in one repo-local `.autose/config.yaml`
 layered over the user's config, each prompt named and replaceable, each default the value that
 was hardcoded, a badly typed override an error naming its key, craft and forge in separate
 sections, and network-tool bounds deliberately not exposed; a workspace's own config cannot send
 a stored key to an address only it names. -/
-def spec : Prop := c1 ∧ c2 ∧ c3 ∧ c4 ∧ c5 ∧ c6 ∧ c7 ∧ c8 ∧ c9
+def spec : Prop := c1 ∧ c2 ∧ c3 ∧ c4 ∧ c5 ∧ c6 ∧ c7 ∧ c8 ∧ c9 ∧ c10 ∧ c11
 
 /-- **DR-021**, the headline. -/
 @[dr_claim "DR-021"]
 theorem holds : spec :=
-  ⟨@AutoSE.Providers.Config.every_prompt_has_a_name, @AutoSE.Providers.Config.absent_or_partial_changes_nothing, @AutoSE.Providers.Config.workspace_value_wins, @AutoSE.Providers.Config.network_bounds_not_tunable, @AutoSE.Providers.Config.craft_and_forge_separate, @AutoSE.Providers.Config.badly_typed_override_refused, @AutoSE.Providers.Config.session_section_has_exchange_cap, @AutoSE.Tools.Output.limit_at_least_floor, @AutoSE.Providers.Config.workspace_address_gets_no_user_key⟩
+  ⟨@AutoSE.Providers.Config.every_prompt_has_a_name, @AutoSE.Providers.Config.absent_or_partial_changes_nothing, @AutoSE.Providers.Config.workspace_value_wins, @AutoSE.Providers.Config.network_bounds_not_tunable, @AutoSE.Providers.Config.craft_and_forge_separate, @AutoSE.Providers.Config.badly_typed_override_refused, @AutoSE.Providers.Config.session_section_has_exchange_cap, @AutoSE.Tools.Output.limit_at_least_floor, @AutoSE.Providers.Config.workspace_address_gets_no_user_key, @AutoSE.Approval.Config.workspace_grant_ignored, user_address_keeps_key⟩
 
 end AutoSE.DR.DR_021
 

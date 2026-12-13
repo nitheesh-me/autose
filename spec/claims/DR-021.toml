@@ -74,3 +74,19 @@ kind = "safety"
 scope = "model"
 reason = ""
 python = ["logic.config._withhold_key_from_workspace_address", "logic.config._workspace_inference", "logic.config.load_config"]
+
+[[claim]]
+id = "DR-021.c10"
+quote = 'Its `approval.auto_approve: true` and `approval.authorized_by` are ignored'
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.config._without_approval_grant"]
+
+[[claim]]
+id = "DR-021.c11"
+quote = "An address from the user's own config file or `AUTOSE_BASE_URL` gets the key as before."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.config._withhold_key_from_workspace_address"]
