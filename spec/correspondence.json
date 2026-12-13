@@ -1,5 +1,5 @@
 {
- "commit": "682c94ede947f7d32ba9c45cb87f95c1d239e349",
+ "commit": "a88af563a1de796c114a3dba7e1a33836d73e56d",
  "part1": {
   "drs": [
    {
@@ -209,7 +209,17 @@
       "differential_tests": ["test_differential_agentloop.py::test_record_interrupted_in_the_summary", "test_differential_agentloop.py::test_record_reports_a_dropped_exchange", "test_differential_agentloop.py::test_session_record", "test_differential_agentloop.py::test_session_record_interrupted", "test_differential_cheap_loop.py::test_record_shows_the_whole_answer"]
      },
      {"id": "DR-004.c2", "kind": "architecture", "quote": "created fresh per agent `run()` call, discarded on return, even across a loopback re-invocation.", "scope": "model", "status": "proved", "reason": "", "theorems": [{"decl": "AutoSE.AgentLoop.fresh_memory_per_call", "file": "spec/AutoSEModel/AgentLoop/Loop.lean", "line": 508, "axioms": ["propext", "Classical.choice", "Quot.sound"]}], "python": ["logic.common.memory.AgentMemory", "logic.common.agent.BaseAgent.run", "logic.common.agent.BaseAgent.stream"], "differential_tests": ["test_differential_agentloop.py::test_agent_memory_sites"]},
-     {"id": "DR-004.c3", "kind": "bound", "quote": "Every scope has a hard cap and fails explicitly on overflow rather than growing unbounded.", "scope": "model", "status": "proved", "reason": "", "theorems": [{"decl": "AutoSE.Session.Store.session_memory_hard_cap", "file": "spec/AutoSEModel/Session/Store.lean", "line": 1216, "axioms": ["propext", "Classical.choice", "Quot.sound"]}], "python": ["logic.common.memory.SessionMemory", "logic.common.memory.RequestMemory.put", "logic.common.memory.ArtifactTooLargeError"], "differential_tests": ["test_differential_agentloop.py::test_put"]},
+     {
+      "id": "DR-004.c3",
+      "kind": "bound",
+      "quote": "Every scope has a hard cap and fails explicitly on overflow rather than growing unbounded.",
+      "scope": "model",
+      "status": "proved",
+      "reason": "",
+      "theorems": [{"decl": "AutoSE.DR.DR_004.put_over_cap_raises", "file": "spec/AutoSEModel/DR/DR004Py.lean", "line": 16, "axioms": ["propext", "Classical.choice", "Quot.sound"]}, {"decl": "AutoSE.Session.Store.session_memory_hard_cap", "file": "spec/AutoSEModel/Session/Store.lean", "line": 1216, "axioms": ["propext", "Classical.choice", "Quot.sound"]}],
+      "python": ["logic.common.memory.SessionMemory", "logic.common.memory.RequestMemory.put", "logic.common.memory.ArtifactTooLargeError"],
+      "differential_tests": ["test_differential_agentloop.py::test_put"]
+     },
      {
       "id": "DR-004.c4",
       "kind": "bound",
@@ -373,7 +383,7 @@
       "scope": "model",
       "status": "proved",
       "reason": "",
-      "theorems": [{"decl": "AutoSE.DR.DR_005.extracted_unverified_ids", "file": "spec/AutoSEModel/DR/DR005Py.lean", "line": 14, "axioms": ["propext", "Classical.choice", "Quot.sound"]}, {"decl": "AutoSE.unmet_feedback_names_ids", "file": "spec/AutoSEModel/Verdict.lean", "line": 171, "axioms": ["propext", "Classical.choice", "Quot.sound"]}],
+      "theorems": [{"decl": "AutoSE.DR.DR_005.extracted_unverified_ids", "file": "spec/AutoSEModel/DR/DR005Py.lean", "line": 17, "axioms": ["propext", "Classical.choice", "Quot.sound"]}, {"decl": "AutoSE.unmet_feedback_names_ids", "file": "spec/AutoSEModel/Verdict.lean", "line": 171, "axioms": ["propext", "Classical.choice", "Quot.sound"]}],
       "python": ["logic.workflows.verdict.derive_verdict", "logic.requirements.unverified_ids"],
       "differential_tests": ["test_differential.py::test_derive_verdict", "test_differential_pipeline.py::test_ledger_rendering"]
      },
@@ -406,7 +416,7 @@
       "scope": "model",
       "status": "proved",
       "reason": "",
-      "theorems": [{"decl": "AutoSE.DR.DR_005.extracted_keeps_planned_text", "file": "spec/AutoSEModel/DR/DR005Py.lean", "line": 88, "axioms": ["propext", "Classical.choice", "Quot.sound"]}, {"decl": "AutoSE.Pipeline.Ledger.downstream_updates_status_only", "file": "spec/AutoSEModel/Pipeline/Ledger.lean", "line": 528, "axioms": ["propext", "Classical.choice", "Quot.sound"]}],
+      "theorems": [{"decl": "AutoSE.DR.DR_005.extracted_feedback_notes_text", "file": "spec/AutoSEModel/DR/DR005Py.lean", "line": 117, "axioms": ["propext", "Classical.choice", "Quot.sound"]}, {"decl": "AutoSE.DR.DR_005.extracted_keeps_planned_text", "file": "spec/AutoSEModel/DR/DR005Py.lean", "line": 91, "axioms": ["propext", "Classical.choice", "Quot.sound"]}, {"decl": "AutoSE.Pipeline.Ledger.downstream_updates_status_only", "file": "spec/AutoSEModel/Pipeline/Ledger.lean", "line": 528, "axioms": ["propext", "Classical.choice", "Quot.sound"]}],
       "python": ["logic.requirements.keep_planned_text", "logic.workflows.staged.StagedWorkflow._adopt", "logic.workflows.staged._text_kept_feedback"],
       "differential_tests": ["test_differential_pipeline.py::test_keep_planned_text"]
      },
@@ -417,7 +427,7 @@
       "scope": "model",
       "status": "proved",
       "reason": "",
-      "theorems": [{"decl": "AutoSE.DR.DR_005.extracted_keeps_planned_text", "file": "spec/AutoSEModel/DR/DR005Py.lean", "line": 88, "axioms": ["propext", "Classical.choice", "Quot.sound"]}, {"decl": "AutoSE.DR.DR_005.whitespace_alone_not_other_text", "file": "spec/AutoSEModel/DR/DR005.lean", "line": 44, "axioms": ["propext"]}],
+      "theorems": [{"decl": "AutoSE.DR.DR_005.extracted_keeps_planned_text", "file": "spec/AutoSEModel/DR/DR005Py.lean", "line": 91, "axioms": ["propext", "Classical.choice", "Quot.sound"]}, {"decl": "AutoSE.DR.DR_005.whitespace_alone_not_other_text", "file": "spec/AutoSEModel/DR/DR005.lean", "line": 44, "axioms": ["propext"]}],
       "python": ["logic.requirements.keep_planned_text"],
       "differential_tests": ["test_differential_pipeline.py::test_keep_planned_text"]
      }
@@ -821,7 +831,7 @@
       "scope": "model",
       "status": "proved",
       "reason": "",
-      "theorems": [{"decl": "AutoSE.Approval.Facts.gated_set_defined_once", "file": "spec/AutoSEModel/Approval/Facts.lean", "line": 24, "axioms": ["propext", "Classical.choice", "Quot.sound"]}, {"decl": "AutoSE.DR.DR_012.extracted_requires_approval", "file": "spec/AutoSEModel/DR/DR012Py.lean", "line": 19, "axioms": ["propext"]}],
+      "theorems": [{"decl": "AutoSE.Approval.Facts.gated_set_defined_once", "file": "spec/AutoSEModel/Approval/Facts.lean", "line": 24, "axioms": ["propext", "Classical.choice", "Quot.sound"]}, {"decl": "AutoSE.DR.DR_012.extracted_policies", "file": "spec/AutoSEModel/DR/DR012Py.lean", "line": 67, "axioms": ["propext", "Quot.sound"]}, {"decl": "AutoSE.DR.DR_012.extracted_requires_approval", "file": "spec/AutoSEModel/DR/DR012Py.lean", "line": 19, "axioms": ["propext"]}],
       "python": ["logic.common.approval.requires_approval", "logic.common.approval.ApprovalPolicy.requires", "logic.common.approval.ApprovalPolicy.default"],
       "differential_tests": ["test_differential_approval.py::test_execute", "test_differential_approval.py::test_fact_tables_match_source"]
      },
@@ -832,7 +842,7 @@
       "scope": "model",
       "status": "proved",
       "reason": "",
-      "theorems": [{"decl": "AutoSE.Approval.Gate.summary_is_the_call", "file": "spec/AutoSEModel/Approval/GateClaims.lean", "line": 112, "axioms": ["propext", "Classical.choice", "Quot.sound"]}, {"decl": "AutoSE.DR.DR_012.summary_first", "file": "spec/AutoSEModel/DR/DR012Py.lean", "line": 83, "axioms": ["propext", "Classical.choice", "Quot.sound"]}],
+      "theorems": [{"decl": "AutoSE.Approval.Gate.summary_is_the_call", "file": "spec/AutoSEModel/Approval/GateClaims.lean", "line": 112, "axioms": ["propext", "Classical.choice", "Quot.sound"]}, {"decl": "AutoSE.DR.DR_012.summary_first", "file": "spec/AutoSEModel/DR/DR012Py.lean", "line": 140, "axioms": ["propext", "Classical.choice", "Quot.sound"]}],
       "python": ["logic.common.approval.ApprovalRequest", "logic.common.approval.ApprovalRequest.summary", "logic.common.execution.ToolExecutor._resolve_approval"],
       "differential_tests": ["test_differential_approval.py::test_execute", "test_differential_approval.py::test_summary"]
      },
@@ -1611,7 +1621,7 @@
       "scope": "model",
       "status": "proved",
       "reason": "",
-      "theorems": [{"decl": "AutoSE.Session.Journal.edit_approval_per_session", "file": "spec/AutoSEModel/Session/Journal.lean", "line": 917, "axioms": ["propext"]}],
+      "theorems": [{"decl": "AutoSE.DR.DR_012.extracted_policies", "file": "spec/AutoSEModel/DR/DR012Py.lean", "line": 67, "axioms": ["propext", "Quot.sound"]}, {"decl": "AutoSE.Session.Journal.edit_approval_per_session", "file": "spec/AutoSEModel/Session/Journal.lean", "line": 917, "axioms": ["propext"]}],
       "python": ["logic.common.approval.ApprovalPolicy.including_edits", "logic.common.approval.ApprovalPolicy.gates_edits", "logic.session.Session.approval_policy"],
       "differential_tests": []
      },
@@ -1710,7 +1720,7 @@
       "scope": "model",
       "status": "proved",
       "reason": "",
-      "theorems": [{"decl": "AutoSE.Tools.Stages.git_tools_read_only_everywhere", "file": "spec/AutoSEModel/Tools/Stages.lean", "line": 171, "axioms": ["propext"]}],
+      "theorems": [{"decl": "AutoSE.DR.DR_012.extracted_policies", "file": "spec/AutoSEModel/DR/DR012Py.lean", "line": 67, "axioms": ["propext", "Quot.sound"]}, {"decl": "AutoSE.Tools.Stages.git_tools_read_only_everywhere", "file": "spec/AutoSEModel/Tools/Stages.lean", "line": 171, "axioms": ["propext"]}],
       "python": ["logic.workflows.stages._read_only", "logic.common.approval.ApprovalPolicy.requires", "logic.common.approval.requires_approval"],
       "differential_tests": ["test_differential_approval.py::test_execute", "test_differential_approval.py::test_fact_tables_match_source", "test_differential_tools.py::test_fact_tables"]
      },
@@ -1835,7 +1845,7 @@
       "scope": "model",
       "status": "proved",
       "reason": "",
-      "theorems": [{"decl": "AutoSE.DR.DR_026.extracted_safe_id_cannot_escape", "file": "spec/AutoSEModel/DR/DR026Py.lean", "line": 36, "axioms": ["propext", "Classical.choice", "Quot.sound"]}, {"decl": "AutoSE.Session.Store.safe_id_cannot_escape", "file": "spec/AutoSEModel/Session/Store.lean", "line": 44, "axioms": ["propext", "Classical.choice", "Quot.sound"]}],
+      "theorems": [{"decl": "AutoSE.DR.DR_026.extracted_path_in_sessions_dir", "file": "spec/AutoSEModel/DR/DR026Py.lean", "line": 147, "axioms": ["propext", "Classical.choice", "Quot.sound"]}, {"decl": "AutoSE.DR.DR_026.extracted_safe_id_cannot_escape", "file": "spec/AutoSEModel/DR/DR026Py.lean", "line": 36, "axioms": ["propext", "Classical.choice", "Quot.sound"]}, {"decl": "AutoSE.Session.Store.safe_id_cannot_escape", "file": "spec/AutoSEModel/Session/Store.lean", "line": 44, "axioms": ["propext", "Classical.choice", "Quot.sound"]}],
       "python": ["logic.persistence._safe_id", "logic.persistence.FileSessionStore._path"],
       "differential_tests": ["test_differential_session.py::test_safe_id"]
      },
@@ -5548,7 +5558,17 @@
     "dr": "DR-086",
     "title": "Commands Run in a Sandbox",
     "claims": [
-     {"id": "DR-086.c1", "kind": "safety", "quote": "The workspace read-write. It is the only read-write entry.", "scope": "model", "status": "proved", "reason": "", "theorems": [{"decl": "AutoSE.Tools.Sandbox.write_persists_only_in_workspace", "file": "spec/AutoSEModel/Tools/Sandbox.lean", "line": 187, "axioms": ["propext", "Quot.sound"]}], "python": ["logic.common.sandbox.mount_table", "logic.common.sandbox.resolve_mount"], "differential_tests": ["test_differential_sandbox.py::test_mount_table", "test_differential_sandbox.py::test_resolve_mount"]},
+     {
+      "id": "DR-086.c1",
+      "kind": "safety",
+      "quote": "The workspace read-write. It is the only read-write entry.",
+      "scope": "model",
+      "status": "proved",
+      "reason": "",
+      "theorems": [{"decl": "AutoSE.DR.DR_086.extracted_rw_only_workspace", "file": "spec/AutoSEModel/DR/DR086Py.lean", "line": 397, "axioms": ["propext", "Classical.choice", "Quot.sound"]}, {"decl": "AutoSE.Tools.Sandbox.write_persists_only_in_workspace", "file": "spec/AutoSEModel/Tools/Sandbox.lean", "line": 187, "axioms": ["propext", "Quot.sound"]}],
+      "python": ["logic.common.sandbox.mount_table", "logic.common.sandbox.resolve_mount"],
+      "differential_tests": ["test_differential_sandbox.py::test_mount_table", "test_differential_sandbox.py::test_resolve_mount"]
+     },
      {
       "id": "DR-086.c2",
       "kind": "safety",
@@ -5560,8 +5580,28 @@
       "python": ["logic.common.sandbox.resolve_mount"],
       "differential_tests": ["test_differential_sandbox.py::test_resolve_mount"]
      },
-     {"id": "DR-086.c3", "kind": "safety", "quote": "Secrets hidden, wherever they are and last, so no entry above can show them again", "scope": "model", "status": "proved", "reason": "", "theorems": [{"decl": "AutoSE.Tools.Sandbox.hidden_stays_hidden", "file": "spec/AutoSEModel/Tools/Sandbox.lean", "line": 200, "axioms": ["propext", "Quot.sound"]}], "python": ["logic.common.sandbox.mount_table", "logic.common.sandbox.resolve_mount"], "differential_tests": ["test_differential_sandbox.py::test_mount_table", "test_differential_sandbox.py::test_resolve_mount"]},
-     {"id": "DR-086.c4", "kind": "safety", "quote": "The home directory replaced by an empty directory in memory.", "scope": "model", "status": "proved", "reason": "", "theorems": [{"decl": "AutoSE.Tools.Sandbox.home_is_a_stand_in", "file": "spec/AutoSEModel/Tools/Sandbox.lean", "line": 228, "axioms": ["propext", "Classical.choice", "Quot.sound"]}], "python": ["logic.common.sandbox.mount_table", "logic.common.sandbox.resolve_mount"], "differential_tests": ["test_differential_sandbox.py::test_mount_table", "test_differential_sandbox.py::test_resolve_mount"]},
+     {
+      "id": "DR-086.c3",
+      "kind": "safety",
+      "quote": "Secrets hidden, wherever they are and last, so no entry above can show them again",
+      "scope": "model",
+      "status": "proved",
+      "reason": "",
+      "theorems": [{"decl": "AutoSE.DR.DR_086.extracted_hidden_last", "file": "spec/AutoSEModel/DR/DR086Py.lean", "line": 406, "axioms": ["propext", "Classical.choice", "Quot.sound"]}, {"decl": "AutoSE.Tools.Sandbox.hidden_stays_hidden", "file": "spec/AutoSEModel/Tools/Sandbox.lean", "line": 200, "axioms": ["propext", "Quot.sound"]}],
+      "python": ["logic.common.sandbox.mount_table", "logic.common.sandbox.resolve_mount"],
+      "differential_tests": ["test_differential_sandbox.py::test_mount_table", "test_differential_sandbox.py::test_resolve_mount"]
+     },
+     {
+      "id": "DR-086.c4",
+      "kind": "safety",
+      "quote": "The home directory replaced by an empty directory in memory.",
+      "scope": "model",
+      "status": "proved",
+      "reason": "",
+      "theorems": [{"decl": "AutoSE.DR.DR_086.extracted_home_in_memory", "file": "spec/AutoSEModel/DR/DR086Py.lean", "line": 418, "axioms": ["propext", "Classical.choice", "Quot.sound"]}, {"decl": "AutoSE.Tools.Sandbox.home_is_a_stand_in", "file": "spec/AutoSEModel/Tools/Sandbox.lean", "line": 228, "axioms": ["propext", "Classical.choice", "Quot.sound"]}],
+      "python": ["logic.common.sandbox.mount_table", "logic.common.sandbox.resolve_mount"],
+      "differential_tests": ["test_differential_sandbox.py::test_mount_table", "test_differential_sandbox.py::test_resolve_mount"]
+     },
      {
       "id": "DR-086.c5",
       "kind": "safety",
