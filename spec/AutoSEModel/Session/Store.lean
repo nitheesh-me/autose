@@ -13,6 +13,7 @@ size (`_trace_size`, an oracle) and its counts. Characters are ASCII for `_safe_
 File-system effects are explicit steps; mtimes are numbers.
 -/
 import AutoSEModel.Trace
+import PyExtracted.Prelude
 import AutoSEModel.Outcome
 import AutoSEModel.AgentLoop.Memory
 
@@ -20,7 +21,12 @@ namespace AutoSE.Session.Store
 
 /-! ### Ids and file names -/
 
-def safeChar (c : Char) : Bool := c.isAlphanum || c == '-' || c == '_'
+/-- `character.isalnum() or character in "-_"`: Python's `str.isalnum` is Unicode (letters and
+digits of every script), as `Py.Str.isalnum` is. -/
+def safeChar (c : Char) : Bool :=
+  Py.Str.inRanges Py.Unicode.alphaRanges c || Py.Str.inRanges Py.Unicode.decimalRanges c ||
+    Py.Str.inRanges Py.Unicode.digitRanges c || Py.Str.inRanges Py.Unicode.numericRanges c ||
+    c == '-' || c == '_'
 
 /-- `_safe_id`. -/
 @[py_mirror "logic.persistence._safe_id"]
@@ -31,7 +37,7 @@ theorem safeId_chars (s : String) : ∀ c ∈ (safeId s).toList, safeChar c = tr
   intro c hc
   unfold safeId at hc
   split at hc
-  · revert c; decide
+  · revert c; decide +kernel
   · rw [String.toList_ofList] at hc; exact (List.mem_filter.mp hc).2
 
 /-- DR-026.c5: what `_path` puts before `.json` is one non-empty path component made of
@@ -42,9 +48,9 @@ theorem safe_id_cannot_escape (s : String) :
     '/' ∉ (safeId s).toList ∧ '.' ∉ (safeId s).toList ∧ '\\' ∉ (safeId s).toList ∧
     (safeId s).toList ≠ [] := by
   refine ⟨fun h => ?_, fun h => ?_, fun h => ?_, ?_⟩
-  · have := safeId_chars s _ h; revert this; decide
-  · have := safeId_chars s _ h; revert this; decide
-  · have := safeId_chars s _ h; revert this; decide
+  · have := safeId_chars s _ h; revert this; decide +kernel
+  · have := safeId_chars s _ h; revert this; decide +kernel
+  · have := safeId_chars s _ h; revert this; decide +kernel
   · unfold safeId; split
     · decide
     · rename_i h; rw [String.toList_ofList]; simpa using h

@@ -294,7 +294,7 @@ def test_rotate(model, tmp_path_factory, mtimes, max_artifacts):
 
 @mirrors("logic.common.agent._is_error_result")
 @SETTINGS
-@given(content=st.text(alphabet=" \tErRoOfFuUsSdDnNtT:x", max_size=12))
+@given(content=st.text(alphabet=" \t\x0b\x0c\x1c\x85\xa0\u3000ErRoOfFuUsSdDnNtT:x", max_size=12))
 def test_is_error_result(model, content):
     assert model("tools_is_error_result", content=content) == _is_error_result(content)
 

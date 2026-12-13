@@ -87,7 +87,7 @@ class _Agent(BaseAgent):
 
 CALL = st.sampled_from(["read", "same", "write"])
 REPLY = st.one_of(
-    st.tuples(st.just("ok"), st.sampled_from(["", " ", "\n", "Answer.", "Let me look."]),
+    st.tuples(st.just("ok"), st.sampled_from(["", " ", "\n", "\xa0", "\u3000\x0b", "Answer.", "Let me look."]),
               st.lists(CALL, max_size=2), st.sampled_from(["stop", "length", ""])),
     st.just(("malformed",)),
     st.just(("failed",)),

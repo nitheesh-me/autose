@@ -6,18 +6,19 @@ A run's steps, kept with it (DR-055):
 * the trace's place in `TurnRecord.to_dict` / `from_dict` and `Session.restore`;
 * `GET /api/steps` (`SessionBridge.steps`, `server._turn_of`).
 
-Abstractions. Text is a `List Char` and whitespace is `Char.isWhitespace` (Python's
-`str.strip` family also strips non-ASCII spaces). `str(value)` of a container cut at the depth
+Abstractions. Text is a `List Char` and whitespace is Python's (`Py.Str.isSpaceChar`, what the
+`str.strip` family strips). `str(value)` of a container cut at the depth
 limit is an oracle. Floats are not distinguished from integers.
 -/
 import AutoSEModel.Trace
+import PyExtracted.Prelude
 
 namespace AutoSE.Session.Steps
 
 /-! ### Cutting text (DR-055.c4) -/
 
-def rstrip (s : List Char) : List Char := (s.reverse.dropWhile Char.isWhitespace).reverse
-def lstrip (s : List Char) : List Char := s.dropWhile Char.isWhitespace
+def rstrip (s : List Char) : List Char := (s.reverse.dropWhile Py.Str.isSpaceChar).reverse
+def lstrip (s : List Char) : List Char := s.dropWhile Py.Str.isSpaceChar
 
 /-- `_text(value, limit)`. -/
 @[py_mirror "logic.common.trace._text"]
@@ -40,7 +41,7 @@ theorem length_dropWhile_le' (p : Char → Bool) : ∀ (l : List Char),
     · simp
 
 theorem length_rstrip_le (s : List Char) : (rstrip s).length ≤ s.length := by
-  unfold rstrip; simpa using length_dropWhile_le' Char.isWhitespace s.reverse
+  unfold rstrip; simpa using length_dropWhile_le' Py.Str.isSpaceChar s.reverse
 
 theorem length_lstrip_le (s : List Char) : (lstrip s).length ≤ s.length := by
   unfold lstrip; exact length_dropWhile_le' _ _

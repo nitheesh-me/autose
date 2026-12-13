@@ -290,7 +290,9 @@ def test_undo_last_change(model, tmp_path_factory, turns, fs):
 
 @mirrors("logic.persistence._safe_id")
 @SETTINGS
-@given(s=st.text(alphabet="ab9-_./\\ :.", max_size=8))
+@given(s=st.text(alphabet=st.one_of(st.sampled_from("ab9-_./\\ :.é日٣Ⅳ²"),
+                                    st.characters(codec="utf-8", max_codepoint=0xFFFF)), max_size=8))
+@example(s="é日٣Ⅳ²/..")
 def test_safe_id(model, s):
     assert model("session_safe_id", s=s) == _safe_id(s)
 
@@ -593,7 +595,7 @@ def test_counted(model, limit, k):
 # -- traces ------------------------------------------------------------------------
 
 
-TEXT = st.text(alphabet="ab \n", max_size=30)
+TEXT = st.text(alphabet="ab \n\x0b\x0c\x85\xa0\u3000", max_size=30)
 
 
 @mirrors("logic.common.trace._text")
@@ -605,7 +607,7 @@ def test_text_cut(model, s, limit):
 
 @mirrors("logic.common.trace._preview")
 @SETTINGS
-@given(s=st.text(alphabet="ab \n", min_size=590, max_size=640))
+@given(s=st.text(alphabet="ab \n\x0b\xa0\u3000", min_size=590, max_size=640))
 def test_preview(model, s):
     assert model("session_preview", s=s) == list(_preview(s))
 

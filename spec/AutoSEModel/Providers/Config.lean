@@ -9,6 +9,7 @@ Effects are oracle inputs: the environment, the credentials file (`stored`), wha
 finds, what a probe's catalog answers. A YAML value is a `PyVal` (scalars) or a `Y` tree.
 -/
 import AutoSEModel.Trace
+import PyExtracted.Prelude
 import AutoSEModel.Providers.Network
 import AutoSEModel.AgentLoop.Memory
 
@@ -32,11 +33,12 @@ def registry : List (String × String × Bool × Bool) :=
 def defaultProvider : String := "ollama"
 def defaultBaseUrl : String := "http://localhost:11434/v1"
 
-/-- `str.strip()` on ASCII text, as a character list (kernel-evaluable, unlike `String.trim`). -/
+/-- `str.strip()`, as a character list (kernel-evaluable, unlike `String.trim`): Python's
+whitespace (`Py.Str.isSpaceChar`). -/
 def trimL (l : List Char) : List Char :=
-  ((l.dropWhile Char.isWhitespace).reverse.dropWhile Char.isWhitespace).reverse
+  ((l.dropWhile Py.Str.isSpaceChar).reverse.dropWhile Py.Str.isSpaceChar).reverse
 
-/-- Python's `str.strip()` on ASCII text. -/
+/-- Python's `str.strip()`. -/
 def stripStr (s : String) : String := String.ofList (trimL s.toList)
 
 /-- `available_providers().get(provider.strip().lower())`. -/

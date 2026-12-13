@@ -25,11 +25,12 @@ Abstracted:
 * message text is abstracted: a nudge is named by which notice it carries.
 -/
 import AutoSEModel.Trace
+import PyExtracted.Prelude
 
 namespace AutoSE.AgentLoop
 
-/-- Python `not s.strip()` (on the whitespace the differential tests draw from). -/
-def blank (s : String) : Bool := s.toList.all Char.isWhitespace
+/-- `not text.strip()`: only Python whitespace (`str.isspace`, `Py.Str.isSpaceChar`). -/
+def blank (s : String) : Bool := s.toList.all Py.Str.isSpaceChar
 
 /-- One tool call of a round, with what running it did. -/
 structure Call where

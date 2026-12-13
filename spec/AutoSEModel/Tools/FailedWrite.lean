@@ -9,6 +9,7 @@ the executor actually ran the handler (`ToolResult.executed`). Before #58 the lo
 it, which is what DR-070.c5's old witness (`onCallBefore` below) shows.
 -/
 import AutoSEModel.Trace
+import PyExtracted.Prelude
 
 namespace AutoSE.Tools.FailedWrite
 
@@ -43,10 +44,12 @@ structure Call where
   deriving DecidableEq, Repr
 
 /-- `_is_error_result`: the result, left-stripped, first 40 characters, lowercased, starts
-with `error`, `refused` or `not run`. Lowercasing and whitespace are ASCII here. -/
+with `error`, `refused` or `not run`. Whitespace is Python's (`Py.Str.isSpaceChar`);
+lowercasing is ASCII, which decides the same prefixes (no other character lowercases to one of
+their letters). -/
 @[py_mirror "logic.common.agent._is_error_result"]
 def isErrorResult (content : String) : Bool :=
-  let head := ((content.toList.dropWhile Char.isWhitespace).take 40).map Char.toLower
+  let head := ((content.toList.dropWhile Py.Str.isSpaceChar).take 40).map Char.toLower
   "error".toList.isPrefixOf head || "refused".toList.isPrefixOf head ||
     "not run".toList.isPrefixOf head
 
@@ -346,7 +349,7 @@ theorem denial_not_recorded (r : Record) (c : Call) (k : Key) (rest : String)
     (hd : c.result = "Denied: the user did not approve this '" ++ rest) :
     isErrorResult c.result = false ∧ lookup (onCall r c).record k = 0 := by
   have he : isErrorResult c.result = false := by
-    rw [hd]; simp [isErrorResult, String.toList_append, List.isPrefixOf]
+    rw [hd]; simp [isErrorResult, String.toList_append, List.isPrefixOf, Py.Str.isSpaceChar]
   refine ⟨he, ?_⟩
   have hf := forget_fresh r c (fun k' h => by rw [hk] at h; cases h; exact hfresh)
   simp only [onCall, hw, hk, hf, hfresh, he]
