@@ -111,6 +111,7 @@ def compute(root: Path, man: dict[str, Any]) -> dict[str, Any]:
     # production -> [translated, refused]; and per module the same for the heatmap.
     counts: dict[str, list[int]] = defaultdict(lambda: [0, 0])
     import_kind: dict[tuple[str, int], str] = {}  # (module, line) -> Import / ImportFrom
+    def_nodes: dict[str, int] = defaultdict(int)  # definition -> AST nodes it holds (for the treemap)
     per_mod: dict[str, dict[str, list[int]]] = defaultdict(lambda: defaultdict(lambda: [0, 0]))
     for module, spans in sorted(by_module.items()):
         rel = module.replace(".", "/")
@@ -138,6 +139,7 @@ def compute(root: Path, man: dict[str, Any]) -> dict[str, Any]:
             elif not isinstance(node, (ast.expr_context, ast.Module)):
                 owner = _owner(spans, line)
                 if owner is not None:
+                    def_nodes[owner] += 1
                     slot = 0 if fns[owner]["ok"] else 1
                     for prod in [type(node).__name__, *_variants(node, parents)]:
                         counts[prod][slot] += 1
@@ -172,21 +174,30 @@ def compute(root: Path, man: dict[str, Any]) -> dict[str, Any]:
                 seen_total += 1
         groups.append({"asdl": asdl, "rows": rows})
 
-    # Heatmap: modules x the most frequent plain productions.
-    plain = sorted((p for p in counts if " · " not in p), key=lambda p: -sum(counts[p]))[:22]
+    # Heatmap: packages (a module's containing package) x the most frequent plain productions.
+    plain = sorted((p for p in counts if " · " not in p), key=lambda p: -sum(counts[p]))[:12]
+    per_pkg: dict[str, dict[str, list[int]]] = defaultdict(lambda: defaultdict(lambda: [0, 0]))
+    pkg_modules: dict[str, int] = defaultdict(int)
+    for module, prods in per_mod.items():
+        pkg = module.rsplit(".", 1)[0] if "." in module else module
+        pkg_modules[pkg] += 1
+        for prod, (t, r) in prods.items():
+            per_pkg[pkg][prod][0] += t
+            per_pkg[pkg][prod][1] += r
     heat = []
-    for module in sorted(per_mod):
+    for pkg in sorted(per_pkg):
         cells = []
         for p in plain:
-            t, r = per_mod[module].get(p, [0, 0])
+            t, r = per_pkg[pkg].get(p, [0, 0])
             cells.append([t, t + r])
-        tot = [sum(v[0] for k, v in per_mod[module].items() if " · " not in k),
-               sum(v[0] + v[1] for k, v in per_mod[module].items() if " · " not in k)]
-        heat.append({"module": module, "cells": cells, "all": tot})
+        tot = [sum(v[0] for k, v in per_pkg[pkg].items() if " · " not in k),
+               sum(v[0] + v[1] for k, v in per_pkg[pkg].items() if " · " not in k)]
+        heat.append({"package": pkg, "modules": pkg_modules[pkg], "cells": cells, "all": tot})
 
     n_cons = sum(len(c) for _, c in productions())
     return {
         "python": ".".join(map(str, sys.version_info[:3])),
+        "def_nodes": dict(def_nodes),
         "groups": groups, "columns": plain, "heatmap": heat,
         "productions": n_cons, "productions_seen": seen_total,
         # A production is supported when some occurrence lies in a translated definition.

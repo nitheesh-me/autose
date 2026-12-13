@@ -436,3 +436,42 @@ def test_grammar_coverage_charges_nodes_to_the_innermost_definition(tmp_path):
     assert (rows["ClassDef"]["translated"], rows["ClassDef"]["total"]) == (1, 1)
     assert rows["Lambda"]["total"] and not rows["Lambda"]["translated"]
     assert cov["productions_supported"] >= 3
+
+
+def test_squarify_fills_the_rectangle_in_proportion():
+    """Each tile's area is its share of the whole, and the tiles stay inside the rectangle."""
+    from scripts.report.treemap import squarify
+
+    weights = [6, 6, 4, 3, 2, 2, 1]
+    tiles = squarify(weights, (0, 0, 600, 400))
+    total = 600 * 400
+    for w, (x, y, tw, th) in zip(weights, tiles, strict=True):
+        assert abs(tw * th - total * w / sum(weights)) < 1e-6
+        assert x >= -1e-9 and y >= -1e-9 and x + tw <= 600 + 1e-9 and y + th <= 400 + 1e-9
+    assert abs(sum(tw * th for _, _, tw, th in tiles) - total) < 1e-6
+
+
+def test_grammar_coverage_counts_alternatives_by_definition(tmp_path):
+    """The grammar parser charges each matched alternative to the definition holding it: a `with`
+    in a refused function is an untranslated match of with_stmt, a `return` in a translated one a
+    translated match of return_stmt."""
+    from scripts.report import grammar_coverage
+
+    (tmp_path / "src").mkdir()
+    (tmp_path / "src" / "m.py").write_text(
+        "def ok(x):\n"
+        "    return x + 1\n"
+        "def bad(p):\n"
+        "    with p:\n"
+        "        pass\n")
+    man = {"functions": {
+        "m.ok": {"module": "m", "line": 1, "end_line": 2, "ok": True},
+        "m.bad": {"module": "m", "line": 3, "end_line": 5, "ok": False},
+    }, "types": {}}
+    cov = grammar_coverage.compute(tmp_path, man, tmp_path / "cache")
+    rules = {r["name"]: r for r in cov["rules"]}
+    assert (rules["return_stmt"]["translated"], rules["return_stmt"]["total"]) == (1, 1)
+    assert (rules["with_stmt"]["translated"], rules["with_stmt"]["total"]) == (0, 1)
+    assert "railroad-diagram" in rules["with_stmt"]["svg"]
+    assert rules["lambdef"]["total"] == 0 and rules["lambdef"]["svg"] == ""
+    assert not any(r["name"].startswith("invalid_") for r in cov["rules"])

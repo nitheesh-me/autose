@@ -64,6 +64,8 @@ testpaths = ["tests"]
 line-length = 90
 target-version = "py311"
 src = ["src", "tests"]
+# Third-party code vendored for the report, kept as published.
+extend-exclude = ["scripts/report/third_party"]
 
 [tool.ruff.lint]
 select = [

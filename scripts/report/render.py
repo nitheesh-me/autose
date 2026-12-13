@@ -817,89 +817,281 @@ class Site:
         return (f'<a class="tag t-xfail" href="../extract/index.html" title="{e(x["reason"])}">'
                 f'not extracted: {e(x["root"] or x["reason"].split(":")[0])}</a>')
 
-    def grammar_sections(self, a: dict | None) -> str:
-        """Python grammar production coverage, and the module × node-kind heatmap."""
+    def grammar_sections(self, x: dict) -> str:
+        """Grammar coverage (railroad diagrams of CPython's PEG grammar), the code treemap, and the
+        AST node table behind them. Charts follow the report's one-hue sequential scale; every chart
+        has hover/focus details and a table view."""
+        a, gr = x.get("ast"), x.get("grammar")
         if not a:
             return ""
 
-        def status(r: dict) -> str:
-            if not r["total"]:
-                return '<span class="tag">unused in src/</span>'
-            if r["translated"]:
-                return '<span class="tag t-ok">supported</span>'
-            return '<span class="tag t-xfail">not yet</span>'
+        def pct(t: int, n: int) -> str:
+            return f"{round(100 * t / n)}%" if n else "–"
 
+        def meter(t: int, n: int) -> str:
+            w = 100 * t / n if n else 0
+            return f'<span class="qm" aria-hidden="true"><span style="width:{w:.1f}%"></span></span>'
+
+        # -- what to support next (constructs that refuse definitions themselves)
+        gaps = [r for g in a["groups"] for r in g["rows"]
+                if (r["total"] and not r["translated"]) or r["refused_directly"]]
+        gaps.sort(key=lambda r: (-r["refused_directly"], -(r["total"] - r["translated"])))
+        gaps = gaps[:12]
+        top = max([r["refused_directly"] for r in gaps] + [1])
+        gap_rows = "".join(
+            f'<li tabindex="0" title="{e(r["production"])}: {r["refused_directly"]} definitions refused directly; '
+            f'{r["total"] - r["translated"]} of {r["total"]} occurrences untranslated">'
+            f'<span><code>{e(r["production"])}</code></span>'
+            f'<span class="gbar"><span style="width:{100 * r["refused_directly"] / top:.1f}%"></span></span>'
+            f'<span class="gval">{r["refused_directly"] or "–"}'
+            f'<span class="muted"> · {r["total"] - r["translated"]} untranslated</span></span></li>'
+            for r in gaps)
+
+        # -- railroad diagrams, one per grammar rule
+        rr_html, rr_tiles = "", ""
+        if gr:
+            items = []
+            for r in gr["rules"]:
+                used = sum(1 for al in r["alts"] if al["total"])
+                gap = any(al["total"] and al["translated"] < al["total"] for al in r["alts"])
+                body = (r["svg"] or '<p class="small muted">Not used in <code>src/</code>.</p>')
+                items.append(
+                    f'<details class="rule" id="rule-{e(r["name"])}" data-name="{e(r["name"])}" '
+                    f'data-used="{int(bool(r["total"]))}" data-gap="{int(gap)}">'
+                    f'<summary><code class="rn">{e(r["name"])}</code>{meter(r["translated"], r["total"])}'
+                    f'<span class="num">{r["translated"]:,} / {r["total"]:,}</span>'
+                    f'<span class="num">{pct(r["translated"], r["total"])}</span>'
+                    f'<span class="small muted">{used} of {len(r["alts"])} alternatives used</span></summary>'
+                    f'<div class="rrwrap">{body}</div>'
+                    f'<details class="gtext"><summary class="small muted">grammar text</summary>'
+                    f'<pre>{e(r["text"])}</pre></details></details>')
+            legend = "".join(f'<span class="sw q{i}"></span><span class="lt">{20 * i}–{20 * i + 20}%</span>'
+                             for i in range(5))
+            rr_tiles = f"""
+  <div class="tile"><span class="lbl">Grammar rules supported</span>
+    <span class="big">{gr["rules_supported"]}<span class="of">/ {gr["rules_used"]}</span></span>
+    <span class="small muted">used in <code>src/</code>; {gr["rules_total"]} in the grammar</span></div>
+  <div class="tile"><span class="lbl">Alternatives supported</span>
+    <span class="big">{gr["alts_supported"]}<span class="of">/ {gr["alts_used"]}</span></span>
+    <span class="small muted">used in <code>src/</code>; {gr["alts_total"]} in the grammar</span></div>"""
+            rr_html = f"""
+<h3>Rule by rule</h3>
+<p class="small muted">Each rule of the grammar as a railroad diagram: one track per alternative, shaded by the
+share of its matches in <code>src/</code> that lie in translated definitions, with the counts on the track; a
+dashed track is not used in <code>src/</code>. Click a rule name inside a diagram to go to that rule.</p>
+<div class="controls">
+  <input type="search" id="rrq" placeholder="Find a rule…" aria-label="Find a grammar rule">
+  <label><input type="checkbox" id="rrgap"> Only rules with untranslated matches</label>
+  <label><input type="checkbox" id="rrunused"> Show rules unused in src/</label>
+  <button type="button" id="rropen">Expand all</button> <button type="button" id="rrclose">Collapse all</button>
+</div>
+<div class="legend" aria-hidden="true">{legend}<span class="sw dash"></span><span class="lt">unused in src/</span></div>
+<div class="rules" id="rrlist">{"".join(items)}</div>"""
+
+        # -- treemap: packages > modules > definitions, area = AST nodes
+        tm = self.treemap_svg(x)
+
+        # -- the table view: every AST node kind
         groups = []
         for g in a["groups"]:
+            used = [r for r in g["rows"] if r["total"] or r["refused_directly"]]
+            unused = [r["production"] for r in g["rows"] if not r["variant"] and not r["total"]]
+            if not used and not unused:
+                continue
             rows = []
-            for r in g["rows"]:
-                if r["variant"] and not r["total"] and not r["refused_directly"]:
-                    continue
-                name = (f'<span class="muted">↳</span> <code>{e(r["production"])}</code>' if r["variant"]
+            for r in sorted(used, key=lambda r: -r["total"]):
+                name = (f'<span class="muted">↳ </span><code>{e(r["production"])}</code>' if r["variant"]
                         else f'<code>{e(r["production"])}</code>')
                 rows.append(
-                    f'<tr data-unused="{int(not r["total"])}"><td>{name}</td><td>{status(r)}</td>'
-                    f'<td>{ratio_bar(r["translated"], r["total"], r["production"])}</td>'
+                    f'<tr data-name="{e(r["production"].lower())}" data-total="{r["total"]}" '
+                    f'data-pct="{r["translated"] / r["total"] if r["total"] else 0:.4f}" '
+                    f'data-refused="{r["refused_directly"]}">'
+                    f'<td>{name}</td><td>{meter(r["translated"], r["total"])}</td>'
+                    f'<td class="num">{r["translated"]:,} / {r["total"]:,}</td>'
+                    f'<td class="num">{pct(r["translated"], r["total"])}</td>'
                     f'<td class="num">{r["refused_directly"] or ""}</td></tr>')
-            seen = sum(1 for r in g["rows"] if not r["variant"] and r["total"])
-            sup = sum(1 for r in g["rows"] if not r["variant"] and r["translated"])
-            cons = sum(1 for r in g["rows"] if not r["variant"])
-            groups.append(
-                f'<tbody><tr class="group"><th colspan="4"><code>{e(g["asdl"])}</code> '
-                f'<span class="small muted">{sup} supported · {seen} used in src/ · {cons} in the grammar'
-                f'</span></th></tr>{"".join(rows)}</tbody>')
+            note = ('<tr class="unused"><td colspan="5" class="small muted">Not used in <code>src/</code>: '
+                    + ", ".join(f"<code>{e(u)}</code>" for u in unused) + "</td></tr>") if unused else ""
+            groups.append(f'<tbody class="grp"><tr class="gh"><th colspan="5"><code>{e(g["asdl"])}</code></th></tr>'
+                          f'{"".join(rows)}{note}</tbody>')
 
-        def cell(t: int, n: int) -> str:
-            if not n:
-                return '<td class="heat na" title="none">·</td>'
-            f = t / n
-            return (f'<td class="heat" style="background:hsl({int(120 * f)},65%,{88 - 18 * f:.0f}%)" '
-                    f'title="{t} of {n} occurrences in translated definitions">{round(100 * f)}</td>')
-
-        head = "".join(f'<th class="rot"><span>{e(c)}</span></th>' for c in a["columns"])
-        heat_rows = "".join(
-            f'<tr><td><code>{e(h["module"])}</code></td>{cell(*h["all"])}'
-            + "".join(cell(t, n) for t, n in h["cells"]) + "</tr>" for h in a["heatmap"])
         return f"""
 <style>
-table.grammar tr.group th {{ text-align:left; padding-top:1em; border-bottom:1px solid var(--line, #ccc); }}
-table.heatmap td.heat {{ text-align:center; font-size:.75em; color:#222; min-width:2.2em; }}
-table.heatmap td.na {{ color:#aaa; }}
-table.heatmap th.rot {{ height:9em; white-space:nowrap; vertical-align:bottom; }}
-table.heatmap th.rot span {{ display:inline-block; transform:rotate(-60deg); transform-origin:left bottom;
-  width:1.6em; font-weight:normal; font-size:.8em; }}
+.gx {{ --q0:#84b9f3; --q1:#519ced; --q2:#2370cd; --q3:#1757ac; --q4:#0e3d7e; --qt:#e3eefb; --qf:#2370cd;
+      --off:#c3c8d0; --offi:#333; }}
+:root[data-theme="dark"] .gx {{ --q0:#1757ac; --q1:#2370cd; --q2:#338ced; --q3:#6aabf1; --q4:#b6d5f8;
+      --qt:#22324a; --qf:#6aabf1; --off:#4b505c; --offi:#ddd; }}
+.gx .gaps {{ list-style:none; padding:0; margin:.5em 0; max-width:820px; }}
+.gx .gaps li {{ display:grid; grid-template-columns:minmax(12em,16em) 1fr minmax(11em,auto); gap:.75em; align-items:center; padding:3px 0; }}
+.gx .gaps li:focus {{ outline:2px solid var(--qf); outline-offset:2px; }}
+.gx .gbar {{ height:12px; }} .gx .gbar span {{ display:block; height:100%; background:var(--qf); border-radius:0 4px 4px 0; min-width:2px; }}
+.gx .gval, .gx .num {{ font-variant-numeric:tabular-nums; }}
+.gx .qm {{ display:inline-block; width:120px; height:8px; border-radius:4px; background:var(--qt); vertical-align:middle; overflow:hidden;
+      box-shadow:inset 0 0 0 1px color-mix(in srgb, var(--qf) 25%, transparent); }}
+.gx .qm span {{ display:block; height:100%; background:var(--qf); border-radius:4px; }}
+.gx .controls {{ display:flex; gap:1em; align-items:center; flex-wrap:wrap; margin:.6em 0; }}
+.gx .legend {{ display:flex; align-items:center; gap:4px; font-size:.8em; margin:.3em 0 .8em; flex-wrap:wrap; }}
+.gx .legend .sw {{ display:inline-block; width:2.2em; height:.7em; border-radius:2px; }}
+.gx .legend .lt {{ margin-right:.7em; color:var(--text-2,#666); }}
+.gx .sw.q0 {{ background:var(--q0); }} .gx .sw.q1 {{ background:var(--q1); }} .gx .sw.q2 {{ background:var(--q2); }}
+.gx .sw.q3 {{ background:var(--q3); }} .gx .sw.q4 {{ background:var(--q4); }}
+.gx .sw.dash {{ background:repeating-linear-gradient(90deg, var(--text-2,#888) 0 5px, transparent 5px 9px); height:2px; }}
+.gx .sw.on {{ background:var(--qf); }} .gx .sw.off {{ background:var(--off); }}
+.gx details.rule {{ border-top:1px solid var(--edge,#ddd); padding:.25em 0; }}
+.gx details.rule > summary {{ display:grid; grid-template-columns:minmax(14em,20em) 130px 8em 4em 1fr; gap:.6em; align-items:center; cursor:pointer; }}
+.gx details.rule[open] > summary {{ font-weight:600; }}
+.gx details.rule:target {{ background:color-mix(in srgb, var(--qf) 8%, transparent); }}
+.gx .rrwrap {{ overflow-x:auto; padding:.4em 0; }}
+.gx svg.railroad-diagram {{ background:transparent; }}
+.gx svg.railroad-diagram path {{ stroke-width:2; stroke:var(--text-2,#777); fill:none; }}
+.gx svg.railroad-diagram rect {{ stroke-width:1.5; stroke:var(--text-2,#777); fill:var(--sheet,#fff); }}
+.gx svg.railroad-diagram text {{ font:12px ui-monospace, monospace; fill:var(--text,#222); text-anchor:middle; }}
+.gx svg.railroad-diagram text.comment {{ font:italic 11px system-ui, sans-serif; fill:var(--text-2,#666); }}
+.gx svg.railroad-diagram g.non-terminal a text {{ text-decoration:underline; fill:var(--pen, var(--qf)); }}
+.gx g.alt.alt-q0 path, .gx g.alt.alt-q0 rect {{ stroke:var(--q0); }} .gx g.alt.alt-q1 path, .gx g.alt.alt-q1 rect {{ stroke:var(--q1); }}
+.gx g.alt.alt-q2 path, .gx g.alt.alt-q2 rect {{ stroke:var(--q2); }} .gx g.alt.alt-q3 path, .gx g.alt.alt-q3 rect {{ stroke:var(--q3); }}
+.gx g.alt.alt-q4 path, .gx g.alt.alt-q4 rect {{ stroke:var(--q4); }}
+.gx g.alt[class*="alt-q"] path {{ stroke-width:3; }}
+.gx g.alt.alt-none path, .gx g.alt.alt-none rect {{ stroke-dasharray:4 3; opacity:.6; }}
+.gx details.gtext pre {{ font-size:.8em; white-space:pre-wrap; margin:.3em 0; }}
+.gx .tm {{ width:100%; max-width:1180px; height:auto; display:block; }}
+.gx .tm rect.d {{ stroke:var(--sheet,#fff); stroke-width:1; }}
+.gx .tm rect.d.on {{ fill:var(--qf); }} .gx .tm rect.d.off {{ fill:var(--off); }}
+.gx .tm a:focus rect.d, .gx .tm rect.d:hover {{ stroke:var(--text,#000); stroke-width:2; }}
+.gx .tm rect.m {{ fill:none; stroke:var(--sheet,#fff); stroke-width:2; }}
+.gx .tm rect.p {{ fill:none; stroke:var(--text-2,#888); stroke-width:1; }}
+.gx .tm text {{ font:11px system-ui, sans-serif; pointer-events:none; }}
+.gx .tm text.pl {{ font-weight:600; fill:var(--text,#222); }}
+.gx .tm text.ml {{ fill:#fff; font-size:10px; }} .gx .tm text.ml.off {{ fill:var(--offi); }}
+.gx table.prods tr.gh th {{ text-align:left; padding-top:1em; border-bottom:1px solid var(--edge,#ccc); }}
+.gx th.sort {{ cursor:pointer; user-select:none; }} .gx th.sort::after {{ content:" ↕"; color:var(--text-2,#888); }}
 </style>
-<section><h2>Python grammar coverage</h2>
-<p class="small muted">Every production of Python's own grammar (the ASDL behind <code>ast</code>, Python
-{e(a["python"])}), with how many of its occurrences in <code>src/</code> lie in translated definitions. A
-production is <em>supported</em> once some occurrence translates; the bar counts occurrences, so it also
-reflects definitions refused for other reasons. <em>Refused directly</em> counts definitions whose own
-refusal names the production. Variants (↳) are forms the translator treats differently.</p>
-<div class="tiles">
-  <div class="tile"><span class="lbl">Productions supported</span>
-    <span class="big">{a["productions_supported"]}<span class="of">/ {a["productions_seen"]}</span></span>
-    <span class="small muted">of those used in <code>src/</code> ({a["productions"]} in the grammar)</span></div>
-  <div class="tile"><span class="lbl">AST nodes in translated definitions</span>
-    <span class="big">{a["nodes"][0]}<span class="of">/ {a["nodes"][1]}</span></span>
-    <span class="small muted">{round(100 * a["nodes"][0] / max(1, a["nodes"][1]))}% of the nodes inside definitions</span></div>
+<div class="gx" id="gx">
+<section><h2 id="python-grammar-coverage">Python grammar coverage</h2>
+<p class="doc">How much of Python's grammar the translator handles, measured on the grammar itself: CPython's PEG
+grammar <code>Grammar/python.gram</code> (3.11), the source of the
+<a href="https://docs.python.org/3.11/reference/grammar.html">Full Grammar specification</a> in the Python docs.
+<code>src/</code> is parsed with a parser generated from it (pegen), every alternative instrumented, and each match
+counts as <em>translated</em> when the definition holding it translated.</p>
+<div class="tiles">{rr_tiles}
+  <div class="tile"><span class="lbl">AST nodes translated</span>
+    <span class="big">{pct(*a["nodes"])}</span>
+    <span class="small muted">{a["nodes"][0]:,} of {a["nodes"][1]:,} nodes inside definitions</span></div>
 </div>
-<p><label><input type="checkbox" id="gunused"> hide productions unused in src/</label></p>
-<table class="data grammar" id="gtable"><thead><tr><th>Production</th><th>Status</th>
-<th>Occurrences translated</th><th class="num">Refused directly</th></tr></thead>{"".join(groups)}</table>
+<h3>What to support next</h3>
+<p class="small muted">Constructs that refuse definitions themselves, ranked by how many; hover or focus a row for its occurrences.</p>
+<ol class="gaps">{gap_rows}</ol>
+{rr_html}
+</section>
+<section><h2 id="treemap">Where the code is</h2>
+<p class="doc">Every definition in <code>src/</code> as a tile, its area its size in AST nodes, grouped by package and
+module: <span class="legend" style="display:inline-flex"><span class="sw on"></span><span class="lt">translated</span>
+<span class="sw off"></span><span class="lt">refused</span></span>. Hover or focus a tile for the definition and why it was
+refused; click to open its page. The list of every definition below is the table view.</p>
+{tm}
+</section>
+<section><h2 id="ast-nodes">AST node table</h2>
+<details><summary>Every node kind of Python's <code>ast</code> (Python {e(a["python"])}), with its occurrences inside
+definitions and how many are translated: the table view behind the charts above.</summary>
+<div class="controls"><input type="search" id="gxq" placeholder="Filter node kinds…" aria-label="Filter node kinds"></div>
+<table class="data prods" id="gxt"><thead><tr>
+<th class="sort" data-key="name">Node kind</th><th>Translated</th>
+<th class="sort num" data-key="total">Occurrences</th><th class="sort num" data-key="pct">Share</th>
+<th class="sort num" data-key="refused">Refused directly</th></tr></thead>{"".join(groups)}</table>
+</details></section>
 <script>
 (function () {{
-  var box = document.getElementById("gunused");
-  box.addEventListener("change", function () {{
-    document.querySelectorAll('#gtable tr[data-unused="1"]').forEach(function (r) {{ r.hidden = box.checked; }});
+  var root = document.getElementById("gx");
+  function $(id) {{ return document.getElementById(id); }}
+  var rrq = $("rrq"), rrgap = $("rrgap"), rrunused = $("rrunused");
+  function rr() {{
+    if (!rrq) return;
+    var t = rrq.value.toLowerCase();
+    root.querySelectorAll("details.rule").forEach(function (d) {{
+      d.hidden = (t && d.dataset.name.indexOf(t) < 0) || (rrgap.checked && d.dataset.gap !== "1")
+        || (!rrunused.checked && d.dataset.used !== "1" && !t);
+    }});
+  }}
+  if (rrq) {{
+    rrq.addEventListener("input", rr); rrgap.addEventListener("change", rr); rrunused.addEventListener("change", rr);
+    $("rropen").addEventListener("click", function () {{ root.querySelectorAll("details.rule:not([hidden])").forEach(function (d) {{ d.open = true; }}); }});
+    $("rrclose").addEventListener("click", function () {{ root.querySelectorAll("details.rule").forEach(function (d) {{ d.open = false; }}); }});
+    rr();
+  }}
+  function openTarget() {{
+    var id = decodeURIComponent(location.hash.slice(1)), d = id && document.getElementById(id);
+    if (d && d.tagName === "DETAILS") {{ d.hidden = false; d.open = true; d.scrollIntoView({{block: "start"}}); }}
+  }}
+  window.addEventListener("hashchange", openTarget); openTarget();
+  var q = $("gxq");
+  if (q) q.addEventListener("input", function () {{
+    var t = q.value.toLowerCase();
+    root.querySelectorAll("#gxt tbody tr[data-name]").forEach(function (r) {{ r.hidden = t && r.dataset.name.indexOf(t) < 0; }});
+  }});
+  var dir = {{}};
+  root.querySelectorAll("#gxt th.sort").forEach(function (th) {{
+    th.addEventListener("click", function () {{
+      var k = th.dataset.key, d = dir[k] = -(dir[k] || (k === "name" ? -1 : 1));
+      root.querySelectorAll("#gxt tbody.grp").forEach(function (tb) {{
+        var rows = Array.prototype.slice.call(tb.querySelectorAll("tr[data-name]")), tail = tb.querySelector("tr.unused");
+        rows.sort(function (a, b) {{ var x = a.dataset[k], y = b.dataset[k];
+          return k === "name" ? d * x.localeCompare(y) : d * (parseFloat(x) - parseFloat(y)); }});
+        rows.forEach(function (r) {{ tb.insertBefore(r, tail); }});
+      }});
+    }});
   }});
 }})();
-</script></section>
-<section><h2>AST heatmap</h2>
-<p class="small muted">Per module, the share of each node kind's occurrences that lie in translated definitions
-(the {len(a["columns"])} most frequent kinds; <em>all</em> is every node). Green is translated, red is not;
-hover for counts.</p>
-<div style="overflow-x:auto"><table class="data heatmap"><thead><tr><th>Module</th><th class="rot"><span>all</span></th>{head}</tr></thead>
-<tbody>{heat_rows}</tbody></table></div></section>"""
+</script>
+</div>"""
+
+    def treemap_svg(self, x: dict) -> str:
+        """Packages > modules > definitions, tiles sized by AST nodes, translated in the accent hue
+        and refused in gray (emphasis: the translated code is the subject)."""
+        from .treemap import layout
+
+        sizes = (x.get("ast") or {}).get("def_nodes", {})
+        pkgs: dict[str, dict[str, list[dict]]] = {}
+        for name, r in x["functions"].items():
+            mod = r["module"]
+            pkg = mod.rsplit(".", 1)[0] if "." in mod else mod
+            pkgs.setdefault(pkg, {}).setdefault(mod, []).append(
+                {"name": name, "weight": max(1, sizes.get(name, 1)), "ok": r["ok"],
+                 "why": r.get("root") or r.get("reason", "")})
+        tree = {"children": [{"name": p, "children": [
+            {"name": m, "children": ds, "weight": sum(d["weight"] for d in ds)} for m, ds in mods.items()]}
+            for p, mods in pkgs.items()]}
+        for p in tree["children"]:
+            p["weight"] = sum(m["weight"] for m in p["children"])
+        W, H = 1180, 680
+        layout(tree, (0, 0, W, H), pad=(0, 18, 1))
+        have = set(self.m["functions"])
+        out = []
+        for p in tree["children"]:
+            px, py, pw, ph = p["rect"]
+            for m in p["children"]:
+                for d in m["children"]:
+                    dx, dy, dw, dh = d["rect"]
+                    if dw < 0.5 or dh < 0.5:
+                        continue
+                    state = "on" if d["ok"] else "off"
+                    tip = f'{d["name"]} · {d["weight"]:,} AST nodes · ' + (
+                        "translated" if d["ok"] else f'refused: {d["why"]}')
+                    rect = (f'<rect class="d {state}" x="{dx:.1f}" y="{dy:.1f}" width="{dw:.1f}" height="{dh:.1f}">'
+                            f'<title>{e(tip)}</title></rect>')
+                    if d["name"] in have:
+                        rect = f'<a href="../{function_page(d["name"])}" aria-label="{e(tip)}">{rect}</a>'
+                    out.append(rect)
+                    if dw > 70 and dh > 14:
+                        short = d["name"].rsplit(".", 1)[-1]
+                        out.append(f'<text class="ml {state}" x="{dx + 3:.1f}" y="{dy + 11:.1f}">'
+                                   f'{e(short[: int(dw / 6)])}</text>')
+                mx, my, mw, mh = m["rect"]
+                out.append(f'<rect class="m" x="{mx:.1f}" y="{my:.1f}" width="{mw:.1f}" height="{mh:.1f}"/>')
+            out.append(f'<rect class="p" x="{px + .5:.1f}" y="{py + .5:.1f}" width="{max(0, pw - 1):.1f}" height="{max(0, ph - 1):.1f}"/>')
+            if pw > 60:
+                out.append(f'<text class="pl" x="{px + 4:.1f}" y="{py + 13:.1f}">{e(p["name"][: int(pw / 7)])}</text>')
+        return (f'<svg class="tm" viewBox="0 0 {W} {H}" role="img" aria-label="Treemap of src/ definitions by size, '
+                f'translated or refused">{"".join(out)}</svg>')
 
     def extraction(self) -> None:
         x = self.m.get("extraction")
@@ -964,7 +1156,7 @@ hover for counts.</p>
   See <code>spec/EXTRACTION.md</code>.</p>
 </header>
 {tiles}
-{self.grammar_sections(x.get("ast"))}
+{self.grammar_sections(x)}
 <section><h2>What blocks the rest</h2>
 <p class="small muted">Each refused definition is charged to the root construct that keeps it out, following calls to
 refused functions. Fixing from the top brings in the most code.</p>

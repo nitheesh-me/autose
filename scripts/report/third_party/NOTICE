@@ -1,0 +1,18 @@
+Third-party code vendored for the verified-SE report's grammar coverage (scripts/report/
+grammar_coverage.py), kept as published. Replace a file only together with this notice.
+
+1. CPython's PEG grammar, Python 3.11  (python-3.11.gram)
+   Source:  https://raw.githubusercontent.com/python/cpython/3.11/Grammar/python.gram
+   SHA-256: 2b9ec31fb6967ef7c465982851c943eae89da85172af90a484a0c44da319335c
+   Licence: PSF License Agreement (Python Software Foundation License Version 2),
+            https://docs.python.org/3/license.html
+
+2. pegen 0.3.0  (pegen/: __init__, grammar, grammar_parser, tokenizer, parser,
+   parser_generator, python_generator, sccutils, first_sets)
+   Source:  https://pypi.org/project/pegen/0.3.0/  (we-like-parsers/pegen)
+   Licence: MIT (pegen/LICENSE)
+
+3. railroad-diagrams 3.0.1  (railroad.py)
+   Source:  https://pypi.org/project/railroad-diagrams/3.0.1/  (tabatkins/railroad-diagrams)
+   SHA-256: 5a0fb84e89d8bec56414623aeabf7e9d8c4176fbbf70453269f8334718d03ebf
+   Licence: MIT (railroad.LICENSE)
