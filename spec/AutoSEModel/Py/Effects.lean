@@ -329,4 +329,10 @@ theorem filterMapM_pure_fun {α β} (g : α → M (Option β)) (f : α → Optio
     simp only [List.filterMapM_cons, h x, pure_bind, List.filterMap_cons]
     cases f x <;> simp [filterMapM_pure_fun g f h rest]
 
+/-- `pure` is injective in `Py.M`. -/
+theorem pure_inj {α} {a b : α} (h : (pure a : Py.M α) = pure b) : a = b := by
+  have := congrArg (fun m => Py.run m default) h
+  simp only [run_pure] at this
+  cases this; rfl
+
 end Py.Effects

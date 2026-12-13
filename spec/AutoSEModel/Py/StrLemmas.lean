@@ -54,4 +54,9 @@ theorem join_empty_singletons (l : List Char) :
     | nil => rfl
     | cons b rest' => simp_all [List.intercalate]
 
+/-- `str.join` is `String.intercalate`. -/
+theorem join_eq_intercalate (sep : String) (xs : List String) :
+    Str.join sep xs = sep.intercalate xs := by
+  rw [Str.join, ← String.toList_intercalate, String.ofList_toList]
+
 end Py.Str

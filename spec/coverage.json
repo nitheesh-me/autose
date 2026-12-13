@@ -89,7 +89,7 @@
     "functions_mirrored": 326,
     "mirrors_diff_tested": 470,
     "mirrors_total": 654,
-    "lean_theorems": 811,
+    "lean_theorems": 813,
     "sorry_free": true,
     "headlines": {
       "missing": 1,
@@ -7808,6 +7808,7 @@
         "logic.session.Session.undo_turn"
       ],
       "proved_by": [
+        "AutoSE.DR.DR_045.extracted_undo_named_only_when_restorable",
         "AutoSE.Pipeline.Messages.undo_named_only_when_restorable"
       ],
       "refuted_by": [],
@@ -7825,6 +7826,7 @@
       ],
       "proved_by": [
         "AutoSE.DR.DR_045.extracted_never_restorable_says_why",
+        "AutoSE.DR.DR_045.extracted_no_copy_names_no_control",
         "AutoSE.Pipeline.Messages.no_copy_names_no_control"
       ],
       "refuted_by": [],

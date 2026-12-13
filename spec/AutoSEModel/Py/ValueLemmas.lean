@@ -107,4 +107,29 @@ theorem fromValue_encodePairs (env : List (String × String)) :
     rw [ih]
     rfl
 
+/-- A list comprehension of one-element lists, flattened, is the `map`. -/
+theorem flatten_singletons {α β} (f : α → β) (l : List α) :
+    (l.map fun c => [f c]).flatten = l.map f := by
+  induction l with
+  | nil => rfl
+  | cons x r ih => simp [ih]
+
+/-- `any(f(c) for c in l)` over booleans as values is `List.any`. -/
+theorem any_singletons_bool {α} (f : α → Bool) (l : List α) :
+    (l.map fun c => [Py.toValue (f c)]).flatten.any Py.truthy = l.any f := by
+  induction l with
+  | nil => rfl
+  | cons x r ih =>
+    simp only [List.map_cons, List.flatten_cons, List.any_append, List.any_cons, List.any_nil,
+      List.any_cons, ih]
+    cases f x <;> rfl
+
+theorem any_bool {α} (f : α → Bool) (l : List α) :
+    (l.map fun c => Py.toValue (f c)).any Py.truthy = l.any f := by
+  induction l with
+  | nil => rfl
+  | cons x r ih =>
+    simp only [List.map_cons, List.any_cons, ih]
+    cases f x <;> rfl
+
 end Py
