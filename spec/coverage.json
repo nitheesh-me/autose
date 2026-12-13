@@ -1,11 +1,11 @@
 {
   "summary": {
-    "claims": 799,
-    "in_scope": 689,
+    "claims": 801,
+    "in_scope": 692,
     "by_status": {
-      "out-of-scope": 110,
-      "proved": 687,
-      "refuted": 2
+      "out-of-scope": 109,
+      "proved": 689,
+      "refuted": 3
     },
     "settled_pct": 100.0,
     "modelled_modules": [
@@ -89,7 +89,7 @@
     "functions_mirrored": 305,
     "mirrors_diff_tested": 429,
     "mirrors_total": 627,
-    "lean_theorems": 761,
+    "lean_theorems": 764,
     "sorry_free": true,
     "headlines": {
       "missing": 2,
@@ -421,7 +421,8 @@
       "out-of-scope": 1
     },
     "DR-001": {
-      "out-of-scope": 1
+      "proved": 2,
+      "refuted": 1
     },
     "DR-002": {
       "proved": 3,
@@ -837,12 +838,43 @@
       "id": "DR-001.c1",
       "dr": "DR-001",
       "kind": "process",
-      "status": "out-of-scope",
+      "status": "proved",
       "quote": "Superseding decisions must reference the DR(s) they replace instead of silently contradicting them.",
       "python": [],
-      "proved_by": [],
+      "proved_by": [
+        "AutoSE.Records.superseding_names_what_it_replaces"
+      ],
       "refuted_by": [],
-      "reason": "Documentation process rule; not a property of the program's behaviour."
+      "reason": ""
+    },
+    {
+      "id": "DR-001.c2",
+      "dr": "DR-001",
+      "kind": "process",
+      "status": "proved",
+      "quote": "Metadata: `Status`, `Date`, `Decision owners`, `Scope`",
+      "python": [],
+      "proved_by": [
+        "AutoSE.Records.records_named_titled_with_metadata"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-001.c3",
+      "dr": "DR-001",
+      "kind": "process",
+      "status": "refuted",
+      "quote": "**Alternatives considered** — options rejected and why",
+      "python": [],
+      "proved_by": [],
+      "refuted_by": [
+        {
+          "decl": "AutoSE.Records.records_lack_alternatives",
+          "issue": null
+        }
+      ],
+      "reason": ""
     },
     {
       "id": "DR-002.c1",

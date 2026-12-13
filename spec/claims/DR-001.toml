@@ -7,6 +7,22 @@ status = "accepted"
 id = "DR-001.c1"
 quote = 'Superseding decisions must reference the DR(s) they replace instead of silently contradicting them.'
 kind = "process"
-scope = "out-of-scope"
-reason = "Documentation process rule; not a property of the program's behaviour."
+scope = "model"
+reason = ""
+python = []
+
+[[claim]]
+id = "DR-001.c2"
+quote = "Metadata: `Status`, `Date`, `Decision owners`, `Scope`"
+kind = "process"
+scope = "model"
+reason = ""
+python = []
+
+[[claim]]
+id = "DR-001.c3"
+quote = "**Alternatives considered** — options rejected and why"
+kind = "process"
+scope = "model"
+reason = ""
 python = []

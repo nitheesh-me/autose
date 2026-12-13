@@ -460,6 +460,12 @@ def eval (j : Json) : Except String Json := do
     return Json.mkObj [("diff", toJson (Dashboard.Palette.diffUnavailable running changed edits)),
       ("undo", toJson (Dashboard.Palette.undoUnavailable running changed edits))]
   | "palette_calls" => return toJson Dashboard.Palette.paletteCalls
+  | "records_facts" =>
+    return Json.mkObj [("superseded_by", toJson Records.supersededBy),
+      ("references", toJson Records.references), ("misnamed", toJson Records.misnamed),
+      ("bad_titles", toJson Records.badTitles), ("missing_metadata", toJson Records.missingMetadata),
+      ("required_sections", toJson Records.requiredSections),
+      ("missing_sections", toJson Records.missingSections)]
   | "tier_str" =>
     let s ← j.getObjValAs? String "value"
     return Json.mkObj [("is_tier", toJson (Pipeline.Facts.isTierStr s)),

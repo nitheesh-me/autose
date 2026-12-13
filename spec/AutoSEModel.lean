@@ -47,6 +47,7 @@ import AutoSEModel.Dashboard.Service
 import AutoSEModel.Dashboard.Notify
 import AutoSEModel.Dashboard.Usage
 import AutoSEModel.Dashboard.Palette
+import AutoSEModel.Records.Format
 import AutoSEModel.Terminal.Keys
 import AutoSEModel.Dashboard.Server
 import AutoSEModel.Dashboard.Queue
