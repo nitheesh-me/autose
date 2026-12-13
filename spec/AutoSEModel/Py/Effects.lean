@@ -8,9 +8,11 @@ The rules: `pure`, `bind` (and `triple_seq`, `triple_map`), `throw`, `get`, `mod
 appends exactly its one call, whatever the oracle answers), `readGlobal`, `getAttr`/`setAttr`
 (`Silent`: they change neither the constants nor the trace), the `FromValue` casts (`Quiet`:
 `Value`, `String`, lists and pairs; a failed cast is a `TypeError` and no call), `mapM`,
-`forIn` over a list, and `tryCatch`. Not covered yet: functions the translator defines with
-`partial_fixpoint` (a rule for them needs an induction principle for the fixpoint), and
-`tryFinally`.
+`forIn` over a list (with an invariant: `triple_forIn_inv`), `tryCatch` and `tryFinally`.
+Core-shaped (`spec/CORE.md`): `coreLoop`, one loop with `break`/`continue` as `ForInStep`, and its
+rule `triple_coreLoop` (an invariant, partial correctness); `triple_admissible`, so the
+`fixpoint_induct` of any `partial_fixpoint` function proves triples about it. Lean's `repeat`/
+`while` (`Loop.forIn`) are opaque (`partial`): loops emitted that way cannot be reasoned about.
 -/
 import PyExtracted.Prelude
 
@@ -239,6 +241,24 @@ theorem quiet_prod {α β} [FromValue α] [FromValue β] (ha : Quiet α) (hb : Q
        · exact two a b
        · exact two a (.tuple (b :: c :: rest)))
 
+theorem quiet_dict {κ ν} [FromValue κ] [FromValue ν] (hk : Quiet κ) (hv : Quiet ν) :
+    Quiet (Dict κ ν) := by
+  intro v G P
+  cases v
+  case dict es =>
+    refine triple_bind (triple_mapM _ (fun kv => ?_) es) fun _ _ => triple_pure _ trivial
+    obtain ⟨a, b⟩ := kv
+    exact triple_bind (hk a G P) fun _ _ => triple_bind (hv b G P) fun _ _ => triple_pure _ trivial
+  all_goals exact triple_castError _ _
+
+/-- `d[k]` on a dict: the value, or a `KeyError`; no outside call. -/
+theorem triple_dict_getItem {κ ν} [BEq κ] {G : List (String × Value) → Prop} {P : Call → Prop}
+    (d : Dict κ ν) (k : κ) (r : String) : Triple G (d.getItem k r) (fun _ => True) P := by
+  unfold Dict.getItem
+  split
+  · exact triple_pure _ trivial
+  · exact triple_throw _
+
 /-- A computation that changes neither the constants nor the trace (it may read or write the
 heap, or fail). -/
 def Silent {α} (m : M α) : Prop :=
@@ -334,5 +354,137 @@ theorem pure_inj {α} {a b : α} (h : (pure a : Py.M α) = pure b) : a = b := by
   have := congrArg (fun m => Py.run m default) h
   simp only [run_pure] at this
   cases this; rfl
+
+/-! ## Core-shaped rules (`spec/CORE.md`): one loop, one `try` -/
+
+/-- `Triple` is admissible: a rule proved for every approximation of a `partial_fixpoint` holds for
+the fixpoint, so `f.fixpoint_induct` proves triples about the translator's `partial_fixpoint`
+functions. -/
+theorem triple_admissible {α} (G : List (String × Value) → Prop) (Q : α → Prop) (P : Call → Prop) :
+    Lean.Order.admissible (fun m : M α => Triple G m Q P) := by
+  unfold Triple
+  apply Lean.Order.admissible_pi; intro w
+  apply Lean.Order.admissible_pi; intro hw
+  apply Lean.Order.admissible_pi; intro r
+  apply Lean.Order.admissible_pi; intro w'
+  exact Lean.Order.admissible_apply (fun w (o : Option (Except Exc α × World)) =>
+      o = some (r, w') → G w'.globals ∧ (∀ a, r = .ok a → Q a) ∧ Appended w w' P) w
+    (Lean.Order.Option.admissible_eq_some _ _)
+
+/-- The core loop (`loop: …` with `break`/`continue`, CORE.md): run `body` on the state until it
+says `done`. -/
+def coreLoop {β} (body : β → M (ForInStep β)) (b : β) : M β := do
+  match ← body b with
+  | .done b' => pure b'
+  | .yield b' => coreLoop body b'
+partial_fixpoint
+
+/-- The loop rule: an invariant `Inv` on the loop's state that every step keeps (a `yield` state
+satisfies it) and whose `done` state satisfies `Q`, with each step's calls satisfying `P`. Partial
+correctness: a loop that does not end has no result to speak of. -/
+theorem triple_coreLoop {β} {G : List (String × Value) → Prop} {P : Call → Prop}
+    (body : β → M (ForInStep β)) (Inv Q : β → Prop)
+    (hstep : ∀ b, Inv b → Triple G (body b)
+      (fun s => match s with | .done b' => Q b' | .yield b' => Inv b') P) :
+    ∀ b, Inv b → Triple G (coreLoop body b) Q P := by
+  refine coreLoop.fixpoint_induct body (fun f => ∀ b, Inv b → Triple G (f b) Q P) ?_ ?_
+  · apply Lean.Order.admissible_pi; intro b
+    apply Lean.Order.admissible_pi; intro _
+    exact Lean.Order.admissible_apply (fun b (m : M β) => Triple G m Q P) b (triple_admissible G Q P)
+  · intro f ih b hb
+    refine triple_bind (hstep b hb) fun s hs => ?_
+    cases s with
+    | done b' => exact triple_pure b' hs
+    | yield b' => exact ih b' hs
+
+set_option linter.unusedSimpArgs false in
+/-- `try: m finally: f` (`tryFinally`): `f` runs after `m` whatever `m` gave; an exception from
+`f` replaces `m`'s result, as in Python. -/
+theorem run_tryFinally {α β} (m : M α) (f : M β) (w : World) :
+    Py.run (tryFinally m f) w = match Py.run m w with
+      | none => none
+      | some (r, w1) => match Py.run f w1 with
+        | none => none
+        | some (.ok _, w2) => some (r, w2)
+        | some (.error e, w2) => some (.error e, w2) := by
+  have hr : ∀ x : Option (Except Exc α), (match x with | some (Except.ok _) => f | _ => f) = f := by
+    intro x; split <;> rfl
+  cases hm : m w with
+  | none =>
+    simp [Py.run, tryFinally, MonadFinally.tryFinally', ExceptT.run, ExceptT.mk, StateT.run, bind,
+      ExceptT.bind, ExceptT.bindCont, StateT.bind, ExceptT.map, Functor.map, StateT.map, Option.bind,
+      pure, StateT.pure, ExceptT.pure, hm, hr]
+  | some p =>
+    obtain ⟨r, w1⟩ := p
+    cases hf : f w1 with
+    | none =>
+      cases r <;> simp [Py.run, tryFinally, MonadFinally.tryFinally', ExceptT.run, ExceptT.mk, StateT.run, bind,
+        ExceptT.bind, ExceptT.bindCont, StateT.bind, ExceptT.map, Functor.map, StateT.map, Option.bind,
+        pure, StateT.pure, ExceptT.pure, hm, hr, hf]
+    | some q =>
+      obtain ⟨r2, w2⟩ := q
+      cases r <;> cases r2 <;>
+      simp [Py.run, tryFinally, MonadFinally.tryFinally', ExceptT.run, ExceptT.mk, StateT.run, bind,
+        ExceptT.bind, ExceptT.bindCont, StateT.bind, ExceptT.map, Functor.map, StateT.map, Option.bind,
+        pure, StateT.pure, ExceptT.pure, hm, hr, hf]
+
+/-- The core `try … finally` rule: `m`'s result condition holds when the whole returns, and the
+calls of both satisfy `P`. -/
+theorem triple_tryFinally {α β} {G : List (String × Value) → Prop} {Q : α → Prop}
+    {P : Call → Prop} {m : M α} {f : M β} (hm : Triple G m Q P)
+    (hf : Triple G f (fun _ => True) P) : Triple G (tryFinally m f) Q P := by
+  intro w hw r w' hr
+  rw [run_tryFinally] at hr
+  cases e : Py.run m w with
+  | none => rw [e] at hr; cases hr
+  | some p =>
+    obtain ⟨r1, w1⟩ := p
+    obtain ⟨hI1, hQ1, hA1⟩ := hm w hw r1 w1 e
+    rw [e] at hr
+    simp only at hr
+    cases ef : Py.run f w1 with
+    | none => rw [ef] at hr; cases hr
+    | some q =>
+      obtain ⟨r2, w2⟩ := q
+      obtain ⟨hI2, -, hA2⟩ := hf w1 hI1 r2 w2 ef
+      rw [ef] at hr
+      cases r2 with
+      | ok _ => cases hr; exact ⟨hI2, hQ1, appended_trans hA1 hA2⟩
+      | error ex => cases hr; exact ⟨hI2, fun _ h => by simp at h, appended_trans hA1 hA2⟩
+
+/-- `for x in l` with an invariant on the loop state: each step, on an element of `l` and a state
+satisfying `Inv`, gives a state satisfying `Inv` (whether it breaks or goes on). -/
+theorem triple_forIn_inv {α β} {G : List (String × Value) → Prop} {P : Call → Prop}
+    (f : α → β → M (ForInStep β)) (Inv : β → Prop) :
+    ∀ (l : List α), (∀ a ∈ l, ∀ b, Inv b → Triple G (f a b)
+        (fun s => match s with | .done b' => Inv b' | .yield b' => Inv b') P) →
+      ∀ b, Inv b → Triple G (forIn l b f) Inv P
+  | [], _, b, hb => by simpa using triple_pure (I := G) (P := P) b hb
+  | a :: rest, hf, b, hb => by
+    simp only [List.forIn_cons]
+    refine triple_bind (hf a List.mem_cons_self b hb) fun step hs => ?_
+    cases step with
+    | done b' => exact triple_pure b' hs
+    | yield b' => exact triple_forIn_inv f Inv rest (fun x hx => hf x (List.mem_cons_of_mem a hx)) b' hs
+
+/-- `for x in l` with an invariant over the elements already done: each step, on the next element
+after `done`, keeps it with that element added; a `break` must leave it holding of all of `l`. -/
+theorem triple_forIn_prefix {α β} {G : List (String × Value) → Prop} {P : Call → Prop}
+    (f : α → β → M (ForInStep β)) (l : List α) (Inv : List α → β → Prop)
+    (hf : ∀ done a rest b, done ++ a :: rest = l → Inv done b → Triple G (f a b)
+      (fun s => match s with | .done b' => Inv l b' | .yield b' => Inv (done ++ [a]) b') P) :
+    ∀ b, Inv [] b → Triple G (forIn l b f) (Inv l) P := by
+  suffices h : ∀ rest done b, done ++ rest = l → Inv done b → Triple G (forIn rest b f) (Inv l) P from
+    fun b hb => h l [] b rfl hb
+  intro rest
+  induction rest with
+  | nil => intro done b h hb; simp at h; subst h; simpa using triple_pure (I := G) (P := P) b hb
+  | cons a rest ih =>
+    intro done b h hb
+    simp only [List.forIn_cons]
+    refine triple_bind (hf done a rest b h hb) fun step hs => ?_
+    cases step with
+    | done b' => exact triple_pure b' hs
+    | yield b' => exact ih (done ++ [a]) b' (by simp [← h]) hs
 
 end Py.Effects

@@ -89,7 +89,7 @@
     "functions_mirrored": 326,
     "mirrors_diff_tested": 470,
     "mirrors_total": 654,
-    "lean_theorems": 813,
+    "lean_theorems": 816,
     "sorry_free": true,
     "headlines": {
       "missing": 1,
@@ -3419,6 +3419,7 @@
         "logic.config._deep_merge"
       ],
       "proved_by": [
+        "AutoSE.DR.DR_021.extracted_overlay_value_wins",
         "AutoSE.Providers.Config.workspace_value_wins"
       ],
       "refuted_by": [],
@@ -3897,6 +3898,7 @@
         "logic.common.changes.RevertReport.complete"
       ],
       "proved_by": [
+        "AutoSE.DR.DR_024.extracted_partial_revert_report",
         "AutoSE.Session.Journal.partial_revert_keeps_only_skipped"
       ],
       "refuted_by": [],
@@ -3964,6 +3966,7 @@
         "logic.common.changes.ChangeJournal._past_file_cap_reason"
       ],
       "proved_by": [
+        "AutoSE.DR.DR_024.extracted_cap_reasons",
         "AutoSE.Session.Journal.past_file_cap_reported_not_restorable"
       ],
       "refuted_by": [],

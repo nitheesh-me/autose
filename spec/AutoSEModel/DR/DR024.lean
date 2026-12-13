@@ -13,6 +13,7 @@ and `newest_writing_turn_superseded` refutes it against the model.
 import AutoSEModel.Outcome
 import AutoSEModel.Session.Journal
 import AutoSEModel.Session.Store
+import AutoSEModel.DR.DR024Py
 
 namespace AutoSE.DR.DR_024
 

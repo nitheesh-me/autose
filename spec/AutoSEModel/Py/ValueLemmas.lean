@@ -132,4 +132,43 @@ theorem any_bool {α} (f : α → Bool) (l : List α) :
     simp only [List.map_cons, List.any_cons, ih]
     cases f x <;> rfl
 
+/-- `d[k] = v` then `d.get(k)`: `v`. -/
+theorem Dict.get?_set_self {κ ν} [BEq κ] [LawfulBEq κ] (d : Dict κ ν) (k : κ) (v : ν) :
+    (d.set k v).get? k = some v := by
+  unfold Dict.set Dict.get?
+  split
+  · rename_i h
+    simp only [Dict.contains, List.any_eq_true] at h
+    obtain ⟨e, he, hk⟩ := h
+    have : ∃ x ∈ d.entries.map (fun e => if e.1 == k then (k, v) else e), x.1 == k := by
+      refine ⟨(k, v), List.mem_map.mpr ⟨e, he, by simp [hk]⟩, by simp⟩
+    obtain ⟨x, hx⟩ := List.find?_isSome.mpr this |> Option.isSome_iff_exists.mp
+    rw [hx]
+    have h1 := List.find?_some hx
+    have h2 := List.mem_of_find?_eq_some hx
+    obtain ⟨y, _, rfl⟩ := List.mem_map.mp h2
+    split at h1 <;> simp_all
+  · rename_i h
+    simp only [Dict.contains, List.any_eq_true, not_exists, not_and] at h
+    rw [List.find?_append]
+    have : d.entries.find? (·.1 == k) = none := by
+      rw [List.find?_eq_none]; intro x hx; simpa using h x hx
+    simp [this]
+
+/-- `d[k] = v` leaves every other key as it was. -/
+theorem Dict.get?_set_other {κ ν} [BEq κ] [LawfulBEq κ] (d : Dict κ ν) (k k' : κ) (v : ν)
+    (hne : k' ≠ k) : (d.set k v).get? k' = d.get? k' := by
+  unfold Dict.set Dict.get?
+  split
+  · congr 1
+    induction d.entries with
+    | nil => rfl
+    | cons e rest ih =>
+      by_cases h : e.1 = k
+      · simp [h, Ne.symm hne, ih]
+      · simp only at ih
+        simp only [List.map_cons, h, beq_iff_eq, ite_false, List.find?_cons, ih]
+  · rw [List.find?_append]
+    cases d.entries.find? (·.1 == k') <;> simp [Ne.symm hne]
+
 end Py
