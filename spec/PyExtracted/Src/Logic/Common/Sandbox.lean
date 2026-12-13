@@ -157,16 +157,33 @@ def Py.«logic».«common».«sandbox».«_flags» («table» : (List Py.«logic
                     «flags» := («flags» ++ ["--ro-bind", "/dev/null", «mount».«path»])
   return «flags»
 
+
 def Py.«logic».«common».«sandbox».«_probed» : (Py.Dict Bool ((Option String) × String)) :=
   (Py.Dict.ofList [])
 
 def Py.«logic».«common».«sandbox».«_real» («path» : Py.Value) : Py.M String := do
   return (← (do let __v6 ← (do let __v5 ← (do let __v4 ← (do let __v3 ← (do let __v2 ← (do let __v1 ← Py.Value.strM «path»; pure ((Py.toValue (__v1 : String)))); Py.ext "os.path.abspath" [__v2]); (Py.fromValue __v3 : Py.M String)); pure ((Py.toValue (__v4 : String)))); Py.ext "os.path.realpath" [__v5]); (Py.fromValue __v6 : Py.M String)))
 
+
 def Py.«logic».«common».«sandbox».«_under» («path» : String) («base» : String) : Py.M Bool := do
   if («base» == "/") then
     return (Py.Str.startswith «path» "/")
   return ((«path» == «base») || (Py.Str.startswith «path» ((Py.Str.rstripChars «base» "/") ++ "/")))
+
+def Py.«logic».«common».«sandbox».«current_settings»  : Py.M Py.«logic».«common».«sandbox».«SandboxSettings» := do
+  let __cm1 := (Py.Value.handle "_thread.LockType" 2283052644)
+  let _ ← Py.ext "_thread.LockType.__enter__" [__cm1]
+  let __tok1 ← Py.token
+  try
+    return (← (do let __v2 ← (Py.readGlobal "logic.common.sandbox._settings"); (Py.fromValue __v2 : Py.M Py.«logic».«common».«sandbox».«SandboxSettings»)))
+  catch __e1 =>
+    Py.markExited __tok1
+    if !(Py.truthy (← Py.ext "_thread.LockType.__exit__" [__cm1, (Py.Value.str __e1.cls)])) then
+      throw __e1
+  finally
+    if !(← Py.exitedQ __tok1) then
+      let _ ← Py.ext "_thread.LockType.__exit__" [__cm1, Py.Value.none]
+  Py.builtinRaise "RuntimeError" "fell off the end"
 
 def Py.«logic».«common».«sandbox».«mount_table» («root» : String) («homes» : (List String)) («tools» : (List String)) («caches» : (List String)) («run_keep» : (List String)) («shown» : (List String)) («pinned» : (List String)) («protected» : (List String)) («hidden» : (List String)) : Py.M (List Py.«logic».«common».«sandbox».«Mount») := do
   let mut «table» : (List Py.«logic».«common».«sandbox».«Mount») := default

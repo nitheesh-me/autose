@@ -42,7 +42,8 @@ if not MANIFEST.exists():
 MAN = json.loads(MANIFEST.read_text())
 FUNCS = {k: v for k, v in MAN["functions"].items() if v["ok"]}
 ONLY = os.environ.get("EXTRACTED", "")
-SELECTED = sorted(k for k in FUNCS if not ONLY or any(k == p or k.startswith(p + ".") for p in ONLY.split(",")))
+SELECTED = sorted(k for k in FUNCS if FUNCS[k].get("kind") not in ("global", "outside-global")
+                  and (not ONLY or any(k == p or k.startswith(p + ".") for p in ONLY.split(","))))
 
 
 class Lean:
@@ -50,9 +51,10 @@ class Lean:
         self.proc = subprocess.Popen([str(BINARY)], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
 
     def __call__(self, fn: str, args: list[Any], oracle: list[dict] | None = None,
-                 heap: list[list] | None = None) -> dict:
+                 heap: list[list] | None = None, globals_: list[list] | None = None) -> dict:
         assert self.proc.stdin and self.proc.stdout
-        self.proc.stdin.write(json.dumps({"fn": fn, "args": args, "oracle": oracle or [], "heap": heap or []}) + "\n")
+        self.proc.stdin.write(json.dumps({"fn": fn, "args": args, "oracle": oracle or [], "heap": heap or [],
+                                          "globals": globals_ or []}) + "\n")
         self.proc.stdin.flush()
         return json.loads(self.proc.stdout.readline())
 
@@ -607,7 +609,8 @@ def test_extracted_agrees_with_python(full: str, lean: Lean) -> None:
             after_heap = Heap.current.objs
         finally:
             World.current = None
-        reply = lean(full, before, world.answers, before_heap)
+        globs = [[g, encode_any(resolve(g))] for f in closure(full) for g in FUNCS[f].get("globals", [])]
+        reply = lean(full, before, world.answers, before_heap, globs)
         assert "error" not in reply, reply
         got = ("ok", reply["ok"]) if "ok" in reply else ("raise", reply.get("raise"))
         # Lean casts an `Any` to the type mypy expects at once; Python does not check, so a stand-in

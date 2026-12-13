@@ -9,6 +9,7 @@ def Py.«logic».«yaml_edit».«_DEFAULT_STEP» : Int :=
   2
 
 
+
 def Py.«logic».«yaml_edit».«_Line».«__init__» («self» : Py.Value) («body» : String) («end» : String) : Py.M Unit := do
   let mut «self» := «self»
   Py.setAttr «self» "body" (Py.toValue («body» : String))
@@ -22,6 +23,7 @@ def Py.«logic».«yaml_edit».«_Line».«structural» («self» : Py.Value) : 
   let mut «stripped» : String := default
   «stripped» := (← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "body"; (Py.fromValue __v1 : Py.M String)); pure ((Py.Str.strip __v2))))
   return (Py.truthy «stripped» && !(Py.Str.startswith «stripped» "#"))
+
 
 def Py.«logic».«yaml_edit».«_UNSUPPORTED_OPENERS» : (List String) :=
   (Py.dedup (("[{&*!|>%@`".toList.map String.singleton)))

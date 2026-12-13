@@ -71,11 +71,14 @@ def Py.«logic».«common».«agent».«DEFAULT_MAX_TOOL_ROUNDS» : Int :=
 def Py.«logic».«common».«agent».«TRUNCATION_WARNING_RATIO» : Float :=
   (Float.ofScientific 5 true 1)
 
+
 def Py.«logic».«common».«agent».«_CONTEXT_THRASHING_NOTICE» : String :=
   "{name} stopped after {rounds} rounds that learned nothing new, because each round dropped the evidence gathered by the one before it to fit a {limit:,}-token context window ({budget:,} tokens for messages, after tool schemas and reserved output). The model re-read what it could no longer see. Raise the served context window — this is not a model that is going in circles, it is one being made to forget."
 
 def Py.«logic».«common».«agent».«_CUT_OFF_WRITE_NOTICE» : String :=
   "Not run: your reply hit the output size limit, so this call was cut off and its content is incomplete. Nothing was written. Write the file in parts of at most ~200 lines each: the first part with write_file, every further part with write_file and append=true."
+
+
 
 def Py.«logic».«common».«agent».«_MALFORMED_TOOL_CALL_NUDGE» : String :=
   "Your last reply contained a tool call the runtime could not parse: {error}. Write the tool call again with every parameter given exactly once and correctly closed, or answer without a tool call."
@@ -112,6 +115,7 @@ def Py.«logic».«common».«agent».«_NUDGE_NO_CHANGES» : String :=
 
 def Py.«logic».«common».«agent».«_PATH_ARGUMENT_NAMES» : (List String) :=
   (Py.dedup (Py.dedup ["path", "directory"]))
+
 
 def Py.«logic».«common».«agent».«_REPEATED_CALL_NOTICE» : String :=
   "Refused: you already called {tool}({args}) {count} times this turn and the result cannot have changed — you have not written to the workspace since. Use what that call already returned. Do not call it again with the same arguments; either call it with different arguments, or write your answer now."

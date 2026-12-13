@@ -2508,11 +2508,17 @@
   },
   "gui.server.STATIC_ROOT": {
    "end_line": 46,
+   "kind": "outside-global",
+   "lean": "Py.\u00abgui\u00bb.\u00abserver\u00bb.\u00abSTATIC_ROOT\u00bb",
    "line": 46,
    "module": "gui.server",
-   "ok": false,
-   "reason": "name: gui.server.__file__",
-   "reason_key": "name"
+   "ok": true,
+   "params": [],
+   "ret": {
+    "kind": "ext",
+    "name": "pathlib.Path"
+   },
+   "source_sha": ""
   },
   "gui.server._ASSETS": {
    "end_line": 81,
@@ -2887,11 +2893,17 @@
   },
   "logic.automation.AUTOMATION_FILE": {
    "end_line": 87,
+   "kind": "outside-global",
+   "lean": "Py.\u00ablogic\u00bb.\u00abautomation\u00bb.\u00abAUTOMATION_FILE\u00bb",
    "line": 87,
    "module": "logic.automation",
-   "ok": false,
-   "reason": "effectful-const: logic.automation.AUTOMATION_FILE",
-   "reason_key": "effectful-const"
+   "ok": true,
+   "params": [],
+   "ret": {
+    "kind": "ext",
+    "name": "pathlib.Path"
+   },
+   "source_sha": ""
   },
   "logic.automation.AutomationStore.__init__": {
    "blocked_by": "logic.automation.AutomationStore._load",
@@ -3545,12 +3557,13 @@
    "reason_key": "isinstance-class"
   },
   "logic.automation.TRIGGERS": {
+   "blocked_by": "logic.automation.WatchTrigger",
    "end_line": 375,
    "line": 375,
    "module": "logic.automation",
    "ok": false,
-   "reason": "effectful-const: logic.automation.TRIGGERS",
-   "reason_key": "effectful-const"
+   "reason": "uses type logic.automation.WatchTrigger",
+   "reason_key": "type-blocked"
   },
   "logic.automation.TrustFile.__init__": {
    "end_line": 491,
@@ -4366,13 +4379,13 @@
    "source_sha": "2342dc1ccad91932"
   },
   "logic.automation._trigger": {
-   "blocked_by": "logic.automation.TRIGGERS",
+   "blocked_by": "logic.automation.WatchTrigger",
    "end_line": 1194,
    "line": 1188,
    "module": "logic.automation",
    "ok": false,
-   "reason": "calls logic.automation.TRIGGERS (effectful-const)",
-   "reason_key": "calls-blocked"
+   "reason": "uses type logic.automation.WatchTrigger",
+   "reason_key": "type-blocked"
   },
   "logic.automation._watcher_from": {
    "end_line": 1290,
@@ -4554,13 +4567,52 @@
    "reason_key": "calls-blocked"
   },
   "logic.classifier.TaskClassifier._scan": {
-   "blocked_by": "logic.classifier._TEXT_HINTS",
    "end_line": 222,
+   "ext": {
+    "re.search": {
+     "kind": "call",
+     "raises": [],
+     "ret": {
+      "kind": "ext",
+      "name": "re.Match"
+     },
+     "targets": [
+      {
+       "global": "re",
+       "module": "logic.classifier",
+       "path": [
+        "search"
+       ]
+      }
+     ]
+    }
+   },
+   "globals": [
+    "logic.classifier._TEXT_HINTS"
+   ],
+   "kind": "staticmethod",
+   "lean": "Py.\u00ablogic\u00bb.\u00abclassifier\u00bb.\u00abTaskClassifier\u00bb.\u00ab_scan\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/Classifier.lean",
    "line": 216,
    "module": "logic.classifier",
-   "ok": false,
-   "reason": "calls logic.classifier._TEXT_HINTS (effectful-const)",
-   "reason_key": "calls-blocked"
+   "ok": true,
+   "params": [
+    [
+     "text",
+     {
+      "kind": "str"
+     }
+    ]
+   ],
+   "ret": {
+    "args": [
+     {
+      "kind": "str"
+     }
+    ],
+    "kind": "opt"
+   },
+   "source_sha": "b38ee0fe7caf9de4"
   },
   "logic.classifier.TaskClassifier._system_prompt": {
    "end_line": 172,
@@ -4589,11 +4641,17 @@
   },
   "logic.classifier._SPACES": {
    "end_line": 225,
+   "kind": "outside-global",
+   "lean": "Py.\u00ablogic\u00bb.\u00abclassifier\u00bb.\u00ab_SPACES\u00bb",
    "line": 225,
    "module": "logic.classifier",
-   "ok": false,
-   "reason": "effectful-const: logic.classifier._SPACES",
-   "reason_key": "effectful-const"
+   "ok": true,
+   "params": [],
+   "ret": {
+    "kind": "ext",
+    "name": "re.Pattern"
+   },
+   "source_sha": ""
   },
   "logic.classifier._SYSTEM_PROMPT": {
    "end_line": 56,
@@ -4610,12 +4668,52 @@
    "source_sha": ""
   },
   "logic.classifier._TEXT_HINTS": {
+   "calls": [
+    "logic.tiers.TIERS",
+    "logic.tiers.TIER_SPECS"
+   ],
    "end_line": 78,
+   "ext": {
+    "re.escape": {
+     "kind": "call",
+     "raises": [],
+     "ret": {
+      "kind": "str"
+     },
+     "targets": [
+      {
+       "global": "re",
+       "module": "logic.classifier",
+       "path": [
+        "escape"
+       ]
+      }
+     ]
+    }
+   },
+   "kind": "global",
+   "lean": "Py.\u00ablogic\u00bb.\u00abclassifier\u00bb.\u00ab_TEXT_HINTS\u00bb",
    "line": 72,
    "module": "logic.classifier",
-   "ok": false,
-   "reason": "effectful-const: logic.classifier._TEXT_HINTS",
-   "reason_key": "effectful-const"
+   "ok": true,
+   "params": [],
+   "ret": {
+    "args": [
+     {
+      "args": [
+       {
+        "kind": "str"
+       },
+       {
+        "kind": "str"
+       }
+      ],
+      "kind": "tuple"
+     }
+    ],
+    "kind": "list"
+   },
+   "source_sha": ""
   },
   "logic.classifier._USER_PROMPT": {
    "end_line": 66,
@@ -5131,11 +5229,17 @@
   },
   "logic.common.agent._ANY_NUMBER": {
    "end_line": 225,
+   "kind": "outside-global",
+   "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00abagent\u00bb.\u00ab_ANY_NUMBER\u00bb",
    "line": 225,
    "module": "logic.common.agent",
-   "ok": false,
-   "reason": "effectful-const: logic.common.agent._ANY_NUMBER",
-   "reason_key": "effectful-const"
+   "ok": true,
+   "params": [],
+   "ret": {
+    "kind": "ext",
+    "name": "re.Pattern"
+   },
+   "source_sha": ""
   },
   "logic.common.agent._CONTEXT_THRASHING_NOTICE": {
    "end_line": 197,
@@ -5167,19 +5271,31 @@
   },
   "logic.common.agent._DIGIT_RUN": {
    "end_line": 215,
+   "kind": "outside-global",
+   "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00abagent\u00bb.\u00ab_DIGIT_RUN\u00bb",
    "line": 215,
    "module": "logic.common.agent",
-   "ok": false,
-   "reason": "expr:BytesExpr",
-   "reason_key": "expr:BytesExpr"
+   "ok": true,
+   "params": [],
+   "ret": {
+    "kind": "ext",
+    "name": "re.Pattern"
+   },
+   "source_sha": ""
   },
   "logic.common.agent._ELAPSED_TIME": {
    "end_line": 222,
+   "kind": "outside-global",
+   "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00abagent\u00bb.\u00ab_ELAPSED_TIME\u00bb",
    "line": 219,
    "module": "logic.common.agent",
-   "ok": false,
-   "reason": "effectful-const: logic.common.agent._ELAPSED_TIME",
-   "reason_key": "effectful-const"
+   "ok": true,
+   "params": [],
+   "ret": {
+    "kind": "ext",
+    "name": "re.Pattern"
+   },
+   "source_sha": ""
   },
   "logic.common.agent._MALFORMED_TOOL_CALL_NUDGE": {
    "end_line": 114,
@@ -5356,11 +5472,17 @@
   },
   "logic.common.agent._READ_RANGE_HEADER": {
    "end_line": 200,
+   "kind": "outside-global",
+   "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00abagent\u00bb.\u00ab_READ_RANGE_HEADER\u00bb",
    "line": 200,
    "module": "logic.common.agent",
-   "ok": false,
-   "reason": "effectful-const: logic.common.agent._READ_RANGE_HEADER",
-   "reason_key": "effectful-const"
+   "ok": true,
+   "params": [],
+   "ret": {
+    "kind": "ext",
+    "name": "re.Pattern"
+   },
+   "source_sha": ""
   },
   "logic.common.agent._REPEATED_CALL_NOTICE": {
    "end_line": 233,
@@ -6082,11 +6204,17 @@
   },
   "logic.common.allowances._HOST": {
    "end_line": 317,
+   "kind": "outside-global",
+   "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00aballowances\u00bb.\u00ab_HOST\u00bb",
    "line": 317,
    "module": "logic.common.allowances",
-   "ok": false,
-   "reason": "effectful-const: logic.common.allowances._HOST",
-   "reason_key": "effectful-const"
+   "ok": true,
+   "params": [],
+   "ret": {
+    "kind": "ext",
+    "name": "re.Pattern"
+   },
+   "source_sha": ""
   },
   "logic.common.allowances._TOOL_PHRASES": {
    "end_line": 119,
@@ -10498,11 +10626,17 @@
   },
   "logic.common.processes._ANY_HOST": {
    "end_line": 120,
+   "kind": "outside-global",
+   "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00abprocesses\u00bb.\u00ab_ANY_HOST\u00bb",
    "line": 120,
    "module": "logic.common.processes",
-   "ok": false,
-   "reason": "effectful-const: logic.common.processes._ANY_HOST",
-   "reason_key": "effectful-const"
+   "ok": true,
+   "params": [],
+   "ret": {
+    "kind": "ext",
+    "name": "re.Pattern"
+   },
+   "source_sha": ""
   },
   "logic.common.processes._DRAIN_SECONDS": {
    "end_line": 99,
@@ -10534,27 +10668,45 @@
   },
   "logic.common.processes._LEADING_NOHUP": {
    "end_line": 130,
+   "kind": "outside-global",
+   "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00abprocesses\u00bb.\u00ab_LEADING_NOHUP\u00bb",
    "line": 130,
    "module": "logic.common.processes",
-   "ok": false,
-   "reason": "effectful-const: logic.common.processes._LEADING_NOHUP",
-   "reason_key": "effectful-const"
+   "ok": true,
+   "params": [],
+   "ret": {
+    "kind": "ext",
+    "name": "re.Pattern"
+   },
+   "source_sha": ""
   },
   "logic.common.processes._LOCAL_ADDRESS": {
    "end_line": 119,
+   "kind": "outside-global",
+   "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00abprocesses\u00bb.\u00ab_LOCAL_ADDRESS\u00bb",
    "line": 116,
    "module": "logic.common.processes",
-   "ok": false,
-   "reason": "effectful-const: logic.common.processes._LOCAL_ADDRESS",
-   "reason_key": "effectful-const"
+   "ok": true,
+   "params": [],
+   "ret": {
+    "kind": "ext",
+    "name": "re.Pattern"
+   },
+   "source_sha": ""
   },
   "logic.common.processes._MANAGERS": {
    "end_line": 1037,
+   "kind": "outside-global",
+   "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00abprocesses\u00bb.\u00ab_MANAGERS\u00bb",
    "line": 1037,
    "module": "logic.common.processes",
-   "ok": false,
-   "reason": "effectful-const: logic.common.processes._MANAGERS",
-   "reason_key": "effectful-const"
+   "ok": true,
+   "params": [],
+   "ret": {
+    "kind": "ext",
+    "name": "_weakrefset.WeakSet"
+   },
+   "source_sha": ""
   },
   "logic.common.processes._MAX_LINE_CHARS": {
    "end_line": 93,
@@ -10586,11 +10738,17 @@
   },
   "logic.common.processes._TRAILING_AMPERSAND": {
    "end_line": 129,
+   "kind": "outside-global",
+   "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00abprocesses\u00bb.\u00ab_TRAILING_AMPERSAND\u00bb",
    "line": 129,
    "module": "logic.common.processes",
-   "ok": false,
-   "reason": "effectful-const: logic.common.processes._TRAILING_AMPERSAND",
-   "reason_key": "effectful-const"
+   "ok": true,
+   "params": [],
+   "ret": {
+    "kind": "ext",
+    "name": "re.Pattern"
+   },
+   "source_sha": ""
   },
   "logic.common.processes.__all__": {
    "end_line": 70,
@@ -10642,19 +10800,31 @@
   },
   "logic.common.processes._ids": {
    "end_line": 132,
+   "kind": "outside-global",
+   "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00abprocesses\u00bb.\u00ab_ids\u00bb",
    "line": 132,
    "module": "logic.common.processes",
-   "ok": false,
-   "reason": "effectful-const: logic.common.processes._ids",
-   "reason_key": "effectful-const"
+   "ok": true,
+   "params": [],
+   "ret": {
+    "kind": "ext",
+    "name": "itertools.count"
+   },
+   "source_sha": ""
   },
   "logic.common.processes._ids_lock": {
    "end_line": 133,
+   "kind": "outside-global",
+   "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00abprocesses\u00bb.\u00ab_ids_lock\u00bb",
    "line": 133,
    "module": "logic.common.processes",
-   "ok": false,
-   "reason": "effectful-const: logic.common.processes._ids_lock",
-   "reason_key": "effectful-const"
+   "ok": true,
+   "params": [],
+   "ret": {
+    "kind": "ext",
+    "name": "_thread.LockType"
+   },
+   "source_sha": ""
   },
   "logic.common.processes._next_id": {
    "end_line": 164,
@@ -11789,11 +11959,17 @@
   },
   "logic.common.sandbox._lock": {
    "end_line": 166,
+   "kind": "outside-global",
+   "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00absandbox\u00bb.\u00ab_lock\u00bb",
    "line": 166,
    "module": "logic.common.sandbox",
-   "ok": false,
-   "reason": "effectful-const: logic.common.sandbox._lock",
-   "reason_key": "effectful-const"
+   "ok": true,
+   "params": [],
+   "ret": {
+    "kind": "ext",
+    "name": "_thread.LockType"
+   },
+   "source_sha": ""
   },
   "logic.common.sandbox._policy_inputs": {
    "end_line": 321,
@@ -11912,12 +12088,21 @@
    "reason_key": "builtin:range"
   },
   "logic.common.sandbox._settings": {
+   "calls": [
+    "logic.common.sandbox.SandboxSettings.__post_init__"
+   ],
    "end_line": 165,
+   "kind": "global",
+   "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00absandbox\u00bb.\u00ab_settings\u00bb",
    "line": 165,
    "module": "logic.common.sandbox",
-   "ok": false,
-   "reason": "effectful-const: logic.common.sandbox._settings",
-   "reason_key": "effectful-const"
+   "ok": true,
+   "params": [],
+   "ret": {
+    "kind": "user",
+    "name": "logic.common.sandbox.SandboxSettings"
+   },
+   "source_sha": ""
   },
   "logic.common.sandbox._under": {
    "end_line": 190,
@@ -11964,13 +12149,43 @@
    "reason_key": "global-assign"
   },
   "logic.common.sandbox.current_settings": {
-   "blocked_by": "logic.common.sandbox._settings",
    "end_line": 180,
+   "ext": {
+    "_thread.LockType.__enter__": {
+     "kind": "method",
+     "raises": [],
+     "ret": {
+      "kind": "any"
+     },
+     "targets": []
+    },
+    "_thread.LockType.__exit__": {
+     "kind": "method",
+     "raises": [],
+     "ret": {
+      "kind": "any"
+     },
+     "targets": []
+    }
+   },
+   "ext_globals": {
+    "logic.common.sandbox:_lock": "_thread.LockType"
+   },
+   "globals": [
+    "logic.common.sandbox._settings"
+   ],
+   "kind": "function",
+   "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00absandbox\u00bb.\u00abcurrent_settings\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/Common/Sandbox.lean",
    "line": 178,
    "module": "logic.common.sandbox",
-   "ok": false,
-   "reason": "calls logic.common.sandbox._settings (effectful-const)",
-   "reason_key": "calls-blocked"
+   "ok": true,
+   "params": [],
+   "ret": {
+    "kind": "user",
+    "name": "logic.common.sandbox.SandboxSettings"
+   },
+   "source_sha": "e11e2bed00b55e4e"
   },
   "logic.common.sandbox.mount_table": {
    "calls": [
@@ -12117,12 +12332,12 @@
    "reason_key": "calls-blocked"
   },
   "logic.common.sandbox.refusal": {
-   "blocked_by": "logic.common.sandbox.current_settings",
+   "blocked_by": "logic.common.sandbox.status",
    "end_line": 528,
    "line": 517,
    "module": "logic.common.sandbox",
    "ok": false,
-   "reason": "calls logic.common.sandbox.current_settings (calls-blocked)",
+   "reason": "calls logic.common.sandbox.status (calls-blocked)",
    "reason_key": "calls-blocked"
   },
   "logic.common.sandbox.resolve_mount": {
@@ -12584,11 +12799,17 @@
   },
   "logic.common.tool_output._UNSAFE_NAME": {
    "end_line": 60,
+   "kind": "outside-global",
+   "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00abtool_output\u00bb.\u00ab_UNSAFE_NAME\u00bb",
    "line": 60,
    "module": "logic.common.tool_output",
-   "ok": false,
-   "reason": "effectful-const: logic.common.tool_output._UNSAFE_NAME",
-   "reason_key": "effectful-const"
+   "ok": true,
+   "params": [],
+   "ret": {
+    "kind": "ext",
+    "name": "re.Pattern"
+   },
+   "source_sha": ""
   },
   "logic.common.tool_output.__all__": {
    "end_line": 42,
@@ -12611,19 +12832,31 @@
   },
   "logic.common.toolcalls._ARGUMENT_SPLIT": {
    "end_line": 30,
+   "kind": "outside-global",
+   "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00abtoolcalls\u00bb.\u00ab_ARGUMENT_SPLIT\u00bb",
    "line": 30,
    "module": "logic.common.toolcalls",
-   "ok": false,
-   "reason": "effectful-const: logic.common.toolcalls._ARGUMENT_SPLIT",
-   "reason_key": "effectful-const"
+   "ok": true,
+   "params": [],
+   "ret": {
+    "kind": "ext",
+    "name": "re.Pattern"
+   },
+   "source_sha": ""
   },
   "logic.common.toolcalls._TEXT_CALL": {
    "end_line": 27,
+   "kind": "outside-global",
+   "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00abtoolcalls\u00bb.\u00ab_TEXT_CALL\u00bb",
    "line": 27,
    "module": "logic.common.toolcalls",
-   "ok": false,
-   "reason": "effectful-const: logic.common.toolcalls._TEXT_CALL",
-   "reason_key": "effectful-const"
+   "ok": true,
+   "params": [],
+   "ret": {
+    "kind": "ext",
+    "name": "re.Pattern"
+   },
+   "source_sha": ""
   },
   "logic.common.toolcalls.__all__": {
    "end_line": 25,
@@ -13481,12 +13714,20 @@
    "source_sha": ""
   },
   "logic.common.tools.filesystem._CHILD_CPU_SECONDS": {
+   "calls": [
+    "logic.common.tools.filesystem.SEARCH_TIMEOUT_SECONDS"
+   ],
    "end_line": 282,
+   "kind": "global",
+   "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00abtools\u00bb.\u00abfilesystem\u00bb.\u00ab_CHILD_CPU_SECONDS\u00bb",
    "line": 282,
    "module": "logic.common.tools.filesystem",
-   "ok": false,
-   "reason": "effectful-const: logic.common.tools.filesystem._CHILD_CPU_SECONDS",
-   "reason_key": "effectful-const"
+   "ok": true,
+   "params": [],
+   "ret": {
+    "kind": "int"
+   },
+   "source_sha": ""
   },
   "logic.common.tools.filesystem._MATCHER": {
    "end_line": 317,
@@ -14246,19 +14487,31 @@
   },
   "logic.common.tools.shell._ASSIGNMENT": {
    "end_line": 95,
+   "kind": "outside-global",
+   "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00abtools\u00bb.\u00abshell\u00bb.\u00ab_ASSIGNMENT\u00bb",
    "line": 95,
    "module": "logic.common.tools.shell",
-   "ok": false,
-   "reason": "effectful-const: logic.common.tools.shell._ASSIGNMENT",
-   "reason_key": "effectful-const"
+   "ok": true,
+   "params": [],
+   "ret": {
+    "kind": "ext",
+    "name": "re.Pattern"
+   },
+   "source_sha": ""
   },
   "logic.common.tools.shell._BRACES": {
    "end_line": 1125,
+   "kind": "outside-global",
+   "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00abtools\u00bb.\u00abshell\u00bb.\u00ab_BRACES\u00bb",
    "line": 1125,
    "module": "logic.common.tools.shell",
-   "ok": false,
-   "reason": "effectful-const: logic.common.tools.shell._BRACES",
-   "reason_key": "effectful-const"
+   "ok": true,
+   "params": [],
+   "ret": {
+    "kind": "ext",
+    "name": "re.Pattern"
+   },
+   "source_sha": ""
   },
   "logic.common.tools.shell._CLOSING": {
    "end_line": 623,
@@ -14341,11 +14594,17 @@
   },
   "logic.common.tools.shell._GLOB": {
    "end_line": 1123,
+   "kind": "outside-global",
+   "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00abtools\u00bb.\u00abshell\u00bb.\u00ab_GLOB\u00bb",
    "line": 1123,
    "module": "logic.common.tools.shell",
-   "ok": false,
-   "reason": "effectful-const: logic.common.tools.shell._GLOB",
-   "reason_key": "effectful-const"
+   "ok": true,
+   "params": [],
+   "ret": {
+    "kind": "ext",
+    "name": "re.Pattern"
+   },
+   "source_sha": ""
   },
   "logic.common.tools.shell._HARMLESS_DEVICES": {
    "end_line": 1118,
@@ -14382,19 +14641,31 @@
   },
   "logic.common.tools.shell._HOME_VAR": {
    "end_line": 92,
+   "kind": "outside-global",
+   "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00abtools\u00bb.\u00abshell\u00bb.\u00ab_HOME_VAR\u00bb",
    "line": 92,
    "module": "logic.common.tools.shell",
-   "ok": false,
-   "reason": "effectful-const: logic.common.tools.shell._HOME_VAR",
-   "reason_key": "effectful-const"
+   "ok": true,
+   "params": [],
+   "ret": {
+    "kind": "ext",
+    "name": "re.Pattern"
+   },
+   "source_sha": ""
   },
   "logic.common.tools.shell._INNER_TOKEN": {
    "end_line": 1039,
+   "kind": "outside-global",
+   "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00abtools\u00bb.\u00abshell\u00bb.\u00ab_INNER_TOKEN\u00bb",
    "line": 1039,
    "module": "logic.common.tools.shell",
-   "ok": false,
-   "reason": "effectful-const: logic.common.tools.shell._INNER_TOKEN",
-   "reason_key": "effectful-const"
+   "ok": true,
+   "params": [],
+   "ret": {
+    "kind": "ext",
+    "name": "re.Pattern"
+   },
+   "source_sha": ""
   },
   "logic.common.tools.shell._LITERAL_GLOB": {
    "end_line": 976,
@@ -14556,27 +14827,45 @@
   },
   "logic.common.tools.shell._OWN_TIMEOUT": {
    "end_line": 78,
+   "kind": "outside-global",
+   "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00abtools\u00bb.\u00abshell\u00bb.\u00ab_OWN_TIMEOUT\u00bb",
    "line": 74,
    "module": "logic.common.tools.shell",
-   "ok": false,
-   "reason": "effectful-const: logic.common.tools.shell._OWN_TIMEOUT",
-   "reason_key": "effectful-const"
+   "ok": true,
+   "params": [],
+   "ret": {
+    "kind": "ext",
+    "name": "re.Pattern"
+   },
+   "source_sha": ""
   },
   "logic.common.tools.shell._PROGRAM_TEXT_BREAKS": {
    "end_line": 612,
+   "kind": "outside-global",
+   "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00abtools\u00bb.\u00abshell\u00bb.\u00ab_PROGRAM_TEXT_BREAKS\u00bb",
    "line": 612,
    "module": "logic.common.tools.shell",
-   "ok": false,
-   "reason": "effectful-const: logic.common.tools.shell._PROGRAM_TEXT_BREAKS",
-   "reason_key": "effectful-const"
+   "ok": true,
+   "params": [],
+   "ret": {
+    "kind": "ext",
+    "name": "re.Pattern"
+   },
+   "source_sha": ""
   },
   "logic.common.tools.shell._QX": {
    "end_line": 622,
+   "kind": "outside-global",
+   "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00abtools\u00bb.\u00abshell\u00bb.\u00ab_QX\u00bb",
    "line": 622,
    "module": "logic.common.tools.shell",
-   "ok": false,
-   "reason": "effectful-const: logic.common.tools.shell._QX",
-   "reason_key": "effectful-const"
+   "ok": true,
+   "params": [],
+   "ret": {
+    "kind": "ext",
+    "name": "re.Pattern"
+   },
+   "source_sha": ""
   },
   "logic.common.tools.shell._REDIRECTS": {
    "end_line": 260,
@@ -14618,11 +14907,17 @@
   },
   "logic.common.tools.shell._SCRIPT_OPTION": {
    "end_line": 583,
+   "kind": "outside-global",
+   "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00abtools\u00bb.\u00abshell\u00bb.\u00ab_SCRIPT_OPTION\u00bb",
    "line": 583,
    "module": "logic.common.tools.shell",
-   "ok": false,
-   "reason": "effectful-const: logic.common.tools.shell._SCRIPT_OPTION",
-   "reason_key": "effectful-const"
+   "ok": true,
+   "params": [],
+   "ret": {
+    "kind": "ext",
+    "name": "re.Pattern"
+   },
+   "source_sha": ""
   },
   "logic.common.tools.shell._SHELLS": {
    "end_line": 579,
@@ -14645,11 +14940,17 @@
   },
   "logic.common.tools.shell._SHELL_HANDOFF": {
    "end_line": 606,
+   "kind": "outside-global",
+   "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00abtools\u00bb.\u00abshell\u00bb.\u00ab_SHELL_HANDOFF\u00bb",
    "line": 599,
    "module": "logic.common.tools.shell",
-   "ok": false,
-   "reason": "binop: (List String) - (List Py.Value)",
-   "reason_key": "binop"
+   "ok": true,
+   "params": [],
+   "ret": {
+    "kind": "ext",
+    "name": "re.Pattern"
+   },
+   "source_sha": ""
   },
   "logic.common.tools.shell._SHORT_OPTIONS_THAT_WRITE": {
    "end_line": 331,
@@ -14675,11 +14976,17 @@
   },
   "logic.common.tools.shell._STRING_LITERAL": {
    "end_line": 620,
+   "kind": "outside-global",
+   "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00abtools\u00bb.\u00abshell\u00bb.\u00ab_STRING_LITERAL\u00bb",
    "line": 616,
    "module": "logic.common.tools.shell",
-   "ok": false,
-   "reason": "effectful-const: logic.common.tools.shell._STRING_LITERAL",
-   "reason_key": "effectful-const"
+   "ok": true,
+   "params": [],
+   "ret": {
+    "kind": "ext",
+    "name": "re.Pattern"
+   },
+   "source_sha": ""
   },
   "logic.common.tools.shell._UNIT_SECONDS": {
    "end_line": 79,
@@ -15630,11 +15937,17 @@
   },
   "logic.common.tools.web._CHARSET": {
    "end_line": 56,
+   "kind": "outside-global",
+   "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00abtools\u00bb.\u00abweb\u00bb.\u00ab_CHARSET\u00bb",
    "line": 56,
    "module": "logic.common.tools.web",
-   "ok": false,
-   "reason": "effectful-const: logic.common.tools.web._CHARSET",
-   "reason_key": "effectful-const"
+   "ok": true,
+   "params": [],
+   "ret": {
+    "kind": "ext",
+    "name": "re.Pattern"
+   },
+   "source_sha": ""
   },
   "logic.common.tools.web._CheckedHTTPConnection.__init__": {
    "end_line": 210,
@@ -15684,11 +15997,17 @@
   },
   "logic.common.tools.web._DUCKDUCKGO_RESULT": {
    "end_line": 63,
+   "kind": "outside-global",
+   "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00abtools\u00bb.\u00abweb\u00bb.\u00ab_DUCKDUCKGO_RESULT\u00bb",
    "line": 59,
    "module": "logic.common.tools.web",
-   "ok": false,
-   "reason": "effectful-const: logic.common.tools.web._DUCKDUCKGO_RESULT",
-   "reason_key": "effectful-const"
+   "ok": true,
+   "params": [],
+   "ret": {
+    "kind": "ext",
+    "name": "re.Pattern"
+   },
+   "source_sha": ""
   },
   "logic.common.tools.web._GuardedRedirectHandler.redirect_request": {
    "end_line": 266,
@@ -15756,11 +16075,17 @@
   },
   "logic.common.tools.web._TAG": {
    "end_line": 57,
+   "kind": "outside-global",
+   "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00abtools\u00bb.\u00abweb\u00bb.\u00ab_TAG\u00bb",
    "line": 57,
    "module": "logic.common.tools.web",
-   "ok": false,
-   "reason": "effectful-const: logic.common.tools.web._TAG",
-   "reason_key": "effectful-const"
+   "ok": true,
+   "params": [],
+   "ret": {
+    "kind": "ext",
+    "name": "re.Pattern"
+   },
+   "source_sha": ""
   },
   "logic.common.tools.web._TextExtractor.__init__": {
    "end_line": 75,
@@ -15804,11 +16129,17 @@
   },
   "logic.common.tools.web._URL_PREFIX": {
    "end_line": 55,
+   "kind": "outside-global",
+   "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00abtools\u00bb.\u00abweb\u00bb.\u00ab_URL_PREFIX\u00bb",
    "line": 55,
    "module": "logic.common.tools.web",
-   "ok": false,
-   "reason": "effectful-const: logic.common.tools.web._URL_PREFIX",
-   "reason_key": "effectful-const"
+   "ok": true,
+   "params": [],
+   "ret": {
+    "kind": "ext",
+    "name": "re.Pattern"
+   },
+   "source_sha": ""
   },
   "logic.common.tools.web._USER_AGENT": {
    "end_line": 49,
@@ -15826,11 +16157,39 @@
   },
   "logic.common.tools.web._WRAPS_IPV4": {
    "end_line": 105,
+   "ext": {
+    "ipaddress.ip_network": {
+     "kind": "call",
+     "raises": [],
+     "ret": {
+      "kind": "any"
+     },
+     "targets": [
+      {
+       "global": "ipaddress",
+       "module": "logic.common.tools.web",
+       "path": [
+        "ip_network"
+       ]
+      }
+     ]
+    }
+   },
+   "kind": "global",
+   "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00abtools\u00bb.\u00abweb\u00bb.\u00ab_WRAPS_IPV4\u00bb",
    "line": 102,
    "module": "logic.common.tools.web",
-   "ok": false,
-   "reason": "effectful-const: logic.common.tools.web._WRAPS_IPV4",
-   "reason_key": "effectful-const"
+   "ok": true,
+   "params": [],
+   "ret": {
+    "args": [
+     {
+      "kind": "any"
+     }
+    ],
+    "kind": "list"
+   },
+   "source_sha": ""
   },
   "logic.common.tools.web.__all__": {
    "end_line": 44,
@@ -17563,11 +17922,17 @@
   },
   "logic.config.WORKSPACE_CONFIG_PATH": {
    "end_line": 171,
+   "kind": "outside-global",
+   "lean": "Py.\u00ablogic\u00bb.\u00abconfig\u00bb.\u00abWORKSPACE_CONFIG_PATH\u00bb",
    "line": 171,
    "module": "logic.config",
-   "ok": false,
-   "reason": "effectful-const: logic.config.WORKSPACE_CONFIG_PATH",
-   "reason_key": "effectful-const"
+   "ok": true,
+   "params": [],
+   "ret": {
+    "kind": "ext",
+    "name": "pathlib.Path"
+   },
+   "source_sha": ""
   },
   "logic.config._ENV_API_KEY": {
    "end_line": 57,
@@ -18874,35 +19239,59 @@
   },
   "logic.followups._MENTIONED_FUNCTION": {
    "end_line": 95,
+   "kind": "outside-global",
+   "lean": "Py.\u00ablogic\u00bb.\u00abfollowups\u00bb.\u00ab_MENTIONED_FUNCTION\u00bb",
    "line": 95,
    "module": "logic.followups",
-   "ok": false,
-   "reason": "effectful-const: logic.followups._MENTIONED_FUNCTION",
-   "reason_key": "effectful-const"
+   "ok": true,
+   "params": [],
+   "ret": {
+    "kind": "ext",
+    "name": "re.Pattern"
+   },
+   "source_sha": ""
   },
   "logic.followups._MENTIONED_PATH": {
    "end_line": 93,
+   "kind": "outside-global",
+   "lean": "Py.\u00ablogic\u00bb.\u00abfollowups\u00bb.\u00ab_MENTIONED_PATH\u00bb",
    "line": 89,
    "module": "logic.followups",
-   "ok": false,
-   "reason": "effectful-const: logic.followups._MENTIONED_PATH",
-   "reason_key": "effectful-const"
+   "ok": true,
+   "params": [],
+   "ret": {
+    "kind": "ext",
+    "name": "re.Pattern"
+   },
+   "source_sha": ""
   },
   "logic.followups._PROPOSES_A_CHANGE": {
    "end_line": 114,
+   "kind": "outside-global",
+   "lean": "Py.\u00ablogic\u00bb.\u00abfollowups\u00bb.\u00ab_PROPOSES_A_CHANGE\u00bb",
    "line": 100,
    "module": "logic.followups",
-   "ok": false,
-   "reason": "effectful-const: logic.followups._PROPOSES_A_CHANGE",
-   "reason_key": "effectful-const"
+   "ok": true,
+   "params": [],
+   "ret": {
+    "kind": "ext",
+    "name": "re.Pattern"
+   },
+   "source_sha": ""
   },
   "logic.followups._RECORD_NUMBER": {
    "end_line": 71,
+   "kind": "outside-global",
+   "lean": "Py.\u00ablogic\u00bb.\u00abfollowups\u00bb.\u00ab_RECORD_NUMBER\u00bb",
    "line": 71,
    "module": "logic.followups",
-   "ok": false,
-   "reason": "effectful-const: logic.followups._RECORD_NUMBER",
-   "reason_key": "effectful-const"
+   "ok": true,
+   "params": [],
+   "ret": {
+    "kind": "ext",
+    "name": "re.Pattern"
+   },
+   "source_sha": ""
   },
   "logic.followups._STOPPED_BY_LIMIT": {
    "end_line": 56,
@@ -20745,11 +21134,17 @@
   },
   "logic.inference.ollama_cloud._shown_lock": {
    "end_line": 60,
+   "kind": "outside-global",
+   "lean": "Py.\u00ablogic\u00bb.\u00abinference\u00bb.\u00abollama_cloud\u00bb.\u00ab_shown_lock\u00bb",
    "line": 60,
    "module": "logic.inference.ollama_cloud",
-   "ok": false,
-   "reason": "effectful-const: logic.inference.ollama_cloud._shown_lock",
-   "reason_key": "effectful-const"
+   "ok": true,
+   "params": [],
+   "ret": {
+    "kind": "ext",
+    "name": "_thread.LockType"
+   },
+   "source_sha": ""
   },
   "logic.inference.ollama_cloud._to_model_info": {
    "blocked_by": "logic.inference.ollama_cloud._positive_int",
@@ -21729,13 +22124,13 @@
    "reason_key": "lambda"
   },
   "logic.inference.registry.get_provider": {
-   "blocked_by": "logic.inference.registry.Provider",
+   "blocked_by": "logic.inference.registry._PROVIDERS",
    "end_line": 106,
    "line": 97,
    "module": "logic.inference.registry",
    "ok": false,
-   "reason": "uses type logic.inference.registry.Provider",
-   "reason_key": "type-blocked"
+   "reason": "calls logic.inference.registry._PROVIDERS (type-blocked)",
+   "reason_key": "calls-blocked"
   },
   "logic.inference.registry.local_providers": {
    "end_line": 121,
@@ -22803,11 +23198,17 @@
   },
   "logic.persistence.SESSIONS_DIRECTORY": {
    "end_line": 74,
+   "kind": "outside-global",
+   "lean": "Py.\u00ablogic\u00bb.\u00abpersistence\u00bb.\u00abSESSIONS_DIRECTORY\u00bb",
    "line": 74,
    "module": "logic.persistence",
-   "ok": false,
-   "reason": "effectful-const: logic.persistence.SESSIONS_DIRECTORY",
-   "reason_key": "effectful-const"
+   "ok": true,
+   "params": [],
+   "ret": {
+    "kind": "ext",
+    "name": "pathlib.Path"
+   },
+   "source_sha": ""
   },
   "logic.persistence.SESSION_FORMAT_VERSION": {
    "end_line": 71,
@@ -23033,11 +23434,17 @@
   },
   "logic.persistence._SESSION_NAME": {
    "end_line": 791,
+   "kind": "outside-global",
+   "lean": "Py.\u00ablogic\u00bb.\u00abpersistence\u00bb.\u00ab_SESSION_NAME\u00bb",
    "line": 791,
    "module": "logic.persistence",
-   "ok": false,
-   "reason": "effectful-const: logic.persistence._SESSION_NAME",
-   "reason_key": "effectful-const"
+   "ok": true,
+   "params": [],
+   "ret": {
+    "kind": "ext",
+    "name": "re.Pattern"
+   },
+   "source_sha": ""
   },
   "logic.persistence._TRACE_DEPTH": {
    "end_line": 727,
@@ -23680,43 +24087,73 @@
   },
   "logic.requirements._EVIDENCE": {
    "end_line": 100,
+   "kind": "outside-global",
+   "lean": "Py.\u00ablogic\u00bb.\u00abrequirements\u00bb.\u00ab_EVIDENCE\u00bb",
    "line": 100,
    "module": "logic.requirements",
-   "ok": false,
-   "reason": "effectful-const: logic.requirements._EVIDENCE",
-   "reason_key": "effectful-const"
+   "ok": true,
+   "params": [],
+   "ret": {
+    "kind": "ext",
+    "name": "re.Pattern"
+   },
+   "source_sha": ""
   },
   "logic.requirements._HEADING": {
    "end_line": 81,
+   "kind": "outside-global",
+   "lean": "Py.\u00ablogic\u00bb.\u00abrequirements\u00bb.\u00ab_HEADING\u00bb",
    "line": 78,
    "module": "logic.requirements",
-   "ok": false,
-   "reason": "effectful-const: logic.requirements._HEADING",
-   "reason_key": "effectful-const"
+   "ok": true,
+   "params": [],
+   "ret": {
+    "kind": "ext",
+    "name": "re.Pattern"
+   },
+   "source_sha": ""
   },
   "logic.requirements._ITEM": {
    "end_line": 93,
+   "kind": "outside-global",
+   "lean": "Py.\u00ablogic\u00bb.\u00abrequirements\u00bb.\u00ab_ITEM\u00bb",
    "line": 90,
    "module": "logic.requirements",
-   "ok": false,
-   "reason": "effectful-const: logic.requirements._ITEM",
-   "reason_key": "effectful-const"
+   "ok": true,
+   "params": [],
+   "ret": {
+    "kind": "ext",
+    "name": "re.Pattern"
+   },
+   "source_sha": ""
   },
   "logic.requirements._ITEM_NO_STATUS": {
    "end_line": 99,
+   "kind": "outside-global",
+   "lean": "Py.\u00ablogic\u00bb.\u00abrequirements\u00bb.\u00ab_ITEM_NO_STATUS\u00bb",
    "line": 97,
    "module": "logic.requirements",
-   "ok": false,
-   "reason": "effectful-const: logic.requirements._ITEM_NO_STATUS",
-   "reason_key": "effectful-const"
+   "ok": true,
+   "params": [],
+   "ret": {
+    "kind": "ext",
+    "name": "re.Pattern"
+   },
+   "source_sha": ""
   },
   "logic.requirements._NEXT_HEADING": {
    "end_line": 82,
+   "kind": "outside-global",
+   "lean": "Py.\u00ablogic\u00bb.\u00abrequirements\u00bb.\u00ab_NEXT_HEADING\u00bb",
    "line": 82,
    "module": "logic.requirements",
-   "ok": false,
-   "reason": "effectful-const: logic.requirements._NEXT_HEADING",
-   "reason_key": "effectful-const"
+   "ok": true,
+   "params": [],
+   "ret": {
+    "kind": "ext",
+    "name": "re.Pattern"
+   },
+   "source_sha": ""
   },
   "logic.requirements._SEPARATOR": {
    "end_line": 86,
@@ -24320,11 +24757,17 @@
   },
   "logic.saved_allowances._LOCK": {
    "end_line": 49,
+   "kind": "outside-global",
+   "lean": "Py.\u00ablogic\u00bb.\u00absaved_allowances\u00bb.\u00ab_LOCK\u00bb",
    "line": 49,
    "module": "logic.saved_allowances",
-   "ok": false,
-   "reason": "effectful-const: logic.saved_allowances._LOCK",
-   "reason_key": "effectful-const"
+   "ok": true,
+   "params": [],
+   "ret": {
+    "kind": "ext",
+    "name": "_thread.LockType"
+   },
+   "source_sha": ""
   },
   "logic.saved_allowances._SEAL_VERSION": {
    "end_line": 52,
@@ -25357,7 +25800,7 @@
    "line": 2104,
    "module": "logic.session",
    "ok": false,
-   "reason": "calls logic.inference.registry.get_provider (type-blocked)",
+   "reason": "calls logic.inference.registry.get_provider (calls-blocked)",
    "reason_key": "calls-blocked"
   },
   "logic.session.adopt_context_window": {
@@ -26109,13 +26552,13 @@
    "reason_key": "local-import"
   },
   "logic.workflows.base.supports_tier": {
-   "blocked_by": "logic.workflows.base.Workflow",
+   "blocked_by": "logic.workflows.base._WORKFLOWS",
    "end_line": 216,
    "line": 215,
    "module": "logic.workflows.base",
    "ok": false,
-   "reason": "uses type logic.workflows.base.Workflow",
-   "reason_key": "type-blocked"
+   "reason": "calls logic.workflows.base._WORKFLOWS (type-blocked)",
+   "reason_key": "calls-blocked"
   },
   "logic.workflows.craft.CRAFT_STAGES": {
    "calls": [
@@ -26331,19 +26774,31 @@
   },
   "logic.workflows.named_files._PATH_LIKE": {
    "end_line": 50,
+   "kind": "outside-global",
+   "lean": "Py.\u00ablogic\u00bb.\u00abworkflows\u00bb.\u00abnamed_files\u00bb.\u00ab_PATH_LIKE\u00bb",
    "line": 46,
    "module": "logic.workflows.named_files",
-   "ok": false,
-   "reason": "effectful-const: logic.workflows.named_files._PATH_LIKE",
-   "reason_key": "effectful-const"
+   "ok": true,
+   "params": [],
+   "ret": {
+    "kind": "ext",
+    "name": "re.Pattern"
+   },
+   "source_sha": ""
   },
   "logic.workflows.named_files._RUN": {
    "end_line": 53,
+   "kind": "outside-global",
+   "lean": "Py.\u00ablogic\u00bb.\u00abworkflows\u00bb.\u00abnamed_files\u00bb.\u00ab_RUN\u00bb",
    "line": 53,
    "module": "logic.workflows.named_files",
-   "ok": false,
-   "reason": "effectful-const: logic.workflows.named_files._RUN",
-   "reason_key": "effectful-const"
+   "ok": true,
+   "params": [],
+   "ret": {
+    "kind": "ext",
+    "name": "re.Pattern"
+   },
+   "source_sha": ""
   },
   "logic.workflows.named_files.__all__": {
    "end_line": 20,
@@ -27706,11 +28161,17 @@
   },
   "logic.workflows.staged._FINISHED": {
    "end_line": 1576,
+   "kind": "outside-global",
+   "lean": "Py.\u00ablogic\u00bb.\u00abworkflows\u00bb.\u00abstaged\u00bb.\u00ab_FINISHED\u00bb",
    "line": 1576,
    "module": "logic.workflows.staged",
-   "ok": false,
-   "reason": "effectful-const: logic.workflows.staged._FINISHED",
-   "reason_key": "effectful-const"
+   "ok": true,
+   "params": [],
+   "ret": {
+    "kind": "ext",
+    "name": "re.Pattern"
+   },
+   "source_sha": ""
   },
   "logic.workflows.staged._FOLDED_KINDS": {
    "end_line": 118,
@@ -28051,11 +28512,17 @@
   },
   "logic.workflows.staged._MISSING_SECTION": {
    "end_line": 111,
+   "kind": "outside-global",
+   "lean": "Py.\u00ablogic\u00bb.\u00abworkflows\u00bb.\u00abstaged\u00bb.\u00ab_MISSING_SECTION\u00bb",
    "line": 111,
    "module": "logic.workflows.staged",
-   "ok": false,
-   "reason": "effectful-const: logic.workflows.staged._MISSING_SECTION",
-   "reason_key": "effectful-const"
+   "ok": true,
+   "params": [],
+   "ret": {
+    "kind": "ext",
+    "name": "re.Pattern"
+   },
+   "source_sha": ""
   },
   "logic.workflows.staged._MODALS": {
    "end_line": 392,
@@ -28226,11 +28693,17 @@
   },
   "logic.workflows.staged._REFUSED_STATUS": {
    "end_line": 126,
+   "kind": "outside-global",
+   "lean": "Py.\u00ablogic\u00bb.\u00abworkflows\u00bb.\u00abstaged\u00bb.\u00ab_REFUSED_STATUS\u00bb",
    "line": 124,
    "module": "logic.workflows.staged",
-   "ok": false,
-   "reason": "effectful-const: logic.workflows.staged._REFUSED_STATUS",
-   "reason_key": "effectful-const"
+   "ok": true,
+   "params": [],
+   "ret": {
+    "kind": "ext",
+    "name": "re.Pattern"
+   },
+   "source_sha": ""
   },
   "logic.workflows.staged._StageStop.__bool__": {
    "blocked_by": "logic.workflows.staged._StageStop.requested",
@@ -28328,11 +28801,17 @@
   },
   "logic.workflows.staged._TOO_LARGE": {
    "end_line": 121,
+   "kind": "outside-global",
+   "lean": "Py.\u00ablogic\u00bb.\u00abworkflows\u00bb.\u00abstaged\u00bb.\u00ab_TOO_LARGE\u00bb",
    "line": 121,
    "module": "logic.workflows.staged",
-   "ok": false,
-   "reason": "effectful-const: logic.workflows.staged._TOO_LARGE",
-   "reason_key": "effectful-const"
+   "ok": true,
+   "params": [],
+   "ret": {
+    "kind": "ext",
+    "name": "re.Pattern"
+   },
+   "source_sha": ""
   },
   "logic.workflows.staged._WAIT_SLICE_SECONDS": {
    "end_line": 169,
@@ -28350,11 +28829,17 @@
   },
   "logic.workflows.staged._WORDS": {
    "end_line": 367,
+   "kind": "outside-global",
+   "lean": "Py.\u00ablogic\u00bb.\u00abworkflows\u00bb.\u00abstaged\u00bb.\u00ab_WORDS\u00bb",
    "line": 367,
    "module": "logic.workflows.staged",
-   "ok": false,
-   "reason": "effectful-const: logic.workflows.staged._WORDS",
-   "reason_key": "effectful-const"
+   "ok": true,
+   "params": [],
+   "ret": {
+    "kind": "ext",
+    "name": "re.Pattern"
+   },
+   "source_sha": ""
   },
   "logic.workflows.staged.__all__": {
    "end_line": 91,
@@ -29457,35 +29942,59 @@
   },
   "logic.workflows.verdict._LEAD": {
    "end_line": 54,
+   "kind": "outside-global",
+   "lean": "Py.\u00ablogic\u00bb.\u00abworkflows\u00bb.\u00abverdict\u00bb.\u00ab_LEAD\u00bb",
    "line": 54,
    "module": "logic.workflows.verdict",
-   "ok": false,
-   "reason": "effectful-const: logic.workflows.verdict._LEAD",
-   "reason_key": "effectful-const"
+   "ok": true,
+   "params": [],
+   "ret": {
+    "kind": "ext",
+    "name": "re.Pattern"
+   },
+   "source_sha": ""
   },
   "logic.workflows.verdict._SAYS_SOMETHING": {
    "end_line": 56,
+   "kind": "outside-global",
+   "lean": "Py.\u00ablogic\u00bb.\u00abworkflows\u00bb.\u00abverdict\u00bb.\u00ab_SAYS_SOMETHING\u00bb",
    "line": 56,
    "module": "logic.workflows.verdict",
-   "ok": false,
-   "reason": "effectful-const: logic.workflows.verdict._SAYS_SOMETHING",
-   "reason_key": "effectful-const"
+   "ok": true,
+   "params": [],
+   "ret": {
+    "kind": "ext",
+    "name": "re.Pattern"
+   },
+   "source_sha": ""
   },
   "logic.workflows.verdict._TARGET": {
    "end_line": 50,
+   "kind": "outside-global",
+   "lean": "Py.\u00ablogic\u00bb.\u00abworkflows\u00bb.\u00abverdict\u00bb.\u00ab_TARGET\u00bb",
    "line": 46,
    "module": "logic.workflows.verdict",
-   "ok": false,
-   "reason": "effectful-const: logic.workflows.verdict._TARGET",
-   "reason_key": "effectful-const"
+   "ok": true,
+   "params": [],
+   "ret": {
+    "kind": "ext",
+    "name": "re.Pattern"
+   },
+   "source_sha": ""
   },
   "logic.workflows.verdict._VERDICT_LINE": {
    "end_line": 35,
+   "kind": "outside-global",
+   "lean": "Py.\u00ablogic\u00bb.\u00abworkflows\u00bb.\u00abverdict\u00bb.\u00ab_VERDICT_LINE\u00bb",
    "line": 32,
    "module": "logic.workflows.verdict",
-   "ok": false,
-   "reason": "effectful-const: logic.workflows.verdict._VERDICT_LINE",
-   "reason_key": "effectful-const"
+   "ok": true,
+   "params": [],
+   "ret": {
+    "kind": "ext",
+    "name": "re.Pattern"
+   },
+   "source_sha": ""
   },
   "logic.workflows.verdict.__all__": {
    "end_line": 25,
@@ -29570,11 +30079,17 @@
   },
   "logic.yaml_edit._ENTRY": {
    "end_line": 47,
+   "kind": "outside-global",
+   "lean": "Py.\u00ablogic\u00bb.\u00abyaml_edit\u00bb.\u00ab_ENTRY\u00bb",
    "line": 47,
    "module": "logic.yaml_edit",
-   "ok": false,
-   "reason": "effectful-const: logic.yaml_edit._ENTRY",
-   "reason_key": "effectful-const"
+   "ok": true,
+   "params": [],
+   "ret": {
+    "kind": "ext",
+    "name": "re.Pattern"
+   },
+   "source_sha": ""
   },
   "logic.yaml_edit._Line.__init__": {
    "end_line": 64,
@@ -29659,11 +30174,17 @@
   },
   "logic.yaml_edit._NAME": {
    "end_line": 42,
+   "kind": "outside-global",
+   "lean": "Py.\u00ablogic\u00bb.\u00abyaml_edit\u00bb.\u00ab_NAME\u00bb",
    "line": 42,
    "module": "logic.yaml_edit",
-   "ok": false,
-   "reason": "effectful-const: logic.yaml_edit._NAME",
-   "reason_key": "effectful-const"
+   "ok": true,
+   "params": [],
+   "ret": {
+    "kind": "ext",
+    "name": "re.Pattern"
+   },
+   "source_sha": ""
   },
   "logic.yaml_edit._UNSUPPORTED_OPENERS": {
    "end_line": 51,
@@ -32595,11 +33116,17 @@
   },
   "tui.keys._ESCAPE_SEQUENCE": {
    "end_line": 49,
+   "kind": "outside-global",
+   "lean": "Py.\u00abtui\u00bb.\u00abkeys\u00bb.\u00ab_ESCAPE_SEQUENCE\u00bb",
    "line": 45,
    "module": "tui.keys",
-   "ok": false,
-   "reason": "effectful-const: tui.keys._ESCAPE_SEQUENCE",
-   "reason_key": "effectful-const"
+   "ok": true,
+   "params": [],
+   "ret": {
+    "kind": "ext",
+    "name": "re.Pattern"
+   },
+   "source_sha": ""
   },
   "tui.keys.__all__": {
    "end_line": 30,

@@ -39,6 +39,10 @@ uv run --with hypothesis pytest tests/model/test_extracted.py -q   # translation
   (hoisted to the top, as Python's function scope is), `for`/`while`/`break`/`continue`/`return`
   are Lean's, and `try`/`except` is `try … catch`. Expressions with effects are sequenced left to
   right; `and`/`or`/`if`-expressions short-circuit as Python does.
+* **Import-time inputs.** A module constant computed at import by outside calls
+  (`os.environ.get(...)`, `Path(__file__)...`) is an input: functions read it with
+  `Py.readGlobal`, from `World.globals`, and the tests pass in the value the running Python has.
+  A constant holding an outside object (`re.compile(...)`) is read as a fixed handle.
 * **The heap.** Plain classes, and records something mutates after construction, are heap
   objects: a `Py.Value.ref` into `World.heap`. `obj.x` is `Py.getAttr`, `obj.x = v` is
   `Py.setAttr`, `C(args)` is `Py.alloc` then `__init__` (and `super().__init__`), and a mutating

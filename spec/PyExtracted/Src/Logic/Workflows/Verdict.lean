@@ -35,6 +35,10 @@ def Py.«logic».«workflows».«verdict».«Verdict».«describe» («self» : 
     return ("claimed pass overridden — unverified: " ++ (Py.Str.join ", " «self».«unmet»))
   return ("sent back to " ++ «self».«target»)
 
+
+
+
+
 def Py.«logic».«workflows».«verdict».«__all__» : (List String) :=
   ["Verdict", "LOOPBACK_TARGETS", "derive_verdict"]
 

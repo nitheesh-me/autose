@@ -181,11 +181,15 @@ instance : Py.FromValue Py.«logic».«common».«processes».«UnknownProcessEr
   | .record _ fs => do pure {  }
   | v => v.typeError "expected logic.common.processes.UnknownProcessError, got"
 
+
 def Py.«logic».«common».«processes».«_DRAIN_SECONDS» : Float :=
   (Float.ofScientific 5 true 1)
 
 def Py.«logic».«common».«processes».«_KILL_WAIT_SECONDS» : Float :=
   (1.0 : Float)
+
+
+
 
 def Py.«logic».«common».«processes».«_MAX_LINE_CHARS» : Int :=
   4000
@@ -193,8 +197,11 @@ def Py.«logic».«common».«processes».«_MAX_LINE_CHARS» : Int :=
 def Py.«logic».«common».«processes».«_READ_CHUNK» : Int :=
   65536
 
+
 def Py.«logic».«common».«processes».«__all__» : (List String) :=
   ["BackgroundProcess", "OutputSlice", "ProcessError", "ProcessManager", "UnknownProcessError", "background_form", "stop_every_process", "stop_managers", "exit_cleanly_on_termination", "MAX_OUTPUT_LINES", "MAX_RUNNING_PER_SESSION", "STOP_GRACE_SECONDS", "RUNNING", "EXITED", "STOPPED", "SUPPORTED"]
+
+
 
 def Py.«logic».«common».«processes».«_unbuffered_environment»  : Py.M (Py.Dict String String) := do
   return (← Py.«logic».«common».«environment».«child_environment» true)

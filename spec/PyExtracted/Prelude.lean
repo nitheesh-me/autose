@@ -75,6 +75,8 @@ structure World where
   /-- Fresh tokens, and the `with` blocks whose `__exit__` has already run (on an exception). -/
   tokens : Nat := 0
   exited : List Nat := []
+  /-- Module constants computed at import by outside calls: inputs, as Python made them. -/
+  globals : List (String × Value) := []
   deriving Inhabited
 
 /-- `Option` stands only for non-termination, so a finaliser has nothing to do there. -/
@@ -115,7 +117,11 @@ def builtinMro : String → List String
 
 def builtinRaise {α} (cls : String) (msg : String := "") : M α := raise cls (builtinMro cls) msg
 
-/-- A token for one activation of a `with` block. -/
+/-- A module constant made at import by outside calls. -/
+def readGlobal (name : String) : M Value := do
+  match (← get).globals.find? (·.1 == name) with
+  | some (_, v) => pure v
+  | none => throw ⟨"RuntimeError", ["RuntimeError", "Exception", "BaseException"], s!"global {name} not given"⟩
 def token : M Nat := do
   let w ← get
   set { w with tokens := w.tokens + 1 }

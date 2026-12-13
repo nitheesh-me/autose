@@ -45,6 +45,7 @@ def Py.«logic».«inference».«ollama_cloud».«__all__» : (List String) :=
 def Py.«logic».«inference».«ollama_cloud».«_shown» : (Py.Dict (String × String) ((Option Int) × (Option Bool))) :=
   (Py.Dict.ofList [])
 
+
 def Py.«logic».«inference».«ollama_cloud».«_tool_support» («capabilities» : Py.Value) : Py.M (Option Bool) := do
   if !(Py.Value.isa «capabilities» "list") then
     return none

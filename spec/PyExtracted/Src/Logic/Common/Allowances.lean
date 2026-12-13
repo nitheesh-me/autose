@@ -75,6 +75,7 @@ def Py.«logic».«common».«allowances».«_EXPANDS» : (Py.Dict String String
 def Py.«logic».«common».«allowances».«_EXPANDS_QUOTED» : (List String) :=
   (Py.dedup ("$`\\".toList.map String.singleton))
 
+
 def Py.«logic».«common».«allowances».«_WHOLE_TOOLS» : (List String) :=
   (Py.dedup Py.«logic».«common».«allowances».«_TOOL_PHRASES».keys)
 

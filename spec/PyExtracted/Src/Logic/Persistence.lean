@@ -157,6 +157,7 @@ def Py.«logic».«persistence».«NullSessionStore».«save» («self» : Py.Va
 def Py.«logic».«persistence».«QueuedRequest».«to_dict» («self» : Py.«logic».«persistence».«QueuedRequest») : Py.M (Py.Dict String Py.Value) := do
   return (Py.Dict.ofList [("id", (Py.toValue («self».«id» : String))), ("prompt", (Py.toValue («self».«prompt» : String))), ("tier", (Py.toValue («self».«tier» : String))), ("queued_at", (Py.toValue («self».«queued_at» : Float)))])
 
+
 def Py.«logic».«persistence».«SESSION_FORMAT_VERSION» : Int :=
   1
 
@@ -185,6 +186,7 @@ def Py.«logic».«persistence».«_REQUIREMENT_KEYS» : (String × String × St
 
 def Py.«logic».«persistence».«_ROUTE_KEYS» : (String × String × String × String) :=
   ("kind", "stage", "title", "unmet")
+
 
 def Py.«logic».«persistence».«_TRACE_DEPTH» : Int :=
   3

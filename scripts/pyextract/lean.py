@@ -216,6 +216,8 @@ class FnResult:
     ext: dict[str, dict] = field(default_factory=dict)
     #: Outside objects held in module globals: "module.name" -> class.
     ext_globals: dict[str, str] = field(default_factory=dict)
+    #: Module constants computed at import by outside calls, read from the world.
+    globals_read: set[str] = field(default_factory=set)
 
 
 @dataclass
@@ -247,6 +249,7 @@ class Translator:
         self.fn_results: dict[str, FnResult] = {}
         self.uses: set[str] | None = None  # user types met while translating the current item
         self.mutated_records = self.scan_mutations()
+        self.env_consts: set[str] = set()  # constants made by outside calls at import
 
     # ---------------------------------------------------------------- collection
     def _collect(self, mod: str, defs: list[N.Statement], cls: N.TypeInfo | None) -> None:
@@ -1484,8 +1487,11 @@ class FnTranslator:
             return False
 
     def const_ref(self, node: N.Var) -> Tm:
-        self.res.calls.add(node.fullname)
         lt = self.tr.ty(node.type, node.fullname)
+        if node.fullname in self.tr.env_consts:
+            self.res.globals_read.add(node.fullname)
+            return self.coerce(Tm(f"(Py.readGlobal {lean_str(node.fullname)})", True, ANY), lt)
+        self.res.calls.add(node.fullname)
         return Tm(lean_name(node.fullname), False, lt)
 
     def member(self, e: N.MemberExpr) -> Tm:

@@ -38,6 +38,7 @@ def Py.«logic».«saved_allowances».«AllowanceFile».«path» («self» : Py.
 def Py.«logic».«saved_allowances».«MAX_WORKSPACE_RULES» : Int :=
   200
 
+
 def Py.«logic».«saved_allowances».«_SEAL_VERSION» : String :=
   "autose-allowances-1"
 

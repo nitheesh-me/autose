@@ -34,5 +34,6 @@ def Py.«logic».«common».«tool_output».«NullToolOutputStore».«save» («
 def Py.«logic».«common».«tool_output».«TOOL_OUTPUT_DIRECTORY» : String :=
   ".autose/tool-output"
 
+
 def Py.«logic».«common».«tool_output».«__all__» : (List String) :=
   ["ToolOutputStore", "FileToolOutputStore", "NullToolOutputStore", "BoundedToolOutput", "DEFAULT_MAX_TOOL_OUTPUT_CHARS", "TOOL_OUTPUT_DIRECTORY", "MIN_TOOL_OUTPUT_CHARS"]

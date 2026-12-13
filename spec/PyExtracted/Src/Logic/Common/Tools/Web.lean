@@ -33,8 +33,10 @@ instance : Py.FromValue Py.«logic».«common».«tools».«web».«NonPublicAdd
   | .record _ fs => do pure { «blocked_reason» := (← Py.fieldOf "logic.common.tools.web.NonPublicAddressError" fs "blocked_reason") }
   | v => v.typeError "expected logic.common.tools.web.NonPublicAddressError, got"
 
+
 def Py.«logic».«common».«tools».«web».«_DEFAULT_FETCH_CHARS» : Int :=
   6000
+
 
 def Py.«logic».«common».«tools».«web».«_MAX_FETCH_BYTES» : Int :=
   2000000
@@ -48,8 +50,11 @@ def Py.«logic».«common».«tools».«web».«_MAX_SEARCH_RESULTS» : Int :=
 def Py.«logic».«common».«tools».«web».«_REQUEST_TIMEOUT» : Int :=
   15
 
+
+
 def Py.«logic».«common».«tools».«web».«_USER_AGENT» : String :=
   "AutoSE-Agent/1.0 (+tool-call; https://github.com/AutoSE-Labs)"
+
 
 def Py.«logic».«common».«tools».«web».«__all__» : (List String) :=
   ["fetch_url", "web_search", "BlockedRedirectError", "NonPublicAddressError"]

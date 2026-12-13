@@ -6,6 +6,7 @@ set_option linter.unusedVariables false
 set_option maxRecDepth 4096
 
 -- logic.automation
+
 structure Py.«logic».«automation».«AutomationError» where
 
   deriving Repr, DecidableEq, BEq, Inhabited, Lean.ToJson, Lean.FromJson

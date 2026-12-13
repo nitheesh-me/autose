@@ -83,6 +83,7 @@ def Py.«logic».«workflows».«staged».«_Clock».«remaining» («self» : P
 def Py.«logic».«workflows».«staged».«_DETERMINERS» : (String × String × String × String) :=
   ("any", "the", "my", "a")
 
+
 def Py.«logic».«workflows».«staged».«_FOLDED_KINDS» : ((String × String) × (String × String) × (String × String)) :=
   (("malformed ledger line:", "malformed:"), ("duplicate requirement id:", "duplicate:"), ("the requirement ids changed:", "ids-changed:"))
 
@@ -107,6 +108,7 @@ def Py.«logic».«workflows».«staged».«_MAX_KEPT_CHECKS» : Int :=
 def Py.«logic».«workflows».«staged».«_MAX_KEPT_CHECK_BYTES» : Int :=
   64000
 
+
 def Py.«logic».«workflows».«staged».«_MODALS» : (String × String × String × String × String × String × String) :=
   ("should", "must", "will", "shall", "can", "may", "to")
 
@@ -122,11 +124,14 @@ def Py.«logic».«workflows».«staged».«_NOT_ENDS» : (String × String) :=
 def Py.«logic».«workflows».«staged».«_OBJECTS» : (String × String × String × String × String × String × String × String) :=
   ("file", "files", "code", "anything", "repo", "repository", "codebase", "project")
 
+
 def Py.«logic».«workflows».«staged».«_THEN_END» : (String × String × String) :=
   ("directly", "yourself", "today")
 
+
 def Py.«logic».«workflows».«staged».«_WAIT_SLICE_SECONDS» : Float :=
   (Float.ofScientific 5000000000000000277555756156289135105907917022705078125 true 56)
+
 
 def Py.«logic».«workflows».«staged».«__all__» : (List String) :=
   ["StagedWorkflow", "WorkflowBounds", "DEFAULT_BOUNDS"]

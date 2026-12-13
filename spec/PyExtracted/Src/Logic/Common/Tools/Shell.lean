@@ -20,6 +20,8 @@ def Py.«logic».«common».«tools».«shell».«READ_ONLY_PROGRAMS» : (List S
 def Py.«logic».«common».«tools».«shell».«TOOL_NAMES_NOT_COMMANDS» : (List String) :=
   (Py.dedup (Py.dedup ["read_file", "list_files", "search_files", "find_files", "write_file", "edit_file", "git_status", "git_diff", "git_log", "process_output", "stop_process", "web_search", "fetch_url"]))
 
+
+
 def Py.«logic».«common».«tools».«shell».«_CLOSING» : (Py.Dict String String) :=
   (Py.Dict.ofList [("{", "}"), ("(", ")"), ("[", "]"), ("<", ">")])
 
@@ -32,11 +34,14 @@ def Py.«logic».«common».«tools».«shell».«_COMMAND_STARTS» : (List Stri
 def Py.«logic».«common».«tools».«shell».«_FIND_WRITES» : (List String) :=
   (Py.dedup (Py.dedup ["-exec", "-execdir", "-ok", "-okdir", "-delete", "-fprint", "-fprint0", "-fprintf", "-fls", "-files0-from"]))
 
+
 def Py.«logic».«common».«tools».«shell».«_HARMLESS_DEVICES» : (List String) :=
   (Py.dedup ([("null", "stdin", "stdout", "stderr", "zero", "random", "urandom").1, ("null", "stdin", "stdout", "stderr", "zero", "random", "urandom").2.1, ("null", "stdin", "stdout", "stderr", "zero", "random", "urandom").2.2.1, ("null", "stdin", "stdout", "stderr", "zero", "random", "urandom").2.2.2.1, ("null", "stdin", "stdout", "stderr", "zero", "random", "urandom").2.2.2.2.1, ("null", "stdin", "stdout", "stderr", "zero", "random", "urandom").2.2.2.2.2.1, ("null", "stdin", "stdout", "stderr", "zero", "random", "urandom").2.2.2.2.2.2].map (fun «name» => ("/dev/" ++ «name»))))
 
 def Py.«logic».«common».«tools».«shell».«_HOME_REFUSAL» : String :=
   "Error: command references the home directory. Use paths relative to the workspace root."
+
+
 
 def Py.«logic».«common».«tools».«shell».«_LITERAL_GLOB» : (Py.Dict String String) :=
   (Py.Dict.ofList [("*", ""), ("?", ""), ("[", ""), ("{", "")])
@@ -62,17 +67,23 @@ def Py.«logic».«common».«tools».«shell».«_OPERATORS» : (List String) :
 def Py.«logic».«common».«tools».«shell».«_OPTIONS_THAT_WRITE» : (Py.Dict String (List String)) :=
   (Py.Dict.ofList [("git", ["--output", "--ext-diff", "--open-files-in-pager", "--exec", "--show-signature", "--format", "--pretty", "--oneline", "--help", "--remerge-diff", "--diff-merges", "--dd", "--file", "--exclude-from"]), ("tree", ["--output", "--fromfile", "--gitfile"]), ("file", ["--compile", "--uncompress", "--preserve-date", "--files-from"]), ("grep", ["--file", "--exclude-from"]), ("wc", ["--files0-from"])])
 
+
+
+
 def Py.«logic».«common».«tools».«shell».«_REDIRECTS» : (List String) :=
   (Py.dedup (Py.dedup [">", ">>", ">|", "&>", "&>>"]))
 
 def Py.«logic».«common».«tools».«shell».«_RESERVED_STARTS» : (List String) :=
   (Py.dedup (Py.dedup ["then", "do", "else", "elif", "if", "while", "until", "!", "{", "time"]))
 
+
 def Py.«logic».«common».«tools».«shell».«_SHELLS» : (List String) :=
   (Py.dedup (Py.dedup ["sh", "bash", "rbash", "dash", "zsh", "ksh", "ksh93", "mksh", "lksh", "oksh", "pdksh", "posh", "yash", "ash", "fish", "csh", "tcsh", "busybox", "nu", "elvish", "xonsh", "pwsh", "powershell", "eval", "source"]))
 
+
 def Py.«logic».«common».«tools».«shell».«_SHORT_OPTIONS_THAT_WRITE» : (Py.Dict String String) :=
   (Py.Dict.ofList [("tree", "oR"), ("file", "CzZpf"), ("git", "OfX"), ("grep", "f")])
+
 
 def Py.«logic».«common».«tools».«shell».«_UNIT_SECONDS» : (Py.Dict String Int) :=
   (Py.Dict.ofList [("", 1), ("s", 1), ("m", 60), ("h", 3600), ("d", 86400)])
