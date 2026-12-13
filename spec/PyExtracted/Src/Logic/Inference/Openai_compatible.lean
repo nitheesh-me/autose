@@ -34,6 +34,20 @@ def Py.«logic».«inference».«openai_compatible».«OpenAICompatibleChatModel
       throw __e5
   return (← (do if (Py.Value.isa «payload» "dict") then (do let __v6 ← (Py.fromValue «payload» : Py.M (Py.Dict Py.Value Py.Value)); pure ((some __v6))) else pure none))
 
+def Py.«logic».«inference».«openai_compatible».«OpenAICompatibleChatModel».«_request_body» («self» : Py.Value) («messages» : (List (Py.Dict Py.Value Py.Value))) («tools» : (Option (List (Py.Dict Py.Value Py.Value)))) («max_output_tokens» : (Option Int)) («stream» : Bool) («reasoning_effort» : (Option String)) : Py.M (Py.Dict String Py.Value) := do
+  let mut «body» : (Py.Dict String Py.Value) := default
+  «body» := (← (do let __v13 ← (do let __v4 ← (do let __v3 ← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "_settings"; (Py.fromValue __v1 : Py.M Py.«logic».«inference».«settings».«InferenceSettings»)); pure (__v2.«temperature»)); pure ((Py.toValue (__v3 : Float)))); pure ((Py.Dict.ofList [("temperature", __v4)]))); let __v14 ← (do let __v8 ← (List.flatten <$> ((← (do let __v7 ← (do let __v6 ← (do let __v5 ← Py.getAttr «self» "_settings"; (Py.fromValue __v5 : Py.M Py.«logic».«inference».«settings».«InferenceSettings»)); pure (__v6.«request_extras»)); pure ((__v7.items))))).mapM (fun («key», «value») => (do if !([("model", "messages", "tools", "stream", "stream_options").1, ("model", "messages", "tools", "stream", "stream_options").2.1, ("model", "messages", "tools", "stream", "stream_options").2.2.1, ("model", "messages", "tools", "stream", "stream_options").2.2.2.1, ("model", "messages", "tools", "stream", "stream_options").2.2.2.2].contains «key») then pure [(«key», «value»)] else pure []))); pure ((Py.Dict.ofList __v8))); let __v15 ← (do let __v12 ← (do let __v11 ← (do let __v10 ← (do let __v9 ← Py.getAttr «self» "_settings"; (Py.fromValue __v9 : Py.M Py.«logic».«inference».«settings».«InferenceSettings»)); pure (__v10.«model»)); pure ((Py.toValue (__v11 : String)))); pure ((Py.Dict.ofList [("model", __v12)]))); pure ((__v13 |>.update __v14 |>.update __v15 |>.update (Py.Dict.ofList [("messages", (Py.toValue («messages» : (List (Py.Dict Py.Value Py.Value)))))])))))
+  if (← Py.__bool__ «tools») then
+    «body» := «body».set "tools" (Py.toValue ((Py.narrow «tools») : (List (Py.Dict Py.Value Py.Value))))
+  if (← (do let __v16 ← (do if (← Py.__bool__ «max_output_tokens») then pure (Py.toValue (decide ((Py.narrow «max_output_tokens») > 0) : Bool)) else pure (Py.toValue («max_output_tokens» : (Option Int)))); Py.__bool__ __v16)) then
+    «body» := «body».set "max_tokens" (Py.toValue ((Py.narrow «max_output_tokens») : Int))
+  if (← Py.__bool__ «reasoning_effort») then
+    «body» := «body».set "reasoning_effort" (Py.toValue ((Py.narrow «reasoning_effort») : String))
+  if «stream» then
+    «body» := «body».set "stream" (Py.toValue (true : Bool))
+    «body» := «body».set "stream_options" (Py.toValue ((Py.Dict.ofList [((Py.toValue ("include_usage" : String)), (Py.toValue (true : Bool)))]) : (Py.Dict Py.Value Py.Value)))
+  return «body»
+
 def Py.«logic».«inference».«openai_compatible».«OpenAICompatibleChatModel».«_unreachable_message» («self» : Py.Value) («exc» : Py.Value) : Py.M String := do
   return (← (do let __v4 ← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "_settings"; (Py.fromValue __v1 : Py.M Py.«logic».«inference».«settings».«InferenceSettings»)); pure (__v2.«base_url»)); let __v5 ← (do let __v3 ← Py.ext "builtins.Exception.__str__" [«exc»]; (Py.fromValue __v3 : Py.M String)); pure (("could not reach the inference backend at " ++ __v4 ++ ": " ++ __v5))))
 

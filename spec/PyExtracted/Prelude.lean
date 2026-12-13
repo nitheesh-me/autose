@@ -424,6 +424,22 @@ def max? {α} [Max α] : List α → M α
   | [] => builtinRaise "ValueError" "max() iterable argument is empty"
   | x :: xs => pure (xs.foldl max x)
 
+/-- A call's `**kwargs`: its keyword arguments and `**` spreads, in order. A key given twice, or
+naming a parameter the call already filled, is Python's `TypeError`. -/
+def kwMerge {ν} (filled : List String) (parts : List (Dict String ν)) : M (Dict String ν) := do
+  let mut out : Dict String ν := Dict.empty
+  for p in parts do
+    for (k, v) in p.entries do
+      if out.contains k || filled.contains k then
+        builtinRaise "TypeError" s!"got multiple values for keyword argument '{k}'"
+      out := out.set k v
+  return out
+
+/-- `zip(a, b, strict=True)`: `ValueError` when the lengths differ. -/
+def zipStrict {α β} (a : List α) (b : List β) : M (List (α × β)) :=
+  if a.length == b.length then pure (a.zip b)
+  else builtinRaise "ValueError" s!"zip() argument 2 is {if b.length < a.length then "shorter" else "longer"} than argument 1"
+
 /-- `sorted(xs)`: stable, ascending. -/
 def sorted {α} [Ord α] (xs : List α) : List α := xs.mergeSort (fun a b => compare a b != .gt)
 
@@ -1045,5 +1061,73 @@ def extremeByKey {α} (key : α → M Value) (isMax : Bool) : List α → M α
           bk := k
       | Option.none => builtinRaise "TypeError" "'<' not supported between these keys"
     return best
+
+
+/-! ### Calls: Python's argument binding (Language Reference §6.3.4) -/
+
+/-- How a formal parameter takes arguments. -/
+inductive ParamKind where
+  | posOnly | posOrKw | varPos | kwOnly | varKw
+  deriving BEq, Inhabited, Repr
+
+/-- A formal parameter: name, kind, and its default (evaluated where the function is defined). -/
+structure Param where
+  name : String
+  kind : ParamKind
+  dflt : Option Value := none
+  deriving Inhabited
+
+/-- Bind a call's positional values and keyword arguments (in call order, `*` and `**` already
+spread) to `params`, as CPython does: positional values fill the positional parameters, the rest
+go to `*args` (a tuple) or are a `TypeError`; each keyword fills the parameter of its name (not a
+positional-only one), a second value for one is a `TypeError`, an unknown name goes to `**kwargs`
+(a dict, in call order) or is a `TypeError`; an unfilled parameter takes its default, else it is a
+`TypeError`. The result has one value per parameter. -/
+def bindArgs (fname : String) (params : List Param) (pos : List Value) (kws : List (String × Value)) :
+    M (List Value) := do
+  let ps := params.toArray
+  let mut slots : Array (Option Value) := Array.replicate ps.size none
+  let posIdx := (List.range ps.size).filter fun i =>
+    (ps[i]!).kind == .posOnly || (ps[i]!).kind == .posOrKw
+  let varPos := (List.range ps.size).find? fun i => (ps[i]!).kind == .varPos
+  let varKw := (List.range ps.size).find? fun i => (ps[i]!).kind == .varKw
+  for (v, j) in pos.zip (List.range pos.length) do
+    if j < posIdx.length then
+      slots := slots.set! (posIdx.getD j 0) (some v)
+  let extra := pos.drop posIdx.length
+  match varPos with
+  | some i => slots := slots.set! i (some (.tuple extra))
+  | none =>
+    if !extra.isEmpty then
+      builtinRaise "TypeError"
+        s!"{fname}() takes {posIdx.length} positional arguments but {pos.length} were given"
+  let mut more : List (Value × Value) := []
+  for (k, v) in kws do
+    match (List.range ps.size).find? fun i =>
+        (ps[i]!).name == k && ((ps[i]!).kind == .posOrKw || (ps[i]!).kind == .kwOnly) with
+    | some i =>
+      if (slots[i]!).isSome then
+        builtinRaise "TypeError" s!"{fname}() got multiple values for argument '{k}'"
+      slots := slots.set! i (some v)
+    | none =>
+      if varKw.isSome then
+        if more.any (fun (k', _) => k' == .str k) then
+          builtinRaise "TypeError" s!"{fname}() got multiple values for keyword argument '{k}'"
+        more := more ++ [(.str k, v)]
+      else
+        builtinRaise "TypeError" s!"{fname}() got an unexpected keyword argument '{k}'"
+  if let some i := varKw then
+    slots := slots.set! i (some (.dict more))
+  let mut out : List Value := []
+  for i in List.range ps.size do
+    match slots[i]! with
+    | some v => out := out ++ [v]
+    | none =>
+      match (ps[i]!).dflt with
+      | some d => out := out ++ [d]
+      | none =>
+        let what := if (ps[i]!).kind == .kwOnly then "keyword-only" else "positional"
+        builtinRaise "TypeError" s!"{fname}() missing 1 required {what} argument: '{(ps[i]!).name}'"
+  return out
 
 end Py

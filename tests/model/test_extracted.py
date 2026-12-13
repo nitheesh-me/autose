@@ -578,8 +578,17 @@ def call_python(full: str, entry: dict, args: list[Any]) -> Any:
     kind = entry.get("kind", "function")
     owner, _, name = full.rpartition(".")
     names = [n for n, _ in entry["params"]]
-    kw = {n: a for n, a in zip(names, args, strict=False) if n in entry.get("kwonly", [])}
-    pos = [a for n, a in zip(names, args, strict=False) if n not in kw]
+    kw: dict[str, Any] = {}
+    pos: list[Any] = []
+    for n, a in zip(names, args, strict=False):
+        if n == entry.get("varargs"):
+            pos.extend(a)  # `*args`: the list spread
+        elif n == entry.get("varkw"):
+            kw.update(a)  # `**kwargs`: the dict expanded
+        elif n in entry.get("kwonly", []):
+            kw[n] = a
+        else:
+            pos.append(a)
     if kind == "property":
         return getattr(resolve(owner), name).fget(args[0])
     if kind == "method":

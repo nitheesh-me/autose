@@ -23,3 +23,12 @@ def Py.«gui».«payloads».«revert_payload» («report» : Py.«logic».«comm
 
 def Py.«gui».«payloads».«tier_payloads»  : Py.M (List (Py.Dict String Py.Value)) := do
   return (← (List.flatten <$> ((Py.«logic».«tiers».«TIER_SPECS».values)).mapM (fun «spec» => ((fun __x => [__x]) <$> (do let __v2 ← (do let __v1 ← (Py.fromValue (Py.toValue («spec».«stages» : (List String))) : Py.M (List Py.Value)); pure ((Py.toValue (__v1 : (List Py.Value))))); pure ((Py.Dict.ofList [("name", (Py.toValue («spec».«name» : String))), ("summary", (Py.toValue («spec».«summary» : String))), ("stages", __v2)])))))))
+
+def Py.«gui».«payloads».«warnings_payload» («groups» : (List Py.Value)) : Py.M (List String) := do
+  let mut «seen» : (List String) := default
+  «seen» := []
+  for «group» in «groups» do
+    for «message» in (← Py.Value.iter «group») do
+      if (← (do let __v4 ← (do let __b3 ← (Py.fromValue «message» : Py.M String); (do if (← Py.__bool__ __b3) then (do let __v2 ← (do let __v1 ← (Py.fromValue «message» : Py.M String); pure (!(«seen».contains __v1))); pure ((Py.toValue (__v2 : Bool)))) else pure (Py.toValue (__b3 : String)))); Py.__bool__ __v4)) then
+        «seen» := (← (do let __v5 ← (Py.fromValue «message» : Py.M String); pure («seen» ++ [__v5])))
+  return «seen»

@@ -112,7 +112,7 @@ def Py.«logic».«config».«_deep_merge» («base» : (Py.Dict String Py.Value
   «merged» := (Py.Dict.ofList ((«base».entries)))
   for («key», «value») in («overlay».items) do
     if ((Py.Value.isa «value» "dict") && (Py.Value.isa («merged».getD «key» Py.Value.none) "dict")) then
-      «merged» := (← (do let __v6 ← (do let __v5 ← (do let __v3 ← (do let __v1 ← Py.Dict.getItem «merged» «key»; (Py.fromValue __v1 : Py.M (Py.Dict String Py.Value))); let __v4 ← (do let __v2 ← (Py.fromValue «value» : Py.M (Py.Dict Py.Value Py.Value)); (Py.fromValue (Py.toValue (__v2 : (Py.Dict Py.Value Py.Value))) : Py.M (Py.Dict String Py.Value))); Py.«logic».«config».«_deep_merge» __v3 __v4); pure ((Py.toValue (__v5 : (Py.Dict String Py.Value))))); pure («merged».set «key» __v6)))
+      «merged» := (← (do let __v6 ← (do let __v5 ← (do let __c1 ← Py.Dict.getItem «merged» «key»; let __c2 ← (Py.fromValue «value» : Py.M (Py.Dict Py.Value Py.Value)); (do let __v3 ← (Py.fromValue __c1 : Py.M (Py.Dict String Py.Value)); let __v4 ← (Py.fromValue (Py.toValue (__c2 : (Py.Dict Py.Value Py.Value))) : Py.M (Py.Dict String Py.Value)); Py.«logic».«config».«_deep_merge» __v3 __v4) : Py.M (Py.Dict String Py.Value)); pure ((Py.toValue (__v5 : (Py.Dict String Py.Value))))); pure («merged».set «key» __v6)))
     else
       «merged» := «merged».set «key» «value»
   return «merged»

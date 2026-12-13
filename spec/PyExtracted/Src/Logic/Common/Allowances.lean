@@ -112,4 +112,4 @@ def Py.«logic».«common».«allowances».«__all__» : (List String) :=
 def Py.«logic».«common».«allowances».«_default_cwd» («arguments» : (Py.Dict String Py.Value)) : Py.M Bool := do
   let mut «cwd» : Py.Value := default
   «cwd» := («arguments».getD "cwd" Py.Value.none)
-  return (← (do if «cwd».isNone then pure true else (do pure ([("", ".").1, ("", ".").2].contains (← (Py.fromValue «cwd» : Py.M String))))))
+  return («cwd».isNone || ([("", ".").1, ("", ".").2].any (fun __i => Py.Value.pyEq «cwd» (Py.toValue __i))))

@@ -12,7 +12,7 @@ def Py.«logic».«common».«context».«ContextBudget».«_assistant_groups» 
   «groups» := []
   «current» := []
   for «message» in «messages» do
-    if (← (do pure ([("assistant", "user").1, ("assistant", "user").2].contains (← (Py.fromValue («message».getD (Py.toValue ("role" : String)) Py.Value.none) : Py.M String))))) then
+    if ([("assistant", "user").1, ("assistant", "user").2].any (fun __i => Py.Value.pyEq («message».getD (Py.toValue ("role" : String)) Py.Value.none) (Py.toValue __i))) then
       if (← Py.__bool__ «current») then
         «groups» := «groups» ++ [«current»]
       «current» := [«message»]

@@ -469,6 +469,10 @@ def build_manifest(items: dict[str, FnResult], types: dict[str, TypeResult], fil
                 e["globals"] = sorted(r.globals_read)
             if r.kwonly:
                 e["kwonly"] = r.kwonly
+            if r.varargs:
+                e["varargs"] = r.varargs
+            if r.varkw:
+                e["varkw"] = r.varkw
         else:
             e["reason"] = r.reason
             e["reason_key"] = r.reason_key

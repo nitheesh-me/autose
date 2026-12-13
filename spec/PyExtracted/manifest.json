@@ -70,8 +70,8 @@
    "line": 182,
    "module": "gui.automation",
    "ok": false,
-   "reason": "dict-splat (line 191)",
-   "reason_key": "dict-splat"
+   "reason": "boolop-value: String or Unit : (Option String) (line 197)",
+   "reason_key": "boolop-value"
   },
   "gui.automation.AutomationRunner._start_watcher": {
    "end_line": 230,
@@ -105,7 +105,7 @@
    "line": 149,
    "module": "gui.automation",
    "ok": false,
-   "reason": "calls gui.automation.AutomationRunner._start_schedule (dict-splat)",
+   "reason": "calls gui.automation.AutomationRunner._start_schedule (boolop-value)",
    "reason_key": "calls-blocked"
   },
   "gui.automation.AutomationRunner.start": {
@@ -445,12 +445,12 @@
    "reason_key": "calls-blocked"
   },
   "gui.bridge.SessionBridge._broadcast_state": {
-   "blocked_by": "gui.bridge.SessionBridge._publish",
+   "blocked_by": "gui.bridge.SessionBridge.snapshot",
    "end_line": 2876,
    "line": 2873,
    "module": "gui.bridge",
    "ok": false,
-   "reason": "calls gui.bridge.SessionBridge._publish (dict-splat)",
+   "reason": "calls gui.bridge.SessionBridge.snapshot (is-compare)",
    "reason_key": "calls-blocked"
   },
   "gui.bridge.SessionBridge._check_now": {
@@ -550,12 +550,13 @@
    "reason_key": "type-blocked"
   },
   "gui.bridge.SessionBridge._on_event": {
+   "blocked_by": "gui.bridge._Live.record",
    "end_line": 2863,
    "line": 2842,
    "module": "gui.bridge",
    "ok": false,
-   "reason": "dict-splat (line 2851)",
-   "reason_key": "dict-splat"
+   "reason": "calls gui.bridge._Live.record (coerce)",
+   "reason_key": "calls-blocked"
   },
   "gui.bridge.SessionBridge._open_on_file": {
    "end_line": 991,
@@ -592,20 +593,22 @@
    "reason_key": "type-blocked"
   },
   "gui.bridge.SessionBridge._publish": {
+   "blocked_by": "gui.bridge._Bus.publish",
    "end_line": 2867,
    "line": 2865,
    "module": "gui.bridge",
    "ok": false,
-   "reason": "dict-splat (line 2867)",
-   "reason_key": "dict-splat"
+   "reason": "calls gui.bridge._Bus.publish (method:append)",
+   "reason_key": "calls-blocked"
   },
   "gui.bridge.SessionBridge._publish_for": {
+   "blocked_by": "gui.bridge._Bus.publish",
    "end_line": 2871,
    "line": 2869,
    "module": "gui.bridge",
    "ok": false,
-   "reason": "dict-splat (line 2871)",
-   "reason_key": "dict-splat"
+   "reason": "calls gui.bridge._Bus.publish (method:append)",
+   "reason_key": "calls-blocked"
   },
   "gui.bridge.SessionBridge._registered": {
    "blocked_by": "gui.bridge.SessionBridge",
@@ -683,7 +686,7 @@
    "line": 1827,
    "module": "gui.bridge",
    "ok": false,
-   "reason": "calls gui.bridge.SessionBridge._publish (dict-splat)",
+   "reason": "calls gui.bridge.SessionBridge._publish (calls-blocked)",
    "reason_key": "calls-blocked"
   },
   "gui.bridge.SessionBridge._rules_for": {
@@ -710,7 +713,7 @@
    "line": 2571,
    "module": "gui.bridge",
    "ok": false,
-   "reason": "calls logic.common.processes.ProcessManager.start (call-kwargs-into-**)",
+   "reason": "calls logic.common.processes.ProcessManager.start (attr)",
    "reason_key": "calls-blocked"
   },
   "gui.bridge.SessionBridge._start_queued": {
@@ -783,20 +786,22 @@
    "reason_key": "calls-blocked"
   },
   "gui.bridge.SessionBridge.ask_for_process": {
+   "blocked_by": "gui.bridge.SessionBridge.processes",
    "end_line": 2569,
    "line": 2547,
    "module": "gui.bridge",
    "ok": false,
-   "reason": "dict-splat (line 2569)",
-   "reason_key": "dict-splat"
+   "reason": "calls gui.bridge.SessionBridge.processes (lambda)",
+   "reason_key": "calls-blocked"
   },
   "gui.bridge.SessionBridge.automation": {
+   "blocked_by": "logic.automation.AutomationStore.payload",
    "end_line": 2334,
    "line": 2320,
    "module": "gui.bridge",
    "ok": false,
-   "reason": "dict-splat (line 2322)",
-   "reason_key": "dict-splat"
+   "reason": "calls logic.automation.AutomationStore.payload (with-src-object)",
+   "reason_key": "calls-blocked"
   },
   "gui.bridge.SessionBridge.automation_action": {
    "end_line": 2364,
@@ -900,7 +905,7 @@
    "line": 1458,
    "module": "gui.bridge",
    "ok": false,
-   "reason": "calls gui.bridge.SessionBridge._publish_for (dict-splat)",
+   "reason": "calls gui.bridge.SessionBridge._publish_for (calls-blocked)",
    "reason_key": "calls-blocked"
   },
   "gui.bridge.SessionBridge.is_running": {
@@ -934,8 +939,8 @@
    "line": 2463,
    "module": "gui.bridge",
    "ok": false,
-   "reason": "dict-splat (line 2479)",
-   "reason_key": "dict-splat"
+   "reason": "lambda (line 2482)",
+   "reason_key": "lambda"
   },
   "gui.bridge.SessionBridge.providers": {
    "end_line": 1940,
@@ -1023,12 +1028,13 @@
    "reason_key": "mutating-method-value:pop"
   },
   "gui.bridge.SessionBridge.save_context_default": {
+   "blocked_by": "gui.bridge.SessionBridge._broadcast_state",
    "end_line": 2232,
    "line": 2188,
    "module": "gui.bridge",
    "ok": false,
-   "reason": "dict-splat (line 2232)",
-   "reason_key": "dict-splat"
+   "reason": "calls gui.bridge.SessionBridge._broadcast_state (calls-blocked)",
+   "reason_key": "calls-blocked"
   },
   "gui.bridge.SessionBridge.save_key": {
    "blocked_by": "gui.bridge.SessionBridge._adopt_key",
@@ -1067,12 +1073,13 @@
    "reason_key": "calls-blocked"
   },
   "gui.bridge.SessionBridge.set_default": {
+   "blocked_by": "gui.bridge.SessionBridge._broadcast_state",
    "end_line": 2044,
    "line": 1986,
    "module": "gui.bridge",
    "ok": false,
-   "reason": "dict-splat (line 2044)",
-   "reason_key": "dict-splat"
+   "reason": "calls gui.bridge.SessionBridge._broadcast_state (calls-blocked)",
+   "reason_key": "calls-blocked"
   },
   "gui.bridge.SessionBridge.set_plan_review": {
    "end_line": 1578,
@@ -1122,8 +1129,8 @@
    "line": 2528,
    "module": "gui.bridge",
    "ok": false,
-   "reason": "dict-splat (line 2545)",
-   "reason_key": "dict-splat"
+   "reason": "attr-of: Py.Value.id (line 2545)",
+   "reason_key": "attr-of"
   },
   "gui.bridge.SessionBridge.start_unattended": {
    "blocked_by": "gui.bridge.SessionBridge._make_room_for_unattended",
@@ -1135,20 +1142,21 @@
    "reason_key": "calls-blocked"
   },
   "gui.bridge.SessionBridge.steps": {
+   "blocked_by": "gui.payloads.trace_payload",
    "end_line": 1334,
    "line": 1314,
    "module": "gui.bridge",
    "ok": false,
-   "reason": "dict-splat (line 1330)",
-   "reason_key": "dict-splat"
+   "reason": "calls gui.payloads.trace_payload (mutates-shared-container)",
+   "reason_key": "calls-blocked"
   },
   "gui.bridge.SessionBridge.submit": {
    "end_line": 1456,
    "line": 1364,
    "module": "gui.bridge",
    "ok": false,
-   "reason": "dict-splat (line 1404)",
-   "reason_key": "dict-splat"
+   "reason": "is-compare: Py.Value is Py.Value (line 1437)",
+   "reason_key": "is-compare"
   },
   "gui.bridge.SessionBridge.subscribe": {
    "blocked_by": "gui.bridge.SessionBridge",
@@ -1692,12 +1700,13 @@
    "source_sha": "8ee9016036cdc1f9"
   },
   "gui.bridge._Pending.payload": {
+   "blocked_by": "logic.common.allowances.offer_for",
    "end_line": 331,
    "line": 321,
    "module": "gui.bridge",
    "ok": false,
-   "reason": "dict-splat (line 323)",
-   "reason_key": "dict-splat"
+   "reason": "calls logic.common.allowances.offer_for (calls-blocked)",
+   "reason_key": "calls-blocked"
   },
   "gui.bridge._PlanPending.__init__": {
    "end_line": 341,
@@ -2517,11 +2526,35 @@
   },
   "gui.payloads.warnings_payload": {
    "end_line": 297,
+   "kind": "function",
+   "lean": "Py.\u00abgui\u00bb.\u00abpayloads\u00bb.\u00abwarnings_payload\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Gui/Payloads.lean",
    "line": 290,
    "module": "gui.payloads",
-   "ok": false,
-   "reason": "varargs: gui.payloads.warnings_payload",
-   "reason_key": "varargs"
+   "ok": true,
+   "params": [
+    [
+     "groups",
+     {
+      "args": [
+       {
+        "kind": "any"
+       }
+      ],
+      "kind": "list"
+     }
+    ]
+   ],
+   "ret": {
+    "args": [
+     {
+      "kind": "str"
+     }
+    ],
+    "kind": "list"
+   },
+   "source_sha": "147e1a824184933b",
+   "varargs": "groups"
   },
   "gui.server.Dashboard.__init__": {
    "end_line": 118,
@@ -3622,12 +3655,13 @@
    "reason_key": "calls-blocked"
   },
   "logic.automation.CronCadence.parse": {
+   "blocked_by": "logic.automation.CronCadence._search",
    "end_line": 217,
    "line": 189,
    "module": "logic.automation",
    "ok": false,
-   "reason": "builtin-kwargs:zip (line 199)",
-   "reason_key": "builtin-kwargs:zip"
+   "reason": "calls logic.automation.CronCadence._search (call:datetime.datetime.fromtimestamp)",
+   "reason_key": "calls-blocked"
   },
   "logic.automation.CronCadence.spec": {
    "end_line": 221,
@@ -4949,12 +4983,13 @@
    "source_sha": "b38ee0fe7caf9de4"
   },
   "logic.classifier.TaskClassifier._system_prompt": {
+   "blocked_by": "logic.prompt_overrides.format_prompt",
    "end_line": 172,
    "line": 160,
    "module": "logic.classifier",
    "ok": false,
-   "reason": "call-kwargs-into-**: logic.prompt_overrides.format_prompt (line 172)",
-   "reason_key": "call-kwargs-into-**"
+   "reason": "calls logic.prompt_overrides.format_prompt (method-kwargs:str.format)",
+   "reason_key": "calls-blocked"
   },
   "logic.classifier.TaskClassifier._user_prompt": {
    "blocked_by": "logic.classifier.TaskClassifier",
@@ -4966,12 +5001,13 @@
    "reason_key": "type-blocked"
   },
   "logic.classifier.TaskClassifier.classify": {
+   "blocked_by": "logic.classifier.TaskClassifier._system_prompt",
    "end_line": 156,
    "line": 124,
    "module": "logic.classifier",
    "ok": false,
-   "reason": "call-kwargs-into-**: logic.prompt_overrides.format_prompt (line 140)",
-   "reason_key": "call-kwargs-into-**"
+   "reason": "calls logic.classifier.TaskClassifier._system_prompt (calls-blocked)",
+   "reason_key": "calls-blocked"
   },
   "logic.classifier._SPACES": {
    "end_line": 225,
@@ -5295,8 +5331,8 @@
    "line": 1521,
    "module": "logic.common.agent",
    "ok": false,
-   "reason": "varargs: logic.common.agent.BaseAgent._emit",
-   "reason_key": "varargs"
+   "reason": "field-default: logic.common.events.Event.timestamp (line 1522)",
+   "reason_key": "field-default"
   },
   "logic.common.agent.BaseAgent._file_state": {
    "end_line": 1260,
@@ -6709,12 +6745,13 @@
    "reason_key": "type:urllib.parse.ParseResult"
   },
   "logic.common.allowances._once_reason": {
+   "blocked_by": "logic.common.allowances._contexts",
    "end_line": 209,
    "line": 187,
    "module": "logic.common.allowances",
    "ok": false,
-   "reason": "builtin-kwargs:zip (line 192)",
-   "reason_key": "builtin-kwargs:zip"
+   "reason": "calls logic.common.allowances._contexts (untyped)",
+   "reason_key": "calls-blocked"
   },
   "logic.common.allowances.allowance_for_rule": {
    "end_line": 349,
@@ -6734,12 +6771,13 @@
    "reason_key": "calls-blocked"
   },
   "logic.common.allowances.normalise": {
+   "blocked_by": "logic.common.allowances._contexts",
    "end_line": 233,
    "line": 212,
    "module": "logic.common.allowances",
    "ok": false,
-   "reason": "builtin-kwargs:zip (line 225)",
-   "reason_key": "builtin-kwargs:zip"
+   "reason": "calls logic.common.allowances._contexts (untyped)",
+   "reason_key": "calls-blocked"
   },
   "logic.common.allowances.offer_for": {
    "blocked_by": "logic.common.allowances._offer",
@@ -7750,12 +7788,60 @@
    "reason_key": "calls-blocked"
   },
   "logic.common.changes.ChangeJournal.from_changes": {
+   "calls": [
+    "logic.common.changes.ChangeJournal.__init__",
+    "logic.common.changes.DEFAULT_MAX_SNAPSHOT_BYTES",
+    "logic.common.changes.DEFAULT_MAX_TRACKED_FILES"
+   ],
    "end_line": 327,
+   "kind": "classmethod",
+   "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00abchanges\u00bb.\u00abChangeJournal\u00bb.\u00abfrom_changes\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/Common/Changes.lean",
    "line": 315,
+   "method_of": "logic.common.changes.ChangeJournal",
    "module": "logic.common.changes",
-   "ok": false,
-   "reason": "varargs: logic.common.changes.ChangeJournal.from_changes",
-   "reason_key": "varargs"
+   "ok": true,
+   "params": [
+    [
+     "workspace",
+     {
+      "kind": "user",
+      "name": "logic.common.workspace.Workspace"
+     }
+    ],
+    [
+     "changes",
+     {
+      "args": [
+       {
+        "kind": "user",
+        "name": "logic.common.changes.FileChange"
+       }
+      ],
+      "kind": "list"
+     }
+    ],
+    [
+     "kwargs",
+     {
+      "args": [
+       {
+        "kind": "str"
+       },
+       {
+        "kind": "any"
+       }
+      ],
+      "kind": "dict"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "ref",
+    "name": "logic.common.changes.ChangeJournal"
+   },
+   "source_sha": "9ea5ee5b7e85aed4",
+   "varkw": "kwargs"
   },
   "logic.common.changes.ChangeJournal.holds": {
    "blocked_by": "logic.common.changes.ChangeJournal._display",
@@ -8973,12 +9059,13 @@
    "reason_key": "method"
   },
   "logic.common.events.CompositeEventSink.__init__": {
+   "blocked_by": "logic.common.events.EventSink",
    "end_line": 106,
    "line": 105,
    "module": "logic.common.events",
    "ok": false,
-   "reason": "varargs: logic.common.events.CompositeEventSink.__init__",
-   "reason_key": "varargs"
+   "reason": "uses type logic.common.events.EventSink",
+   "reason_key": "type-blocked"
   },
   "logic.common.events.CompositeEventSink.emit": {
    "blocked_by": "logic.common.events.EventSink.emit",
@@ -9232,8 +9319,8 @@
    "line": 267,
    "module": "logic.common.execution",
    "ok": false,
-   "reason": "varargs: logic.common.execution.ToolExecutor._emit",
-   "reason_key": "varargs"
+   "reason": "field-default: logic.common.events.Event.timestamp (line 268)",
+   "reason_key": "field-default"
   },
   "logic.common.execution.ToolExecutor._invoke": {
    "end_line": 258,
@@ -9252,12 +9339,13 @@
    "reason_key": "ext-star-args"
   },
   "logic.common.execution.ToolExecutor._resolve_approval": {
+   "blocked_by": "logic.common.approval.ApprovalGate.request",
    "end_line": 228,
    "line": 209,
    "module": "logic.common.execution",
    "ok": false,
-   "reason": "call-star-args (line 211)",
-   "reason_key": "call-star-args"
+   "reason": "calls logic.common.approval.ApprovalGate.request (protocol-stub)",
+   "reason_key": "calls-blocked"
   },
   "logic.common.execution.ToolExecutor._unknown_tool_message": {
    "blocked_by": "logic.common.execution.ToolExecutor",
@@ -11121,24 +11209,26 @@
    "line": 1003,
    "module": "logic.common.processes",
    "ok": false,
-   "reason": "varargs: logic.common.processes.ProcessManager._emit",
-   "reason_key": "varargs"
+   "reason": "field-default: logic.common.events.Event.timestamp (line 1004)",
+   "reason_key": "field-default"
   },
   "logic.common.processes.ProcessManager._on_end": {
+   "blocked_by": "logic.common.processes.ProcessManager._emit",
    "end_line": 1001,
    "line": 994,
    "module": "logic.common.processes",
    "ok": false,
-   "reason": "call-kwargs-into-**: logic.common.processes.ProcessManager._emit (line 995)",
-   "reason_key": "call-kwargs-into-**"
+   "reason": "calls logic.common.processes.ProcessManager._emit (field-default)",
+   "reason_key": "calls-blocked"
   },
   "logic.common.processes.ProcessManager._on_exit": {
+   "blocked_by": "logic.common.processes.BackgroundProcess.alive",
    "end_line": 992,
    "line": 975,
    "module": "logic.common.processes",
    "ok": false,
-   "reason": "call-kwargs-into-**: logic.common.processes.ProcessManager._emit (line 982)",
-   "reason_key": "call-kwargs-into-**"
+   "reason": "calls logic.common.processes.BackgroundProcess.alive (calls-blocked)",
+   "reason_key": "calls-blocked"
   },
   "logic.common.processes.ProcessManager.clear": {
    "end_line": 971,
@@ -11180,8 +11270,8 @@
    "line": 874,
    "module": "logic.common.processes",
    "ok": false,
-   "reason": "call-kwargs-into-**: logic.common.processes.ProcessManager._emit (line 924)",
-   "reason_key": "call-kwargs-into-**"
+   "reason": "attr: logic.common.processes.ProcessManager._on_exit (line 934)",
+   "reason_key": "attr"
   },
   "logic.common.processes.ProcessManager.started_by": {
    "blocked_by": "logic.common.processes.ProcessManager",
@@ -12196,8 +12286,8 @@
    "line": 207,
    "module": "logic.common.repository",
    "ok": false,
-   "reason": "dict-splat (line 211)",
-   "reason_key": "dict-splat"
+   "reason": "method:pop: dict (line 218)",
+   "reason_key": "method:pop"
   },
   "logic.common.repository._workspace_config": {
    "calls": [
@@ -12290,8 +12380,8 @@
    "line": 352,
    "module": "logic.common.repository",
    "ok": false,
-   "reason": "varargs: logic.common.repository.run_git",
-   "reason_key": "varargs"
+   "reason": "star-expr (line 389)",
+   "reason_key": "star-expr"
   },
   "logic.common.sandbox.DEV": {
    "end_line": 86,
@@ -13294,8 +13384,8 @@
    "line": 76,
    "module": "logic.common.tool",
    "ok": false,
-   "reason": "varargs: logic.common.tool.Tool.__call__",
-   "reason_key": "varargs"
+   "reason": "ext-star-args: callable.__call__ (line 77)",
+   "reason_key": "ext-star-args"
   },
   "logic.common.tool.Tool.clone": {
    "end_line": 102,
@@ -14258,12 +14348,13 @@
    "reason_key": "calls-blocked"
   },
   "logic.common.tools.catalog_subset": {
+   "blocked_by": "logic.common.tools.BUILTIN_TOOLS",
    "end_line": 444,
    "line": 429,
    "module": "logic.common.tools",
    "ok": false,
-   "reason": "varargs: logic.common.tools.catalog_subset",
-   "reason_key": "varargs"
+   "reason": "calls logic.common.tools.BUILTIN_TOOLS (coerce)",
+   "reason_key": "calls-blocked"
   },
   "logic.common.tools.editing.MAX_EDITS_PER_CALL": {
    "end_line": 48,
@@ -15110,20 +15201,21 @@
    "reason_key": "untyped"
   },
   "logic.common.tools.git._git": {
+   "blocked_by": "logic.common.repository.run_git",
    "end_line": 272,
    "line": 258,
    "module": "logic.common.tools.git",
    "ok": false,
-   "reason": "varargs: logic.common.tools.git._git",
-   "reason_key": "varargs"
+   "reason": "calls logic.common.repository.run_git (star-expr)",
+   "reason_key": "calls-blocked"
   },
   "logic.common.tools.git._pathspec": {
-   "blocked_by": "logic.common.tools.git._scope",
+   "blocked_by": "logic.common.workspace.Workspace.resolve",
    "end_line": 157,
    "line": 137,
    "module": "logic.common.tools.git",
    "ok": false,
-   "reason": "calls logic.common.tools.git._scope (call-extra-args)",
+   "reason": "calls logic.common.workspace.Workspace.resolve (loop-variable-also-assigned)",
    "reason_key": "calls-blocked"
   },
   "logic.common.tools.git._repository_may_hold": {
@@ -15135,12 +15227,13 @@
    "reason_key": "type:os.stat_result"
   },
   "logic.common.tools.git._scope": {
+   "blocked_by": "logic.common.repository.run_git",
    "end_line": 169,
    "line": 160,
    "module": "logic.common.tools.git",
    "ok": false,
-   "reason": "call-extra-args: logic.common.repository.run_git (line 168)",
-   "reason_key": "call-extra-args"
+   "reason": "calls logic.common.repository.run_git (star-expr)",
+   "reason_key": "calls-blocked"
   },
   "logic.common.tools.git._truthy": {
    "end_line": 316,
@@ -15203,36 +15296,40 @@
    "source_sha": "76097a65d2c2b343"
   },
   "logic.common.tools.git._without_settings": {
+   "blocked_by": "logic.common.repository.run_git",
    "end_line": 224,
    "line": 172,
    "module": "logic.common.tools.git",
    "ok": false,
-   "reason": "call-extra-args: logic.common.repository.run_git (line 188)",
-   "reason_key": "call-extra-args"
+   "reason": "calls logic.common.repository.run_git (star-expr)",
+   "reason_key": "calls-blocked"
   },
   "logic.common.tools.git.git_diff": {
+   "blocked_by": "logic.common.tools.git._git",
    "end_line": 99,
    "line": 78,
    "module": "logic.common.tools.git",
    "ok": false,
-   "reason": "call-star-args (line 91)",
-   "reason_key": "call-star-args"
+   "reason": "calls logic.common.tools.git._git (calls-blocked)",
+   "reason_key": "calls-blocked"
   },
   "logic.common.tools.git.git_log": {
+   "blocked_by": "logic.common.tools.git._git",
    "end_line": 131,
    "line": 102,
    "module": "logic.common.tools.git",
    "ok": false,
-   "reason": "call-extra-args: logic.common.tools.git._git (line 118)",
-   "reason_key": "call-extra-args"
+   "reason": "calls logic.common.tools.git._git (calls-blocked)",
+   "reason_key": "calls-blocked"
   },
   "logic.common.tools.git.git_status": {
+   "blocked_by": "logic.common.tools.git._annotate_status",
    "end_line": 75,
    "line": 68,
    "module": "logic.common.tools.git",
    "ok": false,
-   "reason": "call-extra-args: logic.common.tools.git._git (line 70)",
-   "reason_key": "call-extra-args"
+   "reason": "calls logic.common.tools.git._annotate_status (untyped)",
+   "reason_key": "calls-blocked"
   },
   "logic.common.tools.invisible.__all__": {
    "end_line": 14,
@@ -17426,12 +17523,13 @@
    "reason_key": "untyped"
   },
   "logic.common.trace.TraceRecorder._cancelled": {
+   "blocked_by": "logic.common.trace.TraceRecorder._note",
    "end_line": 601,
    "line": 599,
    "module": "logic.common.trace",
    "ok": false,
-   "reason": "call-kwargs-into-**: logic.common.trace.TraceRecorder._note (line 601)",
-   "reason_key": "call-kwargs-into-**"
+   "reason": "calls logic.common.trace.TraceRecorder._note (method:append)",
+   "reason_key": "calls-blocked"
   },
   "logic.common.trace.TraceRecorder._drain": {
    "end_line": 405,
@@ -17450,20 +17548,21 @@
    "reason_key": "mutates-shared-container"
   },
   "logic.common.trace.TraceRecorder._loopback": {
+   "blocked_by": "logic.common.trace.TraceRecorder._note",
    "end_line": 597,
    "line": 596,
    "module": "logic.common.trace",
    "ok": false,
-   "reason": "call-kwargs-into-**: logic.common.trace.TraceRecorder._note (line 597)",
-   "reason_key": "call-kwargs-into-**"
+   "reason": "calls logic.common.trace.TraceRecorder._note (method:append)",
+   "reason_key": "calls-blocked"
   },
   "logic.common.trace.TraceRecorder._note": {
    "end_line": 448,
    "line": 436,
    "module": "logic.common.trace",
    "ok": false,
-   "reason": "varargs: logic.common.trace.TraceRecorder._note",
-   "reason_key": "varargs"
+   "reason": "method:append: ref (line 448)",
+   "reason_key": "method:append"
   },
   "logic.common.trace.TraceRecorder._process_started": {
    "end_line": 531,
@@ -17554,12 +17653,13 @@
    "reason_key": "lambda"
   },
   "logic.common.trace.TraceRecorder._verdict": {
+   "blocked_by": "logic.common.trace.TraceRecorder._note",
    "end_line": 594,
    "line": 592,
    "module": "logic.common.trace",
    "ok": false,
-   "reason": "call-missing-arg: logic.common.trace.TraceRecorder._note(extra) (line 594)",
-   "reason_key": "call-missing-arg"
+   "reason": "calls logic.common.trace.TraceRecorder._note (method:append)",
+   "reason_key": "calls-blocked"
   },
   "logic.common.trace.TraceRecorder._workflow_started": {
    "calls": [
@@ -19188,8 +19288,8 @@
    "line": 439,
    "module": "logic.config",
    "ok": false,
-   "reason": "varargs: logic.config._is_workspace_file",
-   "reason_key": "varargs"
+   "reason": "call:pathlib.Path.cwd (line 449)",
+   "reason_key": "call:pathlib.Path.cwd"
   },
   "logic.config._mapping": {
    "end_line": 770,
@@ -19387,8 +19487,8 @@
    "line": 295,
    "module": "logic.config",
    "ok": false,
-   "reason": "call-star-args (line 321)",
-   "reason_key": "call-star-args"
+   "reason": "star-expr (line 342)",
+   "reason_key": "star-expr"
   },
   "logic.config._without_approval_grant": {
    "end_line": 508,
@@ -19399,12 +19499,13 @@
    "reason_key": "mutates-shared-container"
   },
   "logic.config._workspace_inference": {
+   "blocked_by": "logic.config._is_workspace_file",
    "end_line": 292,
    "line": 275,
    "module": "logic.config",
    "ok": false,
-   "reason": "call-star-args (line 283)",
-   "reason_key": "call-star-args"
+   "reason": "calls logic.config._is_workspace_file (call:pathlib.Path.cwd)",
+   "reason_key": "calls-blocked"
   },
   "logic.config.config_search_paths": {
    "end_line": 159,
@@ -21565,12 +21666,13 @@
    "reason_key": "method:str.encode"
   },
   "logic.inference.ollama_chat.OllamaChatModel._normalise": {
+   "blocked_by": "logic.inference.ollama_chat._NativeAccumulator.absorb",
    "end_line": 219,
    "line": 216,
    "module": "logic.inference.ollama_chat",
    "ok": false,
-   "reason": "dict-splat (line 218)",
-   "reason_key": "dict-splat"
+   "reason": "calls logic.inference.ollama_chat._NativeAccumulator.absorb (builtin:int)",
+   "reason_key": "calls-blocked"
   },
   "logic.inference.ollama_chat.OllamaChatModel._raise_for_http_error": {
    "blocked_by": "logic.inference.ollama_chat._raise_for_error_text",
@@ -22141,24 +22243,24 @@
    "line": 114,
    "module": "logic.inference.ollama_cloud",
    "ok": false,
-   "reason": "dict-splat (line 119)",
-   "reason_key": "dict-splat"
+   "reason": "method:str.encode (line 120)",
+   "reason_key": "method:str.encode"
   },
   "logic.inference.ollama_cloud.OllamaCloudCatalog._show_all": {
    "end_line": 112,
    "line": 103,
    "module": "logic.inference.ollama_cloud",
    "ok": false,
-   "reason": "builtin-kwargs:zip (line 109)",
-   "reason_key": "builtin-kwargs:zip"
+   "reason": "attr: logic.inference.ollama_cloud.OllamaCloudCatalog._show (line 109)",
+   "reason_key": "attr"
   },
   "logic.inference.ollama_cloud.OllamaCloudCatalog.list_models": {
    "end_line": 99,
    "line": 79,
    "module": "logic.inference.ollama_cloud",
    "ok": false,
-   "reason": "builtin-kwargs:zip (line 97)",
-   "reason_key": "builtin-kwargs:zip"
+   "reason": "lambda (line 99)",
+   "reason_key": "lambda"
   },
   "logic.inference.ollama_cloud.OllamaCloudCatalog.root": {
    "calls": [
@@ -22512,11 +22614,109 @@
   },
   "logic.inference.openai_compatible.OpenAICompatibleChatModel._request_body": {
    "end_line": 495,
+   "kind": "method",
+   "kwonly": [
+    "stream",
+    "reasoning_effort"
+   ],
+   "lean": "Py.\u00ablogic\u00bb.\u00abinference\u00bb.\u00abopenai_compatible\u00bb.\u00abOpenAICompatibleChatModel\u00bb.\u00ab_request_body\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/Inference/Openai_compatible.lean",
    "line": 462,
+   "method_of": "logic.inference.openai_compatible.OpenAICompatibleChatModel",
    "module": "logic.inference.openai_compatible",
-   "ok": false,
-   "reason": "dict-splat (line 471)",
-   "reason_key": "dict-splat"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "logic.inference.openai_compatible.OpenAICompatibleChatModel"
+     }
+    ],
+    [
+     "messages",
+     {
+      "args": [
+       {
+        "args": [
+         {
+          "kind": "any"
+         },
+         {
+          "kind": "any"
+         }
+        ],
+        "kind": "dict"
+       }
+      ],
+      "kind": "list"
+     }
+    ],
+    [
+     "tools",
+     {
+      "args": [
+       {
+        "args": [
+         {
+          "args": [
+           {
+            "kind": "any"
+           },
+           {
+            "kind": "any"
+           }
+          ],
+          "kind": "dict"
+         }
+        ],
+        "kind": "list"
+       }
+      ],
+      "kind": "opt"
+     }
+    ],
+    [
+     "max_output_tokens",
+     {
+      "args": [
+       {
+        "kind": "int"
+       }
+      ],
+      "kind": "opt"
+     }
+    ],
+    [
+     "stream",
+     {
+      "kind": "bool"
+     }
+    ],
+    [
+     "reasoning_effort",
+     {
+      "args": [
+       {
+        "kind": "str"
+       }
+      ],
+      "kind": "opt"
+     }
+    ]
+   ],
+   "ret": {
+    "args": [
+     {
+      "kind": "str"
+     },
+     {
+      "kind": "any"
+     }
+    ],
+    "kind": "dict"
+   },
+   "source_sha": "baf60d9098209cb7"
   },
   "logic.inference.openai_compatible.OpenAICompatibleChatModel._unreachable_message": {
    "end_line": 573,
@@ -25214,8 +25414,8 @@
    "line": 49,
    "module": "logic.prompt_overrides",
    "ok": false,
-   "reason": "varargs: logic.prompt_overrides.format_prompt",
-   "reason_key": "varargs"
+   "reason": "method-kwargs:str.format (line 64)",
+   "reason_key": "method-kwargs:str.format"
   },
   "logic.prompt_overrides.resolve_prompt": {
    "end_line": 46,
@@ -26199,20 +26399,21 @@
    "reason_key": "builtin:range"
   },
   "logic.session.Session._compress_history": {
+   "blocked_by": "logic.inference.base.ChatModel.complete",
    "end_line": 1941,
    "line": 1921,
    "module": "logic.session",
    "ok": false,
-   "reason": "call-kwargs-into-**: logic.prompt_overrides.format_prompt (line 1936)",
-   "reason_key": "call-kwargs-into-**"
+   "reason": "calls logic.inference.base.ChatModel.complete (protocol-stub)",
+   "reason_key": "calls-blocked"
   },
   "logic.session.Session._emit": {
    "end_line": 1944,
    "line": 1943,
    "module": "logic.session",
    "ok": false,
-   "reason": "varargs: logic.session.Session._emit",
-   "reason_key": "varargs"
+   "reason": "field-default: logic.common.events.Event.timestamp (line 1944)",
+   "reason_key": "field-default"
   },
   "logic.session.Session._explicit_window": {
    "blocked_by": "logic.session.serves_requested_window",
@@ -26289,20 +26490,22 @@
    "reason_key": "generator/async"
   },
   "logic.session.Session._set_tier": {
+   "blocked_by": "logic.session.Session._emit",
    "end_line": 1438,
    "line": 1428,
    "module": "logic.session",
    "ok": false,
-   "reason": "call-kwargs-into-**: logic.session.Session._emit (line 1432)",
-   "reason_key": "call-kwargs-into-**"
+   "reason": "calls logic.session.Session._emit (field-default)",
+   "reason_key": "calls-blocked"
   },
   "logic.session.Session._stay": {
+   "blocked_by": "logic.session.Session._emit",
    "end_line": 1204,
    "line": 1187,
    "module": "logic.session",
    "ok": false,
-   "reason": "call-kwargs-into-**: logic.session.Session._emit (line 1193)",
-   "reason_key": "call-kwargs-into-**"
+   "reason": "calls logic.session.Session._emit (field-default)",
+   "reason_key": "calls-blocked"
   },
   "logic.session.Session._turn_to_undo": {
    "end_line": 1606,
@@ -26354,7 +26557,7 @@
    "line": 1418,
    "module": "logic.session",
    "ok": false,
-   "reason": "calls logic.session.Session._set_tier (call-kwargs-into-**)",
+   "reason": "calls logic.session.Session._set_tier (calls-blocked)",
    "reason_key": "calls-blocked"
   },
   "logic.session.Session.classify": {
@@ -26363,7 +26566,7 @@
    "line": 1622,
    "module": "logic.session",
    "ok": false,
-   "reason": "calls logic.classifier.TaskClassifier.classify (call-kwargs-into-**)",
+   "reason": "calls logic.classifier.TaskClassifier.classify (calls-blocked)",
    "reason_key": "calls-blocked"
   },
   "logic.session.Session.clear_history": {
@@ -26468,7 +26671,7 @@
    "line": 934,
    "module": "logic.session",
    "ok": false,
-   "reason": "calls logic.session.Session.persist (call-kwargs-into-**)",
+   "reason": "calls logic.session.Session.persist (calls-blocked)",
    "reason_key": "calls-blocked"
   },
   "logic.session.Session.keyless_addresses": {
@@ -26490,12 +26693,13 @@
    "reason_key": "calls-blocked"
   },
   "logic.session.Session.match_loaded_window": {
+   "blocked_by": "logic.inference.settings.InferenceSettings.with_context_limit",
    "end_line": 1360,
    "line": 1308,
    "module": "logic.session",
    "ok": false,
-   "reason": "call-kwargs-into-**: logic.session.Session._emit (line 1353)",
-   "reason_key": "call-kwargs-into-**"
+   "reason": "calls logic.inference.settings.InferenceSettings.with_context_limit (calls-blocked)",
+   "reason_key": "calls-blocked"
   },
   "logic.session.Session.memory": {
    "blocked_by": "logic.session.Session",
@@ -26525,12 +26729,13 @@
    "reason_key": "type-blocked"
   },
   "logic.session.Session.persist": {
+   "blocked_by": "logic.persistence.SessionStore.save",
    "end_line": 927,
    "line": 920,
    "module": "logic.session",
    "ok": false,
-   "reason": "call-kwargs-into-**: logic.session.Session._emit (line 927)",
-   "reason_key": "call-kwargs-into-**"
+   "reason": "calls logic.persistence.SessionStore.save (protocol-stub)",
+   "reason_key": "calls-blocked"
   },
   "logic.session.Session.processes": {
    "blocked_by": "logic.common.processes.ProcessManager",
@@ -26551,12 +26756,13 @@
    "reason_key": "type-blocked"
   },
   "logic.session.Session.refresh_api_key": {
+   "blocked_by": "logic.credentials.ProviderKey.check",
    "end_line": 1232,
    "line": 1212,
    "module": "logic.session",
    "ok": false,
-   "reason": "call-kwargs-into-**: logic.session.Session._emit (line 1226)",
-   "reason_key": "call-kwargs-into-**"
+   "reason": "calls logic.credentials.ProviderKey.check (calls-blocked)",
+   "reason_key": "calls-blocked"
   },
   "logic.session.Session.refresh_model_info": {
    "end_line": 1412,
@@ -26572,7 +26778,7 @@
    "line": 915,
    "module": "logic.session",
    "ok": false,
-   "reason": "calls logic.session.Session.persist (call-kwargs-into-**)",
+   "reason": "calls logic.session.Session.persist (calls-blocked)",
    "reason_key": "calls-blocked"
   },
   "logic.session.Session.request_stop": {
@@ -26589,7 +26795,7 @@
    "line": 1414,
    "module": "logic.session",
    "ok": false,
-   "reason": "calls logic.session.Session._set_tier (call-kwargs-into-**)",
+   "reason": "calls logic.session.Session._set_tier (calls-blocked)",
    "reason_key": "calls-blocked"
   },
   "logic.session.Session.restore": {
@@ -27974,12 +28180,13 @@
    "source_sha": ""
   },
   "logic.workflows.craft.CraftWorkflow.__init__": {
+   "blocked_by": "logic.workflows.staged.StagedWorkflow.__init__",
    "end_line": 24,
    "line": 23,
    "module": "logic.workflows.craft",
    "ok": false,
-   "reason": "varargs: logic.workflows.craft.CraftWorkflow.__init__",
-   "reason_key": "varargs"
+   "reason": "calls logic.workflows.staged.StagedWorkflow.__init__ (name)",
+   "reason_key": "calls-blocked"
   },
   "logic.workflows.craft.__all__": {
    "end_line": 17,
@@ -28025,12 +28232,13 @@
    "source_sha": ""
   },
   "logic.workflows.forge.ForgeWorkflow.__init__": {
+   "blocked_by": "logic.workflows.staged.StagedWorkflow.__init__",
    "end_line": 28,
    "line": 27,
    "module": "logic.workflows.forge",
    "ok": false,
-   "reason": "varargs: logic.workflows.forge.ForgeWorkflow.__init__",
-   "reason_key": "varargs"
+   "reason": "calls logic.workflows.staged.StagedWorkflow.__init__ (name)",
+   "reason_key": "calls-blocked"
   },
   "logic.workflows.forge.__all__": {
    "end_line": 21,
@@ -28719,8 +28927,8 @@
    "line": 130,
    "module": "logic.workflows.spark",
    "ok": false,
-   "reason": "varargs: logic.workflows.spark.OneFileEdits.__call__",
-   "reason_key": "varargs"
+   "reason": "method: logic.workflows.spark.OneFileEdits._edit (line 135)",
+   "reason_key": "method"
   },
   "logic.workflows.spark.OneFileEdits.__init__": {
    "end_line": 117,
@@ -28756,8 +28964,8 @@
    "line": 119,
    "module": "logic.workflows.spark",
    "ok": false,
-   "reason": "varargs: logic.workflows.spark.OneFileEdits.precheck",
-   "reason_key": "varargs"
+   "reason": "class:logic.common.tool.NothingStarted: outside-base-class: logic.common.tool.NothingStarted(builtins.str) (line 123)",
+   "reason_key": "class:logic.common.tool.NothingStarted"
   },
   "logic.workflows.spark.SPARK_MAX_FILES": {
    "end_line": 40,
@@ -28782,28 +28990,30 @@
    "reason_key": "binop"
   },
   "logic.workflows.spark.SparkAgent.__init__": {
+   "blocked_by": "logic.common.agent.BaseAgent.__init__",
    "end_line": 89,
    "line": 87,
    "module": "logic.workflows.spark",
    "ok": false,
-   "reason": "varargs: logic.workflows.spark.SparkAgent.__init__",
-   "reason_key": "varargs"
+   "reason": "calls logic.common.agent.BaseAgent.__init__ (attribute-assign-undeclared)",
+   "reason_key": "calls-blocked"
   },
   "logic.workflows.spark.SparkAgent.system_prompt": {
+   "blocked_by": "logic.prompt_overrides.format_prompt",
    "end_line": 97,
    "line": 91,
    "module": "logic.workflows.spark",
    "ok": false,
-   "reason": "call-kwargs-into-**: logic.prompt_overrides.format_prompt (line 92)",
-   "reason_key": "call-kwargs-into-**"
+   "reason": "calls logic.prompt_overrides.format_prompt (method-kwargs:str.format)",
+   "reason_key": "calls-blocked"
   },
   "logic.workflows.spark.SparkWorkflow._build": {
    "end_line": 218,
    "line": 176,
    "module": "logic.workflows.spark",
    "ok": false,
-   "reason": "call-kwargs-into-**: logic.workflows.spark.SparkAgent.__init__ (line 178)",
-   "reason_key": "call-kwargs-into-**"
+   "reason": "name: logic.common.tools.shell.run_command (line 198)",
+   "reason_key": "name"
   },
   "logic.workflows.spark.SparkWorkflow._outcome": {
    "end_line": 249,
@@ -29025,8 +29235,8 @@
    "line": 1089,
    "module": "logic.workflows.staged",
    "ok": false,
-   "reason": "call-kwargs-into-**: logic.workflows.stages.StageAgent.__init__ (line 1104)",
-   "reason_key": "call-kwargs-into-**"
+   "reason": "attr: logic.workflows.stages.StageAgent.requires_changes (line 1129)",
+   "reason_key": "attr"
   },
   "logic.workflows.staged.StagedWorkflow._call_stage": {
    "end_line": 1087,
@@ -29506,8 +29716,8 @@
    "line": 1812,
    "module": "logic.workflows.staged",
    "ok": false,
-   "reason": "varargs: logic.workflows.staged._Emitter._emit",
-   "reason_key": "varargs"
+   "reason": "field-default: logic.common.events.Event.timestamp (line 1813)",
+   "reason_key": "field-default"
   },
   "logic.workflows.staged._Emitter.add_usage": {
    "end_line": 1682,
@@ -29522,88 +29732,96 @@
    "line": 1781,
    "module": "logic.workflows.staged",
    "ok": false,
-   "reason": "call-kwargs-into-**: logic.workflows.staged._Emitter._emit (line 1790)",
-   "reason_key": "call-kwargs-into-**"
+   "reason": "coerce: (Option Int) \u2192 (Option Float) (line 1792)",
+   "reason_key": "coerce"
   },
   "logic.workflows.staged._Emitter.plan_review_requested": {
+   "blocked_by": "logic.workflows.staged._Emitter._emit",
    "end_line": 1769,
    "line": 1762,
    "module": "logic.workflows.staged",
    "ok": false,
-   "reason": "call-kwargs-into-**: logic.workflows.staged._Emitter._emit (line 1763)",
-   "reason_key": "call-kwargs-into-**"
+   "reason": "calls logic.workflows.staged._Emitter._emit (field-default)",
+   "reason_key": "calls-blocked"
   },
   "logic.workflows.staged._Emitter.plan_reviewed": {
+   "blocked_by": "logic.workflows.staged._Emitter._emit",
    "end_line": 1779,
    "line": 1771,
    "module": "logic.workflows.staged",
    "ok": false,
-   "reason": "call-kwargs-into-**: logic.workflows.staged._Emitter._emit (line 1772)",
-   "reason_key": "call-kwargs-into-**"
+   "reason": "calls logic.workflows.staged._Emitter._emit (field-default)",
+   "reason_key": "calls-blocked"
   },
   "logic.workflows.staged._Emitter.stage_finished": {
    "end_line": 1744,
    "line": 1733,
    "module": "logic.workflows.staged",
    "ok": false,
-   "reason": "call-kwargs-into-**: logic.workflows.staged._Emitter._emit (line 1734)",
-   "reason_key": "call-kwargs-into-**"
+   "reason": "attr-of: Py.Value.usage (line 1742)",
+   "reason_key": "attr-of"
   },
   "logic.workflows.staged._Emitter.stage_output": {
+   "blocked_by": "logic.workflows.staged._Emitter._emit",
    "end_line": 1711,
    "line": 1710,
    "module": "logic.workflows.staged",
    "ok": false,
-   "reason": "call-kwargs-into-**: logic.workflows.staged._Emitter._emit (line 1711)",
-   "reason_key": "call-kwargs-into-**"
+   "reason": "calls logic.workflows.staged._Emitter._emit (field-default)",
+   "reason_key": "calls-blocked"
   },
   "logic.workflows.staged._Emitter.stage_repaired": {
+   "blocked_by": "logic.workflows.staged._Emitter._emit",
    "end_line": 1731,
    "line": 1723,
    "module": "logic.workflows.staged",
    "ok": false,
-   "reason": "call-kwargs-into-**: logic.workflows.staged._Emitter._emit (line 1725)",
-   "reason_key": "call-kwargs-into-**"
+   "reason": "calls logic.workflows.staged._Emitter._emit (field-default)",
+   "reason_key": "calls-blocked"
   },
   "logic.workflows.staged._Emitter.stage_retry": {
+   "blocked_by": "logic.workflows.staged._Emitter._emit",
    "end_line": 1721,
    "line": 1713,
    "module": "logic.workflows.staged",
    "ok": false,
-   "reason": "call-kwargs-into-**: logic.workflows.staged._Emitter._emit (line 1714)",
-   "reason_key": "call-kwargs-into-**"
+   "reason": "calls logic.workflows.staged._Emitter._emit (field-default)",
+   "reason_key": "calls-blocked"
   },
   "logic.workflows.staged._Emitter.stage_started": {
+   "blocked_by": "logic.workflows.staged._Emitter._emit",
    "end_line": 1708,
    "line": 1698,
    "module": "logic.workflows.staged",
    "ok": false,
-   "reason": "call-kwargs-into-**: logic.workflows.staged._Emitter._emit (line 1700)",
-   "reason_key": "call-kwargs-into-**"
+   "reason": "calls logic.workflows.staged._Emitter._emit (field-default)",
+   "reason_key": "calls-blocked"
   },
   "logic.workflows.staged._Emitter.verdict": {
+   "blocked_by": "logic.requirements.summarise",
    "end_line": 1760,
    "line": 1746,
    "module": "logic.workflows.staged",
    "ok": false,
-   "reason": "call-kwargs-into-**: logic.workflows.staged._Emitter._emit (line 1749)",
-   "reason_key": "call-kwargs-into-**"
+   "reason": "calls logic.requirements.summarise (sorted-of)",
+   "reason_key": "calls-blocked"
   },
   "logic.workflows.staged._Emitter.workflow_finished": {
    "end_line": 1810,
    "line": 1800,
    "module": "logic.workflows.staged",
    "ok": false,
-   "reason": "call-kwargs-into-**: logic.workflows.staged._Emitter._emit (line 1803)",
-   "reason_key": "call-kwargs-into-**"
+   "reason": "builtin:round (line 1809)",
+   "reason_key": "builtin:round"
   },
   "logic.workflows.staged._Emitter.workflow_started": {
+   "blocked_by": "logic.workflows.staged.WorkflowBounds.unlimited",
    "end_line": 1696,
    "line": 1684,
    "module": "logic.workflows.staged",
    "ok": false,
-   "reason": "call-kwargs-into-**: logic.workflows.staged._Emitter._emit (line 1688)",
-   "reason_key": "call-kwargs-into-**"
+   "reason": "calls logic.workflows.staged.WorkflowBounds.unlimited (calls-blocked)",
+   "reason_key": "calls-blocked"
   },
   "logic.workflows.staged._FINISHED": {
    "end_line": 1581,
@@ -31097,16 +31315,17 @@
    "line": 362,
    "module": "logic.workflows.stages",
    "ok": false,
-   "reason": "varargs: logic.workflows.stages.StageAgent.__init__",
-   "reason_key": "varargs"
+   "reason": "mutating-method-value:pop (line 378)",
+   "reason_key": "mutating-method-value:pop"
   },
   "logic.workflows.stages.StageAgent._split_prompt": {
+   "blocked_by": "logic.prompt_overrides.format_prompt",
    "end_line": 431,
    "line": 418,
    "module": "logic.workflows.stages",
    "ok": false,
-   "reason": "call-kwargs-into-**: logic.prompt_overrides.format_prompt (line 427)",
-   "reason_key": "call-kwargs-into-**"
+   "reason": "calls logic.prompt_overrides.format_prompt (method-kwargs:str.format)",
+   "reason_key": "calls-blocked"
   },
   "logic.workflows.stages.StageAgent.stage_rules": {
    "blocked_by": "logic.workflows.stages.StageAgent._split_prompt",
@@ -31114,7 +31333,7 @@
    "line": 415,
    "module": "logic.workflows.stages",
    "ok": false,
-   "reason": "calls logic.workflows.stages.StageAgent._split_prompt (call-kwargs-into-**)",
+   "reason": "calls logic.workflows.stages.StageAgent._split_prompt (calls-blocked)",
    "reason_key": "calls-blocked"
   },
   "logic.workflows.stages.StageAgent.system_prompt": {
@@ -31123,7 +31342,7 @@
    "line": 412,
    "module": "logic.workflows.stages",
    "ok": false,
-   "reason": "calls logic.workflows.stages.StageAgent._split_prompt (call-kwargs-into-**)",
+   "reason": "calls logic.workflows.stages.StageAgent._split_prompt (calls-blocked)",
    "reason_key": "calls-blocked"
   },
   "logic.workflows.stages.StageSpec.can_write": {

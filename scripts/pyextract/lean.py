@@ -217,6 +217,9 @@ class FnResult:
     is_method_of: str = ""
     kind: str = "function"  # function method staticmethod property const
     kwonly: list[str] = field(default_factory=list)
+    #: The `*args` and `**kwargs` parameters, by name, for the tests to spread.
+    varargs: str = ""
+    varkw: str = ""
     #: Calls out of ``src/``: name -> {"kind", "ret", "raises", "target"} (see ``FnTranslator.ext``).
     ext: dict[str, dict] = field(default_factory=dict)
     #: Outside objects held in module globals: "module.name" -> class.
@@ -824,18 +827,26 @@ class FnTranslator:
         elif _owner(f) is not None and f.is_static:
             res.kind = "staticmethod"
         for i, arg in enumerate(f.arguments):
-            if arg.kind in (N.ARG_STAR, N.ARG_STAR2):
-                raise Unsupported("varargs", f.fullname)
             name = arg.variable.name
             if i == 0 and getattr(self, "cls_param", None) == name:
                 continue
             if i == 0 and self_type is not None:
                 lt = self_type
+            elif arg.kind == N.ARG_STAR:
+                # `*args: T` is a tuple of T: a list here.
+                lt = lst(self.tr.ty(ct.arg_types[i], f"{f.fullname}(*{name})"))
+            elif arg.kind == N.ARG_STAR2:
+                # `**kwargs: T` is a dict from names to T.
+                lt = LTy("dict", (STR, self.tr.ty(ct.arg_types[i], f"{f.fullname}(**{name})")))
             else:
                 lt = self.tr.ty(ct.arg_types[i], f"{f.fullname}({name})")
             params.append((name, lt))
             if arg.kind in (N.ARG_NAMED, N.ARG_NAMED_OPT):
                 res.kwonly.append(name)
+            if arg.kind == N.ARG_STAR:
+                res.varargs = name
+            if arg.kind == N.ARG_STAR2:
+                res.varkw = name
             self.locals[name] = lt
             res.uses_types |= _user_types(lt)
         self.ret = self.tr.ty(ct.ret_type, f"{f.fullname} -> ")
@@ -1555,10 +1566,22 @@ class FnTranslator:
             return bind(items, lambda cs: "[" + ", ".join(cs) + "]", want)
         if isinstance(e, N.DictExpr):
             want = self.mtype(e)
+            if any(k is None for k, _ in e.items):
+                # `{**a, "k": v, **b}`: each piece in order, a later key overwriting in place.
+                pieces: list[Tm] = []
+                for k, v in e.items:
+                    if k is None:
+                        d = self.expr(v)
+                        if d.ty.kind != "dict":
+                            raise Unsupported("dict-splat-of", d.ty.lean())
+                        pieces.append(self.coerce(d, want))
+                    else:
+                        kv = [self.expr_as(k, want.args[0]), self.expr_as(v, want.args[1])]
+                        pieces.append(bind(kv, lambda cs: f"(Py.Dict.ofList [({cs[0]}, {cs[1]})])", want))
+                return bind(pieces, lambda cs: "(" + " |>.update ".join(par(c) for c in cs) + ")"
+                            if len(cs) > 1 else cs[0], want)
             parts = []
             for k, v in e.items:
-                if k is None:
-                    raise Unsupported("dict-splat")
                 parts += [self.expr_as(k, want.args[0]), self.expr_as(v, want.args[1])]
             return bind(parts, lambda cs: "(Py.Dict.ofList [" + ", ".join(
                 f"({cs[i]}, {cs[i + 1]})" for i in range(0, len(cs), 2)) + "])", want)
@@ -1887,6 +1910,12 @@ class FnTranslator:
                     return f"{neg}(← Py.Value.contains {par(bv)} {par(av)})"
                 if bt.kind == "str" and at.kind == "str":
                     return f"{neg}(Py.Str.contains {par(b)} {par(a)})"
+                if at.kind == "any" and bt.kind in ("list", "tuple") and bt.args[0].kind != "any" and \
+                        (bt.kind == "list" or len(set(bt.args)) == 1):
+                    # `x in (…)` with `x: Any`: Python compares values with `==`, so a value of
+                    # another type is simply absent; no cast.
+                    items = par(b) if bt.kind == "list" else _tuple_to_list(b, len(bt.args))
+                    return f"{neg}({items}.any (fun __i => Py.Value.pyEq {par(a)} (Py.toValue __i)))"
                 if bt.kind == "list":
                     aa = pc(a, at, bt.args[0])
                     return f"{neg}({par(b)}.contains {par(aa)})"
@@ -2309,48 +2338,172 @@ class FnTranslator:
         params = f.arguments[1:] if skip_first else f.arguments
         offset = 1 if bound or (_owner(f) is not None and f.info.fullname != "builtins.object"
                                  and not f.is_static and pre) else 0
-        slots: list[N.Expression | Tm | None] = [None] * len(params)
-        for i, p in enumerate(pre):
-            slots[i] = p
-        kinds = kinds or [N.ARG_POS] * len(args)
-        names = names or [None] * len(args)
-        pos = len(pre)
-        pnames = [p.variable.name for p in params]
-        for a, k, nm in zip(args, kinds, names, strict=False):
-            if k == N.ARG_POS:
-                if pos >= len(slots):
-                    raise Unsupported("call-extra-args", full)
-                slots[pos] = a
-                pos += 1
-            elif k == N.ARG_NAMED:
-                if nm not in pnames:
-                    raise Unsupported("call-kwargs-into-**", full)
-                slots[pnames.index(nm)] = a
-            else:
-                raise Unsupported("call-star-args")
-        for nm, tm in (named_pre or {}).items():
-            if nm not in pnames:
-                raise Unsupported("call-kwargs-into-**", full)
-            slots[pnames.index(nm)] = tm
         ct = f.type
         arg_types = ct.arg_types[1:] if skip_first else ct.arg_types
+        kinds = kinds or [N.ARG_POS] * len(args)
+        names = names or [None] * len(args)
+
+        def want_of(i: int) -> LTy:
+            if i == 0 and offset and pre:
+                return pre[0].ty
+            p = params[i]
+            t = self.tr.ty(arg_types[i], full)
+            if p.kind == N.ARG_STAR:
+                return lst(t)
+            if p.kind == N.ARG_STAR2:
+                return LTy("dict", (STR, t))
+            return t
+
+        # The call's own arguments, evaluated left to right as Python does, before binding.
+        evals: list[tuple[str, Tm]] = []  # (temp, value) for the arguments with effects
+        given: list[Tm] = []
+        mon_count = sum(1 for a in args if True)
+        for a in args:
+            t = self.expr(a)
+            if t.mon and mon_count > 1:
+                v = f"__c{_fresh()}"
+                evals.append((v, t))
+                t = Tm(v, False, t.ty)
+            given.append(t)
+        if any(k in (N.ARG_STAR, N.ARG_STAR2) for k in kinds):
+            tms_code = self.bind_at_run_time(full, f, params, pre, given, kinds, names, want_of, offset)
+            ret = self.tr.ty(ct.ret_type, full)
+            body = "; ".join(f"let {v} ← {t.code}" for v, t in evals)
+            code = f"(do {body + '; ' if body else ''}{tms_code} : Py.M {ret.lean()})"
+            res = Tm(code, True, ret)
+            if coerce_result and isinstance(e, (N.CallExpr, N.MemberExpr)):
+                try:
+                    return self.coerce(res, self.mtype(e))
+                except Unsupported:
+                    return res
+            return res
+
+        # A static call shape: bind at translation time, by the same rules (§6.3.4).
+        slots: list[Tm | None] = [None] * len(params)
+        for i, p in enumerate(pre):
+            slots[i] = p
+        positional = [i for i, p in enumerate(params) if p.kind in (N.ARG_POS, N.ARG_OPT)]
+        star = next((i for i, p in enumerate(params) if p.kind == N.ARG_STAR), None)
+        star2 = next((i for i, p in enumerate(params) if p.kind == N.ARG_STAR2), None)
+        extra_pos: list[Tm] = []
+        extra_kw: list[tuple[str, Tm]] = []
+        pos = len(pre)
+        error = ""
+        for t, k, nm in zip(given, kinds, names, strict=False):
+            if k == N.ARG_POS:
+                if pos < len(positional):
+                    slots[positional[pos]] = t
+                elif star is not None:
+                    extra_pos.append(t)
+                else:
+                    error = error or f"{f.name}() takes {len(positional)} positional arguments"
+                pos += 1
+            else:
+                match = next((i for i, p in enumerate(params) if p.variable.name == nm and not p.pos_only
+                              and p.kind not in (N.ARG_STAR, N.ARG_STAR2)), None)
+                if match is not None:
+                    if slots[match] is not None:
+                        error = error or f"{f.name}() got multiple values for argument '{nm}'"
+                    slots[match] = t
+                elif star2 is not None:
+                    extra_kw.append((nm, t))
+                else:
+                    error = error or f"{f.name}() got an unexpected keyword argument '{nm}'"
+        for nm, tm in (named_pre or {}).items():
+            match = next((i for i, p in enumerate(params) if p.variable.name == nm), None)
+            if match is None:
+                if star2 is None:
+                    raise Unsupported("call-kwargs-into-**", full)
+                extra_kw.append((nm, tm))
+            else:
+                slots[match] = tm
         tms: list[Tm] = []
-        for i, (p, s) in enumerate(zip(params, slots, strict=False)):
-            want = self.tr.ty(arg_types[i], full) if not (i == 0 and offset and pre) else pre[0].ty
-            if s is None:
+        for i, (p, sl) in enumerate(zip(params, slots, strict=False)):
+            want = want_of(i)
+            if i == star:
+                elems = [self.coerce(x, want.args[0]) for x in extra_pos]
+                tms.append(bind(elems, lambda cs: "[" + ", ".join(cs) + "]", want))
+                continue
+            if i == star2:
+                vals = [self.coerce(x, want.args[1]) for _, x in extra_kw]
+                ks = [k for k, _ in extra_kw]
+                tms.append(bind(vals, lambda cs, ks=ks: "(Py.Dict.ofList [" + ", ".join(
+                    f"({lean_str(k)}, {c})" for k, c in zip(ks, cs, strict=True)) + "])", want))
+                continue
+            if sl is None:
                 if p.initializer is None:
-                    raise Unsupported("call-missing-arg", f"{full}({p.variable.name})")
-                s = self.default_value(p.initializer, want)
-            tms.append(self.coerce(s, want) if isinstance(s, Tm) else self.expr_as(s, want))
+                    error = error or f"{f.name}() missing 1 required argument: '{p.variable.name}'"
+                    tms.append(Tm("default", False, want))
+                    continue
+                sl = self.default_value(p.initializer, want)
+            tms.append(self.coerce(sl, want))
+        if error:
+            # mypy rejects such calls, so src/ has none; Python raises after evaluating the arguments.
+            body = "; ".join(f"let _ ← {t.code}" for t in given if t.mon)
+            ret = self.tr.ty(ct.ret_type, full)
+            return Tm(f"(do {body + '; ' if body else ''}Py.builtinRaise \"TypeError\" {lean_str(error)} : Py.M {ret.lean()})",
+                      True, ret)
         ret = self.tr.ty(ct.ret_type, full)
         r = bind(tms, lambda cs: f"{lean_name(full)} " + " ".join(par(c) for c in cs) if cs else lean_name(full), ret)
         res = Tm(_flatten_mon(r) if r.mon else r.code, True, ret)
+        if evals:
+            body = "; ".join(f"let {v} ← {t.code}" for v, t in evals)
+            res = Tm(f"(do {body}; {res.code} : Py.M {ret.lean()})", True, ret)
         if coerce_result and isinstance(e, (N.CallExpr, N.MemberExpr)):
             try:
                 return self.coerce(res, self.mtype(e))
             except Unsupported:
                 return res
         return res
+
+    def bind_at_run_time(self, full: str, f: N.FuncDef, params: list[N.Argument], pre: list[Tm],
+                         given: list[Tm], kinds: list[N.ArgKind], names: list[str | None],
+                         want_of: Callable[[int], LTy], offset: int) -> str:
+        """A call with `*` or `**`: its shape is known only at run time, so the arguments are bound
+        by `Py.bindArgs` (Python's binding, §6.3.4) over dynamic values, then cast to the parameters'
+        types. `pre` (a bound receiver) takes the first parameters."""
+        rest = list(enumerate(params))[len(pre):]
+        kind_of = {N.ARG_POS: "posOrKw", N.ARG_OPT: "posOrKw", N.ARG_STAR: "varPos",
+                   N.ARG_NAMED: "kwOnly", N.ARG_NAMED_OPT: "kwOnly", N.ARG_STAR2: "varKw"}
+        specs = []
+        for i, p in rest:
+            k = "posOnly" if p.pos_only and p.kind in (N.ARG_POS, N.ARG_OPT) else kind_of[p.kind]
+            dflt = "none"
+            if p.initializer is not None:
+                d = self.default_value(p.initializer, want_of(i))
+                dflt = f"some {par(self.coerce(d, ANY).code)}"
+            specs.append(f"{{ name := {lean_str(p.variable.name)}, kind := .{k}, dflt := {dflt} }}")
+        pos_parts: list[str] = []
+        kw_parts: list[str] = []
+        for t, k, nm in zip(given, kinds, names, strict=False):
+            if k == N.ARG_POS:
+                pos_parts.append(f"[{self.coerce(t, ANY).code}]")
+            elif k == N.ARG_STAR:
+                it = self.iterable_of(t)
+                pos_parts.append(f"({par(it.code)}.map Py.toValue)")
+            elif k == N.ARG_NAMED:
+                kw_parts.append(f"[({lean_str(nm)}, {self.coerce(t, ANY).code})]")
+            else:
+                if t.ty.kind != "dict" or t.ty.args[0].kind != "str":
+                    raise Unsupported("call-**-of", t.ty.lean())
+                kw_parts.append(f"({par(t.code)}.entries.map fun (k, v) => (k, Py.toValue v))")
+        posl = " ++ ".join(pos_parts) or "[]"
+        kwl = " ++ ".join(kw_parts) or "[]"
+        casts = []
+        for j, (i, _) in enumerate(rest):
+            casts.append(f"(← (Py.fromValue (__s.getD {j} Py.Value.none) : Py.M {want_of(i).lean()}))")
+        pre_code = [par(p.code) for p in pre]
+        call = lean_name(full) + "".join(" " + c for c in pre_code + casts)
+        return (f"let __s ← Py.bindArgs {lean_str(f.name)} [{', '.join(specs)}] ({posl}) ({kwl}); "
+                f"{call}")
+
+    def iterable_of(self, t: Tm) -> Tm:
+        """A translated value as a list, for `*` at a call."""
+        if t.ty.kind == "list":
+            return t
+        if t.ty.kind == "tuple" and len(set(t.ty.args)) == 1:
+            return bind([t], lambda cs: _tuple_to_list(cs[0], len(t.ty.args)), lst(t.ty.args[0]))
+        raise Unsupported("call-*-of", t.ty.lean())
 
     def default_value(self, init: N.Expression, want: LTy) -> Tm:
         t = self.expr_as(init, want)
@@ -2465,7 +2618,7 @@ class FnTranslator:
     # ---------------------------------------------------------------- builtins
     def builtin_call(self, name: str, e: N.CallExpr) -> Tm:
         if any(k not in (N.ARG_POS,) for k in e.arg_kinds) and name not in ("sorted", "enumerate", "max", "min",
-                                                                             "dict"):
+                                                                             "dict", "zip"):
             raise Unsupported("builtin-kwargs:" + name)
         if name == "isinstance" and len(e.args) == 2 and all(k == N.ARG_POS for k in e.arg_kinds):
             subject = e.args[0]
@@ -2584,6 +2737,14 @@ class FnTranslator:
             if len(args) == 2:
                 return bind([it, args[1]], lambda cs: f"(Py.List.enumerate {par(cs[0])} {par(cs[1])})", ety)
             return bind([it], lambda cs: f"(Py.List.enumerate {par(cs[0])})", ety)
+        if name == "zip" and len(e.args) == 3 and e.arg_names[2] == "strict" and \
+                isinstance(e.args[2], N.NameExpr) and e.args[2].fullname in ("builtins.True", "builtins.False"):
+            a = self.iterable(e.args[0])
+            b = self.iterable(e.args[1])
+            t = lst(LTy("tuple", (a.ty.args[0], b.ty.args[0])))
+            if e.args[2].fullname == "builtins.False":
+                return bind([a, b], lambda cs: f"(List.zip {par(cs[0])} {par(cs[1])})", t)
+            return Tm(_flatten_mon(bind([a, b], lambda cs: f"Py.zipStrict {par(cs[0])} {par(cs[1])}", t)), True, t)
         if name == "zip" and len(args) == 2:
             a = self.iterable(e.args[0])
             b = self.iterable(e.args[1])
