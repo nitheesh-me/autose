@@ -1465,7 +1465,170 @@ refused functions. Fixing from the top brings in the most code.</p>
         self.page("extract/index.html", "Extraction", "extract", body,
                   [("Overview", "index.html"), ("Extraction", "")], wide=True)
 
+    # -- Code explorer --------------------------------------------------------------------
+
+    @staticmethod
+    def explore_page(path: str) -> str:
+        return f"explore/{path}.html"
+
+    def explore_tree(self, files: list[dict], here: str | None, root: str) -> str:
+        """`src/` as folders and files; the open file's folders open, the file marked."""
+        tree: dict = {}
+        for f in files:
+            node = tree
+            parts = f["path"].split("/")
+            for part in parts[:-1]:
+                node = node.setdefault(part + "/", {})
+            node[parts[-1]] = f
+
+        def render(node: dict, prefix: str) -> str:
+            items = []
+            for key in sorted(node, key=lambda k: (not k.endswith("/"), k)):
+                v = node[key]
+                if key.endswith("/"):
+                    sub = prefix + key
+                    is_open = (here is None and prefix == "") or (here or "").startswith(sub)
+                    items.append(f'<li><details{" open" if is_open else ""}><summary>'
+                                 f'<span class="ico" aria-hidden="true">▸</span>{e(key)}</summary>'
+                                 f'{render(v, sub)}</details></li>')
+                else:
+                    c = v["counts"]
+                    cur = ' aria-current="page" class="here"' if v["path"] == here else ""
+                    full = bool(c["defs"]) and c["translated"] == c["defs"]
+                    th = f' · {c["theorems"]}⊢' if c["theorems"] else ""
+                    meter = (f'<span class="xt-n{" full" if full else ""}" title="{c["translated"]} of '
+                             f'{c["defs"]} definitions translated; {c["theorems"]} theorems">'
+                             f'{c["translated"]}/{c["defs"]}{th}</span>')
+                    items.append(f'<li><a href="{root}{self.explore_page(v["path"])}"{cur}>{e(key)}</a>{meter}</li>')
+            return f'<ul>{"".join(items)}</ul>'
+
+        return ('<nav class="xtree" aria-label="Source files"><div class="pane-head"><span class="lbl">src/</span>'
+                '<input type="search" placeholder="filter files" data-xfilter aria-label="Filter files"></div>'
+                f'{render(tree, "")}</nav>')
+
+    @staticmethod
+    def explore_script() -> str:
+        return """<script>
+document.querySelectorAll('[data-xfilter]').forEach(function (box) {
+  box.addEventListener('input', function () {
+    var q = box.value.toLowerCase(), nav = box.closest('nav');
+    nav.querySelectorAll('li').forEach(function (li) {
+      if (li.querySelector('details')) return;
+      li.hidden = !!q && li.textContent.toLowerCase().indexOf(q) < 0;
+    });
+    Array.prototype.slice.call(nav.querySelectorAll('details')).reverse().forEach(function (d) {
+      var any = Array.prototype.some.call(d.querySelectorAll('li'), function (li) {
+        return !li.hidden && !li.querySelector('details'); });
+      d.parentNode.hidden = !any;
+      if (q) d.open = any;
+    });
+  });
+});
+</script>"""
+
+    def explore_index(self, x: dict) -> None:
+        files = x["files"]
+        n_defs = sum(f["counts"]["defs"] for f in files)
+        n_ok = sum(f["counts"]["translated"] for f in files)
+        n_mir = sum(f["counts"]["mirrored"] for f in files)
+        n_th = len({t["decl"] for f in files for d in f["defs"] for t in d["theorems"]})
+        n_on = len({t["decl"] for f in files for d in f["defs"] for t in d["theorems"] if t["on"] == "translation"})
+        body = f"""
+<header class="page-head">
+  <p class="eyebrow">code explorer</p>
+  <h1>Python and its Lean, file by file</h1>
+  <p class="lede">Every file of <code>src/</code>. Open one to see each definition's Python beside its
+  mechanical Lean translation (<code>spec/PyExtracted</code>), the hand-written mirrors tied to it, and
+  the theorems about it: those proving a claim that names it, and those stated over its translation.</p>
+  <p class="meta-line"><span class="lbl">files</span> {len(files)}
+   <span class="lbl">definitions</span> {n_defs}
+   <span class="lbl">translated</span> {ratio_bar(n_ok, n_defs)}
+   <span class="lbl">mirrored</span> {n_mir}
+   <span class="lbl">theorems</span> {n_th} <span class="muted small">({n_on} over translations)</span></p>
+</header>
+<div class="xwrap">{self.explore_tree(files, None, "../")}
+<section class="xmain"><p class="muted">Pick a file on the left. Beside each file: definitions translated
+of all its definitions, then the theorems about them (⊢).</p></section></div>
+{self.explore_script()}"""
+        self.page("explore/index.html", "Code explorer", "explore", body,
+                  [("Overview", "index.html"), ("Code explorer", "")], wide=True)
+
+    def explore_card(self, f: dict, d: dict, hl: list[str], root: str) -> str:
+        py_rows = "".join(
+            f'<tr id="L{n}"><td class="ln"><a href="{e(f["url"])}#L{n}">{n}</a></td>'
+            f'<td class="code">{hl[n - 1] if 0 < n <= len(hl) else ""}</td></tr>'
+            for n in range(d["line"], min(d["end_line"], len(hl)) + 1))
+        py = f'<table class="src py"><tbody>{py_rows}</tbody></table>'
+        head = '<div class="pane-head"><span class="lbl">Lean translation</span>'
+        if d["lean"]:
+            ln = d["lean"]
+            lean = (f'{head} <a href="{e(ln["url"])}"><code>{e(ln["file"])}:{ln["start"]}</code></a></div>'
+                    + self.lean_pre({"lines": ln["lines"], "start": ln["start"]}))
+        else:
+            lean = f'{head}</div><p class="xnot">Not translated: <code>{e(d["reason"])}</code></p>'
+        mirrors = ""
+        if d["mirrors"]:
+            mirrors = ('<p class="meta-line"><span class="lbl">hand-written mirror</span> '
+                       + ", ".join(f'<a href="{e(m["url"] or "#")}"><code>{e(m["decl"])}</code></a>'
+                                   for m in d["mirrors"]) + "</p>")
+        ths = []
+        for t in d["theorems"]:
+            claims = " ".join(self.claim_link(c, root) for c in t["claims"])
+            on_tr = t["on"] == "translation"
+            where = "over its translation" if on_tr else "for a claim naming it"
+            stmt = "\n".join(lean_lines(t["statement"].splitlines())) if t["statement"] else ""
+            ths.append(f'<li><div class="xth-head"><a href="{e(t["url"] or "#")}"><code>{e(t["decl"])}</code></a> '
+                       f'<span class="tag{" on-tr" if on_tr else ""}">{where}</span> {claims}</div>'
+                       + (f'<pre class="xstmt">{stmt}</pre>' if stmt else "") + "</li>")
+        if ths:
+            plural = "s" if len(ths) != 1 else ""
+            theorems = (f'<details class="xths" open><summary>{len(ths)} theorem{plural}'
+                        f'</summary><ul class="plain">{"".join(ths)}</ul></details>')
+        else:
+            theorems = '<p class="muted small">No theorem about it yet.</p>'
+        st = chip("proved", "translated") if d["ok"] else chip("unmodelled", "not translated")
+        fn = self.fn_link(d["name"], root, True) if d["name"] in self.m["functions"] \
+            else f'<code>{e(d["qualname"])}</code>'
+        count = f'<span class="tag">{len(d["theorems"])} ⊢</span>' if d["theorems"] else ""
+        return (f'<section class="xdef" id="{slug(d["qualname"])}">'
+                f'<header class="xdef-head"><h2>{fn}</h2> <span class="muted small">{e(d["kind"])} · lines '
+                f'{d["line"]}–{d["end_line"]}</span> {st} {count}</header>'
+                f'<div class="side xside"><section class="pane" aria-label="Python"><div class="pane-head">'
+                f'<span class="lbl">Python</span></div>{py}</section>'
+                f'<section class="pane" aria-label="Lean">{lean}</section></div>{mirrors}{theorems}</section>')
+
+    def explore_file(self, x: dict, f: dict) -> None:
+        rel = self.explore_page(f["path"])
+        root = "../" * rel.count("/")
+        hl = python_lines(f["lines"])
+        cards = "".join(self.explore_card(f, d, hl, root) for d in f["defs"])
+        c = f["counts"]
+        toc = "".join(f'<li><a href="#{slug(d["qualname"])}"><code>{e(d["qualname"])}</code></a>'
+                      + (" ✓" if d["ok"] else "") + (f' · {len(d["theorems"])}⊢' if d["theorems"] else "")
+                      + "</li>" for d in f["defs"])
+        toc_html = (f'<details class="xtoc"><summary>{len(f["defs"])} definitions</summary>'
+                    f'<ul class="plain cols">{toc}</ul></details>') if f["defs"] \
+            else '<p class="muted">No definitions.</p>'
+        body = f"""
+<header class="page-head">
+  <p class="eyebrow"><a href="{root}explore/index.html">code explorer</a> · <a href="{e(f['url'])}"><code>src/{e(f['path'])}</code></a> · {len(f['lines'])} lines</p>
+  <h1><code>{e(f['module'])}</code></h1>
+  <p class="meta-line"><span class="lbl">translated</span> {ratio_bar(c['translated'], c['defs'])}
+   <span class="lbl">mirrored</span> {c['mirrored']}
+   <span class="lbl">theorems</span> {c['theorems']} <span class="muted small">({c['on_translation']} over translations)</span></p>
+</header>
+<div class="xwrap">{self.explore_tree(x["files"], f["path"], root)}
+<section class="xmain">{toc_html}
+{cards}</section></div>
+{self.explore_script()}"""
+        self.page(rel, f["path"], "explore", body,
+                  [("Overview", "index.html"), ("Code explorer", "explore/index.html"), (f["path"], "")], wide=True)
+
     def all(self) -> None:
+        x = self.m.get("explorer") or {"files": []}
+        self.explore_index(x)
+        for f in x["files"]:
+            self.explore_file(x, f)
         self.overview()
         self.dr_index()
         for d in self.m["drs"]:

@@ -380,3 +380,35 @@ table.matrix td.h4 a { color: var(--on-pen); }
 .seg-key { display: inline-block; width: 14px; height: 10px; border-radius: 2px; margin-right: 6px; border: 1px solid var(--edge-2, var(--pencil)); }
 .cols-list { columns: 2 260px; }
 .cols-list li { break-inside: avoid; }
+
+/* -- Code explorer ----------------------------------------------------------------------- */
+.xwrap { display: grid; grid-template-columns: minmax(220px, 300px) minmax(0, 1fr); gap: 16px; align-items: start; }
+@media (max-width: 900px) { .xwrap { grid-template-columns: 1fr; } }
+.xtree { position: sticky; top: 72px; max-height: calc(100vh - 90px); overflow: auto; border: 1px solid var(--edge); border-radius: 6px; background: var(--sheet); font-size: 13px; }
+.xtree .pane-head input { flex: 1; min-width: 0; font: inherit; padding: 2px 6px; border: 1px solid var(--edge-2, var(--pencil)); border-radius: 4px; background: var(--sheet); color: var(--text); }
+.xtree ul { list-style: none; margin: 0; padding: 0 0 0 14px; }
+.xtree > ul { padding: 6px 8px 10px; }
+.xtree li { margin: 1px 0; }
+.xtree summary { cursor: pointer; list-style: none; font-family: var(--font-mono); color: var(--text); }
+.xtree summary::-webkit-details-marker { display: none; }
+.xtree summary .ico { display: inline-block; width: 1em; transition: transform .12s; color: var(--text-2); }
+.xtree details[open] > summary .ico { transform: rotate(90deg); }
+.xtree li > a { font-family: var(--font-mono); text-decoration: none; color: var(--text); padding: 0 4px; border-radius: 3px; }
+.xtree li > a:hover { text-decoration: underline; }
+.xtree li > a.here { background: var(--go-soft); font-weight: 600; }
+.xt-n { margin-left: 6px; font-family: var(--font-mono); font-size: 11px; color: var(--text-2); }
+.xt-n.full { color: var(--go-text); }
+.xmain { min-width: 0; }
+.xtoc { margin-bottom: 12px; }
+.xtoc ul.cols { columns: 3 220px; font-size: 13px; }
+.xdef { border: 1px solid var(--edge); border-radius: 6px; padding: 10px 12px 8px; margin: 0 0 14px; background: var(--sheet); scroll-margin-top: 72px; }
+.xdef-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; margin-bottom: 8px; }
+.xdef-head h2 { margin: 0; font-size: 1rem; }
+.xside .pane { max-height: 520px; overflow: auto; }
+.xside .pane:last-child { position: static; }
+.xnot { padding: 8px 12px; color: var(--text-2); margin: 0; }
+.xths summary { cursor: pointer; font-size: 13px; margin-top: 6px; }
+.xths li { margin: 6px 0 10px; }
+.xth-head { display: flex; flex-wrap: wrap; gap: 6px; align-items: baseline; }
+.tag.on-tr { color: var(--go-text); background: var(--go-soft); }
+pre.xstmt { margin: 4px 0 0; padding: 6px 10px; background: var(--sheet-2); border-radius: 4px; font-size: 12px; overflow-x: auto; white-space: pre; }

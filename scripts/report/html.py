@@ -8,7 +8,7 @@ from typing import Any
 CUR = ' aria-current="page"'
 
 NAV = [("index.html", "Overview", "overview"), ("dr/index.html", "Decision Records", "drs"),
-       ("corr/index.html", "Correspondence", "corr"), ("extract/index.html", "Extraction", "extract"),
+       ("corr/index.html", "Correspondence", "corr"), ("explore/index.html", "Code explorer", "explore"), ("extract/index.html", "Extraction", "extract"),
        ("grammar/index.html", "Python grammar", "grammar"), ("astcov/index.html", "AST coverage", "astcov"),
        ("links/index.html", "Correlation", "links"), ("scope.html", "Scope", "scope")]
 

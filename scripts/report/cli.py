@@ -15,7 +15,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from . import assemble, astcov, covdata, extraction, grammar_coverage, inputs
+from . import assemble, astcov, covdata, explorer, extraction, grammar_coverage, inputs
 from .models import Models
 from .render import Site
 
@@ -287,6 +287,11 @@ def main(argv: list[str] | None = None) -> int:
     except Exception as exc:  # noqa: BLE001 - the report still renders without this tab
         print(f"report: AST coverage skipped: {type(exc).__name__}: {exc}", file=sys.stderr)
         model["astcov"] = None
+    try:
+        model["explorer"] = explorer.compute(root, man, model, inp.lean)
+    except Exception as exc:  # noqa: BLE001 - the report still renders without this tab
+        print(f"report: code explorer skipped: {type(exc).__name__}: {exc}", file=sys.stderr)
+        model["explorer"] = None
     models.save()
     t2 = time.time()
     if out.exists():
