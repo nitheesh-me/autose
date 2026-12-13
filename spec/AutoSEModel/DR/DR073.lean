@@ -7,6 +7,7 @@ the rules are independent decisions, each already conditional or universal in it
 
 -/
 import AutoSEModel.Tools.Env
+import AutoSEModel.DR.DR073Py
 
 namespace AutoSE.DR.DR_073
 
@@ -34,16 +35,20 @@ def c7 : Prop := type_of% @AutoSE.Tools.Env.taskkill_only_inherits
 /-- "It now goes through `_open_browser` in `src/gui/cli.py`, which runs Python's own `webbrowser` module as a child" (DR-073.c901) -/
 def c901 : Prop := type_of% @AutoSE.Tools.Env.browser_opened_stripped
 
+/-- "`-I` keeps that child from importing a `webbrowser.py` from the directory AutoSE was started
+in." (DR-073.c8) -/
+def c8 : Prop := type_of% @open_browser_isolated
+
 /-- DR-073 decides: every child AutoSE starts gets its environment without AutoSE's own
 `AUTOSE_`-prefixed settings, matched in upper case, at every site that starts work (git keeping
 its three hardening values on top), so a command behaves exactly as it would otherwise; the one
 exception is Windows' `taskkill`. -/
-def spec : Prop := c1 ∧ c2 ∧ c3 ∧ c4 ∧ c5 ∧ c6 ∧ c7 ∧ c901
+def spec : Prop := c1 ∧ c2 ∧ c3 ∧ c4 ∧ c5 ∧ c6 ∧ c7 ∧ c901 ∧ c8
 
 /-- **DR-073**, the headline. -/
 @[dr_claim "DR-073"]
 theorem holds : spec :=
-  ⟨@AutoSE.Tools.Env.every_site_stripped, @AutoSE.Tools.Env.uppercase_prefix_removed, @AutoSE.Tools.Env.every_site_no_exceptions, @AutoSE.Tools.Env.unbuffered_is_child_env, @AutoSE.Tools.Env.git_env, @AutoSE.Tools.Env.only_autose_removed, @AutoSE.Tools.Env.taskkill_only_inherits, @AutoSE.Tools.Env.browser_opened_stripped⟩
+  ⟨@AutoSE.Tools.Env.every_site_stripped, @AutoSE.Tools.Env.uppercase_prefix_removed, @AutoSE.Tools.Env.every_site_no_exceptions, @AutoSE.Tools.Env.unbuffered_is_child_env, @AutoSE.Tools.Env.git_env, @AutoSE.Tools.Env.only_autose_removed, @AutoSE.Tools.Env.taskkill_only_inherits, @AutoSE.Tools.Env.browser_opened_stripped, open_browser_isolated⟩
 
 end AutoSE.DR.DR_073
 

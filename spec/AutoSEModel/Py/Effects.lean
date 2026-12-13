@@ -1,0 +1,309 @@
+/-
+A small program logic for the extracted Python's outside calls (`Py.M`, `Py.ext` in
+`spec/PyExtracted/Prelude.lean`): `Triple I m Q P` says that, run from any world satisfying the
+invariant `I`, whatever the oracle answers, `m` keeps `I`, its result (when it returns one)
+satisfies `Q`, and every outside call it appends to `World.trace` satisfies `P`.
+
+The rules: `pure`, `bind` (and `triple_seq`, `triple_map`), `throw`, `get`, `modify`, `ext` (it
+appends exactly its one call, whatever the oracle answers), `readGlobal`, `getAttr`/`setAttr`
+(`Silent`: they change neither the constants nor the trace), the `FromValue` casts (`Quiet`:
+`Value`, `String`, lists and pairs; a failed cast is a `TypeError` and no call), `mapM`,
+`forIn` over a list, and `tryCatch`. Not covered yet: functions the translator defines with
+`partial_fixpoint` (a rule for them needs an induction principle for the fixpoint), and
+`tryFinally`.
+-/
+import PyExtracted.Prelude
+
+namespace Py.Effects
+
+open Py
+
+/-- The calls a run appended to the trace, and that it appended only. -/
+def Appended (w w' : World) (P : Call → Prop) : Prop :=
+  ∃ new : List Call, w'.trace.toList = w.trace.toList ++ new ∧ ∀ c ∈ new, P c
+
+/-- The invariant is about the module constants only (`World.globals`), which nothing a run does
+changes. -/
+def Triple {α} (G : List (String × Value) → Prop) (m : M α) (Q : α → Prop) (P : Call → Prop) :
+    Prop :=
+  let I : World → Prop := fun w => G w.globals
+  ∀ w, I w → ∀ r w', Py.run m w = some (r, w') →
+    I w' ∧ (∀ a, r = .ok a → Q a) ∧ Appended w w' P
+
+/-- "Every outside call `m` makes satisfies `P`, whatever the oracle answers." -/
+def Calls {α} (m : M α) (P : Call → Prop) : Prop := Triple (fun _ => True) m (fun _ => True) P
+
+theorem appended_refl (w : World) (P : Call → Prop) : Appended w w P := ⟨[], by simp, by simp⟩
+
+theorem appended_trans {w1 w2 w3 : World} {P : Call → Prop} :
+    Appended w1 w2 P → Appended w2 w3 P → Appended w1 w3 P := by
+  rintro ⟨n1, h1, p1⟩ ⟨n2, h2, p2⟩
+  refine ⟨n1 ++ n2, by rw [h2, h1, List.append_assoc], fun c hc => ?_⟩
+  rcases List.mem_append.mp hc with h | h
+  · exact p1 c h
+  · exact p2 c h
+
+theorem run_pure {α} (a : α) (w : World) : Py.run (pure a : M α) w = some (.ok a, w) := rfl
+
+theorem run_bind {α β} (m : M α) (f : α → M β) (w : World) :
+    Py.run (m >>= f) w = match Py.run m w with
+      | none => none
+      | some (.error e, w1) => some (.error e, w1)
+      | some (.ok a, w1) => Py.run (f a) w1 := by
+  simp only [Py.run, bind, ExceptT.bind, ExceptT.mk, ExceptT.run, StateT.bind, StateT.run]
+  cases h : m w with
+  | none => simp [Option.bind]
+  | some p =>
+    obtain ⟨r, w1⟩ := p
+    cases r <;> simp [ExceptT.bindCont, Option.bind] <;> rfl
+
+theorem triple_pure {α} {I : List (String × Value) → Prop} {Q : α → Prop} {P : Call → Prop} (a : α) (h : Q a) :
+    Triple I (pure a) Q P := by
+  intro w hw r w' hr
+  rw [run_pure] at hr
+  cases hr
+  exact ⟨hw, fun b hb => by cases hb; exact h, appended_refl w P⟩
+
+theorem triple_bind {α β} {I : List (String × Value) → Prop} {Q : α → Prop} {R : β → Prop} {P : Call → Prop}
+    {m : M α} {f : α → M β} (hm : Triple I m Q P) (hf : ∀ a, Q a → Triple I (f a) R P) :
+    Triple I (m >>= f) R P := by
+  intro w hw r w' hr
+  rw [run_bind] at hr
+  cases e : Py.run m w with
+  | none => rw [e] at hr; cases hr
+  | some p =>
+    obtain ⟨r1, w1⟩ := p
+    obtain ⟨hI1, hQ1, hA1⟩ := hm w hw r1 w1 e
+    rw [e] at hr
+    cases r1 with
+    | error ex =>
+      cases hr
+      exact ⟨hI1, fun _ ha => by simp at ha, hA1⟩
+    | ok a =>
+      obtain ⟨hI2, hQ2, hA2⟩ := hf a (hQ1 a rfl) w1 hI1 r w' hr
+      exact ⟨hI2, hQ2, appended_trans hA1 hA2⟩
+
+theorem triple_weaken {α} {G : List (String × Value) → Prop} {m : M α} {Q Q' : α → Prop}
+    {P P' : Call → Prop} (h : Triple G m Q P) (hq : ∀ a, Q a → Q' a) (hp : ∀ c, P c → P' c) :
+    Triple G m Q' P' := by
+  intro w hw r w' hr
+  obtain ⟨h1, h2, new, h3, h4⟩ := h w hw r w' hr
+  exact ⟨h1, fun a ha => hq a (h2 a ha), new, h3, fun c hc => hp c (h4 c hc)⟩
+
+theorem triple_throw {α} {G : List (String × Value) → Prop} {Q : α → Prop} {P : Call → Prop}
+    (e : Exc) : Triple G (throw e : M α) Q P := by
+  intro w hw r w' hr
+  simp only [Py.run, throw, throwThe, MonadExceptOf.throw, ExceptT.mk, ExceptT.run] at hr
+  cases hr
+  exact ⟨hw, fun a ha => by simp at ha, appended_refl w P⟩
+
+theorem run_get (w : World) : Py.run (get : M World) w = some (.ok w, w) := rfl
+theorem run_set (w v : World) : Py.run (set v : M PUnit) w = some (.ok ⟨⟩, v) := rfl
+theorem run_modify (f : World → World) (w : World) :
+    Py.run (modify f : M PUnit) w = some (.ok ⟨⟩, f w) := rfl
+
+theorem triple_get {G : List (String × Value) → Prop} {P : Call → Prop} :
+    Triple G (get : M World) (fun w => G w.globals) P := by
+  intro w hw r w' hr
+  rw [run_get] at hr; cases hr
+  exact ⟨hw, fun a ha => by cases ha; exact hw, appended_refl w P⟩
+
+theorem triple_modify {G : List (String × Value) → Prop} {P : Call → Prop} (f : World → World)
+    (hf : ∀ w, (f w).globals = w.globals ∧ (f w).trace = w.trace) :
+    Triple G (modify f : M PUnit) (fun _ => True) P := by
+  intro w hw r w' hr
+  rw [run_modify] at hr; cases hr
+  refine ⟨show G (f w).globals by rw [(hf w).1]; exact hw, fun _ _ => trivial, [],
+    by simp [(hf w).2], by simp⟩
+
+/-- What `Py.ext` does to a world: it appends the call, then answers from the oracle. -/
+theorem run_ext (name : String) (args : List Value) (w : World) :
+    Py.run (Py.ext name args) w =
+      let w1 := { w with trace := w.trace.push ⟨name, args⟩ }
+      match w.oracle with
+      | [] => some (.error { cls := "OracleExhausted", mro := ["OracleExhausted"], msg := name }, w1)
+      | .ret v :: rest => some (.ok v, { w1 with oracle := rest })
+      | .raise e :: rest => some (.error e, { w1 with oracle := rest }) := by
+  obtain ⟨o, tr, hp, tk, ex, gl, cf⟩ := w
+  cases o with
+  | nil => rfl
+  | cons a rest => cases a <;> rfl
+
+/-- `Py.ext`: it appends exactly one call, `name` with `args`, whatever the oracle answers. -/
+theorem triple_ext {G : List (String × Value) → Prop} {P : Call → Prop} (name : String)
+    (args : List Value) (h : P ⟨name, args⟩) : Triple G (Py.ext name args) (fun _ => True) P := by
+  intro w hw r w' hr
+  rw [run_ext] at hr
+  have app : ∀ rest, Appended w { w with trace := w.trace.push ⟨name, args⟩, oracle := rest } P :=
+    fun _ => ⟨[⟨name, args⟩], by simp, by simp [h]⟩
+  have app0 : Appended w { w with trace := w.trace.push ⟨name, args⟩ } P :=
+    ⟨[⟨name, args⟩], by simp, by simp [h]⟩
+  cases ho : w.oracle with
+  | nil => simp only [ho] at hr; cases hr; exact ⟨hw, fun _ _ => trivial, app0⟩
+  | cons a rest =>
+    cases a <;> simp only [ho] at hr <;> cases hr <;> exact ⟨hw, fun _ _ => trivial, app rest⟩
+
+theorem run_tryCatch {α} (m : M α) (h : Exc → M α) (w : World) :
+    Py.run (tryCatch m h) w = match Py.run m w with
+      | some (.error e, w1) => Py.run (h e) w1
+      | x => x := by
+  simp only [Py.run, tryCatch, MonadExcept.tryCatch, tryCatchThe, MonadExceptOf.tryCatch,
+    ExceptT.tryCatch, ExceptT.mk, ExceptT.run, bind, StateT.bind, StateT.run]
+  cases hm : m w with
+  | none => simp [Option.bind]
+  | some p =>
+    obtain ⟨r, w1⟩ := p
+    cases r <;> simp [Option.bind] <;> rfl
+
+theorem triple_tryCatch {α} {G : List (String × Value) → Prop} {Q : α → Prop} {P : Call → Prop}
+    {m : M α} {h : Exc → M α} (hm : Triple G m Q P) (hh : ∀ e, Triple G (h e) Q P) :
+    Triple G (tryCatch m h) Q P := by
+  intro w hw r w' hr
+  rw [run_tryCatch] at hr
+  cases e : Py.run m w with
+  | none => rw [e] at hr; cases hr
+  | some p =>
+    obtain ⟨r1, w1⟩ := p
+    obtain ⟨hI1, hQ1, hA1⟩ := hm w hw r1 w1 e
+    rw [e] at hr
+    cases r1 with
+    | error ex =>
+      obtain ⟨hI2, hQ2, hA2⟩ := hh ex w1 hI1 r w' hr
+      exact ⟨hI2, hQ2, appended_trans hA1 hA2⟩
+    | ok a => cases hr; exact ⟨hI1, hQ1, hA1⟩
+
+theorem triple_mapM {α β} {G : List (String × Value) → Prop} {P : Call → Prop} (f : α → M β)
+    (hf : ∀ a, Triple G (f a) (fun _ => True) P) :
+    ∀ l : List α, Triple G (l.mapM f) (fun _ => True) P
+  | [] => triple_pure [] trivial
+  | a :: rest => by
+    simp only [List.mapM_cons]
+    exact triple_bind (hf a) fun b _ =>
+      triple_bind (triple_mapM f hf rest) fun bs _ => triple_pure _ trivial
+
+/-- A failed cast: noted in the world, then a `TypeError`; no outside call. -/
+theorem triple_castError {α} {G : List (String × Value) → Prop} {Q : α → Prop} {P : Call → Prop}
+    (what : String) (v : Value) : Triple G (v.castError what : M α) Q P := by
+  unfold Py.Value.castError
+  exact triple_bind (triple_modify _ fun _ => ⟨rfl, rfl⟩) fun _ _ => by
+    unfold Py.Value.typeError Py.builtinRaise Py.raise
+    exact triple_throw _
+
+/-- `readGlobal name`, when the constants hold `name ↦ v`, gives `v` and calls nothing. -/
+theorem triple_readGlobal {G : List (String × Value) → Prop} {P : Call → Prop} (name : String)
+    (v : Value) (hG : ∀ g, G g → g.find? (·.1 == name) = some (name, v)) :
+    Triple G (Py.readGlobal name) (· = v) P := by
+  unfold Py.readGlobal
+  refine triple_bind triple_get fun w hw => ?_
+  rw [hG _ hw]
+  exact triple_pure v rfl
+
+/-- A `FromValue` instance that makes no outside call: casting is pure, or a `TypeError`. -/
+def Quiet (α : Type) [FromValue α] : Prop :=
+  ∀ (v : Value) (G : List (String × Value) → Prop) (P : Call → Prop),
+    Triple G (fromValue v : M α) (fun _ => True) P
+
+theorem quiet_value : Quiet Value := fun v _ _ => triple_pure v trivial
+
+theorem triple_fromValue_string {G : List (String × Value) → Prop} {P : Call → Prop} (v : Value) :
+    Triple G (fromValue v : M String) (fun s => v = .str s) P := by
+  cases v <;> first
+    | exact triple_pure _ rfl
+    | exact triple_castError _ _
+
+theorem quiet_string : Quiet String := fun v _ _ =>
+  triple_weaken (triple_fromValue_string v) (fun _ _ => trivial) (fun _ h => h)
+
+theorem quiet_list {α} [FromValue α] (h : Quiet α) : Quiet (List α) := by
+  intro v G P
+  cases v <;> first
+    | exact triple_mapM _ (fun a => h a G P) _
+    | exact triple_castError _ _
+
+theorem quiet_prod {α β} [FromValue α] [FromValue β] (ha : Quiet α) (hb : Quiet β) :
+    Quiet (α × β) := by
+  intro v G P
+  have two : ∀ a b : Value, Triple G (do pure ((← (fromValue a : M α)), (← (fromValue b : M β))))
+      (fun _ => True) P := fun a b =>
+    triple_bind (ha a G P) fun _ _ => triple_bind (hb b G P) fun _ _ => triple_pure _ trivial
+  rcases v with _ | _ | _ | _ | _ | xs | xs | _ | _ | _ | _ | _
+  all_goals first
+    | exact triple_castError _ _
+    | (rcases xs with _ | ⟨a, _ | ⟨b, _ | ⟨c, rest⟩⟩⟩
+       · exact triple_castError _ _
+       · exact two a (.tuple [])
+       · exact two a b
+       · exact two a (.tuple (b :: c :: rest)))
+
+/-- A computation that changes neither the constants nor the trace (it may read or write the
+heap, or fail). -/
+def Silent {α} (m : M α) : Prop :=
+  ∀ w r w', Py.run m w = some (r, w') → w'.globals = w.globals ∧ w'.trace = w.trace
+
+theorem triple_of_silent {α} {G : List (String × Value) → Prop} {P : Call → Prop} {m : M α}
+    (h : Silent m) : Triple G m (fun _ => True) P := by
+  intro w hw r w' hr
+  obtain ⟨hg, ht⟩ := h w r w' hr
+  exact ⟨show G w'.globals by rw [hg]; exact hw, fun _ _ => trivial, [], by simp [ht], by simp⟩
+
+theorem run_throw {α} (e : Exc) (w : World) : Py.run (throw e : M α) w = some (.error e, w) := rfl
+
+theorem silent_getAttr (r : Value) (attr : String) : Silent (Py.getAttr r attr) := by
+  intro w res w' h
+  unfold Py.getAttr at h
+  cases r
+  all_goals first
+    | (simp only [Py.noAttribute, Py.builtinRaise, Py.raise, run_throw] at h; cases h
+       exact ⟨rfl, rfl⟩)
+    | skip
+  rename_i cls a
+  rw [run_bind, run_get] at h
+  simp only at h
+  split at h
+  · split at h
+    · rw [run_pure] at h; cases h; exact ⟨rfl, rfl⟩
+    · simp only [Py.noAttribute, Py.builtinRaise, Py.raise, run_throw] at h; cases h; exact ⟨rfl, rfl⟩
+  · simp only [Py.builtinRaise, Py.raise, run_throw] at h; cases h; exact ⟨rfl, rfl⟩
+
+theorem silent_setAttr (r : Value) (attr : String) (v : Value) : Silent (Py.setAttr r attr v) := by
+  intro w res w' h
+  unfold Py.setAttr at h
+  cases r
+  all_goals first
+    | (simp only [Py.builtinRaise, Py.raise, run_throw] at h; cases h
+       exact ⟨rfl, rfl⟩)
+    | skip
+  rename_i cls a
+  rw [run_bind, run_get] at h
+  simp only at h
+  split at h
+  · rw [run_set] at h; cases h; exact ⟨rfl, rfl⟩
+  · simp only [Py.builtinRaise, Py.raise, run_throw] at h; cases h; exact ⟨rfl, rfl⟩
+
+theorem triple_forIn {α β} {G : List (String × Value) → Prop} {P : Call → Prop}
+    (f : α → β → M (ForInStep β)) (hf : ∀ a b, Triple G (f a b) (fun _ => True) P) :
+    ∀ (l : List α) (b : β), Triple G (forIn l b f) (fun _ => True) P
+  | [], b => by simpa using triple_pure (I := G) (Q := fun _ : β => True) (P := P) b trivial
+  | a :: rest, b => by
+    simp only [List.forIn_cons]
+    refine triple_bind (hf a b) fun step _ => ?_
+    cases step with
+    | done b' => exact triple_pure b' trivial
+    | yield b' => exact triple_forIn f hf rest b'
+
+/-- `pure a` returns `a`. -/
+theorem triple_pure_eq {α} {G : List (String × Value) → Prop} {P : Call → Prop} (a : α) :
+    Triple G (pure a : M α) (· = a) P := triple_pure a rfl
+
+/-- Sequencing without carrying anything about the first result. -/
+theorem triple_seq {α β} {G : List (String × Value) → Prop} {R : β → Prop} {P : Call → Prop}
+    {m : M α} {f : α → M β} (hm : Triple G m (fun _ => True) P) (hf : ∀ a, Triple G (f a) R P) :
+    Triple G (m >>= f) R P := triple_bind hm fun a _ => hf a
+
+/-- `f <$> m` makes the calls `m` makes. -/
+theorem triple_map {α β} {G : List (String × Value) → Prop} {P : Call → Prop} (f : α → β)
+    {m : M α} (h : Triple G m (fun _ => True) P) : Triple G (f <$> m) (fun _ => True) P := by
+  rw [map_eq_pure_bind]
+  exact triple_bind h fun _ _ => triple_pure _ trivial
+
+end Py.Effects

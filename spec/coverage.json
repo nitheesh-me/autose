@@ -1,10 +1,10 @@
 {
   "summary": {
-    "claims": 845,
-    "in_scope": 736,
+    "claims": 846,
+    "in_scope": 737,
     "by_status": {
       "out-of-scope": 109,
-      "proved": 736
+      "proved": 737
     },
     "settled_pct": 100.0,
     "modelled_modules": [
@@ -89,7 +89,7 @@
     "functions_mirrored": 326,
     "mirrors_diff_tested": 470,
     "mirrors_total": 654,
-    "lean_theorems": 805,
+    "lean_theorems": 806,
     "sorry_free": true,
     "headlines": {
       "missing": 1,
@@ -666,7 +666,7 @@
       "proved": 7
     },
     "DR-073": {
-      "proved": 8
+      "proved": 9
     },
     "DR-074": {
       "proved": 7
@@ -11852,7 +11852,23 @@
         "gui.cli._open_browser"
       ],
       "proved_by": [
+        "AutoSE.DR.DR_073.open_browser_isolated",
         "AutoSE.Tools.Env.browser_opened_stripped"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-073.c8",
+      "dr": "DR-073",
+      "kind": "safety",
+      "status": "proved",
+      "quote": "`-I` keeps that child from importing a `webbrowser.py` from the directory AutoSE was started in.",
+      "python": [
+        "gui.cli._open_browser"
+      ],
+      "proved_by": [
+        "AutoSE.DR.DR_073.open_browser_isolated"
       ],
       "refuted_by": [],
       "reason": ""

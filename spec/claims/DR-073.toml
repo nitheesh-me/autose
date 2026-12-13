@@ -66,3 +66,11 @@ kind = "safety"
 scope = "model"
 reason = ""
 python = ["gui.cli._open_browser"]
+
+[[claim]]
+id = "DR-073.c8"
+quote = '`-I` keeps that child from importing a `webbrowser.py` from the directory AutoSE was started in.'
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["gui.cli._open_browser"]

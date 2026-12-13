@@ -1,0 +1,80 @@
+/-
+DR-073 rules tied to the extracted Python (`spec/PyExtracted`, `scripts/pyextract`), over every
+oracle: `Py.Effects.Triple` (`AutoSEModel/Py/Effects.lean`).
+-/
+import AutoSEModel.Trace
+import AutoSEModel.Py.Effects
+import PyExtracted.Src.Gui.Cli
+
+namespace AutoSE.DR.DR_073
+
+open Py Py.Effects
+
+/-- `child_environment` makes no `subprocess.run` call: its only outside calls read the
+environment. -/
+theorem child_env_calls (G : List (String × Value) → Prop) (u : Bool) :
+    Triple G (Py.«logic».«common».«environment».«child_environment» u) (fun _ => True)
+      (fun c => c.name ≠ "subprocess.run") := by
+  unfold Py.«logic».«common».«environment».«child_environment»
+  simp only []
+  refine triple_seq ?_ fun env => ?_
+  · refine triple_seq ?_ fun items => ?_
+    · refine triple_seq ?_ fun v2 => (quiet_list (quiet_prod quiet_string quiet_string)) v2 G _
+      exact triple_seq (triple_ext _ _ (by decide)) fun v1 => triple_ext _ _ (by simp)
+    · refine triple_seq (triple_map _ (triple_mapM _ (fun x => ?_) _)) fun _ => triple_pure _ trivial
+      split
+      · exact triple_pure _ trivial
+      · exact triple_pure _ trivial
+  · split
+    · exact triple_pure _ trivial
+    · exact triple_pure _ trivial
+
+/-- What `_open_browser` asks the operating system to run, whatever the oracle answers (the
+environment, the outcome): every `subprocess.run` call it makes runs `sys.executable` with `-I`,
+then `-c` and the one-line program that opens `url` with Python's own `webbrowser`. -/
+theorem open_browser_argv (exe url : String) :
+    Triple (fun g => g.find? (·.1 == "sys.executable") = some ("sys.executable", .str exe))
+      (Py.«gui».«cli».«_open_browser» url) (fun _ => True)
+      (fun c => c.name = "subprocess.run" → c.args.head? = some (Py.toValue [Py.toValue exe,
+        Py.toValue "-I", Py.toValue "-c", Py.toValue Py.«gui».«cli».«_OPEN_URL», Py.toValue url])) := by
+  unfold Py.«gui».«cli».«_open_browser»
+  refine triple_bind (Q := fun _ => True) (triple_tryCatch ?_ ?_) (fun _ _ => triple_pure _ trivial)
+  · refine triple_bind (Q := fun _ => True) ?_ (fun _ _ => triple_pure _ trivial)
+    refine triple_bind (Q := (· = Py.toValue [Py.toValue exe, Py.toValue "-I", Py.toValue "-c",
+      Py.toValue Py.«gui».«cli».«_OPEN_URL», Py.toValue url])) ?_ (fun v7 h7 => ?_)
+    · refine triple_bind (Q := (· = [Py.toValue exe, Py.toValue "-I", Py.toValue "-c",
+        Py.toValue Py.«gui».«cli».«_OPEN_URL», Py.toValue url])) ?_ (fun v5 h5 => ?_)
+      · refine triple_bind (Q := (· = Py.toValue exe)) ?_ (fun v4 h4 => ?_)
+        · refine triple_bind (Q := (· = exe)) ?_ (fun v3 h3 => ?_)
+          · refine triple_bind (triple_readGlobal "sys.executable" (.str exe) (fun g hg => hg))
+              (fun v2 h2 => ?_)
+            subst h2
+            exact triple_weaken (triple_fromValue_string _) (fun s hs => by cases hs; rfl) (fun _ h => h)
+          · subst h3; exact triple_pure_eq _
+        · subst h4; exact triple_pure_eq _
+      · subst h5; exact triple_pure_eq _
+    · subst h7
+      refine triple_bind (Q := fun _ => True) ?_ (fun v8 _ => ?_)
+      · exact triple_bind (triple_weaken (child_env_calls _ false) (fun _ h => h)
+          (fun c hc h => absurd h hc)) fun _ _ => triple_pure _ trivial
+      · exact triple_ext _ _ (fun _ => rfl)
+  · intro e
+    split
+    · exact triple_pure _ trivial
+    · exact triple_throw _
+
+/-- **DR-073.c8** on the extracted `_open_browser`: "`-I` keeps that child from importing a
+`webbrowser.py` from the directory AutoSE was started in." Every `subprocess.run` call it makes
+runs `sys.executable -I -c "import sys, webbrowser; webbrowser.open(sys.argv[1])" url`, whatever
+the oracle answers. -/
+@[dr_claim "DR-073.c8" "DR-073.c901"]
+theorem open_browser_isolated (exe url : String) :
+    Py.«gui».«cli».«_OPEN_URL» = "import sys, webbrowser; webbrowser.open(sys.argv[1])" ∧
+    Triple (fun g => g.find? (·.1 == "sys.executable") = some ("sys.executable", .str exe))
+      (Py.«gui».«cli».«_open_browser» url) (fun _ => True)
+      (fun c => c.name = "subprocess.run" →
+        c.args.head? = some (.list [.str exe, .str "-I", .str "-c",
+          .str "import sys, webbrowser; webbrowser.open(sys.argv[1])", .str url])) :=
+  ⟨rfl, open_browser_argv exe url⟩
+
+end AutoSE.DR.DR_073
