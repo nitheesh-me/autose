@@ -129,4 +129,27 @@ theorem current_code_read_only : readOnly decided :=
 theorem A_not_enough : ∃ g, optionA g ∧ ¬ readOnly g :=
   ⟨readingShell, before_satisfies_A, before_violates_B_C_and_readOnly.2.2⟩
 
+/-- `_reading_shell`'s refusal of a command `changes_files` flags: what writes, and where the
+change goes instead. -/
+def changesMessage (stage found : String) : String :=
+  "Refused: " ++ stage ++ " does not change files (" ++ found ++ "). " ++
+    AutoSE.Tools.ReadOnly.whereText stage
+
+/-- **DR-085.c29.** Plan's and Design's `run_command` (the gate `decided`, which asks
+`changes_files` before `read_only_refusal`) refuses every command `changes_files` flags, among
+them each kind the DR lists: output redirected to a file, `sed -i`/`perl -i`, `cp`, `mv`, `rm`,
+`mkdir`, `touch`, `tee`, `patch` and a git subcommand that changes files; and Plan is told to
+put the change in the plan. -/
+@[dr_claim "DR-085.c29"]
+theorem writes_refused_in_reading_stages :
+    optionA decided ∧
+    (∀ found, changesMessage "Plan" found =
+      "Refused: Plan does not change files (" ++ found ++ "). " ++
+        "Read and decide here; put the change in the plan and the next stage will make it.") ∧
+    ([["echo", "x", ">", "a.py"], ["sed", "-i", "s/a/b/", "f.py"], ["perl", "-i", "-pe", "1", "f"],
+      ["cp", "a", "b"], ["mv", "a", "b"], ["rm", "a"], ["mkdir", "d"], ["touch", "a"],
+      ["tee", "a"], ["patch", "-p1"], ["git", "commit", "-m", "x"]].all
+        fun cmd => (changesFiles cmd).isSome) = true :=
+  ⟨current_code_satisfies_A, fun _ => rfl, by decide +kernel⟩
+
 end AutoSE.Decisions.D139

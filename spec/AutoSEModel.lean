@@ -19,6 +19,7 @@ import AutoSEModel.AgentLoop.Clip
 import AutoSEModel.AgentLoop.Malformed
 import AutoSEModel.Context.CheapJson
 import AutoSEModel.AgentLoop.Loop
+import AutoSEModel.AgentLoop.Evidence
 import AutoSEModel.AgentLoop.Stream
 import AutoSEModel.AgentLoop.StoppedReply
 import AutoSEModel.AgentLoop.Memory
@@ -142,6 +143,8 @@ import AutoSEModel.DR.DR064
 import AutoSEModel.DR.DR066
 import AutoSEModel.DR.DR067
 import AutoSEModel.DR.DR068
+import AutoSEModel.DR.DR085
+import AutoSEModel.DR.DR004
 import AutoSEModel.DR.DR069
 import AutoSEModel.DR.DR070
 import AutoSEModel.DR.DR072

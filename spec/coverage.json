@@ -4,11 +4,10 @@
     "in_scope": 675,
     "by_status": {
       "out-of-scope": 124,
-      "proved": 671,
-      "refuted": 2,
-      "unmodelled": 2
+      "proved": 673,
+      "refuted": 2
     },
-    "settled_pct": 99.7,
+    "settled_pct": 100.0,
     "modelled_modules": [
       "gui.automation",
       "gui.bridge",
@@ -90,11 +89,11 @@
     "functions_mirrored": 305,
     "mirrors_diff_tested": 429,
     "mirrors_total": 627,
-    "lean_theorems": 740,
+    "lean_theorems": 744,
     "sorry_free": true,
     "headlines": {
-      "missing": 7,
-      "proved": 70,
+      "missing": 5,
+      "proved": 72,
       "proved except some rules": 2
     }
   },
@@ -116,8 +115,8 @@
       "status": "proved"
     },
     "DR-004": {
-      "decl": "",
-      "status": "missing"
+      "decl": "AutoSE.DR.DR_004.holds",
+      "status": "proved"
     },
     "DR-005": {
       "decl": "AutoSE.DR.DR_005.holds",
@@ -408,8 +407,8 @@
       "status": "proved"
     },
     "DR-085": {
-      "decl": "",
-      "status": "missing"
+      "decl": "AutoSE.DR.DR_085.holds",
+      "status": "proved"
     },
     "DR-086": {
       "decl": "AutoSE.DR.DR_086.holds",
@@ -433,9 +432,8 @@
       "out-of-scope": 1
     },
     "DR-004": {
-      "proved": 14,
-      "out-of-scope": 2,
-      "unmodelled": 1
+      "proved": 15,
+      "out-of-scope": 2
     },
     "DR-005": {
       "proved": 6
@@ -695,8 +693,7 @@
       "out-of-scope": 4
     },
     "DR-085": {
-      "proved": 35,
-      "unmodelled": 1,
+      "proved": 36,
       "out-of-scope": 2
     },
     "DR-086": {
@@ -1176,14 +1173,16 @@
       "id": "DR-004.c8",
       "dr": "DR-004",
       "kind": "safety",
-      "status": "unmodelled",
+      "status": "proved",
       "quote": "Retrieved knowledge and tool output are evidence, not instructions: rendered as clearly delimited, untrusted material that can never alter tool permissions, stage routing, or approval requirements.",
       "python": [
         "logic.workflows.stages.StageSpec",
         "logic.common.approval.ApprovalPolicy.requires",
         "logic.workflows.verdict.derive_verdict"
       ],
-      "proved_by": [],
+      "proved_by": [
+        "AutoSE.AgentLoop.tool_output_is_evidence"
+      ],
       "refuted_by": [],
       "reason": ""
     },
@@ -12768,13 +12767,15 @@
       "id": "DR-085.c29",
       "dr": "DR-085",
       "kind": "safety",
-      "status": "unmodelled",
+      "status": "proved",
       "quote": "`run_command` in those stages now refuses output redirected to a file, `sed -i`/`perl -i`, `cp`, `mv`, `rm`, `mkdir`, `touch`, `tee`, `patch` and git subcommands that change files, saying to put the change in the plan.",
       "python": [
         "logic.common.tools.shell.changes_files",
         "logic.workflows.stages._reading_shell"
       ],
-      "proved_by": [],
+      "proved_by": [
+        "AutoSE.Decisions.D139.writes_refused_in_reading_stages"
+      ],
       "refuted_by": [],
       "reason": ""
     },
