@@ -19,39 +19,45 @@ SRC = ROOT / "src"
 class Program:
     trees: dict[str, MypyFile]
     types: dict[Expression, Type]
+    #: The files mypy read (the desugared tree, when desugaring).
     paths: dict[str, pathlib.Path]
+    #: The original `src/` files, for line ranges and source hashes.
+    originals: dict[str, pathlib.Path]
 
 
-def module_name(path: pathlib.Path) -> str:
-    rel = path.relative_to(SRC).with_suffix("")
+def module_name(path: pathlib.Path, root: pathlib.Path = SRC) -> str:
+    rel = path.relative_to(root).with_suffix("")
     parts = list(rel.parts)
     if parts[-1] == "__init__":
         parts.pop()
     return ".".join(parts)
 
 
-def all_modules() -> dict[str, pathlib.Path]:
+def all_modules(root: pathlib.Path = SRC) -> dict[str, pathlib.Path]:
     out = {}
-    for p in sorted(SRC.rglob("*.py")):
+    for p in sorted(root.rglob("*.py")):
         if "egg-info" in str(p) or "__pycache__" in str(p):
             continue
-        out[module_name(p)] = p
+        out[module_name(p, root)] = p
     return out
 
 
-def load(modules: list[str] | None = None) -> Program:
-    """Type-check ``modules`` (default: all of ``src/``) and keep their trees and types."""
-    every = all_modules()
+def load(modules: list[str] | None = None, root: pathlib.Path = SRC) -> Program:
+    """Type-check ``modules`` (default: all of them) under ``root`` (``src/``, or the desugared
+    tree) and keep their trees and types."""
+    every = all_modules(root)
     chosen = every if modules is None else {m: every[m] for m in modules}
+    originals = all_modules(SRC)
     options = Options()
     options.export_types = True
     options.preserve_asts = True
     options.incremental = False
-    options.mypy_path = [str(SRC)]
+    options.mypy_path = [str(root)]
     options.python_version = (3, 11)
     options.follow_imports = "silent"
     options.ignore_missing_imports = True
     sources = [BuildSource(str(p), m, None) for m, p in chosen.items()]
     result = build.build(sources, options)
     trees = {m: result.graph[m].tree for m in chosen if m in result.graph}
-    return Program(trees=trees, types=result.types, paths=chosen)
+    return Program(trees=trees, types=result.types, paths=chosen,
+                   originals={m: originals.get(m, p) for m, p in chosen.items()})

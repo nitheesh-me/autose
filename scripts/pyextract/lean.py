@@ -1007,8 +1007,35 @@ class FnTranslator:
             for child in _children(e):
                 expr(child)
 
+        mutators = {"append", "extend", "insert", "pop", "remove", "clear", "sort", "reverse"}
+
+        def mutates(ss: list[N.Statement], name: str) -> bool:
+            """The statements change the list `name` in place."""
+            for st_ in _all_stmts(ss):
+                for e in _stmt_exprs(st_):
+                    for sub in _walk_expr(e):
+                        if isinstance(sub, N.CallExpr) and isinstance(sub.callee, N.MemberExpr) and \
+                                isinstance(sub.callee.expr, N.NameExpr) and sub.callee.expr.name == name and \
+                                sub.callee.name in mutators:
+                            return True
+                lvs = st_.lvalues if isinstance(st_, N.AssignmentStmt) else \
+                    [st_.lvalue] if isinstance(st_, N.OperatorAssignmentStmt) else \
+                    [st_.expr] if isinstance(st_, N.DelStmt) else []
+                for lv in lvs:
+                    if isinstance(lv, N.IndexExpr) and isinstance(lv.base, N.NameExpr) and lv.base.name == name:
+                        return True
+                    if isinstance(st_, N.OperatorAssignmentStmt) and isinstance(lv, N.NameExpr) and lv.name == name:
+                        return True
+            return False
+
         def walk(ss: list[N.Statement]) -> None:
             for st_ in ss:
+                # A list a `for` iterates while its body changes it: the loop reads it live through
+                # its iterator (Builtins.lean), as CPython's list iterator does, so it is on the heap.
+                if isinstance(st_, N.ForStmt) and isinstance(st_.expr, N.NameExpr) and \
+                        st_.expr.name in self.locals and st_.expr.name not in params and \
+                        self.locals[st_.expr.name].kind == "list" and mutates(st_.body.body, st_.expr.name):
+                    want.add(st_.expr.name)
                 for e in _stmt_exprs(st_):
                     expr(e)
                 if isinstance(st_, N.AssignmentStmt):
@@ -1169,6 +1196,12 @@ class FnTranslator:
             it = self.iterable(s.expr)
             pat = self.pattern(s.index)
             head = ind + f"for {pat} in " + (f"(← {it.code})" if it.mon else par(it.code)) + " do"
+            pre: list[str] = []
+            if isinstance(s.expr, N.NameExpr) and self.locals.get(s.expr.name, UNIT).kind == "cref":
+                # A container on the heap: Python's iterator protocol (iter, then next until
+                # StopIteration), which reads the container live, so changes the body makes are seen.
+                head = ind + f"for __item in Py.PyIter.mk (← Py.iter {ident(s.expr.name)}) do"
+                pre = [ind + f"  let {pat} ← (Py.fromValue __item : Py.M {it.ty.args[0].lean()})"]
             # The loop variable is bound by Lean's ``for``, in the body only. Python's leaks out
             # of the loop; reading it afterwards is refused rather than mistranslated.
             bound = _pattern_names(s.index)
@@ -1180,16 +1213,16 @@ class FnTranslator:
                 body = self.block(s.body.body, d + 1)
             finally:
                 self.locals = saved
-            return [head] + body
+            return [head] + pre + body
         if isinstance(s, N.WhileStmt):
             if s.else_body is not None:
                 raise Unsupported("while-else")
             c = self.cond(s.expr)
-            self.res.partial_loop = True
-            if c.mon:
-                return [ind + "repeat", ind + f"  if !(← {c.code}) then break"] + \
-                    self.block(s.body.body, d + 1)
-            return [ind + f"while {c.code} do"] + self.block(s.body.body, d + 1)
+            # A `while` is a loop over the endless iterable (Builtins.lean: a partial_fixpoint, so
+            # proofs see each pass), its test first in each pass.
+            test = f"(← {c.code})" if c.mon else par(c.code)
+            return [ind + "for _ in Py.forever do", ind + f"  if !{test} then break"] + \
+                self.block(s.body.body, d + 1)
         if isinstance(s, N.BreakStmt):
             return [ind + "break"]
         if isinstance(s, N.ContinueStmt):
@@ -1718,6 +1751,14 @@ class FnTranslator:
         raise Unsupported("str-of", t.ty.lean())
 
     def iterable(self, e: N.Expression) -> Tm:
+        if isinstance(e, N.CallExpr) and isinstance(e.callee, N.NameExpr) and e.callee.fullname == "builtins.range" \
+                and len(e.args) == 3 and all(k == N.ARG_POS for k in e.arg_kinds):
+            # Iterated directly, a range is the values it takes (its arguments evaluated once).
+            ints = [self.expr_as(a, INT) for a in e.args]
+            def build(cs: list[str]) -> str:
+                start, stop, step = ("0", cs[0], "1") if len(cs) == 1 else (cs[0], cs[1], "1") if len(cs) == 2 else cs
+                return f"Py.rangeStep {par(start)} {par(stop)} {par(step)}"
+            return Tm(_flatten_mon(bind(ints, build, lst(INT))), True, lst(INT))
         t = self.expr(e)
         if t.ty.kind == "list":
             return t
@@ -3317,6 +3358,14 @@ def _stmt_exprs(s: N.Statement) -> list[N.Expression]:
             out.append(v)
         elif isinstance(v, list):
             out.extend(x for x in v if isinstance(x, N.Expression))
+    return out
+
+
+def _walk_expr(e: N.Expression) -> list[N.Expression]:
+    """`e` and every expression inside it."""
+    out = [e]
+    for c in _children(e):
+        out += _walk_expr(c)
     return out
 
 

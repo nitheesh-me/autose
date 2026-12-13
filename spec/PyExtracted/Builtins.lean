@@ -1,0 +1,158 @@
+import PyExtracted.Prelude
+import PyExtracted.Object
+
+/-!
+# Builtins: iterators and loops
+
+Python's iterator protocol, as CPython has it, for the iterables `src/` uses: `iter(x)` makes an
+iterator object on the heap, `next(it)` advances it and raises `StopIteration` at the end (or gives
+the default). A list iterator holds its list and an index, so over a container on the heap
+(`Py.box`) it reads the list live and sees changes the loop body makes, as CPython's does.
+`enumerate`, `zip` and `reversed` are iterator objects too, and an outside object's iterator
+answers through the oracle (`__iter__`, `__next__`).
+
+Loops go through the protocol as `ForIn M` instances whose `forIn` is a `partial_fixpoint`, so the
+generated code keeps `for … do` with `break`, `continue` and `return`, and proofs can see into every
+step (unlike Lean's opaque `repeat`): `for x in Py.PyIter.mk it do …` is a Python `for`, and
+`for _ in Py.forever do …` a `while`.
+
+Hand-written, like `Prelude.lean`; `tests/model/test_extracted.py` checks it through the code that
+uses it.
+-/
+
+namespace Py
+
+private def seqItems : Value → Option (List Value)
+  | .list xs | .tuple xs => some xs
+  | .str s => some (s.toList.map fun c => .str (String.singleton c))
+  | .dict es => some (es.map (·.1))
+  | _ => none
+
+/-- `iter(x)`. -/
+def iter (v : Value) : M Value := do
+  match v with
+  | .handle cls _ => ext (cls ++ ".__iter__") [v]
+  | .ref cls _ =>
+    if cls == "builtins.seq_iterator" || cls == "builtins.enumerate" || cls == "builtins.zip" ||
+        cls == "builtins.reversed" then pure v  -- an iterator is its own iterator
+    else
+      match seqItems (← contents v) with
+      | some _ => do
+        let it ← alloc "builtins.seq_iterator"
+        setAttr it "seq" v
+        setAttr it "i" (.int 0)
+        pure it
+      | none => builtinRaise "TypeError" s!"'{v.typeName}' object is not iterable"
+  | _ =>
+    match seqItems v with
+    | some _ => do
+      let it ← alloc "builtins.seq_iterator"
+      setAttr it "seq" v
+      setAttr it "i" (.int 0)
+      pure it
+    | none => builtinRaise "TypeError" s!"'{v.typeName}' object is not iterable"
+
+/-- The next item of an iterator, or `none` when it is exhausted. -/
+partial def nextOpt (it : Value) : M (Option Value) := do
+  match it with
+  | .handle cls _ =>
+    tryCatch (do pure (some (← ext (cls ++ ".__next__") [it])))
+      fun e => if e.isa "StopIteration" then pure Option.none else throw e
+  | .ref "builtins.seq_iterator" _ =>
+    let items := (seqItems (← contents (← getAttr it "seq"))).getD []
+    let i : Int := match ← getAttr it "i" with | .int i => i | _ => 0
+    if i < (items.length : Int) then
+      setAttr it "i" (.int (i + 1))
+      pure (items[i.toNat]?)
+    else pure Option.none
+  | .ref "builtins.reversed" _ =>
+    let items := (seqItems (← contents (← getAttr it "seq"))).getD []
+    let i : Int := match ← getAttr it "i" with | .int i => i | _ => -1
+    if 0 ≤ i && i < (items.length : Int) then
+      setAttr it "i" (.int (i - 1))
+      pure (items[i.toNat]?)
+    else pure Option.none
+  | .ref "builtins.enumerate" _ =>
+    match ← nextOpt (← getAttr it "it") with
+    | some x =>
+      let n ← getAttr it "n"
+      let k := match n with | .int k => k | _ => 0
+      setAttr it "n" (.int (k + 1))
+      pure (some (.tuple [n, x]))
+    | Option.none => pure Option.none
+  | .ref "builtins.zip" _ =>
+    let its := match ← getAttr it "its" with | .list xs => xs | _ => []
+    let mut out : List Value := []
+    for j in its do
+      match ← nextOpt j with
+      | some x => out := out ++ [x]
+      | Option.none => return Option.none  -- the shortest input ends it
+    pure (if its.isEmpty then Option.none else some (.tuple out))
+  | v => builtinRaise "TypeError" s!"'{v.typeName}' object is not an iterator"
+
+/-- `next(it)` (raising `StopIteration` at the end) and `next(it, default)`. -/
+def next (it : Value) (dflt : Option Value := Option.none) : M Value := do
+  match ← nextOpt it, dflt with
+  | some x, _ => pure x
+  | Option.none, some d => pure d
+  | Option.none, Option.none => builtinRaise "StopIteration"
+
+/-- `enumerate(xs, start)`. -/
+def enumerate (xs : Value) (start : Int := 0) : M Value := do
+  let r ← alloc "builtins.enumerate"
+  setAttr r "it" (← iter xs)
+  setAttr r "n" (.int start)
+  pure r
+
+/-- `zip(a, b, …)` (not `strict`; see `Py.zipStrict`). -/
+def zip (xs : List Value) : M Value := do
+  let its ← xs.mapM iter
+  let r ← alloc "builtins.zip"
+  setAttr r "its" (.list its)
+  pure r
+
+/-- `reversed(seq)`: a sequence (a list, tuple, str, or dict's keys) from its end. -/
+def reversed (seq : Value) : M Value := do
+  match seqItems (← contents seq) with
+  | some items =>
+    let r ← alloc "builtins.reversed"
+    setAttr r "seq" seq
+    setAttr r "i" (.int ((items.length : Int) - 1))
+    pure r
+  | none => builtinRaise "TypeError" s!"'{seq.typeName}' object is not reversible"
+
+/-! ## Loops through the protocol -/
+
+/-- An iterator, for `for … in` through `Py.next`. -/
+structure PyIter where
+  obj : Value
+
+/-- One pass of a `for` over an iterator, then the next: `partial_fixpoint`, so proofs see each step. -/
+def iterLoop {β : Type} (it : Value) (f : Value → β → M (ForInStep β)) (b : β) : M β := do
+  match ← nextOpt it with
+  | Option.none => pure b
+  | some x =>
+    match ← f x b with
+    | .done b' => pure b'
+    | .yield b' => iterLoop it f b'
+partial_fixpoint
+
+instance : ForIn M PyIter Value where
+  forIn it b f := iterLoop it.obj f b
+
+/-- The endless iterable a `while` loops over (it ends by `break` or `return`). -/
+structure Forever
+
+def forever : Forever := ⟨⟩
+
+/-- One pass of a `while`, then the next. -/
+def foreverLoop {β : Type} (f : Unit → β → M (ForInStep β)) (b : β) : M β := do
+  match ← f () b with
+  | .done b' => pure b'
+  | .yield b' => foreverLoop f b'
+partial_fixpoint
+
+instance : ForIn M Forever Unit where
+  forIn _ b f := foreverLoop f b
+
+end Py

@@ -381,9 +381,12 @@ def first_difference(a: Any, b: Any, path: str = "") -> str:
 class World:
     current: World | None = None
 
-    def __init__(self, data: st.DataObject, module: str) -> None:
+    def __init__(self, data: st.DataObject, module: str, sites: dict[str, dict] | None = None) -> None:
         self.data = data
         self.module = module
+        #: The function under test's own outside-call sites: the same name (a deque's
+        #: `__iter__`, say) answers different types in different functions.
+        self.sites = sites or {}
         self.calls: list[list] = []
         self.answers: list[dict] = []
         self.next_id = 1
@@ -395,7 +398,7 @@ class World:
 
     def call(self, name: str, args: list[Any], kwargs: dict[str, Any] | None = None) -> Any:
         # ``str()`` of a dynamic value reaches ``__str__`` without a site the translator saw.
-        site = EXT_SITES.get(name) or {"kind": "method", "raises": [], "targets": [],
+        site = (self.sites.get(name) or EXT_SITES.get(name)) or {"kind": "method", "raises": [], "targets": [],
                                        "ret": {"kind": "str"} if name.endswith(".__str__") else None}
         if site["ret"] is None:
             raise AssertionError(f"outside call {name} has no site")
@@ -441,7 +444,7 @@ class Handle:
         if attr.startswith("__"):
             raise AttributeError(attr)
         name = f"{self.cls}.{attr}"
-        site = EXT_SITES.get(name)
+        site = (_world().sites.get(name) or EXT_SITES.get(name))
         if site is None:
             raise AttributeError(name)
         if site["kind"] == "attr":
@@ -628,7 +631,7 @@ def test_extracted_agrees_with_python(full: str, lean: Lean) -> None:
               suppress_health_check=list(HealthCheck), derandomize=True)
     @given(st.data())
     def check(data: st.DataObject) -> None:
-        world = World(data, module)
+        world = World(data, module, entry.get("ext"))
         World.current = world
         try:
             args = [data.draw(strategy(t, module), label=n) for n, t in params]

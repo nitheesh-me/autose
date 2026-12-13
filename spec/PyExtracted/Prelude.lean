@@ -1271,4 +1271,13 @@ def cDiscard (r x : Value) : M Unit := do
   | .list xs => setContents r (.list (xs.filter (!Value.pyEq · x)))
   | c => Value.typeError "object has no attribute 'discard'" c
 
+
+/-- `range(start, stop, step)` as the values a `for` over it takes, in order; `ValueError` for a
+zero step, as CPython raises. (`range(stop)` and `range(start, stop)` are the pure `Py.range`.) -/
+def rangeStep (start stop step : Int) : M (List Int) :=
+  if step == 0 then builtinRaise "ValueError" "range() arg 3 must not be zero"
+  else
+    let n : Int := if step > 0 then (stop - start + step - 1) / step else (start - stop - step - 1) / (-step)
+    pure ((_root_.List.range n.toNat).map fun (i : Nat) => start + step * (i : Int))
+
 end Py
