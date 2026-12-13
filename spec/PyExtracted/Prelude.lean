@@ -618,6 +618,30 @@ partial def pyEq : Value → Value → Bool
 
 instance : BEq Value := ⟨pyEq⟩
 
+mutual
+/-- Python's ordering where it has one: numbers across `bool`, `int` and `float`, strings by code
+point, tuples and lists lexicographically (skipping equal items, as Python does); `none` where
+Python's `<` raises `TypeError`. -/
+partial def pyCmp? : Value → Value → Option Ordering
+  | str a, str b => some (compare a b)
+  | tuple as, tuple bs => pyCmpLex as bs
+  | list as, list bs => pyCmpLex as bs
+  | a, b =>
+    match a.num?, b.num? with
+    | some (.inl x), some (.inl y) => some (compare x y)
+    | some x, some y =>
+      let fx := x.elim Float.ofInt id
+      let fy := y.elim Float.ofInt id
+      some (if fx < fy then .lt else if fy < fx then .gt else .eq)
+    | _, _ => Option.none
+
+partial def pyCmpLex : List Value → List Value → Option Ordering
+  | [], [] => some .eq
+  | [], _ => some .lt
+  | _, [] => some .gt
+  | a :: as, b :: bs => if pyEq a b then pyCmpLex as bs else pyCmp? a b
+end
+
 def truthy : Value → Bool
   | none => false | bool b => b | int i => i != 0 | float f => f != 0 | str s => s != ""
   | list xs => !xs.isEmpty | tuple xs => !xs.isEmpty | dict es => !es.isEmpty
@@ -909,5 +933,34 @@ def Exc.attr (e : Exc) (a : String) : M Value :=
   match e.obj with
   | some addr => getAttr (.ref e.cls addr) a
   | none => if a == "args" then pure (.tuple [.str e.msg]) else noAttribute e.cls a
+
+
+/-- `sorted(xs, key=key, reverse=reverse)` and `xs.sort(...)`: each key computed once, in order;
+a stable sort (descending when `reverse`, equal keys keeping their order, as Python's does);
+`TypeError` when two neighbouring keys have no order. -/
+def sortByKey {α} (key : α → M Value) (reverse : Bool) (xs : List α) : M (List α) := do
+  let ks ← xs.mapM key
+  let cmp := fun (a b : α × Value) => (Value.pyCmp? a.2 b.2).getD .eq
+  let out := (xs.zip ks).mergeSort fun a b => if reverse then cmp a b != .lt else cmp a b != .gt
+  for (a, b) in out.zip out.tail do
+    if (Value.pyCmp? a.2 b.2).isNone then
+      builtinRaise "TypeError" "'<' not supported between these keys"
+  return out.map (·.1)
+
+/-- `min(xs, key=key)` / `max(xs, key=key)`: the first item with the least (greatest) key. -/
+def extremeByKey {α} (key : α → M Value) (isMax : Bool) : List α → M α
+  | [] => builtinRaise "ValueError" s!"{if isMax then "max" else "min"}() iterable argument is empty"
+  | x :: rest => do
+    let mut best := x
+    let mut bk ← key x
+    for y in rest do
+      let k ← key y
+      match Value.pyCmp? k bk with
+      | some o =>
+        if (isMax && o == .gt) || (!isMax && o == .lt) then
+          best := y
+          bk := k
+      | Option.none => builtinRaise "TypeError" "'<' not supported between these keys"
+    return best
 
 end Py

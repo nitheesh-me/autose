@@ -662,3 +662,44 @@ def test_extracted_agrees_with_python(full: str, lean: Lean) -> None:
         assert normalise(entry["ret"], reply.get("ok")) == normalise(entry["ret"], source_constants()[full])
         return
     check()
+
+
+# --------------------------------------------------------------------------- the data model
+# Each builtin `Py.PyObject` instance (spec/PyExtracted/Object.lean) against CPython's own dunders.
+
+_INT = st.integers(min_value=-10**20, max_value=10**20)
+_FLOAT = st.floats(allow_nan=False, width=64)
+DATA_MODEL_VALUES: dict[str, st.SearchStrategy] = {
+    "str": TEXT, "int": _INT, "bool": st.booleans(), "float": _FLOAT,
+    "list_int": st.lists(_INT, max_size=4), "list_str": st.lists(TEXT, max_size=4),
+    "opt_str": st.none() | TEXT, "pair": st.tuples(_INT, TEXT),
+    "list_opt_int": st.lists(st.none() | st.integers(-3, 3), max_size=4),
+}
+_ENC_TY = {"str": {"kind": "str"}, "int": {"kind": "int"}, "bool": {"kind": "bool"}, "float": {"kind": "float"},
+           "list_int": {"kind": "list", "args": [{"kind": "int"}]},
+           "list_str": {"kind": "list", "args": [{"kind": "str"}]},
+           "opt_str": {"kind": "opt", "args": [{"kind": "str"}]},
+           "pair": {"kind": "tuple", "args": [{"kind": "int"}, {"kind": "str"}]},
+           "list_opt_int": {"kind": "list", "args": [{"kind": "opt", "args": [{"kind": "int"}]}]}}
+_OPS = {"repr": (1, repr), "str": (1, str), "bool": (1, bool), "len": (1, len),
+        "eq": (2, lambda a, b: a == b), "lt": (2, lambda a, b: a < b)}
+#: Not modelled on purpose: CPython's shortest round-trip float repr.
+_SKIP = {("repr", "float"), ("str", "float"), ("repr", "list_float")}
+
+
+@pytest.mark.parametrize("op", sorted(_OPS))
+@pytest.mark.parametrize("ty", sorted(DATA_MODEL_VALUES))
+@settings(max_examples=60, deadline=None, suppress_health_check=list(HealthCheck))
+@given(data=st.data())
+def test_data_model_agrees_with_cpython(op: str, ty: str, lean: Lean, data: st.DataObject) -> None:
+    if (op, ty) in _SKIP:
+        return
+    n, fn = _OPS[op]
+    vals = [data.draw(DATA_MODEL_VALUES[ty]) for _ in range(n)]
+    try:
+        want: tuple = ("ok", fn(*vals))
+    except Exception as exc:
+        want = ("raise", type(exc).__name__)
+    reply = lean(f"obj.{op}.{ty}", [encode(_ENC_TY[ty], v) for v in vals])
+    got = ("ok", reply["ok"]) if "ok" in reply else ("raise", reply.get("raise"))
+    assert got == want, (op, ty, vals, reply)
