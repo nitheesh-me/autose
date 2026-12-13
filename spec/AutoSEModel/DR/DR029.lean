@@ -40,7 +40,10 @@ def c9 : Prop := type_of% @AutoSE.Dashboard.Server.host_must_be_served
 /-- "Now an `Origin`, when sent, must be http or https, name a host we serve, and be the very host and port the request was sent to" (DR-029.c901) -/
 def c901 : Prop := type_of% @AutoSE.Dashboard.Server.origin_is_the_request_s_own
 
-/-- DR-029 decides: The GUI Adapter Is a Local Web Dashboard, Served by the Standard Library. -/
+/-- DR-029 decides: the dashboard is a local web server on the standard library: frames are numbered
+and replayed after a reload, a second prompt during a turn is refused, a gated call waits and is
+denied on timeout, and requests must come from loopback with the run's token, a served `Host`
+and a matching `Origin`; it has a real Stop. -/
 def spec : Prop := c2 ∧ c3 ∧ c4 ∧ c5 ∧ c7 ∧ c8 ∧ c9 ∧ c901
 
 /-- **DR-029**, the headline. -/

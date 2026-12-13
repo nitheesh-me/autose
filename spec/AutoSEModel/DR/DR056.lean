@@ -38,7 +38,10 @@ def c8 : Prop := type_of% @AutoSE.Session.Queue.delete_takes_queue
 /-- "A closed session is still pruned past the store's cap of 50 (DR-026), queue and all." (DR-056.c9) -/
 def c9 : Prop := type_of% @AutoSE.Session.Store.sessions_pruned_most_recent
 
-/-- DR-056 decides: A Session's Queue Is Saved With It and Comes Back Held. -/
+/-- DR-056 decides: a session's prompt queue is saved with it on every change, without racing the
+turn's own save, and comes back held, so nothing starts by itself; resuming runs it in order,
+closing keeps it, deleting or pruning the session removes it, and an old record loads with an
+empty queue. -/
 def spec : Prop := c1 ∧ c2 ∧ c3 ∧ c4 ∧ c5 ∧ c6 ∧ c7 ∧ c8 ∧ c9
 
 /-- **DR-056**, the headline. -/

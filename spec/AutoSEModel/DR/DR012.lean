@@ -37,7 +37,10 @@ def c7 : Prop := type_of% @AutoSE.Approval.Config.workspace_grant_ignored
 /-- "In the terminal, an empty answer refuses the call: a bare Enter, or a newline typed ahead while the model was still streaming, never approves it." (DR-012.c12) -/
 def c12 : Prop := type_of% @AutoSE.Approval.Tui.empty_line_refuses
 
-/-- DR-012 decides: Approval-Gated Execution for Side-Effecting and Network Tools. -/
+/-- DR-012 decides: one shared set of tools (`run_command`, `web_search`, `fetch_url`) waits for
+the person: the exact call is shown, execution blocks until it is approved or denied, a denied
+call never runs and the model is told so, both sides are recorded, and approving everything is a
+deliberate flag for the run, never a default, a workspace config or an empty answer. -/
 def spec : Prop := c1 ∧ c2 ∧ c3 ∧ c4 ∧ c5 ∧ c6 ∧ c7 ∧ c12
 
 /-- **DR-012**, the headline. -/

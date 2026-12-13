@@ -40,7 +40,11 @@ def c8 : Prop := type_of% @AutoSE.Pipeline.Messages.time_budget_stop
 /-- "If both have happened when the stage first sees its stop, the person's stop wins." (DR-009.c9) -/
 def c9 : Prop := type_of% @AutoSE.Staged.person_stop_wins
 
-/-- DR-009 decides: Bound Agent Loops with Time Budgets and Iteration Caps. -/
+/-- DR-009 decides: the runner bounds a workflow with a cap on validation send-backs and a
+wall-clock budget, unlimited by default since DR-030 with the person's stop in their place;
+exhausting a bound, or a context budget a stage cannot meet, is a typed failure never shown as
+completed; a stop is cooperative and keeps the partial result, overruns the budget by at most
+one wait, and the person's stop wins over the budget's. -/
 def spec : Prop := c1 ∧ c2 ∧ c3 ∧ c4 ∧ c5 ∧ c6 ∧ c7 ∧ c8 ∧ c9
 
 /-- **DR-009**, the headline. -/

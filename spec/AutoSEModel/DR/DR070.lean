@@ -37,7 +37,9 @@ def c8 : Prop := type_of% @AutoSE.Tools.FailedWrite.refusal_states_checked_facts
 /-- "The record also keeps what the failed write's file held when it failed, and a later send is refused only while the file still holds it." (DR-070.c9) -/
 def c9 : Prop := type_of% @AutoSE.Tools.FailedWrite.resend_refused_only_while_file_same
 
-/-- DR-070 decides: A Failed Write Sent Again Is Refused, and a Third Send Ends the Call. -/
+/-- DR-070 decides: a failed write sent again unchanged, while the file still holds what it held
+then and nothing has run or written since, is not run; a third send ends the call as a stall;
+the refusal states only what the loop checked, and a denied write is never recorded. -/
 def spec : Prop := c1 ∧ c2 ∧ c3 ∧ c4 ∧ c5 ∧ c6 ∧ c7 ∧ c8 ∧ c9
 
 /-- **DR-070**, the headline. -/

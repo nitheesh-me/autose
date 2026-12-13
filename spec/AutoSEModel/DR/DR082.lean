@@ -40,7 +40,10 @@ def c9 : Prop := type_of% @AutoSE.Providers.Network.protocol_errors_classified
 /-- "A stream that meets a protocol error of either kind still falls back to the retried non-streaming request, as it did before, so a one-off protocol error does not end the run." (DR-082.c10) -/
 def c10 : Prop := type_of% @AutoSE.Providers.Network.stream_protocol_error_falls_back
 
-/-- DR-082 decides: A Broken Pipe Is Retried, So Is the Machine's Network Changing Once the Host Has Answered, and No Network Error Escapes as a Crash. -/
+/-- DR-082 decides: every connection error, a network change once the host has answered, a broken
+pipe and a body cut short are retried with the unchanged backoff; anything else becomes the usual
+"could not reach" error and the run ends as a failed run does, so no network error escapes as a
+crash, and a stream that fails falls back to the retried plain request. -/
 def spec : Prop := c1 ∧ c2 ∧ c3 ∧ c4 ∧ c5 ∧ c6 ∧ c7 ∧ c8 ∧ c9 ∧ c10
 
 /-- **DR-082**, the headline. -/

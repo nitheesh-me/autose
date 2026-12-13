@@ -35,7 +35,9 @@ def c7 : Prop := type_of% @AutoSE.Session.Steps.trace_optional_and_kept_out_of_m
 /-- "`GET /api/steps?session=…&turn=N` returns one turn's steps, rounds, stage times and ledger, the latest turn without `turn`; 404 for a turn that does not exist, 400 for one that is not a number." (DR-055.c8) -/
 def c8 : Prop := type_of% @AutoSE.Session.Steps.steps_endpoint
 
-/-- DR-055 decides: A Run's Steps and Usage Are Kept With It. -/
+/-- DR-055 decides: a run's steps are recorded from its start to however it ends, refused calls
+included, bounded in size, count and storage (newest first), kept with the turn and read back
+through `GET /api/steps`; stored traces stay out of the model's memory. -/
 def spec : Prop := c1 ∧ c2 ∧ c3 ∧ c4 ∧ c5 ∧ c6 ∧ c7 ∧ c8
 
 /-- **DR-055**, the headline. -/

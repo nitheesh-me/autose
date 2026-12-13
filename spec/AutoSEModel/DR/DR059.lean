@@ -35,7 +35,10 @@ def c7 : Prop := type_of% @AutoSE.Context.Window.yaml_written_means_expected
 /-- "Ollama implements it with `/api/ps` alone: one small request, no model call." (DR-059.c8) -/
 def c8 : Prop := type_of% @AutoSE.Providers.OllamaLoaded.loaded_window_ps_alone
 
-/-- DR-059 decides: A Window Nobody Chose Matches the Loaded Model, and a Chosen One Can Be Saved for the Workspace. -/
+/-- DR-059 decides: a window nobody chose follows the model as loaded, when that window is usable and
+within the model's maximum, and otherwise nothing changes; an explicit choice always wins and
+can be saved for the workspace, refused through a link, while a turn runs, for a fixed-window
+runtime, or into YAML it cannot edit safely. -/
 def spec : Prop := c1 ∧ c2 ∧ c3 ∧ c4 ∧ c5 ∧ c6 ∧ c7 ∧ c8
 
 /-- **DR-059**, the headline. -/

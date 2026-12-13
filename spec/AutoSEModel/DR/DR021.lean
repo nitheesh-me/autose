@@ -4,10 +4,13 @@ DR-021: Tuning Knobs and Prompts Live in One Repo-Local `.autose/config.yaml`.
 Every rule the claim register samples, as a named `Prop` (the statement of the theorem that
 proves it), each quoting the sentence it states, and the headline `spec`, their conjunction:
 the rules are independent decisions, each already conditional or universal in its statement.
+c5's numbers (craft and forge defaulting to different bounds) were superseded by DR-030, which
+made every bound unlimited: `different_defaults_superseded`.
 
 -/
 import AutoSEModel.Providers.Config
 import AutoSEModel.Tools.Output
+import AutoSEModel.Session.Limits
 
 namespace AutoSE.DR.DR_021
 
@@ -38,7 +41,22 @@ def c8 : Prop := type_of% @AutoSE.Tools.Output.limit_at_least_floor
 /-- "Now when the address in use comes only from a workspace's own `.autose/config.yaml` and is not the provider's usual address, no key of the user's is sent to it: only a key that file itself gives, and otherwise none, with a warning." (DR-021.c9) -/
 def c9 : Prop := type_of% @AutoSE.Providers.Config.workspace_address_gets_no_user_key
 
-/-- DR-021 decides: Tuning Knobs and Prompts Live in One Repo-Local `.autose/config.yaml`. -/
+/-- The numbers in DR-021.c5, as written: `craft` and `forge` default to different bounds
+(30 vs 40 tool rounds, 3600 s vs 7200 s). DR-030 made every bound unlimited by default, so the
+sections stay separate (c5, proved) but their defaults are now the same. -/
+def defaultsDiffer : Prop :=
+  Session.Limits.tierBoundDefaults.lookup "craft" ≠ Session.Limits.tierBoundDefaults.lookup "forge"
+
+/-- DR-021.c5's different defaults, as written, cannot hold beside DR-030.c5: both tiers default
+to `-1` (unlimited) for every bound. -/
+theorem different_defaults_superseded : ¬ defaultsDiffer := by
+  unfold defaultsDiffer; decide
+
+/-- DR-021 decides: every tuning knob and prompt lives in one repo-local `.autose/config.yaml`
+layered over the user's config, each prompt named and replaceable, each default the value that
+was hardcoded, a badly typed override an error naming its key, craft and forge in separate
+sections, and network-tool bounds deliberately not exposed; a workspace's own config cannot send
+a stored key to an address only it names. -/
 def spec : Prop := c1 ∧ c2 ∧ c3 ∧ c4 ∧ c5 ∧ c6 ∧ c7 ∧ c8 ∧ c9
 
 /-- **DR-021**, the headline. -/

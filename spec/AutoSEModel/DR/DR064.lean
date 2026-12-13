@@ -40,7 +40,10 @@ def c8 : Prop := type_of% @AutoSE.Dashboard.Processes.run_again
 /-- "Processes are still not saved: a restart stops them (DR-062), so their origin lasts only as long as the process does." (DR-064.c9) -/
 def c9 : Prop := type_of% @AutoSE.Dashboard.Facts.processes_not_saved
 
-/-- DR-064 decides: The Terminals Panel Starts Things, and Says Who Started Each One. -/
+/-- DR-064 decides: the Terminals panel starts commands as the person, records who started each one
+(a person, a session's run, again of an earlier one), picks up the loopback addresses it prints,
+and can ask a session to describe a command without that being a way past the approval gate;
+processes are still not saved. -/
 def spec : Prop := c1 ∧ c2 ∧ c3 ∧ c4 ∧ c5 ∧ c6 ∧ c7 ∧ c8 ∧ c9
 
 /-- **DR-064**, the headline. -/

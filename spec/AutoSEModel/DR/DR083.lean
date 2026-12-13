@@ -38,7 +38,10 @@ def c8 : Prop := type_of% @AutoSE.SmallModels.validate_left_unused
 /-- "The paragraph about findings sent back by Validate is removed." (DR-083.c9) -/
 def c9 : Prop := type_of% @AutoSE.SmallModels.no_later_check_promised
 
-/-- DR-083 decides: Craft and Forge Have No Validate Stage; Execute Checks Its Own Work. -/
+/-- DR-083 decides: `craft` is Plan → Execute and `forge` is Design → Plan → Execute: the run ends
+when Execute reports, with its summary and ledger and nothing marked verified; Execute checks its
+own work against the request because nothing checks it after; the Validate code is left in
+place, unused. -/
 def spec : Prop := c1 ∧ c2 ∧ c3 ∧ c4 ∧ c5 ∧ c6 ∧ c7 ∧ c8 ∧ c9
 
 /-- **DR-083**, the headline. -/

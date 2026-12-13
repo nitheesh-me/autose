@@ -35,7 +35,10 @@ def c7 : Prop := type_of% @AutoSE.Dashboard.Facts.stores_and_resumes
 /-- "The writer catches **everything** when serialising, not just `TypeError`/`ValueError`" (DR-027.c8) -/
 def c8 : Prop := type_of% @AutoSE.Dashboard.Headless.writer_survives
 
-/-- DR-027 decides: A Non-Interactive JSON Adapter, and What It Proves About DR-002. -/
+/-- DR-027 decides: the JSON adapter runs one turn unattended and prints its events as data and
+exactly one result or error, with exit codes for completed, not completed and misconfigured; with
+no approval gate every gated call is denied unless `--yes` is given, and that is attributed;
+the session is stored and resumable, and output never fails on a value it cannot serialise. -/
 def spec : Prop := c1 ∧ c2 ∧ c3 ∧ c4 ∧ c5 ∧ c6 ∧ c7 ∧ c8
 
 /-- **DR-027**, the headline. -/

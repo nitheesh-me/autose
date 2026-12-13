@@ -34,7 +34,9 @@ def c7 : Prop := type_of% @AutoSE.AgentLoop.silent_turn_nudged
 /-- "A silent turn stopped by the output cap is not nudged, by either nudge (the silent-turn nudge above or an Execute stage's "make the changes" nudge), and a draft earlier in the call does not turn it into an answer: the call ends `output_budget_exhausted` in that round, with the draft, if any, as its text. The same holds for the answer asked for without tools after a stall (DR-030): cut off by the output cap, it ends the call `output_budget_exhausted`, not `stalled`." (DR-019.c8) -/
 def c8 : Prop := type_of% @AutoSE.AgentLoop.out_of_room_ends_the_call
 
-/-- DR-019 decides: Nudge a Silent Turn Rather Than Restarting the Stage. -/
+/-- DR-019 decides: a silent turn with nothing drafted is answered within the same call by a short
+nudge (write the answer after a tool call, start reading before one), at most twice, recorded as
+an event; a turn stopped by the output cap is not nudged and ends as output_budget_exhausted. -/
 def spec : Prop := c1 ∧ c2 ∧ c3 ∧ c4 ∧ c5 ∧ c6 ∧ c7 ∧ c8
 
 /-- **DR-019**, the headline. -/

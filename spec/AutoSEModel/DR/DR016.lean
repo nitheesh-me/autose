@@ -43,7 +43,10 @@ def c10 : Prop := type_of% @AutoSE.AgentLoop.release_holds_last_open
 /-- "A `<|` whose `>` comes 64 or more characters later is literal text, so prose between it and a far `>` is not swallowed." (DR-016.c11) -/
 def c11 : Prop := type_of% @AutoSE.AgentLoop.far_close_is_literal
 
-/-- DR-016 decides: A Reasoning Model's Chain of Thought Is a Separate, Non-Replayed Channel. -/
+/-- DR-016 decides: a reasoning model's chain of thought is its own channel: read from whichever
+field the runtime uses, streamed as its own events, never replayed into the history, filtered of
+template markers (bounded, so literal `<` survives) while the answer passes untouched; a turn
+with neither answer nor tool call is `empty_answer`. -/
 def spec : Prop := c1 ∧ c2 ∧ c3 ∧ c4 ∧ c5 ∧ c6 ∧ c7 ∧ c9 ∧ c10 ∧ c11
 
 /-- **DR-016**, the headline. -/
