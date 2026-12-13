@@ -147,9 +147,15 @@ def pickWhy (reason message : List Char) : List Char :=
   if (fold reason).isEmpty then fold message else fold reason
 
 /-- The reason row: four spaces, then the reason cut to the row's width less four, the row being
-at most 200 cells, one less than the terminal, and at least 8. -/
+at most 200 cells, one less than the terminal, at least 8, and never wider than the terminal
+(#208); on a terminal too narrow for two cells after the indent there is no row (`[]`). -/
 @[py_mirror "tui.activity.ActivityIndicator._on_tool_call_malformed"]
 def reasonRow (len : List Char → Nat) (consoleWidth : Nat) (why : List Char) : List Char :=
+  let width := max (min 8 consoleWidth) (min (consoleWidth - 1) 200)
+  if width - 4 < 2 then [] else "    ".toList ++ clip len why (width - 4)
+
+/-- Before #208: the row was never narrower than 8 cells. -/
+def reasonRowBefore (len : List Char → Nat) (consoleWidth : Nat) (why : List Char) : List Char :=
   let width := max 8 (min (consoleWidth - 1) 200)
   "    ".toList ++ clip len why (width - 4)
 
@@ -322,25 +328,55 @@ theorem clip_at_word (len : List Char → Nat) (hm : Mono len) (h0 : len [] = 0)
           omega
         · exact hbig
 
-/-- The reason row keeps to the line, cut at a word or inside a word longer than half the
-line, on a terminal at least 8 cells wide. -/
+/-- **DR-039.c10** (fixed by #208): "Otherwise it is the runtime's own error, cut at a word to fit
+the line, or inside a word longer than half the line." On every terminal the reason row keeps to
+the line: cut at a word, or inside a word longer than half the line (`clip`), and never wider than
+the terminal. -/
+@[dr_claim "DR-039.c10"]
 theorem reasonRow_fits (len : List Char → Nat) (hm : Mono len) (he : Ell len) (h0 : len [] = 0)
     (hs : ∀ p, len ("    ".toList ++ p) = 4 + len p)
-    (consoleWidth : Nat) (hc : 8 ≤ consoleWidth) (why : List Char) :
+    (consoleWidth : Nat) (why : List Char) :
     len (reasonRow len consoleWidth why) ≤ consoleWidth := by
-  unfold reasonRow
-  simp only [hs]
-  have := clip_fits len hm he h0 why (max 8 (min (consoleWidth - 1) 200) - 4) (by omega)
+  by_cases hw : max (min 8 consoleWidth) (min (consoleWidth - 1) 200) - 4 < 2
+  · simp only [reasonRow, hw, ↓reduceIte, h0]; omega
+  · simp only [reasonRow, hw, ↓reduceIte, hs]
+    have := clip_fits len hm he h0 why (max (min 8 consoleWidth) (min (consoleWidth - 1) 200) - 4)
+      (by omega)
+    omega
+
+/-- A space is not narrow-to-wide, so remembering it is remembering nothing. -/
+theorem scan_space_none : ∀ (p : List Char) (b : Bool), scan p (some ' ') b = scan p none b
+  | [], _ => rfl
+  | _ :: rest, true => scan_space_none rest false
+  | c :: rest, false => by
+    simp only [scan]
+    split
+    · exact scan_space_none rest true
+    · split
+      · simp [vs16, narrowToWide]
+      · split
+        · exact scan_space_none rest false
+        · rfl
+
+/-- Four spaces in front take four cells. -/
+theorem richCells_indent (p : List Char) : richCells ("    ".toList ++ p) = 4 + richCells p := by
+  have : "    ".toList ++ p = ' ' :: ' ' :: ' ' :: ' ' :: p := rfl
+  rw [this]
+  simp only [richCells, scan, charCells]
+  simp [scan_space_none]
   omega
 
-/-- DR-039.c10, on a narrow terminal: "Otherwise it is the runtime's own error, cut at a word to
-fit the line, or inside a word longer than half the line." The row is never narrower than 8
-cells, so on a terminal 7 cells wide the row of the error "unexpected token in the reply" is
-8 cells, `    une…`, and does not fit its line (rich wraps it onto a second one). -/
-@[dr_refutes "DR-039.c10" 208]
+/-- Before #208: on a terminal 7 cells wide the row of the error "unexpected token in the reply"
+was 8 cells, `    une…`, and did not fit its line (rich wrapped it onto a second one). Untagged:
+the record of the finding (DR-039.c10, nitheesh-me/autose#208). -/
 theorem reason_row_overflows_narrow_terminal :
-    let row := reasonRow richCells 7 (pickWhy [] "unexpected token in the reply".toList)
+    let row := reasonRowBefore richCells 7 (pickWhy [] "unexpected token in the reply".toList)
     row = "    une…".toList ∧ richCells row > 7 := by
+  decide +kernel
+
+/-- Since #208 the same row is `    un…`, 7 cells. -/
+example : reasonRow richCells 7 (pickWhy [] "unexpected token in the reply".toList) =
+    "    un…".toList := by
   decide +kernel
 
 end AutoSE.AgentLoop.Clip

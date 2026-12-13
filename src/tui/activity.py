@@ -491,9 +491,14 @@ class ActivityIndicator:
             # At most 200 cells: the loop caps the message at 240 characters
             # (`BaseAgent._iterate`), and a cap that fell inside a word must
             # not reach the screen as it is on a very wide terminal.
-            width = max(8, min(self._console.width - 1, _REASON_ROW_MAX))
-            line = Text(f"    {_clip_at_word(why, width - 4)}", style=THEME.muted)
-            self._print_above(line)
+            # Never wider than the terminal itself (#208): on one narrower
+            # than 8 cells the row takes all of it, and on one too narrow
+            # for two cells of text after the indent it is left out.
+            console = self._console.width
+            width = max(min(8, console), min(console - 1, _REASON_ROW_MAX))
+            if width - 4 >= 2:
+                line = Text(f"    {_clip_at_word(why, width - 4)}", style=THEME.muted)
+                self._print_above(line)
         # Until answer text follows, what is directly above is text the line
         # marked as discarded (the stop panel must not call it the answer).
         # A reply that streamed no answer text left nothing to mark, so the
