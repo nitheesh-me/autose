@@ -410,6 +410,107 @@ class Translator:
             walk(f.body.body, full)
         return out
 
+    # ---------------------------------------------------------------- ownership
+    def fresh_expr(self, e: N.Expression, fresh_locals: set[str] | None = None) -> bool:
+        """Whether ``e`` evaluates to a container nothing else refers to: a literal, a
+        comprehension, a copy, a concatenation, or the result of a function that returns only such."""
+        if isinstance(e, (N.ListExpr, N.DictExpr, N.SetExpr, N.ListComprehension,
+                          N.DictionaryComprehension, N.SetComprehension)):
+            return True
+        if isinstance(e, N.OpExpr) and e.op in ("+", "|"):
+            return True
+        if isinstance(e, N.NameExpr) and fresh_locals is not None and e.name in fresh_locals:
+            return True
+        if isinstance(e, N.CallExpr):
+            c = e.callee
+            if isinstance(c, N.NameExpr) and c.fullname in (
+                    "builtins.list", "builtins.dict", "builtins.set", "builtins.sorted", "builtins.tuple"):
+                return True
+            if isinstance(c, N.MemberExpr) and c.name == "copy" and not e.args:
+                return True
+            node = c.node if isinstance(c, (N.NameExpr, N.MemberExpr)) else None
+            f = node.func if isinstance(node, N.Decorator) else node
+            if isinstance(f, N.FuncDef) and f.fullname in self.funcs:
+                return self.returns_fresh(f.fullname)
+        return False
+
+    def returns_fresh(self, fullname: str) -> bool:
+        """Every ``return`` of the function hands back a fresh container (see ``fresh_expr``), and
+        a local it returns never escapes on the way (no attribute, argument or alias holds it)."""
+        memo = self.__dict__.setdefault("_fresh_memo", {})
+        if fullname in memo:
+            return memo[fullname]
+        memo[fullname] = False  # recursion: not fresh until shown otherwise
+        f = self.funcs[fullname]
+        fresh_locals: set[str] = set()
+        escaped: set[str] = set()
+        returns: list[N.Expression | None] = []
+
+        def uses(e: N.Expression | None, allowed: bool) -> None:
+            """Mark names that escape: used anywhere but as a container being read or mutated."""
+            if e is None:
+                return
+            if isinstance(e, N.NameExpr):
+                if not allowed:
+                    escaped.add(e.name)
+                return
+            if isinstance(e, N.IndexExpr):
+                uses(e.base, True)
+                uses(e.index, False)
+                return
+            if isinstance(e, N.MemberExpr):
+                uses(e.expr, True)
+                return
+            if isinstance(e, N.CallExpr):
+                if isinstance(e.callee, N.MemberExpr) and e.callee.name in MUTATING_METHODS | {"get", "items",
+                                                                                               "keys", "values"}:
+                    uses(e.callee.expr, True)
+                else:
+                    uses(e.callee, False)
+                for a in e.args:
+                    uses(a, False)
+                return
+            for child in _children(e):
+                uses(child, False)
+
+        def walk(stmts: list[N.Statement]) -> None:
+            for st_ in stmts:
+                if isinstance(st_, N.AssignmentStmt):
+                    for lv in st_.lvalues:
+                        if isinstance(lv, N.NameExpr):
+                            if self.fresh_expr(st_.rvalue, fresh_locals):
+                                fresh_locals.add(lv.name)
+                            else:
+                                fresh_locals.discard(lv.name)
+                                escaped.add(lv.name)
+                        else:
+                            uses(lv, True)
+                    uses(st_.rvalue, False)
+                elif isinstance(st_, N.ReturnStmt):
+                    returns.append(st_.expr)
+                    if st_.expr is not None and not isinstance(st_.expr, N.NameExpr):
+                        uses(st_.expr, False)
+                elif isinstance(st_, N.ExpressionStmt):
+                    uses(st_.expr, True)
+                elif isinstance(st_, N.OperatorAssignmentStmt):
+                    uses(st_.lvalue, True)
+                    uses(st_.rvalue, False)
+                elif isinstance(st_, (N.IfStmt, N.WhileStmt)):
+                    for c in (st_.expr if isinstance(st_, N.IfStmt) else [st_.expr]):
+                        uses(c, True)
+                elif isinstance(st_, N.ForStmt):
+                    uses(st_.expr, True)
+                for blk in _sub_blocks(st_):
+                    walk(blk.body)
+
+        walk(f.body.body)
+        ok = bool(returns) and all(
+            r is not None and (self.fresh_expr(r) or
+                               (isinstance(r, N.NameExpr) and r.name in fresh_locals and r.name not in escaped))
+            for r in returns)
+        memo[fullname] = ok
+        return ok
+
     def overridden(self, info: N.TypeInfo, name: str) -> bool:
         """Some ``src/`` subclass of ``info`` redefines ``name``: a call needs dispatch."""
         return any(info in c.mro[1:] and name in c.names for c in self.classes.values())
@@ -1015,13 +1116,7 @@ class FnTranslator:
         raise Unsupported("assign-target", type(lv).__name__)
 
     def _is_fresh_container(self, e: N.Expression) -> bool:
-        if isinstance(e, (N.ListExpr, N.DictExpr, N.SetExpr, N.ListComprehension,
-                          N.DictionaryComprehension, N.SetComprehension)):
-            return True
-        if isinstance(e, N.CallExpr) and isinstance(e.callee, N.NameExpr) and \
-                e.callee.fullname in ("builtins.list", "builtins.dict", "builtins.set", "builtins.sorted"):
-            return True
-        return bool(isinstance(e, N.OpExpr) and e.op == "+")
+        return self.tr.fresh_expr(e)
 
     def check_fresh(self, name: str) -> None:
         if name not in self.fresh_locals:
@@ -2610,6 +2705,25 @@ def _escapes(stmts: list[N.Statement], in_loop: bool = False) -> bool:
             if _escapes(blk.body, in_loop or loop):
                 return True
     return False
+
+
+def _children(e: N.Expression) -> list[N.Expression]:
+    """The direct sub-expressions of ``e`` (enough for the ownership analysis)."""
+    out: list[N.Expression] = []
+    for attr in ("left", "right", "expr", "cond", "if_expr", "else_expr", "base", "index", "callee",
+                 "left_expr", "key", "value"):
+        v = getattr(e, attr, None)
+        if isinstance(v, N.Expression):
+            out.append(v)
+    for attr in ("items", "args", "operands", "sequences"):
+        v = getattr(e, attr, None)
+        if isinstance(v, list):
+            for x in v:
+                if isinstance(x, N.Expression):
+                    out.append(x)
+                elif isinstance(x, tuple):
+                    out.extend(y for y in x if isinstance(y, N.Expression))
+    return out
 
 
 def _sub_blocks(s: N.Statement) -> list[N.Block]:

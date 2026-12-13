@@ -1160,20 +1160,22 @@
    "reason_key": "type-blocked"
   },
   "gui.bridge.SessionBridge.undo": {
+   "blocked_by": "gui.bridge.SessionBridge._broadcast_state",
    "end_line": 2280,
    "line": 2263,
    "module": "gui.bridge",
    "ok": false,
-   "reason": "mutates-shared-container: payload (line 2279)",
-   "reason_key": "mutates-shared-container"
+   "reason": "calls gui.bridge.SessionBridge._broadcast_state (calls-blocked)",
+   "reason_key": "calls-blocked"
   },
   "gui.bridge.SessionBridge.undo_file": {
+   "blocked_by": "gui.bridge.SessionBridge._broadcast_state",
    "end_line": 2306,
    "line": 2282,
    "module": "gui.bridge",
    "ok": false,
-   "reason": "mutates-shared-container: payload (line 2304)",
-   "reason_key": "mutates-shared-container"
+   "reason": "calls gui.bridge.SessionBridge._broadcast_state (calls-blocked)",
+   "reason_key": "calls-blocked"
   },
   "gui.bridge.SessionBridge.unsubscribe": {
    "blocked_by": "gui.bridge._Bus.unsubscribe",
@@ -7473,8 +7475,8 @@
   },
   "logic.common.changes.ChangeJournal._display": {
    "blocked_by": "logic.common.workspace.Workspace.resolve",
-   "end_line": 565,
-   "line": 561,
+   "end_line": 571,
+   "line": 567,
    "module": "logic.common.changes",
    "ok": false,
    "reason": "calls logic.common.workspace.Workspace.resolve (loop-variable-also-assigned)",
@@ -7484,11 +7486,11 @@
    "calls": [
     "logic.common.changes.ChangeJournal._past_file_cap_reason"
    ],
-   "end_line": 596,
+   "end_line": 602,
    "kind": "method",
    "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00abchanges\u00bb.\u00abChangeJournal\u00bb.\u00ab_past_file_cap\u00bb",
    "lean_file": "spec/PyExtracted/Src/Logic/Common/Changes.lean",
-   "line": 595,
+   "line": 601,
    "method_of": "logic.common.changes.ChangeJournal",
    "module": "logic.common.changes",
    "ok": true,
@@ -7514,11 +7516,11 @@
    "source_sha": "0c00938ae5bf39e6"
   },
   "logic.common.changes.ChangeJournal._past_file_cap_reason": {
-   "end_line": 600,
+   "end_line": 606,
    "kind": "method",
    "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00abchanges\u00bb.\u00abChangeJournal\u00bb.\u00ab_past_file_cap_reason\u00bb",
    "lean_file": "spec/PyExtracted/Src/Logic/Common/Changes.lean",
-   "line": 598,
+   "line": 604,
    "method_of": "logic.common.changes.ChangeJournal",
    "module": "logic.common.changes",
    "ok": true,
@@ -7537,11 +7539,11 @@
    "source_sha": "9dc5a76c9aac5fa4"
   },
   "logic.common.changes.ChangeJournal._read": {
-   "end_line": 593,
-   "line": 583,
+   "end_line": 599,
+   "line": 589,
    "module": "logic.common.changes",
    "ok": false,
-   "reason": "type:os.stat_result: expr line 589 (line 589)",
+   "reason": "type:os.stat_result: expr line 595 (line 595)",
    "reason_key": "type:os.stat_result"
   },
   "logic.common.changes.ChangeJournal._revert_one": {
@@ -7555,19 +7557,19 @@
   },
   "logic.common.changes.ChangeJournal._snapshot": {
    "blocked_by": "logic.common.changes.ChangeJournal._read",
-   "end_line": 581,
-   "line": 567,
+   "end_line": 587,
+   "line": 573,
    "module": "logic.common.changes",
    "ok": false,
    "reason": "calls logic.common.changes.ChangeJournal._read (type:os.stat_result)",
    "reason_key": "calls-blocked"
   },
   "logic.common.changes.ChangeJournal._too_large_reason": {
-   "end_line": 604,
+   "end_line": 610,
    "kind": "method",
    "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00abchanges\u00bb.\u00abChangeJournal\u00bb.\u00ab_too_large_reason\u00bb",
    "lean_file": "spec/PyExtracted/Src/Logic/Common/Changes.lean",
-   "line": 602,
+   "line": 608,
    "method_of": "logic.common.changes.ChangeJournal",
    "module": "logic.common.changes",
    "ok": true,
@@ -7653,6 +7655,15 @@
    "ok": false,
    "reason": "varargs: logic.common.changes.ChangeJournal.from_changes",
    "reason_key": "varargs"
+  },
+  "logic.common.changes.ChangeJournal.holds": {
+   "blocked_by": "logic.common.changes.ChangeJournal._display",
+   "end_line": 563,
+   "line": 559,
+   "module": "logic.common.changes",
+   "ok": false,
+   "reason": "calls logic.common.changes.ChangeJournal._display (calls-blocked)",
+   "reason_key": "calls-blocked"
   },
   "logic.common.changes.ChangeJournal.observe": {
    "end_line": 401,
@@ -8021,7 +8032,7 @@
    "source_sha": ""
   },
   "logic.common.changes._decode": {
-   "end_line": 681,
+   "end_line": 687,
    "ext": {
     "builtins.bytes.decode": {
      "kind": "method",
@@ -8035,7 +8046,7 @@
    "kind": "function",
    "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00abchanges\u00bb.\u00ab_decode\u00bb",
    "lean_file": "spec/PyExtracted/Src/Logic/Common/Changes.lean",
-   "line": 680,
+   "line": 686,
    "module": "logic.common.changes",
    "ok": true,
    "params": [
@@ -8084,19 +8095,19 @@
    "source_sha": "f4d03e6b0301d66f"
   },
   "logic.common.changes._file_digest": {
-   "end_line": 677,
-   "line": 662,
+   "end_line": 683,
+   "line": 668,
    "module": "logic.common.changes",
    "ok": false,
-   "reason": "builtin:getattr (line 670)",
+   "reason": "builtin:getattr (line 676)",
    "reason_key": "builtin:getattr"
   },
   "logic.common.changes._is_text": {
-   "end_line": 693,
-   "line": 684,
+   "end_line": 699,
+   "line": 690,
    "module": "logic.common.changes",
    "ok": false,
-   "reason": "expr:BytesExpr (line 687)",
+   "reason": "expr:BytesExpr (line 693)",
    "reason_key": "expr:BytesExpr"
   },
   "logic.common.changes._side_print": {
@@ -8236,11 +8247,11 @@
    "source_sha": "e573523aa7c122c4"
   },
   "logic.common.changes.track_changes": {
-   "end_line": 656,
-   "line": 607,
+   "end_line": 662,
+   "line": 613,
    "module": "logic.common.changes",
    "ok": false,
-   "reason": "method:any.has_tool (line 628)",
+   "reason": "method:any.has_tool (line 634)",
    "reason_key": "method:any.has_tool"
   },
   "logic.common.context.ContextBudget.__init__": {
@@ -11759,12 +11770,76 @@
    "reason_key": "calls-blocked"
   },
   "logic.common.repository._git_environment": {
+   "calls": [
+    "logic.common.environment.child_environment",
+    "logic.common.repository._outside_path"
+   ],
    "end_line": 272,
+   "ext": {
+    "os.path.realpath": {
+     "kind": "call",
+     "raises": [],
+     "ret": {
+      "kind": "str"
+     },
+     "targets": [
+      {
+       "global": "os",
+       "module": "logic.common.repository",
+       "path": [
+        "path",
+        "realpath"
+       ]
+      }
+     ]
+    },
+    "pathlib.Path": {
+     "kind": "new",
+     "raises": [],
+     "ret": {
+      "kind": "ext",
+      "name": "pathlib.Path"
+     },
+     "targets": [
+      {
+       "global": "Path",
+       "module": "logic.common.repository",
+       "path": []
+      }
+     ]
+    }
+   },
+   "globals": [
+    "os.devnull",
+    "os.pathsep"
+   ],
+   "kind": "function",
+   "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00abrepository\u00bb.\u00ab_git_environment\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/Common/Repository.lean",
    "line": 246,
    "module": "logic.common.repository",
-   "ok": false,
-   "reason": "mutates-shared-container: environment (line 253)",
-   "reason_key": "mutates-shared-container"
+   "ok": true,
+   "params": [
+    [
+     "root",
+     {
+      "kind": "ext",
+      "name": "pathlib.Path"
+     }
+    ]
+   ],
+   "ret": {
+    "args": [
+     {
+      "kind": "str"
+     },
+     {
+      "kind": "str"
+     }
+    ],
+    "kind": "dict"
+   },
+   "source_sha": "453bf24589a4d8e1"
   },
   "logic.common.repository._git_program": {
    "calls": [
@@ -28694,11 +28769,11 @@
     "logic.workflows.staged.EARLIER_CHECK_PREFIX",
     "logic.workflows.stages.VALIDATE_SCRATCH_DIRECTORY"
    ],
-   "end_line": 1351,
+   "end_line": 1356,
    "kind": "const",
    "lean": "Py.\u00ablogic\u00bb.\u00abworkflows\u00bb.\u00abstaged\u00bb.\u00abEARLIER_CHECKS_NOTICE\u00bb",
    "lean_file": "spec/PyExtracted/Src/Logic/Workflows/Staged.lean",
-   "line": 1343,
+   "line": 1348,
    "module": "logic.workflows.staged",
    "ok": true,
    "params": [],
@@ -28708,11 +28783,11 @@
    "source_sha": ""
   },
   "logic.workflows.staged.EARLIER_CHECK_PREFIX": {
-   "end_line": 1339,
+   "end_line": 1344,
    "kind": "const",
    "lean": "Py.\u00ablogic\u00bb.\u00abworkflows\u00bb.\u00abstaged\u00bb.\u00abEARLIER_CHECK_PREFIX\u00bb",
    "lean_file": "spec/PyExtracted/Src/Logic/Workflows/Staged.lean",
-   "line": 1339,
+   "line": 1344,
    "module": "logic.workflows.staged",
    "ok": true,
    "params": [],
@@ -28726,11 +28801,11 @@
     "logic.workflows.staged.EARLIER_CHECK_PREFIX",
     "logic.workflows.stages.VALIDATE_SCRATCH_DIRECTORY"
    ],
-   "end_line": 1365,
+   "end_line": 1370,
    "kind": "const",
    "lean": "Py.\u00ablogic\u00bb.\u00abworkflows\u00bb.\u00abstaged\u00bb.\u00abRECHECK_CHECKS_NOTICE\u00bb",
    "lean_file": "spec/PyExtracted/Src/Logic/Workflows/Staged.lean",
-   "line": 1357,
+   "line": 1362,
    "module": "logic.workflows.staged",
    "ok": true,
    "params": [],
@@ -28777,8 +28852,8 @@
   },
   "logic.workflows.staged.StagedWorkflow._adopt": {
    "blocked_by": "logic.requirements.parse_requirements",
-   "end_line": 1179,
-   "line": 1140,
+   "end_line": 1182,
+   "line": 1143,
    "module": "logic.workflows.staged",
    "ok": false,
    "reason": "calls logic.requirements.parse_requirements (unpack-non-tuple)",
@@ -28794,53 +28869,53 @@
    "reason_key": "type-blocked"
   },
   "logic.workflows.staged.StagedWorkflow._build_agent": {
-   "end_line": 1138,
-   "line": 1086,
+   "end_line": 1141,
+   "line": 1089,
    "module": "logic.workflows.staged",
    "ok": false,
-   "reason": "call-kwargs-into-**: logic.workflows.stages.StageAgent.__init__ (line 1101)",
+   "reason": "call-kwargs-into-**: logic.workflows.stages.StageAgent.__init__ (line 1104)",
    "reason_key": "call-kwargs-into-**"
   },
   "logic.workflows.staged.StagedWorkflow._call_stage": {
-   "end_line": 1084,
-   "line": 1058,
+   "end_line": 1087,
+   "line": 1061,
    "module": "logic.workflows.staged",
    "ok": false,
-   "reason": "iterate: Py.Value (line 1080)",
+   "reason": "iterate: Py.Value (line 1083)",
    "reason_key": "iterate"
   },
   "logic.workflows.staged.StagedWorkflow._check_cancelled": {
    "blocked_by": "logic.common.cancel.CancelToken.reason",
-   "end_line": 1316,
-   "line": 1300,
+   "end_line": 1321,
+   "line": 1303,
    "module": "logic.workflows.staged",
    "ok": false,
    "reason": "calls logic.common.cancel.CancelToken.reason (class:logic.common.cancel._Request)",
    "reason_key": "calls-blocked"
   },
   "logic.workflows.staged.StagedWorkflow._check_time": {
-   "end_line": 1278,
-   "line": 1268,
+   "end_line": 1281,
+   "line": 1271,
    "module": "logic.workflows.staged",
    "ok": false,
-   "reason": "raise-expr (line 1278)",
+   "reason": "raise-expr (line 1281)",
    "reason_key": "raise-expr"
   },
   "logic.workflows.staged.StagedWorkflow._final_answer": {
    "blocked_by": "logic.requirements.summarise",
-   "end_line": 1333,
-   "line": 1321,
+   "end_line": 1338,
+   "line": 1326,
    "module": "logic.workflows.staged",
    "ok": false,
    "reason": "calls logic.requirements.summarise (sorted-of)",
    "reason_key": "calls-blocked"
   },
   "logic.workflows.staged.StagedWorkflow._index_of": {
-   "end_line": 1319,
+   "end_line": 1324,
    "kind": "method",
    "lean": "Py.\u00ablogic\u00bb.\u00abworkflows\u00bb.\u00abstaged\u00bb.\u00abStagedWorkflow\u00bb.\u00ab_index_of\u00bb",
    "lean_file": "spec/PyExtracted/Src/Logic/Workflows/Staged.lean",
-   "line": 1318,
+   "line": 1323,
    "method_of": "logic.workflows.staged.StagedWorkflow",
    "module": "logic.workflows.staged",
    "ok": true,
@@ -28866,42 +28941,42 @@
   },
   "logic.workflows.staged.StagedWorkflow._judge": {
    "blocked_by": "logic.workflows.verdict.derive_verdict",
-   "end_line": 1266,
-   "line": 1259,
+   "end_line": 1269,
+   "line": 1262,
    "module": "logic.workflows.staged",
    "ok": false,
    "reason": "calls logic.workflows.verdict.derive_verdict (is-compare)",
    "reason_key": "calls-blocked"
   },
   "logic.workflows.staged.StagedWorkflow._keep_ledger": {
-   "end_line": 1056,
-   "line": 1018,
+   "end_line": 1059,
+   "line": 1021,
    "module": "logic.workflows.staged",
    "ok": false,
-   "reason": "replace-of: Py.Value (line 1043)",
+   "reason": "replace-of: Py.Value (line 1046)",
    "reason_key": "replace-of"
   },
   "logic.workflows.staged.StagedWorkflow._out_of_time": {
    "blocked_by": "logic.limits.describe_limit",
-   "end_line": 1297,
-   "line": 1281,
+   "end_line": 1300,
+   "line": 1284,
    "module": "logic.workflows.staged",
    "ok": false,
    "reason": "calls logic.limits.describe_limit (format-spec)",
    "reason_key": "calls-blocked"
   },
   "logic.workflows.staged.StagedWorkflow._precedes": {
-   "end_line": 1255,
-   "line": 1248,
+   "end_line": 1258,
+   "line": 1251,
    "module": "logic.workflows.staged",
    "ok": false,
-   "reason": "builtin:next (line 1250)",
+   "reason": "builtin:next (line 1253)",
    "reason_key": "builtin:next"
   },
   "logic.workflows.staged.StagedWorkflow._repair_format": {
    "blocked_by": "logic.common.agent.BaseAgent.repair_output",
-   "end_line": 1016,
-   "line": 982,
+   "end_line": 1019,
+   "line": 985,
    "module": "logic.workflows.staged",
    "ok": false,
    "reason": "calls logic.common.agent.BaseAgent.repair_output (virtual-call)",
@@ -28909,7 +28984,7 @@
   },
   "logic.workflows.staged.StagedWorkflow._review_plan": {
    "blocked_by": "logic.requirements.format_requirements",
-   "end_line": 829,
+   "end_line": 831,
    "line": 764,
    "module": "logic.workflows.staged",
    "ok": false,
@@ -28917,17 +28992,17 @@
    "reason_key": "calls-blocked"
   },
   "logic.workflows.staged.StagedWorkflow._run_stage": {
-   "end_line": 980,
-   "line": 831,
+   "end_line": 983,
+   "line": 833,
    "module": "logic.workflows.staged",
    "ok": false,
-   "reason": "nested-def (line 861)",
+   "reason": "nested-def (line 863)",
    "reason_key": "nested-def"
   },
   "logic.workflows.staged.StagedWorkflow._stage_prompt": {
    "blocked_by": "logic.requirements.format_requirements",
-   "end_line": 1246,
-   "line": 1183,
+   "end_line": 1249,
+   "line": 1186,
    "module": "logic.workflows.staged",
    "ok": false,
    "reason": "calls logic.requirements.format_requirements (star-expr)",
@@ -29267,122 +29342,122 @@
    "source_sha": ""
   },
   "logic.workflows.staged._Emitter.__init__": {
-   "end_line": 1659,
-   "line": 1652,
+   "end_line": 1674,
+   "line": 1667,
    "module": "logic.workflows.staged",
    "ok": false,
-   "reason": "local-import (line 1655)",
+   "reason": "local-import (line 1670)",
    "reason_key": "local-import"
   },
   "logic.workflows.staged._Emitter._emit": {
-   "end_line": 1798,
-   "line": 1797,
+   "end_line": 1813,
+   "line": 1812,
    "module": "logic.workflows.staged",
    "ok": false,
    "reason": "varargs: logic.workflows.staged._Emitter._emit",
    "reason_key": "varargs"
   },
   "logic.workflows.staged._Emitter.add_usage": {
-   "end_line": 1667,
-   "line": 1661,
+   "end_line": 1682,
+   "line": 1676,
    "module": "logic.workflows.staged",
    "ok": false,
-   "reason": "local-import (line 1662)",
+   "reason": "local-import (line 1677)",
    "reason_key": "local-import"
   },
   "logic.workflows.staged._Emitter.loopback": {
-   "end_line": 1783,
-   "line": 1766,
+   "end_line": 1798,
+   "line": 1781,
    "module": "logic.workflows.staged",
    "ok": false,
-   "reason": "call-kwargs-into-**: logic.workflows.staged._Emitter._emit (line 1775)",
+   "reason": "call-kwargs-into-**: logic.workflows.staged._Emitter._emit (line 1790)",
    "reason_key": "call-kwargs-into-**"
   },
   "logic.workflows.staged._Emitter.plan_review_requested": {
-   "end_line": 1754,
-   "line": 1747,
+   "end_line": 1769,
+   "line": 1762,
    "module": "logic.workflows.staged",
    "ok": false,
-   "reason": "call-kwargs-into-**: logic.workflows.staged._Emitter._emit (line 1748)",
+   "reason": "call-kwargs-into-**: logic.workflows.staged._Emitter._emit (line 1763)",
    "reason_key": "call-kwargs-into-**"
   },
   "logic.workflows.staged._Emitter.plan_reviewed": {
-   "end_line": 1764,
-   "line": 1756,
+   "end_line": 1779,
+   "line": 1771,
    "module": "logic.workflows.staged",
    "ok": false,
-   "reason": "call-kwargs-into-**: logic.workflows.staged._Emitter._emit (line 1757)",
+   "reason": "call-kwargs-into-**: logic.workflows.staged._Emitter._emit (line 1772)",
    "reason_key": "call-kwargs-into-**"
   },
   "logic.workflows.staged._Emitter.stage_finished": {
-   "end_line": 1729,
-   "line": 1718,
-   "module": "logic.workflows.staged",
-   "ok": false,
-   "reason": "call-kwargs-into-**: logic.workflows.staged._Emitter._emit (line 1719)",
-   "reason_key": "call-kwargs-into-**"
-  },
-  "logic.workflows.staged._Emitter.stage_output": {
-   "end_line": 1696,
-   "line": 1695,
-   "module": "logic.workflows.staged",
-   "ok": false,
-   "reason": "call-kwargs-into-**: logic.workflows.staged._Emitter._emit (line 1696)",
-   "reason_key": "call-kwargs-into-**"
-  },
-  "logic.workflows.staged._Emitter.stage_repaired": {
-   "end_line": 1716,
-   "line": 1708,
-   "module": "logic.workflows.staged",
-   "ok": false,
-   "reason": "call-kwargs-into-**: logic.workflows.staged._Emitter._emit (line 1710)",
-   "reason_key": "call-kwargs-into-**"
-  },
-  "logic.workflows.staged._Emitter.stage_retry": {
-   "end_line": 1706,
-   "line": 1698,
-   "module": "logic.workflows.staged",
-   "ok": false,
-   "reason": "call-kwargs-into-**: logic.workflows.staged._Emitter._emit (line 1699)",
-   "reason_key": "call-kwargs-into-**"
-  },
-  "logic.workflows.staged._Emitter.stage_started": {
-   "end_line": 1693,
-   "line": 1683,
-   "module": "logic.workflows.staged",
-   "ok": false,
-   "reason": "call-kwargs-into-**: logic.workflows.staged._Emitter._emit (line 1685)",
-   "reason_key": "call-kwargs-into-**"
-  },
-  "logic.workflows.staged._Emitter.verdict": {
-   "end_line": 1745,
-   "line": 1731,
+   "end_line": 1744,
+   "line": 1733,
    "module": "logic.workflows.staged",
    "ok": false,
    "reason": "call-kwargs-into-**: logic.workflows.staged._Emitter._emit (line 1734)",
    "reason_key": "call-kwargs-into-**"
   },
-  "logic.workflows.staged._Emitter.workflow_finished": {
-   "end_line": 1795,
-   "line": 1785,
+  "logic.workflows.staged._Emitter.stage_output": {
+   "end_line": 1711,
+   "line": 1710,
    "module": "logic.workflows.staged",
    "ok": false,
-   "reason": "call-kwargs-into-**: logic.workflows.staged._Emitter._emit (line 1788)",
+   "reason": "call-kwargs-into-**: logic.workflows.staged._Emitter._emit (line 1711)",
+   "reason_key": "call-kwargs-into-**"
+  },
+  "logic.workflows.staged._Emitter.stage_repaired": {
+   "end_line": 1731,
+   "line": 1723,
+   "module": "logic.workflows.staged",
+   "ok": false,
+   "reason": "call-kwargs-into-**: logic.workflows.staged._Emitter._emit (line 1725)",
+   "reason_key": "call-kwargs-into-**"
+  },
+  "logic.workflows.staged._Emitter.stage_retry": {
+   "end_line": 1721,
+   "line": 1713,
+   "module": "logic.workflows.staged",
+   "ok": false,
+   "reason": "call-kwargs-into-**: logic.workflows.staged._Emitter._emit (line 1714)",
+   "reason_key": "call-kwargs-into-**"
+  },
+  "logic.workflows.staged._Emitter.stage_started": {
+   "end_line": 1708,
+   "line": 1698,
+   "module": "logic.workflows.staged",
+   "ok": false,
+   "reason": "call-kwargs-into-**: logic.workflows.staged._Emitter._emit (line 1700)",
+   "reason_key": "call-kwargs-into-**"
+  },
+  "logic.workflows.staged._Emitter.verdict": {
+   "end_line": 1760,
+   "line": 1746,
+   "module": "logic.workflows.staged",
+   "ok": false,
+   "reason": "call-kwargs-into-**: logic.workflows.staged._Emitter._emit (line 1749)",
+   "reason_key": "call-kwargs-into-**"
+  },
+  "logic.workflows.staged._Emitter.workflow_finished": {
+   "end_line": 1810,
+   "line": 1800,
+   "module": "logic.workflows.staged",
+   "ok": false,
+   "reason": "call-kwargs-into-**: logic.workflows.staged._Emitter._emit (line 1803)",
    "reason_key": "call-kwargs-into-**"
   },
   "logic.workflows.staged._Emitter.workflow_started": {
-   "end_line": 1681,
-   "line": 1669,
+   "end_line": 1696,
+   "line": 1684,
    "module": "logic.workflows.staged",
    "ok": false,
-   "reason": "call-kwargs-into-**: logic.workflows.staged._Emitter._emit (line 1673)",
+   "reason": "call-kwargs-into-**: logic.workflows.staged._Emitter._emit (line 1688)",
    "reason_key": "call-kwargs-into-**"
   },
   "logic.workflows.staged._FINISHED": {
-   "end_line": 1576,
+   "end_line": 1581,
    "kind": "outside-global",
    "lean": "Py.\u00ablogic\u00bb.\u00abworkflows\u00bb.\u00abstaged\u00bb.\u00ab_FINISHED\u00bb",
-   "line": 1576,
+   "line": 1581,
    "module": "logic.workflows.staged",
    "ok": true,
    "params": [],
@@ -29702,11 +29777,11 @@
    "source_sha": ""
   },
   "logic.workflows.staged._MAX_KEPT_CHECKS": {
-   "end_line": 1340,
+   "end_line": 1345,
    "kind": "const",
    "lean": "Py.\u00ablogic\u00bb.\u00abworkflows\u00bb.\u00abstaged\u00bb.\u00ab_MAX_KEPT_CHECKS\u00bb",
    "lean_file": "spec/PyExtracted/Src/Logic/Workflows/Staged.lean",
-   "line": 1340,
+   "line": 1345,
    "module": "logic.workflows.staged",
    "ok": true,
    "params": [],
@@ -29716,11 +29791,11 @@
    "source_sha": ""
   },
   "logic.workflows.staged._MAX_KEPT_CHECK_BYTES": {
-   "end_line": 1341,
+   "end_line": 1346,
    "kind": "const",
    "lean": "Py.\u00ablogic\u00bb.\u00abworkflows\u00bb.\u00abstaged\u00bb.\u00ab_MAX_KEPT_CHECK_BYTES\u00bb",
    "lean_file": "spec/PyExtracted/Src/Logic/Workflows/Staged.lean",
-   "line": 1341,
+   "line": 1346,
    "module": "logic.workflows.staged",
    "ok": true,
    "params": [],
@@ -30116,11 +30191,11 @@
    "source_sha": "faf0e6eab1e23e95"
   },
   "logic.workflows.staged._as_sentence": {
-   "end_line": 1447,
+   "end_line": 1452,
    "kind": "function",
    "lean": "Py.\u00ablogic\u00bb.\u00abworkflows\u00bb.\u00abstaged\u00bb.\u00ab_as_sentence\u00bb",
    "lean_file": "spec/PyExtracted/Src/Logic/Workflows/Staged.lean",
-   "line": 1439,
+   "line": 1444,
    "module": "logic.workflows.staged",
    "ok": true,
    "params": [
@@ -30146,11 +30221,11 @@
    "reason_key": "calls-blocked"
   },
   "logic.workflows.staged._bound_reason": {
-   "end_line": 1646,
-   "line": 1641,
+   "end_line": 1661,
+   "line": 1656,
    "module": "logic.workflows.staged",
    "ok": false,
-   "reason": "isinstance-class: logic.errors.TimeBudgetExhausted (line 1644)",
+   "reason": "isinstance-class: logic.errors.TimeBudgetExhausted (line 1659)",
    "reason_key": "isinstance-class"
   },
   "logic.workflows.staged._bounds_from_tuning": {
@@ -30186,47 +30261,13 @@
    "source_sha": "ad085a91bf13277d"
   },
   "logic.workflows.staged._cancellation_message": {
-   "calls": [
-    "logic.workflows.staged._what_was_kept"
-   ],
-   "end_line": 1621,
-   "kind": "function",
-   "lean": "Py.\u00ablogic\u00bb.\u00abworkflows\u00bb.\u00abstaged\u00bb.\u00ab_cancellation_message\u00bb",
-   "lean_file": "spec/PyExtracted/Src/Logic/Workflows/Staged.lean",
-   "line": 1606,
+   "blocked_by": "logic.workflows.staged._what_was_kept",
+   "end_line": 1627,
+   "line": 1611,
    "module": "logic.workflows.staged",
-   "ok": true,
-   "params": [
-    [
-     "stage",
-     {
-      "kind": "str"
-     }
-    ],
-    [
-     "memory",
-     {
-      "kind": "ref",
-      "name": "logic.common.memory.RequestMemory"
-     }
-    ],
-    [
-     "reason",
-     {
-      "kind": "str"
-     }
-    ],
-    [
-     "review",
-     {
-      "kind": "str"
-     }
-    ]
-   ],
-   "ret": {
-    "kind": "str"
-   },
-   "source_sha": "dae40591903de6bb"
+   "ok": false,
+   "reason": "calls logic.workflows.staged._what_was_kept (calls-blocked)",
+   "reason_key": "calls-blocked"
   },
   "logic.workflows.staged._changes_end": {
    "end_line": 463,
@@ -30391,11 +30432,11 @@
    "source_sha": "b6080197f614a15a"
   },
   "logic.workflows.staged._keep_checks": {
-   "end_line": 1477,
-   "line": 1450,
+   "end_line": 1482,
+   "line": 1455,
    "module": "logic.workflows.staged",
    "ok": false,
-   "reason": "attr-of: Py.Value.root (line 1455)",
+   "reason": "attr-of: Py.Value.root (line 1460)",
    "reason_key": "attr-of"
   },
   "logic.workflows.staged._object_ends": {
@@ -30478,11 +30519,11 @@
     "logic.workflows.staged._as_sentence",
     "logic.workflows.stages.VALIDATE"
    ],
-   "end_line": 1393,
+   "end_line": 1398,
    "kind": "function",
    "lean": "Py.\u00ablogic\u00bb.\u00abworkflows\u00bb.\u00abstaged\u00bb.\u00ab_recheck\u00bb",
    "lean_file": "spec/PyExtracted/Src/Logic/Workflows/Staged.lean",
-   "line": 1368,
+   "line": 1373,
    "module": "logic.workflows.staged",
    "ok": true,
    "params": [
@@ -30502,27 +30543,27 @@
   },
   "logic.workflows.staged._recorded_changes": {
    "blocked_by": "logic.workflows.base.WorkflowRequest",
-   "end_line": 1638,
-   "line": 1636,
+   "end_line": 1653,
+   "line": 1651,
    "module": "logic.workflows.staged",
    "ok": false,
    "reason": "uses type logic.workflows.base.WorkflowRequest",
    "reason_key": "type-blocked"
   },
   "logic.workflows.staged._remove_scratch": {
-   "end_line": 1529,
-   "line": 1515,
+   "end_line": 1534,
+   "line": 1520,
    "module": "logic.workflows.staged",
    "ok": false,
-   "reason": "attr-of: Py.Value.root (line 1527)",
+   "reason": "attr-of: Py.Value.root (line 1532)",
    "reason_key": "attr-of"
   },
   "logic.workflows.staged._restore_checks": {
-   "end_line": 1495,
-   "line": 1480,
+   "end_line": 1500,
+   "line": 1485,
    "module": "logic.workflows.staged",
    "ok": false,
-   "reason": "attr-of: Py.Value.root (line 1487)",
+   "reason": "attr-of: Py.Value.root (line 1492)",
    "reason_key": "attr-of"
   },
   "logic.workflows.staged._retry_pause": {
@@ -30553,11 +30594,11 @@
    "calls": [
     "logic.common.memory.RequestMemory.files_changed"
    ],
-   "end_line": 1603,
+   "end_line": 1608,
    "kind": "function",
    "lean": "Py.\u00ablogic\u00bb.\u00abworkflows\u00bb.\u00abstaged\u00bb.\u00ab_revision_feedback\u00bb",
    "lean_file": "spec/PyExtracted/Src/Logic/Workflows/Staged.lean",
-   "line": 1586,
+   "line": 1591,
    "module": "logic.workflows.staged",
    "ok": true,
    "params": [
@@ -30622,11 +30663,11 @@
    "calls": [
     "logic.requirements.REQUIREMENT_TEXT_FIXED"
    ],
-   "end_line": 1583,
+   "end_line": 1588,
    "kind": "function",
    "lean": "Py.\u00ablogic\u00bb.\u00abworkflows\u00bb.\u00abstaged\u00bb.\u00ab_text_kept_feedback\u00bb",
    "lean_file": "spec/PyExtracted/Src/Logic/Workflows/Staged.lean",
-   "line": 1579,
+   "line": 1584,
    "module": "logic.workflows.staged",
    "ok": true,
    "params": [
@@ -30648,27 +30689,27 @@
    "source_sha": "6561120c7a7a9436"
   },
   "logic.workflows.staged._track_changes": {
-   "end_line": 1549,
-   "line": 1532,
+   "end_line": 1554,
+   "line": 1537,
    "module": "logic.workflows.staged",
    "ok": false,
-   "reason": "attr: logic.common.memory.RequestMemory.note_file_changed (line 1547)",
+   "reason": "attr: logic.common.memory.RequestMemory.note_file_changed (line 1552)",
    "reason_key": "attr"
   },
   "logic.workflows.staged._track_commands": {
-   "end_line": 1572,
-   "line": 1552,
+   "end_line": 1577,
+   "line": 1557,
    "module": "logic.workflows.staged",
    "ok": false,
-   "reason": "nested-def (line 1561)",
+   "reason": "nested-def (line 1566)",
    "reason_key": "nested-def"
   },
   "logic.workflows.staged._unchecked_attempt": {
-   "end_line": 1403,
+   "end_line": 1408,
    "kind": "function",
    "lean": "Py.\u00ablogic\u00bb.\u00abworkflows\u00bb.\u00abstaged\u00bb.\u00ab_unchecked_attempt\u00bb",
    "lean_file": "spec/PyExtracted/Src/Logic/Workflows/Staged.lean",
-   "line": 1396,
+   "line": 1401,
    "module": "logic.workflows.staged",
    "ok": true,
    "params": [
@@ -30695,46 +30736,23 @@
    "reason_key": "calls-blocked"
   },
   "logic.workflows.staged._what_was_kept": {
-   "calls": [
-    "logic.common.memory.RequestMemory.artifacts",
-    "logic.common.memory.RequestMemory.files_changed"
-   ],
-   "end_line": 1633,
-   "kind": "function",
-   "lean": "Py.\u00ablogic\u00bb.\u00abworkflows\u00bb.\u00abstaged\u00bb.\u00ab_what_was_kept\u00bb",
-   "lean_file": "spec/PyExtracted/Src/Logic/Workflows/Staged.lean",
-   "line": 1624,
+   "blocked_by": "logic.common.changes.ChangeJournal.holds",
+   "end_line": 1648,
+   "line": 1630,
    "module": "logic.workflows.staged",
-   "ok": true,
-   "params": [
-    [
-     "memory",
-     {
-      "kind": "ref",
-      "name": "logic.common.memory.RequestMemory"
-     }
-    ],
-    [
-     "review",
-     {
-      "kind": "str"
-     }
-    ]
-   ],
-   "ret": {
-    "kind": "str"
-   },
-   "source_sha": "9ff9e5203ea4309c"
+   "ok": false,
+   "reason": "calls logic.common.changes.ChangeJournal.holds (calls-blocked)",
+   "reason_key": "calls-blocked"
   },
   "logic.workflows.staged._with_unconfirmed": {
    "calls": [
     "logic.workflows.staged._as_sentence"
    ],
-   "end_line": 1436,
+   "end_line": 1441,
    "kind": "function",
    "lean": "Py.\u00ablogic\u00bb.\u00abworkflows\u00bb.\u00abstaged\u00bb.\u00ab_with_unconfirmed\u00bb",
    "lean_file": "spec/PyExtracted/Src/Logic/Workflows/Staged.lean",
-   "line": 1406,
+   "line": 1411,
    "module": "logic.workflows.staged",
    "ok": true,
    "params": [
@@ -30814,11 +30832,11 @@
    "source_sha": "7f0c225070308e1c"
   },
   "logic.workflows.staged._write_fresh": {
-   "end_line": 1512,
-   "line": 1498,
+   "end_line": 1517,
+   "line": 1503,
    "module": "logic.workflows.staged",
    "ok": false,
-   "reason": "method:any.unlink (line 1507)",
+   "reason": "method:any.unlink (line 1512)",
    "reason_key": "method:any.unlink"
   },
   "logic.workflows.staged.asks_for_no_changes": {
@@ -31789,8 +31807,8 @@
   },
   "tui.activity.ActivityIndicator._append_thought": {
    "blocked_by": "tui.activity.ActivityIndicator._refresh",
-   "end_line": 666,
-   "line": 655,
+   "end_line": 671,
+   "line": 660,
    "module": "tui.activity",
    "ok": false,
    "reason": "calls tui.activity.ActivityIndicator._refresh (method:update)",
@@ -31798,30 +31816,30 @@
   },
   "tui.activity.ActivityIndicator._flush_thought": {
    "blocked_by": "tui.render.thinking_summary",
-   "end_line": 686,
-   "line": 668,
+   "end_line": 691,
+   "line": 673,
    "module": "tui.activity",
    "ok": false,
    "reason": "calls tui.render.thinking_summary (mutates-shared-container)",
    "reason_key": "calls-blocked"
   },
   "tui.activity.ActivityIndicator._frame": {
-   "end_line": 698,
-   "line": 690,
+   "end_line": 703,
+   "line": 695,
    "module": "tui.activity",
    "ok": false,
-   "reason": "mutates-shared-container: line (line 694)",
+   "reason": "mutates-shared-container: line (line 699)",
    "reason_key": "mutates-shared-container"
   },
   "tui.activity.ActivityIndicator._hint": {
    "calls": [
     "tui.activity.ActivityIndicator.keys_captured"
    ],
-   "end_line": 737,
+   "end_line": 742,
    "kind": "method",
    "lean": "Py.\u00abtui\u00bb.\u00abactivity\u00bb.\u00abActivityIndicator\u00bb.\u00ab_hint\u00bb",
    "lean_file": "spec/PyExtracted/Src/Tui/Activity.lean",
-   "line": 730,
+   "line": 735,
    "method_of": "tui.activity.ActivityIndicator",
    "module": "tui.activity",
    "ok": true,
@@ -31840,11 +31858,11 @@
    "source_sha": "feccf24ec0cc51ef"
   },
   "tui.activity.ActivityIndicator._on_agent_cancelled": {
-   "end_line": 537,
-   "line": 512,
+   "end_line": 542,
+   "line": 517,
    "module": "tui.activity",
    "ok": false,
-   "reason": "is-compare: Py.Value is Bool (line 521)",
+   "reason": "is-compare: Py.Value is Bool (line 526)",
    "reason_key": "is-compare"
   },
   "tui.activity.ActivityIndicator._on_agent_context_thrashing": {
@@ -31852,7 +31870,7 @@
     "tui.activity.ActivityIndicator._print_above",
     "tui.theme.THEME"
    ],
-   "end_line": 563,
+   "end_line": 568,
    "ext": {
     "rich.text.Text": {
      "kind": "new",
@@ -31873,7 +31891,7 @@
    "kind": "method",
    "lean": "Py.\u00abtui\u00bb.\u00abactivity\u00bb.\u00abActivityIndicator\u00bb.\u00ab_on_agent_context_thrashing\u00bb",
    "lean_file": "spec/PyExtracted/Src/Tui/Activity.lean",
-   "line": 562,
+   "line": 567,
    "method_of": "tui.activity.ActivityIndicator",
    "module": "tui.activity",
    "ok": true,
@@ -31900,8 +31918,8 @@
   },
   "tui.activity.ActivityIndicator._on_agent_nudged": {
    "blocked_by": "tui.activity.ActivityIndicator._refresh",
-   "end_line": 606,
-   "line": 592,
+   "end_line": 611,
+   "line": 597,
    "module": "tui.activity",
    "ok": false,
    "reason": "calls tui.activity.ActivityIndicator._refresh (method:update)",
@@ -31930,7 +31948,7 @@
     "tui.activity.ActivityIndicator._print_above",
     "tui.theme.THEME"
    ],
-   "end_line": 546,
+   "end_line": 551,
    "ext": {
     "rich.text.Text": {
      "kind": "new",
@@ -31951,7 +31969,7 @@
    "kind": "method",
    "lean": "Py.\u00abtui\u00bb.\u00abactivity\u00bb.\u00abActivityIndicator\u00bb.\u00ab_on_agent_round_cap_reached\u00bb",
    "lean_file": "spec/PyExtracted/Src/Tui/Activity.lean",
-   "line": 539,
+   "line": 544,
    "method_of": "tui.activity.ActivityIndicator",
    "module": "tui.activity",
    "ok": true,
@@ -31981,7 +31999,7 @@
     "tui.activity.ActivityIndicator._print_above",
     "tui.theme.THEME"
    ],
-   "end_line": 560,
+   "end_line": 565,
    "ext": {
     "rich.text.Text": {
      "kind": "new",
@@ -32002,7 +32020,7 @@
    "kind": "method",
    "lean": "Py.\u00abtui\u00bb.\u00abactivity\u00bb.\u00abActivityIndicator\u00bb.\u00ab_on_agent_stalled\u00bb",
    "lean_file": "spec/PyExtracted/Src/Tui/Activity.lean",
-   "line": 559,
+   "line": 564,
    "method_of": "tui.activity.ActivityIndicator",
    "module": "tui.activity",
    "ok": true,
@@ -32064,18 +32082,18 @@
    "reason_key": "calls-blocked"
   },
   "tui.activity.ActivityIndicator._on_context_window_changed": {
-   "end_line": 590,
-   "line": 580,
+   "end_line": 595,
+   "line": 585,
    "module": "tui.activity",
    "ok": false,
-   "reason": "format-spec (line 587)",
+   "reason": "format-spec (line 592)",
    "reason_key": "format-spec"
   },
   "tui.activity.ActivityIndicator._on_history_dropped": {
    "calls": [
     "tui.theme.THEME"
    ],
-   "end_line": 572,
+   "end_line": 577,
    "ext": {
     "rich.text.Text": {
      "kind": "new",
@@ -32096,7 +32114,7 @@
    "kind": "method",
    "lean": "Py.\u00abtui\u00bb.\u00abactivity\u00bb.\u00abActivityIndicator\u00bb.\u00ab_on_history_dropped\u00bb",
    "lean_file": "spec/PyExtracted/Src/Tui/Activity.lean",
-   "line": 565,
+   "line": 570,
    "method_of": "tui.activity.ActivityIndicator",
    "module": "tui.activity",
    "ok": true,
@@ -32257,7 +32275,7 @@
   },
   "tui.activity.ActivityIndicator._on_tool_call_malformed": {
    "blocked_by": "tui.activity.ActivityIndicator._flush_thought",
-   "end_line": 510,
+   "end_line": 515,
    "line": 469,
    "module": "tui.activity",
    "ok": false,
@@ -32269,7 +32287,7 @@
     "tui.activity.ActivityIndicator._print_above",
     "tui.theme.THEME"
    ],
-   "end_line": 557,
+   "end_line": 562,
    "ext": {
     "rich.text.Text": {
      "kind": "new",
@@ -32290,7 +32308,7 @@
    "kind": "method",
    "lean": "Py.\u00abtui\u00bb.\u00abactivity\u00bb.\u00abActivityIndicator\u00bb.\u00ab_on_tool_call_repeated\u00bb",
    "lean_file": "spec/PyExtracted/Src/Tui/Activity.lean",
-   "line": 548,
+   "line": 553,
    "method_of": "tui.activity.ActivityIndicator",
    "module": "tui.activity",
    "ok": true,
@@ -32393,7 +32411,7 @@
    "source_sha": "8dfdf50a053883d1"
   },
   "tui.activity.ActivityIndicator._print_above": {
-   "end_line": 780,
+   "end_line": 785,
    "ext": {
     "rich.console.Console.print": {
      "kind": "method",
@@ -32416,7 +32434,7 @@
    "kind": "method",
    "lean": "Py.\u00abtui\u00bb.\u00abactivity\u00bb.\u00abActivityIndicator\u00bb.\u00ab_print_above\u00bb",
    "lean_file": "spec/PyExtracted/Src/Tui/Activity.lean",
-   "line": 772,
+   "line": 777,
    "method_of": "tui.activity.ActivityIndicator",
    "module": "tui.activity",
    "ok": true,
@@ -32441,25 +32459,25 @@
    "source_sha": "6c15b3359b0c21be"
   },
   "tui.activity.ActivityIndicator._queued_input": {
-   "end_line": 728,
-   "line": 726,
+   "end_line": 733,
+   "line": 731,
    "module": "tui.activity",
    "ok": false,
    "reason": "unannotated-function: tui.activity.ActivityIndicator._queued_input",
    "reason_key": "unannotated-function"
   },
   "tui.activity.ActivityIndicator._refresh": {
-   "end_line": 746,
-   "line": 739,
+   "end_line": 751,
+   "line": 744,
    "module": "tui.activity",
    "ok": false,
-   "reason": "method:update: ext (line 745)",
+   "reason": "method:update: ext (line 750)",
    "reason_key": "method:update"
   },
   "tui.activity.ActivityIndicator._resume": {
    "blocked_by": "tui.activity.ActivityIndicator._show",
-   "end_line": 785,
-   "line": 782,
+   "end_line": 790,
+   "line": 787,
    "module": "tui.activity",
    "ok": false,
    "reason": "calls tui.activity.ActivityIndicator._show (method:update)",
@@ -32475,8 +32493,8 @@
   },
   "tui.activity.ActivityIndicator._thought_block": {
    "blocked_by": "tui.render.thinking_block",
-   "end_line": 724,
-   "line": 700,
+   "end_line": 729,
+   "line": 705,
    "module": "tui.activity",
    "ok": false,
    "reason": "calls tui.render.thinking_block (mutates-shared-container)",
@@ -32495,11 +32513,11 @@
    "calls": [
     "tui.activity.ActivityIndicator.end_row"
    ],
-   "end_line": 770,
+   "end_line": 775,
    "kind": "method",
    "lean": "Py.\u00abtui\u00bb.\u00abactivity\u00bb.\u00abActivityIndicator\u00bb.\u00abclose_row\u00bb",
    "lean_file": "spec/PyExtracted/Src/Tui/Activity.lean",
-   "line": 767,
+   "line": 772,
    "method_of": "tui.activity.ActivityIndicator",
    "module": "tui.activity",
    "ok": true,
@@ -32518,11 +32536,11 @@
    "source_sha": "c4708be7708d846d"
   },
   "tui.activity.ActivityIndicator.cycle_thinking": {
-   "end_line": 641,
-   "line": 633,
+   "end_line": 646,
+   "line": 638,
    "module": "tui.activity",
    "ok": false,
-   "reason": "untyped: expr line 636 (line 636)",
+   "reason": "untyped: expr line 641 (line 641)",
    "reason_key": "untyped"
   },
   "tui.activity.ActivityIndicator.elapsed": {
@@ -32575,7 +32593,7 @@
    "reason_key": "builtin:getattr"
   },
   "tui.activity.ActivityIndicator.end_row": {
-   "end_line": 765,
+   "end_line": 770,
    "ext": {
     "rich.console.Console.print": {
      "kind": "method",
@@ -32589,7 +32607,7 @@
    "kind": "method",
    "lean": "Py.\u00abtui\u00bb.\u00abactivity\u00bb.\u00abActivityIndicator\u00bb.\u00abend_row\u00bb",
    "lean_file": "spec/PyExtracted/Src/Tui/Activity.lean",
-   "line": 757,
+   "line": 762,
    "method_of": "tui.activity.ActivityIndicator",
    "module": "tui.activity",
    "ok": true,
@@ -32640,22 +32658,22 @@
    "reason_key": "calls-blocked"
   },
   "tui.activity.ActivityIndicator.flush_notes": {
-   "end_line": 578,
-   "line": 574,
+   "end_line": 583,
+   "line": 579,
    "module": "tui.activity",
    "ok": false,
-   "reason": "untyped: expr line 576 (line 576)",
+   "reason": "untyped: expr line 581 (line 581)",
    "reason_key": "untyped"
   },
   "tui.activity.ActivityIndicator.keys_captured": {
    "calls": [
     "tui.keys.KeyReader.active"
    ],
-   "end_line": 651,
+   "end_line": 656,
    "kind": "property",
    "lean": "Py.\u00abtui\u00bb.\u00abactivity\u00bb.\u00abActivityIndicator\u00bb.\u00abkeys_captured\u00bb",
    "lean_file": "spec/PyExtracted/Src/Tui/Activity.lean",
-   "line": 649,
+   "line": 654,
    "method_of": "tui.activity.ActivityIndicator",
    "module": "tui.activity",
    "ok": true,
@@ -32678,7 +32696,7 @@
     "tui.activity.ActivityIndicator._print_above",
     "tui.theme.THEME"
    ],
-   "end_line": 755,
+   "end_line": 760,
    "ext": {
     "rich.text.Text": {
      "kind": "new",
@@ -32702,7 +32720,7 @@
    ],
    "lean": "Py.\u00abtui\u00bb.\u00abactivity\u00bb.\u00abActivityIndicator\u00bb.\u00abnote\u00bb",
    "lean_file": "spec/PyExtracted/Src/Tui/Activity.lean",
-   "line": 748,
+   "line": 753,
    "method_of": "tui.activity.ActivityIndicator",
    "module": "tui.activity",
    "ok": true,
@@ -32739,8 +32757,8 @@
   },
   "tui.activity.ActivityIndicator.pump_keys": {
    "blocked_by": "tui.activity.ActivityIndicator.cycle_thinking",
-   "end_line": 631,
-   "line": 610,
+   "end_line": 636,
+   "line": 615,
    "module": "tui.activity",
    "ok": false,
    "reason": "calls tui.activity.ActivityIndicator.cycle_thinking (untyped)",
@@ -32774,11 +32792,11 @@
    "reason_key": "calls-blocked"
   },
   "tui.activity.ActivityIndicator.take_typed": {
-   "end_line": 646,
-   "line": 643,
+   "end_line": 651,
+   "line": 648,
    "module": "tui.activity",
    "ok": false,
-   "reason": "untyped: expr line 645 (line 645)",
+   "reason": "untyped: expr line 650 (line 650)",
    "reason_key": "untyped"
   },
   "tui.activity.ActivityIndicator.thoughts": {
@@ -32999,11 +33017,11 @@
    "calls": [
     "tui.activity._DETAIL_TAIL"
    ],
-   "end_line": 806,
+   "end_line": 811,
    "kind": "function",
    "lean": "Py.\u00abtui\u00bb.\u00abactivity\u00bb.\u00ab_describe_arguments\u00bb",
    "lean_file": "spec/PyExtracted/Src/Tui/Activity.lean",
-   "line": 798,
+   "line": 803,
    "module": "tui.activity",
    "ok": true,
    "params": [
@@ -33020,11 +33038,11 @@
    "source_sha": "5c7c7725abf255f9"
   },
   "tui.activity._is_tty": {
-   "end_line": 795,
-   "line": 788,
+   "end_line": 800,
+   "line": 793,
    "module": "tui.activity",
    "ok": false,
-   "reason": "builtin:getattr (line 790)",
+   "reason": "builtin:getattr (line 795)",
    "reason_key": "builtin:getattr"
   },
   "tui.app.App.__init__": {

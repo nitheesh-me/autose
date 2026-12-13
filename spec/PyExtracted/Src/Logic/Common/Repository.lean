@@ -49,6 +49,21 @@ def Py.«logic».«common».«repository».«_inside» («path» : Py.Value) («
 def Py.«logic».«common».«repository».«_outside_path» («path» : String) («real_root» : Py.Value) : Py.M (List String) := do
   return (← (List.flatten <$> ((← (do let __v2 ← (do let __v1 ← (Py.readGlobal "os.pathsep"); (Py.fromValue __v1 : Py.M String)); Py.Str.split «path» __v2))).mapM (fun «entry» => (do if (← (do if (← (do let __v3 ← Py.ext "os.path.isabs" [(Py.toValue («entry» : String))]; (Py.fromValue __v3 : Py.M Bool))) then (do let __v8 ← (do let __v7 ← (do let __v6 ← (do let __v5 ← (do let __v4 ← Py.ext "os.path.realpath" [(Py.toValue («entry» : String))]; (Py.fromValue __v4 : Py.M String)); pure ((Py.toValue (__v5 : String)))); Py.ext "pathlib.Path" [__v6]); Py.«logic».«common».«repository».«_inside» __v7 «real_root»); pure (!__v8)) else pure false)) then pure [«entry»] else pure []))))
 
+def Py.«logic».«common».«repository».«_git_environment» («root» : Py.Value) : Py.M (Py.Dict String String) := do
+  let mut «environment» : (Py.Dict String String) := default
+  «environment» := (← Py.«logic».«common».«environment».«child_environment» false)
+  «environment» := «environment».set "GIT_OPTIONAL_LOCKS" "0"
+  «environment» := «environment».set "GIT_PAGER" "cat"
+  «environment» := «environment».set "GIT_TERMINAL_PROMPT" "0"
+  «environment» := «environment».set "GIT_CONFIG_NOSYSTEM" "1"
+  «environment» := (← (do let __v2 ← (do let __v1 ← (Py.readGlobal "os.devnull"); (Py.fromValue __v1 : Py.M String)); pure («environment».set "GIT_CONFIG_GLOBAL" __v2)))
+  «environment» := (← (do let __v4 ← (do let __v3 ← (Py.readGlobal "os.devnull"); (Py.fromValue __v3 : Py.M String)); pure («environment».set "HOME" __v4)))
+  «environment» := (← (do let __v6 ← (do let __v5 ← (Py.readGlobal "os.devnull"); (Py.fromValue __v5 : Py.M String)); pure («environment».set "XDG_CONFIG_HOME" __v6)))
+  «environment» := «environment».set "GIT_NO_LAZY_FETCH" "1"
+  if («environment».contains "PATH") then
+    «environment» := (← (do let __v20 ← (do let __v18 ← (do let __v7 ← (Py.readGlobal "os.pathsep"); (Py.fromValue __v7 : Py.M String)); let __v19 ← (do let __v16 ← Py.Dict.getItem «environment» "PATH"; let __v17 ← (do let __v15 ← (do let __v14 ← (do let __v13 ← Py.ext "os.path.realpath" [«root»]; (Py.fromValue __v13 : Py.M String)); pure ((Py.toValue (__v14 : String)))); Py.ext "pathlib.Path" [__v15]); Py.«logic».«common».«repository».«_outside_path» __v16 __v17); pure ((Py.Str.join __v18 __v19))); pure («environment».set "PATH" __v20)))
+  return «environment»
+
 def Py.«logic».«common».«repository».«_git_program» («root» : Py.Value) : Py.M (Option String) := do
   let mut «real_root» : Py.Value := default
   let mut «candidate» : (Option String) := default
