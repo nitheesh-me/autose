@@ -36,6 +36,9 @@ def defaultBaseUrl : String := "http://localhost:11434/v1"
 def trimL (l : List Char) : List Char :=
   ((l.dropWhile Char.isWhitespace).reverse.dropWhile Char.isWhitespace).reverse
 
+/-- Python's `str.strip()` on ASCII text. -/
+def stripStr (s : String) : String := String.ofList (trimL s.toList)
+
 /-- `available_providers().get(provider.strip().lower())`. -/
 def registered (p : String) : Option (String × String × Bool × Bool) :=
   registry.find? (·.1.toList == trimL (lower p))
@@ -102,6 +105,46 @@ def loadInference (doc : Section) (env : Env) (stored : String → String) : Inf
   if override ≠ "" then s
   else if stored s.provider = "" then s
   else { s with apiKey := stored s.provider }
+
+/-- `InferenceSettings`, the fields decisions read.
+py_state logic.inference.settings.InferenceSettings: base_url=baseUrl, model=model, api_key=apiKey, provider=provider, context_limit=contextLimit, temperature=-(sent with each request; no rule decides on it), timeout=-(a wall-clock wait on the socket, outside the model), discovery_timeout=-(a wall-clock wait while probing, outside the model), stream=-(modelled in Providers/StreamSetting), request_extras=-(merged into each request body, where Providers/Stream reads them) -/
+structure InferenceSettings where
+  baseUrl : String := defaultBaseUrl
+  model : String := ""
+  apiKey : String := ""
+  provider : String := defaultProvider
+  contextLimit : Option Nat := none
+  deriving DecidableEq, Repr
+
+/-- `InferenceSettings.__post_init__`: an address is required; the address loses its spaces and
+trailing `/`, the model its spaces, and an empty provider becomes the default. -/
+@[py_mirror "logic.inference.settings.InferenceSettings.__post_init__"]
+def InferenceSettings.init (s : InferenceSettings) : Except String InferenceSettings :=
+  if stripStr s.baseUrl = "" then .error "inference.base_url is required"
+  else
+    let provider := stripStr s.provider
+    .ok { s with
+      baseUrl := String.ofList ((stripStr s.baseUrl).toList.reverse.dropWhile (· == '/')).reverse,
+      model := stripStr s.model,
+      provider := if provider = "" then defaultProvider else provider }
+
+/-- `InferenceSettings.require_model`. -/
+@[py_mirror "logic.inference.settings.InferenceSettings.require_model"]
+def InferenceSettings.requireModel (s : InferenceSettings) : Except String InferenceSettings :=
+  if s.model = "" then
+    .error ("no model selected for " ++ s.baseUrl ++ ". Choose one from the " ++
+      "runtime's available models, or set inference.model.")
+  else .ok s
+
+/-- `InferenceSettings.with_model`: `replace`, so `__post_init__` runs again. -/
+@[py_mirror "logic.inference.settings.InferenceSettings.with_model"]
+def InferenceSettings.withModel (s : InferenceSettings) (m : String) :
+    Except String InferenceSettings := ({ s with model := m } : InferenceSettings).init
+
+/-- `InferenceSettings.with_context_limit`. -/
+@[py_mirror "logic.inference.settings.InferenceSettings.with_context_limit"]
+def InferenceSettings.withContextLimit (s : InferenceSettings) (c : Option Nat) :
+    Except String InferenceSettings := ({ s with contextLimit := c } : InferenceSettings).init
 
 @[py_mirror "logic.inference.settings.InferenceSettings.is_ready"]
 def isReady (s : Inf) : Bool := s.model ≠ ""
@@ -354,23 +397,18 @@ def DetectedRuntime.usable (r : DetectedRuntime) : Bool := r.reachable && r.hasM
 def DetectedRuntime.model (r : DetectedRuntime) (name : String) : Option (String × Option Nat) :=
   r.models.find? (·.1 == name)
 
-/-- Python's `str.strip()` on ASCII text. -/
-def stripStr (s : String) : String := String.ofList (trimL s.toList)
-
-/-- `DetectedRuntime.settings(model)`: `(base_url, model, provider, context_limit)`, the model
-defaulting to the first one served, and its context length riding along (DR-010), as
-`InferenceSettings.__post_init__` leaves them: no address is refused, and the address loses its
-spaces and trailing `/`, the model its spaces, and an empty provider becomes `ollama`. -/
+/-- `DetectedRuntime.settings(model)`: settings for this runtime, the model defaulting to the first
+one served and its context length riding along (DR-010), through `InferenceSettings.__post_init__`
+(no address is refused). -/
 @[py_mirror "logic.inference.discovery.DetectedRuntime.settings"]
 def DetectedRuntime.settings (r : DetectedRuntime) (model : String := "") :
-    Except String (String × String × String × Option Nat) :=
+    Except String InferenceSettings :=
   let chosen := if model != "" then model else (r.models.head?.map (·.1)).getD ""
-  if stripStr r.baseUrl = "" then .error "inference.base_url is required"
-  else
-    let provider := stripStr r.provider
-    .ok (String.ofList ((stripStr r.baseUrl).toList.reverse.dropWhile (· == '/')).reverse,
-      stripStr chosen, if provider = "" then "ollama" else provider,
-      ((r.model chosen).map (·.2)).getD none)
+  let limit : Option Nat := match r.model chosen with
+    | some m => m.2
+    | none => none
+  InferenceSettings.init
+    { baseUrl := r.baseUrl, model := chosen, provider := r.provider, contextLimit := limit }
 
 /-- `DetectedRuntime.summary`. -/
 @[py_mirror "logic.inference.discovery.DetectedRuntime.summary"]

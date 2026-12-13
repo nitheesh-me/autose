@@ -62,8 +62,9 @@ def lowerAscii (c : Char) : Char := if 'A' ≤ c && c ≤ 'Z' then Char.ofNat (c
 /-- `same_address`: neither empty; scheme and host compared without case, the path as written
 with trailing `/` dropped. Abstraction: addresses have the form `scheme://host/path` with no
 query or fragment (`urlsplit`'s `query` is compared in Python, the fragment ignored); an address
-without `://`, or one `urlsplit` cannot read, is not modelled (the `none` branch is a placeholder,
-and the differential test samples `scheme://` addresses and the empty one). -/
+without `://` is not modelled (the `none` branch is a placeholder, and the differential test
+samples `scheme://` addresses and the empty one). A host with one bracket and not the other is
+one `urlsplit` cannot read, the same as no other. -/
 @[py_mirror "logic.inference.settings.same_address"]
 def sameAddress (a b : String) : Bool :=
   let norm (s : String) : List Char × List Char × List Char :=
@@ -72,7 +73,13 @@ def sameAddress (a b : String) : Bool :=
       (scheme.map lowerAscii, (rest.takeWhile (· != '/')).map lowerAscii,
         ((rest.dropWhile (· != '/')).reverse.dropWhile (· == '/')).reverse)
     | none => ([], [], (s.toList.reverse.dropWhile (· == '/')).reverse)
-  a != "" && b != "" && norm a == norm b
+  -- `urlsplit` refuses a host with one bracket and not the other (`ValueError`): no match.
+  let readable (s : String) : Bool :=
+    let host := match splitScheme s.toList with
+      | some (_, rest) => rest.takeWhile (· != '/')
+      | none => []
+    host.contains '[' == host.contains ']'
+  a != "" && b != "" && readable a && readable b && norm a == norm b
 
 /-- The key: stored or environment, else the session's own on the same provider at the same
 address (GHSA-m4wq-v2vg-x428: at another address it could be a key from outside the store

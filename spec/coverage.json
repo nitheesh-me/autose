@@ -86,10 +86,10 @@
       "tui.interrupt",
       "tui.keys"
     ],
-    "functions_in_modelled_modules": 721,
-    "functions_mirrored": 322,
-    "mirrors_diff_tested": 453,
-    "mirrors_total": 644,
+    "functions_in_modelled_modules": 717,
+    "functions_mirrored": 325,
+    "mirrors_diff_tested": 457,
+    "mirrors_total": 648,
     "lean_theorems": 765,
     "sorry_free": true,
     "headlines": {
@@ -3891,7 +3891,7 @@
         "logic.common.tools.git.git_status",
         "logic.common.tools.git.git_diff",
         "logic.common.tools.git.git_log",
-        "logic.common.repository.is_repository"
+        "logic.common.repository.run_git"
       ],
       "proved_by": [
         "AutoSE.Tools.Git.not_a_repository_is_information"
@@ -14944,26 +14944,6 @@
       "lean": []
     },
     {
-      "python": "logic.common.repository.current_branch",
-      "status": "untouched",
-      "lean": []
-    },
-    {
-      "python": "logic.common.repository.head_revision",
-      "status": "untouched",
-      "lean": []
-    },
-    {
-      "python": "logic.common.repository.is_ancestor",
-      "status": "untouched",
-      "lean": []
-    },
-    {
-      "python": "logic.common.repository.is_repository",
-      "status": "untouched",
-      "lean": []
-    },
-    {
       "python": "logic.common.repository.run_git",
       "status": "mirrored+diff-tested",
       "lean": [
@@ -15969,18 +15949,24 @@
     },
     {
       "python": "logic.inference.settings.InferenceSettings.require_model",
-      "status": "untouched",
-      "lean": []
+      "status": "mirrored+diff-tested",
+      "lean": [
+        "AutoSE.Providers.Config.InferenceSettings.requireModel"
+      ]
     },
     {
       "python": "logic.inference.settings.InferenceSettings.with_context_limit",
-      "status": "untouched",
-      "lean": []
+      "status": "mirrored+diff-tested",
+      "lean": [
+        "AutoSE.Providers.Config.InferenceSettings.withContextLimit"
+      ]
     },
     {
       "python": "logic.inference.settings.InferenceSettings.with_model",
-      "status": "untouched",
-      "lean": []
+      "status": "mirrored+diff-tested",
+      "lean": [
+        "AutoSE.Providers.Config.InferenceSettings.withModel"
+      ]
     },
     {
       "python": "logic.inference.settings.same_address",
@@ -19129,6 +19115,13 @@
       "python": "logic.inference.registry.Provider",
       "lean": [
         "AutoSE.Providers.Credentials.providers"
+      ],
+      "status": "mirrored+diff-tested"
+    },
+    {
+      "python": "logic.inference.settings.InferenceSettings.__post_init__",
+      "lean": [
+        "AutoSE.Providers.Config.InferenceSettings.init"
       ],
       "status": "mirrored+diff-tested"
     },

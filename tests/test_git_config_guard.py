@@ -246,7 +246,7 @@ def test_the_git_tools_do_not_open_a_bare_repository_the_agent_wrote(
     for result in (git_log(5, workspace=workspace), git_status(workspace=workspace),
                    git_diff(workspace=workspace)):
         assert result.startswith("Not a git repository"), result
-    assert not repository.is_repository(workspace)
+    assert not repository.run_git(workspace.root, "rev-parse", "--git-dir")[0]
     assert not inside.exists() and not outside.exists()
 
 

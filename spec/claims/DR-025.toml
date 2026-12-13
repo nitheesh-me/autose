@@ -49,7 +49,7 @@ quote = 'All three handlers return an ordinary informational string'
 kind = "liveness"
 scope = "model"
 reason = ""
-python = ["logic.common.tools.git.git_status", "logic.common.tools.git.git_diff", "logic.common.tools.git.git_log", "logic.common.repository.is_repository"]
+python = ["logic.common.tools.git.git_status", "logic.common.tools.git.git_diff", "logic.common.tools.git.git_log", "logic.common.repository.run_git"]
 
 [[claim]]
 id = "DR-025.c7"

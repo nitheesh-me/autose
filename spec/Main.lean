@@ -481,7 +481,8 @@ def eval (j : Json) : Except String Json := do
       ("model", match r.model ask with
         | some (n, c) => Json.arr #[toJson n, toJson c] | none => Json.null),
       ("settings", match r.settings ask with
-        | .ok (u, m, p, c) => Json.arr #[toJson u, toJson m, toJson p, toJson c]
+        | .ok st => Json.arr #[toJson st.baseUrl, toJson st.model, toJson st.provider,
+            toJson st.contextLimit]
         | .error e => Json.mkObj [("error", toJson e)]),
       ("summary", toJson r.summary)]
   | "browse_list" =>
@@ -511,6 +512,26 @@ def eval (j : Json) : Except String Json := do
       (← j.getObjValAs? (List String) "given"))
   | "tuning_usable_floor" =>
     return toJson (Session.Limits.usableFloor (← j.getObjValAs? Int "min_usable"))
+  | "settings_ops" =>
+    let sj (st : Except String Providers.Config.InferenceSettings) : Json := match st with
+      | .ok v => Json.mkObj [("base_url", toJson v.baseUrl), ("model", toJson v.model),
+          ("api_key", toJson v.apiKey), ("provider", toJson v.provider),
+          ("context_limit", toJson v.contextLimit)]
+      | .error e => Json.mkObj [("error", toJson e)]
+    let raw : Providers.Config.InferenceSettings := {
+      baseUrl := ← j.getObjValAs? String "base_url", model := ← j.getObjValAs? String "model",
+      apiKey := ← j.getObjValAs? String "api_key", provider := ← j.getObjValAs? String "provider",
+      contextLimit := (j.getObjValAs? Nat "context_limit").toOption }
+    let newModel ← j.getObjValAs? String "new_model"
+    let newLimit := (j.getObjValAs? Nat "new_limit").toOption
+    let init := raw.init
+    return Json.mkObj [("init", sj init),
+      ("require", sj (init.bind (·.requireModel))),
+      ("with_model", sj (init.bind (·.withModel newModel))),
+      ("with_limit", sj (init.bind (·.withContextLimit newLimit)))]
+  | "settings_same_address" =>
+    return toJson (Providers.Session.sameAddress (← j.getObjValAs? String "left")
+      (← j.getObjValAs? String "right"))
   | "tier_str" =>
     let s ← j.getObjValAs? String "value"
     return Json.mkObj [("is_tier", toJson (Pipeline.Facts.isTierStr s)),
