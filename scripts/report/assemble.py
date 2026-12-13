@@ -446,12 +446,15 @@ def build(inp: Inputs, models: Any = None) -> dict[str, Any]:
             for t in cc.get("theorems", []):
                 ths.append({"decl": t["decl"], "file": t.get("file"), "line": t.get("line"),
                             "axioms": t.get("axioms", [])})
+            def decl_of(x: object) -> str:
+                # `refuted_by` entries may be {"decl", "issue"} objects or bare names.
+                return x["decl"] if isinstance(x, dict) else str(x)
             if not ths:
-                for decl in list(vc.get("proved_by", [])) + list(vc.get("refuted_by", [])):
+                for decl in [decl_of(x) for x in list(vc.get("proved_by", [])) + list(vc.get("refuted_by", []))]:
                     d = inp.lean.find(decl)
                     ths.append({"decl": decl, "file": d.file if d else None,
                                 "line": d.line if d else None, "axioms": []})
-            refuted = set(vc.get("refuted_by", []))
+            refuted = {decl_of(x) for x in vc.get("refuted_by", [])}
             for t in ths:
                 t["role"] = "refutes" if t["decl"] in refuted or status == "refuted" \
                     else "proves"
