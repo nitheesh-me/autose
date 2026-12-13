@@ -89,7 +89,7 @@
     "functions_mirrored": 326,
     "mirrors_diff_tested": 470,
     "mirrors_total": 654,
-    "lean_theorems": 826,
+    "lean_theorems": 829,
     "sorry_free": true,
     "headlines": {
       "missing": 1,
@@ -13573,6 +13573,7 @@
         "logic.common.sandbox.resolve_mount"
       ],
       "proved_by": [
+        "AutoSE.DR.DR_086.extracted_rw_only_workspace",
         "AutoSE.Tools.Sandbox.write_persists_only_in_workspace"
       ],
       "refuted_by": [],
@@ -13605,6 +13606,7 @@
         "logic.common.sandbox.resolve_mount"
       ],
       "proved_by": [
+        "AutoSE.DR.DR_086.extracted_hidden_last",
         "AutoSE.Tools.Sandbox.hidden_stays_hidden"
       ],
       "refuted_by": [],
@@ -13621,6 +13623,7 @@
         "logic.common.sandbox.resolve_mount"
       ],
       "proved_by": [
+        "AutoSE.DR.DR_086.extracted_home_in_memory",
         "AutoSE.Tools.Sandbox.home_is_a_stand_in"
       ],
       "refuted_by": [],

@@ -254,4 +254,174 @@ theorem flags_segments (table : List SMount') :
 
 end
 
+section
+open Py Py.Effects
+
+open Py.«logic».«common».«sandbox» in
+/-- The extracted `mount_table`, as the list it builds (it calls nothing outside). -/
+def mountTableOf (root : String) (homes tools caches runKeep shown pinned protect hidden : List String) :
+    List SMount :=
+  [{ kind := RO, path := "/" }] ++
+    (homes.map fun home => if (!(home == "/")) = true then [({ kind := TMPFS, path := home } : SMount)] else []).flatten ++
+    tools.map (fun path => { kind := RO, path := path }) ++
+    caches.map (fun path => { kind := OVERLAY, path := path }) ++
+    [{ kind := TMPFS, path := "/run" }] ++
+    runKeep.map (fun path => { kind := RO, path := path }) ++
+    [{ kind := TMPFS, path := "/tmp" }, { kind := TMPFS, path := "/var/tmp" }] ++
+    [{ kind := DEV, path := "/dev" }, { kind := PROC, path := "/proc" }] ++
+    shown.map (fun path => { kind := RO, path := path }) ++
+    [{ kind := RW, path := root }] ++
+    (pinned.map fun path => if underB path root = true then [({ kind := RW, path := path } : SMount)] else []).flatten ++
+    protect.map (fun path => { kind := RO, path := path }) ++
+    hidden.map (fun path => { kind := HIDE, path := path })
+
+theorem mount_table_eq (root : String) (homes tools caches runKeep shown pinned protect hidden : List String) :
+    Py.«logic».«common».«sandbox».«mount_table» root homes tools caches runKeep shown pinned protect hidden =
+      pure (mountTableOf root homes tools caches runKeep shown pinned protect hidden) := by
+  unfold Py.«logic».«common».«sandbox».«mount_table»
+  simp only [Py.eq_string, under_eq, pure_bind, bind_pure_comp, map_pure]
+  rw [mapM_pure_fun _ (fun home => if (!(home == "/")) = true then
+      [({ kind := Py.«logic».«common».«sandbox».«TMPFS», path := home } : SMount)] else [])
+      (fun _ => by split <;> rfl),
+    mapM_pure_fun _ (fun path => if underB path root = true then
+      [({ kind := Py.«logic».«common».«sandbox».«RW», path := path } : SMount)] else [])
+      (fun _ => by split <;> rfl)]
+  simp only [map_pure, pure_bind, mountTableOf, List.append_assoc]
+
+/-- `_under(root, root)`. -/
+theorem underB_self (root : String) : underB root root = true := by
+  unfold underB
+  by_cases h : root = "/"
+  · subst h; decide
+  · simp [h]
+
+/-- Every read-write entry of `l` is `root` or below it. -/
+def RwOk (root : String) (l : List SMount) : Prop := ∀ m ∈ l, m.kind = "rw" → underB m.path root = true
+
+theorem rwOk_append {root : String} {a b : List SMount} (ha : RwOk root a) (hb : RwOk root b) :
+    RwOk root (a ++ b) := fun m hm => (List.mem_append.mp hm).elim (ha m) (hb m)
+
+theorem rwOk_kind (root k : String) (l : List SMount) (hk : k ≠ "rw") (h : ∀ m ∈ l, m.kind = k) :
+    RwOk root l := fun m hm hr => absurd ((h m hm).symm.trans hr) hk
+
+theorem rw_only_workspace (root : String) (homes tools caches runKeep shown pinned protect hidden : List String) :
+    RwOk root (mountTableOf root homes tools caches runKeep shown pinned protect hidden) := by
+  have map_kind : ∀ (k : String) (ps : List String), ∀ m ∈ ps.map (fun p => ({ kind := k, path := p } : SMount)),
+      m.kind = k := by
+    intro k ps m hm; obtain ⟨_, _, rfl⟩ := List.mem_map.mp hm; rfl
+  have homes_kind : ∀ m ∈ (homes.map fun home => if (!(home == "/")) = true then
+      [({ kind := Py.«logic».«common».«sandbox».«TMPFS», path := home } : SMount)] else []).flatten,
+      m.kind = "tmpfs" := by
+    intro m hm
+    obtain ⟨l, hl, h⟩ := List.mem_flatten.mp hm
+    obtain ⟨x, _, rfl⟩ := List.mem_map.mp hl
+    split at h
+    · simp at h; subst h; rfl
+    · simp at h
+  have pinned_ok : RwOk root (pinned.map fun path => if underB path root = true then
+      [({ kind := Py.«logic».«common».«sandbox».«RW», path := path } : SMount)] else []).flatten := by
+    intro m hm _
+    obtain ⟨l, hl, h⟩ := List.mem_flatten.mp hm
+    obtain ⟨x, _, rfl⟩ := List.mem_map.mp hl
+    split at h
+    · simp at h; subst h; assumption
+    · simp at h
+  have lit : ∀ (l : List SMount), (∀ m ∈ l, m.kind ≠ "rw") → RwOk root l :=
+    fun l h m hm hr => absurd hr (h m hm)
+  unfold mountTableOf
+  refine rwOk_append (rwOk_append (rwOk_append (rwOk_append (rwOk_append (rwOk_append (rwOk_append
+    (rwOk_append (rwOk_append (rwOk_append (rwOk_append (rwOk_append ?_ ?_) ?_) ?_) ?_) ?_) ?_) ?_) ?_)
+    ?_) pinned_ok) ?_) ?_
+  · exact lit _ (by decide)
+  · exact rwOk_kind root "tmpfs" _ (by decide) homes_kind
+  · exact rwOk_kind root "ro" _ (by decide) (map_kind _ _)
+  · exact rwOk_kind root "overlay" _ (by decide) (map_kind _ _)
+  · exact lit _ (by decide)
+  · exact rwOk_kind root "ro" _ (by decide) (map_kind _ _)
+  · exact lit _ (by decide)
+  · exact lit _ (by decide)
+  · exact rwOk_kind root "ro" _ (by decide) (map_kind _ _)
+  · intro m hm _; simp at hm; subst hm; exact underB_self root
+  · exact rwOk_kind root "ro" _ (by decide) (map_kind _ _)
+  · exact rwOk_kind root "hide" _ (by decide) (map_kind _ _)
+
+theorem table_ends_hidden (root : String) (homes tools caches runKeep shown pinned protect hidden : List String) :
+    ∃ pre, mountTableOf root homes tools caches runKeep shown pinned protect hidden =
+      pre ++ hidden.map (fun path => { kind := Py.«logic».«common».«sandbox».«HIDE», path := path }) :=
+  ⟨_, rfl⟩
+
+theorem last_in_suffix {α} (pre suf : List α) (h : suf ≠ []) :
+    ∃ x ∈ suf, (pre ++ suf).getLast? = some x := by
+  obtain ⟨x, hx⟩ : ∃ x, suf.getLast? = some x := by
+    cases hs : suf.getLast? with
+    | none => simp at hs; exact absurd hs h
+    | some x => exact ⟨x, rfl⟩
+  refine ⟨x, List.mem_of_getLast? hx, ?_⟩
+  rw [List.getLast?_append, hx]; rfl
+
+theorem hidden_decides (root : String) (homes tools caches runKeep shown pinned protect hidden : List String)
+    (p hpath : String) (hh : hpath ∈ hidden) (hu : underB p hpath = true) :
+    Triple (fun _ => True) (Py.«logic».«common».«sandbox».«resolve_mount»
+        (mountTableOf root homes tools caches runKeep shown pinned protect hidden) p)
+      (fun r => ∃ m, r = some m ∧ m.kind = "hide") (fun _ => True) := by
+  obtain ⟨pre, hpre⟩ := table_ends_hidden root homes tools caches runKeep shown pinned protect hidden
+  refine triple_weaken (resolve_mount_last _ p) (fun r hr => ?_) (fun _ h => h)
+  rw [hr, hpre, List.filter_append]
+  have hne : (hidden.map (fun path => ({ kind := Py.«logic».«common».«sandbox».«HIDE», path := path } : SMount))).filter
+      (fun m => underB p m.path) ≠ [] := by
+    intro h0
+    have : ({ kind := Py.«logic».«common».«sandbox».«HIDE», path := hpath } : SMount) ∈
+        (hidden.map (fun path => ({ kind := Py.«logic».«common».«sandbox».«HIDE», path := path } : SMount))).filter
+          (fun m => underB p m.path) := by
+      simp [List.mem_filter, hh, hu]
+    rw [h0] at this; simp at this
+  obtain ⟨x, hx, hl⟩ := last_in_suffix _ _ hne
+  refine ⟨x, hl, ?_⟩
+  obtain ⟨hx1, _⟩ := List.mem_filter.mp hx
+  obtain ⟨_, _, rfl⟩ := List.mem_map.mp hx1
+  rfl
+
+theorem home_tmpfs (root : String) (homes tools caches runKeep shown pinned protect hidden : List String)
+    (home : String) (hh : home ∈ homes) (hne : home ≠ "/") :
+    ({ kind := "tmpfs", path := home } : SMount) ∈
+      mountTableOf root homes tools caches runKeep shown pinned protect hidden := by
+  simp only [mountTableOf, List.mem_append]
+  iterate 11 apply Or.inl
+  apply Or.inr
+  refine List.mem_flatten.mpr ⟨_, List.mem_map.mpr ⟨home, hh, rfl⟩, ?_⟩
+  simp [hne, Py.«logic».«common».«sandbox».«TMPFS»]
+
+/-- DR-086.c1 on the extracted `mount_table`: every read-write entry is the workspace or below it
+(the workspace itself, or a pinned path under it). -/
+@[dr_claim "DR-086.c1"]
+theorem extracted_rw_only_workspace (root : String)
+    (homes tools caches runKeep shown pinned protect hidden : List String) :
+    ∃ t, Py.«logic».«common».«sandbox».«mount_table» root homes tools caches runKeep shown pinned
+        protect hidden = pure t ∧ ∀ m ∈ t, m.kind = "rw" → underB m.path root = true :=
+  ⟨_, mount_table_eq root homes tools caches runKeep shown pinned protect hidden, rw_only_workspace root homes tools caches runKeep shown pinned protect hidden⟩
+
+/-- DR-086.c3 on the extracted `mount_table` and `resolve_mount`: the secrets are the table's last
+entries, so a path at or under a hidden one resolves to a hidden entry, whatever came before. -/
+@[dr_claim "DR-086.c3"]
+theorem extracted_hidden_last (root : String)
+    (homes tools caches runKeep shown pinned protect hidden : List String) :
+    ∃ t, Py.«logic».«common».«sandbox».«mount_table» root homes tools caches runKeep shown pinned
+        protect hidden = pure t ∧
+      ∀ p h, h ∈ hidden → underB p h = true →
+        Triple (fun _ => True) (Py.«logic».«common».«sandbox».«resolve_mount» t p)
+          (fun r => ∃ m, r = some m ∧ m.kind = "hide") (fun _ => True) :=
+  ⟨_, mount_table_eq root homes tools caches runKeep shown pinned protect hidden, fun p h hh hu => hidden_decides root homes tools caches runKeep shown pinned protect hidden p h hh hu⟩
+
+/-- DR-086.c4 on the extracted `mount_table`: each home directory (but `/`) gets an empty
+`tmpfs` in memory. -/
+@[dr_claim "DR-086.c4"]
+theorem extracted_home_in_memory (root : String)
+    (homes tools caches runKeep shown pinned protect hidden : List String) :
+    ∃ t, Py.«logic».«common».«sandbox».«mount_table» root homes tools caches runKeep shown pinned
+        protect hidden = pure t ∧
+      ∀ home ∈ homes, home ≠ "/" → ({ kind := "tmpfs", path := home } : SMount) ∈ t :=
+  ⟨_, mount_table_eq root homes tools caches runKeep shown pinned protect hidden, fun home hh hne => home_tmpfs root homes tools caches runKeep shown pinned protect hidden home hh hne⟩
+
+end
+
 end AutoSE.DR.DR_086
