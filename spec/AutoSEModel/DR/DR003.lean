@@ -6,7 +6,8 @@ proves it), each quoting the sentence it states, and the headline `spec`, their 
 the rules are independent decisions, each already conditional or universal in its statement.
 
 Registered out of scope in `spec/claims/DR-003.toml`, with their reasons:
-* DR-003.c5: Stage list superseded by DR-083: craft and forge no longer run Validate.
+* DR-003.c5: Stage list superseded by DR-083: craft and forge no longer run Validate. Stated as
+  written (`craftValidates`) and refuted (`craft_stages_superseded`).
 -/
 import AutoSEModel.Pipeline.Classifier
 import AutoSEModel.Pipeline.Facts
@@ -43,7 +44,19 @@ def c9 : Prop := type_of% @AutoSE.Pipeline.Facts.spark_changes_at_most_one_file
 /-- "The refusal comes before the approval gate: with `approval.require_edit_approval: true`, an edit to a second file is refused without asking the person, since no answer would let it run." (DR-003.c10) -/
 def c10 : Prop := type_of% @AutoSE.Pipeline.SparkGate.second_file_refused_before_the_gate
 
-/-- DR-003 decides: Classify Prompts into Complexity Tiers and Ratchet Upward Within a Session. -/
+/-- "**Plan** … → **Execute** … → **Validate** (independently check the result against the
+ledger and issue a fail-closed verdict)." (DR-003.c5, as written; superseded by DR-083): craft
+runs Plan, Execute and Validate. -/
+def craftValidates : Prop := Pipeline.Facts.craftStages = ["plan", "execute", "validate"]
+
+/-- DR-003.c5 as written and DR-083's stage list cannot both hold. -/
+theorem craft_stages_superseded : ¬ craftValidates := by
+  unfold craftValidates; rw [Pipeline.Facts.no_validate_stage.1]; decide
+
+/-- DR-003 decides: each request is classified into one of an ordered list of tiers (spark,
+craft, forge), with a text-scan fallback and the mid tier on total failure; within a session the
+tier only ratchets upward; spark is one no-plan turn that changes at most one file, and craft
+and forge are staged pipelines with Design in front for forge. -/
 def spec : Prop := c1 ∧ c2 ∧ c3 ∧ c4 ∧ c6 ∧ c7 ∧ c8 ∧ c9 ∧ c10
 
 /-- **DR-003**, the headline. -/

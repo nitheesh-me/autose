@@ -40,7 +40,7 @@ id = "DR-040.c5"
 quote = "Undo is still the latest writing turn only; an older turn's changes can be read but not reverted from here."
 kind = "architecture"
 scope = "out-of-scope"
-reason = "Superseded by DR-061: POST /api/undo can put back one file of an older run (Session.undo_file)."
+reason = "Superseded by DR-061: POST /api/undo can put back one file of an older run (Session.undo_file). Stated as written in DR_040.olderTurnsNotReverted; the conflict is DR_040.older_turn_revert_superseded."
 python = ["logic.session.Session.undo_last_change", "gui.bridge.SessionBridge.undo"]
 
 [[claim]]

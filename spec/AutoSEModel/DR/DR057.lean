@@ -7,6 +7,9 @@ the rules are independent decisions, each already conditional or universal in it
 
 Registered out of scope in `spec/claims/DR-057.toml`, with their reasons:
 * DR-057.c5: Superseded by DR-048's amendment of 2026-12-12 (GHSA-6r79-m84v-487c, GHSA-h364-hrpq-qcrq): a standing yes covers the exact command it was given for (DR-048.c11-c14), so this rule of matching no longer applies.
+
+DR-057.c5 (rules of today's matching dropped) was superseded by DR-048's amendment: stated as
+written and refuted (`risky_rules_superseded`).
 -/
 import AutoSEModel.Approval.BridgeClaims
 import AutoSEModel.Approval.Facts
@@ -47,6 +50,18 @@ def c11 : Prop := type_of% @AutoSE.Approval.Saved.settings_folder_not_writable
 
 /-- "A stored rule still goes through `allowance_for_rule` and must come back exactly as written; under DR-048's amended rule a command rule means exactly that command, and one that expands something (`rm *`) is dropped with its reason." (DR-057.c12) -/
 def c12 : Prop := type_of% @AutoSE.Approval.stored_rules_rechecked
+
+open AutoSE.Approval in
+/-- "A rule today's rules would refuse (`rm`, a wrapper, a tidied URL) is dropped with its reason,
+not trusted." (DR-057.c5, as written; superseded by DR-048's 2026-12-12 amendment): a stored
+`rm` or `sudo` rule is refused. -/
+def riskyRulesDropped : Prop :=
+  ["rm build.log", "sudo ls"].all fun c => (allowanceForRule noUrl "run_command" c).toOption.isNone
+
+/-- DR-057.c5 as written fails of the amended code: a rule covers exactly its command, so an
+`rm` or `sudo` rule is kept. -/
+theorem risky_rules_superseded : ¬ riskyRulesDropped := by
+  unfold riskyRulesDropped; decide +kernel
 
 /-- DR-057 decides: Allow Rules That Last: Saved With the Session, and for a Workspace. -/
 def spec : Prop := c1 ∧ c2 ∧ c3 ∧ c4 ∧ c6 ∧ c7 ∧ c8 ∧ c9 ∧ c10 ∧ c11 ∧ c12

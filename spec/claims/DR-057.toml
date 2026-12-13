@@ -40,7 +40,7 @@ id = "DR-057.c5"
 quote = "Each stored rule, from either place, goes through `allowance_for_rule` (and so `offer_for`) as a rule typed by hand would, and must come back exactly as written. A rule today's rules would refuse (`rm`, a wrapper, a tidied URL) is dropped with its reason, not trusted."
 kind = "safety"
 scope = "out-of-scope"
-reason = "Superseded by DR-048's amendment of 2026-12-12 (GHSA-6r79-m84v-487c, GHSA-h364-hrpq-qcrq): a standing yes covers the exact command it was given for (DR-048.c11-c14), so this rule of matching no longer applies."
+reason = "Superseded by DR-048's amendment of 2026-12-12 (GHSA-6r79-m84v-487c, GHSA-h364-hrpq-qcrq): a standing yes covers the exact command it was given for (DR-048.c11-c14), so this rule of matching no longer applies. Stated as written and refuted in DR_057.risky_rules_superseded."
 python = ["logic.saved_allowances.recheck_rule", "logic.saved_allowances._recheck_all", "logic.common.allowances.allowance_for_rule"]
 
 [[claim]]

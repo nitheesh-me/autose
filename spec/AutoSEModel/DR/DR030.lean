@@ -7,7 +7,7 @@ the rules are independent decisions, each already conditional or universal in it
 
 Registered out of scope in `spec/claims/DR-030.toml`, with their reasons:
 * DR-030.c14: Browser UI state rendering.
-* DR-030.c18: Superseded by the 2026-12-11 amendment (#130): an empty turn or a malformed ledger five times in a row for the same reason now fails the stage (DR-030.c20), and what still loops is a model whose failures keep changing reason (DR-030.c22). The old behaviour is kept as the untagged AutoSE.Pipeline.Runner.malformed_ledger_loops_until_stopped_before and empty_turns_loop_until_stopped_before.
+* DR-030.c18 (stated as written, `stuckModelLoops`, and refuted by c20, `stuck_loop_superseded`): Superseded by the 2026-12-11 amendment (#130): an empty turn or a malformed ledger five times in a row for the same reason now fails the stage (DR-030.c20), and what still loops is a model whose failures keep changing reason (DR-030.c22). The old behaviour is kept as the untagged AutoSE.Pipeline.Runner.malformed_ledger_loops_until_stopped_before and empty_turns_loop_until_stopped_before.
 * DR-030.c19: Browser-side state in gui/static/app.js (`stopsRequested`, `stopPending`, `requestStop`, `renderCardStop`); tested in node by tests/model/test_findings_dashboard.py (Dashboard-13, fixed by #131).
 * DR-030.c23: Timing: the runner model (runStageFrom) has no clock. The schedule is _retry_pause, mirrored by the untagged AutoSE.Pipeline.Runner.retryPause and pause_after_first_retry with a differential test; that both retry paths take it is tested in tests/test_limits.py (test_a_stage_refused_the_same_way_five_times_in_a_row_fails, test_an_empty_turn_every_time_stops_after_five_and_is_paced, test_the_first_format_retry_is_not_delayed, test_a_configured_retry_cap_applies_exactly_and_alone, test_an_attempt_cut_off_by_a_configured_round_cap_is_not_counted).
 -/
@@ -102,6 +102,29 @@ def c901 : Prop := type_of% @AutoSE.Tools.SearchBound.search_bounded
 
 /-- "A configured cap holds against the model's arguments: the executor refuses, before the approval gate, any argument a tool's schema does not offer, so a call cannot set `run_command`'s `timeout`, `edit_file`'s `max_edits_per_call`, `read_file`'s `max_chars` or `process_output`'s `wait` for itself." (DR-030.c910) -/
 def c910 : Prop := type_of% @AutoSE.Tools.unoffered_arguments_refused
+
+open AutoSE.Pipeline.Runner in
+/-- "A genuinely stuck model — one that returns an empty turn or a malformed ledger forever —
+now loops until someone stops it, where before it failed on its own." (DR-030.c18, as written;
+superseded by the #130 amendment, DR-030.c20): attempts that keep failing for one reason never
+fail the stage. -/
+def stuckModelLoops : Prop :=
+  ∀ (rescope : Bool) (m : Mem) (r : Reason) (xs : List AttemptObs),
+    (∀ a ∈ xs, FailsFor rescope m r a) → runStage none rescope m 0 xs ≠ .failed
+
+open AutoSE.Pipeline.Runner in
+/-- DR-030.c18 as written and DR-030.c20 cannot both hold: five turns that end incomplete fail
+the stage. -/
+theorem stuck_loop_superseded : ¬ (stuckModelLoops ∧ c20) := by
+  rintro ⟨h18, h20⟩
+  let xs : List AttemptObs := List.replicate sameFailureLimit ⟨false, .incomplete 0⟩
+  have hall : ∀ a ∈ xs, FailsFor false {} (none, 0) a := by
+    intro a ha
+    rw [List.eq_of_mem_replicate ha]
+    exact .incomplete 0
+  have hf := (h20 false {} (none, 0) 0 xs [] hall).1 (by simp [xs])
+  simp only [List.append_nil] at hf
+  exact h18 false {} (none, 0) xs hall hf
 
 /-- DR-030 decides: Every Cap Is Unlimited by Default, and the User Holds the Stop. -/
 def spec : Prop := c1 ∧ c2 ∧ c3 ∧ c4 ∧ c5 ∧ c6 ∧ c7 ∧ c8 ∧ c9 ∧ c10 ∧ c11 ∧ c12 ∧ c13 ∧ c15 ∧ c16 ∧ c17 ∧ c20 ∧ c21 ∧ c22 ∧ c24 ∧ c25 ∧ c26 ∧ c27 ∧ c28 ∧ c29 ∧ c901 ∧ c910

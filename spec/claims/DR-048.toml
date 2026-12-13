@@ -16,7 +16,7 @@ id = "DR-048.c2"
 quote = "**Commands** are covered by their leading words: the program, plus its subcommand for tools that have them (`git status`, `npm run test`), plus the script or module for interpreters (`python manage.py`, `python -m pytest`), recursively through runners (`uv run pytest`)."
 kind = "safety"
 scope = "out-of-scope"
-reason = "Superseded by DR-048's amendment of 2026-12-12 (GHSA-6r79-m84v-487c, GHSA-h364-hrpq-qcrq): a standing yes covers the exact command it was given for (DR-048.c11-c14), so this rule of matching no longer applies."
+reason = "Superseded by DR-048's amendment of 2026-12-12 (GHSA-6r79-m84v-487c, GHSA-h364-hrpq-qcrq): a standing yes covers the exact command it was given for (DR-048.c11-c14), so this rule of matching no longer applies. Stated as written and refuted in DR_048.matching_rules_superseded."
 python = []
 
 [[claim]]
@@ -24,7 +24,7 @@ id = "DR-048.c3"
 quote = "A later command is covered only when the same derivation gives the same words, so `git status` does not cover `git push`, and every rule that refuses an offer also refuses a match."
 kind = "safety"
 scope = "out-of-scope"
-reason = "Superseded by DR-048's amendment of 2026-12-12 (GHSA-6r79-m84v-487c, GHSA-h364-hrpq-qcrq): a standing yes covers the exact command it was given for (DR-048.c11-c14), so this rule of matching no longer applies."
+reason = "Superseded by DR-048's amendment of 2026-12-12 (GHSA-6r79-m84v-487c, GHSA-h364-hrpq-qcrq): a standing yes covers the exact command it was given for (DR-048.c11-c14), so this rule of matching no longer applies. Stated as written and refuted in DR_048.matching_rules_superseded."
 python = ["logic.common.allowances.Allowance.covers", "logic.common.allowances.offer_for"]
 
 [[claim]]
@@ -32,7 +32,7 @@ id = "DR-048.c4"
 quote = "**Only once**, with the reason shown, for: shell syntax (`;`, `&&`, `|`, redirects, `$(…)`, backticks); leading environment assignments; wrappers that run an arbitrary command (`sudo`, `env`, `xargs`, `sh`, `bash`, `ssh`, …); inline code (`python -c`, `node -e`); options before a subcommand (`git -C elsewhere …`); container and remote execution (`docker run`, `kubectl exec`)"
 kind = "safety"
 scope = "out-of-scope"
-reason = "Superseded by DR-048's amendment of 2026-12-12 (GHSA-6r79-m84v-487c, GHSA-h364-hrpq-qcrq): a standing yes covers the exact command it was given for (DR-048.c11-c14), so this rule of matching no longer applies."
+reason = "Superseded by DR-048's amendment of 2026-12-12 (GHSA-6r79-m84v-487c, GHSA-h364-hrpq-qcrq): a standing yes covers the exact command it was given for (DR-048.c11-c14), so this rule of matching no longer applies. Stated as written and refuted in DR_048.matching_rules_superseded."
 python = ["logic.common.allowances.offer_for"]
 
 [[claim]]
@@ -40,7 +40,7 @@ id = "DR-048.c5"
 quote = "and commands that delete, change permissions, stop processes, reach the network or publish (`rm`, `chmod`, `kill`, `curl`, `git push`, `git reset`, `npm publish`, …)."
 kind = "safety"
 scope = "out-of-scope"
-reason = "Superseded by DR-048's amendment of 2026-12-12 (GHSA-6r79-m84v-487c, GHSA-h364-hrpq-qcrq): a standing yes covers the exact command it was given for (DR-048.c11-c14), so this rule of matching no longer applies."
+reason = "Superseded by DR-048's amendment of 2026-12-12 (GHSA-6r79-m84v-487c, GHSA-h364-hrpq-qcrq): a standing yes covers the exact command it was given for (DR-048.c11-c14), so this rule of matching no longer applies. Stated as written and refuted in DR_048.matching_rules_superseded."
 python = []
 
 [[claim]]

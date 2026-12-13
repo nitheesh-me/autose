@@ -64,7 +64,7 @@ id = "DR-033.c8"
 quote = "When the dashboard classifies the tier itself, `classification_started` and `classification_finished` come before it, so a full timeline drops its oldest entry that is neither the first nor `workflow_started`."
 kind = "bound"
 scope = "out-of-scope"
-reason = "Superseded by the #181 amendment (DR-033.c10): a full timeline keeps each `stage_started` too, so the entry it drops is the oldest that is neither the first, nor `workflow_started`, nor a `stage_started`."
+reason = "Superseded by the #181 amendment (DR-033.c10): a full timeline keeps each `stage_started` too, so the entry it drops is the oldest that is neither the first, nor `workflow_started`, nor a `stage_started`. Stated as written in DR_033.dropsOldestNotWorkflowStarted; the conflict is DR_033.drop_rule_superseded."
 python = ["gui.bridge._Live.record"]
 
 [[claim]]

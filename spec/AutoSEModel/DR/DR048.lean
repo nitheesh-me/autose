@@ -10,6 +10,10 @@ Registered out of scope in `spec/claims/DR-048.toml`, with their reasons:
 * DR-048.c3: Superseded by DR-048's amendment of 2026-12-12 (GHSA-6r79-m84v-487c, GHSA-h364-hrpq-qcrq): a standing yes covers the exact command it was given for (DR-048.c11-c14), so this rule of matching no longer applies.
 * DR-048.c4: Superseded by DR-048's amendment of 2026-12-12 (GHSA-6r79-m84v-487c, GHSA-h364-hrpq-qcrq): a standing yes covers the exact command it was given for (DR-048.c11-c14), so this rule of matching no longer applies.
 * DR-048.c5: Superseded by DR-048's amendment of 2026-12-12 (GHSA-6r79-m84v-487c, GHSA-h364-hrpq-qcrq): a standing yes covers the exact command it was given for (DR-048.c11-c14), so this rule of matching no longer applies.
+
+The first rules of matching (c2-c5: leading words, the same derivation, what is only once) were
+superseded by the amendment of 2026-12-12. Each is stated as written and refuted on the code
+the amendment made (`matching_rules_superseded`).
 -/
 import AutoSEModel.Approval.BridgeClaims
 import AutoSEModel.Approval.Facts
@@ -55,6 +59,44 @@ def c15 : Prop := type_of% @AutoSE.Approval.NoSandbox.no_allowance_admits_a_comm
 
 /-- "A rule written by hand is still checked against the command's text alone, so rules are kept and cover their command again once a sandbox is there." (DR-048.c16) -/
 def c16 : Prop := type_of% @AutoSE.Approval.NoSandbox.rules_kept_without_a_sandbox
+
+open AutoSE.Approval in
+/-- "**Commands** are covered by their leading words …" (DR-048.c2, as written; superseded by the
+2026-12-12 amendment, DR-048.c11-c14): an allowance for `pytest` covers `pytest -q`. -/
+def leadingWordsCover : Prop :=
+  (standingFor noUrl { tool := "run_command", command := some "pytest -q" } [⟨"run_command", "pytest"⟩]).isSome
+
+open AutoSE.Approval in
+/-- "A later command is covered only when the same derivation gives the same words, so `git
+status` does not cover `git push`" (DR-048.c3, as written): `git status` covers `git status
+--short`, whose derivation gives the same words. -/
+def sameWordsCover : Prop :=
+  (standingFor noUrl { tool := "run_command", command := some "git status --short" } [⟨"run_command", "git status"⟩]).isSome
+
+open AutoSE.Approval in
+/-- "**Only once** … for: shell syntax …; leading environment assignments; wrappers …; inline
+code …" (DR-048.c4, as written): no standing yes is offered for any of these. -/
+def syntaxOnlyOnce : Prop :=
+  ["pytest && ruff check", "FOO=1 pytest", "sudo ls", "python -c 1", "ls > out.txt"].all
+    fun c => (offerFor noUrl { tool := "run_command", command := some c }).toOption.isNone
+
+open AutoSE.Approval in
+/-- "and commands that delete, change permissions, stop processes, reach the network or publish
+(`rm`, … `git push`, …)" (DR-048.c5, as written): no standing yes for `rm` or `git push`. -/
+def riskyOnlyOnce : Prop :=
+  ["rm build.log", "git push"].all
+    fun c => (offerFor noUrl { tool := "run_command", command := some c }).toOption.isNone
+
+/-- The four rules of the first matching, as written, all fail of the code the amendment made:
+a standing yes covers exactly the command it was given for (c11-c14), and every command that
+holds no expansion is offered one. -/
+theorem matching_rules_superseded :
+    ¬ leadingWordsCover ∧ ¬ sameWordsCover ∧ ¬ syntaxOnlyOnce ∧ ¬ riskyOnlyOnce := by
+  refine ⟨?_, ?_, ?_, ?_⟩
+  · unfold leadingWordsCover; decide +kernel
+  · unfold sameWordsCover; decide +kernel
+  · unfold syntaxOnlyOnce; decide +kernel
+  · unfold riskyOnlyOnce; decide +kernel
 
 /-- DR-048 decides: "Allow for This Session" Covers Calls Like This One, Not the Whole Tool. -/
 def spec : Prop := c1 ∧ c6 ∧ c7 ∧ c8 ∧ c9 ∧ c10 ∧ c11 ∧ c12 ∧ c13 ∧ c14 ∧ c15 ∧ c16

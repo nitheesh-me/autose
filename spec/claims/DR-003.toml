@@ -40,7 +40,7 @@ id = "DR-003.c5"
 quote = '**Plan** (concrete implementation plan with an IDed requirements ledger) → **Execute** (implement against the codebase, update the ledger) → **Validate** (independently check the result against the ledger and issue a fail-closed verdict).'
 kind = "architecture"
 scope = "out-of-scope"
-reason = "Stage list superseded by DR-083: craft and forge no longer run Validate."
+reason = "Stage list superseded by DR-083: craft and forge no longer run Validate. Stated as written in DR_003.craftValidates; the conflict is DR_003.craft_stages_superseded."
 python = ["logic.workflows.craft.CraftWorkflow", "logic.workflows.staged.StagedWorkflow.stages"]
 
 [[claim]]

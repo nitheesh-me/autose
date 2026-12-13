@@ -12,7 +12,12 @@ Registered out of scope in `spec/claims/DR-062.toml`, with their reasons:
 * DR-062.c14: Signal handling and interpreter exit hooks belong to the host runtime.
 * DR-062.c16: Depends on host operating-system capabilities.
 * DR-062.c17: Windows job-object semantics of the host OS.
+
+DR-062.c10 and c11 (how a background command is matched) were superseded by DR-048's
+amendment: stated as written and refuted (`background_matching_superseded`).
 -/
+import AutoSEModel.Approval.Rules
+import AutoSEModel.Approval.OfferClaims
 import AutoSEModel.Dashboard.Facts
 import AutoSEModel.Dashboard.Processes
 
@@ -53,6 +58,28 @@ def c15 : Prop := type_of% @AutoSE.Dashboard.Processes.ended_told_once
 
 /-- "a model-supplied `processes` argument is dropped like `workspace` is" (DR-062.c18) -/
 def c18 : Prop := type_of% @AutoSE.Dashboard.Facts.model_processes_dropped
+
+open AutoSE.Approval in
+/-- "An allowance judges the command without its trailing `&` and leading `nohup` …, so `npm run
+dev &` … is covered only by `npm run dev`." (DR-062.c10, as written; superseded by DR-048's
+2026-12-12 amendment). -/
+def backgroundJudgedWithoutAmp : Prop :=
+  (standingFor noUrl { tool := "run_command", command := some "npm run dev &" }
+    [⟨"run_command", "npm run dev"⟩]).isSome
+
+open AutoSE.Approval in
+/-- "Everything else DR-048, DR-050 and DR-052 refuse is still refused (`rm … &`, a redirect …)"
+(DR-062.c11, as written): no standing yes for `rm x &` or `ls > out.txt`. -/
+def backgroundRiskStillOnce : Prop :=
+  ["rm x &", "ls > out.txt"].all
+    fun c => (offerFor noUrl { tool := "run_command", command := some c }).toOption.isNone
+
+/-- Both fail of the amended code: a standing yes covers exactly the command it was given for. -/
+theorem background_matching_superseded :
+    ¬ backgroundJudgedWithoutAmp ∧ ¬ backgroundRiskStillOnce := by
+  refine ⟨?_, ?_⟩
+  · unfold backgroundJudgedWithoutAmp; decide +kernel
+  · unfold backgroundRiskStillOnce; decide +kernel
 
 /-- DR-062 decides: Commands That Keep Running Are Started, Watched and Stopped by AutoSE. -/
 def spec : Prop := c1 ∧ c3 ∧ c4 ∧ c5 ∧ c6 ∧ c7 ∧ c8 ∧ c9 ∧ c12 ∧ c13 ∧ c15 ∧ c18

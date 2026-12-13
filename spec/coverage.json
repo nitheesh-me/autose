@@ -1013,7 +1013,7 @@
       ],
       "proved_by": [],
       "refuted_by": [],
-      "reason": "Stage list superseded by DR-083: craft and forge no longer run Validate."
+      "reason": "Stage list superseded by DR-083: craft and forge no longer run Validate. Stated as written in DR_003.craftValidates; the conflict is DR_003.craft_stages_superseded."
     },
     {
       "id": "DR-003.c6",
@@ -4847,7 +4847,7 @@
       ],
       "proved_by": [],
       "refuted_by": [],
-      "reason": "Superseded by the 2026-12-11 amendment (#130): an empty turn or a malformed ledger five times in a row for the same reason now fails the stage (DR-030.c20), and what still loops is a model whose failures keep changing reason (DR-030.c22). The old behaviour is kept as the untagged AutoSE.Pipeline.Runner.malformed_ledger_loops_until_stopped_before and empty_turns_loop_until_stopped_before."
+      "reason": "Superseded by the 2026-12-11 amendment (#130): an empty turn or a malformed ledger five times in a row for the same reason now fails the stage (DR-030.c20), and what still loops is a model whose failures keep changing reason (DR-030.c22). The old behaviour is kept as the untagged AutoSE.Pipeline.Runner.malformed_ledger_loops_until_stopped_before and empty_turns_loop_until_stopped_before. Stated as written in DR_030.stuckModelLoops; the conflict is DR_030.stuck_loop_superseded."
     },
     {
       "id": "DR-030.c19",
@@ -5427,7 +5427,7 @@
       ],
       "proved_by": [],
       "refuted_by": [],
-      "reason": "Superseded by the #181 amendment (DR-033.c10): a full timeline keeps each `stage_started` too, so the entry it drops is the oldest that is neither the first, nor `workflow_started`, nor a `stage_started`."
+      "reason": "Superseded by the #181 amendment (DR-033.c10): a full timeline keeps each `stage_started` too, so the entry it drops is the oldest that is neither the first, nor `workflow_started`, nor a `stage_started`. Stated as written in DR_033.dropsOldestNotWorkflowStarted; the conflict is DR_033.drop_rule_superseded."
     },
     {
       "id": "DR-033.c9",
@@ -6696,7 +6696,7 @@
       ],
       "proved_by": [],
       "refuted_by": [],
-      "reason": "Superseded by DR-061: POST /api/undo can put back one file of an older run (Session.undo_file)."
+      "reason": "Superseded by DR-061: POST /api/undo can put back one file of an older run (Session.undo_file). Stated as written in DR_040.olderTurnsNotReverted; the conflict is DR_040.older_turn_revert_superseded."
     },
     {
       "id": "DR-040.c6",
@@ -7788,7 +7788,7 @@
       "python": [],
       "proved_by": [],
       "refuted_by": [],
-      "reason": "Superseded by DR-048's amendment of 2026-12-12 (GHSA-6r79-m84v-487c, GHSA-h364-hrpq-qcrq): a standing yes covers the exact command it was given for (DR-048.c11-c14), so this rule of matching no longer applies."
+      "reason": "Superseded by DR-048's amendment of 2026-12-12 (GHSA-6r79-m84v-487c, GHSA-h364-hrpq-qcrq): a standing yes covers the exact command it was given for (DR-048.c11-c14), so this rule of matching no longer applies. Stated as written and refuted in DR_048.matching_rules_superseded."
     },
     {
       "id": "DR-048.c3",
@@ -7802,7 +7802,7 @@
       ],
       "proved_by": [],
       "refuted_by": [],
-      "reason": "Superseded by DR-048's amendment of 2026-12-12 (GHSA-6r79-m84v-487c, GHSA-h364-hrpq-qcrq): a standing yes covers the exact command it was given for (DR-048.c11-c14), so this rule of matching no longer applies."
+      "reason": "Superseded by DR-048's amendment of 2026-12-12 (GHSA-6r79-m84v-487c, GHSA-h364-hrpq-qcrq): a standing yes covers the exact command it was given for (DR-048.c11-c14), so this rule of matching no longer applies. Stated as written and refuted in DR_048.matching_rules_superseded."
     },
     {
       "id": "DR-048.c4",
@@ -7815,7 +7815,7 @@
       ],
       "proved_by": [],
       "refuted_by": [],
-      "reason": "Superseded by DR-048's amendment of 2026-12-12 (GHSA-6r79-m84v-487c, GHSA-h364-hrpq-qcrq): a standing yes covers the exact command it was given for (DR-048.c11-c14), so this rule of matching no longer applies."
+      "reason": "Superseded by DR-048's amendment of 2026-12-12 (GHSA-6r79-m84v-487c, GHSA-h364-hrpq-qcrq): a standing yes covers the exact command it was given for (DR-048.c11-c14), so this rule of matching no longer applies. Stated as written and refuted in DR_048.matching_rules_superseded."
     },
     {
       "id": "DR-048.c5",
@@ -7826,7 +7826,7 @@
       "python": [],
       "proved_by": [],
       "refuted_by": [],
-      "reason": "Superseded by DR-048's amendment of 2026-12-12 (GHSA-6r79-m84v-487c, GHSA-h364-hrpq-qcrq): a standing yes covers the exact command it was given for (DR-048.c11-c14), so this rule of matching no longer applies."
+      "reason": "Superseded by DR-048's amendment of 2026-12-12 (GHSA-6r79-m84v-487c, GHSA-h364-hrpq-qcrq): a standing yes covers the exact command it was given for (DR-048.c11-c14), so this rule of matching no longer applies. Stated as written and refuted in DR_048.matching_rules_superseded."
     },
     {
       "id": "DR-048.c6",
@@ -9068,7 +9068,7 @@
       ],
       "proved_by": [],
       "refuted_by": [],
-      "reason": "Superseded by DR-048's amendment of 2026-12-12 (GHSA-6r79-m84v-487c, GHSA-h364-hrpq-qcrq): a standing yes covers the exact command it was given for (DR-048.c11-c14), so this rule of matching no longer applies."
+      "reason": "Superseded by DR-048's amendment of 2026-12-12 (GHSA-6r79-m84v-487c, GHSA-h364-hrpq-qcrq): a standing yes covers the exact command it was given for (DR-048.c11-c14), so this rule of matching no longer applies. Stated as written and refuted in DR_057.risky_rules_superseded."
     },
     {
       "id": "DR-057.c6",
@@ -10034,7 +10034,7 @@
       ],
       "proved_by": [],
       "refuted_by": [],
-      "reason": "Superseded by DR-048's amendment of 2026-12-12 (GHSA-6r79-m84v-487c, GHSA-h364-hrpq-qcrq): a standing yes covers the exact command it was given for (DR-048.c11-c14), so this rule of matching no longer applies."
+      "reason": "Superseded by DR-048's amendment of 2026-12-12 (GHSA-6r79-m84v-487c, GHSA-h364-hrpq-qcrq): a standing yes covers the exact command it was given for (DR-048.c11-c14), so this rule of matching no longer applies. Stated as written and refuted in DR_062.background_matching_superseded."
     },
     {
       "id": "DR-062.c11",
@@ -10048,7 +10048,7 @@
       ],
       "proved_by": [],
       "refuted_by": [],
-      "reason": "Superseded by DR-048's amendment of 2026-12-12 (GHSA-6r79-m84v-487c, GHSA-h364-hrpq-qcrq): a standing yes covers the exact command it was given for (DR-048.c11-c14), so this rule of matching no longer applies."
+      "reason": "Superseded by DR-048's amendment of 2026-12-12 (GHSA-6r79-m84v-487c, GHSA-h364-hrpq-qcrq): a standing yes covers the exact command it was given for (DR-048.c11-c14), so this rule of matching no longer applies. Stated as written and refuted in DR_062.background_matching_superseded."
     },
     {
       "id": "DR-062.c12",
