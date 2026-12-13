@@ -49,4 +49,62 @@ theorem Dict.ofList_keys {κ ν} [BEq κ] (es : List (κ × ν)) (p : κ → Pro
     exact ih (fun e he => h e (List.mem_cons_of_mem _ he)) _
       (Dict.set_keys d x.1 x.2 p hd (h x List.mem_cons_self))
 
+theorem Dict.set_contains_self {κ ν} [BEq κ] [LawfulBEq κ] (d : Py.Dict κ ν) (k : κ) (v : ν) :
+    (d.set k v).contains k = true := by
+  unfold Py.Dict.set Py.Dict.contains
+  split
+  · rename_i h
+    simp only [List.any_eq_true] at h
+    obtain ⟨e, he, hk⟩ := h
+    simp only [List.any_map, List.any_eq_true, Function.comp]
+    exact ⟨e, he, by split <;> simp_all⟩
+  · simp
+
+theorem Dict.set_contains_other {κ ν} [BEq κ] [LawfulBEq κ] (d : Py.Dict κ ν) (k k' : κ) (v : ν)
+    (h : d.contains k' = true) : (d.set k v).contains k' = true := by
+  unfold Py.Dict.set
+  simp only [Py.Dict.contains, List.any_eq_true] at h ⊢
+  obtain ⟨e, he, hk⟩ := h
+  split
+  · simp only [List.mem_map]
+    by_cases hek : (e.1 == k) = true
+    · refine ⟨(k, v), ⟨e, he, by simp [hek]⟩, ?_⟩
+      simp at hek hk ⊢; rw [← hk, hek]
+    · exact ⟨e, ⟨e, he, by simp [hek]⟩, hk⟩
+  · exact ⟨e, List.mem_append_left _ he, hk⟩
+
+/-- `dict(pairs)` holds every key of the pairs. -/
+theorem Dict.ofList_contains {κ ν} [BEq κ] [LawfulBEq κ] (es : List (κ × ν)) (k : κ) (v : ν)
+    (h : (k, v) ∈ es) : (Py.Dict.ofList es).contains k = true := by
+  unfold Py.Dict.ofList
+  suffices ∀ (d : Py.Dict κ ν), (d.contains k = true ∨ (k, v) ∈ es) →
+      (es.foldl (fun d e => d.set e.1 e.2) d).contains k = true from this _ (Or.inr h)
+  clear h
+  induction es with
+  | nil => intro d hd; simpa using hd
+  | cons x rest ih =>
+    intro d hd
+    simp only [List.foldl_cons]
+    apply ih
+    rcases hd with hd | hd
+    · exact Or.inl (Dict.set_contains_other d x.1 k x.2 hd)
+    · rcases List.mem_cons.mp hd with e | e
+      · subst e; exact Or.inl (Dict.set_contains_self d k v)
+      · exact Or.inr e
+
+/-- A list of string pairs, as Python hands one over: a list of 2-tuples of `str`. -/
+def encodePairs (env : List (String × String)) : Value :=
+  .list (env.map fun (a, b) => .tuple [.str a, .str b])
+
+/-- Read back as `list[tuple[str, str]]`, it is the list it came from. -/
+theorem fromValue_encodePairs (env : List (String × String)) :
+    (Py.fromValue (encodePairs env) : Py.M (List (String × String))) = pure env := by
+  induction env with
+  | nil => rfl
+  | cons x rest ih =>
+    obtain ⟨a, b⟩ := x
+    simp only [encodePairs, Py.fromValue, List.map_cons, List.mapM_cons] at ih ⊢
+    rw [ih]
+    rfl
+
 end Py

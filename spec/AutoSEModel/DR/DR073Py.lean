@@ -62,6 +62,51 @@ theorem child_env_strips (G : List (String × Value) → Prop) (u : Bool) :
     · exact triple_pure _ (Py.Dict.set_keys env _ _ (fun k => Py.Str.startswith (Py.Str.upper k) Py.«logic».«common».«environment».«AUTOSE_PREFIX» = false) h (by decide +kernel))
     · exact triple_pure _ h
 
+/-- Nothing else is dropped: when the oracle hands `os.environ.items()` back as a list of string
+pairs, every pair whose key does not start, upper-cased, with `AUTOSE_` is in the result. -/
+theorem child_env_keeps (w : World) (u : Bool) (v1 : Value) (env : List (String × String))
+    (rest : List Answer) (h0 : w.oracle = .ret v1 :: .ret (encodePairs env) :: rest) :
+    ∃ d w', Py.run (Py.«logic».«common».«environment».«child_environment» u) w = some (.ok d, w') ∧
+      ∀ k v, (k, v) ∈ env →
+        Py.Str.startswith (Py.Str.upper k) Py.«logic».«common».«environment».«AUTOSE_PREFIX» = false →
+        d.contains k = true := by
+  unfold Py.«logic».«common».«environment».«child_environment»
+  simp only [map_eq_pure_bind, run_bind, run_ext, h0, fromValue_encodePairs, run_pure]
+  rw [mapM_pure_fun _ (fun x : String × String =>
+      if (!Py.Str.startswith (Py.Str.upper x.1)
+        Py.«logic».«common».«environment».«AUTOSE_PREFIX») = true then [(x.1, x.2)] else [])
+      (fun x => by split <;> rfl)]
+  simp only [run_pure]
+  have hmem : ∀ k v, (k, v) ∈ env →
+      Py.Str.startswith (Py.Str.upper k) Py.«logic».«common».«environment».«AUTOSE_PREFIX» = false →
+      (Py.Dict.ofList (env.map (fun x : String × String =>
+        if (!Py.Str.startswith (Py.Str.upper x.1)
+          Py.«logic».«common».«environment».«AUTOSE_PREFIX») = true then [(x.1, x.2)] else [])).flatten).contains k = true := by
+    intro k v hk hs
+    apply Py.Dict.ofList_contains _ k v
+    simp only [List.mem_flatten, List.mem_map]
+    exact ⟨_, ⟨(k, v), hk, rfl⟩, by simp [hs]⟩
+  split
+  · exact ⟨_, _, rfl, fun k v hk hs => Py.Dict.set_contains_other _ _ _ _ (hmem k v hk hs)⟩
+  · exact ⟨_, _, rfl, hmem⟩
+
+/-- DR-073.c1 on the extracted `child_environment`: the child's environment is this process's
+with the `AUTOSE_` prefix removed. No key of the result starts, upper-cased, with `AUTOSE_`
+(over every oracle), and every other key of the environment is kept. -/
+@[dr_claim "DR-073.c1"]
+theorem child_env_is_stripped_environment (u : Bool) :
+    Triple (fun _ => True) (Py.«logic».«common».«environment».«child_environment» u)
+      (fun d => ∀ e ∈ d.entries,
+        Py.Str.startswith (Py.Str.upper e.1) Py.«logic».«common».«environment».«AUTOSE_PREFIX» = false)
+      (fun c => c.name ≠ "subprocess.run") ∧
+    ∀ (w : World) (v1 : Value) (env : List (String × String)) (rest : List Answer),
+      w.oracle = .ret v1 :: .ret (encodePairs env) :: rest →
+      ∃ d w', Py.run (Py.«logic».«common».«environment».«child_environment» u) w = some (.ok d, w') ∧
+        ∀ k v, (k, v) ∈ env →
+          Py.Str.startswith (Py.Str.upper k) Py.«logic».«common».«environment».«AUTOSE_PREFIX» = false →
+          d.contains k = true :=
+  ⟨child_env_strips _ u, fun w v1 env rest h0 => child_env_keeps w u v1 env rest h0⟩
+
 /-- What `_open_browser` asks the operating system to run, whatever the oracle answers (the
 environment, the outcome): every `subprocess.run` call it makes runs `sys.executable` with `-I`,
 then `-c` and the one-line program that opens `url` with Python's own `webbrowser`. -/

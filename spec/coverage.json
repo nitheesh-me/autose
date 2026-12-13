@@ -89,7 +89,7 @@
     "functions_mirrored": 326,
     "mirrors_diff_tested": 470,
     "mirrors_total": 654,
-    "lean_theorems": 807,
+    "lean_theorems": 808,
     "sorry_free": true,
     "headlines": {
       "missing": 1,
@@ -11744,6 +11744,7 @@
         "logic.common.environment.child_environment"
       ],
       "proved_by": [
+        "AutoSE.DR.DR_073.child_env_is_stripped_environment",
         "AutoSE.Tools.Env.every_site_stripped"
       ],
       "refuted_by": [],
