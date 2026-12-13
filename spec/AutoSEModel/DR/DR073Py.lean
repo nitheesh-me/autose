@@ -4,6 +4,7 @@ oracle: `Py.Effects.Triple` (`AutoSEModel/Py/Effects.lean`).
 -/
 import AutoSEModel.Trace
 import AutoSEModel.Py.Effects
+import AutoSEModel.Py.ValueLemmas
 import PyExtracted.Src.Gui.Cli
 
 namespace AutoSE.DR.DR_073
@@ -28,6 +29,38 @@ theorem child_env_calls (G : List (String × Value) → Prop) (u : Bool) :
   · split
     · exact triple_pure _ trivial
     · exact triple_pure _ trivial
+
+/-- No key of `child_environment`'s result names AutoSE's own settings: none starts, upper-cased,
+with `AUTOSE_`, whatever environment the oracle hands it. -/
+theorem child_env_strips (G : List (String × Value) → Prop) (u : Bool) :
+    Triple G (Py.«logic».«common».«environment».«child_environment» u)
+      (fun d => ∀ e ∈ d.entries,
+        Py.Str.startswith (Py.Str.upper e.1) Py.«logic».«common».«environment».«AUTOSE_PREFIX» = false)
+      (fun c => c.name ≠ "subprocess.run") := by
+  unfold Py.«logic».«common».«environment».«child_environment»
+  simp only []
+  refine triple_bind (Q := fun d : Py.Dict String String => ∀ e ∈ d.entries,
+    Py.Str.startswith (Py.Str.upper e.1) Py.«logic».«common».«environment».«AUTOSE_PREFIX» = false)
+    ?_ fun env h => ?_
+  · refine triple_seq ?_ fun items => ?_
+    · refine triple_seq ?_ fun v2 => (quiet_list (quiet_prod quiet_string quiet_string)) v2 G _
+      exact triple_seq (triple_ext _ _ (by decide)) fun v1 => triple_ext _ _ (by simp)
+    · rw [mapM_pure_fun _ (fun x : String × String =>
+          if (!Py.Str.startswith (Py.Str.upper x.1)
+            Py.«logic».«common».«environment».«AUTOSE_PREFIX») = true then [(x.1, x.2)] else [])
+          (fun x => by split <;> rfl)]
+      simp only [map_pure, pure_bind]
+      refine triple_pure _ (Py.Dict.ofList_keys _ (fun k => Py.Str.startswith (Py.Str.upper k) Py.«logic».«common».«environment».«AUTOSE_PREFIX» = false) ?_)
+      intro e he
+      simp only [List.mem_flatten, List.mem_map] at he
+      obtain ⟨l, ⟨x, _, rfl⟩, hl⟩ := he
+      split at hl
+      · rename_i hc
+        simp at hl; subst hl; simpa using hc
+      · simp at hl
+  · split
+    · exact triple_pure _ (Py.Dict.set_keys env _ _ (fun k => Py.Str.startswith (Py.Str.upper k) Py.«logic».«common».«environment».«AUTOSE_PREFIX» = false) h (by decide +kernel))
+    · exact triple_pure _ h
 
 /-- What `_open_browser` asks the operating system to run, whatever the oracle answers (the
 environment, the outcome): every `subprocess.run` call it makes runs `sys.executable` with `-I`,

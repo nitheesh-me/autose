@@ -5,6 +5,7 @@ the extracted `ratchet` and `normalise_tier`, on tier names, give what the model
 definitions too.
 -/
 import AutoSEModel.Tier
+import AutoSEModel.Pipeline.Facts
 import PyExtracted.Src.Logic.Tiers
 
 namespace AutoSE.DR.DR_003
@@ -47,5 +48,28 @@ theorem extracted_ratchet_never_lowers (c t : AutoSE.Tier) :
 theorem extracted_choice_is_used (t : AutoSE.Tier) :
     Py.«logic».«tiers».«normalise_tier» (tierName t) "craft" = pure (tierName t) := by
   rw [normalise_refines]; rfl
+
+/-- The extracted `is_tier` is membership in the extracted tier list. -/
+theorem is_tier_reads_the_list (s : String) :
+    Py.«logic».«tiers».«is_tier» s = pure (Py.«logic».«tiers».«TIERS».contains s) := by
+  simp [Py.«logic».«tiers».«is_tier», Py.«logic».«tiers».«TIER_RANK», Py.«logic».«tiers».«TIERS»,
+    Py.«logic».«tiers».«SPARK», Py.«logic».«tiers».«CRAFT», Py.«logic».«tiers».«FORGE»,
+    Py.Dict.ofList, Py.Dict.contains, Py.List.enumerate]
+  have h : (((Py.Dict.empty.set "spark" (0 : Int)).set "craft" 1).set "forge" 2).entries =
+      [("spark", 0), ("craft", 1), ("forge", 2)] := by decide +kernel
+  have e : ∀ a : String, (a == s) = decide (s = a) := fun a => by
+    by_cases hs : s = a
+    · subst hs; simp
+    · have : a ≠ s := fun h => hs h.symm
+      simp [hs, this]
+  simp [h, e]
+
+/-- DR-003.c1 on the extracted definitions: the tier list is one list, `TIERS` (spark, craft,
+forge), and `is_tier` asks it, as the model's `isTierStr` asks `tierNamesStr`. -/
+@[dr_claim "DR-003.c1"]
+theorem extracted_tiers_single_source (s : String) :
+    Py.«logic».«tiers».«TIERS» = AutoSE.Pipeline.Facts.tierNamesStr ∧
+    Py.«logic».«tiers».«is_tier» s = pure (AutoSE.Pipeline.Facts.isTierStr s) :=
+  ⟨rfl, is_tier_reads_the_list s⟩
 
 end AutoSE.DR.DR_003

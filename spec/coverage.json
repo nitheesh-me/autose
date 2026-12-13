@@ -89,7 +89,7 @@
     "functions_mirrored": 326,
     "mirrors_diff_tested": 470,
     "mirrors_total": 654,
-    "lean_theorems": 806,
+    "lean_theorems": 807,
     "sorry_free": true,
     "headlines": {
       "missing": 1,
@@ -947,6 +947,7 @@
         "logic.workflows.staged._bounds_from_tuning"
       ],
       "proved_by": [
+        "AutoSE.DR.DR_003.extracted_tiers_single_source",
         "AutoSE.Pipeline.Facts.tiers_single_source"
       ],
       "refuted_by": [],

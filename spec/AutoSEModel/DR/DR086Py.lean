@@ -2,6 +2,7 @@
 DR-086 rules proved against the extracted Python (`spec/PyExtracted`, `scripts/pyextract`).
 -/
 import AutoSEModel.Trace
+import AutoSEModel.Py.Effects
 import PyExtracted.Src.Logic.Common.Sandbox
 
 namespace AutoSE.DR.DR_086
@@ -81,11 +82,8 @@ theorem mount_table_spelled (root : String) (homes tools caches shown prot hid :
     | cons x xs ih => by_cases hx : x = "/" <;> simp [hx, ih]
   have pureMap : ∀ hs : List String,
       hs.mapM (fun home => if home = "/" then (pure [] : Py.M (List Mount)) else pure [⟨"tmpfs", home⟩]) =
-      pure (hs.map (fun home => if home = "/" then ([] : List Mount) else [⟨"tmpfs", home⟩])) := by
-    intro hs
-    induction hs with
-    | nil => rfl
-    | cons x xs ih => by_cases hx : x = "/" <;> simp [hx, ih, List.mapM_cons]
+      pure (hs.map (fun home => if home = "/" then ([] : List Mount) else [⟨"tmpfs", home⟩])) :=
+    Py.Effects.mapM_pure_fun _ _ (fun x => by by_cases hx : x = "/" <;> simp [hx])
   simp [mount_table, RUN_KEEP, RO, TMPFS, OVERLAY, DEV, PROC, RW, HIDE, pureMap, flat]
 
 open Py.«logic».«common».«sandbox» in
