@@ -12,6 +12,7 @@ import AutoSEModel.Providers.Connections
 import AutoSEModel.Providers.Credentials
 import AutoSEModel.Providers.Gui
 import AutoSEModel.Providers.Session
+import AutoSEModel.DR.DR036Py
 
 namespace AutoSE.DR.DR_036
 

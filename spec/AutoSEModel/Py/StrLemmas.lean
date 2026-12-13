@@ -1,0 +1,30 @@
+/-
+Lemmas about the extracted Python's string operations (`Py.Str` in `spec/PyExtracted/Prelude.lean`),
+proved from their definitions, for theorems that tie a rule to an extracted function.
+-/
+import PyExtracted.Prelude
+
+namespace Py.Str
+
+theorem len_ofList (k : List Char) : Py.Str.len (String.ofList k) = k.length := by
+  simp [Py.Str.len]
+
+/-- `s[-n:]`, `n ≥ 1`, for a string at least `n` long: its last `n` characters. -/
+theorem slice_neg_tail (k : List Char) (n : Nat) (hn : 0 < n) (h : n ≤ k.length) :
+    Py.Str.slice (String.ofList k) (some (-(n : Int))) none = String.ofList (k.drop (k.length - n)) := by
+  simp only [Py.Str.slice, Py.sliceBounds, String.length_ofList, String.toList_ofList,
+    Option.getD_some, Option.getD_none]
+  have h1 : ¬ ((k.length : Int) < 0) := by omega
+  have h2 : (-(n : Int)) < 0 := by omega
+  simp only [h2, ↓reduceIte, h1]
+  have e1 : max 0 (-(n : Int) + k.length) = ((k.length - n : Nat) : Int) := by omega
+  have e2 : min (k.length : Int) k.length = k.length := by omega
+  have e3 : max ((k.length - n : Nat) : Int) (k.length : Int) = k.length := by omega
+  rw [e1, e2, e3, Int.toNat_natCast, Int.toNat_natCast]
+  rw [List.take_of_length_le]
+  simp
+
+theorem truthy_ofList (k : List Char) : Py.truthy (String.ofList k) = !k.isEmpty := by
+  cases k <;> simp [Py.truthy, Truthy.truthy]
+
+end Py.Str

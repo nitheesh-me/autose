@@ -90,7 +90,7 @@
     "functions_mirrored": 325,
     "mirrors_diff_tested": 470,
     "mirrors_total": 653,
-    "lean_theorems": 802,
+    "lean_theorems": 803,
     "sorry_free": true,
     "headlines": {
       "missing": 1,
@@ -6373,6 +6373,7 @@
         "logic.credentials.KeyView"
       ],
       "proved_by": [
+        "AutoSE.DR.DR_036.extracted_mask_shows_at_most_the_tail",
         "AutoSE.Providers.Credentials.mask_shows_at_most_the_tail"
       ],
       "refuted_by": [],
