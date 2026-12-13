@@ -3,6 +3,8 @@ DR-027 rules tied to the extracted Python (`spec/PyExtracted`, `scripts/pyextrac
 -/
 import AutoSEModel.Trace
 import AutoSEModel.Py.ValueLemmas
+import AutoSEModel.Py.HeapLemmas
+import PyExtracted.Src.Logic.Common.Approval
 import PyExtracted.Src.Tui.Headless
 
 namespace AutoSE.DR.DR_027
@@ -18,5 +20,31 @@ theorem extracted_event_passes_through (e : Py.«logic».«common».«events».�
        ("data", Py.toValue (Py.Dict.ofList (e.«data».entries.map fun (k, v) => (Py.Value.str k, v)))),
        ("timestamp", Py.toValue e.«timestamp»)]) := by
   simp [Py.«tui».«headless».«_event», Py.fromValue_toValue_dict]
+
+section
+open Py Py.Effects Py.Heap
+
+/-- DR-027.c5 on the extracted `AutoApproveGate`: the unattended opt-out is attributed. A gate is
+made only with a non-blank identity, and that identity (stripped) is what the gate then reports as
+having authorised its approvals. -/
+@[dr_claim "DR-027.c5"]
+theorem gate_records_identity (self : Value) (who : String) (w w' : World) (u : Unit)
+    (h : Py.run (Py.«logic».«common».«approval».«AutoApproveGate».«__init__» self who) w = some (.ok u, w')) :
+    Py.Str.strip who ≠ "" ∧
+    Py.run (Py.«logic».«common».«approval».«AutoApproveGate».«authorized_by» self) w' =
+      some (.ok (Py.Str.strip who), w') := by
+  unfold Py.«logic».«common».«approval».«AutoApproveGate».«__init__» at h
+  simp only [] at h
+  split at h
+  · simp [Py.raise, run_throw] at h
+  · rename_i hne
+    obtain ⟨_, w1, h1, h2⟩ := run_bind_ok h
+    rw [run_pure] at h2; cases h2
+    refine ⟨fun he => hne (by simp [he, Py.truthy]), ?_⟩
+    unfold Py.«logic».«common».«approval».«AutoApproveGate».«authorized_by»
+    simp only [run_bind, getAttr_after_setAttr h1]
+    rfl
+
+end
 
 end AutoSE.DR.DR_027

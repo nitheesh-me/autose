@@ -89,7 +89,7 @@
     "functions_mirrored": 326,
     "mirrors_diff_tested": 470,
     "mirrors_total": 654,
-    "lean_theorems": 841,
+    "lean_theorems": 842,
     "sorry_free": true,
     "headlines": {
       "missing": 1,
@@ -4678,6 +4678,7 @@
         "tui.headless.run_headless"
       ],
       "proved_by": [
+        "AutoSE.DR.DR_027.gate_records_identity",
         "AutoSE.Dashboard.Headless.yes_is_attributed"
       ],
       "refuted_by": [],
