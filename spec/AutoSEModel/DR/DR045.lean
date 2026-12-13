@@ -16,6 +16,7 @@ Registered out of scope in `spec/claims/DR-045.toml`, with their reasons:
 import AutoSEModel.Pipeline.Facts
 import AutoSEModel.Pipeline.Messages
 import AutoSEModel.Pipeline.Review
+import AutoSEModel.DR.DR045Py
 
 namespace AutoSE.DR.DR_045
 

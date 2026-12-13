@@ -3,6 +3,9 @@ DR-026 rules tied to the extracted Python (`spec/PyExtracted`, `scripts/pyextrac
 -/
 import AutoSEModel.Session.Store
 import AutoSEModel.Py.StrLemmas
+import AutoSEModel.Py.Effects
+import AutoSEModel.Trace
+import PyExtracted.Src.Logic.Common.Changes
 import PyExtracted.Src.Logic.Persistence
 
 namespace AutoSE.DR.DR_026
@@ -34,5 +37,100 @@ theorem extracted_safe_id_cannot_escape (s : String) :
     ∃ out, Py.«logic».«persistence».«_safe_id» s = pure out ∧
       '/' ∉ out.toList ∧ '.' ∉ out.toList ∧ '\\' ∉ out.toList ∧ out.toList ≠ [] :=
   ⟨_, safe_id_refines s, AutoSE.Session.Store.safe_id_cannot_escape s⟩
+
+open Py Py.Effects in
+section
+/-- `_existed`, as a value. -/
+def existed (c : Value) (p : String) : Bool := !c.isNone || !(["", "absent"].contains p)
+
+theorem existed_eq (c : Value) (p : String) :
+    Py.«logic».«common».«changes».«_existed» c p = pure (existed c p) := rfl
+
+/-- A fingerprint of held content, `size:digest`, is neither unknown nor `ABSENT`. -/
+theorem colon_ne (a b : String) : a ++ ":" ++ b ≠ "" ∧ a ++ ":" ++ b ≠ "absent" := by
+  constructor <;> intro h
+  · have := congrArg String.length h; simp at this
+  · have := congrArg String.toList h
+    have hm : ':' ∈ (a ++ ":" ++ b).toList := by simp
+    rw [this] at hm; revert hm; decide
+
+theorem fingerprint_held {G : List (String × Value) → Prop} {P : Call → Prop} (c : Value)
+    (hc : c.isNone = false) (hP : ∀ n a, P ⟨n, a⟩) :
+    Triple G (Py.«logic».«common».«changes».«fingerprint» c)
+      (fun s => s ≠ "" ∧ s ≠ "absent") P := by
+  unfold Py.«logic».«common».«changes».«fingerprint»
+  simp only [hc, Bool.false_eq_true, ite_false]
+  refine triple_seq ?_ fun a => triple_seq ?_ fun b => triple_pure _ (colon_ne _ _)
+  · exact triple_seq (triple_seq (triple_ext _ _ (hP _ _)) fun v => quiet_int v G P)
+      fun _ => triple_pure _ trivial
+  · exact triple_seq (triple_seq (triple_ext _ _ (hP _ _)) fun v => triple_ext _ _ (hP _ _))
+      fun v => quiet_string v G P
+
+theorem isNone_none : Value.isNone .none = true := rfl
+
+theorem side_print_existed {G : List (String × Value) → Prop} {P : Call → Prop} (c : Value)
+    (p : String) (held : Bool) (hP : ∀ n a, P ⟨n, a⟩) :
+    Triple G (Py.«logic».«common».«changes».«_side_print» c p held)
+      (fun s => existed .none s = existed c p) P := by
+  unfold Py.«logic».«common».«changes».«_side_print»
+  cases hc : c.isNone
+  · simp only [Bool.not_false, ite_true]
+    refine triple_weaken (fingerprint_held c hc hP) (fun s ⟨h1, h2⟩ => ?_) (fun _ h => h)
+    simp [existed, hc, isNone_none, h1, h2]
+  · simp only [Bool.not_true, Bool.false_eq_true, ite_false, Py.bool_string]
+    by_cases hp : p = ""
+    · subst hp
+      cases held <;> simp [Py.truthy] <;> exact triple_pure _ (by simp [existed, isNone_none, hc, Py.«logic».«common».«changes».«ABSENT»])
+    · simp [Py.truthy, hp]
+      exact triple_pure _ (by simp [existed, isNone_none, hc])
+
+
+/-- `FileChange.kind`, as a value: from whether each side existed. -/
+def kindOf (c : Py.«logic».«common».«changes».«FileChange») : String :=
+  if !existed c.before c.before_print then "created"
+  else if !existed c.after c.after_print then "deleted" else "modified"
+
+theorem kind_eq (c : Py.«logic».«common».«changes».«FileChange») :
+    Py.«logic».«common».«changes».«FileChange».«kind» c = pure (kindOf c) := by
+  unfold Py.«logic».«common».«changes».«FileChange».«kind» kindOf
+  simp only [existed_eq, pure_bind]
+  split <;> (try split) <;> rfl
+
+theorem without_content_keeps_kind {G : List (String × Value) → Prop} {P : Call → Prop}
+    (c : Py.«logic».«common».«changes».«FileChange») (r : String) (hP : ∀ n a, P ⟨n, a⟩) :
+    Triple G (Py.«logic».«common».«changes».«FileChange».«without_content» c r)
+      (fun d => kindOf d = kindOf c ∧ d.path = c.path ∧ d.before = .none ∧ d.after = .none ∧
+        d.restorable = false ∧ (r ≠ "" → d.reason ≠ "")) P := by
+  unfold Py.«logic».«common».«changes».«FileChange».«without_content»
+    Py.«logic».«common».«changes».«FileChange».«original»
+    Py.«logic».«common».«changes».«FileChange».«result»
+  simp only [Py.bool_string]
+  refine triple_bind (Q := fun v1 => r ≠ "" → v1 ≠ "") ?_ fun v1 h1 => ?_
+  · by_cases hr : c.reason = ""
+    · simp [hr, Py.truthy]; exact triple_pure _ id
+    · simp [hr, Py.truthy]; exact triple_pure _ (fun _ => hr)
+  refine triple_bind (side_print_existed _ _ _ hP) fun v2 h2 => ?_
+  refine triple_bind (side_print_existed _ _ _ hP) fun v3 h3 => ?_
+  refine triple_pure _ ⟨?_, rfl, rfl, rfl, rfl, h1⟩
+  simp only [kindOf, h2, h3]
+
+/-- DR-026.c17 on the extracted `FileChange.without_content`: whatever the oracle answers (the
+fingerprints it takes of the content it drops), the change it returns keeps the path and the kind
+(#101), holds no content, is unrestorable, and has a reason when it is given one. -/
+@[dr_claim "DR-026.c17"]
+theorem extracted_dropped_content_keeps_kind (c : Py.«logic».«common».«changes».«FileChange»)
+    (r : String) :
+    Calls (Py.«logic».«common».«changes».«FileChange».«without_content» c r) (fun _ => True) ∧
+    Triple (fun _ => True) (Py.«logic».«common».«changes».«FileChange».«without_content» c r)
+      (fun d => Py.«logic».«common».«changes».«FileChange».«kind» d =
+          Py.«logic».«common».«changes».«FileChange».«kind» c ∧ d.path = c.path ∧
+        d.before = .none ∧ d.after = .none ∧ d.restorable = false ∧ (r ≠ "" → d.reason ≠ ""))
+      (fun _ => True) :=
+  ⟨triple_weaken (without_content_keeps_kind c r (fun _ _ => trivial)) (fun _ _ => trivial)
+      (fun _ h => h),
+   triple_weaken (without_content_keeps_kind c r (fun _ _ => trivial))
+      (fun d ⟨hk, h⟩ => ⟨by rw [kind_eq, kind_eq, hk], h⟩) (fun _ h => h)⟩
+
+end
 
 end AutoSE.DR.DR_026

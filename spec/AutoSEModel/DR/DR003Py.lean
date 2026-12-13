@@ -72,4 +72,26 @@ theorem extracted_tiers_single_source (s : String) :
     Py.«logic».«tiers».«is_tier» s = pure (AutoSE.Pipeline.Facts.isTierStr s) :=
   ⟨rfl, is_tier_reads_the_list s⟩
 
+set_option maxRecDepth 100000 in
+/-- The extracted `TierSpec.rank` of a spec named after a tier is the model's rank: the tier's
+place in `TIER_RANK`, built from `TIERS`. -/
+theorem rank_refines (s : Py.«logic».«tiers».«TierSpec») (t : AutoSE.Tier) (h : s.name = tierName t) :
+    Py.«logic».«tiers».«TierSpec».«rank» s = pure (t.rank : Int) := by
+  have e : (((Py.Dict.empty.set "spark" (0 : Int)).set "craft" 1).set "forge" 2).entries =
+      [("spark", 0), ("craft", 1), ("forge", 2)] := by decide +kernel
+  cases t <;> simp [Py.«logic».«tiers».«TierSpec».«rank», h, tierName, Py.«logic».«tiers».«TIER_RANK»,
+    Py.«logic».«tiers».«TIERS», Py.«logic».«tiers».«SPARK», Py.«logic».«tiers».«CRAFT»,
+    Py.«logic».«tiers».«FORGE», Py.Dict.ofList, Py.List.enumerate, Py.Dict.getItem, Py.Dict.get?, e,
+    AutoSE.Tier.rank]
+
+/-- DR-003.c1 on the extracted definitions: a tier's rank is derived from the one list, not
+hard-coded: the extracted `TierSpec.rank` of a spec named after a tier is that tier's index in
+`TIERS`, which is the model's rank. -/
+@[dr_claim "DR-003.c1"]
+theorem extracted_rank_from_list (s : Py.«logic».«tiers».«TierSpec») (t : AutoSE.Tier)
+    (h : s.name = tierName t) :
+    Py.«logic».«tiers».«TierSpec».«rank» s = pure (t.rank : Int) ∧
+    Py.«logic».«tiers».«TIERS».idxOf (tierName t) = t.rank :=
+  ⟨rank_refines s t h, by cases t <;> decide⟩
+
 end AutoSE.DR.DR_003

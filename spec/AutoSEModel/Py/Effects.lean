@@ -214,6 +214,10 @@ theorem triple_fromValue_string {G : List (String × Value) → Prop} {P : Call 
 theorem quiet_string : Quiet String := fun v _ _ =>
   triple_weaken (triple_fromValue_string v) (fun _ _ => trivial) (fun _ h => h)
 
+/-- Casting to `int` makes no outside call. -/
+theorem quiet_int : Quiet Int := fun v _ _ => by
+  cases v <;> first | exact triple_pure _ trivial | exact triple_castError _ _
+
 theorem quiet_list {α} [FromValue α] (h : Quiet α) : Quiet (List α) := by
   intro v G P
   cases v <;> first
