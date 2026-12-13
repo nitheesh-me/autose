@@ -5,6 +5,10 @@ Every rule the claim register samples, as a named `Prop` (the statement of the t
 proves it), each quoting the sentence it states, and the headline `spec`, their conjunction:
 the rules are independent decisions, each already conditional or universal in its statement.
 
+Amended by #102: undo passes over newer turns that hold only changes it can never put back
+(c15, c16). c11 read as written before it, the newest turn that wrote, is `newestWritingTurn`,
+and `newest_writing_turn_superseded` refutes it against the model.
+
 -/
 import AutoSEModel.Outcome
 import AutoSEModel.Session.Journal
@@ -63,13 +67,37 @@ def c16 : Prop := type_of% @AutoSE.Session.Journal.undo_puts_back_what_it_could
 /-- "A second ctrl-c can also land after the run is recorded, most often in the history summary that recording it asks for (DR-004). The turn is then kept, with its changes, and saved, and the TUI says that `/undo` can revert it rather than that the turn was not recorded." (DR-024.c17) -/
 def c17 : Prop := type_of% @AutoSE.Session.Store.summary_abort_keeps_turn
 
-/-- DR-024 decides: File Changes Are Journalled, Reviewable, and Revertible — Not Gated by Default. -/
-def spec : Prop := c1 ∧ c2 ∧ c3 ∧ c4 ∧ c5 ∧ c6 ∧ c7 ∧ c8 ∧ c9 ∧ c10 ∧ c11 ∧ c12 ∧ c13 ∧ c14 ∧ c15 ∧ c16 ∧ c17
+open AutoSE.Session.Journal in
+/-- DR-024.c11 read as written, before the #102 amendment: undo "reverts the most recent turn
+that wrote", whatever that turn holds. -/
+def newestWritingTurn : Prop :=
+  ∀ (turns : List TurnR) (i : Nat), i < turns.length → (turns.getD i {}).changes ≠ [] →
+    (∀ j, i < j → j < turns.length → (turns.getD j {}).changes = []) → turnToUndo turns = some i
+
+open AutoSE.Session.Journal in
+/-- Since #102 (DR-024.c15) undo passes over a newest turn holding only a change it can never
+put back, so the rule as written no longer holds: here the older turn is undone. -/
+theorem newest_writing_turn_superseded : ¬ newestWritingTurn := by
+  intro h
+  let t0 : TurnR := { changes := [{ path := "a", before := none, after := some [] }] }
+  let t1 : TurnR := { changes := [{ path := "b", before := none, after := some [], restorable := false }] }
+  have hu := h [t0, t1] 1 (by decide) (by decide) (by intro j h1 h2; simp at h2; omega)
+  have : turnToUndo [t0, t1] = some 0 := by decide +kernel
+  rw [this] at hu; simp at hu
+
+/-- DR-024 decides: every `write_file` and `edit_file` call, and only those, is journalled as
+before/after bytes, coalesced per file per turn, capped with a file past the cap still reported,
+and kept with the turn even when the run raises or a late ctrl-c lands; revert puts back only
+files still holding what the journal wrote, skipping and naming any other, keeps what it could not
+restore, and works from the record alone; undo reverts the most recent turn it can put back, never
+an arbitrary point; and edits are not gated unless a workspace asks, without that leaking into
+another session. -/
+def spec : Prop := (c1 ∧ c2 ∧ c3 ∧ c4 ∧ c5 ∧ c12 ∧ c14 ∧ c17) ∧ (c6 ∧ c7 ∧ c13 ∧ c8 ∧ c9) ∧ (c11 ∧ c15 ∧ c16) ∧ c10
 
 /-- **DR-024**, the headline. -/
 @[dr_claim "DR-024"]
 theorem holds : spec :=
-  ⟨@AutoSE.Session.Journal.bytes_restored_exactly, @AutoSE.Session.Journal.refusal_not_recorded, @AutoSE.Session.Journal.shell_writes_not_journalled, @AutoSE.Session.Journal.edits_coalesce, @AutoSE.Session.Journal.back_to_start_leaves_nothing_past_the_cap, @AutoSE.Session.Journal.revert_only_own_content, @AutoSE.Session.Journal.mid_turn_edit_not_overwritten, @AutoSE.Session.Journal.partial_revert_keeps_only_skipped, @AutoSE.Session.Journal.rebuilt_journal_reverts_alike, @AutoSE.Session.Journal.edit_approval_per_session, @AutoSE.Session.Journal.undo_passes_over_only_what_never_can_be_undone, @AutoSE.Session.Journal.past_file_cap_reported_not_restorable, @AutoSE.Session.Journal.mid_turn_edit_not_overwritten, @AutoSE.Outcome.raised_run_recorded_as_failure, @AutoSE.Session.Journal.undo_puts_back_what_it_could, @AutoSE.Session.Journal.undo_puts_back_what_it_could, @AutoSE.Session.Store.summary_abort_keeps_turn⟩
+  ⟨⟨@AutoSE.Session.Journal.bytes_restored_exactly, @AutoSE.Session.Journal.refusal_not_recorded, @AutoSE.Session.Journal.shell_writes_not_journalled, @AutoSE.Session.Journal.edits_coalesce, @AutoSE.Session.Journal.back_to_start_leaves_nothing_past_the_cap, @AutoSE.Session.Journal.past_file_cap_reported_not_restorable, @AutoSE.Outcome.raised_run_recorded_as_failure, @AutoSE.Session.Store.summary_abort_keeps_turn⟩, ⟨@AutoSE.Session.Journal.revert_only_own_content, @AutoSE.Session.Journal.mid_turn_edit_not_overwritten, @AutoSE.Session.Journal.mid_turn_edit_not_overwritten, @AutoSE.Session.Journal.partial_revert_keeps_only_skipped, @AutoSE.Session.Journal.rebuilt_journal_reverts_alike⟩, ⟨@AutoSE.Session.Journal.undo_passes_over_only_what_never_can_be_undone, @AutoSE.Session.Journal.undo_puts_back_what_it_could, @AutoSE.Session.Journal.undo_puts_back_what_it_could⟩, @AutoSE.Session.Journal.edit_approval_per_session⟩
 
 end AutoSE.DR.DR_024
 

@@ -102,13 +102,17 @@ theorem c8_claim : c8 := c8_holds
 @[dr_claim "DR-011.c9"]
 theorem c9_claim : c9 := rfl
 
-/-- DR-011 decides: Preserve Oversized Tool Output as Recoverable Artifacts. -/
-def spec : Prop := c1 ∧ c2 ∧ c3 ∧ c5 ∧ c6 ∧ c7 ∧ c8 ∧ c9
+/-- DR-011 decides: a tool result past the limit is saved whole to a content-addressed file in a
+git-ignored workspace directory, and the model gets a bounded preview of its beginning and its end
+with a notice naming that file; only the most recent artifacts are kept; a failed save never fails
+the call, it still previews; the limit is at least 300 characters, so the notice always leaves the
+preview room for both ends; and this holds for every tool in every tier. -/
+def spec : Prop := (c1 ∧ c2 ∧ c3) ∧ c5 ∧ (c6 ∧ c7 ∧ c8) ∧ c9
 
 /-- **DR-011**, the headline. -/
 @[dr_claim "DR-011"]
 theorem holds : spec :=
-  ⟨@AutoSE.Tools.Output.content_addressed, @AutoSE.Tools.Output.preview_has_both_ends, @AutoSE.Tools.Output.rotation_bounded, @AutoSE.Tools.Output.save_failure_still_previews, @AutoSE.Tools.Output.limit_at_least_floor, c7_holds, c8_holds, rfl⟩
+  ⟨⟨@AutoSE.Tools.Output.content_addressed, @AutoSE.Tools.Output.preview_has_both_ends, @AutoSE.Tools.Output.rotation_bounded⟩, @AutoSE.Tools.Output.save_failure_still_previews, ⟨@AutoSE.Tools.Output.limit_at_least_floor, c7_holds, c8_holds⟩, rfl⟩
 
 end AutoSE.DR.DR_011
 

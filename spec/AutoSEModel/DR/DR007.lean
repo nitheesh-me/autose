@@ -88,13 +88,18 @@ theorem c8_claim : c8 := rfl
 @[dr_claim "DR-007.c9"]
 theorem c9_claim : c9 := rfl
 
-/-- DR-007 decides: Validated, Batch Single-File Edit Tool. -/
-def spec : Prop := c1 ∧ c2 ∧ c3 ∧ c4 ∧ c5 ∧ c6 ∧ c7 ∧ c8 ∧ c9
+/-- DR-007 decides: there is one edit tool, `edit_file`, taking one file and a batch of one to
+twenty exact replacements; it resolves the target inside the workspace, matches every `old_str`
+exactly once against the original content, rejects the whole batch on any bad entry and leaves the
+file untouched, applies the rest end-first so their order cannot matter, keeps the BOM and CRLF
+endings, and writes once, reporting how many blocks changed; a separate write tool stays for new
+files and whole rewrites and points targeted changes to `edit_file`. -/
+def spec : Prop := (c8 ∧ c1) ∧ (c2 ∧ c3 ∧ c4 ∧ c5 ∧ c6 ∧ c7) ∧ c9
 
 /-- **DR-007**, the headline. -/
 @[dr_claim "DR-007"]
 theorem holds : spec :=
-  ⟨@AutoSE.Tools.configured_edit_cap_holds, @AutoSE.Tools.Edit.escape_refused, @AutoSE.Tools.accepted_only_when_exactly_once, @AutoSE.Tools.Edit.rejects_whole_batch, @AutoSE.Tools.Edit.order_independent, @AutoSE.Tools.Edit.encoding_preserved, @AutoSE.Tools.Edit.writes_once_and_counts, rfl, rfl⟩
+  ⟨⟨rfl, @AutoSE.Tools.configured_edit_cap_holds⟩, ⟨@AutoSE.Tools.Edit.escape_refused, @AutoSE.Tools.accepted_only_when_exactly_once, @AutoSE.Tools.Edit.rejects_whole_batch, @AutoSE.Tools.Edit.order_independent, @AutoSE.Tools.Edit.encoding_preserved, @AutoSE.Tools.Edit.writes_once_and_counts⟩, rfl⟩
 
 end AutoSE.DR.DR_007
 

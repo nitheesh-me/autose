@@ -66,13 +66,19 @@ def c17 : Prop := type_of% @AutoSE.Session.Store.dropped_content_keeps_kind
 /-- "Pruning counts only files named as an AutoSE session id is named (`YYYYMMDD-HHMMSS-` and six hex digits), and leaves every other file in the directory, such as a copy saved under another name, where it is." (DR-026.c18) -/
 def c18 : Prop := type_of% @AutoSE.Session.Store.prune_counts_only_session_names
 
-/-- DR-026 decides: A Session Is Durable and Resumable, Stored as One File Per Session. -/
-def spec : Prop := c1 ∧ c2 ∧ c3 ∧ c4 ∧ c5 ∧ c6 ∧ c7 ∧ c8 ∧ c9 ∧ c10 ∧ c11 ∧ c12 ∧ c13 ∧ c14 ∧ c15 ∧ c16 ∧ c17 ∧ c18
+/-- DR-026 decides: a session is saved after every turn, one file per session written by rename
+into a git-ignored directory, and a failed save never breaks the turn; ids are time-ordered and
+filename-safe, and `--resume` takes an id or a unique prefix; a record holds no raw transcript or
+stage artifact, refuses a version it does not know, and caps its stored content, spending the
+budget on the newest turns first and undone changes last, with a dropped change still named;
+resuming re-applies the tier ratchet and the caps; and only the 50 most recent session files are
+kept, other files left alone. -/
+def spec : Prop := (c1 ∧ c2 ∧ c3 ∧ c6 ∧ c9) ∧ (c4 ∧ c5 ∧ c13) ∧ (c7 ∧ c8 ∧ c11 ∧ c12 ∧ c16 ∧ c17) ∧ (c10 ∧ c15) ∧ (c14 ∧ c18)
 
 /-- **DR-026**, the headline. -/
 @[dr_claim "DR-026"]
 theorem holds : spec :=
-  ⟨@AutoSE.Session.Store.every_turn_saved, @AutoSE.Outcome.corruption_costs_one, @AutoSE.Session.Store.interrupted_save_keeps_previous, @AutoSE.Session.Store.utc_ids_chronological, @AutoSE.Session.Store.safe_id_cannot_escape, @AutoSE.Session.Store.gitignore_on_first_write, @AutoSE.Session.Store.only_format_one_parsed, @AutoSE.Session.Store.no_transcript_or_artifact_stored, @AutoSE.Session.Store.persist_catches_everything, @AutoSE.restored_never_lowers, @AutoSE.Session.Store.stored_content_capped, @AutoSE.Session.Store.newest_first, @AutoSE.Session.Store.resolve_id_or_prefix, @AutoSE.Session.Store.sessions_pruned_most_recent, @AutoSE.Session.Store.restore_rebounds, @AutoSE.Session.Store.undone_charged_last, @AutoSE.Session.Store.dropped_content_keeps_kind, @AutoSE.Session.Store.prune_counts_only_session_names⟩
+  ⟨⟨@AutoSE.Session.Store.every_turn_saved, @AutoSE.Outcome.corruption_costs_one, @AutoSE.Session.Store.interrupted_save_keeps_previous, @AutoSE.Session.Store.gitignore_on_first_write, @AutoSE.Session.Store.persist_catches_everything⟩, ⟨@AutoSE.Session.Store.utc_ids_chronological, @AutoSE.Session.Store.safe_id_cannot_escape, @AutoSE.Session.Store.resolve_id_or_prefix⟩, ⟨@AutoSE.Session.Store.only_format_one_parsed, @AutoSE.Session.Store.no_transcript_or_artifact_stored, @AutoSE.Session.Store.stored_content_capped, @AutoSE.Session.Store.newest_first, @AutoSE.Session.Store.undone_charged_last, @AutoSE.Session.Store.dropped_content_keeps_kind⟩, ⟨@AutoSE.restored_never_lowers, @AutoSE.Session.Store.restore_rebounds⟩, ⟨@AutoSE.Session.Store.sessions_pruned_most_recent, @AutoSE.Session.Store.prune_counts_only_session_names⟩⟩
 
 end AutoSE.DR.DR_026
 
