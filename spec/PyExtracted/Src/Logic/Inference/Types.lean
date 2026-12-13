@@ -5,12 +5,53 @@ set_option linter.unusedVariables false
 set_option maxRecDepth 4096
 
 -- logic.inference.types
+structure Py.«logic».«inference».«types».«ToolCall» where
+  «id» : String
+  «name» : String
+  «arguments» : (Py.Dict String Py.Value)
+  «raw_arguments» : String
+  «parse_error» : String
+  deriving Repr, BEq, Inhabited, Lean.ToJson, Lean.FromJson
+
+instance : Py.Opaque Py.«logic».«inference».«types».«ToolCall» := ⟨⟩
+
 structure Py.«logic».«inference».«types».«Usage» where
   «prompt_tokens» : Int
   «completion_tokens» : Int
   deriving Repr, DecidableEq, BEq, Inhabited, Lean.ToJson, Lean.FromJson
 
 instance : Py.Opaque Py.«logic».«inference».«types».«Usage» := ⟨⟩
+
+structure Py.«logic».«inference».«types».«CompletionResult» where
+  «content» : String
+  «tool_calls» : (List Py.«logic».«inference».«types».«ToolCall»)
+  «usage» : Py.«logic».«inference».«types».«Usage»
+  «finish_reason» : String
+  «reasoning» : String
+  deriving Repr, BEq, Inhabited, Lean.ToJson, Lean.FromJson
+
+instance : Py.Opaque Py.«logic».«inference».«types».«CompletionResult» := ⟨⟩
+
+def Py.«logic».«inference».«types».«CompletionResult».«has_tool_calls» («self» : Py.«logic».«inference».«types».«CompletionResult») : Py.M Bool := do
+  return (Py.truthy «self».«tool_calls»)
+
+def Py.«logic».«inference».«types».«CompletionResult».«is_empty» («self» : Py.«logic».«inference».«types».«CompletionResult») : Py.M Bool := do
+  return (!(Py.truthy (Py.Str.strip «self».«content»)) && !(Py.truthy «self».«tool_calls»))
+
+structure Py.«logic».«inference».«types».«StreamChunk» where
+  «content» : String
+  «reasoning» : String
+  «result» : (Option Py.«logic».«inference».«types».«CompletionResult»)
+  «resent» : Bool
+  deriving Repr, BEq, Inhabited, Lean.ToJson, Lean.FromJson
+
+instance : Py.Opaque Py.«logic».«inference».«types».«StreamChunk» := ⟨⟩
+
+def Py.«logic».«inference».«types».«StreamChunk».«is_final» («self» : Py.«logic».«inference».«types».«StreamChunk») : Py.M Bool := do
+  return «self».«result».isSome
+
+def Py.«logic».«inference».«types».«ToolCall».«to_payload» («self» : Py.«logic».«inference».«types».«ToolCall») : Py.M (Py.Dict Py.Value Py.Value) := do
+  return (Py.Dict.ofList [((Py.toValue "id"), (Py.toValue «self».«id»)), ((Py.toValue "type"), (Py.toValue "function")), ((Py.toValue "function"), (Py.toValue (Py.Dict.ofList [((Py.toValue "name"), (Py.toValue «self».«name»)), ((Py.toValue "arguments"), (Py.toValue (if Py.truthy «self».«raw_arguments» then «self».«raw_arguments» else "{}")))])))])
 
 def Py.«logic».«inference».«types».«Usage».«total_tokens» («self» : Py.«logic».«inference».«types».«Usage») : Py.M Int := do
   return («self».«prompt_tokens» + «self».«completion_tokens»)

@@ -9,6 +9,13 @@ set_option maxRecDepth 4096
 def Py.«logic».«workflows».«spark».«MORE_THAN_ONE_FILE» : String :=
   ("this needs more than one file; switch to " ++ Py.«logic».«tiers».«CRAFT»)
 
+structure Py.«logic».«workflows».«spark».«OneFileEdits» where
+  «_edit» : Py.Value
+  «changed» : (List String)
+  deriving Repr, BEq, Inhabited, Lean.ToJson, Lean.FromJson
+
+instance : Py.Opaque Py.«logic».«workflows».«spark».«OneFileEdits» := ⟨⟩
+
 def Py.«logic».«workflows».«spark».«SPARK_MAX_FILES» : Int :=
   1
 

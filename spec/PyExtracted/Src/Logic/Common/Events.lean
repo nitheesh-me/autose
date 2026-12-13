@@ -5,11 +5,38 @@ set_option linter.unusedVariables false
 set_option maxRecDepth 4096
 
 -- logic.common.events
+structure Py.«logic».«common».«events».«CallbackEventSink» where
+  «_callback» : Py.Value
+  deriving Repr, BEq, Inhabited, Lean.ToJson, Lean.FromJson
+
+instance : Py.Opaque Py.«logic».«common».«events».«CallbackEventSink» := ⟨⟩
+
+structure Py.«logic».«common».«events».«Event» where
+  «type» : String
+  «message» : String
+  «data» : (Py.Dict String Py.Value)
+  «timestamp» : Float
+  deriving Repr, BEq, Inhabited, Lean.ToJson, Lean.FromJson
+
+instance : Py.Opaque Py.«logic».«common».«events».«Event» := ⟨⟩
+
 structure Py.«logic».«common».«events».«NullEventSink» where
 
   deriving Repr, DecidableEq, BEq, Inhabited, Lean.ToJson, Lean.FromJson
 
 instance : Py.Opaque Py.«logic».«common».«events».«NullEventSink» := ⟨⟩
+
+def Py.«logic».«common».«events».«NullEventSink».«emit» («self» : Py.«logic».«common».«events».«NullEventSink») («event» : Py.«logic».«common».«events».«Event») : Py.M Unit := do
+  return ()
+
+structure Py.«logic».«common».«events».«RecordingEventSink» where
+  «events» : (List Py.«logic».«common».«events».«Event»)
+  deriving Repr, BEq, Inhabited, Lean.ToJson, Lean.FromJson
+
+instance : Py.Opaque Py.«logic».«common».«events».«RecordingEventSink» := ⟨⟩
+
+def Py.«logic».«common».«events».«RecordingEventSink».«of_type» («self» : Py.«logic».«common».«events».«RecordingEventSink») («event_type» : String) : Py.M (List Py.«logic».«common».«events».«Event») := do
+  return ((«self».«events».filter (fun «event» => («event».«type» == «event_type»))).map (fun «event» => «event»))
 
 def Py.«logic».«common».«events».«__all__» : (List String) :=
   ["Event", "EventSink", "NullEventSink", "RecordingEventSink", "CallbackEventSink", "CompositeEventSink"]

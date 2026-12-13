@@ -32,3 +32,8 @@ def Py.«logic».«common».«tools».«editing».«_no_change_message» («skip
   if !«already_present» then
     return ("Error: " ++ «subject» ++ " identical, and that text is not in " ++ «path» ++ ". If you meant to change something, send a new_str that differs.")
   return ("Error: " ++ «subject» ++ " identical, and that text is already in " ++ «path» ++ ". If that is the result you want, the edit is already done: do not send it again, and go on to your next step. If you meant to change it, send a new_str that differs.")
+
+def Py.«logic».«common».«tools».«editing».«_text_of» («edit» : (Py.Dict Py.Value Py.Value)) («crlf_only» : Bool) : Py.M String := do
+  let mut «text» : String := default
+  «text» := (← (do let __v1 ← Py.Dict.getItem «edit» (Py.toValue "old_str"); pure ((Py.Value.pyStr __v1))))
+  return (if «crlf_only» then (Py.Str.replace «text» "\r\n" "\n") else «text»)

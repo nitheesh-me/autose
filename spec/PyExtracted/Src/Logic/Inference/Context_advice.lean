@@ -24,6 +24,9 @@ instance : Py.Opaque Py.«logic».«inference».«context_advice».«ContextAdvi
 def Py.«logic».«inference».«context_advice».«ContextAdvice».«needs_attention» («self» : Py.«logic».«inference».«context_advice».«ContextAdvice») : Py.M Bool := do
   return ([("warning", "blocking").1, ("warning", "blocking").2].contains «self».«level»)
 
+def Py.«logic».«inference».«context_advice».«ContextAdvice».«to_dict» («self» : Py.«logic».«inference».«context_advice».«ContextAdvice») : Py.M (Py.Dict String Py.Value) := do
+  return (Py.Dict.ofList [("level", (Py.toValue «self».«level»)), ("served", (Py.toValue «self».«served»)), ("maximum", (Py.toValue «self».«maximum»)), ("recommended", (Py.toValue «self».«recommended»)), ("summary", (Py.toValue «self».«summary»)), ("detail", (Py.toValue «self».«detail»)), ("remedy", (Py.toValue «self».«remedy»)), ("adjustable", (Py.toValue «self».«adjustable»))])
+
 structure Py.«logic».«inference».«context_advice».«WindowChoice» where
   «tokens» : Int
   «note» : String
@@ -32,6 +35,9 @@ structure Py.«logic».«inference».«context_advice».«WindowChoice» where
   deriving Repr, DecidableEq, BEq, Inhabited, Lean.ToJson, Lean.FromJson
 
 instance : Py.Opaque Py.«logic».«inference».«context_advice».«WindowChoice» := ⟨⟩
+
+def Py.«logic».«inference».«context_advice».«WindowChoice».«to_dict» («self» : Py.«logic».«inference».«context_advice».«WindowChoice») : Py.M (Py.Dict String Py.Value) := do
+  return (Py.Dict.ofList [("tokens", (Py.toValue «self».«tokens»)), ("note", (Py.toValue «self».«note»)), ("current", (Py.toValue «self».«current»)), ("recommended", (Py.toValue «self».«recommended»))])
 
 def Py.«logic».«inference».«context_advice».«_FULLY_ON_GPU» : Float :=
   (Float.ofScientific 99899999999999999911182158029987476766109466552734375 true 53)

@@ -166,24 +166,46 @@
    "line": 236,
    "module": "gui.automation",
    "ok": false,
-   "reason": "method-of-unsupported-class: gui.automation._Report: Any: gui.automation._Report.ran",
-   "reason_key": "method-of-unsupported-class"
+   "reason": "attribute-assign: now (line 237)",
+   "reason_key": "attribute-assign"
   },
   "gui.automation._Report.frame": {
    "end_line": 251,
+   "kind": "method",
+   "lean": "Py.\u00abgui\u00bb.\u00abautomation\u00bb.\u00ab_Report\u00bb.\u00abframe\u00bb",
    "line": 243,
+   "method_of": "gui.automation._Report",
    "module": "gui.automation",
-   "ok": false,
-   "reason": "method-of-unsupported-class: gui.automation._Report: Any: gui.automation._Report.ran",
-   "reason_key": "method-of-unsupported-class"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "user",
+      "name": "gui.automation._Report"
+     }
+    ]
+   ],
+   "ret": {
+    "args": [
+     {
+      "kind": "str"
+     },
+     {
+      "kind": "any"
+     }
+    ],
+    "kind": "dict"
+   },
+   "source_sha": "a60af6682dec4fa9"
   },
   "gui.automation._Report.publish": {
    "end_line": 262,
    "line": 253,
    "module": "gui.automation",
    "ok": false,
-   "reason": "method-of-unsupported-class: gui.automation._Report: Any: gui.automation._Report.ran",
-   "reason_key": "method-of-unsupported-class"
+   "reason": "union: list[dict[str, Any]] | bool (line 258)",
+   "reason_key": "union"
   },
   "gui.automation.__all__": {
    "end_line": 37,
@@ -205,11 +227,39 @@
   },
   "gui.automation._check_item": {
    "end_line": 280,
+   "kind": "function",
+   "lean": "Py.\u00abgui\u00bb.\u00abautomation\u00bb.\u00ab_check_item\u00bb",
    "line": 265,
    "module": "gui.automation",
-   "ok": false,
-   "reason": "Any: gui.automation._check_item -> ",
-   "reason_key": "Any"
+   "ok": true,
+   "params": [
+    [
+     "watcher",
+     {
+      "kind": "user",
+      "name": "logic.automation.Watcher"
+     }
+    ],
+    [
+     "outcome",
+     {
+      "kind": "user",
+      "name": "logic.automation.WatchOutcome"
+     }
+    ]
+   ],
+   "ret": {
+    "args": [
+     {
+      "kind": "str"
+     },
+     {
+      "kind": "any"
+     }
+    ],
+    "kind": "dict"
+   },
+   "source_sha": "669f9933ddb51bcd"
   },
   "gui.bridge.APPROVAL_TIMEOUT_SECONDS": {
    "end_line": 146,
@@ -1089,64 +1139,64 @@
    "line": 374,
    "module": "gui.bridge",
    "ok": false,
-   "reason": "method-of-unsupported-class: gui.bridge._Live: Any: gui.bridge._Live.current",
-   "reason_key": "method-of-unsupported-class"
+   "reason": "attribute-assign: session (line 375)",
+   "reason_key": "attribute-assign"
   },
   "gui.bridge._Live._note_strip": {
    "end_line": 491,
    "line": 466,
    "module": "gui.bridge",
    "ok": false,
-   "reason": "method-of-unsupported-class: gui.bridge._Live: Any: gui.bridge._Live.current",
-   "reason_key": "method-of-unsupported-class"
+   "reason": "union: Any | int",
+   "reason_key": "union"
   },
   "gui.bridge._Live.id": {
    "end_line": 526,
    "line": 525,
    "module": "gui.bridge",
    "ok": false,
-   "reason": "method-of-unsupported-class: gui.bridge._Live: Any: gui.bridge._Live.current",
-   "reason_key": "method-of-unsupported-class"
+   "reason": "class:logic.session.Session: callable-value: logic.session.Session._review_changes (line 526)",
+   "reason_key": "class:logic.session.Session"
   },
   "gui.bridge._Live.mark": {
    "end_line": 455,
    "line": 442,
    "module": "gui.bridge",
    "ok": false,
-   "reason": "method-of-unsupported-class: gui.bridge._Live: Any: gui.bridge._Live.current",
-   "reason_key": "method-of-unsupported-class"
+   "reason": "call:time.time (line 449)",
+   "reason_key": "call:time.time"
   },
   "gui.bridge._Live.queue_payload": {
    "end_line": 430,
    "line": 425,
    "module": "gui.bridge",
    "ok": false,
-   "reason": "method-of-unsupported-class: gui.bridge._Live: Any: gui.bridge._Live.current",
-   "reason_key": "method-of-unsupported-class"
+   "reason": "builtin:dict (line 427)",
+   "reason_key": "builtin:dict"
   },
   "gui.bridge._Live.record": {
    "end_line": 522,
    "line": 493,
    "module": "gui.bridge",
    "ok": false,
-   "reason": "method-of-unsupported-class: gui.bridge._Live: Any: gui.bridge._Live.current",
-   "reason_key": "method-of-unsupported-class"
+   "reason": "type:builtins.range: local later",
+   "reason_key": "type:builtins.range"
   },
   "gui.bridge._Live.reset_turn": {
    "end_line": 440,
    "line": 432,
    "module": "gui.bridge",
    "ok": false,
-   "reason": "method-of-unsupported-class: gui.bridge._Live: Any: gui.bridge._Live.current",
-   "reason_key": "method-of-unsupported-class"
+   "reason": "attribute-assign: answer (line 433)",
+   "reason_key": "attribute-assign"
   },
   "gui.bridge._Live.strip_payload": {
    "end_line": 464,
    "line": 457,
    "module": "gui.bridge",
    "ok": false,
-   "reason": "method-of-unsupported-class: gui.bridge._Live: Any: gui.bridge._Live.current",
-   "reason_key": "method-of-unsupported-class"
+   "reason": "builtin:dict (line 460)",
+   "reason_key": "builtin:dict"
   },
   "gui.bridge._MAX_SUBSCRIBERS": {
    "end_line": 230,
@@ -1312,8 +1362,8 @@
    "line": 3083,
    "module": "gui.bridge",
    "ok": false,
-   "reason": "class:gui.bridge._Live: Any: gui.bridge._Live.current (line 3084)",
-   "reason_key": "class:gui.bridge._Live"
+   "reason": "type:_collections_abc.dict_values: expr line 3084 (line 3084)",
+   "reason_key": "type:_collections_abc.dict_values"
   },
   "gui.bridge._apply_overrides": {
    "end_line": 2969,
@@ -1328,24 +1378,24 @@
    "line": 2971,
    "module": "gui.bridge",
    "ok": false,
-   "reason": "Any: gui.bridge._context_payload -> ",
-   "reason_key": "Any"
+   "reason": "class:logic.session.Session: callable-value: logic.session.Session._review_changes (line 2982)",
+   "reason_key": "class:logic.session.Session"
   },
   "gui.bridge._id_of": {
    "end_line": 3097,
    "line": 3093,
    "module": "gui.bridge",
    "ok": false,
-   "reason": "Any: gui.bridge._id_of(fields)",
-   "reason_key": "Any"
+   "reason": "union: Any | Literal['']? (line 3094)",
+   "reason_key": "union"
   },
   "gui.bridge._keep_queue": {
    "end_line": 3047,
    "line": 3031,
    "module": "gui.bridge",
    "ok": false,
-   "reason": "class:gui.bridge._Live: Any: gui.bridge._Live.current (line 3039)",
-   "reason_key": "class:gui.bridge._Live"
+   "reason": "type:typing.Generator: expr line 3040 (line 3040)",
+   "reason_key": "type:typing.Generator"
   },
   "gui.bridge._remote_host": {
    "end_line": 2934,
@@ -1368,16 +1418,16 @@
    "line": 3050,
    "module": "gui.bridge",
    "ok": false,
-   "reason": "Any: local restored",
-   "reason_key": "Any"
+   "reason": "class:logic.session.Session: callable-value: logic.session.Session._review_changes (line 3057)",
+   "reason_key": "class:logic.session.Session"
   },
   "gui.bridge._setup_with_window": {
    "end_line": 3028,
    "line": 3014,
    "module": "gui.bridge",
    "ok": false,
-   "reason": "class:logic.inference.settings.InferenceSettings: Any: logic.inference.settings.InferenceSettings.request_extras (line 3023)",
-   "reason_key": "class:logic.inference.settings.InferenceSettings"
+   "reason": "class:logic.config.AutoSEConfig: type:pathlib.Path: logic.config.AutoSEConfig.workspace_root (line 3023)",
+   "reason_key": "class:logic.config.AutoSEConfig"
   },
   "gui.bridge.dashboard_review_changes": {
    "end_line": 187,
@@ -1528,96 +1578,96 @@
    "line": 109,
    "module": "gui.payloads",
    "ok": false,
-   "reason": "Any: gui.payloads.change_payload -> ",
-   "reason_key": "Any"
+   "reason": "class:logic.common.changes.FileChange: type:builtins.bytes: logic.common.changes.FileChange.before (line 116)",
+   "reason_key": "class:logic.common.changes.FileChange"
   },
   "gui.payloads.connection_payload": {
    "end_line": 198,
    "line": 175,
    "module": "gui.payloads",
    "ok": false,
-   "reason": "Any: gui.payloads.connection_payload -> ",
-   "reason_key": "Any"
+   "reason": "calls gui.payloads.model_payload (calls-blocked)",
+   "reason_key": "calls-blocked"
   },
   "gui.payloads.diagnosis_payload": {
    "end_line": 213,
    "line": 201,
    "module": "gui.payloads",
    "ok": false,
-   "reason": "Any: gui.payloads.diagnosis_payload -> ",
-   "reason_key": "Any"
+   "reason": "coerce: (List String) \u2192 (List Py.Value) (line 205)",
+   "reason_key": "coerce"
   },
   "gui.payloads.event_payload": {
    "end_line": 269,
    "line": 258,
    "module": "gui.payloads",
    "ok": false,
-   "reason": "Any: gui.payloads.event_payload -> ",
-   "reason_key": "Any"
+   "reason": "builtin:dict (line 267)",
+   "reason_key": "builtin:dict"
   },
   "gui.payloads.model_payload": {
    "end_line": 160,
    "line": 146,
    "module": "gui.payloads",
    "ok": false,
-   "reason": "Any: gui.payloads.model_payload -> ",
-   "reason_key": "Any"
+   "reason": "calls logic.inference.catalog.ModelInfo.is_tool_capable (is-compare)",
+   "reason_key": "calls-blocked"
   },
   "gui.payloads.record_payload": {
    "end_line": 234,
    "line": 216,
    "module": "gui.payloads",
    "ok": false,
-   "reason": "Any: gui.payloads.record_payload -> ",
-   "reason_key": "Any"
+   "reason": "coerce: (List String) \u2192 (List Py.Value) (line 232)",
+   "reason_key": "coerce"
   },
   "gui.payloads.revert_payload": {
    "end_line": 143,
    "line": 132,
    "module": "gui.payloads",
    "ok": false,
-   "reason": "Any: gui.payloads.revert_payload -> ",
-   "reason_key": "Any"
+   "reason": "coerce: (List String) \u2192 (List Py.Value) (line 135)",
+   "reason_key": "coerce"
   },
   "gui.payloads.runtime_payload": {
    "end_line": 172,
    "line": 163,
    "module": "gui.payloads",
    "ok": false,
-   "reason": "Any: gui.payloads.runtime_payload -> ",
-   "reason_key": "Any"
+   "reason": "calls gui.payloads.model_payload (calls-blocked)",
+   "reason_key": "calls-blocked"
   },
   "gui.payloads.session_title": {
    "end_line": 255,
    "line": 237,
    "module": "gui.payloads",
    "ok": false,
-   "reason": "Any: gui.payloads.session_title(current)",
-   "reason_key": "Any"
+   "reason": "union: typing.Mapping[str, Any] | None | Any (line 249)",
+   "reason_key": "union"
   },
   "gui.payloads.tier_payloads": {
    "end_line": 281,
    "line": 272,
    "module": "gui.payloads",
    "ok": false,
-   "reason": "Any: gui.payloads.tier_payloads -> ",
-   "reason_key": "Any"
+   "reason": "type:typing.ValuesView: expr line 280 (line 280)",
+   "reason_key": "type:typing.ValuesView"
   },
   "gui.payloads.trace_payload": {
    "end_line": 106,
    "line": 98,
    "module": "gui.payloads",
    "ok": false,
-   "reason": "Any: gui.payloads.trace_payload -> ",
-   "reason_key": "Any"
+   "reason": "mutates-shared-container: document (line 105)",
+   "reason_key": "mutates-shared-container"
   },
   "gui.payloads.turn_payload": {
    "end_line": 95,
    "line": 52,
    "module": "gui.payloads",
    "ok": false,
-   "reason": "Any: gui.payloads.turn_payload -> ",
-   "reason_key": "Any"
+   "reason": "coerce: (List String) \u2192 (List Py.Value) (line 75)",
+   "reason_key": "coerce"
   },
   "gui.payloads.warnings_payload": {
    "end_line": 297,
@@ -1664,32 +1714,32 @@
    "line": 312,
    "module": "gui.server",
    "ok": false,
-   "reason": "Any: gui.server.DashboardHandler._allowances(body)",
-   "reason_key": "Any"
+   "reason": "union: Any | Literal['session']? (line 315)",
+   "reason_key": "union"
   },
   "gui.server.DashboardHandler._approval": {
    "end_line": 294,
    "line": 285,
    "module": "gui.server",
    "ok": false,
-   "reason": "Any: gui.server.DashboardHandler._approval(body)",
-   "reason_key": "Any"
+   "reason": "union: Any | Literal['']? (line 286)",
+   "reason_key": "union"
   },
   "gui.server.DashboardHandler._authorized": {
    "end_line": 568,
    "line": 539,
    "module": "gui.server",
    "ok": false,
-   "reason": "Any: local expected",
-   "reason_key": "Any"
+   "reason": "coerce: Py.\u00abhttp\u00bb.\u00abHTTPStatus\u00bb \u2192 Int (line 542)",
+   "reason_key": "coerce"
   },
   "gui.server.DashboardHandler._automation": {
    "end_line": 380,
    "line": 371,
    "module": "gui.server",
    "ok": false,
-   "reason": "Any: gui.server.DashboardHandler._automation(body)",
-   "reason_key": "Any"
+   "reason": "union: Any | Literal['']? (line 378)",
+   "reason_key": "union"
   },
   "gui.server.DashboardHandler._bridge": {
    "end_line": 519,
@@ -1704,120 +1754,120 @@
    "line": 432,
    "module": "gui.server",
    "ok": false,
-   "reason": "Any: gui.server.DashboardHandler._clear(body)",
-   "reason_key": "Any"
+   "reason": "calls gui.bridge.SessionBridge.clear_history (method-of-unsupported-class)",
+   "reason_key": "calls-blocked"
   },
   "gui.server.DashboardHandler._context": {
    "end_line": 412,
    "line": 399,
    "module": "gui.server",
    "ok": false,
-   "reason": "Any: gui.server.DashboardHandler._context(body)",
-   "reason_key": "Any"
+   "reason": "union: Any | Literal[0]? (line 401)",
+   "reason_key": "union"
   },
   "gui.server.DashboardHandler._guarded": {
    "end_line": 537,
    "line": 521,
    "module": "gui.server",
    "ok": false,
-   "reason": "Any: gui.server.DashboardHandler._guarded(call)",
-   "reason_key": "Any"
+   "reason": "call-name: call (line 524)",
+   "reason_key": "call-name"
   },
   "gui.server.DashboardHandler._host_allowed": {
    "end_line": 575,
    "line": 570,
    "module": "gui.server",
    "ok": false,
-   "reason": "Any: local allowed",
-   "reason_key": "Any"
+   "reason": "attr: gui.server.DashboardHandler.server (line 571)",
+   "reason_key": "attr"
   },
   "gui.server.DashboardHandler._interrupt": {
    "end_line": 283,
    "line": 282,
    "module": "gui.server",
    "ok": false,
-   "reason": "Any: gui.server.DashboardHandler._interrupt(body)",
-   "reason_key": "Any"
+   "reason": "calls gui.bridge.SessionBridge.interrupt (method-of-unsupported-class)",
+   "reason_key": "calls-blocked"
   },
   "gui.server.DashboardHandler._model": {
    "end_line": 342,
    "line": 333,
    "module": "gui.server",
    "ok": false,
-   "reason": "Any: gui.server.DashboardHandler._model(body)",
-   "reason_key": "Any"
+   "reason": "union: Any | Literal['']? (line 334)",
+   "reason_key": "union"
   },
   "gui.server.DashboardHandler._origin_allowed": {
    "end_line": 603,
    "line": 577,
    "module": "gui.server",
    "ok": false,
-   "reason": "Any: local allowed",
-   "reason_key": "Any"
+   "reason": "type:urllib.parse.ParseResult: local parsed",
+   "reason_key": "type:urllib.parse.ParseResult"
   },
   "gui.server.DashboardHandler._plan": {
    "end_line": 305,
    "line": 296,
    "module": "gui.server",
    "ok": false,
-   "reason": "Any: gui.server.DashboardHandler._plan(body)",
-   "reason_key": "Any"
+   "reason": "union: Any | Literal['']? (line 297)",
+   "reason_key": "union"
   },
   "gui.server.DashboardHandler._plan_review": {
    "end_line": 310,
    "line": 307,
    "module": "gui.server",
    "ok": false,
-   "reason": "Any: gui.server.DashboardHandler._plan_review(body)",
-   "reason_key": "Any"
+   "reason": "calls gui.bridge.SessionBridge.set_plan_review (method-of-unsupported-class)",
+   "reason_key": "calls-blocked"
   },
   "gui.server.DashboardHandler._processes": {
    "end_line": 397,
    "line": 382,
    "module": "gui.server",
    "ok": false,
-   "reason": "Any: gui.server.DashboardHandler._processes(body)",
-   "reason_key": "Any"
+   "reason": "union: Any | Literal['']? (line 388)",
+   "reason_key": "union"
   },
   "gui.server.DashboardHandler._prompt": {
    "end_line": 269,
    "line": 263,
    "module": "gui.server",
    "ok": false,
-   "reason": "Any: gui.server.DashboardHandler._prompt(body)",
-   "reason_key": "Any"
+   "reason": "union: Any | Literal['']? (line 265)",
+   "reason_key": "union"
   },
   "gui.server.DashboardHandler._providers": {
    "end_line": 369,
    "line": 344,
    "module": "gui.server",
    "ok": false,
-   "reason": "Any: gui.server.DashboardHandler._providers(body)",
-   "reason_key": "Any"
+   "reason": "union: Any | Literal['']? (line 351)",
+   "reason_key": "union"
   },
   "gui.server.DashboardHandler._queue": {
    "end_line": 280,
    "line": 271,
    "module": "gui.server",
    "ok": false,
-   "reason": "Any: gui.server.DashboardHandler._queue(body)",
-   "reason_key": "Any"
+   "reason": "name: builtins.int (line 273)",
+   "reason_key": "name"
   },
   "gui.server.DashboardHandler._read_body": {
    "end_line": 630,
    "line": 605,
    "module": "gui.server",
    "ok": false,
-   "reason": "Any: gui.server.DashboardHandler._read_body -> ",
-   "reason_key": "Any"
+   "reason": "type:builtins.bytes: local raw",
+   "reason_key": "type:builtins.bytes"
   },
   "gui.server.DashboardHandler._reload": {
    "end_line": 436,
    "line": 435,
    "module": "gui.server",
    "ok": false,
-   "reason": "Any: gui.server.DashboardHandler._reload(body)",
-   "reason_key": "Any"
+   "reason": "calls gui.bridge.SessionBridge.reload (method-of-unsupported-class)",
+   "reason_key": "calls-blocked"
   },
   "gui.server.DashboardHandler._respond": {
    "end_line": 678,
@@ -1840,48 +1890,48 @@
    "line": 644,
    "module": "gui.server",
    "ok": false,
-   "reason": "Any: gui.server.DashboardHandler._send_json(payload)",
-   "reason_key": "Any"
+   "reason": "type:builtins.bytes: gui.server.DashboardHandler._respond (line 645)",
+   "reason_key": "type:builtins.bytes"
   },
   "gui.server.DashboardHandler._session": {
    "end_line": 460,
    "line": 438,
    "module": "gui.server",
    "ok": false,
-   "reason": "Any: gui.server.DashboardHandler._session(body)",
-   "reason_key": "Any"
+   "reason": "callable-value: local needs_id",
+   "reason_key": "callable-value"
   },
   "gui.server.DashboardHandler._stream_events": {
    "end_line": 507,
    "line": 464,
    "module": "gui.server",
    "ok": false,
-   "reason": "Any: local frame",
-   "reason_key": "Any"
+   "reason": "attr: gui.server.DashboardHandler.headers (line 467)",
+   "reason_key": "attr"
   },
   "gui.server.DashboardHandler._tier": {
    "end_line": 418,
    "line": 414,
    "module": "gui.server",
    "ok": false,
-   "reason": "Any: gui.server.DashboardHandler._tier(body)",
-   "reason_key": "Any"
+   "reason": "union: Any | Literal['']? (line 416)",
+   "reason_key": "union"
   },
   "gui.server.DashboardHandler._undo": {
    "end_line": 430,
    "line": 420,
    "module": "gui.server",
    "ok": false,
-   "reason": "Any: gui.server.DashboardHandler._undo(body)",
-   "reason_key": "Any"
+   "reason": "untyped: expr line 423 (line 423)",
+   "reason_key": "untyped"
   },
   "gui.server.DashboardHandler._write_frame": {
    "end_line": 513,
    "line": 509,
    "module": "gui.server",
    "ok": false,
-   "reason": "Any: gui.server.DashboardHandler._write_frame(frame)",
-   "reason_key": "Any"
+   "reason": "attr: gui.server.DashboardHandler.wfile (line 512)",
+   "reason_key": "attr"
   },
   "gui.server.DashboardHandler.do_GET": {
    "end_line": 219,
@@ -2027,8 +2077,8 @@
    "line": 685,
    "module": "gui.server",
    "ok": false,
-   "reason": "Any: gui.server._dump(payload)",
-   "reason_key": "Any"
+   "reason": "call:json.dumps (line 688)",
+   "reason_key": "call:json.dumps"
   },
   "gui.server._first": {
    "end_line": 733,
@@ -2081,16 +2131,16 @@
    "line": 743,
    "module": "gui.server",
    "ok": false,
-   "reason": "Any: gui.server._optional_str(value)",
-   "reason_key": "Any"
+   "reason": "union: Any | Literal['']? (line 744)",
+   "reason_key": "union"
   },
   "gui.server._optional_url": {
    "end_line": 756,
    "line": 748,
    "module": "gui.server",
    "ok": false,
-   "reason": "Any: gui.server._optional_url(value)",
-   "reason_key": "Any"
+   "reason": "type:urllib.parse.ParseResult: local parsed",
+   "reason_key": "type:urllib.parse.ParseResult"
   },
   "gui.server._port": {
    "end_line": 729,
@@ -2113,8 +2163,8 @@
    "line": 770,
    "module": "gui.server",
    "ok": false,
-   "reason": "Any: gui.server._session_of(body)",
-   "reason_key": "Any"
+   "reason": "union: Any | Literal['']? (line 772)",
+   "reason_key": "union"
   },
   "gui.server._turn_of": {
    "end_line": 767,
@@ -2900,11 +2950,33 @@
   },
   "logic.automation.WatchOutcome.to_dict": {
    "end_line": 670,
+   "kind": "method",
+   "lean": "Py.\u00ablogic\u00bb.\u00abautomation\u00bb.\u00abWatchOutcome\u00bb.\u00abto_dict\u00bb",
    "line": 662,
+   "method_of": "logic.automation.WatchOutcome",
    "module": "logic.automation",
-   "ok": false,
-   "reason": "Any: logic.automation.WatchOutcome.to_dict -> ",
-   "reason_key": "Any"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "user",
+      "name": "logic.automation.WatchOutcome"
+     }
+    ]
+   ],
+   "ret": {
+    "args": [
+     {
+      "kind": "str"
+     },
+     {
+      "kind": "any"
+     }
+    ],
+    "kind": "dict"
+   },
+   "source_sha": "d5f945a4e191e827"
   },
   "logic.automation.WatchTrigger.fires": {
    "end_line": 350,
@@ -2965,11 +3037,42 @@
   },
   "logic.automation.Watcher.to_dict": {
    "end_line": 632,
+   "kind": "method",
+   "kwonly": [
+    "trusted"
+   ],
+   "lean": "Py.\u00ablogic\u00bb.\u00abautomation\u00bb.\u00abWatcher\u00bb.\u00abto_dict\u00bb",
    "line": 612,
+   "method_of": "logic.automation.Watcher",
    "module": "logic.automation",
-   "ok": false,
-   "reason": "Any: logic.automation.Watcher.to_dict -> ",
-   "reason_key": "Any"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "user",
+      "name": "logic.automation.Watcher"
+     }
+    ],
+    [
+     "trusted",
+     {
+      "kind": "bool"
+     }
+    ]
+   ],
+   "ret": {
+    "args": [
+     {
+      "kind": "str"
+     },
+     {
+      "kind": "any"
+     }
+    ],
+    "kind": "dict"
+   },
+   "source_sha": "0c23ef2e5f7805b9"
   },
   "logic.automation._COMMAND_LIMIT": {
    "end_line": 105,
@@ -3167,16 +3270,16 @@
    "line": 1151,
    "module": "logic.automation",
    "ok": false,
-   "reason": "Any: logic.automation._collect(fields)",
-   "reason_key": "Any"
+   "reason": "callable-value: logic.automation._collect(parsers)",
+   "reason_key": "callable-value"
   },
   "logic.automation._command": {
    "end_line": 1148,
    "line": 1143,
    "module": "logic.automation",
    "ok": false,
-   "reason": "Any: logic.automation._command(value)",
-   "reason_key": "Any"
+   "reason": "type:pathlib.Path: logic.common.tools.shell.refuse_escaping_command (line 1145)",
+   "reason_key": "type:pathlib.Path"
   },
   "logic.automation._cron_number": {
    "end_line": 303,
@@ -3199,8 +3302,8 @@
    "line": 1123,
    "module": "logic.automation",
    "ok": false,
-   "reason": "Any: logic.automation._enabled(value)",
-   "reason_key": "Any"
+   "reason": "name: builtins.bool (line 1124)",
+   "reason_key": "name"
   },
   "logic.automation._interval": {
    "end_line": 332,
@@ -3228,16 +3331,16 @@
    "line": 1100,
    "module": "logic.automation",
    "ok": false,
-   "reason": "Any: logic.automation._list(value)",
-   "reason_key": "Any"
+   "reason": "name: builtins.list (line 1101)",
+   "reason_key": "name"
   },
   "logic.automation._minutes": {
    "end_line": 1140,
    "line": 1129,
    "module": "logic.automation",
    "ok": false,
-   "reason": "Any: logic.automation._minutes(value)",
-   "reason_key": "Any"
+   "reason": "name: builtins.bool (line 1130)",
+   "reason_key": "name"
   },
   "logic.automation._new_id": {
    "end_line": 526,
@@ -3252,88 +3355,109 @@
    "line": 1216,
    "module": "logic.automation",
    "ok": false,
-   "reason": "Any: logic.automation._optional_float(value)",
-   "reason_key": "Any"
+   "reason": "type-kind:Overloaded: expr line 1217 (line 1217)",
+   "reason_key": "type-kind:Overloaded"
   },
   "logic.automation._parse_cron_field": {
    "end_line": 294,
    "line": 262,
    "module": "logic.automation",
    "ok": false,
-   "reason": "Any: local _",
-   "reason_key": "Any"
+   "reason": "name: item (line 265)",
+   "reason_key": "name"
   },
   "logic.automation._schedule_from": {
    "end_line": 1250,
    "line": 1236,
    "module": "logic.automation",
    "ok": false,
-   "reason": "Any: logic.automation._schedule_from(raw)",
-   "reason_key": "Any"
+   "reason": "name: builtins.dict (line 1237)",
+   "reason_key": "name"
   },
   "logic.automation._schedule_record": {
    "end_line": 1233,
    "line": 1220,
    "module": "logic.automation",
    "ok": false,
-   "reason": "Any: logic.automation._schedule_record -> ",
-   "reason_key": "Any"
+   "reason": "class:logic.automation.Schedule: union: int | str (line 1222)",
+   "reason_key": "class:logic.automation.Schedule"
   },
   "logic.automation._schedule_values": {
    "end_line": 1185,
    "line": 1171,
    "module": "logic.automation",
    "ok": false,
-   "reason": "Any: logic.automation._schedule_values(fields)",
-   "reason_key": "Any"
+   "reason": "callable-value: local parsers",
+   "reason_key": "callable-value"
   },
   "logic.automation._text": {
    "end_line": 1111,
    "line": 1104,
    "module": "logic.automation",
    "ok": false,
-   "reason": "Any: logic.automation._text(fields)",
-   "reason_key": "Any"
+   "reason": "name: builtins.str (line 1106)",
+   "reason_key": "name"
   },
   "logic.automation._tier": {
    "end_line": 1120,
    "line": 1114,
    "module": "logic.automation",
    "ok": false,
-   "reason": "Any: logic.automation._tier(value)",
-   "reason_key": "Any"
+   "reason": "union: Any | Literal['']? (line 1115)",
+   "reason_key": "union"
   },
   "logic.automation._trigger": {
    "end_line": 1194,
    "line": 1188,
    "module": "logic.automation",
    "ok": false,
-   "reason": "Any: logic.automation._trigger(value)",
-   "reason_key": "Any"
+   "reason": "union: Any | Literal['']? (line 1189)",
+   "reason_key": "union"
   },
   "logic.automation._watcher_from": {
    "end_line": 1290,
    "line": 1274,
    "module": "logic.automation",
    "ok": false,
-   "reason": "Any: logic.automation._watcher_from(raw)",
-   "reason_key": "Any"
+   "reason": "name: builtins.dict (line 1275)",
+   "reason_key": "name"
   },
   "logic.automation._watcher_record": {
    "end_line": 1271,
+   "kind": "function",
+   "lean": "Py.\u00ablogic\u00bb.\u00abautomation\u00bb.\u00ab_watcher_record\u00bb",
    "line": 1253,
    "module": "logic.automation",
-   "ok": false,
-   "reason": "Any: logic.automation._watcher_record -> ",
-   "reason_key": "Any"
+   "ok": true,
+   "params": [
+    [
+     "item",
+     {
+      "kind": "user",
+      "name": "logic.automation.Watcher"
+     }
+    ]
+   ],
+   "ret": {
+    "args": [
+     {
+      "kind": "str"
+     },
+     {
+      "kind": "any"
+     }
+    ],
+    "kind": "dict"
+   },
+   "source_sha": "9c0721c36a55a3f6"
   },
   "logic.automation._watcher_values": {
    "end_line": 1213,
    "line": 1197,
    "module": "logic.automation",
    "ok": false,
-   "reason": "Any: logic.automation._watcher_values(fields)",
-   "reason_key": "Any"
+   "reason": "callable-value: local parsers",
+   "reason_key": "callable-value"
   },
   "logic.automation.bound_output": {
    "end_line": 439,
@@ -3366,8 +3490,8 @@
    "line": 306,
    "module": "logic.automation",
    "ok": false,
-   "reason": "Any: logic.automation.parse_cadence(every)",
-   "reason_key": "Any"
+   "reason": "name: builtins.bool (line 308)",
+   "reason_key": "name"
   },
   "logic.automation.render_prompt": {
    "end_line": 450,
@@ -3448,7 +3572,7 @@
    "line": 177,
    "module": "logic.classifier",
    "ok": false,
-   "reason": "calls logic.classifier.TaskClassifier._read_json (Any)",
+   "reason": "calls logic.classifier.TaskClassifier._read_json (call:json.loads)",
    "reason_key": "calls-blocked"
   },
   "logic.classifier.TaskClassifier._read_json": {
@@ -3456,8 +3580,8 @@
    "line": 199,
    "module": "logic.classifier",
    "ok": false,
-   "reason": "Any: local payload",
-   "reason_key": "Any"
+   "reason": "call:json.loads (line 203)",
+   "reason_key": "call:json.loads"
   },
   "logic.classifier.TaskClassifier._scan": {
    "end_line": 222,
@@ -3488,8 +3612,8 @@
    "line": 124,
    "module": "logic.classifier",
    "ok": false,
-   "reason": "Any: logic.classifier.TaskClassifier.classify(history)",
-   "reason_key": "Any"
+   "reason": "union: list[dict[Any, Any]] | None | bool (line 133)",
+   "reason_key": "union"
   },
   "logic.classifier._SPACES": {
    "end_line": 225,
@@ -3556,8 +3680,8 @@
    "line": 228,
    "module": "logic.classifier",
    "ok": false,
-   "reason": "Any: local end",
-   "reason_key": "Any"
+   "reason": "union: int | Any",
+   "reason_key": "union"
   },
   "logic.classifier._json_candidates": {
    "end_line": 264,
@@ -3679,8 +3803,8 @@
    "line": 390,
    "module": "logic.common.agent",
    "ok": false,
-   "reason": "method-of-unsupported-class: logic.common.agent.BaseAgent: Any: logic.common.agent.BaseAgent._tools_schema",
-   "reason_key": "method-of-unsupported-class"
+   "reason": "callable-value: logic.common.agent.BaseAgent.__init__(tool_overrides)",
+   "reason_key": "callable-value"
   },
   "logic.common.agent.BaseAgent._adds_read_coverage": {
    "end_line": 1332,
@@ -3695,72 +3819,92 @@
    "line": 1467,
    "module": "logic.common.agent",
    "ok": false,
-   "reason": "method-of-unsupported-class: logic.common.agent.BaseAgent: Any: logic.common.agent.BaseAgent._tools_schema",
-   "reason_key": "method-of-unsupported-class"
+   "reason": "local-import (line 1478)",
+   "reason_key": "local-import"
   },
   "logic.common.agent.BaseAgent._cancelled": {
    "end_line": 1173,
    "line": 1141,
    "module": "logic.common.agent",
    "ok": false,
-   "reason": "method-of-unsupported-class: logic.common.agent.BaseAgent: Any: logic.common.agent.BaseAgent._tools_schema",
-   "reason_key": "method-of-unsupported-class"
+   "reason": "untyped: expr line 1152 (line 1152)",
+   "reason_key": "untyped"
   },
   "logic.common.agent.BaseAgent._check_repeated_call": {
    "end_line": 1201,
    "line": 1175,
    "module": "logic.common.agent",
    "ok": false,
-   "reason": "method-of-unsupported-class: logic.common.agent.BaseAgent: Any: logic.common.agent.BaseAgent._tools_schema",
-   "reason_key": "method-of-unsupported-class"
+   "reason": "mutates-shared-container: repeat_counts (line 1189)",
+   "reason_key": "mutates-shared-container"
   },
   "logic.common.agent.BaseAgent._emit": {
    "end_line": 1522,
    "line": 1521,
    "module": "logic.common.agent",
    "ok": false,
-   "reason": "method-of-unsupported-class: logic.common.agent.BaseAgent: Any: logic.common.agent.BaseAgent._tools_schema",
-   "reason_key": "method-of-unsupported-class"
+   "reason": "varargs: logic.common.agent.BaseAgent._emit",
+   "reason_key": "varargs"
   },
   "logic.common.agent.BaseAgent._file_state": {
    "end_line": 1260,
    "line": 1237,
    "module": "logic.common.agent",
    "ok": false,
-   "reason": "method-of-unsupported-class: logic.common.agent.BaseAgent: Any: logic.common.agent.BaseAgent._tools_schema",
-   "reason_key": "method-of-unsupported-class"
+   "reason": "type:pathlib.Path: local target",
+   "reason_key": "type:pathlib.Path"
   },
   "logic.common.agent.BaseAgent._final_stop_reason": {
    "end_line": 1384,
+   "kind": "staticmethod",
+   "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00abagent\u00bb.\u00abBaseAgent\u00bb.\u00ab_final_stop_reason\u00bb",
    "line": 1367,
    "module": "logic.common.agent",
-   "ok": false,
-   "reason": "class:logic.common.memory.AgentMemory: Any: logic.common.memory.AgentMemory.messages (line 1382)",
-   "reason_key": "class:logic.common.memory.AgentMemory"
+   "ok": true,
+   "params": [
+    [
+     "completion",
+     {
+      "kind": "user",
+      "name": "logic.inference.types.CompletionResult"
+     }
+    ],
+    [
+     "memory",
+     {
+      "kind": "user",
+      "name": "logic.common.memory.AgentMemory"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "str"
+   },
+   "source_sha": "c23b025445f0eeba"
   },
   "logic.common.agent.BaseAgent._is_new_evidence": {
    "end_line": 1364,
    "line": 1334,
    "module": "logic.common.agent",
    "ok": false,
-   "reason": "method-of-unsupported-class: logic.common.agent.BaseAgent: Any: logic.common.agent.BaseAgent._tools_schema",
-   "reason_key": "method-of-unsupported-class"
+   "reason": "union: dict[str, str] | tuple[()] (line 1347)",
+   "reason_key": "union"
   },
   "logic.common.agent.BaseAgent._is_one_line_read": {
    "end_line": 1235,
    "line": 1224,
    "module": "logic.common.agent",
    "ok": false,
-   "reason": "Any: local start",
-   "reason_key": "Any"
+   "reason": "builtin:int (line 1233)",
+   "reason_key": "builtin:int"
   },
   "logic.common.agent.BaseAgent._is_revert": {
    "end_line": 1305,
    "line": 1272,
    "module": "logic.common.agent",
    "ok": false,
-   "reason": "method-of-unsupported-class: logic.common.agent.BaseAgent: Any: logic.common.agent.BaseAgent._tools_schema",
-   "reason_key": "method-of-unsupported-class"
+   "reason": "type:builtins.bytes: local data",
+   "reason_key": "type:builtins.bytes"
   },
   "logic.common.agent.BaseAgent._iterate": {
    "end_line": 1139,
@@ -3775,16 +3919,16 @@
    "line": 1507,
    "module": "logic.common.agent",
    "ok": false,
-   "reason": "method-of-unsupported-class: logic.common.agent.BaseAgent: Any: logic.common.agent.BaseAgent._tools_schema",
-   "reason_key": "method-of-unsupported-class"
+   "reason": "type:typing.Container: logic.common.toolcalls.parse_text_tool_call (line 1511)",
+   "reason_key": "type:typing.Container"
   },
   "logic.common.agent.BaseAgent._repeat_key": {
    "end_line": 1221,
    "line": 1204,
    "module": "logic.common.agent",
    "ok": false,
-   "reason": "Any: local normalised",
-   "reason_key": "Any"
+   "reason": "union: str | Any",
+   "reason_key": "union"
   },
   "logic.common.agent.BaseAgent._shape_digest": {
    "end_line": 1270,
@@ -3807,104 +3951,104 @@
    "line": 467,
    "module": "logic.common.agent",
    "ok": false,
-   "reason": "method-of-unsupported-class: logic.common.agent.BaseAgent: Any: logic.common.agent.BaseAgent._tools_schema",
-   "reason_key": "method-of-unsupported-class"
+   "reason": "uses type logic.common.agent.BaseAgent",
+   "reason_key": "type-blocked"
   },
   "logic.common.agent.BaseAgent.cancel_token": {
    "end_line": 488,
    "line": 486,
    "module": "logic.common.agent",
    "ok": false,
-   "reason": "method-of-unsupported-class: logic.common.agent.BaseAgent: Any: logic.common.agent.BaseAgent._tools_schema",
-   "reason_key": "method-of-unsupported-class"
+   "reason": "uses type logic.common.cancel.CancelToken",
+   "reason_key": "type-blocked"
   },
   "logic.common.agent.BaseAgent.executor": {
    "end_line": 483,
    "line": 482,
    "module": "logic.common.agent",
    "ok": false,
-   "reason": "method-of-unsupported-class: logic.common.agent.BaseAgent: Any: logic.common.agent.BaseAgent._tools_schema",
-   "reason_key": "method-of-unsupported-class"
+   "reason": "uses type logic.common.agent.BaseAgent",
+   "reason_key": "type-blocked"
   },
   "logic.common.agent.BaseAgent.has_tool": {
    "end_line": 496,
    "line": 495,
    "module": "logic.common.agent",
    "ok": false,
-   "reason": "method-of-unsupported-class: logic.common.agent.BaseAgent: Any: logic.common.agent.BaseAgent._tools_schema",
-   "reason_key": "method-of-unsupported-class"
+   "reason": "uses type logic.common.tool.Tool",
+   "reason_key": "type-blocked"
   },
   "logic.common.agent.BaseAgent.instrument": {
    "end_line": 510,
    "line": 498,
    "module": "logic.common.agent",
    "ok": false,
-   "reason": "method-of-unsupported-class: logic.common.agent.BaseAgent: Any: logic.common.agent.BaseAgent._tools_schema",
-   "reason_key": "method-of-unsupported-class"
+   "reason": "callable-value: logic.common.agent.BaseAgent.instrument(wrap)",
+   "reason_key": "callable-value"
   },
   "logic.common.agent.BaseAgent.max_tool_rounds": {
    "end_line": 493,
    "line": 491,
    "module": "logic.common.agent",
    "ok": false,
-   "reason": "method-of-unsupported-class: logic.common.agent.BaseAgent: Any: logic.common.agent.BaseAgent._tools_schema",
-   "reason_key": "method-of-unsupported-class"
+   "reason": "uses type logic.common.agent.BaseAgent",
+   "reason_key": "type-blocked"
   },
   "logic.common.agent.BaseAgent.repair_output": {
    "end_line": 1465,
    "line": 1441,
    "module": "logic.common.agent",
    "ok": false,
-   "reason": "method-of-unsupported-class: logic.common.agent.BaseAgent: Any: logic.common.agent.BaseAgent._tools_schema",
-   "reason_key": "method-of-unsupported-class"
+   "reason": "coerce: (List (Py.Dict String String)) \u2192 (List (Py.Dict Py.Value Py.Value)) (line 1460)",
+   "reason_key": "coerce"
   },
   "logic.common.agent.BaseAgent.run": {
    "end_line": 521,
    "line": 514,
    "module": "logic.common.agent",
    "ok": false,
-   "reason": "method-of-unsupported-class: logic.common.agent.BaseAgent: Any: logic.common.agent.BaseAgent._tools_schema",
-   "reason_key": "method-of-unsupported-class"
+   "reason": "type:typing.Generator: logic.common.agent.BaseAgent._iterate (line 519)",
+   "reason_key": "type:typing.Generator"
   },
   "logic.common.agent.BaseAgent.stage_rules": {
    "end_line": 465,
    "line": 458,
    "module": "logic.common.agent",
    "ok": false,
-   "reason": "method-of-unsupported-class: logic.common.agent.BaseAgent: Any: logic.common.agent.BaseAgent._tools_schema",
-   "reason_key": "method-of-unsupported-class"
+   "reason": "uses type logic.common.agent.BaseAgent",
+   "reason_key": "type-blocked"
   },
   "logic.common.agent.BaseAgent.stream": {
    "end_line": 530,
    "line": 523,
    "module": "logic.common.agent",
    "ok": false,
-   "reason": "method-of-unsupported-class: logic.common.agent.BaseAgent: Any: logic.common.agent.BaseAgent._tools_schema",
-   "reason_key": "method-of-unsupported-class"
+   "reason": "type:typing.Generator: logic.common.agent.BaseAgent._iterate (line 529)",
+   "reason_key": "type:typing.Generator"
   },
   "logic.common.agent.BaseAgent.system_prompt": {
    "end_line": 456,
    "line": 452,
    "module": "logic.common.agent",
    "ok": false,
-   "reason": "method-of-unsupported-class: logic.common.agent.BaseAgent: Any: logic.common.agent.BaseAgent._tools_schema",
-   "reason_key": "method-of-unsupported-class"
+   "reason": "builtin:type (line 455)",
+   "reason_key": "builtin:type"
   },
   "logic.common.agent.BaseAgent.tool_names": {
    "end_line": 475,
    "line": 474,
    "module": "logic.common.agent",
    "ok": false,
-   "reason": "method-of-unsupported-class: logic.common.agent.BaseAgent: Any: logic.common.agent.BaseAgent._tools_schema",
-   "reason_key": "method-of-unsupported-class"
+   "reason": "uses type logic.common.tool.Tool",
+   "reason_key": "type-blocked"
   },
   "logic.common.agent.BaseAgent.workspace": {
    "end_line": 479,
    "line": 478,
    "module": "logic.common.agent",
    "ok": false,
-   "reason": "method-of-unsupported-class: logic.common.agent.BaseAgent: Any: logic.common.agent.BaseAgent._tools_schema",
-   "reason_key": "method-of-unsupported-class"
+   "reason": "uses type logic.common.workspace.Workspace",
+   "reason_key": "type-blocked"
   },
   "logic.common.agent.DEFAULT_MAX_EMPTY_TURN_NUDGES": {
    "end_line": 62,
@@ -4357,11 +4501,31 @@
   },
   "logic.common.agent._may_have_changed_files": {
    "end_line": 265,
+   "kind": "function",
+   "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00abagent\u00bb.\u00ab_may_have_changed_files\u00bb",
    "line": 246,
    "module": "logic.common.agent",
-   "ok": false,
-   "reason": "class:logic.inference.types.ToolCall: Any: logic.inference.types.ToolCall.arguments (line 259)",
-   "reason_key": "class:logic.inference.types.ToolCall"
+   "ok": true,
+   "params": [
+    [
+     "call",
+     {
+      "kind": "user",
+      "name": "logic.inference.types.ToolCall"
+     }
+    ],
+    [
+     "result",
+     {
+      "kind": "user",
+      "name": "logic.common.execution.ToolResult"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "bool"
+   },
+   "source_sha": "107aa908e8962ab2"
   },
   "logic.common.agent._normalise_path": {
    "end_line": 1535,
@@ -4496,8 +4660,8 @@
    "line": 109,
    "module": "logic.common.allowances",
    "ok": false,
-   "reason": "type:builtins.object: logic.common.allowances.AllowanceOffer.to_dict -> ",
-   "reason_key": "type:builtins.object"
+   "reason": "builtin:dict (line 112)",
+   "reason_key": "builtin:dict"
   },
   "logic.common.allowances.NO_SANDBOX_REASON": {
    "end_line": 245,
@@ -4712,19 +4876,39 @@
   },
   "logic.common.allowances._default_cwd": {
    "end_line": 294,
+   "kind": "function",
+   "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00aballowances\u00bb.\u00ab_default_cwd\u00bb",
    "line": 290,
    "module": "logic.common.allowances",
-   "ok": false,
-   "reason": "Any: logic.common.allowances._default_cwd(arguments)",
-   "reason_key": "Any"
+   "ok": true,
+   "params": [
+    [
+     "arguments",
+     {
+      "args": [
+       {
+        "kind": "str"
+       },
+       {
+        "kind": "any"
+       }
+      ],
+      "kind": "dict"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "bool"
+   },
+   "source_sha": "895b09a992c4233e"
   },
   "logic.common.allowances._offer": {
    "end_line": 287,
    "line": 262,
    "module": "logic.common.allowances",
    "ok": false,
-   "reason": "Any: local command",
-   "reason_key": "Any"
+   "reason": "name: builtins.str (line 267)",
+   "reason_key": "name"
   },
   "logic.common.allowances._once_reason": {
    "end_line": 209,
@@ -4739,8 +4923,8 @@
    "line": 320,
    "module": "logic.common.allowances",
    "ok": false,
-   "reason": "class:logic.common.approval.ApprovalRequest: Any: logic.common.approval.ApprovalRequest.arguments (line 335)",
-   "reason_key": "class:logic.common.approval.ApprovalRequest"
+   "reason": "call:urllib.parse.urlparse (line 343)",
+   "reason_key": "call:urllib.parse.urlparse"
   },
   "logic.common.allowances.commands_confined": {
    "end_line": 239,
@@ -4763,15 +4947,15 @@
    "line": 248,
    "module": "logic.common.allowances",
    "ok": false,
-   "reason": "class:logic.common.approval.ApprovalRequest: Any: logic.common.approval.ApprovalRequest.arguments (line 254)",
-   "reason_key": "class:logic.common.approval.ApprovalRequest"
+   "reason": "calls logic.common.allowances._offer (name)",
+   "reason_key": "calls-blocked"
   },
   "logic.common.allowances.standing_for": {
    "end_line": 311,
    "line": 297,
    "module": "logic.common.allowances",
    "ok": false,
-   "reason": "calls logic.common.allowances.offer_for (class:logic.common.approval.ApprovalRequest)",
+   "reason": "calls logic.common.allowances.offer_for (calls-blocked)",
    "reason_key": "calls-blocked"
   },
   "logic.common.approval.APPROVAL_REQUIRED_TOOLS": {
@@ -4881,16 +5065,16 @@
    "line": 118,
    "module": "logic.common.approval",
    "ok": false,
-   "reason": "method-of-unsupported-class: logic.common.approval.ApprovalRequest: Any: logic.common.approval.ApprovalRequest.arguments",
-   "reason_key": "method-of-unsupported-class"
+   "reason": "name: key (line 121)",
+   "reason_key": "name"
   },
   "logic.common.approval.ApprovalRequest.to_dict": {
    "end_line": 134,
    "line": 129,
    "module": "logic.common.approval",
    "ok": false,
-   "reason": "method-of-unsupported-class: logic.common.approval.ApprovalRequest: Any: logic.common.approval.ApprovalRequest.arguments",
-   "reason_key": "method-of-unsupported-class"
+   "reason": "builtin:dict (line 132)",
+   "reason_key": "builtin:dict"
   },
   "logic.common.approval.AutoApproveGate.__init__": {
    "end_line": 199,
@@ -5013,8 +5197,8 @@
    "line": 234,
    "module": "logic.common.approval",
    "ok": false,
-   "reason": "class:logic.common.approval.ApprovalRequest: Any: logic.common.approval.ApprovalRequest.arguments (line 243)",
-   "reason_key": "class:logic.common.approval.ApprovalRequest"
+   "reason": "calls logic.common.approval.ApprovalRequest.summary (name)",
+   "reason_key": "calls-blocked"
   },
   "logic.common.approval.requires_approval": {
    "end_line": 103,
@@ -5038,11 +5222,33 @@
   },
   "logic.common.browse.FileText.to_dict": {
    "end_line": 63,
+   "kind": "method",
+   "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00abbrowse\u00bb.\u00abFileText\u00bb.\u00abto_dict\u00bb",
    "line": 56,
+   "method_of": "logic.common.browse.FileText",
    "module": "logic.common.browse",
-   "ok": false,
-   "reason": "type:builtins.object: logic.common.browse.FileText.to_dict -> ",
-   "reason_key": "type:builtins.object"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "user",
+      "name": "logic.common.browse.FileText"
+     }
+    ]
+   ],
+   "ret": {
+    "args": [
+     {
+      "kind": "str"
+     },
+     {
+      "kind": "any"
+     }
+    ],
+    "kind": "dict"
+   },
+   "source_sha": "d48ff5557bd685e6"
   },
   "logic.common.browse.MAX_LISTED": {
    "end_line": 21,
@@ -5093,8 +5299,8 @@
    "line": 27,
    "module": "logic.common.browse",
    "ok": false,
-   "reason": "type:builtins.object: logic.common.browse.list_workspace -> ",
-   "reason_key": "type:builtins.object"
+   "reason": "type:pathlib.Path: local root",
+   "reason_key": "type:pathlib.Path"
   },
   "logic.common.browse.read_workspace_file": {
    "end_line": 87,
@@ -5621,8 +5827,8 @@
    "line": 662,
    "module": "logic.common.changes",
    "ok": false,
-   "reason": "Any: logic.common.changes._file_digest(agent)",
-   "reason_key": "Any"
+   "reason": "builtin:getattr (line 670)",
+   "reason_key": "builtin:getattr"
   },
   "logic.common.changes._is_text": {
    "end_line": 693,
@@ -5669,96 +5875,96 @@
    "line": 607,
    "module": "logic.common.changes",
    "ok": false,
-   "reason": "Any: logic.common.changes.track_changes(agent)",
-   "reason_key": "Any"
+   "reason": "callable-value: logic.common.changes.track_changes(on_change)",
+   "reason_key": "callable-value"
   },
   "logic.common.context.ContextBudget.__init__": {
    "end_line": 272,
    "line": 245,
    "module": "logic.common.context",
    "ok": false,
-   "reason": "method-of-unsupported-class: logic.common.context.ContextBudget: Any: logic.common.context.ContextBudget._window_start",
-   "reason_key": "method-of-unsupported-class"
+   "reason": "attribute-assign: context_limit (line 256)",
+   "reason_key": "attribute-assign"
   },
   "logic.common.context.ContextBudget._anchored_groups": {
    "end_line": 571,
    "line": 539,
    "module": "logic.common.context",
    "ok": false,
-   "reason": "method-of-unsupported-class: logic.common.context.ContextBudget: Any: logic.common.context.ContextBudget._window_start",
-   "reason_key": "method-of-unsupported-class"
+   "reason": "calls logic.common.context.ContextBudget._assistant_groups (name)",
+   "reason_key": "calls-blocked"
   },
   "logic.common.context.ContextBudget._assemble": {
    "end_line": 585,
    "line": 574,
    "module": "logic.common.context",
    "ok": false,
-   "reason": "Any: logic.common.context.ContextBudget._assemble(system)",
-   "reason_key": "Any"
+   "reason": "nested-def (line 582)",
+   "reason_key": "nested-def"
   },
   "logic.common.context.ContextBudget._assistant_groups": {
    "end_line": 626,
    "line": 603,
    "module": "logic.common.context",
    "ok": false,
-   "reason": "Any: logic.common.context.ContextBudget._assistant_groups(messages)",
-   "reason_key": "Any"
+   "reason": "name: message (line 617)",
+   "reason_key": "name"
   },
   "logic.common.context.ContextBudget._fit": {
    "end_line": 537,
    "line": 433,
    "module": "logic.common.context",
    "ok": false,
-   "reason": "method-of-unsupported-class: logic.common.context.ContextBudget: Any: logic.common.context.ContextBudget._window_start",
-   "reason_key": "method-of-unsupported-class"
+   "reason": "union: list[dict[Any, Any]] | Any | bool (line 460)",
+   "reason_key": "union"
   },
   "logic.common.context.ContextBudget._history_groups": {
    "end_line": 600,
    "line": 588,
    "module": "logic.common.context",
    "ok": false,
-   "reason": "Any: logic.common.context.ContextBudget._history_groups(messages)",
-   "reason_key": "Any"
+   "reason": "union: Any | bool (line 596)",
+   "reason_key": "union"
   },
   "logic.common.context.ContextBudget._message_budget": {
    "end_line": 429,
    "line": 411,
    "module": "logic.common.context",
    "ok": false,
-   "reason": "method-of-unsupported-class: logic.common.context.ContextBudget: Any: logic.common.context.ContextBudget._window_start",
-   "reason_key": "method-of-unsupported-class"
+   "reason": "call-module-attr: math.floor (line 421)",
+   "reason_key": "call-module-attr"
   },
   "logic.common.context.ContextBudget._metrics": {
    "end_line": 699,
    "line": 675,
    "module": "logic.common.context",
    "ok": false,
-   "reason": "method-of-unsupported-class: logic.common.context.ContextBudget: Any: logic.common.context.ContextBudget._window_start",
-   "reason_key": "method-of-unsupported-class"
+   "reason": "call-module-attr: math.ceil (line 686)",
+   "reason_key": "call-module-attr"
   },
   "logic.common.context.ContextBudget._prune_rounds": {
    "end_line": 671,
    "line": 628,
    "module": "logic.common.context",
    "ok": false,
-   "reason": "method-of-unsupported-class: logic.common.context.ContextBudget: Any: logic.common.context.ContextBudget._window_start",
-   "reason_key": "method-of-unsupported-class"
+   "reason": "union: list[dict[Any, Any]] | Any | bool (line 641)",
+   "reason_key": "union"
   },
   "logic.common.context.ContextBudget.estimate": {
    "end_line": 311,
    "line": 310,
    "module": "logic.common.context",
    "ok": false,
-   "reason": "method-of-unsupported-class: logic.common.context.ContextBudget: Any: logic.common.context.ContextBudget._window_start",
-   "reason_key": "method-of-unsupported-class"
+   "reason": "calls logic.common.context.TokenEstimator.estimate (protocol-stub)",
+   "reason_key": "calls-blocked"
   },
   "logic.common.context.ContextBudget.estimator_chars_per_token": {
    "end_line": 352,
    "line": 345,
    "module": "logic.common.context",
    "ok": false,
-   "reason": "method-of-unsupported-class: logic.common.context.ContextBudget: Any: logic.common.context.ContextBudget._window_start",
-   "reason_key": "method-of-unsupported-class"
+   "reason": "builtin:getattr (line 352)",
+   "reason_key": "builtin:getattr"
   },
   "logic.common.context.ContextBudget.from_tuning": {
    "end_line": 299,
@@ -5773,24 +5979,24 @@
    "line": 304,
    "module": "logic.common.context",
    "ok": false,
-   "reason": "method-of-unsupported-class: logic.common.context.ContextBudget: Any: logic.common.context.ContextBudget._window_start",
-   "reason_key": "method-of-unsupported-class"
+   "reason": "uses type logic.common.context.ContextBudget",
+   "reason_key": "type-blocked"
   },
   "logic.common.context.ContextBudget.prepare": {
    "end_line": 407,
    "line": 354,
    "module": "logic.common.context",
    "ok": false,
-   "reason": "method-of-unsupported-class: logic.common.context.ContextBudget: Any: logic.common.context.ContextBudget._window_start",
-   "reason_key": "method-of-unsupported-class"
+   "reason": "calls logic.common.context.ContextBudget._fit (union)",
+   "reason_key": "calls-blocked"
   },
   "logic.common.context.ContextBudget.tool_result_char_allowance": {
    "end_line": 342,
    "line": 313,
    "module": "logic.common.context",
    "ok": false,
-   "reason": "method-of-unsupported-class: logic.common.context.ContextBudget: Any: logic.common.context.ContextBudget._window_start",
-   "reason_key": "method-of-unsupported-class"
+   "reason": "calls logic.common.context.ContextBudget._message_budget (call-module-attr)",
+   "reason_key": "calls-blocked"
   },
   "logic.common.context.ContextMetrics.dropped_message_count": {
    "end_line": 216,
@@ -5816,11 +6022,33 @@
   },
   "logic.common.context.ContextMetrics.to_dict": {
    "end_line": 231,
+   "kind": "method",
+   "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00abcontext\u00bb.\u00abContextMetrics\u00bb.\u00abto_dict\u00bb",
    "line": 218,
+   "method_of": "logic.common.context.ContextMetrics",
    "module": "logic.common.context",
-   "ok": false,
-   "reason": "Any: logic.common.context.ContextMetrics.to_dict -> ",
-   "reason_key": "Any"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "user",
+      "name": "logic.common.context.ContextMetrics"
+     }
+    ]
+   ],
+   "ret": {
+    "args": [
+     {
+      "kind": "str"
+     },
+     {
+      "kind": "any"
+     }
+    ],
+    "kind": "dict"
+   },
+   "source_sha": "bb7c30e442490d25"
   },
   "logic.common.context.DEFAULT_MAX_HISTORY_ROUNDS": {
    "end_line": 84,
@@ -5879,8 +6107,8 @@
    "line": 191,
    "module": "logic.common.context",
    "ok": false,
-   "reason": "Any: logic.common.context.HeuristicTokenEstimator.estimate(value)",
-   "reason_key": "Any"
+   "reason": "call:json.dumps (line 193)",
+   "reason_key": "call:json.dumps"
   },
   "logic.common.context.MIN_RESERVED_OUTPUT_TOKENS": {
    "end_line": 69,
@@ -6004,8 +6232,8 @@
    "line": 113,
    "module": "logic.common.context",
    "ok": false,
-   "reason": "Any: logic.common.context._prepend_notice(message)",
-   "reason_key": "Any"
+   "reason": "builtin:dict (line 119)",
+   "reason_key": "builtin:dict"
   },
   "logic.common.context.reserved_output_for": {
    "end_line": 162,
@@ -6099,16 +6327,16 @@
    "line": 92,
    "module": "logic.common.events",
    "ok": false,
-   "reason": "method-of-unsupported-class: logic.common.events.CallbackEventSink: Any: logic.common.events.CallbackEventSink._callback",
-   "reason_key": "method-of-unsupported-class"
+   "reason": "attribute-assign: _callback (line 93)",
+   "reason_key": "attribute-assign"
   },
   "logic.common.events.CallbackEventSink.emit": {
    "end_line": 99,
    "line": 95,
    "module": "logic.common.events",
    "ok": false,
-   "reason": "method-of-unsupported-class: logic.common.events.CallbackEventSink: Any: logic.common.events.CallbackEventSink._callback",
-   "reason_key": "method-of-unsupported-class"
+   "reason": "method: logic.common.events.CallbackEventSink._callback (line 97)",
+   "reason_key": "method"
   },
   "logic.common.events.CompositeEventSink.__init__": {
    "end_line": 106,
@@ -6131,8 +6359,8 @@
    "line": 40,
    "module": "logic.common.events",
    "ok": false,
-   "reason": "method-of-unsupported-class: logic.common.events.Event: Any: logic.common.events.Event.data",
-   "reason_key": "method-of-unsupported-class"
+   "reason": "builtin:dict (line 44)",
+   "reason_key": "builtin:dict"
   },
   "logic.common.events.EventSink.emit": {
    "end_line": 59,
@@ -6144,11 +6372,32 @@
   },
   "logic.common.events.NullEventSink.emit": {
    "end_line": 66,
+   "kind": "method",
+   "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00abevents\u00bb.\u00abNullEventSink\u00bb.\u00abemit\u00bb",
    "line": 65,
+   "method_of": "logic.common.events.NullEventSink",
    "module": "logic.common.events",
-   "ok": false,
-   "reason": "uses type logic.common.events.Event",
-   "reason_key": "type-blocked"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "user",
+      "name": "logic.common.events.NullEventSink"
+     }
+    ],
+    [
+     "event",
+     {
+      "kind": "user",
+      "name": "logic.common.events.Event"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "unit"
+   },
+   "source_sha": "ee216a3358cefe7b"
   },
   "logic.common.events.RecordingEventSink.__init__": {
    "end_line": 73,
@@ -6168,19 +6417,45 @@
   },
   "logic.common.events.RecordingEventSink.of_type": {
    "end_line": 79,
+   "kind": "method",
+   "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00abevents\u00bb.\u00abRecordingEventSink\u00bb.\u00abof_type\u00bb",
    "line": 78,
+   "method_of": "logic.common.events.RecordingEventSink",
    "module": "logic.common.events",
-   "ok": false,
-   "reason": "class:logic.common.events.Event: Any: logic.common.events.Event.data (line 79)",
-   "reason_key": "class:logic.common.events.Event"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "user",
+      "name": "logic.common.events.RecordingEventSink"
+     }
+    ],
+    [
+     "event_type",
+     {
+      "kind": "str"
+     }
+    ]
+   ],
+   "ret": {
+    "args": [
+     {
+      "kind": "user",
+      "name": "logic.common.events.Event"
+     }
+    ],
+    "kind": "list"
+   },
+   "source_sha": "08903835857fc561"
   },
   "logic.common.events.RecordingEventSink.to_dicts": {
    "end_line": 82,
    "line": 81,
    "module": "logic.common.events",
    "ok": false,
-   "reason": "Any: logic.common.events.RecordingEventSink.to_dicts -> ",
-   "reason_key": "Any"
+   "reason": "calls logic.common.events.Event.to_dict (builtin:dict)",
+   "reason_key": "calls-blocked"
   },
   "logic.common.events.__all__": {
    "end_line": 28,
@@ -6234,16 +6509,16 @@
    "line": 247,
    "module": "logic.common.execution",
    "ok": false,
-   "reason": "Any: logic.common.execution.ToolExecutor._invoke(arguments)",
-   "reason_key": "Any"
+   "reason": "call-name: tool (line 249)",
+   "reason_key": "call-name"
   },
   "logic.common.execution.ToolExecutor._precheck": {
    "end_line": 245,
    "line": 230,
    "module": "logic.common.execution",
    "ok": false,
-   "reason": "Any: logic.common.execution.ToolExecutor._precheck(arguments)",
-   "reason_key": "Any"
+   "reason": "class:logic.common.tool.Tool: callable-value: logic.common.tool.Tool.fn (line 237)",
+   "reason_key": "class:logic.common.tool.Tool"
   },
   "logic.common.execution.ToolExecutor._resolve_approval": {
    "end_line": 228,
@@ -6274,8 +6549,8 @@
    "line": 128,
    "module": "logic.common.execution",
    "ok": false,
-   "reason": "Any: local arguments",
-   "reason_key": "Any"
+   "reason": "missing-field: logic.common.execution.ToolResult.approved (line 132)",
+   "reason_key": "missing-field"
   },
   "logic.common.execution.ToolExecutor.has": {
    "end_line": 120,
@@ -6350,8 +6625,8 @@
    "line": 287,
    "module": "logic.common.execution",
    "ok": false,
-   "reason": "Any: logic.common.execution._binds(arguments)",
-   "reason_key": "Any"
+   "reason": "type:inspect.Signature: local signature",
+   "reason_key": "type:inspect.Signature"
   },
   "logic.common.execution._preview": {
    "end_line": 313,
@@ -6378,7 +6653,7 @@
    "line": 277,
    "module": "logic.common.execution",
    "ok": false,
-   "reason": "class:logic.common.tool.Tool: Any: logic.common.tool.Tool.parameters (line 279)",
+   "reason": "class:logic.common.tool.Tool: callable-value: logic.common.tool.Tool.fn (line 279)",
    "reason_key": "class:logic.common.tool.Tool"
   },
   "logic.common.memory.AgentMemory.__init__": {
@@ -6386,56 +6661,56 @@
    "line": 43,
    "module": "logic.common.memory",
    "ok": false,
-   "reason": "method-of-unsupported-class: logic.common.memory.AgentMemory: Any: logic.common.memory.AgentMemory.messages",
-   "reason_key": "method-of-unsupported-class"
+   "reason": "attribute-assign: messages (line 44)",
+   "reason_key": "attribute-assign"
   },
   "logic.common.memory.AgentMemory.add_assistant": {
    "end_line": 78,
    "line": 74,
    "module": "logic.common.memory",
    "ok": false,
-   "reason": "method-of-unsupported-class: logic.common.memory.AgentMemory: Any: logic.common.memory.AgentMemory.messages",
-   "reason_key": "method-of-unsupported-class"
+   "reason": "mutates-shared-container: append (line 75)",
+   "reason_key": "mutates-shared-container"
   },
   "logic.common.memory.AgentMemory.add_skipped_tool_result": {
    "end_line": 97,
    "line": 86,
    "module": "logic.common.memory",
    "ok": false,
-   "reason": "method-of-unsupported-class: logic.common.memory.AgentMemory: Any: logic.common.memory.AgentMemory.messages",
-   "reason_key": "method-of-unsupported-class"
+   "reason": "mutates-shared-container: append (line 95)",
+   "reason_key": "mutates-shared-container"
   },
   "logic.common.memory.AgentMemory.add_tool_result": {
    "end_line": 84,
    "line": 80,
    "module": "logic.common.memory",
    "ok": false,
-   "reason": "method-of-unsupported-class: logic.common.memory.AgentMemory: Any: logic.common.memory.AgentMemory.messages",
-   "reason_key": "method-of-unsupported-class"
+   "reason": "mutates-shared-container: append (line 81)",
+   "reason_key": "mutates-shared-container"
   },
   "logic.common.memory.AgentMemory.add_user": {
    "end_line": 72,
    "line": 69,
    "module": "logic.common.memory",
    "ok": false,
-   "reason": "method-of-unsupported-class: logic.common.memory.AgentMemory: Any: logic.common.memory.AgentMemory.messages",
-   "reason_key": "method-of-unsupported-class"
+   "reason": "attribute-assign: request_index (line 71)",
+   "reason_key": "attribute-assign"
   },
   "logic.common.memory.AgentMemory.begin_round": {
    "end_line": 101,
    "line": 99,
    "module": "logic.common.memory",
    "ok": false,
-   "reason": "method-of-unsupported-class: logic.common.memory.AgentMemory: Any: logic.common.memory.AgentMemory.messages",
-   "reason_key": "method-of-unsupported-class"
+   "reason": "augassign-target: MemberExpr (line 100)",
+   "reason_key": "augassign-target"
   },
   "logic.common.memory.AgentMemory.seed": {
    "end_line": 67,
    "line": 55,
    "module": "logic.common.memory",
    "ok": false,
-   "reason": "method-of-unsupported-class: logic.common.memory.AgentMemory: Any: logic.common.memory.AgentMemory.messages",
-   "reason_key": "method-of-unsupported-class"
+   "reason": "attribute-assign: messages (line 64)",
+   "reason_key": "attribute-assign"
   },
   "logic.common.memory.Attempt.render": {
    "end_line": 135,
@@ -6499,104 +6774,196 @@
    "line": 151,
    "module": "logic.common.memory",
    "ok": false,
-   "reason": "method-of-unsupported-class: logic.common.memory.RequestMemory: Any: logic.common.memory.RequestMemory.requirements",
-   "reason_key": "method-of-unsupported-class"
+   "reason": "attribute-assign: prompt (line 157)",
+   "reason_key": "attribute-assign"
   },
   "logic.common.memory.RequestMemory.artifacts": {
    "end_line": 179,
    "line": 178,
    "module": "logic.common.memory",
    "ok": false,
-   "reason": "method-of-unsupported-class: logic.common.memory.RequestMemory: Any: logic.common.memory.RequestMemory.requirements",
-   "reason_key": "method-of-unsupported-class"
+   "reason": "builtin:dict (line 179)",
+   "reason_key": "builtin:dict"
   },
   "logic.common.memory.RequestMemory.attempts_for": {
    "end_line": 218,
    "line": 217,
    "module": "logic.common.memory",
    "ok": false,
-   "reason": "method-of-unsupported-class: logic.common.memory.RequestMemory: Any: logic.common.memory.RequestMemory.requirements",
-   "reason_key": "method-of-unsupported-class"
+   "reason": "type:typing.Generator: expr line 218 (line 218)",
+   "reason_key": "type:typing.Generator"
   },
   "logic.common.memory.RequestMemory.commands_since_change": {
    "end_line": 257,
+   "kind": "property",
+   "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00abmemory\u00bb.\u00abRequestMemory\u00bb.\u00abcommands_since_change\u00bb",
    "line": 256,
+   "method_of": "logic.common.memory.RequestMemory",
    "module": "logic.common.memory",
-   "ok": false,
-   "reason": "method-of-unsupported-class: logic.common.memory.RequestMemory: Any: logic.common.memory.RequestMemory.requirements",
-   "reason_key": "method-of-unsupported-class"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "user",
+      "name": "logic.common.memory.RequestMemory"
+     }
+    ]
+   ],
+   "ret": {
+    "args": [
+     {
+      "args": [
+       {
+        "kind": "str"
+       },
+       {
+        "kind": "str"
+       }
+      ],
+      "kind": "tuple"
+     }
+    ],
+    "kind": "list"
+   },
+   "source_sha": "227bf7f2d28ba1e1"
   },
   "logic.common.memory.RequestMemory.files_changed": {
    "end_line": 244,
+   "kind": "property",
+   "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00abmemory\u00bb.\u00abRequestMemory\u00bb.\u00abfiles_changed\u00bb",
    "line": 243,
+   "method_of": "logic.common.memory.RequestMemory",
    "module": "logic.common.memory",
-   "ok": false,
-   "reason": "method-of-unsupported-class: logic.common.memory.RequestMemory: Any: logic.common.memory.RequestMemory.requirements",
-   "reason_key": "method-of-unsupported-class"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "user",
+      "name": "logic.common.memory.RequestMemory"
+     }
+    ]
+   ],
+   "ret": {
+    "args": [
+     {
+      "kind": "str"
+     }
+    ],
+    "kind": "list"
+   },
+   "source_sha": "e7cfd8519912cfaa"
   },
   "logic.common.memory.RequestMemory.get": {
    "end_line": 182,
+   "kind": "method",
+   "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00abmemory\u00bb.\u00abRequestMemory\u00bb.\u00abget\u00bb",
    "line": 181,
+   "method_of": "logic.common.memory.RequestMemory",
    "module": "logic.common.memory",
-   "ok": false,
-   "reason": "method-of-unsupported-class: logic.common.memory.RequestMemory: Any: logic.common.memory.RequestMemory.requirements",
-   "reason_key": "method-of-unsupported-class"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "user",
+      "name": "logic.common.memory.RequestMemory"
+     }
+    ],
+    [
+     "name",
+     {
+      "kind": "str"
+     }
+    ],
+    [
+     "default",
+     {
+      "kind": "str"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "str"
+   },
+   "source_sha": "2ad44626419e9fe5"
   },
   "logic.common.memory.RequestMemory.has": {
    "end_line": 185,
+   "kind": "method",
+   "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00abmemory\u00bb.\u00abRequestMemory\u00bb.\u00abhas\u00bb",
    "line": 184,
+   "method_of": "logic.common.memory.RequestMemory",
    "module": "logic.common.memory",
-   "ok": false,
-   "reason": "method-of-unsupported-class: logic.common.memory.RequestMemory: Any: logic.common.memory.RequestMemory.requirements",
-   "reason_key": "method-of-unsupported-class"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "user",
+      "name": "logic.common.memory.RequestMemory"
+     }
+    ],
+    [
+     "name",
+     {
+      "kind": "str"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "bool"
+   },
+   "source_sha": "b04a2f4be0a78dad"
   },
   "logic.common.memory.RequestMemory.note_command": {
    "end_line": 253,
    "line": 248,
    "module": "logic.common.memory",
    "ok": false,
-   "reason": "method-of-unsupported-class: logic.common.memory.RequestMemory: Any: logic.common.memory.RequestMemory.requirements",
-   "reason_key": "method-of-unsupported-class"
+   "reason": "mutates-shared-container: append (line 252)",
+   "reason_key": "mutates-shared-container"
   },
   "logic.common.memory.RequestMemory.note_file_changed": {
    "end_line": 240,
    "line": 237,
    "module": "logic.common.memory",
    "ok": false,
-   "reason": "method-of-unsupported-class: logic.common.memory.RequestMemory: Any: logic.common.memory.RequestMemory.requirements",
-   "reason_key": "method-of-unsupported-class"
+   "reason": "mutates-shared-container: append (line 240)",
+   "reason_key": "mutates-shared-container"
   },
   "logic.common.memory.RequestMemory.note_write": {
    "end_line": 235,
    "line": 233,
    "module": "logic.common.memory",
    "ok": false,
-   "reason": "method-of-unsupported-class: logic.common.memory.RequestMemory: Any: logic.common.memory.RequestMemory.requirements",
-   "reason_key": "method-of-unsupported-class"
+   "reason": "mutates-shared-container: clear (line 235)",
+   "reason_key": "mutates-shared-container"
   },
   "logic.common.memory.RequestMemory.put": {
    "end_line": 200,
    "line": 187,
    "module": "logic.common.memory",
    "ok": false,
-   "reason": "method-of-unsupported-class: logic.common.memory.RequestMemory: Any: logic.common.memory.RequestMemory.requirements",
-   "reason_key": "method-of-unsupported-class"
+   "reason": "assign-target: IndexExpr (line 200)",
+   "reason_key": "assign-target"
   },
   "logic.common.memory.RequestMemory.record_attempt": {
    "end_line": 215,
    "line": 204,
    "module": "logic.common.memory",
    "ok": false,
-   "reason": "method-of-unsupported-class: logic.common.memory.RequestMemory: Any: logic.common.memory.RequestMemory.requirements",
-   "reason_key": "method-of-unsupported-class"
+   "reason": "assign-target: IndexExpr (line 207)",
+   "reason_key": "assign-target"
   },
   "logic.common.memory.RequestMemory.retry_digest": {
    "end_line": 229,
    "line": 220,
    "module": "logic.common.memory",
    "ok": false,
-   "reason": "method-of-unsupported-class: logic.common.memory.RequestMemory: Any: logic.common.memory.RequestMemory.requirements",
-   "reason_key": "method-of-unsupported-class"
+   "reason": "type:typing.Generator: expr line 225 (line 225)",
+   "reason_key": "type:typing.Generator"
   },
   "logic.common.memory.SessionMemory.__init__": {
    "end_line": 329,
@@ -6803,7 +7170,7 @@
    "line": 188,
    "module": "logic.common.processes",
    "ok": false,
-   "reason": "method-of-unsupported-class: logic.common.processes.BackgroundProcess: Any: logic.common.processes.BackgroundProcess.origin",
+   "reason": "method-of-unsupported-class: logic.common.processes.BackgroundProcess: type:pathlib.Path: logic.common.processes.BackgroundProcess.cwd",
    "reason_key": "method-of-unsupported-class"
   },
   "logic.common.processes.BackgroundProcess._alive": {
@@ -6811,7 +7178,7 @@
    "line": 274,
    "module": "logic.common.processes",
    "ok": false,
-   "reason": "method-of-unsupported-class: logic.common.processes.BackgroundProcess: Any: logic.common.processes.BackgroundProcess.origin",
+   "reason": "method-of-unsupported-class: logic.common.processes.BackgroundProcess: type:pathlib.Path: logic.common.processes.BackgroundProcess.cwd",
    "reason_key": "method-of-unsupported-class"
   },
   "logic.common.processes.BackgroundProcess._append": {
@@ -6819,7 +7186,7 @@
    "line": 542,
    "module": "logic.common.processes",
    "ok": false,
-   "reason": "method-of-unsupported-class: logic.common.processes.BackgroundProcess: Any: logic.common.processes.BackgroundProcess.origin",
+   "reason": "method-of-unsupported-class: logic.common.processes.BackgroundProcess: type:pathlib.Path: logic.common.processes.BackgroundProcess.cwd",
    "reason_key": "method-of-unsupported-class"
   },
   "logic.common.processes.BackgroundProcess._feed": {
@@ -6827,7 +7194,7 @@
    "line": 532,
    "module": "logic.common.processes",
    "ok": false,
-   "reason": "method-of-unsupported-class: logic.common.processes.BackgroundProcess: Any: logic.common.processes.BackgroundProcess.origin",
+   "reason": "method-of-unsupported-class: logic.common.processes.BackgroundProcess: type:pathlib.Path: logic.common.processes.BackgroundProcess.cwd",
    "reason_key": "method-of-unsupported-class"
   },
   "logic.common.processes.BackgroundProcess._group_exists": {
@@ -6835,7 +7202,7 @@
    "line": 281,
    "module": "logic.common.processes",
    "ok": false,
-   "reason": "method-of-unsupported-class: logic.common.processes.BackgroundProcess: Any: logic.common.processes.BackgroundProcess.origin",
+   "reason": "method-of-unsupported-class: logic.common.processes.BackgroundProcess: type:pathlib.Path: logic.common.processes.BackgroundProcess.cwd",
    "reason_key": "method-of-unsupported-class"
   },
   "logic.common.processes.BackgroundProcess._read": {
@@ -6843,7 +7210,7 @@
    "line": 507,
    "module": "logic.common.processes",
    "ok": false,
-   "reason": "method-of-unsupported-class: logic.common.processes.BackgroundProcess: Any: logic.common.processes.BackgroundProcess.origin",
+   "reason": "method-of-unsupported-class: logic.common.processes.BackgroundProcess: type:pathlib.Path: logic.common.processes.BackgroundProcess.cwd",
    "reason_key": "method-of-unsupported-class"
   },
   "logic.common.processes.BackgroundProcess._signal": {
@@ -6851,7 +7218,7 @@
    "line": 446,
    "module": "logic.common.processes",
    "ok": false,
-   "reason": "method-of-unsupported-class: logic.common.processes.BackgroundProcess: Any: logic.common.processes.BackgroundProcess.origin",
+   "reason": "method-of-unsupported-class: logic.common.processes.BackgroundProcess: type:pathlib.Path: logic.common.processes.BackgroundProcess.cwd",
    "reason_key": "method-of-unsupported-class"
   },
   "logic.common.processes.BackgroundProcess._signal_windows": {
@@ -6859,7 +7226,7 @@
    "line": 475,
    "module": "logic.common.processes",
    "ok": false,
-   "reason": "method-of-unsupported-class: logic.common.processes.BackgroundProcess: Any: logic.common.processes.BackgroundProcess.origin",
+   "reason": "method-of-unsupported-class: logic.common.processes.BackgroundProcess: type:pathlib.Path: logic.common.processes.BackgroundProcess.cwd",
    "reason_key": "method-of-unsupported-class"
   },
   "logic.common.processes.BackgroundProcess._tell_end_if_owed": {
@@ -6867,7 +7234,7 @@
    "line": 569,
    "module": "logic.common.processes",
    "ok": false,
-   "reason": "method-of-unsupported-class: logic.common.processes.BackgroundProcess: Any: logic.common.processes.BackgroundProcess.origin",
+   "reason": "method-of-unsupported-class: logic.common.processes.BackgroundProcess: type:pathlib.Path: logic.common.processes.BackgroundProcess.cwd",
    "reason_key": "method-of-unsupported-class"
   },
   "logic.common.processes.BackgroundProcess._wait": {
@@ -6875,7 +7242,7 @@
    "line": 553,
    "module": "logic.common.processes",
    "ok": false,
-   "reason": "method-of-unsupported-class: logic.common.processes.BackgroundProcess: Any: logic.common.processes.BackgroundProcess.origin",
+   "reason": "method-of-unsupported-class: logic.common.processes.BackgroundProcess: type:pathlib.Path: logic.common.processes.BackgroundProcess.cwd",
    "reason_key": "method-of-unsupported-class"
   },
   "logic.common.processes.BackgroundProcess.alive": {
@@ -6883,7 +7250,7 @@
    "line": 259,
    "module": "logic.common.processes",
    "ok": false,
-   "reason": "method-of-unsupported-class: logic.common.processes.BackgroundProcess: Any: logic.common.processes.BackgroundProcess.origin",
+   "reason": "method-of-unsupported-class: logic.common.processes.BackgroundProcess: type:pathlib.Path: logic.common.processes.BackgroundProcess.cwd",
    "reason_key": "method-of-unsupported-class"
   },
   "logic.common.processes.BackgroundProcess.await_end": {
@@ -6891,7 +7258,7 @@
    "line": 436,
    "module": "logic.common.processes",
    "ok": false,
-   "reason": "method-of-unsupported-class: logic.common.processes.BackgroundProcess: Any: logic.common.processes.BackgroundProcess.origin",
+   "reason": "method-of-unsupported-class: logic.common.processes.BackgroundProcess: type:pathlib.Path: logic.common.processes.BackgroundProcess.cwd",
    "reason_key": "method-of-unsupported-class"
   },
   "logic.common.processes.BackgroundProcess.describe": {
@@ -6899,7 +7266,7 @@
    "line": 302,
    "module": "logic.common.processes",
    "ok": false,
-   "reason": "method-of-unsupported-class: logic.common.processes.BackgroundProcess: Any: logic.common.processes.BackgroundProcess.origin",
+   "reason": "method-of-unsupported-class: logic.common.processes.BackgroundProcess: type:pathlib.Path: logic.common.processes.BackgroundProcess.cwd",
    "reason_key": "method-of-unsupported-class"
   },
   "logic.common.processes.BackgroundProcess.finish_stop": {
@@ -6907,7 +7274,7 @@
    "line": 422,
    "module": "logic.common.processes",
    "ok": false,
-   "reason": "method-of-unsupported-class: logic.common.processes.BackgroundProcess: Any: logic.common.processes.BackgroundProcess.origin",
+   "reason": "method-of-unsupported-class: logic.common.processes.BackgroundProcess: type:pathlib.Path: logic.common.processes.BackgroundProcess.cwd",
    "reason_key": "method-of-unsupported-class"
   },
   "logic.common.processes.BackgroundProcess.launch": {
@@ -6915,7 +7282,7 @@
    "line": 360,
    "module": "logic.common.processes",
    "ok": false,
-   "reason": "method-of-unsupported-class: logic.common.processes.BackgroundProcess: Any: logic.common.processes.BackgroundProcess.origin",
+   "reason": "method-of-unsupported-class: logic.common.processes.BackgroundProcess: type:pathlib.Path: logic.common.processes.BackgroundProcess.cwd",
    "reason_key": "method-of-unsupported-class"
   },
   "logic.common.processes.BackgroundProcess.line_count": {
@@ -6923,7 +7290,7 @@
    "line": 298,
    "module": "logic.common.processes",
    "ok": false,
-   "reason": "method-of-unsupported-class: logic.common.processes.BackgroundProcess: Any: logic.common.processes.BackgroundProcess.origin",
+   "reason": "method-of-unsupported-class: logic.common.processes.BackgroundProcess: type:pathlib.Path: logic.common.processes.BackgroundProcess.cwd",
    "reason_key": "method-of-unsupported-class"
   },
   "logic.common.processes.BackgroundProcess.output": {
@@ -6931,7 +7298,7 @@
    "line": 329,
    "module": "logic.common.processes",
    "ok": false,
-   "reason": "method-of-unsupported-class: logic.common.processes.BackgroundProcess: Any: logic.common.processes.BackgroundProcess.origin",
+   "reason": "method-of-unsupported-class: logic.common.processes.BackgroundProcess: type:pathlib.Path: logic.common.processes.BackgroundProcess.cwd",
    "reason_key": "method-of-unsupported-class"
   },
   "logic.common.processes.BackgroundProcess.pid": {
@@ -6939,7 +7306,7 @@
    "line": 246,
    "module": "logic.common.processes",
    "ok": false,
-   "reason": "method-of-unsupported-class: logic.common.processes.BackgroundProcess: Any: logic.common.processes.BackgroundProcess.origin",
+   "reason": "method-of-unsupported-class: logic.common.processes.BackgroundProcess: type:pathlib.Path: logic.common.processes.BackgroundProcess.cwd",
    "reason_key": "method-of-unsupported-class"
   },
   "logic.common.processes.BackgroundProcess.running": {
@@ -6947,7 +7314,7 @@
    "line": 255,
    "module": "logic.common.processes",
    "ok": false,
-   "reason": "method-of-unsupported-class: logic.common.processes.BackgroundProcess: Any: logic.common.processes.BackgroundProcess.origin",
+   "reason": "method-of-unsupported-class: logic.common.processes.BackgroundProcess: type:pathlib.Path: logic.common.processes.BackgroundProcess.cwd",
    "reason_key": "method-of-unsupported-class"
   },
   "logic.common.processes.BackgroundProcess.sandboxed": {
@@ -6955,7 +7322,7 @@
    "line": 395,
    "module": "logic.common.processes",
    "ok": false,
-   "reason": "method-of-unsupported-class: logic.common.processes.BackgroundProcess: Any: logic.common.processes.BackgroundProcess.origin",
+   "reason": "method-of-unsupported-class: logic.common.processes.BackgroundProcess: type:pathlib.Path: logic.common.processes.BackgroundProcess.cwd",
    "reason_key": "method-of-unsupported-class"
   },
   "logic.common.processes.BackgroundProcess.signal_stop": {
@@ -6963,7 +7330,7 @@
    "line": 413,
    "module": "logic.common.processes",
    "ok": false,
-   "reason": "method-of-unsupported-class: logic.common.processes.BackgroundProcess: Any: logic.common.processes.BackgroundProcess.origin",
+   "reason": "method-of-unsupported-class: logic.common.processes.BackgroundProcess: type:pathlib.Path: logic.common.processes.BackgroundProcess.cwd",
    "reason_key": "method-of-unsupported-class"
   },
   "logic.common.processes.BackgroundProcess.status": {
@@ -6971,7 +7338,7 @@
    "line": 250,
    "module": "logic.common.processes",
    "ok": false,
-   "reason": "method-of-unsupported-class: logic.common.processes.BackgroundProcess: Any: logic.common.processes.BackgroundProcess.origin",
+   "reason": "method-of-unsupported-class: logic.common.processes.BackgroundProcess: type:pathlib.Path: logic.common.processes.BackgroundProcess.cwd",
    "reason_key": "method-of-unsupported-class"
   },
   "logic.common.processes.BackgroundProcess.tail": {
@@ -6979,7 +7346,7 @@
    "line": 345,
    "module": "logic.common.processes",
    "ok": false,
-   "reason": "method-of-unsupported-class: logic.common.processes.BackgroundProcess: Any: logic.common.processes.BackgroundProcess.origin",
+   "reason": "method-of-unsupported-class: logic.common.processes.BackgroundProcess: type:pathlib.Path: logic.common.processes.BackgroundProcess.cwd",
    "reason_key": "method-of-unsupported-class"
   },
   "logic.common.processes.BackgroundProcess.to_dict": {
@@ -6987,7 +7354,7 @@
    "line": 310,
    "module": "logic.common.processes",
    "ok": false,
-   "reason": "method-of-unsupported-class: logic.common.processes.BackgroundProcess: Any: logic.common.processes.BackgroundProcess.origin",
+   "reason": "method-of-unsupported-class: logic.common.processes.BackgroundProcess: type:pathlib.Path: logic.common.processes.BackgroundProcess.cwd",
    "reason_key": "method-of-unsupported-class"
   },
   "logic.common.processes.BackgroundProcess.wait": {
@@ -6995,7 +7362,7 @@
    "line": 354,
    "module": "logic.common.processes",
    "ok": false,
-   "reason": "method-of-unsupported-class: logic.common.processes.BackgroundProcess: Any: logic.common.processes.BackgroundProcess.origin",
+   "reason": "method-of-unsupported-class: logic.common.processes.BackgroundProcess: type:pathlib.Path: logic.common.processes.BackgroundProcess.cwd",
    "reason_key": "method-of-unsupported-class"
   },
   "logic.common.processes.BackgroundProcess.watch": {
@@ -7003,7 +7370,7 @@
    "line": 399,
    "module": "logic.common.processes",
    "ok": false,
-   "reason": "method-of-unsupported-class: logic.common.processes.BackgroundProcess: Any: logic.common.processes.BackgroundProcess.origin",
+   "reason": "method-of-unsupported-class: logic.common.processes.BackgroundProcess: type:pathlib.Path: logic.common.processes.BackgroundProcess.cwd",
    "reason_key": "method-of-unsupported-class"
   },
   "logic.common.processes.EXITED": {
@@ -7344,8 +7711,8 @@
    "line": 1087,
    "module": "logic.common.processes",
    "ok": false,
-   "reason": "Any: logic.common.processes._exit_on_signal(signum)",
-   "reason_key": "Any"
+   "reason": "binop: Int + Py.Value (line 1088)",
+   "reason_key": "binop"
   },
   "logic.common.processes._ids": {
    "end_line": 132,
@@ -7400,8 +7767,8 @@
    "line": 785,
    "module": "logic.common.processes",
    "ok": false,
-   "reason": "Any: local _",
-   "reason_key": "Any"
+   "reason": "method:str.rpartition (line 793)",
+   "reason_key": "method:str.rpartition"
   },
   "logic.common.processes.background_form": {
    "end_line": 159,
@@ -7711,8 +8078,8 @@
    "line": 275,
    "module": "logic.common.repository",
    "ok": false,
-   "reason": "Any: logic.common.repository._invoke(root)",
-   "reason_key": "Any"
+   "reason": "type:subprocess.CompletedProcess: local completed",
+   "reason_key": "type:subprocess.CompletedProcess"
   },
   "logic.common.repository._outside_path": {
    "end_line": 243,
@@ -7727,8 +8094,8 @@
    "line": 173,
    "module": "logic.common.repository",
    "ok": false,
-   "reason": "type:builtins.object: logic.common.repository._read_carried(stamp)",
-   "reason_key": "type:builtins.object"
+   "reason": "type:subprocess.CompletedProcess: local completed",
+   "reason_key": "type:subprocess.CompletedProcess"
   },
   "logic.common.repository._reading_environment": {
    "end_line": 219,
@@ -7751,8 +8118,8 @@
    "line": 352,
    "module": "logic.common.repository",
    "ok": false,
-   "reason": "Any: logic.common.repository.run_git(root)",
-   "reason_key": "Any"
+   "reason": "varargs: logic.common.repository.run_git",
+   "reason_key": "varargs"
   },
   "logic.common.sandbox.DEV": {
    "end_line": 86,
@@ -8521,7 +8888,7 @@
    "line": 76,
    "module": "logic.common.tool",
    "ok": false,
-   "reason": "method-of-unsupported-class: logic.common.tool.Tool: Any: logic.common.tool.Tool.parameters",
+   "reason": "method-of-unsupported-class: logic.common.tool.Tool: callable-value: logic.common.tool.Tool.fn",
    "reason_key": "method-of-unsupported-class"
   },
   "logic.common.tool.Tool.clone": {
@@ -8529,7 +8896,7 @@
    "line": 79,
    "module": "logic.common.tool",
    "ok": false,
-   "reason": "method-of-unsupported-class: logic.common.tool.Tool: Any: logic.common.tool.Tool.parameters",
+   "reason": "method-of-unsupported-class: logic.common.tool.Tool: callable-value: logic.common.tool.Tool.fn",
    "reason_key": "method-of-unsupported-class"
   },
   "logic.common.tool.Tool.to_openai_schema": {
@@ -8537,7 +8904,7 @@
    "line": 104,
    "module": "logic.common.tool",
    "ok": false,
-   "reason": "method-of-unsupported-class: logic.common.tool.Tool: Any: logic.common.tool.Tool.parameters",
+   "reason": "method-of-unsupported-class: logic.common.tool.Tool: callable-value: logic.common.tool.Tool.fn",
    "reason_key": "method-of-unsupported-class"
   },
   "logic.common.tool.__all__": {
@@ -8595,8 +8962,8 @@
    "line": 226,
    "module": "logic.common.tool_output",
    "ok": false,
-   "reason": "Any: logic.common.tool_output.BoundedToolOutput.apply(arguments)",
-   "reason_key": "Any"
+   "reason": "coerce: (String \u00d7 Unit) \u2192 (String \u00d7 (Option String)) (line 231)",
+   "reason_key": "coerce"
   },
   "logic.common.tool_output.BoundedToolOutput.clamped": {
    "end_line": 224,
@@ -8640,8 +9007,8 @@
    "line": 143,
    "module": "logic.common.tool_output",
    "ok": false,
-   "reason": "Any: logic.common.tool_output.FileToolOutputStore._artifact_name(arguments)",
-   "reason_key": "Any"
+   "reason": "type:builtins.bytes: local payload",
+   "reason_key": "type:builtins.bytes"
   },
   "logic.common.tool_output.FileToolOutputStore._ensure_ignored": {
    "end_line": 140,
@@ -8680,8 +9047,8 @@
    "line": 100,
    "module": "logic.common.tool_output",
    "ok": false,
-   "reason": "Any: logic.common.tool_output.FileToolOutputStore.save(arguments)",
-   "reason_key": "Any"
+   "reason": "type:pathlib.Path: local directory",
+   "reason_key": "type:pathlib.Path"
   },
   "logic.common.tool_output.MIN_TOOL_OUTPUT_CHARS": {
    "end_line": 54,
@@ -8698,11 +9065,56 @@
   },
   "logic.common.tool_output.NullToolOutputStore.save": {
    "end_line": 81,
+   "kind": "method",
+   "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00abtool_output\u00bb.\u00abNullToolOutputStore\u00bb.\u00absave\u00bb",
    "line": 78,
+   "method_of": "logic.common.tool_output.NullToolOutputStore",
    "module": "logic.common.tool_output",
-   "ok": false,
-   "reason": "Any: logic.common.tool_output.NullToolOutputStore.save(arguments)",
-   "reason_key": "Any"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "user",
+      "name": "logic.common.tool_output.NullToolOutputStore"
+     }
+    ],
+    [
+     "tool_name",
+     {
+      "kind": "str"
+     }
+    ],
+    [
+     "arguments",
+     {
+      "args": [
+       {
+        "kind": "str"
+       },
+       {
+        "kind": "any"
+       }
+      ],
+      "kind": "dict"
+     }
+    ],
+    [
+     "result",
+     {
+      "kind": "str"
+     }
+    ]
+   ],
+   "ret": {
+    "args": [
+     {
+      "kind": "str"
+     }
+    ],
+    "kind": "opt"
+   },
+   "source_sha": "48e23e73a4552ba6"
   },
   "logic.common.tool_output.TOOL_OUTPUT_DIRECTORY": {
    "end_line": 58,
@@ -8896,7 +9308,7 @@
    "line": 162,
    "module": "logic.common.tools",
    "ok": false,
-   "reason": "class:logic.common.tool.Tool: Any: logic.common.tool.Tool.parameters",
+   "reason": "class:logic.common.tool.Tool: callable-value: logic.common.tool.Tool.fn",
    "reason_key": "class:logic.common.tool.Tool"
   },
   "logic.common.tools._FETCH_URL": {
@@ -8904,7 +9316,7 @@
    "line": 356,
    "module": "logic.common.tools",
    "ok": false,
-   "reason": "class:logic.common.tool.Tool: Any: logic.common.tool.Tool.parameters",
+   "reason": "class:logic.common.tool.Tool: callable-value: logic.common.tool.Tool.fn",
    "reason_key": "class:logic.common.tool.Tool"
   },
   "logic.common.tools._FIND_FILES": {
@@ -8912,7 +9324,7 @@
    "line": 117,
    "module": "logic.common.tools",
    "ok": false,
-   "reason": "class:logic.common.tool.Tool: Any: logic.common.tool.Tool.parameters",
+   "reason": "class:logic.common.tool.Tool: callable-value: logic.common.tool.Tool.fn",
    "reason_key": "class:logic.common.tool.Tool"
   },
   "logic.common.tools._GIT_DIFF": {
@@ -8920,7 +9332,7 @@
    "line": 221,
    "module": "logic.common.tools",
    "ok": false,
-   "reason": "class:logic.common.tool.Tool: Any: logic.common.tool.Tool.parameters",
+   "reason": "class:logic.common.tool.Tool: callable-value: logic.common.tool.Tool.fn",
    "reason_key": "class:logic.common.tool.Tool"
   },
   "logic.common.tools._GIT_LOG": {
@@ -8928,7 +9340,7 @@
    "line": 242,
    "module": "logic.common.tools",
    "ok": false,
-   "reason": "class:logic.common.tool.Tool: Any: logic.common.tool.Tool.parameters",
+   "reason": "class:logic.common.tool.Tool: callable-value: logic.common.tool.Tool.fn",
    "reason_key": "class:logic.common.tool.Tool"
   },
   "logic.common.tools._GIT_STATUS": {
@@ -8936,7 +9348,7 @@
    "line": 209,
    "module": "logic.common.tools",
    "ok": false,
-   "reason": "class:logic.common.tool.Tool: Any: logic.common.tool.Tool.parameters",
+   "reason": "class:logic.common.tool.Tool: callable-value: logic.common.tool.Tool.fn",
    "reason_key": "class:logic.common.tool.Tool"
   },
   "logic.common.tools._LIST_FILES": {
@@ -8944,7 +9356,7 @@
    "line": 71,
    "module": "logic.common.tools",
    "ok": false,
-   "reason": "class:logic.common.tool.Tool: Any: logic.common.tool.Tool.parameters",
+   "reason": "class:logic.common.tool.Tool: callable-value: logic.common.tool.Tool.fn",
    "reason_key": "class:logic.common.tool.Tool"
   },
   "logic.common.tools._PROCESS_OUTPUT": {
@@ -8952,7 +9364,7 @@
    "line": 297,
    "module": "logic.common.tools",
    "ok": false,
-   "reason": "class:logic.common.tool.Tool: Any: logic.common.tool.Tool.parameters",
+   "reason": "class:logic.common.tool.Tool: callable-value: logic.common.tool.Tool.fn",
    "reason_key": "class:logic.common.tool.Tool"
   },
   "logic.common.tools._READ_FILE": {
@@ -8960,7 +9372,7 @@
    "line": 46,
    "module": "logic.common.tools",
    "ok": false,
-   "reason": "class:logic.common.tool.Tool: Any: logic.common.tool.Tool.parameters",
+   "reason": "class:logic.common.tool.Tool: callable-value: logic.common.tool.Tool.fn",
    "reason_key": "class:logic.common.tool.Tool"
   },
   "logic.common.tools._RUN_COMMAND": {
@@ -8968,7 +9380,7 @@
    "line": 265,
    "module": "logic.common.tools",
    "ok": false,
-   "reason": "class:logic.common.tool.Tool: Any: logic.common.tool.Tool.parameters",
+   "reason": "class:logic.common.tool.Tool: callable-value: logic.common.tool.Tool.fn",
    "reason_key": "class:logic.common.tool.Tool"
   },
   "logic.common.tools._SEARCH_FILES": {
@@ -8976,7 +9388,7 @@
    "line": 92,
    "module": "logic.common.tools",
    "ok": false,
-   "reason": "class:logic.common.tool.Tool: Any: logic.common.tool.Tool.parameters",
+   "reason": "class:logic.common.tool.Tool: callable-value: logic.common.tool.Tool.fn",
    "reason_key": "class:logic.common.tool.Tool"
   },
   "logic.common.tools._STOP_PROCESS": {
@@ -8984,7 +9396,7 @@
    "line": 322,
    "module": "logic.common.tools",
    "ok": false,
-   "reason": "class:logic.common.tool.Tool: Any: logic.common.tool.Tool.parameters",
+   "reason": "class:logic.common.tool.Tool: callable-value: logic.common.tool.Tool.fn",
    "reason_key": "class:logic.common.tool.Tool"
   },
   "logic.common.tools._WEB_SEARCH": {
@@ -8992,7 +9404,7 @@
    "line": 338,
    "module": "logic.common.tools",
    "ok": false,
-   "reason": "class:logic.common.tool.Tool: Any: logic.common.tool.Tool.parameters",
+   "reason": "class:logic.common.tool.Tool: callable-value: logic.common.tool.Tool.fn",
    "reason_key": "class:logic.common.tool.Tool"
   },
   "logic.common.tools._WRITE_FILE": {
@@ -9000,7 +9412,7 @@
    "line": 134,
    "module": "logic.common.tools",
    "ok": false,
-   "reason": "class:logic.common.tool.Tool: Any: logic.common.tool.Tool.parameters",
+   "reason": "class:logic.common.tool.Tool: callable-value: logic.common.tool.Tool.fn",
    "reason_key": "class:logic.common.tool.Tool"
   },
   "logic.common.tools.__all__": {
@@ -9182,15 +9594,15 @@
    "line": 229,
    "module": "logic.common.tools.background",
    "ok": false,
-   "reason": "type:builtins.object: logic.common.tools.background._clamp(lines)",
-   "reason_key": "type:builtins.object"
+   "reason": "in: (Unit \u00d7 String) (line 231)",
+   "reason_key": "in"
   },
   "logic.common.tools.background._listing": {
    "end_line": 216,
    "line": 209,
    "module": "logic.common.tools.background",
    "ok": false,
-   "reason": "class:logic.common.processes.BackgroundProcess: Any: logic.common.processes.BackgroundProcess.origin (line 214)",
+   "reason": "class:logic.common.processes.BackgroundProcess: type:pathlib.Path: logic.common.processes.BackgroundProcess.cwd (line 214)",
    "reason_key": "class:logic.common.processes.BackgroundProcess"
   },
   "logic.common.tools.background._said": {
@@ -9198,7 +9610,7 @@
    "line": 219,
    "module": "logic.common.tools.background",
    "ok": false,
-   "reason": "class:logic.common.processes.BackgroundProcess: Any: logic.common.processes.BackgroundProcess.origin (line 221)",
+   "reason": "class:logic.common.processes.BackgroundProcess: type:pathlib.Path: logic.common.processes.BackgroundProcess.cwd (line 221)",
    "reason_key": "class:logic.common.processes.BackgroundProcess"
   },
   "logic.common.tools.background._wait_for_news": {
@@ -9206,7 +9618,7 @@
    "line": 170,
    "module": "logic.common.tools.background",
    "ok": false,
-   "reason": "class:logic.common.processes.BackgroundProcess: Any: logic.common.processes.BackgroundProcess.origin (line 176)",
+   "reason": "class:logic.common.processes.BackgroundProcess: type:pathlib.Path: logic.common.processes.BackgroundProcess.cwd (line 176)",
    "reason_key": "class:logic.common.processes.BackgroundProcess"
   },
   "logic.common.tools.background._wait_seconds": {
@@ -9214,8 +9626,8 @@
    "line": 161,
    "module": "logic.common.tools.background",
    "ok": false,
-   "reason": "type:builtins.object: logic.common.tools.background._wait_seconds(wait)",
-   "reason_key": "type:builtins.object"
+   "reason": "in: (Unit \u00d7 String) (line 164)",
+   "reason_key": "in"
   },
   "logic.common.tools.background.process_output": {
    "end_line": 158,
@@ -9267,8 +9679,8 @@
    "line": 256,
    "module": "logic.common.tools.editing",
    "ok": false,
-   "reason": "type:builtins.object: logic.common.tools.editing._NO_OP",
-   "reason_key": "type:builtins.object"
+   "reason": "builtin:object",
+   "reason_key": "builtin:object"
   },
   "logic.common.tools.editing.__all__": {
    "end_line": 42,
@@ -9293,8 +9705,8 @@
    "line": 180,
    "module": "logic.common.tools.editing",
    "ok": false,
-   "reason": "Any: logic.common.tools.editing._decoded(edits)",
-   "reason_key": "Any"
+   "reason": "name: builtins.str (line 188)",
+   "reason_key": "name"
   },
   "logic.common.tools.editing._is_consistently_crlf": {
    "end_line": 302,
@@ -9361,32 +9773,58 @@
    "line": 259,
    "module": "logic.common.tools.editing",
    "ok": false,
-   "reason": "Any: logic.common.tools.editing._plan_replacement(edit)",
-   "reason_key": "Any"
+   "reason": "union: logic.common.tools.editing._Replacement | str | object",
+   "reason_key": "union"
   },
   "logic.common.tools.editing._text_of": {
    "end_line": 148,
+   "kind": "function",
+   "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00abtools\u00bb.\u00abediting\u00bb.\u00ab_text_of\u00bb",
    "line": 145,
    "module": "logic.common.tools.editing",
-   "ok": false,
-   "reason": "Any: logic.common.tools.editing._text_of(edit)",
-   "reason_key": "Any"
+   "ok": true,
+   "params": [
+    [
+     "edit",
+     {
+      "args": [
+       {
+        "kind": "any"
+       },
+       {
+        "kind": "any"
+       }
+      ],
+      "kind": "dict"
+     }
+    ],
+    [
+     "crlf_only",
+     {
+      "kind": "bool"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "str"
+   },
+   "source_sha": "103b69591e580fd4"
   },
   "logic.common.tools.editing._undecodable": {
    "end_line": 227,
    "line": 202,
    "module": "logic.common.tools.editing",
    "ok": false,
-   "reason": "Any: local _",
-   "reason_key": "Any"
+   "reason": "union: Any | int",
+   "reason_key": "union"
   },
   "logic.common.tools.editing._validate_batch_shape": {
    "end_line": 250,
    "line": 230,
    "module": "logic.common.tools.editing",
    "ok": false,
-   "reason": "Any: logic.common.tools.editing._validate_batch_shape(edits)",
-   "reason_key": "Any"
+   "reason": "name: builtins.str (line 238)",
+   "reason_key": "name"
   },
   "logic.common.tools.editing._write_once": {
    "end_line": 307,
@@ -9401,8 +9839,8 @@
    "line": 59,
    "module": "logic.common.tools.editing",
    "ok": false,
-   "reason": "Any: logic.common.tools.editing.edit_file(edits)",
-   "reason_key": "Any"
+   "reason": "type:pathlib.Path: local target",
+   "reason_key": "type:pathlib.Path"
   },
   "logic.common.tools.filesystem.READ_FILE_DEFAULT_MAX_CHARS": {
    "end_line": 64,
@@ -9811,8 +10249,8 @@
    "line": 312,
    "module": "logic.common.tools.git",
    "ok": false,
-   "reason": "type:builtins.object: logic.common.tools.git._truthy(value)",
-   "reason_key": "type:builtins.object"
+   "reason": "name: builtins.str (line 314)",
+   "reason_key": "name"
   },
   "logic.common.tools.git._within_folded": {
    "end_line": 235,
@@ -11043,8 +11481,8 @@
    "line": 77,
    "module": "logic.common.tools.web",
    "ok": false,
-   "reason": "Any: logic.common.tools.web._TextExtractor.handle_starttag(attrs)",
-   "reason_key": "Any"
+   "reason": "attr: logic.common.tools.web._TextExtractor._SKIP_TAGS (line 78)",
+   "reason_key": "attr"
   },
   "logic.common.tools.web._TextExtractor.text": {
    "end_line": 93,
@@ -11156,8 +11594,8 @@
    "line": 405,
    "module": "logic.common.tools.web",
    "ok": false,
-   "reason": "Any: local href",
-   "reason_key": "Any"
+   "reason": "union: str | Any",
+   "reason_key": "union"
   },
   "logic.common.tools.web._public_addresses": {
    "end_line": 173,
@@ -11256,27 +11694,41 @@
   },
   "logic.common.trace.RunTrace.has_steps": {
    "end_line": 155,
+   "kind": "property",
+   "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00abtrace\u00bb.\u00abRunTrace\u00bb.\u00abhas_steps\u00bb",
    "line": 153,
+   "method_of": "logic.common.trace.RunTrace",
    "module": "logic.common.trace",
-   "ok": false,
-   "reason": "method-of-unsupported-class: logic.common.trace.RunTrace: Any: logic.common.trace.RunTrace.stage_times",
-   "reason_key": "method-of-unsupported-class"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "user",
+      "name": "logic.common.trace.RunTrace"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "bool"
+   },
+   "source_sha": "cc7e1c2ecf4d3e10"
   },
   "logic.common.trace.RunTrace.to_dict": {
    "end_line": 172,
    "line": 157,
    "module": "logic.common.trace",
    "ok": false,
-   "reason": "method-of-unsupported-class: logic.common.trace.RunTrace: Any: logic.common.trace.RunTrace.stage_times",
-   "reason_key": "method-of-unsupported-class"
+   "reason": "builtin:dict (line 161)",
+   "reason_key": "builtin:dict"
   },
   "logic.common.trace.RunTrace.without_detail": {
    "end_line": 240,
    "line": 225,
    "module": "logic.common.trace",
    "ok": false,
-   "reason": "method-of-unsupported-class: logic.common.trace.RunTrace: Any: logic.common.trace.RunTrace.stage_times",
-   "reason_key": "method-of-unsupported-class"
+   "reason": "call:dataclasses.replace (line 232)",
+   "reason_key": "call:dataclasses.replace"
   },
   "logic.common.trace.TRACE_ARGUMENT_CHARS": {
    "end_line": 70,
@@ -11503,7 +11955,7 @@
    "line": 246,
    "module": "logic.common.trace",
    "ok": false,
-   "reason": "method-of-unsupported-class: logic.common.trace._Kept: Any: logic.common.trace._Kept.head",
+   "reason": "method-of-unsupported-class: logic.common.trace._Kept: type:collections.deque: logic.common.trace._Kept.tail",
    "reason_key": "method-of-unsupported-class"
   },
   "logic.common.trace._Kept.append": {
@@ -11511,7 +11963,7 @@
    "line": 252,
    "module": "logic.common.trace",
    "ok": false,
-   "reason": "method-of-unsupported-class: logic.common.trace._Kept: Any: logic.common.trace._Kept.head",
+   "reason": "method-of-unsupported-class: logic.common.trace._Kept: type:collections.deque: logic.common.trace._Kept.tail",
    "reason_key": "method-of-unsupported-class"
   },
   "logic.common.trace._Kept.items": {
@@ -11519,7 +11971,7 @@
    "line": 271,
    "module": "logic.common.trace",
    "ok": false,
-   "reason": "method-of-unsupported-class: logic.common.trace._Kept: Any: logic.common.trace._Kept.head",
+   "reason": "method-of-unsupported-class: logic.common.trace._Kept: type:collections.deque: logic.common.trace._Kept.tail",
    "reason_key": "method-of-unsupported-class"
   },
   "logic.common.trace._Kept.last": {
@@ -11527,7 +11979,7 @@
    "line": 261,
    "module": "logic.common.trace",
    "ok": false,
-   "reason": "method-of-unsupported-class: logic.common.trace._Kept: Any: logic.common.trace._Kept.head",
+   "reason": "method-of-unsupported-class: logic.common.trace._Kept: type:collections.deque: logic.common.trace._Kept.tail",
    "reason_key": "method-of-unsupported-class"
   },
   "logic.common.trace._MAX_DEPTH": {
@@ -11693,48 +12145,48 @@
    "line": 615,
    "module": "logic.common.trace",
    "ok": false,
-   "reason": "Any: logic.common.trace._compact(value)",
-   "reason_key": "Any"
+   "reason": "callable-value: expr line 617 (line 617)",
+   "reason_key": "callable-value"
   },
   "logic.common.trace._field": {
    "end_line": 683,
    "line": 672,
    "module": "logic.common.trace",
    "ok": false,
-   "reason": "Any: logic.common.trace._field(value)",
-   "reason_key": "Any"
+   "reason": "is-compare: Py.Value is Bool (line 675)",
+   "reason_key": "is-compare"
   },
   "logic.common.trace._float": {
    "end_line": 723,
    "line": 718,
    "module": "logic.common.trace",
    "ok": false,
-   "reason": "Any: logic.common.trace._float(value)",
-   "reason_key": "Any"
+   "reason": "builtin:float (line 720)",
+   "reason_key": "builtin:float"
   },
   "logic.common.trace._int": {
    "end_line": 715,
    "line": 710,
    "module": "logic.common.trace",
    "ok": false,
-   "reason": "Any: logic.common.trace._int(value)",
-   "reason_key": "Any"
+   "reason": "builtin:int (line 712)",
+   "reason_key": "builtin:int"
   },
   "logic.common.trace._items": {
    "end_line": 699,
    "line": 696,
    "module": "logic.common.trace",
    "ok": false,
-   "reason": "Any: logic.common.trace._items(value)",
-   "reason_key": "Any"
+   "reason": "type-kind:Overloaded: expr line 697 (line 697)",
+   "reason_key": "type-kind:Overloaded"
   },
   "logic.common.trace._mapping": {
    "end_line": 703,
    "line": 702,
    "module": "logic.common.trace",
    "ok": false,
-   "reason": "Any: logic.common.trace._mapping(value)",
-   "reason_key": "Any"
+   "reason": "union: typing.Mapping[Any, Any] | dict[str, Any] (line 703)",
+   "reason_key": "union"
   },
   "logic.common.trace._preview": {
    "end_line": 612,
@@ -11769,24 +12221,42 @@
    "line": 686,
    "module": "logic.common.trace",
    "ok": false,
-   "reason": "Any: logic.common.trace._round_from(item)",
-   "reason_key": "Any"
+   "reason": "calls logic.common.trace._int (builtin:int)",
+   "reason_key": "calls-blocked"
   },
   "logic.common.trace._step_from": {
    "end_line": 669,
    "line": 643,
    "module": "logic.common.trace",
    "ok": false,
-   "reason": "Any: logic.common.trace._step_from(item)",
-   "reason_key": "Any"
+   "reason": "name: typing.Mapping (line 644)",
+   "reason_key": "name"
   },
   "logic.common.trace._text": {
    "end_line": 640,
+   "kind": "function",
+   "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00abtrace\u00bb.\u00ab_text\u00bb",
    "line": 636,
    "module": "logic.common.trace",
-   "ok": false,
-   "reason": "Any: logic.common.trace._text(value)",
-   "reason_key": "Any"
+   "ok": true,
+   "params": [
+    [
+     "value",
+     {
+      "kind": "any"
+     }
+    ],
+    [
+     "limit",
+     {
+      "kind": "int"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "str"
+   },
+   "source_sha": "30b54fa7eacbe8fd"
   },
   "logic.common.workspace.SettingsFolder.find": {
    "end_line": 181,
@@ -12189,8 +12659,8 @@
    "line": 752,
    "module": "logic.config",
    "ok": false,
-   "reason": "Any: logic.config._bool(value)",
-   "reason_key": "Any"
+   "reason": "union: Literal[True] | Any (line 753)",
+   "reason_key": "union"
   },
   "logic.config._check_key": {
    "end_line": 377,
@@ -12213,24 +12683,24 @@
    "line": 511,
    "module": "logic.config",
    "ok": false,
-   "reason": "Any: logic.config._deep_merge(base)",
-   "reason_key": "Any"
+   "reason": "builtin:dict (line 518)",
+   "reason_key": "builtin:dict"
   },
   "logic.config._float": {
    "end_line": 749,
    "line": 743,
    "module": "logic.config",
    "ok": false,
-   "reason": "Any: logic.config._float(value)",
-   "reason_key": "Any"
+   "reason": "union: Literal[True] | Any (line 744)",
+   "reason_key": "union"
   },
   "logic.config._from_document": {
    "end_line": 620,
    "line": 550,
    "module": "logic.config",
    "ok": false,
-   "reason": "Any: logic.config._from_document(document)",
-   "reason_key": "Any"
+   "reason": "type:pathlib.Path: logic.config._from_document(source)",
+   "reason_key": "type:pathlib.Path"
   },
   "logic.config._is_workspace_file": {
    "end_line": 456,
@@ -12245,56 +12715,56 @@
    "line": 765,
    "module": "logic.config",
    "ok": false,
-   "reason": "Any: logic.config._mapping(value)",
-   "reason_key": "Any"
+   "reason": "union: Literal[True] | Any (line 766)",
+   "reason_key": "union"
   },
   "logic.config._optional_float": {
    "end_line": 778,
    "line": 773,
    "module": "logic.config",
    "ok": false,
-   "reason": "Any: logic.config._optional_float(value)",
-   "reason_key": "Any"
+   "reason": "union: Any | bool (line 776)",
+   "reason_key": "union"
   },
   "logic.config._optional_int": {
    "end_line": 740,
    "line": 733,
    "module": "logic.config",
    "ok": false,
-   "reason": "Any: logic.config._optional_int(value)",
-   "reason_key": "Any"
+   "reason": "union: Literal[True] | Any (line 734)",
+   "reason_key": "union"
   },
   "logic.config._other_workspaces": {
    "end_line": 469,
    "line": 459,
    "module": "logic.config",
    "ok": false,
-   "reason": "Any: logic.config._other_workspaces(document)",
-   "reason_key": "Any"
+   "reason": "type:pathlib.Path: logic.config._other_workspaces -> ",
+   "reason_key": "type:pathlib.Path"
   },
   "logic.config._overlay_workspace_config": {
    "end_line": 436,
    "line": 418,
    "module": "logic.config",
    "ok": false,
-   "reason": "Any: logic.config._overlay_workspace_config(document)",
-   "reason_key": "Any"
+   "reason": "type:pathlib.Path: logic.config._overlay_workspace_config(root)",
+   "reason_key": "type:pathlib.Path"
   },
   "logic.config._prompt_override_warnings": {
    "end_line": 641,
    "line": 633,
    "module": "logic.config",
    "ok": false,
-   "reason": "type:builtins.object: expr line 634 (line 634)",
-   "reason_key": "type:builtins.object"
+   "reason": "binop: (List String) - (List Py.Value) (line 634)",
+   "reason_key": "binop"
   },
   "logic.config._prompt_overrides": {
    "end_line": 630,
    "line": 623,
    "module": "logic.config",
    "ok": false,
-   "reason": "Any: logic.config._prompt_overrides(section)",
-   "reason_key": "Any"
+   "reason": "name: typing.Mapping (line 626)",
+   "reason_key": "name"
   },
   "logic.config._read_yaml": {
    "end_line": 547,
@@ -12309,24 +12779,24 @@
    "line": 350,
    "module": "logic.config",
    "ok": false,
-   "reason": "class:logic.inference.settings.InferenceSettings: Any: logic.inference.settings.InferenceSettings.request_extras (line 353)",
-   "reason_key": "class:logic.inference.settings.InferenceSettings"
+   "reason": "calls logic.inference.settings.same_address (nested-def)",
+   "reason_key": "calls-blocked"
   },
   "logic.config._sandbox_settings": {
    "end_line": 711,
    "line": 686,
    "module": "logic.config",
    "ok": false,
-   "reason": "Any: logic.config._sandbox_settings(section)",
-   "reason_key": "Any"
+   "reason": "union: Any | list[Any]",
+   "reason_key": "union"
   },
   "logic.config._section": {
    "end_line": 730,
    "line": 724,
    "module": "logic.config",
    "ok": false,
-   "reason": "Any: logic.config._section(document)",
-   "reason_key": "Any"
+   "reason": "name: typing.Mapping (line 728)",
+   "reason_key": "name"
   },
   "logic.config._usable_key": {
    "end_line": 385,
@@ -12357,8 +12827,8 @@
    "line": 472,
    "module": "logic.config",
    "ok": false,
-   "reason": "Any: logic.config._without_approval_grant(document)",
-   "reason_key": "Any"
+   "reason": "type:pathlib.Path: logic.config._without_approval_grant(path)",
+   "reason_key": "type:pathlib.Path"
   },
   "logic.config._workspace_inference": {
    "end_line": 292,
@@ -13373,8 +13843,8 @@
    "line": 168,
    "module": "logic.inference.catalog",
    "ok": false,
-   "reason": "Any: local payload",
-   "reason_key": "Any"
+   "reason": "type:builtins.bytes: logic.inference.catalog.fetch_json (line 172)",
+   "reason_key": "type:builtins.bytes"
   },
   "logic.inference.catalog.__all__": {
    "end_line": 32,
@@ -13399,8 +13869,8 @@
    "line": 188,
    "module": "logic.inference.catalog",
    "ok": false,
-   "reason": "Any: logic.inference.catalog._openai_model(entry)",
-   "reason_key": "Any"
+   "reason": "name: builtins.int (line 190)",
+   "reason_key": "name"
   },
   "logic.inference.catalog.fetch_json": {
    "end_line": 226,
@@ -13447,19 +13917,63 @@
   },
   "logic.inference.context_advice.ContextAdvice.to_dict": {
    "end_line": 86,
+   "kind": "method",
+   "lean": "Py.\u00ablogic\u00bb.\u00abinference\u00bb.\u00abcontext_advice\u00bb.\u00abContextAdvice\u00bb.\u00abto_dict\u00bb",
    "line": 76,
+   "method_of": "logic.inference.context_advice.ContextAdvice",
    "module": "logic.inference.context_advice",
-   "ok": false,
-   "reason": "Any: logic.inference.context_advice.ContextAdvice.to_dict -> ",
-   "reason_key": "Any"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "user",
+      "name": "logic.inference.context_advice.ContextAdvice"
+     }
+    ]
+   ],
+   "ret": {
+    "args": [
+     {
+      "kind": "str"
+     },
+     {
+      "kind": "any"
+     }
+    ],
+    "kind": "dict"
+   },
+   "source_sha": "d989f6cde9da7b37"
   },
   "logic.inference.context_advice.WindowChoice.to_dict": {
    "end_line": 292,
+   "kind": "method",
+   "lean": "Py.\u00ablogic\u00bb.\u00abinference\u00bb.\u00abcontext_advice\u00bb.\u00abWindowChoice\u00bb.\u00abto_dict\u00bb",
    "line": 286,
+   "method_of": "logic.inference.context_advice.WindowChoice",
    "module": "logic.inference.context_advice",
-   "ok": false,
-   "reason": "Any: logic.inference.context_advice.WindowChoice.to_dict -> ",
-   "reason_key": "Any"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "user",
+      "name": "logic.inference.context_advice.WindowChoice"
+     }
+    ]
+   ],
+   "ret": {
+    "args": [
+     {
+      "kind": "str"
+     },
+     {
+      "kind": "any"
+     }
+    ],
+    "kind": "dict"
+   },
+   "source_sha": "5dd5bd82b7c7a398"
   },
   "logic.inference.context_advice._FULLY_ON_GPU": {
    "end_line": 38,
@@ -13479,8 +13993,8 @@
    "line": 271,
    "module": "logic.inference.context_advice",
    "ok": false,
-   "reason": "Any: logic.inference.context_advice._POWERS_OF_TWO",
-   "reason_key": "Any"
+   "reason": "type:typing.Generator: expr line 271",
+   "reason_key": "type:typing.Generator"
   },
   "logic.inference.context_advice._REMEDIES": {
    "end_line": 49,
@@ -13555,8 +14069,8 @@
    "line": 295,
    "module": "logic.inference.context_advice",
    "ok": false,
-   "reason": "Any: local offered",
-   "reason_key": "Any"
+   "reason": "union: Any | int",
+   "reason_key": "union"
   },
   "logic.inference.discovery.DetectedRuntime.has_models": {
    "end_line": 43,
@@ -13712,40 +14226,54 @@
    "line": 108,
    "module": "logic.inference.ollama",
    "ok": false,
-   "reason": "Any: local payload",
-   "reason_key": "Any"
+   "reason": "type:builtins.bytes: logic.inference.catalog.fetch_json (line 111)",
+   "reason_key": "type:builtins.bytes"
   },
   "logic.inference.ollama.OllamaCatalog._to_model_info": {
    "end_line": 198,
    "line": 157,
    "module": "logic.inference.ollama",
    "ok": false,
-   "reason": "Any: logic.inference.ollama.OllamaCatalog._to_model_info(entry)",
-   "reason_key": "Any"
+   "reason": "name: builtins.dict (line 164)",
+   "reason_key": "name"
   },
   "logic.inference.ollama.OllamaCatalog.list_models": {
    "end_line": 154,
    "line": 136,
    "module": "logic.inference.ollama",
    "ok": false,
-   "reason": "Any: local payload",
-   "reason_key": "Any"
+   "reason": "type:builtins.bytes: logic.inference.catalog.fetch_json (line 137)",
+   "reason_key": "type:builtins.bytes"
   },
   "logic.inference.ollama.OllamaCatalog.loaded_window": {
    "end_line": 106,
    "line": 92,
    "module": "logic.inference.ollama",
    "ok": false,
-   "reason": "calls logic.inference.ollama.OllamaCatalog._loaded (Any)",
+   "reason": "calls logic.inference.ollama.OllamaCatalog._loaded (type:builtins.bytes)",
    "reason_key": "calls-blocked"
   },
   "logic.inference.ollama.OllamaCatalog.root": {
    "end_line": 74,
+   "kind": "property",
+   "lean": "Py.\u00ablogic\u00bb.\u00abinference\u00bb.\u00abollama\u00bb.\u00abOllamaCatalog\u00bb.\u00abroot\u00bb",
    "line": 73,
+   "method_of": "logic.inference.ollama.OllamaCatalog",
    "module": "logic.inference.ollama",
-   "ok": false,
-   "reason": "class:logic.inference.settings.InferenceSettings: Any: logic.inference.settings.InferenceSettings.request_extras (line 74)",
-   "reason_key": "class:logic.inference.settings.InferenceSettings"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "user",
+      "name": "logic.inference.ollama.OllamaCatalog"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "str"
+   },
+   "source_sha": "c6e9546d2eb5e50b"
   },
   "logic.inference.ollama.OllamaCatalog.served_context_lengths": {
    "end_line": 90,
@@ -13760,8 +14288,8 @@
    "line": 76,
    "module": "logic.inference.ollama",
    "ok": false,
-   "reason": "Any: local payload",
-   "reason_key": "Any"
+   "reason": "type:builtins.bytes: logic.inference.catalog.fetch_json (line 78)",
+   "reason_key": "type:builtins.bytes"
   },
   "logic.inference.ollama._TOOLS_CAPABILITY": {
    "end_line": 36,
@@ -13799,8 +14327,8 @@
    "line": 201,
    "module": "logic.inference.ollama",
    "ok": false,
-   "reason": "Any: logic.inference.ollama._positive_int(value)",
-   "reason_key": "Any"
+   "reason": "builtin:int (line 203)",
+   "reason_key": "builtin:int"
   },
   "logic.inference.ollama.native_root": {
    "end_line": 63,
@@ -13827,16 +14355,16 @@
    "line": 101,
    "module": "logic.inference.ollama_chat",
    "ok": false,
-   "reason": "Any: logic.inference.ollama_chat.OllamaChatModel._build_request(body)",
-   "reason_key": "Any"
+   "reason": "type:urllib.request.Request: logic.inference.ollama_chat.OllamaChatModel._build_request -> ",
+   "reason_key": "type:urllib.request.Request"
   },
   "logic.inference.ollama_chat.OllamaChatModel._normalise": {
    "end_line": 219,
    "line": 216,
    "module": "logic.inference.ollama_chat",
    "ok": false,
-   "reason": "Any: logic.inference.ollama_chat.OllamaChatModel._normalise(response)",
-   "reason_key": "Any"
+   "reason": "missing-field: logic.inference.ollama_chat._NativeAccumulator._checked_at (line 217)",
+   "reason_key": "missing-field"
   },
   "logic.inference.ollama_chat.OllamaChatModel._raise_for_http_error": {
    "end_line": 213,
@@ -13851,8 +14379,8 @@
    "line": 71,
    "module": "logic.inference.ollama_chat",
    "ok": false,
-   "reason": "Any: logic.inference.ollama_chat.OllamaChatModel._request_body(messages)",
-   "reason_key": "Any"
+   "reason": "union: Literal[0] | None | bool (line 81)",
+   "reason_key": "union"
   },
   "logic.inference.ollama_chat.OllamaChatModel.stream": {
    "end_line": 198,
@@ -13902,8 +14430,8 @@
    "line": 278,
    "module": "logic.inference.ollama_chat",
    "ok": false,
-   "reason": "Any: logic.inference.ollama_chat._NativeAccumulator.absorb(payload)",
-   "reason_key": "Any"
+   "reason": "union: Any | dict[Any, Any]",
+   "reason_key": "union"
   },
   "logic.inference.ollama_chat._NativeAccumulator.finish": {
    "end_line": 321,
@@ -13976,8 +14504,8 @@
    "line": 369,
    "module": "logic.inference.ollama_chat",
    "ok": false,
-   "reason": "Any: logic.inference.ollama_chat._arguments_of(function)",
-   "reason_key": "Any"
+   "reason": "name: builtins.dict (line 371)",
+   "reason_key": "name"
   },
   "logic.inference.ollama_chat._parse_ndjson_line": {
    "end_line": 332,
@@ -14000,16 +14528,16 @@
    "line": 357,
    "module": "logic.inference.ollama_chat",
    "ok": false,
-   "reason": "Any: logic.inference.ollama_chat._text_of(content)",
-   "reason_key": "Any"
+   "reason": "name: builtins.str (line 358)",
+   "reason_key": "name"
   },
   "logic.inference.ollama_chat.to_native_messages": {
    "end_line": 256,
    "line": 222,
    "module": "logic.inference.ollama_chat",
    "ok": false,
-   "reason": "Any: logic.inference.ollama_chat.to_native_messages(messages)",
-   "reason_key": "Any"
+   "reason": "union: Any | dict[Any, Any]",
+   "reason_key": "union"
   },
   "logic.inference.ollama_cloud.OLLAMA_CLOUD_ASSUMED_CONTEXT": {
    "end_line": 52,
@@ -14060,19 +14588,41 @@
   },
   "logic.inference.ollama_cloud.OllamaCloudCatalog._headers": {
    "end_line": 77,
+   "kind": "method",
+   "lean": "Py.\u00ablogic\u00bb.\u00abinference\u00bb.\u00abollama_cloud\u00bb.\u00abOllamaCloudCatalog\u00bb.\u00ab_headers\u00bb",
    "line": 73,
+   "method_of": "logic.inference.ollama_cloud.OllamaCloudCatalog",
    "module": "logic.inference.ollama_cloud",
-   "ok": false,
-   "reason": "class:logic.inference.settings.InferenceSettings: Any: logic.inference.settings.InferenceSettings.request_extras (line 75)",
-   "reason_key": "class:logic.inference.settings.InferenceSettings"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "user",
+      "name": "logic.inference.ollama_cloud.OllamaCloudCatalog"
+     }
+    ]
+   ],
+   "ret": {
+    "args": [
+     {
+      "kind": "str"
+     },
+     {
+      "kind": "str"
+     }
+    ],
+    "kind": "dict"
+   },
+   "source_sha": "3da1cd6778708f41"
   },
   "logic.inference.ollama_cloud.OllamaCloudCatalog._show": {
    "end_line": 128,
    "line": 114,
    "module": "logic.inference.ollama_cloud",
    "ok": false,
-   "reason": "Any: local payload",
-   "reason_key": "Any"
+   "reason": "dict-splat (line 119)",
+   "reason_key": "dict-splat"
   },
   "logic.inference.ollama_cloud.OllamaCloudCatalog._show_all": {
    "end_line": 112,
@@ -14087,16 +14637,30 @@
    "line": 79,
    "module": "logic.inference.ollama_cloud",
    "ok": false,
-   "reason": "Any: local payload",
-   "reason_key": "Any"
+   "reason": "type:builtins.bytes: logic.inference.catalog.fetch_json (line 80)",
+   "reason_key": "type:builtins.bytes"
   },
   "logic.inference.ollama_cloud.OllamaCloudCatalog.root": {
    "end_line": 71,
+   "kind": "property",
+   "lean": "Py.\u00ablogic\u00bb.\u00abinference\u00bb.\u00abollama_cloud\u00bb.\u00abOllamaCloudCatalog\u00bb.\u00abroot\u00bb",
    "line": 70,
+   "method_of": "logic.inference.ollama_cloud.OllamaCloudCatalog",
    "module": "logic.inference.ollama_cloud",
-   "ok": false,
-   "reason": "class:logic.inference.settings.InferenceSettings: Any: logic.inference.settings.InferenceSettings.request_extras (line 71)",
-   "reason_key": "class:logic.inference.settings.InferenceSettings"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "user",
+      "name": "logic.inference.ollama_cloud.OllamaCloudCatalog"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "str"
+   },
+   "source_sha": "c6e9546d2eb5e50b"
   },
   "logic.inference.ollama_cloud._SHOW_WORKERS": {
    "end_line": 57,
@@ -14147,16 +14711,16 @@
    "line": 178,
    "module": "logic.inference.ollama_cloud",
    "ok": false,
-   "reason": "Any: logic.inference.ollama_cloud._positive_int(value)",
-   "reason_key": "Any"
+   "reason": "builtin:int (line 180)",
+   "reason_key": "builtin:int"
   },
   "logic.inference.ollama_cloud._published_context": {
    "end_line": 169,
    "line": 159,
    "module": "logic.inference.ollama_cloud",
    "ok": false,
-   "reason": "Any: logic.inference.ollama_cloud._published_context(payload)",
-   "reason_key": "Any"
+   "reason": "name: builtins.dict (line 162)",
+   "reason_key": "name"
   },
   "logic.inference.ollama_cloud._shown": {
    "end_line": 59,
@@ -14218,16 +14782,16 @@
    "line": 131,
    "module": "logic.inference.ollama_cloud",
    "ok": false,
-   "reason": "Any: logic.inference.ollama_cloud._to_model_info(entry)",
-   "reason_key": "Any"
+   "reason": "name: builtins.dict (line 135)",
+   "reason_key": "name"
   },
   "logic.inference.ollama_cloud._tool_support": {
    "end_line": 175,
    "line": 172,
    "module": "logic.inference.ollama_cloud",
    "ok": false,
-   "reason": "Any: logic.inference.ollama_cloud._tool_support(capabilities)",
-   "reason_key": "Any"
+   "reason": "name: builtins.list (line 173)",
+   "reason_key": "name"
   },
   "logic.inference.openai_compatible.OpenAICompatibleChatModel.__init__": {
    "end_line": 294,
@@ -14242,8 +14806,8 @@
    "line": 497,
    "module": "logic.inference.openai_compatible",
    "ok": false,
-   "reason": "Any: logic.inference.openai_compatible.OpenAICompatibleChatModel._build_request(body)",
-   "reason_key": "Any"
+   "reason": "type:urllib.request.Request: logic.inference.openai_compatible.OpenAICompatibleChatModel._build_request -> ",
+   "reason_key": "type:urllib.request.Request"
   },
   "logic.inference.openai_compatible.OpenAICompatibleChatModel._fall_back_to_complete": {
    "end_line": 458,
@@ -14266,8 +14830,8 @@
    "line": 597,
    "module": "logic.inference.openai_compatible",
    "ok": false,
-   "reason": "Any: logic.inference.openai_compatible.OpenAICompatibleChatModel._normalise(response)",
-   "reason_key": "Any"
+   "reason": "union: Any | list[Any]",
+   "reason_key": "union"
   },
   "logic.inference.openai_compatible.OpenAICompatibleChatModel._parse_sse_line": {
    "end_line": 631,
@@ -14282,16 +14846,16 @@
    "line": 509,
    "module": "logic.inference.openai_compatible",
    "ok": false,
-   "reason": "Any: logic.inference.openai_compatible.OpenAICompatibleChatModel._post(body)",
-   "reason_key": "Any"
+   "reason": "star-expr (line 515)",
+   "reason_key": "star-expr"
   },
   "logic.inference.openai_compatible.OpenAICompatibleChatModel._post_once": {
    "end_line": 568,
    "line": 524,
    "module": "logic.inference.openai_compatible",
    "ok": false,
-   "reason": "Any: logic.inference.openai_compatible.OpenAICompatibleChatModel._post_once(body)",
-   "reason_key": "Any"
+   "reason": "type:urllib.request.Request: local request",
+   "reason_key": "type:urllib.request.Request"
   },
   "logic.inference.openai_compatible.OpenAICompatibleChatModel._raise_for_http_error": {
    "end_line": 592,
@@ -14306,8 +14870,8 @@
    "line": 462,
    "module": "logic.inference.openai_compatible",
    "ok": false,
-   "reason": "Any: logic.inference.openai_compatible.OpenAICompatibleChatModel._request_body(messages)",
-   "reason_key": "Any"
+   "reason": "dict-splat (line 471)",
+   "reason_key": "dict-splat"
   },
   "logic.inference.openai_compatible.OpenAICompatibleChatModel._unreachable_message": {
    "end_line": 573,
@@ -14322,24 +14886,53 @@
    "line": 312,
    "module": "logic.inference.openai_compatible",
    "ok": false,
-   "reason": "Any: logic.inference.openai_compatible.OpenAICompatibleChatModel.complete(messages)",
-   "reason_key": "Any"
+   "reason": "coerce: (Py.Dict String Py.Value) \u2192 (Py.Dict Py.Value Py.Value) (line 327)",
+   "reason_key": "coerce"
   },
   "logic.inference.openai_compatible.OpenAICompatibleChatModel.model": {
    "end_line": 304,
+   "kind": "property",
+   "lean": "Py.\u00ablogic\u00bb.\u00abinference\u00bb.\u00abopenai_compatible\u00bb.\u00abOpenAICompatibleChatModel\u00bb.\u00abmodel\u00bb",
    "line": 303,
+   "method_of": "logic.inference.openai_compatible.OpenAICompatibleChatModel",
    "module": "logic.inference.openai_compatible",
-   "ok": false,
-   "reason": "class:logic.inference.settings.InferenceSettings: Any: logic.inference.settings.InferenceSettings.request_extras (line 304)",
-   "reason_key": "class:logic.inference.settings.InferenceSettings"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "user",
+      "name": "logic.inference.openai_compatible.OpenAICompatibleChatModel"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "str"
+   },
+   "source_sha": "f0786a7f362b1ade"
   },
   "logic.inference.openai_compatible.OpenAICompatibleChatModel.settings": {
    "end_line": 308,
+   "kind": "property",
+   "lean": "Py.\u00ablogic\u00bb.\u00abinference\u00bb.\u00abopenai_compatible\u00bb.\u00abOpenAICompatibleChatModel\u00bb.\u00absettings\u00bb",
    "line": 307,
+   "method_of": "logic.inference.openai_compatible.OpenAICompatibleChatModel",
    "module": "logic.inference.openai_compatible",
-   "ok": false,
-   "reason": "uses type logic.inference.settings.InferenceSettings",
-   "reason_key": "type-blocked"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "user",
+      "name": "logic.inference.openai_compatible.OpenAICompatibleChatModel"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "user",
+    "name": "logic.inference.settings.InferenceSettings"
+   },
+   "source_sha": "6e10620a10596d34"
   },
   "logic.inference.openai_compatible.OpenAICompatibleChatModel.stream": {
    "end_line": 416,
@@ -14442,8 +15035,8 @@
    "line": 209,
    "module": "logic.inference.openai_compatible",
    "ok": false,
-   "reason": "Any: logic.inference.openai_compatible._NETWORK_CHANGED_ERRNOS",
-   "reason_key": "Any"
+   "reason": "type:typing.Generator: expr line 210",
+   "reason_key": "type:typing.Generator"
   },
   "logic.inference.openai_compatible._RATE_LIMIT_CODE": {
    "end_line": 137,
@@ -14571,16 +15164,16 @@
    "line": 844,
    "module": "logic.inference.openai_compatible",
    "ok": false,
-   "reason": "Any: logic.inference.openai_compatible._StreamAccumulator._absorb_tool_call(entry)",
-   "reason_key": "Any"
+   "reason": "union: Any | dict[Any, Any]",
+   "reason_key": "union"
   },
   "logic.inference.openai_compatible._StreamAccumulator.absorb": {
    "end_line": 842,
    "line": 811,
    "module": "logic.inference.openai_compatible",
    "ok": false,
-   "reason": "Any: logic.inference.openai_compatible._StreamAccumulator.absorb(payload)",
-   "reason_key": "Any"
+   "reason": "union: Any | list[Any]",
+   "reason_key": "union"
   },
   "logic.inference.openai_compatible._StreamAccumulator.finish": {
    "end_line": 892,
@@ -14731,8 +15324,8 @@
    "line": 140,
    "module": "logic.inference.openai_compatible",
    "ok": false,
-   "reason": "Any: local decoded",
-   "reason_key": "Any"
+   "reason": "call:json.loads (line 147)",
+   "reason_key": "call:json.loads"
   },
   "logic.inference.openai_compatible._is_connection_failure": {
    "end_line": 269,
@@ -14771,7 +15364,7 @@
    "line": 159,
    "module": "logic.inference.openai_compatible",
    "ok": false,
-   "reason": "calls logic.inference.openai_compatible._error_fields (Any)",
+   "reason": "calls logic.inference.openai_compatible._error_fields (call:json.loads)",
    "reason_key": "calls-blocked"
   },
   "logic.inference.openai_compatible._reasoning_of": {
@@ -14779,8 +15372,8 @@
    "line": 181,
    "module": "logic.inference.openai_compatible",
    "ok": false,
-   "reason": "Any: logic.inference.openai_compatible._reasoning_of(payload)",
-   "reason_key": "Any"
+   "reason": "name: field (line 183)",
+   "reason_key": "name"
   },
   "logic.inference.openai_compatible._stop_if_repeating": {
    "end_line": 777,
@@ -14871,16 +15464,16 @@
    "line": 135,
    "module": "logic.inference.registry",
    "ok": false,
-   "reason": "class:logic.inference.settings.InferenceSettings: Any: logic.inference.settings.InferenceSettings.request_extras (line 137)",
-   "reason_key": "class:logic.inference.settings.InferenceSettings"
+   "reason": "method: logic.inference.registry.Provider.chat_model (line 137)",
+   "reason_key": "method"
   },
   "logic.inference.registry.create_model_catalog": {
    "end_line": 142,
    "line": 140,
    "module": "logic.inference.registry",
    "ok": false,
-   "reason": "class:logic.inference.settings.InferenceSettings: Any: logic.inference.settings.InferenceSettings.request_extras (line 142)",
-   "reason_key": "class:logic.inference.settings.InferenceSettings"
+   "reason": "method: logic.inference.registry.Provider.catalog (line 142)",
+   "reason_key": "method"
   },
   "logic.inference.registry.discoverable_providers": {
    "end_line": 132,
@@ -14971,40 +15564,69 @@
    "line": 75,
    "module": "logic.inference.settings",
    "ok": false,
-   "reason": "method-of-unsupported-class: logic.inference.settings.InferenceSettings: Any: logic.inference.settings.InferenceSettings.request_extras",
-   "reason_key": "method-of-unsupported-class"
+   "reason": "call-class-attr: builtins.object.__setattr__ (line 78)",
+   "reason_key": "call-class-attr"
   },
   "logic.inference.settings.InferenceSettings.is_ready": {
    "end_line": 85,
+   "kind": "property",
+   "lean": "Py.\u00ablogic\u00bb.\u00abinference\u00bb.\u00absettings\u00bb.\u00abInferenceSettings\u00bb.\u00abis_ready\u00bb",
    "line": 83,
+   "method_of": "logic.inference.settings.InferenceSettings",
    "module": "logic.inference.settings",
-   "ok": false,
-   "reason": "method-of-unsupported-class: logic.inference.settings.InferenceSettings: Any: logic.inference.settings.InferenceSettings.request_extras",
-   "reason_key": "method-of-unsupported-class"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "user",
+      "name": "logic.inference.settings.InferenceSettings"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "bool"
+   },
+   "source_sha": "ce9c2acc673dc0cf"
   },
   "logic.inference.settings.InferenceSettings.require_model": {
    "end_line": 94,
+   "kind": "method",
+   "lean": "Py.\u00ablogic\u00bb.\u00abinference\u00bb.\u00absettings\u00bb.\u00abInferenceSettings\u00bb.\u00abrequire_model\u00bb",
    "line": 87,
+   "method_of": "logic.inference.settings.InferenceSettings",
    "module": "logic.inference.settings",
-   "ok": false,
-   "reason": "method-of-unsupported-class: logic.inference.settings.InferenceSettings: Any: logic.inference.settings.InferenceSettings.request_extras",
-   "reason_key": "method-of-unsupported-class"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "user",
+      "name": "logic.inference.settings.InferenceSettings"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "user",
+    "name": "logic.inference.settings.InferenceSettings"
+   },
+   "source_sha": "c6febb50e91828c6"
   },
   "logic.inference.settings.InferenceSettings.with_context_limit": {
    "end_line": 100,
    "line": 99,
    "module": "logic.inference.settings",
    "ok": false,
-   "reason": "method-of-unsupported-class: logic.inference.settings.InferenceSettings: Any: logic.inference.settings.InferenceSettings.request_extras",
-   "reason_key": "method-of-unsupported-class"
+   "reason": "call:dataclasses.replace (line 100)",
+   "reason_key": "call:dataclasses.replace"
   },
   "logic.inference.settings.InferenceSettings.with_model": {
    "end_line": 97,
    "line": 96,
    "module": "logic.inference.settings",
    "ok": false,
-   "reason": "method-of-unsupported-class: logic.inference.settings.InferenceSettings: Any: logic.inference.settings.InferenceSettings.request_extras",
-   "reason_key": "method-of-unsupported-class"
+   "reason": "call:dataclasses.replace (line 97)",
+   "reason_key": "call:dataclasses.replace"
   },
   "logic.inference.settings.__all__": {
    "end_line": 23,
@@ -15034,35 +15656,77 @@
   },
   "logic.inference.types.CompletionResult.has_tool_calls": {
    "end_line": 120,
+   "kind": "property",
+   "lean": "Py.\u00ablogic\u00bb.\u00abinference\u00bb.\u00abtypes\u00bb.\u00abCompletionResult\u00bb.\u00abhas_tool_calls\u00bb",
    "line": 119,
+   "method_of": "logic.inference.types.CompletionResult",
    "module": "logic.inference.types",
-   "ok": false,
-   "reason": "uses type logic.inference.types.ToolCall",
-   "reason_key": "type-blocked"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "user",
+      "name": "logic.inference.types.CompletionResult"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "bool"
+   },
+   "source_sha": "4ddbfd1abdbdafe5"
   },
   "logic.inference.types.CompletionResult.is_empty": {
    "end_line": 130,
+   "kind": "property",
+   "lean": "Py.\u00ablogic\u00bb.\u00abinference\u00bb.\u00abtypes\u00bb.\u00abCompletionResult\u00bb.\u00abis_empty\u00bb",
    "line": 123,
+   "method_of": "logic.inference.types.CompletionResult",
    "module": "logic.inference.types",
-   "ok": false,
-   "reason": "uses type logic.inference.types.ToolCall",
-   "reason_key": "type-blocked"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "user",
+      "name": "logic.inference.types.CompletionResult"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "bool"
+   },
+   "source_sha": "2267b4f38044204f"
   },
   "logic.inference.types.CompletionResult.to_message": {
    "end_line": 146,
    "line": 132,
    "module": "logic.inference.types",
    "ok": false,
-   "reason": "Any: logic.inference.types.CompletionResult.to_message -> ",
-   "reason_key": "Any"
+   "reason": "boolop-value: String or Unit : (Option String) (line 143)",
+   "reason_key": "boolop-value"
   },
   "logic.inference.types.StreamChunk.is_final": {
    "end_line": 177,
+   "kind": "property",
+   "lean": "Py.\u00ablogic\u00bb.\u00abinference\u00bb.\u00abtypes\u00bb.\u00abStreamChunk\u00bb.\u00abis_final\u00bb",
    "line": 176,
+   "method_of": "logic.inference.types.StreamChunk",
    "module": "logic.inference.types",
-   "ok": false,
-   "reason": "uses type logic.inference.types.CompletionResult",
-   "reason_key": "type-blocked"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "user",
+      "name": "logic.inference.types.StreamChunk"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "bool"
+   },
+   "source_sha": "b463ba0a7bde09b2"
   },
   "logic.inference.types.ToolCall.from_payload": {
    "end_line": 67,
@@ -15074,11 +15738,33 @@
   },
   "logic.inference.types.ToolCall.to_payload": {
    "end_line": 75,
+   "kind": "method",
+   "lean": "Py.\u00ablogic\u00bb.\u00abinference\u00bb.\u00abtypes\u00bb.\u00abToolCall\u00bb.\u00abto_payload\u00bb",
    "line": 69,
+   "method_of": "logic.inference.types.ToolCall",
    "module": "logic.inference.types",
-   "ok": false,
-   "reason": "method-of-unsupported-class: logic.inference.types.ToolCall: Any: logic.inference.types.ToolCall.arguments",
-   "reason_key": "method-of-unsupported-class"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "user",
+      "name": "logic.inference.types.ToolCall"
+     }
+    ]
+   ],
+   "ret": {
+    "args": [
+     {
+      "kind": "any"
+     },
+     {
+      "kind": "any"
+     }
+    ],
+    "kind": "dict"
+   },
+   "source_sha": "f56d361584ef13b9"
   },
   "logic.inference.types.Usage.from_payload": {
    "end_line": 96,
@@ -15502,11 +16188,33 @@
   },
   "logic.persistence.QueuedRequest.to_dict": {
    "end_line": 223,
+   "kind": "method",
+   "lean": "Py.\u00ablogic\u00bb.\u00abpersistence\u00bb.\u00abQueuedRequest\u00bb.\u00abto_dict\u00bb",
    "line": 217,
+   "method_of": "logic.persistence.QueuedRequest",
    "module": "logic.persistence",
-   "ok": false,
-   "reason": "Any: logic.persistence.QueuedRequest.to_dict -> ",
-   "reason_key": "Any"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "user",
+      "name": "logic.persistence.QueuedRequest"
+     }
+    ]
+   ],
+   "ret": {
+    "args": [
+     {
+      "kind": "str"
+     },
+     {
+      "kind": "any"
+     }
+    ],
+    "kind": "dict"
+   },
+   "source_sha": "fb8f1e97dc29e88f"
   },
   "logic.persistence.SESSIONS_DIRECTORY": {
    "end_line": 74,
@@ -15566,8 +16274,8 @@
    "line": 301,
    "module": "logic.persistence",
    "ok": false,
-   "reason": "Any: logic.persistence.SessionRecord.to_dict -> ",
-   "reason_key": "Any"
+   "reason": "coerce: (List String) \u2192 (List Py.Value) (line 315)",
+   "reason_key": "coerce"
   },
   "logic.persistence.SessionRecord.total_tokens": {
    "end_line": 291,
@@ -15638,8 +16346,8 @@
    "line": 149,
    "module": "logic.persistence",
    "ok": false,
-   "reason": "Any: logic.persistence.TurnRecord.to_dict -> ",
-   "reason_key": "Any"
+   "reason": "builtin:dict (line 160)",
+   "reason_key": "builtin:dict"
   },
   "logic.persistence._INT_LIMIT": {
    "end_line": 830,
@@ -15755,24 +16463,24 @@
    "line": 703,
    "module": "logic.persistence",
    "ok": false,
-   "reason": "Any: logic.persistence._change_from_dict(document)",
-   "reason_key": "Any"
+   "reason": "name: typing.Mapping (line 704)",
+   "reason_key": "name"
   },
   "logic.persistence._change_to_dict": {
    "end_line": 700,
    "line": 689,
    "module": "logic.persistence",
    "ok": false,
-   "reason": "Any: logic.persistence._change_to_dict -> ",
-   "reason_key": "Any"
+   "reason": "class:logic.common.changes.FileChange: type:builtins.bytes: logic.common.changes.FileChange.before (line 691)",
+   "reason_key": "class:logic.common.changes.FileChange"
   },
   "logic.persistence._decode": {
    "end_line": 752,
    "line": 746,
    "module": "logic.persistence",
    "ok": false,
-   "reason": "Any: logic.persistence._decode(value)",
-   "reason_key": "Any"
+   "reason": "type:builtins.bytes: logic.persistence._decode -> ",
+   "reason_key": "type:builtins.bytes"
   },
   "logic.persistence._encode": {
    "end_line": 743,
@@ -15787,24 +16495,24 @@
    "line": 842,
    "module": "logic.persistence",
    "ok": false,
-   "reason": "Any: logic.persistence._float(value)",
-   "reason_key": "Any"
+   "reason": "builtin:float (line 846)",
+   "reason_key": "builtin:float"
   },
   "logic.persistence._int": {
    "end_line": 839,
    "line": 833,
    "module": "logic.persistence",
    "ok": false,
-   "reason": "Any: logic.persistence._int(value)",
-   "reason_key": "Any"
+   "reason": "builtin:int (line 835)",
+   "reason_key": "builtin:int"
   },
   "logic.persistence._is_format": {
    "end_line": 766,
    "line": 755,
    "module": "logic.persistence",
    "ok": false,
-   "reason": "Any: logic.persistence._is_format(version)",
-   "reason_key": "Any"
+   "reason": "name: builtins.int (line 763)",
+   "reason_key": "name"
   },
   "logic.persistence._is_session_name": {
    "end_line": 796,
@@ -15819,8 +16527,8 @@
    "line": 823,
    "module": "logic.persistence",
    "ok": false,
-   "reason": "Any: logic.persistence._list(value)",
-   "reason_key": "Any"
+   "reason": "name: builtins.list (line 825)",
+   "reason_key": "name"
   },
   "logic.persistence._safe_id": {
    "end_line": 820,
@@ -15835,8 +16543,8 @@
    "line": 721,
    "module": "logic.persistence",
    "ok": false,
-   "reason": "Any: logic.persistence._text(value)",
-   "reason_key": "Any"
+   "reason": "name: builtins.str (line 722)",
+   "reason_key": "name"
   },
   "logic.persistence._trace_size": {
    "end_line": 738,
@@ -15851,8 +16559,8 @@
    "line": 769,
    "module": "logic.persistence",
    "ok": false,
-   "reason": "Any: logic.persistence._version_refusal(version)",
-   "reason_key": "Any"
+   "reason": "name: builtins.int (line 772)",
+   "reason_key": "name"
   },
   "logic.persistence.new_session_id": {
    "end_line": 109,
@@ -15919,8 +16627,8 @@
    "line": 83,
    "module": "logic.prompt_overrides",
    "ok": false,
-   "reason": "type:builtins.object: logic.prompt_overrides._known(values)",
-   "reason_key": "type:builtins.object"
+   "reason": "type:typing.Generator: expr line 84 (line 84)",
+   "reason_key": "type:typing.Generator"
   },
   "logic.prompt_overrides.format_prompt": {
    "end_line": 80,
@@ -16436,7 +17144,7 @@
    "line": 55,
    "module": "logic.saved_allowances",
    "ok": false,
-   "reason": "calls logic.common.allowances.allowance_for_rule (class:logic.common.approval.ApprovalRequest)",
+   "reason": "calls logic.common.allowances.allowance_for_rule (call:urllib.parse.urlparse)",
    "reason_key": "calls-blocked"
   },
   "logic.session.Session.__init__": {
@@ -17004,16 +17712,16 @@
    "line": 201,
    "module": "logic.session",
    "ok": false,
-   "reason": "class:logic.inference.settings.InferenceSettings: Any: logic.inference.settings.InferenceSettings.request_extras (line 204)",
-   "reason_key": "class:logic.inference.settings.InferenceSettings"
+   "reason": "calls logic.session.SessionSetup.runtime_for (type:typing.Generator)",
+   "reason_key": "calls-blocked"
   },
   "logic.session.SessionSetup.is_ready": {
    "end_line": 198,
    "line": 197,
    "module": "logic.session",
    "ok": false,
-   "reason": "class:logic.inference.settings.InferenceSettings: Any: logic.inference.settings.InferenceSettings.request_extras (line 198)",
-   "reason_key": "class:logic.inference.settings.InferenceSettings"
+   "reason": "uses type logic.session.SessionSetup",
+   "reason_key": "type-blocked"
   },
   "logic.session.SessionSetup.runtime_for": {
    "end_line": 210,
@@ -17136,24 +17844,24 @@
    "line": 1979,
    "module": "logic.session",
    "ok": false,
-   "reason": "class:logic.inference.settings.InferenceSettings: Any: logic.inference.settings.InferenceSettings.request_extras (line 1986)",
-   "reason_key": "class:logic.inference.settings.InferenceSettings"
+   "reason": "calls logic.inference.catalog.ModelCatalog.list_models (protocol-stub)",
+   "reason_key": "calls-blocked"
   },
   "logic.session._missing_key_warning": {
    "end_line": 2052,
    "line": 2047,
    "module": "logic.session",
    "ok": false,
-   "reason": "class:logic.inference.settings.InferenceSettings: Any: logic.inference.settings.InferenceSettings.request_extras (line 2048)",
-   "reason_key": "class:logic.inference.settings.InferenceSettings"
+   "reason": "union: Literal[True] | str (line 2049)",
+   "reason_key": "union"
   },
   "logic.session._names_an_endpoint": {
    "end_line": 408,
    "line": 402,
    "module": "logic.session",
    "ok": false,
-   "reason": "class:logic.inference.settings.InferenceSettings: Any: logic.inference.settings.InferenceSettings.request_extras (line 405)",
-   "reason_key": "class:logic.inference.settings.InferenceSettings"
+   "reason": "calls logic.inference.settings.InferenceSettings.__post_init__ (call-class-attr)",
+   "reason_key": "calls-blocked"
   },
   "logic.session._no_runtime_message": {
    "end_line": 2101,
@@ -17237,8 +17945,8 @@
    "line": 259,
    "module": "logic.session",
    "ok": false,
-   "reason": "class:logic.inference.settings.InferenceSettings: Any: logic.inference.settings.InferenceSettings.request_extras (line 275)",
-   "reason_key": "class:logic.inference.settings.InferenceSettings"
+   "reason": "boolop-value: Bool and (Option Int) : (Option Int) (line 278)",
+   "reason_key": "boolop-value"
   },
   "logic.session.failure_message": {
    "end_line": 502,
@@ -17576,8 +18284,8 @@
    "line": 209,
    "module": "logic.tuning",
    "ok": false,
-   "reason": "type:builtins.object: expr line 210 (line 210)",
-   "reason_key": "type:builtins.object"
+   "reason": "binop: (List String) - (List Py.Value) (line 210)",
+   "reason_key": "binop"
   },
   "logic.tuning.Tuning.bounds": {
    "end_line": 225,
@@ -17699,8 +18407,8 @@
    "line": 196,
    "module": "logic.user_config",
    "ok": false,
-   "reason": "Any: logic.user_config._means(expected)",
-   "reason_key": "Any"
+   "reason": "local-import (line 198)",
+   "reason_key": "local-import"
   },
   "logic.user_config._parse_mapping": {
    "end_line": 133,
@@ -17723,8 +18431,8 @@
    "line": 176,
    "module": "logic.user_config",
    "ok": false,
-   "reason": "Any: logic.user_config._with_updates(document)",
-   "reason_key": "Any"
+   "reason": "union: str | int | float | bool | None",
+   "reason_key": "union"
   },
   "logic.user_config.atomic_write_text": {
    "end_line": 104,
@@ -17850,7 +18558,7 @@
    "line": 110,
    "module": "logic.workflows.base",
    "ok": false,
-   "reason": "method-of-unsupported-class: logic.workflows.base.WorkflowRequest: Any: logic.workflows.base.WorkflowRequest.session_context",
+   "reason": "method-of-unsupported-class: logic.workflows.base.WorkflowRequest: callable-value: logic.workflows.base.WorkflowRequest.review_changes",
    "reason_key": "method-of-unsupported-class"
   },
   "logic.workflows.base._WORKFLOWS": {
@@ -18474,24 +19182,24 @@
    "line": 130,
    "module": "logic.workflows.spark",
    "ok": false,
-   "reason": "method-of-unsupported-class: logic.workflows.spark.OneFileEdits: Any: logic.workflows.spark.OneFileEdits._edit",
-   "reason_key": "method-of-unsupported-class"
+   "reason": "varargs: logic.workflows.spark.OneFileEdits.__call__",
+   "reason_key": "varargs"
   },
   "logic.workflows.spark.OneFileEdits.__init__": {
    "end_line": 117,
    "line": 115,
    "module": "logic.workflows.spark",
    "ok": false,
-   "reason": "method-of-unsupported-class: logic.workflows.spark.OneFileEdits: Any: logic.workflows.spark.OneFileEdits._edit",
-   "reason_key": "method-of-unsupported-class"
+   "reason": "attribute-assign: _edit (line 116)",
+   "reason_key": "attribute-assign"
   },
   "logic.workflows.spark.OneFileEdits.precheck": {
    "end_line": 128,
    "line": 119,
    "module": "logic.workflows.spark",
    "ok": false,
-   "reason": "method-of-unsupported-class: logic.workflows.spark.OneFileEdits: Any: logic.workflows.spark.OneFileEdits._edit",
-   "reason_key": "method-of-unsupported-class"
+   "reason": "varargs: logic.workflows.spark.OneFileEdits.precheck",
+   "reason_key": "varargs"
   },
   "logic.workflows.spark.SPARK_MAX_FILES": {
    "end_line": 40,
@@ -18519,23 +19227,23 @@
    "line": 87,
    "module": "logic.workflows.spark",
    "ok": false,
-   "reason": "method-of-unsupported-class: logic.workflows.spark.SparkAgent: Any: logic.workflows.spark.SparkAgent._tools_schema",
-   "reason_key": "method-of-unsupported-class"
+   "reason": "varargs: logic.workflows.spark.SparkAgent.__init__",
+   "reason_key": "varargs"
   },
   "logic.workflows.spark.SparkAgent.system_prompt": {
    "end_line": 97,
    "line": 91,
    "module": "logic.workflows.spark",
    "ok": false,
-   "reason": "method-of-unsupported-class: logic.workflows.spark.SparkAgent: Any: logic.workflows.spark.SparkAgent._tools_schema",
-   "reason_key": "method-of-unsupported-class"
+   "reason": "translator-error: ValueError: 'workspace' is not in list",
+   "reason_key": "translator-error"
   },
   "logic.workflows.spark.SparkWorkflow._build": {
    "end_line": 218,
    "line": 176,
    "module": "logic.workflows.spark",
    "ok": false,
-   "reason": "class:logic.workflows.base.WorkflowRequest: Any: logic.workflows.base.WorkflowRequest.session_context (line 177)",
+   "reason": "class:logic.workflows.base.WorkflowRequest: callable-value: logic.workflows.base.WorkflowRequest.review_changes (line 177)",
    "reason_key": "class:logic.workflows.base.WorkflowRequest"
   },
   "logic.workflows.spark.SparkWorkflow._outcome": {
@@ -18543,15 +19251,15 @@
    "line": 221,
    "module": "logic.workflows.spark",
    "ok": false,
-   "reason": "Any: logic.workflows.spark.SparkWorkflow._outcome(result)",
-   "reason_key": "Any"
+   "reason": "union: str | Any",
+   "reason_key": "union"
   },
   "logic.workflows.spark.SparkWorkflow.run": {
    "end_line": 161,
    "line": 156,
    "module": "logic.workflows.spark",
    "ok": false,
-   "reason": "class:logic.workflows.base.WorkflowRequest: Any: logic.workflows.base.WorkflowRequest.session_context (line 159)",
+   "reason": "class:logic.workflows.base.WorkflowRequest: callable-value: logic.workflows.base.WorkflowRequest.review_changes (line 159)",
    "reason_key": "class:logic.workflows.base.WorkflowRequest"
   },
   "logic.workflows.spark.SparkWorkflow.stream": {
@@ -18620,8 +19328,8 @@
    "line": 141,
    "module": "logic.workflows.spark",
    "ok": false,
-   "reason": "Any: logic.workflows.spark._file_key(path)",
-   "reason_key": "Any"
+   "reason": "type:pathlib.Path: logic.common.workspace.Workspace.display (line 144)",
+   "reason_key": "type:pathlib.Path"
   },
   "logic.workflows.staged.DEFAULT_BOUNDS": {
    "end_line": 246,
@@ -18747,7 +19455,7 @@
    "line": 1300,
    "module": "logic.workflows.staged",
    "ok": false,
-   "reason": "class:logic.workflows.base.WorkflowRequest: Any: logic.workflows.base.WorkflowRequest.session_context (line 1310)",
+   "reason": "class:logic.workflows.base.WorkflowRequest: callable-value: logic.workflows.base.WorkflowRequest.review_changes (line 1310)",
    "reason_key": "class:logic.workflows.base.WorkflowRequest"
   },
   "logic.workflows.staged.StagedWorkflow._check_time": {
@@ -19080,8 +19788,8 @@
    "line": 1661,
    "module": "logic.workflows.staged",
    "ok": false,
-   "reason": "Any: logic.workflows.staged._Emitter.add_usage(usage)",
-   "reason_key": "Any"
+   "reason": "local-import (line 1662)",
+   "reason_key": "local-import"
   },
   "logic.workflows.staged._Emitter.loopback": {
    "end_line": 1783,
@@ -19112,8 +19820,8 @@
    "line": 1718,
    "module": "logic.workflows.staged",
    "ok": false,
-   "reason": "Any: logic.workflows.staged._Emitter.stage_finished(result)",
-   "reason_key": "Any"
+   "reason": "translator-error: ValueError: 'tier' is not in list",
+   "reason_key": "translator-error"
   },
   "logic.workflows.staged._Emitter.stage_output": {
    "end_line": 1696,
@@ -19898,7 +20606,7 @@
    "line": 1606,
    "module": "logic.workflows.staged",
    "ok": false,
-   "reason": "calls logic.workflows.staged._what_was_kept (class:logic.common.memory.RequestMemory)",
+   "reason": "calls logic.workflows.staged._what_was_kept (calls-blocked)",
    "reason_key": "calls-blocked"
   },
   "logic.workflows.staged._changes_end": {
@@ -20001,8 +20709,8 @@
    "line": 1450,
    "module": "logic.workflows.staged",
    "ok": false,
-   "reason": "Any: logic.workflows.staged._keep_checks(workspace)",
-   "reason_key": "Any"
+   "reason": "Any-into-object: Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00abworkspace\u00bb.\u00abWorkspace\u00bb (line 1453)",
+   "reason_key": "Any-into-object"
   },
   "logic.workflows.staged._object_ends": {
    "end_line": 438,
@@ -20079,24 +20787,24 @@
    "line": 1636,
    "module": "logic.workflows.staged",
    "ok": false,
-   "reason": "Any: logic.workflows.staged._recorded_changes -> ",
-   "reason_key": "Any"
+   "reason": "class:logic.workflows.base.WorkflowRequest: callable-value: logic.workflows.base.WorkflowRequest.review_changes (line 1638)",
+   "reason_key": "class:logic.workflows.base.WorkflowRequest"
   },
   "logic.workflows.staged._remove_scratch": {
    "end_line": 1529,
    "line": 1515,
    "module": "logic.workflows.staged",
    "ok": false,
-   "reason": "Any: logic.workflows.staged._remove_scratch(workspace)",
-   "reason_key": "Any"
+   "reason": "Any-into-object: Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00abworkspace\u00bb.\u00abWorkspace\u00bb (line 1525)",
+   "reason_key": "Any-into-object"
   },
   "logic.workflows.staged._restore_checks": {
    "end_line": 1495,
    "line": 1480,
    "module": "logic.workflows.staged",
    "ok": false,
-   "reason": "Any: logic.workflows.staged._restore_checks(workspace)",
-   "reason_key": "Any"
+   "reason": "Any-into-object: Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00abworkspace\u00bb.\u00abWorkspace\u00bb (line 1485)",
+   "reason_key": "Any-into-object"
   },
   "logic.workflows.staged._retry_pause": {
    "end_line": 165,
@@ -20120,11 +20828,36 @@
   },
   "logic.workflows.staged._revision_feedback": {
    "end_line": 1603,
+   "kind": "function",
+   "lean": "Py.\u00ablogic\u00bb.\u00abworkflows\u00bb.\u00abstaged\u00bb.\u00ab_revision_feedback\u00bb",
    "line": 1586,
    "module": "logic.workflows.staged",
-   "ok": false,
-   "reason": "class:logic.common.memory.RequestMemory: Any: logic.common.memory.RequestMemory.requirements (line 1592)",
-   "reason_key": "class:logic.common.memory.RequestMemory"
+   "ok": true,
+   "params": [
+    [
+     "revision",
+     {
+      "kind": "str"
+     }
+    ],
+    [
+     "memory",
+     {
+      "kind": "user",
+      "name": "logic.common.memory.RequestMemory"
+     }
+    ],
+    [
+     "executed",
+     {
+      "kind": "bool"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "str"
+   },
+   "source_sha": "5c2c5cd9ac9386ab"
   },
   "logic.workflows.staged._skip": {
    "end_line": 404,
@@ -20187,8 +20920,8 @@
    "line": 1532,
    "module": "logic.workflows.staged",
    "ok": false,
-   "reason": "Any: logic.common.changes.track_changes (line 1544)",
-   "reason_key": "Any"
+   "reason": "object-into-Any: Py.\u00ablogic\u00bb.\u00abworkflows\u00bb.\u00abstages\u00bb.\u00abStageAgent\u00bb (line 1544)",
+   "reason_key": "object-into-Any"
   },
   "logic.workflows.staged._track_commands": {
    "end_line": 1572,
@@ -20232,8 +20965,8 @@
    "line": 1624,
    "module": "logic.workflows.staged",
    "ok": false,
-   "reason": "class:logic.common.memory.RequestMemory: Any: logic.common.memory.RequestMemory.requirements (line 1627)",
-   "reason_key": "class:logic.common.memory.RequestMemory"
+   "reason": "calls logic.common.memory.RequestMemory.artifacts (builtin:dict)",
+   "reason_key": "calls-blocked"
   },
   "logic.workflows.staged._with_unconfirmed": {
    "end_line": 1436,
@@ -20248,16 +20981,16 @@
    "line": 502,
    "module": "logic.workflows.staged",
    "ok": false,
-   "reason": "Any: local found",
-   "reason_key": "Any"
+   "reason": "type:re.Pattern: logic.workflows.staged._WORDS (line 503)",
+   "reason_key": "type:re.Pattern"
   },
   "logic.workflows.staged._write_fresh": {
    "end_line": 1512,
    "line": 1498,
    "module": "logic.workflows.staged",
    "ok": false,
-   "reason": "Any: logic.workflows.staged._write_fresh(path)",
-   "reason_key": "Any"
+   "reason": "method:any.unlink (line 1507)",
+   "reason_key": "method:any.unlink"
   },
   "logic.workflows.staged.asks_for_no_changes": {
    "end_line": 510,
@@ -20358,32 +21091,32 @@
    "line": 362,
    "module": "logic.workflows.stages",
    "ok": false,
-   "reason": "method-of-unsupported-class: logic.workflows.stages.StageAgent: Any: logic.workflows.stages.StageAgent._tools_schema",
-   "reason_key": "method-of-unsupported-class"
+   "reason": "varargs: logic.workflows.stages.StageAgent.__init__",
+   "reason_key": "varargs"
   },
   "logic.workflows.stages.StageAgent._split_prompt": {
    "end_line": 431,
    "line": 418,
    "module": "logic.workflows.stages",
    "ok": false,
-   "reason": "method-of-unsupported-class: logic.workflows.stages.StageAgent: Any: logic.workflows.stages.StageAgent._tools_schema",
-   "reason_key": "method-of-unsupported-class"
+   "reason": "translator-error: ValueError: 'workspace' is not in list",
+   "reason_key": "translator-error"
   },
   "logic.workflows.stages.StageAgent.stage_rules": {
    "end_line": 416,
    "line": 415,
    "module": "logic.workflows.stages",
    "ok": false,
-   "reason": "method-of-unsupported-class: logic.workflows.stages.StageAgent: Any: logic.workflows.stages.StageAgent._tools_schema",
-   "reason_key": "method-of-unsupported-class"
+   "reason": "calls logic.workflows.stages.StageAgent._split_prompt (translator-error)",
+   "reason_key": "calls-blocked"
   },
   "logic.workflows.stages.StageAgent.system_prompt": {
    "end_line": 413,
    "line": 412,
    "module": "logic.workflows.stages",
    "ok": false,
-   "reason": "method-of-unsupported-class: logic.workflows.stages.StageAgent: Any: logic.workflows.stages.StageAgent._tools_schema",
-   "reason_key": "method-of-unsupported-class"
+   "reason": "calls logic.workflows.stages.StageAgent._split_prompt (translator-error)",
+   "reason_key": "calls-blocked"
   },
   "logic.workflows.stages.StageSpec.can_write": {
    "end_line": 112,
@@ -20929,8 +21662,8 @@
    "line": 101,
    "module": "logic.yaml_edit",
    "ok": false,
-   "reason": "Any: local body",
-   "reason_key": "Any"
+   "reason": "union: str | Any",
+   "reason_key": "union"
   },
   "logic.yaml_edit._split_value": {
    "end_line": 313,
@@ -21578,8 +22311,8 @@
    "line": 798,
    "module": "tui.activity",
    "ok": false,
-   "reason": "type:builtins.object: tui.activity._describe_arguments(arguments)",
-   "reason_key": "type:builtins.object"
+   "reason": "name: builtins.dict (line 800)",
+   "reason_key": "name"
   },
   "tui.activity._is_tty": {
    "end_line": 795,
@@ -22115,8 +22848,8 @@
    "line": 434,
    "module": "tui.commands",
    "ok": false,
-   "reason": "Any: local changes",
-   "reason_key": "Any"
+   "reason": "class:tui.app.App: type:rich.console.Console: tui.app.App.console (line 438)",
+   "reason_key": "class:tui.app.App"
   },
   "tui.commands._clear": {
    "end_line": 301,
@@ -22139,8 +22872,8 @@
    "line": 359,
    "module": "tui.commands",
    "ok": false,
-   "reason": "Any: local changes",
-   "reason_key": "Any"
+   "reason": "class:tui.app.App: type:rich.console.Console: tui.app.App.console (line 363)",
+   "reason_key": "class:tui.app.App"
   },
   "tui.commands._help": {
    "end_line": 103,
@@ -22231,8 +22964,8 @@
    "line": 466,
    "module": "tui.commands",
    "ok": false,
-   "reason": "Any: tui.commands._session_changes -> ",
-   "reason_key": "Any"
+   "reason": "class:tui.app.App: type:rich.console.Console: tui.app.App.console (line 469)",
+   "reason_key": "class:tui.app.App"
   },
   "tui.commands._sessions": {
    "end_line": 463,
@@ -22255,16 +22988,16 @@
    "line": 244,
    "module": "tui.commands",
    "ok": false,
-   "reason": "Any: local _",
-   "reason_key": "Any"
+   "reason": "class:tui.app.App: type:rich.console.Console: tui.app.App.console (line 246)",
+   "reason_key": "class:tui.app.App"
   },
   "tui.commands._thinking": {
    "end_line": 142,
    "line": 106,
    "module": "tui.commands",
    "ok": false,
-   "reason": "Any: local activity",
-   "reason_key": "Any"
+   "reason": "builtin:getattr (line 108)",
+   "reason_key": "builtin:getattr"
   },
   "tui.commands._tier": {
    "end_line": 215,
@@ -22303,8 +23036,8 @@
    "line": 62,
    "module": "tui.commands",
    "ok": false,
-   "reason": "Any: local _",
-   "reason_key": "Any"
+   "reason": "class:tui.app.App: type:rich.console.Console: tui.app.App.console (line 68)",
+   "reason_key": "class:tui.app.App"
   },
   "tui.commands.is_command": {
    "end_line": 59,
@@ -22414,8 +23147,8 @@
    "line": 363,
    "module": "tui.headless",
    "ok": false,
-   "reason": "Any: tui.headless._change(change)",
-   "reason_key": "Any"
+   "reason": "attr-of: Py.Value.stats (line 370)",
+   "reason_key": "attr-of"
   },
   "tui.headless._ended_by": {
    "end_line": 242,
@@ -22430,8 +23163,8 @@
    "line": 326,
    "module": "tui.headless",
    "ok": false,
-   "reason": "Any: tui.headless._event -> ",
-   "reason_key": "Any"
+   "reason": "builtin:dict (line 331)",
+   "reason_key": "builtin:dict"
   },
   "tui.headless._failure": {
    "end_line": 223,
@@ -22446,8 +23179,8 @@
    "line": 336,
    "module": "tui.headless",
    "ok": false,
-   "reason": "Any: tui.headless._result(turn)",
-   "reason_key": "Any"
+   "reason": "attr-of: Py.Value.succeeded (line 339)",
+   "reason_key": "attr-of"
   },
   "tui.headless._resume_record": {
    "end_line": 385,
@@ -22562,7 +23295,7 @@
    "line": 60,
    "module": "tui.keys",
    "ok": false,
-   "reason": "method-of-unsupported-class: tui.keys.KeyReader: Any: tui.keys.KeyReader._stream",
+   "reason": "method-of-unsupported-class: tui.keys.KeyReader: type:typing.TextIO: tui.keys.KeyReader._stream",
    "reason_key": "method-of-unsupported-class"
   },
   "tui.keys.KeyReader._fd": {
@@ -22570,7 +23303,7 @@
    "line": 125,
    "module": "tui.keys",
    "ok": false,
-   "reason": "method-of-unsupported-class: tui.keys.KeyReader: Any: tui.keys.KeyReader._stream",
+   "reason": "method-of-unsupported-class: tui.keys.KeyReader: type:typing.TextIO: tui.keys.KeyReader._stream",
    "reason_key": "method-of-unsupported-class"
   },
   "tui.keys.KeyReader.active": {
@@ -22578,7 +23311,7 @@
    "line": 78,
    "module": "tui.keys",
    "ok": false,
-   "reason": "method-of-unsupported-class: tui.keys.KeyReader: Any: tui.keys.KeyReader._stream",
+   "reason": "method-of-unsupported-class: tui.keys.KeyReader: type:typing.TextIO: tui.keys.KeyReader._stream",
    "reason_key": "method-of-unsupported-class"
   },
   "tui.keys.KeyReader.available": {
@@ -22586,7 +23319,7 @@
    "line": 68,
    "module": "tui.keys",
    "ok": false,
-   "reason": "method-of-unsupported-class: tui.keys.KeyReader: Any: tui.keys.KeyReader._stream",
+   "reason": "method-of-unsupported-class: tui.keys.KeyReader: type:typing.TextIO: tui.keys.KeyReader._stream",
    "reason_key": "method-of-unsupported-class"
   },
   "tui.keys.KeyReader.read": {
@@ -22594,7 +23327,7 @@
    "line": 107,
    "module": "tui.keys",
    "ok": false,
-   "reason": "method-of-unsupported-class: tui.keys.KeyReader: Any: tui.keys.KeyReader._stream",
+   "reason": "method-of-unsupported-class: tui.keys.KeyReader: type:typing.TextIO: tui.keys.KeyReader._stream",
    "reason_key": "method-of-unsupported-class"
   },
   "tui.keys.KeyReader.start": {
@@ -22602,7 +23335,7 @@
    "line": 82,
    "module": "tui.keys",
    "ok": false,
-   "reason": "method-of-unsupported-class: tui.keys.KeyReader: Any: tui.keys.KeyReader._stream",
+   "reason": "method-of-unsupported-class: tui.keys.KeyReader: type:typing.TextIO: tui.keys.KeyReader._stream",
    "reason_key": "method-of-unsupported-class"
   },
   "tui.keys.KeyReader.stop": {
@@ -22610,7 +23343,7 @@
    "line": 95,
    "module": "tui.keys",
    "ok": false,
-   "reason": "method-of-unsupported-class: tui.keys.KeyReader: Any: tui.keys.KeyReader._stream",
+   "reason": "method-of-unsupported-class: tui.keys.KeyReader: type:typing.TextIO: tui.keys.KeyReader._stream",
    "reason_key": "method-of-unsupported-class"
   },
   "tui.keys._ESCAPE_SEQUENCE": {
@@ -23084,8 +23817,8 @@
    "line": 567,
    "module": "tui.render",
    "ok": false,
-   "reason": "Any: tui.render.loopback_notice(data)",
-   "reason_key": "Any"
+   "reason": "type:rich.console.ConsoleRenderable: tui.render.loopback_notice -> ",
+   "reason_key": "type:rich.console.ConsoleRenderable"
   },
   "tui.render.model_table": {
    "end_line": 128,
@@ -23124,8 +23857,8 @@
    "line": 509,
    "module": "tui.render",
    "ok": false,
-   "reason": "Any: tui.render.requirements_table(requirements)",
-   "reason_key": "Any"
+   "reason": "type:rich.console.ConsoleRenderable: tui.render.requirements_table -> ",
+   "reason_key": "type:rich.console.ConsoleRenderable"
   },
   "tui.render.revert_report": {
    "end_line": 743,
@@ -23228,8 +23961,8 @@
    "line": 538,
    "module": "tui.render",
    "ok": false,
-   "reason": "Any: tui.render.verdict_panel(data)",
-   "reason_key": "Any"
+   "reason": "type:rich.console.ConsoleRenderable: tui.render.verdict_panel -> ",
+   "reason_key": "type:rich.console.ConsoleRenderable"
   },
   "tui.render.warning_text": {
    "end_line": 314,
@@ -23293,10 +24026,81 @@
    "ok": true
   },
   "gui.automation._Report": {
-   "kind": "",
+   "fields": [
+    [
+     "now",
+     {
+      "kind": "float"
+     }
+    ],
+    [
+     "manual",
+     {
+      "kind": "bool"
+     }
+    ],
+    [
+     "ran",
+     {
+      "args": [
+       {
+        "args": [
+         {
+          "kind": "str"
+         },
+         {
+          "kind": "any"
+         }
+        ],
+        "kind": "dict"
+       }
+      ],
+      "kind": "list"
+     }
+    ],
+    [
+     "skipped",
+     {
+      "args": [
+       {
+        "args": [
+         {
+          "kind": "str"
+         },
+         {
+          "kind": "any"
+         }
+        ],
+        "kind": "dict"
+       }
+      ],
+      "kind": "list"
+     }
+    ],
+    [
+     "checked",
+     {
+      "args": [
+       {
+        "args": [
+         {
+          "kind": "str"
+         },
+         {
+          "kind": "any"
+         }
+        ],
+        "kind": "dict"
+       }
+      ],
+      "kind": "list"
+     }
+    ]
+   ],
+   "kind": "record",
+   "lean": "Py.\u00abgui\u00bb.\u00abautomation\u00bb.\u00ab_Report\u00bb",
    "module": "gui.automation",
-   "ok": false,
-   "reason": "Any: gui.automation._Report.ran"
+   "ok": true
   },
   "gui.bridge.BridgeError": {
    "fields": [
@@ -23331,10 +24135,10 @@
    "reason": "type:_thread.LockType: gui.bridge._Bus._lock"
   },
   "gui.bridge._Live": {
-   "kind": "",
+   "kind": "record",
    "module": "gui.bridge",
    "ok": false,
-   "reason": "Any: gui.bridge._Live.current"
+   "reason": "field type logic.session.Session"
   },
   "gui.bridge._Pending": {
    "kind": "",
@@ -23896,10 +24700,10 @@
    "ok": true
   },
   "logic.common.agent.BaseAgent": {
-   "kind": "",
+   "kind": "record",
    "module": "logic.common.agent",
    "ok": false,
-   "reason": "Any: logic.common.agent.BaseAgent._tools_schema"
+   "reason": "field type logic.inference.base.ChatModel"
   },
   "logic.common.agent._RoundCancelled": {
    "fields": [],
@@ -24000,10 +24804,32 @@
    "ok": true
   },
   "logic.common.approval.ApprovalRequest": {
-   "kind": "",
+   "fields": [
+    [
+     "tool_name",
+     {
+      "kind": "str"
+     }
+    ],
+    [
+     "arguments",
+     {
+      "args": [
+       {
+        "kind": "str"
+       },
+       {
+        "kind": "any"
+       }
+      ],
+      "kind": "dict"
+     }
+    ]
+   ],
+   "kind": "record",
+   "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00abapproval\u00bb.\u00abApprovalRequest\u00bb",
    "module": "logic.common.approval",
-   "ok": false,
-   "reason": "Any: logic.common.approval.ApprovalRequest.arguments"
+   "ok": true
   },
   "logic.common.approval.AutoApproveGate": {
    "fields": [
@@ -24171,10 +24997,10 @@
    "ok": true
   },
   "logic.common.context.ContextBudget": {
-   "kind": "",
+   "kind": "record",
    "module": "logic.common.context",
    "ok": false,
-   "reason": "Any: logic.common.context.ContextBudget._window_start"
+   "reason": "field type logic.common.context.TokenEstimator"
   },
   "logic.common.context.ContextMetrics": {
    "fields": [
@@ -24267,10 +25093,43 @@
    "ok": true
   },
   "logic.common.context.PreparedRequest": {
-   "kind": "",
+   "fields": [
+    [
+     "messages",
+     {
+      "args": [
+       {
+        "args": [
+         {
+          "kind": "any"
+         },
+         {
+          "kind": "any"
+         }
+        ],
+        "kind": "dict"
+       }
+      ],
+      "kind": "list"
+     }
+    ],
+    [
+     "metrics",
+     {
+      "args": [
+       {
+        "kind": "user",
+        "name": "logic.common.context.ContextMetrics"
+       }
+      ],
+      "kind": "opt"
+     }
+    ]
+   ],
+   "kind": "record",
+   "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00abcontext\u00bb.\u00abPreparedRequest\u00bb",
    "module": "logic.common.context",
-   "ok": false,
-   "reason": "Any: logic.common.context.PreparedRequest.messages"
+   "ok": true
   },
   "logic.common.context.TokenEstimator": {
    "kind": "",
@@ -24279,10 +25138,18 @@
    "reason": "protocol: logic.common.context.TokenEstimator"
   },
   "logic.common.events.CallbackEventSink": {
-   "kind": "",
+   "fields": [
+    [
+     "_callback",
+     {
+      "kind": "any"
+     }
+    ]
+   ],
+   "kind": "record",
+   "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00abevents\u00bb.\u00abCallbackEventSink\u00bb",
    "module": "logic.common.events",
-   "ok": false,
-   "reason": "Any: logic.common.events.CallbackEventSink._callback"
+   "ok": true
   },
   "logic.common.events.CompositeEventSink": {
    "kind": "record",
@@ -24291,10 +25158,44 @@
    "reason": "field type logic.common.events.EventSink"
   },
   "logic.common.events.Event": {
-   "kind": "",
+   "fields": [
+    [
+     "type",
+     {
+      "kind": "str"
+     }
+    ],
+    [
+     "message",
+     {
+      "kind": "str"
+     }
+    ],
+    [
+     "data",
+     {
+      "args": [
+       {
+        "kind": "str"
+       },
+       {
+        "kind": "any"
+       }
+      ],
+      "kind": "dict"
+     }
+    ],
+    [
+     "timestamp",
+     {
+      "kind": "float"
+     }
+    ]
+   ],
+   "kind": "record",
+   "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00abevents\u00bb.\u00abEvent\u00bb",
    "module": "logic.common.events",
-   "ok": false,
-   "reason": "Any: logic.common.events.Event.data"
+   "ok": true
   },
   "logic.common.events.EventSink": {
    "kind": "",
@@ -24310,10 +25211,24 @@
    "ok": true
   },
   "logic.common.events.RecordingEventSink": {
+   "fields": [
+    [
+     "events",
+     {
+      "args": [
+       {
+        "kind": "user",
+        "name": "logic.common.events.Event"
+       }
+      ],
+      "kind": "list"
+     }
+    ]
+   ],
    "kind": "record",
+   "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00abevents\u00bb.\u00abRecordingEventSink\u00bb",
    "module": "logic.common.events",
-   "ok": false,
-   "reason": "field type logic.common.events.Event"
+   "ok": true
   },
   "logic.common.execution.ToolExecutor": {
    "kind": "record",
@@ -24371,10 +25286,60 @@
    "ok": true
   },
   "logic.common.memory.AgentMemory": {
-   "kind": "",
+   "fields": [
+    [
+     "messages",
+     {
+      "args": [
+       {
+        "args": [
+         {
+          "kind": "any"
+         },
+         {
+          "kind": "any"
+         }
+        ],
+        "kind": "dict"
+       }
+      ],
+      "kind": "list"
+     }
+    ],
+    [
+     "round_count",
+     {
+      "kind": "int"
+     }
+    ],
+    [
+     "tool_call_count",
+     {
+      "kind": "int"
+     }
+    ],
+    [
+     "last_content",
+     {
+      "kind": "str"
+     }
+    ],
+    [
+     "request_index",
+     {
+      "args": [
+       {
+        "kind": "int"
+       }
+      ],
+      "kind": "opt"
+     }
+    ]
+   ],
+   "kind": "record",
+   "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00abmemory\u00bb.\u00abAgentMemory\u00bb",
    "module": "logic.common.memory",
-   "ok": false,
-   "reason": "Any: logic.common.memory.AgentMemory.messages"
+   "ok": true
   },
   "logic.common.memory.ArtifactTooLargeError": {
    "fields": [],
@@ -24430,10 +25395,116 @@
    "ok": true
   },
   "logic.common.memory.RequestMemory": {
-   "kind": "",
+   "fields": [
+    [
+     "prompt",
+     {
+      "kind": "str"
+     }
+    ],
+    [
+     "_max_artifact_chars",
+     {
+      "kind": "int"
+     }
+    ],
+    [
+     "_artifacts",
+     {
+      "args": [
+       {
+        "kind": "str"
+       },
+       {
+        "kind": "str"
+       }
+      ],
+      "kind": "dict"
+     }
+    ],
+    [
+     "_attempts",
+     {
+      "args": [
+       {
+        "kind": "user",
+        "name": "logic.common.memory.Attempt"
+       }
+      ],
+      "kind": "list"
+     }
+    ],
+    [
+     "_attempt_counts",
+     {
+      "args": [
+       {
+        "kind": "str"
+       },
+       {
+        "kind": "int"
+       }
+      ],
+      "kind": "dict"
+     }
+    ],
+    [
+     "requirements",
+     {
+      "args": [
+       {
+        "kind": "any"
+       }
+      ],
+      "kind": "list"
+     }
+    ],
+    [
+     "requirement_text_kept",
+     {
+      "args": [
+       {
+        "kind": "str"
+       }
+      ],
+      "kind": "list"
+     }
+    ],
+    [
+     "_files_changed",
+     {
+      "args": [
+       {
+        "kind": "str"
+       }
+      ],
+      "kind": "list"
+     }
+    ],
+    [
+     "_commands",
+     {
+      "args": [
+       {
+        "args": [
+         {
+          "kind": "str"
+         },
+         {
+          "kind": "str"
+         }
+        ],
+        "kind": "tuple"
+       }
+      ],
+      "kind": "list"
+     }
+    ]
+   ],
+   "kind": "record",
+   "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00abmemory\u00bb.\u00abRequestMemory\u00bb",
    "module": "logic.common.memory",
-   "ok": false,
-   "reason": "Any: logic.common.memory.RequestMemory.requirements"
+   "ok": true
   },
   "logic.common.memory.SessionMemory": {
    "kind": "",
@@ -24445,7 +25516,7 @@
    "kind": "",
    "module": "logic.common.processes",
    "ok": false,
-   "reason": "Any: logic.common.processes.BackgroundProcess.origin"
+   "reason": "type:pathlib.Path: logic.common.processes.BackgroundProcess.cwd"
   },
   "logic.common.processes.OutputSlice": {
    "fields": [
@@ -24712,7 +25783,7 @@
    "kind": "",
    "module": "logic.common.tool",
    "ok": false,
-   "reason": "Any: logic.common.tool.Tool.parameters"
+   "reason": "callable-value: logic.common.tool.Tool.fn"
   },
   "logic.common.tool_output.BoundedToolOutput": {
    "kind": "record",
@@ -24858,10 +25929,137 @@
    "ok": true
   },
   "logic.common.trace.RunTrace": {
-   "kind": "",
+   "fields": [
+    [
+     "started_at",
+     {
+      "kind": "float"
+     }
+    ],
+    [
+     "finished_at",
+     {
+      "kind": "float"
+     }
+    ],
+    [
+     "stages",
+     {
+      "args": [
+       {
+        "args": [
+         {
+          "kind": "str"
+         },
+         {
+          "kind": "str"
+         }
+        ],
+        "kind": "dict"
+       }
+      ],
+      "kind": "list"
+     }
+    ],
+    [
+     "stage_times",
+     {
+      "args": [
+       {
+        "args": [
+         {
+          "kind": "str"
+         },
+         {
+          "kind": "any"
+         }
+        ],
+        "kind": "dict"
+       }
+      ],
+      "kind": "list"
+     }
+    ],
+    [
+     "steps",
+     {
+      "args": [
+       {
+        "args": [
+         {
+          "kind": "str"
+         },
+         {
+          "kind": "any"
+         }
+        ],
+        "kind": "dict"
+       }
+      ],
+      "kind": "list"
+     }
+    ],
+    [
+     "rounds",
+     {
+      "args": [
+       {
+        "args": [
+         {
+          "kind": "str"
+         },
+         {
+          "kind": "any"
+         }
+        ],
+        "kind": "dict"
+       }
+      ],
+      "kind": "list"
+     }
+    ],
+    [
+     "ledger",
+     {
+      "args": [
+       {
+        "args": [
+         {
+          "kind": "str"
+         },
+         {
+          "kind": "any"
+         }
+        ],
+        "kind": "dict"
+       }
+      ],
+      "kind": "list"
+     }
+    ],
+    [
+     "dropped_steps",
+     {
+      "kind": "int"
+     }
+    ],
+    [
+     "dropped_after",
+     {
+      "kind": "int"
+     }
+    ],
+    [
+     "dropped_rounds",
+     {
+      "kind": "int"
+     }
+    ]
+   ],
+   "kind": "record",
+   "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00abtrace\u00bb.\u00abRunTrace\u00bb",
    "module": "logic.common.trace",
-   "ok": false,
-   "reason": "Any: logic.common.trace.RunTrace.stage_times"
+   "ok": true
   },
   "logic.common.trace.TraceRecorder": {
    "kind": "",
@@ -24873,7 +26071,7 @@
    "kind": "",
    "module": "logic.common.trace",
    "ok": false,
-   "reason": "Any: logic.common.trace._Kept.head"
+   "reason": "type:collections.deque: logic.common.trace._Kept.tail"
   },
   "logic.common.workspace.SettingsFolder": {
    "kind": "",
@@ -25357,10 +26555,19 @@
    "ok": true
   },
   "logic.inference.catalog.OpenAICompatibleCatalog": {
+   "fields": [
+    [
+     "_settings",
+     {
+      "kind": "user",
+      "name": "logic.inference.settings.InferenceSettings"
+     }
+    ]
+   ],
    "kind": "record",
+   "lean": "Py.\u00ablogic\u00bb.\u00abinference\u00bb.\u00abcatalog\u00bb.\u00abOpenAICompatibleCatalog\u00bb",
    "module": "logic.inference.catalog",
-   "ok": false,
-   "reason": "field type logic.inference.settings.InferenceSettings"
+   "ok": true
   },
   "logic.inference.context_advice.ContextAdvice": {
    "fields": [
@@ -25516,10 +26723,19 @@
    "ok": true
   },
   "logic.inference.ollama.OllamaCatalog": {
+   "fields": [
+    [
+     "_settings",
+     {
+      "kind": "user",
+      "name": "logic.inference.settings.InferenceSettings"
+     }
+    ]
+   ],
    "kind": "record",
+   "lean": "Py.\u00ablogic\u00bb.\u00abinference\u00bb.\u00abollama\u00bb.\u00abOllamaCatalog\u00bb",
    "module": "logic.inference.ollama",
-   "ok": false,
-   "reason": "field type logic.inference.settings.InferenceSettings"
+   "ok": true
   },
   "logic.inference.ollama._Loaded": {
    "fields": [
@@ -25547,16 +26763,131 @@
    "ok": true
   },
   "logic.inference.ollama_chat.OllamaChatModel": {
+   "fields": [
+    [
+     "_settings",
+     {
+      "kind": "user",
+      "name": "logic.inference.settings.InferenceSettings"
+     }
+    ],
+    [
+     "_reached",
+     {
+      "kind": "bool"
+     }
+    ]
+   ],
    "kind": "record",
+   "lean": "Py.\u00ablogic\u00bb.\u00abinference\u00bb.\u00abollama_chat\u00bb.\u00abOllamaChatModel\u00bb",
    "module": "logic.inference.ollama_chat",
-   "ok": false,
-   "reason": "field type logic.inference.settings.InferenceSettings"
+   "ok": true
   },
   "logic.inference.ollama_chat._NativeAccumulator": {
+   "fields": [
+    [
+     "_checked_at",
+     {
+      "kind": "int"
+     }
+    ],
+    [
+     "_written",
+     {
+      "kind": "int"
+     }
+    ],
+    [
+     "_recent",
+     {
+      "args": [
+       {
+        "kind": "user",
+        "name": "logic.inference.openai_compatible._Tail"
+       }
+      ],
+      "kind": "list"
+     }
+    ],
+    [
+     "_recent_held",
+     {
+      "kind": "int"
+     }
+    ],
+    [
+     "_content",
+     {
+      "args": [
+       {
+        "kind": "str"
+       }
+      ],
+      "kind": "list"
+     }
+    ],
+    [
+     "_content_tail",
+     {
+      "kind": "user",
+      "name": "logic.inference.openai_compatible._Tail"
+     }
+    ],
+    [
+     "_reasoning",
+     {
+      "args": [
+       {
+        "kind": "str"
+       }
+      ],
+      "kind": "list"
+     }
+    ],
+    [
+     "_reasoning_filter",
+     {
+      "kind": "user",
+      "name": "logic.inference.openai_compatible._ControlTokenFilter"
+     }
+    ],
+    [
+     "_calls",
+     {
+      "args": [
+       {
+        "kind": "user",
+        "name": "logic.inference.types.ToolCall"
+       }
+      ],
+      "kind": "list"
+     }
+    ],
+    [
+     "_calls_tail",
+     {
+      "kind": "user",
+      "name": "logic.inference.openai_compatible._Tail"
+     }
+    ],
+    [
+     "_usage",
+     {
+      "kind": "user",
+      "name": "logic.inference.types.Usage"
+     }
+    ],
+    [
+     "_done_reason",
+     {
+      "kind": "str"
+     }
+    ]
+   ],
    "kind": "record",
+   "lean": "Py.\u00ablogic\u00bb.\u00abinference\u00bb.\u00abollama_chat\u00bb.\u00ab_NativeAccumulator\u00bb",
    "module": "logic.inference.ollama_chat",
-   "ok": false,
-   "reason": "field type logic.inference.types.ToolCall"
+   "ok": true
   },
   "logic.inference.ollama_chat._RateLimitedInStream": {
    "fields": [],
@@ -25566,16 +26897,40 @@
    "ok": true
   },
   "logic.inference.ollama_cloud.OllamaCloudCatalog": {
+   "fields": [
+    [
+     "_settings",
+     {
+      "kind": "user",
+      "name": "logic.inference.settings.InferenceSettings"
+     }
+    ]
+   ],
    "kind": "record",
+   "lean": "Py.\u00ablogic\u00bb.\u00abinference\u00bb.\u00abollama_cloud\u00bb.\u00abOllamaCloudCatalog\u00bb",
    "module": "logic.inference.ollama_cloud",
-   "ok": false,
-   "reason": "field type logic.inference.settings.InferenceSettings"
+   "ok": true
   },
   "logic.inference.openai_compatible.OpenAICompatibleChatModel": {
+   "fields": [
+    [
+     "_settings",
+     {
+      "kind": "user",
+      "name": "logic.inference.settings.InferenceSettings"
+     }
+    ],
+    [
+     "_reached",
+     {
+      "kind": "bool"
+     }
+    ]
+   ],
    "kind": "record",
+   "lean": "Py.\u00ablogic\u00bb.\u00abinference\u00bb.\u00abopenai_compatible\u00bb.\u00abOpenAICompatibleChatModel\u00bb",
    "module": "logic.inference.openai_compatible",
-   "ok": false,
-   "reason": "field type logic.inference.settings.InferenceSettings"
+   "ok": true
   },
   "logic.inference.openai_compatible._CallSlot": {
    "fields": [
@@ -25814,28 +27169,219 @@
    "reason": "callable-value: logic.inference.registry.Provider.chat_model"
   },
   "logic.inference.settings.InferenceSettings": {
-   "kind": "",
+   "fields": [
+    [
+     "base_url",
+     {
+      "kind": "str"
+     }
+    ],
+    [
+     "model",
+     {
+      "kind": "str"
+     }
+    ],
+    [
+     "api_key",
+     {
+      "kind": "str"
+     }
+    ],
+    [
+     "provider",
+     {
+      "kind": "str"
+     }
+    ],
+    [
+     "context_limit",
+     {
+      "args": [
+       {
+        "kind": "int"
+       }
+      ],
+      "kind": "opt"
+     }
+    ],
+    [
+     "temperature",
+     {
+      "kind": "float"
+     }
+    ],
+    [
+     "timeout",
+     {
+      "args": [
+       {
+        "kind": "float"
+       }
+      ],
+      "kind": "opt"
+     }
+    ],
+    [
+     "discovery_timeout",
+     {
+      "kind": "float"
+     }
+    ],
+    [
+     "stream",
+     {
+      "kind": "bool"
+     }
+    ],
+    [
+     "request_extras",
+     {
+      "args": [
+       {
+        "kind": "str"
+       },
+       {
+        "kind": "any"
+       }
+      ],
+      "kind": "dict"
+     }
+    ]
+   ],
+   "kind": "record",
+   "lean": "Py.\u00ablogic\u00bb.\u00abinference\u00bb.\u00absettings\u00bb.\u00abInferenceSettings\u00bb",
    "module": "logic.inference.settings",
-   "ok": false,
-   "reason": "Any: logic.inference.settings.InferenceSettings.request_extras"
+   "ok": true
   },
   "logic.inference.types.CompletionResult": {
+   "fields": [
+    [
+     "content",
+     {
+      "kind": "str"
+     }
+    ],
+    [
+     "tool_calls",
+     {
+      "args": [
+       {
+        "kind": "user",
+        "name": "logic.inference.types.ToolCall"
+       }
+      ],
+      "kind": "list"
+     }
+    ],
+    [
+     "usage",
+     {
+      "kind": "user",
+      "name": "logic.inference.types.Usage"
+     }
+    ],
+    [
+     "finish_reason",
+     {
+      "kind": "str"
+     }
+    ],
+    [
+     "reasoning",
+     {
+      "kind": "str"
+     }
+    ]
+   ],
    "kind": "record",
+   "lean": "Py.\u00ablogic\u00bb.\u00abinference\u00bb.\u00abtypes\u00bb.\u00abCompletionResult\u00bb",
    "module": "logic.inference.types",
-   "ok": false,
-   "reason": "field type logic.inference.types.ToolCall"
+   "ok": true
   },
   "logic.inference.types.StreamChunk": {
+   "fields": [
+    [
+     "content",
+     {
+      "kind": "str"
+     }
+    ],
+    [
+     "reasoning",
+     {
+      "kind": "str"
+     }
+    ],
+    [
+     "result",
+     {
+      "args": [
+       {
+        "kind": "user",
+        "name": "logic.inference.types.CompletionResult"
+       }
+      ],
+      "kind": "opt"
+     }
+    ],
+    [
+     "resent",
+     {
+      "kind": "bool"
+     }
+    ]
+   ],
    "kind": "record",
+   "lean": "Py.\u00ablogic\u00bb.\u00abinference\u00bb.\u00abtypes\u00bb.\u00abStreamChunk\u00bb",
    "module": "logic.inference.types",
-   "ok": false,
-   "reason": "field type logic.inference.types.CompletionResult"
+   "ok": true
   },
   "logic.inference.types.ToolCall": {
-   "kind": "",
+   "fields": [
+    [
+     "id",
+     {
+      "kind": "str"
+     }
+    ],
+    [
+     "name",
+     {
+      "kind": "str"
+     }
+    ],
+    [
+     "arguments",
+     {
+      "args": [
+       {
+        "kind": "str"
+       },
+       {
+        "kind": "any"
+       }
+      ],
+      "kind": "dict"
+     }
+    ],
+    [
+     "raw_arguments",
+     {
+      "kind": "str"
+     }
+    ],
+    [
+     "parse_error",
+     {
+      "kind": "str"
+     }
+    ]
+   ],
+   "kind": "record",
+   "lean": "Py.\u00ablogic\u00bb.\u00abinference\u00bb.\u00abtypes\u00bb.\u00abToolCall\u00bb",
    "module": "logic.inference.types",
-   "ok": false,
-   "reason": "Any: logic.inference.types.ToolCall.arguments"
+   "ok": true
   },
   "logic.inference.types.Usage": {
    "fields": [
@@ -25925,7 +27471,7 @@
    "kind": "record",
    "module": "logic.persistence",
    "ok": false,
-   "reason": "field type logic.common.trace.RunTrace"
+   "reason": "field type logic.common.changes.FileChange"
   },
   "logic.requirements.Requirement": {
    "fields": [
@@ -26032,13 +27578,13 @@
    "kind": "record",
    "module": "logic.session",
    "ok": false,
-   "reason": "field type logic.inference.settings.InferenceSettings"
+   "reason": "field type logic.config.AutoSEConfig"
   },
   "logic.session.Turn": {
    "kind": "record",
    "module": "logic.session",
    "ok": false,
-   "reason": "field type logic.common.trace.RunTrace"
+   "reason": "field type logic.common.changes.FileChange"
   },
   "logic.session.TurnStream": {
    "kind": "record",
@@ -26390,7 +27936,7 @@
    "kind": "",
    "module": "logic.workflows.base",
    "ok": false,
-   "reason": "Any: logic.workflows.base.WorkflowRequest.session_context"
+   "reason": "callable-value: logic.workflows.base.WorkflowRequest.review_changes"
   },
   "logic.workflows.craft.CraftWorkflow": {
    "kind": "",
@@ -26513,16 +28059,35 @@
    "ok": true
   },
   "logic.workflows.spark.OneFileEdits": {
-   "kind": "",
+   "fields": [
+    [
+     "_edit",
+     {
+      "kind": "any"
+     }
+    ],
+    [
+     "changed",
+     {
+      "args": [
+       {
+        "kind": "str"
+       }
+      ],
+      "kind": "list"
+     }
+    ]
+   ],
+   "kind": "record",
+   "lean": "Py.\u00ablogic\u00bb.\u00abworkflows\u00bb.\u00abspark\u00bb.\u00abOneFileEdits\u00bb",
    "module": "logic.workflows.spark",
-   "ok": false,
-   "reason": "Any: logic.workflows.spark.OneFileEdits._edit"
+   "ok": true
   },
   "logic.workflows.spark.SparkAgent": {
-   "kind": "",
+   "kind": "record",
    "module": "logic.workflows.spark",
    "ok": false,
-   "reason": "Any: logic.workflows.spark.SparkAgent._tools_schema"
+   "reason": "field type logic.inference.base.ChatModel"
   },
   "logic.workflows.spark.SparkWorkflow": {
    "fields": [],
@@ -26588,10 +28153,10 @@
    "reason": "type:_thread.RLock: logic.workflows.staged._StageStop._lock"
   },
   "logic.workflows.stages.StageAgent": {
-   "kind": "",
+   "kind": "record",
    "module": "logic.workflows.stages",
    "ok": false,
-   "reason": "Any: logic.workflows.stages.StageAgent._tools_schema"
+   "reason": "field type logic.workflows.stages.StageSpec"
   },
   "logic.workflows.stages.StageSpec": {
    "kind": "",
@@ -26708,7 +28273,7 @@
    "kind": "",
    "module": "tui.keys",
    "ok": false,
-   "reason": "Any: tui.keys.KeyReader._stream"
+   "reason": "type:typing.TextIO: tui.keys.KeyReader._stream"
   },
   "tui.theme.Theme": {
    "fields": [

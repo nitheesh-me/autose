@@ -17,6 +17,9 @@ structure Py.«logic».«common».«tool_output».«NullToolOutputStore» where
 
 instance : Py.Opaque Py.«logic».«common».«tool_output».«NullToolOutputStore» := ⟨⟩
 
+def Py.«logic».«common».«tool_output».«NullToolOutputStore».«save» («self» : Py.«logic».«common».«tool_output».«NullToolOutputStore») («tool_name» : String) («arguments» : (Py.Dict String Py.Value)) («result» : String) : Py.M (Option String) := do
+  return none
+
 def Py.«logic».«common».«tool_output».«TOOL_OUTPUT_DIRECTORY» : String :=
   ".autose/tool-output"
 

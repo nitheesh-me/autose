@@ -15,6 +15,9 @@ structure Py.«logic».«common».«browse».«FileText» where
 
 instance : Py.Opaque Py.«logic».«common».«browse».«FileText» := ⟨⟩
 
+def Py.«logic».«common».«browse».«FileText».«to_dict» («self» : Py.«logic».«common».«browse».«FileText») : Py.M (Py.Dict String Py.Value) := do
+  return (Py.Dict.ofList [("path", (Py.toValue «self».«path»)), ("size", (Py.toValue «self».«size»)), ("text", (Py.toValue «self».«text»)), ("binary", (Py.toValue «self».«binary»)), ("truncated", (Py.toValue «self».«truncated»))])
+
 def Py.«logic».«common».«browse».«MAX_LISTED» : Int :=
   5000
 

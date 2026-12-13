@@ -35,6 +35,9 @@ structure Py.«logic».«persistence».«QueuedRequest» where
 
 instance : Py.Opaque Py.«logic».«persistence».«QueuedRequest» := ⟨⟩
 
+def Py.«logic».«persistence».«QueuedRequest».«to_dict» («self» : Py.«logic».«persistence».«QueuedRequest») : Py.M (Py.Dict String Py.Value) := do
+  return (Py.Dict.ofList [("id", (Py.toValue «self».«id»)), ("prompt", (Py.toValue «self».«prompt»)), ("tier", (Py.toValue «self».«tier»)), ("queued_at", (Py.toValue «self».«queued_at»))])
+
 def Py.«logic».«persistence».«SESSION_FORMAT_VERSION» : Int :=
   1
 

@@ -5,6 +5,16 @@ set_option linter.unusedVariables false
 set_option maxRecDepth 4096
 
 -- logic.common.memory
+structure Py.«logic».«common».«memory».«AgentMemory» where
+  «messages» : (List (Py.Dict Py.Value Py.Value))
+  «round_count» : Int
+  «tool_call_count» : Int
+  «last_content» : String
+  «request_index» : (Option Int)
+  deriving Repr, BEq, Inhabited, Lean.ToJson, Lean.FromJson
+
+instance : Py.Opaque Py.«logic».«common».«memory».«AgentMemory» := ⟨⟩
+
 structure Py.«logic».«common».«memory».«ArtifactTooLargeError» where
 
   deriving Repr, DecidableEq, BEq, Inhabited, Lean.ToJson, Lean.FromJson
@@ -34,6 +44,32 @@ instance : Py.Opaque Py.«logic».«common».«memory».«Exchange» := ⟨⟩
 
 def Py.«logic».«common».«memory».«Exchange».«render» («self» : Py.«logic».«common».«memory».«Exchange») : Py.M String := do
   return ("User: " ++ «self».«prompt» ++ "\nAssistant: " ++ «self».«answer»)
+
+structure Py.«logic».«common».«memory».«RequestMemory» where
+  «prompt» : String
+  «_max_artifact_chars» : Int
+  «_artifacts» : (Py.Dict String String)
+  «_attempts» : (List Py.«logic».«common».«memory».«Attempt»)
+  «_attempt_counts» : (Py.Dict String Int)
+  «requirements» : (List Py.Value)
+  «requirement_text_kept» : (List String)
+  «_files_changed» : (List String)
+  «_commands» : (List (String × String))
+  deriving Repr, BEq, Inhabited, Lean.ToJson, Lean.FromJson
+
+instance : Py.Opaque Py.«logic».«common».«memory».«RequestMemory» := ⟨⟩
+
+def Py.«logic».«common».«memory».«RequestMemory».«commands_since_change» («self» : Py.«logic».«common».«memory».«RequestMemory») : Py.M (List (String × String)) := do
+  return «self».«_commands»
+
+def Py.«logic».«common».«memory».«RequestMemory».«files_changed» («self» : Py.«logic».«common».«memory».«RequestMemory») : Py.M (List String) := do
+  return «self».«_files_changed»
+
+def Py.«logic».«common».«memory».«RequestMemory».«get» («self» : Py.«logic».«common».«memory».«RequestMemory») («name» : String) («default» : String) : Py.M String := do
+  return («self».«_artifacts».getD «name» «default»)
+
+def Py.«logic».«common».«memory».«RequestMemory».«has» («self» : Py.«logic».«common».«memory».«RequestMemory») («name» : String) : Py.M Bool := do
+  return («self».«_artifacts».contains «name»)
 
 def Py.«logic».«common».«memory».«_MAX_COMMANDS_KEPT» : Int :=
   3

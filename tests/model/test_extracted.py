@@ -122,6 +122,13 @@ def strategy(ty: dict, module: str, depth: int = 0) -> st.SearchStrategy:
     if k == "float":
         return st.one_of(st.floats(-1e6, 1e6), st.floats(allow_nan=False, allow_infinity=False),
                          st.sampled_from([0.0, -0.0, 0.5, 1.5, 2.5, -2.5]))
+    if k == "any":
+        lits = module_literals(module)
+        scalar = st.one_of(st.none(), st.booleans(), st.integers(-3, 9), TEXT,
+                           st.sampled_from(lits) if lits else TEXT)
+        return st.recursive(scalar, lambda inner: st.one_of(
+            st.lists(inner, max_size=3),
+            st.dictionaries(st.sampled_from(lits) if lits else TEXT, inner, max_size=3)), max_leaves=6)
     if k == "unit":
         return st.none()
     if k == "opt":
@@ -133,7 +140,10 @@ def strategy(ty: dict, module: str, depth: int = 0) -> st.SearchStrategy:
     if k == "tuple":
         return st.tuples(*(strategy(a, module, depth + 1) for a in ty["args"]))
     if k == "dict":
-        return st.dictionaries(strategy(ty["args"][0], module, depth + 1),
+        key = ty["args"][0]
+        keys = st.one_of(st.none(), st.booleans(), st.integers(-3, 9), TEXT) if key["kind"] == "any" \
+            else strategy(key, module, depth + 1)
+        return st.dictionaries(keys,
                                strategy(ty["args"][1], module, depth + 1), max_size=3 if depth < 2 else 1)
     if k == "user":
         name = ty["name"]
@@ -163,6 +173,8 @@ def encode(ty: dict, v: Any) -> Any:
         return v
     if k == "float":
         return {"f64": struct.unpack("<Q", struct.pack("<d", float(v)))[0]}
+    if k == "any":
+        return encode_any(v)
     if k == "unit":
         return None
     if k == "opt":
@@ -188,6 +200,23 @@ def encode(ty: dict, v: Any) -> Any:
             return v.name
         return {f: encode(ft, getattr(v, f)) for f, ft in info["fields"]}
     raise AssertionError(k)
+
+
+def encode_any(v: Any) -> Any:
+    """A dynamic value as ``Py.Value``'s tagged JSON."""
+    if v is None or isinstance(v, (bool, str)):
+        return v
+    if isinstance(v, int):
+        return v
+    if isinstance(v, float):
+        return encode({"kind": "float"}, v)
+    if isinstance(v, list):
+        return {"list": [encode_any(x) for x in v]}
+    if isinstance(v, tuple):
+        return {"tuple": [encode_any(x) for x in v]}
+    if isinstance(v, dict):
+        return {"dict": [[encode_any(a), encode_any(b)] for a, b in v.items()]}
+    raise TypeError(f"not a Py.Value: {type(v).__name__}")
 
 
 def normalise(ty: dict | None, j: Any) -> Any:

@@ -14,6 +14,24 @@ def Py.«logic».«common».«trace».«MAX_TRACE_STAGES» : Int :=
 def Py.«logic».«common».«trace».«MAX_TRACE_STEPS» : Int :=
   200
 
+structure Py.«logic».«common».«trace».«RunTrace» where
+  «started_at» : Float
+  «finished_at» : Float
+  «stages» : (List (Py.Dict String String))
+  «stage_times» : (List (Py.Dict String Py.Value))
+  «steps» : (List (Py.Dict String Py.Value))
+  «rounds» : (List (Py.Dict String Py.Value))
+  «ledger» : (List (Py.Dict String Py.Value))
+  «dropped_steps» : Int
+  «dropped_after» : Int
+  «dropped_rounds» : Int
+  deriving Repr, BEq, Inhabited, Lean.ToJson, Lean.FromJson
+
+instance : Py.Opaque Py.«logic».«common».«trace».«RunTrace» := ⟨⟩
+
+def Py.«logic».«common».«trace».«RunTrace».«has_steps» («self» : Py.«logic».«common».«trace».«RunTrace») : Py.M Bool := do
+  return (Py.truthy (if Py.truthy «self».«steps» then «self».«steps» else «self».«rounds»))
+
 def Py.«logic».«common».«trace».«TRACE_ARGUMENT_CHARS» : Int :=
   200
 
@@ -56,3 +74,10 @@ def Py.«logic».«common».«trace».«_preview» («text» : String) : Py.M (S
     return («text», false)
   «head» := (Py.«logic».«common».«trace».«TRACE_PREVIEW_CHARS» - Py.«logic».«common».«trace».«_PREVIEW_TAIL_CHARS»)
   return (((Py.Str.rstrip (Py.Str.slice «text» none (some «head»))) ++ "\n…\n" ++ (Py.Str.lstrip (Py.Str.slice «text» (some (-Py.«logic».«common».«trace».«_PREVIEW_TAIL_CHARS»)) none))), true)
+
+def Py.«logic».«common».«trace».«_text» («value» : Py.Value) («limit» : Int) : Py.M String := do
+  let mut «text» : String := default
+  «text» := (if «value».isNone then "" else (Py.Value.pyStr «value»))
+  if decide ((Py.Str.len «text») ≤ «limit») then
+    return «text»
+  return ((Py.Str.rstrip (Py.Str.slice «text» none (some «limit»))) ++ "…")

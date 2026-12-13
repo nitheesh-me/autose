@@ -60,6 +60,8 @@ class LTy:
             return "Unit"
         if k == "float":
             return "Float"
+        if k == "any":
+            return "Py.Value"
         if k == "opt":
             return f"(Option {self.args[0].lean()})"
         if k == "list":
@@ -87,10 +89,17 @@ class LTy:
 
 
 STR, INT, BOOL, UNIT, FLOAT = LTy("str"), LTy("int"), LTy("bool"), LTy("unit"), LTy("float")
+ANY = LTy("any")
+BUILTIN_CLASSES = {"builtins.str": "str", "builtins.int": "int", "builtins.bool": "bool",
+                   "builtins.float": "float", "builtins.list": "list", "builtins.dict": "dict",
+                   "builtins.tuple": "tuple", "builtins.object": "object"}
+STR_METHODS = {"lower", "upper", "strip", "lstrip", "rstrip", "startswith", "endswith", "split",
+               "join", "replace", "find", "count", "partition", "splitlines", "isdigit", "isalpha",
+               "isspace", "isalnum", "isdecimal", "isnumeric", "isprintable", "isupper", "islower"}
 
 
 def _has_float(t: LTy) -> bool:
-    return t.kind == "float" or any(_has_float(a) for a in t.args)
+    return t.kind in ("float", "any") or any(_has_float(a) for a in t.args)
 
 
 def opt(t: LTy) -> LTy:
@@ -249,6 +258,8 @@ class Translator:
                 pass
             if fn == "builtins.str":
                 return STR
+            if fn == "builtins.object":
+                return ANY
             if fn == "builtins.int":
                 return INT
             if fn == "builtins.bool":
@@ -292,7 +303,7 @@ class Translator:
                 return opt(only) if nones else only
             raise Unsupported("union", str(p))
         if isinstance(p, T.AnyType):
-            raise Unsupported("Any", where)
+            return ANY
         if isinstance(p, T.CallableType):
             raise Unsupported("callable-value", where)
         if isinstance(p, T.TypedDictType):
@@ -483,6 +494,9 @@ BUILTIN_EXC = {"ValueError", "TypeError", "KeyError", "IndexError", "ZeroDivisio
 
 class FnTranslator:
     """One function body."""
+
+    def any_method(self, recv: Tm, m: str, e: N.CallExpr) -> Tm:
+        return _any_method(self, recv, m, e)
 
     def __init__(self, tr: Translator, f: N.FuncDef, res: FnResult) -> None:
         self.tr = tr
@@ -925,6 +939,8 @@ class FnTranslator:
     def to_str(self, t: Tm) -> Tm:
         if t.ty.kind == "str":
             return t
+        if t.ty.kind == "any":
+            return bind([t], lambda cs: f"(Py.Value.pyStr {par(cs[0])})", STR)
         if t.ty.kind in ("int", "bool", "unit") or (t.ty.kind == "opt" and t.ty.args[0].kind in ("str", "int", "bool")):
             return bind([t], lambda cs: f"Py.PyStr.str {par(cs[0])}", STR)
         if t.ty.kind == "user":
@@ -941,6 +957,8 @@ class FnTranslator:
             return bind([t], lambda cs: f"{par(cs[0])}.keys", lst(t.ty.args[0]))
         if t.ty.kind == "str":
             return bind([t], lambda cs: f"({par(cs[0])}.toList.map String.singleton)", lst(STR))
+        if t.ty.kind == "any":
+            return Tm(_flatten_mon(bind([t], lambda cs: f"Py.Value.iter {par(cs[0])}", lst(ANY))), True, lst(ANY))
         if t.ty.kind == "tuple" and len(set(t.ty.args)) == 1:
             n = len(t.ty.args)
             return bind([t], lambda cs: _tuple_to_list(cs[0], n), lst(t.ty.args[0]))
@@ -1187,6 +1205,10 @@ class FnTranslator:
                 raise Unsupported("slice-of", base.ty.kind)
             return bind(parts, build, base.ty)
         idx = self.expr(e.index)
+        if base.ty.kind == "any":
+            k = self.coerce(idx, ANY)
+            r = bind([base, k], lambda cs: f"Py.Value.getItem {par(cs[0])} {par(cs[1])}", ANY)
+            return self.coerce(Tm(_flatten_mon(r), True, ANY), want)
         if base.ty.kind == "dict":
             k = self.coerce(idx, base.ty.args[0])
             r = bind([base, k], lambda cs: f"Py.Dict.getItem {par(cs[0])} {par(cs[1])}", base.ty.args[1])
@@ -1206,6 +1228,14 @@ class FnTranslator:
         raise Unsupported("index", base.ty.lean())
 
     def compare(self, e: N.ComparisonExpr) -> Tm:
+        dyn = [False]  # a containment test on an ``Any`` (it can raise, so it is an action)
+
+        def pc(code: str, have: LTy, want: LTy) -> str:
+            c = self.coerce(Tm(code, False, have), want)
+            if c.mon:
+                dyn[0] = True
+                return f"(← {c.code})"
+            return c.code
         terms = [self.expr(o) for o in e.operands]
         pieces = []
         for op, a, b, an, bn in zip(e.operators, terms, terms[1:], e.operands, e.operands[1:], strict=False):
@@ -1217,25 +1247,42 @@ class FnTranslator:
                 if isinstance(bn, N.NameExpr) and bn.fullname == "builtins.None":
                     if at.kind == "opt":
                         return f"{par(a)}.isNone" if op == "is" else f"{par(a)}.isSome"
+                    if at.kind == "any":
+                        return f"{par(a)}.isNone" if op == "is" else f"!{par(a)}.isNone"
+                    if at.kind == "unit":
+                        return "true" if op == "is" else "false"
                     return "false" if op == "is" else "true"
                 if at.kind == "user" and at == bt:
                     return f"({a} == {b})" if op == "is" else f"({a} != {b})"
                 raise Unsupported("is-compare", f"{at.lean()} is {bt.lean()}")
             if op in ("in", "not in"):
                 neg = "!" if op == "not in" else ""
+                if bt.kind == "any" or (at.kind == "any" and bt.kind in ("list", "dict", "str")):
+                    if _user_types(at):
+                        raise Unsupported("in-Any-object")
+                    av = a if at.kind == "any" else f"(Py.toValue {par(a)})"
+                    bv = b if bt.kind == "any" else f"(Py.toValue {par(b)})"
+                    dyn[0] = True
+                    return f"{neg}(← Py.Value.contains {par(bv)} {par(av)})"
                 if bt.kind == "str" and at.kind == "str":
                     return f"{neg}(Py.Str.contains {par(b)} {par(a)})"
                 if bt.kind == "list":
-                    aa = self.coerce(Tm(a, False, at), bt.args[0]).code
+                    aa = pc(a, at, bt.args[0])
                     return f"{neg}({par(b)}.contains {par(aa)})"
                 if bt.kind == "dict":
-                    aa = self.coerce(Tm(a, False, at), bt.args[0]).code
+                    aa = pc(a, at, bt.args[0])
                     return f"{neg}({par(b)}.contains {par(aa)})"
                 if bt.kind == "tuple" and len(set(bt.args)) == 1:
-                    aa = self.coerce(Tm(a, False, at), bt.args[0]).code
+                    aa = pc(a, at, bt.args[0])
                     return f"{neg}({_tuple_to_list(b, len(bt.args))}.contains {par(aa)})"
                 raise Unsupported("in", bt.lean())
             lop = {"==": "==", "!=": "!=", "<": "<", "<=": "≤", ">": ">", ">=": "≥"}[op]
+            if "any" in (at.kind, bt.kind) and lop in ("==", "!="):
+                if _user_types(at) or _user_types(bt):
+                    raise Unsupported("compare-Any-object")
+                a = a if at.kind == "any" else f"(Py.toValue {par(a)})"
+                b = b if bt.kind == "any" else f"(Py.toValue {par(b)})"
+                return f"({a} {lop} {b})"
             if {at.kind, bt.kind} == {"int", "float"}:
                 a = a if at.kind == "float" else f"(Float.ofInt {par(a)})"
                 b = b if bt.kind == "float" else f"(Float.ofInt {par(b)})"
@@ -1261,12 +1308,15 @@ class FnTranslator:
 
         if len(pieces) == 1:
             op, a, b, an, bn = pieces[0]
-            return bind([a, b], lambda cs: one(op, cs[0], cs[1], a.ty, b.ty, bn), BOOL)
-
-        def build(cs: list[str]) -> str:
-            return "(" + " && ".join(one(op, cs[i], cs[i + 1], allt[i].ty, allt[i + 1].ty, e.operands[i + 1])
-                                     for i, op in enumerate(e.operators)) + ")"
-        return bind(allt, build, BOOL)
+            r = bind([a, b], lambda cs: one(op, cs[0], cs[1], a.ty, b.ty, bn), BOOL)
+        else:
+            def build(cs: list[str]) -> str:
+                return "(" + " && ".join(one(op, cs[i], cs[i + 1], allt[i].ty, allt[i + 1].ty, e.operands[i + 1])
+                                         for i, op in enumerate(e.operators)) + ")"
+            r = bind(allt, build, BOOL)
+        if dyn[0] and not r.mon:
+            return Tm(f"(do pure {par(r.code)})", True, BOOL)
+        return r
 
     def boolop(self, e: N.OpExpr) -> Tm:
         want = self.mtype(e)
@@ -1300,7 +1350,7 @@ class FnTranslator:
 
     def binop(self, op: str, a: Tm, b: Tm, want: LTy) -> Tm:
         k = (a.ty.kind, b.ty.kind)
-        if "float" in k and set(k) <= {"float", "int", "bool"} or (k == ("int", "int") and op == "/"):
+        if ("float" in k and set(k) <= {"float", "int", "bool"}) or (k == ("int", "int") and op == "/"):
             fa = self.coerce(a, FLOAT)
             fb = self.coerce(b, FLOAT)
             if op in ("+", "-", "*"):
@@ -1343,6 +1393,15 @@ class FnTranslator:
             return bind([t], lambda cs: f"(some {cs[0]})", want)
         if have.kind == "opt" and (have.args[0] == want or _same_shape(have.args[0], want)):
             return bind([t], lambda cs: f"(Py.narrow {par(cs[0])})", want)
+        if want.kind == "any" and have.kind != "any":
+            if _user_types(have):
+                raise Unsupported("object-into-Any", have.lean())
+            return bind([t], lambda cs: f"(Py.toValue {par(cs[0])})", ANY)
+        if have.kind == "any" and want.kind != "any":
+            if _user_types(want):
+                raise Unsupported("Any-into-object", want.lean())
+            return Tm(_flatten_mon(bind([t], lambda cs: f"(Py.fromValue {par(cs[0])} : Py.M {want.lean()})", want)),
+                      True, want)
         if want.kind == "float" and have.kind in ("int", "bool"):
             ii = self.coerce(t, INT) if have.kind == "bool" else t
             return bind([ii], lambda cs: f"(Float.ofInt {par(cs[0])})", FLOAT)
@@ -1556,6 +1615,8 @@ class FnTranslator:
             fn = {"str": "Py.Str.len", "list": "Py.List.len", "dict": "Py.Dict.len"}.get(k)
             if k == "tuple":
                 return Tm(str(len(args[0].ty.args)), False, INT)
+            if k == "any":
+                return Tm(_flatten_mon(bind(args, lambda cs: f"Py.Value.len {par(cs[0])}", INT)), True, INT)
             if fn is None:
                 raise Unsupported("len-of", args[0].ty.lean())
             return bind(args, lambda cs: f"({fn} {par(cs[0])})", INT)
@@ -1646,11 +1707,37 @@ class FnTranslator:
         if name == "reversed" and len(args) == 1:
             it = self.iterable(e.args[0])
             return bind([it], lambda cs: f"({par(cs[0])}.reverse)", it.ty)
-        if name == "isinstance":
-            raise Unsupported("isinstance")
+        if name == "isinstance" and len(args) == 2:
+            return self.isinstance(args[0], e.args[1])
         raise Unsupported("builtin:" + name)
 
+    def isinstance(self, x: Tm, cls_e: N.Expression) -> Tm:
+        names = cls_e.items if isinstance(cls_e, N.TupleExpr) else [cls_e]
+        classes = []
+        for nm in names:
+            if isinstance(nm, N.NameExpr) and nm.fullname in BUILTIN_CLASSES:
+                classes.append(BUILTIN_CLASSES[nm.fullname])
+            elif isinstance(nm, N.NameExpr) and nm.fullname == "builtins.None":
+                classes.append("NoneType")
+            else:
+                raise Unsupported("isinstance-class", getattr(nm, "fullname", type(nm).__name__))
+        if x.ty.kind == "any":
+            return bind([x], lambda cs: "(" + " || ".join(f'Py.Value.isa {par(cs[0])} "{c}"' for c in classes)
+                        + ")", BOOL)
+        # A typed value: mypy knows the answer, up to None.
+        static = {"str": "str", "int": "int", "bool": "bool", "float": "float", "list": "list", "dict": "dict"}
+        inner = x.ty.args[0] if x.ty.kind == "opt" else x.ty
+        hit = any(static.get(c) == inner.kind or (c == "int" and inner.kind == "bool") or c == "object"
+                  for c in classes)
+        if x.ty.kind == "opt":
+            if "NoneType" in classes:
+                raise Unsupported("isinstance-None")
+            return bind([x], lambda cs: f"{par(cs[0])}.isSome" if hit else "false", BOOL)
+        return Tm("true" if hit else "false", False, BOOL)
+
     def method_call(self, recv: Tm, m: str, e: N.CallExpr) -> Tm:
+        if recv.ty.kind == "any":
+            return self.any_method(recv, m, e)
         if any(k != N.ARG_POS for k in e.arg_kinds):
             raise Unsupported(f"method-kwargs:{recv.ty.kind}.{m}")
         args = [self.expr(a) for a in e.args]
@@ -1733,6 +1820,26 @@ class FnTranslator:
         if m in MUTATING_METHODS:
             raise Unsupported("mutating-method-value:" + m)
         raise Unsupported(f"method:{k}.{m}")
+
+
+def _any_method(self: FnTranslator, recv: Tm, m: str, e: N.CallExpr) -> Tm:
+    """A method on an ``Any``: the dict methods dynamically; others on the value cast to ``str``
+    (CPython raises ``AttributeError`` where the cast here raises ``TypeError``)."""
+    if any(k != N.ARG_POS for k in e.arg_kinds):
+        raise Unsupported(f"method-kwargs:any.{m}")
+    args = [self.coerce(self.expr(a), ANY) for a in e.args]
+    if m == "get" and len(args) in (1, 2):
+        dflt = args[1] if len(args) == 2 else Tm("Py.Value.none", False, ANY)
+        r = bind([recv, args[0], dflt], lambda cs: f"Py.Value.get {par(cs[0])} {par(cs[1])} {par(cs[2])}", ANY)
+        return Tm(_flatten_mon(r), True, ANY)
+    if m in ("keys", "values") and not args:
+        return Tm(_flatten_mon(bind([recv], lambda cs: f"Py.Value.{m} {par(cs[0])}", lst(ANY))), True, lst(ANY))
+    if m == "items" and not args:
+        ty = lst(LTy("tuple", (ANY, ANY)))
+        return Tm(_flatten_mon(bind([recv], lambda cs: f"Py.Value.items {par(cs[0])}", ty)), True, ty)
+    if m in STR_METHODS:
+        return self.method_call(self.coerce(recv, STR), m, e)
+    raise Unsupported(f"method:any.{m}")
 
 
 def _raise(e: Exception) -> list[str]:

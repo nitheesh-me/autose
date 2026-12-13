@@ -451,3 +451,199 @@ def parseInt (s : String) : M Int :=
   else builtinRaise "ValueError" s!"invalid literal for int() with base 10: {Str.repr s}"
 
 end Py
+
+/-! ### `Any`: a dynamic value, for the JSON-shaped payloads the sources type as `Any`. -/
+
+namespace Py
+
+open Lean
+
+inductive Value where
+  | none
+  | bool (b : Bool)
+  | int (i : Int)
+  | float (f : Float)
+  | str (s : String)
+  | list (xs : List Value)
+  | tuple (xs : List Value)
+  | dict (es : List (Value × Value))
+  deriving Inhabited, Repr
+
+namespace Value
+
+def typeName : Value → String
+  | none => "NoneType" | bool _ => "bool" | int _ => "int" | float _ => "float" | str _ => "str"
+  | list _ => "list" | tuple _ => "tuple" | dict _ => "dict"
+
+/-- `isinstance(v, cls)` for the builtin classes a `Value` can be (`bool` is an `int`). -/
+def isa (v : Value) (cls : String) : Bool :=
+  v.typeName == cls || (cls == "int" && v.typeName == "bool") || cls == "object"
+
+def isNone : Value → Bool
+  | none => true
+  | _ => false
+
+def num? : Value → Option (Sum Int Float)
+  | bool b => some (.inl (if b then 1 else 0)) | int i => some (.inl i) | float f => some (.inr f)
+  | _ => Option.none
+
+/-- Python's `==`: numbers compare by value across `bool`, `int` and `float`. -/
+partial def pyEq : Value → Value → Bool
+  | none, none => true
+  | str a, str b => a == b
+  | list as, list bs => as.length == bs.length && (as.zip bs).all fun (a, b) => pyEq a b
+  | tuple as, tuple bs => as.length == bs.length && (as.zip bs).all fun (a, b) => pyEq a b
+  | dict as, dict bs => as.length == bs.length && as.all fun (k, v) =>
+      match bs.find? (fun (k', _) => pyEq k k') with
+      | some (_, v') => pyEq v v'
+      | Option.none => false
+  | a, b =>
+    match a.num?, b.num? with
+    | some (.inl x), some (.inl y) => x == y
+    | some x, some y => x.elim Float.ofInt id == y.elim Float.ofInt id
+    | _, _ => false
+
+instance : BEq Value := ⟨pyEq⟩
+
+def truthy : Value → Bool
+  | none => false | bool b => b | int i => i != 0 | float f => f != 0 | str s => s != ""
+  | list xs => !xs.isEmpty | tuple xs => !xs.isEmpty | dict es => !es.isEmpty
+
+/-- `repr(v)`, as CPython writes these builtin values. -/
+partial def pyRepr : Value → String
+  | none => "None" | bool b => if b then "True" else "False" | int i => toString i
+  | float f => toString f
+  | str s => Str.repr s
+  | list xs => "[" ++ ", ".intercalate (xs.map pyRepr) ++ "]"
+  | tuple [x] => "(" ++ pyRepr x ++ ",)"
+  | tuple xs => "(" ++ ", ".intercalate (xs.map pyRepr) ++ ")"
+  | dict es => "{" ++ ", ".intercalate (es.map fun (k, v) => pyRepr k ++ ": " ++ pyRepr v) ++ "}"
+
+/-- `str(v)`. -/
+def pyStr : Value → String
+  | str s => s
+  | v => pyRepr v
+
+def typeError {α} (what : String) (v : Value) : M α :=
+  builtinRaise "TypeError" s!"{what}: '{v.typeName}'"
+
+def getItem (v k : Value) : M Value :=
+  match v, k with
+  | dict es, _ => match es.find? (fun (k', _) => pyEq k k') with
+    | some (_, x) => pure x
+    | Option.none => builtinRaise "KeyError" (pyRepr k)
+  | list xs, int i | tuple xs, int i => List.getItem xs i
+  | list xs, bool b | tuple xs, bool b => List.getItem xs (if b then 1 else 0)
+  | str s, int i => do pure (str (← Str.getItem s i))
+  | _, _ => typeError "object is not subscriptable" v
+
+/-- `d.get(k, default)`: dicts only. -/
+def get (v k dflt : Value) : M Value :=
+  match v with
+  | dict es => pure ((es.find? (fun (k', _) => pyEq k k')).map (·.2) |>.getD dflt)
+  | _ => builtinRaise "AttributeError" s!"'{v.typeName}' object has no attribute 'get'"
+
+def len : Value → M Int
+  | str s => pure s.length | list xs | tuple xs => pure xs.length | dict es => pure es.length
+  | v => typeError "object has no len()" v
+
+/-- `iter(v)`, eagerly. -/
+def iter : Value → M (List Value)
+  | str s => pure (s.toList.map fun c => str (String.singleton c))
+  | list xs | tuple xs => pure xs
+  | dict es => pure (es.map (·.1))
+  | v => typeError "object is not iterable" v
+
+def contains (container x : Value) : M Bool :=
+  match container, x with
+  | str s, str p => pure (Str.contains s p)
+  | str _, _ => typeError "'in <string>' requires string as left operand" x
+  | dict es, _ => pure (es.any fun (k, _) => pyEq k x)
+  | list xs, _ | tuple xs, _ => pure (xs.any (pyEq · x))
+  | v, _ => typeError "argument of type is not iterable" v
+
+def keys : Value → M (List Value)
+  | dict es => pure (es.map (·.1))
+  | v => builtinRaise "AttributeError" s!"'{v.typeName}' object has no attribute 'keys'"
+def values : Value → M (List Value)
+  | dict es => pure (es.map (·.2))
+  | v => builtinRaise "AttributeError" s!"'{v.typeName}' object has no attribute 'values'"
+def items : Value → M (List (Value × Value))
+  | dict es => pure es
+  | v => builtinRaise "AttributeError" s!"'{v.typeName}' object has no attribute 'items'"
+
+end Value
+
+instance : Truthy Value := ⟨Value.truthy⟩
+instance : PyStr Value := ⟨Value.pyStr⟩
+
+/-- A typed value flowing into `Any`. -/
+class ToValue (α : Type) where
+  toValue : α → Value
+
+/-- An `Any` used where mypy expects a type. Python does not check; a value of the wrong kind
+fails at its first use. Here it fails at once, with `TypeError`. -/
+class FromValue (α : Type) where
+  fromValue : Value → M α
+
+export ToValue (toValue)
+export FromValue (fromValue)
+
+instance : ToValue Value := ⟨id⟩
+instance : FromValue Value := ⟨pure⟩
+instance : ToValue String := ⟨.str⟩
+instance : ToValue Int := ⟨.int⟩
+instance : ToValue Bool := ⟨.bool⟩
+instance : ToValue Float := ⟨.float⟩
+instance : ToValue Unit := ⟨fun _ => .none⟩
+instance {α} [ToValue α] : ToValue (Option α) := ⟨fun | some a => toValue a | none => .none⟩
+instance {α} [ToValue α] : ToValue (List α) := ⟨fun xs => .list (xs.map toValue)⟩
+instance {κ ν} [ToValue κ] [ToValue ν] : ToValue (Dict κ ν) :=
+  ⟨fun d => .dict (d.entries.map fun (k, v) => (toValue k, toValue v))⟩
+instance {α β} [ToValue α] [ToValue β] : ToValue (α × β) := ⟨fun (a, b) => .tuple [toValue a, toValue b]⟩
+
+instance : FromValue String := ⟨fun | .str s => pure s | v => v.typeError "expected str, got"⟩
+instance : FromValue Int := ⟨fun | .int i => pure i | .bool b => pure (if b then 1 else 0)
+                                  | v => v.typeError "expected int, got"⟩
+instance : FromValue Bool := ⟨fun | .bool b => pure b | v => v.typeError "expected bool, got"⟩
+instance : FromValue Float := ⟨fun | .float f => pure f | .int i => pure (Float.ofInt i)
+                                    | v => v.typeError "expected float, got"⟩
+instance : FromValue Unit := ⟨fun | .none => pure () | v => v.typeError "expected None, got"⟩
+instance {α} [FromValue α] : FromValue (Option α) :=
+  ⟨fun | .none => pure none | v => some <$> fromValue v⟩
+instance {α} [FromValue α] : FromValue (List α) :=
+  ⟨fun | .list xs | .tuple xs => xs.mapM fromValue | v => v.typeError "expected list, got"⟩
+instance {κ ν} [FromValue κ] [FromValue ν] : FromValue (Dict κ ν) :=
+  ⟨fun | .dict es => do pure ⟨← es.mapM fun (k, v) => do pure (← fromValue k, ← fromValue v)⟩
+       | v => v.typeError "expected dict, got"⟩
+
+/-- Tagged JSON, so the tests can tell a list from a tuple and an int from a float. -/
+partial def Value.toJson : Value → Json
+  | .none => Json.null | .bool b => b | .int i => i | .float f => Lean.toJson f | .str s => s
+  | .list xs => Json.mkObj [("list", Json.arr (xs.map Value.toJson).toArray)]
+  | .tuple xs => Json.mkObj [("tuple", Json.arr (xs.map Value.toJson).toArray)]
+  | .dict es => Json.mkObj [("dict", Json.arr (es.map fun (k, v) =>
+      Json.arr #[k.toJson, v.toJson]).toArray)]
+
+partial def Value.fromJson? (j : Json) : Except String Value :=
+  match j with
+  | .null => pure .none
+  | .bool b => pure (.bool b)
+  | .num n => if n.exponent == 0 then pure (.int n.mantissa) else throw "non-integer number"
+  | .str s => pure (.str s)
+  | .arr _ => throw "untagged array"
+  | .obj _ => do
+    if let .ok bits := j.getObjValAs? Nat "f64" then return .float (Float.ofBits bits.toUInt64)
+    if let .ok xs := j.getObjValAs? (Array Json) "list" then
+      return .list (← xs.toList.mapM Value.fromJson?)
+    if let .ok xs := j.getObjValAs? (Array Json) "tuple" then
+      return .tuple (← xs.toList.mapM Value.fromJson?)
+    if let .ok es := j.getObjValAs? (Array (Array Json)) "dict" then
+      return .dict (← es.toList.mapM fun e => do
+        pure (← Value.fromJson? (e.getD 0 .null), ← Value.fromJson? (e.getD 1 .null)))
+    throw "unknown tagged value"
+
+instance : ToJson Value := ⟨Value.toJson⟩
+instance : FromJson Value := ⟨Value.fromJson?⟩
+
+end Py

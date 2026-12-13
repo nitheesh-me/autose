@@ -17,5 +17,28 @@ def Py.«logic».«inference».«settings».«DEFAULT_PROVIDER» : String :=
 def Py.«logic».«inference».«settings».«DEFAULT_REQUEST_TIMEOUT» : Float :=
   (900.0 : Float)
 
+structure Py.«logic».«inference».«settings».«InferenceSettings» where
+  «base_url» : String
+  «model» : String
+  «api_key» : String
+  «provider» : String
+  «context_limit» : (Option Int)
+  «temperature» : Float
+  «timeout» : (Option Float)
+  «discovery_timeout» : Float
+  «stream» : Bool
+  «request_extras» : (Py.Dict String Py.Value)
+  deriving Repr, BEq, Inhabited, Lean.ToJson, Lean.FromJson
+
+instance : Py.Opaque Py.«logic».«inference».«settings».«InferenceSettings» := ⟨⟩
+
+def Py.«logic».«inference».«settings».«InferenceSettings».«is_ready» («self» : Py.«logic».«inference».«settings».«InferenceSettings») : Py.M Bool := do
+  return (Py.truthy «self».«model»)
+
+def Py.«logic».«inference».«settings».«InferenceSettings».«require_model» («self» : Py.«logic».«inference».«settings».«InferenceSettings») : Py.M Py.«logic».«inference».«settings».«InferenceSettings» := do
+  if !(Py.truthy «self».«model») then
+    Py.raise "ConfigurationError" ["ConfigurationError", "AutoSEError", "Exception", "BaseException"] ("no model selected for " ++ «self».«base_url» ++ ". Choose one from the runtime's available models, or set inference.model.")
+  return «self»
+
 def Py.«logic».«inference».«settings».«__all__» : (List String) :=
   ["same_address", "InferenceSettings", "DEFAULT_PROVIDER", "DEFAULT_BASE_URL", "DEFAULT_REQUEST_TIMEOUT", "DEFAULT_DISCOVERY_TIMEOUT"]

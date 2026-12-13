@@ -23,6 +23,9 @@ instance : Py.Opaque Py.«logic».«common».«context».«ContextMetrics» := �
 def Py.«logic».«common».«context».«ContextMetrics».«dropped_message_count» («self» : Py.«logic».«common».«context».«ContextMetrics») : Py.M Int := do
   return (max 0 («self».«original_message_count» - «self».«sent_message_count»))
 
+def Py.«logic».«common».«context».«ContextMetrics».«to_dict» («self» : Py.«logic».«common».«context».«ContextMetrics») : Py.M (Py.Dict String Py.Value) := do
+  return (← (do let __v2 ← (do let __v1 ← Py.«logic».«common».«context».«ContextMetrics».«dropped_message_count» «self»; pure ((Py.toValue __v1))); pure ((Py.Dict.ofList [("estimated_input_tokens", (Py.toValue «self».«estimated_input_tokens»)), ("safety_adjusted_input_tokens", (Py.toValue «self».«safety_adjusted_input_tokens»)), ("context_safety_factor", (Py.toValue «self».«context_safety_factor»)), ("context_limit", (Py.toValue «self».«context_limit»)), ("input_token_budget", (Py.toValue «self».«input_token_budget»)), ("message_budget", (Py.toValue «self».«message_budget»)), ("reserved_output_tokens", (Py.toValue «self».«reserved_output_tokens»)), ("estimated_tool_schema_tokens", (Py.toValue «self».«estimated_tool_schema_tokens»)), ("original_message_count", (Py.toValue «self».«original_message_count»)), ("sent_message_count", (Py.toValue «self».«sent_message_count»)), ("dropped_message_count", __v2)]))))
+
 def Py.«logic».«common».«context».«DEFAULT_MAX_HISTORY_ROUNDS» : Int :=
   20
 
@@ -49,6 +52,13 @@ def Py.«logic».«common».«context».«MIN_TOOL_RESULT_CHARS» : Int :=
 
 def Py.«logic».«common».«context».«MIN_USABLE_CONTEXT_TOKENS» : Int :=
   8192
+
+structure Py.«logic».«common».«context».«PreparedRequest» where
+  «messages» : (List (Py.Dict Py.Value Py.Value))
+  «metrics» : (Option Py.«logic».«common».«context».«ContextMetrics»)
+  deriving Repr, BEq, Inhabited, Lean.ToJson, Lean.FromJson
+
+instance : Py.Opaque Py.«logic».«common».«context».«PreparedRequest» := ⟨⟩
 
 def Py.«logic».«common».«context».«RESERVED_OUTPUT_FRACTION» : Float :=
   (Float.ofScientific 25 true 2)

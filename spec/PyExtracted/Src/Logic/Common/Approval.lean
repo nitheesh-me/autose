@@ -24,6 +24,13 @@ instance : Py.Opaque Py.«logic».«common».«approval».«ApprovalPolicy» := 
 def Py.«logic».«common».«approval».«ApprovalPolicy».«requires» («self» : Py.«logic».«common».«approval».«ApprovalPolicy») («tool_name» : String) : Py.M Bool := do
   return («self».«tools».contains «tool_name»)
 
+structure Py.«logic».«common».«approval».«ApprovalRequest» where
+  «tool_name» : String
+  «arguments» : (Py.Dict String Py.Value)
+  deriving Repr, BEq, Inhabited, Lean.ToJson, Lean.FromJson
+
+instance : Py.Opaque Py.«logic».«common».«approval».«ApprovalRequest» := ⟨⟩
+
 structure Py.«logic».«common».«approval».«AutoApproveGate» where
   «_authorized_by» : String
   deriving Repr, DecidableEq, BEq, Inhabited, Lean.ToJson, Lean.FromJson

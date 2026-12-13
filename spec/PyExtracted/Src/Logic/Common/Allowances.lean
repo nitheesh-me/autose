@@ -67,3 +67,8 @@ def Py.«logic».«common».«allowances».«_WORD_BREAK» : (List String) :=
 
 def Py.«logic».«common».«allowances».«__all__» : (List String) :=
   ["Allowance", "AllowanceOffer", "allowance_for_rule", "commands_confined", "normalise", "offer_for", "standing_for"]
+
+def Py.«logic».«common».«allowances».«_default_cwd» («arguments» : (Py.Dict String Py.Value)) : Py.M Bool := do
+  let mut «cwd» : (Option Py.Value) := default
+  «cwd» := («arguments».get? "cwd")
+  return (← (do if «cwd».isNone then pure true else (do pure ([("", ".").1, ("", ".").2].contains (← (Py.fromValue (Py.narrow «cwd») : Py.M String))))))
