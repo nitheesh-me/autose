@@ -2169,7 +2169,7 @@ class FnTranslator:
                     if any(k != N.ARG_POS for k in e.arg_kinds):
                         raise Unsupported("super-call", "exception keywords")
                     vals = [self.coerce(self.expr(a), ANY) for a in e.args]
-                    return Tm(_flatten_mon(bind(vals, lambda cs: f"Py.setAttr {ident(me)} \"args\" (Py.Value.tuple ["
+                    return Tm(_flatten_mon(bind(vals, lambda cs, me=me: f"Py.setAttr {ident(me)} \"args\" (Py.Value.tuple ["
                                                 + ", ".join(cs) + "])", UNIT)) if any(v.mon for v in vals)
                               else f"Py.setAttr {ident(me)} \"args\" (Py.Value.tuple [" + ", ".join(v.code for v in vals) + "])",
                               True, UNIT)
