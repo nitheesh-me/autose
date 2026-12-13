@@ -80,6 +80,15 @@ The translator is not verified, so its output is checked, not believed:
 * `--check` fails when `src/` changes without the Lean being regenerated; each function's source
   hash is in `manifest.json`.
 
+A failed cast of an `Any` (Lean checks at once; Python would carry the ill-typed value on) is
+noted in the world (`castFailed`), and the tests discard such examples: they only arise from
+stand-in answers the real outside world would not give.
+
+Character classes and case mapping follow the Unicode version recorded in
+`PyExtracted/Unicode.lean` (`Py.Unicode.version`). CPython 3.11, 3.12 and 3.13 ship different
+versions, which disagree outside the Basic Multilingual Plane, so Python's own answers there depend
+on the interpreter; the tests draw such characters only when the interpreter matches.
+
 Known approximations of the prelude, each one caught by the differential tests when inputs reach
 it: case mapping (`lower`/`upper`) is ASCII only, and `repr` follows CPython's rules for
 printable ASCII and the common escapes only.

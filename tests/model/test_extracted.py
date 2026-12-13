@@ -109,7 +109,17 @@ def _module_paths() -> dict[str, Path]:
 
 MAN_PATHS = _module_paths()
 
-TEXT = st.text(alphabet=st.characters(exclude_categories=("Cs",)), max_size=12)
+_UNICODE = (ROOT / "spec" / "PyExtracted" / "Unicode.lean").read_text()
+#: The Unicode version the Lean character tables follow; Python's own answers depend on its version.
+TABLES_UNICODE = _UNICODE.split('def version : String := "', 1)[1].split('"', 1)[0] \
+    if 'def version : String := "' in _UNICODE else ""
+import unicodedata  # noqa: E402
+
+# Outside the BMP CPython versions disagree with each other; draw from it only when this
+# interpreter's Unicode is the one the tables follow.
+TEXT = st.text(alphabet=st.characters(
+    exclude_categories=("Cs",),
+    max_codepoint=None if unicodedata.unidata_version == TABLES_UNICODE else 0xFFFF), max_size=12)
 
 
 def strategy(ty: dict, module: str, depth: int = 0) -> st.SearchStrategy:
@@ -176,7 +186,8 @@ def strategy(ty: dict, module: str, depth: int = 0) -> st.SearchStrategy:
 def build(cls: type, names: list[str], vals: tuple) -> Any:
     if issubclass(cls, tuple):
         return cls(*vals)
-    obj = object.__new__(cls)
+    # An exception must come from its own `__new__` (which sets `args`), not `object.__new__`.
+    obj = cls.__new__(cls) if issubclass(cls, BaseException) else object.__new__(cls)
     for n, v in zip(names, vals, strict=False):
         object.__setattr__(obj, n, v)
     return obj
@@ -317,6 +328,9 @@ Heap.current = Heap()
 
 def attributes(obj: Any, cls: str) -> list[tuple[str, Any]]:
     """The attributes an object has set: its ``__dict__``, or its ``__slots__`` that are filled."""
+    if isinstance(obj, BaseException):
+        # `args` lives in a slot of BaseException, not in `__dict__`.
+        return [("args", obj.args)] + list(vars(obj).items())
     if hasattr(obj, "__dict__"):
         return list(vars(obj).items())
     names = [f for f, _ in MAN["types"][cls]["fields"]]
@@ -631,8 +645,7 @@ def test_extracted_agrees_with_python(full: str, lean: Lean) -> None:
         got = ("ok", reply["ok"]) if "ok" in reply else ("raise", reply.get("raise"))
         # Lean casts an `Any` to the type mypy expects at once; Python does not check, so a stand-in
         # answer of the wrong shape only fails on the Lean side. Such examples prove nothing.
-        assume(not (got == ("raise", "TypeError") and want != got
-                    and str(reply.get("msg", "")).startswith("expected ")))
+        assume(not reply.get("cast_failed"))
         if want[0] == "ok" and got[0] == "ok":
             assert normalise(entry["ret"], got[1]) == normalise(entry["ret"], want[1]), (full, args)
         else:

@@ -13,9 +13,10 @@ def runM {α} [ToJson α] (m : Py.M α) (oracle : List Py.Answer) (heap : List P
   | some (r, w) =>
     let trace := ("trace", Json.arr (w.trace.map toJson))
     let heap := ("heap", Json.arr (w.heap.map toJson))
+    let cast := ("cast_failed", toJson w.castFailed)
     match r with
-    | .ok v => Json.mkObj [("ok", toJson v), trace, heap]
-    | .error e => Json.mkObj [("raise", e.cls), ("msg", e.msg), trace, heap]
+    | .ok v => Json.mkObj [("ok", toJson v), trace, heap, cast]
+    | .error e => Json.mkObj [("raise", e.cls), ("msg", e.msg), trace, heap, cast]
 
 def arg {α} [FromJson α] (args : Array Json) (i : Nat) : Except String α :=
   fromJson? (args.getD i Json.null)
@@ -33,6 +34,7 @@ def dispatch (fn : String) (args : Array Json) (oracle : List Py.Answer) (heap :
   | "gui.automation.__all__" => pure (Json.mkObj [("ok", Lean.toJson Py.«gui».«automation».«__all__»), ("trace", Json.arr #[])])
   | "gui.automation._check_item" => do let a0 ← arg args 0; let a1 ← arg args 1; pure (runM (Py.«gui».«automation».«_check_item» a0 a1) oracle heap globals)
   | "gui.bridge.APPROVAL_TIMEOUT_SECONDS" => pure (Json.mkObj [("ok", Lean.toJson Py.«gui».«bridge».«APPROVAL_TIMEOUT_SECONDS»), ("trace", Json.arr #[])])
+  | "gui.bridge.BridgeError.__init__" => do let a0 ← arg args 0; let a1 ← arg args 1; let a2 ← arg args 2; pure (runM (Py.«gui».«bridge».«BridgeError».«__init__» a0 a1 a2) oracle heap globals)
   | "gui.bridge.LANE_SECONDS" => pure (Json.mkObj [("ok", Lean.toJson Py.«gui».«bridge».«LANE_SECONDS»), ("trace", Json.arr #[])])
   | "gui.bridge.MAX_OPEN_SESSIONS" => pure (Json.mkObj [("ok", Lean.toJson Py.«gui».«bridge».«MAX_OPEN_SESSIONS»), ("trace", Json.arr #[])])
   | "gui.bridge.TRUSTED_COMMANDS_FILENAME" => pure (Json.mkObj [("ok", Lean.toJson Py.«gui».«bridge».«TRUSTED_COMMANDS_FILENAME»), ("trace", Json.arr #[])])
@@ -40,6 +42,7 @@ def dispatch (fn : String) (args : Array Json) (oracle : List Py.Answer) (heap :
   | "gui.bridge._BridgePlanGate.review" => do let a0 ← arg args 0; let a1 ← arg args 1; pure (runM (Py.«gui».«bridge».«_BridgePlanGate».«review» a0 a1) oracle heap globals)
   | "gui.bridge._Bus.__init__" => do let a0 ← arg args 0; pure (runM (Py.«gui».«bridge».«_Bus».«__init__» a0) oracle heap globals)
   | "gui.bridge._Bus.sequence" => do let a0 ← arg args 0; pure (runM (Py.«gui».«bridge».«_Bus».«sequence» a0) oracle heap globals)
+  | "gui.bridge._Bus.subscribe" => do let a0 ← arg args 0; let a1 ← arg args 1; pure (runM (Py.«gui».«bridge».«_Bus».«subscribe» a0 a1) oracle heap globals)
   | "gui.bridge._FRAME_HISTORY" => pure (Json.mkObj [("ok", Lean.toJson Py.«gui».«bridge».«_FRAME_HISTORY»), ("trace", Json.arr #[])])
   | "gui.bridge._MAX_SUBSCRIBERS" => pure (Json.mkObj [("ok", Lean.toJson Py.«gui».«bridge».«_MAX_SUBSCRIBERS»), ("trace", Json.arr #[])])
   | "gui.bridge._PINNED_EVENTS" => pure (Json.mkObj [("ok", Lean.toJson Py.«gui».«bridge».«_PINNED_EVENTS»), ("trace", Json.arr #[])])
@@ -54,6 +57,8 @@ def dispatch (fn : String) (args : Array Json) (oracle : List Py.Answer) (heap :
   | "gui.bridge._TIMELINE_LIMIT" => pure (Json.mkObj [("ok", Lean.toJson Py.«gui».«bridge».«_TIMELINE_LIMIT»), ("trace", Json.arr #[])])
   | "gui.bridge.__all__" => pure (Json.mkObj [("ok", Lean.toJson Py.«gui».«bridge».«__all__»), ("trace", Json.arr #[])])
   | "gui.bridge._apply_overrides" => do let a0 ← arg args 0; let a1 ← arg args 1; pure (runM (Py.«gui».«bridge».«_apply_overrides» a0 a1) oracle heap globals)
+  | "gui.bridge._id_of" => do let a0 ← arg args 0; pure (runM (Py.«gui».«bridge».«_id_of» a0) oracle heap globals)
+  | "gui.bridge._require_scope" => do let a0 ← arg args 0; pure (runM (Py.«gui».«bridge».«_require_scope» a0) oracle heap globals)
   | "gui.bridge.dashboard_review_changes" => do let a0 ← arg args 0; pure (runM (Py.«gui».«bridge».«dashboard_review_changes» a0) oracle heap globals)
   | "gui.cli.EXIT_CONFIGURATION" => pure (Json.mkObj [("ok", Lean.toJson Py.«gui».«cli».«EXIT_CONFIGURATION»), ("trace", Json.arr #[])])
   | "gui.cli.EXIT_OK" => pure (Json.mkObj [("ok", Lean.toJson Py.«gui».«cli».«EXIT_OK»), ("trace", Json.arr #[])])
@@ -72,6 +77,7 @@ def dispatch (fn : String) (args : Array Json) (oracle : List Py.Answer) (heap :
   | "gui.server._STREAM_PING_SECONDS" => pure (Json.mkObj [("ok", Lean.toJson Py.«gui».«server».«_STREAM_PING_SECONDS»), ("trace", Json.arr #[])])
   | "gui.server.__all__" => pure (Json.mkObj [("ok", Lean.toJson Py.«gui».«server».«__all__»), ("trace", Json.arr #[])])
   | "gui.server._first" => do let a0 ← arg args 0; pure (runM (Py.«gui».«server».«_first» a0) oracle heap globals)
+  | "gui.server._turn_of" => do let a0 ← arg args 0; pure (runM (Py.«gui».«server».«_turn_of» a0) oracle heap globals)
   | "gui.service.TOKEN_FILENAME" => pure (Json.mkObj [("ok", Lean.toJson Py.«gui».«service».«TOKEN_FILENAME»), ("trace", Json.arr #[])])
   | "gui.service.UNIT_NAME" => pure (Json.mkObj [("ok", Lean.toJson Py.«gui».«service».«UNIT_NAME»), ("trace", Json.arr #[])])
   | "gui.service._MIN_TOKEN_LENGTH" => pure (Json.mkObj [("ok", Lean.toJson Py.«gui».«service».«_MIN_TOKEN_LENGTH»), ("trace", Json.arr #[])])
@@ -443,6 +449,7 @@ def dispatch (fn : String) (args : Array Json) (oracle : List Py.Answer) (heap :
   | "logic.common.tools.shell._unmask" => do let a0 ← arg args 0; pure (runM (Py.«logic».«common».«tools».«shell».«_unmask» a0) oracle heap globals)
   | "logic.common.tools.shell._wanted" => do let a0 ← arg args 0; pure (runM (Py.«logic».«common».«tools».«shell».«_wanted» a0) oracle heap globals)
   | "logic.common.tools.shell._without_trailing_backslash" => do let a0 ← arg args 0; pure (runM (Py.«logic».«common».«tools».«shell».«_without_trailing_backslash» a0) oracle heap globals)
+  | "logic.common.tools.web.NonPublicAddressError.__init__" => do let a0 ← arg args 0; let a1 ← arg args 1; pure (runM (Py.«logic».«common».«tools».«web».«NonPublicAddressError».«__init__» a0 a1) oracle heap globals)
   | "logic.common.tools.web._DEFAULT_FETCH_CHARS" => pure (Json.mkObj [("ok", Lean.toJson Py.«logic».«common».«tools».«web».«_DEFAULT_FETCH_CHARS»), ("trace", Json.arr #[])])
   | "logic.common.tools.web._MAX_FETCH_BYTES" => pure (Json.mkObj [("ok", Lean.toJson Py.«logic».«common».«tools».«web».«_MAX_FETCH_BYTES»), ("trace", Json.arr #[])])
   | "logic.common.tools.web._MAX_FETCH_CHARS" => pure (Json.mkObj [("ok", Lean.toJson Py.«logic».«common».«tools».«web».«_MAX_FETCH_CHARS»), ("trace", Json.arr #[])])
@@ -523,6 +530,10 @@ def dispatch (fn : String) (args : Array Json) (oracle : List Py.Answer) (heap :
   | "logic.diagnostics.Diagnosis.usable_runtimes" => do let a0 ← arg args 0; pure (runM (Py.«logic».«diagnostics».«Diagnosis».«usable_runtimes» a0) oracle heap globals)
   | "logic.diagnostics.__all__" => pure (Json.mkObj [("ok", Lean.toJson Py.«logic».«diagnostics».«__all__»), ("trace", Json.arr #[])])
   | "logic.diagnostics._same_url" => do let a0 ← arg args 0; let a1 ← arg args 1; pure (runM (Py.«logic».«diagnostics».«_same_url» a0 a1) oracle heap globals)
+  | "logic.errors.MalformedToolCallError.__init__" => do let a0 ← arg args 0; let a1 ← arg args 1; let a2 ← arg args 2; pure (runM (Py.«logic».«errors».«MalformedToolCallError».«__init__» a0 a1 a2) oracle heap globals)
+  | "logic.errors.RunCancelled.__init__" => do let a0 ← arg args 0; let a1 ← arg args 1; let a2 ← arg args 2; let a3 ← arg args 3; pure (runM (Py.«logic».«errors».«RunCancelled».«__init__» a0 a1 a2 a3) oracle heap globals)
+  | "logic.errors.StageExecutionError.__init__" => do let a0 ← arg args 0; let a1 ← arg args 1; let a2 ← arg args 2; let a3 ← arg args 3; pure (runM (Py.«logic».«errors».«StageExecutionError».«__init__» a0 a1 a2 a3) oracle heap globals)
+  | "logic.errors.WorkflowBoundExhausted.__init__" => do let a0 ← arg args 0; let a1 ← arg args 1; let a2 ← arg args 2; let a3 ← arg args 3; pure (runM (Py.«logic».«errors».«WorkflowBoundExhausted».«__init__» a0 a1 a2 a3) oracle heap globals)
   | "logic.errors.__all__" => pure (Json.mkObj [("ok", Lean.toJson Py.«logic».«errors».«__all__»), ("trace", Json.arr #[])])
   | "logic.followups.MAX_FOLLOW_UPS" => pure (Json.mkObj [("ok", Lean.toJson Py.«logic».«followups».«MAX_FOLLOW_UPS»), ("trace", Json.arr #[])])
   | "logic.followups._CARRY_ON" => pure (Json.mkObj [("ok", Lean.toJson Py.«logic».«followups».«_CARRY_ON»), ("trace", Json.arr #[])])
@@ -603,6 +614,7 @@ def dispatch (fn : String) (args : Array Json) (oracle : List Py.Answer) (heap :
   | "logic.inference.openai_compatible._TRANSIENT_RETRY_DELAYS" => pure (Json.mkObj [("ok", Lean.toJson Py.«logic».«inference».«openai_compatible».«_TRANSIENT_RETRY_DELAYS»), ("trace", Json.arr #[])])
   | "logic.inference.openai_compatible._Tail.add" => do let a0 ← arg args 0; let a1 ← arg args 1; pure (runM (Py.«logic».«inference».«openai_compatible».«_Tail».«add» a0 a1) oracle heap globals)
   | "logic.inference.openai_compatible._Tail.held" => do let a0 ← arg args 0; pure (runM (Py.«logic».«inference».«openai_compatible».«_Tail».«held» a0) oracle heap globals)
+  | "logic.inference.openai_compatible._TransientInferenceError.__init__" => do let a0 ← arg args 0; let a1 ← arg args 1; pure (runM (Py.«logic».«inference».«openai_compatible».«_TransientInferenceError».«__init__» a0 a1) oracle heap globals)
   | "logic.inference.openai_compatible.__all__" => pure (Json.mkObj [("ok", Lean.toJson Py.«logic».«inference».«openai_compatible».«__all__»), ("trace", Json.arr #[])])
   | "logic.inference.openai_compatible._last_chars" => do let a0 ← arg args 0; let a1 ← arg args 1; pure (runM (Py.«logic».«inference».«openai_compatible».«_last_chars» a0 a1) oracle heap globals)
   | "logic.inference.openai_compatible._reasoning_of" => do let a0 ← arg args 0; pure (runM (Py.«logic».«inference».«openai_compatible».«_reasoning_of» a0) oracle heap globals)
@@ -619,6 +631,7 @@ def dispatch (fn : String) (args : Array Json) (oracle : List Py.Answer) (heap :
   | "logic.inference.types.CompletionResult.has_tool_calls" => do let a0 ← arg args 0; pure (runM (Py.«logic».«inference».«types».«CompletionResult».«has_tool_calls» a0) oracle heap globals)
   | "logic.inference.types.CompletionResult.is_empty" => do let a0 ← arg args 0; pure (runM (Py.«logic».«inference».«types».«CompletionResult».«is_empty» a0) oracle heap globals)
   | "logic.inference.types.StreamChunk.is_final" => do let a0 ← arg args 0; pure (runM (Py.«logic».«inference».«types».«StreamChunk».«is_final» a0) oracle heap globals)
+  | "logic.inference.types.ToolCall.from_payload" => do let a0 ← arg args 0; let a1 ← arg args 1; pure (runM (Py.«logic».«inference».«types».«ToolCall».«from_payload» a0 a1) oracle heap globals)
   | "logic.inference.types.ToolCall.to_payload" => do let a0 ← arg args 0; pure (runM (Py.«logic».«inference».«types».«ToolCall».«to_payload» a0) oracle heap globals)
   | "logic.inference.types.Usage.to_dict" => do let a0 ← arg args 0; pure (runM (Py.«logic».«inference».«types».«Usage».«to_dict» a0) oracle heap globals)
   | "logic.inference.types.Usage.total_tokens" => do let a0 ← arg args 0; pure (runM (Py.«logic».«inference».«types».«Usage».«total_tokens» a0) oracle heap globals)
@@ -715,6 +728,7 @@ def dispatch (fn : String) (args : Array Json) (oracle : List Py.Answer) (heap :
   | "logic.user_config.USER_CONFIG_FILENAME" => pure (Json.mkObj [("ok", Lean.toJson Py.«logic».«user_config».«USER_CONFIG_FILENAME»), ("trace", Json.arr #[])])
   | "logic.user_config._DIRECTORY_MODE" => pure (Json.mkObj [("ok", Lean.toJson Py.«logic».«user_config».«_DIRECTORY_MODE»), ("trace", Json.arr #[])])
   | "logic.user_config.__all__" => pure (Json.mkObj [("ok", Lean.toJson Py.«logic».«user_config».«__all__»), ("trace", Json.arr #[])])
+  | "logic.user_config._read_text" => do let a0 ← arg args 0; pure (runM (Py.«logic».«user_config».«_read_text» a0) oracle heap globals)
   | "logic.workflows.__all__" => pure (Json.mkObj [("ok", Lean.toJson Py.«logic».«workflows».«__all__»), ("trace", Json.arr #[])])
   | "logic.workflows.base.TERMINAL_REVIEW_CHANGES" => pure (Json.mkObj [("ok", Lean.toJson Py.«logic».«workflows».«base».«TERMINAL_REVIEW_CHANGES»), ("trace", Json.arr #[])])
   | "logic.workflows.base.WorkflowOutcome.succeeded" => do let a0 ← arg args 0; pure (runM (Py.«logic».«workflows».«base».«WorkflowOutcome».«succeeded» a0) oracle heap globals)

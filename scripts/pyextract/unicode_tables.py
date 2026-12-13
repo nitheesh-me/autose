@@ -53,6 +53,11 @@ def main() -> None:
         "",
         "namespace Py.Unicode",
         "",
+        "/-- The Unicode version these tables follow. CPython 3.11, 3.12 and 3.13 ship different",
+        "versions, which disagree on characters outside the Basic Multilingual Plane; the tests",
+        "compare against an interpreter with this version only. -/",
+        f'def version : String := "{unicodedata.unidata_version}"',
+        "",
     ]
     for name, fn in (("lowerMap", str.lower), ("upperMap", str.upper), ("foldMap", str.casefold)):
         m = mapping(fn)

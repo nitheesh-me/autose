@@ -5,33 +5,13 @@ set_option linter.unusedVariables false
 set_option maxRecDepth 4096
 
 -- logic.common.tools.web
-structure Py.«logic».«common».«tools».«web».«BlockedRedirectError» where
-  «blocked_reason» : String
-  deriving Repr, DecidableEq, BEq, Inhabited, Lean.ToJson, Lean.FromJson
 
-instance : Py.Opaque Py.«logic».«common».«tools».«web».«BlockedRedirectError» := ⟨⟩
 
-/-- As a dynamic value: field by field. -/
-instance : Py.ToValue Py.«logic».«common».«tools».«web».«BlockedRedirectError» := ⟨fun x => .record "logic.common.tools.web.BlockedRedirectError" [("blocked_reason", Py.toValue x.«blocked_reason»)]⟩
-
-instance : Py.FromValue Py.«logic».«common».«tools».«web».«BlockedRedirectError» where
-  fromValue
-  | .record _ fs => do pure { «blocked_reason» := (← Py.fieldOf "logic.common.tools.web.BlockedRedirectError" fs "blocked_reason") }
-  | v => v.typeError "expected logic.common.tools.web.BlockedRedirectError, got"
-
-structure Py.«logic».«common».«tools».«web».«NonPublicAddressError» where
-  «blocked_reason» : String
-  deriving Repr, DecidableEq, BEq, Inhabited, Lean.ToJson, Lean.FromJson
-
-instance : Py.Opaque Py.«logic».«common».«tools».«web».«NonPublicAddressError» := ⟨⟩
-
-/-- As a dynamic value: field by field. -/
-instance : Py.ToValue Py.«logic».«common».«tools».«web».«NonPublicAddressError» := ⟨fun x => .record "logic.common.tools.web.NonPublicAddressError" [("blocked_reason", Py.toValue x.«blocked_reason»)]⟩
-
-instance : Py.FromValue Py.«logic».«common».«tools».«web».«NonPublicAddressError» where
-  fromValue
-  | .record _ fs => do pure { «blocked_reason» := (← Py.fieldOf "logic.common.tools.web.NonPublicAddressError" fs "blocked_reason") }
-  | v => v.typeError "expected logic.common.tools.web.NonPublicAddressError, got"
+def Py.«logic».«common».«tools».«web».«NonPublicAddressError».«__init__» («self» : Py.Value) («reason» : String) : Py.M Unit := do
+  let mut «self» := «self»
+  let _ ← Py.setAttr «self» "args" (Py.Value.tuple [(Py.toValue («reason» : String))])
+  Py.setAttr «self» "blocked_reason" (Py.toValue («reason» : String))
+  return ()
 
 
 def Py.«logic».«common».«tools».«web».«_DEFAULT_FETCH_CHARS» : Int :=

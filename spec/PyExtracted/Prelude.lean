@@ -45,6 +45,8 @@ structure Exc where
   cls : String
   mro : List String
   msg : String
+  /-- The exception object on the heap, for a `src/` exception class with its own `__init__`. -/
+  obj : Option Nat := none
   deriving Repr, DecidableEq, Inhabited
 
 /-- A call out of the translated code, as made: what was called and with what. -/
@@ -77,6 +79,8 @@ structure World where
   exited : List Nat := []
   /-- Module constants computed at import by outside calls: inputs, as Python made them. -/
   globals : List (String × Value) := []
+  /-- An `Any` was cast to a type it does not have (Python, which does not check, would go on). -/
+  castFailed : Bool := false
   deriving Inhabited
 
 /-- `Option` stands only for non-termination, so a finaliser has nothing to do there. -/
@@ -102,7 +106,8 @@ instance {ε α} [DecidableEq ε] [DecidableEq α] : DecidableEq (Except ε α) 
 /-- `isinstance(exc, cls)` by name. -/
 def Exc.isa (e : Exc) (cls : String) : Bool := e.mro.contains cls
 
-def raise {α} (cls : String) (mro : List String) (msg : String) : M α := throw ⟨cls, mro, msg⟩
+def raise {α} (cls : String) (mro : List String) (msg : String) : M α :=
+  throw { cls := cls, mro := mro, msg := msg }
 
 def builtinMro : String → List String
   | "ValueError" => ["ValueError", "Exception", "BaseException"]
@@ -121,7 +126,8 @@ def builtinRaise {α} (cls : String) (msg : String := "") : M α := raise cls (b
 def readGlobal (name : String) : M Value := do
   match (← get).globals.find? (·.1 == name) with
   | some (_, v) => pure v
-  | none => throw ⟨"RuntimeError", ["RuntimeError", "Exception", "BaseException"], s!"global {name} not given"⟩
+  | none => throw { cls := "RuntimeError", mro := ["RuntimeError", "Exception", "BaseException"],
+                    msg := s!"global {name} not given" }
 def token : M Nat := do
   let w ← get
   set { w with tokens := w.tokens + 1 }
@@ -135,7 +141,7 @@ def ext (name : String) (args : List Value) : M Value := do
   let w ← get
   set { w with trace := w.trace.push ⟨name, args⟩ }
   match w.oracle with
-  | [] => throw ⟨"OracleExhausted", ["OracleExhausted"], name⟩
+  | [] => throw { cls := "OracleExhausted", mro := ["OracleExhausted"], msg := name }
   | a :: rest =>
     modify fun w => { w with oracle := rest }
     match a with
@@ -455,7 +461,9 @@ def splitWs (s : String) : List String :=
       else go (c :: cur) rest
   (go [] s.toList).map String.ofList
 
-def join (sep : String) (xs : List String) : String := sep.intercalate xs
+/-- `sep.join(xs)`, stated over character lists so proofs can unfold it. -/
+def join (sep : String) (xs : List String) : String :=
+  String.ofList (sep.toList.intercalate (xs.map String.toList))
 
 def replace (s old new : String) : String :=
   if old.isEmpty then s else new.intercalate ((splitOnList old.toList s.toList).map String.ofList)
@@ -477,20 +485,25 @@ def slice (s : String) (lo hi : Option Int) : String :=
   let (a, b) := sliceBounds s.length lo hi
   String.ofList ((s.toList.drop a).take (b - a))
 
-def isdigit (s : String) : Bool := !s.isEmpty && s.all (inRanges Unicode.digitRanges)
-def isdecimal (s : String) : Bool := !s.isEmpty && s.all (inRanges Unicode.decimalRanges)
-def isnumeric (s : String) : Bool := !s.isEmpty && s.all (inRanges Unicode.numericRanges)
-def isalpha (s : String) : Bool := !s.isEmpty && s.all (inRanges Unicode.alphaRanges)
-def isalnum (s : String) : Bool :=
-  !s.isEmpty && s.all fun c => inRanges Unicode.alphaRanges c || inRanges Unicode.decimalRanges c ||
+/-! The character classes are stated over `s.toList`, so proofs can unfold them character by
+character. -/
+
+def isalnumChar (c : Char) : Bool :=
+  inRanges Unicode.alphaRanges c || inRanges Unicode.decimalRanges c ||
     inRanges Unicode.digitRanges c || inRanges Unicode.numericRanges c
-def isprintable (s : String) : Bool := s.all (inRanges Unicode.printableRanges)
+
+def isdigit (s : String) : Bool := !s.isEmpty && s.toList.all (inRanges Unicode.digitRanges)
+def isdecimal (s : String) : Bool := !s.isEmpty && s.toList.all (inRanges Unicode.decimalRanges)
+def isnumeric (s : String) : Bool := !s.isEmpty && s.toList.all (inRanges Unicode.numericRanges)
+def isalpha (s : String) : Bool := !s.isEmpty && s.toList.all (inRanges Unicode.alphaRanges)
+def isalnum (s : String) : Bool := !s.isEmpty && s.toList.all isalnumChar
+def isprintable (s : String) : Bool := s.toList.all (inRanges Unicode.printableRanges)
 /-- `str.isupper`: some cased character, and no lowercase one. -/
 def isupper (s : String) : Bool :=
-  s.any (fun c => inRanges Unicode.upperRanges c) && !s.any (fun c => inRanges Unicode.lowerRanges c)
+  s.toList.any (inRanges Unicode.upperRanges) && !s.toList.any (inRanges Unicode.lowerRanges)
 def islower (s : String) : Bool :=
-  s.any (fun c => inRanges Unicode.lowerRanges c) && !s.any (fun c => inRanges Unicode.upperRanges c)
-def isspace (s : String) : Bool := !s.isEmpty && s.all isSpaceChar
+  s.toList.any (inRanges Unicode.lowerRanges) && !s.toList.any (inRanges Unicode.upperRanges)
+def isspace (s : String) : Bool := !s.isEmpty && s.toList.all isSpaceChar
 
 def mul (s : String) (n : Int) : String := String.join (List.replicate n.toNat s)
 
@@ -632,6 +645,11 @@ def pyStr : Value → String
 def typeError {α} (what : String) (v : Value) : M α :=
   builtinRaise "TypeError" s!"{what}: '{v.typeName}'"
 
+/-- A failed `Any` cast: noted in the world, then `TypeError`. -/
+def castError {α} (what : String) (v : Value) : M α := do
+  modify fun w => { w with castFailed := true }
+  v.typeError what
+
 def getItem (v k : Value) : M Value :=
   match v, k with
   | dict es, _ => match es.find? (fun (k', _) => pyEq k k') with
@@ -726,25 +744,25 @@ instance (priority := low) {α} [ToValue α] : ToValueTuple α := ⟨fun a => [t
 instance {α β} [ToValue α] [ToValueTuple β] : ToValueTuple (α × β) := ⟨fun (a, b) => toValue a :: ToValueTuple.items b⟩
 instance {α β} [ToValue α] [ToValueTuple β] : ToValue (α × β) := ⟨fun p => .tuple (ToValueTuple.items p)⟩
 
-instance : FromValue String := ⟨fun | .str s => pure s | v => v.typeError "expected str, got"⟩
+instance : FromValue String := ⟨fun | .str s => pure s | v => v.castError "expected str, got"⟩
 instance : FromValue Int := ⟨fun | .int i => pure i | .bool b => pure (if b then 1 else 0)
-                                  | v => v.typeError "expected int, got"⟩
-instance : FromValue Bool := ⟨fun | .bool b => pure b | v => v.typeError "expected bool, got"⟩
+                                  | v => v.castError "expected int, got"⟩
+instance : FromValue Bool := ⟨fun | .bool b => pure b | v => v.castError "expected bool, got"⟩
 instance : FromValue Float := ⟨fun | .float f => pure f | .int i => pure (Float.ofInt i)
-                                    | v => v.typeError "expected float, got"⟩
-instance : FromValue Unit := ⟨fun | .none => pure () | v => v.typeError "expected None, got"⟩
+                                    | v => v.castError "expected float, got"⟩
+instance : FromValue Unit := ⟨fun | .none => pure () | v => v.castError "expected None, got"⟩
 instance {α} [FromValue α] : FromValue (Option α) :=
   ⟨fun | .none => pure none | v => some <$> fromValue v⟩
 instance {α} [FromValue α] : FromValue (List α) :=
-  ⟨fun | .list xs | .tuple xs => xs.mapM fromValue | v => v.typeError "expected list, got"⟩
+  ⟨fun | .list xs | .tuple xs => xs.mapM fromValue | v => v.castError "expected list, got"⟩
 instance {α β} [FromValue α] [FromValue β] : FromValue (α × β) :=
   ⟨fun | .tuple [a, b] | .list [a, b] => do pure (← fromValue a, ← fromValue b)
        | .tuple (a :: rest) | .list (a :: rest) => do pure (← fromValue a, ← fromValue (.tuple rest))
-       | v => v.typeError "expected a tuple, got"⟩
+       | v => v.castError "expected a tuple, got"⟩
 
 instance {κ ν} [FromValue κ] [FromValue ν] : FromValue (Dict κ ν) :=
   ⟨fun | .dict es => do pure ⟨← es.mapM fun (k, v) => do pure (← fromValue k, ← fromValue v)⟩
-       | v => v.typeError "expected dict, got"⟩
+       | v => v.castError "expected dict, got"⟩
 
 /-- Tagged JSON, so the tests can tell a list from a tuple and an int from a float. -/
 partial def Value.toJson : Value → Json
@@ -801,7 +819,8 @@ open Lean
 instance : FromJson Answer := ⟨fun j => do
   if let .ok v := j.getObjVal? "ret" then return .ret (← fromJson? v)
   let r ← j.getObjValAs? (Array Json) "raise"
-  return .raise ⟨← (r.getD 0 .null).getStr?, ← fromJson? (r.getD 1 .null), ← (r.getD 2 .null).getStr?⟩⟩
+  return .raise { cls := ← (r.getD 0 .null).getStr?, mro := ← fromJson? (r.getD 1 .null),
+                  msg := ← (r.getD 2 .null).getStr? }⟩
 
 instance : ToJson Call := ⟨fun c => Json.arr #[c.name, Json.arr (c.args.map toJson).toArray]⟩
 
@@ -864,5 +883,31 @@ instance : FromJson Obj := ⟨fun j => do
   pure ⟨← (a.getD 0 .null).getStr?, ← attrs.toList.mapM fun p => do
     let p ← p.getArr?
     pure (← (p.getD 0 .null).getStr?, ← fromJson? (p.getD 1 .null))⟩⟩
+
+end Py
+
+/-! ### Exception objects -/
+
+namespace Py
+
+/-- `str(e)` as `BaseException.__str__` writes it from `e.args`. -/
+def excMessage (o : Value) : M String := do
+  match ← getAttrOr o "args" (.tuple []) with
+  | .tuple [] => pure ""
+  | .tuple [x] => x.strM
+  | v => pure v.pyRepr
+
+/-- `raise e` for an exception object built on the heap. -/
+def raiseObj {α} (cls : String) (mro : List String) (o : Value) : M α := do
+  let msg ← excMessage o
+  match o with
+  | .ref _ a => throw { cls := cls, mro := mro, msg := msg, obj := some a }
+  | _ => throw { cls := cls, mro := mro, msg := msg }
+
+/-- `e.attr` on a caught exception. -/
+def Exc.attr (e : Exc) (a : String) : M Value :=
+  match e.obj with
+  | some addr => getAttr (.ref e.cls addr) a
+  | none => if a == "args" then pure (.tuple [.str e.msg]) else noAttribute e.cls a
 
 end Py

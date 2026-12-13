@@ -320,11 +320,41 @@
   },
   "gui.bridge.BridgeError.__init__": {
    "end_line": 242,
+   "kind": "method",
+   "kwonly": [
+    "status"
+   ],
+   "lean": "Py.\u00abgui\u00bb.\u00abbridge\u00bb.\u00abBridgeError\u00bb.\u00ab__init__\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Gui/Bridge.lean",
    "line": 240,
+   "method_of": "gui.bridge.BridgeError",
    "module": "gui.bridge",
-   "ok": false,
-   "reason": "super-call: __init__ (line 241)",
-   "reason_key": "super-call"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "gui.bridge.BridgeError"
+     }
+    ],
+    [
+     "message",
+     {
+      "kind": "str"
+     }
+    ],
+    [
+     "status",
+     {
+      "kind": "int"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "unit"
+   },
+   "source_sha": "f440ac0c5ce4849e"
   },
   "gui.bridge.LANE_SECONDS": {
    "end_line": 212,
@@ -385,8 +415,8 @@
    "line": 1778,
    "module": "gui.bridge",
    "ok": false,
-   "reason": "exception-with-init: gui.bridge.BridgeError (line 1793)",
-   "reason_key": "exception-with-init"
+   "reason": "mutating-method-value:pop (line 1798)",
+   "reason_key": "mutating-method-value:pop"
   },
   "gui.bridge.SessionBridge._adopt_key": {
    "blocked_by": "logic.inference.settings.InferenceSettings.__post_init__",
@@ -451,21 +481,21 @@
    "reason_key": "type-blocked"
   },
   "gui.bridge.SessionBridge._delete_schedule": {
-   "blocked_by": "gui.bridge._id_of",
+   "blocked_by": "logic.automation.AutomationStore.delete_schedule",
    "end_line": 2379,
    "line": 2376,
    "module": "gui.bridge",
    "ok": false,
-   "reason": "calls gui.bridge._id_of (exception-with-init)",
+   "reason": "calls logic.automation.AutomationStore.delete_schedule (with-src-object)",
    "reason_key": "calls-blocked"
   },
   "gui.bridge.SessionBridge._delete_watcher": {
-   "blocked_by": "gui.bridge._id_of",
+   "blocked_by": "logic.automation.AutomationStore.delete_watcher",
    "end_line": 2397,
    "line": 2394,
    "module": "gui.bridge",
    "ok": false,
-   "reason": "calls gui.bridge._id_of (exception-with-init)",
+   "reason": "calls logic.automation.AutomationStore.delete_watcher (with-src-object)",
    "reason_key": "calls-blocked"
   },
   "gui.bridge.SessionBridge._deny_pending": {
@@ -553,12 +583,13 @@
    "reason_key": "calls-blocked"
   },
   "gui.bridge.SessionBridge._process": {
+   "blocked_by": "gui.bridge.SessionBridge",
    "end_line": 2593,
    "line": 2584,
    "module": "gui.bridge",
    "ok": false,
-   "reason": "raise-kwargs (line 2593)",
-   "reason_key": "raise-kwargs"
+   "reason": "uses type gui.bridge.SessionBridge",
+   "reason_key": "type-blocked"
   },
   "gui.bridge.SessionBridge._publish": {
    "end_line": 2867,
@@ -577,28 +608,31 @@
    "reason_key": "dict-splat"
   },
   "gui.bridge.SessionBridge._registered": {
+   "blocked_by": "gui.bridge.SessionBridge",
    "end_line": 2067,
    "line": 2060,
    "module": "gui.bridge",
    "ok": false,
-   "reason": "exception-with-init: gui.bridge.BridgeError (line 2063)",
-   "reason_key": "exception-with-init"
+   "reason": "uses type gui.bridge.SessionBridge",
+   "reason_key": "type-blocked"
   },
   "gui.bridge.SessionBridge._require_desk_room": {
+   "blocked_by": "gui.bridge.SessionBridge",
    "end_line": 2904,
    "line": 2899,
    "module": "gui.bridge",
    "ok": false,
-   "reason": "raise-kwargs (line 2901)",
-   "reason_key": "raise-kwargs"
+   "reason": "uses type gui.bridge.SessionBridge",
+   "reason_key": "type-blocked"
   },
   "gui.bridge.SessionBridge._require_idle": {
+   "blocked_by": "gui.bridge.SessionBridge",
    "end_line": 2897,
    "line": 2893,
    "module": "gui.bridge",
    "ok": false,
-   "reason": "raise-kwargs (line 2895)",
-   "reason_key": "raise-kwargs"
+   "reason": "uses type gui.bridge.SessionBridge",
+   "reason_key": "type-blocked"
   },
   "gui.bridge.SessionBridge._require_nothing_running": {
    "end_line": 2921,
@@ -609,12 +643,13 @@
    "reason_key": "is-compare"
   },
   "gui.bridge.SessionBridge._resolve": {
+   "blocked_by": "gui.bridge.SessionBridge._open_session",
    "end_line": 631,
    "line": 596,
    "module": "gui.bridge",
    "ok": false,
-   "reason": "exception-object (line 610)",
-   "reason_key": "exception-object"
+   "reason": "calls gui.bridge.SessionBridge._open_session (nested-def)",
+   "reason_key": "calls-blocked"
   },
   "gui.bridge.SessionBridge._retry_if_idle": {
    "blocked_by": "gui.bridge.SessionBridge._resolve",
@@ -622,7 +657,7 @@
    "line": 2143,
    "module": "gui.bridge",
    "ok": false,
-   "reason": "calls gui.bridge.SessionBridge._resolve (exception-object)",
+   "reason": "calls gui.bridge.SessionBridge._resolve (calls-blocked)",
    "reason_key": "calls-blocked"
   },
   "gui.bridge.SessionBridge._return_to_record": {
@@ -631,7 +666,7 @@
    "line": 708,
    "module": "gui.bridge",
    "ok": false,
-   "reason": "calls logic.session.Session.return_to_recorded_model (exception-object)",
+   "reason": "calls logic.session.Session.return_to_recorded_model (coerce)",
    "reason_key": "calls-blocked"
   },
   "gui.bridge.SessionBridge._review_plan": {
@@ -643,12 +678,13 @@
    "reason_key": "is-compare"
   },
   "gui.bridge.SessionBridge._revoke_workspace_allowance": {
+   "blocked_by": "gui.bridge.SessionBridge._publish",
    "end_line": 1838,
    "line": 1827,
    "module": "gui.bridge",
    "ok": false,
-   "reason": "raise-kwargs (line 1831)",
-   "reason_key": "raise-kwargs"
+   "reason": "calls gui.bridge.SessionBridge._publish (dict-splat)",
+   "reason_key": "calls-blocked"
   },
   "gui.bridge.SessionBridge._rules_for": {
    "blocked_by": "gui.bridge.SessionBridge._workspace_rules",
@@ -669,12 +705,13 @@
    "reason_key": "calls-blocked"
   },
   "gui.bridge.SessionBridge._start_for_person": {
+   "blocked_by": "logic.common.processes.ProcessManager.start",
    "end_line": 2582,
    "line": 2571,
    "module": "gui.bridge",
    "ok": false,
-   "reason": "raise-kwargs (line 2582)",
-   "reason_key": "raise-kwargs"
+   "reason": "calls logic.common.processes.ProcessManager.start (call-kwargs-into-**)",
+   "reason_key": "calls-blocked"
   },
   "gui.bridge.SessionBridge._start_queued": {
    "end_line": 2702,
@@ -685,29 +722,30 @@
    "reason_key": "method:insert"
   },
   "gui.bridge.SessionBridge._target": {
+   "blocked_by": "gui.bridge.SessionBridge",
    "end_line": 2891,
    "line": 2878,
    "module": "gui.bridge",
    "ok": false,
-   "reason": "raise-kwargs (line 2884)",
-   "reason_key": "raise-kwargs"
+   "reason": "uses type gui.bridge.SessionBridge",
+   "reason_key": "type-blocked"
   },
   "gui.bridge.SessionBridge._update_schedule": {
-   "blocked_by": "gui.bridge._id_of",
+   "blocked_by": "logic.automation.AutomationStore.update_schedule",
    "end_line": 2374,
    "line": 2370,
    "module": "gui.bridge",
    "ok": false,
-   "reason": "calls gui.bridge._id_of (exception-with-init)",
+   "reason": "calls logic.automation.AutomationStore.update_schedule (with-src-object)",
    "reason_key": "calls-blocked"
   },
   "gui.bridge.SessionBridge._update_watcher": {
-   "blocked_by": "gui.bridge._id_of",
+   "blocked_by": "logic.automation.AutomationStore.update_watcher",
    "end_line": 2392,
    "line": 2388,
    "module": "gui.bridge",
    "ok": false,
-   "reason": "calls gui.bridge._id_of (exception-with-init)",
+   "reason": "calls logic.automation.AutomationStore.update_watcher (with-src-object)",
    "reason_key": "calls-blocked"
   },
   "gui.bridge.SessionBridge._work": {
@@ -736,20 +774,21 @@
    "reason_key": "calls-blocked"
   },
   "gui.bridge.SessionBridge.add_allowance": {
+   "blocked_by": "gui.bridge.SessionBridge._add_workspace_allowance",
    "end_line": 1721,
    "line": 1673,
    "module": "gui.bridge",
    "ok": false,
-   "reason": "exception-with-init: gui.bridge.BridgeError (line 1691)",
-   "reason_key": "exception-with-init"
+   "reason": "calls gui.bridge.SessionBridge._add_workspace_allowance (mutating-method-value:pop)",
+   "reason_key": "calls-blocked"
   },
   "gui.bridge.SessionBridge.ask_for_process": {
    "end_line": 2569,
    "line": 2547,
    "module": "gui.bridge",
    "ok": false,
-   "reason": "exception-with-init: gui.bridge.BridgeError (line 2557)",
-   "reason_key": "exception-with-init"
+   "reason": "dict-splat (line 2569)",
+   "reason_key": "dict-splat"
   },
   "gui.bridge.SessionBridge.automation": {
    "end_line": 2334,
@@ -768,12 +807,13 @@
    "reason_key": "attr"
   },
   "gui.bridge.SessionBridge.changes": {
+   "blocked_by": "logic.common.changes.FileChange.stats",
    "end_line": 1312,
    "line": 1278,
    "module": "gui.bridge",
    "ok": false,
-   "reason": "raise-kwargs (line 1296)",
-   "reason_key": "raise-kwargs"
+   "reason": "calls logic.common.changes.FileChange.stats (chained-assign)",
+   "reason_key": "calls-blocked"
   },
   "gui.bridge.SessionBridge.clear_history": {
    "blocked_by": "gui.bridge.SessionBridge._broadcast_state",
@@ -789,8 +829,8 @@
    "line": 932,
    "module": "gui.bridge",
    "ok": false,
-   "reason": "raise-kwargs (line 948)",
-   "reason_key": "raise-kwargs"
+   "reason": "del (line 957)",
+   "reason_key": "del"
   },
   "gui.bridge.SessionBridge.connect": {
    "end_line": 877,
@@ -801,20 +841,22 @@
    "reason_key": "local-import"
   },
   "gui.bridge.SessionBridge.delete_key": {
+   "blocked_by": "gui.bridge.SessionBridge._adopt_key",
    "end_line": 1984,
    "line": 1956,
    "module": "gui.bridge",
    "ok": false,
-   "reason": "raise-kwargs (line 1961)",
-   "reason_key": "raise-kwargs"
+   "reason": "calls gui.bridge.SessionBridge._adopt_key (calls-blocked)",
+   "reason_key": "calls-blocked"
   },
   "gui.bridge.SessionBridge.delete_session": {
+   "blocked_by": "gui.bridge.SessionBridge._open_on_file",
    "end_line": 1017,
    "line": 1008,
    "module": "gui.bridge",
    "ok": false,
-   "reason": "raise-kwargs (line 1011)",
-   "reason_key": "raise-kwargs"
+   "reason": "calls gui.bridge.SessionBridge._open_on_file (builtin:next)",
+   "reason_key": "calls-blocked"
   },
   "gui.bridge.SessionBridge.doctor": {
    "blocked_by": "logic.diagnostics.diagnose",
@@ -822,16 +864,17 @@
    "line": 1358,
    "module": "gui.bridge",
    "ok": false,
-   "reason": "calls logic.diagnostics.diagnose (exception-object)",
+   "reason": "calls logic.diagnostics.diagnose (field-default)",
    "reason_key": "calls-blocked"
   },
   "gui.bridge.SessionBridge.file_text": {
+   "blocked_by": "logic.common.browse.read_workspace_file",
    "end_line": 1356,
    "line": 1342,
    "module": "gui.bridge",
    "ok": false,
-   "reason": "exception-with-init: gui.bridge.BridgeError (line 1345)",
-   "reason_key": "exception-with-init"
+   "reason": "calls logic.common.browse.read_workspace_file (type:os.stat_result)",
+   "reason_key": "calls-blocked"
   },
   "gui.bridge.SessionBridge.files": {
    "blocked_by": "logic.common.browse.list_workspace",
@@ -843,20 +886,22 @@
    "reason_key": "calls-blocked"
   },
   "gui.bridge.SessionBridge.focus": {
+   "blocked_by": "gui.bridge.SessionBridge._broadcast_state",
    "end_line": 930,
    "line": 921,
    "module": "gui.bridge",
    "ok": false,
-   "reason": "raise-kwargs (line 926)",
-   "reason_key": "raise-kwargs"
+   "reason": "calls gui.bridge.SessionBridge._broadcast_state (calls-blocked)",
+   "reason_key": "calls-blocked"
   },
   "gui.bridge.SessionBridge.interrupt": {
+   "blocked_by": "gui.bridge.SessionBridge._publish_for",
    "end_line": 1479,
    "line": 1458,
    "module": "gui.bridge",
    "ok": false,
-   "reason": "raise-kwargs (line 1470)",
-   "reason_key": "raise-kwargs"
+   "reason": "calls gui.bridge.SessionBridge._publish_for (dict-splat)",
+   "reason_key": "calls-blocked"
   },
   "gui.bridge.SessionBridge.is_running": {
    "blocked_by": "gui.bridge.SessionBridge",
@@ -868,12 +913,13 @@
    "reason_key": "type-blocked"
   },
   "gui.bridge.SessionBridge.new_session": {
+   "blocked_by": "gui.bridge.SessionBridge._broadcast_state",
    "end_line": 887,
    "line": 879,
    "module": "gui.bridge",
    "ok": false,
-   "reason": "exception-with-init: gui.bridge.BridgeError (line 883)",
-   "reason_key": "exception-with-init"
+   "reason": "calls gui.bridge.SessionBridge._broadcast_state (calls-blocked)",
+   "reason_key": "calls-blocked"
   },
   "gui.bridge.SessionBridge.process_action": {
    "end_line": 2526,
@@ -913,56 +959,60 @@
    "line": 2704,
    "module": "gui.bridge",
    "ok": false,
-   "reason": "raise-kwargs (line 2720)",
-   "reason_key": "raise-kwargs"
+   "reason": "builtin:next (line 2722)",
+   "reason_key": "builtin:next"
   },
   "gui.bridge.SessionBridge.reload": {
+   "blocked_by": "gui.bridge.SessionBridge._automation_store",
    "end_line": 763,
    "line": 732,
    "module": "gui.bridge",
    "ok": false,
-   "reason": "exception-with-init: gui.bridge.BridgeError (line 752)",
-   "reason_key": "exception-with-init"
+   "reason": "calls gui.bridge.SessionBridge._automation_store (calls-blocked)",
+   "reason_key": "calls-blocked"
   },
   "gui.bridge.SessionBridge.rename_session": {
+   "blocked_by": "gui.bridge.SessionBridge._broadcast_state",
    "end_line": 1006,
    "line": 993,
    "module": "gui.bridge",
    "ok": false,
-   "reason": "raise-kwargs (line 1001)",
-   "reason_key": "raise-kwargs"
+   "reason": "calls gui.bridge.SessionBridge._broadcast_state (calls-blocked)",
+   "reason_key": "calls-blocked"
   },
   "gui.bridge.SessionBridge.request_tier": {
+   "blocked_by": "gui.bridge.SessionBridge._broadcast_state",
    "end_line": 2254,
    "line": 2234,
    "module": "gui.bridge",
    "ok": false,
-   "reason": "exception-with-init: gui.bridge.BridgeError (line 2251)",
-   "reason_key": "exception-with-init"
+   "reason": "calls gui.bridge.SessionBridge._broadcast_state (calls-blocked)",
+   "reason_key": "calls-blocked"
   },
   "gui.bridge.SessionBridge.resolve_approval": {
    "end_line": 1566,
    "line": 1481,
    "module": "gui.bridge",
    "ok": false,
-   "reason": "exception-with-init: gui.bridge.BridgeError (line 1495)",
-   "reason_key": "exception-with-init"
+   "reason": "is-compare: Py.Value is Py.Value (line 1554)",
+   "reason_key": "is-compare"
   },
   "gui.bridge.SessionBridge.resolve_plan": {
    "end_line": 1614,
    "line": 1580,
    "module": "gui.bridge",
    "ok": false,
-   "reason": "exception-with-init: gui.bridge.BridgeError (line 1590)",
-   "reason_key": "exception-with-init"
+   "reason": "builtin:next (line 1596)",
+   "reason_key": "builtin:next"
   },
   "gui.bridge.SessionBridge.resume": {
+   "blocked_by": "gui.bridge.SessionBridge._broadcast_state",
    "end_line": 919,
    "line": 889,
    "module": "gui.bridge",
    "ok": false,
-   "reason": "raise-kwargs (line 907)",
-   "reason_key": "raise-kwargs"
+   "reason": "calls gui.bridge.SessionBridge._broadcast_state (calls-blocked)",
+   "reason_key": "calls-blocked"
   },
   "gui.bridge.SessionBridge.revoke_allowance": {
    "end_line": 1740,
@@ -977,24 +1027,26 @@
    "line": 2188,
    "module": "gui.bridge",
    "ok": false,
-   "reason": "exception-with-init: gui.bridge.BridgeError (line 2202)",
-   "reason_key": "exception-with-init"
+   "reason": "dict-splat (line 2232)",
+   "reason_key": "dict-splat"
   },
   "gui.bridge.SessionBridge.save_key": {
+   "blocked_by": "gui.bridge.SessionBridge._adopt_key",
    "end_line": 1954,
    "line": 1942,
    "module": "gui.bridge",
    "ok": false,
-   "reason": "exception-with-init: gui.bridge.BridgeError (line 1948)",
-   "reason_key": "exception-with-init"
+   "reason": "calls gui.bridge.SessionBridge._adopt_key (calls-blocked)",
+   "reason_key": "calls-blocked"
   },
   "gui.bridge.SessionBridge.select_model": {
+   "blocked_by": "gui.bridge.SessionBridge._broadcast_state",
    "end_line": 1889,
    "line": 1840,
    "module": "gui.bridge",
    "ok": false,
-   "reason": "exception-with-init: gui.bridge.BridgeError (line 1875)",
-   "reason_key": "exception-with-init"
+   "reason": "calls gui.bridge.SessionBridge._broadcast_state (calls-blocked)",
+   "reason_key": "calls-blocked"
   },
   "gui.bridge.SessionBridge.sessions": {
    "blocked_by": "logic.persistence.FileSessionStore.list",
@@ -1006,20 +1058,21 @@
    "reason_key": "calls-blocked"
   },
   "gui.bridge.SessionBridge.set_context_window": {
+   "blocked_by": "gui.bridge.SessionBridge._broadcast_state",
    "end_line": 2186,
    "line": 2175,
    "module": "gui.bridge",
    "ok": false,
-   "reason": "exception-with-init: gui.bridge.BridgeError (line 2185)",
-   "reason_key": "exception-with-init"
+   "reason": "calls gui.bridge.SessionBridge._broadcast_state (calls-blocked)",
+   "reason_key": "calls-blocked"
   },
   "gui.bridge.SessionBridge.set_default": {
    "end_line": 2044,
    "line": 1986,
    "module": "gui.bridge",
    "ok": false,
-   "reason": "exception-with-init: gui.bridge.BridgeError (line 1997)",
-   "reason_key": "exception-with-init"
+   "reason": "dict-splat (line 2044)",
+   "reason_key": "dict-splat"
   },
   "gui.bridge.SessionBridge.set_plan_review": {
    "end_line": 1578,
@@ -1069,57 +1122,58 @@
    "line": 2528,
    "module": "gui.bridge",
    "ok": false,
-   "reason": "exception-with-init: gui.bridge.BridgeError (line 2538)",
-   "reason_key": "exception-with-init"
+   "reason": "dict-splat (line 2545)",
+   "reason_key": "dict-splat"
   },
   "gui.bridge.SessionBridge.start_unattended": {
+   "blocked_by": "gui.bridge.SessionBridge._make_room_for_unattended",
    "end_line": 2434,
    "line": 2404,
    "module": "gui.bridge",
    "ok": false,
-   "reason": "exception-object (line 2433)",
-   "reason_key": "exception-object"
+   "reason": "calls gui.bridge.SessionBridge._make_room_for_unattended (union)",
+   "reason_key": "calls-blocked"
   },
   "gui.bridge.SessionBridge.steps": {
    "end_line": 1334,
    "line": 1314,
    "module": "gui.bridge",
    "ok": false,
-   "reason": "raise-kwargs (line 1327)",
-   "reason_key": "raise-kwargs"
+   "reason": "dict-splat (line 1330)",
+   "reason_key": "dict-splat"
   },
   "gui.bridge.SessionBridge.submit": {
    "end_line": 1456,
    "line": 1364,
    "module": "gui.bridge",
    "ok": false,
-   "reason": "exception-with-init: gui.bridge.BridgeError (line 1386)",
-   "reason_key": "exception-with-init"
+   "reason": "dict-splat (line 1404)",
+   "reason_key": "dict-splat"
   },
   "gui.bridge.SessionBridge.subscribe": {
-   "blocked_by": "gui.bridge._Bus.subscribe",
+   "blocked_by": "gui.bridge.SessionBridge",
    "end_line": 2837,
    "line": 2836,
    "module": "gui.bridge",
    "ok": false,
-   "reason": "calls gui.bridge._Bus.subscribe (raise-kwargs)",
-   "reason_key": "calls-blocked"
+   "reason": "uses type gui.bridge.SessionBridge",
+   "reason_key": "type-blocked"
   },
   "gui.bridge.SessionBridge.undo": {
    "end_line": 2280,
    "line": 2263,
    "module": "gui.bridge",
    "ok": false,
-   "reason": "raise-kwargs (line 2277)",
-   "reason_key": "raise-kwargs"
+   "reason": "mutates-shared-container: payload (line 2279)",
+   "reason_key": "mutates-shared-container"
   },
   "gui.bridge.SessionBridge.undo_file": {
    "end_line": 2306,
    "line": 2282,
    "module": "gui.bridge",
    "ok": false,
-   "reason": "raise-kwargs (line 2299)",
-   "reason_key": "raise-kwargs"
+   "reason": "mutates-shared-container: payload (line 2304)",
+   "reason_key": "mutates-shared-container"
   },
   "gui.bridge.SessionBridge.unsubscribe": {
    "blocked_by": "gui.bridge._Bus.unsubscribe",
@@ -1330,12 +1384,106 @@
    "source_sha": "470688ebc7808245"
   },
   "gui.bridge._Bus.subscribe": {
+   "calls": [
+    "gui.bridge.BridgeError.__init__",
+    "gui.bridge._MAX_SUBSCRIBERS",
+    "gui.bridge._Subscriber.__init__"
+   ],
    "end_line": 298,
+   "ext": {
+    "_thread.LockType.__enter__": {
+     "kind": "method",
+     "raises": [],
+     "ret": {
+      "kind": "any"
+     },
+     "targets": []
+    },
+    "_thread.LockType.__exit__": {
+     "kind": "method",
+     "raises": [],
+     "ret": {
+      "kind": "any"
+     },
+     "targets": []
+    },
+    "collections.deque.__iter__": {
+     "kind": "method",
+     "raises": [],
+     "ret": {
+      "args": [
+       {
+        "args": [
+         {
+          "kind": "int"
+         },
+         {
+          "args": [
+           {
+            "kind": "str"
+           },
+           {
+            "kind": "any"
+           }
+          ],
+          "kind": "dict"
+         }
+        ],
+        "kind": "tuple"
+       }
+      ],
+      "kind": "list"
+     },
+     "targets": []
+    },
+    "queue.Queue.put_nowait": {
+     "kind": "method",
+     "raises": [
+      [
+       "queue.Full",
+       [
+        "Full",
+        "Exception",
+        "BaseException"
+       ]
+      ]
+     ],
+     "ret": {
+      "kind": "unit"
+     },
+     "targets": []
+    }
+   },
+   "kind": "method",
+   "kwonly": [
+    "since"
+   ],
+   "lean": "Py.\u00abgui\u00bb.\u00abbridge\u00bb.\u00ab_Bus\u00bb.\u00absubscribe\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Gui/Bridge.lean",
    "line": 277,
+   "method_of": "gui.bridge._Bus",
    "module": "gui.bridge",
-   "ok": false,
-   "reason": "raise-kwargs (line 288)",
-   "reason_key": "raise-kwargs"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "gui.bridge._Bus"
+     }
+    ],
+    [
+     "since",
+     {
+      "kind": "int"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "ref",
+    "name": "gui.bridge._Subscriber"
+   },
+   "source_sha": "a16e07f17e965976"
   },
   "gui.bridge._Bus.unsubscribe": {
    "end_line": 303,
@@ -1831,12 +1979,36 @@
    "reason_key": "mutates-shared-container"
   },
   "gui.bridge._id_of": {
+   "calls": [
+    "gui.bridge.BridgeError.__init__"
+   ],
    "end_line": 3097,
+   "kind": "function",
+   "lean": "Py.\u00abgui\u00bb.\u00abbridge\u00bb.\u00ab_id_of\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Gui/Bridge.lean",
    "line": 3093,
    "module": "gui.bridge",
-   "ok": false,
-   "reason": "exception-with-init: gui.bridge.BridgeError (line 3096)",
-   "reason_key": "exception-with-init"
+   "ok": true,
+   "params": [
+    [
+     "fields",
+     {
+      "args": [
+       {
+        "kind": "str"
+       },
+       {
+        "kind": "any"
+       }
+      ],
+      "kind": "dict"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "str"
+   },
+   "source_sha": "539cc150a84a13e9"
   },
   "gui.bridge._keep_queue": {
    "end_line": 3047,
@@ -1855,12 +2027,28 @@
    "reason_key": "local-import"
   },
   "gui.bridge._require_scope": {
+   "calls": [
+    "gui.bridge.BridgeError.__init__"
+   ],
    "end_line": 3090,
+   "kind": "function",
+   "lean": "Py.\u00abgui\u00bb.\u00abbridge\u00bb.\u00ab_require_scope\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Gui/Bridge.lean",
    "line": 3087,
    "module": "gui.bridge",
-   "ok": false,
-   "reason": "exception-with-init: gui.bridge.BridgeError (line 3090)",
-   "reason_key": "exception-with-init"
+   "ok": true,
+   "params": [
+    [
+     "scope",
+     {
+      "kind": "str"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "unit"
+   },
+   "source_sha": "adc7695048362ea3"
   },
   "gui.bridge._restore_queue": {
    "blocked_by": "gui.bridge._Live",
@@ -2836,12 +3024,47 @@
    "reason_key": "boolop-value"
   },
   "gui.server._turn_of": {
+   "calls": [
+    "gui.bridge.BridgeError.__init__",
+    "gui.server._first"
+   ],
    "end_line": 767,
+   "kind": "function",
+   "lean": "Py.\u00abgui\u00bb.\u00abserver\u00bb.\u00ab_turn_of\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Gui/Server.lean",
    "line": 759,
    "module": "gui.server",
-   "ok": false,
-   "reason": "exception-with-init: gui.bridge.BridgeError (line 767)",
-   "reason_key": "exception-with-init"
+   "ok": true,
+   "params": [
+    [
+     "query",
+     {
+      "args": [
+       {
+        "kind": "str"
+       },
+       {
+        "args": [
+         {
+          "kind": "str"
+         }
+        ],
+        "kind": "list"
+       }
+      ],
+      "kind": "dict"
+     }
+    ]
+   ],
+   "ret": {
+    "args": [
+     {
+      "kind": "int"
+     }
+    ],
+    "kind": "opt"
+   },
+   "source_sha": "c5f81cba7006c56a"
   },
   "gui.server.create_dashboard": {
    "end_line": 166,
@@ -3014,13 +3237,13 @@
    "source_sha": ""
   },
   "logic.automation.AutomationStore.__init__": {
-   "blocked_by": "logic.automation.AutomationStore._load",
+   "blocked_by": "logic.automation.CommandTrust",
    "end_line": 717,
    "line": 696,
    "module": "logic.automation",
    "ok": false,
-   "reason": "calls logic.automation.AutomationStore._load (exception-object)",
-   "reason_key": "calls-blocked"
+   "reason": "uses type logic.automation.CommandTrust",
+   "reason_key": "type-blocked"
   },
   "logic.automation.AutomationStore._after_check": {
    "end_line": 1004,
@@ -3039,12 +3262,13 @@
    "reason_key": "generator/async"
   },
   "logic.automation.AutomationStore._load": {
+   "blocked_by": "logic.automation.AutomationStore._mark_unreadable",
    "end_line": 1064,
    "line": 1039,
    "module": "logic.automation",
    "ok": false,
-   "reason": "exception-object (line 1046)",
-   "reason_key": "exception-object"
+   "reason": "calls logic.automation.AutomationStore._mark_unreadable (del)",
+   "reason_key": "calls-blocked"
   },
   "logic.automation.AutomationStore._mark_unreadable": {
    "end_line": 1069,
@@ -7321,12 +7545,13 @@
    "reason_key": "type:os.stat_result"
   },
   "logic.common.changes.ChangeJournal._revert_one": {
+   "blocked_by": "logic.common.changes.ChangeJournal._read",
    "end_line": 557,
    "line": 532,
    "module": "logic.common.changes",
    "ok": false,
-   "reason": "exception-object (line 556)",
-   "reason_key": "exception-object"
+   "reason": "calls logic.common.changes.ChangeJournal._read (type:os.stat_result)",
+   "reason_key": "calls-blocked"
   },
   "logic.common.changes.ChangeJournal._snapshot": {
    "blocked_by": "logic.common.changes.ChangeJournal._read",
@@ -7479,7 +7704,7 @@
    "line": 504,
    "module": "logic.common.changes",
    "ok": false,
-   "reason": "calls logic.common.changes.ChangeJournal._revert_one (exception-object)",
+   "reason": "calls logic.common.changes.ChangeJournal._revert_one (calls-blocked)",
    "reason_key": "calls-blocked"
   },
   "logic.common.changes.ChangeJournal.stats": {
@@ -9832,8 +10057,8 @@
    "line": 410,
    "module": "logic.common.memory",
    "ok": false,
-   "reason": "exception-object (line 422)",
-   "reason_key": "exception-object"
+   "reason": "coerce: Py.Exc \u2192 outside object builtins.BaseException (line 422)",
+   "reason_key": "coerce"
   },
   "logic.common.memory.SessionMemory._over_verbatim": {
    "end_line": 385,
@@ -13836,8 +14061,8 @@
    "line": 119,
    "module": "logic.common.tools.background",
    "ok": false,
-   "reason": "exception-object (line 135)",
-   "reason_key": "exception-object"
+   "reason": "format-spec (line 145)",
+   "reason_key": "format-spec"
   },
   "logic.common.tools.background.start_in_background": {
    "end_line": 116,
@@ -13848,12 +14073,13 @@
    "reason_key": "class:logic.common.tool.NothingStarted"
   },
   "logic.common.tools.background.stop_process": {
+   "blocked_by": "logic.common.processes.BackgroundProcess.alive",
    "end_line": 206,
    "line": 188,
    "module": "logic.common.tools.background",
    "ok": false,
-   "reason": "exception-object (line 200)",
-   "reason_key": "exception-object"
+   "reason": "calls logic.common.processes.BackgroundProcess.alive (calls-blocked)",
+   "reason_key": "calls-blocked"
   },
   "logic.common.tools.catalog_subset": {
    "end_line": 444,
@@ -14112,8 +14338,8 @@
    "line": 59,
    "module": "logic.common.tools.editing",
    "ok": false,
-   "reason": "exception-object (line 71)",
-   "reason_key": "exception-object"
+   "reason": "local-import (line 79)",
+   "reason_key": "local-import"
   },
   "logic.common.tools.filesystem.READ_FILE_DEFAULT_MAX_CHARS": {
    "end_line": 64,
@@ -14549,16 +14775,16 @@
    "line": 578,
    "module": "logic.common.tools.filesystem",
    "ok": false,
-   "reason": "exception-object (line 588)",
-   "reason_key": "exception-object"
+   "reason": "sorted-of: (List Py.Value) (line 591)",
+   "reason_key": "sorted-of"
   },
   "logic.common.tools.filesystem.list_files": {
    "end_line": 254,
    "line": 205,
    "module": "logic.common.tools.filesystem",
    "ok": false,
-   "reason": "exception-object (line 222)",
-   "reason_key": "exception-object"
+   "reason": "sorted-of: (List Py.Value) (line 235)",
+   "reason_key": "sorted-of"
   },
   "logic.common.tools.filesystem.not_found": {
    "end_line": 180,
@@ -14569,12 +14795,13 @@
    "reason_key": "ext-star-args"
   },
   "logic.common.tools.filesystem.read_file": {
+   "blocked_by": "logic.common.tools.filesystem.not_found",
    "end_line": 151,
    "line": 99,
    "module": "logic.common.tools.filesystem",
    "ok": false,
-   "reason": "exception-object (line 118)",
-   "reason_key": "exception-object"
+   "reason": "calls logic.common.tools.filesystem.not_found (ext-star-args)",
+   "reason_key": "calls-blocked"
   },
   "logic.common.tools.filesystem.read_inside": {
    "end_line": 695,
@@ -14589,16 +14816,17 @@
    "line": 320,
    "module": "logic.common.tools.filesystem",
    "ok": false,
-   "reason": "exception-object (line 332)",
-   "reason_key": "exception-object"
+   "reason": "lambda (line 347)",
+   "reason_key": "lambda"
   },
   "logic.common.tools.filesystem.write_file": {
+   "blocked_by": "logic.common.tools.syntax.python_problem",
    "end_line": 638,
    "line": 603,
    "module": "logic.common.tools.filesystem",
    "ok": false,
-   "reason": "exception-object (line 614)",
-   "reason_key": "exception-object"
+   "reason": "calls logic.common.tools.syntax.python_problem (builtin-kwargs:compile)",
+   "reason_key": "calls-blocked"
   },
   "logic.common.tools.git.GIT_LOG_DEFAULT_COUNT": {
    "end_line": 56,
@@ -14714,12 +14942,13 @@
    "reason_key": "varargs"
   },
   "logic.common.tools.git._pathspec": {
+   "blocked_by": "logic.common.tools.git._scope",
    "end_line": 157,
    "line": 137,
    "module": "logic.common.tools.git",
    "ok": false,
-   "reason": "exception-object (line 153)",
-   "reason_key": "exception-object"
+   "reason": "calls logic.common.tools.git._scope (call-extra-args)",
+   "reason_key": "calls-blocked"
   },
   "logic.common.tools.git._repository_may_hold": {
    "end_line": 255,
@@ -16401,11 +16630,32 @@
   },
   "logic.common.tools.web.NonPublicAddressError.__init__": {
    "end_line": 150,
+   "kind": "method",
+   "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00abtools\u00bb.\u00abweb\u00bb.\u00abNonPublicAddressError\u00bb.\u00ab__init__\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/Common/Tools/Web.lean",
    "line": 148,
+   "method_of": "logic.common.tools.web.NonPublicAddressError",
    "module": "logic.common.tools.web",
-   "ok": false,
-   "reason": "super-call: __init__ (line 149)",
-   "reason_key": "super-call"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "logic.common.tools.web.NonPublicAddressError"
+     }
+    ],
+    [
+     "reason",
+     {
+      "kind": "str"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "unit"
+   },
+   "source_sha": "615a8ab27eb7580d"
   },
   "logic.common.tools.web._CHARSET": {
    "end_line": 56,
@@ -16687,8 +16937,8 @@
    "line": 176,
    "module": "logic.common.tools.web",
    "ok": false,
-   "reason": "exception-object (line 195)",
-   "reason_key": "exception-object"
+   "reason": "coerce: Py.Exc \u2192 outside object builtins.OSError (line 195)",
+   "reason_key": "coerce"
   },
   "logic.common.tools.web._guarded_opener": {
    "end_line": 273,
@@ -16813,20 +17063,22 @@
    "source_sha": "7bfd040019d4c9bd"
   },
   "logic.common.tools.web._public_addresses": {
+   "blocked_by": "logic.common.tools.web._is_public",
    "end_line": 173,
    "line": 153,
    "module": "logic.common.tools.web",
    "ok": false,
-   "reason": "exception-with-init: logic.common.tools.web.NonPublicAddressError (line 169)",
-   "reason_key": "exception-with-init"
+   "reason": "calls logic.common.tools.web._is_public (attr-of)",
+   "reason_key": "calls-blocked"
   },
   "logic.common.tools.web._refuse_non_public_url": {
+   "blocked_by": "logic.common.tools.web._is_public",
    "end_line": 135,
    "line": 117,
    "module": "logic.common.tools.web",
    "ok": false,
-   "reason": "exception-object (line 127)",
-   "reason_key": "exception-object"
+   "reason": "calls logic.common.tools.web._is_public (attr-of)",
+   "reason_key": "calls-blocked"
   },
   "logic.common.tools.web._refused_connection": {
    "end_line": 279,
@@ -18649,7 +18901,7 @@
    "line": 374,
    "module": "logic.config",
    "ok": false,
-   "reason": "calls logic.credentials.checked_key (exception-object)",
+   "reason": "calls logic.credentials.checked_key (calls-blocked)",
    "reason_key": "calls-blocked"
   },
   "logic.config._conventional_base_url": {
@@ -19104,12 +19356,12 @@
    "source_sha": ""
   },
   "logic.connections._connection": {
-   "blocked_by": "logic.inference.discovery.probe_runtime",
+   "blocked_by": "logic.credentials.CredentialStore.usable",
    "end_line": 159,
    "line": 121,
    "module": "logic.connections",
    "ok": false,
-   "reason": "calls logic.inference.discovery.probe_runtime (exception-object)",
+   "reason": "calls logic.credentials.CredentialStore.usable (calls-blocked)",
    "reason_key": "calls-blocked"
   },
   "logic.connections.allowed_key": {
@@ -19455,12 +19707,13 @@
    "reason_key": "type-blocked"
   },
   "logic.credentials.checked_key": {
+   "blocked_by": "logic.credentials.validate_api_key",
    "end_line": 119,
    "line": 113,
    "module": "logic.credentials",
    "ok": false,
-   "reason": "exception-object (line 119)",
-   "reason_key": "exception-object"
+   "reason": "calls logic.credentials.validate_api_key (builtin:ord)",
+   "reason_key": "calls-blocked"
   },
   "logic.credentials.mask_key": {
    "end_line": 86,
@@ -19612,12 +19865,13 @@
    "reason_key": "builtin:next"
   },
   "logic.diagnostics._probe_configured": {
+   "blocked_by": "logic.inference.catalog.ModelCatalog.list_models",
    "end_line": 125,
    "line": 105,
    "module": "logic.diagnostics",
    "ok": false,
-   "reason": "exception-object (line 118)",
-   "reason_key": "exception-object"
+   "reason": "calls logic.inference.catalog.ModelCatalog.list_models (protocol-stub)",
+   "reason_key": "calls-blocked"
   },
   "logic.diagnostics._same_url": {
    "end_line": 102,
@@ -19651,40 +19905,180 @@
    "line": 52,
    "module": "logic.diagnostics",
    "ok": false,
-   "reason": "exception-object (line 59)",
-   "reason_key": "exception-object"
+   "reason": "field-default: logic.config.AutoSEConfig.inference (line 60)",
+   "reason_key": "field-default"
   },
   "logic.errors.MalformedToolCallError.__init__": {
    "end_line": 64,
+   "kind": "method",
+   "kwonly": [
+    "reason"
+   ],
+   "lean": "Py.\u00ablogic\u00bb.\u00aberrors\u00bb.\u00abMalformedToolCallError\u00bb.\u00ab__init__\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/Errors.lean",
    "line": 62,
+   "method_of": "logic.errors.MalformedToolCallError",
    "module": "logic.errors",
-   "ok": false,
-   "reason": "super-call: __init__ (line 63)",
-   "reason_key": "super-call"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "logic.errors.MalformedToolCallError"
+     }
+    ],
+    [
+     "message",
+     {
+      "kind": "str"
+     }
+    ],
+    [
+     "reason",
+     {
+      "kind": "str"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "unit"
+   },
+   "source_sha": "93ef89094567cdd3"
   },
   "logic.errors.RunCancelled.__init__": {
    "end_line": 149,
+   "kind": "method",
+   "kwonly": [
+    "stage",
+    "reason"
+   ],
+   "lean": "Py.\u00ablogic\u00bb.\u00aberrors\u00bb.\u00abRunCancelled\u00bb.\u00ab__init__\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/Errors.lean",
    "line": 145,
+   "method_of": "logic.errors.RunCancelled",
    "module": "logic.errors",
-   "ok": false,
-   "reason": "super-call: __init__ (line 146)",
-   "reason_key": "super-call"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "logic.errors.RunCancelled"
+     }
+    ],
+    [
+     "message",
+     {
+      "kind": "str"
+     }
+    ],
+    [
+     "stage",
+     {
+      "kind": "str"
+     }
+    ],
+    [
+     "reason",
+     {
+      "kind": "str"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "unit"
+   },
+   "source_sha": "0d3ae54c2e9c1077"
   },
   "logic.errors.StageExecutionError.__init__": {
    "end_line": 109,
+   "kind": "method",
+   "kwonly": [
+    "recoverable"
+   ],
+   "lean": "Py.\u00ablogic\u00bb.\u00aberrors\u00bb.\u00abStageExecutionError\u00bb.\u00ab__init__\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/Errors.lean",
    "line": 102,
+   "method_of": "logic.errors.StageExecutionError",
    "module": "logic.errors",
-   "ok": false,
-   "reason": "super-call: __init__ (line 103)",
-   "reason_key": "super-call"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "logic.errors.StageExecutionError"
+     }
+    ],
+    [
+     "stage",
+     {
+      "kind": "str"
+     }
+    ],
+    [
+     "message",
+     {
+      "kind": "str"
+     }
+    ],
+    [
+     "recoverable",
+     {
+      "kind": "bool"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "unit"
+   },
+   "source_sha": "f1b56638e92ee69a"
   },
   "logic.errors.WorkflowBoundExhausted.__init__": {
    "end_line": 124,
+   "kind": "method",
+   "kwonly": [
+    "stage",
+    "iterations"
+   ],
+   "lean": "Py.\u00ablogic\u00bb.\u00aberrors\u00bb.\u00abWorkflowBoundExhausted\u00bb.\u00ab__init__\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/Errors.lean",
    "line": 121,
+   "method_of": "logic.errors.WorkflowBoundExhausted",
    "module": "logic.errors",
-   "ok": false,
-   "reason": "super-call: __init__ (line 122)",
-   "reason_key": "super-call"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "logic.errors.WorkflowBoundExhausted"
+     }
+    ],
+    [
+     "message",
+     {
+      "kind": "str"
+     }
+    ],
+    [
+     "stage",
+     {
+      "kind": "str"
+     }
+    ],
+    [
+     "iterations",
+     {
+      "kind": "int"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "unit"
+   },
+   "source_sha": "b39c38d35d2e0f6b"
   },
   "logic.errors.__all__": {
    "end_line": 27,
@@ -20715,12 +21109,13 @@
    "reason_key": "lambda"
   },
   "logic.inference.discovery.probe_runtime": {
+   "blocked_by": "logic.inference.catalog.ModelCatalog.list_models",
    "end_line": 131,
    "line": 80,
    "module": "logic.inference.discovery",
    "ok": false,
-   "reason": "exception-object (line 114)",
-   "reason_key": "exception-object"
+   "reason": "calls logic.inference.catalog.ModelCatalog.list_models (protocol-stub)",
+   "reason_key": "calls-blocked"
   },
   "logic.inference.ollama.OLLAMA_CONTEXT_ENV": {
    "end_line": 52,
@@ -20956,7 +21351,7 @@
    "line": 201,
    "module": "logic.inference.ollama_chat",
    "ok": false,
-   "reason": "calls logic.inference.ollama_chat._raise_for_error_text (exception-with-init)",
+   "reason": "calls logic.inference.ollama_chat._raise_for_error_text (calls-blocked)",
    "reason_key": "calls-blocked"
   },
   "logic.inference.ollama_chat.OllamaChatModel._request_body": {
@@ -21328,12 +21723,13 @@
    "source_sha": "4ae34224ea727c2a"
   },
   "logic.inference.ollama_chat._raise_for_error_text": {
+   "blocked_by": "logic.inference.openai_compatible._raise_for_per_minute_limit",
    "end_line": 354,
    "line": 335,
    "module": "logic.inference.ollama_chat",
    "ok": false,
-   "reason": "exception-with-init: logic.errors.MalformedToolCallError (line 348)",
-   "reason_key": "exception-with-init"
+   "reason": "calls logic.inference.openai_compatible._raise_for_per_minute_limit (calls-blocked)",
+   "reason_key": "calls-blocked"
   },
   "logic.inference.ollama_chat._text_of": {
    "end_line": 366,
@@ -21783,12 +22179,12 @@
    "reason_key": "calls-blocked"
   },
   "logic.inference.openai_compatible.OpenAICompatibleChatModel._normalise": {
-   "blocked_by": "logic.inference.types.ToolCall.from_payload",
+   "blocked_by": "logic.inference.types.Usage.from_payload",
    "end_line": 616,
    "line": 597,
    "module": "logic.inference.openai_compatible",
    "ok": false,
-   "reason": "calls logic.inference.types.ToolCall.from_payload (exception-object)",
+   "reason": "calls logic.inference.types.Usage.from_payload (builtin:int)",
    "reason_key": "calls-blocked"
   },
   "logic.inference.openai_compatible.OpenAICompatibleChatModel._parse_sse_line": {
@@ -22422,11 +22818,43 @@
   },
   "logic.inference.openai_compatible._TransientInferenceError.__init__": {
    "end_line": 226,
+   "ext": {
+    "builtins.Exception.__str__": {
+     "kind": "method",
+     "raises": [],
+     "ret": {
+      "kind": "str"
+     },
+     "targets": []
+    }
+   },
+   "kind": "method",
+   "lean": "Py.\u00ablogic\u00bb.\u00abinference\u00bb.\u00abopenai_compatible\u00bb.\u00ab_TransientInferenceError\u00bb.\u00ab__init__\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/Inference/Openai_compatible.lean",
    "line": 224,
+   "method_of": "logic.inference.openai_compatible._TransientInferenceError",
    "module": "logic.inference.openai_compatible",
-   "ok": false,
-   "reason": "super-call: __init__ (line 225)",
-   "reason_key": "super-call"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "logic.inference.openai_compatible._TransientInferenceError"
+     }
+    ],
+    [
+     "final",
+     {
+      "kind": "ext",
+      "name": "builtins.Exception"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "unit"
+   },
+   "source_sha": "31439be952fb62df"
   },
   "logic.inference.openai_compatible.__all__": {
    "end_line": 34,
@@ -22554,12 +22982,13 @@
    "source_sha": "43cdfc0d872963c7"
   },
   "logic.inference.openai_compatible._stop_if_repeating": {
+   "blocked_by": "logic.inference.openai_compatible._RepetitionCheck.repeating",
    "end_line": 777,
    "line": 763,
    "module": "logic.inference.openai_compatible",
    "ok": false,
-   "reason": "raise-kwargs (line 772)",
-   "reason_key": "raise-kwargs"
+   "reason": "calls logic.inference.openai_compatible._RepetitionCheck.repeating (method:str.encode)",
+   "reason_key": "calls-blocked"
   },
   "logic.inference.openai_compatible._strip_markers": {
    "blocked_by": "logic.inference.openai_compatible._ControlTokenFilter.feed",
@@ -22929,11 +23358,87 @@
   },
   "logic.inference.types.ToolCall.from_payload": {
    "end_line": 67,
+   "ext": {
+    "json.dumps": {
+     "kind": "call",
+     "raises": [],
+     "ret": {
+      "kind": "str"
+     },
+     "targets": [
+      {
+       "global": "json",
+       "module": "logic.inference.types",
+       "path": [
+        "dumps"
+       ]
+      }
+     ]
+    },
+    "json.loads": {
+     "kind": "call",
+     "raises": [
+      [
+       "json.decoder.JSONDecodeError",
+       [
+        "JSONDecodeError",
+        "ValueError",
+        "Exception",
+        "BaseException"
+       ]
+      ]
+     ],
+     "ret": {
+      "kind": "any"
+     },
+     "targets": [
+      {
+       "global": "json",
+       "module": "logic.inference.types",
+       "path": [
+        "loads"
+       ]
+      }
+     ]
+    }
+   },
+   "kind": "classmethod",
+   "kwonly": [
+    "fallback_index"
+   ],
+   "lean": "Py.\u00ablogic\u00bb.\u00abinference\u00bb.\u00abtypes\u00bb.\u00abToolCall\u00bb.\u00abfrom_payload\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/Inference/Types.lean",
    "line": 33,
+   "method_of": "logic.inference.types.ToolCall",
    "module": "logic.inference.types",
-   "ok": false,
-   "reason": "exception-object (line 58)",
-   "reason_key": "exception-object"
+   "ok": true,
+   "params": [
+    [
+     "payload",
+     {
+      "args": [
+       {
+        "kind": "any"
+       },
+       {
+        "kind": "any"
+       }
+      ],
+      "kind": "dict"
+     }
+    ],
+    [
+     "fallback_index",
+     {
+      "kind": "int"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "user",
+    "name": "logic.inference.types.ToolCall"
+   },
+   "source_sha": "53994bab918849c1"
   },
   "logic.inference.types.ToolCall.to_payload": {
    "end_line": 75,
@@ -23538,12 +24043,13 @@
    "source_sha": "0f78456a6cb4e14d"
   },
   "logic.persistence.FileSessionStore.save": {
+   "blocked_by": "logic.persistence.FileSessionStore._note",
    "end_line": 504,
    "line": 483,
    "module": "logic.persistence",
    "ok": false,
-   "reason": "exception-object (line 502)",
-   "reason_key": "exception-object"
+   "reason": "calls logic.persistence.FileSessionStore._note (method:str.encode)",
+   "reason_key": "calls-blocked"
   },
   "logic.persistence.NullSessionStore.delete": {
    "end_line": 455,
@@ -25428,8 +25934,8 @@
    "line": 70,
    "module": "logic.saved_allowances",
    "ok": false,
-   "reason": "exception-object (line 78)",
-   "reason_key": "exception-object"
+   "reason": "method:setdefault: dict (line 80)",
+   "reason_key": "method:setdefault"
   },
   "logic.saved_allowances.recheck_rule": {
    "blocked_by": "logic.common.allowances.allowance_for_rule",
@@ -25872,8 +26378,8 @@
    "line": 1133,
    "module": "logic.session",
    "ok": false,
-   "reason": "exception-object (line 1171)",
-   "reason_key": "exception-object"
+   "reason": "coerce: Py.Exc \u2192 Py.\u00ablogic\u00bb.\u00aberrors\u00bb.\u00abConfigurationError\u00bb (line 1171)",
+   "reason_key": "coerce"
   },
   "logic.session.Session.review_changes_with": {
    "blocked_by": "logic.session.Session",
@@ -26946,11 +27452,60 @@
   },
   "logic.user_config._read_text": {
    "end_line": 119,
+   "ext": {
+    "pathlib.Path.__str__": {
+     "kind": "method",
+     "raises": [],
+     "ret": {
+      "kind": "str"
+     },
+     "targets": []
+    },
+    "pathlib.Path.is_file": {
+     "kind": "method",
+     "raises": [],
+     "ret": {
+      "kind": "bool"
+     },
+     "targets": []
+    },
+    "pathlib.Path.read_text": {
+     "kind": "method",
+     "raises": [
+      [
+       "builtins.OSError",
+       [
+        "OSError",
+        "Exception",
+        "BaseException"
+       ]
+      ]
+     ],
+     "ret": {
+      "kind": "str"
+     },
+     "targets": []
+    }
+   },
+   "kind": "function",
+   "lean": "Py.\u00ablogic\u00bb.\u00abuser_config\u00bb.\u00ab_read_text\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/User_config.lean",
    "line": 112,
    "module": "logic.user_config",
-   "ok": false,
-   "reason": "exception-object (line 119)",
-   "reason_key": "exception-object"
+   "ok": true,
+   "params": [
+    [
+     "path",
+     {
+      "kind": "ext",
+      "name": "pathlib.Path"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "str"
+   },
+   "source_sha": "5ace59119cc1f528"
   },
   "logic.user_config._with_updates": {
    "end_line": 193,
@@ -28255,12 +28810,13 @@
    "reason_key": "iterate"
   },
   "logic.workflows.staged.StagedWorkflow._check_cancelled": {
+   "blocked_by": "logic.common.cancel.CancelToken.reason",
    "end_line": 1316,
    "line": 1300,
    "module": "logic.workflows.staged",
    "ok": false,
-   "reason": "raise-kwargs (line 1312)",
-   "reason_key": "raise-kwargs"
+   "reason": "calls logic.common.cancel.CancelToken.reason (class:logic.common.cancel._Request)",
+   "reason_key": "calls-blocked"
   },
   "logic.workflows.staged.StagedWorkflow._check_time": {
    "end_line": 1278,
@@ -28326,12 +28882,13 @@
    "reason_key": "replace-of"
   },
   "logic.workflows.staged.StagedWorkflow._out_of_time": {
+   "blocked_by": "logic.limits.describe_limit",
    "end_line": 1297,
    "line": 1281,
    "module": "logic.workflows.staged",
    "ok": false,
-   "reason": "construct-plain-class: logic.errors.TimeBudgetExhausted (line 1297)",
-   "reason_key": "construct-plain-class"
+   "reason": "calls logic.limits.describe_limit (format-spec)",
+   "reason_key": "calls-blocked"
   },
   "logic.workflows.staged.StagedWorkflow._precedes": {
    "end_line": 1255,
@@ -28351,12 +28908,13 @@
    "reason_key": "calls-blocked"
   },
   "logic.workflows.staged.StagedWorkflow._review_plan": {
+   "blocked_by": "logic.requirements.format_requirements",
    "end_line": 829,
    "line": 764,
    "module": "logic.workflows.staged",
    "ok": false,
-   "reason": "raise-kwargs (line 806)",
-   "reason_key": "raise-kwargs"
+   "reason": "calls logic.requirements.format_requirements (star-expr)",
+   "reason_key": "calls-blocked"
   },
   "logic.workflows.staged.StagedWorkflow._run_stage": {
    "end_line": 980,
@@ -32762,8 +33320,8 @@
    "line": 396,
    "module": "tui.app",
    "ok": false,
-   "reason": "exception-object (line 413)",
-   "reason_key": "exception-object"
+   "reason": "lambda (line 470)",
+   "reason_key": "lambda"
   },
   "tui.approval.TerminalApprovalGate.__init__": {
    "end_line": 67,
@@ -33487,12 +34045,13 @@
    "reason_key": "calls-blocked"
   },
   "tui.commands.dispatch": {
+   "blocked_by": "tui.commands.COMMANDS",
    "end_line": 78,
    "line": 62,
    "module": "tui.commands",
    "ok": false,
-   "reason": "exception-object (line 77)",
-   "reason_key": "exception-object"
+   "reason": "calls tui.commands.COMMANDS (name)",
+   "reason_key": "calls-blocked"
   },
   "tui.commands.is_command": {
    "end_line": 59,
@@ -35113,7 +35672,7 @@
      }
     ]
    ],
-   "kind": "exception",
+   "kind": "object",
    "lean": "Py.\u00abgui\u00bb.\u00abbridge\u00bb.\u00abBridgeError\u00bb",
    "module": "gui.bridge",
    "ok": true
@@ -37593,7 +38152,7 @@
      }
     ]
    ],
-   "kind": "exception",
+   "kind": "object",
    "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00abtools\u00bb.\u00abweb\u00bb.\u00abBlockedRedirectError\u00bb",
    "module": "logic.common.tools.web",
    "ok": true
@@ -37607,7 +38166,7 @@
      }
     ]
    ],
-   "kind": "exception",
+   "kind": "object",
    "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00abtools\u00bb.\u00abweb\u00bb.\u00abNonPublicAddressError\u00bb",
    "module": "logic.common.tools.web",
    "ok": true
@@ -38527,7 +39086,7 @@
      }
     ]
    ],
-   "kind": "exception",
+   "kind": "object",
    "lean": "Py.\u00ablogic\u00bb.\u00aberrors\u00bb.\u00abIterationBudgetExhausted\u00bb",
    "module": "logic.errors",
    "ok": true
@@ -38541,7 +39100,7 @@
      }
     ]
    ],
-   "kind": "exception",
+   "kind": "object",
    "lean": "Py.\u00ablogic\u00bb.\u00aberrors\u00bb.\u00abMalformedToolCallError\u00bb",
    "module": "logic.errors",
    "ok": true
@@ -38575,7 +39134,7 @@
      }
     ]
    ],
-   "kind": "exception",
+   "kind": "object",
    "lean": "Py.\u00ablogic\u00bb.\u00aberrors\u00bb.\u00abRunCancelled\u00bb",
    "module": "logic.errors",
    "ok": true
@@ -38601,7 +39160,7 @@
      }
     ]
    ],
-   "kind": "exception",
+   "kind": "object",
    "lean": "Py.\u00ablogic\u00bb.\u00aberrors\u00bb.\u00abStageExecutionError\u00bb",
    "module": "logic.errors",
    "ok": true
@@ -38621,7 +39180,7 @@
      }
     ]
    ],
-   "kind": "exception",
+   "kind": "object",
    "lean": "Py.\u00ablogic\u00bb.\u00aberrors\u00bb.\u00abTimeBudgetExhausted\u00bb",
    "module": "logic.errors",
    "ok": true
@@ -38641,7 +39200,7 @@
      }
     ]
    ],
-   "kind": "exception",
+   "kind": "object",
    "lean": "Py.\u00ablogic\u00bb.\u00aberrors\u00bb.\u00abWorkflowBoundExhausted\u00bb",
    "module": "logic.errors",
    "ok": true
@@ -39421,7 +39980,7 @@
      }
     ]
    ],
-   "kind": "exception",
+   "kind": "object",
    "lean": "Py.\u00ablogic\u00bb.\u00abinference\u00bb.\u00abopenai_compatible\u00bb.\u00ab_TransientInferenceError\u00bb",
    "module": "logic.inference.openai_compatible",
    "ok": true

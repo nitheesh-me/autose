@@ -101,19 +101,12 @@ def Py.«logic».«inference».«openai_compatible».«_Tail».«add» («self»
 def Py.«logic».«inference».«openai_compatible».«_Tail».«held» («self» : Py.Value) : Py.M Int := do
   return (← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "length"; (Py.fromValue __v1 : Py.M Int)); pure ((min __v2 Py.«logic».«inference».«openai_compatible».«_REPEAT_WINDOW»))))
 
-structure Py.«logic».«inference».«openai_compatible».«_TransientInferenceError» where
-  «final» : Py.Value
-  deriving Repr, BEq, Inhabited, Lean.ToJson, Lean.FromJson
 
-instance : Py.Opaque Py.«logic».«inference».«openai_compatible».«_TransientInferenceError» := ⟨⟩
-
-/-- As a dynamic value: field by field. -/
-instance : Py.ToValue Py.«logic».«inference».«openai_compatible».«_TransientInferenceError» := ⟨fun x => .record "logic.inference.openai_compatible._TransientInferenceError" [("final", Py.toValue x.«final»)]⟩
-
-instance : Py.FromValue Py.«logic».«inference».«openai_compatible».«_TransientInferenceError» where
-  fromValue
-  | .record _ fs => do pure { «final» := (← Py.fieldOf "logic.inference.openai_compatible._TransientInferenceError" fs "final") }
-  | v => v.typeError "expected logic.inference.openai_compatible._TransientInferenceError, got"
+def Py.«logic».«inference».«openai_compatible».«_TransientInferenceError».«__init__» («self» : Py.Value) («final» : Py.Value) : Py.M Unit := do
+  let mut «self» := «self»
+  let _ ← (do let __v3 ← (do let __v2 ← (do let __v1 ← Py.ext "builtins.Exception.__str__" [«final»]; (Py.fromValue __v1 : Py.M String)); pure ((Py.toValue (__v2 : String)))); Py.setAttr «self» "args" (Py.Value.tuple [__v3]))
+  Py.setAttr «self» "final" «final»
+  return ()
 
 def Py.«logic».«inference».«openai_compatible».«__all__» : (List String) :=
   ["OpenAICompatibleChatModel"]

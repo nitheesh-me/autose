@@ -12,19 +12,12 @@ set_option maxRecDepth 4096
 def Py.«gui».«bridge».«APPROVAL_TIMEOUT_SECONDS» : Float :=
   (900.0 : Float)
 
-structure Py.«gui».«bridge».«BridgeError» where
-  «status» : Int
-  deriving Repr, DecidableEq, BEq, Inhabited, Lean.ToJson, Lean.FromJson
 
-instance : Py.Opaque Py.«gui».«bridge».«BridgeError» := ⟨⟩
-
-/-- As a dynamic value: field by field. -/
-instance : Py.ToValue Py.«gui».«bridge».«BridgeError» := ⟨fun x => .record "gui.bridge.BridgeError" [("status", Py.toValue x.«status»)]⟩
-
-instance : Py.FromValue Py.«gui».«bridge».«BridgeError» where
-  fromValue
-  | .record _ fs => do pure { «status» := (← Py.fieldOf "gui.bridge.BridgeError" fs "status") }
-  | v => v.typeError "expected gui.bridge.BridgeError, got"
+def Py.«gui».«bridge».«BridgeError».«__init__» («self» : Py.Value) («message» : String) («status» : Int) : Py.M Unit := do
+  let mut «self» := «self»
+  let _ ← Py.setAttr «self» "args" (Py.Value.tuple [(Py.toValue («message» : String))])
+  Py.setAttr «self» "status" (Py.toValue («status» : Int))
+  return ()
 
 def Py.«gui».«bridge».«LANE_SECONDS» : Int :=
   (30 * 60)
@@ -75,6 +68,43 @@ def Py.«gui».«bridge».«_Bus».«sequence» («self» : Py.Value) : Py.M Int
 def Py.«gui».«bridge».«_MAX_SUBSCRIBERS» : Int :=
   8
 
+def Py.«gui».«bridge».«_QUEUE_LIMIT» : Int :=
+  2000
+
+def Py.«gui».«bridge».«_Subscriber».«__init__» («self» : Py.Value) : Py.M Unit := do
+  let mut «self» := «self»
+  let _ ← (do let __v1 ← Py.ext "queue.Queue" [(Py.Value.dict [(Py.Value.str "maxsize", (Py.toValue (Py.«gui».«bridge».«_QUEUE_LIMIT» : Int)))])]; Py.setAttr «self» "frames" __v1)
+  Py.setAttr «self» "lagged" (Py.toValue (false : Bool))
+  return ()
+
+def Py.«gui».«bridge».«_Bus».«subscribe» («self» : Py.Value) («since» : Int) : Py.M Py.Value := do
+  let mut «subscriber» : Py.Value := default
+  «subscriber» := (← (do let __o ← Py.alloc "gui.bridge._Subscriber"; let _ ← Py.«gui».«bridge».«_Subscriber».«__init__» __o; pure __o))
+  let __cm1 ← Py.getAttr «self» "_lock"
+  let _ ← Py.ext "_thread.LockType.__enter__" [__cm1]
+  let __tok1 ← Py.token
+  try
+    if (← (do let __v4 ← (do let __v3 ← (do let __v2 ← Py.getAttr «self» "_subscribers"; (Py.fromValue __v2 : Py.M (List Py.Value))); pure ((Py.List.len __v3))); pure (decide (__v4 ≥ Py.«gui».«bridge».«_MAX_SUBSCRIBERS»)))) then
+      (do let __o ← Py.alloc "gui.bridge.BridgeError"; let __a0 := "too many dashboards are connected to this session"; let __k0 := 503; Py.setAttr __o "args" (Py.Value.tuple [(Py.toValue (__a0 : String))]); let _ ← Py.«gui».«bridge».«BridgeError».«__init__» __o __a0 __k0; Py.raiseObj "BridgeError" ["BridgeError", "Exception", "BaseException"] __o : Py.M Unit)
+    for «entry» in (← (do let __v6 ← (do let __v5 ← Py.getAttr «self» "_history"; Py.ext "collections.deque.__iter__" [__v5]); (Py.fromValue __v6 : Py.M (List (Int × (Py.Dict String Py.Value)))))) do
+      if decide («entry».1 > «since») then
+        try
+          let _ ← (do let __v9 ← (do let __v8 ← Py.getAttr «subscriber» "frames"; Py.ext "queue.Queue.put_nowait" [__v8, (Py.toValue («entry» : (Int × (Py.Dict String Py.Value))))]); (Py.fromValue __v9 : Py.M Unit))
+        catch __e7 =>
+          if __e7.isa "Full" then
+            Py.setAttr «subscriber» "lagged" (Py.toValue (true : Bool))
+          else
+            throw __e7
+    let _ ← (do let __v13 ← (do let __v12 ← (do let __v11 ← (do let __v10 ← Py.getAttr «self» "_subscribers"; (Py.fromValue __v10 : Py.M (List Py.Value))); pure ((__v11 ++ [«subscriber»]))); pure ((Py.toValue (__v12 : (List Py.Value))))); Py.setAttr «self» "_subscribers" __v13)
+  catch __e1 =>
+    Py.markExited __tok1
+    if !(Py.truthy (← Py.ext "_thread.LockType.__exit__" [__cm1, (Py.Value.str __e1.cls)])) then
+      throw __e1
+  finally
+    if !(← Py.exitedQ __tok1) then
+      let _ ← Py.ext "_thread.LockType.__exit__" [__cm1, Py.Value.none]
+  return «subscriber»
+
 def Py.«gui».«bridge».«_PINNED_EVENTS» : (List String) :=
   (Py.dedup (Py.dedup ["workflow_started", "stage_started"]))
 
@@ -100,9 +130,6 @@ def Py.«gui».«bridge».«_PlanPending».«__init__» («self» : Py.Value) (�
 def Py.«gui».«bridge».«_PlanPending».«payload» («self» : Py.Value) : Py.M (Py.Dict String Py.Value) := do
   return (← (do let __v26 ← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "id"; (Py.fromValue __v1 : Py.M String)); pure ((Py.toValue (__v2 : String)))); let __v27 ← (do let __v5 ← (do let __v4 ← (do let __v3 ← Py.getAttr «self» "review"; (Py.fromValue __v3 : Py.M Py.«logic».«workflows».«review».«PlanReview»)); pure (__v4.«plan»)); pure ((Py.toValue (__v5 : String)))); let __v28 ← (do let __v10 ← (List.flatten <$> ((← (do let __v7 ← (do let __v6 ← Py.getAttr «self» "review"; (Py.fromValue __v6 : Py.M Py.«logic».«workflows».«review».«PlanReview»)); pure (__v7.«requirements»)))).mapM (fun «item» => ((fun __x => [__x]) <$> (do let __v9 ← (do let __v8 ← (Py.fromValue (Py.toValue («item» : (Py.Dict String String))) : Py.M (Py.Dict Py.Value Py.Value)); pure ((Py.Dict.ofList ((__v8.entries))))); pure ((Py.toValue (__v9 : (Py.Dict Py.Value Py.Value)))))))); pure ((Py.toValue (__v10 : (List Py.Value))))); let __v29 ← (do let __v13 ← (do let __v12 ← (do let __v11 ← Py.getAttr «self» "review"; (Py.fromValue __v11 : Py.M Py.«logic».«workflows».«review».«PlanReview»)); pure (__v12.«pass_number»)); pure ((Py.toValue (__v13 : Int)))); let __v30 ← (do let __v16 ← (do let __v15 ← (do let __v14 ← Py.getAttr «self» "review"; (Py.fromValue __v14 : Py.M Py.«logic».«workflows».«review».«PlanReview»)); pure (__v15.«problem»)); pure ((Py.toValue (__v16 : String)))); let __v31 ← (do let __v22 ← (do let __v21 ← (do let __v20 ← (do let __v19 ← Py.getAttr «self» "review"; (Py.fromValue __v19 : Py.M Py.«logic».«workflows».«review».«PlanReview»)); pure (__v20.«files_changed»)); (Py.fromValue (Py.toValue (__v21 : (List String))) : Py.M (List Py.Value))); pure ((Py.toValue (__v22 : (List Py.Value))))); let __v32 ← (do let __v25 ← (do let __v24 ← (do let __v23 ← Py.getAttr «self» "review"; (Py.fromValue __v23 : Py.M Py.«logic».«workflows».«review».«PlanReview»)); pure (__v24.«after_execute»)); pure ((Py.toValue (__v25 : Bool)))); pure ((Py.Dict.ofList [("id", __v26), ("plan", __v27), ("requirements", __v28), ("pass_number", __v29), ("problem", __v30), ("files_changed", __v31), ("after_execute", __v32)]))))
 
-def Py.«gui».«bridge».«_QUEUE_LIMIT» : Int :=
-  2000
-
 def Py.«gui».«bridge».«_RESENT_MARK» : String :=
   "\n\n*— the connection dropped part-way: the text above was cut off, and the answer below replaces it —*\n\n"
 
@@ -111,12 +138,6 @@ def Py.«gui».«bridge».«_STREAMED_EVENTS» : (List String) :=
 
 def Py.«gui».«bridge».«_STREAM_TAIL» : Int :=
   6000
-
-def Py.«gui».«bridge».«_Subscriber».«__init__» («self» : Py.Value) : Py.M Unit := do
-  let mut «self» := «self»
-  let _ ← (do let __v1 ← Py.ext "queue.Queue" [(Py.Value.dict [(Py.Value.str "maxsize", (Py.toValue (Py.«gui».«bridge».«_QUEUE_LIMIT» : Int)))])]; Py.setAttr «self» "frames" __v1)
-  Py.setAttr «self» "lagged" (Py.toValue (false : Bool))
-  return ()
 
 def Py.«gui».«bridge».«_TIMELINE_LIMIT» : Int :=
   400
@@ -132,6 +153,18 @@ def Py.«gui».«bridge».«_apply_overrides» («fresh» : Py.«logic».«confi
   if !«previous».«auto_approve» then
     return «fresh»
   return ({ «fresh» with «auto_approve» := true, «auto_approve_authorized_by» := «previous».«auto_approve_authorized_by» })
+
+def Py.«gui».«bridge».«_id_of» («fields» : (Py.Dict String Py.Value)) : Py.M String := do
+  let mut «identifier» : String := default
+  «identifier» := (← (do let __v1 ← Py.Value.strM (if Py.truthy («fields».getD "id" Py.Value.none) then («fields».getD "id" Py.Value.none) else (Py.toValue ("" : String))); pure ((Py.Str.strip __v1))))
+  if !(Py.truthy «identifier») then
+    (do let __o ← Py.alloc "gui.bridge.BridgeError"; let __a0 := "which one? an id is required"; Py.setAttr __o "args" (Py.Value.tuple [(Py.toValue (__a0 : String))]); let _ ← Py.«gui».«bridge».«BridgeError».«__init__» __o __a0 400; Py.raiseObj "BridgeError" ["BridgeError", "Exception", "BaseException"] __o : Py.M Unit)
+  return «identifier»
+
+def Py.«gui».«bridge».«_require_scope» («scope» : String) : Py.M Unit := do
+  if !([("session", "workspace").1, ("session", "workspace").2].contains «scope») then
+    (do let __o ← Py.alloc "gui.bridge.BridgeError"; let __a0 := ("'" ++ «scope» ++ "' is not session or workspace"); Py.setAttr __o "args" (Py.Value.tuple [(Py.toValue (__a0 : String))]); let _ ← Py.«gui».«bridge».«BridgeError».«__init__» __o __a0 400; Py.raiseObj "BridgeError" ["BridgeError", "Exception", "BaseException"] __o : Py.M Unit)
+  return ()
 
 def Py.«gui».«bridge».«dashboard_review_changes» («changes» : (List Py.«logic».«common».«changes».«FileChange»)) : Py.M String := do
   let mut «why» : String := default

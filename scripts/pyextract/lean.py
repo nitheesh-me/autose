@@ -63,6 +63,8 @@ class LTy:
             return "Float"
         if k in ("any", "ext", "ref"):
             return "Py.Value"
+        if k == "exc":
+            return "Py.Exc"
         if k == "opt":
             return f"(Option {self.args[0].lean()})"
         if k == "list":
@@ -102,6 +104,7 @@ EFFECTFUL_BUILTINS = {"builtins.print", "builtins.open", "builtins.input", "buil
                       "builtins.exit", "builtins.quit"}
 STR, INT, BOOL, UNIT, FLOAT = LTy("str"), LTy("int"), LTy("bool"), LTy("unit"), LTy("float")
 ANY = LTy("any")
+EXC = LTy("exc")  # a caught exception: `Py.Exc`
 BUILTIN_CLASSES = {"builtins.str": "str", "builtins.int": "int", "builtins.bool": "bool",
                    "builtins.float": "float", "builtins.list": "list", "builtins.dict": "dict",
                    "builtins.tuple": "tuple", "builtins.object": "object",
@@ -371,7 +374,10 @@ class Translator:
     def is_heap(self, info: N.TypeInfo) -> bool:
         """Objects of this class live on the heap: a plain class (built by assigning to ``self``),
         or a record whose attributes are assigned after construction."""
-        if info.is_enum or self.is_exception(info) or info.is_protocol:
+        if self.is_exception(info):
+            # Built by its own `__init__`: an object on the heap, carried by the raised `Exc`.
+            return any(b.fullname in self.classes and "__init__" in b.names for b in info.mro)
+        if info.is_enum or info.is_protocol:
             return False
         if not self.is_record(info):
             return True
@@ -1177,12 +1183,14 @@ class FnTranslator:
             out.append(ind + f"  {kw} {test} then")
             if var is not None:
                 self.exc_var.append(var.name)
+                self.locals[var.name] = EXC
                 out.append(ind + f"    let {ident(var.name)} := {ev}")
             self.exc_stack = getattr(self, "exc_stack", []) + [ev]
             out += self.block(body.body, d + 2)
             self.exc_stack.pop()
             if var is not None:
                 self.exc_var.pop()
+                self.locals.pop(var.name, None)
         out.append(ind + "  else")
         out.append(ind + f"    throw {ev}")
         return out
@@ -1202,30 +1210,63 @@ class FnTranslator:
                 isinstance(e.callee.node, N.TypeInfo):
             info = e.callee.node
             args = e.args
-            if any(k != N.ARG_POS for k in e.arg_kinds):
-                raise Unsupported("raise-kwargs")
         elif isinstance(e, (N.NameExpr, N.MemberExpr)) and isinstance(e.node, N.TypeInfo):
             info = e.node
         if info is None:
             raise Unsupported("raise-expr")
+        mro = [b.name for b in info.mro if b.fullname != "builtins.object"]
+        mro_code = "[" + ", ".join(lean_str(m) for m in mro) + "]"
+        if info.fullname in self.tr.classes and self.tr.is_heap(info):
+            return self.raise_object(info, e if isinstance(e, N.CallExpr) else None, mro_code)
         if info.fullname.startswith("builtins.") or info.fullname in self.tr.classes:
-            if info.fullname in self.tr.classes:
-                init = info.get("__init__")
-                if init is not None and init.node is not None and \
-                        getattr(init.node, "info", None) is not None and init.node.info.fullname in self.tr.classes:
-                    raise Unsupported("exception-with-init", info.fullname)
-            mro = [b.name for b in info.mro if b.fullname != "builtins.object"]
+            if any(k != N.ARG_POS for k in (e.arg_kinds if isinstance(e, N.CallExpr) else [])):
+                raise Unsupported("raise-kwargs")
             if not args:
                 msg = Tm('""', False, STR)
             elif len(args) == 1:
                 msg = self.to_str(self.expr(args[0]))
             else:
                 raise Unsupported("exception-args")
-            mro_code = "[" + ", ".join(lean_str(m) for m in mro) + "]"
             if msg.mon:
                 return f"Py.raise {lean_str(info.name)} {mro_code} (← {msg.code})"
             return f"Py.raise {lean_str(info.name)} {mro_code} {par(msg.code)}"
         raise Unsupported("raise-unknown", info.fullname)
+
+    def raise_object(self, info: N.TypeInfo, call: N.CallExpr | None, mro_code: str) -> str:
+        """``raise E(args)`` for an exception class with its own ``__init__``: the object on the heap
+        (``args`` set from the call, as ``BaseException.__new__`` does), then ``__init__``."""
+        self.res.uses_types.add(info.fullname)
+        pos: list[Tm] = []
+        named: dict[str, Tm] = {}
+        for a, k, nm in zip(call.args if call else [], call.arg_kinds if call else [],
+                            call.arg_names if call else [], strict=True):
+            if k == N.ARG_POS:
+                pos.append(self.expr(a))
+            elif k == N.ARG_NAMED:
+                named[nm] = self.expr(a)
+            else:
+                raise Unsupported("raise-star-args")
+        steps = [f"let __o ← Py.alloc {lean_str(info.fullname)}"]
+        bound: list[Tm] = []
+        for i, t in enumerate(pos):
+            v = f"__a{i}"
+            steps.append(f"let {v} ← {t.code}" if t.mon else f"let {v} := {t.code}")
+            bound.append(Tm(v, False, t.ty))
+        nbound: dict[str, Tm] = {}
+        for i, (nm, t) in enumerate(named.items()):
+            v = f"__k{i}"
+            steps.append(f"let {v} ← {t.code}" if t.mon else f"let {v} := {t.code}")
+            nbound[nm] = Tm(v, False, t.ty)
+        args_val = "[" + ", ".join(self.coerce(b, ANY).code for b in bound) + "]"
+        steps.append(f"Py.setAttr __o \"args\" (Py.Value.tuple {args_val})")
+        init = info.get("__init__")
+        if init is not None and isinstance(init.node, N.FuncDef) and init.node.fullname in self.tr.funcs:
+            obj = Tm("__o", False, ref_ty(info.fullname))
+            call_tm = self.call_function(init.node.fullname, [obj] + bound, [], call or init.node,
+                                         bound=True, coerce_result=False, named_pre=nbound)
+            steps.append(f"let _ ← {call_tm.code}")
+        steps.append(f"Py.raiseObj {lean_str(info.name)} {mro_code} __o")
+        return "(do " + "; ".join(steps) + " : Py.M Unit)"
 
     # ---------------------------------------------------------------- expressions
     def cond(self, e: N.Expression) -> Tm:
@@ -1248,6 +1289,8 @@ class FnTranslator:
             return Tm(_flatten_mon(bind([t], lambda cs: f"Py.Value.strM {par(cs[0])}", STR)), True, STR)
         if t.ty.kind == "ext":
             return self.ext(f"{t.ty.name}.__str__", "method", [t], STR)
+        if t.ty.kind == "exc":
+            return bind([t], lambda cs: f"{par(cs[0])}.msg", STR)
         if t.ty.kind in ("int", "bool", "unit") or (t.ty.kind == "opt" and t.ty.args[0].kind in ("str", "int", "bool")):
             return bind([t], lambda cs: f"Py.PyStr.str {par(cs[0])}", STR)
         if t.ty.kind == "user":
@@ -1458,6 +1501,8 @@ class FnTranslator:
                 self._bind_pattern(i, a)
 
     def name(self, e: N.NameExpr) -> Tm:
+        if e.name in self.exc_var and self.locals.get(e.name) == EXC:
+            return Tm(ident(e.name), False, EXC)
         if (e.name in self.locals and e.kind == N.LDEF) or (e.name in self.locals and e.node is None):
             t = Tm(ident(e.name), False, self.locals[e.name])
             return self.coerce(t, self.mtype(e))
@@ -1471,7 +1516,7 @@ class FnTranslator:
         if e.fullname == "builtins.None":
             return Tm("()", False, UNIT)
         if e.name in self.exc_var:
-            raise Unsupported("exception-object")
+            return Tm(ident(e.name), False, EXC)
         node = e.node
         if isinstance(node, N.Var) and node.fullname in self.tr.consts and self.is_ext_const(node):
             return self.ext_global(e.name, [], self.tr.ty(node.type).name)
@@ -1529,6 +1574,9 @@ class FnTranslator:
             return self.ext(f"{base.ty.name}.{e.name}", "attr", [base], self.mtype(e))
         if base.ty.kind == "ref":
             return self.ref_attr(base, e)
+        if base.ty.kind == "exc":
+            return self.coerce(Tm(_flatten_mon(bind([base], lambda cs: f"Py.Exc.attr {par(cs[0])} {lean_str(e.name)}",
+                                                    ANY)), True, ANY), self.mtype(e))
         if base.ty.kind == "user":
             info = self.tr.classes.get(base.ty.pyname)
             if info is not None and info.is_enum and e.name == "value":
@@ -2020,6 +2068,16 @@ class FnTranslator:
                     if callee.name == "__init__":
                         return Tm("(pure ())", True, UNIT)
                     break
+                if base.fullname.startswith("builtins.") and self.tr.is_exception(base) and callee.name == "__init__":
+                    # `BaseException.__init__(*args)`: it sets `args`.
+                    me = self.f.arguments[0].variable.name
+                    if any(k != N.ARG_POS for k in e.arg_kinds):
+                        raise Unsupported("super-call", "exception keywords")
+                    vals = [self.coerce(self.expr(a), ANY) for a in e.args]
+                    return Tm(_flatten_mon(bind(vals, lambda cs: f"Py.setAttr {ident(me)} \"args\" (Py.Value.tuple ["
+                                                + ", ".join(cs) + "])", UNIT)) if any(v.mon for v in vals)
+                              else f"Py.setAttr {ident(me)} \"args\" (Py.Value.tuple [" + ", ".join(v.code for v in vals) + "])",
+                              True, UNIT)
                 node = sym.node.func if isinstance(sym.node, N.Decorator) else sym.node
                 if isinstance(node, N.FuncDef) and node.fullname in self.tr.funcs:
                     me = self.f.arguments[0].variable.name
@@ -2074,7 +2132,8 @@ class FnTranslator:
 
     def call_function(self, full: str, pre: list[Tm], args: list[N.Expression], e: N.Expression,
                       kinds: list[N.ArgKind] | None = None, names: list[str | None] | None = None,
-                      bound: bool = False, coerce_result: bool = True, skip_first: bool = False) -> Tm:
+                      bound: bool = False, coerce_result: bool = True, skip_first: bool = False,
+                      named_pre: dict[str, Tm] | None = None) -> Tm:
         if full not in self.tr.funcs:
             raise Unsupported("call:" + full)
         f = self.tr.funcs[full]
@@ -2103,6 +2162,10 @@ class FnTranslator:
                 slots[pnames.index(nm)] = a
             else:
                 raise Unsupported("call-star-args")
+        for nm, tm in (named_pre or {}).items():
+            if nm not in pnames:
+                raise Unsupported("call-kwargs-into-**", full)
+            slots[pnames.index(nm)] = tm
         ct = f.type
         arg_types = ct.arg_types[1:] if skip_first else ct.arg_types
         tms: list[Tm] = []

@@ -13,3 +13,16 @@ def Py.«logic».«user_config».«_DIRECTORY_MODE» : Int :=
 
 def Py.«logic».«user_config».«__all__» : (List String) :=
   ["USER_CONFIG_FILENAME", "user_config_dir", "user_config_file", "atomic_write_text", "ensure_private_dir", "read_yaml_mapping", "save_default_inference", "update_yaml_scalars"]
+
+def Py.«logic».«user_config».«_read_text» («path» : Py.Value) : Py.M String := do
+  if (← (do let __v2 ← (do let __v1 ← Py.ext "pathlib.Path.is_file" [«path»]; (Py.fromValue __v1 : Py.M Bool)); pure (!__v2))) then
+    return ""
+  try
+    return (← (do let __v4 ← Py.ext "pathlib.Path.read_text" [«path», (Py.Value.dict [(Py.Value.str "encoding", (Py.toValue ("utf-8" : String)))])]; (Py.fromValue __v4 : Py.M String)))
+  catch __e3 =>
+    if __e3.isa "OSError" then
+      let «exc» := __e3
+      Py.raise "ConfigurationError" ["ConfigurationError", "AutoSEError", "Exception", "BaseException"] (← (do let __v6 ← (do let __v5 ← Py.ext "pathlib.Path.__str__" [«path»]; (Py.fromValue __v5 : Py.M String)); pure (("could not read " ++ __v6 ++ ": " ++ «exc».msg))))
+    else
+      throw __e3
+  Py.builtinRaise "RuntimeError" "fell off the end"

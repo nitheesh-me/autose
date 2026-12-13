@@ -4,6 +4,11 @@ set_option maxRecDepth 100000
 
 namespace Py.Unicode
 
+/-- The Unicode version these tables follow. CPython 3.11, 3.12 and 3.13 ship different
+versions, which disagree on characters outside the Basic Multilingual Plane; the tests
+compare against an interpreter with this version only. -/
+def version : String := "14.0.0"
+
 def lowerMap : Array (UInt32 × String) := #[
   (65, "\u0061"),
   (66, "\u0062"),

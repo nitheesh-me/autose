@@ -82,6 +82,34 @@ instance : Py.FromValue Py.«logic».«inference».«types».«StreamChunk» whe
 def Py.«logic».«inference».«types».«StreamChunk».«is_final» («self» : Py.«logic».«inference».«types».«StreamChunk») : Py.M Bool := do
   return «self».«result».isSome
 
+def Py.«logic».«inference».«types».«ToolCall».«from_payload» («payload» : (Py.Dict Py.Value Py.Value)) («fallback_index» : Int) : Py.M Py.«logic».«inference».«types».«ToolCall» := do
+  let mut «function» : Py.Value := default
+  let mut «raw» : Py.Value := default
+  let mut «call_id» : String := default
+  let mut «name» : String := default
+  let mut «raw_text» : String := default
+  let mut «parsed» : Py.Value := default
+  «function» := (if Py.truthy («payload».getD (Py.toValue ("function" : String)) Py.Value.none) then («payload».getD (Py.toValue ("function" : String)) Py.Value.none) else (Py.toValue ((Py.Dict.ofList []) : (Py.Dict Py.Value Py.Value))))
+  «raw» := (← Py.Value.get «function» (Py.toValue ("arguments" : String)) (Py.toValue ("" : String)))
+  «call_id» := (← Py.Value.strM (if Py.truthy («payload».getD (Py.toValue ("id" : String)) Py.Value.none) then («payload».getD (Py.toValue ("id" : String)) Py.Value.none) else (Py.toValue (("call_" ++ Py.PyStr.str «fallback_index») : String))))
+  «name» := (← (do let __v2 ← (do let __b1 ← Py.Value.get «function» (Py.toValue ("name" : String)) Py.Value.none; pure (if Py.truthy __b1 then __b1 else (Py.toValue ("" : String)))); Py.Value.strM __v2))
+  if (Py.Value.isa «raw» "dict") then
+    return (← (do let __v8 ← (do let __v4 ← (do let __v3 ← (Py.fromValue «raw» : Py.M (Py.Dict Py.Value Py.Value)); (Py.fromValue (Py.toValue (__v3 : (Py.Dict Py.Value Py.Value))) : Py.M (Py.Dict String Py.Value))); pure ((Py.Dict.ofList ((__v4.entries))))); let __v9 ← (do let __v7 ← (do let __v6 ← (do let __v5 ← (Py.fromValue «raw» : Py.M (Py.Dict Py.Value Py.Value)); pure ((Py.toValue (__v5 : (Py.Dict Py.Value Py.Value))))); Py.ext "json.dumps" [__v6, (Py.Value.dict [(Py.Value.str "ensure_ascii", (Py.toValue (false : Bool)))])]); (Py.fromValue __v7 : Py.M String)); pure (({ «id» := «call_id», «name» := «name», «arguments» := __v8, «raw_arguments» := __v9, «parse_error» := "" } : Py.«logic».«inference».«types».«ToolCall»))))
+  «raw_text» := (← (do if (Py.Value.isa «raw» "str") then (Py.fromValue «raw» : Py.M String) else Py.Value.strM «raw»))
+  if !(Py.truthy (Py.Str.strip «raw_text»)) then
+    return ({ «id» := «call_id», «name» := «name», «arguments» := (Py.Dict.ofList []), «raw_arguments» := «raw_text», «parse_error» := "" } : Py.«logic».«inference».«types».«ToolCall»)
+  try
+    «parsed» := (← Py.ext "json.loads" [(Py.toValue («raw_text» : String))])
+  catch __e10 =>
+    if __e10.isa "JSONDecodeError" then
+      let «exc» := __e10
+      return ({ «id» := «call_id», «name» := «name», «arguments» := Py.Dict.empty, «raw_arguments» := «raw_text», «parse_error» := ("could not parse tool arguments as JSON: " ++ «exc».msg) } : Py.«logic».«inference».«types».«ToolCall»)
+    else
+      throw __e10
+  if !(Py.Value.isa «parsed» "dict") then
+    return ({ «id» := «call_id», «name» := «name», «arguments» := Py.Dict.empty, «raw_arguments» := «raw_text», «parse_error» := "tool arguments must be a JSON object" } : Py.«logic».«inference».«types».«ToolCall»)
+  return (← (do let __v12 ← (do let __v11 ← (Py.fromValue «parsed» : Py.M (Py.Dict Py.Value Py.Value)); (Py.fromValue (Py.toValue (__v11 : (Py.Dict Py.Value Py.Value))) : Py.M (Py.Dict String Py.Value))); pure (({ «id» := «call_id», «name» := «name», «arguments» := __v12, «raw_arguments» := «raw_text», «parse_error» := "" } : Py.«logic».«inference».«types».«ToolCall»))))
+
 def Py.«logic».«inference».«types».«ToolCall».«to_payload» («self» : Py.«logic».«inference».«types».«ToolCall») : Py.M (Py.Dict Py.Value Py.Value) := do
   return (Py.Dict.ofList [((Py.toValue ("id" : String)), (Py.toValue («self».«id» : String))), ((Py.toValue ("type" : String)), (Py.toValue ("function" : String))), ((Py.toValue ("function" : String)), (Py.toValue ((Py.Dict.ofList [((Py.toValue ("name" : String)), (Py.toValue («self».«name» : String))), ((Py.toValue ("arguments" : String)), (Py.toValue ((if Py.truthy «self».«raw_arguments» then «self».«raw_arguments» else "{}") : String)))]) : (Py.Dict Py.Value Py.Value))))])
 
