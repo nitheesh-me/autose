@@ -9,6 +9,8 @@ arcs they took. Here every node of Python's AST, every alternative of CPython's 
   coverage.py saw missed;
 * missed - it never ran (a file the tests never import counts as wholly missed).
 
+The grammar's rules are drawn in the report's Python grammar tab (grammar_coverage, view "c").
+
 Lines coverage.py does not count (docstrings, `pragma: no cover`) are left out.
 """
 
@@ -107,17 +109,11 @@ def compute(root: Path, filecov: dict[str, Any] | None, man: dict[str, Any] | No
                          "total": ex + pa + mi, "variant": " · " in c})
         groups.append({"asdl": asdl, "rows": rows})
 
-    def classify(rel: str, line: int) -> int | None:
-        fs = states.get(rel)
-        st = fs.state(line) if fs else None
-        return None if st is None else (0 if st != MISSED else 1)
-
-    gr = grammar_coverage.rules_view(grammar_coverage.alt_hits(root, cache), classify)
     plain = [v for k, v in counts.items() if " · " not in k]
     return {
         "source": source,
         "nodes": [sum(v[0] for v in plain), sum(v[1] for v in plain), sum(v[2] for v in plain)],
-        "groups": groups, "grammar": gr,
-        "defs": {k: v for k, v in defs.items()},
+        "groups": groups,
+        "defs": dict(defs),
         "files_measured": sum(1 for r in states if r in filecov), "files": len(states),
     }

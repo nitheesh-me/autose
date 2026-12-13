@@ -821,7 +821,7 @@ class Site:
         """Grammar coverage (railroad diagrams of CPython's PEG grammar), the code treemap, and the
         AST node table behind them. Charts follow the report's one-hue sequential scale; every chart
         has hover/focus details and a table view."""
-        a, gr = x.get("ast"), x.get("grammar")
+        a = x.get("ast")
         if not a:
             return ""
 
@@ -848,15 +848,18 @@ class Site:
             for r in gaps)
 
         rr_html, rr_tiles = "", ""
+        gr = self.m.get("grammar")
         if gr:
+            tm_ = gr["totals"]["m"]
             rr_tiles = f"""
-  <div class="tile"><span class="lbl">Grammar rules supported</span>
-    <span class="big">{gr["rules_supported"]}<span class="of">/ {gr["rules_used"]}</span></span>
+  <div class="tile"><span class="lbl">Grammar rules modelled</span>
+    <span class="big">{tm_["rules_good"]}<span class="of">/ {tm_["rules_used"]}</span></span>
     <span class="small muted">used in <code>src/</code>; {gr["rules_total"]} in the grammar</span></div>
-  <div class="tile"><span class="lbl">Alternatives supported</span>
-    <span class="big">{gr["alts_supported"]}<span class="of">/ {gr["alts_used"]}</span></span>
+  <div class="tile"><span class="lbl">Alternatives modelled</span>
+    <span class="big">{tm_["alts_good"]}<span class="of">/ {tm_["alts_used"]}</span></span>
     <span class="small muted">used in <code>src/</code>; {gr["alts_total"]} in the grammar</span></div>"""
-            rr_html = self.rules_html(gr, "lie in translated definitions")
+            rr_html = ('<p>Every rule of the grammar, with what is modelled highlighted part by part: '
+                       '<a href="../grammar/index.html">Python grammar</a>.</p>')
 
         # -- treemap: packages > modules > definitions, area = AST nodes
         sizes = a.get("def_nodes", {})
@@ -931,7 +934,7 @@ definitions and how many are translated: the table view behind the charts above.
     def gx_css(self) -> str:
         """The charts' stylesheet: one validated sequential blue ramp, stepped for each theme."""
         return """<style>
-.gx { --q0:#84b9f3; --q1:#519ced; --q2:#2370cd; --q3:#1757ac; --q4:#0e3d7e; --qt:#e3eefb; --qf:#2370cd;
+.gx { --crit:#dc3c3d; --q0:#84b9f3; --q1:#519ced; --q2:#2370cd; --q3:#1757ac; --q4:#0e3d7e; --qt:#e3eefb; --qf:#2370cd;
       --off:#c3c8d0; --offi:#333; }
 :root[data-theme="dark"] .gx { --q0:#1757ac; --q1:#2370cd; --q2:#338ced; --q3:#6aabf1; --q4:#b6d5f8;
       --qt:#22324a; --qf:#6aabf1; --off:#4b505c; --offi:#ddd; }
@@ -950,9 +953,10 @@ definitions and how many are translated: the table view behind the charts above.
 .gx .sw.q0 { background:var(--q0); } .gx .sw.q1 { background:var(--q1); } .gx .sw.q2 { background:var(--q2); }
 .gx .sw.q3 { background:var(--q3); } .gx .sw.q4 { background:var(--q4); }
 .gx .sw.dash { background:repeating-linear-gradient(90deg, var(--text-2,#888) 0 5px, transparent 5px 9px); height:2px; }
+.gx .sw.crit { background:var(--crit); }
 .gx .sw.on { background:var(--qf); } .gx .sw.off { background:var(--off); }
 .gx details.rule { border-top:1px solid var(--edge,#ddd); padding:.25em 0; }
-.gx details.rule > summary { display:grid; grid-template-columns:minmax(14em,20em) 130px 8em 4em 1fr; gap:.6em; align-items:center; cursor:pointer; }
+.gx details.rule > summary { display:grid; grid-template-columns:minmax(14em,20em) 9em 12em 1fr; gap:.6em; align-items:center; cursor:pointer; }
 .gx details.rule[open] > summary { font-weight:600; }
 .gx details.rule:target { background:color-mix(in srgb, var(--qf) 8%, transparent); }
 .gx .rrwrap { overflow-x:auto; padding:.4em 0; }
@@ -962,11 +966,34 @@ definitions and how many are translated: the table view behind the charts above.
 .gx svg.railroad-diagram text { font:12px ui-monospace, monospace; fill:var(--text,#222); text-anchor:middle; }
 .gx svg.railroad-diagram text.comment { font:italic 11px system-ui, sans-serif; fill:var(--text-2,#666); }
 .gx svg.railroad-diagram g.non-terminal a text { text-decoration:underline; fill:var(--pen, var(--qf)); }
-.gx g.alt.alt-q0 path, .gx g.alt.alt-q0 rect { stroke:var(--q0); } .gx g.alt.alt-q1 path, .gx g.alt.alt-q1 rect { stroke:var(--q1); }
-.gx g.alt.alt-q2 path, .gx g.alt.alt-q2 rect { stroke:var(--q2); } .gx g.alt.alt-q3 path, .gx g.alt.alt-q3 rect { stroke:var(--q3); }
-.gx g.alt.alt-q4 path, .gx g.alt.alt-q4 rect { stroke:var(--q4); }
-.gx g.alt[class*="alt-q"] path { stroke-width:3; }
-.gx g.alt.alt-none path, .gx g.alt.alt-none rect { stroke-dasharray:4 3; opacity:.6; }
+.gx.view-m g.alt.m-zero > g path, .gx.view-m g.alt.m-zero > g rect { stroke:var(--crit); stroke-width:3; }
+.gx.view-m g.alt.m-zero text.comment { fill:var(--crit); font-weight:600; }
+.gx.view-m g.part.m-zero path, .gx.view-m g.part.m-zero rect { stroke:var(--crit) !important; stroke-width:3; }
+.gx.view-c g.alt.c-zero > g path, .gx.view-c g.alt.c-zero > g rect { stroke:var(--crit); stroke-width:3; }
+.gx.view-c g.alt.c-zero text.comment { fill:var(--crit); font-weight:600; }
+.gx.view-c g.part.c-zero path, .gx.view-c g.part.c-zero rect { stroke:var(--crit) !important; stroke-width:3; }
+.gx.view-m g.alt.m-q0 > g path, .gx.view-m g.alt.m-q0 > g rect { stroke:var(--q0); }
+.gx.view-m g.alt.m-q1 > g path, .gx.view-m g.alt.m-q1 > g rect { stroke:var(--q1); }
+.gx.view-m g.alt.m-q2 > g path, .gx.view-m g.alt.m-q2 > g rect { stroke:var(--q2); }
+.gx.view-m g.alt.m-q3 > g path, .gx.view-m g.alt.m-q3 > g rect { stroke:var(--q3); }
+.gx.view-m g.alt.m-q4 > g path, .gx.view-m g.alt.m-q4 > g rect { stroke:var(--q4); }
+.gx.view-m g.alt[class*="m-q"] > g path { stroke-width:3; }
+.gx.view-m g.alt.m-none path, .gx.view-m g.alt.m-none rect { stroke-dasharray:4 3; opacity:.55; }
+.gx.view-m g.part.m-none path, .gx.view-m g.part.m-none rect { stroke-dasharray:3 3; stroke:var(--text-2,#888) !important; opacity:.7; }
+.gx.view-m g.part.m-once > path { stroke-dasharray:3 3; }
+.gx.view-m .vm-other { }
+.gx.view-c g.alt.c-q0 > g path, .gx.view-c g.alt.c-q0 > g rect { stroke:var(--q0); }
+.gx.view-c g.alt.c-q1 > g path, .gx.view-c g.alt.c-q1 > g rect { stroke:var(--q1); }
+.gx.view-c g.alt.c-q2 > g path, .gx.view-c g.alt.c-q2 > g rect { stroke:var(--q2); }
+.gx.view-c g.alt.c-q3 > g path, .gx.view-c g.alt.c-q3 > g rect { stroke:var(--q3); }
+.gx.view-c g.alt.c-q4 > g path, .gx.view-c g.alt.c-q4 > g rect { stroke:var(--q4); }
+.gx.view-c g.alt[class*="c-q"] > g path { stroke-width:3; }
+.gx.view-c g.alt.c-none path, .gx.view-c g.alt.c-none rect { stroke-dasharray:4 3; opacity:.55; }
+.gx.view-c g.part.c-none path, .gx.view-c g.part.c-none rect { stroke-dasharray:3 3; stroke:var(--text-2,#888) !important; opacity:.7; }
+.gx.view-c g.part.c-once > path { stroke-dasharray:3 3; }
+.gx.view-c .vm-other { }
+.gx.view-m .vmeter.v-c, .gx.view-c .vmeter.v-m { display:none; }
+.gx .vmeter.zero .num { color:var(--crit); font-weight:600; }
 .gx details.gtext pre { font-size:.8em; white-space:pre-wrap; margin:.3em 0; }
 .gx .tm { width:100%; max-width:1180px; height:auto; display:block; }
 .gx .tm rect.d { stroke:var(--sheet,#fff); stroke-width:1; }
@@ -981,45 +1008,50 @@ definitions and how many are translated: the table view behind the charts above.
 .gx th.sort { cursor:pointer; user-select:none; } .gx th.sort::after { content:" ↕"; color:var(--text-2,#888); }
 </style>"""
 
-    def rules_html(self, gr: dict, good: str) -> str:
-        """Every grammar rule as a collapsible railroad diagram; `good` says what a shaded track
-        counts ("lie in translated definitions", "the tests execute")."""
+    def rules_html(self, gr: dict) -> str:
+        """Every rule of the grammar as a collapsible railroad diagram, both views (modelled: in
+        translated definitions; covered: executed by the tests), switched by the view control."""
         def pct(t: int, n: int) -> str:
             return f"{round(100 * t / n)}%" if n else "–"
 
-        def meter(t: int, n: int) -> str:
+        def meter(v: str, t: int, n: int) -> str:
             w = 100 * t / n if n else 0
-            return f'<span class="qm" aria-hidden="true"><span style="width:{w:.1f}%"></span></span>'
+            zero = " zero" if n and not t else ""
+            return (f'<span class="vmeter v-{v}{zero}" title="{t:,} of {n:,}"><span class="qm" aria-hidden="true">'
+                    f'<span style="width:{w:.1f}%"></span></span> <span class="num">{"✗ 0%" if zero else pct(t, n)}</span></span>')
 
         items = []
         for r in gr["rules"]:
-            used = sum(1 for al in r["alts"] if al["total"])
-            gap = any(al["total"] and al["translated"] < al["total"] for al in r["alts"])
-            body = (r["svg"] or '<p class="small muted">Not used in <code>src/</code>.</p>')
+            n = r["m"][1]
+            used = sum(1 for al in r["alts"] if al["m"][1])
+            gap_m = any(al["m"][1] and al["m"][0] < al["m"][1] for al in r["alts"])
+            gap_c = any(al["c"][1] and al["c"][0] < al["c"][1] for al in r["alts"])
             items.append(
                 f'<details class="rule" id="rule-{e(r["name"])}" data-name="{e(r["name"])}" '
-                f'data-used="{int(bool(r["total"]))}" data-gap="{int(gap)}">'
-                f'<summary><code class="rn">{e(r["name"])}</code>{meter(r["translated"], r["total"])}'
-                f'<span class="num">{r["translated"]:,} / {r["total"]:,}</span>'
-                f'<span class="num">{pct(r["translated"], r["total"])}</span>'
+                f'data-used="{int(bool(n))}" data-gapm="{int(gap_m)}" data-gapc="{int(gap_c)}">'
+                f'<summary><code class="rn">{e(r["name"])}</code>'
+                f'<span class="num small">{n:,} matches</span>'
+                f'<span class="vms">{meter("m", *r["m"])}{meter("c", *r["c"])}</span>'
                 f'<span class="small muted">{used} of {len(r["alts"])} alternatives used</span></summary>'
-                f'<div class="rrwrap">{body}</div>'
+                f'<div class="rrwrap">{r["svg"]}</div>'
                 f'<details class="gtext"><summary class="small muted">grammar text</summary>'
                 f'<pre>{e(r["text"])}</pre></details></details>')
         legend = "".join(f'<span class="sw q{i}"></span><span class="lt">{20 * i}–{20 * i + 20}%</span>'
                          for i in range(5))
+        cov = "" if gr.get("has_coverage") else " disabled"
         return f"""
-<h3>Rule by rule</h3>
-<p class="small muted">Each rule of the grammar as a railroad diagram: one track per alternative, shaded by the
-share of its matches in <code>src/</code> that {e(good)}, with the counts on the track; a dashed track is not
-used in <code>src/</code>. Click a rule name inside a diagram to go to that rule.</p>
+<div class="controls viewswitch" role="radiogroup" aria-label="What to highlight">
+  <span class="small muted">Highlight:</span>
+  <label><input type="radio" name="gview" value="m" checked> modelled (in translated definitions)</label>
+  <label><input type="radio" name="gview" value="c" id="view-c"{cov}> covered (executed by the tests)</label>
+</div>
 <div class="controls">
   <input type="search" id="rrq" placeholder="Find a rule…" aria-label="Find a grammar rule">
-  <label><input type="checkbox" id="rrgap"> Only rules with gaps</label>
-  <label><input type="checkbox" id="rrunused"> Show rules unused in src/</label>
+  <label><input type="checkbox" id="rrgap"> Only rules with gaps in this view</label>
+  <label><input type="checkbox" id="rrused"> Only rules used in src/</label>
   <button type="button" id="rropen">Expand all</button> <button type="button" id="rrclose">Collapse all</button>
 </div>
-<div class="legend" aria-hidden="true">{legend}<span class="sw dash"></span><span class="lt">unused in src/</span></div>
+<div class="legend" aria-hidden="true"><span class="sw crit"></span><span class="lt">✗ occurs in src/, none of it modelled / run</span>{legend}<span class="sw dash"></span><span class="lt">never occurs in src/</span></div>
 <div class="rules" id="rrlist">{"".join(items)}</div>"""
 
     def treemap_svg(self, entries: list[dict], aria: str) -> str:
@@ -1071,17 +1103,20 @@ used in <code>src/</code>. Click a rule name inside a diagram to go to that rule
 (function () {
   var root = document.getElementById("gx");
   function $(id) { return document.getElementById(id); }
-  var rrq = $("rrq"), rrgap = $("rrgap"), rrunused = $("rrunused");
+  var rrq = $("rrq"), rrgap = $("rrgap"), rrused = $("rrused");
+  function view() { var c = root.querySelector('input[name="gview"]:checked'); return c ? c.value : "m"; }
   function rr() {
     if (!rrq) return;
-    var t = rrq.value.toLowerCase();
+    var t = rrq.value.toLowerCase(), v = view();
+    root.classList.remove("view-m", "view-c"); root.classList.add("view-" + v);
     root.querySelectorAll("details.rule").forEach(function (d) {
-      d.hidden = (t && d.dataset.name.indexOf(t) < 0) || (rrgap.checked && d.dataset.gap !== "1")
-        || (!rrunused.checked && d.dataset.used !== "1" && !t);
+      d.hidden = (t && d.dataset.name.indexOf(t) < 0) || (rrgap.checked && d.dataset["gap" + v] !== "1")
+        || (rrused.checked && d.dataset.used !== "1");
     });
   }
+  root.querySelectorAll('input[name="gview"]').forEach(function (r) { r.addEventListener("change", rr); });
   if (rrq) {
-    rrq.addEventListener("input", rr); rrgap.addEventListener("change", rr); rrunused.addEventListener("change", rr);
+    rrq.addEventListener("input", rr); rrgap.addEventListener("change", rr); rrused.addEventListener("change", rr);
     $("rropen").addEventListener("click", function () { root.querySelectorAll("details.rule:not([hidden])").forEach(function (d) { d.open = true; }); });
     $("rrclose").addEventListener("click", function () { root.querySelectorAll("details.rule").forEach(function (d) { d.open = false; }); });
     rr();
@@ -1111,6 +1146,62 @@ used in <code>src/</code>. Click a rule name inside a diagram to go to that rule
 })();
 </script>"""
 
+    def grammar_page(self) -> None:
+        """The Python grammar tab: CPython's full grammar as railroad diagrams, every rule and every
+        alternative, highlighting part by part what is modelled (in translated definitions) or
+        covered (executed by the tests)."""
+        g = self.m.get("grammar")
+        crumbs = [("Overview", "index.html"), ("Python grammar", "")]
+        if not g:
+            self.page("grammar/index.html", "Python grammar", "grammar",
+                      '<header class="page-head"><h1>Python grammar</h1><p class="doc">Not computed for this '
+                      'report.</p></header>', crumbs)
+            return
+        tm, tc = g["totals"]["m"], g["totals"]["c"]
+        cov_tiles = (f"""
+  <div class="tile"><span class="lbl">Covered by the tests</span>
+    <span class="big">{tc["alts_good"]}<span class="of">/ {tc["alts_used"]}</span></span>
+    <span class="small muted">alternatives used in <code>src/</code> that the tests execute; rules {tc["rules_good"]} / {tc["rules_used"]}</span></div>"""
+                     if g.get("has_coverage") else
+                     '<div class="tile"><span class="lbl">Covered by the tests</span><span class="big">–</span>'
+                     '<span class="small muted">build the report with <code>--run-coverage</code></span></div>')
+        body = f"""{self.gx_css()}
+<div class="gx view-m" id="gx">
+<header class="page-head">
+  <p class="eyebrow">The language, rule by rule</p>
+  <h1>Python grammar</h1>
+  <p class="doc">CPython's grammar in full: every rule of <code>Grammar/python.gram</code> (Python 3.11, the source
+  of the <a href="https://docs.python.org/3.11/reference/grammar.html">Full Grammar specification</a>) as a railroad
+  diagram, every alternative a track. <code>src/</code> is parsed with a parser generated from this grammar, and each
+  match is counted where it occurs. Switch what the shading shows: <em>modelled</em>, the share of matches that lie in
+  definitions translated to Lean; <em>covered</em>, the share the tests execute. Inside a track, an optional part that
+  never occurs, or a repetition that never repeats, is dashed. Rules that only word error messages
+  (<code>invalid_…</code>) are left out.</p>
+</header>
+<div class="tiles">
+  <div class="tile"><span class="lbl">Rules and alternatives</span>
+    <span class="big">{g["rules_total"]}<span class="of"> rules</span></span>
+    <span class="small muted">{g["alts_total"]} alternatives; {tm["rules_used"]} rules and {tm["alts_used"]} alternatives used in <code>src/</code></span></div>
+  <div class="tile"><span class="lbl">Modelled in Lean</span>
+    <span class="big">{tm["alts_good"]}<span class="of">/ {tm["alts_used"]}</span></span>
+    <span class="small muted">alternatives used in <code>src/</code> with translated matches; rules {tm["rules_good"]} / {tm["rules_used"]}</span></div>
+  {cov_tiles}
+</div>
+<section><h2 id="rules">Every rule</h2>
+{self.rules_html(g)}
+</section>
+{self.gx_script()}
+<script>
+(function () {{
+  if (location.hash === "#view-c") {{
+    var r = document.querySelector('input[name="gview"][value="c"]');
+    if (r && !r.disabled) {{ r.checked = true; r.dispatchEvent(new Event("change")); }}
+  }}
+}})();
+</script>
+</div>"""
+        self.page("grammar/index.html", "Python grammar", "grammar", body, crumbs, wide=True)
+
     def ast_coverage(self) -> None:
         """The AST coverage tab: Python's AST and grammar as covered by the coverage tool."""
         c = self.m.get("astcov")
@@ -1128,7 +1219,8 @@ used in <code>src/</code>. Click a rule name inside a diagram to go to that rule
 
         ex, pa, mi = c["nodes"]
         n = ex + pa + mi
-        gr = c["grammar"]
+        gr = (self.m.get("grammar") or {}).get("totals", {}).get("c", {})
+        gtot = self.m.get("grammar") or {}
 
         def bin_cls(d: list[int]) -> str:
             run = d[0] + d[1]
@@ -1210,14 +1302,15 @@ used in <code>src/</code>. Click a rule name inside a diagram to go to that rule
   <div class="tile"><span class="lbl">AST nodes executed</span><span class="big">{pct(ex + pa, n)}</span>
     <span class="small muted">{ex + pa:,} of {n:,}; {pa:,} in a branch with an arm missed</span></div>
   <div class="tile"><span class="lbl">Grammar rules exercised</span>
-    <span class="big">{gr["rules_supported"]}<span class="of">/ {gr["rules_used"]}</span></span>
-    <span class="small muted">used in <code>src/</code>; {gr["rules_total"]} in the grammar</span></div>
+    <span class="big">{gr.get("rules_good", 0)}<span class="of">/ {gr.get("rules_used", 0)}</span></span>
+    <span class="small muted">used in <code>src/</code>; {gtot.get("rules_total", 0)} in the grammar</span></div>
   <div class="tile"><span class="lbl">Alternatives exercised</span>
-    <span class="big">{gr["alts_supported"]}<span class="of">/ {gr["alts_used"]}</span></span>
-    <span class="small muted">used in <code>src/</code>; {gr["alts_total"]} in the grammar</span></div>
+    <span class="big">{gr.get("alts_good", 0)}<span class="of">/ {gr.get("alts_used", 0)}</span></span>
+    <span class="small muted">used in <code>src/</code>; {gtot.get("alts_total", 0)} in the grammar</span></div>
 </div>
 <section><h2 id="grammar">Grammar production coverage</h2>
-{self.rules_html(gr, "the tests execute")}
+<p>Every rule of the grammar, with what the tests execute highlighted part by part:
+<a href="../grammar/index.html#view-c">Python grammar</a> (switch to <em>covered</em>).</p>
 </section>
 <section><h2 id="treemap">Where the code is executed</h2>
 <p class="doc">Every definition in <code>src/</code> as a tile sized by its AST nodes, grouped by package and module, shaded by
@@ -1348,6 +1441,7 @@ refused functions. Fixing from the top brings in the most code.</p>
         self.about()
         self.extraction()
         self.ast_coverage()
+        self.grammar_page()
         self.data()
 
 

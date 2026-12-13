@@ -11,7 +11,7 @@ from collections import Counter, defaultdict
 from pathlib import Path
 from typing import Any
 
-from . import ast_coverage, grammar_coverage
+from . import ast_coverage
 
 
 def _root_blocker(name: str, fns: dict[str, dict[str, Any]], types: dict[str, dict[str, Any]],
@@ -38,15 +38,6 @@ def _root_blocker(name: str, fns: dict[str, dict[str, Any]], types: dict[str, di
         out = key
     memo[name] = out
     return out
-
-
-def _grammar(root: Path, man: dict[str, Any]) -> dict[str, Any] | None:
-    """Coverage of CPython's grammar; none (and the report says so) if it cannot be computed."""
-    try:
-        return grammar_coverage.compute(root, man, root / "build" / "report-cache")
-    except Exception as exc:  # noqa: BLE001 - the report still renders without this section
-        print(f"report: grammar coverage skipped: {type(exc).__name__}: {exc}")
-        return None
 
 
 def load(root: Path, commit: str, repo: str) -> dict[str, Any] | None:
@@ -95,5 +86,4 @@ def load(root: Path, commit: str, repo: str) -> dict[str, Any] | None:
         "modules": [{"module": m, "ok": a, "total": t} for m, (a, t) in sorted(by_mod.items())],
         "functions": {r["name"]: r for r in rows},
         "ast": ast_coverage.compute(root, man),
-        "grammar": _grammar(root, man),
     }

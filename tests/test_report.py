@@ -452,9 +452,10 @@ def test_squarify_fills_the_rectangle_in_proportion():
 
 
 def test_grammar_coverage_counts_alternatives_by_definition(tmp_path):
-    """The grammar parser charges each matched alternative to the definition holding it: a `with`
-    in a refused function is an untranslated match of with_stmt, a `return` in a translated one a
-    translated match of return_stmt."""
+    """The grammar parser charges each matched alternative to the definition holding it (the
+    modelled view): a `with` in a refused function is an unmodelled match of with_stmt, a `return`
+    in a translated one a modelled match of return_stmt. Every rule is drawn, used or not, and an
+    optional part that never occurs is marked."""
     from scripts.report import grammar_coverage
 
     (tmp_path / "src").mkdir()
@@ -468,10 +469,12 @@ def test_grammar_coverage_counts_alternatives_by_definition(tmp_path):
         "m.ok": {"module": "m", "line": 1, "end_line": 2, "ok": True},
         "m.bad": {"module": "m", "line": 3, "end_line": 5, "ok": False},
     }, "types": {}}
-    cov = grammar_coverage.compute(tmp_path, man, tmp_path / "cache")
+    cov = grammar_coverage.compute(tmp_path, man, None, tmp_path / "cache")
     rules = {r["name"]: r for r in cov["rules"]}
-    assert (rules["return_stmt"]["translated"], rules["return_stmt"]["total"]) == (1, 1)
-    assert (rules["with_stmt"]["translated"], rules["with_stmt"]["total"]) == (0, 1)
-    assert "railroad-diagram" in rules["with_stmt"]["svg"]
-    assert rules["lambdef"]["total"] == 0 and rules["lambdef"]["svg"] == ""
+    assert rules["return_stmt"]["m"] == [1, 1]
+    assert rules["with_stmt"]["m"] == [0, 1]
+    assert "railroad-diagram" in rules["with_stmt"]["svg"] and "railroad-diagram" in rules["lambdef"]["svg"]
+    assert rules["lambdef"]["m"] == [0, 0]
+    # `with p:` has no `TYPE_COMMENT`: that optional part never occurs.
+    assert "part m-none" in rules["with_stmt"]["svg"]
     assert not any(r["name"].startswith("invalid_") for r in cov["rules"])

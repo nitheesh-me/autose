@@ -15,7 +15,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from . import assemble, astcov, covdata, extraction, inputs
+from . import assemble, astcov, covdata, extraction, grammar_coverage, inputs
 from .models import Models
 from .render import Site
 
@@ -275,10 +275,15 @@ def main(argv: list[str] | None = None) -> int:
     model = assemble.build(inp, models)
     model["extraction"] = extraction.load(root, model["meta"]["commit"], model["meta"]["repo"])
     man_path = root / "spec" / "PyExtracted" / "manifest.json"
+    man = json.loads(man_path.read_text(encoding="utf-8")) if man_path.exists() else None
+    try:
+        model["grammar"] = grammar_coverage.compute(root, man, inp.filecov, cache)
+    except Exception as exc:  # noqa: BLE001 - the report still renders without this tab
+        print(f"report: grammar coverage skipped: {type(exc).__name__}: {exc}", file=sys.stderr)
+        model["grammar"] = None
     try:
         model["astcov"] = astcov.compute(
-            root, inp.filecov, json.loads(man_path.read_text(encoding="utf-8")) if man_path.exists() else None,
-            cache, inp.coverage_source)
+            root, inp.filecov, man, cache, inp.coverage_source)
     except Exception as exc:  # noqa: BLE001 - the report still renders without this tab
         print(f"report: AST coverage skipped: {type(exc).__name__}: {exc}", file=sys.stderr)
         model["astcov"] = None

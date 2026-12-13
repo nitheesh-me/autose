@@ -27,7 +27,7 @@ from typing import Any
 THIRD = Path(__file__).resolve().parent / "third_party"
 GRAMMAR = THIRD / "python-3.11.gram"
 #: Bump when the instrumentation or the cached result's shape changes.
-VERSION = "2"
+VERSION = "4"
 
 
 def _vendored() -> None:
@@ -76,8 +76,8 @@ def parser_source() -> str:
             for j, it in enumerate(alt.items):
                 if isinstance(it, NamedItem) and not isinstance(it.item, Lookahead):
                     it.name = f"v{j}"
-                    names.append(it.name)
-            alt.action = f"ALT({name!r}, {i}, [{', '.join(names)}], mark, self)"
+                    names.append(f"{j}: v{j}")
+            alt.action = f"ALT({name!r}, {i}, {{{', '.join(names)}}}, mark, self)"
     g.metas.clear()
     out = io.StringIO()
     PythonParserGenerator(g, out).generate(GRAMMAR.name)
@@ -85,13 +85,14 @@ def parser_source() -> str:
 
 
 class Hit:
-    __slots__ = ("rule", "alt", "items", "line")
+    __slots__ = ("rule", "alt", "items", "slots", "line")
 
-    def __init__(self, rule: str, alt: int, items: list, line: int) -> None:
-        self.rule, self.alt, self.items, self.line = rule, alt, items, line
+    def __init__(self, rule: str, alt: int, slots: dict, line: int) -> None:
+        self.rule, self.alt, self.slots, self.line = rule, alt, slots, line
+        self.items = list(slots.values())
 
 
-def _alt(rule: str, alt: int, items: list, mark: int, parser: Any) -> Hit:
+def _alt(rule: str, alt: int, items: dict, mark: int, parser: Any) -> Hit:
     toks = parser._tokenizer._tokens  # noqa: SLF001 - pegen exposes no public token-by-mark lookup
     return Hit(rule, alt, items, toks[mark].start[0] if mark < len(toks) else 0)
 
@@ -110,8 +111,18 @@ def parser_module(cache: Path) -> types.ModuleType:
     return mod
 
 
-def hits(mod: types.ModuleType, path: Path) -> list[tuple[str, int, int]]:
-    """(rule, alternative, line) for every alternative in the parse of one file."""
+def _count(v: Any) -> int:
+    """How often a part matched: 0 for an absent optional, the length of a repetition, else 1."""
+    if v is None:
+        return 0
+    if isinstance(v, list):
+        return len(v)
+    return 1
+
+
+def hits(mod: types.ModuleType, path: Path) -> list[tuple[str, int, int, dict[int, int]]]:
+    """(rule, alternative, line, {item: times matched}) for every alternative in the parse of one
+    file."""
     _vendored()
     from pegen.tokenizer import Tokenizer
 
@@ -126,7 +137,7 @@ def hits(mod: types.ModuleType, path: Path) -> list[tuple[str, int, int]]:
             if id(x) in seen:
                 continue
             seen.add(id(x))
-            out.append((x.rule, x.alt, x.line))
+            out.append((x.rule, x.alt, x.line, {j: _count(v) for j, v in x.slots.items()}))
             stack.extend(x.items)
         elif isinstance(x, (list, tuple)):
             stack.extend(x)
@@ -186,25 +197,77 @@ def _error_only(alt: Any) -> bool:
 
 
 def _bin(t: int, n: int) -> str:
+    """`alt-none` (never occurs), `alt-zero` (occurs, none of it good: shown in red), else the
+    five shares."""
     if not n:
         return "alt-none"
+    if not t:
+        return "alt-zero"
     return f"alt-q{min(4, int(5 * t / n)) if t < n else 4}"
 
 
-def railroad_svg(rule: Any, counts: dict[int, list[int]], rules: set[str]) -> str:
-    """One rule: a track per alternative, classed by its translated share, its counts beside it."""
+VIEWS = ("m", "c")  # modelled (in translated definitions), covered (executed by the tests)
+
+
+def _part_rr(item: Any, rules: set[str], cls: str) -> Any:
+    """One top-level item of an alternative, its optional or repeated part classed by `cls`."""
     _vendored()
     import railroad as R
+    from pegen import grammar as G
+
+    node = item.item if isinstance(item, G.NamedItem) else item
+    if isinstance(node, G.Opt):
+        inner = _rr(node.node, rules)
+        inner.attrs["class"] = cls
+        return R.Optional(inner)
+    if isinstance(node, (G.Repeat0, G.Repeat1, G.Gather)):
+        el = _rr(node, rules)
+        el.attrs["class"] = cls
+        return el
+    return _rr(node, rules)
+
+
+def railroad_svg(rule: Any, views: dict[str, tuple[dict, dict]], rules: set[str]) -> str:
+    """One rule, every alternative a track. Each track, and each optional or repeated part in it,
+    carries a class per view: `m-q0`…`m-q4` by the share of its matches that are good in that
+    view, `m-none` when it never matches (`c-…` likewise); a part that never occurs is `…-none`,
+    a repetition that never repeats `…-once`."""
+    _vendored()
+    import railroad as R
+    from pegen import grammar as G
 
     tracks = []
     for i, alt in enumerate(rule.rhs.alts):
         if _error_only(alt):
             continue
-        t, r = counts.get(i, [0, 0])
-        n = t + r
-        label = f"{round(100 * t / n)}% · {t:,}/{n:,}" if n else "unused in src/"
-        seq = R.Sequence(_rr(alt, rules), R.Comment(label))
-        seq.attrs["class"] = f"alt {_bin(t, n)}"
+        items = []
+        for j, it in enumerate(alt.items):
+            if isinstance(getattr(it, "item", it), (G.Lookahead, G.Cut)):
+                continue
+            node = it.item if isinstance(it, G.NamedItem) else it
+            if isinstance(node, (G.Opt, G.Repeat0, G.Repeat1, G.Gather)):
+                cls = ["part"]
+                for v, (_, parts) in views.items():
+                    p = parts.get(i, {}).get(j)
+                    if not p or not sum(p["present"]):
+                        cls.append(f"{v}-none")
+                    else:
+                        cls.append(f"{v}-{_bin(*p['present'])[4:]}")
+                        if isinstance(node, (G.Repeat0, G.Repeat1, G.Gather)) and not sum(p["many"]):
+                            cls.append(f"{v}-once")
+                items.append(_part_rr(it, rules, " ".join(cls)))
+            else:
+                items.append(_rr(it, rules))
+        labels = []
+        cls = ["alt"]
+        for v, (alts, _) in views.items():
+            t, r = alts.get(i, [0, 0])
+            cls.append(f"{v}-{_bin(t, t + r)[4:]}")
+            labels.append((f"{round(100 * t / (t + r))}%" if t else "✗ none") if t + r else "–")
+        n = sum(views[VIEWS[0]][0].get(i, [0, 0])) if VIEWS[0] in views else 0
+        label = f"modelled {labels[0]} · run {labels[1]} · {n:,}" if n else "unused in src/"
+        seq = R.Sequence(*(items or [R.Skip()]), R.Comment(label))
+        seq.attrs["class"] = " ".join(cls)
         tracks.append(seq)
     body = tracks[0] if len(tracks) == 1 else R.Choice(0, *tracks)
     out = io.StringIO()
@@ -237,64 +300,102 @@ def alt_hits(root: Path, cache: Path) -> dict[str, list[tuple[str, int, int]]]:
     return out
 
 
-def rules_view(hit_map: dict[str, list[tuple[str, int, int]]],
-               classify: Any) -> dict[str, Any]:
-    """Every rule with its alternatives' counts and a railroad diagram for the used ones.
-    `classify(rel, line)` says whether a match is good (0), not (1), or not counted (None)."""
-    counts: dict[str, dict[int, list[int]]] = defaultdict(lambda: defaultdict(lambda: [0, 0]))
+def rules_view(hit_map: dict[str, list[tuple]], classifiers: dict[str, Any]) -> dict[str, Any]:
+    """Every rule of the grammar, with each alternative's and each optional or repeated part's
+    counts in every view, and its railroad diagram. `classifiers[view](rel, line)` says whether a
+    match is good (0), not (1), or not counted (None) in that view."""
+    alts: dict[str, dict[str, dict[int, list[int]]]] = {
+        v: defaultdict(lambda: defaultdict(lambda: [0, 0])) for v in classifiers}
+    parts: dict[str, dict[str, dict[int, dict[int, dict[str, list[int]]]]]] = {
+        v: defaultdict(lambda: defaultdict(lambda: defaultdict(lambda: {"present": [0, 0], "many": [0, 0]})))
+        for v in classifiers}
     for rel, hs in hit_map.items():
-        for rule, alt, line in hs:
-            c = classify(rel, line)
-            if c is not None:
-                counts[rule][alt][c] += 1
+        for rule, alt, line, *rest in hs:
+            counts = rest[0] if rest else {}
+            for v, classify in classifiers.items():
+                c = classify(rel, line)
+                if c is None:
+                    continue
+                alts[v][rule][alt][c] += 1
+                for j, n in counts.items():
+                    p = parts[v][rule][alt][int(j)]
+                    if n:
+                        p["present"][c] += 1
+                    if n >= 2:
+                        p["many"][c] += 1
     g = load_grammar()
     names = [n for n in g.rules if n != "start" and not n.startswith("invalid_")]
-    used = {n for n in names if counts.get(n)}
-    rules_out = []
+    out_rules = []
     for n in names:
         rule = g.rules[n]
-        c = counts.get(n, {})
-        alts = [{"text": str(a).replace("  ", " "), "translated": c.get(i, [0, 0])[0],
-                 "total": sum(c.get(i, [0, 0]))} for i, a in enumerate(rule.rhs.alts) if not _error_only(a)]
-        rules_out.append({
-            "name": n, "text": f"{n}: " + " | ".join(a["text"] for a in alts),
-            "alts": alts, "translated": sum(a["translated"] for a in alts),
-            "total": sum(a["total"] for a in alts),
-            "svg": railroad_svg(rule, c, set(names)) if n in used else "",
-        })
-    return {
-        "grammar": "CPython 3.11 Grammar/python.gram",
-        "rules": rules_out,
-        "rules_total": len(rules_out), "rules_used": len(used),
-        "rules_supported": sum(1 for r in rules_out if r["translated"]),
-        "alts_total": sum(len(r["alts"]) for r in rules_out),
-        "alts_used": sum(1 for r in rules_out for a in r["alts"] if a["total"]),
-        "alts_supported": sum(1 for r in rules_out for a in r["alts"] if a["translated"]),
-    }
+        views = {v: (alts[v].get(n, {}), parts[v].get(n, {})) for v in classifiers}
+        alt_rows = []
+        for i, a in enumerate(rule.rhs.alts):
+            if _error_only(a):
+                continue
+            row = {"text": str(a).replace("  ", " ")}
+            for v in classifiers:
+                t, r = views[v][0].get(i, [0, 0])
+                row[v] = [t, t + r]
+            alt_rows.append(row)
+        entry = {"name": n, "text": f"{n}: " + " | ".join(a["text"] for a in alt_rows), "alts": alt_rows,
+                 "svg": railroad_svg(rule, views, set(names))}
+        for v in classifiers:
+            entry[v] = [sum(a[v][0] for a in alt_rows), sum(a[v][1] for a in alt_rows)]
+        out_rules.append(entry)
+    totals = {}
+    for v in classifiers:
+        totals[v] = {
+            "rules_used": sum(1 for r in out_rules if r[v][1]),
+            "rules_good": sum(1 for r in out_rules if r[v][0]),
+            "alts_used": sum(1 for r in out_rules for a in r["alts"] if a[v][1]),
+            "alts_good": sum(1 for r in out_rules for a in r["alts"] if a[v][0]),
+        }
+    return {"grammar": "CPython 3.11 Grammar/python.gram", "rules": out_rules, "totals": totals,
+            "rules_total": len(out_rules), "alts_total": sum(len(r["alts"]) for r in out_rules)}
 
 
-def compute(root: Path, man: dict[str, Any], cache: Path) -> dict[str, Any]:
-    """The extraction view: a match is good when the definition holding it translated."""
-    fns: dict[str, dict[str, Any]] = man["functions"]
+def compute(root: Path, man: dict[str, Any] | None, filecov: dict[str, Any] | None,
+            cache: Path) -> dict[str, Any]:
+    """Both views of the grammar: m (a match is good when the definition holding it translated)
+    and c (when the tests execute the statement holding it)."""
+    from . import astcov
+
+    fns: dict[str, dict[str, Any]] = (man or {}).get("functions", {})
     hit_map = alt_hits(root, cache)
-    h = hashlib.sha256(json.dumps(sorted(hit_map)).encode() + VERSION.encode())
-    h.update(json.dumps({k: [v.get("line"), v.get("end_line"), v["ok"]] for k, v in sorted(fns.items())}).encode())
-    h.update(json.dumps({k: len(v) for k, v in sorted(hit_map.items())}).encode())
-    cached = cache / f"grammar_coverage_{h.hexdigest()[:16]}.json"
-    if cached.exists():
-        return json.loads(cached.read_text(encoding="utf-8"))
     spans: dict[str, list[tuple[int, int, str]]] = defaultdict(list)
     for name, f in fns.items():
         if f.get("line"):
             rel = f["module"].replace(".", "/")
             path = f"src/{rel}.py" if f"src/{rel}.py" in hit_map else f"src/{rel}/__init__.py"
             spans[path].append((f["line"], f.get("end_line") or f["line"], name))
+    states: dict[str, Any] = {}
+    if filecov:
+        import ast as _ast
 
-    def classify(rel: str, line: int) -> int | None:
+        for rel, p in src_files(root).items():
+            states[rel] = astcov.FileState(_ast.parse(p.read_text(encoding="utf-8")), filecov.get(rel))
+
+    def modelled(rel: str, line: int) -> int | None:
         owner = _owner(spans.get(rel, []), line)
         return None if owner is None else (0 if fns[owner]["ok"] else 1)
 
-    out = rules_view(hit_map, classify)
+    def covered(rel: str, line: int) -> int | None:
+        fs = states.get(rel)
+        st = fs.state(line) if fs else None
+        return None if st is None else (0 if st != astcov.MISSED else 1)
+
+    key = hashlib.sha256(json.dumps([VERSION, sorted((k, len(v)) for k, v in hit_map.items()),
+                                     sorted((k, v.get("line"), v["ok"]) for k, v in fns.items()),
+                                     bool(filecov)]).encode())
+    if filecov:
+        for rel, fc in sorted(filecov.items()):
+            key.update(rel.encode() + str(sorted(fc.executed)).encode())
+    cached = cache / f"grammar_views_{key.hexdigest()[:16]}.json"
+    if cached.exists():
+        return json.loads(cached.read_text(encoding="utf-8"))
+    out = rules_view(hit_map, {"m": modelled, "c": covered if filecov else (lambda rel, line: None)})
+    out["has_coverage"] = bool(filecov)
     cache.mkdir(parents=True, exist_ok=True)
     cached.write_text(json.dumps(out), encoding="utf-8")
     return out
