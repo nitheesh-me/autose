@@ -1,10 +1,10 @@
 {
   "summary": {
-    "claims": 840,
-    "in_scope": 731,
+    "claims": 842,
+    "in_scope": 733,
     "by_status": {
       "out-of-scope": 109,
-      "proved": 727,
+      "proved": 729,
       "refuted": 4
     },
     "settled_pct": 100.0,
@@ -90,7 +90,7 @@
     "functions_mirrored": 325,
     "mirrors_diff_tested": 470,
     "mirrors_total": 653,
-    "lean_theorems": 790,
+    "lean_theorems": 792,
     "sorry_free": true,
     "headlines": {
       "missing": 1,
@@ -499,7 +499,7 @@
       "out-of-scope": 1
     },
     "DR-024": {
-      "proved": 17
+      "proved": 18
     },
     "DR-025": {
       "proved": 12,
@@ -516,7 +516,7 @@
       "proved": 10
     },
     "DR-030": {
-      "proved": 27,
+      "proved": 28,
       "out-of-scope": 4
     },
     "DR-031": {
@@ -4066,6 +4066,21 @@
       "reason": ""
     },
     {
+      "id": "DR-024.c18",
+      "dr": "DR-024",
+      "kind": "architecture",
+      "status": "proved",
+      "quote": "Tracking moved from the staged runner into the shared `track_changes` helper, which `spark` now uses too.",
+      "python": [
+        "logic.common.changes.track_changes"
+      ],
+      "proved_by": [
+        "AutoSE.DR.DR_024.both_runners_track_alike"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
       "id": "DR-025.c1",
       "dr": "DR-025",
       "kind": "architecture",
@@ -5370,6 +5385,23 @@
       ],
       "proved_by": [
         "AutoSE.Tools.unoffered_arguments_refused"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-030.c30",
+      "dr": "DR-030",
+      "kind": "bound",
+      "status": "proved",
+      "quote": "It now matches in a child process, which is killed after `SEARCH_STALL_SECONDS` (5 s) without progress, or after `SEARCH_TIMEOUT_SECONDS` (60 s) in all.",
+      "python": [
+        "logic.common.tools.filesystem.SEARCH_STALL_SECONDS",
+        "logic.common.tools.filesystem.SEARCH_TIMEOUT_SECONDS",
+        "logic.common.tools.filesystem.search_files"
+      ],
+      "proved_by": [
+        "AutoSE.DR.DR_030.search_killed_after_its_limits"
       ],
       "refuted_by": [],
       "reason": ""

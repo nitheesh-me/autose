@@ -85,6 +85,19 @@ theorem newest_writing_turn_superseded : ¬ newestWritingTurn := by
   have : turnToUndo [t0, t1] = some 0 := by decide +kernel
   rw [this] at hu; simp at hu
 
+/-- The modules that call the shared `track_changes` helper. Read from `src/` by
+`test_dr024_facts`. -/
+def trackChangesCallers : List String := ["logic.workflows.spark", "logic.workflows.staged"]
+
+/-- "Tracking moved from the staged runner into the shared `track_changes` helper, which `spark`
+now uses too." (DR-024.c18) -/
+@[dr_claim "DR-024.c18"]
+theorem both_runners_track_alike :
+    "logic.workflows.spark" ∈ trackChangesCallers ∧ "logic.workflows.staged" ∈ trackChangesCallers := by
+  decide
+
+def c18 : Prop := type_of% @both_runners_track_alike
+
 /-- DR-024 decides: every `write_file` and `edit_file` call, and only those, is journalled as
 before/after bytes, coalesced per file per turn, capped with a file past the cap still reported,
 and kept with the turn even when the run raises or a late ctrl-c lands; revert puts back only
@@ -92,12 +105,12 @@ files still holding what the journal wrote, skipping and naming any other, keeps
 restore, and works from the record alone; undo reverts the most recent turn it can put back, never
 an arbitrary point; and edits are not gated unless a workspace asks, without that leaking into
 another session. -/
-def spec : Prop := (c1 ∧ c2 ∧ c3 ∧ c4 ∧ c5 ∧ c12 ∧ c14 ∧ c17) ∧ (c6 ∧ c7 ∧ c13 ∧ c8 ∧ c9) ∧ (c11 ∧ c15 ∧ c16) ∧ c10
+def spec : Prop := (c1 ∧ c2 ∧ c3 ∧ c4 ∧ c5 ∧ c12 ∧ c14 ∧ c17) ∧ (c6 ∧ c7 ∧ c13 ∧ c8 ∧ c9) ∧ (c11 ∧ c15 ∧ c16) ∧ c10 ∧ c18
 
 /-- **DR-024**, the headline. -/
 @[dr_claim "DR-024"]
 theorem holds : spec :=
-  ⟨⟨@AutoSE.Session.Journal.bytes_restored_exactly, @AutoSE.Session.Journal.refusal_not_recorded, @AutoSE.Session.Journal.shell_writes_not_journalled, @AutoSE.Session.Journal.edits_coalesce, @AutoSE.Session.Journal.back_to_start_leaves_nothing_past_the_cap, @AutoSE.Session.Journal.past_file_cap_reported_not_restorable, @AutoSE.Outcome.raised_run_recorded_as_failure, @AutoSE.Session.Store.summary_abort_keeps_turn⟩, ⟨@AutoSE.Session.Journal.revert_only_own_content, @AutoSE.Session.Journal.mid_turn_edit_not_overwritten, @AutoSE.Session.Journal.mid_turn_edit_not_overwritten, @AutoSE.Session.Journal.partial_revert_keeps_only_skipped, @AutoSE.Session.Journal.rebuilt_journal_reverts_alike⟩, ⟨@AutoSE.Session.Journal.undo_passes_over_only_what_never_can_be_undone, @AutoSE.Session.Journal.undo_puts_back_what_it_could, @AutoSE.Session.Journal.undo_puts_back_what_it_could⟩, @AutoSE.Session.Journal.edit_approval_per_session⟩
+  ⟨⟨@AutoSE.Session.Journal.bytes_restored_exactly, @AutoSE.Session.Journal.refusal_not_recorded, @AutoSE.Session.Journal.shell_writes_not_journalled, @AutoSE.Session.Journal.edits_coalesce, @AutoSE.Session.Journal.back_to_start_leaves_nothing_past_the_cap, @AutoSE.Session.Journal.past_file_cap_reported_not_restorable, @AutoSE.Outcome.raised_run_recorded_as_failure, @AutoSE.Session.Store.summary_abort_keeps_turn⟩, ⟨@AutoSE.Session.Journal.revert_only_own_content, @AutoSE.Session.Journal.mid_turn_edit_not_overwritten, @AutoSE.Session.Journal.mid_turn_edit_not_overwritten, @AutoSE.Session.Journal.partial_revert_keeps_only_skipped, @AutoSE.Session.Journal.rebuilt_journal_reverts_alike⟩, ⟨@AutoSE.Session.Journal.undo_passes_over_only_what_never_can_be_undone, @AutoSE.Session.Journal.undo_puts_back_what_it_could, @AutoSE.Session.Journal.undo_puts_back_what_it_could⟩, @AutoSE.Session.Journal.edit_approval_per_session, both_runners_track_alike⟩
 
 end AutoSE.DR.DR_024
 

@@ -1152,6 +1152,19 @@ def test_dr003_facts(model):
     assert counting == model("dr_facts")["spark_counting_tools"]
 
 
+def test_dr024_facts(model):
+    """`AutoSE.DR.DR_024.trackChangesCallers` (DR-024.c18): the modules that call `track_changes`."""
+    import ast
+
+    callers = set()
+    for path in sorted(SRC.rglob("*.py")):
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        if any(isinstance(node, ast.Call) and isinstance(node.func, ast.Name)
+               and node.func.id == "track_changes" for node in ast.walk(tree)):
+            callers.add(".".join(path.relative_to(SRC).with_suffix("").parts))
+    assert sorted(callers) == model("dr_facts")["track_changes_callers"]
+
+
 def test_dr007_facts(model):
     """`AutoSE.DR.DR_007.batchEditTools`, `writeFileSteersToEdit` (DR-007.c8, c9)."""
     from logic.common.tools import BUILTIN_TOOLS

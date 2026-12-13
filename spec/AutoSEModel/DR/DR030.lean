@@ -19,6 +19,7 @@ import AutoSEModel.Session.Store
 import AutoSEModel.Staged
 import AutoSEModel.Tools
 import AutoSEModel.Tools.SearchBound
+import AutoSEModel.DR.DR030Py
 
 namespace AutoSE.DR.DR_030
 
@@ -126,6 +127,10 @@ theorem stuck_loop_superseded : ¬ (stuckModelLoops ∧ c20) := by
   simp only [List.append_nil] at hf
   exact h18 false {} (none, 0) xs hall hf
 
+/-- "It now matches in a child process, which is killed after `SEARCH_STALL_SECONDS` (5 s) without
+progress, or after `SEARCH_TIMEOUT_SECONDS` (60 s) in all." (DR-030.c30) -/
+def c30 : Prop := type_of% @search_killed_after_its_limits
+
 /-- DR-030 decides: every cap that ends work is unlimited by default in every tier (`-1`, or any
 negative, means no cap and is shown as "unlimited"; zero is no cap for a duration and the minimum
 for a count, session memory and classifier history excepted), caps that refuse work keep small
@@ -134,12 +139,12 @@ stop: one per session, checked between rounds, tool calls, stages and attempts a
 waits, reached by ctrl-c or SIGINT, ending the run as `cancelled` and never as a success; and with
 no format-retry cap, a stage failing for the same reason five times in a row fails, naming the
 reason, while changing reasons loop until stopped. -/
-def spec : Prop := (c1 ∧ c2 ∧ c3 ∧ c4 ∧ c15 ∧ c17) ∧ (c5 ∧ c6 ∧ c7 ∧ c910) ∧ (c8 ∧ c9 ∧ c10 ∧ c11 ∧ c16 ∧ c12 ∧ c13 ∧ c24 ∧ c901) ∧ (c20 ∧ c21 ∧ c22 ∧ c25 ∧ c26 ∧ c27 ∧ c28 ∧ c29)
+def spec : Prop := (c1 ∧ c2 ∧ c3 ∧ c4 ∧ c15 ∧ c17) ∧ (c5 ∧ c6 ∧ c7 ∧ c910) ∧ (c8 ∧ c9 ∧ c10 ∧ c11 ∧ c16 ∧ c12 ∧ c13 ∧ c24 ∧ c901) ∧ (c20 ∧ c21 ∧ c22 ∧ c25 ∧ c26 ∧ c27 ∧ c28 ∧ c29) ∧ c30
 
 /-- **DR-030**, the headline. -/
 @[dr_claim "DR-030"]
 theorem holds : spec :=
-  ⟨⟨@AutoSE.Session.Limits.negative_is_none, @AutoSE.Session.Limits.counted_stops_or_never, @AutoSE.Session.Limits.describe_never_minus_one, @AutoSE.Session.Limits.zero_duration_unlimited_zero_count_clamped, @AutoSE.Session.Store.zero_session_memory_keeps_nothing, @AutoSE.Session.Limits.classifier_history_follows_setting⟩, ⟨@AutoSE.Session.Limits.tiers_unlimited_by_default, @AutoSE.Session.Limits.refusing_caps_small_but_liftable, @AutoSE.Tools.configured_timeout_holds, @AutoSE.Tools.unoffered_arguments_refused⟩, ⟨@AutoSE.Session.Limits.cleared_at_every_turn, @AutoSE.Staged.cancel_at_boundary, @AutoSE.Staged.spark_stopped_is_cancelled, @AutoSE.Staged.stopped_run_never_completes, @AutoSE.Staged.stopped_run_never_completes, @AutoSE.Session.Limits.first_asks_second_aborts, @AutoSE.Session.Limits.sigint_still_emits_result, @AutoSE.Pipeline.Wait.wait_cut_short_by_stop, @AutoSE.Tools.SearchBound.search_bounded⟩, ⟨@AutoSE.Pipeline.Runner.same_failure_stops_stage, @AutoSE.Pipeline.Runner.same_reason_when, @AutoSE.Pipeline.Runner.changing_refusals_loop_until_stopped, @AutoSE.Pipeline.Runner.configured_cap_unchanged, @AutoSE.Pipeline.Messages.stuck_names_reason, @AutoSE.Pipeline.Runner.same_failure_stops_stage, @AutoSE.Pipeline.Runner.round_capped_not_counted, @AutoSE.Pipeline.Runner.quoted_text_does_not_count⟩⟩
+  ⟨⟨@AutoSE.Session.Limits.negative_is_none, @AutoSE.Session.Limits.counted_stops_or_never, @AutoSE.Session.Limits.describe_never_minus_one, @AutoSE.Session.Limits.zero_duration_unlimited_zero_count_clamped, @AutoSE.Session.Store.zero_session_memory_keeps_nothing, @AutoSE.Session.Limits.classifier_history_follows_setting⟩, ⟨@AutoSE.Session.Limits.tiers_unlimited_by_default, @AutoSE.Session.Limits.refusing_caps_small_but_liftable, @AutoSE.Tools.configured_timeout_holds, @AutoSE.Tools.unoffered_arguments_refused⟩, ⟨@AutoSE.Session.Limits.cleared_at_every_turn, @AutoSE.Staged.cancel_at_boundary, @AutoSE.Staged.spark_stopped_is_cancelled, @AutoSE.Staged.stopped_run_never_completes, @AutoSE.Staged.stopped_run_never_completes, @AutoSE.Session.Limits.first_asks_second_aborts, @AutoSE.Session.Limits.sigint_still_emits_result, @AutoSE.Pipeline.Wait.wait_cut_short_by_stop, @AutoSE.Tools.SearchBound.search_bounded⟩, ⟨@AutoSE.Pipeline.Runner.same_failure_stops_stage, @AutoSE.Pipeline.Runner.same_reason_when, @AutoSE.Pipeline.Runner.changing_refusals_loop_until_stopped, @AutoSE.Pipeline.Runner.configured_cap_unchanged, @AutoSE.Pipeline.Messages.stuck_names_reason, @AutoSE.Pipeline.Runner.same_failure_stops_stage, @AutoSE.Pipeline.Runner.round_capped_not_counted, @AutoSE.Pipeline.Runner.quoted_text_does_not_count⟩, search_killed_after_its_limits⟩
 
 end AutoSE.DR.DR_030
 

@@ -598,6 +598,7 @@ def eval (j : Json) : Except String Json := do
       ("private_reaches", toJson DR.DR_002.privateReaches),
       ("batch_edit_tools", toJson DR.DR_007.batchEditTools),
       ("spark_counting_tools", toJson DR.DR_003.sparkCountingTools),
+      ("track_changes_callers", toJson DR.DR_024.trackChangesCallers),
       ("named_files_heading", toJson DR.DR_069.heading),
       ("write_file_steers_to_edit", toJson DR.DR_007.writeFileSteersToEdit),
       ("counter_mentions", toJson DR.DR_065.counterMentions),

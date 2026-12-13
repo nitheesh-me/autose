@@ -250,3 +250,11 @@ kind = "safety"
 scope = "model"
 reason = ""
 python = ["logic.common.execution.ToolExecutor.execute", "logic.common.execution._unexpected_arguments"]
+
+[[claim]]
+id = "DR-030.c30"
+quote = 'It now matches in a child process, which is killed after `SEARCH_STALL_SECONDS` (5 s) without progress, or after `SEARCH_TIMEOUT_SECONDS` (60 s) in all.'
+kind = "bound"
+scope = "model"
+reason = ""
+python = ["logic.common.tools.filesystem.SEARCH_STALL_SECONDS", "logic.common.tools.filesystem.SEARCH_TIMEOUT_SECONDS", "logic.common.tools.filesystem.search_files"]

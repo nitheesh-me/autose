@@ -138,3 +138,11 @@ kind = "safety"
 scope = "model"
 reason = ""
 python = ["logic.session.Session._record", "tui.app.abort_note", "tui.app.App._turn"]
+
+[[claim]]
+id = "DR-024.c18"
+quote = 'Tracking moved from the staged runner into the shared `track_changes` helper, which `spark` now uses too.'
+kind = "architecture"
+scope = "model"
+reason = ""
+python = ["logic.common.changes.track_changes"]
