@@ -506,7 +506,7 @@ theorem reload_keeps_env_key_to_its_target (m : LoadMoment) (same : Bool) (autos
 /-- DR-036.c901 (the GHSA-m4wq-v2vg-x428 amendment): on a reload the variable is applied only
 while the configuration names the provider and address it was for at start-up; for any other,
 the key is what the credentials file and the rest of the order give, as if it were unset. -/
-@[dr_claim "DR-036.c901"]
+@[dr_claim "DR-036.c901" "DR-036.c20"]
 theorem reload_applies_variable_only_to_its_target (autose : Option String)
     (fileKey stored envKey : String) :
     loadConfigKey (some false) autose fileKey stored envKey =

@@ -72,6 +72,11 @@ def c18 : Prop := type_of% @AutoSE.Providers.Credentials.env_provider_named_alon
 /-- "An address a workspace file chose is decided by the address, not by whether a key was there at start-up, and gets only that file's own key, or none, from every path that attaches one: the provider list's probe, a switch of provider or model, the connect form, the default's key, and a key saved or changed later." (DR-036.c19) -/
 def c19 : Prop := type_of% @AutoSE.Providers.Credentials.keyless_address_gets_only_its_own_key
 
+/-- "A key written into the file by hand (`inference.api_key`) is treated the same way: it was for
+the provider configured when it was read, and a reload onto another provider or address does not
+use it" (DR-036.c20) -/
+def c20 : Prop := type_of% @AutoSE.Providers.Credentials.reload_applies_variable_only_to_its_target
+
 /-- DR-036 decides: provider keys live in a user credentials file, validated (non-empty, at most
 4,096 characters, no whitespace or control characters) and shown only as a mask, so no dashboard
 payload carries one; a key is looked up in a fixed order, never from a generic variable, and an
@@ -82,12 +87,12 @@ switch is per session, refused while it runs, changes nothing when refused, and 
 window only to a runtime that honours it; the default is saved to the user file only, edited in
 place and never with a key; a provider named without an address gets its conventional one, from
 the file or `AUTOSE_PROVIDER`; and bad input is a 400, a missing key a 404. -/
-def spec : Prop := (c2 ∧ c3 ∧ c4) ∧ (c5 ∧ c6 ∧ c901 ∧ c19) ∧ (c8 ∧ c9 ∧ c7) ∧ (c10 ∧ c11 ∧ c12) ∧ (c13 ∧ c14 ∧ c17) ∧ (c15 ∧ c18) ∧ c16
+def spec : Prop := (c2 ∧ c3 ∧ c4) ∧ (c5 ∧ c6 ∧ c901 ∧ c19) ∧ (c8 ∧ c9 ∧ c7) ∧ (c10 ∧ c11 ∧ c12) ∧ (c13 ∧ c14 ∧ c17) ∧ (c15 ∧ c18) ∧ c16 ∧ c20
 
 /-- **DR-036**, the headline. -/
 @[dr_claim "DR-036"]
 theorem holds : spec :=
-  ⟨⟨@AutoSE.Providers.Credentials.validated_key_is_well_formed, @AutoSE.Providers.Credentials.mask_shows_at_most_the_tail, @AutoSE.Providers.Gui.payloads_carry_no_key⟩, ⟨@AutoSE.Providers.Credentials.startup_key_follows_dr_order, @AutoSE.Providers.Credentials.no_generic_variable, @AutoSE.Providers.Credentials.reload_applies_variable_only_to_its_target, @AutoSE.Providers.Credentials.keyless_address_gets_only_its_own_key⟩, ⟨@AutoSE.Providers.Session.no_key_refused_up_front, @AutoSE.Providers.Connections.failing_is_a_row_keyless_not_contacted, @AutoSE.Providers.Credentials.cloud_budget⟩, ⟨@AutoSE.Providers.Session.picked_window_needs_honouring_runtime, @AutoSE.Providers.Session.refusal_changes_nothing, @AutoSE.Providers.Gui.switch_is_per_session_and_idle_only⟩, ⟨@AutoSE.Providers.Credentials.default_never_touches_key, @AutoSE.Providers.Credentials.comments_kept_unless_rewritten, @AutoSE.Providers.Credentials.default_goes_to_user_file⟩, ⟨@AutoSE.Providers.Credentials.env_provider_gets_its_address, @AutoSE.Providers.Credentials.env_provider_named_alone_gets_its_address⟩, @AutoSE.Providers.Gui.bad_input_400_missing_key_404⟩
+  ⟨⟨@AutoSE.Providers.Credentials.validated_key_is_well_formed, @AutoSE.Providers.Credentials.mask_shows_at_most_the_tail, @AutoSE.Providers.Gui.payloads_carry_no_key⟩, ⟨@AutoSE.Providers.Credentials.startup_key_follows_dr_order, @AutoSE.Providers.Credentials.no_generic_variable, @AutoSE.Providers.Credentials.reload_applies_variable_only_to_its_target, @AutoSE.Providers.Credentials.keyless_address_gets_only_its_own_key⟩, ⟨@AutoSE.Providers.Session.no_key_refused_up_front, @AutoSE.Providers.Connections.failing_is_a_row_keyless_not_contacted, @AutoSE.Providers.Credentials.cloud_budget⟩, ⟨@AutoSE.Providers.Session.picked_window_needs_honouring_runtime, @AutoSE.Providers.Session.refusal_changes_nothing, @AutoSE.Providers.Gui.switch_is_per_session_and_idle_only⟩, ⟨@AutoSE.Providers.Credentials.default_never_touches_key, @AutoSE.Providers.Credentials.comments_kept_unless_rewritten, @AutoSE.Providers.Credentials.default_goes_to_user_file⟩, ⟨@AutoSE.Providers.Credentials.env_provider_gets_its_address, @AutoSE.Providers.Credentials.env_provider_named_alone_gets_its_address⟩, @AutoSE.Providers.Gui.bad_input_400_missing_key_404, @AutoSE.Providers.Credentials.reload_applies_variable_only_to_its_target⟩
 
 end AutoSE.DR.DR_036
 

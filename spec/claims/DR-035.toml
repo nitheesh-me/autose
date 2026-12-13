@@ -154,3 +154,19 @@ kind = "ux"
 scope = "model"
 reason = ""
 python = ["logic.inference.context_advice.window_choices", "gui.bridge._context_payload"]
+
+[[claim]]
+id = "DR-035.c20"
+quote = '`Provider.serves_requested_window` is `True` for Ollama and `False` elsewhere.'
+kind = "architecture"
+scope = "model"
+reason = ""
+python = ["logic.session.serves_requested_window"]
+
+[[claim]]
+id = "DR-035.c21"
+quote = 'A floor of 65,536 is the minimum, not "more room for long runs".'
+kind = "ux"
+scope = "model"
+reason = ""
+python = ["logic.inference.context_advice.window_choices"]

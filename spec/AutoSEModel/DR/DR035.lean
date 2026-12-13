@@ -68,6 +68,29 @@ def c18 : Prop := type_of% @AutoSE.Context.Advice.floor_row_is_the_minimum
 /-- "With the floor off, the choices start at the default minimum as before, and the suggested window is offered too: for a model whose maximum is below 8,192, that maximum, noted as below the default minimum." (DR-035.c19) -/
 def c19 : Prop := type_of% @AutoSE.Context.Facts.floor_off_panel
 
+open AutoSE.Context.Window in
+/-- "`Provider.serves_requested_window` is `True` for Ollama and `False` elsewhere." (DR-035.c20) -/
+@[dr_claim "DR-035.c20"]
+theorem only_ollama_serves_requested :
+    serves "ollama" = true ∧ ∀ p, p ≠ "ollama" → serves p = false := by
+  refine ⟨rfl, fun p hp => ?_⟩
+  have h0 : (p == "ollama") = false := by simpa using hp
+  simp only [serves, registry, List.lookup, h0]
+  repeat' split
+  all_goals rfl
+
+def c20 : Prop := type_of% @only_ollama_serves_requested
+
+open AutoSE.Context.Advice in
+/-- "A floor of 65,536 is the minimum, not "more room for long runs"." (DR-035.c21): with the floor
+at 65,536, its row is noted as AutoSE's minimum. -/
+@[dr_claim "DR-035.c21"]
+theorem high_floor_is_the_minimum :
+    ((windowChoices { served := some 65536, maximum := some 131072 } 65536).find?
+      (·.tokens == 65536)).map (·.note) = some .minimum := by decide +kernel
+
+def c21 : Prop := type_of% @high_floor_is_the_minimum
+
 /-- DR-035 decides: on a runtime that serves the window it is asked for (Ollama, found by asking
 the registry, never by name), every request carries `num_ctx` equal to the window AutoSE budgets
 against, and `reasoning_effort: none` becomes `think: false`; AutoSE chooses that window when a
@@ -77,12 +100,12 @@ configured-or-reported rule; the dashboard can change it per session, refused fo
 cannot honour it, outside the floor and the maximum, or while the session runs, choosing from
 powers of two plus the floor, the suggested window and the one in use, each with a note; and the
 DR-034 remedy is then a config snippet, never a server restart. -/
-def spec : Prop := (c3 ∧ c1 ∧ c2) ∧ (c4 ∧ c5 ∧ c6 ∧ c7 ∧ c8 ∧ c9) ∧ (c10 ∧ c12 ∧ c11 ∧ c14 ∧ c15 ∧ c16 ∧ c18 ∧ c19) ∧ c13
+def spec : Prop := (c3 ∧ c1 ∧ c2) ∧ (c4 ∧ c5 ∧ c6 ∧ c7 ∧ c8 ∧ c9) ∧ (c10 ∧ c12 ∧ c11 ∧ c14 ∧ c15 ∧ c16 ∧ c18 ∧ c19) ∧ c13 ∧ c20 ∧ c21
 
 /-- **DR-035**, the headline. -/
 @[dr_claim "DR-035"]
 theorem holds : spec :=
-  ⟨⟨@AutoSE.Context.Facts.asks_the_registry, @AutoSE.Context.Window.num_ctx_is_budget, @AutoSE.Context.Window.none_effort_is_think_false⟩, ⟨@AutoSE.Context.Facts.window_decided_in_two_named_places, @AutoSE.Context.Window.configured_wins, @AutoSE.Context.Window.reported_when_comfortable, @AutoSE.Context.Window.capped_at_maximum, @AutoSE.Context.Window.gpu_share_dropped, @AutoSE.Context.Window.other_runtime_old_rule⟩, ⟨@AutoSE.Context.Window.set_window_refusals, @AutoSE.Context.Window.set_window_refused_while_running, @AutoSE.Context.Advice.choices_are_the_powers_of_two, @AutoSE.Context.Advice.notes_say_what_the_window_means, @AutoSE.Context.Advice.below_minimum_offered_and_noted, @AutoSE.Context.Advice.suggested_is_always_a_row, @AutoSE.Context.Advice.floor_row_is_the_minimum, @AutoSE.Context.Facts.floor_off_panel⟩, @AutoSE.Context.Advice.adjustable_remedy_is_yaml⟩
+  ⟨⟨@AutoSE.Context.Facts.asks_the_registry, @AutoSE.Context.Window.num_ctx_is_budget, @AutoSE.Context.Window.none_effort_is_think_false⟩, ⟨@AutoSE.Context.Facts.window_decided_in_two_named_places, @AutoSE.Context.Window.configured_wins, @AutoSE.Context.Window.reported_when_comfortable, @AutoSE.Context.Window.capped_at_maximum, @AutoSE.Context.Window.gpu_share_dropped, @AutoSE.Context.Window.other_runtime_old_rule⟩, ⟨@AutoSE.Context.Window.set_window_refusals, @AutoSE.Context.Window.set_window_refused_while_running, @AutoSE.Context.Advice.choices_are_the_powers_of_two, @AutoSE.Context.Advice.notes_say_what_the_window_means, @AutoSE.Context.Advice.below_minimum_offered_and_noted, @AutoSE.Context.Advice.suggested_is_always_a_row, @AutoSE.Context.Advice.floor_row_is_the_minimum, @AutoSE.Context.Facts.floor_off_panel⟩, @AutoSE.Context.Advice.adjustable_remedy_is_yaml, only_ollama_serves_requested, high_floor_is_the_minimum⟩
 
 end AutoSE.DR.DR_035
 
