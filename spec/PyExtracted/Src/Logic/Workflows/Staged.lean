@@ -172,6 +172,26 @@ def Py.«logic».«workflows».«staged».«_plain_ends» («words» : (List Str
 def Py.«logic».«workflows».«staged».«_ends» («words» : (List String)) («i» : Int) : Py.M Bool := do
   return (← (do if (← Py.«logic».«workflows».«staged».«_plain_ends» «words» «i») then pure true else (do if decide («i» < (Py.List.len «words»)) then (do if (← (do let __v1 ← Py.List.getItem «words» «i»; pure (([Py.«logic».«workflows».«staged».«_THEN_END».1, Py.«logic».«workflows».«staged».«_THEN_END».2.1, Py.«logic».«workflows».«staged».«_THEN_END».2.2].contains __v1)))) then Py.«logic».«workflows».«staged».«_plain_ends» «words» («i» + 1) else pure false) else pure false)))
 
+def Py.«logic».«workflows».«staged».«_failure_reason» («complaint» : String) : Py.M String := do
+  let mut «text» : String := default
+  let mut «missing» : Py.Value := default
+  let mut «too_large» : Py.Value := default
+  let mut «status» : Py.Value := default
+  «text» := (Py.Str.casefold (Py.Str.join " " (Py.Str.splitWs «complaint»)))
+  «missing» := (← Py.ext "re.Pattern.match" [(Py.Value.handle "re.Pattern" 494515569), (Py.toValue («text» : String))])
+  if Py.truthy «missing» then
+    return (← (do let __v2 ← (do let __v1 ← Py.ext "re.Match.group" [«missing», (Py.toValue ("section" : String))]; Py.Value.strM __v1); pure (("missing:" ++ __v2))))
+  for («prefix», «reason») in [Py.«logic».«workflows».«staged».«_FOLDED_KINDS».1, Py.«logic».«workflows».«staged».«_FOLDED_KINDS».2.1, Py.«logic».«workflows».«staged».«_FOLDED_KINDS».2.2] do
+    if (Py.Str.startswith «text» «prefix») then
+      return «reason»
+  «too_large» := (← Py.ext "re.Pattern.match" [(Py.Value.handle "re.Pattern" 4235466855), (Py.toValue («text» : String))])
+  if Py.truthy «too_large» then
+    return (← (do let __v4 ← (do let __v3 ← Py.ext "re.Match.group" [«too_large», (Py.toValue ("name" : String))]; Py.Value.strM __v3); pure (("too-large:" ++ __v4))))
+  «status» := (← Py.ext "re.Pattern.match" [(Py.Value.handle "re.Pattern" 787806978), (Py.toValue («text» : String))])
+  if Py.truthy «status» then
+    return (← (do let __v7 ← (do let __v5 ← Py.ext "re.Match.group" [«status», (Py.toValue ("id" : String))]; Py.Value.strM __v5); let __v8 ← (do let __v6 ← Py.ext "re.Match.group" [«status», (Py.toValue ("allowed" : String))]; Py.Value.strM __v6); pure (("status:" ++ __v7 ++ " " ++ __v8))))
+  return ("text:" ++ «text»)
+
 def Py.«logic».«workflows».«staged».«_is_change_verb» («word» : String) : Py.M Bool := do
   return (([Py.«logic».«workflows».«staged».«_CHANGE_VERBS».1, Py.«logic».«workflows».«staged».«_CHANGE_VERBS».2.1, Py.«logic».«workflows».«staged».«_CHANGE_VERBS».2.2.1, Py.«logic».«workflows».«staged».«_CHANGE_VERBS».2.2.2.1, Py.«logic».«workflows».«staged».«_CHANGE_VERBS».2.2.2.2.1, Py.«logic».«workflows».«staged».«_CHANGE_VERBS».2.2.2.2.2].map (fun «stem» => (Py.toValue (((Py.Str.startswith «word» «stem») && ((((Py.Str.slice «word» (some (Py.Str.len «stem»)) none).toList.map String.singleton).map (fun «c» => (Py.toValue (((Py.Str.isalnum «c») || («c» == "_")) : Bool)))).all Py.truthy)) : Bool)))).any Py.truthy)
 
@@ -229,4 +249,4 @@ def Py.«logic».«workflows».«staged».«_with_unconfirmed» («verdict» : P
 def Py.«logic».«workflows».«staged».«_words» («prompt» : String) : Py.M (List String) := do
   let mut «found» : (List Py.Value) := default
   «found» := (← (do let __v1 ← Py.ext "re.Pattern.findall" [(Py.Value.handle "re.Pattern" 1383036649), (Py.toValue ((Py.Str.replace (Py.Str.lower «prompt») "’" "'") : String))]; (Py.fromValue __v1 : Py.M (List Py.Value))))
-  return (← («found».filterMapM (fun «w» => (some <$> (do let __v4 ← (do let __v3 ← (do let __v2 ← Py.Value.getItem «w» (Py.toValue (0 : Int)); pure ((__v2 == (Py.toValue "\n")))); pure ((if __v3 then (Py.toValue ("\n" : String)) else «w»))); (Py.fromValue __v4 : Py.M String))))))
+  return (← (List.flatten <$> («found»).mapM (fun «w» => ((fun __x => [__x]) <$> (do let __v4 ← (do let __v3 ← (do let __v2 ← Py.Value.getItem «w» (Py.toValue (0 : Int)); pure ((__v2 == (Py.toValue "\n")))); pure ((if __v3 then (Py.toValue ("\n" : String)) else «w»))); (Py.fromValue __v4 : Py.M String))))))

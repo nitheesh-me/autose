@@ -209,3 +209,8 @@ def Py.«logic».«persistence».«_list» («value» : Py.Value) : Py.M (List P
 
 def Py.«logic».«persistence».«_text» («value» : Py.Value) : Py.M String := do
   return (← (do if (Py.Value.isa «value» "str") then (Py.fromValue «value» : Py.M String) else pure ""))
+
+def Py.«logic».«persistence».«same_session_file» («left» : String) («right» : String) («fold_case» : Bool) : Py.M Bool := do
+  if !«fold_case» then
+    return (← (do let __v1 ← Py.«logic».«persistence».«_safe_id» «left»; let __v2 ← Py.«logic».«persistence».«_safe_id» «right»; pure ((__v1 == __v2))))
+  return (← (do let __v5 ← (do let __v3 ← Py.«logic».«persistence».«_safe_id» «left»; pure ((Py.Str.casefold __v3))); let __v6 ← (do let __v4 ← Py.«logic».«persistence».«_safe_id» «right»; pure ((Py.Str.casefold __v4))); pure ((__v5 == __v6))))

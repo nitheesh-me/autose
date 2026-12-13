@@ -179,7 +179,7 @@ def Py.«logic».«automation».«TrustFile».«_read» («self» : Py.Value) : 
       throw __e1
   if !(Py.Value.isa «loaded» "dict") then
     return (Py.Dict.ofList [])
-  return (← (do let __v9 ← ((← (do let __v6 ← (Py.fromValue «loaded» : Py.M (Py.Dict Py.Value Py.Value)); pure ((__v6.items)))).filterMapM (fun («key», «value») => (do if (Py.Value.isa «value» "list") then (some <$> (do let __v7 ← Py.Value.strM «key»; let __v8 ← ((← (Py.fromValue «value» : Py.M (List Py.Value))).filterMapM (fun «item» => (some <$> Py.Value.strM «item»))); pure ((__v7, __v8)))) else pure none))); pure ((Py.Dict.ofList __v9))))
+  return (← (do let __v9 ← (List.flatten <$> ((← (do let __v6 ← (Py.fromValue «loaded» : Py.M (Py.Dict Py.Value Py.Value)); pure ((__v6.items))))).mapM (fun («key», «value») => (do if (Py.Value.isa «value» "list") then ((fun __x => [__x]) <$> (do let __v7 ← Py.Value.strM «key»; let __v8 ← (List.flatten <$> ((← (Py.fromValue «value» : Py.M (List Py.Value)))).mapM (fun «item» => ((fun __x => [__x]) <$> Py.Value.strM «item»))); pure ((__v7, __v8)))) else pure []))); pure ((Py.Dict.ofList __v9))))
 
 structure Py.«logic».«automation».«UnknownAutomationError» where
 

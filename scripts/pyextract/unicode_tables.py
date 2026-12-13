@@ -54,7 +54,7 @@ def main() -> None:
         "namespace Py.Unicode",
         "",
     ]
-    for name, fn in (("lowerMap", str.lower), ("upperMap", str.upper)):
+    for name, fn in (("lowerMap", str.lower), ("upperMap", str.upper), ("foldMap", str.casefold)):
         m = mapping(fn)
         parts.append(f"def {name} : Array (UInt32 × String) := #[")
         parts.append(",\n".join(f"  ({cp}, {lean_char_str(s)})" for cp, s in m))

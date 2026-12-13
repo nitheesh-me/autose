@@ -13,7 +13,7 @@ def Py.«logic».«common».«environment».«__all__» : (List String) :=
 
 def Py.«logic».«common».«environment».«child_environment» («unbuffered» : Bool) : Py.M (Py.Dict String String) := do
   let mut «environment» : (Py.Dict String String) := default
-  «environment» := (← (do let __v3 ← ((← (do let __v2 ← (do let __v1 ← Py.ext "os._Environ.items" [(Py.Value.handle "os._Environ" 1618827038)]; Py.ext "typing.ItemsView.__iter__" [__v1]); (Py.fromValue __v2 : Py.M (List (String × String))))).filterMapM (fun («name», «value») => (do if !(Py.Str.startswith (Py.Str.upper «name») Py.«logic».«common».«environment».«AUTOSE_PREFIX») then pure (some («name», «value»)) else pure none))); pure ((Py.Dict.ofList __v3))))
+  «environment» := (← (do let __v3 ← (List.flatten <$> ((← (do let __v2 ← (do let __v1 ← Py.ext "os._Environ.items" [(Py.Value.handle "os._Environ" 1618827038)]; Py.ext "typing.ItemsView.__iter__" [__v1]); (Py.fromValue __v2 : Py.M (List (String × String)))))).mapM (fun («name», «value») => (do if !(Py.Str.startswith (Py.Str.upper «name») Py.«logic».«common».«environment».«AUTOSE_PREFIX») then pure [(«name», «value»)] else pure []))); pure ((Py.Dict.ofList __v3))))
   if «unbuffered» then
     «environment» := «environment».set "PYTHONUNBUFFERED" "1"
   return «environment»

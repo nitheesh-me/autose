@@ -98,7 +98,7 @@ def Py.«logic».«common».«tools».«shell».«_may_be_parent» («part» : S
 def Py.«logic».«common».«tools».«shell».«_as_parents» («word» : String) : Py.M String := do
   if (← (do let __v2 ← (do let __v1 ← Py.ext "re.Pattern.search" [(Py.Value.handle "re.Pattern" 482516164), (Py.toValue («word» : String))]; pure (Py.truthy __v1)); pure (!__v2))) then
     return «word»
-  return (← (do let __v5 ← ((← Py.Str.split «word» "/").filterMapM (fun «part» => (some <$> (do let __v4 ← Py.«logic».«common».«tools».«shell».«_may_be_parent» «part»; pure ((if __v4 then ".." else «part»)))))); pure ((Py.Str.join "/" __v5))))
+  return (← (do let __v5 ← (List.flatten <$> ((← Py.Str.split «word» "/")).mapM (fun «part» => ((fun __x => [__x]) <$> (do let __v4 ← Py.«logic».«common».«tools».«shell».«_may_be_parent» «part»; pure ((if __v4 then ".." else «part»)))))); pure ((Py.Str.join "/" __v5))))
 
 def Py.«logic».«common».«tools».«shell».«_cd_target» («rest» : (List String)) : Py.M String := do
   let mut «index» : Int := default

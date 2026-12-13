@@ -790,6 +790,9 @@ class FnTranslator:
                     if s.finally_body:
                         walk(s.finally_body.body)
                 elif isinstance(s, N.WithStmt):
+                    for tg in s.target:
+                        if tg is not None:
+                            visit_lv(tg)
                     walk(s.body.body)
                 elif isinstance(s, N.ExpressionStmt):
                     e = s.expr
@@ -924,7 +927,7 @@ class FnTranslator:
                         else _raise(Unsupported("del-effectful-key"))
             raise Unsupported("del")
         if isinstance(s, N.WithStmt):
-            raise Unsupported("with")
+            return self.with_stmt(s, d)
         if isinstance(s, (N.FuncDef, N.Decorator, N.ClassDef)):
             raise Unsupported("nested-def")
         if isinstance(s, (N.GlobalDecl, N.NonlocalDecl)):
@@ -1073,6 +1076,54 @@ class FnTranslator:
         if s.else_body is not None and s.else_body.body:
             out.append(ind + "else")
             out += self.block(s.else_body.body, d + 1)
+        return out
+
+    def with_stmt(self, s: N.WithStmt, d: int) -> list[str]:
+        """``with cm as x: body`` for an outside context manager: ``__enter__``, the body, and
+        ``__exit__`` told the class of any exception, which its truthy answer suppresses."""
+        if s.is_async:
+            raise Unsupported("generator/async")
+        if len(s.expr) > 1:
+            inner = N.WithStmt(s.expr[1:], s.target[1:], s.body)
+            inner.line = s.line
+            body_stmts: list[N.Statement] = [inner]
+        else:
+            body_stmts = s.body.body
+        ind = "  " * d
+        cm = self.expr(s.expr[0])
+        if cm.ty.kind != "ext":
+            raise Unsupported("with-src-object", cm.ty.lean())
+        cls = cm.ty.name
+        n = _fresh()
+        cmv, ev = f"__cm{n}", f"__e{n}"
+        out = [ind + (f"let {cmv} ← {cm.code}" if cm.mon else f"let {cmv} := {cm.code}")]
+        target = s.target[0]
+        entered = self.ext(f"{cls}.__enter__", "method", [Tm(cmv, False, cm.ty)],
+                           self.mtype(target) if target is not None else ANY)
+        if target is not None:
+            if not isinstance(target, N.NameExpr):
+                raise Unsupported("with-target", type(target).__name__)
+            want = self.locals[target.name]
+            got = self.coerce(entered, want)
+            out.append(ind + f"{ident(target.name)} := (← {got.code})")
+        else:
+            out.append(ind + f"let _ ← {entered.code}")
+        tok = f"__tok{n}"
+        out.append(ind + f"let {tok} ← Py.token")
+        # One `try … catch … finally`: `finally` runs after `catch` too, and the token says whether
+        # `__exit__` already ran there.
+        out.append(ind + "try")
+        out += self.block(body_stmts, d + 1)
+        out.append(ind + f"catch {ev} =>")
+        out.append(ind + f"  Py.markExited {tok}")
+        exit_exc = self.ext(f"{cls}.__exit__", "method",
+                            [Tm(cmv, False, cm.ty), Tm(f"(Py.Value.str {ev}.cls)", False, ANY)], ANY)
+        out.append(ind + f"  if !(Py.truthy (← {exit_exc.code})) then")
+        out.append(ind + f"    throw {ev}")
+        out.append(ind + "finally")
+        exit_ok = self.ext(f"{cls}.__exit__", "method", [Tm(cmv, False, cm.ty), Tm("Py.Value.none", False, ANY)], ANY)
+        out.append(ind + f"  if !(← Py.exitedQ {tok}) then")
+        out.append(ind + f"    let _ ← {exit_ok.code}")
         return out
 
     def try_stmt(self, s: N.TryStmt, d: int) -> list[str]:
@@ -1346,30 +1397,44 @@ class FnTranslator:
 
     def comprehension_parts(self, indices: list[N.Expression], sequences: list[N.Expression],
                             condlists: list[list[N.Expression]], make: Callable[[], Tm], elem: LTy) -> Tm:
-        if len(sequences) != 1:
-            raise Unsupported("multi-generator")
-        seq = self.iterable(sequences[0])
-        pat = self.pattern(indices[0])
+        """``[make() for i1 in s1 if c1 for i2 in s2 if c2 ...]``: one level per ``for`` clause, each
+        later sequence and condition seeing the earlier loop variables, as Python's do."""
         saved = dict(self.locals)
-        self._bind_pattern(indices[0], seq.ty.args[0])
         try:
-            conds = [self.cond(c) for c in condlists[0]]
-            val = make()
+            return self._comp_level(0, indices, sequences, condlists, make, elem)
         finally:
             self.locals = saved
-        if seq.mon or val.mon or any(c.mon for c in conds):
-            # One element at a time, conditions short-circuiting, as Python evaluates them.
-            inner = f"(some <$> {val.code})" if val.mon else f"pure (some {par(val.code)})"
-            for c in reversed(conds):
-                cc = f"(← {c.code})" if c.mon else c.code
-                inner = f"(do if {cc} then {inner} else pure none)"
-            sc = f"(← {seq.code})" if seq.mon else par(seq.code)
-            return Tm(f"({sc}.filterMapM (fun {pat} => {inner}))", True, lst(elem))
-        code = par(seq.code)
-        if conds:
-            code = f"({code}.filter (fun {pat} => " + " && ".join(par(c.code) for c in conds) + "))"
-        code = f"({code}.map (fun {pat} => {val.code}))"
-        return Tm(code, False, lst(elem))
+
+    def _comp_level(self, i: int, indices: list[N.Expression], sequences: list[N.Expression],
+                    condlists: list[list[N.Expression]], make: Callable[[], Tm], elem: LTy) -> Tm:
+        seq = self.iterable(sequences[i])
+        pat = self.pattern(indices[i])
+        self._bind_pattern(indices[i], seq.ty.args[0])
+        conds = [self.cond(c) for c in condlists[i]]
+        last = i == len(sequences) - 1
+        if last:
+            val = make()
+            if len(sequences) == 1 and not (seq.mon or val.mon or any(c.mon for c in conds)):
+                code = par(seq.code)
+                if conds:
+                    code = f"({code}.filter (fun {pat} => " + " && ".join(par(c.code) for c in conds) + "))"
+                return Tm(f"({code}.map (fun {pat} => {val.code}))", False, lst(elem))
+            inner = Tm(f"[{val.code}]", val.mon, lst(elem)) if not val.mon else \
+                Tm(f"((fun __x => [__x]) <$> {val.code})", True, lst(elem))
+        else:
+            inner = self._comp_level(i + 1, indices, sequences, condlists, make, elem)
+        if not (seq.mon or inner.mon or any(c.mon for c in conds)):
+            body = inner.code
+            if conds:
+                body = "(if " + " && ".join(par(c.code) for c in conds) + f" then {inner.code} else [])"
+            return Tm(f"({par(seq.code)}.flatMap (fun {pat} => {body}))", False, lst(elem))
+        # With effects: one element at a time, conditions short-circuiting.
+        body = inner.code if inner.mon else f"pure {par(inner.code)}"
+        for c in reversed(conds):
+            cc = f"(← {c.code})" if c.mon else c.code
+            body = f"(do if {cc} then {body} else pure [])"
+        sc = f"(← {seq.code})" if seq.mon else par(seq.code)
+        return Tm(f"(List.flatten <$> ({sc}).mapM (fun {pat} => {body}))", True, lst(elem))
 
     def _bind_pattern(self, e: N.Expression, t: LTy) -> None:
         if isinstance(e, N.NameExpr):
@@ -2193,6 +2258,15 @@ class FnTranslator:
             return bind(fs, lambda cs: f"(Py.f{name} {par(cs[0])} {par(cs[1])})", FLOAT)
         if name == "bool" and len(args) == 1:
             return self.cond(e.args[0])
+        if name in ("list", "tuple") and len(args) == 1 and args[0].ty.kind == "ext":
+            # CPython's list()/tuple() ask for the length as a size hint, after taking the iterator.
+            h = args[0]
+            hint = self.ext(f"{h.ty.name}.__len__", "method", [Tm("__h", False, h.ty)], INT)
+            elems = self.ext(f"{h.ty.name}.__iter__", "method", [Tm("__h", False, h.ty)], lst(self.iter_elem(e.args[0])))
+            hc = f"(← {h.code})" if h.mon else h.code
+            # CPython's list_extend: iter(x) first, then the length hint, then the elements.
+            r = Tm(f"(do let __h := {hc}; let __xs ← {elems.code}; let _ ← {hint.code}; pure __xs)", True, elems.ty)
+            return self.coerce(r, want_())
         if name in ("list", "tuple") and len(args) == 1:
             it = self.iterable(e.args[0])
             return self.coerce(Tm(it.code, it.mon, it.ty), want_())
@@ -2305,6 +2379,7 @@ class FnTranslator:
                       "isalnum": "Py.Str.isalnum", "isdecimal": "Py.Str.isdecimal",
                       "isnumeric": "Py.Str.isnumeric", "isprintable": "Py.Str.isprintable",
                       "isupper": "Py.Str.isupper", "islower": "Py.Str.islower",
+                      "casefold": "Py.Str.casefold",
                       "splitlines": "Py.Str.splitlines"}
             if m in simple and not args:
                 ty = BOOL if m.startswith("is") else (lst(STR) if m == "splitlines" else STR)
@@ -2392,6 +2467,21 @@ def _any_method(self: FnTranslator, recv: Tm, m: str, e: N.CallExpr) -> Tm:
     if m in STR_METHODS:
         return self.method_call(self.coerce(recv, STR), m, e)
     raise Unsupported(f"method:any.{m}")
+
+
+def _escapes(stmts: list[N.Statement], in_loop: bool = False) -> bool:
+    """Whether control can leave these statements early: ``return``, or ``break``/``continue``
+    that belongs to a loop outside them."""
+    for st_ in stmts:
+        if isinstance(st_, N.ReturnStmt):
+            return True
+        if isinstance(st_, (N.BreakStmt, N.ContinueStmt)) and not in_loop:
+            return True
+        loop = isinstance(st_, (N.ForStmt, N.WhileStmt))
+        for blk in _sub_blocks(st_):
+            if _escapes(blk.body, in_loop or loop):
+                return True
+    return False
 
 
 def _sub_blocks(s: N.Statement) -> list[N.Block]:

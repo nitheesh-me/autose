@@ -71,5 +71,5 @@ def Py.«logic».«yaml_edit».«_content_indent» («lines» : (List Py.Value))
 
 def Py.«logic».«yaml_edit».«_step» («lines» : (List Py.Value)) : Py.M Int := do
   let mut «indents» : (List Int) := default
-  «indents» := (← («lines».filterMapM (fun «line» => (do if (← (do if (← Py.«logic».«yaml_edit».«_Line».«structural» «line») then (do let __v1 ← Py.«logic».«yaml_edit».«_Line».«indent» «line»; pure (decide (__v1 > 0))) else pure false)) then (some <$> Py.«logic».«yaml_edit».«_Line».«indent» «line») else pure none))))
+  «indents» := (← (List.flatten <$> («lines»).mapM (fun «line» => (do if (← (do if (← Py.«logic».«yaml_edit».«_Line».«structural» «line») then (do let __v1 ← Py.«logic».«yaml_edit».«_Line».«indent» «line»; pure (decide (__v1 > 0))) else pure false)) then ((fun __x => [__x]) <$> Py.«logic».«yaml_edit».«_Line».«indent» «line») else pure []))))
   return (← (do if Py.truthy «indents» then Py.min? «indents» else pure Py.«logic».«yaml_edit».«_DEFAULT_STEP»))

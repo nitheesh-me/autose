@@ -76,7 +76,7 @@ def Py.«logic».«common».«trace».«TraceRecorder».«_reset» («self» : P
 
 def Py.«logic».«common».«trace».«TraceRecorder».«_workflow_started» («self» : Py.Value) («event» : Py.«logic».«common».«events».«Event») : Py.M Unit := do
   let mut «self» := «self»
-  let _ ← (do let __v4 ← (do let __v3 ← ((← (do let __v1 ← Py.Value.iter (if Py.truthy («event».«data».getD "stages" Py.Value.none) then («event».«data».getD "stages" Py.Value.none) else (Py.Value.tuple (([] : (List Unit)).map Py.toValue))); pure ((Py.List.slice __v1 none (some Py.«logic».«common».«trace».«MAX_TRACE_STAGES»))))).filterMapM (fun «name» => (some <$> (do let __v2 ← Py.Value.strM «name»; pure ((Py.Dict.ofList [("stage", __v2), ("title", "")])))))); pure ((Py.toValue (__v3 : (List (Py.Dict String String)))))); Py.setAttr «self» "_stages" __v4)
+  let _ ← (do let __v4 ← (do let __v3 ← (List.flatten <$> ((← (do let __v1 ← Py.Value.iter (if Py.truthy («event».«data».getD "stages" Py.Value.none) then («event».«data».getD "stages" Py.Value.none) else (Py.Value.tuple (([] : (List Unit)).map Py.toValue))); pure ((Py.List.slice __v1 none (some Py.«logic».«common».«trace».«MAX_TRACE_STAGES»)))))).mapM (fun «name» => ((fun __x => [__x]) <$> (do let __v2 ← Py.Value.strM «name»; pure ((Py.Dict.ofList [("stage", __v2), ("title", "")])))))); pure ((Py.toValue (__v3 : (List (Py.Dict String String)))))); Py.setAttr «self» "_stages" __v4)
   return ()
 
 def Py.«logic».«common».«trace».«_FLAG_KEYS» : (List String) :=
@@ -93,6 +93,9 @@ def Py.«logic».«common».«trace».«_MESSAGE_CHARS» : Int :=
 
 def Py.«logic».«common».«trace».«_NOTE_FIELDS» : (Py.Dict String (List String)) :=
   (Py.Dict.ofList [("classification_finished", ["tier", "effective_tier", "ratcheted"]), ("stage_retry", ["attempt"]), ("stage_finished", []), ("validation_verdict", ["passed", "overridden", "target", "unmet"]), ("loopback", ["target", "iteration"]), ("approval_resolved", ["tool", "approved", "reason"]), ("agent_nudged", ["attempt"]), ("tool_call_repeated", ["tool", "count"]), ("tool_call_malformed", ["attempt", "reason"]), ("agent_stalled", []), ("agent_context_thrashing", []), ("agent_round_cap_reached", []), ("stop_requested", []), ("stream_resent", []), ("agent_cancelled", ["rounds", "kept", "reason", "cause"]), ("context_truncated_by_runtime", [])])
+
+def Py.«logic».«common».«trace».«_NOTE_KEYS» : (List String) :=
+  (Py.dedup (Py.dedup (Py.dedup ["type", "kind", "stage", "message", "title", "iteration", "count", "unmet", "agent"] ++ (Py.dedup ((Py.«logic».«common».«trace».«_NOTE_FIELDS».values).flatMap (fun «keys» => («keys».flatMap (fun «key» => [«key»]))))))))
 
 def Py.«logic».«common».«trace».«_NUMBER_KEYS» : (List String) :=
   (Py.dedup (Py.dedup ["elapsed_ms", "iteration", "count", "attempt", "rounds"]))
@@ -112,7 +115,7 @@ def Py.«logic».«common».«trace».«__all__» : (List String) :=
 def Py.«logic».«common».«trace».«_items» («value» : Py.Value) : Py.M (List (Py.Dict String Py.Value)) := do
   if !(Py.Value.isa «value» "list" || Py.Value.isa «value» "tuple") then
     return []
-  return (← ((← Py.Value.iter «value»).filterMapM (fun «item» => (do if (Py.Value.isa «item» "dict") then (some <$> (do let __v1 ← (Py.fromValue «item» : Py.M (Py.Dict Py.Value Py.Value)); (Py.fromValue (Py.toValue (__v1 : (Py.Dict Py.Value Py.Value))) : Py.M (Py.Dict String Py.Value)))) else pure none))))
+  return (← (List.flatten <$> ((← Py.Value.iter «value»)).mapM (fun «item» => (do if (Py.Value.isa «item» "dict") then ((fun __x => [__x]) <$> (do let __v1 ← (Py.fromValue «item» : Py.M (Py.Dict Py.Value Py.Value)); (Py.fromValue (Py.toValue (__v1 : (Py.Dict Py.Value Py.Value))) : Py.M (Py.Dict String Py.Value)))) else pure []))))
 
 def Py.«logic».«common».«trace».«_mapping» («value» : Py.Value) : Py.M (Py.Dict String Py.Value) := do
   return (← (do let __v2 ← (do if (Py.Value.isa «value» "dict") then (do let __v1 ← (Py.fromValue «value» : Py.M (Py.Dict Py.Value Py.Value)); pure ((Py.toValue (__v1 : (Py.Dict Py.Value Py.Value))))) else pure (Py.toValue ((Py.Dict.ofList []) : (Py.Dict String Py.Value)))); (Py.fromValue __v2 : Py.M (Py.Dict String Py.Value))))

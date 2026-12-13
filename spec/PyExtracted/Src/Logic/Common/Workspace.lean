@@ -63,6 +63,19 @@ def Py.«logic».«common».«workspace».«Workspace».«_git_folders» («self
       throw __e1
   return «folders»
 
+def Py.«logic».«common».«workspace».«Workspace».«_in_git_folder» («self» : Py.«logic».«common».«workspace».«Workspace») («path» : Py.Value) : Py.M Bool := do
+  let mut «relative» : Py.Value := default
+  try
+    «relative» := (← Py.ext "pathlib.Path.relative_to" [«path», «self».«root»])
+  catch __e1 =>
+    if __e1.isa "ValueError" then
+      return false
+    else
+      throw __e1
+  if (← (do let __v3 ← (List.flatten <$> ((← (do let __v2 ← Py.ext "pathlib.Path.parts" [«relative»]; (Py.fromValue __v2 : Py.M (List String))))).mapM (fun «part» => pure [(Py.toValue (((Py.Str.casefold «part») == ".git") : Bool))])); pure ((__v3.any Py.truthy)))) then
+    return true
+  return (← (do let __v7 ← (List.flatten <$> ((← Py.«logic».«common».«workspace».«Workspace».«_git_folders» «self»)).mapM (fun «folder» => ((fun __x => [__x]) <$> (do let __v6 ← (do if («path» == «folder») then pure true else (do let __v5 ← (do let __v4 ← Py.ext "pathlib.Path.parents" [«path»]; (Py.fromValue __v4 : Py.M (List Py.Value))); pure ((__v5.contains «folder»)))); pure ((Py.toValue (__v6 : Bool))))))); pure ((__v7.any Py.truthy))))
+
 def Py.«logic».«common».«workspace».«Workspace».«display» («self» : Py.«logic».«common».«workspace».«Workspace») («path» : Py.Value) : Py.M String := do
   try
     return (← (do let __v3 ← (do let __v2 ← Py.ext "pathlib.Path.relative_to" [«path», «self».«root»]; Py.ext "pathlib.Path.as_posix" [__v2]); (Py.fromValue __v3 : Py.M String)))
@@ -73,8 +86,16 @@ def Py.«logic».«common».«workspace».«Workspace».«display» («self» : 
       throw __e1
   Py.builtinRaise "RuntimeError" "fell off the end"
 
+def Py.«logic».«common».«workspace».«Workspace».«git_refusal» («self» : Py.«logic».«common».«workspace».«Workspace») («path» : Py.Value) : Py.M String := do
+  if (← (do let __v1 ← Py.«logic».«common».«workspace».«Workspace».«_in_git_folder» «self» «path»; pure (!__v1))) then
+    return ""
+  return (← (do let __v2 ← Py.«logic».«common».«workspace».«Workspace».«display» «self» «path»; pure (("Error: " ++ __v2 ++ " is in git's own folder; the agent does not write there, since git runs programs its config names. Say what you need and the person can make the change."))))
+
 def Py.«logic».«common».«workspace».«__all__» : (List String) :=
   ["SettingsFolder", "Workspace", "WORKSPACE_ESCAPE_MESSAGE"]
+
+def Py.«logic».«common».«workspace».«_folded» («path» : Py.Value) : Py.M Py.Value := do
+  return (← (do let __v7 ← (do let __v6 ← (do let __v5 ← (do let __v4 ← (do let __v3 ← (do let __v2 ← (do let __v1 ← Py.ext "pathlib.Path.__str__" [«path»]; (Py.fromValue __v1 : Py.M String)); pure ((Py.toValue (__v2 : String)))); Py.ext "unicodedata.normalize" [(Py.toValue ("NFC" : String)), __v3]); (Py.fromValue __v4 : Py.M String)); pure ((Py.Str.casefold __v5))); pure ((Py.toValue (__v6 : String)))); Py.ext "pathlib.Path" [__v7]))
 
 def Py.«logic».«common».«workspace».«_within» («path» : Py.Value) («folder» : Py.Value) : Py.M Bool := do
   return (← (do if («path» == «folder») then pure true else (do let __v2 ← (do let __v1 ← Py.ext "pathlib.Path.parents" [«path»]; (Py.fromValue __v1 : Py.M (List Py.Value))); pure ((__v2.contains «folder»)))))

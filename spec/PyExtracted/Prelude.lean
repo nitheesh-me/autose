@@ -72,7 +72,16 @@ structure World where
   /-- The external calls made so far. -/
   trace : Array Call := #[]
   heap : Array Obj := #[]
+  /-- Fresh tokens, and the `with` blocks whose `__exit__` has already run (on an exception). -/
+  tokens : Nat := 0
+  exited : List Nat := []
   deriving Inhabited
+
+/-- `Option` stands only for non-termination, so a finaliser has nothing to do there. -/
+instance : MonadFinally Option where
+  tryFinally' x h := match x with
+    | some a => (h (some a)).map (a, ·)
+    | none => none
 
 /-- Exceptions over world state: a `raise` keeps the calls made and heap writes done before it,
 as Python does. The `Option` at the bottom is for `partial_fixpoint` only. -/
@@ -105,6 +114,15 @@ def builtinMro : String → List String
   | c => [c, "Exception", "BaseException"]
 
 def builtinRaise {α} (cls : String) (msg : String := "") : M α := raise cls (builtinMro cls) msg
+
+/-- A token for one activation of a `with` block. -/
+def token : M Nat := do
+  let w ← get
+  set { w with tokens := w.tokens + 1 }
+  pure w.tokens
+
+def markExited (t : Nat) : M Unit := modify fun w => { w with exited := t :: w.exited }
+def exitedQ (t : Nat) : M Bool := do pure ((← get).exited.contains t)
 
 /-- A call out of the translated code: logged, then answered from the oracle. -/
 def ext (name : String) (args : List Value) : M Value := do
@@ -379,6 +397,8 @@ def mapChar (m : Array (UInt32 × String)) (c : Char) : String :=
 final sigma is the one rule left out. -/
 def lower (s : String) : String := String.join (s.toList.map (mapChar Unicode.lowerMap))
 def upper (s : String) : String := String.join (s.toList.map (mapChar Unicode.upperMap))
+/-- `str.casefold`: CPython's full case folding (`'ß'` folds to `"ss"`). -/
+def casefold (s : String) : String := String.join (s.toList.map (mapChar Unicode.foldMap))
 
 def startswith (s p : String) : Bool := s.toList.take p.length == p.toList
 def endswith (s p : String) : Bool := s.toList.reverse.take p.length == p.toList.reverse

@@ -15,12 +15,12 @@ def Py.«tui».«approval».«TerminalApprovalGate».«_save» («self» : Py.Va
 
 def Py.«tui».«approval».«TerminalApprovalGate».«adopt» («self» : Py.Value) («allowances» : (List Py.«logic».«common».«allowances».«Allowance»)) («keep» : Py.Value) : Py.M Unit := do
   let mut «self» := «self»
-  let _ ← (do let __v4 ← (do let __v3 ← (do let __v2 ← («allowances».filterMapM (fun «item» => (some <$> (do let __v1 ← Py.«logic».«common».«allowances».«Allowance».«key» «item»; pure ((__v1, «item»)))))); pure ((Py.Dict.ofList __v2))); pure ((Py.toValue (__v3 : (Py.Dict String Py.«logic».«common».«allowances».«Allowance»))))); Py.setAttr «self» "_always_allow" __v4)
+  let _ ← (do let __v4 ← (do let __v3 ← (do let __v2 ← (List.flatten <$> («allowances»).mapM (fun «item» => ((fun __x => [__x]) <$> (do let __v1 ← Py.«logic».«common».«allowances».«Allowance».«key» «item»; pure ((__v1, «item»)))))); pure ((Py.Dict.ofList __v2))); pure ((Py.toValue (__v3 : (Py.Dict String Py.«logic».«common».«allowances».«Allowance»))))); Py.setAttr «self» "_always_allow" __v4)
   Py.setAttr «self» "_keep" «keep»
   return ()
 
 def Py.«tui».«approval».«TerminalApprovalGate».«always_allowed» («self» : Py.Value) : Py.M (List String) := do
-  return (← ((← (do let __v4 ← (do let __v3 ← Py.getAttr «self» "_always_allow"; (Py.fromValue __v3 : Py.M (Py.Dict String Py.«logic».«common».«allowances».«Allowance»))); pure ((__v4.values)))).filterMapM (fun «item» => (some <$> Py.«logic».«common».«allowances».«Allowance».«label» «item»))))
+  return (← (List.flatten <$> ((← (do let __v4 ← (do let __v3 ← Py.getAttr «self» "_always_allow"; (Py.fromValue __v3 : Py.M (Py.Dict String Py.«logic».«common».«allowances».«Allowance»))); pure ((__v4.values))))).mapM (fun «item» => ((fun __x => [__x]) <$> Py.«logic».«common».«allowances».«Allowance».«label» «item»))))
 
 def Py.«tui».«approval».«TerminalApprovalGate».«prompt_hint»  : Py.M String := do
   return "y = run once   n = skip   a = allow this again all session   anything else = decline with a reason the model will see"

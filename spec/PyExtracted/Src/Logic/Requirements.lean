@@ -106,4 +106,4 @@ def Py.«logic».«requirements».«strip_requirements_section» («text» : Str
   return (← (do let __v15 ← (do let __v14 ← (do let __v13 ← Py.ext "re.Match.start" [«heading»]; (Py.fromValue __v13 : Py.M Int)); pure ((Py.Str.slice «text» none (some __v14)))); pure ((Py.Str.rstrip __v15))))
 
 def Py.«logic».«requirements».«unverified_ids» («requirements» : (List Py.«logic».«requirements».«Requirement»)) : Py.M (List String) := do
-  return (← («requirements».filterMapM (fun «item» => (do if (← (do let __v1 ← Py.«logic».«requirements».«Requirement».«is_verified» «item»; pure (!__v1))) then pure (some «item».«id») else pure none))))
+  return (← (List.flatten <$> («requirements»).mapM (fun «item» => (do if (← (do let __v1 ← Py.«logic».«requirements».«Requirement».«is_verified» «item»; pure (!__v1))) then pure [«item».«id»] else pure []))))

@@ -96,7 +96,7 @@ def Py.«logic».«config».«_prompt_overrides» («section» : Py.Value) : Py.
     return (Py.Dict.ofList [])
   if !(Py.Value.isa «section» "dict") then
     Py.raise "ConfigurationError" ["ConfigurationError", "AutoSEError", "Exception", "BaseException"] "config section 'prompts' must be a mapping of name to text"
-  return (← (do let __v4 ← ((← (do let __v1 ← (Py.fromValue «section» : Py.M (Py.Dict Py.Value Py.Value)); pure ((__v1.items)))).filterMapM (fun («name», «text») => (some <$> (do let __v2 ← Py.Value.strM «name»; let __v3 ← Py.Value.strM «text»; pure ((__v2, __v3)))))); pure ((Py.Dict.ofList __v4))))
+  return (← (do let __v4 ← (List.flatten <$> ((← (do let __v1 ← (Py.fromValue «section» : Py.M (Py.Dict Py.Value Py.Value)); pure ((__v1.items))))).mapM (fun («name», «text») => ((fun __x => [__x]) <$> (do let __v2 ← Py.Value.strM «name»; let __v3 ← Py.Value.strM «text»; pure ((__v2, __v3)))))); pure ((Py.Dict.ofList __v4))))
 
 def Py.«logic».«config».«_section» («document» : (Py.Dict String Py.Value)) («name» : String) : Py.M (Py.Dict String Py.Value) := do
   let mut «value» : Py.Value := default

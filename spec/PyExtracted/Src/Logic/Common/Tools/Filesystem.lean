@@ -61,6 +61,9 @@ def Py.«logic».«common».«tools».«filesystem».«_is_skipped» («path» :
       throw __e1
   return ((«parts».map (fun «part» => (Py.toValue ((Py.«logic».«common».«tools».«filesystem».«_SKIP_DIRECTORIES».contains «part») : Bool)))).any Py.truthy)
 
+def Py.«logic».«common».«tools».«filesystem».«_matches_name» («name» : String) («pattern» : String) : Py.M Bool := do
+  return (← (do if (← (do let __v1 ← Py.ext "fnmatch.fnmatchcase" [(Py.toValue («name» : String)), (Py.toValue («pattern» : String))]; (Py.fromValue __v1 : Py.M Bool))) then pure true else (do let __v2 ← Py.ext "fnmatch.fnmatchcase" [(Py.toValue ((Py.Str.casefold «name») : String)), (Py.toValue ((Py.Str.casefold «pattern») : String))]; (Py.fromValue __v2 : Py.M Bool))))
+
 def Py.«logic».«common».«tools».«filesystem».«_pattern_escapes» («pattern» : String) : Py.M Bool := do
   let mut «text» : String := default
   «text» := «pattern»

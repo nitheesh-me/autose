@@ -50,6 +50,9 @@ def Py.«logic».«followups».«_WHAT_FAILED» : (Py.Dict String String) :=
 def Py.«logic».«followups».«__all__» : (List String) :=
   ["MAX_FOLLOW_UPS", "FollowUp", "suggest_follow_ups"]
 
+def Py.«logic».«followups».«_is_code» («path» : String) : Py.M Bool := do
+  return (← (do let __v4 ← (do let __v3 ← (do let __v2 ← (do let __v1 ← Py.ext "pathlib.PurePosixPath" [(Py.toValue («path» : String))]; Py.ext "pathlib.PurePosixPath.suffix" [__v1]); (Py.fromValue __v2 : Py.M String)); pure ((Py.Str.casefold __v3))); pure ((Py.«logic».«followups».«_CODE_SUFFIXES».contains __v4))))
+
 def Py.«logic».«followups».«_name» («path» : String) : Py.M String := do
   return (← (do let __b3 ← (do let __v2 ← (do let __v1 ← Py.ext "pathlib.PurePosixPath" [(Py.toValue («path» : String))]; Py.ext "pathlib.PurePosixPath.name" [__v1]); (Py.fromValue __v2 : Py.M String)); pure (if Py.truthy __b3 then __b3 else «path»)))
 

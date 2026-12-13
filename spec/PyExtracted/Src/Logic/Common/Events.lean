@@ -43,7 +43,7 @@ def Py.«logic».«common».«events».«RecordingEventSink».«emit» («self»
   return ()
 
 def Py.«logic».«common».«events».«RecordingEventSink».«of_type» («self» : Py.Value) («event_type» : String) : Py.M (List Py.«logic».«common».«events».«Event») := do
-  return (← ((← (do let __v1 ← Py.getAttr «self» "events"; (Py.fromValue __v1 : Py.M (List Py.«logic».«common».«events».«Event»)))).filterMapM (fun «event» => (do if («event».«type» == «event_type») then pure (some «event») else pure none))))
+  return (← (List.flatten <$> ((← (do let __v1 ← Py.getAttr «self» "events"; (Py.fromValue __v1 : Py.M (List Py.«logic».«common».«events».«Event»))))).mapM (fun «event» => (do if («event».«type» == «event_type») then pure [«event»] else pure []))))
 
 def Py.«logic».«common».«events».«__all__» : (List String) :=
   ["Event", "EventSink", "NullEventSink", "RecordingEventSink", "CallbackEventSink", "CompositeEventSink"]

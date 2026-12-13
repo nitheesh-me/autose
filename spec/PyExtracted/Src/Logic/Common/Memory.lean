@@ -123,7 +123,7 @@ def Py.«logic».«common».«memory».«RequestMemory».«__init__» («self» 
   return ()
 
 def Py.«logic».«common».«memory».«RequestMemory».«attempts_for» («self» : Py.Value) («stage» : String) : Py.M (List Py.«logic».«common».«memory».«Attempt») := do
-  return (← ((← (do let __v2 ← Py.getAttr «self» "_attempts"; (Py.fromValue __v2 : Py.M (List Py.«logic».«common».«memory».«Attempt»)))).filterMapM (fun «item» => (do if («item».«stage» == «stage») then pure (some «item») else pure none))))
+  return (← (List.flatten <$> ((← (do let __v2 ← Py.getAttr «self» "_attempts"; (Py.fromValue __v2 : Py.M (List Py.«logic».«common».«memory».«Attempt»))))).mapM (fun «item» => (do if («item».«stage» == «stage») then pure [«item»] else pure []))))
 
 def Py.«logic».«common».«memory».«RequestMemory».«commands_since_change» («self» : Py.Value) : Py.M (List (String × String)) := do
   return (← (do let __v2 ← Py.getAttr «self» "_commands"; (Py.fromValue __v2 : Py.M (List (String × String)))))
@@ -159,7 +159,7 @@ def Py.«logic».«common».«memory».«RequestMemory».«retry_digest» («sel
   «attempts» := (← Py.«logic».«common».«memory».«RequestMemory».«attempts_for» «self» «stage»)
   if !(Py.truthy «attempts») then
     return ""
-  «lines» := (← (do let __v1 ← («attempts».filterMapM (fun «item» => (some <$> Py.«logic».«common».«memory».«Attempt».«render» «item»))); pure ((Py.Str.join "\n" __v1))))
+  «lines» := (← (do let __v1 ← (List.flatten <$> («attempts»).mapM (fun «item» => ((fun __x => [__x]) <$> Py.«logic».«common».«memory».«Attempt».«render» «item»))); pure ((Py.Str.join "\n" __v1))))
   return ("You have already attempted this stage. Do not repeat these approaches:\n" ++ «lines»)
 
 

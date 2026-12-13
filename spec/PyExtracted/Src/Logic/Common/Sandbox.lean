@@ -180,7 +180,7 @@ def Py.«logic».«common».«sandbox».«mount_table» («root» : String) («h
   «table» := («table» ++ [({ «kind» := Py.«logic».«common».«sandbox».«DEV», «path» := "/dev" } : Py.«logic».«common».«sandbox».«Mount»), ({ «kind» := Py.«logic».«common».«sandbox».«PROC», «path» := "/proc" } : Py.«logic».«common».«sandbox».«Mount»)])
   «table» := («table» ++ («shown».map (fun «path» => ({ «kind» := Py.«logic».«common».«sandbox».«RO», «path» := «path» } : Py.«logic».«common».«sandbox».«Mount»))))
   «table» := «table» ++ [({ «kind» := Py.«logic».«common».«sandbox».«RW», «path» := «root» } : Py.«logic».«common».«sandbox».«Mount»)]
-  «table» := (← (do let __v1 ← («pinned».filterMapM (fun «path» => (do if (← Py.«logic».«common».«sandbox».«_under» «path» «root») then pure (some ({ «kind» := Py.«logic».«common».«sandbox».«RW», «path» := «path» } : Py.«logic».«common».«sandbox».«Mount»)) else pure none))); pure ((«table» ++ __v1))))
+  «table» := (← (do let __v1 ← (List.flatten <$> («pinned»).mapM (fun «path» => (do if (← Py.«logic».«common».«sandbox».«_under» «path» «root») then pure [({ «kind» := Py.«logic».«common».«sandbox».«RW», «path» := «path» } : Py.«logic».«common».«sandbox».«Mount»)] else pure []))); pure ((«table» ++ __v1))))
   «table» := («table» ++ («protected».map (fun «path» => ({ «kind» := Py.«logic».«common».«sandbox».«RO», «path» := «path» } : Py.«logic».«common».«sandbox».«Mount»))))
   «table» := («table» ++ («hidden».map (fun «path» => ({ «kind» := Py.«logic».«common».«sandbox».«HIDE», «path» := «path» } : Py.«logic».«common».«sandbox».«Mount»))))
   return «table»

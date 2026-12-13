@@ -19,26 +19,20 @@ def Py.«logic».«common».«processes».«BackgroundProcess».«await_end» (�
     let _ ← (do let __v15 ← (do let __v13 ← Py.getAttr «self» "_drained"; let __v14 ← (do let __v12 ← (do let __v11 ← (do let __v10 ← (do let __v9 ← Py.ext "time.monotonic" []; (Py.fromValue __v9 : Py.M Float)); pure ((«until» - __v10))); pure ((Py.fmax (0.0 : Float) __v11))); pure ((Py.toValue (__v12 : Float)))); Py.ext "threading.Event.wait" [__v13, __v14]); (Py.fromValue __v15 : Py.M Bool))
   return ()
 
-def Py.«logic».«common».«processes».«BackgroundProcess».«pid» («self» : Py.Value) : Py.M (Option Int) := do
-  return (← (do if (← (do let __v1 ← Py.getAttr «self» "_popen"; pure (!__v1.isNone))) then (do let __v4 ← (do let __v3 ← (do let __v2 ← Py.getAttr «self» "_popen"; Py.ext "subprocess.Popen.pid" [__v2]); (Py.fromValue __v3 : Py.M Int)); pure ((some __v4))) else pure none))
-
-def Py.«logic».«common».«processes».«BackgroundProcess».«sandboxed» («self» : Py.Value) : Py.M Bool := do
-  return (← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "_argv"; (Py.fromValue __v1 : Py.M (Option (List String)))); pure (__v2.isSome)))
-
-def Py.«logic».«common».«processes».«BackgroundProcess».«wait» («self» : Py.Value) («timeout» : (Option Float)) : Py.M Bool := do
-  return (← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "_exited"; Py.ext "threading.Event.wait" [__v1, (Py.toValue («timeout» : (Option Float)))]); (Py.fromValue __v2 : Py.M Bool)))
-
-def Py.«logic».«common».«processes».«EXITED» : String :=
-  "exited"
-
-def Py.«logic».«common».«processes».«MAX_LINKS» : Int :=
-  3
-
-def Py.«logic».«common».«processes».«MAX_OUTPUT_LINES» : Int :=
-  2000
-
-def Py.«logic».«common».«processes».«MAX_RUNNING_PER_SESSION» : Int :=
-  8
+def Py.«logic».«common».«processes».«BackgroundProcess».«line_count» («self» : Py.Value) : Py.M Int := do
+  let __cm1 ← Py.getAttr «self» "_lock"
+  let _ ← Py.ext "_thread.LockType.__enter__" [__cm1]
+  let __tok1 ← Py.token
+  try
+    return (← (do let __v2 ← Py.getAttr «self» "_total"; (Py.fromValue __v2 : Py.M Int)))
+  catch __e1 =>
+    Py.markExited __tok1
+    if !(Py.truthy (← Py.ext "_thread.LockType.__exit__" [__cm1, (Py.Value.str __e1.cls)])) then
+      throw __e1
+  finally
+    if !(← Py.exitedQ __tok1) then
+      let _ ← Py.ext "_thread.LockType.__exit__" [__cm1, Py.Value.none]
+  Py.builtinRaise "RuntimeError" "fell off the end"
 
 structure Py.«logic».«common».«processes».«OutputSlice» where
   «lines» : (List String)
@@ -58,6 +52,101 @@ instance : Py.FromValue Py.«logic».«common».«processes».«OutputSlice» wh
   | .record _ fs => do pure { «lines» := (← Py.fieldOf "logic.common.processes.OutputSlice" fs "lines"), «start» := (← Py.fieldOf "logic.common.processes.OutputSlice" fs "start"), «cursor» := (← Py.fieldOf "logic.common.processes.OutputSlice" fs "cursor"), «skipped» := (← Py.fieldOf "logic.common.processes.OutputSlice" fs "skipped"), «partial» := (← Py.fieldOf "logic.common.processes.OutputSlice" fs "partial") }
   | v => v.typeError "expected logic.common.processes.OutputSlice, got"
 
+def Py.«logic».«common».«processes».«_as_shown» («line» : String) : Py.M String := do
+  let mut «parts» : (List String) := default
+  if !(Py.Str.contains «line» "\r") then
+    return «line»
+  «parts» := (← (List.flatten <$> ((← Py.Str.split «line» "\r")).mapM (fun «part» => (do if Py.truthy «part» then pure [«part»] else pure []))))
+  return (← (do if Py.truthy «parts» then Py.List.getItem «parts» (-1) else pure ""))
+
+def Py.«logic».«common».«processes».«BackgroundProcess».«output» («self» : Py.Value) («since» : Int) : Py.M Py.«logic».«common».«processes».«OutputSlice» := do
+  let mut «since» := «since»
+  let mut «total» : Int := default
+  let mut «first» : Int := default
+  let mut «start» : Int := default
+  let mut «lines» : (List String) := default
+  let __cm1 ← Py.getAttr «self» "_lock"
+  let _ ← Py.ext "_thread.LockType.__enter__" [__cm1]
+  let __tok1 ← Py.token
+  try
+    «total» := (← (do let __v2 ← Py.getAttr «self» "_total"; (Py.fromValue __v2 : Py.M Int)))
+    «first» := (← (do let __v5 ← (do let __v4 ← (do let __v3 ← Py.getAttr «self» "_lines"; Py.ext "collections.deque.__len__" [__v3]); (Py.fromValue __v4 : Py.M Int)); pure ((«total» - __v5))))
+    «since» := (min (max 0 «since») «total»)
+    «start» := (max «since» «first»)
+    «lines» := (← (do let __h := (← (do let __v6 ← Py.getAttr «self» "_lines"; Py.ext "itertools.islice" [__v6, (Py.toValue ((«start» - «first») : Int)), (Py.toValue (() : Unit))])); let __xs ← (do let __v8 ← Py.ext "itertools.islice.__iter__" [__h]; (Py.fromValue __v8 : Py.M (List String))); let _ ← (do let __v7 ← Py.ext "itertools.islice.__len__" [__h]; (Py.fromValue __v7 : Py.M Int)); pure __xs))
+    return (← (do let __v11 ← (do let __v10 ← (do let __v9 ← Py.getAttr «self» "_partial"; (Py.fromValue __v9 : Py.M String)); Py.«logic».«common».«processes».«_as_shown» __v10); pure (({ «lines» := «lines», «start» := «start», «cursor» := «total», «skipped» := («start» - «since»), «partial» := __v11 } : Py.«logic».«common».«processes».«OutputSlice»))))
+  catch __e1 =>
+    Py.markExited __tok1
+    if !(Py.truthy (← Py.ext "_thread.LockType.__exit__" [__cm1, (Py.Value.str __e1.cls)])) then
+      throw __e1
+  finally
+    if !(← Py.exitedQ __tok1) then
+      let _ ← Py.ext "_thread.LockType.__exit__" [__cm1, Py.Value.none]
+  Py.builtinRaise "RuntimeError" "fell off the end"
+
+def Py.«logic».«common».«processes».«BackgroundProcess».«pid» («self» : Py.Value) : Py.M (Option Int) := do
+  return (← (do if (← (do let __v1 ← Py.getAttr «self» "_popen"; pure (!__v1.isNone))) then (do let __v4 ← (do let __v3 ← (do let __v2 ← Py.getAttr «self» "_popen"; Py.ext "subprocess.Popen.pid" [__v2]); (Py.fromValue __v3 : Py.M Int)); pure ((some __v4))) else pure none))
+
+def Py.«logic».«common».«processes».«BackgroundProcess».«status» («self» : Py.Value) : Py.M String := do
+  let __cm1 ← Py.getAttr «self» "_lock"
+  let _ ← Py.ext "_thread.LockType.__enter__" [__cm1]
+  let __tok1 ← Py.token
+  try
+    return (← (do let __v2 ← Py.getAttr «self» "_status"; (Py.fromValue __v2 : Py.M String)))
+  catch __e1 =>
+    Py.markExited __tok1
+    if !(Py.truthy (← Py.ext "_thread.LockType.__exit__" [__cm1, (Py.Value.str __e1.cls)])) then
+      throw __e1
+  finally
+    if !(← Py.exitedQ __tok1) then
+      let _ ← Py.ext "_thread.LockType.__exit__" [__cm1, Py.Value.none]
+  Py.builtinRaise "RuntimeError" "fell off the end"
+
+def Py.«logic».«common».«processes».«RUNNING» : String :=
+  "running"
+
+def Py.«logic».«common».«processes».«BackgroundProcess».«running» («self» : Py.Value) : Py.M Bool := do
+  return (← (do let __v1 ← Py.«logic».«common».«processes».«BackgroundProcess».«status» «self»; pure ((__v1 == Py.«logic».«common».«processes».«RUNNING»))))
+
+def Py.«logic».«common».«processes».«BackgroundProcess».«sandboxed» («self» : Py.Value) : Py.M Bool := do
+  return (← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "_argv"; (Py.fromValue __v1 : Py.M (Option (List String)))); pure (__v2.isSome)))
+
+def Py.«logic».«common».«processes».«BackgroundProcess».«tail» («self» : Py.Value) («count» : Int) : Py.M (List String) := do
+  let mut «lines» : (List String) := default
+  let mut «partial» : String := default
+  let __cm1 ← Py.getAttr «self» "_lock"
+  let _ ← Py.ext "_thread.LockType.__enter__" [__cm1]
+  let __tok1 ← Py.token
+  try
+    if decide («count» ≤ 0) then
+      return []
+    «lines» := (← (do let __v4 ← (do let __h := (← Py.getAttr «self» "_lines"); let __xs ← (do let __v3 ← Py.ext "collections.deque.__iter__" [__h]; (Py.fromValue __v3 : Py.M (List String))); let _ ← (do let __v2 ← Py.ext "collections.deque.__len__" [__h]; (Py.fromValue __v2 : Py.M Int)); pure __xs); pure ((Py.List.slice __v4 (some (-«count»)) none))))
+    «partial» := (← (do let __v6 ← (do let __v5 ← Py.getAttr «self» "_partial"; (Py.fromValue __v5 : Py.M String)); Py.«logic».«common».«processes».«_as_shown» __v6))
+    return (if Py.truthy «partial» then (Py.List.slice («lines» ++ [«partial»]) (some (-«count»)) none) else «lines»)
+  catch __e1 =>
+    Py.markExited __tok1
+    if !(Py.truthy (← Py.ext "_thread.LockType.__exit__" [__cm1, (Py.Value.str __e1.cls)])) then
+      throw __e1
+  finally
+    if !(← Py.exitedQ __tok1) then
+      let _ ← Py.ext "_thread.LockType.__exit__" [__cm1, Py.Value.none]
+  Py.builtinRaise "RuntimeError" "fell off the end"
+
+def Py.«logic».«common».«processes».«BackgroundProcess».«wait» («self» : Py.Value) («timeout» : (Option Float)) : Py.M Bool := do
+  return (← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "_exited"; Py.ext "threading.Event.wait" [__v1, (Py.toValue («timeout» : (Option Float)))]); (Py.fromValue __v2 : Py.M Bool)))
+
+def Py.«logic».«common».«processes».«EXITED» : String :=
+  "exited"
+
+def Py.«logic».«common».«processes».«MAX_LINKS» : Int :=
+  3
+
+def Py.«logic».«common».«processes».«MAX_OUTPUT_LINES» : Int :=
+  2000
+
+def Py.«logic».«common».«processes».«MAX_RUNNING_PER_SESSION» : Int :=
+  8
+
 structure Py.«logic».«common».«processes».«ProcessError» where
 
   deriving Repr, DecidableEq, BEq, Inhabited, Lean.ToJson, Lean.FromJson
@@ -71,9 +160,6 @@ instance : Py.FromValue Py.«logic».«common».«processes».«ProcessError» w
   fromValue
   | .record _ fs => do pure {  }
   | v => v.typeError "expected logic.common.processes.ProcessError, got"
-
-def Py.«logic».«common».«processes».«RUNNING» : String :=
-  "running"
 
 def Py.«logic».«common».«processes».«STOPPED» : String :=
   "stopped"
@@ -109,13 +195,6 @@ def Py.«logic».«common».«processes».«_READ_CHUNK» : Int :=
 
 def Py.«logic».«common».«processes».«__all__» : (List String) :=
   ["BackgroundProcess", "OutputSlice", "ProcessError", "ProcessManager", "UnknownProcessError", "background_form", "stop_every_process", "stop_managers", "exit_cleanly_on_termination", "MAX_OUTPUT_LINES", "MAX_RUNNING_PER_SESSION", "STOP_GRACE_SECONDS", "RUNNING", "EXITED", "STOPPED", "SUPPORTED"]
-
-def Py.«logic».«common».«processes».«_as_shown» («line» : String) : Py.M String := do
-  let mut «parts» : (List String) := default
-  if !(Py.Str.contains «line» "\r") then
-    return «line»
-  «parts» := (← ((← Py.Str.split «line» "\r").filterMapM (fun «part» => (do if Py.truthy «part» then pure (some «part») else pure none))))
-  return (← (do if Py.truthy «parts» then Py.List.getItem «parts» (-1) else pure ""))
 
 def Py.«logic».«common».«processes».«_unbuffered_environment»  : Py.M (Py.Dict String String) := do
   return (← Py.«logic».«common».«environment».«child_environment» true)

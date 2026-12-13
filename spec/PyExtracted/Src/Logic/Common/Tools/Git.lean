@@ -27,3 +27,10 @@ def Py.«logic».«common».«tools».«git».«_truthy» («value» : Py.Value)
   if (Py.Value.isa «value» "str") then
     return (← (do let __v3 ← (do let __v2 ← (do let __v1 ← (Py.fromValue «value» : Py.M String); pure ((Py.Str.strip __v1))); pure ((Py.Str.lower __v2))); pure (((Py.dedup ["true", "1", "yes"]).contains __v3))))
   return (Py.truthy «value»)
+
+def Py.«logic».«common».«tools».«git».«_within_folded» («inner» : Py.Value) («outer» : Py.Value) : Py.M Bool := do
+  let mut «a» : String := default
+  let mut «b» : String := default
+  «a» := (← (do let __v4 ← (do let __v3 ← (do let __v2 ← (do let __v1 ← Py.ext "pathlib.Path.__str__" [«inner»]; (Py.fromValue __v1 : Py.M String)); pure ((Py.Str.casefold __v2))); pure ((Py.Str.rstripChars __v3 "/"))); pure ((__v4 ++ "/"))))
+  «b» := (← (do let __v8 ← (do let __v7 ← (do let __v6 ← (do let __v5 ← Py.ext "pathlib.Path.__str__" [«outer»]; (Py.fromValue __v5 : Py.M String)); pure ((Py.Str.casefold __v6))); pure ((Py.Str.rstripChars __v7 "/"))); pure ((__v8 ++ "/"))))
+  return (Py.Str.startswith «a» «b»)

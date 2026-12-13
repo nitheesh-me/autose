@@ -396,8 +396,10 @@ class World:
         ret = site["ret"]
         if name == "callable.__call__" and args and isinstance(args[0], Handle) and args[0].ret:
             ret = args[0].ret
-        # Python itself checks some answers: a length is never negative.
-        answer = st.integers(0, 40) if name.endswith(".__len__") else strategy(ret, self.module)
+        # Python itself checks some answers: a length is never negative. The context managers the
+        # sources use (locks, files) never suppress an exception: `__exit__` answers None.
+        answer = st.integers(0, 40) if name.endswith(".__len__") else \
+            st.none() if name.endswith(".__exit__") else strategy(ret, self.module)
         value = self.data.draw(answer, label=f"{name} returns")
         self.answers.append({"ret": encode_any(value)})
         return value
@@ -450,6 +452,12 @@ class Handle:
 
     def __bool__(self) -> bool:
         return True
+
+    def __enter__(self) -> Any:
+        return _world().call(f"{self.cls}.__enter__", [self])
+
+    def __exit__(self, kind: Any, value: Any, tb: Any) -> Any:
+        return _world().call(f"{self.cls}.__exit__", [self, kind.__name__ if kind else None])
 
     def __repr__(self) -> str:
         return f"<{self.cls} #{self.id}>"

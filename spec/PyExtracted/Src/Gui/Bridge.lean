@@ -57,6 +57,21 @@ def Py.«gui».«bridge».«_Bus».«__init__» («self» : Py.Value) : Py.M Uni
   Py.setAttr «self» "_sequence" (Py.toValue (0 : Int))
   return ()
 
+def Py.«gui».«bridge».«_Bus».«sequence» («self» : Py.Value) : Py.M Int := do
+  let __cm1 ← Py.getAttr «self» "_lock"
+  let _ ← Py.ext "_thread.LockType.__enter__" [__cm1]
+  let __tok1 ← Py.token
+  try
+    return (← (do let __v2 ← Py.getAttr «self» "_sequence"; (Py.fromValue __v2 : Py.M Int)))
+  catch __e1 =>
+    Py.markExited __tok1
+    if !(Py.truthy (← Py.ext "_thread.LockType.__exit__" [__cm1, (Py.Value.str __e1.cls)])) then
+      throw __e1
+  finally
+    if !(← Py.exitedQ __tok1) then
+      let _ ← Py.ext "_thread.LockType.__exit__" [__cm1, Py.Value.none]
+  Py.builtinRaise "RuntimeError" "fell off the end"
+
 def Py.«gui».«bridge».«_MAX_SUBSCRIBERS» : Int :=
   8
 
@@ -117,11 +132,11 @@ def Py.«gui».«bridge».«_apply_overrides» («fresh» : Py.«logic».«confi
 
 def Py.«gui».«bridge».«dashboard_review_changes» («changes» : (List Py.«logic».«common».«changes».«FileChange»)) : Py.M String := do
   let mut «why» : String := default
-  if (← (do let __v3 ← («changes».filterMapM (fun «change» => (some <$> (do let __v2 ← (do let __v1 ← Py.«logic».«common».«changes».«never_restorable» «change»; pure (__v1.isNone)); pure ((Py.toValue (__v2 : Bool))))))); pure ((__v3.any Py.truthy)))) then
+  if (← (do let __v3 ← (List.flatten <$> («changes»).mapM (fun «change» => ((fun __x => [__x]) <$> (do let __v2 ← (do let __v1 ← Py.«logic».«common».«changes».«never_restorable» «change»; pure (__v1.isNone)); pure ((Py.toValue (__v2 : Bool))))))); pure ((__v3.any Py.truthy)))) then
     return "Review them with \"See the diff\" below; \"Undo these changes\" there puts back what it can."
   if ((«changes».map (fun «change» => (Py.toValue («change».«restorable» : Bool)))).any Py.truthy) then
     return "Review them with \"See the diff\" below."
   if Py.truthy «changes» then
-    «why» := (← (do let __v8 ← («changes».filterMapM (fun «change» => (some <$> (do let __v7 ← (do let __v6 ← Py.«logic».«common».«changes».«never_restorable» «change»; pure (Py.PyStr.str __v6)); pure ((«change».«path» ++ ": " ++ __v7)))))); pure ((Py.Str.join "; " __v8))))
+    «why» := (← (do let __v8 ← (List.flatten <$> («changes»).mapM (fun «change» => ((fun __x => [__x]) <$> (do let __v7 ← (do let __v6 ← Py.«logic».«common».«changes».«never_restorable» «change»; pure (Py.PyStr.str __v6)); pure ((«change».«path» ++ ": " ++ __v7)))))); pure ((Py.Str.join "; " __v8))))
     return ("AutoSE kept no copy of their contents, so they cannot be reviewed or undone here (" ++ «why» ++ ").")
   return ""

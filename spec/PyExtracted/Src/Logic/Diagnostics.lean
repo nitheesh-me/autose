@@ -28,13 +28,13 @@ instance : Py.FromValue Py.«logic».«diagnostics».«Diagnosis» where
   | v => v.typeError "expected logic.diagnostics.Diagnosis, got"
 
 def Py.«logic».«diagnostics».«Diagnosis».«usable_runtimes» («self» : Py.«logic».«diagnostics».«Diagnosis») : Py.M (List Py.«logic».«inference».«discovery».«DetectedRuntime») := do
-  return (← («self».«runtimes».filterMapM (fun «runtime» => (do if (← Py.«logic».«inference».«discovery».«DetectedRuntime».«usable» «runtime») then pure (some «runtime») else pure none))))
+  return (← (List.flatten <$> («self».«runtimes»).mapM (fun «runtime» => (do if (← Py.«logic».«inference».«discovery».«DetectedRuntime».«usable» «runtime») then pure [«runtime»] else pure []))))
 
 def Py.«logic».«diagnostics».«Diagnosis».«healthy» («self» : Py.«logic».«diagnostics».«Diagnosis») : Py.M Bool := do
   return (← (do let __v2 ← (do let __v1 ← Py.«logic».«diagnostics».«Diagnosis».«usable_runtimes» «self»; pure (Py.truthy __v1)); pure ((__v2 && !(Py.truthy «self».«problems»)))))
 
 def Py.«logic».«diagnostics».«Diagnosis».«total_models» («self» : Py.«logic».«diagnostics».«Diagnosis») : Py.M Int := do
-  return (← (do let __v1 ← ((← Py.«logic».«diagnostics».«Diagnosis».«usable_runtimes» «self»).filterMapM (fun «runtime» => pure (some (Py.List.len «runtime».«models»)))); pure ((Py.sum __v1))))
+  return (← (do let __v1 ← (List.flatten <$> ((← Py.«logic».«diagnostics».«Diagnosis».«usable_runtimes» «self»)).mapM (fun «runtime» => pure [(Py.List.len «runtime».«models»)])); pure ((Py.sum __v1))))
 
 def Py.«logic».«diagnostics».«__all__» : (List String) :=
   ["Diagnosis", "diagnose"]
