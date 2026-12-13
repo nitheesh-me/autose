@@ -7,7 +7,7 @@ proves it), each quoting the sentence it states, and the headline `spec`.
 Three rules were superseded. Each is stated as written beside its successor, and the conflict is
 proved: c3 (a session yes covers the whole tool) against DR-048.c11 (it covers only the approved
 command), c5 (allowances are per session, never global) against DR-057.c8 (a rule can be made
-workspace-wide), and c7 (allowances are not stored with the session) against DR-057.c1 (every
+workspace-wide, shown on the model's `addAllowance`), and c7 (allowances are not stored with the session) against DR-057.c1 (every
 change is saved with it).
 
 Registered out of scope in `spec/claims/DR-044.toml`, with their reasons:
@@ -69,7 +69,8 @@ def allowancesNeverGlobal : Prop :=
     Bridge.addAllowance noUrl b lid tool pattern scope = .ok b' → b'.ws = b.ws
 
 open AutoSE.Approval in
-/-- DR-044.c5 as written and DR-057's workspace scope cannot both hold. -/
+/-- DR-044.c5 as written cannot hold of the code DR-057 brought: adding a rule with scope
+`"workspace"` (DR-057.c8) changes the workspace's rules. -/
 theorem never_global_superseded : ¬ allowancesNeverGlobal := by
   intro h
   let b : Bridge.Bridge := { lives := [{ id := 1, allowances := [] }] }

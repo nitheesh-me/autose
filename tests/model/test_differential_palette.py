@@ -138,7 +138,6 @@ def _page_controls(static: Path) -> list[tuple[str, str]]:
     for name, arg in re.findall(r'addEventListener\("click", \(\) => (\w+)\((!|true|"[\w-]+")?', others):
         found.add((name, "bool" if arg in ("!", "true") else arg.strip('"')))
     found |= {(name, "") for name in re.findall(r'addEventListener\("click", (\w+)\)', others)}
-    found |= {(name, "bool") for name in re.findall(r"\b(\w+)\(!", others)}
     # Calls in a click handler's body.
     for body in re.findall(r'addEventListener\("click", \((?:event)?\) => \{(.*?)\n\}\);', others, re.S):
         for name, arg in re.findall(r'\b([a-z]\w*)\((!|true|"[\w-]+"|\))?', body):

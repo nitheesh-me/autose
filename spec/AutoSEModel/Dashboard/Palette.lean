@@ -74,8 +74,8 @@ def paletteCalls : List (String × String) :=
 /-- What the page's own controls do, read from its sources by the differential test, not from
 the menu: the approval cards' decisions (`data-decide`), each `post(endpoint, {action})` and the
 plan card's actions (`data-plan-action`), every button and input in `index.html` and the tier
-buttons (`click`), and the page functions its click handlers call, with a string argument, a
-boolean (`bool`, for a toggle) or nothing. -/
+buttons (`click`), and the page functions its click handlers call or are, with a string argument,
+a boolean (`bool`, for a toggle) or nothing. -/
 def pageControls : List (String × String) :=
   [("activityPanelMarkup", ""), ("add", ""), ("add", "marked"), ("add", "news"),
    ("add", "nudge"), ("addEventListener", ""), ("addEventListener", "click"),
@@ -134,18 +134,18 @@ def pageControls : List (String × String) :=
    ("requestStop", ""), ("requirementTone", ""), ("requirementsPanelMarkup", ""), ("rotate", ""),
    ("round", ""), ("saveContextDefault", ""), ("savedRunHeadMarkup", ""), ("scale", ""),
    ("scheduleRun", ""), ("scrollToBottom", ""), ("set", ""), ("setAttribute", "href"),
-   ("setInspectorOpen", "bool"), ("setInterval", ""), ("setItem", ""),
-   ("setNotifications", "bool"), ("setRailView", "inbox"), ("setRailView", "sessions"),
-   ("setSelectionRange", ""), ("setWatch", "bool"), ("setYolo", "bool"), ("shareBarMarkup", ""),
-   ("showDiffFile", ""), ("some", ""), ("somethingGoingOn", ""), ("splice", ""), ("split", ""),
-   ("startBarRename", ""), ("startRename", ""), ("stir", ""), ("stopPending", ""),
-   ("stopPropagation", ""), ("stringify", ""), ("submitPrompt", ""), ("terminalLink", ""),
-   ("terminalListed", ""), ("then", ""), ("toFixed", ""), ("toLowerCase", ""), ("toast", ""),
-   ("toggle", "night"), ("toggle", "rail-open"), ("toggle", "resting"), ("toggleChange", ""),
-   ("toolStepMarkup", ""), ("translateX", ""), ("trim", ""), ("undoChanges", ""),
-   ("undoFile", ""), ("undoFileButtonMarkup", ""), ("unifiedMarkup", ""),
-   ("unseenDotMarkup", ""), ("usagePanelMarkup", ""), ("usageTile", ""), ("usageTile", "In"),
-   ("usageTile", "Out"), ("usageTile", "Session"), ("wasValidated", "")]
+   ("setInspectorOpen", "bool"), ("setInterval", ""), ("setItem", ""), ("setRailView", "inbox"),
+   ("setRailView", "sessions"), ("setSelectionRange", ""), ("setWatch", "bool"),
+   ("setYolo", "bool"), ("shareBarMarkup", ""), ("showDiffFile", ""), ("some", ""),
+   ("somethingGoingOn", ""), ("splice", ""), ("split", ""), ("startBarRename", ""),
+   ("startRename", ""), ("stir", ""), ("stopPending", ""), ("stopPropagation", ""),
+   ("stringify", ""), ("submitPrompt", ""), ("terminalLink", ""), ("terminalListed", ""),
+   ("then", ""), ("toFixed", ""), ("toLowerCase", ""), ("toast", ""), ("toggle", "night"),
+   ("toggle", "rail-open"), ("toggle", "resting"), ("toggleChange", ""), ("toolStepMarkup", ""),
+   ("translateX", ""), ("trim", ""), ("undoChanges", ""), ("undoFile", ""),
+   ("undoFileButtonMarkup", ""), ("unifiedMarkup", ""), ("unseenDotMarkup", ""),
+   ("usagePanelMarkup", ""), ("usageTile", ""), ("usageTile", "In"), ("usageTile", "Out"),
+   ("usageTile", "Session"), ("wasValidated", "")]
 
 /-! ## DR-060 -/
 
