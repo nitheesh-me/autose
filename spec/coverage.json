@@ -89,7 +89,7 @@
     "functions_mirrored": 326,
     "mirrors_diff_tested": 470,
     "mirrors_total": 654,
-    "lean_theorems": 840,
+    "lean_theorems": 841,
     "sorry_free": true,
     "headlines": {
       "missing": 1,
@@ -11701,6 +11701,7 @@
         "logic.workflows.staged._track_changes"
       ],
       "proved_by": [
+        "AutoSE.DR.DR_072.note_file_changed_clears",
         "AutoSE.Pipeline.Inputs.accepted_write_clears"
       ],
       "refuted_by": [],

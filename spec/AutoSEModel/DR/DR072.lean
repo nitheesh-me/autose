@@ -10,6 +10,7 @@ rules, which describe Validate's input, hold beside it.
 -/
 import AutoSEModel.Pipeline.Facts
 import AutoSEModel.Pipeline.Inputs
+import AutoSEModel.DR.DR072Py
 
 namespace AutoSE.DR.DR_072
 

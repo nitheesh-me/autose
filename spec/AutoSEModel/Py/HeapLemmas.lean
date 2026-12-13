@@ -147,4 +147,112 @@ theorem bind_set_pure {m : M Value} {attr : String} {v : Value} {w w' : World} {
           cases h
           exact ⟨w1, u, es⟩
 
+/-- `getattr` of another attribute after `setattr` gives what it gave before. -/
+theorem getAttr_after_setAttr_other {r : Value} {attr attr' : String} {v v2 : Value} {w w' : World}
+    {u : Unit} (h : Py.run (Py.setAttr r attr v) w = some (.ok u, w')) (hne : attr' ≠ attr)
+    (h2 : Py.run (Py.getAttr r attr') w = some (.ok v2, w)) :
+    Py.run (Py.getAttr r attr') w' = some (.ok v2, w') := by
+  obtain ⟨cls, a, o, rfl, ho, rfl⟩ := setAttr_ok h
+  have ha : a < w.heap.size := by
+    rcases Array.getElem?_eq_some_iff.mp ho with ⟨hlt, _⟩; exact hlt
+  unfold Py.getAttr at h2 ⊢
+  rw [run_bind, run_get] at h2 ⊢
+  simp only [ho] at h2
+  have hf := find_setAttrs_other o.attrs attr attr' v hne
+  cases hfo : o.attrs.find? (·.1 == attr') with
+  | none =>
+    simp only [hfo] at h2
+    simp [Py.noAttribute, Py.builtinRaise, Py.raise, run_throw] at h2
+  | some p =>
+    obtain ⟨k, v3⟩ := p
+    simp only [hfo, run_pure] at h2
+    cases h2
+    rw [hfo] at hf
+    cases hf2 : (setAttrs o.attrs attr v).find? (·.1 == attr') with
+    | none => rw [hf2] at hf; cases hf
+    | some q =>
+      obtain ⟨k', v4⟩ := q
+      rw [hf2] at hf
+      simp at hf
+      simp [Array.set!, Array.setIfInBounds, ha, hf2, hf, run_pure]
+
+/-- A computation that leaves the heap as it was. -/
+def HeapStill {α} (m : M α) : Prop := ∀ w r w', Py.run m w = some (r, w') → w'.heap = w.heap
+
+theorem heapStill_pure {α} (a : α) : HeapStill (pure a : M α) := by
+  intro w r w' h; rw [run_pure] at h; cases h; rfl
+theorem heapStill_throw {α} (e : Exc) : HeapStill (throw e : M α) := by
+  intro w r w' h; rw [run_throw] at h; cases h; rfl
+theorem heapStill_bind {α β} {m : M α} {f : α → M β} (hm : HeapStill m) (hf : ∀ a, HeapStill (f a)) :
+    HeapStill (m >>= f) := by
+  intro w r w' h
+  rw [run_bind] at h
+  cases e : Py.run m w with
+  | none => rw [e] at h; cases h
+  | some p =>
+    obtain ⟨r1, w1⟩ := p
+    have h1 := hm w r1 w1 e
+    rw [e] at h
+    cases r1 with
+    | error ex => cases h; exact h1
+    | ok a => exact (hf a w1 r w' h).trans h1
+theorem heapStill_getAttr (r : Value) (a : String) : HeapStill (Py.getAttr r a) := by
+  intro w res w' h
+  unfold Py.getAttr at h
+  cases r
+  all_goals first
+    | (simp only [Py.noAttribute, Py.builtinRaise, Py.raise, run_throw] at h; cases h; rfl)
+    | skip
+  rw [run_bind, run_get] at h
+  simp only at h
+  split at h
+  · split at h
+    · rw [run_pure] at h; cases h; rfl
+    · simp only [Py.noAttribute, Py.builtinRaise, Py.raise, run_throw] at h; cases h; rfl
+  · simp only [Py.builtinRaise, Py.raise, run_throw] at h; cases h; rfl
+theorem heapStill_castError {α} (what : String) (v : Value) : HeapStill (v.castError what : M α) := by
+  unfold Py.Value.castError
+  refine heapStill_bind (fun w r w' h => ?_) fun _ => ?_
+  · rw [run_modify] at h; cases h; rfl
+  · unfold Py.Value.typeError Py.builtinRaise Py.raise; exact heapStill_throw _
+theorem heapStill_mapM {α β} (f : α → M β) (hf : ∀ a, HeapStill (f a)) :
+    ∀ l : List α, HeapStill (l.mapM f)
+  | [] => heapStill_pure _
+  | a :: rest => by
+    simp only [List.mapM_cons]
+    exact heapStill_bind (hf a) fun _ => heapStill_bind (heapStill_mapM f hf rest) fun _ => heapStill_pure _
+theorem heapStill_fromValue_string (v : Value) : HeapStill (fromValue v : M String) := by
+  cases v <;> first | exact heapStill_pure _ | exact heapStill_castError _ _
+theorem heapStill_fromValue_list_string (v : Value) : HeapStill (fromValue v : M (List String)) := by
+  cases v <;> first | exact heapStill_mapM _ heapStill_fromValue_string _ | exact heapStill_castError _ _
+
+/-- `getattr` depends on the world only through the heap: what it read before a computation that
+leaves the heap as it was, it reads after. -/
+theorem getAttr_stable {α} {m : M α} (hm : HeapStill m) {w w1 : World} {r : Except Exc α}
+    (hrun : Py.run m w = some (r, w1)) {obj : Value} {attr : String} {v : Value}
+    (h : Py.run (Py.getAttr obj attr) w = some (.ok v, w)) :
+    Py.run (Py.getAttr obj attr) w1 = some (.ok v, w1) := by
+  have hh := hm w r w1 hrun
+  cases obj
+  case ref cls a =>
+    unfold Py.getAttr at h ⊢
+    rw [run_bind, run_get] at h ⊢
+    simp only at h ⊢
+    rw [hh]
+    cases ho : w.heap[a]? with
+    | none =>
+      simp only [ho, Py.builtinRaise, Py.raise, run_throw] at h; cases h
+    | some o =>
+      simp only [ho] at h ⊢
+      cases hf : o.attrs.find? (·.1 == attr) with
+      | none => simp only [hf, Py.noAttribute, Py.builtinRaise, Py.raise, run_throw] at h; cases h
+      | some p =>
+        obtain ⟨k, v'⟩ := p
+        simp only [hf, run_pure] at h ⊢
+        cases h; rfl
+  all_goals
+    unfold Py.getAttr at h
+    simp only [Py.noAttribute, Py.builtinRaise, Py.raise, run_throw] at h
+    cases h
+
 end Py.Heap

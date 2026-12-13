@@ -619,4 +619,18 @@ theorem mapM_map' {α β γ} (f : α → β) (g : β → M γ) :
   | [] => rfl
   | x :: rest => by simp [List.mapM_cons, mapM_map' f g rest]
 
+/-- A bind that returned: both parts returned. -/
+theorem run_bind_ok {α β} {m : M α} {f : α → M β} {w w' : World} {b : β}
+    (h : Py.run (m >>= f) w = some (.ok b, w')) :
+    ∃ a w1, Py.run m w = some (.ok a, w1) ∧ Py.run (f a) w1 = some (.ok b, w') := by
+  rw [run_bind] at h
+  cases e : Py.run m w with
+  | none => rw [e] at h; cases h
+  | some p =>
+    obtain ⟨r, w1⟩ := p
+    rw [e] at h
+    cases r with
+    | error ex => cases h
+    | ok a => exact ⟨a, w1, rfl, h⟩
+
 end Py.Effects
