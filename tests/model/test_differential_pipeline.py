@@ -1137,6 +1137,21 @@ def test_dr011_facts(model):
     assert max(len(name) for name in BUILTIN_TOOLS) == facts["longest_tool_name"]
 
 
+def test_dr003_facts(model):
+    """`AutoSE.DR.DR_003.sparkCountingTools` (DR-003.c13): the spark tools wrapped in `OneFileEdits`."""
+    import ast
+
+    tree = ast.parse((SRC / "logic" / "workflows" / "spark.py").read_text())
+    counting = sorted(
+        key.value
+        for node in ast.walk(tree) if isinstance(node, ast.Dict)
+        for key, value in zip(node.keys, node.values, strict=True)
+        if isinstance(key, ast.Constant) and isinstance(value, ast.Call)
+        and isinstance(value.func, ast.Name) and value.func.id == "OneFileEdits"
+    )
+    assert counting == model("dr_facts")["spark_counting_tools"]
+
+
 def test_dr007_facts(model):
     """`AutoSE.DR.DR_007.batchEditTools`, `writeFileSteersToEdit` (DR-007.c8, c9)."""
     from logic.common.tools import BUILTIN_TOOLS

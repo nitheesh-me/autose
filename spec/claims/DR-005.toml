@@ -50,3 +50,11 @@ kind = "safety"
 scope = "model"
 reason = ""
 python = ["logic.requirements.keep_planned_text", "logic.workflows.staged.StagedWorkflow._adopt", "logic.workflows.staged._text_kept_feedback"]
+
+[[claim]]
+id = "DR-005.c7"
+quote = 'A difference in whitespace alone is not other text.'
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.requirements.keep_planned_text"]

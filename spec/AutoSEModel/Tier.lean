@@ -87,7 +87,7 @@ theorem classified_reaches_proposal (c t : Tier) :
   cases c <;> cases t <;> decide
 
 /-- DR-049: a person's choice is used as chosen, up or down. -/
-@[dr_claim "DR-049.c2"]
+@[dr_claim "DR-049.c2" "DR-003.c11"]
 theorem chosen_is_used (c t : Tier) : stepTier c (.chosen (.known t)) = t := rfl
 
 /-- DR-026: restoring never lowers the tier of the session it is restored into. -/

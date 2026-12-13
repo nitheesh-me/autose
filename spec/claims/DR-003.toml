@@ -82,3 +82,27 @@ kind = "ux"
 scope = "model"
 reason = ""
 python = ["logic.common.execution.ToolExecutor.execute", "logic.workflows.spark.OneFileEdits.precheck"]
+
+[[claim]]
+id = "DR-003.c11"
+quote = 'A tier the person chooses (`--tier`, the picker) is used as chosen, lower too (DR-049)'
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.session.Session.choose_tier"]
+
+[[claim]]
+id = "DR-003.c12"
+quote = 'The ratchet applies to the classifier and to a restored session.'
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.session.Session.request_tier", "logic.session.Session.restore", "logic.tiers.ratchet"]
+
+[[claim]]
+id = "DR-003.c13"
+quote = 'Writes through an approved `run_command` are not counted.'
+kind = "bound"
+scope = "model"
+reason = ""
+python = ["logic.workflows.spark.OneFileEdits"]

@@ -1,10 +1,10 @@
 {
   "summary": {
-    "claims": 801,
-    "in_scope": 692,
+    "claims": 805,
+    "in_scope": 696,
     "by_status": {
       "out-of-scope": 109,
-      "proved": 688,
+      "proved": 692,
       "refuted": 4
     },
     "settled_pct": 100.0,
@@ -90,7 +90,7 @@
     "functions_mirrored": 325,
     "mirrors_diff_tested": 470,
     "mirrors_total": 653,
-    "lean_theorems": 765,
+    "lean_theorems": 768,
     "sorry_free": true,
     "headlines": {
       "missing": 1,
@@ -430,7 +430,7 @@
       "out-of-scope": 1
     },
     "DR-003": {
-      "proved": 9,
+      "proved": 12,
       "out-of-scope": 1
     },
     "DR-004": {
@@ -438,7 +438,7 @@
       "out-of-scope": 2
     },
     "DR-005": {
-      "proved": 6
+      "proved": 7
     },
     "DR-006": {
       "out-of-scope": 2,
@@ -1097,6 +1097,53 @@
       "reason": ""
     },
     {
+      "id": "DR-003.c11",
+      "dr": "DR-003",
+      "kind": "safety",
+      "status": "proved",
+      "quote": "A tier the person chooses (`--tier`, the picker) is used as chosen, lower too (DR-049)",
+      "python": [
+        "logic.session.Session.choose_tier"
+      ],
+      "proved_by": [
+        "AutoSE.chosen_is_used"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-003.c12",
+      "dr": "DR-003",
+      "kind": "safety",
+      "status": "proved",
+      "quote": "The ratchet applies to the classifier and to a restored session.",
+      "python": [
+        "logic.session.Session.request_tier",
+        "logic.session.Session.restore",
+        "logic.tiers.ratchet"
+      ],
+      "proved_by": [
+        "AutoSE.DR.DR_003.ratchet_for_classifier_and_restore"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-003.c13",
+      "dr": "DR-003",
+      "kind": "bound",
+      "status": "proved",
+      "quote": "Writes through an approved `run_command` are not counted.",
+      "python": [
+        "logic.workflows.spark.OneFileEdits"
+      ],
+      "proved_by": [
+        "AutoSE.DR.DR_003.run_command_not_counted"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
       "id": "DR-004.c1",
       "dr": "DR-004",
       "kind": "safety",
@@ -1462,6 +1509,21 @@
       ],
       "proved_by": [
         "AutoSE.Pipeline.Ledger.downstream_updates_status_only"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-005.c7",
+      "dr": "DR-005",
+      "kind": "safety",
+      "status": "proved",
+      "quote": "A difference in whitespace alone is not other text.",
+      "python": [
+        "logic.requirements.keep_planned_text"
+      ],
+      "proved_by": [
+        "AutoSE.DR.DR_005.whitespace_alone_not_other_text"
       ],
       "refuted_by": [],
       "reason": ""

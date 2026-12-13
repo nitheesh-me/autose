@@ -596,6 +596,7 @@ def eval (j : Json) : Except String Json := do
       ("package_edges", toJson (DR.DR_002.packageEdges.map fun e => [e.1, e.2])),
       ("private_reaches", toJson DR.DR_002.privateReaches),
       ("batch_edit_tools", toJson DR.DR_007.batchEditTools),
+      ("spark_counting_tools", toJson DR.DR_003.sparkCountingTools),
       ("named_files_heading", toJson DR.DR_069.heading),
       ("write_file_steers_to_edit", toJson DR.DR_007.writeFileSteersToEdit),
       ("counter_mentions", toJson DR.DR_065.counterMentions),
