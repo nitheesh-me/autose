@@ -89,20 +89,27 @@ theorem c15_refuted : ¬ c15 := by
   rw [List.all_eq_true] at this
   exact absurd (this _ hw) (by simp)
 
-/-- DR-045 decides: A Person Can Review the Plan Before Anything Is Changed. -/
-def spec : Prop := c1 ∧ c2 ∧ c3 ∧ c4 ∧ c5 ∧ c6 ∧ c7 ∧ c8 ∧ c9 ∧ c10 ∧ c12 ∧ c14 ∧ c15 ∧ c16 ∧ c17 ∧ c19 ∧ c20 ∧ c21 ∧ c22
+/-- DR-045 decides: a person can review the plan before anything changes: off by default and per
+session, and with no gate attached nothing waits; after Plan, and after a re-plan Validate asks
+for, the run waits without a timeout for revise (Plan again with their words), edit (a replacement
+plan through the same checks, a refused one sent back with the reason, requirements free to
+change) or stop; a stop there ends the run as any stop does, its message saying what changed
+(never "nothing" once Execute has run) and how to review or revert it in the words of the Adapter
+it ran under, naming undo only when undo could put something back and no control when no copy was
+kept. -/
+def spec : Prop := (c8 ∧ c5 ∧ c1 ∧ c14 ∧ c7) ∧ (c2 ∧ c3 ∧ c9 ∧ c6 ∧ c4) ∧ (c10 ∧ c12 ∧ c15 ∧ c16 ∧ c17 ∧ c19 ∧ c20 ∧ c21 ∧ c22)
 
 /-- `spec` without c15. -/
-def specExcept : Prop := c1 ∧ c2 ∧ c3 ∧ c4 ∧ c5 ∧ c6 ∧ c7 ∧ c8 ∧ c9 ∧ c10 ∧ c12 ∧ c14 ∧ c16 ∧
-  c17 ∧ c19 ∧ c20 ∧ c21 ∧ c22
+def specExcept : Prop :=
+  (c8 ∧ c5 ∧ c1 ∧ c14 ∧ c7) ∧ (c2 ∧ c3 ∧ c9 ∧ c6 ∧ c4) ∧ (c10 ∧ c12 ∧ c16 ∧ c17 ∧ c19 ∧ c20 ∧ c21 ∧ c22)
 
 /-- The headline cannot hold: c15 is refuted. -/
-theorem not_spec : ¬ spec := fun h => c15_refuted h.2.2.2.2.2.2.2.2.2.2.2.2.1
+theorem not_spec : ¬ spec := fun h => c15_refuted h.2.2.2.2.1
 
 /-- **DR-045**, the headline except the refuted rule c15 (#207). -/
 @[dr_claim "DR-045"]
 theorem holds_except : specExcept :=
-  ⟨@AutoSE.Pipeline.Runner.review_after_plan, @AutoSE.Pipeline.Runner.revise_replans, @AutoSE.Pipeline.Runner.edit_checked, @AutoSE.Pipeline.Runner.stop_at_review_tells_what_changed, @AutoSE.Pipeline.Runner.no_gate_no_wait, @AutoSE.Pipeline.Runner.scope_rules, @AutoSE.Pipeline.Facts.plan_waits_until_answer_or_stop, @AutoSE.Pipeline.Facts.review_off_by_default, @AutoSE.Pipeline.Runner.refused_edit_unchanged, @AutoSE.Pipeline.Runner.stop_message_names_changes, @AutoSE.Pipeline.Runner.after_execute_never_nothing_changed, @AutoSE.Pipeline.Runner.replan_reviewed, @AutoSE.Pipeline.Messages.review_in_adapter_words, @AutoSE.Pipeline.Messages.terminal_names_diff_and_undo, @AutoSE.Pipeline.Messages.dashboard_never_names_changes_button, @AutoSE.Pipeline.Messages.stop_keeps_its_adapter_words, @AutoSE.Pipeline.Messages.undo_named_only_when_restorable, @AutoSE.Pipeline.Messages.no_copy_names_no_control⟩
+  ⟨⟨@AutoSE.Pipeline.Facts.review_off_by_default, @AutoSE.Pipeline.Runner.no_gate_no_wait, @AutoSE.Pipeline.Runner.review_after_plan, @AutoSE.Pipeline.Runner.replan_reviewed, @AutoSE.Pipeline.Facts.plan_waits_until_answer_or_stop⟩, ⟨@AutoSE.Pipeline.Runner.revise_replans, @AutoSE.Pipeline.Runner.edit_checked, @AutoSE.Pipeline.Runner.refused_edit_unchanged, @AutoSE.Pipeline.Runner.scope_rules, @AutoSE.Pipeline.Runner.stop_at_review_tells_what_changed⟩, ⟨@AutoSE.Pipeline.Runner.stop_message_names_changes, @AutoSE.Pipeline.Runner.after_execute_never_nothing_changed, @AutoSE.Pipeline.Messages.review_in_adapter_words, @AutoSE.Pipeline.Messages.terminal_names_diff_and_undo, @AutoSE.Pipeline.Messages.dashboard_never_names_changes_button, @AutoSE.Pipeline.Messages.stop_keeps_its_adapter_words, @AutoSE.Pipeline.Messages.undo_named_only_when_restorable, @AutoSE.Pipeline.Messages.no_copy_names_no_control⟩⟩
 
 end AutoSE.DR.DR_045
 

@@ -63,13 +63,20 @@ def riskyRulesDropped : Prop :=
 theorem risky_rules_superseded : ¬ riskyRulesDropped := by
   unfold riskyRulesDropped; decide +kernel
 
-/-- DR-057 decides: Allow Rules That Last: Saved With the Session, and for a Workspace. -/
-def spec : Prop := c1 ∧ c2 ∧ c3 ∧ c4 ∧ c6 ∧ c7 ∧ c8 ∧ c9 ∧ c10 ∧ c11 ∧ c12
+/-- DR-057 decides: allowances are kept: a session's rules are saved with it at once and sealed
+with an HMAC, so rules that came in a clone or were edited by hand are dropped, and every stored
+rule must come back exactly as DR-048 would give it; workspace rules live in the user's config
+directory keyed by workspace, are read fresh every time and are never in the workspace (a rules
+file inside it is never used, and the file tools refuse the settings folder); a call covered by
+session or workspace rules runs unasked, except in scheduled and watched runs; and the dashboard
+adds and revokes per scope while the terminal honours and lists workspace rules without adding
+them. -/
+def spec : Prop := (c1 ∧ c2 ∧ c12) ∧ (c3 ∧ c4 ∧ c10 ∧ c11) ∧ (c6 ∧ c7) ∧ (c8 ∧ c9)
 
 /-- **DR-057**, the headline. -/
 @[dr_claim "DR-057"]
 theorem holds : spec :=
-  ⟨@AutoSE.Approval.Saved.change_saved, @AutoSE.Approval.Saved.seal_guards_rules, @AutoSE.Approval.Saved.rules_never_from_workspace, @AutoSE.Approval.Saved.next_question_reads_file, @AutoSE.Approval.Bridge.session_plus_workspace, @AutoSE.Approval.Bridge.unattended_ignore_workspace, @AutoSE.Approval.Bridge.workspace_scope_moves_rule, @AutoSE.Approval.Facts.terminal_reads_workspace_rules, @AutoSE.Approval.Saved.inside_rules_file_unused, @AutoSE.Approval.Saved.settings_folder_not_writable, @AutoSE.Approval.stored_rules_rechecked⟩
+  ⟨⟨@AutoSE.Approval.Saved.change_saved, @AutoSE.Approval.Saved.seal_guards_rules, @AutoSE.Approval.stored_rules_rechecked⟩, ⟨@AutoSE.Approval.Saved.rules_never_from_workspace, @AutoSE.Approval.Saved.next_question_reads_file, @AutoSE.Approval.Saved.inside_rules_file_unused, @AutoSE.Approval.Saved.settings_folder_not_writable⟩, ⟨@AutoSE.Approval.Bridge.session_plus_workspace, @AutoSE.Approval.Bridge.unattended_ignore_workspace⟩, ⟨@AutoSE.Approval.Bridge.workspace_scope_moves_rule, @AutoSE.Approval.Facts.terminal_reads_workspace_rules⟩⟩
 
 end AutoSE.DR.DR_057
 

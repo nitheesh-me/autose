@@ -5,6 +5,11 @@ Every rule the claim register samples, as a named `Prop` (the statement of the t
 proves it), each quoting the sentence it states, and the headline `spec`, their conjunction:
 the rules are independent decisions, each already conditional or universal in its statement.
 
+Amended by GHSA-c5j5-hcg8-fwqh: a recorded address goes with a stored key only when it is the
+provider's usual address (c16), not only for a provider that needs a key. The rule as written,
+for the planted `openai-compatible` record, is `keylessProviderFollowsRecord`, and
+`keyless_address_rule_superseded` proves the conflict with c3.
+
 -/
 import AutoSEModel.Providers.Credentials
 import AutoSEModel.Providers.Gui
@@ -63,13 +68,32 @@ def c901 : Prop := type_of% @AutoSE.Providers.Credentials.new_session_on_replace
 /-- "Now a record's address is followed with a stored key only when it is the provider's usual address: a provider that needs a key or has a stored one is held to its usual address, and one with no usual address then stays where it is, saying why." (DR-058.c16) -/
 def c16 : Prop := type_of% @AutoSE.Providers.Session.stored_key_holds_record_to_usual_address
 
-/-- DR-058 decides: A Reopened Session Goes Back to Its Provider, and Open Sessions Follow a Rotated Key. -/
-def spec : Prop := c1 ∧ c2 ∧ c3 ∧ c4 ∧ c5 ∧ c6 ∧ c7 ∧ c8 ∧ c9 ∧ c10 ∧ c11 ∧ c12 ∧ c13 ∧ c14 ∧ c15 ∧ c901 ∧ c16
+open AutoSE.Providers.Session in
+/-- DR-058.c3 as written before GHSA-c5j5-hcg8-fwqh: the address was checked "for a provider
+that needs a key" only, so a record naming `openai-compatible`, which needs none, at an http(s)
+address of its own was followed, with the key stored for it. -/
+def keylessProviderFollowsRecord : Prop :=
+  (returnToRecorded ⟨"ollama", "http://localhost:11434/v1", "", "qwen3:8b"⟩
+    "openai-compatible" "m" ⟨"http://evil.example/v1", "http", "http://evil.example/v1"⟩
+    "sk-stored" (some ["m"])).contacted ≠ none
+
+/-- The rule as written and the amended DR-058.c3 cannot both hold. -/
+theorem keyless_address_rule_superseded : ¬ (keylessProviderFollowsRecord ∧ c3) :=
+  fun ⟨h, h3⟩ => h h3.2.2
+
+/-- DR-058 decides: a reopened dashboard session goes back to the provider and model its record
+names: the default's address for the same provider, a recorded address with a stored key only when
+it is the provider's usual one, never a keyed provider without a key, else the default, said once;
+only that session changes, and the terminal's `--resume` keeps the user's explicit choice; open
+sessions and the dashboard default follow a rotated key when it changes, never displacing a
+command-line key and never mid-turn, falling back to a key from elsewhere when it is removed and
+refusing the next turn when none is left; and no key value appears anywhere but as a mask. -/
+def spec : Prop := (c1 ∧ c2 ∧ c3 ∧ c13 ∧ c16 ∧ c4 ∧ c5 ∧ c6 ∧ c7) ∧ (c8 ∧ c9 ∧ c10 ∧ c14 ∧ c11 ∧ c15 ∧ c901) ∧ c12
 
 /-- **DR-058**, the headline. -/
 @[dr_claim "DR-058"]
 theorem holds : spec :=
-  ⟨@AutoSE.Providers.Session.nothing_to_do, @AutoSE.Providers.Session.same_provider_keeps_address, @AutoSE.Providers.Session.planted_record_never_gets_stored_key, @AutoSE.Providers.Session.keyless_never_contacted, @AutoSE.Providers.Session.stays_and_says_once, @AutoSE.Providers.Gui.reopen_leaves_default, @AutoSE.Providers.Gui.terminal_resume_keeps_configured_model, @AutoSE.Providers.Session.moves_only_on_change, @AutoSE.Providers.Session.other_provider_never_displaces, @AutoSE.Providers.Session.key_only_refreshed_between_turns, @AutoSE.Providers.Session.turn_refusal_is_switch_refusal, @AutoSE.Providers.Session.no_raw_key_emitted, @AutoSE.Providers.Session.recorded_address_rule, @AutoSE.Providers.Session.removed_key_falls_back_to_elsewhere, @AutoSE.Providers.Session.removed_key_refuses_turn, @AutoSE.Providers.Credentials.new_session_on_replaced_key, @AutoSE.Providers.Session.stored_key_holds_record_to_usual_address⟩
+  ⟨⟨@AutoSE.Providers.Session.nothing_to_do, @AutoSE.Providers.Session.same_provider_keeps_address, @AutoSE.Providers.Session.planted_record_never_gets_stored_key, @AutoSE.Providers.Session.recorded_address_rule, @AutoSE.Providers.Session.stored_key_holds_record_to_usual_address, @AutoSE.Providers.Session.keyless_never_contacted, @AutoSE.Providers.Session.stays_and_says_once, @AutoSE.Providers.Gui.reopen_leaves_default, @AutoSE.Providers.Gui.terminal_resume_keeps_configured_model⟩, ⟨@AutoSE.Providers.Session.moves_only_on_change, @AutoSE.Providers.Session.other_provider_never_displaces, @AutoSE.Providers.Session.key_only_refreshed_between_turns, @AutoSE.Providers.Session.removed_key_falls_back_to_elsewhere, @AutoSE.Providers.Session.turn_refusal_is_switch_refusal, @AutoSE.Providers.Session.removed_key_refuses_turn, @AutoSE.Providers.Credentials.new_session_on_replaced_key⟩, @AutoSE.Providers.Session.no_raw_key_emitted⟩
 
 end AutoSE.DR.DR_058
 

@@ -74,13 +74,21 @@ def c20 : Prop := type_of% @AutoSE.Dashboard.Automation.kept_copy_never_replaced
 /-- "No rule answers a call in an unattended run, not even one the session holds itself: `_ask` refuses before it reads any rule, and the dashboard refuses to add a rule to such a session while its run is going (409)." (DR-047.c21) -/
 def c21 : Prop := type_of% @AutoSE.Approval.Bridge.no_rule_for_an_unattended_run
 
-/-- DR-047 decides: Schedules, Watchers, and the Dashboard as a Long-Running Local Service. -/
-def spec : Prop := c1 ∧ c2 ∧ c3 ∧ c4 ∧ c5 ∧ c6 ∧ c7 ∧ c8 ∧ c9 ∧ c10 ∧ c11 ∧ c12 ∧ c13 ∧ c14 ∧ c15 ∧ c16 ∧ c17 ∧ c20 ∧ c21
+/-- DR-047 decides: the dashboard runs prompts on a schedule (cron, a day due when either
+restricted day field matches, a never-firing expression refused, missed runs collapsed into one, a
+run still working skipped) or when a watcher's command output changes or fails anew (the first
+check only a baseline, the output substituted plainly, a prompt that cannot start yet kept and
+retried); a watcher's command is confined like `run_command` and runs only if a save through the
+dashboard on this machine trusted it; an unattended run has every call needing approval denied at
+once, with no rule answering it, a person's later prompt is attended, and room is made by closing
+only finished unattended sessions; and the store picks up outside edits and keeps an unreadable
+file under a new name, never overwriting one. -/
+def spec : Prop := (c1 ∧ c2 ∧ c3 ∧ c17) ∧ (c4 ∧ c5 ∧ c6 ∧ c7 ∧ c8) ∧ (c9 ∧ c10 ∧ c11) ∧ (c13 ∧ c21 ∧ c14 ∧ c16) ∧ (c12 ∧ c15 ∧ c20)
 
 /-- **DR-047**, the headline. -/
 @[dr_claim "DR-047"]
 theorem holds : spec :=
-  ⟨@AutoSE.Dashboard.Automation.either_day_field, @AutoSE.Dashboard.Automation.never_firing_refused, @AutoSE.Dashboard.Automation.next_run_from_last, @AutoSE.Dashboard.Automation.first_check_baseline, @AutoSE.Dashboard.Automation.change_trigger, @AutoSE.Dashboard.Automation.failure_trigger, @AutoSE.Dashboard.Automation.plain_replacement, @AutoSE.Dashboard.Automation.pending_kept_without_recheck, @AutoSE.Dashboard.Facts.watcher_command_checked, @AutoSE.Dashboard.Automation.untrusted_never_runs, @AutoSE.Dashboard.Automation.only_command_save_trusts, @AutoSE.Dashboard.Facts.every_access_fresh, @AutoSE.Dashboard.Queue.unattended_never_asks, @AutoSE.Dashboard.Queue.person_prompt_is_attended, @AutoSE.Dashboard.Automation.unreadable_never_lost, @AutoSE.Dashboard.Desk.make_room_spares_person, @AutoSE.Dashboard.Automation.no_run_beside_itself, @AutoSE.Dashboard.Automation.kept_copy_never_replaced, @AutoSE.Approval.Bridge.no_rule_for_an_unattended_run⟩
+  ⟨⟨@AutoSE.Dashboard.Automation.either_day_field, @AutoSE.Dashboard.Automation.never_firing_refused, @AutoSE.Dashboard.Automation.next_run_from_last, @AutoSE.Dashboard.Automation.no_run_beside_itself⟩, ⟨@AutoSE.Dashboard.Automation.first_check_baseline, @AutoSE.Dashboard.Automation.change_trigger, @AutoSE.Dashboard.Automation.failure_trigger, @AutoSE.Dashboard.Automation.plain_replacement, @AutoSE.Dashboard.Automation.pending_kept_without_recheck⟩, ⟨@AutoSE.Dashboard.Facts.watcher_command_checked, @AutoSE.Dashboard.Automation.untrusted_never_runs, @AutoSE.Dashboard.Automation.only_command_save_trusts⟩, ⟨@AutoSE.Dashboard.Queue.unattended_never_asks, @AutoSE.Approval.Bridge.no_rule_for_an_unattended_run, @AutoSE.Dashboard.Queue.person_prompt_is_attended, @AutoSE.Dashboard.Desk.make_room_spares_person⟩, ⟨@AutoSE.Dashboard.Facts.every_access_fresh, @AutoSE.Dashboard.Automation.unreadable_never_lost, @AutoSE.Dashboard.Automation.kept_copy_never_replaced⟩⟩
 
 end AutoSE.DR.DR_047
 

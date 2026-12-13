@@ -46,13 +46,19 @@ def c11 : Prop := type_of% @AutoSE.Session.Journal.later_unrestorable_change_nam
 /-- "Such a change is named even when a newer run also changed the file." (DR-061.c12) -/
 def c12 : Prop := type_of% @AutoSE.Session.Journal.later_unrestorable_change_named
 
-/-- DR-061 decides: Undo One File of One Run. -/
-def spec : Prop := c1 ∧ c2 ∧ c3 ∧ c4 ∧ c5 ∧ c6 ∧ c7 ∧ c8 ∧ c9 ∧ c10 ∧ c11 ∧ c12
+/-- DR-061 decides: one file of any run can be put back (`Session.undo_file`): it gets its content
+from before that run and nothing else is touched, the change moves to the run's `undone` list, and
+the whole-run undo then passes it by; it is refused, writing nothing and saying why, when the file
+no longer holds what the run wrote, when a later run still holds a change to it (named, with
+advice to undo that first, also when that change can never be undone), when the content was not
+kept, or when something else edited it during its run; and the HTTP endpoint undoes a file given
+run and path, the last run given neither, and answers 400, 404 or 409 otherwise. -/
+def spec : Prop := (c1 ∧ c6 ∧ c7) ∧ (c2 ∧ c3 ∧ c4 ∧ c5 ∧ c9 ∧ c10 ∧ c11 ∧ c12) ∧ c8
 
 /-- **DR-061**, the headline. -/
 @[dr_claim "DR-061"]
 theorem holds : spec :=
-  ⟨@AutoSE.Session.Journal.undo_one_file_restores_only_it, @AutoSE.Session.Journal.undo_one_file_needs_own_bytes, @AutoSE.Session.Journal.later_run_comes_first, @AutoSE.Session.Journal.later_run_comes_first, @AutoSE.Session.Journal.unkept_refused_with_its_reason, @AutoSE.Session.Journal.undone_moves_and_saves, @AutoSE.Session.Journal.whole_undo_passes_undone, @AutoSE.Session.Journal.api_undo_statuses, @AutoSE.Session.Journal.undo_one_file_refuses_marked, @AutoSE.Session.Journal.later_advice_moves_closer, @AutoSE.Session.Journal.later_unrestorable_change_named, @AutoSE.Session.Journal.later_unrestorable_change_named⟩
+  ⟨⟨@AutoSE.Session.Journal.undo_one_file_restores_only_it, @AutoSE.Session.Journal.undone_moves_and_saves, @AutoSE.Session.Journal.whole_undo_passes_undone⟩, ⟨@AutoSE.Session.Journal.undo_one_file_needs_own_bytes, @AutoSE.Session.Journal.later_run_comes_first, @AutoSE.Session.Journal.later_run_comes_first, @AutoSE.Session.Journal.unkept_refused_with_its_reason, @AutoSE.Session.Journal.undo_one_file_refuses_marked, @AutoSE.Session.Journal.later_advice_moves_closer, @AutoSE.Session.Journal.later_unrestorable_change_named, @AutoSE.Session.Journal.later_unrestorable_change_named⟩, @AutoSE.Session.Journal.api_undo_statuses⟩
 
 end AutoSE.DR.DR_061
 
