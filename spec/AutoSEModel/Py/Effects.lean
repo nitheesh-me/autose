@@ -306,4 +306,23 @@ theorem triple_map {α β} {G : List (String × Value) → Prop} {P : Call → P
   rw [map_eq_pure_bind]
   exact triple_bind h fun _ _ => triple_pure _ trivial
 
+/-- A computation equal to `pure a` (a builtin dunder through `Py.PyObject`, by its `@[simp]`
+lemma: `Py.eq_string`, `Py.len_list`, `Py.bool_value`, …) returns `a` and calls nothing. -/
+theorem triple_of_eq_pure {α} {G : List (String × Value) → Prop} {P : Call → Prop} {m : M α}
+    {a : α} (h : m = pure a) : Triple G m (· = a) P := h ▸ triple_pure_eq a
+
+/-- `mapM` of a step that is pure on every element is `pure` of the `map`. -/
+theorem mapM_pure_fun {α β} (g : α → M β) (f : α → β) (h : ∀ x, g x = pure (f x)) :
+    ∀ l : List α, l.mapM g = pure (l.map f)
+  | [] => rfl
+  | x :: rest => by simp [List.mapM_cons, h x, mapM_pure_fun g f h rest]
+
+/-- `filterMapM` of a step that is pure on every element is `pure` of the `filterMap`. -/
+theorem filterMapM_pure_fun {α β} (g : α → M (Option β)) (f : α → Option β)
+    (h : ∀ x, g x = pure (f x)) : ∀ l : List α, l.filterMapM g = pure (l.filterMap f)
+  | [] => rfl
+  | x :: rest => by
+    simp only [List.filterMapM_cons, h x, pure_bind, List.filterMap_cons]
+    cases f x <;> simp [filterMapM_pure_fun g f h rest]
+
 end Py.Effects
