@@ -12,7 +12,7 @@ from pathlib import Path
 import pytest
 
 #: Where each finding is reported.
-REPORTS = {1: "nitheesh-me/autose#217", 2: "not filed"}
+REPORTS = {1: "nitheesh-me/autose#217", 2: "nitheesh-me/autose#218"}
 
 RECORDS = Path(__file__).resolve().parents[2] / "docs" / "DecisionRecords"
 
@@ -31,7 +31,7 @@ def test_every_record_has_alternatives_considered():
 
 @finding(2)
 def test_a_superseding_record_names_what_it_replaces():
-    """DR-001.c1 — `AutoSE.Records.dr083_does_not_name_dr054`. DR-083 replaces DR-054's stage
+    """DR-001.c1, nitheesh-me/autose#218 — `AutoSE.Records.dr083_does_not_name_dr054`. DR-083 replaces DR-054's stage
     list (Design → Plan → Execute → Validate becomes Design → Plan → Execute)."""
     text = next(RECORDS.glob("DR-083-*.md")).read_text(encoding="utf-8")
     assert "DR-054" in text

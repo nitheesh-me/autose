@@ -37,9 +37,9 @@ def missingSections : List (String × List String) :=
 /-- Every superseding record names each record it supersedes. -/
 def supersedingNamesReplaced : Prop := ∀ p ∈ supersessions, p.2.2 = true
 
-/-- DR-001.c1 refuted: DR-083 replaces DR-054's stage list (`DR_054.superseded_by_DR_083`), and
+/-- DR-001.c1 refuted (#218): DR-083 replaces DR-054's stage list (`DR_054.superseded_by_DR_083`), and
 its record never names DR-054. -/
-@[dr_refutes "DR-001.c1"]
+@[dr_refutes "DR-001.c1" 218]
 theorem dr083_does_not_name_dr054 :
     ¬ supersedingNamesReplaced ∧ ("DR-054", "DR-083", false) ∈ supersessions := by
   refine ⟨fun h => ?_, by decide⟩
