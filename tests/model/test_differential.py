@@ -407,7 +407,7 @@ def test_stage_stop(model, person, expired, reason):
 @mirrors("logic.tiers.normalise_tier")
 @mirrors("logic.tiers.describe_tier")
 @SETTINGS
-@given(value=st.one_of(TIER_STRINGS, st.text(st.sampled_from(list("sparkcfoge \tSPARK")),
+@given(value=st.one_of(TIER_STRINGS, st.text(st.sampled_from(list("sparkcfoge \tSPARK\u212a\xa0\x1c\u0130")),
                                               max_size=8)))
 def test_tier_strings(model, value):
     from logic.tiers import describe_tier, is_tier, normalise_tier

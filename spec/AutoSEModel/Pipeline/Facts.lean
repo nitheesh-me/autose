@@ -9,6 +9,7 @@ Also here: the small pure mirrors those claims need (`limits.py`, `resolve_promp
 `TurnRecord.from_dict`'s ledger, the dashboard's plan wait).
 -/
 import AutoSEModel.Trace
+import PyExtracted.Prelude
 import AutoSEModel.Tier
 import AutoSEModel.Verdict
 import AutoSEModel.Staged
@@ -43,10 +44,9 @@ def tierNamesStr : List String := ["spark", "craft", "forge"]
 @[py_mirror "logic.tiers.is_tier"]
 def isTierStr (s : String) : Bool := tierNamesStr.contains s
 
-/-- `str.strip().lower()` on ASCII text. -/
-def stripLower (s : String) : String :=
-  let isSp (c : Char) := c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == '\x0b' || c == '\x0c'
-  String.ofList ((((s.toList.dropWhile isSp).reverse.dropWhile isSp).reverse).map Char.toLower)
+/-- `str.strip().lower()`: Python's whitespace and Unicode lower-casing (the Kelvin sign `K`
+lower-cases to `k`, so `"SPAR\u212A"` names `spark`). -/
+def stripLower (s : String) : String := Py.Str.lower (Py.Str.strip s)
 
 /-- `normalise_tier(value, fallback=craft)` on text. -/
 @[py_mirror "logic.tiers.normalise_tier"]
