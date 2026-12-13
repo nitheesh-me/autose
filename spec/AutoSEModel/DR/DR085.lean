@@ -124,6 +124,50 @@ def c37 : Prop := type_of% @AutoSE.Tools.ReadOnly.windows_runs_nothing
 /-- "Options that read a list of names or patterns from another file are refused as well, because the reading check can't see that file: `grep -f`, `--file` and `--exclude-from`, `git grep -f` and `--file`, `git ls-files -X` and `--exclude-from`, `file -f` and `--files-from`, `wc --files0-from`, `find -files0-from`, and `tree --fromfile` and `--gitfile`." (DR-085.c38) -/
 def c38 : Prop := type_of% @AutoSE.Tools.ReadOnly.list_files_refused
 
+open AutoSE.Tools.ReadOnly in
+/-- "The prefix rule that catches abbreviations also refuses `grep --exclude` and
+`--files-with-matches`; `grep -l` and `find -name` do the same work." (DR-085.c39) -/
+@[dr_claim "DR-085.c39"]
+theorem grep_long_options_refused :
+    refusal "grep --exclude x .".toList = some "grep --exclude" ∧
+    refusal "grep --files-with-matches x .".toList = some "grep --files-with-matches" ∧
+    refusal "grep -l x .".toList = none ∧ refusal "find . -name x".toList = none := by
+  decide +kernel
+
+def c39 : Prop := type_of% @grep_long_options_refused
+
+open AutoSE.Tools.ReadOnly in
+/-- "`git --diff-merges` and `--dd` are refused with `--remerge-diff`, whatever mode they name."
+(DR-085.c40) -/
+@[dr_claim "DR-085.c40"]
+theorem diff_merges_refused :
+    refusal "git log --diff-merges=off".toList ≠ none ∧
+    refusal "git log --diff-merges=first-parent".toList ≠ none ∧
+    refusal "git log --dd".toList ≠ none := by
+  decide +kernel
+
+def c40 : Prop := type_of% @diff_merges_refused
+
+open AutoSE.Tools.ReadOnly in
+/-- "A value attached to a git short option is read as more short options, so `git log -Sdef` is
+refused where `git log -S def` runs." (DR-085.c41) -/
+@[dr_claim "DR-085.c41"]
+theorem glued_git_short_option_refused :
+    refusal "git log -Sdef".toList ≠ none ∧ refusal "git log -S def".toList = none := by
+  decide +kernel
+
+def c41 : Prop := type_of% @glued_git_short_option_refused
+
+open AutoSE.Tools.ReadOnly in
+/-- "`rg` is not on the list either: `grep` does the same searches." (DR-085.c42) -/
+@[dr_claim "DR-085.c42"]
+theorem rg_not_on_the_list :
+    refusal "rg x".toList = some "rg is not on the read-only list" ∧
+    refusal "grep -rn x .".toList = none := by
+  decide +kernel
+
+def c42 : Prop := type_of% @rg_not_on_the_list
+
 /-- DR-085 decides a set of independent fixes for slips a small model made: background
 processes are waited on and not taken for repeats or stalls, timeouts say what to do and a
 command's own `timeout` is honoured, Execute's work survives a missing ledger, writes that break
@@ -131,12 +175,12 @@ Python say so, `edits` sent as JSON text is decoded or located, a plan line with
 `Not Started`, a no-change request is not pushed, invisible characters and tools typed as
 commands are named, paths are forgiven or suggested, and Plan and Design run only commands that
 read. Each rule stands alone, so the headline is their conjunction. -/
-def spec : Prop := c1 ∧ c2 ∧ c3 ∧ c4 ∧ c5 ∧ c6 ∧ c7 ∧ c8 ∧ c9 ∧ c10 ∧ c11 ∧ c12 ∧ c13 ∧ c14 ∧ c15 ∧ c16 ∧ c17 ∧ c18 ∧ c19 ∧ c20 ∧ c21 ∧ c22 ∧ c23 ∧ c24 ∧ c25 ∧ c26 ∧ c27 ∧ c28 ∧ c29 ∧ c30 ∧ c33 ∧ c34 ∧ c35 ∧ c36 ∧ c37 ∧ c38
+def spec : Prop := c1 ∧ c2 ∧ c3 ∧ c4 ∧ c5 ∧ c6 ∧ c7 ∧ c8 ∧ c9 ∧ c10 ∧ c11 ∧ c12 ∧ c13 ∧ c14 ∧ c15 ∧ c16 ∧ c17 ∧ c18 ∧ c19 ∧ c20 ∧ c21 ∧ c22 ∧ c23 ∧ c24 ∧ c25 ∧ c26 ∧ c27 ∧ c28 ∧ c29 ∧ c30 ∧ c33 ∧ c34 ∧ c35 ∧ c36 ∧ c37 ∧ c38 ∧ c39 ∧ c40 ∧ c41 ∧ c42
 
 /-- **DR-085**, the headline. -/
 @[dr_claim "DR-085"]
 theorem holds : spec :=
-  ⟨@AutoSE.Tools.Slips.waits_for_news, @AutoSE.Tools.Slips.remembers_shown, @AutoSE.Tools.Slips.quiet_reported, @AutoSE.Tools.Slips.waiting_not_a_repeat, @AutoSE.Tools.Slips.patient_then_stalled, @AutoSE.Tools.Slips.timeout_says_what_to_do, @AutoSE.Tools.Slips.description_says_background, @AutoSE.Tools.Slips.own_timeout_honoured, @AutoSE.Tools.Slips.lost_ledger_kept, @AutoSE.Tools.Slips.ledger_kept_only_after_a_change, @AutoSE.Tools.Slips.plan_retried, @AutoSE.Tools.Slips.unparseable_warns, @AutoSE.Tools.Slips.appends_unchecked, @AutoSE.Tools.Slips.stray_brackets_ignored, @AutoSE.Tools.Slips.undecoded_text_located, @AutoSE.Tools.Slips.bare_plan_line, @AutoSE.Tools.Slips.no_change_phrases, @AutoSE.Tools.Slips.narrower_request_keeps_nudge, @AutoSE.Tools.Slips.no_changes_request_not_nudged, @AutoSE.Tools.Slips.lookalike_spaces_noted, @AutoSE.Tools.Slips.tool_typed_named, @AutoSE.Tools.Slips.misremembered_root_said, @AutoSE.Tools.Slips.other_outside_refused, @AutoSE.Tools.Slips.script_gap_as_documented, @AutoSE.Tools.Slips.removed_function_warning_absent, @AutoSE.Tools.Slips.design_note_is_reply, @AutoSE.Tools.Slips.harmless_devices, @AutoSE.Tools.Slips.near_names, @AutoSE.Decisions.D139.writes_refused_in_reading_stages, @AutoSE.SmallModels.ShellReads.quoted_outside_path_refused, @AutoSE.Tools.ReadOnly.only_the_list_runs, @AutoSE.Tools.ReadOnly.writing_options_refused, @AutoSE.Tools.ReadOnly.shell_specials_refused, @AutoSE.Tools.ReadOnly.git_index_and_python, @AutoSE.Tools.ReadOnly.windows_runs_nothing, @AutoSE.Tools.ReadOnly.list_files_refused⟩
+  ⟨@AutoSE.Tools.Slips.waits_for_news, @AutoSE.Tools.Slips.remembers_shown, @AutoSE.Tools.Slips.quiet_reported, @AutoSE.Tools.Slips.waiting_not_a_repeat, @AutoSE.Tools.Slips.patient_then_stalled, @AutoSE.Tools.Slips.timeout_says_what_to_do, @AutoSE.Tools.Slips.description_says_background, @AutoSE.Tools.Slips.own_timeout_honoured, @AutoSE.Tools.Slips.lost_ledger_kept, @AutoSE.Tools.Slips.ledger_kept_only_after_a_change, @AutoSE.Tools.Slips.plan_retried, @AutoSE.Tools.Slips.unparseable_warns, @AutoSE.Tools.Slips.appends_unchecked, @AutoSE.Tools.Slips.stray_brackets_ignored, @AutoSE.Tools.Slips.undecoded_text_located, @AutoSE.Tools.Slips.bare_plan_line, @AutoSE.Tools.Slips.no_change_phrases, @AutoSE.Tools.Slips.narrower_request_keeps_nudge, @AutoSE.Tools.Slips.no_changes_request_not_nudged, @AutoSE.Tools.Slips.lookalike_spaces_noted, @AutoSE.Tools.Slips.tool_typed_named, @AutoSE.Tools.Slips.misremembered_root_said, @AutoSE.Tools.Slips.other_outside_refused, @AutoSE.Tools.Slips.script_gap_as_documented, @AutoSE.Tools.Slips.removed_function_warning_absent, @AutoSE.Tools.Slips.design_note_is_reply, @AutoSE.Tools.Slips.harmless_devices, @AutoSE.Tools.Slips.near_names, @AutoSE.Decisions.D139.writes_refused_in_reading_stages, @AutoSE.SmallModels.ShellReads.quoted_outside_path_refused, @AutoSE.Tools.ReadOnly.only_the_list_runs, @AutoSE.Tools.ReadOnly.writing_options_refused, @AutoSE.Tools.ReadOnly.shell_specials_refused, @AutoSE.Tools.ReadOnly.git_index_and_python, @AutoSE.Tools.ReadOnly.windows_runs_nothing, @AutoSE.Tools.ReadOnly.list_files_refused, grep_long_options_refused, diff_merges_refused, glued_git_short_option_refused, rg_not_on_the_list⟩
 
 end AutoSE.DR.DR_085
 

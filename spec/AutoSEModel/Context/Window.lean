@@ -417,7 +417,7 @@ theorem set_window_refusals (s : Sess) (floor : Option Nat) (tokens : Nat) :
 /-- DR-059: the window changes exactly when nobody chose one, the runtime serves the window a
 request asks for, and the model is loaded at a different window between AutoSE's minimum usable
 and the model's maximum. -/
-@[dr_claim "DR-059.c1"]
+@[dr_claim "DR-059.c1" "DR-059.c9" "DR-059.c10"]
 theorem match_changes_iff (s : Sess) (ft : Option Nat) (loaded : Option (Nat × Option (Nat × Nat))) :
     (matchLoaded s ft loaded).2 = true ↔
       (truthy (explicitWindow s s.provider) = false ∧ serves s.provider = true ∧

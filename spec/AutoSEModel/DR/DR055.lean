@@ -8,6 +8,7 @@ the rules are independent decisions, each already conditional or universal in it
 -/
 import AutoSEModel.Session.Steps
 import AutoSEModel.Session.Store
+import AutoSEModel.DR.DR055Py
 
 namespace AutoSE.DR.DR_055
 
@@ -35,15 +36,19 @@ def c7 : Prop := type_of% @AutoSE.Session.Steps.trace_optional_and_kept_out_of_m
 /-- "`GET /api/steps?session=…&turn=N` returns one turn's steps, rounds, stage times and ledger, the latest turn without `turn`; 404 for a turn that does not exist, 400 for one that is not a number." (DR-055.c8) -/
 def c8 : Prop := type_of% @AutoSE.Session.Steps.steps_endpoint
 
+/-- "Per tool call: the tool, its arguments, the stage, `done` / `failed` / `refused`, the elapsed
+milliseconds, and the result preview the event carried." (DR-055.c9) -/
+def c9 : Prop := type_of% @step_keeps_what_the_event_carried
+
 /-- DR-055 decides: a run's steps are recorded from its start to however it ends, refused calls
 included, bounded in size, count and storage (newest first), kept with the turn and read back
 through `GET /api/steps`; stored traces stay out of the model's memory. -/
-def spec : Prop := c1 ∧ c2 ∧ c3 ∧ c4 ∧ c5 ∧ c6 ∧ c7 ∧ c8
+def spec : Prop := c1 ∧ c2 ∧ c3 ∧ c4 ∧ c5 ∧ c6 ∧ c7 ∧ c8 ∧ c9
 
 /-- **DR-055**, the headline. -/
 @[dr_claim "DR-055"]
 theorem holds : spec :=
-  ⟨@AutoSE.Session.Steps.trace_given_up_on_every_exit, @AutoSE.Session.Steps.refused_call_kept, @AutoSE.Session.Steps.artifacts_feedback_reasoning_left_out, @AutoSE.Session.Steps.arguments_and_previews_bounded, @AutoSE.Session.Steps.head_and_tail_kept, @AutoSE.Session.Store.trace_past_budget_keeps_counts, @AutoSE.Session.Steps.trace_optional_and_kept_out_of_memory, @AutoSE.Session.Steps.steps_endpoint⟩
+  ⟨@AutoSE.Session.Steps.trace_given_up_on_every_exit, @AutoSE.Session.Steps.refused_call_kept, @AutoSE.Session.Steps.artifacts_feedback_reasoning_left_out, @AutoSE.Session.Steps.arguments_and_previews_bounded, @AutoSE.Session.Steps.head_and_tail_kept, @AutoSE.Session.Store.trace_past_budget_keeps_counts, @AutoSE.Session.Steps.trace_optional_and_kept_out_of_memory, @AutoSE.Session.Steps.steps_endpoint, step_keeps_what_the_event_carried⟩
 
 end AutoSE.DR.DR_055
 

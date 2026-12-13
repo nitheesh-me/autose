@@ -1,10 +1,10 @@
 {
   "summary": {
-    "claims": 824,
-    "in_scope": 715,
+    "claims": 832,
+    "in_scope": 723,
     "by_status": {
       "out-of-scope": 109,
-      "proved": 711,
+      "proved": 719,
       "refuted": 4
     },
     "settled_pct": 100.0,
@@ -90,7 +90,7 @@
     "functions_mirrored": 325,
     "mirrors_diff_tested": 470,
     "mirrors_total": 653,
-    "lean_theorems": 778,
+    "lean_theorems": 784,
     "sorry_free": true,
     "headlines": {
       "missing": 1,
@@ -611,10 +611,10 @@
       "proved": 4
     },
     "DR-055": {
-      "proved": 8
+      "proved": 9
     },
     "DR-056": {
-      "proved": 9
+      "proved": 10
     },
     "DR-057": {
       "proved": 11,
@@ -624,7 +624,7 @@
       "proved": 17
     },
     "DR-059": {
-      "proved": 8
+      "proved": 10
     },
     "DR-060": {
       "proved": 6
@@ -695,7 +695,7 @@
       "out-of-scope": 4
     },
     "DR-085": {
-      "proved": 36,
+      "proved": 40,
       "out-of-scope": 2
     },
     "DR-086": {
@@ -9193,6 +9193,22 @@
       "reason": ""
     },
     {
+      "id": "DR-055.c9",
+      "dr": "DR-055",
+      "kind": "bound",
+      "status": "proved",
+      "quote": "Per tool call: the tool, its arguments, the stage, `done` / `failed` / `refused`, the elapsed milliseconds, and the result preview the event carried.",
+      "python": [
+        "logic.common.trace._TOOL_KEYS",
+        "logic.common.trace._STEP_STATUSES"
+      ],
+      "proved_by": [
+        "AutoSE.DR.DR_055.step_keeps_what_the_event_carried"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
       "id": "DR-056.c1",
       "dr": "DR-056",
       "kind": "safety",
@@ -9334,6 +9350,21 @@
       ],
       "proved_by": [
         "AutoSE.Session.Store.sessions_pruned_most_recent"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-056.c10",
+      "dr": "DR-056",
+      "kind": "architecture",
+      "status": "proved",
+      "quote": "each waiting request's id, prompt, tier and when it was queued.",
+      "python": [
+        "logic.persistence.QueuedRequest.to_dict"
+      ],
+      "proved_by": [
+        "AutoSE.DR.DR_056.queued_request_fields"
       ],
       "refuted_by": [],
       "reason": ""
@@ -9947,6 +9978,36 @@
       ],
       "proved_by": [
         "AutoSE.Providers.OllamaLoaded.loaded_window_ps_alone"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-059.c9",
+      "dr": "DR-059",
+      "kind": "safety",
+      "status": "proved",
+      "quote": "nobody chose the window: not in the picker this session, and not as `inference.context_limit` in configuration;",
+      "python": [
+        "logic.session.Session.match_loaded_window"
+      ],
+      "proved_by": [
+        "AutoSE.Context.Window.match_changes_iff"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-059.c10",
+      "dr": "DR-059",
+      "kind": "safety",
+      "status": "proved",
+      "quote": "the runtime serves the window a request asks for (DR-035);",
+      "python": [
+        "logic.session.Session.match_loaded_window"
+      ],
+      "proved_by": [
+        "AutoSE.Context.Window.match_changes_iff"
       ],
       "refuted_by": [],
       "reason": ""
@@ -13323,6 +13384,70 @@
       ],
       "proved_by": [
         "AutoSE.Tools.ReadOnly.list_files_refused"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-085.c39",
+      "dr": "DR-085",
+      "kind": "safety",
+      "status": "proved",
+      "quote": "The prefix rule that catches abbreviations also refuses `grep --exclude` and `--files-with-matches`; `grep -l` and `find -name` do the same work.",
+      "python": [
+        "logic.common.tools.shell.read_only_refusal",
+        "logic.common.tools.shell._segment_refusal"
+      ],
+      "proved_by": [
+        "AutoSE.DR.DR_085.grep_long_options_refused"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-085.c40",
+      "dr": "DR-085",
+      "kind": "safety",
+      "status": "proved",
+      "quote": "`git --diff-merges` and `--dd` are refused with `--remerge-diff`, whatever mode they name.",
+      "python": [
+        "logic.common.tools.shell.read_only_refusal",
+        "logic.common.tools.shell._segment_refusal"
+      ],
+      "proved_by": [
+        "AutoSE.DR.DR_085.diff_merges_refused"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-085.c41",
+      "dr": "DR-085",
+      "kind": "safety",
+      "status": "proved",
+      "quote": "A value attached to a git short option is read as more short options, so `git log -Sdef` is refused where `git log -S def` runs.",
+      "python": [
+        "logic.common.tools.shell.read_only_refusal",
+        "logic.common.tools.shell._segment_refusal"
+      ],
+      "proved_by": [
+        "AutoSE.DR.DR_085.glued_git_short_option_refused"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-085.c42",
+      "dr": "DR-085",
+      "kind": "safety",
+      "status": "proved",
+      "quote": "`rg` is not on the list either: `grep` does the same searches.",
+      "python": [
+        "logic.common.tools.shell.read_only_refusal",
+        "logic.common.tools.shell._segment_refusal"
+      ],
+      "proved_by": [
+        "AutoSE.DR.DR_085.rg_not_on_the_list"
       ],
       "refuted_by": [],
       "reason": ""

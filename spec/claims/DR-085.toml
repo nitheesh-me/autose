@@ -307,3 +307,34 @@ scope = "model"
 reason = ""
 python = ["logic.common.tools.shell._segment_refusal"]
 
+[[claim]]
+id = "DR-085.c39"
+quote = 'The prefix rule that catches abbreviations also refuses `grep --exclude` and `--files-with-matches`; `grep -l` and `find -name` do the same work.'
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.tools.shell.read_only_refusal", "logic.common.tools.shell._segment_refusal"]
+
+[[claim]]
+id = "DR-085.c40"
+quote = '`git --diff-merges` and `--dd` are refused with `--remerge-diff`, whatever mode they name.'
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.tools.shell.read_only_refusal", "logic.common.tools.shell._segment_refusal"]
+
+[[claim]]
+id = "DR-085.c41"
+quote = 'A value attached to a git short option is read as more short options, so `git log -Sdef` is refused where `git log -S def` runs.'
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.tools.shell.read_only_refusal", "logic.common.tools.shell._segment_refusal"]
+
+[[claim]]
+id = "DR-085.c42"
+quote = '`rg` is not on the list either: `grep` does the same searches.'
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.tools.shell.read_only_refusal", "logic.common.tools.shell._segment_refusal"]

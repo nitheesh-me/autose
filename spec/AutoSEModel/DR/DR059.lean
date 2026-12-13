@@ -35,16 +35,23 @@ def c7 : Prop := type_of% @AutoSE.Context.Window.yaml_written_means_expected
 /-- "Ollama implements it with `/api/ps` alone: one small request, no model call." (DR-059.c8) -/
 def c8 : Prop := type_of% @AutoSE.Providers.OllamaLoaded.loaded_window_ps_alone
 
+/-- "nobody chose the window: not in the picker this session, and not as `inference.context_limit`
+in configuration;" (DR-059.c9) -/
+def c9 : Prop := type_of% @AutoSE.Context.Window.match_changes_iff
+
+/-- "the runtime serves the window a request asks for (DR-035);" (DR-059.c10) -/
+def c10 : Prop := type_of% @AutoSE.Context.Window.match_changes_iff
+
 /-- DR-059 decides: a window nobody chose follows the model as loaded, when that window is usable and
 within the model's maximum, and otherwise nothing changes; an explicit choice always wins and
 can be saved for the workspace, refused through a link, while a turn runs, for a fixed-window
 runtime, or into YAML it cannot edit safely. -/
-def spec : Prop := c1 ∧ c2 ∧ c3 ∧ c4 ∧ c5 ∧ c6 ∧ c7 ∧ c8
+def spec : Prop := c1 ∧ c2 ∧ c3 ∧ c4 ∧ c5 ∧ c6 ∧ c7 ∧ c8 ∧ c9 ∧ c10
 
 /-- **DR-059**, the headline. -/
 @[dr_claim "DR-059"]
 theorem holds : spec :=
-  ⟨@AutoSE.Context.Window.match_changes_iff, @AutoSE.Context.Window.otherwise_nothing_changes, @AutoSE.Context.Window.configured_survives, @AutoSE.Context.Window.choosing_current_is_quiet, @AutoSE.Context.Window.link_refused, @AutoSE.Context.Window.save_default_refusals, @AutoSE.Context.Window.yaml_written_means_expected, @AutoSE.Providers.OllamaLoaded.loaded_window_ps_alone⟩
+  ⟨@AutoSE.Context.Window.match_changes_iff, @AutoSE.Context.Window.otherwise_nothing_changes, @AutoSE.Context.Window.configured_survives, @AutoSE.Context.Window.choosing_current_is_quiet, @AutoSE.Context.Window.link_refused, @AutoSE.Context.Window.save_default_refusals, @AutoSE.Context.Window.yaml_written_means_expected, @AutoSE.Providers.OllamaLoaded.loaded_window_ps_alone, @AutoSE.Context.Window.match_changes_iff, @AutoSE.Context.Window.match_changes_iff⟩
 
 end AutoSE.DR.DR_059
 

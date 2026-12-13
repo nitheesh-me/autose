@@ -66,3 +66,19 @@ kind = "architecture"
 scope = "model"
 reason = ""
 python = ["logic.inference.ollama.OllamaCatalog.loaded_window", "logic.inference.ollama.OllamaCatalog._loaded"]
+
+[[claim]]
+id = "DR-059.c9"
+quote = 'nobody chose the window: not in the picker this session, and not as `inference.context_limit` in configuration;'
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.session.Session.match_loaded_window"]
+
+[[claim]]
+id = "DR-059.c10"
+quote = 'the runtime serves the window a request asks for (DR-035);'
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.session.Session.match_loaded_window"]

@@ -66,3 +66,11 @@ kind = "architecture"
 scope = "model"
 reason = ""
 python = ["gui.bridge.SessionBridge.steps", "gui.server._turn_of"]
+
+[[claim]]
+id = "DR-055.c9"
+quote = 'Per tool call: the tool, its arguments, the stage, `done` / `failed` / `refused`, the elapsed milliseconds, and the result preview the event carried.'
+kind = "bound"
+scope = "model"
+reason = ""
+python = ["logic.common.trace._TOOL_KEYS", "logic.common.trace._STEP_STATUSES"]
