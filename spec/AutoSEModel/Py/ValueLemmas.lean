@@ -3,6 +3,7 @@ Lemmas about the extracted Python's values (`Py.Value`, `Py.toValue`, `Py.fromVa
 `spec/PyExtracted/Prelude.lean`), proved from their definitions.
 -/
 import PyExtracted.Prelude
+import PyExtracted.Object
 
 namespace Py
 
@@ -232,5 +233,40 @@ theorem List.slice_length {α} (xs : List α) (n : Nat) :
   simp only [Py.List.slice, Py.sliceBounds, List.length_take, List.length_drop]
   split <;> simp <;> omega
 
+
+/-- `==` on two lists of strings is pure: list equality, item by item. -/
+theorem eq_list_string (xs ys : List String) : PyObject.__eq__ xs ys = (pure (xs == ys) : M Bool) := by
+  unfold PyObject.__eq__
+  simp only [Py.instPyObjectList]
+  have aux : ∀ xs ys : List String, xs.length = ys.length →
+      forIn (m := M) (xs.zip ys) ((none : Option Bool), ()) (fun x (_ : Option Bool × Unit) =>
+          if (!(x.fst == x.snd)) = true then pure (ForInStep.done (some false, ()))
+          else pure (ForInStep.yield (none, ())))
+        = pure (if xs == ys then (none, ()) else (some false, ())) := by
+    intro xs
+    induction xs with
+    | nil => intro ys h; cases ys <;> simp_all
+    | cons a r ih =>
+      intro ys h
+      cases ys with
+      | nil => simp at h
+      | cons b s =>
+        simp only [List.zip_cons_cons, List.forIn_cons]
+        by_cases hab : a = b
+        · subst hab; simp only [beq_self_eq_true, Bool.not_true, Bool.false_eq_true, ite_false, pure_bind]
+          rw [ih s (by simpa using h)]; simp
+        · have : (a == b) = false := by simpa using hab
+          simp [this]
+  by_cases hl : xs.length = ys.length
+  · simp only [hl, bne_self_eq_false, Bool.false_eq_true, ite_false, Py.eq_string, pure_bind]
+    rw [aux xs ys hl]
+    by_cases he : xs = ys
+    · subst he; simp
+    · have : (xs == ys) = false := by simpa using he
+      simp [this]
+  · have : (xs.length != ys.length) = true := by simpa using hl
+    have hne : (xs == ys) = false := by
+      simp only [beq_eq_false_iff_ne]; intro h; exact hl (h ▸ rfl)
+    simp [this, hne]
 
 end Py

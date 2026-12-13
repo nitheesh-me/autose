@@ -3,6 +3,7 @@ DR-086 rules proved against the extracted Python (`spec/PyExtracted`, `scripts/p
 -/
 import AutoSEModel.Trace
 import AutoSEModel.Py.Effects
+import AutoSEModel.Py.ValueLemmas
 import PyExtracted.Src.Logic.Common.Sandbox
 
 namespace AutoSE.DR.DR_086
@@ -127,5 +128,51 @@ theorem fresh_tmp_dev_proc (root : String) (homes tools caches shown prot hid : 
   · rw [mount_table_spelled]
     simp only [List.append_assoc, List.cons_append, List.nil_append]
   · simp [_flags, RO, RW, TMPFS, OVERLAY, DEV, PROC]
+
+section
+open Py Py.Effects
+
+abbrev SMount := Py.«logic».«common».«sandbox».«Mount»
+
+/-- `_under(path, base)`, as a value. -/
+def underB (p b : String) : Bool :=
+  if b == "/" then Py.Str.startswith p "/"
+  else p == b || Py.Str.startswith p (Py.Str.rstripChars b "/" ++ "/")
+
+theorem under_eq (p b : String) :
+    Py.«logic».«common».«sandbox».«_under» p b = pure (underB p b) := by
+  unfold Py.«logic».«common».«sandbox».«_under» underB
+  by_cases h : b = "/"
+  · subst h; simp
+  · have : (b == "/") = false := by simpa using h
+    simp [this]
+
+/-- The extracted `resolve_mount`: the last entry at the path or above it. -/
+theorem resolve_mount_last (table : List SMount) (p : String) :
+    Triple (fun _ => True) (Py.«logic».«common».«sandbox».«resolve_mount» table p)
+      (· = (table.filter fun m => underB p m.path).getLast?) (fun _ => True) := by
+  unfold Py.«logic».«common».«sandbox».«resolve_mount»
+  simp only [under_eq, pure_bind]
+  refine triple_bind (triple_forIn_prefix _ table
+    (fun done (s : Option SMount) => s = (done.filter fun m => underB p m.path).getLast?) ?_ _ rfl)
+    fun s hs => triple_pure _ hs
+  intro done m rest s _ hs
+  by_cases hu : underB p m.path = true
+  · simp only [hu, ite_true]
+    exact triple_pure _ (by simp [hu])
+  · simp only [hu, Bool.false_eq_true, ite_false]
+    exact triple_pure _ (by simp [hu, hs])
+
+/-- DR-086.c2 on the extracted `resolve_mount`: what a path is, is decided by the last entry at it
+or above it; so an entry after the whole table decides every path at it or below it, whatever came
+before. -/
+@[dr_claim "DR-086.c2"]
+theorem extracted_later_entry_decides (t : List SMount) (m : SMount) (p : String)
+    (h : underB p m.path = true) :
+    Triple (fun _ => True) (Py.«logic».«common».«sandbox».«resolve_mount» (t ++ [m]) p)
+      (· = some m) (fun _ => True) :=
+  triple_weaken (resolve_mount_last (t ++ [m]) p) (fun r hr => by simp [hr, h]) (fun _ h => h)
+
+end
 
 end AutoSE.DR.DR_086
