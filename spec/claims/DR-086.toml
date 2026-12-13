@@ -138,3 +138,27 @@ kind = "safety"
 scope = "model"
 reason = ""
 python = ["logic.common.sandbox._command_flags"]
+
+[[claim]]
+id = "DR-086.c18"
+quote = '`/run` replaced by an empty directory, with `/run/systemd/resolve` shown again read-only so names resolve.'
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.sandbox.RUN_KEEP", "logic.common.sandbox.mount_table"]
+
+[[claim]]
+id = "DR-086.c19"
+quote = 'An install reads what was downloaded before; what it adds is gone when the command ends.'
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.sandbox._flags"]
+
+[[claim]]
+id = "DR-086.c20"
+quote = "A fresh `/tmp` and `/var/tmp`, a minimal `/dev`, and the sandbox's own `/proc`."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.sandbox.mount_table", "logic.common.sandbox._flags"]

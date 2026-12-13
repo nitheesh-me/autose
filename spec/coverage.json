@@ -1,10 +1,10 @@
 {
   "summary": {
-    "claims": 842,
-    "in_scope": 733,
+    "claims": 845,
+    "in_scope": 736,
     "by_status": {
       "out-of-scope": 109,
-      "proved": 729,
+      "proved": 732,
       "refuted": 4
     },
     "settled_pct": 100.0,
@@ -90,7 +90,7 @@
     "functions_mirrored": 325,
     "mirrors_diff_tested": 470,
     "mirrors_total": 653,
-    "lean_theorems": 792,
+    "lean_theorems": 795,
     "sorry_free": true,
     "headlines": {
       "missing": 1,
@@ -699,7 +699,7 @@
       "out-of-scope": 2
     },
     "DR-086": {
-      "proved": 16,
+      "proved": 19,
       "out-of-scope": 1
     }
   },
@@ -13806,6 +13806,53 @@
       ],
       "proved_by": [
         "AutoSE.DR.DR_086.network_kept_unless_cut"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-086.c18",
+      "dr": "DR-086",
+      "kind": "safety",
+      "status": "proved",
+      "quote": "`/run` replaced by an empty directory, with `/run/systemd/resolve` shown again read-only so names resolve.",
+      "python": [
+        "logic.common.sandbox.RUN_KEEP",
+        "logic.common.sandbox.mount_table"
+      ],
+      "proved_by": [
+        "AutoSE.DR.DR_086.run_emptied_resolver_kept"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-086.c19",
+      "dr": "DR-086",
+      "kind": "safety",
+      "status": "proved",
+      "quote": "An install reads what was downloaded before; what it adds is gone when the command ends.",
+      "python": [
+        "logic.common.sandbox._flags"
+      ],
+      "proved_by": [
+        "AutoSE.DR.DR_086.cache_is_a_throwaway_overlay"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-086.c20",
+      "dr": "DR-086",
+      "kind": "safety",
+      "status": "proved",
+      "quote": "A fresh `/tmp` and `/var/tmp`, a minimal `/dev`, and the sandbox's own `/proc`.",
+      "python": [
+        "logic.common.sandbox.mount_table",
+        "logic.common.sandbox._flags"
+      ],
+      "proved_by": [
+        "AutoSE.DR.DR_086.fresh_tmp_dev_proc"
       ],
       "refuted_by": [],
       "reason": ""

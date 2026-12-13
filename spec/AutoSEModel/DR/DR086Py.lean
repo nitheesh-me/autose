@@ -61,4 +61,58 @@ theorem network_kept_unless_cut (dwp : Bool) :
   refine ⟨⟨_, command_flags true dwp, ?_⟩, ⟨_, command_flags false dwp, ?_⟩⟩ <;>
     cases dwp <;> simp
 
+open Py.«logic».«common».«sandbox» in
+/-- The extracted `mount_table` with `RUN_KEEP` and no pinned `.git` directory, spelled out. -/
+theorem mount_table_spelled (root : String) (homes tools caches shown prot hid : List String) :
+    mount_table root homes tools caches RUN_KEEP shown [] prot hid =
+    pure ([⟨"ro", "/"⟩] ++ (homes.filter (· != "/")).map (fun h => ⟨"tmpfs", h⟩) ++
+      tools.map (fun p => ⟨"ro", p⟩) ++ caches.map (fun p => ⟨"overlay", p⟩) ++
+      [⟨"tmpfs", "/run"⟩, ⟨"ro", "/run/systemd/resolve"⟩, ⟨"tmpfs", "/tmp"⟩, ⟨"tmpfs", "/var/tmp"⟩,
+       ⟨"dev", "/dev"⟩, ⟨"proc", "/proc"⟩] ++
+      shown.map (fun p => ⟨"ro", p⟩) ++ [⟨"rw", root⟩] ++ prot.map (fun p => ⟨"ro", p⟩) ++
+      hid.map (fun p => ⟨"hide", p⟩) : List Mount) := by
+  simp [mount_table, RUN_KEEP, RO, TMPFS, OVERLAY, DEV, PROC, RW, HIDE]
+
+open Py.«logic».«common».«sandbox» in
+/-- "`/run` replaced by an empty directory, with `/run/systemd/resolve` shown again read-only so
+names resolve." (DR-086.c18): `RUN_KEEP` is that one path, and the table makes `/run` a tmpfs and
+then shows it read-only on top. -/
+@[dr_claim "DR-086.c18"]
+theorem run_emptied_resolver_kept (root : String) (homes tools caches shown prot hid : List String) :
+    RUN_KEEP = ["/run/systemd/resolve"] ∧
+    ∃ pre post, mount_table root homes tools caches RUN_KEEP shown [] prot hid =
+      pure (pre ++ [⟨"tmpfs", "/run"⟩, ⟨"ro", "/run/systemd/resolve"⟩] ++ post) := by
+  refine ⟨rfl, ([⟨"ro", "/"⟩] ++ (homes.filter (· != "/")).map (fun h => ⟨"tmpfs", h⟩) ++
+      tools.map (fun p => ⟨"ro", p⟩) ++ caches.map (fun p => ⟨"overlay", p⟩) : List Mount),
+    [⟨"tmpfs", "/tmp"⟩, ⟨"tmpfs", "/var/tmp"⟩, ⟨"dev", "/dev"⟩, ⟨"proc", "/proc"⟩] ++ (shown.map (fun p => ⟨"ro", p⟩) ++ [⟨"rw", root⟩] ++ prot.map (fun p => ⟨"ro", p⟩) ++
+      hid.map (fun p => ⟨"hide", p⟩) : List Mount), ?_⟩
+  rw [mount_table_spelled]
+  simp only [List.append_assoc, List.cons_append, List.nil_append]
+
+open Py.«logic».«common».«sandbox» in
+/-- "An install reads what was downloaded before; what it adds is gone when the command ends."
+(DR-086.c19): a cache is shown as itself with a throwaway overlay on top. -/
+@[dr_claim "DR-086.c19"]
+theorem cache_is_a_throwaway_overlay (p : String) :
+    _flags [⟨OVERLAY, p⟩] = pure ["--overlay-src", p, "--tmp-overlay", p] := by
+  simp [_flags, RO, RW, TMPFS, OVERLAY]
+
+open Py.«logic».«common».«sandbox» in
+/-- "A fresh `/tmp` and `/var/tmp`, a minimal `/dev`, and the sandbox's own `/proc`."
+(DR-086.c20): the table has them, and they become bubblewrap's fresh tmpfs, `--dev` and
+`--proc`. -/
+@[dr_claim "DR-086.c20"]
+theorem fresh_tmp_dev_proc (root : String) (homes tools caches shown prot hid : List String) :
+    (∃ pre post, mount_table root homes tools caches RUN_KEEP shown [] prot hid =
+      pure (pre ++ [⟨"tmpfs", "/tmp"⟩, ⟨"tmpfs", "/var/tmp"⟩, ⟨"dev", "/dev"⟩, ⟨"proc", "/proc"⟩] ++
+        post)) ∧
+    _flags [⟨TMPFS, "/tmp"⟩, ⟨TMPFS, "/var/tmp"⟩, ⟨DEV, "/dev"⟩, ⟨PROC, "/proc"⟩] =
+      pure ["--tmpfs", "/tmp", "--tmpfs", "/var/tmp", "--dev", "/dev", "--proc", "/proc"] := by
+  refine ⟨⟨([⟨"ro", "/"⟩] ++ (homes.filter (· != "/")).map (fun h => ⟨"tmpfs", h⟩) ++
+      tools.map (fun p => ⟨"ro", p⟩) ++ caches.map (fun p => ⟨"overlay", p⟩) : List Mount) ++ [⟨"tmpfs", "/run"⟩, ⟨"ro", "/run/systemd/resolve"⟩], (shown.map (fun p => ⟨"ro", p⟩) ++ [⟨"rw", root⟩] ++ prot.map (fun p => ⟨"ro", p⟩) ++
+      hid.map (fun p => ⟨"hide", p⟩) : List Mount), ?_⟩, ?_⟩
+  · rw [mount_table_spelled]
+    simp only [List.append_assoc, List.cons_append, List.nil_append]
+  · simp [_flags, RO, RW, TMPFS, OVERLAY, DEV, PROC]
+
 end AutoSE.DR.DR_086

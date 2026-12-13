@@ -82,6 +82,16 @@ def c16 : Prop := type_of% @background_outlives
 /-- "The network is kept by default" (DR-086.c17) -/
 def c17 : Prop := type_of% @network_kept_unless_cut
 
+/-- "`/run` replaced by an empty directory, with `/run/systemd/resolve` shown again read-only so
+names resolve." (DR-086.c18) -/
+def c18 : Prop := type_of% @run_emptied_resolver_kept
+
+/-- "An install reads what was downloaded before; what it adds is gone when the command ends." (DR-086.c19) -/
+def c19 : Prop := type_of% @cache_is_a_throwaway_overlay
+
+/-- "A fresh `/tmp` and `/var/tmp`, a minimal `/dev`, and the sandbox's own `/proc`." (DR-086.c20) -/
+def c20 : Prop := type_of% @fresh_tmp_dev_proc
+
 /-- DR-086 decides: every command AutoSE runs for the agent runs in a bubblewrap sandbox where one
 is available: the workspace its only read-write entry, the last entry at or above a path deciding
 it, secrets hidden last and the home directory an empty stand-in, so the shapes the shell check
@@ -89,12 +99,12 @@ misses no longer reach outside the workspace; the setting is never read from a w
 without a sandbox commands run under the shell check alone, said once at start-up, or are all
 refused under `mode: require`; and approval is unchanged (approved, checked, then run), except
 that without a sandbox no standing allowance covers a command. -/
-def spec : Prop := c6 ∧ (c1 ∧ c2 ∧ c3 ∧ c4) ∧ c5 ∧ c7 ∧ (c8 ∧ c9) ∧ (c10 ∧ c11) ∧ c13 ∧ c14 ∧ c15 ∧ c16 ∧ c17
+def spec : Prop := c6 ∧ (c1 ∧ c2 ∧ c3 ∧ c4) ∧ c5 ∧ c7 ∧ (c8 ∧ c9) ∧ (c10 ∧ c11) ∧ c13 ∧ c14 ∧ c15 ∧ c16 ∧ c17 ∧ c18 ∧ c19 ∧ c20
 
 /-- **DR-086**, the headline. -/
 @[dr_claim "DR-086"]
 theorem holds : spec :=
-  ⟨@AutoSE.Tools.SandboxRun.agent_commands_are_boxed, ⟨@AutoSE.Tools.Sandbox.write_persists_only_in_workspace, @AutoSE.Tools.Sandbox.later_entry_decides, @AutoSE.Tools.Sandbox.hidden_stays_hidden, @AutoSE.Tools.Sandbox.home_is_a_stand_in⟩, @AutoSE.Tools.Sandbox.confined_whatever_the_command, @AutoSE.Tools.SandboxRun.workspace_file_never_sets_sandbox, ⟨@AutoSE.Tools.SandboxRun.without_backend_runs_as_before, @AutoSE.Tools.SandboxRun.require_refuses_every_command⟩, ⟨@AutoSE.Tools.SandboxRun.approved_then_checked_then_boxed, @AutoSE.Approval.NoSandbox.every_command_asks⟩, toolchains_are_the_listed, caches_are_the_listed, own_namespaces_and_dies_with_autose, background_outlives, network_kept_unless_cut⟩
+  ⟨@AutoSE.Tools.SandboxRun.agent_commands_are_boxed, ⟨@AutoSE.Tools.Sandbox.write_persists_only_in_workspace, @AutoSE.Tools.Sandbox.later_entry_decides, @AutoSE.Tools.Sandbox.hidden_stays_hidden, @AutoSE.Tools.Sandbox.home_is_a_stand_in⟩, @AutoSE.Tools.Sandbox.confined_whatever_the_command, @AutoSE.Tools.SandboxRun.workspace_file_never_sets_sandbox, ⟨@AutoSE.Tools.SandboxRun.without_backend_runs_as_before, @AutoSE.Tools.SandboxRun.require_refuses_every_command⟩, ⟨@AutoSE.Tools.SandboxRun.approved_then_checked_then_boxed, @AutoSE.Approval.NoSandbox.every_command_asks⟩, toolchains_are_the_listed, caches_are_the_listed, own_namespaces_and_dies_with_autose, background_outlives, network_kept_unless_cut, run_emptied_resolver_kept, cache_is_a_throwaway_overlay, fresh_tmp_dev_proc⟩
 
 end AutoSE.DR.DR_086
 
