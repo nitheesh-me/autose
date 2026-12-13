@@ -124,7 +124,7 @@ def Py.«logic».«common».«tools».«shell».«_cd_target» («rest» : (List
   return (if (Py.«logic».«common».«tools».«shell».«_OPERATORS».contains «target») then "" else «target»)
 
 def Py.«logic».«common».«tools».«shell».«_git_runs_a_shell» («words» : (List String)) : Py.M Bool := do
-  return (← (do let __v3 ← (List.flatten <$> («words»).mapM (fun «word» => ((fun __x => [__x]) <$> (do let __v2 ← (do let __v1 ← Py.__eq__ «word» "git"; pure ((__v1 || ((Py.Str.endswith «word» "/git") || (Py.Str.startswith «word» "GIT_"))))); pure ((Py.toValue (__v2 : Bool))))))); pure ((__v3.any Py.truthy))))
+  return (← (Py.anyM «words» (fun «word» => (do let __v3 ← Py.__eq__ «word» "git"; pure ((__v3 || ((Py.Str.endswith «word» "/git") || (Py.Str.startswith «word» "GIT_"))))))))
 
 def Py.«logic».«common».«tools».«shell».«_is_redirection» («word» : String) : Py.M Bool := do
   return (← (do if (Py.«logic».«common».«tools».«shell».«_REDIRECTS».contains «word») then pure true else (do if ([("<", "<<", "<<<").1, ("<", "<<", "<<<").2.1, ("<", "<<", "<<<").2.2].contains «word») then pure true else (do if (Py.Str.endswithAny «word» [(">", "<").1, (">", "<").2]) then pure true else (do let __v1 ← Py.__bool__ «word»; pure ((__v1 && (!(Py.truthy (Py.Str.stripChars «word» "<>&|")) && ((Py.Str.contains «word» "<") || (Py.Str.contains «word» ">"))))))))))

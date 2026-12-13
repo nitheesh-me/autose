@@ -20627,8 +20627,8 @@
    "line": 128,
    "module": "logic.diagnostics",
    "ok": false,
-   "reason": "format-spec (line 172)",
-   "reason_key": "format-spec"
+   "reason": "for-over-lazy-generator (line 157)",
+   "reason_key": "for-over-lazy-generator"
   },
   "logic.diagnostics._probe_configured": {
    "blocked_by": "logic.inference.catalog.ModelCatalog.list_models",

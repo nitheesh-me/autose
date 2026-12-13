@@ -121,6 +121,49 @@ def reversed (seq : Value) : M Value := do
     pure r
   | none => builtinRaise "TypeError" s!"'{seq.typeName}' object is not reversible"
 
+/-! ## any and all over a generator
+
+`any(e for x in xs if c)` stops at the first true element and `all(…)` at the first false one: the
+elements after it are never computed, so their effects (and exceptions) never happen. -/
+
+/-- `any` over `xs`, `p` deciding each element in turn; stops at the first `true`. -/
+def anyM {α : Type} : List α → (α → M Bool) → M Bool
+  | [], _ => pure false
+  | x :: r, p => do if ← p x then pure true else anyM r p
+
+/-- `all` over `xs`, `p` deciding each element in turn; stops at the first `false`. -/
+def allM {α : Type} : List α → (α → M Bool) → M Bool
+  | [], _ => pure true
+  | x :: r, p => do if ← p x then allM r p else pure false
+
+/-- `any` decides at the first true element: what follows it is never run. -/
+theorem anyM_stops {α : Type} (x : α) (r : List α) (p : α → M Bool) (h : p x = pure true) :
+    anyM (x :: r) p = pure true := by
+  simp [anyM, h]
+
+/-- `all` decides at the first false element: what follows it is never run. -/
+theorem allM_stops {α : Type} (x : α) (r : List α) (p : α → M Bool) (h : p x = pure false) :
+    allM (x :: r) p = pure false := by
+  simp [allM, h]
+
+/-- With no effects in the elements, `any` over a generator is `List.any` (stopping changes nothing). -/
+@[simp] theorem anyM_pure {α : Type} (xs : List α) (f : α → Bool) :
+    anyM xs (fun x => pure (f x)) = pure (xs.any f) := by
+  induction xs with
+  | nil => rfl
+  | cons x r ih => cases h : f x <;> simp [anyM, h, ih]
+
+/-- With no effects in the elements, `all` over a generator is `List.all`. -/
+@[simp] theorem allM_pure {α : Type} (xs : List α) (f : α → Bool) :
+    allM xs (fun x => pure (f x)) = pure (xs.all f) := by
+  induction xs with
+  | nil => rfl
+  | cons x r ih => cases h : f x <;> simp [allM, h, ih]
+
+/-- A bool as a value is truthy exactly when it is `True`. -/
+@[simp] theorem truthy_toValue_bool (b : Bool) : truthy (toValue b) = b := by
+  cases b <;> rfl
+
 /-! ## Loops through the protocol -/
 
 /-- An iterator, for `for … in` through `Py.next`. -/

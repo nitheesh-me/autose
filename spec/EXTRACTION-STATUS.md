@@ -28,8 +28,8 @@ Each untranslated definition is charged to the root construct that keeps it out 
 | `binop` | 18 | 17 |
 | `boolop-value` | 18 | 10 |
 | `method:str.encode` | 18 | 9 |
-| `format-spec` | 18 | 13 |
 | `call:pathlib.Path.cwd` | 17 | 6 |
+| `format-spec` | 17 | 12 |
 | `union` | 16 | 13 |
 | `method:update` | 16 | 3 |
 | `builtin:int` | 15 | 9 |

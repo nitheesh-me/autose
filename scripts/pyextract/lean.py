@@ -1194,6 +1194,10 @@ class FnTranslator:
             if s.is_async:
                 raise Unsupported("generator/async")
             it = self.iterable(s.expr)
+            if isinstance(s.expr, N.GeneratorExpr) and it.mon and any(
+                    isinstance(x, (N.BreakStmt, N.ReturnStmt, N.RaiseStmt)) for x in _all_stmts(s.body.body)):
+                # The generator is built in full first; Python's stops where the loop leaves it.
+                raise Unsupported("for-over-lazy-generator")
             pat = self.pattern(s.index)
             head = ind + f"for {pat} in " + (f"(← {it.code})" if it.mon else par(it.code)) + " do"
             pre: list[str] = []
@@ -1916,6 +1920,39 @@ class FnTranslator:
         if isinstance(e, N.StarExpr):
             raise Unsupported("star-expr")
         raise Unsupported("expr:" + type(e).__name__)
+
+    def quantifier(self, name: str, g: N.GeneratorExpr) -> Tm | None:
+        """`any(e for x in s if c …)` / `all(…)` with effects in the generator: element by element,
+        stopping at the deciding one (Py.anyM / Py.allM), as Python's lazy generator does. None
+        when the generator is pure (then the list and List.any are the same thing)."""
+        saved = dict(self.locals)
+        try:
+            code, mon = self._quant_level(name, 0, g)
+        finally:
+            self.locals = saved
+        return Tm(code, True, BOOL) if mon else None
+
+    def _quant_level(self, name: str, i: int, g: N.GeneratorExpr) -> tuple[str, bool]:
+        """One `for` clause of the generator as Py.anyM/allM over its sequence; whether any part
+        of it (or of the clauses inside it) has effects."""
+        seq = self.iterable(g.sequences[i])
+        pat = self.pattern(g.indices[i])
+        self._bind_pattern(g.indices[i], seq.ty.args[0])
+        conds = [self.cond(c) for c in g.condlists[i]]
+        if i == len(g.sequences) - 1:
+            val = self.cond(g.left_expr)
+            body, mon = (val.code if val.mon else f"pure {par(val.code)}"), val.mon
+        else:
+            body, mon = self._quant_level(name, i + 1, g)
+        mon = mon or seq.mon or any(c.mon for c in conds)
+        skip = "false" if name == "any" else "true"
+        for c in reversed(conds):
+            cc = f"(← {c.code})" if c.mon else c.code
+            body = f"(do if {cc} then {body} else pure {skip})"
+        fn = "Py.anyM" if name == "any" else "Py.allM"
+        if seq.mon:
+            return f"(do {fn} (← {seq.code}) (fun {pat} => {body}))", mon
+        return f"({fn} {par(seq.code)} (fun {pat} => {body}))", mon
 
     def comprehension(self, g: N.GeneratorExpr, elem: LTy) -> Tm:
         return self.comprehension_parts(g.indices, g.sequences, g.condlists,
@@ -3096,6 +3133,10 @@ class FnTranslator:
             if it.ty.args[0].kind not in ("str", "int"):
                 return self.keyed_order("sorted", e)
             return bind([it], lambda cs: f"(Py.sorted {par(cs[0])})", want_())
+        if name in ("any", "all") and len(e.args) == 1 and isinstance(e.args[0], N.GeneratorExpr):
+            q = self.quantifier(name, e.args[0])
+            if q is not None:
+                return q
         if name in ("any", "all") and len(args) == 1:
             it = args[0]
             if it.ty.kind != "list":

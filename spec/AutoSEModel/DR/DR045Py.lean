@@ -56,12 +56,11 @@ theorem nr (c : Py.«logic».«common».«changes».«FileChange») :
 theorem dashboard_refines (cs : List Py.«logic».«common».«changes».«FileChange») :
     Py.«gui».«bridge».«dashboard_review_changes» cs = pure (dashboardReview (cs.map toModel)).render := by
   unfold Py.«gui».«bridge».«dashboard_review_changes»
-  simp only [nr, pure_bind, map_pure]
-  rw [mapM_pure_fun _ _ (fun _ => rfl), mapM_pure_fun _ _ (fun _ => rfl)]
+  simp only [nr, pure_bind, map_pure, Py.anyM_pure]
+  rw [mapM_pure_fun _ _ (fun _ => rfl)]
   simp only [map_pure, pure_bind, Py.bool_list]
   unfold dashboardReview
-  rw [any_singletons_bool, any_bool]
-  simp only [List.any_map, Function.comp_def]
+  simp only [List.any_map, Function.comp_def, Py.truthy_toValue_bool]
   split
   · simp_all [DashReview.render, seeDiffAndUndo, toModel]
   simp only [toModel]

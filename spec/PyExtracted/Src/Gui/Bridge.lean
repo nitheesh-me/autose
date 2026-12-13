@@ -170,7 +170,7 @@ def Py.«gui».«bridge».«_require_scope» («scope» : String) : Py.M Unit :=
 
 def Py.«gui».«bridge».«dashboard_review_changes» («changes» : (List Py.«logic».«common».«changes».«FileChange»)) : Py.M String := do
   let mut «why» : String := default
-  if (← (do let __v3 ← (List.flatten <$> («changes»).mapM (fun «change» => ((fun __x => [__x]) <$> (do let __v2 ← (do let __v1 ← Py.«logic».«common».«changes».«never_restorable» «change»; pure (__v1.isNone)); pure ((Py.toValue (__v2 : Bool))))))); pure ((__v3.any Py.truthy)))) then
+  if (← (Py.anyM «changes» (fun «change» => (do let __v3 ← Py.«logic».«common».«changes».«never_restorable» «change»; pure (__v3.isNone))))) then
     return "Review them with \"See the diff\" below; \"Undo these changes\" there puts back what it can."
   if ((«changes».map (fun «change» => (Py.toValue («change».«restorable» : Bool)))).any Py.truthy) then
     return "Review them with \"See the diff\" below."

@@ -93,9 +93,9 @@ def Py.«logic».«common».«workspace».«Workspace».«_in_git_folder» («se
       return false
     else
       throw __e1
-  if (← (do let __v4 ← (List.flatten <$> ((← (do let __v2 ← Py.ext "pathlib.Path.parts" [«relative»]; (Py.fromValue __v2 : Py.M (List String))))).mapM (fun «part» => ((fun __x => [__x]) <$> (do let __v3 ← Py.__eq__ (Py.Str.casefold «part») ".git"; pure ((Py.toValue (__v3 : Bool))))))); pure ((__v4.any Py.truthy)))) then
+  if (← (do Py.anyM (← (do let __v4 ← Py.ext "pathlib.Path.parts" [«relative»]; (Py.fromValue __v4 : Py.M (List String)))) (fun «part» => Py.__eq__ (Py.Str.casefold «part») ".git"))) then
     return true
-  return (← (do let __v8 ← (List.flatten <$> ((← Py.«logic».«common».«workspace».«Workspace».«_git_folders» «self»)).mapM (fun «folder» => ((fun __x => [__x]) <$> (do let __v7 ← (do if (← Py.__eq__ «path» «folder») then pure true else (do let __v6 ← (do let __v5 ← Py.ext "pathlib.Path.parents" [«path»]; (Py.fromValue __v5 : Py.M (List Py.Value))); pure ((__v6.contains «folder»)))); pure ((Py.toValue (__v7 : Bool))))))); pure ((__v8.any Py.truthy))))
+  return (← (do Py.anyM (← Py.«logic».«common».«workspace».«Workspace».«_git_folders» «self») (fun «folder» => (do if (← Py.__eq__ «path» «folder») then pure true else (do let __v9 ← (do let __v8 ← Py.ext "pathlib.Path.parents" [«path»]; (Py.fromValue __v8 : Py.M (List Py.Value))); pure ((__v9.contains «folder»)))))))
 
 def Py.«logic».«common».«workspace».«Workspace».«display» («self» : Py.«logic».«common».«workspace».«Workspace») («path» : Py.Value) : Py.M String := do
   try

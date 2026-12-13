@@ -248,10 +248,10 @@ def Py.«logic».«common».«sandbox».«_repository_mounts» («root» : Strin
   for _ in Py.forever do
     if !(← (do let __v20 ← (do if (← Py.__bool__ «parent») then (do let __v19 ← (do pure (!(← Py.__eq__ «parent» "/"))); pure ((Py.toValue (__v19 : Bool)))) else pure (Py.toValue («parent» : String))); Py.__bool__ __v20)) then break
     if (← (do let __v24 ← (do let __v23 ← (do let __v22 ← (do let __v21 ← Py.ext "os.path.join" [(Py.toValue («parent» : String)), (Py.toValue (".git" : String))]; (Py.fromValue __v21 : Py.M String)); pure ((Py.toValue (__v22 : String)))); Py.ext "callable.__call__" [«exists», __v23]); (Py.fromValue __v24 : Py.M Bool))) then
-      if (← (do let __v27 ← (do let __v26 ← (List.flatten <$> («homes»).mapM (fun «home» => ((fun __x => [__x]) <$> (do let __v25 ← Py.«logic».«common».«sandbox».«_under» «home» «parent»; pure ((Py.toValue (__v25 : Bool))))))); pure ((__v26.any Py.truthy))); pure (!__v27))) then
+      if (← (do let __v26 ← (Py.anyM «homes» (fun «home» => Py.«logic».«common».«sandbox».«_under» «home» «parent»)); pure (!__v26))) then
         «found» := «found» ++ [«parent»]
       break
-    «parent» := (← (do let __v28 ← Py.ext "os.path.dirname" [(Py.toValue («parent» : String))]; (Py.fromValue __v28 : Py.M String)))
+    «parent» := (← (do let __v27 ← Py.ext "os.path.dirname" [(Py.toValue («parent» : String))]; (Py.fromValue __v27 : Py.M String)))
   return «found»
 
 
