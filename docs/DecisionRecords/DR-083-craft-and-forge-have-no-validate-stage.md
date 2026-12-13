@@ -3,7 +3,7 @@
 - **Status:** Proposed — measured on the Pro edition's code; to be confirmed on this edition with a local model before it is accepted
 - **Date:** 2026-12-03
 - **Decision owners:** AutoSE maintainers
-- **Scope:** `CRAFT_STAGES` (`src/logic/workflows/craft.py`), `FORGE_STAGES` (`src/logic/workflows/forge.py`), the tier summaries in `src/logic/tiers.py`, the guard in `StagedWorkflow.__init__` (`src/logic/workflows/staged.py`), and the Plan and Execute prompts (`src/logic/workflows/prompts.py`). Changes DR-003's stage lists; DR-009's validation cap and DR-068 no longer apply to any tier. The Validate stage itself (`VALIDATE` in `stages.py`, `verdict.py`, the loopback code in `staged.py`) is left in place, unused, until this is confirmed; removing it is a separate change.
+- **Scope:** `CRAFT_STAGES` (`src/logic/workflows/craft.py`), `FORGE_STAGES` (`src/logic/workflows/forge.py`), the tier summaries in `src/logic/tiers.py`, the guard in `StagedWorkflow.__init__` (`src/logic/workflows/staged.py`), and the Plan and Execute prompts (`src/logic/workflows/prompts.py`). Changes DR-003's stage lists, and supersedes DR-054's `forge` stage list (Design → Plan → Execute → Validate); DR-009's validation cap and DR-068 no longer apply to any tier. The Validate stage itself (`VALIDATE` in `stages.py`, `verdict.py`, the loopback code in `staged.py`) is left in place, unused, until this is confirmed; removing it is a separate change. Amended to name DR-054's `forge` stage list, which it supersedes (#218).
 
 ## Context
 
@@ -35,6 +35,8 @@ Other harnesses reach the same place: DeepSeek Harness and oh-my-pi have one too
 
 **`StagedWorkflow` no longer requires a Validate stage.** The constructor's "has no validation stage to gate on" error is removed; with no Validate in the list, the runner already completes after its last stage.
 
+**Amended (2026-12-13, #218):** This record supersedes [DR-054](DR-054-forge-ships-in-the-free-edition.md)'s `forge` stage list, "Design → Plan → Execute → Validate", as well as DR-003's: `forge` is Design → Plan → Execute. The rest of DR-054 stands: `forge` ships in the free edition, its Design stage is read-only, and it writes no decision record. Before, this record named only DR-003, so a reader of DR-054 was not pointed here.
+
 ## Consequences
 
 ### Positive
@@ -53,3 +55,16 @@ Other harnesses reach the same place: DeepSeek Harness and oh-my-pi have one too
 
 - Run this edition's craft suite on a local model (qwen3.5 on Ollama) with and without this change before accepting it.
 - Once accepted, remove the unused Validate code, its tuning keys (`max_validation_iterations`, kept readable for old config files) and its prompt override.
+
+## Alternatives considered
+
+### Keep a Validate stage, redesigned
+
+Measured and not taken (the table in the Context): Validate as shipped, a checklist Validate, and
+Validate writing assert tests, with and without expected-error handling. Validate cost about three
+times the run time for no measurable gain in correctness, and none of the nine redesigns tried
+changed that.
+
+### Remove the Validate code now
+
+Deferred: it is left in place, unused, until this decision is confirmed on this edition.

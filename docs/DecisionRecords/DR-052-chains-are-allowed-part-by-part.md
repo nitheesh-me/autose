@@ -47,3 +47,16 @@ applies.
   but the directory a command runs in is not part of the allowance.
 - Quoted text that contains shell syntax (`echo 'a && b'`) is still treated as
   syntax and stays once-only: a conservative miss, not a hole.
+
+## Alternatives considered
+
+### List every shell symbol in the once-only note
+
+Not taken: the note names what the syntax does (writes to a file, pipes into another program, runs
+a command inside it) instead of listing every symbol.
+
+### Judge a chain of commands part by part
+
+This record's own decision, replaced by the GHSA-6r79-m84v-487c and GHSA-h364-hrpq-qcrq amendment
+above: a chain is one command, and an allowance for it covers exactly that chain. The rest of this
+record no longer applies.

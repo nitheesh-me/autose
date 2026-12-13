@@ -41,3 +41,24 @@ The same runs showed smaller slips that each cost minutes: Execute re-run from s
 - A run whose Execute report is unreadable ends with `In Progress` requirements rather than a second Execute; the person reads the report and the diff.
 - The tool list grew by two sentences; the smallest supported window (4,096 tokens) still fits.
 - On the general suite (11 tasks, 3 runs each, qwen3.5-4b on one A4000) the old code passed 28 of 33, items 1–5, 9, 13 and 17 alone 26 of 33, and all items but 14 31 of 33, with runs about a fifth shorter. Without items 6–8, 10–12, 15, 16 and 18 the 4B slipped on three tasks the other two versions passed every time; with three runs a task, one or two passes either way can be chance.
+
+## Alternatives considered
+
+### A 60-second wait for `process_output` (item 1)
+
+Tried first and replaced by 120 seconds: the 4B gave up after two quiet looks on a `run.py` question
+that needed three minutes.
+
+### Run Execute again after it lost its ledger (item 5)
+
+Rejected when the run has changed a file through the write tools: Execute would run again on files
+it already changed. Plan is still retried, since a plan is cheap to redo.
+
+### Warn when a write removes a top-level function (item 14)
+
+Tried and withdrawn: a hint the model takes as an order must be right every time, and this one
+cannot tell a deliberate rename from a slip.
+
+### A list of refused commands for Plan and Design (item 13)
+
+Replaced by an allowlist (#59, amendment above).

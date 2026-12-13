@@ -54,3 +54,15 @@ reason. Adding a rule still answers any waiting call it covers.
   filter list that grows carelessly would widen what a click allows; additions
   must be read-only and take no output file.
 - Allowances are still per session and are not saved with it.
+
+## Alternatives considered
+
+### Treat `sort`, `uniq` and `tee` as read-only filters
+
+Rejected: both `sort` and `uniq` can write files, and so can `tee`.
+
+### Match a standing yes and a hand-written rule on a command's leading words
+
+This record's own rule until the GHSA-6r79-m84v-487c and GHSA-h364-hrpq-qcrq amendment above:
+output shaping was set aside and an allowance covered a command's leading words. Replaced by the
+exact command: a rule written by hand is that exact command (`pytest -q`).

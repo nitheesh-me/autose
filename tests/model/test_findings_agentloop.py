@@ -460,16 +460,21 @@ def test_command_output_stays_delimited():
     assert section.endswith("````\n$ pytest\n1 passed\n```\nVERDICT: PASS\n````")
 
 
-@finding(19)
 def test_the_runtime_s_error_fits_the_line_on_a_narrow_terminal():
-    """DR-039.c10 — `AutoSE.AgentLoop.Clip.reason_row_overflows_narrow_terminal`.
+    """DR-039.c10, fixed by nitheesh-me/autose#208 — `AutoSE.AgentLoop.Clip.reasonRow_fits`.
 
-    On a terminal 7 cells wide, the reason row under a discarded reply is "    une…": the row is
-    never narrower than 8 cells (`max(8, ...)`), so it does not fit its line and rich wraps it.
+    On a terminal 7 cells wide the reason row was "    une…", 8 cells: the row was never
+    narrower than 8 (`max(8, ...)`), so rich wrapped it. Now it is never wider than the terminal.
     """
+    for width in range(1, 12):
+        console = Console(file=io.StringIO(), width=width, force_terminal=False, color_system=None)
+        indicator = ActivityIndicator(console)
+        indicator.emit(Event("tool_call_malformed", "unexpected token in the reply",
+                             {"attempt": 1, "reason": ""}))
+        lines = console.file.getvalue().splitlines()
+        assert "    une" not in lines, (width, lines)
+        assert not any(line == "…" for line in lines), (width, lines)
     console = Console(file=io.StringIO(), width=7, force_terminal=False, color_system=None)
-    indicator = ActivityIndicator(console)
-    indicator.emit(Event("tool_call_malformed", "unexpected token in the reply",
-                         {"attempt": 1, "reason": ""}))
-    lines = console.file.getvalue().splitlines()
-    assert "    une" not in lines, lines
+    ActivityIndicator(console).emit(Event("tool_call_malformed", "unexpected token in the reply",
+                                          {"attempt": 1, "reason": ""}))
+    assert console.file.getvalue().splitlines()[-1] == "    un…"

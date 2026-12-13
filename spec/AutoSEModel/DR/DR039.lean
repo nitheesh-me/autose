@@ -1,8 +1,8 @@
 /-
 DR-039: A Tool Call the Runtime Cannot Parse Is Retried, Not Fatal.
 
-DR-039.c10 is refuted (#208): stated below as `c10`, its negation proved from the witness, and
-the headline proved without it as `holds_except`. Several of this DR's rules are terminal
+DR-039.c10 was refuted (#208) and is proved since its fix: on every terminal the reason row fits
+its line. Several of this DR's rules are terminal
 rendering, out of scope until the terminal screen model exists (see the list below).
 
 Every rule the claim register samples, as a named `Prop` (the statement of the theorem that
@@ -51,12 +51,10 @@ def c10 : Prop :=
     AgentLoop.Clip.richCells (AgentLoop.Clip.reasonRow AgentLoop.Clip.richCells width
       (AgentLoop.Clip.pickWhy [] message)) ≤ width
 
-/-- c10 fails on a terminal 7 cells wide (#208). -/
-theorem c10_refuted : ¬ c10 := by
-  intro h
-  have h1 := h 7 "unexpected token in the reply".toList
-  have h2 := AgentLoop.Clip.reason_row_overflows_narrow_terminal.2
-  exact absurd h1 (Nat.not_le.mpr h2)
+/-- c10 holds since #208, with rich's own cell count. -/
+theorem c10_holds : c10 := fun width message =>
+  AgentLoop.Clip.reasonRow_fits _ AgentLoop.Clip.richCells_mono AgentLoop.Clip.richCells_ell
+    AgentLoop.Clip.richCells_nil AgentLoop.Clip.richCells_indent width _
 
 /-- DR-039 decides: a tool call the runtime cannot parse is recognised as its own error and
 retried in the same stage call, keeping what the stage gathered and not counting the round, with a
@@ -65,16 +63,10 @@ runtime's own words, cut at a word to fit the line), up to three times; any othe
 such as an unreachable server or a rejected key, is not retried. -/
 def spec : Prop := (c1 ∧ c2 ∧ c3 ∧ c14) ∧ c4 ∧ (c12 ∧ c10)
 
-/-- `spec` without c10. -/
-def specExcept : Prop := (c1 ∧ c2 ∧ c3 ∧ c14) ∧ c4 ∧ c12
-
-/-- The headline cannot hold: c10 is refuted. -/
-theorem not_spec : ¬ spec := fun h => c10_refuted h.2.2.2
-
-/-- **DR-039**, the headline except the refuted rule c10 (#208). -/
+/-- **DR-039**, the headline. -/
 @[dr_claim "DR-039"]
-theorem holds_except : specExcept :=
-  ⟨⟨@AutoSE.AgentLoop.parse_error_recognised, @AutoSE.AgentLoop.malformed_retried, @AutoSE.AgentLoop.malformed_bounded, @AutoSE.AgentLoop.malformed_round_not_counted⟩, @AutoSE.AgentLoop.other_error_not_retried, @AutoSE.AgentLoop.Malformed.malformed_event_carries_reason⟩
+theorem holds : spec :=
+  ⟨⟨@AutoSE.AgentLoop.parse_error_recognised, @AutoSE.AgentLoop.malformed_retried, @AutoSE.AgentLoop.malformed_bounded, @AutoSE.AgentLoop.malformed_round_not_counted⟩, @AutoSE.AgentLoop.other_error_not_retried, @AutoSE.AgentLoop.Malformed.malformed_event_carries_reason, c10_holds⟩
 
 end AutoSE.DR.DR_039
 

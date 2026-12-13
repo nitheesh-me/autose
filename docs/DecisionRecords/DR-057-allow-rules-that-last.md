@@ -81,3 +81,15 @@ covers only itself.
   sessions' seals stay with the old path.
 - A rule whose words cannot be written back the same way (a script name with
   a space in it) is dropped on reopening, as it could not be typed by hand.
+
+## Alternatives considered
+
+### Keep the rules in the workspace's `.autose/` directory
+
+Rejected: anything in the workspace can arrive with a clone or a pull, and a repository must never
+be able to grant itself permission. Workspace rules live in the user's config directory instead.
+
+### A stored command rule covering a command's leading words
+
+This record's rule until the GHSA-6r79-m84v-487c and GHSA-h364-hrpq-qcrq amendment above, which
+replaced it: a rule saved before, such as `pytest`, now covers only the command `pytest`.

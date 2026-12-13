@@ -243,7 +243,8 @@ def test_reason_row(model, why, in_reason, pad, console_width):
     indicator._print_above = printed.append  # type: ignore[method-assign]
     indicator.emit(Event("tool_call_malformed", message, {"attempt": 1, "reason": reason}))
     lean = model("cheap_reason_row", console_width=console_width, reason=reason, message=message)
-    assert lean == printed[-1].plain
+    # The warning, then the reason row, unless the terminal is too narrow for one (#208).
+    assert lean == (printed[1].plain if len(printed) > 1 else "")
 
 
 # -- DR-039.c12: the event carries the reason ----------------------------------------------

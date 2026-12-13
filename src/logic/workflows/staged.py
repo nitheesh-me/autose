@@ -806,7 +806,9 @@ class StagedWorkflow:
                 raise RunCancelled(
                     # After a loopback Execute has already run: say what was
                     # kept and changed, as any other stop does (DR-030, #37).
-                    _cancellation_message(PLAN, memory, reason, request.review_words())
+                    _cancellation_message(
+                        PLAN, memory, reason, request.review_words(), request.journal
+                    )
                     + (
                         " Files a shell command changed are not listed; check the workspace."
                         if memory.files_changed
@@ -915,7 +917,8 @@ class StagedWorkflow:
                 # Retrying would be answering a stop request with more work.
                 raise RunCancelled(
                     _cancellation_message(
-                        stage.name, memory, request.cancel.reason, request.review_words()
+                        stage.name, memory, request.cancel.reason, request.review_words(),
+                        request.journal,
                     ),
                     stage=stage.name,
                     reason=request.cancel.reason,
@@ -1292,7 +1295,7 @@ class StagedWorkflow:
         said = (
             f"The time budget ({describe_limit(bounds.time_budget, 'seconds')}) "
             f"ran out during the {stage} stage. The task is not complete. "
-            + _what_was_kept(memory, request.review_words())
+            + _what_was_kept(memory, request.review_words(), request.journal)
         )
         return TimeBudgetExhausted(said, stage=stage, iterations=iteration)
 
@@ -1310,7 +1313,9 @@ class StagedWorkflow:
         cancel = request.cancel
         if cancel.requested:
             raise RunCancelled(
-                _cancellation_message(stage, memory, cancel.reason, request.review_words()),
+                _cancellation_message(
+                    stage, memory, cancel.reason, request.review_words(), request.journal
+                ),
                 stage=stage,
                 reason=cancel.reason,
             )
@@ -1604,7 +1609,8 @@ def _revision_feedback(revision: str, memory: RequestMemory, executed: bool) -> 
 
 
 def _cancellation_message(
-    stage: str, memory: RequestMemory, reason: str, review: str
+    stage: str, memory: RequestMemory, reason: str, review: str,
+    journal: ChangeJournal | None = None,
 ) -> str:
     """What the user reads when they stop a run themselves (DR-030).
 
@@ -1617,15 +1623,24 @@ def _cancellation_message(
     why = f" ({reason})" if reason else ""
     return (
         f"Stopped at your request during the {stage} stage{why}. "
-        "The task is NOT complete. " + _what_was_kept(memory, review)
+        "The task is NOT complete. " + _what_was_kept(memory, review, journal)
     )
 
 
-def _what_was_kept(memory: RequestMemory, review: str) -> str:
+def _what_was_kept(
+    memory: RequestMemory, review: str, journal: ChangeJournal | None = None
+) -> str:
     """What a run that ended early kept: the artifacts, and the files already
-    changed with how to review or revert them (DR-030; the time budget, #4)."""
+    changed with how to review or revert them (DR-030; the time budget, #4).
+
+    A file the run wrote back to what it held is not changed: the journal
+    holds no change to it (#50), so it is not named, and the review words,
+    which come from the journal, cover every file that is (DR-045, #207).
+    """
     parts = [f"Kept so far: {', '.join(sorted(memory.artifacts)) or 'nothing yet'}."]
-    files = memory.files_changed
+    files = [
+        path for path in memory.files_changed if journal is None or journal.holds(path)
+    ]
     if files:
         parts.append(f"{len(files)} file(s) were already changed: {', '.join(files)}.")
         if review:

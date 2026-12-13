@@ -163,3 +163,25 @@ is what the group is elsewhere:
 A child cannot leave its job (breakaway is not allowed), so the POSIX caveat
 about `setsid` has no Windows counterpart. Commands run through `cmd`, as
 ordinary `run_command` calls already do there.
+
+## Alternatives considered
+
+### Detect only a trailing `&`, or only a `background` argument
+
+Not taken: both, because the model already writes `&` and should not have to learn a flag, and
+because the flag says it without shell syntax.
+
+### Send a process's output as events
+
+Rejected: a chatty server's output as events would flood every Adapter's log and the dashboard's
+frame history. Output is read with `process_output` instead.
+
+### Leave a background command to hang when there is no manager
+
+Rejected: it is refused. On a system with neither process groups nor job objects it is refused too,
+rather than started with no way to stop what it starts.
+
+### Judge an allowance without the trailing `&` and leading `nohup`
+
+This record's rule until the GHSA-6r79-m84v-487c and GHSA-h364-hrpq-qcrq amendment above, which
+replaced it: `npm run dev &` is covered only by an allowance for `npm run dev &`.

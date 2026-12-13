@@ -131,3 +131,24 @@ tail, as DR-036 requires.
   provider.
 - The terminal's `--resume` still starts on the configured model, so the two
   interfaces differ on purpose here.
+
+## Alternatives considered
+
+### Use the record's address when it names the default's provider
+
+Rejected: the default's address is kept, since a session must not be sent back to an address that
+may be dead.
+
+### Follow a recorded address with a stored key for a provider that needs none
+
+This record's rule until the GHSA-c5j5-hcg8-fwqh amendment above: the address was checked only for
+a provider that needs a key. Replaced by following a recorded address with a stored key only when
+it is the provider's usual address.
+
+### Change the default when a session goes back to its provider
+
+Rejected: reopening an old session is not a choice of what the next one starts on.
+
+### Send a turn whose key was removed
+
+Rejected: it is refused instead, rather than sending a request that fails with a 401.
