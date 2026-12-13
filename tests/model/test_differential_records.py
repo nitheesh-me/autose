@@ -4,9 +4,11 @@
 from __future__ import annotations
 
 import re
+import tomllib
 from pathlib import Path
 
 RECORDS = Path(__file__).resolve().parents[2] / "docs" / "DecisionRecords"
+CLAIMS = Path(__file__).resolve().parents[2] / "spec" / "claims"
 _METADATA = ("Status", "Date", "Decision owners", "Scope")
 
 
@@ -16,17 +18,22 @@ def _records() -> dict[str, str]:
 
 def facts(required: list[str]) -> dict:
     records = _records()
-    superseded = []
+    pairs = set()
     for number, text in records.items():
         status = re.search(r"^- \*\*Status:\*\* (.*)$", text, re.M)
-        found = status and re.match(r"Superseded by (DR-\d{3})", status.group(1))
-        if found:
-            superseded.append([number, found.group(1)])
-    references = [[successor, sorted(set(re.findall(r"DR-\d{3}", records[successor])) - {successor})]
-                  for successor in dict.fromkeys(s for _, s in superseded)]
+        for successor in re.findall(r"[Ss]uperseded by \[?(DR-\d{3})", status.group(1) if status else ""):
+            pairs.add((number, successor))
+        scope = re.search(r"^- \*\*Scope:\*\* (.*)$", text, re.M)
+        for replaced in re.findall(r"Supersedes (DR-\d{3})", scope.group(1) if scope else ""):
+            pairs.add((replaced, number))
+    for path in sorted(CLAIMS.glob("DR-*.toml")):
+        register = tomllib.loads(path.read_text(encoding="utf-8"))
+        for claim in register["claim"]:
+            for successor in re.findall(r"[Ss]uperseded by (DR-\d{3})", claim.get("reason", "")):
+                pairs.add((register["dr"], successor))
+    supersessions = [[x, y, x in records.get(y, "")] for x, y in sorted(pairs) if x != y]
     return {
-        "superseded_by": superseded,
-        "references": references,
+        "supersessions": supersessions,
         "misnamed": [p.name for p in sorted(RECORDS.iterdir())
                      if p.name != "README.md" and not re.fullmatch(r"DR-\d{3}-[a-z0-9-]+\.md", p.name)],
         "bad_titles": [n for n, t in records.items() if not t.startswith(f"# {n}: ")],

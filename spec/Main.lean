@@ -348,6 +348,18 @@ def eval (j : Json) : Except String Json := do
   | "tools_counts_as_change" => Tools.Diff.eval "tools_counts_as_change" j
   | "tools_child_env" => Tools.Diff.eval "tools_child_env" j
   | "tools_git_env" => Tools.Diff.eval "tools_git_env" j
+  | "git_reading_env" => Tools.Diff.eval "git_reading_env" j
+  | "git_harden" => Tools.Diff.eval "git_harden" j
+  | "git_carried" => Tools.Diff.eval "git_carried" j
+  | "git_read_carried" => Tools.Diff.eval "git_read_carried" j
+  | "git_bare_checked" => Tools.Diff.eval "git_bare_checked" j
+  | "git_bare_at" => Tools.Diff.eval "git_bare_at" j
+  | "git_listing" => Tools.Diff.eval "git_listing" j
+  | "git_inside" => Tools.Diff.eval "git_inside" j
+  | "git_workspace_config" => Tools.Diff.eval "git_workspace_config" j
+  | "git_program" => Tools.Diff.eval "git_program" j
+  | "git_invoke" => Tools.Diff.eval "git_invoke" j
+  | "git_refusal" => Tools.Diff.eval "git_refusal" j
   | "tools_git_request" => Tools.Diff.eval "tools_git_request" j
   | "tools_dispatch" => Tools.Diff.eval "tools_dispatch" j
   | "tools_pattern_escapes" => Tools.Diff.eval "tools_pattern_escapes" j
@@ -460,10 +472,13 @@ def eval (j : Json) : Except String Json := do
     let edits ← j.getObjValAs? Nat "edits"
     return Json.mkObj [("diff", toJson (Dashboard.Palette.diffUnavailable running changed edits)),
       ("undo", toJson (Dashboard.Palette.undoUnavailable running changed edits))]
-  | "palette_calls" => return toJson Dashboard.Palette.paletteCalls
+  | "palette_calls" =>
+    let pair (x : String × String) : Json := Json.arr #[toJson x.1, toJson x.2]
+    return Json.mkObj [("calls", Json.arr (Dashboard.Palette.paletteCalls.map pair).toArray),
+      ("controls", Json.arr (Dashboard.Palette.pageControls.map pair).toArray)]
   | "records_facts" =>
-    return Json.mkObj [("superseded_by", toJson Records.supersededBy),
-      ("references", toJson Records.references), ("misnamed", toJson Records.misnamed),
+    return Json.mkObj [("supersessions", toJson (Records.supersessions.map fun (x, y, b) =>
+        Json.arr #[toJson x, toJson y, toJson b])), ("misnamed", toJson Records.misnamed),
       ("bad_titles", toJson Records.badTitles), ("missing_metadata", toJson Records.missingMetadata),
       ("required_sections", toJson Records.requiredSections),
       ("missing_sections", toJson Records.missingSections)]

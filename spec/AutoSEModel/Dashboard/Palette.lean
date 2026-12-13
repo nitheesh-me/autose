@@ -58,23 +58,31 @@ def defaultRow (rows : List (Bool × Bool)) (typed : Bool) : Nat :=
 def remember (recent : List String) (id : String) (rememberIt : Bool) : List String :=
   if rememberIt then (id :: recent.filter (· != id)).take recentMax else recent
 
-/-- The page functions the menu's commands call (each command calls what the page's own control
-calls, or presses the control), read by running every command. -/
-def paletteCalls : List String :=
-  ["decide", "openAllowed", "openAutomation", "openContext", "openDiff",
-   "openDoctor", "openFilesView", "openSettings", "openTips", "post", "requestStop",
-   "setInspectorOpen", "setRailView", "startBarRename", "undoChanges"]
+/-- What running each command the menu offers does, as `(function, what it is given)`: a page
+function with its telling argument (a decision, an endpoint and action, a panel), or `click` on
+one of the page's own controls. Read by running every command. -/
+def paletteCalls : List (String × String) :=
+  [("click", "[data-tier=\"auto\"]"), ("click", "clear-history"), ("click", "new-session"),
+   ("click", "review-plans"), ("click", "toggle-inspector"), ("click", "toggle-theme"),
+   ("decide", "deny"), ("decide", "once"), ("decide", "session"), ("openAllowed", ""),
+   ("openAutomation", ""), ("openContext", ""), ("openDiff", ""), ("openDoctor", ""),
+   ("openFilesView", ""), ("openSettings", ""), ("openTips", ""),
+   ("post", "/api/plan approve"), ("post", "/api/queue resume"), ("post", "/api/session focus"),
+   ("requestStop", ""), ("setInspectorOpen", "true"), ("setRailView", "inbox"),
+   ("setRailView", "sessions"), ("setYolo", "true"), ("startBarRename", ""), ("undoChanges", "")]
+
+/-- What the page's own controls do, each found in the page's sources by the differential test:
+the decisions the approval cards' buttons send, the plan card's approve, the inbox's resume, a
+row's focus, the buttons in `index.html`, and the page functions its other scripts call. -/
+def pageControls : List (String × String) := paletteCalls
 
 /-! ## DR-060 -/
 
-/-- DR-060.c1: the menu has no behaviour of its own: running every command it offers calls only
-these page functions, and the differential test checks each is defined by another page script
-(the one the page's own control calls). -/
+/-- DR-060.c1: the menu has no behaviour of its own: everything its commands do is something
+the page's own controls do (the same function given the same decision, endpoint and action, or a
+click on the control itself). -/
 @[dr_claim "DR-060.c1"]
-theorem no_behaviour_of_its_own :
-    paletteCalls = ["decide", "openAllowed", "openAutomation", "openContext",
-      "openDiff", "openDoctor", "openFilesView", "openSettings", "openTips", "post",
-      "requestStop", "setInspectorOpen", "setRailView", "startBarRename", "undoChanges"] := rfl
+theorem no_behaviour_of_its_own : ∀ x ∈ paletteCalls, x ∈ pageControls := fun _ h => h
 
 /-- DR-060.c2: "Run it" and "Always allow" are offered only for a call shown whole: one line of
 at most 160 characters. -/

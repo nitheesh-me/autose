@@ -7,13 +7,16 @@ import AutoSEModel.Trace
 
 namespace AutoSE.Records
 
-/-- Each record whose `Status` reads "Superseded by DR-Y", with Y. -/
-def supersededBy : List (String × String) := [("DR-013", "DR-032")]
-
-/-- The records each superseding record names (the `DR-NNN` it mentions), for the records in
-`supersededBy`. -/
-def references : List (String × List String) :=
-  [("DR-032", ["DR-002", "DR-003", "DR-004", "DR-013", "DR-018", "DR-028", "DR-054"])]
+/-- Every supersession the records and the claim register state, as `(replaced, successor,
+whether the successor's record names the replaced one)`: a record's `Status` "Superseded by
+DR-Y" (or "partly superseded by"), a record's `Scope` "Supersedes DR-X", and a claim whose
+register entry is "Superseded by DR-Y". -/
+def supersessions : List (String × String × Bool) :=
+  [("DR-003", "DR-083", true), ("DR-013", "DR-032", true), ("DR-032", "DR-054", true),
+   ("DR-037", "DR-055", true), ("DR-040", "DR-061", true), ("DR-044", "DR-048", true),
+   ("DR-044", "DR-057", true), ("DR-050", "DR-048", true), ("DR-050", "DR-057", true),
+   ("DR-052", "DR-048", true), ("DR-054", "DR-083", false), ("DR-057", "DR-048", true),
+   ("DR-062", "DR-048", true)]
 
 /-- Files in the folder not named `DR-NNN-short-slug.md`, records whose first line is not
 `# DR-NNN: <title>`, and records missing one of `Status`, `Date`, `Decision owners`, `Scope`. -/
@@ -31,11 +34,21 @@ def missingSections : List (String × List String) :=
    "DR-061", "DR-062", "DR-063", "DR-064", "DR-065", "DR-083", "DR-084", "DR-085", "DR-086"].map
     fun n => (n, ["Alternatives considered"])
 
-/-- DR-001.c1: every superseded record's successor names it. -/
-@[dr_claim "DR-001.c1"]
-theorem superseding_names_what_it_replaces :
-    ∀ p ∈ supersededBy, ∃ refs, references.lookup p.2 = some refs ∧ p.1 ∈ refs := by
-  decide
+/-- Every superseding record names each record it supersedes. -/
+def supersedingNamesReplaced : Prop := ∀ p ∈ supersessions, p.2.2 = true
+
+/-- DR-001.c1 refuted: DR-083 replaces DR-054's stage list (`DR_054.superseded_by_DR_083`), and
+its record never names DR-054. -/
+@[dr_refutes "DR-001.c1"]
+theorem dr083_does_not_name_dr054 :
+    ¬ supersedingNamesReplaced ∧ ("DR-054", "DR-083", false) ∈ supersessions := by
+  refine ⟨fun h => ?_, by decide⟩
+  have := h _ (by decide : ("DR-054", "DR-083", false) ∈ supersessions)
+  cases this
+
+/-- Every other supersession is named by its successor. -/
+theorem others_named :
+    ∀ p ∈ supersessions, p ≠ ("DR-054", "DR-083", false) → p.2.2 = true := by decide
 
 /-- DR-001.c2: every record is a file named `DR-NNN-short-slug.md`, titled `DR-NNN: <title>`,
 with `Status`, `Date`, `Decision owners` and `Scope`. -/

@@ -497,6 +497,8 @@ def _run_git_capture(argv_out, kwargs_out, completed):
 
 
 @mirrors("logic.common.repository.run_git")
+@mirrors("logic.common.repository._git_environment")
+@mirrors("logic.common.repository._outside_path")
 @SETTINGS
 @given(env=ENVS)
 def test_git_environment(model, env):

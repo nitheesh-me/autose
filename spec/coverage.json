@@ -4,8 +4,8 @@
     "in_scope": 692,
     "by_status": {
       "out-of-scope": 109,
-      "proved": 689,
-      "refuted": 3
+      "proved": 688,
+      "refuted": 4
     },
     "settled_pct": 100.0,
     "modelled_modules": [
@@ -88,8 +88,8 @@
     ],
     "functions_in_modelled_modules": 717,
     "functions_mirrored": 325,
-    "mirrors_diff_tested": 457,
-    "mirrors_total": 648,
+    "mirrors_diff_tested": 470,
+    "mirrors_total": 653,
     "lean_theorems": 765,
     "sorry_free": true,
     "headlines": {
@@ -422,8 +422,8 @@
       "out-of-scope": 1
     },
     "DR-001": {
-      "proved": 2,
-      "refuted": 1
+      "refuted": 2,
+      "proved": 1
     },
     "DR-002": {
       "proved": 3,
@@ -839,13 +839,16 @@
       "id": "DR-001.c1",
       "dr": "DR-001",
       "kind": "process",
-      "status": "proved",
+      "status": "refuted",
       "quote": "Superseding decisions must reference the DR(s) they replace instead of silently contradicting them.",
       "python": [],
-      "proved_by": [
-        "AutoSE.Records.superseding_names_what_it_replaces"
+      "proved_by": [],
+      "refuted_by": [
+        {
+          "decl": "AutoSE.Records.dr083_does_not_name_dr054",
+          "issue": null
+        }
       ],
-      "refuted_by": [],
       "reason": ""
     },
     {
@@ -14949,6 +14952,7 @@
       "lean": [
         "AutoSE.Tools.Env.gitEnv",
         "AutoSE.Tools.Git.argv",
+        "AutoSE.Tools.GitGuard.runGitRefusal",
         "AutoSE.Tools.GitGuard.runGitSources",
         "AutoSE.Tools.SandboxRun.guards"
       ]
@@ -18173,41 +18177,72 @@
     {
       "python": "logic.common.repository._bare_at",
       "lean": [
-        "AutoSE.Tools.GitGuard.bareAt"
+        "AutoSE.Tools.GitGuard.bareAt",
+        "AutoSE.Tools.GitGuard.bareAtChecked"
       ],
-      "status": "mirrored"
+      "status": "mirrored+diff-tested"
     },
     {
       "python": "logic.common.repository._carried",
       "lean": [
+        "AutoSE.Tools.GitGuard.carriedArgs",
         "AutoSE.Tools.GitGuard.carriedFiles"
       ],
-      "status": "mirrored"
+      "status": "mirrored+diff-tested"
+    },
+    {
+      "python": "logic.common.repository._config_files",
+      "lean": [
+        "AutoSE.Tools.GitGuard.configFiles"
+      ],
+      "status": "mirrored+diff-tested"
+    },
+    {
+      "python": "logic.common.repository._filter_names",
+      "lean": [
+        "AutoSE.Tools.GitGuard.filterNames"
+      ],
+      "status": "mirrored+diff-tested"
     },
     {
       "python": "logic.common.repository._filter_pins",
       "lean": [
         "AutoSE.Tools.GitGuard.filterPins"
       ],
-      "status": "mirrored"
+      "status": "mirrored+diff-tested"
     },
     {
       "python": "logic.common.repository._git_environment",
       "lean": [
         "AutoSE.Tools.Env.gitEnv"
       ],
-      "status": "mirrored"
+      "status": "mirrored+diff-tested"
+    },
+    {
+      "python": "logic.common.repository._git_program",
+      "lean": [
+        "AutoSE.Tools.GitGuard.gitProgram"
+      ],
+      "status": "mirrored+diff-tested"
     },
     {
       "python": "logic.common.repository._harden",
       "lean": [
         "AutoSE.Tools.GitGuard.harden"
       ],
-      "status": "mirrored"
+      "status": "mirrored+diff-tested"
+    },
+    {
+      "python": "logic.common.repository._inside",
+      "lean": [
+        "AutoSE.Tools.GitGuard.insideParts"
+      ],
+      "status": "mirrored+diff-tested"
     },
     {
       "python": "logic.common.repository._invoke",
       "lean": [
+        "AutoSE.Tools.GitGuard.invoke",
         "AutoSE.Tools.SandboxRun.boxSites"
       ],
       "status": "mirrored+diff-tested"
@@ -18217,21 +18252,30 @@
       "lean": [
         "AutoSE.Tools.Env.keptPath"
       ],
-      "status": "mirrored"
+      "status": "mirrored+diff-tested"
     },
     {
       "python": "logic.common.repository._read_carried",
       "lean": [
-        "AutoSE.Tools.GitGuard.readCarried"
+        "AutoSE.Tools.GitGuard.readCarried",
+        "AutoSE.Tools.GitGuard.readCarriedOut"
       ],
-      "status": "mirrored"
+      "status": "mirrored+diff-tested"
+    },
+    {
+      "python": "logic.common.repository._reading_environment",
+      "lean": [
+        "AutoSE.Tools.GitGuard.readingEnv"
+      ],
+      "status": "mirrored+diff-tested"
     },
     {
       "python": "logic.common.repository._workspace_config",
       "lean": [
-        "AutoSE.Tools.GitGuard.runGitSources"
+        "AutoSE.Tools.GitGuard.runGitSources",
+        "AutoSE.Tools.GitGuard.workspaceConfig"
       ],
-      "status": "mirrored"
+      "status": "mirrored+diff-tested"
     },
     {
       "python": "logic.common.tool.Tool.__call__",

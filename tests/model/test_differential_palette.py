@@ -107,9 +107,48 @@ def test_recent(model, steps):
                  steps=[{"id": i, "remember": r} for i, r in steps]) == out["recent"]
 
 
+def _key(call: list) -> list:
+    """`(function, what it is given)` for a recorded call."""
+    name, *args = call
+    if name == "post":
+        return [name, f"{args[0]} {args[1].get('action', '')}"]
+    if name == "decide":
+        return [name, args[1]]
+    if name == "click":
+        return [name, args[0]]
+    return [name, json.dumps(args[0]) if args and not isinstance(args[0], str) else (args[0] if args else "")]
+
+
+def _justified(control: list) -> bool:
+    """Whether the page's own sources do this: the same call or a click on that control."""
+    name, given = control
+    app = (STATIC / "app.js").read_text(encoding="utf-8")
+    page = (STATIC / "index.html").read_text(encoding="utf-8")
+    others = "".join(p.read_text(encoding="utf-8") for p in STATIC.glob("*.js") if p.name != "palette.js")
+    if name == "decide":
+        return f'data-decide="{given}"' in app
+    if name == "post":
+        endpoint, action = given.split(" ")
+        if endpoint == "/api/plan":
+            return f'data-plan-action="{action}"' in app and 'post("/api/plan"' in app
+        return re.search(rf'post\("{re.escape(endpoint)}", {{ action: "{action}"', app) is not None
+    if name == "click":
+        if given.startswith("[data-tier="):
+            return "data-tier=" in app
+        return f'id="{given}"' in page
+    defined = re.search(rf"\bfunction {name}\(", others) is not None
+    # Called, or handed to a control as its handler, somewhere besides its definition.
+    # A toggle the menu sends as its new value, the page's control as `!current`.
+    forms = [given, json.dumps(given)] + (["!"] if given in ("true", "false") else [])
+    called = (len(re.findall(rf"\b{name}\b", others)) >= 2 if not given
+              else any(re.search(rf"\b{name}\({re.escape(form)}", others) for form in forms))
+    return defined and called
+
+
 def test_commands_call_page_functions(model):
-    """DR-060.c1: running every command the menu offers calls only page functions, each one a
-    function another page script defines."""
+    """DR-060.c1: every command the menu offers runs without failing, and what it does (the
+    function it calls with its telling argument, or the control it clicks) is something the
+    page's own controls do."""
     out = _run_palette(
         r"""
 approvals = [{ id: "a", session: "s-1", tool: "run_command", arguments: { command: "ls" },
@@ -119,15 +158,25 @@ state.pending_plan = { id: "p", files_changed: [] };
 state.history = [{ index: 0, changes: [{ path: "a.py" }] }];
 state.open = [{ session_id: "s-1", title: "One", queue_held: true, queued: 1 },
               { session_id: "s-2", title: "Two", plan_waiting: true, waiting: 2 }];
-const names = new Set();
+// Every control can be pressed, and what is pressed is recorded; so are fetches.
+const pressable = (id) => { const node = el(id); node.click = () => calls.push(["click", id]); return node; };
+["clear-history", "new-session", "toggle-theme", "review-plans", "toggle-inspector"].forEach(pressable);
+dom.newSession.click = () => calls.push(["click", "new-session"]);
+dom.tier.querySelector = (selector) => ({ click: () => calls.push(["click", selector]) });
+globalThis.fetch = (...args) => calls.push(["fetch", ...args]);
+globalThis.setYolo = record("setYolo");
+const seen = [];
+out.failed = [];
 for (const command of paletteCommands()) {
   calls.length = 0;
-  try { command.run(); } catch (error) { /* a control the stub page lacks */ }
-  calls.forEach((call) => names.add(call[0]));
+  try { command.run(); } catch (error) { out.failed.push([command.id, String(error)]); }
+  calls.forEach((call) => seen.push(JSON.parse(JSON.stringify(call))));
 }
-out.names = [...names].sort();
+out.calls = seen;
 """)
-    assert model("palette_calls") == out["names"]
-    others = "".join(p.read_text(encoding="utf-8") for p in STATIC.glob("*.js") if p.name != "palette.js")
-    for name in out["names"]:
-        assert re.search(rf"\bfunction {name}\(", others), name
+    assert out["failed"] == []
+    observed = sorted({tuple(_key(call)) for call in out["calls"]})
+    lean = model("palette_calls")
+    assert sorted(tuple(c) for c in lean["calls"]) == observed
+    for control in lean["controls"]:
+        assert _justified(control), control

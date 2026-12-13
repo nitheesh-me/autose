@@ -8,6 +8,7 @@ import AutoSEModel.Tools.FailedWrite
 import AutoSEModel.Tools.Stages
 import AutoSEModel.Tools.Git
 import AutoSEModel.Tools.Env
+import AutoSEModel.Tools.GitGuard
 import AutoSEModel.Tools.Names
 import AutoSEModel.Tools.Listing
 import AutoSEModel.Tools.SandboxRun
@@ -279,6 +280,52 @@ def eval (fn : String) (j : Json) : Except String Json := do
   | "tools_child_env" =>
     return envJson (Env.childEnv String.toUpper (← envOf j "env") (← j.getObjValAs? Bool "unbuffered"))
   | "tools_git_env" => return envJson (Env.gitEnv String.toUpper (← envOf j "env"))
+  | "git_reading_env" => return envJson (GitGuard.readingEnv String.toUpper (← envOf j "env"))
+  | "git_carried" =>
+    let fs ← (← j.getObjValAs? (Array Json) "files").toList.mapM fun f => do
+      return ({ inside := ← f.getObjValAs? Bool "inside",
+                values := ← f.getObjValAs? (List String) "values" } : GitGuard.CarriedFile)
+    return toJson (GitGuard.carriedArgs (← str j "home") fs)
+  | "git_read_carried" =>
+    let outs ← (← j.getObjValAs? (Array Json) "outs").toList.mapM fun o => do
+      match o with
+      | .null => return none
+      | _ => return some (← (fromJson? o : Except String (List (String × String))))
+    return toJson ((GitGuard.readCarriedOut outs).map fun (a, b) => #[a, b])
+  | "git_bare_checked" =>
+    return toJson (GitGuard.bareAtChecked (← j.getObjValAs? Bool "unreadable")
+      (← j.getObjValAs? (List String) "entries"))
+  | "git_harden" => return toJson (GitGuard.harden (← j.getObjValAs? (List String) "args"))
+  | "git_bare_at" => return toJson (GitGuard.bareAt (← j.getObjValAs? (List String) "entries"))
+  | "git_listing" =>
+    let l ← str j "listing"
+    let names := GitGuard.filterNames l
+    return Json.mkObj [("files", toJson (GitGuard.configFiles l)), ("names", toJson names),
+      ("pins", toJson (GitGuard.filterPins names))]
+  | "git_inside" =>
+    return toJson (GitGuard.insideParts (← j.getObjValAs? (List String) "path")
+      (← j.getObjValAs? (List String) "root"))
+  | "git_workspace_config" =>
+    let fs ← j.getObjValAs? (Array Json) "files"
+    let files := fs.toList.map fun f => (fromJson? f : Except String (List String)).toOption
+    return toJson (GitGuard.workspaceConfig files)
+  | "git_program" =>
+    let es ← (← j.getObjValAs? (Array Json) "entries").toList.mapM fun e => do
+      return ((← e.getObjValAs? String "entry"), (e.getObjValAs? Bool "inside").toOption)
+    return toJson (GitGuard.gitProgram es)
+  | "git_invoke" =>
+    let ran : GitGuard.Ran ← match ← str j "kind" with
+      | "not_found" => pure .notFound
+      | "timeout" => pure .timedOut
+      | "os_error" => pure (.osError (← str j "message"))
+      | _ => pure (.exited (← j.getObjValAs? Nat "code") (← str j "out") (← str j "err"))
+    let (ok, out) := GitGuard.invoke ran
+    return Json.arr #[toJson ok, toJson out]
+  | "git_refusal" =>
+    return toJson (GitGuard.runGitRefusal (← str j "unconfined") (← j.getObjValAs? Bool "bare")
+      (← j.getObjValAs? Bool "git_found")
+      ((← j.getObjValAs? Bool "listing_ok"), (← str j "listing"))
+      (j.getObjValAs? String "written").toOption (← j.getObjValAs? (List String) "filters"))
   | "tools_git_request" => gitRequest j
   | "tools_dispatch" =>
     let pairs (k : String) : Except String Tools.Args := do

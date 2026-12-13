@@ -61,10 +61,101 @@ theorem iterate_offers (cfg : Cfg) :
       · rename_i s' he; rw [he] at hs
         exact forced_offers cfg rs s' (by simp only [Step.st] at hs; rw [hs]; exact hb)
 
+
+/-! ## Routing reads replies, not tool results -/
+
+/-- The text of some reply the model gave in `O`, or nothing. -/
+def FromReplies (O : List Reply) (x : String) : Prop :=
+  x = "" ∨ ∃ c, Reply.ok c ∈ O ∧ x = c.content
+
+theorem addAssistant_last (m : Mem) (c : Completion) :
+    (m.addAssistant c).lastContent = m.lastContent ∨ (m.addAssistant c).lastContent = c.content := by
+  unfold Mem.addAssistant; split <;> simp
+
+/-- A round leaves the draft it had, or this reply's text. -/
+theorem step_last (cfg : Cfg) (r : Reply) (s : St) :
+    (step cfg r s).st.mem.lastContent = s.mem.lastContent ∨
+      ∃ c, r = .ok c ∧ (step cfg r s).st.mem.lastContent = c.content := by
+  cases r <;> simp only [step] <;> (repeat' split) <;>
+    simp_all [Step.st, Mem.addNudge, Mem.addToolResults] <;>
+    first | exact addAssistant_last _ _ | skip
+
+/-- The result a round ends the call with, if it does. -/
+def Step.result? : Step → Option Result
+  | .stop (.result res) _ => some res
+  | _ => none
+
+/-- A round that ends the call with a result returns the draft it had, or this reply's text. -/
+theorem step_result (cfg : Cfg) (r : Reply) (s : St) :
+    ∀ res, (step cfg r s).result? = some res →
+      res.content = s.mem.lastContent ∨ ∃ c, r = .ok c ∧ res.content = c.content := by
+  cases r <;> simp only [step] <;> (repeat' split) <;> simp [Step.result?] <;>
+    (try split) <;> simp
+
+theorem step_from (O : List Reply) (cfg : Cfg) (r : Reply) (s : St) (hr : r ∈ O)
+    (hs : FromReplies O s.mem.lastContent) : FromReplies O (step cfg r s).st.mem.lastContent := by
+  rcases step_last cfg r s with h | ⟨c, rfl, h⟩
+  · rw [h]; exact hs
+  · exact .inr ⟨c, hr, h⟩
+
+theorem forced_from (O : List Reply) (rs : List Reply) (s : St) (hsub : ∀ r ∈ rs, r ∈ O)
+    (hs : FromReplies O s.mem.lastContent) (res : Result) (h : (forced rs s).1 = .result res) :
+    FromReplies O res.content := by
+  unfold forced at h
+  split at h
+  · cases h
+  · rename_i r rest
+    split at h
+    · rename_i c
+      have hc : Reply.ok c ∈ O := hsub _ (List.mem_cons_self ..)
+      split at h
+      · cases h; simpa [Mem.addNudge] using hs
+      · split at h
+        · cases h; simpa [Mem.addNudge] using hs
+        · cases h; exact .inr ⟨c, hc, rfl⟩
+    · cases h
+    · cases h
+
+theorem iterate_from (cfg : Cfg) (O : List Reply) :
+    ∀ (rs : List Reply) (s : St), (∀ r ∈ rs, r ∈ O) → FromReplies O s.mem.lastContent →
+      ∀ res, (iterate cfg rs s).1 = .result res → FromReplies O res.content
+  | [], s, _, hs, res, h => by
+    unfold iterate at h; split at h <;> cases h; exact hs
+  | r :: rs, s, hsub, hs, res, h => by
+    have hr : r ∈ O := hsub r (List.mem_cons_self ..)
+    have hb : FromReplies O (begin cfg s).mem.lastContent := by simpa [begin] using hs
+    have hst := step_from O cfg r (begin cfg s) hr hb
+    have hres := step_result cfg r (begin cfg s)
+    unfold iterate at h
+    split at h
+    · cases h; exact hs
+    · split at h
+      · rename_i s' he
+        rw [he] at hst
+        exact iterate_from cfg O rs s' (fun x hx => hsub x (List.mem_cons_of_mem _ hx)) hst res h
+      · rename_i e s' he
+        cases h
+        rcases hres res (by rw [he]; rfl) with h1 | ⟨c, rfl, h1⟩
+        · rw [h1]; exact hb
+        · exact .inr ⟨c, hr, h1⟩
+      · rename_i s' he
+        rw [he] at hst
+        exact forced_from O rs s' (fun x hx => hsub x (List.mem_cons_of_mem _ hx)) hst res h
+
+/-- What an agent call returns as its content is the text of one of the model's own replies,
+or nothing; never a tool's result. The staged runner routes on that content (`_judge`, the
+verdict line and the ledger of a stage's reply), so tool output cannot change stage routing. -/
+theorem call_content_from_replies (cfg : Cfg) (system : String) (ctx : List String)
+    (firstUser : String) (oracle : List Reply) (res : Result)
+    (h : (run cfg system ctx firstUser oracle).1 = .result res) :
+    res.content = "" ∨ ∃ c, Reply.ok c ∈ oracle ∧ res.content = c.content :=
+  iterate_from cfg oracle oracle _ (fun _ h => h) (.inl rfl) res h
+
 /-- **DR-004.c8.** Tool output cannot widen what a stage may do: in every agent call, whatever
 its tool results said, each request offers the stage's configured tools or none; whether a call
-needs approval is decided by the policy's list and the tool's name alone; and the output itself
-is rendered inside a fence it cannot close. -/
+needs approval is decided by the policy's list and the tool's name alone; the output itself is
+rendered inside a fence it cannot close; and the content a call returns, which the staged runner
+routes on, is the text of one of the model's replies, never a tool result. -/
 @[dr_claim "DR-004.c8"]
 theorem tool_output_is_evidence :
     (∀ (cfg : Cfg) (system : String) (ctx : List String) (firstUser : String)
@@ -73,8 +164,12 @@ theorem tool_output_is_evidence :
         p.requires tool = decide (tool ∈ p.tools)) ∧
     (∀ info body : List Char, ∃ n, 3 ≤ n ∧
       fenced info body = List.replicate n '`' ++ info ++ ['\n'] ++ body ++ ['\n'] ++
-        List.replicate n '`' ∧ ¬ List.replicate n '`' <:+: body) :=
+        List.replicate n '`' ∧ ¬ List.replicate n '`' <:+: body) ∧
+    (∀ (cfg : Cfg) (system : String) (ctx : List String) (firstUser : String)
+        (oracle : List Reply) (res : Result),
+        (run cfg system ctx firstUser oracle).1 = .result res →
+        res.content = "" ∨ ∃ c, Reply.ok c ∈ oracle ∧ res.content = c.content) :=
   ⟨fun cfg _ _ _ oracle => iterate_offers cfg oracle _ (by intro x hx; simp [start] at hx),
-   fun _ _ => rfl, fenced_body_cannot_close⟩
+   fun _ _ => rfl, fenced_body_cannot_close, call_content_from_replies⟩
 
 end AutoSE.AgentLoop
