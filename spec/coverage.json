@@ -1,10 +1,10 @@
 {
   "summary": {
     "claims": 799,
-    "in_scope": 680,
+    "in_scope": 683,
     "by_status": {
-      "out-of-scope": 119,
-      "proved": 678,
+      "out-of-scope": 116,
+      "proved": 681,
       "refuted": 2
     },
     "settled_pct": 100.0,
@@ -89,11 +89,11 @@
     "functions_mirrored": 305,
     "mirrors_diff_tested": 429,
     "mirrors_total": 627,
-    "lean_theorems": 750,
+    "lean_theorems": 754,
     "sorry_free": true,
     "headlines": {
-      "missing": 4,
-      "proved": 73,
+      "missing": 3,
+      "proved": 74,
       "proved except some rules": 2
     }
   },
@@ -255,8 +255,8 @@
       "status": "proved"
     },
     "DR-041": {
-      "decl": "",
-      "status": "missing"
+      "decl": "AutoSE.DR.DR_041.holds",
+      "status": "proved"
     },
     "DR-042": {
       "decl": "AutoSE.DR.DR_042.holds",
@@ -558,7 +558,7 @@
       "out-of-scope": 3
     },
     "DR-041": {
-      "out-of-scope": 3
+      "proved": 3
     },
     "DR-042": {
       "proved": 7,
@@ -6677,34 +6677,40 @@
       "id": "DR-041.c1",
       "dr": "DR-041",
       "kind": "ux",
-      "status": "out-of-scope",
+      "status": "proved",
       "quote": "A stored turn contributes its totals; the per-round and per-stage detail exists only for runs the page saw.",
       "python": [],
-      "proved_by": [],
+      "proved_by": [
+        "AutoSE.Dashboard.Usage.stored_turns_contribute_totals"
+      ],
       "refuted_by": [],
-      "reason": "Inspector rendering in browser JavaScript, not deterministic logic in src/logic."
+      "reason": ""
     },
     {
       "id": "DR-041.c2",
       "dr": "DR-041",
       "kind": "ux",
-      "status": "out-of-scope",
+      "status": "proved",
       "quote": "At the end of a turn the context meter keeps the last round's prompt size (or the budget's estimate where the runtime reports none); the turn's summed `prompt_tokens` is only a fallback when no round was seen.",
       "python": [],
-      "proved_by": [],
+      "proved_by": [
+        "AutoSE.Dashboard.Usage.meter_shows_last_round"
+      ],
       "refuted_by": [],
-      "reason": "The meter is computed in app.js; a UI display rule."
+      "reason": ""
     },
     {
       "id": "DR-041.c3",
       "dr": "DR-041",
       "kind": "ux",
-      "status": "out-of-scope",
+      "status": "proved",
       "quote": "Sizes go in SVG attributes, colours in classes, and a test fails if a page script writes an inline style.",
       "python": [],
-      "proved_by": [],
+      "proved_by": [
+        "AutoSE.Dashboard.Usage.no_inline_styles"
+      ],
       "refuted_by": [],
-      "reason": "Page styling and CSP compatibility of browser scripts."
+      "reason": ""
     },
     {
       "id": "DR-042.c1",

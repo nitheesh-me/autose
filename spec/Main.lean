@@ -425,6 +425,18 @@ def eval (j : Json) : Except String Json := do
       ("frames", toJson (Dashboard.Notify.notifyFrames.map fun (n, u, a) => (n, u, a))),
       ("routes", toJson Dashboard.Notify.apiRoutes),
       ("network", toJson Dashboard.Notify.notifyNetworkCalls)]
+  | "usage_meter" =>
+    let rs ← (← j.getObjValAs? (Array (Array Nat)) "rounds").toList.mapM fun r =>
+      return ({ prompt := r.getD 0 0, estimated := r.getD 1 0 } : Dashboard.Usage.Round)
+    return toJson (Dashboard.Usage.meterAfterTurn rs (← j.getObjValAs? Nat "turn_prompt")
+      (← j.getObjValAs? Nat "prev"))
+  | "usage_panel" =>
+    let b (k : String) : Except String Bool := j.getObjValAs? Bool k
+    return Json.mkObj [
+      ("detail", toJson (Dashboard.Usage.showsRunDetail (← b "present") (← b "stored")
+        (← b "loaded") (← j.getObjValAs? Nat "rounds"))),
+      ("bars", toJson (Dashboard.Usage.turnBars (← j.getObjValAs? (List Nat) "totals")))]
+  | "usage_inline_styles" => return toJson Dashboard.Usage.inlineStyleScripts
   | "tier_str" =>
     let s ← j.getObjValAs? String "value"
     return Json.mkObj [("is_tier", toJson (Pipeline.Facts.isTierStr s)),
