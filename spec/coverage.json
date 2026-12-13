@@ -89,7 +89,7 @@
     "functions_mirrored": 326,
     "mirrors_diff_tested": 470,
     "mirrors_total": 654,
-    "lean_theorems": 833,
+    "lean_theorems": 835,
     "sorry_free": true,
     "headlines": {
       "missing": 1,
@@ -4415,6 +4415,7 @@
         "logic.persistence._version_refusal"
       ],
       "proved_by": [
+        "AutoSE.DR.DR_026.is_format_only_version",
         "AutoSE.Session.Store.only_format_one_parsed"
       ],
       "refuted_by": [],
@@ -7361,7 +7362,8 @@
         "logic.common.approval.denial_result"
       ],
       "proved_by": [
-        "AutoSE.Approval.Bridge.refusal_reason_reaches_model"
+        "AutoSE.Approval.Bridge.refusal_reason_reaches_model",
+        "AutoSE.DR.DR_012.denial_carries_reason"
       ],
       "refuted_by": [],
       "reason": ""

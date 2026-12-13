@@ -187,4 +187,33 @@ theorem summary_first (r : AReq) (x : String) (h : firstKey r = some x) :
 
 end
 
+section
+open Py Py.Effects
+
+/-- DR-044.c1 on the extracted `denial_result`: the reason the user gave with a refusal goes back to
+the model, in the result it receives (`Reason: …`), whatever the oracle answers. -/
+@[dr_claim "DR-044.c1"]
+theorem denial_carries_reason (req : AReq) (d : Py.«logic».«common».«approval».«ApprovalDecision»)
+    (w w' : World) (r : String)
+    (h : Py.run (Py.«logic».«common».«approval».«denial_result» req d) w = some (.ok r, w'))
+    (hr : Py.Str.strip d.reason ≠ "") :
+    (" Reason: " ++ Py.Str.strip d.reason ++ ".").toList <:+: r.toList := by
+  unfold Py.«logic».«common».«approval».«denial_result» at h
+  simp only [Py.bool_string, run_bind, run_pure, pure_bind] at h
+  cases hs : Py.run (Py.«logic».«common».«approval».«ApprovalRequest».«summary» req) w with
+  | none => simp [hs] at h
+  | some p =>
+    obtain ⟨rs, w1⟩ := p
+    cases rs with
+    | error e => simp [hs] at h
+    | ok s =>
+      simp only [hs, Option.some.injEq, Prod.mk.injEq, Except.ok.injEq] at h
+      obtain ⟨rfl, -⟩ := h
+      have ht : Py.truthy (Py.Str.strip d.reason) = true := by simpa [Py.truthy, Truthy.truthy] using hr
+      simp only [ht, ite_true]
+      exact ⟨("Denied: the user did not approve this '" ++ req.tool_name ++ "' call (" ++ s ++ ").").toList,
+        " The call was not executed. Do not retry it unchanged — proceed another way, or explain what you need approved and why.".toList, by simp⟩
+
+end
+
 end AutoSE.DR.DR_012

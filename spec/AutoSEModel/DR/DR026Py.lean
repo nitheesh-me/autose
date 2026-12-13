@@ -154,4 +154,30 @@ theorem extracted_path_in_sessions_dir (self : Value) (sid : String) :
 
 end
 
+section
+open Py Py.Effects
+
+/-- DR-026.c7 on the extracted `_is_format`: a stored record is read only when its `version` is
+exactly the format this build writes (an `int`, not a `bool`); any other version is refused. -/
+@[dr_claim "DR-026.c7"]
+theorem is_format_only_version (v : Value) (w w' : World)
+    (h : Py.run (Py.«logic».«persistence».«_is_format» v) w = some (.ok true, w')) :
+    v = .int Py.«logic».«persistence».«SESSION_FORMAT_VERSION» := by
+  unfold Py.«logic».«persistence».«_is_format» at h
+  cases v
+  case int i =>
+    simp [Value.isa, Value.typeName, fromValue, Py.eq_int, run_bind, run_pure] at h
+    simp [h]
+  all_goals simp [Value.isa, Value.typeName, run_bind, run_pure] at h
+  all_goals
+    split at h
+    · split at h
+      · simp [run_pure] at h
+      · simp only [fromValue, map_eq_pure_bind, Value.castError, Value.typeError, Py.builtinRaise,
+          Py.raise, run_bind, run_modify, run_throw] at h
+        cases h
+    · simp [run_pure] at h
+
+end
+
 end AutoSE.DR.DR_026
