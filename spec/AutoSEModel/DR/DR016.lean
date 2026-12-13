@@ -10,6 +10,7 @@ Registered out of scope in `spec/claims/DR-016.toml`, with their reasons:
 -/
 import AutoSEModel.AgentLoop.Loop
 import AutoSEModel.AgentLoop.Stream
+import AutoSEModel.DR.DR016Py
 
 namespace AutoSE.DR.DR_016
 

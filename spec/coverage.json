@@ -89,7 +89,7 @@
     "functions_mirrored": 326,
     "mirrors_diff_tested": 470,
     "mirrors_total": 654,
-    "lean_theorems": 819,
+    "lean_theorems": 820,
     "sorry_free": true,
     "headlines": {
       "missing": 1,
@@ -2833,7 +2833,8 @@
         "logic.inference.openai_compatible.OpenAICompatibleChatModel._normalise"
       ],
       "proved_by": [
-        "AutoSE.AgentLoop.reasoning_read_from_any_field"
+        "AutoSE.AgentLoop.reasoning_read_from_any_field",
+        "AutoSE.DR.DR_016.reasoning_of_reads"
       ],
       "refuted_by": [],
       "reason": ""
