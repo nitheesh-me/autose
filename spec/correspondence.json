@@ -1,5 +1,5 @@
 {
- "commit": "a88af563a1de796c114a3dba7e1a33836d73e56d",
+ "commit": "26b6b1dd0726700b1fdf1e9932d53617b938f92e",
  "part1": {
   "drs": [
    {
@@ -656,7 +656,7 @@
       "scope": "model",
       "status": "proved",
       "reason": "",
-      "theorems": [{"decl": "AutoSE.Staged.completed_within_bounds", "file": "spec/AutoSEModel/Staged.lean", "line": 231, "axioms": ["propext"]}],
+      "theorems": [{"decl": "AutoSE.DR.DR_009.extracted_success_only_completed", "file": "spec/AutoSEModel/DR/DR009Py.lean", "line": 14, "axioms": ["propext", "Classical.choice", "Quot.sound"]}, {"decl": "AutoSE.Staged.completed_within_bounds", "file": "spec/AutoSEModel/Staged.lean", "line": 231, "axioms": ["propext"]}],
       "python": ["logic.errors.WorkflowBoundExhausted", "logic.workflows.base.WorkflowOutcome.succeeded", "logic.workflows.staged.StagedWorkflow.stream"],
       "differential_tests": ["test_differential.py::test_staged_run_checks_and_recheck", "test_differential.py::test_staged_run_time_budget"]
      },
@@ -1599,7 +1599,7 @@
       "scope": "model",
       "status": "proved",
       "reason": "",
-      "theorems": [{"decl": "AutoSE.DR.DR_024.extracted_partial_revert_report", "file": "spec/AutoSEModel/DR/DR024Py.lean", "line": 75, "axioms": ["propext", "Classical.choice", "Quot.sound"]}, {"decl": "AutoSE.Session.Journal.partial_revert_keeps_only_skipped", "file": "spec/AutoSEModel/Session/Journal.lean", "line": 701, "axioms": ["propext", "Quot.sound"]}],
+      "theorems": [{"decl": "AutoSE.DR.DR_024.extracted_partial_revert_report", "file": "spec/AutoSEModel/DR/DR024Py.lean", "line": 77, "axioms": ["propext", "Classical.choice", "Quot.sound"]}, {"decl": "AutoSE.Session.Journal.partial_revert_keeps_only_skipped", "file": "spec/AutoSEModel/Session/Journal.lean", "line": 701, "axioms": ["propext", "Quot.sound"]}],
       "python": ["logic.common.changes.ChangeJournal.revert", "logic.common.changes.RevertReport.complete"],
       "differential_tests": ["test_differential_session.py::test_revert"]
      },
@@ -1610,7 +1610,7 @@
       "scope": "model",
       "status": "proved",
       "reason": "",
-      "theorems": [{"decl": "AutoSE.Session.Journal.rebuilt_journal_reverts_alike", "file": "spec/AutoSEModel/Session/Journal.lean", "line": 731, "axioms": ["propext", "Quot.sound"]}],
+      "theorems": [{"decl": "AutoSE.DR.DR_024.from_changes_reconstructs", "file": "spec/AutoSEModel/DR/DR024Py.lean", "line": 120, "axioms": ["propext", "Classical.choice", "Quot.sound"]}, {"decl": "AutoSE.Session.Journal.rebuilt_journal_reverts_alike", "file": "spec/AutoSEModel/Session/Journal.lean", "line": 731, "axioms": ["propext", "Quot.sound"]}],
       "python": ["logic.common.changes.ChangeJournal.from_changes", "logic.session.Session.undo_last_change"],
       "differential_tests": ["test_differential_session.py::test_revert", "test_differential_session.py::test_undo_last_change"]
      },
@@ -1633,7 +1633,7 @@
       "scope": "model",
       "status": "proved",
       "reason": "",
-      "theorems": [{"decl": "AutoSE.DR.DR_024.extracted_cap_reasons", "file": "spec/AutoSEModel/DR/DR024Py.lean", "line": 50, "axioms": ["propext", "Classical.choice", "Quot.sound"]}, {"decl": "AutoSE.Session.Journal.past_file_cap_reported_not_restorable", "file": "spec/AutoSEModel/Session/Journal.lean", "line": 824, "axioms": ["propext", "Classical.choice", "Quot.sound"]}],
+      "theorems": [{"decl": "AutoSE.DR.DR_024.extracted_cap_reasons", "file": "spec/AutoSEModel/DR/DR024Py.lean", "line": 52, "axioms": ["propext", "Classical.choice", "Quot.sound"]}, {"decl": "AutoSE.Session.Journal.past_file_cap_reported_not_restorable", "file": "spec/AutoSEModel/Session/Journal.lean", "line": 824, "axioms": ["propext", "Classical.choice", "Quot.sound"]}],
       "python": ["logic.common.changes.ChangeJournal._too_large_reason", "logic.common.changes.ChangeJournal._snapshot", "logic.common.changes.ChangeJournal.record", "logic.common.changes.ChangeJournal._past_file_cap_reason"],
       "differential_tests": ["test_differential_session.py::test_record"]
      },
@@ -1700,7 +1700,7 @@
       "scope": "model",
       "status": "proved",
       "reason": "",
-      "theorems": [{"decl": "AutoSE.Session.Store.summary_abort_keeps_turn", "file": "spec/AutoSEModel/Session/Store.lean", "line": 377, "axioms": ["propext", "Classical.choice", "Quot.sound"]}],
+      "theorems": [{"decl": "AutoSE.DR.DR_024.extracted_abort_note", "file": "spec/AutoSEModel/DR/DR024Py.lean", "line": 87, "axioms": []}, {"decl": "AutoSE.Session.Store.summary_abort_keeps_turn", "file": "spec/AutoSEModel/Session/Store.lean", "line": 377, "axioms": ["propext", "Classical.choice", "Quot.sound"]}],
       "python": ["logic.session.Session._record", "tui.app.abort_note", "tui.app.App._turn"],
       "differential_tests": ["test_differential_agentloop.py::test_record_interrupted_in_the_summary", "test_differential_agentloop.py::test_record_reports_a_dropped_exchange", "test_differential_cheap_loop.py::test_record_shows_the_whole_answer", "test_differential_session.py::test_abort_note"]
      },
@@ -1857,7 +1857,7 @@
       "scope": "model",
       "status": "proved",
       "reason": "",
-      "theorems": [{"decl": "AutoSE.Session.Store.only_format_one_parsed", "file": "spec/AutoSEModel/Session/Store.lean", "line": 259, "axioms": ["propext", "Quot.sound"]}],
+      "theorems": [{"decl": "AutoSE.DR.DR_026.is_format_only_version", "file": "spec/AutoSEModel/DR/DR026Py.lean", "line": 163, "axioms": ["propext", "Classical.choice", "Quot.sound"]}, {"decl": "AutoSE.Session.Store.only_format_one_parsed", "file": "spec/AutoSEModel/Session/Store.lean", "line": 259, "axioms": ["propext", "Quot.sound"]}],
       "python": ["logic.persistence.SessionRecord.from_dict", "logic.persistence._decode", "logic.persistence.SessionStoreError", "logic.persistence._is_format", "logic.persistence._version_refusal"],
       "differential_tests": ["test_differential_session.py::test_version_refused"]
      },
@@ -1951,10 +1951,20 @@
     "title": "A Non-Interactive JSON Adapter, and What It Proves About DR-002",
     "claims": [
      {"id": "DR-027.c1", "kind": "safety", "quote": "exactly one terminal `result` or `error`.", "scope": "model", "status": "proved", "reason": "", "theorems": [{"decl": "AutoSE.Dashboard.Headless.one_terminal_line", "file": "spec/AutoSEModel/Dashboard/Headless.lean", "line": 110, "axioms": ["propext", "Classical.choice", "Quot.sound"]}], "python": ["tui.headless.run_headless", "tui.headless._result"], "differential_tests": ["test_differential_providers.py::test_providers_headless"]},
-     {"id": "DR-027.c2", "kind": "architecture", "quote": "Events pass through as data rather than being interpreted.", "scope": "model", "status": "proved", "reason": "", "theorems": [{"decl": "AutoSE.DR.DR_027.extracted_event_passes_through", "file": "spec/AutoSEModel/DR/DR027Py.lean", "line": 14, "axioms": ["propext", "Quot.sound"]}, {"decl": "AutoSE.Dashboard.Facts.events_pass_through", "file": "spec/AutoSEModel/Dashboard/Facts.lean", "line": 108, "axioms": ["propext"]}], "python": ["tui.headless._event"], "differential_tests": []},
+     {"id": "DR-027.c2", "kind": "architecture", "quote": "Events pass through as data rather than being interpreted.", "scope": "model", "status": "proved", "reason": "", "theorems": [{"decl": "AutoSE.DR.DR_027.extracted_event_passes_through", "file": "spec/AutoSEModel/DR/DR027Py.lean", "line": 16, "axioms": ["propext", "Quot.sound"]}, {"decl": "AutoSE.Dashboard.Facts.events_pass_through", "file": "spec/AutoSEModel/Dashboard/Facts.lean", "line": 108, "axioms": ["propext"]}], "python": ["tui.headless._event"], "differential_tests": []},
      {"id": "DR-027.c3", "kind": "safety", "quote": "`0` when the turn completed, `1` when it did not — a bound was hit, a stage failed, no runtime answered — and `2` when AutoSE could not be configured or started.", "scope": "model", "status": "proved", "reason": "", "theorems": [{"decl": "AutoSE.Dashboard.Headless.exit_codes", "file": "spec/AutoSEModel/Dashboard/Headless.lean", "line": 143, "axioms": ["propext"]}], "python": ["tui.headless.run_headless", "logic.session.Turn.succeeded"], "differential_tests": ["test_differential_providers.py::test_providers_headless"]},
      {"id": "DR-027.c4", "kind": "safety", "quote": "The session is constructed with **no approval gate**, so DR-012's `DenyingApprovalGate` applies: a shell or network call in an unattended run is refused", "scope": "model", "status": "proved", "reason": "", "theorems": [{"decl": "AutoSE.Dashboard.Headless.headless_denies", "file": "spec/AutoSEModel/Dashboard/Headless.lean", "line": 181, "axioms": ["propext"]}], "python": ["tui.headless.run_headless", "logic.common.approval.DenyingApprovalGate.request"], "differential_tests": ["test_differential_providers.py::test_providers_headless"]},
-     {"id": "DR-027.c5", "kind": "safety", "quote": "`--yes` remains the deliberate opt-out, and it is attributed — the authorising identity is recorded exactly as it is interactively", "scope": "model", "status": "proved", "reason": "", "theorems": [{"decl": "AutoSE.Dashboard.Headless.yes_is_attributed", "file": "spec/AutoSEModel/Dashboard/Headless.lean", "line": 193, "axioms": ["propext"]}], "python": ["logic.common.approval.AutoApproveGate.authorized_by", "tui.headless.run_headless"], "differential_tests": ["test_differential_providers.py::test_providers_headless"]},
+     {
+      "id": "DR-027.c5",
+      "kind": "safety",
+      "quote": "`--yes` remains the deliberate opt-out, and it is attributed — the authorising identity is recorded exactly as it is interactively",
+      "scope": "model",
+      "status": "proved",
+      "reason": "",
+      "theorems": [{"decl": "AutoSE.DR.DR_027.gate_records_identity", "file": "spec/AutoSEModel/DR/DR027Py.lean", "line": 31, "axioms": ["propext", "Classical.choice", "Quot.sound"]}, {"decl": "AutoSE.Dashboard.Headless.yes_is_attributed", "file": "spec/AutoSEModel/Dashboard/Headless.lean", "line": 193, "axioms": ["propext"]}],
+      "python": ["logic.common.approval.AutoApproveGate.authorized_by", "tui.headless.run_headless"],
+      "differential_tests": ["test_differential_providers.py::test_providers_headless"]
+     },
      {"id": "DR-027.c6", "kind": "safety", "quote": "It does **not** carry the raw before/after bytes DR-024 keeps for undo.", "scope": "model", "status": "proved", "reason": "", "theorems": [{"decl": "AutoSE.Dashboard.Facts.no_raw_bytes", "file": "spec/AutoSEModel/Dashboard/Facts.lean", "line": 115, "axioms": ["propext"]}], "python": ["tui.headless._change"], "differential_tests": []},
      {"id": "DR-027.c7", "kind": "architecture", "quote": "A headless run stores its session (DR-026) and accepts `--resume`", "scope": "model", "status": "proved", "reason": "", "theorems": [{"decl": "AutoSE.Dashboard.Facts.stores_and_resumes", "file": "spec/AutoSEModel/Dashboard/Facts.lean", "line": 130, "axioms": ["propext"]}], "python": ["tui.headless.run_headless", "tui.headless._resume_record"], "differential_tests": ["test_differential_providers.py::test_providers_headless"]},
      {"id": "DR-027.c8", "kind": "liveness", "quote": "The writer catches **everything** when serialising, not just `TypeError`/`ValueError`", "scope": "model", "status": "proved", "reason": "", "theorems": [{"decl": "AutoSE.Dashboard.Headless.writer_survives", "file": "spec/AutoSEModel/Dashboard/Headless.lean", "line": 230, "axioms": ["propext"]}], "python": ["tui.headless._writer"], "differential_tests": []}
@@ -2066,7 +2076,17 @@
       "python": ["logic.errors.RunCancelled", "logic.workflows.staged._cancellation_message", "logic.workflows.staged._recorded_changes"],
       "differential_tests": ["test_differential_messages.py::test_cancellation_message"]
      },
-     {"id": "DR-030.c11", "kind": "safety", "quote": "Per DR-009 it is **not** a success — `succeeded` stays false and the JSON adapter still exits non-zero", "scope": "model", "status": "proved", "reason": "", "theorems": [{"decl": "AutoSE.Staged.stopped_run_never_completes", "file": "spec/AutoSEModel/Staged.lean", "line": 407, "axioms": ["propext"]}], "python": ["logic.workflows.base.WorkflowOutcome.succeeded", "logic.session.Turn.succeeded", "tui.headless.run_headless"], "differential_tests": ["test_differential_providers.py::test_providers_headless"]},
+     {
+      "id": "DR-030.c11",
+      "kind": "safety",
+      "quote": "Per DR-009 it is **not** a success — `succeeded` stays false and the JSON adapter still exits non-zero",
+      "scope": "model",
+      "status": "proved",
+      "reason": "",
+      "theorems": [{"decl": "AutoSE.DR.DR_009.extracted_success_only_completed", "file": "spec/AutoSEModel/DR/DR009Py.lean", "line": 14, "axioms": ["propext", "Classical.choice", "Quot.sound"]}, {"decl": "AutoSE.Staged.stopped_run_never_completes", "file": "spec/AutoSEModel/Staged.lean", "line": 407, "axioms": ["propext"]}],
+      "python": ["logic.workflows.base.WorkflowOutcome.succeeded", "logic.session.Turn.succeeded", "tui.headless.run_headless"],
+      "differential_tests": ["test_differential_providers.py::test_providers_headless"]
+     },
      {"id": "DR-030.c12", "kind": "liveness", "quote": "the first `ctrl-c` asks the session to stop and renders the partial outcome; a second aborts as before.", "scope": "model", "status": "proved", "reason": "", "theorems": [{"decl": "AutoSE.Session.Limits.first_asks_second_aborts", "file": "spec/AutoSEModel/Session/Limits.lean", "line": 270, "axioms": ["propext"]}], "python": ["tui.interrupt.stop_on_interrupt"], "differential_tests": ["test_differential_session.py::test_stop_on_interrupt"]},
      {"id": "DR-030.c13", "kind": "liveness", "quote": "`SIGINT` asks the turn to stop, so a piped run still emits a well-formed `result` line a script can act on.", "scope": "model", "status": "proved", "reason": "", "theorems": [{"decl": "AutoSE.Session.Limits.sigint_still_emits_result", "file": "spec/AutoSEModel/Session/Limits.lean", "line": 290, "axioms": []}], "python": ["tui.headless.run_headless", "tui.interrupt.stop_on_interrupt"], "differential_tests": ["test_differential_providers.py::test_providers_headless", "test_differential_session.py::test_stop_on_interrupt"]},
      {"id": "DR-030.c14", "kind": "ux", "quote": "The pending state survives a reconnect, so a reopened tab does not offer a button that has already been pressed.", "scope": "out-of-scope", "status": "out-of-scope", "reason": "Browser UI state rendering.", "theorems": [], "python": [], "differential_tests": []},
@@ -3009,7 +3029,17 @@
     "dr": "DR-044",
     "title": "Approvals Are Answered Inline, Listed Under \"Needs You\", and Can Be Granted for the Session",
     "claims": [
-     {"id": "DR-044.c1", "kind": "safety", "quote": "an optional reason that goes back to the model on a refusal", "scope": "model", "status": "proved", "reason": "", "theorems": [{"decl": "AutoSE.Approval.Bridge.refusal_reason_reaches_model", "file": "spec/AutoSEModel/Approval/BridgeClaims.lean", "line": 110, "axioms": ["propext", "Classical.choice", "Quot.sound"]}], "python": ["gui.bridge.SessionBridge.resolve_approval", "logic.common.approval.ApprovalDecision.deny", "logic.common.approval.denial_result"], "differential_tests": ["test_differential_approval.py::test_denial_result"]},
+     {
+      "id": "DR-044.c1",
+      "kind": "safety",
+      "quote": "an optional reason that goes back to the model on a refusal",
+      "scope": "model",
+      "status": "proved",
+      "reason": "",
+      "theorems": [{"decl": "AutoSE.Approval.Bridge.refusal_reason_reaches_model", "file": "spec/AutoSEModel/Approval/BridgeClaims.lean", "line": 110, "axioms": ["propext", "Classical.choice", "Quot.sound"]}, {"decl": "AutoSE.DR.DR_012.denial_carries_reason", "file": "spec/AutoSEModel/DR/DR012Py.lean", "line": 196, "axioms": ["propext", "Classical.choice", "Quot.sound"]}],
+      "python": ["gui.bridge.SessionBridge.resolve_approval", "logic.common.approval.ApprovalDecision.deny", "logic.common.approval.denial_result"],
+      "differential_tests": ["test_differential_approval.py::test_denial_result"]
+     },
      {"id": "DR-044.c2", "kind": "ux", "quote": "Cards survive repaints, so a half-typed reason is not lost.", "scope": "out-of-scope", "status": "out-of-scope", "reason": "Browser rendering behaviour.", "theorems": [], "python": [], "differential_tests": []},
      {
       "id": "DR-044.c3",
@@ -4384,11 +4414,21 @@
       "scope": "model",
       "status": "proved",
       "reason": "",
-      "theorems": [{"decl": "AutoSE.Tools.Edit.all_noop_error", "file": "spec/AutoSEModel/Tools/EditClaims.lean", "line": 241, "axioms": ["propext", "Quot.sound"]}],
+      "theorems": [{"decl": "AutoSE.DR.DR_066.no_change_message_eq", "file": "spec/AutoSEModel/DR/DR066Py.lean", "line": 17, "axioms": ["propext", "Classical.choice", "Quot.sound"]}, {"decl": "AutoSE.Tools.Edit.all_noop_error", "file": "spec/AutoSEModel/Tools/EditClaims.lean", "line": 241, "axioms": ["propext", "Quot.sound"]}],
       "python": ["logic.common.tools.editing.edit_file", "logic.common.tools.editing._no_change_message"],
       "differential_tests": ["test_differential_tools.py::test_edit_file", "test_differential_tools.py::test_edit_file_target"]
      },
-     {"id": "DR-066.c3", "kind": "safety", "quote": "The error says whether that text is already in the file.", "scope": "model", "status": "proved", "reason": "", "theorems": [{"decl": "AutoSE.Tools.Edit.noop_error_says_present", "file": "spec/AutoSEModel/Tools/EditClaims.lean", "line": 248, "axioms": ["propext", "Quot.sound"]}], "python": ["logic.common.tools.editing._no_change_message"], "differential_tests": ["test_differential_tools.py::test_edit_file"]},
+     {
+      "id": "DR-066.c3",
+      "kind": "safety",
+      "quote": "The error says whether that text is already in the file.",
+      "scope": "model",
+      "status": "proved",
+      "reason": "",
+      "theorems": [{"decl": "AutoSE.DR.DR_066.no_change_message_eq", "file": "spec/AutoSEModel/DR/DR066Py.lean", "line": 17, "axioms": ["propext", "Classical.choice", "Quot.sound"]}, {"decl": "AutoSE.Tools.Edit.noop_error_says_present", "file": "spec/AutoSEModel/Tools/EditClaims.lean", "line": 248, "axioms": ["propext", "Quot.sound"]}],
+      "python": ["logic.common.tools.editing._no_change_message"],
+      "differential_tests": ["test_differential_tools.py::test_edit_file"]
+     },
      {
       "id": "DR-066.c4",
       "kind": "safety",
@@ -4419,7 +4459,7 @@
       "scope": "model",
       "status": "proved",
       "reason": "",
-      "theorems": [{"decl": "AutoSE.Tools.Edit.noop_error_wording", "file": "spec/AutoSEModel/Tools/EditClaims.lean", "line": 298, "axioms": ["propext", "Quot.sound"]}],
+      "theorems": [{"decl": "AutoSE.DR.DR_066.no_change_message_eq", "file": "spec/AutoSEModel/DR/DR066Py.lean", "line": 17, "axioms": ["propext", "Classical.choice", "Quot.sound"]}, {"decl": "AutoSE.Tools.Edit.noop_error_wording", "file": "spec/AutoSEModel/Tools/EditClaims.lean", "line": 298, "axioms": ["propext", "Quot.sound"]}],
       "python": ["logic.common.tools.editing._no_change_message"],
       "differential_tests": ["test_differential_tools.py::test_edit_file"]
      }
@@ -4592,7 +4632,7 @@
       "scope": "model",
       "status": "proved",
       "reason": "",
-      "theorems": [{"decl": "AutoSE.Tools.FailedWrite.record_cleared_only_by_what_can_change_files", "file": "spec/AutoSEModel/Tools/FailedWrite.lean", "line": 255, "axioms": ["propext", "Classical.choice", "Quot.sound"]}],
+      "theorems": [{"decl": "AutoSE.DR.DR_070.may_have_changed_only_shell", "file": "spec/AutoSEModel/DR/DR070Py.lean", "line": 17, "axioms": ["propext", "Classical.choice", "Quot.sound"]}, {"decl": "AutoSE.Tools.FailedWrite.record_cleared_only_by_what_can_change_files", "file": "spec/AutoSEModel/Tools/FailedWrite.lean", "line": 255, "axioms": ["propext", "Classical.choice", "Quot.sound"]}],
       "python": ["logic.common.agent.BaseAgent._iterate", "logic.common.agent._may_have_changed_files", "logic.common.execution.ToolExecutor.execute", "logic.common.execution.ToolExecutor._invoke", "logic.common.tools.shell.run_command"],
       "differential_tests": ["test_differential_agentloop.py::test_iterate", "test_differential_approval.py::test_execute", "test_differential_cheap_loop.py::test_malformed_event", "test_differential_pipeline.py::test_run_command_finished_is_kept", "test_differential_sandbox.py::test_sandbox_decisions", "test_differential_sandbox.py::test_sandbox_sites", "test_differential_slips.py::test_effective_limit", "test_differential_slips.py::test_patient_waits_then_stall", "test_differential_small_models.py::test_facts_match_source", "test_differential_tools.py::test_counts_as_change", "test_differential_tools.py::test_dispatch", "test_differential_tools.py::test_executor_refuses_names_outside_the_registry", "test_differential_tools.py::test_failed_write_guard"]
      },
@@ -4711,7 +4751,7 @@
       "scope": "model",
       "status": "proved",
       "reason": "",
-      "theorems": [{"decl": "AutoSE.Pipeline.Inputs.accepted_write_clears", "file": "spec/AutoSEModel/Pipeline/Inputs.lean", "line": 1106, "axioms": ["propext", "Classical.choice", "Quot.sound"]}],
+      "theorems": [{"decl": "AutoSE.DR.DR_072.note_file_changed_clears", "file": "spec/AutoSEModel/DR/DR072Py.lean", "line": 40, "axioms": ["propext", "Classical.choice", "Quot.sound"]}, {"decl": "AutoSE.Pipeline.Inputs.accepted_write_clears", "file": "spec/AutoSEModel/Pipeline/Inputs.lean", "line": 1106, "axioms": ["propext", "Classical.choice", "Quot.sound"]}],
       "python": ["logic.common.memory.RequestMemory.note_file_changed", "logic.common.memory.RequestMemory.note_write", "logic.common.memory.RequestMemory.commands_since_change", "logic.workflows.staged._track_changes"],
       "differential_tests": []
      },
