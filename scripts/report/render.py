@@ -830,7 +830,8 @@ class Site:
 
         def meter(t: int, n: int) -> str:
             w = 100 * t / n if n else 0
-            return f'<span class="qm" aria-hidden="true"><span style="width:{w:.1f}%"></span></span>'
+            full = " full" if n and t == n else ""
+            return f'<span class="qm{full}" aria-hidden="true"><span style="width:{w:.1f}%"></span></span>'
 
         # -- what to support next (constructs that refuse definitions themselves)
         gaps = [r for g in a["groups"] for r in g["rows"]
@@ -864,7 +865,7 @@ class Site:
         # -- treemap: packages > modules > definitions, area = AST nodes
         sizes = a.get("def_nodes", {})
         tm = self.treemap_svg([
-            {"name": n, "module": r["module"], "weight": max(1, sizes.get(n, 1)), "cls": "on" if r["ok"] else "off",
+            {"name": n, "module": r["module"], "weight": max(1, sizes.get(n, 1)), "cls": "full" if r["ok"] else "off",
              "tip": f'{n} · {max(1, sizes.get(n, 1)):,} AST nodes · '
                     + ("translated" if r["ok"] else f'refused: {r.get("root") or r.get("reason", "")}')}
             for n, r in x["functions"].items()], "Treemap of src/ definitions by size, translated or refused")
@@ -914,7 +915,7 @@ counts as <em>translated</em> when the definition holding it translated.</p>
 </section>
 <section><h2 id="treemap">Where the code is</h2>
 <p class="doc">Every definition in <code>src/</code> as a tile, its area its size in AST nodes, grouped by package and
-module: <span class="legend" style="display:inline-flex"><span class="sw on"></span><span class="lt">translated</span>
+module: <span class="legend" style="display:inline-flex"><span class="sw good"></span><span class="lt">✓ translated</span>
 <span class="sw off"></span><span class="lt">refused</span></span>. Hover or focus a tile for the definition and why it was
 refused; click to open its page. The list of every definition below is the table view.</p>
 {tm}
@@ -934,7 +935,7 @@ definitions and how many are translated: the table view behind the charts above.
     def gx_css(self) -> str:
         """The charts' stylesheet: one validated sequential blue ramp, stepped for each theme."""
         return """<style>
-.gx { --crit:#dc3c3d; --q0:#84b9f3; --q1:#519ced; --q2:#2370cd; --q3:#1757ac; --q4:#0e3d7e; --qt:#e3eefb; --qf:#2370cd;
+.gx { --good:#0aac23; --crit:#dc3c3d; --q0:#84b9f3; --q1:#519ced; --q2:#2370cd; --q3:#1757ac; --q4:#0e3d7e; --qt:#e3eefb; --qf:#2370cd;
       --off:#c3c8d0; --offi:#333; }
 :root[data-theme="dark"] .gx { --q0:#1757ac; --q1:#2370cd; --q2:#338ced; --q3:#6aabf1; --q4:#b6d5f8;
       --qt:#22324a; --qf:#6aabf1; --off:#4b505c; --offi:#ddd; }
@@ -953,7 +954,9 @@ definitions and how many are translated: the table view behind the charts above.
 .gx .sw.q0 { background:var(--q0); } .gx .sw.q1 { background:var(--q1); } .gx .sw.q2 { background:var(--q2); }
 .gx .sw.q3 { background:var(--q3); } .gx .sw.q4 { background:var(--q4); }
 .gx .sw.dash { background:repeating-linear-gradient(90deg, var(--text-2,#888) 0 5px, transparent 5px 9px); height:2px; }
-.gx .sw.crit { background:var(--crit); }
+.gx .sw.crit { background:var(--crit); } .gx .sw.good { background:var(--good); }
+.gx .qm.full span { background:var(--good); } .gx .vmeter.full .num { color:var(--good); font-weight:600; }
+.gx .tm rect.d.full { fill:var(--good); } .gx .tm text.ml.full { fill:#fff; }
 .gx .sw.on { background:var(--qf); } .gx .sw.off { background:var(--off); }
 .gx details.rule { border-top:1px solid var(--edge,#ddd); padding:.25em 0; }
 .gx details.rule > summary { display:grid; grid-template-columns:minmax(14em,20em) 9em 12em 1fr; gap:.6em; align-items:center; cursor:pointer; }
@@ -966,6 +969,12 @@ definitions and how many are translated: the table view behind the charts above.
 .gx svg.railroad-diagram text { font:12px ui-monospace, monospace; fill:var(--text,#222); text-anchor:middle; }
 .gx svg.railroad-diagram text.comment { font:italic 11px system-ui, sans-serif; fill:var(--text-2,#666); }
 .gx svg.railroad-diagram g.non-terminal a text { text-decoration:underline; fill:var(--pen, var(--qf)); }
+.gx.view-m g.alt.m-full > g path, .gx.view-m g.alt.m-full > g rect { stroke:var(--good); stroke-width:3; }
+.gx.view-m g.alt.m-full text.comment { fill:var(--good); font-weight:600; }
+.gx.view-m g.part.m-full path, .gx.view-m g.part.m-full rect { stroke:var(--good) !important; stroke-width:3; }
+.gx.view-c g.alt.c-full > g path, .gx.view-c g.alt.c-full > g rect { stroke:var(--good); stroke-width:3; }
+.gx.view-c g.alt.c-full text.comment { fill:var(--good); font-weight:600; }
+.gx.view-c g.part.c-full path, .gx.view-c g.part.c-full rect { stroke:var(--good) !important; stroke-width:3; }
 .gx.view-m g.alt.m-zero > g path, .gx.view-m g.alt.m-zero > g rect { stroke:var(--crit); stroke-width:3; }
 .gx.view-m g.alt.m-zero text.comment { fill:var(--crit); font-weight:600; }
 .gx.view-m g.part.m-zero path, .gx.view-m g.part.m-zero rect { stroke:var(--crit) !important; stroke-width:3; }
@@ -1016,9 +1025,10 @@ definitions and how many are translated: the table view behind the charts above.
 
         def meter(v: str, t: int, n: int) -> str:
             w = 100 * t / n if n else 0
-            zero = " zero" if n and not t else ""
-            return (f'<span class="vmeter v-{v}{zero}" title="{t:,} of {n:,}"><span class="qm" aria-hidden="true">'
-                    f'<span style="width:{w:.1f}%"></span></span> <span class="num">{"✗ 0%" if zero else pct(t, n)}</span></span>')
+            state = " zero" if n and not t else " full" if n and t == n else ""
+            label = "✗ 0%" if state == " zero" else "✓ 100%" if state == " full" else pct(t, n)
+            return (f'<span class="vmeter v-{v}{state}" title="{t:,} of {n:,}"><span class="qm{state}" aria-hidden="true">'
+                    f'<span style="width:{w:.1f}%"></span></span> <span class="num">{label}</span></span>')
 
         items = []
         for r in gr["rules"]:
@@ -1051,7 +1061,7 @@ definitions and how many are translated: the table view behind the charts above.
   <label><input type="checkbox" id="rrused"> Only rules used in src/</label>
   <button type="button" id="rropen">Expand all</button> <button type="button" id="rrclose">Collapse all</button>
 </div>
-<div class="legend" aria-hidden="true"><span class="sw crit"></span><span class="lt">✗ occurs in src/, none of it modelled / run</span>{legend}<span class="sw dash"></span><span class="lt">never occurs in src/</span></div>
+<div class="legend" aria-hidden="true"><span class="sw crit"></span><span class="lt">✗ occurs in src/, none of it modelled / run</span>{legend}<span class="sw good"></span><span class="lt">✓ 100%</span><span class="sw dash"></span><span class="lt">never occurs in src/</span></div>
 <div class="rules" id="rrlist">{"".join(items)}</div>"""
 
     def treemap_svg(self, entries: list[dict], aria: str) -> str:
@@ -1228,7 +1238,7 @@ definitions and how many are translated: the table view behind the charts above.
             if not tot or not run:
                 return "off"
             f = run / tot
-            return f"q{min(4, int(5 * f)) if f < 1 else 4}"
+            return "full" if f == 1 else f"q{min(4, int(5 * f))}"
 
         sizes = (self.m.get("extraction") or {}).get("ast", {}).get("def_nodes", {})
         fns = (self.m.get("extraction") or {}).get("functions", {})
@@ -1245,11 +1255,13 @@ definitions and how many are translated: the table view behind the charts above.
         tm = self.treemap_svg(entries, "Treemap of src/ definitions by size, shaded by the share of statements executed")
         legend = ('<span class="sw off"></span><span class="lt">not executed</span>'
                   + "".join(f'<span class="sw q{i}"></span><span class="lt">{20 * i}–{20 * i + 20}%</span>'
-                            for i in range(5)))
+                            for i in range(5))
+                  + '<span class="sw good"></span><span class="lt">✓ 100%</span>')
 
         def stack(r: dict) -> str:
             t = r["total"] or 1
-            return ('<span class="stk" aria-hidden="true">'
+            full = " full" if r["total"] and r["executed"] == r["total"] else ""
+            return (f'<span class="stk{full}" aria-hidden="true">'
                     f'<span class="s-ex" style="width:{100 * r["executed"] / t:.1f}%"></span>'
                     f'<span class="s-pa" style="width:{100 * r["partial"] / t:.1f}%"></span></span>')
 
@@ -1280,6 +1292,7 @@ definitions and how many are translated: the table view behind the charts above.
 .gx .stk {{ display:inline-flex; width:140px; height:8px; border-radius:4px; background:var(--qt); overflow:hidden; vertical-align:middle;
       box-shadow:inset 0 0 0 1px color-mix(in srgb, var(--qf) 25%, transparent); }}
 .gx .stk .s-ex {{ background:var(--qf); }} .gx .stk .s-pa {{ background:var(--q0); }}
+.gx .stk.full .s-ex {{ background:var(--good); }}
 .gx .tm rect.d.q0 {{ fill:var(--q0); }} .gx .tm rect.d.q1 {{ fill:var(--q1); }} .gx .tm rect.d.q2 {{ fill:var(--q2); }}
 .gx .tm rect.d.q3 {{ fill:var(--q3); }} .gx .tm rect.d.q4 {{ fill:var(--q4); }} .gx .tm rect.d.off {{ fill:var(--off); }}
 .gx .tm text.ml.q0, .gx .tm text.ml.q1 {{ fill:#111; }}

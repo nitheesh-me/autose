@@ -27,7 +27,7 @@ from typing import Any
 THIRD = Path(__file__).resolve().parent / "third_party"
 GRAMMAR = THIRD / "python-3.11.gram"
 #: Bump when the instrumentation or the cached result's shape changes.
-VERSION = "4"
+VERSION = "5"
 
 
 def _vendored() -> None:
@@ -203,7 +203,9 @@ def _bin(t: int, n: int) -> str:
         return "alt-none"
     if not t:
         return "alt-zero"
-    return f"alt-q{min(4, int(5 * t / n)) if t < n else 4}"
+    if t == n:
+        return "alt-full"  # all of it: shown in the status green
+    return f"alt-q{min(4, int(5 * t / n))}"
 
 
 VIEWS = ("m", "c")  # modelled (in translated definitions), covered (executed by the tests)
@@ -263,7 +265,7 @@ def railroad_svg(rule: Any, views: dict[str, tuple[dict, dict]], rules: set[str]
         for v, (alts, _) in views.items():
             t, r = alts.get(i, [0, 0])
             cls.append(f"{v}-{_bin(t, t + r)[4:]}")
-            labels.append((f"{round(100 * t / (t + r))}%" if t else "✗ none") if t + r else "–")
+            labels.append(("✓ 100%" if not r else f"{round(100 * t / (t + r))}%" if t else "✗ none") if t + r else "–")
         n = sum(views[VIEWS[0]][0].get(i, [0, 0])) if VIEWS[0] in views else 0
         label = f"modelled {labels[0]} · run {labels[1]} · {n:,}" if n else "unused in src/"
         seq = R.Sequence(*(items or [R.Skip()]), R.Comment(label))
