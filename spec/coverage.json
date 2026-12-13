@@ -89,7 +89,7 @@
     "functions_mirrored": 326,
     "mirrors_diff_tested": 470,
     "mirrors_total": 654,
-    "lean_theorems": 832,
+    "lean_theorems": 833,
     "sorry_free": true,
     "headlines": {
       "missing": 1,
@@ -1197,6 +1197,7 @@
         "logic.common.memory.ArtifactTooLargeError"
       ],
       "proved_by": [
+        "AutoSE.DR.DR_004.put_over_cap_raises",
         "AutoSE.Session.Store.session_memory_hard_cap"
       ],
       "refuted_by": [],

@@ -14,6 +14,7 @@ import AutoSEModel.AgentLoop.Loop
 import AutoSEModel.AgentLoop.Memory
 import AutoSEModel.Context
 import AutoSEModel.Session.Store
+import AutoSEModel.DR.DR004Py
 
 namespace AutoSE.DR.DR_004
 
