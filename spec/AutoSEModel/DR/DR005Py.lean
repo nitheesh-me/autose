@@ -5,6 +5,9 @@ import AutoSEModel.Trace
 import PyExtracted.Src.Logic.Requirements
 import AutoSEModel.Py.Effects
 import AutoSEModel.Py.ValueLemmas
+import AutoSEModel.Py.StrLemmas
+import AutoSEModel.Pipeline.Ledger
+import PyExtracted.Src.Logic.Workflows.Staged
 
 namespace AutoSE.DR.DR_005
 
@@ -92,5 +95,32 @@ theorem extracted_keeps_planned_text (planned downstream : List Req) :
   keep_planned_text_eq planned downstream
 
 end
+
+/-- The extracted `_text_kept_feedback` is the model's `textKeptFeedback`. -/
+theorem text_kept_feedback_refines (ids : List String) :
+    Py.«logic».«workflows».«staged».«_text_kept_feedback» ids =
+      pure (String.ofList (AutoSE.Pipeline.Ledger.textKeptFeedback (ids.map String.toList))) := by
+  unfold Py.«logic».«workflows».«staged».«_text_kept_feedback» AutoSE.Pipeline.Ledger.textKeptFeedback
+  cases ids with
+  | nil => rfl
+  | cons a rest =>
+    simp only [Py.truthy, List.isEmpty_cons, Bool.false_eq_true, ite_false, Py.Str.join_eq_intercalate,
+      Bool.not_false, Bool.not_true, List.map_cons]
+    congr 1
+    apply String.ext
+    simp [String.toList_intercalate, AutoSE.Pipeline.Ledger.textFixed,
+      Py.«logic».«requirements».«REQUIREMENT_TEXT_FIXED»]
+
+/-- DR-005.c6 on the extracted `_text_kept_feedback`: the stage's feedback notes "requirement text
+is fixed by the plan" exactly when the downstream ledger gave some requirement other text. -/
+@[dr_claim "DR-005.c6"]
+theorem extracted_feedback_notes_text (ids : List String) :
+    ∃ s, Py.«logic».«workflows».«staged».«_text_kept_feedback» ids = pure s ∧
+      ("requirement text is fixed by the plan".toList <+: s.toList ↔ ids ≠ []) := by
+  refine ⟨_, text_kept_feedback_refines ids, ?_⟩
+  have := AutoSE.Pipeline.Ledger.feedback_notes_text (ids.map String.toList)
+  simp only [AutoSE.Pipeline.Ledger.textFixed] at this
+  simp only [String.toList_ofList]
+  exact this.trans (by simp)
 
 end AutoSE.DR.DR_005

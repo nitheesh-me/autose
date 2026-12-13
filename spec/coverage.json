@@ -89,7 +89,7 @@
     "functions_mirrored": 326,
     "mirrors_diff_tested": 470,
     "mirrors_total": 654,
-    "lean_theorems": 829,
+    "lean_theorems": 832,
     "sorry_free": true,
     "headlines": {
       "missing": 1,
@@ -1551,6 +1551,7 @@
         "logic.workflows.staged._text_kept_feedback"
       ],
       "proved_by": [
+        "AutoSE.DR.DR_005.extracted_feedback_notes_text",
         "AutoSE.DR.DR_005.extracted_keeps_planned_text",
         "AutoSE.Pipeline.Ledger.downstream_updates_status_only"
       ],
@@ -2327,6 +2328,7 @@
       ],
       "proved_by": [
         "AutoSE.Approval.Facts.gated_set_defined_once",
+        "AutoSE.DR.DR_012.extracted_policies",
         "AutoSE.DR.DR_012.extracted_requires_approval"
       ],
       "refuted_by": [],
@@ -3937,6 +3939,7 @@
         "logic.session.Session.approval_policy"
       ],
       "proved_by": [
+        "AutoSE.DR.DR_012.extracted_policies",
         "AutoSE.Session.Journal.edit_approval_per_session"
       ],
       "refuted_by": [],
@@ -4097,6 +4100,7 @@
         "logic.common.approval.requires_approval"
       ],
       "proved_by": [
+        "AutoSE.DR.DR_012.extracted_policies",
         "AutoSE.Tools.Stages.git_tools_read_only_everywhere"
       ],
       "refuted_by": [],
@@ -4374,6 +4378,7 @@
         "logic.persistence.FileSessionStore._path"
       ],
       "proved_by": [
+        "AutoSE.DR.DR_026.extracted_path_in_sessions_dir",
         "AutoSE.DR.DR_026.extracted_safe_id_cannot_escape",
         "AutoSE.Session.Store.safe_id_cannot_escape"
       ],

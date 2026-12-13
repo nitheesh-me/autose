@@ -24,6 +24,63 @@ theorem extracted_requires_approval (t : String) :
   simp [Py.«logic».«common».«approval».«requires_approval», approval_tools_refine,
     AutoSE.Approval.Gate.requiresApproval]
 
+set_option maxRecDepth 100000 in
+/-- The default policy and the stricter one, with the tools they gate. -/
+theorem policies_eq :
+    Py.«logic».«common».«approval».«ApprovalPolicy».«default» =
+      pure { tools := ["run_command", "web_search", "fetch_url"] } ∧
+    Py.«logic».«common».«approval».«ApprovalPolicy».«including_edits» =
+      pure { tools := ["run_command", "web_search", "fetch_url", "write_file", "edit_file"] } := by
+  constructor
+  · simp only [Py.«logic».«common».«approval».«ApprovalPolicy».«default», approval_tools_refine]; rfl
+  · unfold Py.«logic».«common».«approval».«ApprovalPolicy».«including_edits»
+    rw [approval_tools_refine]
+    have : Py.dedup (AutoSE.Approval.Gate.approvalRequired ++ Py.«logic».«common».«approval».«EDIT_APPROVAL_TOOLS») =
+      ["run_command", "web_search", "fetch_url", "write_file", "edit_file"] := by decide +kernel
+    rw [this]
+
+set_option maxRecDepth 100000 in
+/-- The extracted `ApprovalPolicy.requires`, for the default and the stricter policy. -/
+theorem extracted_policy_requires (t : String) :
+    (do let p ← Py.«logic».«common».«approval».«ApprovalPolicy».«default»
+        Py.«logic».«common».«approval».«ApprovalPolicy».«requires» p t) =
+      pure (AutoSE.Approval.Gate.requiresApproval t) ∧
+    (do let p ← Py.«logic».«common».«approval».«ApprovalPolicy».«including_edits»
+        Py.«logic».«common».«approval».«ApprovalPolicy».«requires» p t) =
+      pure (AutoSE.Approval.Gate.requiresApproval t || decide (t = "write_file") || decide (t = "edit_file")) := by
+  obtain ⟨h1, h2⟩ := policies_eq
+  rw [h1, h2]
+  simp only [pure_bind, Py.«logic».«common».«approval».«ApprovalPolicy».«requires»,
+    AutoSE.Approval.Gate.requiresApproval, AutoSE.Approval.Gate.approvalRequired]
+  constructor
+  · congr 1
+    simp only [List.contains_eq_mem, List.mem_cons, List.not_mem_nil, or_false]
+  · congr 1
+    simp only [List.contains_eq_mem, List.mem_cons, List.not_mem_nil, or_false]
+    simp [Bool.or_assoc]
+
+/-- DR-012.c1, DR-025.c1 and DR-024.c10 on the extracted `ApprovalPolicy`: the default policy gates
+exactly the one shared set (the model's `requiresApproval`), so `git_status`, `git_diff` and
+`git_log` are not gated; the stricter one a workspace opts into adds `write_file` and `edit_file`,
+as a policy value of its own, not a change to the shared set. -/
+@[dr_claim "DR-012.c1" "DR-025.c1" "DR-024.c10"]
+theorem extracted_policies (t : String) :
+    (do let p ← Py.«logic».«common».«approval».«ApprovalPolicy».«default»
+        Py.«logic».«common».«approval».«ApprovalPolicy».«requires» p t) =
+      pure (AutoSE.Approval.Gate.requiresApproval t) ∧
+    (t ∈ ["git_status", "git_diff", "git_log"] →
+      (do let p ← Py.«logic».«common».«approval».«ApprovalPolicy».«default»
+          Py.«logic».«common».«approval».«ApprovalPolicy».«requires» p t) = pure false) ∧
+    (do let p ← Py.«logic».«common».«approval».«ApprovalPolicy».«including_edits»
+        Py.«logic».«common».«approval».«ApprovalPolicy».«requires» p t) =
+      pure (AutoSE.Approval.Gate.requiresApproval t || decide (t = "write_file") ||
+        decide (t = "edit_file")) := by
+  obtain ⟨h1, h2⟩ := extracted_policy_requires t
+  refine ⟨h1, fun ht => ?_, h2⟩
+  rw [h1]; congr 1
+  simp only [List.mem_cons, List.not_mem_nil, or_false] at ht
+  rcases ht with rfl | rfl | rfl <;> decide
+
 section
 open Py Py.Effects
 

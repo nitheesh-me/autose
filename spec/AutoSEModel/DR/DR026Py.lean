@@ -133,4 +133,25 @@ theorem extracted_dropped_content_keeps_kind (c : Py.«logic».«common».«chan
 
 end
 
+section
+open Py Py.Effects
+
+/-- The file name `_path` joins onto the sessions directory: one component, `<safe>.json`. -/
+def SafeName (c : Py.Call) : Prop :=
+  c.name = "pathlib.Path.__truediv__" → ∃ root out, c.args = [root, .str (out ++ ".json")] ∧
+    '/' ∉ out.toList ∧ '.' ∉ out.toList ∧ '\\' ∉ out.toList ∧ out.toList ≠ []
+
+/-- DR-026.c5 on the extracted `FileSessionStore._path`: the only path it builds is the sessions
+directory joined with `<id reduced>.json`, one component with no separator or dot of its own. -/
+@[dr_claim "DR-026.c5"]
+theorem extracted_path_in_sessions_dir (self : Value) (sid : String) :
+    Calls (Py.«logic».«persistence».«FileSessionStore».«_path» self sid) SafeName := by
+  unfold Py.«logic».«persistence».«FileSessionStore».«_path»
+  obtain ⟨out, hout, h1, h2, h3, h4⟩ := extracted_safe_id_cannot_escape sid
+  simp only [hout, pure_bind]
+  exact triple_seq (triple_of_silent (silent_getAttr _ _)) fun root =>
+    triple_ext _ _ fun _ => ⟨root, out, rfl, h1, h2, h3, h4⟩
+
+end
+
 end AutoSE.DR.DR_026
