@@ -23,7 +23,7 @@ instance : Py.ToValue Py.«logic».«workflows».«base».«UnavailableTierError
 instance : Py.FromValue Py.«logic».«workflows».«base».«UnavailableTierError» where
   fromValue
   | .record _ fs => do pure {  }
-  | v => v.typeError "expected logic.workflows.base.UnavailableTierError, got"
+  | v => v.castError "expected logic.workflows.base.UnavailableTierError, got"
 
 structure Py.«logic».«workflows».«base».«WorkflowOutcome» where
   «tier» : String
@@ -45,7 +45,7 @@ instance : Py.ToValue Py.«logic».«workflows».«base».«WorkflowOutcome» :=
 instance : Py.FromValue Py.«logic».«workflows».«base».«WorkflowOutcome» where
   fromValue
   | .record _ fs => do pure { «tier» := (← Py.fieldOf "logic.workflows.base.WorkflowOutcome" fs "tier"), «answer» := (← Py.fieldOf "logic.workflows.base.WorkflowOutcome" fs "answer"), «stop_reason» := (← Py.fieldOf "logic.workflows.base.WorkflowOutcome" fs "stop_reason"), «usage» := (← Py.fieldOf "logic.workflows.base.WorkflowOutcome" fs "usage"), «artifacts» := (← Py.fieldOf "logic.workflows.base.WorkflowOutcome" fs "artifacts"), «files_changed» := (← Py.fieldOf "logic.workflows.base.WorkflowOutcome" fs "files_changed"), «changes» := (← Py.fieldOf "logic.workflows.base.WorkflowOutcome" fs "changes"), «requirements» := (← Py.fieldOf "logic.workflows.base.WorkflowOutcome" fs "requirements"), «route» := (← Py.fieldOf "logic.workflows.base.WorkflowOutcome" fs "route") }
-  | v => v.typeError "expected logic.workflows.base.WorkflowOutcome, got"
+  | v => v.castError "expected logic.workflows.base.WorkflowOutcome, got"
 
 instance : Py.PyObject Py.«logic».«workflows».«base».«WorkflowOutcome» where
   typeName := "WorkflowOutcome"

@@ -27,7 +27,7 @@ instance : Py.ToValue Py.«logic».«workflows».«staged».«WorkflowBounds» :
 instance : Py.FromValue Py.«logic».«workflows».«staged».«WorkflowBounds» where
   fromValue
   | .record _ fs => do pure { «max_validation_iterations» := (← Py.fieldOf "logic.workflows.staged.WorkflowBounds" fs "max_validation_iterations"), «time_budget_seconds» := (← Py.fieldOf "logic.workflows.staged.WorkflowBounds" fs "time_budget_seconds"), «max_format_retries» := (← Py.fieldOf "logic.workflows.staged.WorkflowBounds" fs "max_format_retries"), «max_tool_rounds» := (← Py.fieldOf "logic.workflows.staged.WorkflowBounds" fs "max_tool_rounds") }
-  | v => v.typeError "expected logic.workflows.staged.WorkflowBounds, got"
+  | v => v.castError "expected logic.workflows.staged.WorkflowBounds, got"
 
 def Py.«logic».«workflows».«staged».«DEFAULT_BOUNDS» : Py.«logic».«workflows».«staged».«WorkflowBounds» :=
   ({ «max_validation_iterations» := Py.«logic».«limits».«UNLIMITED», «time_budget_seconds» := (Float.ofInt Py.«logic».«limits».«UNLIMITED»), «max_format_retries» := Py.«logic».«limits».«UNLIMITED», «max_tool_rounds» := Py.«logic».«limits».«UNLIMITED» } : Py.«logic».«workflows».«staged».«WorkflowBounds»)
@@ -47,6 +47,13 @@ def Py.«logic».«workflows».«staged».«RETRY_PAUSE_SECONDS» : Float :=
 def Py.«logic».«workflows».«staged».«SAME_FAILURE_LIMIT» : Int :=
   5
 
+
+def Py.«logic».«workflows».«staged».«StagedWorkflow».«_final_answer» («self» : Py.Value) («memory» : Py.Value) : Py.M String := do
+  let mut «parts» : (List String) := default
+  «parts» := (← (do let __v2 ← (do let __b1 ← Py.«logic».«common».«memory».«RequestMemory».«get» «memory» "execution_summary" ""; (do if (← Py.__bool__ __b1) then pure __b1 else Py.«logic».«common».«memory».«RequestMemory».«get» «memory» "plan" "")); pure ([__v2])))
+  if (← (do let __v4 ← (do let __v3 ← Py.getAttr «memory» "requirements"; (Py.fromValue __v3 : Py.M (List Py.Value))); Py.__bool__ __v4)) then
+    «parts» := (← (do let __v9 ← (do let __v8 ← (do let __v7 ← (do let __v6 ← Py.getAttr «memory» "requirements"; (Py.fromValue __v6 : Py.M (List Py.Value))); (Py.fromValue (Py.toValue (__v7 : (List Py.Value))) : Py.M (List Py.«logic».«requirements».«Requirement»))); Py.«logic».«requirements».«summarise» __v8); pure («parts» ++ [__v9])))
+  return (← (do let __v11 ← (do let __v10 ← (List.flatten <$> («parts»).mapM (fun «part» => (do if (← Py.__bool__ «part») then pure [«part»] else pure []))); pure ((Py.Str.join "\n\n" __v10))); pure ((Py.Str.strip __v11))))
 
 def Py.«logic».«workflows».«staged».«StagedWorkflow».«_index_of» («self» : Py.Value) («stage» : String) : Py.M Int := do
   return (← (do if (← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "_stages"; (Py.fromValue __v1 : Py.M (List String))); pure ((__v2.contains «stage»)))) then (do let __v4 ← (do let __v3 ← Py.getAttr «self» "_stages"; (Py.fromValue __v3 : Py.M (List String))); Py.List.index __v4 «stage») else pure 0))

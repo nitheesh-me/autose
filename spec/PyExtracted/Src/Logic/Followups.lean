@@ -19,7 +19,7 @@ instance : Py.ToValue Py.«logic».«followups».«FollowUp» := ⟨fun x => .re
 instance : Py.FromValue Py.«logic».«followups».«FollowUp» where
   fromValue
   | .record _ fs => do pure { «label» := (← Py.fieldOf "logic.followups.FollowUp" fs "label"), «prompt» := (← Py.fieldOf "logic.followups.FollowUp" fs "prompt") }
-  | v => v.typeError "expected logic.followups.FollowUp, got"
+  | v => v.castError "expected logic.followups.FollowUp, got"
 
 instance : Py.PyObject Py.«logic».«followups».«FollowUp» where
   typeName := "FollowUp"

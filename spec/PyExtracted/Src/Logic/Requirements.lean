@@ -36,7 +36,7 @@ instance : Py.ToValue Py.«logic».«requirements».«Requirement» := ⟨fun x 
 instance : Py.FromValue Py.«logic».«requirements».«Requirement» where
   fromValue
   | .record _ fs => do pure { «id» := (← Py.fieldOf "logic.requirements.Requirement" fs "id"), «description» := (← Py.fieldOf "logic.requirements.Requirement" fs "description"), «status» := (← Py.fieldOf "logic.requirements.Requirement" fs "status"), «evidence» := (← Py.fieldOf "logic.requirements.Requirement" fs "evidence") }
-  | v => v.typeError "expected logic.requirements.Requirement, got"
+  | v => v.castError "expected logic.requirements.Requirement, got"
 
 instance : Py.PyObject Py.«logic».«requirements».«Requirement» where
   typeName := "Requirement"
@@ -69,7 +69,7 @@ instance : Py.ToValue Py.«logic».«requirements».«RequirementsFormatError» 
 instance : Py.FromValue Py.«logic».«requirements».«RequirementsFormatError» where
   fromValue
   | .record _ fs => do pure {  }
-  | v => v.typeError "expected logic.requirements.RequirementsFormatError, got"
+  | v => v.castError "expected logic.requirements.RequirementsFormatError, got"
 
 def Py.«logic».«requirements».«VALIDATE_LEDGER_INSTRUCTION» : String :=
   "\nREQUIREMENTS LEDGER (mandatory, exact format):\nEnd your report with exactly one `## REQUIREMENTS STATUS` section, carrying\n**exactly** the requirement IDs you were given — never add, drop, split, or\nrename one — followed by a single VERDICT line:\n\n## REQUIREMENTS STATUS\n- R1 [Verified] — Same description you were given — Evidence: what you checked\n- R2 [Failed] — Same description you were given — Evidence: what was wrong\n- R3 [Unverified] — Same description you were given — Evidence: why no check ran\n\nVERDICT: PASS\nor\nVERDICT: FAIL execute — one sentence saying what must change\n\nAllowed statuses: Verified, Failed, Unverified. Mark `Verified` only for\nsomething you actually confirmed by reading the file, running a command, or\nfrom the diff or command output AutoSE put in your input — not because the\nimplementation claimed it. `Failed` means you observed a defect;\n`Unverified` means you could not get a check to run, which is never a pass. The VERDICT target is one of design, plan, or\nexecute.\n"
@@ -121,6 +121,17 @@ def Py.«logic».«requirements».«strip_requirements_section» («text» : Str
   if (← Py.__bool__ «next_heading») then
     return (← (do let __v16 ← (do let __v14 ← (do let __v11 ← (do let __v10 ← Py.ext "re.Match.start" [«heading»]; (Py.fromValue __v10 : Py.M Int)); pure ((Py.Str.slice «text» none (some __v11)))); let __v15 ← (do let __v13 ← (do let __v12 ← Py.ext "re.Match.start" [«next_heading»]; (Py.fromValue __v12 : Py.M Int)); pure ((Py.Str.slice «text» (some __v13) none))); pure ((__v14 ++ __v15))); pure ((Py.Str.strip __v16))))
   return (← (do let __v19 ← (do let __v18 ← (do let __v17 ← Py.ext "re.Match.start" [«heading»]; (Py.fromValue __v17 : Py.M Int)); pure ((Py.Str.slice «text» none (some __v18)))); pure ((Py.Str.rstrip __v19))))
+
+def Py.«logic».«requirements».«summarise» («requirements» : (List Py.«logic».«requirements».«Requirement»)) : Py.M String := do
+  let mut «counts» : (Py.Dict String Int) := default
+  let mut «parts» : (List String) := default
+  if !(Py.truthy «requirements») then
+    return "no requirements"
+  «counts» := (Py.Dict.ofList [])
+  for «item» in «requirements» do
+    «counts» := «counts».set «item».«status» ((«counts».getD «item».«status» 0) + 1)
+  «parts» := (← (List.flatten <$> ((← Py.sortByKey (fun (__x : (String × Int)) => (pure (Py.toValue (__x : (String × Int))) : Py.M Py.Value)) false («counts».items))).mapM (fun («status», «count») => pure [(Py.PyStr.str «count» ++ " " ++ (Py.Str.lower «status»))])))
+  return (← (do let __v3 ← (do let __v2 ← (do let __v1 ← Py.len «requirements»; pure (Py.PyStr.str __v1)); pure ((__v2 ++ " requirement(s): "))); pure ((__v3 ++ (Py.Str.join ", " «parts»)))))
 
 def Py.«logic».«requirements».«unverified_ids» («requirements» : (List Py.«logic».«requirements».«Requirement»)) : Py.M (List String) := do
   return (← (List.flatten <$> («requirements»).mapM (fun «item» => (do if (← (do let __v1 ← Py.«logic».«requirements».«Requirement».«is_verified» «item»; pure (!__v1))) then pure [«item».«id»] else pure []))))

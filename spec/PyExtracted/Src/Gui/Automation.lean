@@ -19,7 +19,7 @@ instance : Py.ToValue Py.«gui».«automation».«SkippedRun» := ⟨fun x => .r
 instance : Py.FromValue Py.«gui».«automation».«SkippedRun» where
   fromValue
   | .record _ fs => do pure {  }
-  | v => v.typeError "expected gui.automation.SkippedRun, got"
+  | v => v.castError "expected gui.automation.SkippedRun, got"
 
 def Py.«gui».«automation».«TICK_SECONDS» : Float :=
   (30.0 : Float)

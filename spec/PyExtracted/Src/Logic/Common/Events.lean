@@ -27,7 +27,7 @@ instance : Py.ToValue Py.«logic».«common».«events».«Event» := ⟨fun x =
 instance : Py.FromValue Py.«logic».«common».«events».«Event» where
   fromValue
   | .record _ fs => do pure { «type» := (← Py.fieldOf "logic.common.events.Event" fs "type"), «message» := (← Py.fieldOf "logic.common.events.Event" fs "message"), «data» := (← Py.fieldOf "logic.common.events.Event" fs "data"), «timestamp» := (← Py.fieldOf "logic.common.events.Event" fs "timestamp") }
-  | v => v.typeError "expected logic.common.events.Event, got"
+  | v => v.castError "expected logic.common.events.Event, got"
 
 instance : Py.PyObject Py.«logic».«common».«events».«Event» where
   typeName := "Event"

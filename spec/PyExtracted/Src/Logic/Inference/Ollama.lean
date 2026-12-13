@@ -43,7 +43,7 @@ instance : Py.ToValue Py.«logic».«inference».«ollama».«_Loaded» := ⟨fu
 instance : Py.FromValue Py.«logic».«inference».«ollama».«_Loaded» where
   fromValue
   | .record _ fs => do pure { «context_length» := (← Py.fieldOf "logic.inference.ollama._Loaded" fs "context_length"), «gpu_fraction» := (← Py.fieldOf "logic.inference.ollama._Loaded" fs "gpu_fraction") }
-  | v => v.typeError "expected logic.inference.ollama._Loaded, got"
+  | v => v.castError "expected logic.inference.ollama._Loaded, got"
 
 instance : Py.PyObject Py.«logic».«inference».«ollama».«_Loaded» where
   typeName := "_Loaded"

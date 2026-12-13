@@ -37,7 +37,7 @@ instance : Py.ToValue Py.«logic».«common».«trace».«RunTrace» := ⟨fun x
 instance : Py.FromValue Py.«logic».«common».«trace».«RunTrace» where
   fromValue
   | .record _ fs => do pure { «started_at» := (← Py.fieldOf "logic.common.trace.RunTrace" fs "started_at"), «finished_at» := (← Py.fieldOf "logic.common.trace.RunTrace" fs "finished_at"), «stages» := (← Py.fieldOf "logic.common.trace.RunTrace" fs "stages"), «stage_times» := (← Py.fieldOf "logic.common.trace.RunTrace" fs "stage_times"), «steps» := (← Py.fieldOf "logic.common.trace.RunTrace" fs "steps"), «rounds» := (← Py.fieldOf "logic.common.trace.RunTrace" fs "rounds"), «ledger» := (← Py.fieldOf "logic.common.trace.RunTrace" fs "ledger"), «dropped_steps» := (← Py.fieldOf "logic.common.trace.RunTrace" fs "dropped_steps"), «dropped_after» := (← Py.fieldOf "logic.common.trace.RunTrace" fs "dropped_after"), «dropped_rounds» := (← Py.fieldOf "logic.common.trace.RunTrace" fs "dropped_rounds") }
-  | v => v.typeError "expected logic.common.trace.RunTrace, got"
+  | v => v.castError "expected logic.common.trace.RunTrace, got"
 
 instance : Py.PyObject Py.«logic».«common».«trace».«RunTrace» where
   typeName := "RunTrace"

@@ -31,7 +31,7 @@ instance : Py.ToValue Py.«logic».«common».«agent».«AgentResult» := ⟨fu
 instance : Py.FromValue Py.«logic».«common».«agent».«AgentResult» where
   fromValue
   | .record _ fs => do pure { «content» := (← Py.fieldOf "logic.common.agent.AgentResult" fs "content"), «stop_reason» := (← Py.fieldOf "logic.common.agent.AgentResult" fs "stop_reason"), «rounds» := (← Py.fieldOf "logic.common.agent.AgentResult" fs "rounds"), «tool_calls» := (← Py.fieldOf "logic.common.agent.AgentResult" fs "tool_calls"), «usage» := (← Py.fieldOf "logic.common.agent.AgentResult" fs "usage"), «context_metrics» := (← Py.fieldOf "logic.common.agent.AgentResult" fs "context_metrics") }
-  | v => v.typeError "expected logic.common.agent.AgentResult, got"
+  | v => v.castError "expected logic.common.agent.AgentResult, got"
 
 instance : Py.PyObject Py.«logic».«common».«agent».«AgentResult» where
   typeName := "AgentResult"
@@ -155,7 +155,7 @@ instance : Py.ToValue Py.«logic».«common».«agent».«_RoundCancelled» := �
 instance : Py.FromValue Py.«logic».«common».«agent».«_RoundCancelled» where
   fromValue
   | .record _ fs => do pure {  }
-  | v => v.typeError "expected logic.common.agent._RoundCancelled, got"
+  | v => v.castError "expected logic.common.agent._RoundCancelled, got"
 
 def Py.«logic».«common».«agent».«_STALLED_NOTICE» : String :=
   "{name} stopped after {rounds} rounds in a row that learned nothing new — it kept re-reading what it had already been given instead of answering"

@@ -19,7 +19,7 @@ instance : Py.ToValue Py.«logic».«common».«allowances».«Allowance» := �
 instance : Py.FromValue Py.«logic».«common».«allowances».«Allowance» where
   fromValue
   | .record _ fs => do pure { «tool» := (← Py.fieldOf "logic.common.allowances.Allowance" fs "tool"), «pattern» := (← Py.fieldOf "logic.common.allowances.Allowance" fs "pattern") }
-  | v => v.typeError "expected logic.common.allowances.Allowance, got"
+  | v => v.castError "expected logic.common.allowances.Allowance, got"
 
 instance : Py.PyObject Py.«logic».«common».«allowances».«Allowance» where
   typeName := "Allowance"
@@ -59,7 +59,7 @@ instance : Py.ToValue Py.«logic».«common».«allowances».«AllowanceOffer» 
 instance : Py.FromValue Py.«logic».«common».«allowances».«AllowanceOffer» where
   fromValue
   | .record _ fs => do pure { «allowance» := (← Py.fieldOf "logic.common.allowances.AllowanceOffer" fs "allowance"), «reason» := (← Py.fieldOf "logic.common.allowances.AllowanceOffer" fs "reason") }
-  | v => v.typeError "expected logic.common.allowances.AllowanceOffer, got"
+  | v => v.castError "expected logic.common.allowances.AllowanceOffer, got"
 
 instance : Py.PyObject Py.«logic».«common».«allowances».«AllowanceOffer» where
   typeName := "AllowanceOffer"

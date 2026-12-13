@@ -22,7 +22,7 @@ instance : Py.ToValue Py.«logic».«workflows».«run_changes».«RunChanges» 
 instance : Py.FromValue Py.«logic».«workflows».«run_changes».«RunChanges» where
   fromValue
   | .record _ fs => do pure { «section» := (← Py.fieldOf "logic.workflows.run_changes.RunChanges" fs "section") }
-  | v => v.typeError "expected logic.workflows.run_changes.RunChanges, got"
+  | v => v.castError "expected logic.workflows.run_changes.RunChanges, got"
 
 instance : Py.PyObject Py.«logic».«workflows».«run_changes».«RunChanges» where
   typeName := "RunChanges"

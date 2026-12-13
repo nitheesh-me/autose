@@ -29,7 +29,7 @@ instance : Py.ToValue Py.«logic».«connections».«Connection» := ⟨fun x =>
 instance : Py.FromValue Py.«logic».«connections».«Connection» where
   fromValue
   | .record _ fs => do pure { «provider» := (← Py.fieldOf "logic.connections.Connection" fs "provider"), «description» := (← Py.fieldOf "logic.connections.Connection" fs "description"), «is_local» := (← Py.fieldOf "logic.connections.Connection" fs "is_local"), «requires_api_key» := (← Py.fieldOf "logic.connections.Connection" fs "requires_api_key"), «key» := (← Py.fieldOf "logic.connections.Connection" fs "key"), «base_url» := (← Py.fieldOf "logic.connections.Connection" fs "base_url"), «reachable» := (← Py.fieldOf "logic.connections.Connection" fs "reachable"), «models» := (← Py.fieldOf "logic.connections.Connection" fs "models"), «error» := (← Py.fieldOf "logic.connections.Connection" fs "error"), «serves_requested_window» := (← Py.fieldOf "logic.connections.Connection" fs "serves_requested_window") }
-  | v => v.typeError "expected logic.connections.Connection, got"
+  | v => v.castError "expected logic.connections.Connection, got"
 
 instance : Py.PyObject Py.«logic».«connections».«Connection» where
   typeName := "Connection"

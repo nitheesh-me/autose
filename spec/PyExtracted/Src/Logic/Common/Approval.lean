@@ -22,7 +22,7 @@ instance : Py.ToValue Py.«logic».«common».«approval».«ApprovalDecision» 
 instance : Py.FromValue Py.«logic».«common».«approval».«ApprovalDecision» where
   fromValue
   | .record _ fs => do pure { «approved» := (← Py.fieldOf "logic.common.approval.ApprovalDecision" fs "approved"), «reason» := (← Py.fieldOf "logic.common.approval.ApprovalDecision" fs "reason") }
-  | v => v.typeError "expected logic.common.approval.ApprovalDecision, got"
+  | v => v.castError "expected logic.common.approval.ApprovalDecision, got"
 
 instance : Py.PyObject Py.«logic».«common».«approval».«ApprovalDecision» where
   typeName := "ApprovalDecision"
@@ -51,7 +51,7 @@ instance : Py.ToValue Py.«logic».«common».«approval».«ApprovalPolicy» :=
 instance : Py.FromValue Py.«logic».«common».«approval».«ApprovalPolicy» where
   fromValue
   | .record _ fs => do pure { «tools» := (← Py.fieldOf "logic.common.approval.ApprovalPolicy" fs "tools") }
-  | v => v.typeError "expected logic.common.approval.ApprovalPolicy, got"
+  | v => v.castError "expected logic.common.approval.ApprovalPolicy, got"
 
 def Py.«logic».«common».«approval».«ApprovalPolicy».«default»  : Py.M Py.«logic».«common».«approval».«ApprovalPolicy» := do
   return ({ «tools» := Py.«logic».«common».«approval».«APPROVAL_REQUIRED_TOOLS» } : Py.«logic».«common».«approval».«ApprovalPolicy»)
@@ -78,7 +78,7 @@ instance : Py.ToValue Py.«logic».«common».«approval».«ApprovalRequest» :
 instance : Py.FromValue Py.«logic».«common».«approval».«ApprovalRequest» where
   fromValue
   | .record _ fs => do pure { «tool_name» := (← Py.fieldOf "logic.common.approval.ApprovalRequest" fs "tool_name"), «arguments» := (← Py.fieldOf "logic.common.approval.ApprovalRequest" fs "arguments") }
-  | v => v.typeError "expected logic.common.approval.ApprovalRequest, got"
+  | v => v.castError "expected logic.common.approval.ApprovalRequest, got"
 
 instance : Py.PyObject Py.«logic».«common».«approval».«ApprovalRequest» where
   typeName := "ApprovalRequest"

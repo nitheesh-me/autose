@@ -18,7 +18,7 @@ instance : Py.ToValue Py.«logic».«errors».«AutoSEError» := ⟨fun x => .re
 instance : Py.FromValue Py.«logic».«errors».«AutoSEError» where
   fromValue
   | .record _ fs => do pure {  }
-  | v => v.typeError "expected logic.errors.AutoSEError, got"
+  | v => v.castError "expected logic.errors.AutoSEError, got"
 
 structure Py.«logic».«errors».«ConfigurationError» where
 
@@ -32,7 +32,7 @@ instance : Py.ToValue Py.«logic».«errors».«ConfigurationError» := ⟨fun x
 instance : Py.FromValue Py.«logic».«errors».«ConfigurationError» where
   fromValue
   | .record _ fs => do pure {  }
-  | v => v.typeError "expected logic.errors.ConfigurationError, got"
+  | v => v.castError "expected logic.errors.ConfigurationError, got"
 
 structure Py.«logic».«errors».«ContextBudgetError» where
 
@@ -46,7 +46,7 @@ instance : Py.ToValue Py.«logic».«errors».«ContextBudgetError» := ⟨fun x
 instance : Py.FromValue Py.«logic».«errors».«ContextBudgetError» where
   fromValue
   | .record _ fs => do pure {  }
-  | v => v.typeError "expected logic.errors.ContextBudgetError, got"
+  | v => v.castError "expected logic.errors.ContextBudgetError, got"
 
 structure Py.«logic».«errors».«InferenceError» where
 
@@ -60,7 +60,7 @@ instance : Py.ToValue Py.«logic».«errors».«InferenceError» := ⟨fun x => 
 instance : Py.FromValue Py.«logic».«errors».«InferenceError» where
   fromValue
   | .record _ fs => do pure {  }
-  | v => v.typeError "expected logic.errors.InferenceError, got"
+  | v => v.castError "expected logic.errors.InferenceError, got"
 
 structure Py.«logic».«errors».«InferenceTimeoutError» where
 
@@ -74,7 +74,7 @@ instance : Py.ToValue Py.«logic».«errors».«InferenceTimeoutError» := ⟨fu
 instance : Py.FromValue Py.«logic».«errors».«InferenceTimeoutError» where
   fromValue
   | .record _ fs => do pure {  }
-  | v => v.typeError "expected logic.errors.InferenceTimeoutError, got"
+  | v => v.castError "expected logic.errors.InferenceTimeoutError, got"
 
 
 
@@ -96,7 +96,7 @@ instance : Py.ToValue Py.«logic».«errors».«ProviderContextLengthError» := 
 instance : Py.FromValue Py.«logic».«errors».«ProviderContextLengthError» where
   fromValue
   | .record _ fs => do pure {  }
-  | v => v.typeError "expected logic.errors.ProviderContextLengthError, got"
+  | v => v.castError "expected logic.errors.ProviderContextLengthError, got"
 
 structure Py.«logic».«errors».«ProviderRateLimitError» where
 
@@ -110,7 +110,7 @@ instance : Py.ToValue Py.«logic».«errors».«ProviderRateLimitError» := ⟨f
 instance : Py.FromValue Py.«logic».«errors».«ProviderRateLimitError» where
   fromValue
   | .record _ fs => do pure {  }
-  | v => v.typeError "expected logic.errors.ProviderRateLimitError, got"
+  | v => v.castError "expected logic.errors.ProviderRateLimitError, got"
 
 
 def Py.«logic».«errors».«RunCancelled».«__init__» («self» : Py.Value) («message» : String) («stage» : String) («reason» : String) : Py.M Unit := do
@@ -150,7 +150,7 @@ instance : Py.ToValue Py.«logic».«errors».«WorkspaceEscapeError» := ⟨fun
 instance : Py.FromValue Py.«logic».«errors».«WorkspaceEscapeError» where
   fromValue
   | .record _ fs => do pure {  }
-  | v => v.typeError "expected logic.errors.WorkspaceEscapeError, got"
+  | v => v.castError "expected logic.errors.WorkspaceEscapeError, got"
 
 def Py.«logic».«errors».«__all__» : (List String) :=
   ["AutoSEError", "ConfigurationError", "WorkspaceEscapeError", "InferenceError", "InferenceTimeoutError", "ProviderContextLengthError", "ProviderRateLimitError", "ContextBudgetError", "StageExecutionError", "WorkflowBoundExhausted", "IterationBudgetExhausted", "TimeBudgetExhausted", "RunCancelled"]

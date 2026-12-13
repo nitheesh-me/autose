@@ -61,7 +61,7 @@ class LTy:
             return "Unit"
         if k == "float":
             return "Float"
-        if k in ("any", "ext", "ref"):
+        if k in ("any", "ext", "ref", "cref"):
             return "Py.Value"
         if k == "exc":
             return "Py.Exc"
@@ -88,6 +88,8 @@ class LTy:
             return {"kind": "user", "name": self.pyname}
         if self.kind == "ref":
             return {"kind": "ref", "name": self.pyname}
+        if self.kind == "cref":
+            return self.args[0].json()  # the tests pass (and compare) the container itself
         if self.kind == "ext":
             out: dict = {"kind": "ext", "name": self.name}
             if self.args:
@@ -217,6 +219,8 @@ class FnResult:
     is_method_of: str = ""
     kind: str = "function"  # function method staticmethod property const
     kwonly: list[str] = field(default_factory=list)
+    #: Container parameters the function mutates (on the heap; the tests compare them after).
+    inout: list[str] = field(default_factory=list)
     #: The `*args` and `**kwargs` parameters, by name, for the tests to spread.
     varargs: str = ""
     varkw: str = ""
@@ -415,6 +419,101 @@ class Translator:
             walk(f.body.body, full)
         return out
 
+    # ---------------------------------------------------------------- in-out parameters
+    @staticmethod
+    def container_cls(t: T.Type | None) -> str | None:
+        """`builtins.list`/`dict`/`set` for a parameter typed as one of them, else None."""
+        p = get_proper_type(t) if t is not None else None
+        if isinstance(p, T.Instance) and p.type.fullname in ("builtins.list", "builtins.dict", "builtins.set"):
+            return p.type.fullname
+        return None
+
+    def inout_params(self, fullname: str) -> set[str]:
+        """The container parameters a function mutates, itself or through the functions it passes
+        them to: such a parameter is a container on the heap (see `Py.box`), so the caller sees the
+        mutation, raise or not, as in Python."""
+        if not hasattr(self, "_inout"):
+            self._inout = self._compute_inout()
+        return self._inout.get(fullname, set())
+
+    def _callee(self, e: N.CallExpr) -> tuple[str, int] | None:
+        """The `src/` function a call names, and how many leading parameters the call does not fill
+        (a bound method's `self`)."""
+        c = e.callee
+        node = c.node if isinstance(c, (N.NameExpr, N.MemberExpr)) else None
+        f = node.func if isinstance(node, N.Decorator) else node
+        if not isinstance(f, N.FuncDef) or f.fullname not in self.funcs:
+            return None
+        bound = isinstance(c, N.MemberExpr) and _owner(f) is not None and not f.is_static and \
+            not (isinstance(c.expr, N.NameExpr) and isinstance(c.expr.node, N.TypeInfo))
+        return f.fullname, 1 if bound or f.is_class else 0
+
+    def _compute_inout(self) -> dict[str, set[str]]:
+        direct: dict[str, set[str]] = {}
+        edges: list[tuple[str, str, str, str]] = []  # (f, p) is in-out if (g, q) is
+        for full, f in self.funcs.items():
+            if not isinstance(f.type, T.CallableType):
+                continue
+            cands = {a.variable.name for i, a in enumerate(f.arguments)
+                     if i < len(f.type.arg_types) and a.kind in (N.ARG_POS, N.ARG_OPT, N.ARG_NAMED, N.ARG_NAMED_OPT)
+                     and self.container_cls(f.type.arg_types[i])}
+            if _owner(f) is not None and not f.is_static and f.arguments:
+                cands.discard(f.arguments[0].variable.name)
+            d: set[str] = set()
+
+            def expr(e: N.Expression, d: set[str] = d, cands: set[str] = cands, full: str = full) -> None:
+                if isinstance(e, N.CallExpr):
+                    c = e.callee
+                    if isinstance(c, N.MemberExpr) and isinstance(c.expr, N.NameExpr) and \
+                            c.expr.name in cands and c.name in MUTATING_METHODS:
+                        d.add(c.expr.name)
+                    callee = self._callee(e)
+                    if callee is not None:
+                        g, skip = callee
+                        gargs = self.funcs[g].arguments[skip:]
+                        for j, (a, k, nm) in enumerate(zip(e.args, e.arg_kinds, e.arg_names, strict=False)):
+                            if isinstance(a, N.NameExpr) and a.name in cands:
+                                if k == N.ARG_POS and j < len(gargs):
+                                    edges.append((full, a.name, g, gargs[j].variable.name))
+                                elif k == N.ARG_NAMED and nm:
+                                    edges.append((full, a.name, g, nm))
+                for child in _children(e):
+                    expr(child)
+
+            def stmts(ss: list[N.Statement], d: set[str] = d, cands: set[str] = cands) -> None:
+                for st_ in ss:
+                    if isinstance(st_, N.AssignmentStmt):
+                        for lv in st_.lvalues:
+                            if isinstance(lv, N.IndexExpr) and isinstance(lv.base, N.NameExpr) and lv.base.name in cands:
+                                d.add(lv.base.name)
+                            expr(lv)
+                        expr(st_.rvalue)
+                    elif isinstance(st_, N.DelStmt):
+                        if isinstance(st_.expr, N.IndexExpr) and isinstance(st_.expr.base, N.NameExpr) and \
+                                st_.expr.base.name in cands:
+                            d.add(st_.expr.base.name)
+                    elif isinstance(st_, N.OperatorAssignmentStmt):
+                        if isinstance(st_.lvalue, N.NameExpr) and st_.lvalue.name in cands:
+                            d.add(st_.lvalue.name)
+                        expr(st_.rvalue)
+                    else:
+                        for e in _stmt_exprs(st_):
+                            expr(e)
+                    for blk in _sub_blocks(st_):
+                        stmts(blk.body)
+
+            stmts(f.body.body)
+            direct[full] = d
+        inout = {k: set(v) for k, v in direct.items()}
+        changed = True
+        while changed:
+            changed = False
+            for f, p, g, q in edges:
+                if q in inout.get(g, set()) and p not in inout.setdefault(f, set()):
+                    inout[f].add(p)
+                    changed = True
+        return inout
+
     # ---------------------------------------------------------------- ownership
     def fresh_expr(self, e: N.Expression, fresh_locals: set[str] | None = None) -> bool:
         """Whether ``e`` evaluates to a container nothing else refers to: a literal, a
@@ -584,7 +683,7 @@ class Translator:
                             f"instance : Py.Opaque {ln} := ⟨⟩\n\n"
                             f"instance : Py.ToValue {ln} where\n  toValue\n{to_arms}\n\n"
                             f"instance : Py.FromValue {ln} where\n  fromValue\n{from_arms}\n"
-                            f"  | v => v.typeError \"expected {fullname}, got\"\n")
+                            f"  | v => v.castError \"expected {fullname}, got\"\n")
                 res.enum_members = members
                 res.kind = "enum"
             else:
@@ -632,7 +731,7 @@ class Translator:
                             f"instance : Py.FromValue {ln} where\n"
                             f"  fromValue\n"
                             f"  | .record _ fs => do pure {{ {from_fields} }}\n"
-                            f"  | v => v.typeError \"expected {fullname}, got\"\n")
+                            f"  | v => v.castError \"expected {fullname}, got\"\n")
                 res.kind = "exception" if self.is_exception(info) else "record"
             res.ok = True
         except Unsupported as e:
@@ -832,6 +931,11 @@ class FnTranslator:
                 continue
             if i == 0 and self_type is not None:
                 lt = self_type
+            elif name in self.tr.inout_params(f.fullname):
+                # Mutated here or by a callee: a container on the heap, as Python has it.
+                orig = self.tr.ty(ct.arg_types[i], f"{f.fullname}({name})")
+                lt = LTy("cref", (orig,), name=self.tr.container_cls(ct.arg_types[i]) or "")
+                res.inout.append(name)
             elif arg.kind == N.ARG_STAR:
                 # `*args: T` is a tuple of T: a list here.
                 lt = lst(self.tr.ty(ct.arg_types[i], f"{f.fullname}(*{name})"))
@@ -854,6 +958,7 @@ class FnTranslator:
         res.params = params
         res.ret = self.ret
         self._collect_locals(f.body.body)
+        self._promote_locals(f.body.body)
         for _, t in self.locals.items():
             res.uses_types |= _user_types(t)
         body_lines = self.block(f.body.body, 1)
@@ -866,6 +971,11 @@ class FnTranslator:
                 body_lines.append('  Py.builtinRaise "RuntimeError" "fell off the end"')
         header_params = " ".join(f"({ident(n)} : {t.lean()})" for n, t in params)
         mut_params = [n for n, _ in params if n in self.assigned]
+        for n in res.inout:
+            if any(isinstance(st_, N.AssignmentStmt) and any(isinstance(lv, N.NameExpr) and lv.name == n
+                                                             for lv in st_.lvalues)
+                   for st_ in _all_stmts(f.body.body)):
+                raise Unsupported("inout-rebound", n)
         hoisted = [n for n in self.locals if n not in dict(params)]
         pre = [f"  let mut {ident(n)} := {ident(n)}" for n in mut_params]
         pre += [f"  let mut {ident(n)} : {self.locals[n].lean()} := default" for n in hoisted]
@@ -877,6 +987,44 @@ class FnTranslator:
                 f.line - 1: (f.end_line or f.line)]).encode()).hexdigest()[:16]
 
     # ---------------------------------------------------------------- locals
+    def _promote_locals(self, stmts: list[N.Statement]) -> None:
+        """A local container this function passes to a callee's in-out parameter lives on the heap
+        for its whole life (Python's own model), so the callee's mutations, raise or not, are seen."""
+        params = {a.variable.name for a in self.f.arguments}
+        want: set[str] = set()
+
+        def expr(e: N.Expression) -> None:
+            if isinstance(e, N.CallExpr):
+                callee = self.tr._callee(e)  # noqa: SLF001
+                if callee is not None:
+                    g, skip = callee
+                    io = self.tr.inout_params(g)
+                    gargs = self.tr.funcs[g].arguments[skip:]
+                    for j, (a, k, nm) in enumerate(zip(e.args, e.arg_kinds, e.arg_names, strict=False)):
+                        q = gargs[j].variable.name if k == N.ARG_POS and j < len(gargs) else nm
+                        if q in io and isinstance(a, N.NameExpr) and a.name in self.locals and a.name not in params:
+                            want.add(a.name)
+            for child in _children(e):
+                expr(child)
+
+        def walk(ss: list[N.Statement]) -> None:
+            for st_ in ss:
+                for e in _stmt_exprs(st_):
+                    expr(e)
+                if isinstance(st_, N.AssignmentStmt):
+                    for lv in st_.lvalues:
+                        expr(lv)
+                for blk in _sub_blocks(st_):
+                    walk(blk.body)
+
+        walk(stmts)
+        for n in want:
+            t = self.locals[n]
+            if t.kind not in ("list", "dict"):
+                raise Unsupported("inout-arg-type", t.lean())
+            cls = "builtins.dict" if t.kind == "dict" else ("builtins.set" if t.name == "set" else "builtins.list")
+            self.locals[n] = LTy("cref", (t,), name=cls)
+
     def _collect_locals(self, stmts: list[N.Statement]) -> None:
         self.assigned: set[str] = set()
 
@@ -994,6 +1142,19 @@ class FnTranslator:
                 return self.set_attr(lv.expr, lv.name, self.coerce(t, cur.ty), ind)
             if not isinstance(lv, N.NameExpr):
                 raise Unsupported("augassign-target", type(lv).__name__)
+            if self.locals[lv.name].kind == "cref":
+                # `xs += ys` on a list (and `d |= e` on a dict) changes the object in place.
+                t = self.locals[lv.name].args[0]
+                if s.op == "+" and t.kind == "list":
+                    it = self.iterable(s.rvalue)
+                    r = Tm(_flatten_mon(bind([it], lambda cs: f"Py.cExtend {ident(lv.name)} ({par(cs[0])}.map Py.toValue)",
+                                             UNIT)), True, UNIT)
+                    return [ind + f"let _ ← {r.code}"]
+                if s.op == "|" and t.kind == "dict":
+                    o = self.coerce(self.expr_as(s.rvalue, t), ANY)
+                    r = Tm(_flatten_mon(bind([o], lambda cs: f"Py.cUpdate {ident(lv.name)} {par(cs[0])}", UNIT)), True, UNIT)
+                    return [ind + f"let _ ← {r.code}"]
+                raise Unsupported("cref-augassign", s.op)
             cur = Tm(ident(lv.name), False, self.locals[lv.name])
             t = self.binop(s.op, cur, self.expr(s.rvalue), self.locals[lv.name])
             t = self.coerce(t, self.locals[lv.name])
@@ -1046,6 +1207,14 @@ class FnTranslator:
         if isinstance(s, N.TryStmt):
             return self.try_stmt(s, d)
         if isinstance(s, N.DelStmt):
+            if isinstance(s.expr, N.IndexExpr) and isinstance(s.expr.base, N.NameExpr) and \
+                    self.locals.get(s.expr.base.name, ANY).kind == "cref":
+                t = self.locals[s.expr.base.name].args[0]
+                kt = t.args[0] if t.kind == "dict" else INT
+                k = self.coerce(self.expr_as(s.expr.index, kt), ANY)
+                r = Tm(_flatten_mon(bind([k], lambda cs: f"Py.cDelItem {ident(s.expr.base.name)} {par(cs[0])}", UNIT)),
+                       True, UNIT)
+                return [ind + f"let _ ← {r.code}"]
             if isinstance(s.expr, N.IndexExpr) and isinstance(s.expr.base, N.NameExpr):
                 name = s.expr.base.name
                 self.check_fresh(name)
@@ -1078,6 +1247,16 @@ class FnTranslator:
         raise Unsupported("for-target", type(e).__name__)
 
     def assign(self, lv: N.Expression, rv: N.Expression, ind: str) -> list[str]:
+        if isinstance(lv, N.NameExpr) and self.locals.get(lv.name, ANY).kind == "cref":
+            # A heap container variable bound anew: a new object, unless it names one already there.
+            if isinstance(rv, N.NameExpr) and self.locals.get(rv.name, ANY).kind == "cref":
+                return [ind + f"{ident(lv.name)} := {ident(rv.name)}"]
+            if not self._is_fresh_container(rv):
+                raise Unsupported("cref-alias", lv.name)
+            ct = self.locals[lv.name]
+            t = self.coerce(self.expr_as(rv, ct.args[0]), ANY)
+            code = f"(← Py.box {lean_str(ct.name)} (← {t.code}))" if t.mon else f"(← Py.box {lean_str(ct.name)} {par(t.code)})"
+            return [ind + f"{ident(lv.name)} := {code}"]
         if isinstance(lv, N.NameExpr):
             if lv.name == "_":
                 t = self.expr(rv)
@@ -1114,6 +1293,18 @@ class FnTranslator:
             v = self.expr_as(rv, cur.ty.args[1])
             new = bind([cur, k, v], lambda cs: f"({par(cs[0])}.set {par(cs[1])} {par(cs[2])})", cur.ty)
             return self.set_attr(lv.base.expr, lv.base.name, new, ind)
+        if isinstance(lv, N.IndexExpr) and isinstance(lv.base, N.NameExpr) and \
+                self.locals.get(lv.base.name, ANY).kind == "cref":
+            t = self.locals[lv.base.name].args[0]
+            if isinstance(lv.index, N.SliceExpr):
+                raise Unsupported("cref-slice-assign")
+            kt, vt = (t.args[0], t.args[1]) if t.kind == "dict" else (INT, t.args[0])
+            # Python evaluates the value, then the subscript, then stores.
+            val = self.coerce(self.expr_as(rv, vt), ANY)
+            k = self.coerce(self.expr_as(lv.index, kt), ANY)
+            r = Tm(_flatten_mon(bind([val, k], lambda cs: f"Py.cSetItem {ident(lv.base.name)} {par(cs[1])} {par(cs[0])}",
+                                     UNIT)), True, UNIT)
+            return [ind + f"let _ ← {r.code}"]
         if isinstance(lv, N.IndexExpr) and isinstance(lv.base, N.NameExpr):
             name = lv.base.name
             self.check_fresh(name)
@@ -1131,6 +1322,57 @@ class FnTranslator:
     def _is_fresh_container(self, e: N.Expression) -> bool:
         return self.tr.fresh_expr(e)
 
+    # ---------------------------------------------------------------- containers on the heap
+    def cref_read(self, name: str) -> Tm:
+        """A heap container's current contents, as its declared type."""
+        t = self.locals[name].args[0]
+        return Tm(f"(do let __v ← Py.contents {ident(name)}; (Py.fromValue __v : Py.M {t.lean()}))", True, t)
+
+    def cref_mutation(self, name: str, m: str, args: list[N.Expression]) -> Tm:
+        """`c.m(args)` on a heap container: Python's method, in place (Py.cAppend and the rest)."""
+        t = self.locals[name].args[0]
+        elem = t.args[0] if t.kind == "list" else None
+        key, val = (t.args[0], t.args[1]) if t.kind == "dict" else (None, None)
+        c = ident(name)
+
+        def v(a: N.Expression, ty: LTy | None) -> Tm:
+            x = self.expr_as(a, ty) if ty is not None else self.expr(a)
+            return self.coerce(x, ANY)
+
+        def act(parts: list[Tm], build: Callable[[list[str]], str], ret: LTy = UNIT) -> Tm:
+            return Tm(_flatten_mon(bind(parts, build, ret)), True, ret)
+
+        if m == "append" and len(args) == 1 and elem:
+            return act([v(args[0], elem)], lambda cs: f"Py.cAppend {c} {par(cs[0])}")
+        if m == "add" and len(args) == 1 and elem:
+            return act([v(args[0], elem)], lambda cs: f"Py.cAdd {c} {par(cs[0])}")
+        if m == "discard" and len(args) == 1 and elem:
+            return act([v(args[0], elem)], lambda cs: f"Py.cDiscard {c} {par(cs[0])}")
+        if m == "remove" and len(args) == 1 and elem:
+            return act([v(args[0], elem)], lambda cs: f"Py.cRemove {c} {par(cs[0])}")
+        if m == "extend" and len(args) == 1 and elem:
+            it = self.iterable(args[0])
+            return act([it], lambda cs: f"Py.cExtend {c} ({par(cs[0])}.map Py.toValue)")
+        if m == "insert" and len(args) == 2 and elem:
+            i = self.expr_as(args[0], INT)
+            return act([i, v(args[1], elem)], lambda cs: f"Py.cInsert {c} {par(cs[0])} {par(cs[1])}")
+        if m == "clear" and not args:
+            return Tm(f"Py.cClear {c}", True, UNIT)
+        if m == "update" and len(args) == 1 and key:
+            return act([v(args[0], t)], lambda cs: f"Py.cUpdate {c} {par(cs[0])}")
+        if m == "pop" and t.kind == "list" and len(args) <= 1:
+            parts = [self.expr_as(args[0], INT)] if args else []
+            r = act(parts, lambda cs: f"Py.cPop {c} " + (f"(some (Py.Value.int {par(cs[0])}))" if cs else "Option.none"), ANY)
+            return self.coerce(r, elem)
+        if m == "pop" and key and len(args) in (1, 2):
+            parts = [v(args[0], key)] + ([v(args[1], val)] if len(args) == 2 else [])
+            r = act(parts, lambda cs: f"Py.cPop {c} (some {par(cs[0])})" + (f" (some {par(cs[1])})" if len(cs) > 1 else ""), ANY)
+            return self.coerce(r, val)
+        if m == "setdefault" and key and len(args) == 2:
+            r = act([v(args[0], key), v(args[1], val)], lambda cs: f"Py.cSetDefault {c} {par(cs[0])} {par(cs[1])}", ANY)
+            return self.coerce(r, val)
+        raise Unsupported("cref-method:" + m, t.lean())
+
     def check_fresh(self, name: str) -> None:
         if name not in self.fresh_locals:
             raise Unsupported("mutates-shared-container", name)
@@ -1144,6 +1386,9 @@ class FnTranslator:
             cur = self.expr(holder)
             new = self.container_update(cur, callee.name, [self.expr(a) for a in e.args])
             return self.set_attr(holder.expr, holder.name, new, ind)
+        if isinstance(callee.expr, N.NameExpr) and self.locals.get(callee.expr.name, ANY).kind == "cref":
+            r = self.cref_mutation(callee.expr.name, callee.name, e.args)
+            return [ind + f"let _ ← {r.code}"]
         if not isinstance(callee.expr, N.NameExpr) or callee.expr.name not in self.locals:
             raise Unsupported("mutates-shared-container", callee.name)
         name = callee.expr.name
@@ -1216,6 +1461,19 @@ class FnTranslator:
         else:
             body_stmts = s.body.body
         ind = "  " * d
+        c0 = s.expr[0]
+        if isinstance(c0, N.CallExpr) and isinstance(c0.callee, (N.NameExpr, N.MemberExpr)) and \
+                c0.callee.fullname == "contextlib.suppress" and s.target[0] is None and \
+                all(k == N.ARG_POS for k in c0.arg_kinds) and c0.args and \
+                all(isinstance(a, (N.NameExpr, N.MemberExpr)) and isinstance(a.node, N.TypeInfo) for a in c0.args):
+            # `with suppress(E1, …): body` is, by its definition in contextlib,
+            # `try: body` / `except (E1, …): pass`.
+            body = N.Block(body_stmts)
+            handler = N.Block([N.PassStmt()])
+            types = c0.args[0] if len(c0.args) == 1 else N.TupleExpr(list(c0.args))
+            t = N.TryStmt(body, [None], [types], [handler], None, None)
+            t.line = s.line
+            return self.try_stmt(t, d)
         cm = self.expr(s.expr[0])
         if cm.ty.kind != "ext":
             raise Unsupported("with-src-object", cm.ty.lean())
@@ -1675,6 +1933,8 @@ class FnTranslator:
     def name(self, e: N.NameExpr) -> Tm:
         if e.name in self.exc_var and self.locals.get(e.name) == EXC:
             return Tm(ident(e.name), False, EXC)
+        if e.name in self.locals and self.locals[e.name].kind == "cref":
+            return self.coerce(self.cref_read(e.name), self.mtype(e))
         if (e.name in self.locals and e.kind == N.LDEF) or (e.name in self.locals and e.node is None):
             t = Tm(ident(e.name), False, self.locals[e.name])
             return self.coerce(t, self.mtype(e))
@@ -2214,6 +2474,9 @@ class FnTranslator:
                     return self.ext_call_expr(f"{info.fullname}.{callee.name}", e,
                                               self.target(callee.expr.name, [callee.name]))
                 raise Unsupported("call-class-attr", f"{info.fullname}.{callee.name}")
+            if isinstance(callee.expr, N.NameExpr) and self.locals.get(callee.expr.name, ANY).kind == "cref" \
+                    and callee.name in MUTATING_METHODS:
+                return self.cref_mutation(callee.expr.name, callee.name, e.args)
             recv = self.expr(callee.expr)
             if recv.ty.kind == "ref":
                 info = self.tr.classes.get(recv.ty.pyname)
@@ -2343,11 +2606,15 @@ class FnTranslator:
         kinds = kinds or [N.ARG_POS] * len(args)
         names = names or [None] * len(args)
 
+        io = self.tr.inout_params(full)
+
         def want_of(i: int) -> LTy:
             if i == 0 and offset and pre:
                 return pre[0].ty
             p = params[i]
             t = self.tr.ty(arg_types[i], full)
+            if p.variable.name in io:
+                return LTy("cref", (t,), name=self.tr.container_cls(arg_types[i]) or "")
             if p.kind == N.ARG_STAR:
                 return lst(t)
             if p.kind == N.ARG_STAR2:
@@ -2366,6 +2633,8 @@ class FnTranslator:
                 t = Tm(v, False, t.ty)
             given.append(t)
         if any(k in (N.ARG_STAR, N.ARG_STAR2) for k in kinds):
+            if io:
+                raise Unsupported("inout-call-spread", full)
             tms_code = self.bind_at_run_time(full, f, params, pre, given, kinds, names, want_of, offset)
             ret = self.tr.ty(ct.ret_type, full)
             body = "; ".join(f"let {v} ← {t.code}" for v, t in evals)
@@ -2389,10 +2658,12 @@ class FnTranslator:
         extra_kw: list[tuple[str, Tm]] = []
         pos = len(pre)
         error = ""
-        for t, k, nm in zip(given, kinds, names, strict=False):
+        src_of: dict[int, int] = {}  # slot -> the call argument filling it
+        for ai, (t, k, nm) in enumerate(zip(given, kinds, names, strict=False)):
             if k == N.ARG_POS:
                 if pos < len(positional):
                     slots[positional[pos]] = t
+                    src_of[positional[pos]] = ai
                 elif star is not None:
                     extra_pos.append(t)
                 else:
@@ -2405,6 +2676,7 @@ class FnTranslator:
                     if slots[match] is not None:
                         error = error or f"{f.name}() got multiple values for argument '{nm}'"
                     slots[match] = t
+                    src_of[match] = ai
                 elif star2 is not None:
                     extra_kw.append((nm, t))
                 else:
@@ -2429,6 +2701,9 @@ class FnTranslator:
                 ks = [k for k, _ in extra_kw]
                 tms.append(bind(vals, lambda cs, ks=ks: "(Py.Dict.ofList [" + ", ".join(
                     f"({lean_str(k)}, {c})" for k, c in zip(ks, cs, strict=True)) + "])", want))
+                continue
+            if want.kind == "cref" and not (i == 0 and offset and pre):
+                tms.append(self.inout_arg(args[src_of[i]] if i in src_of else None, sl, want, p))
                 continue
             if sl is None:
                 if p.initializer is None:
@@ -2496,6 +2771,23 @@ class FnTranslator:
         call = lean_name(full) + "".join(" " + c for c in pre_code + casts)
         return (f"let __s ← Py.bindArgs {lean_str(f.name)} [{', '.join(specs)}] ({posl}) ({kwl}); "
                 f"{call}")
+
+    def inout_arg(self, a: N.Expression | None, val: Tm | None, want: LTy, p: N.Argument) -> Tm:
+        """An argument for a parameter the callee mutates: a heap container of the caller is passed
+        itself; a fresh value goes on the heap for the call (no one else can see it); anything
+        else could be seen through another name, so it is refused."""
+        if a is None:
+            if p.initializer is None:
+                raise Unsupported("inout-missing", p.variable.name)
+            d = self.coerce(self.default_value(p.initializer, want.args[0]), ANY)
+            return Tm(f"(Py.box {lean_str(want.name)} {par(d.code)})", True, want)
+        if isinstance(a, N.NameExpr) and self.locals.get(a.name, ANY).kind == "cref":
+            return Tm(ident(a.name), False, want)
+        if self._is_fresh_container(a) and val is not None:
+            v = self.coerce(self.coerce(val, want.args[0]), ANY)
+            return Tm(_flatten_mon(bind([v], lambda cs: f"Py.box {lean_str(want.name)} {par(cs[0])}", want)),
+                      True, want)
+        raise Unsupported("inout-arg", type(a).__name__)
 
     def iterable_of(self, t: Tm) -> Tm:
         """A translated value as a list, for `*` at a call."""
@@ -2616,7 +2908,66 @@ class FnTranslator:
         raise Unsupported("missing-field", f"{info.fullname}.{name}")
 
     # ---------------------------------------------------------------- builtins
+    def key_fn(self, k: N.Expression, elt: LTy) -> str:
+        """A `key=` function as a Lean `elt → Py.M Py.Value`: a lambda of one parameter, a builtin
+        (`len`, `str`, `repr`, `abs`), or a `src/` function of one parameter."""
+        x = f"__k{_fresh()}"
+        if isinstance(k, N.LambdaExpr) and len(k.arguments) == 1 and k.arguments[0].kind == N.ARG_POS:
+            pname = k.arguments[0].variable.name
+            had, saved = pname in self.locals, self.locals.get(pname)
+            self.locals[pname] = elt
+            try:
+                body = self.coerce(self.expr(k.expr()), ANY)
+            finally:
+                if had:
+                    self.locals[pname] = saved  # type: ignore[assignment]
+                else:
+                    self.locals.pop(pname, None)
+            code = body.code if body.mon else f"pure {par(body.code)}"
+            return f"(fun ({ident(pname)} : {elt.lean()}) => ({code} : Py.M Py.Value))"
+        if isinstance(k, N.NameExpr) and k.fullname in ("builtins.len", "builtins.str", "builtins.repr"):
+            t = Tm(x, False, elt)
+            r = {"builtins.len": lambda: self.dunder("Py.len", [t], INT),
+                 "builtins.str": lambda: self.str_call(t),
+                 "builtins.repr": lambda: self.repr_call(t)}[k.fullname]()
+            v = self.coerce(r, ANY)
+            code = v.code if v.mon else f"pure {par(v.code)}"
+            return f"(fun ({x} : {elt.lean()}) => ({code} : Py.M Py.Value))"
+        node = k.node if isinstance(k, (N.NameExpr, N.MemberExpr)) else None
+        f = node.func if isinstance(node, N.Decorator) else node
+        if isinstance(f, N.FuncDef) and f.fullname in self.tr.funcs and not isinstance(k, N.MemberExpr):
+            r = self.coerce(self.call_function(f.fullname, [Tm(x, False, elt)], [], k, coerce_result=False), ANY)
+            code = r.code if r.mon else f"pure {par(r.code)}"
+            return f"(fun ({x} : {elt.lean()}) => ({code} : Py.M Py.Value))"
+        raise Unsupported("key-function", type(k).__name__)
+
+    def keyed_order(self, name: str, e: N.CallExpr) -> Tm:
+        """`sorted(xs, key=…, reverse=…)`, `min(xs, key=…)`, `max(xs, key=…)`: Python's keyed
+        sort (keys once each, in order; stable; `TypeError` on keys with no order) and extremes."""
+        pos = [a for a, k in zip(e.args, e.arg_kinds, strict=True) if k == N.ARG_POS]
+        kw = {nm: a for a, k, nm in zip(e.args, e.arg_kinds, e.arg_names, strict=True) if k == N.ARG_NAMED}
+        if len(pos) != 1 or set(kw) - {"key", "reverse"} or (name != "sorted" and "reverse" in kw):
+            raise Unsupported(f"{name}-arguments")
+        it = self.iterable(pos[0])
+        elt = it.ty.args[0]
+        if "key" in kw and not (isinstance(kw["key"], N.NameExpr) and kw["key"].fullname == "builtins.None"):
+            key = self.key_fn(kw["key"], elt)
+        else:
+            if _user_types(elt):
+                raise Unsupported(f"{name}-of", elt.lean())
+            v = self.coerce(Tm("__x", False, elt), ANY)
+            key = f"(fun (__x : {elt.lean()}) => (pure {par(v.code)} : Py.M Py.Value))"
+        if name == "sorted":
+            rev = self.cond(kw["reverse"]) if "reverse" in kw else Tm("false", False, BOOL)
+            out = lst(elt)
+            return Tm(_flatten_mon(bind([it, rev], lambda cs: f"Py.sortByKey {key} {par(cs[1])} {par(cs[0])}", out)),
+                      True, out)
+        is_max = "true" if name == "max" else "false"
+        return Tm(_flatten_mon(bind([it], lambda cs: f"Py.extremeByKey {key} {is_max} {par(cs[0])}", elt)), True, elt)
+
     def builtin_call(self, name: str, e: N.CallExpr) -> Tm:
+        if name in ("sorted", "min", "max") and any(nm in ("key", "reverse") for nm in e.arg_names if nm):
+            return self.keyed_order(name, e)
         if any(k not in (N.ARG_POS,) for k in e.arg_kinds) and name not in ("sorted", "enumerate", "max", "min",
                                                                              "dict", "zip"):
             raise Unsupported("builtin-kwargs:" + name)
@@ -2702,7 +3053,7 @@ class FnTranslator:
                 raise Unsupported("sorted-key")
             it = self.iterable(e.args[0])
             if it.ty.args[0].kind not in ("str", "int"):
-                raise Unsupported("sorted-of", it.ty.lean())
+                return self.keyed_order("sorted", e)
             return bind([it], lambda cs: f"(Py.sorted {par(cs[0])})", want_())
         if name in ("any", "all") and len(args) == 1:
             it = args[0]
@@ -2946,6 +3297,27 @@ def _balanced(code: str) -> bool:
         if depth < 0:
             return False
     return depth == 0
+
+
+def _all_stmts(ss: list[N.Statement]) -> list[N.Statement]:
+    out: list[N.Statement] = []
+    for s in ss:
+        out.append(s)
+        for b in _sub_blocks(s):
+            out.extend(_all_stmts(b.body))
+    return out
+
+
+def _stmt_exprs(s: N.Statement) -> list[N.Expression]:
+    """The expressions a statement evaluates itself (not those of the blocks it holds)."""
+    out: list[N.Expression] = []
+    for attr in ("expr", "rvalue", "msg", "from_expr"):
+        v = getattr(s, attr, None)
+        if isinstance(v, N.Expression):
+            out.append(v)
+        elif isinstance(v, list):
+            out.extend(x for x in v if isinstance(x, N.Expression))
+    return out
 
 
 def _children(e: N.Expression) -> list[N.Expression]:

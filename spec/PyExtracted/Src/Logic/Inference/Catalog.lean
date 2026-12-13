@@ -20,7 +20,7 @@ instance : Py.ToValue Py.«logic».«inference».«catalog».«LoadedWindow» :=
 instance : Py.FromValue Py.«logic».«inference».«catalog».«LoadedWindow» where
   fromValue
   | .record _ fs => do pure { «context_length» := (← Py.fieldOf "logic.inference.catalog.LoadedWindow" fs "context_length"), «gpu_fraction» := (← Py.fieldOf "logic.inference.catalog.LoadedWindow" fs "gpu_fraction") }
-  | v => v.typeError "expected logic.inference.catalog.LoadedWindow, got"
+  | v => v.castError "expected logic.inference.catalog.LoadedWindow, got"
 
 instance : Py.PyObject Py.«logic».«inference».«catalog».«LoadedWindow» where
   typeName := "LoadedWindow"
@@ -52,7 +52,7 @@ instance : Py.ToValue Py.«logic».«inference».«catalog».«ModelInfo» := �
 instance : Py.FromValue Py.«logic».«inference».«catalog».«ModelInfo» where
   fromValue
   | .record _ fs => do pure { «name» := (← Py.fieldOf "logic.inference.catalog.ModelInfo" fs "name"), «context_length» := (← Py.fieldOf "logic.inference.catalog.ModelInfo" fs "context_length"), «context_length_measured» := (← Py.fieldOf "logic.inference.catalog.ModelInfo" fs "context_length_measured"), «max_context_length» := (← Py.fieldOf "logic.inference.catalog.ModelInfo" fs "max_context_length"), «supports_tools» := (← Py.fieldOf "logic.inference.catalog.ModelInfo" fs "supports_tools"), «parameter_size» := (← Py.fieldOf "logic.inference.catalog.ModelInfo" fs "parameter_size"), «quantization» := (← Py.fieldOf "logic.inference.catalog.ModelInfo" fs "quantization"), «size_bytes» := (← Py.fieldOf "logic.inference.catalog.ModelInfo" fs "size_bytes"), «family» := (← Py.fieldOf "logic.inference.catalog.ModelInfo" fs "family"), «gpu_fraction» := (← Py.fieldOf "logic.inference.catalog.ModelInfo" fs "gpu_fraction") }
-  | v => v.typeError "expected logic.inference.catalog.ModelInfo, got"
+  | v => v.castError "expected logic.inference.catalog.ModelInfo, got"
 
 instance : Py.PyObject Py.«logic».«inference».«catalog».«ModelInfo» where
   typeName := "ModelInfo"

@@ -37,7 +37,7 @@ instance : Py.ToValue Py.«logic».«common».«sandbox».«Mount» := ⟨fun x 
 instance : Py.FromValue Py.«logic».«common».«sandbox».«Mount» where
   fromValue
   | .record _ fs => do pure { «kind» := (← Py.fieldOf "logic.common.sandbox.Mount" fs "kind"), «path» := (← Py.fieldOf "logic.common.sandbox.Mount" fs "path") }
-  | v => v.typeError "expected logic.common.sandbox.Mount, got"
+  | v => v.castError "expected logic.common.sandbox.Mount, got"
 
 instance : Py.PyObject Py.«logic».«common».«sandbox».«Mount» where
   typeName := "Mount"
@@ -78,7 +78,7 @@ instance : Py.ToValue Py.«logic».«common».«sandbox».«SandboxSettings» :=
 instance : Py.FromValue Py.«logic».«common».«sandbox».«SandboxSettings» where
   fromValue
   | .record _ fs => do pure { «mode» := (← Py.fieldOf "logic.common.sandbox.SandboxSettings" fs "mode"), «network» := (← Py.fieldOf "logic.common.sandbox.SandboxSettings" fs "network"), «expose» := (← Py.fieldOf "logic.common.sandbox.SandboxSettings" fs "expose"), «hide» := (← Py.fieldOf "logic.common.sandbox.SandboxSettings" fs "hide") }
-  | v => v.typeError "expected logic.common.sandbox.SandboxSettings, got"
+  | v => v.castError "expected logic.common.sandbox.SandboxSettings, got"
 
 def Py.«logic».«common».«sandbox».«SandboxSettings».«__post_init__» («self» : Py.«logic».«common».«sandbox».«SandboxSettings») : Py.M Unit := do
   if !([Py.«logic».«common».«sandbox».«MODES».1, Py.«logic».«common».«sandbox».«MODES».2.1, Py.«logic».«common».«sandbox».«MODES».2.2].contains «self».«mode») then
@@ -111,7 +111,7 @@ instance : Py.ToValue Py.«logic».«common».«sandbox».«SandboxStatus» := �
 instance : Py.FromValue Py.«logic».«common».«sandbox».«SandboxStatus» where
   fromValue
   | .record _ fs => do pure { «active» := (← Py.fieldOf "logic.common.sandbox.SandboxStatus" fs "active"), «backend» := (← Py.fieldOf "logic.common.sandbox.SandboxStatus" fs "backend"), «reason» := (← Py.fieldOf "logic.common.sandbox.SandboxStatus" fs "reason"), «settings» := (← Py.fieldOf "logic.common.sandbox.SandboxStatus" fs "settings") }
-  | v => v.typeError "expected logic.common.sandbox.SandboxStatus, got"
+  | v => v.castError "expected logic.common.sandbox.SandboxStatus, got"
 
 instance : Py.PyObject Py.«logic».«common».«sandbox».«SandboxStatus» where
   typeName := "SandboxStatus"
@@ -146,7 +146,7 @@ instance : Py.ToValue Py.«logic».«common».«sandbox».«_Inputs» := ⟨fun 
 instance : Py.FromValue Py.«logic».«common».«sandbox».«_Inputs» where
   fromValue
   | .record _ fs => do pure { «homes» := (← Py.fieldOf "logic.common.sandbox._Inputs" fs "homes"), «tools» := (← Py.fieldOf "logic.common.sandbox._Inputs" fs "tools"), «caches» := (← Py.fieldOf "logic.common.sandbox._Inputs" fs "caches"), «run_keep» := (← Py.fieldOf "logic.common.sandbox._Inputs" fs "run_keep"), «shown» := (← Py.fieldOf "logic.common.sandbox._Inputs" fs "shown"), «pinned» := (← Py.fieldOf "logic.common.sandbox._Inputs" fs "pinned"), «protected» := (← Py.fieldOf "logic.common.sandbox._Inputs" fs "protected"), «hidden» := (← Py.fieldOf "logic.common.sandbox._Inputs" fs "hidden") }
-  | v => v.typeError "expected logic.common.sandbox._Inputs, got"
+  | v => v.castError "expected logic.common.sandbox._Inputs, got"
 
 instance : Py.PyObject Py.«logic».«common».«sandbox».«_Inputs» where
   typeName := "_Inputs"

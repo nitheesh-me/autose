@@ -21,7 +21,7 @@ instance : Py.ToValue Py.«tui».«commands».«Command» := ⟨fun x => .record
 instance : Py.FromValue Py.«tui».«commands».«Command» where
   fromValue
   | .record _ fs => do pure { «name» := (← Py.fieldOf "tui.commands.Command" fs "name"), «description» := (← Py.fieldOf "tui.commands.Command" fs "description"), «handler» := (← Py.fieldOf "tui.commands.Command" fs "handler") }
-  | v => v.typeError "expected tui.commands.Command, got"
+  | v => v.castError "expected tui.commands.Command, got"
 
 instance : Py.PyObject Py.«tui».«commands».«Command» where
   typeName := "Command"

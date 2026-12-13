@@ -27,7 +27,7 @@ instance : Py.ToValue Py.«logic».«workflows».«verdict».«Verdict» := ⟨f
 instance : Py.FromValue Py.«logic».«workflows».«verdict».«Verdict» where
   fromValue
   | .record _ fs => do pure { «passed» := (← Py.fieldOf "logic.workflows.verdict.Verdict" fs "passed"), «target» := (← Py.fieldOf "logic.workflows.verdict.Verdict" fs "target"), «feedback» := (← Py.fieldOf "logic.workflows.verdict.Verdict" fs "feedback"), «unmet» := (← Py.fieldOf "logic.workflows.verdict.Verdict" fs "unmet"), «overridden» := (← Py.fieldOf "logic.workflows.verdict.Verdict" fs "overridden"), «unchecked_only» := (← Py.fieldOf "logic.workflows.verdict.Verdict" fs "unchecked_only"), «reason» := (← Py.fieldOf "logic.workflows.verdict.Verdict" fs "reason") }
-  | v => v.typeError "expected logic.workflows.verdict.Verdict, got"
+  | v => v.castError "expected logic.workflows.verdict.Verdict, got"
 
 instance : Py.PyObject Py.«logic».«workflows».«verdict».«Verdict» where
   typeName := "Verdict"

@@ -30,6 +30,16 @@ def Py.«logic».«persistence».«FileSessionStore».«__init__» («self» : P
   Py.setAttr «self» "problems" (Py.toValue ([] : (List String)))
   return ()
 
+def Py.«logic».«persistence».«FileSessionStore».«_files» («self» : Py.Value) : Py.M (List Py.Value) := do
+  try
+    return (← (do let __v8 ← (do let __v7 ← (do let __v6 ← Py.getAttr «self» "_root"; Py.ext "pathlib.Path.glob" [__v6, (Py.toValue ("*.json" : String))]); (Py.fromValue __v7 : Py.M (List Py.Value))); Py.sortByKey (fun (__x : Py.Value) => (pure __x : Py.M Py.Value)) false __v8))
+  catch __e1 =>
+    if __e1.isa "OSError" then
+      return []
+    else
+      throw __e1
+  Py.builtinRaise "RuntimeError" "fell off the end"
+
 def Py.«logic».«persistence».«_safe_id» («session_id» : String) : Py.M String := do
   let mut «cleaned» : String := default
   «cleaned» := (Py.Str.join "" (((«session_id».toList.map String.singleton).filter (fun «character» => ((Py.Str.isalnum «character») || (Py.Str.contains "-_" «character»)))).map (fun «character» => «character»)))
@@ -86,7 +96,7 @@ instance : Py.ToValue Py.«logic».«persistence».«QueuedRequest» := ⟨fun x
 instance : Py.FromValue Py.«logic».«persistence».«QueuedRequest» where
   fromValue
   | .record _ fs => do pure { «id» := (← Py.fieldOf "logic.persistence.QueuedRequest" fs "id"), «prompt» := (← Py.fieldOf "logic.persistence.QueuedRequest" fs "prompt"), «tier» := (← Py.fieldOf "logic.persistence.QueuedRequest" fs "tier"), «queued_at» := (← Py.fieldOf "logic.persistence.QueuedRequest" fs "queued_at") }
-  | v => v.typeError "expected logic.persistence.QueuedRequest, got"
+  | v => v.castError "expected logic.persistence.QueuedRequest, got"
 
 structure Py.«logic».«persistence».«TurnRecord» where
   «prompt» : String
@@ -111,7 +121,7 @@ instance : Py.ToValue Py.«logic».«persistence».«TurnRecord» := ⟨fun x =>
 instance : Py.FromValue Py.«logic».«persistence».«TurnRecord» where
   fromValue
   | .record _ fs => do pure { «prompt» := (← Py.fieldOf "logic.persistence.TurnRecord" fs "prompt"), «answer» := (← Py.fieldOf "logic.persistence.TurnRecord" fs "answer"), «tier» := (← Py.fieldOf "logic.persistence.TurnRecord" fs "tier"), «stop_reason» := (← Py.fieldOf "logic.persistence.TurnRecord" fs "stop_reason"), «prompt_tokens» := (← Py.fieldOf "logic.persistence.TurnRecord" fs "prompt_tokens"), «completion_tokens» := (← Py.fieldOf "logic.persistence.TurnRecord" fs "completion_tokens"), «files_changed» := (← Py.fieldOf "logic.persistence.TurnRecord" fs "files_changed"), «changes» := (← Py.fieldOf "logic.persistence.TurnRecord" fs "changes"), «requirements» := (← Py.fieldOf "logic.persistence.TurnRecord" fs "requirements"), «route» := (← Py.fieldOf "logic.persistence.TurnRecord" fs "route"), «undone» := (← Py.fieldOf "logic.persistence.TurnRecord" fs "undone"), «trace» := (← Py.fieldOf "logic.persistence.TurnRecord" fs "trace") }
-  | v => v.typeError "expected logic.persistence.TurnRecord, got"
+  | v => v.castError "expected logic.persistence.TurnRecord, got"
 
 structure Py.«logic».«persistence».«SessionRecord» where
   «id» : String
@@ -141,7 +151,7 @@ instance : Py.ToValue Py.«logic».«persistence».«SessionRecord» := ⟨fun x
 instance : Py.FromValue Py.«logic».«persistence».«SessionRecord» where
   fromValue
   | .record _ fs => do pure { «id» := (← Py.fieldOf "logic.persistence.SessionRecord" fs "id"), «workspace» := (← Py.fieldOf "logic.persistence.SessionRecord" fs "workspace"), «created_at» := (← Py.fieldOf "logic.persistence.SessionRecord" fs "created_at"), «updated_at» := (← Py.fieldOf "logic.persistence.SessionRecord" fs "updated_at"), «provider» := (← Py.fieldOf "logic.persistence.SessionRecord" fs "provider"), «base_url» := (← Py.fieldOf "logic.persistence.SessionRecord" fs "base_url"), «model» := (← Py.fieldOf "logic.persistence.SessionRecord" fs "model"), «tier» := (← Py.fieldOf "logic.persistence.SessionRecord" fs "tier"), «name» := (← Py.fieldOf "logic.persistence.SessionRecord" fs "name"), «queue» := (← Py.fieldOf "logic.persistence.SessionRecord" fs "queue"), «turns» := (← Py.fieldOf "logic.persistence.SessionRecord" fs "turns"), «summary» := (← Py.fieldOf "logic.persistence.SessionRecord" fs "summary"), «verbatim» := (← Py.fieldOf "logic.persistence.SessionRecord" fs "verbatim"), «prompt_tokens» := (← Py.fieldOf "logic.persistence.SessionRecord" fs "prompt_tokens"), «completion_tokens» := (← Py.fieldOf "logic.persistence.SessionRecord" fs "completion_tokens"), «allowances» := (← Py.fieldOf "logic.persistence.SessionRecord" fs "allowances"), «allowances_seal» := (← Py.fieldOf "logic.persistence.SessionRecord" fs "allowances_seal") }
-  | v => v.typeError "expected logic.persistence.SessionRecord, got"
+  | v => v.castError "expected logic.persistence.SessionRecord, got"
 
 def Py.«logic».«persistence».«NullSessionStore».«latest» («self» : Py.Value) : Py.M (Option Py.«logic».«persistence».«SessionRecord») := do
   return none
@@ -250,7 +260,7 @@ instance : Py.ToValue Py.«logic».«persistence».«SessionStoreError» := ⟨f
 instance : Py.FromValue Py.«logic».«persistence».«SessionStoreError» where
   fromValue
   | .record _ fs => do pure {  }
-  | v => v.typeError "expected logic.persistence.SessionStoreError, got"
+  | v => v.castError "expected logic.persistence.SessionStoreError, got"
 
 def Py.«logic».«persistence».«TurnRecord».«succeeded» («self» : Py.«logic».«persistence».«TurnRecord») : Py.M Bool := do
   return (← Py.__eq__ «self».«stop_reason» "completed")

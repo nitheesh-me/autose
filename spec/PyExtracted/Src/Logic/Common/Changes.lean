@@ -36,7 +36,7 @@ instance : Py.ToValue Py.«logic».«common».«changes».«FileChange» := ⟨f
 instance : Py.FromValue Py.«logic».«common».«changes».«FileChange» where
   fromValue
   | .record _ fs => do pure { «path» := (← Py.fieldOf "logic.common.changes.FileChange" fs "path"), «before» := (← Py.fieldOf "logic.common.changes.FileChange" fs "before"), «after» := (← Py.fieldOf "logic.common.changes.FileChange" fs "after"), «tool» := (← Py.fieldOf "logic.common.changes.FileChange" fs "tool"), «restorable» := (← Py.fieldOf "logic.common.changes.FileChange" fs "restorable"), «reason» := (← Py.fieldOf "logic.common.changes.FileChange" fs "reason"), «edited_outside» := (← Py.fieldOf "logic.common.changes.FileChange" fs "edited_outside"), «before_print» := (← Py.fieldOf "logic.common.changes.FileChange" fs "before_print"), «after_print» := (← Py.fieldOf "logic.common.changes.FileChange" fs "after_print") }
-  | v => v.typeError "expected logic.common.changes.FileChange, got"
+  | v => v.castError "expected logic.common.changes.FileChange, got"
 
 
 instance : Py.PyObject Py.«logic».«common».«changes».«FileChange» where
@@ -160,7 +160,7 @@ instance : Py.ToValue Py.«logic».«common».«changes».«RevertReport» := �
 instance : Py.FromValue Py.«logic».«common».«changes».«RevertReport» where
   fromValue
   | .record _ fs => do pure { «restored» := (← Py.fieldOf "logic.common.changes.RevertReport" fs "restored"), «skipped» := (← Py.fieldOf "logic.common.changes.RevertReport" fs "skipped"), «passed_over» := (← Py.fieldOf "logic.common.changes.RevertReport" fs "passed_over"), «turn» := (← Py.fieldOf "logic.common.changes.RevertReport" fs "turn") }
-  | v => v.typeError "expected logic.common.changes.RevertReport, got"
+  | v => v.castError "expected logic.common.changes.RevertReport, got"
 
 instance : Py.PyObject Py.«logic».«common».«changes».«RevertReport» where
   typeName := "RevertReport"

@@ -32,7 +32,7 @@ instance : Py.ToValue Py.«logic».«credentials».«KeyView» := ⟨fun x => .r
 instance : Py.FromValue Py.«logic».«credentials».«KeyView» where
   fromValue
   | .record _ fs => do pure { «has_key» := (← Py.fieldOf "logic.credentials.KeyView" fs "has_key"), «masked» := (← Py.fieldOf "logic.credentials.KeyView" fs "masked"), «source» := (← Py.fieldOf "logic.credentials.KeyView" fs "source"), «saved» := (← Py.fieldOf "logic.credentials.KeyView" fs "saved"), «saved_is_shown» := (← Py.fieldOf "logic.credentials.KeyView" fs "saved_is_shown") }
-  | v => v.typeError "expected logic.credentials.KeyView, got"
+  | v => v.castError "expected logic.credentials.KeyView, got"
 
 instance : Py.PyObject Py.«logic».«credentials».«KeyView» where
   typeName := "KeyView"

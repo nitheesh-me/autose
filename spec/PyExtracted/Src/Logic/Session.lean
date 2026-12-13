@@ -31,7 +31,7 @@ instance : Py.ToValue Py.«logic».«session».«RecordedModel» := ⟨fun x => 
 instance : Py.FromValue Py.«logic».«session».«RecordedModel» where
   fromValue
   | .record _ fs => do pure { «provider» := (← Py.fieldOf "logic.session.RecordedModel" fs "provider"), «model» := (← Py.fieldOf "logic.session.RecordedModel" fs "model"), «restored» := (← Py.fieldOf "logic.session.RecordedModel" fs "restored"), «reason» := (← Py.fieldOf "logic.session.RecordedModel" fs "reason"), «models» := (← Py.fieldOf "logic.session.RecordedModel" fs "models"), «notice» := (← Py.fieldOf "logic.session.RecordedModel" fs "notice") }
-  | v => v.typeError "expected logic.session.RecordedModel, got"
+  | v => v.castError "expected logic.session.RecordedModel, got"
 
 instance : Py.PyObject Py.«logic».«session».«RecordedModel» where
   typeName := "RecordedModel"
@@ -62,7 +62,7 @@ instance : Py.ToValue Py.«logic».«session».«SessionSetup» := ⟨fun x => .
 instance : Py.FromValue Py.«logic».«session».«SessionSetup» where
   fromValue
   | .record _ fs => do pure { «config» := (← Py.fieldOf "logic.session.SessionSetup" fs "config"), «runtimes» := (← Py.fieldOf "logic.session.SessionSetup" fs "runtimes"), «inference» := (← Py.fieldOf "logic.session.SessionSetup" fs "inference"), «model_info» := (← Py.fieldOf "logic.session.SessionSetup" fs "model_info"), «warnings» := (← Py.fieldOf "logic.session.SessionSetup" fs "warnings") }
-  | v => v.typeError "expected logic.session.SessionSetup, got"
+  | v => v.castError "expected logic.session.SessionSetup, got"
 
 def Py.«logic».«session».«SessionSetup».«is_ready» («self» : Py.«logic».«session».«SessionSetup») : Py.M Bool := do
   return (← (do if «self».«inference».isSome then Py.«logic».«inference».«settings».«InferenceSettings».«is_ready» (Py.narrow «self».«inference») else pure false))
@@ -91,7 +91,7 @@ instance : Py.ToValue Py.«logic».«session».«Turn» := ⟨fun x => .record "
 instance : Py.FromValue Py.«logic».«session».«Turn» where
   fromValue
   | .record _ fs => do pure { «prompt» := (← Py.fieldOf "logic.session.Turn" fs "prompt"), «answer» := (← Py.fieldOf "logic.session.Turn" fs "answer"), «tier» := (← Py.fieldOf "logic.session.Turn" fs "tier"), «stop_reason» := (← Py.fieldOf "logic.session.Turn" fs "stop_reason"), «usage» := (← Py.fieldOf "logic.session.Turn" fs "usage"), «classification» := (← Py.fieldOf "logic.session.Turn" fs "classification"), «artifacts» := (← Py.fieldOf "logic.session.Turn" fs "artifacts"), «files_changed» := (← Py.fieldOf "logic.session.Turn" fs "files_changed"), «changes» := (← Py.fieldOf "logic.session.Turn" fs "changes"), «requirements» := (← Py.fieldOf "logic.session.Turn" fs "requirements"), «route» := (← Py.fieldOf "logic.session.Turn" fs "route"), «undone» := (← Py.fieldOf "logic.session.Turn" fs "undone"), «trace» := (← Py.fieldOf "logic.session.Turn" fs "trace") }
-  | v => v.typeError "expected logic.session.Turn, got"
+  | v => v.castError "expected logic.session.Turn, got"
 
 instance : Py.PyObject Py.«logic».«session».«Turn» where
   typeName := "Turn"

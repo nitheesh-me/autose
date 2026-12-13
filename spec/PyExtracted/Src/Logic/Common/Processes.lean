@@ -51,7 +51,7 @@ instance : Py.ToValue Py.«logic».«common».«processes».«OutputSlice» := �
 instance : Py.FromValue Py.«logic».«common».«processes».«OutputSlice» where
   fromValue
   | .record _ fs => do pure { «lines» := (← Py.fieldOf "logic.common.processes.OutputSlice" fs "lines"), «start» := (← Py.fieldOf "logic.common.processes.OutputSlice" fs "start"), «cursor» := (← Py.fieldOf "logic.common.processes.OutputSlice" fs "cursor"), «skipped» := (← Py.fieldOf "logic.common.processes.OutputSlice" fs "skipped"), «partial» := (← Py.fieldOf "logic.common.processes.OutputSlice" fs "partial") }
-  | v => v.typeError "expected logic.common.processes.OutputSlice, got"
+  | v => v.castError "expected logic.common.processes.OutputSlice, got"
 
 def Py.«logic».«common».«processes».«_as_shown» («line» : String) : Py.M String := do
   let mut «parts» : (List String) := default
@@ -172,7 +172,7 @@ instance : Py.ToValue Py.«logic».«common».«processes».«ProcessError» := 
 instance : Py.FromValue Py.«logic».«common».«processes».«ProcessError» where
   fromValue
   | .record _ fs => do pure {  }
-  | v => v.typeError "expected logic.common.processes.ProcessError, got"
+  | v => v.castError "expected logic.common.processes.ProcessError, got"
 
 def Py.«logic».«common».«processes».«STOPPED» : String :=
   "stopped"
@@ -193,7 +193,7 @@ instance : Py.ToValue Py.«logic».«common».«processes».«UnknownProcessErro
 instance : Py.FromValue Py.«logic».«common».«processes».«UnknownProcessError» where
   fromValue
   | .record _ fs => do pure {  }
-  | v => v.typeError "expected logic.common.processes.UnknownProcessError, got"
+  | v => v.castError "expected logic.common.processes.UnknownProcessError, got"
 
 
 def Py.«logic».«common».«processes».«_DRAIN_SECONDS» : Float :=

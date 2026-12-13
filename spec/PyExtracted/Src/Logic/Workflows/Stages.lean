@@ -45,7 +45,7 @@ instance : Py.ToValue Py.«logic».«workflows».«stages».«StageSpec» := ⟨
 instance : Py.FromValue Py.«logic».«workflows».«stages».«StageSpec» where
   fromValue
   | .record _ fs => do pure { «name» := (← Py.fieldOf "logic.workflows.stages.StageSpec" fs "name"), «title» := (← Py.fieldOf "logic.workflows.stages.StageSpec" fs "title"), «system_prompt» := (← Py.fieldOf "logic.workflows.stages.StageSpec" fs "system_prompt"), «tool_names» := (← Py.fieldOf "logic.workflows.stages.StageSpec" fs "tool_names"), «allowed_statuses» := (← Py.fieldOf "logic.workflows.stages.StageSpec" fs "allowed_statuses"), «guard» := (← Py.fieldOf "logic.workflows.stages.StageSpec" fs "guard"), «artifact» := (← Py.fieldOf "logic.workflows.stages.StageSpec" fs "artifact"), «label» := (← Py.fieldOf "logic.workflows.stages.StageSpec" fs "label"), «reads_only» := (← Py.fieldOf "logic.workflows.stages.StageSpec" fs "reads_only") }
-  | v => v.typeError "expected logic.workflows.stages.StageSpec, got"
+  | v => v.castError "expected logic.workflows.stages.StageSpec, got"
 
 def Py.«logic».«workflows».«stages».«StageSpec».«owns_ledger» («self» : Py.«logic».«workflows».«stages».«StageSpec») : Py.M Bool := do
   return (Py.truthy «self».«allowed_statuses»)

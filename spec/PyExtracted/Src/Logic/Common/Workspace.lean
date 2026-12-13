@@ -20,7 +20,7 @@ instance : Py.ToValue Py.«logic».«common».«workspace».«SettingsFolder» :
 instance : Py.FromValue Py.«logic».«common».«workspace».«SettingsFolder» where
   fromValue
   | .record _ fs => do pure { «path» := (← Py.fieldOf "logic.common.workspace.SettingsFolder" fs "path"), «folded» := (← Py.fieldOf "logic.common.workspace.SettingsFolder" fs "folded"), «identity» := (← Py.fieldOf "logic.common.workspace.SettingsFolder" fs "identity") }
-  | v => v.typeError "expected logic.common.workspace.SettingsFolder, got"
+  | v => v.castError "expected logic.common.workspace.SettingsFolder, got"
 
 instance : Py.PyObject Py.«logic».«common».«workspace».«SettingsFolder» where
   typeName := "SettingsFolder"
@@ -47,7 +47,7 @@ instance : Py.ToValue Py.«logic».«common».«workspace».«Workspace» := ⟨
 instance : Py.FromValue Py.«logic».«common».«workspace».«Workspace» where
   fromValue
   | .record _ fs => do pure { «root» := (← Py.fieldOf "logic.common.workspace.Workspace" fs "root") }
-  | v => v.typeError "expected logic.common.workspace.Workspace, got"
+  | v => v.castError "expected logic.common.workspace.Workspace, got"
 
 def Py.«logic».«common».«workspace».«Workspace».«__str__» («self» : Py.«logic».«common».«workspace».«Workspace») : Py.M String := do
   return (← (do let __v1 ← Py.ext "pathlib.Path.__str__" [«self».«root»]; (Py.fromValue __v1 : Py.M String)))

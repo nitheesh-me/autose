@@ -1130,4 +1130,145 @@ def bindArgs (fname : String) (params : List Param) (pos : List Value) (kws : Li
         builtinRaise "TypeError" s!"{fname}() missing 1 required {what} argument: '{(ps[i]!).name}'"
   return out
 
+
+/-! ### Containers on the heap
+
+A list, dict or set that a function mutates through a parameter, or that a caller passes to such
+a parameter, is an object with identity, as every Python container is: `box` puts its contents on
+the heap under `__items__`, and the operations below are Python's methods on it, raising what
+Python raises. Containers nothing shares stay plain values. -/
+
+/-- A container on the heap, holding `v`. -/
+def box (cls : String) (v : Value) : M Value := do
+  let r ← alloc cls
+  setAttr r "__items__" v
+  pure r
+
+/-- A container's contents: read through the heap if it lives there. -/
+def contents (v : Value) : M Value :=
+  match v with
+  | .ref cls _ =>
+    if cls == "builtins.list" || cls == "builtins.dict" || cls == "builtins.set" then getAttr v "__items__"
+    else pure v
+  | _ => pure v
+
+/-- Replace a heap container's contents. -/
+def setContents (r v : Value) : M Unit := setAttr r "__items__" v
+
+private def normIdx (n i : Int) : Option Nat :=
+  let j := if i < 0 then i + n else i
+  if 0 ≤ j && j < n then some j.toNat else Option.none
+
+/-- `c[k] = v`: a dict's key set (in place if present, else at the end); a list's index replaced. -/
+def cSetItem (r k v : Value) : M Unit := do
+  match ← contents r with
+  | .dict es =>
+    let es' := if es.any (fun (k', _) => Value.pyEq k k') then es.map fun (k', x) => if Value.pyEq k k' then (k', v) else (k', x)
+      else es ++ [(k, v)]
+    setContents r (.dict es')
+  | .list xs =>
+    match k with
+    | .int i | .bool _ =>
+      let i := match k with | .bool b => if b then 1 else 0 | .int i => i | _ => 0
+      match normIdx xs.length i with
+      | some j => setContents r (.list (xs.set j v))
+      | Option.none => builtinRaise "IndexError" "list assignment index out of range"
+    | _ => builtinRaise "TypeError" "list indices must be integers or slices"
+  | c => Value.typeError "object does not support item assignment" c
+
+/-- `del c[k]`. -/
+def cDelItem (r k : Value) : M Unit := do
+  match ← contents r with
+  | .dict es =>
+    if es.any (fun (k', _) => Value.pyEq k k') then setContents r (.dict (es.filter fun (k', _) => !Value.pyEq k k'))
+    else builtinRaise "KeyError" (Value.pyRepr k)
+  | .list xs =>
+    match k with
+    | .int i => match normIdx xs.length i with
+      | some j => setContents r (.list (xs.eraseIdx j))
+      | Option.none => builtinRaise "IndexError" "list assignment index out of range"
+    | _ => builtinRaise "TypeError" "list indices must be integers or slices"
+  | c => Value.typeError "object does not support item deletion" c
+
+/-- `c.append(x)`. -/
+def cAppend (r x : Value) : M Unit := do
+  match ← contents r with
+  | .list xs => setContents r (.list (xs ++ [x]))
+  | c => Value.typeError "object has no attribute 'append'" c
+
+/-- `c.extend(xs)` and `c += xs` on a list. -/
+def cExtend (r : Value) (ys : List Value) : M Unit := do
+  match ← contents r with
+  | .list xs => setContents r (.list (xs ++ ys))
+  | c => Value.typeError "object has no attribute 'extend'" c
+
+/-- `c.insert(i, x)`: clamped to the ends, as Python does. -/
+def cInsert (r : Value) (i : Int) (x : Value) : M Unit := do
+  match ← contents r with
+  | .list xs =>
+    let n : Int := xs.length
+    let j := if i < 0 then max 0 (i + n) else min i n
+    setContents r (.list (xs.insertIdx j.toNat x))
+  | c => Value.typeError "object has no attribute 'insert'" c
+
+/-- `c.pop()` / `c.pop(i)` on a list; `c.pop(k)` / `c.pop(k, d)` on a dict. -/
+def cPop (r : Value) (k : Option Value) (dflt : Option Value := Option.none) : M Value := do
+  match ← contents r with
+  | .list xs =>
+    let i := match k with | some (.int i) => i | _ => -1
+    if xs.isEmpty then builtinRaise "IndexError" "pop from empty list" else
+    match normIdx xs.length i with
+    | some j => setContents r (.list (xs.eraseIdx j)); pure (xs.getD j .none)
+    | Option.none => builtinRaise "IndexError" "pop index out of range"
+  | .dict es =>
+    let key := k.getD .none
+    match es.find? (fun (k', _) => Value.pyEq key k') with
+    | some (_, v) => setContents r (.dict (es.filter fun (k', _) => !Value.pyEq key k')); pure v
+    | Option.none => match dflt with
+      | some d => pure d
+      | Option.none => builtinRaise "KeyError" (Value.pyRepr key)
+  | c => Value.typeError "object has no attribute 'pop'" c
+
+/-- `c.remove(x)`: the first equal item; `ValueError` when there is none. -/
+def cRemove (r x : Value) : M Unit := do
+  match ← contents r with
+  | .list xs =>
+    match xs.findIdx? (Value.pyEq · x) with
+    | some j => setContents r (.list (xs.eraseIdx j))
+    | Option.none => builtinRaise "ValueError" "list.remove(x): x not in list"
+  | c => Value.typeError "object has no attribute 'remove'" c
+
+/-- `c.clear()`. -/
+def cClear (r : Value) : M Unit := do
+  match ← contents r with
+  | .list _ => setContents r (.list [])
+  | .dict _ => setContents r (.dict [])
+  | c => Value.typeError "object has no attribute 'clear'" c
+
+/-- `c.update(other)` on a dict: each key set in turn. -/
+def cUpdate (r other : Value) : M Unit := do
+  match other with
+  | .dict es => for (k, v) in es do cSetItem r k v
+  | o => Value.typeError "update needs a mapping" o
+
+/-- `c.setdefault(k, d)`: the value at `k`, set to `d` first when absent. -/
+def cSetDefault (r k d : Value) : M Value := do
+  match ← contents r with
+  | .dict es => match es.find? (fun (k', _) => Value.pyEq k k') with
+    | some (_, v) => pure v
+    | Option.none => cSetItem r k d; pure d
+  | c => Value.typeError "object has no attribute 'setdefault'" c
+
+/-- `s.add(x)` on a set (kept as a list in first-insertion order). -/
+def cAdd (r x : Value) : M Unit := do
+  match ← contents r with
+  | .list xs => if xs.any (Value.pyEq · x) then pure () else setContents r (.list (xs ++ [x]))
+  | c => Value.typeError "object has no attribute 'add'" c
+
+/-- `s.discard(x)` on a set. -/
+def cDiscard (r x : Value) : M Unit := do
+  match ← contents r with
+  | .list xs => setContents r (.list (xs.filter (!Value.pyEq · x)))
+  | c => Value.typeError "object has no attribute 'discard'" c
+
 end Py

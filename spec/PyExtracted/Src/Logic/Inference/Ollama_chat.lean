@@ -106,7 +106,7 @@ instance : Py.ToValue Py.«logic».«inference».«ollama_chat».«_RateLimitedI
 instance : Py.FromValue Py.«logic».«inference».«ollama_chat».«_RateLimitedInStream» where
   fromValue
   | .record _ fs => do pure {  }
-  | v => v.typeError "expected logic.inference.ollama_chat._RateLimitedInStream, got"
+  | v => v.castError "expected logic.inference.ollama_chat._RateLimitedInStream, got"
 
 def Py.«logic».«inference».«ollama_chat».«_TOOL_CALL_ERROR_HINTS» : (String × String × String × String) :=
   ("xml syntax error", "tool call", "parsing tool", "parse tool")

@@ -24,7 +24,7 @@ instance : Py.ToValue Py.«logic».«common».«tools».«editing».«_Replaceme
 instance : Py.FromValue Py.«logic».«common».«tools».«editing».«_Replacement» where
   fromValue
   | .record _ fs => do pure { «start» := (← Py.fieldOf "logic.common.tools.editing._Replacement" fs "start"), «end» := (← Py.fieldOf "logic.common.tools.editing._Replacement" fs "end"), «new» := (← Py.fieldOf "logic.common.tools.editing._Replacement" fs "new"), «index» := (← Py.fieldOf "logic.common.tools.editing._Replacement" fs "index") }
-  | v => v.typeError "expected logic.common.tools.editing._Replacement, got"
+  | v => v.castError "expected logic.common.tools.editing._Replacement, got"
 
 instance : Py.PyObject Py.«logic».«common».«tools».«editing».«_Replacement» where
   typeName := "_Replacement"

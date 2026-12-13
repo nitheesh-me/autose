@@ -67,7 +67,7 @@ instance : Py.ToValue Py.«logic».«common».«memory».«ArtifactTooLargeError
 instance : Py.FromValue Py.«logic».«common».«memory».«ArtifactTooLargeError» where
   fromValue
   | .record _ fs => do pure {  }
-  | v => v.typeError "expected logic.common.memory.ArtifactTooLargeError, got"
+  | v => v.castError "expected logic.common.memory.ArtifactTooLargeError, got"
 
 structure Py.«logic».«common».«memory».«Attempt» where
   «stage» : String
@@ -83,7 +83,7 @@ instance : Py.ToValue Py.«logic».«common».«memory».«Attempt» := ⟨fun x
 instance : Py.FromValue Py.«logic».«common».«memory».«Attempt» where
   fromValue
   | .record _ fs => do pure { «stage» := (← Py.fieldOf "logic.common.memory.Attempt" fs "stage"), «number» := (← Py.fieldOf "logic.common.memory.Attempt" fs "number"), «feedback» := (← Py.fieldOf "logic.common.memory.Attempt" fs "feedback") }
-  | v => v.typeError "expected logic.common.memory.Attempt, got"
+  | v => v.castError "expected logic.common.memory.Attempt, got"
 
 instance : Py.PyObject Py.«logic».«common».«memory».«Attempt» where
   typeName := "Attempt"
@@ -114,7 +114,7 @@ instance : Py.ToValue Py.«logic».«common».«memory».«Exchange» := ⟨fun 
 instance : Py.FromValue Py.«logic».«common».«memory».«Exchange» where
   fromValue
   | .record _ fs => do pure { «prompt» := (← Py.fieldOf "logic.common.memory.Exchange" fs "prompt"), «answer» := (← Py.fieldOf "logic.common.memory.Exchange" fs "answer") }
-  | v => v.typeError "expected logic.common.memory.Exchange, got"
+  | v => v.castError "expected logic.common.memory.Exchange, got"
 
 instance : Py.PyObject Py.«logic».«common».«memory».«Exchange» where
   typeName := "Exchange"

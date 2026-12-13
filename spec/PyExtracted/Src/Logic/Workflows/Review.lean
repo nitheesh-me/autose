@@ -20,7 +20,7 @@ instance : Py.ToValue Py.«logic».«workflows».«review».«PlanDecision» := 
 instance : Py.FromValue Py.«logic».«workflows».«review».«PlanDecision» where
   fromValue
   | .record _ fs => do pure { «action» := (← Py.fieldOf "logic.workflows.review.PlanDecision" fs "action"), «feedback» := (← Py.fieldOf "logic.workflows.review.PlanDecision" fs "feedback"), «plan» := (← Py.fieldOf "logic.workflows.review.PlanDecision" fs "plan") }
-  | v => v.typeError "expected logic.workflows.review.PlanDecision, got"
+  | v => v.castError "expected logic.workflows.review.PlanDecision, got"
 
 instance : Py.PyObject Py.«logic».«workflows».«review».«PlanDecision» where
   typeName := "PlanDecision"
@@ -61,7 +61,7 @@ instance : Py.ToValue Py.«logic».«workflows».«review».«PlanReview» := �
 instance : Py.FromValue Py.«logic».«workflows».«review».«PlanReview» where
   fromValue
   | .record _ fs => do pure { «plan» := (← Py.fieldOf "logic.workflows.review.PlanReview" fs "plan"), «requirements» := (← Py.fieldOf "logic.workflows.review.PlanReview" fs "requirements"), «pass_number» := (← Py.fieldOf "logic.workflows.review.PlanReview" fs "pass_number"), «problem» := (← Py.fieldOf "logic.workflows.review.PlanReview" fs "problem"), «files_changed» := (← Py.fieldOf "logic.workflows.review.PlanReview" fs "files_changed"), «after_execute» := (← Py.fieldOf "logic.workflows.review.PlanReview" fs "after_execute") }
-  | v => v.typeError "expected logic.workflows.review.PlanReview, got"
+  | v => v.castError "expected logic.workflows.review.PlanReview, got"
 
 instance : Py.PyObject Py.«logic».«workflows».«review».«PlanReview» where
   typeName := "PlanReview"

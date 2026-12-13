@@ -24,7 +24,7 @@ instance : Py.ToValue Py.«logic».«inference».«discovery».«DetectedRuntime
 instance : Py.FromValue Py.«logic».«inference».«discovery».«DetectedRuntime» where
   fromValue
   | .record _ fs => do pure { «provider» := (← Py.fieldOf "logic.inference.discovery.DetectedRuntime" fs "provider"), «base_url» := (← Py.fieldOf "logic.inference.discovery.DetectedRuntime" fs "base_url"), «reachable» := (← Py.fieldOf "logic.inference.discovery.DetectedRuntime" fs "reachable"), «models» := (← Py.fieldOf "logic.inference.discovery.DetectedRuntime" fs "models"), «error» := (← Py.fieldOf "logic.inference.discovery.DetectedRuntime" fs "error"), «description» := (← Py.fieldOf "logic.inference.discovery.DetectedRuntime" fs "description") }
-  | v => v.typeError "expected logic.inference.discovery.DetectedRuntime, got"
+  | v => v.castError "expected logic.inference.discovery.DetectedRuntime, got"
 
 instance : Py.PyObject Py.«logic».«inference».«discovery».«DetectedRuntime» where
   typeName := "DetectedRuntime"

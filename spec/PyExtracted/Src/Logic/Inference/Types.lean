@@ -22,7 +22,7 @@ instance : Py.ToValue Py.«logic».«inference».«types».«ToolCall» := ⟨fu
 instance : Py.FromValue Py.«logic».«inference».«types».«ToolCall» where
   fromValue
   | .record _ fs => do pure { «id» := (← Py.fieldOf "logic.inference.types.ToolCall" fs "id"), «name» := (← Py.fieldOf "logic.inference.types.ToolCall" fs "name"), «arguments» := (← Py.fieldOf "logic.inference.types.ToolCall" fs "arguments"), «raw_arguments» := (← Py.fieldOf "logic.inference.types.ToolCall" fs "raw_arguments"), «parse_error» := (← Py.fieldOf "logic.inference.types.ToolCall" fs "parse_error") }
-  | v => v.typeError "expected logic.inference.types.ToolCall, got"
+  | v => v.castError "expected logic.inference.types.ToolCall, got"
 
 structure Py.«logic».«inference».«types».«Usage» where
   «prompt_tokens» : Int
@@ -37,7 +37,7 @@ instance : Py.ToValue Py.«logic».«inference».«types».«Usage» := ⟨fun x
 instance : Py.FromValue Py.«logic».«inference».«types».«Usage» where
   fromValue
   | .record _ fs => do pure { «prompt_tokens» := (← Py.fieldOf "logic.inference.types.Usage" fs "prompt_tokens"), «completion_tokens» := (← Py.fieldOf "logic.inference.types.Usage" fs "completion_tokens") }
-  | v => v.typeError "expected logic.inference.types.Usage, got"
+  | v => v.castError "expected logic.inference.types.Usage, got"
 
 structure Py.«logic».«inference».«types».«CompletionResult» where
   «content» : String
@@ -55,7 +55,7 @@ instance : Py.ToValue Py.«logic».«inference».«types».«CompletionResult» 
 instance : Py.FromValue Py.«logic».«inference».«types».«CompletionResult» where
   fromValue
   | .record _ fs => do pure { «content» := (← Py.fieldOf "logic.inference.types.CompletionResult" fs "content"), «tool_calls» := (← Py.fieldOf "logic.inference.types.CompletionResult" fs "tool_calls"), «usage» := (← Py.fieldOf "logic.inference.types.CompletionResult" fs "usage"), «finish_reason» := (← Py.fieldOf "logic.inference.types.CompletionResult" fs "finish_reason"), «reasoning» := (← Py.fieldOf "logic.inference.types.CompletionResult" fs "reasoning") }
-  | v => v.typeError "expected logic.inference.types.CompletionResult, got"
+  | v => v.castError "expected logic.inference.types.CompletionResult, got"
 
 instance : Py.PyObject Py.«logic».«inference».«types».«ToolCall» where
   typeName := "ToolCall"
@@ -111,7 +111,7 @@ instance : Py.ToValue Py.«logic».«inference».«types».«StreamChunk» := �
 instance : Py.FromValue Py.«logic».«inference».«types».«StreamChunk» where
   fromValue
   | .record _ fs => do pure { «content» := (← Py.fieldOf "logic.inference.types.StreamChunk" fs "content"), «reasoning» := (← Py.fieldOf "logic.inference.types.StreamChunk" fs "reasoning"), «result» := (← Py.fieldOf "logic.inference.types.StreamChunk" fs "result"), «resent» := (← Py.fieldOf "logic.inference.types.StreamChunk" fs "resent") }
-  | v => v.typeError "expected logic.inference.types.StreamChunk, got"
+  | v => v.castError "expected logic.inference.types.StreamChunk, got"
 
 instance : Py.PyObject Py.«logic».«inference».«types».«StreamChunk» where
   typeName := "StreamChunk"

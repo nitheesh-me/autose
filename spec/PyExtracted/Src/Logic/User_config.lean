@@ -27,3 +27,61 @@ def Py.«logic».«user_config».«_read_text» («path» : Py.Value) : Py.M Str
     else
       throw __e3
   Py.builtinRaise "RuntimeError" "fell off the end"
+
+def Py.«logic».«user_config».«ensure_private_dir» («directory» : Py.Value) : Py.M Unit := do
+  if (← (do let __v1 ← Py.ext "pathlib.Path.exists" [«directory»]; (Py.fromValue __v1 : Py.M Bool))) then
+    return ()
+  let _ ← (do let __v2 ← Py.ext "pathlib.Path.mkdir" [«directory», (Py.Value.dict [(Py.Value.str "parents", (Py.toValue (true : Bool))), (Py.Value.str "mode", (Py.toValue (Py.«logic».«user_config».«_DIRECTORY_MODE» : Int))), (Py.Value.str "exist_ok", (Py.toValue (true : Bool)))])]; (Py.fromValue __v2 : Py.M Unit))
+  try
+    let _ ← (do let __v4 ← Py.ext "pathlib.Path.chmod" [«directory», (Py.toValue (Py.«logic».«user_config».«_DIRECTORY_MODE» : Int))]; (Py.fromValue __v4 : Py.M Unit))
+  catch __e3 =>
+    if __e3.isa "OSError" then
+      pure ()
+    else
+      throw __e3
+  return ()
+
+def Py.«logic».«user_config».«atomic_write_text» («path» : Py.Value) («text» : String) («mode» : Int) : Py.M Unit := do
+  let mut «descriptor» : Int := default
+  let mut «temporary» : String := default
+  let mut «handle» : Py.Value := default
+  let _ ← (do let __v1 ← Py.ext "pathlib.Path.parent" [«path»]; Py.«logic».«user_config».«ensure_private_dir» __v1)
+  let __t8 ← (do let __v7 ← (do let __v5 ← (do let __v4 ← (do let __v3 ← (do let __v2 ← Py.ext "pathlib.Path.name" [«path»]; (Py.fromValue __v2 : Py.M String)); pure (("." ++ __v3 ++ "."))); pure ((Py.toValue (__v4 : String)))); let __v6 ← Py.ext "pathlib.Path.parent" [«path»]; Py.ext "tempfile.mkstemp" [(Py.Value.dict [(Py.Value.str "prefix", __v5), (Py.Value.str "suffix", (Py.toValue (".tmp" : String))), (Py.Value.str "dir", __v6)])]); (Py.fromValue __v7 : Py.M (Int × String)))
+  «descriptor» := __t8.1
+  «temporary» := __t8.2
+  try
+    let __cm10 ← Py.ext "os.fdopen" [(Py.toValue («descriptor» : Int)), (Py.toValue ("w" : String)), (Py.Value.dict [(Py.Value.str "encoding", (Py.toValue ("utf-8" : String)))])]
+    «handle» := (← Py.ext "_io.TextIOWrapper.__enter__" [__cm10])
+    let __tok10 ← Py.token
+    try
+      let _ ← (do let __v11 ← Py.ext "_io.TextIOWrapper.write" [«handle», (Py.toValue («text» : String))]; (Py.fromValue __v11 : Py.M Int))
+      let _ ← (do let __v12 ← Py.ext "_io.TextIOWrapper.flush" [«handle»]; (Py.fromValue __v12 : Py.M Unit))
+      let _ ← (do let __v16 ← (do let __v15 ← (do let __v14 ← (do let __v13 ← Py.ext "_io.TextIOWrapper.fileno" [«handle»]; (Py.fromValue __v13 : Py.M Int)); pure ((Py.toValue (__v14 : Int)))); Py.ext "os.fsync" [__v15]); (Py.fromValue __v16 : Py.M Unit))
+    catch __e10 =>
+      Py.markExited __tok10
+      if !(Py.truthy (← Py.ext "_io.TextIOWrapper.__exit__" [__cm10, (Py.Value.str __e10.cls)])) then
+        throw __e10
+    finally
+      if !(← Py.exitedQ __tok10) then
+        let _ ← Py.ext "_io.TextIOWrapper.__exit__" [__cm10, Py.Value.none]
+    try
+      let _ ← (do let __v18 ← Py.ext "os.chmod" [(Py.toValue («temporary» : String)), (Py.toValue («mode» : Int))]; (Py.fromValue __v18 : Py.M Unit))
+    catch __e17 =>
+      if __e17.isa "OSError" then
+        pure ()
+      else
+        throw __e17
+    let _ ← (do let __v19 ← Py.ext "os.replace" [(Py.toValue («temporary» : String)), «path»]; (Py.fromValue __v19 : Py.M Unit))
+  catch __e9 =>
+    if __e9.isa "BaseException" then
+      try
+        let _ ← (do let __v21 ← Py.ext "os.unlink" [(Py.toValue («temporary» : String))]; (Py.fromValue __v21 : Py.M Unit))
+      catch __e20 =>
+        if __e20.isa "OSError" then
+          pure ()
+        else
+          throw __e20
+      throw __e9
+    else
+      throw __e9
+  return ()

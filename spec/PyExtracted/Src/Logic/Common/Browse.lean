@@ -22,7 +22,7 @@ instance : Py.ToValue Py.«logic».«common».«browse».«FileText» := ⟨fun 
 instance : Py.FromValue Py.«logic».«common».«browse».«FileText» where
   fromValue
   | .record _ fs => do pure { «path» := (← Py.fieldOf "logic.common.browse.FileText" fs "path"), «size» := (← Py.fieldOf "logic.common.browse.FileText" fs "size"), «text» := (← Py.fieldOf "logic.common.browse.FileText" fs "text"), «binary» := (← Py.fieldOf "logic.common.browse.FileText" fs "binary"), «truncated» := (← Py.fieldOf "logic.common.browse.FileText" fs "truncated") }
-  | v => v.typeError "expected logic.common.browse.FileText, got"
+  | v => v.castError "expected logic.common.browse.FileText, got"
 
 instance : Py.PyObject Py.«logic».«common».«browse».«FileText» where
   typeName := "FileText"

@@ -21,7 +21,7 @@ instance : Py.ToValue Py.«logic».«classifier».«Classification» := ⟨fun x
 instance : Py.FromValue Py.«logic».«classifier».«Classification» where
   fromValue
   | .record _ fs => do pure { «tier» := (← Py.fieldOf "logic.classifier.Classification" fs "tier"), «source» := (← Py.fieldOf "logic.classifier.Classification" fs "source"), «detail» := (← Py.fieldOf "logic.classifier.Classification" fs "detail") }
-  | v => v.typeError "expected logic.classifier.Classification, got"
+  | v => v.castError "expected logic.classifier.Classification, got"
 
 instance : Py.PyObject Py.«logic».«classifier».«Classification» where
   typeName := "Classification"

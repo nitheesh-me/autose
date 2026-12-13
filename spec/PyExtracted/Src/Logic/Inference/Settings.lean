@@ -39,7 +39,7 @@ instance : Py.ToValue Py.«logic».«inference».«settings».«InferenceSetting
 instance : Py.FromValue Py.«logic».«inference».«settings».«InferenceSettings» where
   fromValue
   | .record _ fs => do pure { «base_url» := (← Py.fieldOf "logic.inference.settings.InferenceSettings" fs "base_url"), «model» := (← Py.fieldOf "logic.inference.settings.InferenceSettings" fs "model"), «api_key» := (← Py.fieldOf "logic.inference.settings.InferenceSettings" fs "api_key"), «provider» := (← Py.fieldOf "logic.inference.settings.InferenceSettings" fs "provider"), «context_limit» := (← Py.fieldOf "logic.inference.settings.InferenceSettings" fs "context_limit"), «temperature» := (← Py.fieldOf "logic.inference.settings.InferenceSettings" fs "temperature"), «timeout» := (← Py.fieldOf "logic.inference.settings.InferenceSettings" fs "timeout"), «discovery_timeout» := (← Py.fieldOf "logic.inference.settings.InferenceSettings" fs "discovery_timeout"), «stream» := (← Py.fieldOf "logic.inference.settings.InferenceSettings" fs "stream"), «request_extras» := (← Py.fieldOf "logic.inference.settings.InferenceSettings" fs "request_extras") }
-  | v => v.typeError "expected logic.inference.settings.InferenceSettings, got"
+  | v => v.castError "expected logic.inference.settings.InferenceSettings, got"
 
 instance : Py.PyObject Py.«logic».«inference».«settings».«InferenceSettings» where
   typeName := "InferenceSettings"

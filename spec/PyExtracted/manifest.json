@@ -62,7 +62,7 @@
    "line": 107,
    "module": "gui.automation",
    "ok": false,
-   "reason": "calls gui.automation.AutomationRunner.tick (name)",
+   "reason": "calls gui.automation.AutomationRunner.tick (calls-blocked)",
    "reason_key": "calls-blocked"
   },
   "gui.automation.AutomationRunner._start_schedule": {
@@ -125,12 +125,13 @@
    "reason_key": "is-compare"
   },
   "gui.automation.AutomationRunner.tick": {
+   "blocked_by": "gui.automation.AutomationRunner._start_schedule",
    "end_line": 147,
    "line": 122,
    "module": "gui.automation",
    "ok": false,
-   "reason": "name: logic.automation.UnknownAutomationError (line 132)",
-   "reason_key": "name"
+   "reason": "calls gui.automation.AutomationRunner._start_schedule (boolop-value)",
+   "reason_key": "calls-blocked"
   },
   "gui.automation.Desk.is_running": {
    "end_line": 58,
@@ -760,12 +761,13 @@
    "reason_key": "try-finally"
   },
   "gui.bridge.SessionBridge._workspace_allowances_payload": {
+   "blocked_by": "gui.bridge.SessionBridge._workspace_rules",
    "end_line": 1754,
    "line": 1752,
    "module": "gui.bridge",
    "ok": false,
-   "reason": "lambda (line 1754)",
-   "reason_key": "lambda"
+   "reason": "calls gui.bridge.SessionBridge._workspace_rules (calls-blocked)",
+   "reason_key": "calls-blocked"
   },
   "gui.bridge.SessionBridge._workspace_rules": {
    "blocked_by": "logic.config.AutoSEConfig.resolve_workspace_root",
@@ -1944,12 +1946,13 @@
    "source_sha": ""
   },
   "gui.bridge._allowances_payload": {
+   "blocked_by": "gui.bridge._Live",
    "end_line": 3084,
    "line": 3083,
    "module": "gui.bridge",
    "ok": false,
-   "reason": "lambda (line 3084)",
-   "reason_key": "lambda"
+   "reason": "uses type gui.bridge._Live",
+   "reason_key": "type-blocked"
   },
   "gui.bridge._apply_overrides": {
    "end_line": 2969,
@@ -3213,8 +3216,8 @@
    "line": 46,
    "module": "gui.service",
    "ok": false,
-   "reason": "name: builtins.OSError (line 59)",
-   "reason_key": "name"
+   "reason": "type:os.stat_result: expr line 60 (line 60)",
+   "reason_key": "type:os.stat_result"
   },
   "gui.service.unit_path": {
    "end_line": 72,
@@ -3314,12 +3317,13 @@
    "reason_key": "del"
   },
   "logic.automation.AutomationStore._save": {
+   "blocked_by": "logic.automation.AutomationStore._stamp",
    "end_line": 1094,
    "line": 1071,
    "module": "logic.automation",
    "ok": false,
-   "reason": "name: builtins.OSError (line 1082)",
-   "reason_key": "name"
+   "reason": "calls logic.automation.AutomationStore._stamp (type:os.stat_result)",
+   "reason_key": "calls-blocked"
   },
   "logic.automation.AutomationStore._schedule": {
    "blocked_by": "logic.automation.AutomationStore",
@@ -5323,8 +5327,8 @@
    "line": 1175,
    "module": "logic.common.agent",
    "ok": false,
-   "reason": "mutates-shared-container: repeat_counts (line 1189)",
-   "reason_key": "mutates-shared-container"
+   "reason": "attr: logic.common.agent.BaseAgent.name (line 1196)",
+   "reason_key": "attr"
   },
   "logic.common.agent.BaseAgent._emit": {
    "end_line": 1522,
@@ -5379,8 +5383,8 @@
    "line": 1334,
    "module": "logic.common.agent",
    "ok": false,
-   "reason": "name: builtins.len (line 1347)",
-   "reason_key": "name"
+   "reason": "method-kwargs:str.encode (line 1359)",
+   "reason_key": "method-kwargs:str.encode"
   },
   "logic.common.agent.BaseAgent._is_one_line_read": {
    "end_line": 1235,
@@ -5395,8 +5399,8 @@
    "line": 1272,
    "module": "logic.common.agent",
    "ok": false,
-   "reason": "mutating-method-value:setdefault (line 1292)",
-   "reason_key": "mutating-method-value:setdefault"
+   "reason": "mutates-shared-container: seen (line 1295)",
+   "reason_key": "mutates-shared-container"
   },
   "logic.common.agent.BaseAgent._iterate": {
    "end_line": 1139,
@@ -5500,13 +5504,12 @@
    "reason_key": "virtual-call"
   },
   "logic.common.agent.BaseAgent.run": {
-   "blocked_by": "logic.common.agent.BaseAgent._iterate",
    "end_line": 521,
    "line": 514,
    "module": "logic.common.agent",
    "ok": false,
-   "reason": "calls logic.common.agent.BaseAgent._iterate (generator/async)",
-   "reason_key": "calls-blocked"
+   "reason": "inout-arg: NameExpr (line 519)",
+   "reason_key": "inout-arg"
   },
   "logic.common.agent.BaseAgent.stage_rules": {
    "blocked_by": "logic.common.agent.BaseAgent",
@@ -5518,13 +5521,12 @@
    "reason_key": "type-blocked"
   },
   "logic.common.agent.BaseAgent.stream": {
-   "blocked_by": "logic.common.agent.BaseAgent._iterate",
    "end_line": 530,
    "line": 523,
    "module": "logic.common.agent",
    "ok": false,
-   "reason": "calls logic.common.agent.BaseAgent._iterate (generator/async)",
-   "reason_key": "calls-blocked"
+   "reason": "inout-arg: NameExpr (line 529)",
+   "reason_key": "inout-arg"
   },
   "logic.common.agent.BaseAgent.system_prompt": {
    "end_line": 456,
@@ -14811,12 +14813,13 @@
    "reason_key": "name"
   },
   "logic.common.tools.filesystem._folder_inside": {
+   "blocked_by": "logic.common.workspace.Workspace.contains",
    "end_line": 715,
    "line": 710,
    "module": "logic.common.tools.filesystem",
    "ok": false,
-   "reason": "mutates-shared-container: seen (line 714)",
-   "reason_key": "mutates-shared-container"
+   "reason": "calls logic.common.workspace.Workspace.contains (calls-blocked)",
+   "reason_key": "calls-blocked"
   },
   "logic.common.tools.filesystem._interpreter": {
    "end_line": 531,
@@ -15038,20 +15041,21 @@
    "reason_key": "generator/async"
   },
   "logic.common.tools.filesystem.find_files": {
+   "blocked_by": "logic.common.tools.filesystem.not_found",
    "end_line": 600,
    "line": 578,
    "module": "logic.common.tools.filesystem",
    "ok": false,
-   "reason": "sorted-of: (List Py.Value) (line 591)",
-   "reason_key": "sorted-of"
+   "reason": "calls logic.common.tools.filesystem.not_found (ext-star-args)",
+   "reason_key": "calls-blocked"
   },
   "logic.common.tools.filesystem.list_files": {
    "end_line": 254,
    "line": 205,
    "module": "logic.common.tools.filesystem",
    "ok": false,
-   "reason": "sorted-of: (List Py.Value) (line 235)",
-   "reason_key": "sorted-of"
+   "reason": "inout-arg: NameExpr (line 240)",
+   "reason_key": "inout-arg"
   },
   "logic.common.tools.filesystem.not_found": {
    "end_line": 180,
@@ -19742,8 +19746,8 @@
    "line": 65,
    "module": "logic.connections",
    "ok": false,
-   "reason": "lambda (line 91)",
-   "reason_key": "lambda"
+   "reason": "nested-def (line 93)",
+   "reason_key": "nested-def"
   },
   "logic.connections.missing_key_message": {
    "blocked_by": "logic.inference.registry.Provider",
@@ -21057,12 +21061,13 @@
    "source_sha": "329fbf1a3511c9ec"
   },
   "logic.inference.catalog.OpenAICompatibleCatalog.list_models": {
+   "blocked_by": "logic.inference.catalog.fetch_json",
    "end_line": 185,
    "line": 168,
    "module": "logic.inference.catalog",
    "ok": false,
-   "reason": "lambda (line 185)",
-   "reason_key": "lambda"
+   "reason": "calls logic.inference.catalog.fetch_json (with-src-object)",
+   "reason_key": "calls-blocked"
   },
   "logic.inference.catalog.__all__": {
    "end_line": 32,
@@ -21535,12 +21540,13 @@
    "reason_key": "calls-blocked"
   },
   "logic.inference.ollama.OllamaCatalog.list_models": {
+   "blocked_by": "logic.inference.catalog.fetch_json",
    "end_line": 154,
    "line": 136,
    "module": "logic.inference.ollama",
    "ok": false,
-   "reason": "lambda (line 152)",
-   "reason_key": "lambda"
+   "reason": "calls logic.inference.catalog.fetch_json (with-src-object)",
+   "reason_key": "calls-blocked"
   },
   "logic.inference.ollama.OllamaCatalog.loaded_window": {
    "blocked_by": "logic.inference.ollama.OllamaCatalog._loaded",
@@ -22255,12 +22261,13 @@
    "reason_key": "attr"
   },
   "logic.inference.ollama_cloud.OllamaCloudCatalog.list_models": {
+   "blocked_by": "logic.inference.catalog.fetch_json",
    "end_line": 99,
    "line": 79,
    "module": "logic.inference.ollama_cloud",
    "ok": false,
-   "reason": "lambda (line 99)",
-   "reason_key": "lambda"
+   "reason": "calls logic.inference.catalog.fetch_json (with-src-object)",
+   "reason_key": "calls-blocked"
   },
   "logic.inference.ollama_cloud.OllamaCloudCatalog.root": {
    "calls": [
@@ -23100,7 +23107,7 @@
    "line": 865,
    "module": "logic.inference.openai_compatible",
    "ok": false,
-   "reason": "sorted-of: (List (Int \u00d7 Py.Value)) (line 884)",
+   "reason": "sorted-of: (Int \u00d7 Py.Value) (line 884)",
    "reason_key": "sorted-of"
   },
   "logic.inference.openai_compatible._TRANSIENT_HTTP_CODES": {
@@ -23518,12 +23525,13 @@
    "reason_key": "type-blocked"
   },
   "logic.inference.registry.discoverable_providers": {
+   "blocked_by": "logic.inference.registry._PROVIDERS",
    "end_line": 132,
    "line": 124,
    "module": "logic.inference.registry",
    "ok": false,
-   "reason": "lambda (line 129)",
-   "reason_key": "lambda"
+   "reason": "calls logic.inference.registry._PROVIDERS (type-blocked)",
+   "reason_key": "calls-blocked"
   },
   "logic.inference.registry.get_provider": {
    "blocked_by": "logic.inference.registry._PROVIDERS",
@@ -23535,12 +23543,13 @@
    "reason_key": "calls-blocked"
   },
   "logic.inference.registry.local_providers": {
+   "blocked_by": "logic.inference.registry._PROVIDERS",
    "end_line": 121,
    "line": 114,
    "module": "logic.inference.registry",
    "ok": false,
-   "reason": "lambda (line 119)",
-   "reason_key": "lambda"
+   "reason": "calls logic.inference.registry._PROVIDERS (type-blocked)",
+   "reason_key": "calls-blocked"
   },
   "logic.inference.registry.register_provider": {
    "end_line": 94,
@@ -24226,11 +24235,57 @@
   },
   "logic.persistence.FileSessionStore._files": {
    "end_line": 551,
+   "ext": {
+    "pathlib.Path.glob": {
+     "kind": "method",
+     "raises": [
+      [
+       "builtins.OSError",
+       [
+        "OSError",
+        "Exception",
+        "BaseException"
+       ]
+      ]
+     ],
+     "ret": {
+      "args": [
+       {
+        "kind": "ext",
+        "name": "pathlib.Path"
+       }
+      ],
+      "kind": "list"
+     },
+     "targets": []
+    }
+   },
+   "kind": "method",
+   "lean": "Py.\u00ablogic\u00bb.\u00abpersistence\u00bb.\u00abFileSessionStore\u00bb.\u00ab_files\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/Persistence.lean",
    "line": 547,
+   "method_of": "logic.persistence.FileSessionStore",
    "module": "logic.persistence",
-   "ok": false,
-   "reason": "sorted-of: (List Py.Value) (line 549)",
-   "reason_key": "sorted-of"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "logic.persistence.FileSessionStore"
+     }
+    ]
+   ],
+   "ret": {
+    "args": [
+     {
+      "kind": "ext",
+      "name": "pathlib.Path"
+     }
+    ],
+    "kind": "list"
+   },
+   "source_sha": "6c252900d6891c7c"
   },
   "logic.persistence.FileSessionStore._note": {
    "end_line": 657,
@@ -24289,8 +24344,8 @@
    "line": 611,
    "module": "logic.persistence",
    "ok": false,
-   "reason": "lambda (line 621)",
-   "reason_key": "lambda"
+   "reason": "type:os.stat_result: expr line 621 (line 621)",
+   "reason_key": "type:os.stat_result"
   },
   "logic.persistence.FileSessionStore._read": {
    "end_line": 609,
@@ -25915,11 +25970,30 @@
   },
   "logic.requirements.summarise": {
    "end_line": 298,
+   "kind": "function",
+   "lean": "Py.\u00ablogic\u00bb.\u00abrequirements\u00bb.\u00absummarise\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/Requirements.lean",
    "line": 290,
    "module": "logic.requirements",
-   "ok": false,
-   "reason": "sorted-of: (List (String \u00d7 Int)) (line 297)",
-   "reason_key": "sorted-of"
+   "ok": true,
+   "params": [
+    [
+     "requirements",
+     {
+      "args": [
+       {
+        "kind": "user",
+        "name": "logic.requirements.Requirement"
+       }
+      ],
+      "kind": "list"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "str"
+   },
+   "source_sha": "746be89c915db10e"
   },
   "logic.requirements.unverified_ids": {
    "calls": [
@@ -26353,8 +26427,8 @@
    "line": 289,
    "module": "logic.saved_allowances",
    "ok": false,
-   "reason": "sorted-of: (List Py.Value) (line 290)",
-   "reason_key": "sorted-of"
+   "reason": "call:builtins.bytes.fromhex (line 291)",
+   "reason_key": "call:builtins.bytes.fromhex"
   },
   "logic.saved_allowances._recheck_all": {
    "end_line": 81,
@@ -27276,7 +27350,7 @@
    "line": 2084,
    "module": "logic.session",
    "ok": false,
-   "reason": "calls logic.inference.registry.local_providers (lambda)",
+   "reason": "calls logic.inference.registry.local_providers (calls-blocked)",
    "reason_key": "calls-blocked"
   },
   "logic.session._one_line": {
@@ -27949,20 +28023,349 @@
    "reason_key": "chained-assign"
   },
   "logic.user_config.atomic_write_text": {
+   "calls": [
+    "logic.user_config.ensure_private_dir"
+   ],
    "end_line": 104,
+   "ext": {
+    "_io.TextIOWrapper.__enter__": {
+     "kind": "method",
+     "raises": [
+      [
+       "builtins.BaseException",
+       [
+        "BaseException"
+       ]
+      ]
+     ],
+     "ret": {
+      "kind": "ext",
+      "name": "_io.TextIOWrapper"
+     },
+     "targets": []
+    },
+    "_io.TextIOWrapper.__exit__": {
+     "kind": "method",
+     "raises": [
+      [
+       "builtins.BaseException",
+       [
+        "BaseException"
+       ]
+      ]
+     ],
+     "ret": {
+      "kind": "any"
+     },
+     "targets": []
+    },
+    "_io.TextIOWrapper.fileno": {
+     "kind": "method",
+     "raises": [
+      [
+       "builtins.BaseException",
+       [
+        "BaseException"
+       ]
+      ]
+     ],
+     "ret": {
+      "kind": "int"
+     },
+     "targets": []
+    },
+    "_io.TextIOWrapper.flush": {
+     "kind": "method",
+     "raises": [
+      [
+       "builtins.BaseException",
+       [
+        "BaseException"
+       ]
+      ]
+     ],
+     "ret": {
+      "kind": "unit"
+     },
+     "targets": []
+    },
+    "_io.TextIOWrapper.write": {
+     "kind": "method",
+     "raises": [
+      [
+       "builtins.BaseException",
+       [
+        "BaseException"
+       ]
+      ]
+     ],
+     "ret": {
+      "kind": "int"
+     },
+     "targets": []
+    },
+    "os.chmod": {
+     "kind": "call",
+     "raises": [
+      [
+       "builtins.BaseException",
+       [
+        "BaseException"
+       ]
+      ],
+      [
+       "builtins.OSError",
+       [
+        "OSError",
+        "Exception",
+        "BaseException"
+       ]
+      ]
+     ],
+     "ret": {
+      "kind": "unit"
+     },
+     "targets": [
+      {
+       "global": "os",
+       "module": "logic.user_config",
+       "path": [
+        "chmod"
+       ]
+      }
+     ]
+    },
+    "os.fdopen": {
+     "kind": "call",
+     "raises": [
+      [
+       "builtins.BaseException",
+       [
+        "BaseException"
+       ]
+      ]
+     ],
+     "ret": {
+      "kind": "ext",
+      "name": "_io.TextIOWrapper"
+     },
+     "targets": [
+      {
+       "global": "os",
+       "module": "logic.user_config",
+       "path": [
+        "fdopen"
+       ]
+      }
+     ]
+    },
+    "os.fsync": {
+     "kind": "call",
+     "raises": [
+      [
+       "builtins.BaseException",
+       [
+        "BaseException"
+       ]
+      ]
+     ],
+     "ret": {
+      "kind": "unit"
+     },
+     "targets": [
+      {
+       "global": "os",
+       "module": "logic.user_config",
+       "path": [
+        "fsync"
+       ]
+      }
+     ]
+    },
+    "os.replace": {
+     "kind": "call",
+     "raises": [
+      [
+       "builtins.BaseException",
+       [
+        "BaseException"
+       ]
+      ]
+     ],
+     "ret": {
+      "kind": "unit"
+     },
+     "targets": [
+      {
+       "global": "os",
+       "module": "logic.user_config",
+       "path": [
+        "replace"
+       ]
+      }
+     ]
+    },
+    "os.unlink": {
+     "kind": "call",
+     "raises": [
+      [
+       "builtins.OSError",
+       [
+        "OSError",
+        "Exception",
+        "BaseException"
+       ]
+      ]
+     ],
+     "ret": {
+      "kind": "unit"
+     },
+     "targets": [
+      {
+       "global": "os",
+       "module": "logic.user_config",
+       "path": [
+        "unlink"
+       ]
+      }
+     ]
+    },
+    "pathlib.Path.name": {
+     "kind": "attr",
+     "raises": [],
+     "ret": {
+      "kind": "str"
+     },
+     "targets": []
+    },
+    "pathlib.Path.parent": {
+     "kind": "attr",
+     "raises": [],
+     "ret": {
+      "kind": "ext",
+      "name": "pathlib.Path"
+     },
+     "targets": []
+    },
+    "tempfile.mkstemp": {
+     "kind": "call",
+     "raises": [],
+     "ret": {
+      "args": [
+       {
+        "kind": "int"
+       },
+       {
+        "kind": "str"
+       }
+      ],
+      "kind": "tuple"
+     },
+     "targets": [
+      {
+       "global": "tempfile",
+       "module": "logic.user_config",
+       "path": [
+        "mkstemp"
+       ]
+      }
+     ]
+    }
+   },
+   "kind": "function",
+   "kwonly": [
+    "mode"
+   ],
+   "lean": "Py.\u00ablogic\u00bb.\u00abuser_config\u00bb.\u00abatomic_write_text\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/User_config.lean",
    "line": 82,
    "module": "logic.user_config",
-   "ok": false,
-   "reason": "name: builtins.OSError (line 98)",
-   "reason_key": "name"
+   "ok": true,
+   "params": [
+    [
+     "path",
+     {
+      "kind": "ext",
+      "name": "pathlib.Path"
+     }
+    ],
+    [
+     "text",
+     {
+      "kind": "str"
+     }
+    ],
+    [
+     "mode",
+     {
+      "kind": "int"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "unit"
+   },
+   "source_sha": "fae3ee8cbf90c3ba"
   },
   "logic.user_config.ensure_private_dir": {
+   "calls": [
+    "logic.user_config._DIRECTORY_MODE"
+   ],
    "end_line": 79,
+   "ext": {
+    "pathlib.Path.chmod": {
+     "kind": "method",
+     "raises": [
+      [
+       "builtins.OSError",
+       [
+        "OSError",
+        "Exception",
+        "BaseException"
+       ]
+      ]
+     ],
+     "ret": {
+      "kind": "unit"
+     },
+     "targets": []
+    },
+    "pathlib.Path.exists": {
+     "kind": "method",
+     "raises": [],
+     "ret": {
+      "kind": "bool"
+     },
+     "targets": []
+    },
+    "pathlib.Path.mkdir": {
+     "kind": "method",
+     "raises": [],
+     "ret": {
+      "kind": "unit"
+     },
+     "targets": []
+    }
+   },
+   "kind": "function",
+   "lean": "Py.\u00ablogic\u00bb.\u00abuser_config\u00bb.\u00abensure_private_dir\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/User_config.lean",
    "line": 67,
    "module": "logic.user_config",
-   "ok": false,
-   "reason": "name: builtins.OSError (line 78)",
-   "reason_key": "name"
+   "ok": true,
+   "params": [
+    [
+     "directory",
+     {
+      "kind": "ext",
+      "name": "pathlib.Path"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "unit"
+   },
+   "source_sha": "8848e4c0f3653be1"
   },
   "logic.user_config.read_yaml_mapping": {
    "blocked_by": "logic.user_config._parse_mapping",
@@ -29029,7 +29432,7 @@
    "line": 156,
    "module": "logic.workflows.spark",
    "ok": false,
-   "reason": "calls logic.common.agent.BaseAgent.run (calls-blocked)",
+   "reason": "calls logic.common.agent.BaseAgent.run (inout-arg)",
    "reason_key": "calls-blocked"
   },
   "logic.workflows.spark.SparkWorkflow.stream": {
@@ -29264,13 +29667,38 @@
    "reason_key": "raise-expr"
   },
   "logic.workflows.staged.StagedWorkflow._final_answer": {
-   "blocked_by": "logic.requirements.summarise",
+   "calls": [
+    "logic.common.memory.RequestMemory.get",
+    "logic.requirements.summarise"
+   ],
    "end_line": 1338,
+   "kind": "method",
+   "lean": "Py.\u00ablogic\u00bb.\u00abworkflows\u00bb.\u00abstaged\u00bb.\u00abStagedWorkflow\u00bb.\u00ab_final_answer\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/Workflows/Staged.lean",
    "line": 1326,
+   "method_of": "logic.workflows.staged.StagedWorkflow",
    "module": "logic.workflows.staged",
-   "ok": false,
-   "reason": "calls logic.requirements.summarise (sorted-of)",
-   "reason_key": "calls-blocked"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "logic.workflows.staged.StagedWorkflow"
+     }
+    ],
+    [
+     "memory",
+     {
+      "kind": "ref",
+      "name": "logic.common.memory.RequestMemory"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "str"
+   },
+   "source_sha": "bd36135160aa6668"
   },
   "logic.workflows.staged.StagedWorkflow._index_of": {
    "end_line": 1324,
@@ -29798,12 +30226,12 @@
    "reason_key": "calls-blocked"
   },
   "logic.workflows.staged._Emitter.verdict": {
-   "blocked_by": "logic.requirements.summarise",
+   "blocked_by": "logic.workflows.staged._Emitter._emit",
    "end_line": 1760,
    "line": 1746,
    "module": "logic.workflows.staged",
    "ok": false,
-   "reason": "calls logic.requirements.summarise (sorted-of)",
+   "reason": "calls logic.workflows.staged._Emitter._emit (field-default)",
    "reason_key": "calls-blocked"
   },
   "logic.workflows.staged._Emitter.workflow_finished": {
@@ -32056,8 +32484,8 @@
    "line": 232,
    "module": "logic.yaml_edit",
    "ok": false,
-   "reason": "mutates-shared-container: lines (line 259)",
-   "reason_key": "mutates-shared-container"
+   "reason": "cref-slice-assign (line 259)",
+   "reason_key": "cref-slice-assign"
   },
   "logic.yaml_edit._last_content": {
    "end_line": 152,
@@ -32140,13 +32568,12 @@
    "source_sha": "8e48491ca5f6d505"
   },
   "logic.yaml_edit.set_scalars": {
-   "blocked_by": "logic.yaml_edit._render",
    "end_line": 95,
    "line": 77,
    "module": "logic.yaml_edit",
    "ok": false,
-   "reason": "calls logic.yaml_edit._render (local-import)",
-   "reason_key": "calls-blocked"
+   "reason": "inout-arg-type: (Option (List Py.Value))",
+   "reason_key": "inout-arg-type"
   },
   "tui.__all__": {
    "end_line": 11,
@@ -35141,8 +35568,8 @@
    "line": 279,
    "module": "tui.render",
    "ok": false,
-   "reason": "sorted-of: (List (String \u00d7 Py.Value)) (line 282)",
-   "reason_key": "sorted-of"
+   "reason": "in: (Unit \u00d7 String \u00d7 (List Unit) \u00d7 (Py.Dict Unit Unit)) (line 283)",
+   "reason_key": "in"
   },
   "tui.render._context": {
    "end_line": 460,

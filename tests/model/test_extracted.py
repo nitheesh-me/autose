@@ -403,7 +403,10 @@ class World:
         if kwargs:
             enc.append({"dict": [[k, encode_any(v)] for k, v in kwargs.items()]})
         self.calls.append([name, enc])
-        raises = [r for r in site["raises"] if exception_class(r[0]) is not None]
+        # Stand-ins raise ordinary exceptions only: a bare BaseException (KeyboardInterrupt and the
+        # like) would also cut through the test framework's own control flow.
+        raises = [r for r in site["raises"]
+                  if (c := exception_class(r[0])) is not None and issubclass(c, Exception)]
         if raises and self.data.draw(st.integers(0, 3), label=f"{name} raises?") == 0:
             fullname, mro = self.data.draw(st.sampled_from(raises), label=f"{name} raises")
             exc = exception_class(fullname)(self.data.draw(TEXT, label="message"))

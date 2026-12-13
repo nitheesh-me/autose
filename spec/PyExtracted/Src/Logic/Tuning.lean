@@ -20,7 +20,7 @@ instance : Py.ToValue Py.«logic».«tuning».«ClassifierTuning» := ⟨fun x =
 instance : Py.FromValue Py.«logic».«tuning».«ClassifierTuning» where
   fromValue
   | .record _ fs => do pure { «max_output_tokens» := (← Py.fieldOf "logic.tuning.ClassifierTuning" fs "max_output_tokens"), «reasoning_effort» := (← Py.fieldOf "logic.tuning.ClassifierTuning" fs "reasoning_effort"), «max_history_messages» := (← Py.fieldOf "logic.tuning.ClassifierTuning" fs "max_history_messages") }
-  | v => v.typeError "expected logic.tuning.ClassifierTuning, got"
+  | v => v.castError "expected logic.tuning.ClassifierTuning, got"
 
 instance : Py.PyObject Py.«logic».«tuning».«ClassifierTuning» where
   typeName := "ClassifierTuning"
@@ -49,7 +49,7 @@ instance : Py.ToValue Py.«logic».«tuning».«ContextTuning» := ⟨fun x => .
 instance : Py.FromValue Py.«logic».«tuning».«ContextTuning» where
   fromValue
   | .record _ fs => do pure { «safety_factor» := (← Py.fieldOf "logic.tuning.ContextTuning" fs "safety_factor"), «reserved_output_fraction» := (← Py.fieldOf "logic.tuning.ContextTuning" fs "reserved_output_fraction"), «reserved_output_min» := (← Py.fieldOf "logic.tuning.ContextTuning" fs "reserved_output_min"), «reserved_output_max» := (← Py.fieldOf "logic.tuning.ContextTuning" fs "reserved_output_max"), «max_history_rounds» := (← Py.fieldOf "logic.tuning.ContextTuning" fs "max_history_rounds"), «min_usable_context_tokens» := (← Py.fieldOf "logic.tuning.ContextTuning" fs "min_usable_context_tokens") }
-  | v => v.typeError "expected logic.tuning.ContextTuning, got"
+  | v => v.castError "expected logic.tuning.ContextTuning, got"
 
 instance : Py.PyObject Py.«logic».«tuning».«ContextTuning» where
   typeName := "ContextTuning"
@@ -76,7 +76,7 @@ instance : Py.ToValue Py.«logic».«tuning».«EditingTuning» := ⟨fun x => .
 instance : Py.FromValue Py.«logic».«tuning».«EditingTuning» where
   fromValue
   | .record _ fs => do pure { «max_edits_per_call» := (← Py.fieldOf "logic.tuning.EditingTuning" fs "max_edits_per_call") }
-  | v => v.typeError "expected logic.tuning.EditingTuning, got"
+  | v => v.castError "expected logic.tuning.EditingTuning, got"
 
 instance : Py.PyObject Py.«logic».«tuning».«EditingTuning» where
   typeName := "EditingTuning"
@@ -100,7 +100,7 @@ instance : Py.ToValue Py.«logic».«tuning».«SessionTuning» := ⟨fun x => .
 instance : Py.FromValue Py.«logic».«tuning».«SessionTuning» where
   fromValue
   | .record _ fs => do pure { «max_history_exchanges» := (← Py.fieldOf "logic.tuning.SessionTuning" fs "max_history_exchanges"), «max_summary_chars» := (← Py.fieldOf "logic.tuning.SessionTuning" fs "max_summary_chars"), «max_exchange_chars» := (← Py.fieldOf "logic.tuning.SessionTuning" fs "max_exchange_chars") }
-  | v => v.typeError "expected logic.tuning.SessionTuning, got"
+  | v => v.castError "expected logic.tuning.SessionTuning, got"
 
 instance : Py.PyObject Py.«logic».«tuning».«SessionTuning» where
   typeName := "SessionTuning"
@@ -124,7 +124,7 @@ instance : Py.ToValue Py.«logic».«tuning».«ShellTuning» := ⟨fun x => .re
 instance : Py.FromValue Py.«logic».«tuning».«ShellTuning» where
   fromValue
   | .record _ fs => do pure { «command_timeout_seconds» := (← Py.fieldOf "logic.tuning.ShellTuning" fs "command_timeout_seconds") }
-  | v => v.typeError "expected logic.tuning.ShellTuning, got"
+  | v => v.castError "expected logic.tuning.ShellTuning, got"
 
 instance : Py.PyObject Py.«logic».«tuning».«ShellTuning» where
   typeName := "ShellTuning"
@@ -149,7 +149,7 @@ instance : Py.ToValue Py.«logic».«tuning».«TierBounds» := ⟨fun x => .rec
 instance : Py.FromValue Py.«logic».«tuning».«TierBounds» where
   fromValue
   | .record _ fs => do pure { «max_tool_rounds» := (← Py.fieldOf "logic.tuning.TierBounds" fs "max_tool_rounds"), «max_validation_iterations» := (← Py.fieldOf "logic.tuning.TierBounds" fs "max_validation_iterations"), «time_budget_seconds» := (← Py.fieldOf "logic.tuning.TierBounds" fs "time_budget_seconds"), «max_format_retries» := (← Py.fieldOf "logic.tuning.TierBounds" fs "max_format_retries") }
-  | v => v.typeError "expected logic.tuning.TierBounds, got"
+  | v => v.castError "expected logic.tuning.TierBounds, got"
 
 instance : Py.PyObject Py.«logic».«tuning».«TierBounds» where
   typeName := "TierBounds"
@@ -175,7 +175,7 @@ instance : Py.ToValue Py.«logic».«tuning».«ToolOutputTuning» := ⟨fun x =
 instance : Py.FromValue Py.«logic».«tuning».«ToolOutputTuning» where
   fromValue
   | .record _ fs => do pure { «max_chars» := (← Py.fieldOf "logic.tuning.ToolOutputTuning" fs "max_chars"), «max_artifacts» := (← Py.fieldOf "logic.tuning.ToolOutputTuning" fs "max_artifacts") }
-  | v => v.typeError "expected logic.tuning.ToolOutputTuning, got"
+  | v => v.castError "expected logic.tuning.ToolOutputTuning, got"
 
 instance : Py.PyObject Py.«logic».«tuning».«ToolOutputTuning» where
   typeName := "ToolOutputTuning"
@@ -204,7 +204,7 @@ instance : Py.ToValue Py.«logic».«tuning».«Tuning» := ⟨fun x => .record 
 instance : Py.FromValue Py.«logic».«tuning».«Tuning» where
   fromValue
   | .record _ fs => do pure { «context» := (← Py.fieldOf "logic.tuning.Tuning" fs "context"), «tool_output» := (← Py.fieldOf "logic.tuning.Tuning" fs "tool_output"), «shell» := (← Py.fieldOf "logic.tuning.Tuning" fs "shell"), «editing» := (← Py.fieldOf "logic.tuning.Tuning" fs "editing"), «classifier» := (← Py.fieldOf "logic.tuning.Tuning" fs "classifier"), «session» := (← Py.fieldOf "logic.tuning.Tuning" fs "session"), «tiers» := (← Py.fieldOf "logic.tuning.Tuning" fs "tiers") }
-  | v => v.typeError "expected logic.tuning.Tuning, got"
+  | v => v.castError "expected logic.tuning.Tuning, got"
 
 instance : Py.PyObject Py.«logic».«tuning».«Tuning» where
   typeName := "Tuning"
@@ -237,7 +237,7 @@ instance : Py.ToValue Py.«logic».«tuning».«WorkflowTuning» := ⟨fun x => 
 instance : Py.FromValue Py.«logic».«tuning».«WorkflowTuning» where
   fromValue
   | .record _ fs => do pure { «max_validation_iterations» := (← Py.fieldOf "logic.tuning.WorkflowTuning" fs "max_validation_iterations"), «time_budget_seconds» := (← Py.fieldOf "logic.tuning.WorkflowTuning" fs "time_budget_seconds"), «max_format_retries» := (← Py.fieldOf "logic.tuning.WorkflowTuning" fs "max_format_retries") }
-  | v => v.typeError "expected logic.tuning.WorkflowTuning, got"
+  | v => v.castError "expected logic.tuning.WorkflowTuning, got"
 
 instance : Py.PyObject Py.«logic».«tuning».«WorkflowTuning» where
   typeName := "WorkflowTuning"

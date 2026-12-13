@@ -20,7 +20,7 @@ instance : Py.ToValue Py.«logic».«automation».«AutomationError» := ⟨fun 
 instance : Py.FromValue Py.«logic».«automation».«AutomationError» where
   fromValue
   | .record _ fs => do pure {  }
-  | v => v.typeError "expected logic.automation.AutomationError, got"
+  | v => v.castError "expected logic.automation.AutomationError, got"
 
 structure Py.«logic».«automation».«CommandResult» where
   «exit_code» : Int
@@ -35,7 +35,7 @@ instance : Py.ToValue Py.«logic».«automation».«CommandResult» := ⟨fun x 
 instance : Py.FromValue Py.«logic».«automation».«CommandResult» where
   fromValue
   | .record _ fs => do pure { «exit_code» := (← Py.fieldOf "logic.automation.CommandResult" fs "exit_code"), «output» := (← Py.fieldOf "logic.automation.CommandResult" fs "output") }
-  | v => v.typeError "expected logic.automation.CommandResult, got"
+  | v => v.castError "expected logic.automation.CommandResult, got"
 
 instance : Py.PyObject Py.«logic».«automation».«CommandResult» where
   typeName := "CommandResult"
@@ -65,7 +65,7 @@ instance : Py.ToValue Py.«logic».«automation».«CronCadence» := ⟨fun x =>
 instance : Py.FromValue Py.«logic».«automation».«CronCadence» where
   fromValue
   | .record _ fs => do pure { «expression» := (← Py.fieldOf "logic.automation.CronCadence" fs "expression"), «minutes» := (← Py.fieldOf "logic.automation.CronCadence" fs "minutes"), «hours» := (← Py.fieldOf "logic.automation.CronCadence" fs "hours"), «days» := (← Py.fieldOf "logic.automation.CronCadence" fs "days"), «months» := (← Py.fieldOf "logic.automation.CronCadence" fs "months"), «weekdays» := (← Py.fieldOf "logic.automation.CronCadence" fs "weekdays"), «days_restricted» := (← Py.fieldOf "logic.automation.CronCadence" fs "days_restricted"), «weekdays_restricted» := (← Py.fieldOf "logic.automation.CronCadence" fs "weekdays_restricted") }
-  | v => v.typeError "expected logic.automation.CronCadence, got"
+  | v => v.castError "expected logic.automation.CronCadence, got"
 
 def Py.«logic».«automation».«CronCadence».«_day_matches» («self» : Py.«logic».«automation».«CronCadence») («day» : Py.Value) : Py.M Bool := do
   let mut «in_month» : Bool := default
@@ -98,7 +98,7 @@ instance : Py.ToValue Py.«logic».«automation».«Due» := ⟨fun x => .record
 instance : Py.FromValue Py.«logic».«automation».«Due» where
   fromValue
   | .record _ fs => do pure { «schedules» := (← Py.fieldOf "logic.automation.Due" fs "schedules"), «checks» := (← Py.fieldOf "logic.automation.Due" fs "checks"), «pending» := (← Py.fieldOf "logic.automation.Due" fs "pending") }
-  | v => v.typeError "expected logic.automation.Due, got"
+  | v => v.castError "expected logic.automation.Due, got"
 
 structure Py.«logic».«automation».«IntervalCadence» where
   «minutes» : Int
@@ -112,7 +112,7 @@ instance : Py.ToValue Py.«logic».«automation».«IntervalCadence» := ⟨fun 
 instance : Py.FromValue Py.«logic».«automation».«IntervalCadence» where
   fromValue
   | .record _ fs => do pure { «minutes» := (← Py.fieldOf "logic.automation.IntervalCadence" fs "minutes") }
-  | v => v.typeError "expected logic.automation.IntervalCadence, got"
+  | v => v.castError "expected logic.automation.IntervalCadence, got"
 
 instance : Py.PyObject Py.«logic».«automation».«IntervalCadence» where
   typeName := "IntervalCadence"
@@ -143,7 +143,7 @@ instance : Py.ToValue Py.«logic».«automation».«InvalidAutomationError» := 
 instance : Py.FromValue Py.«logic».«automation».«InvalidAutomationError» where
   fromValue
   | .record _ fs => do pure {  }
-  | v => v.typeError "expected logic.automation.InvalidAutomationError, got"
+  | v => v.castError "expected logic.automation.InvalidAutomationError, got"
 
 def Py.«logic».«automation».«OUTPUT_LIMIT» : Int :=
   4000
@@ -161,7 +161,7 @@ instance : Py.ToValue Py.«logic».«automation».«Observation» := ⟨fun x =>
 instance : Py.FromValue Py.«logic».«automation».«Observation» where
   fromValue
   | .record _ fs => do pure { «exit_code» := (← Py.fieldOf "logic.automation.Observation" fs "exit_code"), «digest» := (← Py.fieldOf "logic.automation.Observation" fs "digest") }
-  | v => v.typeError "expected logic.automation.Observation, got"
+  | v => v.castError "expected logic.automation.Observation, got"
 
 instance : Py.PyObject Py.«logic».«automation».«Observation» where
   typeName := "Observation"
@@ -221,7 +221,7 @@ instance : Py.ToValue Py.«logic».«automation».«UnknownAutomationError» := 
 instance : Py.FromValue Py.«logic».«automation».«UnknownAutomationError» where
   fromValue
   | .record _ fs => do pure {  }
-  | v => v.typeError "expected logic.automation.UnknownAutomationError, got"
+  | v => v.castError "expected logic.automation.UnknownAutomationError, got"
 
 def Py.«logic».«automation».«WATCH_TIMEOUT_SECONDS» : Float :=
   (60.0 : Float)
@@ -244,7 +244,7 @@ instance : Py.ToValue Py.«logic».«automation».«WatchOutcome» := ⟨fun x =
 instance : Py.FromValue Py.«logic».«automation».«WatchOutcome» where
   fromValue
   | .record _ fs => do pure { «watcher_id» := (← Py.fieldOf "logic.automation.WatchOutcome" fs "watcher_id"), «triggered» := (← Py.fieldOf "logic.automation.WatchOutcome" fs "triggered"), «baseline» := (← Py.fieldOf "logic.automation.WatchOutcome" fs "baseline"), «exit_code» := (← Py.fieldOf "logic.automation.WatchOutcome" fs "exit_code"), «output» := (← Py.fieldOf "logic.automation.WatchOutcome" fs "output"), «prompt» := (← Py.fieldOf "logic.automation.WatchOutcome" fs "prompt"), «refused» := (← Py.fieldOf "logic.automation.WatchOutcome" fs "refused") }
-  | v => v.typeError "expected logic.automation.WatchOutcome, got"
+  | v => v.castError "expected logic.automation.WatchOutcome, got"
 
 instance : Py.PyObject Py.«logic».«automation».«WatchOutcome» where
   typeName := "WatchOutcome"

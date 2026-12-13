@@ -28,7 +28,7 @@ instance : Py.ToValue Py.«logic».«inference».«context_advice».«ContextAdv
 instance : Py.FromValue Py.«logic».«inference».«context_advice».«ContextAdvice» where
   fromValue
   | .record _ fs => do pure { «level» := (← Py.fieldOf "logic.inference.context_advice.ContextAdvice" fs "level"), «served» := (← Py.fieldOf "logic.inference.context_advice.ContextAdvice" fs "served"), «maximum» := (← Py.fieldOf "logic.inference.context_advice.ContextAdvice" fs "maximum"), «recommended» := (← Py.fieldOf "logic.inference.context_advice.ContextAdvice" fs "recommended"), «summary» := (← Py.fieldOf "logic.inference.context_advice.ContextAdvice" fs "summary"), «detail» := (← Py.fieldOf "logic.inference.context_advice.ContextAdvice" fs "detail"), «remedy» := (← Py.fieldOf "logic.inference.context_advice.ContextAdvice" fs "remedy"), «adjustable» := (← Py.fieldOf "logic.inference.context_advice.ContextAdvice" fs "adjustable") }
-  | v => v.typeError "expected logic.inference.context_advice.ContextAdvice, got"
+  | v => v.castError "expected logic.inference.context_advice.ContextAdvice, got"
 
 instance : Py.PyObject Py.«logic».«inference».«context_advice».«ContextAdvice» where
   typeName := "ContextAdvice"
@@ -66,7 +66,7 @@ instance : Py.ToValue Py.«logic».«inference».«context_advice».«WindowChoi
 instance : Py.FromValue Py.«logic».«inference».«context_advice».«WindowChoice» where
   fromValue
   | .record _ fs => do pure { «tokens» := (← Py.fieldOf "logic.inference.context_advice.WindowChoice" fs "tokens"), «note» := (← Py.fieldOf "logic.inference.context_advice.WindowChoice" fs "note"), «current» := (← Py.fieldOf "logic.inference.context_advice.WindowChoice" fs "current"), «recommended» := (← Py.fieldOf "logic.inference.context_advice.WindowChoice" fs "recommended") }
-  | v => v.typeError "expected logic.inference.context_advice.WindowChoice, got"
+  | v => v.castError "expected logic.inference.context_advice.WindowChoice, got"
 
 instance : Py.PyObject Py.«logic».«inference».«context_advice».«WindowChoice» where
   typeName := "WindowChoice"

@@ -44,7 +44,7 @@ instance : Py.ToValue Py.«logic».«common».«context».«ContextMetrics» := 
 instance : Py.FromValue Py.«logic».«common».«context».«ContextMetrics» where
   fromValue
   | .record _ fs => do pure { «estimated_input_tokens» := (← Py.fieldOf "logic.common.context.ContextMetrics" fs "estimated_input_tokens"), «safety_adjusted_input_tokens» := (← Py.fieldOf "logic.common.context.ContextMetrics" fs "safety_adjusted_input_tokens"), «context_safety_factor» := (← Py.fieldOf "logic.common.context.ContextMetrics" fs "context_safety_factor"), «context_limit» := (← Py.fieldOf "logic.common.context.ContextMetrics" fs "context_limit"), «input_token_budget» := (← Py.fieldOf "logic.common.context.ContextMetrics" fs "input_token_budget"), «message_budget» := (← Py.fieldOf "logic.common.context.ContextMetrics" fs "message_budget"), «reserved_output_tokens» := (← Py.fieldOf "logic.common.context.ContextMetrics" fs "reserved_output_tokens"), «estimated_tool_schema_tokens» := (← Py.fieldOf "logic.common.context.ContextMetrics" fs "estimated_tool_schema_tokens"), «original_message_count» := (← Py.fieldOf "logic.common.context.ContextMetrics" fs "original_message_count"), «sent_message_count» := (← Py.fieldOf "logic.common.context.ContextMetrics" fs "sent_message_count") }
-  | v => v.typeError "expected logic.common.context.ContextMetrics, got"
+  | v => v.castError "expected logic.common.context.ContextMetrics, got"
 
 instance : Py.PyObject Py.«logic».«common».«context».«ContextMetrics» where
   typeName := "ContextMetrics"
@@ -104,7 +104,7 @@ instance : Py.ToValue Py.«logic».«common».«context».«PreparedRequest» :=
 instance : Py.FromValue Py.«logic».«common».«context».«PreparedRequest» where
   fromValue
   | .record _ fs => do pure { «messages» := (← Py.fieldOf "logic.common.context.PreparedRequest" fs "messages"), «metrics» := (← Py.fieldOf "logic.common.context.PreparedRequest" fs "metrics") }
-  | v => v.typeError "expected logic.common.context.PreparedRequest, got"
+  | v => v.castError "expected logic.common.context.PreparedRequest, got"
 
 instance : Py.PyObject Py.«logic».«common».«context».«PreparedRequest» where
   typeName := "PreparedRequest"
