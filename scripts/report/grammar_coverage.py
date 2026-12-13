@@ -30,7 +30,16 @@ GRAMMAR = THIRD / "python-3.11.gram"
 VERSION = "5"
 
 
+#: The grammar is 3.11's, and so must the tokenizer be: Python 3.12 splits f-strings into tokens
+#: of their own, and 3.13 no longer emits ASYNC/AWAIT, so a parser generated from 3.11's grammar
+#: cannot read a newer interpreter's token stream.
+PYTHON = (3, 11)
+
+
 def _vendored() -> None:
+    if sys.version_info[:2] != PYTHON:
+        raise RuntimeError(f"grammar coverage needs Python {PYTHON[0]}.{PYTHON[1]} (the vendored grammar's), "
+                           f"not {sys.version_info[0]}.{sys.version_info[1]}")
     if str(THIRD) not in sys.path:
         sys.path.insert(0, str(THIRD))
 

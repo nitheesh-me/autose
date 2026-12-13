@@ -451,6 +451,8 @@ def test_squarify_fills_the_rectangle_in_proportion():
     assert abs(sum(tw * th for _, _, tw, th in tiles) - total) < 1e-6
 
 
+@pytest.mark.skipif(sys.version_info[:2] != (3, 11),
+                    reason="the vendored grammar is Python 3.11's; newer tokenizers differ (f-strings, ASYNC)")
 def test_grammar_coverage_counts_alternatives_by_definition(tmp_path):
     """The grammar parser charges each matched alternative to the definition holding it (the
     modelled view): a `with` in a refused function is an unmodelled match of with_stmt, a `return`
